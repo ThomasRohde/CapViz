@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "reviewer": {
+    "type": "agent",
+    "role": "independent blind visual critic",
+    "id": "visual_c4",
+    "harness": "Codex fresh context, PNG inspection"
+  },
+  "experiment": "c4",
+  "manifest": "manifest.json",
+  "limitations": "One agent rated continuity across steps. Two pipelines are replayed separately, so earlier states can differ as in pair 06. Reasons condensed.",
+  "votes": [
+    {
+      "pair": 1,
+      "choice": "B",
+      "strength": "strong",
+      "reasons": "AI Governance fits below Data Management, whereas A moves whole domains."
+    },
+    {
+      "pair": 2,
+      "choice": "A",
+      "strength": "material",
+      "reasons": "Triage moves between stable columns, unlike the stacked groups on B."
+    },
+    {
+      "pair": 3,
+      "choice": "A",
+      "strength": "strong",
+      "reasons": "Health information and Workforce remain recognizable with Research partnerships at lower right."
+    },
+    {
+      "pair": 6,
+      "choice": "B",
+      "strength": "material",
+      "reasons": "Adds Research partnerships without unnecessarily changing Patient access."
+    }
+  ]
+}

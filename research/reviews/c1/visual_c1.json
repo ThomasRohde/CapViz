@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "reviewer": {
+    "type": "agent",
+    "role": "independent blind visual critic",
+    "id": "visual_c1",
+    "harness": "Codex fresh context, PNG inspection"
+  },
+  "experiment": "c1",
+  "manifest": "manifest.json",
+  "limitations": "Visual judgement on five pairs only. No human panel. The same centred axis may suggest that items at different depths are peers.",
+  "votes": [
+    {
+      "pair": 1,
+      "choice": "B",
+      "strength": "strong",
+      "reasons": "Customers aligns with Credit. No wide empty strip by Payments. Relationships reads as one row."
+    },
+    {
+      "pair": 2,
+      "choice": "B",
+      "strength": "material",
+      "reasons": "Two complete rows in Service quality and repeated three-card groups."
+    },
+    {
+      "pair": 3,
+      "choice": "B",
+      "strength": "slight",
+      "reasons": "Centre clarifies enterprise-wide scope, but Release and Programme look like peers."
+    },
+    {
+      "pair": 4,
+      "choice": "A",
+      "strength": "slight",
+      "reasons": "Balanced bottom four avoid an empty corner, with a trade-off in vertical scanning."
+    },
+    {
+      "pair": 5,
+      "choice": "B",
+      "strength": "material",
+      "reasons": "Storage is now distinct from Wind farms and Service recovery looks balanced."
+    }
+  ]
+}

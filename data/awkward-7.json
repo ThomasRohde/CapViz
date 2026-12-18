@@ -1,0 +1,40 @@
+{
+  "id": "awkward-7",
+  "name": "Distribution · 7 siblings",
+  "roots": [
+    {
+      "id": "awkward-7-1",
+      "name": "Distribution services",
+      "children": [
+        {
+          "id": "awkward-7-1-1",
+          "name": "Route planning"
+        },
+        {
+          "id": "awkward-7-1-2",
+          "name": "Cargo records"
+        },
+        {
+          "id": "awkward-7-1-3",
+          "name": "Refrigeration"
+        },
+        {
+          "id": "awkward-7-1-4",
+          "name": "Order tracking"
+        },
+        {
+          "id": "awkward-7-1-5",
+          "name": "Freight contracts"
+        },
+        {
+          "id": "awkward-7-1-6",
+          "name": "Returns"
+        },
+        {
+          "id": "awkward-7-1-7",
+          "name": "Customs clearance"
+        }
+      ]
+    }
+  ]
+}

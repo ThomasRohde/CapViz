@@ -1,0 +1,500 @@
+{
+  "split": "held-out",
+  "revision": "stable",
+  "chrome": "148.0.7778.96",
+  "totals": {
+    "nodes": 1140,
+    "multiline": 0,
+    "rewrapped": 0,
+    "lineCountChanges": 0,
+    "geometryChanges": 0,
+    "boxes": 1140,
+    "inkOverflow": 0,
+    "lineImbalance": [
+      0,
+      0
+    ]
+  },
+  "results": [
+    {
+      "fixture": "museum",
+      "frame": "16:9",
+      "nodes": 31,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 31,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "museum",
+      "frame": "4:3",
+      "nodes": 31,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 31,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "museum",
+      "frame": "1:1",
+      "nodes": 31,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 31,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "museum",
+      "frame": "A4",
+      "nodes": 31,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 31,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "university",
+      "frame": "16:9",
+      "nodes": 34,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 34,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "university",
+      "frame": "4:3",
+      "nodes": 34,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 34,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "university",
+      "frame": "1:1",
+      "nodes": 34,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 34,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "university",
+      "frame": "A4",
+      "nodes": 34,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 34,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "airline",
+      "frame": "16:9",
+      "nodes": 45,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 45,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "airline",
+      "frame": "4:3",
+      "nodes": 45,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 45,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "airline",
+      "frame": "1:1",
+      "nodes": 45,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 45,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "airline",
+      "frame": "A4",
+      "nodes": 45,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 45,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "housing",
+      "frame": "16:9",
+      "nodes": 31,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 31,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "housing",
+      "frame": "4:3",
+      "nodes": 31,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 31,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "housing",
+      "frame": "1:1",
+      "nodes": 31,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 31,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "housing",
+      "frame": "A4",
+      "nodes": 31,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 31,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "factory",
+      "frame": "16:9",
+      "nodes": 42,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 42,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "factory",
+      "frame": "4:3",
+      "nodes": 42,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 42,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "factory",
+      "frame": "1:1",
+      "nodes": 42,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 42,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "factory",
+      "frame": "A4",
+      "nodes": 42,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 42,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "travel",
+      "frame": "16:9",
+      "nodes": 25,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 25,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "travel",
+      "frame": "4:3",
+      "nodes": 25,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 25,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "travel",
+      "frame": "1:1",
+      "nodes": 25,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 25,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "travel",
+      "frame": "A4",
+      "nodes": 25,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 25,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "telecom",
+      "frame": "16:9",
+      "nodes": 36,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 36,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "telecom",
+      "frame": "4:3",
+      "nodes": 36,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 36,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "telecom",
+      "frame": "1:1",
+      "nodes": 36,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 36,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "telecom",
+      "frame": "A4",
+      "nodes": 36,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 36,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "city",
+      "frame": "16:9",
+      "nodes": 41,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 41,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "city",
+      "frame": "4:3",
+      "nodes": 41,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 41,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "city",
+      "frame": "1:1",
+      "nodes": 41,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 41,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "city",
+      "frame": "A4",
+      "nodes": 41,
+      "multiline": 0,
+      "rewrapped": 0,
+      "lineCountChanges": 0,
+      "geometryChanges": 0,
+      "boxes": 41,
+      "overflow": [],
+      "lineImbalance": [
+        0,
+        0
+      ]
+    }
+  ]
+}

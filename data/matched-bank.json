@@ -1,0 +1,132 @@
+{
+  "id": "matched-bank",
+  "name": "Banking · Matched rows",
+  "roots": [
+    {
+      "id": "enterprise",
+      "name": "Enterprise Capability Model",
+      "children": [
+        {
+          "id": "customers",
+          "name": "Serve Customers",
+          "children": [
+            {
+              "id": "acquisition",
+              "name": "Acquire Customers",
+              "children": [
+                {
+                  "id": "prospects",
+                  "name": "Identify Prospects"
+                },
+                {
+                  "id": "needs",
+                  "name": "Assess Needs"
+                },
+                {
+                  "id": "onboarding",
+                  "name": "Onboard Customers"
+                }
+              ]
+            },
+            {
+              "id": "relationships",
+              "name": "Manage Relationships",
+              "children": [
+                {
+                  "id": "profiles",
+                  "name": "Maintain Profiles"
+                },
+                {
+                  "id": "offers",
+                  "name": "Tailor Offers"
+                },
+                {
+                  "id": "retention",
+                  "name": "Retain Customers"
+                }
+              ]
+            },
+            {
+              "id": "complaints",
+              "name": "Resolve Complaints"
+            },
+            {
+              "id": "consent",
+              "name": "Manage Consent"
+            }
+          ]
+        },
+        {
+          "id": "payments",
+          "name": "Process Payments",
+          "children": [
+            {
+              "id": "initiation",
+              "name": "Initiate Payments"
+            },
+            {
+              "id": "execution",
+              "name": "Execute Payments",
+              "children": [
+                {
+                  "id": "routing",
+                  "name": "Route Payments"
+                },
+                {
+                  "id": "settlement",
+                  "name": "Settle Payments"
+                },
+                {
+                  "id": "reconciliation",
+                  "name": "Reconcile Payments"
+                }
+              ]
+            },
+            {
+              "id": "exceptions",
+              "name": "Resolve Exceptions"
+            }
+          ]
+        },
+        {
+          "id": "credit",
+          "name": "Provide Credit",
+          "children": [
+            {
+              "id": "origination",
+              "name": "Originate Credit",
+              "children": [
+                {
+                  "id": "assessment",
+                  "name": "Assess Borrowers"
+                },
+                {
+                  "id": "approval",
+                  "name": "Approve Credit"
+                }
+              ]
+            },
+            {
+              "id": "servicing",
+              "name": "Service Loans"
+            }
+          ]
+        },
+        {
+          "id": "risk",
+          "name": "Control Risk",
+          "children": [
+            {
+              "id": "risk-assessment",
+              "name": "Assess Risk"
+            },
+            {
+              "id": "controls",
+              "name": "Monitor Controls"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CapViz · Development gallery</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font:
+        16px/1.55 'Segoe UI',
+        sans-serif;
+      color: #142f40;
+      background: #edf1f3;
+      margin: 0;
+    }
+    main {
+      width: min(1160px, 94%);
+      margin: 0 auto 80px;
+    }
+    h1 {
+      font-size: clamp(28px, 5vw, 52px);
+      letter-spacing: -0.04em;
+      margin: 28px 0 0;
+    }
+    h2 {
+      font-size: 24px;
+      margin: 0 0 8px;
+    }
+    article {
+      padding: 24px 0 8px;
+      border-top: 1px solid #bacad3;
+      margin-top: 30px;
+    }
+    small,
+    a {
+      color: #10665c;
+      font-weight: 600;
+    }
+    p {
+      max-width: 84ch;
+    }
+    img {
+      background: white;
+      display: block;
+      width: 100%;
+      margin: 12px auto;
+      box-shadow: 0 1px 5px #102e4215;
+    }
+    a:focus {
+      outline: 2px solid #136f74;
+    }
+    html {
+      scroll-padding-top: 80px;
+    }
+    h3 {
+      margin-top: 32px;
+      letter-spacing: -0.02em;
+    }
+    a {
+      text-underline-offset: 3px;
+    }
+    a:hover {
+      color: #082d40;
+    }
+    a:hover img {
+      outline: 2px solid #319084;
+    }
+    img {
+      height: auto;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: #16485d;
+    }
+    details {
+      margin-block: 14px;
+    }
+    details[open] {
+      margin-block: 24px;
+    }
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 8px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #edf1f3;
+      border-bottom: 1px solid #bacad3;
+      padding: 12px 0;
+      flex-wrap: wrap;
+      font-size: 14px;
+    }
+    nav a {
+      text-decoration: none;
+    }
+    nav a:hover {
+      text-decoration: underline;
+    }
+    nav a:last-child {
+      margin-left: auto;
+      color: white;
+      background: #086e61;
+      padding: 8px 16px;
+      border-radius: 4px;
+    }
+    nav a:last-child:hover {
+      background: #0e504c;
+    }
+    article:target h2 {
+      color: #08685f;
+    }
+    .collection {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+    .collection.mobile {
+      max-width: 712px;
+    }
+    figure {
+      margin: 0;
+    }
+    figcaption {
+      font-size: 14px;
+    }
+    footer {
+      margin-top: 24px;
+      border-top: 1px solid #bacad3;
+      padding-top: 20px;
+    }
+    @media (max-width: 980px) {
+      nav {
+        position: static;
+      }
+      html {
+        scroll-padding-top: 16px;
+      }
+    }
+    @media (max-width: 680px) {
+      .collection:not(.mobile) {
+        grid-template-columns: 1fr;
+      }
+      nav {
+        gap: 10px 14px;
+      }
+      nav a:last-child {
+        margin-left: 0;
+      }
+      article {
+        padding-top: 16px;
+        margin-top: 18px;
+      }
+    }
+  </style>
+  <main>
+    <h1>CapViz development gallery</h1>
+    <p>
+      From the first balanced rows to the final workbench. Select a plate to view it at full resolution or
+      <a href="#plates">go straight to the finished maps</a>.
+    </p>
+    <nav aria-label="Development milestones">
+      <a href="#m1">Foundations</a><a href="#m2">Search</a><a href="#c1">01 Cohesion</a
+      ><a href="#c2">02 Guides</a><a href="#c3">03 Hierarchy</a><a href="#c4">04 Stability</a
+      ><a href="#m4">Evaluation</a><a href="#m5">Final product</a><a href="/">Open workbench ↗</a>
+    </nav>
+    <article id="m1">
+      <small>M1 · Balanced rows</small>
+      <h2>Port operations</h2>
+      <p>
+        Six equal domains and 36 leaves. The ordered baseline places three groups across and two down. Each
+        leaf measures 160 × 60 px.
+      </p>
+      <a href="m1-port.png"
+        ><img
+          width="1108"
+          height="568"
+          src="m1-port.png"
+          alt="Six port operations domains in the first baseline"
+      /></a>
+    </article>
+    <a href="m1-workbench.png"
+      ><img
+        width="1440"
+        height="921"
+        src="m1-workbench.png"
+        alt="The initial workbench with balanced rows and the port model"
+    /></a>
+    <article id="m2">
+      <small>M2 · Initial CapViz</small>
+      <h2>Which alignments matter?</h2>
+      <p>
+        Same 498 px banking constraint. From left to right, the worst first-row differences are 56, 10 and 0
+        px. CapViz aligns the outer edge, but the two single leaves leave a hole inside Serve Customers.
+      </p>
+      <a href="m2-regression.png"
+        ><img width="1620" height="672" src="m2-regression.png" alt="Three versions of the October bank"
+      /></a>
+      <p>
+        All 288 development cases passed structural checks. Twelve Matched rows runs reached their search
+        limit and fell back to the balanced layout. <a href="../results/m2-dev.json">Measurements</a>
+      </p>
+      <a href="m2-contact.png"
+        ><img width="1456" height="1428" loading="lazy" src="m2-contact.png" alt="Six fixtures at 16 by 9"
+      /></a>
+      <p>
+        The mixed model loses 72 px of height at the same width, though Business Impact Analysis still
+        floats over a large void.
+      </p>
+      <details>
+        <summary>Balanced rows and first CapViz result</summary>
+        <a href="m2-mixed-balanced.png"
+          ><img
+            width="1020"
+            height="712"
+            loading="lazy"
+            src="m2-mixed-balanced.png"
+            alt="Mixed model baseline" /></a
+        ><a href="m2-mixed.png"
+          ><img width="1020" height="640" loading="lazy" src="m2-mixed.png" alt="Mixed model CapViz"
+        /></a>
+      </details>
+      <details>
+        <summary>Hand composition and CapViz at identical dimensions per leaf</summary>
+        <a href="m2-manual.png"
+          ><img
+            width="1184"
+            height="1436"
+            loading="lazy"
+            src="m2-manual.png"
+            alt="Hand and computed banking models"
+        /></a>
+      </details>
+      <details>
+        <summary>Community health across four frames and five edits</summary>
+        <a href="m2-frames.png"
+          ><img
+            width="1336"
+            height="1116"
+            loading="lazy"
+            src="m2-frames.png"
+            alt="Different target frames" /></a
+        ><a href="m2-edits.png"
+          ><img width="1436" height="1518" loading="lazy" src="m2-edits.png" alt="Edit sequence"
+        /></a>
+      </details>
+      <a href="m2-retail.png">Full retail bank</a> · <a href="m2-bank.png">October model in 16:9</a> ·
+      <a href="m2-gallery.png">Bank showcase</a>
+    </article>
+    <article id="c1">
+      <small>CV-01 · Accepted</small>
+      <h2>Keeping short rows together</h2>
+      <p>
+        Customers and Credit now share a right edge. The first row gives up 10 px of bottom alignment, while
+        the largest empty rectangle falls from 25,024 to 15,400 px². All five blind agent choices favoured
+        the change, two only slightly.
+      </p>
+      <a href="c1-01.png"
+        ><img
+          width="1076"
+          height="662"
+          src="c1-01.png"
+          loading="lazy"
+          alt="Bank before and after leaf rows were kept together"
+      /></a>
+      <p>
+        The final row is centred, so Storage no longer looks like it belongs to Wind farms. Across 72 cases
+        the largest empty rectangle shrank in 29 and grew in none. The trade-off is more separate pockets
+        and fewer continuous vertical guides.
+      </p>
+      <a href="c1-05.png"
+        ><img
+          width="2356"
+          height="830"
+          loading="lazy"
+          src="c1-05.png"
+          alt="Energy comparison with centred leaf rows"
+      /></a>
+      <p>
+        <a href="c1-02.png">Community health</a> · <a href="c1-03.png">Deep nesting</a> ·
+        <a href="c1-04.png">Thirteen siblings</a> · <a href="../results/c1-dev.json">Measurements</a>
+      </p>
+    </article>
+    <article id="c2">
+      <small>CV-02 · Accepted with guardrails</small>
+      <h2>Repeating boundaries across the map</h2>
+      <p>
+        Six equal port domains now carry equal weight. On a 4:3 frame, display type decreases from 16.6 to
+        15.4 px. All six sampled blind agent comparisons favoured the new composition, two slightly.
+      </p>
+      <a href="c2-04.png"
+        ><img
+          width="1716"
+          height="914"
+          loading="lazy"
+          src="c2-04.png"
+          alt="Equal domain weights in port operations"
+      /></a>
+      <p>
+        In the showcase the worst row step falls from 288 px to zero. The internal guide score falls too,
+        penalizing the centred final rows. These two types of alignment tell different stories.
+      </p>
+      <a href="c2-02.png"
+        ><img
+          width="2356"
+          height="782"
+          loading="lazy"
+          src="c2-02.png"
+          alt="Six columns compared with three rows of two domains"
+      /></a>
+      <details open>
+        <summary>CV-02a · Rejected experiment</summary>
+        <p>
+          The first version more than doubled the largest gap in the care map. The revised rule keeps the
+          left version. Across 72 cases it improved the worst mismatch in seven, increased it in none and
+          cost 0.9 percentage points in average frame fill.
+        </p>
+        <a href="c2a-04.png"
+          ><img width="2356" height="842" loading="lazy" src="c2a-04.png" alt="Care map regression"
+        /></a>
+      </details>
+      <p>
+        <a href="c2-01.png">A4 port</a> · <a href="c2-03.png">Retail bank</a> ·
+        <a href="c2-05.png">October model</a> · <a href="c2-06.png">Energy</a> ·
+        <a href="c2-07.png">A4 regression</a> · <a href="c2-08.png">Languages</a> ·
+        <a href="../results/c2-dev.json">Measurements</a>
+      </p>
+    </article>
+    <article id="c3">
+      <small>CV-03 · Accepted</small>
+      <h2>Reading nested groups</h2>
+      <p>
+        Release Management now sits on a different surface from Programme Management. Leaf coordinates and
+        type sizes are identical. Four of six blind agent choices favoured this version, one favoured the
+        centred showcase and one rejected both.
+      </p>
+      <a href="c3-01.png"
+        ><img
+          width="2204"
+          height="686"
+          loading="lazy"
+          src="c3-01.png"
+          alt="Change Delivery with groups differentiated by depth"
+      /></a>
+      <p>
+        107 of 390 multiline labels rewrapped at the same line count. In this example “record retention”
+        stays together. Across four frames, all 10,160 text elements fit in Chrome.
+      </p>
+      <a href="c3-02.png"
+        ><img
+          width="1348"
+          height="422"
+          loading="lazy"
+          src="c3-02.png"
+          alt="Wording and line break comparison"
+      /></a>
+      <details>
+        <summary>Unresolved example · isolated leaves in a mixed row</summary>
+        <p>
+          Business Impact Analysis and several recovery capabilities still appear to float in the gaps. The
+          reader has to follow the top edges of the rows closely.
+        </p>
+        <a href="c3-06.png"
+          ><img
+            width="2044"
+            height="686"
+            loading="lazy"
+            src="c3-06.png"
+            alt="Resilience example rejected by the critic"
+        /></a>
+      </details>
+      <p>
+        <a href="c3-03.png">Showcase</a> · <a href="c3-05.png">Energy</a> ·
+        <a href="c3-07.png">Bank at 498 px</a> · <a href="c3-08.png">Retail bank</a> ·
+        <a href="../results/c3-type.json">Text measurements</a>
+      </p>
+    </article>
+    <article id="c4">
+      <small>CV-04 · Accepted</small>
+      <h2>Keeping your bearings through edits</h2>
+      <p>
+        Read down each column. On the right, one new capability in Technology and Data leaves the other
+        seven domains in place. Movement fell from 584 to 3.6 px. Fitted text in a 1,000 px square is 8.6
+        px, so use zoom or reduce depth.
+      </p>
+      <a href="c4-01.png"
+        ><img
+          width="2036"
+          height="2004"
+          loading="lazy"
+          src="c4-01.png"
+          alt="Bank edit under the previous and current methods"
+      /></a>
+      <p>
+        Mean movement over 48 transitions fell from 45.5 to 24.9 px. Three of four blind agent comparisons
+        favoured the new method. Prior edits can make later changes harder. Adding research partnerships
+        moved existing capabilities 41 px on A4, up from zero.
+      </p>
+      <a href="c4-03.png"
+        ><img
+          width="1636"
+          height="1236"
+          loading="lazy"
+          src="c4-03.png"
+          alt="Square health map with a new domain"
+      /></a>
+      <details>
+        <summary>Two rejected repairs</summary>
+        <p>
+          First, the care map rearranged itself when Clinical coding was retired. Including average movement
+          fixed that. A second trial opened a large internal void. A limit on additional empty space across
+          levels fixed that too.
+        </p>
+        <a href="c4a-care.png"
+          ><img
+            width="1596"
+            height="1066"
+            loading="lazy"
+            src="c4a-care.png"
+            alt="Misleading single movement statistic"
+        /></a>
+        <a href="c4b-care.png"
+          ><img
+            width="1636"
+            height="1236"
+            loading="lazy"
+            src="c4b-care.png"
+            alt="An unacceptable hole in the lower right candidate"
+        /></a>
+        <a href="c4c-care.png">Corrected square comparison</a>
+      </details>
+      <p>
+        <a href="c4-02.png">Triage</a> · <a href="c4-06.png">A4 counterexample</a> ·
+        <a href="../results/c4-dev.json">Measurements</a>
+      </p>
+    </article>
+    <article id="m4">
+      <small>M4 · Frozen evaluation</small>
+      <h2>Eight unseen domains</h2>
+      <p>
+        All 128 held-out combinations passed spatial checks and label fit, with three runs each. Two blind
+        agent reviewers chose CapViz in 9 of 16 comparisons against the ordered frontier. These are
+        exploratory observations from eight families.
+      </p>
+      <a href="final-contact.png"
+        ><img
+          width="1536"
+          height="1940"
+          loading="lazy"
+          src="final-contact.png"
+          alt="All eight held-out 16:9 maps"
+      /></a>
+      <p>
+        Both reviewers preferred the new two-by-two arrangement of fibre services. Both preferred the
+        earlier three-column arrangement inside Assembly for manufacturing. The smallest measured gap does
+        not always make the clearest business grouping.
+      </p>
+      <a href="held-07.png"
+        ><img
+          width="2356"
+          height="782"
+          loading="lazy"
+          src="held-07.png"
+          alt="Two fibre networks with Service operations and Customer accounts"
+      /></a>
+      <a href="held-05.png"
+        ><img width="2356" height="782" loading="lazy" src="held-05.png" alt="Manufacturing counterexample"
+      /></a>
+      <p>
+        <a href="held-01.png">Museum</a> · <a href="held-02.png">University</a> ·
+        <a href="held-03.png">Airline</a> · <a href="held-04.png">Housing</a> ·
+        <a href="held-06.png">Travel</a> · <a href="held-08.png">City</a> ·
+        <a href="final-frames.png">Frame variation</a>
+      </p>
+      <details>
+        <summary>Historical reference plates</summary>
+        <p>
+          At 498 px, CapViz arrives at the same 488 × 568 composition as October. In the September study,
+          reserving extra space gives the manual version a more regular grid. Both outcomes occupy 1064 ×
+          624 px.
+        </p>
+        <a href="final-bank.png"
+          ><img
+            width="1112"
+            height="1372"
+            loading="lazy"
+            src="final-bank.png"
+            alt="Four bank layouts at common scale"
+        /></a>
+        <a href="final-manual.png"
+          ><img
+            width="1184"
+            height="1436"
+            loading="lazy"
+            src="final-manual.png"
+            alt="September hand layout and generated map"
+        /></a>
+        <a href="final-retail-bank.png">Full retail bank and balanced baseline</a>
+      </details>
+      <details>
+        <summary>Enterprise scale · 1,700 leaves</summary>
+        <p>
+          300 ms median over 21 measured runs. Read the overview at reduced depth, then zoom to details. At
+          1600 × 900 the full map would have 2.4 px labels.
+        </p>
+        <a href="final-enterprise-1700.svg"
+          ><img
+            width="2000"
+            height="1095"
+            loading="lazy"
+            src="final-enterprise-1700.png"
+            alt="Complete enterprise tree"
+        /></a>
+        <a href="final-enterprise-1700-detail.png"
+          ><img
+            width="1270"
+            height="810"
+            loading="lazy"
+            src="final-enterprise-1700-detail.png"
+            alt="Native resolution detail of deep enterprise group"
+        /></a>
+        <a href="final-enterprise-1700-levels.png">First three levels</a>
+      </details>
+      <details>
+        <summary>When does matching the neighbours help?</summary>
+        <p>
+          In the top row, reserving alternative heights for neighbours gave the widescreen map two clear
+          tiers. In the square frame below, the largest empty rectangle grew from 48,960 to 247,520 px².
+          Only four of 72 development cases changed at the default frontier size.
+        </p>
+        <a href="final-neighbours.png"
+          ><img
+            width="1996"
+            height="1566"
+            loading="lazy"
+            src="final-neighbours.png"
+            alt="Health map with and without height reservation in two different frames"
+        /></a>
+        <a href="/?model=care&amp;compare=control&amp;frame=1:1&amp;inspect=space"
+          >Inspect the square case in CapViz</a
+        >
+        · <a href="../results/neighbours.json">Control data</a>
+      </details>
+      <p>
+        <a href="../results/freeze.json">Study protocol</a> ·
+        <a href="../results/held-out.json">Held-out data</a> ·
+        <a href="../results/development.json">Development data</a> ·
+        <a href="../results/preference-summary.json">Review analysis</a> ·
+        <a href="../results/scaling.json">Timings</a>
+      </p>
+    </article>
+    <article id="m5">
+      <small>M5 · CapViz 0.1.0</small>
+      <h2>Explore the finished workbench</h2>
+      <p>
+        <a href="/?model=telecom">Start with fibre connectivity</a>. Zoom into the access and core networks.
+        Select any capability to locate it in its parent, or use Find to go directly to a name or ID.
+      </p>
+      <a href="m5-workbench.png"
+        ><img
+          width="1480"
+          height="940"
+          loading="lazy"
+          src="m5-workbench.png"
+          alt="CapViz showing the fibre connectivity map and its layout settings"
+      /></a>
+      <h3>Compare the same model at the same scale</h3>
+      <p>
+        <a href="/?model=telecom&amp;compare=ordered&amp;inspect=report"
+          >Compare CapViz and the ordered frontier</a
+        >. Select either heading to see that drawing’s measurements. Select a finding to jump to a specific
+        gap or mismatch.
+      </p>
+      <a href="m5-comparison.png"
+        ><img
+          width="1480"
+          height="940"
+          loading="lazy"
+          src="m5-comparison.png"
+          alt="Two fibre maps in synchronized panes, with the comparison inspector open"
+      /></a>
+      <p>
+        <a href="/?model=matched-bank&amp;compare=matched&amp;reference=498">October banking at 498 px</a> ·
+        <a href="/?model=gallery-36&amp;compare=manual">September hand composition</a> ·
+        <a href="/?model=factory&amp;compare=ordered&amp;inspect=space">Manufacturing counterexample</a>
+      </p>
+      <h3>See what moved</h3>
+      <p>
+        <a href="/?model=care&amp;compare=edit&amp;step=1&amp;inspect=movement">Add patient navigation</a>
+        or
+        <a
+          href="/?model=retail-bank-reference&amp;compare=stability&amp;step=1&amp;frame=1:1&amp;inspect=movement"
+          >compare fresh and incremental banking layouts</a
+        >. The arrows connect old and new centres. Green marks additions. For external files, pin the first
+        map before importing the revision.
+      </p>
+      <a href="m5-edit.png"
+        ><img
+          width="1480"
+          height="940"
+          loading="lazy"
+          src="m5-edit.png"
+          alt="Patient navigation added to the First contact group with movement arrows"
+      /></a>
+      <details>
+        <summary>Blind review, detail search and smaller screens</summary>
+        <p>
+          Blind review hides identities and shuffles sides. Human and AI responses stay in separate lists.
+          An export includes each pair’s settings, measurements and the reasons that the reviewer entered.
+        </p>
+        <a href="m5-blind.png"
+          ><img
+            width="1480"
+            height="940"
+            loading="lazy"
+            src="m5-blind.png"
+            alt="A blind evaluation without algorithm names or scores"
+        /></a>
+        <p>
+          <a href="/?model=enterprise-1700&amp;depth=3">Open three levels of the enterprise model</a>. Set
+          visible levels to All, then find Capability 2012 to navigate directly to the final group.
+        </p>
+        <a href="m5-enterprise-search.png"
+          ><img
+            width="1480"
+            height="940"
+            loading="lazy"
+            src="m5-enterprise-search.png"
+            alt="Search focused on the last group of the enterprise tree"
+        /></a>
+        <div class="collection mobile">
+          <a href="m5-mobile.png"
+            ><img
+              width="390"
+              height="844"
+              loading="lazy"
+              src="m5-mobile.png"
+              alt="Two synchronized maps on a phone-sized screen"
+          /></a>
+          <a href="m5-mobile-review.png"
+            ><img
+              width="390"
+              height="844"
+              loading="lazy"
+              src="m5-mobile-review.png"
+              alt="Phone layout of the preference form"
+          /></a>
+        </div>
+      </details>
+      <p>
+        <a href="m5-inspection.png">Space overlay</a> ·
+        <a href="m5-bank-edit.png">Movement after a banking edit</a> ·
+        <a href="../results/browser.json">Browser verification</a>
+      </p>
+      <h3 id="plates">Selected final maps</h3>
+      <div class="collection">
+        <figure>
+          <a href="final-gallery-36.png"
+            ><img
+              width="1388"
+              height="712"
+              loading="lazy"
+              src="final-gallery-36.png"
+              alt="Bank with a continuous two-column grid"
+          /></a>
+          <figcaption>
+            Bank showcase · <a href="final-gallery-36.svg">SVG</a> ·
+            <a href="/?model=gallery-36">Open map</a>
+          </figcaption>
+        </figure>
+        <figure>
+          <a href="final-telecom.png"
+            ><img
+              width="1244"
+              height="700"
+              loading="lazy"
+              src="final-telecom.png"
+              alt="Four telecom domains arranged in two tiers"
+          /></a>
+          <figcaption>
+            Fibre connectivity · <a href="final-telecom.svg">SVG</a> ·
+            <a href="/?model=telecom">Open map</a>
+          </figcaption>
+        </figure>
+        <figure>
+          <a href="final-port.png"
+            ><img
+              width="816"
+              height="868"
+              loading="lazy"
+              src="final-port.png"
+              alt="Port operations with equal domains"
+          /></a>
+          <figcaption>
+            Port operations, 4:3 · <a href="final-port.svg">SVG</a> ·
+            <a href="/?model=port&amp;frame=4:3">Open map</a>
+          </figcaption>
+        </figure>
+        <figure>
+          <a href="final-travel.png"
+            ><img
+              width="1020"
+              height="640"
+              loading="lazy"
+              src="final-travel.png"
+              alt="Destination services, with a mix of groups and leaves"
+          /></a>
+          <figcaption>
+            Destination services · <a href="final-travel.svg">SVG</a> ·
+            <a href="/?model=travel">Open map</a>
+          </figcaption>
+        </figure>
+      </div>
+      <p>
+        More SVGs · <a href="final-retail-bank-reference.svg">Retail banking</a> ·
+        <a href="final-airline.svg">Airline operations</a> ·
+        <a href="final-languages.svg">Multilingual services</a> ·
+        <a href="final-deep-and-mixed.svg">Deep hierarchy</a>
+      </p>
+    </article>
+    <footer><a href="/">Open CapViz ↗</a> · <a href="#m1">Back to the first render</a></footer>
+  </main>
+</html>

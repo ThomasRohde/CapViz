@@ -1,0 +1,184 @@
+{
+  "tree": {
+    "id": "enterprise",
+    "name": "Enterprise Capability Model",
+    "children": [
+      {
+        "id": "customers",
+        "name": "Serve Customers",
+        "children": [
+          {
+            "id": "acquisition",
+            "name": "Acquire Customers",
+            "children": [
+              {
+                "id": "prospects",
+                "name": "Identify Prospects"
+              },
+              {
+                "id": "needs",
+                "name": "Assess Needs"
+              },
+              {
+                "id": "onboarding",
+                "name": "Onboard Customers"
+              }
+            ]
+          },
+          {
+            "id": "relationships",
+            "name": "Manage Relationships",
+            "children": [
+              {
+                "id": "profiles",
+                "name": "Maintain Profiles"
+              },
+              {
+                "id": "offers",
+                "name": "Tailor Offers"
+              },
+              {
+                "id": "retention",
+                "name": "Retain Customers"
+              }
+            ]
+          },
+          {
+            "id": "complaints",
+            "name": "Resolve Complaints"
+          },
+          {
+            "id": "consent",
+            "name": "Manage Consent"
+          }
+        ]
+      },
+      {
+        "id": "payments",
+        "name": "Process Payments",
+        "children": [
+          {
+            "id": "initiation",
+            "name": "Initiate Payments"
+          },
+          {
+            "id": "execution",
+            "name": "Execute Payments",
+            "children": [
+              {
+                "id": "routing",
+                "name": "Route Payments"
+              },
+              {
+                "id": "settlement",
+                "name": "Settle Payments"
+              },
+              {
+                "id": "reconciliation",
+                "name": "Reconcile Payments"
+              }
+            ]
+          },
+          {
+            "id": "exceptions",
+            "name": "Resolve Exceptions"
+          }
+        ]
+      },
+      {
+        "id": "credit",
+        "name": "Provide Credit",
+        "children": [
+          {
+            "id": "origination",
+            "name": "Originate Credit",
+            "children": [
+              {
+                "id": "assessment",
+                "name": "Assess Borrowers"
+              },
+              {
+                "id": "approval",
+                "name": "Approve Credit"
+              }
+            ]
+          },
+          {
+            "id": "servicing",
+            "name": "Service Loans"
+          }
+        ]
+      },
+      {
+        "id": "risk",
+        "name": "Control Risk",
+        "children": [
+          {
+            "id": "risk-assessment",
+            "name": "Assess Risk"
+          },
+          {
+            "id": "controls",
+            "name": "Monitor Controls"
+          }
+        ]
+      }
+    ]
+  },
+  "options": {
+    "leafW": 96,
+    "leafH": 48,
+    "gap": 8,
+    "pad": 8,
+    "header": 30,
+    "maxWidth": 498
+  },
+  "reference": {
+    "nodeCount": 27,
+    "leafCount": 18,
+    "retainedRootSizes": 131,
+    "eligibleRootSizes": 5,
+    "expectedSizesByWidth": {
+      "143": null,
+      "144": [
+        144,
+        1414
+      ],
+      "288": [
+        280,
+        828
+      ],
+      "320": [
+        280,
+        828
+      ],
+      "480": [
+        472,
+        614
+      ],
+      "498": [
+        488,
+        568
+      ],
+      "704": [
+        640,
+        456
+      ]
+    },
+    "firstRowSpread": 10,
+    "rootRowSpreadSum": 20
+  },
+  "experiment": {
+    "removeProfile": {
+      "id": "customers",
+      "w": 336,
+      "h": 354
+    },
+    "expectedRoot": [
+      472,
+      614
+    ],
+    "firstRowSpread": 46,
+    "rootRowSpreadSum": 56
+  }
+}

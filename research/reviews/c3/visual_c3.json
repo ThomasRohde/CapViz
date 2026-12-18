@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "reviewer": {
+    "type": "agent",
+    "role": "independent blind visual critic",
+    "id": "visual_c3",
+    "harness": "Codex fresh context, PNG inspection"
+  },
+  "experiment": "c3",
+  "manifest": "manifest.json",
+  "limitations": "One agent reviewing selected common-scale comparisons. Reasons condensed. Some equal geometry fingerprints have different SVG styles.",
+  "votes": [
+    {
+      "pair": 1,
+      "choice": "A",
+      "strength": "strong",
+      "reasons": "Nested bands make Product Delivery inside Delivery Management immediately clear."
+    },
+    {
+      "pair": 2,
+      "choice": "B",
+      "strength": "slight",
+      "reasons": "Better breaks keep record retention together and fewer endings in of and and."
+    },
+    {
+      "pair": 3,
+      "choice": "B",
+      "strength": "slight",
+      "reasons": "Centred headings echo the centred short rows in Products, Channels and Risk."
+    },
+    {
+      "pair": 4,
+      "choice": "A",
+      "strength": "material",
+      "reasons": "Channel Management, Sales Management and Customer Service have distinct bands."
+    },
+    {
+      "pair": 5,
+      "choice": "A",
+      "strength": "material",
+      "reasons": "Wind farms and Solar have clearer boundaries above Storage."
+    },
+    {
+      "pair": 6,
+      "choice": "reject both",
+      "strength": "strong",
+      "reasons": "Business Impact Analysis and several recovery cards float in gaps. Order is unclear."
+    }
+  ]
+}

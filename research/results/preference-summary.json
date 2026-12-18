@@ -1,0 +1,289 @@
+{
+  "version": 1,
+  "role": "agent",
+  "candidate": "capviz",
+  "control": "ordered",
+  "split": "held-out",
+  "excluded": 0,
+  "repeats": 0,
+  "repeatAgreements": 0,
+  "total": {
+    "n": 16,
+    "wins": 9,
+    "losses": 7,
+    "ties": 0,
+    "neither": 0,
+    "net": 0.125
+  },
+  "families": [
+    {
+      "id": "housing",
+      "n": 2,
+      "wins": 0,
+      "losses": 2,
+      "ties": 0,
+      "neither": 0,
+      "net": -1
+    },
+    {
+      "id": "museum",
+      "n": 2,
+      "wins": 2,
+      "losses": 0,
+      "ties": 0,
+      "neither": 0,
+      "net": 1
+    },
+    {
+      "id": "travel",
+      "n": 2,
+      "wins": 2,
+      "losses": 0,
+      "ties": 0,
+      "neither": 0,
+      "net": 1
+    },
+    {
+      "id": "university",
+      "n": 2,
+      "wins": 0,
+      "losses": 2,
+      "ties": 0,
+      "neither": 0,
+      "net": -1
+    },
+    {
+      "id": "telecom",
+      "n": 2,
+      "wins": 2,
+      "losses": 0,
+      "ties": 0,
+      "neither": 0,
+      "net": 1
+    },
+    {
+      "id": "airline",
+      "n": 2,
+      "wins": 1,
+      "losses": 1,
+      "ties": 0,
+      "neither": 0,
+      "net": 0
+    },
+    {
+      "id": "city",
+      "n": 2,
+      "wins": 2,
+      "losses": 0,
+      "ties": 0,
+      "neither": 0,
+      "net": 1
+    },
+    {
+      "id": "factory",
+      "n": 2,
+      "wins": 0,
+      "losses": 2,
+      "ties": 0,
+      "neither": 0,
+      "net": -1
+    }
+  ],
+  "reviewers": [
+    {
+      "id": "holdout_raven",
+      "n": 8,
+      "wins": 4,
+      "losses": 4,
+      "ties": 0,
+      "neither": 0,
+      "net": 0
+    },
+    {
+      "id": "holdout_pine",
+      "n": 8,
+      "wins": 5,
+      "losses": 3,
+      "ties": 0,
+      "neither": 0,
+      "net": 0.25
+    }
+  ],
+  "equalFamilyNet": 0.125,
+  "familyBootstrap95": [
+    -0.5,
+    0.75
+  ],
+  "sideAChoices": 11,
+  "candidateShownOnLeft": 10,
+  "predictors": [
+    {
+      "field": "worstMismatch",
+      "criterion": "lower",
+      "decisive": 12,
+      "agree": 5,
+      "familyMeanAgreement": 0.4166666666666667,
+      "disagreements": [
+        "housing",
+        "university",
+        "airline",
+        "factory"
+      ]
+    },
+    {
+      "field": "rootMismatch",
+      "criterion": "lower",
+      "decisive": 10,
+      "agree": 5,
+      "familyMeanAgreement": 0.5,
+      "disagreements": [
+        "housing",
+        "university",
+        "airline"
+      ]
+    },
+    {
+      "field": "guides",
+      "criterion": "higher",
+      "decisive": 16,
+      "agree": 7,
+      "familyMeanAgreement": 0.4375,
+      "disagreements": [
+        "museum",
+        "travel",
+        "telecom",
+        "city",
+        "airline"
+      ]
+    },
+    {
+      "field": "crossLevel",
+      "criterion": "higher",
+      "decisive": 4,
+      "agree": 2,
+      "familyMeanAgreement": 0.5,
+      "disagreements": [
+        "factory"
+      ]
+    },
+    {
+      "field": "largestHole",
+      "criterion": "lower",
+      "decisive": 12,
+      "agree": 5,
+      "familyMeanAgreement": 0.4166666666666667,
+      "disagreements": [
+        "housing",
+        "university",
+        "factory",
+        "airline"
+      ]
+    },
+    {
+      "field": "empty",
+      "criterion": "lower",
+      "decisive": 16,
+      "agree": 11,
+      "familyMeanAgreement": 0.6875,
+      "disagreements": [
+        "housing",
+        "airline",
+        "factory"
+      ]
+    },
+    {
+      "field": "orphanRows",
+      "criterion": "lower",
+      "decisive": 8,
+      "agree": 3,
+      "familyMeanAgreement": 0.375,
+      "disagreements": [
+        "university",
+        "telecom",
+        "airline"
+      ]
+    },
+    {
+      "field": "fragmentation",
+      "criterion": "lower",
+      "decisive": 16,
+      "agree": 7,
+      "familyMeanAgreement": 0.4375,
+      "disagreements": [
+        "museum",
+        "travel",
+        "telecom",
+        "city",
+        "airline"
+      ]
+    },
+    {
+      "field": "silhouette",
+      "criterion": "lower",
+      "decisive": 10,
+      "agree": 5,
+      "familyMeanAgreement": 0.5,
+      "disagreements": [
+        "travel",
+        "factory",
+        "airline"
+      ]
+    },
+    {
+      "field": "frameFill",
+      "criterion": "higher",
+      "decisive": 10,
+      "agree": 5,
+      "familyMeanAgreement": 0.5,
+      "disagreements": [
+        "university",
+        "factory",
+        "airline"
+      ]
+    },
+    {
+      "field": "displayType",
+      "criterion": "higher",
+      "decisive": 8,
+      "agree": 7,
+      "familyMeanAgreement": 0.875,
+      "disagreements": [
+        "airline"
+      ]
+    },
+    {
+      "field": "coverage",
+      "criterion": "higher",
+      "decisive": 8,
+      "agree": 7,
+      "familyMeanAgreement": 0.875,
+      "disagreements": [
+        "airline"
+      ]
+    },
+    {
+      "field": "motion",
+      "criterion": "lower",
+      "decisive": 0,
+      "agree": 0,
+      "familyMeanAgreement": null,
+      "disagreements": []
+    },
+    {
+      "field": "p95Movement",
+      "criterion": "lower",
+      "decisive": 0,
+      "agree": 0,
+      "familyMeanAgreement": null,
+      "disagreements": []
+    },
+    {
+      "field": "neighbourRetention",
+      "criterion": "higher",
+      "decisive": 0,
+      "agree": 0,
+      "familyMeanAgreement": null,
+      "disagreements": []
+    }
+  ]
+}

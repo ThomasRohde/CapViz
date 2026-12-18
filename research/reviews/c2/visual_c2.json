@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "reviewer": {
+    "type": "agent",
+    "role": "independent blind visual critic",
+    "id": "visual_c2",
+    "harness": "Codex fresh context, PNG inspection"
+  },
+  "experiment": "c2",
+  "manifest": "manifest.json",
+  "limitations": "One agent reviewing selected common-scale comparisons. Small type in both versions of 03. Reasons condensed from the independent review.",
+  "votes": [
+    {
+      "pair": 1,
+      "choice": "A",
+      "strength": "strong",
+      "reasons": "Safety & security and Commercial services form two balanced blocks. The other gives Commercial services undue prominence."
+    },
+    {
+      "pair": 2,
+      "choice": "B",
+      "strength": "material",
+      "reasons": "Three aligned rows help locate six domains, removing gaps under Risk and Channels."
+    },
+    {
+      "pair": 3,
+      "choice": "A",
+      "strength": "slight",
+      "reasons": "Four by two makes Payments and Lending Operations easier to compare. Small labels on both."
+    },
+    {
+      "pair": 4,
+      "choice": "A",
+      "strength": "strong",
+      "reasons": "Equal visual weight, consistent three-row grids and aligned edges."
+    },
+    {
+      "pair": 5,
+      "choice": "B",
+      "strength": "slight",
+      "reasons": "Two rows reduce the void beneath Control Risk. A has a clearer payment sequence."
+    },
+    {
+      "pair": 6,
+      "choice": "A",
+      "strength": "material",
+      "reasons": "Customers reads naturally in rows of three and two. Less distracting gap by Asset care."
+    }
+  ]
+}

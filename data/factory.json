@@ -1,0 +1,192 @@
+{
+  "id": "factory",
+  "name": "Precision manufacturing",
+  "roots": [
+    {
+      "id": "factory-1",
+      "name": "Product management",
+      "children": [
+        {
+          "id": "factory-1-1",
+          "name": "Design"
+        },
+        {
+          "id": "factory-1-2",
+          "name": "Prototyping"
+        },
+        {
+          "id": "factory-1-3",
+          "name": "Specification"
+        },
+        {
+          "id": "factory-1-4",
+          "name": "Bill of materials"
+        },
+        {
+          "id": "factory-1-5",
+          "name": "Engineering change"
+        },
+        {
+          "id": "factory-1-6",
+          "name": "Lifecycle support"
+        },
+        {
+          "id": "factory-1-7",
+          "name": "Costing"
+        }
+      ]
+    },
+    {
+      "id": "factory-2",
+      "name": "Production planning",
+      "children": [
+        {
+          "id": "factory-2-1",
+          "name": "Capacity"
+        },
+        {
+          "id": "factory-2-2",
+          "name": "Materials"
+        },
+        {
+          "id": "factory-2-3",
+          "name": "Labour"
+        },
+        {
+          "id": "factory-2-4",
+          "name": "Scheduling"
+        }
+      ]
+    },
+    {
+      "id": "factory-3",
+      "name": "Assembly",
+      "children": [
+        {
+          "id": "factory-3-1",
+          "name": "Work cells",
+          "children": [
+            {
+              "id": "factory-3-1-1",
+              "name": "Tooling"
+            },
+            {
+              "id": "factory-3-1-2",
+              "name": "Calibration"
+            },
+            {
+              "id": "factory-3-1-3",
+              "name": "Fabrication"
+            }
+          ]
+        },
+        {
+          "id": "factory-3-2",
+          "name": "Finishing",
+          "children": [
+            {
+              "id": "factory-3-2-1",
+              "name": "Cleaning"
+            },
+            {
+              "id": "factory-3-2-2",
+              "name": "Surface treatment"
+            },
+            {
+              "id": "factory-3-2-3",
+              "name": "Labelling"
+            },
+            {
+              "id": "factory-3-2-4",
+              "name": "Packing"
+            }
+          ]
+        },
+        {
+          "id": "factory-3-3",
+          "name": "Quality control",
+          "children": [
+            {
+              "id": "factory-3-3-1",
+              "name": "Sampling"
+            },
+            {
+              "id": "factory-3-3-2",
+              "name": "Inspection"
+            },
+            {
+              "id": "factory-3-3-3",
+              "name": "Rework"
+            },
+            {
+              "id": "factory-3-3-4",
+              "name": "Traceability"
+            },
+            {
+              "id": "factory-3-3-5",
+              "name": "Release"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "factory-4",
+      "name": "Maintenance",
+      "children": [
+        {
+          "id": "factory-4-1",
+          "name": "Assets",
+          "children": [
+            {
+              "id": "factory-4-1-1",
+              "name": "Preventive care"
+            },
+            {
+              "id": "factory-4-1-2",
+              "name": "Repair"
+            },
+            {
+              "id": "factory-4-1-3",
+              "name": "Replacement"
+            }
+          ]
+        },
+        {
+          "id": "factory-4-2",
+          "name": "Spares"
+        }
+      ]
+    },
+    {
+      "id": "factory-5",
+      "name": "Procurement",
+      "children": [
+        {
+          "id": "factory-5-1",
+          "name": "Supplier quality"
+        },
+        {
+          "id": "factory-5-2",
+          "name": "Ordering"
+        },
+        {
+          "id": "factory-5-3",
+          "name": "Receipts"
+        },
+        {
+          "id": "factory-5-4",
+          "name": "Supplier performance"
+        },
+        {
+          "id": "factory-5-5",
+          "name": "Inventory"
+        },
+        {
+          "id": "factory-5-6",
+          "name": "Expediting"
+        }
+      ]
+    }
+  ]
+}

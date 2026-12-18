@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CapViz · Layout workbench</title>
+    <link rel="stylesheet" href="/web/workbench.css" />
+    <link rel="stylesheet" href="/web/studio.css" />
+    <link rel="icon" type="image/svg+xml" href="/web/mark.svg" />
+  </head>
+  <body>
+    <header>
+      <div class="brand"><img src="/web/mark.svg" width="31" height="31" alt="" />CapViz</div>
+      <div class="model"><select id="model" aria-label="Capability model"></select></div>
+      <button
+        id="import"
+        title="Import JSON"
+        aria-label="Import JSON"
+        class="icon"
+        data-icon="import"
+      ></button>
+      <input id="file" type="file" accept=".json,application/json" hidden />
+      <div class="modes" role="group" aria-label="View">
+        <button data-mode="map" aria-pressed="true" data-icon="map">Map</button>
+        <button data-mode="compare" aria-pressed="false" data-icon="compare">Compare</button>
+        <button data-mode="review" aria-pressed="false" data-icon="review">Blind review</button>
+      </div>
+      <div class="actions">
+        <a
+          href="/research/gallery/"
+          target="_blank"
+          rel="noopener"
+          title="Development gallery"
+          class="icon"
+          data-icon="gallery"
+          aria-label="Development gallery"
+        ></a>
+        <button
+          id="export"
+          data-icon="download"
+          class="primary"
+          aria-expanded="false"
+          aria-controls="exports"
+        >
+          Export
+        </button>
+        <div id="exports" class="popup" hidden>
+          <small id="exportTitle">Current map</small>
+          <button data-save="svg">Diagram · SVG</button
+          ><button data-save="png">Diagram · PNG<small id="pixels"></small></button>
+          <button data-save="layout">Layout · JSON</button>
+          <button data-save="model">Model · JSON</button>
+          <hr />
+          <button data-save="experiment">Experiment · JSON</button>
+          <button data-save="preferences">Preferences · JSON<small id="voteCount"></small></button>
+        </div>
+      </div>
+    </header>
+    <div id="workspace">
+      <aside id="panel" aria-label="Tools">
+        <div class="tabs">
+          <button class="active" data-tab="controls" aria-pressed="true">Layout</button>
+          <button data-tab="inspection" aria-pressed="false">Inspect</button>
+          <button data-tab="explore" aria-pressed="false">Find</button>
+          <button id="close" class="icon" aria-label="Hide panel" data-icon="panel"></button>
+        </div>
+        <section id="controls">
+          <fieldset id="pairSettings" hidden>
+            <legend>Comparison</legend>
+            <label
+              ><select id="pairing" aria-label="Compare by">
+                <option value="algorithms">Two algorithms</option>
+                <option value="edit">Before and after edit</option>
+                <option value="stability">Fresh vs incremental</option>
+                <option value="pin">Pinned vs current</option>
+              </select></label
+            >
+            <small id="pairHelp"></small>
+          </fieldset>
+          <fieldset>
+            <legend>Composition</legend>
+            <label
+              ><span id="algorithmText">Algorithm</span
+              ><select id="algorithm"></select
+            ></label>
+            <label id="otherAlgorithm" hidden>Algorithm B<select id="algorithmB"></select></label>
+            <div id="edits" hidden>
+              <label id="sequenceLine">Edit sequence<select id="sequence"></select></label>
+              <label>Edit step<select id="step"></select></label>
+              <button id="compareEdit" type="button" class="plain" data-icon="compare">
+                Compare this edit
+              </button>
+            </div>
+            <label id="usePrevious" class="check" hidden
+              ><input type="checkbox" id="update" checked />Use previous geometry</label
+            >
+            <div class="formTitle">Target frame</div>
+            <div id="frames" class="frames" role="group" aria-label="Target frame"></div>
+            <label class="inline"
+              >Width limit <input id="width" type="number" placeholder="Auto" min="1" max="10000000"
+            /></label>
+            <label class="inline">Visible levels<select id="depth"></select></label>
+            <button id="bankPreset" class="plain" hidden>Use 498 px reference settings</button>
+            <small id="manualNote" hidden
+              >Fixed September dimensions apply to both maps, including the 160 × 56 px leaves. Extra insets
+              are allowed on the hand composition.</small
+            >
+          </fieldset>
+          <fieldset id="dimensions">
+            <legend>Geometry <small>px</small></legend>
+            <div class="two">
+              <label>Leaf width<input type="number" id="leafWidth" min="1" max="10000000" /></label>
+              <label>Leaf height<input type="number" id="leafHeight" min="1" max="10000000" /></label>
+              <label>Gap<input type="number" id="gap" min="0" max="10000000" /></label>
+              <label>Padding<input type="number" id="padding" min="0" max="10000000" /></label>
+              <label>Title band<input type="number" id="titleHeight" min="1" max="10000000" /></label>
+              <label>Type size<input type="number" id="fontSize" min="6" max="128" /></label>
+            </div>
+          </fieldset>
+          <details id="advanced">
+            <summary>Search limits</summary>
+            <label class="inline"
+              >Child frontier<input id="frontier" type="number" min="4" max="64"
+            /></label>
+            <label class="inline"
+              >Operation budget<input id="budget" type="number" min="0" max="5000000"
+            /></label>
+            <small>Applies to bounded searches. At the limit the engine returns balanced rows.</small>
+          </details>
+          <button id="reset" data-icon="reset">Reset layout settings</button>
+        </section>
+        <section id="inspection" hidden>
+          <fieldset>
+            <legend>Overlays</legend>
+            <div class="checks" id="layers"></div>
+            <small id="layerHelp">Select a layer to show it on the map.</small>
+          </fieldset>
+          <div id="report"></div>
+        </section>
+        <section id="explore" hidden>
+          <label
+            >Find a capability<input type="search" id="query" placeholder="Name or ID" autocomplete="off"
+          /></label>
+          <div id="selection" hidden></div>
+          <div id="resultTools">
+            <small id="resultCount"></small><button class="plain" id="expandAll">Show all levels</button>
+          </div>
+          <div id="results"></div>
+        </section>
+      </aside>
+      <main>
+        <div id="bar">
+          <button id="open" class="icon" data-icon="panel" aria-label="Show panel" hidden></button>
+          <strong id="caption"></strong><small id="count"></small><span class="spacer"></span>
+          <span id="state" role="status"></span>
+          <button id="pin" title="Keep this map for a before and after comparison" data-icon="pin">
+            Pin map
+          </button>
+          <button id="frameView" data-icon="frame" aria-pressed="false" title="Show the target frame">
+            Frame
+          </button>
+          <div class="switch" id="scaleMode" hidden>
+            <button id="sync" data-icon="link" aria-pressed="true" title="Shared zoom and pan">
+              Same scale
+            </button>
+            <button
+              id="independent"
+              aria-pressed="false"
+              title="Fit each map to its target frame and navigate separately"
+            >
+              Frame fit
+            </button>
+          </div>
+        </div>
+        <div id="notice" role="alert" hidden></div>
+        <div id="views">
+          <div class="column" id="columnA">
+            <button class="paneHead" id="headA" hidden><b>A</b><span></span><small></small></button>
+            <div
+              class="pane"
+              id="paneA"
+              tabindex="0"
+              aria-label="Map A. Use arrow keys to pan, plus and minus to zoom, zero to fit."
+            >
+              <div class="scene"></div>
+            </div>
+          </div>
+          <div class="column" id="columnB" hidden>
+            <button class="paneHead" id="headB"><b>B</b><span></span><small></small></button>
+            <div
+              class="pane"
+              id="paneB"
+              tabindex="0"
+              aria-label="Map B. Use arrow keys to pan, plus and minus to zoom, zero to fit."
+            >
+              <div class="scene"></div>
+            </div>
+          </div>
+        </div>
+        <div id="bottom">
+          <span id="size"></span>
+          <div class="camera">
+            <button class="icon" id="minus" data-icon="minus" aria-label="Zoom out"></button
+            ><button id="zoom" title="Actual size">100%</button
+            ><button class="icon" id="plus" data-icon="plus" aria-label="Zoom in"></button
+            ><button id="fit" data-icon="fit">Fit</button>
+          </div>
+          <span id="frameText"></span>
+        </div>
+        <div id="review" hidden>
+          <div id="ballot">
+            <div class="question">
+              <strong>Which is clearer?</strong><small>Check hierarchy, rhythm and reading order.</small>
+            </div>
+            <div id="choices" role="group" aria-label="Preference">
+              <button data-vote="A">A</button><button data-vote="B">B</button>
+              <button data-vote="tie">Tie</button><button data-vote="reject both">Neither</button>
+            </div>
+            <label
+              ><span>Strength</span
+              ><select id="strength" aria-label="Preference strength">
+                <option value="slight">Slight</option>
+                <option value="material" selected>Material</option>
+                <option value="strong">Strong</option>
+              </select></label
+            >
+            <label class="reason"
+              ><span>Reason</span
+              ><input
+                id="reason"
+                type="text"
+                placeholder="What stood out?"
+                maxlength="800"
+                aria-label="Reason"
+            /></label>
+            <label
+              ><span>Reviewer</span
+              ><select id="reviewer" aria-label="Reviewer type">
+                <option value="human">Human</option>
+                <option value="agent">AI</option>
+              </select></label
+            >
+            <button id="vote" class="primary" disabled>Save &amp; reveal</button>
+          </div>
+          <div id="reveal" hidden>
+            <div><strong id="reviewStatus" role="status"></strong><small id="revealDetail"></small></div>
+            <button id="reviewExit">Finish</button><button id="next" class="primary">Next pair</button>
+          </div>
+          <small id="privacy">Votes stay in this browser. Export preferences to keep a copy.</small>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="/dist/web/studio.js"></script>
+  </body>
+</html>

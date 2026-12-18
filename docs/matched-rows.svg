@@ -1,0 +1,277 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1104" height="784" viewBox="0 0 1104 784" role="img" aria-labelledby="title desc">
+  <title id="title">One extra shape changes the banking map</title>
+  <desc id="desc">The reference layout keeps a taller Serve Customers shape, aligning it within ten pixels of Process Payments. Removing this shape increases the difference to 46 pixels. Both maps have the same scale.</desc>
+  <rect width="1104" height="784" fill="#f8f8f4"/>
+  <g font-family="Arial, sans-serif" fill="#182e42">
+  <text x="36" y="40" font-weight="bold" font-size="25">How one subtree changes the whole map</text>
+  <text x="36" y="66" font-size="15">Same 27 capabilities, 498 px width limit and 96 × 48 px leaves. Shading marks the gap below the shorter group.</text>
+  <g transform="translate(36 0)">
+  <text y="105" font-size="19" font-weight="bold" fill="#006956">Matched rows reference</text>
+  <text y="129" font-size="15">488 × 568 px overall   ·   10 px difference in the first row</text>
+  <g transform="translate(0 146)">
+<g transform="translate(0 0)">
+<rect x=".5" y=".5" width="487" height="567" rx="3" stroke="#253e53" fill="#e6eced"/>
+<path fill="#253e53" d="M0 0H488V30H0Z"/>
+<text x="244" y="20" text-anchor="middle" fill="white" font-size="14" font-weight="bold">Enterprise Capability Model</text>
+<g transform="translate(8 38)">
+<rect x=".5" y=".5" width="335" height="353" rx="3" stroke="#88a9bb" fill="#c5dee6"/>
+<text x="168" y="20" text-anchor="middle" fill="#152f41" font-size="12" font-weight="bold">Serve Customers</text>
+<g transform="translate(8 38)">
+<rect x=".5" y=".5" width="215" height="149" rx="3" stroke="#b0c7d2" fill="#e5f0f3"/>
+<text x="108" y="20" text-anchor="middle" fill="#152f41" font-size="11" font-weight="bold">Acquire Customers</text>
+<g transform="translate(8 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Identify</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Prospects</text>
+</g>
+<g transform="translate(112 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Assess</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Needs</text>
+</g>
+<g transform="translate(60 94)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Onboard</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Customers</text>
+</g>
+</g>
+<g transform="translate(8 196)">
+<rect x=".5" y=".5" width="319" height="93" rx="3" stroke="#b0c7d2" fill="#e5f0f3"/>
+<text x="160" y="20" text-anchor="middle" fill="#152f41" font-size="11" font-weight="bold">Manage Relationships</text>
+<g transform="translate(8 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Maintain</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Profiles</text>
+</g>
+<g transform="translate(112 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Tailor</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Offers</text>
+</g>
+<g transform="translate(216 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Retain</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Customers</text>
+</g>
+</g>
+<g transform="translate(68 298)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Resolve</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Complaints</text>
+</g>
+<g transform="translate(172 298)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Manage</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Consent</text>
+</g>
+</g>
+<g transform="translate(352 38)">
+<rect x=".5" y=".5" width="127" height="363" rx="3" stroke="#88a9bb" fill="#c5dee6"/>
+<text x="64" y="20" text-anchor="middle" fill="#152f41" font-size="12" font-weight="bold">Process Payments</text>
+<g transform="translate(16 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Initiate</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Payments</text>
+</g>
+<g transform="translate(8 94)">
+<rect x=".5" y=".5" width="111" height="205" rx="3" stroke="#b0c7d2" fill="#e5f0f3"/>
+<text x="56" y="20" text-anchor="middle" fill="#152f41" font-size="11" font-weight="bold">Execute Payments</text>
+<g transform="translate(8 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Route</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Payments</text>
+</g>
+<g transform="translate(8 94)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Settle</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Payments</text>
+</g>
+<g transform="translate(8 150)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Reconcile</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Payments</text>
+</g>
+</g>
+<g transform="translate(16 308)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Resolve</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Exceptions</text>
+</g>
+</g>
+<g transform="translate(8 410)">
+<rect x=".5" y=".5" width="335" height="139" rx="3" stroke="#88a9bb" fill="#c5dee6"/>
+<text x="168" y="20" text-anchor="middle" fill="#152f41" font-size="12" font-weight="bold">Provide Credit</text>
+<g transform="translate(8 38)">
+<rect x=".5" y=".5" width="215" height="93" rx="3" stroke="#b0c7d2" fill="#e5f0f3"/>
+<text x="108" y="20" text-anchor="middle" fill="#152f41" font-size="11" font-weight="bold">Originate Credit</text>
+<g transform="translate(8 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Assess</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Borrowers</text>
+</g>
+<g transform="translate(112 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Approve</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Credit</text>
+</g>
+</g>
+<g transform="translate(232 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Service</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Loans</text>
+</g>
+</g>
+<g transform="translate(352 410)">
+<rect x=".5" y=".5" width="111" height="149" rx="3" stroke="#88a9bb" fill="#c5dee6"/>
+<text x="56" y="20" text-anchor="middle" fill="#152f41" font-size="12" font-weight="bold">Control Risk</text>
+<g transform="translate(8 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Assess</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Risk</text>
+</g>
+<g transform="translate(8 94)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Monitor</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Controls</text>
+</g>
+</g>
+</g>
+    <rect x="8" y="392" width="336" height="10" fill="#006956" opacity=".21"/>
+    <path d="M8 392h336m0 10h-336" stroke="#006956" stroke-width="1.5"/>
+  </g></g>
+  <g transform="translate(588 0)">
+  <text y="105" font-size="19" font-weight="bold" fill="#ac4519">336 × 354 option removed</text>
+  <text y="129" font-size="15">472 × 614 px overall   ·   46 px difference in the first row</text>
+  <g transform="translate(0 146)">
+<g transform="translate(0 0)">
+<rect x=".5" y=".5" width="471" height="613" rx="3" stroke="#253e53" fill="#e6eced"/>
+<path fill="#253e53" d="M0 0H472V30H0Z"/>
+<text x="236" y="20" text-anchor="middle" fill="white" font-size="14" font-weight="bold">Enterprise Capability Model</text>
+<g transform="translate(8 38)">
+<rect x=".5" y=".5" width="231" height="409" rx="3" stroke="#88a9bb" fill="#c5dee6"/>
+<text x="116" y="20" text-anchor="middle" fill="#152f41" font-size="12" font-weight="bold">Serve Customers</text>
+<g transform="translate(8 38)">
+<rect x=".5" y=".5" width="215" height="149" rx="3" stroke="#b0c7d2" fill="#e5f0f3"/>
+<text x="108" y="20" text-anchor="middle" fill="#152f41" font-size="11" font-weight="bold">Acquire Customers</text>
+<g transform="translate(8 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Identify</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Prospects</text>
+</g>
+<g transform="translate(112 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Assess</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Needs</text>
+</g>
+<g transform="translate(60 94)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Onboard</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Customers</text>
+</g>
+</g>
+<g transform="translate(8 196)">
+<rect x=".5" y=".5" width="215" height="149" rx="3" stroke="#b0c7d2" fill="#e5f0f3"/>
+<text x="108" y="20" text-anchor="middle" fill="#152f41" font-size="11" font-weight="bold">Manage Relationships</text>
+<g transform="translate(8 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Maintain</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Profiles</text>
+</g>
+<g transform="translate(112 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Tailor</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Offers</text>
+</g>
+<g transform="translate(60 94)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Retain</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Customers</text>
+</g>
+</g>
+<g transform="translate(16 354)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Resolve</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Complaints</text>
+</g>
+<g transform="translate(120 354)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Manage</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Consent</text>
+</g>
+</g>
+<g transform="translate(248 38)">
+<rect x=".5" y=".5" width="127" height="363" rx="3" stroke="#88a9bb" fill="#c5dee6"/>
+<text x="64" y="20" text-anchor="middle" fill="#152f41" font-size="12" font-weight="bold">Process Payments</text>
+<g transform="translate(16 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Initiate</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Payments</text>
+</g>
+<g transform="translate(8 94)">
+<rect x=".5" y=".5" width="111" height="205" rx="3" stroke="#b0c7d2" fill="#e5f0f3"/>
+<text x="56" y="20" text-anchor="middle" fill="#152f41" font-size="11" font-weight="bold">Execute Payments</text>
+<g transform="translate(8 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Route</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Payments</text>
+</g>
+<g transform="translate(8 94)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Settle</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Payments</text>
+</g>
+<g transform="translate(8 150)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Reconcile</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Payments</text>
+</g>
+</g>
+<g transform="translate(16 308)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Resolve</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Exceptions</text>
+</g>
+</g>
+<g transform="translate(8 456)">
+<rect x=".5" y=".5" width="335" height="139" rx="3" stroke="#88a9bb" fill="#c5dee6"/>
+<text x="168" y="20" text-anchor="middle" fill="#152f41" font-size="12" font-weight="bold">Provide Credit</text>
+<g transform="translate(8 38)">
+<rect x=".5" y=".5" width="215" height="93" rx="3" stroke="#b0c7d2" fill="#e5f0f3"/>
+<text x="108" y="20" text-anchor="middle" fill="#152f41" font-size="11" font-weight="bold">Originate Credit</text>
+<g transform="translate(8 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Assess</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Borrowers</text>
+</g>
+<g transform="translate(112 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Approve</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Credit</text>
+</g>
+</g>
+<g transform="translate(232 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Service</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Loans</text>
+</g>
+</g>
+<g transform="translate(352 456)">
+<rect x=".5" y=".5" width="111" height="149" rx="3" stroke="#88a9bb" fill="#c5dee6"/>
+<text x="56" y="20" text-anchor="middle" fill="#152f41" font-size="12" font-weight="bold">Control Risk</text>
+<g transform="translate(8 38)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Assess</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Risk</text>
+</g>
+<g transform="translate(8 94)">
+<rect x=".5" y=".5" width="95" height="47" rx="3" stroke="#b0c7d2" fill="white"/>
+<text x="48" y="21" font-size="12" text-anchor="middle">Monitor</text>
+<text x="48" y="35" font-size="12" text-anchor="middle">Controls</text>
+</g>
+</g>
+</g>
+    <rect x="248" y="402" width="128" height="46" fill="#ac4519" opacity=".21"/>
+    <path d="M248 402h128m0 46h-128" stroke="#ac4519" stroke-width="1.5"/>
+  </g></g>
+  </g>
+</svg>

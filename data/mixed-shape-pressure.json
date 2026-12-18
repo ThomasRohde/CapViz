@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "id": "mixed-shape-pressure",
+  "name": "Mixed Shape Pressure",
+  "description": "Eleven ordered siblings mixing leaf and container frontiers. Designed to expose prefix-search commitment and pruning pressure without relying on a flat awkward-count fixture.",
+  "tags": [
+    "synthetic",
+    "mixed-depth",
+    "interval-pressure",
+    "long-labels"
+  ],
+  "frames": [
+    {
+      "id": "sixteen-nine",
+      "name": "16:9",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": "a4-landscape",
+      "name": "A4 landscape",
+      "width": 1400,
+      "height": 990
+    }
+  ],
+  "roots": [
+    {
+      "id": "operational-resilience",
+      "name": "Operational Resilience and Service Continuity",
+      "children": [
+        {
+          "id": "resilience-governance",
+          "name": "Resilience Governance",
+          "children": [
+            {
+              "id": "resilience-policy",
+              "name": "Resilience Policy and Accountability"
+            },
+            {
+              "id": "obligations-mapping",
+              "name": "Regulatory Obligations Mapping"
+            }
+          ]
+        },
+        {
+          "id": "business-impact-analysis",
+          "name": "Business Impact Analysis"
+        },
+        {
+          "id": "critical-service-mapping",
+          "name": "Critical Service Mapping",
+          "children": [
+            {
+              "id": "service-inventory",
+              "name": "Important Business Service Inventory"
+            },
+            {
+              "id": "dependency-mapping",
+              "name": "People Process Technology Dependency Mapping"
+            },
+            {
+              "id": "impact-tolerances",
+              "name": "Impact Tolerance Definition"
+            }
+          ]
+        },
+        {
+          "id": "scenario-library",
+          "name": "Severe but Plausible Scenario Library"
+        },
+        {
+          "id": "continuity-planning",
+          "name": "Continuity Planning",
+          "children": [
+            {
+              "id": "response-playbooks",
+              "name": "Service Response Playbooks"
+            },
+            {
+              "id": "workaround-design",
+              "name": "Manual Workaround Design and Readiness"
+            }
+          ]
+        },
+        {
+          "id": "crisis-command",
+          "name": "Crisis Command and Decision Management"
+        },
+        {
+          "id": "emergency-communications",
+          "name": "Emergency Stakeholder Communications"
+        },
+        {
+          "id": "third-party-resilience",
+          "name": "Third-Party Resilience",
+          "children": [
+            {
+              "id": "supplier-criticality",
+              "name": "Critical Supplier Classification"
+            },
+            {
+              "id": "supplier-continuity",
+              "name": "Supplier Continuity Assurance"
+            },
+            {
+              "id": "exit-contingency",
+              "name": "Exit and Substitution Contingency"
+            }
+          ]
+        },
+        {
+          "id": "technology-recovery",
+          "name": "Technology and Data Recovery"
+        },
+        {
+          "id": "exercise-assurance",
+          "name": "Exercise and Assurance",
+          "children": [
+            {
+              "id": "simulation-exercises",
+              "name": "Cross-Functional Simulation Exercises"
+            },
+            {
+              "id": "control-assurance",
+              "name": "Resilience Control Assurance"
+            }
+          ]
+        },
+        {
+          "id": "recovery-improvement",
+          "name": "Post-Incident Recovery and Continuous Improvement"
+        }
+      ]
+    }
+  ]
+}

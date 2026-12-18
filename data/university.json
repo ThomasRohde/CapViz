@@ -1,0 +1,160 @@
+{
+  "id": "university",
+  "name": "University services",
+  "roots": [
+    {
+      "id": "university-1",
+      "name": "University",
+      "children": [
+        {
+          "id": "university-1-1",
+          "name": "Education",
+          "children": [
+            {
+              "id": "university-1-1-1",
+              "name": "Programme design",
+              "children": [
+                {
+                  "id": "university-1-1-1-1",
+                  "name": "Accreditation"
+                },
+                {
+                  "id": "university-1-1-1-2",
+                  "name": "Curriculum"
+                },
+                {
+                  "id": "university-1-1-1-3",
+                  "name": "Course scheduling"
+                }
+              ]
+            },
+            {
+              "id": "university-1-1-2",
+              "name": "Admissions",
+              "children": [
+                {
+                  "id": "university-1-1-2-1",
+                  "name": "Applications"
+                },
+                {
+                  "id": "university-1-1-2-2",
+                  "name": "Selection"
+                },
+                {
+                  "id": "university-1-1-2-3",
+                  "name": "Enrolment"
+                }
+              ]
+            },
+            {
+              "id": "university-1-1-3",
+              "name": "Examinations"
+            },
+            {
+              "id": "university-1-1-4",
+              "name": "Graduation"
+            }
+          ]
+        },
+        {
+          "id": "university-1-2",
+          "name": "Academic support",
+          "children": [
+            {
+              "id": "university-1-2-1",
+              "name": "Library services"
+            },
+            {
+              "id": "university-1-2-2",
+              "name": "Study guidance"
+            },
+            {
+              "id": "university-1-2-3",
+              "name": "Exchange"
+            },
+            {
+              "id": "university-1-2-4",
+              "name": "Learning technology"
+            }
+          ]
+        },
+        {
+          "id": "university-1-3",
+          "name": "Research",
+          "children": [
+            {
+              "id": "university-1-3-1",
+              "name": "Research support",
+              "children": [
+                {
+                  "id": "university-1-3-1-1",
+                  "name": "Funding"
+                },
+                {
+                  "id": "university-1-3-1-2",
+                  "name": "Proposal review"
+                },
+                {
+                  "id": "university-1-3-1-3",
+                  "name": "Data stewardship"
+                },
+                {
+                  "id": "university-1-3-1-4",
+                  "name": "Open access"
+                }
+              ]
+            },
+            {
+              "id": "university-1-3-2",
+              "name": "Enterprise",
+              "children": [
+                {
+                  "id": "university-1-3-2-1",
+                  "name": "Industry collaboration"
+                },
+                {
+                  "id": "university-1-3-2-2",
+                  "name": "Spin-outs"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "university-1-4",
+          "name": "Campus",
+          "children": [
+            {
+              "id": "university-1-4-1",
+              "name": "Facilities"
+            },
+            {
+              "id": "university-1-4-2",
+              "name": "Security"
+            },
+            {
+              "id": "university-1-4-3",
+              "name": "Student housing"
+            },
+            {
+              "id": "university-1-4-4",
+              "name": "Sports"
+            },
+            {
+              "id": "university-1-4-5",
+              "name": "Sustainability"
+            },
+            {
+              "id": "university-1-4-6",
+              "name": "Transport"
+            },
+            {
+              "id": "university-1-4-7",
+              "name": "Catering"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

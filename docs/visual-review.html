@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capviz · Banking layout review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5f0;color:#183130;font:15px/1.4 "Segoe UI",sans-serif}
+main{width:min(1260px,96%);margin:auto;padding:14px 0 28px}
+header,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #becac4;padding-bottom:10px}
+.logo{font: bold 24px Georgia,serif;letter-spacing:-1px}
+.logo:before{content:"";display:inline-block;width:16px;height:16px;border:3px solid #146356;box-shadow:inset 0 0 0 2px #f6f5f0,inset 0 6px #146356;margin-right:8px;vertical-align:-1px}
+.push{margin-left:auto}
+h1,h2{font:normal clamp(23px,2.4vw,31px)/1.2 Georgia,serif;margin:14px 0 6px;letter-spacing:-.5px}
+h2{font-size:23px}
+p{margin:5px 0 10px;color:#415b58}
+button,select{font:inherit;color:inherit;padding:8px 15px;border:1px solid #90a6a2;background:transparent;border-radius:6px;cursor:pointer}
+button:hover,select:hover{background:#e2ebe6}
+button:disabled{opacity:.42;cursor:default}
+.primary{color:white;background:#115f54;border-color:#115f54;font-weight:600}
+.primary:hover{background:#06483e}
+button:focus-visible,select:focus-visible{outline:3px solid #b4751a;outline-offset:3px}
+#progress{font-variant-numeric:tabular-nums;font-weight:600}
+#steps{display:flex;gap:4px}
+#steps i{height:6px;width:15px;background:#d7dfdb;border-radius:1px}
+#steps .filled{background:#116455}
+#steps .current{background:#cc8a39}
+#canvas{display:flex;justify-content:center;gap:clamp(16px,4vw,76px);margin:8px 0 10px;padding:8px 0}
+figure{margin:0;width:min(47%,calc((100vh - 290px)*.80),535px);min-width:min(46%,336px);text-align:center}
+svg{display:block;width:100%;margin:auto}
+figcaption{font-weight:600;margin-bottom:5px;color:#38645d}
+nav{justify-content:center;margin-top:8px}
+nav button{min-width:132px}
+#details{justify-content:center;font-size:14px;padding-top:10px}
+select{padding:5px 8px;background:#fff}
+small{font-size:13px;color:#49635e}
+footer{padding-top:10px;text-align:center}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:right}
+td,th{border-bottom:1px solid #c9d4ce;padding:9px}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600}
+th button,td button{padding:4px 10px}
+.scroll{overflow:auto}
+[hidden]{display:none!important}
+#summary{max-width:920px;margin:0 auto}
+#summary figure{min-width:0;width:46%}
+#reviewPair{display:flex;justify-content:space-around;margin:16px auto}
+#summary article{margin-top:22px;border-top:1px solid #9db4ab}
+#summary nav{justify-content:flex-start}
+#canvas.large figure{width:48%;max-width:560px}
+@media(max-width:740px){
+ header{gap:7px}main{width:94%}#steps i{width:7px}
+ #canvas,#reviewPair{flex-direction:column;align-items:center}
+ figure,#canvas.large figure,#summary figure{width:min(100%,498px)}
+ nav{display:grid;grid-template-columns:1fr 1fr}
+ #details{gap:8px}#details label{display:flex;align-items:center;gap:6px}
+ #scale{display:none}#actions{position:sticky;bottom:0;background:#f6f5f0;padding:4px 0 8px;border-top:1px solid #bdcdc6}
+ #summary nav{display:flex}header small{display:none}
+}
+</style>
+<main>
+<header><span class="logo">Capviz</span><small>Banking model · Visual review</small>
+<span class="push" id="progress" aria-live="polite"></span><span id="steps"></span></header>
+<section id="trial">
+<div class="row"><h1>Which map makes the hierarchy easier to follow?</h1>
+<button class="push" id="scale">Enlarge both</button></div>
+<p>Compare the groups and their boundaries at the same scale. Choose a reason if you like, then vote.</p>
+<div id="canvas"></div>
+<div id="actions">
+<nav><button class="primary" data-vote="A">Prefer A</button><button class="primary" data-vote="B">Prefer B</button><button data-vote="tie">Tie</button><button data-vote="reject">Reject both</button></nav>
+<div class="row" id="details">
+<label>Reason <select id="reason"><option value="">Optional</option><option>Hierarchy</option><option>Alignment</option><option>Reading order</option><option>Open space</option><option>Label comfort</option><option>Overall shape</option></select></label>
+<label>Confidence <select id="confidence"><option>Unsure</option><option selected>Moderate</option><option>High</option></select></label>
+<button id="back">Undo last vote</button>
+</div></div>
+<footer><small>Five layouts, ten pairs. Measurements appear after the final vote. This page keeps votes in memory until you close or reload it.</small></footer>
+</section>
+<section id="summary" hidden>
+<h1>Your review</h1>
+<p id="report"></p>
+<nav><button class="primary" id="save">Download votes and geometry</button><button id="restart">New session</button></nav>
+<h2>How the layouts compare</h2>
+<p>Rows follow the historical Matched rows ranking. Spread is the difference between the tallest and shortest group in a row. Area counts the entire map.</p>
+<div class="scroll"><table><thead><tr><th>Layout</th><th>Worst spread</th><th>Sum of spreads</th><th>Area (px²)</th><th>Wins</th><th>Losses</th></tr></thead><tbody id="metrics"></tbody></table></div>
+<article><h2>Revisit a pair</h2><label>Comparison <select id="replay"></select></label>
+<p id="verdict"></p><div id="reviewPair"></div></article>
+<p>These are five arrangements of one tree, generated by the October Matched rows reference. This exercise tests your preferences on this example. The proposed Capviz search still needs a separate benchmark.</p>
+</section>
+</main>
+<script>
+"use strict";
+const labels=[["Enterprise Capability Model",0],["Serve Customers",1],["Acquire Customers",2],["Identify Prospects",3],["Assess Needs",3],["Onboard Customers",3],["Manage Relationships",2],["Maintain Profiles",3],["Tailor Offers",3],["Retain Customers",3],["Resolve Complaints",2],["Manage Consent",2],["Process Payments",1],["Initiate Payments",2],["Execute Payments",2],["Route Payments",3],["Settle Payments",3],["Reconcile Payments",3],["Resolve Exceptions",2],["Provide Credit",1],["Originate Credit",2],["Assess Borrowers",3],["Approve Credit",3],["Service Loans",2],["Control Risk",1],["Assess Risk",2],["Monitor Controls",2]];
+const layouts=[
+[[0,0,488,568],[8,38,336,354],[16,76,216,150],[24,114,96,48],[128,114,96,48],[76,170,96,48],[16,234,320,94],[24,272,96,48],[128,272,96,48],[232,272,96,48],[76,336,96,48],[180,336,96,48],[352,38,128,364],[368,76,96,48],[360,132,112,206],[368,170,96,48],[368,226,96,48],[368,282,96,48],[368,346,96,48],[8,410,336,140],[16,448,216,94],[24,486,96,48],[128,486,96,48],[240,448,96,48],[352,410,112,150],[360,448,96,48],[360,504,96,48]],
+[[0,0,472,614],[8,38,232,410],[16,76,216,150],[24,114,96,48],[128,114,96,48],[76,170,96,48],[16,234,216,150],[24,272,96,48],[128,272,96,48],[76,328,96,48],[24,392,96,48],[128,392,96,48],[248,38,128,364],[264,76,96,48],[256,132,112,206],[264,170,96,48],[264,226,96,48],[264,282,96,48],[264,346,96,48],[8,456,336,140],[16,494,216,94],[24,532,96,48],[128,532,96,48],[240,494,96,48],[352,456,112,150],[360,494,96,48],[360,550,96,48]],
+[[0,0,488,614],[8,38,336,354],[16,76,216,150],[24,114,96,48],[128,114,96,48],[76,170,96,48],[16,234,320,94],[24,272,96,48],[128,272,96,48],[232,272,96,48],[76,336,96,48],[180,336,96,48],[352,38,128,364],[368,76,96,48],[360,132,112,206],[368,170,96,48],[368,226,96,48],[368,282,96,48],[368,346,96,48],[8,410,232,196],[16,448,216,94],[24,486,96,48],[128,486,96,48],[76,550,96,48],[248,410,112,150],[256,448,96,48],[256,504,96,48]],
+[[0,0,472,568],[8,38,248,308],[16,76,112,206],[24,114,96,48],[24,170,96,48],[24,226,96,48],[136,76,112,206],[144,114,96,48],[144,170,96,48],[144,226,96,48],[32,290,96,48],[136,290,96,48],[264,38,128,364],[280,76,96,48],[272,132,112,206],[280,170,96,48],[280,226,96,48],[280,282,96,48],[280,346,96,48],[8,410,336,140],[16,448,216,94],[24,486,96,48],[128,486,96,48],[240,448,96,48],[352,410,112,150],[360,448,96,48],[360,504,96,48]],
+[[0,0,400,614],[8,38,248,308],[16,76,112,206],[24,114,96,48],[24,170,96,48],[24,226,96,48],[136,76,112,206],[144,114,96,48],[144,170,96,48],[144,226,96,48],[32,290,96,48],[136,290,96,48],[264,38,128,364],[280,76,96,48],[272,132,112,206],[280,170,96,48],[280,226,96,48],[280,282,96,48],[280,346,96,48],[8,410,232,196],[16,448,216,94],[24,486,96,48],[128,486,96,48],[76,550,96,48],[248,410,112,150],[256,448,96,48],[256,504,96,48]]
+];
+const $=id=>document.getElementById(id);
+const ids=layouts.map((_,i)=>i);
+const sizes=layouts.map(m=>m[0][2]+' × '+m[0][3]);
+function measures(m){
+ const rows=new Map();
+ m.forEach(([,y,,h],i)=>{
+  if(labels[i][1]!==1)return;
+  if(!rows.has(y))rows.set(y,[]);
+  rows.get(y).push(h);
+ });
+ const gaps=Array.from(rows.values(),r=>Math.max(...r)-Math.min(...r));
+ return {max:Math.max(...gaps),sum:gaps.reduce((a,b)=>a+b),area:m[0][2]*m[0][3]};
+}
+function diagram(index,caption){
+ let html='<figure><figcaption>'+caption+'</figcaption><svg viewBox="0 0 498 624" role="img" aria-label="Banking capability map '+caption+'" font-family="Arial,sans-serif" text-anchor="middle" fill="#163433">';
+ const shift=(498-layouts[index][0][2])/2;
+ layouts[index].forEach(([x,y,w,h],i)=>{
+  const [name,depth]=labels[i],leaf=h===48;
+  x+=shift;
+  let fill=leaf?'#fffefb':['#e2eae6','#c1ddd5','#e2f0eb'][depth];
+  html+='<g transform="translate('+x+' '+y+')"><rect x=".5" y=".5" width="'+(w-1)+'" height="'+(h-1)+'" rx="3" stroke="'+(leaf?'#a1c1b6':'#73a599')+'" fill="'+fill+'"/>';
+  if(!depth)html+='<rect width="'+w+'" height="30" fill="#174c47"/>';
+  if(leaf)name.split(' ').forEach((word,j)=>html+='<text x="48" y="'+(21+14*j)+'" font-size="12">'+word+'</text>');
+  else if(w<=128 && ['Manage Relationships','Acquire Customers','Execute Payments','Process Payments'].includes(name))
+   name.split(' ').forEach((word,j)=>html+='<text x="'+w/2+'" y="'+(12+13*j)+'" font-size="'+(depth===1?12:11)+'" font-weight="bold">'+word+'</text>');
+  else html+='<text x="'+w/2+'" y="20" font-size="'+[14,12,11][depth]+'" font-weight="bold" fill="'+(depth?'#163433':'white')+'">'+name+'</text>';
+  html+='</g>';
+ });
+ return html+'</svg></figure>';
+}
+function shuffle(a){
+ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+ return a;
+}
+let pairs,votes;
+function start(){
+ votes=[];
+ const cycle=shuffle(ids.slice());
+ pairs=shuffle(cycle.flatMap((id,i)=>[1,2].map(step=>[id,cycle[(i+step)%5]])));
+ $('trial').hidden=false;$('summary').hidden=true;
+ show();
+}
+function show(last){
+ const n=votes.length;
+ $('steps').innerHTML=pairs.map((_,i)=>'<i class="'+(i<n?'filled':i===n?'current':'')+'"></i>').join('');
+ $('progress').textContent=n===10?'Review complete':'Pair '+(n+1)+' of 10';
+ window.scrollTo(0,0);
+ if(n===10){finish();return}
+ const [a,b]=pairs[n];
+ $('canvas').innerHTML=diagram(a,'A')+diagram(b,'B');
+ $('back').disabled=!n;
+ $('reason').value=last?.reason||'';
+ $('confidence').value=last?.confidence||'Moderate';
+}
+document.querySelectorAll('[data-vote]').forEach(button=>button.onclick=e=>{
+ if(e.detail>1)return;
+ const [a,b]=pairs[votes.length],choice=button.dataset.vote;
+ votes.push({a,b,choice,reason:$('reason').value,confidence:$('confidence').value});
+ show();
+});
+$('back').onclick=()=>show(votes.pop());
+$('scale').onclick=()=>{$('scale').textContent=$('canvas').classList.toggle('large')?'Fit both':'Enlarge both'};
+function winner(v){return v.choice==='A'?v.a:v.choice==='B'?v.b:null}
+function finish(){
+ $('trial').hidden=true;$('summary').hidden=false;
+ const decisive=votes.filter(v=>winner(v)!==null);
+ const matches=decisive.filter(v=>winner(v)===Math.min(v.a,v.b)).length;
+ const ties=votes.filter(v=>v.choice==='tie').length;
+ $('report').textContent=(decisive.length?'You agreed with Matched rows in '+matches+' of '+decisive.length+' decisive comparisons.':'You expressed no preference between individual layouts.')+' Ties · '+ties+'    Rejected pairs · '+(10-ties-decisive.length);
+ $('metrics').innerHTML=layouts.map((m,i)=>{
+  const t=measures(m),wins=decisive.filter(v=>winner(v)===i).length;
+  return '<tr><td>'+sizes[i]+'</td><td>'+t.max+' px</td><td>'+t.sum+' px</td><td>'+t.area.toLocaleString('en')+'</td><td>'+wins+'</td><td>'+(decisive.filter(v=>v.a===i||v.b===i).length-wins)+'</td></tr>';
+ }).join('');
+ $('replay').innerHTML=votes.map((v,i)=>'<option value="'+i+'">'+(i+1)+' · '+sizes[v.a]+' vs '+sizes[v.b]+'</option>').join('');
+ const disagreement=votes.findIndex(v=>winner(v)===Math.max(v.a,v.b));
+ $('replay').selectedIndex=Math.max(0,disagreement);replay();
+}
+function replay(){
+ const v=votes[$('replay').selectedIndex];
+ const pick=v.choice==='tie'?'a tie':v.choice==='reject'?'reject both':v.choice;
+ $('verdict').textContent='Your vote was '+pick+' · '+v.confidence+' confidence'+(v.reason?' · '+v.reason:'')+'. Matched rows preferred '+(v.a<v.b?'A':'B')+'.';
+ $('reviewPair').innerHTML=diagram(v.a,'A · '+sizes[v.a])+diagram(v.b,'B · '+sizes[v.b]);
+}
+$('replay').onchange=replay;
+$('restart').onclick=()=>{if(confirm('Start over and discard this session? Download first if you want to keep it.'))start()};
+$('save').onclick=()=>{
+ const payload={version:1,fixture:'matched-rows-bank.json',source:'October Matched rows · 498 px',ordering:'Reference rank, zero-based indices for a and b',coordinates:'Absolute [x,y,width,height] in label order',labels,layouts,metrics:layouts.map(measures),votes};
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
+ link.download='capviz-banking-review.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+};
+start();
+</script>
+</html>

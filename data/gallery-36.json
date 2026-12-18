@@ -1,0 +1,195 @@
+{
+  "id": "gallery-36",
+  "name": "Bank showcase · 36",
+  "description": "Six recognisable domains; also has a hand-composed, coordinate-specified design.",
+  "family": "showcase",
+  "seed": null,
+  "roots": [
+    {
+      "id": "root",
+      "name": "Illustrative bank capabilities",
+      "children": [
+        {
+          "id": "g0",
+          "name": "Customer",
+          "children": [
+            {
+              "id": "g0.0",
+              "name": "Customer insight"
+            },
+            {
+              "id": "g0.1",
+              "name": "Customer onboarding"
+            },
+            {
+              "id": "g0.2",
+              "name": "Identity verification"
+            },
+            {
+              "id": "g0.3",
+              "name": "Relationship management"
+            },
+            {
+              "id": "g0.4",
+              "name": "Customer servicing"
+            },
+            {
+              "id": "g0.5",
+              "name": "Consent management"
+            }
+          ]
+        },
+        {
+          "id": "g1",
+          "name": "Products",
+          "children": [
+            {
+              "id": "g1.0",
+              "name": "Product strategy"
+            },
+            {
+              "id": "g1.1",
+              "name": "Product design"
+            },
+            {
+              "id": "g1.2",
+              "name": "Product pricing"
+            },
+            {
+              "id": "g1.3",
+              "name": "Product catalogue"
+            },
+            {
+              "id": "g1.4",
+              "name": "Product governance"
+            },
+            {
+              "id": "g1.5",
+              "name": "Product launch"
+            },
+            {
+              "id": "g1.6",
+              "name": "Product retirement"
+            }
+          ]
+        },
+        {
+          "id": "g2",
+          "name": "Channels",
+          "children": [
+            {
+              "id": "g2.0",
+              "name": "Digital banking"
+            },
+            {
+              "id": "g2.1",
+              "name": "Mobile banking"
+            },
+            {
+              "id": "g2.2",
+              "name": "Branch services"
+            },
+            {
+              "id": "g2.3",
+              "name": "Contact centre"
+            },
+            {
+              "id": "g2.4",
+              "name": "Partner channels"
+            }
+          ]
+        },
+        {
+          "id": "g3",
+          "name": "Operations",
+          "children": [
+            {
+              "id": "g3.0",
+              "name": "Payment execution"
+            },
+            {
+              "id": "g3.1",
+              "name": "Payment clearing"
+            },
+            {
+              "id": "g3.2",
+              "name": "Payment settlement"
+            },
+            {
+              "id": "g3.3",
+              "name": "Account administration"
+            },
+            {
+              "id": "g3.4",
+              "name": "Exception handling"
+            },
+            {
+              "id": "g3.5",
+              "name": "Document processing"
+            },
+            {
+              "id": "g3.6",
+              "name": "Service fulfilment"
+            },
+            {
+              "id": "g3.7",
+              "name": "Operations control"
+            }
+          ]
+        },
+        {
+          "id": "g4",
+          "name": "Risk",
+          "children": [
+            {
+              "id": "g4.0",
+              "name": "Credit risk"
+            },
+            {
+              "id": "g4.1",
+              "name": "Market risk"
+            },
+            {
+              "id": "g4.2",
+              "name": "Operational risk"
+            },
+            {
+              "id": "g4.3",
+              "name": "Risk reporting"
+            }
+          ]
+        },
+        {
+          "id": "g5",
+          "name": "Technology",
+          "children": [
+            {
+              "id": "g5.0",
+              "name": "Technology strategy"
+            },
+            {
+              "id": "g5.1",
+              "name": "Platform engineering"
+            },
+            {
+              "id": "g5.2",
+              "name": "Application delivery"
+            },
+            {
+              "id": "g5.3",
+              "name": "Data management"
+            },
+            {
+              "id": "g5.4",
+              "name": "Cyber security"
+            },
+            {
+              "id": "g5.5",
+              "name": "Technology operations"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

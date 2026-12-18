@@ -1,0 +1,168 @@
+{
+  "id": "telecom",
+  "name": "Fibre connectivity",
+  "roots": [
+    {
+      "id": "telecom-1",
+      "name": "Network design",
+      "children": [
+        {
+          "id": "telecom-1-1",
+          "name": "Infrastructure",
+          "children": [
+            {
+              "id": "telecom-1-1-1",
+              "name": "Access networks",
+              "children": [
+                {
+                  "id": "telecom-1-1-1-1",
+                  "name": "Survey"
+                },
+                {
+                  "id": "telecom-1-1-1-2",
+                  "name": "Wayleaves"
+                },
+                {
+                  "id": "telecom-1-1-1-3",
+                  "name": "Cabinet placement"
+                },
+                {
+                  "id": "telecom-1-1-1-4",
+                  "name": "Fibre routes"
+                }
+              ]
+            },
+            {
+              "id": "telecom-1-1-2",
+              "name": "Core networks",
+              "children": [
+                {
+                  "id": "telecom-1-1-2-1",
+                  "name": "Topology"
+                },
+                {
+                  "id": "telecom-1-1-2-2",
+                  "name": "Capacity"
+                },
+                {
+                  "id": "telecom-1-1-2-3",
+                  "name": "Resilience"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "telecom-1-2",
+          "name": "Network inventory"
+        }
+      ]
+    },
+    {
+      "id": "telecom-2",
+      "name": "Network build",
+      "children": [
+        {
+          "id": "telecom-2-1",
+          "name": "Permits"
+        },
+        {
+          "id": "telecom-2-2",
+          "name": "Civil works"
+        },
+        {
+          "id": "telecom-2-3",
+          "name": "Installation"
+        },
+        {
+          "id": "telecom-2-4",
+          "name": "Testing"
+        },
+        {
+          "id": "telecom-2-5",
+          "name": "Handover"
+        },
+        {
+          "id": "telecom-2-6",
+          "name": "Asset registration"
+        },
+        {
+          "id": "telecom-2-7",
+          "name": "Activation"
+        }
+      ]
+    },
+    {
+      "id": "telecom-3",
+      "name": "Service operations",
+      "children": [
+        {
+          "id": "telecom-3-1",
+          "name": "Assurance",
+          "children": [
+            {
+              "id": "telecom-3-1-1",
+              "name": "Monitoring"
+            },
+            {
+              "id": "telecom-3-1-2",
+              "name": "Diagnostics"
+            },
+            {
+              "id": "telecom-3-1-3",
+              "name": "Field service"
+            },
+            {
+              "id": "telecom-3-1-4",
+              "name": "Incident resolution"
+            }
+          ]
+        },
+        {
+          "id": "telecom-3-2",
+          "name": "Order fulfilment",
+          "children": [
+            {
+              "id": "telecom-3-2-1",
+              "name": "Order capture"
+            },
+            {
+              "id": "telecom-3-2-2",
+              "name": "Service qualification"
+            },
+            {
+              "id": "telecom-3-2-3",
+              "name": "Provisioning"
+            },
+            {
+              "id": "telecom-3-2-4",
+              "name": "Number portability"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "telecom-4",
+      "name": "Customer accounts",
+      "children": [
+        {
+          "id": "telecom-4-1",
+          "name": "Billing"
+        },
+        {
+          "id": "telecom-4-2",
+          "name": "Payments"
+        },
+        {
+          "id": "telecom-4-3",
+          "name": "Support"
+        },
+        {
+          "id": "telecom-4-4",
+          "name": "Retention"
+        }
+      ]
+    }
+  ]
+}

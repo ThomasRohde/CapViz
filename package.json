@@ -1,0 +1,64 @@
+{
+  "name": "capviz",
+  "version": "0.1.0",
+  "description": "Deterministic layout engine and visual evaluation workbench for business capability maps",
+  "license": "MIT",
+  "private": true,
+  "files": [
+    "dist/index.*",
+    "dist/core",
+    "dist/algorithms",
+    "dist/evaluation",
+    "dist/render",
+    "dist/experiments",
+    "cli",
+    "data",
+    "examples",
+    "docs/api.md",
+    "docs/evaluation.md",
+    "docs/algorithm.md"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./evaluation": {
+      "types": "./dist/evaluation/index.d.ts",
+      "import": "./dist/evaluation/index.js"
+    },
+    "./render": {
+      "types": "./dist/render/svg.d.ts",
+      "import": "./dist/render/svg.js"
+    },
+    "./experiments": {
+      "types": "./dist/experiments/sequence.d.ts",
+      "import": "./dist/experiments/sequence.js"
+    }
+  },
+  "bin": {
+    "capviz": "./cli/capviz.mjs"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node tools/serve.mjs",
+    "dev": "npm run build && node tools/serve.mjs",
+    "test": "npm run build && tsc -p tsconfig.core.json && node --test tests/*.test.mjs",
+    "verify:freeze": "npm run build && node tools/freeze.mjs",
+    "capviz": "node cli/capviz.mjs",
+    "benchmark": "node cli/capviz.mjs benchmark",
+    "test:browser": "npm run build && node tests/browser.mjs",
+    "test:package": "npm run build && node tools/package-check.mjs",
+    "examples": "npm run build && node examples/integrate.mjs",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "playwright": "1.59.1",
+    "prettier": "3.8.3"
+  }
+}

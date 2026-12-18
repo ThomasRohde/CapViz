@@ -1,0 +1,182 @@
+{
+  "id": "city",
+  "name": "Municipal services",
+  "roots": [
+    {
+      "id": "city-1",
+      "name": "Public realm",
+      "children": [
+        {
+          "id": "city-1-1",
+          "name": "Parks"
+        },
+        {
+          "id": "city-1-2",
+          "name": "Playgrounds"
+        },
+        {
+          "id": "city-1-3",
+          "name": "Trees"
+        },
+        {
+          "id": "city-1-4",
+          "name": "Street furniture"
+        },
+        {
+          "id": "city-1-5",
+          "name": "Public art"
+        }
+      ]
+    },
+    {
+      "id": "city-2",
+      "name": "Mobility",
+      "children": [
+        {
+          "id": "city-2-1",
+          "name": "Streets"
+        },
+        {
+          "id": "city-2-2",
+          "name": "Footpaths"
+        },
+        {
+          "id": "city-2-3",
+          "name": "Cycle routes"
+        },
+        {
+          "id": "city-2-4",
+          "name": "Parking"
+        },
+        {
+          "id": "city-2-5",
+          "name": "Public transport"
+        },
+        {
+          "id": "city-2-6",
+          "name": "Traffic control"
+        },
+        {
+          "id": "city-2-7",
+          "name": "Road safety"
+        }
+      ]
+    },
+    {
+      "id": "city-3",
+      "name": "Environmental services",
+      "children": [
+        {
+          "id": "city-3-1",
+          "name": "Waste collection"
+        },
+        {
+          "id": "city-3-2",
+          "name": "Recycling"
+        },
+        {
+          "id": "city-3-3",
+          "name": "Air quality"
+        },
+        {
+          "id": "city-3-4",
+          "name": "Noise"
+        },
+        {
+          "id": "city-3-5",
+          "name": "Drainage"
+        },
+        {
+          "id": "city-3-6",
+          "name": "Waterways"
+        },
+        {
+          "id": "city-3-7",
+          "name": "Flood prevention"
+        },
+        {
+          "id": "city-3-8",
+          "name": "Contaminated land"
+        }
+      ]
+    },
+    {
+      "id": "city-4",
+      "name": "Planning",
+      "children": [
+        {
+          "id": "city-4-1",
+          "name": "Land use"
+        },
+        {
+          "id": "city-4-2",
+          "name": "Building control"
+        },
+        {
+          "id": "city-4-3",
+          "name": "Public consultation"
+        },
+        {
+          "id": "city-4-4",
+          "name": "Planning permission"
+        }
+      ]
+    },
+    {
+      "id": "city-5",
+      "name": "Public participation",
+      "children": [
+        {
+          "id": "city-5-1",
+          "name": "Neighbourhood forums"
+        },
+        {
+          "id": "city-5-2",
+          "name": "Community grants"
+        },
+        {
+          "id": "city-5-3",
+          "name": "Volunteers"
+        },
+        {
+          "id": "city-5-4",
+          "name": "Public information"
+        },
+        {
+          "id": "city-5-5",
+          "name": "Service requests"
+        }
+      ]
+    },
+    {
+      "id": "city-6",
+      "name": "Libraries",
+      "children": [
+        {
+          "id": "city-6-1",
+          "name": "Lending"
+        },
+        {
+          "id": "city-6-2",
+          "name": "Study spaces"
+        },
+        {
+          "id": "city-6-3",
+          "name": "Local history"
+        },
+        {
+          "id": "city-6-4",
+          "name": "Digital access"
+        },
+        {
+          "id": "city-6-5",
+          "name": "Children’s services"
+        },
+        {
+          "id": "city-6-6",
+          "name": "Events"
+        }
+      ]
+    }
+  ]
+}

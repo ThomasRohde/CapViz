@@ -1,0 +1,136 @@
+{
+  "schemaVersion": 1,
+  "id": "awkward-thirteen",
+  "name": "Awkward Thirteen",
+  "description": "A single domain with thirteen ordered, text-heavy leaves. Designed to expose orphan rows, raggedness, and overfitting to symmetry.",
+  "tags": [
+    "synthetic",
+    "awkward-count",
+    "long-labels"
+  ],
+  "frames": [
+    {
+      "id": "sixteen-nine",
+      "name": "16:9",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": "four-three",
+      "name": "4:3",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "square",
+      "name": "Square",
+      "width": 1000,
+      "height": 1000
+    }
+  ],
+  "roots": [
+    {
+      "id": "customer-lifecycle",
+      "name": "Customer Onboarding & Lifecycle Management",
+      "children": [
+        {
+          "id": "market-segmentation",
+          "name": "Market and Customer Segmentation"
+        },
+        {
+          "id": "prospect-management",
+          "name": "Prospect and Lead Management"
+        },
+        {
+          "id": "identity-verification",
+          "name": "Customer Identity Verification"
+        },
+        {
+          "id": "kyc-assessment",
+          "name": "Know Your Customer Assessment"
+        },
+        {
+          "id": "customer-risk-rating",
+          "name": "Customer Risk Classification and Rating"
+        },
+        {
+          "id": "product-eligibility",
+          "name": "Product Eligibility Determination"
+        },
+        {
+          "id": "application-orchestration",
+          "name": "Application Intake and Orchestration"
+        },
+        {
+          "id": "consent-management",
+          "name": "Customer Consent and Preference Management"
+        },
+        {
+          "id": "relationship-establishment",
+          "name": "Customer Relationship Establishment"
+        },
+        {
+          "id": "customer-master-data",
+          "name": "Customer Master Data Maintenance"
+        },
+        {
+          "id": "periodic-review",
+          "name": "Periodic Customer Review"
+        },
+        {
+          "id": "event-driven-review",
+          "name": "Event-Driven Customer Review"
+        },
+        {
+          "id": "relationship-exit",
+          "name": "Customer Relationship Exit and Offboarding"
+        }
+      ]
+    }
+  ],
+  "editSequences": [
+    {
+      "id": "incremental-kyc",
+      "name": "Incremental KYC evolution",
+      "description": "Small changes that should not reorganize the complete map.",
+      "steps": [
+        {
+          "id": "rename-consent",
+          "name": "Longer consent label",
+          "operations": [
+            {
+              "type": "rename",
+              "nodeId": "consent-management",
+              "name": "Customer Consent, Preference and Privacy Choice Management"
+            }
+          ]
+        },
+        {
+          "id": "add-screening",
+          "name": "Add continuous screening",
+          "operations": [
+            {
+              "type": "add",
+              "parentId": "customer-lifecycle",
+              "index": 5,
+              "node": {
+                "id": "continuous-screening",
+                "name": "Continuous Customer and Counterparty Screening"
+              }
+            }
+          ]
+        },
+        {
+          "id": "remove-prospect",
+          "name": "Remove prospect management",
+          "operations": [
+            {
+              "type": "remove",
+              "nodeId": "prospect-management"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,735 @@
+{
+  "env": {
+    "node": "v25.9.0",
+    "cpu": "Intel(R) Core(TM) Ultra 9 185H",
+    "platform": "win32"
+  },
+  "description": "Depth-first leaf prefixes of the stress tree. Warm-up excluded from each operation. Times in milliseconds.",
+  "scales": [
+    {
+      "size": 100,
+      "nodes": 135,
+      "frame": {
+        "width": 1600,
+        "height": 900
+      },
+      "width": 2520,
+      "height": 1396,
+      "stats": {
+        "attempts": 29880,
+        "candidates": 1488,
+        "maxFrontier": 24,
+        "pruned": 20420,
+        "exhausted": false,
+        "fallback": false,
+        "finalists": 2,
+        "reasons": [
+          "Minimum enclosing frame area on the ordered skyline",
+          "Retained 2 candidates within 10% of minimum frame area",
+          "Avoided unnecessary leaf row breaks and centred incomplete leaf bands",
+          "Compared isolated rows, height mismatch, row ends and nested arrangement"
+        ],
+        "searchLimit": 800000,
+        "intervals": 308,
+        "heightMatches": 38,
+        "maxBeam": 28,
+        "truncatedGroups": 3,
+        "priorCandidates": 0,
+        "retainedSizes": 25
+      },
+      "metrics": {
+        "nodes": 135,
+        "leaves": 100,
+        "groups": 35,
+        "labelFailures": 0,
+        "minimumTextMargin": 9.5,
+        "maxDepth": 6,
+        "multiline": 0,
+        "worstMismatch": 204,
+        "rootMismatch": 0,
+        "mismatchSum": 912,
+        "nestedP90": 132,
+        "raggedness": 0.06060046350277921,
+        "singletons": 20,
+        "orphanRows": 8,
+        "significantGaps": 13,
+        "guides": 0.6511627906976745,
+        "crossLevel": 0.14953271028037382,
+        "pockets": 33,
+        "fragmentation": 0.1704088976359588,
+        "empty": 0.19330968299449675,
+        "largestHole": 117600,
+        "worstHoleFraction": 0.31610219845513965,
+        "silhouette": 0,
+        "titleClearance": 23,
+        "levelInset": 0.7142857142857143,
+        "scale": 0.6349206349206349,
+        "displayType": 8.88888888888889,
+        "frameArea": 3572100,
+        "frameFill": 0.9848324514991181,
+        "coverage": 0.31533271744911956,
+        "aspectError": 0.015283752279589296,
+        "motion": null,
+        "relativeMotion": null,
+        "p95Movement": null,
+        "neighbourRetention": null,
+        "bandChanges": null,
+        "regionChanges": null
+      },
+      "fresh": {
+        "median": 26.153500000000008,
+        "p95": 27.972200000000015,
+        "min": 18.140599999999978,
+        "max": 27.972200000000015,
+        "ms": [
+          18.140599999999978,
+          23.738699999999994,
+          23.97199999999998,
+          26.153500000000008,
+          26.499200000000002,
+          27.097799999999992,
+          27.972200000000015
+        ]
+      },
+      "unchangedUpdate": {
+        "median": 22.826899999999966,
+        "p95": 26.553000000000054,
+        "min": 17.67379999999997,
+        "max": 26.553000000000054,
+        "ms": [
+          17.67379999999997,
+          17.855799999999988,
+          19.234100000000012,
+          22.826899999999966,
+          23.81619999999998,
+          24.86089999999996,
+          26.553000000000054
+        ]
+      },
+      "evaluate": {
+        "median": 1.2017000000000166,
+        "p95": 1.3143999999999778,
+        "min": 1.0156999999999812,
+        "max": 1.3143999999999778,
+        "ms": [
+          1.0156999999999812,
+          1.0971999999999866,
+          1.1879000000000133,
+          1.2017000000000166,
+          1.2364999999999782,
+          1.2864999999999895,
+          1.3143999999999778
+        ]
+      },
+      "render": {
+        "median": 0.23689999999999145,
+        "p95": 0.32989999999995234,
+        "min": 0.180499999999995,
+        "max": 0.32989999999995234,
+        "ms": [
+          0.180499999999995,
+          0.21610000000003993,
+          0.21640000000002146,
+          0.23689999999999145,
+          0.2562000000000353,
+          0.2828000000000088,
+          0.32989999999995234
+        ]
+      },
+      "svgBytes": 43959
+    },
+    {
+      "size": 250,
+      "nodes": 290,
+      "frame": {
+        "width": 1600,
+        "height": 900
+      },
+      "width": 3176,
+      "height": 1912,
+      "stats": {
+        "attempts": 52515,
+        "candidates": 2007,
+        "maxFrontier": 24,
+        "pruned": 27212,
+        "exhausted": false,
+        "fallback": false,
+        "finalists": 2,
+        "reasons": [
+          "Minimum enclosing frame area on the ordered skyline",
+          "Retained 2 candidates within 10% of minimum frame area",
+          "Avoided unnecessary leaf row breaks and centred incomplete leaf bands",
+          "Compared isolated rows, height mismatch, row ends and nested arrangement"
+        ],
+        "searchLimit": 800000,
+        "intervals": 330,
+        "heightMatches": 58,
+        "maxBeam": 28,
+        "truncatedGroups": 7,
+        "priorCandidates": 0,
+        "retainedSizes": 25
+      },
+      "metrics": {
+        "nodes": 290,
+        "leaves": 250,
+        "groups": 40,
+        "labelFailures": 0,
+        "minimumTextMargin": 9.5,
+        "maxDepth": 6,
+        "multiline": 0,
+        "worstMismatch": 348,
+        "rootMismatch": 0,
+        "mismatchSum": 1644,
+        "nestedP90": 204,
+        "raggedness": 0.0389512425161838,
+        "singletons": 33,
+        "orphanRows": 6,
+        "significantGaps": 20,
+        "guides": 0.8026905829596412,
+        "crossLevel": 0.04,
+        "pockets": 39,
+        "fragmentation": 0.14677148349477412,
+        "empty": 0.10779328225287986,
+        "largestHole": 166992,
+        "worstHoleFraction": 0.23684210526315788,
+        "silhouette": 0,
+        "titleClearance": 23,
+        "levelInset": 0.7142857142857143,
+        "scale": 0.4707112970711297,
+        "displayType": 6.589958158995816,
+        "frameArea": 6499100.444444444,
+        "frameFill": 0.9343619246861925,
+        "coverage": 0.4332907337056424,
+        "aspectError": 0.06789141614788208,
+        "motion": null,
+        "relativeMotion": null,
+        "p95Movement": null,
+        "neighbourRetention": null,
+        "bandChanges": null,
+        "regionChanges": null
+      },
+      "fresh": {
+        "median": 25.000400000000013,
+        "p95": 29.920999999999992,
+        "min": 22.979600000000005,
+        "max": 29.920999999999992,
+        "ms": [
+          22.979600000000005,
+          23.700199999999995,
+          24.8193,
+          25.000400000000013,
+          26.649599999999964,
+          28.020399999999995,
+          29.920999999999992
+        ]
+      },
+      "unchangedUpdate": {
+        "median": 23.950999999999908,
+        "p95": 29.534899999999993,
+        "min": 23.082499999999982,
+        "max": 29.534899999999993,
+        "ms": [
+          23.082499999999982,
+          23.38990000000001,
+          23.479400000000055,
+          23.950999999999908,
+          25.15949999999998,
+          26.55340000000001,
+          29.534899999999993
+        ]
+      },
+      "evaluate": {
+        "median": 1.173599999999965,
+        "p95": 1.4397000000000162,
+        "min": 0.9429999999999836,
+        "max": 1.4397000000000162,
+        "ms": [
+          0.9429999999999836,
+          0.9479000000000042,
+          1.0760000000000218,
+          1.173599999999965,
+          1.25,
+          1.3781999999999925,
+          1.4397000000000162
+        ]
+      },
+      "render": {
+        "median": 0.16899999999998272,
+        "p95": 0.19850000000008095,
+        "min": 0.16470000000003893,
+        "max": 0.19850000000008095,
+        "ms": [
+          0.16470000000003893,
+          0.16660000000001673,
+          0.16700000000003,
+          0.16899999999998272,
+          0.183400000000006,
+          0.18469999999990705,
+          0.19850000000008095
+        ]
+      },
+      "svgBytes": 90406
+    },
+    {
+      "size": 500,
+      "nodes": 565,
+      "frame": {
+        "width": 1600,
+        "height": 900
+      },
+      "width": 4560,
+      "height": 2512,
+      "stats": {
+        "attempts": 112448,
+        "candidates": 3489,
+        "maxFrontier": 24,
+        "pruned": 61860,
+        "exhausted": false,
+        "fallback": false,
+        "finalists": 2,
+        "reasons": [
+          "Minimum enclosing frame area on the ordered skyline",
+          "Retained 2 candidates within 10% of minimum frame area",
+          "Avoided unnecessary leaf row breaks and centred incomplete leaf bands",
+          "Compared isolated rows, height mismatch, row ends and nested arrangement"
+        ],
+        "searchLimit": 800000,
+        "intervals": 538,
+        "heightMatches": 95,
+        "maxBeam": 28,
+        "truncatedGroups": 12,
+        "priorCandidates": 0,
+        "retainedSizes": 97
+      },
+      "metrics": {
+        "nodes": 565,
+        "leaves": 500,
+        "groups": 65,
+        "labelFailures": 0,
+        "minimumTextMargin": 9.5,
+        "maxDepth": 6,
+        "multiline": 0,
+        "worstMismatch": 1440,
+        "rootMismatch": 24,
+        "mismatchSum": 3408,
+        "nestedP90": 0,
+        "raggedness": 0.0425877748381964,
+        "singletons": 75,
+        "orphanRows": 9,
+        "significantGaps": 25,
+        "guides": 0.8347639484978541,
+        "crossLevel": 0.0893371757925072,
+        "pockets": 63,
+        "fragmentation": 0.18581347353789193,
+        "empty": 0.13482512012515366,
+        "largestHole": 344640,
+        "worstHoleFraction": 0.13240665584415584,
+        "silhouette": 0,
+        "titleClearance": 23,
+        "levelInset": 0.7142857142857143,
+        "scale": 0.3508771929824561,
+        "displayType": 4.912280701754385,
+        "frameArea": 11696400,
+        "frameFill": 0.979337231968811,
+        "coverage": 0.48151568003830236,
+        "aspectError": 0.020879230016780513,
+        "motion": null,
+        "relativeMotion": null,
+        "p95Movement": null,
+        "neighbourRetention": null,
+        "bandChanges": null,
+        "regionChanges": null
+      },
+      "fresh": {
+        "median": 64.09680000000003,
+        "p95": 72.87070000000006,
+        "min": 58.88079999999991,
+        "max": 72.87070000000006,
+        "ms": [
+          58.88079999999991,
+          60.177200000000084,
+          63.591899999999896,
+          64.09680000000003,
+          65.34370000000013,
+          65.50849999999991,
+          72.87070000000006
+        ]
+      },
+      "unchangedUpdate": {
+        "median": 61.87049999999999,
+        "p95": 75.01120000000014,
+        "min": 58.028699999999844,
+        "max": 75.01120000000014,
+        "ms": [
+          58.028699999999844,
+          58.09780000000001,
+          58.32230000000004,
+          61.87049999999999,
+          72.11640000000011,
+          72.45700000000011,
+          75.01120000000014
+        ]
+      },
+      "evaluate": {
+        "median": 2.5470000000000255,
+        "p95": 4.63819999999987,
+        "min": 2.1986000000001695,
+        "max": 4.63819999999987,
+        "ms": [
+          2.1986000000001695,
+          2.359899999999925,
+          2.5218999999999596,
+          2.5470000000000255,
+          3.478599999999915,
+          3.5535999999999603,
+          4.63819999999987
+        ]
+      },
+      "render": {
+        "median": 0.9612999999999374,
+        "p95": 1.0853000000001884,
+        "min": 0.5328999999999269,
+        "max": 1.0853000000001884,
+        "ms": [
+          0.5328999999999269,
+          0.5353999999999814,
+          0.8387000000000171,
+          0.9612999999999374,
+          0.9628999999999905,
+          1.0093999999999141,
+          1.0853000000001884
+        ]
+      },
+      "svgBytes": 174693
+    },
+    {
+      "size": 1000,
+      "nodes": 1181,
+      "frame": {
+        "width": 1600,
+        "height": 900
+      },
+      "width": 6836,
+      "height": 3748,
+      "stats": {
+        "attempts": 276465,
+        "candidates": 8125,
+        "maxFrontier": 24,
+        "pruned": 175583,
+        "exhausted": false,
+        "fallback": false,
+        "finalists": 1,
+        "reasons": [
+          "Minimum enclosing frame area on the ordered skyline",
+          "Excluded 0 plans with worse row steps or larger gaps than the compact incumbent",
+          "Retained 1 candidates within 20% of minimum frame area",
+          "Compared repeated boundaries across root rows and changes of domain width",
+          "Avoided unnecessary leaf row breaks and centred incomplete leaf bands",
+          "Compared isolated rows, height mismatch, row ends and nested arrangement"
+        ],
+        "searchLimit": 800000,
+        "intervals": 1510,
+        "heightMatches": 196,
+        "maxBeam": 28,
+        "truncatedGroups": 31,
+        "priorCandidates": 0,
+        "retainedSizes": 179
+      },
+      "metrics": {
+        "nodes": 1181,
+        "leaves": 1000,
+        "groups": 181,
+        "labelFailures": 0,
+        "minimumTextMargin": 9.5,
+        "maxDepth": 6,
+        "multiline": 0,
+        "worstMismatch": 1308,
+        "rootMismatch": 264,
+        "mismatchSum": 6852,
+        "nestedP90": 72,
+        "raggedness": 0.031014911710810875,
+        "singletons": 346,
+        "orphanRows": 15,
+        "significantGaps": 45,
+        "guides": 0.8459893048128342,
+        "crossLevel": 0.12471131639722864,
+        "pockets": 156,
+        "fragmentation": 0.15201185479123064,
+        "empty": 0.1998984595958492,
+        "largestHole": 832000,
+        "worstHoleFraction": 0.30934479054779807,
+        "silhouette": 0,
+        "titleClearance": 23,
+        "levelInset": 0.7142857142857143,
+        "scale": 0.23405500292568754,
+        "displayType": 3.2767700409596254,
+        "frameArea": 26286129,
+        "frameFill": 0.9747090566283076,
+        "coverage": 0.4285149783750966,
+        "aspectError": 0.02561625597360683,
+        "motion": null,
+        "relativeMotion": null,
+        "p95Movement": null,
+        "neighbourRetention": null,
+        "bandChanges": null,
+        "regionChanges": null
+      },
+      "fresh": {
+        "median": 165.70699999999988,
+        "p95": 171.6651999999999,
+        "min": 154.66139999999996,
+        "max": 171.6651999999999,
+        "ms": [
+          154.66139999999996,
+          157.95979999999963,
+          164.64649999999983,
+          165.70699999999988,
+          169.64539999999988,
+          170.92669999999998,
+          171.6651999999999
+        ]
+      },
+      "unchangedUpdate": {
+        "median": 171.2817,
+        "p95": 182.9395999999997,
+        "min": 164.54819999999927,
+        "max": 182.9395999999997,
+        "ms": [
+          164.54819999999927,
+          165.1938,
+          169.8741,
+          171.2817,
+          171.53319999999985,
+          171.5601999999999,
+          182.9395999999997
+        ]
+      },
+      "evaluate": {
+        "median": 6.850800000000163,
+        "p95": 8.826000000000022,
+        "min": 5.976900000000569,
+        "max": 8.826000000000022,
+        "ms": [
+          5.976900000000569,
+          6.549399999999878,
+          6.640900000000329,
+          6.850800000000163,
+          8.520300000000134,
+          8.643799999999828,
+          8.826000000000022
+        ]
+      },
+      "render": {
+        "median": 1.18329999999969,
+        "p95": 1.6977999999999156,
+        "min": 0.8477999999995518,
+        "max": 1.6977999999999156,
+        "ms": [
+          0.8477999999995518,
+          0.8791000000001077,
+          1.1630999999997584,
+          1.18329999999969,
+          1.2674999999999272,
+          1.3989000000001397,
+          1.6977999999999156
+        ]
+      },
+      "svgBytes": 371378
+    },
+    {
+      "size": 1700,
+      "nodes": 2012,
+      "frame": {
+        "width": 1600,
+        "height": 900
+      },
+      "width": 9184,
+      "height": 4924,
+      "stats": {
+        "attempts": 521285,
+        "candidates": 13381,
+        "maxFrontier": 24,
+        "pruned": 347965,
+        "exhausted": false,
+        "fallback": false,
+        "finalists": 1,
+        "reasons": [
+          "Minimum enclosing frame area on the ordered skyline",
+          "Excluded 0 plans with worse row steps or larger gaps than the compact incumbent",
+          "Retained 1 candidates within 20% of minimum frame area",
+          "Compared repeated boundaries across root rows and changes of domain width",
+          "Avoided unnecessary leaf row breaks and centred incomplete leaf bands",
+          "Compared isolated rows, height mismatch, row ends and nested arrangement"
+        ],
+        "searchLimit": 800000,
+        "intervals": 2790,
+        "heightMatches": 337,
+        "maxBeam": 28,
+        "truncatedGroups": 46,
+        "priorCandidates": 0,
+        "retainedSizes": 99
+      },
+      "metrics": {
+        "nodes": 2012,
+        "leaves": 1700,
+        "groups": 312,
+        "labelFailures": 0,
+        "minimumTextMargin": 9.5,
+        "maxDepth": 6,
+        "multiline": 0,
+        "worstMismatch": 2100,
+        "rootMismatch": 840,
+        "mismatchSum": 14796,
+        "nestedP90": 132,
+        "raggedness": 0.03470936837615096,
+        "singletons": 320,
+        "orphanRows": 30,
+        "significantGaps": 98,
+        "guides": 0.7933774834437086,
+        "crossLevel": 0.0680379746835443,
+        "pockets": 296,
+        "fragmentation": 0.1665637192779255,
+        "empty": 0.2082146890576484,
+        "largestHole": 2004992,
+        "worstHoleFraction": 0.3534956794972506,
+        "silhouette": 0,
+        "titleClearance": 23,
+        "levelInset": 0.7142857142857143,
+        "scale": 0.17421602787456447,
+        "displayType": 2.439024390243903,
+        "frameArea": 47444544,
+        "frameFill": 0.9531552458381727,
+        "coverage": 0.4036038369343375,
+        "aspectError": 0.04797748635144163,
+        "motion": null,
+        "relativeMotion": null,
+        "p95Movement": null,
+        "neighbourRetention": null,
+        "bandChanges": null,
+        "regionChanges": null
+      },
+      "fresh": {
+        "median": 300.15279999999984,
+        "p95": 342.9512999999988,
+        "min": 286.5182999999997,
+        "max": 358.626400000001,
+        "ms": [
+          286.5182999999997,
+          286.6141000000007,
+          287.6812000000009,
+          288.27869999999984,
+          289.6953000000003,
+          291.4506999999994,
+          294.45340000000033,
+          295.8527000000013,
+          296.09560000000056,
+          299.3244000000004,
+          300.15279999999984,
+          300.4493000000002,
+          301.22189999999864,
+          304.83449999999993,
+          307.65229999999974,
+          307.8583000000008,
+          308.22389999999905,
+          319.1144999999997,
+          328.91730000000007,
+          342.9512999999988,
+          358.626400000001
+        ]
+      },
+      "unchangedUpdate": {
+        "median": 332.4253000000008,
+        "p95": 359.15639999999985,
+        "min": 304.09250000000065,
+        "max": 359.15639999999985,
+        "ms": [
+          304.09250000000065,
+          309.5654999999988,
+          329.96680000000015,
+          332.4253000000008,
+          355.106600000001,
+          356.5066000000006,
+          359.15639999999985
+        ]
+      },
+      "evaluate": {
+        "median": 9.295399999999063,
+        "p95": 10.45640000000094,
+        "min": 8.358700000000681,
+        "max": 10.45640000000094,
+        "ms": [
+          8.358700000000681,
+          8.820700000000215,
+          9.072900000001027,
+          9.295399999999063,
+          9.949300000000221,
+          9.998300000001109,
+          10.45640000000094
+        ]
+      },
+      "render": {
+        "median": 1.5481999999992695,
+        "p95": 3.1305999999985943,
+        "min": 1.4796999999998661,
+        "max": 3.1305999999985943,
+        "ms": [
+          1.4796999999998661,
+          1.5133000000005268,
+          1.5242999999991298,
+          1.5481999999992695,
+          1.6129000000000815,
+          2.07839999999851,
+          3.1305999999985943
+        ]
+      },
+      "svgBytes": 634927
+    }
+  ],
+  "stressBudget": [
+    {
+      "budget": 0,
+      "attempts": 0,
+      "exhausted": true,
+      "fallback": true,
+      "hash": "a833282cce35a22e",
+      "width": 12316,
+      "height": 8368
+    },
+    {
+      "budget": 5000,
+      "attempts": 4999,
+      "exhausted": true,
+      "fallback": true,
+      "hash": "a833282cce35a22e",
+      "width": 12316,
+      "height": 8368
+    },
+    {
+      "budget": 100000,
+      "attempts": 99999,
+      "exhausted": true,
+      "fallback": true,
+      "hash": "a833282cce35a22e",
+      "width": 12316,
+      "height": 8368
+    },
+    {
+      "budget": 500000,
+      "attempts": 500000,
+      "exhausted": true,
+      "fallback": true,
+      "hash": "a833282cce35a22e",
+      "width": 12316,
+      "height": 8368
+    },
+    {
+      "budget": 800000,
+      "attempts": 521285,
+      "exhausted": false,
+      "fallback": false,
+      "hash": "e3258502629bc97c",
+      "width": 9184,
+      "height": 4924
+    }
+  ]
+}

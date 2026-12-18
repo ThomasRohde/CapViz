@@ -1,0 +1,206 @@
+{
+  "id": "airline",
+  "name": "Airline operations",
+  "roots": [
+    {
+      "id": "airline-1",
+      "name": "Commercial",
+      "children": [
+        {
+          "id": "airline-1-1",
+          "name": "Network planning",
+          "children": [
+            {
+              "id": "airline-1-1-1",
+              "name": "Market sizing"
+            },
+            {
+              "id": "airline-1-1-2",
+              "name": "Slot requests"
+            },
+            {
+              "id": "airline-1-1-3",
+              "name": "Schedule design"
+            },
+            {
+              "id": "airline-1-1-4",
+              "name": "Code sharing"
+            }
+          ]
+        },
+        {
+          "id": "airline-1-2",
+          "name": "Revenue",
+          "children": [
+            {
+              "id": "airline-1-2-1",
+              "name": "Inventory"
+            },
+            {
+              "id": "airline-1-2-2",
+              "name": "Pricing"
+            },
+            {
+              "id": "airline-1-2-3",
+              "name": "Fares"
+            },
+            {
+              "id": "airline-1-2-4",
+              "name": "Sales"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "airline-2",
+      "name": "Operations",
+      "children": [
+        {
+          "id": "airline-2-1",
+          "name": "Flight planning",
+          "children": [
+            {
+              "id": "airline-2-1-1",
+              "name": "Routing"
+            },
+            {
+              "id": "airline-2-1-2",
+              "name": "Fuel"
+            },
+            {
+              "id": "airline-2-1-3",
+              "name": "Weather"
+            },
+            {
+              "id": "airline-2-1-4",
+              "name": "Crew assignments"
+            },
+            {
+              "id": "airline-2-1-5",
+              "name": "Dispatch"
+            }
+          ]
+        },
+        {
+          "id": "airline-2-2",
+          "name": "Ground handling",
+          "children": [
+            {
+              "id": "airline-2-2-1",
+              "name": "Check-in"
+            },
+            {
+              "id": "airline-2-2-2",
+              "name": "Boarding"
+            },
+            {
+              "id": "airline-2-2-3",
+              "name": "Baggage"
+            },
+            {
+              "id": "airline-2-2-4",
+              "name": "Turnaround"
+            },
+            {
+              "id": "airline-2-2-5",
+              "name": "De-icing"
+            }
+          ]
+        },
+        {
+          "id": "airline-2-3",
+          "name": "Operations control",
+          "children": [
+            {
+              "id": "airline-2-3-1",
+              "name": "Flight watch"
+            },
+            {
+              "id": "airline-2-3-2",
+              "name": "Disruption response"
+            },
+            {
+              "id": "airline-2-3-3",
+              "name": "Diversions"
+            },
+            {
+              "id": "airline-2-3-4",
+              "name": "Passenger recovery"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "airline-3",
+      "name": "Engineering",
+      "children": [
+        {
+          "id": "airline-3-1",
+          "name": "Fleet planning"
+        },
+        {
+          "id": "airline-3-2",
+          "name": "Airworthiness"
+        },
+        {
+          "id": "airline-3-3",
+          "name": "Maintenance"
+        },
+        {
+          "id": "airline-3-4",
+          "name": "Parts logistics"
+        },
+        {
+          "id": "airline-3-5",
+          "name": "Reliability"
+        }
+      ]
+    },
+    {
+      "id": "airline-4",
+      "name": "Passenger care",
+      "children": [
+        {
+          "id": "airline-4-1",
+          "name": "Reservations"
+        },
+        {
+          "id": "airline-4-2",
+          "name": "Loyalty"
+        },
+        {
+          "id": "airline-4-3",
+          "name": "Assistance"
+        },
+        {
+          "id": "airline-4-4",
+          "name": "Feedback"
+        },
+        {
+          "id": "airline-4-5",
+          "name": "Claims"
+        }
+      ]
+    },
+    {
+      "id": "airline-5",
+      "name": "Safety",
+      "children": [
+        {
+          "id": "airline-5-1",
+          "name": "Training"
+        },
+        {
+          "id": "airline-5-2",
+          "name": "Auditing"
+        },
+        {
+          "id": "airline-5-3",
+          "name": "Occurrence reporting"
+        }
+      ]
+    }
+  ]
+}

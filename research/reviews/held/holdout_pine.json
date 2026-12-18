@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "reviewer": {
+    "type": "agent",
+    "role": "independent blind visual critic",
+    "id": "holdout_pine",
+    "harness": "Codex fresh context, PNG inspection"
+  },
+  "experiment": "held",
+  "manifest": "manifest.json",
+  "limitations": "Blind review of common-scale static PNGs. Intended business order and actual projection scale untested. Reasons condensed.",
+  "votes": [
+    {
+      "pair": 8,
+      "choice": "A",
+      "strength": "slight",
+      "reasons": "Centred Public art, Road safety and Service requests finish three partial rows."
+    },
+    {
+      "pair": 5,
+      "choice": "A",
+      "strength": "slight",
+      "reasons": "Parallel Assembly columns give Work cells, Finishing and Quality control equal prominence."
+    },
+    {
+      "pair": 3,
+      "choice": "A",
+      "strength": "material",
+      "reasons": "Engineering, Passenger care and Safety share a clean lower baseline."
+    },
+    {
+      "pair": 7,
+      "choice": "A",
+      "strength": "strong",
+      "reasons": "Two by two keeps Network build compact and Customer accounts beside Service operations."
+    },
+    {
+      "pair": 2,
+      "choice": "A",
+      "strength": "slight",
+      "reasons": "All four University headings line up and Examinations and Graduation sit neatly beneath Admissions."
+    },
+    {
+      "pair": 6,
+      "choice": "A",
+      "strength": "material",
+      "reasons": "Guest services and Partner network form parallel bands with Insurance and Payments aligned on the left."
+    },
+    {
+      "pair": 1,
+      "choice": "B",
+      "strength": "slight",
+      "reasons": "Centred Collection security balances Storage beneath the symmetrical Conservation grid."
+    },
+    {
+      "pair": 4,
+      "choice": "B",
+      "strength": "material",
+      "reasons": "Aligned headings aid comparison and the Buildings column keeps Inspections, Repairs and Renewal in sequence."
+    }
+  ]
+}

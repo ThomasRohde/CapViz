@@ -1,0 +1,118 @@
+{
+  "id": "languages",
+  "name": "Multilingual service centre",
+  "roots": [
+    {
+      "id": "languages-1",
+      "name": "Community services",
+      "children": [
+        {
+          "id": "languages-1-1",
+          "name": "Kundeservice",
+          "children": [
+            {
+              "id": "languages-1-1-1",
+              "name": "Forespørgsler"
+            },
+            {
+              "id": "languages-1-1-2",
+              "name": "Årsopgørelse"
+            },
+            {
+              "id": "languages-1-1-3",
+              "name": "Ændring af aftale"
+            },
+            {
+              "id": "languages-1-1-4",
+              "name": "Sagsbehandling"
+            }
+          ]
+        },
+        {
+          "id": "languages-1-2",
+          "name": "Atención al cliente",
+          "children": [
+            {
+              "id": "languages-1-2-1",
+              "name": "Atención telefónica"
+            },
+            {
+              "id": "languages-1-2-2",
+              "name": "Gestión de reclamaciones"
+            },
+            {
+              "id": "languages-1-2-3",
+              "name": "Resolución de incidencias"
+            }
+          ]
+        },
+        {
+          "id": "languages-1-3",
+          "name": "地域サービス",
+          "children": [
+            {
+              "id": "languages-1-3-1",
+              "name": "契約管理"
+            },
+            {
+              "id": "languages-1-3-2",
+              "name": "相談窓口"
+            },
+            {
+              "id": "languages-1-3-3",
+              "name": "地域情報の提供"
+            },
+            {
+              "id": "languages-1-3-4",
+              "name": "予約受付"
+            }
+          ]
+        },
+        {
+          "id": "languages-1-4",
+          "name": "Service aux usagers",
+          "children": [
+            {
+              "id": "languages-1-4-1",
+              "name": "Accès aux prestations"
+            },
+            {
+              "id": "languages-1-4-2",
+              "name": "Réclamations"
+            },
+            {
+              "id": "languages-1-4-3",
+              "name": "Prise de rendez-vous"
+            },
+            {
+              "id": "languages-1-4-4",
+              "name": "Orientation et médiation"
+            }
+          ]
+        },
+        {
+          "id": "languages-1-5",
+          "name": "Bürgerservice",
+          "children": [
+            {
+              "id": "languages-1-5-1",
+              "name": "Antragsbearbeitung"
+            },
+            {
+              "id": "languages-1-5-2",
+              "name": "Bürgerbeteiligung"
+            },
+            {
+              "id": "languages-1-5-3",
+              "name": "Dokumentenprüfung"
+            },
+            {
+              "id": "languages-1-5-4",
+              "name": "Zuständigkeitsklärung"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

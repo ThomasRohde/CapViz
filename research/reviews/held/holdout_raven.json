@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "reviewer": {
+    "type": "agent",
+    "role": "independent blind visual critic",
+    "id": "holdout_raven",
+    "harness": "Codex fresh context, PNG inspection"
+  },
+  "experiment": "held",
+  "manifest": "manifest.json",
+  "limitations": "Blind review of common-scale static PNGs. No external sequence or viewing distance. Reasons condensed.",
+  "votes": [
+    {
+      "pair": 4,
+      "choice": "B",
+      "strength": "material",
+      "reasons": "Five aligned headings let Buildings read straight through Repairs to Renewal."
+    },
+    {
+      "pair": 1,
+      "choice": "B",
+      "strength": "slight",
+      "reasons": "Centred Collection security balances Storage. Public programme cards line up with Learning."
+    },
+    {
+      "pair": 6,
+      "choice": "A",
+      "strength": "strong",
+      "reasons": "Guest services and Partner network form parallel rows, with Insurance and Payments aligned at left."
+    },
+    {
+      "pair": 2,
+      "choice": "A",
+      "strength": "material",
+      "reasons": "Four University headings share a baseline, Examinations and Graduation stay close to Admissions."
+    },
+    {
+      "pair": 7,
+      "choice": "A",
+      "strength": "material",
+      "reasons": "Customer accounts sits beside Service operations, and Assurance and Order fulfilment stay together."
+    },
+    {
+      "pair": 3,
+      "choice": "B",
+      "strength": "slight",
+      "reasons": "Flight planning, Ground handling and Operations control have equal prominence in parallel columns."
+    },
+    {
+      "pair": 8,
+      "choice": "A",
+      "strength": "slight",
+      "reasons": "Centred Public art, Road safety and Service requests finish the three incomplete rows."
+    },
+    {
+      "pair": 5,
+      "choice": "A",
+      "strength": "material",
+      "reasons": "Work cells, Finishing and Quality control read as peers, with a clear path from Sampling to Release."
+    }
+  ]
+}

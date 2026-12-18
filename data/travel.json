@@ -1,0 +1,116 @@
+{
+  "id": "travel",
+  "name": "Destination services",
+  "roots": [
+    {
+      "id": "travel-1",
+      "name": "Destination services",
+      "children": [
+        {
+          "id": "travel-1-1",
+          "name": "Experience design",
+          "children": [
+            {
+              "id": "travel-1-1-1",
+              "name": "Itineraries"
+            },
+            {
+              "id": "travel-1-1-2",
+              "name": "Local guides"
+            },
+            {
+              "id": "travel-1-1-3",
+              "name": "Attractions"
+            },
+            {
+              "id": "travel-1-1-4",
+              "name": "Group travel"
+            },
+            {
+              "id": "travel-1-1-5",
+              "name": "Pricing"
+            }
+          ]
+        },
+        {
+          "id": "travel-1-2",
+          "name": "Accommodation",
+          "children": [
+            {
+              "id": "travel-1-2-1",
+              "name": "Hotel contracting"
+            },
+            {
+              "id": "travel-1-2-2",
+              "name": "Availability"
+            },
+            {
+              "id": "travel-1-2-3",
+              "name": "Reservations"
+            }
+          ]
+        },
+        {
+          "id": "travel-1-3",
+          "name": "Insurance"
+        },
+        {
+          "id": "travel-1-4",
+          "name": "Guest services",
+          "children": [
+            {
+              "id": "travel-1-4-1",
+              "name": "Welcome"
+            },
+            {
+              "id": "travel-1-4-2",
+              "name": "Activity booking"
+            },
+            {
+              "id": "travel-1-4-3",
+              "name": "Customer support"
+            },
+            {
+              "id": "travel-1-4-4",
+              "name": "Feedback"
+            }
+          ]
+        },
+        {
+          "id": "travel-1-5",
+          "name": "Payments"
+        },
+        {
+          "id": "travel-1-6",
+          "name": "Partner network",
+          "children": [
+            {
+              "id": "travel-1-6-1",
+              "name": "Onboarding"
+            },
+            {
+              "id": "travel-1-6-2",
+              "name": "Assurance"
+            },
+            {
+              "id": "travel-1-6-3",
+              "name": "Revenue sharing"
+            },
+            {
+              "id": "travel-1-6-4",
+              "name": "Reconciliation"
+            }
+          ]
+        },
+        {
+          "id": "travel-1-7",
+          "name": "Loyalty"
+        },
+        {
+          "id": "travel-1-8",
+          "name": "Sustainability"
+        }
+      ]
+    }
+  ]
+}

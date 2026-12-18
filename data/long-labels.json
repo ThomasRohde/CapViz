@@ -1,0 +1,66 @@
+{
+  "id": "long-labels",
+  "name": "Regulated operations",
+  "roots": [
+    {
+      "id": "long-labels-1",
+      "name": "Operational governance",
+      "children": [
+        {
+          "id": "long-labels-1-1",
+          "name": "Reporting and controls",
+          "children": [
+            {
+              "id": "long-labels-1-1-1",
+              "name": "Regulatory reporting and data quality assurance"
+            },
+            {
+              "id": "long-labels-1-1-2",
+              "name": "Independent validation of partner submissions"
+            },
+            {
+              "id": "long-labels-1-1-3",
+              "name": "Exceptions and corrective action management"
+            }
+          ]
+        },
+        {
+          "id": "long-labels-1-2",
+          "name": "Cross-border services",
+          "children": [
+            {
+              "id": "long-labels-1-2-1",
+              "name": "Intermediary due diligence and monitoring"
+            },
+            {
+              "id": "long-labels-1-2-2",
+              "name": "International customer support coordination"
+            },
+            {
+              "id": "long-labels-1-2-3",
+              "name": "Multijurisdictional record retention"
+            }
+          ]
+        },
+        {
+          "id": "long-labels-1-3",
+          "name": "Continuity management",
+          "children": [
+            {
+              "id": "long-labels-1-3-1",
+              "name": "Recovery exercises and scenario evaluation"
+            },
+            {
+              "id": "long-labels-1-3-2",
+              "name": "Technology service continuity assurance"
+            },
+            {
+              "id": "long-labels-1-3-3",
+              "name": "Post-incident review and remediation planning"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

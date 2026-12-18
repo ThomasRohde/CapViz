@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.png binary
+*.tgz binary
+
+# Keep generated research evidence available without obscuring code reviews.
+research/gallery/*.svg linguist-generated=true
+research/results/*.json linguist-generated=true
+research/reviews/**/manifest.json linguist-generated=true

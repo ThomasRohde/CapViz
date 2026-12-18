@@ -1,0 +1,158 @@
+[
+  {
+    "id": "port",
+    "name": "Port operations",
+    "split": "development",
+    "family": "port"
+  },
+  {
+    "id": "matched-bank",
+    "name": "Banking · Matched rows",
+    "split": "development",
+    "family": "banking"
+  },
+  {
+    "id": "retail-bank-reference",
+    "name": "Retail Bank Reference Model",
+    "split": "development",
+    "family": "banking"
+  },
+  {
+    "id": "gallery-36",
+    "name": "Bank showcase · 36",
+    "split": "development",
+    "family": "banking"
+  },
+  {
+    "id": "deep-and-mixed",
+    "name": "Deep and Mixed Hierarchy",
+    "split": "development",
+    "family": "deep-and-mixed"
+  },
+  {
+    "id": "uneven-forest",
+    "name": "Uneven Capability Forest",
+    "split": "development",
+    "family": "uneven-forest"
+  },
+  {
+    "id": "mixed-shape-pressure",
+    "name": "Mixed Shape Pressure",
+    "split": "development",
+    "family": "mixed-shape-pressure"
+  },
+  {
+    "id": "awkward-thirteen",
+    "name": "Awkward Thirteen",
+    "split": "development",
+    "family": "awkward"
+  },
+  {
+    "id": "enterprise-1700",
+    "name": "Enterprise scale · 1,700",
+    "split": "development",
+    "family": "stress"
+  },
+  {
+    "id": "awkward-7",
+    "name": "Distribution · 7 siblings",
+    "family": "awkward",
+    "split": "development"
+  },
+  {
+    "id": "awkward-11",
+    "name": "Distribution · 11 siblings",
+    "family": "awkward",
+    "split": "development"
+  },
+  {
+    "id": "awkward-14",
+    "name": "Distribution · 14 siblings",
+    "family": "awkward",
+    "split": "development"
+  },
+  {
+    "id": "awkward-15",
+    "name": "Distribution · 15 siblings",
+    "family": "awkward",
+    "split": "development"
+  },
+  {
+    "id": "care",
+    "name": "Community health services",
+    "family": "care",
+    "split": "development"
+  },
+  {
+    "id": "grid",
+    "name": "Energy networks",
+    "family": "grid",
+    "split": "development"
+  },
+  {
+    "id": "languages",
+    "name": "Multilingual service centre",
+    "family": "languages",
+    "split": "development"
+  },
+  {
+    "id": "long-labels",
+    "name": "Regulated operations",
+    "family": "long-labels",
+    "split": "development"
+  },
+  {
+    "id": "studio",
+    "name": "Publishing operations",
+    "family": "studio",
+    "split": "development"
+  },
+  {
+    "id": "museum",
+    "name": "Museum network",
+    "family": "museum",
+    "split": "held-out"
+  },
+  {
+    "id": "university",
+    "name": "University services",
+    "family": "university",
+    "split": "held-out"
+  },
+  {
+    "id": "airline",
+    "name": "Airline operations",
+    "family": "airline",
+    "split": "held-out"
+  },
+  {
+    "id": "housing",
+    "name": "Housing association",
+    "family": "housing",
+    "split": "held-out"
+  },
+  {
+    "id": "factory",
+    "name": "Precision manufacturing",
+    "family": "factory",
+    "split": "held-out"
+  },
+  {
+    "id": "travel",
+    "name": "Destination services",
+    "family": "travel",
+    "split": "held-out"
+  },
+  {
+    "id": "telecom",
+    "name": "Fibre connectivity",
+    "family": "telecom",
+    "split": "held-out"
+  },
+  {
+    "id": "city",
+    "name": "Municipal services",
+    "family": "city",
+    "split": "held-out"
+  }
+]

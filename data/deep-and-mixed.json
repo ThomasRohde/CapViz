@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 1,
+  "id": "deep-and-mixed",
+  "name": "Deep and Mixed Hierarchy",
+  "description": "A deep hierarchy containing leaves and containers at adjacent levels, intended to stress title bands and recursive padding.",
+  "tags": [
+    "synthetic",
+    "deep",
+    "mixed-depth"
+  ],
+  "roots": [
+    {
+      "id": "enterprise-management",
+      "name": "Enterprise Management",
+      "children": [
+        {
+          "id": "strategy-governance",
+          "name": "Strategy and Governance",
+          "children": [
+            {
+              "id": "strategy-cycle",
+              "name": "Strategy Cycle",
+              "children": [
+                {
+                  "id": "environment-scan",
+                  "name": "External Environment Scanning"
+                },
+                {
+                  "id": "strategy-formulation",
+                  "name": "Strategy Formulation"
+                },
+                {
+                  "id": "strategy-execution",
+                  "name": "Strategy Execution Monitoring"
+                }
+              ]
+            },
+            {
+              "id": "principles",
+              "name": "Architecture Principle Management"
+            },
+            {
+              "id": "portfolio-governance",
+              "name": "Portfolio Governance",
+              "children": [
+                {
+                  "id": "investment-prioritization",
+                  "name": "Investment Prioritization"
+                },
+                {
+                  "id": "benefits-realization",
+                  "name": "Benefits Realization Management"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "change-delivery",
+          "name": "Change Delivery",
+          "children": [
+            {
+              "id": "demand",
+              "name": "Demand Management",
+              "children": [
+                {
+                  "id": "idea-intake",
+                  "name": "Idea Intake"
+                },
+                {
+                  "id": "demand-shaping",
+                  "name": "Demand Shaping"
+                }
+              ]
+            },
+            {
+              "id": "delivery",
+              "name": "Delivery Management",
+              "children": [
+                {
+                  "id": "product-delivery",
+                  "name": "Product Delivery",
+                  "children": [
+                    {
+                      "id": "discovery",
+                      "name": "Product Discovery"
+                    },
+                    {
+                      "id": "build",
+                      "name": "Product Build"
+                    },
+                    {
+                      "id": "release",
+                      "name": "Release Management"
+                    }
+                  ]
+                },
+                {
+                  "id": "program-management",
+                  "name": "Programme Management"
+                }
+              ]
+            },
+            {
+              "id": "change-adoption",
+              "name": "Business Change Adoption"
+            }
+          ]
+        },
+        {
+          "id": "enterprise-performance",
+          "name": "Enterprise Performance Management"
+        }
+      ]
+    }
+  ]
+}

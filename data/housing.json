@@ -1,0 +1,144 @@
+{
+  "id": "housing",
+  "name": "Housing association",
+  "roots": [
+    {
+      "id": "housing-1",
+      "name": "Housing services",
+      "children": [
+        {
+          "id": "housing-1-1",
+          "name": "Portfolio",
+          "children": [
+            {
+              "id": "housing-1-1-1",
+              "name": "Land acquisition"
+            },
+            {
+              "id": "housing-1-1-2",
+              "name": "Construction"
+            },
+            {
+              "id": "housing-1-1-3",
+              "name": "Allocation"
+            },
+            {
+              "id": "housing-1-1-4",
+              "name": "Sale"
+            }
+          ]
+        },
+        {
+          "id": "housing-1-2",
+          "name": "Residents",
+          "children": [
+            {
+              "id": "housing-1-2-1",
+              "name": "Applications"
+            },
+            {
+              "id": "housing-1-2-2",
+              "name": "Leasing"
+            },
+            {
+              "id": "housing-1-2-3",
+              "name": "Move-in"
+            },
+            {
+              "id": "housing-1-2-4",
+              "name": "Rent"
+            },
+            {
+              "id": "housing-1-2-5",
+              "name": "Move-out"
+            },
+            {
+              "id": "housing-1-2-6",
+              "name": "Complaints"
+            },
+            {
+              "id": "housing-1-2-7",
+              "name": "Tenancy support"
+            }
+          ]
+        },
+        {
+          "id": "housing-1-3",
+          "name": "Buildings",
+          "children": [
+            {
+              "id": "housing-1-3-1",
+              "name": "Inspections"
+            },
+            {
+              "id": "housing-1-3-2",
+              "name": "Repairs",
+              "children": [
+                {
+                  "id": "housing-1-3-2-1",
+                  "name": "Intake"
+                },
+                {
+                  "id": "housing-1-3-2-2",
+                  "name": "Scheduling"
+                },
+                {
+                  "id": "housing-1-3-2-3",
+                  "name": "Contractors"
+                },
+                {
+                  "id": "housing-1-3-2-4",
+                  "name": "Verification"
+                }
+              ]
+            },
+            {
+              "id": "housing-1-3-3",
+              "name": "Renewal"
+            }
+          ]
+        },
+        {
+          "id": "housing-1-4",
+          "name": "Community",
+          "children": [
+            {
+              "id": "housing-1-4-1",
+              "name": "Events"
+            },
+            {
+              "id": "housing-1-4-2",
+              "name": "Engagement"
+            },
+            {
+              "id": "housing-1-4-3",
+              "name": "Neighbourhood safety"
+            }
+          ]
+        },
+        {
+          "id": "housing-1-5",
+          "name": "Governance",
+          "children": [
+            {
+              "id": "housing-1-5-1",
+              "name": "Board"
+            },
+            {
+              "id": "housing-1-5-2",
+              "name": "Compliance"
+            },
+            {
+              "id": "housing-1-5-3",
+              "name": "Financial control"
+            },
+            {
+              "id": "housing-1-5-4",
+              "name": "Risk reporting"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

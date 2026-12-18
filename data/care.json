@@ -1,0 +1,295 @@
+{
+  "id": "care",
+  "name": "Community health services",
+  "roots": [
+    {
+      "id": "care-1",
+      "name": "Patient access",
+      "children": [
+        {
+          "id": "care-1-1",
+          "name": "First contact",
+          "children": [
+            {
+              "id": "care-1-1-1",
+              "name": "Registration"
+            },
+            {
+              "id": "care-1-1-2",
+              "name": "Eligibility"
+            },
+            {
+              "id": "care-1-1-3",
+              "name": "Appointment booking"
+            },
+            {
+              "id": "care-1-1-4",
+              "name": "Triage"
+            }
+          ]
+        },
+        {
+          "id": "care-1-2",
+          "name": "Coordination",
+          "children": [
+            {
+              "id": "care-1-2-1",
+              "name": "Referrals"
+            },
+            {
+              "id": "care-1-2-2",
+              "name": "Case assignment"
+            },
+            {
+              "id": "care-1-2-3",
+              "name": "Language support"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "care-2",
+      "name": "Care delivery",
+      "children": [
+        {
+          "id": "care-2-1",
+          "name": "Assessment",
+          "children": [
+            {
+              "id": "care-2-1-1",
+              "name": "Care history"
+            },
+            {
+              "id": "care-2-1-2",
+              "name": "Examination"
+            },
+            {
+              "id": "care-2-1-3",
+              "name": "Diagnostics"
+            },
+            {
+              "id": "care-2-1-4",
+              "name": "Risk review"
+            },
+            {
+              "id": "care-2-1-5",
+              "name": "Care planning"
+            }
+          ]
+        },
+        {
+          "id": "care-2-2",
+          "name": "Treatment",
+          "children": [
+            {
+              "id": "care-2-2-1",
+              "name": "Clinical care"
+            },
+            {
+              "id": "care-2-2-2",
+              "name": "Pharmacy"
+            },
+            {
+              "id": "care-2-2-3",
+              "name": "Rehabilitation"
+            }
+          ]
+        },
+        {
+          "id": "care-2-3",
+          "name": "Home care",
+          "children": [
+            {
+              "id": "care-2-3-1",
+              "name": "Home visits"
+            },
+            {
+              "id": "care-2-3-2",
+              "name": "Virtual care"
+            },
+            {
+              "id": "care-2-3-3",
+              "name": "Family support"
+            },
+            {
+              "id": "care-2-3-4",
+              "name": "Follow-up"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "care-3",
+      "name": "Health information",
+      "children": [
+        {
+          "id": "care-3-1",
+          "name": "Patient records"
+        },
+        {
+          "id": "care-3-2",
+          "name": "Information exchange"
+        },
+        {
+          "id": "care-3-3",
+          "name": "Clinical coding"
+        },
+        {
+          "id": "care-3-4",
+          "name": "Consent"
+        }
+      ]
+    },
+    {
+      "id": "care-4",
+      "name": "Workforce",
+      "children": [
+        {
+          "id": "care-4-1",
+          "name": "Teams",
+          "children": [
+            {
+              "id": "care-4-1-1",
+              "name": "Recruitment"
+            },
+            {
+              "id": "care-4-1-2",
+              "name": "Training"
+            },
+            {
+              "id": "care-4-1-3",
+              "name": "Supervision"
+            }
+          ]
+        },
+        {
+          "id": "care-4-2",
+          "name": "Resourcing",
+          "children": [
+            {
+              "id": "care-4-2-1",
+              "name": "Skill mix"
+            },
+            {
+              "id": "care-4-2-2",
+              "name": "Rotas"
+            },
+            {
+              "id": "care-4-2-3",
+              "name": "On-call planning"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "care-5",
+      "name": "Service quality",
+      "children": [
+        {
+          "id": "care-5-1",
+          "name": "Outcomes"
+        },
+        {
+          "id": "care-5-2",
+          "name": "Incident reporting"
+        },
+        {
+          "id": "care-5-3",
+          "name": "Clinical audit"
+        },
+        {
+          "id": "care-5-4",
+          "name": "Patient feedback"
+        },
+        {
+          "id": "care-5-5",
+          "name": "Quality improvement"
+        }
+      ]
+    }
+  ],
+  "editSequences": [
+    {
+      "id": "growth",
+      "name": "New services",
+      "steps": [
+        {
+          "id": "intake",
+          "name": "Add patient navigation",
+          "operations": [
+            {
+              "type": "add",
+              "parentId": "care-1-1",
+              "index": 2,
+              "node": {
+                "id": "navigation",
+                "name": "Patient navigation"
+              }
+            }
+          ]
+        },
+        {
+          "id": "rename",
+          "name": "Rename virtual care",
+          "operations": [
+            {
+              "type": "rename",
+              "nodeId": "care-2-3-2",
+              "name": "Virtual consultations"
+            }
+          ]
+        },
+        {
+          "id": "handover",
+          "name": "Move triage to coordination",
+          "operations": [
+            {
+              "type": "move",
+              "parentId": "care-1-2",
+              "index": 0,
+              "nodeId": "care-1-1-4"
+            }
+          ]
+        },
+        {
+          "id": "retire",
+          "name": "Retire clinical coding",
+          "operations": [
+            {
+              "type": "remove",
+              "nodeId": "care-3-3"
+            }
+          ]
+        },
+        {
+          "id": "root",
+          "name": "Add a research domain",
+          "operations": [
+            {
+              "type": "add",
+              "parentId": null,
+              "index": 5,
+              "node": {
+                "id": "research",
+                "name": "Research partnerships",
+                "children": [
+                  {
+                    "id": "trials",
+                    "name": "Study design"
+                  },
+                  {
+                    "id": "grants",
+                    "name": "Grants"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

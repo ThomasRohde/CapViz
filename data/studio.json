@@ -1,0 +1,124 @@
+{
+  "id": "studio",
+  "name": "Publishing operations",
+  "roots": [
+    {
+      "id": "studio-1",
+      "name": "Publishing house",
+      "children": [
+        {
+          "id": "studio-1-1",
+          "name": "Editorial",
+          "children": [
+            {
+              "id": "studio-1-1-1",
+              "name": "Commissioning"
+            },
+            {
+              "id": "studio-1-1-2",
+              "name": "Acquisitions"
+            },
+            {
+              "id": "studio-1-1-3",
+              "name": "Rights"
+            },
+            {
+              "id": "studio-1-1-4",
+              "name": "Editorial planning"
+            },
+            {
+              "id": "studio-1-1-5",
+              "name": "Proofreading"
+            },
+            {
+              "id": "studio-1-1-6",
+              "name": "Translation"
+            }
+          ]
+        },
+        {
+          "id": "studio-1-2",
+          "name": "Production",
+          "children": [
+            {
+              "id": "studio-1-2-1",
+              "name": "Design"
+            },
+            {
+              "id": "studio-1-2-2",
+              "name": "Typesetting"
+            },
+            {
+              "id": "studio-1-2-3",
+              "name": "Digital editions"
+            },
+            {
+              "id": "studio-1-2-4",
+              "name": "Print planning"
+            }
+          ]
+        },
+        {
+          "id": "studio-1-3",
+          "name": "Market development",
+          "children": [
+            {
+              "id": "studio-1-3-1",
+              "name": "Publicity"
+            },
+            {
+              "id": "studio-1-3-2",
+              "name": "Sales"
+            },
+            {
+              "id": "studio-1-3-3",
+              "name": "Distribution"
+            },
+            {
+              "id": "studio-1-3-4",
+              "name": "Events"
+            },
+            {
+              "id": "studio-1-3-5",
+              "name": "Backlist"
+            },
+            {
+              "id": "studio-1-3-6",
+              "name": "Subscriptions"
+            },
+            {
+              "id": "studio-1-3-7",
+              "name": "Analytics"
+            }
+          ]
+        },
+        {
+          "id": "studio-1-4",
+          "name": "Royalty services",
+          "children": [
+            {
+              "id": "studio-1-4-1",
+              "name": "Royalty reports"
+            },
+            {
+              "id": "studio-1-4-2",
+              "name": "Payments"
+            },
+            {
+              "id": "studio-1-4-3",
+              "name": "Contract review"
+            }
+          ]
+        },
+        {
+          "id": "studio-1-5",
+          "name": "Archives"
+        },
+        {
+          "id": "studio-1-6",
+          "name": "Licensing"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,185 @@
+{
+  "schemaVersion": 1,
+  "id": "uneven-forest",
+  "name": "Uneven Capability Forest",
+  "description": "A multi-root forest with one dominant domain, several medium domains, and two small roots.",
+  "tags": [
+    "synthetic",
+    "multi-root",
+    "uneven"
+  ],
+  "frames": [
+    {
+      "id": "sixteen-nine",
+      "name": "16:9",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": "a4-landscape",
+      "name": "A4 landscape",
+      "width": 1400,
+      "height": 990
+    }
+  ],
+  "roots": [
+    {
+      "id": "distribution",
+      "name": "Distribution and Customer Engagement",
+      "children": [
+        {
+          "id": "channels",
+          "name": "Channel Management",
+          "children": [
+            {
+              "id": "branch-channel",
+              "name": "Branch Channel Management"
+            },
+            {
+              "id": "mobile-channel",
+              "name": "Mobile Banking Channel Management"
+            },
+            {
+              "id": "web-channel",
+              "name": "Web Banking Channel Management"
+            },
+            {
+              "id": "contact-centre",
+              "name": "Contact Centre Management"
+            },
+            {
+              "id": "partner-channel",
+              "name": "Partner and Intermediary Channel Management"
+            }
+          ]
+        },
+        {
+          "id": "sales",
+          "name": "Sales Management",
+          "children": [
+            {
+              "id": "lead-management",
+              "name": "Lead Management"
+            },
+            {
+              "id": "opportunity-management",
+              "name": "Opportunity Management"
+            },
+            {
+              "id": "advisory",
+              "name": "Financial Advisory"
+            },
+            {
+              "id": "offer-management",
+              "name": "Offer and Campaign Management"
+            }
+          ]
+        },
+        {
+          "id": "service",
+          "name": "Customer Service",
+          "children": [
+            {
+              "id": "request-management",
+              "name": "Customer Request Management"
+            },
+            {
+              "id": "complaint-management",
+              "name": "Complaint and Dispute Management"
+            },
+            {
+              "id": "customer-communication",
+              "name": "Customer Communication Management"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "risk",
+      "name": "Risk Management",
+      "children": [
+        {
+          "id": "credit-risk",
+          "name": "Credit Risk Management"
+        },
+        {
+          "id": "market-risk",
+          "name": "Market Risk Management"
+        },
+        {
+          "id": "liquidity-risk",
+          "name": "Liquidity Risk Management"
+        },
+        {
+          "id": "operational-risk",
+          "name": "Operational Risk Management"
+        },
+        {
+          "id": "model-risk",
+          "name": "Model Risk Management"
+        }
+      ]
+    },
+    {
+      "id": "finance",
+      "name": "Finance and Treasury",
+      "children": [
+        {
+          "id": "general-ledger",
+          "name": "General Ledger Management"
+        },
+        {
+          "id": "financial-reporting",
+          "name": "Financial and Regulatory Reporting"
+        },
+        {
+          "id": "capital-management",
+          "name": "Capital Management"
+        },
+        {
+          "id": "funding",
+          "name": "Funding and Liquidity Execution"
+        }
+      ]
+    },
+    {
+      "id": "people",
+      "name": "People and Organisation",
+      "children": [
+        {
+          "id": "workforce-planning",
+          "name": "Workforce Planning"
+        },
+        {
+          "id": "talent-management",
+          "name": "Talent and Performance Management"
+        }
+      ]
+    },
+    {
+      "id": "legal",
+      "name": "Legal",
+      "children": [
+        {
+          "id": "legal-advisory",
+          "name": "Legal Advisory"
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "name": "Internal Audit",
+      "children": [
+        {
+          "id": "audit-planning",
+          "name": "Audit Planning"
+        },
+        {
+          "id": "audit-execution",
+          "name": "Audit Execution"
+        }
+      ]
+    }
+  ]
+}

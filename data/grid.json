@@ -1,0 +1,186 @@
+{
+  "id": "grid",
+  "name": "Energy networks",
+  "roots": [
+    {
+      "id": "grid-1",
+      "name": "Energy networks",
+      "children": [
+        {
+          "id": "grid-1-1",
+          "name": "Generation",
+          "children": [
+            {
+              "id": "grid-1-1-1",
+              "name": "Wind farms",
+              "children": [
+                {
+                  "id": "grid-1-1-1-1",
+                  "name": "Site appraisal"
+                },
+                {
+                  "id": "grid-1-1-1-2",
+                  "name": "Turbine operation"
+                },
+                {
+                  "id": "grid-1-1-1-3",
+                  "name": "Condition monitoring"
+                },
+                {
+                  "id": "grid-1-1-1-4",
+                  "name": "Power forecasting"
+                }
+              ]
+            },
+            {
+              "id": "grid-1-1-2",
+              "name": "Solar",
+              "children": [
+                {
+                  "id": "grid-1-1-2-1",
+                  "name": "Site surveys"
+                },
+                {
+                  "id": "grid-1-1-2-2",
+                  "name": "Array management"
+                },
+                {
+                  "id": "grid-1-1-2-3",
+                  "name": "Inverter management"
+                }
+              ]
+            },
+            {
+              "id": "grid-1-1-3",
+              "name": "Storage"
+            }
+          ]
+        },
+        {
+          "id": "grid-1-2",
+          "name": "Trading",
+          "children": [
+            {
+              "id": "grid-1-2-1",
+              "name": "Capacity matching"
+            },
+            {
+              "id": "grid-1-2-2",
+              "name": "Price forecasts"
+            },
+            {
+              "id": "grid-1-2-3",
+              "name": "Settlements"
+            },
+            {
+              "id": "grid-1-2-4",
+              "name": "Forward positions"
+            },
+            {
+              "id": "grid-1-2-5",
+              "name": "Portfolio hedging"
+            }
+          ]
+        },
+        {
+          "id": "grid-1-3",
+          "name": "Distribution",
+          "children": [
+            {
+              "id": "grid-1-3-1",
+              "name": "Grid operations",
+              "children": [
+                {
+                  "id": "grid-1-3-1-1",
+                  "name": "Balancing"
+                },
+                {
+                  "id": "grid-1-3-1-2",
+                  "name": "Fault isolation"
+                },
+                {
+                  "id": "grid-1-3-1-3",
+                  "name": "Load control"
+                },
+                {
+                  "id": "grid-1-3-1-4",
+                  "name": "Power restoration"
+                },
+                {
+                  "id": "grid-1-3-1-5",
+                  "name": "Outage reporting"
+                }
+              ]
+            },
+            {
+              "id": "grid-1-3-2",
+              "name": "Connections",
+              "children": [
+                {
+                  "id": "grid-1-3-2-1",
+                  "name": "Permits"
+                },
+                {
+                  "id": "grid-1-3-2-2",
+                  "name": "Site access"
+                },
+                {
+                  "id": "grid-1-3-2-3",
+                  "name": "Metering"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "grid-1-4",
+          "name": "Customers",
+          "children": [
+            {
+              "id": "grid-1-4-1",
+              "name": "Customer onboarding"
+            },
+            {
+              "id": "grid-1-4-2",
+              "name": "Usage advice"
+            },
+            {
+              "id": "grid-1-4-3",
+              "name": "Tariff management"
+            },
+            {
+              "id": "grid-1-4-4",
+              "name": "Billing"
+            },
+            {
+              "id": "grid-1-4-5",
+              "name": "Service recovery"
+            }
+          ]
+        },
+        {
+          "id": "grid-1-5",
+          "name": "Asset care",
+          "children": [
+            {
+              "id": "grid-1-5-1",
+              "name": "Inspection"
+            },
+            {
+              "id": "grid-1-5-2",
+              "name": "Maintenance"
+            },
+            {
+              "id": "grid-1-5-3",
+              "name": "Renewal"
+            },
+            {
+              "id": "grid-1-5-4",
+              "name": "Decommissioning"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

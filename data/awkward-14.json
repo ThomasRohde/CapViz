@@ -1,0 +1,68 @@
+{
+  "id": "awkward-14",
+  "name": "Distribution · 14 siblings",
+  "roots": [
+    {
+      "id": "awkward-14-1",
+      "name": "Distribution services",
+      "children": [
+        {
+          "id": "awkward-14-1-1",
+          "name": "Route planning"
+        },
+        {
+          "id": "awkward-14-1-2",
+          "name": "Cargo records"
+        },
+        {
+          "id": "awkward-14-1-3",
+          "name": "Refrigeration"
+        },
+        {
+          "id": "awkward-14-1-4",
+          "name": "Order tracking"
+        },
+        {
+          "id": "awkward-14-1-5",
+          "name": "Freight contracts"
+        },
+        {
+          "id": "awkward-14-1-6",
+          "name": "Returns"
+        },
+        {
+          "id": "awkward-14-1-7",
+          "name": "Customs clearance"
+        },
+        {
+          "id": "awkward-14-1-8",
+          "name": "Duty accounting"
+        },
+        {
+          "id": "awkward-14-1-9",
+          "name": "Risk assessment"
+        },
+        {
+          "id": "awkward-14-1-10",
+          "name": "Warehousing"
+        },
+        {
+          "id": "awkward-14-1-11",
+          "name": "Delivery proof"
+        },
+        {
+          "id": "awkward-14-1-12",
+          "name": "Packaging"
+        },
+        {
+          "id": "awkward-14-1-13",
+          "name": "Exception handling"
+        },
+        {
+          "id": "awkward-14-1-14",
+          "name": "Damage reporting"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "revision": "stable",
+  "defaults": {
+    "algorithm": "capviz",
+    "frame": {
+      "width": 1600,
+      "height": 900
+    },
+    "leafWidth": 176,
+    "leafHeight": 64,
+    "padding": 10,
+    "gap": 8,
+    "titleHeight": 40,
+    "fontSize": 14,
+    "depth": 0,
+    "collapsed": [],
+    "frontier": 24,
+    "budget": 800000,
+    "revision": "stable",
+    "neighbourRetention": true,
+    "locks": []
+  },
+  "frames": {
+    "16:9": {
+      "width": 1600,
+      "height": 900
+    },
+    "4:3": {
+      "width": 1200,
+      "height": 900
+    },
+    "1:1": {
+      "width": 1000,
+      "height": 1000
+    },
+    "A4": {
+      "width": 1400,
+      "height": 990
+    }
+  },
+  "hashes": {
+    "cli/benchmark.mjs": "04a738fe0efc69494ba4e6748eb0c6bcdd5bbcea53f7e622168ab026773be89b",
+    "cli/data.mjs": "2d2e795f86e8c027b8efab96fc5056a0802845bd8c16a93a529367b1faeb882b",
+    "data/airline.json": "7e2d5f3f358b29a5340a510b2d3276be4b42fcd4835ebffe666a6607dc0a99f0",
+    "data/awkward-11.json": "9d744e394310dd94600692464a5e37ecdd8c2d73ef599febf681d41db90dddcb",
+    "data/awkward-14.json": "9301de8a2f006584401c08f1048824560b716ce43b4425f74d2c5543af1d03b7",
+    "data/awkward-15.json": "b4e55ca50ca2682edbc97b9f2910432a50e6dac7795ca742137e2567ffe68743",
+    "data/awkward-7.json": "feb82b4b9d60be168ca2783726cb443bd88d9886bc5d1e8a528a99acf1d3e39b",
+    "data/awkward-thirteen.json": "8d200899c35d266e16280ebd1bf89ed4233c4c3b12aae10f74513e870e6e2b4b",
+    "data/care.json": "5a204f9d0d8e78b124233d9459a278cae0aff47a6469f9e8624162d9af6391c3",
+    "data/catalog.json": "d764256f42376ae6fd2ff3d78b8870d90940183c7963b0c098375dc6e8fc4a1b",
+    "data/city.json": "b157887f1c4ad041e1604256e87ef63b9d91d785f659d72ad2029cb55a1cdaaf",
+    "data/deep-and-mixed.json": "65a3b6434b9e16db501eb95ec2638ba5e42c66a16e72e22462a229630e79835b",
+    "data/enterprise-1700.json": "bacb208b0aa771d5b98e93701e5f5ca213625430c805e5a78b3d74a608a616c8",
+    "data/factory.json": "7d573126629ec5c82f1ee22ed3ee47077a92ba04fe4999ca697a58b035eec06b",
+    "data/gallery-36.json": "42716954a8cc917fef4c6d03b2c049fc560472f9edfdd5185676d2386df9b6b2",
+    "data/grid.json": "a1cf12f295af96f669fa849188eef746a0aaa03d3ee0a1035d42ac809bdda4d1",
+    "data/housing.json": "3bfcddde61ee056ba1dfa77f5908e4536c71ede94c543aedfe5474bcaf0b400d",
+    "data/languages.json": "f761f64c3fdf3ee989bb0a0d1ce447ccaf630873266cdc113575634c49bc460a",
+    "data/long-labels.json": "aeff85b23644457b04d5a8028da4b1ce64d1784f4f6a8cf09725525205c312c5",
+    "data/manual-gallery.json": "88f06ee95c830a6aa13d8e15d59aa1a7170ddd2de9ccdbcc5590cddcb214f69e",
+    "data/matched-bank.json": "0f841b236787d9f04a9193f50895dbfc1256f9fd9ade3a03f53deb287df27e8b",
+    "data/mixed-shape-pressure.json": "8f2f7ca2be2519511ca97ade2ff6295f9c2e6638ff231261025afbb7c072794c",
+    "data/museum.json": "22eb2495de2e4d86b12f38aa86402785109422cfa15da15aeb4d46258cacdf5e",
+    "data/port.json": "07eaa443a810abf9ed4940ef337f11186ca3453183b06bc061b3c5f78ee1dcba",
+    "data/retail-bank-reference.json": "353d45d95969ab8f0271dc65b9b19050e921a5ea0816f8ac9bb087537761e536",
+    "data/studio.json": "222502eb835bb31f8802e92ecaa32b6f57ef201c3edbe7e22eb48ef355fd0d87",
+    "data/telecom.json": "672c0a665dd9ecca03daf805e77718a9fbc2c138633a643c7d91bae3faad1332",
+    "data/travel.json": "3f799c10eef52946e409ade3dd76d3273d68482787f1052cb7ec903afa839f25",
+    "data/uneven-forest.json": "d67269bd32654be5fe9770b1feeea69d34655052767727fda1209fa8fd80c66d",
+    "data/university.json": "bb2835d4d36a46ae19762bc91a40123a36319527becb96eacd644022e350050e",
+    "src/algorithms/balanced.ts": "b64205d3002f8849d8d264c0bae93a454e0d63fffa517d70a734e2ee45055947",
+    "src/algorithms/frontier.ts": "6d00cba2009e997af65216b8eb068564e1482d5b6e4203d7d6f179a56de0fe90",
+    "src/algorithms/matched.ts": "b62bbce6e8efd60ff215548670e0aa387e965ea7a6401339c22eabf87f7cd29c",
+    "src/algorithms/ordered.ts": "ca5aab3f23c6f1a6379cabed38d3222a0517270ae72cefb828734c23560c7e4e",
+    "src/core/layout.ts": "d5cac99d662987351ecd4a96a7275a489af46dd5f06ce98999cea836c456fb1e",
+    "src/core/model.ts": "89566c6eb328d9ddd784b49107d4532e59d52506d112b153fa61dd5b6951ba72",
+    "src/core/plan.ts": "a912784c7c652f45c8e02bcf540ff709ab05a13dfe5117ea5e353b4e71fa666b",
+    "src/core/text.ts": "da185c3ec2e65ddd35251f87d4ad5c1d234200b36137d9784d767e790967eb86",
+    "src/core/types.ts": "e434dee2aad84cca00a3e2c575a10655426c8f5861ae1bbe34a649376661d9df",
+    "src/evaluation/check.ts": "35ffb0e3e4e0855ee2af6f477be1bee2d9c639bc04d336c000d08aa06872d421",
+    "src/evaluation/index.ts": "e330e8cc2f96bfb4cbbcb2f5141ce3e0736dbe477b861e0e5509ad489b79e12e",
+    "src/evaluation/space.ts": "09fabe6c5fed1265779353ef5723b05efe4b01efeb14c6edb6bcd7f2c2769f76",
+    "src/evaluation/stability.ts": "167e762a46770b1e24715cc75fc0d71cc3adaf2c35d4910f63f130813e21faf3",
+    "src/experiments/hash.ts": "c988ae04243ad61c905d53a6cef811d7ea2f72f4c13b2f7f3c52c0c67d6f5ef8",
+    "src/experiments/manual.ts": "1367f48a28cc2e867d0ff73cacc448e44cbbf85e5e3a6ca0c0917060e5db5477",
+    "src/experiments/sequence.ts": "a9b51bf55b48eec9583ed1b76b84ea22e211fc21ca5973905e475bc7b5422b65",
+    "src/index.ts": "b97eb7c8f01a7f55387f57a3b601e45d8de31c52e9eae4df844ddfcaff194751",
+    "src/render/svg.ts": "af6cf1d7e06c3221cbac837ff1d6b525e129ede2cb4b1a6cfa8a0f7d8e164c0b"
+  },
+  "protocol": [
+    "One candidate after four development cycles. Evaluate 8 held-out families on all four target frames. Run all four algorithms three times per cell. Require deterministic geometry and no hard failures.",
+    "Exclude fallback and invalid results from paired preference and algorithm-quality aggregates. Keep failures and timings in the report.",
+    "Compare ordered and CapViz at identical scale and label profile. Use the first different frame per family in 16:9, 4:3, 1:1, A4 order. Preserve identical cases as such. Randomize sides. Collect independent visual judgments without scores. Report relative to the sampled pairs only.",
+    "Separate candidate scaling and budget experiments from the benchmark. No aesthetic tuning on the held-out split. Record corrections if required."
+  ],
+  "recordedAt": "2026-12-18T04:34:35.447Z"
+}

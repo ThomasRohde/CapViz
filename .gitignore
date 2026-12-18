@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.tmp/
+coverage/
+reports/
+/artifacts/
+/capviz-*.tgz
+.env
+.env.*
+!.env.example
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db

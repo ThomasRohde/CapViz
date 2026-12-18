@@ -1,0 +1,630 @@
+{
+  "schemaVersion": 1,
+  "id": "retail-bank-reference",
+  "name": "Retail Bank Reference Model",
+  "description": "A realistic ordered forest for capability-layout research. It is illustrative and not a Danske Bank model.",
+  "tags": [
+    "banking",
+    "realistic",
+    "nested"
+  ],
+  "frames": [
+    {
+      "id": "sixteen-nine",
+      "name": "16:9",
+      "width": 1600,
+      "height": 900
+    },
+    {
+      "id": "four-three",
+      "name": "4:3",
+      "width": 1200,
+      "height": 900
+    },
+    {
+      "id": "a4-landscape",
+      "name": "A4 landscape",
+      "width": 1400,
+      "height": 990
+    }
+  ],
+  "roots": [
+    {
+      "id": "customer-market",
+      "name": "Customer and Market",
+      "children": [
+        {
+          "id": "market-insight",
+          "name": "Market Insight",
+          "children": [
+            {
+              "id": "market-research",
+              "name": "Market Research"
+            },
+            {
+              "id": "competitor-intelligence",
+              "name": "Competitor Intelligence"
+            },
+            {
+              "id": "customer-analytics",
+              "name": "Customer Behaviour Analytics"
+            }
+          ]
+        },
+        {
+          "id": "customer-strategy",
+          "name": "Customer Strategy",
+          "children": [
+            {
+              "id": "segmentation",
+              "name": "Customer Segmentation"
+            },
+            {
+              "id": "value-proposition",
+              "name": "Customer Value Proposition Management"
+            },
+            {
+              "id": "experience-strategy",
+              "name": "Customer Experience Strategy"
+            }
+          ]
+        },
+        {
+          "id": "brand",
+          "name": "Brand and Communication",
+          "children": [
+            {
+              "id": "brand-management",
+              "name": "Brand Management"
+            },
+            {
+              "id": "external-communication",
+              "name": "External Communication"
+            },
+            {
+              "id": "sponsorship",
+              "name": "Sponsorship and Community Engagement"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "product",
+      "name": "Product Management",
+      "children": [
+        {
+          "id": "portfolio",
+          "name": "Product Portfolio",
+          "children": [
+            {
+              "id": "product-strategy",
+              "name": "Product Strategy"
+            },
+            {
+              "id": "portfolio-planning",
+              "name": "Product Portfolio Planning"
+            },
+            {
+              "id": "product-performance",
+              "name": "Product Performance Management"
+            }
+          ]
+        },
+        {
+          "id": "lifecycle",
+          "name": "Product Lifecycle",
+          "children": [
+            {
+              "id": "product-design",
+              "name": "Product Design"
+            },
+            {
+              "id": "pricing",
+              "name": "Pricing Management"
+            },
+            {
+              "id": "product-launch",
+              "name": "Product Launch"
+            },
+            {
+              "id": "product-retirement",
+              "name": "Product Retirement"
+            }
+          ]
+        },
+        {
+          "id": "proposition",
+          "name": "Proposition Management",
+          "children": [
+            {
+              "id": "bundling",
+              "name": "Product Bundling"
+            },
+            {
+              "id": "terms",
+              "name": "Product Terms and Conditions Management"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sales-service",
+      "name": "Sales and Service",
+      "children": [
+        {
+          "id": "sales-management",
+          "name": "Sales Management",
+          "children": [
+            {
+              "id": "lead-opportunity",
+              "name": "Lead and Opportunity Management"
+            },
+            {
+              "id": "advice",
+              "name": "Financial Advice"
+            },
+            {
+              "id": "sales-execution",
+              "name": "Sales Execution"
+            },
+            {
+              "id": "cross-sell",
+              "name": "Cross-Sell and Next-Best-Action"
+            }
+          ]
+        },
+        {
+          "id": "onboarding",
+          "name": "Customer Onboarding",
+          "children": [
+            {
+              "id": "identity",
+              "name": "Identity Verification"
+            },
+            {
+              "id": "kyc",
+              "name": "Know Your Customer Assessment"
+            },
+            {
+              "id": "account-opening",
+              "name": "Account and Relationship Opening"
+            },
+            {
+              "id": "consent",
+              "name": "Consent and Preference Management"
+            }
+          ]
+        },
+        {
+          "id": "servicing",
+          "name": "Customer Servicing",
+          "children": [
+            {
+              "id": "request",
+              "name": "Customer Request Management"
+            },
+            {
+              "id": "complaints",
+              "name": "Complaint Management"
+            },
+            {
+              "id": "retention",
+              "name": "Customer Retention"
+            },
+            {
+              "id": "offboarding",
+              "name": "Customer Offboarding"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "operations",
+      "name": "Banking Operations",
+      "children": [
+        {
+          "id": "payments",
+          "name": "Payments",
+          "children": [
+            {
+              "id": "payment-initiation",
+              "name": "Payment Initiation"
+            },
+            {
+              "id": "payment-processing",
+              "name": "Payment Processing"
+            },
+            {
+              "id": "payment-investigation",
+              "name": "Payment Investigation"
+            },
+            {
+              "id": "payment-reconciliation",
+              "name": "Payment Reconciliation"
+            }
+          ]
+        },
+        {
+          "id": "lending-ops",
+          "name": "Lending Operations",
+          "children": [
+            {
+              "id": "credit-assessment",
+              "name": "Credit Assessment"
+            },
+            {
+              "id": "loan-fulfilment",
+              "name": "Loan Fulfilment"
+            },
+            {
+              "id": "collateral",
+              "name": "Collateral Management"
+            },
+            {
+              "id": "collections",
+              "name": "Collections and Recoveries"
+            }
+          ]
+        },
+        {
+          "id": "savings-investments",
+          "name": "Savings and Investments Operations",
+          "children": [
+            {
+              "id": "deposit-servicing",
+              "name": "Deposit Servicing"
+            },
+            {
+              "id": "trade-processing",
+              "name": "Investment Trade Processing"
+            },
+            {
+              "id": "custody",
+              "name": "Securities Custody"
+            },
+            {
+              "id": "corporate-actions",
+              "name": "Corporate Actions Processing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "risk-compliance",
+      "name": "Risk and Compliance",
+      "children": [
+        {
+          "id": "risk-types",
+          "name": "Risk Management",
+          "children": [
+            {
+              "id": "credit-risk-r",
+              "name": "Credit Risk Management"
+            },
+            {
+              "id": "market-risk-r",
+              "name": "Market Risk Management"
+            },
+            {
+              "id": "liquidity-risk-r",
+              "name": "Liquidity Risk Management"
+            },
+            {
+              "id": "operational-risk-r",
+              "name": "Operational Risk Management"
+            },
+            {
+              "id": "model-risk-r",
+              "name": "Model Risk Management"
+            }
+          ]
+        },
+        {
+          "id": "financial-crime",
+          "name": "Financial Crime Prevention",
+          "children": [
+            {
+              "id": "aml",
+              "name": "Anti-Money Laundering"
+            },
+            {
+              "id": "sanctions",
+              "name": "Sanctions Compliance"
+            },
+            {
+              "id": "fraud",
+              "name": "Fraud Prevention and Detection"
+            },
+            {
+              "id": "transaction-monitoring",
+              "name": "Transaction Monitoring"
+            }
+          ]
+        },
+        {
+          "id": "compliance",
+          "name": "Regulatory Compliance",
+          "children": [
+            {
+              "id": "reg-change",
+              "name": "Regulatory Change Management"
+            },
+            {
+              "id": "conduct",
+              "name": "Conduct Risk Management"
+            },
+            {
+              "id": "privacy",
+              "name": "Data Privacy Compliance"
+            },
+            {
+              "id": "compliance-monitoring",
+              "name": "Compliance Monitoring and Testing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "finance-treasury",
+      "name": "Finance and Treasury",
+      "children": [
+        {
+          "id": "accounting",
+          "name": "Accounting",
+          "children": [
+            {
+              "id": "ledger",
+              "name": "General Ledger"
+            },
+            {
+              "id": "close",
+              "name": "Financial Close"
+            },
+            {
+              "id": "management-accounting",
+              "name": "Management Accounting"
+            }
+          ]
+        },
+        {
+          "id": "reporting",
+          "name": "Reporting",
+          "children": [
+            {
+              "id": "financial-reporting-r",
+              "name": "Financial Reporting"
+            },
+            {
+              "id": "regulatory-reporting",
+              "name": "Regulatory Reporting"
+            },
+            {
+              "id": "tax-reporting",
+              "name": "Tax Reporting"
+            }
+          ]
+        },
+        {
+          "id": "treasury",
+          "name": "Treasury",
+          "children": [
+            {
+              "id": "capital",
+              "name": "Capital Management"
+            },
+            {
+              "id": "funding-r",
+              "name": "Funding Management"
+            },
+            {
+              "id": "liquidity",
+              "name": "Liquidity Management"
+            },
+            {
+              "id": "alm",
+              "name": "Asset and Liability Management"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "technology-data",
+      "name": "Technology and Data",
+      "children": [
+        {
+          "id": "technology",
+          "name": "Technology Management",
+          "children": [
+            {
+              "id": "architecture",
+              "name": "Enterprise and Solution Architecture"
+            },
+            {
+              "id": "engineering",
+              "name": "Software Engineering"
+            },
+            {
+              "id": "platforms",
+              "name": "Technology Platform Management"
+            },
+            {
+              "id": "operations-tech",
+              "name": "Technology Operations"
+            }
+          ]
+        },
+        {
+          "id": "data",
+          "name": "Data Management",
+          "children": [
+            {
+              "id": "data-governance",
+              "name": "Data Governance"
+            },
+            {
+              "id": "data-quality",
+              "name": "Data Quality Management"
+            },
+            {
+              "id": "data-platform",
+              "name": "Data Platform Management"
+            },
+            {
+              "id": "analytics-ai",
+              "name": "Analytics and Artificial Intelligence"
+            }
+          ]
+        },
+        {
+          "id": "security",
+          "name": "Cyber and Information Security",
+          "children": [
+            {
+              "id": "iam",
+              "name": "Identity and Access Management"
+            },
+            {
+              "id": "security-operations",
+              "name": "Security Operations"
+            },
+            {
+              "id": "resilience",
+              "name": "Technology Resilience"
+            },
+            {
+              "id": "vulnerability",
+              "name": "Vulnerability Management"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "corporate-services",
+      "name": "Corporate Services",
+      "children": [
+        {
+          "id": "people-corp",
+          "name": "People",
+          "children": [
+            {
+              "id": "workforce",
+              "name": "Workforce Planning"
+            },
+            {
+              "id": "talent",
+              "name": "Talent Management"
+            },
+            {
+              "id": "learning",
+              "name": "Learning and Development"
+            },
+            {
+              "id": "employee-services",
+              "name": "Employee Services"
+            }
+          ]
+        },
+        {
+          "id": "procurement",
+          "name": "Procurement and Supplier Management",
+          "children": [
+            {
+              "id": "sourcing",
+              "name": "Strategic Sourcing"
+            },
+            {
+              "id": "supplier-risk",
+              "name": "Supplier Risk Management"
+            },
+            {
+              "id": "contract-management",
+              "name": "Contract Management"
+            }
+          ]
+        },
+        {
+          "id": "facilities",
+          "name": "Facilities and Workplace",
+          "children": [
+            {
+              "id": "workplace",
+              "name": "Workplace Management"
+            },
+            {
+              "id": "physical-security",
+              "name": "Physical Security"
+            },
+            {
+              "id": "sustainability",
+              "name": "Environmental Sustainability"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "editSequences": [
+    {
+      "id": "quarterly-evolution",
+      "name": "Quarterly model evolution",
+      "description": "A realistic sequence of small changes for mental-map stability research.",
+      "steps": [
+        {
+          "id": "add-ai-governance",
+          "name": "Add AI governance",
+          "operations": [
+            {
+              "type": "add",
+              "parentId": "data",
+              "index": 4,
+              "node": {
+                "id": "ai-governance",
+                "name": "Artificial Intelligence Governance"
+              }
+            }
+          ]
+        },
+        {
+          "id": "rename-resilience",
+          "name": "Clarify resilience capability",
+          "operations": [
+            {
+              "type": "rename",
+              "nodeId": "resilience",
+              "name": "Technology Resilience and Disaster Recovery"
+            }
+          ]
+        },
+        {
+          "id": "move-privacy",
+          "name": "Move privacy under data",
+          "operations": [
+            {
+              "type": "move",
+              "nodeId": "privacy",
+              "parentId": "data",
+              "index": 2
+            }
+          ]
+        },
+        {
+          "id": "remove-sponsorship",
+          "name": "Remove sponsorship",
+          "operations": [
+            {
+              "type": "remove",
+              "nodeId": "sponsorship"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

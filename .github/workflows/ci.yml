@@ -1,0 +1,30 @@
+name: Test CapViz
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Test the engine, CLI and evaluation tools
+        run: npm test
+      - name: Verify the package in an offline consumer
+        run: npm run test:package
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Exercise the workbench and check the gallery
+        run: npm run test:browser
