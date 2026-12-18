@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CapViz — Business capability maps</title>
+    <meta
+      name="description"
+      content="Turn a business capability model into a clear, aligned map. Compare layouts in your browser and export SVG or PNG diagrams with the open-source CapViz workbench."
+    />
+    <meta name="theme-color" content="#087961" />
+    <link rel="canonical" href="https://thomasrohde.github.io/CapViz/" />
+    <link rel="icon" href="web/mark.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="fonts/dm-sans-latin-wght-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="CapViz" />
+    <meta property="og:title" content="CapViz — Business capability maps" />
+    <meta
+      property="og:description"
+      content="Explore real layouts, compare algorithms and export diagrams. Your model stays in your browser."
+    />
+    <meta property="og:url" content="https://thomasrohde.github.io/CapViz/" />
+    <meta property="og:image" content="https://thomasrohde.github.io/CapViz/preview.png" />
+    <meta
+      property="og:image:alt"
+      content="CapViz and an illustration of four groups of business capabilities."
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="home.css" />
+    <script type="module" src="examples.js"></script>
+  </head>
+  <body>
+    <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
+      <symbol id="out" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12" /></symbol>
+      <symbol id="book" viewBox="0 0 24 24">
+        <path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15" />
+      </symbol>
+      <symbol id="lock" viewBox="0 0 24 24">
+        <rect x="4" y="10" width="16" height="12" rx="3" />
+        <path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2" />
+      </symbol>
+      <symbol id="download" viewBox="0 0 24 24">
+        <path d="M3 16v3q0 2 2 2h14q2 0 2-2v-3M12 3v13m-5-5 5 5 5-5" />
+      </symbol>
+      <symbol id="port" viewBox="0 0 24 24">
+        <path d="m3 17-2-6 11-4 11 4-2 6M5 10V4h14v6m-7-6V1m0 7v9M2 21q2.5 0 5-2 5 4 10 0 2.5 2 5 2" />
+      </symbol>
+      <symbol id="airline" viewBox="0 0 24 24">
+        <path d="m3 6 2-1 8 3 5-5q2-2 3 0 1 1-1 3l-5 5 3 8-2 2-5-7-5 4v3l-1 1-3-4 1-1h2l4-5Z" />
+      </symbol>
+      <symbol id="telecom" viewBox="0 0 24 24">
+        <path d="M5 17Q-1 10 5 3M8 14Q5 10 8 6m8 0q3 4 0 8m3-11q6 7 0 14m-11 5 4-10 4 10M10 19h4" />
+        <circle cx="12" cy="10" r="2" />
+      </symbol>
+      <symbol id="factory" viewBox="0 0 24 24">
+        <path d="M2 21V10l7-4v5l7-5v5h1l1-9h3l1 19ZM6 16v1m5-1v1m5-1v1" />
+      </symbol>
+      <symbol id="git" viewBox="0 0 24 24">
+        <path
+          stroke="none"
+          fill="currentColor"
+          d="M12 .7a11.6 11.6 0 0 0-3.66 22.6c.58.1.8-.25.8-.56v-2.16c-3.25.71-3.94-1.37-3.94-1.37-.52-1.35-1.3-1.71-1.3-1.71-1.06-.72.08-.71.08-.71 1.18.08 1.8 1.21 1.8 1.21 1.04 1.79 2.73 1.27 3.4.97.1-.76.4-1.27.74-1.56-2.6-.3-5.3-1.3-5.3-5.79 0-1.28.45-2.33 1.21-3.15-.12-.3-.52-1.5.11-3.12 0 0 .99-.32 3.22 1.2a11 11 0 0 1 5.86 0c2.24-1.52 3.22-1.2 3.22-1.2.64 1.62.24 2.82.12 3.12a4.54 4.54 0 0 1 1.21 3.15c0 4.5-2.73 5.48-5.32 5.77.42.37.78 1.08.78 2.18v3.17c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"
+        />
+      </symbol>
+    </svg>
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <nav class="wrap" aria-label="Main">
+        <a class="brand" href="./"><img src="web/mark.svg" width="33" height="33" alt="" />CapViz</a>
+        <a href="#examples">Examples</a>
+        <a href="#how">How it works</a>
+        <a class="research" href="research/gallery/">Research gallery</a>
+        <a class="github" href="https://github.com/ThomasRohde/CapViz"
+          ><svg aria-hidden="true"><use href="#git" /></svg>GitHub<svg class="out" aria-hidden="true">
+            <use href="#out" /></svg
+        ></a>
+      </nav>
+    </header>
+    <main id="main">
+      <section class="cover">
+        <div class="wrap hero">
+          <div class="intro">
+            <h1>Business capability maps that fit.</h1>
+            <p>
+              Turn your capability model into a clear, aligned diagram. Compare layouts side by side and
+              export your map as SVG or PNG.
+            </p>
+            <div class="actions">
+              <a class="primary" href="workbench/"
+                >Open workbench<svg aria-hidden="true"><use href="#arrow" /></svg
+              ></a>
+              <a class="secondary" href="https://github.com/ThomasRohde/CapViz/blob/main/docs/workbench.md"
+                ><svg aria-hidden="true"><use href="#book" /></svg>Read the docs</a
+              >
+            </div>
+            <small
+              ><svg aria-hidden="true"><use href="#lock" /></svg>Your model stays in your browser.</small
+            >
+          </div>
+          <!-- artwork -->
+        </div>
+      </section>
+      <section id="examples" class="wrap" aria-labelledby="galleryTitle">
+        <div class="chooser">
+          <h2 id="galleryTitle">Live examples</h2>
+          <div class="switch" role="group" aria-label="Example model">
+            <button type="button" data-model="telecom" aria-pressed="true">
+              <svg aria-hidden="true"><use href="#telecom" /></svg>Telecom
+            </button>
+            <button type="button" data-model="port" aria-pressed="false">
+              <svg aria-hidden="true"><use href="#port" /></svg>Port
+            </button>
+            <button type="button" data-model="airline" aria-pressed="false">
+              <svg aria-hidden="true"><use href="#airline" /></svg>Airline
+            </button>
+            <button type="button" data-model="factory" aria-pressed="false">
+              <svg aria-hidden="true"><use href="#factory" /></svg>Manufacturing
+            </button>
+          </div>
+        </div>
+        <div class="viewer">
+          <div class="toolbar">
+            <div class="summary">
+              <div role="status" id="caption">Fibre connectivity</div>
+              <button type="button" id="zoom" aria-controls="example">Zoom in</button>
+            </div>
+            <label
+              >Frame
+              <select id="frame">
+                <option>16:9</option>
+                <option>4:3</option>
+                <option>1:1</option>
+                <option>A4</option>
+              </select>
+            </label>
+            <a id="save" hidden
+              ><svg aria-hidden="true"><use href="#download" /></svg>SVG</a
+            >
+            <a id="open" class="textLink" href="workbench/?model=telecom"
+              >Open in workbench<svg class="out" aria-hidden="true"><use href="#out" /></svg
+            ></a>
+          </div>
+          <div class="drawing" tabindex="0" role="region" aria-label="Map preview">
+            <img
+              id="example"
+              src="telecom.svg"
+              width="1196"
+              height="652"
+              alt="Fibre connectivity capability map"
+            />
+          </div>
+        </div>
+        <noscript>Open the workbench with JavaScript enabled to switch models and frames.</noscript>
+      </section>
+      <section id="how">
+        <div class="wrap">
+          <h2>How it works</h2>
+          <div class="steps">
+            <article>
+              <svg viewBox="0 0 88 56" aria-hidden="true">
+                <path d="M19 41V29H69V41M44 19V41" />
+                <rect x="25" y="3" width="38" height="16" rx="3" />
+                <rect x="8" y="39" width="21" height="14" rx="3" />
+                <rect x="34" y="39" width="21" height="14" rx="3" />
+                <rect x="59" y="39" width="21" height="14" rx="3" />
+              </svg>
+              <h3>Start with a hierarchy</h3>
+              <p>
+                Import a JSON model or try a sample. CapViz keeps your reading order and gives each leaf
+                capability the same space.
+              </p>
+              <a class="textLink" href="examples/fulfilment.json" download
+                >Download sample JSON<svg aria-hidden="true"><use href="#download" /></svg
+              ></a>
+            </article>
+            <article>
+              <svg viewBox="0 0 88 56" aria-hidden="true">
+                <rect x="3" y="9" width="35" height="38" rx="3" />
+                <rect x="50" y="9" width="35" height="38" rx="3" />
+                <path d="M44 3V53M3 20H38M23 20V47M50 20H85M50 34H85" />
+              </svg>
+              <h3>Compare layouts</h3>
+              <p>
+                See two layouts at the same scale. Inspect gaps and stretched groups, or hide the algorithm
+                names for a blind review.
+              </p>
+              <a
+                class="textLink"
+                href="workbench/?model=telecom&amp;frame=1:1&amp;baseline=flush&amp;compare=auto&amp;inspect=report"
+                >Compare Flush and Auto<svg class="out" aria-hidden="true"><use href="#out" /></svg
+              ></a>
+            </article>
+            <article>
+              <svg viewBox="0 0 88 56" aria-hidden="true">
+                <rect x="7" y="9" width="57" height="41" rx="3" />
+                <path d="M7 20H38M29 20V50M48 30Q48 12 78 12M68 3L78 12L68 21" />
+              </svg>
+              <h3>Use the result</h3>
+              <p>
+                Save a vector diagram for slides, a PNG for a report or layout coordinates for your own
+                tools. The same engine runs in TypeScript.
+              </p>
+              <a class="textLink" href="https://github.com/ThomasRohde/CapViz/blob/main/docs/api.md"
+                >Read the API guide<svg class="out" aria-hidden="true"><use href="#out" /></svg
+              ></a>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <a class="brand" href="./"><img src="web/mark.svg" width="25" height="25" alt="" />CapViz</a>
+      <a href="research/gallery/">Research gallery</a>
+      <a href="https://github.com/ThomasRohde/CapViz">GitHub</a>
+      <a href="https://github.com/ThomasRohde/CapViz/blob/main/LICENSE">MIT license</a>
+    </footer>
+  </body>
+</html>

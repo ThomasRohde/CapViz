@@ -1,6 +1,6 @@
-import { layout, renderSvg, frames } from '/dist/index.js'
-import { fingerprint } from '/dist/experiments/hash.js'
-import { archetypes } from '/dist/research/archetypes.js'
+import { layout, renderSvg, frames } from '../../dist/index.js'
+import { fingerprint } from '../../dist/experiments/hash.js'
+import { archetypes } from '../../dist/research/archetypes.js'
 
 const el = (id) => document.getElementById(id)
 const labels = { stable: 'Stable', flush: 'Flush', adaptive: 'Adaptive Flush' }
@@ -16,7 +16,7 @@ async function load(url) {
   if (!r.ok) throw Error('Missing local file ' + url)
   return r.json()
 }
-const result = (k) => load('/research/results/r6' + k + '.json')
+const result = (k) => load('../../research/results/r6' + k + '.json')
 const params = new URLSearchParams(location.search)
 let frame = Object.hasOwn(frames, params.get('frame')) ? params.get('frame') : '1:1'
 let serial = 0,
@@ -72,7 +72,7 @@ async function draw() {
   el('status').textContent = 'Rendering the three maps…'
   el('sheet').replaceChildren()
   el('readout').hidden = true
-  if (!models.has(id)) models.set(id, await load('/data/' + id + '.json'))
+  if (!models.has(id)) models.set(id, await load('../../data/' + id + '.json'))
   if (ticket !== serial) return
   const model = models.get(id)
   const maps = methods.map((revision) => layout(model, { frame: frames[key], revision }))

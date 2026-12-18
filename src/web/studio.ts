@@ -63,7 +63,7 @@ const manual = () =>
 const blind = () => view === 'review' && !revealed
 const small = () => innerWidth <= 780
 const sourceFile = async (id: string) => {
-  const response = await fetch('/data/' + id + '.json')
+  const response = await fetch(new URL('../../data/' + id + '.json', import.meta.url))
   if (!response.ok) throw Error('Missing fixture ' + id)
   return response.json()
 }

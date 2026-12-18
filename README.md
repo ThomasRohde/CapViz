@@ -1,5 +1,7 @@
 # CapViz
 
+[Open the workbench](https://thomasrohde.github.io/CapViz/workbench/) · [Explore live examples](https://thomasrohde.github.io/CapViz/#examples) · [Research gallery](https://thomasrohde.github.io/CapViz/research/gallery/)
+
 CapViz turns an ordered Business Capability Model into a map. It keeps leaf capabilities the same size, preserves business reading order, and can reuse a previous layout so readers can find familiar groups after an edit.
 
 **Flush is the default** in the TypeScript library, CLI and workbench. It lines up the bottoms of neighbouring groups and extends group rows to their parent’s edges. Leaves keep their size. The engine is deterministic and has no runtime dependencies. Choose **Auto · Experimental** to let CapViz switch to Adaptive Flush when a wider row improves the map.
@@ -10,7 +12,7 @@ CapViz turns an ordered Business Capability Model into a map. It keeps leaf capa
 
 ## Run the workbench
 
-You’ll need Node.js 22 or newer and npm. Run these commands from the repository root.
+Use the [hosted workbench](https://thomasrohde.github.io/CapViz/workbench/) without installing anything. For a local copy, use Node.js 22 or newer and npm. Run these commands from the repository root.
 
 ```sh
 npm ci
@@ -34,7 +36,7 @@ In the [blind visual study](research/BLIND-REVIEW.md), two panels of three AI re
 
 ## Try experimental Auto
 
-[Compare Auto and Flush on a square map](http://127.0.0.1:4186/?model=telecom&frame=1:1&baseline=flush&compare=auto&inspect=report). Click pane B to inspect Auto’s decision. **Customer accounts** gets a row of its own, saving the equivalent of 4.37 leaf boxes across the map. [Change to widescreen](http://127.0.0.1:4186/?model=telecom&frame=16:9&baseline=auto&compare=flush&inspect=report) and Auto keeps Flush.
+[Compare Auto and Flush on a square map](https://thomasrohde.github.io/CapViz/workbench/?model=telecom&frame=1:1&baseline=flush&compare=auto&inspect=report). Click pane B to inspect Auto’s decision. **Customer accounts** gets a row of its own, saving the equivalent of 4.37 leaf boxes across the map. [Change to widescreen](https://thomasrohde.github.io/CapViz/workbench/?model=telecom&frame=16:9&baseline=auto&compare=flush&inspect=report) and Auto keeps Flush.
 
 ![The workbench compares Flush with Auto. The inspector explains why Adaptive Flush moves Customer accounts to the bottom.](research/gallery/auto-workbench.png)
 
@@ -51,7 +53,7 @@ The layout JSON records `auto.selected`, `auto.reason` and the comparison measur
 
 ### Compare individual revisions
 
-[Compare Flush with Adaptive Flush locally](http://127.0.0.1:4186/?model=telecom&frame=1:1&baseline=flush&compare=adaptive&inspect=stretch) · [See the three-way study](research/RUN6.md) · [Browse the renders locally](http://127.0.0.1:4186/research/gallery/#r6)
+[Compare Flush with Adaptive Flush](https://thomasrohde.github.io/CapViz/workbench/?model=telecom&frame=1:1&baseline=flush&compare=adaptive&inspect=stretch) · [See the three-way study](research/RUN6.md) · [Browse the renders](https://thomasrohde.github.io/CapViz/research/gallery/#r6)
 
 ![Stable, Flush and Adaptive Flush on square Fibre connectivity. Adaptive moves Customer accounts to its own row.](research/gallery/r6-telecom-1x1.png)
 
@@ -59,7 +61,7 @@ Use `layout(model)` for Flush. To choose another revision, pass `{ revision: 'au
 
 ## What changes after an edit?
 
-[Open the banking example locally](http://127.0.0.1:4186/?model=retail-bank-reference&compare=stability&step=1&frame=1:1&inspect=movement) after starting the workbench. Both maps add one capability to the same bank. The arrows show how far existing capabilities moved.
+[Open the banking example](https://thomasrohde.github.io/CapViz/workbench/?model=retail-bank-reference&compare=stability&step=1&frame=1:1&inspect=movement). Both maps add one capability to the same bank. The arrows show how far existing capabilities moved.
 
 ![A fresh Flush layout moves most bank capabilities, while reusing the previous geometry keeps nearly all groups in place](research/gallery/flush-bank-edit.png)
 
@@ -134,12 +136,18 @@ npm run verify:r6
 
 Before the first browser test, install Chromium with `npx playwright install chromium` or set `CAPVIZ_BROWSER` to a local Chrome or Edge executable. Run `npm run screenshots` to refresh the README and workbench guide images.
 
-`npm run verify:auto` verifies all 288 decisions, geometry measurements and rendered SVG fingerprints against the frozen study, then replays the ballots. `npm run verify:r6` checks the [current source snapshot](research/results/auto-v1-freeze.json) and replays all 612 historical drawings. The [earlier evaluation](research/RESULTS.md) covers the four algorithms with Stable as the CapViz revision. For a visual walkthrough, open the [development gallery](http://127.0.0.1:4186/research/gallery/) while the local server is running.
+`npm run verify:auto` verifies all 288 decisions, geometry measurements and rendered SVG fingerprints against the frozen study, then replays the ballots. `npm run verify:r6` checks the [current source snapshot](research/results/auto-v1-freeze.json) and replays all 612 historical drawings. The [earlier evaluation](research/RESULTS.md) covers the four algorithms with Stable as the CapViz revision. For a visual walkthrough, open the [development gallery](https://thomasrohde.github.io/CapViz/research/gallery/).
 
 - [Benchmark corpus and provenance](data/README.md)
 - [Metrics, experiment replay and preference calibration](docs/evaluation.md)
 - [Prior work](docs/prior-work.md), [original proposal](docs/layout-proposal.md) and [development record](research/STATUS.md)
 
+## GitHub Pages
+
+Run `npm run preview:pages` to preview the [landing page](https://thomasrohde.github.io/CapViz/), workbench and gallery together at [localhost](http://127.0.0.1:4187/CapViz/). Use the address printed by the server if the port is busy. The build in `.tmp/pages/CapViz/` uses the compiled engine, local fixtures and self-hosted assets.
+
+`npm run test:pages` exercises the deployed directory structure with Playwright. [GitHub Actions](.github/workflows/ci.yml) tests the site on pull requests and deploys the tested artifact from `main`.
+
 ## License
 
-CapViz is released under the [MIT License](LICENSE). The Capability Layout Lab fixtures retain their [original MIT notice](data/LICENSE-lab.txt).
+CapViz is released under the [MIT License](LICENSE). The Capability Layout Lab fixtures retain their [original MIT notice](data/LICENSE-lab.txt). The landing page includes DM Sans from Fontsource under the [SIL Open Font License](site/fonts/LICENSE).

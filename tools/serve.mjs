@@ -10,21 +10,24 @@ const types = {
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.md': 'text/plain; charset=UTF-8',
+  '.txt': 'text/plain; charset=UTF-8',
+  '.woff2': 'font/woff2',
 }
-const port = Number(process.env.PORT ?? process.argv[2] ?? 4186)
+const pages = process.argv.includes('--pages')
+const port = Number(process.env.PORT ?? (pages ? 4187 : process.argv[2]) ?? 4186)
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://127.0.0.1')
     let path = decodeURIComponent(url.pathname)
-    if (path === '/') path = '/web/index.html'
+    if (!pages && (path === '/' || path === '/workbench/')) path = '/web/index.html'
     if (path.endsWith('/')) path += 'index.html'
-    if (
-      !/^\/(web|dist|data|research\/gallery|research\/results|docs)\/[a-zA-Z0-9._\/-]+$/.test(path) ||
-      path.includes('..') ||
-      !types[extname(path)]
+    const allowed = pages
+      ? /^\/CapViz\/[a-zA-Z0-9._\/-]+$/
+      : /^\/(web|dist|data|research\/gallery|research\/results|docs)\/[a-zA-Z0-9._\/-]+$/
+    if (!allowed.test(path) || path.includes('..') || !types[extname(path)]) throw Error()
+    const file = await readFile(
+      fileURLToPath(new URL((pages ? '../.tmp/pages' : '..') + path, import.meta.url)),
     )
-      throw Error()
-    const file = await readFile(fileURLToPath(new URL('..' + path, import.meta.url)))
     res.writeHead(200, {
       'Content-Type': types[extname(path)],
       'Cache-Control': 'no-store',
@@ -45,5 +48,7 @@ server.on('error', (error) => {
   console.log('Port ' + busy + ' is in use. Trying ' + (attempt || 'a free port') + '.')
   server.listen(attempt, '127.0.0.1')
 })
-server.on('listening', () => console.log('CapViz http://127.0.0.1:' + server.address().port + '/'))
+server.on('listening', () =>
+  console.log('CapViz http://127.0.0.1:' + server.address().port + (pages ? '/CapViz/' : '/')),
+)
 server.listen(port, '127.0.0.1')
