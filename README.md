@@ -17,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-Open [CapViz on localhost](http://127.0.0.1:4186/). Choose one of 26 sample models or use **Import JSON** to open [an example model](examples/fulfilment.json). Models are processed in the browser.
+Open [CapViz on localhost](http://127.0.0.1:4186/). If port 4186 is in use, the server takes the next free port and prints the address. Choose one of 26 sample models or use **Import JSON** to open [an example model](examples/fulfilment.json). Models are processed in the browser.
 
 - **Map** lets you change the target frame, set a width limit, collapse groups and export SVG or PNG.
 - **Compare** shows two layouts at the same scale. Pan and zoom together, or fit each map independently.

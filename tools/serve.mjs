@@ -36,6 +36,14 @@ const server = createServer(async (req, res) => {
     res.end('Not found')
   }
 })
-server.listen(port, '127.0.0.1', () =>
-  console.log('CapViz http://127.0.0.1:' + server.address().port + '/'),
-)
+// When the port is in use, try the next ones, then let the system pick one.
+let attempt = port
+server.on('error', (error) => {
+  if (error.code !== 'EADDRINUSE' || attempt === 0) throw error
+  const busy = attempt
+  attempt = attempt < port + 20 && attempt < 65535 ? attempt + 1 : 0
+  console.log('Port ' + busy + ' is in use. Trying ' + (attempt || 'a free port') + '.')
+  server.listen(attempt, '127.0.0.1')
+})
+server.on('listening', () => console.log('CapViz http://127.0.0.1:' + server.address().port + '/'))
+server.listen(port, '127.0.0.1')
