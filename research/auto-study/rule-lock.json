@@ -1,0 +1,10 @@
+{
+  "recordedAt": "2026-12-18T09:05:38.375Z",
+  "hashes": {
+    "research/auto-study/PROTOCOL.md": "0a54c7dbb9e57bdc31ab5e693fdf4a31754d075652cef764ff1ede70fcc6d68a",
+    "tools/auto-study/rule.mjs": "452c5260ca3103888ae6c0e37e0b8debb223b316e3f373bddfebc826d66d643a",
+    "tools/auto-geometry.mjs": "3227a643c35f2366d6e0f397ec328520fbe28d272d1e328c761b4aedbfd438be",
+    "research/results/flush-default-freeze.json": "53dc8df8aa9494413a4790ae67d1bb1c2cca8935437e6564b8df9f0d1dec8ca9",
+    "tools/auto-study/lock.mjs": "c744329eca5ef5e3dbc69a3d32cde0c8dbdd62b6cec5b1e5d01debed9095b5e2"
+  }
+}

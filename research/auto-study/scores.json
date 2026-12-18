@@ -1,0 +1,2210 @@
+{
+  "summary": {
+    "settings": 288,
+    "unchanged": 272,
+    "switches": 16,
+    "affectedFamilies": 11,
+    "distinct": {
+      "pairs": 15,
+      "votes": {
+        "adaptive": 33,
+        "flush": 12,
+        "tie": 0,
+        "neither": 0
+      },
+      "majority": {
+        "adaptive": 12,
+        "flush": 3,
+        "tie": 0,
+        "neither": 0,
+        "split": 0
+      },
+      "unanimous": 12
+    },
+    "bySetting": {
+      "adaptive": 13,
+      "flush": 3,
+      "tie": 0,
+      "neither": 0,
+      "split": 0
+    },
+    "net": 0.027777777777777776,
+    "interval": [
+      0.004629629629629629,
+      0.05555555555555555
+    ],
+    "p": 0.04296875,
+    "familySigns": {
+      "positive": 8,
+      "negative": 2,
+      "neutral": 62
+    },
+    "controls": 12,
+    "repeats": 12,
+    "audit": {
+      "pairs": 28,
+      "votes": {
+        "adaptive": 34,
+        "flush": 36,
+        "tie": 5,
+        "neither": 9
+      },
+      "majority": {
+        "adaptive": 11,
+        "flush": 12,
+        "tie": 2,
+        "neither": 3,
+        "split": 0
+      },
+      "unanimous": 22
+    },
+    "extra": {
+      "pairs": 18,
+      "votes": {
+        "adaptive": 34,
+        "flush": 17,
+        "tie": 0,
+        "neither": 3
+      },
+      "majority": {
+        "adaptive": 11,
+        "flush": 6,
+        "tie": 0,
+        "neither": 1,
+        "split": 0
+      },
+      "unanimous": 13
+    },
+    "other": {
+      "pairs": 10,
+      "votes": {
+        "adaptive": 0,
+        "flush": 19,
+        "tie": 5,
+        "neither": 6
+      },
+      "majority": {
+        "adaptive": 0,
+        "flush": 6,
+        "tie": 2,
+        "neither": 2,
+        "split": 0
+      },
+      "unanimous": 9
+    }
+  },
+  "breakdown": {
+    "flat": {
+      "families": 12,
+      "settings": 48,
+      "affectedFamilies": 0,
+      "switches": 0,
+      "net": 0,
+      "primary": {
+        "pairs": 0,
+        "votes": {
+          "adaptive": 0,
+          "flush": 0,
+          "tie": 0,
+          "neither": 0
+        },
+        "majority": {
+          "adaptive": 0,
+          "flush": 0,
+          "tie": 0,
+          "neither": 0,
+          "split": 0
+        },
+        "unanimous": 0
+      },
+      "audit": {
+        "pairs": 0,
+        "votes": {
+          "adaptive": 0,
+          "flush": 0,
+          "tie": 0,
+          "neither": 0
+        },
+        "majority": {
+          "adaptive": 0,
+          "flush": 0,
+          "tie": 0,
+          "neither": 0,
+          "split": 0
+        },
+        "unanimous": 0
+      }
+    },
+    "grid": {
+      "families": 12,
+      "settings": 48,
+      "affectedFamilies": 3,
+      "switches": 5,
+      "net": 0.006944444444444444,
+      "primary": {
+        "pairs": 4,
+        "votes": {
+          "adaptive": 5,
+          "flush": 7,
+          "tie": 0,
+          "neither": 0
+        },
+        "majority": {
+          "adaptive": 2,
+          "flush": 2,
+          "tie": 0,
+          "neither": 0,
+          "split": 0
+        },
+        "unanimous": 3
+      },
+      "audit": {
+        "pairs": 4,
+        "votes": {
+          "adaptive": 3,
+          "flush": 9,
+          "tie": 0,
+          "neither": 0
+        },
+        "majority": {
+          "adaptive": 1,
+          "flush": 3,
+          "tie": 0,
+          "neither": 0,
+          "split": 0
+        },
+        "unanimous": 4
+      }
+    },
+    "mixed": {
+      "families": 12,
+      "settings": 48,
+      "affectedFamilies": 1,
+      "switches": 1,
+      "net": 0.020833333333333332,
+      "primary": {
+        "pairs": 1,
+        "votes": {
+          "adaptive": 3,
+          "flush": 0,
+          "tie": 0,
+          "neither": 0
+        },
+        "majority": {
+          "adaptive": 1,
+          "flush": 0,
+          "tie": 0,
+          "neither": 0,
+          "split": 0
+        },
+        "unanimous": 1
+      },
+      "audit": {
+        "pairs": 11,
+        "votes": {
+          "adaptive": 19,
+          "flush": 14,
+          "tie": 0,
+          "neither": 0
+        },
+        "majority": {
+          "adaptive": 6,
+          "flush": 5,
+          "tie": 0,
+          "neither": 0,
+          "split": 0
+        },
+        "unanimous": 8
+      }
+    },
+    "uneven": {
+      "families": 12,
+      "settings": 48,
+      "affectedFamilies": 3,
+      "switches": 3,
+      "net": 0.04861111111111111,
+      "primary": {
+        "pairs": 3,
+        "votes": {
+          "adaptive": 8,
+          "flush": 1,
+          "tie": 0,
+          "neither": 0
+        },
+        "majority": {
+          "adaptive": 3,
+          "flush": 0,
+          "tie": 0,
+          "neither": 0,
+          "split": 0
+        },
+        "unanimous": 2
+      },
+      "audit": {
+        "pairs": 5,
+        "votes": {
+          "adaptive": 4,
+          "flush": 9,
+          "tie": 2,
+          "neither": 0
+        },
+        "majority": {
+          "adaptive": 1,
+          "flush": 3,
+          "tie": 1,
+          "neither": 0,
+          "split": 0
+        },
+        "unanimous": 3
+      }
+    },
+    "nested": {
+      "families": 12,
+      "settings": 48,
+      "affectedFamilies": 4,
+      "switches": 7,
+      "net": 0.09027777777777778,
+      "primary": {
+        "pairs": 7,
+        "votes": {
+          "adaptive": 17,
+          "flush": 4,
+          "tie": 0,
+          "neither": 0
+        },
+        "majority": {
+          "adaptive": 6,
+          "flush": 1,
+          "tie": 0,
+          "neither": 0,
+          "split": 0
+        },
+        "unanimous": 6
+      },
+      "audit": {
+        "pairs": 5,
+        "votes": {
+          "adaptive": 8,
+          "flush": 4,
+          "tie": 3,
+          "neither": 0
+        },
+        "majority": {
+          "adaptive": 3,
+          "flush": 1,
+          "tie": 1,
+          "neither": 0,
+          "split": 0
+        },
+        "unanimous": 4
+      }
+    },
+    "poster": {
+      "families": 12,
+      "settings": 48,
+      "affectedFamilies": 0,
+      "switches": 0,
+      "net": 0,
+      "primary": {
+        "pairs": 0,
+        "votes": {
+          "adaptive": 0,
+          "flush": 0,
+          "tie": 0,
+          "neither": 0
+        },
+        "majority": {
+          "adaptive": 0,
+          "flush": 0,
+          "tie": 0,
+          "neither": 0,
+          "split": 0
+        },
+        "unanimous": 0
+      },
+      "audit": {
+        "pairs": 3,
+        "votes": {
+          "adaptive": 0,
+          "flush": 0,
+          "tie": 0,
+          "neither": 9
+        },
+        "majority": {
+          "adaptive": 0,
+          "flush": 0,
+          "tie": 0,
+          "neither": 3,
+          "split": 0
+        },
+        "unanimous": 3
+      }
+    }
+  },
+  "reviewers": [
+    {
+      "file": "research/auto-study/p1.tsv",
+      "hash": "1fb1378d70f9a41186340714bd80b041d82cd65c0459e5b6e060bfc8a209b676",
+      "positions": {
+        "A": 18,
+        "B": 20,
+        "T": 2,
+        "N": 3
+      },
+      "repeats": [
+        {
+          "page": 38,
+          "original": 4,
+          "agree": true
+        },
+        {
+          "page": 41,
+          "original": 3,
+          "agree": true
+        },
+        {
+          "page": 44,
+          "original": 2,
+          "agree": true
+        },
+        {
+          "page": 47,
+          "original": 1,
+          "agree": true
+        }
+      ]
+    },
+    {
+      "file": "research/auto-study/p2.tsv",
+      "hash": "54922a492369faf17b3050f8e850287a60682b00d8be6227cfa73053a966a2f6",
+      "positions": {
+        "A": 20,
+        "B": 18,
+        "T": 2,
+        "N": 3
+      },
+      "repeats": [
+        {
+          "page": 38,
+          "original": 1,
+          "agree": true
+        },
+        {
+          "page": 41,
+          "original": 4,
+          "agree": true
+        },
+        {
+          "page": 44,
+          "original": 2,
+          "agree": true
+        },
+        {
+          "page": 47,
+          "original": 3,
+          "agree": true
+        }
+      ]
+    },
+    {
+      "file": "research/auto-study/p3.tsv",
+      "hash": "103b42e63f9608cbb420be3bde8e5b87d2489c060e2ca745e347cf424bf90626",
+      "positions": {
+        "A": 21,
+        "B": 18,
+        "T": 1,
+        "N": 3
+      },
+      "repeats": [
+        {
+          "page": 38,
+          "original": 4,
+          "agree": true
+        },
+        {
+          "page": 41,
+          "original": 2,
+          "agree": true
+        },
+        {
+          "page": 44,
+          "original": 3,
+          "agree": true
+        },
+        {
+          "page": 47,
+          "original": 1,
+          "agree": true
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "stunt-coordination",
+      "archetype": "mixed",
+      "frame": "4:3",
+      "frames": [
+        "4:3",
+        "A4"
+      ],
+      "kind": "extra",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 31,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Casting fits one row and its header lines up on the left with Training and Production."
+        },
+        {
+          "reviewer": 2,
+          "page": 19,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Casting and Training each fit on one line and share a left edge with Production."
+        },
+        {
+          "reviewer": 3,
+          "page": 43,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Casting fits in one line and shares its left edge with Training and Production."
+        }
+      ],
+      "votes": {
+        "adaptive": 3,
+        "flush": 0,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 3,
+      "unanimous": true
+    },
+    {
+      "id": "sports-broadcasting",
+      "archetype": "nested",
+      "frame": "A4",
+      "frames": [
+        "A4"
+      ],
+      "kind": "extra",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 46,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Support and Review fit side by side under Capture, and Distribution has less unused space below Tracking."
+        },
+        {
+          "reviewer": 2,
+          "page": 24,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Rights, Capture, Editing and Distribution all have their headings on one line."
+        },
+        {
+          "reviewer": 3,
+          "page": 23,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Capture puts Support and Review side by side and Distribution has much less space below Tracking."
+        }
+      ],
+      "votes": {
+        "adaptive": 2,
+        "flush": 1,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 1,
+      "unanimous": false
+    },
+    {
+      "id": "town-archives",
+      "archetype": "nested",
+      "frame": "16:9",
+      "frames": [
+        "16:9"
+      ],
+      "kind": "switch",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 11,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Acquisition fits neatly across the top and the Conservation lists fill their columns more evenly."
+        },
+        {
+          "reviewer": 2,
+          "page": 30,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Acquisition fits one row and all four second-level headings line up beneath it."
+        },
+        {
+          "reviewer": 3,
+          "page": 18,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Acquisition fits in one line and the three lower groups fill their columns evenly."
+        }
+      ],
+      "votes": {
+        "adaptive": 3,
+        "flush": 0,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 3,
+      "unanimous": true
+    },
+    {
+      "id": "coffee-roaster",
+      "archetype": "grid",
+      "frame": "16:9",
+      "frames": [
+        "16:9"
+      ],
+      "kind": "switch",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 18,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Beans and Roasting share a top edge and their four rows of cards align."
+        },
+        {
+          "reviewer": 2,
+          "page": 36,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Beans and Roasting fit side by side in a complete row above Orders and Tasting."
+        },
+        {
+          "reviewer": 3,
+          "page": 46,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Beans and Roasting share a top and bottom edge, eliminating the upper-right gap."
+        }
+      ],
+      "votes": {
+        "adaptive": 0,
+        "flush": 3,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "flush",
+      "net": -3,
+      "unanimous": true
+    },
+    {
+      "id": "film-restoration",
+      "archetype": "uneven",
+      "frame": "4:3",
+      "frames": [
+        "4:3"
+      ],
+      "kind": "switch",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 17,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "All five Restoration and Preservation subheadings line up across the middle for easy scanning."
+        },
+        {
+          "reviewer": 2,
+          "page": 12,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "All five Restoration and Preservation subgroups start on the same line."
+        },
+        {
+          "reviewer": 3,
+          "page": 26,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Five aligned subgroups across Restoration and Preservation keep their hierarchy easy to scan."
+        }
+      ],
+      "votes": {
+        "adaptive": 3,
+        "flush": 0,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 3,
+      "unanimous": true
+    },
+    {
+      "id": "fashion-agency",
+      "archetype": "nested",
+      "frame": "1:1",
+      "frames": [
+        "1:1"
+      ],
+      "kind": "extra",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 42,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Publicity forms a shallow bottom band, reducing the large empty space beneath its cards."
+        },
+        {
+          "reviewer": 2,
+          "page": 42,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Assignments and Studios sit together and Publicity has less empty space below its cards."
+        },
+        {
+          "reviewer": 3,
+          "page": 10,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Publicity occupies a compact bottom strip with little unused space under its six cards."
+        }
+      ],
+      "votes": {
+        "adaptive": 3,
+        "flush": 0,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 3,
+      "unanimous": true
+    },
+    {
+      "id": "translation-bureau",
+      "archetype": "nested",
+      "frame": "1:1",
+      "frames": [
+        "1:1"
+      ],
+      "kind": "switch",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 13,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Projects and Translation share a left edge and repeat Monitoring and Operations as horizontal rows."
+        },
+        {
+          "reviewer": 2,
+          "page": 22,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Projects and Translation share a left column with all their subgroup titles aligned."
+        },
+        {
+          "reviewer": 3,
+          "page": 19,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Projects and Translation use the same wide column with Monitoring and Operations in matching order."
+        }
+      ],
+      "votes": {
+        "adaptive": 0,
+        "flush": 3,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "flush",
+      "net": -3,
+      "unanimous": true
+    },
+    {
+      "id": "circus-tour",
+      "archetype": "mixed",
+      "frame": "16:9",
+      "frames": [
+        "16:9"
+      ],
+      "kind": "extra",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 32,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Rigging and Show share a baseline, with the standalone Safety and Media cards centered below."
+        },
+        {
+          "reviewer": 2,
+          "page": 34,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Rigging and Show share a row with Safety and Media centered below."
+        },
+        {
+          "reviewer": 3,
+          "page": 6,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Transport shares a row with Rigging, sparing a nearly empty band through the middle."
+        }
+      ],
+      "votes": {
+        "adaptive": 2,
+        "flush": 1,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 1,
+      "unanimous": false
+    },
+    {
+      "id": "research-grants",
+      "archetype": "poster",
+      "frame": "4:3",
+      "frames": [
+        "4:3"
+      ],
+      "kind": "other",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 9,
+          "choice": "N",
+          "pick": "neither",
+          "reason": "The ten narrow columns below the top band have unreadably small labels on both sides."
+        },
+        {
+          "reviewer": 2,
+          "page": 35,
+          "choice": "N",
+          "pick": "neither",
+          "reason": "Both lower sections pack so many tiny labels into adjacent columns that they are unreadable."
+        },
+        {
+          "reviewer": 3,
+          "page": 29,
+          "choice": "N",
+          "pick": "neither",
+          "reason": "The many narrow columns below the top band have unreadable headings and labels in both versions."
+        }
+      ],
+      "votes": {
+        "adaptive": 0,
+        "flush": 0,
+        "tie": 0,
+        "neither": 3
+      },
+      "outcome": "neither",
+      "net": 0,
+      "unanimous": true
+    },
+    {
+      "id": "sports-broadcasting",
+      "archetype": "nested",
+      "frame": "1:1",
+      "frames": [
+        "1:1"
+      ],
+      "kind": "other",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 36,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Distribution ends level with Editing, balancing the bottom half of the four-group layout."
+        },
+        {
+          "reviewer": 2,
+          "page": 11,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Distribution shares a bottom edge with Editing, balancing the four main sections."
+        },
+        {
+          "reviewer": 3,
+          "page": 13,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Distribution ends level with Editing, making the four main groups read as a complete grid."
+        }
+      ],
+      "votes": {
+        "adaptive": 0,
+        "flush": 3,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "flush",
+      "net": -3,
+      "unanimous": true
+    },
+    {
+      "id": "forensic-accounting",
+      "archetype": "mixed",
+      "frame": "16:9",
+      "frames": [
+        "16:9"
+      ],
+      "kind": "extra",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 5,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Evidence and Hearings flank Analysis symmetrically with matching pairs of subcolumns."
+        },
+        {
+          "reviewer": 2,
+          "page": 39,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Evidence, Analysis and Hearings are easy to compare in three adjacent panels of similar size."
+        },
+        {
+          "reviewer": 3,
+          "page": 37,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Evidence and Hearings flank Analysis with matching Review and Monitoring columns."
+        }
+      ],
+      "votes": {
+        "adaptive": 3,
+        "flush": 0,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 3,
+      "unanimous": true
+    },
+    {
+      "id": "forensic-accounting",
+      "archetype": "mixed",
+      "frame": "1:1",
+      "frames": [
+        "1:1"
+      ],
+      "kind": "extra",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 12,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Review and Monitoring sit side by side in both Evidence and Hearings, easing comparison."
+        },
+        {
+          "reviewer": 2,
+          "page": 18,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Mandate is centered above two matching Evidence grids, giving the page a clear starting point."
+        },
+        {
+          "reviewer": 3,
+          "page": 7,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Evidence uses matching Review and Monitoring grids directly above Analysis and Hearings."
+        }
+      ],
+      "votes": {
+        "adaptive": 3,
+        "flush": 0,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 3,
+      "unanimous": true
+    },
+    {
+      "id": "coffee-roaster",
+      "archetype": "grid",
+      "frame": "A4",
+      "frames": [
+        "A4"
+      ],
+      "kind": "switch",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 19,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Two columns under Roasting reduce the unused space below Beans and Orders."
+        },
+        {
+          "reviewer": 2,
+          "page": 28,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "All four headings sit in a single row over equally wide lists."
+        },
+        {
+          "reviewer": 3,
+          "page": 39,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Two columns for Roasting and a broad Tasting row keep Beans and Orders from looking half empty."
+        }
+      ],
+      "votes": {
+        "adaptive": 2,
+        "flush": 1,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 1,
+      "unanimous": false
+    },
+    {
+      "id": "town-archives",
+      "archetype": "nested",
+      "frame": "A4",
+      "frames": [
+        "A4"
+      ],
+      "kind": "switch",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 22,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Cataloguing and Conservation show their nested lists together between two full-width bands."
+        },
+        {
+          "reviewer": 2,
+          "page": 29,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Cataloguing and Conservation share a band of parallel columns between Acquisition and Access."
+        },
+        {
+          "reviewer": 3,
+          "page": 31,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Acquisition uses a compact two-column list without leaving Access alone across a wide second row."
+        }
+      ],
+      "votes": {
+        "adaptive": 2,
+        "flush": 1,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 1,
+      "unanimous": false
+    },
+    {
+      "id": "planetary-research",
+      "archetype": "mixed",
+      "frame": "16:9",
+      "frames": [
+        "16:9"
+      ],
+      "kind": "other",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 6,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Samples ends level with Fieldwork and Laboratory, giving the group row a clean baseline."
+        },
+        {
+          "reviewer": 2,
+          "page": 21,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Samples ends level with Fieldwork and Laboratory just above Archives."
+        },
+        {
+          "reviewer": 3,
+          "page": 4,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Samples lines up with Fieldwork and Laboratory above Archives, avoiding a central gap."
+        }
+      ],
+      "votes": {
+        "adaptive": 0,
+        "flush": 3,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "flush",
+      "net": -3,
+      "unanimous": true
+    },
+    {
+      "id": "miniature-golf",
+      "archetype": "grid",
+      "frame": "4:3",
+      "frames": [
+        "4:3"
+      ],
+      "kind": "switch",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 3,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Visitors, Tournaments and Cafe share a full middle row without a gap beside Visitors."
+        },
+        {
+          "reviewer": 2,
+          "page": 43,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Visitors and Tournaments align with the two Cafe columns across a full middle row."
+        },
+        {
+          "reviewer": 3,
+          "page": 40,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Cafe fills four regular rows alongside Visitors and Tournaments, leaving a continuous right edge."
+        }
+      ],
+      "votes": {
+        "adaptive": 0,
+        "flush": 3,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "flush",
+      "net": -3,
+      "unanimous": true
+    },
+    {
+      "id": "solar-installation",
+      "archetype": "uneven",
+      "frame": "4:3",
+      "frames": [
+        "4:3"
+      ],
+      "kind": "extra",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 1,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Sales and Engineering align above Site work, with Permits and Support forming a clear right column."
+        },
+        {
+          "reviewer": 2,
+          "page": 16,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "The three Site work headings align and Permits sits directly above Support."
+        },
+        {
+          "reviewer": 3,
+          "page": 24,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Engineering and Site work repeat the same narrow Operations and wider Resources pattern."
+        }
+      ],
+      "votes": {
+        "adaptive": 0,
+        "flush": 3,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "flush",
+      "net": -3,
+      "unanimous": true
+    },
+    {
+      "id": "emergency-shelter",
+      "archetype": "mixed",
+      "frame": "A4",
+      "frames": [
+        "A4"
+      ],
+      "kind": "extra",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 25,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Review, Monitoring and Operations form three equal columns with aligned headings under Housing."
+        },
+        {
+          "reviewer": 2,
+          "page": 15,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Housing has three aligned columns and Exit anchors the lower right corner."
+        },
+        {
+          "reviewer": 3,
+          "page": 15,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Hotline sits above the diagram and avoids a large blank gutter beside Reception."
+        }
+      ],
+      "votes": {
+        "adaptive": 1,
+        "flush": 2,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "flush",
+      "net": -1,
+      "unanimous": false
+    },
+    {
+      "id": "emergency-shelter",
+      "archetype": "mixed",
+      "frame": "1:1",
+      "frames": [
+        "1:1"
+      ],
+      "kind": "extra",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 30,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "The three Housing panels finish level and Supplies fits below Reception beside Meals."
+        },
+        {
+          "reviewer": 2,
+          "page": 3,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Meals reads across in one line and Supplies sits on the same centerline as Hotline."
+        },
+        {
+          "reviewer": 3,
+          "page": 28,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Supplies sits below Reception beside Meals, keeping the center free of a nearly empty row."
+        }
+      ],
+      "votes": {
+        "adaptive": 1,
+        "flush": 2,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "flush",
+      "net": -1,
+      "unanimous": false
+    },
+    {
+      "id": "mountain-rescue",
+      "archetype": "nested",
+      "frame": "16:9",
+      "frames": [
+        "16:9"
+      ],
+      "kind": "extra",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 37,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Teams and Response use four parallel lists with their subheadings on one line."
+        },
+        {
+          "reviewer": 2,
+          "page": 4,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Teams and Response have four parallel subcolumns with their headings aligned."
+        },
+        {
+          "reviewer": 3,
+          "page": 25,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Teams and Response have matching paired columns and Medical fits neatly across the bottom."
+        }
+      ],
+      "votes": {
+        "adaptive": 3,
+        "flush": 0,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 3,
+      "unanimous": true
+    },
+    {
+      "id": "garden-design",
+      "archetype": "grid",
+      "frame": "16:9",
+      "frames": [
+        "16:9"
+      ],
+      "kind": "other",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 45,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Leads and Survey span the top edge, closing the empty corner above Materials."
+        },
+        {
+          "reviewer": 2,
+          "page": 7,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Leads and Survey span the top row and line up with the edges of the rows below."
+        },
+        {
+          "reviewer": 3,
+          "page": 42,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Survey reaches the right edge above Materials and Billing, keeping all three rows full width."
+        }
+      ],
+      "votes": {
+        "adaptive": 0,
+        "flush": 3,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "flush",
+      "net": -3,
+      "unanimous": true
+    },
+    {
+      "id": "bike-courier",
+      "archetype": "grid",
+      "frame": "4:3",
+      "frames": [
+        "4:3",
+        "A4"
+      ],
+      "kind": "switch",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 7,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Routing fits a regular three-by-three grid alongside the three Deliveries cards."
+        },
+        {
+          "reviewer": 2,
+          "page": 27,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Routing forms an exact three-by-three grid with every row level with Deliveries."
+        },
+        {
+          "reviewer": 3,
+          "page": 36,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Routing fills a regular three-by-three grid, with all three rows lining up with Deliveries."
+        }
+      ],
+      "votes": {
+        "adaptive": 3,
+        "flush": 0,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 3,
+      "unanimous": true
+    },
+    {
+      "id": "stunt-coordination",
+      "archetype": "mixed",
+      "frame": "1:1",
+      "frames": [
+        "1:1"
+      ],
+      "kind": "extra",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 43,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Review fits beside Production and Training uses a balanced two-by-two grid."
+        },
+        {
+          "reviewer": 2,
+          "page": 2,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Training forms a regular two-by-two grid and Review fills the right side beside Production."
+        },
+        {
+          "reviewer": 3,
+          "page": 3,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "The four Training cards form a balanced square and Review sits alongside Production."
+        }
+      ],
+      "votes": {
+        "adaptive": 0,
+        "flush": 3,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "flush",
+      "net": -3,
+      "unanimous": true
+    },
+    {
+      "id": "veteran-services",
+      "archetype": "nested",
+      "frame": "4:3",
+      "frames": [
+        "4:3"
+      ],
+      "kind": "switch",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 2,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Outreach fits on one clean row and both Control sections read horizontally."
+        },
+        {
+          "reviewer": 2,
+          "page": 31,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Benefits and Training both place Assurance above Control, making comparison easier."
+        },
+        {
+          "reviewer": 3,
+          "page": 11,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Benefits and Training both put Assurance above Control, making their subgroups easier to find."
+        }
+      ],
+      "votes": {
+        "adaptive": 3,
+        "flush": 0,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 3,
+      "unanimous": true
+    },
+    {
+      "id": "dialysis-clinic",
+      "archetype": "uneven",
+      "frame": "4:3",
+      "frames": [
+        "4:3"
+      ],
+      "kind": "other",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 40,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Equipment, Records and Transport share a short bottom row, avoiding a void beneath Equipment."
+        },
+        {
+          "reviewer": 2,
+          "page": 32,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Equipment, Records and Transport fill the bottom band without a large gap under Equipment."
+        },
+        {
+          "reviewer": 3,
+          "page": 8,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Equipment, Records and Transport fill the lower band evenly without the hole beneath Equipment."
+        }
+      ],
+      "votes": {
+        "adaptive": 0,
+        "flush": 3,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "flush",
+      "net": -3,
+      "unanimous": true
+    },
+    {
+      "id": "dance-company",
+      "archetype": "nested",
+      "frame": "1:1",
+      "frames": [
+        "1:1"
+      ],
+      "kind": "switch",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 34,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Artists and Education frame the middle groups, with Education in a single easy-to-read row."
+        },
+        {
+          "reviewer": 2,
+          "page": 10,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Education forms a clean bottom row and the Artists subgroups fit side by side."
+        },
+        {
+          "reviewer": 3,
+          "page": 35,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Artists puts Planning and Delivery side by side, freeing space for a single clear Education row."
+        }
+      ],
+      "votes": {
+        "adaptive": 3,
+        "flush": 0,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 3,
+      "unanimous": true
+    },
+    {
+      "id": "clock-tower-service",
+      "archetype": "mixed",
+      "frame": "A4",
+      "frames": [
+        "A4"
+      ],
+      "kind": "extra",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 24,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Signoff is centered beneath the aligned columns, leaving the right edge clear."
+        },
+        {
+          "reviewer": 2,
+          "page": 33,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Signoff sits centered beneath all three groups, creating a clear endpoint."
+        },
+        {
+          "reviewer": 3,
+          "page": 34,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Centered Signoff closes the diagram and keeps the right edge aligned from Inspection through Dials."
+        }
+      ],
+      "votes": {
+        "adaptive": 3,
+        "flush": 0,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 3,
+      "unanimous": true
+    },
+    {
+      "id": "mine-operations",
+      "archetype": "poster",
+      "frame": "1:1",
+      "frames": [
+        "1:1"
+      ],
+      "kind": "other",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 10,
+          "choice": "N",
+          "pick": "neither",
+          "reason": "Even the colored section headings across the top row are too small to read in either diagram."
+        },
+        {
+          "reviewer": 2,
+          "page": 40,
+          "choice": "N",
+          "pick": "neither",
+          "reason": "Individual card labels in all three horizontal bands are too small to read in either version."
+        },
+        {
+          "reviewer": 3,
+          "page": 12,
+          "choice": "N",
+          "pick": "neither",
+          "reason": "Even the headings of the densely packed bottom columns are too small to read in either diagram."
+        }
+      ],
+      "votes": {
+        "adaptive": 0,
+        "flush": 0,
+        "tie": 0,
+        "neither": 3
+      },
+      "outcome": "neither",
+      "net": 0,
+      "unanimous": true
+    },
+    {
+      "id": "circus-tour",
+      "archetype": "mixed",
+      "frame": "1:1",
+      "frames": [
+        "1:1"
+      ],
+      "kind": "other",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 4,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Support and Review form parallel lists under Artists, keeping their headings level."
+        },
+        {
+          "reviewer": 2,
+          "page": 14,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Support and Review form two parallel lists beside the Venues list."
+        },
+        {
+          "reviewer": 3,
+          "page": 22,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Support and Review form two easy vertical lists parallel to Venues."
+        }
+      ],
+      "votes": {
+        "adaptive": 0,
+        "flush": 3,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "flush",
+      "net": -3,
+      "unanimous": true
+    },
+    {
+      "id": "solar-installation",
+      "archetype": "uneven",
+      "frame": "16:9",
+      "frames": [
+        "16:9"
+      ],
+      "kind": "extra",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 28,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Engineering and Site work have aligned Operations sections and a consistent right sidebar."
+        },
+        {
+          "reviewer": 2,
+          "page": 20,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Engineering and Site work share the same width, lining up both Operations grids."
+        },
+        {
+          "reviewer": 3,
+          "page": 20,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Engineering and Site work align their Operations sections vertically beside a slim Permits and Support column."
+        }
+      ],
+      "votes": {
+        "adaptive": 3,
+        "flush": 0,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 3,
+      "unanimous": true
+    },
+    {
+      "id": "mushroom-farm",
+      "archetype": "uneven",
+      "frame": "1:1",
+      "frames": [
+        "1:1"
+      ],
+      "kind": "switch",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 27,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "The two complete rows keep the Growing columns level and Harvest in a compact two-column grid."
+        },
+        {
+          "reviewer": 2,
+          "page": 26,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Culture fits one row while Packing and Sales form a balanced pair across the bottom."
+        },
+        {
+          "reviewer": 3,
+          "page": 27,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Culture fits a single strip and Packing and Sales fill the lower band with little wasted space."
+        }
+      ],
+      "votes": {
+        "adaptive": 2,
+        "flush": 1,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 1,
+      "unanimous": false
+    },
+    {
+      "id": "town-archives",
+      "archetype": "nested",
+      "frame": "4:3",
+      "frames": [
+        "4:3"
+      ],
+      "kind": "switch",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 35,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Monitoring and Operations sit side by side under Control, clarifying their equal level."
+        },
+        {
+          "reviewer": 2,
+          "page": 5,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Monitoring and Operations sit side by side under Control, making them easy to compare."
+        },
+        {
+          "reviewer": 3,
+          "page": 32,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Side-by-side Monitoring and Operations under Control make their shared level easy to see."
+        }
+      ],
+      "votes": {
+        "adaptive": 3,
+        "flush": 0,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 3,
+      "unanimous": true
+    },
+    {
+      "id": "animation-school",
+      "archetype": "grid",
+      "frame": "A4",
+      "frames": [
+        "A4"
+      ],
+      "kind": "extra",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 20,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Admissions, Drawing and Motion all use two rows, with Motion forming an even five-column grid."
+        },
+        {
+          "reviewer": 2,
+          "page": 23,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Drawing and Motion each have two complete rows and Admissions fits the top row exactly."
+        },
+        {
+          "reviewer": 3,
+          "page": 17,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Drawing and Motion each use two complete rows, giving the slide a regular reading rhythm."
+        }
+      ],
+      "votes": {
+        "adaptive": 3,
+        "flush": 0,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 3,
+      "unanimous": true
+    },
+    {
+      "id": "translation-bureau",
+      "archetype": "nested",
+      "frame": "16:9",
+      "frames": [
+        "16:9"
+      ],
+      "kind": "switch",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 14,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "The three Translation sections use matching two-by-two grids above one complete Proofing row."
+        },
+        {
+          "reviewer": 2,
+          "page": 8,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Translation has three even grids and Proofing fits neatly across one row."
+        },
+        {
+          "reviewer": 3,
+          "page": 21,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Monitoring and Operations line up across Projects and Translation, with Proofing in a single row."
+        }
+      ],
+      "votes": {
+        "adaptive": 3,
+        "flush": 0,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 3,
+      "unanimous": true
+    },
+    {
+      "id": "sailing-regatta",
+      "archetype": "mixed",
+      "frame": "4:3",
+      "frames": [
+        "4:3",
+        "A4"
+      ],
+      "kind": "extra",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 15,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Crews sits beside a shallow Entries row, avoiding the deep gap between Entries and Course."
+        },
+        {
+          "reviewer": 2,
+          "page": 13,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Course spans the middle evenly and the gap under Crews is much smaller."
+        },
+        {
+          "reviewer": 3,
+          "page": 30,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Crews sits at the end of Entries, avoiding a tall empty gap between Entries and Course."
+        }
+      ],
+      "votes": {
+        "adaptive": 3,
+        "flush": 0,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 3,
+      "unanimous": true
+    },
+    {
+      "id": "dialysis-clinic",
+      "archetype": "uneven",
+      "frame": "16:9",
+      "frames": [
+        "16:9"
+      ],
+      "kind": "other",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 26,
+          "choice": "T",
+          "pick": "tie",
+          "reason": "Only the blank space beneath Monitoring changes color, with the same aligned labels throughout."
+        },
+        {
+          "reviewer": 2,
+          "page": 46,
+          "choice": "T",
+          "pick": "tie",
+          "reason": "Only the space below Policy in Monitoring changes visibly, with the same readable card alignment."
+        },
+        {
+          "reviewer": 3,
+          "page": 9,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Monitoring and Review share a lower edge, giving Treatment a more uniform column structure."
+        }
+      ],
+      "votes": {
+        "adaptive": 0,
+        "flush": 1,
+        "tie": 2,
+        "neither": 0
+      },
+      "outcome": "tie",
+      "net": -1,
+      "unanimous": false
+    },
+    {
+      "id": "clock-tower-service",
+      "archetype": "mixed",
+      "frame": "1:1",
+      "frames": [
+        "1:1"
+      ],
+      "kind": "switch",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 16,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "The split between Intake and Planning lines up with the split between Bells and Dials below."
+        },
+        {
+          "reviewer": 2,
+          "page": 37,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Intake and Planning are equal in width and align with Bells and Dials below."
+        },
+        {
+          "reviewer": 3,
+          "page": 14,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "The Intake and Planning split aligns with Bells and Dials and leaves less empty space under Planning."
+        }
+      ],
+      "votes": {
+        "adaptive": 3,
+        "flush": 0,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 3,
+      "unanimous": true
+    },
+    {
+      "id": "research-grants",
+      "archetype": "poster",
+      "frame": "A4",
+      "frames": [
+        "A4"
+      ],
+      "kind": "extra",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 33,
+          "choice": "N",
+          "pick": "neither",
+          "reason": "Both the wide top strip in A and the stacked bottom strips in B contain illegibly small text."
+        },
+        {
+          "reviewer": 2,
+          "page": 6,
+          "choice": "N",
+          "pick": "neither",
+          "reason": "Even the colored column headings are too small to read in either diagram."
+        },
+        {
+          "reviewer": 3,
+          "page": 45,
+          "choice": "N",
+          "pick": "neither",
+          "reason": "Both the tall columns and the horizontal bands have labels too small to read at slide scale."
+        }
+      ],
+      "votes": {
+        "adaptive": 0,
+        "flush": 0,
+        "tie": 0,
+        "neither": 3
+      },
+      "outcome": "neither",
+      "net": 0,
+      "unanimous": true
+    },
+    {
+      "id": "dance-company",
+      "archetype": "nested",
+      "frame": "A4",
+      "frames": [
+        "A4"
+      ],
+      "kind": "other",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 29,
+          "choice": "T",
+          "pick": "tie",
+          "reason": "The extra panel depth below Production's Planning leaves the card layout and reading order unchanged."
+        },
+        {
+          "reviewer": 2,
+          "page": 9,
+          "choice": "T",
+          "pick": "tie",
+          "reason": "The small difference below Production's Planning cards leaves both equally easy to scan."
+        },
+        {
+          "reviewer": 3,
+          "page": 2,
+          "choice": "T",
+          "pick": "tie",
+          "reason": "Production Planning ends higher in B, but both layouts keep its three labels equally clear."
+        }
+      ],
+      "votes": {
+        "adaptive": 0,
+        "flush": 0,
+        "tie": 3,
+        "neither": 0
+      },
+      "outcome": "tie",
+      "net": 0,
+      "unanimous": true
+    },
+    {
+      "id": "canoe-rental",
+      "archetype": "grid",
+      "frame": "A4",
+      "frames": [
+        "A4"
+      ],
+      "kind": "extra",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 8,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "River safety, Returns and Instruction fill a continuous bottom row to the right edge."
+        },
+        {
+          "reviewer": 2,
+          "page": 1,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Fleet and Bookings share a row, leaving no large gap to the right of Instruction."
+        },
+        {
+          "reviewer": 3,
+          "page": 16,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Returns has a symmetric four-card grid and Instruction completes the bottom row."
+        }
+      ],
+      "votes": {
+        "adaptive": 0,
+        "flush": 3,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "flush",
+      "net": -3,
+      "unanimous": true
+    },
+    {
+      "id": "miniature-golf",
+      "archetype": "grid",
+      "frame": "1:1",
+      "frames": [
+        "1:1"
+      ],
+      "kind": "other",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 39,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Merchandise reaches the same baseline as Cafe and Staff, closing the gap in the bottom row."
+        },
+        {
+          "reviewer": 2,
+          "page": 45,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Merchandise reaches the same baseline as Cafe and Staff, completing the grid."
+        },
+        {
+          "reviewer": 3,
+          "page": 1,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "Merchandise reaches the same baseline as Cafe and Staff, closing the grid neatly."
+        }
+      ],
+      "votes": {
+        "adaptive": 0,
+        "flush": 3,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "flush",
+      "net": -3,
+      "unanimous": true
+    },
+    {
+      "id": "cold-storage",
+      "archetype": "uneven",
+      "frame": "1:1",
+      "frames": [
+        "1:1"
+      ],
+      "kind": "switch",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 21,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Dispatch has two matching five-card rows, making Operations and Resources easy to scan."
+        },
+        {
+          "reviewer": 2,
+          "page": 25,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "The two five-card rows in Dispatch line up precisely under Operations and Resources."
+        },
+        {
+          "reviewer": 3,
+          "page": 5,
+          "choice": "A",
+          "pick": "adaptive",
+          "reason": "Dispatch presents Operations and Resources as two aligned five-card rows for quick comparison."
+        }
+      ],
+      "votes": {
+        "adaptive": 3,
+        "flush": 0,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "adaptive",
+      "net": 3,
+      "unanimous": true
+    },
+    {
+      "id": "canal-operations",
+      "archetype": "uneven",
+      "frame": "4:3",
+      "frames": [
+        "4:3"
+      ],
+      "kind": "extra",
+      "ballots": [
+        {
+          "reviewer": 1,
+          "page": 23,
+          "choice": "B",
+          "pick": "flush",
+          "reason": "Planning sits neatly beside Locks, eliminating the wide gap in the upper right."
+        },
+        {
+          "reviewer": 2,
+          "page": 17,
+          "choice": "A",
+          "pick": "flush",
+          "reason": "The two complete rows keep the main headings together without a gap beside Planning."
+        },
+        {
+          "reviewer": 3,
+          "page": 33,
+          "choice": "B",
+          "pick": "adaptive",
+          "reason": "Planning and Delivery inside Maintenance use matching two-by-two grids that are easy to compare."
+        }
+      ],
+      "votes": {
+        "adaptive": 1,
+        "flush": 2,
+        "tie": 0,
+        "neither": 0
+      },
+      "outcome": "flush",
+      "net": -1,
+      "unanimous": false
+    }
+  ]
+}

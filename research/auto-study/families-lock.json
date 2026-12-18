@@ -1,0 +1,8 @@
+{
+  "recordedAt": "2026-12-18T09:07:55.149Z",
+  "hashes": {
+    "research/auto-study/rule-lock.json": "9a025183f48e119bdb13787120b426a4d42c2bd153cde18b9bce50fb166c73b9",
+    "research/auto-study/families.json": "01b07cc7088d2928ed30fc7b4bf28b5e0da1293e105b0bd45fd874b5f8f262df",
+    "tools/auto-study/families.mjs": "d51c98b0c1df96a65c9f579cb94597f99fef66d51633e3f9e96c44815fbc8c70"
+  }
+}

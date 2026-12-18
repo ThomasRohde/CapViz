@@ -1,0 +1,10 @@
+{
+  "recordedAt": "2026-12-18T09:09:05.267Z",
+  "hashes": {
+    "research/auto-study/families-lock.json": "86091608d8c334266a0edee093f56a6a55eba47d9570b4801f2b109404554d67",
+    "research/auto-study/predictions.json": "0d35e67cfb2e4e6ace95e703e2f94ee6c4b7a7517d5663ccdfb8c0ae99bed72e",
+    "research/auto-study/key.json": "cb43410be279727673a21bec97d55cca83317943170de4d689d416087f52cfde",
+    "tools/auto-study/measure.mjs": "d7ed4af9c8f6434f8128b8665859b4572b9265b04ee5f4e1f8e63a6712bbe718",
+    "tools/auto-study/decks.mjs": "5c451d706497aff97728f1c5a9059634399dc4891d6036020d3f3c858b40c5b9"
+  }
+}
