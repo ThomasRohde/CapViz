@@ -9,8 +9,7 @@ import { geometryId } from '../dist/experiments/hash.js'
 import { validate } from '../dist/evaluation/index.js'
 
 const capture = process.argv.includes('--capture')
-const out = capture ? 'research/gallery/' : '.tmp/browser/'
-mkdirSync(out, { recursive: true })
+const docs = process.argv.includes('--docs')
 mkdirSync('.tmp/browser/', { recursive: true })
 const local = process.env.CAPVIZ_URL
 const server = local
@@ -54,11 +53,11 @@ try {
     await page.waitForSelector('#workspace[aria-busy="false"]')
     if (valid) await ready()
   }
-  const shot = async (name, always = false) => {
-    if (capture || always) {
+  const shot = async (name) => {
+    if (capture || (docs && ['workbench', 'bank-edit', 'comparison', 'edit'].includes(name))) {
       await page.evaluate(() => document.fonts.ready)
       await page.waitForTimeout(100)
-      await page.screenshot({ path: out + name + '.png', animations: 'disabled' })
+      await page.screenshot({ path: 'research/gallery/flush-' + name + '.png', animations: 'disabled' })
     }
   }
   const download = async (kind) => {
@@ -99,17 +98,19 @@ try {
   console.log('Browser', b.version(), base)
   assert.equal(await page.inputValue('#model'), 'telecom')
   assert.equal(await count('#model option'), 26)
+  assert.equal(await page.inputValue('#algorithm'), 'flush')
+  assert.equal(await count('#algorithm option[value="auto"]'), 0)
   const initial = layout(read('telecom'))
   assert.equal(await count('#paneA g[data-id]'), initial.nodes.length)
-  await shot('m5-workbench')
+  await shot('workbench')
   await click('#frameView')
   assert.equal(await count('#paneA .show-frame'), 1)
   await click('#frameView')
   await click('[data-tab=inspection]')
   await page.check('[data-layer-toggle=space]')
   assert.ok(await count('#paneA [data-layer=space] rect'))
-  await shot('m5-inspection')
-  for (const layer of ['guides', 'labels', 'mismatch']) {
+  await shot('inspection')
+  for (const layer of ['guides', 'labels', 'stretch']) {
     await page.check('[data-layer-toggle=' + layer + ']')
     assert.ok(await count('#paneA [data-layer=' + layer + ']'), layer)
   }
@@ -152,6 +153,7 @@ try {
   assert.equal(pixels.changed, 0)
   assert.ok(pixels.ink > 90000)
   const savedLayout = JSON.parse(await download('layout'))
+  assert.equal(savedLayout.options.revision, 'flush')
   assert.deepEqual(validate(read('telecom'), savedLayout), [])
   const savedModel = JSON.parse(await download('model'))
   assert.equal(geometryId(layout(savedModel)), geometryId(initial))
@@ -187,8 +189,8 @@ try {
   await click('#sync')
   await click('[data-tab=inspection]')
   await click('#headB')
-  assert.equal(await count('.metrics tbody tr'), 6)
-  await shot('m5-comparison')
+  assert.equal(await count('.metrics tbody tr'), 8)
+  await shot('comparison')
   await click('[data-tab=controls]')
   await select('#algorithmB', 'balanced')
   const experiment = JSON.parse(await download('experiment'))
@@ -203,7 +205,7 @@ try {
   assert.equal(await text('#headA span'), '')
   assert.equal(await text('#headB span'), '')
   assert.equal(await count('[data-overlay]'), 0)
-  await shot('m5-blind')
+  await shot('blind')
   await page.selectOption('#reviewer', 'agent')
   await click('[data-vote=tie]')
   await page.fill('#reason', 'Browser verification only')
@@ -228,7 +230,7 @@ try {
   await page.check('[data-layer-toggle=movement]')
   assert.ok(await count('#paneB [data-layer=movement]'))
   assert.equal(await count('#paneA [data-layer=movement]'), 0)
-  await shot('m5-edit')
+  await shot('edit')
   await click('[data-tab=controls]')
   await select('#step', '5')
   await select('#pairing', 'stability')
@@ -267,10 +269,14 @@ try {
   const bank = JSON.parse(await download('layout'))
   assert.deepEqual([bank.width, bank.height], [488, 568])
   await select('#algorithmB', 'matched')
+  assert.equal(bank.options.revision, 'flush')
+  assert.notEqual(await text('#state'), 'Identical')
+  await select('#algorithm', 'capviz')
   await variant('review')
   assert.ok(await page.isVisible('#reveal'))
   assert.match(await text('#reviewStatus'), /Identical/)
   await variant('map')
+  await select('#algorithm', 'flush')
   await select('#model', 'port')
   await page.click('[data-frame="4:3"]')
   await ready()
@@ -368,7 +374,9 @@ try {
   assert.equal(personal.sides[1].method, 'update')
   assert.deepEqual(personal.sides[0].model.roots, firstFile.roots)
   assert.deepEqual(personal.sides[1].model.roots, newFile.roots)
-  assert.equal(personal.sides[1].analysis.change.common, 7)
+  assert.equal(personal.sides[1].analysis.change.common, personal.sides[0].map.nodes.length)
+  assert.deepEqual(personal.sides.map((s) => s.map.options.revision), ['flush', 'flush'])
+  assert.deepEqual(personal.sides.map((s) => s.analysis.metrics.maxAddedHeight), [144, 72])
   assert.equal(geometryId(personal.sides[1].previous), personal.sides[0].geometryId)
   assert.deepEqual(validate(newFile, personal.sides[1].map), [])
   assert.deepEqual(JSON.parse(await download('model')).roots, newFile.roots)
@@ -387,7 +395,7 @@ try {
   assert.ok(await page.isHidden('#panel'))
   await variant('compare')
   await overflow()
-  await shot('m5-mobile')
+  await shot('mobile')
   const widths = [
     320, 360, 540, 760, 781, 800, 880, 881, 980, 1001, 1024, 1181, 1200, 1280, 1379, 1380, 1440,
   ]
@@ -411,7 +419,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
   await variant('review')
   await overflow()
-  await shot('m5-mobile-review')
+  await shot('mobile-review')
   for (const width of widths) {
     await page.setViewportSize({ width, height: 800 })
     await overflow()
@@ -431,16 +439,24 @@ try {
   assert.ok(await page.isVisible('#inspection'))
   assert.equal(await count('#paneA [data-layer=movement]'), 0)
   assert.ok(await count('#paneB [data-layer=movement]'))
-  await launch('model=matched-bank&compare=matched&reference=498')
+  await launch('model=matched-bank&baseline=stable&compare=matched&reference=498')
   assert.equal(await page.inputValue('#width'), '498')
   assert.equal(await text('#state'), 'Identical')
   await page.setViewportSize({ width: 1200, height: 840 })
   await launch('model=retail-bank-reference&compare=stability&step=1&frame=1:1&inspect=movement')
   await page.locator('#import').click({ trial: true })
-  await shot('m5-bank-edit')
+  await shot('bank-edit')
   assert.equal(await page.inputValue('#pairing'), 'stability')
   assert.equal(await attr('[data-frame="1:1"]', 'aria-pressed'), 'true')
   assert.equal(await text('#headA span'), 'Fresh layout')
+  await launch('model=telecom&baseline=stable&compare=flush&inspect=mismatch')
+  assert.ok(await count('#paneA [data-layer=mismatch]'))
+  assert.equal(await count('#paneB [data-layer=mismatch]'), 0)
+  const comparison = JSON.parse(await download('experiment'))
+  assert.deepEqual(
+    comparison.sides.map((s) => s.map.options.revision),
+    ['stable', 'flush'],
+  )
   await launch('model=gallery-36&compare=manual')
   assert.ok(await page.isDisabled('#leafWidth'))
   assert.equal(await text('#headB span'), 'Hand composition')
@@ -448,7 +464,7 @@ try {
   assert.equal(await text('#headA span'), 'CapViz · Stable')
   assert.equal(await text('#headB span'), '06 · Adaptive Flush')
   await launch('model=telecom&frame=1:1&baseline=flush&compare=adaptive&inspect=stretch')
-  assert.equal(await text('#headA span'), '05 · Flush rows')
+  assert.equal(await text('#headA span'), 'CapViz · Flush')
   assert.equal(await text('#headB span'), '06 · Adaptive Flush')
   assert.ok(await count('#paneA [data-layer=stretch] rect'))
   assert.ok(await count('#paneB [data-layer=stretch] rect'))
@@ -547,7 +563,7 @@ try {
   assert.ok(await count('#results button'))
   await click('#results button:first-child')
   assert.ok((await scales())[0][0] > 1)
-  await shot('m5-enterprise-search')
+  await shot('enterprise-search')
   await click('#fit')
   await click('[data-tab=controls]')
   await select('#depth', '3')
@@ -567,7 +583,7 @@ try {
   )
   if (capture)
     writeFileSync(
-      'research/results/browser.json',
+      'research/results/flush-browser.json',
       JSON.stringify(
         {
           browser: b.version(),

@@ -1,5 +1,7 @@
 # CapViz development record
 
+**Current default · Flush.** The library, CLI and workbench now use Flush for new maps. Stable is available for existing maps. Adaptive Flush remains an explicit choice and Auto remains an offline experiment. See [the decision](BLIND-REVIEW.md) and [current sample](../examples/integrate.mjs).
+
 **CapViz 0.1.0** completed five milestones and four visual refinement cycles. The evaluation used the `stable` revision. [Results and limitations](RESULTS.md) · [Integration](../docs/api.md) · [Run the workbench](../README.md#run-the-workbench)
 
 ## M1 · Foundations
@@ -66,7 +68,7 @@ Candidate `flush`, available as `--revision flush` and as "05 · Flush rows" in 
 - Updates over 48 transitions: mean movement 24.89 → 24.62 px, p95 104.48 → 100.78 px, row changes per step 2.15 → 2.21.
 - Chrome measured 10,160 development and 1,140 held-out text boxes with no overflow. The held-out benchmark had 128 cells with no failures. The held-out maps were not used to design the change.
 - By eye: care, retail bank, uneven forest, deep and mixed, publishing and languages are clearly better. Port and the 36-leaf showcase do not change. Mixed resilience is the weak case. The isolated leaves still float, and Resilience Governance now has an empty band. In the retail bank, Customer and Market has 240 px of empty column below its last group.
-- No blind review and no human votes. The author of the change judged the images. The decision belongs to the owner. `stable` stays the default and its output is byte-identical. The [frozen 0.1.0 fingerprints](results/freeze.json) describe the sources before this run, so `npm run verify:freeze` reports the changed source files.
+- The author assessed the images. Stable remained the default during this run. The [frozen 0.1.0 fingerprints](results/freeze.json) describe the sources before Run 5.
 
 [Plates 01 to 07](gallery/r5-01.png) · [Candidate benchmark](results/r5-dev.json) · [Text](results/r5-type.json) · [Randomized pairs](reviews/r5/manifest.json)
 
@@ -74,14 +76,18 @@ Candidate `flush`, available as `--revision flush` and as "05 · Flush rows" in 
 
 The `adaptive` candidate compares alternative arrangements before committing to bounded group expansion. The workbench now shows stretched groups and measures their area ratios and added dimensions. The checker and updater reconstruct natural sizes from spatial rows. Oversized canvases and corrupt `fit` metadata are rejected.
 
-All three revisions passed on 104 fresh cases and 48 transitions each. All 42,996 rendered text boxes fit. Adaptive reproduced 63 Flush drawings, reduced peak expansion on the other 41 and changed row assignments in 17 cases. Its largest observed group expansion was 1.44×, compared with 3.86× for Flush. Mean movement was 25.56 px versus 24.89 for Stable and 24.62 for Flush. The archived splits have both been seen. No new blind preference data was collected. Stable remains the default.
+All three revisions passed on 104 fresh cases and 48 transitions each. All 42,996 rendered text boxes fit. Adaptive reproduced 63 Flush drawings, reduced peak expansion on the other 41 and changed row assignments in 17 cases. Its largest observed group expansion was 1.44×, compared with 3.86× for Flush. Mean movement was 25.56 px versus 24.89 for Stable and 24.62 for Flush. The archived splits have both been seen. No new blind preference data was collected.
 
 [Report and renders](RUN6.md) · [Measurements](results/r6.json) · [Run 6 snapshot](results/r6-freeze.json) · [Open the gallery locally](http://127.0.0.1:4186/research/gallery/#r6)
 
 ## Run 6 follow-up · Blind review and Auto preview
 
-Two independent three-agent panels compared 97 distinct sets of drawings across 39 models and four frames. Flush beat Stable in 97 by majority. Against Adaptive, Flush won 45, lost 15 and produced the same drawing in 37. The recommended new-map default is Flush. The library default is still Stable.
+Two independent three-agent panels compared 97 distinct sets of drawings across 39 models and four frames. Flush beat Stable in 97 by majority. Against Adaptive, Flush won 45, lost 15 and produced the same drawing in 37. The panels’ results led to the choice of Flush as the default.
 
 The research preview classifies six visible shapes. The revised Auto rule gained eight cases without a loss on the development comparison, then gained three and lost three on 13 new models. The selector remains experimental. No human preference data was collected.
 
 [Methods and recommendation](BLIND-REVIEW.md) · [Local comparison viewer](http://127.0.0.1:4186/research/gallery/review.html) · [Catalog ballots](reviews/r6/) · [New-model ballots](reviews/r6-new/)
+
+## Publication · Flush by default
+
+[Commit a1935d9](https://github.com/ThomasRohde/CapViz/tree/a1935d9ea4ac00415066d8b043409dc12624b67c) preserves the study before the change. The [publication snapshot](results/flush-default-freeze.json) tracks the new default. All 612 drawings reproduced their recorded SVG fingerprints. Workbench preference logs retain `capviz` for Stable and `flush` for Flush so that past judgments stay distinct.

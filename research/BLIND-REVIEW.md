@@ -1,6 +1,6 @@
 # Which CapViz layout should be the default?
 
-**Use Flush for new maps. Keep an explicit choice for existing maps.** Six AI reviewers in two independent panels consistently preferred Flush to Stable. Adaptive Flush won some important cases where entire domains could move into a better arrangement. The Auto preview did not outperform Flush on new models. This study leaves the shipping default at Stable.
+**Flush is now the default.** Six AI reviewers in two independent panels consistently preferred Flush to Stable. Adaptive Flush won some important cases where entire domains could move into a better arrangement. Auto did not outperform Flush on new models and remains an offline experiment. Use [explicit revisions](../docs/api.md#choosing-a-revision) to reproduce existing maps.
 
 [Explore all 39 models in the local viewer](http://127.0.0.1:4186/research/gallery/review.html) · [Original results](results/r6-review.json) · [New-model results](results/r6-new-review.json) · [Engine benchmark](RUN6.md)
 
@@ -72,7 +72,7 @@ The [offline selector](../src/research/archetypes.ts) uses geometry from valid f
 3. The second rule also requires a change in row assignments. It allows Adaptive for uneven domains that reduce free area. This was informed by the first panel. All ten Adaptive wins had involved actual rearrangement. In the original set it improved eight settings and lost none.
 4. The second rule was fixed before rendering the new models. On 52 new settings it switched to Adaptive six times, winning three and losing three. The family-weighted difference from Flush was −0.32 points. A descriptive 95% interval from 5,000 whole-family resamples spans −4.49 to +3.85 points. Three gains came from bakery, orchard and observatory. Two losses were the same bakery drawing used at 4:3 and A4. Repair shop supplied the third loss.
 
-**Next implementation decision.** Use Flush as the prior for fresh layouts. Treat row changes as a reason to compare candidates. All 15 Adaptive wins involved new rows, but only 15 of 31 settings with row changes favored Adaptive. Test specific signals for grid completeness, repeated columns and exposed bands on unseen models with human reviewers. Before shipping Auto, gate invalid layouts and fallback results, preserve the current revision during edits unless a measured gain outweighs motion, and record the selected revision, rule version and reason in exported layouts. Keep explicit choices reproducible.
+**Next experiment for Auto.** Keep Flush as the starting point for fresh layouts. All 15 Adaptive wins involved new rows, but only 15 of 31 settings with row changes favored Adaptive. Test specific signals for grid completeness, repeated columns and exposed bands on unseen models with human reviewers. Before shipping Auto, rule out invalid layouts and fallback results, preserve the current revision during edits unless a measured gain outweighs motion, and record the selected revision, rule version and reason in exported layouts.
 
 ## Reproduce
 

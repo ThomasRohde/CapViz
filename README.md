@@ -2,11 +2,11 @@
 
 CapViz turns an ordered Business Capability Model into a map. It keeps leaf capabilities the same size, preserves business reading order, and can reuse a previous layout so readers can find familiar groups after an edit.
 
-The project includes a deterministic TypeScript layout engine, a command-line tool, and a local visual workbench. The engine has no runtime dependencies.
+**Flush is the default** in the TypeScript library, CLI and workbench. It lines up the bottoms of neighbouring groups and extends group rows to their parent’s edges. Leaves keep their size. The engine is deterministic and has no runtime dependencies.
 
-![CapViz workbench showing a fibre connectivity map with nested network groups, frame controls and equal-sized leaves](research/gallery/m5-workbench.png)
+![CapViz with Flush selected. On the fibre connectivity map, Network design and Network build share a lower edge, as do Service operations and Customer accounts.](research/gallery/flush-workbench.png)
 
-[Workbench guide](docs/workbench.md) · [TypeScript API](docs/api.md) · [Layout algorithm](docs/algorithm.md) · [Evaluation results](research/RESULTS.md)
+[Workbench guide](docs/workbench.md) · [TypeScript API](docs/api.md) · [Layout algorithm](docs/algorithm.md) · [Blind visual review](research/BLIND-REVIEW.md)
 
 ## Run the workbench
 
@@ -26,23 +26,27 @@ Open [CapViz on localhost](http://127.0.0.1:4186/). If port 4186 is in use, the 
 
 ## Compare Stable, Flush and Adaptive Flush
 
-The [blind visual study](research/BLIND-REVIEW.md) recommends **Flush for new maps**. The [local results viewer](http://127.0.0.1:4186/research/gallery/review.html) shows the three layouts at the same scale for 39 models in four frames. Filter by archetype, inspect the anonymous reviewers’ rankings, or check where the experimental Auto selector disagrees with the panel.
+In the [blind visual study](research/BLIND-REVIEW.md), two panels of three AI reviewers judged 97 distinct comparisons. By majority, Flush beat Stable in all 97. Against Adaptive Flush, it won 45 and lost 15. The other 37 produced identical drawings for those two revisions. These are AI preferences. Human reader testing is still open.
 
-Stable remains the default. Choose **06 · Adaptive Flush** in either comparison pane to try Run 6. It looks for a better arrangement when aligning every group would create large empty bands. The **Stretched groups** layer outlines expanded groups and shades the height they gained.
+- **Flush** aligns group edges. Turn on **Inspect → Stretched groups** to see how much height each group gained.
+- **Stable** keeps each group close to its contents. Select it to reproduce maps made with the previous default.
+- **Adaptive Flush** can move groups to a new row when full alignment leaves large gaps. Choose **06 · Adaptive Flush** to try it.
+
+**Auto is experimental.** The [local results viewer](http://127.0.0.1:4186/research/gallery/review.html) shows its proposed choices alongside all three drawings for 39 models in four frames. On 13 new models, its six switches to Adaptive split evenly between gains and losses. Auto is available only in the research viewer and offline analysis.
 
 [Compare Flush with Adaptive Flush locally](http://127.0.0.1:4186/?model=telecom&frame=1:1&baseline=flush&compare=adaptive&inspect=stretch) · [See the three-way study](research/RUN6.md) · [Browse the renders locally](http://127.0.0.1:4186/research/gallery/#r6)
 
 ![Stable, Flush and Adaptive Flush on square Fibre connectivity. Adaptive moves Customer accounts to its own row.](research/gallery/r6-telecom-1x1.png)
 
-Use `layout(model, { revision: 'flush' })` or `layout(model, { revision: 'adaptive' })`. On the command line, try `node cli/capviz.mjs render --fixture telecom --frame 1:1 --revision adaptive --out .tmp/adaptive.svg`. Auto remains an offline research preview.
+Use `layout(model)` for Flush. To choose another revision, pass `{ revision: 'stable' }` or `{ revision: 'adaptive' }` as the second argument. The CLI accepts the same names with `--revision`.
 
 ## What changes after an edit?
 
 [Open the banking example locally](http://127.0.0.1:4186/?model=retail-bank-reference&compare=stability&step=1&frame=1:1&inspect=movement) after starting the workbench. Both maps add one capability to the same bank. The arrows show how far existing capabilities moved.
 
-![A fresh layout moves most bank capabilities, while reusing the previous geometry keeps nearly all groups in place](research/gallery/m5-bank-edit.png)
+![A fresh Flush layout moves most bank capabilities, while reusing the previous geometry keeps nearly all groups in place](research/gallery/flush-bank-edit.png)
 
-In this example, reusing the previous layout reduced mean movement from **583.6 to 3.6 pixels**. The wider map fits a square at a slightly smaller text size. Across [48 edit transitions](research/RESULTS.md#editing-and-stability), mean movement fell from 143.3 to 24.9 pixels.
+In this example, reusing the previous Flush layout reduced mean movement from **592.2 to 3.3 pixels**. The wider map fits a square at a slightly smaller text size. Across [48 edit transitions](research/RUN6.md#editing), mean movement with a previous Flush layout was 24.62 pixels.
 
 ## Render a map from the command line
 
@@ -50,15 +54,18 @@ These commands render an SVG, save the layout coordinates and validate them agai
 
 ```sh
 node cli/capviz.mjs render examples/fulfilment.json --frame 16:9 --out .tmp/fulfilment.svg
+node cli/capviz.mjs render examples/fulfilment.json --revision stable --out .tmp/stable.svg
 node cli/capviz.mjs layout examples/fulfilment.json --out .tmp/layout.json
 node cli/capviz.mjs validate examples/fulfilment.json --layout .tmp/layout.json
 ```
 
-Open `.tmp/fulfilment.svg` in a browser. Use `node cli/capviz.mjs list` to see the bundled models and `node cli/capviz.mjs --help` for options.
+Compare `.tmp/fulfilment.svg` with `.tmp/stable.svg`. In Flush, the Dispatch group extends to the bottom of Order management. Use `node cli/capviz.mjs list` to see the bundled models and `node cli/capviz.mjs --help` for options.
 
 ## Use the TypeScript library
 
-Run `npm run examples` for a [complete edit and export example](examples/integrate.mjs). To use CapViz in another project, run `npm run test:package` here. It builds and tests a local archive. In the consuming project, run `npm install /path/to/capviz/artifacts/capviz-0.1.0.tgz`.
+Run `npm run examples` for a [complete edit and export example](examples/integrate.mjs). It saves all three original layouts as SVGs in `.tmp/example/`, then adds Returns handling and writes the updated Flush map, model and coordinates.
+
+To use CapViz in another project, run `npm run test:package` here. It builds and tests a local archive. In the consuming project, run `npm install /path/to/capviz/artifacts/capviz-0.1.0.tgz`.
 
 ```ts
 import { frames, layout, renderSvg } from 'capviz'
@@ -72,6 +79,15 @@ const model = {
       children: [
         { id: 'intake', name: 'Request intake' },
         { id: 'resolution', name: 'Case resolution' },
+        { id: 'review', name: 'Quality review' },
+      ],
+    },
+    {
+      id: 'support',
+      name: 'Technical support',
+      children: [
+        { id: 'triage', name: 'Triage' },
+        { id: 'repair', name: 'Repair' },
       ],
     },
   ],
@@ -91,11 +107,12 @@ Keep IDs stable and pass `previous: map` to the next layout call to reduce movem
 npm test
 npm run test:package
 npm run test:browser
+npm run verify:r6
 ```
 
-Before the first browser test, install Chromium with `npx playwright install chromium` or set `CAPVIZ_BROWSER` to a local Chrome or Edge executable.
+Before the first browser test, install Chromium with `npx playwright install chromium` or set `CAPVIZ_BROWSER` to a local Chrome or Edge executable. Run `npm run screenshots` to refresh both README screenshots from the live workbench during the browser checks.
 
-CapViz compares four layout algorithms on the same models and frames. The [evaluation report](research/RESULTS.md) includes the 1,700-leaf stress test, blind AI reviews and cases where an earlier algorithm produced a clearer map. For a visual walkthrough, open the [development gallery](http://127.0.0.1:4186/research/gallery/) while the local server is running.
+`npm run verify:r6` checks the [published snapshot](research/results/flush-default-freeze.json) and replays all 612 fresh and edited drawings against the recorded fingerprints. The [earlier evaluation](research/RESULTS.md) covers the four algorithms with Stable as the CapViz revision. For a visual walkthrough, open the [development gallery](http://127.0.0.1:4186/research/gallery/) while the local server is running.
 
 - [Benchmark corpus and provenance](data/README.md)
 - [Metrics, experiment replay and preference calibration](docs/evaluation.md)

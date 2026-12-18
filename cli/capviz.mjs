@@ -18,6 +18,7 @@ Use - to read the model from stdin. Output defaults to stdout.
   --algorithm capviz|balanced|ordered|matched   --frame 16:9|4:3|1:1|A4
   --width PX  --depth N  --config options.json  --previous previous-layout.json
   --budget N  --frontier N  --revision ID
+  CapViz revisions include flush (default), stable and adaptive. Auto is an offline experiment.
   --manual uses the September gallery coordinate sheet and fixed settings.
   validate --layout uses the settings saved in that layout.
 Benchmark accepts --fixture ID and comma-separated --algorithm and --frame lists.`

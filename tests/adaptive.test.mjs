@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { read } from '../cli/data.mjs'
-import { defaults, frames, layout, renderSvg } from '../dist/index.js'
+import { frames, layout, renderSvg } from '../dist/index.js'
 import { evaluate, validate } from '../dist/evaluation/index.js'
 import { steps } from '../dist/experiments/sequence.js'
 
@@ -73,7 +73,6 @@ test('recompute every fit from child rows, including nested groups, before evalu
 })
 
 test('adaptive preserves modest alignment, recomposes the square map, and rejects excessive stretch', () => {
-  assert.equal(defaults.revision, 'stable')
   const m = read('telecom')
   assert.equal(renderSvg(layout(m, { revision: 'flush' })), renderSvg(layout(m, { revision: 'adaptive' })))
   const original = layout(m, { ...options, revision: 'flush' }),

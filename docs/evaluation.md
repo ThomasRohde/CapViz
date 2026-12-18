@@ -36,7 +36,9 @@ The outer map must hug the forest in every revision. For Flush and Adaptive Flus
 
 Use **Inspect → Stretched groups** to see a dashed border around expanded groups and shading for added height. `stretchedGroups` counts expanded boxes. `maxAddedHeight` and `maxAddedWidth` measure the largest change from natural dimensions. `maxAreaRatio` is the maximum visible area divided by natural area for a single group, with 1 for an unstretched map. Shared edges and row steps describe the visible result. A straight edge may hide a large unused band.
 
-Run `npm run verify:r6` to check the Run 6 source and fixture snapshot. With a local browser available, `npm run benchmark:r6` regenerates [the measurements](../research/results/r6.json) and eleven common-scale comparisons in `research/gallery`. The [Run 6 report](../research/RUN6.md) describes the paired protocol. The older `npm run verify:freeze` targets the archived pre-Flush implementation and reports source differences on this checkout.
+Run `npm run verify:freeze` to check the [published Flush snapshot](../research/results/flush-default-freeze.json). Run `npm run verify:r6` to also replay 468 fresh drawings and 144 edit drawings. Replay uses the implicit default for Flush and explicit revisions for Stable and Adaptive. It checks validation, fallback and SVG fingerprints, plus geometry fingerprints where recorded.
+
+The [original Run 6 snapshot](../research/results/r6-freeze.json) belongs to [commit a1935d9](https://github.com/ThomasRohde/CapViz/tree/a1935d9ea4ac00415066d8b043409dc12624b67c), before the default changed. The [earlier snapshot](../research/results/freeze.json) predates Run 5. With a local browser available, `npm run benchmark:r6` regenerates [the measurements](../research/results/r6.json) and eleven common-scale comparisons in `research/gallery`. The [Run 6 report](../research/RUN6.md) describes the paired protocol.
 
 ## Running the measurements
 
@@ -47,9 +49,11 @@ npm run build
 node cli/capviz.mjs benchmark --split development --repeat 3 --out .tmp/dev.json
 node cli/capviz.mjs benchmark --split held-out --repeat 3 --out .tmp/held.json
 node cli/capviz.mjs benchmark --fixture enterprise-1700 --frame 16:9 --algorithm capviz --repeat 7 --out .tmp/stress.json
-node tools/type-study.mjs held-out stable .tmp/held-type.json
+node tools/type-study.mjs held-out flush .tmp/held-type.json
 node tools/replay.mjs path/to/experiment.json
 ```
+
+The CapViz benchmark now uses Flush by default. To reproduce a Stable layout for comparison, run `node cli/capviz.mjs layout --fixture telecom --revision stable`. The three-way benchmark pins each revision explicitly.
 
 The benchmark records unrounded samples, per-cell medians, nearest-rank p95, model and geometry fingerprints, resolved settings, environment and diagnostics. Repeated calls must agree. Timing covers layout only. The optional CLI algorithm list selects static cells. Edit trajectories, when available, always compare fresh and incremental CapViz. The split default is development. An explicit fixture bypasses the split filter.
 
@@ -64,9 +68,11 @@ The review page masks algorithms and metrics until a response. It randomizes sid
 Each vote records the declared human or AI role, anonymous session ID, model family and split, paired drawing IDs, settings, measurements, reasons, strength and elapsed time. The review storage key is `capviz.reviews.v1`. Export the log before clearing browser storage. The preference log excludes raw models. Record provenance separately if the same person uses more than one session.
 
 ```sh
-node tools/preferences.mjs votes.json --role human --candidate capviz --control ordered
-node tools/preferences.mjs research/reviews/held/holdout_raven.json research/reviews/held/holdout_pine.json --role agent --split held-out --out .tmp/agent-review.json
+node tools/preferences.mjs votes.json --role human --candidate flush --control ordered
+node tools/preferences.mjs research/reviews/held/holdout_raven.json research/reviews/held/holdout_pine.json --role agent --candidate capviz --split held-out --out .tmp/agent-review.json
 ```
+
+The default comparison is Flush against Ordered frontier. The saved variant key `capviz` continues to mean Stable in preference logs, including archived votes. Use `--candidate flush --control capviz` when analysing Flush against Stable. The engine’s `algorithm: 'capviz'` is a separate setting that supports all three revisions.
 
 Pass multiple export paths to combine sessions. The default role is human. A repeated pair for the same reviewer and drawing pair is excluded after the first response and checked for agreement after undoing the side randomization. Ties and rejections remain in the denominator of `(wins − losses) / original judgments`. The report averages those net values equally across families. The exploratory interval resamples entire families 5,000 times with a fixed seed. Strength and timing are preserved in raw records and do not weight votes.
 

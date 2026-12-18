@@ -1,11 +1,26 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs'
 import { defaults, frames } from '../dist/index.js'
-const run6 = process.argv.includes('--run6')
-const file = run6 ? 'research/results/r6-freeze.json' : 'research/results/freeze.json'
+const published = process.argv.includes('--published')
+const run6 = published || process.argv.includes('--run6')
+const file = published
+  ? 'research/results/flush-default-freeze.json'
+  : run6
+    ? 'research/results/r6-freeze.json'
+    : 'research/results/freeze.json'
 const dirs = ['src/algorithms', 'src/core', 'src/render', 'src/evaluation', 'src/experiments', 'data']
 const paths = [
   'src/index.ts',
+  ...(published
+    ? [
+        'src/research/archetypes.ts',
+        'tools/replay-six.mjs',
+        'tools/score-six.mjs',
+        'tools/probe-six.mjs',
+        'tools/blind-six.mjs',
+        'research/results/r6-new-models.json',
+      ]
+    : []),
   ...(run6 ? ['tools/freeze.mjs'] : []),
   'cli/benchmark.mjs',
   'cli/data.mjs',
@@ -35,22 +50,27 @@ const hashes = Object.fromEntries(
 )
 const plan = {
   version: 1,
-  revision: run6 ? 'adaptive' : defaults.revision,
+  revision: published ? 'flush' : run6 ? 'adaptive' : defaults.revision,
   defaults,
   frames,
   hashes,
-  protocol: run6
+  protocol: published
     ? [
-        'Replay all catalog fixtures at all four frames with Stable, Flush and Adaptive Flush. Both historical splits have been inspected.',
-        'Use one warmup, three timed identical layouts and independent validation. Follow each revision through the full edit sequence.',
-        'Reject hard violations, fallback and browser ink overflow. Report paired metrics and common-scale renders. No preference votes inferred.',
+        'Publication snapshot with Flush as the default. The original Run 6 snapshot remains at a1935d9.',
+        'Replay every recorded drawing, using the default for Flush. Keep Auto offline.',
       ]
-    : [
-        'One candidate after four development cycles. Evaluate 8 held-out families on all four target frames. Run all four algorithms three times per cell. Require deterministic geometry and no hard failures.',
-        'Exclude fallback and invalid results from paired preference and algorithm-quality aggregates. Keep failures and timings in the report.',
-        'Compare ordered and CapViz at identical scale and label profile. Use the first different frame per family in 16:9, 4:3, 1:1, A4 order. Preserve identical cases as such. Randomize sides. Collect independent visual judgments without scores. Report relative to the sampled pairs only.',
-        'Separate candidate scaling and budget experiments from the benchmark. No aesthetic tuning on the held-out split. Record corrections if required.',
-      ],
+    : run6
+      ? [
+          'Replay all catalog fixtures at all four frames with Stable, Flush and Adaptive Flush. Both historical splits have been inspected.',
+          'Use one warmup, three timed identical layouts and independent validation. Follow each revision through the full edit sequence.',
+          'Reject hard violations, fallback and browser ink overflow. Report paired metrics and common-scale renders. No preference votes inferred.',
+        ]
+      : [
+          'One candidate after four development cycles. Evaluate 8 held-out families on all four target frames. Run all four algorithms three times per cell. Require deterministic geometry and no hard failures.',
+          'Exclude fallback and invalid results from paired preference and algorithm-quality aggregates. Keep failures and timings in the report.',
+          'Compare ordered and CapViz at identical scale and label profile. Use the first different frame per family in 16:9, 4:3, 1:1, A4 order. Preserve identical cases as such. Randomize sides. Collect independent visual judgments without scores. Report relative to the sampled pairs only.',
+          'Separate candidate scaling and budget experiments from the benchmark. No aesthetic tuning on the held-out split. Record corrections if required.',
+        ],
 }
 if (process.argv.includes('--create')) {
   if (existsSync(file)) throw Error('Freeze already recorded')

@@ -116,7 +116,7 @@ function geometrySettings(): Options {
 function variantLists() {
   const items = Object.entries(variants)
   for (const [key, fallback] of [
-    ['algorithm', 'capviz'],
+    ['algorithm', 'flush'],
     ['algorithmB', 'ordered'],
   ]) {
     const el = select(key),
@@ -127,7 +127,7 @@ function variantLists() {
     for (const [v, title] of items) {
       if (v === 'manual' && source.id !== 'gallery-36') continue
       const o = new Option(title, v)
-      if (['initial', 'cohesion', 'guides', 'hierarchy', 'flush', 'adaptive', 'control'].includes(v))
+      if (['initial', 'cohesion', 'guides', 'hierarchy', 'adaptive', 'control'].includes(v))
         archive.append(o)
       else el.append(o)
     }
@@ -562,7 +562,7 @@ function mode(next: View) {
   if (next === 'review') {
     openBeforeReview = !$('panel').hidden
     if (option('algorithm') === option('algorithmB'))
-      select('algorithmB').value = option('algorithm') === 'capviz' ? 'ordered' : 'capviz'
+      select('algorithmB').value = option('algorithm') === 'flush' ? 'ordered' : 'flush'
     linked = true
     queue = manual()
       ? []
@@ -759,7 +759,7 @@ function connect() {
     if (id === 'step' && select('step').selectedIndex === 0 && ['edit', 'stability'].includes(pairing()))
       select('pairing').value = 'algorithms'
     if (id === 'algorithm' && option('algorithm') === option('algorithmB'))
-      select('algorithmB').value = option('algorithm') === 'capviz' ? 'ordered' : 'capviz'
+      select('algorithmB').value = option('algorithm') === 'flush' ? 'ordered' : 'flush'
     if (id === 'pairing' && pairing() === 'pin' && !pinned) select('pairing').value = 'algorithms'
     draw()
   }

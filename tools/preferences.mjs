@@ -114,7 +114,7 @@ function predictor(rows) {
 }
 export function summarize(
   records,
-  { candidate = 'capviz', control = 'ordered', role = 'human', split } = {},
+  { candidate = 'flush', control = 'ordered', role = 'human', split } = {},
 ) {
   if (!['human', 'agent'].includes(role) || candidate === control)
     throw Error('Use one role and two different variants')

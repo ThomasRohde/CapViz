@@ -7,7 +7,7 @@ const vote = (id, choice, role = 'human', family = 'A', pairId = 'e') => ({
   source: { family, split: 'development', id: family },
   pairId,
   sides: [
-    { variant: 'capviz', metrics: { empty: 0.2 } },
+    { variant: 'flush', metrics: { empty: 0.2 } },
     { variant: 'ordered', metrics: { empty: 0.5 } },
   ],
 })
@@ -36,7 +36,8 @@ test('calibration keeps role provenance, repeats, ties, neither and equal family
 })
 test('archived blind review outcomes can be recalculated from randomized sides', () => {
   const files = ['raven', 'pine'].map((x) => 'research/reviews/held/holdout_' + x + '.json')
-  const q = analyze(files, { role: 'agent' })
+  assert.equal(analyze(files, { role: 'agent' }).total.n, 0)
+  const q = analyze(files, { role: 'agent', candidate: 'capviz' })
   assert.equal(q.families.length, 8)
   assert.equal(q.total.wins, 9)
   assert.equal(q.total.losses, 7)

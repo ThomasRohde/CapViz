@@ -42,6 +42,7 @@ test('catalog, stdin model, external configuration, output path and independent 
     JSON.stringify(m),
   )
   const l = JSON.parse(readFileSync(path))
+  assert.equal(l.options.revision, 'flush')
   assert.equal(l.width, 488)
   assert.equal(l.height, 568)
   assert.equal(output(['validate', 'data/matched-bank.json', '--layout', path]).ok, true)

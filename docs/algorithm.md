@@ -2,7 +2,9 @@
 
 A business capability model specifies relationships and order. The layout can choose which neighbours share a row, how many rows a group occupies, and where shorter rows start. It cannot change a capability's parent, reorder siblings or assign more area to a leaf. A useful shape can be locally inefficient. One extra row in a short group sometimes fills space its taller neighbour already requires.
 
-![The October banking case, from balanced through ordered, Matched rows and CapViz](../research/gallery/final-bank.png)
+**Flush is the default.** It uses Stable’s row choices, then aligns the outer edges of groups. Adaptive Flush can reconsider the rows. The [blind review](../research/BLIND-REVIEW.md) documents the tradeoffs and the experimental Auto selector. Auto runs only in the research tools.
+
+![The historical October banking case, from balanced through ordered, Matched rows and Stable](../research/gallery/final-bank.png)
 
 ## From a tree to alternatives
 
@@ -35,9 +37,11 @@ The selector uses a hierarchy of tests. Scores at a later step cannot buy their 
 
 These cutoffs are engineering choices from four development cycles. They are not learned coefficients. The evaluator measures additional properties independently after materialization.
 
-## Flush rows (candidate)
+## Flush rows (default)
 
-The `flush` revision uses the same search and selection. After selection it stretches container boxes so that the groups of a row share the row height and each row that holds a group spans its parent. Leaves, order, rows and the map size do not change. Extra height stays below the content of a box and leaf-only rows keep their centred position. A stretched node carries `fit`, the size that hugs its children. A budget fallback returns the balanced layout without this pass. See [run 5](../research/STATUS.md).
+After selection, `flush` extends group boxes to a shared bottom edge within each row. A row containing a group spans the available inner width. Leaves retain their size, sibling order and row membership. The map keeps its outer dimensions. Extra height stays below the content of a box and leaf-only rows remain centred. Each expanded group carries `fit` with the natural dimensions it had in Stable. A budget fallback returns the balanced layout without this pass.
+
+In the [fulfilment sample](../examples/fulfilment.json) at 16:9, Order management has seven leaves and Dispatch has two. Flush adds 144 px below the Dispatch content. Adding Returns handling uses half of that space while preserving the original row. Select `stable` to keep both groups at their natural sizes.
 
 ## Adaptive Flush (Run 6)
 

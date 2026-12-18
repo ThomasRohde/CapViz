@@ -6,6 +6,8 @@
 
 Choose a model or use **Import JSON** to load a file such as [order fulfilment](../examples/fulfilment.json). A model can have one root or many. Each capability needs a unique ID and a name. The order of siblings in the input determines the reading order. See [accepted formats](api.md#model).
 
+The workbench starts with **CapViz · Flush**. On the [fulfilment sample](../examples/fulfilment.json), notice how Dispatch lines up with Order management. Choose **CapViz · Stable** to see how tightly each group fits its contents, or **06 · Adaptive Flush** to try another row arrangement.
+
 The **Layout** panel controls leaf dimensions, margins, gaps and title bands. Choose a target frame to influence the composition. Set a width limit to impose a hard maximum. The **Frame** button above the canvas shows the presentation area.
 
 | Action | How |
@@ -22,20 +24,22 @@ For a large model, [start at three levels](http://127.0.0.1:4186/?model=enterpri
 
 [Compare the fibre maps](http://127.0.0.1:4186/?model=telecom&compare=ordered&inspect=report). **Same scale** synchronizes navigation. **Frame fit** fits each drawing to its target frame and lets you navigate independently. Select the A or B heading to inspect or export that side.
 
-![Synchronized comparison showing CapViz and the ordered frontier with the quality inspector open](../research/gallery/m5-comparison.png)
+![Flush and Ordered frontier side by side with the quality inspector open](../research/gallery/flush-comparison.png)
 
-In **Inspect**, select a finding to jump to its location, or turn on an overlay to examine alignment, uneven row heights, empty rectangles or label bounds. For example, [compare the two manufacturing maps](http://127.0.0.1:4186/?model=factory&compare=ordered&inspect=space). A smaller empty rectangle can make peer relationships harder to read.
+In **Inspect**, select a finding to jump to its location, or turn on an overlay to examine alignment, uneven row heights, empty rectangles or label bounds. [Compare Flush and Adaptive Flush](http://127.0.0.1:4186/?model=telecom&frame=1:1&baseline=flush&compare=adaptive&inspect=stretch) with **Stretched groups** enabled. A dashed border identifies each expanded group. Shading shows the extra height.
+
+Use `baseline=stable` in a link to open the former default on side A. For example, [compare Stable and Flush](http://127.0.0.1:4186/?model=telecom&baseline=stable&compare=flush&inspect=mismatch). For three-way comparisons, the [research viewer](http://127.0.0.1:4186/research/gallery/review.html) includes the blind panel results and experimental Auto predictions. Auto has no effect on workbench layouts.
 
 Two historical comparisons use the original geometry settings.
 
-- [Banking at the 498 px width limit](http://127.0.0.1:4186/?model=matched-bank&compare=matched&reference=498) reproduces the October Matched rows example.
-- [Bank showcase with the hand composition](http://127.0.0.1:4186/?model=gallery-36&compare=manual) applies the September leaf and title sizes to both sides. The reference drawing allows extra space inside its groups.
+- [Banking at the 498 px width limit](http://127.0.0.1:4186/?model=matched-bank&baseline=stable&compare=matched&reference=498) reproduces the October example. Stable and Matched rows give the same drawing. Flush expands groups within the same 488 × 568 px map.
+- [Bank showcase with the hand composition](http://127.0.0.1:4186/?model=gallery-36&baseline=stable&compare=manual) applies the September leaf and title sizes to both sides. The reference drawing allows extra space inside its groups.
 
 ## Follow an edit
 
 [Add patient navigation](http://127.0.0.1:4186/?model=care&compare=edit&step=1&inspect=movement) to the community health model. Green marks additions, dashed red marks removals, and arrows trace the centres of capabilities present in both versions.
 
-![The First contact group before and after the patient navigation edit](../research/gallery/m5-edit.png)
+![The First contact group before and after the patient navigation edit in Flush](../research/gallery/flush-edit.png)
 
 **Before and after edit** shows consecutive model states. **Fresh vs incremental** shows the same edited state twice. Only the incremental layout uses previous geometry to choose placements. The retail bank, community health and thirteen-sibling models include edit sequences.
 

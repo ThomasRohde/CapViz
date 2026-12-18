@@ -8,7 +8,7 @@ try {
   const control = []
   for (const key of ['16:9', '1:1'])
     for (const neighbourRetention of [false, true]) {
-      const map = layout(read('care'), { frame: frames[key], neighbourRetention })
+      const map = layout(read('care'), { revision: 'stable', frame: frames[key], neighbourRetention })
       control.push({
         map,
         title: key + ' · ' + (neighbourRetention ? 'Reserve requested heights' : 'No neighbour slots'),

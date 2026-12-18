@@ -69,6 +69,10 @@ node(
 )
 node(folder, 'main.js')
 node(folder, 'node_modules/capviz/examples/integrate.mjs')
+const sample = (name) => readFileSync(join(folder, '.tmp/example', name), 'utf8')
+assert.equal(JSON.parse(sample('layout.json')).options.revision, 'flush')
+assert.notEqual(sample('flush.svg'), sample('stable.svg'))
+assert.match(sample('adaptive.svg'), /Dispatch/)
 const edited = JSON.parse(
   node(
     folder,

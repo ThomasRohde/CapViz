@@ -1,9 +1,11 @@
 import { browser } from './browser.mjs'
 import { sheet } from './plates.mjs'
 import { read, gallery, plate, picture } from './render.mjs'
-import { layout, renderSvg, frames } from '../dist/index.js'
+import { layout as compute, renderSvg, frames } from '../dist/index.js'
 import { manualReference } from '../dist/experiments/manual.js'
 import { writeFileSync } from 'node:fs'
+// These plates illustrate the original four-cycle evaluation.
+const layout = (model, options) => compute(model, { ...options, revision: 'stable' })
 const b = await browser()
 try {
   const page = await b.newPage()

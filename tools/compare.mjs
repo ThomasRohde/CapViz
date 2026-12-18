@@ -47,7 +47,7 @@ try {
       const label =
         {
           ordered: 'Ordered frontier',
-          stable: 'CapViz',
+          stable: 'Stable',
           flush: 'Flush',
           adaptive: 'Adaptive Flush',
           balanced: 'Balanced rows',

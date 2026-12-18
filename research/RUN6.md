@@ -1,8 +1,8 @@
 # Run 6 · Adaptive Flush
 
-**Follow-up.** The [blind visual review](BLIND-REVIEW.md) is now complete. It recommends Flush for new maps. The measurements and recommendation below record the earlier benchmark.
+**Publication update.** Following the [blind visual review](BLIND-REVIEW.md), Flush became the default. Stable and Adaptive Flush remain selectable. Auto remains experimental. The measurements below describe the original three-way benchmark.
 
-**Keep Adaptive Flush available as an experiment. Keep Stable as the default.** Adaptive preserved the exact Flush drawing in 63 of 104 fresh comparisons. On the other 41 it reduced the largest group expansion every time. The tradeoffs were fewer shared edges on average, an extra small-type warning and slightly more movement after edits.
+**Run 6 findings.** Adaptive preserved the exact Flush drawing in 63 of 104 fresh comparisons. On the other 41 it reduced the largest group expansion every time. The tradeoffs were fewer shared edges on average, an extra small-type warning and slightly more movement after edits.
 
 [Open the comparison locally](http://127.0.0.1:4186/?model=telecom&frame=1:1&baseline=flush&compare=adaptive&inspect=stretch) · [All plates](http://127.0.0.1:4186/research/gallery/#r6) · [Measurements](results/r6.json) · [Source snapshot](results/r6-freeze.json) · [Algorithm](../docs/algorithm.md#adaptive-flush-run-6)
 
@@ -95,3 +95,5 @@ npm run verify:r6
 ```
 
 The [harness](../tools/run6.mjs) records complete case identifiers, dimensions, geometry and SVG fingerprints, timing samples, paired counts and split summaries. Measurements used Node 25.9.0 and Chromium 159.0.8154.107 on Windows. Local timings are indicative. The [original freeze](results/freeze.json) still describes the implementation before Run 5. Run 6 has its own 57-file record.
+
+The [57-file study snapshot](results/r6-freeze.json) is reproducible at [a1935d9](https://github.com/ThomasRohde/CapViz/tree/a1935d9ea4ac00415066d8b043409dc12624b67c). The current `verify:r6` checks the [63-file publication snapshot](results/flush-default-freeze.json) and replays all 612 drawings, including the later blind review models. It omits the revision for Flush to test the default.

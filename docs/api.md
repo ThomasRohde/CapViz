@@ -48,10 +48,20 @@ A capability requires nonblank string `id` and `name`. IDs are unique across the
 | `frontier` | 24 | Retained child alternatives for the bounded searches, 4 through 64 |
 | `budget` | 800,000 | Search units from 0 to 5,000,000. The separate balanced pass is outside the budget |
 | `neighbourRetention` | true | Reserve slots for neighbour-requested heights |
-| `revision` | `stable` | Use `flush` for Run 5 or `adaptive` for Run 6 with `algorithm: 'capviz'`. Earlier experiments include `initial`, `cohesion`, `guidesTrial`, `guides` and `hierarchy`. The revision also determines the header and text profile |
+| `revision` | `flush` | For `algorithm: 'capviz'`, `flush` aligns group edges, `stable` preserves natural group sizes and `adaptive` tries bounded alignment and new row arrangements. Earlier experiments include `initial`, `cohesion`, `guidesTrial`, `guides` and `hierarchy`. The revision also determines the header and text profile |
 | `locks` | `[]` | Non-empty hard placement requests are rejected as unsupported |
 
 Geometric sizes, frame dimensions and `maxWidth` range from 1 to 10,000,000. Padding, gap and depth range from 0 to 10,000,000. Unknown options are rejected. Supply only serializable settings. Treat exported presets and results as immutable.
+
+### Choosing a revision
+
+`layout(model)` and `layout(model, { revision: 'flush' })` give the same result. Choose `revision: 'stable'` or `--revision stable` to reproduce the former default. The [fulfilment example](../examples/integrate.mjs) renders all three choices. Auto is an offline experiment. Passing `revision: 'auto'` raises `invalid-option`.
+
+When continuing a saved layout, pass its resolved settings explicitly to retain the same revision, frame and constraints. The `previous` option alone supplies geometry for the next search.
+
+```ts
+const updated = layout(editedModel, { ...savedLayout.options, previous: savedLayout })
+```
 
 ## Output
 

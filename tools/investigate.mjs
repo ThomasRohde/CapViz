@@ -1,10 +1,12 @@
 import { read } from '../cli/data.mjs'
 import { runCell } from '../cli/benchmark.mjs'
-import { layout, frames, renderSvg } from '../dist/index.js'
+import { layout as compute, frames, renderSvg } from '../dist/index.js'
 import { evaluate, trajectory } from '../dist/evaluation/index.js'
 import { geometryId } from '../dist/experiments/hash.js'
 import { writeFileSync } from 'node:fs'
 import { cpus } from 'node:os'
+// Keep the archived scaling and neighbour studies on their original revision.
+const layout = (model, options) => compute(model, { ...options, revision: 'stable' })
 const save = (name, data) =>
   writeFileSync('research/results/' + name + '.json', JSON.stringify(data, null, 2) + '\n')
 const env = { node: process.version, cpu: cpus()[0]?.model, platform: process.platform }
@@ -108,7 +110,7 @@ for (const { id, family } of read('catalog').filter((x) => x.split === 'developm
   for (const [name, frame] of Object.entries(frames)) {
     for (const frontier of [6, 24]) {
       const [control, reserved] = [false, true].map((neighbourRetention) => {
-        const run = runCell(model, { frame, frontier, neighbourRetention })
+        const run = runCell(model, { frame, frontier, neighbourRetention, revision: 'stable' })
         if (run.violations.length) throw Error('Ablation correctness ' + id)
         const { id: hash, metrics, stats } = run
         return {

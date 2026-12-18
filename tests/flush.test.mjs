@@ -10,11 +10,12 @@ test('flush stretches containers only and keeps the stable arrangement', () => {
   for (const { id } of fixtures)
     for (const frame of Object.values(frames)) {
       const m = read(id)
-      const a = layout(m, { frame }),
-        b = layout(m, { frame, revision: 'flush' })
+      const a = layout(m, { frame, revision: 'stable' }),
+        b = layout(m, { frame })
+      assert.deepEqual(b, layout(m, { frame, revision: 'flush' }))
       assert.deepEqual(validate(m, b), [], id)
       assert.deepEqual([b.width, b.height], [a.width, a.height], id)
-      assert.equal(renderSvg(b), renderSvg(layout(structuredClone(m), { frame, revision: 'flush' })))
+      assert.equal(renderSvg(b), renderSvg(layout(structuredClone(m), { frame })))
       const before = new Map(a.nodes.map((n) => [n.id, n]))
       for (const n of b.nodes) {
         const s = before.get(n.id)

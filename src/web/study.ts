@@ -9,6 +9,8 @@ import { manualReference } from '../experiments/manual.js'
 import type { Drawing } from '../experiments/manual.js'
 
 export const variants = {
+  flush: 'CapViz · Flush',
+  // Keep the original key for saved Stable preferences and comparison links.
   capviz: 'CapViz · Stable',
   ordered: 'Ordered frontier',
   matched: 'Matched rows',
@@ -17,9 +19,8 @@ export const variants = {
   cohesion: '01 · Cohesion',
   guides: '02 · Shared columns',
   hierarchy: '03 · Hierarchy',
-  flush: '05 · Flush rows',
   adaptive: '06 · Adaptive Flush',
-  control: 'No neighbour slots',
+  control: 'Stable · No neighbour slots',
   manual: 'Hand composition',
 } as const
 export type Variant = keyof typeof variants
@@ -80,7 +81,8 @@ function variantOptions(key: Variant, o: Options): Options {
   return {
     ...o,
     algorithm: baseline ? (key as Algorithm) : 'capviz',
-    revision: baseline || key === 'capviz' || key === 'control' ? defaults.revision : (key as Revision),
+    revision:
+      key === 'capviz' || key === 'control' ? 'stable' : baseline ? defaults.revision : (key as Revision),
     neighbourRetention: key !== 'control',
   }
 }

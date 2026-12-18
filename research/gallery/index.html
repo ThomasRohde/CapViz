@@ -541,7 +541,7 @@
             src="final-neighbours.png"
             alt="Health map with and without height reservation in two different frames"
         /></a>
-        <a href="/?model=care&amp;compare=control&amp;frame=1:1&amp;inspect=space"
+        <a href="/?model=care&amp;baseline=stable&amp;compare=control&amp;frame=1:1&amp;inspect=space"
           >Inspect the square case in CapViz</a
         >
         · <a href="../results/neighbours.json">Control data</a>
@@ -556,9 +556,14 @@
     </article>
     <article id="m5">
       <small>M5 · CapViz 0.1.0</small>
-      <h2>Explore the finished workbench</h2>
+      <h2>Explore the original workbench</h2>
       <p>
-        <a href="/?model=telecom">Start with fibre connectivity</a>. Zoom into the access and core networks.
+        These examples use Stable to reproduce the original maps.
+        <a href="/">Open the current workbench with Flush</a> or
+        <a href="review.html">explore the blind review and experimental Auto choices</a>.
+      </p>
+      <p>
+        <a href="/?model=telecom&amp;baseline=stable">Start with fibre connectivity</a>. Zoom into the access and core networks.
         Select any capability to locate it in its parent, or use Find to go directly to a name or ID.
       </p>
       <a href="m5-workbench.png"
@@ -571,7 +576,7 @@
       /></a>
       <h3>Compare the same model at the same scale</h3>
       <p>
-        <a href="/?model=telecom&amp;compare=ordered&amp;inspect=report"
+        <a href="/?model=telecom&amp;baseline=stable&amp;compare=ordered&amp;inspect=report"
           >Compare CapViz and the ordered frontier</a
         >. Select either heading to see that drawing’s measurements. Select a finding to jump to a specific
         gap or mismatch.
@@ -585,16 +590,16 @@
           alt="Two fibre maps in synchronized panes, with the comparison inspector open"
       /></a>
       <p>
-        <a href="/?model=matched-bank&amp;compare=matched&amp;reference=498">October banking at 498 px</a> ·
-        <a href="/?model=gallery-36&amp;compare=manual">September hand composition</a> ·
-        <a href="/?model=factory&amp;compare=ordered&amp;inspect=space">Manufacturing counterexample</a>
+        <a href="/?model=matched-bank&amp;baseline=stable&amp;compare=matched&amp;reference=498">October banking at 498 px</a> ·
+        <a href="/?model=gallery-36&amp;baseline=stable&amp;compare=manual">September hand composition</a> ·
+        <a href="/?model=factory&amp;baseline=stable&amp;compare=ordered&amp;inspect=space">Manufacturing counterexample</a>
       </p>
       <h3>See what moved</h3>
       <p>
-        <a href="/?model=care&amp;compare=edit&amp;step=1&amp;inspect=movement">Add patient navigation</a>
+        <a href="/?model=care&amp;baseline=stable&amp;compare=edit&amp;step=1&amp;inspect=movement">Add patient navigation</a>
         or
         <a
-          href="/?model=retail-bank-reference&amp;compare=stability&amp;step=1&amp;frame=1:1&amp;inspect=movement"
+          href="/?model=retail-bank-reference&amp;baseline=stable&amp;compare=stability&amp;step=1&amp;frame=1:1&amp;inspect=movement"
           >compare fresh and incremental banking layouts</a
         >. The arrows connect old and new centres. Green marks additions. For external files, pin the first
         map before importing the revision.
@@ -622,7 +627,7 @@
             alt="A blind evaluation without algorithm names or scores"
         /></a>
         <p>
-          <a href="/?model=enterprise-1700&amp;depth=3">Open three levels of the enterprise model</a>. Set
+          <a href="/?model=enterprise-1700&amp;baseline=stable&amp;depth=3">Open three levels of the enterprise model</a>. Set
           visible levels to All, then find Capability 2012 to navigate directly to the final group.
         </p>
         <a href="m5-enterprise-search.png"
@@ -670,7 +675,7 @@
           /></a>
           <figcaption>
             Bank showcase · <a href="final-gallery-36.svg">SVG</a> ·
-            <a href="/?model=gallery-36">Open map</a>
+            <a href="/?model=gallery-36&amp;baseline=stable">Open map</a>
           </figcaption>
         </figure>
         <figure>
@@ -684,7 +689,7 @@
           /></a>
           <figcaption>
             Fibre connectivity · <a href="final-telecom.svg">SVG</a> ·
-            <a href="/?model=telecom">Open map</a>
+            <a href="/?model=telecom&amp;baseline=stable">Open map</a>
           </figcaption>
         </figure>
         <figure>
@@ -698,7 +703,7 @@
           /></a>
           <figcaption>
             Port operations, 4:3 · <a href="final-port.svg">SVG</a> ·
-            <a href="/?model=port&amp;frame=4:3">Open map</a>
+            <a href="/?model=port&amp;baseline=stable&amp;frame=4:3">Open map</a>
           </figcaption>
         </figure>
         <figure>
@@ -712,7 +717,7 @@
           /></a>
           <figcaption>
             Destination services · <a href="final-travel.svg">SVG</a> ·
-            <a href="/?model=travel">Open map</a>
+            <a href="/?model=travel&amp;baseline=stable">Open map</a>
           </figcaption>
         </figure>
       </div>
@@ -756,7 +761,7 @@
           >Inspect the square map</a
         >
         · <a href="r6-telecom-16x9.png">Wide map</a> ·
-        <a href="/?model=telecom&amp;compare=adaptive">Compare wide Adaptive with Stable</a>
+        <a href="/?model=telecom&amp;baseline=stable&amp;compare=adaptive">Compare wide Adaptive with Stable</a>
       </p>
       <h3>Limits of alignment</h3>
       <a href="r6-retail-bank-reference-16x9.png"

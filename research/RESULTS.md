@@ -1,5 +1,7 @@
 # CapViz evaluation
 
+**Historical results.** This report uses Stable for CapViz. Flush is now the default. See the [three-way benchmark](RUN6.md) and [blind visual review](BLIND-REVIEW.md) for the later comparisons and experimental Auto results.
+
 **Use CapViz for general ordered maps and for edits where readers need to keep their bearings.** Compare against Ordered frontier when type size and a parallel stack of peer groups matter. Try Matched rows on modest inputs where the main concern is matching row heights. Check its fallback flag. For the 1,700-leaf map, start at a limited depth and zoom into a group.
 
 [Open the workbench](http://127.0.0.1:4186/) · [Visual chronology](http://127.0.0.1:4186/research/gallery/) · [Review procedure](../docs/evaluation.md) · [Frozen candidate](results/freeze.json)

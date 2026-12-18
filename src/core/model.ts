@@ -20,7 +20,7 @@ export const defaults: Settings = {
   collapsed: [],
   frontier: 24,
   budget: 800000,
-  revision: 'stable',
+  revision: 'flush',
   neighbourRetention: true,
   locks: [],
 }

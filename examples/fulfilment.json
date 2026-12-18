@@ -1,15 +1,27 @@
 {
- "id": "fulfilment",
- "name":"Order fulfilment",
- "roots":[
-  {"id":"demand","name":"Order management","children":[
-   {"id":"capture","name":"Order capture"},
-   {"id":"allocation","name":"Stock allocation"},
-   {"id":"exceptions","name":"Exception resolution"}
-  ]},
-  {"id":"delivery","name":"Dispatch","children":[
-   {"id":"packing","name":"Packing"},
-   {"id":"tracking","name":"Delivery tracking"}
-  ]}
- ]
+  "id": "fulfilment",
+  "name": "Order fulfilment",
+  "roots": [
+    {
+      "id": "demand",
+      "name": "Order management",
+      "children": [
+        { "id": "capture", "name": "Order capture" },
+        { "id": "pricing", "name": "Price confirmation" },
+        { "id": "payment", "name": "Payment authorization" },
+        { "id": "allocation", "name": "Stock allocation" },
+        { "id": "schedule", "name": "Delivery scheduling" },
+        { "id": "amend", "name": "Order changes" },
+        { "id": "exceptions", "name": "Exception resolution" }
+      ]
+    },
+    {
+      "id": "delivery",
+      "name": "Dispatch",
+      "children": [
+        { "id": "packing", "name": "Packing" },
+        { "id": "tracking", "name": "Delivery tracking" }
+      ]
+    }
+  ]
 }

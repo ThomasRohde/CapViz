@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { decode, scoreSix } from '../tools/score-six.mjs'
 import { profile, previewChoice, archetypes } from '../dist/research/archetypes.js'
 import { read } from '../cli/data.mjs'
-import { defaults } from '../dist/index.js'
+import { defaults, layout } from '../dist/index.js'
 
 test('decode position permutations, shared drawings and ties without creating extra votes', () => {
   const choices = [{ revisions: ['stable'] }, { revisions: ['flush', 'adaptive'] }],
@@ -67,7 +67,8 @@ test('the offline choice respects reading bands and requires real row changes', 
     flush: { svg: 'two', maxAreaRatio: 2.4, maxAddedHeight: 140, empty: 0.3 },
     adaptive: { svg: 'three', displayType: 14, empty: 0.1 },
   }
-  assert.equal(defaults.revision, 'stable')
+  assert.equal(defaults.revision, 'flush')
+  assert.throws(() => layout(read('care'), { revision: 'auto' }), { code: 'invalid-option' })
   assert.equal(previewChoice(shape, trial, 72).revision, 'flush')
   trial.rowChanges = 3
   assert.equal(previewChoice(shape, trial, 72).revision, 'adaptive')
