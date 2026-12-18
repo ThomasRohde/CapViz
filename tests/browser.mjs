@@ -375,27 +375,16 @@ try {
   await select('#pairing', 'algorithms')
   await variant('map')
   console.log('Pinned and revised external model exports passed')
-  await select('#model', 'enterprise-1700')
-  assert.equal(await count('#paneA g[data-id]'), 2012)
-  await page.keyboard.press('Control+f')
-  await page.fill('#query', 'Capability 2012')
-  assert.ok(await count('#results button'))
-  await click('#results button:first-child')
-  assert.ok((await scales())[0][0] > 1)
-  await shot('m5-enterprise-search')
-  await click('#fit')
-  await click('[data-tab=controls]')
-  await select('#depth', '3')
-  assert.ok((await count('#paneA g[data-id]')) < 60)
-  await select('#depth', '0')
-  const poster = await download('png')
-  const w = poster.readUInt32BE(16),
-    h = poster.readUInt32BE(20)
-  assert.ok(w * h <= 40e6 && w > 8000)
-  console.log('Enterprise PNG', w, h, poster.length)
   await select('#model', 'telecom')
+  assert.ok(await page.isVisible('#panel'))
   await page.setViewportSize({ width: 390, height: 844 })
-  if (await page.isVisible('#close')) await click('#close')
+  // The media query closes the desktop panel asynchronously after the resize.
+  await page.waitForSelector('#open')
+  assert.ok(await page.isHidden('#panel'))
+  await click('#open')
+  assert.ok(await page.isVisible('#panel'))
+  await click('#close')
+  assert.ok(await page.isHidden('#panel'))
   await variant('compare')
   await overflow()
   await shot('m5-mobile')
@@ -494,6 +483,33 @@ try {
     return results.filter(([, status]) => status !== 200)
   })
   assert.deepEqual(missing, [])
+  const gallery = {
+    links: await count('a'),
+    images: await count('img'),
+    milestones: await count('article'),
+  }
+
+  // Run the 40-megapixel export last. Resizing its tab immediately afterwards
+  // can stall animation frames in headless Chrome.
+  await page.setViewportSize({ width: 1480, height: 940 })
+  await launch('model=enterprise-1700')
+  assert.equal(await count('#paneA g[data-id]'), 2012)
+  await page.keyboard.press('Control+f')
+  await page.fill('#query', 'Capability 2012')
+  assert.ok(await count('#results button'))
+  await click('#results button:first-child')
+  assert.ok((await scales())[0][0] > 1)
+  await shot('m5-enterprise-search')
+  await click('#fit')
+  await click('[data-tab=controls]')
+  await select('#depth', '3')
+  assert.ok((await count('#paneA g[data-id]')) < 60)
+  await select('#depth', '0')
+  const poster = await download('png')
+  const w = poster.readUInt32BE(16),
+    h = poster.readUInt32BE(20)
+  assert.ok(w * h <= 40e6 && w > 8000)
+  console.log('Enterprise PNG', w, h, poster.length)
   assert.deepEqual(errors, [])
   assert.deepEqual(external, [])
   console.log(
@@ -511,11 +527,7 @@ try {
           target: base,
           pixels,
           widths,
-          gallery: {
-            links: await count('a'),
-            images: await count('img'),
-            milestones: await count('article'),
-          },
+          gallery,
           stressPng: { width: w, height: h },
           external,
           errors,
