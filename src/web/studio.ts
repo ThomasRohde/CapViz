@@ -127,7 +127,7 @@ function variantLists() {
     for (const [v, title] of items) {
       if (v === 'manual' && source.id !== 'gallery-36') continue
       const o = new Option(title, v)
-      if (['initial', 'cohesion', 'guides', 'hierarchy', 'control'].includes(v)) archive.append(o)
+      if (['initial', 'cohesion', 'guides', 'hierarchy', 'flush', 'control'].includes(v)) archive.append(o)
       else el.append(o)
     }
     el.append(archive)

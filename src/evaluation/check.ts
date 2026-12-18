@@ -1,5 +1,6 @@
 import { hierarchy, settings } from '../core/model.js'
 import { labelFor } from '../core/text.js'
+import { flush } from '../core/plan.js'
 import type { Bounds, Diagnostic, Input, Layout, PlacedNode } from '../core/types.js'
 export type Placement = Bounds & { id: string }
 export interface Constraints {
@@ -109,7 +110,23 @@ export function validate(input: Input, l: Layout, contract: Constraints = {}): D
       last = Math.max(last, right(n))
       end = Math.max(end, bottom(n))
     }
-    if (
+    if (flush(o) && !l.stats?.fallback && !contract.looseInsets) {
+      // Stretched containers: the first row starts at the title, the groups of a
+      // row share its height, and a row that holds a group spans the parent.
+      const rows = new Map<number, PlacedNode[]>()
+      for (const n of children) rows.set(n.y, [...(rows.get(n.y) ?? []), n])
+      let spans = first === p.y + top
+      for (const row of rows.values()) {
+        const groups = row.filter((n) => !n.leaf)
+        const height = Math.max(...row.map((n) => n.height))
+        if (!groups.length) continue
+        spans &&=
+          groups.every((n) => n.height === height) &&
+          Math.min(...row.map((n) => n.x)) === p.x + pad &&
+          Math.max(...row.map(right)) === right(p) - pad
+      }
+      if (!spans) fail('insets', 'Rows with groups must span the parent at one height', src.id || undefined)
+    } else if (
       !contract.looseInsets &&
       (left !== p.x + pad || first !== p.y + top || last !== right(p) - pad || end !== bottom(p) - pad)
     )
