@@ -32,9 +32,13 @@ This runbook tests one question: can the current LLM model make CapViz maps look
 
 ```sh
 npm test
-node cli/capviz.mjs benchmark --split development --repeat 3 --out research/results/<run>-dev.json
+CAPVIZ_REVISION=<candidate> node --test tests/layout.test.mjs
+node cli/capviz.mjs benchmark --split development --repeat 3 --revision <control> --out .tmp/<run>-control.json
+node cli/capviz.mjs benchmark --split development --repeat 3 --revision <candidate> --out research/results/<run>-dev.json
 node tools/type-study.mjs development <candidate> research/results/<run>-type.json
 ```
+
+The default revision does not change in step 4. Thus the benchmark and the layout tests measure the candidate only when you give its name. Compare the candidate benchmark with the control benchmark.
 
 Reject the candidate if there is a hard failure, a new fallback, a text overflow, non-deterministic geometry, or mean edit movement that is worse by more than 10%. Compare the cells that changed. A smaller gap is not proof of a better map. See the factory result in RESULTS.md.
 
@@ -56,7 +60,7 @@ If the result is negligible, ambiguous or good for one family only, reject. A re
 
 ## 8. Held-out check (accepted candidates only)
 
-Run the held-out benchmark and type study one time, after the decision. Do not tune after this step. Report the held-out numbers next to the 0.1.0 numbers. If the held-out result is clearly worse, change the decision to reject and record why.
+Run the held-out benchmark (`--split held-out --revision <candidate>`) and type study one time, after the decision. Do not tune after this step. Report the held-out numbers next to the 0.1.0 numbers. If the held-out result is clearly worse, change the decision to reject and record why.
 
 ## 9. Record and deliver
 
