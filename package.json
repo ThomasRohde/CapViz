@@ -48,7 +48,8 @@
     "start": "node tools/serve.mjs",
     "dev": "npm run build && node tools/serve.mjs",
     "test": "npm run build && tsc -p tsconfig.core.json && node --test tests/*.test.mjs",
-    "verify:freeze": "npm run build && node tools/freeze.mjs --published",
+    "verify:freeze": "npm run build && node tools/freeze.mjs --auto",
+    "verify:auto": "npm run build && node tools/verify-auto.mjs && node tools/auto-study/score.mjs",
     "verify:r6": "npm run verify:freeze && node tools/replay-six.mjs",
     "capviz": "node cli/capviz.mjs",
     "benchmark": "node cli/capviz.mjs benchmark",
@@ -58,7 +59,7 @@
     "test:browser": "npm run build && node tests/browser.mjs",
     "screenshots": "npm run test:browser -- --docs",
     "test:package": "npm run build && node tools/package-check.mjs",
-    "examples": "npm run build && node examples/integrate.mjs",
+    "examples": "npm run build && node examples/integrate.mjs && node examples/auto.mjs",
     "prepack": "npm run build"
   },
   "devDependencies": {

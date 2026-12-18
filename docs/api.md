@@ -48,16 +48,43 @@ A capability requires nonblank string `id` and `name`. IDs are unique across the
 | `frontier` | 24 | Retained child alternatives for the bounded searches, 4 through 64 |
 | `budget` | 800,000 | Search units from 0 to 5,000,000. The separate balanced pass is outside the budget |
 | `neighbourRetention` | true | Reserve slots for neighbour-requested heights |
-| `revision` | `flush` | For `algorithm: 'capviz'`, `flush` aligns group edges, `stable` preserves natural group sizes and `adaptive` tries bounded alignment and new row arrangements. Earlier experiments include `initial`, `cohesion`, `guidesTrial`, `guides` and `hierarchy`. The revision also determines the header and text profile |
+| `revision` | `flush` | For `algorithm: 'capviz'`, `flush` aligns group edges, `stable` keeps natural group sizes, `adaptive` tries bounded alignment and new rows, and experimental `auto` selects Flush or Adaptive Flush. Earlier revisions include `initial`, `cohesion`, `guidesTrial`, `guides` and `hierarchy`. |
 | `locks` | `[]` | Non-empty hard placement requests are rejected as unsupported |
 
 Geometric sizes, frame dimensions and `maxWidth` range from 1 to 10,000,000. Padding, gap and depth range from 0 to 10,000,000. Unknown options are rejected. Supply only serializable settings. Treat exported presets and results as immutable.
 
 ### Choosing a revision
 
-`layout(model)` and `layout(model, { revision: 'flush' })` give the same result. Choose `revision: 'stable'` or `--revision stable` to reproduce the former default. The [fulfilment example](../examples/integrate.mjs) renders all three choices. Auto is an offline experiment. Passing `revision: 'auto'` raises `invalid-option`.
+`layout(model)` and `layout(model, { revision: 'flush' })` give the same result. Choose `revision: 'stable'` or `--revision stable` to reproduce the former default. The [fulfilment example](../examples/integrate.mjs) renders all three explicit choices.
 
-When continuing a saved layout, pass its resolved settings explicitly to retain the same revision, frame and constraints. The `previous` option alone supplies geometry for the next search.
+### Experimental Auto
+
+Use `revision: 'auto'` with the default `capviz` algorithm. Other algorithms reject this combination with `invalid-option`. The [two-frame sample](../examples/auto.mjs) demonstrates both possible choices.
+
+```ts
+const result = layout(model, { revision: 'auto', frame: frames['1:1'] })
+if (result.auto) {
+  const { rule, selected, reason, comparison } = result.auto
+  console.log(rule, selected, reason, comparison?.savedLeafAreas)
+}
+```
+
+The result keeps `options.revision === 'auto'` for replay. The optional `Layout.auto` field has type `AutoDecision`. It exists only for Auto calls.
+
+| Field | Meaning |
+|---|---|
+| `rule` | `'auto-v1'` |
+| `selected` | `'flush'` or `'adaptive'`, the placement contract used for validation and reuse |
+| `reason` | Human-readable explanation. Use `selected` for program logic. |
+| `comparison.rows`, `comparison.displayType` | Domain row counts and fitted type in px, both ordered Flush then Adaptive Flush |
+| `comparison.savedLeafAreas` | Free space saved by the alternative, in leaf areas. Negative means more free space. |
+| `comparison.relief`, `comparison.groupId` | Largest decrease in expansion ratio for a group moving to a wider row of its own. Zero has no associated ID. |
+
+The [rule](algorithm.md#experimental-auto) compares valid fresh candidates. `comparison` is absent for updates and when a candidate fails validation or exhausts its budget. The budget applies separately to each search, so Auto can cost roughly two searches plus validation and measurement. `stats` and `diagnostics` describe the selected candidate, including any balanced fallback. Check `stats.fallback` before interpreting the result.
+
+### Continuing a map
+
+Pass the saved settings and the previous drawing together. When the request is Auto, edits keep the prior CapViz Flush or Adaptive Flush selection. Other prior methods start from Flush. Omit `previous` to compare afresh. Passing only `previous` leaves the new request at its default, Flush.
 
 ```ts
 const updated = layout(editedModel, { ...savedLayout.options, previous: savedLayout })
@@ -111,6 +138,8 @@ An update recomputes alternatives, so it can be slower than a fresh call. Prior 
 ## CLI details
 
 Use `node cli/capviz.mjs --help` from the repository. Input is a path, `-` for standard input or `--fixture ID`. Commands write to standard output unless given `--out`. A flat `--config` file uses the option keys above. Command-line overrides include `--algorithm`, `--frame`, `--width`, `--depth`, `--budget`, `--frontier`, `--previous` and `--revision`. Validation with `--layout` uses the settings recorded in that layout. `--manual` selects the September drawing and fixed dimensions. The CLI renders SVG. Use the workbench for PNG.
+
+Use `--revision auto` for `layout`, `render`, `validate` or `benchmark`. Layout and validation JSON include the decision. Rendering to a file prints the decision on standard error. SVG output contains only the drawing. A benchmark with `--revision auto` defaults to the CapViz algorithm alone and includes the decision per cell.
 
 The CLI rejects conflicting layout settings for saved or manual geometry. Use `--previous` to measure movement against a prior result. For benchmarks, use a catalog fixture or a split and select algorithms and frames with the corresponding command-line flags. The benchmark replays each edit sequence from the start.
 

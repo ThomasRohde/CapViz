@@ -15,7 +15,7 @@ Start with Flush. Compare valid, non-fallback fresh layouts at the same target. 
 3. Total free space falls by at least the area of one leaf, 176 × 64 px at these settings. Use `empty × width × height` for each map because the canvas sizes can differ. The [space measure](../src/evaluation/space.ts) reserves gutters.
 4. Type at frame fit stays in the same or a better reading band. CapViz flags text below 10 px for zoom and below 13 px as small.
 
-This is an offline hypothesis. The workbench still defaults to Flush and the existing [Auto preview](../src/research/archetypes.ts) is unchanged. The new comparison needs two layouts. Names, model IDs, review outcomes and frame names do not enter the decision. Node IDs only match a group across the two drawings.
+This analysis led to [experimental Auto v1](../docs/api.md#experimental-auto). The workbench still defaults to Flush. The earlier [Auto preview](../src/research/archetypes.ts) is preserved for historical replay. The new comparison needs two layouts. Names, model IDs, review outcomes and frame names do not enter the decision. Node IDs only match a group across the two drawings.
 
 ## What the ballots support
 

@@ -113,6 +113,23 @@ test('fixed drawings and benchmark runs reject settings that would otherwise be 
   ])
     assert.ok(call(args, 2).stderr.includes(msg))
 })
+test('experimental Auto works through the CLI for fresh, saved, incremental and benchmark layouts', () => {
+  const args = ['--fixture', 'telecom', '--revision', 'auto', '--frame', '1:1']
+  const first = output(['layout', ...args])
+  assert.equal(first.options.revision, 'auto')
+  assert.equal(first.auto.selected, 'adaptive')
+  assert.equal(call(['render', ...args]).stdout.trim(), renderSvg(first))
+  const saved = join(tmp, 'auto.json')
+  writeFileSync(saved, JSON.stringify(first))
+  assert.deepEqual(output(['validate', '--fixture', 'telecom', '--layout', saved]).auto, first.auto)
+  const next = output(['layout', ...args, '--previous', saved])
+  assert.equal(next.auto.selected, 'adaptive')
+  assert.match(next.auto.reason, /previous revision/)
+  const report = output(['benchmark', ...args])
+  assert.equal(report.cells.length, 1)
+  assert.deepEqual(report.cells[0].auto, first.auto)
+  assert.match(call(['layout', ...args, '--algorithm', 'balanced'], 2).stderr, /Auto requires/)
+})
 test('benchmark reports per-run quality and deterministic identity', () => {
   const small = output([
     'benchmark',

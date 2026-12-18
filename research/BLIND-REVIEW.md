@@ -1,6 +1,6 @@
 # Which CapViz layout should be the default?
 
-**Flush is now the default.** Six AI reviewers in two independent panels consistently preferred Flush to Stable. Adaptive Flush won some important cases where entire domains could move into a better arrangement. Auto did not outperform Flush on new models and remains an offline experiment. Use [explicit revisions](../docs/api.md#choosing-a-revision) to reproduce existing maps.
+**Flush is the default.** This study evaluated an early Auto preview. The [later study](auto-study/README.md) tested the frozen rule that now powers [experimental Auto](../docs/api.md#experimental-auto). Use [explicit revisions](../docs/api.md#choosing-a-revision) to reproduce existing maps.
 
 [Explore all 39 models in the local viewer](http://127.0.0.1:4186/research/gallery/review.html) · [Original results](results/r6-review.json) · [New-model results](results/r6-new-review.json) · [Engine benchmark](RUN6.md)
 

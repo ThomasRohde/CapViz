@@ -1,6 +1,6 @@
 import type { Bounds } from '../index.js'
 import { escapeXml } from '../render/svg.js'
-import type { Run } from './study.js'
+import { autoTitle, type Run } from './study.js'
 const colors = {
   guides: '#007bce',
   mismatch: '#d05712',
@@ -260,6 +260,30 @@ export function comparison(runs: Run[]) {
     '</tbody></table>'
   )
 }
+function autoReport({ map }: Run) {
+  if (!map.auto) return ''
+  const { comparison: c, reason } = map.auto
+  const group = c?.groupId && map.nodes.find((n) => n.id === c.groupId)
+  const detail = c
+    ? [
+        'Domain rows ' + c.rows.join(' → '),
+        (c.savedLeafAreas < 0 ? 'Extra space ' : 'Space saved ') +
+          Math.abs(c.savedLeafAreas).toFixed(2) +
+          ' leaf areas',
+        'Type ' + c.displayType.map(px).join(' → '),
+        ...(group ? ['Less stretch in ' + escapeXml(group.name)] : []),
+      ].join('<br>')
+    : ''
+  return (
+    '<div class="auto-choice"><strong>' +
+    autoTitle(map) +
+    '</strong><p>' +
+    escapeXml(reason) +
+    '</p>' +
+    (detail ? '<small>Flush → Adaptive Flush</small>' + detail : '') +
+    '</div>'
+  )
+}
 export function report(r: Run) {
   const { map, analysis: a } = r
   const { metrics: m, change } = a
@@ -305,6 +329,7 @@ export function report(r: Run) {
   const paths = r.history.at(-1)
   return (
     checks +
+    autoReport(r) +
     section('At the target size', [
       ['Display type', px(m.displayType)],
       ['Frame fill', percent(m.frameFill)],

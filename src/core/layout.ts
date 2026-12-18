@@ -1,6 +1,7 @@
 import { hierarchy, settings } from './model.js'
 import { checkFit } from './fit.js'
 import { justify, rankAdaptive } from '../algorithms/adaptive.js'
+import { autoLayout } from '../algorithms/auto.js'
 import { labelFor } from './text.js'
 import { adaptive, flush, repairing, stats } from './plan.js'
 import type { Plan } from './plan.js'
@@ -94,6 +95,14 @@ export function place(root: Plan, o: Settings, s: SearchStats): Layout {
 }
 export function layout(input: Input, options: Options = {}): Layout {
   const o = settings(options)
+  if (o.revision === 'auto')
+    return autoLayout(input, o, options.previous, (revision) =>
+      solve(input, { ...o, revision }, options.previous),
+    )
+  return solve(input, o, options.previous)
+}
+
+function solve(input: Input, o: Settings, previous?: Layout): Layout {
   const { root, branches } = hierarchy(input, o)
   const s = stats()
   s.searchLimit = o.budget
@@ -113,10 +122,10 @@ export function layout(input: Input, options: Options = {}): Layout {
       case 'capviz': {
         const old = new Map<string, PlacedNode>(),
           sized = new Map<string, PlacedNode>()
-        if (options.previous !== undefined) {
-          if (!Array.isArray(options.previous?.nodes))
+        if (previous !== undefined) {
+          if (!Array.isArray(previous?.nodes))
             throw new LayoutError('invalid-previous', 'Expected previous layout nodes')
-          for (const q of options.previous.nodes) {
+          for (const q of previous.nodes) {
             if (
               !q ||
               typeof q.id !== 'string' ||
@@ -133,7 +142,7 @@ export function layout(input: Input, options: Options = {}): Layout {
               throw new LayoutError('invalid-previous', 'Malformed prior bounds')
             old.set(q.id, q)
           }
-          checkFit(options.previous, (_, message, id) => {
+          checkFit(previous, (_, message, id) => {
             throw new LayoutError('invalid-previous', message, id)
           })
           for (const q of old.values())
@@ -198,7 +207,7 @@ export function layout(input: Input, options: Options = {}): Layout {
       code: 'search-restricted',
       message: 'Search applied ' + s.truncatedGroups + ' row or width sampling limits',
     })
-  if (options.previous && o.algorithm !== 'capviz')
+  if (previous && o.algorithm !== 'capviz')
     result.diagnostics.push({
       severity: 'info',
       code: 'fresh-only',

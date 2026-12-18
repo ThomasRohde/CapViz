@@ -48,6 +48,8 @@ import {edit} from 'capviz/experiments'
 const model:Model={roots:[{id:'one',name:'First'}]}
 const options:Options={frame:frames.A4}
 const first:Layout=layout(model,options)
+const automatic:Layout=layout(model,{...options,revision:'auto'})
+if(automatic.auto?.selected!=='flush'||automatic.options.revision!=='auto')throw Error('Missing Auto decision')
 const after=edit(model,[{type:'add',parentId:null,node:{id:'two',name:'Second'}}])
 const next:Layout=layout(after,{...options,previous:first})
 if(evaluate(after,next,first).violations.length||!renderSvg(next).includes('Second'))throw Error('Bad output')
@@ -69,10 +71,13 @@ node(
 )
 node(folder, 'main.js')
 node(folder, 'node_modules/capviz/examples/integrate.mjs')
+node(folder, 'node_modules/capviz/examples/auto.mjs')
 const sample = (name) => readFileSync(join(folder, '.tmp/example', name), 'utf8')
 assert.equal(JSON.parse(sample('layout.json')).options.revision, 'flush')
 assert.notEqual(sample('flush.svg'), sample('stable.svg'))
 assert.match(sample('adaptive.svg'), /Dispatch/)
+assert.equal(JSON.parse(sample('auto-16x9.json')).auto.selected, 'flush')
+assert.equal(JSON.parse(sample('auto-1x1.json')).auto.selected, 'adaptive')
 const edited = JSON.parse(
   node(
     folder,

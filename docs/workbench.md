@@ -28,7 +28,17 @@ For a large model, [start at three levels](http://127.0.0.1:4186/?model=enterpri
 
 In **Inspect**, select a finding to jump to its location, or turn on an overlay to examine alignment, uneven row heights, empty rectangles or label bounds. [Compare Flush and Adaptive Flush](http://127.0.0.1:4186/?model=telecom&frame=1:1&baseline=flush&compare=adaptive&inspect=stretch) with **Stretched groups** enabled. A dashed border identifies each expanded group. Shading shows the extra height.
 
-Use `baseline=stable` in a link to open the former default on side A. For example, [compare Stable and Flush](http://127.0.0.1:4186/?model=telecom&baseline=stable&compare=flush&inspect=mismatch). For three-way comparisons, the [research viewer](http://127.0.0.1:4186/research/gallery/review.html) includes the blind panel results and experimental Auto predictions. Auto has no effect on workbench layouts.
+Use `baseline=stable` in a link to open the former default on side A. For example, [compare Stable and Flush](http://127.0.0.1:4186/?model=telecom&baseline=stable&compare=flush&inspect=mismatch). For three-way comparisons, the [research viewer](http://127.0.0.1:4186/research/gallery/review.html) shows the original panel and an earlier Auto prototype.
+
+### Try Auto
+
+Choose **Auto · Experimental** under **Experiments** in either algorithm menu. The map heading shows the selected revision. In **Inspect**, the Auto panel explains the decision and compares domain rows, free space and fitted type. The measurements always run from Flush to Adaptive Flush, regardless of which side holds the Auto map.
+
+[Inspect the square fibre map](http://127.0.0.1:4186/?model=telecom&frame=1:1&baseline=auto&compare=flush&inspect=report) and switch to **16:9**. The square map uses Adaptive Flush. The wide map keeps Flush and displays **Identical**. You can also use `compare=auto` on side B.
+
+![Pane B shows the experimental Auto decision and the group that stretches less](../research/gallery/auto-workbench.png)
+
+Auto keeps the prior Flush or Adaptive Flush choice during incremental updates. A fresh layout compares both revisions again. Blind review hides the decision until reveal and skips identical drawings. The exported layout, experiment and preference log retain the choice and reason. See [the decision fields](api.md#experimental-auto).
 
 Two historical comparisons use the original geometry settings.
 

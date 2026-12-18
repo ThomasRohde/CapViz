@@ -22,11 +22,19 @@ try {
       variant: r.variant,
       model: fingerprint(r.model.roots) === r.modelId,
       geometry: geometryId(map) === r.geometryId,
+      auto: fingerprint(map.auto ?? null) === fingerprint(r.map.auto ?? null),
       svg: fingerprint(renderSvg(map)) === r.drawingId,
       recordedGeometry: geometryId(r.map) === r.geometryId,
       failures: checks.violations.length,
     }
-    if (!result.model || !result.geometry || !result.svg || !result.recordedGeometry || result.failures)
+    if (
+      !result.model ||
+      !result.geometry ||
+      !result.auto ||
+      !result.svg ||
+      !result.recordedGeometry ||
+      result.failures
+    )
       process.exitCode = 1
     return result
   })

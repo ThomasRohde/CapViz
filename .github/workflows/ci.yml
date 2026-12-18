@@ -23,6 +23,8 @@ jobs:
       - run: npm ci
       - name: Test the engine, CLI and evaluation tools
         run: npm test
+      - name: Replay the frozen Auto decisions and drawings
+        run: npm run verify:auto
       - name: Verify the package in an offline consumer
         run: npm run test:package
       - name: Install Chromium

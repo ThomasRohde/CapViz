@@ -15,6 +15,7 @@ export const variants = {
   ordered: 'Ordered frontier',
   matched: 'Matched rows',
   balanced: 'Balanced rows',
+  auto: 'Auto · Experimental',
   initial: 'Initial search',
   cohesion: '01 · Cohesion',
   guides: '02 · Shared columns',
@@ -24,6 +25,9 @@ export const variants = {
   manual: 'Hand composition',
 } as const
 export type Variant = keyof typeof variants
+export function autoTitle(map: Layout) {
+  return map.auto?.selected === 'adaptive' ? 'Auto → Adaptive Flush' : 'Auto → Flush'
+}
 export type View = 'map' | 'compare' | 'review'
 export type Pairing = 'algorithms' | 'edit' | 'stability' | 'pin'
 export type Source = { id: string; name: string; family: string; split: string }
@@ -96,8 +100,7 @@ export function calculate(req: Request): Run[] {
   function run(key: Variant, at: number, incremental: boolean, anchor?: Layout): Run {
     const chosen = series[at]
     if (!chosen) throw Error('Select an edit step first.')
-    const name = variants[key]
-    let title: string = name
+    let title: string = variants[key]
     let method: Run['method'] = 'fresh'
     let time = 0
     let map: Layout, previous: Layout | undefined
@@ -122,6 +125,7 @@ export function calculate(req: Request): Run[] {
         if (i < at) previous = result
       }
       map = maps.at(-1)!
+      if (map.auto) title = autoTitle(map)
       if (previous && usePrior) method = 'update'
       if (at && sequence) title += ' · ' + sequence.steps[at - 1].name
     }

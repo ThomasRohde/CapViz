@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { dir, hashFile, readJson, save } from './lock.mjs'
+import { dir, hashFile, readJson } from './archive.mjs'
 import { choose } from './rule.mjs'
 
-for (const stage of ['families', 'panel'])
-  for (const [file, hash] of Object.entries(readJson(dir + stage + '-lock.json').hashes))
-    assert.equal(hashFile(file), hash, file)
 const { pairs, decks } = readJson(dir + 'key.json')
 const { records } = readJson(dir + 'predictions.json')
 assert.equal(records.length, 72 * 4)
@@ -156,7 +153,7 @@ const summary = {
   extra: aggregate(audit.filter((c) => c.kind === 'extra')),
   other: aggregate(audit.filter((c) => c.kind === 'other')),
 }
-save(dir + 'scores.json', { summary, breakdown, reviewers, cases })
+assert.deepEqual({ summary, breakdown, reviewers, cases }, readJson(dir + 'scores.json'))
 console.log(summary)
 console.table(
   primary.map((c) => ({

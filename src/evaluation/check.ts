@@ -1,7 +1,7 @@
 import { hierarchy, settings } from '../core/model.js'
 import { labelFor } from '../core/text.js'
 import { adaptive, flush } from '../core/plan.js'
-import { checkFit, spatialRows } from '../core/fit.js'
+import { checkFit, placementSettings, spatialRows } from '../core/fit.js'
 import type { Bounds, Diagnostic, Input, Layout, PlacedNode } from '../core/types.js'
 export type Placement = Bounds & { id: string }
 export interface Constraints {
@@ -34,7 +34,7 @@ export function validate(input: Input, l: Layout, contract: Constraints = {}): D
     fail('invalid-layout', 'Expected a v1 layout including options and nodes')
     return errors
   }
-  const o = settings(l.options)
+  const o = placementSettings(l, settings(l.options))
   const { branches } = hierarchy(input, o)
   const expected = new Map(branches.map((n) => [n.id, n]))
   const actual = new Map<string, PlacedNode>()

@@ -20,10 +20,25 @@ export function spatialRows(nodes: PlacedNode[]) {
   return rows
 }
 
+/** Auto stores the request for replay. Check the actual placement contract. */
+export function placementSettings(l: Layout, o = l.options): Settings {
+  return o?.revision === 'auto' && l.auto ? { ...o, revision: l.auto.selected } : o
+}
+
 /** Independently reconstruct the unstretched tree from spatial bands, even
  * when every child in a band has been widened. Never use fit as an input. */
 export function checkFit(l: Layout, fail: (code: string, message: string, id?: string) => void) {
-  const o = l.options
+  if (l.options?.revision === 'auto') {
+    if (
+      l.options.algorithm !== 'capviz' ||
+      l.auto?.rule !== 'auto-v1' ||
+      !['flush', 'adaptive'].includes(l.auto.selected)
+    ) {
+      fail('invalid-auto', 'Auto requires a recorded Flush or Adaptive Flush decision')
+      return
+    }
+  } else if (l.auto !== undefined) fail('invalid-auto', 'Unexpected Auto decision')
+  const o = placementSettings(l)
   const allowed = o && (flush(o) || adaptive(o)) && !l.stats?.fallback && l.source !== 'manual'
   if (!allowed) {
     for (const n of l.nodes) if (n?.fit !== undefined) fail('invalid-fit', 'Unexpected natural size', n.id)

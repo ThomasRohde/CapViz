@@ -54,10 +54,15 @@ try {
     if (valid) await ready()
   }
   const shot = async (name) => {
-    if (capture || (docs && ['workbench', 'bank-edit', 'comparison', 'edit'].includes(name))) {
+    if (
+      capture ||
+      (docs && ['workbench', 'bank-edit', 'comparison', 'edit', 'auto'].includes(name)) ||
+      (name === 'auto' && process.argv.includes('--auto'))
+    ) {
       await page.evaluate(() => document.fonts.ready)
       await page.waitForTimeout(100)
-      await page.screenshot({ path: 'research/gallery/flush-' + name + '.png', animations: 'disabled' })
+      const file = name === 'auto' ? 'auto-workbench' : 'flush-' + name
+      await page.screenshot({ path: 'research/gallery/' + file + '.png', animations: 'disabled' })
     }
   }
   const download = async (kind) => {
@@ -99,7 +104,8 @@ try {
   assert.equal(await page.inputValue('#model'), 'telecom')
   assert.equal(await count('#model option'), 26)
   assert.equal(await page.inputValue('#algorithm'), 'flush')
-  assert.equal(await count('#algorithm option[value="auto"]'), 0)
+  assert.equal(await count('#algorithm option[value="auto"]'), 1)
+  assert.match(await text('#algorithm option[value="auto"]'), /Experimental/)
   const initial = layout(read('telecom'))
   assert.equal(await count('#paneA g[data-id]'), initial.nodes.length)
   await shot('workbench')
@@ -375,8 +381,14 @@ try {
   assert.deepEqual(personal.sides[0].model.roots, firstFile.roots)
   assert.deepEqual(personal.sides[1].model.roots, newFile.roots)
   assert.equal(personal.sides[1].analysis.change.common, personal.sides[0].map.nodes.length)
-  assert.deepEqual(personal.sides.map((s) => s.map.options.revision), ['flush', 'flush'])
-  assert.deepEqual(personal.sides.map((s) => s.analysis.metrics.maxAddedHeight), [144, 72])
+  assert.deepEqual(
+    personal.sides.map((s) => s.map.options.revision),
+    ['flush', 'flush'],
+  )
+  assert.deepEqual(
+    personal.sides.map((s) => s.analysis.metrics.maxAddedHeight),
+    [144, 72],
+  )
   assert.equal(geometryId(personal.sides[1].previous), personal.sides[0].geometryId)
   assert.deepEqual(validate(newFile, personal.sides[1].map), [])
   assert.deepEqual(JSON.parse(await download('model')).roots, newFile.roots)
@@ -476,6 +488,40 @@ try {
   )
   for (const item of adaptivePair.sides)
     assert.equal(geometryId(layout(item.model, item.map.options)), item.geometryId)
+  await page.setViewportSize({ width: 1480, height: 980 })
+  await launch('model=telecom&frame=1:1&baseline=flush&compare=auto&inspect=report')
+  await click('#headB')
+  assert.equal(await text('#headB span'), 'Auto → Adaptive Flush')
+  assert.match(await text('.auto-choice'), /Customer accounts/)
+  await shot('auto')
+  const autoPair = JSON.parse(await download('experiment'))
+  assert.equal(autoPair.sides[1].variant, 'auto')
+  assert.equal(autoPair.sides[1].map.options.revision, 'auto')
+  assert.equal(autoPair.sides[1].map.auto.selected, 'adaptive')
+  assert.equal(autoPair.sides[1].drawingId, adaptivePair.sides[1].drawingId)
+  await variant('review')
+  assert.ok(await page.isHidden('#panel'))
+  assert.equal(await text('#headA span'), '')
+  assert.equal(await text('#headB span'), '')
+  assert.ok(await page.isVisible('#ballot'))
+  await page.selectOption('#reviewer', 'agent')
+  await click('[data-vote=tie]')
+  await page.fill('#reason', 'Auto browser verification only')
+  await click('#vote')
+  await page.waitForSelector('#reveal')
+  assert.match(await text('#revealDetail'), /Auto → Adaptive Flush/)
+  const votes = JSON.parse(await download('preferences'))
+  const side = votes.agent.flatMap((v) => v.sides).find((s) => s.variant === 'auto')
+  assert.equal(side.auto.selected, 'adaptive')
+  await launch('model=telecom&baseline=auto&compare=flush&inspect=report')
+  assert.equal(await text('#headA span'), 'Auto → Flush')
+  assert.equal(await text('#state'), 'Identical')
+  await click('#headA')
+  assert.match(await text('.auto-choice'), /no domain row/)
+  await launch('model=care&baseline=auto&compare=edit&step=1&inspect=movement')
+  await click('#headB')
+  assert.match(await text('.auto-choice'), /previous revision/)
+  await page.setViewportSize({ width: 1200, height: 840 })
   await launch('model=enterprise-1700&depth=3')
   assert.ok((await count('#paneA g[data-id]')) < 60)
   await launch('model=custom&frame=__proto__&compare=manual&inspect=unknown&depth=9999')

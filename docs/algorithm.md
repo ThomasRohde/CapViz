@@ -2,7 +2,7 @@
 
 A business capability model specifies relationships and order. The layout can choose which neighbours share a row, how many rows a group occupies, and where shorter rows start. It cannot change a capability's parent, reorder siblings or assign more area to a leaf. A useful shape can be locally inefficient. One extra row in a short group sometimes fills space its taller neighbour already requires.
 
-**Flush is the default.** It uses Stable’s row choices, then aligns the outer edges of groups. Adaptive Flush can reconsider the rows. The [blind review](../research/BLIND-REVIEW.md) documents the tradeoffs and the experimental Auto selector. Auto runs only in the research tools.
+**Flush is the default.** It uses Stable’s row choices, then aligns the outer edges of groups. Adaptive Flush can reconsider the rows. Experimental Auto chooses between them. The [initial blind review](../research/BLIND-REVIEW.md) informed the default and a [new panel](../research/auto-study/README.md) tested the frozen Auto rule.
 
 ![The historical October banking case, from balanced through ordered, Matched rows and Stable](../research/gallery/final-bank.png)
 
@@ -53,6 +53,21 @@ The `adaptive` revision keeps the existing ordered search, label checks, frontie
 4. **Preserve continuity.** Updates compare movement on the visible projections, with the existing hysteresis. A new group in the final band also triggers trials that wrap the tail onto a new row under the same repair limits. Natural sizes guide shape reuse. Visible coordinates guide motion.
 
 Each projected candidate is charged one budget unit per visible node plus the synthetic root. This work is reserved before shared plans are centred, so a late budget failure still returns the independent balanced layout. See [the comparison](../research/RUN6.md).
+
+## Experimental Auto
+
+The [Auto v1 selector](../src/algorithms/auto.ts) runs Flush and Adaptive Flush independently for a fresh CapViz map. Both get the same visible tree, geometry settings, frame, width limit and search budget. It validates each drawing before comparing them. A failed check or budget fallback prevents a switch. If Flush itself fails, its original diagnostics and fallback status remain visible.
+
+A domain is a visible root, or a child of the sole root when that root is a group. Auto selects Adaptive Flush only when all four checks pass.
+
+1. The number of rows occupied by the domains increases.
+2. A group moves from a shared row to a wider row of its own. For that same group, visible area divided by natural area strictly decreases. A group with no `fit` has ratio 1.
+3. Free space across the map drops by at least one leaf area. Multiply each layout’s `empty` fraction by its own width and height, subtract the Adaptive value from the Flush value and divide by `leafWidth × leafHeight`. Do not round before testing.
+4. Type at frame fit stays in the same or a better band. The bands are below 10 px, 10 to under 13 px and at least 13 px.
+
+This uses actual layout geometry with no model-name, archetype or frame lookup. The comparison records the group with the largest positive ratio reduction, breaking ties in tree order. The chosen candidate is returned without a third search. See the [frozen protocol](../research/auto-study/PROTOCOL.md).
+
+The panel evaluated fresh maps only. With `previous`, Auto keeps a prior CapViz Flush or Adaptive Flush choice, including the choice recorded by Auto. For other previous revisions it uses Flush. It runs that revision’s ordinary update search once. Omit `previous` to make a new decision after a change of target or model.
 
 ## Updates
 

@@ -20,6 +20,21 @@ export type Revision =
   | 'stable'
   | 'flush'
   | 'adaptive'
+  | 'auto'
+export type AutoRevision = 'flush' | 'adaptive'
+export interface AutoDecision {
+  rule: 'auto-v1'
+  selected: AutoRevision
+  reason: string
+  comparison?: {
+    /** Values are ordered Flush, then Adaptive Flush. */
+    rows: [number, number]
+    displayType: [number, number]
+    savedLeafAreas: number
+    relief: number
+    groupId?: string
+  }
+}
 export interface Frame {
   width: number
   height: number
@@ -105,6 +120,8 @@ export interface Layout extends Frame {
   source?: 'manual'
   name: string
   options: Settings
+  /** Present only when the requested revision is experimental Auto. */
+  auto?: AutoDecision
   nodes: PlacedNode[]
   diagnostics: Diagnostic[]
   stats: SearchStats

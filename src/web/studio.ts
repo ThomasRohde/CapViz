@@ -6,7 +6,7 @@ import type { Drawing } from '../experiments/manual.js'
 import { Viewport } from './viewport.js'
 import { overlays, report, overlayChoices, findings, percent, comparison } from './inspection.js'
 import type { Overlay } from './inspection.js'
-import { bankOptions, referenceOptions, variants } from './study.js'
+import { autoTitle, bankOptions, referenceOptions, variants } from './study.js'
 import type { Run, Variant, Request, Source, View, Pairing } from './study.js'
 import { participant, shuffle, preference, loadVotes, storeVotes, voteExport } from './preferences.js'
 import type { Choice } from './preferences.js'
@@ -127,7 +127,7 @@ function variantLists() {
     for (const [v, title] of items) {
       if (v === 'manual' && source.id !== 'gallery-36') continue
       const o = new Option(title, v)
-      if (['initial', 'cohesion', 'guides', 'hierarchy', 'adaptive', 'control'].includes(v))
+      if (['auto', 'initial', 'cohesion', 'guides', 'hierarchy', 'adaptive', 'control'].includes(v))
         archive.append(o)
       else el.append(o)
     }
@@ -584,7 +584,7 @@ function reveal(text: string) {
       (r, i) =>
         (i ? 'B' : 'A') +
         ' · ' +
-        titles(r.variant) +
+        (r.map.auto ? autoTitle(r.map) : titles(r.variant)) +
         ' · ' +
         percent(r.analysis.metrics.frameFill) +
         ' fill' +

@@ -43,12 +43,22 @@ export function settings(input: Options = {}): Settings {
   if (!['balanced', 'ordered', 'matched', 'capviz'].includes(result.algorithm))
     throw new LayoutError('invalid-algorithm', 'Unknown algorithm')
   if (
-    !['initial', 'cohesion', 'guidesTrial', 'guides', 'hierarchy', 'stable', 'flush', 'adaptive'].includes(
-      result.revision,
-    ) ||
+    ![
+      'initial',
+      'cohesion',
+      'guidesTrial',
+      'guides',
+      'hierarchy',
+      'stable',
+      'flush',
+      'adaptive',
+      'auto',
+    ].includes(result.revision) ||
     typeof result.neighbourRetention !== 'boolean'
   )
     throw new LayoutError('invalid-option', 'Unknown search configuration')
+  if (result.revision === 'auto' && result.algorithm !== 'capviz')
+    throw new LayoutError('invalid-option', 'Auto requires the capviz algorithm')
   if (!Array.isArray(result.locks) || result.locks.length)
     throw new LayoutError(
       'unsupported-constraint',

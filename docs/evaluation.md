@@ -30,13 +30,19 @@ Later levels never cancel earlier issues. These gates direct attention after lay
 
 ## Run 6 comparisons
 
-The [blind review report](../research/BLIND-REVIEW.md) covers the original catalog and a second set of 13 synthetic models. Use `npm run review:r6` to replay the stored rankings or `npm run review:r6:render` to regenerate the anonymous images. Each panel saw distinct drawings at a common scale. These three-way rankings and the experimental Auto predictions are separate from the workbench’s two-way human preferences.
+The [original blind review](../research/BLIND-REVIEW.md) covers the catalog and 13 synthetic models. Use `npm run review:r6` to replay the stored rankings or `npm run review:r6:render` to regenerate the anonymous images. Its Auto preview predates the shipped experimental rule.
+
+### Auto v1
+
+The [prospective study](../research/auto-study/README.md) tested the frozen [selection rule](algorithm.md#experimental-auto) on 72 different synthetic families. Three independent AI reviewers judged 15 distinct switches and a separate diagnostic sample. Auto kept Flush in 272 of 288 settings. Reviewers preferred the change in 12 of 15 distinct pairs. The family-weighted signed preference was +2.78 points, with a 95% family bootstrap interval of +0.46 to +5.56. Only 11 families changed. These results cover fresh layouts and AI preferences.
+
+Run `npm run verify:auto` to check the original lock files and model fingerprints, replay all 288 engine choices, compare their measurements and SVG fingerprints with the frozen predictions, and rescore the anonymous ballots. The CI workflow runs this check on every push to main. Use `node tools/auto-study/render.mjs` after building to regenerate the 43 labelled comparison plates.
 
 The outer map must hug the forest in every revision. For Flush and Adaptive Flush, the validator [rebuilds natural sizes](../src/core/fit.ts) from leaf dimensions and spatial rows, bottom up. It checks each `fit` and the outer dimensions independently of the search. Only imported manual maps can request loose interior insets.
 
 Use **Inspect → Stretched groups** to see a dashed border around expanded groups and shading for added height. `stretchedGroups` counts expanded boxes. `maxAddedHeight` and `maxAddedWidth` measure the largest change from natural dimensions. `maxAreaRatio` is the maximum visible area divided by natural area for a single group, with 1 for an unstretched map. Shared edges and row steps describe the visible result. A straight edge may hide a large unused band.
 
-Run `npm run verify:freeze` to check the [published Flush snapshot](../research/results/flush-default-freeze.json). Run `npm run verify:r6` to also replay 468 fresh drawings and 144 edit drawings. Replay uses the implicit default for Flush and explicit revisions for Stable and Adaptive. It checks validation, fallback and SVG fingerprints, plus geometry fingerprints where recorded.
+Run `npm run verify:freeze` to check the [current source and data snapshot](../research/results/auto-v1-freeze.json). Run `npm run verify:r6` to also replay 468 fresh drawings and 144 edit drawings. Replay uses the implicit default for Flush and explicit revisions for Stable and Adaptive. It checks validation, fallback and SVG fingerprints, plus geometry fingerprints where recorded.
 
 The [original Run 6 snapshot](../research/results/r6-freeze.json) belongs to [commit a1935d9](https://github.com/ThomasRohde/CapViz/tree/a1935d9ea4ac00415066d8b043409dc12624b67c), before the default changed. The [earlier snapshot](../research/results/freeze.json) predates Run 5. With a local browser available, `npm run benchmark:r6` regenerates [the measurements](../research/results/r6.json) and eleven common-scale comparisons in `research/gallery`. The [Run 6 report](../research/RUN6.md) describes the paired protocol.
 
@@ -72,7 +78,7 @@ node tools/preferences.mjs votes.json --role human --candidate flush --control o
 node tools/preferences.mjs research/reviews/held/holdout_raven.json research/reviews/held/holdout_pine.json --role agent --candidate capviz --split held-out --out .tmp/agent-review.json
 ```
 
-The default comparison is Flush against Ordered frontier. The saved variant key `capviz` continues to mean Stable in preference logs, including archived votes. Use `--candidate flush --control capviz` when analysing Flush against Stable. The engine’s `algorithm: 'capviz'` is a separate setting that supports all three revisions.
+The default comparison is Flush against Ordered frontier. The saved variant key `capviz` continues to mean Stable in preference logs, including archived votes. Use `--candidate flush --control capviz` when analysing Flush against Stable. The engine’s `algorithm: 'capviz'` is a separate setting that supports all three revisions. For new Auto votes against the default use `node tools/preferences.mjs votes.json --candidate auto --control flush`. Identical images are skipped, so these votes describe changed drawings only.
 
 Pass multiple export paths to combine sessions. The default role is human. A repeated pair for the same reviewer and drawing pair is excluded after the first response and checked for agreement after undoing the side randomization. Ties and rejections remain in the denominator of `(wins − losses) / original judgments`. The report averages those net values equally across families. The exploratory interval resamples entire families 5,000 times with a fixed seed. Strength and timing are preserved in raw records and do not weight votes.
 

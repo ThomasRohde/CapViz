@@ -18,7 +18,9 @@ Use - to read the model from stdin. Output defaults to stdout.
   --algorithm capviz|balanced|ordered|matched   --frame 16:9|4:3|1:1|A4
   --width PX  --depth N  --config options.json  --previous previous-layout.json
   --budget N  --frontier N  --revision ID
-  CapViz revisions include flush (default), stable and adaptive. Auto is an offline experiment.
+  CapViz revisions include flush (default), stable, adaptive and auto (experimental).
+  --revision auto compares Flush and Adaptive Flush on fresh maps. Edits keep the prior choice.
+  Auto uses a separate search budget per candidate with the default capviz algorithm.
   --manual uses the September gallery coordinate sheet and fixed settings.
   validate --layout uses the settings saved in that layout.
 Benchmark accepts --fixture ID and comma-separated --algorithm and --frame lists.`
@@ -93,7 +95,7 @@ function main() {
       split: v.split,
       fixture: v.fixture,
       repeat: Number(v.repeat ?? 1),
-      algorithms: v.algorithm?.split(','),
+      algorithms: v.algorithm?.split(',') ?? (o.revision === 'auto' ? ['capviz'] : undefined),
       targets: v.frame?.split(','),
       options: o,
     })
@@ -122,13 +124,18 @@ function main() {
   if (cmd === 'validate')
     emit({
       ok: !violations.length,
+      auto: result?.auto,
       violations,
       metrics: analysis?.metrics,
       quality: result ? assess(result, analysis, violations) : undefined,
       diagnostics: result?.diagnostics,
     })
   else if (cmd === 'layout') emit(result)
-  else if (!violations.length) emit(renderSvg(result))
+  else if (!violations.length) {
+    emit(renderSvg(result))
+    if (result.auto && v.out)
+      console.error('Auto selected ' + result.auto.selected + '. ' + result.auto.reason)
+  }
   if (violations.length) {
     console.error(JSON.stringify(violations))
     process.exitCode = 1

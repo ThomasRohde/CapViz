@@ -282,6 +282,26 @@ details small {
 #report h3 {
   margin: 17px 0 12px;
 }
+.auto-choice {
+  margin-top: 14px;
+  padding: 11px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 5px 5px 0;
+  background: #ecf7f3;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.auto-choice strong {
+  color: #075d4a;
+}
+.auto-choice p {
+  margin: 5px 0 0;
+}
+.auto-choice small {
+  display: block;
+  margin: 9px 0 4px;
+  color: var(--mute);
+}
 #report dt {
   float: none;
   font-size: 12.5px;

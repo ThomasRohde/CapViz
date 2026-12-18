@@ -1,6 +1,6 @@
 # CapViz development record
 
-**Current default · Flush.** The library, CLI and workbench now use Flush for new maps. Stable is available for existing maps. Adaptive Flush remains an explicit choice and Auto remains an offline experiment. See [the decision](BLIND-REVIEW.md) and [current sample](../examples/integrate.mjs).
+**Current default · Flush.** The library, CLI and workbench offer [experimental Auto](../docs/api.md#experimental-auto) alongside the explicit revisions. See [the fresh-family study](auto-study/README.md) and [two-frame example](../examples/auto.mjs).
 
 **CapViz 0.1.0** completed five milestones and four visual refinement cycles. The evaluation used the `stable` revision. [Results and limitations](RESULTS.md) · [Integration](../docs/api.md) · [Run the workbench](../README.md#run-the-workbench)
 
@@ -91,3 +91,7 @@ The research preview classifies six visible shapes. The revised Auto rule gained
 ## Publication · Flush by default
 
 [Commit a1935d9](https://github.com/ThomasRohde/CapViz/tree/a1935d9ea4ac00415066d8b043409dc12624b67c) preserves the study before the change. The [publication snapshot](results/flush-default-freeze.json) tracks the new default. All 612 drawings reproduced their recorded SVG fingerprints. Workbench preference logs retain `capviz` for Stable and `flush` for Flush so that past judgments stay distinct.
+
+## Experimental Auto v1
+
+[Commit c7300737](https://github.com/ThomasRohde/CapViz/tree/c7300737cb961cc8306b233592d36e0cd1481de1) preserves the frozen study before engine integration. [Auto v1](../src/algorithms/auto.ts) reproduces the recorded results for all 288 settings. It compares eligible fresh candidates and keeps the selected revision during edits. The [current snapshot](results/auto-v1-freeze.json) and `npm run verify:auto` provide independent replay checks.

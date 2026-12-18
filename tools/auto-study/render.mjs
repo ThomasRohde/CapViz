@@ -2,8 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { frames, layout, renderSvg } from '../../dist/index.js'
 import { fingerprint } from '../../dist/experiments/hash.js'
-import { models } from './families.mjs'
-import { dir, readJson } from './lock.mjs'
+import { models, dir, readJson } from './archive.mjs'
 import { sheet } from '../plates.mjs'
 import { browser } from '../browser.mjs'
 
@@ -15,7 +14,7 @@ try {
   const output = dir + 'plates/'
   mkdirSync(output, { recursive: true })
   for (const c of cases) {
-    const m = models.find((m) => m.id === c.id)
+    const m = models.get(c.id)
     const row = records.find((r) => r.id === c.id && r.frame === c.frame)
     const primary = c.kind === 'switch'
     const entries = ['flush', 'adaptive'].map((revision, i) => {

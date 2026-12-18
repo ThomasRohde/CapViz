@@ -54,6 +54,7 @@ export function preference(
       geometryId: r.geometryId,
       drawingId: r.drawingId,
       options: r.map.options,
+      auto: r.map.auto,
       step: r.step,
       method: r.method,
       metrics: r.analysis.metrics,

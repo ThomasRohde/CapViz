@@ -192,7 +192,9 @@ All 576 underlying layouts repeated exactly, with zero validation failures, budg
 
 ## Reproduction
 
-Use Node.js 22 or newer and the repository’s Chromium setup. Run from the repository root with dependencies installed.
+Use Node.js 22 or newer and the repository’s Chromium setup. Run `npm run verify:auto` from the repository root to verify the shipped implementation, [archived inputs](inputs.jsonl), frozen predictions, SVGs and ballots. Run `node tools/auto-study/render.mjs` after building to regenerate the 43 labelled PNGs.
+
+For the original measurement and blinding protocol, use the [study checkout at c7300737](https://github.com/ThomasRohde/CapViz/tree/c7300737cb961cc8306b233592d36e0cd1481de1). Its source hashes intentionally describe the engine before Auto integration. In that checkout, with dependencies installed, run the following commands.
 
 ```sh
 npm run build

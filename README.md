@@ -2,7 +2,7 @@
 
 CapViz turns an ordered Business Capability Model into a map. It keeps leaf capabilities the same size, preserves business reading order, and can reuse a previous layout so readers can find familiar groups after an edit.
 
-**Flush is the default** in the TypeScript library, CLI and workbench. It lines up the bottoms of neighbouring groups and extends group rows to their parent’s edges. Leaves keep their size. The engine is deterministic and has no runtime dependencies.
+**Flush is the default** in the TypeScript library, CLI and workbench. It lines up the bottoms of neighbouring groups and extends group rows to their parent’s edges. Leaves keep their size. The engine is deterministic and has no runtime dependencies. Choose **Auto · Experimental** to let CapViz switch to Adaptive Flush when a wider row improves the map.
 
 ![CapViz with Flush selected. On the fibre connectivity map, Network design and Network build share a lower edge, as do Service operations and Customer accounts.](research/gallery/flush-workbench.png)
 
@@ -32,13 +32,30 @@ In the [blind visual study](research/BLIND-REVIEW.md), two panels of three AI re
 - **Stable** keeps each group close to its contents. Select it to reproduce maps made with the previous default.
 - **Adaptive Flush** can move groups to a new row when full alignment leaves large gaps. Choose **06 · Adaptive Flush** to try it.
 
-**Auto is experimental.** The [local results viewer](http://127.0.0.1:4186/research/gallery/review.html) shows its proposed choices alongside all three drawings for 39 models in four frames. On 13 new models, its six switches to Adaptive split evenly between gains and losses. Auto is available only in the research viewer and offline analysis.
+## Try experimental Auto
+
+[Compare Auto and Flush on a square map](http://127.0.0.1:4186/?model=telecom&frame=1:1&baseline=flush&compare=auto&inspect=report). Click pane B to inspect Auto’s decision. **Customer accounts** gets a row of its own, saving the equivalent of 4.37 leaf boxes across the map. [Change to widescreen](http://127.0.0.1:4186/?model=telecom&frame=16:9&baseline=auto&compare=flush&inspect=report) and Auto keeps Flush.
+
+![The workbench compares Flush with Auto. The inspector explains why Adaptive Flush moves Customer accounts to the bottom.](research/gallery/auto-workbench.png)
+
+Auto compares two fresh layouts. It switches only when a wider row reduces a group’s expansion, adds a domain row, saves at least one leaf area and preserves the fitted text band. An edit with `previous` keeps the prior Flush or Adaptive Flush choice. [Read the selection rule](docs/algorithm.md#experimental-auto).
+
+In a [blind review of 72 new synthetic families](research/auto-study/README.md), Auto changed 16 of 288 settings. Three AI reviewers preferred Auto in 12 of the 15 distinct changes. All three losses were unanimous. Flush remains the default.
+
+```sh
+node cli/capviz.mjs layout --fixture telecom --frame 1:1 --revision auto --out .tmp/auto.json
+node cli/capviz.mjs render --fixture telecom --frame 1:1 --revision auto --out .tmp/auto.svg
+```
+
+The layout JSON records `auto.selected`, `auto.reason` and the comparison measurements. Run `npm run examples` for a [two-frame example](examples/auto.mjs) that writes both maps as JSON and SVG.
+
+### Compare individual revisions
 
 [Compare Flush with Adaptive Flush locally](http://127.0.0.1:4186/?model=telecom&frame=1:1&baseline=flush&compare=adaptive&inspect=stretch) · [See the three-way study](research/RUN6.md) · [Browse the renders locally](http://127.0.0.1:4186/research/gallery/#r6)
 
 ![Stable, Flush and Adaptive Flush on square Fibre connectivity. Adaptive moves Customer accounts to its own row.](research/gallery/r6-telecom-1x1.png)
 
-Use `layout(model)` for Flush. To choose another revision, pass `{ revision: 'stable' }` or `{ revision: 'adaptive' }` as the second argument. The CLI accepts the same names with `--revision`.
+Use `layout(model)` for Flush. To choose another revision, pass `{ revision: 'auto' }`, `{ revision: 'stable' }` or `{ revision: 'adaptive' }` as the second argument. The CLI accepts the same names with `--revision`.
 
 ## What changes after an edit?
 
@@ -97,6 +114,10 @@ const map = layout(model, { frame: frames['16:9'] })
 const { violations } = evaluate(model, map)
 if (violations.length) throw new Error(violations[0].message)
 const svg = renderSvg(map)
+
+// Opt in for a fresh comparison. The selected drawing is already in the result.
+const automatic = layout(model, { revision: 'auto', frame: frames['1:1'] })
+console.log(automatic.auto?.selected, automatic.auto?.reason)
 ```
 
 Keep IDs stable and pass `previous: map` to the next layout call to reduce movement. The [API guide](docs/api.md) covers absolute and parent-relative coordinates, label fit, search budgets and fallback diagnostics.
@@ -107,12 +128,13 @@ Keep IDs stable and pass `previous: map` to the next layout call to reduce movem
 npm test
 npm run test:package
 npm run test:browser
+npm run verify:auto
 npm run verify:r6
 ```
 
-Before the first browser test, install Chromium with `npx playwright install chromium` or set `CAPVIZ_BROWSER` to a local Chrome or Edge executable. Run `npm run screenshots` to refresh both README screenshots from the live workbench during the browser checks.
+Before the first browser test, install Chromium with `npx playwright install chromium` or set `CAPVIZ_BROWSER` to a local Chrome or Edge executable. Run `npm run screenshots` to refresh the README and workbench guide images.
 
-`npm run verify:r6` checks the [published snapshot](research/results/flush-default-freeze.json) and replays all 612 fresh and edited drawings against the recorded fingerprints. The [earlier evaluation](research/RESULTS.md) covers the four algorithms with Stable as the CapViz revision. For a visual walkthrough, open the [development gallery](http://127.0.0.1:4186/research/gallery/) while the local server is running.
+`npm run verify:auto` verifies all 288 decisions, geometry measurements and rendered SVG fingerprints against the frozen study, then replays the ballots. `npm run verify:r6` checks the [current source snapshot](research/results/auto-v1-freeze.json) and replays all 612 historical drawings. The [earlier evaluation](research/RESULTS.md) covers the four algorithms with Stable as the CapViz revision. For a visual walkthrough, open the [development gallery](http://127.0.0.1:4186/research/gallery/) while the local server is running.
 
 - [Benchmark corpus and provenance](data/README.md)
 - [Metrics, experiment replay and preference calibration](docs/evaluation.md)
