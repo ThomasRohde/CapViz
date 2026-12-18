@@ -4,7 +4,13 @@ export interface Plan extends Frame {
   node: Branch
   rows: Plan[][]
   offsets?: number[]
+  /** Hugging size of a box that `justify` stretched. */
+  fit?: Frame
 }
+/** Revisions that include the cycle 4 update repairs. */
+export const repairing = (o: Settings) => o.revision === 'stable' || o.revision === 'flush'
+/** The flush revision stretches containers after the search. Leaves never change. */
+export const flush = (o: Settings) => o.revision === 'flush' && o.algorithm === 'capviz'
 export function shape(node: Branch, rows: Plan[][], o: Settings): Plan {
   if (!rows.length) return { node, rows, width: o.leafWidth, height: o.leafHeight }
   const pad = node.depth ? o.padding : 0

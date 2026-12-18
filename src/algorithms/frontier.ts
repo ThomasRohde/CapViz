@@ -1,6 +1,6 @@
 import type { Branch } from '../core/model.js'
 import type { Plan } from '../core/plan.js'
-import { attempt, chunk, compareKeys, frameArea, limit, shape } from '../core/plan.js'
+import { attempt, chunk, compareKeys, frameArea, limit, repairing, shape } from '../core/plan.js'
 import type { Frame, PlacedNode, SearchStats, Settings } from '../core/types.js'
 import { labelFor } from '../core/text.js'
 import { ordered, sample } from './ordered.js'
@@ -630,7 +630,7 @@ export function search(
         s.reasons.push('Compared repeated boundaries across root rows and changes of domain width')
       finals.sort((a, b) => compareKeys(key(a), key(b)))
       const prior = candidates.find((a) => a.prior)
-      if (prior && o.revision === 'stable') {
+      if (prior && repairing(o)) {
         const repaired = repairs(prior.plan, pools, ctx)
         const compact = finals[0]
         const pitch = o.leafHeight + o.gap

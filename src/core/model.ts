@@ -43,7 +43,9 @@ export function settings(input: Options = {}): Settings {
   if (!['balanced', 'ordered', 'matched', 'capviz'].includes(result.algorithm))
     throw new LayoutError('invalid-algorithm', 'Unknown algorithm')
   if (
-    !['initial', 'cohesion', 'guidesTrial', 'guides', 'hierarchy', 'stable'].includes(result.revision) ||
+    !['initial', 'cohesion', 'guidesTrial', 'guides', 'hierarchy', 'stable', 'flush'].includes(
+      result.revision,
+    ) ||
     typeof result.neighbourRetention !== 'boolean'
   )
     throw new LayoutError('invalid-option', 'Unknown search configuration')

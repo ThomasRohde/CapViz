@@ -35,6 +35,10 @@ The selector uses a hierarchy of tests. Scores at a later step cannot buy their 
 
 These cutoffs are engineering choices from four development cycles. They are not learned coefficients. The evaluator measures additional properties independently after materialization.
 
+## Flush rows (candidate)
+
+The `flush` revision uses the same search and selection. After selection it stretches container boxes so that the groups of a row share the row height and each row that holds a group spans its parent. Leaves, order, rows and the map size do not change. Extra height stays below the content of a box and leaf-only rows keep their centred position. A stretched node carries `fit`, the size that hugs its children. A budget fallback returns the balanced layout without this pass. See [run 5](../research/STATUS.md).
+
 ## Updates
 
 The earlier map provides stable IDs, row assignments and preferred child sizes. CapViz tries those breaks again and tests replacing one top-level child at a time for up to 24 siblings. For each position it samples at most seven choices from similar and diverse widths. Extra repairs may use 28% above the retained minimum frame area or one pitch of extra height under a width limit. Their label count must be equally good. Relative to the selected compact plan, they may add at most 1.5 pitches of worst outer mismatch, nine points of top-level area loss, one split and six percent of the map area in cumulative gaps across all levels. This last estimate includes gutters.

@@ -17,6 +17,7 @@ export const variants = {
   cohesion: '01 · Cohesion',
   guides: '02 · Shared columns',
   hierarchy: '03 · Hierarchy',
+  flush: '05 · Flush rows',
   control: 'No neighbour slots',
   manual: 'Hand composition',
 } as const
