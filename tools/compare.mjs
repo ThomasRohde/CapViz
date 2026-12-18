@@ -48,6 +48,8 @@ try {
         {
           ordered: 'Ordered frontier',
           stable: 'CapViz',
+          flush: 'Flush',
+          adaptive: 'Adaptive Flush',
           balanced: 'Balanced rows',
           matched: 'Matched rows',
         }[revision] ?? revision

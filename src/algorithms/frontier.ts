@@ -1,6 +1,6 @@
 import type { Branch } from '../core/model.js'
 import type { Plan } from '../core/plan.js'
-import { attempt, chunk, compareKeys, frameArea, limit, repairing, shape } from '../core/plan.js'
+import { adaptive, attempt, chunk, compareKeys, frameArea, limit, repairing, shape } from '../core/plan.js'
 import type { Frame, PlacedNode, SearchStats, Settings } from '../core/types.js'
 import { labelFor } from '../core/text.js'
 import { ordered, sample } from './ordered.js'
@@ -567,7 +567,7 @@ export function search(
         s.candidates += aligned.length
         for (const plan of aligned) candidates.push(describe(plan, ctx))
       }
-      const cost = (a: Alternative) => (o.maxWidth ? a.height : frameArea(a, o))
+      const cost = (a: Frame) => (o.maxWidth ? a.height : frameArea(a, o))
       const errors = Math.min(...candidates.map((x) => x.invalid))
       const valid = candidates.filter((x) => x.invalid === errors)
       const min = Math.min(...valid.map(cost))
@@ -629,9 +629,45 @@ export function search(
       if (useGuides)
         s.reasons.push('Compared repeated boundaries across root rows and changes of domain width')
       finals.sort((a, b) => compareKeys(key(a), key(b)))
+      // Try fitting a different domain shape into each retained band of
+      // the leading plan before adding empty space. The original contender
+      // stays first and the existing frame and label limits still apply.
+      if (adaptive(o) && !old.size && pools.some((xs) => xs.length > 1)) {
+        const head = finals[0]
+        const extra = repairs(head.plan, pools, ctx)
+        s.candidates += extra.length
+        s.retainedSizes = new Set([...candidates, ...extra].map(sizeKey)).size
+        for (const plan of extra) {
+          if (cost(plan) > cost(head)) continue
+          const a = describe(plan, ctx)
+          if (
+            a.invalid === errors &&
+            a.splits <= head.splits &&
+            a.voidArea <= head.voidArea + 0.045 * area(head) &&
+            a.worst <= head.worst + (o.leafHeight + o.gap) * 0.5
+          )
+            finals.push(a)
+        }
+        s.reasons.push(
+          'Admitted ' + (finals.length - s.finalists) + ' local shape substitutions under the frame limit',
+        )
+        s.finalists = finals.length
+      }
       const prior = candidates.find((a) => a.prior)
       if (prior && repairing(o)) {
         const repaired = repairs(prior.plan, pools, ctx)
+        // Appending a new group to the final band can displace an entire
+        // map. Also try wrapping the tail while retaining the other rows.
+        if (adaptive(o) && pools.length <= 24) {
+          const rows = prior.plan.rows,
+            last = rows.at(-1)!
+          if (last.some((c) => !old.has(c.node.id) && c.rows.length)) {
+            for (let i = last.length - 1; i > 0; i--) {
+              attempt(s, pools.length)
+              repaired.push(shape(n, [...rows.slice(0, -1), last.slice(0, i), last.slice(i)], o))
+            }
+          }
+        }
         const compact = finals[0]
         const pitch = o.leafHeight + o.gap
         const allowance = o.maxWidth ? min + pitch : min * 1.28
@@ -659,6 +695,9 @@ export function search(
             ' limit',
         )
       }
+      // Reserve all projection visits before centring shared subplans.
+      // A late budget failure must still return the untouched balanced plan.
+      if (adaptive(o)) attempt(s, branches.length * finals.length)
       if (o.revision !== 'initial') {
         s.reasons.push('Avoided unnecessary leaf row breaks and centred incomplete leaf bands')
         for (const { plan } of finals) centerBands(plan, o)
@@ -666,6 +705,7 @@ export function search(
       return finals.map((alt) => ({
         plan: top === root ? alt.plan : shape(root, [[alt.plan]], o),
         prior: alt.prior,
+        splits: alt.splits,
       }))
     }
     raw.set(n, candidates)

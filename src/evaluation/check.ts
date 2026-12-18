@@ -1,6 +1,7 @@
 import { hierarchy, settings } from '../core/model.js'
 import { labelFor } from '../core/text.js'
-import { flush } from '../core/plan.js'
+import { adaptive, flush } from '../core/plan.js'
+import { checkFit, spatialRows } from '../core/fit.js'
 import type { Bounds, Diagnostic, Input, Layout, PlacedNode } from '../core/types.js'
 export type Placement = Bounds & { id: string }
 export interface Constraints {
@@ -88,6 +89,7 @@ export function validate(input: Input, l: Layout, contract: Constraints = {}): D
         fail('label-bounds', 'Text metadata does not match the measured label', n.id)
     }
   }
+  if (actual.size === l.nodes.length) checkFit(l, fail)
   for (const src of branches) {
     if (src.depth && !actual.has(src.id)) fail('missing-node', 'Capability missing', src.id)
     if (!src.children.length) continue
@@ -110,27 +112,41 @@ export function validate(input: Input, l: Layout, contract: Constraints = {}): D
       last = Math.max(last, right(n))
       end = Math.max(end, bottom(n))
     }
-    if (flush(o) && !l.stats?.fallback && !contract.looseInsets) {
-      // Stretched containers: the first row starts at the title, the groups of a
-      // row share its height, and a row that holds a group spans the parent.
-      const rows = new Map<number, PlacedNode[]>()
-      for (const n of children) rows.set(n.y, [...(rows.get(n.y) ?? []), n])
-      let spans = first === p.y + top
-      for (const row of rows.values()) {
-        const groups = row.filter((n) => !n.leaf)
-        const height = Math.max(...row.map((n) => n.height))
-        if (!groups.length) continue
-        spans &&=
-          groups.every((n) => n.height === height) &&
-          Math.min(...row.map((n) => n.x)) === p.x + pad &&
-          Math.max(...row.map(right)) === right(p) - pad
-      }
-      if (!spans) fail('insets', 'Rows with groups must span the parent at one height', src.id || undefined)
-    } else if (
-      !contract.looseInsets &&
+    const stretch = (flush(o) || adaptive(o)) && !l.stats?.fallback && l.source !== 'manual'
+    // Neither justification nor a loose interior permits an inflated canvas.
+    if (
+      (!src.depth || (!stretch && !(contract.looseInsets && l.source === 'manual'))) &&
       (left !== p.x + pad || first !== p.y + top || last !== right(p) - pad || end !== bottom(p) - pad)
     )
       fail('insets', 'Parent bounds must hug the collective child bounds', src.id || undefined)
+    if (stretch) {
+      let y = p.y + top
+      for (const [start, row] of spatialRows(children)) {
+        let height = 0,
+          natural = 0,
+          x = row[0].x
+        let spans = start === y
+        for (const n of row) {
+          spans &&= n.x === x
+          x = right(n) + o.gap
+          height = Math.max(height, n.height)
+          natural = Math.max(natural, n.fit?.height ?? n.height)
+        }
+        const groups = row.filter((n) => !n.leaf)
+        if (flush(o) && groups.length)
+          spans &&=
+            groups.every((n) => n.height === height) &&
+            row[0].x === p.x + pad &&
+            x - o.gap === right(p) - pad
+        if (!spans || height !== natural)
+          fail(
+            'insets',
+            'Justified rows must preserve the natural row height, gaps and required edges',
+            src.id || undefined,
+          )
+        y += height + o.gap
+      }
+    }
     const scan = children.slice().sort((a, b) => a.y - b.y || a.x - b.x)
     let row = -1
     for (let i = 0; i < scan.length; i++) {

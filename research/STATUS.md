@@ -69,3 +69,19 @@ Candidate `flush`, available as `--revision flush` and as "05 · Flush rows" in 
 - No blind review and no human votes. The author of the change judged the images. The decision belongs to the owner. `stable` stays the default and its output is byte-identical. The [frozen 0.1.0 fingerprints](results/freeze.json) describe the sources before this run, so `npm run verify:freeze` reports the changed source files.
 
 [Plates 01 to 07](gallery/r5-01.png) · [Candidate benchmark](results/r5-dev.json) · [Text](results/r5-type.json) · [Randomized pairs](reviews/r5/manifest.json)
+
+## Run 6 · Adaptive Flush
+
+The `adaptive` candidate compares alternative arrangements before committing to bounded group expansion. The workbench now shows stretched groups and measures their area ratios and added dimensions. The checker and updater reconstruct natural sizes from spatial rows. Oversized canvases and corrupt `fit` metadata are rejected.
+
+All three revisions passed on 104 fresh cases and 48 transitions each. All 42,996 rendered text boxes fit. Adaptive reproduced 63 Flush drawings, reduced peak expansion on the other 41 and changed row assignments in 17 cases. Its largest observed group expansion was 1.44×, compared with 3.86× for Flush. Mean movement was 25.56 px versus 24.89 for Stable and 24.62 for Flush. The archived splits have both been seen. No new blind preference data was collected. Stable remains the default.
+
+[Report and renders](RUN6.md) · [Measurements](results/r6.json) · [Run 6 snapshot](results/r6-freeze.json) · [Open the gallery locally](http://127.0.0.1:4186/research/gallery/#r6)
+
+## Run 6 follow-up · Blind review and Auto preview
+
+Two independent three-agent panels compared 97 distinct sets of drawings across 39 models and four frames. Flush beat Stable in 97 by majority. Against Adaptive, Flush won 45, lost 15 and produced the same drawing in 37. The recommended new-map default is Flush. The library default is still Stable.
+
+The research preview classifies six visible shapes. The revised Auto rule gained eight cases without a loss on the development comparison, then gained three and lost three on 13 new models. The selector remains experimental. No human preference data was collected.
+
+[Methods and recommendation](BLIND-REVIEW.md) · [Local comparison viewer](http://127.0.0.1:4186/research/gallery/review.html) · [Catalog ballots](reviews/r6/) · [New-model ballots](reviews/r6-new/)

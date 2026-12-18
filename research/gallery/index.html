@@ -2,6 +2,7 @@
 <html lang="en">
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>CapViz · Development gallery</title>
+  <link rel="icon" type="image/svg+xml" href="/web/mark.svg" />
   <style>
     * {
       box-sizing: border-box;
@@ -165,7 +166,8 @@
     <nav aria-label="Development milestones">
       <a href="#m1">Foundations</a><a href="#m2">Search</a><a href="#c1">01 Cohesion</a
       ><a href="#c2">02 Guides</a><a href="#c3">03 Hierarchy</a><a href="#c4">04 Stability</a
-      ><a href="#m4">Evaluation</a><a href="#m5">Final product</a><a href="/">Open workbench ↗</a>
+      ><a href="#m4">Evaluation</a><a href="#m5">Workbench</a><a href="#r6">06 Adaptive Flush</a
+      ><a href="/">Open workbench ↗</a>
     </nav>
     <article id="m1">
       <small>M1 · Balanced rows</small>
@@ -719,6 +721,67 @@
         <a href="final-airline.svg">Airline operations</a> ·
         <a href="final-languages.svg">Multilingual services</a> ·
         <a href="final-deep-and-mixed.svg">Deep hierarchy</a>
+      </p>
+    </article>
+    <article id="r6">
+      <small>Run 6 · Adaptive Flush</small>
+      <h2>When is a straight edge worth the extra space?</h2>
+      <p>
+        Each image shows Stable, Flush and Adaptive Flush from left to right at a common scale. Open the
+        comparison to see which groups expanded and how much height each gained.
+      </p>
+      <p><a href="review.html">Explore all 39 models and the blind panel results</a></p>
+      <h3>Recomposing rows</h3>
+      <a href="r6-grid-4x3.png"
+        ><img
+          loading="lazy"
+          src="r6-grid-4x3.png"
+          alt="Energy networks at 4:3. Adaptive Flush moves Generation into a separate row."
+      /></a>
+      <p>
+        <a href="/?model=grid&amp;frame=4:3&amp;baseline=flush&amp;compare=adaptive&amp;inspect=stretch"
+          >Inspect Energy networks</a
+        >
+        · <a href="r6-care-1x1.png">Health services</a> · <a href="r6-factory-1x1.png">Factory</a>
+      </p>
+      <h3>One model in two frames</h3>
+      <a href="r6-telecom-1x1.png"
+        ><img
+          loading="lazy"
+          src="r6-telecom-1x1.png"
+          alt="Square Fibre connectivity. Customer accounts moves to a single row."
+      /></a>
+      <p>
+        <a href="/?model=telecom&amp;frame=1:1&amp;baseline=flush&amp;compare=adaptive&amp;inspect=stretch"
+          >Inspect the square map</a
+        >
+        · <a href="r6-telecom-16x9.png">Wide map</a> ·
+        <a href="/?model=telecom&amp;compare=adaptive">Compare wide Adaptive with Stable</a>
+      </p>
+      <h3>Limits of alignment</h3>
+      <a href="r6-retail-bank-reference-16x9.png"
+        ><img
+          loading="lazy"
+          src="r6-retail-bank-reference-16x9.png"
+          alt="Retail bank. Adaptive Flush retains smaller steps between eight regular columns."
+      /></a>
+      <p>
+        <a href="r6-mixed-shape-pressure-16x9.png">Mixed leaves and groups</a> ·
+        <a href="r6-airline-16x9.png">Airline operations</a> ·
+        <a href="r6-enterprise-1700-16x9.png">1,700 leaves</a>
+      </p>
+      <h3>Adding a research domain</h3>
+      <p>
+        The upper row shows the fourth edit. The lower row adds Research partnerships. Existing nodes stay
+        in place on A4 with Adaptive Flush. In the square frame they move farther than in either control.
+      </p>
+      <p>
+        <a href="r6-care-A4-edit.png">A4 replay</a> · <a href="r6-care-1x1-edit.png">Square replay</a> ·
+        <a
+          href="/?model=care&amp;step=5&amp;frame=1:1&amp;baseline=flush&amp;compare=adaptive&amp;inspect=movement"
+          >Inspect the movement</a
+        >
+        · <a href="/research/results/r6.json">Measurements (JSON)</a>
       </p>
     </article>
     <footer><a href="/">Open CapViz ↗</a> · <a href="#m1">Back to the first render</a></footer>

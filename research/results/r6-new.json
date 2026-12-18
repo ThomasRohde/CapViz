@@ -1,0 +1,1523 @@
+{
+  "revisions": [
+    "stable",
+    "flush",
+    "adaptive"
+  ],
+  "fresh": [
+    {
+      "id": "book-club",
+      "frame": "16:9",
+      "stable": {
+        "svg": "5d6d7420a64c4d96",
+        "boxes": 12,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 37.05882352941176,
+        "empty": 0.062411347517730496
+      },
+      "flush": {
+        "svg": "5d6d7420a64c4d96",
+        "boxes": 12,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 37.05882352941176,
+        "empty": 0.062411347517730496
+      },
+      "adaptive": {
+        "svg": "5d6d7420a64c4d96",
+        "boxes": 12,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 37.05882352941176,
+        "empty": 0.062411347517730496
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "book-club",
+      "frame": "4:3",
+      "stable": {
+        "svg": "e23a0eaf05b2102d",
+        "boxes": 12,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 29.78723404255319,
+        "empty": 0.21510707154169248
+      },
+      "flush": {
+        "svg": "e23a0eaf05b2102d",
+        "boxes": 12,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 29.78723404255319,
+        "empty": 0.21510707154169248
+      },
+      "adaptive": {
+        "svg": "e23a0eaf05b2102d",
+        "boxes": 12,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 29.78723404255319,
+        "empty": 0.21510707154169248
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "book-club",
+      "frame": "1:1",
+      "stable": {
+        "svg": "df72e9a96a17b063",
+        "boxes": 12,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 28.92561983471074,
+        "empty": 0.06507177033492823
+      },
+      "flush": {
+        "svg": "df72e9a96a17b063",
+        "boxes": 12,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 28.92561983471074,
+        "empty": 0.06507177033492823
+      },
+      "adaptive": {
+        "svg": "df72e9a96a17b063",
+        "boxes": 12,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 28.92561983471074,
+        "empty": 0.06507177033492823
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "book-club",
+      "frame": "A4",
+      "stable": {
+        "svg": "5d6d7420a64c4d96",
+        "boxes": 12,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 34.75177304964539,
+        "empty": 0.062411347517730496
+      },
+      "flush": {
+        "svg": "5d6d7420a64c4d96",
+        "boxes": 12,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 34.75177304964539,
+        "empty": 0.062411347517730496
+      },
+      "adaptive": {
+        "svg": "5d6d7420a64c4d96",
+        "boxes": 12,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 34.75177304964539,
+        "empty": 0.062411347517730496
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "theatre",
+      "frame": "16:9",
+      "stable": {
+        "svg": "35ddbc2dc7ff7bd9",
+        "boxes": 29,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 23.045267489711936,
+        "empty": 0.1494795449043815
+      },
+      "flush": {
+        "svg": "1055ccba0139f82c",
+        "boxes": 29,
+        "maxAreaRatio": 1.3673469387755102,
+        "maxAddedHeight": 72,
+        "displayType": 23.045267489711936,
+        "empty": 0.14288307915758897
+      },
+      "adaptive": {
+        "svg": "1055ccba0139f82c",
+        "boxes": 29,
+        "maxAreaRatio": 1.3673469387755102,
+        "maxAddedHeight": 72,
+        "displayType": 23.045267489711936,
+        "empty": 0.14288307915758897
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "theatre",
+      "frame": "4:3",
+      "stable": {
+        "svg": "43f89e7fcb4b7633",
+        "boxes": 29,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 18.313953488372093,
+        "empty": 0.2011273757525676
+      },
+      "flush": {
+        "svg": "44af3370a53bbc60",
+        "boxes": 29,
+        "maxAreaRatio": 1.3020424194815396,
+        "maxAddedHeight": 72,
+        "displayType": 18.313953488372093,
+        "empty": 0.18634163617046393
+      },
+      "adaptive": {
+        "svg": "44af3370a53bbc60",
+        "boxes": 29,
+        "maxAreaRatio": 1.3020424194815396,
+        "maxAddedHeight": 72,
+        "displayType": 18.313953488372093,
+        "empty": 0.18634163617046393
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "theatre",
+      "frame": "1:1",
+      "stable": {
+        "svg": "d0b16445c93060a1",
+        "boxes": 29,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 17.766497461928935,
+        "empty": 0.29230563718942026
+      },
+      "flush": {
+        "svg": "777676316588895f",
+        "boxes": 29,
+        "maxAreaRatio": 1.6422600619195047,
+        "maxAddedHeight": 72,
+        "displayType": 17.766497461928935,
+        "empty": 0.2564253272775848
+      },
+      "adaptive": {
+        "svg": "fd1a487578d6fb61",
+        "boxes": 29,
+        "maxAreaRatio": 1.3673469387755102,
+        "maxAddedHeight": 72,
+        "displayType": 18.229166666666664,
+        "empty": 0.17452094474153299
+      },
+      "rowChanges": 13
+    },
+    {
+      "id": "theatre",
+      "frame": "A4",
+      "stable": {
+        "svg": "35ddbc2dc7ff7bd9",
+        "boxes": 29,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 20.164609053497944,
+        "empty": 0.1494795449043815
+      },
+      "flush": {
+        "svg": "1055ccba0139f82c",
+        "boxes": 29,
+        "maxAreaRatio": 1.3673469387755102,
+        "maxAddedHeight": 72,
+        "displayType": 20.164609053497944,
+        "empty": 0.14288307915758897
+      },
+      "adaptive": {
+        "svg": "1055ccba0139f82c",
+        "boxes": 29,
+        "maxAreaRatio": 1.3673469387755102,
+        "maxAddedHeight": 72,
+        "displayType": 20.164609053497944,
+        "empty": 0.14288307915758897
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "ferry",
+      "frame": "16:9",
+      "stable": {
+        "svg": "536ca27f55199e4b",
+        "boxes": 38,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 18.63905325443787,
+        "empty": 0.09458624039565486
+      },
+      "flush": {
+        "svg": "63866443089bf853",
+        "boxes": 38,
+        "maxAreaRatio": 1.2686567164179106,
+        "maxAddedHeight": 72,
+        "displayType": 18.63905325443787,
+        "empty": 0.07489181312373046
+      },
+      "adaptive": {
+        "svg": "63866443089bf853",
+        "boxes": 38,
+        "maxAreaRatio": 1.2686567164179106,
+        "maxAddedHeight": 72,
+        "displayType": 18.63905325443787,
+        "empty": 0.07489181312373046
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "ferry",
+      "frame": "4:3",
+      "stable": {
+        "svg": "7156b82b25fa921f",
+        "boxes": 38,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 16.27906976744186,
+        "empty": 0.07614887147201164
+      },
+      "flush": {
+        "svg": "46fb36245004ab6c",
+        "boxes": 38,
+        "maxAreaRatio": 1.116504854368932,
+        "maxAddedHeight": 48,
+        "displayType": 16.27906976744186,
+        "empty": 0.06715491027452995
+      },
+      "adaptive": {
+        "svg": "46fb36245004ab6c",
+        "boxes": 38,
+        "maxAreaRatio": 1.116504854368932,
+        "maxAddedHeight": 48,
+        "displayType": 16.27906976744186,
+        "empty": 0.06715491027452995
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "ferry",
+      "frame": "1:1",
+      "stable": {
+        "svg": "bceebd20c406e4cc",
+        "boxes": 38,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 15.69506726457399,
+        "empty": 0.11126152804805821
+      },
+      "flush": {
+        "svg": "2493d601b00e0e6d",
+        "boxes": 38,
+        "maxAreaRatio": 1.2686567164179106,
+        "maxAddedHeight": 72,
+        "displayType": 15.69506726457399,
+        "empty": 0.09141001776800067
+      },
+      "adaptive": {
+        "svg": "2493d601b00e0e6d",
+        "boxes": 38,
+        "maxAreaRatio": 1.2686567164179106,
+        "maxAddedHeight": 72,
+        "displayType": 15.69506726457399,
+        "empty": 0.09141001776800067
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "ferry",
+      "frame": "A4",
+      "stable": {
+        "svg": "7156b82b25fa921f",
+        "boxes": 38,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 18.992248062015502,
+        "empty": 0.07614887147201164
+      },
+      "flush": {
+        "svg": "46fb36245004ab6c",
+        "boxes": 38,
+        "maxAreaRatio": 1.116504854368932,
+        "maxAddedHeight": 48,
+        "displayType": 18.992248062015502,
+        "empty": 0.06715491027452995
+      },
+      "adaptive": {
+        "svg": "46fb36245004ab6c",
+        "boxes": 38,
+        "maxAreaRatio": 1.116504854368932,
+        "maxAddedHeight": 48,
+        "displayType": 18.992248062015502,
+        "empty": 0.06715491027452995
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "bakery",
+      "frame": "16:9",
+      "stable": {
+        "svg": "5487696065217cfc",
+        "boxes": 29,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 20.86092715231788,
+        "empty": 0.244221657984975
+      },
+      "flush": {
+        "svg": "f354f3247d53a868",
+        "boxes": 29,
+        "maxAreaRatio": 1.7448979591836735,
+        "maxAddedHeight": 132,
+        "displayType": 20.86092715231788,
+        "empty": 0.18930450488181558
+      },
+      "adaptive": {
+        "svg": "68937fafd76e2f35",
+        "boxes": 29,
+        "maxAreaRatio": 1.2686567164179106,
+        "maxAddedHeight": 72,
+        "displayType": 20.86092715231788,
+        "empty": 0.22254796743711228
+      },
+      "rowChanges": 1
+    },
+    {
+      "id": "bakery",
+      "frame": "4:3",
+      "stable": {
+        "svg": "e5aa22c46f7c0772",
+        "boxes": 29,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 18.63905325443787,
+        "empty": 0.20772946859903382
+      },
+      "flush": {
+        "svg": "8938c311fd710439",
+        "boxes": 29,
+        "maxAreaRatio": 1.7611940298507462,
+        "maxAddedHeight": 204,
+        "displayType": 18.63905325443787,
+        "empty": 0.16104965268844867
+      },
+      "adaptive": {
+        "svg": "5165bba3d2669ed1",
+        "boxes": 29,
+        "maxAreaRatio": 1.2117647058823529,
+        "maxAddedHeight": 72,
+        "displayType": 18.63905325443787,
+        "empty": 0.17105451219163595
+      },
+      "rowChanges": 1
+    },
+    {
+      "id": "bakery",
+      "frame": "1:1",
+      "stable": {
+        "svg": "e5aa22c46f7c0772",
+        "boxes": 29,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 16.908212560386474,
+        "empty": 0.20772946859903382
+      },
+      "flush": {
+        "svg": "8938c311fd710439",
+        "boxes": 29,
+        "maxAreaRatio": 1.7611940298507462,
+        "maxAddedHeight": 204,
+        "displayType": 16.908212560386474,
+        "empty": 0.16104965268844867
+      },
+      "adaptive": {
+        "svg": "1b2323971908dbc3",
+        "boxes": 29,
+        "maxAreaRatio": 1.2117647058823529,
+        "maxAddedHeight": 72,
+        "displayType": 17.326732673267326,
+        "empty": 0.06054836252856055
+      },
+      "rowChanges": 5
+    },
+    {
+      "id": "bakery",
+      "frame": "A4",
+      "stable": {
+        "svg": "e5aa22c46f7c0772",
+        "boxes": 29,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 20.502958579881657,
+        "empty": 0.20772946859903382
+      },
+      "flush": {
+        "svg": "8938c311fd710439",
+        "boxes": 29,
+        "maxAreaRatio": 1.7611940298507462,
+        "maxAddedHeight": 204,
+        "displayType": 20.502958579881657,
+        "empty": 0.16104965268844867
+      },
+      "adaptive": {
+        "svg": "5165bba3d2669ed1",
+        "boxes": 29,
+        "maxAreaRatio": 1.2117647058823529,
+        "maxAddedHeight": 72,
+        "displayType": 20.502958579881657,
+        "empty": 0.17105451219163595
+      },
+      "rowChanges": 1
+    },
+    {
+      "id": "wildlife-rescue",
+      "frame": "16:9",
+      "stable": {
+        "svg": "1e01ff87119cba95",
+        "boxes": 27,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 21.283783783783782,
+        "empty": 0.2345223130106851
+      },
+      "flush": {
+        "svg": "88ac98289b3e0886",
+        "boxes": 27,
+        "maxAreaRatio": 1.492537313432836,
+        "maxAddedHeight": 132,
+        "displayType": 21.283783783783782,
+        "empty": 0.21548292478525036
+      },
+      "adaptive": {
+        "svg": "0b1793628d6e22f0",
+        "boxes": 27,
+        "maxAreaRatio": 1.2686567164179106,
+        "maxAddedHeight": 72,
+        "displayType": 21.283783783783782,
+        "empty": 0.22051120888330192
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "wildlife-rescue",
+      "frame": "4:3",
+      "stable": {
+        "svg": "3176cf397b97b6c1",
+        "boxes": 27,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 17.647058823529413,
+        "empty": 0.2054773716715602
+      },
+      "flush": {
+        "svg": "7c9170937ac158c3",
+        "boxes": 27,
+        "maxAreaRatio": 1.5904403866809882,
+        "maxAddedHeight": 72,
+        "displayType": 17.647058823529413,
+        "empty": 0.15151361749519085
+      },
+      "adaptive": {
+        "svg": "1c53d766ad223434",
+        "boxes": 27,
+        "maxAreaRatio": 1.3673469387755102,
+        "maxAddedHeight": 72,
+        "displayType": 17.647058823529413,
+        "empty": 0.19874455806418953
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "wildlife-rescue",
+      "frame": "1:1",
+      "stable": {
+        "svg": "55c408fe94665e34",
+        "boxes": 27,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 17.587939698492463,
+        "empty": 0.23615473199329984
+      },
+      "flush": {
+        "svg": "aae28f1c93451fd2",
+        "boxes": 27,
+        "maxAreaRatio": 1.5405117270788913,
+        "maxAddedHeight": 72,
+        "displayType": 17.587939698492463,
+        "empty": 0.19996466708542712
+      },
+      "adaptive": {
+        "svg": "d31f699eb6b32d00",
+        "boxes": 27,
+        "maxAreaRatio": 1.1411764705882352,
+        "maxAddedHeight": 48,
+        "displayType": 17.326732673267326,
+        "empty": 0.15894625176803395
+      },
+      "rowChanges": 12
+    },
+    {
+      "id": "wildlife-rescue",
+      "frame": "A4",
+      "stable": {
+        "svg": "3176cf397b97b6c1",
+        "boxes": 27,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 20.58823529411765,
+        "empty": 0.2054773716715602
+      },
+      "flush": {
+        "svg": "7c9170937ac158c3",
+        "boxes": 27,
+        "maxAreaRatio": 1.5904403866809882,
+        "maxAddedHeight": 72,
+        "displayType": 20.58823529411765,
+        "empty": 0.15151361749519085
+      },
+      "adaptive": {
+        "svg": "1c53d766ad223434",
+        "boxes": 27,
+        "maxAreaRatio": 1.3673469387755102,
+        "maxAddedHeight": 72,
+        "displayType": 20.58823529411765,
+        "empty": 0.19874455806418953
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "tool-library",
+      "frame": "16:9",
+      "stable": {
+        "svg": "b6341c5a496cd1c6",
+        "boxes": 28,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 22.58064516129032,
+        "empty": 0.12470351043643264
+      },
+      "flush": {
+        "svg": "8877e713271538f1",
+        "boxes": 28,
+        "maxAreaRatio": 1.3673469387755102,
+        "maxAddedHeight": 72,
+        "displayType": 22.58064516129032,
+        "empty": 0.10946394686907021
+      },
+      "adaptive": {
+        "svg": "8877e713271538f1",
+        "boxes": 28,
+        "maxAreaRatio": 1.3673469387755102,
+        "maxAddedHeight": 72,
+        "displayType": 22.58064516129032,
+        "empty": 0.10946394686907021
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "tool-library",
+      "frame": "4:3",
+      "stable": {
+        "svg": "1ca5301e8ea944ee",
+        "boxes": 28,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 20.454545454545457,
+        "empty": 0.11138613861386139
+      },
+      "flush": {
+        "svg": "e51627b9162c3c09",
+        "boxes": 28,
+        "maxAreaRatio": 1.439312567132116,
+        "maxAddedHeight": 72,
+        "displayType": 20.454545454545457,
+        "empty": 0.09373794522309374
+      },
+      "adaptive": {
+        "svg": "e51627b9162c3c09",
+        "boxes": 28,
+        "maxAreaRatio": 1.439312567132116,
+        "maxAddedHeight": 72,
+        "displayType": 20.454545454545457,
+        "empty": 0.09373794522309374
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "tool-library",
+      "frame": "1:1",
+      "stable": {
+        "svg": "feed9c1efce7c2aa",
+        "boxes": 28,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 17.766497461928935,
+        "empty": 0.09996330499663629
+      },
+      "flush": {
+        "svg": "b91a960003b39f88",
+        "boxes": 28,
+        "maxAreaRatio": 1.4033297529538131,
+        "maxAddedHeight": 72,
+        "displayType": 17.766497461928935,
+        "empty": 0.0870894746498685
+      },
+      "adaptive": {
+        "svg": "b91a960003b39f88",
+        "boxes": 28,
+        "maxAreaRatio": 1.4033297529538131,
+        "maxAddedHeight": 72,
+        "displayType": 17.766497461928935,
+        "empty": 0.0870894746498685
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "tool-library",
+      "frame": "A4",
+      "stable": {
+        "svg": "1ca5301e8ea944ee",
+        "boxes": 28,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 22.5,
+        "empty": 0.11138613861386139
+      },
+      "flush": {
+        "svg": "e51627b9162c3c09",
+        "boxes": 28,
+        "maxAreaRatio": 1.439312567132116,
+        "maxAddedHeight": 72,
+        "displayType": 22.5,
+        "empty": 0.09373794522309374
+      },
+      "adaptive": {
+        "svg": "e51627b9162c3c09",
+        "boxes": 28,
+        "maxAreaRatio": 1.439312567132116,
+        "maxAddedHeight": 72,
+        "displayType": 22.5,
+        "empty": 0.09373794522309374
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "campground",
+      "frame": "16:9",
+      "stable": {
+        "svg": "ca549e490b6899e1",
+        "boxes": 35,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 18.122977346278315,
+        "empty": 0.11326860841423948
+      },
+      "flush": {
+        "svg": "b0adac98c76ff150",
+        "boxes": 35,
+        "maxAreaRatio": 1.423529411764706,
+        "maxAddedHeight": 144,
+        "displayType": 18.122977346278315,
+        "empty": 0.10134684941937941
+      },
+      "adaptive": {
+        "svg": "743c5dd7cfdffbc1",
+        "boxes": 35,
+        "maxAreaRatio": 1.378693268352117,
+        "maxAddedHeight": 72,
+        "displayType": 19.718309859154928,
+        "empty": 0.06212107079563473
+      },
+      "rowChanges": 15
+    },
+    {
+      "id": "campground",
+      "frame": "4:3",
+      "stable": {
+        "svg": "b46917c94786ba6d",
+        "boxes": 35,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 16.844919786096256,
+        "empty": 0.09153970335990314
+      },
+      "flush": {
+        "svg": "6edfe49c74d983ec",
+        "boxes": 35,
+        "maxAreaRatio": 1.2686567164179106,
+        "maxAddedHeight": 72,
+        "displayType": 16.844919786096256,
+        "empty": 0.07693471899909192
+      },
+      "adaptive": {
+        "svg": "6edfe49c74d983ec",
+        "boxes": 35,
+        "maxAreaRatio": 1.2686567164179106,
+        "maxAddedHeight": 72,
+        "displayType": 16.844919786096256,
+        "empty": 0.07693471899909192
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "campground",
+      "frame": "1:1",
+      "stable": {
+        "svg": "b46917c94786ba6d",
+        "boxes": 35,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 16.50943396226415,
+        "empty": 0.09153970335990314
+      },
+      "flush": {
+        "svg": "6edfe49c74d983ec",
+        "boxes": 35,
+        "maxAreaRatio": 1.2686567164179106,
+        "maxAddedHeight": 72,
+        "displayType": 16.50943396226415,
+        "empty": 0.07693471899909192
+      },
+      "adaptive": {
+        "svg": "6edfe49c74d983ec",
+        "boxes": 35,
+        "maxAreaRatio": 1.2686567164179106,
+        "maxAddedHeight": 72,
+        "displayType": 16.50943396226415,
+        "empty": 0.07693471899909192
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "campground",
+      "frame": "A4",
+      "stable": {
+        "svg": "b46917c94786ba6d",
+        "boxes": 35,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 18.52941176470588,
+        "empty": 0.09153970335990314
+      },
+      "flush": {
+        "svg": "6edfe49c74d983ec",
+        "boxes": 35,
+        "maxAreaRatio": 1.2686567164179106,
+        "maxAddedHeight": 72,
+        "displayType": 18.52941176470588,
+        "empty": 0.07693471899909192
+      },
+      "adaptive": {
+        "svg": "6edfe49c74d983ec",
+        "boxes": 35,
+        "maxAreaRatio": 1.2686567164179106,
+        "maxAddedHeight": 72,
+        "displayType": 18.52941176470588,
+        "empty": 0.07693471899909192
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "orchard",
+      "frame": "16:9",
+      "stable": {
+        "svg": "5858cc42389b6918",
+        "boxes": 36,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 19.377162629757784,
+        "empty": 0.11077158135981666
+      },
+      "flush": {
+        "svg": "5842274862b739d8",
+        "boxes": 36,
+        "maxAreaRatio": 1.2157894736842105,
+        "maxAddedHeight": 24,
+        "displayType": 19.377162629757784,
+        "empty": 0.08881948501325664
+      },
+      "adaptive": {
+        "svg": "5842274862b739d8",
+        "boxes": 36,
+        "maxAreaRatio": 1.2157894736842105,
+        "maxAddedHeight": 24,
+        "displayType": 19.377162629757784,
+        "empty": 0.08881948501325664
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "orchard",
+      "frame": "4:3",
+      "stable": {
+        "svg": "aa5dbf164866a5ea",
+        "boxes": 36,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 16.935483870967744,
+        "empty": 0.17809870266479663
+      },
+      "flush": {
+        "svg": "060a4972cdf11042",
+        "boxes": 36,
+        "maxAreaRatio": 1.730112453144523,
+        "maxAddedHeight": 72,
+        "displayType": 16.935483870967744,
+        "empty": 0.14906206171107994
+      },
+      "adaptive": {
+        "svg": "0ac750535aa5dd37",
+        "boxes": 36,
+        "maxAreaRatio": 1.4371095376926282,
+        "maxAddedHeight": 72,
+        "displayType": 16.844919786096256,
+        "empty": 0.10692603787232943
+      },
+      "rowChanges": 10
+    },
+    {
+      "id": "orchard",
+      "frame": "1:1",
+      "stable": {
+        "svg": "ed9859a4cfea50c6",
+        "boxes": 36,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 17.326732673267326,
+        "empty": 0.1442750710714636
+      },
+      "flush": {
+        "svg": "8654af3053b06872",
+        "boxes": 36,
+        "maxAreaRatio": 1.5368421052631578,
+        "maxAddedHeight": 120,
+        "displayType": 17.326732673267326,
+        "empty": 0.10992182139005979
+      },
+      "adaptive": {
+        "svg": "05c12f5539260acf",
+        "boxes": 36,
+        "maxAreaRatio": 1.4022282382340692,
+        "maxAddedHeight": 72,
+        "displayType": 17.326732673267326,
+        "empty": 0.11541147926673856
+      },
+      "rowChanges": 1
+    },
+    {
+      "id": "orchard",
+      "frame": "A4",
+      "stable": {
+        "svg": "aa5dbf164866a5ea",
+        "boxes": 36,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 18.831521739130434,
+        "empty": 0.17809870266479663
+      },
+      "flush": {
+        "svg": "060a4972cdf11042",
+        "boxes": 36,
+        "maxAreaRatio": 1.730112453144523,
+        "maxAddedHeight": 72,
+        "displayType": 18.831521739130434,
+        "empty": 0.14906206171107994
+      },
+      "adaptive": {
+        "svg": "406ecbc38d947721",
+        "boxes": 36,
+        "maxAreaRatio": 1.3961331901181526,
+        "maxAddedHeight": 72,
+        "displayType": 18.831521739130434,
+        "empty": 0.14982906732117812
+      },
+      "rowChanges": 2
+    },
+    {
+      "id": "radio",
+      "frame": "16:9",
+      "stable": {
+        "svg": "81c6acbad7e9420c",
+        "boxes": 26,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 19.718309859154928,
+        "empty": 0.21386086791016368
+      },
+      "flush": {
+        "svg": "4e1fcce81633f07e",
+        "boxes": 26,
+        "maxAreaRatio": 1.173758865248227,
+        "maxAddedHeight": 0,
+        "displayType": 19.718309859154928,
+        "empty": 0.19687381043014845
+      },
+      "adaptive": {
+        "svg": "bfa3c04b48920c73",
+        "boxes": 26,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 19.718309859154928,
+        "empty": 0.17229237493929092
+      },
+      "rowChanges": 4
+    },
+    {
+      "id": "radio",
+      "frame": "4:3",
+      "stable": {
+        "svg": "38bb3f050dbf428d",
+        "boxes": 26,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 17.119565217391305,
+        "empty": 0.3104219948849105
+      },
+      "flush": {
+        "svg": "576ed641cbda3c3d",
+        "boxes": 26,
+        "maxAreaRatio": 1.326241134751773,
+        "maxAddedHeight": 0,
+        "displayType": 17.119565217391305,
+        "empty": 0.27614632809645595
+      },
+      "adaptive": {
+        "svg": "18925a5381bf16f9",
+        "boxes": 26,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 17.647058823529413,
+        "empty": 0.14930143836675774
+      },
+      "rowChanges": 7
+    },
+    {
+      "id": "radio",
+      "frame": "1:1",
+      "stable": {
+        "svg": "d258bfd8b0d5a52e",
+        "boxes": 26,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 17.766497461928935,
+        "empty": 0.20508717722357095
+      },
+      "flush": {
+        "svg": "d04cd92abc4ea478",
+        "boxes": 26,
+        "maxAreaRatio": 1.0354609929078014,
+        "maxAddedHeight": 0,
+        "displayType": 17.766497461928935,
+        "empty": 0.1997627455307879
+      },
+      "adaptive": {
+        "svg": "d04cd92abc4ea478",
+        "boxes": 26,
+        "maxAreaRatio": 1.0354609929078014,
+        "maxAddedHeight": 0,
+        "displayType": 17.766497461928935,
+        "empty": 0.1997627455307879
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "radio",
+      "frame": "A4",
+      "stable": {
+        "svg": "6d10f5cca3f2cece",
+        "boxes": 26,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 20.164609053497944,
+        "empty": 0.2557885864445436
+      },
+      "flush": {
+        "svg": "43fcda64005e28aa",
+        "boxes": 26,
+        "maxAreaRatio": 1.3673469387755102,
+        "maxAddedHeight": 72,
+        "displayType": 20.164609053497944,
+        "empty": 0.24604591204323467
+      },
+      "adaptive": {
+        "svg": "43fcda64005e28aa",
+        "boxes": 26,
+        "maxAreaRatio": 1.3673469387755102,
+        "maxAddedHeight": 72,
+        "displayType": 20.164609053497944,
+        "empty": 0.24604591204323467
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "repair-shop",
+      "frame": "16:9",
+      "stable": {
+        "svg": "247e92dfb21ad01f",
+        "boxes": 31,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 20.86092715231788,
+        "empty": 0.18247258068738056
+      },
+      "flush": {
+        "svg": "72088d7f24d20d21",
+        "boxes": 31,
+        "maxAreaRatio": 1.6734693877551021,
+        "maxAddedHeight": 132,
+        "displayType": 20.86092715231788,
+        "empty": 0.16663612805277073
+      },
+      "adaptive": {
+        "svg": "013995dad6a380d4",
+        "boxes": 31,
+        "maxAreaRatio": 1.425531914893617,
+        "maxAddedHeight": 72,
+        "displayType": 20.86092715231788,
+        "empty": 0.17297070910661466
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "repair-shop",
+      "frame": "4:3",
+      "stable": {
+        "svg": "247e92dfb21ad01f",
+        "boxes": 31,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 16.600790513833992,
+        "empty": 0.18247258068738056
+      },
+      "flush": {
+        "svg": "72088d7f24d20d21",
+        "boxes": 31,
+        "maxAreaRatio": 1.6734693877551021,
+        "maxAddedHeight": 132,
+        "displayType": 16.600790513833992,
+        "empty": 0.16663612805277073
+      },
+      "adaptive": {
+        "svg": "3322cd36c6ea7b48",
+        "boxes": 31,
+        "maxAreaRatio": 1.4033297529538131,
+        "maxAddedHeight": 72,
+        "displayType": 17.119565217391305,
+        "empty": 0.15416487300904003
+      },
+      "rowChanges": 6
+    },
+    {
+      "id": "repair-shop",
+      "frame": "1:1",
+      "stable": {
+        "svg": "52d9e8fc5e3228b0",
+        "boxes": 31,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 17.326732673267326,
+        "empty": 0.16403895824365045
+      },
+      "flush": {
+        "svg": "802a86a3f5d1ce4d",
+        "boxes": 31,
+        "maxAreaRatio": 2.3469387755102042,
+        "maxAddedHeight": 264,
+        "displayType": 17.326732673267326,
+        "empty": 0.14114291863969006
+      },
+      "adaptive": {
+        "svg": "24b766a6a00eec2a",
+        "boxes": 31,
+        "maxAreaRatio": 1.4033297529538131,
+        "maxAddedHeight": 72,
+        "displayType": 17.326732673267326,
+        "empty": 0.15298105897546277
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "repair-shop",
+      "frame": "A4",
+      "stable": {
+        "svg": "247e92dfb21ad01f",
+        "boxes": 31,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 19.367588932806324,
+        "empty": 0.18247258068738056
+      },
+      "flush": {
+        "svg": "72088d7f24d20d21",
+        "boxes": 31,
+        "maxAreaRatio": 1.6734693877551021,
+        "maxAddedHeight": 132,
+        "displayType": 19.367588932806324,
+        "empty": 0.16663612805277073
+      },
+      "adaptive": {
+        "svg": "013995dad6a380d4",
+        "boxes": 31,
+        "maxAreaRatio": 1.425531914893617,
+        "maxAddedHeight": 72,
+        "displayType": 19.367588932806324,
+        "empty": 0.17297070910661466
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "water-utility",
+      "frame": "16:9",
+      "stable": {
+        "svg": "a31c66a9f69452fb",
+        "boxes": 39,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 17.403314917127073,
+        "empty": 0.14346761072073522
+      },
+      "flush": {
+        "svg": "98680879b408fe3b",
+        "boxes": 39,
+        "maxAreaRatio": 1.3673469387755102,
+        "maxAddedHeight": 72,
+        "displayType": 17.403314917127073,
+        "empty": 0.137746070911334
+      },
+      "adaptive": {
+        "svg": "98680879b408fe3b",
+        "boxes": 39,
+        "maxAreaRatio": 1.3673469387755102,
+        "maxAddedHeight": 72,
+        "displayType": 17.403314917127073,
+        "empty": 0.137746070911334
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "water-utility",
+      "frame": "4:3",
+      "stable": {
+        "svg": "813be93786b912f9",
+        "boxes": 39,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 17.119565217391305,
+        "empty": 0.04477111664432101
+      },
+      "flush": {
+        "svg": "90afbbbffb63fc4b",
+        "boxes": 39,
+        "maxAreaRatio": 1.119205298013245,
+        "maxAddedHeight": 72,
+        "displayType": 17.119565217391305,
+        "empty": 0.039886994828576904
+      },
+      "adaptive": {
+        "svg": "90afbbbffb63fc4b",
+        "boxes": 39,
+        "maxAreaRatio": 1.119205298013245,
+        "maxAddedHeight": 72,
+        "displayType": 17.119565217391305,
+        "empty": 0.039886994828576904
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "water-utility",
+      "frame": "1:1",
+      "stable": {
+        "svg": "813be93786b912f9",
+        "boxes": 39,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 15.41850220264317,
+        "empty": 0.04477111664432101
+      },
+      "flush": {
+        "svg": "90afbbbffb63fc4b",
+        "boxes": 39,
+        "maxAreaRatio": 1.119205298013245,
+        "maxAddedHeight": 72,
+        "displayType": 15.41850220264317,
+        "empty": 0.039886994828576904
+      },
+      "adaptive": {
+        "svg": "90afbbbffb63fc4b",
+        "boxes": 39,
+        "maxAreaRatio": 1.119205298013245,
+        "maxAddedHeight": 72,
+        "displayType": 15.41850220264317,
+        "empty": 0.039886994828576904
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "water-utility",
+      "frame": "A4",
+      "stable": {
+        "svg": "41ad2ee7757c8b5f",
+        "boxes": 39,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 18.631178707224336,
+        "empty": 0.0685671071150978
+      },
+      "flush": {
+        "svg": "352229cfa2aca1ff",
+        "boxes": 39,
+        "maxAreaRatio": 1.3673469387755102,
+        "maxAddedHeight": 72,
+        "displayType": 18.631178707224336,
+        "empty": 0.06428166292040417
+      },
+      "adaptive": {
+        "svg": "352229cfa2aca1ff",
+        "boxes": 39,
+        "maxAreaRatio": 1.3673469387755102,
+        "maxAddedHeight": 72,
+        "displayType": 18.631178707224336,
+        "empty": 0.06428166292040417
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "observatory",
+      "frame": "16:9",
+      "stable": {
+        "svg": "25bb9eca20876932",
+        "boxes": 38,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 18.122977346278315,
+        "empty": 0.18992594357416562
+      },
+      "flush": {
+        "svg": "7362cf88e3968522",
+        "boxes": 38,
+        "maxAreaRatio": 1.6326530612244898,
+        "maxAddedHeight": 120,
+        "displayType": 18.122977346278315,
+        "empty": 0.14417674270851946
+      },
+      "adaptive": {
+        "svg": "0b24d709c4ab0caf",
+        "boxes": 38,
+        "maxAreaRatio": 1.3061224489795917,
+        "maxAddedHeight": 60,
+        "displayType": 18.122977346278315,
+        "empty": 0.18464470784442194
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "observatory",
+      "frame": "4:3",
+      "stable": {
+        "svg": "f15d72031a36523d",
+        "boxes": 38,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 16.071428571428573,
+        "empty": 0.1886173073880715
+      },
+      "flush": {
+        "svg": "8b4b57f51bd7029f",
+        "boxes": 38,
+        "maxAreaRatio": 1.9402985074626866,
+        "maxAddedHeight": 252,
+        "displayType": 16.071428571428573,
+        "empty": 0.1622765385223857
+      },
+      "adaptive": {
+        "svg": "36b0d2ed23d287df",
+        "boxes": 38,
+        "maxAreaRatio": 1.3594335693461057,
+        "maxAddedHeight": 72,
+        "displayType": 16.071428571428573,
+        "empty": 0.17471523493118177
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "observatory",
+      "frame": "1:1",
+      "stable": {
+        "svg": "e31b4142278da7de",
+        "boxes": 38,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 15.90909090909091,
+        "empty": 0.19857561793045664
+      },
+      "flush": {
+        "svg": "bcf781b8409e7fc6",
+        "boxes": 38,
+        "maxAreaRatio": 3.4489795918367347,
+        "maxAddedHeight": 480,
+        "displayType": 15.90909090909091,
+        "empty": 0.17050691244239632
+      },
+      "adaptive": {
+        "svg": "0fe96c73c61deead",
+        "boxes": 38,
+        "maxAreaRatio": 1.4033297529538131,
+        "maxAddedHeight": 72,
+        "displayType": 15.086206896551726,
+        "empty": 0.13405797101449277
+      },
+      "rowChanges": 7
+    },
+    {
+      "id": "observatory",
+      "frame": "A4",
+      "stable": {
+        "svg": "b48774e1078f4b47",
+        "boxes": 38,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 18.631178707224336,
+        "empty": 0.18029839642916184
+      },
+      "flush": {
+        "svg": "00716f9b73e7a11f",
+        "boxes": 38,
+        "maxAreaRatio": 1.7611940298507462,
+        "maxAddedHeight": 204,
+        "displayType": 18.631178707224336,
+        "empty": 0.15198793188956852
+      },
+      "adaptive": {
+        "svg": "bd3f14537a30c09b",
+        "boxes": 38,
+        "maxAreaRatio": 1.3860891295293627,
+        "maxAddedHeight": 72,
+        "displayType": 18.631178707224336,
+        "empty": 0.16424202347495453
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "regional-hubs",
+      "frame": "16:9",
+      "stable": {
+        "svg": "d535d00124707475",
+        "boxes": 365,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 6.164383561643835,
+        "empty": 0.07214181773868662
+      },
+      "flush": {
+        "svg": "89565be611eed962",
+        "boxes": 365,
+        "maxAreaRatio": 1.9387755102040816,
+        "maxAddedHeight": 0,
+        "displayType": 6.164383561643835,
+        "empty": 0.06476324284543462
+      },
+      "adaptive": {
+        "svg": "d535d00124707475",
+        "boxes": 365,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 6.164383561643835,
+        "empty": 0.07214181773868662
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "regional-hubs",
+      "frame": "4:3",
+      "stable": {
+        "svg": "d535d00124707475",
+        "boxes": 365,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 5.128205128205128,
+        "empty": 0.07214181773868662
+      },
+      "flush": {
+        "svg": "89565be611eed962",
+        "boxes": 365,
+        "maxAreaRatio": 1.9387755102040816,
+        "maxAddedHeight": 0,
+        "displayType": 5.128205128205128,
+        "empty": 0.06476324284543462
+      },
+      "adaptive": {
+        "svg": "d535d00124707475",
+        "boxes": 365,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 5.128205128205128,
+        "empty": 0.07214181773868662
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "regional-hubs",
+      "frame": "1:1",
+      "stable": {
+        "svg": "f1602a442eff3e96",
+        "boxes": 365,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 5.0215208034433285,
+        "empty": 0.09770328119350061
+      },
+      "flush": {
+        "svg": "b36cc93849b8a680",
+        "boxes": 365,
+        "maxAreaRatio": 1.2686567164179106,
+        "maxAddedHeight": 132,
+        "displayType": 5.0215208034433285,
+        "empty": 0.09085161726796608
+      },
+      "adaptive": {
+        "svg": "91c966ccaffb2048",
+        "boxes": 365,
+        "maxAreaRatio": 1.2686567164179106,
+        "maxAddedHeight": 72,
+        "displayType": 5.0215208034433285,
+        "empty": 0.09350410003382674
+      },
+      "rowChanges": 0
+    },
+    {
+      "id": "regional-hubs",
+      "frame": "A4",
+      "stable": {
+        "svg": "d535d00124707475",
+        "boxes": 365,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 5.982905982905983,
+        "empty": 0.07214181773868662
+      },
+      "flush": {
+        "svg": "89565be611eed962",
+        "boxes": 365,
+        "maxAreaRatio": 1.9387755102040816,
+        "maxAddedHeight": 0,
+        "displayType": 5.982905982905983,
+        "empty": 0.06476324284543462
+      },
+      "adaptive": {
+        "svg": "d535d00124707475",
+        "boxes": 365,
+        "maxAreaRatio": 1,
+        "maxAddedHeight": 0,
+        "displayType": 5.982905982905983,
+        "empty": 0.07214181773868662
+      },
+      "rowChanges": 0
+    }
+  ],
+  "checks": {
+    "identicalRepeats": true,
+    "violations": 0,
+    "fallbacks": 0,
+    "inkOverflow": 0
+  }
+}

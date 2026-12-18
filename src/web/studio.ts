@@ -127,7 +127,8 @@ function variantLists() {
     for (const [v, title] of items) {
       if (v === 'manual' && source.id !== 'gallery-36') continue
       const o = new Option(title, v)
-      if (['initial', 'cohesion', 'guides', 'hierarchy', 'flush', 'control'].includes(v)) archive.append(o)
+      if (['initial', 'cohesion', 'guides', 'hierarchy', 'flush', 'adaptive', 'control'].includes(v))
+        archive.append(o)
       else el.append(o)
     }
     el.append(archive)
@@ -223,8 +224,10 @@ function launchView(params: URLSearchParams) {
   if (frame && Object.hasOwn(frames, frame)) target = frame as keyof typeof frames
   choose('depth', params.get('depth'))
   choose('step', params.get('step'))
+  const variant = (key: string) => (params.get(key) === 'stable' ? 'capviz' : params.get(key))
+  choose('algorithm', variant('baseline'))
   if (source.id === 'matched-bank' && params.get('reference') === '498') bankPreset()
-  const comparison = params.get('compare')
+  const comparison = variant('compare')
   if ((comparison === 'edit' || comparison === 'stability') && !$('edits').hidden) {
     select('pairing').value = comparison
     view = 'compare'
@@ -543,11 +546,13 @@ function applyLayers() {
   })
   $('layerHelp').textContent = layers.has('movement')
     ? 'Arrows follow common centres. Green marks additions and dashed red marks removals.'
-    : layers.has('space')
-      ? 'Largest clear rectangle per group after half-gutters.'
-      : layers.has('guides')
-        ? 'Shared vertical edges and row starts. Violet marks cross-level edges.'
-        : 'Layers are excluded from clean exports.'
+    : layers.has('stretch')
+      ? 'Dashed outlines mark expanded groups. Shading shows height added below their content.'
+      : layers.has('space')
+        ? 'Largest clear rectangle per group after half-gutters.'
+        : layers.has('guides')
+          ? 'Shared vertical edges and row starts. Violet marks cross-level edges.'
+          : 'Layers are excluded from clean exports.'
 }
 
 function mode(next: View) {

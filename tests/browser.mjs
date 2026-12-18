@@ -444,6 +444,22 @@ try {
   await launch('model=gallery-36&compare=manual')
   assert.ok(await page.isDisabled('#leafWidth'))
   assert.equal(await text('#headB span'), 'Hand composition')
+  await launch('model=grid&frame=4:3&baseline=stable&compare=adaptive')
+  assert.equal(await text('#headA span'), 'CapViz · Stable')
+  assert.equal(await text('#headB span'), '06 · Adaptive Flush')
+  await launch('model=telecom&frame=1:1&baseline=flush&compare=adaptive&inspect=stretch')
+  assert.equal(await text('#headA span'), '05 · Flush rows')
+  assert.equal(await text('#headB span'), '06 · Adaptive Flush')
+  assert.ok(await count('#paneA [data-layer=stretch] rect'))
+  assert.ok(await count('#paneB [data-layer=stretch] rect'))
+  assert.match(await text('.metrics'), /468 px/)
+  const adaptivePair = JSON.parse(await download('experiment'))
+  assert.deepEqual(
+    adaptivePair.sides.map((s) => s.map.options.revision),
+    ['flush', 'adaptive'],
+  )
+  for (const item of adaptivePair.sides)
+    assert.equal(geometryId(layout(item.model, item.map.options)), item.geometryId)
   await launch('model=enterprise-1700&depth=3')
   assert.ok((await count('#paneA g[data-id]')) < 60)
   await launch('model=custom&frame=__proto__&compare=manual&inspect=unknown&depth=9999')
@@ -454,7 +470,7 @@ try {
   assert.ok(await page.isHidden('#columnB'))
   console.log('Gallery launch presets and unrecognized options passed')
   await page.goto(base + 'research/gallery/')
-  assert.equal(await count('article'), 8)
+  assert.equal(await count('article'), 9)
   const anchors = await page
     .locator('a[href^="#"]')
     .evaluateAll((links) =>
@@ -488,6 +504,38 @@ try {
     images: await count('img'),
     milestones: await count('article'),
   }
+
+  await page.goto(base + 'research/gallery/review.html?model=bakery&frame=1:1')
+  await page.waitForSelector('#sheet svg')
+  assert.equal(await count('#sheet svg'), 3)
+  assert.equal(await count('#model option'), 39)
+  assert.equal(await text('#winner'), 'Adaptive Flush')
+  assert.equal(await text('#prediction'), 'Adaptive Flush')
+  assert.equal(await count('.vote'), 3)
+  await page.getByRole('button', { name: '4:3', exact: true }).click()
+  assert.equal(await text('#winner'), 'Flush')
+  assert.equal(await count('#prediction.miss'), 1)
+  await click('.art[aria-label="Enlarge Flush"]')
+  assert.ok(await page.isVisible('#zoom svg'))
+  await page.keyboard.press('Escape')
+  await page.selectOption('#type', 'flat')
+  await page.waitForSelector('#sheet svg')
+  assert.equal(await text('#winner'), 'Identical layouts')
+  assert.equal(await count('.vote'), 0)
+  for (const width of [320, 390, 960, 1440]) {
+    await page.setViewportSize({ width, height: 820 })
+    assert.ok(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      'Review overflow at ' + width,
+    )
+  }
+  await page.goto(base + 'research/gallery/review.html?model=telecom&frame=1:1')
+  await page.waitForSelector('#sheet svg')
+  assert.equal(await text('#winner'), 'Adaptive Flush')
+  await click('#next')
+  await page.waitForSelector('#sheet svg')
+  assert.notEqual(await page.inputValue('#model'), 'telecom')
+  console.log('Blind result viewer, filtering, expansion and panel decisions passed')
 
   // Run the 40-megapixel export last. Resizing its tab immediately afterwards
   // can stall animation frames in headless Chrome.

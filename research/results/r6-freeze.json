@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "revision": "adaptive",
+  "defaults": {
+    "algorithm": "capviz",
+    "frame": {
+      "width": 1600,
+      "height": 900
+    },
+    "leafWidth": 176,
+    "leafHeight": 64,
+    "padding": 10,
+    "gap": 8,
+    "titleHeight": 40,
+    "fontSize": 14,
+    "depth": 0,
+    "collapsed": [],
+    "frontier": 24,
+    "budget": 800000,
+    "revision": "stable",
+    "neighbourRetention": true,
+    "locks": []
+  },
+  "frames": {
+    "16:9": {
+      "width": 1600,
+      "height": 900
+    },
+    "4:3": {
+      "width": 1200,
+      "height": 900
+    },
+    "1:1": {
+      "width": 1000,
+      "height": 1000
+    },
+    "A4": {
+      "width": 1400,
+      "height": 990
+    }
+  },
+  "hashes": {
+    "cli/benchmark.mjs": "04a738fe0efc69494ba4e6748eb0c6bcdd5bbcea53f7e622168ab026773be89b",
+    "cli/data.mjs": "2d2e795f86e8c027b8efab96fc5056a0802845bd8c16a93a529367b1faeb882b",
+    "data/airline.json": "7e2d5f3f358b29a5340a510b2d3276be4b42fcd4835ebffe666a6607dc0a99f0",
+    "data/awkward-11.json": "9d744e394310dd94600692464a5e37ecdd8c2d73ef599febf681d41db90dddcb",
+    "data/awkward-14.json": "9301de8a2f006584401c08f1048824560b716ce43b4425f74d2c5543af1d03b7",
+    "data/awkward-15.json": "b4e55ca50ca2682edbc97b9f2910432a50e6dac7795ca742137e2567ffe68743",
+    "data/awkward-7.json": "feb82b4b9d60be168ca2783726cb443bd88d9886bc5d1e8a528a99acf1d3e39b",
+    "data/awkward-thirteen.json": "8d200899c35d266e16280ebd1bf89ed4233c4c3b12aae10f74513e870e6e2b4b",
+    "data/care.json": "5a204f9d0d8e78b124233d9459a278cae0aff47a6469f9e8624162d9af6391c3",
+    "data/catalog.json": "d764256f42376ae6fd2ff3d78b8870d90940183c7963b0c098375dc6e8fc4a1b",
+    "data/city.json": "b157887f1c4ad041e1604256e87ef63b9d91d785f659d72ad2029cb55a1cdaaf",
+    "data/deep-and-mixed.json": "65a3b6434b9e16db501eb95ec2638ba5e42c66a16e72e22462a229630e79835b",
+    "data/enterprise-1700.json": "bacb208b0aa771d5b98e93701e5f5ca213625430c805e5a78b3d74a608a616c8",
+    "data/factory.json": "7d573126629ec5c82f1ee22ed3ee47077a92ba04fe4999ca697a58b035eec06b",
+    "data/gallery-36.json": "42716954a8cc917fef4c6d03b2c049fc560472f9edfdd5185676d2386df9b6b2",
+    "data/grid.json": "a1cf12f295af96f669fa849188eef746a0aaa03d3ee0a1035d42ac809bdda4d1",
+    "data/housing.json": "3bfcddde61ee056ba1dfa77f5908e4536c71ede94c543aedfe5474bcaf0b400d",
+    "data/languages.json": "f761f64c3fdf3ee989bb0a0d1ce447ccaf630873266cdc113575634c49bc460a",
+    "data/long-labels.json": "aeff85b23644457b04d5a8028da4b1ce64d1784f4f6a8cf09725525205c312c5",
+    "data/manual-gallery.json": "88f06ee95c830a6aa13d8e15d59aa1a7170ddd2de9ccdbcc5590cddcb214f69e",
+    "data/matched-bank.json": "0f841b236787d9f04a9193f50895dbfc1256f9fd9ade3a03f53deb287df27e8b",
+    "data/mixed-shape-pressure.json": "8f2f7ca2be2519511ca97ade2ff6295f9c2e6638ff231261025afbb7c072794c",
+    "data/museum.json": "22eb2495de2e4d86b12f38aa86402785109422cfa15da15aeb4d46258cacdf5e",
+    "data/port.json": "07eaa443a810abf9ed4940ef337f11186ca3453183b06bc061b3c5f78ee1dcba",
+    "data/retail-bank-reference.json": "353d45d95969ab8f0271dc65b9b19050e921a5ea0816f8ac9bb087537761e536",
+    "data/studio.json": "222502eb835bb31f8802e92ecaa32b6f57ef201c3edbe7e22eb48ef355fd0d87",
+    "data/telecom.json": "672c0a665dd9ecca03daf805e77718a9fbc2c138633a643c7d91bae3faad1332",
+    "data/travel.json": "3f799c10eef52946e409ade3dd76d3273d68482787f1052cb7ec903afa839f25",
+    "data/uneven-forest.json": "d67269bd32654be5fe9770b1feeea69d34655052767727fda1209fa8fd80c66d",
+    "data/university.json": "bb2835d4d36a46ae19762bc91a40123a36319527becb96eacd644022e350050e",
+    "package-lock.json": "9d6564b8461fa33eb4d64c848a879c9dc1e3a0012fb984527745b81f22046876",
+    "src/algorithms/adaptive.ts": "13575ac6eb96b277bce8b9b986b0348c96482266b562673dd095b9a20411aa65",
+    "src/algorithms/balanced.ts": "b64205d3002f8849d8d264c0bae93a454e0d63fffa517d70a734e2ee45055947",
+    "src/algorithms/frontier.ts": "c92baa6b5ecd82b8fa882d5d23e28d8a05c3af83ff296db7767a2361c8ebe975",
+    "src/algorithms/matched.ts": "b62bbce6e8efd60ff215548670e0aa387e965ea7a6401339c22eabf87f7cd29c",
+    "src/algorithms/ordered.ts": "ca5aab3f23c6f1a6379cabed38d3222a0517270ae72cefb828734c23560c7e4e",
+    "src/core/fit.ts": "84d5b91fe3326c44f83af7a7566eb91f69a9376a9787d20297d058e51312e3e1",
+    "src/core/layout.ts": "9531ee2b026aa6665401fda3138d8587d93fcf192ac18e86126445389d8e9f52",
+    "src/core/model.ts": "cca3d2cd15c74dc2cabe981371b40f495fe58fcb877fe4fdb1b11e64950be2a1",
+    "src/core/plan.ts": "d3304441b7a06ef497806d15e8d4aa7b3a32b4d8a554cb7dd8b9a164540cb6f9",
+    "src/core/text.ts": "da185c3ec2e65ddd35251f87d4ad5c1d234200b36137d9784d767e790967eb86",
+    "src/core/types.ts": "e127cca7cceaaffb77ad32c8cc05730710fc964ffe8bb45cb14d3a926cba3fbd",
+    "src/evaluation/check.ts": "b47b76faf385e3d510710ccb6eaefb1f9b540b083670b263ddd05a01d8599924",
+    "src/evaluation/index.ts": "3b2a7ed0569d5c62be0d7f4325505f8510a98c062fccda6f9a1fdb666a243ace",
+    "src/evaluation/space.ts": "09fabe6c5fed1265779353ef5723b05efe4b01efeb14c6edb6bcd7f2c2769f76",
+    "src/evaluation/stability.ts": "167e762a46770b1e24715cc75fc0d71cc3adaf2c35d4910f63f130813e21faf3",
+    "src/experiments/hash.ts": "c988ae04243ad61c905d53a6cef811d7ea2f72f4c13b2f7f3c52c0c67d6f5ef8",
+    "src/experiments/manual.ts": "1367f48a28cc2e867d0ff73cacc448e44cbbf85e5e3a6ca0c0917060e5db5477",
+    "src/experiments/sequence.ts": "a9b51bf55b48eec9583ed1b76b84ea22e211fc21ca5973905e475bc7b5422b65",
+    "src/index.ts": "b97eb7c8f01a7f55387f57a3b601e45d8de31c52e9eae4df844ddfcaff194751",
+    "src/render/svg.ts": "af6cf1d7e06c3221cbac837ff1d6b525e129ede2cb4b1a6cfa8a0f7d8e164c0b",
+    "tools/browser.mjs": "806b8857703274c510b46388cbc153b61b2cb0c317d84603ed055d24e198b877",
+    "tools/freeze.mjs": "d49e07672dd1e436baac431d33a20ed6e7aa9ed2177132267896d21dab3f0310",
+    "tools/plates.mjs": "fba033c537d2e9edb55305d1071035360a870510d2c0b842097a643549db20f1",
+    "tools/render.mjs": "f7fd1199da3403a5fd662e287c08d5bede3929efd045c524e96fd5fbf7041827",
+    "tools/run6-plates.mjs": "c26e3ee96afa9e55ea91c112d7e3c0a188e7bf958ab64423f8eb01cf463df509",
+    "tools/run6.mjs": "c1b76212e4169ef63118524a7a6a60ef4607936cb53b2186ae506334af2da747"
+  },
+  "protocol": [
+    "Replay all catalog fixtures at all four frames with Stable, Flush and Adaptive Flush. Both historical splits have been inspected.",
+    "Use one warmup, three timed identical layouts and independent validation. Follow each revision through the full edit sequence.",
+    "Reject hard violations, fallback and browser ink overflow. Report paired metrics and common-scale renders. No preference votes inferred."
+  ],
+  "recordedAt": "2026-12-18T06:54:18.762Z"
+}

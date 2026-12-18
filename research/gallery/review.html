@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Blind review results · CapViz</title>
+    <link rel="icon" type="image/svg+xml" href="/web/mark.svg" />
+    <link rel="stylesheet" href="review.css" />
+    <script type="module" src="review.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a href="/" class="brand"><img src="/web/mark.svg" alt="" width="27" height="27" />CapViz</a>
+        <h1>Blind review results</h1>
+        <a href="./#r6">Gallery</a><a href="/">Workbench</a>
+      </nav>
+    </header>
+    <main>
+      <div class="tools">
+        <label
+          >Archetype<select id="type">
+            <option value="">All shapes</option>
+          </select></label
+        >
+        <label>Model<select id="model"></select></label>
+        <div>
+          <span>Target frame</span>
+          <div id="frames" role="group" aria-label="Target frame"></div>
+        </div>
+        <div class="paging">
+          <button id="prev" aria-label="Previous model">←</button><span id="counter"></span
+          ><button id="next" aria-label="Next model">→</button>
+        </div>
+      </div>
+      <div class="context">
+        <span id="structure"></span><span>Same scale across maps. Select a map to enlarge.</span>
+      </div>
+      <div role="status" id="status">Rendering the three maps…</div>
+      <section id="sheet" aria-label="Comparison"></section>
+      <div id="readout" hidden>
+        <section id="result">
+          <div>
+            <h2>Panel preference</h2>
+            <strong id="winner"></strong>
+          </div>
+          <div>
+            <h2>Auto preview</h2>
+            <strong id="prediction"></strong>
+          </div>
+          <div>
+            <h2>Selection rule</h2>
+            <span id="why"></span>
+          </div>
+        </section>
+        <h2 class="heading" id="caption">Reviewers’ notes</h2>
+        <div id="votes"></div>
+        <p id="method"></p>
+      </div>
+      <details>
+        <summary>How to read this comparison</summary>
+        <p>
+          Three independent AI reviewers per panel saw the maps at a common scale with anonymous, reordered
+          letters. Identical drawings appeared once. The ranking here translates their letters back into
+          layout names. Equal signs mark ties or identical drawings. The panel preference averages all
+          head-to-head rankings, with half credit for a tie.
+        </p>
+        <p>
+          Auto is a research preview for fresh maps. It considers visible structure and measured layout
+          geometry. The rule was developed on the catalog and fixed before reviewing 13 new synthetic
+          models. The preview leaves the workbench default unchanged.
+        </p>
+        <p>
+          Height added is the largest vertical expansion of one group. Type size is measured at the target
+          frame. Select any map to open its native drawing.
+        </p>
+        <a href="/research/results/r6-review.json">Catalog results</a> ·
+        <a href="/research/results/r6-new-review.json">New model results</a>
+      </details>
+    </main>
+    <dialog id="zoom">
+      <form method="dialog"><strong></strong><button>Close</button></form>
+      <div></div>
+    </dialog>
+  </body>
+</html>

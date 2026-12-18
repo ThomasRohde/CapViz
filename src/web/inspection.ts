@@ -5,6 +5,7 @@ const colors = {
   guides: '#007bce',
   mismatch: '#d05712',
   space: '#9e3994',
+  stretch: '#a65b00',
   labels: '#007c61',
   movement: '#c53055',
 }
@@ -13,6 +14,7 @@ export const overlayNames: Record<Overlay, string> = {
   guides: 'Alignment guides',
   mismatch: 'Uneven row heights',
   space: 'Empty rectangles',
+  stretch: 'Stretched groups',
   labels: 'Label bounds',
   movement: 'Movement after edits',
 }
@@ -102,6 +104,21 @@ export function overlays(
           }
         }
   }
+  if (show.has('stretch')) {
+    for (const n of r.map.nodes) {
+      if (!n.fit) continue
+      add('stretch', box(n, colors.stretch, 0, true, 2))
+      if (n.height > n.fit.height)
+        add(
+          'stretch',
+          box(
+            { x: n.x, y: n.y + n.fit.height, width: n.width, height: n.height - n.fit.height },
+            colors.stretch,
+            0.26,
+          ),
+        )
+    }
+  }
   if (show.has('labels'))
     add(
       'labels',
@@ -184,6 +201,16 @@ export function findings(r: Run) {
     .find((x) => area(x.space.largest) > 0)
   const orphan = g.find((x) => x.orphans > 0)
   const list: { title: string; name: string; bounds: Bounds; layer: Overlay }[] = []
+  const largest = r.map.nodes.find(
+    (n) => n.fit && area(n) / (n.fit.width * n.fit.height) === r.analysis.metrics.maxAreaRatio,
+  )
+  if (largest)
+    list.push({
+      title: 'Largest expansion · ' + r.analysis.metrics.maxAreaRatio.toFixed(2) + '×',
+      name: largest.name,
+      bounds: largest,
+      layer: 'stretch',
+    })
   if (severe)
     list.push({
       title: 'Largest step · ' + px(severe.peakMismatch),
@@ -220,6 +247,10 @@ export function comparison(runs: Run[]) {
     row('Display type', (r) => px(r.analysis.metrics.displayType)) +
     row('Frame fill', (r) => percent(r.analysis.metrics.frameFill)) +
     row('Largest step', (r) => px(r.analysis.metrics.worstMismatch)) +
+    (runs.some((r) => r.analysis.metrics.stretchedGroups)
+      ? row('Added height, max', (r) => px(r.analysis.metrics.maxAddedHeight)) +
+        row('Area ratio, max', (r) => r.analysis.metrics.maxAreaRatio.toFixed(2) + '×')
+      : '') +
     row('Shared edges', (r) => percent(r.analysis.metrics.guides)) +
     row('Free space', (r) => percent(r.analysis.metrics.empty)) +
     (runs.some((r) => r.previous)
@@ -288,6 +319,10 @@ export function report(r: Run) {
       ['Levels', m.maxDepth],
       ['Outer row step', px(m.rootMismatch)],
       ['Worst row step', px(m.worstMismatch)],
+      ['Expanded groups', m.stretchedGroups],
+      ['Most height added', px(m.maxAddedHeight)],
+      ['Most width added', px(m.maxAddedWidth)],
+      ['Largest area ratio', m.maxAreaRatio.toFixed(2) + '×'],
       ['Row width variation', percent(m.raggedness)],
       ['Isolated rows', m.orphanRows],
       ['Shared edges', percent(m.guides)],

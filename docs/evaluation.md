@@ -28,12 +28,22 @@ Later levels never cancel earlier issues. These gates direct attention after lay
 - **Movement** compares the centres of common IDs, in absolute and parent-local coordinates. p95 excludes renamed and reparented items. Mean motion includes all common IDs. A row change also counts a changed parent. Region changes use a normalized three-by-three partition. Neighbours are immediate horizontal peers and the closest centre in the row above and below. Retention uses surviving directed links. **Drift** compares against step zero. **Path** sums the intervening distances and averages over nodes common to start and end. A disappeared ID has no movement across an absent step.
 - **Cost** includes layout timing, charged work, generated candidates, pruned shapes, height requests satisfied by reserve slots, peak retained child alternatives and peak partial beam. The Matched rows recurrence can have much larger exact frontiers. Inspect reasons and fallback status before comparing.
 
+## Run 6 comparisons
+
+The [blind review report](../research/BLIND-REVIEW.md) covers the original catalog and a second set of 13 synthetic models. Use `npm run review:r6` to replay the stored rankings or `npm run review:r6:render` to regenerate the anonymous images. Each panel saw distinct drawings at a common scale. These three-way rankings and the experimental Auto predictions are separate from the workbench’s two-way human preferences.
+
+The outer map must hug the forest in every revision. For Flush and Adaptive Flush, the validator [rebuilds natural sizes](../src/core/fit.ts) from leaf dimensions and spatial rows, bottom up. It checks each `fit` and the outer dimensions independently of the search. Only imported manual maps can request loose interior insets.
+
+Use **Inspect → Stretched groups** to see a dashed border around expanded groups and shading for added height. `stretchedGroups` counts expanded boxes. `maxAddedHeight` and `maxAddedWidth` measure the largest change from natural dimensions. `maxAreaRatio` is the maximum visible area divided by natural area for a single group, with 1 for an unstretched map. Shared edges and row steps describe the visible result. A straight edge may hide a large unused band.
+
+Run `npm run verify:r6` to check the Run 6 source and fixture snapshot. With a local browser available, `npm run benchmark:r6` regenerates [the measurements](../research/results/r6.json) and eleven common-scale comparisons in `research/gallery`. The [Run 6 report](../research/RUN6.md) describes the paired protocol. The older `npm run verify:freeze` targets the archived pre-Flush implementation and reports source differences on this checkout.
+
 ## Running the measurements
 
 Build first. The following commands preserve the recorded results and write new benchmark runs to `.tmp`.
 
 ```sh
-npm run verify:freeze
+npm run build
 node cli/capviz.mjs benchmark --split development --repeat 3 --out .tmp/dev.json
 node cli/capviz.mjs benchmark --split held-out --repeat 3 --out .tmp/held.json
 node cli/capviz.mjs benchmark --fixture enterprise-1700 --frame 16:9 --algorithm capviz --repeat 7 --out .tmp/stress.json

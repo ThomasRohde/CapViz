@@ -1,0 +1,4782 @@
+{
+  "summary": {
+    "overall": {
+      "families": 13,
+      "models": 13,
+      "frames": 52,
+      "automatic": 4,
+      "preference": {
+        "stable": 0.0785256,
+        "flush": 0.8076923,
+        "adaptive": 0.6137821
+      }
+    },
+    "unique": {
+      "stable": 0.0382883,
+      "flush": 0.8265766,
+      "adaptive": 0.6351351
+    },
+    "archetypes": {
+      "flat": {
+        "families": 1,
+        "models": 1,
+        "frames": 4,
+        "automatic": 4,
+        "preference": {
+          "stable": 0.5,
+          "flush": 0.5,
+          "adaptive": 0.5
+        }
+      },
+      "grid": {
+        "families": 1,
+        "models": 1,
+        "frames": 4,
+        "automatic": 0,
+        "preference": {
+          "stable": 0,
+          "flush": 0.7291667,
+          "adaptive": 0.7708333
+        }
+      },
+      "nested": {
+        "families": 4,
+        "models": 4,
+        "frames": 16,
+        "automatic": 0,
+        "preference": {
+          "stable": 0.0416667,
+          "flush": 0.75,
+          "adaptive": 0.7083333
+        }
+      },
+      "uneven": {
+        "families": 4,
+        "models": 4,
+        "frames": 16,
+        "automatic": 0,
+        "preference": {
+          "stable": 0.0104167,
+          "flush": 0.859375,
+          "adaptive": 0.6302083
+        }
+      },
+      "mixed": {
+        "families": 2,
+        "models": 2,
+        "frames": 8,
+        "automatic": 0,
+        "preference": {
+          "stable": 0.0625,
+          "flush": 0.9166667,
+          "adaptive": 0.5208333
+        }
+      },
+      "poster": {
+        "families": 1,
+        "models": 1,
+        "frames": 4,
+        "automatic": 0,
+        "preference": {
+          "stable": 0.1875,
+          "flush": 1,
+          "adaptive": 0.3125
+        }
+      }
+    },
+    "headToHead": {
+      "flush vs stable": {
+        "win": 37,
+        "loss": 0,
+        "tie": 0,
+        "split": 0,
+        "identical": 0,
+        "ballots": [
+          109,
+          2,
+          0
+        ]
+      },
+      "adaptive vs stable": {
+        "win": 35,
+        "loss": 1,
+        "tie": 0,
+        "split": 0,
+        "identical": 1,
+        "ballots": [
+          101,
+          2,
+          5
+        ]
+      },
+      "adaptive vs flush": {
+        "win": 5,
+        "loss": 17,
+        "tie": 0,
+        "split": 0,
+        "identical": 15,
+        "ballots": [
+          15,
+          0,
+          51
+        ]
+      }
+    },
+    "agreement": {
+      "unanimous": 33,
+      "majority": 4,
+      "threeDifferent": 0
+    },
+    "raters": [
+      {
+        "id": 1,
+        "repeats": [],
+        "preference": {
+          "stable": 0.1105769,
+          "flush": 0.7884615,
+          "adaptive": 0.6009615
+        }
+      },
+      {
+        "id": 2,
+        "repeats": [],
+        "preference": {
+          "stable": 0.0625,
+          "flush": 0.8125,
+          "adaptive": 0.625
+        }
+      },
+      {
+        "id": 3,
+        "repeats": [],
+        "preference": {
+          "stable": 0.0625,
+          "flush": 0.8221154,
+          "adaptive": 0.6153846
+        }
+      }
+    ],
+    "policies": {
+      "fixed": {
+        "preference": 0.8076923,
+        "choices": {
+          "stable": 0,
+          "flush": 52,
+          "adaptive": 0
+        },
+        "vsFlush": [
+          0,
+          0
+        ],
+        "better": 0,
+        "worse": 0
+      },
+      "lookup": {
+        "preference": 0.8076923,
+        "choices": {
+          "stable": 0,
+          "flush": 52,
+          "adaptive": 0
+        },
+        "vsFlush": [
+          0,
+          0
+        ],
+        "better": 0,
+        "worse": 0
+      },
+      "stretch": {
+        "preference": 0.7788462,
+        "choices": {
+          "stable": 4,
+          "flush": 41,
+          "adaptive": 7
+        },
+        "vsFlush": [
+          -0.0576923,
+          0
+        ],
+        "better": 2,
+        "worse": 5
+      },
+      "geometry": {
+        "preference": 0.8044872,
+        "choices": {
+          "stable": 4,
+          "flush": 42,
+          "adaptive": 6
+        },
+        "vsFlush": [
+          -0.0448718,
+          0.0384615
+        ],
+        "better": 3,
+        "worse": 3
+      },
+      "oracle": {
+        "preference": 0.849359,
+        "choices": {
+          "stable": 4,
+          "flush": 43,
+          "adaptive": 5
+        },
+        "vsFlush": [
+          0.0064103,
+          0.0865385
+        ],
+        "better": 5,
+        "worse": 0
+      }
+    },
+    "contrasts": [
+      {
+        "a": "flush",
+        "b": "stable",
+        "difference": 0.7291667,
+        "interval": [
+          0.5785256,
+          0.8365385
+        ]
+      },
+      {
+        "a": "adaptive",
+        "b": "stable",
+        "difference": 0.5352564,
+        "interval": [
+          0.3910256,
+          0.650641
+        ]
+      },
+      {
+        "a": "adaptive",
+        "b": "flush",
+        "difference": -0.1939103,
+        "interval": [
+          -0.3349359,
+          -0.0673077
+        ]
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "id": "book-club",
+      "family": "book-club",
+      "name": "Book club",
+      "archetype": "flat",
+      "leaves": 11,
+      "levels": 1,
+      "domains": 11,
+      "directLeaves": 11,
+      "mixedLevels": 0,
+      "spread": 1
+    },
+    {
+      "id": "theatre",
+      "family": "theatre",
+      "name": "Theatre",
+      "archetype": "grid",
+      "leaves": 24,
+      "levels": 2,
+      "domains": 5,
+      "directLeaves": 0,
+      "mixedLevels": 0,
+      "spread": 2.3333333
+    },
+    {
+      "id": "ferry",
+      "family": "ferry",
+      "name": "Ferry",
+      "archetype": "nested",
+      "leaves": 28,
+      "levels": 3,
+      "domains": 5,
+      "directLeaves": 0,
+      "mixedLevels": 0,
+      "spread": 1.75
+    },
+    {
+      "id": "bakery",
+      "family": "bakery",
+      "name": "Bakery",
+      "archetype": "uneven",
+      "leaves": 22,
+      "levels": 3,
+      "domains": 4,
+      "directLeaves": 0,
+      "mixedLevels": 0,
+      "spread": 6.5
+    },
+    {
+      "id": "wildlife-rescue",
+      "family": "wildlife-rescue",
+      "name": "Wildlife rescue",
+      "archetype": "mixed",
+      "leaves": 20,
+      "levels": 3,
+      "domains": 7,
+      "directLeaves": 3,
+      "mixedLevels": 1,
+      "spread": 7
+    },
+    {
+      "id": "tool-library",
+      "family": "tool-library",
+      "name": "Tool library",
+      "archetype": "nested",
+      "leaves": 22,
+      "levels": 3,
+      "domains": 4,
+      "directLeaves": 0,
+      "mixedLevels": 0,
+      "spread": 2
+    },
+    {
+      "id": "campground",
+      "family": "campground",
+      "name": "Campground",
+      "archetype": "nested",
+      "leaves": 27,
+      "levels": 3,
+      "domains": 5,
+      "directLeaves": 0,
+      "mixedLevels": 0,
+      "spread": 1.75
+    },
+    {
+      "id": "orchard",
+      "family": "orchard",
+      "name": "Orchard",
+      "archetype": "uneven",
+      "leaves": 28,
+      "levels": 3,
+      "domains": 5,
+      "directLeaves": 0,
+      "mixedLevels": 0,
+      "spread": 6
+    },
+    {
+      "id": "radio",
+      "family": "radio",
+      "name": "Radio",
+      "archetype": "mixed",
+      "leaves": 21,
+      "levels": 2,
+      "domains": 8,
+      "directLeaves": 4,
+      "mixedLevels": 1,
+      "spread": 5
+    },
+    {
+      "id": "repair-shop",
+      "family": "repair-shop",
+      "name": "Repair shop",
+      "archetype": "uneven",
+      "leaves": 23,
+      "levels": 3,
+      "domains": 5,
+      "directLeaves": 0,
+      "mixedLevels": 0,
+      "spread": 5.5
+    },
+    {
+      "id": "water-utility",
+      "family": "water-utility",
+      "name": "Water utility",
+      "archetype": "nested",
+      "leaves": 26,
+      "levels": 3,
+      "domains": 4,
+      "directLeaves": 0,
+      "mixedLevels": 0,
+      "spread": 1.1666667
+    },
+    {
+      "id": "observatory",
+      "family": "observatory",
+      "name": "Observatory",
+      "archetype": "uneven",
+      "leaves": 27,
+      "levels": 4,
+      "domains": 5,
+      "directLeaves": 0,
+      "mixedLevels": 0,
+      "spread": 5.5
+    },
+    {
+      "id": "regional-hubs",
+      "family": "regional-hubs",
+      "name": "Regional hubs",
+      "archetype": "poster",
+      "leaves": 300,
+      "levels": 3,
+      "domains": 8,
+      "directLeaves": 0,
+      "mixedLevels": 0,
+      "spread": 1.2727273
+    }
+  ],
+  "rows": [
+    {
+      "id": "book-club",
+      "family": "book-club",
+      "frame": "16:9",
+      "archetype": "flat",
+      "distinct": 1,
+      "representative": false,
+      "reviews": [],
+      "score": {
+        "stable": 0.5,
+        "flush": 0.5,
+        "adaptive": 0.5
+      },
+      "top": [
+        "stable",
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "stable",
+        "reason": "No alignment decision"
+      },
+      "first": {
+        "revision": "stable",
+        "reason": "No alignment decision"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "book-club",
+      "family": "book-club",
+      "frame": "4:3",
+      "archetype": "flat",
+      "distinct": 1,
+      "representative": false,
+      "reviews": [],
+      "score": {
+        "stable": 0.5,
+        "flush": 0.5,
+        "adaptive": 0.5
+      },
+      "top": [
+        "stable",
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "stable",
+        "reason": "No alignment decision"
+      },
+      "first": {
+        "revision": "stable",
+        "reason": "No alignment decision"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "book-club",
+      "family": "book-club",
+      "frame": "1:1",
+      "archetype": "flat",
+      "distinct": 1,
+      "representative": false,
+      "reviews": [],
+      "score": {
+        "stable": 0.5,
+        "flush": 0.5,
+        "adaptive": 0.5
+      },
+      "top": [
+        "stable",
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "stable",
+        "reason": "No alignment decision"
+      },
+      "first": {
+        "revision": "stable",
+        "reason": "No alignment decision"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "book-club",
+      "family": "book-club",
+      "frame": "A4",
+      "archetype": "flat",
+      "distinct": 1,
+      "representative": false,
+      "reviews": [],
+      "score": {
+        "stable": 0.5,
+        "flush": 0.5,
+        "adaptive": 0.5
+      },
+      "top": [
+        "stable",
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "stable",
+        "reason": "No alignment decision"
+      },
+      "first": {
+        "revision": "stable",
+        "reason": "No alignment decision"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "theatre",
+      "family": "theatre",
+      "frame": "16:9",
+      "archetype": "grid",
+      "distinct": 2,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 10,
+          "rank": "A>B",
+          "reason": "Finance and Venue align at the right margin",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 32,
+          "rank": "B>A",
+          "reason": "Finance meets both the Venue edge and lower baseline",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 19,
+          "rank": "A>B",
+          "reason": "Aligned Venue and Finance edges give a clean corner.",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.75,
+        "adaptive": 0.75
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "theatre",
+      "family": "theatre",
+      "frame": "4:3",
+      "archetype": "grid",
+      "distinct": 2,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 32,
+          "rank": "A>B",
+          "reason": "Programme and Venue share a clean break above Audience",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 24,
+          "rank": "B>A",
+          "reason": "Both rows meet cleanly and share a right edge",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 30,
+          "rank": "A>B",
+          "reason": "Equal row heights and symmetric outer panels frame Audience.",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.75,
+        "adaptive": 0.75
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "theatre",
+      "family": "theatre",
+      "frame": "1:1",
+      "archetype": "grid",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 19,
+          "rank": "C>A>B",
+          "reason": "Three balanced tiers keep Venue compact and Finance easy to scan",
+          "ranks": {
+            "flush": 1,
+            "stable": 2,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 35,
+          "rank": "B>C>A",
+          "reason": "Compact three-tier arrangement distributes cards evenly across the page",
+          "ranks": {
+            "stable": 2,
+            "adaptive": 0,
+            "flush": 1
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        },
+        {
+          "no": 13,
+          "rank": "B>A>C",
+          "reason": "B gives five peer groups two clean rows.",
+          "ranks": {
+            "adaptive": 1,
+            "flush": 0,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.6666667,
+        "adaptive": 0.8333333
+      },
+      "top": [
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Keep aligned groups"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "theatre",
+      "family": "theatre",
+      "frame": "A4",
+      "archetype": "grid",
+      "distinct": 2,
+      "representative": false,
+      "reviews": [
+        {
+          "no": 10,
+          "rank": "A>B",
+          "reason": "Finance and Venue align at the right margin",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 32,
+          "rank": "B>A",
+          "reason": "Finance meets both the Venue edge and lower baseline",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 19,
+          "rank": "A>B",
+          "reason": "Aligned Venue and Finance edges give a clean corner.",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.75,
+        "adaptive": 0.75
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "ferry",
+      "family": "ferry",
+      "frame": "16:9",
+      "archetype": "nested",
+      "distinct": 2,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 34,
+          "rank": "B>A",
+          "reason": "Safety mirrors Port operations and lower panels span full width",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 20,
+          "rank": "A>B",
+          "reason": "Safety lines up directly beneath Port operations",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 25,
+          "rank": "B>A",
+          "reason": "B keeps the two rightmost groups precisely stacked.",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.75,
+        "adaptive": 0.75
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "ferry",
+      "family": "ferry",
+      "frame": "4:3",
+      "archetype": "nested",
+      "distinct": 2,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 14,
+          "rank": "A>B",
+          "reason": "Safety lines up directly beneath Port operations",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 13,
+          "rank": "B>A",
+          "reason": "Ticket sales fills its row and Safety aligns with Port operations",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 3,
+          "rank": "A>B",
+          "reason": "Safety aligns with both edges of Port operations.",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.75,
+        "adaptive": 0.75
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "ferry",
+      "family": "ferry",
+      "frame": "1:1",
+      "archetype": "nested",
+      "distinct": 2,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 3,
+          "rank": "A>B",
+          "reason": "Ticket sales and Safety share a clean right edge",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 12,
+          "rank": "B>A",
+          "reason": "Ticket sales and Safety line up along the right margin",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 8,
+          "rank": "A>B",
+          "reason": "Ticket sales and Safety share a straight right boundary.",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.75,
+        "adaptive": 0.75
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "ferry",
+      "family": "ferry",
+      "frame": "A4",
+      "archetype": "nested",
+      "distinct": 2,
+      "representative": false,
+      "reviews": [
+        {
+          "no": 14,
+          "rank": "A>B",
+          "reason": "Safety lines up directly beneath Port operations",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 13,
+          "rank": "B>A",
+          "reason": "Ticket sales fills its row and Safety aligns with Port operations",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 3,
+          "rank": "A>B",
+          "reason": "Safety aligns with both edges of Port operations.",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.75,
+        "adaptive": 0.75
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "bakery",
+      "family": "bakery",
+      "frame": "16:9",
+      "archetype": "uneven",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 36,
+          "rank": "A>B>C",
+          "reason": "Even outer edges and four sales tiles arranged in pairs",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 1,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 6,
+          "rank": "C>A>B",
+          "reason": "Full-width lower row avoids a large blank right corner",
+          "ranks": {
+            "adaptive": 1,
+            "stable": 2,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        },
+        {
+          "no": 29,
+          "rank": "B>C>A",
+          "reason": "B balances bottom groups, A leaves a large empty corner.",
+          "ranks": {
+            "stable": 2,
+            "flush": 0,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 1,
+        "adaptive": 0.5
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Keep aligned groups"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "bakery",
+      "family": "bakery",
+      "frame": "4:3",
+      "archetype": "uneven",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 13,
+          "rank": "A>C>B",
+          "reason": "Four sales items form a balanced grid beside Deliveries",
+          "ranks": {
+            "flush": 0,
+            "stable": 2,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 5,
+          "rank": "C>B>A",
+          "reason": "Consistent outer edges and a tidy two-by-two sales grid",
+          "ranks": {
+            "stable": 2,
+            "adaptive": 1,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        },
+        {
+          "no": 17,
+          "rank": "B>A>C",
+          "reason": "B squares the sales grid and balances both rows.",
+          "ranks": {
+            "adaptive": 1,
+            "flush": 0,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 1,
+        "adaptive": 0.5
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "adaptive",
+        "reason": "Avoid doubled area or more than two added rows"
+      },
+      "first": {
+        "revision": "adaptive",
+        "reason": "Avoid doubled area or more than two added rows"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "bakery",
+      "family": "bakery",
+      "frame": "1:1",
+      "archetype": "uneven",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 1,
+          "rank": "C>A>B",
+          "reason": "Three columns carry through design, production and sales cleanly",
+          "ranks": {
+            "flush": 1,
+            "stable": 2,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 10,
+          "rank": "B>C>A",
+          "reason": "Three compact horizontal bands make the sequence easy to follow",
+          "ranks": {
+            "stable": 2,
+            "adaptive": 0,
+            "flush": 1
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        },
+        {
+          "no": 18,
+          "rank": "A>B>C",
+          "reason": "A repeats three card columns without a hollow left panel.",
+          "ranks": {
+            "adaptive": 0,
+            "flush": 1,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.5,
+        "adaptive": 1
+      },
+      "top": [
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "adaptive",
+        "reason": "Avoid doubled area or more than two added rows"
+      },
+      "first": {
+        "revision": "adaptive",
+        "reason": "Avoid doubled area or more than two added rows"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "bakery",
+      "family": "bakery",
+      "frame": "A4",
+      "archetype": "uneven",
+      "distinct": 3,
+      "representative": false,
+      "reviews": [
+        {
+          "no": 13,
+          "rank": "A>C>B",
+          "reason": "Four sales items form a balanced grid beside Deliveries",
+          "ranks": {
+            "flush": 0,
+            "stable": 2,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 5,
+          "rank": "C>B>A",
+          "reason": "Consistent outer edges and a tidy two-by-two sales grid",
+          "ranks": {
+            "stable": 2,
+            "adaptive": 1,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        },
+        {
+          "no": 17,
+          "rank": "B>A>C",
+          "reason": "B squares the sales grid and balances both rows.",
+          "ranks": {
+            "adaptive": 1,
+            "flush": 0,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 1,
+        "adaptive": 0.5
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "adaptive",
+        "reason": "Avoid doubled area or more than two added rows"
+      },
+      "first": {
+        "revision": "adaptive",
+        "reason": "Avoid doubled area or more than two added rows"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "wildlife-rescue",
+      "family": "wildlife-rescue",
+      "frame": "16:9",
+      "archetype": "mixed",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 22,
+          "rank": "B>C>A",
+          "reason": "Centered Intake above a shared Treatment, Release and Support baseline",
+          "ranks": {
+            "stable": 2,
+            "flush": 0,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 28,
+          "rank": "A>B>C",
+          "reason": "Centered Intake and full-height Support balance the open Education column",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 1,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 9,
+          "rank": "C>A>B",
+          "reason": "C aligns Support below Biosecurity and completes the baseline.",
+          "ranks": {
+            "adaptive": 1,
+            "stable": 2,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 1,
+        "adaptive": 0.5
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "wildlife-rescue",
+      "family": "wildlife-rescue",
+      "frame": "4:3",
+      "archetype": "mixed",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 12,
+          "rank": "B>A>C",
+          "reason": "Release and Support fill the otherwise empty right margin",
+          "ranks": {
+            "adaptive": 1,
+            "flush": 0,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 37,
+          "rank": "A>C>B",
+          "reason": "Release and Support share the right boundary with Biosecurity",
+          "ranks": {
+            "flush": 0,
+            "stable": 2,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 6,
+          "rank": "C>B>A",
+          "reason": "C balances all rows, B aligns the treatment subgroups.",
+          "ranks": {
+            "stable": 2,
+            "adaptive": 1,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 1,
+        "adaptive": 0.5
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "wildlife-rescue",
+      "family": "wildlife-rescue",
+      "frame": "1:1",
+      "archetype": "mixed",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 8,
+          "rank": "C>B>A",
+          "reason": "Hotline and Biosecurity balance Intake above even treatment columns",
+          "ranks": {
+            "stable": 2,
+            "adaptive": 1,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        },
+        {
+          "no": 19,
+          "rank": "B>A>C",
+          "reason": "Hotline and Biosecurity flank Intake above three even columns",
+          "ranks": {
+            "adaptive": 1,
+            "flush": 0,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 11,
+          "rank": "A>C>B",
+          "reason": "A balances Hotline and Biosecurity around a centered Intake.",
+          "ranks": {
+            "flush": 0,
+            "stable": 2,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 1,
+        "adaptive": 0.5
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Keep aligned groups"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "wildlife-rescue",
+      "family": "wildlife-rescue",
+      "frame": "A4",
+      "archetype": "mixed",
+      "distinct": 3,
+      "representative": false,
+      "reviews": [
+        {
+          "no": 12,
+          "rank": "B>A>C",
+          "reason": "Release and Support fill the otherwise empty right margin",
+          "ranks": {
+            "adaptive": 1,
+            "flush": 0,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 37,
+          "rank": "A>C>B",
+          "reason": "Release and Support share the right boundary with Biosecurity",
+          "ranks": {
+            "flush": 0,
+            "stable": 2,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 6,
+          "rank": "C>B>A",
+          "reason": "C balances all rows, B aligns the treatment subgroups.",
+          "ranks": {
+            "stable": 2,
+            "adaptive": 1,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 1,
+        "adaptive": 0.5
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "tool-library",
+      "family": "tool-library",
+      "frame": "16:9",
+      "archetype": "nested",
+      "distinct": 2,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 29,
+          "rank": "B>A",
+          "reason": "Tools and Maintenance share a baseline above evenly spaced panels",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 26,
+          "rank": "A>B",
+          "reason": "Maintenance reaches the Tools baseline and Workshop fills the corner",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 36,
+          "rank": "B>A",
+          "reason": "Tools and Maintenance align, and Workshop reaches the right edge.",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.75,
+        "adaptive": 0.75
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "tool-library",
+      "family": "tool-library",
+      "frame": "4:3",
+      "archetype": "nested",
+      "distinct": 2,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 35,
+          "rank": "B>A",
+          "reason": "Workshop reaches both the Inventory edge and Loans baseline",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 21,
+          "rank": "A>B",
+          "reason": "Aligned outer edges give Loans and Workshop equal visual weight",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 15,
+          "rank": "B>A",
+          "reason": "Workshop aligns with Inventory at right and Loans below.",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.75,
+        "adaptive": 0.75
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "tool-library",
+      "family": "tool-library",
+      "frame": "1:1",
+      "archetype": "nested",
+      "distinct": 2,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 27,
+          "rank": "B>A",
+          "reason": "Membership meets Loans neatly and Workshop follows the same baseline",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 14,
+          "rank": "A>B",
+          "reason": "Membership and Workshop complete a balanced rectangular grid",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 26,
+          "rank": "B>A",
+          "reason": "Both rows maintain straight edges and even gutters.",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.75,
+        "adaptive": 0.75
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "tool-library",
+      "family": "tool-library",
+      "frame": "A4",
+      "archetype": "nested",
+      "distinct": 2,
+      "representative": false,
+      "reviews": [
+        {
+          "no": 35,
+          "rank": "B>A",
+          "reason": "Workshop reaches both the Inventory edge and Loans baseline",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 21,
+          "rank": "A>B",
+          "reason": "Aligned outer edges give Loans and Workshop equal visual weight",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 15,
+          "rank": "B>A",
+          "reason": "Workshop aligns with Inventory at right and Loans below.",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.75,
+        "adaptive": 0.75
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "campground",
+      "family": "campground",
+      "frame": "16:9",
+      "archetype": "nested",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 31,
+          "rank": "A>B>C",
+          "reason": "All five headers share one line above consistent columns",
+          "ranks": {
+            "flush": 0,
+            "stable": 1,
+            "adaptive": 2
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 4,
+          "rank": "C>B>A",
+          "reason": "All five headers align and columns share a baseline",
+          "ranks": {
+            "stable": 2,
+            "adaptive": 1,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        },
+        {
+          "no": 4,
+          "rank": "B>A>C",
+          "reason": "B unifies heading levels, C leaves ragged lower edges.",
+          "ranks": {
+            "adaptive": 1,
+            "flush": 0,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0.1666667,
+        "flush": 1,
+        "adaptive": 0.3333333
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Keep aligned groups"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "campground",
+      "family": "campground",
+      "frame": "4:3",
+      "archetype": "nested",
+      "distinct": 2,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 17,
+          "rank": "A>B",
+          "reason": "Reception and Risk finish flush with the right edge",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 9,
+          "rank": "B>A",
+          "reason": "Reception meets the right margin and lower panels finish together",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 1,
+          "rank": "A>B",
+          "reason": "Even right margin and shared baseline for bottom panels.",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.75,
+        "adaptive": 0.75
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "campground",
+      "family": "campground",
+      "frame": "1:1",
+      "archetype": "nested",
+      "distinct": 2,
+      "representative": false,
+      "reviews": [
+        {
+          "no": 17,
+          "rank": "A>B",
+          "reason": "Reception and Risk finish flush with the right edge",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 9,
+          "rank": "B>A",
+          "reason": "Reception meets the right margin and lower panels finish together",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 1,
+          "rank": "A>B",
+          "reason": "Even right margin and shared baseline for bottom panels.",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.75,
+        "adaptive": 0.75
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "campground",
+      "family": "campground",
+      "frame": "A4",
+      "archetype": "nested",
+      "distinct": 2,
+      "representative": false,
+      "reviews": [
+        {
+          "no": 17,
+          "rank": "A>B",
+          "reason": "Reception and Risk finish flush with the right edge",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 9,
+          "rank": "B>A",
+          "reason": "Reception meets the right margin and lower panels finish together",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 1,
+          "rank": "A>B",
+          "reason": "Even right margin and shared baseline for bottom panels.",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.75,
+        "adaptive": 0.75
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "orchard",
+      "family": "orchard",
+      "frame": "16:9",
+      "archetype": "uneven",
+      "distinct": 2,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 33,
+          "rank": "B>A",
+          "reason": "Planting and Protection divide the entire width above Growth",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 18,
+          "rank": "A>B",
+          "reason": "Symmetric Planting and Protection panels fill the width above Growth",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 21,
+          "rank": "B>A",
+          "reason": "Planting and Protection divide the full width above Growth.",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.75,
+        "adaptive": 0.75
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "orchard",
+      "family": "orchard",
+      "frame": "4:3",
+      "archetype": "uneven",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 23,
+          "rank": "C>B>A",
+          "reason": "Four natural columns connect Harvest to Certification and Planting to Storage",
+          "ranks": {
+            "stable": 2,
+            "flush": 1,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 36,
+          "rank": "B>A>C",
+          "reason": "Three parallel Cultivation lists align closely with the lower columns",
+          "ranks": {
+            "flush": 1,
+            "adaptive": 0,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 24,
+          "rank": "A>C>B",
+          "reason": "A places all Cultivation subheadings on one line.",
+          "ranks": {
+            "adaptive": 0,
+            "stable": 2,
+            "flush": 1
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.5,
+        "adaptive": 1
+      },
+      "top": [
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "adaptive",
+        "reason": "Repacked unequal domains with less free space"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "orchard",
+      "family": "orchard",
+      "frame": "1:1",
+      "archetype": "uneven",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 16,
+          "rank": "B>C>A",
+          "reason": "Planting has a compact square grid and Harvest meets Certification",
+          "ranks": {
+            "stable": 2,
+            "flush": 0,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 27,
+          "rank": "A>B>C",
+          "reason": "Even Planting grid and uninterrupted right column improve balance",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 1,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 35,
+          "rank": "C>A>B",
+          "reason": "C combines a balanced Planting grid with aligned Harvest.",
+          "ranks": {
+            "adaptive": 1,
+            "stable": 2,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 1,
+        "adaptive": 0.5
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Keep aligned groups"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "orchard",
+      "family": "orchard",
+      "frame": "A4",
+      "archetype": "uneven",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 37,
+          "rank": "C>B>A",
+          "reason": "Storage and Sales echo the widths of Planting and Protection",
+          "ranks": {
+            "stable": 2,
+            "flush": 1,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 1,
+          "rank": "B>A>C",
+          "reason": "Certification aligns with Harvest and lower groups share a baseline",
+          "ranks": {
+            "flush": 1,
+            "adaptive": 0,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 22,
+          "rank": "A>C>B",
+          "reason": "A aligns Harvest with Certification and Planting with Storage.",
+          "ranks": {
+            "adaptive": 0,
+            "stable": 2,
+            "flush": 1
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.5,
+        "adaptive": 1
+      },
+      "top": [
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Keep aligned groups"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "radio",
+      "family": "radio",
+      "frame": "16:9",
+      "archetype": "mixed",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 15,
+          "rank": "B>C>A",
+          "reason": "Matching outer bands frame Programming and Production as peers",
+          "ranks": {
+            "adaptive": 2,
+            "flush": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 7,
+          "rank": "A>B>C",
+          "reason": "Middle groups span full width between matching outer rows",
+          "ranks": {
+            "flush": 0,
+            "stable": 1,
+            "adaptive": 2
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 33,
+          "rank": "C>A>B",
+          "reason": "C spans the middle evenly between matching outside rows.",
+          "ranks": {
+            "stable": 1,
+            "adaptive": 2,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0.5,
+        "flush": 1,
+        "adaptive": 0
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Keep aligned groups"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "radio",
+      "family": "radio",
+      "frame": "4:3",
+      "archetype": "mixed",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 24,
+          "rank": "A>B>C",
+          "reason": "Newsroom, Programming and Production each scan in one pass",
+          "ranks": {
+            "adaptive": 0,
+            "flush": 1,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 23,
+          "rank": "A>C>B",
+          "reason": "Matching outer bands frame two equally sized central groups",
+          "ranks": {
+            "flush": 0,
+            "stable": 2,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 12,
+          "rank": "C>B>A",
+          "reason": "C repeats matching outer widths and pairs middle groups evenly.",
+          "ranks": {
+            "stable": 2,
+            "adaptive": 1,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.8333333,
+        "adaptive": 0.6666667
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Keep aligned groups"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "radio",
+      "family": "radio",
+      "frame": "1:1",
+      "archetype": "mixed",
+      "distinct": 2,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 25,
+          "rank": "A>B",
+          "reason": "Station identity and Sponsorship align with Production’s right edge",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 8,
+          "rank": "B>A",
+          "reason": "Station identity and Sponsorship align with Production’s right edge",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 5,
+          "rank": "A>B",
+          "reason": "Station identity and Sponsorship share Production's right edge.",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.75,
+        "adaptive": 0.75
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "radio",
+      "family": "radio",
+      "frame": "A4",
+      "archetype": "mixed",
+      "distinct": 2,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 28,
+          "rank": "A>B",
+          "reason": "Newsroom and Programming balance either side of Station identity",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 31,
+          "rank": "B>A",
+          "reason": "Matching top panels and aligned rightmost cards frame each row",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 28,
+          "rank": "A>B",
+          "reason": "Equal top panels and a consistent outer right margin.",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.75,
+        "adaptive": 0.75
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "repair-shop",
+      "family": "repair-shop",
+      "frame": "16:9",
+      "archetype": "uneven",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 11,
+          "rank": "B>A>C",
+          "reason": "Front desk meets Stores and Aftercare follows Workshop’s right edge",
+          "ranks": {
+            "adaptive": 1,
+            "flush": 0,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 22,
+          "rank": "A>C>B",
+          "reason": "Front desk and Aftercare finish flush with neighboring groups",
+          "ranks": {
+            "flush": 0,
+            "stable": 2,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 37,
+          "rank": "C>B>A",
+          "reason": "C keeps a consistent gutter between both complete rows.",
+          "ranks": {
+            "stable": 2,
+            "adaptive": 1,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 1,
+        "adaptive": 0.5
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "repair-shop",
+      "family": "repair-shop",
+      "frame": "4:3",
+      "archetype": "uneven",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 2,
+          "rank": "C>A>B",
+          "reason": "Two continuous rows align Stores beneath Front desk",
+          "ranks": {
+            "stable": 1,
+            "adaptive": 2,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        },
+        {
+          "no": 11,
+          "rank": "B>A>C",
+          "reason": "Two complete rows keep Front desk visually anchored",
+          "ranks": {
+            "adaptive": 1,
+            "flush": 0,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 20,
+          "rank": "A>C>B",
+          "reason": "A aligns both rows, C keeps Aftercare neatly paired.",
+          "ranks": {
+            "flush": 0,
+            "stable": 2,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0.1666667,
+        "flush": 1,
+        "adaptive": 0.3333333
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "adaptive",
+        "reason": "Repacked unequal domains with less free space"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "repair-shop",
+      "family": "repair-shop",
+      "frame": "1:1",
+      "archetype": "uneven",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 4,
+          "rank": "A>C>B",
+          "reason": "Even lower baseline and continuous left column frame Workshop",
+          "ranks": {
+            "flush": 0,
+            "stable": 2,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 17,
+          "rank": "C>B>A",
+          "reason": "Continuous left column balances the full-width lower row",
+          "ranks": {
+            "stable": 2,
+            "adaptive": 1,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        },
+        {
+          "no": 16,
+          "rank": "B>A>C",
+          "reason": "B closes the gap between Front desk and Stores.",
+          "ranks": {
+            "adaptive": 1,
+            "flush": 0,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 1,
+        "adaptive": 0.5
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "adaptive",
+        "reason": "Avoid doubled area or more than two added rows"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "repair-shop",
+      "family": "repair-shop",
+      "frame": "A4",
+      "archetype": "uneven",
+      "distinct": 3,
+      "representative": false,
+      "reviews": [
+        {
+          "no": 11,
+          "rank": "B>A>C",
+          "reason": "Front desk meets Stores and Aftercare follows Workshop’s right edge",
+          "ranks": {
+            "adaptive": 1,
+            "flush": 0,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 22,
+          "rank": "A>C>B",
+          "reason": "Front desk and Aftercare finish flush with neighboring groups",
+          "ranks": {
+            "flush": 0,
+            "stable": 2,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 37,
+          "rank": "C>B>A",
+          "reason": "C keeps a consistent gutter between both complete rows.",
+          "ranks": {
+            "stable": 2,
+            "adaptive": 1,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 1,
+        "adaptive": 0.5
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "water-utility",
+      "family": "water-utility",
+      "frame": "16:9",
+      "archetype": "nested",
+      "distinct": 2,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 26,
+          "rank": "A>B",
+          "reason": "Aligned subgroup boundaries keep all four quadrants evenly divided",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 3,
+          "rank": "B>A",
+          "reason": "Equal subgroup depths create four orderly quadrants",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 34,
+          "rank": "A>B",
+          "reason": "Equal subgroup heights repeat cleanly across all four quadrants.",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.75,
+        "adaptive": 0.75
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "water-utility",
+      "family": "water-utility",
+      "frame": "4:3",
+      "archetype": "nested",
+      "distinct": 2,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 9,
+          "rank": "A=B",
+          "reason": "Both have aligned headings and balanced outer columns",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 0
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 30,
+          "rank": "B>A",
+          "reason": "Equal outer column heights frame the staggered internal headings",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 23,
+          "rank": "A>B",
+          "reason": "Equal column heights frame the four headings consistently.",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0.1666667,
+        "flush": 0.6666667,
+        "adaptive": 0.6666667
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "water-utility",
+      "family": "water-utility",
+      "frame": "1:1",
+      "archetype": "nested",
+      "distinct": 2,
+      "representative": false,
+      "reviews": [
+        {
+          "no": 9,
+          "rank": "A=B",
+          "reason": "Both have aligned headings and balanced outer columns",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 0
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 30,
+          "rank": "B>A",
+          "reason": "Equal outer column heights frame the staggered internal headings",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 23,
+          "rank": "A>B",
+          "reason": "Equal column heights frame the four headings consistently.",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0.1666667,
+        "flush": 0.6666667,
+        "adaptive": 0.6666667
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "water-utility",
+      "family": "water-utility",
+      "frame": "A4",
+      "archetype": "nested",
+      "distinct": 2,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 30,
+          "rank": "A=B",
+          "reason": "Same five columns with equally balanced space under Quality and Pipes",
+          "ranks": {
+            "stable": 0,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 16,
+          "rank": "A>B",
+          "reason": "Quality and Pipes align neatly with adjacent subgroups",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 0,
+            "stable": 1
+          },
+          "letters": {
+            "A": [
+              "flush",
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 27,
+          "rank": "B>A",
+          "reason": "Quality and Pipes match their adjacent subgroup heights.",
+          "ranks": {
+            "stable": 1,
+            "flush": 0,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush",
+              "adaptive"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0.1666667,
+        "flush": 0.6666667,
+        "adaptive": 0.6666667
+      },
+      "top": [
+        "flush",
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "observatory",
+      "family": "observatory",
+      "frame": "16:9",
+      "archetype": "uneven",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 21,
+          "rank": "B>A>C",
+          "reason": "Data and Outreach span the same width as the top row",
+          "ranks": {
+            "adaptive": 1,
+            "flush": 0,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 33,
+          "rank": "A>C>B",
+          "reason": "Full-width Data and Outreach row balances the dense upper right",
+          "ranks": {
+            "flush": 0,
+            "stable": 2,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 7,
+          "rank": "C>B>A",
+          "reason": "C fills both rows evenly, B improves Outreach alignment.",
+          "ranks": {
+            "stable": 2,
+            "adaptive": 1,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 1,
+        "adaptive": 0.5
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "observatory",
+      "family": "observatory",
+      "frame": "4:3",
+      "archetype": "uneven",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 7,
+          "rank": "B>A>C",
+          "reason": "Straight band above Data keeps nested Imaging and Spectra distinct",
+          "ranks": {
+            "adaptive": 1,
+            "flush": 0,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 29,
+          "rank": "A>C>B",
+          "reason": "Programme and Facilities extend neatly to the Data row",
+          "ranks": {
+            "flush": 0,
+            "stable": 2,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 10,
+          "rank": "C>B>A",
+          "reason": "C closes the large gap below Programme and Facilities.",
+          "ranks": {
+            "stable": 2,
+            "adaptive": 1,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 1,
+        "adaptive": 0.5
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "adaptive",
+        "reason": "Avoid doubled area or more than two added rows"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "observatory",
+      "family": "observatory",
+      "frame": "1:1",
+      "archetype": "uneven",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 18,
+          "rank": "C>B>A",
+          "reason": "Wide Observing band exposes both subgroups and shortens Outreach",
+          "ranks": {
+            "stable": 2,
+            "flush": 1,
+            "adaptive": 0
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 2,
+          "rank": "B>A>C",
+          "reason": "Full-width Observing balances both subgroups and limits empty Outreach space",
+          "ranks": {
+            "flush": 1,
+            "adaptive": 0,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        },
+        {
+          "no": 31,
+          "rank": "A>C>B",
+          "reason": "A keeps Observing siblings together and limits unused Outreach space.",
+          "ranks": {
+            "adaptive": 0,
+            "stable": 2,
+            "flush": 1
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 0.5,
+        "adaptive": 1
+      },
+      "top": [
+        "adaptive"
+      ],
+      "trial": {
+        "revision": "adaptive",
+        "reason": "Avoid doubled area or more than two added rows"
+      },
+      "first": {
+        "revision": "adaptive",
+        "reason": "Avoid doubled area or more than two added rows"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "observatory",
+      "family": "observatory",
+      "frame": "A4",
+      "archetype": "uneven",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 6,
+          "rank": "C>A>B",
+          "reason": "Equal upper panel heights create an unbroken divide above Data",
+          "ranks": {
+            "adaptive": 1,
+            "stable": 2,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        },
+        {
+          "no": 34,
+          "rank": "B>C>A",
+          "reason": "Continuous upper panels eliminate the gap above Data",
+          "ranks": {
+            "stable": 2,
+            "flush": 0,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 32,
+          "rank": "A>B>C",
+          "reason": "A aligns both rows, B retains the lower baseline.",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 1,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 1,
+        "adaptive": 0.5
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "adaptive",
+        "reason": "Avoid doubled area or more than two added rows"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "regional-hubs",
+      "family": "regional-hubs",
+      "frame": "16:9",
+      "archetype": "poster",
+      "distinct": 2,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 20,
+          "rank": "B>A",
+          "reason": "Centered final stacks keep the bottom row visually consistent",
+          "ranks": {
+            "stable": 1,
+            "adaptive": 1,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable",
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ]
+          }
+        },
+        {
+          "no": 25,
+          "rank": "A>B",
+          "reason": "Centered short stacks keep the eight column widths visually consistent",
+          "ranks": {
+            "flush": 0,
+            "stable": 1,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "stable",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 14,
+          "rank": "B>A",
+          "reason": "Centered final stacks keep all eight columns visually consistent.",
+          "ranks": {
+            "stable": 1,
+            "adaptive": 1,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable",
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0.25,
+        "flush": 1,
+        "adaptive": 0.25
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "regional-hubs",
+      "family": "regional-hubs",
+      "frame": "4:3",
+      "archetype": "poster",
+      "distinct": 2,
+      "representative": false,
+      "reviews": [
+        {
+          "no": 20,
+          "rank": "B>A",
+          "reason": "Centered final stacks keep the bottom row visually consistent",
+          "ranks": {
+            "stable": 1,
+            "adaptive": 1,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable",
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ]
+          }
+        },
+        {
+          "no": 25,
+          "rank": "A>B",
+          "reason": "Centered short stacks keep the eight column widths visually consistent",
+          "ranks": {
+            "flush": 0,
+            "stable": 1,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "stable",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 14,
+          "rank": "B>A",
+          "reason": "Centered final stacks keep all eight columns visually consistent.",
+          "ranks": {
+            "stable": 1,
+            "adaptive": 1,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable",
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0.25,
+        "flush": 1,
+        "adaptive": 0.25
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "regional-hubs",
+      "family": "regional-hubs",
+      "frame": "1:1",
+      "archetype": "poster",
+      "distinct": 3,
+      "representative": true,
+      "reviews": [
+        {
+          "no": 5,
+          "rank": "C>A>B",
+          "reason": "Even panel depths strengthen the repeating four column pattern",
+          "ranks": {
+            "adaptive": 1,
+            "stable": 2,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "adaptive"
+            ],
+            "B": [
+              "stable"
+            ],
+            "C": [
+              "flush"
+            ]
+          }
+        },
+        {
+          "no": 15,
+          "rank": "B>C>A",
+          "reason": "Continuous panel colors distinguish columns across the repeated gaps",
+          "ranks": {
+            "stable": 2,
+            "flush": 0,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "stable"
+            ],
+            "B": [
+              "flush"
+            ],
+            "C": [
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 2,
+          "rank": "A>B>C",
+          "reason": "A keeps equal blocks, C also staggers inner panels.",
+          "ranks": {
+            "flush": 0,
+            "adaptive": 1,
+            "stable": 2
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "adaptive"
+            ],
+            "C": [
+              "stable"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0,
+        "flush": 1,
+        "adaptive": 0.5
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    },
+    {
+      "id": "regional-hubs",
+      "family": "regional-hubs",
+      "frame": "A4",
+      "archetype": "poster",
+      "distinct": 2,
+      "representative": false,
+      "reviews": [
+        {
+          "no": 20,
+          "rank": "B>A",
+          "reason": "Centered final stacks keep the bottom row visually consistent",
+          "ranks": {
+            "stable": 1,
+            "adaptive": 1,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable",
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ]
+          }
+        },
+        {
+          "no": 25,
+          "rank": "A>B",
+          "reason": "Centered short stacks keep the eight column widths visually consistent",
+          "ranks": {
+            "flush": 0,
+            "stable": 1,
+            "adaptive": 1
+          },
+          "letters": {
+            "A": [
+              "flush"
+            ],
+            "B": [
+              "stable",
+              "adaptive"
+            ]
+          }
+        },
+        {
+          "no": 14,
+          "rank": "B>A",
+          "reason": "Centered final stacks keep all eight columns visually consistent.",
+          "ranks": {
+            "stable": 1,
+            "adaptive": 1,
+            "flush": 0
+          },
+          "letters": {
+            "A": [
+              "stable",
+              "adaptive"
+            ],
+            "B": [
+              "flush"
+            ]
+          }
+        }
+      ],
+      "score": {
+        "stable": 0.25,
+        "flush": 1,
+        "adaptive": 0.25
+      },
+      "top": [
+        "flush"
+      ],
+      "trial": {
+        "revision": "flush",
+        "reason": "Same row assignments"
+      },
+      "first": {
+        "revision": "flush",
+        "reason": "Alignment within the trial limits"
+      },
+      "fixed": "flush",
+      "lookup": "flush"
+    }
+  ]
+}

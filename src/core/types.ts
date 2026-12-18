@@ -11,7 +11,15 @@ export interface Model {
 }
 export type Input = Model | Capability | readonly Capability[] | { tree: Capability }
 export type Algorithm = 'balanced' | 'ordered' | 'matched' | 'capviz'
-export type Revision = 'initial' | 'cohesion' | 'guidesTrial' | 'guides' | 'hierarchy' | 'stable' | 'flush'
+export type Revision =
+  | 'initial'
+  | 'cohesion'
+  | 'guidesTrial'
+  | 'guides'
+  | 'hierarchy'
+  | 'stable'
+  | 'flush'
+  | 'adaptive'
 export interface Frame {
   width: number
   height: number
@@ -59,7 +67,7 @@ export interface PlacedNode extends Bounds {
   collapsed: boolean
   row: number
   label: Label
-  /** Size that hugs the children, present only when the box was stretched to its row. */
+  /** Size of the natural child rows before any expansion, present only on stretched groups. */
   fit?: Frame
 }
 export interface Diagnostic {

@@ -56,6 +56,19 @@ test('SVG, escaped content, manual reference and tested package exports', () => 
   assert.match(call(['render', '--manual']).stdout, /Hand composition/)
   assert.deepEqual(validate(m, layout(m)), [])
 })
+test('adaptive CLI output validates and corrupt fit metadata cannot seed another run', () => {
+  const path = join(tmp, 'adaptive.json')
+  const args = ['--fixture', 'telecom', '--revision', 'adaptive', '--frame', '1:1']
+  const l = output(['layout', ...args])
+  assert.equal(l.options.revision, 'adaptive')
+  writeFileSync(path, JSON.stringify(l))
+  const check = ['validate', '--fixture', 'telecom', '--layout', path]
+  assert.equal(output(check).ok, true)
+  l.nodes.find((n) => n.fit).fit.height++
+  writeFileSync(path, JSON.stringify(l))
+  assert.equal(output(check, 1).ok, false)
+  assert.match(call(['layout', ...args, '--previous', path], 2).stderr, /invalid-previous/)
+})
 test('previous geometry works across CLI calls', () => {
   const m = read('care'),
     series = steps(m, m.editSequences[0])

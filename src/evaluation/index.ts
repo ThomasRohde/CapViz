@@ -141,6 +141,7 @@ export function geometry(l: Layout, previous?: Layout) {
   const change = previous ? movement(previous, l) : undefined
   const edgeChecks = total(groups.map((g) => g.edgeChecks)),
     crossChecks = total(groups.map((g) => g.crossChecks))
+  const expanded = l.nodes.filter((n) => n.fit)
   const metrics = {
     nodes: l.nodes.length,
     leaves: leaves.length,
@@ -158,6 +159,10 @@ export function geometry(l: Layout, previous?: Layout) {
     maxDepth: max(l.nodes.map((n) => n.depth)),
     multiline: l.nodes.filter((n) => n.label.lines.length > 1).length,
     worstMismatch: max(bands.map((b) => b.mismatch)),
+    stretchedGroups: expanded.length,
+    maxAddedHeight: max(expanded.map((n) => n.height - n.fit!.height)),
+    maxAddedWidth: max(expanded.map((n) => n.width - n.fit!.width)),
+    maxAreaRatio: Math.max(1, max(expanded.map((n) => area(n) / area(n.fit!)))),
     rootMismatch: groups[0]?.peakMismatch ?? 0,
     mismatchSum: total(bands.map((b) => b.mismatch)),
     nestedP90: percentile(

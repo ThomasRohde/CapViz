@@ -9,7 +9,7 @@ import { manualReference } from '../experiments/manual.js'
 import type { Drawing } from '../experiments/manual.js'
 
 export const variants = {
-  capviz: 'CapViz',
+  capviz: 'CapViz · Stable',
   ordered: 'Ordered frontier',
   matched: 'Matched rows',
   balanced: 'Balanced rows',
@@ -18,6 +18,7 @@ export const variants = {
   guides: '02 · Shared columns',
   hierarchy: '03 · Hierarchy',
   flush: '05 · Flush rows',
+  adaptive: '06 · Adaptive Flush',
   control: 'No neighbour slots',
   manual: 'Hand composition',
 } as const

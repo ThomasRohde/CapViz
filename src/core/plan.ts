@@ -8,9 +8,11 @@ export interface Plan extends Frame {
   fit?: Frame
 }
 /** Revisions that include the cycle 4 update repairs. */
-export const repairing = (o: Settings) => o.revision === 'stable' || o.revision === 'flush'
+export const repairing = (o: Settings) =>
+  o.revision === 'stable' || o.revision === 'flush' || o.revision === 'adaptive'
 /** The flush revision stretches containers after the search. Leaves never change. */
 export const flush = (o: Settings) => o.revision === 'flush' && o.algorithm === 'capviz'
+export const adaptive = (o: Settings) => o.revision === 'adaptive' && o.algorithm === 'capviz'
 export function shape(node: Branch, rows: Plan[][], o: Settings): Plan {
   if (!rows.length) return { node, rows, width: o.leafWidth, height: o.leafHeight }
   const pad = node.depth ? o.padding : 0

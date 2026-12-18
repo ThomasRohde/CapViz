@@ -21,8 +21,20 @@ Open [CapViz on localhost](http://127.0.0.1:4186/). If port 4186 is in use, the 
 
 - **Map** lets you change the target frame, set a width limit, collapse groups and export SVG or PNG.
 - **Compare** shows two layouts at the same scale. Pan and zoom together, or fit each map independently.
-- **Inspect** highlights uneven rows, repeating edges, empty regions, label bounds and movement after edits.
+- **Inspect** highlights uneven rows, repeating edges, stretched groups, empty regions, label bounds and movement after edits.
 - **Blind review** randomizes the two sides and hides the algorithm names until you record a preference.
+
+## Compare Stable, Flush and Adaptive Flush
+
+The [blind visual study](research/BLIND-REVIEW.md) recommends **Flush for new maps**. The [local results viewer](http://127.0.0.1:4186/research/gallery/review.html) shows the three layouts at the same scale for 39 models in four frames. Filter by archetype, inspect the anonymous reviewers’ rankings, or check where the experimental Auto selector disagrees with the panel.
+
+Stable remains the default. Choose **06 · Adaptive Flush** in either comparison pane to try Run 6. It looks for a better arrangement when aligning every group would create large empty bands. The **Stretched groups** layer outlines expanded groups and shades the height they gained.
+
+[Compare Flush with Adaptive Flush locally](http://127.0.0.1:4186/?model=telecom&frame=1:1&baseline=flush&compare=adaptive&inspect=stretch) · [See the three-way study](research/RUN6.md) · [Browse the renders locally](http://127.0.0.1:4186/research/gallery/#r6)
+
+![Stable, Flush and Adaptive Flush on square Fibre connectivity. Adaptive moves Customer accounts to its own row.](research/gallery/r6-telecom-1x1.png)
+
+Use `layout(model, { revision: 'flush' })` or `layout(model, { revision: 'adaptive' })`. On the command line, try `node cli/capviz.mjs render --fixture telecom --frame 1:1 --revision adaptive --out .tmp/adaptive.svg`. Auto remains an offline research preview.
 
 ## What changes after an edit?
 

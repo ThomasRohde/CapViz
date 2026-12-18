@@ -48,7 +48,7 @@ A capability requires nonblank string `id` and `name`. IDs are unique across the
 | `frontier` | 24 | Retained child alternatives for the bounded searches, 4 through 64 |
 | `budget` | 800,000 | Search units from 0 to 5,000,000. The separate balanced pass is outside the budget |
 | `neighbourRetention` | true | Reserve slots for neighbour-requested heights |
-| `revision` | `stable` | For comparison only, `initial`, `cohesion`, `guidesTrial`, `guides` or `hierarchy`. The trial is a rejected experiment. The revision also determines the renderer's header and text profile |
+| `revision` | `stable` | Use `flush` for Run 5 or `adaptive` for Run 6 with `algorithm: 'capviz'`. Earlier experiments include `initial`, `cohesion`, `guidesTrial`, `guides` and `hierarchy`. The revision also determines the header and text profile |
 | `locks` | `[]` | Non-empty hard placement requests are rejected as unsupported |
 
 Geometric sizes, frame dimensions and `maxWidth` range from 1 to 10,000,000. Padding, gap and depth range from 0 to 10,000,000. Unknown options are rejected. Supply only serializable settings. Treat exported presets and results as immutable.
@@ -58,6 +58,7 @@ Geometric sizes, frame dimensions and `maxWidth` range from 1 to 10,000,000. Pad
 `Layout.version` is 1. The outer width and height tightly enclose the visible roots. `nodes` is a flat, ordered depth-first list. There is no artificial node in this list. Each placement includes the following fields.
 
 - `id`, `name`, `parentId` (null at the top), `depth`, `leaf`, `collapsed` and a zero-based sibling `row`.
+- `fit?: { width, height }` records the unstretched size only on an expanded group. Save it with the layout. Both validation and incremental search reconstruct these dimensions from the rows before trusting them. Altered, missing or surplus values yield `invalid-fit` on validation and `invalid-previous` when reused.
 - `x`, `y`, `width` and `height` in diagram coordinates measured from the top left. `localX` and `localY` are offsets from the parent's outer top left. A centred row can have half-pixel offsets.
 - `label.lines`, estimated pixel `widths`, `lineHeight`, `size`, `fits` and a node-local `box`. Render leaves centred in their rectangle and titles within the reserved top band. The SVG renderer centres the line block and uses a baseline offset of 0.35 times the font size. It uses Arial, Helvetica or a sans-serif fallback.
 
