@@ -64,3 +64,10 @@ test('flush updates reuse the previous map as well as stable updates', () => {
     }
   }
 })
+test('a flush budget fallback keeps the hugging contract', () => {
+  const m = read('care'),
+    l = layout(m, { revision: 'flush', budget: 3 })
+  assert.equal(l.stats.fallback, true)
+  assert.deepEqual(evaluate(m, l).violations, [])
+  assert.ok(l.nodes.every((n) => !n.fit))
+})

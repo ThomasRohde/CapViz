@@ -110,7 +110,7 @@ export function validate(input: Input, l: Layout, contract: Constraints = {}): D
       last = Math.max(last, right(n))
       end = Math.max(end, bottom(n))
     }
-    if (flush(o) && !contract.looseInsets) {
+    if (flush(o) && !l.stats?.fallback && !contract.looseInsets) {
       // Stretched containers: the first row starts at the title, the groups of a
       // row share its height, and a row that holds a group spans the parent.
       const rows = new Map<number, PlacedNode[]>()
