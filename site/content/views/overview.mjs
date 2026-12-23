@@ -172,6 +172,7 @@ export default {
     wait: 'Zoom into 3,073 capabilities',
     search: true,
     wide: true,
+    smallSize: [1120, 700],
     phone: { width: 390, height: 1100, minText: 10.5, names: 'short' },
     choose: ['color', ['maturity', 'importance', 'spend', 'lead']],
     columns: ['Maturity'],

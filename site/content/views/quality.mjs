@@ -210,6 +210,7 @@ export default {
     ],
     not: 'What AI costs, what it saves, or if the law permits it. The percentages are estimates, so write down who made them.',
     wide: true,
+    smallSize: [960, 600],
     phone: { width: 480, height: 1400, minText: 8.5, names: 'short' },
     columns: ['Automation', 'Maturity', 'Importance'],
     optional: ['Importance'],

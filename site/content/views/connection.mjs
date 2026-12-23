@@ -368,6 +368,7 @@ export default {
     ],
     not: 'The price, the contracts, the people or the time. A copy can be a new system, but it can also be a service that one side buys from the other for a year.',
     wide: true,
+    cardSize: [860, 560],
     phone: { width: 420, height: 1000, minText: 9, names: 'short' },
     columns: ['Needs', 'Products'],
     optional: ['Products'],

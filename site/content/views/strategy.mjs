@@ -261,6 +261,7 @@ export default {
     ],
     not: 'The real price of an improvement. The view takes the yearly cost as a sign of the effort, so ask the people who will do the work.',
     wide: true,
+    smallSize: [960, 600],
     phone: { width: 420, height: 1100, minText: 9, names: 'short' },
     columns: ['Maturity', 'Target', 'Importance', 'Cost'],
     optional: ['Importance', 'Cost'],

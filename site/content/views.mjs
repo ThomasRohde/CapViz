@@ -9,6 +9,8 @@
 // - choose: a channel that the reader can change, and the attributes for it.
 // - play: the slider that starts by itself, and its first value.
 // - card: other values of the parameters for the link picture.
+// - cardSize, smallSize: the size of the drawing in the link picture and in the small picture, when
+//   the usual one leaves out too much.
 // - ground: a colour behind the view, when its own colour is too plain for a page.
 // - wide: the view is above the text, not beside it.
 // - phone: the size and the names of the drawing in a narrow window. A tall drawing has larger text.
