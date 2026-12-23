@@ -80,7 +80,10 @@ export async function toPng(scene: Scene, options: PngOptions = {}): Promise<Blo
     const canvas = document.createElement('canvas')
     canvas.width = Math.round(scene.width * scale)
     canvas.height = Math.round(scene.height * scale)
-    canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height)
+    // The picture goes to a file and not to the screen. Safari gives no file from a canvas in the graphics
+    // processor when that processor is busy or not there, so this one is in the normal memory.
+    const pen = canvas.getContext('2d', { willReadFrequently: true })!
+    pen.drawImage(image, 0, 0, canvas.width, canvas.height)
     return await new Promise((resolve, reject) =>
       canvas.toBlob(
         (b) => (b ? resolve(b) : reject(new Error('The browser could not make the PNG file'))),

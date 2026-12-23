@@ -469,7 +469,8 @@ async function browserPng(svg: string, width: number, height: number): Promise<U
     const canvas = document.createElement('canvas')
     canvas.width = width
     canvas.height = height
-    canvas.getContext('2d')!.drawImage(image, 0, 0, width, height)
+    // In the normal memory, because Safari can give no file from a canvas in the graphics processor.
+    canvas.getContext('2d', { willReadFrequently: true })!.drawImage(image, 0, 0, width, height)
     const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'))
     if (!blob) throw new Error('The browser could not make the PNG file')
     return new Uint8Array(await blob.arrayBuffer())
