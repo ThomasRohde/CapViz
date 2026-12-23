@@ -1,6 +1,7 @@
 import type { Scene } from '../scene/frame.js'
 import type { Mark } from '../scene/node.js'
-import { clip } from './clip.js'
+import { clip, cut, formBox, windowOf } from './clip.js'
+import type { Extent, Window } from './clip.js'
 
 /**
  * A drawing in its simplest form, for a program that reads only a part of SVG. All shapes are in the units of
@@ -20,6 +21,13 @@ export interface Ink {
   color: string
   alpha: number
 }
+/** Colours that go from one into the next along a line. */
+export interface Shade {
+  id: string
+  from: [number, number]
+  to: [number, number]
+  stops: (Ink & { at: number })[]
+}
 export interface Stroke extends Ink {
   width: number
   cap: 'flat' | 'round' | 'square'
@@ -32,18 +40,24 @@ export interface Shape {
     | { type: 'rect'; x: number; y: number; width: number; height: number; r: number }
     | { type: 'ellipse'; x: number; y: number; rx: number; ry: number }
     | { type: 'path'; path: Segment[] }
-  fill?: Ink
+  /** With a `shade`, the colour is the mean one, for a program that has no shades. */
+  fill?: Ink & { shade?: Shade }
   stroke?: Stroke
+  /** A part inside another part is a hole, in each direction of the lines. */
+  evenodd?: boolean
   /** The size of a soft edge, from a blur. */
   blur?: number
 }
 export interface Run extends Ink {
   text: string
   bold: boolean
+  /** The space after each letter, when it is not the one of the label. */
+  spacing?: number
 }
 export interface Label {
   kind: 'label'
-  lines: { x: number; y: number; runs: Run[] }[]
+  /** With `places`, each letter has the middle of its own place, as on a board with flaps. */
+  lines: { x: number; y: number; runs: Run[]; places?: number[] }[]
   anchor: 'start' | 'middle' | 'end'
   size: number
   family: string
@@ -271,7 +285,31 @@ const named: Readonly<Record<string, string>> = {
   yellow: 'FFFF00',
   orange: 'FFA500',
 }
-/** A colour of SVG as six digits and its strength. A gradient gives its first colour. */
+const stopsOf = (mark: Mark | undefined, alpha: number): Shade['stops'] =>
+  (mark?.children ?? []).flatMap((c) => {
+    if (typeof c === 'string' || c.tag !== 'stop') return []
+    const ink = inkOf(c.attrs['stop-color'], alpha * num(c.attrs['stop-opacity'], 1))
+    const at = num(c.attrs.offset) / (String(c.attrs.offset).endsWith('%') ? 100 : 1)
+    return ink ? [{ ...ink, at: Math.max(0, Math.min(1, at)) }] : []
+  })
+
+/** The colour between two others. */
+export function between(a: Ink, b: Ink, t: number): Ink {
+  const part = (s: string, i: number) => parseInt(s.slice(i, i + 2), 16)
+  const color = [0, 2, 4].map((i) =>
+    Math.round(part(a.color, i) + (part(b.color, i) - part(a.color, i)) * t)
+      .toString(16)
+      .padStart(2, '0'),
+  )
+  return { color: color.join('').toUpperCase(), alpha: a.alpha + (b.alpha - a.alpha) * t }
+}
+
+const linkOf = (value: unknown) => /^url\(\s*["']?#([^)"']+)/.exec(String(value ?? '').trim())?.[1]
+
+/**
+ * A colour of SVG as six digits and its strength. A gradient gives the colour in its middle. A pattern gives
+ * no colour, because it is only a texture on top of one.
+ */
 export function inkOf(
   value: unknown,
   alpha = 1,
@@ -294,10 +332,14 @@ export function inkOf(
     )
     return { color: color.join('').toUpperCase(), alpha: alpha * a }
   }
-  const link = /^url\(\s*["']?#([^)"']+)/.exec(s)?.[1]
-  const stop =
-    link && defs.get(link)?.children.find((c): c is Mark => typeof c !== 'string' && c.tag === 'stop')
-  if (stop) return inkOf(stop.attrs['stop-color'], alpha, new Map())
+  const link = linkOf(s)
+  if (link !== undefined) {
+    const stops = stopsOf(defs.get(link), alpha)
+    const next = stops.findIndex((p) => p.at >= 0.5)
+    if (next < 1) return stops[next < 0 ? stops.length - 1 : 0]
+    const [a, b] = [stops[next - 1], stops[next]]
+    return between(a, b, (0.5 - a.at) / (b.at - a.at || 1))
+  }
   const known = s.toLowerCase()
   return { color: Object.hasOwn(named, known) ? named[known] : '000000', alpha }
 }
@@ -318,6 +360,7 @@ const passed = [
   'letter-spacing',
   'paint-order',
   'text-decoration',
+  'fill-rule',
 ]
 type Style = Readonly<Record<string, string | number>>
 interface State {
@@ -325,11 +368,38 @@ interface State {
   matrix: Matrix
   opacity: number
   blur: number
+  /** What the drawing shows of the marks in this group. */
+  windows: readonly (Extent | Window)[]
 }
 
 const num = (v: unknown, other = 0) => {
   const n = typeof v === 'number' ? v : parseFloat(String(v ?? ''))
   return Number.isFinite(n) ? n : other
+}
+
+/** The line of a gradient in the units of the scene. */
+function shadeOf(
+  value: unknown,
+  alpha: number,
+  defs: ReadonlyMap<string, Mark>,
+  m: Matrix,
+  form: Shape['form'],
+): Shade | undefined {
+  const id = linkOf(value)
+  const mark = id ? defs.get(id) : undefined
+  const stops = mark?.tag === 'linearGradient' ? stopsOf(mark, alpha) : []
+  if (!mark || stops.length < 2) return undefined
+  const { x1, y1, x2, y2, gradientUnits } = mark.attrs
+  const ends: [number, number][] = [
+    [num(x1), num(y1)],
+    [num(x2, 1), num(y2)],
+  ]
+  const b = formBox(form)
+  const [from, to] =
+    gradientUnits === 'userSpaceOnUse'
+      ? ends.map(([x, y]) => at(m, x, y))
+      : ends.map(([x, y]): [number, number] => [b.x + x * b.width, b.y + y * b.height])
+  return { id: id!, from, to, stops }
 }
 
 /** The simple form of a drawing. */
@@ -351,6 +421,25 @@ export function paint(scene: Scene): Item[] {
       matrix,
       opacity: up.opacity * num(attrs.opacity, 1),
       blur: soft && typeof soft !== 'string' ? num(soft.attrs.stdDeviation) * scaleOf(matrix) : up.blur,
+      windows: up.windows,
+    }
+    const window = defs.get(linkOf(attrs['clip-path']) ?? '')
+    if (window) {
+      const forms = window.children.flatMap((c) => {
+        const form =
+          typeof c === 'string' ? undefined : formOf(c, times(matrix, matrixOf(c.attrs.transform)))
+        return form ? [form] : []
+      })
+      const [first] = forms
+      const plain = forms.length === 1 && first.type === 'rect' && !first.r
+      state.windows = [...up.windows, plain ? formBox(first) : windowOf(forms, up.windows.length)]
+    }
+    // A mask that fades at its edges becomes a frame with clear edges.
+    const fade = defs.get(linkOf(attrs.mask) ?? '')?.attrs
+    if (fade?.maskUnits === 'userSpaceOnUse') {
+      const [x, y] = at(matrix, num(fade.x), num(fade.y))
+      const [a, b] = at(matrix, num(fade.x) + num(fade.width), num(fade.y) + num(fade.height))
+      state.windows = [...state.windows, { x, y, width: a - x, height: b - y }]
     }
     if (state.opacity <= 0.001 || attrs.display === 'none' || attrs.visibility === 'hidden') return []
     if (mark.tag === 'g' || mark.tag === 'a') {
@@ -376,15 +465,33 @@ export function paint(scene: Scene): Item[] {
     if (!form || (!seen(fill) && !seen(stroke))) return []
     // A soft edge starts outside its shape, so such a shape keeps some room around the frame.
     const more = 1.5 * state.blur
-    return clip(
-      {
-        kind: 'shape',
-        form,
-        ...(seen(fill) ? { fill } : {}),
-        ...(seen(stroke) ? { stroke } : {}),
-        ...(state.blur ? { blur: state.blur } : {}),
-      },
-      { x: -more, y: -more, width: scene.width + 2 * more, height: scene.height + 2 * more },
+    const shade = fill && shadeOf(style.fill, alpha('fill-opacity'), defs, matrix, form)
+    const whole: Shape = {
+      kind: 'shape',
+      form,
+      ...(seen(fill) ? { fill: { ...fill!, ...(shade ? { shade } : {}) } } : {}),
+      ...(seen(stroke) ? { stroke } : {}),
+      ...(style['fill-rule'] === 'evenodd' ? { evenodd: true } : {}),
+      ...(state.blur ? { blur: state.blur } : {}),
+    }
+    // Office draws the line above the surface. So a line behind its surface is a shape of its own, below it.
+    const behind = whole.fill && whole.stroke && style['paint-order'] === 'stroke'
+    const layers = behind
+      ? [
+          { ...whole, fill: undefined },
+          { ...whole, stroke: undefined },
+        ]
+      : [whole]
+    const room = {
+      x: -more,
+      y: -more,
+      width: scene.width + 2 * more,
+      height: scene.height + 2 * more,
+    }
+    const shapes = layers.flatMap((l) => clip(l, room))
+    return state.windows.reduce<Shape[]>(
+      (list, w) => list.flatMap((s) => ('width' in w ? clip(s, w) : cut(s, w))),
+      shapes,
     )
   }
   const start: State = {
@@ -392,6 +499,7 @@ export function paint(scene: Scene): Item[] {
     matrix: still,
     opacity: 1,
     blur: 0,
+    windows: [],
   }
   return scene.marks.flatMap((m) => visit(m, start))
 }
@@ -489,8 +597,13 @@ function labels(mark: Mark, state: State, defs: ReadonlyMap<string, Mark>): Item
     if (c.attrs.x !== undefined) x = num(c.attrs.x)
     if (c.attrs.y !== undefined) y = num(c.attrs.y)
     y += num(c.attrs.dy)
-    add(runOf(c.children.filter((t) => typeof t === 'string').join(''), own), placed)
+    // Office does not know a distance between two parts of a line, so a space takes its place.
+    const gap = num(c.attrs.dx) > 0.1 * num(state.style['font-size'], 13) ? '\u00A0' : ''
+    add(runOf(gap + c.children.filter((t) => typeof t === 'string').join(''), own), placed)
   }
+  // A list of places: one for each letter.
+  const places = numbers(String(mark.attrs.x ?? '')).map((v) => at(matrix, v, y)[0])
+  if (places.length > 1 && lines.length === 1 && upright(matrix)) lines[0] = { ...lines[0], places }
   const shown = lines.filter((l) => l.runs.some((r) => r.text.trim() && r.alpha > 0.004))
   if (!shown.length || !(size > 0)) return []
   const turn = (Math.atan2(matrix[1], matrix[0]) * 180) / Math.PI
@@ -506,6 +619,7 @@ function labels(mark: Mark, state: State, defs: ReadonlyMap<string, Mark>): Item
         x: ox + (l.x - shown[0].x) * k,
         y: oy + (l.y - shown[0].y) * k,
         runs: l.runs,
+        ...(l.places ? { places: l.places } : {}),
       })),
       anchor: anchor === 'middle' || anchor === 'end' ? anchor : 'start',
       size,

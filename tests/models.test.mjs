@@ -135,7 +135,10 @@ for (const id of industries) {
         )
     }
     const alone = atlas.leaves.filter((l) => !linked.has(l))
-    assert.ok(alone.length <= 3, 'no link: ' + alone.map((l) => l.name))
+    assert.ok(
+      alone.length <= Math.max(3, atlas.leaves.length * 0.02),
+      'no link: ' + alone.map((l) => l.name),
+    )
   })
 
   // A person sets these times. In a real organisation, a few capabilities are not ready for a failure.

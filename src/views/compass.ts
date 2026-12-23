@@ -24,6 +24,7 @@ export const compass = defineView({
   guide:
     'One capability is at the centre. North shows the products that use it. South shows the technology below it. West shows what it needs. East shows what needs it. Select a neighbour to go there.',
   aspect: 1.75,
+  least: 560,
   ground: (t) => groundOf(t, '#F2F5F6'),
   follows: 'capability',
   // It shows one capability and what it touches, so the size of the model makes no difference.

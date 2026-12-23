@@ -12,6 +12,7 @@ import {
   parseTable,
   readWorkbook,
   slideSize,
+  systemFonts,
   toDeckBytes,
   toPlainSvg,
   toPptx,
@@ -19,8 +20,9 @@ import {
   toWorkbookBytes,
   views,
 } from '../dist/capviz.js'
-import { clip } from '../dist/office/clip.js'
+import { clip, cut, windowOf } from '../dist/office/clip.js'
 import { readPath } from '../dist/office/paint.js'
+import { toShapes } from '../dist/office/picture.js'
 import { childOf, childrenOf, parseXml } from '../dist/office/xml.js'
 import { crc32, readZip, writeZip } from '../dist/office/zip.js'
 
@@ -641,7 +643,9 @@ test('a plain drawing uses only the parts of SVG that Office knows', async () =>
     visit(root)
     assert.deepEqual(
       [...tags].filter(
-        (t) => !['svg', 'g', 'rect', 'circle', 'ellipse', 'path', 'text', 'tspan'].includes(t),
+        (t) =>
+          !['svg', 'g', 'rect', 'circle', 'ellipse', 'path', 'text', 'tspan'].includes(t) &&
+          !['defs', 'linearGradient', 'stop'].includes(t),
       ),
       [],
       view.id,
@@ -666,4 +670,90 @@ test('paths and clips have the correct geometry', () => {
     ['L', 10, 5],
   ])
   assert.deepEqual(clip({ kind: 'shape', form: { ...square, x: 20 }, fill: ink }, frame), [])
+})
+
+test('a clip of any form keeps the inside of a shape, with its holes', () => {
+  const ink = { color: '000000', alpha: 1 }
+  const area = (path) => {
+    let sum = 0,
+      from,
+      x,
+      y
+    for (const s of path) {
+      if (s[0] === 'M') from = [s[1], s[2]]
+      const [a, b] = s[0] === 'Z' ? from : [s[1], s[2]]
+      if (s[0] !== 'M') sum += (x * b - a * y) / 2
+      ;[x, y] = [a, b]
+    }
+    return Math.abs(sum)
+  }
+  const near = (a, b, text) => assert.ok(Math.abs(a - b) < 0.02, text + ': ' + a + ' and not ' + b)
+  const form = (d) => ({ type: 'path', path: readPath(d) })
+  const shape = (d) => ({ kind: 'shape', form: form(d), fill: ink })
+  const triangle = windowOf([form('M0 0H20L0 20z')])
+  const part = (d, w = triangle) => cut(shape(d), w).reduce((sum, s) => sum + area(s.form.path), 0)
+  near(part('M0 0H10V10H0z'), 100, 'inside, with a common border')
+  near(part('M-5 -5H40V40H-5z'), 200, 'the shape is all around the area')
+  near(part('M10 0H30V20H10z'), 50, 'one corner is cut')
+  near(part('M0 30H10V40H0z'), 0, 'outside')
+  // A comb with three teeth goes in and out of the area.
+  near(part('M-9 1H5V3H-5V5H5V7H-5V9H5V11H-9z'), 3 * 10, 'three separate parts')
+  const ring = windowOf([form('M0 0H20V20H0zM5 5V15H15V5z')])
+  near(part('M-1 -1H21V21H-1z', ring), 300, 'a hole in the area')
+  near(
+    part('M0 0H20V20H0zM8 8V12H12V8z', windowOf([form('M0 0H10V20H0z')])),
+    200 - 8,
+    'a hole in the shape',
+  )
+  const line = {
+    ...shape('M-5 5H40'),
+    fill: undefined,
+    stroke: { ...ink, width: 1, cap: 'flat', join: 'miter' },
+  }
+  const [inside] = cut(line, triangle)
+  near(inside.form.path[0][1], 0, 'the start of a line')
+  near(inside.form.path.at(-1)[1], 15, 'the end of a line')
+})
+
+test('the slides keep the light, the edges and the letters of each view', async () => {
+  const bank = createAtlas(model('retail-bank.json'))
+  const plain = (view) => toPlainSvg(draw(bank, view, { ...slideSize, fonts: systemFonts }))
+  const native = (view) =>
+    toShapes(draw(bank, view, { ...slideSize, fonts: systemFonts }), {
+      x: 0,
+      y: 0,
+      scale: 9000,
+      id: 10,
+      names: new Map(),
+      title: 'Picture',
+      description: '',
+    }).xml
+  // The sunlight in the water becomes weaker, down to nothing.
+  const beam = parseXml(await plain('iceberg'))
+  const stops = all(beam, 'stop').map((s) => Number(s.attrs['stop-opacity'] ?? 1))
+  assert.ok(stops.includes(0) && stops.some((v) => v > 0 && v < 0.3), 'a gradient keeps its strength')
+  assert.match(native('iceberg'), /<a:gradFill[^>]*><a:gsLst>.*?<a:alpha val="0"\/>.*?<a:lin ang="5400000"/)
+  // The texture of the plate is not a black surface.
+  assert.doesNotMatch(await plain('clockwork'), /fill="#000000"/)
+  assert.match(await plain('clockwork'), /fill-rule="evenodd"/)
+  // On the board, each letter stands on its own flap. In PowerPoint, the name stays one text.
+  const board = all(parseXml(await plain('arrivals')), 'text')
+  assert.ok(board.filter((t) => [...t.text].length === 1).length > 100)
+  const words = [...native('arrivals').matchAll(/<p:txBody>.*?<\/p:txBody>/g)].map(([w]) =>
+    [...w.matchAll(/<a:t>(.*?)<\/a:t>/g)].map((m) => m[1]).join(''),
+  )
+  assert.ok(words.includes('Product strategy'), 'a name is one text')
+})
+
+test('a long question gets a smaller title, so it stays on one line', async () => {
+  const bank = createAtlas(model('retail-bank.json'))
+  const { xml } = await parts(await toDeckBytes(bank, { views: ['constellations', 'map'] }))
+  const size = (n) => {
+    const [title] = all(xml.get('ppt/slides/slide' + n + '.xml'), 'sp').filter((sp) =>
+      all(sp, 'ph').some((ph) => ph.attrs.type === 'title'),
+    )
+    return all(title, 'rPr')[0].attrs.sz
+  }
+  assert.ok(Number(size(2)) < 2800)
+  assert.equal(size(3), undefined)
 })

@@ -356,6 +356,13 @@ const notesXml = (text: string) =>
   ) +
   `</p:cSld>${inherit}</p:notes>`
 
+/** The size for a title that goes on one line, with 28 points as the largest. */
+function fitTitle(title: string) {
+  const width = spots.title.width * 72 * 0.97
+  const sizes = [28, 26, 24, 22, 20, 18]
+  return sizes.find((size) => systemFonts.body.width(title, size, 700) <= width) ?? 18
+}
+
 /** The largest text that fits beside the picture, and the sentences that have room. */
 function fitFindings(texts: readonly string[]) {
   const face = systemFonts.body
@@ -469,7 +476,8 @@ async function browserPng(svg: string, width: number, height: number): Promise<U
     const canvas = document.createElement('canvas')
     canvas.width = width
     canvas.height = height
-    canvas.getContext('2d')!.drawImage(image, 0, 0, width, height)
+    // In the normal memory, because Safari can give no file from a canvas in the graphics processor.
+    canvas.getContext('2d', { willReadFrequently: true })!.drawImage(image, 0, 0, width, height)
     const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'))
     if (!blob) throw new Error('The browser could not make the PNG file')
     return new Uint8Array(await blob.arrayBuffer())
@@ -558,6 +566,7 @@ async function build(input: readonly (Scene | SlideInput)[], options: PptxOption
     const title = s.title ?? view.question
     options.onProgress?.(i, slides.length, view.title)
     const { size, shown } = fitFindings(findings)
+    const large = fitTitle(title)
     // The picture keeps its shape inside its place.
     const area = shown.length ? spots.picture : { ...spots.picture, width: 12.33 }
     const k = Math.min(area.width / scene.width, area.height / scene.height)
@@ -606,7 +615,12 @@ async function build(input: readonly (Scene | SlideInput)[], options: PptxOption
     })
     const plain = { ph: 'type="body" sz="quarter" idx="11"', id: 5, name: 'Findings' }
     const body =
-      holder({ id: 2, name: 'Title', ph: 'type="title"', text: paragraph(title) }) +
+      holder({
+        id: 2,
+        name: 'Title',
+        ph: 'type="title"',
+        text: paragraph(title, '', large === 28 ? '' : ` sz="${large * 100}"`),
+      }) +
       holder({
         id: 3,
         name: 'Name of the view',

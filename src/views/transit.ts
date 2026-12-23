@@ -26,6 +26,7 @@ export const transit = defineView({
   title: 'Transit map',
   question: 'How does value flow through the capabilities?',
   family: 'connection',
+  least: 520,
   guide:
     'Each line is a journey. Each station is a capability. A large station with a number is on that many journeys, so a fault there can touch them all. A yellow station is weak.',
   limit: 80,
@@ -69,6 +70,8 @@ export const transit = defineView({
     )
     const pitch = area / plan.columns
     const high = c.height / items.length
+    // Two lines need room between them for the names of both.
+    if (c.width < 1000 && high < 62) c.enlarge = Math.min(1.5, 62 / high)
     const thick = Math.min(11, high * 0.11)
     const picked = items.findIndex((i) => i.id === c.param('journey'))
     const X = (col: number) => side + (col + 0.5) * pitch

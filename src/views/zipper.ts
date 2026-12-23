@@ -14,6 +14,7 @@ export const zipper = defineView({
   guide:
     'Each pair of teeth is one group. The length of a bar shows the value in each organisation. Below the slider, the decision is made and the zipper is closed. Above the slider, the groups are still open.',
   aspect: 1.6,
+  least: 460,
   ground: (t) => groundOf(t, '#EEF2F4'),
   limit: 60,
   counts: 'groups',

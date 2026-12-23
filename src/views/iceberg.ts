@@ -352,6 +352,9 @@ export const iceberg = defineView({
       return sideLabel(c, (l.top + l.bottom) / 2, l.name, rows, column)
     })
     spread(labels, ice.water + 8, c.height - 4)
+    // In a low drawing, the words below the water need more height than there is.
+    const crowd = sum(labels.map((l) => l.height + 4)) / (c.height - ice.water - 12)
+    if (c.width < 1000 && crowd > 1) c.enlarge = Math.min(1.7, crowd)
     const over = ice.water - boat * 1.35 - 10
     const words = (rows: string[]) => sideLabel(c, 0, 'What ' + who + ' sees', rows, column)
     const long = words([many(tip.nodes), ruleOf(c)])

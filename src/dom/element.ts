@@ -1,5 +1,5 @@
 import type { AtlasInput } from '../model/types.js'
-import { Mounted } from './mount.js'
+import { Mounted } from './all.js'
 import type { MountOptions } from './mount.js'
 
 /**

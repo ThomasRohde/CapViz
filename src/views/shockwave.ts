@@ -66,6 +66,7 @@ export const shockwave = defineView({
   guide:
     'The capability that stops is at the centre. The distance from the centre is time. Each name is on the ring where it feels the failure. Select a name to make it stop.',
   aspect: 1.5,
+  least: 440,
   ground: (t) => (t.dark ? '#0A1A22' : '#0E2430'),
   follows: 'capability',
   limit: 160,

@@ -25,6 +25,7 @@ export const sealevel = defineView({
   title: 'Sea level',
   question: 'What still sets us apart when the market catches up?',
   family: 'strategy',
+  least: 400,
   guide:
     'Height shows our lead. The sea is what all others can do. Raise the sea. The islands that stay above the water still make a difference. Islands that are close together are from the same group.',
   ground: () => sea[0],

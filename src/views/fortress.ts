@@ -177,6 +177,10 @@ export const fortress = defineView({
     const open = breaches(c, c.range('limit'))
     // The fort does not change when the reader moves the limit.
     const fort = c.keep('fort ' + keyOf(c), () => build(c))
+    // In a very small fort, the stores leave no place for the number.
+    const heart = heartOf(c, fort.plan)
+    if (c.width < 1000 && fort.sections.length < 300 && fort.sections.some((s) => onHeart(s, heart)))
+      c.enlarge = 1.2
     const strong = [...important(c)]
       .filter((l) => !open.includes(l) && strength(c.measure('wall'), l) !== undefined)
       .sort((a, b) => strength(c.measure('wall'), b)! - strength(c.measure('wall'), a)!)
@@ -191,7 +195,7 @@ export const fortress = defineView({
       open,
       strong,
       key: keyOf(c),
-      heart: heartOf(c, fort.plan),
+      heart,
       signs: [...(islands?.values() ?? [])].map((s) => s.box),
     }
     const arrows = attacks(field)
@@ -250,7 +254,7 @@ function build(c: Context) {
       .flatMap((s) => s.slot.wall.line(s.slot.from, s.slot.to, s.thick ?? thick * 0.4)),
   )
   const sections = parts.flat()
-  settle(sections, segments(yard), yard)
+  settle(sections, segments(yard), yard, heartOf(c, plan))
   return { plan, rim, thick, sections, yard }
 }
 
@@ -352,8 +356,14 @@ function man(
   })
 }
 
-/** Move the stores away from each other and from the walls, as little as possible. */
-function settle(sections: Section[], court: Line[], yard: Point[]) {
+/** Does a store stand on the number in the middle of the fort? */
+const onHeart = ({ store }: Section, b: Box, p = store.at) => {
+  const r = store.side * 0.6
+  return p[0] > b.x - r && p[0] < b.x + b.width + r && p[1] > b.y - r && p[1] < b.y + b.height + r
+}
+
+/** Move the stores away from each other, from the walls and from the number, as little as possible. */
+function settle(sections: Section[], court: Line[], yard: Point[], heart: Box) {
   // In a very large model the stores are dots, and they stay where they are.
   if (sections.length > 1000) return
   const done = new Squares<Section>(110)
@@ -375,6 +385,7 @@ function settle(sections: Section[], court: Line[], yard: Point[]) {
     const home = inside(start, yard)
     const clear = (p: Point, slack: number) =>
       together(p, start, near) === home &&
+      !onHeart(s, heart, p) &&
       others.every(
         (o) => Math.hypot(o.store.at[0] - p[0], o.store.at[1] - p[1]) > (r + o.store.side * 0.6) * slack,
       ) &&
