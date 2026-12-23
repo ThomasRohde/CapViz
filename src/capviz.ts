@@ -10,8 +10,8 @@ import type { Encoding, Support, View } from './views/view.js'
 export * from './index.js'
 
 export { Atlas, createAtlas } from './model/atlas.js'
-export type { AtlasOptions } from './model/atlas.js'
-export { compare } from './model/compare.js'
+export type { AtlasOptions, Hit } from './model/atlas.js'
+export { changesBelow, compare } from './model/compare.js'
 export type { Change, Difference } from './model/compare.js'
 export { measureRoles, setRoles } from './model/roles.js'
 export { detectColumns, fromTable, parseTable, withValues } from './model/table.js'
@@ -37,6 +37,7 @@ export type {
   StepInput,
 } from './model/types.js'
 export { MissingDataError, sceneMark, toSvg } from './scene/frame.js'
+export type { Detail } from './scene/detail.js'
 export { outline } from './scene/outline.js'
 export type { DrawOptions, Scene, SvgOptions } from './scene/frame.js'
 export * as shapes from './scene/node.js'

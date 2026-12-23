@@ -62,7 +62,7 @@ export const fog = defineView({
     const map = c.keep('hex', () =>
       hexMap(
         leaves.map((l) => l.group.index),
-        leaves.map((l) => l.domain.index),
+        leaves.map((l) => l.tone),
         c.width,
         c.height,
       ),
@@ -83,7 +83,7 @@ export const fog = defineView({
       ),
     )
     const side = (at: readonly number[], a: number, b: number) => at[a] === at[b]
-    const domainOf = leaves.map((l) => l.domain.index)
+    const domainOf = leaves.map((l) => l.tone)
     const edges = domains.map(() => '')
     let border = ''
     leaves.forEach((l, i) => {
@@ -93,7 +93,7 @@ export const fog = defineView({
       map.near[i].forEach((o, k) => {
         if (o >= 0 && side(domainOf, i, o)) return
         border += draw([outer[k], outer[(k + 1) % 6]], false)
-        edges[l.domain.index] += draw([inside[k], inside[(k + 1) % 6]], false)
+        edges[l.tone] += draw([inside[k], inside[(k + 1) % 6]], false)
       })
     })
     c.add(

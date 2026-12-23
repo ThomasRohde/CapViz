@@ -432,7 +432,7 @@ export class Context extends Data {
   }
 
   color(node: Node) {
-    return pick(this.theme.domains, node.domain.index, this.ink)
+    return pick(this.theme.domains, node.tone, this.ink)
   }
   member(item: Item) {
     return item.color ?? pick(this.theme.members, item.index, this.ink)

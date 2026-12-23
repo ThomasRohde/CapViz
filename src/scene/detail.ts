@@ -64,7 +64,11 @@ export function detailed(
             : next.leaves.length
       if (size <= room) return next
     }
-    const top = atlas.with({ level: 1 })
-    return support(top, view, encode).ready ? top : atlas.with({ level: Math.min(2, levels.length) })
+    // Nothing fits, so the least that the view can draw is the best.
+    for (let level = 1; level < last; level++) {
+      const next = atlas.with({ level })
+      if (support(next, view, encode).ready) return next
+    }
+    return atlas
   })
 }

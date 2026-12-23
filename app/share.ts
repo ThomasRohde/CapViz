@@ -55,6 +55,8 @@ export class Code {
     const src = file?.split('/').pop() ?? 'my-model.json'
     const list = Object.entries({
       view: handle.view.id,
+      focus: options.focus,
+      detail: options.detail === 'auto' ? undefined : options.detail,
       theme: options.theme,
       params: options.params,
       encode: options.encode,

@@ -29,6 +29,8 @@ export interface DrawOptions {
    * show with readable names is drawn at a higher level. `all` draws each capability. A number is a level.
    */
   detail?: Detail
+  /** Draw only what is inside one capability. */
+  focus?: string | null
   /** `full` names where they fit, `short` names only, or `none`. The default is `full`. */
   names?: 'full' | 'short' | 'none'
   /**
@@ -182,7 +184,8 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
   const height = Math.round(options.height ?? (poster ? width / 1.5 : width / (view.aspect ?? 1.75)))
   if (!(width >= 200 && height >= 150 && width <= 20000 && height <= 20000))
     throw new RangeError('The size must be from 200 by 150 to 20000 by 20000')
-  const atlas = detailed(model, view, width, height, options.detail, options.encode)
+  const part = options.focus ? model.with({ focus: options.focus }) : model
+  const atlas = detailed(part, view, width, height, options.detail, options.encode)
   const s = support(atlas, view, options.encode)
   if (!s.ready) throw new MissingDataError(s, view.title)
   const data = new Data(atlas, view, s.encoding)

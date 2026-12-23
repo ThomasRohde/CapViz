@@ -128,7 +128,7 @@ export function movement(
   }
   const animations: Animation[] = []
   const total = Math.max(1, atlas.domains.length - 1)
-  const wait = (id: string) => ((atlas.find(id)?.domain.index ?? 0) / total) * 0.26 * duration
+  const wait = (id: string) => ((atlas.find(id)?.tone ?? 0) / total) * 0.26 * duration
   const long = duration * 0.74
   const curve = 'cubic-bezier(.62,.02,.18,1)'
   // A custom property in each keyframe keeps the work in one place. With hundreds of layers on the

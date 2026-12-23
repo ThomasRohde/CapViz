@@ -4,6 +4,7 @@ import { ModelError } from '../model/types.js'
 import { MissingDataError, drawView, sceneMark, toSvg } from '../scene/frame.js'
 import type { DrawOptions, Scene, SvgOptions } from '../scene/frame.js'
 import { detailed } from '../scene/detail.js'
+import type { Detail } from '../scene/detail.js'
 import type { Box } from '../scene/geometry.js'
 import type { Mark } from '../scene/node.js'
 import { mix, readable } from '../scene/color.js'
@@ -60,6 +61,8 @@ export interface MountOptions extends DrawOptions {
   onHover?: (id: string | null) => void
   /** After a user opens a capability, or goes back up. */
   onFocus?: (id: string | null) => void
+  /** After a user asks for one level more or less. It is `auto` again when the user opens a capability. */
+  onDetail?: (detail: Detail) => void
   /** After a user changes a parameter. */
   onParams?: (params: Record<string, string | number>) => void
   /** After each drawing, also when data is missing. */
@@ -95,7 +98,10 @@ export class Mounted {
   private readonly uid = 'v' + (uids.next++).toString(36)
   private readonly path = new Path(
     (id) => this.open(id),
-    (level) => this.update({ detail: level, motion: this.time(900) }),
+    (level) => {
+      this.update({ detail: level, motion: this.time(900) })
+      this.options.onDetail?.(level)
+    },
     (step) => this.zoomBy(step > 0 ? 2 : 0.5),
   )
   private options: MountOptions = {}
@@ -187,7 +193,7 @@ export class Mounted {
   private same(options: MountOptions): boolean {
     const free = [
       ...['selected', 'focus', 'highlight', 'highlightColor', 'rest', 'zoom', 'motion', 'tooltip'],
-      ...['onSelect', 'onHover', 'onFocus', 'onParams', 'onDraw'],
+      ...['onSelect', 'onHover', 'onFocus', 'onDetail', 'onParams', 'onDraw'],
     ]
     return Object.entries(options).every(([key, value]) => {
       if (free.includes(key)) return true
@@ -208,22 +214,28 @@ export class Mounted {
    * nothing inside opens the one above it. `null` shows the full model again.
    */
   open(id: string | null): this {
+    return this.enter(id, true)
+  }
+
+  /** `mark` puts the selection on the capability that the reader comes from, on the way up. */
+  private enter(id: string | null, mark: boolean): this {
     const node = id === null ? undefined : this.whole.full.find(id)
     if (id !== null && !node) return this
     if (this.view.sheet && this.scene)
-      return this.fly(node && !node.children.length ? (node.parent?.id ?? null) : id)
+      return this.fly(node && !node.children.length ? (node.parent?.id ?? null) : id, mark)
     const top = this.root
     const next = node && !node.children.length ? (node.parent?.id ?? null) : id
     const before = this.focused ?? top
     if ((next ?? top) === before) return this
     this.focused = next === top ? null : next
-    if (typeof this.options.detail === 'number') this.options.detail = undefined
+    const fixed = typeof this.options.detail === 'number'
+    if (fixed) this.options.detail = undefined
     this.zoom = null
     this.hovered = null
     const selected = this.selected
     this.settle()
     // On the way up, the selection shows where the reader comes from.
-    const from = before && this.atlas.find(before)
+    const from = mark && before && this.atlas.find(before)
     if (from) this.selected = before
     else if (selected && !this.node(selected)) this.selected = null
     if (selected !== this.selected) this.follow()
@@ -231,6 +243,7 @@ export class Mounted {
     this.live.textContent = this.atlas.name + '. ' + this.path.text
     this.told = this.focused
     this.options.onFocus?.(this.focused)
+    if (fixed) this.options.onDetail?.('auto')
     if (selected !== this.selected) this.options.onSelect?.(this.selected)
     return this
   }
@@ -246,11 +259,10 @@ export class Mounted {
     const node = this.whole.full.find(id)
     if (!node) return this
     const above = this.whole.full.path(node).slice(0, -1)
-    if (this.view.sheet) return this.select(id).open(above.at(-1)?.id ?? null)
+    if (this.view.sheet) return this.enter(above.at(-1)?.id ?? null, false).select(id)
     const places = [this.focused, null, ...above.map((n) => n.id)]
     const place = places.find((focus) => this.level(focus).find(id)) ?? above.at(-1)?.id ?? null
-    this.open(place)
-    return this.select(id)
+    return this.enter(place, false).select(id)
   }
 
   /** Put a thin ring round a capability, for example when the pointer is on it in another view. */
@@ -310,6 +322,11 @@ export class Mounted {
   private need() {
     if (!this.scene) throw new MissingDataError(this.state, this.view.title)
     return this.scene
+  }
+
+  /** The opened capability, or `null` for the full model. */
+  get focus(): string | null {
+    return this.focused
   }
 
   /** The capability that the host opened itself, by the focus of its atlas. */
@@ -470,7 +487,8 @@ export class Mounted {
     const draw = () =>
       drawView(atlas, view, {
         ...this.options,
-        // The level is chosen before, for the same size.
+        // The part and the level are chosen before, for the same size.
+        focus: null,
         detail: atlas.options.level ?? 'all',
         params: this.params,
         ...this.pen,
@@ -765,13 +783,14 @@ export class Mounted {
   }
 
   /** Move over a sheet to one capability, or to all of it. */
-  private fly(id: string | null): this {
+  private fly(id: string | null, mark = false): this {
     const all = this.all()
     const place = id === null ? undefined : this.spot(id)
     // On the way up, the selection shows where the reader comes from.
     const from = this.focused ? this.whole.full.find(this.focused) : undefined
     const above = from ? this.whole.full.path(from).slice(0, -1) : []
-    if (from && (id === null || above.some((n) => n.id === id)) && !this.under(this.selected, from)) {
+    const back = id === null || above.some((n) => n.id === id)
+    if (mark && from && back && !this.under(this.selected, from)) {
       this.selected = from.id
       this.options.onSelect?.(from.id)
     }

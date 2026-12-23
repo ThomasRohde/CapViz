@@ -216,7 +216,7 @@ export const contact = defineView({
     const pairs = groups
       .flatMap((a) =>
         groups
-          .filter((b) => b.domain.index > a.domain.index)
+          .filter((b) => b.tone > a.tone)
           .map((b) => {
             let v = 0
             for (const i of a.leaves) for (const j of b.leaves) v += field[i.index][j.index]

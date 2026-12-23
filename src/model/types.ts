@@ -118,6 +118,8 @@ export interface Node {
   depth: number
   /** Position among the nodes of the same kind: domains, groups or leaves. */
   index: number
+  /** Position of its domain among the domains. It chooses the colour. */
+  tone: number
   parent: Node | null
   children: Node[]
   leaves: Node[]

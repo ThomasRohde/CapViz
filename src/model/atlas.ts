@@ -377,6 +377,7 @@ export class Atlas {
         description: typeof r.input.description === 'string' ? r.input.description : undefined,
         depth,
         index: 0,
+        tone: 0,
         parent,
         children: [],
         leaves: [],
@@ -446,10 +447,12 @@ export class Atlas {
       }
     }
     for (const r of top) visit(r, null, 1, null, null)
-    // A domain that is itself a leaf keeps its place among the domains.
+    // A domain that is itself a leaf has its index among the leaves, but its colour is that of a domain.
     this.domains.forEach((d, i) => {
       if (d.children.length) d.index = i
+      d.tone = i
     })
+    for (const n of [...this.nodes, ...this.groups]) n.tone = n.domain.tone
   }
 
   /** The visible leaves that stand for a capability of the full model. */
