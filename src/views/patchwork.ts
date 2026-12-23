@@ -2,6 +2,7 @@ import { path, rect } from '../scene/node.js'
 import { draw } from '../scene/geometry.js'
 import type { Point } from '../scene/geometry.js'
 import { decimal, defineView, list } from './view.js'
+import { groundOf } from '../scene/theme.js'
 
 export const patchwork = defineView({
   id: 'patchwork',
@@ -20,7 +21,7 @@ export const patchwork = defineView({
       hint: 'Add a set of organisation units, each with the capabilities that it does.',
     },
   ],
-  ground: (t) => (t.dark ? t.ground : '#E4EAEC'),
+  ground: (t) => groundOf(t, '#E4EAEC'),
   draw(c) {
     const set = c.set('units')!
     const { domains, leaves } = c.atlas

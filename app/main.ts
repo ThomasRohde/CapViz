@@ -29,6 +29,19 @@ let second: Mounted | null = null
 let thumbs = 0
 
 const theme = () => (state.dark ? 'dark' : 'light')
+const phone = matchMedia('(max-width: 640px)')
+/** How a view is drawn here. On a phone, a map of boxes becomes high, so that its names stay readable. */
+function look(view: string, two = false) {
+  const boxes = phone.matches && !two && (view === 'map' || view === 'redline')
+  const calm = phone.matches && !two && (view === 'iris' || view === 'territory')
+  const tall = boxes ? Math.max(74, Math.min(420, atlas.leaves.length * 3.3)) : 74
+  get('stages').style.setProperty('--tall', two ? '150' : String(Math.round(tall)))
+  return {
+    minWidth: boxes ? 360 : calm ? 560 : two ? 680 : 860,
+    minText: boxes ? 10.5 : calm ? 8.5 : 0,
+    names: boxes ? ('short' as const) : ('full' as const),
+  }
+}
 const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const rail = new Rail((view) => go(view))
@@ -154,6 +167,7 @@ function start() {
     theme: theme(),
     fonts: 'atlas',
     fit: 'box',
+    ...look(state.view),
     controls: true,
     selected: state.select,
     params: state.params,
@@ -177,6 +191,7 @@ function go(view: string, params: Record<string, string | number> = {}, push = t
   state.view = view
   state.params = params
   first.update({
+    ...look(view, !!second),
     view,
     params,
     encode: encodingOf(state, viewOf(view)),
@@ -249,6 +264,7 @@ function renew() {
   // A view that cannot show the new model gives way to the map.
   if (!rail.ready.includes(state.view)) state.view = 'map'
   first.update({
+    ...look(state.view, !!second),
     model: atlas,
     view: state.view,
     params: {},
@@ -324,7 +340,7 @@ function compare(view: string | null) {
   box.hidden = !view
   get('stages').classList.toggle('two', !!view)
   document.body.classList.toggle('pair', !!view)
-  first.update({ minWidth: view ? 680 : 860, motion: 0 })
+  first.update({ ...look(state.view, !!view), motion: 0 })
   if (!view) {
     second?.destroy()
     second = null
@@ -338,7 +354,7 @@ function compare(view: string | null) {
       theme: theme(),
       fonts: 'atlas',
       fit: 'box',
-      minWidth: 680,
+      ...look(view, true),
       controls: true,
       selected: state.select,
       encode: encodingOf(state, viewOf(view)),
@@ -443,6 +459,7 @@ addEventListener('keydown', (e) => {
   e.preventDefault()
 })
 
+phone.addEventListener('change', () => first?.update({ ...look(state.view, !!second), motion: 0 }))
 addEventListener('popstate', () => {
   const next = readAddress()
   const same = next.model === state.model && next.focus === state.focus && next.level === state.level
@@ -456,6 +473,7 @@ addEventListener('popstate', () => {
       fillModels()
     }
     first.update({
+      ...look(state.view, !!second),
       view: state.view,
       params: state.params,
       encode: encodingOf(state, viewOf(state.view)),

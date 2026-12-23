@@ -3,6 +3,7 @@ import { line, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { halo } from './parts.js'
 import { count, defineView, list } from './view.js'
+import { groundOf } from '../scene/theme.js'
 
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 /** The name of a period that starts at a month and lasts some months. */
@@ -26,7 +27,7 @@ export const loom = defineView({
   guide:
     'Vertical threads are capability groups. Horizontal threads are programmes. Where a programme goes over a group, it changes that group. It goes under the groups that it does not change. A red knot shows three or more programmes at the same time.',
   aspect: 1.6,
-  ground: (t) => (t.dark ? t.ground : '#F4F7F8'),
+  ground: (t) => groundOf(t, '#F4F7F8'),
   channels: [
     {
       key: 'programmes',

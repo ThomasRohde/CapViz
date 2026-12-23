@@ -1148,13 +1148,13 @@ dialog > .close {
     padding: 0 16px 10px;
   }
   .stages {
-    height: 74vw;
+    flex: none;
+    height: calc(var(--tall, 74) * 1vw);
     min-height: 300px;
   }
   .stages.two {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 1fr 1fr;
-    height: 150vw;
   }
   .table {
     margin: 0;

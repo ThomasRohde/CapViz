@@ -5,6 +5,7 @@ import type { Box, Point } from '../scene/geometry.js'
 import type { Node } from '../model/types.js'
 import { halo, lower, rowsOf } from './parts.js'
 import { defineView } from './view.js'
+import { groundOf } from '../scene/theme.js'
 
 const rad = (a: number) => (a * Math.PI) / 180
 
@@ -64,7 +65,7 @@ export const mobile = defineView({
   family: 'strategy',
   guide:
     'Each shape is a group. Its area shows the money. Each beam hangs from its strategic centre. If the money agrees with the strategy, the beam is level. The low side gets more money than its importance.',
-  ground: (t) => (t.dark ? t.ground : '#F1F5F6'),
+  ground: (t) => groundOf(t, '#F1F5F6'),
   channels: [
     {
       key: 'size',
