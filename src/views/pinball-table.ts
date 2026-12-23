@@ -492,7 +492,7 @@ function webCost(
   lines.forEach((l, i) => {
     // The way in and the way out are thin, so names must not hide them.
     sum += hidden(l.p, l.q, bumpers, boxes, l.own, f.k) * (i < 2 ? 2 : 1)
-    sum += Math.hypot(l.p[0] - l.q[0], l.p[1] - l.q[1]) * 0.02 * l.times
+    sum += Math.hypot(l.p[0] - l.q[0], l.p[1] - l.q[1]) * (i < 2 ? 0.4 : 0.02 * l.times)
     for (const s of slings) sum += inside(l.p, l.q, s, 6) * 5
     for (let j = 0; j < i; j++)
       if (crosses(l.p, l.q, lines[j].p, lines[j].q))
