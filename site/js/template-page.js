@@ -40,7 +40,7 @@ const tall = {
   receipt: [420, 0, 4.6],
   redline: [400, 8, 2.2],
   relief: [480, 9, 2.25],
-  score: [540, 0, 2.2],
+  score: [540, 0, 1.8],
   sealevel: [360, 10.5, 2.8],
   shockwave: [400, 10.5, 1.65],
   spectrum: [400, 9, 3.1],

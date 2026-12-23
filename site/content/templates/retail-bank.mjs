@@ -6,7 +6,7 @@ export default {
   description:
     'A business capability map for a retail bank: {count} capabilities with descriptions, from onboarding to risk. Download it for Excel. Free, without sign-up.',
   ground: '#e8f1ff',
-  cover: 'circuit',
+  cover: 'iceberg',
   views: ['map', 'territory', 'iceberg', 'outage', 'zipper', 'circuit', 'loom'],
   typical:
     'Technology and data take more than a quarter of the money in this model. A payment cannot wait, so other parts of the bank feel a failure in hours. New rules arrive each year, and they often meet the same few groups, such as customer checks and data.',
