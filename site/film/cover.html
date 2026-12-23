@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>CapViz cover</title>
+  <link rel="stylesheet" href="../fonts/fonts.css" />
+  <style>
+    body {
+      margin: 0;
+      width: 1200px;
+      height: 630px;
+      position: relative;
+      overflow: hidden;
+      background: #bfe3ea;
+      color: #102b35;
+    }
+    #map {
+      position: absolute;
+      left: 440px;
+      top: 14px;
+      width: 744px;
+      height: 602px;
+    }
+    #map svg {
+      width: 100%;
+      height: 100%;
+    }
+    p {
+      position: absolute;
+      left: 56px;
+      top: 48px;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font: 700 40px 'Barlow Semi Condensed';
+    }
+    p svg {
+      width: 58px;
+      margin-left: -9px;
+    }
+    h1 {
+      position: absolute;
+      left: 56px;
+      bottom: 52px;
+      width: 470px;
+      margin: 0;
+      font: 700 104px/0.92 'Barlow Semi Condensed';
+      letter-spacing: -0.012em;
+    }
+  </style>
+  <div id="map"></div>
+  <p>
+    <svg viewBox="0 0 32 32" aria-hidden="true"></svg>
+    CapViz
+  </p>
+  <h1>See your<br />business<br />22 ways.</h1>
+  <script type="module">
+    import { kit } from '../js/kit.js'
+    const mark = await (await fetch('../web/mark.svg')).text()
+    document.querySelector('p svg').outerHTML = mark
+    kit.picture(document.querySelector('#map'), 'territory', 860)
+    await document.fonts.ready
+    window.ready = true
+  </script>
+</html>

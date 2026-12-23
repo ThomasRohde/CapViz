@@ -3,225 +3,316 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>CapViz — Business capability maps</title>
+    <title>CapViz: see your business twenty-two ways</title>
     <meta
       name="description"
-      content="Turn a business capability model into a clear, aligned map. Compare layouts in your browser and export SVG or PNG diagrams with the open-source CapViz workbench."
+      content="CapViz is an open-source library for business capability maps. Give it one model. It draws 22 interactive views: the money, the gaps, the risks and the changes."
     />
-    <meta name="theme-color" content="#087961" />
+    <meta name="theme-color" content="#ffffff" />
     <link rel="canonical" href="https://thomasrohde.github.io/CapViz/" />
     <link rel="icon" href="web/mark.svg" type="image/svg+xml" />
     <link
       rel="preload"
-      href="fonts/dm-sans-latin-wght-normal.woff2"
+      href="fonts/barlow-semi-condensed-700.woff2"
       as="font"
       type="font/woff2"
       crossorigin
     />
+    <link rel="preload" href="fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="CapViz" />
-    <meta property="og:title" content="CapViz — Business capability maps" />
+    <meta property="og:title" content="See your business twenty-two ways" />
     <meta
       property="og:description"
-      content="Explore real layouts, compare algorithms and export diagrams. Your model stays in your browser."
+      content="One capability model, 22 interactive views. An open-source library with no runtime dependencies."
     />
     <meta property="og:url" content="https://thomasrohde.github.io/CapViz/" />
     <meta property="og:image" content="https://thomasrohde.github.io/CapViz/preview.png" />
-    <meta
-      property="og:image:alt"
-      content="CapViz and an illustration of four groups of business capabilities."
-    />
+    <meta property="og:image:alt" content="One capability model, drawn as many different maps." />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:video" content="https://thomasrohde.github.io/CapViz/media/capviz-film.mp4" />
+    <meta property="og:video:type" content="video/mp4" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="stylesheet" href="home.css" />
-    <script type="module" src="examples.js"></script>
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <link rel="stylesheet" href="site.css" />
+    <script type="module" src="js/main.js"></script>
   </head>
   <body>
-    <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
-      <symbol id="out" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12" /></symbol>
-      <symbol id="book" viewBox="0 0 24 24">
-        <path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15" />
-      </symbol>
-      <symbol id="lock" viewBox="0 0 24 24">
-        <rect x="4" y="10" width="16" height="12" rx="3" />
-        <path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2" />
-      </symbol>
-      <symbol id="download" viewBox="0 0 24 24">
-        <path d="M3 16v3q0 2 2 2h14q2 0 2-2v-3M12 3v13m-5-5 5 5 5-5" />
-      </symbol>
-      <symbol id="port" viewBox="0 0 24 24">
-        <path d="m3 17-2-6 11-4 11 4-2 6M5 10V4h14v6m-7-6V1m0 7v9M2 21q2.5 0 5-2 5 4 10 0 2.5 2 5 2" />
-      </symbol>
-      <symbol id="airline" viewBox="0 0 24 24">
-        <path d="m3 6 2-1 8 3 5-5q2-2 3 0 1 1-1 3l-5 5 3 8-2 2-5-7-5 4v3l-1 1-3-4 1-1h2l4-5Z" />
-      </symbol>
-      <symbol id="telecom" viewBox="0 0 24 24">
-        <path d="M5 17Q-1 10 5 3M8 14Q5 10 8 6m8 0q3 4 0 8m3-11q6 7 0 14m-11 5 4-10 4 10M10 19h4" />
-        <circle cx="12" cy="10" r="2" />
-      </symbol>
-      <symbol id="factory" viewBox="0 0 24 24">
-        <path d="M2 21V10l7-4v5l7-5v5h1l1-9h3l1 19ZM6 16v1m5-1v1m5-1v1" />
-      </symbol>
-      <symbol id="git" viewBox="0 0 24 24">
-        <path
-          stroke="none"
-          fill="currentColor"
-          d="M12 .7a11.6 11.6 0 0 0-3.66 22.6c.58.1.8-.25.8-.56v-2.16c-3.25.71-3.94-1.37-3.94-1.37-.52-1.35-1.3-1.71-1.3-1.71-1.06-.72.08-.71.08-.71 1.18.08 1.8 1.21 1.8 1.21 1.04 1.79 2.73 1.27 3.4.97.1-.76.4-1.27.74-1.56-2.6-.3-5.3-1.3-5.3-5.79 0-1.28.45-2.33 1.21-3.15-.12-.3-.52-1.5.11-3.12 0 0 .99-.32 3.22 1.2a11 11 0 0 1 5.86 0c2.24-1.52 3.22-1.2 3.22-1.2.64 1.62.24 2.82.12 3.12a4.54 4.54 0 0 1 1.21 3.15c0 4.5-2.73 5.48-5.32 5.77.42.37.78 1.08.78 2.18v3.17c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"
-        />
-      </symbol>
-    </svg>
     <a class="skip" href="#main">Skip to content</a>
-    <header>
-      <nav class="wrap" aria-label="Main">
-        <a class="brand" href="./"><img src="web/mark.svg" width="33" height="33" alt="" />CapViz</a>
-        <a href="#examples">Examples</a>
-        <a href="#how">How it works</a>
-        <a class="research" href="research/gallery/">Research gallery</a>
-        <a class="github" href="https://github.com/ThomasRohde/CapViz"
-          ><svg aria-hidden="true"><use href="#git" /></svg>GitHub<svg class="out" aria-hidden="true">
-            <use href="#out" /></svg
-        ></a>
+    <header class="bar">
+      <a class="brand" href="./"><img src="web/mark.svg" width="30" height="30" alt="" />CapViz</a>
+      <nav aria-label="Main">
+        <a href="#views">Views</a>
+        <a href="#film">Film</a>
+        <a href="#yours">Your data</a>
+        <a href="#code">Code</a>
+        <a href="https://github.com/ThomasRohde/CapViz">GitHub</a>
       </nav>
+      <a class="go" href="atlas/">Open the app</a>
     </header>
+
     <main id="main">
-      <section class="cover">
-        <div class="wrap hero">
-          <div class="intro">
-            <h1>Business capability maps that fit.</h1>
+      <!-- One stage for the opening and the story. The text scrolls over it. -->
+      <div class="tale" id="tale">
+        <div class="stage" id="stage">
+          <div class="layers" id="layers"></div>
+          <canvas id="flight" aria-hidden="true"></canvas>
+          <p class="now" id="now" hidden>
+            <button type="button" id="hold" aria-label="Pause the views"></button>
+            <a id="nowLink" href="atlas/"><b id="nowName"></b> <span id="nowAsk"></span></a>
+          </p>
+        </div>
+
+        <section class="step opening" data-view="hero">
+          <div class="words">
+            <h1>See your business twenty&#8209;two ways.</h1>
             <p>
-              Turn your capability model into a clear, aligned diagram. Compare layouts side by side and
-              export your map as SVG or PNG.
+              CapViz is an open-source library for business capability maps. Give it one model. It shows you
+              the money, the gaps, the risks and the changes.
             </p>
-            <div class="actions">
-              <a class="primary" href="workbench/"
-                >Open workbench<svg aria-hidden="true"><use href="#arrow" /></svg
-              ></a>
-              <a class="secondary" href="https://github.com/ThomasRohde/CapViz/blob/main/docs/workbench.md"
-                ><svg aria-hidden="true"><use href="#book" /></svg>Read the docs</a
+            <p class="actions">
+              <a class="button" href="atlas/">Open the app</a>
+              <a class="button quiet" href="#film">Watch the film</a>
+            </p>
+          </div>
+        </section>
+
+        <section class="step" data-view="map">
+          <div class="words">
+            <h2>What does this bank do?</h2>
+            <p>
+              It has <b data-fact="capabilities">87</b> capabilities, in <b data-fact="groups">24</b> groups
+              and <b data-fact="domains">8</b> domains. Most companies have a map like this one.
+            </p>
+            <p>
+              Keep your eye on the boxes. The same <span data-fact="capabilities">87</span> stay with you
+              for the full story.
+            </p>
+          </div>
+        </section>
+
+        <section class="step" data-view="territory">
+          <div class="words">
+            <h2>Where does the money go?</h2>
+            <p>
+              On the map, all the boxes had one size. Now the land shows the yearly spend. Technology and
+              data takes <b>€<span data-fact="techSpend">107</span> million</b> of €<span data-fact="spend"
+                >388</span
               >
-            </div>
-            <small
-              ><svg aria-hidden="true"><use href="#lock" /></svg>Your model stays in your browser.</small
-            >
+              million.
+            </p>
           </div>
-          <!-- artwork -->
+        </section>
+
+        <section class="step" data-view="iris">
+          <div class="words">
+            <h2>How far is each capability from its target?</h2>
+            <p>
+              Each spoke is one capability. The solid colour is today. The dark edge is the target. The mean
+              is
+              <b data-fact="now">2.8</b>, and the target is <b data-fact="target">4.0</b>.
+            </p>
+          </div>
+        </section>
+
+        <section class="step long" data-view="shockwave">
+          <div class="words">
+            <h2>Payment processing stops. Who feels it?</h2>
+            <p>The failure moves out from the centre. Scroll, and time goes by.</p>
+            <p class="figure">
+              <output id="shockCount">0</output> <span id="shockTime">capabilities feel it now</span>
+            </p>
+          </div>
+        </section>
+
+        <section class="step long" data-view="fog">
+          <div class="words">
+            <h2>How much of this map can we trust?</h2>
+            <p>
+              An old score is a guess. Fog covers each capability that nobody assessed in the last year.
+              Scroll, and the months go by without a new assessment.
+            </p>
+            <p class="figure">
+              <output id="fogCount">0</output> <span id="fogTime">values are still good today</span>
+            </p>
+          </div>
+        </section>
+
+        <section class="step long" data-view="sealevel">
+          <div class="words">
+            <h2>What still sets us apart?</h2>
+            <p>
+              Height is the lead over the market. The sea is what every bank can do. Scroll, and the market
+              catches up.
+            </p>
+            <p class="figure">
+              <output id="seaCount">0</output> <span id="seaTime">capabilities stay above the water</span>
+            </p>
+          </div>
+        </section>
+      </div>
+
+      <section class="film" id="film" aria-labelledby="filmTitle">
+        <div class="text">
+          <h2 id="filmTitle">One model. One film.</h2>
+          <p>
+            Every shape in this film is library output. Every note in the music is a capability in the
+            model.
+          </p>
+        </div>
+        <figure class="screen">
+          <video
+            id="movie"
+            controls
+            playsinline
+            preload="none"
+            poster="media/capviz-film.jpg"
+            width="1920"
+            height="1080"
+          >
+            <source src="media/capviz-film.mp4" type="video/mp4" />
+            <track kind="captions" src="media/capviz-film.vtt" srclang="en" label="English" />
+            <a href="media/capviz-film.mp4">Download the film</a>
+          </video>
+          <button type="button" id="play" class="play" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg>
+            Play the film
+          </button>
+        </figure>
+      </section>
+
+      <section class="views" id="views" aria-labelledby="viewsTitle">
+        <div class="text">
+          <h2 id="viewsTitle">Start with the question.</h2>
+          <p>
+            Each view answers one question. Tell us what data you have, and see which views are open to you.
+            Names alone are sufficient to start.
+          </p>
+          <fieldset class="have" id="have">
+            <legend>I have</legend>
+          </fieldset>
+          <p class="open" id="openCount" role="status"></p>
+        </div>
+        <div class="wall" id="wall"></div>
+      </section>
+
+      <section class="score" id="score" aria-labelledby="scoreTitle">
+        <div class="text">
+          <h2 id="scoreTitle">Buying a home sounds like this.</h2>
+          <p>
+            The Score view writes a customer journey as sheet music. Each staff is a domain, and each note
+            is a capability at work. So we gave each domain an instrument.
+          </p>
+          <button type="button" class="button" id="listen" disabled>Play the journey</button>
+        </div>
+        <div class="paper">
+          <div id="sheet" class="sheet"></div>
+          <ul class="band" id="bandList"></ul>
         </div>
       </section>
-      <section id="examples" class="wrap" aria-labelledby="galleryTitle">
-        <div class="chooser">
-          <h2 id="galleryTitle">Live examples</h2>
-          <div class="switch" role="group" aria-label="Example model">
-            <button type="button" data-model="telecom" aria-pressed="true">
-              <svg aria-hidden="true"><use href="#telecom" /></svg>Telecom
-            </button>
-            <button type="button" data-model="port" aria-pressed="false">
-              <svg aria-hidden="true"><use href="#port" /></svg>Port
-            </button>
-            <button type="button" data-model="airline" aria-pressed="false">
-              <svg aria-hidden="true"><use href="#airline" /></svg>Airline
-            </button>
-            <button type="button" data-model="factory" aria-pressed="false">
-              <svg aria-hidden="true"><use href="#factory" /></svg>Manufacturing
-            </button>
+
+      <section class="yours" id="yours" aria-labelledby="yoursTitle">
+        <div class="text">
+          <h2 id="yoursTitle">Now use your own words.</h2>
+          <p>
+            Type names. Put two spaces before a name to put it in a group. The map draws itself while you
+            type, and your text stays in this browser.
+          </p>
+        </div>
+        <div class="desk">
+          <div class="pad">
+            <label for="outline">Your model</label>
+            <textarea id="outline" spellcheck="false" autocapitalize="off" rows="18"></textarea>
+            <p class="starts" id="starts"></p>
+          </div>
+          <div class="result">
+            <div class="tabs" id="yoursViews" role="group" aria-label="View"></div>
+            <div class="sheet" id="yoursSheet"></div>
+            <p class="line">
+              <span id="yoursNote" role="status"></span
+              ><button type="button" id="yoursSave" class="link">Save as SVG</button>
+            </p>
           </div>
         </div>
-        <div class="viewer">
-          <div class="toolbar">
-            <div class="summary">
-              <div role="status" id="caption">Fibre connectivity</div>
-              <button type="button" id="zoom" aria-controls="example">Zoom in</button>
-            </div>
-            <label
-              >Frame
-              <select id="frame">
-                <option>16:9</option>
-                <option>4:3</option>
-                <option>1:1</option>
-                <option>A4</option>
-              </select>
-            </label>
-            <a id="save" hidden
-              ><svg aria-hidden="true"><use href="#download" /></svg>SVG</a
-            >
-            <a id="open" class="textLink" href="workbench/?model=telecom"
-              >Open in workbench<svg class="out" aria-hidden="true"><use href="#out" /></svg
-            ></a>
-          </div>
-          <div class="drawing" tabindex="0" role="region" aria-label="Map preview">
-            <img
-              id="example"
-              src="telecom.svg"
-              width="1196"
-              height="652"
-              alt="Fibre connectivity capability map"
-            />
-          </div>
-        </div>
-        <noscript>Open the workbench with JavaScript enabled to switch models and frames.</noscript>
       </section>
-      <section id="how">
-        <div class="wrap">
-          <h2>How it works</h2>
-          <div class="steps">
-            <article>
-              <svg viewBox="0 0 88 56" aria-hidden="true">
-                <path d="M19 41V29H69V41M44 19V41" />
-                <rect x="25" y="3" width="38" height="16" rx="3" />
-                <rect x="8" y="39" width="21" height="14" rx="3" />
-                <rect x="34" y="39" width="21" height="14" rx="3" />
-                <rect x="59" y="39" width="21" height="14" rx="3" />
-              </svg>
-              <h3>Start with a hierarchy</h3>
+
+      <section class="code" id="code" aria-labelledby="codeTitle">
+        <div class="text">
+          <h2 id="codeTitle">One model in. One call. Any view.</h2>
+          <p>
+            CapViz is written in TypeScript and has no runtime dependencies. Each view is SVG, in a browser
+            or in Node. Use the same field names that you use today, and tell CapViz what they mean.
+          </p>
+        </div>
+        <div class="pair">
+          <div class="source">
+            <div class="tabs" id="codeTabs" role="group" aria-label="Example"></div>
+            <pre tabindex="0"><code id="source"></code></pre>
+            <button type="button" class="link" id="copy">Copy</button>
+          </div>
+          <div class="sheet" id="codeSheet"></div>
+        </div>
+      </section>
+
+      <section class="hall" id="posters" aria-labelledby="postersTitle">
+        <div class="room">
+          <div class="walk">
+            <div class="side floor"></div>
+            <div class="side roof"></div>
+            <div class="side west"></div>
+            <div class="side east"></div>
+            <div class="side far">
+              <h2 id="postersTitle">Good maps belong on a wall.</h2>
               <p>
-                Import a JSON model or try a sample. CapViz keeps your reading order and gives each leaf
-                capability the same space.
+                Each view is vector art. Save one as SVG, print it at any size, and let people argue in
+                front of it.
               </p>
-              <a class="textLink" href="examples/fulfilment.json" download
-                >Download sample JSON<svg aria-hidden="true"><use href="#download" /></svg
-              ></a>
-            </article>
-            <article>
-              <svg viewBox="0 0 88 56" aria-hidden="true">
-                <rect x="3" y="9" width="35" height="38" rx="3" />
-                <rect x="50" y="9" width="35" height="38" rx="3" />
-                <path d="M44 3V53M3 20H38M23 20V47M50 20H85M50 34H85" />
-              </svg>
-              <h3>Compare layouts</h3>
-              <p>
-                See two layouts at the same scale. Inspect gaps and stretched groups, or hide the algorithm
-                names for a blind review.
-              </p>
-              <a
-                class="textLink"
-                href="workbench/?model=telecom&amp;frame=1:1&amp;baseline=flush&amp;compare=auto&amp;inspect=report"
-                >Compare Flush and Auto<svg class="out" aria-hidden="true"><use href="#out" /></svg
-              ></a>
-            </article>
-            <article>
-              <svg viewBox="0 0 88 56" aria-hidden="true">
-                <rect x="7" y="9" width="57" height="41" rx="3" />
-                <path d="M7 20H38M29 20V50M48 30Q48 12 78 12M68 3L78 12L68 21" />
-              </svg>
-              <h3>Use the result</h3>
-              <p>
-                Save a vector diagram for slides, a PNG for a report or layout coordinates for your own
-                tools. The same engine runs in TypeScript.
-              </p>
-              <a class="textLink" href="https://github.com/ThomasRohde/CapViz/blob/main/docs/api.md"
-                >Read the API guide<svg class="out" aria-hidden="true"><use href="#out" /></svg
-              ></a>
-            </article>
+              <p class="prints" id="prints"></p>
+            </div>
           </div>
         </div>
+      </section>
+
+      <section class="last" aria-labelledby="lastTitle">
+        <h2 id="lastTitle">Your next question already has a map.</h2>
+        <p class="actions">
+          <a class="button" href="atlas/">Open the app</a>
+          <a class="button quiet" href="https://github.com/ThomasRohde/CapViz">Get the code</a>
+        </p>
       </section>
     </main>
-    <footer class="wrap">
-      <a class="brand" href="./"><img src="web/mark.svg" width="25" height="25" alt="" />CapViz</a>
-      <a href="research/gallery/">Research gallery</a>
-      <a href="https://github.com/ThomasRohde/CapViz">GitHub</a>
-      <a href="https://github.com/ThomasRohde/CapViz/blob/main/LICENSE">MIT license</a>
+
+    <footer>
+      <p>
+        CapViz is open source under the <a href="LICENSE.txt">MIT licence</a>. The bank on this page is a
+        reference model. Its names are common banking terms, and all its values are invented samples.
+      </p>
+      <nav aria-label="More">
+        <a href="atlas/">CapViz Atlas</a>
+        <a href="workbench/">Layout workbench</a>
+        <a href="research/gallery/">Research gallery</a>
+        <a href="https://github.com/ThomasRohde/CapViz/tree/main/docs">Documentation</a>
+        <a href="https://github.com/ThomasRohde/CapViz/issues">Report a problem</a>
+      </nav>
     </footer>
+
+    <dialog id="viewer" aria-labelledby="viewerName">
+      <div class="viewerBar">
+        <h2 id="viewerName"></h2>
+        <p id="viewerAsk"></p>
+        <a class="button" id="viewerOpen" href="atlas/">Open in the app</a>
+        <button type="button" id="viewerPrev" class="round" aria-label="Previous view">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+        </button>
+        <button type="button" id="viewerNext" class="round" aria-label="Next view">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+        </button>
+        <button type="button" id="viewerClose" class="round" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+        </button>
+      </div>
+      <div class="sheet" id="viewerSheet"></div>
+    </dialog>
   </body>
 </html>

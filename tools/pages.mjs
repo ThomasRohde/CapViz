@@ -1,10 +1,9 @@
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { layout, renderSvg } from '../dist/index.js'
-import { mapArt } from './map-art.mjs'
 
 // Preserve the project prefix during local preview and browser tests.
 const root = '.tmp/pages/CapViz'
+rmSync(root, { recursive: true, force: true })
 function copy(from, to = from) {
   const file = join(root, to)
   mkdirSync(dirname(file), { recursive: true })
@@ -16,19 +15,12 @@ function include(dir, allowed, to = dir) {
   }
 }
 
-mkdirSync(root, { recursive: true })
-const html = readFileSync('site/index.html', 'utf8').replace('<!-- artwork -->', mapArt())
-writeFileSync(join(root, 'index.html'), html)
-const telecom = JSON.parse(readFileSync('data/telecom.json', 'utf8'))
-writeFileSync(join(root, 'telecom.svg'), renderSvg(layout(telecom)))
-for (const name of [
-  'home.css',
-  'examples.js',
-  'preview.png',
-  'fonts/LICENSE',
-  'fonts/dm-sans-latin-wght-normal.woff2',
-])
-  copy('site/' + name, name)
+// The public page. Its film pipeline in site/film stays out of the site.
+copy('site/index.html', 'index.html')
+copy('site/site.css', 'site.css')
+copy('site/preview.png', 'preview.png')
+include('site/js', /\.js$/, 'js')
+include('site/media', /\.(mp4|jpg|png|vtt)$/, 'media')
 copy('web/index.html', 'workbench/index.html')
 copy('web/mark.svg')
 copy('web/studio.css')
@@ -42,6 +34,6 @@ include('research/results', /\.json$/)
 // The demo app, and beside it the library as browser modules, the sample models and the fonts.
 include('app', /\.(html|css|svg)$/, 'atlas')
 include('dist/atlas', /\.js$/, 'atlas')
-include('dist', /^(capviz|index|core|algorithms|render|model|scene|views|dom)\b.*\.js$/, 'lib')
+include('dist', /^(capviz|index|core|algorithms|evaluation|render|model|scene|views|dom)\b.*\.js$/, 'lib')
 include('models', /\.(json|tsv)$/)
 include('fonts', /\.(woff2|css)$|^LICENSE$/)
