@@ -141,20 +141,10 @@ addEventListener('scroll', paint, { passive: true })
 
 const open = viewer({ views: kit.views, live: kit.live, link: kit.link })
 wall({ views: kit.views, picture: kit.picture, open, support: kit.support, fields: kit.fields })
+yours({ kit })
 sources()
+listen({ kit, palette: kit.palette })
 clip()
-// These two draw a map when they start. They wait until the reader comes near.
-const near = (selector, start) =>
-  new IntersectionObserver(
-    (entries, self) => {
-      if (!entries.some((e) => e.isIntersecting)) return
-      self.disconnect()
-      start()
-    },
-    { rootMargin: '100% 0px' },
-  ).observe($(selector))
-near('#yours', () => yours({ kit }))
-near('#score', () => listen({ kit, palette: kit.palette }))
 
 const prints = $('#prints')
 for (const id of ['territory', 'transit', 'sealevel', 'periodic']) {
@@ -181,7 +171,7 @@ movie.addEventListener('play', () => (play.hidden = true))
 // The film is far below the opening. The link goes there without a long movement, and starts it.
 $('#watch').addEventListener('click', (e) => {
   e.preventDefault()
-  $('#film').scrollIntoView({ behavior: 'instant' })
+  movie.scrollIntoView({ behavior: 'instant', block: 'center' })
   watch()
 })
 

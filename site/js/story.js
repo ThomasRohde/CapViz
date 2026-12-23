@@ -28,6 +28,8 @@ export class Story {
     this.paused = calm.matches
     this.size()
     const room = new ResizeObserver(() => {
+      // A stage in a hidden frame has no size. It keeps its drawings.
+      if (this.stage.clientWidth < 200) return
       this.size()
       for (const [key, scene] of this.scenes) {
         const pane = this.pane(scene.chapter)

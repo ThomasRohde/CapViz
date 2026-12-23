@@ -2,7 +2,7 @@
    So the lines do not move when the fonts change. */
 @font-face {
   font-family: 'Text Before';
-  font-weight: 100 550;
+  font-weight: 100 450;
   src: local('Arial'), local('Liberation Sans'), local('Roboto');
   size-adjust: 103.4%;
   ascent-override: 95.9%;
@@ -11,11 +11,11 @@
 }
 @font-face {
   font-family: 'Text Before';
-  font-weight: 551 1000;
+  font-weight: 451 1000;
   src: local('Arial Bold'), local('Liberation Sans Bold'), local('Roboto Bold');
-  size-adjust: 101%;
-  ascent-override: 98.3%;
-  descent-override: 30.7%;
+  size-adjust: 100%;
+  ascent-override: 99.2%;
+  descent-override: 31%;
   line-gap-override: 0%;
 }
 @font-face {
@@ -308,21 +308,40 @@ footer nav a {
   .bar .go {
     padding: 0 12px;
   }
+  /* The list is wider than the room at the left of the button. So it starts at the end of the bar. */
+  .menu {
+    position: static;
+  }
+  .menu div {
+    right: 12px;
+    top: 60px;
+  }
   .brand {
     font-size: 22px;
   }
 }
 @media (max-width: 360px) {
   .bar {
-    gap: 8px;
-    padding-inline: 14px;
+    gap: 6px;
+    padding-inline: 12px;
+    font-size: 15px;
   }
   .bar .go {
+    flex: none;
     padding: 0 10px;
+  }
+  .brand {
+    gap: 6px;
+    font-size: 20px;
+  }
+  .brand img {
+    width: 26px;
+    height: 26px;
   }
 }
 
-/* On paper, a fixed bar comes back on each sheet and covers the text. */
+/* On paper, a fixed bar comes back on each sheet and covers the text. A browser also leaves out the
+   dark grounds, so light text gets the dark ink. */
 @media print {
   .bar,
   .skip,
@@ -331,5 +350,14 @@ footer nav a {
   }
   body {
     padding-top: 0;
+  }
+  pre,
+  pre *,
+  .button,
+  footer {
+    color: var(--ink) !important;
+  }
+  .button {
+    box-shadow: inset 0 0 0 1px;
   }
 }

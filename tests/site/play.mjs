@@ -26,7 +26,8 @@ export const checks = {
     const one = async ({ id }) => {
       const page = await tab(base, { viewport: { width: 1280, height: 800 } })
       await page.goto(`${base}play/${id}/`)
-      const frame = page.frameLocator('iframe')
+      assert.equal(await page.locator('.brand').getAttribute('aria-label'), 'CapViz, home page')
+      const frame = page.frameLocator('main > iframe')
       await frame.locator('button:visible').first().waitFor()
       const text = await frame.locator('body').innerText()
       assert.match(text, /invented/i, id + ' says that its values are invented')
@@ -37,11 +38,33 @@ export const checks = {
       await inside.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, {
         timeout: 4000,
       })
+      // The file is also a page of its own. It names the page with the bar as the right one.
+      const right = `https://thomasrohde.github.io/CapViz/play/${id}/`
+      const head = await inside.evaluate(() =>
+        ['link[rel=canonical]', 'meta[name=description]'].map((s) =>
+          [...document.querySelectorAll(s)].map((el) => el.href ?? el.content),
+        ),
+      )
+      assert.deepEqual(head[0], [right])
+      assert.equal(head[1].length, 1)
       await page.click('.top a[href="../"]')
       assert.equal(page.url(), base + 'play/')
       await page.close()
     }
     for (let i = 0; i < games.length; i += 3) await Promise.all(games.slice(i, i + 3).map(one))
     console.log('Each game starts, and has a way back')
+  },
+
+  /** Without JavaScript, the page of a game shows its question and a picture. */
+  async still({ base, tab }) {
+    const page = await tab(base, { javaScriptEnabled: false })
+    for (const { id, question } of games) {
+      await page.goto(`${base}play/${id}/`)
+      assert.equal(await page.locator('main h2').textContent(), question)
+      assert.ok(await page.locator('main img').isVisible())
+      assert.ok(await page.locator('iframe').isHidden())
+    }
+    await page.close()
+    console.log('Each game has a page without JavaScript')
   },
 }

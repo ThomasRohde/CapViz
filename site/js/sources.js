@@ -1,5 +1,7 @@
 // The code section. Each example is a file. The page shows the file, and then
 // runs it, so the picture beside the code comes from that code.
+import { near } from './near.js'
+
 const $ = (s) => document.querySelector(s)
 const files = [
   ['Start', 'names.js'],
@@ -88,12 +90,5 @@ export function sources() {
     }
     setTimeout(() => (copy.textContent = 'Copy'), 3000)
   })
-  new IntersectionObserver(
-    (entries, self) => {
-      if (!entries.some((e) => e.isIntersecting)) return
-      self.disconnect()
-      show(0)
-    },
-    { rootMargin: '60% 0px' },
-  ).observe($('#code'))
+  near($('#code'), () => show(0))
 }
