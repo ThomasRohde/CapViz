@@ -1,13 +1,15 @@
-import type { Item, Node } from '../model/types.js'
+import type { Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { circle, g, line, n, path, rect } from '../scene/node.js'
-import { draw, range, sum } from '../scene/geometry.js'
+import { clamp, draw, range, sum } from '../scene/geometry.js'
 import { groundOf } from '../scene/theme.js'
 import type { Theme } from '../scene/theme.js'
 import { alive } from './alive.js'
 import { lower } from './parts.js'
-import { paper, parts, planOf, tall } from './receipt-plan.js'
-import { count, defineView, list } from './view.js'
+import { display, paper, parts, planOf, tall } from './receipt-plan.js'
+import { paid, slipsOf } from './receipt-slips.js'
+import type { Line, Slip, Slips } from './receipt-slips.js'
+import { count, decimal, defineView, list } from './view.js'
 import type { Bound, Context } from './view.js'
 
 /** The counter, and the paper with its own ink. Paper is light in each theme. */
@@ -34,44 +36,6 @@ const ink = '#15252C',
   quiet = '#56666D',
   rule = '#A9B2B4'
 
-/** One line of a receipt. */
-interface Line {
-  node?: Node
-  name: string
-  /** The number of products that share the cost. */
-  users: number
-  /** The money on this line. It is not there when the model has no cost for the capability. */
-  amount?: number
-}
-interface Slip {
-  title: string
-  lines: Line[]
-  total: number
-}
-const paid = (l: Line) => l.amount ?? 0
-const part = (cost: number | undefined, users: number) =>
-  cost === undefined ? undefined : Math.max(0, cost) / users
-
-/** Every capability with its cost, and the products that use it. */
-function slipsOf(c: Context, cost: Bound, items: readonly Item[]) {
-  const users = new Map<Node, number>()
-  for (const it of items) for (const l of it.nodes) users.set(l, (users.get(l) ?? 0) + 1)
-  const make = (title: string, nodes: readonly Node[]): Slip => {
-    const lines = nodes
-      .map((node) => ({
-        node,
-        name: node.short,
-        users: users.get(node) ?? 1,
-        amount: part(cost.of(node), users.get(node) ?? 1),
-      }))
-      .sort((a, b) => (b.amount ?? -1) - (a.amount ?? -1) || a.node.index - b.node.index)
-    return { title, lines, total: sum(lines.map(paid)) }
-  }
-  const slips = items.map((it) => make(it.name, it.nodes)).sort((a, b) => b.total - a.total)
-  const loose = c.atlas.leaves.filter((l) => !users.has(l))
-  return { slips, loose: make('Not on any receipt', loose), users }
-}
-
 /** Break a text into lines that are about equally long. */
 function even(c: Context, text: string, size: number, max: number, weight = 500) {
   const lines = c.text.wrap(text, size, max, weight)
@@ -83,14 +47,34 @@ function even(c: Context, text: string, size: number, max: number, weight = 500)
   return lines
 }
 
+/** The bars of the long strip, domain by domain. Very many bars are too thin, so then a domain is one bar. */
+const byDomain = (c: Context, lines: readonly Line[]): Line[] => {
+  const own = c.atlas.domains.map((d) => lines.filter((l) => l.node!.domain === d))
+  if (lines.length <= 100) return own.flat()
+  return c.atlas.domains.flatMap((node, i) =>
+    own[i].length ? { node, name: node.short, piece: '', amount: sum(own[i].map(paid)) } : [],
+  )
+}
+
 /** The first lines, and one line for the money of all the others. */
 const shorten = (lines: readonly Line[], room: number): Line[] => {
   if (lines.length <= room) return [...lines]
   const rest = lines.slice(room - 1)
   return [
     ...lines.slice(0, room - 1),
-    { name: 'and ' + rest.length + ' more', users: 1, amount: sum(rest.map(paid)) },
+    { name: 'and ' + decimal(rest.length) + ' more', piece: '', amount: sum(rest.map(paid)) },
   ]
+}
+
+/**
+ * The least width of a paper at a scale of 1, so that most of its names fit in letters that are only a
+ * little smaller. `extra` is the room for the money and the other parts of a line.
+ */
+function widthFor(c: Context, lines: readonly Line[], extra: number, low: number, high: number) {
+  const wide = lines
+    .map((l) => c.text.width(l.name, 11.5) + (l.piece.endsWith('%') ? 22 : 0))
+    .sort((a, b) => a - b)
+  return clamp((wide[Math.floor((wide.length - 1) * 0.85)] ?? 0) + extra, low, high)
 }
 
 export const receipt = defineView({
@@ -124,17 +108,26 @@ export const receipt = defineView({
     const cost = c.measure('cost')
     const set = c.set('products')!
     const items = set.items.filter((i) => i.nodes.length)
-    const { slips: all, loose, users } = slipsOf(c, cost, items)
+    const {
+      slips: all,
+      loose,
+      users,
+      parts: some,
+    } = c.atlas.memo(['receipt', cost.id, set.id].join('|'), () => slipsOf(c, cost, set.id, items))
     const full = sum(all.map((s) => s.total)) + loose.total
     const share = (v: number) => Math.round((100 * v) / Math.max(full, 1e-9)) + '%'
     // More than eight papers are too small to read, so show the seven that cost the most.
     const slips = all.length > 8 ? all.slice(0, 7) : all
     const hidden = all.slice(slips.length)
     const more = share(sum(hidden.map((s) => s.total))) + ' of the ' + lower(cost.label)
-    const top = Math.max(0, ...[...slips, loose].flatMap((s) => s.lines.map(paid)))
-    const digits = top < 100 ? 2 : top < 1000 ? 1 : 0
-    const money = (v: number) =>
-      v.toLocaleString('en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+    // The largest total has at most five digits. More are not true for money that is combined.
+    const top = Math.max(loose.total, ...slips.map((s) => s.total))
+    const digits = top < 1000 ? 2 : top < 10000 ? 1 : 0
+    const format = new Intl.NumberFormat('en-GB', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    })
+    const money = (v: number) => format.format(v)
 
     const plan = planOf(
       c.width,
@@ -142,6 +135,16 @@ export const receipt = defineView({
       slips.map((s) => s.lines.length),
       loose.lines.length,
       loose.lines.length > 0 || hidden.length > 0,
+      {
+        receipt: widthFor(
+          c,
+          slips.flatMap((s) => s.lines),
+          90,
+          paper.narrow,
+          paper.wide,
+        ),
+        strip: widthFor(c, loose.lines, 74, paper.strip, paper.wide),
+      },
     )
     const k = plan.scale
     const p = paper.line * k
@@ -161,18 +164,30 @@ export const receipt = defineView({
         width: right - x,
       }
     }
+    /** The room for a name, and the size at which the name fits. */
+    const roomOf = (l: Line, width: number) => {
+      const text = l.amount === undefined ? '–' : money(l.amount)
+      const piece = l.piece ? c.text.width(l.piece, 11.5 * k) + 10 * k : 5 * k
+      return width - 13 * k - Math.max(c.text.width(text, 14 * k, 500) + 1, 34 * k) - piece
+    }
+    const fitOf = (l: Line, width: number) => (13.3 * k * roomOf(l, width)) / c.text.width(l.name, 13.4 * k)
+    /**
+     * The size of the names on one paper. A long name gets a little smaller before it gets shorter. When
+     * many names are long, all of them get smaller, so that the paper stays calm.
+     */
+    const sizeOf = (lines: readonly Line[], width: number) => {
+      const sizes = lines.map((l) => fitOf(l, width)).sort((a, b) => a - b)
+      return clamp(sizes[Math.floor(sizes.length * 0.25)] ?? Infinity, 11 * k, 13.4 * k)
+    }
     const seen = new Set<Node>()
     /** The marks of one line. The first line of a capability holds its mark. */
-    const entry = (l: Line, x: number, y: number, width: number) => {
+    const entry = (l: Line, x: number, y: number, width: number, large: number) => {
       const size = 14 * k
       const base = y + p / 2 + size * 0.35
       const value = figure(x + width, base, l.amount === undefined ? '–' : money(l.amount), size, 500)
       const amounts = Math.max(value.width, 34 * k)
-      const piece = l.users > 1 ? '1/' + l.users : ''
-      const room = width - 13 * k - amounts - (piece ? 23 : 5) * k
-      // A long name gets a little smaller before it gets shorter.
-      const small = (13.3 * k * room) / c.text.width(l.name, 13.4 * k)
-      const letters = Math.max(Math.min(9.5, 13.4 * k), 9.6 * k, Math.min(13.4 * k, small))
+      const room = roomOf(l, width)
+      const letters = Math.max(Math.min(9.5, 13.4 * k), 9.6 * k, Math.min(large, fitOf(l, width)))
       const marks = [
         l.node &&
           rect(x, y + p / 2 - 4 * k, 8 * k, 8 * k, {
@@ -183,8 +198,8 @@ export const receipt = defineView({
         c.label(x + 13 * k, base, c.text.cut(l.name, letters, room), letters, {
           fill: l.node ? ink : quiet,
         }),
-        piece &&
-          c.label(x + width - amounts - 5 * k, base, piece, 11.5 * k, {
+        l.piece &&
+          c.label(x + width - amounts - 5 * k, base, l.piece, 11.5 * k, {
             'text-anchor': 'end',
             fill: quiet,
           }),
@@ -226,7 +241,7 @@ export const receipt = defineView({
       ]
     }
     /** The total, and a bar code: one bar for each line, with the width of its money. */
-    const foot = (s: Slip, x: number, y: number, width: number, sorted = s.lines) => {
+    const foot = (s: Slip, x: number, y: number, width: number, sorted: readonly Line[] = s.lines) => {
       const base = y + 27 * k
       const gap = Math.min(2 * k, (width * 0.3) / Math.max(1, sorted.length))
       const unit = (width - gap * (sorted.length - 1)) / Math.max(1e-9, s.total)
@@ -284,19 +299,18 @@ export const receipt = defineView({
     const pad = 11 * k
 
     // The receipts, the most expensive first.
-    const rowTall = range(plan.rows).map((r) =>
-      Math.max(
-        0,
-        ...slips
-          .slice(r * plan.columns, (r + 1) * plan.columns)
-          .map((s) => tall(Math.min(s.lines.length, plan.most)) * k),
-      ),
-    )
+    const rowTall = range(plan.rows).map((r) => {
+      const row = slips.slice(r * plan.columns, (r + 1) * plan.columns)
+      return row.length
+        ? Math.max(...row.map((s) => tall(Math.min(s.lines.length, plan.most)))) * k
+        : display * k
+    })
     const space = plan.below ? c.height - plan.box.height : c.height
     const slack = Math.max(0, space - sum(rowTall)) / (plan.rows + 1)
     const yOf = (r: number) => sum(rowTall.slice(0, r)) + slack * (r + 1)
     slips.forEach((s, i) => {
       const lines = shorten(s.lines, plan.most)
+      const large = sizeOf(lines, plan.width - 2 * pad)
       const row = Math.floor(i / plan.columns)
       const x = plan.left + (i % plan.columns) * plan.place + (plan.place - plan.width) / 2,
         y = yOf(row)
@@ -308,7 +322,7 @@ export const receipt = defineView({
       c.add(
         g(spin, sheet(x + 5 * k, y + 6 * k, w, h, wood.shadow), sheet(x, y, w, h, wood.paper)),
         head(s, x + pad, y, w - 2 * pad),
-        lines.map((l, q) => entry(l, x + pad, y + (paper.head + q * paper.line) * k, w - 2 * pad)),
+        lines.map((l, q) => entry(l, x + pad, y + (paper.head + q * paper.line) * k, w - 2 * pad, large)),
         foot(s, x + pad, y + (paper.head + lines.length * paper.line) * k, w - 2 * pad),
       )
     })
@@ -323,6 +337,7 @@ export const receipt = defineView({
       )
       const X = (i: number) => box.x + (box.width - folds * w - (folds - 1) * space) / 2 + i * (w + space)
       const lines = shorten(loose.lines, plan.room)
+      const large = sizeOf(lines, w - 1.6 * pad)
       const rooms = parts(box.height, folds, k)
       const y0 = box.y + 8 * k,
         y1 = box.y + box.height - 8 * k
@@ -351,7 +366,7 @@ export const receipt = defineView({
           front(i, 0, 0, wood.paper),
           i < last && rect(X(i), y1 - 7 * k, w, 7 * k, { fill: wood.curl }),
           i > 0 && rect(X(i), y0, w, 7 * k, { fill: wood.curl }),
-          rows[i].map((l, q) => entry(l, X(i) + pad * 0.8, tops[i] + q * p, w - 1.6 * pad)),
+          rows[i].map((l, q) => entry(l, X(i) + pad * 0.8, tops[i] + q * p, w - 1.6 * pad, large)),
         ]),
         head(loose, X(0) + pad * 0.8, box.y + paper.slot * k, w - 1.6 * pad),
         foot(
@@ -359,8 +374,7 @@ export const receipt = defineView({
           X(last) + pad * 0.8,
           tops[last] + rows[last].length * p,
           w - 1.6 * pad,
-          // One block for each domain, because single bars are too thin here.
-          [...loose.lines].sort((a, b) => a.node!.domain.index - b.node!.domain.index || paid(b) - paid(a)),
+          byDomain(c, loose.lines),
         ),
         // The printer.
         rect(X(0) - 9 * k, box.y, w + 18 * k, 26 * k, { rx: 5 * k, fill: till.body }),
@@ -373,9 +387,13 @@ export const receipt = defineView({
     }
 
     // One example of a shared line is enough, and two receipts are the easiest one.
-    const often = Math.max(0, ...users.values())
-    const some = [...users.values()].includes(2) ? 2 : often
-    const shared = often > 1 ? '1/' + some + ' on a line: ' + some + ' receipts share the cost' : ''
+    const pieces = new Set(slips.flatMap((x) => x.lines.map((l) => l.piece)))
+    const half = [...pieces].filter((x) => x.startsWith('1/')).sort((a, b) => +a.slice(2) - +b.slice(2))[0]
+    const shared = some
+      ? 'A line with % has only this part of the capability'
+      : half
+        ? half + ' on a line: ' + half.slice(2) + ' receipts share the cost'
+        : ''
     const others = count(hidden.length, 'more receipt') + (hidden.length === 1 ? ' has ' : ' have ') + more
     if (loose.lines.length)
       answer(
@@ -457,23 +475,9 @@ export const receipt = defineView({
       )
     }
 
-    for (const l of c.atlas.leaves) {
-      const on = items.filter((i) => i.nodes.includes(l))
-      const own = cost.of(l)
-      c.note(
-        l,
-        'On the receipts of',
-        on.length
-          ? list(
-              on.map((i) => i.name),
-              2,
-            )
-          : 'none',
-      )
-      if (on.length > 1 && own !== undefined) c.note(l, 'Each receipt pays', cost.text(own / on.length))
-    }
+    notes(c, cost, users, all, loose)
     c.domainLegend()
-    findings(c, cost, all, loose, users, share)
+    findings(c, cost, { slips: all, loose, users, parts: some }, share)
     c.description =
       'Till receipts. Each one lists the capabilities of one of the ' +
       lower(set.label) +
@@ -482,12 +486,39 @@ export const receipt = defineView({
   },
 })
 
+/** Tell the tooltip who pays for a capability, and how much. */
+function notes(c: Context, cost: Bound, users: Slips['users'], slips: readonly Slip[], loose: Slip) {
+  const pays = new Map<Node, number[]>()
+  for (const s of slips)
+    for (const l of s.lines)
+      if (l.node && l.amount !== undefined) pays.set(l.node, [...(pays.get(l.node) ?? []), l.amount])
+  const left = new Map(loose.lines.map((l) => [l.node!, l]))
+  for (const node of c.atlas.leaves) {
+    const on = users.get(node) ?? []
+    c.note(
+      node,
+      'On the receipts of',
+      on.length
+        ? list(
+            on.map((i) => i.name),
+            2,
+          )
+        : 'none',
+    )
+    const parts = pays.get(node) ?? []
+    const rest = left.get(node)
+    if (on.length && rest) c.note(node, 'On no receipt', cost.text(rest.amount))
+    if (parts.length > 1 && Math.max(...parts) - Math.min(...parts) < 1e-6)
+      c.note(node, 'Each receipt pays', cost.text(parts[0]))
+    else if (parts.length && rest)
+      c.note(node, parts.length > 1 ? 'Receipts pay' : 'Receipt pays', cost.text(sum(parts)))
+  }
+}
+
 function findings(
   c: Context,
   cost: Bound,
-  slips: readonly Slip[],
-  loose: Slip,
-  users: ReadonlyMap<Node, number>,
+  { slips, loose, users, parts: some }: Slips,
   share: (v: number) => string,
 ) {
   const nodes = (s: Slip) => s.lines.flatMap((l) => l.node ?? [])
@@ -500,6 +531,7 @@ function findings(
         what +
         ' is not on any receipt: ' +
         count(many, 'capability') +
+        (loose.lines.some((l) => l.piece) ? ', or a part of ' + (many === 1 ? 'it' : 'them') + ',' : '') +
         ' with ' +
         cost.text(loose.total) +
         '.',
@@ -534,18 +566,19 @@ function findings(
         '.',
       domains[0].lines.map((l) => l.node!),
     )
-  const often = Math.max(0, ...users.values())
+  const often = Math.max(0, ...[...users.values()].map((x) => x.length))
   if (often > 1) {
-    const top = [...users].filter(([, n]) => n === often).map(([node]) => node)
+    const top = [...users].filter(([, on]) => on.length === often).map(([node]) => node)
     c.find(
       list(top.map((l) => l.short)) +
         (top.length === 1 ? ' is' : ' are') +
         ' on ' +
         (often === slips.length ? 'all ' : '') +
         often +
-        ' receipts. Each receipt pays 1/' +
-        often +
-        ' of the cost.',
+        ' receipts. ' +
+        (some
+          ? 'Each receipt pays for the part that it uses.'
+          : 'Each receipt pays 1/' + often + ' of the cost.'),
       top,
     )
   }

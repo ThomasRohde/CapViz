@@ -19,6 +19,8 @@ export const paper = {
   /** The printer above the strip. */
   slot: 30,
 }
+/** The height of the display with the answer, when it has a row for itself. */
+export const display = 270
 /** The height of a paper with this number of lines. */
 export const tall = (lines: number) =>
   paper.head + lines * paper.line + paper.total + paper.code + paper.end
@@ -67,6 +69,8 @@ export function planOf(
   loose: number,
   /** There is something to say in a free place. */
   note: boolean,
+  /** The least width of a receipt and of the strip, so that most names have room. */
+  least: { receipt: number; strip: number } = { receipt: paper.narrow, strip: paper.strip },
 ): Plan {
   let best: Plan | undefined
   let top = -1
@@ -84,9 +88,10 @@ export function planOf(
             // The rows are as high as their longest receipt.
             const inRow = (r: number) =>
               lines.slice(r * columns, (r + 1) * columns).map((n) => Math.min(n, most))
-            const needed = sum(range(rows).map((r) => tall(Math.max(0, ...inRow(r))) + 8)) + (rows - 1) * 14
-            const across = folds * (paper.strip + 12) + (folds ? 22 : 0)
-            const grid = columns * paper.narrow + (columns - 1) * paper.gap
+            const high = (r: number) => (inRow(r).length ? tall(Math.max(...inRow(r))) : display) + 8
+            const needed = sum(range(rows).map(high)) + (rows - 1) * 14
+            const across = folds * (least.strip + 12) + (folds ? 22 : 0)
+            const grid = columns * least.receipt + (columns - 1) * paper.gap
             const largest = Math.min(
               1.75,
               side ? width / (grid + across) : Math.min(width / grid, width / (across || 1)),
@@ -105,8 +110,10 @@ export function planOf(
                 ? Math.min((width / scale - across) / columns, paper.wide + paper.gap * 1.5) * scale
                 : Math.min(width / columns, (paper.wide + paper.gap * 1.5) * scale)
               const own = Math.min(place - paper.gap * scale * 0.7, paper.wide * scale)
-              const strip = side ? paper.strip * scale : Math.min(width / folds - 19 * scale, 214 * scale)
-              const high = folds === 1 ? Math.min(left, (tall(room) + paper.slot + 16) * scale) : left
+              const strip = side
+                ? least.strip * scale
+                : Math.min(width / folds - 19 * scale, Math.max(214, least.strip) * scale)
+              const boxed = folds === 1 ? Math.min(left, (tall(room) + paper.slot + 16) * scale) : left
               const used =
                 sum(lines.map((n) => tall(Math.min(n, most)))) * scale * own +
                 (tall(room) + folds * 20) * scale * strip
@@ -114,7 +121,7 @@ export function planOf(
                 Math.min(scale, 1.2) ** 0.8 *
                 (0.25 + 0.35 * shown + 0.4 * (loose ? room / loose : 1)) *
                 (0.5 + 0.5 * Math.min(1, used / (0.75 * width * height))) *
-                (free ? 1.14 : 1) *
+                (free ? 1.3 : 1) *
                 // Wide papers have room for long names.
                 (0.8 + (0.2 * own) / (paper.wide * scale)) *
                 (shown === 1 && room >= loose ? 1.1 : 1) *
@@ -137,9 +144,9 @@ export function planOf(
                 box: side
                   ? {
                       x: x + columns * place + 16 * scale,
-                      y: (height - high) / 2,
+                      y: (height - boxed) / 2,
                       width: across * scale - 16 * scale,
-                      height: high,
+                      height: boxed,
                     }
                   : { x: 0, y: height - left, width, height: left },
                 below: !side,
