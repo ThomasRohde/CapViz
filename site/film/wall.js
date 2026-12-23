@@ -18,11 +18,19 @@ export function grid(n, width, height, shape = 4 / 3) {
   const cells = []
   for (let y = 0; y < rows; y++)
     for (let x = 0; x < cols; x++) if (!taken(x, y) && cells.length < n) cells.push({ x: x * w, y: y * h })
-  return { cols, rows, w, h, cells, mark: { x: width - wide * w, y: height - 2 * h, w: wide * w, h: 2 * h } }
+  return {
+    cols,
+    rows,
+    w,
+    h,
+    cells,
+    mark: { x: width - wide * w, y: height - 2 * h, w: wide * w, h: 2 * h },
+  }
 }
 
-/** The mean colour of a picture. */
+/** The mean colour of a picture. It is white when there is no picture yet, as on the page that makes them. */
 export function tone(img) {
+  if (!img.naturalWidth) return [255, 255, 255]
   const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')
   c.imageSmoothingQuality = 'high'
   c.drawImage(img, 0, 0, 1, 1)

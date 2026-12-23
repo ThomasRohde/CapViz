@@ -3,6 +3,8 @@
 // The address selects the shape: social.html?shape=square, vertical or loop.
 import { between, css, ease, fit, mix, read, rgba } from '../js/stage.js'
 import { kit } from '../js/kit.js'
+import { flight, flown, mixed, tone } from './wall.js'
+import { speaker } from './words.js'
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const out = (t) => 1 - (1 - clamp(t)) ** 4
@@ -51,7 +53,7 @@ const cues = loop
   ? { map: 0, territory: 1.5, iris: 3, shock: 4.5, end: 6 }
   : { hook: 0, map: 2.2, territory: 4.6, iris: 8, shock: 11.6, stop: 13.2, fog: 17, wall: 21.2, end: 24.4 }
 // Seconds until all views are in the frame.
-const WALL = 1.6
+const WALL = 1.75
 const LENGTH = loop ? 6 : 27.4
 const c = cues
 
@@ -204,24 +206,7 @@ if (bright) {
   land.host.append(bright)
 }
 
-// Words: a question, and then its answer. Never more than eight words together.
-const say = []
-function words(from, to, lines, { small, count, hook } = {}) {
-  const el = document.createElement('div')
-  el.className = 'say' + (hook ? ' hook' : '')
-  if (count) el.innerHTML = '<div class="answer"><b></b><u></u></div>'
-  else
-    for (const l of lines) {
-      const span = document.createElement('span')
-      const i = document.createElement('i')
-      i.textContent = l
-      span.append(i)
-      el.append(span)
-    }
-  if (small) el.append(Object.assign(document.createElement('small'), { textContent: small }))
-  $('#type').append(el)
-  say.push({ el, from, to, count, hook })
-}
+const { words, speak } = speaker($('#type'), { still: loop })
 const f = kit.facts
 const many = (n, unit) => `after ${n} ${unit}${n === 1 ? '' : 's'}`
 if (loop) {
@@ -265,46 +250,40 @@ if (loop) {
   words(c.wall + 1.3, c.end + 0.15, [], { count: () => [kit.views.length, 'views of\none model'] })
 }
 
-function speak(t, ink) {
-  for (const s of say) {
-    const on = t >= s.from && t < s.to
-    s.el.style.visibility = on ? 'visible' : 'hidden'
-    if (!on) continue
-    s.el.style.color = ink
-    const leave = clamp((t - s.to + 0.2) / 0.2) * (loop ? 0 : 1)
-    s.el.querySelectorAll('i').forEach((line, i) => {
-      const k = s.from < 0 || loop ? 1 : out((t - s.from - i * 0.07) / 0.5)
-      line.style.transform = `translateY(${((1 - k) * 108 - leave ** 2 * 108).toFixed(2)}%)`
-    })
-    const small = s.el.querySelector('small, .answer')
-    if (!small) continue
-    const k = out((t - s.from - (s.count ? 0 : 0.35)) / 0.4)
-    small.style.opacity = k * (1 - leave)
-    small.style.transform = `translateY(${(1 - k) * 40}px)`
-    if (s.count) {
-      const [n, label] = s.count(t - s.from)
-      s.el.querySelector('b').textContent = n
-      s.el.querySelector('u').textContent = label
-    }
-  }
-}
-
 // All views together. The pictures come from social.mjs, one for each view.
-const cols = 5
+const n = kit.views.length
+const cols = 7
 const cell = { w: W / cols, h: ((W / cols) * ph) / pw }
-const rows = Math.ceil(kit.views.length / cols)
+const views = loop
+  ? []
+  : await Promise.all(
+      kit.views.map(async (v) => {
+        const img = new Image()
+        img.src = `social/${v.id}.png`
+        await img.decode().catch(() => {})
+        img.style.cssText = `width:${cell.w + 0.5}px;height:${cell.h + 0.5}px`
+        return { id: v.id, img }
+      }),
+    )
+// The cells after the last view are green, and the end card opens there: at least four cells.
+const rows = Math.ceil((n + 4) / cols)
 const top = shape === 'square' ? H - rows * cell.h : 624
+const cells = views.map((_, i) => ({ x: (i % cols) * cell.w, y: top + Math.floor(i / cols) * cell.h }))
+const rest = { x: Math.max(0, n - (rows - 1) * cols) * cell.w, y: top + (rows - 1) * cell.h }
+// The camera starts at the last scene, in the middle of the wall.
+const middle = 2 * cols + 3
 const wall = loop
   ? []
-  : kit.views.map((v, i) => {
-      const img = new Image()
-      img.src = `social/${v.id}.png`
-      const x = (i % cols) * cell.w
-      const y = top + Math.floor(i / cols) * cell.h
-      img.style.cssText = `left:${x}px;top:${y}px;width:${cell.w + 0.5}px;height:${cell.h + 0.5}px`
-      $('#wall').append(img)
-      return { id: v.id, x, y, img }
-    })
+  : mixed(
+      views.map((v) => tone(v.img)),
+      cells,
+      cell,
+      views.findIndex((v) => v.id === 'fog'),
+      middle,
+    ).map((i, at) => ({ ...views[i], cell: cells[at] }))
+const back = document.createElement('div')
+back.style.cssText = `background:#087961;top:${rest.y - cell.h}px;width:${W}px;height:${2 * cell.h}px`
+if (!loop) $('#wall').append(back, ...wall.map((v) => v.img))
 // A tile has the shape of the pane, so the last scene and its tile are the same picture.
 window.tiles = kit.views.map((v) => v.id)
 window.tile = (id) => {
@@ -402,18 +381,19 @@ window.seek = (time) => {
   land.svg.querySelector(`[data-cap=${DOMAIN}]`).style.opacity = lit ? 0 : 1
   bright.style.transform = `scale(${1 + 0.13 * lit})`
 
-  // Start at the last scene. Go back until all views are in the frame.
+  // The pictures come from behind the reader, and each one stops in its cell.
   const w = $('#wall')
   w.style.visibility = film ? 'hidden' : 'visible'
   if (!film) {
-    const e = ease(clamp((t - c.wall) / WALL))
-    const from = wall.find((x) => x.id === b.view)
-    const zoom = pw / cell.w
-    const s = zoom ** (1 - e)
-    const part = (s - 1) / (zoom - 1)
-    w.style.transform = `translate(${(px - from.x * zoom) * part}px, ${(py - from.y * zoom) * part}px) scale(${s})`
-    document.body.style.background = css(mix(rgba(b.ground), [255, 255, 255, 1], e))
-    for (const { id, img } of wall) img.style.opacity = id === b.view ? 1 : clamp((t - c.wall) / 0.3)
+    for (const { img, cell: at } of wall) {
+      const now = flight(at, cells[middle], { w: pw, x: px, y: py }, cell, (t - c.wall) / WALL)
+      img.style.transform = flown(now, cell)
+      img.style.zIndex = Math.round(now.s * 100)
+    }
+    back.style.opacity = clamp((t - c.wall - 0.9) / 0.4)
+    document.body.style.background = css(
+      mix(rgba(b.ground), [255, 255, 255, 1], ease(clamp((t - c.wall) / WALL))),
+    )
   }
   speak(t, ink)
 
@@ -421,34 +401,27 @@ window.seek = (time) => {
   const end = $('#end')
   end.style.visibility = film ? 'hidden' : 'visible'
   if (film) return
+  end.style.opacity = clamp((t - c.wall - 0.9) / 0.4)
   const e = ease(clamp((t - c.end) / 0.8))
-  const last = wall.length % cols
-  const s = pw / cell.w
-  const back = s ** (1 - ease(clamp((t - c.wall) / WALL)))
-  const part = (back - 1) / (s - 1)
-  const from = wall.find((x) => x.id === b.view)
-  const x0 = last * cell.w * back + (px - from.x * s) * part
-  const y0 = (top + (rows - 1) * cell.h) * back + (py - from.y * s) * part
-  const w0 = (cols - last) * cell.w * back
-  const h0 = cell.h * back
+  const w0 = W - rest.x
   const at = (p, q) => p + (q - p) * e
   Object.assign(end.style, {
-    left: at(x0, 0) + 'px',
-    top: at(y0, 0) + 'px',
+    left: at(rest.x, 0) + 'px',
+    top: at(rest.y, 0) + 'px',
     width: at(w0, W) + 1 + 'px',
-    height: at(h0, H) + 1 + 'px',
+    height: at(cell.h, H) + 1 + 'px',
   })
   const name = end.querySelector('div')
-  const middle = at(0, shape === 'square' ? -130 : -260)
-  name.style.transform = `translateY(${middle}px) scale(${at((w0 * 0.72) / 1000, 1)})`
+  const up = shape === 'square' ? -130 : -260
+  const small = Math.min((w0 * 0.72) / 1000, (cell.h * 0.8) / 260)
+  name.style.transform = `translateY(${at(0, up)}px) scale(${at(small, 1)})`
   end.querySelectorAll('p').forEach((p, i) => {
     const k = out((t - c.end - 0.65 - i * 0.2) / 0.5)
-    p.style.top = H / 2 + (shape === 'square' ? -130 : -260) + 190 + i * 96 + (1 - k) * 30 + 'px'
+    p.style.top = H / 2 + up + 190 + i * 96 + (1 - k) * 30 + 'px'
     p.style.opacity = k
   })
 }
 
 await document.fonts.ready
-await Promise.all([...document.images].map((i) => i.decode().catch(() => {})))
 window.length = LENGTH
 window.ready = true

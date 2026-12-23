@@ -1,4 +1,5 @@
-// Make the clips for social media: node site/film/social.mjs [square] [vertical] [loop] [--stills 0,3.2] [--fps 30]
+// Make the clips for social media: node site/film/social.mjs [square] [vertical] [loop] [size] [size-vertical]
+//   [--stills 0,3.2] [--fps 30]
 // Make the pictures: node site/film/social.mjs cards
 // Run `npm run build:pages` first. The files go to .tmp/film/social, or to the folder after --to.
 import { spawn } from 'node:child_process'
@@ -13,7 +14,8 @@ const work = '.tmp/film/social'
 const to = option('to') ?? work
 const fps = Number(option('fps') ?? 30)
 const stills = option('stills')
-const shapes = ['square', 'vertical', 'loop'].filter((s) => args.includes(s))
+const shapes = ['square', 'vertical', 'loop', 'size', 'size-vertical'].filter((s) => args.includes(s))
+const address = { size: 'clip=size&shape=square', 'size-vertical': 'clip=size&shape=vertical' }
 const WORKERS = 2
 mkdirSync(work, { recursive: true })
 mkdirSync(to, { recursive: true })
@@ -40,7 +42,7 @@ async function open(b, shape) {
     console.error(e.stack)
     process.exit(1)
   })
-  await page.goto(`${site.url}film/social.html?shape=${shape}`)
+  await page.goto(`${site.url}film/social.html?${address[shape] ?? 'shape=' + shape}`)
   await page.waitForFunction('window.ready', null, { timeout: 60000 })
   const [width, height] = await page.evaluate(() => {
     const s = getComputedStyle(document.documentElement)
@@ -50,7 +52,7 @@ async function open(b, shape) {
   return page
 }
 
-// The scene with all 22 views uses one still picture of each.
+// The scene with all views uses one still picture of each.
 async function tiles(b) {
   const page = await open(b, 'square')
   for (const id of await page.evaluate('tiles')) {
@@ -109,7 +111,9 @@ async function cards(b) {
     console.error(e.stack)
     process.exit(1)
   })
-  for (const name of ['territory', 'shockwave', 'fog', 'sealevel', 'loom', 'github']) {
+  await page.goto(site.url + 'film/cards.html')
+  await page.waitForFunction('window.ready')
+  for (const name of await page.evaluate('names')) {
     const github = name === 'github'
     await page.setViewportSize(github ? { width: 1280, height: 640 } : { width: 1200, height: 1500 })
     await page.goto(`${site.url}film/cards.html?card=${name}`)
@@ -121,7 +125,7 @@ async function cards(b) {
 
 const b = await browser()
 if (args.includes('cards')) await cards(b)
-if (shapes.some((s) => s !== 'loop') && !args.includes('--fast')) await tiles(b)
+if (shapes.some((s) => s === 'square' || s === 'vertical') && !args.includes('--fast')) await tiles(b)
 if (stills)
   for (const shape of shapes) {
     const page = await open(b, shape)

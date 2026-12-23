@@ -179,7 +179,11 @@ for (const { img } of wall) {
 }
 const eye = wall[middle].cell
 // At the first moment, the picture is where the last quick view was, and it fills the height.
-const start = { w: (1080 / plan.h) * plan.w * 1.04, x: 1330 - ((1080 / plan.h) * plan.w * 1.04) / 2, y: -22 }
+const start = {
+  w: (1080 / plan.h) * plan.w * 1.04,
+  x: 1330 - ((1080 / plan.h) * plan.w * 1.04) / 2,
+  y: -22,
+}
 
 // The last cells hold the mark, much smaller. The film ends inside it.
 const CLOSE = 4.2
