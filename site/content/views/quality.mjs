@@ -16,8 +16,9 @@ export default {
     extra: ['Importance'],
     sheet: 'Two numbers for each capability are sufficient.',
     other: [
+      ['orchard', 'You must choose a few gaps, and you ask what gives the most for the least effort.'],
+      ['ascent', 'Some gaps must wait for others, and you ask about the order.'],
       ['spread', 'You have no target for each capability.'],
-      ['garden', 'You know that a group is weak, and you want to know why.'],
     ],
     find: [
       'gap analysis',
@@ -31,10 +32,6 @@ export default {
       'CMMI',
       'radar chart',
       'spider chart',
-      'where to invest first',
-      'what to improve first',
-      'priorities',
-      'prioritise',
       'weak capabilities',
       'behind plan',
     ],

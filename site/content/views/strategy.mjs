@@ -18,8 +18,9 @@ export default {
     sheet: 'A name and a cost are sufficient.',
     note: 'The area can also show people, hours or any other amount.',
     other: [
+      ['balance', 'You ask how few capabilities take most of the money.'],
+      ['receipt', 'You ask what each product costs.'],
       ['relief', 'You want to know if the money stands on weak capabilities.'],
-      ['mobile', 'You want to compare the money with the strategy.'],
     ],
     find: [
       'cost',
@@ -36,8 +37,6 @@ export default {
       'TCO',
       'total cost of ownership',
       'run cost',
-      'cost saving',
-      'cut costs',
       'finance',
       'treemap',
       'FTE',
@@ -63,6 +62,7 @@ export default {
     columns: ['Cost', 'Maturity'],
     sheet: 'A cost and a score are sufficient.',
     other: [
+      ['autumn', 'You must save money, and you ask where to start the talk.'],
       ['territory', 'You need only the money. A flat map is easier to compare.'],
       ['map', 'You need to read each value. High blocks can hide a part of the map.'],
     ],
@@ -83,7 +83,6 @@ export default {
       'portfolio review',
       'IT money',
       '3D',
-      'where to invest first',
     ],
   },
   mobile: {
@@ -103,7 +102,7 @@ export default {
     sheet: 'Put the cost beside the importance.',
     note: 'Does one domain have many more capabilities than the others? Then use <a href="../../docs/model/#attributes">a JSON model</a>. Give one importance to each group, and give the measure <code>"aggregate": "sum"</code>.',
     other: [
-      ['territory', 'You have no measure of importance. Then show only the money.'],
+      ['balance', 'You ask where most of the money is, without the strategy.'],
       ['relief', 'You ask about weak capabilities, not about the strategy.'],
     ],
     find: [
@@ -120,7 +119,6 @@ export default {
       'underinvested',
       'fund',
       'allocate resources',
-      'priorities',
       'portfolio balance',
     ],
   },
@@ -142,8 +140,11 @@ export default {
     sheet: 'One number for your lead over the market is sufficient.',
     note: 'Use any scale. Give all capabilities a number on the same scale.',
     other: [
+      [
+        'fortress',
+        'You ask only about the important capabilities, and where a competitor can overtake you.',
+      ],
       ['iris', 'You compare with your own target, not with the market.'],
-      ['mobile', 'You ask if the money goes to the capabilities that matter.'],
     ],
     find: [
       'competitor',

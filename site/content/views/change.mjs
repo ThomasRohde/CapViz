@@ -37,8 +37,8 @@ export default {
   ]
 }`,
     other: [
+      ['forecast', 'You want the load together with the change programmes.'],
       ['loom', 'You ask which programmes meet, not which weeks are busy.'],
-      ['score', 'You ask who works at the same time in one journey.'],
     ],
     find: [
       'capacity',
@@ -107,8 +107,8 @@ export default {
   ] } }
 }`,
     other: [
+      ['pinball', 'You count the changes of hands, and you do not know the times.'],
       ['transit', 'You have more than one journey, and you ask what they share.'],
-      ['loom', 'You ask about change programmes, not about customers.'],
     ],
     find: [
       'customer journey over time',
@@ -120,8 +120,6 @@ export default {
       'waiting time',
       'how long does it take',
       'steps',
-      'handover',
-      'handovers between teams',
       'at the same time',
       'coordination',
       'service blueprint',
@@ -151,8 +149,9 @@ export default {
     sheet: 'Write the projects beside each capability.',
     note: 'A sheet has no dates for the projects, so all of them are in one period. For more periods, give each programme a start and an end in <a href="../../docs/model/#sets">a JSON model</a>.',
     other: [
+      ['table', 'You ask who must be in the room for one programme.'],
+      ['eyes', 'You ask which gaps have no programme.'],
       ['pulse', 'You ask when the daily work is at its highest.'],
-      ['redline', 'You ask what changed in the model, not in the business.'],
     ],
     find: [
       'roadmap',
@@ -256,8 +255,8 @@ export default {
     sheet: 'One score for each side, and a decision when you have one.',
     note: 'The Decision column can stay empty. Then the zipper is open.',
     other: [
+      ['division', 'One part leaves the company. Nothing comes in.'],
       ['redline', 'You compare two versions of the same model.'],
-      ['patchwork', 'You ask which units do the same work today.'],
     ],
     find: [
       'merger',

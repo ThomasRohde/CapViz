@@ -18,8 +18,9 @@ export default {
     sheet: 'Names make the map. One number gives it colour.',
     note: 'Only the names are necessary. Without a number, all boxes have the colour of their domain.',
     other: [
-      ['territory', 'You ask about money. Here a large cost and a small cost have the same size.'],
+      ['deep', 'You have more capabilities than one page can show, or more than three levels.'],
       ['spread', 'You show only the mean of each group, and you want to know what it hides.'],
+      ['territory', 'You ask about money. Here a large cost and a small cost have the same size.'],
     ],
     find: [
       'heat map',
@@ -94,8 +95,9 @@ export default {
     sheet: 'Write the products beside each capability.',
     note: 'The names alone give a table. The products make it answer the question.',
     other: [
+      ['receipt', 'You ask what each product costs.'],
       ['transit', 'The order of the steps matters. This table shows no order.'],
-      ['patchwork', 'You ask who does the work, not which product uses it.'],
+      ['spectrum', 'You ask which two products are the most alike.'],
     ],
     find: [
       'product',
@@ -130,8 +132,8 @@ export default {
     sheet: 'One cell can hold more than one unit.',
     note: 'A column with the name Owner also works. Then the patches show who is accountable, and that is a different question.',
     other: [
+      ['spectrum', 'You compare two units, and you ask how much they share.'],
       ['contact', 'You want to know where to put the border between two teams.'],
-      ['bedrock', 'You ask which systems do the work, not which people.'],
     ],
     find: [
       'owner',
@@ -150,9 +152,7 @@ export default {
       'double work',
       'redundancy',
       'same work twice',
-      'shared services centre',
       'centralise',
-      'synergy',
       'reorganisation',
       'headcount',
     ],
