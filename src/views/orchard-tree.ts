@@ -18,7 +18,9 @@ export interface Fruit {
   pick: number
   /** True when it is in the basket at the usual reach. It gets a good place, also when the ladder moves. */
   main: boolean
-  name?: { box: Box; lines: string[]; size: number }
+  /** True when it gets a name if there is room. */
+  named: boolean
+  label?: { box: Box; lines: string[]; size: number }
 }
 
 /** A capability that is at its target. It needs no effort, so it is a flower in the grass. */
@@ -27,7 +29,7 @@ export interface Flower {
   x: number
   y: number
   r: number
-  name?: Fruit['name']
+  label?: Fruit['label']
 }
 
 export interface Tree {
@@ -71,106 +73,226 @@ interface Way {
 
 /**
  * Find a place for each fruit and its name. Each fruit takes the best way for the places of the others, some
- * times after each other, and the best of some starts stays.
+ * times after each other, and the best of some starts stays. Then each fruit that has no name yet tries to
+ * get one: the others near it can move.
  */
-export function hang(t: Tree, text: TextTools, size: number, naming: boolean) {
-  const all = t.fruits.map((f) => ways(t, f, text, size, naming))
-  const near = t.fruits.map((f, i) =>
-    range(t.fruits.length).filter((j) => {
-      const o = t.fruits[j]
-      return j !== i && Math.abs(o.y - f.y) < 3.4 * size + 2 * (o.r + f.r)
-    }),
+export function hang(t: Tree, text: TextTools, size: number) {
+  const { fruits } = t
+  const all = fruits.map((f) => ways(t, f, text, size))
+  const flat = all.map(numbers)
+  /** What the way `k` of a fruit and the way `m` of another one cost when they are in the picture together. */
+  const clash = (i: number, k: number, j: number, m: number) => {
+    const a = flat[i],
+      b = flat[j],
+      p = k * stride,
+      q = m * stride
+    const x = a[p] - b[q],
+      y = a[p + 1] - b[q + 1],
+      r = a[p + 2] + b[q + 2]
+    return (
+      (x * x + y * y < r * r ? 9000 : 0) +
+      (apart(a, p + 7, b, q + 3, 1, 1) ? 0 : 3000) +
+      (apart(b, q + 7, a, p + 3, 1, 1) ? 0 : 3000) +
+      (apart(a, p + 7, b, q + 7, 5, 4) ? 0 : 3000)
+    )
+  }
+  // Only two fruit that can touch each other in some way have to look at each other.
+  const span = all.map((list) => {
+    const boxes = list.flatMap((w) => (w.name ? [w.fruit, w.name.box] : [w.fruit]))
+    return [Math.min(...boxes.map((b) => b.y)) - 2, Math.max(...boxes.map((b) => b.y + b.height)) + 2]
+  })
+  const near = fruits.map((_, i) =>
+    range(fruits.length).filter((j) => j !== i && span[i][0] < span[j][1] && span[j][0] < span[i][1]),
   )
+  let at: number[] = []
+  /** The fruit that has a place already. */
+  const placed = new Uint8Array(fruits.length)
+  /** What a way costs between the others. It stops early when the sum is above `limit`. */
+  const costOf = (i: number, k: number, limit = Infinity) => {
+    let cost = all[i][k].cost
+    for (const j of near[i]) {
+      if (cost >= limit) break
+      if (placed[j]) cost += clash(i, k, j, at[j])
+    }
+    return cost
+  }
+  const bestOf = (i: number) => {
+    let pick = at[i],
+      least = costOf(i, pick)
+    // The ways stand in the order of their own cost, so the search can stop.
+    for (let k = 0; k < all[i].length && all[i][k].cost < least; k++) {
+      const cost = costOf(i, k, least)
+      if (cost < least) {
+        least = cost
+        pick = k
+      }
+    }
+    return pick
+  }
+  /** The cost of some fruit together. A clash between two of them counts one time. */
+  const together = (some: readonly number[]) =>
+    sum(
+      some.map(
+        (i) =>
+          all[i][at[i]].cost +
+          sum(near[i].map((j) => clash(i, at[i], j, at[j]) * (some.includes(j) ? 0.5 : 1))),
+      ),
+    )
+  const everyone = range(fruits.length)
+  const order = [...everyone].sort(
+    (a, b) => Number(fruits[b].main) - Number(fruits[a].main) || fruits[b].value - fruits[a].value,
+  )
+  /** A fruit covers another one, or a fruit for the basket has no name. */
+  const poor = () =>
+    everyone.some(
+      (i) =>
+        (fruits[i].main && !all[i][at[i]].name) || near[i].some((j) => clash(i, at[i], j, at[j]) >= 9000),
+    )
+
   const next = random(t.seed + 'hang')
-  let best: { cost: number; at: number[]; hits: boolean } | undefined
-  const starts = naming ? 5 : 2
-  // A narrow tree gets more starts, until no fruit covers another one.
-  for (let start = 0; start < starts || (start < 60 && best!.hits); start++) {
-    const at = all.map((w) => (start ? Math.floor(next() * w.length) : 0))
-    for (let sweep = 0; sweep < 7; sweep++) {
-      let moved = false
-      for (const i of range(all.length)) {
-        const others = near[i].map((j) => all[j][at[j]])
-        let pick = at[i],
-          least = Infinity
-        all[i].forEach((w, k) => {
-          let cost = w.cost
-          for (const o of others) {
-            if (cost >= least) return
-            cost += clash(w, o)
-          }
-          if (cost < least) {
-            least = cost
-            pick = k
-          }
-        })
+  let best: { cost: number; at: number[]; poor: boolean } | undefined
+  // A narrow tree gets more starts, until the picture is not poor. The work of all starts has a limit.
+  const work = sum(everyone.map((i) => all[i].length * (near[i].length + 1)))
+  const most = clamp(Math.floor(2e5 / Math.max(1, work)), 1, 40)
+  for (let start = 0; start < Math.min(4, most) || (start < most && best!.poor); start++) {
+    // The first start gives places one after the other, and the best fruit comes first. The others are random.
+    placed.fill(start ? 1 : 0)
+    at = all.map((w) => (start ? Math.floor(next() * w.length) : 0))
+    if (!start)
+      for (const i of order) {
+        at[i] = bestOf(i)
+        placed[i] = 1
+      }
+    for (let sweep = 0, moved = true; moved && sweep < 7; sweep++) {
+      moved = false
+      for (const i of everyone) {
+        const pick = bestOf(i)
         if (pick !== at[i]) moved = true
         at[i] = pick
       }
-      if (!moved) break
     }
-    const cost = sum(
-      at.map((k, i) => all[i][k].cost + sum(near[i].map((j) => clash(all[i][k], all[j][at[j]]))) / 2),
-    )
-    if (best && cost >= best.cost) continue
-    const hits = at.some((k, i) => near[i].some((j) => hit(all[i][k].fruit, all[j][at[j]].fruit)))
-    best = { cost, at, hits }
+    const cost = together(everyone)
+    if (!best || cost < best.cost) best = { cost, at, poor: poor() }
   }
-  t.fruits.forEach((f, i) => {
-    const w = all[i][best!.at[i]]
+  at = best!.at
+  /** Give a fruit a name, and let some others make room for it. The fruit for the basket tries longer. */
+  const squeeze = (i: number) => {
+    const { main } = fruits[i]
+    let tries = 0
+    for (let k = 0; k < all[i].length && (main || k < 150) && tries < (main ? 90 : 16); k++) {
+      if (!all[i][k].name) continue
+      const pushed = near[i].filter((j) => clash(i, k, j, at[j]) > 0)
+      if (pushed.length > (main ? 6 : 4)) continue
+      tries++
+      const some = [i, ...pushed]
+      const old = some.map((j) => at[j])
+      const before = together(some)
+      at[i] = k
+      for (const j of pushed) at[j] = bestOf(j)
+      if (together(some) < before - 1) return true
+      some.forEach((j, q) => (at[j] = old[q]))
+    }
+    return false
+  }
+  for (let round = 0, found = true; found && round < 3; round++)
+    found = order.filter((i) => fruits[i].named && !all[i][at[i]].name && squeeze(i)).length > 0
+  fruits.forEach((f, i) => {
+    const w = all[i][at[i]]
     f.x = w.x
-    f.name = w.name
+    f.label = w.name
   })
 }
 
-/** Two fruit cover each other. They are round, so their corners do not count. */
-const hit = (a: Box, b: Box) =>
-  Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y - b.y + (a.height - b.height) / 2) <
-  (a.width + b.width) / 2 + 1
+/**
+ * The ways of a fruit as numbers, because the search looks at millions of pairs: the middle and the radius of
+ * the fruit, its box, and the box of the name. A way without a name has a box far away.
+ */
+const stride = 11
+function numbers(list: readonly Way[]) {
+  const out = new Float64Array(list.length * stride)
+  const sides = (b: Box) => [b.x, b.y, b.x + b.width, b.y + b.height]
+  list.forEach(({ fruit: f, name }, k) =>
+    out.set(
+      [
+        f.x + f.width / 2,
+        f.y + f.height / 2,
+        f.width / 2 + 0.5,
+        ...sides(f),
+        ...(name ? sides(name.box) : [1e9, 1e9, -1e9, -1e9]),
+      ],
+      k * stride,
+    ),
+  )
+  return out
+}
+/** Two boxes do not touch. `p` and `q` are the places of their first numbers. */
+const apart = (a: Float64Array, p: number, b: Float64Array, q: number, wide: number, high: number) =>
+  a[p] >= b[q + 2] + wide ||
+  b[q] >= a[p + 2] + wide ||
+  a[p + 1] >= b[q + 3] + high ||
+  b[q + 1] >= a[p + 3] + high
 
-const clash = (a: Way, b: Way) =>
-  (hit(a.fruit, b.fruit) ? 900 : 0) +
-  (a.name && overlap(a.name.box, b.fruit, 1) ? 500 : 0) +
-  (b.name && overlap(b.name.box, a.fruit, 1) ? 500 : 0) +
-  (a.name && b.name && overlap(a.name.box, b.name.box, 2) ? 500 : 0)
-
-function ways(t: Tree, f: Fruit, text: TextTools, size: number, naming: boolean): Way[] {
+function ways(t: Tree, f: Fruit, text: TextTools, size: number): Way[] {
   const s = f.main ? size + 1.5 : size
   const weight = f.main ? 700 : 500
-  const half = Math.max(6, spread(t, f.y) - f.r - 3)
+  // Fruit with almost the same effort needs a row for all of it, also where the tree is narrow.
+  const row = sum(t.fruits.filter((o) => Math.abs(o.y - f.y) < (o.r + f.r) * 0.8).map((o) => o.r + 3))
+  const half = clamp(Math.max(spread(t, f.y), row) - f.r - 3, 6, Math.max(6, t.width / 2 - f.r - 3))
   // The leaves go past the names, so the names stay away from the next tree.
   const edge = Math.min(t.width / 2 - tuft(t) * 0.4, spread(t, f.y) + 24)
   const left = t.x - edge,
     right = t.x + edge
-  const names = naming ? shapes(text, f.node.short, s, weight, right - left) : []
-  const without = f.main ? 470 : 44 + f.r * 5
+  // A name can be a little smaller before it goes away.
+  const smaller = Math.max(s - 1, Math.min(size, 10.5), text.floor)
+  const names = (f.named ? [...new Set([s, smaller])] : []).flatMap((s, small) =>
+    shapes(text, f.node.short, s, weight, right - left).map((lines, i) => ({
+      lines,
+      size: s,
+      width: Math.max(...lines.map((l) => text.width(l, s, weight))),
+      height: lines.length * s * 1.02,
+      cost: i * 4 + small * 14,
+    })),
+  )
+  // The fruit for the basket gets its name before all others.
+  const without = f.main ? 1600 : 90 + f.r * 5
+  // The trunk stays in the picture below the lowest name.
+  const lowest = t.ground - clamp((t.ground - t.base) * 0.55, 4, 30)
   // The fruit of a full tree hangs on both sides of the trunk. A single fruit hangs in the middle.
   const wish = clamp((t.fruits.length - 1) * 0.09, 0, 0.5)
   const out: Way[] = []
-  for (let k = -9; k <= 9; k++) {
-    const x = t.x + (k / 9) * half
+  for (let k = -8; k <= 8; k++) {
+    const x = t.x + (k / 8) * half
     const fruit = { x: x - f.r - 1, y: f.y - f.r - 3, width: 2 * f.r + 2, height: 2 * f.r + 4 }
-    const base = Math.abs(Math.abs(k / 9) - wish) * 9 + (k > 0 ? 0.5 : 0)
-    out.push({ x, fruit, cost: base + (naming ? without : 0) })
-    names.forEach((lines, i) => {
-      const width = Math.max(...lines.map((l) => text.width(l, s, weight))),
-        height = lines.length * s * 1.02
-      const spots: [number, number, number][] = [
-        [clamp(x - width / 2, left, Math.max(left, right - width)), f.y + f.r + 1, 0],
-        [x + f.r + 4, f.y - height / 2, 7],
-        [x - f.r - 4 - width, f.y - height / 2, 7],
-      ]
-      for (const [bx, by, extra] of spots) {
-        if (bx < left - 0.5 || bx + width > right + 0.5 || by + height > t.ground - 2) continue
-        const off = Math.abs(bx + width / 2 - x)
-        if (off > width / 2 + f.r + 5) continue
-        const over = by < t.line + 1 && by + height > t.line - 1
-        const cost = base + i * 4 + extra + (extra ? 0 : off * 0.25) + (over ? 24 : 0)
-        out.push({ x, fruit, name: { box: { x: bx, y: by, width, height }, lines, size: s }, cost })
-      }
-    })
+    const base = Math.abs(Math.abs(k / 8) - wish) * 9 + (k > 0 ? 0.5 : 0)
+    out.push({ x, fruit, cost: base + (f.named ? without : 0) })
+    if (k % 2 === 0 || f.main)
+      names.forEach(({ lines, size, width, height, cost: shape }) => {
+        const last = Math.max(left, right - width)
+        const below = f.y + f.r + 1
+        const spots: [number, number, number][] = [
+          [clamp(x - width / 2, left, last), below, 0],
+          [clamp(x - f.r, left, last), below, 3],
+          [clamp(x + f.r - width, left, last), below, 3],
+          [x + f.r + 4, f.y - height / 2, 7],
+          [x - f.r - 4 - width, f.y - height / 2, 7],
+          [clamp(x - width / 2, left, last), f.y - f.r * 1.4 - 2 - height, 12],
+        ]
+        for (const [bx, by, extra] of spots) {
+          if (bx < left - 0.5 || bx + width > right + 0.5 || by + height > lowest) continue
+          const off = Math.abs(bx + width / 2 - x)
+          if (off > width / 2 + f.r + 5) continue
+          const over = by < t.line + 1 && by + height > t.line - 1
+          const cost = base + shape + extra + (extra === 7 ? 0 : off * 0.25) + (over ? 24 : 0)
+          out.push({ x, fruit, name: { box: { x: bx, y: by, width, height }, lines, size }, cost })
+        }
+      })
   }
   return out.sort((a, b) => a.cost - b.cost)
+}
+
+/** A place in the grass that is not free. A flower on a name is worse than a flower on another flower. */
+export interface Taken extends Box {
+  name?: boolean
 }
 
 /** Put the flowers in the grass round the trunk, in some rows, with their names where they have room. */
@@ -182,7 +304,7 @@ export function meadow(
   r: number,
   naming: boolean,
   /** What stands in the grass already. The new flowers go into this list. */
-  taken: Box[],
+  taken: Taken[],
 ): Flower[] {
   const next = random(t.seed + 'meadow')
   const left = t.x - t.width / 2,
@@ -214,7 +336,7 @@ export function meadow(
           if (cost >= least) continue
           least = cost
           const label = { x: back ? x : x + 2 * r + 4, y: y - size / 2, width: long, height: size }
-          best = { node, x: at, y, r, name: named ? { box: label, lines: [node.short], size } : undefined }
+          best = { node, x: at, y, r, label: named ? { box: label, lines: [node.short], size } : undefined }
         }
       }
       if (best) break
@@ -224,10 +346,14 @@ export function meadow(
       (): Flower => ({ node, x: left + next() * (right - left), y: t.ground - r - 2, r }),
     )
     const hits = (f: Flower) =>
-      taken.filter((b) => overlap(b, { x: f.x - r, y: f.y - r, width: 2 * r, height: 2 * r })).length
+      sum(
+        taken
+          .filter((b) => overlap(b, { x: f.x - r, y: f.y - r, width: 2 * r, height: 2 * r }))
+          .map((b) => (b.name ? 9 : 1)),
+      )
     const done = best ?? spots.reduce((a, b) => (hits(b) < hits(a) ? b : a))
     taken.push({ x: done.x - r, y: done.y - r, width: 2 * r, height: t.ground - done.y + r })
-    if (done.name) taken.push(done.name.box)
+    if (done.label) taken.push({ ...done.label.box, name: true })
     return done
   })
 }
@@ -272,7 +398,7 @@ export function shadow(t: Tree): Box[] {
   return t.fruits
     .flatMap((f) => [
       { x: f.x - f.r, y: f.y - f.r, width: 2 * f.r, height: 2 * f.r },
-      ...(f.name ? [f.name.box] : []),
+      ...(f.label ? [f.label.box] : []),
     ])
     .map((b) => ({
       x: b.x - pad,
@@ -293,7 +419,7 @@ export function leaves(t: Tree) {
   const far = reachOf(t)
   const boxes: [Box, number][] = t.fruits.flatMap((f): [Box, number][] => [
     [{ x: f.x - f.r, y: f.y - f.r - 3, width: 2 * f.r, height: 2 * f.r + 3 }, 1],
-    ...(f.name ? [[f.name.box, 1] as [Box, number]] : []),
+    ...(f.label ? [[f.label.box, 1] as [Box, number]] : []),
   ])
   // A tree without fruit still has a small crown.
   if (!boxes.length)

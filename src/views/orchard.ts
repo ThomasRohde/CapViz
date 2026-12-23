@@ -7,7 +7,7 @@ import { groundOf } from '../scene/theme.js'
 import type { Theme } from '../scene/theme.js'
 import { alive } from './alive.js'
 import { branch, covered, hang, leaf, leaves, meadow, shadow, shape, trunk, twigs } from './orchard-tree.js'
-import type { Flower, Fruit, Tree } from './orchard-tree.js'
+import type { Flower, Fruit, Taken, Tree } from './orchard-tree.js'
 import { halo } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
@@ -114,7 +114,7 @@ function gaps(data: Data) {
     const gap = b - a
     const value = gap * (weight ? (weight.of(node) ?? (weight.low + weight.high) / 2) : 1)
     const effort = gap * (cost ? cost.of(node) || usual : 1)
-    out.push({ node, gap, value, effort, r: 0, x: 0, y: 0, pick: 0, main: false })
+    out.push({ node, gap, value, effort, r: 0, x: 0, y: 0, pick: 0, main: false, named: false })
   }
   return out.sort((a, b) => a.effort - b.effort || b.value - a.value)
 }
@@ -184,21 +184,11 @@ export const orchard = defineView({
   ],
   draw(c) {
     const look = lookOf(c.theme)
-    const fruits = gaps(c)
-    const plan = layout(c)
-    const scale = heightOf(fruits)
+    const { fruits, plan, scale, topOf, trees } = grow(c)
     const { picks, near } = harvest(fruits, c.range('reach'), plan.crates)
-    picks.forEach((f, i) => (f.pick = i + 1))
-    const basic = harvest(fruits, usual(fruits, plan.crates), plan.crates)
-    basic.picks.forEach((f) => (f.main = true))
-    /** The top of the ladder: between the last fruit that it reaches and the next one. */
-    const topOf = (reached: number) => {
-      const last = scale(fruits[reached - 1]?.effort ?? 0),
-        next = fruits[reached]
-      return next ? (last + scale(next.effort)) / 2 : last + 0.05
-    }
+    // The trees stay for the next drawing, and only the ladder and the basket change.
+    fruits.forEach((f) => (f.pick = picks.indexOf(f) + 1))
     const line = topOf(near.length)
-    const trees = plant(c, plan, fruits, scale, topOf(basic.near.length))
     // All names of domains have one size: the largest that fits each tree.
     const title = Math.min(
       ...trees.map((t) => clamp((t.width - 2) / c.text.width(t.domain.short, 1, 700), 9.5, 15)),
@@ -211,10 +201,27 @@ export const orchard = defineView({
       trees.map((t) => crop(c, t, look, title)),
       basket(c, plan, look, picks, fruits),
     )
-    key(c, look, trees)
+    key(c, look, trees, fruits.length)
     report(c, fruits, picks)
   },
 })
+
+/** The orchard without the ladder and the basket. It is slow, so it stays for the next drawing. */
+const grow = (c: Context) =>
+  c.keep('trees ' + ['now', 'target', 'importance', 'cost'].map((k) => c.encoding[k]).join('|'), () => {
+    const fruits = gaps(c)
+    const plan = layout(c)
+    const scale = heightOf(fruits)
+    /** The top of a ladder: between the last fruit that it reaches and the next one. */
+    const topOf = (reached: number) => {
+      const last = scale(fruits[reached - 1]?.effort ?? 0),
+        next = fruits[reached]
+      return next ? (last + scale(next.effort)) / 2 : last + 0.05
+    }
+    const { picks, near } = harvest(fruits, usual(fruits, plan.crates), plan.crates)
+    picks.forEach((f) => (f.main = true))
+    return { fruits, plan, scale, topOf, trees: plant(c, plan, fruits, near, scale, topOf(near.length)) }
+  })
 
 /** The fruit within reach, and the largest of it. Fruit with the same effort is all within reach, or none is. */
 function harvest(fruits: readonly Fruit[], reach: number, most: number) {
@@ -270,11 +277,14 @@ function layout(c: Context): Plan {
   }
   const per = Math.ceil(domains.length / rows)
   const tall = space / rows
-  const big = clamp(Math.min(((c.width - left) / per) * 0.115, tall * 0.04), 3.2, 19)
+  // Much fruit is smaller fruit, so that no fruit covers another one.
+  const many = Math.min(1, (130 / c.atlas.leaves.length) ** 0.3)
+  const normal = clamp(Math.min(((c.width - left) / per) * 0.115, tall * 0.04), 3.2, 19)
+  const big = Math.max(3.2, normal * many)
   return {
     grounds: range(rows).map((i) => (i + 1) * tall - clamp(tall * 0.055, 17, 32)),
-    low: clamp(tall * 0.135, 16, 92) + big,
-    high: tall * 0.945 - big * 3.2 - clamp(tall * 0.055, 17, 32),
+    low: clamp(tall * 0.135, 16, 92) + normal,
+    high: tall * 0.945 - normal * 3.2 - clamp(tall * 0.055, 17, 32),
     big,
     left,
     rows: range(rows).map((i) => domains.slice(i * per, (i + 1) * per)),
@@ -288,14 +298,20 @@ const heightAt = (plan: Plan, row: number, part: number) =>
 function plant(
   c: Context,
   plan: Plan,
-  fruits: Fruit[],
+  fruits: readonly Fruit[],
+  near: readonly Fruit[],
   scale: (effort: number) => number,
   reach: number,
 ): Tree[] {
   const most = Math.max(1e-9, ...fruits.map((f) => f.value))
   const { big } = plan
-  const naming = c.atlas.leaves.length < 160
-  const size = c.atlas.leaves.length < 30 ? 13 : Math.min(c.width, c.height) < 600 ? 9.5 : 11
+  const { length } = c.atlas.leaves
+  // A tree with much fruit has names for the best of it only.
+  const naming = length < 160
+  const easy = new Set(near)
+  const small = Math.min(c.width, c.height) < 600
+  const size =
+    length < 30 ? 13 : clamp(Math.round(Math.sqrt(c.width * c.height) / 39) / 2, small ? 9.5 : 11, 12.5)
   return plan.rows.flatMap((row, i) => {
     const weights = row.map(
       (d) => sum(fruits.filter((f) => f.node.domain === d).map((f) => (f.main ? 3.4 : 1))) + 5,
@@ -307,38 +323,50 @@ function plant(
     let x = plan.left + side
     const trees = row.map((domain, k): Tree => {
       const share = (room * weights[k]) / all
-      const own = fruits.filter((f) => f.node.domain === domain)
+      const width = Math.min(share * 0.98, plan.high * 0.75)
+      const crown = width * (plan.high - plan.low)
+      const mine = fruits.filter((f) => f.node.domain === domain)
+      // The best ones come first. When there is no room for all fruit, the smallest stay away.
+      const best = [...mine].sort((a, b) => Number(b.main) - Number(a.main) || b.value - a.value)
+      const own = best.slice(0, Math.max(12, Math.floor(crown / 900)))
       for (const f of own) {
         f.r = Math.max(1.8, big * Math.sqrt(f.value / most))
         f.y = heightAt(plan, i, scale(f.effort))
       }
+      const names = naming
+        ? own
+        : own.filter((f) => easy.has(f)).slice(0, clamp(Math.round(crown / 7500), 1, 6))
+      names.forEach((f) => (f.named = true))
+      own.sort((a, b) => a.effort - b.effort || b.value - a.value)
       const tree: Tree = {
         domain,
         fruits: own,
         flowers: [],
         x: x + share / 2,
         ground: plan.grounds[i],
-        width: Math.min(share * 0.98, plan.high * 0.75),
+        width,
         top: heightAt(plan, i, 1),
         base: heightAt(plan, i, 0),
         line: heightAt(plan, i, reach),
         seed: domain.id,
       }
       x += share
-      hang(tree, c.text, size, naming)
+      hang(tree, c.text, size)
       return tree
     })
     // The trunks, the ladder and the crowns are in the way of the flowers.
     const ground = plan.grounds[i]
-    const taken = trees.flatMap((t) => {
+    const taken = trees.flatMap((t): Taken[] => {
       const half = Math.max(t.width * 0.07, trunk(t)[0][2] + 2)
       return [{ x: t.x - half, y: ground - 80, width: 2 * half, height: 80 }, ...shadow(t)]
     })
     taken.push({ x: -100, y: 0, width: 100 + plan.left * 1.1, height: c.height })
     taken.push({ x: c.width, y: 0, width: 200, height: c.height })
+    // Only what comes near the grass matters.
+    const low = taken.filter((b) => b.y + b.height > ground - 90)
     for (const t of trees) {
-      const done = t.domain.leaves.filter((l) => atTarget(c, l))
-      t.flowers = meadow(t, done, c.text, size - 0.5, naming ? clamp(big * 0.36, 2, 6) : 1.6, naming, taken)
+      const done = t.domain.leaves.filter((l) => atTarget(c, l)).slice(0, naming ? undefined : 30)
+      t.flowers = meadow(t, done, c.text, size - 0.5, naming ? clamp(big * 0.36, 2, 6) : 1.6, naming, low)
     }
     return trees
   })
@@ -628,8 +656,8 @@ function crop(c: Context, t: Tree, look: Look, size: number): Child[] {
   const hue = c.color(t.domain)
   const green = look.crowns[t.domain.index % 2]
   const word = (f: Fruit | Flower, weight: number, leafy: boolean) => {
-    if (!f.name) return false
-    const { box, lines, size } = f.name
+    if (!f.label) return false
+    const { box, lines, size } = f.label
     return c.block(
       box.x + box.width / 2,
       box.y + box.height / 2,
@@ -896,20 +924,24 @@ function basket(
   ]
 }
 
-/** The part of the value and of the effort that some fruit has, in percent. */
+/** The part of the value and of the effort that some fruit has, in percent. A small part has a decimal. */
 function shares(some: readonly Fruit[], all: readonly Fruit[], digits = 0) {
-  const part = (of: (f: Fruit) => number) =>
-    Number(((sum(some.map(of)) / Math.max(1e-9, sum(all.map(of)))) * 100).toFixed(digits))
+  const part = (of: (f: Fruit) => number) => {
+    const v = (sum(some.map(of)) / Math.max(1e-9, sum(all.map(of)))) * 100
+    return Number(v.toFixed(v < 1 ? Math.max(1, digits) : digits))
+  }
   return { given: part((f) => f.value), taken: part((f) => f.effort) }
 }
 
-function key(c: Context, look: Look, trees: readonly Tree[]) {
+function key(c: Context, look: Look, trees: readonly Tree[], total: number) {
   const hue = c.color(c.atlas.domains[0])
+  const hidden = total - sum(trees.map((t) => t.fruits.length))
   // The ladder of the legend is small, so it is stronger than the large one.
   const rail = mix(look.plank, c.on(look.grass), 0.4)
   c.legends.push({
     type: 'art',
-    label: 'Size: the value',
+    label:
+      'Size: the value' + (hidden ? '. The ' + decimal(hidden) + ' smallest are not in the trees' : ''),
     width: 46,
     height: 24,
     marks: g(
