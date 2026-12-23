@@ -54,6 +54,8 @@ const bandOf = (family) =>
   bands[family] ?? [free[Math.max(0, everyFamily().indexOf(family)) % free.length], '#102b35']
 /** The families of the library, and a family that only a view has. */
 const everyFamily = () => [...new Set([...Object.keys(families), ...views.map((v) => v.family)])]
+/** All views in the order of the list, with the views of one family together. */
+export const listed = () => everyFamily().flatMap((family) => views.filter((v) => v.family === family))
 const sizeOf = (id) => (textOf(id).wide ? [1280, 700] : [960, 800])
 
 /** A built-in view, with the colour of its page behind it. */
@@ -88,6 +90,9 @@ function onPhone(id, options) {
     ...options,
   })
 }
+
+/** True when a view has parts that move slowly in the browser. */
+const moves = (drawn) => /class="[^"]*\bcv-a\b/.test(toSvg(drawn))
 
 /** SVG for the page itself. One decimal is sufficient for a path, and it makes the page lighter. */
 function still(drawn) {
@@ -281,13 +286,17 @@ function hero(id, text) {
   const size = sizeOf(id)
   const narrow = onPhone(id, { uid: 'n' })
   const number = figure(large, load(sampleOf(id)))
-  const rows = large.params.length + (text.choose ? 1 : 0)
+  const rows = large.params.length + (text.choose ? 1 : 0) + (text.search ? 1 : 0)
+  const sliders = large.params.filter((p) => p.type === 'range').length
+  const many = rows > 2 && sliders > 0
   const { width, height } = text.phone
   const vars = {
     '--large': size.join(' / '),
     '--narrow': `${width} / ${height}`,
     '--ratio': (size[0] / size[1]).toFixed(3),
     '--rows': rows,
+    // On a phone, only the sliders of a view with many controls stand above the picture.
+    ...(many && { '--sliders': sliders }),
     ...(text.pan && { '--pan': width + 'px' }),
   }
   const style = Object.entries(vars)
@@ -308,12 +317,20 @@ ${sentences(large)
     </div>
     <p class="actions">
       <a class="button" id="app" href="../../atlas/${escape(query(id))}">Open in the app</a>
-      <button type="button" class="button quiet" id="share" hidden>Send this view</button>
+      <button type="button" class="button quiet" id="share" hidden>Send this view</button>${
+        moves(large)
+          ? `\n      <button type="button" class="link" id="move" disabled>Stop the movement</button>`
+          : ''
+      }
     </p>
   </div>
-  <div class="live${text.pan ? ' pan' : ''}" id="live">
-    ${rows ? '<div class="controls"></div>' : ''}
-    <div class="still"><div class="large">${still(large)}</div><div class="narrow">${still(narrow)}</div></div>
+  <div class="live${text.pan ? ' pan' : ''}${many ? ' many' : ''}" id="live">
+    ${rows ? '<div class="controls"></div>' : ''}${
+      text.wait
+        ? `\n    <div class="waker"><p>${escape(text.wait[1])}</p><button type="button" class="button" id="wake" hidden>${escape(text.wait[0])}</button></div>`
+        : ''
+    }
+    <div class="still"><div class="large">${still(large)}</div><div class="narrow">${still(narrow)}</div></div>${many ? '\n    <div class="controls low"></div>' : ''}
   </div>
 </section>`
 }
@@ -390,10 +407,15 @@ function viewPage(id, i) {
     draw(createAtlas(model), onGround(id), { width: less[0], height: less[1], fonts: 'atlas', uid: 's' })
   const name = sampleOf(id)
   const large = name && opening(id)
-  const [before, after] = [views[(i + views.length - 1) % views.length], views[(i + 1) % views.length]]
+  const order = listed()
+  const [before, after] = [order.at(i - 1), order[(i + 1) % order.length]]
   const setup = {
     view: id,
     sample: name,
+    // The app opens the first sample when an address does not name another one.
+    other: name && name !== files[0] ? true : undefined,
+    wait: text.wait && true,
+    search: text.search,
     params: text.params ?? {},
     ground: text.ground,
     large: { width: size[0], height: size[1] },
@@ -504,6 +526,9 @@ const newKinds = () => {
   return [...new Set(labels)].map((label) => ['+' + label, label])
 }
 
+/** The place of a family on the list, for a link. */
+const anchor = (family) => 'views-' + family.toLowerCase().replace(/[^a-z0-9]+/g, '-')
+
 function list() {
   const item = (v) => {
     const { find, lead } = textOf(v.id)
@@ -530,8 +555,17 @@ ${[...kinds, ...newKinds()]
   .join('\n')}
       </fieldset>
     </details>
-    <div class="answer"><p id="count" role="status" data-all="All ${views.length} views.">All ${views.length} views.</p><button type="button" class="link" id="clear" hidden>Show all views</button></div>
+    <div class="answer"><p id="count" role="status" data-all="All ${views.length} views.">All ${views.length} views.</p><button type="button" class="link" id="rest" hidden></button><button type="button" class="link" id="clear" hidden>Start again</button></div>
   </form>
+  <nav class="kinds" id="kinds" aria-label="The groups of views">
+${everyFamily()
+  .map((family) => {
+    const [band, ink] = bandOf(family)
+    const many = views.filter((v) => v.family === family).length
+    return `    <a href="#${anchor(family)}" style="--band: ${band}; --band-ink: ${ink}">${escape(families[family] ?? family)} <span>${many}</span></a>`
+  })
+  .join('\n')}
+  </nav>
 </section>
 <section class="band-row family" id="near" hidden>
     <h2>The nearest views first</h2>
@@ -540,7 +574,7 @@ ${[...kinds, ...newKinds()]
 ${everyFamily()
   .map((family) => {
     const [band, ink] = bandOf(family)
-    return `<section class="band-row family" style="--band: ${band}; --band-ink: ${ink}">
+    return `<section class="band-row family" id="${anchor(family)}" style="--band: ${band}; --band-ink: ${ink}">
     <h2>${escape(families[family] ?? family)}</h2>
     <ul>
 ${views
@@ -608,7 +642,7 @@ export async function build() {
   const cards = views.map((v) => `og/views/${v.id}.jpg`).filter((path) => existsSync('site/' + path))
   return [
     { path: 'views/index.html', text: list() },
-    ...views.map((v, i) => ({ path: `views/${v.id}/index.html`, text: viewPage(v.id, i) })),
+    ...listed().map((v, i) => ({ path: `views/${v.id}/index.html`, text: viewPage(v.id, i) })),
     { path: 'views.css', from: 'site/views.css' },
     ...cards.map((path) => ({ path, from: 'site/' + path })),
     ...views.map(({ id }) => {

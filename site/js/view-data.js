@@ -43,7 +43,13 @@ export function sample(have) {
     ...(have.has('load') && { load: [n, 2, 3] }),
     ...(have.has('aspects') && { skills: n, process: 2, data: 4 }),
   })
-  const items = (more) => ({ items: [{ id: 'x', name: 'x', ...more, capabilities: ['a', 'b'] }] })
+  // Some views compare two items, so each list has two.
+  const items = (x = ['a', 'b'], y = ['b', 'c']) => ({
+    items: [
+      { id: 'x', name: 'x', capabilities: x },
+      { id: 'y', name: 'y', capabilities: y },
+    ],
+  })
   const roots = [
     { id: 'one', name: 'one', children: [leaf('a', 1), leaf('b', 3)] },
     { id: 'two', name: 'two', children: [leaf('c', 2), leaf('d', 4)] },
@@ -65,7 +71,7 @@ export function sample(have) {
       ...(have.has('systems') && { systems: items() }),
       ...(have.has('projects') && { projects: items() }),
       ...((have.has('journeys') || have.has('times')) && {
-        journeys: have.has('times') ? { items: [{ id: 'x', name: 'x', capabilities: steps }] } : items(),
+        journeys: have.has('times') ? items(steps, steps) : items(),
       }),
     },
     ...(have.has('needs') && { links: [{ from: 'a', to: 'b' }] }),

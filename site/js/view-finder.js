@@ -27,6 +27,8 @@ async function support(have) {
   return new Map(overview(sample(have)).map((s) => [s.view, lacks(s, have)]))
 }
 
+/** Also show the views that need more data. */
+let all = false
 let turn = 0
 async function update() {
   const now = ++turn
@@ -40,7 +42,6 @@ async function update() {
   for (const [el, home] of homes) home.append(el)
   near.querySelector('ul').append(...found.map((id) => byId.get(id)))
   near.hidden = !found.length
-  for (const family of families) family.hidden = found.length > 0
 
   const seen = found.length ? found.map((id) => byId.get(id)) : items
   let open = 0
@@ -54,12 +55,25 @@ async function update() {
     open += !missing.length
   }
   const views = (n) => (n === 1 ? '1 view' : n + ' views')
+  // A question gives a short list, so it keeps the views that need more data.
+  const shut = found.length ? 0 : items.length - open
+  const few = !!state && !found.length && !all
+  document.querySelector('main').classList.toggle('few', few)
+  for (const family of families)
+    family.hidden = found.length > 0 || (few && !family.querySelector('li:not(.shut)'))
+  $('#kinds').hidden = found.length > 0 || !!state
+  $('#rest').hidden = !state || !shut
+  $('#rest').textContent = all
+    ? 'Hide the views that need more'
+    : `Show the ${views(shut)} that need${shut === 1 ? 's' : ''} more`
   const answer = found.length
     ? `${views(found.length)} for this question, the nearest first.`
     : asked
       ? `No view has these words. You see all ${views(items.length)}.`
       : state
-        ? 'The other views tell you what they need.'
+        ? all
+          ? 'The other views tell you what they need.'
+          : ''
         : $('#count').dataset.all
   const data = state ? `Your data opens ${open} of ${views(seen.length)}. ` : ''
   $('#count').textContent = data + answer
@@ -81,7 +95,12 @@ $('#find').addEventListener('submit', (e) => {
   e.preventDefault()
   document.querySelector('.family:not([hidden]) a')?.focus()
 })
+$('#rest').addEventListener('click', () => {
+  all = !all
+  update()
+})
 $('#clear').addEventListener('click', () => {
+  all = false
   word.value = ''
   for (const b of boxes) b.checked = false
   $('#have').open = roomy.matches

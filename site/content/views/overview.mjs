@@ -169,7 +169,10 @@ export default {
     ],
     not: 'The spread in a box. Its colour is the mean of all that is in it, so go in before you judge a dark box. The size of a box is not its cost or its importance.',
     sample: 'universal-bank',
-    wait: 'Zoom into 3,073 capabilities',
+    wait: [
+      'Zoom into 3,073 capabilities',
+      'Each box opens when you come near it. You can also search a name.',
+    ],
     search: true,
     wide: true,
     smallSize: [1120, 700],

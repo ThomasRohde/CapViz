@@ -414,7 +414,7 @@ export default {
     ],
     not: 'Time. A change of hands can take a minute or a week, and the model does not know which. A change can also be necessary, for example when a second person must approve a payment.',
     wide: true,
-    phone: { width: 480, height: 1100, names: 'short' },
+    phone: { width: 480, height: 1000, names: 'short' },
     columns: ['Journeys'],
     extra: ['Units'],
     sheet: 'Name the journey, and give the place in brackets.',

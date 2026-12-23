@@ -20,7 +20,8 @@
 // - low: the drawing of the bakery needs less height.
 // - model: the smallest model, for a view that a sheet cannot open.
 // - sample: the sample model of the page, when it is not the first one that opens the view.
-// - wait: the words on a button. The live view of a large sample comes only when the reader asks for it.
+// - wait: the words on a button, and a line beside it. The live view of a large sample comes only when
+//   the reader asks for it.
 // - search: a field above the view that finds a capability on all levels.
 // - other: when this is the wrong view, and which view to take.
 // - find: the words that people in companies use for this question. /views/ and its test read them.

@@ -13,7 +13,7 @@ import {
 import { columns, pages } from '../../site/content/views.mjs'
 import { address } from '../../tools/site/shell.mjs'
 import { textOf } from '../../tools/site/view-text.mjs'
-import { build, sheetOf, smallest } from '../../tools/site/views.mjs'
+import { build, listed, sheetOf, smallest } from '../../tools/site/views.mjs'
 
 const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
 const desk = { viewport: { width: 1440, height: 900 } }
@@ -209,15 +209,19 @@ export const checks = {
     console.log(`${ids.length} pages have their own title, description and link picture`)
   },
 
-  /** The live view, its size, and the text that a reader copies. */
+  /** Each page draws its live view on a phone. Some pages also copy their model and change their width. */
   async pages({ base, tab, ready }) {
     const page = await tab(base, { ...phone, reducedMotion: 'reduce' })
     await paste(page)
     const height = () => page.locator('#live').evaluate((el) => el.offsetHeight)
+    // One of each kind: a map, a slider, a list of capabilities, a drawing that scrolls, a JSON model,
+    // many controls, a sheet with many columns, and a sample that waits for the reader.
+    const some = 'map fog shockwave compass garden score deep outage arrivals forecast receipt ladders'
     for (const id of ids) {
       let still
       // Without the script, the still picture has the same place as the live view.
-      if (['map', 'fog', 'shockwave', 'compass', 'garden', 'score'].includes(id)) {
+      const deeply = some.split(' ').includes(id)
+      if (deeply) {
         await page.route('**/js/view-page.js', (r) =>
           r.fulfill({ contentType: 'text/javascript', body: '' }),
         )
@@ -228,6 +232,9 @@ export const checks = {
       await ready(page, `${base}views/${id}/`)
       // No sample model has the data of this view yet, so its page has text only.
       if (!(await page.locator('#live').count())) continue
+      const wake = page.locator('#wake')
+      if (await wake.count()) await wake.click()
+      await page.waitForSelector('#live .cv-stage svg')
       const count = await page.locator('#live .cv-stage svg [data-cap]').count()
       assert.ok(count > 5, `${id} draws ${count} capabilities`)
       const live = await height()
@@ -241,6 +248,10 @@ export const checks = {
         return all.sort((a, b) => a - b)[all.length >> 1]
       })
       assert.ok(letters >= 8, `${id} has text of ${letters.toFixed(1)} pixels on a phone`)
+      if (!deeply) {
+        assert.ok(await fits(page), id + ' fits a phone')
+        continue
+      }
       if (await page.locator('#copyRows').count()) {
         await page.locator('#copyRows').click()
         const copied = await clipboard(page)
@@ -255,12 +266,66 @@ export const checks = {
       await page.setViewportSize(phone.viewport)
     }
     await page.close()
-    console.log(`${ids.length} pages draw the live view, fit 5 widths and copy their model`)
+    console.log(
+      `${ids.length} pages draw the live view, and ${some.split(' ').length} of them fit 5 widths and copy their model`,
+    )
+  },
+
+  /** A reader finds a name on level 5 of a large model, and the address opens the same place again. */
+  async search({ base, tab, ready }) {
+    const page = await tab(base, { ...desk, reducedMotion: 'reduce' })
+    const models = []
+    page.on('request', (r) => r.url().includes('/models/') && models.push(r.url()))
+    await ready(page, base + 'views/deep/')
+    assert.deepEqual(models, [], 'the large sample waits')
+    await page.locator('#wake').click()
+    const field = page.locator('.seek input')
+    await field.fill('card payments')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await page.waitForURL(/focus=/)
+    assert.match(await page.locator('.cv-path').textContent(), /Payments/)
+    assert.match(await page.locator('#app').getAttribute('href'), /model=universal-bank&.*focus=/)
+    await field.fill('zebra')
+    assert.match(await page.locator('.seek ul').textContent(), /No name/)
+    await page.keyboard.press('Escape')
+    assert.ok(await page.locator('.seek ul').isHidden())
+    await ready(page, page.url())
+    assert.match(await page.locator('.cv-path').textContent(), /Payments/)
+    await page.close()
+    console.log('The deep map waits for the reader, finds a name and keeps the place in the address')
+  },
+
+  /** A view moves slowly, but not outside the window, not after a click, and never against a setting. */
+  async alive({ base, tab, ready }) {
+    const page = await tab(base, desk)
+    const moving = (yes) =>
+      page.waitForFunction(
+        (want) => document.getAnimations().some((a) => a.playState === 'running') === want,
+        yes,
+      )
+    await ready(page, base + 'views/constellations/')
+    await moving(true)
+    const go = (top) => page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), top)
+    await go(2600)
+    await moving(false)
+    await go(0)
+    await moving(true)
+    await page.locator('#move').click()
+    await moving(false)
+    await page.locator('#move').click()
+    await moving(true)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await moving(false)
+    assert.ok(await page.locator('#move').isHidden())
+    await page.close()
+    console.log('The slow movement stops outside the window, at a click and with reduced motion')
   },
 
   /** The slider changes the number and the address, and the address opens the same view again. */
   async slider({ base, tab, ready }) {
-    const page = await tab(base, { ...phone, reducedMotion: 'reduce' })
+    // A phone leaves out some names, and this test counts them.
+    const page = await tab(base, { ...desk, reducedMotion: 'reduce' })
     await paste(page)
     await ready(page, base + 'views/shockwave/')
     const number = async () => Number(await page.locator('#number output').textContent())
@@ -478,12 +543,13 @@ export const checks = {
         total++
       })
     }
-    assert.match(await page.locator('#count').textContent(), /^\d views for this question/)
+    assert.match(await page.locator('#count').textContent(), /^\d views? for this question/)
     // A question that no view knows still shows the list, in its usual order.
-    assert.deepEqual(await ask(['zebra']), [ids])
+    const order = listed().map((v) => v.id)
+    assert.deepEqual(await ask(['zebra']), [order])
     assert.match(await page.locator('#count').textContent(), /^No view has these words/)
     await page.click('#clear')
-    assert.deepEqual(await ask(['']), [ids])
+    assert.deepEqual(await ask(['']), [order])
 
     const open = async () => {
       await page.waitForTimeout(60)
@@ -493,6 +559,11 @@ export const checks = {
     await page.waitForFunction(() => /opens/.test(document.querySelector('#count').textContent))
     assert.ok((await open()).includes('shockwave') && !(await open()).includes('bedrock'))
     assert.match(await page.locator('[data-view=bedrock] .needs').textContent(), /systems/)
+    // The list has only the views that the data opens, until the reader asks for the others.
+    assert.ok(await page.locator('[data-view=bedrock]').isHidden())
+    await page.click('#rest')
+    assert.ok(await page.locator('[data-view=bedrock]').isVisible())
+    await page.click('#rest')
     for (const box of await page.locator('#have input').all()) await box.check()
     const all = `opens ${ids.length} of ${ids.length} views`
     await page.waitForFunction((t) => document.querySelector('#count').textContent.includes(t), all)

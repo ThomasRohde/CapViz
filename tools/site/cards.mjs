@@ -53,7 +53,7 @@ for (const { id, question } of views.filter((v) => !wanted.length || wanted.incl
   let quality = 84
   let card
   do card = await page.screenshot({ type: 'jpeg', quality })
-  while (card.length > 88_000 && (quality -= 6) > 50)
+  while (card.length > 88_000 && (quality -= 6) > 40)
   writeFileSync(folder + id + '.jpg', card)
 
   // The browser also makes the small picture, so the tool needs no other program.

@@ -97,7 +97,7 @@ export default {
     ],
     not: 'The importance of a domain without its size. The view adds the scores, so a domain with more capabilities gets more importance.',
     ground: '#fbeee6',
-    phone: { width: 480, height: 800 },
+    phone: { width: 390, height: 900, minText: 9.5, names: 'short' },
     columns: ['Cost', 'Importance'],
     sheet: 'Put the cost beside the importance.',
     note: 'Does one domain have many more capabilities than the others? Then use <a href="../../docs/model/#attributes">a JSON model</a>. Give one importance to each group, and give the measure <code>"aggregate": "sum"</code>.',
