@@ -1,7 +1,7 @@
 import type { Link, Node } from '../model/types.js'
 import { area, centroid, clamp, clipHalf, flow, random, range, spanAt, sum } from '../scene/geometry.js'
 import type { Point, Polygon } from '../scene/geometry.js'
-import { divide } from '../scene/voronoi.js'
+import { split } from './iceberg-cells.js'
 
 /** The number of links from each capability to the nearest one that the customer sees. */
 export function stepsBelow(links: readonly Link[], seen: readonly Node[]) {
@@ -168,21 +168,18 @@ function facetsOf(
   shape: Polygon,
   nodes: readonly Node[],
   value: (n: Node) => number,
-  seed: string,
   attempt = 0,
 ): Polygon[] {
   if (!nodes.length) return []
   const values = nodes.map(value)
   const most = 34
-  if (nodes.length <= most) return divide(shape, values, seed, columnsIn(shape, values, attempt))
+  if (nodes.length <= most) return split(shape, values, columnsIn(shape, values, attempt))
   const parts = Math.ceil(nodes.length / 26)
   const lists = range(parts).map((k) =>
     nodes.slice(Math.round((k * nodes.length) / parts), Math.round(((k + 1) * nodes.length) / parts)),
   )
   const sizes = lists.map((l) => sum(l.map(value)))
-  return divide(shape, sizes, seed, columnsIn(shape, sizes)).flatMap((p, k) =>
-    facetsOf(p, lists[k], value, seed + k),
-  )
+  return split(shape, sizes, columnsIn(shape, sizes)).flatMap((p, k) => facetsOf(p, lists[k], value))
 }
 
 /** Try a small number of divisions, and keep the one that shows the most names. */
@@ -190,25 +187,31 @@ function best(
   shape: Polygon,
   nodes: readonly Node[],
   value: (n: Node) => number,
-  seed: string,
-  named: (node: Node, shape: Polygon) => boolean,
+  named: (node: Node, shape: Polygon) => number,
   lean: number,
+  key?: Node,
 ) {
   let most = -Infinity,
     found: Polygon[] = []
   // Ice breaks into slanted pieces. The division happens in a slanted space, which keeps the areas.
   const flat = 0.92
-  // A long list takes more time, so it gets only some more attempts when the first one is broken.
-  const tries = nodes.length > 40 ? 1 : nodes.length > 24 ? 2 : 3
+  const unit = area(shape) / sum(nodes.map(value))
+  // More attempts take more time. They follow only when a piece is broken, or when the name that is
+  // worth the most has no room.
+  const tries = nodes.length > 40 ? 1 : 3
+  const full = (cells: readonly Polygon[]) => nodes.every((l, i) => l !== key || named(l, cells[i]) > 0)
   for (const k of range(5)) {
-    if (k >= tries && most >= 0) break
+    if (k >= tries && most > -500 && (nodes.length > 40 || full(found))) break
     const slant = lean * [1, 1, 1, -1, 0.2][k]
     const there = shape.map(([x, y]): Point => [x * flat + slant * y, y / flat])
-    const cells = facetsOf(there, nodes, value, seed + (k || ''), k).map((p) =>
+    const cells = facetsOf(there, nodes, value, k).map((p) =>
       p.map(([x, y]): Point => [(x - slant * flat * y) / flat, y * flat]),
     )
+    // The names count, but a piece with a wrong area costs more than a name.
     const score =
-      nodes.filter((l, i) => named(l, cells[i])).length - 100 * cells.filter((p) => leaves(p, shape)).length
+      sum(nodes.map((l, i) => named(l, cells[i]))) -
+      2 * nodes.filter((l, i) => Math.abs(area(cells[i]) / (value(l) * unit) - 1) > 0.12).length -
+      1000 * cells.filter((p) => leaves(p, shape)).length
     if (score > most) {
       most = score
       found = cells
@@ -262,8 +265,10 @@ export function freeze(
   loose: Layer,
   value: (n: Node) => number,
   gap: number,
-  /** Tells if a name fits in a facet. The division with the most names wins. */
-  named: (node: Node, shape: Polygon) => boolean,
+  /** What a name in this facet is worth, or 0 when it does not fit. The division with the most wins. */
+  named: (node: Node, shape: Polygon) => number,
+  /** The capability that must have a name when it is possible. */
+  key?: Node,
 ): Ice {
   const wide = space.right - space.left
   const tall = space.bottom - space.top
@@ -330,23 +335,25 @@ export function freeze(
   const layers = body.map((_, i) => clipHalf(clipHalf(whole, 0, 1, cuts[i + 1]), 0, -1, -cuts[i]))
   const lone = loose.value ? ice.looseAt(ice.hl, depth + (under ? gap : gap * 1.4)) : undefined
   const parts = [
-    { shape: ice.tipAt(ice.ht, space.top), nodes: tip.nodes, seed: 'tip', lean: 0.42 },
+    { shape: ice.tipAt(ice.ht, space.top), nodes: tip.nodes, lean: 0.42 },
     ...layers.map((shape, i) => ({
       shape,
       nodes: body[i].nodes,
-      seed: 'layer' + i,
       lean: i % 2 ? -0.4 : 0.36,
     })),
-    ...(lone ? [{ shape: lone, nodes: loose.nodes, seed: 'loose', lean: -0.42 }] : []),
-  ].map((p) => ({ ...p, cells: best(p.shape, p.nodes, value, p.seed, named, p.lean) }))
-  // A soft flow turns the straight cuts between two layers into broken ones. It keeps the areas.
+    ...(lone ? [{ shape: lone, nodes: loose.nodes, lean: -0.42 }] : []),
+  ].map((p) => ({ ...p, cells: best(p.shape, p.nodes, value, named, p.lean, key) }))
+  // The body has straight cuts between its layers. A soft flow turns them into broken ones, and it
+  // keeps the areas. Small pieces get a small flow.
   const k = clamp(Math.sqrt(lo * (tip.value + under)) / 600, 0.3, 1.2)
-  const warp = flow('ice', 5 * k, 0.8 * k)
+  const count = tip.nodes.length + sum(body.map((b) => b.nodes.length))
+  const piece = Math.sqrt((lo * (tip.value + under)) / count)
+  const warp = flow('ice', Math.min(5 * k, piece * 0.075), 0.8 * k)
   // The line of the water stays straight, and no ice of the body comes above it.
   const move = (p: Point): Point => {
+    if (p[1] < water + 0.01 || p[1] > depth + 0.01) return p
     const [x, y] = warp(p)
-    const side = p[1] - water
-    return [x, Math.abs(side) < 0.01 ? water : side > 0 ? Math.max(water, y) : Math.min(water, y)]
+    return [x, Math.max(water, y)]
   }
   const corners = parts.flatMap((p) => [...p.cells.flat(), ...p.shape])
   const bend = (p: Polygon) => joined(p, corners).map(move)

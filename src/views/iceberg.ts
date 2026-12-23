@@ -134,7 +134,9 @@ export const iceberg = defineView({
     const { leaves } = c.atlas
     const size = c.maybe('size')
     const seen = seenBy(c)
-    const steps = c.atlas.memo('iceberg steps' + (c.encoding.seen ?? ''), () => stepsBelow(c.links, seen))
+    // The data that decides what the customer sees. A layout that is kept depends on it.
+    const source = [c.encoding.seen, c.encoding.journeys].join(' ')
+    const steps = c.atlas.memo(['iceberg', source].join(' '), () => stepsBelow(c.links, seen))
     const worth = (l: Node) => (size ? Math.max(0, size.of(l) ?? 0) : 1)
     // A capability without an amount gets a small piece of ice, but it does not count in the sums.
     const small = Math.min(...leaves.map(worth).filter((v) => v > 0))
@@ -163,9 +165,11 @@ export const iceberg = defineView({
             ? 'the ' + lower(size.label)
             : 'the capabilities'
 
+    const key = c.atlas.memo(['iceberg key', source, size?.id].join(' '), () => widest(c, tip.nodes))
+
     const wide = c.width >= 1000
     const column = wide ? clamp(c.width * 0.125, 150, 230) : clamp(c.width * 0.17, 112, 140)
-    const ice = c.keep(['ice', size?.id, c.encoding.seen].join(' '), () =>
+    const ice = c.keep(['ice', size?.id, source].join(' '), () =>
       freeze(
         {
           left: column + 6,
@@ -178,7 +182,9 @@ export const iceberg = defineView({
         loose,
         value,
         clamp(c.height * 0.03, 12, 30),
-        (node, shape) => !!nameIn(c, node.short, shape, 9.5, 8),
+        // The findings speak about this capability, so its name is worth more than the others.
+        (node, shape) => (nameIn(c, node.short, shape, 9.5, 8) ? (node === key?.node ? 8 : 1) : 0),
+        key?.node,
       ),
     )
     const boat = wide ? 50 : 34
@@ -254,58 +260,68 @@ export const iceberg = defineView({
       label: size ? 'Area shows ' + lower(size.label) : 'Each piece of ice has the same area',
       items: [],
     })
-    findings(c, { tip: tip.nodes, loose: loose.nodes, steps, what, percent })
+    findings(c, { tip: tip.nodes, loose: loose.nodes, steps, key, what, percent })
     c.description =
       'An iceberg. ' +
       above +
       '% of ' +
       what +
-      ' is above the water, where the customer sees it. The rest is in ' +
-      count(levels.length + (loose.nodes.length ? 1 : 0), 'layer') +
-      ' below the water.'
+      ' is above the water, where the customer sees it.' +
+      (tip.nodes.length < leaves.length
+        ? ' The rest is in ' +
+          count(levels.length + (loose.nodes.length ? 1 : 0), 'layer') +
+          ' below the water.'
+        : '')
   },
 })
+
+/** The capability below the water that the most capabilities above the water need. */
+interface Key {
+  node: Node
+  above: number
+}
+function widest(c: Context, tip: readonly Node[]): Key | undefined {
+  const size = c.maybe('size')
+  const worth = (l: Node) => size?.of(l) ?? 0
+  return [...carriedBy(c.links, tip)]
+    .map(([node, needs]) => ({ node, above: needs.length }))
+    .sort((a, b) => b.above - a.above || worth(b.node) - worth(a.node) || a.node.index - b.node.index)[0]
+}
 
 interface Reading {
   tip: readonly Node[]
   loose: readonly Node[]
   steps: ReadonlyMap<Node, number>
+  key: Key | undefined
   what: string
   percent: (nodes: readonly Node[]) => string
 }
 
-function findings(c: Context, { tip, loose, steps, what, percent }: Reading) {
+function findings(c: Context, { tip, loose, steps, key, what, percent }: Reading) {
   const { leaves } = c.atlas
+  const size = c.maybe('size')
   if (tip.length === leaves.length)
     c.find('The customer sees each capability. Nothing is below the water.', tip)
-  else
+  else {
+    const many = tip.length + ' of ' + count(leaves.length, 'capability', 'capabilities')
     c.find(
-      'The customer sees ' +
-        percent(tip) +
-        ' of ' +
-        what +
-        ': ' +
-        tip.length +
-        ' of ' +
-        count(leaves.length, 'capability', 'capabilities') +
-        '.',
+      size
+        ? 'The customer sees ' + percent(tip) + ' of ' + what + ': ' + many + '.'
+        : 'The customer sees ' + many + ': ' + percent(tip) + '.',
       tip,
     )
-  const size = c.maybe('size')
+  }
   const worth = (l: Node) => (size ? (size.of(l) ?? 0) : 1)
-  const [hidden, above] =
-    [...carriedBy(c.links, tip)].sort(
-      (a, b) => b[1].length - a[1].length || worth(b[0]) - worth(a[0]) || a[0].index - b[0].index,
-    )[0] ?? []
-  if (hidden && above.length > 1)
+  const hidden = key?.node
+  if (key && key.above > 1)
     c.find(
       'The customer does not see ' +
-        hidden.short +
+        key.node.short +
         ', but ' +
-        (above.length === tip.length ? 'all ' : above.length + ' of the ') +
+        (key.above < tip.length ? key.above + ' of the ' : tip.length > 2 ? 'all ' : 'the ') +
         tip.length +
         ' capabilities above the water need it.',
-      [hidden],
+      [key.node],
     )
   const below = leaves.filter((l) => steps.get(l))
   const large = [...below].sort((a, b) => worth(b) - worth(a))[0]
@@ -320,16 +336,12 @@ function findings(c: Context, { tip, loose, steps, what, percent }: Reading) {
         '.',
       [large],
     )
+  const part = (start: string) => (size ? ' ' + start + percent(loose) + ' of ' + what + '.' : '')
   if (loose.length)
     c.find(
       loose.length === 1
-        ? loose[0].short + ' has no path to the customer. It takes ' + percent(loose) + ' of ' + what + '.'
-        : loose.length +
-            ' capabilities have no path to the customer. They take ' +
-            percent(loose) +
-            ' of ' +
-            what +
-            '.',
+        ? loose[0].short + ' has no path to the customer.' + part('It takes ')
+        : loose.length + ' capabilities have no path to the customer.' + part('They take '),
       loose,
     )
   else if (below.length) c.find('Each capability below the water has a path to the customer.', below)
@@ -510,11 +522,8 @@ function facet(c: Context, f: Facet, fill: string, dry: boolean, amount: string 
   if (name) {
     const [tx, ty] = name.at
     const mid = ty + (name.amount ? -5 : 3)
-    const block = c.block(name.turned ? 0 : tx, name.turned ? 0 : mid, name, {
-      fill: ink,
-      'font-weight': 600,
-      transform: name.turned ? 'translate(' + n(-0) + ' 0)' : null,
-    })
+    const at: Point = name.turned ? [0, 0] : [tx, mid]
+    const block = c.block(...at, name, { fill: ink, 'font-weight': 600 })
     marks.push(
       name.turned ? g({ transform: 'translate(' + n(ty) + ' ' + n(-tx) + ') rotate(-90)' }, block) : block,
     )
