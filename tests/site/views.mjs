@@ -13,7 +13,9 @@ const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth 
 const opens = (model, id) => overview(createAtlas(model)).find((s) => s.view === id)
 const text = (rows) => rows.map((r) => r.join('\t')).join('\n')
 const tableModel = (rows) => fromTable(parseTable(text(rows)))
-const clipboard = (page) => page.evaluate(() => navigator.clipboard.readText())
+// Windows gives \r\n for the end of a line.
+const clipboard = async (page) =>
+  (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n')
 async function paste(page) {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
 }
