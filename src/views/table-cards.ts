@@ -120,8 +120,8 @@ export function layCards(
     return (
       outside(b) * 6 +
       Math.max(0, o.mat + 6 - near) * 9 +
-      far(b, tx, ty) * 1 +
-      aside * 0.8 +
+      far(b, tx, ty) * 2.2 +
+      aside * 1.2 +
       (b.columns - 1) * 14
     )
   }
