@@ -37,11 +37,11 @@ const server = createServer(async (req, res) => {
     // The same addresses as on the public site: the app, and the library beside it.
     if (!pages) {
       path = path.replace(/^\/atlas\/(.+\.js)$/, '/dist/atlas/$1').replace(/^\/atlas\//, '/app/')
-      path = path.replace(/^\/lib\//, '/dist/')
+      path = path.replace(/^\/lib\//, '/dist/').replace(/^\/(js\/voice\.js|voice\/)/, '/site/$1')
     }
     const allowed = pages
       ? /^\/CapViz\/[a-zA-Z0-9._\/-]+$/
-      : /^\/(app|web|dist|data|models|fonts|schema|research\/gallery|research\/results|docs)\/[a-zA-Z0-9._\/-]+$/
+      : /^\/(app|site|web|dist|data|models|fonts|schema|research\/gallery|research\/results|docs)\/[a-zA-Z0-9._\/-]+$/
     if (!allowed.test(path) || path.includes('..') || !types[extname(path)]) throw Error()
     const file = await readFile(
       fileURLToPath(new URL((pages ? '../.tmp/pages' : '..') + path, import.meta.url)),
