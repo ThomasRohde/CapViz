@@ -235,6 +235,19 @@ function dealt(
   const owners = ownersOf(c)
   const total = sum(seated.map((q) => q.cards.length))
   const least = p.small ? 7.2 : 10
+  /** On a phone, the cards have no names when the names would lie on each other. A touch shows the name. */
+  const plain = () => {
+    const f = 8.5
+    const [width, height, gap] = [f * 2.3, f * 1.5, 2.5]
+    const laid = layCards(
+      seats,
+      seated.map((q) => ({ count: q.cards.length, width })),
+      { radius, mat, height, gap, seed: id },
+    )
+    const blocks = laid.blocks.map((b) => ({ ...b, x: b.x + p.cx, y: b.y + p.cy }))
+    const cards = blocks.map((b, i) => cardsOf(b, seated[i].cards.length, width, height, gap))
+    return { cost: laid.cost, blocks, cards, f, dot: f * 0.72, named: false }
+  }
   return c.keep('cards ' + [id, radius].join('|'), () => {
     let best
     let again = 0
@@ -254,9 +267,10 @@ function dealt(
       if (!best || laid.cost < best.cost) {
         const blocks = laid.blocks.map((b) => ({ ...b, x: b.x + p.cx, y: b.y + p.cy }))
         const cards = blocks.map((b, i) => cardsOf(b, seated[i].cards.length, wide[i], height, gap))
-        best = { cost: laid.cost, blocks, cards, f, dot }
+        best = { cost: laid.cost, blocks, cards, f, dot, named: true }
       }
-      if (laid.cost < 0.5 || (size <= least && ++again > 3)) return best
+      if (laid.cost < 0.5 || (size <= least && ++again > 3))
+        return p.small && best.cost > 60 ? plain() : best
     }
   })
 }
@@ -326,10 +340,11 @@ function drawCards(c: Context, t: Tones, party: Party, boxes: readonly Box[], d:
         rect(b.x + 1, b.y + 1.6, b.width, b.height, { rx: 2, fill: t.edge }),
         rect(b.x, b.y, b.width, b.height, { rx: 2, fill: t.card, 'data-mark': again ? null : 1 }),
         rect(b.x, b.y, d.f * 0.36, b.height, { rx: 1.5, fill: party.color }),
-        c.label(b.x + d.f * 0.8, b.y + b.height / 2 + d.f * 0.34, l.short, d.f, {
-          'font-weight': 600,
-          fill: t.cardInk,
-        }),
+        d.named &&
+          c.label(b.x + d.f * 0.8, b.y + b.height / 2 + d.f * 0.34, l.short, d.f, {
+            'font-weight': 600,
+            fill: t.cardInk,
+          }),
         ...others.map((u, j) =>
           circle(
             b.x + b.width - d.f * 0.62 - (others.length - 1 - j) * d.dot,
@@ -378,7 +393,9 @@ function drawMat(c: Context, t: Tones, p: Plan, item: Item, r: number, people: s
   const small = clamp(r * 0.155, p.small ? 7.5 : 10.5, 15)
   const time = timeOf(c, item)
   const notes = [
-    ...(c.text.width(time, small) < r * 1.55 ? [time] : time.split(/ (?=to )/)).filter(Boolean),
+    ...(c.text.width(time, small) < r * 1.55 ? [time] : time.split(/ (?=to )/)).filter(
+      (v, _, all) => v && all.every((x) => c.text.width(x, small) < r * 1.75),
+    ),
     count(item.nodes.length, 'capability', 'capabilities'),
     p.small ? '' : people,
   ].filter(Boolean)

@@ -42,6 +42,7 @@
     "fonts",
     "schema",
     "models",
+    "!models/universal-bank.json",
     "cli",
     "data",
     "examples",

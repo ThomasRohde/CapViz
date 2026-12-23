@@ -665,10 +665,16 @@ function header(c: Context, rows: readonly Row[], landed: number, unknown: numbe
   ]
   const date = today(c)
   // A tall and narrow board has two lines here, and three places in each line.
-  const two = c.width < 760 && c.height > 700
+  const digits = Math.max(2, ...blocks.map((b) => String(b.value).length))
+  const need = (size: number) =>
+    digits * size +
+    17 +
+    Math.max(...blocks.map((b) => c.text.width(b.label, Math.max(12.5, size * 0.84), 700)))
+  const alone = Math.max(12, Math.min(34, c.width / 64))
+  const tight = (c.width - (date === undefined ? 0 : alone * 10)) / blocks.length < need(alone)
+  const two = c.width < 760 && (c.height > 700 || tight)
   const size = Math.max(12, Math.min(34, (c.width * (two ? 1.9 : 1)) / 64))
   const big = flapOf(size, (s, k) => c.text.width(s, k, 600))
-  const digits = Math.max(2, ...blocks.map((b) => String(b.value).length))
   const word = Math.max(12.5, size * 0.84),
     small = Math.max(12, Math.min(15, size * 0.6))
   const shift = date === undefined ? 0 : size * 10
