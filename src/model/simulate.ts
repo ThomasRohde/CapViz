@@ -1,5 +1,5 @@
 import { Atlas, createAtlas } from './atlas.js'
-import { compile, knots, run, toHours, toMinutes } from './outage.js'
+import { compile, fold, knots, run, toHours, toMinutes } from './outage.js'
 import type { Edge, Net, Run, Span, Stopped } from './outage.js'
 import { ModelError } from './types.js'
 import type { AtlasInput, Item, ItemSet, Measure, Node } from './types.js'
@@ -276,30 +276,24 @@ function times(atlas: Atlas, wish: string | number | undefined, role: string, sp
     return atlas.leaves.map(() => all)
   }
   const m = attribute(atlas, wish, role)
-  const scale = m ? scaleOf(m) : 1
-  return atlas.leaves.map((l) => {
-    const v = m && atlas.number(m, l)
-    return v === undefined ? spare : Math.max(0, v * scale)
-  })
+  if (!m) return atlas.leaves.map(() => spare)
+  return atlas.memo(['hours', role, m.id].join('\n'), () =>
+    atlas.leaves.map((l) => {
+      const v = atlas.number(m, l)
+      return v === undefined ? spare : Math.max(0, v * scaleOf(m))
+    }),
+  )
 }
 
 function weights(atlas: Atlas, wish: string | false | undefined): Weight {
   const measure = wish === false ? undefined : attribute(atlas, wish, 'importance')
   if (!measure) return { of: atlas.leaves.map(() => 1) }
-  const values = atlas.leaves.map((l) => atlas.number(measure, l))
-  const known = values.filter((v) => v !== undefined)
-  const mean = known.reduce((a, b) => a + b, 0) / (known.length || 1)
-  return { measure, of: values.map((v) => v ?? mean) }
-}
-
-/** The model with all its levels. A failure does not stop at the edge of what a reader sees. */
-const whole = new WeakMap<Atlas, Atlas>()
-function fullOf(atlas: Atlas): Atlas {
-  const { focus, level, root } = atlas.options
-  if (focus === undefined && level === undefined) return atlas
-  let full = whole.get(atlas)
-  if (!full) whole.set(atlas, (full = createAtlas(atlas.input, { root })))
-  return full
+  return atlas.memo('weights\n' + measure.id, () => {
+    const values = atlas.leaves.map((l) => atlas.number(measure, l))
+    const known = values.filter((v) => v !== undefined)
+    const mean = known.reduce((a, b) => a + b, 0) / (known.length || 1)
+    return { measure, of: values.map((v) => v ?? mean) }
+  })
 }
 
 /**
@@ -348,7 +342,7 @@ function placesOf(atlas: Atlas): Places {
 /** True when some capabilities depend on each other, so that a failure can lock them. */
 export const hasLoop = (atlas: Atlas): boolean =>
   atlas.memo('has a loop', () => {
-    const { nodes, links } = placesOf(fullOf(atlas))
+    const { nodes, links } = placesOf(atlas.full)
     const next = nodes.map((): number[] => [])
     for (const l of links) next[l.from].push(...l.to)
     // The parts of a group hold the group.
@@ -438,7 +432,8 @@ const spans = (source: Source, fault: number, from: number, to: number): Span[] 
  * The time has steps of one minute. The same input always gives the same result.
  */
 export function simulate(model: Atlas | AtlasInput, options: SimulateOptions): Simulation {
-  const atlas = fullOf(atlasOf(model))
+  // A failure does not stop at the edge of what a reader sees.
+  const atlas = atlasOf(model).full
   const given = options?.fail
   if (given === undefined || given === null)
     throw new ModelError('missing-failure', 'Tell `simulate` what stops, for example { fail: "payments" }')
@@ -621,7 +616,14 @@ function timelineOf(outages: readonly Outage[]) {
 }
 
 /** At the same hour, a capability first works again, and then others stop. */
-const turn: OutageEventKind[] = ['cold start', 'restart', 'work', 'stop', 'deadlock', 'breach']
+const turn: Record<OutageEventKind, number> = {
+  'cold start': 0,
+  restart: 1,
+  work: 2,
+  stop: 3,
+  deadlock: 4,
+  breach: 5,
+}
 
 function eventsOf(
   outages: readonly Outage[],
@@ -647,10 +649,11 @@ function eventsOf(
       events.push({ hour: from, kind: 'deadlock', id, name, cause })
       if (broken !== undefined) events.push({ hour: broken, kind: 'cold start', id, name })
     })
-  return events.sort((a, b) => a.hour - b.hour || turn.indexOf(a.kind) - turn.indexOf(b.kind))
+  return events.sort((a, b) => a.hour - b.hour || turn[a.kind] - turn[b.kind])
 }
 
-const written = (n: number) => n.toLocaleString('en-GB')
+/** A number with a comma between its thousands. This is much faster than `toLocaleString`. */
+const written = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 const plural = (n: number, one: string, many: string) => written(n) + ' ' + (n === 1 ? one : many)
 const others = (n: number) => plural(n, 'other capability', 'other capabilities')
 
@@ -785,7 +788,7 @@ function items(atlas: Atlas, of: string): Source[] {
  */
 export function rank(model: Atlas | AtlasInput, options: RankOptions = {}): Ranked[] {
   const shown = atlasOf(model)
-  const atlas = fullOf(shown)
+  const atlas = shown.full
   const { of = 'capabilities', by = 'loss' } = options
   const setup = prepare(atlas, options)
   const time = toMinutes(hoursOf(options.hours, 'The time of a fault', 24))
@@ -794,32 +797,52 @@ export function rank(model: Atlas | AtlasInput, options: RankOptions = {}): Rank
     of === 'capabilities'
       ? (shown === atlas ? setup.places.nodes : shown.leaves).map((n) => sourceOf(atlas, n.id))
       : items(atlas, of)
+  const end = toMinutes(setup.until)
+  // A fault of more than one capability can cut a team, so its number is a mark on each of them.
+  const marks = atlas.leaves.map((): number[] => [])
+  sources.forEach(({ nodes }, k) => {
+    if (nodes.length > 1) for (const n of nodes) marks[n.index].push(k)
+  })
+  const small = fold(
+    setup.net,
+    marks.map((m) => m.join()),
+  )
+  const { net, teams } = small
   const rows = sources.map((source): Ranked => {
-    const end = toMinutes(setup.until)
-    const { stops, order, locks } = run(setup.net, spans(source, 0, 0, time), end, cold, false)
-    const row = { loss: 0, hours: 0, breaches: 0 }
-    const change: [number, number][] = []
-    for (const i of order) {
-      let breach = false
-      for (const s of stops[i]!) {
-        const hours = toHours((s.to ?? end) - s.from)
-        row.hours += hours
-        row.loss += hours * setup.weight.of[i]
-        breach ||= hours > setup.tolerance[i] + 1e-9
-        change.push([s.from, 1])
-        if (s.to !== undefined) change.push([s.to, -1])
+    const hit = [...new Set(source.nodes.map((n) => small.of[n.index]))]
+    // One capability of a larger team stops alone: it has no customers of its own, and the groups above it
+    // stop only with the full team.
+    const alone = source.nodes.length === 1 && teams[hit[0]].length > 1
+    const only = alone && compile([], [], [net.restart[hit[0]]], [{ node: 0, from: net.manual[hit[0]] }])
+    const faults = (alone ? [0] : hit).map((node) => ({ node, from: 0, to: time, fault: 0 }))
+    const { stops, order, locks, peak } = run(only || net, faults, end, cold, false)
+    let count = 0,
+      minutes = 0,
+      loss = 0,
+      breaches = 0
+    for (const t of order) {
+      const members = alone ? [source.nodes[0].index] : teams[t]
+      let sum = 0,
+        longest = 0
+      for (const { from, to } of stops[t]!) {
+        const length = (to ?? end) - from
+        sum += length
+        longest = Math.max(longest, length)
       }
-      if (breach) row.breaches++
+      count += members.length
+      minutes += sum * members.length
+      for (const i of members) {
+        loss += sum * setup.weight.of[i]
+        if (toHours(longest) > setup.tolerance[i] + 1e-9) breaches++
+      }
     }
-    let down = 0,
-      peak = 0
-    for (const [, x] of change.sort((a, b) => a[0] - b[0] || a[1] - b[1]))
-      peak = Math.max(peak, (down += x))
     return {
       id: source.id,
       name: source.name,
-      ...row,
-      others: order.length - source.nodes.length * (order.length ? 1 : 0),
+      loss: toHours(loss),
+      hours: toHours(minutes),
+      breaches,
+      others: count && count - source.nodes.length,
       peak,
       deadlock: locks.some((l) => l.broken === undefined),
     }
