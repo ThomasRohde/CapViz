@@ -4,10 +4,11 @@ A view is an object with a question, the data that it needs, and a function that
 
 This view shows a bar for each domain.
 
-```js
-import { defineView, mount, shapes, views } from 'capviz'
+```js live
+import { defineView, mount, shapes } from 'capviz'
+import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
 
-export const bars = defineView({
+const bars = defineView({
   id: 'bars',
   title: 'Bars',
   question: 'Which domain costs the most?',
@@ -41,8 +42,24 @@ export const bars = defineView({
   },
 })
 
-mount('#map', { model, view: bars })
+// The place is narrow. A small minWidth keeps the text large.
+mount('#map', { model: bank, view: bars, fonts: 'atlas', minWidth: 480 })
 ```
+
+Try it: change `c.color(d)` to `c.heat(size.part(d))`, or `15` to a larger number for the text.
+
+| Fact | What it does |
+|---|---|
+| `id`, `title` | The names for code and for people |
+| `question` | The one question that the view answers |
+| `family` | `overview`, `quality`, `strategy`, `connection` or `change`. Atlas uses it to put the views in groups |
+| `guide` | How to read the view. A poster shows it |
+| `channels` | [The data that the view needs](#the-channels) |
+| `aspect` | Optional: the width divided by the height that suits the view best |
+| `ground` | Optional: a function that gets the theme and gives the colour behind the view |
+| `draw` | The function that draws |
+
+To add your view to the list of built-in views, give both: `overview(model, [...views, bars])`.
 
 ## The channels
 
@@ -64,13 +81,32 @@ Give the `roles` that fit, with the best one first. `any: true` accepts an attri
 - `c.cap(node, box, attributes, ...marks)` holds the marks of one capability. Use it for each capability, because the selection, the keys and the movement need it.
 - `c.label`, `c.lines` and `c.block` write text. `c.text.cut`, `c.text.fit` and `c.text.place` make a name fit in a space, and `c.text.width` measures it.
 - `c.color(node)` is the colour of the domain. `c.scale(part)` and `c.heat(part)` are colours for a value from 0 to 1. `c.on(fill)` is a colour for text on a shape. `c.tint` and `c.shade` make a colour paler or stronger.
+- `c.atlas` has [the domains, the groups and the capabilities](library.md#large-models-depth-and-focus).
 - `c.find(text, nodes)` adds a finding. Write one short sentence that is true for the data.
 - `c.legends`, `c.domainLegend()` and `c.scaleLegend(measure)` make the legend.
 - `c.keep(key, make)` keeps a slow layout.
 - `shapes` has `rect`, `circle`, `path`, `line`, `g` and `h` for any SVG element.
 
-**Parameters.** Add `params: (data) => [{ key: 'hours', label: 'Time', type: 'range', min: 0, max: 48, step: 1, default: 4 }]`, and read the value with `c.range('hours')`. The types are `range`, `choice` and `capability`.
+## Parameters
 
-**Rules for a good view.** Do not use `Math.random` or the date, because the same input must give the same drawing. Do not show data with colour only. Try your view with a model of 10 capabilities and with one of 100.
+A parameter is a value that the reader can change. `controls: true` shows a slider or a list for it. Add a function to the view, and read the value in `draw`:
+
+```js
+params: (data) => [
+  { key: 'hours', label: 'Time', type: 'range', min: 0, max: 48, step: 1, default: 4 },
+],
+draw(c) {
+  const hours = c.range('hours')
+}
+```
+
+The types are `range`, `choice` with `options`, and `capability`. For the last two, read the value with `c.param(key)`. Add `follows: 'capability'` to the view, and that parameter takes the capability that the reader selects.
+
+## Rules for a good view
+
+- The same input gives the same drawing. So do not use `Math.random` or the date.
+- Do not show data with colour only. Add a number, a word or a shape.
+- Try your view with a model of 10 capabilities and with one of 100, and in the theme `dark`.
+- Test it without a browser: `draw(model, bars)` stops with an error when something is wrong.
 
 The built-in views use the same functions. [Spread](../src/views/spread.ts) is short and a good one to read first.

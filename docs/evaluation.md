@@ -59,6 +59,8 @@ node tools/type-study.mjs held-out flush .tmp/held-type.json
 node tools/replay.mjs path/to/experiment.json
 ```
 
+The `type-study` command measures text in Chromium, so [install the browser](engine.md#test-and-evaluate) first. The last command replays an experiment that you exported from the workbench.
+
 The CapViz benchmark now uses Flush by default. To reproduce a Stable layout for comparison, run `node cli/capviz.mjs layout --fixture telecom --revision stable`. The three-way benchmark pins each revision explicitly.
 
 The benchmark records unrounded samples, per-cell medians, nearest-rank p95, model and geometry fingerprints, resolved settings, environment and diagnostics. Repeated calls must agree. Timing covers layout only. The optional CLI algorithm list selects static cells. Edit trajectories, when available, always compare fresh and incremental CapViz. The split default is development. An explicit fixture bypasses the split filter.
