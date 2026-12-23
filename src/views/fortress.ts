@@ -5,6 +5,7 @@ import { clamp, draw, mean, overlap, random, range, sum } from '../scene/geometr
 import type { Box, Point } from '../scene/geometry.js'
 import { outlines } from '../scene/contour.js'
 import { mix } from '../scene/color.js'
+import { groundOf } from '../scene/theme.js'
 import type { Theme } from '../scene/theme.js'
 import { alive } from './alive.js'
 import {
@@ -63,13 +64,19 @@ const looks: Record<string, Look> = {
     alert: '#FF8A4C',
   },
 }
-const lookOf = (t: Theme) => (t.dark ? looks.dark : t.name === 'print' ? looks.print : looks.light)
+/** The colours for a theme. A ground that the host sets comes first. */
+const lookOf = (t: Theme): Look => {
+  const look = t.dark ? looks.dark : t.name === 'print' ? looks.print : looks.light
+  return { ...look, paper: groundOf(t, look.paper, look.paper) }
+}
 
 /** The part of the largest wall that a value gives. A scale from 1 to 5 keeps a wall for the value 1. */
 const strength = (m: Bound, node: Node) => {
   const v = m.of(node)
-  return v === undefined ? undefined : m.low < 0 ? m.part(node)! : m.high > 0 ? clamp(v / m.high, 0, 1) : 0
+  return v === undefined ? undefined : solid(m, v)
 }
+const solid = (m: Bound, v: number) =>
+  m.low < 0 ? clamp((v - m.low) / (m.high - m.low), 0, 1) : m.high > 0 ? clamp(v / m.high, 0, 1) : 0
 const important = (data: Data) => {
   const m = data.measure('importance')
   return data.atlas.leaves.filter((l) => (m.part(l) ?? 0) >= 0.75)
@@ -99,7 +106,7 @@ export const fortress = defineView({
   question: 'Where can a rival break in?',
   family: 'strategy',
   guide:
-    'Each section of the wall is a capability. A thick wall is a large lead over the market, or a high maturity. The store behind it grows with the importance. An arrow marks a breach: much to protect, thin wall.',
+    'Each wall section is a capability. A thick wall is a large lead or a high maturity. A large store behind it means high importance. An arrow marks a breach: important work behind a wall thinner than the dashed line.',
   ground: (t) => lookOf(t).paper,
   aspect: 1.6,
   channels: [
@@ -147,6 +154,7 @@ export const fortress = defineView({
       c,
       look,
       ...fort,
+      enough: solid(c.measure('wall'), c.range('limit')) * fort.thick,
       open,
       strong,
       heart: heartOf(c, fort.plan),
@@ -157,6 +165,7 @@ export const fortress = defineView({
     c.add(
       ground(field, signs),
       town(field),
+      measure(field),
       fort.sections.map((s) => drawSection(field, s)),
       inner.marks,
       outside(field, inner.rest, arrows.taken),
@@ -176,11 +185,11 @@ function build(c: Context) {
   const { width, height } = c
   const wide = width > height * 1.15,
     tall = height > width * 1.15
-  const sideways = wide ? clamp(width * 0.13, 40, 210) : width * 0.06
-  const above = tall ? clamp(height * 0.11, 30, 140) : clamp(height * 0.03, 6, 34)
+  const sideways = wide ? clamp(width * 0.095, 40, 210) : width * 0.06
+  const above = tall ? clamp(height * 0.09, 30, 120) : clamp(height * 0.012, 4, 14)
   const space = { x: sideways, y: above, width: width - 2 * sideways, height: height - 2 * above }
   // A fort that is much longer than it is wide does not look like a star. With few sides, its ends get too sharp.
-  const long = clamp(1.3 + (weights.length - 5) * 0.14, 1.3, 1.72)
+  const long = clamp(1.3 + (weights.length - 5) * 0.16, 1.3, 1.84)
   if (space.width > space.height * long) {
     space.x += (space.width - space.height * long) / 2
     space.width = space.height * long
@@ -196,9 +205,9 @@ function build(c: Context) {
   const walls = domains.map(
     (_, i) => new Rampart(range(each).flatMap((k) => plan.fronts[i * each + k].trace.slice(k ? 1 : 0))),
   )
-  const thick = clamp(0.092 * mean(plan.fronts.map((f) => f.length)), 5, 36)
+  const thick = clamp(0.112 * mean(plan.fronts.map((f) => f.length)), 5, 46)
   const pitch = sum(walls.map((w) => w.length)) / leaves.length
-  const side = clamp(pitch * 0.64, 4, clamp(205 / Math.sqrt(leaves.length), 20, 42))
+  const side = clamp(pitch * 0.64, 4, clamp(205 / Math.sqrt(leaves.length), 20, 40))
   const parts = domains.map((d, i) => man(c, d, walls[i], thick, side, likely))
   const yard = parts.flatMap((part) =>
     [...part]
@@ -389,18 +398,18 @@ function ground({ c, plan, look, rim }: Field, signs: Map<Node, Sign>): Child[] 
     ...c.atlas.domains.map((d, i) => {
       const each = fronts.length / c.atlas.domains.length
       const mine = fronts.slice(i * each, (i + 1) * each)
-      const fill = c.color(d)
+      const fill = islandOf(c, d, look)
       return c.cap(
         d,
         boxOf(mine[0].ravelin),
         { 'data-group': 1 },
         mine.map((f) => [
-          path(draw(f.ravelin), { fill, stroke: look.court, 'stroke-width': 1.5 }),
-          path(draw(shrunk(f.ravelin, 0.91)), {
+          path(draw(f.ravelin), { fill, stroke: c.color(d), 'stroke-width': 1.6 }),
+          path(draw(shrunk(f.ravelin, 0.9)), {
             fill: 'none',
-            stroke: c.on(fill),
+            stroke: c.color(d),
             'stroke-width': 0.8,
-            'stroke-opacity': 0.45,
+            'stroke-opacity': 0.5,
           }),
         ]),
         signs.get(d)?.text,
@@ -408,6 +417,10 @@ function ground({ c, plan, look, rim }: Field, signs: Map<Node, Sign>): Child[] 
     }),
   ]
 }
+
+/** The islands are pale, so that the arrows and the breaches are the strongest marks. */
+const islandOf = (c: Context, d: Node, look: Look) =>
+  mix(look.court, c.color(d), c.theme.dark ? 0.34 : 0.24)
 
 /** A smaller copy of a shape round its middle. */
 function shrunk(p: readonly Point[], by: number) {
@@ -457,7 +470,7 @@ function sign(
         const at = front.at(0.5, y)
         const box = around(at, width, height)
         if (!edgesOf(box, 3.5).every((p) => inside(p, front.ravelin))) continue
-        const style = { 'font-weight': 700, fill: c.on(c.color(d)) }
+        const style = { 'font-weight': 700, fill: c.tone(c.color(d), islandOf(c, d, look)) }
         return { box, text: c.block(...at, { lines: rows, size, leading: size * 1.02 }, style) }
       }
     }
@@ -523,12 +536,26 @@ function town({ c, plan, look, open, heart }: Field): Mark[] {
 /** The space for the number in the middle of the fort. */
 function heartOf(c: Context, plan: Plan): Box {
   const box = boxOf(plan.fronts.flatMap((f) => [f.trace[2], f.trace[3]]))
-  const size = clamp(Math.min(c.width, c.height) * 0.09, 26, 80)
+  const size = clamp(Math.min(c.width, c.height) * 0.102, 26, 92)
   const [width, height] = [size * 2.6, size * 1.7]
   return { x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2, width, height }
 }
 
-function drawSection({ c, look, thick, strong, open }: Field, s: Section): Mark {
+/**
+ * A line inside the walls at the limit. A thick wall covers it, so the line is only there where a wall
+ * is thinner than the limit. The eye does not have to compare two walls that are far from each other.
+ */
+function measure({ c, sections, enough }: Field): Mark {
+  const walls = [...new Set(sections.map((s) => s.slot.wall))]
+  return path(walls.map((w) => draw(w.line(3, w.length - 3, enough), false)).join(''), {
+    fill: 'none',
+    stroke: c.quiet,
+    'stroke-width': 1.1,
+    'stroke-dasharray': '3 3',
+  })
+}
+
+function drawSection({ c, look, thick, enough, strong, open }: Field, s: Section): Mark {
   const { wall, from, to } = s.slot
   const deep = s.thick ?? thick * 0.4
   const { at, side, turn } = s.store
@@ -546,11 +573,10 @@ function drawSection({ c, look, thick, strong, open }: Field, s: Section): Mark 
       ? path(draw(wall.piece(from, to, deep)), {
           fill: 'none',
           stroke: look.wall,
-          'stroke-width': 1.2,
-          'stroke-dasharray': '3 3',
+          'stroke-width': 1,
         })
       : open.includes(s.node)
-        ? broken(s, look, thick)
+        ? broken(s, look, thick, enough)
         : [
             path(draw(wall.piece(from, to, deep)), stone),
             deep > 7 &&
@@ -568,22 +594,17 @@ function drawSection({ c, look, thick, strong, open }: Field, s: Section): Mark 
         'fill-opacity': 0.2,
       }),
     strong.includes(s.node) && [
-      circle(...wall.point(mid, deep / 2), deep / 2 + 5, {
-        fill: look.wall,
-        stroke: look.court,
-        'stroke-width': 1.5,
-      }),
-      circle(...wall.point(mid, deep / 2), deep / 2 - 1, {
+      circle(...wall.point(mid, deep / 2), Math.min(deep, to - from) * 0.36, {
         fill: 'none',
         stroke: look.court,
-        'stroke-width': 1,
+        'stroke-width': 1.6,
       }),
     ],
   )
 }
 
 /** A wall with a hole. The two ends keep the true thickness. */
-function broken(s: Section, look: Look, thick: number): Mark[] {
+function broken(s: Section, look: Look, thick: number, enough: number): Mark[] {
   const { wall, from, to } = s.slot
   const deep = s.thick!
   const w = to - from
@@ -595,11 +616,12 @@ function broken(s: Section, look: Look, thick: number): Mark[] {
         (deep * i) / 3,
       ),
     )
-  const left = from + w * 0.25,
-    rest = to - w * 0.25
-  const stones = range(9).map(() => {
-    const p = wall.point(from + w * (0.24 + next() * 0.52), -thick * 0.42 + next() * (deep + thick * 0.62))
-    const r = (0.055 + next() * 0.06) * thick,
+  const left = from + w * 0.24,
+    rest = to - w * 0.24
+  const stones = range(8).map((i) => {
+    // The stones lie in the water before the hole.
+    const p = wall.point(from + w * ((i + 0.2 + next() * 0.6) / 8), -thick * (0.1 + next() * 0.24))
+    const r = (0.045 + next() * 0.05) * thick,
       a = next() * 6
     return draw(
       range(5).map(
@@ -609,6 +631,11 @@ function broken(s: Section, look: Look, thick: number): Mark[] {
     )
   })
   return [
+    path(draw(wall.piece(from, to, Math.max(enough, deep))), {
+      fill: look.alert,
+      stroke: look.court,
+      'stroke-width': 1,
+    }),
     path(
       draw([wall.point(from), ...ragged(left, 1), wall.point(from, deep)]) +
         draw([wall.point(to), ...ragged(rest, -1), wall.point(to, deep)]) +
@@ -656,6 +683,10 @@ function key({ c, look, thick, sections }: Field) {
           'Breach: high importance and ' + lower(brief(lead)) + ' below ' + lead.text(c.range('limit')),
         color: look.alert,
       },
+      { label: 'Limit of ' + lead.text(c.range('limit')), color: c.quiet, shape: 'dash' },
+      ...(sections.some((s) => s.thick === undefined)
+        ? [{ label: 'No data', color: look.wall, shape: 'ring' as const }]
+        : []),
     ],
   })
 }
@@ -668,7 +699,11 @@ function report({ c, open, strong }: Field) {
     c.find(
       'A rival can break in at ' +
         count(open.length, 'place') +
-        '. The most open one is ' +
+        ', where important work has a ' +
+        lower(brief(lead)) +
+        ' below ' +
+        lead.text(c.range('limit')) +
+        (open.length > 1 ? '. The most open one is ' : '. It is ') +
         open[0].short +
         ': ' +
         facts(c, open[0]) +
@@ -703,18 +738,29 @@ function report({ c, open, strong }: Field) {
   }
   if (strong.length)
     c.find(
-      (new Set(strong.map((l) => l.short)).size > 1
-        ? 'The thickest walls protect '
-        : 'The thickest wall protects ') +
+      'Of the important capabilities, ' +
         list([...new Set(strong.map((l) => l.short))].slice(0, 3)) +
-        '.',
+        (new Set(strong.map((l) => l.short)).size > 1
+          ? ' have the thickest walls.'
+          : ' has the thickest wall.'),
       strong.slice(0, 3),
     )
   const spare = c.atlas.leaves
     .filter((l) => (value.part(l) ?? 1) <= 0.5 && wall(l) > 0.6)
     .sort((a, b) => wall(b) - wall(a))[0]
-  if (spare)
-    c.find(spare.short + ' has a thick wall round a small store: ' + facts(c, spare) + '.', [spare])
+  if (spare) c.find(spare.short + ' has a thick wall for a small store: ' + facts(c, spare) + '.', [spare])
+  // What the tooltip says first: how far each important wall is from the limit.
+  const unit = lead.unit === '%' ? '%' : lead.unit ? ' ' + lead.unit : ''
+  for (const l of important(c)) {
+    const v = lead.of(l)
+    if (v === undefined) continue
+    const far = (decimal(Math.abs(v - c.range('limit'))) + unit).replace(/^1 points$/, '1 point')
+    c.note(
+      l,
+      open.includes(l) ? 'Breach' : 'Wall',
+      far + (v < c.range('limit') ? ' below' : ' above') + ' the limit',
+    )
+  }
   c.description =
     'The plan of a star fort. The walls show the ' +
     lower(lead.label) +
