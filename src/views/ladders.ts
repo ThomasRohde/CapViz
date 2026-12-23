@@ -257,7 +257,6 @@ export const ladders = defineView({
   guide:
     'The weakest capability is first. A snake goes from a strong capability down to a weak one that it needs. Thick snakes are worse. A ladder goes up to a target, with a programme if the model has any.',
   aspect: 1.6,
-  least: 390,
   channels: [
     {
       key: 'level',

@@ -38,7 +38,6 @@ export const periodic = defineView({
   title: 'Periodic table',
   question: 'What is each product made of?',
   family: 'overview',
-  least: 520,
   guide:
     'Each capability is an element with a short symbol. Each column is a group. A product is a compound of elements. An element that is in many products is a good candidate to share.',
   limit: 130,
@@ -105,6 +104,15 @@ export const periodic = defineView({
       if (size > Math.min(best.cell, best.high * 1.35)) best = { cell, high, rows }
     }
     const { cell, high, rows } = best
+    // The numbers go when they are too small, or when one of them does not fit beside its symbol.
+    const big = Math.min(36, high * 0.38, cell * 0.3)
+    const digits = Math.min(11.5, high * 0.19)
+    const numbered =
+      digits >= 7.5 &&
+      c.atlas.leaves.every(
+        (l) =>
+          c.text.width(sym.get(l.id)!, big, 700) + c.text.width(String(l.index + 1), digits) < cell - 15,
+      )
     const tall = rows.map((r) => Math.max(...r.map(deep)) * high + headDomain + headGroup)
     const spare = Math.max(0, (c.height - tall.reduce((a, b) => a + b, 0)) / rows.length)
     let y0 = 0
@@ -159,7 +167,6 @@ export const periodic = defineView({
                 ? c.shade(hue, c.theme.dark ? 0 : 0.42)
                 : c.tint(hue, 0.88)
             const ink = c.on(fill)
-            const big = Math.min(36, high * 0.38, cell * 0.3)
             const nameSize = Math.min(15, high * 0.2)
             const name = c.text.place(l.short, {
               width: cell - 11,
@@ -183,10 +190,11 @@ export const periodic = defineView({
                   'font-weight': 700,
                   fill: ink,
                 }),
-                c.label(gx + cell - 7, cy + 12.5, String(l.index + 1), Math.min(11.5, high * 0.19), {
-                  'text-anchor': 'end',
-                  fill: ink,
-                }),
+                numbered &&
+                  c.label(gx + cell - 7, cy + 12.5, String(l.index + 1), digits, {
+                    'text-anchor': 'end',
+                    fill: ink,
+                  }),
                 // In a very small cell, only the symbol is readable.
                 nameSize >= 7.6 &&
                   c.lines(gx + 6, cy + big * 1.02 + 4 + name.size, name.lines, name.size, name.leading, {

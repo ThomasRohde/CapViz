@@ -39,7 +39,7 @@ export const relief = defineView({
     const { leaves } = c.atlas
     const most = Math.max(1e-9, ...leaves.map((l) => m.of(l) ?? 0))
     const title = 24
-    const lift = 47
+    let lift = 47
     const up = (v: number) => 4 + (v / most) * lift
     const plan = floorPlan(c, c.width, c.height - 20, {
       widths: [88],
@@ -67,45 +67,54 @@ export const relief = defineView({
       .filter((p) => p.leaf)
       .map((p) => ({ ...p, y: p.y - shift(p.depth) }))
       .sort((a, b) => a.y - b.y || b.x - a.x)
+    const titles = plan.places
+      .filter((p) => !p.leaf)
+      .map((p) => {
+        const top = p.depth === 1
+        const weight = top ? 700 : 600
+        const size = top ? titleSize(c, plan, 12, 16.5, 19) : titleSize(c, plan, 11, 13, 17)
+        const name = c.title(p.node, size, p.width - 18, weight)
+        const long = c.text.width(name, size, weight)
+        const y = p.y - shift(p.depth)
+        return { ...p, top, weight, size, name, long, y, left: p.x + 10, right: p.x + p.width - 10 - long }
+      })
+    type Title = (typeof titles)[number]
+    /** A high block of the next row can stand in front of a name. */
+    const free = (t: Title, x: number) =>
+      !blocks.some((b) => {
+        const h = up(m.of(b.node) ?? 0)
+        const base = b.y + b.height
+        const foot = t.y + t.height
+        return (
+          b.y > foot - 8 &&
+          base - h - b.height < foot - 6 &&
+          b.x - h * lean < x + t.long &&
+          b.x + b.width > x
+        )
+      })
+    // The name goes to the right then. In a small drawing it can have no free place, and all blocks
+    // become lower.
+    while (lift > 16 && !titles.every((t) => free(t, t.left) || free(t, t.right))) lift *= 0.9
     // The highest block in the first row must stay below the top edge.
     const peak = Math.max(0, ...blocks.map((b) => up(m.of(b.node) ?? 0) - b.y))
     const s = Math.min(plan.scale, (c.height - 2) / (plan.height + peak))
     const ox = (c.width - plan.width * s) / 2,
       oy = Math.max(peak * s + 1, (c.height - plan.height * s) / 2)
-    for (const p of plan.places) {
-      if (p.leaf) continue
-      const hue = c.color(p.node)
-      const top = p.depth === 1
-      const y = p.y - shift(p.depth)
-      const fill = c.tint(hue, top ? 0.72 : 0.9)
+    for (const t of titles) {
+      const hue = c.color(t.node)
+      const fill = c.tint(hue, t.top ? 0.72 : 0.9)
       floors.push(
         c.cap(
-          p.node,
-          { x: ox + p.x * s, y: oy + y * s, width: p.width * s, height: p.height * s },
+          t.node,
+          { x: ox + t.x * s, y: oy + t.y * s, width: t.width * s, height: t.height * s },
           { 'data-group': 1 },
-          rect(p.x, y, p.width, p.height, { rx: top ? 4 : 3, fill }),
+          rect(t.x, t.y, t.width, t.height, { rx: t.top ? 4 : 3, fill }),
         ),
       )
-      const size = top ? titleSize(c, plan, 12, 16.5, 19) : titleSize(c, plan, 11, 13, 17)
-      const name = c.title(p.node, size, p.width - 18, top ? 700 : 600)
-      const long = c.text.width(name, size, top ? 700 : 600)
-      // A high block of the next row can stand in front of a name. Then the name goes to the right.
-      const free = (x: number) =>
-        !blocks.some((b) => {
-          const h = up(m.of(b.node) ?? 0)
-          const base = b.y + b.height
-          return (
-            b.y > y + p.height - 8 &&
-            base - h - b.height < y + p.height - 6 &&
-            b.x - h * lean < x + long &&
-            b.x + b.width > x
-          )
-        })
-      const left = p.x + 10,
-        right = p.x + p.width - 10 - long
+      const x = !free(t, t.left) && free(t, t.right) ? t.right : t.left
       names.push(
-        c.label(!free(left) && free(right) ? right : left, y + p.height - 8, name, size, {
-          'font-weight': top ? 700 : 600,
+        c.label(x, t.y + t.height - 8, t.name, t.size, {
+          'font-weight': t.weight,
           fill: c.shade(hue, 0.6),
           'pointer-events': 'none',
           ...halo(fill, 4),

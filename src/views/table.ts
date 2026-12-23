@@ -597,7 +597,7 @@ export const table = defineView({
   guide:
     'Each person at the table owns capabilities in the programme, and a wide place has many cards. Each person outside the glass is a group: its cards need something that changes, but they are not in the programme.',
   aspect: 1.6,
-  least: 420,
+  least: 480,
   ground: (t) => groundOf(t, t.name === 'print' ? '#FFFFFF' : '#ECE6DB', '#10171B'),
   channels: [
     {

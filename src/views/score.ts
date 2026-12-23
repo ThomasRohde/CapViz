@@ -17,7 +17,7 @@ export const score = defineView({
   guide:
     'This is a music score. Each staff is a domain. Each note is a capability at work. A short thick bar is a rest. A yellow column is a chord, where many domains must play together.',
   aspect: 1.55,
-  least: 600,
+  least: 560,
   limit: 80,
   // The notes of the longest journey.
   counts: (data) => Math.max(0, ...timed(data).map((i) => i.steps.length)),

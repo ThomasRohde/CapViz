@@ -107,7 +107,7 @@ export const forecast = defineView({
     })
 
     drawLand(c, sky, land)
-    const title = drawTitle(c, sky, stations, periods[now], now)
+    let title = drawTitle(c, sky, stations, periods[now], now)
     const busy: Box[] = [title.box]
     /** The names of the domains keep their place when the month changes. */
     const titles = (boxes: readonly Box[]) =>
@@ -118,6 +118,9 @@ export const forecast = defineView({
       spots = manySpotsOf(c, land, known, now, [title.box, ...countries.map((t) => t.box)], high)
     } else {
       spots = spotsOf(c, land, known, now)
+      // In a small drawing, the weather is more important than the note below the title.
+      if (spots.some((s) => overlap(s.box, title.box)))
+        title = drawTitle(c, sky, stations, periods[now], now, false)
       countries = titles(spots.map((s) => s.box))
     }
     busy.push(...spots.map((s) => s.box), ...countries.map((t) => t.box))
@@ -340,10 +343,17 @@ function notes(c: Context, spots: readonly Spot[], { kind }: Calendar) {
 }
 
 /** The period, the number of storms, and the groups that have no place on the map. */
-function drawTitle(c: Context, sky: Sky, stations: readonly Station[], period: Period, now: number) {
+function drawTitle(
+  c: Context,
+  sky: Sky,
+  stations: readonly Station[],
+  period: Period,
+  now: number,
+  note = true,
+) {
   const size = clamp(c.width * 0.021, 17, 32)
   const storms = stormsIn(stations, now).length
-  const absent = stations.filter((s) => !s.air).length
+  const absent = note ? stations.filter((s) => !s.air).length : 0
   const rows = absent
     ? c.text.wrap(
         count(absent, ...have(nounOf(stations))) +

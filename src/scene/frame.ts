@@ -236,7 +236,7 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
   /** The view, and the size of its picture. In a very small space, the view draws in a larger one. */
   const draw = (h1: number) => {
     const high = Math.max(120, h1)
-    let scale = Math.max(1, (view.least ?? 0) / inner)
+    let scale = Math.max(1, (view.least ?? 0) / Math.sqrt(inner * high))
     let c = make(inner * scale, high * scale)
     view.draw(c)
     for (let i = 0; i < 3 && c.enlarge > 1.001; i++) {

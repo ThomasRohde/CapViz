@@ -24,7 +24,6 @@ export const compass = defineView({
   guide:
     'One capability is at the centre. North shows the products that use it. South shows the technology below it. West shows what it needs. East shows what needs it. Select a neighbour to go there.',
   aspect: 1.75,
-  least: 560,
   ground: (t) => groundOf(t, '#F2F5F6'),
   follows: 'capability',
   // It shows one capability and what it touches, so the size of the model makes no difference.
@@ -58,6 +57,8 @@ export const compass = defineView({
   ],
   draw(c) {
     const me = c.atlas.find(String(c.param('capability')))?.leaves[0] ?? c.atlas.leaves[0]
+    // The names stand at both sides of the rose, so the width decides.
+    if (c.width < 580) c.enlarge = 580 / c.width
     const cx = c.width / 2,
       cy = c.height / 2
     const big = Math.min(c.width * 0.21, cy - 72)

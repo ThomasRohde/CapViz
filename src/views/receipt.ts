@@ -86,7 +86,7 @@ export const receipt = defineView({
   guide:
     'Each receipt is a product, and each line is a capability with its cost. When more than one product uses a capability, each one pays an equal part. The long strip has the capabilities that no product uses.',
   aspect: 1.6,
-  least: 400,
+  least: 480,
   ground: counterOf,
   channels: [
     {

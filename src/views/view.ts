@@ -122,7 +122,10 @@ export interface View {
   ground?: (theme: Theme) => string
   /** The width divided by the height that suits the view best. */
   aspect?: number
-  /** The least width for a clear drawing. A narrower one is made at this width, and shown smaller. */
+  /**
+   * The least size for a clear drawing: the side of a square with the same area. A smaller one is
+   * made at this size, and shown smaller.
+   */
   least?: number
   /**
    * How much the view shows with readable names at 1200 by 800. The default is 200 capabilities.

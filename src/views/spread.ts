@@ -10,7 +10,7 @@ export const spread = defineView({
   title: 'Behind the mean',
   question: 'What does the heat map hide?',
   family: 'quality',
-  least: 440,
+  least: 480,
   guide:
     'A heat map shows one mean for each group. This view shows each capability as a dot. The short vertical line is the mean. A bold name shows a group where the mean hides a wide spread.',
   limit: 600,

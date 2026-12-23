@@ -81,7 +81,7 @@ test('a view that needs more room is made larger, and shown smaller', () => {
     channels: [],
     draw(c) {
       seen.push([Math.round(c.width), Math.round(c.height)])
-      if (c.height < 300) c.enlarge = 300 / c.height
+      if (c.height < 420) c.enlarge = 420 / c.height
       const [first] = c.atlas.leaves
       const box = { x: 0, y: 0, width: c.width, height: c.height }
       c.add(c.cap(first, box, {}, shapes.rect(0, 0, c.width, c.height, { fill: '#123456' })))
@@ -90,9 +90,10 @@ test('a view that needs more room is made larger, and shown smaller', () => {
   const model = { roots: [{ id: 'a', name: 'A' }] }
   const scene = draw(model, view, { width: 274, height: 174 })
   const [width, height] = seen.at(-1)
-  assert.equal(seen[0][0], 500)
-  assert.ok(Math.abs(height - 300) <= 1 && Math.abs(width / height - 250 / 150) < 0.02)
-  assert.match(toSvg(scene), /translate\(12 12\) scale\(0\.5\d*\)/)
+  // First, the area of a square of 500. Then, as high as the view asks for.
+  assert.ok(Math.abs(seen[0][0] * seen[0][1] - 500 * 500) < 1000)
+  assert.ok(Math.abs(height - 420) <= 1 && Math.abs(width / height - 250 / 150) < 0.02)
+  assert.match(toSvg(scene), /translate\(12 12\) scale\(0\.35\d*\)/)
   // The place of a capability is in the units of the drawing that the host gets.
   assert.deepEqual(Object.values(scene.places.get('a')).map(Math.round), [12, 12, 250, 150])
   assert.deepEqual(scene.figure, { x: 12, y: 12, width: 250, height: 150 })

@@ -213,7 +213,10 @@ async function tools(base) {
   const good = await page.locator('#fogCount').textContent()
   const app = await tab(base, { viewport: { width: 1440, height: 900 } })
   await app.goto(base + more)
-  await app.getByText(new RegExp(`\\b${good} of \\d+ values`)).first().waitFor()
+  await app
+    .getByText(new RegExp(`\\b${good} of \\d+ values`))
+    .first()
+    .waitFor()
   await app.close()
 
   // Your own names
