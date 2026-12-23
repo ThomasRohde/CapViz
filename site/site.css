@@ -643,6 +643,8 @@ button {
   font-weight: 650;
 }
 .pad textarea {
+  scrollbar-width: thin;
+  scrollbar-color: #4a6b79 transparent;
   flex: 1;
   min-height: 380px;
   resize: none;
@@ -674,6 +676,7 @@ button {
   height: clamp(340px, 46vw, 680px);
 }
 .tabs {
+  scrollbar-width: none;
   display: flex;
   overflow-x: auto;
   border-bottom: 1px solid var(--line);
@@ -707,7 +710,7 @@ button {
 .pair {
   margin-top: clamp(32px, 4vw, 64px);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 }
 .source {
   position: relative;
@@ -722,6 +725,8 @@ button {
   box-shadow: inset 0 -4px var(--sun);
 }
 .source pre {
+  scrollbar-width: thin;
+  scrollbar-color: #4a6b79 transparent;
   overflow: auto;
   height: clamp(320px, 34vw, 520px);
   padding: 24px;
