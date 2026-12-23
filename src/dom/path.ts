@@ -2,6 +2,8 @@ import type { Atlas } from '../model/atlas.js'
 
 export interface PathState {
   atlas: Atlas
+  /** For a view with a sheet: how far the reader is in, from 0 to 1. Else `null`. */
+  zoom: number | null
   /** The capability that the host opened itself. The path begins there. */
   root: string | null
   /** The name of the selected capability, when there is something to open in it. */
@@ -18,13 +20,14 @@ export class Path {
   private readonly less = document.createElement('button')
   private readonly more = document.createElement('button')
   private readonly enter = document.createElement('button')
-  private level = 1
+  private level: number | null = 1
   private inside: string | null = null
   private key = ''
 
   constructor(
     private readonly open: (id: string | null) => void,
     private readonly detail: (level: number) => void,
+    private readonly closer: (step: 1 | -1) => void,
   ) {
     const { element, crumbs, says, less, more, enter } = this
     element.className = 'cv-path'
@@ -36,37 +39,48 @@ export class Path {
     less.textContent = '−'
     more.textContent = '+'
     less.className = more.className = 'cv-step'
-    less.title = 'Show one level less'
-    more.title = 'Show one level more'
-    less.setAttribute('aria-label', less.title)
-    more.setAttribute('aria-label', more.title)
-    less.addEventListener('click', () => this.detail(this.level - 1))
-    more.addEventListener('click', () => this.detail(this.level + 1))
+    const step = (by: 1 | -1) => () =>
+      this.level === null ? this.closer(by) : this.detail(this.level + by)
+    less.addEventListener('click', step(-1))
+    more.addEventListener('click', step(1))
     enter.addEventListener('click', () => this.inside && this.open(this.inside))
-    element.append(crumbs, enter, says, less, more)
+    const row = document.createElement('div')
+    row.append(crumbs, enter, says, less, more)
+    element.append(row)
   }
 
-  show({ atlas, root, inside }: PathState) {
+  /** The levels and the number of capabilities, in words. */
+  get text() {
+    return this.says.textContent ?? ''
+  }
+
+  show({ atlas, zoom, root, inside }: PathState) {
     const { trail, levels } = atlas
     const from = trail.findIndex((t) => t.id === root) + 1
     const shown = trail.slice(from)
-    this.level = Math.min(atlas.options.level ?? levels.length, levels.length)
+    const level = Math.min(atlas.options.level ?? levels.length, levels.length)
+    this.level = zoom === null ? level : null
     this.inside = inside?.id ?? null
     this.enter.hidden = !inside
     this.enter.textContent = inside ? 'Open ' + inside.name : ''
     this.enter.title = inside ? number(inside.count) + ' capabilities inside' : ''
-    const count = levels[this.level - 1]
+    const count = levels[level - 1]
     const first = trail.length + 1,
-      last = trail.length + this.level
+      last = trail.length + level
     this.says.textContent =
-      (first === last ? 'Level ' + first : 'Levels ' + first + ' to ' + last) +
-      ' of ' +
-      (trail.length + levels.length) +
-      '. ' +
-      (count === atlas.total ? number(count) : number(count) + ' of ' + number(atlas.total)) +
-      ' capabilities'
-    this.less.disabled = this.level <= 1
-    this.more.disabled = this.level >= levels.length
+      zoom !== null
+        ? number(atlas.total) + ' capabilities'
+        : (first === last ? 'Level ' + first : 'Levels ' + first + ' to ' + last) +
+          ' of ' +
+          (trail.length + levels.length) +
+          '. ' +
+          (count === atlas.total ? number(count) : number(count) + ' of ' + number(atlas.total)) +
+          ' capabilities'
+    this.less.title = zoom === null ? 'Show one level less' : 'Zoom out'
+    this.more.title = zoom === null ? 'Show one level more' : 'Zoom in'
+    for (const b of [this.less, this.more]) b.setAttribute('aria-label', b.title)
+    this.less.disabled = zoom === null ? level <= 1 : zoom === 0
+    this.more.disabled = zoom === null ? level >= levels.length : zoom > 0.98
     // The buttons stay the same elements when the path is the same, so that the focus stays on them.
     const key = JSON.stringify([root, shown])
     if (key === this.key) return

@@ -29,18 +29,21 @@ export function patch(el: Element, from: Mark, to: Mark) {
   const a = from.children,
     b = to.children
   if (keyed(a) && keyed(b)) {
+    const stay = new Set(b.map(keyOf))
     const had = new Map<string, { mark: Mark; node: Element }>()
-    a.forEach((m, i) => had.set(keyOf(m)!, { mark: m as Mark, node: el.childNodes[i] as Element }))
+    const nodes = [...el.childNodes] as Element[]
+    a.forEach((m, i) => {
+      if (stay.has(keyOf(m))) had.set(keyOf(m)!, { mark: m as Mark, node: nodes[i] })
+      else nodes[i].remove()
+    })
     let at = el.firstChild
     for (const next of b as Mark[]) {
       const old = had.get(keyOf(next)!)
-      had.delete(keyOf(next)!)
       if (old) patch(old.node, old.mark, next)
       const node = old?.node ?? create(next)
       if (node === at) at = at.nextSibling
       else el.insertBefore(node, at)
     }
-    for (const old of had.values()) old.node.remove()
     return
   }
   for (let i = 0; i < b.length; i++) {

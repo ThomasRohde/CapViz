@@ -13,6 +13,8 @@ export const css = `
 .cv-dim .cv-figure [data-cap]:not([data-group]):not(.cv-on),.cv-dim.cv-groups .cv-figure [data-cap]:not(.cv-on){opacity:var(--cv-rest,.16)}
 .cv-zoomed{cursor:grab;touch-action:none}
 .cv-zoomed.cv-drag,.cv-zoomed.cv-drag *{cursor:grabbing!important}
+.cv-deep{touch-action:pan-y}
+.cv-deep.cv-zoomed{touch-action:none}
 .cv-rings{pointer-events:none}
 .cv-stage:focus-visible{box-shadow:inset 0 0 0 3px var(--cv-focus,#1F5FA8)}
 .cv-tip{position:absolute;z-index:3;left:0;top:0;max-width:300px;padding:10px 12px 11px;border-radius:8px;background:var(--cv-tip,#102B35);color:var(--cv-tip-ink,#fff);font:500 13px/1.35 var(--cv-font,inherit);pointer-events:none;opacity:0;transition:opacity .12s;box-shadow:0 1px 2px rgba(6,24,32,.2),0 8px 28px rgba(6,24,32,.22)}
@@ -23,9 +25,10 @@ export const css = `
 .cv-tip dt{opacity:.78}
 .cv-tip dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .cv-tip p{margin:8px 0 0;font-size:12px;opacity:.86}
-.cv-path{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:7px 12px;min-width:0;font-size:14px;color:var(--cv-ink);background:var(--cv-ground)}
-.cv-path[hidden],.cv-path [hidden]{display:none}
-.cv-path ol{display:flex;flex:1 1 200px;min-width:0;align-items:center;margin:0;padding:0;list-style:none;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
+.cv-path{container-type:inline-size;padding:7px 12px;min-width:0;font-size:14px;color:var(--cv-ink);background:var(--cv-ground)}
+.cv-path>div{display:flex;align-items:center;gap:8px;height:32px}
+.cv-path[hidden],.cv-path [hidden]{display:none!important}
+.cv-path ol{display:flex;flex:1 1 0;min-width:0;align-items:center;margin:0;padding:0;list-style:none;overflow-x:auto;scrollbar-width:none;white-space:nowrap}
 .cv-path li{display:flex;align-items:center}
 .cv-path li+li::before{content:'/';margin:0 7px;opacity:.5}
 .cv-path button{font:inherit;font-weight:600;color:inherit;background:none;border:1px solid transparent;border-radius:6px;padding:4px 7px;cursor:pointer}
@@ -34,11 +37,12 @@ export const css = `
 .cv-path strong{padding:4px 7px;font-weight:700}
 .cv-path button:hover:not(:disabled){background:var(--cv-surface)}
 .cv-path button:focus-visible{outline:3px solid var(--cv-focus);outline-offset:1px}
-.cv-path .cv-step{width:30px;height:30px;padding:0;border-color:var(--cv-line);font-size:17px;line-height:1}
+.cv-path .cv-step{flex:none;width:30px;height:30px;padding:0;border-color:var(--cv-line);font-size:17px;line-height:1}
 .cv-path .cv-step:disabled{opacity:.4;cursor:default}
-.cv-path .cv-enter{background:var(--cv-ink);color:var(--cv-ground)}
+.cv-path .cv-enter{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--cv-ink);color:var(--cv-ground)}
 .cv-path .cv-enter:hover{background:var(--cv-accent)!important}
-.cv-says{font-variant-numeric:tabular-nums}
+.cv-says{flex:none;font-variant-numeric:tabular-nums}
+@container (max-width:640px){.cv-path>div{display:grid;grid-template-columns:minmax(0,1fr) 34px 34px;height:66px;gap:4px 6px}.cv-path ol{grid-column:1/-1}.cv-path .cv-enter{justify-self:start;max-width:100%}.cv-path .cv-enter:not([hidden])+.cv-says{display:none}}
 .cv-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .cv-controls{display:flex;flex-wrap:wrap;gap:10px 24px;padding:12px 14px;font-size:14px;background:var(--cv-ground)}
 .cv-controls:empty,.cv-controls[hidden]{display:none}

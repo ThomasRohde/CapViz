@@ -14,6 +14,7 @@ import type { ParamValues, Support, View } from '../views/view.js'
 import { Controls } from './controls.js'
 import { toPng } from './files.js'
 import type { PngOptions } from './files.js'
+import { flight, inside, windowOn } from './fly.js'
 import { movement } from './morph.js'
 import type { Movement } from './morph.js'
 import { create, patch } from './patch.js'
@@ -38,8 +39,11 @@ export interface MountOptions extends DrawOptions {
   highlightColor?: string
   /** How much of the others stays when there is a `highlight`, from 0 to 1. The default is 0.16. */
   rest?: number
-  /** `false` switches off the zoom of the wheel, the keys and the double click. */
-  zoom?: boolean
+  /**
+   * `false` switches off the zoom of the wheel, the keys and the double click. With `wheel`, the wheel
+   * zooms without the Ctrl key. Use it when the view fills the window, so that no page must scroll.
+   */
+  zoom?: boolean | 'wheel'
   /** Show form controls for the parameters of the view. */
   controls?: boolean
   /** `false` gives a picture without a tooltip, a selection or keys. */
@@ -92,6 +96,7 @@ export class Mounted {
   private readonly path = new Path(
     (id) => this.open(id),
     (level) => this.update({ detail: level, motion: this.time(900) }),
+    (step) => this.zoomBy(step > 0 ? 2 : 0.5),
   )
   private options: MountOptions = {}
   private given: MountOptions['model']
@@ -103,7 +108,14 @@ export class Mounted {
   private highlighted: readonly string[] | null = null
   private svgEl: SVGSVGElement | null = null
   private mark: Mark | null = null
+  /** The visible part: of the sheet in a view that has one, and else of the drawing. */
   private zoom: Box | null = null
+  /** The sheet that `zoom` is a part of. */
+  private field: { atlas?: Atlas; width: number; height: number } = { width: 0, height: 0 }
+  /** The focus that the host gave, or heard about. */
+  private told: string | null = null
+  private pen = { width: 0, height: 0, minText: 0 }
+  private readonly frames = { draw: 0, fly: 0, rest: 0 }
   private size = ''
   private last = { width: 1200 }
   private state!: Support
@@ -145,13 +157,15 @@ export class Mounted {
       this.whole = input instanceof Atlas ? input : createAtlas(input)
     }
     if (!this.whole) throw new ModelError('missing-model', 'Give a model to `mount`')
-    if ('focus' in options) this.focused = options.focus ?? null
+    const moves = 'focus' in options && (options.focus ?? null) !== this.told
+    if (moves) this.focused = this.told = options.focus ?? null
     if (this.focused && !this.whole.full.find(this.focused)) this.focused = null
     this.view = viewOf(this.options.view ?? 'map')
     const changed = old !== this.view
-    if (changed) {
-      this.params = {}
+    if (changed) this.params = {}
+    if (changed || moves) {
       this.zoom = null
+      if (!this.view.sheet || changed) this.field = { width: 0, height: 0 }
     }
     if (options.params) this.params = { ...this.params, ...options.params }
     const before = this.selected
@@ -163,21 +177,21 @@ export class Mounted {
     // A parameter that the host gives is stronger than the selection.
     const fixed = options.params?.[this.view.follows ?? ''] !== undefined
     if ((changed || other) && !fixed) this.follow()
-    if (quiet && !changed && !(other && this.view.follows)) this.show()
-    else this.render(changed || input ? options.motion : (options.motion ?? 0))
+    if (quiet && !changed && moves && this.view.sheet) this.fly(this.focused)
+    else if (quiet && !changed && !moves && !(other && this.view.follows)) this.show()
+    else this.render(changed || input || moves ? options.motion : (options.motion ?? 0))
     return this
   }
 
   /** True when these options change nothing except the selection, the highlight and the functions. */
   private same(options: MountOptions): boolean {
     const free = [
-      ...['selected', 'highlight', 'highlightColor', 'rest', 'zoom', 'motion', 'tooltip'],
+      ...['selected', 'focus', 'highlight', 'highlightColor', 'rest', 'zoom', 'motion', 'tooltip'],
       ...['onSelect', 'onHover', 'onFocus', 'onParams', 'onDraw'],
     ]
     return Object.entries(options).every(([key, value]) => {
       if (free.includes(key)) return true
       if (key === 'model' || key === 'atlas') return value === this.given
-      if (key === 'focus') return (value ?? null) === this.focused
       if (key === 'params')
         return Object.entries(value ?? {}).every(([k, v]) => v === undefined || v === this.scene?.values[k])
       return equal(value, this.options[key as keyof MountOptions])
@@ -196,6 +210,8 @@ export class Mounted {
   open(id: string | null): this {
     const node = id === null ? undefined : this.whole.full.find(id)
     if (id !== null && !node) return this
+    if (this.view.sheet && this.scene)
+      return this.fly(node && !node.children.length ? (node.parent?.id ?? null) : id)
     const top = this.root
     const next = node && !node.children.length ? (node.parent?.id ?? null) : id
     const before = this.focused ?? top
@@ -212,8 +228,8 @@ export class Mounted {
     else if (selected && !this.node(selected)) this.selected = null
     if (selected !== this.selected) this.follow()
     this.render(this.time(1000))
-    this.live.textContent =
-      this.atlas.name + '. ' + this.path.element.querySelector('.cv-says')?.textContent
+    this.live.textContent = this.atlas.name + '. ' + this.path.text
+    this.told = this.focused
     this.options.onFocus?.(this.focused)
     if (selected !== this.selected) this.options.onSelect?.(this.selected)
     return this
@@ -221,8 +237,8 @@ export class Mounted {
 
   /** Go back to the capability above the opened one. */
   up(): this {
-    if (!this.focused) return this
-    return this.open(this.atlas.trail.at(-2)?.id ?? null)
+    if (!this.focused) return this.view.sheet ? this.open(null) : this
+    return this.open(this.whole.with({ focus: this.focused }).trail.at(-2)?.id ?? null)
   }
 
   /** Show a capability of any level: open the part of the model where it is visible, and select it. */
@@ -230,6 +246,7 @@ export class Mounted {
     const node = this.whole.full.find(id)
     if (!node) return this
     const above = this.whole.full.path(node).slice(0, -1)
+    if (this.view.sheet) return this.select(id).open(above.at(-1)?.id ?? null)
     const places = [this.focused, null, ...above.map((n) => n.id)]
     const place = places.find((focus) => this.level(focus).find(id)) ?? above.at(-1)?.id ?? null
     this.open(place)
@@ -253,16 +270,18 @@ export class Mounted {
 
   /** Zoom in or out round the middle, or round one capability. */
   zoomBy(factor: number, id?: string): this {
-    const s = this.scene
-    if (!s) return this
-    const b = this.zoom ?? { x: 0, y: 0, width: s.width, height: s.height }
-    const p = id === undefined ? undefined : s.places.get(id)
+    if (!this.scene) return this
+    const b = this.zoom ?? this.all()
+    const p = id === undefined ? undefined : this.spot(id)
     const x = p ? p.x + p.width / 2 : b.x + b.width / 2,
       y = p ? p.y + p.height / 2 : b.y + b.height / 2
-    this.zoomAt(factor, x, y, !!p)
+    const next = this.scaled(factor, x, y, !!p)
+    if (this.view.sheet) this.glide(next, () => this.where())
+    else this.moveTo(next)
     return this
   }
   zoomReset(): this {
+    if (this.view.sheet) return this.open(null)
     this.zoom = null
     this.frame()
     return this
@@ -278,6 +297,8 @@ export class Mounted {
   }
 
   destroy() {
+    this.halt()
+    clearTimeout(this.frames.rest)
     this.controls.stop()
     this.transition?.finish()
     this.watch.disconnect()
@@ -312,7 +333,9 @@ export class Mounted {
   private settle() {
     const { full } = this.whole
     this.path.element.hidden = this.options.path === false || !(this.focused || full.total > 200)
-    this.atlas = this.level(this.focused)
+    // A sheet always has all of the model. The focus is only the part that is visible.
+    this.atlas = this.level(this.view.sheet ? null : this.focused)
+    this.stage.classList.toggle('cv-deep', !!this.view.sheet)
   }
 
   /** The visible capability for an id: itself, or the one above it that stands for it. */
@@ -322,15 +345,23 @@ export class Mounted {
 
   /** How many capabilities are inside this one, but are not visible. */
   private inside(node: Capability) {
+    if (this.view.sheet) return this.closed(node) ? node.leaves.length : 0
     return node.leaves.reduce((a, l) => a + this.atlas.below(l), 0)
+  }
+
+  /** True for a box of a sheet that has others inside, but does not show them at this zoom. */
+  private closed(node: Capability) {
+    return !!node.children.length && !node.children.some((n) => this.scene?.places.has(n.id))
   }
 
   private place() {
     if (this.path.element.hidden) return
     const node = this.selected ? this.node(this.selected) : undefined
     const count = node ? this.inside(node) : 0
+    const { sheet } = this.view
     this.path.show({
-      atlas: this.atlas,
+      atlas: sheet && this.focused ? this.whole.with({ focus: this.focused }) : this.atlas,
+      zoom: sheet && this.scene ? (this.zoom ? this.all().width / this.zoom.width / this.most() : 0) : null,
       root: this.root,
       inside: node && count ? { id: node.id, name: node.short, count } : null,
     })
@@ -360,6 +391,7 @@ export class Mounted {
 
   private render(motion?: number) {
     this.transition?.finish()
+    this.halt(true)
     this.settle()
     const { atlas, view } = this
     const theme = makeTheme(this.options.theme, this.options.fonts)
@@ -377,16 +409,8 @@ export class Mounted {
     const { width, height, minText, key } = this.measure()
     this.size = key
     if (this.stage.clientWidth) this.last = { width }
-    const scene = drawView(atlas, view, {
-      ...this.options,
-      // The level is chosen above, for the same size.
-      detail: atlas.options.level ?? 'all',
-      params: this.params,
-      width,
-      height,
-      minText,
-      uid: this.uid,
-    })
+    this.pen = { width, height, minText }
+    const scene = this.sketch()
     const mark = sceneMark(scene, { ground: false })
     const before = this.scene
     const time = motion ?? this.time(1100)
@@ -439,6 +463,66 @@ export class Mounted {
     if (this.options.controls) this.controls.show(atlas, scene.params, scene.values)
     if (!this.transition) this.show()
     this.options.onDraw?.(scene, this.state)
+  }
+
+  private sketch(): Scene {
+    const { atlas, view } = this
+    const draw = () =>
+      drawView(atlas, view, {
+        ...this.options,
+        // The level is chosen before, for the same size.
+        detail: atlas.options.level ?? 'all',
+        params: this.params,
+        ...this.pen,
+        window: (view.sheet && this.zoom) || undefined,
+        uid: this.uid,
+      })
+    const scene = draw()
+    if (!view.sheet) return scene
+    const { width, height } = scene.figure
+    const old = this.field
+    if (old.atlas === atlas && old.width === width && old.height === height) return scene
+    // The sheet is new, or has a new size. Show the same part as before, or else the opened capability.
+    this.field = { atlas, width, height }
+    const all = { x: 0, y: 0, width, height }
+    const id = this.focused
+    const to = id ? view.sheet(atlas, width, height).get(id) : all
+    const from = !old.atlas ? undefined : id ? view.sheet(old.atlas, old.width, old.height).get(id) : old
+    const b = this.zoom
+    let next: Box | null = to && id ? windowOn(to, width, height) : null
+    if (b && to && from) {
+      const at = 'x' in from ? from : { x: 0, y: 0 }
+      const middle = {
+        x: to.x + ((b.x - at.x) / from.width) * to.width,
+        y: to.y + ((b.y + b.height / 2 - at.y) / from.height) * to.height,
+      }
+      next = windowOn({ ...middle, width: (b.width / from.width) * to.width, height: 0 }, width, height, 0)
+    }
+    this.zoom = next && next.width < width * 0.999 ? next : null
+    return this.zoom || b ? draw() : scene
+  }
+
+  /** Draw a sheet again after a step of a zoom. The boxes that stay visible keep their elements. */
+  private redraw() {
+    if (!this.svgEl || !this.mark || !this.scene) return
+    this.transition?.finish()
+    this.stage.classList.remove('cv-soft')
+    this.stage.classList.toggle('cv-zoomed', !!this.zoom)
+    this.scene = this.sketch()
+    const mark = sceneMark(this.scene, { ground: false })
+    this.svgEl.querySelector('.cv-rings')?.remove()
+    patch(this.svgEl, this.mark, mark)
+    this.mark = mark
+    this.tip.classList.remove('cv-show')
+    this.show()
+    // The host hears about it when the movement stops.
+    clearTimeout(this.frames.rest)
+    this.frames.rest = window.setTimeout(() => {
+      const heard = this.told
+      this.told = this.focused
+      if (heard !== this.told) this.options.onFocus?.(this.told)
+      this.options.onDraw?.(this.scene, this.state)
+    }, 160)
   }
 
   /** The controls stand on the ground of the view, which can be dark in a light theme. */
@@ -504,6 +588,11 @@ export class Mounted {
     if (own.length) return own
     const node = this.node(id)
     if (node && node.id !== id) return this.elements(node.id)
+    if (this.view.sheet) {
+      let up = node?.parent
+      while (up && !this.scene?.places.has(up.id)) up = up.parent
+      return up ? all(up.id) : []
+    }
     for (let n = node?.parent ?? null; n; n = n.parent) {
       const up = all(n.id)
       if (up.length && node!.leaves.includes(node!)) return up
@@ -527,6 +616,23 @@ export class Mounted {
     }
     const rings = document.createElementNS(svg.namespaceURI, 'g') as SVGGElement
     rings.setAttribute('class', 'cv-rings')
+    if (this.view.sheet) {
+      // A box can be larger than the visible part.
+      const f = this.scene.figure
+      const clip = document.createElementNS(svg.namespaceURI, 'clipPath')
+      const area = document.createElementNS(svg.namespaceURI, 'rect')
+      clip.id = this.uid + '-rings'
+      for (const [k, v] of Object.entries({
+        x: f.x - 3,
+        y: f.y - 3,
+        width: f.width + 6,
+        height: f.height + 6,
+      }))
+        area.setAttribute(k, String(v))
+      clip.append(area)
+      rings.append(clip)
+      rings.setAttribute('clip-path', 'url(#' + clip.id + ')')
+    }
     const add = (id: string, color: string, width: number) => {
       const under = this.scene!.ground
       for (const el of this.elements(id)) {
@@ -577,43 +683,155 @@ export class Mounted {
     if (lit && this.options.highlightColor) for (const id of lit) add(id, this.options.highlightColor, 2.6)
     if (this.selected) add(this.selected, this.scene.dark ? '#FFFFFF' : this.scene.ink, 3)
     if (this.hovered && this.hovered !== this.selected) add(this.hovered, this.scene.ink, 1.6)
-    if (rings.childNodes.length) svg.append(rings)
+    if (rings.querySelector('[vector-effect]')) svg.append(rings)
     this.place()
   }
 
   // Zoom ----------------------------------------------------------------------------------------
 
+  /** All of the drawing, or all of the sheet. */
+  private all(): Box {
+    const { width, height } = this.view.sheet ? this.field : this.scene!
+    return { x: 0, y: 0, width, height }
+  }
+  /** The place of a capability in the units of `zoom`. */
+  private spot(id: string): Box | undefined {
+    if (!this.view.sheet) return this.scene!.places.get(id)
+    return this.view.sheet(this.atlas, this.field.width, this.field.height).get(id)
+  }
+  /** How many times larger a drawing can be. In a sheet, the smallest box can fill most of the view. */
+  private most(): number {
+    if (!this.view.sheet) return 12
+    const { width, height } = this.field
+    return this.atlas.memo(['most', this.view.id, width, height].join('|'), () => {
+      const small = this.atlas.leaves.reduce((a, l) => Math.min(a, this.spot(l.id)?.width ?? a), width)
+      return Math.max(4, width / small / 1.5)
+    })
+  }
+
   private frame() {
-    const s = this.scene
-    if (!s || !this.svgEl) return
-    const b = this.zoom ?? { x: 0, y: 0, width: s.width, height: s.height }
+    if (!this.scene || !this.svgEl) return
+    const { width, height } = this.scene
+    const b = (!this.view.sheet && this.zoom) || { x: 0, y: 0, width, height }
     this.svgEl.setAttribute('viewBox', [b.x, b.y, b.width, b.height].map((v) => +v.toFixed(2)).join(' '))
     this.stage.classList.toggle('cv-zoomed', !!this.zoom)
   }
-  private zoomAt(factor: number, x: number, y: number, center = false) {
-    const s = this.scene!
-    const b = this.zoom ?? { x: 0, y: 0, width: s.width, height: s.height }
-    const width = clamp(b.width / factor, s.width / 12, s.width)
+  /** The visible part after a zoom that keeps one point in its place, or puts it in the middle. */
+  private scaled(factor: number, x: number, y: number, center = false): Box {
+    const all = this.all()
+    const b = this.zoom ?? all
+    const width = clamp(b.width / factor, all.width / this.most(), all.width)
     const k = width / b.width
     const height = b.height * k
-    this.moveTo({
+    const next = {
       x: center ? x - width / 2 : x - (x - b.x) * k,
       y: center ? y - height / 2 : y - (y - b.y) * k,
       width,
       height,
-    })
+    }
+    return inside(next, all.width, all.height)
   }
   private moveTo(b: Box) {
-    const s = this.scene!
-    this.zoom =
-      b.width >= s.width * 0.999
-        ? null
-        : { ...b, x: clamp(b.x, 0, s.width - b.width), y: clamp(b.y, 0, s.height - b.height) }
-    this.frame()
+    const all = this.all()
+    this.zoom = b.width >= all.width * 0.999 ? null : inside(b, all.width, all.height)
+    if (!this.view.sheet) return this.frame()
+    this.halt()
+    this.frames.draw = requestAnimationFrame(() => {
+      this.focused = this.where()
+      this.redraw()
+    })
   }
+
+  /** The capability that fills most of the visible part of a sheet. */
+  private where(): string | null {
+    const b = this.zoom
+    if (!b) return null
+    const x = b.x + b.width / 2,
+      y = b.y + b.height / 2
+    let id: string | null = null
+    for (let nodes = this.atlas.domains; ; ) {
+      const n = nodes.find((q) => {
+        const p = this.spot(q.id)!
+        return x >= p.x && x <= p.x + p.width && y >= p.y && y <= p.y + p.height
+      })
+      if (!n?.children.length) return id
+      const p = this.spot(n.id)!
+      const wide = Math.min(p.x + p.width, b.x + b.width) - Math.max(p.x, b.x),
+        high = Math.min(p.y + p.height, b.y + b.height) - Math.max(p.y, b.y)
+      if (wide * high < b.width * b.height * 0.5) return id
+      id = n.id
+      nodes = n.children
+    }
+  }
+
+  /** Move over a sheet to one capability, or to all of it. */
+  private fly(id: string | null): this {
+    const all = this.all()
+    const place = id === null ? undefined : this.spot(id)
+    // On the way up, the selection shows where the reader comes from.
+    const from = this.focused ? this.whole.full.find(this.focused) : undefined
+    const above = from ? this.whole.full.path(from).slice(0, -1) : []
+    if (from && (id === null || above.some((n) => n.id === id)) && !this.under(this.selected, from)) {
+      this.selected = from.id
+      this.options.onSelect?.(from.id)
+    }
+    return this.glide(place ? windowOn(place, all.width, all.height) : all, () => (place ? id : null))
+  }
+  private under(id: string | null, node: Capability) {
+    const own = id === null ? undefined : this.whole.full.find(id)
+    return !!own && this.whole.full.path(own).some((n) => n.id === node.id)
+  }
+
+  /** Goes to the end of a movement over a sheet. */
+  private land: (() => void) | null = null
+  /** Stop a movement over a sheet: at its end, or where it is. */
+  private halt(end = false) {
+    cancelAnimationFrame(this.frames.draw)
+    cancelAnimationFrame(this.frames.fly)
+    if (end) this.land?.()
+    this.land = null
+  }
+  /** The movement to another part of a sheet. */
+  private glide(to: Box, end: () => string | null): this {
+    const all = this.all()
+    const way = flight(this.zoom ?? all, to)
+    const time = way.length < 0.01 ? 0 : this.time(clamp(way.length * 450, 350, 1600))
+    const show = (b: Box) => (this.zoom = b.width >= all.width * 0.999 ? null : b)
+    let begin = 0
+    this.halt()
+    this.land = () => {
+      show(to)
+      this.focused = end()
+      this.land = null
+    }
+    const step = (now: number) => {
+      begin ||= now
+      const t = time > 0 ? clamp((now - begin) / time, 0, 1) : 1
+      if (t < 1) {
+        show(inside(way.at(t * t * (3 - 2 * t)), all.width, all.height))
+        this.focused = this.where()
+      } else this.land?.()
+      this.redraw()
+      if (t < 1) this.frames.fly = requestAnimationFrame(step)
+      else {
+        const name = this.focused ? this.whole.full.find(this.focused)?.name : this.whole.name
+        this.live.textContent = name + '. ' + this.path.text
+      }
+    }
+    if (time > 0) this.frames.fly = requestAnimationFrame(step)
+    else step(1)
+    return this
+  }
+
+  /** A place of the pointer in the units of `zoom`. */
   private point(e: { clientX: number; clientY: number }) {
     const m = this.svgEl!.getScreenCTM()!.inverse()
-    return new DOMPoint(e.clientX, e.clientY).matrixTransform(m)
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m)
+    if (!this.view.sheet) return { x: p.x, y: p.y }
+    const f = this.scene!.figure,
+      b = this.zoom ?? this.all()
+    const k = b.width / f.width
+    return { x: b.x + (p.x - f.x) * k, y: b.y + (p.y - f.y) * k }
   }
 
   // Pointer and keys ----------------------------------------------------------------------------
@@ -636,21 +854,23 @@ export class Mounted {
     on('pointermove', (e) => {
       if (!active()) return
       const last = pointers.get(e.pointerId)
-      if (last && this.zoom) {
+      if (last && (this.zoom || (this.view.sheet && pointers.size === 2))) {
         const dx = e.clientX - last.x,
           dy = e.clientY - last.y
         if (moved || Math.hypot(dx, dy) > 4) {
           moved = true
           stage.classList.add('cv-drag')
-          const k = this.zoom.width / stage.clientWidth
+          const from = this.point({ clientX: last.x, clientY: last.y }),
+            to = this.point(e)
           pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
           if (pointers.size === 2) {
             const [a, b] = [...pointers.values()]
             const now = Math.hypot(a.x - b.x, a.y - b.y)
             const mid = this.point({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 })
-            if (spread) this.zoomAt(now / spread, mid.x, mid.y)
+            if (spread) this.moveTo(this.scaled(now / spread, mid.x, mid.y))
             spread = now
-          } else this.moveTo({ ...this.zoom, x: this.zoom.x - dx * k, y: this.zoom.y - dy * k })
+          } else if (this.zoom)
+            this.moveTo({ ...this.zoom, x: this.zoom.x + from.x - to.x, y: this.zoom.y + from.y - to.y })
           this.hover(null)
           return
         }
@@ -690,6 +910,7 @@ export class Mounted {
     })
     const opens = (id: string | null) => {
       const node = id ? this.node(id) : undefined
+      if (this.view.sheet) return !!node?.children.length && node.id !== this.focused
       return !!node && this.inside(node) > 0
     }
     const zooms = () => active() && this.options.zoom !== false
@@ -699,16 +920,23 @@ export class Mounted {
         return
       }
       if (!zooms()) return
+      if (this.view.sheet) {
+        const above = first ? this.node(first)?.parent : null
+        if (above && above.id !== this.focused) this.open(above.id)
+        return
+      }
       const p = this.point(e)
-      this.zoomAt(this.zoom ? 1e-3 : 2.4, p.x, p.y)
+      this.moveTo(this.scaled(this.zoom ? 1e-3 : 2.4, p.x, p.y))
     })
     on(
       'wheel',
       (e) => {
-        if (!zooms() || !(e.ctrlKey || e.metaKey)) return
+        const plain = !(e.ctrlKey || e.metaKey)
+        if (!zooms() || (plain && this.options.zoom !== 'wheel')) return
         e.preventDefault()
         const p = this.point(e)
-        this.zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.006)), p.x, p.y)
+        const step = e.deltaMode ? 0.05 : plain ? 0.0022 : 0.006
+        this.moveTo(this.scaled(Math.exp(-e.deltaY * step), p.x, p.y))
       },
       { passive: false },
     )
@@ -744,9 +972,11 @@ export class Mounted {
   /** The nearest capability in one direction. */
   private next(from: string | null, [dx, dy]: [number, number]): string | null {
     const s = this.scene!
-    const leaves = [...s.places].filter(([id]) =>
-      this.atlas.find(id)?.leaves.includes(this.atlas.find(id)!),
-    )
+    const leaves = [...s.places].filter(([id]) => {
+      const node = this.atlas.find(id)
+      // A closed box of a sheet counts as one capability.
+      return !!node && (node.leaves.includes(node) || (!!this.view.sheet && this.closed(node)))
+    })
     const places = leaves.length ? leaves : [...s.places]
     const start = from ? s.places.get(from) : undefined
     const mid = (b: Box) => [b.x + b.width / 2, b.y + b.height / 2]
