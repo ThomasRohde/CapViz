@@ -861,6 +861,7 @@ function lie(c: Context, tree: Tree, l: Node): Lying {
 /** Find a place for each leaf and its name, the most expensive one first, as near to the trunk as possible. */
 function settle(c: Context, items: readonly Lying[], top: number, label: number, busy: readonly Box[]) {
   const taken = [...busy]
+  const coarse = items.length > 60 ? 2 : 1
   const cx = c.width / 2,
     cy = top + (c.height - top) * 0.52
   return items.map((q) => {
@@ -869,8 +870,8 @@ function settle(c: Context, items: readonly Lying[], top: number, label: number,
         h = q.box.height + (text ? label * 1.15 : 0) + 5
       let best: Box | undefined
       let near = Infinity
-      for (let y = top; y + h <= c.height; y += 5)
-        for (let x = 4; x + w <= c.width - 4; x += 8) {
+      for (let y = top; y + h <= c.height; y += 5 * coarse)
+        for (let x = 4; x + w <= c.width - 4; x += 8 * coarse) {
           const far = Math.hypot((x + w / 2 - cx) / 2.8, y + h / 2 - cy)
           if (far >= near) continue
           const box = { x, y, width: w, height: h }
@@ -904,7 +905,7 @@ function heap(
     .sort((a, b) => (size.of(b) ?? 0) - (size.of(a) ?? 0))
     .map((l) => lie(c, tree, l))
   // Large names when all of them have room, and else smaller ones.
-  let label = 12.5
+  let label = items.length > 60 ? 11 : 12.5
   let spots = settle(c, items, soil + 34, label, [trunk, ...signs])
   for (const s of [11, 10]) {
     if (spots.every((q) => q.named)) break
