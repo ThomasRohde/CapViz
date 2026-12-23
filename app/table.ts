@@ -25,37 +25,89 @@ export class Table {
     // While the user types, the cells stay. Only the values around them change.
     if (this.atlas !== atlas && !get('table').contains(document.activeElement)) this.build(atlas)
     this.atlas = atlas
-    for (const tr of get('table').querySelectorAll<HTMLElement>('tr[data-id]')) {
-      const on = tr.dataset.id === selected
+    this.selected = selected
+    if (selected) this.fill.get(selected)?.()
+    this.light(get('table'))
+  }
+
+  private selected: string | null = null
+  /** Makes the rows of the group of a capability. */
+  private readonly fill = new Map<string, () => void>()
+
+  private light(box: HTMLElement) {
+    for (const tr of box.querySelectorAll<HTMLElement>('tr[data-id]')) {
+      const on = tr.dataset.id === this.selected
       if (on && !tr.classList.contains('on') && !tr.contains(document.activeElement))
         tr.scrollIntoView({ block: 'center' })
       tr.classList.toggle('on', on)
     }
   }
 
+  private watch: IntersectionObserver | null = null
+
   private build(atlas: Atlas) {
+    this.watch?.disconnect()
     const columns = [...atlas.measures.values()].filter((m) => m.type === 'number' || m.type === 'category')
-    const rows: HTMLElement[] = []
-    for (const d of atlas.domains) {
-      rows.push(
-        el('tr', { class: 'domain' }, el('th', { colspan: columns.length + 1, scope: 'rowgroup' }, d.name)),
+    const table = get('table')
+    // A model can have thousands of rows. Each group gets its rows when it comes near.
+    const wait = new Map<Element, () => void>()
+    const near = new IntersectionObserver(
+      (list) => {
+        for (const { target, isIntersecting } of list)
+          if (isIntersecting) {
+            near.unobserve(target)
+            wait.get(target)?.()
+          }
+      },
+      { root: table, rootMargin: '1200px 0px' },
+    )
+    this.watch = near
+    this.fill.clear()
+    const row = (l: CapabilityNode, above: CapabilityNode) => {
+      const between = atlas.path(l).slice(atlas.path(above).length, -1)
+      return el(
+        'tr',
+        { 'data-id': l.id },
+        el(
+          'th',
+          { scope: 'row' },
+          el('button', { type: 'button', class: 'link', onclick: () => this.select(l.id) }, l.name),
+          between.length > 0 && el('small', {}, between.map((p) => p.short).join(' / ')),
+        ),
+        ...columns.map((m) => el('td', {}, this.cell(atlas, m, l))),
       )
-      for (const l of d.leaves)
-        rows.push(
-          el(
-            'tr',
-            { 'data-id': l.id },
-            el(
-              'th',
-              { scope: 'row' },
-              el('button', { type: 'button', class: 'link', onclick: () => this.select(l.id) }, l.name),
-            ),
-            ...columns.map((m) => el('td', {}, this.cell(atlas, m, l))),
-          ),
-        )
     }
-    get('table').scrollTop = 0
-    get('table').replaceChildren(
+    const large = atlas.leaves.length > 200
+    const groups = atlas.domains.flatMap((d) =>
+      large && d.children.length ? d.children.map((g) => [d, g] as const) : [[d, d] as const],
+    )
+    const bodies = groups.map(([d, g]) => {
+      const head = el(
+        'tr',
+        { class: 'domain' },
+        el(
+          'th',
+          { colspan: columns.length + 1, scope: 'rowgroup' },
+          d === g ? d.name : d.name + ' / ' + g.name,
+        ),
+      )
+      const body = el('tbody', {}, head)
+      const fill = () => {
+        if (!wait.delete(body)) return
+        near.unobserve(body)
+        body.replaceChildren(head, ...g.leaves.map((l) => row(l, g)))
+        this.light(body)
+      }
+      wait.set(body, fill)
+      for (const l of g.leaves) this.fill.set(l.id, fill)
+      if (large) {
+        body.append(el('tr', { style: 'height:' + g.leaves.length * 31 + 'px' }))
+        near.observe(body)
+      } else fill()
+      return body
+    })
+    table.scrollTop = 0
+    table.replaceChildren(
       columns.length
         ? el(
             'table',
@@ -72,7 +124,7 @@ export class Table {
                 ),
               ),
             ),
-            el('tbody', {}, ...rows),
+            ...bodies,
           )
         : el(
             'p',

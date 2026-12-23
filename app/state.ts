@@ -1,5 +1,5 @@
-import { createAtlas, viewOf, views } from 'capviz'
-import type { Atlas, AtlasInput, Encoding, ModelInput, View } from 'capviz'
+import { viewOf, views } from 'capviz'
+import type { Encoding, ModelInput, View } from 'capviz'
 
 export interface Sample {
   id: string
@@ -15,6 +15,11 @@ export const samples: Sample[] = [
   { id: 'electricity-grid', name: 'Electricity grid', file: '../models/electricity-grid.json' },
   { id: 'city-hospital', name: 'City hospital', file: '../models/city-hospital.json' },
   { id: 'university', name: 'University', file: '../models/university.json' },
+  {
+    id: 'universal-bank',
+    name: 'Universal bank, 3,000 capabilities',
+    file: '../models/universal-bank.json',
+  },
   { id: 'small-city', name: 'Small city, names only', file: '../models/small-city.json' },
 ]
 
@@ -24,7 +29,9 @@ export interface State {
   view: string
   second: string | null
   select: string | null
+  /** The opened capability. */
   focus: string | null
+  /** The number of levels, or null for the best number for the view and its size. */
   level: number | null
   dark: boolean
   params: Record<string, string | number>
@@ -113,14 +120,5 @@ export async function loadModel(id: string): Promise<ModelInput> {
   return model
 }
 export const keepModel = (id: string, model: ModelInput) => loaded.set(id, model)
-
-export function atlasOf(model: AtlasInput, s: Pick<State, 'focus' | 'level'>): Atlas {
-  const full = createAtlas(model)
-  const options = {
-    ...(s.focus && full.find(s.focus)?.children.length ? { focus: s.focus } : {}),
-    ...(s.level ? { level: s.level } : {}),
-  }
-  return Object.keys(options).length ? full.with(options) : full
-}
 
 export const encodingOf = (s: State, view: View): Encoding | undefined => s.encode[view.id]

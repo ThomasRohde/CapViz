@@ -12,6 +12,7 @@ export const spread = defineView({
   family: 'quality',
   guide:
     'A heat map shows one mean for each group. This view shows each capability as a dot. The short vertical line is the mean. A bold name shows a group where the mean hides a wide spread.',
+  limit: 600,
   channels: [
     {
       key: 'value',

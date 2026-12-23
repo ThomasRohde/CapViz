@@ -35,22 +35,36 @@ export function compare(before: Atlas, after: Atlas): Difference[] {
   return out
 }
 
+/** How many changes there are below each visible capability, at levels that are not visible. */
+export function changesBelow(before: Atlas, after: Atlas): Map<string, number> {
+  const out = new Map<string, number>()
+  if (!after.leaves.some((l) => after.below(l))) return out
+  const seen = new Set([...after.nodes, ...before.nodes].map((n) => n.id))
+  const all = after.full.memo('changes', () => compare(before.full, after.full))
+  for (const id of new Set(all.map((c) => c.id))) {
+    if (seen.has(id)) continue
+    // A capability that is gone has its place in the earlier version only.
+    let node = after.visible(id)
+    for (let o = before.full.find(id); o && !node; o = o.parent ?? undefined) node = after.visible(o.id)
+    if (node && !node.children.length) out.set(node.id, (out.get(node.id) ?? 0) + 1)
+  }
+  return out
+}
+
 /** The id of the empty place that a capability leaves when it moves. */
 export const ghost = (id: string) => id + '~before'
 
 /** One tree with both versions: removed and moved capabilities stay at their old place. */
 export function union(before: Atlas, after: Atlas): CapabilityInput[] {
   const now = new Map(after.nodes.map((n) => [n.id, n]))
-  const used = new Set<string>()
   const copy = (n: Node): CapabilityInput => ({ id: n.id, name: n.name, short: n.short })
   const lost = (o: Node): CapabilityInput | undefined => {
     const n = now.get(o.id)
     if (n && parentOf(n) === parentOf(o)) return undefined
-    const children = o.children
-      .map((c) => (now.has(c.id) ? undefined : lost(c)))
-      .filter((c) => c !== undefined)
-    // A whole group that moved keeps its place without its children.
-    if (!n) used.add(o.id)
+    // A group that moved keeps its place without its children. Those that are gone stay in the group.
+    const children = n
+      ? []
+      : o.children.map((c) => (now.has(c.id) ? undefined : lost(c))).filter((c) => c !== undefined)
     return { ...copy(o), id: n ? ghost(o.id) : o.id, ...(children.length ? { children } : {}) }
   }
   const old = new Map(before.nodes.map((n) => [n.id, n]))

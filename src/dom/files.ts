@@ -7,12 +7,20 @@ import type { Scene } from '../scene/frame.js'
  */
 export async function embedFonts(url: string | URL): Promise<string> {
   const base = new URL(url, document.baseURI)
-  const read = async (u: URL) => {
-    const r = await fetch(u)
-    if (!r.ok) throw new Error('Could not read ' + u.href + ' (' + r.status + ')')
-    return r
-  }
-  let css = await (await read(base)).text()
+  const css = await (await read(base)).text()
+  // A server can answer with a page when it does not have the file.
+  if (/^\s*</.test(css)) throw new Error(base.href + ' is a page, not a style sheet')
+  return withFiles(css, base)
+}
+
+async function read(u: URL) {
+  const r = await fetch(u)
+  if (!r.ok) throw new Error('Could not read ' + u.href + ' (' + r.status + ')')
+  return r
+}
+
+/** Put the font files of a style sheet inside it. */
+async function withFiles(css: string, base: URL) {
   const files = [
     ...new Set([...css.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/g)].map((m) => m[1])),
   ].filter((f) => !f.startsWith('data:'))
@@ -26,17 +34,45 @@ export async function embedFonts(url: string | URL): Promise<string> {
   return css
 }
 
+const own = new Map<string, Promise<string>>()
+/**
+ * The fonts of a drawing, from the style sheets of the page. A picture that a browser makes from an SVG file
+ * cannot use the fonts of the page, so they must be inside the file.
+ */
+function pageFonts(svg: string): Promise<string> {
+  const faces = [...document.styleSheets].flatMap((sheet) => {
+    try {
+      return [...sheet.cssRules]
+        .filter((r): r is CSSFontFaceRule => r instanceof CSSFontFaceRule)
+        .filter((r) => svg.includes(r.style.getPropertyValue('font-family').replace(/["']/g, '').trim()))
+        .map((r) => ({ css: r.cssText, base: sheet.href ?? document.baseURI }))
+    } catch {
+      // The browser does not show the rules of a style sheet from another site.
+      return []
+    }
+  })
+  const key = JSON.stringify(faces)
+  const old = own.get(key)
+  if (old) return old
+  const made = Promise.all(faces.map((f) => withFiles(f.css, new URL(f.base)).catch(() => ''))).then(
+    (all) => all.join('\n'),
+  )
+  own.set(key, made)
+  return made
+}
 export interface PngOptions {
   /** Pixels for each unit of the drawing. The default is 2. */
   scale?: number
   ground?: boolean
+  /** Style rules for the picture. Without them, the picture gets the fonts of the page that it uses. */
   css?: string
 }
 
 /** Make a PNG file from a drawing. The work is in the browser, so no data leaves it. */
 export async function toPng(scene: Scene, options: PngOptions = {}): Promise<Blob> {
   const scale = options.scale ?? 2
-  const url = URL.createObjectURL(new Blob([toSvg(scene, options)], { type: 'image/svg+xml' }))
+  const css = options.css ?? (await pageFonts(toSvg(scene)))
+  const url = URL.createObjectURL(new Blob([toSvg(scene, { ...options, css })], { type: 'image/svg+xml' }))
   try {
     const image = new Image()
     image.src = url

@@ -18,6 +18,8 @@ export const garden = defineView({
   guide:
     'Each flower is a group. Each petal is one aspect. A long petal is strong. The white petal is the weakest aspect. A high stem shows a high mean.',
   ground: (t) => (t.dark ? '#0F211B' : '#DDEBDD'),
+  limit: 48,
+  counts: 'groups',
   channels: [
     {
       key: 'aspects',

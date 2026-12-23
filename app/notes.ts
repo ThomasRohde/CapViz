@@ -6,7 +6,7 @@ export interface NotesActions {
   select(id: string | null): void
   highlight(ids: string[] | null): void
   go(view: string, select: string): void
-  focus(id: string): void
+  open(id: string): void
   ready(view: string): boolean
 }
 
@@ -17,11 +17,12 @@ export class Notes {
   private pinned = -1
   constructor(private readonly act: NotesActions) {}
 
-  show(atlas: Atlas, scene: Scene | null, selected: string | null) {
+  /** `atlas` is all of the model, and `shown` is the part and the level that the view shows. */
+  show(atlas: Atlas, shown: Atlas, scene: Scene | null, selected: string | null) {
     const node = selected ? atlas.find(selected) : undefined
     this.pinned = -1
     get('notes').replaceChildren(
-      ...(node ? [this.capability(atlas, node)] : []),
+      ...(node ? [this.capability(atlas, shown, node)] : []),
       ...(scene ? [this.findings(scene.findings), this.guide(scene)] : []),
     )
     void wire(get('notes'))
@@ -68,9 +69,12 @@ export class Notes {
     )
   }
 
-  private capability(atlas: Atlas, node: CapabilityNode) {
+  private capability(atlas: Atlas, shown: Atlas, node: CapabilityNode) {
     const { act } = this
     const leaf = node.leaves.includes(node)
+    // In the view, a capability can stand for all that is inside it.
+    const visible = shown.find(node.id)
+    const end = leaf || !!visible?.leaves.includes(visible)
     const link = (n: CapabilityNode, extra = '') =>
       el(
         'li',
@@ -107,7 +111,12 @@ export class Notes {
         ),
       ]
     })
-    const own = new Set(node.leaves)
+    const own = new Set<CapabilityNode>()
+    const add = (n: CapabilityNode) => {
+      own.add(n)
+      n.children.forEach(add)
+    }
+    add(node)
     const hours = (d: number | undefined) =>
       d === undefined
         ? ''
@@ -181,15 +190,18 @@ export class Notes {
         'div',
         { class: 'jumps' },
         node.children.length > 0 &&
-          el('button', { type: 'button', onclick: () => act.focus(node.id) }, 'Show only this'),
-        leaf &&
+          el('button', { type: 'button', onclick: () => act.open(node.id) }, 'Open'),
+        end &&
           act.ready('compass') &&
           el('button', { type: 'button', onclick: () => act.go('compass', node.id) }, 'See its neighbours'),
-        leaf &&
-          act.ready('shockwave') &&
+        end &&
+          (act.ready('outage') || act.ready('shockwave')) &&
           el(
             'button',
-            { type: 'button', onclick: () => act.go('shockwave', node.id) },
+            {
+              type: 'button',
+              onclick: () => act.go(act.ready('outage') ? 'outage' : 'shockwave', node.id),
+            },
             'What if it stops?',
           ),
       ),

@@ -26,6 +26,8 @@ export const compass = defineView({
   aspect: 1.75,
   ground: (t) => groundOf(t, '#F2F5F6'),
   follows: 'capability',
+  // It shows one capability and what it touches, so the size of the model makes no difference.
+  limit: Infinity,
   channels: [
     {
       key: 'links',
@@ -262,7 +264,7 @@ export const compass = defineView({
             }),
       )
     }
-    const hue = night ? c.color(me) : c.shade(c.color(me), 0.3)
+    const hue = c.plate(night ? c.color(me) : c.shade(c.color(me), 0.3))
     const ink = c.on(hue)
     const name = c.text.place(me.name, {
       width: half * 2 - 28,

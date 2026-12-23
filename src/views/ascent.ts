@@ -1,0 +1,568 @@
+import type { Node } from '../model/types.js'
+import { g, line, n, path, rect } from '../scene/node.js'
+import type { Mark } from '../scene/node.js'
+import { mix } from '../scene/color.js'
+import { draw, rounded, sum } from '../scene/geometry.js'
+import type { Box, Point } from '../scene/geometry.js'
+import type { Fitted } from '../scene/text.js'
+import { nice } from '../model/atlas.js'
+import { alive } from './alive.js'
+import { climb, ropeWay, routeWay, waitText } from './ascent-climb.js'
+import type { Climb, Tent } from './ascent-climb.js'
+import { firs, mountain, shelf, snowOf } from './ascent-mountain.js'
+import type { Snow } from './ascent-mountain.js'
+import { plan } from './ascent-plan.js'
+import type { Plan } from './ascent-plan.js'
+import { halo, panel } from './parts.js'
+import { count, defineView, list } from './view.js'
+import type { Context, Data } from './view.js'
+
+/** The distance to the target. A capability at its target, or without a value, has none. */
+const gapOf = (data: Data) => {
+  const now = data.measure('maturity'),
+    goal = data.measure('target')
+  return (l: Node) => {
+    const a = now.of(l),
+      b = goal.of(l)
+    return a === undefined || b === undefined ? 0 : Math.max(0, b - a)
+  }
+}
+
+/** The camps for all capabilities with a gap of `least` or more. */
+function planFor(data: Data, least: number): Plan {
+  const { atlas } = data
+  const ids = ['maturity', 'target', 'importance'].map((k) => data.maybe(k)?.id)
+  return atlas.memo(['ascent', ...ids, least].join('|'), () => {
+    const gap = gapOf(data)
+    const importance = data.maybe('importance')
+    const nodes = atlas.leaves.filter((l) => gap(l) > 0 && gap(l) >= least - 1e-9)
+    return plan(nodes, data.links, (l) => gap(l) * (0.25 + (importance?.part(l) ?? 0.5)))
+  })
+}
+
+/** The capabilities on the mountain when the picture opens, and the top of their longest chain. */
+function startOf(data: Data) {
+  const step = stepOf(data)
+  // Small gaps make long chains. The start is the smallest gap that gives a clear picture.
+  const tries = [1, 2, 3, 4].map((k) => k * step)
+  const most = Math.max(...data.atlas.leaves.map(gapOf(data)))
+  const max = Math.max(step, Math.floor(most / step + 1e-9) * step)
+  const least = Math.min(
+    max,
+    tries.find((t) => planFor(data, t).camps.length <= 9) ?? tries[tries.length - 1],
+  )
+  return { step, max, least, top: planFor(data, least).route.at(-1) ?? data.atlas.leaves[0] }
+}
+
+/** The steps for the smallest gap: 0.5 on a scale from 1 to 5, and 5 on a scale to 100. */
+const stepOf = (data: Data) => {
+  const m = data.measure('maturity')
+  return nice((m.high - m.low) / 10)
+}
+
+export const ascent = defineView({
+  id: 'ascent',
+  title: 'Ascent',
+  question: 'What must we improve first?',
+  family: 'change',
+  limit: 130,
+  guide:
+    'Each tent is a capability below its target. It waits for its suppliers, so it stands above them. Start at the lowest camp. The red route is the longest chain. Select a tent to see its own.',
+  aspect: 1.6,
+  follows: 'capability',
+  ground: (t) => (t.dark ? '#0F1D27' : t.name === 'print' ? '#FFFFFF' : '#E8F0F4'),
+  channels: [
+    {
+      key: 'maturity',
+      label: 'Maturity',
+      kind: 'measure',
+      roles: ['maturity'],
+      hint: 'Add how good each capability is now, for example from 1 to 5.',
+    },
+    {
+      key: 'target',
+      label: 'Target',
+      kind: 'measure',
+      roles: ['target'],
+      hint: 'Add how good each capability must be, on the same scale as the maturity.',
+    },
+    {
+      key: 'links',
+      label: 'Links',
+      kind: 'links',
+      hint: 'Add links from each capability to the ones that need it.',
+    },
+    {
+      key: 'importance',
+      label: 'Size of a tent',
+      kind: 'measure',
+      roles: ['importance'],
+      optional: true,
+      hint: 'Add how important each capability is.',
+    },
+  ],
+  params: (data) => {
+    const { step, max, least, top } = startOf(data)
+    return [
+      {
+        key: 'gap',
+        label: 'Smallest gap that counts',
+        type: 'range',
+        min: step,
+        max,
+        step,
+        default: least,
+      },
+      { key: 'capability', label: 'Route through', type: 'capability', default: top.id },
+    ]
+  },
+  draw(c) {
+    const t = snowOf(c)
+    const least = c.range('gap')
+    const p = planFor(c, least)
+    // The top of the longest chain is the normal choice. Then the picture shows the full mountain.
+    const normal = startOf(c).top
+    const wish = c.atlas.find(String(c.param('capability')))?.leaves[0]
+    const other = wish && wish !== normal && wish !== p.route.at(-1) ? wish : undefined
+    const chosen = other && p.team.has(other) ? other : undefined
+    const route = chosen ? p.through(chosen) : p.route
+    const near = chosen && new Set([chosen, ...p.before.get(chosen)!, ...p.after.get(chosen)!])
+    const importance = c.maybe('importance')
+    const side = c.width > 900 ? 62 : 50
+    const ids = ['maturity', 'target', 'importance'].map((k) => c.maybe(k)?.id)
+    const q = c.keep([...ids, least, chosen?.id].join('|'), () =>
+      climb(c, p, (l) => importance?.part(l) ?? 0.5, side, new Set(route)),
+    )
+    const { peak, marks, left, right } = mountain(c, q, t, side)
+    c.add(marks.slice(0, 3))
+    // The height is the number of the camp.
+    const heights = p.camps.map((_, k) => {
+      const rows = q.rows.filter((r) => r[0]?.camp === k + 1)
+      return { k, y: sum(rows.map((r) => r[0].y)) / rows.length - 8 }
+    })
+    c.add(
+      heights.slice(1).map(({ y }) =>
+        line(side - 6, y, left(y) + 6, y, {
+          stroke: t.rope,
+          'stroke-width': 1,
+          'stroke-dasharray': '1 6',
+          'stroke-linecap': 'round',
+          'stroke-opacity': 0.6,
+        }),
+      ),
+      marks.slice(3),
+      firs(c, q.base, side, t),
+      floor(c.width, c.height, q, t),
+      heights.map(({ k, y }) =>
+        c.label(0, y + 4, 'Camp ' + (k + 1), 13.5, { 'font-weight': 700, ...halo(c.ground, 3) }),
+      ),
+    )
+    const onRoute = new Set(route)
+    const steps = route.slice(1).map((to, i) => [q.tents.get(route[i])!, q.tents.get(to)!] as const)
+    const isRoute = (a: Node, b: Node) => onRoute.has(a) && route.indexOf(b) === route.indexOf(a) + 1
+    const isNear = (l: Node) => !near || near.has(l)
+    const ropes = (own: boolean) =>
+      path(
+        p.ropes
+          .filter((r) => !isRoute(r.from, r.to) && (isNear(r.from) && isNear(r.to)) === own)
+          .map((r) => draw(ropeWay(q.tents.get(r.from)!, q.tents.get(r.to)!), false))
+          .join(''),
+        {
+          fill: 'none',
+          stroke: t.rope,
+          'stroke-width': 1.5,
+          'stroke-opacity': own ? 0.6 : 0.16,
+          'stroke-linejoin': 'round',
+        },
+      )
+    c.add(near && ropes(false), ropes(true))
+    c.add(q.ledges.filter((l) => l.row > 0).flatMap((l) => shelf(l, q.deep[l.row], t)))
+    c.add(loops(c, p, q))
+    // The route goes on from the last tent to the flag on the peak.
+    const last = q.tents.get(route[route.length - 1])
+    const way = steps.map(([a, b]) => rounded(routeWay(q, a, b), 9))
+    // Only a chain that ends in the highest camp reaches the peak.
+    if (last && steps.length && last.camp === p.camps.length)
+      way.push(
+        rounded(
+          [
+            [last.x, last.y - last.height],
+            [peak[0], peak[1] + 2],
+          ],
+          4,
+        ),
+      )
+    c.add(
+      path(way.join(''), {
+        fill: 'none',
+        stroke: t.casing,
+        'stroke-width': 7.5,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+      }),
+      path(way.join(''), {
+        fill: 'none',
+        stroke: t.route,
+        'stroke-width': 4,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+      }),
+      flag(peak, t, Math.min(1, c.height / 760), chosen && normal),
+    )
+    // The start of the route and the chosen capability have a coloured name.
+    const badge = (x: Tent) =>
+      x.node === route[0] && steps.length ? t.route : x.node === chosen ? c.ink : undefined
+    c.add(
+      [...q.tents.values()].map((x) =>
+        c.cap(
+          x.node,
+          { x: x.x - x.width / 2, y: x.y - x.height, width: x.width, height: x.height },
+          { opacity: isNear(x.node) ? null : 0.32 },
+          x.drop > 0 &&
+            line(x.x, x.y, x.x, x.y + x.drop + 2, {
+              stroke: t.rope,
+              'stroke-width': 1,
+              'stroke-opacity': 0.5,
+            }),
+          tent(x, c.color(x.node), t),
+          x.name && badge(x) && plate(x, x.name, badge(x)!),
+          x.name &&
+            c.lines(x.x, x.y + x.drop + 4 + x.name.size * 0.92, x.name.lines, x.name.size, x.name.leading, {
+              'text-anchor': 'middle',
+              'font-weight': onRoute.has(x.node) ? 700 : 600,
+              fill: badge(x) ? c.on(badge(x)!) : null,
+            }),
+          x.name &&
+            x.wait &&
+            c.label(
+              x.x,
+              x.y + x.drop + x.name.size * 0.92 + x.name.leading * x.name.lines.length + (badge(x) ? 7 : 4),
+              x.wait,
+              x.name.size,
+              {
+                'text-anchor': 'middle',
+                'font-weight': 600,
+                fill: c.theme.dark ? mix(c.quiet, c.ink, 0.4) : c.quiet,
+              },
+            ),
+        ),
+      ),
+    )
+    if (!p.camps.length)
+      c.add(
+        c.label(c.width / 2, q.base + 26, 'No capability has a gap to its target', 15, {
+          'text-anchor': 'middle',
+          'font-weight': 700,
+        }),
+      )
+    else c.add(story(c, p, least, heights[heights.length - 1].y - 14, other))
+    c.add(first(c, p, chosen, right))
+    c.domainLegend()
+    if (importance)
+      c.legends.push({
+        type: 'art',
+        label: 'More important',
+        width: 46,
+        height: 24,
+        marks: [14, 24].map((w, i) =>
+          g(
+            {},
+            tent({ x: i ? 30 : 8, y: 20, width: w, height: w * 0.72 }, mix(c.quiet, c.ground, 0.25), t),
+          ),
+        ),
+      })
+    c.legends.push({
+      type: 'items',
+      items: [
+        ...(steps.length
+          ? [
+              {
+                label: 'Longest chain' + (chosen ? ' through ' + chosen.short : ''),
+                color: t.route,
+                shape: 'line' as const,
+              },
+            ]
+          : []),
+        ...(p.camps.flat().some((x) => x.members.length > 1)
+          ? [{ label: 'Tied together: they need each other', color: c.theme.alert, shape: 'dash' as const }]
+          : []),
+      ],
+    })
+    for (const [node, team] of p.team) {
+      c.note(node, 'Camp', String(team.camp))
+      c.note(node, 'Waits for', count(p.before.get(node)!.size, 'other'))
+      c.note(node, 'Wait for it', count(p.after.get(node)!.size, 'other'))
+    }
+    report(c, p, least)
+  },
+})
+
+/** A rope from tent to tent for the capabilities that need each other. */
+function loops(c: Context, p: Plan, q: Climb): Mark[] {
+  return p.camps
+    .flat()
+    .filter((t) => t.members.length > 1)
+    .flatMap((team) => {
+      const tents = team.members.map((m) => q.tents.get(m)!).sort((a, b) => a.row - b.row || a.x - b.x)
+      const tie = tents.slice(1).map((b, i) => {
+        const a = tents[i]
+        const [ax, ay, bx, by] = [a.x, a.y - a.height, b.x, b.y - b.height]
+        const low = Math.max(ay, by) + Math.min(16, Math.abs(bx - ax) * 0.14)
+        return 'M' + [ax, ay].map(n).join(' ') + 'Q' + [(ax + bx) / 2, low, bx, by].map(n).join(' ')
+      })
+      return [
+        path(tie.join(''), {
+          fill: 'none',
+          stroke: c.ground,
+          'stroke-width': 5,
+          'stroke-linecap': 'round',
+        }),
+        path(tie.join(''), {
+          fill: 'none',
+          stroke: c.theme.alert,
+          'stroke-width': 2.4,
+          'stroke-dasharray': '6 3',
+          'stroke-linecap': 'butt',
+        }),
+      ]
+    })
+}
+
+/** The size of a gap. The difference between two values in per cent is a number of points. */
+const sizeText = (c: Context, gap: number) => {
+  const goal = c.measure('target')
+  return goal.unit === '%' ? count(gap, 'point') : goal.text(gap)
+}
+
+/** How many capabilities are on the mountain. Smaller gaps are not on it, so the picture must say this. */
+const gapText = (c: Context, tents: number, least: number) =>
+  count(tents, 'capability') +
+  (tents === 1 ? ' has' : ' have') +
+  ' a gap of ' +
+  sizeText(c, least) +
+  ' or more'
+
+const others = (value: number) => count(value, 'other capability', 'other capabilities')
+
+/** What is on the mountain, and the facts of the capability that the reader has chosen. */
+function story(c: Context, p: Plan, least: number, room: number, chosen?: Node): Mark[] {
+  const size = 13.5
+  const width = c.width > 900 ? 260 : 150
+  const wrap = (list: readonly string[], weight = 500) =>
+    list.flatMap((t) => c.text.wrap(t, size, width, weight))
+  const about = wrap([gapText(c, p.team.size, least)], 600)
+  const top = c.lines(0, 14, about, size, 17, { 'font-weight': 600, ...halo(c.ground, 3) })
+  if (!chosen) return [top]
+  const before = p.before.get(chosen)?.size,
+    after = p.after.get(chosen)?.size
+  const long =
+    before === undefined || after === undefined
+      ? [(gapOf(c)(chosen) ? 'Its gap is smaller' : 'It has no gap') + ', so it is not on the mountain.']
+      : [
+          before ? 'It waits for ' + others(before) + '.' : 'It can start now.',
+          after
+            ? others(after) + (after === 1 ? ' waits' : ' wait') + ' for it.'
+            : 'No other capability waits for it.',
+        ]
+  const short =
+    before === undefined ? ['No gap of this size'] : ['Waits for ' + before + ', ' + after + ' wait for it']
+  // A low picture has space for the capability only.
+  const first = 14 + about.length * 17 + 16
+  const low = first + 20 + (wrap(long).length - 1) * 17 > room
+  const y = low ? 16 : first
+  return [
+    ...(low ? [] : [top]),
+    c.label(0, y, c.text.cut(chosen.short, 17, width, 700), 17, {
+      'font-weight': 700,
+      ...halo(c.ground, 3),
+    }),
+    c.lines(0, y + 20, low ? short : wrap(long), low ? 12.5 : size, 17, halo(c.ground, 3)),
+  ]
+}
+
+/** The answer as a list: the capabilities in the first camp for which most others wait. */
+function first(
+  c: Context,
+  p: Plan,
+  chosen: Node | undefined,
+  right: (y: number) => number,
+): Mark | undefined {
+  const width = 212,
+    x = c.width - width,
+    pitch = 23,
+    y = 14
+  const wait = (node: Node) => p.after.get(node)!.size
+  const camp = p.camps[0]?.flatMap((t) => t.members) ?? []
+  const rows = camp
+    .filter((node) => wait(node) > 0 && (!chosen || p.before.get(chosen)!.has(node)))
+    .sort((a, b) => wait(b) - wait(a) || a.index - b.index)
+    .slice(0, 9)
+  while (rows.length && right(y + 26 + rows.length * pitch + 30) > x - 24) rows.pop()
+  if (rows.length < Math.min(3, camp.length)) if (!chosen || !rows.length) return undefined
+  return panel(
+    c,
+    x,
+    y,
+    width,
+    'Start with these',
+    rows.map((node) => ({
+      node,
+      name: node.short,
+      value: waitText(p, node),
+    })),
+    pitch,
+  )
+}
+
+function report(c: Context, p: Plan, least: number) {
+  const nodes = [...p.team.keys()]
+  const { leaves } = c.atlas
+  if (!nodes.length) {
+    c.find('No capability has a gap of ' + sizeText(c, least) + ' or more to its target.')
+    c.description = 'A mountain without camps, because no capability has a gap to its target.'
+    return
+  }
+  const first = p.camps[0].flatMap((t) => t.members)
+  const steps = p.camps.length
+  if (steps > 1) {
+    c.find(
+      'The longest chain goes through ' +
+        count(steps, 'camp') +
+        (p.route.length <= 4
+          ? ': ' +
+            list(
+              p.route.map((l) => l.short),
+              4,
+            )
+          : ', from ' + p.route[0].short + ' to ' + p.route[p.route.length - 1].short) +
+        '.',
+      p.route,
+    )
+    const key = first.reduce((x, y) => (p.after.get(y)!.size > p.after.get(x)!.size ? y : x))
+    c.find(
+      count(first.length, 'capability') +
+        ' can start now. ' +
+        key.short +
+        ' matters most: ' +
+        others(p.after.get(key)!.size) +
+        (p.after.get(key)!.size === 1 ? ' waits' : ' wait') +
+        ' for it.',
+      [key, ...first.filter((l) => l !== key)],
+    )
+    const importance = c.maybe('importance')
+    if (importance) {
+      const most = Math.max(...nodes.map((l) => importance.of(l) ?? -Infinity))
+      const top = nodes.filter((l) => importance.of(l) === most)
+      const free = top.filter((l) => p.team.get(l)!.camp === 1)
+      if (top.length > 2 && free.length <= top.length / 2)
+        c.find(
+          top.length +
+            ' capabilities on this mountain have the highest importance. ' +
+            (free.length > 1
+              ? 'Only ' + free.length + ' of them can start now.'
+              : free.length
+                ? 'Only ' + free[0].short + ' can start now.'
+                : 'None of them can start now.'),
+          top,
+        )
+    }
+  } else
+    c.find(
+      nodes.length === 1
+        ? 'Only ' + nodes[0].short + ' has a gap of ' + sizeText(c, least) + ' or more.'
+        : 'No capability waits for another one. All ' + nodes.length + ' can start now.',
+      nodes,
+    )
+  const loop = p.camps
+    .flat()
+    .filter((t) => t.members.length > 1)
+    .sort((a, b) => b.members.length - a.members.length)[0]
+  if (loop)
+    c.find(
+      loop.members.length +
+        ' capabilities need each other, so they must climb together: ' +
+        list(loop.members.map((l) => l.short)) +
+        '.',
+      loop.members,
+    )
+  c.description =
+    'A mountain with ' +
+    count(steps, 'camp') +
+    '. ' +
+    nodes.length +
+    ' of ' +
+    leaves.length +
+    ' capabilities have a gap to their target. Each one stands one camp above the ones that it needs.'
+}
+
+/** A coloured plate behind a name. */
+const plate = (x: Tent, name: Fitted, fill: string): Mark =>
+  rect(
+    x.x - name.width / 2 - 6,
+    x.y + x.drop + 3,
+    name.width + 12,
+    name.leading * name.lines.length + name.size * 0.18,
+    { rx: 4, fill },
+  )
+
+/** The valley where the first camp stands. */
+function floor(width: number, height: number, q: Climb, t: Snow): Mark {
+  const y = q.base
+  return path(
+    'M-90 ' +
+      n(y - 4) +
+      'Q' +
+      [width * 0.25, y - 12, width * 0.5, y - 3].map(n).join(' ') +
+      'T' +
+      [width + 90, y - 6].map(n).join(' ') +
+      'V' +
+      (height + 220) +
+      'H-90Z',
+    { fill: t.floor },
+  )
+}
+
+/** A tent: the full shape in the colour of the domain, a dark front and its door. */
+function tent({ x, y, width: w, height: h }: Box, hue: string, t: Snow): Mark[] {
+  const p = (a: number, b: number): Point => [x + a * w, y - b * h]
+  return [
+    path(draw([p(-0.5, 0), p(-0.2, 1), p(0.3, 0.94), p(0.5, 0)]), { fill: hue, 'data-mark': 1 }),
+    path(draw([p(-0.5, 0), p(-0.2, 1), p(0.08, 0)]), { fill: mix(hue, '#10222C', 0.3) }),
+    path(draw([p(-0.3, 0), p(-0.2, 0.72), p(-0.09, 0)]), { fill: mix(hue, '#0A161D', 0.68) }),
+    path(draw([p(-0.5, 0), p(-0.2, 1), p(0.3, 0.94)], false), {
+      fill: 'none',
+      stroke: mix(hue, t.shelf, 0.55),
+      'stroke-width': 1.1,
+      'stroke-linejoin': 'round',
+    }),
+  ]
+}
+
+/** The flag on the peak. A click on it brings the longest chain back. */
+function flag([x, y]: Point, t: Snow, s: number, back?: Node): Mark {
+  return g(
+    back ? { 'data-set': 'capability=' + back.id } : {},
+    line(x, y + 3, x, y - 38 * s, { stroke: t.rope, 'stroke-width': 2.6, 'stroke-linecap': 'round' }),
+    g(
+      alive('sway', { time: 3, by: 2 }),
+      path(
+        'M' +
+          n(x + 1) +
+          ' ' +
+          n(y - 38 * s) +
+          'q' +
+          [9 * s, -5 * s, 17 * s, 0].map(n).join(' ') +
+          't' +
+          [17 * s, 0].map(n).join(' ') +
+          'v' +
+          n(17 * s) +
+          'q' +
+          [-9 * s, 5 * s, -17 * s, 0].map(n).join(' ') +
+          't' +
+          [-17 * s, 0].map(n).join(' ') +
+          'Z',
+        { fill: t.route },
+      ),
+    ),
+  )
+}

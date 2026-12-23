@@ -1,7 +1,7 @@
 import { Atlas } from '../model/atlas.js'
 import { ModelError } from '../model/types.js'
 import type { ItemSet, Item, Link, Measure, MeasureType, Node } from '../model/types.js'
-import { legible, mix, ramp, readable } from '../scene/color.js'
+import { carry, legible, mix, ramp, readable } from '../scene/color.js'
 import { g } from '../scene/node.js'
 import type { Attrs, Child, Mark } from '../scene/node.js'
 import type { Box } from '../scene/geometry.js'
@@ -30,9 +30,15 @@ export interface Channel {
   roles?: readonly string[]
   /** For a measure. The default is `['number']`. */
   types?: readonly MeasureType[]
-  /** Use any attribute of the correct type when no role fits. */
-  any?: boolean
+  /**
+   * What to do when no role fits. `true` uses each attribute or set of the correct type. `'unknown'` uses
+   * only one that has no role, because a role says that it is something else. Without `any`, the view stays
+   * closed and says what it needs. A host can choose an attribute itself with `encode`.
+   */
+  any?: boolean | 'unknown'
   optional?: boolean
+  /** For links: the view uses those of the full model, also when only a part of it is open. */
+  whole?: boolean
   /** The least number of measures, for the kind `measures`. */
   min?: number
   /** For a set, when the view needs more than capabilities, such as times. */
@@ -53,6 +59,8 @@ export type Param =
       step: number
       default: number
       unit?: string
+      /** Words for the values, from the lowest one, for example the names of the months. */
+      labels?: readonly string[]
     }
   | {
       key: string
@@ -114,6 +122,23 @@ export interface View {
   ground?: (theme: Theme) => string
   /** The width divided by the height that suits the view best. */
   aspect?: number
+  /**
+   * How much the view shows with readable names at 1200 by 800. The default is 200 capabilities.
+   * A larger model is drawn at a higher level, and a reader can open each part of it.
+   */
+  limit?: number
+  /**
+   * The most capabilities that the view can draw in a short time. A host that asks for more levels gets
+   * the deepest level below this number. Without it, there is no such limit.
+   */
+  most?: number
+  /** What `limit` counts: the visible capabilities, the groups, or a number of your own. */
+  counts?: 'capabilities' | 'groups' | ((data: Data) => number)
+  /**
+   * For a view that shows more when a reader zooms in: the place of each capability in the full drawing.
+   * The view draws again at each step of a zoom, and `c.window` is the part that is visible.
+   */
+  sheet?: (atlas: Atlas, width: number, height: number) => ReadonlyMap<string, Box>
   draw: (c: Context) => void
 }
 
@@ -206,6 +231,9 @@ export class Data {
   }
 }
 
+/** Facts about the work, which say nothing about how good it is. */
+const apart = new Set(['automation', 'visibility'])
+
 /** Different measures can stand side by side only on one scale, so take the largest set that has one. */
 function sameScale(measures: readonly Measure[]): string[] {
   const sets = new Map<string, string[]>()
@@ -222,7 +250,12 @@ export function support(atlas: Atlas, view: View, encode: Encoding = {}): Suppor
   const missing: Missing[] = []
   const used = new Set<string>()
   let coverage = 1
-  const all = [...atlas.measures.values()].filter((m) => m.coverage > 0)
+  // An amount that is 0 everywhere has no parts, so no view can share it out.
+  const nothing = (m: Measure) =>
+    m.type === 'number' &&
+    m.aggregate === 'sum' &&
+    atlas.memo('nothing ' + m.id, () => atlas.leaves.every((l) => !(atlas.number(m, l) ?? 0)))
+  const all = [...atlas.measures.values()].filter((m) => m.coverage > 0 && !nothing(m))
   const fits = (m: Measure, ch: Channel) => (ch.types ?? ['number']).includes(m.type)
   for (const v of Object.values(encode)) if (typeof v === 'string') used.add(v)
   for (const ch of view.channels) {
@@ -238,13 +271,13 @@ export function support(atlas: Atlas, view: View, encode: Encoding = {}): Suppor
             'wrong-type',
             view.title + ' cannot use ' + wish + ' for ' + ch.label.toLowerCase() + '. It is a ' + m.type,
           )
-        found = wish
+        found = nothing(m) ? undefined : wish
       } else {
         for (const role of ch.roles ?? [])
           found ??= all.find((m) => m.role === role && fits(m, ch) && !used.has(m.id))?.id
         if (!found && ch.any)
           found = all
-            .filter((m) => fits(m, ch) && !used.has(m.id))
+            .filter((m) => fits(m, ch) && !used.has(m.id) && !(ch.any === 'unknown' && m.role))
             .sort((a, b) => b.coverage - a.coverage)[0]?.id
       }
       if (typeof found === 'string') {
@@ -257,7 +290,7 @@ export function support(atlas: Atlas, view: View, encode: Encoding = {}): Suppor
         : ch.roles?.length && all.some((m) => ch.roles!.includes(m.role ?? '') && fits(m, ch))
           ? all.filter((m) => ch.roles!.includes(m.role ?? '') && fits(m, ch)).map((m) => m.id)
           : ch.any
-            ? sameScale(all.filter((m) => fits(m, ch)))
+            ? sameScale(all.filter((m) => fits(m, ch) && !apart.has(m.role ?? '')))
             : []
       if (ids.length >= (ch.min ?? 1)) found = ids
       if (found && !ch.optional)
@@ -272,9 +305,10 @@ export function support(atlas: Atlas, view: View, encode: Encoding = {}): Suppor
         found = wish
       } else {
         for (const role of ch.roles ?? []) found ??= sets.find((s) => s.role === role)?.id
-        if (!found && ch.any) found = sets[0]?.id
+        if (!found && ch.any) found = sets.find((s) => ch.any === true || !s.role)?.id
       }
-    } else if (ch.kind === 'links') found = atlas.links.length ? 'links' : undefined
+    } else if (ch.kind === 'links')
+      found = (ch.whole ? atlas.full : atlas).links.length ? 'links' : undefined
     else found = atlas.input.baseline ? 'baseline' : undefined
     if (found !== undefined) encoding[ch.key] = found
     else if (!ch.optional) missing.push({ channel: ch.key, label: ch.label, hint: ch.hint })
@@ -304,6 +338,8 @@ export interface Look {
   names?: 'full' | 'short' | 'none'
   /** The smallest name on the screen, in pixels. */
   minText?: number
+  /** The visible part of a view with a `sheet`. */
+  window?: Box
 }
 
 /** Everything that a view needs to draw. */
@@ -318,7 +354,16 @@ export class Context extends Data {
   readonly findings: Finding[] = []
   /** Where each capability is. Selection, keyboard use and movement between views need it. */
   readonly places = new Map<string, Box>()
+  /** Values that the view computes for a capability. The tooltip shows them. */
+  readonly notes = new Map<string, [string, string][]>()
   description = ''
+  /** The visible part of the full drawing. It is all of it, unless the view has a `sheet`. */
+  readonly window: Box
+
+  /** What the top level is called: a domain, or a part of the opened capability. */
+  get top(): string {
+    return this.atlas.options.focus ? 'part' : 'domain'
+  }
 
   constructor(
     data: Data,
@@ -332,6 +377,7 @@ export class Context extends Data {
     private readonly look: Look = {},
   ) {
     super(data.atlas, data.view, data.encoding)
+    this.window = (data.view.sheet && look.window) || { x: 0, y: 0, width, height }
     this.text = new TextTools(theme.fonts.label, look.minText)
     this.body = new TextTools(theme.fonts.body)
     this.ink = readable(ground, theme.dark ? '#0C1C24' : theme.ink, theme.dark ? theme.ink : '#FFFFFF')
@@ -415,7 +461,7 @@ export class Context extends Data {
   }
 
   color(node: Node) {
-    return pick(this.theme.domains, node.domain.index, this.ink)
+    return pick(this.theme.domains, node.tone, this.ink)
   }
   member(item: Item) {
     return item.color ?? pick(this.theme.members, item.index, this.ink)
@@ -432,14 +478,22 @@ export class Context extends Data {
   tone(color: string, ground = this.ground) {
     return legible(mix(color, this.ink, 0.25), ground, this.ink)
   }
+  private get dark() {
+    return this.theme.dark ? '#0C1C24' : '#102B35'
+  }
+  /** The text colour for a ground. */
   on(ground: string) {
-    return readable(ground, this.theme.dark ? '#0C1C24' : '#102B35')
+    return readable(ground, this.dark)
+  }
+  /** A colour that carries text: a little paler or deeper when no text is easy to read on it. */
+  plate(color: string) {
+    return carry(color, this.dark)
   }
   scale(part: number | undefined) {
-    return part === undefined ? this.empty : ramp(this.theme.scale, part)
+    return part === undefined ? this.empty : this.plate(ramp(this.theme.scale, part))
   }
   heat(part: number | undefined) {
-    return part === undefined ? this.empty : ramp(this.theme.heat, part)
+    return part === undefined ? this.empty : this.plate(ramp(this.theme.heat, part))
   }
   /** The colour of a capability without a value. */
   get empty() {
@@ -462,8 +516,14 @@ export class Context extends Data {
     )
   }
 
+  /** Tell a value that this view computes for a capability, for example "Camp" and "3". */
+  note(node: Node, label: string, value: string) {
+    this.notes.set(node.id, [...(this.notes.get(node.id) ?? []), [label, value]])
+  }
   find(text: string, nodes: readonly Node[] = []) {
-    this.findings.push({ text, nodes: nodes.map((x) => x.id) })
+    // A group that the atlas made itself stands for the capability above it.
+    const ids = nodes.map((x) => (x.implicit && !this.atlas.find(x.id) ? (x.parent?.id ?? x.id) : x.id))
+    this.findings.push({ text, nodes: [...new Set(ids)] })
   }
   domainLegend() {
     this.legends.push({

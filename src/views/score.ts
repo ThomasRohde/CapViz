@@ -17,6 +17,9 @@ export const score = defineView({
   guide:
     'This is a music score. Each staff is a domain. Each note is a capability at work. A black bar is a rest. A yellow column is a chord, where many domains must play together.',
   aspect: 1.55,
+  limit: 80,
+  // The notes of the longest journey.
+  counts: (data) => Math.max(0, ...timed(data).map((i) => i.steps.length)),
   channels: [
     {
       key: 'journeys',
@@ -94,13 +97,19 @@ export const score = defineView({
       wide.map((q) =>
         rect(X(q.a), head + moodH + 2, X(q.b) - X(q.a), yEnd - head - moodH + 14, { fill: gold }),
       ),
-      wide.map((q) =>
-        c.label((X(q.a) + X(q.b)) / 2, head + moodH + 18, q.domains.size + ' domains', 13.5, {
+      wide.map((q, i) => {
+        const x = (X(q.a) + X(q.b)) / 2
+        const near = Math.min(
+          ...[wide[i - 1], wide[i + 1]].filter(Boolean).map((o) => Math.abs((X(o.a) + X(o.b)) / 2 - x)),
+        )
+        const all = count(q.domains.size, c.top)
+        const text = c.text.width(all, 13.5, 700) + 6 < near ? all : String(q.domains.size)
+        return c.label(x, head + moodH + 18, text, 13.5, {
           'text-anchor': 'middle',
           'font-weight': 700,
           ...halo(gold, 3),
-        }),
-      ),
+        })
+      }),
     )
     const bar = { stroke: c.ink, 'stroke-width': 1.2 }
     for (const s of stages) {
@@ -145,7 +154,7 @@ export const score = defineView({
         c.label(0, head + moodH / 2 + 5, 'Mood', 15, { 'font-weight': 700, fill: c.theme.alert }),
       )
     }
-    const text: Mark[] = []
+    const names: Mark[] = []
     domains.forEach((d, i) => {
       const y = y0 + i * pitch
       const hue = c.color(d)
@@ -177,24 +186,32 @@ export const score = defineView({
       // A note goes on the line of its group, or on the nearest free line.
       const groups = [...new Set(mine.map((s) => s.node.group))]
       const lanes = [0, 1, 2, 3, 4].map(() => -Infinity)
-      for (const s of mine) {
+      const size = clamp(sp * 1.42, 8.2, 13)
+      const placed = mine.map((s) => {
         const xa = X(s.start),
           w = Math.max(18, X(s.end) - xa - 3)
-        const size = clamp(sp * 1.42, 8.2, 13)
         const tw = c.text.width(s.node.short, size, 600)
         const best = Math.round(
           groups.length > 1 ? (groups.indexOf(s.node.group) * 4) / (groups.length - 1) : 2,
         )
         const order = [0, 1, 2, 3, 4].sort((a, b) => Math.abs(a - best) - Math.abs(b - best))
+        // At the end of the sheet, the name stands before its note, if a line has room there.
+        const late = xa + 12 + sp + tw > c.width
+        const from = late ? xa - 6 - tw : xa
         const free = (k: number, gap: number) =>
-          lanes[k] <= xa + gap &&
+          lanes[k] <= from + gap &&
           (k === 0 || lanes[k - 1] <= xa + gap) &&
           (k === 4 || lanes[k + 1] <= xa + gap)
-        const lane = order.find((k) => free(k, 1)) ?? order.find((k) => lanes[k] <= xa + 1) ?? best
-        lanes[lane] = Math.max(xa + w, xa + 20 + tw)
+        const first = [0, 1, 2, 3, 4].reduce((a, b) => (lanes[b] < lanes[a] - 1 ? b : a))
+        const lane = order.find((k) => free(k, 1)) ?? order.find((k) => lanes[k] <= from + 1) ?? first
+        const before = late && lanes[lane] <= from + 1
+        lanes[lane] = Math.max(xa + w, before ? 0 : xa + 20 + tw)
+        return { s, xa, w, tw, lane, before }
+      })
+      placed.forEach(({ s, xa, w, tw, lane, before }, i) => {
         const ny = y + lane * sp
         const dark = c.theme.dark ? hue : c.shade(hue, 0.25)
-        text.push(
+        c.add(
           c.cap(
             s.node,
             { x: xa, y: ny - sp * 0.8, width: w, height: sp * 1.6 },
@@ -216,27 +233,32 @@ export const score = defineView({
               stroke: dark,
               'stroke-width': 1.8,
             }),
-            // At the end of the sheet, the name stands before its note.
-            c.label(
-              xa + 12 + sp + tw > c.width ? xa - 4 : xa + 12 + sp,
-              ny + size * 0.34,
-              s.node.short,
-              size,
-              {
-                'text-anchor': xa + 12 + sp + tw > c.width ? 'end' : null,
-                'font-weight': 600,
-                ...(tw + 24 < w ? {} : halo(c.ground, 3)),
-              },
-            ),
           ),
         )
-      }
+        // All names stand on top of all notes. A name ends where the next note on its line begins.
+        const next = placed.slice(i + 1).find((q) => q.lane === lane)
+        const room = before ? tw : (next?.xa ?? c.width) - xa - 12 - sp
+        const name = c.text.cut(s.node.short, size, room, 600)
+        if (name.length < 4 && name !== s.node.short) return
+        names.push(
+          c.cap(
+            s.node,
+            { x: xa, y: ny - sp * 0.8, width: w, height: sp * 1.6 },
+            {},
+            c.label(before ? xa - 4 : xa + 12 + sp, ny + size * 0.34, name, size, {
+              'text-anchor': before ? 'end' : null,
+              'font-weight': 600,
+              ...(tw + 24 < w ? halo(c.tint(hue, 0.72), 2.4) : halo(c.ground, 3)),
+            }),
+          ),
+        )
+      })
     })
-    c.add(text)
+    c.add(names)
     c.legends.push({
       type: 'items',
       items: [
-        { label: 'Chord: ' + need + ' domains or more at the same time', color: gold },
+        { label: 'Chord: ' + need + ' ' + c.top + 's or more at the same time', color: gold },
         { label: 'Rest', color: c.ink },
       ],
     })
@@ -251,7 +273,9 @@ export const score = defineView({
           top.domains.size +
           ' of ' +
           c.atlas.domains.length +
-          ' domains must play together.',
+          ' ' +
+          c.top +
+          's must play together.',
         [...top.domains],
       )
     }
@@ -281,8 +305,8 @@ export const score = defineView({
       'A music score of ' +
       item.name +
       '. ' +
-      domains.length +
-      ' domains play over ' +
+      count(domains.length, c.top + ' plays', c.top + 's play') +
+      ' over ' +
       count(Math.round(t1 - t0), unit) +
       '.'
   },

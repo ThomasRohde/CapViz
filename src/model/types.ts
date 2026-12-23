@@ -97,6 +97,8 @@ export interface ModelInput {
   sets?: Readonly<Record<string, SetInput>>
   /** An earlier version of the same model. */
   baseline?: ModelInput | readonly CapabilityInput[]
+  /** Notes from the import of a file. They are also in the issues of an atlas. */
+  issues?: readonly Issue[]
   [attribute: string]: unknown
 }
 
@@ -118,6 +120,8 @@ export interface Node {
   depth: number
   /** Position among the nodes of the same kind: domains, groups or leaves. */
   index: number
+  /** Position of its domain among the domains. It chooses the colour. */
+  tone: number
   parent: Node | null
   children: Node[]
   leaves: Node[]

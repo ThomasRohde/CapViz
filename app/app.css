@@ -64,6 +64,19 @@ textarea {
   font: inherit;
   color: inherit;
 }
+/* Safari draws its own white menu when a select keeps its appearance. The arrow follows the text colour. */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent no-repeat right 12px center / 5px 5px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 0),
+    linear-gradient(-45deg, transparent 50%, currentColor 0);
+  background-position:
+    right 13px center,
+    right 8px center;
+  cursor: pointer;
+}
 button {
   cursor: pointer;
 }
@@ -222,14 +235,14 @@ button:disabled {
   padding: 0 12px;
   border: 0;
   border-radius: 7px;
-  background: transparent;
+  background-color: transparent;
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
 }
 .bar button:hover,
 .pick select:hover {
-  background: var(--soft);
+  background-color: var(--soft);
 }
 .bar button[aria-pressed='true'] {
   background: var(--ink);
@@ -246,7 +259,7 @@ button:disabled {
 .pick select {
   max-width: 210px;
   margin-left: -8px;
-  padding: 0 4px 0 8px;
+  padding: 0 24px 0 8px;
   text-overflow: ellipsis;
 }
 .pick option,
@@ -261,9 +274,6 @@ button:disabled {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-.crumb {
-  background: var(--soft) !important;
 }
 kbd {
   margin-left: 4px;
@@ -327,11 +337,14 @@ h1 {
 }
 .reads select {
   max-width: 190px;
-  padding: 3px 0 2px;
+  padding: 3px 18px 2px 0;
   border: 0;
   border-bottom: 2px solid var(--rule);
   border-radius: 0;
-  background: transparent;
+  background-position:
+    right 5px center,
+    right 0 center;
+  text-overflow: ellipsis;
   color: var(--ink);
   font-weight: 700;
 }
@@ -371,10 +384,10 @@ h1 {
 }
 .second-pick select {
   height: 32px;
-  padding: 0 8px;
+  padding: 0 24px 0 10px;
   border: 0;
   border-radius: 7px;
-  background: var(--page);
+  background-color: var(--page);
   color: var(--page-ink);
   box-shadow: 0 0 0 1px #7f9aa680;
   font-size: 14px;
@@ -608,6 +621,11 @@ h1 {
 .table tbody th {
   font-weight: 500;
 }
+.table tbody small {
+  margin-left: 8px;
+  color: var(--page-hush);
+  font-size: 13px;
+}
 .table .domain th {
   padding-top: 14px;
   padding-bottom: 4px;
@@ -623,8 +641,11 @@ h1 {
   height: 30px;
   padding: 0 10px;
   border: 0;
-  background: transparent;
+  background-color: transparent;
   font-variant-numeric: tabular-nums;
+}
+.table select {
+  padding-right: 24px;
 }
 .table select option {
   background: var(--page);
@@ -791,7 +812,7 @@ h1 {
 .menu {
   position: fixed;
   inset: 52px 76px auto auto;
-  width: 200px;
+  width: 252px;
   margin: 0;
   padding: 6px;
   border: 0;
@@ -815,6 +836,21 @@ h1 {
 }
 .menu button:hover {
   background: var(--page-soft);
+}
+.menu-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px 8px;
+  color: var(--page-hush);
+  font-size: 14px;
+  cursor: pointer;
+}
+.menu-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--page-ink);
 }
 .menu hr {
   margin: 5px 10px;
@@ -861,6 +897,7 @@ dialog > .close {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
   padding: 28px;
 }
 .own-left p {
@@ -878,6 +915,96 @@ dialog > .close {
   resize: vertical;
   tab-size: 14;
   white-space: pre;
+}
+.own-source {
+  display: flex;
+  flex: 1;
+  min-height: 380px;
+  min-width: 0;
+}
+.file {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--page-rule);
+  border-radius: 8px;
+  background: var(--page-soft);
+}
+.file-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.file-head div {
+  flex: 1;
+  min-width: 0;
+}
+.file-head b {
+  display: block;
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-head span,
+.file-sheet p {
+  color: var(--page-hush);
+  font-size: 14.5px;
+}
+.file-head button {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+.file-sheet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+}
+.file-sheet label {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.file-sheet select {
+  max-width: 230px;
+  height: 34px;
+  margin-left: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--page-rule);
+  border-radius: 6px;
+  background: var(--page);
+  color: inherit;
+  font: inherit;
+}
+.file-rows {
+  flex: 1 1 0;
+  min-height: 170px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--page);
+  font: 500 14px/1.4 var(--narrow);
+}
+.file-rows ul {
+  margin: 0;
+  padding: 10px 14px;
+  list-style: none;
+}
+.file-rows table {
+  border-collapse: collapse;
+}
+.file-rows td {
+  height: 27px;
+  padding: 3px 10px;
+  border-bottom: 1px solid var(--page-rule);
+  white-space: nowrap;
 }
 .own-more {
   display: flex;
@@ -1095,6 +1222,9 @@ dialog > .close {
   .pick select {
     padding: 0 9px;
   }
+  .pick select {
+    padding-right: 24px;
+  }
   .bar kbd,
   #depth-box {
     display: none;
@@ -1147,14 +1277,20 @@ dialog > .close {
   .head {
     padding: 0 16px 10px;
   }
+  /* The drawing has a height of its own, so that many controls do not take its space. */
   .stages {
+    flex: none;
+  }
+  .stage .cv-stage {
     flex: none;
     height: calc(var(--tall, 74) * 1vw);
     min-height: 300px;
   }
   .stages.two {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 1fr 1fr;
+  }
+  .stages.two .cv-stage {
+    height: calc(var(--tall, 74) * 0.5vw);
   }
   .table {
     margin: 0;

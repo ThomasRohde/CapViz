@@ -1,5 +1,14 @@
-import { ModelError, createAtlas, fromTable, overview, parseTable, viewOf } from 'capviz'
-import type { Atlas, ModelInput } from 'capviz'
+import {
+  ModelError,
+  createAtlas,
+  fromTable,
+  fromWorkbook,
+  openFile,
+  overview,
+  parseTable,
+  viewOf,
+} from 'capviz'
+import type { Atlas, ModelInput, Opened, Sheet } from 'capviz'
 import { el, get, light, plural } from './dom.js'
 
 /** Read text as a model. It can be JSON, or rows from a sheet. */
@@ -17,6 +26,40 @@ function explain(error: unknown) {
   return error instanceof Error ? error.message + '.' : String(error)
 }
 
+/** The first bytes of an Excel workbook, an old Excel file, or a file with XML. All other files are text. */
+const isOffice = (b: Uint8Array) =>
+  (b[0] === 0x50 && b[1] === 0x4b) ||
+  (b[0] === 0xd0 && b[1] === 0xcf) ||
+  /^[\uFEFF\uFFFD\0\s]*</.test(new TextDecoder().decode(b.subarray(0, 60)))
+
+/** The first rows of a sheet. */
+function grid(s: Sheet) {
+  const rows = s.rows.filter((r) => r.some(Boolean)).slice(0, 30)
+  const wide = rows.reduce((a, r) => Math.max(a, r.length), 0)
+  const used = Array.from({ length: wide }, (_, x) => x)
+    .filter((x) => rows.some((r) => r[x]))
+    .slice(0, 12)
+  return el(
+    'table',
+    {},
+    ...rows.map((r) => el('tr', {}, ...used.map((x) => el('td', {}, (r[x] ?? '').slice(0, 60))))),
+  )
+}
+
+/** The first capabilities of a model, with their place in the tree. */
+function outline(model: ModelInput) {
+  const lines: HTMLElement[] = []
+  const visit = (nodes: NonNullable<ModelInput['roots']>, depth: number) => {
+    for (const n of nodes) {
+      if (lines.length >= 40) return
+      lines.push(el('li', { style: 'padding-left:' + depth * 18 + 'px' }, n.name))
+      if (n.children) visit(n.children, depth + 1)
+    }
+  }
+  visit(model.roots ?? [], 0)
+  return el('div', { class: 'file-rows', tabindex: 0 }, el('ul', {}, ...lines))
+}
+
 /** The dialog that opens the user's own data, and says which views it opens. */
 export class Own {
   private readonly dialog = get<HTMLDialogElement>('own')
@@ -26,16 +69,24 @@ export class Own {
     placeholder: 'Domain\tCapability\tMaturity\tCost\nSales\tFare Management\t4\t4.8\n…',
     oninput: () => this.read(),
   })
+  /** The place for the text, or for a card about the file. */
+  private readonly source = el('div', { class: 'own-source' }, this.text)
   private readonly result = el('div', { class: 'result', 'aria-live': 'polite' })
   private model: ModelInput | null = null
   private name: string | undefined
+  /** The number of the last file, so that a slow file does not replace a newer one. */
+  private turn = 0
 
   constructor(private readonly done: (model: ModelInput) => void) {
     const file = el('input', {
       type: 'file',
-      accept: '.json,.csv,.tsv,.txt',
+      accept: '.xlsx,.xlsm,.xml,.archimate,.json,.csv,.tsv,.txt',
       hidden: true,
-      onchange: () => file.files?.[0] && void this.file(file.files[0]),
+      onchange: () => {
+        if (file.files?.[0]) void this.file(file.files[0])
+        // The same file can be chosen again, for example after a change in Excel.
+        file.value = ''
+      },
     })
     this.dialog.append(
       el(
@@ -48,9 +99,9 @@ export class Own {
           el(
             'p',
             {},
-            'Copy rows from Excel or Google Sheets and paste them here. You can also drop a CSV or JSON file. The data stays in this browser.',
+            'Drop a file here: an Excel workbook, an ArchiMate model, CSV or JSON. You can also copy rows from a sheet and paste them. The data stays in this browser.',
           ),
-          this.text,
+          this.source,
           el(
             'div',
             { class: 'own-more' },
@@ -87,15 +138,101 @@ export class Own {
   }
 
   private async file(f: File) {
-    this.name = f.name.replace(/\.[^.]+$/, '')
-    this.text.value = await f.text()
-    this.read()
+    const turn = ++this.turn
+    const name = f.name.replace(/\.[^.]+$/, '')
+    this.model = null
+    this.result.replaceChildren(el('h3', {}, 'Reading ' + f.name + '…'))
+    try {
+      const bytes = new Uint8Array(await f.arrayBuffer())
+      if (!isOffice(bytes)) {
+        if (turn === this.turn) this.paste(new TextDecoder().decode(bytes), name)
+        return
+      }
+      const opened = await openFile(bytes)
+      if (turn === this.turn) this.card(f.name, name, opened)
+    } catch (error) {
+      if (turn !== this.turn) return
+      this.source.replaceChildren(
+        el('div', { class: 'file' }, this.fileHead(f.name, 'This file did not open')),
+      )
+      this.fail(error)
+    }
   }
   private async example() {
     const r = await fetch(new URL('../models/airline.tsv', document.baseURI))
-    this.name = 'Airline'
-    this.text.value = await r.text()
+    this.paste(await r.text(), 'Airline')
+  }
+  private paste(text: string, name: string | undefined) {
+    this.turn++
+    this.source.replaceChildren(this.text)
+    this.text.value = text
+    this.name = name
     this.read()
+  }
+
+  private fileHead(name: string, about: string) {
+    return el(
+      'div',
+      { class: 'file-head' },
+      el('div', {}, el('b', {}, name), el('span', {}, about)),
+      el(
+        'button',
+        {
+          type: 'button',
+          onclick: () => {
+            this.paste('', undefined)
+            this.text.focus()
+          },
+        },
+        'Remove',
+      ),
+    )
+  }
+
+  /** A workbook or an ArchiMate model is not a text to change, so the dialog shows what is in the file. */
+  private card(file: string, name: string, { model, kind, sheet, sheets }: Opened) {
+    const show = (m: ModelInput) => this.use({ ...m, name: m.name ?? name })
+    if (kind !== 'workbook' || !sheets) {
+      this.source.replaceChildren(
+        el('div', { class: 'file' }, this.fileHead(file, 'ArchiMate model'), outline(model)),
+      )
+      show(model)
+      return
+    }
+    const box = el('div', { class: 'file-rows', tabindex: 0 })
+    const pick = el(
+      'select',
+      {
+        onchange: () => {
+          const turn = ++this.turn
+          fill(pick.value)
+          fromWorkbook(sheets, { sheet: pick.value }).then(
+            (m) => turn === this.turn && show(m),
+            (error: unknown) => turn === this.turn && this.fail(error),
+          )
+        },
+      },
+      ...sheets.map((s) => el('option', {}, s.name)),
+    )
+    const said = el('p', {})
+    const fill = (wanted: string) => {
+      const s = sheets.find((x) => x.name === wanted)!
+      const rows = s.rows.filter((r) => r.some(Boolean)).length
+      said.textContent = 'CapViz read this sheet. It has ' + plural(rows, 'row') + '.'
+      box.replaceChildren(grid(s))
+    }
+    pick.value = sheet ?? sheets[0]?.name ?? ''
+    if (sheets.length) fill(pick.value)
+    this.source.replaceChildren(
+      el(
+        'div',
+        { class: 'file' },
+        this.fileHead(file, 'Excel workbook, ' + plural(sheets.length, 'sheet')),
+        el('div', { class: 'file-sheet' }, el('label', {}, 'Sheet ', pick), said),
+        box,
+      ),
+    )
+    show(model)
   }
 
   private read() {
@@ -125,25 +262,38 @@ export class Own {
       return
     }
     try {
-      const model = readModel(this.text.value, this.name)
+      this.use(readModel(this.text.value, this.name))
+    } catch (error) {
+      this.fail(error)
+    }
+  }
+
+  private use(model: ModelInput) {
+    try {
       const atlas = createAtlas(model)
       this.model = model
       this.report(atlas)
     } catch (error) {
-      this.result.replaceChildren(
-        el('h3', {}, 'This does not work yet'),
-        el(
-          'p',
-          { class: 'fault' },
-          error instanceof ModelError || error instanceof Error ? explain(error) : 'Unknown error',
-        ),
-      )
+      this.fail(error)
     }
+  }
+
+  private fail(error: unknown) {
+    this.model = null
+    this.result.replaceChildren(
+      el('h3', {}, 'This does not work yet'),
+      el(
+        'p',
+        { class: 'fault' },
+        error instanceof ModelError || error instanceof Error ? explain(error) : 'Unknown error',
+      ),
+    )
   }
 
   private report(atlas: Atlas) {
     const all = overview(atlas)
     const ready = all.filter((s) => s.ready)
+    const deep = atlas.nodes.reduce((a, n) => Math.max(a, n.depth), 1)
     const chip = (id: string, on: boolean) => el('li', { class: on ? 'on' : '' }, viewOf(id).title)
     const body = el(
       'div',
@@ -157,10 +307,13 @@ export class Own {
       el(
         'p',
         {},
-        plural(atlas.leaves.length, 'capability', 'capabilities') +
-          ' in ' +
-          plural(atlas.domains.length, 'domain') +
-          '.',
+        // In a deep model, each level has capabilities. In a small one, the upper levels are only groups.
+        deep > 3
+          ? plural(atlas.nodes.length, 'capability', 'capabilities') + ' in ' + deep + ' levels.'
+          : plural(atlas.leaves.length, 'capability', 'capabilities') +
+              ' in ' +
+              plural(atlas.domains.length, 'domain') +
+              '.',
       ),
       el('ul', { class: 'chips' }, ...ready.map((s) => chip(s.view, true))),
       ready.length < all.length &&

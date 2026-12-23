@@ -20,9 +20,9 @@ const ready = (atlas) =>
     .filter((s) => s.ready)
     .map((s) => s.view)
 
-test('there are 22 views, and each one tells what it is for', () => {
-  assert.equal(views.length, 22)
-  assert.equal(new Set(views.map((v) => v.id)).size, 22)
+test('each view tells what it is for', () => {
+  assert.ok(views.length >= 42)
+  assert.equal(new Set(views.map((v) => v.id)).size, views.length)
   for (const v of views) {
     assert.match(v.question, /\?$/, v.id)
     assert.ok(v.guide.length > 40 && v.channels.every((c) => c.label), v.id)
@@ -30,11 +30,11 @@ test('there are 22 views, and each one tells what it is for', () => {
 })
 
 test('the data decides which views are ready', () => {
-  assert.equal(ready(all['retail-bank']).length, 22)
-  assert.equal(ready(all['city-hospital']).length, 19)
-  assert.equal(ready(all.airline).length, 17)
-  assert.equal(ready(all.tiny).length, 22)
-  assert.deepEqual(ready(all['small-city']), ['map', 'wordmap', 'periodic'])
+  assert.equal(ready(all['retail-bank']).length, views.length)
+  assert.equal(ready(all['city-hospital']).length, views.length - 3)
+  assert.equal(ready(all.airline).length, views.length - 10)
+  assert.equal(ready(all.tiny).length, views.length)
+  assert.deepEqual(ready(all['small-city']), ['map', 'deep', 'wordmap', 'periodic'])
   for (const s of overview(all['small-city']))
     if (!s.ready) assert.ok(s.missing.length && s.missing.every((m) => m.hint.length > 10), s.view)
   assert.throws(() => draw(all['small-city'], 'territory'), MissingDataError)
@@ -131,7 +131,7 @@ test('each view draws in a very tall box', () => {
 test('each view draws the model of a large company', () => {
   const atlas = createAtlas(large(4))
   assert.equal(atlas.leaves.length, 348)
-  assert.equal(ready(atlas).length, 22)
+  assert.equal(ready(atlas).length, views.length)
   for (const view of ready(atlas)) {
     const svg = toSvg(draw(atlas, view))
     assert.doesNotMatch(svg, /NaN|undefined|Infinity|\[object/, view)
@@ -260,4 +260,66 @@ test('the host can choose the attribute for each channel', () => {
       .findings.map((f) => f.text)
       .join(' ')
   assert.notEqual(by('importance'), by('spend'))
+})
+
+test('a view does not take a measure that means something else', () => {
+  const opened = (roots, extra = {}) => ready(createAtlas({ name: 'A', roots, ...extra }))
+  const roots = (values) =>
+    ['A', 'B', 'C'].map((id, i) => ({
+      id,
+      name: 'Domain ' + id,
+      children: [1, 2, 3].map((k) => ({ id: id + k, name: 'Capability ' + id + k, ...values(i, k) })),
+    }))
+  // A condition score is not money, and a maturity is not an importance.
+  const score = opened(roots((i, k) => ({ condition: 1 + ((i + k) % 5), maturity: 1 + (k % 4) })))
+  for (const view of ['territory', 'relief', 'mobile', 'balance', 'receipt'])
+    assert.ok(!score.includes(view), view)
+  for (const view of ['map', 'spread', 'wordmap']) assert.ok(score.includes(view), view)
+  // Countries are not journeys. The model can still say so, with a role or with `encode`.
+  const ids = ['A1', 'B2', 'C3']
+  const sets = {
+    countries: { label: 'Countries', items: [{ id: 'dk', name: 'Denmark', capabilities: ids }] },
+  }
+  assert.ok(
+    !opened(
+      roots(() => ({})),
+      { sets },
+    ).includes('transit'),
+  )
+  assert.match(
+    toSvg(
+      draw({ name: 'A', roots: roots(() => ({})), sets }, 'transit', { encode: { journeys: 'countries' } }),
+    ),
+    /Denmark/,
+  )
+})
+
+test('an amount that is 0 everywhere opens no view that shares it out', () => {
+  const model = (cost) => ({
+    name: 'A',
+    roots: [
+      {
+        id: 'a',
+        name: 'A',
+        children: [1, 2, 3].map((k) => ({ id: 'a' + k, name: 'Part ' + k, cost, importance: k })),
+      },
+    ],
+  })
+  assert.ok(ready(createAtlas(model(4))).includes('territory'))
+  const atlas = createAtlas(model(0))
+  for (const view of ['territory', 'mobile', 'balance']) assert.ok(!ready(atlas).includes(view), view)
+  assert.throws(() => draw(atlas, 'territory', { encode: { size: 'cost' } }), MissingDataError)
+  for (const view of ready(atlas)) {
+    const scene = draw(atlas, view)
+    assert.doesNotMatch(
+      toSvg(scene) + scene.findings.map((f) => f.text).join(),
+      /NaN|undefined|Infinity/,
+      view,
+    )
+  }
+})
+
+test('links that are not a list give a message', () => {
+  const atlas = createAtlas({ name: 'A', roots: [{ id: 'a', name: 'A' }], links: {} })
+  assert.match(atlas.issues[0].message, /links must be a list/)
 })

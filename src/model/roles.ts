@@ -18,6 +18,20 @@ export const measureRoles: Readonly<Record<string, readonly string[]>> = {
   partner: ['partner', 'other', 'peer', 'benchmark', 'theirs'],
   decision: ['decision', 'disposition', 'choice', 'verdict'],
   risk: ['risk', 'riskscore', 'exposure', 'threat'],
+  tolerance: [
+    'tolerance',
+    'impacttolerance',
+    'rto',
+    'recoverytimeobjective',
+    'mtpd',
+    'mtd',
+    'maxdowntime',
+    'maximumdowntime',
+    'maxoutage',
+  ],
+  restart: ['restart', 'restarttime', 'recovery', 'recoverytime', 'rta', 'startup', 'startuptime'],
+  automation: ['automation', 'ai', 'aipotential', 'automatable', 'aishare', 'automationpotential'],
+  visibility: ['visibility', 'seen', 'visible', 'customerfacing', 'customercontact', 'frontstage'],
 }
 
 export const setRoles: Readonly<Record<string, readonly string[]>> = {

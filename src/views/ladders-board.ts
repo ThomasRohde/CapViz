@@ -1,0 +1,192 @@
+import { clamp, random, range } from '../scene/geometry.js'
+import type { Box, Point } from '../scene/geometry.js'
+
+/** The board of the game. The first square is at the bottom left, and each row turns back. */
+export interface Board {
+  columns: number
+  rows: number
+  /** The size of one square. */
+  w: number
+  h: number
+}
+
+export const squareAt = (b: Board, i: number): Box => {
+  const row = Math.floor(i / b.columns),
+    k = i % b.columns
+  const column = row % 2 ? b.columns - 1 - k : k
+  return { x: column * b.w, y: (b.rows - 1 - row) * b.h, width: b.w, height: b.h }
+}
+export const middleOf = (b: Board, i: number): Point => {
+  const s = squareAt(b, i)
+  return [s.x + b.w / 2, s.y + b.h / 2]
+}
+
+/** Boards with room for a name in each square and few empty squares, the best one first. */
+export function boardsFor(width: number, height: number, need: number): Board[] {
+  const least = need <= 24 ? 4 : 8
+  const wish = Math.ceil(Math.sqrt((need * width) / height))
+  const most = need > 130 ? wish : clamp(wish, 12, 16)
+  const tries = range(most - least + 1).map((i) => {
+    const columns = least + i
+    const rows = Math.max(3, Math.ceil(need / columns))
+    const w = width / columns,
+      h = height / rows
+    return { columns, rows, w, h, score: Math.abs(Math.log(w / h / 1.38)) + (columns * rows - need) / need }
+  })
+  tries.sort((a, b) => a.score - b.score)
+  // Another number of columns turns the rows in another way, and then other snakes cross.
+  return tries.filter((t, i) => i < 3 && t.score < tries[0].score + 0.16).map(({ score: _, ...b }) => b)
+}
+
+const cross = (a: Point, b: Point, c: Point) =>
+  (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+const meet = (a: Point, b: Point, c: Point, d: Point) =>
+  cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0
+/** The distance from a point to a straight line between two points. */
+export function away(p: Point, a: Point, b: Point) {
+  const dx = b[0] - a[0],
+    dy = b[1] - a[1]
+  const t = Math.max(
+    0,
+    Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / Math.max(1e-9, dx * dx + dy * dy)),
+  )
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+}
+
+/** A thing that needs a square: a capability at an end of a snake or a ladder, or the top of a ladder. */
+export interface Pin {
+  /** The squares that are true for it. */
+  squares: number[]
+  /** The top of a ladder can stand in a square with a name. Two capabilities cannot share a square. */
+  shares: boolean
+}
+export interface Span {
+  from: number
+  to: number
+  ladder: boolean
+}
+
+/** How hard the snakes and the ladders are to follow, from their crossings. Two ladders are the worst. */
+export function tangle(board: Board, at: readonly number[], spans: readonly Span[]) {
+  const ends = spans.map((s) => [middleOf(board, at[s.from]), middleOf(board, at[s.to])] as const)
+  let sum = 0
+  spans.forEach((s, i) => {
+    for (let j = 0; j < i; j++)
+      if (meet(...ends[i], ...ends[j]))
+        sum += s.ladder && spans[j].ladder ? 2 : s.ladder !== spans[j].ladder ? 0.7 : 1
+  })
+  return sum
+}
+
+/**
+ * Capabilities with the same value have no order of their own. So put them where the snakes and the
+ * ladders cross least, and where a ladder stands upright. `signs` are squares with a sign, which
+ * should stay clear. It is a search that starts from a seed.
+ */
+export function arrange(
+  board: Board,
+  pins: readonly Pin[],
+  spans: readonly Span[],
+  signs: ReadonlySet<number>,
+  seed: string,
+): number[] {
+  const next = random(seed)
+  const at: number[] = []
+  pins.forEach((p, i) => {
+    const free = p.shares
+      ? p.squares
+      : p.squares.filter((s) => !pins.some((q, k) => k < i && !q.shares && at[k] === s))
+    at.push(free[Math.floor(next() * free.length)] ?? p.squares[0])
+  })
+  const unit = board.h
+  const spots = range(board.columns * board.rows).map((i) => middleOf(board, i))
+  const place = (i: number) => spots[at[i]]
+  /** One snake or ladder alone. A ladder must not lie down, and a snake needs room to turn. */
+  const alone = (s: Span) => {
+    const a = place(s.from),
+      b = place(s.to)
+    const dx = Math.abs(a[0] - b[0]) / unit,
+      dy = Math.abs(a[1] - b[1]) / unit
+    return s.ladder
+      ? 1.8 * Math.max(0, dx / Math.max(dy, 0.4) - 0.5) ** 2 + 0.4 * Math.max(0, 1.1 - dx)
+      : 0.25 * Math.max(0, 1.4 - dx) + 0.12 * dx
+  }
+  /** Two of them: a cross costs, and it costs much more when they run close together. */
+  const both = (s: Span, o: Span) => {
+    const a = place(s.from),
+      b = place(s.to),
+      c = place(o.from),
+      d = place(o.to)
+    let sum = meet(a, b, c, d) ? (s.ladder && o.ladder ? 4 : s.ladder || o.ladder ? 0.9 : 1.8) : 0
+    const near = 1.25 * unit
+    if (
+      Math.max(a[0], b[0]) + near < Math.min(c[0], d[0]) ||
+      Math.max(c[0], d[0]) + near < Math.min(a[0], b[0]) ||
+      Math.max(a[1], b[1]) + near < Math.min(c[1], d[1]) ||
+      Math.max(c[1], d[1]) + near < Math.min(a[1], b[1])
+    )
+      return sum
+    const count = Math.max(2, Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]) / unit))
+    for (let i = 0; i <= count; i++) {
+      const t = i / count
+      const gap = away([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], c, d)
+      if (gap < near) sum += 0.85 * (1 - gap / near)
+    }
+    return sum
+  }
+  const crowd = (i: number) => {
+    let sum = signs.has(at[i]) ? 1.2 : 0
+    const p = place(i)
+    for (let j = 0; j < pins.length; j++) {
+      if (j === i) continue
+      if (at[i] === at[j]) sum += pins[i].shares && pins[j].shares ? 6 : 3
+      else {
+        const q = place(j)
+        const gap = Math.hypot(p[0] - q[0], p[1] - q[1]) / unit
+        if (gap < 2) sum += 0.35 * (2 - gap)
+      }
+    }
+    return sum
+  }
+  /** The cost of everything that changes when these pins move. */
+  const cost = (moved: readonly number[]) => {
+    let sum = 0
+    for (const i of moved) sum += crowd(i)
+    for (let i = 0; i < spans.length; i++) {
+      const s = spans[i]
+      if (!moved.includes(s.from) && !moved.includes(s.to)) continue
+      sum += alone(s)
+      for (let j = 0; j < spans.length; j++) if (j !== i) sum += both(s, spans[j])
+    }
+    return sum
+  }
+  let now = 0,
+    best = 0,
+    kept = [...at]
+  const loose = pins.flatMap((p, i) => (p.squares.length > 1 ? [i] : []))
+  const turns = Math.min(7000, loose.length * 450)
+  for (let t = 0; t < turns; t++) {
+    const heat = 2.4 * (1 - t / turns) ** 2 + 0.01
+    const i = loose[Math.floor(next() * loose.length)]
+    const to = pins[i].squares[Math.floor(next() * pins[i].squares.length)]
+    if (to === at[i]) continue
+    const other = pins[i].shares ? -1 : pins.findIndex((q, k) => k !== i && !q.shares && at[k] === to)
+    const moved = other < 0 ? [i] : [i, other]
+    const old = at[i]
+    const before = cost(moved)
+    at[i] = to
+    if (other >= 0) at[other] = old
+    const change = cost(moved) - before
+    if (change < 0 || next() < Math.exp(-change / heat)) {
+      now += change
+      if (now < best - 1e-9) {
+        best = now
+        kept = [...at]
+      }
+    } else {
+      at[i] = old
+      if (other >= 0) at[other] = to
+    }
+  }
+  return kept
+}

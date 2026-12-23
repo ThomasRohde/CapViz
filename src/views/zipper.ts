@@ -15,13 +15,15 @@ export const zipper = defineView({
     'Each pair of teeth is one group. The length of a bar shows the value in each organisation. Below the slider, the decision is made and the zipper is closed. Above the slider, the groups are still open.',
   aspect: 1.6,
   ground: (t) => groundOf(t, '#EEF2F4'),
+  limit: 60,
+  counts: 'groups',
   channels: [
     {
       key: 'ours',
       label: 'Ours',
       kind: 'measure',
       roles: ['maturity'],
-      any: true,
+      any: 'unknown',
       hint: 'Add your own value, such as maturity.',
     },
     {
@@ -99,10 +101,12 @@ export const zipper = defineView({
       const y = y0 + i * rh + rh / 2
       const d = off(y)
       const grey = c.tint(c.quiet, 0.7)
-      const ca =
-        r.v === 'ours' ? A : r.v === 'open' ? c.tint(A, 0.4) : r.v === 'new' ? grey : c.tint(A, 0.78)
-      const cb =
-        r.v === 'theirs' ? B : r.v === 'open' ? c.tint(B, 0.4) : r.v === 'new' ? grey : c.tint(B, 0.78)
+      const ca = c.plate(
+        r.v === 'ours' ? A : r.v === 'open' ? c.tint(A, 0.4) : r.v === 'new' ? grey : c.tint(A, 0.78),
+      )
+      const cb = c.plate(
+        r.v === 'theirs' ? B : r.v === 'open' ? c.tint(B, 0.4) : r.v === 'new' ? grey : c.tint(B, 0.78),
+      )
       const h = rh * 0.74
       const la = Math.max(34, r.a * unit),
         lb = Math.max(34, r.b * unit)

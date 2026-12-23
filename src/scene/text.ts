@@ -66,6 +66,17 @@ export interface FitOptions {
   scale?: number
 }
 
+/** Endings that can stand on a new line after a hyphen. The breaks are correct in English. */
+const ending =
+  /^(\p{L}{4,}?)(tions?|sions?|ments?|mental|gences?|ences?|nances?|tances?|ances?|ability|bility|ships?|ings?|tures?|ness|tors?|ics|ware|works?)$/iu
+/** Cut one long word in two or more parts. A soft hyphen in the name always wins. */
+function parts(word: string): string[] {
+  if (word.includes('\u00AD'))
+    return word.split('\u00AD').map((w, i, all) => (i < all.length - 1 ? w + '-' : w))
+  const m = /^(\p{L}{3,}([nmpt]))(\2ing)$/iu.exec(word) ?? ending.exec(word)
+  return m ? [m[1] + '-', m[m.length - 1]] : [word]
+}
+
 export class TextTools {
   constructor(
     readonly face: Face,
@@ -84,12 +95,18 @@ export class TextTools {
     return this.face.width(text, size, weight)
   }
 
-  /** Break a name between words. Long words get a break after a hyphen or a slash. */
-  wrap(text: string, size: number, max: number, weight = 500): string[] {
+  /**
+   * Break a name between words. Long words get a break after a hyphen or a slash. With `inside`, a word
+   * that is too long also breaks before a known ending.
+   */
+  wrap(name: string, size: number, max: number, weight = 500, inside = false): string[] {
+    const text = inside ? name : name.replaceAll('\u00AD', '')
+    const long = (w: string) => this.width(w, size, weight) > max
     const words = text
       .split(/\s+/)
       .filter(Boolean)
-      .flatMap((w) => (this.width(w, size, weight) > max ? w.split(/(?<=[-/])/) : [w]))
+      .flatMap((w) => (long(w) ? w.split(/(?<=[-/])/) : [w]))
+      .flatMap((w) => (inside && long(w) ? parts(w) : [w.replaceAll('\u00AD', '')]))
     const out: string[] = []
     let line = ''
     for (const w of words) {
@@ -119,14 +136,16 @@ export class TextTools {
     return undefined
   }
 
-  /** The same as `fit`, but the smallest size gets an ellipsis when nothing fits. */
+  /** The same as `fit`, but a long word can break, and the smallest size gets an ellipsis when nothing fits. */
   place(names: string | readonly string[], o: FitOptions): Fitted {
     const ok = this.fit(names, o)
     if (ok) return ok
     const { width, height, min, weight, lines, leading } = this.room(o)
     const name = typeof names === 'string' ? names : names[0]
     const count = Math.max(1, Math.min(lines, Math.floor(height / (min * leading))))
-    const all = this.wrap(name, min, width, weight)
+    const broken = this.wrap(name, min, width, weight, true)
+    const whole = broken.length <= count && broken.every((l) => this.width(l, min, weight) <= width)
+    const all = whole ? broken : this.wrap(name, min, width, weight)
     const kept = all.slice(0, count)
     const last = kept.length - 1
     kept.forEach((l, i) => {
@@ -139,7 +158,7 @@ export class TextTools {
       leading: min * leading,
       width: Math.max(...kept.map((l) => this.width(l, min, weight))),
       height: kept.length * min * leading,
-      cut: true,
+      cut: !whole,
     }
   }
 

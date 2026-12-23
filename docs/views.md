@@ -1,4 +1,4 @@
-# The 22 views
+# The 42 views
 
 Each view answers one question. A view gets its data through channels. CapViz connects a channel to the attribute, the set or the list that fits. To make a different choice, use `encode`, for example `{ encode: { size: "people" } }`.
 
@@ -13,6 +13,18 @@ The pictures show an invented bank. This page comes from the code: run `node too
 ![Capability map](images/map.webp)
 
 Id: `map`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `color` | Colour | a value for each capability with the role `maturity`, `risk`, `importance` | no |
+
+### Deep map
+
+**Where is each capability, down to the last level?** The full model on one sheet. Zoom in, and each box shows what is inside. A box keeps its place, so you always know where you are. The colour of a box is the value of all that is in it.
+
+![Deep map](images/deep.webp)
+
+Id: `deep`
 
 | Channel | Shows | Data | Necessary |
 |---|---|---|---|
@@ -57,6 +69,39 @@ Id: `patchwork`
 | Channel | Shows | Data | Necessary |
 |---|---|---|---|
 | `units` | Units | a set with the role `units`, `systems`, `products` | yes |
+
+### Constellations
+
+**Which capabilities belong together, whatever the organisation chart says?** Each star is a capability, coloured by domain. Lines join capabilities that need each other or share journeys, products, programmes or systems. The star in a ring has the strongest ties and names its constellation. The bar shows the domains.
+
+![Constellations](images/constellations.webp)
+
+Id: `constellations`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `links` | Links | `links` | yes |
+| `size` | Size of a star | a value for each capability with the role `importance` | no |
+| `journeys` | Journeys | a set with the role `journeys` | no |
+| `products` | Products | a set with the role `products` | no |
+| `programmes` | Programmes | a set with the role `programmes` | no |
+| `systems` | Systems | a set with the role `systems` | no |
+
+- Parameter `groups`: Size of the constellations.
+
+### Spectrum
+
+**Who does the same work?** Each dark strip is one item, such as a unit or a system. A bright line shows each capability that it has. Strips with many equal lines stand together. The white frame and the brackets show how much they share.
+
+![Spectrum](images/spectrum.webp)
+
+Id: `spectrum`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `set` | Strips | a set with the role `units`, `products`, `systems`, `journeys`, `programmes` | yes |
+
+- Parameter `strips`: Compare.
 
 ## How good we are
 
@@ -114,6 +159,40 @@ Id: `fog`
 - Parameter `months`: Months without new assessments, from 0 to 24 months.
 - Parameter `good`: A value stays good for, from 3 to 36 months.
 
+### Snakes and ladders
+
+**What can pull us down, and what lifts us up?** The weakest capability is first. A snake goes from a strong capability down to a weak one that it needs. Thick snakes are worse. A ladder goes up to a target, with a programme if the model has any.
+
+![Snakes and ladders](images/ladders.webp)
+
+Id: `ladders`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `level` | Place on the board | a value for each capability with the role `maturity` | yes |
+| `links` | Snakes | `links` | yes |
+| `target` | Top of the ladder | a value for each capability with the role `target` | no |
+| `weight` | Importance | a value for each capability with the role `importance` | no |
+| `programmes` | Programmes | a set with the role `programmes` | no |
+
+- Parameter `show`: Show.
+
+### Circuit board
+
+**Where can AI help, and are we ready for it?** Each chip is a capability, and its bar shows the work that AI can do. Bright chips can start now. The green lines go to the best places to start. An open switch shows that a capability is not ready.
+
+![Circuit board](images/circuit.webp)
+
+Id: `circuit`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `automation` | Work that AI can do | a value for each capability with the role `automation` | yes |
+| `ready` | Readiness | a value for each capability with the role `maturity`, `aspect` | yes |
+| `weight` | Importance | a value for each capability with the role `importance` | no |
+
+- Parameter `border`: Ready from, from 1 to 5.
+
 ## Money and strategy
 
 ### Territory map
@@ -168,6 +247,82 @@ Id: `sealevel`
 
 - Parameter `level`: Level of the market, from 0 to 100 points.
 
+### Receipt
+
+**What does each product cost, line by line?** Each receipt is a product, and each line is a capability with its cost. When more than one product uses a capability, each one pays an equal part. The long strip has the capabilities that no product uses.
+
+![Receipt](images/receipt.webp)
+
+Id: `receipt`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `cost` | Cost | a value for each capability with the role `cost`, `people` | yes |
+| `products` | Products | a set with the role `products`, `journeys` | yes |
+
+### Fortress
+
+**Where can a rival break in?** Each wall section is a capability. A thick wall is a large lead or a high maturity. A large store behind it means high importance. An arrow marks a breach: important work behind a wall thinner than the dashed line.
+
+![Fortress](images/fortress.webp)
+
+Id: `fortress`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `wall` | Thickness of the wall | a value for each capability with the role `advantage`, `maturity` | yes |
+| `importance` | What the wall protects | a value for each capability with the role `importance` | yes |
+
+- Parameter `limit`: A wall is too thin below, from 0 to 100 points.
+
+### Orchard
+
+**Which improvement gives the most for the least effort?** Each fruit is a capability below its target. A large fruit gives more value: importance times gap. A high fruit needs more effort: gap times yearly cost. Pick the large fruit that the ladder reaches.
+
+![Orchard](images/orchard.webp)
+
+Id: `orchard`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `now` | Now | a value for each capability with the role `maturity` | yes |
+| `target` | Target | a value for each capability with the role `target` | yes |
+| `importance` | Value of one step | a value for each capability with the role `importance` | no |
+| `cost` | Effort of one step | a value for each capability with the role `cost`, `people` | no |
+
+- Parameter `reach`: The ladder reaches this part of the fruit, from 10 to 100 %.
+
+### Autumn
+
+**What can we let go, and what does it save?** Each leaf is a capability, and its area is its cost. A leaf holds better when it is important, ahead of the market or needed by others. These count equally. The wind takes the weakest leaves. Talk about those first.
+
+![Autumn](images/autumn.webp)
+
+Id: `autumn`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `size` | Area of a leaf | a value for each capability with the role `cost`, `people` | yes |
+| `importance` | Importance | a value for each capability with the role `importance`, `advantage` | yes |
+| `advantage` | Lead over the market | a value for each capability with the role `advantage` | no |
+| `links` | Links | `links` | no |
+
+- Parameter `wind`: Wind, from 0 to 42.
+
+### Balance
+
+**How few capabilities take half of the money?** Each weight is a capability, and its area is its money. The left pan has the largest ones, and the right pan has all the others. The lower pan has more money. See how few weights balance all the others.
+
+![Balance](images/balance.webp)
+
+Id: `balance`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `size` | Weight | a value for each capability with the role `cost`, `people` | yes |
+
+- Parameter `left`: Capabilities on the left, from 1 to 87.
+
 ## What depends on what
 
 ### Transit map
@@ -212,6 +367,28 @@ Id: `shockwave`
 - Parameter `capability`: Capability that stops.
 - Parameter `hours`: Time after the failure, from 0 to 168 hours.
 
+### Outage
+
+**What happens, hour by hour, when this stops?** Time goes from left to right. A bar is the time that a capability is down. The line before a bar is its buffer. It starts at the supplier that stopped it. The strong colour begins where the tolerance ends. An empty bar is a restart. Select a name to make it stop, or play the hours.
+
+![Outage](images/outage.webp)
+
+Id: `outage`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `links` | Links with a delay | `links` | yes |
+| `limit` | Impact tolerance | a value for each capability with the role `tolerance` | no |
+| `restart` | Restart time | a value for each capability with the role `restart` | no |
+| `weight` | Importance | a value for each capability with the role `importance` | no |
+| `systems` | Systems | a set with the role `systems`, `suppliers` | no |
+
+- Parameter `system`: What stops.
+- Parameter `capability`: Capability that stops.
+- Parameter `hours`: Time until the repair, from 1 to 48 hours.
+- Parameter `help`: Help for a loop.
+- Parameter `now`: Hour that you look at, from 0 to 36 hours.
+
 ### Bedrock
 
 **What does each capability stand on?** The groups stand on the surface. The rock below is the technology that carries them. A wide layer carries many groups. Read down to find a weak layer. A cracked layer is at the end of its support.
@@ -239,6 +416,70 @@ Id: `compass`
 | `south` | Technology | a set with the role `systems` | no |
 
 - Parameter `capability`: Capability.
+
+### Iceberg
+
+**How much work is below what the customer sees?** Each piece of ice is a capability. The customer sees only those above the water. Deeper ice is more links away. The loose block has no path to the customer. Select a piece at the top to see its support.
+
+![Iceberg](images/iceberg.webp)
+
+Id: `iceberg`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `links` | Links | `links` | yes |
+| `seen` | Seen by the customer | a value for each capability with the role `visibility` | no |
+| `size` | Area of the ice | a value for each capability with the role `cost`, `people`, `importance` | no |
+| `journeys` | Journeys | a set with the role `journeys` | no |
+
+- Parameter `top`: Show the work that supports.
+
+### Clockwork
+
+**Where do we wait for ourselves?** Gold gears form a loop: each waits for the one before it, so none can start. Cut the link at the hand, and see what can start. The spring wheel counts all that wait. Large gears have many links.
+
+![Clockwork](images/clockwork.webp)
+
+Id: `clockwork`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `links` | Links | `links` | yes |
+
+- Parameter `cuts`: Links that we cut, from 0 to 4.
+
+### Cell division
+
+**What must we cut or copy if one part leaves?** One part leaves in its own cell. Both cells need the capabilities in the middle. A full shape is the original, an empty shape is the copy. A thread with a bead is a link to cut.
+
+![Cell division](images/division.webp)
+
+Id: `division`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `links` | Links | `links` | yes |
+| `size` | Size | a value for each capability with the role `cost`, `people` | no |
+| `products` | Products that can leave | a set with the role `products` | no |
+| `units` | Units that can leave | a set with the role `units` | no |
+
+- Parameter `part`: Part that leaves.
+
+### Pinball
+
+**How many times does the work change hands?** The ball is the work of one journey. Each bumper is a domain or a unit, and its numbered lamps are the steps. Each line is a change of hands. In a long journey, a thick line is many changes.
+
+![Pinball](images/pinball.webp)
+
+Id: `pinball`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `journeys` | Journeys | a set with the role `journeys`, `products` | yes |
+| `units` | Units | a set with the role `units` | no |
+
+- Parameter `journey`: Journey.
+- Parameter `by`: Bumpers.
 
 ## Time and change
 
@@ -305,3 +546,91 @@ Id: `zipper`
 | `ours` | Ours | a value for each capability with the role `maturity` | yes |
 | `theirs` | Theirs | a value for each capability with the role `partner` | yes |
 | `decision` | Decision | a value for each capability with the role `decision` | no |
+
+### Eyes in the dark
+
+**Which gaps does nobody work on?** Each fire is a programme. The owls round it are the capabilities that it changes. The eyes in the dark are gaps without a programme. Large eyes show a large gap in an important capability.
+
+![Eyes in the dark](images/eyes.webp)
+
+Id: `eyes`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `programmes` | Fires | a set with the role `programmes` | yes |
+| `maturity` | Maturity | a value for each capability with the role `maturity` | yes |
+| `target` | Target | a value for each capability with the role `target` | yes |
+| `importance` | Importance | a value for each capability with the role `importance` | no |
+
+- Parameter `month`: Time of the plan, from 0 to 21.
+
+### Forecast
+
+**Where does trouble come in the next months?** Each place is a group. Its pressure falls with a high load, with many programmes, and with a low maturity. A thick line goes round each storm. Blue triangles point at a group that gets much worse next.
+
+![Forecast](images/forecast.webp)
+
+Id: `forecast`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `load` | Load | a value for each capability with the role `load` | yes |
+| `programmes` | Programmes | a set with the role `programmes` | no |
+| `maturity` | Maturity | a value for each capability with the role `maturity` | no |
+
+- Parameter `month`: Month of the forecast, from 1 to 12.
+
+### Arrivals
+
+**When does each capability reach its target?** Each line is a capability. It arrives at its target when the last programme that changes it ends. The gate is its domain. The orange lines have no flight, because no programme changes them.
+
+![Arrivals](images/arrivals.webp)
+
+Id: `arrivals`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `value` | From | a value for each capability with the role `maturity` | yes |
+| `target` | To | a value for each capability with the role `target` | yes |
+| `programmes` | Flights | a set with the role `programmes` | yes |
+| `importance` | Importance | a value for each capability with the role `importance` | no |
+| `links` | Links | `links` | no |
+
+- Parameter `gate`: Gate.
+- Parameter `order`: Order.
+- Parameter `part`: Part of the list, from 1 to 6.
+
+### Round table
+
+**Who must be in the room for this change?** Each person at the table owns capabilities in the programme, and a wide place has many cards. Each person outside the glass is a group: its cards need something that changes, but they are not in the programme.
+
+![Round table](images/table.webp)
+
+Id: `table`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `programmes` | Programmes | a set with the role `programmes` | yes |
+| `units` | Units | a set with the role `units` | no |
+| `links` | Links | `links` | no |
+| `importance` | Importance | a value for each capability with the role `importance` | no |
+
+- Parameter `programme`: Programme.
+
+### Ascent
+
+**What must we improve first?** Each tent is a capability below its target. It waits for its suppliers, so it stands above them. Start at the lowest camp. The red route is the longest chain. Select a tent to see its own.
+
+![Ascent](images/ascent.webp)
+
+Id: `ascent`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `maturity` | Maturity | a value for each capability with the role `maturity` | yes |
+| `target` | Target | a value for each capability with the role `target` | yes |
+| `links` | Links | `links` | yes |
+| `importance` | Size of a tent | a value for each capability with the role `importance` | no |
+
+- Parameter `gap`: Smallest gap that counts, from 0.5 to 2.5.
+- Parameter `capability`: Route through.

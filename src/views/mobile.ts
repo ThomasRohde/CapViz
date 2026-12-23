@@ -66,13 +66,14 @@ export const mobile = defineView({
   guide:
     'Each shape is a group. Its area shows the money. Each beam hangs from its strategic centre. If the money agrees with the strategy, the beam is level. The low side gets more money than its importance.',
   ground: (t) => groundOf(t, '#F1F5F6'),
+  limit: 100,
+  counts: 'groups',
   channels: [
     {
       key: 'size',
       label: 'Load',
       kind: 'measure',
       roles: ['cost', 'people'],
-      any: true,
       hint: 'Add an amount, such as cost.',
     },
     {
@@ -80,7 +81,6 @@ export const mobile = defineView({
       label: 'Importance',
       kind: 'measure',
       roles: ['importance', 'advantage'],
-      any: true,
       hint: 'Add the strategic importance.',
     },
   ],
@@ -94,8 +94,15 @@ export const mobile = defineView({
       even = fair({ leaves } as Node)
     const share = domains.map((d) => ({ d, load: load(d) / all, fair: fair(d) / even }))
     const of = domains.map((d) => groups.filter((q) => q.domain === d))
-    const wide = c.width / domains.length
-    const lanes = wide < 105 || (wide < 135 && c.height > 700) ? 2 : 1
+    // One beam needs columns that are wide enough for a name, and strings that are long enough.
+    const good = (n: number) =>
+      Math.min(1, (c.width - 52) / Math.ceil(domains.length / n) / 118) * Math.min(1, c.height / n / 340)
+    const lanes = range(Math.min(6, domains.length)).reduce(
+      (a, i) => (good(i + 1) > good(a) + 0.02 ? i + 1 : a),
+      1,
+    )
+    // With many groups in one domain, the shapes hang in two columns below their beam.
+    const many = Math.max(...of.map((q) => q.length)) > 5
     const rows = rowsOf(
       domains.map(() => 1),
       lanes,
@@ -124,45 +131,68 @@ export const mobile = defineView({
       const by = y0 + 22 * k
       const B = beam(main.hang, by, X, main.angle, 14 * k)
       wires.push(
-        wire('M' + n(main.hang) + ' ' + n(y0 - 200) + 'V' + n(by), 2),
+        wire('M' + n(main.hang) + ' ' + n(lane ? y0 + 4 : -200) + 'V' + n(by), 2),
         wire(B.d, 3.2),
         circle(main.hang, by, 5, { fill: c.ink }),
       )
-      const most = Math.max(...groups.map((q) => load(q)))
+      // Each beam below the first one hangs from its own hook.
+      if (lane) wires.push(wire('M' + n(main.hang - 16) + ' ' + n(y0 + 4) + 'h32', 3.2))
+      const top = Math.max(...groups.map((q) => load(q)))
       const crowd = Math.max(...of.map((q) => q.length)) > 4 ? 0.6 : 1
-      const unit = (Math.min((cell * 0.46) ** 2 / 0.62, high * high * 0.05) / most) * crowd
+      const tier = (high * 0.68) / Math.ceil(Math.max(...of.map((q) => q.length)) / 2)
+      const unit = many
+        ? (Math.min(cell * 0.2, tier * 0.3) ** 2 * 2.05) / top
+        : (Math.min((cell * 0.46) ** 2 / 0.62, high * high * 0.024) / top) * crowd
+      // The two shares have the same form in all domains. Without room, they are in the tooltip only.
+      const small = Math.max(10, 13 * Math.min(1, k))
+      const forms = [' of ', ' '].map((of) => (q: { load: number; fair: number }) => [
+        Math.round(q.load * 100) + '%' + of + lower(size.label),
+        Math.round(q.fair * 100) + '%' + of + 'importance',
+      ])
+      // The last name has the least room: from its string to the edge of the drawing.
+      const side = cell / 2 + edge - 11,
+        room = Math.min(cell - 12, side)
+      const form =
+        forms.find((f) => share.every((q) => f(q).every((t) => c.text.width(t, small) < room))) ??
+        (() => [])
       row.forEach((di, i) => {
         const d = domains[di],
           hue = c.color(d)
         const [bx, byy] = B.at(X[i])
-        const yy = byy + (i % 2 ? 0.24 : 0.118) * high
-        const count = of[di].length
-        const step = Math.min(58 * k, (cell * 0.72) / Math.max(1, count - 1))
-        const xs = range(count).map((j) => (j - (count - 1) / 2) * step)
-        const b = balance(xs, of[di].map(load), of[di].map(fair), 34, 24)
-        const at = xs.map((x) => bx + x - b.hang)
-        const D = beam(bx, yy, at, count > 1 ? b.angle : 0, 8 * k)
-        wires.push(
-          wire('M' + n(bx) + ' ' + n(byy) + 'V' + n(yy), 1.8),
-          wire(D.d, 2.4),
-          circle(bx, yy, 3.6, { fill: c.ink }),
-        )
         const name = c.text.place(d.short, {
-          width: cell * 0.62,
+          width: Math.min(cell * 0.62, side),
           height: 40,
           max: 16 * Math.min(1.1, Math.max(0.8, k)),
           min: 9,
           weight: 700,
           lines: 2,
         })
-        const small = Math.max(10, 13 * Math.min(1, k))
-        const shares = [
-          Math.round(share[di].load * 100) + '% of ' + lower(size.label),
-          Math.round(share[di].fair * 100) + '% of importance',
-        ]
+        const shares = form(share[di])
+        const under = byy + 14 + name.height + small * 1.2 * shares.length + 8
         const long = Math.max(name.width, ...shares.map((t) => c.text.width(t, small)))
+        const count = of[di].length
+        const step = Math.min(Math.max(58 * k, 62), (cell * (many ? 0.84 : 0.72)) / Math.max(1, count - 1))
+        const xs = range(count).map((j) => (j - (count - 1) / 2) * step)
+        const b = balance(xs, of[di].map(load), of[di].map(fair), 34, 24)
+        const at = xs.map((x) => bx + x - b.hang)
+        // The raised side of the beam stays below the words.
+        const turn = count > 1 ? b.angle : 0
+        const level = beam(bx, 0, at, turn, 8 * k)
+        const rise = -Math.min(0, ...at.map((x) => level.at(x)[1]))
+        const yy = Math.max(under + rise, byy + (i % 2 ? 0.24 : 0.118) * high)
+        const D = beam(bx, yy, at, turn, 8 * k)
+        wires.push(
+          wire('M' + n(bx) + ' ' + n(byy) + 'V' + n(yy), 1.8),
+          wire(D.d, 2.4),
+          circle(bx, yy, 3.6, { fill: c.ink }),
+        )
         const left = Math.min(bx + 9, c.width - long - 2)
-        const box = { x: left, y: byy + 8, width: long, height: name.height + small * 2.6 }
+        const box = {
+          x: left,
+          y: byy + 8,
+          width: long,
+          height: name.height + 4 + small * 1.2 * shares.length,
+        }
         labels.push(
           c.cap(
             d,
@@ -189,27 +219,33 @@ export const mobile = defineView({
           const [gx, gy] = D.at(at[j])
           const f = plate(Math.max(60, load(group) * unit), group.id)
           const label = c.text.place(group.short, {
-            width: Math.max(70, cell * 0.58),
-            height: 32,
-            max: 14 * Math.min(1.1, Math.max(0.75, k)),
-            min: 9,
+            width: many ? cell * 0.43 : Math.max(70, cell * 0.58),
+            height: many ? Math.max(12, tier * 0.36) : 32,
+            max: many ? 12 : 14 * Math.min(1.1, Math.max(0.75, k)),
+            min: many ? 7.5 : 9,
             weight: 600,
             lines: 2,
           })
           const half = Math.max(f.h, label.width / 2)
-          const place = (tier: number) => {
-            const long = clamp(
-              0.05 * high + room * 0.36 * tier,
-              12,
-              Math.max(14, y0 + high - gy - f.h * 2 - 40),
-            )
-            const box = { x: gx - half, y: gy + long, width: half * 2, height: f.h * 2 + label.height + 8 }
-            return { long, box, clash: sum(taken.map((t) => shared(t, box))) }
+          const most = Math.max(14, y0 + high - gy - f.h * 2 - (many ? label.height + 10 : 40))
+          const at0 = (long: number) => ({
+            long,
+            box: { x: gx - half, y: gy + long, width: half * 2, height: f.h * 2 + label.height + 8 },
+          })
+          let hung
+          if (many) {
+            const lines = Math.ceil(count / 2)
+            const line = (j % lines) + (j < lines ? 0 : 0.5)
+            hung = at0(clamp((line * (y0 + high - yy - 12)) / (lines + 0.5) + 12, 10, most))
+          } else {
+            const place = (tier: number) => {
+              const it = at0(clamp(0.05 * high + room * 0.36 * tier, 12, most))
+              return { ...it, clash: sum(taken.map((t) => shared(t, it.box))) }
+            }
+            const first = count === 1 ? 1 : tiers[j % 3] + (j > 2 ? 0.5 : 0)
+            hung = [first, ...tiers].map(place).reduce((a, b) => (b.clash < a.clash - 1 ? b : a))
           }
-          const first = count === 1 ? 1 : tiers[j % 3] + (j > 2 ? 0.5 : 0)
-          const { long, box } = [first, ...tiers]
-            .map(place)
-            .reduce((a, b) => (b.clash < a.clash - 1 ? b : a))
+          const { long, box } = hung
           taken.push(box)
           const cy = gy + long + f.h
           wires.push(wire('M' + n(gx) + ' ' + n(gy) + 'V' + n(gy + long + 4), 1.3))

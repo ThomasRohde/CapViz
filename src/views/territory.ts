@@ -1,3 +1,4 @@
+import type { Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { line, path, rect } from '../scene/node.js'
 import { area, centroid, clamp, dense, draw, flow, shared } from '../scene/geometry.js'
@@ -16,13 +17,13 @@ export const territory = defineView({
   guide:
     'Land area shows the size of the measure. Each country is a domain. Black lines are the borders of domains. White lines are the borders of groups. Point at a small area to see its name.',
   ground: (t) => groundOf(t, '#CFE2E8', '#0B2733'),
+  limit: 200,
   channels: [
     {
       key: 'size',
       label: 'Land area',
       kind: 'measure',
-      roles: ['cost', 'people', 'importance'],
-      any: true,
+      roles: ['cost', 'people'],
       hint: 'Add an amount, such as cost or the number of people.',
     },
   ],
@@ -75,6 +76,7 @@ export const territory = defineView({
         }),
       ),
     )
+    const named = new Set<Node>()
     const labels: ReturnType<typeof c.label>[] = []
     // A country without a coast gets its name on a plate inside its border.
     const near = (p: Point, q: Polygon) =>
@@ -123,6 +125,7 @@ export const territory = defineView({
               ),
             )
             placed = true
+            named.add(l)
             break
           }
         const [x, y] = centroid(p)
@@ -168,11 +171,13 @@ export const territory = defineView({
     // The names of the countries stand in the sea, beside their coast.
     const cx = c.width / 2,
       cy = c.height / 2
-    const spots: { y: number; side: number }[] = []
+    const spots: { x: number; y: number; w: number; side: number }[] = []
+    const edge = dense(coast, 6)
     for (const d of domains) {
       const mine = land.get(d.id)!
       const shore = shores.get(d)!
-      if (!shore.length) continue
+      // A country with one capability has its name on the land.
+      if (!shore.length || named.has(d)) continue
       const share = m.of(d) ?? 0
       const text = m.text(share)
       const [mx, my] = centroid(mine)
@@ -195,15 +200,30 @@ export const territory = defineView({
       const name = c.text.place(d.short, { width, height: 44, max: 17, min: 11, weight: 700, lines: 2 })
       const w = Math.max(name.width, c.text.width(text, 14))
       let x = ex + side * 6
-      if (side > 0) x = Math.min(x, c.width - w)
-      if (side < 0) x = Math.max(x, w)
       const tall = name.height + 17
       let top = side ? ey - tall / 2 : dy < 0 ? ey - tall : ey + 2
+      // The full name stays in the sea: it moves away from the land until it is free.
+      const free = () => {
+        const l = side > 0 ? x : side < 0 ? x - w : x - w / 2
+        return !edge.some(
+          (p) => p[0] > l - 7 && p[0] < l + w + 7 && p[1] > top - 5 && p[1] < top + tall + 5,
+        )
+      }
+      for (let i = 0; i < 30 && !free(); i++) {
+        if (side) x += (dx / long) * 3
+        top += (dy / long) * 3
+      }
+      if (side > 0) x = Math.min(x, c.width - w)
+      if (side < 0) x = Math.max(x, w)
       for (const s of spots)
-        if (s.side === side && Math.abs(s.y - top) < tall + 4)
+        if (
+          s.side === side &&
+          Math.abs(s.y - top) < tall + 4 &&
+          (side || Math.abs(s.x - x) < (s.w + w) / 2 + 12)
+        )
           top = s.y + (top >= s.y ? 1 : -1) * (tall + 4)
       top = clamp(top, 0, c.height - tall)
-      spots.push({ y: top, side })
+      spots.push({ x, y: top, w, side })
       const anchor = side > 0 ? 'start' : side < 0 ? 'end' : 'middle'
       c.add(
         c.cap(
