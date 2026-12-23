@@ -64,7 +64,7 @@ async function perform(b, from, to, write) {
   })
   await page.clock.install({ time: new Date('2026-12-23T12:00:00') })
   await page.goto(site.url + 'atlas/?view=map')
-  await page.waitForFunction('window.atlasApp')
+  await page.waitForFunction('window.atlasApp?.view().view.id')
   await page.evaluate(() => document.fonts.ready)
   await page.clock.pauseAt(new Date('2026-12-23T12:01:00'))
   await page.clock.runFor(2000)
