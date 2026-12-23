@@ -390,7 +390,9 @@
      "state": "supported",
      "capabilities": [
       "1.4",
-      "1.7"
+      "1.7",
+      "1.3",
+      "1.5"
      ]
     },
     {
@@ -402,7 +404,10 @@
       "3.1",
       "4.3",
       "4.5",
-      "4.6"
+      "4.6",
+      "4.4",
+      "4.7",
+      "3.5"
      ]
     },
     {
@@ -438,7 +443,8 @@
       "6.2",
       "6.4",
       "6.5",
-      "6.3"
+      "6.3",
+      "6.7"
      ]
     },
     {
@@ -458,7 +464,8 @@
      "capabilities": [
       "7.1",
       "7.2",
-      "7.6"
+      "7.6",
+      "7.5"
      ]
     },
     {
@@ -490,7 +497,12 @@
      "capabilities": [
       "8.2",
       "8.3",
-      "8.4"
+      "8.4",
+      "8.1",
+      "8.5",
+      "8.6",
+      "8.8",
+      "10.6"
      ]
     },
     {
@@ -517,6 +529,41 @@
      ]
     },
     {
+     "id": "partner",
+     "name": "Partner portal",
+     "layer": "Applications",
+     "state": "supported",
+     "capabilities": [
+      "3.8"
+     ]
+    },
+    {
+     "id": "control",
+     "name": "Control register",
+     "layer": "Applications",
+     "state": "supported",
+     "capabilities": [
+      "9.5",
+      "9.6",
+      "9.7",
+      "12.9",
+      "12.6"
+     ]
+    },
+    {
+     "id": "plan",
+     "name": "Planning suite",
+     "layer": "Applications",
+     "state": "supported",
+     "capabilities": [
+      "12.1",
+      "11.1",
+      "11.9",
+      "12.8",
+      "12.7"
+     ]
+    },
+    {
      "id": "payment",
      "name": "Payment hub",
      "layer": "Shared platforms",
@@ -526,7 +573,9 @@
       "5.2",
       "5.3",
       "5.4",
-      "5.7"
+      "5.7",
+      "5.5",
+      "5.6"
      ]
     },
     {
@@ -577,6 +626,20 @@
      ]
     },
     {
+     "id": "catalogue",
+     "name": "Product catalogue",
+     "layer": "Data stores",
+     "state": "supported",
+     "capabilities": [
+      "2.1",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7"
+     ]
+    },
+    {
      "id": "warehouse",
      "name": "Data warehouse",
      "layer": "Data stores",
@@ -585,7 +648,10 @@
       "10.4",
       "10.5",
       "1.7",
-      "11.6"
+      "11.6",
+      "1.1",
+      "1.2",
+      "3.7"
      ]
     },
     {
@@ -621,7 +687,8 @@
       "11.7",
       "11.2",
       "11.8",
-      "11.4"
+      "11.4",
+      "8.7"
      ]
     }
    ]
