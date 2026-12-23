@@ -1,0 +1,2890 @@
+{
+  "$schema": "https://thomasrohde.github.io/CapViz/schema/model-v1.json",
+  "id": "university",
+  "name": "University",
+  "description": "A university for education and research with 8 domains, 23 groups and 74 capabilities. All values are invented samples.",
+  "source": "University. An invented sample. The values are not from a real university.",
+  "asOf": "2026-12-01",
+  "measures": {
+    "maturity": { "label": "Maturity", "role": "maturity", "domain": [1, 5] },
+    "target": { "label": "Target", "role": "target", "domain": [1, 5] },
+    "importance": { "label": "Strategic importance", "role": "importance", "domain": [1, 5] },
+    "spend": { "label": "Yearly spend", "role": "cost", "unit": "million euro", "aggregate": "sum" },
+    "lead": {
+      "label": "Lead over similar universities",
+      "role": "advantage",
+      "unit": "points",
+      "domain": [0, 100]
+    },
+    "assessed": { "label": "Last assessment", "role": "assessed" },
+    "people": { "label": "People", "role": "aspect", "domain": [1, 5] },
+    "process": { "label": "Process", "role": "aspect", "domain": [1, 5] },
+    "data": { "label": "Data", "role": "aspect", "domain": [1, 5] },
+    "technology": { "label": "Technology", "role": "aspect", "domain": [1, 5] },
+    "governance": { "label": "Governance", "role": "aspect", "domain": [1, 5] },
+    "partner": { "label": "Partner college", "role": "partner", "domain": [1, 5] },
+    "decision": {
+      "label": "Decision",
+      "role": "decision",
+      "type": "category",
+      "categories": { "ours": "Keep ours", "theirs": "Use theirs", "new": "Build new" }
+    },
+    "load": {
+      "label": "Load",
+      "role": "load",
+      "unit": "%",
+      "limit": 100,
+      "domain": [0, 160],
+      "labels": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    }
+  },
+  "roots": [
+    {
+      "id": "education",
+      "name": "Education",
+      "short": "Education",
+      "description": "Design the programmes, teach them and test what students learned.",
+      "children": [
+        {
+          "id": "programme-development",
+          "name": "Programmes",
+          "description": "Decide what the university teaches, and keep it good.",
+          "people": 3.9,
+          "process": 3,
+          "data": 2.6,
+          "technology": 2.8,
+          "governance": 3.8,
+          "partner": 3.2,
+          "decision": "ours",
+          "load": [
+            49, 51, 54, 57, 65, 72, 83, 87, 84, 75, 64, 60, 51, 51, 50, 52, 52, 51, 51, 53, 53, 49, 47, 51,
+            52, 50, 48, 48, 52, 50, 48, 52, 49, 52, 57, 68, 74, 91, 105, 111, 105, 89, 77, 74, 72, 81, 81,
+            73, 71, 61, 55, 54
+          ],
+          "children": [
+            {
+              "id": "programme-portfolio",
+              "name": "Programme Portfolio Choice",
+              "short": "Portfolio",
+              "description": "Decide which programmes to start, to change and to close.",
+              "maturity": 2.7,
+              "target": 4,
+              "importance": 4,
+              "spend": 1.2,
+              "lead": 41,
+              "assessed": "2025-11-15"
+            },
+            {
+              "id": "course-design",
+              "name": "Course Design",
+              "short": "Course design",
+              "description": "Build a course with clear goals, good material and a fair test.",
+              "maturity": 3.6,
+              "target": 4.1,
+              "importance": 4,
+              "spend": 6.4,
+              "lead": 52,
+              "assessed": "2026-04-21"
+            },
+            {
+              "id": "programme-accreditation",
+              "name": "Programme Accreditation",
+              "short": "Accreditation",
+              "description": "Show the authorities that each programme has the necessary quality.",
+              "maturity": 4.1,
+              "target": 4.1,
+              "importance": 4,
+              "spend": 2.1,
+              "lead": 55,
+              "assessed": "2026-05-18"
+            }
+          ]
+        },
+        {
+          "id": "teaching",
+          "name": "Teaching",
+          "description": "Help students to learn, in the room, in the laboratory and online.",
+          "people": 4.2,
+          "process": 3.7,
+          "data": 3,
+          "technology": 3,
+          "governance": 3.7,
+          "partner": 3.4,
+          "decision": "ours",
+          "load": [
+            63, 61, 68, 69, 72, 77, 83, 90, 94, 88, 86, 78, 74, 66, 69, 66, 60, 60, 64, 63, 58, 60, 58, 53,
+            47, 40, 36, 30, 30, 33, 39, 51, 67, 76, 89, 99, 110, 111, 108, 106, 99, 96, 99, 101, 113, 109,
+            103, 98, 83, 75, 67, 65
+          ],
+          "children": [
+            {
+              "id": "lectures",
+              "name": "Lectures and Seminars",
+              "short": "Lectures",
+              "description": "Teach a group of students in a room.",
+              "maturity": 4.2,
+              "target": 4.3,
+              "importance": 5,
+              "spend": 118,
+              "lead": 66,
+              "assessed": "2026-06-04"
+            },
+            {
+              "id": "practical-teaching",
+              "name": "Laboratory and Field Teaching",
+              "short": "Practical teaching",
+              "description": "Teach skills in laboratories, in clinics and outside.",
+              "maturity": 3.8,
+              "target": 4.1,
+              "importance": 4,
+              "spend": 41,
+              "lead": 61,
+              "assessed": "2026-06-22"
+            },
+            {
+              "id": "online-teaching",
+              "name": "Online Teaching",
+              "short": "Online teaching",
+              "description": "Teach students who are not on the campus.",
+              "maturity": 2.4,
+              "target": 4,
+              "importance": 4,
+              "spend": 7.8,
+              "lead": 29,
+              "assessed": "2025-08-05"
+            },
+            {
+              "id": "thesis-supervision",
+              "name": "Thesis Supervision",
+              "short": "Thesis supervision",
+              "description": "Guide a student through a large independent task.",
+              "maturity": 3.9,
+              "target": 4.2,
+              "importance": 4,
+              "spend": 22,
+              "lead": 58,
+              "assessed": "2026-05-20"
+            }
+          ]
+        },
+        {
+          "id": "assessment",
+          "name": "Assessment",
+          "description": "Find out what each student can do, and give proof of it.",
+          "people": 3.6,
+          "process": 2.8,
+          "data": 2.5,
+          "technology": 2.4,
+          "governance": 3.1,
+          "partner": 3.3,
+          "load": [
+            118, 121, 108, 82, 61, 55, 52, 51, 48, 49, 52, 48, 50, 49, 49, 50, 53, 54, 63, 72, 95, 116, 122,
+            114, 87, 68, 42, 28, 23, 29, 44, 68, 88, 78, 58, 50, 50, 51, 53, 52, 49, 53, 53, 52, 52, 50, 48,
+            53, 68, 89, 107, 114
+          ],
+          "children": [
+            {
+              "id": "examination",
+              "name": "Examination",
+              "short": "Exams",
+              "description": "Test students in a fair way, for one person or for a thousand.",
+              "maturity": 3.4,
+              "target": 4.2,
+              "importance": 5,
+              "spend": 14,
+              "lead": 47,
+              "assessed": "2026-02-23"
+            },
+            {
+              "id": "feedback",
+              "name": "Feedback to Students",
+              "short": "Feedback",
+              "description": "Tell students what was good, what was not, and how to improve.",
+              "maturity": 2.3,
+              "target": 4.2,
+              "importance": 4,
+              "spend": 3.6,
+              "lead": 33,
+              "assessed": "2025-06-12"
+            },
+            {
+              "id": "academic-integrity",
+              "name": "Academic Integrity",
+              "short": "Integrity",
+              "description": "Make sure that the work of a student is really the work of that student.",
+              "maturity": 2,
+              "target": 4.1,
+              "importance": 5,
+              "spend": 0.9,
+              "lead": 24,
+              "assessed": "2023-05-13"
+            },
+            {
+              "id": "degree-award",
+              "name": "Degree Award",
+              "short": "Degrees",
+              "description": "Give the correct degree to the correct person, and prove it for life.",
+              "maturity": 4.4,
+              "target": 4.3,
+              "importance": 4,
+              "spend": 1.3,
+              "lead": 60,
+              "assessed": "2026-06-24"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "recruitment-admission",
+      "name": "Recruitment and Admission",
+      "short": "Admission",
+      "description": "Find the students, select them and welcome them.",
+      "children": [
+        {
+          "id": "student-recruitment",
+          "name": "Student Recruitment",
+          "short": "Recruitment",
+          "description": "Show people at school and in other countries what they can study.",
+          "people": 3.9,
+          "process": 3.6,
+          "data": 3,
+          "technology": 3.2,
+          "governance": 3.5,
+          "partner": 3.5,
+          "decision": "theirs",
+          "load": [
+            52, 56, 68, 78, 88, 96, 86, 79, 64, 57, 56, 50, 54, 53, 50, 49, 54, 51, 54, 52, 55, 50, 50, 54,
+            55, 55, 55, 54, 53, 50, 51, 54, 53, 52, 49, 54, 53, 61, 68, 80, 95, 103, 108, 100, 91, 74, 68,
+            60, 54, 51, 49, 53
+          ],
+          "children": [
+            {
+              "id": "school-outreach",
+              "name": "School Outreach",
+              "short": "School visits",
+              "description": "Visit schools and help young people to choose, also when no parent has a degree.",
+              "maturity": 3.7,
+              "target": 4,
+              "importance": 4,
+              "spend": 2.8,
+              "lead": 50,
+              "assessed": "2026-01-02"
+            },
+            {
+              "id": "international-recruitment",
+              "name": "International Recruitment",
+              "short": "International students",
+              "description": "Find good students in other countries.",
+              "maturity": 3.1,
+              "target": 4.1,
+              "importance": 4,
+              "spend": 6.1,
+              "lead": 39,
+              "assessed": "2026-03-01"
+            },
+            {
+              "id": "open-days",
+              "name": "Open Days",
+              "short": "Open days",
+              "description": "Let people see the campus and speak with students.",
+              "maturity": 4,
+              "target": 3.9,
+              "importance": 3,
+              "spend": 1.1,
+              "lead": 57,
+              "assessed": "2026-05-12"
+            }
+          ]
+        },
+        {
+          "id": "admission",
+          "name": "Admission",
+          "short": "Selection",
+          "description": "Decide who can start.",
+          "people": 3.6,
+          "process": 3,
+          "data": 2.7,
+          "technology": 2.8,
+          "governance": 3.9,
+          "partner": 3.4,
+          "load": [
+            39, 41, 37, 41, 39, 40, 45, 51, 70, 102, 115, 97, 71, 51, 41, 38, 42, 39, 40, 39, 45, 58, 79,
+            112, 121, 110, 83, 61, 45, 44, 39, 42, 42, 37, 39, 43, 41, 40, 41, 40, 43, 40, 43, 38, 40, 43,
+            43, 40, 43, 40, 38, 43
+          ],
+          "children": [
+            {
+              "id": "applications",
+              "name": "Application Handling",
+              "short": "Applications",
+              "description": "Receive each application, and check that it is complete.",
+              "maturity": 3.5,
+              "target": 4.1,
+              "importance": 4,
+              "spend": 3.3,
+              "lead": 48,
+              "assessed": "2026-05-25"
+            },
+            {
+              "id": "applicant-selection",
+              "name": "Applicant Selection",
+              "short": "Offers of a place",
+              "description": "Select students by the same rules for all, and offer them a place.",
+              "maturity": 3.3,
+              "target": 4.1,
+              "importance": 4,
+              "spend": 2.4,
+              "lead": 46,
+              "assessed": "2026-04-19"
+            },
+            {
+              "id": "earlier-study",
+              "name": "Recognition of Earlier Study",
+              "short": "Earlier study",
+              "description": "Decide which earlier courses and work experience count.",
+              "maturity": 1.9,
+              "target": 3.8,
+              "importance": 4,
+              "spend": 0.8,
+              "lead": 25,
+              "assessed": "2024-04-07"
+            }
+          ]
+        },
+        {
+          "id": "enrolment",
+          "name": "Enrolment",
+          "description": "Make a new person a student, with a place, a record and friends.",
+          "people": 3.7,
+          "process": 2.8,
+          "data": 2.6,
+          "technology": 2.3,
+          "governance": 3.3,
+          "partner": 3.6,
+          "decision": "new",
+          "load": [
+            50, 50, 58, 72, 77, 73, 60, 52, 49, 48, 49, 45, 44, 48, 46, 45, 44, 44, 47, 46, 47, 45, 44, 47,
+            45, 47, 50, 59, 72, 88, 96, 101, 116, 123, 130, 111, 87, 64, 47, 46, 47, 47, 43, 49, 49, 44, 48,
+            43, 49, 45, 48, 47
+          ],
+          "children": [
+            {
+              "id": "student-registration",
+              "name": "Student Registration",
+              "short": "Registration",
+              "description": "Give each student a place on the correct programme and courses.",
+              "maturity": 3.2,
+              "target": 4.1,
+              "importance": 4,
+              "spend": 2.2,
+              "lead": 40,
+              "assessed": "2025-12-14"
+            },
+            {
+              "id": "student-records",
+              "name": "Student Records",
+              "short": "Student records",
+              "description": "Keep one correct record of each student, course and grade.",
+              "maturity": 3.1,
+              "target": 4.3,
+              "importance": 5,
+              "spend": 2.6,
+              "lead": 36,
+              "assessed": "2026-02-17"
+            },
+            {
+              "id": "fees-scholarships",
+              "name": "Fees and Scholarships",
+              "short": "Fees and grants",
+              "description": "Collect fees and pay scholarships at the correct time.",
+              "maturity": 3.6,
+              "target": 3.9,
+              "importance": 3,
+              "spend": 1.9,
+              "lead": 43,
+              "assessed": "2026-01-04"
+            },
+            {
+              "id": "student-welcome",
+              "name": "Student Welcome",
+              "short": "Welcome weeks",
+              "description": "Help new students to find their way and to make friends in the first weeks.",
+              "maturity": 4.3,
+              "target": 4.3,
+              "importance": 4,
+              "spend": 1.4,
+              "lead": 68,
+              "assessed": "2026-09-04"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "student-life",
+      "name": "Student Life",
+      "short": "Student life",
+      "description": "Help students to stay, to feel well and to get a job.",
+      "children": [
+        {
+          "id": "study-support",
+          "name": "Study Support",
+          "short": "Study support",
+          "description": "Help each student to finish the study.",
+          "people": 3.8,
+          "process": 3,
+          "data": 1.9,
+          "technology": 2.2,
+          "governance": 3.1,
+          "partner": 3.3,
+          "decision": "new",
+          "load": [
+            73, 84, 99, 107, 97, 83, 73, 67, 61, 63, 60, 63, 58, 59, 61, 63, 70, 80, 88, 97, 94, 78, 68, 59,
+            51, 40, 34, 29, 27, 35, 37, 39, 46, 50, 56, 62, 74, 83, 98, 111, 111, 111, 98, 87, 72, 63, 59,
+            62, 60, 59, 60, 63
+          ],
+          "children": [
+            {
+              "id": "study-guidance",
+              "name": "Study Guidance",
+              "short": "Study guidance",
+              "description": "Help students to plan their study and to make difficult choices.",
+              "maturity": 3.2,
+              "target": 4.2,
+              "importance": 4,
+              "spend": 8.7,
+              "lead": 44,
+              "assessed": "2025-08-15"
+            },
+            {
+              "id": "early-warning",
+              "name": "Early Warning of Dropout",
+              "short": "Early warning",
+              "description": "See that a student is in difficulty before the student leaves.",
+              "maturity": 1.4,
+              "target": 4.1,
+              "importance": 5,
+              "spend": 0.3,
+              "lead": 18,
+              "assessed": "2025-03-03"
+            },
+            {
+              "id": "disability-support",
+              "name": "Disability Support",
+              "short": "Disability support",
+              "description": "Give students with a disability the help and the extra time that they need.",
+              "maturity": 3.5,
+              "target": 4.2,
+              "importance": 4,
+              "spend": 2.9,
+              "lead": 53,
+              "assessed": "2025-05-05"
+            },
+            {
+              "id": "study-skills",
+              "name": "Study Skills Teaching",
+              "short": "Study skills",
+              "description": "Teach students to read, write and plan at a university level.",
+              "maturity": 3.4,
+              "target": 3.9,
+              "importance": 3,
+              "spend": 1.8,
+              "lead": 45,
+              "assessed": "2025-07-06"
+            }
+          ]
+        },
+        {
+          "id": "wellbeing",
+          "name": "Health and Housing",
+          "short": "Wellbeing",
+          "description": "Give students a home and somebody to speak with.",
+          "people": 3.3,
+          "process": 2.4,
+          "data": 2.1,
+          "technology": 2.2,
+          "governance": 2.8,
+          "partner": 3,
+          "load": [
+            83, 92, 97, 91, 83, 75, 69, 61, 61, 59, 63, 60, 62, 62, 63, 60, 62, 61, 64, 61, 61, 63, 60, 56,
+            46, 40, 38, 40, 44, 54, 74, 95, 113, 123, 117, 104, 87, 74, 67, 62, 70, 71, 82, 101, 105, 109,
+            106, 99, 87, 79, 69, 75
+          ],
+          "children": [
+            {
+              "id": "counselling",
+              "name": "Student Counselling",
+              "short": "Counselling",
+              "description": "Speak with students who do not feel well, and find further help.",
+              "maturity": 2.5,
+              "target": 4.1,
+              "importance": 4,
+              "spend": 3.1,
+              "lead": 35,
+              "assessed": "2024-11-14"
+            },
+            {
+              "id": "student-housing",
+              "name": "Student Housing",
+              "short": "Housing",
+              "description": "Find a room for students, first for those from far away.",
+              "maturity": 2.2,
+              "target": 3.8,
+              "importance": 4,
+              "spend": 12,
+              "lead": 27,
+              "assessed": "2024-09-25"
+            },
+            {
+              "id": "hardship-support",
+              "name": "Financial Hardship Support",
+              "short": "Hardship support",
+              "description": "Help a student who cannot pay for rent or food.",
+              "maturity": 3,
+              "target": 3.8,
+              "importance": 3,
+              "spend": 1.6,
+              "lead": 38,
+              "assessed": "2025-04-09"
+            }
+          ]
+        },
+        {
+          "id": "careers",
+          "name": "Careers and Alumni",
+          "short": "Careers",
+          "description": "Bring students and work together, before and after the degree.",
+          "people": 3.6,
+          "process": 2.9,
+          "data": 2.3,
+          "technology": 2.7,
+          "governance": 2.8,
+          "partner": 3.7,
+          "decision": "theirs",
+          "load": [
+            45, 50, 49, 51, 45, 47, 47, 48, 53, 61, 70, 81, 88, 94, 91, 79, 69, 60, 51, 48, 46, 49, 50, 47,
+            46, 50, 50, 49, 46, 50, 49, 50, 50, 49, 48, 51, 48, 48, 51, 54, 60, 74, 86, 89, 85, 78, 60, 52,
+            47, 50, 48, 50
+          ],
+          "children": [
+            {
+              "id": "career-guidance",
+              "name": "Career Guidance",
+              "short": "Career guidance",
+              "description": "Help students to find out what they can do with their degree.",
+              "maturity": 3.3,
+              "target": 3.9,
+              "importance": 4,
+              "spend": 1.9,
+              "lead": 42,
+              "assessed": "2025-10-12"
+            },
+            {
+              "id": "work-placement",
+              "name": "Work Placements",
+              "short": "Work placements",
+              "description": "Find places where students work and learn during their study.",
+              "maturity": 2.8,
+              "target": 4,
+              "importance": 4,
+              "spend": 2.3,
+              "lead": 37,
+              "assessed": "2025-06-08"
+            },
+            {
+              "id": "alumni-relations",
+              "name": "Alumni Relations",
+              "short": "Alumni",
+              "description": "Stay in contact with former students for all their life.",
+              "maturity": 2.9,
+              "target": 3.6,
+              "importance": 3,
+              "spend": 1.5,
+              "lead": 34,
+              "assessed": "2025-02-04"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "research",
+      "name": "Research",
+      "short": "Research",
+      "description": "Find new knowledge, and find the money and the equipment for it.",
+      "children": [
+        {
+          "id": "research-funding",
+          "name": "Research Funding",
+          "short": "Research funding",
+          "description": "Get money for research, and use it by the rules.",
+          "people": 3.8,
+          "process": 2.9,
+          "data": 2.6,
+          "technology": 2.5,
+          "governance": 3.2,
+          "partner": 2.9,
+          "decision": "ours",
+          "load": [
+            61, 72, 92, 113, 125, 110, 90, 74, 58, 53, 52, 62, 66, 79, 87, 93, 87, 78, 66, 59, 59, 56, 54,
+            55, 54, 54, 53, 52, 57, 56, 56, 58, 59, 62, 74, 95, 119, 123, 116, 99, 81, 66, 59, 54, 52, 57,
+            54, 53, 55, 52, 52, 55
+          ],
+          "children": [
+            {
+              "id": "funding-search",
+              "name": "Funding Opportunity Search",
+              "short": "Funding search",
+              "description": "Find the programmes that can pay for an idea.",
+              "maturity": 3.6,
+              "target": 4,
+              "importance": 4,
+              "spend": 1.1,
+              "lead": 49,
+              "assessed": "2026-03-08"
+            },
+            {
+              "id": "grant-applications",
+              "name": "Grant Application Support",
+              "short": "Grant writing",
+              "description": "Help researchers to write an application that can win.",
+              "maturity": 3.9,
+              "target": 4.3,
+              "importance": 5,
+              "spend": 4.2,
+              "lead": 63,
+              "assessed": "2026-07-17"
+            },
+            {
+              "id": "grant-administration",
+              "name": "Grant Administration",
+              "short": "Grant accounts",
+              "description": "Follow the money and the rules of each grant until the last report.",
+              "maturity": 2.6,
+              "target": 4,
+              "importance": 4,
+              "spend": 5.6,
+              "lead": 32,
+              "assessed": "2025-09-24"
+            }
+          ]
+        },
+        {
+          "id": "research-practice",
+          "name": "Research Practice",
+          "short": "Research practice",
+          "description": "Do research that is new, correct and ethical.",
+          "people": 4.5,
+          "process": 3.8,
+          "data": 2.8,
+          "technology": 3.2,
+          "governance": 3.9,
+          "partner": 3.1,
+          "decision": "ours",
+          "load": [
+            65, 65, 69, 66, 64, 68, 69, 65, 65, 67, 65, 67, 67, 68, 69, 76, 76, 79, 89, 93, 92, 92, 89, 87,
+            89, 91, 90, 84, 89, 80, 78, 75, 69, 68, 70, 69, 73, 76, 88, 93, 98, 97, 93, 93, 87, 81, 73, 72,
+            67, 68, 66, 68
+          ],
+          "children": [
+            {
+              "id": "scientific-investigation",
+              "name": "Scientific Investigation",
+              "short": "Investigation",
+              "description": "Ask new questions, and find answers that others can check.",
+              "maturity": 4.5,
+              "target": 4.6,
+              "importance": 5,
+              "spend": 164,
+              "lead": 84,
+              "assessed": "2026-08-17"
+            },
+            {
+              "id": "research-ethics",
+              "name": "Research Ethics Review",
+              "short": "Ethics review",
+              "description": "Check that research does no harm to people, animals and nature.",
+              "maturity": 3.7,
+              "target": 4.1,
+              "importance": 4,
+              "spend": 1.2,
+              "lead": 51,
+              "assessed": "2026-04-14"
+            },
+            {
+              "id": "doctoral-training",
+              "name": "Doctoral Training",
+              "short": "Doctoral training",
+              "description": "Make young researchers independent.",
+              "maturity": 3.8,
+              "target": 4.2,
+              "importance": 4,
+              "spend": 38,
+              "lead": 65,
+              "assessed": "2026-06-10"
+            }
+          ]
+        },
+        {
+          "id": "research-facilities",
+          "name": "Research Facilities",
+          "short": "Research facilities",
+          "description": "Give researchers the instruments, the computers and the data that they need.",
+          "people": 3.7,
+          "process": 2.9,
+          "data": 1.7,
+          "technology": 3,
+          "governance": 2.6,
+          "partner": 2.8,
+          "decision": "ours",
+          "load": [
+            68, 70, 70, 69, 71, 75, 77, 78, 88, 99, 108, 107, 107, 101, 85, 82, 73, 73, 70, 77, 82, 88, 93,
+            101, 97, 85, 77, 74, 75, 67, 69, 67, 70, 74, 70, 76, 77, 80, 86, 97, 103, 109, 110, 107, 104,
+            96, 88, 82, 75, 72, 74, 68
+          ],
+          "children": [
+            {
+              "id": "laboratories",
+              "name": "Laboratory Operation",
+              "short": "Laboratories",
+              "description": "Keep laboratories and instruments ready for use.",
+              "maturity": 3.9,
+              "target": 4.2,
+              "importance": 4,
+              "spend": 57,
+              "lead": 62,
+              "assessed": "2026-06-05"
+            },
+            {
+              "id": "research-computing",
+              "name": "Research Computing",
+              "short": "Research computing",
+              "description": "Give researchers fast computers and help to use them.",
+              "maturity": 3,
+              "target": 4.3,
+              "importance": 4,
+              "spend": 11,
+              "lead": 46,
+              "assessed": "2026-05-16"
+            },
+            {
+              "id": "research-data",
+              "name": "Research Data Stewardship",
+              "short": "Research data",
+              "description": "Keep research data safe, described and ready for others to use.",
+              "maturity": 1.7,
+              "target": 4.2,
+              "importance": 5,
+              "spend": 1,
+              "lead": 22,
+              "assessed": "2024-06-16"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "knowledge-society",
+      "name": "Knowledge and Society",
+      "short": "Society",
+      "description": "Bring knowledge out of the university, and bring questions in.",
+      "children": [
+        {
+          "id": "publication-debate",
+          "name": "Publication and Debate",
+          "short": "Publication",
+          "description": "Make new knowledge open to other researchers and to all people.",
+          "people": 4.3,
+          "process": 3.9,
+          "data": 3.4,
+          "technology": 3.6,
+          "governance": 3.8,
+          "partner": 3,
+          "decision": "ours",
+          "load": [
+            58, 57, 59, 57, 61, 69, 74, 76, 83, 81, 81, 78, 72, 66, 64, 59, 53, 57, 53, 54, 58, 57, 65, 77,
+            85, 89, 84, 73, 63, 57, 56, 54, 56, 56, 56, 56, 52, 51, 51, 51, 57, 51, 53, 56, 62, 66, 79, 88,
+            97, 94, 79, 64
+          ],
+          "children": [
+            {
+              "id": "scholarly-publication",
+              "name": "Scholarly Publication",
+              "short": "Papers and books",
+              "description": "Publish results that other researchers read and use.",
+              "maturity": 4.4,
+              "target": 4.4,
+              "importance": 5,
+              "spend": 6.8,
+              "lead": 78,
+              "assessed": "2026-07-13"
+            },
+            {
+              "id": "open-access",
+              "name": "Open Access Publishing",
+              "short": "Open access",
+              "description": "Make articles free to read for all.",
+              "maturity": 3.1,
+              "target": 4.2,
+              "importance": 4,
+              "spend": 4.7,
+              "lead": 48,
+              "assessed": "2026-04-08"
+            },
+            {
+              "id": "public-engagement",
+              "name": "Public Engagement",
+              "short": "Public debate",
+              "description": "Explain research to people, and take part in public debate.",
+              "maturity": 3.6,
+              "target": 3.8,
+              "importance": 3,
+              "spend": 1.7,
+              "lead": 54,
+              "assessed": "2026-02-07"
+            }
+          ]
+        },
+        {
+          "id": "innovation",
+          "name": "Innovation",
+          "description": "Turn a result into a product or a company.",
+          "people": 3.4,
+          "process": 2.6,
+          "data": 2.4,
+          "technology": 2.3,
+          "governance": 3.1,
+          "partner": 3.4,
+          "load": [
+            46, 41, 41, 42, 44, 45, 47, 53, 61, 67, 70, 75, 75, 68, 58, 54, 48, 48, 46, 44, 42, 42, 41, 43,
+            44, 41, 47, 47, 41, 43, 47, 45, 43, 41, 47, 47, 41, 48, 43, 49, 57, 62, 73, 77, 83, 78, 73, 61,
+            50, 51, 45, 44
+          ],
+          "children": [
+            {
+              "id": "invention-protection",
+              "name": "Invention Protection",
+              "short": "Inventions",
+              "description": "Decide which inventions need a patent, and get it.",
+              "maturity": 3.2,
+              "target": 3.9,
+              "importance": 3,
+              "spend": 1.6,
+              "lead": 45,
+              "assessed": "2025-08-08"
+            },
+            {
+              "id": "company-creation",
+              "name": "New Company Support",
+              "short": "New companies",
+              "description": "Help researchers and students to start a company.",
+              "maturity": 2.7,
+              "target": 4,
+              "importance": 4,
+              "spend": 2.2,
+              "lead": 40,
+              "assessed": "2025-05-15"
+            }
+          ]
+        },
+        {
+          "id": "partnerships",
+          "name": "Partnerships",
+          "description": "Work with companies, public organisations and other universities.",
+          "people": 3.5,
+          "process": 2.7,
+          "data": 2.2,
+          "technology": 2.2,
+          "governance": 2.9,
+          "partner": 3.8,
+          "decision": "theirs",
+          "load": [
+            49, 51, 49, 45, 45, 52, 48, 50, 52, 54, 58, 60, 67, 79, 80, 75, 69, 64, 57, 52, 47, 49, 48, 47,
+            51, 49, 49, 46, 51, 49, 50, 51, 54, 60, 71, 81, 85, 78, 69, 58, 53, 49, 53, 53, 70, 86, 99, 106,
+            96, 83, 65, 54
+          ],
+          "children": [
+            {
+              "id": "industry-partners",
+              "name": "Industry Partnerships",
+              "short": "Industry partners",
+              "description": "Do research together with companies and public organisations.",
+              "maturity": 3.4,
+              "target": 4.1,
+              "importance": 4,
+              "spend": 2.6,
+              "lead": 52,
+              "assessed": "2026-01-24"
+            },
+            {
+              "id": "university-alliances",
+              "name": "University Alliances",
+              "short": "Alliances",
+              "description": "Share courses, students and equipment with other universities.",
+              "maturity": 3.5,
+              "target": 3.9,
+              "importance": 3,
+              "spend": 1.8,
+              "lead": 47,
+              "assessed": "2025-09-05"
+            },
+            {
+              "id": "continuing-education",
+              "name": "Continuing Education",
+              "short": "Adult courses",
+              "description": "Teach people who have a job and come back to learn more.",
+              "maturity": 2.1,
+              "target": 3.9,
+              "importance": 4,
+              "spend": 5.2,
+              "lead": 26,
+              "assessed": "2025-01-16"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "learning-services",
+      "name": "Learning Services",
+      "short": "Learning services",
+      "description": "Give teachers and students a timetable, a library and digital tools.",
+      "children": [
+        {
+          "id": "timetable-rooms",
+          "name": "Timetable and Rooms",
+          "short": "Timetable",
+          "description": "Bring the student, the teacher and the room together at the same time.",
+          "people": 3,
+          "process": 2,
+          "data": 1.9,
+          "technology": 1.6,
+          "governance": 2.3,
+          "partner": 3.4,
+          "decision": "new",
+          "load": [
+            68, 81, 86, 81, 71, 58, 51, 49, 53, 50, 55, 53, 61, 67, 76, 93, 101, 108, 101, 91, 76, 65, 55,
+            52, 49, 54, 52, 56, 59, 76, 101, 129, 142, 125, 102, 77, 61, 53, 56, 54, 53, 53, 56, 59, 71, 83,
+            102, 109, 101, 87, 72, 65
+          ],
+          "children": [
+            {
+              "id": "course-timetabling",
+              "name": "Course Timetabling",
+              "short": "Course timetable",
+              "description": "Give each course a time without a collision for students and teachers.",
+              "maturity": 1.8,
+              "target": 4,
+              "importance": 5,
+              "spend": 1.2,
+              "lead": 20,
+              "assessed": "2024-01-26"
+            },
+            {
+              "id": "exam-scheduling",
+              "name": "Exam Scheduling",
+              "short": "Exam schedule",
+              "description": "Give each exam a day, a room and a guard.",
+              "maturity": 2.7,
+              "target": 4,
+              "importance": 4,
+              "spend": 1.4,
+              "lead": 31,
+              "assessed": "2025-02-12"
+            },
+            {
+              "id": "room-allocation",
+              "name": "Room Allocation",
+              "short": "Rooms",
+              "description": "Give each class a room with the correct size and equipment.",
+              "maturity": 2.1,
+              "target": 3.9,
+              "importance": 4,
+              "spend": 0.9,
+              "lead": 28,
+              "assessed": "2024-10-15"
+            }
+          ]
+        },
+        {
+          "id": "library",
+          "name": "Library",
+          "description": "Give access to what the world knows.",
+          "people": 4.2,
+          "process": 3.9,
+          "data": 3.8,
+          "technology": 3.6,
+          "governance": 4,
+          "partner": 3.4,
+          "decision": "ours",
+          "load": [
+            83, 88, 83, 74, 61, 59, 57, 58, 58, 54, 54, 58, 56, 55, 58, 57, 60, 62, 74, 85, 92, 91, 94, 80,
+            71, 66, 60, 61, 57, 56, 56, 59, 60, 68, 74, 87, 90, 84, 76, 71, 64, 61, 60, 67, 77, 86, 86, 86,
+            77, 67, 68, 71
+          ],
+          "children": [
+            {
+              "id": "collections",
+              "name": "Collection Access",
+              "short": "Collections",
+              "description": "Give students and researchers the books, articles and data that they need.",
+              "maturity": 4.3,
+              "target": 4.3,
+              "importance": 4,
+              "spend": 18,
+              "lead": 59,
+              "assessed": "2026-06-16"
+            },
+            {
+              "id": "information-skills",
+              "name": "Information Skills Teaching",
+              "short": "Information skills",
+              "description": "Teach people to search, to judge a source and to cite it.",
+              "maturity": 3.9,
+              "target": 4,
+              "importance": 3,
+              "spend": 1.6,
+              "lead": 55,
+              "assessed": "2026-05-11"
+            },
+            {
+              "id": "archives",
+              "name": "Archives and Special Collections",
+              "short": "Archives",
+              "description": "Keep unique papers and objects, and let people study them.",
+              "maturity": 3.7,
+              "target": 3.7,
+              "importance": 2,
+              "spend": 2,
+              "lead": 56,
+              "assessed": "2025-10-06"
+            }
+          ]
+        },
+        {
+          "id": "digital-learning",
+          "name": "Digital Learning",
+          "short": "Digital learning",
+          "description": "Give courses a place online.",
+          "people": 3.3,
+          "process": 2.9,
+          "data": 2.4,
+          "technology": 3.2,
+          "governance": 2.9,
+          "partner": 3.5,
+          "load": [
+            96, 99, 89, 74, 59, 57, 56, 54, 57, 56, 57, 54, 51, 56, 52, 56, 56, 52, 55, 66, 80, 91, 100, 92,
+            75, 64, 58, 58, 56, 58, 61, 77, 95, 115, 121, 113, 95, 79, 63, 56, 56, 55, 57, 57, 54, 56, 57,
+            57, 67, 78, 88, 98
+          ],
+          "children": [
+            {
+              "id": "course-spaces",
+              "name": "Digital Course Spaces",
+              "short": "Course spaces",
+              "description": "Give each course one online place for material, tasks and messages.",
+              "maturity": 3.5,
+              "target": 4.2,
+              "importance": 4,
+              "spend": 5.6,
+              "lead": 44,
+              "assessed": "2026-02-19"
+            },
+            {
+              "id": "lecture-recording",
+              "name": "Lecture Recording",
+              "short": "Recordings",
+              "description": "Record lectures so that students can see them again.",
+              "maturity": 3,
+              "target": 3.8,
+              "importance": 3,
+              "spend": 1.2,
+              "lead": 37,
+              "assessed": "2025-05-23"
+            },
+            {
+              "id": "digital-exams",
+              "name": "Digital Exam Service",
+              "short": "Digital exams",
+              "description": "Run exams on computers, also when the network has a problem.",
+              "maturity": 2.2,
+              "target": 4.1,
+              "importance": 4,
+              "spend": 1.9,
+              "lead": 30,
+              "assessed": "2025-02-09"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "campus",
+      "name": "Campus",
+      "short": "Campus",
+      "description": "Keep the buildings good, safe and full of life.",
+      "children": [
+        {
+          "id": "buildings",
+          "name": "Buildings",
+          "description": "Have the correct buildings, and use less energy.",
+          "people": 3.6,
+          "process": 3.1,
+          "data": 2.3,
+          "technology": 2.4,
+          "governance": 3.2,
+          "partner": 3.1,
+          "decision": "ours",
+          "load": [
+            81, 77, 64, 61, 53, 56, 54, 58, 55, 54, 55, 58, 58, 58, 56, 57, 59, 53, 59, 55, 57, 61, 70, 77,
+            82, 89, 93, 91, 92, 95, 99, 97, 90, 74, 63, 59, 54, 57, 53, 54, 57, 58, 63, 78, 89, 103, 106,
+            101, 87, 76, 77, 76
+          ],
+          "children": [
+            {
+              "id": "space-planning",
+              "name": "Campus Space Planning",
+              "short": "Space planning",
+              "description": "Decide how much space the university needs, and for what.",
+              "maturity": 2.5,
+              "target": 4,
+              "importance": 4,
+              "spend": 1.3,
+              "lead": 36,
+              "assessed": "2024-12-20"
+            },
+            {
+              "id": "building-upkeep",
+              "name": "Building Upkeep",
+              "short": "Building upkeep",
+              "description": "Clean, repair and renew the buildings.",
+              "maturity": 3.3,
+              "target": 3.9,
+              "importance": 4,
+              "spend": 48,
+              "lead": 42,
+              "assessed": "2025-11-09"
+            },
+            {
+              "id": "energy-climate",
+              "name": "Energy and Climate",
+              "short": "Energy and climate",
+              "description": "Use less energy, and reach the climate goals.",
+              "maturity": 2.8,
+              "target": 4.2,
+              "importance": 4,
+              "spend": 23,
+              "lead": 41,
+              "assessed": "2026-02-24"
+            }
+          ]
+        },
+        {
+          "id": "campus-services",
+          "name": "Campus Life",
+          "short": "Campus life",
+          "description": "Make each day on the campus safe and pleasant.",
+          "people": 3.9,
+          "process": 3.8,
+          "data": 3,
+          "technology": 3.1,
+          "governance": 4,
+          "partner": 3.4,
+          "decision": "theirs",
+          "load": [
+            58, 61, 61, 61, 57, 56, 57, 55, 55, 60, 61, 61, 60, 56, 56, 63, 65, 70, 79, 82, 76, 75, 68, 60,
+            55, 49, 44, 39, 39, 40, 51, 63, 83, 102, 106, 103, 88, 77, 64, 58, 59, 63, 68, 72, 78, 77, 69,
+            65, 57, 59, 62, 59
+          ],
+          "children": [
+            {
+              "id": "campus-safety",
+              "name": "Campus Safety",
+              "short": "Campus safety",
+              "description": "Keep people and buildings safe at all hours.",
+              "maturity": 3.8,
+              "target": 4,
+              "importance": 4,
+              "spend": 6.3,
+              "lead": 49,
+              "assessed": "2026-04-21"
+            },
+            {
+              "id": "laboratory-safety",
+              "name": "Laboratory Safety",
+              "short": "Laboratory safety",
+              "description": "Make sure that work with chemicals, gas and radiation is safe.",
+              "maturity": 4,
+              "target": 4.4,
+              "importance": 5,
+              "spend": 2.7,
+              "lead": 57,
+              "assessed": "2026-05-04"
+            },
+            {
+              "id": "food-places",
+              "name": "Food and Meeting Places",
+              "short": "Food",
+              "description": "Give people good food and places to meet.",
+              "maturity": 3.4,
+              "target": 3.5,
+              "importance": 2,
+              "spend": 9.2,
+              "lead": 40,
+              "assessed": "2025-08-02"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "leadership-support",
+      "name": "Leadership and Support",
+      "short": "Support functions",
+      "description": "Lead the university, and give it people, money and technology.",
+      "children": [
+        {
+          "id": "governance",
+          "name": "Governance",
+          "description": "Decide the direction, and check the result.",
+          "people": 3.8,
+          "process": 3.4,
+          "data": 2.7,
+          "technology": 2.8,
+          "governance": 3.9,
+          "partner": 3.3,
+          "decision": "ours",
+          "load": [
+            55, 57, 63, 71, 79, 79, 79, 71, 60, 54, 55, 50, 49, 54, 52, 51, 51, 52, 56, 55, 61, 68, 76, 81,
+            81, 68, 59, 55, 56, 54, 53, 51, 52, 51, 57, 60, 69, 79, 95, 105, 114, 106, 93, 82, 66, 58, 52,
+            50, 54, 50, 52, 49
+          ],
+          "children": [
+            {
+              "id": "strategy-budget",
+              "name": "Strategy and Budget",
+              "short": "Strategy and budget",
+              "description": "Decide what is most important, and divide the money.",
+              "maturity": 3.2,
+              "target": 4.1,
+              "importance": 5,
+              "spend": 2.4,
+              "lead": 43,
+              "assessed": "2026-06-11"
+            },
+            {
+              "id": "teaching-quality",
+              "name": "Teaching Quality Review",
+              "short": "Teaching quality",
+              "description": "Find out if the teaching works, and act on the answer.",
+              "maturity": 3.5,
+              "target": 4.1,
+              "importance": 4,
+              "spend": 1.9,
+              "lead": 51,
+              "assessed": "2026-02-12"
+            },
+            {
+              "id": "official-reports",
+              "name": "Statutory Reporting",
+              "short": "Official reports",
+              "description": "Give the ministry and the public correct numbers.",
+              "maturity": 3.7,
+              "target": 3.9,
+              "importance": 4,
+              "spend": 1.4,
+              "lead": 48,
+              "assessed": "2026-03-23"
+            }
+          ]
+        },
+        {
+          "id": "academic-staff",
+          "name": "Academic Staff",
+          "short": "Academic staff",
+          "description": "Find, keep and develop good teachers and researchers.",
+          "people": 3.7,
+          "process": 2.6,
+          "data": 2,
+          "technology": 2.2,
+          "governance": 3.4,
+          "partner": 3.1,
+          "load": [
+            53, 53, 53, 54, 58, 56, 62, 73, 79, 85, 86, 83, 79, 80, 79, 96, 103, 110, 106, 89, 73, 63, 53,
+            51, 51, 56, 57, 52, 56, 54, 52, 58, 56, 59, 61, 61, 72, 82, 92, 92, 93, 85, 69, 63, 60, 53, 51,
+            56, 55, 53, 55, 54
+          ],
+          "children": [
+            {
+              "id": "academic-recruitment",
+              "name": "Academic Recruitment",
+              "short": "Academic posts",
+              "description": "Find and hire the best teachers and researchers.",
+              "maturity": 3.4,
+              "target": 4.4,
+              "importance": 5,
+              "spend": 3.9,
+              "lead": 53,
+              "assessed": "2026-03-18"
+            },
+            {
+              "id": "academic-promotion",
+              "name": "Academic Promotion",
+              "short": "Promotion",
+              "description": "Judge the work of a researcher and teacher in a fair way.",
+              "maturity": 3.3,
+              "target": 3.9,
+              "importance": 4,
+              "spend": 1,
+              "lead": 46,
+              "assessed": "2025-06-16"
+            },
+            {
+              "id": "workload-planning",
+              "name": "Teaching Workload Planning",
+              "short": "Workload plan",
+              "description": "Divide teaching, research and other tasks between persons in a fair way.",
+              "maturity": 1.6,
+              "target": 3.9,
+              "importance": 4,
+              "spend": 0.5,
+              "lead": 21,
+              "assessed": "2024-08-24"
+            },
+            {
+              "id": "pay-contracts",
+              "name": "Pay and Contracts",
+              "short": "Pay and contracts",
+              "description": "Give each person a correct contract and the correct pay.",
+              "maturity": 3.9,
+              "target": 3.9,
+              "importance": 3,
+              "spend": 6.6,
+              "lead": 44,
+              "assessed": "2026-05-01"
+            }
+          ]
+        },
+        {
+          "id": "finance-technology",
+          "name": "Finance and Technology",
+          "short": "Finance and IT",
+          "description": "Keep the accounts, the network and the systems in order.",
+          "people": 3.7,
+          "process": 3.4,
+          "data": 2.9,
+          "technology": 3.1,
+          "governance": 3,
+          "partner": 3.6,
+          "decision": "theirs",
+          "load": [
+            101, 105, 100, 84, 69, 67, 63, 65, 60, 65, 59, 65, 62, 62, 64, 61, 64, 64, 61, 59, 64, 66, 70,
+            71, 77, 81, 77, 73, 72, 74, 77, 99, 121, 127, 122, 95, 77, 71, 61, 63, 61, 64, 62, 62, 65, 70,
+            77, 83, 85, 84, 83, 93
+          ],
+          "children": [
+            {
+              "id": "financial-administration",
+              "name": "Financial Administration",
+              "short": "Finance",
+              "description": "Keep correct accounts, and buy by the rules.",
+              "maturity": 3.8,
+              "target": 4,
+              "importance": 3,
+              "spend": 8.1,
+              "lead": 47,
+              "assessed": "2026-04-22"
+            },
+            {
+              "id": "digital-identity",
+              "name": "Digital Identity and Access",
+              "short": "Sign-in",
+              "description": "Give each person one account with the correct access, from the first day to the last.",
+              "maturity": 3.4,
+              "target": 4.4,
+              "importance": 5,
+              "spend": 1.7,
+              "lead": 38,
+              "assessed": "2026-01-11"
+            },
+            {
+              "id": "cyber-security",
+              "name": "Cyber Security",
+              "short": "Cyber security",
+              "description": "Keep attackers out of an open campus.",
+              "maturity": 2.4,
+              "target": 4.4,
+              "importance": 5,
+              "spend": 3.2,
+              "lead": 31,
+              "assessed": "2023-12-08"
+            },
+            {
+              "id": "it-operation",
+              "name": "IT Operation",
+              "short": "IT operation",
+              "description": "Keep the network, the computers and the systems on.",
+              "maturity": 3.6,
+              "target": 4,
+              "importance": 4,
+              "spend": 19,
+              "lead": 42,
+              "assessed": "2026-05-02"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "links": [
+    { "from": "digital-identity", "to": "course-spaces", "delay": 1 },
+    { "from": "digital-identity", "to": "digital-exams", "delay": 1 },
+    { "from": "digital-identity", "to": "collections", "delay": 1 },
+    { "from": "digital-identity", "to": "online-teaching", "delay": 1 },
+    { "from": "digital-identity", "to": "student-registration", "delay": 2 },
+    { "from": "digital-identity", "to": "research-computing", "delay": 2 },
+    { "from": "digital-identity", "to": "applications", "delay": 4 },
+    { "from": "digital-identity", "to": "lecture-recording", "delay": 2 },
+    { "from": "digital-identity", "to": "examination", "delay": 2 },
+    { "from": "digital-identity", "to": "campus-safety", "delay": 4 },
+    { "from": "digital-identity", "to": "grant-applications", "delay": 24 },
+    { "from": "it-operation", "to": "digital-identity", "delay": 1 },
+    { "from": "it-operation", "to": "course-spaces", "delay": 1 },
+    { "from": "it-operation", "to": "digital-exams", "delay": 1 },
+    { "from": "it-operation", "to": "student-records", "delay": 1 },
+    { "from": "it-operation", "to": "lecture-recording", "delay": 1 },
+    { "from": "it-operation", "to": "research-computing", "delay": 2 },
+    { "from": "it-operation", "to": "collections", "delay": 2 },
+    { "from": "it-operation", "to": "course-timetabling", "delay": 2 },
+    { "from": "it-operation", "to": "applications", "delay": 2 },
+    { "from": "it-operation", "to": "financial-administration", "delay": 4 },
+    { "from": "it-operation", "to": "laboratories", "delay": 8 },
+    { "from": "it-operation", "to": "pay-contracts", "delay": 24 },
+    { "from": "cyber-security", "to": "digital-identity", "delay": 2 },
+    { "from": "cyber-security", "to": "it-operation", "delay": 2 },
+    { "from": "cyber-security", "to": "research-data", "delay": 4 },
+    { "from": "cyber-security", "to": "student-records", "delay": 4 },
+    { "from": "cyber-security", "to": "laboratories", "delay": 24 },
+    { "from": "student-records", "to": "examination", "delay": 4 },
+    { "from": "student-records", "to": "student-registration", "delay": 1 },
+    { "from": "student-records", "to": "study-guidance", "delay": 4 },
+    { "from": "student-records", "to": "fees-scholarships", "delay": 8 },
+    { "from": "student-records", "to": "course-spaces", "delay": 8 },
+    { "from": "student-records", "to": "digital-identity", "delay": 8 },
+    { "from": "student-records", "to": "early-warning", "delay": 24 },
+    { "from": "student-records", "to": "degree-award", "delay": 24 },
+    { "from": "student-records", "to": "exam-scheduling", "delay": 24 },
+    { "from": "student-records", "to": "hardship-support", "delay": 48 },
+    { "from": "student-records", "to": "official-reports", "delay": 72 },
+    { "from": "student-records", "to": "alumni-relations", "delay": 120 },
+    { "from": "course-timetabling", "to": "lectures", "delay": 2 },
+    { "from": "course-timetabling", "to": "room-allocation", "delay": 4 },
+    { "from": "course-timetabling", "to": "practical-teaching", "delay": 4 },
+    { "from": "course-timetabling", "to": "lecture-recording", "delay": 8 },
+    { "from": "course-timetabling", "to": "course-spaces", "delay": 24 },
+    { "from": "course-timetabling", "to": "student-registration", "delay": 24 },
+    { "from": "course-timetabling", "to": "food-places", "delay": 24 },
+    { "from": "course-timetabling", "to": "disability-support", "delay": 24 },
+    { "from": "course-timetabling", "to": "campus-safety", "delay": 48 },
+    { "from": "course-timetabling", "to": "workload-planning", "delay": 72 },
+    { "from": "course-timetabling", "to": "exam-scheduling", "delay": 72 },
+    { "from": "course-timetabling", "to": "energy-climate", "delay": 96 },
+    { "from": "room-allocation", "to": "lectures", "delay": 1 },
+    { "from": "room-allocation", "to": "practical-teaching", "delay": 4 },
+    { "from": "room-allocation", "to": "examination", "delay": 8 },
+    { "from": "room-allocation", "to": "study-skills", "delay": 24 },
+    { "from": "room-allocation", "to": "open-days", "delay": 48 },
+    { "from": "room-allocation", "to": "building-upkeep", "delay": 48 },
+    { "from": "room-allocation", "to": "energy-climate", "delay": 24 },
+    { "from": "exam-scheduling", "to": "examination", "delay": 4 },
+    { "from": "exam-scheduling", "to": "digital-exams", "delay": 8 },
+    { "from": "exam-scheduling", "to": "disability-support", "delay": 24 },
+    { "from": "exam-scheduling", "to": "workload-planning", "delay": 96 },
+    { "from": "exam-scheduling", "to": "room-allocation", "delay": 48 },
+    { "from": "digital-exams", "to": "examination", "delay": 1 },
+    { "from": "digital-exams", "to": "academic-integrity", "delay": 4 },
+    { "from": "digital-exams", "to": "feedback", "delay": 24 },
+    { "from": "examination", "to": "academic-integrity", "delay": 8 },
+    { "from": "examination", "to": "feedback", "delay": 48 },
+    { "from": "examination", "to": "student-records", "delay": 48 },
+    { "from": "examination", "to": "degree-award", "delay": 72 },
+    { "from": "examination", "to": "study-guidance", "delay": 72 },
+    { "from": "feedback", "to": "study-guidance", "delay": 96 },
+    { "from": "feedback", "to": "teaching-quality", "delay": 160 },
+    { "from": "academic-integrity", "to": "degree-award", "delay": 96 },
+    { "from": "academic-integrity", "to": "examination", "delay": 24 },
+    { "from": "degree-award", "to": "alumni-relations", "delay": 120 },
+    { "from": "degree-award", "to": "doctoral-training", "delay": 160 },
+    { "from": "degree-award", "to": "official-reports", "delay": 120 },
+    { "from": "course-design", "to": "course-spaces", "delay": 72 },
+    { "from": "course-design", "to": "online-teaching", "delay": 72 },
+    { "from": "course-design", "to": "lectures", "delay": 120 },
+    { "from": "course-design", "to": "practical-teaching", "delay": 120 },
+    { "from": "course-design", "to": "collections", "delay": 120 },
+    { "from": "programme-portfolio", "to": "course-design", "delay": 160 },
+    { "from": "programme-portfolio", "to": "programme-accreditation", "delay": 160 },
+    { "from": "programme-portfolio", "to": "school-outreach", "delay": 160 },
+    { "from": "programme-accreditation", "to": "programme-portfolio", "delay": 160 },
+    { "from": "programme-accreditation", "to": "open-days", "delay": 160 },
+    { "from": "lectures", "to": "lecture-recording", "delay": 1 },
+    { "from": "lectures", "to": "examination", "delay": 120 },
+    { "from": "lectures", "to": "study-skills", "delay": 72 },
+    { "from": "lectures", "to": "thesis-supervision", "delay": 160 },
+    { "from": "practical-teaching", "to": "examination", "delay": 120 },
+    { "from": "practical-teaching", "to": "work-placement", "delay": 160 },
+    { "from": "online-teaching", "to": "continuing-education", "delay": 24 },
+    { "from": "online-teaching", "to": "examination", "delay": 120 },
+    { "from": "thesis-supervision", "to": "degree-award", "delay": 120 },
+    { "from": "thesis-supervision", "to": "scientific-investigation", "delay": 160 },
+    { "from": "course-spaces", "to": "online-teaching", "delay": 1 },
+    { "from": "course-spaces", "to": "lectures", "delay": 8 },
+    { "from": "course-spaces", "to": "feedback", "delay": 8 },
+    { "from": "course-spaces", "to": "study-guidance", "delay": 48 },
+    { "from": "course-spaces", "to": "early-warning", "delay": 24 },
+    { "from": "lecture-recording", "to": "online-teaching", "delay": 8 },
+    { "from": "lecture-recording", "to": "disability-support", "delay": 24 },
+    { "from": "collections", "to": "scientific-investigation", "delay": 24 },
+    { "from": "collections", "to": "thesis-supervision", "delay": 24 },
+    { "from": "collections", "to": "course-spaces", "delay": 48 },
+    { "from": "collections", "to": "scholarly-publication", "delay": 72 },
+    { "from": "information-skills", "to": "thesis-supervision", "delay": 120 },
+    { "from": "information-skills", "to": "academic-integrity", "delay": 120 },
+    { "from": "archives", "to": "scientific-investigation", "delay": 120 },
+    { "from": "archives", "to": "public-engagement", "delay": 160 },
+    { "from": "school-outreach", "to": "open-days", "delay": 120 },
+    { "from": "school-outreach", "to": "applications", "delay": 160 },
+    { "from": "open-days", "to": "applications", "delay": 120 },
+    { "from": "international-recruitment", "to": "applications", "delay": 96 },
+    { "from": "international-recruitment", "to": "student-housing", "delay": 120 },
+    { "from": "international-recruitment", "to": "fees-scholarships", "delay": 120 },
+    { "from": "applications", "to": "applicant-selection", "delay": 24 },
+    { "from": "applications", "to": "earlier-study", "delay": 24 },
+    { "from": "applications", "to": "international-recruitment", "delay": 72 },
+    { "from": "applicant-selection", "to": "student-registration", "delay": 48 },
+    { "from": "applicant-selection", "to": "student-welcome", "delay": 120 },
+    { "from": "earlier-study", "to": "student-registration", "delay": 48 },
+    { "from": "earlier-study", "to": "study-guidance", "delay": 72 },
+    { "from": "earlier-study", "to": "continuing-education", "delay": 96 },
+    { "from": "student-registration", "to": "digital-identity", "delay": 24 },
+    { "from": "student-registration", "to": "fees-scholarships", "delay": 24 },
+    { "from": "student-registration", "to": "course-timetabling", "delay": 48 },
+    { "from": "student-registration", "to": "student-housing", "delay": 48 },
+    { "from": "student-registration", "to": "student-welcome", "delay": 72 },
+    { "from": "student-registration", "to": "official-reports", "delay": 120 },
+    { "from": "fees-scholarships", "to": "financial-administration", "delay": 48 },
+    { "from": "fees-scholarships", "to": "hardship-support", "delay": 48 },
+    { "from": "student-welcome", "to": "study-guidance", "delay": 96 },
+    { "from": "student-welcome", "to": "counselling", "delay": 120 },
+    { "from": "student-welcome", "to": "early-warning", "delay": 160 },
+    { "from": "early-warning", "to": "study-guidance", "delay": 72 },
+    { "from": "early-warning", "to": "counselling", "delay": 96 },
+    { "from": "study-guidance", "to": "counselling", "delay": 48 },
+    { "from": "study-guidance", "to": "career-guidance", "delay": 120 },
+    { "from": "study-guidance", "to": "early-warning", "delay": 120 },
+    { "from": "study-skills", "to": "thesis-supervision", "delay": 160 },
+    { "from": "disability-support", "to": "examination", "delay": 48 },
+    { "from": "disability-support", "to": "lectures", "delay": 72 },
+    { "from": "counselling", "to": "hardship-support", "delay": 72 },
+    { "from": "counselling", "to": "study-guidance", "delay": 72 },
+    { "from": "student-housing", "to": "student-welcome", "delay": 48 },
+    { "from": "student-housing", "to": "counselling", "delay": 120 },
+    { "from": "career-guidance", "to": "work-placement", "delay": 72 },
+    { "from": "career-guidance", "to": "alumni-relations", "delay": 160 },
+    { "from": "work-placement", "to": "industry-partners", "delay": 120 },
+    { "from": "alumni-relations", "to": "industry-partners", "delay": 160 },
+    { "from": "alumni-relations", "to": "career-guidance", "delay": 160 },
+    { "from": "hardship-support", "to": "student-housing", "delay": 96 },
+    { "from": "funding-search", "to": "grant-applications", "delay": 72 },
+    { "from": "grant-applications", "to": "grant-administration", "delay": 120 },
+    { "from": "grant-applications", "to": "research-ethics", "delay": 72 },
+    { "from": "grant-applications", "to": "strategy-budget", "delay": 160 },
+    { "from": "grant-administration", "to": "scientific-investigation", "delay": 120 },
+    { "from": "grant-administration", "to": "academic-recruitment", "delay": 120 },
+    { "from": "grant-administration", "to": "financial-administration", "delay": 72 },
+    { "from": "scientific-investigation", "to": "doctoral-training", "delay": 48 },
+    { "from": "scientific-investigation", "to": "thesis-supervision", "delay": 48 },
+    { "from": "scientific-investigation", "to": "invention-protection", "delay": 160 },
+    { "from": "scientific-investigation", "to": "scholarly-publication", "delay": 160 },
+    { "from": "scientific-investigation", "to": "public-engagement", "delay": 160 },
+    { "from": "scientific-investigation", "to": "lectures", "delay": 160 },
+    { "from": "research-ethics", "to": "scientific-investigation", "delay": 24 },
+    { "from": "research-ethics", "to": "grant-applications", "delay": 96 },
+    { "from": "doctoral-training", "to": "scientific-investigation", "delay": 72 },
+    { "from": "doctoral-training", "to": "practical-teaching", "delay": 24 },
+    { "from": "laboratories", "to": "practical-teaching", "delay": 1 },
+    { "from": "laboratories", "to": "scientific-investigation", "delay": 2 },
+    { "from": "laboratories", "to": "doctoral-training", "delay": 24 },
+    { "from": "laboratories", "to": "industry-partners", "delay": 72 },
+    { "from": "laboratory-safety", "to": "laboratories", "delay": 1 },
+    { "from": "laboratory-safety", "to": "practical-teaching", "delay": 1 },
+    { "from": "laboratory-safety", "to": "campus-safety", "delay": 4 },
+    { "from": "research-computing", "to": "scientific-investigation", "delay": 4 },
+    { "from": "research-computing", "to": "research-data", "delay": 4 },
+    { "from": "research-computing", "to": "laboratories", "delay": 24 },
+    { "from": "research-data", "to": "scientific-investigation", "delay": 8 },
+    { "from": "research-data", "to": "scholarly-publication", "delay": 72 },
+    { "from": "research-data", "to": "open-access", "delay": 96 },
+    { "from": "research-data", "to": "research-ethics", "delay": 120 },
+    { "from": "scholarly-publication", "to": "open-access", "delay": 72 },
+    { "from": "scholarly-publication", "to": "academic-promotion", "delay": 160 },
+    { "from": "scholarly-publication", "to": "grant-applications", "delay": 160 },
+    { "from": "scholarly-publication", "to": "official-reports", "delay": 160 },
+    { "from": "open-access", "to": "public-engagement", "delay": 120 },
+    { "from": "public-engagement", "to": "school-outreach", "delay": 160 },
+    { "from": "invention-protection", "to": "company-creation", "delay": 120 },
+    { "from": "invention-protection", "to": "industry-partners", "delay": 96 },
+    { "from": "invention-protection", "to": "scholarly-publication", "delay": 48 },
+    { "from": "company-creation", "to": "industry-partners", "delay": 160 },
+    { "from": "industry-partners", "to": "grant-applications", "delay": 120 },
+    { "from": "industry-partners", "to": "work-placement", "delay": 120 },
+    { "from": "industry-partners", "to": "continuing-education", "delay": 160 },
+    { "from": "university-alliances", "to": "international-recruitment", "delay": 160 },
+    { "from": "university-alliances", "to": "course-design", "delay": 160 },
+    { "from": "continuing-education", "to": "financial-administration", "delay": 120 },
+    { "from": "space-planning", "to": "room-allocation", "delay": 120 },
+    { "from": "space-planning", "to": "building-upkeep", "delay": 160 },
+    { "from": "space-planning", "to": "student-housing", "delay": 160 },
+    { "from": "building-upkeep", "to": "laboratories", "delay": 8 },
+    { "from": "building-upkeep", "to": "room-allocation", "delay": 8 },
+    { "from": "building-upkeep", "to": "student-housing", "delay": 24 },
+    { "from": "building-upkeep", "to": "energy-climate", "delay": 24 },
+    { "from": "building-upkeep", "to": "laboratory-safety", "delay": 24 },
+    { "from": "energy-climate", "to": "laboratories", "delay": 4 },
+    { "from": "energy-climate", "to": "it-operation", "delay": 8 },
+    { "from": "energy-climate", "to": "building-upkeep", "delay": 4 },
+    { "from": "energy-climate", "to": "lectures", "delay": 4 },
+    { "from": "campus-safety", "to": "laboratories", "delay": 4 },
+    { "from": "campus-safety", "to": "examination", "delay": 24 },
+    { "from": "campus-safety", "to": "food-places", "delay": 24 },
+    { "from": "food-places", "to": "open-days", "delay": 72 },
+    { "from": "food-places", "to": "student-welcome", "delay": 96 },
+    { "from": "strategy-budget", "to": "programme-portfolio", "delay": 160 },
+    { "from": "strategy-budget", "to": "academic-recruitment", "delay": 120 },
+    { "from": "strategy-budget", "to": "space-planning", "delay": 160 },
+    { "from": "teaching-quality", "to": "course-design", "delay": 120 },
+    { "from": "teaching-quality", "to": "programme-accreditation", "delay": 120 },
+    { "from": "teaching-quality", "to": "programme-portfolio", "delay": 160 },
+    { "from": "official-reports", "to": "strategy-budget", "delay": 160 },
+    { "from": "official-reports", "to": "financial-administration", "delay": 120 },
+    { "from": "academic-recruitment", "to": "lectures", "delay": 160 },
+    { "from": "academic-recruitment", "to": "scientific-investigation", "delay": 160 },
+    { "from": "academic-recruitment", "to": "workload-planning", "delay": 120 },
+    { "from": "academic-promotion", "to": "academic-recruitment", "delay": 160 },
+    { "from": "workload-planning", "to": "course-timetabling", "delay": 96 },
+    { "from": "workload-planning", "to": "lectures", "delay": 120 },
+    { "from": "workload-planning", "to": "thesis-supervision", "delay": 120 },
+    { "from": "pay-contracts", "to": "academic-recruitment", "delay": 72 },
+    { "from": "pay-contracts", "to": "financial-administration", "delay": 48 },
+    { "from": "financial-administration", "to": "grant-administration", "delay": 24 },
+    { "from": "financial-administration", "to": "strategy-budget", "delay": 96 },
+    { "from": "financial-administration", "to": "building-upkeep", "delay": 72 }
+  ],
+  "sets": {
+    "products": {
+      "label": "Degrees and services",
+      "role": "products",
+      "items": [
+        {
+          "id": "bachelor-degree",
+          "name": "Bachelor degree",
+          "capabilities": [
+            "applications",
+            "applicant-selection",
+            "student-registration",
+            "course-timetabling",
+            "lectures",
+            "practical-teaching",
+            "course-spaces",
+            "study-guidance",
+            "examination",
+            "feedback",
+            "student-records",
+            "degree-award"
+          ]
+        },
+        {
+          "id": "master-degree",
+          "name": "Master degree",
+          "capabilities": [
+            "applications",
+            "earlier-study",
+            "student-registration",
+            "course-timetabling",
+            "lectures",
+            "thesis-supervision",
+            "course-spaces",
+            "examination",
+            "student-records",
+            "degree-award",
+            "work-placement",
+            "collections"
+          ]
+        },
+        {
+          "id": "doctoral-degree",
+          "name": "Doctoral degree",
+          "capabilities": [
+            "doctoral-training",
+            "scientific-investigation",
+            "grant-administration",
+            "research-ethics",
+            "research-data",
+            "scholarly-publication",
+            "collections",
+            "degree-award",
+            "student-records"
+          ]
+        },
+        {
+          "id": "course-for-adults",
+          "name": "Course for adults",
+          "capabilities": [
+            "continuing-education",
+            "earlier-study",
+            "online-teaching",
+            "course-spaces",
+            "course-timetabling",
+            "examination",
+            "fees-scholarships",
+            "student-records"
+          ]
+        },
+        {
+          "id": "research-with-a-company",
+          "name": "Research with a company",
+          "capabilities": [
+            "industry-partners",
+            "scientific-investigation",
+            "laboratories",
+            "invention-protection",
+            "grant-administration",
+            "research-data",
+            "research-ethics"
+          ]
+        },
+        {
+          "id": "open-knowledge",
+          "name": "Open knowledge",
+          "capabilities": [
+            "open-access",
+            "public-engagement",
+            "scholarly-publication",
+            "research-data",
+            "archives"
+          ]
+        }
+      ]
+    },
+    "units": {
+      "label": "Organisation units",
+      "role": "units",
+      "items": [
+        {
+          "id": "arts-and-society",
+          "name": "Arts and society",
+          "color": "#1F5FA8",
+          "capabilities": [
+            "programme-portfolio",
+            "course-design",
+            "programme-accreditation",
+            "lectures",
+            "online-teaching",
+            "thesis-supervision",
+            "examination",
+            "feedback",
+            "academic-integrity",
+            "school-outreach",
+            "applicant-selection",
+            "earlier-study",
+            "study-guidance",
+            "study-skills",
+            "career-guidance",
+            "grant-applications",
+            "scientific-investigation",
+            "doctoral-training",
+            "research-data",
+            "scholarly-publication",
+            "public-engagement",
+            "course-timetabling",
+            "exam-scheduling",
+            "room-allocation",
+            "academic-promotion",
+            "workload-planning",
+            "continuing-education",
+            "archives",
+            "academic-recruitment"
+          ]
+        },
+        {
+          "id": "science",
+          "name": "Science",
+          "color": "#E2662F",
+          "capabilities": [
+            "programme-portfolio",
+            "course-design",
+            "programme-accreditation",
+            "lectures",
+            "practical-teaching",
+            "thesis-supervision",
+            "examination",
+            "feedback",
+            "academic-integrity",
+            "school-outreach",
+            "applicant-selection",
+            "earlier-study",
+            "study-guidance",
+            "grant-applications",
+            "scientific-investigation",
+            "doctoral-training",
+            "laboratories",
+            "research-computing",
+            "research-data",
+            "scholarly-publication",
+            "laboratory-safety",
+            "course-timetabling",
+            "exam-scheduling",
+            "room-allocation",
+            "workload-planning",
+            "industry-partners",
+            "company-creation",
+            "academic-recruitment"
+          ]
+        },
+        {
+          "id": "health",
+          "name": "Health",
+          "color": "#F2B632",
+          "capabilities": [
+            "programme-portfolio",
+            "course-design",
+            "programme-accreditation",
+            "lectures",
+            "practical-teaching",
+            "thesis-supervision",
+            "examination",
+            "feedback",
+            "applicant-selection",
+            "earlier-study",
+            "study-guidance",
+            "work-placement",
+            "grant-applications",
+            "scientific-investigation",
+            "doctoral-training",
+            "research-ethics",
+            "laboratories",
+            "research-data",
+            "scholarly-publication",
+            "laboratory-safety",
+            "course-timetabling",
+            "exam-scheduling",
+            "workload-planning",
+            "academic-recruitment"
+          ]
+        },
+        {
+          "id": "business-and-law",
+          "name": "Business and law",
+          "color": "#A8325A",
+          "capabilities": [
+            "programme-portfolio",
+            "course-design",
+            "programme-accreditation",
+            "lectures",
+            "online-teaching",
+            "thesis-supervision",
+            "examination",
+            "feedback",
+            "applicant-selection",
+            "study-guidance",
+            "career-guidance",
+            "work-placement",
+            "alumni-relations",
+            "scientific-investigation",
+            "doctoral-training",
+            "scholarly-publication",
+            "industry-partners",
+            "continuing-education",
+            "course-timetabling",
+            "exam-scheduling",
+            "workload-planning",
+            "academic-recruitment",
+            "international-recruitment"
+          ]
+        },
+        {
+          "id": "student-services",
+          "name": "Student services",
+          "color": "#2F7D4F",
+          "capabilities": [
+            "open-days",
+            "international-recruitment",
+            "applications",
+            "student-registration",
+            "student-records",
+            "fees-scholarships",
+            "student-welcome",
+            "early-warning",
+            "study-guidance",
+            "disability-support",
+            "counselling",
+            "student-housing",
+            "hardship-support",
+            "career-guidance",
+            "degree-award",
+            "exam-scheduling"
+          ]
+        },
+        {
+          "id": "library-and-digital",
+          "name": "Library and digital",
+          "color": "#6B55C9",
+          "capabilities": [
+            "collections",
+            "information-skills",
+            "archives",
+            "open-access",
+            "research-data",
+            "research-computing",
+            "course-spaces",
+            "lecture-recording",
+            "digital-exams",
+            "digital-identity",
+            "cyber-security",
+            "it-operation",
+            "study-skills",
+            "room-allocation"
+          ]
+        },
+        {
+          "id": "central-office",
+          "name": "Central office",
+          "color": "#9FB4BC",
+          "capabilities": [
+            "funding-search",
+            "grant-administration",
+            "research-ethics",
+            "invention-protection",
+            "company-creation",
+            "university-alliances",
+            "space-planning",
+            "building-upkeep",
+            "energy-climate",
+            "campus-safety",
+            "food-places",
+            "strategy-budget",
+            "teaching-quality",
+            "official-reports",
+            "academic-promotion",
+            "pay-contracts",
+            "financial-administration",
+            "academic-integrity"
+          ]
+        }
+      ]
+    },
+    "systems": {
+      "label": "Technology",
+      "role": "systems",
+      "layers": ["Applications", "Shared platforms", "Integration", "Data stores", "Infrastructure"],
+      "items": [
+        {
+          "id": "course-catalogue",
+          "name": "Course catalogue",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["programme-development"]
+        },
+        {
+          "id": "teaching-tools",
+          "name": "Teaching tools",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["teaching"]
+        },
+        {
+          "id": "exam-tool",
+          "name": "Exam tool",
+          "layer": "Applications",
+          "state": "ageing",
+          "capabilities": ["assessment"]
+        },
+        {
+          "id": "visitor-register",
+          "name": "Visitor register",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["student-recruitment"]
+        },
+        {
+          "id": "admission-portal",
+          "name": "Admission portal",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["admission"]
+        },
+        {
+          "id": "student-portal",
+          "name": "Student portal",
+          "layer": "Applications",
+          "state": "ageing",
+          "capabilities": ["enrolment"]
+        },
+        {
+          "id": "case-diary",
+          "name": "Case diary",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["study-support", "wellbeing"]
+        },
+        {
+          "id": "job-board",
+          "name": "Job board",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["careers"]
+        },
+        {
+          "id": "grant-tracker",
+          "name": "Grant tracker",
+          "layer": "Applications",
+          "state": "ageing",
+          "capabilities": ["research-funding"]
+        },
+        {
+          "id": "ethics-forms",
+          "name": "Ethics forms",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["research-practice"]
+        },
+        {
+          "id": "instrument-booking",
+          "name": "Instrument booking",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["research-facilities"]
+        },
+        {
+          "id": "paper-register",
+          "name": "Paper register",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["publication-debate"]
+        },
+        {
+          "id": "shared-spreadsheets",
+          "name": "Shared spreadsheets",
+          "layer": "Applications",
+          "state": "none",
+          "capabilities": ["innovation", "partnerships"]
+        },
+        {
+          "id": "timetable-system",
+          "name": "Timetable system",
+          "layer": "Applications",
+          "state": "end",
+          "capabilities": ["timetable-rooms"]
+        },
+        {
+          "id": "library-system",
+          "name": "Library system",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["library"]
+        },
+        {
+          "id": "video-service",
+          "name": "Video service",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["digital-learning"]
+        },
+        {
+          "id": "building-system",
+          "name": "Building system",
+          "layer": "Applications",
+          "state": "ageing",
+          "capabilities": ["buildings"]
+        },
+        {
+          "id": "access-card-system",
+          "name": "Access card system",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["campus-services"]
+        },
+        {
+          "id": "decision-archive",
+          "name": "Decision archive",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["governance"]
+        },
+        {
+          "id": "staff-system",
+          "name": "Staff system",
+          "layer": "Applications",
+          "state": "ageing",
+          "capabilities": ["academic-staff"]
+        },
+        {
+          "id": "finance-system",
+          "name": "Finance system",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["finance-technology"]
+        },
+        {
+          "id": "old-student-system",
+          "name": "Old student system",
+          "layer": "Shared platforms",
+          "state": "end",
+          "capabilities": [
+            "programme-development",
+            "teaching",
+            "assessment",
+            "student-recruitment",
+            "admission",
+            "enrolment",
+            "study-support",
+            "wellbeing",
+            "careers"
+          ]
+        },
+        {
+          "id": "research-platform",
+          "name": "Research platform",
+          "layer": "Shared platforms",
+          "state": "supported",
+          "capabilities": [
+            "research-funding",
+            "research-practice",
+            "research-facilities",
+            "publication-debate",
+            "innovation",
+            "partnerships"
+          ]
+        },
+        {
+          "id": "course-platform",
+          "name": "Course platform",
+          "layer": "Shared platforms",
+          "state": "supported",
+          "capabilities": ["timetable-rooms", "library", "digital-learning"]
+        },
+        {
+          "id": "campus-platform",
+          "name": "Campus platform",
+          "layer": "Shared platforms",
+          "state": "supported",
+          "capabilities": ["buildings", "campus-services"]
+        },
+        {
+          "id": "office-platform",
+          "name": "Office platform",
+          "layer": "Shared platforms",
+          "state": "supported",
+          "capabilities": ["governance", "academic-staff", "finance-technology"]
+        },
+        {
+          "id": "nightly-files",
+          "name": "Nightly files",
+          "layer": "Integration",
+          "state": "ageing",
+          "capabilities": [
+            "programme-development",
+            "teaching",
+            "assessment",
+            "student-recruitment",
+            "admission",
+            "enrolment",
+            "study-support",
+            "wellbeing",
+            "careers"
+          ]
+        },
+        {
+          "id": "by-hand",
+          "name": "By hand",
+          "layer": "Integration",
+          "state": "none",
+          "capabilities": [
+            "research-funding",
+            "research-practice",
+            "research-facilities",
+            "publication-debate",
+            "innovation",
+            "partnerships"
+          ]
+        },
+        {
+          "id": "service-bus",
+          "name": "Service bus",
+          "layer": "Integration",
+          "state": "supported",
+          "capabilities": [
+            "timetable-rooms",
+            "library",
+            "digital-learning",
+            "buildings",
+            "campus-services",
+            "governance",
+            "academic-staff",
+            "finance-technology"
+          ]
+        },
+        {
+          "id": "student-store",
+          "name": "Student store",
+          "layer": "Data stores",
+          "state": "ageing",
+          "capabilities": [
+            "programme-development",
+            "teaching",
+            "assessment",
+            "student-recruitment",
+            "admission",
+            "enrolment",
+            "study-support",
+            "wellbeing",
+            "careers"
+          ]
+        },
+        {
+          "id": "personal-drives",
+          "name": "Personal drives",
+          "layer": "Data stores",
+          "state": "none",
+          "capabilities": ["research-funding", "research-practice", "research-facilities"]
+        },
+        {
+          "id": "publication-store",
+          "name": "Publication store",
+          "layer": "Data stores",
+          "state": "supported",
+          "capabilities": ["publication-debate", "innovation", "partnerships"]
+        },
+        {
+          "id": "data-warehouse",
+          "name": "Data warehouse",
+          "layer": "Data stores",
+          "state": "supported",
+          "capabilities": [
+            "timetable-rooms",
+            "library",
+            "digital-learning",
+            "buildings",
+            "campus-services",
+            "governance",
+            "academic-staff",
+            "finance-technology"
+          ]
+        },
+        {
+          "id": "public-cloud",
+          "name": "Public cloud",
+          "layer": "Infrastructure",
+          "state": "supported",
+          "capabilities": [
+            "programme-development",
+            "teaching",
+            "assessment",
+            "student-recruitment",
+            "admission",
+            "enrolment",
+            "study-support",
+            "wellbeing",
+            "careers"
+          ]
+        },
+        {
+          "id": "campus-data-centre",
+          "name": "Campus data centre",
+          "layer": "Infrastructure",
+          "state": "ageing",
+          "capabilities": [
+            "research-funding",
+            "research-practice",
+            "research-facilities",
+            "publication-debate",
+            "innovation",
+            "partnerships",
+            "timetable-rooms",
+            "library",
+            "digital-learning"
+          ]
+        },
+        {
+          "id": "office-network",
+          "name": "Office network",
+          "layer": "Infrastructure",
+          "state": "supported",
+          "capabilities": [
+            "buildings",
+            "campus-services",
+            "governance",
+            "academic-staff",
+            "finance-technology"
+          ]
+        }
+      ]
+    },
+    "journeys": {
+      "label": "Journeys",
+      "role": "journeys",
+      "items": [
+        {
+          "id": "become-a-student",
+          "name": "Become a student",
+          "color": "#2B6CB0",
+          "capabilities": [
+            "open-days",
+            "applications",
+            "applicant-selection",
+            "student-registration",
+            "student-housing",
+            "student-welcome"
+          ]
+        },
+        {
+          "id": "pass-a-course",
+          "name": "Pass a course",
+          "color": "#E2662F",
+          "capabilities": [
+            "student-registration",
+            "course-timetabling",
+            "lectures",
+            "exam-scheduling",
+            "examination",
+            "feedback"
+          ]
+        },
+        {
+          "id": "come-back-at-40",
+          "name": "Come back at 40",
+          "color": "#0E9C86",
+          "capabilities": [
+            "continuing-education",
+            "earlier-study",
+            "course-timetabling",
+            "online-teaching",
+            "examination"
+          ]
+        },
+        {
+          "id": "stay-on-track",
+          "name": "Stay on track",
+          "color": "#6B55C9",
+          "capabilities": ["lectures", "course-spaces", "early-warning", "study-guidance", "counselling"]
+        },
+        {
+          "id": "win-a-grant",
+          "name": "Win a grant",
+          "color": "#C94F7C",
+          "capabilities": [
+            "funding-search",
+            "grant-applications",
+            "research-ethics",
+            "research-data",
+            "grant-administration"
+          ]
+        },
+        {
+          "id": "finish-the-degree",
+          "name": "Finish the degree",
+          "color": "#8A6A00",
+          "capabilities": [
+            "thesis-supervision",
+            "examination",
+            "student-records",
+            "degree-award",
+            "career-guidance",
+            "alumni-relations"
+          ]
+        },
+        {
+          "id": "share-a-result",
+          "name": "Share a result",
+          "color": "#3E7F2C",
+          "capabilities": [
+            "scientific-investigation",
+            "research-computing",
+            "research-data",
+            "scholarly-publication",
+            "open-access",
+            "public-engagement"
+          ]
+        },
+        {
+          "id": "start-a-company",
+          "name": "Start a company",
+          "color": "#C23A3A",
+          "capabilities": [
+            "scientific-investigation",
+            "invention-protection",
+            "company-creation",
+            "industry-partners"
+          ]
+        },
+        {
+          "id": "the-first-year",
+          "name": "The first year",
+          "unit": "week",
+          "stages": [
+            { "name": "Get a place", "start": 0, "end": 4 },
+            { "name": "Arrive", "start": 4, "end": 8 },
+            { "name": "Learn", "start": 8, "end": 20 },
+            { "name": "First exams", "start": 20, "end": 26 },
+            { "name": "Second semester", "start": 26, "end": 46 }
+          ],
+          "mood": [
+            [0, 0.95],
+            [3, 0.7],
+            [6, 1],
+            [10, 0.75],
+            [15, 0.35],
+            [19, 0.2],
+            [22, 0.05],
+            [26, 0.5],
+            [32, 0.75],
+            [40, 0.5],
+            [46, 0.9]
+          ],
+          "capabilities": [
+            { "capability": "applicant-selection", "start": 0, "end": 3.4 },
+            { "capability": "student-registration", "start": 2.4, "end": 6 },
+            { "capability": "student-records", "start": 23, "end": 28.5 },
+            { "capability": "student-welcome", "start": 4.4, "end": 9 },
+            { "capability": "fees-scholarships", "start": 7, "end": 12 },
+            { "capability": "lectures", "start": 8, "end": 20 },
+            { "capability": "lectures", "start": 27, "end": 44 },
+            { "capability": "practical-teaching", "start": 10, "end": 19 },
+            { "capability": "practical-teaching", "start": 30, "end": 41 },
+            { "capability": "feedback", "start": 25, "end": 31 },
+            { "capability": "examination", "start": 20.5, "end": 24.5 },
+            { "capability": "examination", "start": 42, "end": 46 },
+            { "capability": "academic-integrity", "start": 14, "end": 19 },
+            { "capability": "study-guidance", "start": 13, "end": 19 },
+            { "capability": "early-warning", "start": 28, "end": 36 },
+            { "capability": "counselling", "start": 17, "end": 26 },
+            { "capability": "student-housing", "start": 1.4, "end": 7 },
+            { "capability": "work-placement", "start": 36, "end": 44 },
+            { "capability": "study-skills", "start": 9, "end": 14 },
+            { "capability": "doctoral-training", "start": 9, "end": 17 },
+            { "capability": "scientific-investigation", "start": 31, "end": 42 },
+            { "capability": "public-engagement", "start": 5, "end": 10 },
+            { "capability": "industry-partners", "start": 37, "end": 45 },
+            { "capability": "course-timetabling", "start": 1, "end": 6.5 },
+            { "capability": "course-timetabling", "start": 21, "end": 27 },
+            { "capability": "room-allocation", "start": 6.6, "end": 12 },
+            { "capability": "exam-scheduling", "start": 13, "end": 19 },
+            { "capability": "course-spaces", "start": 7.4, "end": 18 },
+            { "capability": "digital-exams", "start": 19.6, "end": 25 },
+            { "capability": "collections", "start": 15, "end": 23 },
+            { "capability": "campus-safety", "start": 4.2, "end": 9 },
+            { "capability": "building-upkeep", "start": 0, "end": 4.4 },
+            { "capability": "building-upkeep", "start": 26, "end": 30 },
+            { "capability": "laboratory-safety", "start": 9.6, "end": 16 },
+            { "capability": "food-places", "start": 17, "end": 23 },
+            { "capability": "digital-identity", "start": 3, "end": 7.4 },
+            { "capability": "it-operation", "start": 19, "end": 25 },
+            { "capability": "workload-planning", "start": 8, "end": 14 },
+            { "capability": "teaching-quality", "start": 26, "end": 33 },
+            { "capability": "official-reports", "start": 34, "end": 40 }
+          ]
+        }
+      ]
+    },
+    "programmes": {
+      "label": "Change programmes",
+      "role": "programmes",
+      "items": [
+        {
+          "id": "new-student-system",
+          "name": "New student system",
+          "start": "2027-01",
+          "end": "2028-12",
+          "capabilities": ["admission", "enrolment", "assessment", "study-support", "timetable-rooms"]
+        },
+        {
+          "id": "exams-on-computers",
+          "name": "Exams on computers",
+          "start": "2027-03",
+          "end": "2028-02",
+          "capabilities": ["assessment", "digital-learning", "timetable-rooms"]
+        },
+        {
+          "id": "one-timetable",
+          "name": "One timetable",
+          "start": "2027-07",
+          "end": "2028-08",
+          "capabilities": ["timetable-rooms", "teaching", "academic-staff"]
+        },
+        {
+          "id": "safe-research-data",
+          "name": "Safe research data",
+          "start": "2027-01",
+          "end": "2028-06",
+          "capabilities": ["research-facilities", "research-practice", "library"]
+        },
+        {
+          "id": "each-student-counts",
+          "name": "Each student counts",
+          "start": "2027-07",
+          "end": "2028-12",
+          "capabilities": ["study-support", "wellbeing", "teaching", "digital-learning"]
+        },
+        {
+          "id": "fair-tests-with-ai",
+          "name": "Fair tests with AI",
+          "start": "2027-01",
+          "end": "2027-12",
+          "capabilities": ["assessment", "programme-development", "teaching"]
+        },
+        {
+          "id": "new-science-building",
+          "name": "New science building",
+          "start": "2027-01",
+          "end": "2028-12",
+          "capabilities": ["buildings", "research-facilities", "campus-services"]
+        },
+        {
+          "id": "secure-campus",
+          "name": "Secure campus",
+          "start": "2027-01",
+          "end": "2027-09",
+          "capabilities": ["finance-technology", "research-facilities", "enrolment"]
+        },
+        {
+          "id": "less-grant-paper",
+          "name": "Less grant paper",
+          "start": "2027-10",
+          "end": "2028-06",
+          "capabilities": ["research-funding", "finance-technology", "academic-staff"]
+        },
+        {
+          "id": "courses-for-adults",
+          "name": "Courses for adults",
+          "start": "2028-01",
+          "end": "2028-12",
+          "capabilities": ["partnerships", "programme-development", "digital-learning", "admission"]
+        }
+      ]
+    }
+  },
+  "baseline": {
+    "name": "Last year",
+    "roots": [
+      {
+        "id": "education",
+        "name": "Education",
+        "short": "Education",
+        "children": [
+          {
+            "id": "programme-development",
+            "name": "Programmes",
+            "children": [
+              { "id": "programme-portfolio", "name": "Programme Portfolio Choice", "short": "Portfolio" },
+              { "id": "course-design", "name": "Course Design", "short": "Course design" },
+              {
+                "id": "programme-accreditation",
+                "name": "Programme Accreditation",
+                "short": "Accreditation"
+              },
+              { "id": "printed-catalogue", "name": "Printed Course Catalogue" }
+            ]
+          },
+          {
+            "id": "teaching",
+            "name": "Teaching",
+            "children": [
+              { "id": "lectures", "name": "Lectures and Seminars", "short": "Lectures" },
+              {
+                "id": "practical-teaching",
+                "name": "Laboratory and Field Teaching",
+                "short": "Practical teaching"
+              },
+              { "id": "online-teaching", "name": "Online Teaching", "short": "Online teaching" },
+              { "id": "thesis-supervision", "name": "Thesis Supervision", "short": "Thesis supervision" }
+            ]
+          },
+          {
+            "id": "assessment",
+            "name": "Assessment",
+            "children": [
+              { "id": "examination", "name": "Examination", "short": "Exams" },
+              { "id": "exam-scheduling", "name": "Exam Scheduling", "short": "Exam schedule" },
+              { "id": "feedback", "name": "Feedback to Students", "short": "Feedback" },
+              { "id": "academic-integrity", "name": "Academic Integrity", "short": "Integrity" },
+              { "id": "degree-award", "name": "Degree Award", "short": "Degrees" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "recruitment-admission",
+        "name": "Recruitment and Admission",
+        "short": "Admission",
+        "children": [
+          {
+            "id": "student-recruitment",
+            "name": "Student Recruitment",
+            "short": "Recruitment",
+            "children": [
+              { "id": "school-outreach", "name": "School Outreach", "short": "School visits" },
+              {
+                "id": "international-recruitment",
+                "name": "International Recruitment",
+                "short": "International students"
+              },
+              { "id": "open-days", "name": "Open Days", "short": "Open days" }
+            ]
+          },
+          {
+            "id": "admission",
+            "name": "Admission",
+            "short": "Selection",
+            "children": [
+              { "id": "applications", "name": "Application Handling", "short": "Applications" },
+              { "id": "applicant-selection", "name": "Applicant Selection", "short": "Offers of a place" },
+              { "id": "earlier-study", "name": "Recognition of Earlier Study", "short": "Earlier study" }
+            ]
+          },
+          {
+            "id": "enrolment",
+            "name": "Enrolment",
+            "children": [
+              { "id": "student-registration", "name": "Student Registration", "short": "Registration" },
+              { "id": "fees-scholarships", "name": "Fees and Scholarships", "short": "Fees and grants" },
+              { "id": "student-welcome", "name": "Student Welcome", "short": "Welcome weeks" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "student-life",
+        "name": "Student Life",
+        "short": "Student life",
+        "children": [
+          {
+            "id": "study-support",
+            "name": "Study Support",
+            "short": "Study support",
+            "children": [
+              { "id": "study-guidance", "name": "Study Guidance", "short": "Study guidance" },
+              { "id": "disability-support", "name": "Disability Support", "short": "Disability support" },
+              { "id": "study-skills", "name": "Study Skills Teaching", "short": "Study skills" },
+              { "id": "career-guidance", "name": "Career Guidance", "short": "Career guidance" }
+            ]
+          },
+          {
+            "id": "wellbeing",
+            "name": "Health and Housing",
+            "short": "Wellbeing",
+            "children": [
+              { "id": "counselling", "name": "Student Counselling", "short": "Counselling" },
+              { "id": "student-housing", "name": "Student Housing", "short": "Housing" },
+              {
+                "id": "hardship-support",
+                "name": "Financial Hardship Support",
+                "short": "Hardship support"
+              }
+            ]
+          },
+          {
+            "id": "careers",
+            "name": "Careers and Alumni",
+            "short": "Careers",
+            "children": [
+              { "id": "work-placement", "name": "Work Placements", "short": "Work placements" },
+              { "id": "alumni-relations", "name": "Alumni Relations", "short": "Alumni" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "research",
+        "name": "Research",
+        "short": "Research",
+        "children": [
+          {
+            "id": "research-funding",
+            "name": "Research Funding",
+            "short": "Research funding",
+            "children": [
+              { "id": "funding-search", "name": "Funding Opportunity Search", "short": "Funding search" },
+              { "id": "grant-applications", "name": "Grant Application Support", "short": "Grant writing" },
+              { "id": "grant-administration", "name": "Grant Administration", "short": "Grant accounts" }
+            ]
+          },
+          {
+            "id": "research-practice",
+            "name": "Research Practice",
+            "short": "Research practice",
+            "children": [
+              {
+                "id": "scientific-investigation",
+                "name": "Scientific Investigation",
+                "short": "Investigation"
+              },
+              { "id": "research-ethics", "name": "Research Ethics Review", "short": "Ethics review" },
+              { "id": "doctoral-training", "name": "Doctoral Training", "short": "Doctoral training" }
+            ]
+          },
+          {
+            "id": "research-facilities",
+            "name": "Research Facilities",
+            "short": "Research facilities",
+            "children": [
+              { "id": "laboratories", "name": "Laboratory Operation", "short": "Laboratories" },
+              { "id": "research-computing", "name": "Research Computing", "short": "Research computing" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "knowledge-society",
+        "name": "Knowledge and Society",
+        "short": "Society",
+        "children": [
+          {
+            "id": "publication-debate",
+            "name": "Publication and Debate",
+            "short": "Publication",
+            "children": [
+              {
+                "id": "scholarly-publication",
+                "name": "Scholarly Publication",
+                "short": "Papers and books"
+              },
+              { "id": "open-access", "name": "Open Access Publishing", "short": "Open access" },
+              { "id": "public-engagement", "name": "Public Lectures" }
+            ]
+          },
+          {
+            "id": "innovation",
+            "name": "Innovation",
+            "children": [
+              { "id": "invention-protection", "name": "Invention Protection", "short": "Inventions" },
+              { "id": "company-creation", "name": "New Company Support", "short": "New companies" }
+            ]
+          },
+          {
+            "id": "partnerships",
+            "name": "Partnerships",
+            "children": [
+              { "id": "industry-partners", "name": "Industry Partnerships", "short": "Industry partners" },
+              { "id": "university-alliances", "name": "University Alliances", "short": "Alliances" },
+              { "id": "continuing-education", "name": "Evening School" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "learning-services",
+        "name": "Learning Services",
+        "short": "Learning services",
+        "children": [
+          {
+            "id": "timetable-rooms",
+            "name": "Timetable and Rooms",
+            "short": "Timetable",
+            "children": [
+              { "id": "course-timetabling", "name": "Course Timetabling", "short": "Course timetable" },
+              { "id": "room-allocation", "name": "Room Allocation", "short": "Rooms" }
+            ]
+          },
+          {
+            "id": "library",
+            "name": "Library",
+            "children": [
+              { "id": "collections", "name": "Collection Access", "short": "Collections" },
+              {
+                "id": "information-skills",
+                "name": "Information Skills Teaching",
+                "short": "Information skills"
+              },
+              { "id": "archives", "name": "Archives and Special Collections", "short": "Archives" }
+            ]
+          },
+          {
+            "id": "digital-learning",
+            "name": "Digital Learning",
+            "short": "Digital learning",
+            "children": [
+              { "id": "course-spaces", "name": "Course Web Pages" },
+              { "id": "computer-rooms", "name": "Computer Room Upkeep" },
+              { "id": "lecture-recording", "name": "Lecture Recording", "short": "Recordings" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "campus",
+        "name": "Campus",
+        "short": "Campus",
+        "children": [
+          {
+            "id": "buildings",
+            "name": "Buildings",
+            "children": [
+              { "id": "space-planning", "name": "Campus Space Planning", "short": "Space planning" },
+              { "id": "building-upkeep", "name": "Building Upkeep", "short": "Building upkeep" },
+              { "id": "energy-climate", "name": "Energy and Climate", "short": "Energy and climate" }
+            ]
+          },
+          {
+            "id": "campus-services",
+            "name": "Campus Life",
+            "short": "Campus life",
+            "children": [
+              { "id": "campus-safety", "name": "Campus Safety", "short": "Campus safety" },
+              { "id": "copy-shop", "name": "Copy Shop" },
+              { "id": "laboratory-safety", "name": "Laboratory Safety", "short": "Laboratory safety" },
+              { "id": "food-places", "name": "Food and Meeting Places", "short": "Food" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "leadership-support",
+        "name": "Leadership and Support",
+        "short": "Support functions",
+        "children": [
+          {
+            "id": "governance",
+            "name": "Governance",
+            "children": [
+              { "id": "strategy-budget", "name": "Strategy and Budget", "short": "Strategy and budget" },
+              { "id": "teaching-quality", "name": "Teaching Quality Review", "short": "Teaching quality" },
+              { "id": "official-reports", "name": "Statutory Reporting", "short": "Official reports" }
+            ]
+          },
+          {
+            "id": "academic-staff",
+            "name": "Academic Staff",
+            "short": "Academic staff",
+            "children": [
+              { "id": "academic-recruitment", "name": "Academic Recruitment", "short": "Academic posts" },
+              { "id": "academic-promotion", "name": "Academic Promotion", "short": "Promotion" },
+              { "id": "workload-planning", "name": "Teaching Workload Planning", "short": "Workload plan" },
+              { "id": "pay-contracts", "name": "Pay and Contracts", "short": "Pay and contracts" }
+            ]
+          },
+          {
+            "id": "finance-technology",
+            "name": "Finance and Technology",
+            "short": "Finance and IT",
+            "children": [
+              { "id": "financial-administration", "name": "Financial Administration", "short": "Finance" },
+              { "id": "student-records", "name": "Student Records", "short": "Student records" },
+              { "id": "digital-identity", "name": "Digital Identity and Access", "short": "Sign-in" },
+              { "id": "it-operation", "name": "IT Operation", "short": "IT operation" }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
