@@ -83,24 +83,15 @@ This part is for the maintainer. The example is version 1.1.0.
 
 1. Change the version in `package.json` and in `CITATION.cff`, with its date. In the changelog, change the heading **Unreleased** to the version and the date.
 2. Change the version in each install command, and `version` in `tests/site/docs.mjs`. That test stops until all of them are the same.
-3. Commit. Then make the package file from a clean copy of this commit, so that nothing from your folder comes into it:
+3. Commit. Then make the package file:
 
    ```sh
-   git clone . ../capviz-release
-   cd ../capviz-release
-   npm ci
-   npm pack
+   node tools/package-file.mjs
    ```
 
-   `npm pack` builds the library and writes `capviz-1.1.0.tgz`. Move this file to `site/packages/` in your own copy. pnpm, yarn and bun install from it.
-4. Put the hash of the file into `packages` in `tests/site/docs.mjs`. This command writes it, and `sha512-` comes before it:
-
-   ```sh
-   openssl dgst -sha512 -binary site/packages/capviz-1.1.0.tgz | openssl base64 -A
-   ```
-
-5. Run `npm run build:pages && node tests/pages.mjs docs`, commit and merge.
-6. Add the tag `v1.1.0` to the merged commit immediately. The website already tells people to install it.
+   It builds the package from a clean copy of this commit, so nothing from your folder comes into it. It puts `capviz-1.1.0.tgz` in `site/packages/` and the hash of the file in `tests/site/docs.mjs`. pnpm, yarn and bun install from this file. Do this step again when `src/`, `models/`, `docs/` or `examples/` change before the release.
+4. Run `npm run build:pages && node tests/pages.mjs docs`, commit and merge.
+5. Add the tag `v1.1.0` to the merged commit immediately. The website already tells people to install it.
 
 Never change or remove an older file in `site/packages/`: the lock files of other projects have its hash.
 
