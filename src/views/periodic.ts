@@ -185,9 +185,11 @@ export const periodic = defineView({
                   'text-anchor': 'end',
                   fill: ink,
                 }),
-                c.lines(gx + 6, cy + big * 1.02 + 4 + name.size, name.lines, name.size, name.leading, {
-                  fill: ink,
-                }),
+                // In a very small cell, only the symbol is readable.
+                nameSize >= 7.6 &&
+                  c.lines(gx + 6, cy + big * 1.02 + 4 + name.size, name.lines, name.size, name.leading, {
+                    fill: ink,
+                  }),
               ),
             )
           })

@@ -1,5 +1,5 @@
-import { line, path } from '../scene/node.js'
-import { area, centroid, clamp, dense, draw, flow } from '../scene/geometry.js'
+import { line, path, rect } from '../scene/node.js'
+import { area, centroid, clamp, dense, draw, flow, shared } from '../scene/geometry.js'
 import type { Point, Polygon } from '../scene/geometry.js'
 import { boxIn } from '../scene/voronoi.js'
 import { divideLand, island } from './land.js'
@@ -31,7 +31,9 @@ export const territory = defineView({
     const small = (have.length ? Math.min(...have) : 1) * 0.4
     const value = (l: (typeof leaves)[number]) => Math.max(small, m.of(l) ?? 0)
     const total = leaves.reduce((a, l) => a + (m.of(l) ?? 0), 0)
-    const sideX = Math.min(170, c.width * 0.13),
+    const names = domains.flatMap((d) => [...d.short.split(' '), m.text(m.of(d))])
+    const need = Math.max(...names.map((t) => c.text.width(t, 14, 600))) + 40
+    const sideX = clamp(need, Math.min(170, c.width * 0.13), c.width * 0.2),
       sideY = Math.min(54, c.height * 0.08)
     const k = Math.min(1, c.height / 700)
     const { land, coast } = c.keep('land' + m.id, () => {
@@ -53,6 +55,18 @@ export const territory = defineView({
       ),
     )
     const labels: ReturnType<typeof c.label>[] = []
+    // A country without a coast gets its name on a plate inside its border.
+    const near = (p: Point, q: Polygon) =>
+      q.some((z) => Math.abs(z[0] - p[0]) < 1.5 && Math.abs(z[1] - p[1]) < 1.5)
+    const shores = new Map(domains.map((d) => [d, coast.filter((p) => near(p, land.get(d.id)!))]))
+    const plates = domains
+      .filter((d) => !shores.get(d)!.length)
+      .map((d) => {
+        const text = m.text(m.of(d) ?? 0)
+        const w = Math.max(c.text.width(d.short, 14, 700), c.text.width(text, 12.5)) + 16
+        const [x, y] = boxIn(land.get(d.id)!, w, 38) ?? centroid(land.get(d.id)!)
+        return { d, text, x, y, box: { x: x - w / 2, y: y - 19, width: w, height: 38 } }
+      })
     c.add(
       leaves.map((l) => {
         const p = land.get(l.id)!
@@ -71,6 +85,9 @@ export const territory = defineView({
             const w = Math.max(...wrapped.map((s) => c.text.width(s, size, weight))) + 6
             const at = boxIn(p, w, wrapped.length * size * 1.05 + 4)
             if (!at) continue
+            const tall = wrapped.length * size * 1.05
+            const box = { x: at[0] - w / 2, y: at[1] - tall / 2, width: w, height: tall }
+            if (plates.some((q) => shared(q.box, box))) continue
             labels.push(
               c.block(
                 at[0],
@@ -111,30 +128,28 @@ export const territory = defineView({
         }),
       ),
       labels,
+      plates.map(({ d, text, x, y, box }) =>
+        c.cap(
+          d,
+          box,
+          { 'data-group': 1 },
+          rect(box.x, box.y, box.width, box.height, { rx: 4, fill: c.ground }),
+          c.label(x, y - 3, d.short, 14, { 'text-anchor': 'middle', 'font-weight': 700 }),
+          c.label(x, y + 13, text, 12.5, { 'text-anchor': 'middle' }),
+        ),
+      ),
     )
     // The names of the countries stand in the sea, beside their coast.
     const cx = c.width / 2,
       cy = c.height / 2
-    const near = (p: Point, q: Polygon) =>
-      q.some((z) => Math.abs(z[0] - p[0]) < 1.5 && Math.abs(z[1] - p[1]) < 1.5)
     const spots: { y: number; side: number }[] = []
     for (const d of domains) {
       const mine = land.get(d.id)!
-      const shore = coast.filter((p) => near(p, mine))
+      const shore = shores.get(d)!
+      if (!shore.length) continue
       const share = m.of(d) ?? 0
       const text = m.text(share)
       const [mx, my] = centroid(mine)
-      if (!shore.length) {
-        c.add(
-          c.cap(
-            d,
-            { x: mx - 40, y: my - 14, width: 80, height: 28 },
-            { 'data-group': 1 },
-            c.label(mx, my, d.short, 17, { 'text-anchor': 'middle', 'font-weight': 700 }),
-          ),
-        )
-        continue
-      }
       const angle = Math.atan2(my - cy, mx - cx)
       const turn = (p: Point) =>
         Math.abs(

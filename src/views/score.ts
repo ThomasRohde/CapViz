@@ -1,4 +1,5 @@
 import type { Item, Node, Step } from '../model/types.js'
+import { clamp } from '../scene/geometry.js'
 import { h, line, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { halo } from './parts.js'
@@ -141,7 +142,7 @@ export const score = defineView({
       }
       c.add(
         path(d, { fill: 'none', stroke: c.theme.alert, 'stroke-width': 3, 'stroke-linecap': 'round' }),
-        c.label(0, head + moodH / 2 + 5, 'Customer mood', 15, { 'font-weight': 700, fill: c.theme.alert }),
+        c.label(0, head + moodH / 2 + 5, 'Mood', 15, { 'font-weight': 700, fill: c.theme.alert }),
       )
     }
     const text: Mark[] = []
@@ -179,7 +180,7 @@ export const score = defineView({
       for (const s of mine) {
         const xa = X(s.start),
           w = Math.max(18, X(s.end) - xa - 3)
-        const size = Math.min(13, sp * 1.42)
+        const size = clamp(sp * 1.42, 8.2, 13)
         const tw = c.text.width(s.node.short, size, 600)
         const best = Math.round(
           groups.length > 1 ? (groups.indexOf(s.node.group) * 4) / (groups.length - 1) : 2,
@@ -215,10 +216,18 @@ export const score = defineView({
               stroke: dark,
               'stroke-width': 1.8,
             }),
-            c.label(xa + 12 + sp, ny + size * 0.34, s.node.short, size, {
-              'font-weight': 600,
-              ...(tw + 24 < w ? {} : halo(c.ground, 3)),
-            }),
+            // At the end of the sheet, the name stands before its note.
+            c.label(
+              xa + 12 + sp + tw > c.width ? xa - 4 : xa + 12 + sp,
+              ny + size * 0.34,
+              s.node.short,
+              size,
+              {
+                'text-anchor': xa + 12 + sp + tw > c.width ? 'end' : null,
+                'font-weight': 600,
+                ...(tw + 24 < w ? {} : halo(c.ground, 3)),
+              },
+            ),
           ),
         )
       }

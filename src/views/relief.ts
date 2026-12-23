@@ -54,9 +54,6 @@ export const relief = defineView({
       key: 'relief' + m.id,
       order: (a, b) => (a.children.length || b.children.length ? 0 : (m.of(b) ?? 0) - (m.of(a) ?? 0)),
     })
-    const s = Math.min(plan.scale, (c.height - 14) / plan.height)
-    const ox = (c.width - plan.width * s) / 2,
-      oy = Math.max(14, (c.height - plan.height * s) / 2 + 8)
     const lean = 0.3
     const dark = c.theme.dark ? '#050E13' : '#0A2029'
     const floors = [],
@@ -67,6 +64,11 @@ export const relief = defineView({
       .filter((p) => p.leaf)
       .map((p) => ({ ...p, y: p.y - shift(p.depth) }))
       .sort((a, b) => a.y - b.y || b.x - a.x)
+    // The highest block in the first row must stay below the top edge.
+    const peak = Math.max(0, ...blocks.map((b) => up(m.of(b.node) ?? 0) - b.y))
+    const s = Math.min(plan.scale, (c.height - 2) / (plan.height + peak))
+    const ox = (c.width - plan.width * s) / 2,
+      oy = Math.max(peak * s + 1, (c.height - plan.height * s) / 2)
     for (const p of plan.places) {
       if (p.leaf) continue
       const hue = c.color(p.node)

@@ -98,7 +98,7 @@ try {
       JSON.stringify(sizes),
     )
   }
-  await page.goto(base)
+  await page.goto(base + 'workbench/')
   await ready()
   console.log('Browser', b.version(), base)
   assert.equal(await page.inputValue('#model'), 'telecom')
@@ -442,7 +442,7 @@ try {
   const persisted = JSON.parse(await download('preferences'))
   assert.equal(persisted.agent.length, 1)
   const launch = async (params) => {
-    await page.goto(base + '?' + params)
+    await page.goto(base + 'workbench/?' + params)
     await ready()
   }
   await launch('model=care&compare=edit&step=1&inspect=movement')

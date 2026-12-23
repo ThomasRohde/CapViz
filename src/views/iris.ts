@@ -57,7 +57,9 @@ export const iris = defineView({
     if (!named) R = Math.min(cy, c.width / 2) - 40
     // The list of gaps stands at the right. The circle moves to the left when the names need the room.
     const reach =
-      R + 20 + (named ? Math.min(long, 13) * size : Math.max(...domains.map((d) => c.text.width(d.short, 14, 700))))
+      R +
+      20 +
+      (named ? Math.min(long, 13) * size : Math.max(...domains.map((d) => c.text.width(d.short, 14, 700))))
     const listW = 225
     const side = c.width >= 2 * reach + listW + 16
     const cx = side ? Math.min(c.width / 2, c.width - listW - 16 - reach) : c.width / 2

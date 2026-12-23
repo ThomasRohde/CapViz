@@ -95,10 +95,11 @@ export function detectColumns(rows: readonly Row[]): TableOptions {
 }
 
 /** Make a model from rows, such as a sheet that a person pasted. All other columns become attributes. */
+type Draft = Omit<CapabilityInput, 'children'> & { id: string; name: string; children?: Draft[] }
+
 export function fromTable(rows: readonly Row[], options: TableOptions = {}): ModelInput {
   if (!rows.length) throw new ModelError('empty-table', 'The table has no rows')
   const cols = options.levels || options.parent ? options : { ...detectColumns(rows), ...options }
-  type Draft = Omit<CapabilityInput, 'children'> & { id: string; name: string; children?: Draft[] }
   const roots: Draft[] = []
   const used = new Set<string>()
   const unique = (base: string) => {
@@ -141,7 +142,7 @@ export function fromTable(rows: readonly Row[], options: TableOptions = {}): Mod
     roots.forEach(walk)
     if (count !== made.length)
       throw new ModelError('parent-loop', 'Some capabilities are their own ancestor')
-    return withLists({ name: options.name, roots })
+    return withLists({ ...(options.name ? { name: options.name } : {}), roots })
   }
   const levels = cols.levels ?? []
   if (!levels.length) throw new ModelError('no-levels', 'The table has no column with capability names')
@@ -178,7 +179,7 @@ export function fromTable(rows: readonly Row[], options: TableOptions = {}): Mod
     n.children?.forEach((c) => finish(c, n.id))
   }
   roots.forEach((r) => finish(r, ''))
-  return withLists({ name: options.name, roots })
+  return withLists({ ...(options.name ? { name: options.name } : {}), roots })
 }
 
 function clean(row: Row) {
@@ -223,9 +224,9 @@ function entries(cell: unknown) {
  * names with a semicolon between them. A column such as `Needs` holds other capabilities. A number in
  * brackets is the position in a journey, or the delay of a link.
  */
-function withLists(model: ModelInput & { roots: CapabilityInput[] }): ModelInput {
-  const all: CapabilityInput[] = []
-  const walk = (n: CapabilityInput) => {
+function withLists(model: ModelInput & { roots: Draft[] }): ModelInput {
+  const all: Draft[] = []
+  const walk = (n: Draft) => {
     all.push(n)
     n.children?.forEach(walk)
   }
@@ -272,14 +273,18 @@ function withLists(model: ModelInput & { roots: CapabilityInput[] }): ModelInput
 
 /** Add columns from another table to a model. The model does not change. */
 export function withValues(model: ModelInput, values: Readonly<Record<string, Row>>): ModelInput {
-  const visit = (n: CapabilityInput): CapabilityInput => ({
-    ...n,
-    ...values[n.id],
-    id: n.id,
-    name: n.name,
-    ...(n.children ? { children: n.children.map(visit) } : {}),
-  })
+  // A capability without an id has its position as its id, as in an atlas.
+  const visit = (n: CapabilityInput, path: string): CapabilityInput => {
+    const id = n.id ?? path
+    return {
+      ...n,
+      ...values[id],
+      id,
+      name: n.name,
+      ...(n.children ? { children: n.children.map((c, i) => visit(c, path + '.' + (i + 1))) } : {}),
+    }
+  }
   const roots = model.roots ?? model.capabilities ?? (model.tree ? [model.tree] : [])
   const { capabilities: _, tree: __, ...rest } = model
-  return { ...rest, roots: roots.map(visit) }
+  return { ...rest, roots: roots.map((r, i) => visit(r, String(i + 1))) }
 }
