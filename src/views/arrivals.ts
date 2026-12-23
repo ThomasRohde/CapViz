@@ -5,8 +5,9 @@ import { random } from '../scene/geometry.js'
 import { legible, mix } from '../scene/color.js'
 import { toMonths } from '../model/atlas.js'
 import { alive } from './alive.js'
-import { board, flapOf, flaps, hinges, letters, shorten } from './arrivals-flaps.js'
-import type { Flap } from './arrivals-flaps.js'
+import { board, flapOf, flaps, hinges, letters, shorten, tall } from './arrivals-flaps.js'
+import type { Flap, Slot } from './arrivals-flaps.js'
+import { lower } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
 
@@ -45,12 +46,12 @@ function read(data: Data) {
   const date = set.dated ? today(data) : undefined
   const rows = new Map<Node, Row>()
   const landed: Row[] = []
-  let unknown = 0
+  const unknown: Node[] = []
   for (const node of data.atlas.leaves) {
     const a = now.of(node),
       b = goal.of(node)
     if (a === undefined || b === undefined) {
-      unknown++
+      unknown.push(node)
       continue
     }
     const gap = b - a
@@ -98,8 +99,11 @@ const readOnce = (data: Data) =>
   )
 
 const byWeight = (a: Row, b: Row) => b.weight - a.weight || a.node.index - b.node.index
+/** At the same time, the arrivals with a problem come first. */
 const byTime = (a: Row, b: Row) =>
-  a.time === b.time ? byWeight(a, b) : (a.time ?? Infinity) - (b.time ?? Infinity)
+  a.time === b.time
+    ? Number(a.status === 'on time') - Number(b.status === 'on time') || byWeight(a, b)
+    : (a.time ?? Infinity) - (b.time ?? Infinity)
 
 const monthText = (time: number) => months[Math.floor(time) % 12] + ' ' + Math.floor(time / 12)
 /** The name of a time: a month, a period of the set, or a number. */
@@ -114,26 +118,44 @@ const letterOf = (domain: Node) => {
   return String.fromCharCode(65 + (i % 26)) + (i < 26 ? '' : Math.floor(i / 26) + 1)
 }
 
-/** A column of the board. `x` is its first flap. */
-interface Field {
-  key: 'time' | 'name' | 'now' | 'goal' | 'flight' | 'more' | 'gate' | 'status'
-  title: string
-  size: number
-  x: number
-  line: number
-}
+const statusText = (r: Row) =>
+  ({ 'on time': 'On time', waits: 'Waits', late: 'Late', 'no flight': 'No flight', landed: 'Landed' })[
+    r.status
+  ] + (r.waits ? ' for ' + r.waits.short : '')
 
+type Key = 'time' | 'name' | 'now' | 'goal' | 'flight' | 'gate' | 'status'
+/** A column of the board. */
+interface Field extends Slot {
+  key: Key
+  title: string
+}
+/** The columns of one part of the board, and where this part is. */
+interface Panel {
+  id: string
+  x: number
+  width: number
+  fields: Field[]
+}
 /** The measures of the board. */
 interface Plan {
   set: ItemSet
-  fields: Field[]
   flap: Flap
+  /** The size of the words on the wide flaps. */
+  word: number
   /** The height of one line of flaps with the space below it. */
-  tall: number
-  /** A narrow board has two lines for an arrival, and one line for a capability with no flight. */
-  narrow: boolean
+  pitch: number
   title: number
   alarm: string
+  left: Panel
+  /** A wide board has the capabilities with no flight beside the arrivals. */
+  right?: Panel
+}
+
+/** In how many steps a reader can go down the longest list. */
+const partsOf = (data: Data) => {
+  const { rows } = readOnce(data)
+  const longest = Math.max(rows.filter((r) => r.last).length, rows.filter((r) => !r.last).length)
+  return Math.min(8, Math.ceil(longest / 12))
 }
 
 export const arrivals = defineView({
@@ -142,7 +164,7 @@ export const arrivals = defineView({
   question: 'When does each capability reach its target?',
   family: 'change',
   guide:
-    'Each line is a capability that is not at its target. It arrives when the last programme that changes it ends. The gate is its domain. Look at the lines with no flight: no programme changes them.',
+    'Each line is a capability. It arrives at its target when the last programme that changes it ends. The gate is its domain. The orange lines have no flight, because no programme changes them.',
   aspect: 1.6,
   ground: () => board.ground,
   channels: [
@@ -177,293 +199,413 @@ export const arrivals = defineView({
       hint: 'Add links between capabilities, to see which arrival waits for another one.',
     },
   ],
-  params: () => [
-    {
-      key: 'show',
-      label: 'Show',
-      type: 'choice',
-      options: [
-        { value: 'both', label: 'Next arrivals and no flight' },
-        { value: 'time', label: 'Next arrivals' },
-        { value: 'important', label: 'Most important' },
-        { value: 'none', label: 'No flight' },
-      ],
-      default: 'both',
-    },
-  ],
+  params: (data) => {
+    const parts = partsOf(data)
+    const { domains } = data.atlas
+    return [
+      ...(domains.length > 1
+        ? [
+            {
+              key: 'gate',
+              label: 'Gate',
+              type: 'choice' as const,
+              options: [
+                { value: '', label: 'All gates' },
+                ...domains.map((d) => ({ value: d.id, label: letterOf(d) + ' ' + d.short })),
+              ],
+              default: '',
+            },
+          ]
+        : []),
+      {
+        key: 'order',
+        label: 'Order',
+        type: 'choice',
+        options: [
+          { value: 'time', label: 'By time' },
+          {
+            value: 'weight',
+            label: data.has('importance') ? 'The most important gaps first' : 'The largest gaps first',
+          },
+        ],
+        default: 'time',
+      },
+      ...(parts > 1
+        ? [
+            {
+              key: 'part',
+              label: 'Part of the list',
+              type: 'range' as const,
+              min: 1,
+              max: parts,
+              step: 1,
+              default: 1,
+              labels: Array.from({ length: parts }, (_, i) => i + 1 + ' of ' + parts),
+            },
+          ]
+        : []),
+    ]
+  },
   draw(c) {
     const set = c.set('programmes')!
-    const { rows, landed, unknown } = readOnce(c)
-    const flying = rows.filter((r) => r.last).sort(byTime)
+    const data = readOnce(c)
+    const gate = c.atlas.domains.find((d) => d.id === c.param('gate'))
+    const here = (r: Row) => !gate || r.node.domain === gate
+    const rows = data.rows.filter(here),
+      landed = data.landed.filter(here).sort((a, b) => a.node.index - b.node.index),
+      unknown = data.unknown.filter((n) => !gate || n.domain === gate).length
+    const flying = rows.filter((r) => r.last).sort(c.param('order') === 'weight' ? byWeight : byTime)
     const grounded = rows.filter((r) => !r.last).sort(byWeight)
-    // Without a gap in the model, the board shows what has landed.
-    const all = rows.length ? [...rows].sort(byWeight) : landed
-    const p = plan(c, set, all)
+    const p = plan(
+      c,
+      set,
+      [...data.rows, ...data.landed],
+      flying.length > 0 && grounded.length + landed.length > 0,
+    )
     const top = header(c, rows, landed.length, unknown, p.alarm)
-    const parts = sections(c, p, flying, grounded, all, c.height - top)
+    const parts = sections(c, p, flying, grounded, landed, top)
 
     // The empty board: flaps in each line, also where there is nothing to say.
-    const id = c.uid + '-flaps'
-    const cells = (part: number, make: (f: Field, y: number) => Mark[]) =>
-      p.fields.filter((f) => f.line === part).flatMap((f) => make(f, f.line * p.tall))
-    for (const k of p.narrow ? [0, 1] : [0])
+    const id = (panel: Panel) => c.uid + '-flaps-' + panel.id
+    for (const panel of p.right ? [p.left, p.right] : [p.left])
       c.defs.push(
         g(
-          { id: id + k },
-          cells(k, (f, y) => flaps(p.flap, f.x, y, f.size, board.upper, board.lower)),
+          { id: id(panel) },
+          panel.fields.map((f) => flaps(p.flap, f, 0, board.upper, board.lower)),
         ),
         g(
-          { id: id + k + '-hinge' },
-          cells(k, (f, y) => hinges(p.flap, f.x, y, f.size)),
+          { id: id(panel) + '-hinge' },
+          panel.fields.map((f) => hinges(p.flap, f, 0)),
         ),
       )
     const under: Mark[] = [],
       over: Mark[] = [],
       words: Mark[] = []
-    const used: { row?: Row; y: number }[] = []
-    let y = top
+    const used: { row?: Row; y: number; panel: Panel }[] = []
     for (const part of parts) {
-      y += part.space
-      words.push(...heading(c, p, part, part === parts[0], y))
-      for (let i = 0; i < part.lines; i++, y += part.pitch) {
-        for (const k of part.double ? [0, 1] : [0]) {
-          under.push(h('use', { href: '#' + id + k, y }))
-          over.push(h('use', { href: '#' + id + k + '-hinge', y, 'pointer-events': 'none' }))
-        }
+      words.push(...heading(c, p, part))
+      for (let i = 0; i < part.lines; i++) {
+        const y = part.y + i * p.pitch
+        under.push(h('use', { href: '#' + id(part.panel), y }))
+        over.push(h('use', { href: '#' + id(part.panel) + '-hinge', y, 'pointer-events': 'none' }))
         const row = part.rows[i]
-        used.push({ row, y })
-        if (row) words.push(entry(c, p, row, y, part.double))
+        used.push({ row, y, panel: part.panel })
+        if (row) words.push(entry(c, p, part, row, y, part.rows[i - 1]))
       }
     }
     c.add(under, words, flutter(p, used), over)
+    for (const row of [...rows, ...landed]) {
+      if (row.last) c.note(row.node, 'Arrives', timeText(set, row.time))
+      c.note(row.node, 'Status', statusText(row))
+    }
     c.legends.push({
       type: 'items',
       label: 'Gates',
       items: c.atlas.domains.map((d) => ({ label: letterOf(d) + ' ' + d.short, color: c.color(d) })),
     })
-    tell(c, set, flying, grounded, landed.length)
+    tell(c, set, flying, grounded, landed.length, gate)
   },
 })
 
-/** The columns and the size of a flap. */
-function plan(c: Context, set: ItemSet, rows: readonly Row[]): Plan {
-  const long = (least: number, most: number, names: readonly string[]) =>
-    Math.min(most, Math.max(least, ...names.map((s) => [...s].length)))
-  const size = {
-    time: long(
-      4,
-      9,
-      rows.map((r) => (r.last ? timeText(set, r.time) : '')),
-    ),
-    name: long(
-      10,
-      24,
-      rows.map((r) => r.node.short),
-    ),
-    value: long(
-      2,
-      5,
-      rows.flatMap((r) => [decimal(r.now), decimal(r.goal)]),
-    ),
-    flight: long(
-      8,
-      24,
-      rows.map((r) => r.last?.name ?? ''),
-    ),
-    more: rows.some((r) => r.flights.length > 1) ? 2 : 0,
-    gate: c.atlas.domains.length > 26 ? 2 : 1,
-    status: long(
-      9,
-      25,
-      rows.map((r) => (r.waits ? 'Waits for ' + r.waits.short : '')),
-    ),
+/** The columns and the size of a flap. Each width is a number of steps, so all grow together. */
+function plan(c: Context, set: ItemSet, rows: readonly Row[], two: boolean): Plan {
+  type Column = { key: Key; title: string; cells?: number; wide: number }
+  const cells = (
+    key: Key,
+    title: string,
+    least: number,
+    most: number,
+    names: readonly string[],
+  ): Column => {
+    const n = Math.min(most, Math.max(least, ...names.map((s) => [...s].length)))
+    return { key, title, cells: n, wide: n }
   }
-  type Column = Omit<Field, 'x'>
-  const make = (narrow: boolean): Column[] => {
-    const time = { key: 'time', title: 'Time', size: size.time } as const,
-      flight = { key: 'flight', title: 'Flight', size: size.flight } as const,
-      more = { key: 'more', title: 'More', size: size.more } as const,
-      gate = { key: 'gate', title: 'Gate', size: size.gate, line: 0 } as const
-    const name: Column[] = [
-      { key: 'name', title: 'Capability', size: size.name, line: 0 },
-      { key: 'now', title: 'From', size: size.value, line: 0 },
-      { key: 'goal', title: 'To', size: size.value, line: 0 },
-    ]
-    const all: Column[] = narrow
-      ? [
-          gate,
-          ...name,
-          { key: 'status', title: 'Status', size: 9, line: 0 },
-          ...[time, flight, more].map((f) => ({ ...f, title: '', line: 1 })),
-        ]
-      : [
-          { ...time, line: 0 },
-          ...name,
-          { ...flight, line: 0 },
-          { ...more, line: 0 },
-          gate,
-          { key: 'status', title: 'Status', size: size.status, line: 0 },
-        ]
-    return all.filter((f) => f.size)
+  /** Words on a wide flap are a little smaller than the letters. */
+  const small = 1.55
+  const words = (
+    key: Key,
+    title: string,
+    least: number,
+    most: number,
+    names: readonly string[],
+  ): Column => ({
+    key,
+    title,
+    wide: Math.min(most, Math.max(least, ...names.map((s) => c.text.width(s, small, 600)))) + 1.4,
+  })
+  const time = cells(
+    'time',
+    'Time',
+    4,
+    9,
+    rows.map((r) => (r.last ? timeText(set, r.time) : '')),
+  )
+  const name = cells(
+    'name',
+    'Capability',
+    10,
+    26,
+    rows.map((r) => r.node.short),
+  )
+  const values = rows.flatMap((r) => [decimal(r.now), decimal(r.goal)])
+  const now = cells('now', 'From', 2, 5, values)
+  const goal = cells('goal', 'To', 2, 5, values)
+  const flight = words(
+    'flight',
+    'Flight',
+    6,
+    19,
+    rows.map((r) => (r.last ? r.last.name + extra(r) : '')),
+  )
+  const gate: Column = { key: 'gate', title: 'Gate', wide: c.atlas.domains.length > 26 ? 2.6 : 2 }
+  const status = words('status', 'Status', 6, 21, rows.map(statusText))
+  const brief = words('status', 'Status', 6, 8, ['No flight'])
+
+  const between = 1.3,
+    gutter = 4
+  const total = (list: readonly Column[]) =>
+    list.reduce((a, f) => a + f.wide, 0) + (list.length - 1) * between
+  const highest = Math.min(20, c.height / 46)
+  const full = [time, name, now, goal, flight, gate, status]
+  const side = [gate, name, now, goal]
+  const least = Math.max(9, c.text.floor) / tall
+  const beside = Math.min(highest, c.width / (total(full) + gutter + total(side)))
+  const both = two && beside >= Math.max(least, 9.6)
+  // A narrow board leaves out what it can miss, because small letters help nobody.
+  const left = both
+    ? full
+    : ([full, [time, name, now, goal, gate, brief], [time, name, gate, brief]].find(
+        (list) => c.width / total(list) >= Math.max(least, 7),
+      ) ?? [time, name, gate])
+  const step = both ? beside : Math.min(highest, c.width / total(left))
+  const flap = flapOf(step, (s, size) => c.text.width(s, size, 600))
+
+  // What is left of the width goes between the columns.
+  const need = (both ? total(full) + gutter + total(side) : total(left)) * step
+  const holes = left.length - 1 + (both ? side.length : 0)
+  const gap = between * step + (c.width - need) / holes
+  const panel = (id: string, x0: number, list: readonly Column[]): Panel => {
+    let x = x0
+    const fields = list.map((f): Field => {
+      const width = f.wide * step - (step - flap.width)
+      const field = { key: f.key, title: f.title, x, width, ...(f.cells ? { cells: f.cells } : {}) }
+      x += f.wide * step + (f.key === 'now' ? Math.min(gap, step * between) : gap)
+      return field
+    })
+    const end = fields[fields.length - 1]
+    return { id, x: x0, width: end.x + end.width - x0, fields }
   }
-  const cells = (all: Column[]) => {
-    const first = all.filter((f) => f.line === 0)
-    return first.reduce((a, f) => a + Math.max(f.size, 1.8), 0) + (first.length - 1) * 0.6
+  const first = panel('a', 0, left)
+  return {
+    set,
+    flap,
+    word: step * small,
+    pitch: flap.height + Math.max(2.5, Math.round(step * 0.32)),
+    title: Math.max(11, Math.min(17, step * 1.12)),
+    alarm: legible(mix(c.theme.alert, '#FF7A2F', 0.65), board.ground, '#FFFFFF', 5.5),
+    left: first,
+    right: both ? panel('b', first.width + gap + (gutter - between) * step, side) : undefined,
   }
-  const narrow = c.width / cells(make(false)) < 9
-  const own = make(narrow)
-  // A wide and low board gets more space between the columns, and not fewer lines.
-  const step = Math.min(c.width / cells(own), narrow ? 17 : 27, Math.max(10, c.height / 42))
-  const flap = flapOf(step, (s) => c.text.width('W', s, 600))
-  const tall = flap.height + Math.max(3, Math.round(step * (narrow ? 0.16 : 0.3)))
-  const title = Math.max(11, Math.min(15, tall * 0.48))
-  const fields: Field[] = []
-  for (const line of [0, 1]) {
-    const here = own.filter((f) => f.line === line)
-    // A title can be wider than its flaps.
-    const wide = (f: Column) => Math.max(f.size * step, c.text.width(f.title, title) + 3)
-    const used = here.reduce((a, f) => a + wide(f), 0)
-    const gap = line ? step * 0.8 : (c.width - used) / Math.max(1, here.length - 1)
-    let x = line ? fields[1].x : 0
-    for (const f of here) {
-      // The number of other programmes stands near the name of the last one.
-      if (f.key === 'more') x -= gap * 0.5
-      fields.push({ ...f, x })
-      x += wide(f) + gap
-    }
-  }
-  const alarm = legible(mix(c.theme.alert, '#FF7A2F', 0.65), board.ground, '#FFFFFF', 5.5)
-  return { set, fields, flap, tall, narrow, title, alarm }
 }
+/** The programmes that end before the last one. */
+const extra = (r: Row) => (r.flights.length > 1 ? '  +' + (r.flights.length - 1) : '')
 
 /** A part of the board with its own heading. */
 interface Part {
-  title: string
+  kind: 'flying' | 'grounded' | 'landed'
+  panel: Panel
   rows: Row[]
-  /** All rows of this part, also those without space. */
+  /** The place of the first row in the full list, and the length of this list. */
+  from: number
   total: number
+  /** The first line and the number of lines. */
+  y: number
   lines: number
-  /** True when each row has a second line, for the time and the flight. */
-  double: boolean
-  pitch: number
-  /** The space above the first line, with the heading in it. */
-  space: number
 }
 
-/** Divide the board between the arrivals and the capabilities with no flight. */
-function sections(c: Context, p: Plan, flying: Row[], grounded: Row[], all: Row[], height: number): Part[] {
-  const show = String(c.param('show'))
-  const long = p.narrow ? 2 * p.tall + Math.round(p.flap.step * 0.55) : p.tall
-  const short = p.narrow ? p.tall + Math.round(p.flap.step * 0.3) : p.tall
-  const space = Math.round(p.title * 2.1)
-  const part = (title: string, rows: Row[], lines: number, double: boolean): Part => ({
-    title,
-    rows: rows.slice(0, lines),
-    total: rows.length,
-    lines,
-    double: double && p.narrow,
-    pitch: double ? long : short,
-    space,
-  })
-  const none =
-    'No flight: no programme changes these. The ' +
-    (c.has('importance') ? 'most important' : 'largest gap') +
-    ' first.'
-  const one = (title: string, rows: Row[], double: boolean) => [
-    part(title, rows, Math.max(1, Math.floor((height - space) / (double ? long : short))), double),
-  ]
-  if (show === 'important' || !(flying.length + grounded.length))
-    return one('The most important first', all, true)
-  if (show === 'time' || (show === 'both' && !grounded.length)) return one('Next arrivals', flying, true)
-  if (show === 'none' || (show === 'both' && !flying.length)) return one(none, grounded, false)
-
-  const free = height - 2 * space - p.title
-  // The lines that stay empty are for both parts.
-  const spare = Math.max(0, free - flying.length * long - grounded.length * short) / 2
-  const need = Math.max(free * 0.4, free - flying.length * long)
-  const low = Math.max(1, Math.min(grounded.length, Math.round(need / short)) + Math.floor(spare / short))
-  const up = Math.max(1, Math.floor((free - low * short) / long))
-  const parts = [part('Next arrivals', flying, up, true), part(none, grounded, low, false)]
-  // What is left goes between the two parts.
-  parts[1].space += Math.max(0, Math.min(p.title * 2, free + p.title - up * long - low * short))
-  return parts
-}
-
-/** The line above a part: the names of the columns, or what the part is. `y` is the first line of flaps. */
-function heading(c: Context, p: Plan, part: Part, first: boolean, y: number): Mark[] {
-  const size = p.title
-  const base = y - size * 0.62
-  const right = c.label(c.width, base, part.rows.length + ' of ' + part.total, size, {
-    'text-anchor': 'end',
-    'font-weight': 700,
-  })
-  if (!first)
-    return [c.label(0, base, part.title, size * 1.12, { fill: p.alarm, 'font-weight': 700 }), right]
-  const last = p.fields.find((f) => f.key === 'status')!
-  const room = c.width - last.x - c.text.width(last.title, size) - c.text.width('88 of 888', size, 700)
+/** Divide the board between the arrivals, the capabilities with no flight, and the ones that landed. */
+function sections(
+  c: Context,
+  p: Plan,
+  flying: readonly Row[],
+  grounded: readonly Row[],
+  landed: readonly Row[],
+  top: number,
+): Part[] {
+  const space = Math.round(p.title * 1.75)
+  /** More space above the second list of a panel. */
+  const air = Math.round(p.pitch * 0.4)
+  const height = c.height - top
+  const count = (free: number) => Math.max(1, Math.floor((free + p.pitch - p.flap.height) / p.pitch))
+  const part = (kind: Part['kind'], panel: Panel, list: readonly Row[], y: number, lines: number): Part => {
+    // The parameter goes from the first line to the last one, for a board of each size.
+    const step = (c.range('part') || 1) - 1
+    const from = Math.round((Math.max(0, list.length - lines) * step) / Math.max(1, partsOf(c) - 1))
+    return { kind, panel, rows: list.slice(from, from + lines), from, total: list.length, y, lines }
+  }
+  const lines = count(height - space)
+  /** Some lists below each other in one panel. The first one gets its lines first, and a list needs two. */
+  const stack = (panel: Panel, lists: readonly (readonly [Part['kind'], readonly Row[]])[]) => {
+    const out: Part[] = []
+    let y = top + space
+    lists.forEach(([kind, list], i) => {
+      const free = count(c.height - y)
+      if (i && free < 2) return
+      const more = lists.slice(i + 1).some(([, l]) => l.length)
+      const own = more ? Math.min(list.length, free) : free
+      out.push(part(kind, panel, list, y, own))
+      y += own * p.pitch + space + air
+    })
+    return out
+  }
+  const some = (lists: readonly (readonly [Part['kind'], readonly Row[]])[]) =>
+    lists.filter(([, l]) => l.length)
+  const rest = some([
+    ['grounded', grounded],
+    ['landed', landed],
+  ])
+  if (p.right) return [part('flying', p.left, flying, top + space, lines), ...stack(p.right, rest)]
+  if (!flying.length) return stack(p.left, rest)
+  if (!grounded.length) return stack(p.left, some([['flying', flying], ...rest]))
+  // On a narrow board, the capabilities with no flight get about two of five lines.
+  const all = count(height - 2 * space - air)
+  const low = Math.min(grounded.length, Math.max(Math.round(all * 0.4), all - flying.length))
+  const up = Math.max(1, all - low)
+  const y = top + space
   return [
-    ...p.fields.filter((f) => f.title).map((f) => c.label(f.x, base, f.title, size, { fill: board.quiet })),
-    ...(room > 12 ? [right] : []),
+    part('flying', p.left, flying, y, up),
+    part('grounded', p.left, grounded, y + up * p.pitch + space + air, Math.max(1, low)),
+  ]
+}
+/** The line above a part: the names of the columns, or what the part is. */
+function heading(c: Context, p: Plan, part: Part): Mark[] {
+  const size = p.title
+  const { x, width, fields } = part.panel
+  const base = part.y - size * 0.6
+  const shown = part.rows.length
+  const long =
+    shown < part.total
+      ? part.from + 1 + (shown > 1 ? ' to ' + (part.from + shown) : '') + ' of ' + part.total
+      : String(part.total)
+  const right = c.label(x + width, base, long, size, { 'text-anchor': 'end', 'font-weight': 700 })
+  const room = width - c.text.width(long, size, 700) - 12
+  if (part.kind !== 'flying') {
+    const none = part.kind === 'grounded'
+    const [name, about] = none
+      ? ['No flight', c.has('importance') ? 'The most important gaps first' : 'The largest gaps first']
+      : ['Landed', 'At the target today']
+    const large = size * 1.15
+    const next = x + c.text.width(name, large, 700) + size * 0.7
+    return [
+      c.label(x, base, name, large, { fill: none ? p.alarm : board.letter, 'font-weight': 700 }),
+      ...(next + c.text.width(about, size) < x + room
+        ? [c.label(next, base, about, size, { fill: board.quiet })]
+        : []),
+      right,
+    ]
+  }
+  const last = fields[fields.length - 1]
+  return [
+    ...fields.map((f) => {
+      const right = f.key === 'now' || f.key === 'goal'
+      return c.label(right ? f.x + f.width : f.x, base, f.title, size, {
+        fill: board.quiet,
+        ...(right ? { 'text-anchor': 'end' } : {}),
+      })
+    }),
+    ...(last.x + c.text.width(last.title, size) < x + room ? [right] : []),
   ]
 }
 
 /** One line of the board. */
-function entry(c: Context, p: Plan, row: Row, y: number, double: boolean): Mark {
-  const { flap, set } = p
-  const { node } = row
-  const text: Record<Field['key'], string> = {
-    time: row.last ? timeText(set, row.time) : '',
-    name: node.short,
-    now: decimal(row.now),
-    goal: decimal(row.goal),
-    flight: row.last?.name ?? '',
-    more: row.flights.length > 1 ? '+' + (row.flights.length - 1) : '',
-    gate: letterOf(node.domain),
-    status:
-      { 'on time': 'On time', waits: 'Waits', late: 'Late', 'no flight': 'No flight', landed: 'Landed' }[
-        row.status
-      ] + (row.waits && !p.narrow ? ' for ' + row.waits.short : ''),
-  }
+function entry(c: Context, p: Plan, part: Part, row: Row, y: number, before?: Row): Mark {
+  const { flap, set, word } = p
+  const { node, status } = row
   const hue = c.color(node)
-  const ink = {
-    'on time': board.letter,
-    waits: board.wait,
-    late: p.alarm,
-    'no flight': '#16110D',
-    landed: board.quiet,
-  }[row.status]
-  const height = (double ? 2 : 1) * p.tall
-  const marks = p.fields.flatMap((f): Mark[] => {
-    const at = y + f.line * p.tall
-    const word = shorten(text[f.key], f.size)
-    const long = [...word].length
-    if (!word || (f.line && !double)) return []
-    if (f.key === 'gate')
+  const none = status === 'no flight'
+  const time = row.last ? timeText(set, row.time) : ''
+  // A time that is the same as in the line above is quiet, so a new time is easy to find.
+  const again = before?.last !== undefined && timeText(set, before.time) === time
+  const main = none ? p.alarm : status === 'landed' ? board.calm : board.letter
+  const base = y + flap.height / 2 + word * 0.35
+  const inside = flap.step * 0.5
+  const draw: Record<Key, (f: Field) => Mark[]> = {
+    time: (f) =>
+      time ? [letters(flap, f.x, y, shorten(time, f.cells!), again ? board.again : board.letter)] : [],
+    name: (f) => [letters(flap, f.x, y, shorten(node.short, f.cells!), main)],
+    now: (f) => number(f, row.now),
+    goal: (f) => number(f, row.goal),
+    flight: (f) => {
+      if (!row.last) return []
+      const more = extra(row).trim()
+      const room = f.width - 2 * inside - (more ? c.text.width(more, word, 600) + word * 0.4 : 0)
       return [
-        rect(f.x, at, (f.size - 1) * flap.step + flap.width, flap.height, {
-          rx: 2,
-          fill: hue,
-          'data-mark': 1,
+        c.label(f.x + inside, base, c.text.cut(row.last.name, word, room, 600), word, {
+          'font-weight': 600,
+          fill: board.calm,
         }),
-        letters(flap, f.x, at, word, c.on(hue)),
-      ]
-    if (f.key === 'status')
-      return [
-        ...(row.status === 'no flight'
-          ? flaps(flap, f.x, at, long, p.alarm, mix(p.alarm, board.ground, 0.16))
+        ...(more
+          ? [
+              c.label(f.x + f.width - inside, base, more, word, {
+                'text-anchor': 'end',
+                'font-weight': 600,
+                fill: board.quiet,
+              }),
+            ]
           : []),
-        letters(flap, f.x, at, word, ink),
       ]
+    },
+    gate: (f) => [
+      rect(f.x, y, f.width, flap.height, { rx: 2, fill: hue, 'data-mark': 1 }),
+      c.label(
+        f.x + f.width / 2,
+        y + flap.height / 2 + flap.letter * 0.35,
+        letterOf(node.domain),
+        flap.letter,
+        {
+          'text-anchor': 'middle',
+          'font-weight': 700,
+          fill: c.on(hue),
+        },
+      ),
+    ],
+    status: (f) => {
+      const ink = {
+        'on time': board.calm,
+        waits: board.wait,
+        late: p.alarm,
+        'no flight': p.alarm,
+        landed: board.quiet,
+      }
+      const room = f.width - 2 * inside
+      const long = statusText(row)
+      const text = c.text.width(long, word, 600) <= room || !row.waits ? long : 'Waits'
+      return [
+        c.label(
+          f.x + inside,
+          base,
+          f.width < 9 * flap.step ? text : c.text.cut(long, word, room, 600),
+          word,
+          {
+            'font-weight': 600,
+            fill: ink[status],
+          },
+        ),
+      ]
+    },
+  }
+  function number(f: Field, value: number) {
+    const text = shorten(decimal(value), f.cells!)
     // Numbers stand at the right of their field.
-    const right = f.key === 'now' || f.key === 'goal' ? f.size - long : 0
-    return [letters(flap, f.x + right * flap.step, at, word, f.line ? board.quiet : board.letter)]
-  })
+    return [letters(flap, f.x + (f.cells! - [...text].length) * flap.step, y, text, main)]
+  }
+  const { x, width, fields } = part.panel
   return c.cap(
     node,
-    { x: 0, y, width: c.width, height: height - (p.tall - flap.height) },
+    { x, y, width, height: flap.height },
     {},
-    rect(0, y - 1, c.width, height, { fill: board.ground, 'fill-opacity': 0 }),
-    marks,
+    rect(x, y - 1, width, p.pitch, { fill: board.ground, 'fill-opacity': 0 }),
+    fields.map((f) => draw[f.key](f)),
   )
 }
 
@@ -471,19 +613,20 @@ function entry(c: Context, p: Plan, row: Row, y: number, double: boolean): Mark 
  * Some empty flaps turn now and then, as they do on a real board. They have no letters, so the board
  * says the same without them.
  */
-function flutter(p: Plan, lines: readonly { row?: Row; y: number }[]) {
+function flutter(p: Plan, lines: readonly { row?: Row; y: number; panel: Panel }[]) {
   const next = random('flutter' + lines.length)
   const { flap } = p
-  const name = p.fields.find((f) => f.key === 'name')!
-  return lines.flatMap(({ row, y }, i): Mark[] => {
+  return lines.flatMap(({ row, y, panel }, i): Mark[] => {
+    const name = panel.fields.find((f) => f.key === 'name')!
     const from = row ? [...row.node.short].length + 1 : 0
-    if (from >= name.size || next() > 0.4) return []
-    const x = name.x + (from + Math.floor(next() * (name.size - from))) * flap.step
+    if (from >= name.cells! || next() > 0.35) return []
+    const x = name.x + (from + Math.floor(next() * (name.cells! - from))) * flap.step
+    const slot = { x, width: flap.width }
     return [
       rect(x, y, flap.width, flap.height, { fill: board.ground }),
       g(
         alive('blink', { time: 7 + (i % 5) * 1.7, delay: next() * 12 }),
-        flaps(flap, x, y, 1, board.upper, board.lower),
+        flaps(flap, slot, y, board.upper, board.lower),
       ),
     ]
   })
@@ -516,41 +659,43 @@ function header(c: Context, rows: readonly Row[], landed: number, unknown: numbe
     { value: number('no flight'), label: 'No flight', about: 'No programme changes it', fill: alarm },
     { value: landed, label: 'Landed', about: 'At its target today', fill: quiet },
     ...(unknown
-      ? [{ value: unknown, label: 'No data', about: 'No maturity or no target', fill: quiet }]
+      ? [{ value: unknown, label: 'No data', about: 'It has no value or no target', fill: quiet }]
       : []),
   ]
   const date = today(c)
   // A tall and narrow board has two lines here, and three places in each line.
   const two = c.width < 760 && c.height > 700
-  const size = Math.max(14, Math.min(34, (c.width * (two ? 2 : 1)) / 56))
-  const big = flapOf(size, (s) => c.text.width('W', s, 600))
+  const size = Math.max(12, Math.min(34, (c.width * (two ? 1.9 : 1)) / 64))
+  const big = flapOf(size, (s, k) => c.text.width(s, k, 600))
   const digits = Math.max(2, ...blocks.map((b) => String(b.value).length))
-  const word = Math.max(12.5, size * 0.72),
-    small = Math.max(12.5, Math.min(14, size * 0.46))
-  const shift = date === undefined ? 0 : size * 9.6
+  const word = Math.max(12.5, size * 0.84),
+    small = Math.max(12, Math.min(15, size * 0.6))
+  const shift = date === undefined ? 0 : size * 10
   const start = date === undefined ? 0 : 1
   const each = two ? c.width / 3 : (c.width - shift) / blocks.length
   const texts = blocks.map((b) => c.text.wrap(b.about, small, each - digits * size - 16))
   const explain = texts.every((t) => t.length <= 2)
   const deep = explain ? Math.max(...texts.map((t) => t.length)) : 0
-  const pitch = Math.max(big.height + 10, word * 0.86 + small * (0.4 + 1.1 * deep) + 10)
-  if (date !== undefined)
-    c.add(
-      flaps(big, 0, 0, 8, board.upper, board.lower),
-      letters(big, 0, 0, monthText(date), letter),
-      hinges(big, 0, 0, 8),
-    )
+  const pitch = Math.max(big.height + 14, word * 0.86 + small * (0.4 + 1.1 * deep) + 14)
+  const flapsAt = (x: number, y: number, cells: number, text: string, fill: string) => {
+    const slot = { x, width: cells * size, cells }
+    return [
+      flaps(big, slot, y, board.upper, board.lower),
+      letters(big, x + (cells - text.length) * size, y, text, fill),
+      hinges(big, slot, y),
+    ]
+  }
+  if (date !== undefined) c.add(flapsAt(0, 0, 8, monthText(date), letter))
   blocks.forEach((b, i) => {
     const place = i + start
     const x = two ? (place % 3) * each : shift + i * each,
       y = two ? Math.floor(place / 3) * pitch : 0
-    const value = String(b.value)
-    const left = x + digits * size + 8
-    const base = y + (explain ? word * 0.86 : big.height / 2 + word * 0.35)
+    const left = x + digits * size + 9
+    const high = word * 0.86 + (explain ? small * 1.12 * texts[i].length : 0)
+    // The words stand in the middle beside the flaps.
+    const base = y + Math.max(0, (big.height - high) / 2) + word * 0.8
     c.add(
-      flaps(big, x, y, digits, board.upper, board.lower),
-      letters(big, x + (digits - value.length) * size, y, value, b.fill),
-      hinges(big, x, y, digits),
+      flapsAt(x, y, digits, String(b.value), b.fill),
       c.label(left, base, b.label, word, { 'font-weight': 700, fill: b.fill }),
       explain && c.lines(left, base + small * 1.2, texts[i], small, small * 1.08, { fill: quiet }),
     )
@@ -558,17 +703,27 @@ function header(c: Context, rows: readonly Row[], landed: number, unknown: numbe
   return pitch * (two ? Math.ceil((blocks.length + start) / 3) : 1)
 }
 
-function tell(c: Context, set: ItemSet, flying: readonly Row[], grounded: readonly Row[], landed: number) {
+/** The findings. With one gate, each sentence starts with its domain. */
+function tell(
+  c: Context,
+  set: ItemSet,
+  flying: readonly Row[],
+  grounded: readonly Row[],
+  landed: number,
+  gate?: Node,
+) {
+  const find = (text: string, nodes: readonly Node[] = []) =>
+    c.find(gate ? gate.short + ': ' + lower(text) : text, nodes)
   const names = (rows: readonly Row[]) => list(rows.map((r) => r.node.short))
   const nodes = (rows: readonly Row[]) => rows.map((r) => r.node)
   if (grounded.length) {
     const first = grounded[0]
     const one = grounded.length === 1
-    c.find(
+    find(
       count(grounded.length, 'capability') +
         (one ? ' has' : ' have') +
         ' a gap and no programme. ' +
-        (one ? 'It is ' : c.has('importance') ? 'The most important one is ' : 'The largest gap is ') +
+        (one ? 'It is ' : c.has('importance') ? 'The most important gap is ' : 'The largest gap is ') +
         first.node.short +
         ': from ' +
         decimal(first.now) +
@@ -585,14 +740,18 @@ function tell(c: Context, set: ItemSet, flying: readonly Row[], grounded: readon
   }
   const [when, most] = [...slots].sort((a, b) => b[1].length - a[1].length)[0] ?? []
   if (when && most && most.length > 2)
-    c.find(
-      most.length + ' of ' + count(flying.length, 'arrival') + ' come at the same time: ' + when + '.',
+    find(
+      (most.length === flying.length ? 'All ' : most.length + ' of ') +
+        count(flying.length, 'arrival') +
+        ' come at the same time: ' +
+        when +
+        '.',
       nodes(most),
     )
   const late = flying.filter((r) => r.status === 'late')
   const next = flying.filter((r) => r.status !== 'late' && r.time !== undefined)
   if (late.length)
-    c.find(
+    find(
       count(late.length, 'capability') +
         (late.length === 1 ? ' is' : ' are') +
         ' late. The last programme has ended, and the gap is still there: ' +
@@ -600,9 +759,9 @@ function tell(c: Context, set: ItemSet, flying: readonly Row[], grounded: readon
         '.',
       nodes(late),
     )
-  else if (next.length) {
+  else if (next.length && (slots.size > 1 || flying.length < 3)) {
     const first = next.filter((r) => r.time === next[0].time)
-    c.find(
+    find(
       (first.length === 1 ? 'The next arrival is in ' : 'The next arrivals are in ') +
         timeText(set, next[0].time) +
         ': ' +
@@ -613,7 +772,7 @@ function tell(c: Context, set: ItemSet, flying: readonly Row[], grounded: readon
   }
   const waits = flying.filter((r) => r.waits)
   if (waits.length)
-    c.find(
+    find(
       count(waits.length, 'arrival') +
         (waits.length === 1 ? ' waits' : ' wait') +
         ' for a capability that comes later or never: ' +
@@ -622,7 +781,7 @@ function tell(c: Context, set: ItemSet, flying: readonly Row[], grounded: readon
       nodes(waits),
     )
   const open = flying.length + grounded.length
-  if (!open) c.find('Each capability with data is at its target.')
+  if (!open) find('Each capability with data is at its target.')
   c.description =
     'A board of arrivals. ' +
     count(open, 'capability') +

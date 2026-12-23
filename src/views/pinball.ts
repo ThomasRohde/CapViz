@@ -3,10 +3,10 @@ import { mix } from '../scene/color.js'
 import { circle, g, rect } from '../scene/node.js'
 import { clamp } from '../scene/geometry.js'
 import type { Box } from '../scene/geometry.js'
-import { amber, display, night } from './pinball-parts.js'
+import { amber, cream, display, night } from './pinball-parts.js'
 import { kindOf, playfield } from './pinball-play.js'
-import { fieldOf, follow, teamsBy } from './pinball-table.js'
-import type { Run, Team } from './pinball-table.js'
+import { fieldOf, follow, joined, teamsBy, tiesOf } from './pinball-table.js'
+import type { Run, Team, Tie } from './pinball-table.js'
 import { count, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
 
@@ -20,98 +20,104 @@ function runs(data: Data, byUnit: boolean, color: (node: Node) => string, member
   const { all, of } = teamsBy(domains, byUnit ? data.set('units') : undefined, member)
   return { teams: all, runs: journeys(data).map((i) => follow(i, of)) }
 }
-/** The journey with the most changes. A very long one is a choice for the reader. */
+/** The journey with the most changes, when a reader can follow each one of them. */
 function clearest(data: Data): string {
   const none = () => ''
   const { runs: all } = runs(data, false, none, none)
-  const calm = all.filter((r) => r.changes <= 40)
-  const best = (calm.length ? calm : all).reduce((a, b) =>
-    b.changes > a.changes || (b.changes === a.changes && b.steps > a.steps) ? b : a,
-  )
-  return best.item.id
-}
-
-interface Pair {
-  a: Team
-  b: Team
-  times: number
-}
-/** The teams that give work to each other most often, in all journeys. */
-function pairsOf(all: readonly Run[]): Pair[] {
-  const pairs = new Map<string, Pair>()
-  for (const run of all)
-    run.visits.slice(1).forEach((v, i) => {
-      const [a, b] = [run.visits[i].team, v.team].sort((p, q) => (p.id < q.id ? -1 : 1))
-      const key = a.id + '|' + b.id
-      const pair = pairs.get(key) ?? { a, b, times: 0 }
-      pair.times++
-      pairs.set(key, pair)
-    })
-  return [...pairs.values()].sort((p, q) => q.times - p.times)
+  const most = (list: readonly Run[]) =>
+    list.reduce((a, b) => (b.changes > a.changes || (b.changes === a.changes && b.steps > a.steps) ? b : a))
+  const clear = all.filter((r) => !r.overlaps && !joined(r))
+  return most(clear.length ? clear : all).item.id
 }
 
 /** The score of the journey: a large number in lamps. */
 function score(c: Context, b: Box, run: Run) {
-  const pitch = Math.min(b.height / 9, (b.width * 0.5) / 19)
-  const wide = 19 * pitch,
-    tall = 9 * pitch
-  const x = b.x + wide + pitch * 3.4
+  const columns = run.changes > 99 ? 19 : 13
+  const pitch = Math.min(b.height / 11, (b.width * 0.55) / (columns + 2))
+  const wide = (columns + 2) * pitch,
+    tall = 11 * pitch
+  const x = b.x + wide + pitch * 1.4
   const back = run.back.filter(Boolean).length
-  const text = clamp(pitch * 1.75, 11, 21)
+  const text = clamp(pitch * 1.6, 11, 30)
   const room = b.x + b.width - x
   const name = c.text.place(run.item.name, {
     width: room,
-    height: text * 2.4,
+    height: text * 3.4,
     max: text * 1.2,
     min: text * 0.8,
     weight: 700,
-    lines: 2,
+    lines: 3,
   })
-  const small = clamp(text * 0.78, 9.5, 16)
+  const small = clamp(text * 0.78, 9.5, 19)
   const words = [
-    run.changes === 1 ? 'change of hands' : 'changes of hands',
-    ...c.text.wrap(back ? back + ' of them back to an earlier ' + kindOf(run) : '', small, room),
+    ...c.text
+      .wrap(run.changes === 1 ? 'change of hands' : 'changes of hands', text * 0.9, room, 700)
+      .map((s) => ({ s, size: text * 0.9, fill: amber, weight: 700 })),
+    ...c.text
+      .wrap(back ? back + ' of them back to an earlier ' + kindOf(run) : '', small, room)
+      .map((s) => ({ s, size: small, fill: c.quiet, weight: 500 })),
   ]
-  const high = name.height + text * 0.5 + words.length * small * 1.3
-  const top = b.y + pitch + (tall - high) / 2
+  const high = name.height + text * 0.5 + words.reduce((a, w) => a + w.size * 1.24, 0)
+  let y = b.y + (tall - high) / 2 + name.height + text * 0.5
   return [
-    rect(b.x, b.y, wide + 2 * pitch, tall + 2 * pitch, { rx: pitch, fill: '#070510' }),
-    rect(b.x + pitch * 0.35, b.y + pitch * 0.35, wide + 1.3 * pitch, tall + 1.3 * pitch, {
+    rect(b.x, b.y, wide, tall, { rx: pitch, fill: '#070510' }),
+    rect(b.x + pitch * 0.35, b.y + pitch * 0.35, wide - 0.7 * pitch, tall - 0.7 * pitch, {
       rx: pitch * 0.7,
       fill: 'none',
       stroke: '#4B4680',
       'stroke-width': 1.6,
     }),
-    display(run.changes, b.x + pitch, b.y + pitch, pitch, 19),
-    c.lines(x, top + name.size * 0.85, name.lines, name.size, name.leading, { 'font-weight': 700 }),
-    words.map((w, i) =>
-      c.label(x, top + name.height + text * 0.5 + small * (0.85 + i * 1.3), w, small, {
-        'font-weight': i ? 500 : 700,
-        fill: i ? c.quiet : amber,
-      }),
-    ),
+    display(run.changes, b.x + pitch, b.y + pitch, pitch, columns),
+    c.lines(x, y - text * 0.5 - name.height + name.size * 0.85, name.lines, name.size, name.leading, {
+      'font-weight': 700,
+    }),
+    words.map((w) => {
+      y += w.size * 1.24
+      return c.label(x, y - w.size * 0.36, w.s, w.size, { 'font-weight': w.weight, fill: w.fill })
+    }),
   ]
 }
 
+/** What a reader must know about a journey with steps at the same time. */
+const warning = (run: Run) =>
+  run.overlaps
+    ? run.overlaps +
+      ' of ' +
+      run.steps +
+      (run.overlaps === 1 ? ' steps starts' : ' steps start') +
+      ' before an earlier step ends. The count is for the order in which they start.'
+    : ''
+
 /** The other journeys, with the most changes first. A bar shows each step, and it breaks at each change. */
 function scores(c: Context, b: Box, title: number, all: readonly Run[], now: Run, twin: boolean) {
-  const order = [...all].sort((p, q) => q.changes - p.changes || p.steps - q.steps)
-  const most = Math.min(12, Math.max(1, Math.floor((b.height - title * 1.8) / 30)))
-  const shown = order.slice(0, most)
+  const order = [...all].sort(
+    (p, q) => (p.overlaps ? 1 : 0) - (q.overlaps ? 1 : 0) || q.changes - p.changes || p.steps - q.steps,
+  )
+  // The count of a journey with steps at the same time is another kind of count, so it stands apart.
+  const apart = order.some((r) => r.overlaps) ? title * 1.7 : 0
+  const free = b.height - title * 1.8 - apart
+  const most = Math.min(12, Math.max(1, Math.floor(free / 30)))
+  const shown = order.length > most ? order.slice(0, most) : order
   if (!shown.includes(now)) shown[shown.length - 1] = now
-  const pitch = clamp((b.height - title * 1.8) / shown.length, 30, twin ? 96 : 66)
+  const first = shown.findIndex((r) => r.overlaps)
+  const pitch = clamp(free / shown.length, 30, twin ? 96 : 66)
   const size = clamp(Math.min(pitch * 0.32, b.width * 0.043), 10.5, 18)
   const bar = clamp(pitch * 0.17, 5, 12)
   const longest = Math.max(...shown.map((r) => r.steps))
   const one = Math.min(18, (b.width - 78) / longest)
+  const top = b.y + title * 1.8
   return [
     c.label(b.x, b.y + title * 0.85, 'All journeys', title, { 'font-weight': 700 }),
     c.label(b.x + b.width - 10, b.y + title * 0.85, 'Changes', title * 0.86, {
       'text-anchor': 'end',
       fill: c.quiet,
     }),
+    first >= 0 &&
+      c.label(b.x + 10, top + first * pitch + title * 1.05, 'With steps at the same time', title * 0.86, {
+        fill: c.quiet,
+      }),
     shown.map((r, i) => {
-      const y = b.y + title * 1.8 + i * pitch
+      const y = top + i * pitch + (first >= 0 && i >= first ? apart : 0)
       const on = r === now
       const value = String(r.changes)
       let x = b.x + 10
@@ -145,21 +151,32 @@ function scores(c: Context, b: Box, title: number, all: readonly Run[], now: Run
   ]
 }
 
-/** The two teams on each side of the most frequent changes. */
-function pairList(c: Context, b: Box, title: number, pairs: readonly Pair[]) {
+/** Which teams give work to each other most often, and in which journeys. */
+interface Between {
+  ties: Tie[]
+  about: string
+}
+
+function pairList(c: Context, b: Box, title: number, { ties, about }: Between) {
   const least = title * 1.5
-  const rows = pairs.slice(0, Math.min(10, Math.floor((b.height - title * 1.9) / least)))
-  const pitch = Math.min((b.height - title * 1.9) / rows.length, title * 2.4)
+  const often = ties.filter((t) => t.times > 1)
+  const head = title * 3.2
+  const rows = (often.length > 1 ? often : ties).slice(
+    0,
+    Math.min(10, Math.floor((b.height - head) / least)),
+  )
+  const pitch = Math.min((b.height - head) / rows.length, title * 2)
   const size = clamp(title * 0.84, 9.5, 16)
   if (rows.length < 2) return []
   return [
-    c.label(b.x, b.y + title * 0.85, 'Where it changes hands', title, { 'font-weight': 700 }),
+    c.label(b.x, b.y + title * 0.85, 'Where the work changes hands', title, { 'font-weight': 700 }),
     c.label(b.x + b.width - 10, b.y + title * 0.85, 'Times', title * 0.86, {
       'text-anchor': 'end',
       fill: c.quiet,
     }),
+    c.label(b.x, b.y + title * 2.1, about, title * 0.86, { fill: c.quiet }),
     rows.map((p, i) => {
-      const y = b.y + title * 1.9 + i * pitch + pitch / 2
+      const y = b.y + head + i * pitch + pitch / 2
       const room = b.width * 0.47 - 34
       const first = c.text.cut(p.a.name, size, room, 500)
       const x = b.x + b.width * 0.47
@@ -178,16 +195,23 @@ function pairList(c: Context, b: Box, title: number, pairs: readonly Pair[]) {
   ]
 }
 
-function panels(c: Context, b: Box, all: readonly Run[], now: Run, pairs: readonly Pair[], tall: boolean) {
+function panels(c: Context, b: Box, all: readonly Run[], now: Run, pairs: Between, tall: boolean) {
   const title = clamp(c.width * 0.012, 12.5, 20)
   const twin = tall || b.width > 760
   const wide = twin ? (b.width - 30) / 2 : b.width
-  const top = clamp(b.height * 0.17, 74, 150)
-  const head = { x: b.x, y: b.y, width: wide, height: top * 0.8 }
-  const need = 36 + all.length * (tall ? 34 : twin ? 96 : 60)
+  const high = twin && !tall ? clamp(b.height * 0.3, 66, 290) : clamp(b.height * 0.18, 66, 170)
+  const text = title * 0.86
+  const said = c.text.wrap(warning(now), text, wide)
+  const top = high + (said.length ? 14 + said.length * text * 1.25 : 0)
+  const lead = [
+    score(c, { x: b.x, y: b.y, width: wide, height: high }, now),
+    said.length > 0 && c.lines(b.x, b.y + high + 12 + text * 0.8, said, text, text * 1.25, { fill: amber }),
+  ]
+  const apart = all.some((r) => r.overlaps) ? title * 1.7 : 0
+  const need = 36 + apart + all.length * (tall ? 34 : twin ? 96 : 66)
   if (twin) {
     c.add(
-      score(c, head, now),
+      lead,
       pairList(c, { x: b.x, y: b.y + top + 22, width: wide, height: b.height - top - 22 }, title, pairs),
       scores(
         c,
@@ -200,15 +224,17 @@ function panels(c: Context, b: Box, all: readonly Run[], now: Run, pairs: readon
     )
     return
   }
-  const rest = b.height - top - 24
-  const list = Math.min(need, rest)
+  const rest = b.height - top - 26
+  // The journeys can be a little nearer to each other, so that both lists have room.
+  const short = Math.min(need, 36 + apart + all.length * 50)
+  const list = clamp(rest - title * 10, Math.min(short, rest), Math.min(need, rest))
   c.add(
-    score(c, head, now),
-    scores(c, { x: b.x, y: b.y + top + 24, width: wide, height: list }, title, all, now, false),
-    rest - list > 110 &&
+    lead,
+    scores(c, { x: b.x, y: b.y + top + 26, width: wide, height: list }, title, all, now, false),
+    rest - list > title * 7 &&
       pairList(
         c,
-        { x: b.x, y: b.y + top + 24 + list + 20, width: wide, height: rest - list - 20 },
+        { x: b.x, y: b.y + top + 26 + list + 20, width: wide, height: rest - list - 20 },
         title,
         pairs,
       ),
@@ -221,7 +247,7 @@ export const pinball = defineView({
   question: 'How many times does the work change hands?',
   family: 'connection',
   guide:
-    'The ball is the work of one journey. Each bumper is a domain, or a unit, and the numbered lamps are its steps. Each number on the line is a change of hands. A filled number goes back to an earlier bumper.',
+    'The ball is the work of one journey. Each bumper is a domain or a unit, and its numbered lamps are the steps. Each line is a change of hands. In a long journey, a thick line is many changes.',
   aspect: 1.6,
   ground: () => night,
   channels: [
@@ -274,7 +300,14 @@ export const pinball = defineView({
       (i) => mix(c.member(i), '#FFFFFF', c.theme.dark ? 0 : 0.2),
     )
     const run = all.find((r) => r.item.id === c.param('journey')) ?? all[0]
-    const pairs = pairsOf(all)
+    const plain = all.filter((r) => !r.overlaps)
+    const some = plain.length > 1 && plain.length < all.length
+    const pairs: Between = {
+      ties: tiesOf((some ? plain : all).map((r) => r.visits)),
+      about: some
+        ? 'In the ' + plain.length + ' journeys with one step after the other'
+        : 'In all journeys',
+    }
     const tall = c.width < c.height * 1.2
     if (tall) {
       const high = Math.min(c.height * 0.67, c.width * 1.2)
@@ -293,11 +326,24 @@ export const pinball = defineView({
         false,
       )
     }
+    const kind = kindOf(run)
     c.legends.push({
       type: 'items',
       items: [
-        { label: 'Change of hands to a new ' + kindOf(run), color: amber, shape: 'ring' },
-        { label: 'Change back to an earlier ' + kindOf(run), color: amber, shape: 'dot' },
+        ...(joined(run)
+          ? [
+              {
+                label: 'All changes of hands between two ' + kind + 's, in both directions',
+                color: cream,
+                shape: 'line' as const,
+              },
+            ]
+          : [
+              { label: 'Change of hands to a new ' + kind, color: amber, shape: 'ring' as const },
+              ...(run.back.some(Boolean)
+                ? [{ label: 'Change back to an earlier ' + kind, color: amber, shape: 'dot' as const }]
+                : []),
+            ]),
         { label: 'Small dark lamp: not in this journey', color: '#6E6A96', shape: 'dot' },
       ],
     })
@@ -313,7 +359,7 @@ export const pinball = defineView({
   },
 })
 
-function findings(c: Context, run: Run, all: readonly Run[], pairs: readonly Pair[]) {
+function findings(c: Context, run: Run, all: readonly Run[], { ties, about }: Between) {
   const kind = kindOf(run)
   const nodes = (r: Run) => r.item.nodes
   if (!run.changes)
@@ -334,7 +380,17 @@ function findings(c: Context, run: Run, all: readonly Run[], pairs: readonly Pai
         count(run.changes, 'time') +
         ' between ' +
         count(run.teams.length, kind) +
-        '.',
+        (run.overlaps ? ', in the order in which its steps start.' : '.'),
+      nodes(run),
+    )
+  if (run.overlaps)
+    c.find(
+      run.overlaps +
+        ' of its ' +
+        run.steps +
+        (run.overlaps === 1 ? ' steps starts' : ' steps start') +
+        ' before an earlier step ends' +
+        (run.together > 1 ? ', and up to ' + run.together + ' ' + kind + 's work at the same time.' : '.'),
       nodes(run),
     )
   const back = run.back.filter(Boolean).length
@@ -360,8 +416,9 @@ function findings(c: Context, run: Run, all: readonly Run[], pairs: readonly Pai
       often.flatMap((t) => (t.node ? [t.node] : t.leaves.filter((l) => run.item.nodes.includes(l)))),
     )
   }
-  const others = all.filter((r) => r.steps > 1 && r.changes)
-  if (others.length > 1) {
+  // Compare only journeys that have the same kind of count.
+  const others = all.filter((r) => r.steps > 1 && r.changes && !r.overlaps)
+  if (others.length > 1 && !run.overlaps) {
     const rate = (r: Run) => r.changes / (r.steps - 1)
     const worst = Math.max(...others.map(rate))
     const top = others.filter((r) => rate(r) > worst - 1e-9)
@@ -376,10 +433,11 @@ function findings(c: Context, run: Run, all: readonly Run[], pairs: readonly Pai
         nodes(top[0]),
       )
   }
-  if (pairs.length > 1 && pairs[0].times > pairs[1].times && all.length > 1) {
-    const { a, b, times } = pairs[0]
+  if (ties.length > 1 && ties[0].times > ties[1].times && all.length > 1) {
+    const { a, b, times } = ties[0]
     c.find(
-      'In all journeys, the work changes hands most often between ' +
+      about +
+        ', the work changes hands most often between ' +
         list([a.name, b.name]) +
         ': ' +
         count(times, 'time') +
