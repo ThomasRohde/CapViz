@@ -777,6 +777,9 @@ main .over h1 {
 
 /* A phone shows the question, the live view and its number on the first screen. */
 @media (max-width: 640px) {
+  .result > svg {
+    aspect-ratio: var(--least);
+  }
   .view {
     padding: 0 0 28px;
     display: flex;

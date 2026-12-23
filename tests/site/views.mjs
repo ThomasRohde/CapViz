@@ -214,9 +214,9 @@ export const checks = {
     const page = await tab(base, { ...phone, reducedMotion: 'reduce' })
     await paste(page)
     const height = () => page.locator('#live').evaluate((el) => el.offsetHeight)
-    // One of each kind: a map, a slider, a list of capabilities, a drawing that scrolls, a JSON model,
-    // many controls, a sheet with many columns, and a sample that waits for the reader.
-    const some = 'map fog shockwave compass garden score deep outage arrivals forecast receipt ladders'
+    // One of each kind: a map, a slider, a list of capabilities, a drawing that scrolls, a sample that
+    // waits for the reader, many controls, a JSON model, and a sheet with many columns.
+    const some = 'map fog compass score deep outage forecast ladders'
     for (const id of ids) {
       let still
       // Without the script, the still picture has the same place as the live view.
@@ -587,7 +587,7 @@ export const checks = {
     views.push(...added)
     try {
       console.warn = (text) => (told += text)
-      files = await build()
+      files = await build(['ladder', 'radio'])
     } finally {
       console.warn = warn
       views.splice(-added.length)

@@ -284,6 +284,7 @@ export default {
     not: 'That the loose block has no value. Some work is for the staff or for a regulator, and a link that nobody wrote down also puts a capability there.',
     wide: true,
     phone: { width: 420, height: 1000, minText: 9, names: 'short' },
+    bakery: { size: [840, 672], phone: [480, 640] },
     columns: ['Needs', 'Visibility', 'Cost'],
     optional: ['Visibility', 'Cost'],
     extra: ['Journeys'],

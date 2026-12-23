@@ -292,14 +292,13 @@ const read = () => (rows ? fromTable(parseTable(text()), { name: 'Bakery' }) : s
 function small() {
   const place = $('#own')
   const box = document.createElement('div')
-  // The same shape in fewer units gives larger text on a phone, and the page does not move.
-  const units = phone.matches ? 2 / 3 : 1
-  const { width, height } = setup.small
+  // The box has the shape of the drawing before it comes, so the page does not move.
+  const [width, height] = phone.matches ? setup.small.narrow : setup.small.large
   const picture = mount(box, {
     model: read(),
     view,
-    width: width * units,
-    height: height * units,
+    width,
+    height,
     fonts: 'atlas',
     motion: 0,
     alive: false,

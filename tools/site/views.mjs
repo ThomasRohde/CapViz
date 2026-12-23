@@ -176,7 +176,7 @@ function code(id) {
   return [
     [
       'npm',
-      `// npm install github:ThomasRohde/CapViz#v1.0.0
+      `// npm install github:ThomasRohde/CapViz#v1.1.0
 import { mount } from 'capviz'
 import 'capviz/fonts.css'
 //${what && ' ' + what} Put your own model here.
@@ -353,7 +353,7 @@ const bare = (id, text) => `
 </section>`
 
 /** The section with the rows or the model that a reader copies. */
-function yours(id, text, own, less) {
+function yours(id, text, own, less, least) {
   const start = `<div class="intro">
     <h2>${text.sheet}</h2>`
   const end = text.note ? `<p class="note">${text.note}</p>` : ''
@@ -379,7 +379,7 @@ function yours(id, text, own, less) {
       ${text.model ? `<pre tabindex="0"><code id="json">${escape(text.model)}</code></pre>` : sheet(id)}
       <p class="copy"><button type="button" class="button" id="copyRows">${text.model ? 'Copy the model' : 'Copy the rows'}</button></p>
     </div>
-    <div class="result" id="own" style="--small: ${less.join(' / ')}; background: ${own.ground}">${still(own)}</div>
+    <div class="result" id="own" style="--small: ${less.join(' / ')}; --least: ${least.join(' / ')}; background: ${own.ground}">${still(own)}</div>
   </div>
   <div class="notes">
     <ol class="steps">
@@ -400,7 +400,9 @@ function viewPage(id, i) {
   const text = textOf(id)
   const [band, bandInk] = bandOf(view.family)
   const size = sizeOf(id)
-  const less = [600, text.low ? 360 : 480]
+  const less = text.bakery?.size ?? [600, text.low ? 360 : 480]
+  // The same shape in fewer units gives larger text on a phone.
+  const least = text.bakery?.phone ?? less.map((n) => (n * 2) / 3)
   const model = smallest(id)
   const own =
     model &&
@@ -420,7 +422,7 @@ function viewPage(id, i) {
     ground: text.ground,
     large: { width: size[0], height: size[1] },
     narrow: text.phone,
-    small: own && { width: less[0], height: less[1] },
+    small: own && { large: less, narrow: least },
     choose: text.choose,
     play: text.play,
     model: text.model ? JSON.parse(text.model) : undefined,
@@ -448,7 +450,7 @@ ${text.other
     </ul>
   </div>
 </section>
-${yours(id, text, own, less)}
+${yours(id, text, own, less, least)}
 
 <section class="band-row code" id="code">
   <div class="intro">
@@ -637,12 +639,15 @@ const quick = (id) =>
     ? toSvg(scene(id, [480, 300], { legend: false, minText: 9 }))
     : `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300"><rect width="480" height="300" fill="#dbe6e9"/></svg>`
 
-export async function build() {
+/** All files below /views/. With some ids, only their pages, and the list of all views. */
+export async function build(only) {
   advise()
   const cards = views.map((v) => `og/views/${v.id}.jpg`).filter((path) => existsSync('site/' + path))
   return [
     { path: 'views/index.html', text: list() },
-    ...listed().map((v, i) => ({ path: `views/${v.id}/index.html`, text: viewPage(v.id, i) })),
+    ...listed().flatMap((v, i) =>
+      only && !only.includes(v.id) ? [] : [{ path: `views/${v.id}/index.html`, text: viewPage(v.id, i) }],
+    ),
     { path: 'views.css', from: 'site/views.css' },
     ...cards.map((path) => ({ path, from: 'site/' + path })),
     ...views.map(({ id }) => {

@@ -18,6 +18,8 @@
 // - columns: the columns of the bakery that open the view. `optional` are the ones that it can open
 //   without, and `extra` are columns that add more but are not in the sheet.
 // - low: the drawing of the bakery needs less height.
+// - bakery: the size of the drawing of the bakery, and the size in a narrow window, when the usual
+//   one is too narrow for the shapes.
 // - model: the smallest model, for a view that a sheet cannot open.
 // - sample: the sample model of the page, when it is not the first one that opens the view.
 // - wait: the words on a button, and a line beside it. The live view of a large sample comes only when
