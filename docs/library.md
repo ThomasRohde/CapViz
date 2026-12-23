@@ -83,8 +83,10 @@ The first argument is an element, or a selector such as `#map`. The view takes t
 | `controls` | `true` shows form controls for the parameters |
 | `tooltip` | `false`, or a function that gives a text or an element. CapViz never reads a text as HTML |
 | `interactive` | `false` gives a picture without a tooltip, a selection or keys |
-| `zoom` | `false` switches off the zoom of the wheel, the keys and the double click. New after 1.0.0 |
+| `focus`, `detail`, `path` | [The part and the level of a large model](#large-models-depth-and-focus) that the view shows. New after 1.0.0 |
+| `zoom` | `false` switches off the zoom of the wheel, the keys and the double click. `wheel` lets the wheel zoom without the Ctrl key, for a view that fills the window. New after 1.0.0 |
 | `motion` | The time of a movement in milliseconds. 0 is no movement. CapViz also obeys the setting for less motion of the computer |
+| `alive` | `false` stops the slow movement in a view that nobody touches, such as clouds. New after 1.0.0 |
 | `fit` | `width` keeps the shape of the view. `box` also fills the height of the element, up to 3.5 times the width. In 1.0.0, up to 1.5 times |
 | `minWidth` | An element that is narrower gets a picture of this width, made smaller. The default is 860. A small value keeps the text large, for example [on a phone](recipes.md#a-map-for-a-phone) |
 | `names` | `full` shows full names where they fit, and short names where they do not. This is the default. `short` shows short names only, and `none` shows no names. New after 1.0.0 |
@@ -94,6 +96,7 @@ The first argument is an element, or a selector such as `#map`. The view takes t
 | `frame` | `poster` adds a title, the question, the guide and the source |
 | `legend` | `false` removes the legend |
 | `onSelect`, `onHover` | Get the id, or `null`, after the reader selects or points |
+| `onFocus`, `onDetail` | Get the id of the opened capability, or `null`, and the level that the reader asks for. New after 1.0.0 |
 | `onParams` | Gets the parameters after the reader changes one |
 | `onDraw` | Gets the scene and the support after each drawing. The scene is `null` when the view needs more data |
 
@@ -103,6 +106,8 @@ The first argument is an element, or a selector such as `#map`. The view takes t
 |---|---|
 | `update(options)` | Changes options |
 | `select(id)` | Selects a capability, or nothing with `null`. It does not call `onSelect`, because your code made this choice |
+| `open(id)`, `up()` | Opens one capability, so that the view shows what is inside. `open(null)` shows the full model, and `up` goes one level back. New after 1.0.0 |
+| `reveal(id)` | Selects a capability of any level, and opens the part of the model where the reader can see it. New after 1.0.0 |
 | `hint(id)` | Puts a thin ring round a capability, for example when the pointer is on it in your list |
 | `zoomBy(factor, id)`, `zoomReset()` | Changes the zoom. The id is optional and gives the centre |
 | `svg(options)`, `png(options)` | [Files](#files) of the drawing |
@@ -273,7 +278,9 @@ mount('#map', { model, fonts: { label: face, body: face } })
 
 `view.svg()` gives the drawing as text, and `view.png({ scale: 2 })` gives a `Blob`. Both work in the page, and no data leaves it. [A picture for your slides](recipes.md#a-picture-for-your-slides) has a complete button.
 
-**With `fonts: 'atlas'`, a file also needs the fonts inside it.** Without them, the file shows Arial, which is wider, and names go past their boxes. This is so on your own computer too. First copy the fonts to the folder that your server gives out as it is. In Vite and Next.js, that is `public`:
+A PNG gets the fonts of the page that it uses. This is new after 1.0.0. In 1.0.0, a PNG needs `css` too, as below.
+
+**With `fonts: 'atlas'`, an SVG file also needs the fonts inside it.** Without them, the file shows Arial, which is wider, and names go past their boxes. This is so on your own computer too. First copy the fonts to the folder that your server gives out as it is. In Vite and Next.js, that is `public`:
 
 ```sh
 cp -r node_modules/capviz/fonts public/fonts
@@ -286,7 +293,6 @@ import { embedFonts } from 'capviz'
 
 const css = await embedFonts('/fonts/fonts.css')
 const svg = view.svg({ css })
-const png = await view.png({ css, scale: 2 })
 ```
 
 If the address is wrong, a server for an app often answers with the page of the app, and there is no error. So look at the first file that you make, or at the text in `css`: it starts with `@font-face`. In Vite, do not import the address with `capviz/fonts.css?url`. That works in a build, but in development it gives a script and not the CSS.
@@ -343,48 +349,51 @@ Keep the same set of props from one render to the next, because React needs a li
 
 ## Large models, depth and focus
 
-An atlas is a model that is ready to draw. Make it one time when you draw many views: it keeps its layouts.
+A model of a large company has some thousands of capabilities in five levels. Nobody can read 3,000 names in one picture. So a view shows the deepest level that has readable names in its space, and the reader opens a part to see more. This is new after 1.0.0, and you do not have to do anything for it:
 
-- `atlas.with({ level: 2 })` hides the deeper levels and combines their values.
-- `atlas.with({ focus: 'payments' })` shows only what is below one capability.
+```js live wide
+import { mount } from 'capviz'
+import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
 
-From about 150 capabilities, show the groups first and let the reader open one. Select a group here, and press the button to go back:
+const view = mount('#map', { model: bank, view: 'deep', fonts: 'atlas', path: true })
 
-```html live
-<link rel="stylesheet" href="https://thomasrohde.github.io/CapViz/fonts/fonts.css" />
-<button type="button" id="back" disabled>Show all groups</button>
-<div id="map"></div>
-
-<script type="module">
-  import { createAtlas, mount } from 'https://thomasrohde.github.io/CapViz/lib/capviz.js'
-
-  const file = await fetch('https://thomasrohde.github.io/CapViz/models/retail-bank.json')
-  const atlas = createAtlas(await file.json())
-  const groups = atlas.with({ level: 2 })
-  const back = document.querySelector('#back')
-
-  const view = mount('#map', {
-    model: groups,
-    view: 'map',
-    fonts: 'atlas',
-    onSelect: open,
-  })
-
-  function open(id) {
-    // A capability without children has nothing to open.
-    if (id && !atlas.find(id)?.children.length) return
-    view.update({ model: id ? atlas.with({ focus: id }) : groups, selected: null })
-    back.disabled = !id
-  }
-  back.addEventListener('click', () => open(null))
-</script>
+// The same as a double click on a capability.
+view.open('operations')
 ```
+
+Above a model with more than 200 capabilities is a line with the path, the levels and the way back. A double click opens a capability, and Escape goes back up. `path: true` shows the line for a small model too, and `path: false` hides it.
+
+The view `deep` is made for this. It has all levels in one drawing, and it shows more names while the reader zooms in, from the full model to one capability.
+
+| Option of `mount` and `draw` | What it does |
+|---|---|
+| `detail` | `auto` selects the level with readable names. This is the default. A number is a level, and `all` asks for each capability. A view that needs too much time for that stops at the deepest level that it can draw |
+| `focus` | Only for `mount`: the id of the opened capability. `null` is the full model |
+
+Selections and searches work on the full model. When the reader selects a capability that is not visible at this level, the one above it gets the ring. `view.reveal(id)` goes to the place where the capability itself is visible.
+
+**An atlas** is a model that is ready to draw. Make it one time when you draw many views: it keeps its layouts. This is most important for a large model.
+
+```js
+import { createAtlas, draw } from 'capviz'
+
+const atlas = createAtlas(model)
+atlas.levels // [12, 90, 405, 1630, 2230]: the number of capabilities at each level
+
+const payments = atlas.with({ focus: 'payments' }) // Only what is below one capability
+const groups = atlas.with({ level: 2 }) // The first two levels, with the values of the deeper ones combined
+draw(groups, 'territory', { width: 1200, height: 800 })
+```
+
+An atlas with a `level` keeps that level: CapViz does not change your choice.
 
 An atlas also answers questions about the data:
 
 | Member | What it gives |
 |---|---|
 | `domains`, `groups`, `leaves` | The nodes of each kind. A leaf is a capability without children |
+| `levels`, `total`, `full` | The number of capabilities at each level, the number of all of them, and the atlas of the full model. New after 1.0.0 |
+| `search(text)` | The capabilities that fit a text, the best one first, at each level. New after 1.0.0 |
 | `find(id)` | One node, with `name`, `parent`, `children`, `leaves`, `domain` and your `data` |
 | `value('maturity', node)` | The value of an attribute. For a group, it combines the capabilities |
 | `number('maturity', node)` | The same, but only a number. A date becomes an age in months |

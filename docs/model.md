@@ -190,7 +190,16 @@ const model = fromTable(parseTable(sheet), { name: 'Airline' })
 mount('#map', { model, view: 'compass', fonts: 'atlas' })
 ```
 
-Both functions take a `note` function in their options. It gets one sentence for each value that CapViz left out and for each choice that it made: `parseTable(sheet, { note: console.warn })`.
+### What CapViz says about a table
+
+Both functions take a `note` function in their options. It gets one sentence for each value that CapViz left out and for each choice that it made, such as `Cost: 1,200 is read as 1200`:
+
+```js
+const rows = parseTable(sheet, { note: console.warn })
+const model = fromTable(rows, { note: console.warn })
+```
+
+Atlas shows the same sentences below **How CapViz reads your columns**.
 
 The [example sheet](../models/airline.tsv) has more rows and all these columns.
 
@@ -248,10 +257,10 @@ In [Atlas](https://thomasrohde.github.io/CapViz/atlas/), the legend and the box 
 
 | What you see | Why | What to do |
 |---|---|---|
-| The maturity is 1, 2 or 3 for each capability | The export has a column `Level` for the level in the tree. CapViz reads that name as a maturity | Remove the column before `fromTable`: `rows.map(({ Level, ...row }) => row)` |
-| Each capability is a domain | CapViz does not know the name of the column with the domains, such as `Business area` | Give the columns: `fromTable(rows, { levels: ['Business area', 'Capability'] })` |
-| A cost is not there, or its type is `text` | One cell has a text, such as `n/a`, `€ 40` or `1,200` | Make the cell empty, or write the number only |
-| A cost is a thousand times too small | In rows with tabs or semicolons, `1,200` is 1.2 | Write `1200` |
+| Each capability is a domain | CapViz does not know the name of the column with the domains, such as `Pillar` | Give the columns: `fromTable(rows, { levels: ['Pillar', 'Function'] })` |
+| A cost is not there for one capability | The cell has a text, such as `not yet known`. CapViz leaves it empty and [says so](#what-capviz-says-about-a-table) | Write the number. `€ 40`, `1,200`, `2.5m` and `3 - Defined` are numbers too |
+| The type of a cost is `text` | Most cells of the column have no number | Write numbers in more than half of the cells |
+| A cost is a thousand times too small | Another cell in the sheet uses a comma for decimals, such as `3,5`. Then `1,200` is 1.2 | Write `1200` |
 | A view uses the wrong attribute | Two columns have names for the same role | Give the correct one [a role](#attributes) in `measures`, or use [`encode`](library.md#choose-the-data-of-a-view) |
 
 ## Problems in the data
