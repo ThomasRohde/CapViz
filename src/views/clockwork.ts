@@ -298,7 +298,7 @@ function wheel(
   const face = x.r * (x.r < 44 ? 0.74 : 0.67)
   const hue = c.color(node)
   const max = clamp(x.r * 0.24, 10.5, 20)
-  const min = c.width < 1000 || c.atlas.leaves.length > 200 ? 7.5 : 9.5
+  const min = c.width < 1000 ? 7.5 : 9.5
   // On a small gear, the name can go over the teeth.
   const inside = { width: face * 1.76, height: face * 1.45, max, min, weight: 600, lines: 4 }
   const name = c.text.fit(node.short, inside) ?? c.text.place(node.short, { ...inside, width: x.r * 2 })
