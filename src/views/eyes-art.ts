@@ -151,7 +151,7 @@ export function campfire(x: number, y: number, h: number, state: FireState, seed
       ...[-0.16, 0.02, 0.18].map((u, i) =>
         circle(x + u * h, y + (i % 2 ? -0.02 : 0.02) * h, 1.7, { fill: '#C9562B' }),
       ),
-      path(shape(x, y, h, 'M0 -.16C-.16 -.4 .14 -.5 0 -.78C-.1 -1 .1 -1.06 .04 -1.24'), {
+      path(shape(x, y, h, 'M0 -.16C-.16 -.36 .14 -.44 0 -.66C-.1 -.84 .1 -.9 .04 -1.02'), {
         fill: 'none',
         stroke: '#5C6E75',
         'stroke-width': 2,

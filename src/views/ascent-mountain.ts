@@ -101,7 +101,7 @@ function sides(c: Context, q: Climb, side: number) {
     highest.length && last
       ? (highest[0].from + highest[highest.length - 1].to + 2 * last.x) / 4
       : middle(top)
-  const peak: Point = [x, Math.max(46, top - Math.min(92, c.height * 0.1))]
+  const peak: Point = [x, Math.max(46, top - q.rise)]
   const half = (y: number) => {
     const u = clamp((base - y) / (base - peak[1]), 0, 1)
     return (c.width - side) * (0.012 + 0.54 * (1 - u) ** 1.18)
@@ -112,7 +112,9 @@ function sides(c: Context, q: Climb, side: number) {
       .filter((l) => l.row > 0)
       .reduce((far, l) => {
         const end = sign * ((sign < 0 ? l.from : l.to) - peak[0]) + 20
-        return Math.max(far, end + (y < l.y ? (y - l.y) * 1.5 : (y - l.y) * 0.5))
+        // The side is steep enough to be at the peak in time.
+        const steep = Math.max(1.5, (end + 8) / (l.y - peak[1]))
+        return Math.max(far, end + (y < l.y ? (y - l.y) * steep : (y - l.y) * 0.5))
       }, 0)
   const edge = (sign: number) => (y: number) => peak[0] + sign * Math.max(half(y), need(y, sign))
   return { peak, left: edge(-1), right: edge(1) }

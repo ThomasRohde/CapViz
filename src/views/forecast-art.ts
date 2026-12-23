@@ -23,7 +23,6 @@ export interface Sky {
   low: string
   high: string
   worse: string
-  better: string
   strip: string
   /** A group with clouds, in the strip. */
   dot: string
@@ -45,7 +44,6 @@ export const day: Sky = {
   low: '#B4320B',
   high: '#1C5E9E',
   worse: '#1C5E9E',
-  better: '#C4320E',
   strip: '#D2E5ED',
   dot: '#A3B7C1',
   card: '#FFFFFF',
@@ -66,7 +64,6 @@ export const evening: Sky = {
   low: '#FF9A62',
   high: '#8CC4F5',
   worse: '#6FB2F0',
-  better: '#FF7A55',
   strip: '#14323F',
   dot: '#7C97A3',
   card: '#1E4552',
@@ -221,8 +218,8 @@ export function sign(
   )
 }
 
-/** The line of a weather front, with triangles or half circles on its right side. */
-export function front(line: readonly Point[], kind: 'worse' | 'better', color: string, size: number): Mark {
+/** The line of a weather front, with triangles on its right side. */
+export function front(line: readonly Point[], color: string, size: number): Mark {
   let at = 0
   const marks: string[] = []
   const step = size * 3.1
@@ -239,19 +236,7 @@ export function front(line: readonly Point[], kind: 'worse' | 'better', color: s
         uy = (by - ay) / long
       const p = (along: number, out: number) =>
         n(x + ux * along - uy * out) + ' ' + n(y + uy * along + ux * out)
-      marks.push(
-        kind === 'worse'
-          ? 'M' + p(-size * 0.8, 0) + 'L' + p(0, size * 1.25) + 'L' + p(size * 0.8, 0) + 'Z'
-          : 'M' +
-              p(-size * 0.8, 0) +
-              'A' +
-              n(size * 0.8) +
-              ' ' +
-              n(size * 0.8) +
-              ' 0 0 0 ' +
-              p(size * 0.8, 0) +
-              'Z',
-      )
+      marks.push('M' + p(-size * 0.8, 0) + 'L' + p(0, size * 1.25) + 'L' + p(size * 0.8, 0) + 'Z')
       next += step
     }
     at += long

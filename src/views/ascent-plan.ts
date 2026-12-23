@@ -17,8 +17,12 @@ export interface Plan {
   ropes: { from: Node; to: Node }[]
   /** One of the longest chains, from the base to the top. */
   route: Node[]
-  /** How many other capabilities wait for this one, directly or not. */
-  opens: Map<Node, number>
+  /** The other capabilities that wait for this one, directly or not. */
+  after: Map<Node, Set<Node>>
+  /** The other capabilities that this one waits for, directly or not. */
+  before: Map<Node, Set<Node>>
+  /** One of the longest chains through a capability, from the base to the top. */
+  through: (node: Node) => Node[]
 }
 
 /** Find the groups in which each capability needs all others: the method of Tarjan. */
@@ -104,28 +108,49 @@ export function plan(nodes: readonly Node[], links: readonly Link[], value: (n: 
   )
 
   const best = (list: readonly Node[]) => list.reduce((x, y) => (value(y) > value(x) ? y : x))
-  const route: Node[] = []
-  if (camps.length) {
-    let at = best(camps[camps.length - 1].flatMap((t) => t.members))
-    for (let k = camps.length; k >= 1; k--) {
+  // The number of camps above each team, along its own customers. The suppliers come first in `teams`.
+  const above = new Map<Team, number>(teams.map((t) => [t, 0]))
+  for (const t of [...teams].reverse())
+    for (const s of t.needs) above.set(s, Math.max(above.get(s)!, above.get(t)! + 1))
+
+  const through = (node: Node): Node[] => {
+    const route = [node]
+    // Down to the base: always a supplier in the camp just below.
+    for (let at = node; ; at = route[0]) {
       const t = team.get(at)!
       const down = ropes.filter((r) => team.get(r.to) === t)
-      if (!down.length) {
-        route.unshift(at)
-        break
-      }
+      if (!down.length) break
       const next = best(down.map((r) => r.from))
-      const door = down.find((r) => r.from === next)!.to
-      route.unshift(...within(t, door, at, customers))
-      at = next
+      route.unshift(...within(t, down.find((r) => r.from === next)!.to, at, customers).slice(0, -1))
+      route.unshift(next)
     }
+    // Up to the top: always a customer that has the most camps above it.
+    for (let at = node; ; at = route[route.length - 1]) {
+      const t = team.get(at)!
+      const up = t.members.flatMap((from) =>
+        customers
+          .get(from)!
+          .filter((to) => team.get(to) !== t && above.get(team.get(to)!) === above.get(t)! - 1)
+          .map((to) => ({ from, to })),
+      )
+      if (!up.length) break
+      const next = best(up.map((r) => r.to))
+      route.push(...within(t, at, up.find((r) => r.to === next)!.from, customers).slice(1), next)
+    }
+    return route
   }
+  const route = camps.length ? through(best(camps[camps.length - 1].flatMap((t) => t.members))) : []
 
-  const opens = new Map<Node, number>()
-  for (const x of nodes) {
-    const reached = new Set<Node>([x])
-    for (const y of reached) for (const z of customers.get(y)!) reached.add(z)
-    opens.set(x, reached.size - 1)
-  }
-  return { camps, team, ropes, route, opens }
+  const reach = (ways: ReadonlyMap<Node, readonly Node[]>) =>
+    new Map(
+      nodes.map((x): [Node, Set<Node>] => {
+        const found = new Set<Node>([x])
+        for (const y of found) for (const z of ways.get(y)!) found.add(z)
+        found.delete(x)
+        return [x, found]
+      }),
+    )
+  const after = reach(customers),
+    before = reach(suppliers)
+  return { camps, team, ropes, route, after, before, through }
 }
