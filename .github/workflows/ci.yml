@@ -58,7 +58,7 @@ jobs:
         # tests/docs.test.mjs stops when a check of tests/pages.mjs is not in this list.
         include:
           - part: home
-            checks: links widths desktop phone calm tools clip music frame others
+            checks: links widths desktop phone calm tools clip music frame others large files stop
           - part: pages
             checks: views templates play docs
     steps:
