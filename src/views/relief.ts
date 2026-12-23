@@ -15,6 +15,7 @@ export const relief = defineView({
     'This is the capability map with a second measure. The height of a block shows one measure and the colour of its roof shows the other. Look for high blocks with pale roofs. In each group, high blocks are at the back.',
   ground: (t) => groundOf(t, '#D9E3E7'),
   limit: 130,
+  most: 700,
   channels: [
     {
       key: 'height',

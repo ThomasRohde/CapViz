@@ -2,6 +2,8 @@ import type { Atlas } from '../model/atlas.js'
 
 export interface PathState {
   atlas: Atlas
+  /** The deepest level that the view can draw. */
+  last: number
   /** For a view with a sheet: how far the reader is in, from 0 to 1. Else `null`. */
   zoom: number | null
   /** The capability that the host opened itself. The path begins there. */
@@ -54,7 +56,7 @@ export class Path {
     return this.says.textContent ?? ''
   }
 
-  show({ atlas, zoom, root, inside }: PathState) {
+  show({ atlas, last: deepest, zoom, root, inside }: PathState) {
     const { trail, levels } = atlas
     const from = trail.findIndex((t) => t.id === root) + 1
     const shown = trail.slice(from)
@@ -80,7 +82,7 @@ export class Path {
     this.more.title = zoom === null ? 'Show one level more' : 'Zoom in'
     for (const b of [this.less, this.more]) b.setAttribute('aria-label', b.title)
     this.less.disabled = zoom === null ? level <= 1 : zoom === 0
-    this.more.disabled = zoom === null ? level >= levels.length : zoom > 0.98
+    this.more.disabled = zoom === null ? level >= deepest : zoom > 0.98
     // The buttons stay the same elements when the path is the same, so that the focus stays on them.
     const key = JSON.stringify([root, shown])
     if (key === this.key) return

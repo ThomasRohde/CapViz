@@ -3,7 +3,7 @@ import type { AtlasInput, Node as Capability } from '../model/types.js'
 import { ModelError } from '../model/types.js'
 import { MissingDataError, drawView, sceneMark, toSvg } from '../scene/frame.js'
 import type { DrawOptions, Scene, SvgOptions } from '../scene/frame.js'
-import { detailed } from '../scene/detail.js'
+import { detailed, reach } from '../scene/detail.js'
 import type { Detail } from '../scene/detail.js'
 import type { Box } from '../scene/geometry.js'
 import type { Mark } from '../scene/node.js'
@@ -385,6 +385,7 @@ export class Mounted {
     const { sheet } = this.view
     this.path.show({
       atlas: sheet && this.focused ? this.whole.with({ focus: this.focused }) : this.atlas,
+      last: reach(this.atlas, this.view),
       zoom: sheet && this.scene ? (this.zoom ? this.all().width / this.zoom.width / this.most() : 0) : null,
       root: this.root,
       inside: node && count ? { id: node.id, name: node.short, count } : null,

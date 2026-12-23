@@ -463,6 +463,7 @@ export const table = defineView({
   title: 'Round table',
   question: 'Who must be in the room for this change?',
   family: 'change',
+  most: 700,
   guide:
     'Each person at the table owns capabilities in the programme, and a wide place has many cards. Each person outside the glass is a group: its cards need something that changes, but they are not in the programme.',
   aspect: 1.6,

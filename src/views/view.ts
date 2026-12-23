@@ -127,6 +127,11 @@ export interface View {
    * A larger model is drawn at a higher level, and a reader can open each part of it.
    */
   limit?: number
+  /**
+   * The most capabilities that the view can draw in a short time. A host that asks for more levels gets
+   * the deepest level below this number. Without it, there is no such limit.
+   */
+  most?: number
   /** What `limit` counts: the visible capabilities, the groups, or a number of your own. */
   counts?: 'capabilities' | 'groups' | ((data: Data) => number)
   /**

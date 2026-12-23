@@ -107,6 +107,7 @@ export const autumn = defineView({
   question: 'What can we let go, and what does it save?',
   family: 'strategy',
   limit: 130,
+  most: 700,
   guide:
     'Each leaf is a capability, and its area is its cost. A leaf holds better when it is important, ahead of the market or needed by others. These count equally. The wind takes the weakest leaves. Talk about those first.',
   aspect: 1.6,
