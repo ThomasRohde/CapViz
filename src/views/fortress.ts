@@ -758,7 +758,7 @@ function key({ c, look, thick, sections }: Field) {
       steps
         .map((p) => decimal(lead.low < 0 ? lead.low + p * (lead.high - lead.low) : p * lead.high))
         .join(', ') +
-      (lead.unit ? ' ' + lead.unit : ''),
+      (lead.unit === '%' ? '%' : lead.unit ? ' ' + lead.unit : ''),
     width: 76,
     height: 24,
     marks: steps.map((p, i) => rect(i * 26, 12 - (deep * p) / 2, 24, deep * p, { fill: look.wall })),
