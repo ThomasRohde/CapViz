@@ -81,6 +81,12 @@ export function makeTheme(input: ThemeInput = 'light', fonts?: Fonts | 'atlas' |
     : base
 }
 
+/** The ground of a view with its own tone. A ground that the host gives is stronger. */
+export function groundOf(theme: Theme, day: string, night = dark.ground) {
+  const own = theme.ground !== (theme.dark ? dark : light).ground
+  return own ? theme.ground : theme.dark ? night : day
+}
+
 /** After the last colour, the list starts again with a different lightness. */
 export function pick(colors: readonly string[], index: number, ink: string) {
   const c = colors[index % colors.length]

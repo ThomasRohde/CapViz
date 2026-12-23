@@ -62,10 +62,23 @@ export interface FitOptions {
   weight?: number
   lines?: number
   leading?: number
+  /** The size of one unit on the screen, when the names are in a scaled group. */
+  scale?: number
 }
 
 export class TextTools {
-  constructor(readonly face: Face) {}
+  constructor(
+    readonly face: Face,
+    /** The smallest size on the screen that the host permits. */
+    readonly floor = 0,
+  ) {}
+
+  /** The options with the smallest size of the host. */
+  private room(o: FitOptions) {
+    const { scale = 1, weight = 500, lines = 9, leading = 1.08 } = o
+    const min = Math.max(o.min ?? 9, this.floor / scale)
+    return { width: o.width, height: o.height, max: Math.max(o.max, min), min, weight, lines, leading }
+  }
 
   width(text: string, size: number, weight = 500) {
     return this.face.width(text, size, weight)
@@ -92,7 +105,7 @@ export class TextTools {
 
   /** The largest size at which one of the names fits, or undefined. */
   fit(names: string | readonly string[], o: FitOptions): Fitted | undefined {
-    const { width, height, max, min = 9, weight = 500, lines = 9, leading = 1.08 } = o
+    const { width, height, max, min, weight, lines, leading } = this.room(o)
     const list = [...new Set(typeof names === 'string' ? [names] : names)]
     for (let size = max; size >= min - 1e-6; size -= 0.5)
       for (const name of list) {
@@ -110,7 +123,7 @@ export class TextTools {
   place(names: string | readonly string[], o: FitOptions): Fitted {
     const ok = this.fit(names, o)
     if (ok) return ok
-    const { width, height, min = 9, weight = 500, lines = 9, leading = 1.08 } = o
+    const { width, height, min, weight, lines, leading } = this.room(o)
     const name = typeof names === 'string' ? names : names[0]
     const count = Math.max(1, Math.min(lines, Math.floor(height / (min * leading))))
     const all = this.wrap(name, min, width, weight)
