@@ -6,18 +6,18 @@ export default {
   description:
     'A business capability map for a retail bank: {count} capabilities with descriptions, from onboarding to risk. Download it for Excel. Free, without sign-up.',
   ground: '#e8f1ff',
-  cover: 'territory',
-  views: ['territory', 'iris', 'shockwave', 'transit', 'loom', 'fog'],
+  cover: 'circuit',
+  views: ['map', 'territory', 'iceberg', 'outage', 'zipper', 'circuit', 'loom'],
   typical:
     'Technology and data take more than a quarter of the money in this model. A payment cannot wait, so other parts of the bank feel a failure in hours. New rules arrive each year, and they often meet the same few groups, such as customer checks and data.',
   questions: [
+    { ask: 'How much of our work does a customer never see?', view: 'iceberg' },
     {
-      ask: 'Payments stop. Who feels it, and how soon?',
-      view: 'shockwave',
-      params: { capability: 'payment-processing', hours: 24 },
+      ask: 'Our technology platforms stop for one working day. What occurs, hour by hour?',
+      view: 'outage',
+      params: { capability: 'platforms', hours: 8 },
     },
-    { ask: 'Where do our projects collide?', view: 'loom' },
-    { ask: 'Where is a lot of money on weak ground?', view: 'relief', finding: 1 },
+    { ask: 'Where can AI help now, and where are we not ready?', view: 'circuit' },
   ],
   about: {
     'customer-market': 'Knowledge of customers, and the name of the bank.',

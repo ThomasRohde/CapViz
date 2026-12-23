@@ -7,11 +7,11 @@ export default {
     'A small business capability map for a city or a municipality: {count} names with descriptions, and no numbers. It is a good first map. Free, without sign-up.',
   ground: '#fff6dd',
   cover: 'map',
-  views: ['map', 'wordmap', 'periodic'],
+  views: ['map', 'deep', 'wordmap', 'periodic'],
   typical:
     'A city does many different things for the same people, from schools to street lights. Few of these services can stop, and the law asks for many of them. This template has no numbers. It shows what you can see from the names only.',
   questions: [
-    { ask: 'Where does each service of the city live?', view: 'map' },
+    { ask: 'Which part of the city does the most work?', view: 'deep', finding: 1 },
     { ask: 'Can a new council member read it in one minute?', view: 'wordmap' },
     { ask: 'Which services do we have, in the shortest form?', view: 'periodic' },
   ],

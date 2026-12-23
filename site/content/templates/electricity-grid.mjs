@@ -7,24 +7,21 @@ export default {
   description:
     'A business capability map for an electricity grid company: {count} capabilities, from planning to storm repair. Download it for Excel. Free, without sign-up.',
   ground: '#fff6dd',
-  views: ['loom', 'shockwave', 'score', 'iris', 'fog'],
+  cover: 'orchard',
+  views: ['map', 'loom', 'score', 'eyes', 'orchard', 'ascent', 'contact'],
   typical:
     'In this model, the company is strong where a fault is dangerous: control of the large lines, repair and safety. It knows much less about the last streets, where electric cars, heat pumps and solar roofs connect. Storms in winter and construction in summer use the same crews.',
   questions: [
     {
-      ask: 'The telecom network of the control room stops. How many capabilities feel it in one day?',
-      view: 'shockwave',
-      params: { capability: 'operational-telecom', hours: 24 },
+      ask: 'The telecom network of the control room stops for eight hours. How far does the failure go?',
+      view: 'outage',
+      params: { capability: 'operational-telecom', hours: 8 },
     },
+    { ask: 'Which gaps does nobody work on?', view: 'eyes' },
     {
       ask: 'Who must work together in a winter storm, and when?',
       view: 'score',
       params: { journey: 'a-winter-storm' },
-    },
-    {
-      ask: 'How many scores can we still trust in six months, if nobody assesses them again?',
-      view: 'fog',
-      params: { months: 6 },
     },
   ],
 }
