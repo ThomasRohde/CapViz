@@ -1,0 +1,366 @@
+import type { Node } from '../model/types.js'
+import { mix } from '../scene/color.js'
+import { circle, g, line, n, path } from '../scene/node.js'
+import type { Child, Mark } from '../scene/node.js'
+import { clamp, polar } from '../scene/geometry.js'
+import type { Box, Point } from '../scene/geometry.js'
+import { alive } from './alive.js'
+import { halo } from './parts.js'
+import { amber, ball, cream, deep, night, papers, tableOf, track, wood } from './pinball-parts.js'
+import { hits, settle, spare, tokens } from './pinball-table.js'
+import type { Bumper, Field, Run, Team } from './pinball-table.js'
+import type { Context } from './view.js'
+
+/** One name beside a bumper, with the numbers of its steps. */
+interface Row {
+  node: Node
+  numbers: number[]
+}
+const rowsOf = (run: Run, team: Team): Row[] => {
+  const rows = new Map<Node, number[]>()
+  for (const v of run.visits)
+    if (v.team === team) for (const s of v.stops) rows.set(s.node, [...(rows.get(s.node) ?? []), s.number])
+  return [...rows].map(([node, numbers]) => ({ node, numbers }))
+}
+/** The name, and the other steps when the journey comes to the same capability again. */
+const nameOf = (r: Row) =>
+  r.node.short + (r.numbers.length > 1 ? ' (and ' + r.numbers.slice(1).join(', ') + ')' : '')
+
+/** The lit lamps stand on a curve at one side of the bumper, one for each name. */
+function arc(ring: number, rows: number, pitch: number) {
+  const tall = ((rows - 1) * pitch) / 2
+  const radius = Math.max(ring, tall / Math.sin(1.08))
+  return {
+    /** How far the lamps go round the ring, as an angle. */
+    end: Math.min(1.35, Math.asin(Math.min(1, tall / ring)) + pitch / ring / 1.4),
+    at: (i: number): Point => {
+      const dy = (i - (rows - 1) / 2) * pitch
+      return [Math.sqrt(radius * radius - dy * dy) - radius + ring, dy]
+    },
+  }
+}
+
+/** A number on the line of the ball. It is one drop with a point, so its border has no seam. */
+function token(c: Context, p: Point, r: number, way: number, text: string, back: boolean) {
+  const at = (q: number, a: number) =>
+    polar(...p, q, way + a)
+      .map(n)
+      .join(' ')
+  const drop =
+    'M' + at(r * 1.8, 0) + 'L' + at(r, 0.98) + 'A' + n(r) + ' ' + n(r) + ' 0 1 1 ' + at(r, -0.98) + 'Z'
+  return [
+    path(drop, { fill: night, stroke: night, 'stroke-width': r * 0.42, 'stroke-linejoin': 'round' }),
+    path(drop, {
+      fill: back ? amber : night,
+      stroke: amber,
+      'stroke-width': r * 0.16,
+      'stroke-linejoin': 'round',
+    }),
+    c.label(p[0], p[1] + r * 0.4, text, r * 1.16, {
+      'text-anchor': 'middle',
+      'font-weight': 700,
+      fill: back ? '#241000' : amber,
+    }),
+  ]
+}
+
+/** All that the parts of one drawing need. */
+interface Play {
+  c: Context
+  f: Field
+  run: Run
+  bumpers: Bumper[]
+  /** The bumper of each visit. */
+  order: Bumper[]
+  points: Point[]
+  /** Where on its bumper each hit is. */
+  angles: number[]
+  /** The size of the names, the distance between two names, and the radius of a lamp. */
+  size: number
+  pitch: number
+  bulb: number
+  /** A small space, where smaller text is necessary. */
+  small: boolean
+  /** Lines and numbers get thinner in a long journey. */
+  thin: number
+  /** The capabilities that have their mark. */
+  placed: Set<Node>
+}
+
+/** Set the table: how large each bumper is, where it stands and where the ball hits it. */
+function setUp(c: Context, f: Field, run: Run): Play {
+  const { k } = f
+  const small = c.width < 1000
+  // A short journey has room for large names and bumpers.
+  const extra = clamp(Math.sqrt(f.width / (980 * k)), 0.95, 1.2)
+  const size = clamp((16.8 - run.steps * 0.15) * k * extra, small ? 8.4 : 11.5, 19)
+  const pitch = size * 1.42
+  const bulb = size * 0.64
+  const hitsOf = (t: Team) => run.visits.filter((v) => v.team === t).length
+  const most = Math.max(...run.teams.map(hitsOf))
+  const unit = Math.max(33, Math.min(clamp(84 - run.teams.length * 7, 40, 70), 88 / Math.sqrt(most))) * k
+  const sized = (part: number) =>
+    run.teams.map((team): Bumper => {
+      // The area of a bumper is in proportion to its hits.
+      const r = part * unit * Math.sqrt(hitsOf(team))
+      const ring = r + 17 * k
+      const rows = rowsOf(run, team)
+      const { at } = arc(ring, rows.length, pitch)
+      const wide = Math.max(...rows.map((q, i) => at(i)[0] + bulb + 5 + c.text.width(nameOf(q), size, 600)))
+      return { team, r, ring, wide: wide - ring + 8, tall: rows.length * pitch, x: 0, y: 0, side: 1 }
+    })
+  // The bumpers and the names may fill about half of the space where the ball plays.
+  const need = (list: readonly Bumper[]) =>
+    list.reduce((v, b) => v + (2 * b.ring + 12 * k + b.wide) * Math.max(2 * b.ring + 12 * k, b.tall), 0)
+  const space = (f.right - f.left) * (f.slingTop - f.gateTop)
+  const start = sized([1, 0.94, 0.88, 0.82].find((q) => need(sized(q)) < space * 0.56) ?? 0.76)
+  const sequence = run.visits.map((v) => v.team)
+  const key = [run.item.id, f.width, f.height, ...run.teams.map((t) => t.id)].join('|')
+  // The layout can come from an earlier drawing with other colours, so take the teams of this one.
+  const bumpers = c
+    .keep('bumpers ' + key, () => settle(f, start, sequence, run.item.id))
+    .map((b, i) => ({ ...b, team: start[i].team }))
+  const order = sequence.map((t) => bumpers.find((b) => b.team === t)!)
+  return {
+    c,
+    f,
+    run,
+    bumpers,
+    order,
+    ...hits(f, order),
+    size,
+    pitch,
+    bulb,
+    small,
+    thin: run.visits.length > 20 ? 0.8 : 1,
+    placed: new Set(),
+  }
+}
+
+const around = (x: number, y: number, r: number): Box => ({
+  x: x - r,
+  y: y - r,
+  width: 2 * r,
+  height: 2 * r,
+})
+
+/** A capability gets its mark one time. A second lamp for it, at another unit, only points to it. */
+function lamp({ c, placed }: Play, node: Node, box: Box, ...marks: Mark[]) {
+  if (placed.has(node)) return g({ 'data-cap': node.id }, ...marks)
+  placed.add(node)
+  return c.cap(node, box, {}, ...marks)
+}
+/** A small dark lamp: the journey does not use this capability in this team. */
+function lampOff(p: Play, node: Node, x: number, y: number, r: number, color: string) {
+  const mark = circle(x, y, r, { fill: mix(color, wood, 0.6) })
+  return p.run.item.nodes.includes(node)
+    ? g({ 'data-cap': node.id }, mark)
+    : lamp(p, node, around(x, y, r), mark)
+}
+function teamMark({ c }: Play, t: Team, box: Box, ...marks: Child[]) {
+  if (t.node) return c.cap(t.node, box, { 'data-group': 1 }, ...marks)
+  return g(t.item ? { 'data-item': c.set('units')!.id + '/' + t.item.id } : {}, ...marks)
+}
+
+/** The teams that this journey does not need. Their bumpers stay dark. */
+function darkBumpers(p: Play, teams: readonly Team[]) {
+  const { c, f, run } = p
+  const { k } = f
+  const quiet = teams.filter((t) => !run.teams.includes(t)).slice(0, 14)
+  const r = 17 * k
+  const size = Math.max(p.small ? 7.9 : 11, 12 * k)
+  const names = quiet.map((t) =>
+    c.text.place(t.name, { width: 98 * k, height: 40, max: size, min: size, weight: 600, lines: 2 }),
+  )
+  const free = spare(
+    f,
+    p.bumpers,
+    p.points,
+    names.map((q) => ({ width: Math.max(q.width, 62 * k), height: 60 * k + q.height + 4 })),
+  )
+  return quiet.map((t, i) => {
+    const place = free[i]
+    if (!place) return undefined
+    const x = place[0],
+      y = place[1] - (names[i].height + 4) / 2
+    return [
+      t.leaves.map((l, j) => {
+        const at = polar(x, y, r + 9 * k, (j * 2 * Math.PI) / t.leaves.length - Math.PI / 2)
+        return lampOff(p, l, ...at, Math.min(2.6 * k, (Math.PI * r) / t.leaves.length), t.color)
+      }),
+      teamMark(
+        p,
+        t,
+        around(x, y, r),
+        circle(x, y, r + 3 * k, { fill: deep }),
+        circle(x, y, r, { fill: mix(t.color, wood, 0.62), 'data-mark': 1 }),
+        circle(x, y, r * 0.55, { fill: mix(t.color, wood, 0.72) }),
+        c.block(x, y + 32 * k + names[i].height / 2, names[i], {
+          'font-weight': 600,
+          fill: '#9C9DBE',
+          ...halo(wood, 3),
+        }),
+      ),
+    ]
+  })
+}
+
+/** The ring round a bumper, with a dark lamp for each capability that the journey does not use there. */
+function ringOf(p: Play, { x, y, ring, side, team }: Bumper) {
+  const rows = rowsOf(p.run, team)
+  const { end } = arc(ring, rows.length, p.pitch)
+  const off = team.leaves.filter((l) => !rows.some((q) => q.node === l))
+  const span = 2 * Math.PI - 2 * end
+  const r = Math.min(3.6 * p.f.k, (span * ring) / off.length / 2.6)
+  return [
+    circle(x, y, ring, { fill: 'none', stroke: mix(team.color, wood, 0.72), 'stroke-width': 1.4 * p.f.k }),
+    off.map((l, i) => {
+      const a = (side > 0 ? 0 : Math.PI) + end + ((i + 0.5) * span) / off.length
+      return lampOff(p, l, ...polar(x, y, ring, a), r, team.color)
+    }),
+  ]
+}
+
+function ballLine({ f, points, thin }: Play) {
+  const { k } = f
+  const parts = track(f, points)
+  const stroke = (d: string, color: string, width: number, attrs = {}) =>
+    path(d, {
+      fill: 'none',
+      stroke: color,
+      'stroke-width': width * k * thin,
+      'stroke-linejoin': 'round',
+      ...attrs,
+    })
+  const far = (thin < 1 ? 160 : 64) * k
+  // In a long journey, the line gets brighter from the first step to the last one.
+  const dim = (i: number) => (thin < 1 ? 0.34 * (1 - i / parts.length) : 0)
+  return [
+    stroke(parts.join(''), cream, 16, { 'stroke-opacity': 0.07 }),
+    parts.map((d, i) => [
+      stroke(d, night, 9.5),
+      stroke(d, mix(cream, wood, dim(i)), 3.8, { 'stroke-linecap': 'round' }),
+    ]),
+    // Small sparks run along the line and show the direction.
+    parts.map((d) =>
+      stroke(d, '#FFFFFF', thin < 1 ? 5.5 : 7, {
+        'stroke-linecap': 'round',
+        'stroke-dasharray': '0.1 ' + n(far),
+        ...alive('run', { time: far / k / 40, by: Math.round(far * 10 + 1) / 10 }),
+      }),
+    ),
+  ]
+}
+
+/** The bumper, with its name and three short lines at each hit. */
+function capOf(p: Play, b: Bumper) {
+  const { c, f, small } = p
+  const { k } = f
+  const { x, y, r, team } = b
+  const bright = mix(team.color, '#FFFFFF', 0.12)
+  const name = c.text.place(team.name, {
+    width: r * 1.58,
+    height: r * 1.36,
+    max: clamp(r * 0.32, 10, 26),
+    min: small ? 7.4 : 9.5,
+    weight: 700,
+    lines: 3,
+  })
+  const round = r * 0.71
+  const shine = [polar(x, y, round, 3.4), polar(x, y, round, 4.5)].map((q) => q.map(n).join(' '))
+  const flash = p.order.flatMap((o, i) => (o === b ? [p.angles[i]] : []))
+  const white = { stroke: '#FFFFFF', 'stroke-linecap': 'round' }
+  return [
+    circle(x, y, r + 8 * k, { fill: bright, 'fill-opacity': 0.16, ...alive('twinkle', { time: 3 }) }),
+    teamMark(
+      p,
+      team,
+      around(x, y, r),
+      circle(x, y, r, { fill: deep }),
+      circle(x, y, r - 1.5 * k, { fill: bright }),
+      circle(x, y, r * 0.86, { fill: mix(bright, deep, 0.22) }),
+      circle(x, y, r * 0.8, { fill: bright, 'data-mark': 1 }),
+      path('M' + shine[0] + 'A' + n(round) + ' ' + n(round) + ' 0 0 1 ' + shine[1], {
+        fill: 'none',
+        ...white,
+        'stroke-opacity': 0.55,
+        'stroke-width': Math.max(1.5, r * 0.045),
+      }),
+      c.block(x, y, name, { 'font-weight': 700, fill: c.on(bright) }),
+    ),
+    flash.map((a) =>
+      [-1, 0, 1].map((o) => {
+        const turn = a + (o * 9.6 * k) / r
+        return line(...polar(x, y, r - k, turn), ...polar(x, y, r - 7 * k, turn), {
+          ...white,
+          'stroke-width': 2.6 * k,
+        })
+      }),
+    ),
+  ]
+}
+
+/** The lit lamps of one bumper, with the number of the step and the name. */
+function steps(p: Play, b: Bumper) {
+  const { c, size, bulb } = p
+  const { k } = p.f
+  const number = Math.max(size * 0.8, p.small ? 7.2 : 9.6)
+  const rows = rowsOf(p.run, b.team)
+  const { at } = arc(b.ring, rows.length, p.pitch)
+  return rows.map((q, i) => {
+    const [dx, dy] = at(i)
+    const x = b.x + b.side * dx,
+      y = b.y + dy
+    return lamp(
+      p,
+      q.node,
+      around(x, y, bulb),
+      circle(x, y, bulb + 2.6 * k, { fill: b.team.color, 'fill-opacity': 0.45 }),
+      circle(x, y, bulb, {
+        fill: mix(b.team.color, '#FFFFFF', 0.62),
+        'data-mark': p.placed.has(q.node) ? null : 1,
+      }),
+      c.label(x, y + number * 0.35, String(q.numbers[0]), number, {
+        'text-anchor': 'middle',
+        'font-weight': 700,
+        fill: night,
+      }),
+      c.label(x + b.side * (bulb + 6 * k), y + size * 0.34, nameOf(q), size, {
+        'text-anchor': b.side > 0 ? 'start' : 'end',
+        'font-weight': 600,
+        ...halo(wood, 4),
+      }),
+    )
+  })
+}
+
+/** The changes of hands: one number on each line between two bumpers. */
+function changes(p: Play) {
+  const { c, points, run } = p
+  const r = Math.max(p.small ? 6.6 : 8.6, (p.thin < 1 ? 9 : 12) * p.f.k + 1)
+  return tokens(points, p.bumpers, r).map((at, i) => {
+    const a = points[i + 1],
+      b = points[i + 2]
+    return token(c, at, r, Math.atan2(b[1] - a[1], b[0] - a[0]), String(i + 1), run.back[i])
+  })
+}
+
+/** The table with one journey on it. */
+export function playfield(c: Context, f: Field, run: Run, teams: readonly Team[]) {
+  const p = setUp(c, f, run)
+  const { below, above } = tableOf(c, f)
+  const many = (one: string, value: number) => ({ value, word: value === 1 ? one : one + 's' })
+  c.add(
+    below,
+    darkBumpers(p, teams),
+    p.bumpers.map((b) => ringOf(p, b)),
+    ballLine(p),
+    p.bumpers.map((b) => capOf(p, b)),
+    above,
+    p.bumpers.map((b) => steps(p, b)),
+    changes(p),
+    papers(c, f, [many('step', run.steps), many(kindOf(run), run.teams.length)]),
+    ball(f),
+  )
+}
+export const kindOf = (run: Run) => (run.teams[0].node ? 'domain' : 'unit')
