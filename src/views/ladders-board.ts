@@ -40,19 +40,9 @@ export function boardsFor(width: number, height: number, need: number): Board[] 
 
 const cross = (a: Point, b: Point, c: Point) =>
   (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-const meet = (a: Point, b: Point, c: Point, d: Point) =>
+/** Do two straight lines cross? */
+export const meet = (a: Point, b: Point, c: Point, d: Point) =>
   cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0
-/** The distance from a point to a straight line between two points. */
-export function away(p: Point, a: Point, b: Point) {
-  const dx = b[0] - a[0],
-    dy = b[1] - a[1]
-  const t = Math.max(
-    0,
-    Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / Math.max(1e-9, dx * dx + dy * dy)),
-  )
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
-}
-
 /** A thing that needs a square: a capability at an end of a snake or a ladder, or the top of a ladder. */
 export interface Pin {
   /** The squares that are true for it. */
@@ -89,6 +79,8 @@ export function arrange(
   spans: readonly Span[],
   signs: ReadonlySet<number>,
   seed: string,
+  /** The part of the search to do. A short search is enough to compare boards. */
+  effort = 1,
 ): number[] {
   const next = random(seed)
   const at: number[] = []
@@ -98,52 +90,74 @@ export function arrange(
       : p.squares.filter((s) => !pins.some((q, k) => k < i && !q.shares && at[k] === s))
     at.push(free[Math.floor(next() * free.length)] ?? p.squares[0])
   })
-  const unit = board.h
+  const unit = board.h,
+    wide = board.w / board.h
+  // The search asks for these many times, so the places are plain lists of numbers.
   const spots = range(board.columns * board.rows).map((i) => middleOf(board, i))
-  const place = (i: number) => spots[at[i]]
+  const X = spots.map((p) => p[0]),
+    Y = spots.map((p) => p[1])
   /** One snake or ladder alone. A ladder must not lie down, and a snake needs room to turn. */
   const alone = (s: Span) => {
-    const a = place(s.from),
-      b = place(s.to)
-    const dx = Math.abs(a[0] - b[0]) / unit,
-      dy = Math.abs(a[1] - b[1]) / unit
+    const dx = Math.abs(X[at[s.from]] - X[at[s.to]]) / unit,
+      dy = Math.abs(Y[at[s.from]] - Y[at[s.to]]) / unit
     return s.ladder
-      ? 1.8 * Math.max(0, dx / Math.max(dy, 0.4) - 0.5) ** 2 + 0.4 * Math.max(0, 1.1 - dx)
+      ? // A ladder that stays between two columns leaves the names free on both sides.
+        1.8 * Math.max(0, dx / Math.max(dy, 0.4) - 0.5) ** 2 +
+          0.7 * Math.max(0, dx / wide - 1) +
+          0.12 * Math.max(0, 1 - dx / wide)
       : 0.25 * Math.max(0, 1.4 - dx) + 0.12 * dx
   }
   /** Two of them: a cross costs, and it costs much more when they run close together. */
+  const near = 1.25 * unit
   const both = (s: Span, o: Span) => {
-    const a = place(s.from),
-      b = place(s.to),
-      c = place(o.from),
-      d = place(o.to)
-    let sum = meet(a, b, c, d) ? (s.ladder && o.ladder ? 4 : s.ladder || o.ladder ? 0.9 : 1.8) : 0
-    const near = 1.25 * unit
+    const ax = X[at[s.from]],
+      ay = Y[at[s.from]],
+      bx = X[at[s.to]],
+      by = Y[at[s.to]],
+      cx = X[at[o.from]],
+      cy = Y[at[o.from]],
+      dx = X[at[o.to]],
+      dy = Y[at[o.to]]
     if (
-      Math.max(a[0], b[0]) + near < Math.min(c[0], d[0]) ||
-      Math.max(c[0], d[0]) + near < Math.min(a[0], b[0]) ||
-      Math.max(a[1], b[1]) + near < Math.min(c[1], d[1]) ||
-      Math.max(c[1], d[1]) + near < Math.min(a[1], b[1])
+      Math.max(ax, bx) + near < Math.min(cx, dx) ||
+      Math.max(cx, dx) + near < Math.min(ax, bx) ||
+      Math.max(ay, by) + near < Math.min(cy, dy) ||
+      Math.max(cy, dy) + near < Math.min(ay, by)
     )
-      return sum
-    const count = Math.max(2, Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]) / unit))
+      return 0
+    const ux = bx - ax,
+      uy = by - ay,
+      vx = dx - cx,
+      vy = dy - cy
+    const cross =
+      (ux * (cy - ay) - uy * (cx - ax)) * (ux * (dy - ay) - uy * (dx - ax)) < 0 &&
+      (vx * (ay - cy) - vy * (ax - cx)) * (vx * (by - cy) - vy * (bx - cx)) < 0
+    let sum = cross ? (s.ladder && o.ladder ? 4 : s.ladder || o.ladder ? 0.9 : 1.8) : 0
+    const long = Math.max(1e-9, vx * vx + vy * vy)
+    const count = Math.max(2, Math.round(Math.sqrt(ux * ux + uy * uy) / unit))
     for (let i = 0; i <= count; i++) {
-      const t = i / count
-      const gap = away([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], c, d)
-      if (gap < near) sum += 0.85 * (1 - gap / near)
+      const px = ax + (ux * i) / count - cx,
+        py = ay + (uy * i) / count - cy
+      const t = Math.max(0, Math.min(1, (px * vx + py * vy) / long))
+      const gx = px - t * vx,
+        gy = py - t * vy
+      const gap = gx * gx + gy * gy
+      if (gap < near * near) sum += 0.85 * (1 - Math.sqrt(gap) / near)
     }
     return sum
   }
   const crowd = (i: number) => {
     let sum = signs.has(at[i]) ? 1.2 : 0
-    const p = place(i)
+    const x = X[at[i]],
+      y = Y[at[i]]
     for (let j = 0; j < pins.length; j++) {
       if (j === i) continue
       if (at[i] === at[j]) sum += pins[i].shares && pins[j].shares ? 6 : 3
       else {
-        const q = place(j)
-        const gap = Math.hypot(p[0] - q[0], p[1] - q[1]) / unit
-        if (gap < 2) sum += 0.35 * (2 - gap)
+        const gx = x - X[at[j]],
+          gy = y - Y[at[j]]
+        const gap = (gx * gx + gy * gy) / (unit * unit)
+        if (gap < 4) sum += 0.35 * (2 - Math.sqrt(gap))
       }
     }
     return sum
@@ -164,7 +178,7 @@ export function arrange(
     best = 0,
     kept = [...at]
   const loose = pins.flatMap((p, i) => (p.squares.length > 1 ? [i] : []))
-  const turns = Math.min(7000, loose.length * 450)
+  const turns = Math.round(effort * Math.min(7000, loose.length * 450))
   for (let t = 0; t < turns; t++) {
     const heat = 2.4 * (1 - t / turns) ** 2 + 0.01
     const i = loose[Math.floor(next() * loose.length)]
