@@ -53,6 +53,8 @@ export type Param =
       step: number
       default: number
       unit?: string
+      /** Words for the values, from the lowest one, for example the names of the months. */
+      labels?: readonly string[]
     }
   | {
       key: string
@@ -321,6 +323,8 @@ export class Context extends Data {
   readonly findings: Finding[] = []
   /** Where each capability is. Selection, keyboard use and movement between views need it. */
   readonly places = new Map<string, Box>()
+  /** Values that the view computes for a capability. The tooltip shows them. */
+  readonly notes = new Map<string, [string, string][]>()
   description = ''
 
   constructor(
@@ -465,6 +469,10 @@ export class Context extends Data {
     )
   }
 
+  /** Tell a value that this view computes for a capability, for example "Camp" and "3". */
+  note(node: Node, label: string, value: string) {
+    this.notes.set(node.id, [...(this.notes.get(node.id) ?? []), [label, value]])
+  }
   find(text: string, nodes: readonly Node[] = []) {
     this.findings.push({ text, nodes: nodes.map((x) => x.id) })
   }

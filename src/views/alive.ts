@@ -20,7 +20,10 @@ export type Alive =
   | 'drift'
   /** Fall and start again at the top. */
   | 'fall'
-  /** Move the dashes along a line. `by` is the length of one dash and one space. */
+  /**
+   * Move the dashes along a line. `by` is the length of one dash and one space. When the line has a
+   * `stroke-dashoffset` of its own, make `by` larger by the opposite of it.
+   */
   | 'run'
 
 export interface AliveOptions {
@@ -30,18 +33,21 @@ export interface AliveOptions {
   delay?: number
   /** How far: pixels for `bob`, `drift`, `fall` and `run`, degrees for `sway`. */
   by?: number
+  /** The fixed point of `spin` and `sway`, as in CSS. The default is the middle, and the lower edge for `sway`. */
+  origin?: string
 }
 
 /**
  * Attributes that make a part move when it is in a page. Put them on a part without a `transform`
  * and without `data-mark`, because the movement between two views uses those.
  */
-export function alive(kind: Alive, { time, delay, by }: AliveOptions = {}): Attrs {
+export function alive(kind: Alive, { time, delay, by, origin }: AliveOptions = {}): Attrs {
   const unit = kind === 'sway' ? 'deg' : 'px'
   const style = [
     time !== undefined && '--cv-time:' + time + 's',
     delay !== undefined && 'animation-delay:' + -Math.round(delay * 100) / 100 + 's',
     by !== undefined && '--cv-by:' + by + unit,
+    origin !== undefined && 'transform-origin:' + origin,
   ].filter(Boolean)
   return { class: 'cv-a cv-' + kind, ...(style.length ? { style: style.join(';') } : {}) }
 }

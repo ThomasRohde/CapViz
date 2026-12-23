@@ -722,7 +722,7 @@ export class Mounted {
     const path = this.atlas.path(node).slice(0, -1)
     if (path.length) box.append(el('small', path.map((p) => p.name).join(' / ')))
     const data = new Data(this.atlas, this.view, this.state.encoding)
-    const rows = facts(data, node)
+    const rows = [...(this.scene?.notes.get(node.id) ?? []), ...facts(data, node)]
     if (rows.length) {
       const dl = document.createElement('dl')
       for (const [k, v] of rows) dl.append(el('dt', k), el('dd', v))
