@@ -125,6 +125,9 @@ function picker(ch: Channel, used: string | string[] | undefined) {
 }
 
 function drawn(scene: Scene | null) {
+  // An address from another view, or an old one, can have parameters that this view does not know.
+  if (scene)
+    state.params = Object.fromEntries(Object.entries(state.params).filter(([k]) => k in scene.values))
   // During the first drawing the handle is not ready yet.
   queueMicrotask(() => {
     head(scene)

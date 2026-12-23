@@ -33,6 +33,6 @@ The address holds what you see. You can also write it:
 | A parameter | `hours=12` | A parameter of the view |
 | `embed` | `embed=1` | Only the view and its controls, for a frame in another page |
 
-Example: [what stops in 12 hours when payments fail](https://thomasrohde.github.io/CapViz/atlas/?view=shockwave&source=payment-processing&hours=12&theme=dark).
+Example: [what stops in 12 hours when payments fail](https://thomasrohde.github.io/CapViz/atlas/?view=shockwave&capability=payment-processing&hours=12&theme=dark).
 
 A link holds no data. A person who opens your link sees your view, but not your own model. Send them the model as a file.
