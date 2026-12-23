@@ -2,7 +2,7 @@
 // Make the pictures for links and for the film: node site/film/render.mjs --cover
 // Run `npm run build:pages` first. The frames come from the real library.
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { once } from 'node:events'
 import { cpus } from 'node:os'
 import { browser } from '../../tools/browser.mjs'
@@ -139,11 +139,12 @@ else if (stills !== undefined) {
         '-movflags',
         '+faststart',
         '-shortest',
-        'site/media/capviz-film.mp4',
+        out + '/film.mp4',
       ],
     ])
     run.stdin.end()
     await run.done
+    copyFileSync(out + '/film.mp4', 'site/media/capviz-film.mp4')
     rmSync(out + '/music.f32', { force: true })
     console.log('Film:', (readFileSync('site/media/capviz-film.mp4').length / 1e6).toFixed(1), 'MB')
   }
