@@ -1,9 +1,8 @@
 import { Atlas, createAtlas } from './model/atlas.js'
 import type { AtlasInput } from './model/types.js'
-import { ModelError } from './model/types.js'
 import { drawView } from './scene/frame.js'
 import type { DrawOptions, Scene } from './scene/frame.js'
-import { views } from './views/index.js'
+import { viewOf, views } from './views/index.js'
 import { support } from './views/view.js'
 import type { Encoding, Support, View } from './views/view.js'
 
@@ -42,11 +41,17 @@ export type { DrawOptions, Scene, SvgOptions } from './scene/frame.js'
 export * as shapes from './scene/node.js'
 export type { Attrs, Mark } from './scene/node.js'
 export type { Box, Point } from './scene/geometry.js'
+export { embedFonts, toPng } from './dom/files.js'
+export type { PngOptions } from './dom/files.js'
+export { defineCapView } from './dom/element.js'
+export { Mounted, facts, mount } from './dom/mount.js'
+export type { MountOptions } from './dom/mount.js'
+export type { Movement } from './dom/morph.js'
 export { atlasFonts, systemFonts } from './scene/text.js'
 export type { Face, Fonts } from './scene/text.js'
 export { dark, light, makeTheme, print, themes } from './scene/theme.js'
 export type { Theme, ThemeInput } from './scene/theme.js'
-export { views } from './views/index.js'
+export { viewOf, views } from './views/index.js'
 export { Context, defineView, families, support } from './views/view.js'
 export type {
   Bound,
@@ -60,18 +65,6 @@ export type {
   Support,
   View,
 } from './views/view.js'
-
-/** A built-in view by its id. A view object passes through, so that a host can use its own views. */
-export function viewOf(view: string | View): View {
-  if (typeof view !== 'string') return view
-  const found = views.find((v) => v.id === view)
-  if (!found)
-    throw new ModelError(
-      'unknown-view',
-      'No view has the id ' + view + '. Use one of ' + views.map((v) => v.id).join(', '),
-    )
-  return found
-}
 
 const atlasOf = (model: Atlas | AtlasInput) => (model instanceof Atlas ? model : createAtlas(model))
 

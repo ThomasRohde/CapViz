@@ -1,0 +1,47 @@
+/** The style of the mounted view. All names begin with `cv-`, and a host can change the variables. */
+export const css = `
+.cv-host{position:relative;display:flex;flex-direction:column;min-width:0;font-family:var(--cv-font,inherit);color:var(--cv-ink)}
+.cv-stage{position:relative;flex:1 1 auto;min-height:0;min-width:0;overflow:hidden;outline:none;transition:background-color .5s;-webkit-tap-highlight-color:transparent}
+.cv-stage>svg{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none}
+.cv-fixed .cv-stage>svg{height:100%}
+.cv-stage>svg.cv-old{position:absolute;inset:0;pointer-events:none}
+.cv-stage>svg.cv-new{position:relative}
+.cv-stage [data-cap],.cv-stage [data-set],.cv-stage [data-item]{transition:opacity .22s}
+.cv-stage [data-cap],.cv-stage [data-set]{cursor:pointer}
+.cv-stage .cv-fade{opacity:var(--cv-fade);transition:none}
+.cv-soft [data-mark]{transition:fill .28s,opacity .22s}
+.cv-dim .cv-figure [data-cap]:not([data-group]):not(.cv-on),.cv-dim.cv-groups .cv-figure [data-cap]:not(.cv-on){opacity:.16}
+.cv-zoomed{cursor:grab;touch-action:none}
+.cv-zoomed.cv-drag,.cv-zoomed.cv-drag *{cursor:grabbing!important}
+.cv-rings{pointer-events:none}
+.cv-stage:focus-visible{box-shadow:inset 0 0 0 3px var(--cv-focus,#1F5FA8)}
+.cv-tip{position:absolute;z-index:3;left:0;top:0;max-width:300px;padding:10px 12px 11px;border-radius:8px;background:var(--cv-tip,#102B35);color:var(--cv-tip-ink,#fff);font:500 13px/1.35 var(--cv-font,inherit);pointer-events:none;opacity:0;transition:opacity .12s;box-shadow:0 1px 2px rgba(6,24,32,.2),0 8px 28px rgba(6,24,32,.22)}
+.cv-tip.cv-show{opacity:1}
+.cv-tip b{display:block;font-size:15px;font-weight:700;line-height:1.2}
+.cv-tip small{display:block;margin-top:2px;font-size:12px;opacity:.72}
+.cv-tip dl{display:grid;grid-template-columns:auto auto;gap:3px 16px;margin:8px 0 0}
+.cv-tip dt{opacity:.78}
+.cv-tip dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.cv-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.cv-controls{display:flex;flex-wrap:wrap;gap:10px 24px;padding:12px 14px;font-size:14px;background:var(--cv-ground)}
+.cv-controls:empty,.cv-controls[hidden]{display:none}
+.cv-controls label{display:flex;align-items:center;gap:10px;font-weight:600;min-width:0}
+.cv-controls input[type=range]{width:min(320px,42vw);accent-color:var(--cv-accent)}
+.cv-controls select{font:inherit;font-weight:500;color:inherit;background:var(--cv-surface);border:1px solid var(--cv-line);border-radius:6px;padding:6px 8px;max-width:260px}
+.cv-controls output{font-weight:700;font-variant-numeric:tabular-nums;min-width:5.5em}
+.cv-empty{display:grid;place-content:center;gap:8px;min-height:240px;height:100%;padding:32px;text-align:center;font-size:15px;line-height:1.45}
+.cv-empty strong{font-size:21px;line-height:1.2}
+.cv-empty p{margin:0 auto;max-width:46ch;opacity:.82}
+@media (prefers-reduced-motion:reduce){.cv-host *{transition:none!important}}
+`
+const id = 'capviz-style'
+/** Add the style one time for each document or shadow root. */
+export function addStyle(host: Element) {
+  const root = host.getRootNode()
+  const place = root instanceof ShadowRoot ? root : document.head
+  if (place.querySelector('#' + id)) return
+  const el = document.createElement('style')
+  el.id = id
+  el.textContent = css
+  place.append(el)
+}

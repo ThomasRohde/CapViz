@@ -333,7 +333,7 @@ export class Context extends Data {
     const mark = g({ 'data-cap': node.implicit ? node.domain.id : node.id, ...attrs }, ...children)
     // One shape stands for the capability when it moves to another view.
     if (!within(mark, (m) => m.attrs['data-mark'] !== undefined)) {
-      const shape = within(mark, (m) => shapes.has(m.tag))
+      const shape = within(mark, (m) => shapes.has(m.tag) && !!m.attrs.fill && m.attrs.fill !== 'none')
       if (shape) shape.attrs = { ...shape.attrs, 'data-mark': 1 }
     }
     return mark

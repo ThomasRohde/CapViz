@@ -20,6 +20,7 @@ import { territory } from './territory.js'
 import { transit } from './transit.js'
 import { wordmap } from './wordmap.js'
 import { zipper } from './zipper.js'
+import { ModelError } from '../model/types.js'
 import type { View } from './view.js'
 
 export {
@@ -71,3 +72,15 @@ export const views: readonly View[] = [
   redline,
   zipper,
 ]
+
+/** A built-in view by its id. A view object passes through, so that a host can use its own views. */
+export function viewOf(view: string | View): View {
+  if (typeof view !== 'string') return view
+  const found = views.find((v) => v.id === view)
+  if (!found)
+    throw new ModelError(
+      'unknown-view',
+      'No view has the id ' + view + '. Use one of ' + views.map((v) => v.id).join(', '),
+    )
+  return found
+}
