@@ -1,6 +1,6 @@
 // Make the pictures of the games: `node tools/site/play-cards.mjs`, or with ids for some of them.
 // From site/play/shots/<id>.jpg come site/og/play/<id>.jpg for a link in a chat, and <id>.webp
-// for the page that shows all games.
+// and the smaller <id>-800.webp for the pages that show the games.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { browser } from '../browser.mjs'
 
@@ -12,7 +12,7 @@ const b = await browser()
 const page = await b.newPage()
 for (const { id } of games.filter((g) => !wanted.length || wanted.includes(g.id))) {
   const src = 'data:image/jpeg;base64,' + readFileSync(`site/play/shots/${id}.jpg`).toString('base64')
-  const [card, tile] = await page.evaluate(async (src) => {
+  const [card, tile, small] = await page.evaluate(async (src) => {
     const image = new Image()
     image.src = src
     await image.decode()
@@ -24,11 +24,16 @@ for (const { id } of games.filter((g) => !wanted.length || wanted.includes(g.id)
       c.drawImage(image, 0, 0, width, (image.height * width) / image.width)
       return canvas.toDataURL(type, quality).split(',')[1]
     }
-    return [make(1200, 630, 'image/jpeg', 0.78), make(1280, 800, 'image/webp', 0.74)]
+    return [
+      make(1200, 630, 'image/jpeg', 0.78),
+      make(1280, 800, 'image/webp', 0.74),
+      make(800, 500, 'image/webp', 0.74),
+    ]
   }, src)
   for (const [name, text] of [
     [id + '.jpg', card],
     [id + '.webp', tile],
+    [id + '-800.webp', small],
   ]) {
     const file = Buffer.from(text, 'base64')
     writeFileSync(folder + name, file)

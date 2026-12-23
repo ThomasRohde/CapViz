@@ -1,11 +1,11 @@
 import { kit } from './kit.js'
 import { Story } from './story.js'
 import { viewer, wall } from './wall.js'
-import { hall } from './hall.js'
 import { yours } from './yours.js'
 import { sources } from './sources.js'
 import { listen } from './listen.js'
 import { clip } from './clip.js'
+import './menu.js'
 import './voice.js'
 
 const $ = (s) => document.querySelector(s)
@@ -18,19 +18,20 @@ for (const el of document.querySelectorAll('[data-fact]')) {
   el.textContent = ['now', 'target'].includes(el.dataset.fact) ? v.toFixed(1) : Math.round(v)
 }
 
-// The opening and the story
+// The opening and the story. The count is exact for the time beside it: up to three days the time
+// goes in hours, and after that in full days.
+const moment = (h) => (h < 72 ? Math.floor(h) : Math.floor(h / 24) * 24)
 const span = (h) =>
-  h < 1
-    ? 'capabilities feel it now'
+  'capabilities feel it ' +
+  (h < 1
+    ? 'now'
     : h < 2
-      ? 'capabilities feel it in one hour'
-      : h < 24
-        ? `capabilities feel it in ${Math.floor(h)} hours`
-        : h < 48
-          ? 'capabilities feel it in one day'
-          : h < 167
-            ? `capabilities feel it in ${Math.floor(h / 24)} days`
-            : 'capabilities feel it in one week'
+      ? 'in one hour'
+      : h < 72
+        ? `in ${h} hours`
+        : h < 168
+          ? `in ${h / 24} days`
+          : 'in one week')
 const opening = ['territory', 'iris', 'sealevel', 'periodic', 'shockwave', 'fog', 'transit', 'relief']
 const story = new Story({
   root: $('#tale'),
@@ -47,7 +48,7 @@ const story = new Story({
       view: 'shockwave',
       params: kit.shock(0).params,
       drive(k) {
-        const h = k <= 0.02 ? 0 : 168 ** Math.min(1, (k - 0.02) / 0.86)
+        const h = k <= 0.02 ? 0 : moment(168 ** Math.min(1, (k - 0.02) / 0.86))
         const state = kit.shock(h)
         return {
           id: state.count + span(h),
@@ -125,20 +126,11 @@ hold.addEventListener('click', () => {
 })
 label()
 
-// The bar takes the colours of the section below it.
-const sections = [
-  ['#tale', () => stageGround],
-  ['#film', () => ['#0e2430', '#fff']],
-  ['#views', () => ['#fff', '#102b35']],
-  ['#app', () => ['#bfe3ea', '#102b35']],
-  ['#templates', () => ['#fff6dd', '#102b35']],
-  ['#score', () => ['#ffcf4a', '#102b35']],
-  ['#yours', () => ['#087961', '#fff']],
-  ['#games', () => ['#17302b', '#fff']],
-  ['#code', () => ['#fff', '#102b35']],
-  ['#posters', () => ['#f4f1ec', '#102b35']],
-  ['.last', () => ['#102b35', '#fff']],
-].map(([s, colors]) => [$(s), colors])
+// The bar takes the colours of the section below it, from the style of that section.
+const sections = [...document.querySelectorAll('main > *')].map((el) => {
+  const { backgroundColor, color } = getComputedStyle(el)
+  return [el, () => (el.id === 'tale' ? stageGround : [backgroundColor, color])]
+})
 const paint = () => {
   const here = sections.findLast(([el]) => el.getBoundingClientRect().top <= 32) ?? sections[0]
   const [ground, ink] = here[1]()
@@ -149,37 +141,49 @@ addEventListener('scroll', paint, { passive: true })
 
 const open = viewer({ views: kit.views, live: kit.live, link: kit.link })
 wall({ views: kit.views, picture: kit.picture, open, support: kit.support, fields: kit.fields })
-hall({
-  root: $('#posters'),
-  picture: kit.picture,
-  open,
-  posters: ['territory', 'periodic', 'transit', 'garden', 'loom', 'shockwave', 'mobile', 'sealevel'].map(
-    kit.view,
-  ),
-})
+sources()
+clip()
+// These two draw a map when they start. They wait until the reader comes near.
+const near = (selector, start) =>
+  new IntersectionObserver(
+    (entries, self) => {
+      if (!entries.some((e) => e.isIntersecting)) return
+      self.disconnect()
+      start()
+    },
+    { rootMargin: '100% 0px' },
+  ).observe($(selector))
+near('#yours', () => yours({ kit }))
+near('#score', () => listen({ kit, palette: kit.palette }))
+
+const prints = $('#prints')
 for (const id of ['territory', 'transit', 'sealevel', 'periodic']) {
   const b = document.createElement('button')
   b.type = 'button'
-  b.className = 'button'
+  b.className = 'link'
   b.textContent = kit.view(id).title
   b.addEventListener('click', () => kit.save(kit.poster(id), `capviz-${id}.svg`))
-  $('#prints').append(b)
+  prints.append(' ', b)
 }
-yours({ kit })
-sources()
-listen({ kit, palette: kit.palette })
-clip()
+prints.hidden = false
 
 const movie = $('#movie')
 const play = $('#play')
-play.hidden = false
-movie.controls = false
-play.addEventListener('click', () => {
+const watch = () => {
   movie.controls = true
   movie.play()
-  movie.focus()
-})
+  movie.focus({ preventScroll: true })
+}
+play.hidden = false
+movie.controls = false
+play.addEventListener('click', watch)
 movie.addEventListener('play', () => (play.hidden = true))
+// The film is far below the opening. The link goes there without a long movement, and starts it.
+$('#watch').addEventListener('click', (e) => {
+  e.preventDefault()
+  $('#film').scrollIntoView({ behavior: 'instant' })
+  watch()
+})
 
 await story.start()
 document.documentElement.dataset.ready = ''

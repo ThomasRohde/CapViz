@@ -1,0 +1,152 @@
+/* The page for a wrong address: the words, and a map of the site with one box that fell down. */
+.lost {
+  min-height: calc(100vh - 64px);
+  padding: clamp(20px, 3vw, 44px) var(--gutter) 112px;
+  display: grid;
+  grid-template-columns: minmax(0, 37fr) minmax(0, 63fr);
+  align-items: center;
+  gap: 40px clamp(32px, 4vw, 72px);
+}
+.lost .words {
+  display: grid;
+  gap: 24px;
+  font-size: clamp(18px, 1.45vw, 22px);
+}
+#near:empty {
+  display: none;
+}
+#near a {
+  font-weight: 650;
+}
+
+/* A capability map: domains, and boxes in them. */
+.site {
+  align-self: end;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 10px;
+}
+.part {
+  grid-column: span 6;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--part) 15%, #fff);
+}
+.part.views {
+  grid-column: 1 / -1;
+}
+.part.guides {
+  grid-column: span 8;
+}
+/* The hole is in the last row, so that its box always has the same way to the ground. */
+.part.apps {
+  grid-column: span 4;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+.part.apps ul {
+  align-content: end;
+}
+.part h2 {
+  padding: 0 12px;
+  border-radius: 6px 6px 0 0;
+  background: color-mix(in srgb, var(--part) 82%, #000);
+  color: #fff;
+  font-size: 18px;
+  letter-spacing: 0;
+}
+.part h2 a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.part.apps h2 {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.part ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  grid-auto-rows: minmax(46px, auto);
+  gap: 6px;
+  padding: 10px;
+  list-style: none;
+}
+.part li {
+  display: grid;
+}
+.part li > * {
+  display: grid;
+  place-items: center;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: var(--part);
+  color: var(--part-ink);
+  font: 600 16px/1.1 var(--sign);
+  text-align: center;
+  text-decoration: none;
+  text-wrap: balance;
+}
+.part a:hover {
+  text-decoration: underline;
+}
+.part li > a[data-near] {
+  outline: 4px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* The hole, and its box on the ground. The ground is the footer. */
+.hole {
+  position: relative;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--part) 55%, #fff);
+}
+.part .hole span {
+  position: absolute;
+  inset: 0;
+  transform-origin: 100% 100%;
+  translate: 14px 124px;
+  rotate: 14deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hole span {
+    animation: fall 1.5s 0.7s both;
+  }
+}
+@keyframes fall {
+  0% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+  24% {
+    translate: 0 0;
+    rotate: 9deg;
+    animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.5);
+  }
+  62% {
+    translate: 10px 128px;
+    rotate: 24deg;
+    animation-timing-function: ease-out;
+  }
+  76% {
+    translate: 13px 108px;
+    rotate: 5deg;
+    animation-timing-function: ease-in;
+  }
+  100% {
+    translate: 14px 124px;
+    rotate: 14deg;
+  }
+}
+@media (max-width: 1100px) {
+  .lost {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+}
+@media (max-width: 640px) {
+  .part:nth-child(n) {
+    grid-column: 1 / -1;
+  }
+}

@@ -34,10 +34,16 @@ function files(dir, to) {
     })
 }
 
-function tile({ id, name, question, learn }, first) {
+/** The picture of a game in two sizes. `wide` is its part of a wide window. */
+const shot = (root, id, wide, more) =>
+  `<img src="${root}og/play/${id}-800.webp" srcset="${root}og/play/${id}-800.webp 800w, ${root}og/play/${id}.webp 1280w" sizes="(max-width: 820px) 90vw, ${wide}vw" width="1280" height="800" alt="" ${more} />`
+
+function tile({ id, name, question, learn }, i) {
   const [ground, ink] = color(id)
+  // The first game has the full row. Below it, the rows have a wide and a narrow place.
+  const wide = i === 0 ? 58 : i % 4 < 2 ? 53 : 36
   return `<a class="game" href="${id}/" style="--band: ${ground}; --band-ink: ${ink}">
-  <span class="shot"><img src="../og/play/${id}.webp" width="1280" height="800" alt="" ${first ? 'fetchpriority="high"' : 'loading="lazy"'} /></span>
+  <span class="shot">${shot('../', id, wide, i ? 'loading="lazy"' : 'fetchpriority="high"')}</span>
   <span class="say">
     <strong>${escape(question)}</strong>
     <span class="learn">${escape(learn)}${notes[id] ? ' ' + escape(notes[id]) : ''}</span>
@@ -52,10 +58,10 @@ function list() {
   ]
   const main = `<section class="head">
   <h1>${count ?? games.length} games about one bank</h1>
-  <p>Each game asks one question. The board is always the same model of 87 capabilities. Play one with your team before you discuss the real map.</p>
+  <p>Each game asks one question. The board is always the same model of 87 capabilities. Play one with your team before you discuss the real map. These are games, so do not take a continuity plan from them.</p>
 </section>
 <section class="games" aria-label="Games">
-${games.map((g, i) => tile(g, i === 0)).join('\n')}
+${games.map(tile).join('\n')}
 </section>
 <section class="band-row made">
   <h2>Each game is one HTML file</h2>
@@ -77,12 +83,37 @@ ${games.map((g, i) => tile(g, i === 0)).join('\n')}
   })
 }
 
+const describe = ({ question, learn }) =>
+  `${question} ${learn} A short game on a business capability map. The bank is invented.`
+
+/**
+ * The file of a game. It is also a page of its own, so it tells a search engine that the page with
+ * the bar is the right one. A reader without JavaScript gets the way back.
+ */
+function file(game) {
+  const { id } = game
+  const html = readFileSync(`site/play/${id}.html`, 'utf8')
+  const head = [
+    ['rel="canonical"', `<link rel="canonical" href="${address}play/${id}/">`],
+    ['name="description"', `<meta name="description" content="${escape(describe(game))}">`],
+  ].filter(([sign]) => !html.includes(sign))
+  const add = (text, after, more) => {
+    if (!after.test(text)) throw new Error(`site/play/${id}.html has no ${after}`)
+    return text.replace(after, (found) => found + '\n' + more)
+  }
+  return add(
+    add(html, /<\/title>/, head.map(([, tag]) => tag).join('\n')),
+    /<body[^>]*>/,
+    '<noscript><p style="position: relative; z-index: 9; margin: 0; padding: 14px 20px; background: #ffcf4a; color: #102b35; font-size: 18px">This game needs JavaScript. <a href="./" style="color: inherit">Read about all games</a></p></noscript>',
+  )
+}
+
 /** One game. The page has no scroll of its own, so that the game has all of the window. */
 function room(game, next) {
   const { id, name, question, learn } = game
   const [ground, ink] = color(id)
   const path = `play/${id}/`
-  const description = `${question} ${learn} A short game on a business capability map. The bank is invented.`
+  const description = describe(game)
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -93,6 +124,7 @@ function room(game, next) {
     <meta name="theme-color" content="${ground}" />
     <link rel="canonical" href="${address + path}" />
     <link rel="icon" href="../../web/mark.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../../web/touch.png" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="CapViz" />
     <meta property="og:title" content="${escape(name)}: ${escape(question)}" />
@@ -106,16 +138,29 @@ function room(game, next) {
     <link rel="stylesheet" href="../../fonts/fonts.css" />
     <link rel="stylesheet" href="../../base.css" />
     <link rel="stylesheet" href="../../play.css" />
+    <noscript><style>iframe { display: none !important; }</style></noscript>
     ${data({ '@context': 'https://schema.org', '@type': 'VideoGame', name, description, url: address + path, gamePlatform: 'Web browser', isAccessibleForFree: true })}
   </head>
   <body class="room" style="--ground: ${ground}; --ground-ink: ${ink}">
     <header class="top">
-      <a class="brand" href="../../"><img src="../../web/mark.svg" width="26" height="26" alt="" /><span>CapViz</span></a>
+      <a class="brand" href="../../" aria-label="CapViz, home page"><img src="../../web/mark.svg" width="26" height="26" alt="" /><span>CapViz</span></a>
       <a href="../">All games</a>
       <h1>${escape(name)}</h1>
       <a class="next" href="../${next.id}/">Next<span>: ${escape(next.name)}</span></a>
     </header>
-    <iframe src="../${id}.html" title="${escape(name)}" allow="clipboard-write; autoplay"></iframe>
+    <main>
+      <noscript>
+        <div class="off">
+          ${shot('../../', id, 58, '')}
+          <div>
+            <h2>${escape(question)}</h2>
+            <p>${escape(learn)}</p>
+            <p>This game needs JavaScript, and this browser does not run it. <a href="../">See the other games</a></p>
+          </div>
+        </div>
+      </noscript>
+      <iframe src="../${id}.html" title="${escape(name)}" allow="clipboard-write; autoplay"></iframe>
+    </main>
   </body>
 </html>
 `
@@ -130,8 +175,9 @@ export async function build() {
       path: `play/${g.id}/index.html`,
       text: room(g, games[(i + 1) % games.length]),
     })),
+    ...games.map((g) => ({ path: `play/${g.id}.html`, text: file(g) })),
     // The large pictures are only the source of the small ones.
-    ...files('site/play', 'play').filter((f) => !f.path.startsWith('play/shots/')),
+    ...files('site/play', 'play').filter((f) => !/^play\/(shots\/|[^/]+\.html$)/.test(f.path)),
     ...files('site/og/play', 'og/play'),
     { path: 'play.css', from: 'site/play.css' },
   ]

@@ -14,6 +14,8 @@ First run `npm run build:pages`. You also need `ffmpeg` and Chromium. If the scr
 | `node site/film/social.mjs loop` | A loop of 6 seconds, as MP4 and GIF |
 | `node site/film/social.mjs cards` | Five pictures with one question each, and the picture for the repository |
 
+The home page shows a small WebP of the two pictures: `ffmpeg -i site/media/capviz-film.jpg -vf scale=1280:-2 -quality 74 site/media/capviz-film.webp`, and the same for `capviz-app`.
+
 Name more than one part to make them together. The files go to `.tmp/film/social`. `--to <folder>` gives them a different place.
 
 ## Change a clip

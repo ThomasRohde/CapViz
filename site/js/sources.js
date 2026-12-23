@@ -76,10 +76,17 @@ export function sources() {
     $('#codeTabs').append(b)
     return b
   })
-  $('#copy').addEventListener('click', async (e) => {
-    await navigator.clipboard.writeText(code.textContent)
-    e.target.textContent = 'Copied'
-    setTimeout(() => (e.target.textContent = 'Copy'), 1500)
+  const copy = $('#copy')
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(code.textContent)
+      copy.textContent = 'Copied'
+    } catch {
+      // The browser refused. The reader can still copy the selected text.
+      getSelection().selectAllChildren(code)
+      copy.textContent = 'Selected. Copy it now'
+    }
+    setTimeout(() => (copy.textContent = 'Copy'), 3000)
   })
   new IntersectionObserver(
     (entries, self) => {
