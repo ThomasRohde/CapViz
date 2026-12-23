@@ -139,6 +139,7 @@ export const contact = defineView({
       )
     }
     // Names of the groups in two heights, so that they have more room.
+    const ends = [-Infinity, -Infinity]
     groups.forEach((q, i) => {
       if (q.implicit) return
       const [a, b] = range(q)
@@ -149,6 +150,8 @@ export const contact = defineView({
       if (!name) return
       const y = y0 - 15 - (up ? 16 : 0)
       const edge = Math.max(name.width / 2, Math.min(c.width - name.width / 2, x))
+      if (edge - name.width / 2 < ends[up] + 5) return
+      ends[up] = edge + name.width / 2
       c.add(
         up ? line(x, y + 3, x, y0 - 11, { stroke: c.tint(c.quiet, 0.4) }) : false,
         c.label(edge, y, name.lines[0], name.size, { 'text-anchor': 'middle' }),

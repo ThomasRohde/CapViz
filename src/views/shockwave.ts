@@ -27,6 +27,8 @@ const reachOf = (data: Data) => {
 const longTime = (h: number) =>
   h && h % 168 === 0 ? count(h / 168, 'week') : h && h % 24 === 0 ? count(h / 24, 'day') : count(h, 'hour')
 
+const feel = (n: number) => (n === 1 ? 'capability feels' : 'capabilities feel')
+
 export const shockwave = defineView({
   id: 'shockwave',
   title: 'Shock wave',
@@ -265,7 +267,7 @@ export const shockwave = defineView({
         c.lines(
           0,
           top + 22,
-          c.text.wrap('capabilities feel it in ' + (timed ? longTime(now) : count(now, 'step')), 15, w),
+          c.text.wrap(feel(total(now)) + ' it in ' + (timed ? longTime(now) : count(now, 'step')), 15, w),
           15,
           19,
         ),
@@ -286,7 +288,9 @@ export const shockwave = defineView({
         start.short +
         ' stops, ' +
         total(stops[0][0]) +
-        ' capabilities feel it in ' +
+        ' ' +
+        feel(total(stops[0][0])) +
+        ' it in ' +
         stops[0][1] +
         ' and ' +
         total(stops[2][0]) +

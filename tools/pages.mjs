@@ -42,6 +42,7 @@ include('research/results', /\.json$/)
 // The demo app, and beside it the library as browser modules, the sample models and the fonts.
 include('app', /\.(html|css|svg)$/, 'atlas')
 include('dist/atlas', /\.js$/, 'atlas')
-include('dist', /^(capviz|index|core|algorithms|render|model|scene|views|dom)\b.*\.js$/, 'lib')
+include('dist', /^(capviz|index|core|algorithms|evaluation|render|model|scene|views|dom)\b.*\.js$/, 'lib')
+include('schema', /\.json$/)
 include('models', /\.(json|tsv)$/)
 include('fonts', /\.(woff2|css)$|^LICENSE$/)

@@ -93,7 +93,8 @@ export const mobile = defineView({
       even = fair({ leaves } as Node)
     const share = domains.map((d) => ({ d, load: load(d) / all, fair: fair(d) / even }))
     const of = domains.map((d) => groups.filter((q) => q.domain === d))
-    const lanes = c.width / domains.length < 105 ? 2 : 1
+    const wide = c.width / domains.length
+    const lanes = wide < 105 || (wide < 135 && c.height > 700) ? 2 : 1
     const rows = rowsOf(
       domains.map(() => 1),
       lanes,
@@ -108,8 +109,9 @@ export const mobile = defineView({
     const taken: Box[] = []
     rows.forEach((row, lane) => {
       const y0 = lane * high
-      const cell = c.width / row.length
-      const X = row.map((_, i) => (i + 0.5) * cell)
+      const edge = 26
+      const cell = (c.width - 2 * edge) / row.length
+      const X = row.map((_, i) => edge + (i + 0.5) * cell)
       const k = Math.min(1.25, cell / 164, high / 720)
       const main = balance(
         X,
@@ -126,7 +128,8 @@ export const mobile = defineView({
         circle(main.hang, by, 5, { fill: c.ink }),
       )
       const most = Math.max(...groups.map((q) => load(q)))
-      const unit = Math.min((cell * 0.46) ** 2 / 0.62, high * high * 0.05) / most
+      const crowd = Math.max(...of.map((q) => q.length)) > 4 ? 0.6 : 1
+      const unit = (Math.min((cell * 0.46) ** 2 / 0.62, high * high * 0.05) / most) * crowd
       row.forEach((di, i) => {
         const d = domains[di],
           hue = c.color(d)
@@ -152,26 +155,26 @@ export const mobile = defineView({
           lines: 2,
         })
         const small = Math.max(10, 13 * Math.min(1, k))
-        const box = { x: bx, y: byy + 8, width: cell * 0.64, height: name.height + small * 2.6 }
+        const shares = [
+          Math.round(share[di].load * 100) + '% of ' + lower(size.label),
+          Math.round(share[di].fair * 100) + '% of importance',
+        ]
+        const long = Math.max(name.width, ...shares.map((t) => c.text.width(t, small)))
+        const left = Math.min(bx + 9, c.width - long - 2)
+        const box = { x: left, y: byy + 8, width: long, height: name.height + small * 2.6 }
         labels.push(
           c.cap(
             d,
             box,
             { 'data-group': 1 },
-            c.lines(bx + 9, byy + 12 + name.size, name.lines, name.size, name.leading, {
+            c.lines(left, byy + 12 + name.size, name.lines, name.size, name.leading, {
               'font-weight': 700,
+              ...halo(c.ground),
             }),
-            c.lines(
-              bx + 9,
-              byy + 14 + name.height + small,
-              [
-                Math.round(share[di].load * 100) + '% of ' + lower(size.label),
-                Math.round(share[di].fair * 100) + '% of importance',
-              ],
-              small,
-              small * 1.18,
-              { fill: c.quiet },
-            ),
+            c.lines(left, byy + 14 + name.height + small, shares, small, small * 1.18, {
+              fill: c.quiet,
+              ...halo(c.ground),
+            }),
           ),
         )
         // Strings have different lengths, so that wide shapes do not touch.
