@@ -138,6 +138,13 @@
         params: sea.params,
         width: 700,
       },
+      loom: {
+        view: 'loom',
+        ask: 'Where do our\nplans collide?',
+        // The first finding of the library, without its list of names.
+        say: (scene) => scene.findings[0].text.split(':')[0] + '.',
+        width: 800,
+      },
       github: {
         view: 'territory',
         ask: 'One model.\n22 maps of\nyour business.',
@@ -149,7 +156,6 @@
     const card = cards[name]
     document.body.className = name
     $('h1').textContent = card.ask
-    $('#say').textContent = card.say
     if (name === 'github') {
       $('footer b').textContent = 'CapViz'
     }
@@ -157,6 +163,7 @@
     const host = $('#map')
     const height = Math.round((card.width * host.offsetHeight) / host.offsetWidth)
     const drawn = kit.make(host, card.view, card.params ?? {}, { width: card.width, height })
+    $('#say').textContent = typeof card.say === 'function' ? card.say(drawn.scene) : card.say
     document.body.style.background = drawn.ground
     document.body.style.color = drawn.ink
     await document.fonts.ready

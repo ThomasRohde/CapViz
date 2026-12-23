@@ -12,7 +12,7 @@ First run `npm run build:pages`. You also need `ffmpeg` and Chromium. If the scr
 | `node site/film/social.mjs square` | A clip of 1080 × 1350 for a feed |
 | `node site/film/social.mjs vertical` | The same clip in 1080 × 1920 |
 | `node site/film/social.mjs loop` | A loop of 6 seconds, as MP4 and GIF |
-| `node site/film/social.mjs cards` | Four pictures with one question each, and the picture for the repository |
+| `node site/film/social.mjs cards` | Five pictures with one question each, and the picture for the repository |
 
 Name more than one part to make them together. The files go to `.tmp/film/social`. `--to <folder>` gives them a different place.
 

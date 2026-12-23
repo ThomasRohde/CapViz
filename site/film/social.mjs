@@ -109,7 +109,7 @@ async function cards(b) {
     console.error(e.stack)
     process.exit(1)
   })
-  for (const name of ['territory', 'shockwave', 'fog', 'sealevel', 'github']) {
+  for (const name of ['territory', 'shockwave', 'fog', 'sealevel', 'loom', 'github']) {
     const github = name === 'github'
     await page.setViewportSize(github ? { width: 1280, height: 640 } : { width: 1200, height: 1500 })
     await page.goto(`${site.url}film/cards.html?card=${name}`)
