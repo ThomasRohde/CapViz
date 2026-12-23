@@ -583,9 +583,9 @@ function advise() {
   const lines = views.flatMap(({ id }) => {
     const needs = []
     const texts = missing(id)
-    if (texts.length) needs.push(`texts in site/content/views.mjs: ${texts.join(', ')}`)
+    if (texts.length) needs.push(`texts in site/content/views/: ${texts.join(', ')}`)
     if (!sampleOf(id)) needs.push('data in one of the models/*.json, for the live view')
-    if (!smallest(id)) needs.push('`columns` or `model` in site/content/views.mjs, for the sheet to copy')
+    if (!smallest(id)) needs.push('`columns` or `model` in site/content/views/, for the sheet to copy')
     const pictures = [`${id}.jpg`, `${id}-small.webp`].filter((f) => !existsSync('site/og/views/' + f))
     if (pictures.length)
       needs.push(`${pictures.join(' and ')} in site/og/views/: node tools/site/cards.mjs ${id}`)

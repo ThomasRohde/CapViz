@@ -1,4 +1,4 @@
-// The texts of one page below /views/. A person writes them in site/content/views.mjs. A new view has
+// The texts of one page below /views/. A person writes them in site/content/views/. A new view has
 // no texts there, and it still gets a correct page: from its own question, guide and channels.
 import { families, viewOf, views } from '../../dist/capviz.js'
 import { pages } from '../../site/content/views.mjs'
