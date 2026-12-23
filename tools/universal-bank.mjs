@@ -23,7 +23,7 @@ const kinds = [
 ]
 
 const bank = `
-# Customer and Market | Customer | 1.1 | 3.1
+# Customer and market | Customer | 1.1 | 3.1
 Market insight | market | Market research; Competitor intelligence; Customer research; Economic insight; Trend scouting
 Customer strategy | market | Segment strategy; Value proposition; Loyalty strategy; Customer experience strategy; Inclusion strategy
 Brand | market | Brand strategy; Brand portfolio; Sponsorship; Brand protection; Visual identity
@@ -32,7 +32,7 @@ Communication | market | Media relations; Investor communication; Internal commu
 Customer data | data | Customer profile; Customer consent; Contact history; Household view; Customer value
 Customer analytics | market | Behaviour analytics; Churn analytics; Next best action; Experience measurement
 
-# Product Management | Product | 0.8 | 2.9
+# Product management | Product | 0.8 | 2.9
 Product strategy | product | Product portfolio; Product roadmap; Product profitability; Product governance
 Accounts and cards products | product | Current accounts; Savings accounts; Debit cards; Credit cards; Prepaid cards; Packaged accounts
 Lending products | product | Home loans; Personal loans; Car finance; Business loans; Syndicated loans; Green loans
@@ -41,7 +41,7 @@ Insurance products | product | Life insurance; Home insurance; Payment protectio
 Business products | product | Cash pooling; Trade finance; Factoring; Leasing; Merchant services
 Product information | data | Product catalogue; Terms and conditions; Product documents; Fee schedules
 
-# Sales and Advice | Sales | 1.2 | 3.0
+# Sales and advice | Sales | 1.2 | 3.0
 Lead management | service | Lead capture; Lead scoring; Lead routing; Lead follow-up
 Retail advice | service | First home advice; Everyday banking advice; Savings advice; Retirement advice; Insurance advice
 Business advice | service | Start-up advice; Growth finance advice; Working capital advice; Succession advice
@@ -51,7 +51,7 @@ Offer management | service | Quotation; Price negotiation; Offer approval; Contr
 Sales steering | market | Sales targets; Sales pipeline; Sales incentives; Sales coaching
 Partner sales | service | Broker network; Dealer finance; Partner onboarding; Embedded finance
 
-# Customer Service | Service | 1.3 | 2.8
+# Customer service | Service | 1.3 | 2.8
 Onboarding | service | Identity verification; Know your customer; Account opening; Welcome programme; Digital access
 Self-service | service | Mobile bank; Online bank; Business portal; Virtual assistant; Self-service machines
 Contact centre | service | Telephone service; Chat service; Secure mail; Video meetings; Call routing
@@ -69,7 +69,7 @@ Cash management | process | Cash logistics; Cash forecasting; Machine network; C
 Payment schemes | process | Scheme membership; Scheme compliance; Scheme settlement; Scheme changes
 Liquidity services | process | Notional pooling; Zero balancing; Virtual accounts; Intraday liquidity
 
-# Lending Operations | Lending | 1.9 | 2.7
+# Lending operations | Lending | 1.9 | 2.7
 Credit application | process | Application capture; Document collection; Income verification; Affordability check
 Credit decision | risk | Credit scoring; Manual underwriting; Credit committee; Decision explanation
 Collateral | process | Property valuation; Collateral registration; Collateral monitoring; Collateral release
@@ -78,7 +78,7 @@ Loan servicing | process | Instalment collection; Interest changes; Prepayment; 
 Collections | process | Early arrears; Late arrears; Payment plans; Debt sale; Legal recovery
 Lease operations | process | Asset registration; Lease billing; End of lease; Residual value
 
-# Markets and Investments | Markets | 1.6 | 3.2
+# Markets and investments | Markets | 1.6 | 3.2
 Trading | process | Currency trading; Bond trading; Equity trading; Derivatives trading; Repo trading
 Trade processing | process | Trade capture; Trade confirmation; Trade settlement; Margin calls; Collateral transfer
 Custody | process | Safekeeping; Corporate actions; Income collection; Proxy voting; Tax reclaims
@@ -87,7 +87,7 @@ Asset management | market | Investment strategy; Portfolio construction; Order e
 Capital markets | service | Debt issuance; Equity issuance; Loan syndication; Securitisation; Mergers and acquisitions
 Market data | data | Price feeds; Reference data; Benchmark rates; Security master
 
-# Risk Management | Risk | 1.4 | 3.3
+# Risk management | Risk | 1.4 | 3.3
 Risk strategy | risk | Risk appetite; Risk culture; Risk policy; Risk taxonomy
 Credit risk | risk | Credit portfolio; Counterparty credit; Concentration; Country exposure; Loan impairment
 Market risk | risk | Interest rate risk; Currency risk; Credit spread risk; Trading limits
@@ -97,7 +97,7 @@ Model risk | risk | Model inventory; Model validation; Model performance; Algori
 Resilience | risk | Business continuity; Crisis management; Impact tolerance; Recovery planning
 Climate risk | risk | Physical risk; Transition risk; Financed emissions
 
-# Compliance and Financial Crime | Compliance | 1.5 | 2.6
+# Compliance and financial crime | Compliance | 1.5 | 2.6
 Regulatory change | risk | Regulation watch; Impact assessment; Rule implementation; Regulator dialogue
 Money laundering prevention | risk | Transaction screening; Suspicious activity; Customer risk rating; Enhanced due diligence; Case investigation
 Sanctions | risk | Sanctions lists; Name screening; Payment screening; Licence handling
@@ -106,7 +106,7 @@ Conduct | risk | Product suitability; Market abuse; Conflicts of interest; Gifts
 Privacy | risk | Privacy impact; Data subject requests; Privacy breaches; Data transfer
 Compliance assurance | risk | Compliance testing; Compliance advice; Compliance training; Whistleblowing
 
-# Finance and Treasury | Finance | 1.2 | 3.4
+# Finance and treasury | Finance | 1.2 | 3.4
 Accounting | finance | General ledger; Accounts payable; Accounts receivable; Fixed assets; Intercompany accounts
 Financial close | finance | Period close; Consolidation; Account reconciliation; Audit support
 Financial reporting | finance | Group accounts; Statutory accounts; Investor reports; Sustainability report
@@ -115,7 +115,7 @@ Performance management | finance | Budget; Forecast; Cost allocation; Business c
 Treasury | finance | Funding; Capital planning; Asset and liability management; Hedging; Internal pricing
 Tax | finance | Corporate tax; Value added tax; Customer tax reports; Transfer pricing
 
-# Technology and Data | Technology | 3.1 | 2.7
+# Technology and data | Technology | 3.1 | 2.7
 Enterprise architecture | technology | Business architecture; Application architecture; Technology standards; Architecture governance
 Software delivery | technology | Requirements; Software development; Test automation; Release management; Developer platform
 Platform operations | technology | Cloud platform; Mainframe platform; Database platform; Integration platform; End-user devices; Network
@@ -126,7 +126,7 @@ Data platform | technology | Data warehouse; Data streaming; Reporting tools; Da
 Artificial intelligence | technology | Machine learning; Language models; Model operations; Responsible intelligence
 Technology governance | technology | Technology portfolio; Vendor licences; Technology risk; Technology finance
 
-# Corporate Services | Corporate | 0.9 | 2.9
+# Corporate services | Corporate | 0.9 | 2.9
 Strategy and transformation | people | Corporate strategy; Programme portfolio; Change adoption; Innovation; Process improvement
 Workforce | people | Workforce planning; Recruitment; Onboarding of employees; Mobility; Exit
 Development | people | Learning; Leadership; Talent review; Performance dialogue; Skills

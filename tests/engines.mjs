@@ -82,7 +82,7 @@ async function check(name, base) {
     await b.move(x, y)
     assert.match(
       await b.wait(() => document.querySelector('.cv-tip.cv-show')?.textContent),
-      /Pricing Management/,
+      /Pricing management/,
     )
     await b.click(x, y)
     await picked('pricing')
@@ -117,11 +117,26 @@ async function check(name, base) {
     assert.notEqual(menu[1], menu[2])
 
     // A PNG file with the fonts inside it.
+    // Each step is one call, so that a browser that stops says where.
+    await b.run(() => {
+      const script = document.createElement('script')
+      script.type = 'module'
+      script.textContent = "import * as capviz from '/lib/capviz.js'; window.capviz = capviz"
+      document.head.append(script)
+    })
+    await b.wait(() => !!window.capviz)
+    const css = await b.run(
+      async () => (window.css = await window.capviz.embedFonts('/fonts/fonts.css')).length,
+    )
+    assert.ok(css > 50000, name + ' has no font files in the style sheet')
+    const file = await b.run(async () => {
+      window.png = await window.capviz.toPng(window.atlasApp.view().scene, { css: window.css, scale: 1 })
+      return window.png.size
+    })
+    assert.ok(file > 10000, name + ' has a PNG file of ' + file + ' bytes')
     const png = await b.run(async () => {
-      const { embedFonts, toPng } = await import('/lib/capviz.js')
-      const css = await embedFonts('/fonts/fonts.css')
       const { scene } = window.atlasApp.view()
-      const image = await createImageBitmap(await toPng(scene, { css, scale: 1 }))
+      const image = await createImageBitmap(window.png)
       const canvas = document.createElement('canvas')
       canvas.width = image.width
       canvas.height = image.height

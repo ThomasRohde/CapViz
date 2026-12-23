@@ -75,7 +75,7 @@ test('the host sets the smallest name, short names, or no names', () => {
     assert.ok(!none.some((t) => t.text === 'Payment processing'), view)
   }
   const short = texts(draw(bank, 'map', { names: 'short' })).map((t) => t.text)
-  assert.ok(short.includes('Next best action') && !short.includes('Customer and Market'))
+  assert.ok(short.includes('Next best action') && !short.includes('Customer and market'))
   const plain = texts(draw(bank, 'map', size)).filter((t) => t.leaf && /[a-z]/.test(t.text))
   assert.ok(plain.filter((t) => t.size > 7.4).length > plain.length * 0.9, 'names on a small map')
 })

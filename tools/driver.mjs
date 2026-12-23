@@ -76,7 +76,8 @@ export async function engine(name) {
       body: body && JSON.stringify(body),
     })
     const { value } = await r.json()
-    if (value?.error) throw new Error(name + ', ' + path.split('/').pop() + ': ' + value.message)
+    if (value?.error)
+      throw new Error([name, path.split('/').pop(), value.error, value.message].filter(Boolean).join(', '))
     return value
   }
   let session
