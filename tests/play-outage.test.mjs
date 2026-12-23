@@ -176,3 +176,22 @@ test('all failures of the bank: three procedures cut the loss from 504 to 328 ho
     [118, 52, 6, 5, 4],
   )
 })
+
+test('a search with a time limit ends in time, with a good order', async () => {
+  const big = table(
+    Array.from(
+      { length: 240 },
+      (_, i) =>
+        `D${i % 8}\tC${i}\t${1 + (i % 9) / 2}\t${i % 40 === 39 ? 'P' + i : ''}\t` +
+        [1, 7, 31]
+          .filter((k) => i >= k)
+          .map((k) => `C${i - k} (${1 + ((i * k) % 5)} h)`)
+          .join('; '),
+    ),
+  )
+  const w = rules.createWorld(big, { repair: 30, length: 72 }),
+    started = performance.now(),
+    order = await rules.betterOrder(w, 0, { wait: rules.within(300) })
+  assert.ok(performance.now() - started < 1500, `${performance.now() - started} ms`)
+  assert.ok(rules.lossOf(w, 0, order).hours < rules.lossOf(w, 0, [0]).hours)
+})
