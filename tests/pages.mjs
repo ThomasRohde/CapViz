@@ -156,24 +156,24 @@ async function tools(base) {
 
   // The wall, and the data that each view needs
   await look(page, '#views')
-  assert.equal(await page.locator('.tile[data-view]').count(), 22)
-  assert.match(await page.locator('#openCount').textContent(), /^All 22 /)
+  assert.equal(await page.locator('.tile[data-view]').count(), 23)
+  assert.match(await page.locator('#openCount').textContent(), /^All 23 /)
   for (const box of await page.locator('#have input:not(:disabled)').all()) await box.uncheck()
   const names = Number((await page.locator('#openCount').textContent()).split(' ')[0])
-  assert.ok(names > 0 && names < 22, names + ' views need only names')
+  assert.ok(names > 0 && names < 23, names + ' views need only names')
   assert.equal(await page.locator('.tile[data-view]:not(.shut)').count(), names)
   for (const box of await page.locator('#have input:not(:disabled)').all()) await box.check()
 
   // The viewer shows each view, and the keyboard moves between them.
   await page.locator('.tile[data-view]').first().click()
   const titles = new Set()
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < 23; i++) {
     await page.waitForSelector('#viewerSheet svg [data-cap]')
     titles.add(await page.locator('#viewerName').textContent())
     assert.match(await page.locator('#viewerOpen').getAttribute('href'), /^atlas\/\?view=/)
     await page.locator('#viewerNext').click()
   }
-  assert.equal(titles.size, 22)
+  assert.equal(titles.size, 23)
   await page.keyboard.press('Escape')
   assert.ok(await page.locator('#viewer').isHidden())
 

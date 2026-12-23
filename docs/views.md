@@ -1,4 +1,4 @@
-# The 22 views
+# The 23 views
 
 Each view answers one question. A view gets its data through channels. CapViz connects a channel to the attribute, the set or the list that fits. To make a different choice, use `encode`, for example `{ encode: { size: "people" } }`.
 
@@ -211,6 +211,28 @@ Id: `shockwave`
 
 - Parameter `capability`: Capability that stops.
 - Parameter `hours`: Time after the failure, from 0 to 168 hours.
+
+### Outage
+
+**What happens, hour by hour, when this stops?** Time goes from left to right. A bar is the time that a capability is down. The line before a bar is its buffer. It starts at the supplier that stopped it. The strong colour begins where the tolerance ends. An empty bar is a restart. Select a name to make it stop, or play the hours.
+
+![Outage](images/outage.webp)
+
+Id: `outage`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `links` | Links with a delay | `links` | yes |
+| `limit` | Impact tolerance | a value for each capability with the role `tolerance` | no |
+| `restart` | Restart time | a value for each capability with the role `restart` | no |
+| `weight` | Importance | a value for each capability with the role `importance` | no |
+| `systems` | Systems | a set with the role `systems`, `suppliers` | no |
+
+- Parameter `system`: What stops.
+- Parameter `capability`: Capability that stops.
+- Parameter `hours`: Time until the repair, from 1 to 48 hours.
+- Parameter `help`: Help for a loop.
+- Parameter `now`: Hour that you look at, from 0 to 36 hours.
 
 ### Bedrock
 

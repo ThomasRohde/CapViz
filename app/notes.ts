@@ -186,12 +186,8 @@ export class Notes {
           act.ready('compass') &&
           el('button', { type: 'button', onclick: () => act.go('compass', node.id) }, 'See its neighbours'),
         leaf &&
-          act.ready('shockwave') &&
-          el(
-            'button',
-            { type: 'button', onclick: () => act.go('shockwave', node.id) },
-            'What if it stops?',
-          ),
+          act.ready('outage') &&
+          el('button', { type: 'button', onclick: () => act.go('outage', node.id) }, 'What if it stops?'),
       ),
       el('dl', { class: 'facts' }, ...rows, ...sets),
       links('Needs', near('to', 'from')),

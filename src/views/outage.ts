@@ -331,7 +331,7 @@ export const outage = defineView({
       H = c.height
     const top = 34
     const axisH = 24
-    const least = 17
+    const least = 15.5
     const lowHead = 74
     const note = all.length * least > H - top - lowHead - axisH - 4 || outside > 0
     const noteH = note ? 22 : 0
@@ -562,7 +562,7 @@ export const outage = defineView({
         live && !r.outages.some((q) => q.stops.some((v) => v.from <= now && now < (v.to ?? Infinity)))
       const weight = r.source ? 700 : 500
       const marks: Mark[] = [
-        rect(0, y - pitch / 2, W, pitch, { fill: c.ground, 'fill-opacity': 0 }),
+        rect(-7, y - pitch / 2, W + 14, pitch, { fill: c.ground, 'fill-opacity': 0 }),
         rect(0, y - barH / 2, 4, barH, { rx: 2, fill: c.color(r.node) }),
         c.label(12, y + size * 0.35, c.title(r.node, size, nameW - 14, weight), size, {
           'font-weight': weight,
@@ -652,7 +652,7 @@ export const outage = defineView({
             node,
             { x: xa, y: y - 6, width: Math.max(8, xb - xa), height: 12 },
             {},
-            rect(0, y - 12, W, 24, { fill: c.ground, 'fill-opacity': 0 }),
+            rect(-7, y - 12, W + 14, 24, { fill: c.ground, 'fill-opacity': 0 }),
             rect(0, y - 6, 4, 12, { rx: 2, fill: c.color(node) }),
             c.label(12, y + 4.4, c.title(node, 12.5, nameW - 14), 12.5, { fill: c.quiet }),
             line(xa, y, xb, y, { stroke: wire, 'stroke-width': 1.4 }),

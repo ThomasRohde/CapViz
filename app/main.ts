@@ -374,6 +374,7 @@ get('compare').addEventListener('click', () => {
     territory: 'iris',
     iris: 'relief',
     shockwave: 'transit',
+    outage: 'shockwave',
     compass: 'map',
   }
   const wish = pairs[state.view] ?? 'map'

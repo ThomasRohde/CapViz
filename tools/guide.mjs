@@ -24,7 +24,7 @@ const channel = (c) => {
 export function guide() {
   const atlas = createAtlas(JSON.parse(readFileSync('models/retail-bank.json', 'utf8')))
   const out = [
-    '# The 22 views',
+    '# The ' + views.length + ' views',
     '',
     'Each view answers one question. A view gets its data through channels. CapViz connects a channel to the attribute, the set or the list that fits. To make a different choice, use `encode`, for example `{ encode: { size: "people" } }`.',
     '',
