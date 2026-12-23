@@ -2,7 +2,7 @@ import { severity } from '../model/roles.js'
 import type { Item, Node } from '../model/types.js'
 import { g, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
-import { random } from '../scene/geometry.js'
+import { random, range } from '../scene/geometry.js'
 import type { Point } from '../scene/geometry.js'
 import { count, defineView, list } from './view.js'
 
@@ -10,8 +10,46 @@ interface Strip {
   item?: Item
   from: number
   to: number
-  track: number
-  tracks: number
+  /** For each column, the top and the bottom of the system as parts of the layer. */
+  parts: Part[]
+}
+type Part = readonly [number, number]
+
+interface Place {
+  from: number
+  to: number
+  hi: number
+  lo: number
+}
+
+/** The columns with the most room for a name, and the height that they have in common. */
+function widest(parts: readonly Part[], first: number, last: number): Place {
+  let best: Place = { from: first, to: first + 1, hi: parts[first][0], lo: parts[first][1] }
+  let most = 0
+  for (let from = first; from < last; from++) {
+    let hi = 0,
+      lo = 1
+    for (let to = from + 1; to <= last; to++) {
+      hi = Math.max(hi, parts[to - 1][0])
+      lo = Math.min(lo, parts[to - 1][1])
+      const room = Math.max(0, lo - hi) * (to - from)
+      if (room > most + 1e-9) {
+        most = room
+        best = { from, to, hi, lo }
+      }
+    }
+  }
+  return best
+}
+
+/** Where the name of a system stands. After a large step, the name stands there again. */
+function places(parts: readonly Part[], column: number): Place[] {
+  const visit = (first: number, last: number, always: boolean): Place[] => {
+    if (first >= last || (!always && (last - first) * column < 80)) return []
+    const best = widest(parts, first, last)
+    return [best, ...visit(first, best.from, false), ...visit(best.to, last, false)]
+  }
+  return visit(0, parts.length, true)
 }
 
 export const bedrock = defineView({
@@ -65,13 +103,26 @@ export const bedrock = defineView({
         busy.push(now)
       })
       const tracks = Math.max(1, ...busy.map((b) => b.length))
+      // The systems below one group share the height, so a layer has no holes. A system with a different
+      // number of neighbours below the next group gets a step there, as rock has at a fault.
+      const share = (i: number, item: Item | undefined): Part => {
+        const here = busy[i].filter((x) => x)
+        const k = here.indexOf(item)
+        return item ? [k / here.length, (k + 1) / here.length] : [0, 1]
+      }
       for (let t = 0; t < tracks; t++) {
         let i = 0
         while (i < columns.length) {
           const item = busy[i][t]
+          const same = (j: number) => busy[j][t] === item && (!!item || !busy[j].some((x) => x))
+          if (!same(i)) {
+            i++
+            continue
+          }
           let j = i + 1
-          while (j < columns.length && busy[j][t] === item) j++
-          if (item || t === 0) out.push({ item, from: i, to: j, track: t, tracks })
+          while (j < columns.length && same(j)) j++
+          if (item || t === 0)
+            out.push({ item, from: i, to: j, parts: range(j - i).map((q) => share(i + q, item)) })
           i = j
         }
       }
@@ -93,17 +144,17 @@ export const bedrock = defineView({
           ? 5 * Math.sin(x / 140)
           : ((9 + (k % 3) * 2) * Math.sin(x / 170 + k * 1.1) + 4.5 * Math.sin(x / 61 + k * 2)) * thin)
     const edge = (k: number, part: number, x: number) => wave(k, x) + (wave(k + 1, x) - wave(k, x)) * part
-    const band = (k: number, s: Strip, gap = 1.6) => {
-      const a = X(s.from) + gap,
-        b = X(s.to) - gap
+    const band = (k: number, s: Strip) => {
       const up: Point[] = [],
         down: Point[] = []
-      const steps = Math.max(1, Math.round((b - a) / 9))
-      for (let i = 0; i <= steps; i++) {
-        const x = a + ((b - a) * i) / steps
-        up.push([x, edge(k, s.track / s.tracks, x) + gap])
-        down.push([x, edge(k, (s.track + 1) / s.tracks, x) - gap])
-      }
+      const steps = Math.max(1, Math.round(w / 9))
+      s.parts.forEach(([hi, lo], q) => {
+        for (let i = 0; i <= steps; i++) {
+          const x = X(s.from + q) + (w * i) / steps
+          up.push([x, edge(k, hi, x)])
+          down.push([x, edge(k, lo, x)])
+        }
+      })
       return 'M' + [...up, ...down.reverse()].map((p) => n(p[0]) + ' ' + n(p[1])).join('L') + 'Z'
     }
     const night = c.theme.dark
@@ -176,13 +227,16 @@ export const bedrock = defineView({
         const { item } = s
         const bad = item ? severity(item.state) : 3
         const fill = bad === 0 ? tone(k) : bad === 1 ? old : bad === 2 ? end : none
-        const marks: Mark[] = [path(band(k, s), { fill, 'data-mark': 1 })]
+        const joint = { stroke: c.ground, 'stroke-width': 3.2, 'stroke-linejoin': 'round' }
+        const marks: Mark[] = [path(band(k, s), { fill, ...joint, 'data-mark': 1 })]
         const next = random((item?.id ?? layer) + s.from)
         const a = X(s.from),
           b = X(s.to),
           wide = b - a
-        const hi = (x: number) => edge(k, s.track / s.tracks, x),
-          lo = (x: number) => edge(k, (s.track + 1) / s.tracks, x)
+        const part = (x: number) =>
+          s.parts[Math.max(0, Math.min(s.parts.length - 1, Math.floor((x - a) / w)))]
+        const hi = (x: number) => edge(k, part(x)[0], x),
+          lo = (x: number) => edge(k, part(x)[1], x)
         if (bad === 2) {
           const cracks = Math.max(2, Math.round(wide / 28))
           for (let z = 0; z < cracks; z++) {
@@ -228,10 +282,14 @@ export const bedrock = defineView({
               ),
             )
           }
-        if (item || wide > 70) {
-          const cx = (a + b) / 2,
-            cy = (hi(cx) + lo(cx)) / 2,
-            tall = lo(cx) - hi(cx) - 8
+        for (const best of item || wide > 70 ? places(s.parts, w) : []) {
+          const from = a + best.from * w,
+            wide = (best.to - best.from) * w
+          const cx = from + wide / 2,
+            above = edge(k, best.hi, cx),
+            below = edge(k, best.lo, cx),
+            cy = (above + below) / 2,
+            tall = below - above - 8
           const text = item?.name ?? 'Not known'
           const upright = wide < 74 && tall > wide
           const name = c.text.place(text, {

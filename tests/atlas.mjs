@@ -66,10 +66,13 @@ try {
 
   // An address with a parameter and a selection.
   await page.goto(
-    base + 'atlas/?view=shockwave&source=payment-processing&hours=4&select=liquidity&theme=dark',
+    base + 'atlas/?view=shockwave&capability=payment-processing&hours=4&select=liquidity&theme=dark',
   )
   await view('shockwave')
-  assert.equal(await page.evaluate(() => window.atlasApp.view().scene.values.hours), 4)
+  assert.deepEqual(await page.evaluate(() => window.atlasApp.view().scene.values), {
+    capability: 'payment-processing',
+    hours: 4,
+  })
   assert.match(await text('#notes h2.name'), /Liquidity/)
   assert.equal(await page.getAttribute('#theme', 'aria-pressed'), 'true')
 
@@ -127,7 +130,7 @@ try {
   assert.equal(JSON.parse(await download('model')).roots.length, 8)
 
   // The code that the app shows is real: run it.
-  await page.goto(base + 'atlas/?view=fog&months=6&theme=dark')
+  await page.goto(base + 'atlas/?view=fog&months=6&nothing=1&theme=dark')
   await view('fog')
   await page.click('#code-open')
   await page.click('#code >> text=In Node')
@@ -139,7 +142,7 @@ try {
       .replace(/'[^']*\.json'/, "'../../models/retail-bank.json'"),
   )
   const said = execFileSync(process.execPath, ['view.mjs'], { cwd: folder, encoding: 'utf8' })
-  assert.ok(said.length > 40)
+  assert.ok(said.length > 40 && !code.includes('nothing') && code.includes('months: 6'))
   assert.match(readFileSync(folder + 'fog.svg', 'utf8'), /#[0-9A-F]{6}/i)
 
   // A sheet of the user.
