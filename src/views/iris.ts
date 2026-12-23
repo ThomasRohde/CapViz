@@ -1,6 +1,6 @@
 import { circle, line, path } from '../scene/node.js'
 import { mean, polar, ring } from '../scene/geometry.js'
-import { from, halo, known, lower, panel, ticks } from './parts.js'
+import { halo, known, lower, panel, ticks } from './parts.js'
 import { decimal, defineView, list } from './view.js'
 
 export const iris = defineView({
@@ -55,8 +55,12 @@ export const iris = defineView({
     }
     const named = size >= 8
     if (!named) R = Math.min(cy, c.width / 2) - 40
-    const side = c.width - 2 * cy > 460
-    const cx = c.width / 2
+    // The list of gaps stands at the right. The circle moves to the left when the names need the room.
+    const reach =
+      R + 20 + (named ? Math.min(long, 13) * size : Math.max(...domains.map((d) => c.text.width(d.short, 14, 700))))
+    const listW = 225
+    const side = c.width >= 2 * reach + listW + 16
+    const cx = side ? Math.min(c.width / 2, c.width - listW - 16 - reach) : c.width / 2
     const inner = R * 0.32
     const low = Math.min(now.low, target.low),
       high = Math.max(now.high, target.high)
@@ -175,19 +179,18 @@ export const iris = defineView({
         ),
     )
     if (side && gaps.length) {
-      const w = Math.min(230, c.width / 2 - cy - 10)
       const shown = gaps.filter((q) => q.gap > 0).slice(0, 6)
-      if (w > 150 && shown.length)
+      if (shown.length)
         c.add(
           panel(
             c,
-            c.width - w,
+            c.width - listW,
             c.height - 40 - shown.length * 29,
-            w,
+            listW,
             weight ? 'Largest gaps by importance' : 'Largest gaps',
             shown.map((q) => ({
               name: q.l.short,
-              value: from({ ...now, unit: '', text: decimal } as never, q.a, q.b),
+              value: decimal(q.a) + ' to ' + decimal(q.b),
               node: q.l,
             })),
           ),

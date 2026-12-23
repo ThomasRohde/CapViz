@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CapViz Atlas</title>
+    <meta
+      name="description"
+      content="One capability model, shown in 22 ways. Try it with a sample, or paste your own sheet."
+    />
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="../fonts/fonts.css" />
+    <link rel="stylesheet" href="app.css" />
+    <script type="importmap">
+      { "imports": { "capviz": "../lib/capviz.js" } }
+    </script>
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#stage-a">Go to the view</a>
+    <nav class="rail" aria-label="Views">
+      <div class="rail-top">
+        <a class="brand" href="../"><img src="mark.svg" alt="" width="26" height="26" />CapViz</a>
+        <button type="button" id="wall-open">All views</button>
+      </div>
+      <div class="rail-list" id="rail"></div>
+    </nav>
+    <header class="bar">
+      <label class="pick" title="Model"
+        ><span class="hush">Model</span
+        ><select id="model"></select
+      ></label>
+      <button type="button" class="solid" id="own-open">Use your data</button>
+      <label class="pick" id="depth-box"
+        ><span class="hush">Depth</span
+        ><select id="depth">
+          <option value="">All levels</option>
+          <option value="2">Groups</option>
+          <option value="1">Domains</option>
+        </select></label
+      >
+      <button type="button" class="crumb" id="focus-off" hidden></button>
+      <span class="grow"></span>
+      <button type="button" id="find-open">Find <kbd>/</kbd></button>
+      <button type="button" id="tour-open">Tour</button>
+      <button type="button" id="table-open" aria-pressed="false">Table</button>
+      <button type="button" id="compare" aria-pressed="false">Compare</button>
+      <button type="button" id="theme" aria-pressed="false">Dark</button>
+      <button type="button" id="share-open" popovertarget="share">Export</button>
+      <button type="button" id="code-open">Code</button>
+    </header>
+    <main class="plate">
+      <div class="head">
+        <div class="ask">
+          <p class="title" id="title"></p>
+          <h1 id="question"></h1>
+        </div>
+        <div class="reads" id="reads"></div>
+      </div>
+      <div class="stages" id="stages">
+        <section class="stage" id="stage-a" aria-label="View"></section>
+        <section class="stage" id="stage-b" aria-label="Second view" hidden></section>
+      </div>
+      <section class="table" id="table" aria-label="Table" hidden></section>
+    </main>
+    <aside class="notes" id="notes" aria-label="Notes"></aside>
+    <section class="wall" id="wall" aria-label="All views" hidden></section>
+    <section class="tour" id="tour" aria-label="Tour" hidden></section>
+
+    <div id="share" popover class="menu">
+      <button type="button" data-file="svg">Picture as SVG</button>
+      <button type="button" data-file="png">Picture as PNG</button>
+      <button type="button" data-file="poster-svg">Poster as SVG</button>
+      <button type="button" data-file="poster-png">Poster as PNG</button>
+      <hr />
+      <button type="button" data-file="model">Model as JSON</button>
+      <button type="button" data-file="link">Copy the link</button>
+    </div>
+    <dialog id="find" class="find" aria-label="Find a capability"></dialog>
+    <dialog id="own" class="own" aria-labelledby="own-title"></dialog>
+    <dialog id="code" class="code" aria-labelledby="code-title"></dialog>
+    <div class="toast" id="toast" role="status"></div>
+  </body>
+</html>

@@ -1,6 +1,6 @@
 import { circle, h, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
-import { columns } from '../scene/geometry.js'
+import { clamp, columns } from '../scene/geometry.js'
 import type { Node } from '../model/types.js'
 import { border } from './parts.js'
 import { defineView, list } from './view.js'
@@ -101,9 +101,17 @@ export const wordmap = defineView({
         }
         return { d, words, height: y + 14 * k }
       })
+    // Large text must not make a long word smaller than its neighbours.
+    const longest = Math.max(
+      ...c.atlas.leaves.map((node) => {
+        const t = size?.part(node) ?? 0.45
+        const fs = 12.5 + t * 13
+        return c.text.width(node.short, fs, weights[Math.min(3, Math.floor(t * 4))]) + fs * 0.42
+      }),
+    )
     // The largest text that still fits the height.
     let lo = 0.4,
-      hi = 1.6
+      hi = clamp((w - 12) / longest, 1, 2.4)
     const fits = (k: number) => {
       const blocks = setWords(k)
       const cols = columns(

@@ -94,7 +94,7 @@ export const periodic = defineView({
         used += cols[i].length
       })
       const cell = Math.min(
-        104,
+        150,
         ...rows.map((r) => (W - gap * (r.length - 1)) / r.reduce((a, i) => a + cols[i].length, 0)),
       )
       const units = rows.reduce((a, r) => a + Math.max(...r.map(deep)), 0)
@@ -157,8 +157,8 @@ export const periodic = defineView({
                 ? c.shade(hue, c.theme.dark ? 0 : 0.42)
                 : c.tint(hue, 0.88)
             const ink = c.on(fill)
-            const big = Math.min(24, high * 0.38, cell * 0.3)
-            const nameSize = Math.min(12, high * 0.2)
+            const big = Math.min(36, high * 0.38, cell * 0.3)
+            const nameSize = Math.min(15, high * 0.2)
             const name = c.text.place(l.short, {
               width: cell - 11,
               height: high - big * 1.25 - 5,

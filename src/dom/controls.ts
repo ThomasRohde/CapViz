@@ -6,15 +6,55 @@ import { decimal } from '../views/view.js'
 export class Controls {
   readonly element = document.createElement('div')
   private key = ''
+  private frame = 0
   private update: ((values: Readonly<Record<string, string | number>>) => void)[] = []
 
   constructor(private readonly set: (key: string, value: string | number, live: boolean) => void) {
     this.element.className = 'cv-controls'
   }
 
+  /** Stop a parameter that plays. */
+  stop() {
+    cancelAnimationFrame(this.frame)
+    this.frame = 0
+    for (const b of this.element.querySelectorAll('.cv-play')) this.face(b as HTMLElement, false)
+  }
+
+  private face(button: HTMLElement, on: boolean) {
+    button.classList.toggle('cv-on', on)
+    button.setAttribute('aria-label', (on ? 'Stop' : 'Play') + ': ' + button.dataset.label)
+  }
+
+  /** Move a range from its value to its end. At the end, start again from the beginning. */
+  private play(input: HTMLInputElement, button: HTMLElement) {
+    if (this.frame) return this.stop()
+    const min = Number(input.min),
+      max = Number(input.max),
+      step = Number(input.step) || (max - min) / 100
+    const from = input.valueAsNumber >= max - step / 2 ? min : input.valueAsNumber
+    const time = 6000 * ((max - from) / (max - min || 1))
+    let start = 0,
+      last = NaN
+    this.face(button, true)
+    const tick = (now: number) => {
+      start ||= now
+      const t = Math.min(1, (now - start) / time)
+      const v = Math.min(max, min + Math.round((from + (max - from) * t - min) / step) * step)
+      if (v !== last) {
+        last = v
+        input.value = String(v)
+        input.dispatchEvent(new Event('input'))
+      }
+      if (t < 1 && input.isConnected) this.frame = requestAnimationFrame(tick)
+      else this.stop()
+    }
+    this.frame = requestAnimationFrame(tick)
+  }
+
   show(atlas: Atlas, params: readonly Param[], values: Readonly<Record<string, string | number>>) {
     const key = JSON.stringify(params.map((p) => ({ ...p, default: 0 })))
     if (key !== this.key) {
+      this.stop()
       this.key = key
       this.update = []
       this.element.replaceChildren(...params.map((p) => this.make(atlas, p)))
@@ -40,7 +80,17 @@ export class Controls {
         out.textContent = text(Number(v[p.key]))
       })
       label.append(input, out)
-      return label
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'cv-play'
+      button.dataset.label = p.label
+      this.face(button, false)
+      button.addEventListener('click', () => this.play(input, button))
+      input.addEventListener('pointerdown', () => this.stop())
+      const row = document.createElement('div')
+      row.className = 'cv-range'
+      row.append(button, label)
+      return row
     }
     const select = document.createElement('select')
     if (p.type === 'choice') select.append(...p.options.map((o) => new Option(o.label, o.value)))

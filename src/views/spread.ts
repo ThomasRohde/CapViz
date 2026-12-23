@@ -32,14 +32,14 @@ export const spread = defineView({
     const per = Math.ceil(groups.length / lanes)
     const laneW = (c.width - 40 * (lanes - 1)) / lanes
     const breaks = lanes === 1 ? domains.length - 1 : 0
-    const pitch = Math.min(46, (c.height - head - breaks * gapRow) / per)
-    const size = Math.min(16, Math.max(9, pitch * 0.56))
+    const pitch = Math.min(76, (c.height - head - breaks * gapRow) / per)
+    const size = Math.min(18, Math.max(9, pitch * 0.56))
     const nameW = Math.min(
       laneW * 0.24,
       30 + Math.max(...groups.map((q) => c.text.width(q.short, size, 700))),
     )
     const chip = size * 3.6
-    const r = Math.min(8, pitch * 0.27)
+    const r = Math.min(11, pitch * 0.27)
     const wide: { group: Node; range: number }[] = []
     const span = (m.high - m.low) * 0.36
     for (let lane = 0; lane < lanes; lane++) {

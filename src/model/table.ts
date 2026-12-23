@@ -1,5 +1,6 @@
+import { guessRole, setRoles } from './roles.js'
 import { ModelError } from './types.js'
-import type { CapabilityInput, ModelInput } from './types.js'
+import type { CapabilityInput, LinkInput, ModelInput, SetInput } from './types.js'
 
 export type Row = Record<string, unknown>
 
@@ -140,7 +141,7 @@ export function fromTable(rows: readonly Row[], options: TableOptions = {}): Mod
     roots.forEach(walk)
     if (count !== made.length)
       throw new ModelError('parent-loop', 'Some capabilities are their own ancestor')
-    return { name: options.name, roots }
+    return withLists({ name: options.name, roots })
   }
   const levels = cols.levels ?? []
   if (!levels.length) throw new ModelError('no-levels', 'The table has no column with capability names')
@@ -177,13 +178,96 @@ export function fromTable(rows: readonly Row[], options: TableOptions = {}): Mod
     n.children?.forEach((c) => finish(c, n.id))
   }
   roots.forEach((r) => finish(r, ''))
-  return { name: options.name, roots }
+  return withLists({ name: options.name, roots })
 }
 
 function clean(row: Row) {
   return Object.fromEntries(
     Object.entries(row).filter(([k, v]) => v !== undefined && !['id', 'name', 'children'].includes(k)),
   )
+}
+
+const needs = [
+  'needs',
+  'dependson',
+  'dependencies',
+  'dependency',
+  'requires',
+  'uses',
+  'suppliedby',
+  'inputfrom',
+]
+/** One entry of a cell, such as `Core banking` or `Payment initiation (4 h)`. */
+function entries(cell: unknown) {
+  return String(cell)
+    .split(/[;|\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) => {
+      const m = /^(.*?)\s*\((\d+(?:[.,]\d+)?)\s*([a-z]*)\)$/i.exec(s)
+      if (!m) return { name: s }
+      const unit = m[3].toLowerCase()
+      const hours = unit.startsWith('d')
+        ? 24
+        : unit.startsWith('w')
+          ? 168
+          : unit.startsWith('m')
+            ? 1 / 60
+            : 1
+      return { name: m[1], number: Number(m[2].replace(',', '.')), hours }
+    })
+}
+
+/**
+ * Change columns with lists into sets and links. A column such as `Owner`, `Systems` or `Journeys` holds
+ * names with a semicolon between them. A column such as `Needs` holds other capabilities. A number in
+ * brackets is the position in a journey, or the delay of a link.
+ */
+function withLists(model: ModelInput & { roots: CapabilityInput[] }): ModelInput {
+  const all: CapabilityInput[] = []
+  const walk = (n: CapabilityInput) => {
+    all.push(n)
+    n.children?.forEach(walk)
+  }
+  model.roots.forEach(walk)
+  const byName = new Map(all.flatMap((n) => [[plain(n.id), n.id] as const, [plain(n.name), n.id] as const]))
+  const sets: Record<string, SetInput> = {}
+  const links: LinkInput[] = []
+  for (const key of new Set(all.flatMap((n) => Object.keys(n)))) {
+    if (['id', 'name', 'short', 'description', 'children'].includes(key)) continue
+    const own = all.filter((n) => n[key] !== undefined)
+    if (own.some((n) => typeof n[key] !== 'string')) continue
+    if (needs.includes(plain(key))) {
+      for (const n of own)
+        for (const e of entries(n[key])) {
+          const from = byName.get(plain(e.name)) ?? e.name
+          links.push({ from, to: n.id, ...(e.number === undefined ? {} : { delay: e.number * e.hours }) })
+        }
+    } else {
+      const role = [key, key + 's', key + 'es'].map((w) => guessRole(w, undefined, setRoles)).find(Boolean)
+      if (!role || guessRole(key, undefined)) continue
+      const items = new Map<string, { id: string; number: number }[]>()
+      own.forEach((n, i) => {
+        for (const e of entries(n[key]))
+          items.set(e.name, [...(items.get(e.name) ?? []), { id: n.id, number: e.number ?? i }])
+      })
+      sets[slug(key)] = {
+        label: /s$/i.test(key) ? key : key + 's',
+        role,
+        items: [...items].map(([name, steps]) => ({
+          id: slug(name),
+          name,
+          capabilities: steps.sort((a, b) => a.number - b.number).map((s) => s.id),
+        })),
+      }
+    }
+    for (const n of own) delete (n as Record<string, unknown>)[key]
+  }
+  return {
+    ...model,
+    ...(Object.keys(sets).length ? { sets } : {}),
+    ...(links.length ? { links } : {}),
+  }
 }
 
 /** Add columns from another table to a model. The model does not change. */

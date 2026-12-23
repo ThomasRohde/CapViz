@@ -41,9 +41,15 @@
   },
   "exports": {
     ".": {
+      "types": "./dist/capviz.d.ts",
+      "import": "./dist/capviz.js"
+    },
+    "./engine": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./fonts.css": "./fonts/fonts.css",
+    "./schema.json": "./schema/model-v1.json",
     "./evaluation": {
       "types": "./dist/evaluation/index.d.ts",
       "import": "./dist/evaluation/index.js"
@@ -61,7 +67,7 @@
     "capviz": "./cli/capviz.mjs"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.app.json",
     "start": "node tools/serve.mjs",
     "build:pages": "npm run build && node tools/pages.mjs",
     "test:pages": "npm run build:pages && node tests/pages.mjs",

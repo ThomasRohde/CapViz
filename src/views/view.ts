@@ -35,6 +35,8 @@ export interface Channel {
   optional?: boolean
   /** The least number of measures, for the kind `measures`. */
   min?: number
+  /** For a set, when the view needs more than capabilities, such as times. */
+  accept?: (set: ItemSet) => boolean
   /** How to supply the data, in one short sentence. */
   hint: string
 }
@@ -261,7 +263,9 @@ export function support(atlas: Atlas, view: View, encode: Encoding = {}): Suppor
       if (found && !ch.optional)
         coverage = Math.min(coverage, ...ids.map((id) => atlas.measures.get(id)!.coverage))
     } else if (ch.kind === 'set') {
-      const sets = [...atlas.sets.values()].filter((s) => s.items.some((i) => i.nodes.length))
+      const sets = [...atlas.sets.values()].filter(
+        (s) => s.items.some((i) => i.nodes.length) && (ch.accept?.(s) ?? true),
+      )
       if (typeof wish === 'string') {
         if (!atlas.sets.has(wish))
           throw new ModelError('unknown-set', 'The model has no set with the name ' + wish)

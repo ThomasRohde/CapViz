@@ -5,8 +5,8 @@ import { MissingDataError, drawView, sceneMark, toSvg } from '../scene/frame.js'
 import type { DrawOptions, Scene, SvgOptions } from '../scene/frame.js'
 import type { Box } from '../scene/geometry.js'
 import type { Mark } from '../scene/node.js'
-import { mix } from '../scene/color.js'
-import { makeTheme } from '../scene/theme.js'
+import { mix, readable } from '../scene/color.js'
+import { dark, light, makeTheme } from '../scene/theme.js'
 import { viewOf } from '../views/index.js'
 import { Data, support } from '../views/view.js'
 import type { ParamValues, Support, View } from '../views/view.js'
@@ -128,6 +128,15 @@ export class Mounted {
     return this.update({ selected: id })
   }
 
+  /** Put a thin ring round a capability, for example when the pointer is on it in another view. */
+  hint(id: string | null): this {
+    if (id !== this.hovered) {
+      this.hovered = id
+      if (!this.transition) this.show()
+    }
+    return this
+  }
+
   /** Stop a movement at a part of its time, from 0 to 1. */
   seek(progress: number): this {
     this.transition?.seek(progress)
@@ -161,6 +170,7 @@ export class Mounted {
   }
 
   destroy() {
+    this.controls.stop()
     this.transition?.finish()
     this.watch.disconnect()
     this.stop.abort()
@@ -199,7 +209,6 @@ export class Mounted {
     const theme = makeTheme(this.options.theme, this.options.fonts)
     this.state = support(atlas, view, this.options.encode)
     const host = this.element.style
-    host.setProperty('--cv-accent', theme.accent)
     host.setProperty('--cv-focus', theme.dark ? '#7FC4FF' : '#1F5FA8')
     host.setProperty('--cv-tip', theme.dark ? '#EAF2F4' : '#102B35')
     host.setProperty('--cv-tip-ink', theme.dark ? '#0C1C24' : '#FFFFFF')
@@ -276,6 +285,7 @@ export class Mounted {
     const host = this.element.style
     host.setProperty('--cv-ink', ink)
     host.setProperty('--cv-ground', ground)
+    host.setProperty('--cv-accent', readable(ground, dark.accent, light.accent))
     host.setProperty('--cv-surface', mix(ground, ink, 0.05))
     host.setProperty('--cv-line', mix(ground, ink, 0.25))
   }

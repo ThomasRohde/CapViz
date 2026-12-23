@@ -26,6 +26,11 @@ export const css = `
 .cv-controls{display:flex;flex-wrap:wrap;gap:10px 24px;padding:12px 14px;font-size:14px;background:var(--cv-ground)}
 .cv-controls:empty,.cv-controls[hidden]{display:none}
 .cv-controls label{display:flex;align-items:center;gap:10px;font-weight:600;min-width:0}
+.cv-range{display:flex;align-items:center;gap:12px}
+.cv-play{flex:none;width:32px;height:32px;padding:0;border:0;border-radius:50%;background:var(--cv-ink);cursor:pointer;display:grid;place-items:center}
+.cv-play::before{content:'';width:0;height:0;margin-left:3px;border:solid transparent;border-width:6px 0 6px 10px;border-left-color:var(--cv-ground)}
+.cv-play.cv-on::before{width:10px;height:10px;margin:0;border:0;background:var(--cv-ground)}
+.cv-play:focus-visible{outline:3px solid var(--cv-focus);outline-offset:2px}
 .cv-controls input[type=range]{width:min(320px,42vw);accent-color:var(--cv-accent)}
 .cv-controls select{font:inherit;font-weight:500;color:inherit;background:var(--cv-surface);border:1px solid var(--cv-line);border-radius:6px;padding:6px 8px;max-width:260px}
 .cv-controls output{font-weight:700;font-variant-numeric:tabular-nums;min-width:5.5em}

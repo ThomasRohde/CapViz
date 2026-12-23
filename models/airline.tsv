@@ -1,0 +1,20 @@
+Domain	Capability	Maturity	Target	Importance	Cost	Assessed	Owner	Systems	Journeys	Needs
+Commercial	Network Planning	3	4	5	6.2	2026-03-10	Commercial	Schedule planner		Demand Forecasting (48 h)
+Commercial	Demand Forecasting	2	4	4	2.1	2025-06-02	Commercial	Data lake		
+Commercial	Fare Management	4	4.5	5	4.8	2026-08-20	Commercial	Fare engine; Data lake	Book a flight (2)	Demand Forecasting (24 h)
+Commercial	Booking	3.5	4.5	5	11.4	2026-09-15	Commercial; Digital	Booking system	Book a flight (1); Change a trip (2)	Fare Management (1 h); Payment Handling (1 h)
+Commercial	Loyalty	3	4	3	3.9	2025-11-01	Commercial	Loyalty platform	Book a flight (4)	Booking (24 h)
+Customer	Check-in	4	4.5	4	7.7	2026-07-04	Ground; Digital	Departure control	Fly (1)	Booking (1 h)
+Customer	Baggage Handling	2.5	4	5	19.3	2026-05-12	Ground	Baggage system	Fly (2)	Check-in (1 h)
+Customer	Boarding	3.5	4	4	5.1	2026-05-12	Ground	Departure control	Fly (3)	Check-in (1 h); Crew Rostering (4 h)
+Customer	Disruption Care	1.5	4	5	4.4	2024-12-01	Ground; Digital	Booking system	Change a trip (1); Fly (5)	Operations Control (1 h)
+Operations	Operations Control	3	4.5	5	12.6	2026-10-01	Operations	Operations centre	Fly (4)	Crew Rostering (2 h); Aircraft Assignment (1 h)
+Operations	Crew Rostering	2.5	4	5	8.8	2026-02-18	Operations	Crew system		Network Planning (72 h)
+Operations	Aircraft Assignment	3.5	4	4	3.3	2026-01-22	Operations	Operations centre		Line Maintenance (6 h)
+Operations	Fuel Management	3	3.5	4	41.0	2025-09-09	Operations	Operations centre	Fly (4)	
+Engineering	Line Maintenance	4	4	5	33.5	2026-06-30	Engineering	Maintenance system		Parts Supply (12 h)
+Engineering	Heavy Maintenance	3.5	4	4	52.7	2026-06-30	Engineering; Partner	Maintenance system		Parts Supply (72 h)
+Engineering	Parts Supply	2	3.5	4	21.9	2025-03-14	Engineering	Maintenance system; Finance system		
+Corporate	Payment Handling	3.5	4	4	6.6	2026-04-01	Finance	Finance system; Booking system	Book a flight (3); Change a trip (3)	
+Corporate	Safety Management	4.5	4.5	5	5.8	2026-11-11	Safety	Safety portal		
+Corporate	People and Training	3	4	3	9.4	2025-08-08	People	Crew system		

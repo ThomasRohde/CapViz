@@ -5,11 +5,8 @@ import { halo } from './parts.js'
 import { count, defineView, list } from './view.js'
 import type { Data } from './view.js'
 
-const timed = (data: Data): Item[] =>
-  data
-    .set('journeys')
-    ?.items.filter((i) => i.steps.filter((s) => s.start !== undefined && s.end !== undefined).length > 1) ??
-  []
+const hasTimes = (i: Item) => i.steps.filter((s) => s.start !== undefined && s.end !== undefined).length > 1
+const timed = (data: Data): Item[] => data.set('journeys')?.items.filter(hasTimes) ?? []
 
 export const score = defineView({
   id: 'score',
@@ -26,6 +23,7 @@ export const score = defineView({
       kind: 'set',
       roles: ['journeys', 'programmes'],
       any: true,
+      accept: (set) => set.items.some(hasTimes),
       hint: 'Add a journey, and give each step a start and an end.',
     },
   ],

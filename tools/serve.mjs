@@ -11,6 +11,7 @@ const types = {
   '.svg': 'image/svg+xml',
   '.md': 'text/plain; charset=UTF-8',
   '.txt': 'text/plain; charset=UTF-8',
+  '.tsv': 'text/plain; charset=UTF-8',
   '.woff2': 'font/woff2',
 }
 const pages = process.argv.includes('--pages')
