@@ -24,7 +24,7 @@ export interface Split {
   copies: Copy[]
   /** The number of links that go from one side to the other. */
   cuts: number
-  /** The capabilities that stay, but work only for the part. */
+  /** The capabilities that stay, but supply only capabilities that leave. */
   loose: Node[]
 }
 
@@ -53,7 +53,7 @@ function split(
   }
   const loose = [...copies.values()]
     .filter((x) => !x.leaves && !others.has(x.node))
-    .filter((x) => data.links.every((l) => l.from !== x.node || inside.has(l.to)))
+    .filter((x) => data.links.every((l) => l.from !== x.node || gone.has(l.to)))
     .map((x) => x.node)
   return { value, name, kind, part, own, common, copies: [...copies.values()], cuts, loose }
 }
