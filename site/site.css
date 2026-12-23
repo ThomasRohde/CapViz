@@ -529,10 +529,12 @@ button {
   aspect-ratio: 8 / 5;
   background: #fff;
 }
+.deck {
+  display: flex;
+  gap: 20px;
+}
 .clip .round {
-  position: absolute;
-  right: 16px;
-  top: 16px;
+  margin-top: 14px;
   background: var(--ink);
   color: #fff;
 }
@@ -548,6 +550,7 @@ button {
   display: block;
 }
 .beats {
+  flex: 1;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1106,7 +1109,7 @@ dialog[open] {
     max-width: none;
     margin-inline: calc(-1 * var(--gutter));
   }
-  .beats {
+  .deck {
     padding-inline: var(--gutter);
   }
 }

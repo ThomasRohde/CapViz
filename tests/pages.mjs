@@ -214,7 +214,7 @@ async function clip(base) {
   const page = await tab(base, { viewport: { width: 1280, height: 860 } })
   await ready(page, base)
   const film = page.locator('#clip')
-  assert.equal(await film.evaluate((v) => v.networkState), 0, 'the clip waits until it is in sight')
+  assert.equal(await film.evaluate((v) => v.readyState), 0, 'the clip waits until it is in sight')
   await look(page, '.clip')
   await page.waitForFunction(() => document.querySelector('#clip').currentTime > 0.3)
   const last = page.locator('#clipSteps button').last()

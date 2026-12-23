@@ -60,7 +60,7 @@ export class Story {
       const room = this.words[step].firstElementChild.offsetTop - 92
       return { x: 10, y: 74, w: w - 20, h: Math.max(140, Math.min(room, h * 0.62)) }
     }
-    if (role === 'opening') return { x: w * 0.455, y: 70, w: w * 0.56, h: h - 140 }
+    if (role === 'opening') return { x: w * 0.45, y: 70, w: w * 0.54, h: h - 140 }
     return { x: w * 0.41, y: 78, w: w * 0.57, h: h - 104 }
   }
 
