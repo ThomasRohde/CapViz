@@ -361,5 +361,6 @@ export async function fromWorkbook(
     sheet.name,
     meaning,
   )
-  return { ...model, ...(issues.length ? { issues } : {}) }
+  const all = [...issues, ...(model.issues ?? [])]
+  return { ...model, ...(all.length ? { issues: all } : {}) }
 }

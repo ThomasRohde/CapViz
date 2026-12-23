@@ -1,6 +1,6 @@
 import { guessRole, setRoles } from './roles.js'
 import { ModelError } from './types.js'
-import type { CapabilityInput, LinkInput, MeasureInput, ModelInput, SetInput } from './types.js'
+import type { CapabilityInput, Issue, LinkInput, MeasureInput, ModelInput, SetInput } from './types.js'
 
 export type Row = Record<string, unknown>
 
@@ -261,13 +261,28 @@ export function fromTable(
     used.add(id)
     return id
   }
+  const issues: Issue[] = []
+  /** The id in a row. When another row has it, the capability gets a new one, and the user hears about it. */
+  const ownId = (base: string, name: string) => {
+    const id = unique(base)
+    if (id !== base)
+      issues.push({
+        code: 'duplicate-id',
+        severity: 'warning',
+        id,
+        message: 'Two rows have the ID ' + base + '. CapViz uses ' + id + ' for ' + name,
+      })
+    return id
+  }
   if (cols.parent || cols.outline || cols.coded) {
     const label = cols.label ?? 'name'
     const nodes = new Map<string, Draft>()
     const names = new Map<string, Draft>()
     const made = rows.map((r) => {
       const { [label]: name, ...rest } = r
-      const id = unique(String((cols.id && r[cols.id]) ?? slug(String(name ?? ''))))
+      const code = cols.id && r[cols.id]
+      const id =
+        code === undefined ? unique(slug(String(name ?? ''))) : ownId(String(code), String(name ?? code))
       if (cols.id) delete rest[cols.id]
       if (cols.parent) delete rest[cols.parent]
       if (cols.outline) delete rest[cols.outline]
@@ -313,7 +328,7 @@ export function fromTable(
     if (count !== made.length)
       throw new ModelError('parent-loop', 'Some capabilities are their own ancestor')
     dropRepeats(roots)
-    return withLists({ ...about, roots }, known)
+    return withLists({ ...about, roots, ...(issues.length ? { issues } : {}) }, known)
   }
   const levels = cols.levels ?? []
   if (!levels.length) throw new ModelError('no-levels', 'The table has no column with capability names')
@@ -344,7 +359,7 @@ export function fromTable(
     const rest = { ...r }
     for (const c of levels) delete rest[c]
     if (cols.id) delete rest[cols.id]
-    if (id && node!.id !== id) node!.id = unique(id)
+    if (id && node!.id !== id) node!.id = ownId(id, node!.name)
     Object.assign(node!, clean(rest))
   }
   const finish = (n: Draft, prefix: string) => {
@@ -354,7 +369,7 @@ export function fromTable(
   }
   roots.forEach((r) => finish(r, ''))
   dropRepeats(roots)
-  return withLists({ ...about, roots }, known)
+  return withLists({ ...about, roots, ...(issues.length ? { issues } : {}) }, known)
 }
 
 /**

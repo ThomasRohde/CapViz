@@ -192,7 +192,12 @@ export function withCompanions(
     const set = sets[id]
     if (!set) continue
     const at = (i: ItemInput) => order.get(list + '\n' + i.name) ?? Infinity
-    const items = [...set.items].sort((a, b) => at(a) - at(b) || 0)
+    const items = [...set.items]
+      .sort((a, b) => at(a) - at(b) || 0)
+      // Two items with the same name have their id in the name, but only in the workbook.
+      .map((i) =>
+        i.name.endsWith(' [' + i.id + ']') ? { ...i, name: i.name.slice(0, -i.id!.length - 3) } : i,
+      )
     const layers = [...new Set(items.flatMap((i) => (i.layer ? [i.layer] : [])))]
     sets[id] = { ...set, items, ...(layers.length ? { layers } : {}) }
   }

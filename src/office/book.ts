@@ -371,9 +371,16 @@ function pagesOf(atlas: Atlas): Page[] {
     .map(([id, set]) => {
       const label = set.label ?? id.replace(/^./, (c) => c.toUpperCase())
       const role = atlas.sets.get(id)?.role
+      const plain = set.items.map((i) => entry(i.name ?? i.id ?? ''))
+      const twice = new Set(plain.filter((n, i) => plain.indexOf(n) !== i))
+      /** The name of an item in a cell. Two items with the same name also show their id. */
+      const nameIn = (item: ItemInput) => {
+        const name = entry(item.name ?? item.id ?? '')
+        return twice.has(name) && item.id ? name + ' [' + entry(item.id) + ']' : name
+      }
       const members = new Map<string, string[]>()
       for (const item of set.items) {
-        const name = entry(item.name ?? item.id ?? '')
+        const name = nameIn(item)
         const order = role === 'journeys' && !timed(item)
         item.capabilities?.map(stepOf).forEach((c, i) => {
           const own = members.get(c.capability) ?? []
@@ -386,6 +393,7 @@ function pagesOf(atlas: Atlas): Page[] {
         set,
         label,
         role,
+        nameIn,
         members,
         name: unique(used.has(label.toLowerCase()) ? label + ' list' : label),
       }
@@ -433,14 +441,14 @@ function pagesOf(atlas: Atlas): Page[] {
   page(
     sheetNames.items,
     heads.items,
-    lists.flatMap(({ set, name }) => {
+    lists.flatMap(({ set, name, nameIn }) => {
       const layers = set.layers ?? []
       const at = (i: ItemInput) => layers.indexOf(i.layer ?? '')
       return [...set.items]
         .sort((a, b) => at(a) - at(b))
         .map((i): Cell[] => [
           name,
-          entry(i.name ?? i.id ?? ''),
+          nameIn(i),
           i.id,
           i.layer,
           i.state,
@@ -453,7 +461,7 @@ function pagesOf(atlas: Atlas): Page[] {
   page(
     sheetNames.steps,
     heads.steps,
-    lists.flatMap(({ set, name }) =>
+    lists.flatMap(({ set, name, nameIn }) =>
       set.items
         .filter(timed)
         .flatMap((i) =>
@@ -461,7 +469,7 @@ function pagesOf(atlas: Atlas): Page[] {
             .capabilities!.map(stepOf)
             .map((c): Cell[] => [
               name,
-              entry(i.name ?? i.id ?? ''),
+              nameIn(i),
               c.capability,
               nameOf.get(c.capability),
               typeof c.start === 'number' ? c.start : dateCell(c.start),
