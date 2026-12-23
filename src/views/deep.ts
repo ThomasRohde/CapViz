@@ -125,8 +125,6 @@ export const deep = defineView({
       () => new Map<string, Fitted | null>(),
     )
     const out: Mark[] = []
-    let shown = 0,
-      deepest = 0
 
     /** A name in a box. Steps in the size keep it calm during a zoom. */
     const fit = (n: Node, wide: number, high: number) => {
@@ -222,12 +220,9 @@ export const deep = defineView({
               }),
           ),
         )
-        deepest = Math.max(deepest, n.depth + 1)
         n.children.forEach(visit)
         return
       }
-      shown++
-      deepest = Math.max(deepest, n.depth)
       const value = m && (category ? atlas.value(m.measure, n) : m.of(n))
       const at = category?.findIndex((q) => q.value === String(value)) ?? -1
       const fill = !m
@@ -244,7 +239,7 @@ export const deep = defineView({
       // The value, and the number of capabilities inside, stand below the name when there is room.
       const facts = [
         m && !category && value !== undefined ? decimal(value as number) : '',
-        inside ? decimal(n.leaves.length) + ' inside' : '',
+        inside ? decimal(atlas.size(n)) + ' inside' : '',
       ].filter(Boolean)
       const line = facts.join('  ·  ')
       const second = name && line && t > 34 && c.text.width(line, small, 600) < wide ? line : facts[0]
@@ -301,9 +296,11 @@ export const deep = defineView({
       )
     }
     atlas.domains.forEach(visit)
+    // All boxes are inside the full sheet. Only a window cuts them.
+    const cut = window.width < W
     const clip = c.uid + '-sheet'
-    c.defs.push(h('clipPath', { id: clip }, rect(0, 0, W, H)))
-    c.add(g({ 'clip-path': 'url(#' + clip + ')', class: 'cv-sheet' }, ...out))
+    if (cut) c.defs.push(h('clipPath', { id: clip }, rect(0, 0, W, H)))
+    c.add(g({ class: 'cv-sheet', 'clip-path': cut && 'url(#' + clip + ')' }, ...out))
     if (m && category)
       c.legends.push({
         type: 'items',
@@ -322,21 +319,21 @@ export const deep = defineView({
         to: 'the highest at the same level',
       })
     else if (m) c.scaleLegend(m)
-    const total = atlas.leaves.length
     const levels = atlas.levels.length
+    const { size } = c.places
     c.description =
-      'All ' + count(levels, 'level') + ' in nested boxes. ' + count(total, 'capability') + '.'
+      'All ' + count(levels, 'level') + ' in nested boxes. ' + count(atlas.total, 'capability') + '.'
     c.find(
-      (levels > 1 ? 'The model has ' + levels + ' levels' : 'The model has one level') +
-        ', and ' +
-        count(total, 'capability') +
-        ' at the ends of its branches. ' +
-        (shown < total
-          ? 'You see ' + count(shown, 'box', 'boxes') + ' now. Zoom in for more.'
-          : 'You see all of them.'),
+      (atlas.options.focus ? atlas.name : 'The model') +
+        ' has ' +
+        count(atlas.total, 'capability') +
+        ' on ' +
+        count(levels, 'level') +
+        '. You see ' +
+        (size < atlas.total ? decimal(size) + ' of them now. Zoom in for more.' : 'all of them.'),
     )
-    const most = Math.max(...atlas.domains.map((d) => d.leaves.length))
-    const large = atlas.domains.filter((d) => d.leaves.length === most)
+    const most = Math.max(...atlas.domains.map((d) => atlas.size(d)))
+    const large = atlas.domains.filter((d) => atlas.size(d) === most)
     if (large.length < atlas.domains.length)
       c.find(
         large.length === 1

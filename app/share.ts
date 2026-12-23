@@ -1,5 +1,5 @@
-import { draw, embedFonts, toPng, toSvg } from 'capviz'
-import type { Atlas, DrawOptions, ModelInput, Mounted } from 'capviz'
+import { draw, embedFonts, toDeck, toPng, toSvg, toWorkbook } from 'capviz'
+import type { Atlas, DrawOptions, Encoding, ModelInput, Mounted, View } from 'capviz'
 import { copy, el, get, light, save, toast } from './dom.js'
 
 export interface Shared {
@@ -7,31 +7,66 @@ export interface Shared {
   model: ModelInput
   handle: Mounted
   options: DrawOptions
+  /** The measures that the user picked for a view. */
+  encode: (view: View) => Encoding | undefined
   /** The file of the sample, or null for a model of the user. */
   file: string | null
 }
 
 let fonts: Promise<string> | null = null
+/** A deck takes some seconds. A second click during that time does not start it again. */
+let busy = false
 
 export function files(now: () => Shared) {
   get('share').addEventListener('click', (e) => {
     const kind = (e.target as HTMLElement).dataset.file
     if (!kind) return
     get('share').hidePopover()
-    void run(kind, now()).catch((error: unknown) =>
-      toast(error instanceof Error ? error.message : String(error)),
-    )
+    if (busy) return toast('The last file is not ready yet')
+    busy = true
+    void run(kind, now())
+      .catch((error: unknown) => toast(error instanceof Error ? error.message : String(error)))
+      .finally(() => (busy = false))
   })
 }
 
-async function run(kind: string, { atlas, model, handle, options }: Shared) {
+const fileName = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')
+
+/** One slide with this view, or a deck with all views that have their data. */
+async function present(kind: string, { atlas, handle, options, encode }: Shared) {
+  const { theme } = options
+  const picture = get<HTMLInputElement>('share-shapes').checked ? ('shapes' as const) : ('svg' as const)
+  const deck = kind === 'deck'
+  if (!deck) toast('Making the slide', true)
+  // A slide has the depth that the user picked. In a deck, each view takes the depth that it can show.
+  const part = options.focus ? atlas.with({ focus: options.focus }) : atlas
+  const file = await toDeck(deck || handle.view.sheet ? part : handle.atlas, {
+    theme,
+    picture,
+    ...(deck ? {} : { views: [handle.view], cover: false, parts: false }),
+    draw: (view) => ({
+      encode: encode(view),
+      // The view on the screen keeps its settings, such as the month or the capability.
+      ...(view.id === handle.view.id ? { params: options.params } : {}),
+    }),
+    onProgress: (done, total, title) =>
+      deck && toast('Making the deck, ' + Math.round((100 * done) / total) + '%. ' + title, true),
+  })
+  save(fileName(atlas.name + (deck ? '' : ' ' + handle.view.title)) + '.pptx', file)
+  toast('The PowerPoint file is ready')
+}
+
+async function run(kind: string, shared: Shared) {
+  const { atlas, model, handle, options } = shared
   if (kind === 'link') return copy(location.href, 'The link is on the clipboard')
-  const base = (atlas.name + ' ' + handle.view.title).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')
+  const base = fileName(atlas.name + ' ' + handle.view.title)
   if (kind === 'model')
     return save(
-      atlas.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-') + '.json',
+      fileName(atlas.name) + '.json',
       new Blob([JSON.stringify(model, null, 2)], { type: 'application/json' }),
     )
+  if (kind === 'workbook') return save(fileName(atlas.name) + '.xlsx', await toWorkbook(model))
+  if (kind === 'slide' || kind === 'deck') return present(kind, shared)
   const css = await (fonts ??= embedFonts('../fonts/fonts.css'))
   const scene = kind.startsWith('poster')
     ? draw(atlas, handle.view, { ...options, frame: 'poster', width: 1440, height: 960 })

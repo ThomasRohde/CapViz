@@ -1,5 +1,5 @@
 import { createAtlas, mount, viewOf, views, withValues } from 'capviz'
-import type { Atlas, Channel, Detail, ModelInput, Mounted, Scene } from 'capviz'
+import type { Atlas, Channel, Detail, ModelInput, Mounted, Scene, View } from 'capviz'
 import { el, get, light, toast } from './dom.js'
 import { Notes } from './notes.js'
 import { Own } from './own.js'
@@ -82,6 +82,7 @@ const shared = () => ({
     focus: state.focus,
     detail: detail(),
   },
+  encode: (view: View) => encodingOf(state, view),
   file: samples.find((s) => s.id === state.model)?.file ?? null,
 })
 files(shared)

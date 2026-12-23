@@ -29,6 +29,7 @@
     "dist/scene",
     "dist/views",
     "dist/dom",
+    "dist/office",
     "dist/core",
     "dist/algorithms",
     "dist/evaluation",

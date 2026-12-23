@@ -12,14 +12,16 @@ const near = (a, b, what) =>
 test('a large model says how many capabilities each level shows', () => {
   assert.equal(bank.nodes.length, 3073)
   assert.deepEqual([...bank.levels], [12, 90, 405, 1630, 2230])
-  assert.equal(bank.total, 2230)
+  assert.equal(bank.total, 3073)
+  assert.equal(bank.with({ level: 1 }).total, 3073)
   bank.levels.forEach((n, i) => assert.equal(bank.with({ level: i + 1 }).leaves.length, n))
   const cards = bank.with({ focus: '5.3' })
   assert.deepEqual(
     cards.trail.map((t) => t.name),
     ['Payments', 'Card payments'],
   )
-  assert.equal(cards.total, bank.find('5.3').leaves.length)
+  assert.equal(cards.total, cards.nodes.length)
+  assert.equal(cards.total, 43)
   assert.equal(cards.full, bank.full)
   assert.equal(bank.with({ focus: '5', level: 2 }).options.focus, '5')
   assert.equal(bank.fit(100).leaves.length, 90)
@@ -31,9 +33,9 @@ test('a capability that is not visible has one above it that stands for it', () 
   assert.equal(top.find('5.3.5.2'), undefined)
   assert.equal(top.visible('5.3.5.2').id, '5.3')
   assert.equal(top.visible('nothing'), undefined)
-  assert.equal(top.below(top.find('5.3')), bank.find('5.3').leaves.length)
+  assert.equal(top.below(top.find('5.3')), 43)
   assert.equal(top.below(top.find('5')), 0)
-  assert.equal(top.size(top.find('5')), bank.find('5').leaves.length)
+  assert.equal(top.size(top.find('5')), bank.with({ focus: '5' }).nodes.length)
   assert.equal(bank.with({ focus: '1' }).visible('5.3'), undefined)
 })
 
@@ -116,7 +118,7 @@ test('the host can choose the level, and a small model keeps all its levels', ()
 
 test('the map tells the size of the full model, also when it shows a part', () => {
   const text = (scene) => scene.findings.map((f) => f.text).join(' ')
-  assert.match(text(draw(bank, 'map')), /has 2,230 capabilities in 12 domains.*You see 90 of them/)
+  assert.match(text(draw(bank, 'map')), /has 3,073 capabilities at all levels\. You see 102 of them/)
   assert.match(text(draw(bank, 'map', { focus: '5.3' })), /^Card payments has 34 capabilities in 5 parts/)
   const equal = createAtlas({
     name: 'x',

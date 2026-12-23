@@ -812,7 +812,7 @@ h1 {
 .menu {
   position: fixed;
   inset: 52px 76px auto auto;
-  width: 200px;
+  width: 252px;
   margin: 0;
   padding: 6px;
   border: 0;
@@ -836,6 +836,21 @@ h1 {
 }
 .menu button:hover {
   background: var(--page-soft);
+}
+.menu-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px 8px;
+  color: var(--page-hush);
+  font-size: 14px;
+  cursor: pointer;
+}
+.menu-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--page-ink);
 }
 .menu hr {
   margin: 5px 10px;
@@ -882,6 +897,7 @@ dialog > .close {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
   padding: 28px;
 }
 .own-left p {
@@ -899,6 +915,96 @@ dialog > .close {
   resize: vertical;
   tab-size: 14;
   white-space: pre;
+}
+.own-source {
+  display: flex;
+  flex: 1;
+  min-height: 380px;
+  min-width: 0;
+}
+.file {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--page-rule);
+  border-radius: 8px;
+  background: var(--page-soft);
+}
+.file-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.file-head div {
+  flex: 1;
+  min-width: 0;
+}
+.file-head b {
+  display: block;
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.file-head span,
+.file-sheet p {
+  color: var(--page-hush);
+  font-size: 14.5px;
+}
+.file-head button {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+.file-sheet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+}
+.file-sheet label {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.file-sheet select {
+  max-width: 230px;
+  height: 34px;
+  margin-left: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--page-rule);
+  border-radius: 6px;
+  background: var(--page);
+  color: inherit;
+  font: inherit;
+}
+.file-rows {
+  flex: 1 1 0;
+  min-height: 170px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--page);
+  font: 500 14px/1.4 var(--narrow);
+}
+.file-rows ul {
+  margin: 0;
+  padding: 10px 14px;
+  list-style: none;
+}
+.file-rows table {
+  border-collapse: collapse;
+}
+.file-rows td {
+  height: 27px;
+  padding: 3px 10px;
+  border-bottom: 1px solid var(--page-rule);
+  white-space: nowrap;
 }
 .own-more {
   display: flex;

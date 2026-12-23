@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { fromWorkbook } from '../dist/capviz.js'
+import { readZip } from '../dist/office/zip.js'
 
 // The demo app and the browser part of the library, in a real browser.
 const server = spawn(process.execPath, ['tools/serve.mjs'], {
@@ -148,6 +150,25 @@ try {
   assert.ok(png.readUInt32BE(16) > 1000)
   assert.equal(JSON.parse(await download('model')).roots.length, 8)
 
+  // PowerPoint and Excel. The browser makes a PNG for each picture, for programs that do not know SVG.
+  const slide = readZip(await download('slide'))
+  const image = Buffer.from(await slide.get('ppt/media/image1.png').read())
+  assert.equal(image.toString('latin1', 1, 4), 'PNG')
+  assert.ok(image.readUInt32BE(16) > 1500)
+  assert.ok(slide.has('ppt/media/image1.svg') && !slide.has('ppt/slides/slide2.xml'))
+  const deck = readZip(await download('deck'))
+  // A first slide, and one for each view.
+  const last = 1 + (await page.evaluate(() => window.atlasApp.views.length))
+  assert.ok(deck.has(`ppt/slides/slide${last}.xml`) && !deck.has(`ppt/slides/slide${last + 1}.xml`))
+  assert.ok(deck.has('ppt/media/image23.png') || deck.has('ppt/media/image22.png'))
+  await page.waitForSelector('text=The PowerPoint file is ready')
+  await page.click('#share-open')
+  await page.check('#share-shapes')
+  await page.keyboard.press('Escape')
+  assert.ok(!readZip(await download('slide')).has('ppt/media/image1.png'))
+  const book = await fromWorkbook(new Uint8Array(await download('workbook')))
+  assert.equal(book.roots.length, 8)
+
   // The code that the app shows is real: run it.
   await page.goto(base + 'atlas/?view=fog&months=6&nothing=1&theme=dark')
   await view('fog')
@@ -176,6 +197,28 @@ try {
   await page.waitForFunction(() => window.atlasApp.view().atlas.leaves.length === 19)
   await page.reload()
   await page.waitForFunction(() => window.atlasApp?.view().atlas?.leaves.length === 19)
+
+  // A file of the user, dropped on the page. The user sees the sheet, and can choose another one.
+  const drop = (name) =>
+    page.evaluate(
+      ([name, data]) => {
+        const files = new DataTransfer()
+        files.items.add(new File([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], name))
+        dispatchEvent(new DragEvent('drop', { dataTransfer: files, cancelable: true }))
+      },
+      [name, readFileSync('tests/files/' + name, 'base64')],
+    )
+  await drop('harbour.xlsx')
+  await page.waitForSelector('#own >> text=5 capabilities in 2 domains')
+  assert.equal(await page.locator('.file-sheet select').inputValue(), 'Capabilities')
+  assert.match(await text('.file-sheet p'), /CapViz read this sheet/)
+  await page.selectOption('.file-sheet select', 'Coded')
+  await page.waitForSelector('#own >> text=3 capabilities in 2 domains')
+  await drop('harbour-exchange.xml')
+  await page.waitForSelector('#own >> text=4 capabilities in 2 domains')
+  assert.match(await text('.file-rows'), /Timetable Planning/)
+  await page.click('text=Show my map')
+  await page.waitForFunction(() => window.atlasApp.view().atlas.name === 'Harbour Ferries')
 
   // A model with names only tells what the other views need.
   await page.goto(base + 'atlas/?model=small-city&view=territory')

@@ -360,10 +360,10 @@ export class Mounted {
     return this.atlas.find(id) ?? this.atlas.visible(id)
   }
 
-  /** How many capabilities are inside this one, but are not visible. */
+  /** How many capabilities are inside this one, when some of them are not visible. */
   private inside(node: Capability) {
-    if (this.view.sheet) return this.closed(node) ? node.leaves.length : 0
-    return node.leaves.reduce((a, l) => a + this.atlas.below(l), 0)
+    const hidden = this.view.sheet ? this.closed(node) : node.leaves.some((l) => this.atlas.below(l) > 0)
+    return hidden ? this.atlas.size(node) : 0
   }
 
   /** True for a box of a sheet that has others inside, but does not show them at this zoom. */

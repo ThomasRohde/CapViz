@@ -1,3 +1,4 @@
+import type { Node } from '../model/types.js'
 import { g, path, rect } from '../scene/node.js'
 import { count, decimal, defineView, list } from './view.js'
 import { floorPlan, nameSize, titleSize } from './plan.js'
@@ -122,25 +123,24 @@ export const map = defineView({
         })),
       })
     else if (m) c.scaleLegend(m)
-    const { domains, leaves, total } = c.atlas
-    const seen = leaves.length < total ? ' You see ' + decimal(leaves.length) + ' of them.' : ''
+    const { domains, leaves, nodes, total } = c.atlas
     c.description =
       'Nested boxes. ' + count(domains.length, c.top) + ' and ' + count(leaves.length, 'capability') + '.'
-    const most = Math.max(...domains.map((d) => c.atlas.size(d)))
-    const large = domains.filter((d) => c.atlas.size(d) === most)
+    const hidden = nodes.length < total
+    const inside = (d: Node) => (hidden ? c.atlas.size(d) : d.leaves.length)
+    const most = Math.max(...domains.map(inside))
+    const large = domains.filter((d) => inside(d) === most)
     c.find(
       (c.atlas.options.focus ? c.atlas.name : 'The model') +
         ' has ' +
-        count(total, 'capability') +
-        ' in ' +
-        count(domains.length, c.top) +
-        '.' +
+        (hidden
+          ? count(total, 'capability') + ' at all levels. You see ' + decimal(nodes.length) + ' of them.'
+          : count(leaves.length, 'capability') + ' in ' + count(domains.length, c.top) + '.') +
         (large.length === domains.length
           ? ''
           : large.length === 1
             ? ' The largest ' + c.top + ' is ' + large[0].name + ', with ' + decimal(most) + '.'
-            : ' The largest are ' + list(large.map((d) => d.name)) + ', with ' + decimal(most) + ' each.') +
-        seen,
+            : ' The largest are ' + list(large.map((d) => d.name)) + ', with ' + decimal(most) + ' each.'),
       large.length === domains.length ? [] : large,
     )
     if (m && !category) {

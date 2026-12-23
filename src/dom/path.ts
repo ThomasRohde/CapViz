@@ -64,7 +64,7 @@ export class Path {
     this.enter.hidden = !inside
     this.enter.textContent = inside ? 'Open ' + inside.name : ''
     this.enter.title = inside ? number(inside.count) + ' capabilities inside' : ''
-    const count = levels[level - 1]
+    const count = atlas.nodes.length
     const first = trail.length + 1,
       last = trail.length + level
     this.says.textContent =

@@ -1,6 +1,6 @@
 import { guessRole, setRoles } from './roles.js'
 import { ModelError } from './types.js'
-import type { CapabilityInput, LinkInput, ModelInput, SetInput } from './types.js'
+import type { CapabilityInput, Issue, LinkInput, MeasureInput, ModelInput, SetInput } from './types.js'
 
 export type Row = Record<string, unknown>
 
@@ -33,10 +33,62 @@ export function parseTable(text: string): Row[] {
   }
   row.push(cell.trim())
   rows.push(row)
-  const full = rows.filter((r) => r.some(Boolean))
-  const names = (full.shift() ?? []).map((n, i) => n || 'Column ' + (i + 1))
-  const decimalComma = sep !== ','
-  return full.map((r) => Object.fromEntries(names.map((n, i) => [n, convert(r[i] ?? '', decimalComma)])))
+  return toRows(
+    rows.filter((r) => r.some(Boolean)),
+    sep !== ',',
+  )
+}
+
+/**
+ * Make rows from a grid of cells. The first line holds the names of the columns. `typeOf` tells the type of a
+ * column when the file knows it.
+ */
+export function toRows(
+  cells: readonly (readonly string[])[],
+  decimalComma = false,
+  typeOf?: (column: string) => string | undefined,
+): Row[] {
+  const [head = [], ...lines] = cells
+  const names: string[] = []
+  for (const [i, n] of head.entries()) {
+    const base = n || 'Column ' + (i + 1)
+    let name = base
+    for (let k = 2; names.includes(name); k++) name = base + ' ' + k
+    names.push(name)
+  }
+  const columns = names.map((n, i) => {
+    const texts = lines.map((r) => r[i] ?? '')
+    const type = typeOf?.(n)
+    if (type === 'series')
+      return texts.map((t) => {
+        const list = t.split(';').map((v) => Number(v))
+        return t && list.every(Number.isFinite) ? list : undefined
+      })
+    return type && type !== 'number' ? texts.map((t) => t || undefined) : values(n, texts, decimalComma)
+  })
+  return lines.map((_, y) => Object.fromEntries(names.map((n, x) => [n, columns[x][y]])))
+}
+
+/** Words that people write in a cell that has no value. */
+const blank = /^(n\/?a|n\.a\.|tb[acd]|unknown|not (applicable|assessed|known)|[-–—?.]+)$/i
+/** A level with its name, such as `3 - Defined`, `Level 3` or `3/5`. */
+const level = /^(?:level|lvl|l)?\s*(\d(?:[.,]\d+)?)(?:\s*(?:[-–—:=/(]|\s)\s*\S.*)?$/i
+const graded = ['maturity', 'target', 'importance', 'advantage', 'risk', 'partner']
+
+/** The values of one column or one property. All of them are text at the start. */
+export function values(name: string, cells: readonly string[], decimalComma = false): unknown[] {
+  // An id is a name, not a number: 1.10 is not the same as 1.1.
+  if (idNames.includes(plain(name)) || parentNames.includes(plain(name)))
+    return cells.map((v) => v || undefined)
+  const all = cells.map((v) => convert(v, decimalComma))
+  const words = all.filter((v): v is string => typeof v === 'string' && !blank.test(v))
+  const some = all.some((v) => typeof v === 'number')
+  if (!words.length) return some ? all.map((v) => (typeof v === 'number' ? v : undefined)) : all
+  if (graded.includes(guessRole(name, undefined) ?? '') && words.every((v) => level.test(v)))
+    return all.map((v) =>
+      typeof v === 'string' ? (blank.test(v) ? undefined : Number(level.exec(v)![1].replace(',', '.'))) : v,
+    )
+  return all
 }
 
 function convert(v: string, decimalComma: boolean): unknown {
@@ -48,6 +100,7 @@ function convert(v: string, decimalComma: boolean): unknown {
 }
 
 export interface TableOptions {
+  /** The name of the model. */
   name?: string
   /** The columns that hold the levels, from the top down. */
   levels?: readonly string[]
@@ -55,6 +108,22 @@ export interface TableOptions {
   parent?: string
   /** The column with the name, for a table with a parent column. */
   label?: string
+  /** The column with the number of the level, for a table with its rows in the order of the tree. */
+  outline?: string
+  /** True when the ids hold the tree: `1.2` is below `1`. */
+  coded?: boolean
+}
+
+/** A column that holds a list, such as the systems of a capability. */
+export interface ListColumn {
+  id: string
+  label: string
+  role?: string
+}
+/** What a file says about its columns, so that nothing has to come from the names. */
+export interface KnownColumns {
+  measures: Readonly<Record<string, MeasureInput>>
+  lists: ReadonlyMap<string, ListColumn>
 }
 
 const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -66,40 +135,124 @@ const slug = (s: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-|-$/g, '') || 'item'
 
+const idNames = ['id', 'key', 'code', 'ref', 'reference', 'capabilityid', 'capabilitycode', 'capabilityref']
+const parentNames = ['parent', 'parentid', 'parentcode', 'parentcapability', 'parentname']
+const labelNames = ['name', 'capability', 'capabilityname', 'businesscapability', 'title']
+const outlineNames = ['level', 'lvl', 'depth', 'tier', 'capabilitylevel', 'hierarchylevel']
+const levelNames = [
+  'domain',
+  'businessdomain',
+  'capabilitydomain',
+  'area',
+  'businessarea',
+  'capabilityarea',
+  'group',
+  'capabilitygroup',
+  'subdomain',
+  'capability',
+  'businesscapability',
+  'capabilityname',
+  'subcapability',
+  'name',
+]
+const numbered =
+  /^(?:business)?(?:capability)?(?:level|lvl|tier|niveau|l)(\d)(?:capability|capabilities|name|domain)?$/
+
+/** What a column is for, from its name. Without a result, the column is an attribute. */
+export function columnKind(
+  name: string,
+): 'level' | 'id' | 'parent' | 'needs' | 'measure' | 'set' | undefined {
+  const n = plain(name)
+  if (levelNames.includes(n) || labelNames.includes(n) || numbered.test(n)) return 'level'
+  if (idNames.includes(n)) return 'id'
+  if (parentNames.includes(n)) return 'parent'
+  if (needs.includes(n)) return 'needs'
+  if (guessRole(name, undefined)) return 'measure'
+  return setRole(name) ? 'set' : undefined
+}
+
+/** The number of a level, such as 2, `2`, `L2` or `Level 2`. */
+const depthOf = (v: unknown) =>
+  Number(/^(?:level|lvl|tier|l)?\s*(\d)$/i.exec(String(v ?? '').trim())?.[1] ?? NaN)
+
+/** The key of an id in a tree of numbers. In some lists, `1.0` is the parent of `1.1`. */
+const codeOf = (v: unknown) => String(v ?? '').replace(/(\.0+)+$/, '')
+const above = (code: string) => code.replace(/[.\-/_]?[^.\-/_]+$/, '')
+
 /** Find the columns that describe the tree. */
 export function detectColumns(rows: readonly Row[]): TableOptions {
   const columns = Object.keys(rows[0] ?? {})
-  const match = (...words: string[]) => columns.find((c) => words.includes(plain(c)))
-  const parent = match('parent', 'parentid', 'parentcapability', 'parentname')
-  const label = match('name', 'capability', 'capabilityname', 'title')
-  const id = match('id', 'key', 'code', 'capabilityid')
+  const match = (words: readonly string[]) =>
+    words.map((w) => columns.find((c) => plain(c) === w)).find((c) => c !== undefined)
+  const parent = match(parentNames)
+  const label = match(labelNames)
+  const id = match(idNames)
   if (parent && label) return { id, parent, label }
-  const numbered = columns.filter((c) => /^(l|level|lvl|tier|niveau)\d$/.test(plain(c)))
-  if (numbered.length) return { id, levels: numbered }
-  const words = [
-    'domain',
-    'area',
-    'capabilityarea',
-    'group',
-    'capabilitygroup',
-    'subdomain',
-    'capability',
-    'subcapability',
-    'name',
-  ]
-  const levels = columns.filter((c) => words.includes(plain(c)))
+  const digit = (c: string) => Number(numbered.exec(plain(c))?.[1])
+  const levels = columns.filter((c) => numbered.test(plain(c))).sort((a, b) => digit(a) - digit(b))
+  if (levels.length) return { id, levels }
+  const words = columns.filter((c) => levelNames.includes(plain(c)))
+  if (label && words.length < 2) {
+    // One column has all names, so another column can tell the tree.
+    if (id) {
+      const codes = new Set(rows.map((r) => codeOf(r[id])))
+      const deep = [...codes].filter(above)
+      if (deep.length && deep.filter((c) => codes.has(above(c))).length > deep.length / 2)
+        return { id, label, coded: true }
+    }
+    const outline = match(outlineNames)
+    if (outline) {
+      const depths = rows.map((r) => depthOf(r[outline]))
+      const steps = depths.every((d, i) => d >= depths[0] && (i === 0 || d <= depths[i - 1] + 1))
+      if (steps && new Set(depths).size > 1) return { id, label, outline }
+    }
+  }
   return {
     id,
-    levels: levels.length ? levels : columns.filter((c) => typeof rows[0][c] === 'string').slice(0, 3),
+    levels: words.length ? words : columns.filter((c) => typeof rows[0][c] === 'string').slice(0, 3),
   }
 }
 
-/** Make a model from rows, such as a sheet that a person pasted. All other columns become attributes. */
 type Draft = Omit<CapabilityInput, 'children'> & { id: string; name: string; children?: Draft[] }
 
-export function fromTable(rows: readonly Row[], options: TableOptions = {}): ModelInput {
-  if (!rows.length) throw new ModelError('empty-table', 'The table has no rows')
-  const cols = options.levels || options.parent ? options : { ...detectColumns(rows), ...options }
+/**
+ * Take the unit out of the name of a column with numbers: `Cost (million euro)` or `Maturity (1-5)`.
+ * Without this, the role of the column is not clear from its name.
+ */
+export function readUnits(rows: readonly Row[]) {
+  const names = Object.keys(rows[0])
+  const measures: Record<string, MeasureInput> = {}
+  const renamed = new Map<string, string>()
+  for (const name of names) {
+    const m = /^(.+?)\s*[([]([^()[\]]+)[)\]]$/.exec(name)
+    if (!m || names.includes(m[1]) || Object.hasOwn(measures, m[1]) || m[1] === '__proto__') continue
+    const cells = rows.map((r) => r[name]).filter((v) => v !== undefined)
+    if (!cells.length || cells.some((v) => typeof v !== 'number')) continue
+    const scale = /^(\d+)\s*(?:-|–|to|\.\.)\s*(\d+)$/.exec(m[2])
+    const domain = scale && [Number(scale[1]), Number(scale[2])]
+    renamed.set(name, m[1])
+    measures[m[1]] = domain && domain[0] < domain[1] ? { domain } : { unit: m[2] }
+  }
+  if (!renamed.size) return { rows, measures }
+  const rename = (r: Row) => Object.fromEntries(Object.entries(r).map(([k, v]) => [renamed.get(k) ?? k, v]))
+  return { rows: rows.map(rename), measures }
+}
+
+/** Make a model from rows, such as a sheet that a person pasted. All other columns become attributes. */
+export function fromTable(
+  given: readonly Row[],
+  options: TableOptions = {},
+  known?: KnownColumns,
+): ModelInput {
+  if (!given.length) throw new ModelError('empty-table', 'The table has no rows')
+  const { rows, measures: units } = readUnits(given)
+  const measures = { ...units, ...known?.measures }
+  const about = {
+    ...(options.name ? { name: options.name } : {}),
+    ...(Object.keys(measures).length ? { measures } : {}),
+  }
+  const own = options.levels || options.parent || options.outline || options.coded
+  const cols = own ? options : { ...detectColumns(rows), ...options }
   const roots: Draft[] = []
   const used = new Set<string>()
   const unique = (base: string) => {
@@ -108,29 +261,61 @@ export function fromTable(rows: readonly Row[], options: TableOptions = {}): Mod
     used.add(id)
     return id
   }
-  if (cols.parent) {
+  const issues: Issue[] = []
+  /** The id in a row. When another row has it, the capability gets a new one, and the user hears about it. */
+  const ownId = (base: string, name: string) => {
+    const id = unique(base)
+    if (id !== base)
+      issues.push({
+        code: 'duplicate-id',
+        severity: 'warning',
+        id,
+        message: 'Two rows have the ID ' + base + '. CapViz uses ' + id + ' for ' + name,
+      })
+    return id
+  }
+  if (cols.parent || cols.outline || cols.coded) {
     const label = cols.label ?? 'name'
     const nodes = new Map<string, Draft>()
     const names = new Map<string, Draft>()
     const made = rows.map((r) => {
       const { [label]: name, ...rest } = r
-      const id = unique(String((cols.id && r[cols.id]) ?? slug(String(name ?? ''))))
+      const code = cols.id && r[cols.id]
+      const id =
+        code === undefined ? unique(slug(String(name ?? ''))) : ownId(String(code), String(name ?? code))
       if (cols.id) delete rest[cols.id]
-      delete rest[cols.parent!]
+      if (cols.parent) delete rest[cols.parent]
+      if (cols.outline) delete rest[cols.outline]
       const n: Draft = { ...clean(rest), id, name: String(name ?? id) }
       nodes.set(id, n)
       names.set(n.name, n)
       return n
     })
-    rows.forEach((r, i) => {
+    const codes = new Map(cols.coded && cols.id ? rows.map((r, i) => [codeOf(r[cols.id!]), made[i]]) : [])
+    const open: Draft[] = []
+    const parentOf = (r: Row, i: number): Draft | undefined => {
+      if (cols.coded) {
+        for (let c = above(codeOf(r[cols.id!])); c; c = above(c)) if (codes.has(c)) return codes.get(c)
+        return undefined
+      }
+      if (cols.outline) {
+        const depth = depthOf(r[cols.outline]) || 1
+        open[depth] = made[i]
+        open.length = depth + 1
+        return open.slice(0, depth).filter(Boolean).pop()
+      }
       const p = r[cols.parent!]
-      const parent = p === undefined ? undefined : (nodes.get(String(p)) ?? names.get(String(p)))
-      if (p !== undefined && !parent)
-        throw new ModelError(
-          'unknown-parent',
-          made[i].name + ' has the parent ' + p + ', which is not in the table',
-          made[i].id,
-        )
+      if (p === undefined) return undefined
+      const found = nodes.get(String(p)) ?? names.get(String(p))
+      if (found) return found
+      throw new ModelError(
+        'unknown-parent',
+        made[i].name + ' has the parent ' + p + ', which is not in the table',
+        made[i].id,
+      )
+    }
+    rows.forEach((r, i) => {
+      const parent = parentOf(r, i)
       if (parent) (parent.children ??= []).push(made[i])
       else roots.push(made[i])
     })
@@ -142,7 +327,8 @@ export function fromTable(rows: readonly Row[], options: TableOptions = {}): Mod
     roots.forEach(walk)
     if (count !== made.length)
       throw new ModelError('parent-loop', 'Some capabilities are their own ancestor')
-    return withLists({ ...(options.name ? { name: options.name } : {}), roots })
+    dropRepeats(roots)
+    return withLists({ ...about, roots, ...(issues.length ? { issues } : {}) }, known)
   }
   const levels = cols.levels ?? []
   if (!levels.length) throw new ModelError('no-levels', 'The table has no column with capability names')
@@ -157,8 +343,13 @@ export function fromTable(rows: readonly Row[], options: TableOptions = {}): Mod
     last = cells.slice(0, deepest + 1)
     let list = roots
     let node: Draft | undefined
-    for (const name of last.filter(Boolean)) {
-      node = list.find((n) => n.name === name)
+    const path = last.filter(Boolean)
+    const id = cols.id && r[cols.id] !== undefined ? String(r[cols.id]) : ''
+    for (const [i, name] of path.entries()) {
+      // The latest one, because the rows below a capability come after it.
+      node = list.filter((n) => n.name === name).pop()
+      // Two capabilities with the same name in the same place are different when their ids are different.
+      if (node?.id && id && node.id !== id && i === path.length - 1) node = undefined
       if (!node) {
         node = { id: '', name }
         list.push(node)
@@ -167,10 +358,8 @@ export function fromTable(rows: readonly Row[], options: TableOptions = {}): Mod
     }
     const rest = { ...r }
     for (const c of levels) delete rest[c]
-    if (cols.id) {
-      if (rest[cols.id] !== undefined) node!.id = unique(String(rest[cols.id]))
-      delete rest[cols.id]
-    }
+    if (cols.id) delete rest[cols.id]
+    if (id && node!.id !== id) node!.id = ownId(id, node!.name)
     Object.assign(node!, clean(rest))
   }
   const finish = (n: Draft, prefix: string) => {
@@ -179,12 +368,55 @@ export function fromTable(rows: readonly Row[], options: TableOptions = {}): Mod
     n.children?.forEach((c) => finish(c, n.id))
   }
   roots.forEach((r) => finish(r, ''))
-  return withLists({ ...(options.name ? { name: options.name } : {}), roots })
+  dropRepeats(roots)
+  return withLists({ ...about, roots, ...(issues.length ? { issues } : {}) }, known)
 }
 
-function clean(row: Row) {
+/**
+ * Remove a column that only repeats the tree: the number of the level, the names of the levels, or the path.
+ * Many lists have such columns for filters. Without this, a view takes `Level` for a maturity.
+ */
+function dropRepeats(roots: readonly Draft[]) {
+  const same = new Map<string, boolean>()
+  const each = (check: (n: Draft, path: readonly string[]) => void) => {
+    const visit = (n: Draft, above: readonly string[]) => {
+      const path = [...above, n.name]
+      check(n, path)
+      n.children?.forEach((c) => visit(c, path))
+    }
+    roots.forEach((r) => visit(r, []))
+  }
+  each((n, path) => {
+    for (const [key, v] of Object.entries(n)) {
+      if (['id', 'name', 'children'].includes(key) || same.get(key) === false) continue
+      const word = plain(key)
+      const at = Number(numbered.exec(word)?.[1])
+      const repeats = at
+        ? String(v) === path[at - 1]
+        : outlineNames.includes(word)
+          ? depthOf(v) === path.length
+          : ['path', 'fullpath', 'fullname'].includes(word) &&
+            plain(String(v)).endsWith(plain(path.join(''))) &&
+            path.length > 0
+      same.set(key, repeats)
+    }
+  })
+  const gone = [...same].filter(([, repeats]) => repeats).map(([key]) => key)
+  if (gone.length)
+    each((n) => {
+      for (const key of gone) delete (n as Record<string, unknown>)[key]
+    })
+}
+
+/** The attributes of a row, without the words that a capability uses for itself. */
+export function clean(row: Row): Row {
+  const about = ['description', 'definition'].flatMap((w) =>
+    Object.keys(row).filter((k) => plain(k) === w),
+  )[0]
   return Object.fromEntries(
-    Object.entries(row).filter(([k, v]) => v !== undefined && !['id', 'name', 'children'].includes(k)),
+    Object.entries(row)
+      .filter(([k, v]) => v !== undefined && !['id', 'name', 'children', '__proto__'].includes(k))
+      .map(([k, v]) => [k === about ? 'description' : plain(k) === 'shortname' ? 'short' : k, v]),
   )
 }
 
@@ -198,10 +430,28 @@ const needs = [
   'suppliedby',
   'inputfrom',
 ]
+const setRole = (key: string) =>
+  [key, key + 's', key + 'es'].map((w) => guessRole(w, undefined, setRoles)).find(Boolean)
+
+/**
+ * The sign between two names in a column. Without a semicolon, a comma counts when it gives names that
+ * occur in more than one cell: `SAP, Salesforce` and `SAP` are two systems.
+ */
+function separator(cells: readonly string[], role: string | undefined) {
+  const usual = /[;|\n]/
+  if (role === 'units' || cells.some((c) => usual.test(c))) return usual
+  const seen = new Map<string, number>()
+  for (const c of cells)
+    for (const p of new Set(c.split(',').map(plain))) seen.set(p, (seen.get(p) ?? 0) + 1)
+  return cells.some((c) => c.includes(',') && c.split(',').some((p) => seen.get(plain(p))! > 1))
+    ? /,/
+    : usual
+}
+
 /** One entry of a cell, such as `Core banking` or `Payment initiation (4 h)`. */
-function entries(cell: unknown) {
+function entries(cell: unknown, between: RegExp) {
   return String(cell)
-    .split(/[;|\n]/)
+    .split(between)
     .map((s) => s.trim())
     .filter(Boolean)
     .map((s) => {
@@ -224,7 +474,7 @@ function entries(cell: unknown) {
  * names with a semicolon between them. A column such as `Needs` holds other capabilities. A number in
  * brackets is the position in a journey, or the delay of a link.
  */
-function withLists(model: ModelInput & { roots: Draft[] }): ModelInput {
+export function withLists(model: ModelInput & { roots: Draft[] }, known?: KnownColumns): ModelInput {
   const all: Draft[] = []
   const walk = (n: Draft) => {
     all.push(n)
@@ -232,29 +482,38 @@ function withLists(model: ModelInput & { roots: Draft[] }): ModelInput {
   }
   model.roots.forEach(walk)
   const byName = new Map(all.flatMap((n) => [[plain(n.id), n.id] as const, [plain(n.name), n.id] as const]))
+  const exact = new Map(all.flatMap((n) => [[n.name, n.id] as const, [n.id, n.id] as const]))
   const sets: Record<string, SetInput> = {}
   const links: LinkInput[] = []
   for (const key of new Set(all.flatMap((n) => Object.keys(n)))) {
     if (['id', 'name', 'short', 'description', 'children'].includes(key)) continue
+    if (known && Object.hasOwn(known.measures, key)) continue
     const own = all.filter((n) => n[key] !== undefined)
-    if (own.some((n) => typeof n[key] !== 'string')) continue
-    if (needs.includes(plain(key))) {
+    const list = known?.lists.get(key)
+    if (!list && own.some((n) => typeof n[key] !== 'string')) continue
+    const role = list ? list.role : setRole(key)
+    const between = list
+      ? /;/
+      : separator(
+          own.map((n) => n[key] as string),
+          role,
+        )
+    if (!list && needs.includes(plain(key))) {
       for (const n of own)
-        for (const e of entries(n[key])) {
-          const from = byName.get(plain(e.name)) ?? e.name
+        for (const e of entries(n[key], between)) {
+          const from = exact.get(e.name) ?? byName.get(plain(e.name)) ?? e.name
           links.push({ from, to: n.id, ...(e.number === undefined ? {} : { delay: e.number * e.hours }) })
         }
     } else {
-      const role = [key, key + 's', key + 'es'].map((w) => guessRole(w, undefined, setRoles)).find(Boolean)
-      if (!role || guessRole(key, undefined)) continue
+      if (!list && (!role || guessRole(key, undefined))) continue
       const items = new Map<string, { id: string; number: number }[]>()
       own.forEach((n, i) => {
-        for (const e of entries(n[key]))
+        for (const e of entries(n[key], between))
           items.set(e.name, [...(items.get(e.name) ?? []), { id: n.id, number: e.number ?? i }])
       })
-      sets[slug(key)] = {
-        label: /s$/i.test(key) ? key : key + 's',
-        role,
+      sets[list?.id ?? slug(key)] = {
+        label: list?.label ?? (/s$/i.test(key) ? key : key + 's'),
+        ...(role ? { role } : {}),
         items: [...items].map(([name, steps]) => ({
           id: slug(name),
           name,

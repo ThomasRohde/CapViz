@@ -69,8 +69,8 @@ interface Raw {
   input: CapabilityInput
   parent: Raw | null
   children: Raw[]
-  /** The number of capabilities at the end of each branch below this one. 1 for such a capability itself. */
-  ends: number
+  /** The number of capabilities below it, at all levels. */
+  inside: number
 }
 
 function read(roots: readonly CapabilityInput[], issues: Issue[]) {
@@ -91,13 +91,13 @@ function read(roots: readonly CapabilityInput[], issues: Issue[]) {
       })
     }
     if (byId.has(id)) throw new ModelError('duplicate-id', 'Two capabilities have the id ' + id, id)
-    const raw: Raw = { id, name, input, parent, children: [], ends: 1 }
+    const raw: Raw = { id, name, input, parent, children: [], inside: 0 }
     byId.set(id, raw)
     const children = input.children ?? []
     if (!Array.isArray(children))
       throw new ModelError('invalid-children', 'The children of ' + name + ' must be a list', id)
     raw.children = children.map((c, i) => visit(c, raw, path + '.' + (i + 1)))
-    if (raw.children.length) raw.ends = raw.children.reduce((a, c) => a + c.ends, 0)
+    raw.inside = raw.children.reduce((a, c) => a + 1 + c.inside, 0)
     return raw
   }
   return { roots: roots.map((r, i) => visit(r, null, String(i + 1))), byId }
@@ -265,6 +265,16 @@ const keyOf = (o: AtlasOptions) => JSON.stringify([o.focus ?? null, o.level ?? 0
 function baseOf(input: AtlasInput): Base {
   const { model, roots: list } = rootsOf(input)
   const issues: Issue[] = []
+  // What a file reader could not use, such as a row of a sheet without a name.
+  if (Array.isArray(model.issues))
+    for (const i of model.issues as readonly Partial<Issue>[])
+      if (typeof i?.message === 'string')
+        issues.push({
+          ...i,
+          code: String(i.code ?? 'import'),
+          severity: i.severity ?? 'warning',
+          message: i.message,
+        })
   const { roots, byId } = read(list, issues)
   if (!roots.length) throw new ModelError('empty-model', 'The model has no capabilities')
   return {
@@ -580,17 +590,17 @@ export class Atlas {
   /** How many capabilities are below a visible one, but are not visible. */
   below(node: Node): number {
     const raw = this.raw.get(node.id)
-    return raw?.children.length && !node.children.length && !node.implicit ? raw.ends : 0
+    return raw && !node.children.length && !node.implicit ? raw.inside : 0
   }
 
-  /** How many capabilities are inside a visible one at all levels, counted at the end of each branch. */
+  /** How many capabilities are inside a visible one, at all levels. */
   size(node: Node): number {
-    return this.raw.get(node.id)?.ends ?? node.leaves.length
+    return this.raw.get(node.id)?.inside ?? node.leaves.length
   }
 
-  /** The number of capabilities below the focus at all levels, counted at the end of each branch. */
+  /** The number of capabilities at all levels, below the focus when there is one. */
   get total(): number {
-    return this.top.reduce((a, r) => a + r.ends, 0)
+    return this.top.reduce((a, r) => a + 1 + r.inside, 0)
   }
 
   /** The opened capability and those above it, from the top. It is empty when there is no focus. */
