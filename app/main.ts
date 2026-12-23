@@ -56,9 +56,9 @@ const small: Record<string, [width: number, ratio: number, text: number]> = {
   clockwork: [400, 1.65, 0],
   division: [400, 2, 0],
   pinball: [400, 1.65, 0],
-  ladders: [460, 1.7, 0],
+  ladders: [420, 1.9, 0],
   spectrum: [400, 1.9, 0],
-  receipt: [460, 2.2, 0],
+  receipt: [420, 2.5, 0],
   fortress: [420, 1.7, 0],
   orchard: [400, 2, 0],
   autumn: [400, 2, 0],
@@ -67,7 +67,7 @@ const small: Record<string, [width: number, ratio: number, text: number]> = {
   eyes: [400, 2, 0],
   forecast: [380, 1.8, 0],
   arrivals: [380, 2.1, 0],
-  table: [460, 2.15, 0],
+  table: [420, 2.4, 0],
   ascent: [380, 1.95, 0],
 }
 /** These views have a place for each capability, so a larger model needs a higher drawing. */

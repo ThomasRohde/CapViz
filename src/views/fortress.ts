@@ -615,8 +615,7 @@ function town({ c, plan, look, open, heart }: Field): Mark[] {
     }),
   )
   const all = important(c).length
-  const size = heart.width / 2.6
-  const line = Math.max(11, Math.min(15, size * 0.21))
+  const { size, line } = largest(c)
   const words = ['of ' + count(all, 'important wall'), open.length === 1 ? 'has a breach' : 'have a breach']
   return [
     path(blocks.join(''), { fill: mix(look.court, look.bank, 0.55) }),
@@ -633,11 +632,18 @@ function town({ c, plan, look, open, heart }: Field): Mark[] {
   ]
 }
 
-/** The space for the number in the middle of the fort. */
+/** The size of the number in the middle of the fort, and of the words below it. */
+function largest(c: Context) {
+  const size = clamp(Math.min(c.width, c.height) * 0.102, 26, 92)
+  return { size, line: clamp(size * 0.21, 11, 15) }
+}
+
+/** The space for the number in the middle of the fort, and for its words. */
 function heartOf(c: Context, plan: Plan): Box {
   const box = boxOf(plan.fronts.flatMap((f) => [f.trace[2], f.trace[3]]))
-  const size = clamp(Math.min(c.width, c.height) * 0.102, 26, 92)
-  const [width, height] = [size * 2.6, size * 1.7]
+  const { size, line } = largest(c)
+  const width = Math.max(size * 2.6, c.text.width('of 88 important walls', line, 600) + 6)
+  const height = 2 * Math.max(size * 0.85, size * 0.2 + line * 2.9)
   return { x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2, width, height }
 }
 
