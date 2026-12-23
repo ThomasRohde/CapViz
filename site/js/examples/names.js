@@ -29,7 +29,7 @@ const model = {
   ],
 }
 
-const map = mount(document.querySelector('#map'), { model, view: 'map', fit: 'box' })
+const map = mount(document.querySelector('#map'), { model, view: 'map', fit: 'box', fonts: 'atlas' })
 
 // Ask a different question. Each name moves to its new place.
 setTimeout(() => map.update({ view: 'territory' }), 1500)

@@ -2,7 +2,7 @@
 // Make the pictures for links and for the film: node site/film/render.mjs --cover
 // Run `npm run build:pages` first. The frames come from the real library.
 import { spawn } from 'node:child_process'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { once } from 'node:events'
 import { cpus } from 'node:os'
 import { browser } from '../../tools/browser.mjs'
@@ -126,7 +126,8 @@ else if (stills !== undefined) {
   await tiles()
   // The music needs one core, and the pictures use the others.
   await Promise.all([only !== 'picture' && sound(), only !== 'sound' && pictures()])
-  if (!only) {
+  // --picture and --sound make one half, and the film uses the other half from the last time.
+  if (existsSync(out + '/music.wav') && existsSync(out + '/parts.txt')) {
     const run = await ffmpeg([
       ...['-f', 'concat', '-i', out + '/parts.txt', '-i', out + '/music.wav'],
       ...['-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-profile:v', 'high', '-pix_fmt', 'yuv420p'],
@@ -143,7 +144,7 @@ else if (stills !== undefined) {
     ])
     run.stdin.end()
     await run.done
-    rmSync(out + '/music.f32')
+    rmSync(out + '/music.f32', { force: true })
     console.log('Film:', (readFileSync('site/media/capviz-film.mp4').length / 1e6).toFixed(1), 'MB')
   }
 }
