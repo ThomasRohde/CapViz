@@ -18,7 +18,7 @@ const stops: Stop[] = [
   { view: 'mobile', text: 'Does the money follow the strategy? A beam that is not level says no.' },
   {
     view: 'iceberg',
-    text: 'The customer sees only the tip. Most of the money is below the water, and the tip stands on it.',
+    text: 'The customer sees only the tip. The rest of the work is below the water, and the tip stands on it.',
   },
   { view: 'iris', text: 'Now the state. Each spoke shows how far a capability is from its target.' },
   { view: 'garden', text: 'What holds a group back? Look for the white petal.' },

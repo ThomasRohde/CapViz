@@ -109,6 +109,86 @@ export const views = {
     'strategy',
     'Each pair of teeth is one group, ours and theirs. A long bar is a high value. Below the slider, the decisions are made, and the zipper is closed. Above it, each group waits for an answer.',
   ],
+  deep: [
+    'colleague',
+    'On one sheet. Zoom in, and a box opens and shows what is inside. Each box keeps its place, so you cannot get lost. The colour of a box is the value of all that is in it. Start wide, and go down where a colour surprises you.',
+  ],
+  outage: [
+    'risk',
+    'Each bar is the time that a capability is down. The strong colour begins where its tolerance ends. The dashed line is the repair. Now look at the bars that go on after it. A repair is not the end of an outage.',
+  ],
+  iceberg: [
+    'operations',
+    'The customer sees only the ice above the water. The rest carries it. Deeper ice is more steps away from the customer, and the loose block has no path to the customer. Select a piece at the top, and see what holds it up.',
+  ],
+  constellations: [
+    'strategy',
+    'Each star is a capability, and its colour is its domain. A line joins two stars with a strong tie. A constellation with many colours is a team that the organisation chart does not show. Look for those first.',
+  ],
+  clockwork: [
+    'operations',
+    'The gold gears make a loop. Each one waits for the one before it, so none of them can start. The hand shows the link to cut. Cut it, and see how much of the clock can start again.',
+  ],
+  division: [
+    'planner',
+    'One part leaves, in a cell of its own. In the middle are the capabilities that both cells need. Each of them needs a copy, and each thread with a bead is a link to cut. Then choose a different part, and compare.',
+  ],
+  pinball: [
+    'customer',
+    'The ball is the work of one journey. Each bumper is a part of the organisation, and each line is a change of hands. At each change, somebody waits, and somebody can drop the ball. Look for the lines that go back.',
+  ],
+  ladders: [
+    'risk',
+    'A snake goes from a strong capability down to a weak one that it needs. A ladder goes up to a target. A thick snake is a large risk. So before you climb, look where the snakes end, and make those capabilities stronger.',
+  ],
+  spectrum: [
+    'finance',
+    'Each strip is one unit, or one system. Each bright line is a capability that it has. Strips with the same lines do the same work. The white frame shows the ones with the most in common. Ask them what they can share.',
+  ],
+  receipt: [
+    'finance',
+    'Each product has its own receipt, and each line is a capability with its cost. When products share a capability, they share the cost. Then look at the long receipt. No product uses those capabilities, but somebody must pay for them too.',
+  ],
+  fortress: [
+    'strategy',
+    'Each piece of the wall is a capability, and a thick piece is strong. Behind it is a store, and a large store is important. An arrow shows important work behind a thin wall. That is where a rival comes in.',
+  ],
+  orchard: [
+    'planner',
+    'Each fruit is a capability that can improve. A large fruit gives more value. A high fruit needs more effort. So do not start at the top of the tree. Pick the large fruit that the ladder reaches, and come back for the rest.',
+  ],
+  autumn: [
+    'finance',
+    'Each leaf is a capability, and a large leaf costs more. A leaf holds well when it is important, ahead of the market, or needed by others. The wind takes the weak ones. A leaf on the ground is not a decision. It is a good question.',
+  ],
+  balance: [
+    'finance',
+    'The largest costs are in the left pan, and all the others are in the right pan. See how few weights it takes to balance them. If you want to change the total, talk about the left pan first.',
+  ],
+  circuit: [
+    'strategy',
+    'Each chip is a capability, and its bar is the work that AI can do. A bright chip can start now. An open switch means that the capability is not ready. AI makes weak work faster, not better. So improve those first.',
+  ],
+  eyes: [
+    'risk',
+    'Each fire is a programme, and the owls round it are the capabilities that it changes. Now look into the dark. Each pair of eyes there is a gap that nobody works on. Large eyes are large gaps in important work. Give them a fire.',
+  ],
+  forecast: [
+    'planner',
+    'Each place is a group. A high load, many programmes and a low maturity make the pressure fall. Low pressure brings a storm. The blue triangles point at the groups that get much worse next. Move the month, and put your large change in the sun.',
+  ],
+  arrivals: [
+    'operations',
+    'Each line is a capability, and its flight is a programme. It arrives at its target when the last programme that changes it ends. Some must wait for a different capability. And the orange ones have no flight, because nobody works on them.',
+  ],
+  table: [
+    'colleague',
+    'The people at the table own the capabilities that change. A wide place has many of them. Now look through the glass. Each group outside needs something that changes, but it is not in the plan. Open the door before you start.',
+  ],
+  ascent: [
+    'strategy',
+    'Each tent is a capability below its target. It stands above the ones that it needs, so the lowest camp goes first. The red route is the longest chain. Start at its lowest tent. Nobody starts at the top of a mountain.',
+  ],
 }
 
 // The scroll story as a talk. `hold` is how far a long chapter has moved when
@@ -204,11 +284,15 @@ export const tour = {
   map: 'Start with one page. Every capability has one place, and everybody knows where it is.',
   territory: 'The same capabilities, with the money. The land area is the cost.',
   mobile: 'Does the money follow the strategy? A beam that is not level says no.',
+  iceberg:
+    'The customer sees only the tip. The rest of the work is below the water, and the tip stands on it.',
   iris: 'Now the state. Each spoke shows how far a capability is from its target.',
   garden: 'What holds a group back? Look for the white petal.',
   fog: 'But is the data new? Move the time, and the fog comes in.',
+  circuit: 'Where can AI start now? The green chips are ready. The orange ones must improve first.',
   transit: 'Customers do not see capabilities. They travel through them.',
   shockwave: 'If one capability stops, the failure moves out like a wave.',
+  outage: 'And this is each hour of it. The strong colour begins where the business can wait no longer.',
   bedrock: 'Below each group there is technology. The cracks show the end of support.',
   pulse: 'Each group has a rhythm. The light columns are the times for a large change.',
   loom: 'This is where the change programmes meet. A red knot is a collision.',
