@@ -24,9 +24,17 @@ export function files(now: () => Shared) {
   })
 }
 
-async function run(kind: string, { atlas, model, handle, options }: Shared) {
-  if (kind === 'link') return copy(location.href, 'The link is on the clipboard')
-  const base = (atlas.name + ' ' + handle.view.title).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-')
+async function run(kind: string, { atlas, model, handle, options, file }: Shared) {
+  if (kind === 'link')
+    return copy(
+      location.href,
+      file
+        ? 'The link is on the clipboard'
+        : 'The link is on the clipboard. Your data is only in this browser, so send the model file too',
+    )
+  const base = (atlas.name + ' ' + handle.view.title + (kind.startsWith('poster') ? ' poster' : ''))
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
   if (kind === 'model')
     return save(
       atlas.name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-') + '.json',

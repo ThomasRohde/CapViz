@@ -81,6 +81,7 @@ export class Tour {
   }
 
   close() {
+    if (this.box.contains(document.activeElement)) get('tour-open').focus({ preventScroll: true })
     this.stop()
     this.voice = false
     this.box.hidden = true

@@ -523,7 +523,25 @@ async function open() {
     toast(error instanceof Error ? error.message : String(error))
     return
   }
-  if (state.model === mine.id && !mine.read()) state.model = samples[0].id
+  // A link can come from a person who looked at data that is only in their own browser.
+  const lost = state.model === mine.id ? !mine.read() : !samples.some((s) => s.id === state.model)
+  if (lost) {
+    const why =
+      state.model === mine.id
+        ? 'This link is for data that is only in the browser of its sender. Ask for the model file, and open it with Use your data.'
+        : 'There is no model with the name ' + state.model + '.'
+    state = {
+      ...state,
+      model: samples[0].id,
+      select: null,
+      focus: null,
+      level: null,
+      params: {},
+      encode: {},
+    }
+    if (!embed) toast(why + ' This is the ' + samples[0].name.toLowerCase() + '.')
+  }
+  if (state.focus && !atlasOf(model, { focus: null, level: null }).find(state.focus)) state.focus = null
   atlas = atlasOf(model, state)
   if (state.select && !atlas.find(state.select)) state.select = null
   start()

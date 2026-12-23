@@ -148,6 +148,6 @@ export class Rail {
         .querySelector<HTMLElement>('[data-open="' + this.current + '"]')
         ?.focus({ preventScroll: true })
       this.wall.scrollTop = 0
-    }
+    } else get('wall-open').focus({ preventScroll: true })
   }
 }
