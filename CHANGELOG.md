@@ -47,6 +47,7 @@ There are now [42 views](docs/views.md). These are new:
 
 **Put a view in your own app**
 
+- `capviz/base` with one view [adds only about 35 KB](docs/library.md#only-the-views-that-you-use) to your page.
 - `names` shows short names only, or no names. `minText` sets the size of the smallest name on the screen. With them, a capability map [can fill a phone](docs/recipes.md#a-map-for-a-phone).
 - `over` puts [your own marks](docs/library.md#your-own-marks) on a view, also in a file. `outline` gives the shape of a capability for them.
 - `highlightColor` draws a ring round each capability of a `highlight`, and `rest` sets how pale the others are.
@@ -77,7 +78,7 @@ There are now [42 views](docs/views.md). These are new:
 
 ### When you update
 
-- **The size.** The 20 new views and the simulation are in the library, so it adds about 300 KB to your bundle after gzip. In 1.0.0, it was 85 KB. The code for the files loads only when you use it.
+- **The size.** The 20 new views and the simulation are in the library, so it adds about 320 KB to your bundle after gzip. In 1.0.0, it was 85 KB. For a page with one or two views, import [`capviz/base` and these views](docs/library.md#only-the-views-that-you-use). That is about 35 KB. The code for the files loads only when you use it.
 - **The pictures.** The territory map puts its fields in slightly different places, and some views have a better layout. If you compare SVG files in a test, make them again.
 - **The samples.** The names in the hospital and the small city are clearer, and there are 12 more capabilities. The ids are the same.
 

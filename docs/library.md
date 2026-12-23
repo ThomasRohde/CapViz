@@ -588,15 +588,35 @@ Keep the same set of props from one render to the next, because React needs a li
 | Path | What it has |
 |---|---|
 | `capviz` | Everything on this page, and the layout engine |
+| `capviz/base` | The same without the list of views, and without the files of Excel, ArchiMate and PowerPoint. For [a page with one or two views](#only-the-views-that-you-use) |
+| `capviz/views/iris` | One view, with its id as the name. The [page about the views](views.md) has all ids |
 | `capviz/engine` | The [layout engine](api.md) alone, without types of the browser |
 | `capviz/fonts.css` | The two fonts |
 | `capviz/schema.json` | The JSON schema of a model |
 | `capviz/models/retail-bank.json` | A sample. Also `insurer.json`, `online-retailer.json`, `manufacturer.json`, `telecom-operator.json`, `electricity-grid.json`, `city-hospital.json`, `university.json`, `small-city.json` and `airline.tsv`. The large `universal-bank.json` is only [on this site](https://thomasrohde.github.io/CapViz/models/universal-bank.json) |
 | `capviz/render`, `capviz/evaluation`, `capviz/experiments` | [Tools for the layout engine](api.md) |
 
-CapViz is a set of ES modules without dependencies. What a reader of your page loads depends on how you use it. These are the sizes after gzip, with all views:
+CapViz is a set of ES modules without dependencies. What a reader of your page loads depends on how you use it. These are the sizes after gzip:
 
-- **In your own bundle:** about 300 KB. A tool such as Vite or esbuild makes it.
-- **From the address on this site:** about 153 files, together about 564 KB. One file asks for the next ones, so a slow connection waits longer than for a bundle.
+| | In your own bundle | From the address on this site |
+|---|---|---|
+| `capviz`, with all 42 views | about 320 KB | 167 files, about 625 KB |
+| `capviz/base` with one view | 35 to 50 KB | 31 to 46 files, about 90 to 120 KB |
+
+A tool such as Vite or esbuild makes the bundle. Without one, each file asks for the next ones, so a slow connection waits longer.
 
 The two fonts are up to 128 KB more, and only when you use them. The code for Excel, ArchiMate and PowerPoint is about 40 KB more. It loads when you call one of its functions for the first time, if your tool can split code. Vite does this without a setting.
+
+### Only the views that you use
+
+With `view: 'iris'`, CapViz must know all views, because the text can change at any time. Does your page show only one or two views? Then import these, and give the view itself in place of its id:
+
+```js
+import { mount } from 'capviz/base'
+import { iris } from 'capviz/views/iris'
+import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
+
+mount('#map', { model: bank, view: iris })
+```
+
+`draw`, `mount`, `toSvg`, the themes, the simulation and all else on this page work in the same way. Only `views`, `viewOf`, `overview`, the element `<cap-view>` and the files of Excel, ArchiMate and PowerPoint are in `capviz` alone.

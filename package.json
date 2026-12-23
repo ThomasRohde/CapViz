@@ -32,6 +32,7 @@
   "private": true,
   "files": [
     "dist/capviz.*",
+    "dist/base.*",
     "dist/index.*",
     "dist/model",
     "dist/scene",
@@ -63,6 +64,14 @@
     ".": {
       "types": "./dist/capviz.d.ts",
       "import": "./dist/capviz.js"
+    },
+    "./base": {
+      "types": "./dist/base.d.ts",
+      "import": "./dist/base.js"
+    },
+    "./views/*": {
+      "types": "./dist/views/*.d.ts",
+      "import": "./dist/views/*.js"
     },
     "./engine": {
       "types": "./dist/index.d.ts",

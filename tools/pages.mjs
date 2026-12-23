@@ -41,7 +41,7 @@ include('app', /\.(html|css|svg)$/, 'atlas')
 include('dist/atlas', /\.js$/, 'atlas')
 include(
   'dist',
-  /^(capviz|index|core|algorithms|evaluation|render|model|scene|views|dom|office)\b.*\.js$/,
+  /^(capviz|base|index|core|algorithms|evaluation|render|model|scene|views|dom|office)\b.*\.js$/,
   'lib',
 )
 include('schema', /\.json$/)

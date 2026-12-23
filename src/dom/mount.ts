@@ -9,7 +9,6 @@ import type { Box } from '../scene/geometry.js'
 import type { Mark } from '../scene/node.js'
 import { mix, readable } from '../scene/color.js'
 import { dark, light, makeTheme } from '../scene/theme.js'
-import { viewOf } from '../views/index.js'
 import type { ViewId } from '../views/index.js'
 import { Data, count, support } from '../views/view.js'
 import type { ParamValues, Support, View } from '../views/view.js'
@@ -159,6 +158,15 @@ export class Mounted {
     this.watch.observe(this.stage)
   }
 
+  /** The view for an id. The entry `capviz/base` does not load the list of views, so it needs the view itself. */
+  protected find(view: ViewId | View): View {
+    if (typeof view !== 'string') return view
+    throw new ModelError(
+      'unknown-view',
+      `capviz/base does not know the view ${view} by its id. Import the view from capviz/views/${view}, or use capviz`,
+    )
+  }
+
   /** Change any option. What you leave out keeps its value. */
   update(options: MountOptions): this {
     const old = this.view
@@ -176,7 +184,7 @@ export class Mounted {
     const moves = 'focus' in options && (options.focus ?? null) !== this.told
     if (moves) this.focused = this.told = options.focus ?? null
     if (this.focused && !this.whole.full.find(this.focused)) this.focused = null
-    this.view = viewOf(this.options.view ?? 'map')
+    this.view = this.find(this.options.view ?? 'map')
     const changed = old !== this.view
     if (changed) this.params = {}
     if (changed || moves) {
@@ -1170,9 +1178,9 @@ export function facts(data: Data, node: Capability): [string, string][] {
   return rows
 }
 
-/** Show a view in an element of a page. */
-export function mount(target: HTMLElement | string, options: MountOptions): Mounted {
-  const el = typeof target === 'string' ? document.querySelector<HTMLElement>(target) : target
-  if (!el) throw new ModelError('missing-element', 'No element fits ' + String(target))
-  return new Mounted(el, options)
+/** The element for a view. A text is a selector of CSS. */
+export function target(element: HTMLElement | string): HTMLElement {
+  const el = typeof element === 'string' ? document.querySelector<HTMLElement>(element) : element
+  if (!el) throw new ModelError('missing-element', 'No element fits ' + String(element))
+  return el
 }
