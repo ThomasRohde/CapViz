@@ -26,7 +26,7 @@ export class Story {
     this.turned = -Infinity
     this.paused = calm.matches
     this.size()
-    new ResizeObserver(() => {
+    const room = new ResizeObserver(() => {
       this.size()
       for (const [key, scene] of this.scenes) {
         const pane = this.pane(scene.chapter)
@@ -35,7 +35,10 @@ export class Story {
         else this.scenes.set(key, this.draw(scene.host, key, scene.chapter))
       }
       this.wake()
-    }).observe(this.stage)
+    })
+    room.observe(this.stage)
+    // The heading moves up when the words below it grow, for example when the voice button appears.
+    for (const part of this.words[0].children) room.observe(part)
     addEventListener('scroll', () => this.wake(), { passive: true })
   }
 
