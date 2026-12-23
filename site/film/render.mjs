@@ -131,16 +131,7 @@ else if (stills !== undefined) {
     const run = await ffmpeg([
       ...['-f', 'concat', '-i', out + '/parts.txt', '-i', out + '/music.wav'],
       ...['-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-profile:v', 'high', '-pix_fmt', 'yuv420p'],
-      ...[
-        '-c:a',
-        'aac',
-        '-b:a',
-        '192k',
-        '-movflags',
-        '+faststart',
-        '-shortest',
-        out + '/film.mp4',
-      ],
+      ...['-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-shortest', out + '/film.mp4'],
     ])
     run.stdin.end()
     await run.done
