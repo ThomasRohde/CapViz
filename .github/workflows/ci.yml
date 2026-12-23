@@ -104,11 +104,9 @@ jobs:
         run: node tests/engines.mjs webkit
 
   safari:
-    # The driver of the browser does not finish this test yet. So the job shows what happens, but a
-    # fault here does not stop a pull request, and the deployment does not wait for it.
+    # The deployment does not wait for this job, because a computer with macOS can take long to start.
     runs-on: macos-15
     timeout-minutes: 20
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
         with:
