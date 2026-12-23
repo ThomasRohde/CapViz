@@ -96,17 +96,38 @@ for (const [id, model] of models) {
   })
 }
 
-// These models have all kinds of data, so each view must open and no capability is an empty box.
-for (const [id, model] of models.filter(([, m]) => m.baseline)) {
+/** The large samples of one industry. Each has a page below /templates/, and all kinds of data. */
+const industries = [
+  'retail-bank',
+  'insurer',
+  'online-retailer',
+  'manufacturer',
+  'telecom-operator',
+  'electricity-grid',
+  'university',
+]
+for (const id of industries) {
+  const atlas = createAtlas(models.find(([name]) => name === id)[1])
+  const roles = [
+    'maturity',
+    'target',
+    'importance',
+    'cost',
+    'advantage',
+    'assessed',
+    'automation',
+    'visibility',
+    'tolerance',
+    'restart',
+  ]
+  const measures = roles.map((role) => [...atlas.measures.values()].find((m) => m.role === role))
+
   test(id + ': each capability has values, an owner and a system, and almost all have a link', () => {
-    const atlas = createAtlas(model)
-    const measures = [...atlas.measures.values()].filter((m) =>
-      ['maturity', 'target', 'importance', 'cost', 'assessed'].includes(m.role),
-    )
     const sets = [...atlas.sets.values()].filter((s) => ['units', 'systems'].includes(s.role))
     const linked = new Set(atlas.links.flatMap((l) => [l.from, l.to]))
     for (const leaf of atlas.leaves) {
-      for (const m of measures) assert.notEqual(atlas.value(m, leaf), undefined, leaf.name + ' ' + m.label)
+      for (const [i, m] of measures.entries())
+        assert.notEqual(m && atlas.value(m, leaf), undefined, leaf.name + ' ' + roles[i])
       for (const s of sets)
         assert.ok(
           s.items.some((i) => i.nodes.includes(leaf)),
@@ -117,6 +138,17 @@ for (const [id, model] of models.filter(([, m]) => m.baseline)) {
     assert.ok(alone.length <= 3, 'no link: ' + alone.map((l) => l.name))
   })
 
+  // A person sets these times. In a real organisation, a few capabilities are not ready for a failure.
+  test(id + ': most capabilities can start again in time', () => {
+    const [tolerance, restart] = [measures[8], measures[9]]
+    const late = atlas.leaves.filter((l) => atlas.value(restart, l) > atlas.value(tolerance, l))
+    assert.ok(late.length <= atlas.leaves.length / 10, late.map((l) => l.name).join(', '))
+    for (const l of atlas.leaves) assert.ok(atlas.value(restart, l) > 0, l.name)
+  })
+}
+
+// A model with an earlier version has all kinds of data, so each view must open.
+for (const [id, model] of models.filter(([, m]) => m.baseline)) {
   test(id + ': all views open', () => {
     const list = overview(createAtlas(model))
     assert.equal(list.length, views.length)
@@ -126,3 +158,6 @@ for (const [id, model] of models.filter(([, m]) => m.baseline)) {
     )
   })
 }
+test('each industry has an earlier version', () => {
+  for (const [id, model] of models) if (industries.includes(id)) assert.ok(model.baseline, id)
+})
