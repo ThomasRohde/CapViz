@@ -19,6 +19,11 @@ const bezier = ([a, b, c, d]: readonly Point[], t: number): Point => {
   return [at(0), at(1)]
 }
 
+/** How far the two ends of a curve lean to one side, the straight one first. */
+const ways = [0, 34, -34, 70, -70, 110, -110].flatMap((side) =>
+  [0, 40, -40, 90, -90].map((bend) => [side, bend] as const),
+)
+
 /**
  * A soft curve from `from` to a circle. It leaves in the direction `out`. Some curves are tried, and the
  * one that goes least behind other circles is the best, because a thread that goes behind a circle seems
@@ -46,15 +51,18 @@ export function threadTo(
     least = Infinity
   for (const a of [0.5, 0.25, 0.8])
     for (const b of [0.3, 0.65])
-      for (const side of [0, 34, -34, 70, -70, 110, -110]) {
+      for (const [side, bend] of ways) {
         const curve: Point[] = [
           from,
-          [from[0] + out[0] * along * a, from[1] + out[1] * along * a],
+          [
+            from[0] + out[0] * along * a + across[0] * bend,
+            from[1] + out[1] * along * a + across[1] * bend,
+          ],
           [goal.x - out[0] * along * b + across[0] * side, goal.y - out[1] * along * b + across[1] * side],
           [goal.x, goal.y],
         ]
         // A calm curve is better than a small gain.
-        let cost = Math.abs(side) * 0.09 + (a === 0.5 ? 0 : 2) + (b === 0.3 ? 0 : 1)
+        let cost = Math.abs(side) * 0.09 + Math.abs(bend) * 0.09 + (a === 0.5 ? 0 : 2) + (b === 0.3 ? 0 : 1)
         const steps = 22
         const step = Math.hypot(dx, dy) / steps
         for (let i = 1; i < steps && cost < least; i++) {

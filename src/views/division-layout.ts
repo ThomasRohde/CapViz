@@ -225,13 +225,10 @@ function measure(
     const one = (node: Node, side: 0 | 1, hollow: boolean) => {
       const r = Math.max(2.5, scale * Math.sqrt(weigh(node)))
       const must = side ? plan.own : tied.has(node) && plan.ends && !bunches[0]
-      return {
-        node,
-        side,
-        hollow,
-        tied: tied.has(node),
-        ...sized(c, nameOf(node, bunches[side]), r, must, plan.size, !side && !tied.has(node)),
-      }
+      const place = sized(c, nameOf(node, bunches[side]), r, must, plan.size, !side && !tied.has(node))
+      // Threads go between the tied ones, so these stand a little farther apart.
+      const way = tied.has(node) && !bunches[side] && r > 8 ? 2.5 : 0
+      return { node, side, hollow, tied: tied.has(node), ...place, room: place.room + way }
     }
     const all = [
       ...c.atlas.leaves.filter((l) => !gone.has(l)).map((l) => one(l, 0, false)),
