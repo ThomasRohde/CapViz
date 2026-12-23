@@ -75,7 +75,7 @@ There are now [42 views](docs/views.md). These are new:
 - The territory map and seven other views use the `ground` of your theme.
 - An element that you hide keeps its drawing.
 - In WebKit, the menus of the controls are readable in dark views.
-- The library and Atlas are now tested in Chromium, Firefox and WebKit.
+- The library and Atlas are now tested in Chromium, Firefox, WebKit and Safari on a Mac.
 
 ### When you update
 

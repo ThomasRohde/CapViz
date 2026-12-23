@@ -13,7 +13,7 @@ Facts that an assistant often gets wrong:
 - CapViz works with 3,000 capabilities in five levels. `mount` and `draw` select the deepest level with readable names (`detail: 'auto'`), and a double click or `view.open(id)` opens a part. `atlas.search(text)` and `view.reveal(id)` find a hidden capability. Do not cut a large model into pieces.
 - `openFile(file)` reads an Excel workbook, ArchiMate, CSV or JSON, and gives `{ model, kind }`. `toWorkbook(model)` writes Excel, and `toDeck(model)` writes PowerPoint. All are asynchronous. In Node, use `fromWorkbook(bytes)`, `toWorkbookBytes(model)` and `toDeckBytes(model)`.
 - `simulate(model, { fail: { id, hours } })` follows a failure over the links hour by hour, and `rank(model, { hours })` puts the worst single points of failure first.
-- The tests run in Chromium, Firefox and WebKit.
+- The tests run in Chromium, Firefox, WebKit and Safari on a Mac.
 
 ## How to make a correct model
 

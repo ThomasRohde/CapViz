@@ -41,7 +41,7 @@ npm run test:package   # The package in an empty project.
 
 The browser tests need Chromium. Run `npx playwright install chromium` one time, or set `CAPVIZ_BROWSER` to the path of Chrome or Edge.
 
-`npm run build && node tests/engines.mjs firefox` tests the library and the app in Firefox. It needs Firefox and `geckodriver`. With `webkit`, it needs the driver of WebKitGTK, which is for Linux only. GitHub runs both for each pull request, so you do not have to.
+`npm run build && node tests/engines.mjs firefox` tests the library and the app in Firefox. It needs Firefox and `geckodriver`. With `webkit`, it needs the driver of WebKitGTK, which is for Linux only. With `safari`, it needs a Mac. GitHub runs all three for each pull request, so you do not have to.
 
 `npm run test:pages` takes some minutes. After one time, `npm run build:pages && node tests/pages.mjs docs` runs only the tests of the guides.
 
