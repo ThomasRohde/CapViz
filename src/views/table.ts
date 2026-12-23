@@ -270,7 +270,7 @@ function dealt(
 ) {
   const owners = ownersOf(c)
   const least = Math.max(p.small ? 7.2 : 10, c.text.floor)
-  const deal = (most: number, from: number) => {
+  const deal = (most: number, from: number, named = true) => {
     const hands = seated.map(({ cards }) => {
       if (cards.length <= most) return { cards, rest: 0 }
       const first = [...cards].sort((a, b) => Number(needed.has(b)) - Number(needed.has(a)))
@@ -303,7 +303,10 @@ function dealt(
       const wide = hands.map((q, i) =>
         Math.max(
           ...q.cards.map(
-            (l) => c.text.width(l.short, f, 600) + othersOf(owners, seated[i], l).length * dot + f * 1.5,
+            (l) =>
+              (named ? c.text.width(l.short, f, 600) : f * 0.8) +
+              othersOf(owners, seated[i], l).length * dot +
+              f * 1.5,
           ),
           q.rest ? c.text.width('and 888 more', f, 600) + f * 1.5 : 0,
         ),
@@ -333,7 +336,7 @@ function dealt(
             rest: q.rest ? { count: q.rest, box: boxes[i][q.cards.length] } : undefined,
           }),
         )
-        best = { cost: laid.cost, blocks: places, hands: all, f, dot }
+        best = { cost: laid.cost, blocks: places, hands: all, f, dot, named }
       }
       if (laid.cost < 0.5 || (last && ++again > 3)) return best
     }
@@ -348,7 +351,18 @@ function dealt(
       const next = most < longest ? deal(most, least * 1.15) : undefined
       if (next && (!best || next.cost < best.cost)) best = next
     }
-    return best ?? { cost: 0, blocks: [], hands: seated.map((): Hand => ({ cards: [] })), f: least, dot: 0 }
+    // On a phone, the cards have no names when a card would lie on another one. A touch shows the name.
+    if (p.small && !(best && best.cost < 30)) best = deal(Infinity, 8.5, false) ?? best
+    return (
+      best ?? {
+        cost: 0,
+        blocks: [],
+        hands: seated.map((): Hand => ({ cards: [] })),
+        f: least,
+        dot: 0,
+        named: true,
+      }
+    )
   })
 }
 type Dealt = ReturnType<typeof dealt>
@@ -426,7 +440,7 @@ function drawCards(c: Context, t: Tones, party: Party, hand: Hand, d: Dealt, don
       done.add(l)
       const marks = [
         ...paper(b, t.card, !again),
-        words(b, l.short, 600),
+        d.named && words(b, l.short, 600),
         ...others.map((u, j) =>
           circle(
             b.x + b.width - d.f * 0.62 - (others.length - 1 - j) * d.dot,
@@ -701,7 +715,7 @@ export const table = defineView({
         items: [
           {
             label: outside.shared
-              ? 'Needs a capability that changes: one line for each group, to the one that it needs most'
+              ? 'One line for each group: what it needs most'
               : 'Needs a capability that changes',
             color: c.theme.alert,
             shape: 'dash',
