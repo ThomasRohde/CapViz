@@ -208,6 +208,8 @@ export function climb(
   weight: (n: Node) => number,
   side: number,
   shown: ReadonlySet<Node>,
+  /** The chain of the picture. It is the longest one, or the one of the selected capability. */
+  route: readonly Node[],
 ): Climb {
   const { width: w, height: h } = c
   // Each camp is one group of rows, and each large team in it has its own rows above it.
@@ -481,7 +483,11 @@ export function climb(
     const cell = (n: Node) => s.cells.get(n)!.cell
     const low = first[k],
       high = low + count[k] - 1
-    const passes = plan.route.some((n) => plan.team.get(n) === team)
+    // The way to the peak also goes through the fields above the last step.
+    const last = plan.camps.length
+    const passes =
+      [...plan.route, ...route].some((n) => plan.team.get(n) === team) ||
+      (groups[k].camp === last && plan.team.get(route[route.length - 1])?.camp === last)
     const way = passes && (low > 0 || high < s.rows - 1) ? middle((ys[low] + ys[high]) / 2) : undefined
     const ends = range(count[k]).map((r): [number, number] => {
       const half = room(uOf(low + r)) / 2

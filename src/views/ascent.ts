@@ -133,7 +133,7 @@ export const ascent = defineView({
     // A large team is one step of the route, so its members on the route are not special.
     const alone = route.filter((l) => l === chosen || !isField(p.team.get(l)!))
     const q = c.keep([...ids, least, chosen?.id].join('|'), () =>
-      climb(c, p, (l) => importance?.part(l) ?? 0.5, side, new Set(alone)),
+      climb(c, p, (l) => importance?.part(l) ?? 0.5, side, new Set(alone), route),
     )
     const fieldOf = (l: Node) => q.fields.find((f) => f.team === p.team.get(l))
     const { peak, marks, left, right } = mountain(c, q, t, side)
@@ -202,20 +202,26 @@ export const ascent = defineView({
     c.add(loops(c, p, q))
     // The route goes on from the last tent to the flag on the peak.
     const end = stops[stops.length - 1]
-    const last =
-      end?.tent ?? (end && { x: end.field!.way!, y: end.field!.top, height: 0, camp: end.field!.team.camp })
+    const camp = end && (end.tent?.camp ?? end.field!.team.camp)
     const way = steps.map(([a, b]) => rounded(routeWay(q, a, b), 9))
     // Only a chain that ends in the highest camp reaches the peak.
-    if (last && steps.length && last.camp === p.camps.length)
+    if (end && steps.length && camp === p.camps.length) {
+      const row = end.tent?.row ?? end.field!.low - 1
+      const above = q.fields.filter((f) => f.low > row).sort((a, b) => a.low - b.low)
       way.push(
         rounded(
           [
-            [last.x, last.y - last.height],
+            ...(end.tent ? [[end.tent.x, end.tent.y - end.tent.height] as Point] : []),
+            ...above.flatMap((f): Point[] => [
+              [f.way!, f.bottom],
+              [f.way!, f.top],
+            ]),
             [peak[0], peak[1] + 2],
           ],
-          4,
+          9,
         ),
       )
+    }
     c.add(
       path(way.join(''), {
         fill: 'none',

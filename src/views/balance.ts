@@ -460,7 +460,7 @@ function report(
   const none = domains.filter((x) => !x.mine.length).map((x) => x.d)
   if (none.length && none.length < 5 && right.length && left.length > domains.length)
     c.find(
-      (none.length === 1 ? 'This domain has' : 'These domains have') +
+      (none.length === 1 ? 'One ' + c.top + ' has' : count(none.length, c.top) + ' have') +
         ' no weight on the left: ' +
         none.map((d) => d.short).join(', ') +
         '.',

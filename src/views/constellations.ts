@@ -696,7 +696,9 @@ function indexOf(c: Context, rest: readonly Cluster[], lone: readonly Node[], mo
       ? shown.length + ' of ' + count(rest.length, 'more constellation')
       : count(rest.length, 'more constellation'),
     about:
-      'Each square is a capability. The sky shows the constellations with the strongest ties between domains.',
+      'Each square is a capability. The sky shows the constellations with the strongest ties between ' +
+      c.top +
+      's.',
     entries: shown.map((e, i) => ({
       name: c.text.cut(e.name, size, col - gap, 600),
       star: e.star,
