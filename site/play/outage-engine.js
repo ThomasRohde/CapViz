@@ -586,20 +586,47 @@ export function failures(w) {
 /** The hours lost in each failure when manual work is possible only in the rooms of `ready`. Same set, same answer. */
 export function createYear(w, fails = failures(w), pause = breath) {
   const seen = fails.map(() => new Map()),
-    reaches = fails.map((f) => new Set(f.reach))
+    reaches = fails.map((f) => new Set(f.reach)),
+    // The rooms where manual work can help in a failure, and the hours that no manual work can save
+    helpful = fails.map(({ source, reach }) =>
+      reach.filter((c) => c !== source && counts(w).has(c) && canWork(w, c, source)).sort((a, b) => a - b),
+    ),
+    least = fails.map(
+      ({ source }) =>
+        (w.goods.filter((g) => g.needs.includes(source)).length * Math.min(w.repair, w.end)) / STEP,
+    )
   async function loss(k, ready) {
-    const { source, reach } = fails[k],
-      usable = reach
-        .filter((c) => c !== source && ready.has(c) && canWork(w, c, source))
-        .sort((a, b) => a - b),
-      key = usable.join()
-    if (!seen[k].has(key))
-      seen[k].set(
-        key,
-        usable.length < 4
-          ? exact(w, source, [source, ...usable])
-          : lost(w, source, await betterOrder(w, source, { only: new Set(usable), keep: 4, wait: pause })),
-      )
+    const { source } = fails[k],
+      usable = helpful[k].filter((c) => ready.has(c))
+    if (usable.length < 4) return exactly(k, usable)
+    const key = usable.join()
+    if (!seen[k].has(key)) {
+      const order = await betterOrder(w, source, { only: new Set(usable), keep: 4, wait: pause })
+      seen[k].set(key, lost(w, source, order))
+    }
+    return seen[k].get(key)
+  }
+  /** The smallest loss with up to three rooms: the best of each smaller set, and of every order with all of these rooms. */
+  function exactly(k, rooms) {
+    const key = rooms.join(),
+      { source } = fails[k]
+    if (!seen[k].has(key)) {
+      let v = Infinity
+      for (const c of rooms) {
+        v = Math.min(
+          v,
+          exactly(
+            k,
+            rooms.filter((x) => x !== c),
+          ),
+        )
+        if (v <= least[k]) break
+      }
+      if (v > least[k]) v = Math.min(v, everyOrder(w, source, rooms))
+      if (v > least[k] && canWork(w, source, source))
+        v = Math.min(v, everyOrder(w, source, [source, ...rooms]))
+      seen[k].set(key, v)
+    }
     return seen[k].get(key)
   }
   /** All losses for a set. With `known`, only the failures that reach the new room `cap` are played again. */
@@ -619,7 +646,7 @@ export function createYear(w, fails = failures(w), pause = breath) {
     const risk = new Map()
     fails.forEach((f) =>
       f.reach.slice(1).forEach((c) => {
-        if (w.hand[c]) risk.set(c, (risk.get(c) ?? 0) + f.alone)
+        if (w.hand[c] && counts(w).has(c)) risk.set(c, (risk.get(c) ?? 0) + f.alone)
       }),
     )
     return [...risk]
@@ -692,7 +719,7 @@ export function createYear(w, fails = failures(w), pause = breath) {
     const n = rooms.length,
       sums = new Map()
     for (let k = 0; k < fails.length; k++) {
-      const on = rooms.map((c) => reaches[k].has(c) && fails[k].source !== c),
+      const on = rooms.map((c) => helpful[k].includes(c)),
         known = new Map()
       for (let a = 0; a < n; a++)
         for (let b = a; b < n; b++)
@@ -745,13 +772,12 @@ export function createYear(w, fails = failures(w), pause = breath) {
   }
   return { fails, lossesOf, candidates, best, ranked, sum }
 }
-/** Every order of every part of a short list. The first teams start together, so their order does not count. */
-function exact(w, source, choice) {
-  const able = choice.filter((c) => canWork(w, c, source))
+/** The smallest loss of all orders that have all these rooms. The first teams start together, so their order does not count. */
+function everyOrder(w, source, rooms) {
   let least = Infinity
   const go = (order, from) => {
-    least = Math.min(least, lost(w, source, order))
-    able.forEach((c, i) => {
+    if (order.length === rooms.length) least = Math.min(least, lost(w, source, order))
+    rooms.forEach((c, i) => {
       if (!order.includes(c) && (order.length >= w.teams || i >= from)) go([...order, c], i + 1)
     })
   }
