@@ -1,7 +1,7 @@
 import { Atlas, createAtlas } from '../model/atlas.js'
 import type { AtlasInput, Node } from '../model/types.js'
 import { drawView } from '../scene/frame.js'
-import type { DrawOptions } from '../scene/frame.js'
+import type { DrawOptions, Scene } from '../scene/frame.js'
 import { makeTheme, pick } from '../scene/theme.js'
 import { viewOf, views } from '../views/index.js'
 import { count, families, support } from '../views/view.js'
@@ -62,6 +62,15 @@ function levelsOf(atlas: Atlas) {
 
 const below = (n: Node): number => n.children.reduce((sum, c) => sum + 1 + below(c), 0)
 
+/** What a view says, without the size of the model. That sentence counts only the visible capabilities. */
+const others = (scene: Scene) =>
+  scene.findings.map((f) => f.text).filter((t) => !/^The (model|map) has [\d,]+ /.test(t))
+const shown = (atlas: Atlas, level: number, hidden: number) =>
+  `This slide shows ${count(atlas.leaves.length, 'capability')} at level ${level}. ` +
+  (hidden === 1
+    ? '1 more capability is below them.'
+    : count(hidden, 'more capability', 'more capabilities') + ' are below them.')
+
 /** The slides of a model, ready for `toPptx`: one for each view, with the source, the names and the links. */
 export async function deckSlides(
   model: Atlas | AtlasInput,
@@ -103,9 +112,14 @@ export async function deckSlides(
       const box = scene.places.get(d.id)
       return box ? [{ to: 'part ' + d.id, label: d.name, box }] : []
     })
+    const hidden = atlas.nodes.length - a.nodes.length
+    const said = others(scene)
     slides.push({
       scene,
       id: 'view ' + v.id,
+      ...(hidden && said.length < scene.findings.length
+        ? { findings: [shown(a, level, hidden), ...said] }
+        : {}),
       label: place(v, atlas.name, level),
       source: atlas.source,
       section: families[v.family],
@@ -127,7 +141,6 @@ export async function deckSlides(
     if (!support(a, partView, options.draw?.(partView)?.encode).ready) continue
     const scene = draw(a, partView)
     const hidden = below(d) - a.nodes.length
-    const said = scene.findings.map((f) => f.text).filter((t) => !/^The (model|map) has /.test(t))
     inside.push({
       scene,
       id: 'part ' + d.id,
@@ -135,18 +148,8 @@ export async function deckSlides(
       label: place(partView, atlas.name, level + d.depth),
       findings: [
         d.name + ' has ' + count(below(d), 'capability') + ' in ' + count(d.children.length, 'group') + '.',
-        ...(hidden
-          ? [
-              'This map shows ' +
-                count(a.leaves.length, 'capability') +
-                ' at level ' +
-                (level + d.depth) +
-                '. ' +
-                count(hidden, 'more capability', 'more capabilities') +
-                ' are below them.',
-            ]
-          : []),
-        ...said,
+        ...(hidden ? [shown(a, level + d.depth, hidden)] : []),
+        ...others(scene),
       ],
       source: atlas.source,
       section: 'Domain by domain',

@@ -200,6 +200,23 @@ test('a file that is not a workbook gives a clear error', async () => {
   assert.deepEqual((await readWorkbook(far))[0].rows, [])
 })
 
+test('a small file cannot make a sheet that fills the memory', async () => {
+  const row = (r, column) => `<row r="${r}"><c r="${column}${r}" t="str"><v>x</v></c></row>`
+  const lines = (n, column) => Array.from({ length: n }, (_, i) => row(i + 1, column(i))).join('')
+  const sheet = (rows, rest = '') => `<worksheet><sheetData>${rows}</sheetData>${rest}</worksheet>`
+  // One cell far to the right in each row.
+  const wide = await workbook(sheet(lines(25_000, () => 'ALL')))
+  assert.ok(wide.length < 400_000)
+  await assert.rejects(fromWorkbook(wide), fails('too-large'))
+  // Many merged cells, one over the other.
+  const merges = '<mergeCell ref="A2:A60000"/>'.repeat(500)
+  const deep = sheet(
+    lines(60_000, () => 'A'),
+    `<mergeCells>${merges}</mergeCells>`,
+  )
+  await assert.rejects(fromWorkbook(await workbook(deep)), fails('too-large'))
+})
+
 test('levels as columns keep all five levels, all ids and branches of different depth', () => {
   const m = fromTable(
     parseTable(
@@ -586,10 +603,15 @@ test('a large model makes a deck by level, with one slide for each domain', asyn
   assert.equal(slides.length, 1 + 1 + 8 + 1, 'A first slide, the overview, eight domains, and the word map')
   assert.match(wordsOf(xml.get(slides[0])).join(' '), /2,360 capabilities in 8 domains and 4 levels/)
   assert.ok(wordsOf(xml.get(slides[1])).includes('Capability map, Large. Level 2 of 4'))
+  assert.ok(
+    wordsOf(xml.get(slides[1])).includes(
+      'This slide shows 48 capabilities at level 2. 2,304 more capabilities are below them.',
+    ),
+  )
   const inside = wordsOf(xml.get(slides[2]))
   assert.ok(inside.includes('What is inside Domain 0?'))
   assert.ok(inside.includes('Capability map, Large. Level 3 of 4'))
-  assert.ok(inside.some((t) => t.startsWith('This map shows 36 capabilities at level 3. 252 more')))
+  assert.ok(inside.some((t) => t.startsWith('This slide shows 36 capabilities at level 3. 252 more')))
   for (const name of slides) assert.ok(wordsOf(xml.get(name)).length < 150, 'No slide has all the names')
   // The overview goes to each domain, and each domain goes back.
   assert.equal(all(xml.get(slides[1]), 'hlinkClick').length, 8)

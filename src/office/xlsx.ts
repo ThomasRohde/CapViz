@@ -21,7 +21,12 @@ export interface Sheet {
 }
 
 /** The most rows and columns that CapViz reads. A cell far away from the list is an accident. */
-const most = { rows: 100000, columns: 1000 }
+const most = { rows: 100000, columns: 1000, cells: 2e7 }
+const tooLarge = (name: string) =>
+  new ModelError(
+    'too-large',
+    'The sheet ' + name + ' has too many cells. Remove the columns that are not needed',
+  )
 
 /** `C12` as a row and a column, from 0. */
 function place(ref: string) {
@@ -95,6 +100,7 @@ function readSheet(name: string, xml: string, book: Book): Sheet {
   const merges: NonNullable<Sheet['merges']> = []
   let row = -1,
     column = -1,
+    cells = 0,
     empty = 0
   let type = '',
     style = 0,
@@ -155,6 +161,8 @@ function readSheet(name: string, xml: string, book: Book): Sheet {
         }
         while (rows.length <= row) rows.push([])
         const line = rows[row]
+        cells += Math.max(1, column - line.length)
+        if (cells > most.cells) throw tooLarge(name)
         while (line.length < column) line.push('')
         line[column] = text
       }
@@ -309,8 +317,10 @@ export async function fromWorkbook(
     return texts[texts.length - 1] ?? ''
   })
   const kinds = names.map((n) => (n ? columnKind(n) : undefined))
-  const lines = sheet.rows.map((r) => Array.from({ length: width }, (_, x) => r[x] ?? ''))
+  const lines = sheet.rows.map((r) => [...r])
   // A merged cell has its value only in the first row. An amount is a total, so it is not repeated.
+  const filled = lines.map((r) => r.some(Boolean))
+  let steps = 0
   for (const m of sheet.merges ?? []) {
     // An empty cell of a level already means the same as the cell above it.
     if (m.top <= header || m.bottom === m.top || m.left >= width || kinds[m.left] === 'level') continue
@@ -318,8 +328,10 @@ export async function fromWorkbook(
     if (!text) continue
     const amount = ['cost', 'people'].includes(guessRole(names[m.left], undefined) ?? '')
     if (amount || (!kinds[m.left] && !Number.isNaN(Number(text)))) continue
-    for (let y = m.top + 1; y <= Math.min(m.bottom, lines.length - 1); y++)
-      if (lines[y].some(Boolean)) lines[y][m.left] ||= text
+    const bottom = Math.min(m.bottom, lines.length - 1)
+    steps += Math.max(0, bottom - m.top)
+    if (steps > most.cells) throw tooLarge(sheet.name)
+    for (let y = m.top + 1; y <= bottom; y++) if (filled[y]) lines[y][m.left] ||= text
   }
   const tree = kinds.flatMap((k, x) => (k === 'level' ? [x] : []))
   const total = /^(grand )?(total|sum|average|subtotal)s?:?$/i
@@ -330,6 +342,7 @@ export async function fromWorkbook(
   })
   // A column without a name and without a value is only space.
   const used = names.flatMap((n, x) => (n || body.some((r) => r[x]) ? [x] : []))
+  if (used.length * body.length > most.cells) throw tooLarge(sheet.name)
   const part = (x: number) => {
     const texts = body.map((r) => r[x]).filter(Boolean)
     return !/[)\]]$/.test(names[x]) && texts.length > 0 && texts.every((v) => /^-?[\d.]+%$/.test(v))
@@ -339,7 +352,7 @@ export async function fromWorkbook(
   const key = (x: number) => meaning?.keys.get(names[x])
   const heading = names.map((n, x) => key(x) ?? (n && part(x) ? n + ' (%)' : n))
   const cells = [heading, ...body].map((r) =>
-    used.map((x) => (kinds[x] === 'level' ? oneLine(r[x]) : r[x])),
+    used.map((x) => (kinds[x] === 'level' ? oneLine(r[x] ?? '') : (r[x] ?? ''))),
   )
   if (sheet.empty)
     note(
