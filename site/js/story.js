@@ -75,6 +75,7 @@ export class Story {
     const { key } = chapter
     if (this.scenes.has(key)) return
     const host = document.createElement('div')
+    host.dataset.scene = chapter.view
     this.layers.append(host)
     this.scenes.set(key, this.draw(host, key, chapter))
     this.wake()

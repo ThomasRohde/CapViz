@@ -35,7 +35,19 @@ const span = (h) =>
         : h < 168
           ? `in ${h / 24} days`
           : 'in one week')
-const opening = ['territory', 'iris', 'sealevel', 'periodic', 'shockwave', 'fog', 'transit', 'relief']
+const opening = [
+  'territory',
+  'iris',
+  'iceberg',
+  'constellations',
+  'sealevel',
+  'autumn',
+  'circuit',
+  'balance',
+  'eyes',
+  'periodic',
+  'shockwave',
+].filter(kit.view)
 const story = new Story({
   root: $('#tale'),
   order: kit.order,
