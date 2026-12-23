@@ -3,8 +3,8 @@ import { markup, n } from '../scene/node.js'
 import { atlasFonts, systemFonts } from '../scene/text.js'
 import { boxOf, clip } from './clip.js'
 import type { Extent } from './clip.js'
-import { inkOf, paint } from './paint.js'
-import type { Ink, Item, Label, Matrix, Run, Segment, Shape, Stroke } from './paint.js'
+import { between, inkOf, paint } from './paint.js'
+import type { Ink, Item, Label, Matrix, Run, Segment, Shade, Shape, Stroke } from './paint.js'
 import { xmlEscape } from './xml.js'
 
 /** The size of a shape before the blur, as a part of the blur. See `layers`. */
@@ -58,7 +58,26 @@ const strokeAttrs = (s: Stroke | undefined) =>
       }
     : {}
 
-function shapeSvg({ form, fill, stroke, blur }: Shape): string {
+/** The gradients of one drawing: the name of each one, and its text. */
+type Shades = Map<string, string>
+
+function shadeName({ id, from, to, stops }: Shade, shades: Shades): string {
+  const body =
+    attr({ gradientUnits: 'userSpaceOnUse', x1: from[0], y1: from[1], x2: to[0], y2: to[1] }) +
+    '>' +
+    stops
+      .map(
+        (s) =>
+          '<stop' + attr({ offset: s.at, 'stop-color': '#' + s.color, 'stop-opacity': alpha(s) }) + '/>',
+      )
+      .join('') +
+    '</linearGradient>'
+  let name = shades.get(body)
+  if (!name) shades.set(body, (name = id + '-' + (shades.size + 1)))
+  return 'url(#' + name + ')'
+}
+
+function shapeSvg({ form, fill, stroke, blur, evenodd }: Shape, shades: Shades): string {
   if (blur && fill) {
     // Office ignores a blur. Some shapes on top of each other, each a little smaller, look the same.
     let before = 0
@@ -66,13 +85,17 @@ function shapeSvg({ form, fill, stroke, blur }: Shape): string {
       .map((k, i) => {
         const part = (strength[i] * fill.alpha - before) / (1 - before)
         before = strength[i] * fill.alpha
-        return shapeSvg({ kind: 'shape', form: grown(form, k * blur), fill: { ...fill, alpha: part } })
+        const { color } = fill
+        return shapeSvg(
+          { kind: 'shape', form: grown(form, k * blur), fill: { color, alpha: part } },
+          shades,
+        )
       })
       .join('')
   }
   const look = {
-    fill: fill ? '#' + fill.color : 'none',
-    'fill-opacity': fill && alpha(fill),
+    fill: fill?.shade ? shadeName(fill.shade, shades) : fill ? '#' + fill.color : 'none',
+    'fill-opacity': fill?.shade ? undefined : fill && alpha(fill),
     ...strokeAttrs(stroke),
   }
   if (form.type === 'rect') {
@@ -85,7 +108,9 @@ function shapeSvg({ form, fill, stroke, blur }: Shape): string {
       ? '<circle' + attr({ cx: x, cy: y, r: rx, ...look }) + '/>'
       : '<ellipse' + attr({ cx: x, cy: y, rx, ry, ...look }) + '/>'
   }
-  return '<path' + attr({ d: pathText(form.path), ...look }) + '/>'
+  return (
+    '<path' + attr({ d: pathText(form.path), ...look, 'fill-rule': evenodd ? 'evenodd' : undefined }) + '/>'
+  )
 }
 
 /** The font names without quotes. Each computer with Office has Arial. */
@@ -105,6 +130,16 @@ function labelSvg(label: Label): string {
   }
   const [first] = lines
   return lines
+    .flatMap((line) => {
+      if (!line.places) return [line]
+      // One text for each letter, because Office does not know a list of places.
+      const letters = line.runs.flatMap((r) => [...r.text].map((text): Run => ({ ...r, text })))
+      return letters.flatMap((r, i) =>
+        r.text.trim() && line.places![i] !== undefined
+          ? [{ x: line.places![i], y: line.y, runs: [r] }]
+          : [],
+      )
+    })
     .map(({ x, y, runs }) => {
       const spin = turn ? { transform: `rotate(${n(turn)} ${n(first.x)} ${n(first.y)})` } : {}
       const look = (r: Run) => ({
@@ -138,9 +173,9 @@ function labelSvg(label: Label): string {
 
 const matrixText = (m: Matrix) => 'matrix(' + m.map((v) => String(Number(v.toFixed(5)))).join(' ') + ')'
 
-function itemSvg(item: Item): string {
-  if (item.kind === 'group') return '<g>' + item.items.map(itemSvg).join('') + '</g>'
-  if (item.kind === 'shape') return shapeSvg(item)
+function itemSvg(item: Item, shades: Shades): string {
+  if (item.kind === 'group') return '<g>' + item.items.map((i) => itemSvg(i, shades)).join('') + '</g>'
+  if (item.kind === 'shape') return shapeSvg(item, shades)
   if (item.kind === 'label') return labelSvg(item)
   return '<g' + attr({ transform: matrixText(item.matrix) }) + '>' + markup(item.mark) + '</g>'
 }
@@ -159,7 +194,14 @@ export function toPlainSvg(scene: Scene, options: { ground?: boolean } = {}): st
     height,
     viewBox: `0 0 ${width} ${height}`,
   })
-  return '<svg' + root + '>' + ground + paint(scene).map(itemSvg).join('') + '</svg>'
+  const shades: Shades = new Map()
+  const body = paint(scene)
+    .map((i) => itemSvg(i, shades))
+    .join('')
+  const defs = [...shades]
+    .map(([text, name]) => '<linearGradient id="' + xmlEscape(name) + '"' + text)
+    .join('')
+  return '<svg' + root + '>' + (defs && '<defs>' + defs + '</defs>') + ground + body + '</svg>'
 }
 
 // Native shapes of PowerPoint ---------------------------------------------------------------------
@@ -178,11 +220,40 @@ export interface NativeOptions {
   description: string
 }
 
-const inkXml = (i: Ink) =>
-  '<a:solidFill><a:srgbClr val="' +
+const colorXml = (i: Ink) =>
+  '<a:srgbClr val="' +
   i.color +
-  (i.alpha < 0.998 ? '"><a:alpha val="' + Math.round(i.alpha * 100000) + '"/></a:srgbClr>' : '"/>') +
-  '</a:solidFill>'
+  (i.alpha < 0.998 ? '"><a:alpha val="' + Math.round(i.alpha * 100000) + '"/></a:srgbClr>' : '"/>')
+const inkXml = (i: Ink) => '<a:solidFill>' + colorXml(i) + '</a:solidFill>'
+
+/** The colour of a gradient at a place along its line. */
+function shadeAt(stops: Shade['stops'], t: number): Ink {
+  const next = stops.findIndex((s) => s.at >= t)
+  if (next < 1) return stops[next < 0 ? stops.length - 1 : 0]
+  const [a, b] = [stops[next - 1], stops[next]]
+  return between(a, b, (t - a.at) / (b.at - a.at || 1))
+}
+
+/** A gradient of PowerPoint goes from one side of the shape to the other. So it can be a part of the full one. */
+function shadeXml({ from, to, stops }: Shade, box: Extent): string {
+  const [dx, dy] = [to[0] - from[0], to[1] - from[1]]
+  const long = Math.hypot(dx, dy) || 1
+  const [ux, uy] = [dx / long, dy / long]
+  const half = (Math.abs(box.width * ux) + Math.abs(box.height * uy)) / 2
+  const middle = (box.x + box.width / 2 - from[0]) * ux + (box.y + box.height / 2 - from[1]) * uy
+  const [start, end] = [(middle - half) / long, (middle + half) / long]
+  if (!(end > start)) return inkXml(shadeAt(stops, start))
+  const list = [
+    { at: 0, ...shadeAt(stops, start) },
+    ...stops
+      .filter((s) => s.at > start && s.at < end)
+      .map((s) => ({ ...s, at: (s.at - start) / (end - start) })),
+    { at: 1, ...shadeAt(stops, end) },
+  ]
+  const turn = Math.round((((Math.atan2(dy, dx) * 180) / Math.PI + 360) % 360) * 60000)
+  const gs = list.map((s) => `<a:gs pos="${Math.round(s.at * 100000)}">${colorXml(s)}</a:gs>`).join('')
+  return `<a:gradFill rotWithShape="1"><a:gsLst>${gs}</a:gsLst><a:lin ang="${turn}" scaled="0"/></a:gradFill>`
+}
 
 const around = (boxes: readonly Extent[]): Extent => {
   const x = Math.min(...boxes.map((b) => b.x)),
@@ -194,6 +265,9 @@ const around = (boxes: readonly Extent[]): Extent => {
     height: Math.max(...boxes.map((b) => b.y + b.height)) - y,
   }
 }
+
+const faceOf = ({ family }: Label) =>
+  /Barlow/.test(family) ? atlasFonts.label : /DM Sans/.test(family) ? atlasFonts.body : systemFonts.label
 
 /** Parts of a font size from the baseline to the middle of a line of text. */
 const middle = 0.33
@@ -266,22 +340,33 @@ export function toShapes(scene: Scene, o: NativeOptions): { xml: string; next: n
       '/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>' +
       place(box) +
       geometry +
-      (s.fill ? inkXml(s.fill) : '<a:noFill/>') +
+      (s.fill ? (s.fill.shade ? shadeXml(s.fill.shade, box) : inkXml(s.fill)) : '<a:noFill/>') +
       lineXml(s.stroke) +
       soft +
       '</p:spPr></p:sp>'
     return [xml, box]
   }
 
+  /** A text with a place for each letter becomes one text, with its own space after each letter. */
+  const spread = (l: Label): Label => {
+    const [line] = l.lines
+    if (!line.places) return l
+    const face = faceOf(l)
+    const wide = (r: Run) => face.width(r.text, l.size, r.bold ? 700 : 400)
+    const letters = line.runs.flatMap((r) => [...r.text].map((text): Run => ({ ...r, text })))
+    const left = letters.map((r, i) => (line.places![i] ?? 0) - wide(r) / 2)
+    const runs = letters.map((r, i) =>
+      i + 1 < letters.length ? { ...r, spacing: left[i + 1] - left[i] - wide(r) } : r,
+    )
+    return { ...l, anchor: 'start', lines: [{ x: left[0], y: line.y, runs }] }
+  }
+
   const label = (l: Label): [string, Extent] => {
+    const face = faceOf(l)
     const widths = l.lines.map((line) => {
-      const face = /Barlow/.test(l.family)
-        ? atlasFonts.label
-        : /DM Sans/.test(l.family)
-          ? atlasFonts.body
-          : systemFonts.label
       return line.runs.reduce(
-        (a, r) => a + face.width(r.text, l.size, r.bold ? 700 : 400) + r.text.length * l.spacing,
+        (a, r) =>
+          a + face.width(r.text, l.size, r.bold ? 700 : 400) + r.text.length * (r.spacing ?? l.spacing),
         0,
       )
     })
@@ -311,7 +396,7 @@ export function toShapes(scene: Scene, o: NativeOptions): { xml: string; next: n
       '"' +
       (r.bold ? ' b="1"' : ' b="0"') +
       (l.strike ? ' strike="sngStrike"' : '') +
-      (l.spacing ? ' spc="' + points(l.spacing) + '"' : '') +
+      ((r.spacing ?? l.spacing) ? ' spc="' + points(r.spacing ?? l.spacing) + '"' : '') +
       ' dirty="0">' +
       inkXml(r) +
       glow +
@@ -348,7 +433,7 @@ export function toShapes(scene: Scene, o: NativeOptions): { xml: string; next: n
     const made = items.flatMap((i): [string, Extent][] => {
       // A soft edge of PowerPoint is inside the shape, so the shape itself can go to the edge of the frame.
       if (i.kind === 'shape') return (i.blur ? clip(i, frame) : [i]).map((s) => shape(s, name))
-      if (i.kind === 'label') return [label(i)]
+      if (i.kind === 'label') return [label(spread(i))]
       if (i.kind === 'group') {
         const inner = group(i.items, o.names.get(i.id ?? '') ?? i.id ?? 'Group')
         return inner ? [inner] : []
