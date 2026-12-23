@@ -302,9 +302,10 @@ export const kit = {
     toSvg(sketch(view, { model: kit.model(model, view), width: 1600, height: 1000 })),
   poster: (view) =>
     toSvg(draw(atlas, view, { width: 1800, height: 1273, frame: 'poster', fonts: 'atlas' })),
-  save(text, name) {
+  save: (text, name) => kit.keep(new Blob([text], { type: 'image/svg+xml' }), name),
+  keep(blob, name) {
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([text], { type: 'image/svg+xml' }))
+    a.href = URL.createObjectURL(blob)
     a.download = name
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)

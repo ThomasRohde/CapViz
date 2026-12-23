@@ -453,6 +453,86 @@
   font-weight: 700;
 }
 
+/* A place for a file of the reader. */
+.drop {
+  margin-top: clamp(40px, 5vw, 80px);
+}
+.slot {
+  padding: clamp(24px, 3vw, 48px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 20px clamp(32px, 6vw, 110px);
+  align-items: center;
+  border: 3px dashed var(--ink);
+  border-radius: 10px;
+}
+.slot h3 {
+  margin: 0;
+  max-width: 9em;
+  font: 700 clamp(34px, 4vw, 68px) / 0.98 var(--sign);
+  letter-spacing: -0.012em;
+}
+.slot > div {
+  display: grid;
+  gap: 18px;
+}
+.slot label {
+  position: relative;
+  cursor: pointer;
+}
+.slot input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.slot label:has(:focus-visible) {
+  outline: 3px solid var(--sun);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--ink);
+}
+#fileNote {
+  padding: 18px 0 14px;
+  scroll-margin-top: 64px;
+  font-weight: 650;
+}
+#fileNote:empty {
+  display: none;
+}
+#fileNote.bad {
+  margin-top: 14px;
+  padding: 14px 18px;
+  background: #fff;
+  border-radius: 6px;
+}
+#fileNote.bad + .result {
+  margin-top: 14px;
+}
+.drop .sheet {
+  height: clamp(340px, 46vw, 72vh);
+}
+.drop .line {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  padding-block: 14px;
+}
+.dropAll {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--sun);
+  pointer-events: none;
+}
+.dropAll p {
+  max-width: 9em;
+  font: 700 clamp(48px, 9vw, 150px) / 0.95 var(--sign);
+  text-align: center;
+}
+
 /* The large model. The map goes to the edges of the window. */
 .large {
   padding: clamp(72px, 9vw, 150px) var(--gutter) clamp(40px, 5vw, 80px);
@@ -959,8 +1039,13 @@ dialog[open] {
   }
 }
 @media (max-width: 820px) {
-  .text {
+  .text,
+  .slot {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .drop .sheet {
+    height: 118vw;
+    max-height: 70svh;
   }
   .words,
   .opening .words {

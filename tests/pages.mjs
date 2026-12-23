@@ -393,6 +393,64 @@ async function large(base) {
   console.log(`The large map shows ${top} of ${all} capabilities, flies, stops and finds a name`)
 }
 
+// A file of the reader: from the button, from a drop, to a deck, and to the app.
+async function files(base) {
+  const page = await tab(base, { viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' })
+  const office = []
+  page.on('request', (r) => /office\/(?!size)/.test(r.url()) && office.push(r.url()))
+  await ready(page, base)
+  await look(page, '#drop')
+  assert.deepEqual(office, [], 'the code for Office files waits for a file')
+  const note = page.locator('#fileNote')
+  const shown = async (kind) => {
+    await page.waitForFunction(
+      (k) => new RegExp(k).test(document.querySelector('#fileNote').textContent),
+      kind,
+    )
+    return note.textContent()
+  }
+  for (const name of ['harbour.xlsx', 'harbour-exchange.xml', 'harbour.archimate']) {
+    await page.setInputFiles('#file', 'tests/files/' + name)
+    assert.match(await shown(`^${name}.* views are open`), / of \d+ views/)
+    await page.waitForSelector('#fileSheet svg [data-cap]')
+  }
+  await page.setInputFiles('#file', {
+    name: 'photo.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3]),
+  })
+  await shown('^photo.png does not open')
+  assert.ok(await page.locator('#fileNote.bad').isVisible())
+
+  // The file lands on another part of the page.
+  await page.evaluate(() => {
+    const data = new DataTransfer()
+    data.items.add(
+      new File(['Domain,Capability,Cost\nBake,Knead,4\nBake,Rise,2\nSell,Take money,3'], 'bakery.csv'),
+    )
+    const send = (type) =>
+      document
+        .querySelector('.bar')
+        .dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }))
+    send('dragenter')
+    if (document.querySelector('#dropAll').hidden) throw Error('no place for the file')
+    send('drop')
+  })
+  assert.match(await shown('^bakery.csv'), /: 3 capabilities in 2 levels/)
+  assert.ok(await page.locator('#dropAll').isHidden())
+
+  const [deck] = await Promise.all([page.waitForEvent('download'), page.click('#fileDeck')])
+  assert.equal(deck.suggestedFilename(), 'bakery.pptx')
+  const zip = readFileSync(await deck.path()).toString('latin1')
+  const slides = new Set(zip.match(/ppt\/slides\/slide\d+\.xml/g)).size
+  assert.match(await shown('is ready'), new RegExp(`It has ${slides} slides`))
+  await page.click('#fileApp')
+  await page.waitForURL(/atlas.*model=own/)
+  await page.getByText('Knead').first().waitFor()
+  await page.close()
+  console.log('Excel, ArchiMate and CSV files open, and go to PowerPoint and to the app')
+}
+
 async function music(base) {
   const page = await tab(base, { viewport: { width: 1280, height: 860 } })
   await ready(page, base)
@@ -530,6 +588,7 @@ try {
     calm: () => story(base, { ...desk, reducedMotion: 'reduce' }, 'reduced motion'),
     tools: () => tools(base),
     clip: () => clip(base),
+    files: () => files(base),
     large: () => large(base),
     music: () => music(base),
     frame: () => frame(base),

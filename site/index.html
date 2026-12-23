@@ -215,7 +215,8 @@
           <h2 id="appTitle">Paste a sheet. Get thirty-two views.</h2>
           <p>
             CapViz Atlas is the app on top of the library. Here it reads a sheet of 19 rows from an example
-            airline. Each column opens more views.
+            airline. Each column opens more views. It also opens an Excel workbook or an ArchiMate file, and
+            you can take the result back as a PowerPoint deck.
           </p>
           <p class="actions">
             <a class="button" href="atlas/">Open the app</a>
@@ -257,6 +258,35 @@
             </ol>
           </div>
         </figure>
+        <div class="drop" id="drop">
+          <div class="slot">
+            <h3>Open your own file here.</h3>
+            <div>
+              <p>
+                Choose a file, or drop it on this page. It can be Excel, ArchiMate, CSV or JSON, and it
+                stays in your browser.
+              </p>
+              <p class="actions">
+                <label class="button"
+                  >Choose a file<input
+                    type="file"
+                    id="file"
+                    accept=".xlsx,.xlsm,.xml,.archimate,.csv,.tsv,.txt,.json"
+                /></label>
+                <button type="button" class="button quiet" id="fileTry">Try our bank in Excel</button>
+              </p>
+            </div>
+          </div>
+          <p id="fileNote" role="status"></p>
+          <div class="result" id="fileResult" hidden>
+            <div class="tabs" id="fileViews" role="group" aria-label="View of your file"></div>
+            <div class="sheet" id="fileSheet"></div>
+            <p class="line">
+              <button type="button" class="button" id="fileDeck">Save as PowerPoint</button>
+              <a class="button quiet" id="fileApp" href="atlas/">Open it in the app</a>
+            </p>
+          </div>
+        </div>
       </section>
 
       <section class="large" id="large" aria-labelledby="largeTitle">
@@ -451,6 +481,8 @@
         <a href="https://github.com/ThomasRohde/CapViz/issues">Report a problem</a>
       </nav>
     </footer>
+
+    <div class="dropAll" id="dropAll" hidden><p>Drop it. The file stays in this browser.</p></div>
 
     <dialog id="viewer" aria-labelledby="viewerName">
       <div class="viewerBar">
