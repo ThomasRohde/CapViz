@@ -1,7 +1,7 @@
 {
   "name": "capviz",
   "version": "1.0.0",
-  "description": "See one capability model in 22 ways. A TypeScript library without dependencies, for the browser and for Node.",
+  "description": "Draw one business capability model in 22 views, and each view answers one question. A TypeScript library without dependencies, for the browser and for Node.",
   "homepage": "https://thomasrohde.github.io/CapViz/",
   "repository": {
     "type": "git",
@@ -12,12 +12,16 @@
   },
   "keywords": [
     "capability-map",
+    "capability-model",
+    "capability-mapping",
     "business-capabilities",
     "business-architecture",
     "enterprise-architecture",
+    "visualization",
     "data-visualization",
     "svg",
     "diagram",
+    "web-component",
     "typescript"
   ],
   "license": "MIT",

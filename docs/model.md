@@ -1,6 +1,6 @@
 # The model
 
-A model is a tree of capabilities. Each capability can have any attributes that you want. Beside the tree, a model can have links and sets. CapViz never changes your model, and it never removes a key that it does not know.
+A model is a tree of capabilities. Only the names are necessary. Each capability can also have attributes, such as a cost or an owner, and each attribute opens more views. You keep your own names for them.
 
 - [Start with names](#start-with-names)
 - [Attributes](#attributes)
@@ -8,15 +8,12 @@ A model is a tree of capabilities. Each capability can have any attributes that 
 - [Sets](#sets)
 - [An earlier version](#an-earlier-version)
 - [A sheet](#a-sheet)
+- [Your own column names](#your-own-column-names)
 - [Problems in the data](#problems-in-the-data)
 
-The [JSON schema](../schema/model-v1.json) has all details. Add this line to a model, and your editor helps you to write it:
-
-```json
-"$schema": "https://thomasrohde.github.io/CapViz/schema/model-v1.json"
-```
-
 ## Start with names
+
+You can write a model as JSON, or as an object in your code. If your data is in Excel, go to [a sheet](#a-sheet).
 
 ```json
 {
@@ -37,33 +34,47 @@ The [JSON schema](../schema/model-v1.json) has all details. Add this line to a m
 - The top level is a **domain**. The level below it is a **group**. The last level is a **capability**. The tree can have any depth. A domain can hold capabilities directly, without a group.
 - `id` is optional, but give one. Links, sets and earlier versions use it. Without an id, CapViz uses the position, such as `2.1.3`, and that changes when you move a capability.
 - `short` is for views with little space.
-- A list of capabilities is also a model. So is `{ "capabilities": [] }` or `{ "tree": {} }`.
-- If the model has one root, CapViz uses the name of the root for the model and shows its children as the domains.
+- A list of capabilities is also a model, without the object around it. The key `capabilities` is another name for `roots`. The key `tree` holds one capability with all others below it.
+- If the model has one root, CapViz shows its children as the domains.
+
+CapViz never changes your model, and it never removes a key that it does not know. The [JSON schema](../schema/model-v1.json) has all details. Add this line to a model, and your editor helps you to write it:
+
+```json
+"$schema": "https://thomasrohde.github.io/CapViz/schema/model-v1.json"
+```
 
 ## Attributes
 
 Any other key on a capability is an attribute:
 
 ```json
-{ "id": "fuel", "name": "Fuel Management", "maturity": 3, "annualCost": 41, "vendor": "Shell" }
+{ "id": "fuel", "name": "Fuel Management", "maturity": 3, "annualCost": 41, "vendor": "Northern Fuel" }
 ```
 
-CapViz finds the type of each attribute: a number, a category, a date, a series of numbers, or a text. A view then asks for a **role**, not for a name. CapViz finds the role from the name of the attribute.
+CapViz finds the type of each attribute: a number, a category, a date, a series of numbers, or a text.
+
+- Write a date as `2026-03-10` or `2026-03`.
+- Write a series as a list with one number for each period: `"load": [60, 75, 110]`.
+- If you do not know a value, leave it out. One text such as `"n/a"` makes the attribute a text for all capabilities, and then a view cannot use it as a number.
+
+A view asks for a **role**, not for a name. CapViz finds the role from the name of the attribute. Large letters, spaces and hyphens make no difference.
 
 | Role | What it means | Names that CapViz knows |
 |---|---|---|
-| `maturity` | How good it is now | maturity, now, current, as-is, score, rating, health |
-| `target` | How good it must be | target, to-be, goal, ambition |
+| `maturity` | How good it is now | maturity, now, current, as-is, score, rating, level, health, performance |
+| `target` | How good it must be | target, to-be, goal, desired, ambition, future |
 | `importance` | How much it matters to the strategy | importance, strategic, priority, criticality |
 | `cost` | Money | cost, spend, budget, opex, investment, TCO |
 | `people` | Persons | FTE, headcount, staff, employees |
 | `advantage` | The lead over the market | advantage, lead, differentiation, uniqueness |
 | `assessed` | The date of the last assessment | assessed, reviewed, updated |
-| `load` | The work in each period, as a series | load, demand, utilisation, volume |
+| `load` | The work in each period, as a series | load, demand, utilisation, workload, volume |
 | `partner` | The same measure for another organisation | partner, peer, benchmark, theirs |
-| `decision` | Keep, take or build | decision, disposition, verdict |
+| `decision` | Keep ours, use theirs or build new | decision, disposition, choice, verdict |
 | `risk` | A level of risk | risk, exposure, threat |
-| `aspect` | One part of the maturity, such as people or data. Give at least three. | Only by declaration |
+| `aspect` | One part of the maturity, such as people or data. Give at least three | None. Declare it in `measures` |
+
+A longer name also works when it starts or ends with one of these words, such as `Annual run cost` or `Rating 2026`.
 
 When a name does not tell the role, or when you want a better label, declare the attribute in `measures`. Each fact is optional.
 
@@ -77,7 +88,11 @@ When a name does not tell the role, or when you want a better label, declare the
 }
 ```
 
-**Values on groups.** A group gets the mean of its capabilities. For `cost` and `people` it gets the sum. Use `aggregate` to change this. The opposite also works: put a value on a group, and each capability below it gets that level, or an equal part of that sum.
+`domain` is the scale, from the lowest value to the highest value. `aggregate` tells how a group gets its value: `mean`, `sum`, `max` or `min`.
+
+**Values on groups.** A group gets the mean of its capabilities. For `cost` and `people` it gets the sum. The opposite also works: put a value on a group, and each capability below it gets that level, or an equal part of that sum.
+
+**Ages.** For a date, CapViz shows the age. It counts back from `asOf`, a date at the top level of the model. Without `asOf`, it counts back from the latest date in the data. So the picture does not change when you open it next month.
 
 ## Links
 
@@ -87,11 +102,11 @@ When a name does not tell the role, or when you want a better label, declare the
 { "links": [{ "from": "crew", "to": "boarding", "delay": 2 }] }
 ```
 
-A link can point to a group. Then it stands for all capabilities below that group. The [contact map](views.md#contact-map), the [shock wave](views.md#shock-wave) and the [compass](views.md#compass) use links.
+`crew` and `boarding` are the ids of two capabilities. A link can also point to a group. Then it stands for all capabilities below that group. The [contact map](views.md#contact-map), the [shock wave](views.md#shock-wave) and the [compass](views.md#compass) use links.
 
 ## Sets
 
-A set is a list of things that use or change capabilities. CapViz knows five roles: `products`, `journeys`, `systems`, `programmes` and `units`. You can also add sets of your own, and use them in [a view of your own](custom-views.md).
+A set is a list of things that use or change capabilities. CapViz knows five roles: `products`, `journeys`, `systems`, `programmes` and `units`. A unit is a part of the organisation, such as an owner or a team. You can also add sets of your own, and use them in [a view of your own](custom-views.md).
 
 ```json
 {
@@ -116,33 +131,95 @@ A set is a list of things that use or change capabilities. CapViz knows five rol
 ```
 
 - For a journey, the order of the capabilities is the order of the steps. To get a [score](views.md#score), give each step a time: `{ "capability": "booking", "start": 2, "end": 5 }`. `stages` and `mood` are optional.
-- For a system, `state` can be `supported`, `ageing`, `end` or `none`. CapViz also reads other words, such as invest, migrate and eliminate.
+- For a system, `state` tells how long it has support: `supported`, `ageing`, `end` or `none`. CapViz also reads other words, such as invest, migrate and eliminate.
+- For a programme, `start` and `end` are dates or numbers on one time axis.
 - `color` gives an item its own colour.
 
 ## An earlier version
 
-Put the earlier model in `baseline`. The [redline](views.md#redline) then shows what is new, what is gone, what has a new name and what moved. The same id means the same capability. The function `compare(before, after)` gives the same list as data.
+Put the earlier model in `baseline`. The [redline](views.md#redline) then shows what is new, what is gone, what has a new name and what moved. The same id means the same capability, so give each capability an id.
+
+```json
+{
+  "roots": [{ "id": "crew", "name": "Crew Planning" }, { "id": "fuel", "name": "Fuel Management" }],
+  "baseline": { "roots": [{ "id": "crew", "name": "Crew Rostering" }] }
+}
+```
+
+The function `compare` gives the same list as data. It takes two atlases:
+
+```js
+import { compare, createAtlas } from 'capviz'
+
+for (const change of compare(createAtlas(before), createAtlas(after)))
+  console.log(change.kind, change.name) // renamed Crew Planning, added Fuel Management
+```
 
 ## A sheet
 
-`parseTable` reads rows from a spreadsheet, a CSV file or a TSV file. `fromTable` makes a model from the rows.
+A sheet has one row for each capability. [Atlas](https://thomasrohde.github.io/CapViz/atlas/) reads it when you paste the rows. In code, `parseTable` reads the text, and `fromTable` makes a model from the rows.
 
 | Domain | Capability | Maturity | Cost | Owner | Systems | Needs |
 |---|---|---|---|---|---|---|
 | Operations | Crew Rostering | 2.5 | 8.8 | Operations | Roster tool | Aircraft Assignment (6 h) |
 | Operations | Fuel Management | 3 | 41 | Operations; Finance | Fuel desk | |
 
-- The columns Domain, Group and Capability, or Level 1, Level 2 and so on, make the tree. A column with the name Parent also works.
+- The columns Domain, Group and Capability, or Level 1, Level 2 and so on, make the tree. You can leave a cell empty when it repeats the cell above it.
+- A table with the columns ID, Name and Parent also works. Parent holds the ID or the name of the capability above.
 - Owner, Systems, Products, Journeys and Projects become sets. Put a semicolon between two names. For a journey, a number gives the position: `Book a flight (2)`.
 - Needs becomes links. `Aircraft Assignment (6 h)` has a delay of 6 hours. You can also write `2 d` for days.
 - All other columns become attributes.
 
-`withValues(model, values)` adds columns from another table to a model that you already have.
+```js live
+import { fromTable, mount, parseTable } from 'capviz'
+
+// The separator is a comma, a semicolon or a tab.
+const sheet = `Domain,Capability,Maturity,Target,Cost,Needs
+Operations,Crew Rostering,2.5,4,8.8,Aircraft Assignment (6 h)
+Operations,Aircraft Assignment,3.5,4,3.3,Line Maintenance (6 h)
+Operations,Fuel Management,3,3.5,41,
+Engineering,Line Maintenance,4,4,33.5,Parts Supply (12 h)
+Engineering,Parts Supply,2,3.5,21.9,
+Customer,Check-in,4,4.5,7.7,
+Customer,Boarding,3.5,4,5.1,Crew Rostering (4 h); Check-in (1 h)`
+
+const model = fromTable(parseTable(sheet), { name: 'Airline' })
+
+mount('#map', { model, view: 'compass', fonts: 'atlas' })
+```
+
+The [example sheet](../models/airline.tsv) has more rows and all these columns.
+
+**Excel files.** CapViz reads text, not `.xlsx` files. Copy the cells and paste them, or save the sheet as **CSV UTF-8**. Then letters such as æ, é and ü stay correct. Look at these points before you copy:
+
+- Write numbers without a separator for thousands: `1200`, not `1,200`. In rows that you paste, CapViz reads a comma as the decimal sign, so `1,200` becomes 1.2.
+- Write numbers without a currency sign. Put the unit in `measures`.
+- Give date cells the format `yyyy-mm-dd`.
+
+## Your own column names
+
+Tell `fromTable` which columns make the tree, and use `measures` to tell what the numbers mean. Use the names exactly as they are in the sheet.
+
+```js
+const rows = parseTable(sheet)
+const model = {
+  ...fromTable(rows, { levels: ['Business area', 'Capability L2'] }),
+  measures: { Q7: { label: 'Digital maturity', role: 'maturity', domain: [1, 5] } },
+}
+```
+
+For a table with a parent column, use `{ id: 'Key', label: 'Title', parent: 'Belongs to' }`. There is [a complete recipe](recipes.md#an-export-with-your-own-column-names).
+
+To add values from another source to a model, use `withValues`. The keys are the ids of the capabilities:
+
+```js
+const richer = withValues(model, { crew: { cost: 9 }, fuel: { cost: 41 } })
+```
 
 ## Problems in the data
 
 A fault that makes a drawing impossible stops with a `ModelError`. It has a `code`, a message and the `id`. Examples are two capabilities with the same id, or a capability without a name.
 
-A small fault does not stop the drawing. You find it in `createAtlas(model).issues`. An example is a link to a capability that is not in the model.
+A small fault does not stop the drawing. You find it in `createAtlas(model).issues`. An example is a link to a capability that is not in the model. Look at this list each time you make a new model.
 
 When a view needs more data, `draw` stops with a `MissingDataError`. `mount` shows a short text that tells the reader what to add. Use `overview(model)` to know this before you draw.

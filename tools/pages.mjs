@@ -1,5 +1,6 @@
-import { copyFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { pages } from './site/index.mjs'
 
 // Preserve the project prefix during local preview and browser tests.
 const root = '.tmp/pages/CapViz'
@@ -17,7 +18,9 @@ function include(dir, allowed, to = dir) {
 
 // The public page. Its film pipeline in site/film stays out of the site.
 copy('site/index.html', 'index.html')
+copy('site/base.css', 'base.css')
 copy('site/site.css', 'site.css')
+copy('site/pages.css', 'pages.css')
 copy('site/preview.png', 'preview.png')
 include('site/js', /\.js$/, 'js')
 include('site/voice', /^(voice\.json|.*\.mp3)$/, 'voice')
@@ -39,3 +42,10 @@ include('dist', /^(capviz|index|core|algorithms|evaluation|render|model|scene|vi
 include('schema', /\.json$/)
 include('models', /\.(json|tsv)$/)
 include('fonts', /\.(woff2|css)$|^LICENSE$/)
+// The pages for each view, the templates, the demos and the guides.
+for (const { path, text, from } of await pages()) {
+  const file = join(root, path)
+  mkdirSync(dirname(file), { recursive: true })
+  if (from) copyFileSync(from, file)
+  else writeFileSync(file, text)
+}

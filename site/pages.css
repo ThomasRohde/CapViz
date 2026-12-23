@@ -1,0 +1,153 @@
+/* The pages below the home page: views, templates, play and docs. base.css comes first. */
+body {
+  padding-top: 64px;
+  background: var(--ground, #fff);
+}
+.bar {
+  --bar: var(--ground, #fff);
+}
+main {
+  display: block;
+}
+h3,
+h4,
+ol,
+dl,
+dd,
+table,
+blockquote {
+  margin: 0;
+  padding: 0;
+}
+h3 {
+  font: 700 26px/1.1 var(--sign);
+}
+h4 {
+  font:
+    650 18px/1.3 'DM Sans',
+    sans-serif;
+}
+main h1 {
+  font-size: clamp(44px, 6vw, 96px);
+}
+main h2 {
+  font-size: clamp(32px, 3.6vw, 56px);
+}
+
+/* The first section of a page. Its colour is the ground of the page. */
+.head {
+  padding: clamp(28px, 5vw, 72px) var(--gutter);
+  background: var(--ground, #fff);
+  color: var(--ground-ink, var(--ink));
+  display: grid;
+  gap: 20px;
+}
+.head > p {
+  max-width: 40em;
+  font-size: clamp(18px, 1.5vw, 22px);
+}
+/* A band across the page. Give it a colour with --band and --band-ink. */
+.band-row {
+  padding: clamp(40px, 6vw, 88px) var(--gutter);
+  background: var(--band, #fff);
+  color: var(--band-ink, var(--ink));
+}
+.crumbs {
+  font-size: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.crumbs a {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+}
+.crumbs :not(:last-child)::after {
+  content: '/';
+  margin-left: 10px;
+  opacity: 0.6;
+}
+
+/* Text of a guide */
+.prose {
+  max-width: 44em;
+}
+.prose > * + * {
+  margin-top: 1em;
+}
+.prose > :is(h2, h3, h4) {
+  scroll-margin-top: 84px;
+}
+.prose > * + h2 {
+  margin-top: 1.4em;
+}
+.prose > * + h3 {
+  margin-top: 1.7em;
+}
+.prose :is(ul, ol) {
+  padding-left: 1.3em;
+}
+.prose li + li {
+  margin-top: 0.35em;
+}
+.prose :is(img, svg) {
+  max-width: 100%;
+  height: auto;
+}
+code,
+pre {
+  font-family: ui-monospace, 'Cascadia Code', SFMono-Regular, Menlo, Consolas, monospace;
+}
+:not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: rgb(16 43 53 / 0.08);
+  font-size: 0.88em;
+  overflow-wrap: anywhere;
+}
+pre {
+  padding: 18px 20px;
+  border-radius: 8px;
+  overflow: auto;
+  background: var(--ink);
+  color: #e6eff2;
+  font-size: 15px;
+  line-height: 1.6;
+  tab-size: 2;
+}
+pre s {
+  color: #93aab3;
+  text-decoration: none;
+}
+pre i {
+  color: var(--sun);
+  font-style: normal;
+}
+/* A wide table scrolls in its own box. */
+.scroll {
+  overflow-x: auto;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 16px;
+}
+th,
+td {
+  padding: 10px 18px 10px 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+th {
+  font-weight: 650;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
