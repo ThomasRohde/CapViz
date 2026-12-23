@@ -51,7 +51,7 @@ try {
   assert.match(await path(), /Levels 1 to 2 of 5\. 102 of 3,073 capabilities/)
   await page.click('[aria-label="Show one level less"]')
   assert.match(await path(), /Level 1 of 5\. 12 of 3,073/)
-  assert.equal(await at('level'), '1')
+  assert.equal(await at('levels'), '1')
   await still()
   await page.click('[aria-label="Show one level more"]')
   await still()
