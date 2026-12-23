@@ -30,6 +30,35 @@ export interface Run {
   teams: Team[]
   /** For each change: the work goes back to a team that had it before. */
   back: boolean[]
+  /** The number of steps that start before an earlier step ends. Then the order says less. */
+  overlaps: number
+  /** The largest number of teams that work at the same time. */
+  together: number
+  /** The pairs of teams that give work to each other, the most frequent pair first. */
+  ties: Tie[]
+}
+/** Two teams, and how many times the work goes from one to the other, in both directions. */
+export interface Tie {
+  a: Team
+  b: Team
+  times: number
+}
+/** A path with more changes than this is a tangle, so its lines between two bumpers become one. */
+export const longRun = 12
+export const joined = (run: Run) => run.changes > longRun
+
+/** Count the changes between each pair of teams. */
+export function tiesOf(all: readonly (readonly Visit[])[]): Tie[] {
+  const ties = new Map<string, Tie>()
+  for (const visits of all)
+    visits.slice(1).forEach((v, i) => {
+      const [a, b] = [visits[i].team, v.team].sort((p, q) => (p.id < q.id ? -1 : 1))
+      const key = a.id + '|' + b.id
+      const tie = ties.get(key) ?? { a, b, times: 0 }
+      tie.times++
+      ties.set(key, tie)
+    })
+  return [...ties.values()].sort((p, q) => q.times - p.times)
 }
 
 /**
@@ -74,6 +103,17 @@ export function follow(item: Item, teamsOf: (node: Node) => readonly Team[]): Ru
     })
     i += most
   }
+  // Steps with times can run at the same time. The path shows only the order in which they start.
+  const teamOf = visits.flatMap((v) => v.stops.map(() => v.team))
+  const during = (t: number) =>
+    new Set(steps.flatMap((s, k) => (s.start! <= t && t < (s.end ?? s.start!) ? [teamOf[k]] : []))).size
+  const timed = steps.every((s) => s.start !== undefined)
+  let last = -Infinity
+  const overlaps = steps.filter((s) => {
+    const early = timed && s.start! < last - 1e-9
+    last = Math.max(last, s.end ?? s.start ?? last)
+    return early
+  }).length
   return {
     item,
     visits,
@@ -81,6 +121,9 @@ export function follow(item: Item, teamsOf: (node: Node) => readonly Team[]): Ru
     changes: Math.max(0, visits.length - 1),
     teams: [...new Set(visits.map((v) => v.team))],
     back: visits.slice(1).map((v, k) => visits.slice(0, k + 1).some((o) => o.team === v.team)),
+    overlaps,
+    together: timed ? Math.max(1, ...steps.map((s) => during(s.start!))) : 1,
+    ties: tiesOf([visits]),
   }
 }
 
@@ -292,10 +335,15 @@ function touch(p: Bumper, q: Box, gap: number) {
 
 const compass = range(8).map((i) => polar(0, 0, 1, (i * Math.PI) / 4))
 
-/** How bad a set of places is. Names under the line of the ball and parts that touch cost the most. */
-function cost(f: Field, bumpers: readonly Bumper[], order: readonly Bumper[], place: readonly number[]) {
+/** How bad the places are without the lines: parts that touch and parts outside the table cost the most. */
+function crowd(
+  f: Field,
+  bumpers: readonly Bumper[],
+  boxes: readonly Box[],
+  place: readonly number[],
+  open: boolean,
+) {
   let sum = 0
-  const boxes = bumpers.map(boxOf)
   const k = f.k
   bumpers.forEach((b, i) => {
     const R = b.ring + 9 * k,
@@ -316,27 +364,65 @@ function cost(f: Field, bumpers: readonly Bumper[], order: readonly Bumper[], pl
       if (w > 0 && h > 0) sum += 60 + Math.min(w, h) * 12
     }
     // The first bumpers of the journey are at the top and the last ones near the flippers.
-    sum += Math.abs(b.y - place[i]) * (bumpers.length < 6 ? 0.8 : 0.28)
-  })
-  const { points, angles } = hits(f, order)
-  // The bumpers fill the table from side to side, and the ball has a way that is long enough to see.
-  sum += Math.abs(bumpers.reduce((v, b) => v + b.x, 0) / bumpers.length - f.cx) * 0.5
-  const wish = clamp(430 - 24 * order.length, 170, 320) * k
-  const busy = order.length > 16
-  if (busy)
+    sum += Math.abs(b.y - place[i]) * (bumpers.length < 6 ? 0.8 : open ? 0.1 : 0.28)
+    if (!open) return
     // Many lines need an open middle, so the bumpers stand round it.
-    for (const b of bumpers) {
-      const dx = (b.x - f.cx) / (f.width * 0.27),
-        dy = (b.y - (f.gateLow + f.slingTop) / 2) / ((f.slingTop - f.gateLow) * 0.36)
-      sum += Math.max(0, 1 - Math.hypot(dx, dy)) * 420
-      sum += Math.max(0, (b.x - f.cx) * -b.side) * 0.6
-    }
-  const slings: Box[] = [-1, 1].map((s) => ({
-    x: f.cx + (s < 0 ? -f.slingWide : f.slingWide - 78 * k),
-    y: f.slingTop,
-    width: 78 * k,
-    height: 110 * k,
-  }))
+    const dx = (b.x - f.cx) / (f.width * 0.27),
+      dy = (b.y - (f.gateLow + f.slingTop) / 2) / ((f.slingTop - f.gateLow) * 0.36)
+    sum += Math.max(0, 1 - Math.hypot(dx, dy)) * 420
+    sum += Math.max(0, (b.x - f.cx) * -b.side) * 0.6
+  })
+  // The bumpers fill the table from side to side.
+  return sum + Math.abs(bumpers.reduce((v, b) => v + b.x, 0) / bumpers.length - f.cx) * 0.5
+}
+
+/** A line that goes through names or over a bumper costs much. `own` are the bumpers at its ends. */
+function hidden(
+  a: Point,
+  b: Point,
+  bumpers: readonly Bumper[],
+  boxes: readonly Box[],
+  own: readonly Bumper[],
+  k: number,
+) {
+  let sum = 0
+  bumpers.forEach((u, j) => {
+    const cut = inside(a, b, boxes[j], 3)
+    if (cut) sum += 45 + cut * 3.2
+    if (own.includes(u)) return
+    const R = u.r + 13 * k
+    if (
+      (a[0] < u.x - R && b[0] < u.x - R) ||
+      (a[0] > u.x + R && b[0] > u.x + R) ||
+      (a[1] < u.y - R && b[1] < u.y - R) ||
+      (a[1] > u.y + R && b[1] > u.y + R)
+    )
+      return
+    const deep = R - away([u.x, u.y], a, b)
+    if (deep > 0) sum += 50 + deep * 9
+  })
+  return sum
+}
+
+/** The two triangles above the flippers. */
+const slingsOf = (f: Field) =>
+  [-1, 1].map(
+    (s): Box => ({
+      x: f.cx + (s < 0 ? -f.slingWide : f.slingWide - 78 * f.k),
+      y: f.slingTop,
+      width: 78 * f.k,
+      height: 110 * f.k,
+    }),
+  )
+
+/** How bad the path of the ball is: names under the line, short parts, and parts that are hard to follow. */
+function pathCost(f: Field, bumpers: readonly Bumper[], boxes: readonly Box[], order: readonly Bumper[]) {
+  const { k } = f
+  const { points, angles } = hits(f, order)
+  let sum = 0
+  // The ball has a way that is long enough to see.
+  const wish = clamp(430 - 24 * order.length, 170, 320) * k
+  const slings = slingsOf(f)
   for (let i = 0; i + 1 < points.length; i++) {
     const a = points[i],
       b = points[i + 1]
@@ -345,24 +431,9 @@ function cost(f: Field, bumpers: readonly Bumper[], order: readonly Bumper[], pl
       if (long < 90 * k) sum += (90 * k - long) * 3
       if (long < wish) sum += (wish - long) * 0.35
     }
-    bumpers.forEach((u, j) => {
-      const cut = inside(a, b, boxes[j], 3)
-      if (cut) sum += 45 + cut * 3.2
-      if (u === order[i - 1] || u === order[i]) return
-      const R = u.r + 13 * k
-      if (
-        (a[0] < u.x - R && b[0] < u.x - R) ||
-        (a[0] > u.x + R && b[0] > u.x + R) ||
-        (a[1] < u.y - R && b[1] < u.y - R) ||
-        (a[1] > u.y + R && b[1] > u.y + R)
-      )
-        return
-      const deep = R - away([u.x, u.y], a, b)
-      if (deep > 0) sum += 50 + deep * 9
-    })
+    sum += hidden(a, b, bumpers, boxes, [order[i - 1], order[i]], k)
     for (const s of slings) sum += inside(a, b, s, 6) * 5
-    if (points.length < 24)
-      for (let j = i + 2; j + 1 < points.length; j++) if (crosses(a, b, points[j], points[j + 1])) sum += 13
+    for (let j = i + 2; j + 1 < points.length; j++) if (crosses(a, b, points[j], points[j + 1])) sum += 13
   }
   // A ball that comes back almost on the same line, or that only touches the side, is hard to follow.
   order.forEach((b, i) => {
@@ -377,9 +448,60 @@ function cost(f: Field, bumpers: readonly Bumper[], order: readonly Bumper[], pl
   return sum
 }
 
+/** The way in and the way out, when the lines between the bumpers are joined. */
+export function doors(f: Field, first: Bumper, last: Bumper): [Point, Point][] {
+  const gate = f.gates.reduce((a, b) => (Math.abs(b - first.x) < Math.abs(a - first.x) ? b : a))
+  return [
+    [
+      [gate, f.gateLow],
+      [first.x, first.y],
+    ],
+    [
+      [last.x, last.y],
+      [f.cx, f.pivot - 34 * f.k],
+    ],
+  ]
+}
+
+/** How bad the joined lines are. A thick line should be short and cross few others. */
+function webCost(
+  f: Field,
+  bumpers: readonly Bumper[],
+  boxes: readonly Box[],
+  order: readonly Bumper[],
+  ties: readonly Tie[],
+) {
+  const at = (t: Team) => bumpers.find((b) => b.team === t)!
+  const first = order[0],
+    last = order[order.length - 1]
+  const [enter, leave] = doors(f, first, last)
+  const lines = [
+    { p: enter[0], q: enter[1], own: [first], times: 1 },
+    { p: leave[0], q: leave[1], own: [last], times: 1 },
+    ...ties.map((t) => {
+      const a = at(t.a),
+        b = at(t.b)
+      return { p: [a.x, a.y] as Point, q: [b.x, b.y] as Point, own: [a, b], times: t.times }
+    }),
+  ]
+  const slings = slingsOf(f)
+  let sum = 0
+  lines.forEach((l, i) => {
+    // The way in and the way out are thin, so names must not hide them.
+    sum += hidden(l.p, l.q, bumpers, boxes, l.own, f.k) * (i < 2 ? 2 : 1)
+    sum += Math.hypot(l.p[0] - l.q[0], l.p[1] - l.q[1]) * 0.02 * l.times
+    for (const s of slings) sum += inside(l.p, l.q, s, 6) * 5
+    for (let j = 0; j < i; j++)
+      if (crosses(l.p, l.q, lines[j].p, lines[j].q)) sum += 5 * Math.sqrt(l.times * lines[j].times)
+  })
+  return sum
+}
+
 /** Find a place for each bumper. It starts from a zigzag and then tries many small changes. */
-export function settle(f: Field, start: readonly Bumper[], team: readonly Team[], seed: string): Bumper[] {
-  const next = random(seed)
+export function settle(f: Field, start: readonly Bumper[], run: Run): Bumper[] {
+  const next = random(run.item.id)
+  const team = run.visits.map((v) => v.team)
+  const web = joined(run)
   const top = f.gateLow + 60 * f.k,
     low = f.slingTop - 60 * f.k
   const n = start.length
@@ -391,27 +513,33 @@ export function settle(f: Field, start: readonly Bumper[], team: readonly Team[]
   const rank = mean.map((m, i) => mean.filter((v, j) => v < m || (v === m && j < i)).length)
   const place = rank.map((r) => (n > 1 ? top + ((low - top) * r) / (n - 1) : (top + low) / 2))
   const at = team.map((t) => start.findIndex((b) => b.team === t))
-  const busy = team.length > 16
-  const run = (flip: number) => {
+  const cost = (bumpers: readonly Bumper[]) => {
+    const boxes = bumpers.map(boxOf)
+    const order = at.map((i) => bumpers[i])
+    return (
+      crowd(f, bumpers, boxes, place, web) +
+      (web ? webCost(f, bumpers, boxes, order, run.ties) : pathCost(f, bumpers, boxes, order))
+    )
+  }
+  const search = (flip: number) => {
     let now = start.map((b, i): Bumper => {
       const side = rank[i] % 2 === flip ? -1 : 1
-      return { ...b, x: f.cx + side * (f.right - f.left) * (busy ? 0.3 : 0.2), y: place[i], side }
+      // With joined lines, the bumpers stand on an oval, so that no line goes over a third bumper.
+      const bow = web ? 0.17 + 0.15 * Math.sin(((place[i] - top) / Math.max(1, low - top)) * Math.PI) : 0.2
+      return { ...b, x: f.cx + side * (f.right - f.left) * bow, y: place[i], side }
     })
-    let value = cost(
-      f,
-      now,
-      at.map((i) => now[i]),
-      place,
-    )
+    let value = cost(now)
     let best = now,
       least = value
-    const turns = Math.round(clamp(60000 / (team.length + 6), 1300, 3000))
+    const turns = web ? 4500 : Math.round(clamp(60000 / (team.length + 6), 1300, 3000))
+    // The first part of the search for joined lines only finds who stands beside whom.
+    const swaps = web ? turns / 3 : 0
     for (let i = 0; i < turns; i++) {
-      const heat = 1 - i / turns
+      const heat = i < swaps ? 1 - i / swaps : (1 - (i - swaps) / (turns - swaps)) * (web ? 0.7 : 1)
       const trial = now.slice()
       const one = Math.floor(next() * n)
       const b = (trial[one] = { ...now[one] })
-      const kind = next()
+      const kind = i < swaps ? 0.2 : next()
       if (kind < 0.12) b.side = -b.side
       else if (kind < 0.24 && n > 1) {
         const two = Math.floor(next() * n)
@@ -423,12 +551,7 @@ export function settle(f: Field, start: readonly Bumper[], team: readonly Team[]
         b.x = clamp(b.x + (next() - 0.5) * 2 * far, f.left + b.ring, f.right - b.ring)
         b.y = clamp(b.y + (next() - 0.5) * 2 * far, f.y + b.ring, f.pivot)
       }
-      const v = cost(
-        f,
-        trial,
-        at.map((j) => trial[j]),
-        place,
-      )
+      const v = cost(trial)
       if (v < value || next() < Math.exp((value - v) / (0.5 + 70 * heat * heat))) {
         now = trial
         value = v
@@ -440,8 +563,8 @@ export function settle(f: Field, start: readonly Bumper[], team: readonly Team[]
     }
     return { best, least }
   }
-  const a = run(0),
-    b = run(1)
+  const a = search(0),
+    b = search(1)
   return a.least <= b.least ? a.best : b.best
 }
 
@@ -449,7 +572,7 @@ export function settle(f: Field, start: readonly Bumper[], team: readonly Team[]
 export function spare(
   f: Field,
   used: readonly Bumper[],
-  lines: readonly Point[],
+  lines: readonly (readonly [Point, Point])[],
   sizes: readonly { width: number; height: number }[],
 ): (Point | undefined)[] {
   const boxes: Box[] = used.flatMap((b) => [
@@ -479,8 +602,7 @@ export function spare(
           if (room <= most) break
         }
         if (room <= most) continue
-        for (let i = 0; i + 1 < lines.length && room > most; i++)
-          if (inside(lines[i], lines[i + 1], b, 10 * f.k)) room = 0
+        if (lines.some(([p, q]) => inside(p, q, b, 10 * f.k))) continue
         if (room > most) {
           most = room
           best = [x, y]
@@ -497,13 +619,20 @@ export function spare(
   })
 }
 
-/** A place on each line for its number, away from names, bumpers and other numbers. */
-export function tokens(points: readonly Point[], bumpers: readonly Bumper[], r: number): Point[] {
+/**
+ * A place on each line for its number, away from names, bumpers, other numbers and other lines.
+ * Only the first `count` lines have a number.
+ */
+export function tokens(
+  lines: readonly (readonly [Point, Point])[],
+  count: number,
+  bumpers: readonly Bumper[],
+  r: number,
+): Point[] {
   const boxes = bumpers.map(boxOf)
   const out: Point[] = []
-  for (let i = 1; i + 2 < points.length; i++) {
-    const a = points[i],
-      b = points[i + 1]
+  for (let i = 0; i < count; i++) {
+    const [a, b] = lines[i]
     let best: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
     let least = Infinity
     for (let q = 0; q < 15; q++) {
@@ -515,9 +644,10 @@ export function tokens(points: readonly Point[], bumpers: readonly Bumper[], r: 
       for (const o of boxes)
         if (p[0] > o.x - r && p[0] < o.x + o.width + r && p[1] > o.y - r && p[1] < o.y + o.height + r)
           bad += 30
-      // A number must not hide the line of another change.
-      for (let j = 0; j + 1 < points.length; j++)
-        if (j !== i) bad += Math.max(0, r + 3 - away(p, points[j], points[j + 1])) * 1.2
+      // A number must not hide another line.
+      lines.forEach(([c, d], j) => {
+        if (j !== i) bad += Math.max(0, r + 3 - away(p, c, d)) * 1.2
+      })
       if (bad < least) {
         least = bad
         best = p

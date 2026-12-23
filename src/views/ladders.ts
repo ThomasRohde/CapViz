@@ -1,10 +1,10 @@
 import type { Item, Node } from '../model/types.js'
 import { clamp, overlap, range } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
-import { g, line, n, path, rect } from '../scene/node.js'
+import { circle, g, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import type { Fitted } from '../scene/text.js'
-import { arrange, boardFor, middleOf, squareAt } from './ladders-board.js'
+import { arrange, boardsFor, middleOf, squareAt, tangle } from './ladders-board.js'
 import type { Board, Pin, Span } from './ladders-board.js'
 import { Ground, skins, slither, snake } from './ladders-snake.js'
 import type { Skin } from './ladders-snake.js'
@@ -40,6 +40,20 @@ function fallsOf(data: Data, level: Bound, weight: Bound | undefined): Fall[] {
     })
     .sort((a, b) => b.weight - a.weight || b.drop - a.drop)
 }
+/** A capability with the stronger ones that need it. */
+interface Needed {
+  weak: Node
+  strong: Node[]
+}
+function neededBy(all: readonly Fall[]): Needed[] {
+  const below = new Map<Node, Set<Node>>()
+  for (const x of all) below.set(x.weak, (below.get(x.weak) ?? new Set<Node>()).add(x.strong))
+  return [...below]
+    .map(([weak, strong]) => ({ weak, strong: [...strong] }))
+    .filter((x) => x.strong.length > 1)
+    .sort((a, b) => b.strong.length - a.strong.length)
+}
+
 /** The worst snake for each strong capability. A weak one can hold two tails, because its square is small. */
 function worst(all: readonly Fall[], most: number) {
   const out: Fall[] = []
@@ -180,10 +194,12 @@ function longest(
   zone: (v: number) => number,
   free: readonly Zone[],
   most: number,
+  /** Two values with a smaller difference are almost equal. */
+  near: number,
 ): Landed[] {
   const same = (v: number) => placed.flatMap((p, i) => (p.value === v ? [i] : []))
   const landing = (to: number) => {
-    const own = same(to)
+    const own = placed.flatMap((p, i) => (Math.abs(p.value - to) <= near ? [i] : []))
     if (own.length) return own
     const next = placed.findIndex((p) => p.value > to)
     if (next >= 0) return next > 0 ? [next - 1, next] : [next]
@@ -217,6 +233,8 @@ interface Plan {
   nodes: Node[]
   /** The square at the top of each ladder. */
   tops: number[]
+  /** How hard the board is to read. */
+  tangle: number
 }
 /** Give each capability a square. Only capabilities with the same value can change places. */
 function settle(
@@ -246,7 +264,39 @@ function settle(
     const k = rest.findIndex((p) => p.value === placed[i].value)
     nodes[i] = rest.splice(k, 1)[0].node
   }
-  return { nodes: nodes as Node[], tops: at.slice(ends.length) }
+  return { nodes: nodes as Node[], tops: at.slice(ends.length), tangle: tangle(board, at, spans) }
+}
+
+/** The board with the snakes and the ladders that stand on it. */
+interface Game {
+  board: Board
+  falls: Fall[]
+  climbs: Landed[]
+  free: Zone[]
+  plan: Plan
+}
+/**
+ * Show as many snakes and ladders as a reader can follow. When too many of them cross, the last one of
+ * the longer list goes, so that the worst snakes and the longest ladders always stay.
+ */
+function calm(
+  boards: readonly Board[],
+  snakes: number,
+  ladders: number,
+  make: (b: Board, s: number, l: number) => Game,
+) {
+  let best: Game | undefined
+  const least = 3
+  for (let s = snakes, l = ladders; ; ) {
+    for (const b of boards) {
+      const game = make(b, s, l)
+      if (!best || game.plan.tangle < best.plan.tangle - 1e-9) best = game
+      if (best.plan.tangle <= 3.2) return best
+    }
+    if (s <= least && l <= least) return best!
+    if (l > least && (l >= s || s <= least)) l--
+    else s--
+  }
 }
 
 export const ladders = defineView({
@@ -255,7 +305,7 @@ export const ladders = defineView({
   question: 'What can pull us down, and what lifts us up?',
   family: 'quality',
   guide:
-    'The board starts with the weakest capability. A snake goes from a strong capability down to a weak one that it needs. Thick snakes are worse. A ladder goes from a capability that a programme changes up to its target.',
+    'The weakest capability is first. A snake goes from a strong capability down to a weak one that it needs. Thick snakes are worse. A ladder goes up to a target, with a programme if the model has any.',
   aspect: 1.6,
   channels: [
     {
@@ -296,6 +346,19 @@ export const ladders = defineView({
       hint: 'Add a set of programmes with the capabilities that they change.',
     },
   ],
+  params: (data) => [
+    {
+      key: 'show',
+      label: 'Show',
+      type: 'choice',
+      options: [
+        { value: 'both', label: 'Snakes and ladders' },
+        { value: 'snakes', label: 'Only snakes' },
+        ...(data.has('target') ? [{ value: 'ladders', label: 'Only ladders' }] : []),
+      ],
+      default: 'both',
+    },
+  ],
   draw(c) {
     const level = c.measure('level')
     const target = c.maybe('target')
@@ -304,32 +367,37 @@ export const ladders = defineView({
     const lost = c.atlas.leaves.filter((l) => level.of(l) === undefined)
     const size = placed.length
     const all = fallsOf(c, level, weight)
-    const falls = worst(all, size > 60 ? 8 : size > 30 ? 6 : 4)
     const planned = climbsOf(c, level, target, weight)
-    const most = size > 60 ? 7 : size > 30 ? 5 : 3
+    // One kind alone has room for more of them.
+    const show = String(c.param('show'))
+    const room = c.width * c.height
+    const [manySnakes, manyLadders] =
+      size <= 30 ? [4, 3] : room < 5e5 ? [5, 4] : size <= 60 || room < 9e5 ? [6, 5] : [8, 7]
+    const most = show === 'snakes' ? 0 : manyLadders + (show === 'ladders' ? 4 : 0)
+    const worse = show === 'ladders' ? 0 : manySnakes + (show === 'snakes' ? 4 : 0)
 
     const side = c.width >= 1180 && c.width / c.height > 1.3 ? clamp(c.width * 0.165, 226, 300) : 0
     const wide = c.width - (side ? side + 26 : 0)
     const top = placed[size - 1]?.value ?? level.high
     const beyond = planned.slice(0, most).filter((x) => x.to > top).length
-    const board = boardFor(
-      wide,
-      c.height,
-      Math.max(size > 3 ? 0 : 12, size + Math.max(beyond, Math.round(size * 0.08))),
-    )
-    const squares = board.columns * board.rows
+    const need = Math.max(size > 3 ? 0 : 12, size + Math.max(beyond, Math.round(size * 0.08)))
     const { zone, zones } = zonesOf(
       placed.map((p) => p.value),
       level,
     )
-    const free = above(c, level, target, zone, top, size, squares)
-    const climbs = longest(board, placed, planned, zone, free, most)
 
-    // Where each capability stands.
-    const inputs = [level.id, target?.id, weight?.id, c.set('programmes')?.id, squares].join(' ')
-    const plan = c.keep('squares ' + inputs, () =>
-      settle(board, placed, falls, climbs, new Set([...zones, ...free].map((z) => z.from)), c.atlas.id),
+    // Where each capability stands, and which snakes and ladders are on the board.
+    const inputs = [level.id, target?.id, weight?.id, c.set('programmes')?.id, need, show].join(' ')
+    const { board, falls, climbs, free, plan } = c.keep('game ' + inputs, () =>
+      calm(boardsFor(wide, c.height, need), worse, most, (board, s, l) => {
+        const falls = worst(all, s)
+        const free = above(c, level, target, zone, top, size, board.columns * board.rows)
+        const climbs = longest(board, placed, planned, zone, free, l, (level.high - level.low) * 0.03)
+        const signs = new Set([...zones, ...free].map((z) => z.from))
+        return { board, falls, climbs, free, plan: settle(board, placed, falls, climbs, signs, c.atlas.id) }
+      }),
     )
+    const squares = board.columns * board.rows
     const spot = new Map(plan.nodes.map((node, i) => [node, i]))
     const part = (v: number) => (v - level.low) / (level.high - level.low || 1)
     const zoneOf = (i: number) => [...zones, ...free].find((z) => i >= z.from && i < z.to)!
@@ -367,13 +435,15 @@ export const ladders = defineView({
     const ends = new Set([...falls.flatMap((f) => [f.strong, f.weak]), ...climbs.map((x) => x.node)])
     const least = c.width < 1000 ? 7.5 : 9.5
     const head = small ? 0 : Math.min(19, board.h * 0.24)
+    // Large squares have larger names.
+    const roomy = clamp(Math.min(board.w / 116, board.h / 84), 1, 1.3)
     const names = plan.nodes.map((node): Fitted | undefined => {
       const strong = ends.has(node)
       if (small && !strong) return undefined
       return c.text.place(node.short, {
         width: small ? board.w * 2.4 : board.w - 13,
         height: small ? 30 : Math.max(least * 1.2, board.h - head - 5),
-        max: strong ? 13.5 : 12.5,
+        max: (strong ? 13.5 : 12.5) * roomy,
         min: small ? Math.max(least, 9.5) : least,
         weight: strong ? 700 : 500,
         lines: small ? 2 : 3,
@@ -487,6 +557,17 @@ export const ladders = defineView({
     })
     ways.forEach(([a, b]) => used.trail(dots(a, b), broad * 0.62, 0.7))
     const values = new Map(placed.map((p) => [p.node, p.value]))
+    /** Where the colour sign and the number stand: at the left, or where no ladder or snake covers them. */
+    const signAt = (b: Box, wide: number, taken: number) => {
+      const room = Math.max(0, b.width - 14 - wide - taken)
+      const tries = range(9).map((i) => {
+        const u = i / 8
+        const x = b.x + 7 + room * u
+        const over = range(7).reduce((v, i) => v + used.at(x + (wide * i) / 6, b.y + head - 6), 0)
+        return { x, cost: over + u * 0.4 }
+      })
+      return tries.reduce((p, q) => (q.cost < p.cost - 1e-9 ? q : p)).x
+    }
     // On a board with small squares, a name is wider than its square, so it moves away from others.
     const said: Box[] = [...zones, ...free].map((z) => ({ ...squareAt(board, z.from) }))
     const clear = (at: Box): Box => {
@@ -504,6 +585,15 @@ export const ladders = defineView({
         const fill = c.on(fills[i])
         const first = zones.some((z) => z.from === i)
         const box = f && (small ? clear(textAt(i)) : lowName(i) ? textAt(i) : freePart(used, b, head, f))
+        const number = String(i + 1)
+        const numeral = Math.max(least, 10)
+        const value = decimal(values.get(node)!)
+        const taken = first
+          ? tabWidth(c, b, small, level, zoneOf(i).value)
+          : strong
+            ? c.text.width(value, 12.5, 700) + 6
+            : 0
+        const x = small ? b.x + 7 : signAt(b, 13 + c.text.width(number, numeral), taken)
         return g(
           { 'data-cap': node.id },
           rect(b.x + gap / 2, b.y + gap / 2, b.width - gap, b.height - gap, {
@@ -512,7 +602,7 @@ export const ladders = defineView({
             'fill-opacity': 0,
             'data-mark': 1,
           }),
-          rect(b.x + 7, b.y + (small ? 5 : head - 10), small ? 6 : 9, small ? 6 : 9, {
+          rect(x, b.y + (small ? 5 : head - 10), small ? 6 : 9, small ? 6 : 9, {
             rx: 2,
             fill: c.color(node),
             stroke: fills[i],
@@ -520,7 +610,7 @@ export const ladders = defineView({
             'paint-order': 'stroke',
           }),
           !small &&
-            c.label(b.x + 20, b.y + head - 2, String(i + 1), Math.max(least, 10), {
+            c.label(x + 13, b.y + head - 2, number, numeral, {
               fill,
               'fill-opacity': 0.75,
               ...halo(fills[i], 2),
@@ -529,7 +619,7 @@ export const ladders = defineView({
             ? tab(c, b, head, small, level, zoneOf(i).value)
             : !small &&
                 strong &&
-                c.label(b.x + b.width - 7, b.y + head - 1, decimal(values.get(node)!), 12.5, {
+                c.label(b.x + b.width - 7, b.y + head - 1, value, 12.5, {
                   'text-anchor': 'end',
                   'font-weight': 700,
                   fill,
@@ -581,6 +671,8 @@ export const ladders = defineView({
       const high = Math.min(38, board.h - head - text - 12)
       if (high > 18) c.add(flag(c, squareAt(board, squares - 1), used, high))
     }
+    const needed = neededBy(all)
+    notes(c, level, plan, all, needed)
     if (side)
       c.add(
         lists(
@@ -590,6 +682,7 @@ export const ladders = defineView({
           level,
           [falls, all.length],
           [climbs, planned.length],
+          needed,
           (k) => skin[k % skin.length],
         ),
       )
@@ -612,7 +705,7 @@ export const ladders = defineView({
         )
     }
 
-    tell(c, level, all, falls, planned)
+    tell(c, level, all, falls, planned, needed)
     if (lost.length)
       c.find(
         count(lost.length, 'capability has', 'capabilities have') +
@@ -646,11 +739,15 @@ function freePart(used: Ground, square: Box, head: number, f: Fitted): Box {
     [0, 0],
     [1, 0.05],
     [0.5, 0.07],
+    [0.25, 0.08],
+    [0.75, 0.08],
   ])
     for (const [v, more] of [
       [0, 0],
       [0.5, 0.03],
       [1, 0.05],
+      [0.25, 0.04],
+      [0.75, 0.05],
     ]) {
       const x = left + (right - left) * u,
         y = high + (low - high) * v
@@ -667,10 +764,12 @@ function freePart(used: Ground, square: Box, head: number, f: Fitted): Box {
 }
 
 /** The end of the game. */
-function flag(c: Context, square: Box, used: Ground, h: number): Mark {
+function flag(c: Context, square: Box, used: Ground, h: number): Mark | undefined {
   const y = square.y + square.height - 7
   const tries = [0.62, 0.3, 0.8].map((u) => square.x + square.width * u)
-  const x = tries.sort((a, b) => used.at(a, y - h / 2) - used.at(b, y - h / 2))[0]
+  const price = (x: number) => range(5).reduce((v, i) => v + used.at(x + h * 0.2, y - (h * i) / 4), 0)
+  const x = tries.sort((a, b) => price(a) - price(b))[0]
+  if (price(x) > 0) return undefined
   const cloth =
     'M' +
     n(x) +
@@ -706,12 +805,21 @@ function flag(c: Context, square: Box, used: Ground, h: number): Mark {
   )
 }
 
-/** A sign at the first square of a level. */
-function tab(c: Context, square: Box, head: number, small: boolean, level: Bound, value: number): Mark {
+/** The words on the sign of a level: the name of the measure when it has room. */
+function tabText(c: Context, square: Box, small: boolean, level: Bound, value: number) {
   const size = small ? 9.5 : 11.5
   const full = level.label + ' ' + decimal(value)
   const room = square.width - (small ? 4 : 42)
-  const text = c.text.width(full, size, 700) + 10 <= room ? full : decimal(value)
+  return { size, text: c.text.width(full, size, 700) + 10 <= room ? full : decimal(value) }
+}
+function tabWidth(c: Context, square: Box, small: boolean, level: Bound, value: number) {
+  const { size, text } = tabText(c, square, small, level, value)
+  return c.text.width(text, size, 700) + 12
+}
+
+/** A sign at the first square of a level. */
+function tab(c: Context, square: Box, head: number, small: boolean, level: Bound, value: number): Mark {
+  const { size, text } = tabText(c, square, small, level, value)
   const w = c.text.width(text, size, 700) + 10,
     h = size + 4.5
   const x = square.x + square.width - w - (small ? 2 : 4),
@@ -735,6 +843,7 @@ function lists(
   level: Bound,
   [falls, allFalls]: readonly [readonly Fall[], number],
   [climbs, allClimbs]: readonly [readonly Climb[], number],
+  needed: readonly Needed[],
   skin: (k: number) => Skin,
 ): Mark[] {
   const rows = falls.length + climbs.length
@@ -795,7 +904,42 @@ function lists(
       ladder(foot, top, 10, c.theme.accent, c.tint(c.theme.accent, 0.25), c.ground),
     )
   })
+  // When the two lists leave room, tell which weaker ones many others need.
+  const free = Math.floor((c.height - y - 44) / pitch)
+  if (free > 1 && needed.length > 1) {
+    y += 14
+    const some = needed.slice(0, Math.min(free, 5))
+    title('What many others need', some.length, needed.length)
+    some.forEach(({ weak, strong }) => {
+      const middle = y + pitch / 2
+      row(
+        weak,
+        level.text(level.of(weak)),
+        count(strong.length, 'stronger one needs it', 'stronger ones need it'),
+        [
+          circle(x + 15, middle, 13, { fill: c.color(weak) }),
+          c.label(x + 15, middle + 5, String(strong.length), 14.5, {
+            'text-anchor': 'middle',
+            'font-weight': 700,
+            fill: c.on(c.color(weak)),
+          }),
+        ],
+      )
+    })
+  }
   return marks
+}
+
+/** What the tooltip tells about each capability, also when its snake or its ladder is not on the board. */
+function notes(c: Context, level: Bound, plan: Plan, all: readonly Fall[], needed: readonly Needed[]) {
+  plan.nodes.forEach((node, i) => c.note(node, 'Square', i + 1 + ' of ' + plan.nodes.length))
+  const heads = new Set<Node>()
+  for (const f of all) {
+    if (heads.has(f.strong)) continue
+    heads.add(f.strong)
+    c.note(f.strong, 'Needs a weaker one', f.weak.short + ' at ' + level.text(level.of(f.weak)))
+  }
+  for (const x of needed) c.note(x.weak, 'Stronger ones that need it', String(x.strong.length))
 }
 
 /** The findings: the worst snake, the weak capability below most strong ones, and what no ladder reaches. */
@@ -805,10 +949,11 @@ function tell(
   all: readonly Fall[],
   falls: readonly Fall[],
   climbs: readonly Climb[],
+  needed: readonly Needed[],
 ) {
   const say = (node: Node) => node.short + ' at ' + level.text(level.of(node))
-  if (falls.length) {
-    const [f] = falls
+  if (all.length) {
+    const [f] = all
     c.find(
       f.strong.short +
         ' is strong at ' +
@@ -818,14 +963,13 @@ function tell(
         '.',
       [f.strong, f.weak],
     )
-    const below = new Map<Node, Set<Node>>()
-    for (const x of all) below.set(x.weak, (below.get(x.weak) ?? new Set<Node>()).add(x.strong))
-    const [weak, strong] = [...below].sort((a, b) => b[1].size - a[1].size)[0]
-    if (strong.size > 1)
-      c.find(
-        count(strong.size, 'stronger capability', 'stronger capabilities') + ' need ' + say(weak) + '.',
-        [weak, ...strong],
-      )
+    const [hub] = needed
+    if (hub)
+      c.find(hub.strong.length + ' stronger capabilities need ' + say(hub.weak) + '.', [
+        hub.weak,
+        ...hub.strong,
+      ])
+    // The board can be without snakes, and then there is nothing to say about their low ends.
     const lifted = new Set(climbs.filter((x) => x.work.length).map((x) => x.node))
     const bare = [...new Set(falls.map((x) => x.weak))].filter((x) => !lifted.has(x))
     if (lifted.size && bare.length)
@@ -835,7 +979,7 @@ function tell(
           ' at the low end of a snake.',
         bare,
       )
-    else if (lifted.size)
+    else if (lifted.size && falls.length)
       c.find('A programme lifts each capability at the low end of these snakes.', [
         ...new Set(falls.map((x) => x.weak)),
       ])

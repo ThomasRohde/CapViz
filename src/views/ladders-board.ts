@@ -1,4 +1,4 @@
-import { random, range } from '../scene/geometry.js'
+import { clamp, random, range } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 
 /** The board of the game. The first square is at the bottom left, and each row turns back. */
@@ -21,10 +21,11 @@ export const middleOf = (b: Board, i: number): Point => {
   return [s.x + b.w / 2, s.y + b.h / 2]
 }
 
-/** Choose the number of columns that gives squares with room for a name and few empty ones. */
-export function boardFor(width: number, height: number, need: number): Board {
+/** Boards with room for a name in each square and few empty squares, the best one first. */
+export function boardsFor(width: number, height: number, need: number): Board[] {
   const least = need <= 24 ? 4 : 8
-  const most = need > 130 ? Math.ceil(Math.sqrt((need * width) / height)) : 12
+  const wish = Math.ceil(Math.sqrt((need * width) / height))
+  const most = need > 130 ? wish : clamp(wish, 12, 16)
   const tries = range(most - least + 1).map((i) => {
     const columns = least + i
     const rows = Math.max(3, Math.ceil(need / columns))
@@ -32,8 +33,9 @@ export function boardFor(width: number, height: number, need: number): Board {
       h = height / rows
     return { columns, rows, w, h, score: Math.abs(Math.log(w / h / 1.38)) + (columns * rows - need) / need }
   })
-  const { score: _, ...best } = tries.sort((a, b) => a.score - b.score)[0]
-  return best
+  tries.sort((a, b) => a.score - b.score)
+  // Another number of columns turns the rows in another way, and then other snakes cross.
+  return tries.filter((t, i) => i < 3 && t.score < tries[0].score + 0.16).map(({ score: _, ...b }) => b)
 }
 
 const cross = (a: Point, b: Point, c: Point) =>
@@ -62,6 +64,18 @@ export interface Span {
   from: number
   to: number
   ladder: boolean
+}
+
+/** How hard the snakes and the ladders are to follow, from their crossings. Two ladders are the worst. */
+export function tangle(board: Board, at: readonly number[], spans: readonly Span[]) {
+  const ends = spans.map((s) => [middleOf(board, at[s.from]), middleOf(board, at[s.to])] as const)
+  let sum = 0
+  spans.forEach((s, i) => {
+    for (let j = 0; j < i; j++)
+      if (meet(...ends[i], ...ends[j]))
+        sum += s.ladder && spans[j].ladder ? 2 : s.ladder !== spans[j].ladder ? 0.7 : 1
+  })
+  return sum
 }
 
 /**
@@ -150,7 +164,7 @@ export function arrange(
     best = 0,
     kept = [...at]
   const loose = pins.flatMap((p, i) => (p.squares.length > 1 ? [i] : []))
-  const turns = loose.length ? 7000 : 0
+  const turns = Math.min(7000, loose.length * 450)
   for (let t = 0; t < turns; t++) {
     const heat = 2.4 * (1 - t / turns) ** 2 + 0.01
     const i = loose[Math.floor(next() * loose.length)]
