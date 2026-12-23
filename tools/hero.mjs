@@ -7,8 +7,8 @@ import { browser } from './browser.mjs'
 
 // The page is designed at 1440 by 810 pixels. The file is smaller: a README shows it at 830 or less.
 const design = { width: 1440, height: 810 }
-const width = 1280
-const height = 720
+const width = 1152
+const height = 648
 const frame = 55
 const failed = 'payment-processing'
 const look = process.argv.includes('--look')
@@ -265,8 +265,9 @@ for (const theme of ['light', 'dark']) {
     frames.push({ ...part, time })
     size += part.data.length * 0.75
   }
-  const moving = 0.3
-  const still = 0.88
+  // A reader sees a frame of a movement for 0.05 seconds, so it can be rough. That keeps the file light.
+  const moving = 0.15
+  const still = 0.82
   for (const [i, part] of parts.entries()) {
     const start = size
     // The first part is at rest when the picture loads. The last movement goes back to it.
