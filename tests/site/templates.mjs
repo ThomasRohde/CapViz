@@ -1,8 +1,16 @@
 // The pages below /templates/. tests/pages.mjs runs these checks on the built site.
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
-import { inflateRawSync } from 'node:zlib'
-import { createAtlas, draw, fromTable, overview, parseTable } from '../../dist/capviz.js'
+import {
+  createAtlas,
+  draw,
+  fromTable,
+  fromWorkbook,
+  overview,
+  parseTable,
+  viewOf,
+  views,
+} from '../../dist/capviz.js'
 import { address, escape } from '../../tools/site/shell.mjs'
 
 const desk = { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }
@@ -11,8 +19,12 @@ const list = await Promise.all(
     .filter((f) => f.endsWith('.mjs'))
     .map(async (f) => (await import('../../site/content/templates/' + f)).default),
 )
+const workbook = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
-const ready = (atlas) => overview(atlas).filter((v) => v.ready).length
+const titles = (atlas) =>
+  overview(atlas)
+    .filter((v) => v.ready)
+    .map((v) => viewOf(v.view).title)
 // The small city shows that a model without ids also works.
 const faults = (atlas) => atlas.issues.filter((i) => i.code !== 'missing-id')
 /** A search engine and a chat cut a longer text. */
@@ -34,40 +46,32 @@ const get = async (page, url) => {
   return response
 }
 
-/** The files in an Excel file, by name. */
-function unzip(zip) {
-  const files = {}
-  const end = zip.lastIndexOf(Buffer.from('PK\x05\x06', 'latin1'))
-  let at = zip.readUInt32LE(end + 16)
-  for (let i = 0; i < zip.readUInt16LE(end + 10); i++) {
-    const [size, name, extra, note] = [20, 28, 30, 32].map((o) =>
-      o === 20 ? zip.readUInt32LE(at + o) : zip.readUInt16LE(at + o),
-    )
-    const from = zip.readUInt32LE(at + 42)
-    const start = from + 30 + zip.readUInt16LE(from + 26) + zip.readUInt16LE(from + 28)
-    files[zip.toString('utf8', at + 46, at + 46 + name)] = inflateRawSync(
-      zip.subarray(start, start + size),
-    ).toString('utf8')
-    at += 46 + name + extra + note
-  }
-  return files
-}
-const plain = (text) =>
-  text.replace(
-    /&(lt|gt|quot|#39|apos|amp);/g,
-    (_, k) => ({ lt: '<', gt: '>', quot: '"', amp: '&' })[k] ?? "'",
-  )
-/** The rows of a sheet as a person copies them: tabs between the cells. */
-function copied(sheet) {
-  return [...sheet.matchAll(/<row [^>]*>(.*?)<\/row>/gs)].map(([, row]) => {
-    const cells = []
-    for (const [, column, inside] of row.matchAll(/<c r="([A-Z]+)\d+"[^>]*?(?:\/>|>(.*?)<\/c>)/gs)) {
-      const i = [...column].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1
-      cells[i] = plain(/<(?:t|v)[^>]*>(.*?)<\/(?:t|v)>/s.exec(inside ?? '')?.[1] ?? '')
-    }
-    return cells
-  })
-}
+/** Everything in a model that a workbook must keep, in an order that does not depend on the file. */
+const facts = (atlas) => ({
+  leaves: atlas.leaves.map((l) => [l.id, l.name, l.short, l.description, l.parent?.name]),
+  values: [...atlas.measures.values()].map((m) => [
+    m.id,
+    m.role,
+    m.label,
+    m.unit,
+    ...atlas.leaves.map((l) => atlas.value(m, l) ?? null),
+  ]),
+  links: atlas.links.map((l) => `${l.from.id} ${l.to.id} ${l.delay}`).sort(),
+  sets: [...atlas.sets.values()]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((s) => [
+      s.id,
+      s.role,
+      s.items.map((i) => [
+        i.name,
+        i.layer ?? null,
+        i.state ?? null,
+        i.start ?? null,
+        i.end ?? null,
+        i.nodes.map((n) => n.id).sort(),
+      ]),
+    ]),
+})
 
 /** The page fits a phone and a wide window, and a finger can use it. */
 async function sizes(page, path, widths) {
@@ -153,13 +157,7 @@ export const checks = {
       const csv = (await file('csv')).toString('utf8')
       assert.equal(csv[0], '\ufeff', 'Excel needs this mark to read letters such as æ, ø and å')
       const sheet = createAtlas(fromTable(parseTable(csv)))
-      const book = unzip(await file('xlsx'))
-      const rows = copied(book['xl/worksheets/sheet1.xml'])
-      const width = rows[0].length
-      const paste = rows
-        .map((r) => Array.from({ length: width }, (_, i) => r[i] ?? '').join('\t'))
-        .join('\r\n')
-      const excel = createAtlas(fromTable(parseTable(paste)))
+      const excel = createAtlas(await fromWorkbook(new Uint8Array(await file('xlsx'))))
       const names = (nodes) => nodes.filter((n) => !n.implicit).map((n) => n.name)
       for (const [kind, atlas] of [
         ['CSV', sheet],
@@ -175,9 +173,14 @@ export const checks = {
           full.leaves.map((l) => l.description),
         )
       }
-      assert.equal(ready(excel), ready(sheet), id)
+      // The workbook also keeps the ids, all values and all lists.
+      if (full.measures.size) assert.deepEqual(facts(excel), facts(full), id + ' Excel')
       const html = await (await get(page, `${base}templates/${id}/`)).text()
-      assert.ok(html.includes(`and the sheet opens ${ready(sheet)}.`), `${id}: ${ready(sheet)} views`)
+      const opens = (n) => `opens ${n === views.length ? 'all ' : ''}${n} views.`
+      const lost = titles(full).filter((title) => !titles(excel).includes(title))
+      const same = `The Excel file opens the same views${lost.length ? ' without ' + lost.join() : ''}.`
+      for (const text of [`It ${opens(titles(full).length)} ${same}`, `It ${opens(titles(sheet).length)}`])
+        assert.ok(html.includes(text), `${id}: ${text}`)
       assert.match((await file('svg')).toString('utf8'), /^<svg[\s\S]*data:font\/woff2[\s\S]*<\/svg>\s*$/)
     }
     await page.close()
@@ -272,15 +275,15 @@ export const checks = {
     console.log('A phone gets tall maps, and paper gets the answers and the list')
   },
 
-  /** The third step on the page: the app opens the sheet. */
+  /** The third step on the page: the app opens the workbook. */
   async app({ base, tab }) {
     const page = await tab(base, desk)
     const id = list.some((t) => t.id === 'insurer') ? 'insurer' : list[0].id
-    const buffer = await (await get(page, `${base}templates/${id}/${id}.csv`)).body()
-    const { leaves } = createAtlas(fromTable(parseTable(buffer.toString('utf8'))))
+    const buffer = await (await get(page, `${base}templates/${id}/${id}.xlsx`)).body()
+    const { leaves } = createAtlas(await fromWorkbook(new Uint8Array(buffer)))
     await page.goto(base + 'atlas/')
     await page.click('#own-open')
-    await page.setInputFiles('#own input[type=file]', { name: id + '.csv', mimeType: 'text/csv', buffer })
+    await page.setInputFiles('#own input[type=file]', { name: id + '.xlsx', mimeType: workbook, buffer })
     await page.waitForFunction(
       (n) => document.querySelector('#own .result').textContent.includes(n + ' capabilities'),
       leaves.length,
@@ -289,6 +292,6 @@ export const checks = {
     await page.goto(`${base}atlas/?view=territory&model=${id}`)
     await page.waitForFunction(() => document.querySelectorAll('svg [data-cap]').length > 20)
     await page.close()
-    console.log(`The app opens the sheet and the model of ${id}`)
+    console.log(`The app opens the workbook and the model of ${id}`)
   },
 }
