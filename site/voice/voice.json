@@ -360,6 +360,24 @@
    }
   ]
  },
+ "tour/iceberg": {
+  "file": "tour-iceberg.mp3",
+  "seconds": 6.6,
+  "lines": [
+   {
+    "who": "narrator",
+    "text": "The customer sees only the tip.",
+    "from": 0.12,
+    "to": 2.39
+   },
+   {
+    "who": "narrator",
+    "text": "The rest of the work is below the water, and the tip stands on it.",
+    "from": 2.39,
+    "to": 6.25
+   }
+  ]
+ },
  "tour/iris": {
   "file": "tour-iris.mp3",
   "seconds": 5.65,
@@ -414,6 +432,30 @@
    }
   ]
  },
+ "tour/circuit": {
+  "file": "tour-circuit.mp3",
+  "seconds": 5.89,
+  "lines": [
+   {
+    "who": "narrator",
+    "text": "Where can AI start now?",
+    "from": 0.12,
+    "to": 1.58
+   },
+   {
+    "who": "narrator",
+    "text": "The green chips are ready.",
+    "from": 1.58,
+    "to": 3.16
+   },
+   {
+    "who": "narrator",
+    "text": "The orange ones must improve first.",
+    "from": 3.16,
+    "to": 5.54
+   }
+  ]
+ },
  "tour/transit": {
   "file": "tour-transit.mp3",
   "seconds": 4.46,
@@ -441,6 +483,24 @@
     "text": "If one capability stops, the failure moves out like a wave.",
     "from": 0.12,
     "to": 4.19
+   }
+  ]
+ },
+ "tour/outage": {
+  "file": "tour-outage.mp3",
+  "seconds": 6.01,
+  "lines": [
+   {
+    "who": "narrator",
+    "text": "And this is each hour of it.",
+    "from": 0.12,
+    "to": 2.22
+   },
+   {
+    "who": "narrator",
+    "text": "The strong colour begins where the business can wait no longer.",
+    "from": 2.22,
+    "to": 5.66
    }
   ]
  },
@@ -562,6 +622,49 @@
     "text": "So when you point at a box, everybody talks about the same thing.",
     "from": 12.3,
     "to": 16.23
+   }
+  ]
+ },
+ "view/deep": {
+  "file": "view-deep.mp3",
+  "seconds": 19.14,
+  "lines": [
+   {
+    "who": "colleague",
+    "name": "New colleague:",
+    "text": "Where is each capability, down to the last level?",
+    "from": 0.12,
+    "to": 3.4
+   },
+   {
+    "who": "narrator",
+    "text": "On one sheet.",
+    "from": 3.82,
+    "to": 4.93
+   },
+   {
+    "who": "narrator",
+    "text": "Zoom in, and a box opens and shows what is inside.",
+    "from": 4.93,
+    "to": 8.64
+   },
+   {
+    "who": "narrator",
+    "text": "Each box keeps its place, so you cannot get lost.",
+    "from": 8.64,
+    "to": 12.02
+   },
+   {
+    "who": "narrator",
+    "text": "The colour of a box is the value of all that is in it.",
+    "from": 12.02,
+    "to": 15.29
+   },
+   {
+    "who": "narrator",
+    "text": "Start wide, and go down where a colour surprises you.",
+    "from": 15.29,
+    "to": 18.79
    }
   ]
  },
@@ -1101,6 +1204,49 @@
    }
   ]
  },
+ "view/outage": {
+  "file": "view-outage.mp3",
+  "seconds": 17.99,
+  "lines": [
+   {
+    "who": "risk",
+    "name": "Risk:",
+    "text": "What happens, hour by hour, when this stops?",
+    "from": 0.12,
+    "to": 3.83
+   },
+   {
+    "who": "narrator",
+    "text": "Each bar is the time that a capability is down.",
+    "from": 4.25,
+    "to": 7.32
+   },
+   {
+    "who": "narrator",
+    "text": "The strong colour begins where its tolerance ends.",
+    "from": 7.32,
+    "to": 10.55
+   },
+   {
+    "who": "narrator",
+    "text": "The dashed line is the repair.",
+    "from": 10.55,
+    "to": 12.69
+   },
+   {
+    "who": "narrator",
+    "text": "Now look at the bars that go on after it.",
+    "from": 12.69,
+    "to": 15.22
+   },
+   {
+    "who": "narrator",
+    "text": "A repair is not the end of an outage.",
+    "from": 15.22,
+    "to": 17.64
+   }
+  ]
+ },
  "view/bedrock": {
   "file": "view-bedrock.mp3",
   "seconds": 16.22,
@@ -1381,6 +1527,714 @@
     "text": "Above it, each group waits for an answer.",
     "from": 13.94,
     "to": 16.63
+   }
+  ]
+ },
+ "view/iceberg": {
+  "file": "view-iceberg.mp3",
+  "seconds": 17.33,
+  "lines": [
+   {
+    "who": "operations",
+    "name": "Operations:",
+    "text": "How much work is below what the customer sees?",
+    "from": 0.12,
+    "to": 2.98
+   },
+   {
+    "who": "narrator",
+    "text": "The customer sees only the ice above the water.",
+    "from": 3.4,
+    "to": 6.4
+   },
+   {
+    "who": "narrator",
+    "text": "The rest carries it.",
+    "from": 6.4,
+    "to": 7.93
+   },
+   {
+    "who": "narrator",
+    "text": "Deeper ice is more steps away from the customer, and the loose block has no path to the customer.",
+    "from": 7.93,
+    "to": 13.98
+   },
+   {
+    "who": "narrator",
+    "text": "Select a piece at the top, and see what holds it up.",
+    "from": 13.98,
+    "to": 16.98
+   }
+  ]
+ },
+ "view/constellations": {
+  "file": "view-constellations.mp3",
+  "seconds": 19.33,
+  "lines": [
+   {
+    "who": "strategy",
+    "name": "Strategy:",
+    "text": "Which capabilities belong together, whatever the organisation chart says?",
+    "from": 0.12,
+    "to": 4.73
+   },
+   {
+    "who": "narrator",
+    "text": "Each star is a capability, and its colour is its domain.",
+    "from": 5.15,
+    "to": 8.99
+   },
+   {
+    "who": "narrator",
+    "text": "A line joins two stars with a strong tie.",
+    "from": 8.99,
+    "to": 12.19
+   },
+   {
+    "who": "narrator",
+    "text": "A constellation with many colours is a team that the organisation chart does not show.",
+    "from": 12.19,
+    "to": 17.45
+   },
+   {
+    "who": "narrator",
+    "text": "Look for those first.",
+    "from": 17.45,
+    "to": 18.98
+   }
+  ]
+ },
+ "view/clockwork": {
+  "file": "view-clockwork.mp3",
+  "seconds": 13.64,
+  "lines": [
+   {
+    "who": "operations",
+    "name": "Operations:",
+    "text": "Where do we wait for ourselves?",
+    "from": 0.12,
+    "to": 1.83
+   },
+   {
+    "who": "narrator",
+    "text": "The gold gears make a loop.",
+    "from": 2.25,
+    "to": 4
+   },
+   {
+    "who": "narrator",
+    "text": "Each one waits for the one before it, so none of them can start.",
+    "from": 4,
+    "to": 7.97
+   },
+   {
+    "who": "narrator",
+    "text": "The hand shows the link to cut.",
+    "from": 7.97,
+    "to": 10.17
+   },
+   {
+    "who": "narrator",
+    "text": "Cut it, and see how much of the clock can start again.",
+    "from": 10.17,
+    "to": 13.29
+   }
+  ]
+ },
+ "view/division": {
+  "file": "view-division.mp3",
+  "seconds": 17.43,
+  "lines": [
+   {
+    "who": "planner",
+    "name": "Planning:",
+    "text": "What must we cut or copy if one part leaves?",
+    "from": 0.12,
+    "to": 3.32
+   },
+   {
+    "who": "narrator",
+    "text": "One part leaves, in a cell of its own.",
+    "from": 3.74,
+    "to": 6.39
+   },
+   {
+    "who": "narrator",
+    "text": "In the middle are the capabilities that both cells need.",
+    "from": 6.39,
+    "to": 9.79
+   },
+   {
+    "who": "narrator",
+    "text": "Each of them needs a copy, and each thread with a bead is a link to cut.",
+    "from": 9.79,
+    "to": 14.5
+   },
+   {
+    "who": "narrator",
+    "text": "Then choose a different part, and compare.",
+    "from": 14.5,
+    "to": 17.08
+   }
+  ]
+ },
+ "view/pinball": {
+  "file": "view-pinball.mp3",
+  "seconds": 17.27,
+  "lines": [
+   {
+    "who": "customer",
+    "name": "Customer:",
+    "text": "How many times does the work change hands?",
+    "from": 0.12,
+    "to": 2.65
+   },
+   {
+    "who": "narrator",
+    "text": "The ball is the work of one journey.",
+    "from": 3.07,
+    "to": 5.63
+   },
+   {
+    "who": "narrator",
+    "text": "Each bumper is a part of the organisation, and each line is a change of hands.",
+    "from": 5.63,
+    "to": 10.75
+   },
+   {
+    "who": "narrator",
+    "text": "At each change, somebody waits, and somebody can drop the ball.",
+    "from": 10.75,
+    "to": 14.97
+   },
+   {
+    "who": "narrator",
+    "text": "Look for the lines that go back.",
+    "from": 14.97,
+    "to": 16.92
+   }
+  ]
+ },
+ "view/ladders": {
+  "file": "view-ladders.mp3",
+  "seconds": 18.23,
+  "lines": [
+   {
+    "who": "risk",
+    "name": "Risk:",
+    "text": "What can pull us down, and what lifts us up?",
+    "from": 0.12,
+    "to": 3.01
+   },
+   {
+    "who": "narrator",
+    "text": "A snake goes from a strong capability down to a weak one that it needs.",
+    "from": 3.43,
+    "to": 7.93
+   },
+   {
+    "who": "narrator",
+    "text": "A ladder goes up to a target.",
+    "from": 7.93,
+    "to": 10.3
+   },
+   {
+    "who": "narrator",
+    "text": "A thick snake is a large risk.",
+    "from": 10.3,
+    "to": 12.66
+   },
+   {
+    "who": "narrator",
+    "text": "So before you climb, look where the snakes end, and make those capabilities stronger.",
+    "from": 12.66,
+    "to": 17.88
+   }
+  ]
+ },
+ "view/spectrum": {
+  "file": "view-spectrum.mp3",
+  "seconds": 16.53,
+  "lines": [
+   {
+    "who": "finance",
+    "name": "Finance:",
+    "text": "Who does the same work?",
+    "from": 0.12,
+    "to": 1.76
+   },
+   {
+    "who": "narrator",
+    "text": "Each strip is one unit, or one system.",
+    "from": 2.18,
+    "to": 5.18
+   },
+   {
+    "who": "narrator",
+    "text": "Each bright line is a capability that it has.",
+    "from": 5.18,
+    "to": 8.33
+   },
+   {
+    "who": "narrator",
+    "text": "Strips with the same lines do the same work.",
+    "from": 8.33,
+    "to": 11.33
+   },
+   {
+    "who": "narrator",
+    "text": "The white frame shows the ones with the most in common.",
+    "from": 11.33,
+    "to": 14.43
+   },
+   {
+    "who": "narrator",
+    "text": "Ask them what they can share.",
+    "from": 14.43,
+    "to": 16.18
+   }
+  ]
+ },
+ "view/receipt": {
+  "file": "view-receipt.mp3",
+  "seconds": 18.52,
+  "lines": [
+   {
+    "who": "finance",
+    "name": "Finance:",
+    "text": "What does each product cost, line by line?",
+    "from": 0.12,
+    "to": 2.99
+   },
+   {
+    "who": "narrator",
+    "text": "Each product has its own receipt, and each line is a capability with its cost.",
+    "from": 3.41,
+    "to": 8.34
+   },
+   {
+    "who": "narrator",
+    "text": "When products share a capability, they share the cost.",
+    "from": 8.34,
+    "to": 11.83
+   },
+   {
+    "who": "narrator",
+    "text": "Then look at the long receipt.",
+    "from": 11.83,
+    "to": 13.7
+   },
+   {
+    "who": "narrator",
+    "text": "No product uses those capabilities, but somebody must pay for them too.",
+    "from": 13.7,
+    "to": 18.17
+   }
+  ]
+ },
+ "view/fortress": {
+  "file": "view-fortress.mp3",
+  "seconds": 16.48,
+  "lines": [
+   {
+    "who": "strategy",
+    "name": "Strategy:",
+    "text": "Where can a rival break in?",
+    "from": 0.12,
+    "to": 2.02
+   },
+   {
+    "who": "narrator",
+    "text": "Each piece of the wall is a capability, and a thick piece is strong.",
+    "from": 2.44,
+    "to": 6.77
+   },
+   {
+    "who": "narrator",
+    "text": "Behind it is a store, and a large store is important.",
+    "from": 6.77,
+    "to": 10.62
+   },
+   {
+    "who": "narrator",
+    "text": "An arrow shows important work behind a thin wall.",
+    "from": 10.62,
+    "to": 14.04
+   },
+   {
+    "who": "narrator",
+    "text": "That is where a rival comes in.",
+    "from": 14.04,
+    "to": 16.13
+   }
+  ]
+ },
+ "view/orchard": {
+  "file": "view-orchard.mp3",
+  "seconds": 17.58,
+  "lines": [
+   {
+    "who": "planner",
+    "name": "Planning:",
+    "text": "Which improvement gives the most for the least effort?",
+    "from": 0.12,
+    "to": 3.12
+   },
+   {
+    "who": "narrator",
+    "text": "Each fruit is a capability that can improve.",
+    "from": 3.54,
+    "to": 6.38
+   },
+   {
+    "who": "narrator",
+    "text": "A large fruit gives more value.",
+    "from": 6.38,
+    "to": 8.68
+   },
+   {
+    "who": "narrator",
+    "text": "A high fruit needs more effort.",
+    "from": 8.68,
+    "to": 10.83
+   },
+   {
+    "who": "narrator",
+    "text": "So do not start at the top of the tree.",
+    "from": 10.83,
+    "to": 13.17
+   },
+   {
+    "who": "narrator",
+    "text": "Pick the large fruit that the ladder reaches, and come back for the rest.",
+    "from": 13.17,
+    "to": 17.23
+   }
+  ]
+ },
+ "view/autumn": {
+  "file": "view-autumn.mp3",
+  "seconds": 19.11,
+  "lines": [
+   {
+    "who": "finance",
+    "name": "Finance:",
+    "text": "What can we let go, and what does it save?",
+    "from": 0.12,
+    "to": 2.94
+   },
+   {
+    "who": "narrator",
+    "text": "Each leaf is a capability, and a large leaf costs more.",
+    "from": 3.36,
+    "to": 7.39
+   },
+   {
+    "who": "narrator",
+    "text": "A leaf holds well when it is important, ahead of the market, or needed by others.",
+    "from": 7.39,
+    "to": 12.57
+   },
+   {
+    "who": "narrator",
+    "text": "The wind takes the weak ones.",
+    "from": 12.57,
+    "to": 14.72
+   },
+   {
+    "who": "narrator",
+    "text": "A leaf on the ground is not a decision.",
+    "from": 14.72,
+    "to": 17.27
+   },
+   {
+    "who": "narrator",
+    "text": "It is a good question.",
+    "from": 17.27,
+    "to": 18.76
+   }
+  ]
+ },
+ "view/balance": {
+  "file": "view-balance.mp3",
+  "seconds": 15.1,
+  "lines": [
+   {
+    "who": "finance",
+    "name": "Finance:",
+    "text": "How few capabilities take half of the money?",
+    "from": 0.12,
+    "to": 3.14
+   },
+   {
+    "who": "narrator",
+    "text": "The largest costs are in the left pan, and all the others are in the right pan.",
+    "from": 3.56,
+    "to": 8.05
+   },
+   {
+    "who": "narrator",
+    "text": "See how few weights it takes to balance them.",
+    "from": 8.05,
+    "to": 10.86
+   },
+   {
+    "who": "narrator",
+    "text": "If you want to change the total, talk about the left pan first.",
+    "from": 10.86,
+    "to": 14.75
+   }
+  ]
+ },
+ "view/circuit": {
+  "file": "view-circuit.mp3",
+  "seconds": 19.99,
+  "lines": [
+   {
+    "who": "strategy",
+    "name": "Strategy:",
+    "text": "Where can AI help, and are we ready for it?",
+    "from": 0.12,
+    "to": 3.42
+   },
+   {
+    "who": "narrator",
+    "text": "Each chip is a capability, and its bar is the work that AI can do.",
+    "from": 3.84,
+    "to": 8.71
+   },
+   {
+    "who": "narrator",
+    "text": "A bright chip can start now.",
+    "from": 8.71,
+    "to": 10.89
+   },
+   {
+    "who": "narrator",
+    "text": "An open switch means that the capability is not ready.",
+    "from": 10.89,
+    "to": 14.6
+   },
+   {
+    "who": "narrator",
+    "text": "AI makes weak work faster, not better.",
+    "from": 14.6,
+    "to": 17.89
+   },
+   {
+    "who": "narrator",
+    "text": "So improve those first.",
+    "from": 17.89,
+    "to": 19.64
+   }
+  ]
+ },
+ "view/eyes": {
+  "file": "view-eyes.mp3",
+  "seconds": 18.67,
+  "lines": [
+   {
+    "who": "risk",
+    "name": "Risk:",
+    "text": "Which gaps does nobody work on?",
+    "from": 0.12,
+    "to": 2.37
+   },
+   {
+    "who": "narrator",
+    "text": "Each fire is a programme, and the owls round it are the capabilities that it changes.",
+    "from": 2.79,
+    "to": 8.07
+   },
+   {
+    "who": "narrator",
+    "text": "Now look into the dark.",
+    "from": 8.07,
+    "to": 10.03
+   },
+   {
+    "who": "narrator",
+    "text": "Each pair of eyes there is a gap that nobody works on.",
+    "from": 10.03,
+    "to": 13.79
+   },
+   {
+    "who": "narrator",
+    "text": "Large eyes are large gaps in important work.",
+    "from": 13.79,
+    "to": 17.14
+   },
+   {
+    "who": "narrator",
+    "text": "Give them a fire.",
+    "from": 17.14,
+    "to": 18.32
+   }
+  ]
+ },
+ "view/forecast": {
+  "file": "view-forecast.mp3",
+  "seconds": 19.26,
+  "lines": [
+   {
+    "who": "planner",
+    "name": "Planning:",
+    "text": "Where does trouble come in the next months?",
+    "from": 0.12,
+    "to": 2.34
+   },
+   {
+    "who": "narrator",
+    "text": "Each place is a group.",
+    "from": 2.76,
+    "to": 4.37
+   },
+   {
+    "who": "narrator",
+    "text": "A high load, many programmes and a low maturity make the pressure fall.",
+    "from": 4.37,
+    "to": 9.38
+   },
+   {
+    "who": "narrator",
+    "text": "Low pressure brings a storm.",
+    "from": 9.38,
+    "to": 11.61
+   },
+   {
+    "who": "narrator",
+    "text": "The blue triangles point at the groups that get much worse next.",
+    "from": 11.61,
+    "to": 15.66
+   },
+   {
+    "who": "narrator",
+    "text": "Move the month, and put your large change in the sun.",
+    "from": 15.66,
+    "to": 18.91
+   }
+  ]
+ },
+ "view/arrivals": {
+  "file": "view-arrivals.mp3",
+  "seconds": 18.37,
+  "lines": [
+   {
+    "who": "operations",
+    "name": "Operations:",
+    "text": "When does each capability reach its target?",
+    "from": 0.12,
+    "to": 2.65
+   },
+   {
+    "who": "narrator",
+    "text": "Each line is a capability, and its flight is a programme.",
+    "from": 3.07,
+    "to": 6.94
+   },
+   {
+    "who": "narrator",
+    "text": "It arrives at its target when the last programme that changes it ends.",
+    "from": 6.94,
+    "to": 11.4
+   },
+   {
+    "who": "narrator",
+    "text": "Some must wait for a different capability.",
+    "from": 11.4,
+    "to": 14.22
+   },
+   {
+    "who": "narrator",
+    "text": "And the orange ones have no flight, because nobody works on them.",
+    "from": 14.22,
+    "to": 18.02
+   }
+  ]
+ },
+ "view/table": {
+  "file": "view-table.mp3",
+  "seconds": 17.79,
+  "lines": [
+   {
+    "who": "colleague",
+    "name": "New colleague:",
+    "text": "Who must be in the room for this change?",
+    "from": 0.12,
+    "to": 2.27
+   },
+   {
+    "who": "narrator",
+    "text": "The people at the table own the capabilities that change.",
+    "from": 2.69,
+    "to": 6.14
+   },
+   {
+    "who": "narrator",
+    "text": "A wide place has many of them.",
+    "from": 6.14,
+    "to": 8.37
+   },
+   {
+    "who": "narrator",
+    "text": "Now look through the glass.",
+    "from": 8.37,
+    "to": 10.36
+   },
+   {
+    "who": "narrator",
+    "text": "Each group outside needs something that changes, but it is not in the plan.",
+    "from": 10.36,
+    "to": 15.39
+   },
+   {
+    "who": "narrator",
+    "text": "Open the door before you start.",
+    "from": 15.39,
+    "to": 17.44
+   }
+  ]
+ },
+ "view/ascent": {
+  "file": "view-ascent.mp3",
+  "seconds": 17.49,
+  "lines": [
+   {
+    "who": "strategy",
+    "name": "Strategy:",
+    "text": "What must we improve first?",
+    "from": 0.12,
+    "to": 2
+   },
+   {
+    "who": "narrator",
+    "text": "Each tent is a capability below its target.",
+    "from": 2.42,
+    "to": 5.44
+   },
+   {
+    "who": "narrator",
+    "text": "It stands above the ones that it needs, so the lowest camp goes first.",
+    "from": 5.44,
+    "to": 10.17
+   },
+   {
+    "who": "narrator",
+    "text": "The red route is the longest chain.",
+    "from": 10.17,
+    "to": 12.63
+   },
+   {
+    "who": "narrator",
+    "text": "Start at its lowest tent.",
+    "from": 12.63,
+    "to": 14.69
+   },
+   {
+    "who": "narrator",
+    "text": "Nobody starts at the top of a mountain.",
+    "from": 14.69,
+    "to": 17.14
    }
   ]
  }
