@@ -291,8 +291,9 @@ function calm(
     for (const b of boards) {
       const game = make(b, s, l)
       if (!best || game.plan.tangle < best.plan.tangle - 1e-9) best = game
-      if (best.plan.tangle <= 3.2) return best
+      if (best.plan.tangle <= 1) return best
     }
+    if (best && best.plan.tangle <= 3.2) return best
     if (s <= least && l <= least) return best!
     if (l > least && (l >= s || s <= least)) l--
     else s--
