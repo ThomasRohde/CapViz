@@ -197,19 +197,25 @@ function best(
   const flat = 0.92
   const unit = area(shape) / sum(nodes.map(value))
   // More attempts take more time. They follow only when a piece is broken, or when the name that is
-  // worth the most has no room.
+  // worth the most has no room. Then its piece goes to the edge, where a name can stand in the water.
   const tries = nodes.length > 40 ? 1 : 3
-  const full = (cells: readonly Polygon[]) => nodes.every((l, i) => l !== key || named(l, cells[i]) > 0)
+  const others = nodes.filter((l) => l !== key)
+  const inside = key && others.length < nodes.length ? key : undefined
+  let done = !inside || nodes.length > 40
   for (const k of range(5)) {
-    if (k >= tries && most > -500 && (nodes.length > 40 || full(found))) break
+    if (k >= tries && most > -500 && done) break
+    const order = !inside || k < 3 ? nodes : k === 3 ? [...others, inside] : [inside, ...others]
     const slant = lean * [1, 1, 1, -1, 0.2][k]
     const there = shape.map(([x, y]): Point => [x * flat + slant * y, y / flat])
-    const cells = facetsOf(there, nodes, value, k).map((p) =>
+    const pieces = facetsOf(there, order, value, k).map((p) =>
       p.map(([x, y]): Point => [(x - slant * flat * y) / flat, y * flat]),
     )
+    const cells = nodes.map((l) => pieces[order.indexOf(l)])
+    const worth = nodes.map((l, i) => named(l, cells[i]) || (l === inside && k > 2 ? 20 : 0))
+    if (inside && worth[nodes.indexOf(inside)]) done = true
     // The names count, but a piece with a wrong area costs more than a name.
     const score =
-      sum(nodes.map((l, i) => named(l, cells[i]))) -
+      sum(worth) -
       2 * nodes.filter((l, i) => Math.abs(area(cells[i]) / (value(l) * unit) - 1) > 0.12).length -
       1000 * cells.filter((p) => leaves(p, shape)).length
     if (score > most) {

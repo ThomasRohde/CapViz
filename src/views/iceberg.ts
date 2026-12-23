@@ -182,8 +182,14 @@ export const iceberg = defineView({
         loose,
         value,
         clamp(c.height * 0.03, 12, 30),
-        // The findings speak about this capability, so its name is worth more than the others.
-        (node, shape) => (nameIn(c, node.short, shape, 9.5, 8) ? (node === key?.node ? 8 : 1) : 0),
+        (node, shape) => {
+          // The flow changes a piece a little after this test, so the name must fit with some room.
+          const [x, y] = centroid(shape)
+          const less = shape.map(([a, b]): Point => [x + (a - x) * 0.93, y + (b - y) * 0.93])
+          if (!nameIn(c, node.short, less, 9.5, 8)) return 0
+          // The findings speak about one capability, so its name is worth more than the others.
+          return node === key?.node ? 30 : 1
+        },
         key?.node,
       ),
     )
@@ -253,7 +259,7 @@ export const iceberg = defineView({
     const roomDown = Math.min(200, c.width - edge(c.height - 150, c.height) - 20)
     if (roomDown > 100)
       c.add(giant(100 - above + '%', 'is below the water', c.height - 44, roomDown, '#FFFFFF'))
-    c.add(outside(c, ice, taken))
+    c.add(outside(c, ice, taken, key?.node))
     c.domainLegend()
     c.legends.push({
       type: 'items',
@@ -401,7 +407,7 @@ function nameIn(c: Context, name: string, shape: Polygon, max: number, extra: nu
 }
 
 /** Names beside the ice, for small pieces at its left or right edge. */
-function outside(c: Context, ice: Ice, taken: readonly Box[]): Mark[] {
+function outside(c: Context, ice: Ice, taken: readonly Box[], key?: Node): Mark[] {
   const boxes = [...taken]
   const marks: Mark[] = []
   const cuts = [ice.tip, ...ice.body, ...(ice.loose ? [ice.loose] : [])]
@@ -411,7 +417,22 @@ function outside(c: Context, ice: Ice, taken: readonly Box[]): Mark[] {
       const spans = all.map((p) => spanAt(p, y))
       return [Math.min(...spans.map((s) => s[0])), Math.max(...spans.map((s) => s[1]))] as const
     }
-    for (const f of cut.facets) {
+    /** True when a line goes over a name in this layer. */
+    const crosses = (ax: number, ay: number, bx: number, by: number) =>
+      cut.facets.some((f) => {
+        const name = nameOf(c, f)
+        if (!name) return false
+        const wide = Math.max(...name.lines.map((line) => c.text.width(line, name.size, 600)))
+        const [w, h] = name.turned ? [name.tall, wide] : [wide, name.tall]
+        const [x, y] = name.turned ? [name.at[1], -name.at[0]] : name.at
+        return range(9).some((k) => {
+          const [px, py] = [ax + ((bx - ax) * k) / 8, ay + ((by - ay) * k) / 8]
+          return Math.abs(px - x) < w / 2 + 2 && Math.abs(py - y) < h / 2 + 2
+        })
+      })
+    // The capability in the findings chooses its place first.
+    const first = (f: Facet) => (f.node === key ? 0 : 1)
+    for (const f of [...cut.facets].sort((a, b) => first(a) - first(b))) {
       if (nameOf(c, f)) continue
       const [cx, cy] = centroid(f.shape)
       const ys = f.shape.map((p) => p[1])
@@ -426,10 +447,19 @@ function outside(c: Context, ice: Ice, taken: readonly Box[]): Mark[] {
           Math.abs(mine[1] - full[1]) < 2 && { side: 1, x: full[1], y },
         ].filter((v): v is { side: number; x: number; y: number } => !!v)
       })
+      // One shard can stand between the capability of the findings and the water. Its line goes over it.
+      if (f.node === key)
+        for (const y of [0.5, 0.3, 0.7, 0.1, 0.9, 1.2, -0.2].map((t) => y0 + (y1 - y0) * t)) {
+          const full = edgeAt(y)
+          const side = full[1] - cx < cx - full[0] ? 1 : -1
+          const x = side > 0 ? full[1] : full[0]
+          if (Math.abs(x - cx) < 130 && !crosses(cx, cy, x, y)) tries.push({ side, x, y })
+        }
       const free = tries
+        .flatMap((t) => (f.node === key ? [16, 28, 44] : [16]).map((reach) => ({ ...t, reach })))
         .map((t) => ({
           ...t,
-          box: { x: t.side < 0 ? t.x - 16 - w : t.x + 16, y: t.y - 7, width: w, height: 14 },
+          box: { x: t.side < 0 ? t.x - t.reach - w : t.x + t.reach, y: t.y - 7, width: w, height: 14 },
         }))
         .find(
           ({ box }) =>
@@ -451,7 +481,7 @@ function outside(c: Context, ice: Ice, taken: readonly Box[]): Mark[] {
               [
                 [cx, cy],
                 [free.x, free.y],
-                [free.x + free.side * 12, free.y],
+                [free.x + free.side * (free.reach - 4), free.y],
               ],
               false,
             ),
@@ -461,7 +491,7 @@ function outside(c: Context, ice: Ice, taken: readonly Box[]): Mark[] {
               'stroke-width': 0.9,
             },
           ),
-          c.label(free.x + free.side * 16, free.y + 4, f.node.short, 11, {
+          c.label(free.x + free.side * free.reach, free.y + 4, f.node.short, 11, {
             'text-anchor': free.side < 0 ? 'end' : 'start',
             'font-weight': 600,
             fill,
