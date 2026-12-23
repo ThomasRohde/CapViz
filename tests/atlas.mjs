@@ -140,10 +140,10 @@ try {
   await page.click('#table-open')
 
   // Files.
-  const download = async (kind) => {
+  const download = async (kind, timeout = 10_000) => {
     await page.click('#share-open')
     const [file] = await Promise.all([
-      page.waitForEvent('download'),
+      page.waitForEvent('download', { timeout }),
       page.click('[data-file="' + kind + '"]'),
     ])
     const path = folder + file.suggestedFilename()
@@ -166,8 +166,8 @@ try {
   assert.equal(image.toString('latin1', 1, 4), 'PNG')
   assert.ok(image.readUInt32BE(16) > 1500)
   assert.ok(slide.has('ppt/media/image1.svg') && !slide.has('ppt/slides/slide2.xml'))
-  const deck = readZip(await download('deck'))
-  // A first slide, and one for each view.
+  // A first slide, and one for each view. This takes about 9 seconds on a computer with 4 cores.
+  const deck = readZip(await download('deck', 60_000))
   const last = 1 + (await page.evaluate(() => window.atlasApp.views.length))
   assert.ok(deck.has(`ppt/slides/slide${last}.xml`) && !deck.has(`ppt/slides/slide${last + 1}.xml`))
   assert.ok(deck.has('ppt/media/image23.png') || deck.has('ppt/media/image22.png'))
