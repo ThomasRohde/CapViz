@@ -596,7 +596,7 @@ Keep the same set of props from one render to the next, because React needs a li
 
 CapViz is a set of ES modules without dependencies. What a reader of your page loads depends on how you use it. These are the sizes after gzip, with all views:
 
-- **In your own bundle:** about 280 KB. A tool such as Vite or esbuild makes it.
-- **From the address on this site:** about 138 files, together about 489 KB. One file asks for the next ones, so a slow connection waits longer than for a bundle.
+- **In your own bundle:** about 300 KB. A tool such as Vite or esbuild makes it.
+- **From the address on this site:** about 153 files, together about 564 KB. One file asks for the next ones, so a slow connection waits longer than for a bundle.
 
 The two fonts are up to 128 KB more, and only when you use them. The code for Excel, ArchiMate and PowerPoint is about 40 KB more. It loads when you call one of its functions for the first time, if your tool can split code. Vite does this without a setting.

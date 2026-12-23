@@ -77,7 +77,7 @@ There are now [42 views](docs/views.md). These are new:
 
 ### When you update
 
-- **The size.** The 20 new views and the simulation are in the library, so it adds about 280 KB to your bundle after gzip. In 1.0.0, it was 85 KB. The code for the files loads only when you use it.
+- **The size.** The 20 new views and the simulation are in the library, so it adds about 300 KB to your bundle after gzip. In 1.0.0, it was 85 KB. The code for the files loads only when you use it.
 - **The pictures.** The territory map puts its fields in slightly different places, and some views have a better layout. If you compare SVG files in a test, make them again.
 - **The samples.** The names in the hospital and the small city are clearer, and there are 12 more capabilities. The ids are the same.
 

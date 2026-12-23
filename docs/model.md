@@ -225,7 +225,7 @@ const rows = parseTable(sheet, { note: console.warn })
 const model = fromTable(rows, { note: console.warn })
 ```
 
-Atlas shows the same sentences below **How CapViz reads your columns**.
+For a workbook, the same sentences are in `model.issues`. Atlas shows them below **How CapViz reads your columns**.
 
 The [example sheet](../models/airline.tsv) has more rows and all these columns.
 
@@ -413,6 +413,7 @@ These are in `issues`, and do not stop a drawing:
 | The set … has no items | `invalid-set` | A set needs a list with the name `items` |
 | The links must be a list | `invalid-links` | Write `"links": [ … ]` |
 | Two rows have the ID … | `duplicate-id` | CapViz gives the second row a new id. Correct the column with the ids |
+| Cost: 1,200 is read as 1200 | `sheet-value` | Only for a workbook: how CapViz read a value, or why it left it out. Look if it is correct |
 | … formulas have no result in the file | `no-result` | Open the workbook in Excel and save it again |
 | … has more than one parent | `two-parents` | The message tells which one CapViz uses. Remove the other relation in your tool |
 | … and … contain each other | `parent-loop` | The message tells which one CapViz uses as the parent |

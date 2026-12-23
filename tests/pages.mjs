@@ -213,7 +213,7 @@ async function tools(base) {
   const good = await page.locator('#fogCount').textContent()
   const app = await tab(base, { viewport: { width: 1440, height: 900 } })
   await app.goto(base + more)
-  await app.getByText(`Today, ${good} of `).first().waitFor()
+  await app.getByText(new RegExp(`\\b${good} of \\d+ values`)).first().waitFor()
   await app.close()
 
   // Your own names
@@ -257,7 +257,7 @@ async function clip(base) {
   const table = parseTable(readFileSync('models/airline.tsv', 'utf8'))
   const atlas = createAtlas(fromTable(table, { name: 'Airline' }))
   assert.equal(atlas.leaves.length, 19, 'the text says 19 rows')
-  assert.equal(overview(atlas).filter((v) => v.ready).length, 17, 'site/index.html says seventeen views')
+  assert.equal(overview(atlas).filter((v) => v.ready).length, 32, 'site/index.html says thirty-two views')
   const page = await tab(base, { viewport: { width: 1280, height: 860 } })
   await ready(page, base)
 

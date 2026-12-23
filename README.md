@@ -114,7 +114,7 @@ Names are sufficient to start: they open four views. A sheet with [19 rows and 1
 
 - **The same input gives the same picture.** So you can compare two versions in a test or in Git.
 - **You can follow one capability.** When the view changes, each capability moves from its old place to its new one.
-- **No dependencies, no server, no data sent.** With all views, CapViz adds about 280 KB to a bundle ([measured after gzip](docs/library.md#import-paths-and-size)). The code for Excel, ArchiMate and PowerPoint loads only when you use it.
+- **No dependencies, no server, no data sent.** With all views, CapViz adds about 300 KB to a bundle ([measured after gzip](docs/library.md#import-paths-and-size)). The code for Excel, ArchiMate and PowerPoint loads only when you use it.
 - **A keyboard is sufficient.** The arrow keys go from one capability to the next, and a screen reader gets the values.
 - **Tested in Chromium, Firefox and WebKit**, for each change.
 
