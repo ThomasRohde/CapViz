@@ -2,12 +2,16 @@ import type { Item, ItemSet, Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { circle, g, h, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
-import { clamp, overlap, random, range, sum } from '../scene/geometry.js'
-import type { Box, Point } from '../scene/geometry.js'
+import { clamp, random, range } from '../scene/geometry.js'
+import type { Point } from '../scene/geometry.js'
 import type { Fitted } from '../scene/text.js'
 import { alive } from './alive.js'
 import { breast, campfire, eyes as look, night, owl, spark, spruce, wings } from './eyes-art.js'
 import type { FireState } from './eyes-art.js'
+import { makeClearing } from './eyes-fires.js'
+import type { Fire, Seat, Sign } from './eyes-fires.js'
+import { branchEnd, plantForest, sizeText } from './eyes-forest.js'
+import type { Forest, Who } from './eyes-forest.js'
 import { halo } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
@@ -50,14 +54,6 @@ const stateOf = (item: Item, at: number | undefined): FireState =>
         ? 'out'
         : 'burns'
 
-/** A capability, its programmes, and what it needs: the gap, multiplied by the importance. */
-interface Who {
-  node: Node
-  fires: Item[]
-  gap: number | undefined
-  need: number
-}
-
 function readWho(c: Data): Who[] {
   const maturity = c.measure('maturity'),
     target = c.measure('target'),
@@ -72,253 +68,6 @@ function readWho(c: Data): Who[] {
       fires: items.filter((i) => i.nodes.includes(node)),
       gap,
       need: (gap ?? 0) * (importance ? (importance.of(node) ?? 0) : 1),
-    }
-  })
-}
-
-/**
- * Give each capability one fire. The fires get the capabilities in proportion to their number, so
- * that a fire with many capabilities also has many owls round it.
- */
-function homesOf(items: readonly Item[], who: readonly Who[]) {
-  const homes = new Map<Item, Who[]>(items.map((i) => [i, []]))
-  const order = who.filter((w) => w.fires.length).sort((a, b) => a.fires.length - b.fires.length)
-  for (const w of order) {
-    const part = (i: Item) => homes.get(i)!.length / i.nodes.length
-    const best = w.fires.reduce((a, b) => (part(b) < part(a) - 1e-9 ? b : a))
-    homes.get(best)!.push(w)
-  }
-  for (const own of homes.values()) own.sort((a, b) => a.node.index - b.node.index)
-  return homes
-}
-
-// The clearing ----------------------------------------------------------------------------------
-
-interface Seat {
-  who: Who
-  x: number
-  y: number
-  name?: Fitted
-}
-interface Fire {
-  item: Item
-  x: number
-  y: number
-  /** The pool of light. Its area shows the number of capabilities that the programme changes. */
-  rx: number
-  ry: number
-  flame: number
-  owl: number
-  title: Fitted
-  time: string
-  top: number
-  seats: Seat[]
-}
-
-/** Put the owls in rows round the fire. The first row has the fire in its middle. */
-function rowsRound(count: number, most: number) {
-  const rows: number[] = [Math.min(count, 2)]
-  let left = count - rows[0]
-  const more = Math.ceil(left / most)
-  for (let i = 0; i < more; i++) {
-    const k = Math.ceil(left / (more - i))
-    rows.push(k)
-    left -= k
-  }
-  return rows
-}
-
-/** The sizes of the place for one fire. All fires have equal places. */
-interface Plan {
-  cols: number
-  w: number
-  h: number
-  shift: number
-  /** The most owls in one row. */
-  per: number
-  /** The size of the names. It is 0 when the names have no room, and then the tooltip gives them. */
-  size: number
-  lines: number
-  /** The size of the name of the programme, and the height of its two lines. */
-  title: number
-  head: number
-  flame: number
-  pitch: number
-  owl: number
-  /** The height of a name and the space round it. */
-  under: number
-}
-
-const seatText = (width: number, size: number, lines: number) => ({
-  width: width - 5,
-  height: size * 1.1 * lines,
-  max: size,
-  min: size,
-  weight: 600,
-  lines,
-})
-
-/** Tell which part of the names is too long for a seat. The width of a text is in proportion to its size. */
-function measureNames(c: Context, names: readonly string[]) {
-  const wide = (t: string) => c.text.width(t, 100, 600) / 100
-  const words = names.map((t) => t.split(/\s+/).map(wide))
-  const space = wide('a a') - 2 * wide('a')
-  return (width: number, size: number, lines: number) => {
-    const most = width / size
-    const long = words.filter((list) => {
-      let row = 0,
-        used = -space
-      for (const w of list) {
-        if (w > most) return true
-        if (used + space + w > most) {
-          row++
-          used = -space
-        }
-        used += space + w
-      }
-      return row >= lines
-    })
-    return long.length / Math.max(1, names.length)
-  }
-}
-
-type Cut = ReturnType<typeof measureNames>
-
-/** Try some numbers of columns and rows, and take the plan with large owls and complete names. */
-function planFires(c: Context, homes: Map<Item, Who[]>, high: number, cut: Cut): Plan {
-  const least = Math.max(9.5, c.text.floor)
-  const cells = range(homes.size)
-    .map((i) => {
-      const cols = i + 1,
-        rows = Math.ceil(homes.size / cols)
-      const shift = rows > 1 ? 0.22 : 0
-      return { cols, shift, w: c.width / (cols + shift), h: high / rows }
-    })
-    .sort((a, b) => Math.min(b.w / 1.18, b.h) - Math.min(a.w / 1.18, a.h))
-    .slice(0, 3)
-  let best: Plan | undefined,
-    score = -Infinity
-  for (const cell of cells) {
-    const title = clamp(cell.w / 17, 9.5, 17),
-      head = title * 2.1 + 7
-    const flame = clamp(cell.h * 0.2, 18, 96)
-    for (const per of [2, 3, 4, 5]) {
-      // The first row has the fire in its middle, so its two seats can be narrower than the others.
-      const seat = Math.min(cell.w / per, (cell.w - flame * 0.85) / 2, 120)
-      const deep = Math.max(...[...homes.values()].map((own) => rowsRound(own.length, per).length))
-      for (const lines of [0, 1, 2])
-        for (const size of lines ? [15, 13.5, 12.5, 11.5, 11, 10.5, 10, 9.5, least] : [0]) {
-          if (size && (size > cell.w / 17 || size < least)) continue
-          const under = size ? size * 1.08 * lines + 6.5 : 9
-          const room = (cell.h - head - flame - under - 6) / Math.max(1, deep - 1)
-          const pitch = Math.min(under + 46 * 1.24, room)
-          const owl = Math.min((pitch - under) / 1.24, seat * 0.42, size ? 46 : 22)
-          if (owl < 9) continue
-          const long = size ? cut(seat - 5, size, lines) : 0
-          // A cut name is worse than no name.
-          if (long > 0.03) continue
-          const s = Math.min(owl, 24) / 24 + (size ? 1 + (Math.min(size, 12.5) / 12.5) * 2.6 : 0) - long * 4
-          if (s > score) {
-            score = s
-            best = { ...cell, per, size, lines, title, head, flame, pitch, owl, under }
-          }
-        }
-    }
-  }
-  const [cell] = cells
-  // Without space, the owls stand close together.
-  return (
-    best ?? {
-      ...cell,
-      per: 5,
-      size: 0,
-      lines: 0,
-      title: 8,
-      head: 20,
-      flame: 16,
-      pitch: Math.max(11, cell.h / 5),
-      owl: 8,
-      under: 6,
-    }
-  )
-}
-
-/**
- * The height of the forest. The eyes are the answer, so the forest gets all the space that the fires do
- * not need for their names.
- */
-function shareOf(c: Context, homes: Map<Item, Who[]>, dark: number, cut: Cut) {
-  const tall = c.width < c.height * 0.9
-  const most = clamp(0.4 + 0.042 * Math.sqrt(dark), 0.44, tall ? 0.5 : 0.58),
-    least = Math.min(most, tall ? 0.3 : 0.34)
-  const at = (part: number) => planFires(c, homes, c.height * (1 - part), cut)
-  const full = at(least)
-  if (!homes.size || !full.size) return most
-  for (let part = most; part > least; part -= 0.02) {
-    const p = at(part)
-    if (p.size >= Math.min(11.5, full.size) && p.owl >= Math.min(22, full.owl) * 0.72) return part
-  }
-  return least
-}
-
-function clearing(c: Context, homes: Map<Item, Who[]>, top: number, dated: boolean, cut: Cut): Fire[] {
-  const items = [...homes.keys()].sort(
-    (a, b) => (a.start ?? 0) - (b.start ?? 0) || (a.end ?? 0) - (b.end ?? 0) || a.index - b.index,
-  )
-  if (!items.length) return []
-  const plan = planFires(c, homes, c.height - top, cut)
-  const { cols, per, pitch, flame, size, title } = plan
-  const most = Math.max(...items.map((i) => i.nodes.length))
-  return items.map((item, i) => {
-    const row = Math.floor(i / cols)
-    const inRow = Math.min(cols, items.length - row * cols)
-    const side = (c.width - (inRow + plan.shift) * plan.w) / 2
-    const x = side + (i - row * cols + 0.5 + (row % 2 ? plan.shift : 0)) * plan.w
-    const own = homes.get(item)!
-    const rows = rowsRound(own.length, per)
-    const used = plan.head + flame + (rows.length - 1) * pitch + plan.under
-    const y0 = top + row * plan.h + Math.max(0, plan.h - used) * 0.36
-    const y = y0 + plan.head + flame
-    const seats: Seat[] = []
-    rows.forEach((m, r) => {
-      const gap = r ? 0 : flame * 0.85
-      const wide = plan.w / per
-      const step = Math.min(m < per ? wide * 1.22 : wide, (plan.w - gap) / m, 150)
-      for (let j = 0; j < m; j++) {
-        const u = j - (m - 1) / 2
-        const who = own[seats.length]
-        seats.push({
-          who,
-          x: x + u * step + Math.sign(u) * (gap / 2),
-          // The rows bend round the fire.
-          y: y + r * pitch - (r ? Math.abs(u) ** 1.6 * pitch * 0.04 : 0),
-          name: size ? c.text.place(who.node.short, seatText(step, size, plan.lines)) : undefined,
-        })
-      }
-    })
-    const part = Math.sqrt(item.nodes.length / most)
-    return {
-      item,
-      x,
-      y,
-      rx: Math.min(plan.w * 0.6, 360) * part,
-      ry: Math.min(plan.h * 0.5, 230) * part,
-      flame: flame * (0.55 + 0.45 * part),
-      owl: plan.owl,
-      title: c.text.place(item.name, {
-        width: plan.w * 0.94,
-        height: title * 1.2,
-        max: title,
-        min: 8.5,
-        weight: 700,
-        lines: 1,
-      }),
-      time:
-        dated && item.start !== undefined && item.end !== undefined
-          ? monthAt(Math.floor(item.start)) + ' to ' + monthAt(Math.floor(item.end))
-          : '',
-      top: y0,
-      seats,
     }
   })
 }
@@ -338,7 +87,7 @@ function thicket(c: Context, fires: readonly Fire[], top: number) {
           ((x - f.x) / (f.rx + w * 0.6)) ** 2 + ((y - q * high - f.y - f.ry * 0.4) / (f.ry + 8)) ** 2 < 1,
       )
       const label = Math.abs(x - f.x) < f.title.width / 2 + w && y > f.top - 4 && y - high < f.y
-      const seat = f.seats.some(
+      const seat = [...f.seats, ...f.signs].some(
         (s) => Math.abs(s.x - x) < w * 0.6 + 34 && y > s.y - 40 && y - high < s.y + 34,
       )
       return !light && !label && !seat
@@ -352,170 +101,6 @@ function thicket(c: Context, fires: readonly Fire[], top: number) {
 }
 
 // The forest ------------------------------------------------------------------------------------
-
-interface Trunk {
-  x: number
-  w: number
-}
-interface Perch {
-  who: Who
-  x: number
-  y: number
-  w: number
-  box: Box
-  name?: Fitted
-  note?: string
-  /** The tree that holds the branch. Without it, the owl sits on the ground or far away. */
-  trunk?: Trunk
-}
-interface Forest {
-  ground: number
-  moon: { x: number; y: number; r: number }
-  trunks: Trunk[]
-  perches: Perch[]
-  trees: Perch[]
-}
-
-function plantForest(c: Context, dark: readonly Who[], calm: readonly Who[], high: number): Forest {
-  const W = c.width
-  const next = random('forest')
-  const moonR = clamp(Math.min(high * 0.2, W * 0.07), 34, 78)
-  const moon = { x: W * 0.86, y: moonR + high * 0.05, r: moonR }
-  const sky: Box = { x: moon.x - moonR - 10, y: 0, width: 2 * moonR + 20, height: moon.y + moonR + 8 }
-  const ground = high - 44
-  const number = Math.max(4, Math.round(W / 128))
-  const trunks = range(number)
-    .map((i) => ({
-      x: ((i + 0.5 + (next() - 0.5) * 0.62) / number) * W,
-      w: clamp(W / 52, 12, 30) * (0.72 + next() * 0.6),
-    }))
-    .filter((t) => Math.abs(t.x - moon.x) > moonR + t.w + 6)
-  const most = Math.max(...dark.map((w) => w.need), 1e-9)
-  const order = [...dark].sort((a, b) => b.need - a.need || a.node.index - b.node.index)
-  const named = Math.max(6, Math.floor((W * high) / 19500))
-
-  const attempt = (scale: number, shown: number): Perch[] | undefined => {
-    const r = random('perch' + order.length)
-    const done: Perch[] = []
-    const busy: Box[] = [sky]
-    for (const [rank, who] of order.entries()) {
-      const w = Math.max(7, scale * Math.sqrt(who.need / most))
-      const tall = w * 1.24
-      const size = clamp(9.5 + w / 13, 11, 18)
-      const name =
-        rank < shown
-          ? c.text.place(who.node.short, {
-              width: Math.max(w * 1.15, 96),
-              height: size * 2.3,
-              max: size,
-              min: 10,
-              weight: 700,
-              lines: 2,
-            })
-          : undefined
-      const note = name && w > 44 ? noteOf(c, who) : undefined
-      const wide = Math.max(w, name?.width ?? 0, note ? c.text.width(note, 11.5, 500) : 0) + 8
-      const below = name ? name.height + (note ? 14 : 0) + 9 : 2
-      let best: Perch | undefined,
-        score = -Infinity
-      for (let t = 0; t < (name ? 240 : 60); t++) {
-        const x = wide / 2 + r() * (W - wide)
-        const low = name ? t % 4 === 0 : false
-        const y = low ? ground + r() * 5 : tall + 8 + r() * Math.max(1, ground - tall - below - 14)
-        const box = { x: x - wide / 2, y: y - tall - 3, width: wide, height: tall + below + 3 }
-        if (box.y + box.height > high + 2) continue
-        const trunk =
-          name && !low
-            ? trunks.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a), trunks[0])
-            : undefined
-        if (trunk && Math.abs(trunk.x - x) > w * 0.5 + 95) continue
-        const arm = trunk && branchBox(trunk, x, y, w)
-        if (busy.some((b) => overlap(box, b, 5) || (arm && overlap(arm, b, 1)))) continue
-        // Far from all others is good. The large owls also want the middle.
-        const free = Math.min(130, ...done.map((d) => apart(box, d.box)))
-        const middle = Math.abs(x - W * 0.45) / W
-        const s = free - middle * 150 * (w / scale) ** 3 - (low ? 6 : 0)
-        if (s > score) {
-          score = s
-          best = { who, x, y, w, box, name, note, trunk }
-        }
-      }
-      if (!best) return undefined
-      done.push(best)
-      busy.push(best.box)
-      if (best.trunk) busy.push(branchBox(best.trunk, best.x, best.y, w))
-    }
-    return done
-  }
-
-  let perches: Perch[] = []
-  const crowd = Math.sqrt(sum(dark.map((w) => w.need / most)) || 1)
-  let scale = Math.min(high * 0.4, W * 0.15, (0.7 * Math.sqrt(W * high)) / crowd)
-  for (let t = 0; t < 24; t++, scale *= 0.93) {
-    const found = attempt(scale, Math.round(named * 0.985 ** t))
-    if (found) {
-      perches = found
-      break
-    }
-  }
-  const busy = [...perches.map((p) => p.box)]
-  const trees: Perch[] = []
-  /** Find a free place on the ground for a tree. */
-  const plant = (who: Who, w: number, name?: Fitted) => {
-    const wide = Math.max(w, name?.width ?? 0) + 6
-    for (let t = 0; t < 160; t++) {
-      const x = wide / 2 + next() * (W - wide),
-        y = ground + 2 + next() * (name ? 6 : 34)
-      const box = {
-        x: x - wide / 2,
-        y: y - w * 1.5,
-        width: wide,
-        height: w * 1.5 + (name ? name.height + 6 : 2),
-      }
-      if (busy.some((b) => overlap(box, b, name ? 4 : 1))) continue
-      busy.push(box)
-      trees.push({ who, x, y, w, box, name })
-      return true
-    }
-    return false
-  }
-  const w = clamp(high * 0.085, 14, 30)
-  for (const who of calm) {
-    const name =
-      calm.length <= 14
-        ? c.text.place(who.node.short, { width: 92, height: 26, max: 11.5, min: 10, weight: 500, lines: 2 })
-        : undefined
-    // Without room, the tree loses its name, and then it becomes smaller.
-    if (!(name && plant(who, w, name)) && !plant(who, w)) plant(who, w * 0.6)
-  }
-  return { ground, moon, trunks, perches, trees }
-}
-
-const apart = (a: Box, b: Box) =>
-  Math.hypot(
-    Math.max(0, a.x - b.x - b.width, b.x - a.x - a.width),
-    Math.max(0, a.y - b.y - b.height, b.y - a.y - a.height),
-  )
-
-/** The branch goes from its tree to a point behind the owl. */
-const branchEnd = (t: Trunk, x: number, w: number) => x + (x < t.x ? -1 : 1) * w * 0.62
-const branchBox = (t: Trunk, x: number, y: number, w: number): Box => {
-  const end = branchEnd(t, x, w)
-  return { x: Math.min(t.x, end), y: y - 3, width: Math.abs(end - t.x), height: 9 }
-}
-
-/** The size of a gap. The difference between two values in per cent is a number of points. */
-function sizeText(c: Context, gap: number) {
-  const { unit } = c.measure('target')
-  return unit === '%' ? count(gap, 'point') : decimal(gap) + (unit && ' ' + unit)
-}
-
-function noteOf(c: Context, { node, gap }: Who) {
-  const importance = c.maybe('importance')
-  const parts = ['Gap ' + sizeText(c, gap!)]
-  if (importance) parts.push('importance ' + importance.text(importance.of(node)))
-  return parts.join(', ')
-}
 
 /** A row of trees in one flat tone. The trees are lower in front of the moon. */
 function treeLine(
@@ -638,18 +223,13 @@ export const eyes = defineView({
     const dark = who.filter((w) => !w.fires.length && w.gap)
     const calm = who.filter((w) => !w.fires.length && !w.gap)
     const lit = who.filter((w) => w.fires.length)
-    const homes = homesOf(items, who)
-    const { high, forest, fires } = c.keep('forest', () => {
-      const cut = measureNames(
-        c,
-        lit.map((w) => w.node.short),
-      )
-      const high = Math.round(c.height * shareOf(c, homes, dark.length, cut))
-      return {
-        high,
-        forest: plantForest(c, dark, calm, high),
-        fires: clearing(c, homes, high + 4, set.dated, cut),
-      }
+    const { high, forest, fires, others } = c.keep('forest', () => {
+      const time = (i: Item) =>
+        set.dated && i.start !== undefined && i.end !== undefined
+          ? monthAt(Math.floor(i.start)) + ' to ' + monthAt(Math.floor(i.end))
+          : ''
+      const place = makeClearing(c, items, who, dark.length, time)
+      return { ...place, forest: plantForest(c, dark, calm, place.high) }
     })
     const waits = lit.filter(
       (w) =>
@@ -664,8 +244,9 @@ export const eyes = defineView({
     drawPerches(c, forest)
     c.add(c.keep('thicket' + high, () => thicket(c, fires, high)))
     drawFires(c, fires, now)
+    if (others.length) c.add(drawOthers(c, others, who, fires))
 
-    for (const w of who) notes(c, w, now)
+    notes(c, who, now)
     c.legends.push(...legend(c, calm))
     if (c.atlas.domains.length <= 12) c.domainLegend()
     tell(c, { items, dark, calm, lit, waits, now })
@@ -787,7 +368,7 @@ function drawMoon(c: Context, f: Forest, dark: number, waits: number, now: numbe
         'font-weight': 700,
         fill: ink,
       }),
-    c.label(x, y + r * 0.17, String(dark), r * 0.78, {
+    c.label(x, y + r * 0.17, decimal(dark), r * (dark < 1000 ? 0.78 : 0.64), {
       'text-anchor': 'middle',
       'font-weight': 700,
       'letter-spacing': '-0.02em',
@@ -798,7 +379,15 @@ function drawMoon(c: Context, f: Forest, dark: number, waits: number, now: numbe
       'font-weight': 600,
       fill: ink,
     }),
+    // With very many gaps, the smallest ones have no eyes.
+    f.missing.length > 0 &&
+      c.label(x, y + r * 0.76, decimal(dark - f.missing.length) + ' shown', small, {
+        'text-anchor': 'middle',
+        'font-weight': 600,
+        fill: '#5A5338',
+      }),
     waits > 0 &&
+      !f.missing.length &&
       c.label(x, y + r * 0.76, 'and ' + waits + (waits === 1 ? ' waits' : ' wait'), small, {
         'text-anchor': 'middle',
         'font-weight': 600,
@@ -813,6 +402,25 @@ const bright = (c: Context, node: Node) => (c.theme.dark ? c.color(node) : c.sha
 
 function drawPerches(c: Context, f: Forest) {
   const next = random('blink')
+  // The other gaps: only eyes, in front of a dark hole between the trees.
+  c.add(
+    f.pairs.map(({ who, x, y, w, box }, i) =>
+      c.cap(
+        who.node,
+        box,
+        {},
+        h('ellipse', {
+          cx: x,
+          cy: y - w * 0.76,
+          rx: w * 0.5,
+          ry: w * 0.3,
+          fill: dim(c, who.node, 0.74),
+          'data-mark': 1,
+        }),
+        look(x, y, w, i < 40 ? { time: 4.5 + next() * 6, delay: next() * 9 } : undefined),
+      ),
+    ),
+  )
   const arms = f.perches.flatMap((p) => {
     if (!p.trunk) return []
     const end = branchEnd(p.trunk, p.x, p.w)
@@ -939,7 +547,7 @@ function drawFires(c: Context, fires: readonly Fire[], now: number | undefined) 
             f.x,
             f.top + f.title.size * 0.95 + f.title.size * 1.02,
             word,
-            Math.max(7.4, f.title.size * 0.8),
+            Math.max(c.width < 1000 ? 7.4 : 9.5, f.title.size * 0.8),
             {
               'text-anchor': 'middle',
               fill: night.quiet,
@@ -948,7 +556,43 @@ function drawFires(c: Context, fires: readonly Fire[], now: number | undefined) 
           ),
       )
     }),
-    fires.flatMap((f) => f.seats.map((seat) => drawSeat(c, f, seat, now))),
+    fires.flatMap((f) => [
+      ...f.seats.map((seat) => drawSeat(c, f, seat, now)),
+      ...f.signs.map((sign) => drawSign(c, f, sign, now)),
+    ]),
+  )
+}
+
+/** The programmes for which the clearing has no room, and what they change. */
+function drawOthers(c: Context, others: readonly Item[], who: readonly Who[], fires: readonly Fire[]) {
+  const seen = new Set(fires.flatMap((f) => f.seats.map((s) => s.who)))
+  const more = who.filter((w) => w.fires.length && !seen.has(w)).length
+  const text =
+    'and ' +
+    count(others.length, 'more programme') +
+    (more
+      ? (others.length === 1 ? ', which changes ' : ', which change ') + count(more, 'other capability')
+      : '')
+  return c.label(c.width / 2, c.height - 8, text, 13, {
+    'text-anchor': 'middle',
+    'font-weight': 600,
+    fill: night.quiet,
+    ...halo(c.ground, 3),
+  })
+}
+
+/** The name of a group below its owls. */
+function drawSign(c: Context, f: Fire, { node, x, y, name }: Sign, now: number | undefined) {
+  const light = stateOf(f.item, now) === 'burns'
+  return c.cap(
+    node,
+    { x: x - name.width / 2, y, width: name.width, height: name.height + 4 },
+    { 'data-group': 1 },
+    nameBelow(c, x, y - 1, name, {
+      fill: light ? night.cream : night.quiet,
+      'font-weight': 600,
+      ...halo(light ? '#1C1711' : c.ground, 2.6),
+    }),
   )
 }
 
@@ -991,21 +635,37 @@ function drawSeat(c: Context, f: Fire, { who, x, y, name }: Seat, now: number | 
 }
 
 /** Tell the tooltip what the picture shows: the size of the gap, and who works on it. */
-function notes(c: Context, { node, gap, fires }: Who, now: number | undefined) {
-  if (gap !== undefined) c.note(node, 'Gap', sizeText(c, gap))
-  const at = (state: FireState) => fires.filter((i) => stateOf(i, now) === state)
-  const next = Math.min(...at('cold').map((i) => Math.floor(i.start!)))
-  c.note(
-    node,
-    'Work',
-    !fires.length
-      ? 'No programme'
-      : at('burns').length
-        ? count(at('burns').length, 'programme')
-        : next < Infinity
-          ? 'Starts in ' + monthAt(next, long)
-          : 'Finished',
-  )
+function notes(c: Context, who: readonly Who[], now: number | undefined) {
+  // Many gaps have the same size, and a number takes a long time to write.
+  const sizes = new Map<number, string>()
+  const programmes = new Map<number, string>()
+  const once = (m: Map<number, string>, key: number, make: () => string) => {
+    const text = m.get(key) ?? make()
+    m.set(key, text)
+    return text
+  }
+  for (const { node, gap, fires } of who) {
+    if (gap !== undefined)
+      c.note(
+        node,
+        'Gap',
+        once(sizes, Math.round(gap * 100), () => sizeText(c, gap)),
+      )
+    const at = (state: FireState) => fires.filter((i) => stateOf(i, now) === state)
+    const burn = at('burns').length
+    const next = Math.min(...at('cold').map((i) => Math.floor(i.start!)))
+    c.note(
+      node,
+      'Work',
+      !fires.length
+        ? 'No programme'
+        : burn
+          ? once(programmes, burn, () => count(burn, 'programme'))
+          : next < Infinity
+            ? 'Starts in ' + monthAt(next, long)
+            : 'Finished',
+    )
+  }
 }
 
 function legend(c: Context, calm: readonly Who[]) {
@@ -1089,7 +749,7 @@ function tell(c: Context, { items, dark, calm, lit, waits, now }: Story) {
   else if (order.length)
     c.find(
       'No programme works on ' +
-        order.length +
+        decimal(order.length) +
         ' capabilities with a gap. The largest eyes: ' +
         names(order.slice(0, 2)) +
         '.',
@@ -1115,7 +775,7 @@ function tell(c: Context, { items, dark, calm, lit, waits, now }: Story) {
     c.find(
       byDomain[0].own.length +
         ' of the ' +
-        order.length +
+        decimal(order.length) +
         ' gaps without a programme are in ' +
         byDomain[0].d.short +
         '.',
