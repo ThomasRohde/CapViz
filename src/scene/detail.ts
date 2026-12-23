@@ -11,6 +11,15 @@ export function roomFor(view: View, width: number, height: number) {
   return (view.limit ?? 200) * room
 }
 
+/** The deepest level that a view can draw in a short time. */
+export function reach(atlas: Atlas, view: View): number {
+  const { levels } = atlas
+  const { most = Infinity } = view
+  let level = levels.length
+  while (level > 1 && levels[level - 1] > most) level--
+  return level
+}
+
 /** The deepest level that the data of a view is about. */
 function deepest(atlas: Atlas, view: View, encoding: Readonly<Record<string, string | string[]>>) {
   let most = 0
@@ -36,8 +45,12 @@ export function detailed(
   detail: Detail = 'auto',
   encode?: Encoding,
 ): Atlas {
-  if (detail === 'all') return atlas.with({ level: undefined })
-  if (typeof detail === 'number') return atlas.with({ level: Math.max(1, Math.round(detail)) })
+  if (detail !== 'auto') {
+    const last = reach(atlas, view)
+    const level = detail === 'all' ? atlas.levels.length : Math.max(1, Math.round(detail))
+    if (level > last) return atlas.with({ level: last })
+    return atlas.with({ level: detail === 'all' ? undefined : level })
+  }
   // A host that chose a level itself knows what it wants.
   if (atlas.options.level !== undefined) return atlas
   const room = roomFor(view, width, height)

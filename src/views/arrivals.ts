@@ -403,7 +403,7 @@ function plan(c: Context, set: ItemSet, rows: readonly Row[], two: boolean): Pla
     word: step * small,
     pitch: flap.height + Math.max(2.5, Math.round(step * 0.32)),
     title: Math.max(11, Math.min(17, step * 1.12)),
-    alarm: legible(mix(c.theme.alert, '#FF7A2F', 0.65), board.ground, '#FFFFFF', 5.5),
+    alarm: legible(mix(c.theme.alert, '#FF7A2F', 0.65), board.ground, '#FFFFFF', 6.4),
     left: first,
     right: both ? panel('b', first.width + gap + (gutter - between) * step, side) : undefined,
   }
@@ -665,10 +665,16 @@ function header(c: Context, rows: readonly Row[], landed: number, unknown: numbe
   ]
   const date = today(c)
   // A tall and narrow board has two lines here, and three places in each line.
-  const two = c.width < 760 && c.height > 700
+  const digits = Math.max(2, ...blocks.map((b) => String(b.value).length))
+  const need = (size: number) =>
+    digits * size +
+    17 +
+    Math.max(...blocks.map((b) => c.text.width(b.label, Math.max(12.5, size * 0.84), 700)))
+  const alone = Math.max(12, Math.min(34, c.width / 64))
+  const tight = (c.width - (date === undefined ? 0 : alone * 10)) / blocks.length < need(alone)
+  const two = c.width < 760 && (c.height > 700 || tight)
   const size = Math.max(12, Math.min(34, (c.width * (two ? 1.9 : 1)) / 64))
   const big = flapOf(size, (s, k) => c.text.width(s, k, 600))
-  const digits = Math.max(2, ...blocks.map((b) => String(b.value).length))
   const word = Math.max(12.5, size * 0.84),
     small = Math.max(12, Math.min(15, size * 0.6))
   const shift = date === undefined ? 0 : size * 10

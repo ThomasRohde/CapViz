@@ -37,7 +37,6 @@ export const transit = defineView({
       label: 'Journeys',
       kind: 'set',
       roles: ['journeys', 'products'],
-      any: true,
       hint: 'Add a set of journeys. Each journey lists its capabilities in order.',
     },
     {

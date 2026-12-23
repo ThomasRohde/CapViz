@@ -135,6 +135,7 @@ export const orchard = defineView({
   question: 'Which improvement gives the most for the least effort?',
   family: 'strategy',
   limit: 130,
+  most: 700,
   guide:
     'Each fruit is a capability below its target. A large fruit gives more value: importance times gap. A high fruit needs more effort: gap times yearly cost. Pick the large fruit that the ladder reaches.',
   ground: (t) => lookOf(t).sky,

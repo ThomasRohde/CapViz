@@ -84,8 +84,12 @@ export function drawGuests(c: Context, t: Tones, guests: readonly Guest[], o: Ou
           c.text.width(node.short, f, 600) + o.owners(node).length * f * 0.72 + f * 1.1 > roomOf(),
       ),
     )
+  // Without room below the cards, the number of the other cards stands beside the name of the group.
+  let beside = false
   const heightOf = (q: Guest) =>
-    titleOf() + Math.min(limit, q.feels.length) * rowOf() + (q.feels.length > limit ? f * 1.3 : 0)
+    titleOf() +
+    Math.min(limit, q.feels.length) * rowOf() +
+    (q.feels.length > limit && !beside ? f * 1.3 : 0)
   const split = () => {
     const all = order.reduce((v, q) => v + heightOf(q) + f, 0) + (tall ? 0 : head)
     const lists: Guest[][] = range(columns).map(() => [])
@@ -106,6 +110,10 @@ export function drawGuests(c: Context, t: Tones, guests: readonly Guest[], o: Ou
   while (!fits() && (f > least || limit > 1)) {
     if (f > least) f = Math.max(least, f - 0.5)
     else limit = Math.min(limit, Math.max(...guests.map((q) => q.feels.length))) - 1
+    lists = split()
+  }
+  if (!fits()) {
+    beside = true
     lists = split()
   }
   // In a tall space each group has its own lane at the left of its column.
@@ -185,7 +193,13 @@ export function drawGuests(c: Context, t: Tones, guests: readonly Guest[], o: Ou
       }
       const anchor = way < 0 ? 'end' : 'start'
       const dot = f * 0.72
-      const title = c.text.cut(q.group.short, f * 1.06, room, 700)
+      const more = q.feels.length > limit ? 'and ' + (q.feels.length - limit) + ' more' : ''
+      const title = c.text.cut(
+        q.group.short,
+        f * 1.06,
+        room - (beside && more ? c.text.width(more, f * 0.95) + f * 0.6 : 0),
+        700,
+      )
       const rows = shown.map(({ node }, z) => {
         const own = o.owners(node)
         const name = c.text.cut(node.short, f, room - own.length * dot - f, 600)
@@ -229,19 +243,18 @@ export function drawGuests(c: Context, t: Tones, guests: readonly Guest[], o: Ou
         }),
         ...rows,
       )
-      if (q.feels.length > limit)
+      if (more) {
+        const after = c.text.width(title, f * 1.06, 700) + f * 0.6
         marks.push(
           c.label(
-            textX,
-            y + titleOf() + limit * rowHeight + f * 0.95,
-            'and ' + (q.feels.length - limit) + ' more',
+            beside ? textX + way * after : textX,
+            beside ? y + titleOf() * 0.68 : y + titleOf() + limit * rowHeight + f * 0.95,
+            more,
             f * 0.95,
-            {
-              'text-anchor': anchor,
-              fill: c.quiet,
-            },
+            { 'text-anchor': anchor, fill: c.quiet },
           ),
         )
+      }
     }
   })
   c.add(lines, marks)

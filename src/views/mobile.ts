@@ -74,7 +74,6 @@ export const mobile = defineView({
       label: 'Load',
       kind: 'measure',
       roles: ['cost', 'people'],
-      any: true,
       hint: 'Add an amount, such as cost.',
     },
     {
@@ -82,7 +81,6 @@ export const mobile = defineView({
       label: 'Importance',
       kind: 'measure',
       roles: ['importance', 'advantage'],
-      any: true,
       hint: 'Add the strategic importance.',
     },
   ],
@@ -171,14 +169,18 @@ export const mobile = defineView({
         })
         const shares = form(share[di])
         const under = byy + 14 + name.height + small * 1.2 * shares.length + 8
-        const yy = Math.max(under, byy + (i % 2 ? 0.24 : 0.118) * high)
         const long = Math.max(name.width, ...shares.map((t) => c.text.width(t, small)))
         const count = of[di].length
-        const step = Math.min(58 * k, (cell * (many ? 0.84 : 0.72)) / Math.max(1, count - 1))
+        const step = Math.min(Math.max(58 * k, 62), (cell * (many ? 0.84 : 0.72)) / Math.max(1, count - 1))
         const xs = range(count).map((j) => (j - (count - 1) / 2) * step)
         const b = balance(xs, of[di].map(load), of[di].map(fair), 34, 24)
         const at = xs.map((x) => bx + x - b.hang)
-        const D = beam(bx, yy, at, count > 1 ? b.angle : 0, 8 * k)
+        // The raised side of the beam stays below the words.
+        const turn = count > 1 ? b.angle : 0
+        const level = beam(bx, 0, at, turn, 8 * k)
+        const rise = -Math.min(0, ...at.map((x) => level.at(x)[1]))
+        const yy = Math.max(under + rise, byy + (i % 2 ? 0.24 : 0.118) * high)
+        const D = beam(bx, yy, at, turn, 8 * k)
         wires.push(
           wire('M' + n(bx) + ' ' + n(byy) + 'V' + n(yy), 1.8),
           wire(D.d, 2.4),

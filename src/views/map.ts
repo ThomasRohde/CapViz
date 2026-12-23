@@ -74,7 +74,7 @@ export const map = defineView({
         )
       }
       const top = p.depth === 1
-      const bar = c.shade(hue, c.theme.dark ? 0 : 0.25)
+      const bar = c.plate(c.shade(hue, c.theme.dark ? 0 : 0.25))
       const high = top ? titleSize(c, plan, 12, 14, 18) : titleSize(c, plan, 11, 13, 17)
       const name = c.title(node, high, w - 18, 600)
       return c.cap(
@@ -103,7 +103,7 @@ export const map = defineView({
           ),
         c.label(x + 9, y + plan.title / 2 + high * 0.34, name, high, {
           'font-weight': 600,
-          fill: top ? c.on(bar) : c.tone(hue),
+          fill: top ? c.on(bar) : c.tone(hue, c.tint(hue, 0.93)),
         }),
       )
     })

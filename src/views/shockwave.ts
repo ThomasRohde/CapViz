@@ -69,6 +69,7 @@ export const shockwave = defineView({
   ground: (t) => (t.dark ? '#0A1A22' : '#0E2430'),
   follows: 'capability',
   limit: 160,
+  most: 700,
   channels: [
     {
       key: 'links',

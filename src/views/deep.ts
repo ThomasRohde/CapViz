@@ -167,7 +167,7 @@ export const deep = defineView({
       const r = Math.min(6, w / 14, t / 8)
       if (open) {
         const top = n.depth === 1
-        const bar = c.shade(hue, c.theme.dark ? 0 : 0.25)
+        const bar = c.plate(c.shade(hue, c.theme.dark ? 0 : 0.25))
         const high = t * strip
         const size = Math.max(8.5, c.text.floor, Math.min(top ? 24 : 20, high * 0.62))
         const ground = c.tint(hue, top ? 0.84 : n.depth % 2 ? 0.86 : 0.93)

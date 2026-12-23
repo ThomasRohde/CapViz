@@ -19,6 +19,7 @@ export const redline = defineView({
   guide:
     'Two versions of the model in one drawing. Capabilities without a change are quiet. Changes are loud. Each change has a place on the map, so reviewers can discuss it there.',
   limit: 200,
+  most: 700,
   counts: (data) => data.atlas.nodes.length,
   channels: [
     {

@@ -105,6 +105,10 @@ test('the host can choose the level, and a small model keeps all its levels', ()
   assert.equal(draw(bank, 'map', { detail: 1 }).atlas.leaves.length, 12)
   assert.equal(draw(bank, 'wordmap', { detail: 3 }).atlas.leaves.length, 405)
   assert.equal(draw(bank, 'map', { detail: 'all' }).atlas.leaves.length, 2230)
+  // A view that needs a long time for each capability stops at a level that it can draw.
+  for (const detail of ['all', 5, 4, 3])
+    assert.equal(draw(bank, 'clockwork', { detail }).atlas.leaves.length, 405, String(detail))
+  assert.equal(draw(bank, 'clockwork', { detail: 'all', focus: '5' }).atlas.leaves.length, 191)
   assert.equal(draw(bank.with({ level: 3 }), 'map').atlas.leaves.length, 405)
   for (const name of ['retail-bank', 'city-hospital', 'small-city']) {
     const atlas = createAtlas(json(name))

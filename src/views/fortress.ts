@@ -106,6 +106,7 @@ export const fortress = defineView({
   question: 'Where can a rival break in?',
   family: 'strategy',
   limit: 130,
+  most: 700,
   guide:
     'Each wall section is a capability. A thick wall is a large lead or a high maturity. A large store behind it means high importance. An arrow marks a breach: important work behind a wall thinner than the dashed line.',
   ground: (t) => lookOf(t).paper,

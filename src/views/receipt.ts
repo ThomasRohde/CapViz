@@ -116,7 +116,7 @@ export const receipt = defineView({
       label: 'Products',
       kind: 'set',
       roles: ['products', 'journeys'],
-      any: true,
+      any: 'unknown',
       hint: 'Add a set of products with the capabilities that each one uses.',
     },
   ],

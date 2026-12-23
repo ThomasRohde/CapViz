@@ -398,6 +398,27 @@ function sign(
   const big = String(value)
   const w = c.text.width(big, size, 700)
   const room = b.width - w - 40
+  // Beside a narrow processor, the words stand below the number.
+  if (room < 74) {
+    const wide = Math.max(30, b.width - 16)
+    const words = c.text.place(what, {
+      width: wide,
+      height: b.height * 0.56,
+      max: Math.min(13, b.height * 0.17),
+      min: 8,
+      weight: 700,
+      lines: 3,
+    })
+    const tall = Math.min(size, (wide / w) * size, (b.height - words.height - 6) / 0.8)
+    const x = b.x + b.width / 2 - way * 3
+    const y = b.y + (b.height - tall * 0.8 - words.height - 6) / 2
+    const middle = { 'text-anchor': 'middle', 'font-weight': 700 }
+    return g(
+      {},
+      c.label(x, y + tall * 0.74, big, tall, { ...middle, fill: color }),
+      c.block(x, y + tall * 0.8 + 6 + words.height / 2, words, { ...middle, fill: silk }),
+    )
+  }
   const head = Math.min(20, size * 0.42, room / c.text.width(what, 1, 700))
   // One line is better than two, also when it is a little smaller.
   const most = Math.min(13.5, size * 0.3)
