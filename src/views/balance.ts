@@ -5,6 +5,7 @@ import { rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import type { Fitted } from '../scene/text.js'
 import { groundOf } from '../scene/theme.js'
+import { crate, pack, singles } from './balance-crate.js'
 import { areaFor, arrange, clearance, pile } from './balance-pile.js'
 import type { Outline, Stone, Taste, Weight } from './balance-pile.js'
 import { beam, hanger, hookOf, stand, tones, turnOf } from './balance-scale.js'
@@ -14,6 +15,8 @@ import { count, decimal, defineView } from './view.js'
 import type { Bound, Context, Data } from './view.js'
 
 const totalOf = (list: readonly Weight[]) => sum(list.map((x) => x.value))
+/** With at most one decimal. Many weights ask for it, so it does not use the slow function for all languages. */
+const tenth = (v: number) => (v < 1000 ? String(Math.round(v * 10) / 10) : decimal(v))
 const percent = (v: number) => (v > 0 && v < 0.01 ? 'less than 1' : String(Math.round(v * 100))) + '%'
 
 /** All capabilities with money, the largest first. */
@@ -113,7 +116,7 @@ export const balance = defineView({
   question: 'How few capabilities take half of the money?',
   family: 'strategy',
   guide:
-    'Each weight is a capability, and its area is its money. The left pan has the largest ones, and the right pan has all the others. The lower pan has more money. See how few weights balance all the others.',
+    'Each weight is a capability, and its area is its money. Small ones can share a weight with the name of their domain. The left pan has the largest ones, and the right pan has all the others. The lower pan has more money.',
   aspect: 1.6,
   ground: (t) => groundOf(t, t.name === 'print' ? '#FFFFFF' : '#EAF0F0', '#12242D'),
   channels: [
@@ -154,36 +157,59 @@ export const balance = defineView({
 
     // Both pans have one scale. It changes only when one side has much more than half.
     const level = levelAt(list)
-    const { o, scale: most } = planOf(r, all, list[0]?.value ?? 1, list[level - 1]?.value ?? 1)
-    const shapeAt = (side: 0 | 1, k: number) => {
-      const mine = totalOf(list.slice(0, k)) / all
-      const scale = (most * 0.53) / Math.max(0.53, mine, 1 - mine)
-      // A small pile stands in the middle of its pan, with the same form as a large one.
-      const size = ((side ? 1 - mine : mine) * scale) / (most * 0.53)
-      return { scale, o: { ...o, base: o.base * Math.min(1, Math.sqrt(size / 0.4)) } }
+    const needs = needsOf(c)
+    type Plan = { o: Outline; scale: number; single: number }
+    const shapeOf =
+      ({ o, scale: most }: Plan) =>
+      (side: 0 | 1, k: number) => {
+        const mine = totalOf(list.slice(0, k)) / all
+        const scale = (most * 0.53) / Math.max(0.53, mine, 1 - mine)
+        // A small pile stands in the middle of its pan, with the same form as a large one.
+        const size = ((side ? 1 - mine : mine) * scale) / (most * 0.53)
+        return { scale, o: { ...o, base: o.base * Math.min(1, Math.sqrt(size / 0.4)) } }
+      }
+    /** Both piles. Very large weights have high steps, so they can need a smaller scale. */
+    const stack = (p: Plan, k: number, keep: (key: string, make: () => Weight[][]) => Weight[][]) => {
+      const shapeAt = shapeOf(p)
+      const rows = arrange(list, k, level, p.single, shapeAt, needs.taste, keep)
+      const whole = shapeAt(0, k).scale
+      let part = 1
+      const piles = () => rows.map((s, i) => pile(s, whole * part, shapeAt(i ? 1 : 0, k).o))
+      let stones = piles()
+      while (stones.some((s) => clearance(s, (h) => chainAt(r, h)) < 6 * r.u) && part > 0.1) {
+        part *= 0.97
+        stones = piles()
+      }
+      return { stones, part }
     }
-    const rows = arrange(list, left.length, level, shapeAt, tasteOf(c), (key, make) =>
-      c.keep([m.id, key].join('|'), make),
-    )
-    // A few very large weights have high steps, so they can need a smaller scale.
-    let scale = shapeAt(0, left.length).scale
-    const piles = () => rows.map((s, i) => pile(s, scale, shapeAt(i ? 1 : 0, left.length).o))
-    let stones = piles()
-    while (stones.some((s) => clearance(s, (h) => chainAt(r, h)) < 6 * r.u) && scale > most * 0.1) {
-      scale *= 0.97
-      stones = piles()
-    }
+    const plan = c.keep('plan ' + m.id, (): Plan => {
+      const single = list.length
+      const p = { ...planOf(r, all, list[0]?.value ?? 1, list[level - 1]?.value ?? 1), single }
+      p.single = singles(list, p.scale, needs.area)
+      if (p.single === single) return p
+      // Large shared weights have high steps, so the scale is smaller, and fewer names have room.
+      for (let i = 0; i < 2; i++) {
+        const pans = [pack(list, p.single, 0, level), pack(list, p.single, level, single)]
+        const first = Math.max(...pans.flat().map((w) => w.value))
+        Object.assign(p, planOf(r, all, first, Math.min(...pans.map((x) => x[x.length - 1].value))))
+        p.scale *= stack(p, level, (_, make) => make()).part
+        p.single = Math.min(p.single, singles(list, p.scale, needs.area))
+      }
+      return p
+    })
+    const { stones } = stack(plan, left.length, (key, make) => c.keep([m.id, key].join('|'), make))
 
     const tops = stones.map((s) => Math.max(0, ...s.map((q) => -q.box.y)))
     c.add(stand(r, t), hanger(r, t, -1, angle, tops[0]), hanger(r, t, 1, angle, tops[1]), beam(r, t, angle))
     plate(c, r, t, m, difference)
     stones.forEach((s, i) => {
       const [x, y] = hookOf(r, i ? 1 : -1, angle)
-      s.forEach((q, k) => c.add(weight(c, m, q, x, y + r.drop, !i && !k)))
+      const alone = s.some((q) => !q.parts)
+      s.forEach((q, k) => c.add(weight(c, m, q, x, y + r.drop, !i && !k, alone)))
     })
     list.forEach((x, i) => {
       c.note(x.node, 'Place by size', i + 1 + ' of ' + list.length)
-      c.note(x.node, 'Part of the ' + wordOf(m), decimal((100 * x.value) / all) + '%')
+      c.note(x.node, 'Part of the ' + wordOf(m), tenth((100 * x.value) / all) + '%')
     })
     numbers(c, r, [left, right], all, wordOf(m), m)
     c.domainLegend()
@@ -194,7 +220,7 @@ export const balance = defineView({
       ' with the most ' +
       wordOf(m) +
       ', and the right pan has the other ' +
-      right.length +
+      decimal(right.length) +
       '.'
   },
 })
@@ -225,7 +251,7 @@ function even(c: Context, name: Fitted & { weight: number }): string[] {
  * The best weight has its name and is a little wider than high. The layout asks this many times, so
  * the smallest width for one, two and three lines of each name is ready before it starts.
  */
-function tasteOf(c: Context): Taste {
+function needsOf(c: Context): { taste: Taste; area: (node: Node) => number } {
   const size = least(c)
   const needs = new Map<Node, number[]>()
   const needOf = (node: Node) => {
@@ -246,17 +272,47 @@ function tasteOf(c: Context): Taste {
     needs.set(node, own)
     return own
   }
-  return (w, width, height) => {
-    const shape = Math.log(width / height / 1.5)
-    const lines = Math.min(3, Math.floor((height - 4.5) / (size * 1.08)))
-    const named = lines > 0 && needOf(w.node)[lines - 1] <= width - 2.4 - width * 0.05
-    return shape * shape * 0.3 + (named ? 0 : 1.5)
+  return {
+    taste: (w, width, height) => {
+      const shape = Math.log(width / height / 1.5)
+      if (w.parts) {
+        const short = Math.max(0, 1 - (width - 8) / (needOf(w.node)[0] * 1.15))
+        return shape * shape * 0.6 + 6 * short + (height < size * 2.7 + 7 ? 2 : 0)
+      }
+      const lines = Math.min(3, Math.floor((height - 4.5) / (size * 1.08)))
+      const named = lines > 0 && needOf(w.node)[lines - 1] <= width - 2.4 - width * 0.05
+      return shape * shape * 0.3 + (named ? 0 : 1.5)
+    },
+    // A weight is not a long bar, so a name on one line also needs some height.
+    area: (node) =>
+      Math.min(
+        ...needOf(node).map((w, i) => {
+          const width = (w + 2.4) / 0.95
+          return width * Math.max((i + 1) * size * 1.08 + 4.5, width / 3)
+        }),
+      ),
   }
 }
 
 /** One weight: a cast block with a light upper edge and a dark lower edge. */
-function weight(c: Context, m: Bound, s: Stone, x: number, y: number, first: boolean): Mark {
+function weight(
+  c: Context,
+  m: Bound,
+  s: Stone,
+  x: number,
+  y: number,
+  first: boolean,
+  /** Some capabilities on this pan have a weight of their own. */
+  alone: boolean,
+): Mark {
   const box = { ...s.box, x: s.box.x + x, y: s.box.y + y }
+  if (s.parts) {
+    const more = s.parts.length + ' more'
+    const number = alone ? more : count(s.parts.length, 'capability')
+    const money = tenth(s.value)
+    const extra = [[number, m.text(s.value)], [number, money], [more, money], [number], [more], []]
+    return crate(c, s, box, first ? extra : extra.slice(1), least(c))
+  }
   const fill = c.plate(c.color(s.node))
   const edge = Math.min(3, box.height * 0.09)
   const name = nameOf(c, s.node, box.width, box.height)
@@ -264,7 +320,7 @@ function weight(c: Context, m: Bound, s: Stone, x: number, y: number, first: boo
   const small = name ? Math.max(least(c), name.size * 0.72) : 0
   const fits = (v: string) => c.text.width(v, small) < box.width - 8
   // The largest weight has its unit, and the others are shorter.
-  const value = first && fits(m.text(s.value)) ? m.text(s.value) : decimal(s.value)
+  const value = first && fits(m.text(s.value)) ? m.text(s.value) : tenth(s.value)
   const both = name && box.height - name.height > small * 1.5 + 6 && fits(value)
   const middle = box.x + box.width / 2
   const mid = box.y + box.height / 2 - (both ? small * 0.56 : 0)
@@ -330,7 +386,7 @@ function numbers(
   const room = (y: number) =>
     r.x - r.arm - (r.pan * (y - (r.y - r.arm * Math.sin(r.most)) - r.neck)) / (r.drop - r.neck) - 10 * u
   const wide = (size: number) =>
-    Math.max(...sides.map((s) => c.body.width(String(s.length), size, 700) * 0.95))
+    Math.max(...sides.map((s) => c.body.width(decimal(s.length), size, 700) * 0.95))
   let size = 200 * u
   while (size > 30 * u && wide(size) > room(size * 0.78)) size -= 2 * u
   sides.forEach((s, i) => {
@@ -343,7 +399,7 @@ function numbers(
       percent(totalOf(s) / all) + ' of the ' + word,
     ]
     c.add(
-      c.label(x + (i ? -size * 0.012 : -size * 0.03), base, String(s.length), size, {
+      c.label(x + (i ? -size * 0.012 : -size * 0.03), base, decimal(s.length), size, {
         ...face,
         ...anchor,
         'font-weight': 700,
@@ -376,7 +432,7 @@ function report(
   const names = (x: readonly Weight[]) => x.map((q) => q.node)
   const level = levelAt(list)
   c.find(
-    left.length +
+    decimal(left.length) +
       ' of ' +
       count(list.length, 'capability') +
       (left.length === 1 ? ' takes ' : ' take ') +
@@ -384,14 +440,21 @@ function report(
       ' of the ' +
       word +
       '.' +
-      (left.length === level ? '' : ' The beam is nearest to level with ' + level + ' on the left.'),
+      (left.length === level
+        ? ''
+        : ' The beam is nearest to level with ' + decimal(level) + ' on the left.'),
     names(left),
   )
   const domains = c.atlas.domains.map((d) => ({ d, mine: left.filter((x) => x.node.domain === d) }))
   const [first] = [...domains].sort((a, b) => b.mine.length - a.mine.length)
   if (left.length > 3 && first.mine.length > 2 && domains.length > 2)
     c.find(
-      first.d.short + ' has ' + first.mine.length + ' of the ' + left.length + ' largest capabilities.',
+      first.d.short +
+        ' has ' +
+        decimal(first.mine.length) +
+        ' of the ' +
+        decimal(left.length) +
+        ' largest capabilities.',
       names(first.mine),
     )
   const none = domains.filter((x) => !x.mine.length).map((x) => x.d)
@@ -409,7 +472,7 @@ function report(
   for (let s = 0; n < back.length - 1 && s + back[n].value < list[0].value; n++) s += back[n].value
   if (n > 2)
     c.find(
-      list[0].node.short + ' takes more than the ' + n + ' smallest capabilities together.',
+      list[0].node.short + ' takes more than the ' + decimal(n) + ' smallest capabilities together.',
       names([list[0], ...back.slice(0, n)]),
     )
   const lost = c.atlas.leaves.filter((l) => !list.some((x) => x.node === l))
