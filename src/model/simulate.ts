@@ -1,6 +1,6 @@
 import { Atlas, createAtlas } from './atlas.js'
 import { compile, run, toHours, toMinutes } from './outage.js'
-import type { Net, Run, Span, Stopped } from './outage.js'
+import type { Edge, Net, Run, Span, Stopped } from './outage.js'
 import { ModelError } from './types.js'
 import type { AtlasInput, Item, ItemSet, Measure, Node } from './types.js'
 
@@ -54,7 +54,7 @@ export interface SimulateOptions {
 /** Why something occurs: a fault, a supplier, or help from a person. */
 export interface Cause {
   kind: 'fault' | 'supplier' | 'cold start' | 'manual'
-  /** The id of the fault or of the supplier. */
+  /** The id of the fault or of the supplier. A supplier can be a group, when the link stands at the group. */
   id: string
   name: string
 }
@@ -71,6 +71,8 @@ export interface Stop {
   hours: number
   /** What stopped it first. */
   cause: Cause
+  /** The hours from the stop of that supplier to this one. Absent when a fault is the cause. */
+  buffer?: number
   /** The last thing that held it down. */
   release?: Cause
   /** Restarts that broke off, because something stopped it again before it worked. */
@@ -124,7 +126,10 @@ export interface Breach {
 export interface Deadlock {
   /** The loop. Each capability needs one or more of the others. They are in the order in which they stopped. */
   ids: string[]
-  /** One closed way through the loop. Each capability holds down the next one, and the last holds down the first. */
+  /**
+   * One closed way through the loop. Each one holds down the next one, and the last holds down the first.
+   * A group with a link of its own can be in it.
+   */
   ring: string[]
   /** The hour from which only the loop holds them down. */
   from: number
@@ -174,7 +179,10 @@ export interface Simulation {
   findings: SimulationFinding[]
   /** The state at one hour. */
   at(hour: number): Moment
-  /** The way from the fault to a capability: the ids from the first one that stopped to this one. */
+  /**
+   * The way from the fault to a capability: the ids from the first one that stopped to this one. A group
+   * with a link of its own can be in it.
+   */
   path(id: string): string[]
 }
 
@@ -270,7 +278,61 @@ function weights(atlas: Atlas, wish: string | false | undefined): Weight {
   return { measure, of: values.map((v) => v ?? mean) }
 }
 
+/** The model with all its levels. A failure does not stop at the edge of what a reader sees. */
+const whole = new WeakMap<Atlas, Atlas>()
+function fullOf(atlas: Atlas): Atlas {
+  const { focus, level, root } = atlas.options
+  if (focus === undefined && level === undefined) return atlas
+  let full = whole.get(atlas)
+  if (!full) whole.set(atlas, (full = createAtlas(atlas.input, { root })))
+  return full
+}
+
+/**
+ * All that can hold others down: the capabilities, and then each group with a link of its own. A link at a
+ * group stays one link. The parts of a group supply its customers together, not each part on its own.
+ */
+interface Places {
+  nodes: Node[]
+  groups: Node[]
+  links: { from: number; to: number[]; delay?: number }[]
+}
+const placed = new WeakMap<Atlas, Places>()
+function placesOf(atlas: Atlas): Places {
+  const known = placed.get(atlas)
+  if (known) return known
+  const at = new Map<Node, number>()
+  const nodes = [...atlas.leaves]
+  const place = (n: Node) => {
+    if (!n.children.length) return n.index
+    let i = at.get(n)
+    if (i === undefined) at.set(n, (i = nodes.push(n) - 1))
+    return i
+  }
+  const links = new Map<string, Places['links'][number]>()
+  for (const l of atlas.input.links ?? []) {
+    const from = atlas.find(l?.from),
+      to = atlas.find(l?.to)
+    if (!from || !to || from === to) continue
+    const delay = typeof l.delay === 'number' ? Math.max(0, l.delay) : undefined
+    const key = from.id + '\n' + to.id
+    const old = links.get(key)
+    if (old) {
+      if (delay !== undefined) old.delay = Math.min(old.delay ?? Infinity, delay)
+      continue
+    }
+    // A capability does not wait for itself, also not when it is a part of both ends.
+    const own = new Set(from.leaves)
+    const customers = to.leaves.filter((n) => !own.has(n)).map((n) => n.index)
+    if (customers.length) links.set(key, { from: place(from), to: customers, delay })
+  }
+  const places = { nodes, groups: nodes.slice(atlas.leaves.length), links: [...links.values()] }
+  placed.set(atlas, places)
+  return places
+}
+
 interface Setup {
+  places: Places
   net: Net
   weight: Weight
   tolerance: number[]
@@ -284,15 +346,19 @@ function prepare(atlas: Atlas, o: Omit<SimulateOptions, 'fail'>): Setup {
   // Ten years. A longer time has no meaning here, and it would cost much work.
   if (until > 87600) throw new ModelError('invalid-time', 'The end of the simulation is too late')
   const restart = times(atlas, o.restart, 'restart', 0)
-  const spare = atlas.links.some((l) => l.delay !== undefined) ? 24 : 1
+  const places = placesOf(atlas)
+  const spare = places.links.some((l) => l.delay !== undefined) ? 24 : 1
   const delay = hoursOf(o.delay, 'The delay', spare)
   const manual = (o.manual ?? []).flatMap((m) => {
     const { id, at } = typeof m === 'string' ? { id: m, at: undefined } : m
     const from = toMinutes(hoursOf(at, 'The hour of a manual procedure', 0))
     return capabilitiesOf(atlas, id).map((node) => ({ node: node.index, from }))
   })
+  const links = places.links.map((l): Edge => ({ ...l, wait: toMinutes(l.delay ?? delay) }))
+  const groups = places.groups.map((g) => g.leaves.map((n) => n.index))
   return {
-    net: compile(atlas.leaves.length, atlas.links, delay, restart.map(toMinutes), manual),
+    places,
+    net: compile(groups, links, restart.map(toMinutes), manual),
     weight: weights(atlas, o.measure),
     tolerance: times(atlas, o.tolerance, 'tolerance', Infinity),
     until,
@@ -338,11 +404,14 @@ const spans = (source: Source, fault: number, from: number, to: number): Span[] 
  *   time. Its customers wait until it works.
  * - When capabilities wait for each other in a loop, none of them can start first. The result reports such
  *   a deadlock. Use `coldStart` to break it.
+ * - A link can stand at a group. Then the group stops its customers when all in it is down, and holds them
+ *   until all in it works again. A supplier of a group stops each capability in the group.
  *
+ * The simulation uses all levels of the model, also when the atlas shows only some of them.
  * The time has steps of one minute. The same input always gives the same result.
  */
 export function simulate(model: Atlas | AtlasInput, options: SimulateOptions): Simulation {
-  const atlas = atlasOf(model)
+  const atlas = fullOf(atlasOf(model))
   const given = options?.fail
   if (given === undefined || given === null)
     throw new ModelError('missing-failure', 'Tell `simulate` what stops, for example { fail: "payments" }')
@@ -381,14 +450,14 @@ export function simulate(model: Atlas | AtlasInput, options: SimulateOptions): S
 /** Tell the result of a run in hours, ids and names. */
 function report(atlas: Atlas, setup: Setup, result: Run, faults: Simulation['faults']): Simulation {
   const { until, weight } = setup
-  const { leaves } = atlas
+  const { nodes } = setup.places
   const causeOf = (c: Stopped['cause']): Cause =>
     c.kind === 'fault'
       ? { kind: 'fault', id: faults[c.by].id, name: faults[c.by].name }
-      : { kind: c.kind, id: leaves[c.by].id, name: leaves[c.by].name }
+      : { kind: c.kind, id: nodes[c.by].id, name: nodes[c.by].name }
 
   const outages: Outage[] = result.order.map((i) => {
-    const stops = result.stops[i].map((s): Stop => {
+    const stops = result.stops[i]!.map((s): Stop => {
       const to = s.to === undefined ? undefined : toHours(s.to)
       return {
         from: toHours(s.from),
@@ -396,6 +465,7 @@ function report(atlas: Atlas, setup: Setup, result: Run, faults: Simulation['fau
         ...(to === undefined ? {} : { to }),
         hours: (to ?? until) - toHours(s.from),
         cause: causeOf(s.cause),
+        ...(s.cause.since === undefined ? {} : { buffer: toHours(s.from - s.cause.since) }),
         ...(s.release ? { release: causeOf(s.release) } : {}),
         ...(s.tries ? { tries: s.tries.map(([a, b]) => ({ from: toHours(a), to: toHours(b) })) } : {}),
       }
@@ -403,8 +473,8 @@ function report(atlas: Atlas, setup: Setup, result: Run, faults: Simulation['fau
     const hours = stops.reduce((a, s) => a + s.hours, 0)
     const tolerance = setup.tolerance[i]
     return {
-      id: leaves[i].id,
-      name: leaves[i].name,
+      id: nodes[i].id,
+      name: nodes[i].name,
       stops,
       hours,
       restart: toHours(setup.net.restart[i]),
@@ -412,7 +482,15 @@ function report(atlas: Atlas, setup: Setup, result: Run, faults: Simulation['fau
       loss: hours * weight.of[i],
     }
   })
-  const byId = new Map(outages.map((o) => [o.id, o]))
+  /** The first cause of each place, for the way back to the fault. */
+  const causes = new Map<string, { from: number; cause: Cause }[]>(outages.map((o) => [o.id, o.stops]))
+  result.stops.forEach((stops, i) => {
+    if (i >= atlas.leaves.length)
+      causes.set(
+        nodes[i].id,
+        stops!.map((s) => ({ from: toHours(s.from), cause: causeOf(s.cause) })),
+      )
+  })
 
   const breaches = outages
     .flatMap(({ id, name, tolerance = Infinity, stops }) =>
@@ -424,11 +502,11 @@ function report(atlas: Atlas, setup: Setup, result: Run, faults: Simulation['fau
 
   const deadlocks = result.locks.map(
     (l): Deadlock => ({
-      ids: l.nodes.map((i) => leaves[i].id),
-      ring: l.ring.map((i) => leaves[i].id),
+      ids: l.nodes.map((i) => nodes[i].id),
+      ring: l.ring.map((i) => nodes[i].id),
       from: toHours(l.from),
       ...(l.broken === undefined ? {} : { broken: toHours(l.broken) }),
-      waiting: l.waiting.map((i) => leaves[i].id),
+      waiting: l.waiting.map((i) => nodes[i].id),
     }),
   )
 
@@ -450,7 +528,7 @@ function report(atlas: Atlas, setup: Setup, result: Run, faults: Simulation['fau
     loss,
     breaches,
     deadlocks,
-    saved: result.saved.map((i) => leaves[i].id),
+    saved: result.saved.map((i) => nodes[i].id),
     findings: [],
     at(hour) {
       const h = Math.max(0, Math.min(until, Number(hour) || 0))
@@ -467,18 +545,19 @@ function report(atlas: Atlas, setup: Setup, result: Run, faults: Simulation['fau
     },
     path(id) {
       const way: string[] = []
-      let stop = byId.get(id)?.stops[0]
-      for (let now = id; stop; ) {
+      let stop = causes.get(id)?.[0]
+      for (let now = id; stop && !way.includes(now); ) {
         way.unshift(now)
         const { cause, from } = stop
         if (cause.kind !== 'supplier') break
-        now = cause.id
         // The stop of the supplier that was already there. It began at the same time or before.
-        stop = byId
-          .get(now)
-          ?.stops.filter((s) => s.from <= from)
+        stop = causes
+          .get(cause.id)
+          ?.filter((s) => s.from <= from)
           .at(-1)
-        if (way.includes(now)) break
+        // A fault that takes a full group begins at the group, not at its last capability.
+        if (stop?.cause.kind === 'fault' && stop.cause.id === now) break
+        now = cause.id
       }
       return way
     },
@@ -580,7 +659,9 @@ function findingsOf(s: Simulation, atlas: Atlas): SimulationFinding[] {
   const open = deadlocks.filter((d) => d.broken === undefined)
   const worst = [...(open.length ? open : deadlocks)].sort((a, b) => b.ids.length - a.ids.length)[0]
   if (worst) {
-    const loop = names(atlas, worst.ids)
+    // When a group is a part of the loop, its name says more than the names of all in it.
+    const groups = worst.ring.some((id) => atlas.find(id)!.children.length)
+    const loop = names(atlas, groups ? worst.ring : worst.ids)
     find(
       worst.broken === undefined
         ? loop + ' wait for each other. They cannot start again without help.'
@@ -645,16 +726,20 @@ function items(atlas: Atlas, of: string): Source[] {
 /**
  * Let each capability fail in turn, and give the worst failure first. Use it to find the single points of
  * failure. With `of: 'systems'`, each system fails in turn.
+ *
+ * A group that supplies others with a link of its own also fails as one. When the atlas shows only some
+ * levels, each capability that it shows fails in turn, with all that is below it.
  */
 export function rank(model: Atlas | AtlasInput, options: RankOptions = {}): Ranked[] {
-  const atlas = atlasOf(model)
+  const shown = atlasOf(model)
+  const atlas = fullOf(shown)
   const { of = 'capabilities', by = 'loss' } = options
   const setup = prepare(atlas, options)
   const time = toMinutes(hoursOf(options.hours, 'The time of a fault', 24))
   const cold = setup.coldStart === undefined ? undefined : toMinutes(setup.coldStart)
   const sources: Source[] =
     of === 'capabilities'
-      ? atlas.leaves.map((n) => ({ id: n.id, name: n.name, nodes: [n] }))
+      ? (shown === atlas ? setup.places.nodes : shown.leaves).map((n) => sourceOf(atlas, n.id))
       : items(atlas, of)
   const rows = sources.map((source): Ranked => {
     const end = toMinutes(setup.until)
@@ -663,7 +748,7 @@ export function rank(model: Atlas | AtlasInput, options: RankOptions = {}): Rank
     const change: [number, number][] = []
     for (const i of order) {
       let breach = false
-      for (const s of stops[i]) {
+      for (const s of stops[i]!) {
         const hours = toHours((s.to ?? end) - s.from)
         row.hours += hours
         row.loss += hours * setup.weight.of[i]

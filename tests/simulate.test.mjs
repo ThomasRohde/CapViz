@@ -194,6 +194,85 @@ test('a group stands for all capabilities below it', () => {
   assert.deepEqual(s.faults[0].capabilities, all)
 })
 
+/** Two groups, each with three capabilities: A with a1 to a3, and B with b1 to b3. */
+const two = (links, values = {}) => {
+  const child = (id) => ({ id, name: id.toUpperCase(), ...values[id] })
+  return {
+    roots: ['a', 'b', 'c'].map((g) => ({
+      id: g,
+      name: g.toUpperCase(),
+      children: [1, 2, 3].map((k) => child(g + k)),
+    })),
+    links: net(links).links,
+  }
+}
+
+test('a link at a group stays one link', () => {
+  const model = two(['a b 2', 'b2 c1 1'], { a2: { restart: 3 } })
+  // One part of A is not all of A.
+  const part = simulate(model, { fail: { id: 'a1', hours: 9 } })
+  assert.deepEqual(
+    part.outages.map((o) => o.id),
+    ['a1'],
+  )
+  // All of A stops all of B. A works again when its slowest part does.
+  const all = simulate(model, { fail: { id: 'a', hours: 9 } })
+  assert.deepEqual(
+    ['a1', 'a2', 'b1', 'b2', 'b3', 'c1'].map((id) => down(all, id)),
+    ['0-9', '0-12', '2-12', '2-12', '2-12', '3-12'],
+  )
+  assert.deepEqual(all.outages[3].stops[0].cause, { kind: 'supplier', id: 'a', name: 'A' })
+  assert.deepEqual(
+    all.outages.map((o) => o.stops[0].buffer),
+    [undefined, undefined, undefined, 2, 2, 2, 1],
+  )
+  assert.deepEqual(all.path('c1'), ['a', 'b2', 'c1'])
+  // Three faults of their own also stop the group, from the minute when the last part stops.
+  const one = simulate(model, { fail: ['a1', { id: 'a2', at: 1 }, { id: 'a3', at: 4, hours: 4 }] })
+  assert.equal(down(one, 'b1'), '6-')
+  assert.deepEqual(one.path('b1'), ['a3', 'a', 'b1'])
+  // The buffer of B holds when one part of A is back in time for all.
+  assert.deepEqual(simulate(model, { fail: { id: 'a', hours: 2 }, restart: 0 }).saved, ['b1', 'b2', 'b3'])
+})
+
+test('groups can wait for each other, and a link inside one group does no harm', () => {
+  const model = two(['a b 1', 'b a 1', 'a a1 0', 'a1 a 1', 'b1 c1 1'])
+  const s = simulate(model, { fail: { id: 'a', hours: 5 }, until: 50 })
+  const [d] = s.deadlocks
+  assert.deepEqual(
+    [[...d.ids].sort(), d.ring, d.waiting],
+    [['a1', 'a2', 'a3', 'b1', 'b2', 'b3'], ['a', 'b'], ['c1']],
+  )
+  assert.match(s.findings[1].text, /^A and B wait for each other\. They cannot start again without help\.$/)
+  assert.equal(down(simulate(model, { fail: { id: 'a', hours: 5 }, coldStart: 2, until: 50 }), 'c1'), '2-7')
+  // Alone, a link from a part to its own group stops the other parts, and all start again.
+  const inside = simulate(two(['a a1 0', 'a1 a 1']), { fail: { id: 'a1', hours: 5 } })
+  assert.deepEqual(
+    ['a1', 'a2', 'a3'].map((id) => down(inside, id)),
+    ['0-5', '1-5', '1-5'],
+  )
+})
+
+test('the simulation uses all levels, also when the atlas shows only some of them', () => {
+  const model = two(['a b 2', 'b2 c1 1'])
+  const atlas = createAtlas(model)
+  const top = atlas.with({ level: 1 })
+  const s = simulate(top, { fail: { id: 'a', hours: 9 } })
+  assert.equal(JSON.stringify(s), JSON.stringify(simulate(atlas, { fail: { id: 'a', hours: 9 } })))
+  assert.equal(simulate(atlas.with({ focus: 'b' }), { fail: { id: 'a', hours: 9 } }).outages.length, 7)
+  // The ranking lets each visible capability fail. With all levels, those are the parts, and A as one supplier.
+  assert.deepEqual(
+    rank(top).map((r) => [r.id, r.others]),
+    [
+      ['a', 4],
+      ['b', 1],
+      ['c', 0],
+    ],
+  )
+  const all = rank(atlas)
+  assert.deepEqual([all.length, all[0].id, all[0].others], [10, 'a', 4])
+})
+
 test('a breach is a stop that is longer than the tolerance', () => {
   const values = { a: { rto: 10 }, b: { rto: 3, importance: 5 }, c: { rto: 4, importance: 2 }, d: {} }
   const model = net(['a b 1', 'b c 2', 'c d 1'], values)
@@ -222,18 +301,31 @@ test('links without a delay get 24 hours beside links with a delay, and 1 hour a
   assert.equal(down(simulate(model, { fail: 'a' }), 'c'), '1-')
 })
 
-/** The same rules, tested again for each capability at each hour. Slow, but simple to read. */
+/**
+ * The same rules, tested again for each capability at each hour. Slow, but simple to read. A link goes from
+ * a list of capabilities, which are down together or not at all, to a list of customers.
+ */
 function slow(size, links, faults, restart, manual, end) {
   const since = Array(size).fill(-1),
     ready = Array(size).fill(-1)
+  // The hour from which all suppliers of a link are down, until all of them work again.
+  const dark = links.map(() => -1)
   const stops = Array.from({ length: size }, () => [])
   for (let t = 0; t <= end; t++) {
     const held = (i) => faults.some((f) => f.node === i && f.at <= t && t < f.at + f.hours)
     const free = (i) =>
       !held(i) &&
-      (t >= manual[i] ||
-        !links.some((l) => l.to === i && since[l.from] >= 0 && t - since[l.from] >= l.delay))
-    const before = [...since]
+      (t >= manual[i] || !links.some((l, k) => l.to.includes(i) && dark[k] >= 0 && t - dark[k] >= l.delay))
+    const before = [...since],
+      old = [...dark]
+    const look = () =>
+      links.forEach((l, k) => {
+        // One that did not really start again also keeps its group down.
+        const same = l.from.some((i) => before[i] >= 0 && since[i] === before[i])
+        if (l.from.every((i) => since[i] < 0)) dark[k] = -1
+        else if (dark[k] < 0 && old[k] >= 0 && same) dark[k] = old[k]
+        else if (dark[k] < 0 && l.from.every((i) => since[i] >= 0)) dark[k] = t
+      })
     if (t < end) for (let i = 0; i < size; i++) if (since[i] < 0 && held(i)) since[i] = t
     for (let again = true; again; ) {
       again = false
@@ -242,9 +334,12 @@ function slow(size, links, faults, restart, manual, end) {
         if (ready[i] < 0) ready[i] = t
         if (t - ready[i] < restart[i] && t !== manual[i]) continue
         since[i] = ready[i] = -1
+        // One that stops in this hour stops after the others start again.
+        links.forEach((l, k) => l.from.every((i) => since[i] < 0 || before[i] < 0) && (dark[k] = -1))
         again = true
       }
     }
+    look()
     for (let again = t < end; again; ) {
       again = false
       for (let i = 0; i < size; i++) {
@@ -252,6 +347,7 @@ function slow(size, links, faults, restart, manual, end) {
         since[i] = before[i] >= 0 ? before[i] : t
         again = true
       }
+      look()
     }
     for (let i = 0; i < size; i++) {
       if (since[i] >= 0 && !free(i)) ready[i] = -1
@@ -270,74 +366,114 @@ function dice(seed) {
   }
 }
 
-test('3000 random networks give the same result as a slow and simple simulation', () => {
-  let loops = 0,
-    many = 0
-  for (let seed = 1; seed <= 3000; seed++) {
-    const next = dice(seed)
-    const size = 2 + next(7),
-      end = 40
-    const links = Array.from({ length: next(2.4 * size) }, () => ({
-      from: next(size),
-      to: next(size),
-      delay: next(5),
-    })).filter(
-      (l, i, all) => l.from !== l.to && all.findIndex((o) => o.from === l.from && o.to === l.to) === i,
-    )
-    const restart = Array.from({ length: size }, () => (next(2) ? next(5) : 0))
-    const faults = Array.from({ length: 1 + next(3) }, () => ({
-      node: next(size),
-      at: next(12),
-      hours: next(9),
-    }))
-    const manual = restart.map(() => (next(4) ? Infinity : next(12)))
-    const byHand = manual.flatMap((at, i) => (at < end ? [{ id: 'c' + i, at }] : []))
-    const id = (i) => 'c' + i
-    const s = simulate(
-      {
-        roots: restart.map((r, i) => ({ id: id(i), name: id(i), restart: r })),
-        links: links.map((l) => ({ ...l, from: id(l.from), to: id(l.to) })),
-      },
-      { fail: faults.map((f) => ({ ...f, id: id(f.node) })), until: end, delay: 1, manual: byHand },
-    )
-    const want = slow(size, links, faults, restart, manual, end)
-    const got = restart.map(
-      (_, i) =>
-        s.outages
-          .find((o) => o.id === id(i))
-          ?.stops.map((x) => (x.to === undefined ? [x.from] : [x.from, x.to])) ?? [],
-    )
-    assert.deepEqual(got, want, 'seed ' + seed)
-    if (got.some((x) => x.length > 1)) many++
-    // After a long time, a capability is down only because of a loop, and the result names it.
-    const model = {
-      roots: restart.map((r, i) => ({ id: id(i), name: id(i), restart: r })),
-      links: links.map((l) => ({ ...l, from: id(l.from), to: id(l.to) })),
-    }
-    const fail = faults.map((f) => ({ ...f, id: id(f.node) }))
-    const long = simulate(model, { fail, until: 1000, delay: 1, manual: byHand })
-    const old = (s) =>
-      s.outages.filter((o) => !o.stops.at(-1).to && o.stops.at(-1).hours > 400).map((o) => o.id)
-    const named = new Set(long.deadlocks.flatMap((d) => [...d.ids, ...d.waiting]))
-    assert.deepEqual(old(long).sort(), [...named].sort(), 'seed ' + seed)
-    if (named.size) loops++
-    for (const d of long.deadlocks) {
-      assert.ok(d.ids.length > 1 && d.ids.every((x) => !d.waiting.includes(x)), 'seed ' + seed)
-      d.ring.forEach((x, k) => {
-        const to = d.ring[(k + 1) % d.ring.length]
+/** A small random model. With `groups`, some links stand at a group of capabilities. */
+function chance(seed, groups) {
+  const next = dice(seed)
+  const size = 2 + next(7) + (groups ? 3 : 0)
+  const id = (i) => 'c' + i
+  const team = Array.from({ length: size }, (_, i) => (groups ? Math.floor(i / 3) : i))
+  const ends = Array.from({ length: size }, (_, i) => ({ id: id(i), of: [i] }))
+  if (groups)
+    for (const g of new Set(team))
+      ends.push({ id: 'g' + g, of: ends.flatMap((_, i) => (team[i] === g ? [i] : [])) })
+  const wide = () => ends[next(ends.length)]
+  const links = Array.from({ length: next(2.4 * size) }, () => ({
+    from: wide(),
+    to: wide(),
+    delay: next(5),
+  })).filter(
+    (l, i, all) => l.from !== l.to && all.findIndex((o) => o.from === l.from && o.to === l.to) === i,
+  )
+  const restart = Array.from({ length: size }, () => (next(2) ? next(5) : 0))
+  const faults = Array.from({ length: 1 + next(3) }, () => ({ node: wide(), at: next(12), hours: next(9) }))
+  const manual = restart.map(() => (next(4) ? Infinity : next(12)))
+  const leaves = restart.map((r, i) => ({ id: id(i), name: id(i), restart: r }))
+  const roots = groups
+    ? [...new Set(team)].map((g) => ({
+        id: 'g' + g,
+        name: 'g' + g,
+        children: leaves.filter((_, i) => team[i] === g),
+      }))
+    : leaves
+  return {
+    model: { roots, links: links.map((l) => ({ ...l, from: l.from.id, to: l.to.id })) },
+    options: {
+      fail: faults.map((f) => ({ ...f, id: f.node.id })),
+      delay: 1,
+      manual: manual.flatMap((at, i) => (at < 40 ? [{ id: id(i), at }] : [])),
+    },
+    want: (end) =>
+      slow(
+        size,
+        links.map((l) => ({
+          from: l.from.of,
+          to: l.to.of.filter((i) => !l.from.of.includes(i)),
+          delay: l.delay,
+        })),
+        faults.flatMap((f) => f.node.of.map((node) => ({ ...f, node }))),
+        restart,
+        manual,
+        end,
+      ),
+    ids: restart.map((_, i) => id(i)),
+    /** True when one end of the ring holds the next one with a link. */
+    joined: (a, b) => {
+      const [x, y] = [a, b].map((k) => ends.find((e) => e.id === k))
+      return links.some((l) => l.from === x && y.of.some((i) => l.to.of.includes(i) && !x.of.includes(i)))
+    },
+  }
+}
+
+for (const groups of [false, true])
+  test(
+    '3000 random networks ' +
+      (groups ? 'with links at groups ' : '') +
+      'agree with a slow, simple simulation',
+    () => {
+      let loops = 0,
+        many = 0,
+        wide = 0
+      for (let seed = 1; seed <= 3000; seed++) {
+        const { model, options, want, ids, joined } = chance(seed, groups)
+        const s = simulate(model, { ...options, until: 40 })
+        const times = new Map(
+          s.outages.map((o) => [
+            o.id,
+            o.stops.map((x) => (x.to === undefined ? [x.from] : [x.from, x.to])),
+          ]),
+        )
+        const got = ids.map((id) => times.get(id) ?? [])
+        assert.deepEqual(got, want(40), 'seed ' + seed)
+        if (got.some((x) => x.length > 1)) many++
+        if (s.outages.some((o) => o.stops[0].cause.id.startsWith('g'))) wide++
+        for (const o of s.outages)
+          for (const x of o.stops)
+            assert.ok(x.cause.kind === 'fault' ? x.buffer === undefined : x.buffer >= 0)
+        // After a long time, a capability is down only because of a loop, and the result names it.
+        const long = simulate(model, { ...options, until: 1000 })
+        const old = (s) =>
+          s.outages.filter((o) => !o.stops.at(-1).to && o.stops.at(-1).hours > 400).map((o) => o.id)
+        const named = new Set(long.deadlocks.flatMap((d) => [...d.ids, ...d.waiting]))
+        assert.deepEqual(old(long).sort(), [...named].sort(), 'seed ' + seed)
+        if (named.size) loops++
+        for (const d of long.deadlocks) {
+          assert.ok(d.ids.length > 1 && d.ids.every((x) => !d.waiting.includes(x)), 'seed ' + seed)
+          d.ring.forEach((x, k) => {
+            assert.ok(groups || d.ids.includes(x), 'seed ' + seed)
+            assert.ok(joined(x, d.ring[(k + 1) % d.ring.length]), 'seed ' + seed + ' ' + d.ring)
+          })
+        }
+        // With a cold start of one hour, no loop holds longer than that.
+        const cold = simulate(model, { ...options, until: 1000, coldStart: 1 })
         assert.ok(
-          d.ids.includes(x) && links.some((l) => id(l.from) === x && id(l.to) === to),
+          cold.deadlocks.every((d) => (d.broken ?? 1000) <= d.from + 1),
           'seed ' + seed,
         )
-      })
-    }
-    // With a cold start, no loop stays down.
-    const cold = simulate(model, { fail, until: 1000, coldStart: 1, delay: 1, manual: byHand })
-    assert.deepEqual(old(cold), [], 'seed ' + seed)
-    assert.ok(cold.loss.total <= long.loss.total, 'seed ' + seed)
-  }
-  assert.ok(loops > 100 && many > 100, loops + ' ' + many)
-})
+        assert.ok(cold.loss.total <= long.loss.total, 'seed ' + seed)
+      }
+      assert.ok(loops > 100 && many > 100 && wide > 100 === groups, [loops, many, wide].join(' '))
+    },
+  )
 
 test('a fault without an end reaches each capability at the time of the shock wave', () => {
   for (const name of ['retail-bank', 'city-hospital']) {
@@ -411,6 +547,37 @@ test('the ranking puts the worst failure first, and it is fast', () => {
   assert.equal(rank(atlas).length, 348)
   const time = performance.now() - start
   assert.ok(time < 1000, 'The ranking needs ' + time.toFixed(0) + ' ms')
+})
+
+test('one run on 3,000 capabilities is fast enough for a slider, and the full ranking too', () => {
+  const next = dice(3)
+  const ids = Array.from({ length: 375 }, (_, g) => 'g' + g)
+  const roots = ids.map((id) => ({
+    id,
+    name: id,
+    children: Array.from({ length: 8 }, (_, k) => ({
+      id: id + '.' + k,
+      name: id + '.' + k,
+      restart: next(5),
+    })),
+  }))
+  const links = Array.from({ length: 900 }, () => ({
+    from: ids[next(375)],
+    to: ids[next(375)],
+    delay: 1 + next(48),
+  }))
+  const atlas = createAtlas({ roots, links })
+  const options = { hours: 24, coldStart: 4, until: 72 }
+  const time = (work) => {
+    const start = performance.now()
+    const result = work()
+    return [performance.now() - start, result]
+  }
+  const [all, list] = time(() => rank(atlas, options))
+  assert.ok(list.length > 3300 && list[0].others >= 300, list.length + ' ' + list[0].others)
+  const [one] = time(() => simulate(atlas, { ...options, fail: { id: list[0].id, hours: 24 } }))
+  assert.ok(one < 100, 'One run needs ' + one.toFixed(0) + ' ms')
+  assert.ok(all < 3000, 'The ranking needs ' + all.toFixed(0) + ' ms')
 })
 
 test('the simulation always ends, also when a failure goes round a loop', () => {
