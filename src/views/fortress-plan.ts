@@ -214,7 +214,21 @@ export class Rampart {
     const inside = this.along.filter(
       (v, i) => i > 0 && i < this.along.length - 1 && v > from + 0.01 && v < to - 0.01,
     )
-    return [from, ...inside, to].map((s) => this.point(s, depth))
+    return [from, ...inside, to].flatMap((s) => this.corner(s, depth, s > from + 0.01, s < to - 0.01))
+  }
+  /**
+   * The points of a wall at a length. At a corner that points to the inside, a thick wall would end in a long
+   * thorn. It gets a round end there: each point of it has the true distance to the corner. `before` and
+   * `after` tell which sides of the corner the piece has.
+   */
+  private corner(s: number, depth: number, before: boolean, after: boolean): Point[] {
+    const k = this.along.findIndex((v, i) => i > 0 && i < this.points.length - 1 && Math.abs(v - s) < 0.01)
+    if (k < 1 || depth <= 0) return [this.point(s, depth)]
+    const n = this.inward(this.along[k] - 0.01),
+      m = this.inward(this.along[k] + 0.01)
+    if (n[0] * m[1] - n[1] * m[0] >= 0) return [this.point(s, depth)]
+    const round = (t: number) => away(this.points[k], unit([0, 0], between(n, m, t)), depth)
+    return [...(before ? [0, 0.2, 0.36] : []), 0.5, ...(after ? [0.64, 0.8, 1] : [])].map(round)
   }
   /** A piece of wall with one thickness. */
   piece(from: number, to: number, thick: number, start = 0): Point[] {
@@ -234,10 +248,12 @@ export class Rampart {
       return range(count).map((i) => [a + i * w, a + (i + 1) * w])
     }
     const share = sides.map(() => 1)
+    const narrow = (i: number) => i % 5 !== 2
     share[0] = Math.min(first, count - sides.length + 1)
     share[sides.length - 1] = Math.min(last, count - sum(share) + 1)
     for (let left = count - sum(share); left > 0; left--) {
-      const next = sides.map((l, i) => l / (share[i] + 0.35))
+      // A bastion is narrow, so it gets fewer pieces than the long wall between two bastions.
+      const next = sides.map((l, i) => (l * (narrow(i) ? 1 : 1.5)) / (share[i] + 0.35))
       share[next.indexOf(Math.max(...next))]++
     }
     return sides.flatMap((l, i) =>

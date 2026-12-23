@@ -52,9 +52,8 @@ try {
   assert.equal(await text('#question'), 'Where does each capability live?')
 
   // Each view opens from the rail, has a finding, and gives an address that shows the same thing.
-  for (const id of await page
-    .locator('#rail [data-open]')
-    .evaluateAll((all) => all.map((e) => e.dataset.open))) {
+  const ids = await page.locator('#rail [data-open]').evaluateAll((all) => all.map((e) => e.dataset.open))
+  for (const id of ids) {
     await page.click('#rail [data-open="' + id + '"]')
     await view(id)
     assert.equal(at('view') ?? 'map', id)
@@ -62,9 +61,9 @@ try {
     assert.ok(await page.locator('#stage-a [data-cap]').count(), id)
   }
   await page.goBack()
-  await view('redline')
+  await view(ids.at(-2))
   await page.goForward()
-  await view('zipper')
+  await view(ids.at(-1))
 
   // The voice starts only after a click. It shows its words, and it stops with its view.
   await page.click('#rail [data-open="iris"]')
@@ -192,7 +191,7 @@ try {
   await page.fill('#own textarea', 'nothing')
   await page.click('text=Load an example sheet')
   await page.waitForSelector('#own >> text=/of \\d+ views can show this/')
-  assert.match(await text('#own'), /19 of \d+ views/)
+  assert.match(await text('#own'), /32 of 42 views/)
   await page.click('text=Show my map')
   await page.waitForFunction(() => window.atlasApp.view().atlas.leaves.length === 19)
   await page.reload()

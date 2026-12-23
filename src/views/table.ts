@@ -3,11 +3,13 @@ import { mix } from '../scene/color.js'
 import { circle, g, path, rect } from '../scene/node.js'
 import { clamp, polar, range, ring, sum } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
+import { groundOf } from '../scene/theme.js'
 import { halo } from './parts.js'
 import { cardsOf, labelsOf, layCards, seatsOf } from './table-cards.js'
 import type { Label, Seat } from './table-cards.js'
 import { drawGuests } from './table-guests.js'
 import type { Guest } from './table-guests.js'
+import type { Block } from './table-lines.js'
 import { cup, person, plant, room, tones } from './table-room.js'
 import type { Tones } from './table-room.js'
 import { count, defineView, list } from './view.js'
@@ -111,7 +113,7 @@ function whoSits(c: Context, t: Tones, item: Item, weight: (l: Node) => number):
   ].filter((p) => p.cards.length)
 }
 
-/** The groups that feel the change and are not in the programme. */
+/** The groups with capabilities that feel the change and are not in the programme. */
 function whoWaits(c: Context, item: Item, weight: (l: Node) => number): Guest[] {
   const feels = felt(c, item)
   return c.atlas.groups
@@ -342,23 +344,52 @@ function drawCards(c: Context, t: Tones, party: Party, boxes: readonly Box[], d:
   )
 }
 
-/** The mat in the middle: the programme, its time and the number of its capabilities. */
-function drawMat(c: Context, t: Tones, p: Plan, item: Item, r: number) {
-  const { cx, cy, s } = p
-  const title = c.text.place(item.name, {
-    width: r * 1.62,
-    height: r * 0.95,
-    max: 24 * s,
-    min: 10 * s,
-    weight: 700,
-    lines: 3,
+/** What a line from outside must go round, the names first. */
+function blocksOf(
+  p: Plan,
+  seats: readonly Seat[],
+  labels: readonly Label[],
+  cards: readonly Box[],
+  R: number,
+  mat: number,
+): Block[] {
+  const more = (b: Box, by: number, cost: number): Block => ({
+    x: b.x - by,
+    y: b.y - by,
+    width: b.width + 2 * by,
+    height: b.height + 2 * by,
+    cost,
   })
+  const round = (x: number, y: number, r: number) => ({ x: x - r, y: y - r, width: 2 * r, height: 2 * r })
+  return [
+    ...labels.map((b) => more(b, 4, 3)),
+    ...cards.map((b) => more(b, -1, 4)),
+    ...seats.map((q) => {
+      const [x, y] = polar(p.cx, p.cy, R + p.chair * 0.42, q.mid)
+      return more(round(x, y, p.chair * 0.42), 0, 1.4)
+    }),
+    more(round(p.cx, p.cy, mat * 0.86), 0, 1.2),
+  ]
+}
+
+/** The mat in the middle: the programme, its time and the number of its capabilities. */
+function drawMat(c: Context, t: Tones, p: Plan, item: Item, r: number, people: string) {
+  const { cx, cy, s } = p
   const small = clamp(r * 0.155, p.small ? 7.5 : 10.5, 15)
   const time = timeOf(c, item)
   const notes = [
     ...(c.text.width(time, small) < r * 1.55 ? [time] : time.split(/ (?=to )/)).filter(Boolean),
     count(item.nodes.length, 'capability', 'capabilities'),
-  ]
+    p.small ? '' : people,
+  ].filter(Boolean)
+  const title = c.text.place(item.name, {
+    width: r * 1.42,
+    height: Math.min(r * 0.95, r * 1.6 - notes.length * small * 1.3),
+    max: 24 * s,
+    min: 10 * s,
+    weight: 700,
+    lines: 3,
+  })
   const top = cy - (title.height + notes.length * small * 1.3) / 2
   c.add(
     circle(cx, cy, r, { fill: t.mat }),
@@ -378,8 +409,8 @@ function drawMat(c: Context, t: Tones, p: Plan, item: Item, r: number) {
   )
 }
 
-/** Plants in the corners that are free. */
-function plants(c: Context, t: Tones, p: Plan, labels: readonly Label[], lines: boolean) {
+/** Plants in the corners that are free of names and lines. */
+function plants(c: Context, t: Tones, p: Plan, labels: readonly Label[], lines: readonly Point[]) {
   const { room: b, s } = p
   const far = 43 * s,
     r = 36 * s
@@ -390,10 +421,11 @@ function plants(c: Context, t: Tones, p: Plan, labels: readonly Label[], lines: 
   const corners: Point[] = [
     [right, top],
     [right, low],
-    ...(p.tall ? (lines ? [] : [[left, low]]) : [[left, top]]),
+    ...(p.tall ? [[left, low]] : [[left, top]]),
   ] as Point[]
   c.add(
     corners
+      .filter(([x, y]) => lines.every((q) => Math.hypot(q[0] - x, q[1] - y) > r))
       .filter(([x, y]) =>
         labels.every((q) => x + r < q.x || x - r > q.x + q.width || y + r < q.y || y - r > q.y + q.height),
       )
@@ -432,9 +464,9 @@ export const table = defineView({
   question: 'Who must be in the room for this change?',
   family: 'change',
   guide:
-    'Each person at the table is a unit or a domain that owns capabilities in the programme. A wide place has many cards. The people outside the glass need something that changes, but the programme does not include them.',
+    'Each person at the table owns capabilities in the programme, and a wide place has many cards. Each person outside the glass is a group: its cards need something that changes, but they are not in the programme.',
   aspect: 1.6,
-  ground: (t) => (t.dark ? '#10171B' : t.name === 'print' ? '#FFFFFF' : '#ECE6DB'),
+  ground: (t) => groundOf(t, t.name === 'print' ? '#FFFFFF' : '#ECE6DB', '#10171B'),
   channels: [
     {
       key: 'programmes',
@@ -505,7 +537,15 @@ export const table = defineView({
 
     c.add(room(p.room, t, p.s, p.tall))
     wood(c, t, p, R)
-    drawGuests(c, t, guests, { box: p.room, tall: p.tall, s: p.s, at, missing: new Set(missing), owners })
+    const lines = drawGuests(c, t, guests, {
+      box: p.room,
+      tall: p.tall,
+      s: p.s,
+      at,
+      missing: new Set(missing),
+      owners,
+      blocks: blocksOf(p, seats, labels, deal.cards.flat(), R, mat),
+    })
     const done = new Set<Node>()
     seated.forEach((q, i) => {
       drawSeat(c, t, p, q, seats[i], labels[i], names[i], R)
@@ -513,8 +553,9 @@ export const table = defineView({
         c.add(cup(seats[i], deal.blocks, { cx: p.cx, cy: p.cy, r: inner - 6 * p.s, s: p.s, t }))
       drawCards(c, t, q, deal.cards[i], deal, done)
     })
-    drawMat(c, t, p, item, mat)
-    plants(c, t, p, labels, guests.length > 0)
+    const people = seated.filter((q) => q.item || q.node).length
+    drawMat(c, t, p, item, mat, people ? count(people, c.has('units') ? 'unit' : c.top) : '')
+    plants(c, t, p, labels, lines)
     atDoor(c, t, p, waits)
 
     if (item.nodes.some((l) => owners(l).length > 1))
@@ -532,6 +573,7 @@ export const table = defineView({
             : []),
         ],
       })
+    notes(c, item, guests)
     findings(c, item, seated, guests, waits)
     c.description =
       'A round table from above for the programme ' +
@@ -543,6 +585,20 @@ export const table = defineView({
       ' outside the room.'
   },
 })
+
+/** The values for the tooltip: who owns the capability, and what it needs from the programme. */
+function notes(c: Context, item: Item, guests: readonly Guest[]) {
+  const owners = ownersOf(c)
+  const inside = new Set(item.nodes)
+  const some = (names: readonly string[]) =>
+    list(names.length > 3 ? [...names.slice(0, 2), names.length - 2 + ' more'] : names)
+  if (c.has('units'))
+    for (const l of item.nodes) c.note(l, 'At the table', some(owners(l).map((u) => u.name)) || 'No owner')
+  for (const { node } of guests.flatMap((q) => q.feels)) {
+    const from = c.links.filter((l) => l.to === node && inside.has(l.from)).map((l) => l.from.short)
+    c.note(node, 'Needs from the programme', some([...new Set(from)]))
+  }
+}
 
 function findings(
   c: Context,
@@ -570,7 +626,7 @@ function findings(
         ' the change, in ' +
         (guests.length === 1 ? 'the group ' + most[0] : guests.length + ' groups') +
         '.' +
-        (guests.length > 1 && most.length < 4
+        (most.length < Math.min(4, guests.length)
           ? ' ' + list(most) + (most.length === 1 ? ' has' : ' have') + ' the most.'
           : ''),
       outside,

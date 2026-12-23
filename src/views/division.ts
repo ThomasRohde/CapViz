@@ -4,6 +4,7 @@ import type { Mark } from '../scene/node.js'
 import { blob, clamp, overlap, polar, random, range, sum } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import { mix } from '../scene/color.js'
+import { groundOf } from '../scene/theme.js'
 import type { Theme } from '../scene/theme.js'
 import { alive } from './alive.js'
 import { contours } from './division-cell.js'
@@ -11,9 +12,11 @@ import { layout, plateOf } from './division-layout.js'
 import type { Organelle } from './division-layout.js'
 import { firstSplit, splitsOf } from './division-split.js'
 import type { Copy, Split } from './division-split.js'
+import { threadTo } from './division-thread.js'
+import type { Stone } from './division-thread.js'
 import { halo, lower } from './parts.js'
 import { count, defineView, list } from './view.js'
-import type { Context } from './view.js'
+import type { Bound, Context } from './view.js'
 
 /** The colours of a stained slide, and of a cell in dark light with green threads. */
 const stains = {
@@ -47,7 +50,9 @@ const stains = {
   },
 }
 const stainOf = (t: Theme) => (t.dark ? stains.dark : stains.light)
-const groundOf = (t: Theme) => (t.name === 'print' ? '#FFFFFF' : stainOf(t).ground)
+/** Paper stays white. */
+const slide = (t: Theme) =>
+  t.name === 'print' ? t.ground : groundOf(t, stains.light.ground, stains.dark.ground)
 
 const kinds = { domain: 'Domain', part: 'Part', product: 'Product', unit: 'Unit' }
 
@@ -57,9 +62,9 @@ export const division = defineView({
   question: 'What must we cut or copy if one part leaves?',
   family: 'connection',
   guide:
-    'One part leaves in its own cell. The pairs in the waist are capabilities that both cells need. A full shape is the original, an empty shape is the copy to make or buy. Each thread is a link to cut.',
+    'One part leaves in its own cell. Both cells need the capabilities in the middle. A full shape is the original, an empty shape is the copy. A thread with a bead is a link to cut.',
   aspect: 1.6,
-  ground: groundOf,
+  ground: slide,
   channels: [
     {
       key: 'links',
@@ -139,56 +144,64 @@ export const division = defineView({
       range(9).every((i) =>
         range(9).every((j) => depth(b.x + (b.width * i) / 8, b.y + (b.height * j) / 8) < -14),
       )
-    /** A large number and its meaning beside the waist, and a line that shows where to cut. */
-    const beside = (value: number, text: string, way: 1 | -1) => {
+    /**
+     * A large number and its meaning beside the waist, and a line that shows where to cut. The second
+     * text needs more space, so a small picture does not have it.
+     */
+    const beside = (value: number, first: string, second: readonly string[], way: 1 | -1) => {
       const [mx, my] = at(waistAt, across / 2)
       for (let size = 66; size >= 24; size -= 3) {
         const small = size > 40 ? 15 : 13
-        const lines = c.text.wrap(text, small, size > 40 ? 150 : 200)
-        const w = Math.max(
-          ...lines.map((l) => c.text.width(l, small)),
-          c.text.width(String(value), size, 700),
-        )
-        const h = size * 0.76 + lines.length * small * 1.2 + 4
-        const box = tall
-          ? { x: way < 0 ? 4 : width - w - 4, y: my - h / 2, width: w, height: h }
-          : { x: mx - w / 2, y: way < 0 ? 4 : height - h - 4, width: w, height: h }
-        if (!open({ ...box, x: box.x - 4, width: w + 8 })) continue
-        const x = box.x + w / 2
-        words.push(
-          c.label(x, box.y + size * 0.74, String(value), size, {
-            'text-anchor': 'middle',
-            'font-weight': 700,
-          }),
-          c.lines(x, box.y + size * 0.76 + small * 1.15, lines, small, small * 1.2, {
-            'text-anchor': 'middle',
-            fill: c.quiet,
-          }),
-        )
-        // From the words to the skin.
-        const from = way < 0 ? (tall ? box.x + w : box.y + h) : tall ? box.x : box.y
-        let to = from
-        while (depth(...at(waistAt, to)) < -7 && Math.abs(to - from) < across) to -= way
-        if (Math.abs(to - from) > 30)
+        const more = tall ? second : [second.join(', ')]
+        const all = [first, ...more].filter(Boolean).map((t) => c.text.wrap(t, small, tall ? 118 : 290))
+        for (const lines of [all.flat(), all[0]]) {
+          const w = Math.max(
+            ...lines.map((l) => c.text.width(l, small)),
+            c.text.width(String(value), size, 700),
+          )
+          const h = size * 0.76 + lines.length * small * 1.2 + 4
+          const box = tall
+            ? { x: way < 0 ? 4 : width - w - 4, y: my - h / 2, width: w, height: h }
+            : { x: mx - w / 2, y: way < 0 ? 4 : height - h - 4, width: w, height: h }
+          if (!open({ ...box, x: box.x - 4, width: w + 8 })) continue
+          const x = box.x + w / 2
           words.push(
-            line(...at(waistAt, from - way * 9), ...at(waistAt, to), {
-              stroke: stain.rim,
-              'stroke-width': 1.6,
-              'stroke-dasharray': '7 6',
+            c.label(x, box.y + size * 0.74, String(value), size, {
+              'text-anchor': 'middle',
+              'font-weight': 700,
+            }),
+            c.lines(x, box.y + size * 0.76 + small * 1.15, lines, small, small * 1.2, {
+              'text-anchor': 'middle',
+              fill: c.quiet,
             }),
           )
-        const [bx, by] = at(waistAt - 10, Math.min(from, to))
-        const long = Math.abs(to - from)
-        taken.push(box, { x: bx, y: by, width: tall ? long : 20, height: tall ? 20 : long })
-        return
+          // From the words to the skin.
+          const from = way < 0 ? (tall ? box.x + w : box.y + h) : tall ? box.x : box.y
+          let to = from
+          while (depth(...at(waistAt, to)) < -7 && Math.abs(to - from) < across) to -= way
+          if (Math.abs(to - from) > 30)
+            words.push(
+              line(...at(waistAt, from - way * 9), ...at(waistAt, to), {
+                stroke: stain.rim,
+                'stroke-width': 1.6,
+                'stroke-dasharray': '7 6',
+              }),
+            )
+          const [bx, by] = at(waistAt - 10, Math.min(from, to))
+          const long = Math.abs(to - from)
+          taken.push(box, { x: bx, y: by, width: tall ? long : 20, height: tall ? 20 : long })
+          return
+        }
       }
     }
-    beside(
-      s.copies.length,
-      s.copies.length === 1 ? 'capability that both cells need' : 'capabilities that both cells need',
-      -1,
-    )
-    beside(s.cuts, s.cuts === 1 ? 'link to cut' : 'links to cut', 1)
+    const built = s.copies.filter((x) => !x.leaves)
+    const rest = s.copies.length - built.length
+    const sides = [
+      ...(built.length ? [built.length + ' for ' + s.name] : []),
+      ...(rest ? [rest + ' for the rest'] : []),
+    ]
+    beside(s.copies.length, s.copies.length === 1 ? 'copy to make' : 'copies to make', sides, -1)
+    beside(s.cuts, s.cuts === 1 ? 'link to cut' : 'links to cut', [], 1)
 
     /** The same question for the other parts of the same kind. A click opens one. */
     const others = splits
@@ -275,56 +288,88 @@ export const division = defineView({
       const [x, y] = at(b.u, b.v)
       return [x, y - b.lift]
     }
+    // The pairs stand in rows, with the name between the original and the copy. The left half looks to
+    // the cell that stays, and the right half to the cell that leaves.
     const slot = new Map(
-      copies.map((x, i) => [
-        x,
-        {
-          u: waistAt + ((i % plate.depth) - (plate.depth - 1) / 2) * plate.step,
-          v: across / 2 + ((Math.floor(i / plate.depth) + 0.5) / plate.lanes - 0.5) * plate.waist,
-        },
-      ]),
-    )
-    const half = tall ? plate.step / 2 - 4 : plate.name / 2 + 9
-    const thread = (x: Copy, side: number, b: Organelle, attrs: Record<string, string | number>) => {
-      const way = side ? 1 : -1
-      const { u, v } = slot.get(x)!
-      const u0 = u + way * (half + 5)
-      const [ex, ey] = dot(b)
-      const [eu, ev] = tall ? [ey, ex] : [ex, ey]
-      const d = Math.abs(eu - u0) * 0.5
-      const p = [at(u0 + way * d, v), at(eu - way * d * 0.6, ev), [ex, ey]]
-      return path('M' + at(u0, v).map(n).join(' ') + 'C' + p.map((q) => q.map(n).join(' ')).join(' '), {
-        fill: 'none',
-        stroke: stain.thread,
-        ...attrs,
-      })
-    }
-    c.add(
-      // From the original, one strong thread for all the links that pass here.
-      copies.map((x) => {
-        const b = placeOf.get(Number(x.leaves) + x.node.id)!
-        return thread(x, Number(x.leaves), b, {
-          'stroke-width': 1.4 + 1.1 * x.ends.length,
-          'stroke-opacity': 0.32,
-          'stroke-linecap': 'round',
-        })
+      copies.map((x, i) => {
+        const [col, row] = [i % plate.depth, Math.floor(i / plate.depth)]
+        const u = waistAt + (col - (plate.depth - 1) / 2) * plate.step,
+          v = across / 2 + ((row + 0.5) / plate.lanes - 0.5) * plate.waist
+        return [x, { col, at: at(u, v) }]
       }),
-      // From the copy, one thread for each link that somebody must cut.
-      copies.flatMap((x) =>
-        x.ends.map((e) => {
-          const b = placeOf.get(Number(!x.leaves) + e.id)!
-          return thread(x, Number(!x.leaves), b, { 'stroke-width': 1.7 })
+    )
+    const half = plate.name / 2 + 9
+    const stones = [0, 1].map((side) => [
+      ...bodies
+        .filter((b) => b.side === side)
+        .map((b): Stone & { id: string } => {
+          const [x, y] = dot(b)
+          return { id: b.node.id, x, y, r: b.r }
+        }),
+      (({ u, v, a }) => ({ id: '', x: at(u, v)[0], y: at(u, v)[1], r: a + 6 }))(nuclei[side]),
+    ])
+    const fits = (x: number, y: number) => depth(x, y) > 9
+    const threads = c.keep(['threads', s.value, cost?.id].join('|'), () => {
+      const go = (x: Copy, side: 0 | 1, node: Node) => {
+        const way = side ? 1 : -1
+        const { col, at: p } = slot.get(x)!
+        const goal = stones[side].find((q) => q.id === node.id)!
+        const start: Point = [p[0] + way * (half + 5), p[1]]
+        const xy = (q: Point) => q.map(n).join(' ')
+        const lead = 'M' + xy(start)
+        // Other names can stand in the way. Then the thread goes between them before it opens.
+        const more = side ? plate.depth - 1 - col : col
+        const end = waistAt + way * ((plate.depth * plate.step) / 2 + 2)
+        if (tall) {
+          const lane = p[0] + way * Math.min(plate.lane / 2 - 2, half + 9 + 1.7 * more)
+          const turn: Point = [lane, p[1] + way * 9]
+          const from: Point = [lane, end]
+          return threadTo(
+            lead + 'Q' + xy([lane, p[1]]) + ' ' + xy(turn) + 'L' + xy(from),
+            from,
+            [0, way],
+            goal,
+            stones[side],
+            fits,
+          )
+        }
+        if (!more) return threadTo(lead, start, [way, 0], goal, stones[side], fits)
+        const gap = p[1] + (goal.y > p[1] ? 1 : -1) * (plate.lane / 2)
+        const near: Point = [start[0] + way * 12, gap],
+          from: Point = [end - way * 12, gap]
+        const mid = start[0] + way * 7
+        return threadTo(
+          lead + 'C' + [xy([mid, p[1]]), xy([mid, gap]), xy(near)].join(' ') + 'L' + xy(from),
+          from,
+          [way, 0],
+          goal,
+          stones[side],
+          fits,
+        )
+      }
+      return {
+        // From the original, one thread for all the links that pass here.
+        whole: copies.map((x) => ({ x, ...go(x, x.leaves ? 1 : 0, x.node) })),
+        // From the copy, one thread for each link that somebody must cut.
+        cuts: copies.flatMap((x) => x.ends.map((e) => go(x, x.leaves ? 0 : 1, e))),
+        copied: copies.filter((x) => s.common.includes(x.node)).map((x) => go(x, 1, x.node)),
+      }
+    })
+    const strand = { fill: 'none', stroke: stain.thread, 'stroke-linecap': 'round' } as const
+    c.add(
+      threads.whole.map(({ x, d }) =>
+        path(d, {
+          ...strand,
+          'stroke-width': Math.min(12, 1.4 + 1.1 * x.ends.length),
+          'stroke-opacity': 0.26,
         }),
       ),
-      copies
-        .filter((x) => s.common.includes(x.node))
-        .map((x) =>
-          thread(x, 1, placeOf.get('1' + x.node.id)!, {
-            'stroke-width': 1.7,
-            'stroke-dasharray': '1 5',
-            'stroke-linecap': 'round',
-          }),
-        ),
+      path(threads.cuts.map((t) => t.d).join(''), { ...strand, 'stroke-width': 1.7 }),
+      path(threads.copied.map((t) => t.d).join(''), {
+        ...strand,
+        'stroke-width': 1.7,
+        'stroke-dasharray': '1 5',
+      }),
     )
 
     // The nuclei say what each cell is.
@@ -425,27 +470,29 @@ export const division = defineView({
       }),
     )
 
+    // A bead shows which circle a thread belongs to. Without a bead, the thread goes on behind it.
+    c.add(
+      threads.cuts.map(({ end: [x, y] }) =>
+        circle(x, y, 3.1, { fill: stain.thread, stroke: stain.body, 'stroke-width': 1.3 }),
+      ),
+    )
+
     // The pairs in the waist: a full half for the original, an empty one for the copy.
-    const arm = tall ? 12 : Math.min(8.5, plate.lane * 0.31)
+    const arm = Math.min(8.5, (tall ? plate.step : plate.lane) * 0.31)
     c.add(
       copies.map((x) => {
-        const { u, v } = slot.get(x)!
-        const [tx, ty] = at(u, v)
+        const [tx, ty] = slot.get(x)!.at
         const wide = c.text.width(x.node.short, plate.size, 600)
         const size = Math.max(9.5, plate.size * Math.min(1, plate.name / wide))
         const line = { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }
         const one = (way: number, full: boolean) => [
-          path(wing(u + way * half, v, way, arm, tall), {
+          path(wing(tx + way * half, ty, way, arm), {
             ...line,
             stroke: c.color(x.node),
             'stroke-width': 6.2,
           }),
           !full &&
-            path(wing(u + way * half, v, way, arm, tall), {
-              ...line,
-              stroke: stain.body,
-              'stroke-width': 2.8,
-            }),
+            path(wing(tx + way * half, ty, way, arm), { ...line, stroke: stain.body, 'stroke-width': 2.8 }),
         ]
         return g(
           { 'data-cap': x.node.id },
@@ -497,7 +544,17 @@ export const division = defineView({
       },
     )
     if (cost) c.legends.push({ type: 'items', label: 'Area: ' + lower(cost.label), items: [] })
-    findings(c, s, splits)
+    for (const l of c.atlas.leaves) {
+      const copy = s.copies.find((x) => x.node === l)
+      const cuts = s.copies.reduce(
+        (a, x) => a + (x.node === l ? x.ends.length : x.ends.filter((e) => e === l).length),
+        0,
+      )
+      c.note(l, 'If ' + s.name + ' leaves', s.own.includes(l) ? 'It leaves' : 'It stays')
+      if (copy) c.note(l, 'Needs a copy', copy.leaves ? 'For the rest' : 'For ' + s.name)
+      if (cuts) c.note(l, 'Links to cut', String(cuts))
+    }
+    findings(c, s, splits, cost)
     c.description =
       'A cell that divides. The small cell is ' +
       s.name +
@@ -506,21 +563,10 @@ export const division = defineView({
 })
 
 /** One half of a pair in the waist: a curved wing with its point to the outside. */
-const wing = (u: number, v: number, way: number, arm: number, tall = false) => {
-  // In a tall space the wings are above and below the name, so they are flat.
-  const d = tall ? 0.6 : 1
-  const p = (x: number, y: number) => (tall ? [y, x] : [x, y]).map(n).join(' ')
+const wing = (x: number, y: number, way: number, arm: number) => {
+  const p = (dx: number, dy: number) => n(x + way * dx) + ' ' + n(y + dy)
   return (
-    'M' +
-    p(u - way * 5 * d, v - arm) +
-    'Q' +
-    p(u + way * 3 * d, v - arm * 0.75) +
-    ' ' +
-    p(u + way * 5 * d, v) +
-    'Q' +
-    p(u + way * 3 * d, v + arm * 0.75) +
-    ' ' +
-    p(u - way * 5 * d, v + arm)
+    'M' + p(-5, -arm) + 'Q' + p(3, -arm * 0.75) + ' ' + p(5, 0) + 'Q' + p(3, arm * 0.75) + ' ' + p(-5, arm)
   )
 }
 
@@ -553,7 +599,7 @@ const petal = (x: number, y: number, r: number, turn: number) =>
     }),
   )
 
-function findings(c: Context, s: Split, splits: readonly Split[]) {
+function findings(c: Context, s: Split, splits: readonly Split[], cost?: Bound) {
   const many = s.copies.length
   if (!many)
     c.find(s.name + ' can leave now. No other capability needs it, and it needs no other one.', s.own)
@@ -564,7 +610,8 @@ function findings(c: Context, s: Split, splits: readonly Split[]) {
         s.name +
         ' leaves, ' +
         count(many, 'capability') +
-        ' must be copied and ' +
+        (many === 1 ? ' needs' : ' need') +
+        ' a copy and ' +
         count(s.cuts, 'link') +
         ' must be cut.',
       s.copies.map((x) => x.node),
@@ -585,8 +632,25 @@ function findings(c: Context, s: Split, splits: readonly Split[]) {
         : s.name + ' has no capability of its own. Another ' + s.kind + ' uses each one.',
       s.own.length ? s.own : s.common,
     )
+  // The surprise: the part takes little with it, and leans on much more that stays.
+  const lent = s.copies.filter((x) => !x.leaves).map((x) => x.node)
+  const total = (nodes: readonly Node[]) => sum(nodes.map((l) => cost?.of(l) ?? 0))
+  if (cost?.unit && s.own.length && total(lent) > total(s.own))
+    c.find(
+      s.name +
+        ' takes ' +
+        cost.text(total(s.own)) +
+        ' of ' +
+        lower(cost.label) +
+        ' with it. It also needs ' +
+        count(lent.length, 'capability') +
+        (lent.length === 1 ? ' that stays, which takes ' : ' that stay, which take ') +
+        cost.text(total(lent)) +
+        '.',
+      lent,
+    )
   const strong = [...s.copies].sort((x, y) => y.ends.length - x.ends.length)[0]
-  if (strong?.ends.length > 1)
+  if (strong?.ends.length > 1 && !(s.loose.length && c.findings.length > 2))
     c.find(
       strong.node.short +
         ' is the strongest tie. ' +
@@ -611,7 +675,7 @@ function findings(c: Context, s: Split, splits: readonly Split[]) {
       (a, b) => (!a || b.copies.length < a.copies.length ? b : a),
       undefined,
     )
-    if (easy && easy.copies.length < many)
+    if (easy && easy.copies.length < many && c.findings.length < 4)
       c.find(
         easy.name +
           ' is the easiest ' +

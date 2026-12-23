@@ -1,14 +1,15 @@
 import type { Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
-import { circle, g, line, n, path } from '../scene/node.js'
+import { circle, g, line, n, path, rect } from '../scene/node.js'
 import type { Child, Mark } from '../scene/node.js'
-import { clamp, polar } from '../scene/geometry.js'
+import { clamp, polar, rounded } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import { alive } from './alive.js'
 import { halo } from './parts.js'
 import { amber, ball, cream, deep, night, papers, tableOf, track, wood } from './pinball-parts.js'
-import { hits, settle, spare, tokens } from './pinball-table.js'
+import { doors, hits, inside, joined, settle, spare, tokens } from './pinball-table.js'
 import type { Bumper, Field, Run, Team } from './pinball-table.js'
+import { list } from './view.js'
 import type { Context } from './view.js'
 
 /** One name beside a bumper, with the numbers of its steps. */
@@ -81,10 +82,16 @@ interface Play {
   bulb: number
   /** A small space, where smaller text is necessary. */
   small: boolean
-  /** Lines and numbers get thinner in a long journey. */
-  thin: number
+  /** One line for each part of the path, or one for each pair of bumpers in a long journey. */
+  lines: [Point, Point][]
   /** The capabilities that have their mark. */
   placed: Set<Node>
+}
+
+/** The straight line between two bumpers, from edge to edge. */
+function between(a: Bumper, b: Bumper, gap: number): [Point, Point] {
+  const way = Math.atan2(b.y - a.y, b.x - a.x)
+  return [polar(a.x, a.y, a.r + gap, way), polar(b.x, b.y, b.r + gap, way + Math.PI)]
 }
 
 /** Set the table: how large each bumper is, where it stands and where the ball hits it. */
@@ -114,25 +121,30 @@ function setUp(c: Context, f: Field, run: Run): Play {
     list.reduce((v, b) => v + (2 * b.ring + 12 * k + b.wide) * Math.max(2 * b.ring + 12 * k, b.tall), 0)
   const space = (f.right - f.left) * (f.slingTop - f.gateTop)
   const start = sized([1, 0.94, 0.88, 0.82].find((q) => need(sized(q)) < space * 0.56) ?? 0.76)
-  const sequence = run.visits.map((v) => v.team)
   const key = [run.item.id, f.width, f.height, ...run.teams.map((t) => t.id)].join('|')
   // The layout can come from an earlier drawing with other colours, so take the teams of this one.
   const bumpers = c
-    .keep('bumpers ' + key, () => settle(f, start, sequence, run.item.id))
+    .keep('bumpers ' + key, () => settle(f, start, run))
     .map((b, i) => ({ ...b, team: start[i].team }))
-  const order = sequence.map((t) => bumpers.find((b) => b.team === t)!)
+  const at = (t: Team) => bumpers.find((b) => b.team === t)!
+  const order = run.visits.map((v) => at(v.team))
+  const { points, angles } = hits(f, order)
+  const lines = joined(run)
+    ? run.ties.map(({ a, b }) => between(at(a), at(b), 4 * k))
+    : points.slice(1, -2).map((p, i): [Point, Point] => [p, points[i + 2]])
   return {
     c,
     f,
     run,
     bumpers,
     order,
-    ...hits(f, order),
+    points,
+    angles,
+    lines,
     size,
     pitch,
     bulb,
     small,
-    thin: run.visits.length > 20 ? 0.8 : 1,
     placed: new Set(),
   }
 }
@@ -175,7 +187,7 @@ function darkBumpers(p: Play, teams: readonly Team[]) {
   const free = spare(
     f,
     p.bumpers,
-    p.points,
+    [...p.lines, ...doors(f, p.order[0], p.order[p.order.length - 1])],
     names.map((q) => ({ width: Math.max(q.width, 62 * k), height: 60 * k + q.height + 4 })),
   )
   return quiet.map((t, i) => {
@@ -221,35 +233,74 @@ function ringOf(p: Play, { x, y, ring, side, team }: Bumper) {
   ]
 }
 
-function ballLine({ f, points, thin }: Play) {
+const stroke = (d: string, color: string, width: number, attrs = {}) =>
+  path(d, { fill: 'none', stroke: color, 'stroke-width': width, 'stroke-linejoin': 'round', ...attrs })
+
+/** Small sparks run along the way of the ball and show its direction. */
+function sparks(d: string, k: number) {
+  const far = 64 * k
+  return stroke(d, '#FFFFFF', 7 * k, {
+    'stroke-linecap': 'round',
+    'stroke-dasharray': '0.1 ' + n(far),
+    ...alive('run', { time: far / k / 40, by: Math.round(far * 10 + 1) / 10 }),
+  })
+}
+
+/** The path of the ball: one bright line from the launch lane to the space between the flippers. */
+function ballLine({ f, points }: Play) {
   const { k } = f
   const parts = track(f, points)
-  const stroke = (d: string, color: string, width: number, attrs = {}) =>
-    path(d, {
-      fill: 'none',
-      stroke: color,
-      'stroke-width': width * k * thin,
-      'stroke-linejoin': 'round',
-      ...attrs,
-    })
-  const far = (thin < 1 ? 160 : 64) * k
-  // In a long journey, the line gets brighter from the first step to the last one.
-  const dim = (i: number) => (thin < 1 ? 0.34 * (1 - i / parts.length) : 0)
   return [
-    stroke(parts.join(''), cream, 16, { 'stroke-opacity': 0.07 }),
-    parts.map((d, i) => [
-      stroke(d, night, 9.5),
-      stroke(d, mix(cream, wood, dim(i)), 3.8, { 'stroke-linecap': 'round' }),
-    ]),
-    // Small sparks run along the line and show the direction.
-    parts.map((d) =>
-      stroke(d, '#FFFFFF', thin < 1 ? 5.5 : 7, {
-        'stroke-linecap': 'round',
-        'stroke-dasharray': '0.1 ' + n(far),
-        ...alive('run', { time: far / k / 40, by: Math.round(far * 10 + 1) / 10 }),
-      }),
-    ),
+    stroke(parts.join(''), cream, 16 * k, { 'stroke-opacity': 0.07 }),
+    parts.map((d) => [stroke(d, night, 9.5 * k), stroke(d, cream, 3.8 * k, { 'stroke-linecap': 'round' })]),
+    parts.map((d) => sparks(d, k)),
   ]
+}
+
+/** The width of a joined line is in proportion to its changes. */
+const thick = (p: Play, times: number) =>
+  times * Math.min(3.4, 17 / p.run.ties[0].times) * Math.max(p.f.k, 0.6)
+
+/** All changes between two bumpers as one line. The ball comes in and goes out on a thin line. */
+function joinedLines(p: Play) {
+  const { f, order, run, lines } = p
+  const { k } = f
+  const first = order[0],
+    last = order[order.length - 1]
+  const [[gate], [, drain]] = doors(f, first, last)
+  const enter = polar(first.x, first.y, first.r + 4 * k, Math.atan2(gate[1] - first.y, gate[0] - first.x))
+  const leave = polar(last.x, last.y, last.r + 4 * k, Math.atan2(drain[1] - last.y, drain[0] - last.x))
+  const [way] = track(f, [gate, enter])
+  const start = way + 'L' + enter.map(n).join(' ')
+  const end = rounded([leave, drain, [f.cx, f.y + f.height - 16 * k]], 9 * k)
+  const most = run.ties[0].times
+  return [
+    [start, end].map((d) => [stroke(d, night, 9.5 * k), stroke(d, cream, 3 * k), sparks(d, k)]),
+    // The most frequent changes lie on top, so that they stay whole at a crossing.
+    [...run.ties]
+      .map((t, i) => ({ times: t.times, d: 'M' + lines[i].map((q) => q.map(n).join(' ')).join('L') }))
+      .reverse()
+      .map(({ times, d }) => [
+        stroke(d, night, thick(p, times) + 6 * k),
+        stroke(d, mix(cream, wood, 0.5 * (1 - times / most)), thick(p, times)),
+      ]),
+  ]
+}
+
+/** The height of a name that is too long for its bumper: above or below it, where fewer lines pass. */
+function outsideAt(p: Play, { x, y, r }: Bumper, name: string, size: number) {
+  const wide = p.c.text.width(name, size, 700)
+  const gap = r + 9 * p.f.k
+  const [below, above] = [y + gap, y - gap - size].map((top) => {
+    const box = { x: x - wide / 2, y: top, width: wide, height: size }
+    // A thick line hides more, and its number is even wider.
+    const hidden = p.lines.reduce(
+      (v, [a, b], i) => v + inside(a, b, box, 12) * (joined(p.run) ? p.run.ties[i].times : 1),
+      0,
+    )
+    return { base: top + size * 0.85, hidden }
+  })
+  return above.hidden < below.hidden ? above.base : below.base
 }
 
 /** The bumper, with its name and three short lines at each hit. */
@@ -258,17 +309,17 @@ function capOf(p: Play, b: Bumper) {
   const { k } = f
   const { x, y, r, team } = b
   const bright = mix(team.color, '#FFFFFF', 0.12)
-  const name = c.text.place(team.name, {
-    width: r * 1.58,
-    height: r * 1.36,
-    max: clamp(r * 0.32, 10, 26),
-    min: small ? 7.4 : 9.5,
-    weight: 700,
-    lines: 3,
-  })
-  const round = r * 0.71
+  const largest = clamp(r * 0.32, 10, 26)
+  const space = { width: r * 1.45, height: r * 1.3, max: largest, weight: 700 }
+  // Two lines look better than three, also when they are a little smaller.
+  const name =
+    c.text.fit(team.name, { ...space, min: Math.max(9.5, largest * 0.8), lines: 2 }) ??
+    c.text.place(team.name, { ...space, min: small ? 7.4 : 9.5, lines: 3 })
+  const under = small ? 8.6 : 11
+  const called = c.text.cut(team.name, under, 130 * k, 700)
+  const round = r * 0.9
   const shine = [polar(x, y, round, 3.4), polar(x, y, round, 4.5)].map((q) => q.map(n).join(' '))
-  const flash = p.order.flatMap((o, i) => (o === b ? [p.angles[i]] : []))
+  const flash = joined(p.run) ? [] : p.order.flatMap((o, i) => (o === b ? [p.angles[i]] : []))
   const white = { stroke: '#FFFFFF', 'stroke-linecap': 'round' }
   return [
     circle(x, y, r + 8 * k, { fill: bright, 'fill-opacity': 0.16, ...alive('twinkle', { time: 3 }) }),
@@ -286,7 +337,13 @@ function capOf(p: Play, b: Bumper) {
         'stroke-opacity': 0.55,
         'stroke-width': Math.max(1.5, r * 0.045),
       }),
-      c.block(x, y, name, { 'font-weight': 700, fill: c.on(bright) }),
+      name.cut
+        ? c.label(x, outsideAt(p, b, called, under), called, under, {
+            'font-weight': 700,
+            'text-anchor': 'middle',
+            ...halo(wood, 4),
+          })
+        : c.block(x, y, name, { 'font-weight': 700, fill: c.on(bright) }),
     ),
     flash.map((a) =>
       [-1, 0, 1].map((o) => {
@@ -307,7 +364,11 @@ function steps(p: Play, b: Bumper) {
   const number = Math.max(size * 0.8, p.small ? 7.2 : 9.6)
   const rows = rowsOf(p.run, b.team)
   const { at } = arc(b.ring, rows.length, p.pitch)
+  if (b.team.node)
+    c.note(b.team.node, 'Times that the work comes here', String(p.order.filter((o) => o === b).length))
   return rows.map((q, i) => {
+    if (!p.placed.has(q.node))
+      c.note(q.node, q.numbers.length > 1 ? 'Steps' : 'Step', list(q.numbers.map(String), 9))
     const [dx, dy] = at(i)
     const x = b.x + b.side * dx,
       y = b.y + dy
@@ -334,14 +395,36 @@ function steps(p: Play, b: Bumper) {
   })
 }
 
-/** The changes of hands: one number on each line between two bumpers. */
+/** The changes of hands: the place of each one in the path, or how many there are on a joined line. */
 function changes(p: Play) {
-  const { c, points, run } = p
-  const r = Math.max(p.small ? 6.6 : 8.6, (p.thin < 1 ? 9 : 12) * p.f.k + 1)
-  return tokens(points, p.bumpers, r).map((at, i) => {
-    const a = points[i + 1],
-      b = points[i + 2]
-    return token(c, at, r, Math.atan2(b[1] - a[1], b[0] - a[0]), String(i + 1), run.back[i])
+  const { c, lines, run } = p
+  if (!joined(run)) {
+    const r = Math.max(p.small ? 6.6 : 8.6, 12 * p.f.k + 1)
+    return tokens(lines, lines.length, p.bumpers, r).map((at, i) => {
+      const [a, b] = lines[i]
+      return token(c, at, r, Math.atan2(b[1] - a[1], b[0] - a[0]), String(i + 1), run.back[i])
+    })
+  }
+  const many = run.ties.filter((t) => t.times > 1)
+  const size = Math.max(p.small ? 9 : 12, 17 * p.f.k)
+  const high = size * 1.42
+  return tokens(lines, many.length, p.bumpers, high * 0.7).map(([x, y], i) => {
+    const text = many[i].times + '×'
+    const wide = c.text.width(text, size, 700) + size * 0.75
+    return [
+      rect(x - wide / 2, y - high / 2, wide, high, {
+        rx: high / 2,
+        fill: amber,
+        stroke: night,
+        'stroke-width': 3 * p.f.k,
+        'paint-order': 'stroke',
+      }),
+      c.label(x, y + size * 0.35, text, size, {
+        'text-anchor': 'middle',
+        'font-weight': 700,
+        fill: '#241000',
+      }),
+    ]
   })
 }
 
@@ -354,7 +437,7 @@ export function playfield(c: Context, f: Field, run: Run, teams: readonly Team[]
     below,
     darkBumpers(p, teams),
     p.bumpers.map((b) => ringOf(p, b)),
-    ballLine(p),
+    joined(run) ? joinedLines(p) : ballLine(p),
     p.bumpers.map((b) => capOf(p, b)),
     above,
     p.bumpers.map((b) => steps(p, b)),

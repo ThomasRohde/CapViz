@@ -9,10 +9,6 @@ export interface Loop {
   ring: Node[]
   /** The links to cut, the best one first. Without them, no loop is left in this group. */
   cuts: Link[]
-  /** How many capabilities still wait for each other after the first cut. */
-  left: number
-  /** Other links that open the loop as much as the first cut. */
-  same: Link[]
 }
 
 export interface Waits {
@@ -81,7 +77,7 @@ function best(nodes: readonly Node[], links: readonly Link[]) {
   const left = Math.min(...tries.map((t) => t.left))
   const good = tries.filter((t) => t.left === left)
   const weight = Math.min(...good.map((t) => t.link.weight))
-  return { left, links: good.filter((t) => t.link.weight === weight).map((t) => t.link) }
+  return good.filter((t) => t.link.weight === weight).map((t) => t.link)
 }
 
 /** The longest way from `a` to `b` without a repeat. The search stops after a number of steps. */
@@ -154,7 +150,7 @@ function open(nodes: Node[], all: readonly Link[], most: number): Loop {
   const links = all.filter((l) => inside.has(l.from) && inside.has(l.to))
   const out = group(nodes, links)
   const first = best(nodes, links)
-  const rings = first.links
+  const rings = first
     .map((link) => ({ link, ring: way(out, link.to, link.from, most) }))
     .sort((a, b) => b.ring.length - a.ring.length)
   const { link, ring } = rings[0]
@@ -166,7 +162,7 @@ function open(nodes: Node[], all: readonly Link[], most: number): Loop {
     rest = []
   }
   while (stuck(nodes, rest)) {
-    const next = best(nodes, rest).links
+    const next = best(nodes, rest)
     // A cut that the picture can show comes first.
     const near = next.find((l) => {
       const i = ring.indexOf(l.from)
@@ -176,7 +172,7 @@ function open(nodes: Node[], all: readonly Link[], most: number): Loop {
     cuts.push(cut)
     rest = rest.filter((l) => l !== cut)
   }
-  return { nodes, links, ring, cuts, left: first.left, same: first.links.filter((l) => l !== link) }
+  return { nodes, links, ring, cuts }
 }
 
 /** All nodes that a start reaches. */
@@ -206,6 +202,50 @@ function chain(nodes: readonly Node[], links: readonly Link[]): Node[] {
     return mine
   }
   return nodes.reduce<Node[]>((a, x) => (visit(x).length > a.length ? visit(x) : a), [])
+}
+
+/** The capabilities that wait when only these links are left. */
+export interface Waiting {
+  /** In a loop. */
+  inside: ReadonlySet<Node>
+  /** Not in a loop, but behind one. */
+  behind: ReadonlySet<Node>
+}
+export function waiting(leaves: readonly Node[], links: readonly Link[]): Waiting {
+  const inside = new Set(strong(leaves, links).flat())
+  const after = reach(group(leaves, links), inside)
+  return { inside, behind: new Set(leaves.filter((l) => !inside.has(l) && after.has(l))) }
+}
+export const sizeOf = (w: Waiting) => w.inside.size + w.behind.size
+
+export interface Step extends Waiting {
+  /** The link that goes in this step. The first step has none. */
+  cut?: Link
+}
+/**
+ * The cuts one after the other. Each step takes the cut that lets the most capabilities start, because
+ * the largest loop is often behind another one. A long list keeps its order, or this is too slow.
+ */
+export function stepsOf(leaves: readonly Node[], links: readonly Link[], loops: readonly Loop[]): Step[] {
+  const rest = loops.flatMap((l) => l.cuts)
+  const quick = rest.length > 24
+  const steps: Step[] = [waiting(leaves, links)]
+  let left = links
+  while (rest.length) {
+    let found: Step | undefined
+    for (const cut of quick ? rest.slice(0, 1) : rest) {
+      const next = waiting(
+        leaves,
+        left.filter((l) => l !== cut),
+      )
+      if (!found || sizeOf(next) < sizeOf(found)) found = { ...next, cut }
+    }
+    const { cut } = found!
+    left = left.filter((l) => l !== cut)
+    rest.splice(rest.indexOf(cut!), 1)
+    steps.push(found!)
+  }
+  return steps
 }
 
 /** Where the capabilities wait for each other, who waits behind them, and what runs without a loop. */

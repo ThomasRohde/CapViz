@@ -1,14 +1,15 @@
 import { toMonths } from '../model/atlas.js'
 import type { Item, Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
-import { outlines } from '../scene/contour.js'
 import { circle, g, h, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { centroid, clamp, dense, draw, flow, overlap, range, superellipse } from '../scene/geometry.js'
 import type { Box, Point, Polygon } from '../scene/geometry.js'
+import type { Fitted } from '../scene/text.js'
 import { divide } from '../scene/voronoi.js'
 import { day, evening, front, sign, sunny, words } from './forecast-art.js'
 import type { Sky, Weather } from './forecast-art.js'
+import { makeField } from './forecast-field.js'
 import { halo } from './parts.js'
 import { count, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
@@ -35,6 +36,8 @@ interface Period {
   short: string
   title: string
   words: string
+  /** The same with its small word: "in June", "from 09:00 to 12:00". */
+  when: string
   /** The first and the last moment in a sentence. */
   begin: string
   end: string
@@ -86,6 +89,7 @@ function calendarOf(data: Data): Calendar {
           short: total === 4 ? 'Q' + (k + 1) : month.slice(0, 3),
           title: (total === 4 ? 'Quarter ' + (k + 1) : month) + y,
           words: total === 4 ? 'quarter ' + (k + 1) : month,
+          when: 'in ' + (total === 4 ? 'quarter ' + (k + 1) : month),
           begin: total === 4 ? 'quarter ' + (k + 1) : month,
           end: total === 4 ? 'quarter ' + (k + 1) : month,
           time: first === undefined ? undefined : [at * long, (at + 1) * long],
@@ -104,6 +108,7 @@ function calendarOf(data: Data): Calendar {
         short: clock ? label + ':00' : label,
         title: name,
         words: name,
+        when: (clock ? 'from ' : 'in ') + name,
         begin: clock ? label + ':00' : name,
         end: clock ? (labels[i + 1] ?? '24') + ':00' : name,
         time: first === undefined ? undefined : [first, first + 1],
@@ -137,6 +142,10 @@ interface Station {
   group: Node
   /** One value for each period. Undefined when the group has no load. */
   air?: Air[]
+}
+/** A group that has a load, so that it has a place on the map. */
+interface Known extends Station {
+  air: Air[]
 }
 
 /** The pressure at which the load is at its limit, and nothing else makes the weather worse. */
@@ -220,8 +229,8 @@ interface Land {
 }
 
 /** A country for each domain, and a place in it for each group. A flow makes the coast natural. */
-function makeLand(c: Context, high: number): Land {
-  const { domains, groups } = c.atlas
+function makeLand(c: Context, groups: readonly Node[], high: number): Land {
+  const domains = c.atlas.domains.filter((d) => groups.some((x) => x.domain === d))
   const cx = c.width / 2,
     cy = high / 2 + 6
   const rx = c.width / 2 - Math.min(46, c.width * 0.045),
@@ -267,111 +276,13 @@ function makeLand(c: Context, high: number): Land {
   }
 }
 
-/** Values at the stations become a smooth field that has the exact value at each station. */
-function makeField(places: readonly Point[], space: number, box: Box, grid: number) {
-  const size = 2 * (space * 0.66) ** 2
-  const near = (a: Point, b: Point) => Math.exp(-((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) / size)
-  const nx = Math.ceil(box.width / grid) + 1,
-    ny = Math.ceil(box.height / grid) + 1
-  return (values: readonly number[], base: number) => {
-    const w = solve(
-      places.map((a, i) => places.map((b, j) => near(a, b) + (i === j ? 1e-3 : 0))),
-      values.map((v) => v - base),
-    )
-    const at = (x: number, y: number) => places.reduce((a, p, i) => a + w[i] * near(p, [x, y]), base)
-    const field = new Float64Array(nx * ny)
-    for (let j = 0; j < ny; j++)
-      for (let i = 0; i < nx; i++) field[j * nx + i] = at(box.x + i * grid, box.y + j * grid)
-    const back = (p: Point): Point => [box.x + p[0] * grid, box.y + p[1] * grid]
-    return {
-      at,
-      /** The outlines of the area below a level. */
-      below: (level: number): Polygon[] =>
-        outlines(
-          field.map((v) => -v),
-          nx,
-          ny,
-          -level,
-        ).map((r) => r.map(back)),
-    }
-  }
-}
-type Field = ReturnType<ReturnType<typeof makeField>>
-
-/** Gauss elimination for a small set of equations. */
-function solve(m: number[][], v: number[]): number[] {
-  const a = m.map((row, i) => [...row, v[i]])
-  const size = v.length
-  for (let i = 0; i < size; i++) {
-    let top = i
-    for (let r = i + 1; r < size; r++) if (Math.abs(a[r][i]) > Math.abs(a[top][i])) top = r
-    ;[a[i], a[top]] = [a[top], a[i]]
-    for (let r = i + 1; r < size; r++) {
-      const k = a[r][i] / (a[i][i] || 1e-12)
-      if (k) for (let q = i; q <= size; q++) a[r][q] -= k * a[i][q]
-    }
-  }
-  const x = v.map(() => 0)
-  for (let i = size - 1; i >= 0; i--) {
-    let s = a[i][size]
-    for (let q = i + 1; q < size; q++) s -= a[i][q] * x[q]
-    x[i] = s / (a[i][i] || 1e-12)
-  }
-  return x
-}
-
-/**
- * Parts of a border where the pressure changes fast. The part is on the side of the bad weather for a
- * front that comes, and on the side of the good weather for a front that goes.
- */
-function frontLines(
-  rings: readonly Polygon[],
-  now: Field,
-  sideOfLow: boolean,
-  { long, most, map, names }: { long: number; most: number; map: Box; names: readonly Box[] },
-) {
-  const inside = ([x, y]: Point) =>
-    x > map.x && x < map.x + map.width && y > map.y && y < map.y + map.height
-  const onName = ([x, y]: Point) => names.some((b) => overlap({ x, y, width: 0, height: 0 }, b, 4))
-  const length = (line: readonly Point[]) =>
-    line.reduce((a, p, i) => (i ? a + Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]) : 0), 0)
-  return rings
-    .map((ring) => ({ ring, size: length(ring) }))
-    .filter((r) => r.size > long * 0.9)
-    .sort((a, b) => b.size - a.size)
-    .slice(0, most)
-    .map(({ ring, size }) => {
-      const count = ring.length
-      const part = Math.max(4, Math.round((count * Math.min(size * 0.52, long * 1.7)) / size))
-      // A point outside the map is bad for a front, and a point on a name is not good.
-      const cost = ring.map((p) =>
-        inside(p) ? now.at(p[0], p[1]) * (sideOfLow ? 1 : -1) + (onName(p) ? 60 : 0) : 5000,
-      )
-      const total = (i: number) => range(part).reduce((a, k) => a + cost[(i + k) % count], 0)
-      const best = range(count).reduce((a, i) => (total(i) < total(a) ? i : a), 0)
-      return smooth(range(part).map((k) => ring[(best + k) % count])).filter(inside)
-    })
-    .filter((l) => length(l) > long * 0.7)
-}
-const smooth = (p: Point[]) => {
-  let q = p
-  for (let t = 0; t < 3; t++)
-    q = q.map(
-      (a, i): Point =>
-        i === 0 || i === q.length - 1
-          ? a
-          : [(q[i - 1][0] + a[0] * 2 + q[i + 1][0]) / 4, (q[i - 1][1] + a[1] * 2 + q[i + 1][1]) / 4],
-    )
-  return q
-}
-
 export const forecast = defineView({
   id: 'forecast',
   title: 'Forecast',
   question: 'Where does trouble come in the next months?',
   family: 'change',
   guide:
-    'Each place on the map is a group. Its pressure falls with a high load, with each programme that changes it, and with a low maturity. Inside the thick line there is a storm. Blue triangles show where it gets worse next.',
+    'Each place is a group. Its pressure falls with a high load, with many programmes, and with a low maturity. A thick line goes round each storm. Blue triangles point at a group that gets much worse next.',
   aspect: 1.55,
   ground: (t) => (t.dark ? evening : day).sea,
   channels: [
@@ -407,7 +318,7 @@ export const forecast = defineView({
     const label = {
       month: 'Month of the forecast',
       quarter: 'Quarter of the forecast',
-      time: 'Part of the time',
+      time: 'Time of the forecast',
     }
     return [
       {
@@ -418,6 +329,7 @@ export const forecast = defineView({
         max: calendar.periods.length,
         step: 1,
         default: worst + 1,
+        labels: calendar.periods.map((p) => p.title),
       },
     ]
   },
@@ -428,15 +340,25 @@ export const forecast = defineView({
     const now = clamp(Math.round(c.range('month')), 1, periods.length) - 1
     const foot = clamp(c.height * 0.115, 52, 100)
     const high = Math.round(c.height - foot - 14)
-    const land = c.keep('land' + high, () => makeLand(c, high))
-    const known = stations.filter((s) => s.air)
+    const known = stations.filter((s): s is Known => !!s.air)
+    const land = c.keep('land' + high, () =>
+      makeLand(
+        c,
+        known.map((s) => s.group),
+        high,
+      ),
+    )
 
     drawLand(c, sky, land)
-    const busy: Box[] = [titleBox(c, periods[now])]
-    const signs = drawStations(c, sky, land, stations, now, busy)
+    const spots = spotsOf(c, land, known, now)
+    const title = drawTitle(c, sky, stations, periods[now], now)
+    const busy: Box[] = [title.box, ...spots.map((s) => s.box)]
     const countries = drawCountries(c, sky, land, busy)
-    const air = drawAir(c, sky, land, known, now, high, busy)
-    c.add(air, countries, signs, drawTitle(c, sky, stations, periods[now], now))
+    const fronts = drawFronts(c, sky, land, spots, now, high, busy)
+    const { air, numbers } = drawAir(c, sky, land, spots, now, high, busy)
+    const signs = spots.map((s, i) => drawSpot(c, sky, s, i))
+    c.add(air, fronts, numbers, countries, signs, title.marks)
+    for (const s of spots) notes(c, s, calendar)
     drawStrip(c, sky, known, calendar, now, foot)
     legend(c, sky, calendar)
     tell(c, known, calendar, worst, now)
@@ -544,28 +466,99 @@ const holds = (p: Polygon, [x, y]: Point) => {
   return odd
 }
 
-/** The dark tone, the lines of equal pressure, the letters and the fronts. */
+/** A group that CapViz adds to a domain stands for that domain. */
+const placeOf = (group: Node) => (group.implicit ? group.domain : group)
+
+/** All that stands at the place of one group. `box` holds it in each period, so that nothing jumps. */
+interface Spot {
+  station: Station
+  air: Air
+  /** The middle of the sign, and its width. */
+  x: number
+  y: number
+  w: number
+  name?: Fitted
+  under: number
+  cause?: string
+  letter: '' | 'L' | 'H'
+  /** The size of the letter and its place. */
+  big: number
+  lx: number
+  ly: number
+  box: Box
+}
+
+function spotsOf(c: Context, land: Land, known: readonly Known[], now: number): Spot[] {
+  const { space } = land
+  const w = clamp(space * 0.34, 20, 84)
+  const size = clamp(space * 0.074, 9.5, 16)
+  const big = clamp(space * 0.24, 20, 50)
+  const value = (s: Known) => s.air[now].pressure
+  return known.map((station) => {
+    const [x, y0] = land.at.get(station.group)!
+    const air = station.air[now]
+    const near = known.filter((o) => {
+      const [a, b] = [land.at.get(o.group)!, land.at.get(station.group)!]
+      return o !== station && Math.hypot(a[0] - b[0], a[1] - b[1]) < space * 1.55
+    })
+    const lowest = air.pressure < borders[1] && near.every((o) => value(o) >= value(station))
+    const highest = air.pressure >= borders[0] && near.every((o) => value(o) <= value(station))
+    const y = y0 - size * 0.9
+    const name =
+      space > 92 || lowest || air.weather === 3
+        ? c.text.place(station.group.short, {
+            width: Math.max(space * 0.78, 58),
+            height: size * 2.3,
+            max: size,
+            min: 9,
+            weight: 700,
+            lines: 2,
+          })
+        : undefined
+    const causes = space > 128 ? station.air.map((a) => (a.weather > 1 ? causeOf(c, a) : '')) : []
+    const lx = x - w * 0.62 - big * 0.36
+    const wide = Math.max(name ? name.width + 24 : 0, ...causes.map((t) => c.text.width(t, 11, 500)))
+    const left = Math.min(lx - big * 0.34, x - wide / 2) - 3,
+      right = Math.max(x + w * 0.56, x + wide / 2) + 3
+    const top = y - w * 0.56
+    const under = y + w * 0.55 + (name?.size ?? 0) * 0.9
+    const low = name
+      ? under + (name.lines.length - 1) * name.leading + (causes.some(Boolean) ? 17 : 5)
+      : y + w * 0.6
+    return {
+      station,
+      air,
+      x,
+      y,
+      w,
+      name,
+      under,
+      cause: causes[now] || undefined,
+      letter: lowest ? 'L' : highest ? 'H' : '',
+      big,
+      lx,
+      ly: y + big * 0.3,
+      box: { x: left, y: top, width: right - left, height: low - top },
+    }
+  })
+}
+
+/** The dark tone, the lines of equal pressure, and the fronts. */
 function drawAir(
   c: Context,
   sky: Sky,
   land: Land,
-  known: readonly Station[],
+  spots: readonly Spot[],
   now: number,
   high: number,
   busy: Box[],
-): Mark[] {
-  if (!known.length) return []
-  const grid = clamp(land.space / 15, 6, 14)
-  const box = { x: -96, y: -40, width: c.width + 192, height: high + 90 }
-  const make = makeField(
-    known.map((s) => land.at.get(s.group)!),
-    land.space,
-    box,
-    grid,
-  )
-  const pressure = make(
-    known.map((s) => s.air![now].pressure),
+) {
+  const { space } = land
+  const pressure = makeField(
+    spots.map((s) => ({ ...s.box, value: s.air.pressure })),
     atSea,
+    { x: -96, y: -40, width: c.width + 192, height: high + 90 },
+    space,
   )
   // The air fades at the upper and the lower edge, so that the sea has no border.
   const fade = c.uid + '-fade'
@@ -573,7 +566,7 @@ function drawAir(
     h(
       'linearGradient',
       { id: fade, x1: 0, y1: 0, x2: 0, y2: 1 },
-      [0, 0.07, 0.94, 1].map((offset, i) =>
+      [0, 0.05, 0.965, 1].map((offset, i) =>
         h('stop', { offset, 'stop-color': i % 3 ? '#FFFFFF' : '#000000' }),
       ),
     ),
@@ -583,12 +576,10 @@ function drawAir(
       rect(-90, 0, c.width + 180, high, { fill: 'url(#' + fade + ')' }),
     ),
   )
-  const names = [...busy]
-  // From high to low, so that each darker tone lies inside the line before it.
-  const levels = range(26).map((i) => 1070 - i * 5)
   const lines: Mark[] = [],
     numbers: Mark[] = []
-  for (const level of levels) {
+  // From high to low, so that each darker tone lies inside the line before it.
+  for (const level of range(26).map((i) => 1070 - i * 5)) {
     const rings = pressure.below(level).filter((r) => r.length > 6)
     if (!rings.length) continue
     const strong = level === limitAt
@@ -629,122 +620,86 @@ function drawAir(
         )
       }
   }
-  // Fronts: where the pressure changes fast towards the next period.
-  const fronts: Mark[] = []
-  if (known[0].air![now + 1]) {
-    const change = known.map((s) => s.air![now + 1].pressure - s.air![now].pressure)
-    const how = {
-      long: land.space * 0.95,
-      most: 3,
-      map: { x: 14, y: 18, width: c.width - 28, height: high - 34 },
-      names,
-    }
-    const size = clamp(land.space * 0.055, 5, 10)
-    // A front stands round a group that changes fast, at a distance from its name.
-    const round = (values: readonly number[]) =>
-      make(values, 0)
-        .below(-7)
-        .filter((ring) => known.some((x, i) => values[i] <= -fast && holds(ring, land.at.get(x.group)!)))
-    const worse = round(change),
-      better = round(change.map((v) => -v))
-    for (const l of frontLines(worse, pressure, true, how)) fronts.push(front(l, 'worse', sky.worse, size))
-    for (const l of frontLines(better, pressure, false, how))
-      fronts.push(front(l, 'better', sky.better, size))
-  }
-  return [g({ mask: 'url(#' + fade + 'd)' }, lines), g({}, fronts), ...numbers]
+  return { air: g({ mask: 'url(#' + fade + 'd)' }, lines), numbers }
 }
 
-/** A group that CapViz adds to a domain stands for that domain. */
-const placeOf = (group: Node) => (group.implicit ? group.domain : group)
-
-function drawStations(
+/** A front stands before each group whose pressure falls fast. Its triangles point at the group. */
+function drawFronts(
   c: Context,
   sky: Sky,
   land: Land,
-  stations: readonly Station[],
+  spots: readonly Spot[],
   now: number,
+  high: number,
   busy: Box[],
-): Mark[] {
-  const { space } = land
-  const w = clamp(space * 0.34, 20, 84)
-  const size = clamp(space * 0.074, 9.5, 16)
-  const every = space > 92
-  const known = stations.filter((s) => s.air)
-  const near = (s: Station) =>
-    known.filter((o) => {
-      const a = land.at.get(s.group)!,
-        b = land.at.get(o.group)!
-      return o !== s && Math.hypot(a[0] - b[0], a[1] - b[1]) < space * 1.55
+) {
+  const size = clamp(land.space * 0.055, 5, 10)
+  const boxes = [...busy]
+  return spots
+    .flatMap((spot) => {
+      const next = spot.station.air![now + 1]
+      const change = next ? next.pressure - spot.air.pressure : 0
+      return change <= -fast ? { spot, change } : []
     })
-  const value = (s: Station) => s.air![now].pressure
-  return stations.map((s, i) => {
-    const [x, y0] = land.at.get(s.group)!
-    const { group, air } = s
-    const y = y0 - size * 0.9 - (air ? 0 : w * 0.5)
-    const today = air?.[now]
-    const lowest = !!today && today.pressure < borders[1] && near(s).every((o) => value(o) >= value(s))
-    const highest = !!today && today.pressure >= borders[0] && near(s).every((o) => value(o) <= value(s))
-    const named = every || lowest || today?.weather === 3
-    const name = c.text.place(group.short, {
-      width: Math.max(space * 0.78, 58),
-      height: size * 2.3,
-      max: size,
-      min: 9,
-      weight: 700,
-      lines: 2,
+    .sort((a, b) => a.change - b.change)
+    .map(({ spot }) => {
+      const { box } = spot
+      const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2]
+      const [a, b] = [box.width / 2 + size * 2.4, box.height / 2 + size * 2.4]
+      const arc = (middle: number) =>
+        range(25).map((i): Point => {
+          const t = i / 12 - 1
+          const angle = middle + t * 1.4
+          // The ends go away from the group, as those of a real front do.
+          const out = 1 + 0.16 * t ** 4
+          return [cx + a * out * Math.cos(angle), cy + b * out * Math.sin(angle)]
+        })
+      const cost = (points: readonly Point[]) =>
+        points.reduce(
+          (sum, [x, y]) =>
+            sum +
+            (x < 8 || x > c.width - 8 || y < 8 || y > high - 8 ? 3 : 0) +
+            (boxes.some((o) => overlap({ x, y, width: 0, height: 0 }, o, size)) ? 2 : 0),
+          0,
+        )
+      const best = range(12)
+        .map((i) => arc(Math.PI + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 6))
+        .reduce((p, q) => (cost(q) < cost(p) - 0.5 ? q : p))
+      for (const [x, y] of best) boxes.push({ x: x - size, y: y - size, width: 2 * size, height: 2 * size })
+      return front(best, sky.worse, size)
     })
-    const cause = today && today.weather > 1 && space > 128 ? causeOf(c, today) : undefined
-    const under = y + w * 0.5 + name.size * 0.9
-    const wide = Math.max(w, named ? name.width : 0, cause ? c.text.width(cause, 11, 500) : 0)
-    const tall = w * 1.02 + (named ? name.height + 4 : 0) + (cause ? 14 : 0)
-    const box = { x: x - wide / 2, y: y - w * 0.52, width: wide, height: tall }
-    const letter = lowest ? 'L' : highest ? 'H' : ''
-    const big = clamp(space * 0.24, 20, 50)
-    const lx = x - w * 0.62 - big * 0.36,
-      ly = y + big * 0.3
-    // Keep room for a letter and a cause in all periods, so that the other names do not jump.
-    busy.push(
-      {
-        x: Math.min(box.x, x - space * 0.4),
-        y: box.y,
-        width: Math.max(wide, space * 0.8),
-        height: tall + (space > 128 && !cause ? 14 : 0),
-      },
-      { x: lx - big * 0.36, y: ly - big * 0.75, width: big * 0.72, height: big * 1.1 },
-    )
-    const text = { 'text-anchor': 'middle', fill: sky.ink, ...halo(sky.halo, 3.4) }
-    return c.cap(
-      placeOf(group),
-      box,
-      { 'data-group': 1 },
-      today && sign(sky, today.weather, x, y, w, i % 7),
-      letter &&
-        c.label(lx, ly, letter, big, {
-          'text-anchor': 'middle',
-          'font-weight': 700,
-          fill: lowest ? sky.low : sky.high,
-          ...halo(sky.halo, 5),
-        }),
-      circle(x - (named ? name.width / 2 + 8 : 0), named ? under - name.size * 0.34 : y + w * 0.55, 4, {
-        fill: c.color(group),
-        stroke: sky.halo,
-        'stroke-width': 1.4,
-        'data-mark': 1,
+}
+
+function drawSpot(c: Context, sky: Sky, s: Spot, i: number): Mark {
+  const { group } = s.station
+  const { x, name, under } = s
+  const text = { 'text-anchor': 'middle', fill: sky.ink, ...halo(sky.halo, 3.4) }
+  return c.cap(
+    placeOf(group),
+    s.box,
+    { 'data-group': 1 },
+    sign(sky, s.air.weather, x, s.y, s.w, i % 7),
+    s.letter &&
+      c.label(s.lx, s.ly, s.letter, s.big, {
+        'text-anchor': 'middle',
+        'font-weight': 700,
+        fill: s.letter === 'L' ? sky.low : sky.high,
+        ...halo(sky.halo, 5),
       }),
-      named && c.lines(x, under, name.lines, name.size, name.leading, { ...text, 'font-weight': 700 }),
-      !today &&
-        c.label(x, under + (name.lines.length - 1) * name.leading + 13, 'No load', Math.min(11, size), {
-          ...text,
-          fill: sky.quiet,
-          'font-weight': 500,
-        }),
-      cause &&
-        c.label(x, under + (name.lines.length - 1) * name.leading + 13, cause, 11, {
-          ...text,
-          'font-weight': 500,
-        }),
-    )
-  })
+    circle(x - (name ? name.width / 2 + 8 : 0), name ? under - name.size * 0.34 : s.y + s.w * 0.55, 4, {
+      fill: c.color(group),
+      stroke: sky.halo,
+      'stroke-width': 1.4,
+      'data-mark': 1,
+    }),
+    name && c.lines(x, under, name.lines, name.size, name.leading, { ...text, 'font-weight': 700 }),
+    name &&
+      s.cause &&
+      c.label(x, under + (name.lines.length - 1) * name.leading + 13, s.cause, 11, {
+        ...text,
+        'font-weight': 500,
+      }),
+  )
 }
 
 /** Why the weather is bad, in a few words. */
@@ -755,35 +710,62 @@ function causeOf(c: Context, { mean, load, programmes, weak }: Air) {
   return parts.join(', ')
 }
 
-const titleSize = (c: Context) => clamp(c.width * 0.021, 17, 32)
-const titleBox = (c: Context, period: Period): Box => ({
-  x: 0,
-  y: 0,
-  width: c.text.width(period.title, titleSize(c), 700),
-  height: titleSize(c) + 22,
-})
-function drawTitle(
-  c: Context,
-  sky: Sky,
-  stations: readonly Station[],
-  period: Period,
-  now: number,
-): Mark[] {
-  const size = titleSize(c)
+/** The facts of one group in this period, for the tooltip. */
+function notes(c: Context, { station, air }: Spot, { kind }: Calendar) {
+  const node = placeOf(station.group)
+  c.note(node, 'Weather', words[air.weather])
+  c.note(node, 'Pressure', String(Math.floor(air.pressure)))
+  c.note(
+    node,
+    kind === 'time' ? 'Load now' : 'Load this ' + kind,
+    c.measure('load').text(Math.round(air.mean)),
+  )
+  if (c.has('programmes') && station.air?.some((a) => a.programmes.length))
+    c.note(
+      node,
+      kind === 'time' ? 'Programmes now' : 'Programmes this ' + kind,
+      String(air.programmes.length),
+    )
+}
+
+/** The period, the number of storms, and the groups that have no place on the map. */
+function drawTitle(c: Context, sky: Sky, stations: readonly Station[], period: Period, now: number) {
+  const size = clamp(c.width * 0.021, 17, 32)
   const storms = stormsIn(stations, now).length
-  return [
-    c.label(0, size * 0.9, period.title, size, {
-      'font-weight': 700,
-      'letter-spacing': '-0.01em',
-      fill: sky.ink,
-      ...halo(sky.sea, 6),
-    }),
-    c.label(0, size * 0.9 + 19, storms ? count(storms, 'storm') : 'No storm', 14.5, {
-      'font-weight': 600,
-      fill: storms ? sky.low : sky.quiet,
-      ...halo(sky.sea, 5),
-    }),
-  ]
+  const absent = stations.filter((s) => !s.air).length
+  const rows = absent
+    ? c.text.wrap(
+        count(absent, 'group has', 'groups have') +
+          ' no load, so ' +
+          (absent === 1 ? 'it is' : 'they are') +
+          ' not on the map',
+        12,
+        Math.max(150, c.width * 0.13),
+        500,
+      )
+    : []
+  const width = Math.max(
+    c.text.width(period.title, size, 700),
+    ...rows.map((r) => c.text.width(r, 12, 500)),
+  )
+  return {
+    box: { x: 0, y: 0, width, height: size + 22 + rows.length * 15 },
+    marks: [
+      c.label(0, size * 0.9, period.title, size, {
+        'font-weight': 700,
+        'letter-spacing': '-0.01em',
+        fill: sky.ink,
+        ...halo(sky.sea, 6),
+      }),
+      c.label(0, size * 0.9 + 19, storms ? count(storms, 'storm') : 'No storm', 14.5, {
+        'font-weight': 600,
+        fill: storms ? sky.low : sky.quiet,
+        ...halo(sky.sea, 5),
+      }),
+      rows.length > 0 &&
+        c.lines(0, size * 0.9 + 36, rows, 12, 15, { fill: sky.quiet, ...halo(sky.sea, 5) }),
+    ],
+  }
 }
 
 /** The strip with all periods. Each dot is one group, and a click shows that period on the map. */
@@ -810,7 +792,7 @@ function drawStrip(
       const inside = wide - 2 * pad
       const room = foot - small * 2 - 14
       // The largest dot at which all groups fit.
-      let dot = 15
+      let dot = 20
       while (dot > 2.5 && Math.ceil(kinds.length / Math.floor(inside / dot)) * dot > room) dot -= 0.25
       const most = Math.max(1, Math.floor(inside / dot))
       const cols = Math.ceil(kinds.length / Math.max(1, Math.ceil(kinds.length / most)))
@@ -852,28 +834,22 @@ function legend(c: Context, sky: Sky, calendar: Calendar) {
       height: 24,
       marks: [sign(sky, k, 13, 12.5, 24, 0, true)],
     })
-  const next = calendar.kind === 'time' ? 'next' : 'next ' + calendar.kind
-  for (const [kind, label] of [
-    ['worse', 'Worse '],
-    ['better', 'Better '],
-  ] as const)
-    c.legends.push({
-      type: 'art',
-      label: label + next,
-      width: 44,
-      height: 24,
-      marks: [
-        front(
-          [
-            [40, 17],
-            [0, 17],
-          ],
-          kind,
-          sky[kind],
-          6,
-        ),
-      ],
-    })
+  c.legends.push({
+    type: 'art',
+    label: calendar.kind === 'time' ? 'Gets much worse next' : 'Gets much worse next ' + calendar.kind,
+    width: 44,
+    height: 24,
+    marks: [
+      front(
+        [
+          [40, 17],
+          [0, 17],
+        ],
+        sky.worse,
+        6,
+      ),
+    ],
+  })
   c.legends.push({ type: 'items', label: rule(c), items: [] })
 }
 
@@ -921,8 +897,11 @@ function tell(
         (same.length > 1 && same.length < 4 ? ' in each.' : '.'),
       groups(storms),
     )
-  } else c.find('No group has a storm. The lowest pressure comes in ' + periods[worst].words + '.')
+  } else c.find('No group has a storm. The lowest pressure comes ' + periods[worst].when + '.')
   const here = stormsIn(known, now)
+  const all = known.flatMap((s) =>
+    s.air!.flatMap((air, period) => (air.weather === 3 ? [{ s, air, period }] : [])),
+  )
   if (now !== worst)
     c.find(
       here.length
@@ -930,19 +909,23 @@ function tell(
         : periods[now].title + ' has no storm.',
       groups(here),
     )
-  else if (here.length > 1) {
-    const deep = here.reduce((a, b) => (b.air![now].pressure < a.air![now].pressure ? b : a))
-    const { load, programmes } = deep.air![now]
+  else if (all.length > 1) {
+    const { s, air, period } = all.reduce((a, b) => (b.air.pressure < a.air.pressure ? b : a))
     c.find(
-      periods[now].title +
-        ': the lowest pressure is in ' +
-        deep.group.short +
-        ', with a load of ' +
-        Math.round(load) +
-        '% of the limit' +
-        (programmes.length ? ' and ' + count(programmes.length, 'programme') : '') +
-        '.',
-      [placeOf(deep.group)],
+      'The strongest storm comes ' +
+        periods[period].when +
+        ', in ' +
+        s.group.short +
+        ': the load is ' +
+        Math.round(air.load) +
+        '% of the ' +
+        (c.measure('load').measure.limit === undefined ? 'highest load' : 'limit') +
+        (air.programmes.length
+          ? ', and ' +
+            count(air.programmes.length, 'programme changes', 'programmes change') +
+            ' this group.'
+          : '.'),
+      groups([s]),
     )
   }
   const spell = known
@@ -950,31 +933,31 @@ function tell(
     .sort((a, b) => b.size - a.size)[0]
   const unit = kind === 'time' ? 'period' : kind
   if (spell?.size === periods.length)
-    c.find(spell.s.group.short + ' has bad weather in all ' + count(spell.size, unit) + '.', [
-      spell.s.group,
-    ])
+    c.find(
+      spell.s.group.short + ' has rain or a storm in all ' + count(spell.size, unit) + '.',
+      groups([spell.s]),
+    )
   else if (spell?.size > 1)
     c.find(
       spell.s.group.short +
         ' has the longest bad weather: ' +
         count(spell.size, unit) +
-        ', from ' +
+        ' with rain or a storm, from ' +
         periods[spell.from].begin +
         ' to ' +
         periods[spell.from + spell.size - 1].end +
         '.',
-      [placeOf(spell.s.group)],
+      groups([spell.s]),
     )
   // A storm that the load alone does not make is a storm that we make ourselves.
-  const all = known.flatMap((s) => s.air!.filter((a) => a.weather === 3).map((a) => ({ s, a })))
-  const own = all.filter(({ a }) => a.load < 100 && a.programmes.length)
-  if (own.length)
+  const own = all.filter(({ air }) => air.load < 100)
+  if (own.length && c.measure('load').measure.limit !== undefined)
     c.find(
-      own.length +
-        ' of ' +
-        count(all.length, 'storm') +
-        (own.length === 1 ? ' comes' : ' come') +
-        ' with a load below the limit. The programmes and the maturity make the difference.',
+      (all.length === 1 ? 'In the only storm' : 'In ' + own.length + ' of the ' + all.length + ' storms') +
+        ', the load is below the limit. ' +
+        (own.some((x) => x.air.programmes.length) ? 'Programmes and a low maturity' : 'A low maturity') +
+        (own.some((x) => x.air.programmes.length) ? ' make' : ' makes') +
+        ' the difference.',
       groups([...new Set(own.map((x) => x.s))]),
     )
 }

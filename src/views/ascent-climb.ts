@@ -2,7 +2,7 @@ import type { Node } from '../model/types.js'
 import { clamp, mean, range, sum } from '../scene/geometry.js'
 import type { Point } from '../scene/geometry.js'
 import type { Fitted } from '../scene/text.js'
-import type { Plan } from './ascent-plan.js'
+import type { Plan, Team } from './ascent-plan.js'
 import type { Context } from './view.js'
 
 /** One capability on its ledge. `x` and `y` are the middle of the lower edge of the tent. */
@@ -17,6 +17,10 @@ export interface Tent {
   /** The width that the tent and its name use on the ledge. */
   cell: number
   name?: Fitted
+  /** How far the name is below its normal place, when the first camp has names in two rows. */
+  drop: number
+  /** In the first camp: how many others wait for it. A very low picture has no space for this. */
+  wait: string
 }
 /** Tents of one row that stand side by side. */
 export interface Ledge {
@@ -36,6 +40,8 @@ export interface Climb {
   middle: (y: number) => number
   base: number
   top: number
+  /** The height of the peak above the last camp. */
+  rise: number
   /** The height of the snow of each row. All names of the row stand on it. */
   deep: number[]
   size: number
@@ -101,6 +107,8 @@ interface Style {
   /** All names, or those that have room, or only the names of the route. */
   names: 'all' | 'some' | 'route'
   lines: number
+  /** The first camp shows all its names, in two rows. */
+  double?: boolean
 }
 interface Cell {
   own: number
@@ -108,39 +116,98 @@ interface Cell {
   cell: number
 }
 
-/** Divide the camps into rows, give each capability a place, and find the largest text that fits. */
-export function climb(c: Context, plan: Plan, weight: (n: Node) => number, side: number): Climb {
+/**
+ * Put tents side by side when their names are in two rows. A name of the lower row has a free way up to
+ * its tent. When the names need more space, those of the least important tents go away.
+ */
+function packDouble(
+  tents: readonly Tent[],
+  lo: number,
+  hi: number,
+  drop: number,
+  weight: (n: Node) => number,
+) {
+  const attempt = (part: number, gap: number) => {
+    // The end of the last name in the upper and in the lower row.
+    const end = [lo - gap, lo - gap]
+    let before = lo - gap,
+      row = 1
+    const at = tents.map((t) => {
+      const half = Math.max(t.name?.width ?? 0, t.width) / 2
+      const from = [lo + (t.x - lo) * part, before + t.width * 1.1]
+      if (t.name) {
+        row = 1 - row
+        from.push(end[row] + gap + half, row ? end[0] + 5 : before + 5 + half)
+        t.drop = row * drop
+      }
+      const x = Math.max(...from, lo + half)
+      if (t.name) end[row] = x + half
+      before = x
+      return x
+    })
+    const last = Math.max(...end, before + tents[tents.length - 1].width / 2)
+    if (last > hi) return false
+    // Use the free space at the right too.
+    tents.forEach((t, i) => (t.x = at[i] + (part < 1 ? (hi - last) / 2 : 0)))
+    return true
+  }
+  const named = [...tents].sort((a, b) => weight(a.node) - weight(b.node))
+  for (;;) {
+    for (const gap of [11, 8]) for (let part = 1; part > -0.01; part -= 0.1) if (attempt(part, gap)) return
+    const least = named.shift()
+    if (!least) return
+    least.name = undefined
+    least.wait = ''
+    least.drop = 0
+  }
+}
+
+/**
+ * Divide the camps into rows, give each capability a place, and find the largest text that fits.
+ * The capabilities in `shown` always have their name.
+ */
+export function climb(
+  c: Context,
+  plan: Plan,
+  weight: (n: Node) => number,
+  side: number,
+  shown: ReadonlySet<Node>,
+): Climb {
   const { width: w, height: h } = c
   const camps = plan.camps.map((list) => list.flatMap((t) => t.members))
   const everyone = camps.flat()
   const cx = side + (w - side) * 0.5
   const onRoute = new Set(plan.route)
-  const top = Math.min(150, h * 0.17)
-  /** The width that the mountain has at a height from 0 to 1. */
-  const room = (u: number) => (w - side - 16) * (u <= 0 ? 1 : 0.86 - 0.5 * u ** 0.85 * Math.min(1, w / h))
+  /** The width that the mountain has at a height from 0 to 1. A low one is round, to have room for names. */
+  const round = clamp(1.9 - h / 660, 0.85, 1.6)
+  const room = (u: number) => (w - side - 16) * (u <= 0 ? 1 : 0.86 - 0.52 * u ** round * Math.min(1, w / h))
   const normal = clamp((Math.min(w, h * 1.5) / Math.sqrt(Math.max(12, everyone.length))) * 0.27, 14, 74)
 
-  const attempt = ({ size, wide, tents, names, lines }: Style) => {
+  const attempt = ({ size, wide, tents, names, lines, double }: Style) => {
     const shelf = lines * size * 1.06 + 7
+    const drop = double ? size * (lines > 1 ? 2.35 : 1.25) : 0
     const base = h - shelf - size * 1.5 - 4
     const large = normal * tents
-    const cell = (node: Node, named: boolean): Cell => {
+    const cell = (node: Node, named: boolean, rows = lines): Cell => {
       const own = large * (0.55 + 0.45 * weight(node))
       if (!named) return { own, cell: own * 1.12 + 3 }
       const bold = onRoute.has(node) ? 700 : 600
       const longest = Math.max(...node.short.split(' ').map((q) => c.text.width(q, size, bold) + 1))
       const name = c.text.place(node.short, {
-        width: Math.max(wide, own * 1.1, longest),
-        height: shelf - 6,
+        width: rows > 1 ? Math.max(wide, own * 1.1, longest) : 170,
+        height: rows * size * 1.06 + 1,
         max: size,
         min: size,
         weight: bold,
-        lines,
+        lines: rows,
         leading: 1.06,
       })
-      return { own, name, cell: Math.max(own * 1.12 + 3, name.width + 12) }
+      // The route passes at the side of a name, so it needs some more space there.
+      return { own, name, cell: Math.max(own * 1.12 + 3, name.width + (onRoute.has(node) ? 22 : 15)) }
     }
-    const cells = new Map(everyone.map((n) => [n, cell(n, names === 'all' || onRoute.has(n))]))
+    const cells = new Map(
+      everyone.map((n) => [n, cell(n, names === 'all' || onRoute.has(n) || shown.has(n))]),
+    )
     // The number of rows of a camp depends on the width at its height, and the height on the rows below.
     let count = camps.map(() => 1)
     let width = camps.map(() => 0)
@@ -152,13 +219,22 @@ export function climb(c: Context, plan: Plan, weight: (n: Node) => number, side:
         below += count[k]
         return mean(own)
       })
-      count = camps.map((q, k) => Math.max(1, Math.ceil(sum(q.map((n) => cells.get(n)!.cell)) / width[k])))
+      count = camps.map((q, k) => {
+        const wide = (list: readonly Node[]) => sum(list.map((n) => cells.get(n)!.cell))
+        // A loop stays in one row when that is possible, so that its rope and its route stay clear.
+        const parts = plan.camps[k].reduce(
+          (a, t) => a + (wide(t.members) < width[k] * 1.3 ? 1 : t.members.length),
+          0,
+        )
+        return double && !k ? 1 : clamp(Math.ceil(wide(q) / width[k]), 1, parts)
+      })
     }
     // Give the names that have room to the capabilities that matter most.
     if (names === 'some')
       camps.forEach((q, k) => {
+        if (double && !k) return q.forEach((n) => cells.set(n, cell(n, true, 1)))
         let left = count[k] * width[k] * 0.93 - sum(q.map((n) => cells.get(n)!.cell))
-        const matter = (n: Node) => weight(n) + (2 * plan.opens.get(n)!) / everyone.length
+        const matter = (n: Node) => weight(n) + (2 * plan.after.get(n)!.size) / everyone.length
         for (const n of [...q].sort((a, b) => matter(b) - matter(a))) {
           const with_ = cell(n, true)
           const more = with_.cell - cells.get(n)!.cell
@@ -168,10 +244,29 @@ export function climb(c: Context, plan: Plan, weight: (n: Node) => number, side:
         }
       })
     const rows = sum(count)
+    // A wide camp at the top needs more height above it, so that the mountain ends in a peak.
+    const last = camps[camps.length - 1] ?? []
+    const crown = sum(last.map((n) => cells.get(n)!.cell)) / Math.max(1, count[camps.length - 1] ?? 1)
+    const rise = Math.max(Math.min(92, h * 0.1), rows > 1 ? crown * 0.36 : 0)
+    const top = clamp(46 + rise, Math.min(150, h * 0.17), h * clamp(h / 3300, 0.17, 0.27))
     // The names of the first camp have one more line. On the ground it has room, but not on a ledge.
     const need = shelf + large * 0.72 + 8 + (count[0] > 1 ? size : 0)
     const step = rows > 1 ? Math.min((base - top) / (rows - 1), 170) : 0
-    return { size, base, cells, count, rows, step, fits: rows < 2 || step >= need }
+    const wideEnough =
+      !double || sum((camps[0] ?? []).map((n) => cells.get(n)!.name!.width + 10)) < (w - side) * 1.7
+    return {
+      size,
+      lines,
+      base,
+      top,
+      rise,
+      drop,
+      cells,
+      count,
+      rows,
+      step,
+      fits: (rows < 2 || step >= need) && wideEnough,
+    }
   }
   const styles: Style[] = [
     ...[15, 13.5, 12.5, 11.5, 11].flatMap((size) =>
@@ -180,8 +275,15 @@ export function climb(c: Context, plan: Plan, weight: (n: Node) => number, side:
     ...[10.5, 10].flatMap((size) =>
       [1, 0.8, 0.65].map((tents) => ({ size, wide: size * 5.6, tents, names: 'all' as const, lines: 2 })),
     ),
+    // A low picture has the names of the first camp in two rows, and then one line for each name.
+    ...[11, 10].map((size) => ({
+      ...{ size, wide: size * 6, tents: 0.8, names: 'some' as const, lines: 2 },
+      double: true,
+    })),
+    { size: 10.5, wide: 150, tents: 0.8, names: 'some', lines: 1, double: true },
+    { size: 10, wide: 150, tents: 0.7, names: 'some', lines: 1, double: true },
+    { size: 9.6, wide: 150, tents: 0.6, names: 'some', lines: 1, double: true },
     ...[11, 10].map((size) => ({ size, wide: size * 6, tents: 0.8, names: 'some' as const, lines: 2 })),
-    // A low picture has room for one line only.
     { size: 10, wide: 150, tents: 0.8, names: 'some', lines: 1 },
     { size: 9.6, wide: 150, tents: 0.65, names: 'some', lines: 1 },
     { size: 9.6, wide: 150, tents: 0.6, names: 'route', lines: 1 },
@@ -192,7 +294,7 @@ export function climb(c: Context, plan: Plan, weight: (n: Node) => number, side:
     s = attempt(q)
   }
 
-  const { base, step, count } = s
+  const { base, top, step, count } = s
   // The ridge goes from side to side, as the way up does.
   const middle = (y: number) => {
     const u = clamp((base - y) / Math.max(1, base - top), 0, 1.2)
@@ -226,9 +328,8 @@ export function climb(c: Context, plan: Plan, weight: (n: Node) => number, side:
     })
     const out: Tent[][] = range(count[k]).map(() => [])
     const used = out.map(() => 0)
-    order.forEach((n) => {
+    const put = (n: Node, r: number) => {
       const q = s.cells.get(n)!
-      const r = used.indexOf(Math.min(...used))
       used[r] += q.cell
       out[r].push({
         node: n,
@@ -240,11 +341,27 @@ export function climb(c: Context, plan: Plan, weight: (n: Node) => number, side:
         height: q.own * 0.72,
         cell: q.cell,
         name: q.name,
+        drop: 0,
+        wait: k || !q.name || (s.drop && s.lines < 2) ? '' : waitText(plan, n),
       })
-    })
+    }
+    // A loop that has room in one row stays together there.
+    const whole = new Map<Team, number>()
+    for (const n of order) {
+      const t = plan.team.get(n)!
+      const wide = sum(t.members.map((m) => s.cells.get(m)!.cell))
+      const free = used.indexOf(Math.min(...used))
+      const r = whole.get(t) ?? free
+      if (wide < room(first[k] / Math.max(1, s.rows - 1)) * 1.3) whole.set(t, r)
+      put(n, r)
+    }
     out.forEach((row, r) => {
       const u = first[k] + r ? (first[k] + r) / Math.max(1, s.rows - 1) : 0
       const space = Math.max(room(u), sum(row.map((t) => t.cell)))
+      if (s.drop && !k) {
+        const matter = (n: Node) => (shown.has(n) ? 9 : 0) + weight(n) + plan.after.get(n)!.size
+        return packDouble(row, side + 4, w - 6, s.drop, matter)
+      }
       const at = pack(
         row.map((t) => ({ width: t.cell, want: t.x, pull: onRoute.has(t.node) ? 5 : 1 })),
         Math.max(side, cx - space / 2),
@@ -275,10 +392,7 @@ export function climb(c: Context, plan: Plan, weight: (n: Node) => number, side:
   })
   const deep = rows.map(
     (row) =>
-      Math.max(1, ...row.map((t) => (t.name?.lines.length ?? 0) + (opensText(plan, t) ? 1 : 0))) *
-        s.size *
-        1.06 +
-      7,
+      Math.max(1, ...row.map((t) => (t.name?.lines.length ?? 0) + (t.wait ? 1 : 0))) * s.size * 1.06 + 7,
   )
   return {
     plan,
@@ -288,14 +402,17 @@ export function climb(c: Context, plan: Plan, weight: (n: Node) => number, side:
     middle,
     base,
     top,
+    rise: s.rise,
     deep,
     size: s.size,
   }
 }
 
-/** In the first camp, a name also tells how many others wait for it. */
-export const opensText = (plan: Plan, t: Tent) =>
-  t.camp === 1 && t.name && plan.opens.get(t.node) ? 'opens ' + plan.opens.get(t.node) : ''
+/** How many others wait for a capability, for example "3 wait". Nothing when it is none. */
+export const waitText = (plan: Plan, node: Node) => {
+  const count = plan.after.get(node)!.size
+  return count ? count + (count === 1 ? ' waits' : ' wait') : ''
+}
 
 /** The way of a thin rope from one tent up to another one. It goes behind the snow of the ledges. */
 export const ropeWay = (from: Tent, to: Tent): Point[] => [

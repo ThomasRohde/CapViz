@@ -3,23 +3,27 @@ import { circle, g, h, line, n, path, rect } from '../scene/node.js'
 import type { Child, Mark } from '../scene/node.js'
 import { clamp, random, range, sum } from '../scene/geometry.js'
 import { mix } from '../scene/color.js'
+import { groundOf } from '../scene/theme.js'
 import type { Theme } from '../scene/theme.js'
 import { alive } from './alive.js'
-import { bloom, branch, edgeOf, hang, leaf, leaves, trunk, twigs } from './orchard-tree.js'
-import type { Blossom, Fruit, Tree } from './orchard-tree.js'
+import { branch, covered, hang, leaf, leaves, meadow, shadow, shape, trunk, twigs } from './orchard-tree.js'
+import type { Flower, Fruit, Tree } from './orchard-tree.js'
 import { halo } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
 
 interface Look {
+  /** The sky from the top to the horizon. */
   sky: string
+  high: string
   low: string
   sun: string
   cloud: string
   hills: string[]
   grass: string
   field: string
-  crown: string[]
+  /** Dark, middle and light, for each of the two kinds of tree that take turns. */
+  crowns: string[][]
   bark: string
   wood: string
   plank: string
@@ -29,14 +33,18 @@ interface Look {
 }
 const looks: Record<string, Look> = {
   light: {
-    sky: '#FBF6E9',
-    low: '#F8E2B8',
+    sky: '#EDF2EA',
+    high: '#FBF1D8',
+    low: '#F9D79E',
     sun: '#F6C467',
     cloud: '#FFFDF6',
     hills: ['#E3E3C3', '#D0DBB4', '#BCCFA0'],
     grass: '#9DBB7D',
     field: '#8AAD6C',
-    crown: ['#22543C', '#2D6748', '#3A7A55'],
+    crowns: [
+      ['#22543C', '#2D6748', '#3A7A55'],
+      ['#3D5A2C', '#4B6B35', '#587A3E'],
+    ],
     bark: '#6B4A33',
     wood: '#C99B63',
     plank: '#B4854E',
@@ -45,13 +53,17 @@ const looks: Record<string, Look> = {
   },
   print: {
     sky: '#FFFFFF',
-    low: '#FFFFFF',
+    high: '#FFFFFF',
+    low: '#FFF6E4',
     sun: '#F6D08A',
     cloud: '#F3F6F4',
     hills: ['#F0F1E4', '#E4EAD5', '#D8E2C7'],
     grass: '#C3D5AE',
     field: '#B5CB9D',
-    crown: ['#22543C', '#2D6748', '#3A7A55'],
+    crowns: [
+      ['#22543C', '#2D6748', '#3A7A55'],
+      ['#3D5A2C', '#4B6B35', '#587A3E'],
+    ],
     bark: '#6B4A33',
     wood: '#D6B486',
     plank: '#C09A68',
@@ -60,13 +72,17 @@ const looks: Record<string, Look> = {
   },
   dark: {
     sky: '#0D1B26',
-    low: '#3A3138',
+    high: '#1C2935',
+    low: '#5A3F3A',
     sun: '#D9793E',
     cloud: '#1B2A36',
     hills: ['#1D2F38', '#182A31', '#14262B'],
     grass: '#1B3A2E',
     field: '#163227',
-    crown: ['#1C4B38', '#235A43', '#2C6A4F'],
+    crowns: [
+      ['#1C4B38', '#235A43', '#2C6A4F'],
+      ['#33502A', '#3E5F32', '#4A6E3B'],
+    ],
     bark: '#8A6A50',
     wood: '#8E6A41',
     plank: '#735433',
@@ -74,7 +90,11 @@ const looks: Record<string, Look> = {
     paper: '#FBF3E1',
   },
 }
-const lookOf = (t: Theme) => (t.dark ? looks.dark : t.name === 'print' ? looks.print : looks.light)
+/** The colours for a theme. A ground that the host sets comes first. */
+const lookOf = (t: Theme): Look => {
+  const look = t.dark ? looks.dark : t.name === 'print' ? looks.print : looks.light
+  return { ...look, sky: groundOf(t, look.sky, look.sky) }
+}
 
 /** The capabilities with a gap to their target, with the value and the effort of closing it. */
 function gaps(data: Data) {
@@ -170,19 +190,24 @@ export const orchard = defineView({
     const scale = heightOf(fruits)
     const { picks, near } = harvest(fruits, c.range('reach'), plan.crates)
     picks.forEach((f, i) => (f.pick = i + 1))
-    harvest(fruits, usual(fruits, plan.crates), plan.crates).picks.forEach((f) => (f.main = true))
-    const next = fruits[near.length],
-      limit = near[near.length - 1]?.effort ?? 0
-    const trees = plant(c, plan, fruits, scale)
-    const line = next ? (scale(limit) + scale(next.effort)) / 2 : scale(limit) + 0.05
+    const basic = harvest(fruits, usual(fruits, plan.crates), plan.crates)
+    basic.picks.forEach((f) => (f.main = true))
+    /** The top of the ladder: between the last fruit that it reaches and the next one. */
+    const topOf = (reached: number) => {
+      const last = scale(fruits[reached - 1]?.effort ?? 0),
+        next = fruits[reached]
+      return next ? (last + scale(next.effort)) / 2 : last + 0.05
+    }
+    const line = topOf(near.length)
+    const trees = plant(c, plan, fruits, scale, topOf(basic.near.length))
     // All names of domains have one size: the largest that fits each tree.
     const title = Math.min(
-      ...trees.map((t) => clamp((t.width - 4) / c.text.width(t.domain.short, 1, 700), 9.5, 15)),
+      ...trees.map((t) => clamp((t.width - 2) / c.text.width(t.domain.short, 1, 700), 9.5, 15)),
     )
     c.add(
       land(c, plan, look),
-      ruler(c, plan, look, scale, fruits),
-      trees.map((t) => wood(c, t, look)),
+      ruler(c, plan, scale, fruits, line, look),
+      trees.map((t) => growth(c, t, look)),
       ladders(c, plan, look, line),
       trees.map((t) => crop(c, t, look, title)),
       basket(c, plan, look, picks, fruits),
@@ -231,7 +256,7 @@ interface Plan {
 
 function layout(c: Context): Plan {
   const { domains } = c.atlas
-  const left = clamp(c.width * 0.075, 40, 108)
+  const left = clamp(c.width * 0.082, 40, 118)
   const wide = c.width > 820
   const strip = wide ? clamp(c.height * 0.175, 78, 150) : clamp(c.height * 0.19, 110, 210)
   const space = c.height - strip
@@ -249,7 +274,7 @@ function layout(c: Context): Plan {
   const big = clamp(Math.min(((c.width - left) / per) * 0.115, tall * 0.04), 3.2, 19)
   return {
     grounds: range(rows).map((i) => (i + 1) * tall - clamp(tall * 0.055, 17, 32)),
-    low: clamp(tall * 0.085, 12, 54) + big,
+    low: clamp(tall * 0.135, 16, 92) + big,
     high: tall * 0.945 - big * 3.2 - clamp(tall * 0.055, 17, 32),
     big,
     left,
@@ -261,56 +286,62 @@ function layout(c: Context): Plan {
 const heightAt = (plan: Plan, row: number, part: number) =>
   plan.grounds[row] - plan.low - part * (plan.high - plan.low)
 
-function plant(c: Context, plan: Plan, fruits: Fruit[], scale: (effort: number) => number): Tree[] {
+function plant(
+  c: Context,
+  plan: Plan,
+  fruits: Fruit[],
+  scale: (effort: number) => number,
+  reach: number,
+): Tree[] {
   const most = Math.max(1e-9, ...fruits.map((f) => f.value))
   const { big } = plan
   const naming = c.atlas.leaves.length < 160
   const size = c.atlas.leaves.length < 30 ? 13 : Math.min(c.width, c.height) < 600 ? 9.5 : 11
   return plan.rows.flatMap((row, i) => {
     const weights = row.map(
-      (d) => sum(fruits.filter((f) => f.node.domain === d).map((f) => (f.main ? 2.6 : 1))) + 5,
+      (d) => sum(fruits.filter((f) => f.node.domain === d).map((f) => (f.main ? 3.4 : 1))) + 5,
     )
-    const room = c.width - plan.left,
+    // The leaves go a little past the space of a tree.
+    const side = clamp(plan.high * 0.022, 4, 14)
+    const room = c.width - plan.left - 2 * side,
       all = sum(weights)
-    let x = plan.left
-    return row.map((domain, k): Tree => {
+    let x = plan.left + side
+    const trees = row.map((domain, k): Tree => {
       const share = (room * weights[k]) / all
       const own = fruits.filter((f) => f.node.domain === domain)
       for (const f of own) {
         f.r = Math.max(1.8, big * Math.sqrt(f.value / most))
         f.y = heightAt(plan, i, scale(f.effort))
       }
-      const wobble = random(domain.id + 'crown')
-      const width = Math.min(share * 1.02, plan.high * 0.75)
-      const base = edgeOf(own, heightAt(plan, i, 0.38), (plan.high - plan.low) * 0.085, size)
-      // The leaves go over the highest fruit. A tree with only low fruit still has a real crown.
-      const top = Math.min(base - width * 0.46, ...own.map((f) => f.y - f.r - big * (1.3 + wobble() * 0.5)))
       const tree: Tree = {
         domain,
         fruits: own,
-        blossoms: [],
+        flowers: [],
         x: x + share / 2,
         ground: plan.grounds[i],
-        width,
-        crown: Math.min(width, (base - top) * 2.2),
-        top,
-        base,
+        width: Math.min(share * 0.98, plan.high * 0.75),
+        top: heightAt(plan, i, 1),
+        base: heightAt(plan, i, 0),
+        line: heightAt(plan, i, reach),
         seed: domain.id,
       }
       x += share
-      const taken = hang(tree, c.text, size, naming)
-      const done = domain.leaves.filter((l) => atTarget(c, l))
-      tree.blossoms = bloom(
-        tree,
-        done,
-        taken,
-        c.text,
-        size - 0.5,
-        naming ? clamp(big * 0.4, 2, 6.5) : 1.6,
-        naming,
-      )
+      hang(tree, c.text, size, naming)
       return tree
     })
+    // The trunks, the ladder and the crowns are in the way of the flowers.
+    const ground = plan.grounds[i]
+    const taken = trees.flatMap((t) => {
+      const half = Math.max(t.width * 0.07, trunk(t)[0][2] + 2)
+      return [{ x: t.x - half, y: ground - 80, width: 2 * half, height: 80 }, ...shadow(t)]
+    })
+    taken.push({ x: -100, y: 0, width: 100 + plan.left * 1.1, height: c.height })
+    taken.push({ x: c.width, y: 0, width: 200, height: c.height })
+    for (const t of trees) {
+      const done = t.domain.leaves.filter((l) => atTarget(c, l))
+      t.flowers = meadow(t, done, c.text, size - 0.5, naming ? clamp(big * 0.36, 2, 6) : 1.6, naming, taken)
+    }
+    return trees
   })
 }
 
@@ -331,35 +362,74 @@ function land(c: Context, plan: Plan, look: Look): Child[] {
       'linearGradient',
       { id, x1: 0, y1: 0, x2: 0, y2: 1 },
       h('stop', { offset: 0, 'stop-color': look.sky }),
-      h('stop', { offset: 1, 'stop-color': look.low }),
+      h('stop', { offset: 0.45, 'stop-color': look.high }),
+      h('stop', { offset: 0.78, 'stop-color': look.low }),
     ),
   )
   const first = plan.grounds[0]
-  const ridge = (y: number, tall: number, seed: string, bottom: number, fill: string) => {
+  /** A line of hills. With `far`, some rows of small trees stand on it: the orchard goes on behind this one. */
+  const ridge = (y: number, tall: number, seed: string, bottom: number, fill: string, far = 0) => {
     const next = random(seed)
     const [a, b, p, q] = range(4).map(() => next())
     const at = (x: number) =>
       y + Math.sin(x / (150 + a * 160) + p * 6) * tall + Math.sin(x / (60 + b * 60) + q * 6) * tall * 0.3
     const xs = range(41).map((i) => -out + (w * i) / 40)
-    return path('M' + xs.map((x) => n(x) + ' ' + n(at(x))).join('L') + 'V' + n(bottom) + 'H' + -out + 'Z', {
-      fill,
+    const hill = path(
+      'M' + xs.map((x) => n(x) + ' ' + n(at(x))).join('L') + 'V' + n(bottom) + 'H' + -out + 'Z',
+      {
+        fill,
+      },
+    )
+    if (!far) return hill
+    const crowns = [0, 1, 2].flatMap((row) => {
+      const r = far * (0.55 + row * 0.2)
+      const every = r * 2.5
+      return range(Math.ceil(w / every)).map((i) => {
+        const x = -out + (i + next() * 0.4) * every
+        const top = at(x) + (0.6 + row * (1.9 + row * 0.3)) * far
+        return (
+          'M' +
+          n(x - r) +
+          ' ' +
+          n(top) +
+          'a' +
+          n(r) +
+          ' ' +
+          n(r * 0.92) +
+          ' 0 1 1 ' +
+          n(2 * r) +
+          ' 0a' +
+          n(r) +
+          ' ' +
+          n(r * 0.7) +
+          ' 0 1 1 ' +
+          n(-2 * r) +
+          ' 0Z'
+        )
+      })
     })
+    return [hill, path(crowns.join(''), { fill: mix(fill, look.crowns[0][2], 0.13) })]
   }
   const tall = plan.high
   const last = plan.grounds.length - 1
   return [
     rect(-out, -14, w, first + 24, { fill: 'url(#' + id + ')' }),
     clouds(c, plan, look),
-    circle(plan.left * 0.72, first - tall * 0.43, clamp(tall * 0.13, 16, 78), { fill: look.sun }),
+    [2.5, 1.7, 1].map((k) =>
+      circle(plan.left * 0.72, first - tall * 0.43, clamp(tall * 0.12, 16, 74) * k, {
+        fill: look.sun,
+        'fill-opacity': k === 1 ? 1 : k < 2 ? 0.28 : 0.16,
+      }),
+    ),
     ridge(first - tall * 0.34, tall * 0.035, 'far', first + 40, look.hills[0]),
-    ridge(first - tall * 0.2, tall * 0.028, 'middle', first + 40, look.hills[1]),
+    ridge(first - tall * 0.2, tall * 0.028, 'middle', first + 40, look.hills[1], clamp(tall * 0.013, 3, 8)),
     ridge(first - tall * 0.085, tall * 0.016, 'near', first + 40, look.hills[2]),
     plan.grounds.map((y, i) => [
       // The next row of trees stands on lower ground, before the field of this one.
       i > 0 && ridge(plan.grounds[i - 1] + 36, 4, 'next' + i, y + 10, look.hills[0]),
       i > 0 && ridge(y - tall * 0.24, 6, 'row' + i, y + 10, look.hills[1]),
       ridge(y - 5, 2.2, 'grass' + i, i < last ? y + 60 : c.height + 220, look.grass),
-      path(tufts(c, y, i < last ? y + 14 : c.height + 60, i), {
+      path(tufts(c, y, i < last ? y + 14 : c.height, i), {
         fill: 'none',
         stroke: look.field,
         'stroke-width': 1.6,
@@ -369,15 +439,15 @@ function land(c: Context, plan: Plan, look: Look): Child[] {
   ]
 }
 
-/** A few long, flat clouds. They move slowly. */
+/** A few long, thin clouds, as on a calm evening. They move slowly. */
 function clouds(c: Context, plan: Plan, look: Look): Mark[] {
   const next = random('clouds')
   const count = clamp(Math.round(c.width / 330), 2, 6)
   return range(count).map((i) => {
-    const w = clamp(c.width * 0.1, 60, 150) * (0.7 + next() * 0.6)
+    const w = clamp(c.width * 0.16, 80, 260) * (0.7 + next() * 0.6)
     const x = plan.left + ((i + 0.2 + next() * 0.5) / count) * (c.width - plan.left - w),
       y = plan.high * (0.02 + next() * 0.3)
-    const t = w * 0.085
+    const t = w * 0.024
     const bar = (dx: number, dy: number, long: number) =>
       'M' +
       n(x + dx) +
@@ -400,7 +470,7 @@ function clouds(c: Context, plan: Plan, look: Look): Mark[] {
       ' 0 0 1 0 ' +
       n(-2 * t) +
       'Z'
-    return path(bar(0, 0, w * 0.62) + bar(w * 0.2, -t * 1.5, w * 0.42) + bar(w * 0.34, t * 1.5, w * 0.5), {
+    return path(bar(0, 0, w * 0.72) + bar(w * 0.24, -t * 1.7, w * 0.36) + bar(w * 0.4, t * 1.7, w * 0.56), {
       fill: look.cloud,
       ...alive('drift', { time: 38 + i * 7, delay: i * 11, by: 22 }),
     })
@@ -438,9 +508,10 @@ function tufts(c: Context, from: number, to: number, seed: number) {
 function ruler(
   c: Context,
   plan: Plan,
-  look: Look,
   scale: (effort: number) => number,
   fruits: readonly Fruit[],
+  reach: number,
+  look: Look,
 ): Child[] {
   const most = fruits[fruits.length - 1]?.effort
   if (!most) return []
@@ -458,6 +529,9 @@ function ruler(
       if (t < 0.12) return false
       const y = heightAt(plan, i, t)
       const words = part === 1 ? word.split(' ') : [word]
+      // The line of the ladder must not go through the words.
+      const top = heightAt(plan, i, reach)
+      const below = top < y + 3 && top > y - 8 - words.length * size * 1.05
       return [
         line(0, y, c.width, y, {
           stroke: c.ink,
@@ -465,10 +539,19 @@ function ruler(
           'stroke-dasharray': '1 5',
           'stroke-linecap': 'round',
         }),
-        c.lines(0, y - 5 - (words.length - 1) * size * 1.05, words, size, size * 1.05, {
-          'font-weight': 600,
-          fill: c.quiet,
-        }),
+        c.lines(
+          0,
+          below ? y + size * 1.15 : y - 5 - (words.length - 1) * size * 1.05,
+          words,
+          size,
+          size * 1.05,
+          {
+            'font-weight': 600,
+            fill: c.quiet,
+            // The sun can be behind the words.
+            ...(i ? {} : halo(look.high, 3.4)),
+          },
+        ),
       ]
     }),
   )
@@ -486,7 +569,11 @@ function ladders(c: Context, plan: Plan, look: Look, part: number): Child[] {
     const at = (u: number) => half + (tip - half) * u
     const y = (u: number) => ground + 4 + (top - ground - 4) * u
     return [
-      line(0, top, c.width, top, { stroke: look.plank, 'stroke-width': 2, 'stroke-dasharray': '7 6' }),
+      line(0, top, c.width, top, {
+        stroke: mix(look.plank, c.ink, 0.25),
+        'stroke-width': 2,
+        'stroke-dasharray': '7 6',
+      }),
       line(x + tip, top + 4, x + half * 2.1, ground, {
         stroke: look.plank,
         'stroke-width': wide * 0.8,
@@ -512,14 +599,12 @@ function ladders(c: Context, plan: Plan, look: Look, part: number): Child[] {
   })
 }
 
-/** The trunk, the leaves and the branches of a tree. */
-function wood(c: Context, t: Tree, look: Look): Child[] {
+/** The trunk, the branches and the leaves of a tree. */
+function growth(c: Context, t: Tree, look: Look): Child[] {
   const crown = leaves(t)
-  const branches = t.fruits.map((f) => branch(t, f))
-  const stroke = { fill: 'none', 'stroke-linecap': 'round' }
-  const low = branches.filter((b) => b.leaves),
-    inner = branches.filter((b) => !b.leaves)
-  const width = clamp(t.width * 0.014, 0.9, 2.4)
+  const green = look.crowns[t.domain.index % 2]
+  const stem = trunk(t),
+    wood = [stem, ...t.fruits.map((f) => branch(t, f))]
   return [
     h('ellipse', {
       cx: t.x + t.width * 0.1,
@@ -528,26 +613,24 @@ function wood(c: Context, t: Tree, look: Look): Child[] {
       ry: clamp(t.width * 0.036, 2, 6),
       fill: look.field,
     }),
-    path(trunk(t), { fill: look.bark }),
-    path(low.map((b) => b.line).join(''), { ...stroke, stroke: look.bark, 'stroke-width': width }),
-    path(low.map((b) => b.leaves).join(''), { fill: look.crown[2] }),
-    crown.map((d, i) => path(d, { fill: look.crown[i] })),
-    path(twigs(t), { fill: look.crown[0], 'fill-opacity': 0.55 }),
-    path(inner.map((b) => b.line).join(''), {
-      ...stroke,
-      stroke: mix(look.crown[0], look.bark, 0.45),
-      'stroke-width': width,
+    path(wood.map((w) => shape(w)).join(''), { fill: look.bark }),
+    path(shape(stem, 0.1), { fill: mix(look.bark, '#1B120C', 0.22) }),
+    path(twigs(t, crown.edge), { fill: green[1] }),
+    crown.layers.map((d, i) => path(d, { fill: green[i] })),
+    // The wood goes on between the leaves, so that each fruit hangs on something.
+    path(wood.flatMap((w) => covered(w, crown.leafy).map((q) => shape(q))).join(''), {
+      fill: mix(green[0], look.bark, 0.36),
     }),
   ]
 }
 
-/** The fruit, the blossoms and all names of a tree. */
+/** The fruit, the flowers and all names of a tree. */
 function crop(c: Context, t: Tree, look: Look, size: number): Child[] {
   const hue = c.color(t.domain)
-  const word = (f: Fruit | Blossom, weight: number) => {
+  const green = look.crowns[t.domain.index % 2]
+  const word = (f: Fruit | Flower, weight: number, leafy: boolean) => {
     if (!f.name) return false
     const { box, lines, size } = f.name
-    const leafy = box.y + box.height / 2 < t.base - 2
     return c.block(
       box.x + box.width / 2,
       box.y + box.height / 2,
@@ -555,12 +638,13 @@ function crop(c: Context, t: Tree, look: Look, size: number): Child[] {
       {
         'font-weight': weight,
         fill: leafy ? '#FFFFFF' : c.ink,
-        ...halo(leafy ? look.crown[1] : look.hills[0], 2.6),
+        ...halo(leafy ? green[1] : look.hills[2], 2.6),
       },
     )
   }
+  const room = t.width * 1.12
   const name = c.text.place(t.domain.short, {
-    width: t.width - 2,
+    width: room,
     height: size * 2.2,
     max: size,
     min: Math.min(size, 9.5),
@@ -568,13 +652,13 @@ function crop(c: Context, t: Tree, look: Look, size: number): Child[] {
     lines: 1,
   })
   return [
-    t.blossoms.map((b) =>
+    t.flowers.map((b) =>
       c.cap(
         b.node,
         { x: b.x - b.r, y: b.y - b.r, width: 2 * b.r, height: 2 * b.r },
         {},
-        blossom(b, look),
-        word(b, 500),
+        flower(b, t.ground, look),
+        word(b, 500, false),
       ),
     ),
     t.fruits.map((f) =>
@@ -583,7 +667,7 @@ function crop(c: Context, t: Tree, look: Look, size: number): Child[] {
         { x: f.x - f.r, y: f.y - f.r, width: 2 * f.r, height: 2 * f.r },
         {},
         apple(c, f.x, f.y, f.r, hue, look, f.pick),
-        word(f, f.pick ? 700 : 500),
+        word(f, f.pick ? 700 : 500, true),
       ),
     ),
     c.cap(
@@ -591,7 +675,7 @@ function crop(c: Context, t: Tree, look: Look, size: number): Child[] {
       { x: t.x - t.width / 2, y: t.ground, width: t.width, height: size * 1.8 },
       { 'data-group': 1 },
       c.block(
-        t.x,
+        Math.min(t.x, c.width - name.width / 2),
         t.ground + 7 + size * 0.75,
         { lines: name.lines, size: name.size, leading: name.leading },
         { 'font-weight': 700, fill: c.on(look.grass) },
@@ -635,8 +719,8 @@ function apple(
       ),
     r > 5 &&
       path(leaf([x + r * 0.12, y - r - r * 0.14], r * 0.95, -0.35), {
-        fill: look.crown[2],
-        stroke: look.crown[0],
+        fill: look.crowns[0][2],
+        stroke: look.crowns[0][0],
         'stroke-width': 0.6,
       }),
     circle(x, y, r, {
@@ -678,8 +762,12 @@ function apple(
   ]
 }
 
-/** Five white petals. */
-const blossom = ({ x, y, r }: Blossom, look: Look): Child[] => [
+/** A stem in the grass and five white petals. */
+const flower = (f: Flower, ground: number, look: Look): Child[] => [
+  line(f.x, f.y, f.x, ground, { stroke: look.crowns[0][2], 'stroke-width': clamp(f.r * 0.26, 0.6, 1.5) }),
+  petals(f, look),
+]
+const petals = ({ x, y, r }: Pick<Flower, 'x' | 'y' | 'r'>, look: Look): Child[] => [
   circle(x, y, r * 0.62, { fill: '#FFFFFF', 'data-mark': 1 }),
   path(
     range(5)
@@ -734,8 +822,8 @@ function basket(
   const gap = 12
   const w = Math.min(380, (c.width - side - gap * (cols - 1)) / cols)
   const tall = (c.height - top - 2) / rows
-  const peek = Math.min(plan.big * 1.75, tall * 0.36)
-  const size = clamp(c.width * 0.028, 18, 42)
+  const peek = Math.min(plan.big * 2.3, tall * 0.42)
+  const size = Math.min(clamp(c.width * 0.034, 18, 52), (c.height - top - peek) * 0.48)
   const word = wide ? clamp(c.width * 0.0112, 10, 16) : 13
   const total: [string, string][] = [
     [given + '%', 'of the value'],
@@ -745,7 +833,7 @@ function basket(
   return [
     wide
       ? total.map(([big, small], i) => {
-          const y = top + peek + (i + 0.76) * Math.min(size * 1.14, (c.height - top - peek) / 2)
+          const y = top + peek + (i + 0.76) * Math.min(size * 1.14, (c.height - top - peek) * 0.5)
           return [
             c.label(0, y, big, size, { 'font-weight': 700, fill: ink }),
             c.label(widest + 8, y, small, word, { 'font-weight': 600, fill: ink }),
@@ -777,7 +865,7 @@ function basket(
       const block = name.height + (full ? small * 1.3 : 0)
       const sheet = Math.min(high - 6, block + 14)
       const middle = y + high / 2
-      const r = clamp(f.r, Math.min(8, peek * 0.56), peek * 0.56)
+      const r = clamp(f.r, Math.min(8, peek * 0.42), peek * 0.43)
       const next = random(f.node.id + 'crate')
       const green = range(9).map((k) => {
         const at = x + post + ((k + 0.5) / 9) * (w - 2 * post)
@@ -788,8 +876,8 @@ function basket(
       return g(
         { 'data-cap': f.node.id },
         rect(x + 3, y - 5, w - 6, 12, { fill: mix(look.plank, '#000000', 0.4) }),
-        path(green.join(''), { fill: look.crown[2] }),
-        apple(c, x + w / 2, y - r * 0.7, r, c.color(f.node), look, f.pick),
+        path(green.join(''), { fill: look.crowns[0][2] }),
+        apple(c, x + w / 2, y - r * 0.92, r, c.color(f.node), look, f.pick),
         rect(x + 2, y, w - 4, high - 1, { fill: mix(look.plank, '#000000', 0.4) }),
         range(4).map((k) => rect(x, y + (k * high) / 4, w, high / 4 - 1.8, { rx: 1, fill: look.wood })),
         [x, x + w - post].map((q) => rect(q, y - 4, post, high + 4, { rx: 1, fill: look.plank })),
@@ -810,14 +898,16 @@ function basket(
 }
 
 /** The part of the value and of the effort that some fruit has, in percent. */
-function shares(some: readonly Fruit[], all: readonly Fruit[]) {
+function shares(some: readonly Fruit[], all: readonly Fruit[], digits = 0) {
   const part = (of: (f: Fruit) => number) =>
-    Math.round((sum(some.map(of)) / Math.max(1e-9, sum(all.map(of)))) * 100)
+    Number(((sum(some.map(of)) / Math.max(1e-9, sum(all.map(of)))) * 100).toFixed(digits))
   return { given: part((f) => f.value), taken: part((f) => f.effort) }
 }
 
 function key(c: Context, look: Look, trees: readonly Tree[]) {
   const hue = c.color(c.atlas.domains[0])
+  // The ladder of the legend is small, so it is stronger than the large one.
+  const rail = mix(look.plank, c.on(look.grass), 0.4)
   c.legends.push({
     type: 'art',
     label: 'Size: the value',
@@ -836,24 +926,24 @@ function key(c: Context, look: Look, trees: readonly Tree[]) {
     marks: [circle(10, 12, 9, { fill: hue, stroke: '#FFFFFF', 'stroke-width': 1.8 })],
   })
   c.legends.push({
-    type: 'items',
-    items: [
-      {
-        label: 'The ladder reaches ' + c.range('reach') + '% of the fruit',
-        color: look.wood,
-        shape: 'dash',
-      },
+    type: 'art',
+    label: 'The ladder reaches ' + c.range('reach') + '% of the fruit',
+    width: 14,
+    height: 24,
+    marks: [
+      path('M3 7H11M3 12H11M3 17H11', { stroke: rail, 'stroke-width': 2 }),
+      path('M3 2V22M11 2V22', { stroke: rail, 'stroke-width': 2.2, 'stroke-linecap': 'round' }),
     ],
   })
-  if (trees.some((t) => t.blossoms.length))
+  if (trees.some((t) => t.flowers.length))
     c.legends.push({
       type: 'art',
-      label: 'Blossom: at its target',
+      label: 'Flower in the grass: at its target',
       width: 20,
       height: 24,
       marks: [
-        circle(10, 12, 10, { fill: look.crown[1] }),
-        ...(g({}, blossom({ node: c.atlas.leaves[0], x: 10, y: 12, r: 6.5 }, look)).children as Mark[]),
+        circle(10, 12, 10, { fill: look.crowns[0][2] }),
+        ...(g({}, petals({ x: 10, y: 12, r: 7 }, look)).children as Mark[]),
       ],
     })
 }
@@ -866,6 +956,11 @@ function report(c: Context, fruits: readonly Fruit[], picks: readonly Fruit[]) {
     ', with ' +
     count(fruits.length, 'fruit', 'fruits') +
     '. The height is the effort and the size is the value of an improvement.'
+  for (const f of fruits) {
+    const { given, taken } = shares([f], fruits, 1)
+    c.note(f.node, 'Value', given + '% of all value')
+    c.note(f.node, 'Effort', taken + '% of all effort')
+  }
   if (!picks.length) {
     c.find('No capability has a gap to its target.')
     return
@@ -892,11 +987,12 @@ function report(c: Context, fruits: readonly Fruit[], picks: readonly Fruit[]) {
   }
   if (fruits.length > 5)
     c.find(
-      'Half of the value needs only ' +
+      (half.length === 1
+        ? 'The best capability gives'
+        : 'The best ' + count(half.length, 'capability') + ' give') +
+        ' half of the value for ' +
         shares(half, fruits).taken +
-        '% of the effort, in ' +
-        count(half.length, 'capability') +
-        '.',
+        '% of the effort.',
       half.map((f) => f.node),
     )
   const top = [...fruits].sort((a, b) => b.effort - a.effort)[0]
@@ -904,7 +1000,7 @@ function report(c: Context, fruits: readonly Fruit[], picks: readonly Fruit[]) {
   if (fruits.length > 5 && one.taken > one.given)
     c.find(
       top.node.short +
-        ' has the highest fruit: it needs ' +
+        ' is the highest fruit: it needs ' +
         one.taken +
         '% of the effort and gives ' +
         one.given +

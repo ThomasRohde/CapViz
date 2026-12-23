@@ -38,21 +38,30 @@ function broken(words: readonly { text: string; width: number }[], limit: number
   return lines
 }
 
-/** The largest name that fits in a circle. */
-function inside(c: Context, name: string, r: number, max: number, min: number): Tag | undefined {
+/** The largest name that fits in a circle. In a pale circle, it can go a little over the edge. */
+function inside(
+  c: Context,
+  name: string,
+  r: number,
+  max: number,
+  min: number,
+  over: number,
+): Tag | undefined {
   // Many sizes are tried for each name, so measure each word only one time.
   const unit = (text: string) =>
     c.atlas.memo('unit ' + c.text.face.family + text, () => c.text.width(text, 100, 600) / 100)
   const words = name.split(/\s+/).map((text) => ({ text, width: unit(text) }))
   for (let size = Math.min(max, r * 0.6); size >= min; size -= 0.5)
-    for (const wide of [1.5, 1.7, 1.86]) {
+    for (const wide of [1.5, 1.7, 1.86, 2.1]) {
       const lines = broken(words, (r * wide) / size, unit(' '))
       if (!lines) continue
       const leading = size * 1.04
       const top = (-lines.length * leading) / 2
       const ok = lines.every((l, i) => {
         const y = Math.max(Math.abs(top + i * leading), Math.abs(top + (i + 1) * leading)) - size * 0.16
-        return y < r && (l.width * size) / 2 <= Math.sqrt(r * r - y * y) - 1.5
+        // Only the smallest names go over the edge. A larger one gets smaller.
+        const free = size <= min + 1 ? over : Math.min(over, -1.5)
+        return y < r && (l.width * size) / 2 <= Math.sqrt(r * r - y * y) + free
       })
       if (ok) return { lines: lines.map((l) => l.text), size, leading, below: false }
     }
@@ -60,14 +69,18 @@ function inside(c: Context, name: string, r: number, max: number, min: number): 
 }
 
 /** A circle and the room that it needs with its name. A name that must be there can stand below. */
-function sized(c: Context, node: Node, r: number, must: boolean, size: number) {
-  const tag = inside(c, node.short, r, 18, must ? size - 0.5 : 9.5)
+function sized(c: Context, node: Node, r: number, must: boolean, size: number, calm: boolean) {
+  const least = c.width < 1000 ? 8 : 9.5
+  const tag = inside(c, node.short, r, 18, must ? size - 0.5 : least, calm ? 2 : -1.5)
   if (tag || !must) return { r, tag, room: r, lift: 0 }
   const lines = c.text.wrap(node.short, size, Math.max(74, 2 * r), 600)
   const leading = size * 1.04
   const tall = 2 * r + 3 + lines.length * leading
-  const wide = Math.max(...lines.map((l) => c.text.width(l, size, 600)))
-  const room = Math.max(tall / 2, Math.hypot(wide / 2, tall / 2 - leading * 0.7) + 1)
+  // The room is a circle, so the lower corners of each line must be in it.
+  const corners = lines.map((l, i) =>
+    Math.hypot(c.text.width(l, size, 600) / 2, tall / 2 - (lines.length - 1 - i) * leading - size * 0.3),
+  )
+  const room = Math.max(tall / 2, ...corners) + 1
   return { r, tag: { lines, size, leading, below: true }, room, lift: tall / 2 - r }
 }
 
@@ -85,16 +98,22 @@ export interface Plate {
 export function plateOf(c: Context, s: Split, most: number, tall: boolean, across: number): Plate {
   const items = s.copies.length
   if (!items) return { waist: 0, lanes: 0, depth: 0, lane: 0, step: 0, size: 0, name: 0 }
+  if (tall) {
+    // Rows of names over the waist. The threads go up and down between them.
+    const size = 11
+    const widest = Math.max(...s.copies.map((x) => c.text.width(x.node.short, size, 600)))
+    const name = Math.min(112, widest)
+    const lane = name + 50
+    const lanes = clamp(
+      Math.round((items / most) ** 0.45 * 4),
+      1,
+      Math.min(items, Math.floor((across * 0.84) / lane)),
+    )
+    return { waist: lane * lanes, lanes, depth: Math.ceil(items / lanes), lane, step: 22, size, name }
+  }
   // The same rule for all parts of the model, so that a wide waist always means more copies.
   const waist =
-    Math.min(across * 0.84, most * (tall ? 60 : 27)) *
-    (items / most) ** (tall ? 0.45 : clamp(0.45 + (across - 420) / 1500, 0.45, 0.72))
-  if (tall) {
-    const lanes = clamp(Math.round(waist / 108), 1, items)
-    const lane = Math.max(waist / lanes, 104)
-    const depth = Math.ceil(items / lanes)
-    return { waist: lane * lanes, lanes, depth, lane, step: 31, size: 11, name: lane - 2 }
-  }
+    Math.min(across * 0.84, most * 27) * (items / most) ** clamp(0.45 + (across - 420) / 1500, 0.45, 0.72)
   const depth = Math.ceil((across < 600 ? 11.4 : 13.4) / (waist / items))
   const lanes = Math.ceil(items / depth)
   const lane = waist / lanes
@@ -155,7 +174,13 @@ function measure(
     const one = (node: Node, side: 0 | 1, hollow: boolean) => {
       const r = Math.max(2.5, scale * Math.sqrt(weigh(node)))
       const must = side === 1 || (tied.has(node) && plan.ends)
-      return { node, side, hollow, tied: tied.has(node), ...sized(c, node, r, must, plan.size) }
+      return {
+        node,
+        side,
+        hollow,
+        tied: tied.has(node),
+        ...sized(c, node, r, must, plan.size, !side && !tied.has(node)),
+      }
     }
     const all = [
       ...c.atlas.leaves.filter((l) => !gone.has(l)).map((l) => one(l, 0, false)),

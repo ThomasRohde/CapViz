@@ -4,6 +4,7 @@ import type { Box, Point } from '../scene/geometry.js'
 import { circle, g, n, path, rect } from '../scene/node.js'
 import type { Attrs, Mark } from '../scene/node.js'
 import { mix } from '../scene/color.js'
+import { groundOf } from '../scene/theme.js'
 import { alive } from './alive.js'
 import { plan } from './circuit-plan.js'
 import type { Area, Chip } from './circuit-plan.js'
@@ -12,6 +13,8 @@ import { count, defineView, list } from './view.js'
 import type { Bound, Context } from './view.js'
 
 const board = '#0A3D38'
+/** The table under the board in the dark. */
+const table = '#052321'
 /** The field of a domain. */
 const field = '#0E4842'
 const copper = '#237566'
@@ -33,9 +36,10 @@ export const circuit = defineView({
   family: 'quality',
   limit: 130,
   guide:
-    'Each chip is a capability. Its bar shows the work that AI can do. Important chips with much work are near the processor. Bright chips can start now. An open switch shows that a capability is not ready.',
+    'Each chip is a capability, and its bar shows the work that AI can do. Bright chips can start now. The green lines go to the best places to start. An open switch shows that a capability is not ready.',
   aspect: 1.6,
-  ground: () => board,
+  // The board is a thing on a table, so the ground of the page stays round it.
+  ground: (t) => groundOf(t, t.ground, table),
   channels: [
     {
       key: 'automation',
@@ -113,7 +117,7 @@ export const circuit = defineView({
       foot,
       (w, h) => {
         const size = {
-          width: w - 9,
+          width: w - (h < 34 ? 6 : 9),
           height: roomOn(h),
           max: least,
           min: least,
@@ -136,6 +140,7 @@ export const circuit = defineView({
       ),
     )
     c.add(
+      boardMark(c.width, c.height, foot),
       stitches(c.width, c.height - foot),
       p.areas.map((a) => areaMark(c, a, title, size, p.areas)),
       p.gaps.map(smallParts),
@@ -153,32 +158,54 @@ export const circuit = defineView({
       .filter((x) => !ready(x.node))
       .map((x): Chip => {
         const [px, py] = x.trace[x.trace.length - 1]
-        return { ...x, trace: [...x.trace.slice(0, -1), [px + x.side * reach, py]] }
+        return { ...x, trace: [...x.trace.slice(0, -1), [px + x.side * p.reach, py]] }
       })
     const live = p.chips.filter((x) => ready(x.node))
-    const start = live.filter((x) => kind(x.node) === 'start')
+    const top = c.atlas.leaves.filter((l) => kind(l) === 'start').sort(by)
+    const wait = c.atlas.leaves.filter((l) => kind(l) === 'prepare').sort(by)
+    // The list on the processor has these, so the board shows the way to them.
+    const first = top.slice(0, 5)
+    const lit = p.chips.filter((x) => first.includes(x.node))
     c.add(
       wire(open, { stroke: copper }),
       wire(live, { stroke: gold }),
-      // Small lights run from the processor to the chips that can start.
-      [20, 44, 68].map((first, k) =>
-        wire(
-          start.filter((_, i) => i % 3 === k),
-          {
-            stroke: '#FFFFFF',
-            'stroke-dasharray': '5 67',
-            'stroke-dashoffset': -first,
-            // One dash and one space further, so that the movement has no jump.
-            ...alive('run', { time: 3.4 + k * 0.7, by: first + 72 }),
-          },
+      wire(lit, { stroke: board, 'stroke-width': 6.5 }),
+      wire(lit, { stroke: light, 'stroke-width': 3 }),
+      // Small lights run from the processor to these chips.
+      wire(lit, {
+        stroke: '#FFFFFF',
+        'stroke-width': 3,
+        'stroke-dasharray': '7 113',
+        'stroke-dashoffset': -40,
+        // One dash and one space further, so that the movement has no jump.
+        ...alive('run', { time: 5, by: 160 }),
+      }),
+      p.chips.map((chip) =>
+        chipMark(
+          c,
+          chip,
+          kind(chip.node),
+          ready(chip.node),
+          work,
+          least,
+          p.reach,
+          first.includes(chip.node),
         ),
       ),
-      p.chips.map((chip) => chipMark(c, chip, kind(chip.node), ready(chip.node), work, least)),
     )
-    const top = c.atlas.leaves.filter((l) => kind(l) === 'start').sort(by)
-    const wait = c.atlas.leaves.filter((l) => kind(l) === 'prepare').sort(by)
+    const order = [...top, ...wait]
+    for (const l of c.atlas.leaves) {
+      const now = kind(l)
+      c.note(
+        l,
+        'AI',
+        now === 'start' ? 'Can start now' : now === 'prepare' ? 'Must improve first' : 'Less work for AI',
+      )
+      if (now === 'start') c.note(l, 'Place in the list', order.indexOf(l) + 1 + ' of ' + top.length)
+    }
+    const unknown = wait.some((l) => level.of(l) === undefined)
     c.add(
-      processorMark(c, p.processor, p.pins, top.length ? top : wait, top.length > 0, work),
+      processorMark(c, p.processor, p.pins, top.length ? top : wait, top.length > 0, work, weight),
       sign(
         c,
         p.left,
@@ -197,7 +224,12 @@ export const circuit = defineView({
         p.right,
         wait.length,
         'must improve first',
-        'AI can do ' + share100(work, high) + ' or more, but the switch is open.',
+        'AI can do ' +
+          share100(work, high) +
+          ' or more, but ' +
+          (wait.length === 1 ? 'it is' : 'they are') +
+          ' not ready' +
+          (unknown ? ', or not known.' : '.'),
         orange,
         1,
       ),
@@ -217,9 +249,6 @@ export const circuit = defineView({
 /** A part of the work. Many models give it from 0 to 100 without a unit. */
 const share100 = (work: Bound, value: number | undefined) =>
   work.text(value) + (value !== undefined && !work.unit && work.high === 100 ? '%' : '')
-
-/** The distance from a chip to the open end of its switch. */
-const reach = 14
 
 /** The place of a domain: a lighter field with a white line round it, open to the processor. */
 function areaMark(c: Context, a: Area, title: number, size: number, all: readonly Area[]): Mark {
@@ -286,15 +315,56 @@ function stitches(width: number, height: number): Mark[] {
   ]
 }
 
+/** The contacts at the lower edge of the board: where each one is, with a free place for the key. */
+function contacts(width: number) {
+  const all = Math.floor((width - 90) / 13)
+  const from = (width - all * 13) / 2
+  const skip = Math.round(all * 0.31)
+  return { from, all, skip }
+}
+
+/** The board with its lower edge, which goes into a slot. */
+function boardMark(width: number, height: number, foot: number): Mark {
+  const [x0, x1, y0, y1] = [-9, width + 9, -8, height - foot + 3]
+  const { from, all, skip } = contacts(width)
+  const low = height + 3
+  const r = 12
+  /** One part of the lower edge, from right to left. */
+  const tab = (right: number, left: number) => [
+    [right, y1],
+    [right, low - 4],
+    [right - 4, low],
+    [left + 4, low],
+    [left, low - 4],
+    [left, y1],
+  ]
+  const key = from + skip * 13
+  const edge = [...tab(from + all * 13 + 5, key + 21), ...tab(key + 5, from - 5)]
+  const p = (x: number, y: number) => n(x) + ' ' + n(y)
+  return path(
+    [
+      'M' + p(x0 + r, y0),
+      'L' + p(x1 - r, y0),
+      'Q' + p(x1, y0) + ' ' + p(x1, y0 + r),
+      'L' + p(x1, y1 - r),
+      'Q' + p(x1, y1) + ' ' + p(x1 - r, y1),
+      ...edge.map(([x, y]) => 'L' + p(x, y)),
+      'L' + p(x0 + r, y1),
+      'Q' + p(x0, y1) + ' ' + p(x0, y1 - r),
+      'L' + p(x0, y0 + r),
+      'Q' + p(x0, y0) + ' ' + p(x0 + r, y0) + 'Z',
+    ].join(''),
+    { fill: board, stroke: '#1C6A5F', 'stroke-width': 1.6 },
+  )
+}
+
 /** The gold contacts at the edge of the board. */
 function fingers(width: number, height: number, foot: number): Mark {
-  const count = Math.floor((width - 90) / 13)
-  const from = (width - count * 13) / 2
-  const skip = Math.round(count * 0.31)
+  const { from, all, skip } = contacts(width)
   return path(
-    range(count)
+    range(all)
       .filter((i) => i !== skip && i !== skip + 1)
-      .map((i) => 'M' + n(from + i * 13 + 2) + ' ' + n(height - foot + 5) + 'h9v' + n(foot - 5) + 'h-9Z')
+      .map((i) => 'M' + n(from + i * 13 + 2) + ' ' + n(height - foot + 5) + 'h9v' + n(foot - 4) + 'h-9Z')
       .join(''),
     { fill: gold },
   )
@@ -328,9 +398,12 @@ function sign(
   const big = String(value)
   const w = c.text.width(big, size, 700)
   const room = b.width - w - 40
-  const head = Math.min(20, size * 0.42, room / c.text.width(what, 1, 700)),
-    small = Math.min(13.5, size * 0.3)
-  const lines = small >= 9.5 ? c.text.wrap(why, small, room) : []
+  const head = Math.min(20, size * 0.42, room / c.text.width(what, 1, 700))
+  // One line is better than two, also when it is a little smaller.
+  const most = Math.min(13.5, size * 0.3)
+  const one = room / c.text.width(why, 1)
+  const small = one >= 10 ? Math.min(most, one) : most
+  const lines = small >= 9.5 ? c.text.wrap(why, small, room + 0.1) : []
   const wide = Math.max(c.text.width(what, head, 700), ...lines.map((l) => c.text.width(l, small)))
   const x = way < 0 ? b.x + 30 : b.x + Math.max(10, b.width - 30 - w - 12 - wide)
   const y = b.y + b.height / 2
@@ -352,10 +425,19 @@ function sign(
 
 const barOn = (h: number) => Math.max(3, Math.min(7, h * 0.14))
 /** The height for the name on a chip. */
-const roomOn = (h: number) => h - barOn(h) - (h < 34 ? 5.5 : 10)
+const roomOn = (h: number) => h - barOn(h) - (h < 34 ? 3 : 10)
 
 /** A chip with its name, its bar of ten lamps, and gold pins when it has power. */
-function chipMark(c: Context, chip: Chip, kind: Kind, on: boolean, work: Bound, least: number): Mark {
+function chipMark(
+  c: Context,
+  chip: Chip,
+  kind: Kind,
+  on: boolean,
+  work: Bound,
+  least: number,
+  reach: number,
+  first: boolean,
+): Mark {
   const { x, y, width: w, height: h } = chip.box
   const face = kind === 'start' ? light : kind === 'prepare' ? black : dim
   const ink = kind === 'start' ? black : kind === 'prepare' ? '#FFFFFF' : '#A9C7C0'
@@ -370,9 +452,9 @@ function chipMark(c: Context, chip: Chip, kind: Kind, on: boolean, work: Bound, 
     room = roomOn(h)
   const tight = h < 34
   const size = {
-    width: w - 9,
+    width: w - (tight ? 6 : 9),
     height: room,
-    max: Math.max(12.5, Math.min(18, h * 0.2)),
+    max: tight ? least + 1.5 : Math.max(12.5, Math.min(26, h * 0.2)),
     min: least,
     weight: kind === 'leave' ? 500 : 700,
     lines: 2,
@@ -384,7 +466,7 @@ function chipMark(c: Context, chip: Chip, kind: Kind, on: boolean, work: Bound, 
     (kind !== 'leave' && room >= least && w > 46 ? c.text.place(chip.node.short, size) : undefined)
   const part = work.part(chip.node) ?? 0
   const cell = (w - 12) / 10
-  const [bx, by] = [x + 6, y + h - bar - (tight ? 3 : 5)]
+  const [bx, by] = [x + 6, y + h - bar - (tight ? 2 : 5)]
   const lit: string[] = [],
     dark: string[] = []
   range(10).forEach((i) => {
@@ -411,6 +493,7 @@ function chipMark(c: Context, chip: Chip, kind: Kind, on: boolean, work: Bound, 
   })
   const sx = chip.side < 0 ? x : x + w
   const cy = y + h / 2
+  const dot = reach > 10 ? 2.4 : 1.8
   return c.cap(
     chip.node,
     chip.box,
@@ -419,12 +502,12 @@ function chipMark(c: Context, chip: Chip, kind: Kind, on: boolean, work: Bound, 
     rect(x, y, w, h, {
       rx: 3,
       fill: face,
-      stroke: kind === 'prepare' ? orange : null,
-      'stroke-width': kind === 'prepare' ? 1.6 : null,
+      stroke: kind === 'prepare' ? orange : first ? '#FFFFFF' : null,
+      'stroke-width': kind === 'prepare' ? 1.6 : first ? 2.6 : null,
       'data-mark': 1,
     }),
     name &&
-      c.block(x + w / 2, y + (tight ? 2 : 3.5) + room / 2, name, {
+      c.block(x + w / 2, y + (tight ? 1 : 3.5) + room / 2, name, {
         fill: ink,
         'font-weight': kind === 'leave' ? 500 : 700,
       }),
@@ -433,16 +516,26 @@ function chipMark(c: Context, chip: Chip, kind: Kind, on: boolean, work: Bound, 
       ? path(lit.join(''), { fill: kind === 'start' ? black : light })
       : path(lit.join(''), { fill: kind === 'prepare' ? orange : '#6F918B', 'fill-opacity': 0.9 }),
     on
-      ? circle(sx + chip.side * 3, cy, 2.6, { fill: gold })
+      ? circle(sx + chip.side * 3, cy, first ? 3.4 : 2.6, { fill: first ? light : gold })
       : [
-          path('M' + n(sx + chip.side * reach) + ' ' + n(cy) + 'l' + n(-chip.side * 9) + ' -8', {
-            stroke: orange,
-            'stroke-width': 1.8,
-            'stroke-linecap': 'round',
-            fill: 'none',
-          }),
-          circle(sx + chip.side * reach, cy, 2.4, { fill: orange }),
-          circle(sx + chip.side * 2.5, cy, 2.4, { fill: orange }),
+          path(
+            'M' +
+              n(sx + chip.side * reach) +
+              ' ' +
+              n(cy) +
+              'l' +
+              n(-chip.side * reach * 0.64) +
+              ' ' +
+              n(-reach * 0.57),
+            {
+              stroke: orange,
+              'stroke-width': 1.8,
+              'stroke-linecap': 'round',
+              fill: 'none',
+            },
+          ),
+          circle(sx + chip.side * reach, cy, dot, { fill: orange }),
+          circle(sx + chip.side * dot, cy, dot, { fill: orange }),
         ],
   )
 }
@@ -454,6 +547,7 @@ function processorMark(
   nodes: readonly Node[],
   start: boolean,
   work: Bound,
+  weight?: Bound,
 ): Mark {
   const legs = pins
     .map(({ at, way }) =>
@@ -465,49 +559,67 @@ function processorMark(
   const rows = nodes.slice(0, 5)
   const wide = b.width > 300
   const big = Math.min(19, b.height * 0.115)
-  const top = b.y + Math.max(12, b.height * 0.08)
-  const pitch = Math.min(31, (b.y + b.height - top - big * 1.5 - 14) / 5)
+  // A small processor has a thin edge, so that the list keeps its size.
+  const edge = b.height < 120 ? 5 : 8
+  const pitch = Math.min(31, (b.height - edge * 2 - Math.max(6, b.height * 0.12) - big * 1.5) / 5)
   const x = b.x + (wide ? 30 : 16),
     right = b.x + b.width - (wide ? 30 : 16)
-  // One size for all names, so that the longest one fits.
+  const value = start ? light : orange
+  const head = start ? 'Start here' : nodes.length ? 'Improve these first' : 'Nothing to start'
+
+  // The order of the list comes from two values, so a wide list shows both.
+  const small = Math.min(13, b.height * 0.075)
+  const last = Math.max(3.4 * small, c.text.width(work.label, small))
+  const second = right - last - 26
+  const room = second - x - c.text.width(head, big, 700) - 20
+  const title = [weight?.label, 'Importance'].find((t) => t && c.text.width(t, small) <= room)
+  const both = wide && !!weight && !!title
   const share = c.text.width('100%', 1, 700)
+  const fold = b.height < 120 ? 10 : 17
+  // One size for all names, so that the longest one fits.
   const size = Math.max(
     c.width < 1000 ? 7.5 : 9.5,
     Math.min(
       16,
       b.height * 0.092,
-      ...rows.map((l) => (right - x - 10) / (c.text.width(l.short, 1, 600) + share)),
+      ...rows.map((l) =>
+        both
+          ? (second - x - 24) / (c.text.width(l.short, 1, 600) + 0.6)
+          : (right - x - 10) / (c.text.width(l.short, 1, 600) + share),
+      ),
     ),
   )
-  const head = start ? 'Start here' : nodes.length ? 'Improve these first' : 'Nothing to start'
-  const from = top + (b.height - (top - b.y) * 2 - big * 1.6 - pitch * 5) / 2
+  const from = b.y + (b.height - big * 1.6 - pitch * Math.max(1, rows.length)) / 2
+  const quiet = { 'text-anchor': 'end', fill: '#A9C7C0' }
   return g(
     {},
     path(legs, { fill: gold }),
     rect(b.x, b.y, b.width, b.height, { rx: 7, fill: black }),
-    rect(b.x + 8, b.y + 8, b.width - 16, b.height - 16, { rx: 4, fill: '#172227' }),
-    path('M' + n(b.x + 8) + ' ' + n(b.y + 25) + 'v-13l4-4h13Z', { fill: gold }),
-    c.label(x, from + big, head, big, { 'font-weight': 700, fill: silk }),
-    wide &&
-      rows.length > 0 &&
-      c.label(right, from + big, work.label, size * 0.82, { 'text-anchor': 'end', fill: '#A9C7C0' }),
+    rect(b.x + edge, b.y + edge, b.width - edge * 2, b.height - edge * 2, { rx: 4, fill: '#172227' }),
+    path(
+      'M' + n(b.x + edge) + ' ' + n(b.y + edge + fold) + 'v' + n(4 - fold) + 'l4-4h' + n(fold - 4) + 'Z',
+      { fill: gold },
+    ),
+    c.label(x, from + big, head, big, { 'font-weight': 700, fill: nodes.length ? value : silk }),
+    wide && rows.length > 0 && c.label(right, from + big, work.label, small, quiet),
+    both && rows.length > 0 && c.label(second, from + big, title, small, quiet),
     rows.map((l, i) => {
       const y = from + big * 1.6 + i * pitch
-      const value = share100(work, work.of(l))
-      const w = c.text.width(value, size, 700)
+      const line = y + pitch / 2 + size * 0.36
+      const text = share100(work, work.of(l))
+      const free = both ? second - x - 24 : right - x - c.text.width(text, size, 700) - 12
       return g(
         { 'data-cap': l.id },
         rect(x, y, right - x, pitch, { fill: black, 'fill-opacity': 0 }),
         path('M' + n(x) + ' ' + n(y) + 'H' + n(right), { stroke: '#33444A', 'stroke-width': 1 }),
-        c.label(x, y + pitch / 2 + size * 0.36, c.text.cut(l.short, size, right - x - w - 12, 600), size, {
-          fill: silk,
-          'font-weight': 600,
-        }),
-        c.label(right, y + pitch / 2 + size * 0.36, value, size, {
-          fill: start ? light : orange,
-          'text-anchor': 'end',
-          'font-weight': 700,
-        }),
+        c.label(x, line, c.text.cut(l.short, size, free, 600), size, { fill: silk, 'font-weight': 600 }),
+        both &&
+          c.label(second, line, weight.text(weight.of(l)), size, {
+            fill: silk,
+            'text-anchor': 'end',
+            'font-weight': 600,
+          }),
+        c.label(right, line, text, size, { fill: value, 'text-anchor': 'end', 'font-weight': 700 }),
       )
     }),
   )
@@ -587,12 +699,14 @@ function tell(
     const [l] = wait
     const now = level.of(l)
     c.find(
-      l.short +
-        ' must wait. AI can do ' +
+      (top.length ? 'Not yet: ' : 'Improve ') +
+        l.short +
+        (top.length ? '' : ' first') +
+        '. AI can do ' +
         share100(work, work.of(l)) +
         ' of the work, but the ' +
         lower(level.label) +
-        (now === undefined ? ' is not known.' : ' is only ' + level.text(now) + '.'),
+        (now === undefined ? ' is not known.' : ' is ' + level.text(now) + '.'),
       [l],
     )
   }
@@ -605,10 +719,11 @@ function tell(
   if (most && c.atlas.domains.length > 1)
     c.find(
       most.d.short +
-        ' waits the most. AI can help in ' +
+        ' has the largest part that is not ready: ' +
+        most.off.length +
+        ' of the ' +
         (most.off.length + most.on.length) +
-        ' of its capabilities, and ' +
-        (most.on.length ? most.off.length + ' of them are not ready.' : 'none of them is ready.'),
+        ' capabilities where AI can do much.',
       most.off,
     )
 }
