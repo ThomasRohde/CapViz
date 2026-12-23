@@ -7,23 +7,17 @@ export default {
   description:
     'A business capability map for a telecom operator: {count} capabilities with descriptions, from network to billing. Download it for Excel. Free, without sign-up.',
   ground: '#e8f1ff',
-  views: ['shockwave', 'transit', 'bedrock', 'pulse', 'territory'],
+  cover: 'balance',
+  views: ['map', 'outage', 'transit', 'balance', 'forecast', 'compass', 'mobile'],
   typical:
     'The network takes {share:network-build+network-operations} of the money in this model. The work that connects a customer to it, such as orders, fault diagnosis and the record of each cable, costs little, and many other capabilities need it. New phones in September and the sales in November leave few weeks for a large change.',
   questions: [
     {
-      ask: 'If we lose the record of our network, who feels it in one day?',
-      view: 'shockwave',
-      params: { capability: 'network-inventory', hours: 24 },
+      ask: 'We lose the record of our network for one working day. How far does the failure go?',
+      view: 'outage',
+      params: { capability: 'network-inventory', hours: 8 },
     },
-    {
-      ask: 'Which weak capability is on more than one customer journey?',
-      view: 'transit',
-      finding: 1,
-    },
-    {
-      ask: 'In which weeks can we change a large system?',
-      view: 'pulse',
-    },
+    { ask: 'How few capabilities take half of the money?', view: 'balance' },
+    { ask: 'Which weak capability holds back the most strong ones?', view: 'ladders', finding: 1 },
   ],
 }

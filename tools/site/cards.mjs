@@ -33,9 +33,9 @@ for (const { id, question } of views.filter((v) => !wanted.length || wanted.incl
     continue
   }
   // A still picture is at its best at the end of the slider.
-  const { params, card: last } = textOf(id)
+  const { params, card: last, cardSize = [860, 722], smallSize = [720, 450] } = textOf(id)
   const full = last ? { params: { ...params, ...last } } : {}
-  const large = scene(id, [860, 722], { legend: false, ...full })
+  const large = scene(id, cardSize, { legend: false, ...full })
   await page.setViewportSize({ width: 1200, height: 630 })
   await page.setContent(`<!doctype html>${style}
     <div class="card" style="background: ${large.ground}; color: ${large.ink}">
@@ -53,11 +53,11 @@ for (const { id, question } of views.filter((v) => !wanted.length || wanted.incl
   let quality = 84
   let card
   do card = await page.screenshot({ type: 'jpeg', quality })
-  while (card.length > 88_000 && (quality -= 6) > 50)
+  while (card.length > 88_000 && (quality -= 6) > 40)
   writeFileSync(folder + id + '.jpg', card)
 
   // The browser also makes the small picture, so the tool needs no other program.
-  const tile = scene(id, [720, 450], { legend: false, ...full })
+  const tile = scene(id, smallSize, { legend: false, ...full })
   await page.setViewportSize({ width: 720, height: 450 })
   await page.setContent(
     `<!doctype html>${style}<div class="map" style="width: 720px; height: 450px; background: ${tile.ground}">${toSvg(tile, { ground: false })}</div>`,

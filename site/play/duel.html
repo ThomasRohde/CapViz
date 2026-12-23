@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <title>Head to head</title>
-<meta name="claude:search" content="A fast game in which you choose the more important of two business capabilities, again and again. After 20 choices it shows your ranking, how sure it is, and where you disagree with the importance in the model.">
+<meta name="claude:search" content="A fast game with business capabilities. Choose the more important of two, again and again. The page makes an order with a probable range for each place, and shows where it disagrees with the model. Several people can put their orders together with short codes, without a server. It ends with one page: the order, the disagreements and three talks to hold. It takes your own model.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <style>
 :root {
-  --one: #ff97b7; --on-one: #141a17;      /* left corner, and you */
-  --two: #0c4b3b; --on-two: #ffffff;      /* right corner, and the model */
-  --paper: #f6f8f7; --ink: #141a17; --soft: #55605b; --line: #cdd6d2;
-  --tower: 366px; --slant: 74px; --shift: 13vw; --pad: 32px;
+  --one: #ff97b7; --on-one: #141a17;      /* left corner: the player */
+  --two: #0c4b3b; --on-two: #ffffff;      /* right corner: the other side, for example the model */
+  --paper: #f6f8f7; --ink: #141a17; --soft: #55605b; --line: #cdd6d2; --key: #e0e7e4; --fault: #a3123f;
+  --kit-paper: #ffffff; --kit-ink: #141a17; --kit-fault: #a3123f;
+  --tower: clamp(350px, 31vw, 430px); --slant: 74px; --shift: 12vw; --pad: 32px;
   --hit: cubic-bezier(.16, 1, .3, 1); --land: cubic-bezier(.3, 1.5, .5, 1);
   color-scheme: light;
 }
@@ -19,32 +20,34 @@
 html, body { margin: 0; background: var(--paper); color: var(--ink); }
 body { font: 16px/1.45 'DM Sans', system-ui, sans-serif; overflow-x: hidden; }
 [hidden] { display: none !important; }
-h1, h2, .name, .bill, .count { font-family: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif; }
-h1, h2 { margin: 0; font-weight: 600; font-size: clamp(32px, 3.2vw, 42px); line-height: 1.08; letter-spacing: -.01em; text-wrap: balance; }
-button, select { font: inherit; color: inherit; cursor: pointer; }
-.plain { min-height: 44px; padding: 0 16px; border: 0; border-radius: 6px; background: #e3e9e6; font-weight: 600; }
-.plain:hover { background: #d3dcd8; }
-.plain:disabled { color: #6c7772; cursor: default; background: #ebefed; }
-.main { background: var(--ink); color: #fff; }
-.main:hover { background: #2f3a35; }
-#headline:focus { outline: 0; }
+h1, h2, h3, h4, .name, .bill, .count { font-family: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif; margin: 0; font-weight: 600; line-height: 1.08; }
+h1, h2 { font-size: clamp(32px, 3.2vw, 42px); letter-spacing: -.01em; text-wrap: balance; }
+h3 { font-size: 24px; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button, select, summary { cursor: pointer; }
+.key { min-height: 44px; padding: 0 16px; border: 0; border-radius: 6px; background: var(--key); color: var(--ink); font-weight: 600; font-size: 15px; white-space: nowrap; }
+.key:hover { background: #d0dad6; }
+.key:disabled { color: #67726d; cursor: default; background: #ebefed; }
+.key.main { background: var(--ink); color: #fff; }
+.key.main:hover { background: #2f3a35; }
+.key[aria-pressed='true'] { background: var(--two); color: #fff; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+h1:focus, h2:focus { outline: 0; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-/* the game */
-#game { height: 100dvh; min-height: 680px; display: flex; flex-direction: column; }
-header { display: flex; align-items: center; gap: 12px; padding: 14px 24px; }
-header h1 { flex: 1; }
-h1 select { appearance: none; min-height: 44px; margin: -6px 0; padding: 0 .8em 0 0; border: 0; border-bottom: 3px solid var(--ink); border-radius: 0; font: inherit; letter-spacing: inherit; field-sizing: content;
+/* ---- The game ---- */
+#game { height: 100dvh; min-height: 640px; display: flex; flex-direction: column; }
+header { display: flex; align-items: center; gap: 10px; padding: 14px 24px 12px; }
+header h1 { flex: 1; min-width: 0; white-space: nowrap; }
+h1 select { appearance: none; max-width: 100%; min-height: 44px; margin: -6px 0; padding: 0 .85em 0 0; border: 0; border-bottom: 3px solid var(--ink); border-radius: 0; font: inherit; letter-spacing: inherit; field-sizing: content; text-overflow: ellipsis;
   background: linear-gradient(45deg, transparent 50%, var(--ink) 50%) right 9px center / 9px 9px no-repeat, linear-gradient(-45deg, transparent 50%, var(--ink) 50%) right 0 center / 9px 9px no-repeat; }
-.aim { white-space: nowrap; }
-h1 option { font: 16px 'DM Sans', sans-serif; }
-.count { font-size: 24px; font-weight: 600; white-space: nowrap; margin-right: 8px; font-variant-numeric: tabular-nums; }
+option, optgroup { font: 16px 'DM Sans', sans-serif; }
+.count { font-size: 23px; white-space: nowrap; margin-right: 6px; font-variant-numeric: tabular-nums; }
 #fuse { height: 6px; background: var(--ink); transform: scaleX(0); }
 #fuse.run { animation: burn 5s linear forwards; }
 @keyframes burn { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
-#arena { position: relative; flex: 1; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+#arena { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .field, .tower { transform: translateX(calc(var(--push, 0) * var(--shift))); transition: transform .34s var(--land); }
 .hit .field, .hit .tower { transition: transform .2s var(--hit); }
 .hit { animation: thud .22s linear; }
@@ -56,446 +59,808 @@ h1 option { font: 16px 'DM Sans', sans-serif; }
 .one .word { left: calc(24vw + var(--pad)); right: calc(var(--slant) * .55 + 6px); transform-origin: 0 50%; }
 .two .word { right: calc(24vw + var(--pad)); left: calc(var(--slant) * .55 + 6px); text-align: right; transform-origin: 100% 50%; }
 .name { font-weight: 700; font-size: var(--name, 64px); line-height: .92; letter-spacing: -.02em; }
-.full { font-size: 16px; line-height: 1.35; max-width: 19em; }
+.full { font-size: 15px; line-height: 1.35; max-width: 21em; }
+.full > span { display: block; }
 .two .full { align-self: flex-end; }
-.key { width: 60px; height: 52px; padding: 11px; border: 3px solid currentColor; border-bottom-width: 8px; border-radius: 9px; fill: none; stroke: currentColor; stroke-width: 4; transition: translate .1s; }
-.two .key { align-self: flex-end; transform: scaleX(-1); }
-.field:hover .key { translate: 0 3px; }
+.arrow { width: 60px; height: 52px; padding: 11px; border: 3px solid currentColor; border-bottom-width: 8px; border-radius: 9px; fill: none; stroke: currentColor; stroke-width: 4; transition: translate .1s; }
+.two .arrow { align-self: flex-end; transform: scaleX(-1); }
+.field:hover .arrow { translate: 0 3px; }
 .field:focus-visible { outline: 0; }
-.field:focus-visible .key { outline: 4px solid currentColor; outline-offset: 5px; }
-.wins .word { transform: scale(1.2); transition: transform .2s var(--hit); }
+.field:focus-visible .arrow { outline: 4px solid currentColor; outline-offset: 5px; }
+.wins .word { transform: scale(1.18); transition: transform .2s var(--hit); }
 .loses .word { transform: translateY(75%) rotate(9deg); opacity: 0; transition: transform .24s cubic-bezier(.5, 0, 1, .6), opacity .24s; }
 .two.loses .word { transform: translateY(75%) rotate(-9deg); }
+.level .word { transform: scale(.9); }
 .fresh .word { transform: translateY(-46px) scale(.94); opacity: 0; transition: none; }
 
+/* The tower: the order, and for each name a bar from its first to its last probable place */
 .tower { position: absolute; top: 0; bottom: 0; left: calc(50% - var(--tower) / 2); width: var(--tower); display: flex; flex-direction: column; pointer-events: none; padding: 14px 0 12px; }
 .tower p { margin: 0; font-size: 14px; line-height: 1.35; }
-#beat { padding-left: calc(var(--slant) / 2 + 12px); padding-right: 0; min-height: 20px; font-weight: 600; }
+#beat { padding: 0 6px 0 calc(var(--slant) / 2 + 12px); height: 38px; margin-bottom: -14px !important; font-weight: 600; line-height: 1.3; }
 .bill { position: relative; flex: 1; margin: 6px 0; }
 .bill > * { position: absolute; left: 0; top: 0; white-space: nowrap; }
 .spot { font: 500 14px/1 'Barlow Semi Condensed', sans-serif; color: var(--soft); font-variant-numeric: tabular-nums; }
-.row { font-size: 32px; line-height: 1; font-weight: 700; padding: 0 .22em .06em; letter-spacing: -.01em; transform-origin: 0 50%; transition: transform .42s var(--land), background .2s, color .2s; }
-.row.up { background: var(--one); color: var(--on-one); z-index: 2; }
-.row.up.right, .row.down.left { background: var(--two); color: var(--on-two); }
-.row.down { background: var(--one); color: var(--on-one); z-index: 1; }
-.meter { padding-right: 46px; margin-left: -4px; min-height: 60px; }
-.meter b { font: 700 22px/1 'Barlow Semi Condensed', sans-serif; }
-footer { padding: 9px 24px 11px; font-size: 13px; color: var(--soft); }
+.row { font-size: 32px; line-height: 1; font-weight: 700; padding: 0 .22em .06em; letter-spacing: -.01em; transform-origin: 0 50%; transition: transform .42s var(--land), background .2s, color .2s, opacity .2s; }
+.row.p { background: var(--one); color: var(--on-one); z-index: 2; }
+.row.g { background: var(--two); color: var(--on-two); z-index: 2; }
+.row.away, .rail.away { opacity: 0; }
+.rail { width: var(--rail); height: 9px; transition: transform .42s var(--land), opacity .2s; }
+.rail::before { content: ''; position: absolute; inset: 4px 0; background: var(--line); }
+.rail i { position: absolute; top: 0; left: 0; height: 9px; width: 100%; transform-origin: 0 50%; transition: transform .42s var(--hit), background .42s; background: var(--ink); }
+.rail b { position: absolute; top: -3px; left: -2px; width: 4px; height: 15px; background: var(--ink); transition: transform .42s var(--hit), opacity .2s; }
+.foot { display: flex; align-items: center; gap: 12px; padding-right: 40px; margin-left: -2px; }
+.foot p { flex: 1; } .foot b { font: 700 22px/1 'Barlow Semi Condensed', sans-serif; }
+#even { pointer-events: auto; padding: 0 12px; }
+#bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 9px 24px 11px; font-size: 13px; line-height: 1.4; color: var(--soft); }
+#bar p { margin: 0; flex: 1 0 100%; }
+.pick { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; color: var(--ink); }
+.pick select, .group select, .group input, .group textarea, dialog input, dialog select { min-height: 44px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--key); font-weight: 600; font-size: 15px; max-width: 100%; }
+.pick select { max-width: 270px; text-overflow: ellipsis; }
+#notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0; padding: 8px 24px; background: var(--ink); color: #fff; font-size: 15px; }
+#notice .key { background: #fff; color: var(--ink); }
+#notice :focus-visible { outline-color: #fff; }
 
-/* the result */
-#result { display: grid; grid-template-columns: minmax(340px, 400px) minmax(0, 1fr); }
-.say { padding: 30px 26px 24px 32px; display: flex; flex-direction: column; gap: 14px; min-height: 100dvh; }
+/* ---- The result ---- */
+#top { display: grid; grid-template-columns: minmax(340px, 400px) minmax(0, 1fr); }
+.say { padding: 26px 26px 24px 32px; display: flex; flex-direction: column; gap: 14px; }
 .say p, .say ul { margin: 0; }
 .say ul { padding: 0; list-style: none; display: grid; gap: 12px; }
-.say li { padding-left: 14px; border-left: 6px solid var(--line); }
+.say li { padding-left: 14px; border-left: 6px solid var(--line); font-size: 15px; line-height: 1.4; }
+.say li b { font: 700 20px/1.2 'Barlow Semi Condensed', sans-serif; display: block; }
 .say li.you { border-color: var(--one); }
 .say li.model { border-color: var(--two); }
-.small { font-size: 14px; color: var(--soft); }
-.buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
-#picture { position: relative; height: 100dvh; min-height: 640px; max-height: 900px; }
+.small { font-size: 13px; line-height: 1.45; color: var(--soft); }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.say > .buttons:last-child { margin-top: auto; padding-top: 6px; }
+.versus { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 15px; }
+.versus select { min-height: 44px; padding: 0 10px; border: 0; border-radius: 6px; font-weight: 600; max-width: 250px; text-overflow: ellipsis; background: var(--key); }
+.versus .l { background: var(--one); } .versus .r { background: var(--two); color: #fff; }
+#picture { position: sticky; top: 0; align-self: start; height: 100dvh; min-height: 600px; max-height: 860px; }
 #picture svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #picture text { font-family: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif; font-weight: 600; }
-.cord { fill: none; stroke-linecap: butt; stroke-dasharray: 1; stroke-dashoffset: 0; animation: pull .7s .25s var(--hit) backwards; }
+.cord { fill: none; stroke-linecap: butt; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.go .cord { animation: pull .7s .45s var(--hit) backwards; }
 @keyframes pull { from { stroke-dashoffset: 1; } }
-.slab-one { animation: from-left .45s var(--hit); }
-.slab-two { animation: from-right .45s var(--hit); }
+.go .slab-one { animation: from-left .45s var(--hit); }
+.go .slab-two { animation: from-right .5s .25s var(--hit) backwards; }
 @keyframes from-left { from { transform: translateX(-60%); } }
 @keyframes from-right { from { transform: translateX(60%); } }
-.method { grid-column: 1 / -1; padding: 30px 24px 32px; border-top: 1px solid var(--line); }
-.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.top .buttons { padding: 0; margin: 0; }
-[aria-pressed='true'] { background: var(--ink); color: #fff; }
-[aria-pressed='true']:hover { background: var(--ink); }
-#map { height: 760px; margin: 14px 0 20px; }
-#map g[data-cap]:not(.cv-on, [data-group]) text { display: none; }
-#map .cv-on text { font-size: 13px; }
-.rules { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; }
-.rules p { margin: 0; font-size: 14px; }
+.desk { display: grid; grid-template-columns: minmax(320px, 380px) minmax(0, 820px); gap: 30px 34px; justify-content: center; align-items: start; padding: 34px 32px 40px; background: #dfe7e3; }
+.group { display: grid; gap: 14px; } .group p { margin: 0; font-size: 15px; } .group p.small { font-size: 13px; color: #48524d; }
+.group section { display: grid; gap: 8px; }
+.group h4 { font-size: 19px; }
+.group input, .group textarea { background: #fff; width: 100%; font-weight: 500; }
+.group input { max-width: 220px; margin-top: 4px; display: block; }
+.group textarea { height: 120px; padding: 10px; font: 13px/1.45 ui-monospace, Consolas, monospace; resize: vertical; }
+.group .key { background: #c6d3cd; } .group .key:hover { background: #b6c6bf; } .group .key.main { background: var(--ink); }
+.code { margin: 0; padding: 10px 12px; border-radius: 6px; background: #fff; font: 13px/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
+.found { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; line-height: 1.4; }
+.found .bad { color: var(--fault); font-weight: 600; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.tools .key { background: #c6d3cd; } .tools .key.main { background: var(--ink); }
+details summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
 
-@media (max-width: 1240px) { #map g text { display: none; } }   /* too small to read: the map is only a plan */
+.sheet { background: #fff; padding: 30px 34px 26px; font-size: 14px; line-height: 1.4; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.sheet header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 0 0 10px; border-bottom: 3px solid var(--ink); margin-bottom: 12px; }
+.sheet header h3 { font-size: 30px; text-wrap: balance; } .sheet header p { margin: 0; text-align: right; font-size: 13px; flex: none; }
+.sheet p { margin: 0 0 8px; }
+.sheet .lead { font: 600 20px/1.28 'Barlow Semi Condensed', sans-serif; margin: 0 0 12px; }
+.sheet h4 { font-size: 18px; margin: 16px 0 5px; }
+.sheet table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sheet th { text-align: left; font-weight: 500; font-size: 13px; line-height: 1.2; padding: 0 10px 4px 0; vertical-align: bottom; border-bottom: 1px solid var(--ink); }
+.sheet td { padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.sheet .order td { padding-block: 3px; vertical-align: middle; line-height: 1.2; }
+.sheet .order .n { width: 26px; text-align: right; padding-right: 10px; } .sheet .order .who { text-align: center; padding: 0 4px; min-width: 30px; } .sheet .order th.who { padding-bottom: 4px; } .sheet .order .who + td:not(.who), .sheet .order .who + th:not(.who) { padding-left: 10px; }
+.sheet .order .who.up { background: #ffc4d6; } .sheet .order .who.down { background: #b9d5ca; } .sheet .order .name1 { white-space: nowrap; }
+.sheet .order th.chart, .sheet .order td.chart { width: 34%; } .sheet .many th.chart, .sheet .many td.chart { width: 24%; }
+.sheet .order tr.talk td { font-weight: 700; }
+.lane { position: relative; height: 18px; } .lane i { position: absolute; }
+.lane .r { top: 1px; height: 9px; background: var(--one); } .lane .m { top: 12px; height: 5px; background: var(--two); } .lane .d { top: -1px; height: 13px; width: 4px; margin-left: -2px; background: var(--ink); }
+.ends { display: flex; justify-content: space-between; }
+.talks td:first-child { width: 24px; font-weight: 700; } .talks b { font-weight: 700; } .talks .line { width: 27%; }
+.sheet .fill { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 26px 0 12px; } .sheet .fill span { border-top: 1px solid var(--ink); padding-top: 4px; font-size: 13px; }
+.sheet .small { margin: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 13px; margin-top: 6px; } .legend i { display: inline-block; width: 22px; height: 9px; margin-right: 6px; background: var(--one); } .legend i.m { height: 5px; vertical-align: 2px; background: var(--two); } .legend i.d { width: 4px; height: 13px; vertical-align: -2px; background: var(--ink); }
+
+/* ---- Dialogs ---- */
+dialog.own { width: min(760px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; background: #fff; color: var(--ink); overflow: auto; }
+dialog::backdrop { background: rgb(12 20 17 / .7); }
+dialog.own form > div { padding: 24px 28px 8px; } dialog.own p { margin: 0 0 10px; } dialog.own h2 { font-size: 32px; margin-bottom: 12px; }
+dialog.own footer { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 28px; background: #fff; border-top: 1px solid var(--line); } dialog.own footer p { margin: 0; font-weight: 600; flex: 1 1 200px; }
+dialog.own input[type=text] { width: 100%; }
+.caps { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0 18px; } .caps h3 { grid-column: 1 / -1; font-size: 19px; margin: 14px 0 2px; }
+.caps label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; line-height: 1.2; cursor: pointer; } .caps input { width: 20px; height: 20px; min-height: 0; margin: 0; flex: none; accent-color: var(--two); }
+
+@media (max-width: 1180px) { header h1 { font-size: 32px; } }
+@media (max-width: 1080px) { #top { grid-template-columns: 330px minmax(0, 1fr); } .say { padding: 22px 20px; } .desk { grid-template-columns: minmax(0, 820px); } .group { grid-template-columns: 1fr 1fr; gap: 20px 30px; align-items: start; } .group > h3, .group > .wide { grid-column: 1 / -1; } }
 @media (max-width: 900px) {
   :root { --tower: 0px; --slant: 40px; --shift: 15vw; --pad: 16px; }
   #game { height: auto; min-height: 100dvh; }
-  header { flex-wrap: wrap; padding: 10px 16px; gap: 6px 8px; }
-  header h1 { flex: 1 0 100%; }
-  .count { flex: 1; }
-  #arena { flex: none; height: 216px; }
+  #game > header { flex-wrap: wrap; padding: 10px 16px; gap: 6px 8px; }
+  #game > header h1 { flex: 1 0 100%; font-size: clamp(22px, 6.1vw, 40px); white-space: normal; } h1 select { max-width: calc(100% - .7em); }
+  .count { flex: 1; margin: 0; }
+  #arena { flex: none; height: 206px; }
   .word { gap: 8px; }
-  .full { font-size: 14px; line-height: 1.25; }
-  .key { width: 44px; height: 38px; padding: 7px; border-bottom-width: 6px; }
+  .full { font-size: 13px; line-height: 1.25; } .full .more { display: none; }
+  .arrow { width: 44px; height: 38px; padding: 7px; border-bottom-width: 6px; }
   .tower { position: static; width: auto; transform: none !important; padding: 8px 16px 0; }
-  #beat { padding-left: 0; }
-  .bill { flex: none; height: 330px; }
-  .meter { margin: 0; padding: 0; min-height: 62px; }
-  footer { padding: 8px 16px 12px; }
-  #result { display: flex; flex-direction: column; gap: 14px; }
+  #beat { padding-left: 0; white-space: normal; }
+  .bill { flex: none; height: 344px; }
+  .foot { margin: 0; padding: 0; min-height: 48px; }
+  #bar { padding: 10px 16px 14px; } #bar p { flex: 1 0 100%; }
+  .pick { flex: 1 1 100%; } .pick select, .pick button { flex: 1; max-width: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; } .pick span { width: 66px; flex: none; }
+  #bar > .key { flex: 1; } #notice { padding: 8px 16px; }
+  #top { display: flex; flex-direction: column; gap: 14px; }
   .say { display: contents; }
-  #result .say > * { margin: 0 16px; order: 2; }
-  #result #headline { order: 0; margin-top: 16px; }
-  #result #lead { order: 0; }
-  #picture { order: 1; height: 540px; min-height: 0; }
-  .method { order: 3; margin-top: 10px; padding: 24px 16px; }
-  #map { height: 78vw; }
-  .rules { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 26px; }
+  #top .say > * { margin: 0 16px; order: 2; }
+  #top .say > .first { order: 0; } #top #headline { margin-top: 16px; }
+  #picture { position: relative; order: 1; align-self: stretch; height: 540px; min-height: 0; }
+  .desk { padding: 22px 12px 28px; margin-top: 18px; } .group { grid-template-columns: minmax(0, 1fr); }
+  .sheet { padding: 18px 14px; } .sheet header { display: block; } .sheet header p { text-align: left; margin-top: 6px; } .sheet header h3 { font-size: 26px; } .sheet .lead { font-size: 18px; }
+  .sheet .off { display: none; } .ends span:nth-child(2) { display: none; } .talks .line { display: none; } .sheet .fill { gap: 12px; } .wrap { overflow-x: auto; }
+  dialog.own form > div { padding: 18px 16px 6px; } dialog.own footer { padding: 10px 16px; }
 }
 @media (min-width: 600px) and (max-width: 900px) {
-  #arena { height: 300px; }
+  #arena { height: 300px; } .full .more { display: block; }
   .tower { width: 560px; margin: 0 auto; }
-  .bill { height: 400px; }
+  .bill { height: 420px; } .pick { flex: 1 1 40%; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { --shift: 0px; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .loses .word { transform: none !important; opacity: .25; }
-  .wins .word, .fresh .word { transform: none; }
+  .wins .word, .fresh .word, .level .word { transform: none; }
+  .fresh .word { opacity: 1; }
   #fuse { display: none; }
+}
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body { background: none; } #game, #top, .group, .tools, dialog { display: none !important; } .desk { display: block; padding: 0; background: none; }
+  .sheet { padding: 0; font-size: 12px; line-height: 1.3; } .sheet header h3 { font-size: 25px; } .sheet .lead { font-size: 17px; margin-bottom: 8px; } .sheet h4 { margin: 10px 0 3px; font-size: 15px; } .sheet td { padding-block: 3px; } .sheet .order td { padding-block: 1px; } .sheet th { font-size: 11px; } .sheet .small, .legend { font-size: 10.5px; line-height: 1.35; } .sheet .fill { margin: 24px 0 8px; } .sheet tr { break-inside: avoid; }
+  .dense { font-size: 11px; } .dense .lane { height: 14px; } .dense .lane .r { height: 7px; } .dense .lane .m { top: 9px; height: 4px; } .dense .lane .d { height: 10px; } .dense .fill { margin-top: 18px; } .dense .small { font-size: 9.5px; } .dense p { margin-bottom: 5px; }
+  .packed { font-size: 10px; } .packed .order td { padding-block: 0; line-height: 1.1; } .packed .lane { height: 12px; } .packed .lane .r { height: 6px; } .packed .lane .m { top: 8px; height: 3px; } .packed .lane .d { height: 9px; } .packed h4 { margin-top: 6px; font-size: 13px; } .packed .lead { font-size: 14px; margin-bottom: 4px; } .packed .small, .packed .legend { font-size: 9px; line-height: 1.25; } .packed .talks td { padding-block: 1.5px; line-height: 1.2; }
 }
 </style>
 </head>
 <body>
 <main id="game">
   <header>
-    <h1><span class="aim">To <select id="strategy" aria-label="Strategy">
-      <option>win with advice</option><option>run at low cost</option><option>grow in home loans</option>
-    </select>,</span> which matters more?</h1>
+    <h1 tabindex="-1">Which <select id="question" aria-label="The question"></select>?</h1>
     <span class="count" id="count"></span>
-    <button class="plain" id="undo">Undo</button>
-    <button class="plain" id="again">Restart</button>
+    <button class="key" id="undo">Undo</button>
+    <button class="key" id="stop">Result</button>
   </header>
+  <p id="notice" hidden></p>
   <div id="fuse"></div>
   <div id="arena">
-    <button class="field one"><span class="word"><svg class="key" viewBox="0 0 32 22" aria-hidden="true"><path d="M31 11H3M12 2 3 11l9 9"/></svg><span class="name"></span><span class="full"></span></span></button>
-    <button class="field two"><span class="word"><svg class="key" viewBox="0 0 32 22" aria-hidden="true"><path d="M31 11H3M12 2 3 11l9 9"/></svg><span class="name"></span><span class="full"></span></span></button>
+    <button class="field one"><span class="word"><svg class="arrow" viewBox="0 0 32 22" aria-hidden="true"><path d="M31 11H3M12 2 3 11l9 9"/></svg><span class="name"></span><span class="full"></span></span></button>
+    <button class="field two"><span class="word"><svg class="arrow" viewBox="0 0 32 22" aria-hidden="true"><path d="M31 11H3M12 2 3 11l9 9"/></svg><span class="name"></span><span class="full"></span></span></button>
   </div>
-  <footer>Use the arrow keys, tap or swipe. The black bar runs for 5 seconds, and a slower choice still counts. The range next to a name is its probable place. Rule: each choice is one win in a Bradley-Terry ranking. The 16 are the two capabilities with the most yearly spend in each of the 8 domains. The bank and its values are invented samples.</footer>
+  <div id="bar">
+    <span class="pick"><span>Model</span><button class="key" id="model"></button></span>
+    <label class="pick"><span>Compare</span><select id="set"></select></label>
+    <button class="key" id="several">Several people</button>
+    <button class="key" id="again">Restart</button>
+    <button class="key" id="sound" aria-pressed="false">Sound</button>
+    <p id="fine"></p>
+  </div>
 </main>
 
 <main id="result" hidden>
-  <section class="say">
-    <h2 id="headline" tabindex="-1"></h2>
-    <p id="lead"></p>
-    <ul id="talks"></ul>
-    <p id="sure"></p>
-    <div class="buttons">
-      <button class="plain main" id="more">Make 10 more choices</button>
-      <button class="plain" id="copy">Copy the talk</button>
-      <button class="plain" id="restart">Restart</button>
-    </div>
-  </section>
-  <section id="picture"></section>
-  <section class="method">
-    <div class="top">
-      <h2>The importance on the map</h2>
-      <div class="buttons" role="group" aria-label="Importance on the map">
-        <button class="plain" id="mine" aria-pressed="true">Your order</button>
-        <button class="plain" id="theirs" aria-pressed="false">The model</button>
-      </div>
-    </div>
-    <div id="map"></div>
-    <div class="rules">
-      <p id="why"></p>
-      <p>Order: Bradley-Terry strengths with a normal prior. Assumption: about 1 choice in 6 is a slip or a close call. The next pair is close in strength and not yet well known.</p>
-      <p>Sureness: 1,000 random orders that fit your choices. A disagreement is sure when 80% of these orders put the capability outside the places of its importance, and at least two of your choices go against that importance. In a test with 300 random players, 77% of pairs were right after 20 choices, 81% after 30 and 84% after 40.</p>
-      <p>The model has one importance for all strategies. The three strategies are not in the model: we wrote them for this game. The bank and its values are invented samples.</p>
-    </div>
-  </section>
+  <div id="top">
+    <section class="say" id="say"></section>
+    <section id="picture"></section>
+  </div>
+  <div class="desk">
+    <section class="group" id="group"></section>
+    <section id="paper"></section>
+  </div>
 </main>
-<div class="sr" id="live" aria-live="polite"></div>
+<div class="sr" id="live" role="status"></div>
 
 <script type="module">
-import { createAtlas, mount } from '../lib/capviz.js';
+import * as kit from './kit.js';
+import * as codes from './codes.js';
+import { SURE, SPLIT, LEAST, MOST, against, apart, bands, between, circle, contrary, example, fit, goalFor, needs, nextPair, pack, sets, share, splits, unpack } from './duel-rules.js';
+
+const { el, count: many, list } = kit;
 const $ = (q) => document.querySelector(q);
-const data = await (await fetch('../models/retail-bank.json')).json();
-const atlas = createAtlas(data);
-const value = (channel, c) => atlas.number(channel, c);
-const label = (c) => c.short || c.name;
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 900px)');
+const svg = (tag, attrs, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const css = (e, vars) => { for (const k in vars) e.style.setProperty(k, vars[k]); return e; };
+const num = (v) => String(+v.toFixed(1));
+const small = (s) => (/^\S?[A-Z]/.test(s.slice(1)) ? s : s.charAt(0).toLowerCase() + s.slice(1));
+const big = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const span = ([a, b]) => (a === b ? `place ${a}` : `places ${a} to ${b}`);
+const tell = (t) => { $('#live').textContent = t; };
 
-// ---- the 16: the two capabilities with the most yearly spend in each domain ----
-const caps = atlas.domains.flatMap((d) => [...d.leaves].sort((a, b) => value('spend', b) - value('spend', a)).slice(0, 2));
-const N = caps.length;
-const pairs = N * (N - 1) / 2;
+// ---- What the player decides ----
+const people = () => ({ hospital: 'patients', airline: 'passengers' })[game.id] ?? 'customers';
+const QUESTIONS = {
+  1: { text: () => `matters more for our ${people()}`, why: (x) => `why does it matter more for our ${people()} than ${x}?`, look: 'importance' },
+  2: { text: () => 'would hurt more if it stopped', why: (x) => `why would it hurt more than ${x}?`, look: 'need' },
+  3: { text: () => 'needs money first', why: (x) => `why does it need money before ${x}?`, look: 'gap' },
+  [codes.OWN]: { text: () => own || 'comes first', why: (x) => `why is it above ${x}?`, look: 'importance' },
+};
+let game, atlas, question = 1, own = '', set, things = [], N = 0;
+const ask = () => `Which ${set?.domain || ![5, 6].includes(set?.rule) ? 'capability' : set.rule === 5 ? 'domain' : 'group'} ${QUESTIONS[question].text()}?`;
+const noun = () => (set.rule === 5 ? 'domains' : set.rule === 6 ? 'groups' : 'capabilities');
 
-// The table opens in play: six sample choices in which more spend wins. Each choice of the player removes one.
-const bySpend = caps.map((_, i) => i).sort((a, b) => value('spend', caps[b]) - value('spend', caps[a]));
-const money = [5, 0, 4, 1, 3, 2].map((k) => ({ win: bySpend[k], lose: bySpend[k + 8] }));
+const five = (role) => (c) => kit.five(atlas, role, c);
+const gapOf = (c) => { const a = five('target')(c), b = five('maturity')(c); return a === undefined || b === undefined ? undefined : a - b; };
+const values = { cost: (c) => kit.value(atlas, 'cost', c), importance: (c) => kit.value(atlas, 'importance', c), gap: gapOf };
+const fits = (a) => (a.leaves.length < LEAST ? `This game compares capabilities, and it needs ${LEAST} or more. This model has ${a.leaves.length}.` : '');
+const leaves = (node) => (node.leaves?.length ? node.leaves : [node]);
 
-// ---- ranking: Bradley-Terry strengths, normal prior, normal approximation around the best fit ----
-const SPREAD = 2;                                  // assumption: the spread of the strengths before any choice
-const chance = (d) => 1 / (1 + Math.exp(-d));      // the chance that a gap d in strength wins one choice
-const dice = seeded(11);
-const draws = Array.from({ length: 1000 }, () => caps.map(() => Math.sqrt(-2 * Math.log(1 - dice())) * Math.cos(2 * Math.PI * dice())));
-
-function seeded(s) {
-  return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+function thingsOf(nodes) {
+  const names = nodes.map(kit.name), twice = (s) => names.filter((x) => x === s).length > 1;
+  const uses = ['products', 'journeys'].map((r) => kit.group(atlas, r)).find(Boolean), runs = kit.group(atlas, 'units');
+  return nodes.map((node, i) => {
+    const has = (s) => s.items.filter((x) => x.nodes.some((n) => leaves(n).some((c) => leaves(node).includes(c)))).map((x) => x.name);
+    const where = node.domain && node.domain !== node ? node.domain.name : '', used = uses ? has(uses) : [], who = runs ? has(runs) : [];
+    const inside = leaves(node).length > 1 ? leaves(node).map(kit.name) : null;
+    const short = (a, n = 3) => (a.length > n + 1 ? `${a.slice(0, n).join(', ')} and ${a.length - n} more` : list(a));
+    return {
+      node, name: twice(names[i]) && where ? `${names[i]} (${node.domain.short || where})` : names[i],
+      full: [node.name.toLowerCase() === names[i].toLowerCase() ? where : where ? `${node.name}, in ${where}` : node.name, inside ? short(inside) : node.description ? cut(node.description, 110) : used.length ? `${uses.label}: ${short(used)}` : ''].filter(Boolean),
+      who: who.length ? `${runs.label}: ${short(who, 2)}` : '',
+    };
+  });
 }
-function inverse(m) {
-  const a = m.map((row, i) => [...row, ...row.map((_, j) => +(i === j))]);
-  for (let c = 0; c < N; c++) {
-    const p = a[c][c];
-    for (let j = 0; j < 2 * N; j++) a[c][j] /= p;
-    for (let r = 0; r < N; r++) {
-      const f = a[r][c];
-      if (r !== c && f) for (let j = 0; j < 2 * N; j++) a[r][j] -= f * a[c][j];
-    }
-  }
-  return a.map((row) => row.slice(N));
-}
-function rank(choices) {
-  const s = caps.map(() => 0);
-  let cov;
-  for (let round = 0; round < 12; round++) {       // Newton steps to the best fit
-    const h = caps.map((_, i) => caps.map((_, j) => (i === j ? 1 / SPREAD ** 2 : 0)));
-    const g = s.map((v) => -v / SPREAD ** 2);
-    for (const { win: a, lose: b } of choices) {
-      const p = chance(s[a] - s[b]), w = p * (1 - p);
-      g[a] += 1 - p; g[b] -= 1 - p;
-      h[a][a] += w; h[b][b] += w; h[a][b] -= w; h[b][a] -= w;
-    }
-    cov = inverse(h);
-    for (let i = 0; i < N; i++) s[i] += cov[i].reduce((sum, v, j) => sum + v * g[j], 0);
-  }
-  const order = caps.map((_, i) => i).sort((a, b) => s[b] - s[a]);
-  const place = []; order.forEach((c, k) => { place[c] = k + 1; });
-  // 1,000 orders that fit the choices: strengths = best fit + L z, with L Lᵀ = cov
-  const L = caps.map(() => Array(N).fill(0));
-  for (let i = 0; i < N; i++) for (let j = 0; j <= i; j++) {
-    let v = cov[i][j];
-    for (let k = 0; k < j; k++) v -= L[i][k] * L[j][k];
-    L[i][j] = i === j ? Math.sqrt(v) : v / L[j][j];
-  }
-  let right = 0;
-  const places = caps.map(() => []);               // places[c] = the place of c in each of the 1,000 orders
-  for (const z of draws) {
-    const t = s.map((v, i) => { for (let k = 0; k <= i; k++) v += L[i][k] * z[k]; return v; });
-    [...t.keys()].sort((a, b) => t[b] - t[a]).forEach((c, k) => places[c].push(k + 1));
-    for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) right += t[order[i]] > t[order[j]];
-  }
-  const range = places.map((p) => { const q = [...p].sort((a, b) => a - b); return [q[100], q[899]]; });
-  return { s, cov, order, place, places, range, sure: right / pairs / draws.length };
-}
-// The next pair is the one whose answer tells the most: close in strength, and not yet well known.
-function choosePair({ s, cov }, own) {
-  const key = (a, b) => Math.min(a, b) * N + Math.max(a, b);
-  const asked = new Set(own.map((c) => key(c.win, c.lose))), last = own.at(-1);
-  let best = -1, pair;
-  for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) {
-    if (asked.has(key(a, b)) && asked.size < pairs) continue;
-    const p = chance(s[a] - s[b]);
-    let score = Math.log(1 + p * (1 - p) * (cov[a][a] + cov[b][b] - 2 * cov[a][b])) * (1 + Math.random() * .06);
-    if (last && [last.win, last.lose].some((c) => c === a || c === b)) score *= .7;   // give a name some rest
-    if (score > best) { best = score; pair = [a, b]; }
-  }
-  return Math.random() < .5 ? pair : pair.reverse();
-}
+const cut = (s, n) => (s.length > n ? s.slice(0, s.lastIndexOf(' ', n)) + '…' : s);
 
-// ---- the game ----
-const left = $('.one'), right = $('.two'), arena = $('#arena');
-let own = [], goal = 20, pair, locked = false, timers = [], table;
+// ---- What the model says about the same things ----
+function looks() {
+  const out = [], parts = things.some((t) => leaves(t.node).length > 1), call = (s) => (parts ? `Mean ${small(s)}` : s), mean = (f) => (t) => { const v = leaves(t.node).map(f).filter((x) => x !== undefined); return v.length ? v.reduce((a, b) => a + b) / v.length : undefined; };
+  const add = (id, label, what, f, say, up, down) => {
+    const v = things.map((t) => { const x = f(t); return x === undefined ? x : Math.round(x * 1e6) / 1e6; }), known = v.filter((x) => x !== undefined);
+    if (known.length < N * 0.6 || new Set(known).size < 2) return;
+    out.push({ id, label, what, v, band: bands(v), say: (i) => (v[i] === undefined ? 'no value' : say(v[i])), short: (i) => (v[i] === undefined ? '' : num(v[i])), up, down, full: known.length === N });
+  };
+  const m = kit.measure(atlas, 'importance'), unit = (x, y = kit.measure(atlas, x)) => (y?.unit === '%' ? '%' : y?.unit ? ` ${y.unit}` : '');
+  if (m) {
+    const of = m.unit ? '' : ` of ${num(m.domain[1])}`, f = (v) => num(v) + (of || unit('importance')), label = small(call(m.label));
+    const at = (c, p) => (c.full ? ` At place ${p}, the model gives ${f([...c.v].sort((a, b) => b - a)[p - 1])}.` : '');
+    add('importance', call(m.label), `the ${label}`, mean(values.importance), (v) => `${label} ${f(v)}`, (c, i, p) => `Is its ${label} too low in the model?${at(c, p)}`, (c, i, p) => `Is its ${label} too high in the model?${at(c, p)}`);
+  }
+  if (atlas.links.length) {
+    const need = needs(atlas), f = (t) => { const inside = new Set(leaves(t.node)), out = new Set(); for (const c of inside) for (const x of need.get(c) ?? []) if (!inside.has(x)) out.add(x); return out.size; };
+    add('need', 'Capabilities that need it', 'the number of capabilities that need it', f, (v) => (v ? `${many(v, 'capability needs', 'capabilities need')} it directly` : 'no capability needs it directly'), () => 'What stops when it stops? Perhaps the model does not have all links.', (c, i) => `Did we think of ${c.v[i] === 1 ? 'that one' : 'them'}?`);
+  }
+  if (kit.measure(atlas, 'target') && kit.measure(atlas, 'maturity')) {
+    add('gap', call('Distance to the target'), `the ${small(call('Distance to the target'))}`, mean(gapOf), (v) => (Math.abs(v) < 0.05 ? 'at its target' : `${num(Math.abs(v))} ${num(Math.abs(v)) === '1' ? 'point' : 'points'} ${v > 0 ? 'below' : 'above'} its target`), () => 'Is its target too low in the model, or its maturity too high?', () => 'Is that target right?');
+  }
+  const cost = kit.measure(atlas, 'cost');
+  if (cost) {
+    const f = (t) => { const v = leaves(t.node).map(values.cost); return v.includes(undefined) ? undefined : v.reduce((a, b) => a + b, 0); };
+    add('cost', cost.label, `the ${small(cost.label)}`, f, (v) => `${small(cost.label)} ${num(v)}${unit('cost')}`, () => 'Do we spend too little on it?', () => 'Do we spend too much on it, or did we forget what it does?');
+  }
+  return out;
+}
+let looking = '', all = [];
+const look = () => all.find((x) => x.id === looking) ?? all.find((x) => x.id === QUESTIONS[question].look) ?? all[0];
+
+// ---- The state of the game ----
+let choices = [], goal = 20, pair, locked = false, timers = [], now, saved = null, last = null;
+let me = '', chat = '', view = 'me', ends = [], invited = null;
 const later = (f, ms) => timers.push(setTimeout(f, calm.matches ? Math.min(ms, 250) : ms));
-const inPlay = () => [...money.slice(own.length), ...own];
+const deck = () => ({ rule: set.rule, at: set.at, list: set.list, print: codes.printOf(set.nodes, 16) });
+const want = () => ({ game: 'duel', question, ask: own, model: codes.printOf(atlas.leaves), deck: deck() });
+const myCode = (invite = false) => codes.write({ ...want(), invite, name: me }, (w) => pack(N, choices, w));
 
-const tower = document.createElement('div');
-tower.className = 'tower';
-tower.innerHTML = '<p id="beat"></p><div class="bill"></div><p class="meter"><b id="percent"></b> <span id="percent-say"></span></p>';
-const bill = tower.querySelector('.bill');
-const rows = caps.map((c) => { const r = document.createElement('div'); r.className = 'row'; r.textContent = label(c); bill.append(r); return r; });
-const spots = caps.map((_, k) => [String(k + 1), ''].map((t) => { const e = document.createElement('span'); e.className = 'spot'; e.textContent = t; bill.append(e); return e; }));
-const narrow = matchMedia('(max-width: 900px)');
-function placeTower() { narrow.matches ? arena.after(tower) : arena.append(tower); }
+const KEY = 'capviz-duel';
+function keep() {               // a phone can close this page while the player copies codes from a chat
+  try { sessionStorage.setItem(KEY, JSON.stringify({ code: myCode(), ask: own, chat, looking })); } catch { /* Without storage, the game still works. */ }
+}
+function kept() {
+  try { const k = JSON.parse(sessionStorage.getItem(KEY)); return k && { ...k, code: codes.find(k.code)[0] }; } catch { return null; }
+}
+/** Take the question and the set of a code. Returns false when this model does not have them. */
+function follow(code, words = code.ask) {
+  if (code.fault || code.game !== 'duel' || code.model !== codes.printOf(atlas.leaves) || !(QUESTIONS[code.question])) return false;
+  const found = code.deck.rule ? sets(atlas, values).find((s) => s.rule === code.deck.rule && s.at === code.deck.at) : ownSet(code.deck.list);
+  if (!found || codes.printOf(found.nodes, 16) !== code.deck.print) return false;
+  question = code.question; own = question === codes.OWN ? words : own; use(found);
+  return true;
+}
+const ownSet = (at) => { const nodes = at.map((i) => atlas.leaves[i]).filter(Boolean); return nodes.length < LEAST ? null : { rule: 0, at: 0, label: `${nodes.length} that you chose`, nodes, list: at }; };
+function use(next) {
+  set = next; things = thingsOf(set.nodes); N = things.length; all = looks(); goal = goalFor(N);
+}
 
+// ---- The arena ----
+const left = $('.one'), right = $('.two'), arena = $('#arena');
+const tower = el('div', { className: 'tower' }, el('p', { id: 'beat' }), el('div', { className: 'bill' }), el('div', { className: 'foot' }, el('p', { id: 'meter' }), el('button', { className: 'key', id: 'even', onclick: () => choose(2) }, 'Equal ', svg('svg', { width: 12, height: 14, viewBox: '0 0 12 14', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'aria-hidden': true }, null))));
+const bill = tower.querySelector('.bill'), meter = tower.querySelector('#meter'), beat = tower.querySelector('#beat');
+let rows = [], spots = [];
+tower.querySelector('#even svg').append(svg('path', { d: 'M6 1v11M1 7.500l5 5 5-5' }));
+const placeTower = () => (narrow.matches ? arena.after(tower) : arena.append(tower));
+
+let built = 0;
+function buildTower() {
+  placeTower();
+  rows = things.map((t) => ({ row: el('div', { className: 'row', textContent: t.name }), rail: el('div', { className: 'rail' }, el('i'), el('b')) }));
+  bill.replaceChildren(...rows.flatMap((r) => [r.row, r.rail]));
+  const H = built = bill.clientHeight, fit = Math.min(N, Math.max(6, Math.floor(H / (narrow.matches ? 27 : 29))));
+  spots = Array.from({ length: fit }, () => bill.appendChild(el('span', { className: 'spot' })));
+  for (const r of rows) r.wide = r.row.offsetWidth;
+  // All names have one size, so that the size does not steer the choice.
+  const pen = document.createElement('canvas').getContext('2d');
+  pen.font = "700 100px 'Barlow Semi Condensed'";
+  const longest = Math.max(...things.flatMap((t) => t.name.split(/[\s-]/)).map((w) => pen.measureText(w).width));
+  const wordy = Math.max(...things.map((t) => t.name.length));
+  css(arena, { '--name': Math.min(wordy > 26 ? 56 : 92, Math.floor(left.querySelector('.word').clientWidth / longest * 101)) + 'px' });
+}
 function drawTower() {
-  const last = inPlay().at(-1);
-  $('#beat').textContent = own.length ? `${label(caps[last.win])} wins` : 'A first order, from sample choices';
-  const rest = Math.max(0, money.length - own.length);
-  $('#percent').textContent = rest ? '' : Math.round(table.sure * 100) + '%';
-  $('#percent-say').textContent = rest ? `${rest} sample ${rest === 1 ? 'choice is' : 'choices are'} still in this order. In a sample, the higher yearly spend wins. Each choice of yours replaces one.`
-    : 'of pairs are probably in your order. A coin gives 50%.';
-  const W = bill.clientWidth, H = bill.clientHeight;
-  const small = narrow.matches, slant = small ? 0 : parseFloat(getComputedStyle(arena).getPropertyValue('--slant')) || 74;
-  const size = caps.map((_, k) => 15 + (small ? 11 : 17) * (1 - k / (N - 1)) ** 1.4);
-  const total = size.reduce((a, b) => a + b);
+  const slim = narrow.matches, W = bill.clientWidth, H = bill.clientHeight, shown = spots.length, slant = slim ? 0 : 74, rail = slim ? Math.min(150, W * .32) : Math.min(112, W * .27);
+  css(bill, { '--rail': rail + 'px' });
+  const order = choices.length ? [...now.order] : things.map((_, i) => i);
+  // A long order shows its first places, and the two names of the last choice.
+  const seen = order.slice(0, shown);
+  if (last) for (const c of [last[1], last[0]]) if (!seen.includes(c)) { let k = shown - 1; while (last.includes(seen[k])) k--; seen.splice(k, 1); seen.push(c); }
+  seen.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  const size = seen.map((_, k) => (choices.length ? 16 + (slim ? 9 : 17) * (1 - k / Math.max(1, shown - 1)) ** 1.4 : slim ? 19 : 22)), total = size.reduce((a, b) => a + b), room = Math.min(H, total * 1.9);
   let y = 0;
-  table.order.forEach((c, k) => {
-    const h = size[k] / total * H, mid = y + h / 2, x = slant / 2 - slant * mid / H + (small ? 0 : 6);
-    const [lo, hi] = table.range[c];
-    rows[c].style.transform = `translate(${x + 26}px, ${mid - 17}px) scale(${size[k] / 32})`;
-    rows[c].className = 'row' + (!own.length ? ' ' : c === last.win ? ' up ' : c === last.lose ? ' down ' : ' ') + (last.side || 'left');
-    spots[k][0].style.transform = `translate(${x + 20}px, ${mid - 7}px) translateX(-100%)`;
-    spots[k][1].style.transform = `translate(${small ? W : x + W - 14}px, ${mid - 7}px) translateX(-100%)`;
-    spots[k][1].textContent = lo === hi ? `${lo}` : `${lo} to ${hi}`;
+  rows.forEach((r) => { r.row.className = 'row away'; r.rail.className = 'rail away'; });
+  seen.forEach((c, k) => {
+    const h = size[k] / total * room, mid = y + h / 2, x = slim ? 0 : slant / 2 - slant * mid / H + 6, r = rows[c], free = W - rail - 26 - (slim ? 10 : 30);
+    const [lo, hi] = choices.length ? now.range[c] : [1, N], met = choices.some((o) => o[0] === c || o[1] === c), side = last && (c === last[0] ? last[3] : c === last[1] ? !last[3] : null);
+    r.row.className = 'row' + (side === null || !last || last[2] ? '' : side ? ' g' : ' p');
+    r.row.style.transform = `translate(${x + 26}px, ${mid - 17}px) scale(${Math.min(size[k] / 32, free / r.wide)})`;
+    r.rail.className = 'rail';
+    r.rail.style.transform = `translate(${x + W - rail - (slim ? 2 : 14)}px, ${mid - 5}px)`;
+    const [bar, dot] = r.rail.children, wide = (hi - lo + 1) / N;
+    bar.style.transform = `translateX(${(lo - 1) / N * rail}px) scaleX(${wide})`;
+    bar.style.background = `color-mix(in oklab, var(--ink) ${Math.round(22 + 78 * (1 - wide) ** .8)}%, var(--paper))`;
+    dot.style.transform = `translateX(${(now.place[c] - .5) / N * rail}px)`; dot.style.opacity = +met;
+    spots[k].textContent = choices.length ? order.indexOf(c) + 1 : '';
+    spots[k].style.transform = `translate(${x + 20}px, ${mid - 7}px) translateX(-100%)`;
     y += h;
   });
+  beat.textContent = !last ? (choices.length ? 'Your order' : 'No order yet. Your choices make it.') : last[2] ? `${things[last[0]].name} and ${things[last[1]].name}: equal` : `${things[last[0]].name} wins${seen.length < N ? `, and is at place ${now.place[last[0]]} of ${N}` : ''}`;
+  meter.replaceChildren(...(choices.length ? [el('b', { textContent: `${Math.round(now.right * 100)}%` }), ' of the pairs are probably in your order. A coin gives 50%.'] : ['A long bar: the place is open. A short bar: the place is nearly sure.']));
 }
 function showPair() {
   [left, right].forEach((f, i) => {
-    const c = caps[pair[i]];
-    f.querySelector('.name').textContent = label(c);
-    const same = c.name.toLowerCase() === label(c).toLowerCase();
-    f.querySelector('.full').textContent = same ? c.domain.name : `${c.name}, in ${c.domain.name}`;
-    f.dataset.id = c.id;
+    const t = things[pair[i]];
+    f.querySelector('.name').textContent = t.name;
+    f.querySelector('.full').replaceChildren(...t.full.map((s, k) => el('span', { textContent: s, className: k ? 'more' : '' })));
+    f.setAttribute('aria-label', `${t.name}. ${t.full.join('. ')}`);
   });
-  $('#count').textContent = `Choice ${own.length + 1} of ${goal}`;
-  $('#undo').disabled = !own.length;
+  $('#count').textContent = `Choice ${choices.length + 1} of ${goal}`;
+  $('#undo').disabled = !choices.length && !saved; $('#stop').disabled = !choices.length;
 }
 function startClock() {
   $('#fuse').className = '';
-  if (own.length) requestAnimationFrame(() => $('#fuse').classList.add('run'));
+  if (choices.length) requestAnimationFrame(() => $('#fuse').classList.add('run'));
 }
 function next(given) {
-  pair = given || choosePair(table, own);
+  pair = given || nextPair(now);
   showPair();
   left.className = 'field one fresh'; right.className = 'field two fresh';
   arena.classList.remove('hit');
   void arena.offsetWidth;                          // start the entry from the raised position
   left.className = 'field one'; right.className = 'field two';
-  document.documentElement.style.setProperty('--push', 0);
+  css(document.documentElement, { '--push': 0 });
   locked = false;
   startClock();
 }
+/** 0: the left side, 1: the right side, 2: equal. */
 function choose(i) {
-  if (locked || $('#game').hidden) return;
-  locked = true;
-  const [win, lose] = i ? [pair[1], pair[0]] : pair;
-  own.push({ win, lose, pair, side: i ? 'right' : 'left' });
-  table = rank(inPlay());
+  if (locked || $('#game').hidden || document.querySelector('dialog[open]')) return;
+  locked = true; saved = null;
+  const [a, b] = i === 1 ? [pair[1], pair[0]] : pair;
+  choices.push(i === 2 ? [a, b, 0.5] : [a, b, 1]);
+  last = [a, b, i === 2, i];
+  now = fit(N, choices);
   $('#fuse').className = '';
-  [left, right][i].classList.add('wins'); [left, right][1 - i].classList.add('loses');
+  if (i === 2) { left.classList.add('level'); right.classList.add('level'); }
+  else { [left, right][i].classList.add('wins'); [left, right][1 - i].classList.add('loses'); css(document.documentElement, { '--push': i ? -1 : 1 }); }
   arena.classList.add('hit');
-  document.documentElement.style.setProperty('--push', i ? -1 : 1);
-  drawTower();
+  drawTower(); knock(i === 2 ? .5 : 1 - (now.place[a] - 1) / (N - 1)); keep();
   $('#undo').disabled = false;
-  const done = own.length >= goal;
+  const done = choices.length >= goal;
   later(() => {
-    if (done) return showResult();
+    if (done) return show('me');
     next();
-    $('#live').textContent = `${label(caps[win])} wins. Next: ${label(caps[pair[0]])} or ${label(caps[pair[1]])}.`;
+    tell(`${i === 2 ? 'Equal' : `${things[a].name} wins`}. Next: ${things[pair[0]].name}, or ${things[pair[1]].name}.`);
   }, done ? 620 : 300);
 }
-function start() {
-  timers.forEach(clearTimeout); timers = [];
-  own = []; goal = 20;
-  play();
-}
+const halt = () => { timers.forEach(clearTimeout); timers = []; };
+/** Show the arena with the choices so far. */
 function play(given) {
-  $('#result').hidden = true; $('#game').hidden = false;
-  scrollTo(0, 0);
-  table = rank(inPlay());
-  setSizes(); next(given); drawTower();
+  halt();
+  $('#result').hidden = true; $('#game').hidden = false; scrollTo(0, 0);
+  now = fit(N, choices); controls(); buildTower(); next(given); drawTower(); keep();
+}
+/** Take another model, question or set, or only start again. Undo brings the old choices back, until the first new one. */
+function change(make = () => {}) {
+  if (choices.length) saved = { choices, question, own, set, goal, game };
+  choices = []; last = null; ends = []; make(); goal = goalFor(N);
+  play();
+  if (saved) { const t = `Undo brings back the ${many(saved.choices.length, 'choice')} from before.`; beat.textContent = t; tell(t); }
 }
 function undo() {
-  if (!own.length || $('#game').hidden) return;
-  timers.forEach(clearTimeout); timers = [];
-  play(own.pop().pair);
+  if ($('#game').hidden || (!choices.length && !saved)) return;
+  if (!choices.length) {
+    ({ game, question, own } = saved); atlas = game.atlas; kit.remember(game.id, game.text, game.part); use(saved.set); ({ choices, goal } = saved); saved = null; last = null;
+    play(); const t = `${many(choices.length, 'choice is back', 'choices are back')}.`; beat.textContent = t; tell(t); return;
+  }
+  const [a, b] = choices.pop();
+  last = null; play([a, b]);
+  tell(`The choice between ${things[a].name} and ${things[b].name} is open again.`);
+}
+function controls() {
+  $('#question').replaceChildren(...[1, 2, 3].map((q) => el('option', { value: q, textContent: QUESTIONS[q].text() })), ...(own ? [el('option', { value: codes.OWN, textContent: own })] : []), el('option', { value: 'write', textContent: 'Write your own question' }));
+  $('#question').value = question;
+  $('#model').textContent = game.name;
+  const found = sets(atlas, values), option = (s) => el('option', { value: `${s.rule} ${s.at}`, textContent: s.domain ? `${s.label} (${s.nodes.length})` : s.label });
+  const group = (label, a) => a.length && el('optgroup', { label }, a.map(option));
+  $('#set').replaceChildren(...[...found.filter((s) => ![4, 5, 6].includes(s.rule)).map(option), ...(set.rule ? [] : [option(set)]), el('option', { value: 'write', textContent: 'Choose them yourself' }), group('Larger parts', found.filter((s) => s.rule === 5 || s.rule === 6)), group('One domain', found.filter((s) => s.domain))].filter(Boolean));
+  $('#set').value = `${set.rule} ${set.at}`;
+  $('#fine').textContent = `${narrow.matches ? 'Tap a side.' : 'Use the arrow keys, or click a side.'} You see the values of the model only at the end, so that they do not steer you. The black line runs for 5 seconds, and a slower choice still counts. ${game.note}`;
+}
+/** How the page filled a set. */
+function mixRule() {
+  const by = [['cost', 'costs most'], ['importance', 'is most important']].find(([k]) => atlas.leaves.filter((c) => values[k](c) !== undefined).length > atlas.leaves.length / 2)?.[1] ?? 'most others need';
+  if (set.rule === 1) return `This set has the capability of each domain that ${by}, and then the next ones. `;
+  return set.domain && set.nodes.length < set.nodes[0].domain.leaves.length ? `This domain has ${set.nodes[0].domain.leaves.length} capabilities. The set has ${set.nodes.length}: ${by === 'most others need' ? 'those that most others need' : by === 'costs most' ? 'those that cost most' : 'the most important ones'}. ` : '';
 }
 
-// ---- the result: you against the importance in the model ----
-const PROOF = 2;                                   // a sure disagreement needs this many choices against the model
-let talk = '';
-function compare() {
-  const score = caps.map((c) => value('importance', c));
-  return caps.map((c, i) => {
-    const first = 1 + score.filter((v) => v > score[i]).length, end = first + score.filter((v) => v === score[i]).length - 1;
-    const place = table.place[i], higher = place < first;       // higher: the player puts it above the model
-    const gap = higher ? first - place : Math.max(0, place - end);
-    const sure = gap ? table.places[i].filter((p) => (higher ? p < first : p > end)).length / draws.length : 0;
-    // proof: the capabilities that the player chose against the importance in the model
-    const proof = own.filter((o) => (higher ? o.win === i && score[o.lose] > score[i] : o.lose === i && score[o.win] < score[i])).map((o) => (higher ? o.lose : o.win));
-    return { i, name: label(c), score: score[i], first, end, place, higher, gap, sure, proof: [...new Set(proof)].sort((a, b) => Math.abs(score[b] - score[i]) - Math.abs(score[a] - score[i])) };
+// ---- Sound: a knock, higher when the winner stands higher ----
+let audio = null;
+function knock(high) {
+  if (!audio) return;
+  const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(150 + 330 * high, t); o.frequency.exponentialRampToValueAtTime(70 + 160 * high, t + .14);
+  g.gain.setValueAtTime(.28, t); g.gain.exponentialRampToValueAtTime(.001, t + .22);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .24);
+}
+
+// ---- What the page says at the end ----
+const LINES = 3, ROWS = 24, PROOF = 2;
+/** The things that an order puts outside the places of the model. Only the sure ones become talks. `we` is the subject: "You" or "Anna". */
+function modelTalks(order, we) {
+  const c = look();
+  if (!c) return [];
+  return against(order, c.band, c.v).map((t) => {
+    const names = list(t.proof.slice(0, 2).map((i) => things[i].name));
+    return { ...t, title: things[t.i].name, proven: t.times >= PROOF, side: t.higher ? 'you' : 'model',
+      said: `${we}: place ${t.place}. The model: ${span(t.band)} (${c.say(t.i)}).${names && we !== 'The group' ? ` ${we} chose ${t.higher ? `it over ${names}` : `${names} over it`}.` : ''}`,
+      question: (t.higher ? c.up : c.down)(c, t.i, t.place), who: things[t.i].who };
   });
 }
-const byWeight = (a, b) => b.gap * b.sure - a.gap * a.sure;
-const sureTalks = (all) => all.filter((t) => t.gap && t.sure >= .8 && t.proof.length >= PROOF).sort(byWeight);
-const list = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
-function proofText(t) {
-  const names = list(t.proof.slice(0, 2).map((c) => `${label(caps[c])} (${value('importance', caps[c])})`));
-  return t.higher ? `You chose it over ${names}.` : `You chose ${names} over it.`;
+/** Near the top, the pairs that the choices do not decide. The page uses them when the model has nothing to compare with. */
+function openPairs(order) {
+  const top = order.order.slice(0, 5), out = [];
+  top.forEach((a, k) => top.slice(k + 1).forEach((b) => out.push({ a, b, p: order.above[a * N + b] })));
+  return out.filter((x) => x.p < SURE).sort((x, y) => x.p - y.p).slice(0, LINES).map(({ a, b, p }) => ({ i: a, title: `${things[a].name} or ${things[b].name}?`, side: 'you', said: `${things[a].name} is before ${things[b].name} in ${Math.round(p * 100)}% of the orders that fit the choices.`, question: 'Which one do we choose, and what decides it?', who: '' }));
 }
-const span = (a, b) => (a === b ? `place ${a}` : `places ${a} to ${b}`);
-function showResult() {
-  const all = compare(), aim = $('#strategy').value;
-  const sure = sureTalks(all), talks = sure.slice(0, 3), against = own.filter((c) => value('importance', caps[c.win]) < value('importance', caps[c.lose])).length;
-  const shown = talks.length ? talks : all.filter((t) => t.gap && t.proof.length).sort(byWeight).slice(0, 1);
-  $('#headline').textContent = talks.length ? `Talk about ${talks[0].name} first` : against ? 'No sure disagreement yet' : 'You and the model agree';
-  $('#lead').textContent = `The strategy is to ${aim}. ` + (against ? `${against} of your ${own.length} choices ${against === 1 ? 'goes' : 'go'} against the importance in the model. ` : `None of your ${own.length} choices goes against the importance in the model.`) +
-    (talks.length ? (sure.length > 3 ? `${sure.length} capabilities have a clearly different place. Start with these three.` : `${sure.length === 1 ? 'One capability has' : `${sure.length} capabilities have`} a clearly different place.`) : against ? 'That is not enough to be sure. More choices can settle it.' : '');
-  $('#talks').replaceChildren(...shown.map((t) => {
-    const li = document.createElement('li'), b = document.createElement('b');
-    li.className = t.higher ? 'you' : 'model';
-    b.textContent = `${t.name}. `;
-    li.append(b, `You: place ${t.place}. Model: ${t.score} of 5, ${span(t.first, t.end)}. ${proofText(t)} ` + (t.higher ? 'Do we give it too little weight?' : `Does it help us ${aim}, or must every bank have it?`));
-    return li;
-  }));
-  const firstSure = table.places[table.order[0]].filter((p) => p === 1).length / draws.length;
-  $('#sure').textContent = `How sure is your order? About ${Math.round(table.sure * 100)}% of all pairs are probably right, and a coin gives 50%. ${label(caps[table.order[0]])} is first, ${firstSure < .8 ? 'but that is only' : 'and that is'} ${Math.round(firstSure * 100)}% sure.`;
-  talk = `Strategy: ${aim}. I made ${own.length} choices between two capabilities.\nMy top 3: ${table.order.slice(0, 3).map((c) => label(caps[c])).join(', ')}.\n` +
-    (talks.map((t) => `${t.name}: I put it at place ${t.place} of ${N}. The model gives it ${t.score} of 5 (${span(t.first, t.end)}). ${proofText(t).replace('You', 'I')}`).join('\n') || 'No sure disagreement with the importance in the model.') + '\nThe bank is an invented sample.';
-  $('#copy').textContent = 'Copy the talk';
-  $('#game').hidden = true; $('#result').hidden = false;
-  scrollTo(0, 0);
-  drawPicture(all, new Set(talks.map((t) => t.i)));
-  drawMap(true);
-  $('#headline').focus({ preventScroll: true });
+const circleText = () => {
+  const c = circle(choices);
+  if (!c) return '';
+  const name = c.map((i) => things[i].name);
+  return c.length === 2 ? `The choices have ${name[0]} over ${name[1]}, and another time ${name[1]} over ${name[0]}.` : c.length > 4 ? '' : `The choices go in a circle: ${name.slice(1).map((x, k) => `${name[k]} over ${x}`).join(', ')}, and ${name.at(-1)} over ${name[0]}. No order can hold them all.`;
+};
+function mine(paper) {
+  const we = paper ? me || 'The player' : 'You', c = look(), found = modelTalks(now, we), sure = found.filter((t) => t.sure >= SURE && t.proven), used = c ? sure : openPairs(now), first = things[now.order[0]].name, no = c ? contrary(choices, c.v) : 0;
+  const talks = used.slice(0, LINES), weak = !talks.length && found[0];
+    return {
+    order: now, talks, weak,
+    title: !c ? `${first} comes first` : talks.length ? `Talk about ${talks[0].title} first` : found.length ? 'No sure disagreement yet' : 'You and the model agree',
+    lead: `${we} made ${many(choices.length, 'choice')}. ` + (!c ? `The probable places of ${first} are ${span(now.range[now.order[0]]).replace(/^places? /, '')}. The model has no value for a comparison.`
+      : `${no ? `${no} of them ${no === 1 ? 'goes' : 'go'} against ${c.what} in the model.` : `None of them goes against ${c.what} in the model.`} ${sure.length > LINES ? `${sure.length} ${noun()} have a clearly different place. Start with these three.` : sure.length ? `${sure.length === 1 ? 'One has' : `${big(['', '', 'two', 'three'][sure.length])} have`} a clearly different place.` : found.length ? 'More choices can make it clear.' : `Each place in ${paper ? 'the' : 'your'} order goes with ${c.what}.`}`),
+    sure: `${Math.round(now.right * 100)}% of the pairs are probably in the right order. A coin gives 50%. ${c ? `${first} is first, and its probable places are ${span(now.range[now.order[0]]).replace(/^places? /, '')}. ` : ''}${circleText()}`.trim(),
+  };
 }
-function svg(tag, attrs, text) {
-  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
-  for (const k in attrs) e.setAttribute(k, attrs[k]);
-  if (text != null) e.textContent = text;
-  return e;
+
+// ---- Several people ----
+let folk = [], faults = [], guest = null, group = null, turn = 0;
+const cache = new Map(), pause = () => new Promise((f) => setTimeout(f));
+const readChat = () => {
+  const out = [], bad = []; guest = null;
+  for (const c of codes.find(chat)) {
+    if (!c.fault && c.game === 'duel' && c.invite) { guest = c; continue; }
+    const no = codes.refuse(c, want(), (q) => QUESTIONS[q] && `Which ${QUESTIONS[q].text()}?`);
+    let made = null;
+    if (!no) try { made = c.read((r) => unpack(N, r)); } catch { /* The check was right, so this is a code from another program. */ }
+    if (made?.every(([a, b]) => b < N && a !== b)) out.push({ name: c.name, choices: made });
+    else bad.push(no || `The page cannot read the code ${c.start}….`);
+  }
+  const key = (a) => JSON.stringify(a.map(([x, y, r]) => (x < y ? [x, y, r] : [y, x, 1 - r])));
+  const mine = choices.length > 0 && out.find((p) => key(p.choices) === key(choices));
+  if (mine) mine.you = true; else if (choices.length) out.unshift({ name: me || 'You', choices, you: true });
+  const names = new Map();
+  out.forEach((p, k) => { p.name ||= `Person ${k + 1}`; const n = (names.get(p.name) ?? 0) + 1; names.set(p.name, n); if (n > 1) p.name += ` ${n}`; });
+  if (out.length > 30) bad.push(`The page uses the first 30 people, and ${out.length - 30} are not in the order.`);
+  folk = out.slice(0, 30); faults = bad;
+};
+/** The shared order. The work goes in small steps, so that the page stays alive. */
+async function gather() {
+  readChat();
+  const mineTurn = ++turn;
+  group = null;
+  for (const [k, p] of folk.entries()) {
+    const key = N + JSON.stringify(p.choices);
+    if (!cache.has(key)) { await pause(); if (mineTurn !== turn) return false; cache.set(key, fit(N, p.choices, { seed: 77 + k * 13 })); }
+    p.fit = cache.get(key);
+  }
+  if (folk.length < 2) return true;
+  await pause();
+  const all = folk.map((p) => p.fit), shared = share(all);
+  await pause();
+  const split = splits(all), pairs = between(all);
+  if (mineTurn !== turn) return false;
+  group = { shared, split, pairs };
+  return true;
 }
-function drawPicture(all, sure) {
-  const box = $('#picture'), W = box.clientWidth, H = box.clientHeight, small = W < 600, tight = W < 860;   // tight: no room for large numbers
-  const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Your order on the left, the importance in the model on the right. ${all.filter((t) => sure.has(t.i)).map((t) => `${t.name}: you ${t.place}, model ${t.score} of 5`).join('. ')}` });
-  const S = small ? 14 : 74, A = small ? 146 : W * .36, B = small ? W - 158 : W * .64, topY = small ? 44 : 64, step = (H - topY - 16) / N;
-  const edge = (x, y) => x + S / 2 - S * y / H;
-  root.append(svg('path', { class: 'slab-one', fill: 'var(--one)', d: `M0 0H${edge(A, 0)}L${edge(A, H)} ${H}H0Z` }), svg('path', { class: 'slab-two', fill: 'var(--two)', d: `M${W} 0H${edge(B, 0)}L${edge(B, H)} ${H}H${W}Z` }));
-  const pad = small ? 8 : 24, head = { y: topY - (small ? 18 : 24), 'font-size': small ? 18 : 26, style: 'font-weight:700' };
-  root.append(svg('text', { ...head, x: pad, fill: 'var(--on-one)' }, small ? 'You' : `You, ${own.length} choices`), svg('text', { ...head, x: W - pad, 'text-anchor': 'end', fill: 'var(--on-two)' }, tight ? 'The model' : 'The model, importance'));
-  // the model side: equal importance has no order, so it follows the player's order
-  const model = [...all].sort((a, b) => a.first - b.first || a.place - b.place);
-  const yOf = (k) => topY + step * (k + .5), size = (k) => (small ? 13 : Math.min(step * .82, 15 + 15 * (1 - k / (N - 1)) ** 1.3));
-  model.forEach((t, k) => {
-    const y1 = yOf(t.place - 1), y2 = yOf(k), x1 = edge(A, y1) - 1, x2 = edge(B, y2) + 1, m = (x1 + x2) / 2, big = sure.has(t.i);
-    const cord = svg('path', { class: 'cord', pathLength: 1, d: `M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}`, stroke: big ? 'var(--ink)' : t.gap ? '#7c8983' : 'var(--line)', 'stroke-width': big ? (small ? 6 : 12) : t.gap ? 3 : 2 });
-    big ? root.append(cord) : root.children[2].before(cord);
-    root.append(svg('text', { x: small ? pad : pad + 28, y: y1, 'dominant-baseline': 'central', 'font-size': size(t.place - 1), fill: 'var(--on-one)', style: big ? 'font-weight:700' : '' }, t.name));
-    if (!small) root.append(svg('text', { x: pad + 18, y: y1, 'dominant-baseline': 'central', 'text-anchor': 'end', 'font-size': 16, fill: 'var(--on-one)' }, t.place));
-    root.append(svg('text', { x: W - pad, y: y2, 'dominant-baseline': 'central', 'text-anchor': 'end', 'font-size': small ? 13 : Math.min(tight ? 17 : 20, step * .7), fill: 'var(--on-two)', style: big ? 'font-weight:700' : '' }, t.name));
-    if (k + 1 === t.first) {                       // a new score starts here
-      if (k) root.append(svg('path', { d: `M${edge(B, y2 - step / 2)} ${y2 - step / 2}H${W}`, stroke: 'var(--paper)', 'stroke-width': 2 }));
-      root.append(svg('text', { x: edge(B, y2) + (small ? 6 : tight ? 10 : 18), y: y2, 'dominant-baseline': 'central', 'font-size': small ? 16 : tight ? 22 : 32, fill: 'var(--on-two)', style: 'font-weight:700' }, t.score));
+function ours(paper) {
+  const { shared, split, pairs } = group, far = pairs[0], near = pairs.at(-1), total = folk.reduce((a, p) => a + p.choices.length, 0), place = (p, i) => p.fit.place[i];
+  const name = (p) => (p.you && !me ? (paper ? 'Person 1' : 'You') : p.name), say = (p, one, more) => (name(p) === 'You' ? more : one), order = (p) => say(p, `the order of ${name(p)}`, 'your order'), two = (x) => `${name(folk[x.p])} and ${say(folk[x.q], name(folk[x.q]), 'you')}`;
+  const own = split.map(({ i, p, q, ask }) => {
+    const [P, Q] = [folk[p], folk[q]], x = ask !== null && things[ask].name;
+    return { i, ask, two: [p, q].sort().join(), title: things[i].name, side: 'you', said: `${name(P)}: place ${place(P, i)}. ${name(Q)}: place ${place(Q, i)}.${paper && folk.length > 2 && folk.length < 9 ? ` The others: ${folk.filter((f) => f !== P && f !== Q).map((f) => `${name(f)} (${place(f, i)})`).join(', ')}.` : ''}`,
+      question: `${name(P)} ${say(P, 'begins', 'begin')}: ${x ? `${QUESTIONS[question].why(x)} In ${order(Q)}, ${x} is higher.` : `what ${say(P, `does ${name(P)}`, 'do you')} see that ${say(Q, `${name(Q)} does`, 'you do')} not see?`}`, who: things[i].who };
+  });
+  // A talk that only turns another talk round goes behind the others.
+  own.forEach((t, k) => { t.again = own.slice(0, k).some((o) => !o.again && o.ask === t.i && o.two === t.two); });
+  own.sort((a, b) => a.again - b.again);
+  const model = modelTalks({ ...shared, choices: folk.flatMap((p) => p.choices) }, 'The group').filter((t) => t.sure >= SURE && t.proven && !own.slice(0, LINES).some((o) => o.i === t.i)), talks = [...own, ...model].slice(0, LINES);
+  const pairsOf = (x) => (x.same ? `${x.same} of ${x.pairs} pairs` : `none of the ${x.pairs} pairs`), apart = `They split over ${split.length === 1 ? 'one' : split.length} of the ${N} ${noun()}.`, near2 = pairs.length > 1 ? `${two(far)} are farthest apart: they agree on ${pairsOf(far)}. ${two(near)} are nearest: they agree on ${pairsOf(near)}.` : `They agree on ${pairsOf(far)}.`;
+  const same = `Two people with the same opinion agree on about ${Math.round(pairs.reduce((a, b) => a + b.alike, 0) / pairs.length)} of ${far.pairs} pairs here, because the choices are few. A coin gives half.`;
+  return {
+    order: shared, talks, own, model, name,
+    title: talks.length ? `Talk about ${talks[0].title} first` : 'No sure split in this group',
+    lead: `${folk.length} people made ${total} choices. ${split.length ? apart : 'The page finds no sure split between them.'} ${near2}`,
+    sure: paper ? `${split.length ? apart : 'The page finds no sure split.'} ${near2} ${same}` : same,
+  };
+}
+
+// ---- The result on the screen ----
+const button = (text, onclick, main = false) => el('button', { className: main ? 'key main' : 'key', textContent: text, onclick });
+const picker = (cls, label, options, value, change) => { const e = el('select', { className: cls, ariaLabel: label, onchange: () => change(e.value) }, options.map(([v, t]) => el('option', { value: v, textContent: t }))); e.value = value; return e; };
+async function show(next, focus = true) {
+  halt(); css(document.documentElement, { '--push': 0 });
+  const first = $('#result').hidden;
+  view = next; $('#game').hidden = true; $('#result').hidden = false;
+  if (first) scrollTo(0, 0);
+  if (view === 'me' && !choices.length) view = 'group';
+  const ready = gather();
+  drawGroup();
+  if (view === 'group' && !(await ready)) return;
+  drawFound(); drawResult();
+  if (focus) ($('#headline') ?? $('#group h3')).focus({ preventScroll: true });
+  if (await ready) { drawFound(); if (view === 'me') drawTabs(); }
+}
+let result = null, sheet = null;
+const tabs = el('div', { className: 'buttons first', role: 'group', ariaLabel: 'Result' });
+function drawTabs() {
+  tabs.hidden = !(choices.length && folk.length > 1);
+  tabs.replaceChildren(...[['me', 'Your order'], ['group', `The group (${folk.length})`]].map(([v, t]) => { const b = button(t, () => show(v)); b.setAttribute('aria-pressed', view === v); return b; }));
+}
+function drawResult() {
+  drawTabs();
+  const empty = view === 'group' && !group;
+  $('#top').hidden = $('#paper').hidden = empty;
+  if (empty) { $('#say').replaceChildren(); $('#picture').replaceChildren(); return; }
+  const r = result = view === 'me' ? mine() : ours();
+  sheet = view === 'me' ? mine(true) : ours(true);
+  const c = look(), left = choices.length < goal ? goal - choices.length : 10;
+  const talk = (t) => el('li', { className: t.side }, el('b', { textContent: t.title }), `${t.said} ${t.question}`);
+  const versus = view === 'me' ? all.length > 0 && el('label', { className: 'versus' }, 'Compare with', picker('r', 'The value in the model', all.map((x) => [x.id, x.label]), c.id, (v) => { looking = v; keep(); show('me', false); }))
+    : el('div', { className: 'versus' }, 'Head to head:', picker('l', 'Left side', sides(), ends[0] ?? 'p' + group.pairs[0].p, (v) => { ends[0] = v; drawPicture(); }), picker('r', 'Right side', sides(), ends[1] ?? 'p' + group.pairs[0].q, (v) => { ends[1] = v; drawPicture(); }));
+  $('#say').replaceChildren(...[tabs, el('h2', { id: 'headline', tabIndex: -1, className: 'first', textContent: r.title }), el('p', { className: 'first', textContent: r.lead }), versus,
+    (r.talks.length > 0 || r.weak) && el('ul', {}, (r.talks.length ? r.talks : [r.weak]).map(talk)), el('p', { textContent: r.sure }),
+    el('div', { className: 'buttons' }, choices.length > 0 && button(view === 'me' ? `${many(left, 'more choice')}`.replace(/^(\d+) more/, '$1 more') : 'Back to your choices', more, view === 'me'), button('See the page', () => $('#paper').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' })), view === 'me' && button('Several people', () => { $('#group').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }); $('#group h3').focus({ preventScroll: true }); }))].filter(Boolean));
+  drawPicture(); drawPaper();
+}
+function more() { if (choices.length >= goal) goal = choices.length + 10; play(); $('h1').focus({ preventScroll: true }); }
+
+const sides = () => [...folk.map((p, k) => ['p' + k, p.name]), ['shared', 'The shared order'], ...(look() ? [['model', 'The model']] : [])];
+/** Two orders on two slabs, with a cord for each thing. */
+function drawPicture(go = true) {
+  const box = $('#picture'), W = box.clientWidth, H = box.clientHeight, slim = W < 600, tight = W < 860, c = look();
+  if (!W) return;
+  const side = (key) => {
+    if (key === 'model') return { title: 'The model', sub: c.label, band: c.band, model: true };
+    const order = key === 'me' ? now : key === 'shared' ? group.shared : folk[+key.slice(1)].fit;
+    return { title: key === 'me' ? me || 'You' : key === 'shared' ? 'The shared order' : folk[+key.slice(1)].name, sub: key === 'shared' ? many(folk.length, 'person', 'people') : many(order.choices.length, 'choice'), band: order.place.map((p) => [p, p]), range: order.range };
+  };
+  const key = view === 'me' ? ['me', c ? 'model' : null] : [ends[0] ?? 'p' + group.pairs[0].p, ends[1] ?? 'p' + group.pairs[0].q], L = side(key[0]), R = key[1] && side(key[1]);
+  const talk = view === 'me' || key.includes('model') ? new Set((view === 'me' ? result.talks : result.model).filter(() => c).slice(0, LINES).map((t) => t.i)) : new Set(things.map((_, i) => i).filter((i) => Math.abs(L.band[i][0] - R.band[i][0]) >= Math.max(apart(N), 1)).sort((a, b) => Math.abs(L.band[b][0] - R.band[b][0]) - Math.abs(L.band[a][0] - R.band[a][0])).slice(0, LINES));
+  const row = (s, other) => things.map((_, i) => i).sort((a, b) => s.band[a][0] - s.band[b][0] || s.band[a][1] - s.band[b][1] || (other ? other.band[a][0] - other.band[b][0] : 0) || a - b);
+  const cap = Math.floor((H - 90) / (slim ? 20 : 25)), keep = new Set([...talk, ...row(L, R)].slice(0, cap));
+  const rowL = row(L, R).filter((i) => keep.has(i)), rowR = R && row(R, L).filter((i) => keep.has(i)), n = rowL.length;
+  const topY = slim ? 58 : 78, step = Math.min(58, (H - topY - 18) / n), S = slim ? 14 : 74, A = slim ? Math.min(158, W * .42) : W * .36, B = slim ? W - Math.min(158, W * .42) : W * .64, edge = (x, y) => x + S / 2 - S * y / H, yOf = (k) => topY + step * (k + .5);
+  const root = svg('svg', { class: go ? 'go' : '', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${L.title} on the left${R ? `, ${R.title} on the right` : ''}. ${[...talk].map((i) => `${things[i].name}: ${span(L.band[i])}${R ? `, and ${span(R.band[i])}` : ''}`).join('. ')}` });
+  const one = svg('g', { class: 'slab-one' }), two = svg('g', { class: 'slab-two' }), cords = svg('g', {}), bold = svg('g', {}), pad = slim ? 8 : 22;
+  one.append(svg('path', { fill: 'var(--one)', d: `M-${W} 0H${edge(A, 0)}L${edge(A, H)} ${H}H-${W}Z` }));
+  if (R) two.append(svg('path', { fill: 'var(--two)', d: `M${W * 2} 0H${edge(B, 0)}L${edge(B, H)} ${H}H${W * 2}Z` }));
+  root.append(cords, one, two, bold);
+  const write = (g, text, x, y, size, attrs = {}, room = 1e4) => { const e = svg('text', { x, y, 'dominant-baseline': 'central', 'font-size': size, ...attrs }, text); g.append(e); fitText.push([e, room, size]); return e; }, fitText = [];
+  const head = (g, s, x, fill, anchor, room) => { write(g, s.title, x, slim ? 18 : 27, slim ? 18 : 27, { fill, 'text-anchor': anchor, style: 'font-weight:700' }, room); write(g, s.sub, x, slim ? 38 : 52, slim ? 13 : 16, { fill, 'text-anchor': anchor }, room); };
+  head(one, L, pad, 'var(--on-one)', 'start', A - pad * 2); if (R) head(two, R, W - pad, 'var(--on-two)', 'end', W - B - pad * 2);
+  const side2 = (g, s, order, right) => order.forEach((i, k) => {
+    const y = yOf(k), strong = talk.has(i), fill = right ? 'var(--on-two)' : 'var(--on-one)', inner = right ? edge(B, y) : edge(A, y), size = slim ? 13 : Math.min(step * .74, right && s.model ? 21 : 15 + 14 * (1 - k / Math.max(1, n - 1)) ** 1.3), style = strong ? 'font-weight:700' : '';
+    const number = s.model ? c.short(i) : String(s.band[i][0]), fresh = !s.model || !k || c.v[order[k - 1]] !== c.v[i];
+    if (right) {
+      write(g, things[i].name, W - pad, y, size, { fill, 'text-anchor': 'end', style }, W - pad - inner - (slim ? 26 : 62));
+      if (fresh && number) write(g, number, inner + (slim ? 5 : 14), y, s.model ? (slim ? 14 : Math.min(step * .9, 26)) : slim ? 13 : 16, { fill, style: 'font-weight:700' });
+      if (fresh && k && s.model) g.append(svg('path', { d: `M${edge(B, y - step / 2)} ${y - step / 2}H${W}`, stroke: 'var(--paper)', 'stroke-width': 1.5, opacity: .7 }));
+    } else {
+      write(g, number, pad + (slim ? 14 : 20), y, slim ? 13 : 16, { fill, 'text-anchor': 'end' });
+      write(g, things[i].name, pad + (slim ? 19 : 30), y, size, { fill, style }, inner - pad - (slim ? 24 : 42));
     }
   });
-  box.replaceChildren(root);
-}
-let map;
-// The player's order as importance: the first places get a 5, and so on, as many of each score as the model gives.
-function drawMap(mine) {
-  const scores = caps.map((c) => value('importance', c)).sort((a, b) => b - a);
-  const copy = structuredClone(data);
-  for (const c of copy.roots.flatMap((d) => d.children).flatMap((g) => g.children)) {
-    const i = caps.findIndex((k) => k.id === c.id);
-    if (i < 0) continue;
-    c.name = label(caps[i]);                       // short names stay readable
-    if (mine) c.importance = scores[table.place[i] - 1];
+  side2(one, L, rowL, false); if (R) side2(two, R, rowR, true);
+  if (R) rowL.forEach((i, k) => {
+    const j = rowR.indexOf(i), y1 = yOf(k), y2 = yOf(j), x1 = edge(A, y1) - 1, x2 = edge(B, y2) + 1, m = (x1 + x2) / 2, strong = talk.has(i), off = L.band[i][0] < R.band[i][0] || L.band[i][0] > R.band[i][1];
+    (strong ? bold : cords).append(svg('path', { class: 'cord', pathLength: 1, d: `M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}`, stroke: strong ? 'var(--ink)' : off ? '#7c8983' : 'var(--line)', 'stroke-width': strong ? (slim ? 6 : 12) : off ? 3 : 2 }));
+  });
+  else {                       // no second side: the probable places
+    const x0 = edge(A, H * .5) + (slim ? 26 : 70), wide = W - x0 - pad;
+    write(cords, `Probable places, from 1 to ${N}`, x0, slim ? 38 : 52, slim ? 13 : 16, { fill: 'var(--ink)' }, wide);
+    rowL.forEach((i, k) => { const [lo, hi] = now.range[i], y = yOf(k), h = Math.min(20, step * .5); cords.append(svg('path', { d: `M${x0} ${y}h${wide}`, stroke: 'var(--line)', 'stroke-width': 2 }), svg('rect', { x: x0 + (lo - 1) / N * wide, y: y - h / 2, width: (hi - lo + 1) / N * wide, height: h, fill: 'var(--one)' }), svg('rect', { x: x0 + (now.place[i] - .5) / N * wide - 3, y: y - h * .75, width: 6, height: h * 1.5, fill: 'var(--ink)' })); });
   }
-  $('#mine').setAttribute('aria-pressed', mine); $('#theirs').setAttribute('aria-pressed', !mine);
-  const model = createAtlas(copy);
-  if (map) return map.update({ model });
-  map = mount($('#map'), { model, view: 'map', theme: { base: 'light', ground: '#f6f8f7' }, fonts: 'atlas', fit: 'box', controls: false, legend: false, frame: 'figure',
-    interactive: false, highlight: caps.map((c) => c.id), motion: calm.matches ? 0 : 400, encode: { color: 'importance' } });
+  if (n < N) write(cords, `${n} of ${N}`, W / 2, H - 14, 14, { 'text-anchor': 'middle', fill: 'var(--soft)' });
+  box.replaceChildren(root);
+  for (const [e, room, size] of fitText) {
+    const w = e.getComputedTextLength(), small = size * room / w, text = e.textContent, words = text.split(' ');
+    if (w <= room) continue;
+    if (small >= 12 || words.length < 2 || step < 28) { e.setAttribute('font-size', Math.max(9, small)); continue; }
+    // A long name on a narrow slab: two lines, cut where they are most equal.
+    const [a, b] = words.slice(1).map((_, k) => [words.slice(0, k + 1).join(' '), words.slice(k + 1).join(' ')]).sort((x, y) => Math.max(x[0].length, x[1].length) - Math.max(y[0].length, y[1].length))[0];
+    const x = e.getAttribute('x'), y = +e.getAttribute('y'), high = Math.min(size, step * .42), line = (t, dy) => svg('tspan', { x, y: y + dy }, t);
+    e.setAttribute('font-size', high);
+    e.replaceChildren(line(a, -high * .52), line(b, high * .52));
+    const widest = Math.max(...[...e.children].map((t) => t.getComputedTextLength()));
+    if (widest > room) e.setAttribute('font-size', Math.max(9, high * room / widest));
+  }
 }
-const spendOf = (list) => list.reduce((sum, c) => sum + value('spend', c), 0);
-$('#why').textContent = `The game uses 16 of the ${atlas.leaves.length} capabilities: the two with the most yearly spend in each of the 8 domains. They take ${Math.round(spendOf(caps) / spendOf(atlas.leaves) * 100)}% of the spend, and every domain is in. A darker colour is more important. Your order gets as many fives, fours and so on as the model gives.`;
 
-// ---- input and layout ----
-function setSizes() {
-  placeTower();
-  // all names have one size, so that size does not steer the choice
-  const pen = document.createElement('canvas').getContext('2d');
-  pen.font = "700 100px 'Barlow Semi Condensed'";
-  const longest = Math.max(...caps.flatMap((c) => label(c).split(' ')).map((w) => pen.measureText(w).width));
-  arena.style.setProperty('--name', Math.min(92, Math.floor(left.querySelector('.word').clientWidth / longest * 102)) + 'px');
+// ---- One page to use ----
+const who = () => (view === 'me' ? me || 'One player' : `${folk.length} people`);
+function lines() {               // the rows of the page: all, or the first ones and the talks
+  const { order, talks } = sheet;
+  if (N <= ROWS) return order.order;
+  const keep = new Set([...talks.map((t) => t.i), ...order.order].slice(0, ROWS - 4));
+  return order.order.filter((i) => keep.has(i));
+}
+const lead = () => {
+  const names = sheet.order.order.slice(0, 3).map((i) => things[i].name), t = sheet.talks;
+  return `${list(names)} come first. ${t.length ? `Talk about ${t.length === 1 ? 'one thing' : `${t.length === 2 ? 'two' : 'three'} things`}: ${list(t.map((x) => x.title.replace(/\?$/, '')))}.` : view === 'group' ? 'There is no sure split in the group.' : 'There is no sure disagreement with the model.'}`;
+};
+const one = () => ({ capabilities: 'capability', domains: 'domain', groups: 'group' })[noun()];
+function rules() {
+  const c = look();
+  return [
+    `The pink bar shows the probable places: at least ${SURE * 100}% of the orders that fit the choices have the ${one()} there.`,
+    c && `The green bar shows the places that go with ${c.what} in the model. Equal values share their places.${c.id === 'gap' ? ' The points are on a scale from 1 to 5.' : ''}`,
+    view === 'me' ? c && `The page calls a disagreement sure when ${SURE * 100}% of the orders put the ${one()} outside the green bar, and two or more choices go against the model.` : `The shared order uses the mean of the places, and each person counts the same. Two people split over a ${one()} when the page is ${SPLIT * 100}% sure that their places are ${apart(N)} or more apart. In a test with invented groups, 6 to 9 of 10 such splits were real, so first ask both people if it is true.`,
+    `Method: a Bradley-Terry ranking. It assumes that each player has one order in mind, and slips more often when two ${noun()} are close. In a test with invented players, the true place was in the pink bar in 8 to 10 of 10 cases.`,
+    mixRule(), 'The order is an opinion, not a measurement.', game.note,
+  ].filter(Boolean).join(' ');
+}
+function drawPaper() {
+  const c = look(), { order, talks, name } = sheet, rows = lines(), persons = view === 'group' && folk.length <= 12 ? folk : [], topic = new Set(talks.map((t) => t.i)), far = apart(N);
+  const pct = (v) => `${v / N * 100}%`, at = (cls, [lo, hi]) => css(el('i', { className: cls }), { left: pct(lo - 1), width: pct(hi - lo + 1) });
+  const chart = (i) => el('td', { className: 'chart' }, el('div', { className: 'lane' }, at('r', order.range[i]), c && c.v[i] !== undefined && at('m', c.band[i]), css(el('i', { className: 'd' }), { left: pct(order.place[i] - .5) })));
+  const table = el('table', { className: persons.length ? 'order many' : 'order' },
+    el('tr', {}, el('th', { className: 'n', textContent: 'Place' }), el('th', { textContent: big(one()) }), el('th', { className: 'chart' }, el('span', { className: 'ends' }, el('span', { textContent: '1' }), el('span', { textContent: 'probable places' }), el('span', { textContent: N }))), persons.map((p) => el('th', { className: 'who off', textContent: name(p) })), c && el('th', { textContent: c.label })),
+    rows.map((i) => el('tr', { className: topic.has(i) ? 'talk' : '' }, el('td', { className: 'n', textContent: order.place[i] }), el('td', { className: 'name1', textContent: things[i].name }), chart(i),
+      persons.map((p) => { const d = order.place[i] - p.fit.place[i]; return el('td', { className: `who off${d >= far ? ' up' : d <= -far ? ' down' : ''}`, textContent: p.fit.place[i] }); }), c && el('td', { textContent: c.v[i] === undefined ? '' : c.short(i) }))));
+  const page = el('article', { className: `sheet${rows.length > 18 ? ' dense packed' : rows.length > 13 ? ' dense' : ''}` },
+    el('header', {}, el('h3', { textContent: ask() }), el('p', {}, game.name, el('br'), `${who()}, ${kit.today()}`, game.sample && el('br'), game.sample && 'Invented sample data', view === 'group' && isExample() && el('br'), view === 'group' && isExample() && 'Invented example people')),
+    el('p', { className: 'lead', textContent: lead() }),
+    el('div', { className: 'wrap' }, table),
+    el('div', { className: 'legend' }, el('span', {}, el('i'), 'probable places'), el('span', {}, el('i', { className: 'd' }), view === 'me' ? 'place in this order' : 'place in the shared order'), c && el('span', {}, el('i', { className: 'm' }), `the model: ${c.what.replace(/^the /, '')}`), persons.length > 0 && el('span', { className: 'off' }, `Pink number: ${far} or more places higher than the shared order. Green number: lower.`), rows.length < N && el('span', {}, `${rows.length} of ${N} ${noun()}`)),
+    talks.length > 0 && el('h4', { textContent: talks.length === 1 ? 'The talk to hold' : `The ${['two', 'three'][talks.length - 2]} talks to hold` }),
+    talks.length > 0 && el('table', { className: 'talks' }, el('tr', {}, el('th'), el('th', { textContent: 'Why, and the first question' }), el('th', { className: 'line', textContent: 'Decision, owner, date' })),
+      talks.map((t, k) => el('tr', {}, el('td', { textContent: k + 1 }), el('td', {}, el('b', { textContent: `${t.title}${/[?.]$/.test(t.title) ? '' : '.'}` }), ` ${t.said} `, el('b', { textContent: t.question }), t.who && ` ${t.who}.`), el('td', { className: 'line' })))),
+    el('h4', { textContent: view === 'me' ? 'How sure is this order?' : 'Who disagrees with whom?' }), el('p', { textContent: sheet.sure }),
+    el('div', { className: 'fill' }, ['Owner of this page', 'Talks held before', 'Play again on'].map((t) => el('span', { textContent: t }))),
+    el('p', { className: 'small', textContent: rules() }));
+  const say = async (b, text, html) => { b.textContent = await kit.copy(text, html); setTimeout(() => { b.textContent = 'Copy the page'; }, 2000); };
+  const copy = button('Copy the page', () => say(copy, plain(), rich()), true);
+  $('#paper').replaceChildren(el('div', { className: 'tools' }, copy, kit.canPrint && button('Print', () => print()), view === 'group' && all.length > 1 && el('label', { className: 'versus' }, 'Compare with', picker('', 'The value in the model', all.map((x) => [x.id, x.label]), c.id, (v) => { looking = v; keep(); show('group', false); }))), page);
+}
+/** The page as text and as a table, for a mail, a document or a spreadsheet. */
+function asText() {
+  const c = look(), { order, talks, name } = sheet, p = view === 'group' && folk.length <= 12 ? folk : [];
+  return {
+    head: [ask(), `${game.name}, ${who()}, ${kit.today()}${view === 'group' && isExample() ? ', invented example people' : ''}`, lead()],
+    table: [['Place', big(one()), 'From', 'To', ...p.map((f) => name(f)), ...(c ? [c.label] : [])], ...lines().map((i) => [order.place[i], things[i].name, ...order.range[i], ...p.map((f) => f.fit.place[i]), ...(c ? [c.v[i] === undefined ? '' : num(c.v[i])] : [])])],
+    talks: talks.map((t) => [t.title, `${t.said} ${t.question}${t.who ? ` ${t.who}.` : ''}`]),
+    end: [sheet.sure, rules().replace('The pink bar shows the probable places:', 'From and To are the first and the last probable place:').replace(/The green bar shows .*?places\. /, '').replace('outside the green bar', 'outside the places that go with the model').replace('in the pink bar', 'between From and To')],
+  };
+}
+const plain = () => { const t = asText(); return [...t.head, '', ...t.table.map((r) => r.join('\t')), '', ...t.talks.map(([a, b], k) => `${k + 1}. ${a}${a.endsWith('?') ? '' : '.'} ${b}`), '', ...t.end].join('\n'); };
+const rich = () => { const t = asText(); return el('div', {}, el('h3', { textContent: t.head[0] }), el('p', { textContent: t.head[1] }), el('p', {}, el('b', { textContent: t.head[2] })), el('table', {}, t.table.map((r, k) => el('tr', {}, r.map((x) => el(k ? 'td' : 'th', { textContent: x }))))), t.talks.length > 0 && el('ol', {}, t.talks.map(([a, b]) => el('li', {}, el('b', { textContent: a }), ` ${b}`))), t.end.map((x) => el('p', { textContent: x }))); };
+
+// ---- The desk for several people ----
+const found = el('ul', { className: 'found', role: 'status' });
+const isExample = () => folk.some((p) => p.name === 'Ada') && folk.some((p) => p.name === 'David') && chat.includes(EXAMPLE);
+const EXAMPLE = 'Invented example';
+function drawFound() {
+  const li = (text, bad, ...more) => el('li', { className: bad ? 'bad' : '' }, text, ...more), n = folk.length, others = chat.trim();
+  found.replaceChildren(...[n > 0 && others && li(`${n === 1 ? 'One person' : `${n} people`}: ${list(folk.map((p) => p.name))}.${n < 2 ? ' The shared order needs two or more.' : ''}`), others && !n && !faults.length && !guest && li('There is no code in this text.', true), ...faults.slice(0, 6).map((f) => li(f, true)), faults.length > 6 && li(`${faults.length - 6} more codes do not fit.`, true),
+    guest && li(sameGame(guest) ? 'This is an invitation to the game that you see now.' : 'This is an invitation to another game. ', false, !sameGame(guest) && button('Play it', () => accept(guest)))].filter(Boolean));
+}
+const sameGame = (c) => !codes.refuse(c, want());
+function drawGroup() {
+  const name = el('input', { value: me, maxLength: 24, autocomplete: 'off', id: 'name', oninput: () => { me = codes.clean(name.value); code.textContent = myCode(); keep(); }, onchange: () => { name.value = me; show(view, false); } });
+  const code = el('p', { className: 'code', textContent: choices.length ? myCode() : '' }), area = el('textarea', { value: chat, spellcheck: false, id: 'chat', placeholder: 'Anna: DUEL-…\nBo: DUEL-…', oninput: () => { chat = area.value; keep(); readChat(); drawFound(); } });
+  const copied = (text) => async (e) => { const b = e.target, old = b.textContent; b.textContent = await kit.copy(text()); setTimeout(() => { b.textContent = old; }, 2000); };
+  $('#group').replaceChildren(...[
+    el('h3', { tabIndex: -1, textContent: 'Several people, one order' }),
+    !choices.length && el('p', { className: 'wide', textContent: 'Each person plays on an own device and sends you a code. You paste all codes here. Then you see the shared order, and who disagrees with whom.' }),
+    choices.length > 0 && el('section', {}, el('h4', { textContent: 'Your code' }), el('label', {}, 'Your name or a short word ', name), code, el('div', { className: 'buttons' }, button('Copy your code', copied(myCode)), button('Next person plays here', handOver))),
+    el('section', {}, el('h4', { textContent: 'The codes of the others' }), el('label', { htmlFor: 'chat', className: 'small', textContent: 'Paste the codes, or the whole chat. The page finds the codes in it.' }), area, found,
+      el('div', { className: 'buttons' }, button('Show the shared order', async () => { ends = []; await show('group'); if (!group) { found.firstChild ? 0 : found.append(el('li', { className: 'bad', textContent: 'The shared order needs the codes of two or more people.' })); } else scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }); }, true), button('Try five invented people', tryExample))),
+    el('section', {}, el('h4', { textContent: 'Invite the others' }), el('p', { textContent: `The invitation has the question and the set of ${N} ${noun()}, so that all people play the same game.` }), el('div', { className: 'buttons' }, button('Copy the invitation', copied(invitation)), button(choices.length ? 'Back to your choices' : 'Play first', () => (choices.length ? more() : play())))),
+    el('details', {}, el('summary', { textContent: 'What is in a code?' }), el('p', { className: 'small', textContent: `The name that you type, the number of the question, a check number for the model and for the set, and your choices. A code has no names or values of capabilities. Nothing is sent: this page has no server, and only you give your code to other people. Each person who has your code can see your choices${question === codes.OWN ? '. The invitation also has the words of your own question' : ''}. If a sign is wrong or missing, the page refuses the code.` })),
+  ].filter(Boolean));
+  drawFound();
+}
+function invitation() {
+  const here = kit.canPrint && location.protocol.startsWith('http') ? `${location.href.split('#')[0]}#${game.sample ? `model=${game.id}&` : ''}play=${myCode(true)}` : '';
+  return [ask(), `Play “Head to head”: ${goalFor(N)} quick choices between two ${noun()}, in about ${['', 'one minute', 'two minutes', 'three minutes'][Math.max(1, Math.round(goalFor(N) / 15))] ?? 'four minutes'}.`, here ? `1. Open ${here}` : `1. Open the game, press “Several people”, and paste this invitation: ${myCode(true)}`, ...(game.sample ? [] : [`   Use this model: ${game.name}. I send it to you separately.`]), '2. Make your choices.', '3. Copy your code and send it to me. The page itself sends nothing.'].join('\n');
+}
+function handOver() {
+  const code = myCode();
+  if (!chat.includes(code)) chat = `${chat.trim()}${chat.trim() ? '\n' : ''}${me ? `${me}: ` : ''}${code}`;
+  me = ''; choices = []; last = null; saved = null; goal = goalFor(N); ends = [];
+  play();
+  beat.textContent = 'The next person can start.'; tell('The next person can start. The code from before is kept.'); $('h1').focus({ preventScroll: true });
+}
+function tryExample() {
+  const c = look() ?? { v: things.map(() => undefined) }, domains = [...new Set(things.map((t) => t.node.domain))], groups = [...new Set(things.map((t) => t.node.group))], by = domains.length > 1 ? (t) => domains.indexOf(t.node.domain) < domains.length / 2 : groups.length > 1 ? (t) => groups.indexOf(t.node.group) < groups.length / 2 : (t) => things.indexOf(t) < N / 2;
+  chat = [`${EXAMPLE}: five people who do not exist.`, ...example(things.map(by), c.v, goalFor(N)).map((p) => `${p.name}: ${codes.write({ ...want(), name: p.name }, (w) => pack(N, p.choices, w))}`)].join('\n');
+  keep(); ends = []; show('group').then(() => scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' }));
+}
+
+// ---- Dialogs, the start and the input ----
+function dialog(title, body, ok, done) {
+  const tell = el('p', { role: 'status' }), box = el('dialog', { className: 'own', ariaLabel: title, onclose: () => { box.remove(); controls(); } },
+    el('form', { onsubmit: (e) => { e.preventDefault(); const no = done(); if (no) tell.textContent = no; else box.close(); } }, el('div', {}, el('h2', { textContent: title }), ...body(tell)), el('footer', {}, button(ok, null, true), el('button', { type: 'button', className: 'key', textContent: 'Cancel', onclick: () => box.close() }), tell)));
+  document.body.append(box); box.showModal();
+}
+function writeQuestion() {
+  const field = el('input', { type: 'text', value: own, maxLength: 60, id: 'words', placeholder: 'helps us more to win in the north' });
+  dialog('Your own question', () => [el('p', {}, el('label', { htmlFor: 'words', textContent: 'Finish the sentence: Which capability … ?' })), field, el('p', { className: 'small', style: 'margin-top:10px', textContent: 'Use letters, digits, commas and points. The question goes in the invitation, so that the others see it.' })], 'Use this question', () => {
+    const text = codes.clean(field.value.replace(/^\s*which( capability| domain| group)?\s+/i, ''), 90);
+    if (text.length < 3) return 'Write a few words first.';
+    change(() => { question = codes.OWN; own = small(text); });
+  });
+}
+function chooseSet() {
+  const chosen = new Set(set.nodes.filter((n) => atlas.leaves.includes(n)));
+  dialog('Choose the capabilities', (tell) => {
+    const count = () => { tell.textContent = `${chosen.size} chosen. The game needs ${LEAST} to ${MOST}.`; };
+    count();
+    return [el('p', { textContent: `Choose ${LEAST} to ${MOST}. With 8 to 14, a short game gives a useful order.` }), el('div', { className: 'caps' }, atlas.domains.flatMap((d) => [el('h3', { textContent: d.name }), ...d.leaves.map((c) => el('label', {}, el('input', { type: 'checkbox', checked: chosen.has(c), onchange: (e) => { e.target.checked ? chosen.add(c) : chosen.delete(c); count(); } }), kit.name(c)))]))];
+  }, 'Use this set', () => {
+    if (chosen.size < LEAST || chosen.size > MOST) return `You chose ${chosen.size}. The game needs ${LEAST} to ${MOST}.`;
+    const next = ownSet(atlas.leaves.map((c, i) => (chosen.has(c) ? i : -1)).filter((i) => i >= 0));
+    change(() => use(next));
+  });
+}
+function accept(code) {
+  if (code.model !== codes.printOf(atlas.leaves)) { invited = code; return invite(); }
+  change(() => follow(code));
+  chat = chat.replace(/^.*DUEL-.*$/gim, (line) => (codes.find(line).some((c) => c.invite) ? '' : line)).trim(); invited = null; invite(); keep();
+}
+/** The line above the arena: an invitation that needs another model. */
+function invite() {
+  $('#notice').hidden = !invited;
+  if (invited) { $('#notice').replaceChildren('This invitation is for another model. Choose the same model as the person who sent it.', button('Choose the model', pickModel)); if ($('#game').hidden) play(); }
+}
+function pickModel() {
+  kit.choose(game, fits, (next) => {
+    const code = invited;
+    change(() => { game = next; atlas = game.atlas; if (!(code && follow(code))) use(sets(atlas, values)[0]); else invited = null; });
+    invite();
+  });
 }
 left.onclick = (e) => tap(e, 0); right.onclick = (e) => tap(e, 1);
 let down = null, swiped = false;
@@ -508,33 +873,43 @@ addEventListener('pointerup', (e) => {
 });
 addEventListener('pointercancel', () => { down = null; });
 addEventListener('keydown', (e) => {
-  if (e.target.matches('select') || e.metaKey || e.ctrlKey || e.altKey || e.repeat || $('#game').hidden) return;
-  if (e.key === 'ArrowLeft') { e.preventDefault(); choose(0); }
-  if (e.key === 'ArrowRight') { e.preventDefault(); choose(1); }
+  if (e.target.matches('select, input, textarea') || e.metaKey || e.ctrlKey || e.altKey || e.repeat || $('#game').hidden || document.querySelector('dialog[open]')) return;
+  const k = { ArrowLeft: 0, ArrowRight: 1, ArrowDown: 2 }[e.key];
+  if (k !== undefined) { e.preventDefault(); choose(k); }
   if (e.key === 'Backspace') { e.preventDefault(); undo(); }
 });
 $('#undo').onclick = undo;
-$('#again').onclick = $('#restart').onclick = start;
-$('#strategy').onchange = (e) => { e.target.blur(); start(); };
-$('#mine').onclick = () => drawMap(true);
-$('#theirs').onclick = () => drawMap(false);
-$('#more').onclick = () => { goal = own.length + 10; play(); };
-$('#copy').onclick = async (e) => {
-  let ok = true;
-  try { await navigator.clipboard.writeText(talk); } catch {
-    const t = document.createElement('textarea');   // the older way, for a frame without clipboard rights
-    t.value = talk; document.body.append(t); t.select();
-    try { ok = document.execCommand('copy'); } catch { ok = false; }
-    t.remove(); e.target.focus({ preventScroll: true });
-  }
-  e.target.textContent = ok ? 'Copied' : 'Copy is blocked here';
+$('#stop').onclick = () => show('me');
+$('#again').onclick = () => change();
+$('#several').onclick = () => show('group').then(() => $('#group h3').focus());
+$('#model').onclick = pickModel;
+$('#question').onchange = (e) => { const v = e.target.value; e.target.blur(); if (v === 'write') { writeQuestion(); return; } change(() => { question = +v; }); };
+$('#set').onchange = (e) => { const v = e.target.value; e.target.blur(); if (v === 'write') { chooseSet(); return; } change(() => use(v.startsWith('0') ? set : sets(atlas, values).find((s) => `${s.rule} ${s.at}` === v))); };
+$('#sound').onclick = async (e) => {
+  try { if (audio) { await audio.close(); audio = null; } else { audio = new AudioContext(); await audio.resume(); knock(.7); } } catch { audio = null; }
+  e.target.textContent = audio ? 'Mute' : 'Sound'; e.target.setAttribute('aria-pressed', !!audio);
 };
+// The text below the arena can take one more line, and then the tower has less room.
+new ResizeObserver(() => { if (bill.clientHeight && Math.abs(bill.clientHeight - built) > 1) { buildTower(); drawTower(); } }).observe(bill);
+let size = '';
 addEventListener('resize', () => {
-  if ($('#game').hidden) { const all = compare(); drawPicture(all, new Set(sureTalks(all).slice(0, 3).map((t) => t.i))); }
-  else { setSizes(); drawTower(); }
+  if (size === (size = `${innerWidth} ${narrow.matches ? '' : innerHeight}`)) return;
+  if ($('#game').hidden) { if (!$('#top').hidden) drawPicture(false); }
+  else { buildTower(); drawTower(); }
 });
-await Promise.race([document.fonts.load("700 32px 'Barlow Semi Condensed'"), new Promise((r) => setTimeout(r, 1500))]);
-start();
+
+await Promise.race([Promise.all(['700', '600', '500'].map((w) => document.fonts.load(`${w} 32px 'Barlow Semi Condensed'`))), new Promise((f) => setTimeout(f, 1500))]);
+game = await kit.first(fits); atlas = game.atlas; use(sets(atlas, values)[0]);
+const sent = codes.find(new URLSearchParams(location.hash.slice(1)).get('play') ?? '')[0], old = kept();
+let back = false;
+if (sent?.invite) { if (!follow(sent)) invited = sent; }
+if (old?.code && !invited) {
+  const was = { question, own, set };
+  if (follow(old.code, old.ask) && (!sent || sameGame(sent))) { try { choices = old.code.read((r) => unpack(N, r)); goal = Math.max(goal, Math.ceil(choices.length / 10) * 10); back = choices.length > 0; } catch { choices = []; } me = old.code.name; chat = old.chat ?? ''; looking = old.looking ?? ''; }
+  else { ({ question, own } = was); use(was.set); }
+}
+play(); invite();
+if (back) { const t = many(choices.length, 'choice is back', 'choices are back'); beat.textContent = `${t}.`; tell(t); }
 </script>
 </body>
 </html>

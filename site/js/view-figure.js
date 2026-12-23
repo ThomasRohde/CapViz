@@ -71,6 +71,10 @@ const careful = [
     'The most domains are at work at $1: $2 of $3.',
   ],
   [/^(\d+) elements are in no item of this set\.$/, '$1 elements are in none of these products.'],
+  // The view knows a value, a cost and a link. A person gives the order.
+  [/^Start with (.+)\.$/, 'Important, ready, and with much work for AI: $1.'],
+  [/^Pick these first: (.+?)\. They give (.+)$/, 'The largest fruit within reach: $1. They give $2'],
+  [/^First, cut the link from (.+?)\. Then (.+)$/, 'Without the link from $1, $2'],
   // The set can hold units that do the work, and not only owners.
   [/^(\d+) units do the same work here: (.+)\.$/, '$1 units work in each of these: $2.'],
   [/^(\d+) of (\d+) capabilities have one owner\.$/, '$1 of $2 capabilities are the work of one unit.'],

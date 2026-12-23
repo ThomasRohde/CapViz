@@ -6,18 +6,18 @@ export default {
   description:
     'A business capability map for a hospital: {count} capabilities with descriptions, from triage to discharge. Download it for Excel. Free, without sign-up.',
   ground: '#eef7f3',
-  cover: 'transit',
-  views: ['territory', 'transit', 'iris', 'score', 'pulse', 'shockwave'],
+  cover: 'clockwork',
+  views: ['map', 'transit', 'score', 'clockwork', 'outage', 'pulse', 'iceberg'],
   typical:
     'A hospital works day and night, and a patient crosses many departments. In this model, clinical care takes more than half of the budget. Beds, theatres and discharge decide how many patients get help, and many capabilities need the same patient record.',
   questions: [
+    { ask: 'Why does a patient wait for a bed?', view: 'clockwork' },
     {
-      ask: 'The patient record stops. How fast does the hospital feel it?',
-      view: 'shockwave',
-      params: { capability: 'electronic-patient-record', hours: 24 },
+      ask: 'The patient record stops for one shift. What occurs, hour by hour?',
+      view: 'outage',
+      params: { capability: 'electronic-patient-record', hours: 8 },
     },
     { ask: 'Who must work together to treat a hip fracture?', view: 'score' },
-    { ask: 'Which weak step slows down more than one group of patients?', view: 'transit', finding: 1 },
   ],
   about: {
     'patient-access': 'The way into the hospital.',

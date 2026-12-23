@@ -82,7 +82,7 @@ Give the `roles` that fit, with the best one first. `any: true` accepts each att
 - `c.cap(node, box, attributes, ...marks)` holds the marks of one capability. Use it for each capability, because the selection, the keys and the movement need it.
 - `c.label`, `c.lines` and `c.block` write text. `c.text.cut`, `c.text.fit` and `c.text.place` make a name fit in a space, and `c.text.width` measures it.
 - `c.color(node)` is the colour of the domain. `c.scale(part)` and `c.heat(part)` are colours for a value from 0 to 1. `c.on(fill)` is a colour for text on a shape. `c.tone(color, ground)` is the same colour, made strong enough to read on the ground. `c.tint` and `c.shade` make a colour paler or stronger.
-- `c.atlas` has [the domains, the groups and the capabilities](library.md#large-models-depth-and-focus).
+- `c.atlas` has [the domains, the groups and the capabilities](library.md#the-atlas).
 - `c.find(text, nodes)` adds a finding. Write one short sentence that is true for the data.
 - `c.legends`, `c.domainLegend()` and `c.scaleLegend(measure)` make the legend.
 - `c.keep(key, make)` keeps a slow layout. The model, the size, the names and the menus are in the key already. Add each parameter that the layout uses, such as `c.keep('rows ' + hours, …)`.
@@ -105,19 +105,52 @@ The types are `range`, `choice` with `options`, and `capability`. For the last t
 
 ## A large model
 
-CapViz draws a large model at the deepest level that your view can show, and the reader opens a part to see more. Tell how much your view can show with readable names at 1200 by 800 pixels:
+A model can have thousands of capabilities. You do not have to write code for that: CapViz gives your view the level that it can show, and the reader [opens the parts](library.md#large-models). In `draw`, `c.atlas` has only what is visible. Say how much your view can show:
 
-- `limit` is the number of capabilities. The default is 200. A larger drawing gets more.
-- `counts: 'groups'` makes `limit` count the groups. Use it when each group is one shape and its capabilities have no names. `counts` can also be a function that gets the data and gives a number, for example the number of links.
-- `most` is the largest number of capabilities that the view can draw in a short time. It is a limit for a reader who asks for more levels.
+```js
+const view = defineView({
+  // …
+  limit: 130, // the capabilities with readable names at 1200 by 800. The default is 200
+  most: 700, // the most capabilities that the view can draw in a short time
+})
+```
+
+- A larger drawing gets more than `limit`, and a smaller one gets less.
+- `counts: 'groups'` counts the groups, for a view with one mark for each group. `counts` can also be a function that gets the data and gives a number.
+- `most` stops a host that asks for `detail: 'all'`. Without it, there is no such limit.
+- A capability in the picture can stand for hundreds of others. `c.atlas.below(node)` tells how many. So do not write "82 capabilities" in a finding when that is only the visible number. `c.atlas.total` is the number at all levels.
+
+A view can also hold all levels on one sheet, as the [deep map](views.md#deep-map) does. Give it `sheet`, a function that gets the atlas, the width and the height, and gives the box of each capability as a `Map`. The view then draws again at each step of a zoom, and `c.window` is the part that is visible. [The deep map](../src/views/deep.ts) is the example to read.
 
 A channel with `kind: 'links'` can have `whole: true`. Then the view gets the links to and from other parts of the model too, also when the reader has opened only one part.
+
+## Slow movement
+
+A part of a view can move slowly when nobody touches the view, such as a cloud or a leaf. `alive` gives the attributes for that:
+
+```js
+import { alive, shapes } from 'capviz'
+
+// In draw. This circle slowly goes up and down.
+c.add(shapes.circle(200, 120, 14, { fill: c.quiet, ...alive('bob', { time: 8, by: 6 }) }))
+```
+
+| Kind | What it does |
+|---|---|
+| `spin`, `back` | Turns round the middle, or the other way |
+| `sway` | Moves from side to side on its lower edge, as a tree does |
+| `bob`, `drift` | Goes up and down, or to one side and back |
+| `twinkle`, `blink` | Becomes pale and strong again, or closes for a moment |
+| `fall` | Falls, and starts again at the top |
+| `run` | Moves the dashes along a line |
+
+`time` is in seconds, `delay` starts a part later, `by` is the distance in pixels or degrees, and `origin` is the fixed point of a turn. Do not show data with this movement: a file, a print and a reader who asks for less motion do not have it. Put `alive` on a part without a `transform`, because the movement between two views uses that.
 
 ## Rules for a good view
 
 - The same input gives the same drawing. So do not use `Math.random` or the date.
 - Do not show data with colour only. Add a number, a word or a shape.
-- Try your view with a model of 10 capabilities, with one of 100 and with one of 3,000, and in the theme `dark`.
+- Try your view with a model of 10 capabilities, with one of 100 and with a large one, and in the theme `dark`. This site has [a large model](https://thomasrohde.github.io/CapViz/models/universal-bank.json) to try.
 - Test it without a browser: `draw(model, bars)` stops with an error when something is wrong.
 
 The built-in views use the same functions. [Spread](../src/views/spread.ts) is short and a good one to read first.

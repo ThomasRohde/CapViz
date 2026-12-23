@@ -1,38 +1,85 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-12-23)
 
-These changes are on the website and in the newest code, but not in version 1.0.0.
+Your code for 1.0 continues to work: no function, view or option is gone. [What is different](#when-you-update) is at the end of this part.
 
-**The library**
+**Open your own files**
+
+- Drop an Excel workbook on Atlas, or give it to `openFile`. CapViz finds the sheet with the capabilities, also below a title or with merged cells. The tree can be one column for each level, a parent, a code such as `1.2.4`, or a level number. [More about Excel](docs/model.md#an-excel-workbook).
+- Open an ArchiMate file: the exchange format, or the `.archimate` file of Archi. Applications, actors, products and value streams come with it. [More about ArchiMate](docs/model.md#an-archimate-file).
+- Save a model as a workbook, change it in Excel, and open it again. The ids, the links and the sets are still there.
+- When the data has a small fault, such as a capability with two parents, CapViz makes a choice and tells it to you.
+
+**Take it to PowerPoint**
+
+- Export one slide, or [a deck with one slide for each view](docs/library.md#powerpoint). Each slide has a title, the picture, the findings, the source and speaker notes. You can have the pictures as shapes that you can edit.
+- In code, `toDeck` and `toPptx` do the same, also in Node. They need no other package.
+
+**Show 3,000 capabilities**
+
+- [A model can have five levels and thousands of capabilities](docs/library.md#large-models). Each view selects the deepest level with readable names. A double click opens a capability, and a path shows where you are.
+- The search looks at all levels. `reveal` goes to a capability that is not visible.
+- Values, links and sets can stand at any level, and a view combines what is below.
+- Try it with [an invented bank of 3,073 capabilities](https://thomasrohde.github.io/CapViz/atlas/?model=universal-bank).
+
+**See a failure, hour by hour**
+
+- `simulate` stops a capability or a system, and tells what stops after it, what a buffer saves, which loops cannot start again, and when all of it works. [More about the simulation](docs/library.md#simulate-a-failure).
+- `rank` lets each capability fail in turn. So it finds the single points of failure.
+- The new view [Outage](docs/views.md#outage) plays it. In Atlas, select a capability and then **What if it stops?**
+
+**Ask 20 more questions**
+
+There are now [42 views](docs/views.md). These are new:
+
+| About | New views |
+|---|---|
+| What we do and who does it | [Deep map](docs/views.md#deep-map): Where is each capability, down to the last level?<br>[Constellations](docs/views.md#constellations): Which capabilities belong together, whatever the organisation chart says?<br>[Spectrum](docs/views.md#spectrum): Who does the same work? |
+| How good we are | [Snakes and ladders](docs/views.md#snakes-and-ladders): What can pull us down, and what lifts us up?<br>[Circuit board](docs/views.md#circuit-board): Where can AI help, and are we ready for it? |
+| Money and strategy | [Receipt](docs/views.md#receipt): What does each product cost, line by line?<br>[Fortress](docs/views.md#fortress): Where can a rival break in?<br>[Orchard](docs/views.md#orchard): Which improvement gives the most for the least effort?<br>[Autumn](docs/views.md#autumn): What can we let go, and what does it save?<br>[Balance](docs/views.md#balance): How few capabilities take half of the money? |
+| What depends on what | [Outage](docs/views.md#outage): What happens, hour by hour, when this stops?<br>[Iceberg](docs/views.md#iceberg): How much work is below what the customer sees?<br>[Clockwork](docs/views.md#clockwork): Where do we wait for ourselves?<br>[Cell division](docs/views.md#cell-division): What must we cut or copy if one part leaves?<br>[Pinball](docs/views.md#pinball): How many times does the work change hands? |
+| Time and change | [Eyes in the dark](docs/views.md#eyes-in-the-dark): Which gaps does nobody work on?<br>[Forecast](docs/views.md#forecast): Where does trouble come in the next months?<br>[Arrivals](docs/views.md#arrivals): When does each capability reach its target?<br>[Round table](docs/views.md#round-table): Who must be in the room for this change?<br>[Ascent](docs/views.md#ascent): What must we improve first? |
+
+**Listen**
+
+- In Atlas, **Listen** plays a voice that explains the view. The tour can tell its story and go on by itself, and it has three new stops. No sound starts without a click, and the words are also on the screen.
+
+**Put a view in your own app**
 
 - `names` shows short names only, or no names. `minText` sets the size of the smallest name on the screen. With them, a capability map [can fill a phone](docs/recipes.md#a-map-for-a-phone).
 - `over` puts [your own marks](docs/library.md#your-own-marks) on a view, also in a file. `outline` gives the shape of a capability for them.
 - `highlightColor` draws a ring round each capability of a `highlight`, and `rest` sets how pale the others are.
-- `zoom: false` switches off the zoom.
-- `atlas.degree` counts the links of a node, and `atlas.linksBetween` counts the links between groups or domains.
+- `focus`, `detail`, `onFocus` and `onDetail` control a large model from your code. `path: false` hides the path.
+- `zoom: false` switches off the zoom, and `zoom: 'wheel'` lets the wheel zoom without a key. `alive: false` stops the slow movement of clouds and gears.
 - `fit: 'box'` fills an element up to 3.5 times as high as it is wide. The limit was 1.5.
-- The names in the capability map, Relief and Redline are larger when the picture is small.
-- The territory map and seven other views use the `ground` of your theme. The territory map puts its fields in slightly different places than before. They stay in place when the size changes a little, and the names of the domains stay readable in a narrow element.
-- An element that you hide keeps its drawing.
+- `atlas.with`, `atlas.search`, `atlas.degree` and `atlas.linksBetween` [answer questions](docs/library.md#the-atlas) about the model.
+- For [your own view](docs/custom-views.md#a-large-model), `limit`, `most` and `sheet` tell CapViz how much it can show.
+- Four new attributes have a meaning: `tolerance`, `restart`, `automation` and `visibility`.
+
+**Learn it and try it**
+
+- The [website](https://thomasrohde.github.io/CapViz/) has a page for each view, guides with examples that you can change, and [nine templates](https://thomasrohde.github.io/CapViz/templates/), each with an Excel file.
+- [Nine short games](https://thomasrohde.github.io/CapViz/play/) on the invented bank.
 - Six new sample models: an insurer, an online retailer, a manufacturer, a telecom operator, an electricity grid and a university.
-
-**The Atlas app**
-
-- **Listen** plays a voice that explains a view, and the tour can tell its story and go on by itself. No sound starts without a click, and the words are also on the screen.
-- On a phone, the capability map and Redline are high, and their names are readable.
-- All nine models are in the list.
-
-**The website**
-
-- [A finished package](docs/library.md#install) for pnpm, yarn and bun, which do not build a package from GitHub.
-- A page for each view, each model and each guide, and [nine short games](https://thomasrohde.github.io/CapViz/play/).
-- The film and the story on the home page have a voice.
-
-**For developers**
-
 - Four complete [examples](README.md#examples): one HTML file, a React app, a dashboard and a report in Node.
+- [A finished package](docs/library.md#install) for pnpm, yarn and bun, which do not build a package from GitHub.
 - A guide for [contributors](CONTRIBUTING.md), a page about [security](SECURITY.md) and forms for issues.
+
+**Corrected**
+
+- The names in the capability map, Relief and Redline are larger when the picture is small.
+- The names of the domains in the territory map stay readable in a narrow element, and the fields stay in place when the size changes a little.
+- The territory map and seven other views use the `ground` of your theme.
+- An element that you hide keeps its drawing.
+- In WebKit, the menus of the controls are readable in dark views.
+- The library and Atlas are now tested in Chromium, Firefox and WebKit.
+
+### When you update
+
+- **The size.** The 20 new views and the simulation are in the library, so it adds about 300 KB to your bundle after gzip. In 1.0.0, it was 85 KB. The code for the files loads only when you use it.
+- **The pictures.** The territory map puts its fields in slightly different places, and some views have a better layout. If you compare SVG files in a test, make them again.
+- **The samples.** The names in the hospital and the small city are clearer, and there are 12 more capabilities. The ids are the same.
 
 ## 1.0.0 (2026-12-23)
 

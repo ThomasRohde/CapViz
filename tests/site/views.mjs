@@ -13,7 +13,7 @@ import {
 import { columns, pages } from '../../site/content/views.mjs'
 import { address } from '../../tools/site/shell.mjs'
 import { textOf } from '../../tools/site/view-text.mjs'
-import { build, sheetOf, smallest } from '../../tools/site/views.mjs'
+import { build, listed, sheetOf, smallest } from '../../tools/site/views.mjs'
 
 const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
 const desk = { viewport: { width: 1440, height: 900 } }
@@ -36,8 +36,8 @@ async function paste(page) {
 const questions = {
   architect: [
     ['Which applications support our claims process?', 'bedrock'],
-    ['claims system fails', 'shockwave'],
-    ['What breaks if the policy platform goes down?', 'shockwave'],
+    ['claims system fails', 'outage shockwave'],
+    ['What breaks if the policy platform goes down?', 'outage shockwave'],
     ['Which systems are out of support?', 'bedrock'],
     ['legacy applications we should retire', 'bedrock'],
     ['TIME model', 'bedrock relief'],
@@ -46,7 +46,12 @@ const questions = {
     ['What does customer onboarding depend on?', 'compass contact shockwave'],
     ['heat map', 'map'],
     ['What changed since the last version of the model?', 'redline'],
-    ['Which capabilities can two products share?', 'periodic'],
+    ['Which capabilities can two products share?', 'periodic spectrum'],
+    ['We have 3000 capabilities on five levels', 'deep'],
+    ['Which capabilities belong together?', 'constellations'],
+    ['circular dependencies', 'clockwork'],
+    ['Which two systems do the same job?', 'spectrum'],
+    ['Where can we use AI?', 'circuit'],
   ],
   'chief financial officer': [
     ['IT money', 'territory'],
@@ -55,36 +60,50 @@ const questions = {
     ['Are we investing in the right things?', 'mobile'],
     ['Does the budget match the strategy?', 'mobile'],
     ['Which expensive areas perform badly?', 'relief'],
-    ['What can we outsource?', 'sealevel'],
-    ['Which duplicate work can we stop?', 'patchwork'],
+    ['What can we outsource?', 'sealevel autumn'],
+    ['Which duplicate work can we stop?', 'patchwork spectrum'],
     ['total cost of ownership', 'territory'],
     ['merger with another insurer', 'zipper'],
-    ['competitor', 'sealevel'],
+    ['competitor', 'sealevel fortress'],
+    ['What does each product cost?', 'receipt'],
+    ['We must save 10% of the budget', 'autumn'],
+    ['quick wins', 'orchard'],
+    ['Pareto', 'balance'],
+    ['Why does the back office cost so much?', 'iceberg'],
+    ['We want to sell a part of the company', 'division'],
   ],
   'risk officer': [
     ['which scores are too old', 'fog'],
-    ['single point of failure', 'shockwave transit'],
-    ['How long until customers notice an outage?', 'shockwave'],
-    ['business continuity', 'shockwave'],
+    ['single point of failure', 'outage shockwave transit'],
+    ['How long until customers notice an outage?', 'outage shockwave'],
+    ['business continuity', 'outage shockwave'],
     ['Who is accountable for sanctions screening?', 'patchwork'],
     ['What is at the end of life?', 'bedrock'],
     ['Can I trust these numbers?', 'fog'],
     ['Where are our weakest capabilities?', 'spread garden iris map'],
-    ['risk', 'shockwave map'],
+    ['risk', 'shockwave map ladders'],
     ['Which critical processes share a system?', 'bedrock transit shockwave'],
+    ['How long does the recovery take?', 'outage'],
+    ['Does a strong capability stand on a weak one?', 'ladders'],
+    ['Where can a rival attack us?', 'fortress'],
   ],
   'project manager': [
     ['Which projects overlap?', 'loom'],
     ['roadmap', 'loom'],
     ['When is the best time to go live?', 'pulse'],
     ['capacity', 'pulse'],
-    ['Is a team too busy in December?', 'pulse'],
-    ['Who do I need to talk to about this change?', 'compass'],
+    ['Is a team too busy in December?', 'pulse forecast'],
+    ['Who do I need to talk to about this change?', 'table compass'],
     ['What are the steps to open an account?', 'transit score'],
     ['bottleneck', 'transit pulse score'],
-    ['handover between teams', 'score transit'],
+    ['handover between teams', 'pinball'],
     ['gap analysis', 'iris'],
     ['one page for the board', 'wordmap'],
+    ['What must we do first?', 'ascent orchard'],
+    ['When is each capability ready?', 'arrivals'],
+    ['Which gaps have no project?', 'eyes'],
+    ['Where do we get too much change next month?', 'forecast'],
+    ['Who must I invite to the kick-off?', 'table'],
   ],
   // With the errors of a person who is in a hurry, and with American spelling.
   hurry: [
@@ -92,7 +111,10 @@ const questions = {
     ['reorganization', 'patchwork contact'],
     ['M&A', 'zipper'],
     ['it cost', 'territory'],
-    ['depend', 'compass contact shockwave'],
+    ['depend', 'compass contact shockwave clockwork'],
+    ['carve-out', 'division'],
+    ['prioritization', 'orchard ascent'],
+    ['stakeholdrs', 'table'],
   ],
 }
 
@@ -136,7 +158,8 @@ export const checks = {
         .map((c) => c.key)
       const own = textOf(id).columns
       for (const name of own) {
-        if (viewOf(id).channels.every((c) => optional.includes(c.key)) || name === 'Decision') continue
+        if (viewOf(id).channels.every((c) => optional.includes(c.key))) continue
+        if (textOf(id).optional?.includes(name)) continue
         assert.ok(!opens(tableModel(without(rows[0].indexOf(name))), id).ready, `${id} needs ${name}`)
       }
       const before = Object.keys(opens(tableModel(rows), id).encoding).join()
@@ -186,15 +209,19 @@ export const checks = {
     console.log(`${ids.length} pages have their own title, description and link picture`)
   },
 
-  /** The live view, its size, and the text that a reader copies. */
+  /** Each page draws its live view on a phone. Some pages also copy their model and change their width. */
   async pages({ base, tab, ready }) {
     const page = await tab(base, { ...phone, reducedMotion: 'reduce' })
     await paste(page)
     const height = () => page.locator('#live').evaluate((el) => el.offsetHeight)
+    // One of each kind: a map, a slider, a list of capabilities, a drawing that scrolls, a sample that
+    // waits for the reader, many controls, a JSON model, and a sheet with many columns.
+    const some = 'map fog compass score deep outage forecast ladders'
     for (const id of ids) {
       let still
       // Without the script, the still picture has the same place as the live view.
-      if (['map', 'fog', 'shockwave', 'compass', 'garden', 'score'].includes(id)) {
+      const deeply = some.split(' ').includes(id)
+      if (deeply) {
         await page.route('**/js/view-page.js', (r) =>
           r.fulfill({ contentType: 'text/javascript', body: '' }),
         )
@@ -205,6 +232,9 @@ export const checks = {
       await ready(page, `${base}views/${id}/`)
       // No sample model has the data of this view yet, so its page has text only.
       if (!(await page.locator('#live').count())) continue
+      const wake = page.locator('#wake')
+      if (await wake.count()) await wake.click()
+      await page.waitForSelector('#live .cv-stage svg')
       const count = await page.locator('#live .cv-stage svg [data-cap]').count()
       assert.ok(count > 5, `${id} draws ${count} capabilities`)
       const live = await height()
@@ -218,6 +248,10 @@ export const checks = {
         return all.sort((a, b) => a - b)[all.length >> 1]
       })
       assert.ok(letters >= 8, `${id} has text of ${letters.toFixed(1)} pixels on a phone`)
+      if (!deeply) {
+        assert.ok(await fits(page), id + ' fits a phone')
+        continue
+      }
       if (await page.locator('#copyRows').count()) {
         await page.locator('#copyRows').click()
         const copied = await clipboard(page)
@@ -232,12 +266,66 @@ export const checks = {
       await page.setViewportSize(phone.viewport)
     }
     await page.close()
-    console.log(`${ids.length} pages draw the live view, fit 5 widths and copy their model`)
+    console.log(
+      `${ids.length} pages draw the live view, and ${some.split(' ').length} of them fit 5 widths and copy their model`,
+    )
+  },
+
+  /** A reader finds a name on level 5 of a large model, and the address opens the same place again. */
+  async search({ base, tab, ready }) {
+    const page = await tab(base, { ...desk, reducedMotion: 'reduce' })
+    const models = []
+    page.on('request', (r) => r.url().includes('/models/') && models.push(r.url()))
+    await ready(page, base + 'views/deep/')
+    assert.deepEqual(models, [], 'the large sample waits')
+    await page.locator('#wake').click()
+    const field = page.locator('.seek input')
+    await field.fill('card payments')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await page.waitForURL(/focus=/)
+    assert.match(await page.locator('.cv-path').textContent(), /Payments/)
+    assert.match(await page.locator('#app').getAttribute('href'), /model=universal-bank&.*focus=/)
+    await field.fill('zebra')
+    assert.match(await page.locator('.seek ul').textContent(), /No name/)
+    await page.keyboard.press('Escape')
+    assert.ok(await page.locator('.seek ul').isHidden())
+    await ready(page, page.url())
+    assert.match(await page.locator('.cv-path').textContent(), /Payments/)
+    await page.close()
+    console.log('The deep map waits for the reader, finds a name and keeps the place in the address')
+  },
+
+  /** A view moves slowly, but not outside the window, not after a click, and never against a setting. */
+  async alive({ base, tab, ready }) {
+    const page = await tab(base, desk)
+    const moving = (yes) =>
+      page.waitForFunction(
+        (want) => document.getAnimations().some((a) => a.playState === 'running') === want,
+        yes,
+      )
+    await ready(page, base + 'views/constellations/')
+    await moving(true)
+    const go = (top) => page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), top)
+    await go(2600)
+    await moving(false)
+    await go(0)
+    await moving(true)
+    await page.locator('#move').click()
+    await moving(false)
+    await page.locator('#move').click()
+    await moving(true)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await moving(false)
+    assert.ok(await page.locator('#move').isHidden())
+    await page.close()
+    console.log('The slow movement stops outside the window, at a click and with reduced motion')
   },
 
   /** The slider changes the number and the address, and the address opens the same view again. */
   async slider({ base, tab, ready }) {
-    const page = await tab(base, { ...phone, reducedMotion: 'reduce' })
+    // A phone leaves out some names, and this test counts them.
+    const page = await tab(base, { ...desk, reducedMotion: 'reduce' })
     await paste(page)
     await ready(page, base + 'views/shockwave/')
     const number = async () => Number(await page.locator('#number output').textContent())
@@ -455,12 +543,13 @@ export const checks = {
         total++
       })
     }
-    assert.match(await page.locator('#count').textContent(), /^\d views for this question/)
+    assert.match(await page.locator('#count').textContent(), /^\d views? for this question/)
     // A question that no view knows still shows the list, in its usual order.
-    assert.deepEqual(await ask(['zebra']), [ids])
+    const order = listed().map((v) => v.id)
+    assert.deepEqual(await ask(['zebra']), [order])
     assert.match(await page.locator('#count').textContent(), /^No view has these words/)
     await page.click('#clear')
-    assert.deepEqual(await ask(['']), [ids])
+    assert.deepEqual(await ask(['']), [order])
 
     const open = async () => {
       await page.waitForTimeout(60)
@@ -470,6 +559,11 @@ export const checks = {
     await page.waitForFunction(() => /opens/.test(document.querySelector('#count').textContent))
     assert.ok((await open()).includes('shockwave') && !(await open()).includes('bedrock'))
     assert.match(await page.locator('[data-view=bedrock] .needs').textContent(), /systems/)
+    // The list has only the views that the data opens, until the reader asks for the others.
+    assert.ok(await page.locator('[data-view=bedrock]').isHidden())
+    await page.click('#rest')
+    assert.ok(await page.locator('[data-view=bedrock]').isVisible())
+    await page.click('#rest')
     for (const box of await page.locator('#have input').all()) await box.check()
     const all = `opens ${ids.length} of ${ids.length} views`
     await page.waitForFunction((t) => document.querySelector('#count').textContent.includes(t), all)
@@ -493,7 +587,7 @@ export const checks = {
     views.push(...added)
     try {
       console.warn = (text) => (told += text)
-      files = await build()
+      files = await build(['ladder', 'radio'])
     } finally {
       console.warn = warn
       views.splice(-added.length)

@@ -5,14 +5,16 @@ import {
   createAtlas,
   draw,
   fromTable,
+  fromWorkbook,
   light,
   overview,
   parseTable,
   toSvg,
+  toWorkbookBytes,
   viewOf,
   views,
 } from '../../dist/capviz.js'
-import { csv, table, xlsx } from './sheet.mjs'
+import { csv, table } from './sheet.mjs'
 import { address, data, escape, page, repository } from './shell.mjs'
 
 const folder = new URL('../../site/content/templates/', import.meta.url)
@@ -205,17 +207,14 @@ function one(t, all, files) {
   const path = `templates/${t.id}/`
   const [first] = t.views
   const opening = scene(t, first, { width: 1280, height: 720 })
-  const sheet = files.sheet
-  const has = sheet.values
-    ? `It has a row for each capability, with ${sheet.values}.`
-    : 'It has a row for each capability, and empty columns for your own values.'
+  const open = (n) => (n === views.length ? 'all ' : '') + n + ' views'
   const main = `<section class="head start">
         <div>
           <nav class="crumbs" aria-label="Place"><a href="../">Templates</a><span aria-current="page">${escape(t.name)}</span></nav>
           <h1>${escape(heading(t))}</h1>
         </div>
         <div>
-          <p>${escape(sizes(t))}. ${t.atlas.leaves.every((l) => l.description) ? 'Each one has a description. ' : ''}Free to use and to change, without <span class="whole">sign-up</span>. ${sheet.values ? 'All values are invented.' : 'It has no numbers.'}</p>
+          <p>${escape(sizes(t))}. ${t.atlas.leaves.every((l) => l.description) ? 'Each one has a description. ' : ''}Free to use and to change, without <span class="whole">sign-up</span>. ${t.model.measures ? 'All values are invented.' : 'It has no numbers.'}</p>
           <p class="actions">
             <a class="button" href="${t.id}.xlsx" download>Download for Excel</a>
             <a class="button quiet" href="${app(t, first)}">Open in the app</a>
@@ -248,25 +247,25 @@ function one(t, all, files) {
         <h2>Make it yours in three steps.</h2>
         <ol>
           <li>
-            <h3>Download the sheet</h3>
-            <p>${has}</p>
+            <h3>Download the Excel file</h3>
+            <p>${escape(contents(t))}</p>
             <p><a class="button light" href="${t.id}.xlsx" download>Excel, ${files.size.xlsx}</a></p>
           </li>
           <li>
             <h3>Change it in Excel</h3>
-            <p>Change names, remove rows and add your own. An empty cell is not a fault. Keep the names of the columns.</p>
+            <p>Change names, remove rows and add your own. An empty cell is not a fault. Keep the names of the columns. In a new row, leave the ID empty.</p>
           </li>
           <li>
-            <h3>Paste it in the app</h3>
-            <p>Copy all cells. Open the app, select “Use your data” and paste. The app reads the sheet in your browser, and does not send it to a server.</p>
+            <h3>Open it in the app</h3>
+            <p>Save the file. In the app, select “Use your data” and choose the file. The app reads it in your browser, and does not send it to a server.</p>
             <p><a class="button light" href="../../atlas/">Open the app</a></p>
           </li>
         </ol>
         <div class="files">
           <h3>Other files</h3>
           <ul>
-            <li><a href="${t.id}.json" download>JSON, ${files.size.json}</a><span>The full model. It opens ${t.open === views.length ? 'all ' : ''}${t.open} views, and the sheet opens ${files.open}.</span></li>
-            <li><a href="${t.id}.csv" download>CSV, ${files.size.csv}</a><span>The same rows as in the Excel file, with commas and decimal points.</span></li>
+            <li><a href="${t.id}.json" download>JSON, ${files.size.json}</a><span>The full model. It opens ${open(t.open)}. The Excel file opens the same views${files.without.length ? ' without ' + escape(words(files.without)) : ''}.</span></li>
+            <li><a href="${t.id}.csv" download>CSV, ${files.size.csv}</a><span>One table, with commas and decimal points. It opens ${open(files.open)}.</span></li>
             <li><a href="${t.id}.svg" download>SVG poster, ${files.size.svg}</a><span>${escape(viewOf(t.cover).title)}, for print at any size.</span></li>
           </ul>
         </div>
@@ -328,54 +327,44 @@ function picture(name, imageAlt) {
   return existsSync(new URL('../../site/' + image, import.meta.url)) ? { image, imageAlt } : {}
 }
 
-const spoken = { Assessed: 'last assessment', Needs: 'the capabilities that it needs' }
-const words = (list) => list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]
-const opens = (sheet) => overview(createAtlas(fromTable(parseTable(sheet)))).filter((v) => v.ready).length
+const words = (list) => (list.length > 1 ? list.slice(0, -1).join(', ') + ' and ' : '') + list.at(-1)
+const opens = (model) =>
+  overview(createAtlas(model))
+    .filter((v) => v.ready)
+    .map((v) => viewOf(v.view).title)
+
+/** What is in the workbook, for the first step. */
+function contents({ atlas }) {
+  const values = [...atlas.measures.values()].map((m) => m.label.toLowerCase())
+  const lists = [...atlas.sets.values()].map((s) => s.label.toLowerCase())
+  if (!values.length)
+    return 'It has a row for each domain and each capability. Add a column for each value, with a name such as Maturity, Cost or Owner.'
+  return `It has a row for each capability, with ${values.length} values such as ${words(values.slice(0, 3))}. It also has the links between the capabilities, and the ${words(lists)}.`
+}
 
 /** The files that a reader can download. */
-function downloads(t) {
-  const rows = table(t.atlas)
-  const from = rows.columns.findIndex((c) => c.name === 'description') + 1
-  const filled = rows.rows.some((r) => r.slice(from).some((v) => v !== undefined))
-  const lines = [
-    heading(t),
-    '',
-    'All values are invented. They are not from a real organisation.',
-    '',
-    'To make this template yours:',
-    '1. Change the names and the values on the sheet "Capabilities". Remove rows and add your own. A cell can be empty.',
-    '2. Keep the names of the columns. You can add columns of your own.',
-    `3. Copy all cells of the sheet. Open ${address}atlas/, select "Use your data" and paste.`,
-    '',
-    'Owner, Systems, Products and Journeys: put a semicolon between two names. In Journeys, a number in brackets is the place of the step.',
-    'Needs: the capabilities that this one needs. A number in brackets is the time until it feels a failure: (6 h) is six hours, (2 d) is two days.',
-    '',
-    `The full model${t.model.measures ? ', with all layers of the systems and the journey with times' : ''}: ${address}templates/${t.id}/`,
-    `Licence: MIT, ${repository}`,
-  ]
+async function downloads(t) {
   const poster = scene(t, t.cover, { frame: 'poster', width: 1500, height: 1000, legend: true })
+  const source = `${t.model.source} ${address}templates/${t.id}/ Licence: MIT, ${repository}`
   const files = {
-    xlsx: xlsx(rows, lines, heading(t)),
-    csv: csv(rows),
+    // The same date each time, so that the same model gives the same file.
+    xlsx: await toWorkbookBytes({ ...t.model, source }, { date: new Date('2026-12-01'), author: 'CapViz' }),
+    csv: csv(table(t.atlas)),
     json: JSON.stringify(t.model, null, 1) + '\n',
     svg: toSvg(poster, { css: fonts() }),
   }
+  const book = opens(await fromWorkbook(files.xlsx))
   return {
     list: Object.entries(files).map(([kind, text]) => ({
       path: `templates/${t.id}/${t.id}.${kind}`,
       text,
     })),
     size: Object.fromEntries(Object.entries(files).map(([kind, text]) => [kind, kilobytes(text)])),
-    open: opens(files.csv),
-    sheet: {
-      values: filled
-        ? words(
-            rows.columns
-              .slice(from)
-              .map(({ name }) => spoken[name] ?? name.replace(/ \(.*/, '').toLowerCase()),
-          )
-        : '',
-    },
+    open: opens(fromTable(parseTable(files.csv))).length,
+    /** The views that need more than a workbook can keep, such as an earlier version of the model. */
+    without: opens(t.model)
+      .filter((title) => !book.includes(title))
+      .sort(),
   }
 }
 
@@ -413,7 +402,7 @@ function index(all) {
       <section class="band-row small-start" style="--band: #ffcf4a; --band-ink: #102b35">
         <div>
           <h2>Is your industry not here?</h2>
-          <p>Take the template that is nearest to your work, and change the names. Or start with a small sheet. This one has ${airline.length} rows from an invented airline, and it opens ${opens(read('models/airline.tsv'))} of the ${views.length} views.</p>
+          <p>Take the template that is nearest to your work, and change the names. Or start with a small sheet. This one has ${airline.length} rows from an invented airline, and it opens ${opens(fromTable(airline)).length} of the ${views.length} views.</p>
           <p class="actions"><a class="button" href="../models/airline.tsv" download>Download the small sheet</a><a class="button quiet" href="../atlas/">Open the app</a></p>
         </div>
         <div class="scroll" tabindex="0" role="region" aria-label="Some rows of the airline sheet"><table>
@@ -448,7 +437,7 @@ export async function build() {
   const all = await templates()
   const files = []
   for (const t of all) {
-    const own = downloads(t)
+    const own = await downloads(t)
     files.push(one(t, all, own), ...own.list)
   }
   return [index(all), ...files, { path: 'templates.css', from: 'site/templates.css' }, ...pictures()]

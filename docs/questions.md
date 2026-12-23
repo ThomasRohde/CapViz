@@ -4,7 +4,7 @@ Short and honest answers for the day before you decide. If an answer is not here
 
 ## Is my data sent anywhere?
 
-No. CapViz draws in your browser, or in your own Node program. It has no server, no account and no statistics. The library uses the network in two places only, and only when you ask for it: `<cap-view src="…">` reads your model from the address that you give, and `embedFonts` reads the font files.
+No. CapViz draws in your browser, or in your own Node program. It has no server, no account and no statistics. The library uses the network in two places only, and only when you ask for it: `<cap-view src="…">` reads your model from the address that you give, and a picture reads the font files. An Excel file, an ArchiMate file and a PowerPoint file are also read and made on your computer.
 
 Atlas keeps the last model that you opened in the storage of your browser, so it is there when you come back. The storage stays on your computer. To remove it, delete the data of this site in your browser. A link from Atlas holds the view and the selection, and never your model.
 
@@ -12,13 +12,15 @@ This site is on GitHub Pages. GitHub can see that you asked for a page, as each 
 
 ## How large can a model be?
 
-The views are at their best with up to about 200 capabilities. The names must stay readable, and that is the limit, not the speed. On our test computer, the slowest view took about half a second for 200 capabilities.
+CapViz works with 3,000 capabilities in five levels. A branch can stop at any level. Nobody reads 3,000 names at one time, so a view shows the deepest level that is readable, with the values of all levels below it. A double click opens a part, and a search finds each name. Try it: [the capability map of an invented bank](https://thomasrohde.github.io/CapViz/atlas/?model=universal-bank) has 3,073 capabilities.
 
-For a larger model, show the groups first and let the reader open one. See [large models, depth and focus](library.md#large-models-depth-and-focus).
+- **Speed.** On our test computer, most views draw this bank in less than 0.3 seconds. [Large models](library.md#large-models) has the times and their condition.
+- **Files.** A workbook of this size opens in about half a second. A PowerPoint deck has one slide for each domain, and takes some seconds.
+- **The limit.** We did not test a model with more than 3,300 capabilities.
 
 ## Which browsers work?
 
-The tests run in Chromium, the base of Chrome and Edge. We do not test in Firefox or Safari yet. CapViz uses standard SVG, CSS and ES modules, and nothing that is only for Chromium on purpose. If you see a fault in another browser, please [tell us](https://github.com/ThomasRohde/CapViz/issues).
+The library and Atlas are tested in Chromium, Firefox and WebKit. Chromium is the base of Chrome and Edge. This website is tested in Chromium only. If you see a fault in another browser, please [tell us](https://github.com/ThomasRohde/CapViz/issues).
 
 Without a browser, `draw` and `toSvg` work in Node.js 22 or newer.
 
@@ -27,7 +29,7 @@ Without a browser, `draw` and `toSvg` work in Node.js 22 or newer.
 Not yet. With npm, install it from GitHub. Git is necessary:
 
 ```sh
-npm install github:ThomasRohde/CapViz#v1.0.0
+npm install github:ThomasRohde/CapViz#v1.1.0
 ```
 
 The part after `#` is the version. Without it, you get the newest code, and that can change from one day to the next.
@@ -46,7 +48,7 @@ Pictures that you make from your own data are yours.
 
 | You need | Use |
 |---|---|
-| A shared repository of applications, owners and projects, with rights and workflows | An enterprise architecture tool. CapViz stores nothing. It can draw the [export](recipes.md#an-export-with-your-own-column-names) of such a tool |
+| A shared repository of applications, owners and projects, with rights and workflows | An enterprise architecture tool. CapViz stores nothing. It can draw the export of such a tool, as [Excel](model.md#an-excel-workbook) or [ArchiMate](model.md#an-archimate-file) |
 | One picture that you arrange by hand, with each box where you want it | A drawing tool. CapViz selects the places itself, and you cannot drag a box |
 | Many views of one model, in your own page, report or app | CapViz |
 | A chart that nobody has made before | D3 or a similar library gives you more freedom and more work. You can also [make your own view](custom-views.md) in CapViz, and get the text, the colours and the keys from it |

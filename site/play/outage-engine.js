@@ -254,6 +254,7 @@ export const reachOf = (w, source) => [
 
 // Long searches stop for a moment every 14 milliseconds, so that the page can move.
 let rested = 0
+/** A search waits here from time to time, so that the page stays alive. */
 const breath = () =>
   performance.now() - rested < 14
     ? undefined
@@ -264,21 +265,41 @@ const breath = () =>
         }, 0),
       )
 
+/** The same, but for so many milliseconds. After that, a search ends with the best order that it has. */
+export function within(ms) {
+  const end = performance.now() + ms
+  return () => performance.now() > end || breath()
+}
+
+const counted = new WeakMap()
+/** The rooms that a product needs, directly or through other rooms. Manual work in another room saves nothing. */
+function counts(w) {
+  if (!counted.has(w)) {
+    const rooms = new Set(w.goods.flatMap((g) => g.needs)),
+      from = new Map()
+    for (const l of w.links) from.set(l.b, [...(from.get(l.b) ?? []), l.a])
+    for (const c of rooms) for (const a of from.get(c) ?? []) rooms.add(a)
+    counted.set(w, rooms)
+  }
+  return counted.get(w)
+}
+
 /**
  * A good order: grow orders one room at a time and keep the best. Then try many random changes, and then each single change.
  * It is a search, not a proof. The repair is always in the order, unless it has a team of its own.
  */
 export async function betterOrder(w, source, { only = null, keep: width = 8, wait = breath } = {}) {
   const choice = reachOf(w, source).filter(
-    (c) => canWork(w, c, source) && (!only || c === source || only.has(c)),
+    (c) => canWork(w, c, source) && (c === source || (counts(w).has(c) && (!only || only.has(c)))),
   )
   let keep = [{ order: [], s: score(w, source, []) }],
     best = keep[0],
-    good = [...keep]
-  for (let depth = 0; depth < Math.min(choice.length, 12); depth++) {
+    good = [...keep],
+    over = false
+  for (let depth = 0; !over && depth < Math.min(choice.length, 12); depth++) {
     const grown = []
     for (const k of keep) {
-      await wait()
+      if ((over = await wait())) break
       for (const c of choice)
         if (!k.order.includes(c)) {
           const order = [...k.order, c]
@@ -314,7 +335,9 @@ export async function betterOrder(w, source, { only = null, keep: width = 8, wai
 /** The order that loses least over several nights together, for example a normal night and nights with bad luck. */
 export async function safeOrder(worlds, source, starts, wait = breath) {
   const cost = (order) => worlds.reduce((sum, w) => sum + value(w, source, order), 0)
-  const choice = reachOf(worlds[0], source).filter((c) => canWork(worlds[0], c, source))
+  const choice = reachOf(worlds[0], source).filter(
+    (c) => canWork(worlds[0], c, source) && (c === source || counts(worlds[0]).has(c)),
+  )
   const first = starts.map((order) => ({ order, v: cost(order) })).sort((a, b) => a.v - b.v)[0].order,
     tries = [first]
   if (choice.length > 4) tries.push(await shake(cost, first, choice, 21, wait, 3000))
@@ -334,7 +357,7 @@ async function shake(cost, order, choice, seed, wait, turns = 6000) {
   let v = cost(order),
     best = { order, v }
   for (let i = 0; i < turns; i++) {
-    if (i % 40 === 0) await wait()
+    if (i % 40 === 0 && (await wait())) break
     const tried = [...order],
       kind = chance()
     if (kind < 0.4 || !tried.length) {
@@ -360,8 +383,9 @@ async function shake(cost, order, choice, seed, wait, turns = 6000) {
 const complete = (w, source, order) => (w.crew || order.includes(source) ? order : [...order, source])
 /** Repeat the best single change (move, add, remove or exchange) until none helps. Then drop each step that helps nothing. */
 export async function polish(cost, order, choice, wait = breath) {
-  let now = cost(order)
-  for (let again = true; again; ) {
+  let now = cost(order),
+    over = false
+  for (let again = true; again && !over; ) {
     again = false
     let top = null
     const test = (tried) => {
@@ -369,7 +393,7 @@ export async function polish(cost, order, choice, wait = breath) {
       if (v < (top?.v ?? now) - 1e-9) top = { order: tried, v }
     }
     for (const c of choice) {
-      await wait()
+      if ((over = await wait())) break
       const others = order.filter((x) => x !== c)
       if (others.length < order.length) test(others)
       for (let i = 0; i <= others.length; i++) test([...others.slice(0, i), c, ...others.slice(i)])
@@ -562,20 +586,47 @@ export function failures(w) {
 /** The hours lost in each failure when manual work is possible only in the rooms of `ready`. Same set, same answer. */
 export function createYear(w, fails = failures(w), pause = breath) {
   const seen = fails.map(() => new Map()),
-    reaches = fails.map((f) => new Set(f.reach))
+    reaches = fails.map((f) => new Set(f.reach)),
+    // The rooms where manual work can help in a failure, and the hours that no manual work can save
+    helpful = fails.map(({ source, reach }) =>
+      reach.filter((c) => c !== source && counts(w).has(c) && canWork(w, c, source)).sort((a, b) => a - b),
+    ),
+    least = fails.map(
+      ({ source }) =>
+        (w.goods.filter((g) => g.needs.includes(source)).length * Math.min(w.repair, w.end)) / STEP,
+    )
   async function loss(k, ready) {
-    const { source, reach } = fails[k],
-      usable = reach
-        .filter((c) => c !== source && ready.has(c) && canWork(w, c, source))
-        .sort((a, b) => a - b),
-      key = usable.join()
-    if (!seen[k].has(key))
-      seen[k].set(
-        key,
-        usable.length < 4
-          ? exact(w, source, [source, ...usable])
-          : lost(w, source, await betterOrder(w, source, { only: new Set(usable), keep: 4, wait: pause })),
-      )
+    const { source } = fails[k],
+      usable = helpful[k].filter((c) => ready.has(c))
+    if (usable.length < 4) return exactly(k, usable)
+    const key = usable.join()
+    if (!seen[k].has(key)) {
+      const order = await betterOrder(w, source, { only: new Set(usable), keep: 4, wait: pause })
+      seen[k].set(key, lost(w, source, order))
+    }
+    return seen[k].get(key)
+  }
+  /** The smallest loss with up to three rooms: the best of each smaller set, and of every order with all of these rooms. */
+  function exactly(k, rooms) {
+    const key = rooms.join(),
+      { source } = fails[k]
+    if (!seen[k].has(key)) {
+      let v = Infinity
+      for (const c of rooms) {
+        v = Math.min(
+          v,
+          exactly(
+            k,
+            rooms.filter((x) => x !== c),
+          ),
+        )
+        if (v <= least[k]) break
+      }
+      if (v > least[k]) v = Math.min(v, everyOrder(w, source, rooms))
+      if (v > least[k] && canWork(w, source, source))
+        v = Math.min(v, everyOrder(w, source, [source, ...rooms]))
+      seen[k].set(key, v)
+    }
     return seen[k].get(key)
   }
   /** All losses for a set. With `known`, only the failures that reach the new room `cap` are played again. */
@@ -595,7 +646,7 @@ export function createYear(w, fails = failures(w), pause = breath) {
     const risk = new Map()
     fails.forEach((f) =>
       f.reach.slice(1).forEach((c) => {
-        if (w.hand[c]) risk.set(c, (risk.get(c) ?? 0) + f.alone)
+        if (w.hand[c] && counts(w).has(c)) risk.set(c, (risk.get(c) ?? 0) + f.alone)
       }),
     )
     return [...risk]
@@ -646,7 +697,13 @@ export function createYear(w, fails = failures(w), pause = breath) {
     }
     let sure = false
     if (within && count === 3 && useful.length < 60) {
-      const top = await everyThree(useful, () => performance.now() - started > within)
+      const begun = performance.now()
+      // Stop early when the search is much too large for the time.
+      const over = (share) => {
+        const t = performance.now()
+        return t - started > within || (t - begun > 1500 && (t - begun) / share > within * 3)
+      }
+      const top = await everyThree(useful, over)
       sure = !!top
       if (top && top.sum < sum(now) - 1e-9) {
         ready = new Set(top.set)
@@ -668,7 +725,7 @@ export function createYear(w, fails = failures(w), pause = breath) {
     const n = rooms.length,
       sums = new Map()
     for (let k = 0; k < fails.length; k++) {
-      const on = rooms.map((c) => reaches[k].has(c) && fails[k].source !== c),
+      const on = rooms.map((c) => helpful[k].includes(c)),
         known = new Map()
       for (let a = 0; a < n; a++)
         for (let b = a; b < n; b++)
@@ -680,7 +737,7 @@ export function createYear(w, fails = failures(w), pause = breath) {
             let v = known.get(key)
             if (v === undefined) {
               await pause()
-              if (over()) return null
+              if (over((k + a / n) / fails.length)) return null
               known.set(key, (v = await loss(k, new Set(part.map((i) => rooms[i])))))
             }
             const at = (a * n + b) * n + c
@@ -696,7 +753,7 @@ export function createYear(w, fails = failures(w), pause = breath) {
         }
     return top ?? { sum: Infinity, set: [] }
   }
-  /** Steps to a longer list: first the rooms of `first`, the one that saves most first, and then the best others. */
+  /** Steps to a longer list: first the rooms of `first`, the one that saves most first, and then the best others. In a large model, it looks only at the 20 rooms with the most damage. */
   async function ranked(first, count) {
     const steps = []
     let ready = new Set(),
@@ -705,7 +762,7 @@ export function createYear(w, fails = failures(w), pause = breath) {
       const left = [...first].filter((c) => !ready.has(c)),
         base = now
       let top = null
-      for (const c of left.length ? left : candidates())
+      for (const c of left.length ? left : candidates().slice(0, 20))
         if (!ready.has(c)) {
           const next = new Set([...ready, c]),
             l = await lossesOf(next, base, c)
@@ -721,13 +778,12 @@ export function createYear(w, fails = failures(w), pause = breath) {
   }
   return { fails, lossesOf, candidates, best, ranked, sum }
 }
-/** Every order of every part of a short list. The first teams start together, so their order does not count. */
-function exact(w, source, choice) {
-  const able = choice.filter((c) => canWork(w, c, source))
+/** The smallest loss of all orders that have all these rooms. The first teams start together, so their order does not count. */
+function everyOrder(w, source, rooms) {
   let least = Infinity
   const go = (order, from) => {
-    least = Math.min(least, lost(w, source, order))
-    able.forEach((c, i) => {
+    if (order.length === rooms.length) least = Math.min(least, lost(w, source, order))
+    rooms.forEach((c, i) => {
       if (!order.includes(c) && (order.length >= w.teams || i >= from)) go([...order, c], i + 1)
     })
   }

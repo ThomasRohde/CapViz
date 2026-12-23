@@ -60,8 +60,13 @@ main .view h1.long {
   list-style: none;
   font-weight: 550;
 }
+/* A sentence has the same height before and after it becomes a button. */
 .found li {
-  padding: 5px 0 5px 30px;
+  min-height: 44px;
+  padding: 6px 0 6px 30px;
+  display: grid;
+  align-content: center;
+  line-height: 1.4;
 }
 /* A sentence is a button. Its ring is full when the map shows the sentence. */
 .found button {
@@ -110,6 +115,9 @@ main .view h1.long {
 }
 .live > .controls {
   order: 1;
+}
+.live > .low {
+  display: none;
 }
 .beside .live {
   max-width: calc(max(480px, var(--room)) * var(--ratio));
@@ -179,8 +187,84 @@ main .view h1.long {
   height: 44px;
 }
 /* Two rows of controls can stand on one line. */
-.over {
-  --rows: 1 !important;
+@media (min-width: 641px) {
+  .over {
+    --rows: 1 !important;
+  }
+}
+
+/* A field that finds a capability on all levels. Its results lie on the picture. */
+.seek {
+  position: relative;
+}
+.seek input {
+  min-height: 44px;
+  width: min(300px, 60vw);
+  padding: 0 12px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+.seek ul {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  bottom: calc(100% - 4px);
+  width: min(560px, 100%);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  overflow: hidden;
+}
+.seek li:not(:has(button)) {
+  padding: 12px 14px;
+}
+.seek button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.seek small {
+  display: block;
+  font-size: 14px;
+  font-weight: 450;
+}
+.seek button:is(:hover, :focus-visible) {
+  background: #dbe6e9;
+}
+.seek button:focus-visible {
+  outline-offset: -3px;
+}
+/* The library puts the path of a large model above the map. Before that, the button has this place. */
+.waker {
+  height: 46px;
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 18px;
+}
+.waker .button {
+  min-height: 44px;
+}
+/* A reader who asks for less motion sees no movement, so there is nothing to stop. */
+@media (prefers-reduced-motion: reduce) {
+  #move {
+    display: none;
+  }
 }
 
 /* The question above the view, for a view that is wide. */
@@ -298,6 +382,13 @@ main .over h1 {
 }
 .rows [data-name='Assessed'] {
   white-space: nowrap;
+}
+/* A cell with a list has space for two or three words on a line. */
+.rows [data-name='Needs'] {
+  min-width: 190px;
+}
+.rows :is([data-name='Projects'], [data-name='Products'], [data-name='Units'], [data-name='Systems']) {
+  min-width: 118px;
 }
 .rows td:hover {
   background: #fff8df;
@@ -523,6 +614,36 @@ main .over h1 {
   outline: 3px solid var(--sun);
   outline-offset: 2px;
 }
+/* The groups of the list. On a phone, the row scrolls to the side. */
+.kinds {
+  margin: 22px calc(-1 * var(--gutter)) 0;
+  padding: 0 var(--gutter);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kinds a {
+  min-height: 48px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--band);
+  color: var(--band-ink);
+  font-weight: 650;
+  text-decoration: none;
+}
+.kinds a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.kinds span {
+  font: 700 22px/1 var(--sign);
+}
+/* With boxes on, the list has only the views that the data opens. A button brings the others back. */
+.few .shut {
+  display: none;
+}
 /* The line keeps its place, so the list does not move at the first answer. */
 .answer {
   min-height: 44px;
@@ -644,10 +765,21 @@ main .over h1 {
   .needs {
     margin-left: 132px;
   }
+  .kinds {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .kinds a {
+    flex: none;
+  }
 }
 
 /* A phone shows the question, the live view and its number on the first screen. */
 @media (max-width: 640px) {
+  .result > svg {
+    aspect-ratio: var(--least);
+  }
   .view {
     padding: 0 0 28px;
     display: flex;
@@ -724,6 +856,15 @@ main .over h1 {
   .live .cv-controls > label {
     flex: 0 0 100%;
   }
+  /* The words stand above the slider, and the value stands beside it, also when the words are short. */
+  .live .cv-range label {
+    display: grid;
+    grid-template-columns: minmax(0, 320px) minmax(86px, auto);
+    justify-content: start;
+  }
+  .live .cv-range :is(input, output) {
+    grid-row: 2;
+  }
   .live .cv-controls :is(input[type='range'], select) {
     flex: 1 1 calc(100% - 110px);
     width: auto;
@@ -735,12 +876,67 @@ main .over h1 {
   .number span {
     max-width: none;
   }
+  .seek input {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+  }
+  .seek ul {
+    top: calc(100% - 8px);
+    bottom: auto;
+    width: 100%;
+  }
+  .waker {
+    height: calc(var(--rows) * 78px + 92px);
+    padding: 0 var(--gutter) 18px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .waker .button {
+    flex: none;
+  }
+  .live > .controls:has(+ .waker) {
+    display: none;
+  }
+  .view #move {
+    flex: 0 0 100%;
+  }
+  .view .actions:has(#move) {
+    flex-wrap: wrap;
+  }
   /* The slider is the first thing to try. A tall picture would hide it, so it stands above. */
   .live .cv-range {
     order: -1;
   }
   .live > .controls {
     order: 0;
+  }
+  /* With many controls, the sliders stand above the picture, and the lists stand below it. */
+  .live.many .cv-host {
+    display: flex;
+    flex-direction: column;
+  }
+  .live.many .cv-controls {
+    display: contents;
+  }
+  .live.many .cv-controls > * {
+    flex: none;
+    order: 2;
+    margin-inline: var(--gutter);
+  }
+  .live.many .cv-controls > .cv-range {
+    order: 0;
+  }
+  .live.many .cv-stage {
+    order: 1;
+  }
+  .live.many > .controls {
+    height: calc(var(--sliders) * 78px);
+  }
+  .live.many > .low {
+    display: block;
+    order: 2;
+    height: calc((var(--rows) - var(--sliders)) * 78px);
   }
   /* On a slow line, the text comes before the picture that stands above it. It waits for its place. */
   .view:not(:has(.live)) .say > :not(.crumbs, h1) {
@@ -810,6 +1006,9 @@ main .over h1 {
   .view .actions,
   .live .cv-controls,
   .controls,
+  #wake,
+  #move,
+  .kinds,
   .crumbs .link,
   .copy,
   .bar nav,

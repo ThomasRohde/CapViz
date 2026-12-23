@@ -3,12 +3,12 @@ message: If you use CapViz in your work, please cite it as below.
 type: software
 title: CapViz
 abstract: >-
-  A TypeScript library that draws one business capability model in 22 views.
+  A TypeScript library that draws one business capability model in many views.
   Each view answers one question.
 authors:
   - family-names: Rohde
     given-names: Thomas
-version: 1.0.0
+version: 1.1.0
 date-released: '2026-12-23'
 license: MIT
 repository-code: https://github.com/ThomasRohde/CapViz

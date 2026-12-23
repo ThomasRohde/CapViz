@@ -5,21 +5,46 @@ Atlas shows one model in all views, in your browser. You need no code and no acc
 ## What you can do
 
 - **Views.** The column at the left shows a live picture of each view. Use `[` and `]` for the view before and after. **All views** shows them side by side.
-- **Tour.** Twelve stops tell the story of one organisation. Page Down goes to the next stop, and Page Up goes back. With **Listen**, a voice tells the story in English, and the tour goes on by itself.
-- **Notes.** Point to a sentence, and the map shows the capabilities that it is about. Select a capability to see its values and its neighbours, or what happens when it stops. **Listen** plays a short explanation of the view.
+- **Tour.** The tour tells the story of one organisation in some stops. Page Down goes to the next stop, and Page Up goes back.
+- **Notes.** Point to a sentence, and the map shows the capabilities that it is about. Select a capability to see its values and its neighbours. **What if it stops?** shows its failure, hour by hour.
+- **Listen.** A voice explains the view in English. In the tour, it tells the story and goes on by itself. No sound starts without a click, and the words are also on the screen.
 - **Table.** Change a value, and the picture changes at once.
 - **Compare.** Two views side by side have the same selection.
-- **Find.** Press `/`.
-- **Export.** A picture as SVG or PNG, a poster with a title, the model as a file, or a link.
+- **Find.** Press `/`, and type a part of a name.
+- **Export.** SVG, PNG, a poster, a PowerPoint slide or deck, the model as Excel or JSON, or a link.
 - **Code.** The code for exactly what is on the screen.
 
 ## Your data
 
-Select **Use your data**. Paste rows from a spreadsheet, or drop a CSV or JSON file on the page. The app tells how many views your data opens, and what the other views need. [A sheet](model.md#a-sheet) explains the columns.
+Select **Use your data**, or drop a file on the page. Atlas opens an Excel workbook, an ArchiMate file, CSV and JSON. You can also paste rows from a spreadsheet.
 
-The data stays in this browser. Atlas keeps the last model that you opened, until you open another one or delete the data of the site. To keep a model, or to move it to another computer, select **Export** and then **Model as JSON**.
+- For a workbook, Atlas tells which sheet it reads. You can choose a different one.
+- Atlas shows how many views your data opens, and what the other views need.
+- A note about the data tells where CapViz had to choose, for example between two parents.
 
-An `.xlsx` file does not work directly. Copy the cells, or save the sheet as **CSV UTF-8**.
+The guide to the model explains the columns of [a sheet](model.md#a-sheet), and what CapViz reads from [Excel](model.md#an-excel-workbook) and [ArchiMate](model.md#an-archimate-file).
+
+The data stays in this browser. Atlas keeps the last model that you opened, until you open another one or delete the data of the site. To keep a model, or to move it to another computer, select **Export** and then **Model as Excel** or **Model as JSON**. You can change the workbook in Excel and open it again. The JSON file keeps [some more details](model.md#an-excel-workbook).
+
+## A large model
+
+Choose the sample **Universal bank** to try this. It is invented, and it has 3,073 capabilities in five levels.
+
+- **Go in.** Atlas shows the deepest level with readable names. Double-click a capability to open it, and the view shows what is inside. With the keyboard, press Enter two times.
+- **Go back.** The path above the view shows where you are, such as *Universal bank / Payments / Card payments*. Select a name in it, or press Backspace.
+- **See more or less.** The buttons + and − beside the path show one level more or less.
+- **Find a name.** Press `/`. The search looks at all levels. Select a result, and Atlas opens the part of the model where it is.
+- **See all of it.** The [deep map](views.md#deep-map) holds all levels on one sheet. Turn the wheel to zoom in, and more names come.
+
+The table has one row for each capability at the last level of the opened part.
+
+## PowerPoint
+
+Select **Export**. **PowerPoint slide** gives the view on the screen. **PowerPoint deck, all views** gives one slide for each view that has its data, and that can take some seconds. Each slide has a title, the picture, the findings as text, the source and speaker notes.
+
+Select **With shapes that I can edit** first, and each box and each name is a shape of PowerPoint. Without it, each view is one sharp picture.
+
+A deck of a large model goes by level. After the map comes one slide for each domain. In a slide show, select a domain on the map to go to its slide.
 
 ## A link to a view
 
@@ -29,9 +54,10 @@ The address holds what you see. You can also write it:
 |---|---|---|
 | `view` | `view=shockwave` | The id of [a view](views.md) |
 | `with` | `with=territory` | A second view |
-| `model` | `model=city-hospital` | A sample: `retail-bank`, `insurer`, `online-retailer`, `manufacturer`, `telecom-operator`, `electricity-grid`, `city-hospital`, `university` or `small-city` |
+| `model` | `model=city-hospital` | A sample: `retail-bank`, `insurer`, `online-retailer`, `manufacturer`, `telecom-operator`, `electricity-grid`, `city-hospital`, `university`, `universal-bank` or `small-city` |
 | `select` | `select=payment-processing` | The selected capability |
-| `focus`, `level` | `focus=payments`, `level=2` | A part of the model, or its first levels |
+| `focus` | `focus=payments` | The opened capability. The view shows what is inside |
+| `level` | `level=2` | How many levels the view shows. Without it, Atlas selects the level |
 | `theme` | `theme=dark` | `light` or `dark`. Without it, Atlas follows the setting of the computer |
 | `by-…` | `by-size=people` | The attribute for a channel |
 | A parameter | `hours=12` | A parameter of the view |

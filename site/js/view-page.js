@@ -2,6 +2,7 @@
 // view in the place of the picture, and keeps the address, the sentences and the links up to date.
 import { createAtlas, fromTable, mount, parseTable, viewOf } from '../lib/capviz.js'
 import { figure, sentences } from './view-figure.js'
+import { finder } from './view-find.js'
 import { sheet } from './view-sheet.js'
 
 const $ = (s) => document.querySelector(s)
@@ -33,7 +34,9 @@ let playing = false
 let late
 function address(values) {
   for (const [k, v] of Object.entries(values)) state.set(k, v)
-  $('#app').href = '../../atlas/?' + new URLSearchParams([['view', setup.view], ...state])
+  $('#app').href =
+    '../../atlas/?' +
+    new URLSearchParams([['view', setup.view], ...(setup.other ? [['model', setup.sample]] : []), ...state])
   // A browser permits only some changes of the address in a short time, and a slider makes many.
   clearTimeout(late)
   late = setTimeout(() => history.replaceState(null, '', here()), 200)
@@ -98,7 +101,7 @@ function light(i) {
 async function live() {
   const model = await (await fetch(new URL(`../models/${setup.sample}.json`, import.meta.url))).json()
   atlas = createAtlas(model)
-  const own = Object.fromEntries([...given].filter(([k]) => !k.startsWith('by-')))
+  const own = Object.fromEntries([...given].filter(([k]) => !k.startsWith('by-') && k !== 'focus'))
   // A drawing with a slider starts by itself one time, unless the address asks for one moment.
   const plays = moving && !calm.matches && given.get(moving) === null
 
@@ -108,6 +111,7 @@ async function live() {
     params: { ...setup.params, ...own },
     ...(channel ? { encode: { [channel]: wanted } } : {}),
     ...shape(),
+    focus: given.get('focus'),
     fonts: 'atlas',
     controls: true,
     onDraw: (scene) => scene && tell(scene),
@@ -116,8 +120,12 @@ async function live() {
       address(values)
       announce()
     },
+    onFocus: (id) => {
+      state.delete('focus')
+      address(id ? { focus: id } : {})
+    },
   })
-  for (const [k, v] of given) if (k === by || k in drawn.values) state.set(k, v)
+  for (const [k, v] of given) if (k === by || k === 'focus' || k in drawn.values) state.set(k, v)
   if (state.size) address({})
 
   if (channel) {
@@ -138,6 +146,13 @@ async function live() {
     row.append(label)
     stage.append(row)
   }
+  if (setup.search)
+    [...stage.querySelectorAll('.cv-controls')].at(-1).append(
+      finder(
+        (text, most) => atlas.search(text, most),
+        (id) => handle.reveal(id),
+      ),
+    )
   /** On a phone, a tall picture hides what is below it, so the controls come first. */
   const order = () => {
     const rows = [...stage.querySelectorAll('.cv-controls')]
@@ -146,6 +161,7 @@ async function live() {
   }
   order()
   host.replaceChildren(stage)
+  move()
   addEventListener('resize', () => ($('#found').style.minHeight = ''))
   phone.addEventListener('change', () => {
     order()
@@ -195,7 +211,48 @@ function play() {
   }
   requestAnimationFrame(tick)
 }
-if (setup.sample) await live()
+
+/**
+ * Some views move slowly when nobody touches them. The library stops that for a reader who asks for
+ * less motion. Here it also stops outside the window, and at a button.
+ */
+function move() {
+  const button = $('#move')
+  if (!button) return
+  let on = true
+  let seen = true
+  const show = () => handle.update({ alive: on && seen })
+  new IntersectionObserver(([entry]) => {
+    seen = entry.isIntersecting
+    show()
+  }).observe(stage)
+  button.addEventListener('click', () => {
+    on = !on
+    button.textContent = on ? 'Stop the movement' : 'Start the movement'
+    show()
+  })
+  button.disabled = false
+}
+
+/** A large sample comes when the reader wants to go into it: a button, or a mouse on the picture. */
+function wait() {
+  const button = $('#wake')
+  const still = host.querySelector('.still')
+  return new Promise((done) => {
+    button.hidden = false
+    button.addEventListener('click', () => {
+      button.textContent = 'One moment'
+      done(true)
+    })
+    still.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && done(false))
+  })
+}
+if (setup.wait && !given.size)
+  wait().then(async (clicked) => {
+    await live()
+    if (clicked) stage.querySelector('.cv-stage').focus({ preventScroll: true })
+  })
+else if (setup.sample) await live()
 
 // Copy and send -----------------------------------------------------------------------------------
 
@@ -235,16 +292,16 @@ const read = () => (rows ? fromTable(parseTable(text()), { name: 'Bakery' }) : s
 function small() {
   const place = $('#own')
   const box = document.createElement('div')
-  // The same shape in fewer units gives larger text on a phone, and the page does not move.
-  const units = phone.matches ? 2 / 3 : 1
-  const { width, height } = setup.small
+  // The box has the shape of the drawing before it comes, so the page does not move.
+  const [width, height] = phone.matches ? setup.small.narrow : setup.small.large
   const picture = mount(box, {
     model: read(),
     view,
-    width: width * units,
-    height: height * units,
+    width,
+    height,
     fonts: 'atlas',
     motion: 0,
+    alive: false,
   })
   place.replaceChildren(box)
   if (!rows) return

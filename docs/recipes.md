@@ -2,6 +2,9 @@
 
 Short answers to real tasks. Each recipe is complete, so you can copy it and change it. All names and values in the examples are invented.
 
+- [From Excel to a PowerPoint deck](#from-excel-to-a-powerpoint-deck)
+- [A model with 3,000 capabilities](#a-model-with-3000-capabilities)
+- [Find the single points of failure](#find-the-single-points-of-failure)
 - [An export with your own column names](#an-export-with-your-own-column-names)
 - [A picture for your slides](#a-picture-for-your-slides)
 - [A poster to print](#a-poster-to-print)
@@ -15,6 +18,127 @@ Short answers to real tasks. Each recipe is complete, so you can copy it and cha
 - [A live view in Confluence, SharePoint or Notion](#a-live-view-in-confluence-sharepoint-or-notion)
 - [Your own copy of the library](#your-own-copy-of-the-library)
 - [Let an AI assistant make your model](#let-an-ai-assistant-make-your-model)
+
+## From Excel to a PowerPoint deck
+
+**Without code.** Drop the workbook on [Atlas](https://thomasrohde.github.io/CapViz/atlas/). Then select **Export** and **PowerPoint deck, all views**.
+
+**In a page.** Choose a workbook, and the browser saves a deck. Your file does not leave the computer.
+
+```html
+<input type="file" id="file" accept=".xlsx,.xlsm" aria-label="An Excel workbook" />
+<script type="module">
+  import { openFile, toDeck } from 'https://thomasrohde.github.io/CapViz/lib/capviz.js'
+
+  document.querySelector('#file').addEventListener('change', async (e) => {
+    const { model } = await openFile(e.target.files[0])
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(await toDeck(model))
+    link.download = 'capabilities.pptx'
+    link.click()
+  })
+</script>
+```
+
+**In Node.** The deck has shapes and texts that you can edit:
+
+```js
+// deck.mjs
+import { readFile, writeFile } from 'node:fs/promises'
+import { fromWorkbook, toDeckBytes } from 'capviz'
+
+const model = await fromWorkbook(await readFile('capabilities.xlsx'))
+for (const issue of model.issues ?? []) console.log(issue.message)
+
+await writeFile('capabilities.pptx', await toDeckBytes(model))
+```
+
+`node deck.mjs` makes the file. For some views only, give them in your order: `toDeckBytes(model, { views: ['map', 'iris', 'territory'] })`. [PowerPoint](library.md#powerpoint) has all options, and [Excel](model.md#an-excel-workbook) tells which columns CapViz knows.
+
+## A model with 3,000 capabilities
+
+You do not have to make the model smaller. CapViz selects the level that a person can read, and the reader opens the parts with a double click. What such a page needs is a search. Type `fraud`, and select a result:
+
+```html live wide
+<link rel="stylesheet" href="https://thomasrohde.github.io/CapViz/fonts/fonts.css" />
+<label style="display: block; margin: 16px">
+  Find a capability <input type="search" id="find" list="names" autocomplete="off" />
+</label>
+<datalist id="names"></datalist>
+<div id="map"></div>
+
+<script type="module">
+  import { createAtlas, mount } from 'https://thomasrohde.github.io/CapViz/lib/capviz.js'
+
+  const file = await fetch('https://thomasrohde.github.io/CapViz/models/universal-bank.json')
+  const atlas = createAtlas(await file.json())
+  const view = mount('#map', { model: atlas, view: 'map', fonts: 'atlas' })
+
+  const find = document.querySelector('#find')
+  const names = document.querySelector('#names')
+  let hits = new Map()
+
+  find.addEventListener('input', () => {
+    const chosen = hits.get(find.value)
+    // Open the part of the model where the capability is, and select it.
+    if (chosen) return view.reveal(chosen)
+    // The path makes each result different, because a name can be in two places.
+    hits = new Map(atlas.search(find.value, 12).map((h) => [[...h.path, h.name].join(' / '), h.id]))
+    names.replaceChildren(...[...hits.keys()].map((text) => new Option(text, text)))
+  })
+</script>
+```
+
+- A search looks at all levels, also those that are not visible.
+- `onFocus` gives the id after the reader opens a part. Keep it in the address of your page, and give it back as `focus`. Then a link opens the same part.
+- For all levels on one sheet, use the view [`deep`](views.md#deep-map).
+- A file of this size has about 700 KB. When your server compresses it, it is much smaller.
+
+In Node, make one drawing for each domain:
+
+```js
+import { readFileSync, writeFileSync } from 'node:fs'
+import { createAtlas, draw, toSvg } from 'capviz'
+
+const atlas = createAtlas(JSON.parse(readFileSync('model.json', 'utf8')))
+
+for (const domain of atlas.domains)
+  writeFileSync(`${domain.id}.svg`, toSvg(draw(atlas, 'map', { focus: domain.id, frame: 'poster' })))
+```
+
+[Large models](library.md#large-models) explains the levels, and has the times that we measured.
+
+## Find the single points of failure
+
+`rank` lets each capability fail in turn, and puts the worst failure first. The model needs links with a `delay`. Better results come from a [restart time and a tolerance](model.md#attributes) for each capability.
+
+```js live wide
+import { createAtlas, mount, rank } from 'capviz'
+import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
+
+const atlas = createAtlas(bank)
+
+// Each capability stops for 8 hours. Somebody helps a loop to start again after 4 hours.
+const worst = rank(atlas, { hours: 8, coldStart: 4, by: 'others' }).slice(0, 5)
+
+for (const { name, others, breaches } of worst)
+  console.log(`${name}: ${others} others stop, and ${breaches} are down for too long`)
+
+mount('#map', {
+  model: atlas,
+  view: 'map',
+  highlight: worst.map((w) => w.id),
+  highlightColor: '#B3261E',
+  rest: 0.4,
+  fonts: 'atlas',
+})
+```
+
+- `by` tells what makes one failure worse than another one: `others`, `breaches` or `loss`. The loss is the hours down, multiplied by the importance.
+- `rank(atlas, { of: 'systems' })` does the same for your systems. The set needs the systems with the capabilities that use them.
+- To see one failure hour by hour, mount the view [`outage`](views.md#outage), or use [`simulate`](library.md#simulate-a-failure).
+
+The result is as good as the links. A supplier that nobody wrote down is not in it.
 
 ## An export with your own column names
 
@@ -70,11 +194,13 @@ for (const { view, ready, missing } of overview(model))
   console.log(view, ready ? 'is ready' : missing[0].hint)
 ```
 
-A view that is ready can still show the wrong column. An export often has a column `Level`, for example, and CapViz reads that name as a maturity. [Check what CapViz read](model.md#check-what-capviz-read) before you show the picture to other people.
+A view that is ready can still show the wrong column, for example when two columns have the word *Cost* in their names. [Check what CapViz read](model.md#check-what-capviz-read) before you show the picture to other people.
 
 ## A picture for your slides
 
 **Without code.** Open your model in [Atlas](https://thomasrohde.github.io/CapViz/atlas/). Select **Export**. **Picture as PNG** gives the view alone. **Poster as PNG** adds the title, the question and the source.
+
+**PowerPoint slide** makes a file with one slide: a title, the picture, the findings and the source. [A deck](#from-excel-to-a-powerpoint-deck) has all views.
 
 A PNG looks the same on each computer. An SVG stays sharp at each size, and PowerPoint can [change it to shapes](https://support.microsoft.com/en-us/office/graphics-visuals/edit-svg-images-in-microsoft-365) that you can edit. But an office program can ignore the fonts in an SVG file. If the text looks wrong there, use the PNG.
 
@@ -140,7 +266,7 @@ To fill one sheet of paper, or a PDF file, add this style to the page and print 
 Give the colours that you want to change. CapViz mixes the other tones from them, and it selects dark or light text for each shape. The domains get their colours in the order of the model.
 
 ```js live wide
-import { mount, viewOf } from 'capviz'
+import { mount } from 'capviz'
 import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
 
 const theme = {
@@ -150,12 +276,10 @@ const theme = {
   domains: ['#4B2E83', '#E4572E', '#17BEBB', '#FFC914', '#76B041', '#2E86AB', '#A23B72', '#8D6A4F'],
 }
 
-// In version 1.0.0, a view can keep a ground of its own, such as the sea round this land.
-// This view uses yours.
-const land = { ...viewOf('territory'), ground: (t) => t.ground }
-
-mount('#map', { model: bank, view: land, theme, fonts: 'atlas' })
+mount('#map', { model: bank, view: 'territory', theme, fonts: 'atlas' })
 ```
+
+In some views the ground is a part of the picture, such as the sea, the fog or a night sky. They keep it. To use your ground there too, give a copy of the view: `view: { ...viewOf('fog'), ground: (t) => t.ground }`.
 
 If a measure has colours from low to high, change `scale`: a list of colours from the lowest value to the highest value. For money, change `heat`.
 
@@ -213,7 +337,7 @@ A view has the shape of a computer screen. On a phone it becomes a small picture
 - `minText: 10.5` makes the boxes high enough for names of that size.
 - `names: 'short'` uses the key `short` of each capability. Without it, CapViz uses the full name.
 
-This recipe needs code that is newer than version 1.0.0, such as [the address in the example](library.md#install). It works best with the views `map` and `redline`, because they have boxes. For the other views, a wide picture is better: let the reader turn the phone, or show [one domain](#one-domain-only).
+This recipe works best with the views `map` and `redline`, because they have boxes. For the other views, a wide picture is better: let the reader turn the phone, or show [one domain](#one-domain-only).
 
 ## A small map that shows a place
 
@@ -238,8 +362,6 @@ On a page about one capability, a small map shows where it is. It has no names a
   })
 </script>
 ```
-
-The option `names` is newer than version 1.0.0. The address in the example has it.
 
 ## Your own panel for a selection
 
@@ -367,7 +489,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
-      - run: npm install github:ThomasRohde/CapViz#v1.0.0
+      - run: npm install github:ThomasRohde/CapViz#v1.1.0
       - run: git show origin/${{ github.base_ref }}:model.json > old.json
       - run: node draw-all.mjs model.json old.json
       - uses: actions/upload-artifact@v5
@@ -443,7 +565,7 @@ writeFileSync('map.html', `<!doctype html>
 </html>`)
 ```
 
-The file is about 220 KB plus your model. It asks for nothing from the network, so it also works from a USB stick or a mail. Everyone who gets the file gets your data.
+The file is about 700 KB plus your model. It asks for nothing from the network, so it also works from a USB stick or a mail. Everyone who gets the file gets your data.
 
 | Place | What its help pages say |
 |---|---|
@@ -459,7 +581,7 @@ We tested the pages in a closed frame in Chromium, not in these products. The ta
 The address `https://thomasrohde.github.io/CapViz/lib/capviz.js` always has the newest version, and it depends on another site. For a page that people use at work, put a copy on your own server:
 
 ```sh
-npm install github:ThomasRohde/CapViz#v1.0.0
+npm install github:ThomasRohde/CapViz#v1.1.0
 cp -r node_modules/capviz/dist my-site/capviz
 cp -r node_modules/capviz/fonts my-site/fonts
 ```
@@ -501,7 +623,8 @@ Rules
    Use only values that I gave you. Leave out the key when you do not know the value.
 6. "measures" explains a key: {"cost": {"label": "Run cost", "role": "cost",
    "unit": "million euro"}}. The roles are maturity, target, importance, cost, people,
-   advantage, assessed, load, partner, decision, risk and aspect.
+   advantage, assessed, load, partner, decision, risk, aspect, tolerance and restart in hours,
+   and automation and visibility from 0 to 100.
 7. "links": {"from": id, "to": id, "delay": hours}. "from" supplies "to".
    Add a link only when "to" stops without "from". Use only ids that exist.
 8. "sets" can have "products", "journeys", "systems", "programmes" and "units".

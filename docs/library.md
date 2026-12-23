@@ -1,18 +1,22 @@
 # The library
 
-There are two ways to use CapViz in code. `mount` puts a live view in a page. `draw` makes a drawing as plain data, in a browser or in Node. Both take a [model](model.md) and the id of [a view](views.md).
+There are two ways to use CapViz in code. `mount` puts a live view in a page. `draw` makes a drawing as plain data, in a browser or in Node. Both take a [model](model.md) and the id of [a view](views.md). Other functions open files, make PowerPoint decks and simulate a failure.
 
 - [Install](#install)
 - [A live view](#a-live-view)
 - [Your own marks](#your-own-marks)
 - [A drawing](#a-drawing)
 - [Which views are ready](#which-views-are-ready)
+- [Large models](#large-models)
+- [The atlas](#the-atlas)
+- [Simulate a failure](#simulate-a-failure)
 - [Choose the data of a view](#choose-the-data-of-a-view)
 - [Colours and fonts](#colours-and-fonts)
-- [Files](#files)
+- [Open a file](#open-a-file)
+- [Pictures](#pictures)
+- [PowerPoint](#powerpoint)
 - [The element](#the-element)
 - [React](#react)
-- [Large models, depth and focus](#large-models-depth-and-focus)
 - [Import paths and size](#import-paths-and-size)
 
 ## Install
@@ -20,15 +24,15 @@ There are two ways to use CapViz in code. `mount` puts a live view in a page. `d
 CapViz is not on npm yet. With npm, install it from GitHub. You need Git, and Node.js 22 or newer. npm gets the code and builds it, and that can take a minute.
 
 ```sh
-npm install github:ThomasRohde/CapViz#v1.0.0
+npm install github:ThomasRohde/CapViz#v1.1.0
 ```
 
 **With pnpm, yarn or bun,** use the finished package from this site. It needs no Git and no build. It is the same version, and it works with npm too:
 
 ```sh
-pnpm add https://thomasrohde.github.io/CapViz/packages/capviz-1.0.0.tgz
-yarn add https://thomasrohde.github.io/CapViz/packages/capviz-1.0.0.tgz
-bun add https://thomasrohde.github.io/CapViz/packages/capviz-1.0.0.tgz
+pnpm add https://thomasrohde.github.io/CapViz/packages/capviz-1.1.0.tgz
+yarn add https://thomasrohde.github.io/CapViz/packages/capviz-1.1.0.tgz
+bun add https://thomasrohde.github.io/CapViz/packages/capviz-1.1.0.tgz
 ```
 
 The file of a version never changes, so your lock file stays correct.
@@ -44,7 +48,7 @@ onlyBuiltDependencies:
   - capviz
 ```
 
-**Without an install,** a page can import `https://thomasrohde.github.io/CapViz/lib/capviz.js`. That address always has the newest code. Some options on this page are newer than version 1.0.0, and the text says so. The address has them. With npm, `npm install github:ThomasRohde/CapViz` without a version also gets them.
+**Without an install,** a page can import `https://thomasrohde.github.io/CapViz/lib/capviz.js`. That address always has the newest version. For a page that other people depend on, use [your own copy](recipes.md#your-own-copy-of-the-library).
 
 ## A live view
 
@@ -75,28 +79,31 @@ The first argument is an element, or a selector such as `#map`. The view takes t
 | `view` | The id of a view, or [a view of your own](custom-views.md). The default is `map` |
 | `params` | The values of the parameters, for example the time of the shock wave |
 | `encode` | [Which attribute each channel shows](#choose-the-data-of-a-view) |
+| `focus` | The id of the capability to open. The view shows what is inside. `null` is the full model |
+| `detail` | [How deep the view goes](#large-models): `auto`, `all` or the number of a level. The default is `auto` |
 | `theme`, `fonts` | [Colours and fonts](#colours-and-fonts) |
 | `selected` | The id of the selected capability, or `null` |
 | `highlight` | A list of ids. All other capabilities become pale. Use it with a finding |
-| `highlightColor` | A ring in this colour round each capability of `highlight`. New after 1.0.0 |
-| `rest` | How much of the other capabilities stays with a `highlight`, from 0 to 1. The default is 0.16. New after 1.0.0 |
+| `highlightColor` | A ring in this colour round each capability of `highlight` |
+| `rest` | How much of the other capabilities stays with a `highlight`, from 0 to 1. The default is 0.16 |
 | `controls` | `true` shows form controls for the parameters |
 | `tooltip` | `false`, or a function that gives a text or an element. CapViz never reads a text as HTML |
 | `interactive` | `false` gives a picture without a tooltip, a selection or keys |
-| `focus`, `detail`, `path` | [The part and the level of a large model](#large-models-depth-and-focus) that the view shows. New after 1.0.0 |
-| `zoom` | `false` switches off the zoom of the wheel, the keys and the double click. `wheel` lets the wheel zoom without the Ctrl key, for a view that fills the window. New after 1.0.0 |
+| `zoom` | `false` switches off the zoom of the wheel, the keys and the double click. With `wheel`, the wheel zooms without the Ctrl key. Use that when the view fills the window |
+| `alive` | `false` stops the slow movement that some views have when nobody touches them, such as clouds and gears. This movement shows no data. CapViz also stops it when the computer asks for less motion |
+| `path` | `false` hides the line above a large model with the path and the levels |
 | `motion` | The time of a movement in milliseconds. 0 is no movement. CapViz also obeys the setting for less motion of the computer |
-| `alive` | `false` stops the slow movement in a view that nobody touches, such as clouds. New after 1.0.0 |
-| `fit` | `width` keeps the shape of the view. `box` also fills the height of the element, up to 3.5 times the width. In 1.0.0, up to 1.5 times |
+| `fit` | `width` keeps the shape of the view. `box` also fills the height of the element, up to 3.5 times the width |
 | `minWidth` | An element that is narrower gets a picture of this width, made smaller. The default is 860. A small value keeps the text large, for example [on a phone](recipes.md#a-map-for-a-phone) |
-| `names` | `full` shows full names where they fit, and short names where they do not. This is the default. `short` shows short names only, and `none` shows no names. New after 1.0.0 |
-| `minText` | The size of the smallest name on the screen, in pixels. A name that has no room at this size is cut or left out. New after 1.0.0 |
-| `over` | [Your own marks](#your-own-marks) on top of the view. New after 1.0.0 |
+| `names` | `full` shows full names where they fit, and short names where they do not. This is the default. `short` shows short names only, and `none` shows no names |
+| `minText` | The size of the smallest name on the screen, in pixels. A name that has no room at this size is cut or left out |
+| `over` | [Your own marks](#your-own-marks) on top of the view |
 | `width`, `height` | A fixed size for the drawing. Without them, the element gives the width and the view gives the shape |
 | `frame` | `poster` adds a title, the question, the guide and the source |
 | `legend` | `false` removes the legend |
 | `onSelect`, `onHover` | Get the id, or `null`, after the reader selects or points |
-| `onFocus`, `onDetail` | Get the id of the opened capability, or `null`, and the level that the reader asks for. New after 1.0.0 |
+| `onFocus` | Gets the id after the reader opens a capability, or `null` at the top |
+| `onDetail` | Gets the level after the reader asks for one level more or less, or `auto` |
 | `onParams` | Gets the parameters after the reader changes one |
 | `onDraw` | Gets the scene and the support after each drawing. The scene is `null` when the view needs more data |
 
@@ -106,20 +113,21 @@ The first argument is an element, or a selector such as `#map`. The view takes t
 |---|---|
 | `update(options)` | Changes options |
 | `select(id)` | Selects a capability, or nothing with `null`. It does not call `onSelect`, because your code made this choice |
-| `open(id)`, `up()` | Opens one capability, so that the view shows what is inside. `open(null)` shows the full model, and `up` goes one level back. New after 1.0.0 |
-| `reveal(id)` | Selects a capability of any level, and opens the part of the model where the reader can see it. New after 1.0.0 |
+| `open(id)`, `up()` | [Opens a capability](#large-models), and goes back to the one above it. `open(null)` shows the full model |
+| `reveal(id)` | Shows a capability of any level: it opens the correct part and selects the capability |
 | `hint(id)` | Puts a thin ring round a capability, for example when the pointer is on it in your list |
 | `zoomBy(factor, id)`, `zoomReset()` | Changes the zoom. The id is optional and gives the centre |
-| `svg(options)`, `png(options)` | [Files](#files) of the drawing |
+| `svg(options)`, `png(options)` | [Pictures](#pictures) of the drawing |
 | `seek(part)` | Stops a movement between two views at a part of its time, from 0 to 1 |
 | `destroy()` | Removes the view |
-| `scene`, `atlas` | The last [drawing](#a-drawing), and the [atlas](#large-models-depth-and-focus) with the data |
+| `focus` | The id of the opened capability, or `null` |
+| `scene`, `atlas` | The last [drawing](#a-drawing), and the [atlas](#the-atlas) of what is visible. `atlas.full` is the full model |
 
-**Keys.** The arrow keys go to the nearest capability. Enter selects it. Escape goes back. `+` and `-` change the zoom. With a mouse, hold Ctrl or Cmd and turn the wheel.
+**Keys.** The arrow keys go to the nearest capability. Enter selects it, and a second Enter opens it. Backspace goes back up. Escape removes the zoom or the selection. `+` and `-` change the zoom. With a mouse, hold Ctrl or Cmd and turn the wheel.
 
 ## Your own marks
 
-`over` puts your marks on top of a view: a flag, a count or a warning. The function gets [the scene](#a-drawing) and returns a list of marks. They are part of the drawing, so an SVG or a PNG file has them too. This option is new after version 1.0.0.
+`over` puts your marks on top of a view: a flag, a count or a warning. The function gets [the scene](#a-drawing) and returns a list of marks. They are part of the drawing, so an SVG or a PNG file has them too.
 
 ```js live wide
 import { mount, outline, shapes } from 'capviz'
@@ -166,7 +174,7 @@ document.querySelector('#map').innerHTML = toSvg(scene)
 for (const finding of scene.findings) console.log(finding.text)
 ```
 
-`draw` takes `width`, `height`, `frame`, `legend`, `encode`, `params`, `theme`, `fonts`, `names`, `minText` and `over` from the table above. In Node, write the text to a file: `writeFileSync('territory.svg', toSvg(scene))`.
+`draw` takes `width`, `height`, `frame`, `legend`, `encode`, `params`, `focus`, `detail`, `theme`, `fonts`, `names`, `minText` and `over` from the table above. In Node, write the text to a file: `writeFileSync('territory.svg', toSvg(scene))`.
 
 | In the scene | What it is |
 |---|---|
@@ -175,6 +183,7 @@ for (const finding of scene.findings) console.log(finding.text)
 | `description` | One text for a screen reader |
 | `params`, `values` | The parameters that the view has for this model, and their values now |
 | `support` | The attributes that the view uses |
+| `atlas` | [The part and the level](#the-atlas) of the model that the drawing shows |
 
 The same input always gives the same drawing. When data is missing, `draw` stops with a [`MissingDataError`](model.md#problems-in-the-data).
 
@@ -188,6 +197,157 @@ for (const { view, ready, missing, coverage } of overview(model))
 ```
 
 `coverage` is the part of the capabilities that has all necessary values, from 0 to 1. `ready` says that the view has data. It does not say that CapViz understood your data, so [look at that one time](model.md#check-what-capviz-read) for each new source.
+
+## Large models
+
+Nobody reads 3,000 names at one time. So the model is always complete, and a view shows one level of one part of it. The picture is still about all of the model: the values, links and sets of the deeper levels are combined.
+
+This invented bank has 3,073 capabilities in five levels, and its branches stop at L3, L4 or L5. Double-click a group to open it. Use the path above the map to go back:
+
+```html live wide
+<link rel="stylesheet" href="https://thomasrohde.github.io/CapViz/fonts/fonts.css" />
+<div id="map"></div>
+
+<script type="module">
+  import { mount } from 'https://thomasrohde.github.io/CapViz/lib/capviz.js'
+
+  const file = await fetch('https://thomasrohde.github.io/CapViz/models/universal-bank.json')
+
+  mount('#map', {
+    model: await file.json(),
+    view: 'map',
+    fonts: 'atlas',
+    onFocus: (id) => console.log('Opened: ' + id),
+  })
+</script>
+```
+
+You do not have to write code for this. `mount` does four things:
+
+1. **It selects the level.** The view goes as deep as the names stay readable in this size. A larger element shows more. This is `detail: 'auto'`. A model with up to 200 capabilities keeps all its levels in most views.
+2. **It opens a part.** A double click, or Enter two times, opens a capability. The view shows what is inside, again at the best level.
+3. **It shows the path.** Above a model with more than 200 capabilities, a line tells where the reader is, which levels are visible and how many capabilities there are. The buttons + and − show one level more or less.
+4. **It finds hidden names.** `reveal(id)` goes to any capability of the full model.
+
+One view, the [deep map](views.md#deep-map), holds all levels on one sheet. More names come when the reader zooms in.
+
+```js
+const view = mount('#map', { model, view: 'territory', detail: 2 }) // the first two levels only
+
+view.open('payments') // show what is inside
+view.up() // and go back
+
+// A search looks at all levels, also those that are not visible.
+const [hit] = view.atlas.search('fraud')
+if (hit) view.reveal(hit.id)
+```
+
+`draw` has the same options `focus` and `detail`. With `detail: 'all'`, a view draws each capability of the last level. The names are then very small, so use it for a poster or for a search in the text. Some views stop at a level that they can draw in a short time. The recipe [a model with 3,000 capabilities](recipes.md#a-model-with-3000-capabilities) has a search box.
+
+**How fast it is.** We measured the invented bank in Node.js 22, on a computer with 4 cores. CapViz read the model in less than 0.1 seconds. About 30 of the 42 views made their first drawing in less than 0.3 seconds, and all but one in less than 1 second. The slowest one, the outage, took about 2 seconds, because it first tries many failures and selects the worst one.
+
+## The atlas
+
+An atlas is a model that is ready to draw. `mount` and `draw` make one when you give them a model. Make it yourself, one time, when you draw many views or ask questions about the data: it keeps its layouts and results.
+
+```js
+import { createAtlas } from 'capviz'
+
+const atlas = createAtlas(model)
+const top = atlas.with({ level: 2 }) // the first two levels, with combined values
+const part = atlas.with({ focus: 'payments' }) // only what is below one capability
+```
+
+| Member | What it gives |
+|---|---|
+| `domains`, `groups`, `leaves` | The visible nodes of each kind. A leaf has no visible children |
+| `find(id)` | One visible node, with `name`, `parent`, `children`, `leaves`, `domain` and your `data` |
+| `value('maturity', node)` | The value of an attribute. For a group, it combines the capabilities |
+| `number('maturity', node)` | The same, but only a number. A date becomes an age in months |
+| `measures`, `sets` | Maps of your attributes and sets, by name |
+| `links` | All links between leaves |
+| `degree(node)` | The number of links to and from a node: `{ in, out }`. For a group, the links inside it do not count |
+| `linksBetween('group')`, `linksBetween('domain')` | One entry for each pair with links: `{ from, to, count }`, with the highest count first |
+| `path(node)` | The nodes from the top down to this one |
+| `issues` | [Small faults in the data](model.md#problems-in-the-data) |
+
+For a large model:
+
+| Member | What it gives |
+|---|---|
+| `with({ focus, level })` | A part of the model, or its first levels. The same options give the same atlas again |
+| `fit(limit)` | The deepest level that has no more than `limit` capabilities |
+| `full` | The full model, with all levels |
+| `levels` | How many capabilities you see with one level, with two levels, and so on: `[12, 90, 405, 1630, 2230]` |
+| `total` | The number of capabilities at all levels |
+| `size(node)`, `below(node)` | How many capabilities are inside a node, and how many of these are not visible |
+| `visible(id)` | The visible node that stands for any capability of the full model |
+| `search(text, max)` | The capabilities with these words in their name, at all levels: `{ id, name, level, path, node }`. `node` is the visible one |
+
+The data of a value or a link is often at L2 or L3 only. A view knows this, and does not go deeper than its data.
+
+A date in a set, such as the `start` of a programme, is a number in the atlas: the months since the year 0. So you can compare two dates and find the time between them. Your own text is in `data`:
+
+```js
+for (const item of atlas.sets.get('programmes').items)
+  console.log(item.name, item.start, item.data.start) // Cloud move 24324 2027-01
+```
+
+## Simulate a failure
+
+`simulate` stops one thing or more, and follows the failure from hour to hour until it ends.
+
+```js live
+import { createAtlas, mount, simulate } from 'capviz'
+import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
+
+const atlas = createAtlas(bank)
+
+// Sign-in stops for 8 hours. Somebody helps a loop to start after 4 hours.
+const result = simulate(atlas, {
+  fail: { id: 'iam', hours: 8 },
+  coldStart: 4,
+})
+for (const finding of result.findings) console.log(finding.text)
+
+// The capabilities that are down at hour 12.
+mount('#map', {
+  model: atlas,
+  view: 'map',
+  highlight: result.at(12).down,
+  fonts: 'atlas',
+})
+```
+
+- **A buffer.** The `delay` of a link is a buffer in hours. When the supplier is back in time, the customer does not feel it.
+- **A restart.** After its suppliers work again, a capability needs its own restart time.
+- **A loop.** Capabilities that wait for each other cannot start again. `deadlocks` tells which ones. With `coldStart`, somebody helps them after that number of hours.
+- **A system.** `fail` can also name an item of a set, with the name of the set before it: `{ id: 'systems/payment-hub', hours: 8 }`.
+- **A manual procedure.** `manual: [{ id: 'payment-processing', at: 6 }]` lets a capability work without its suppliers from hour 6.
+
+| In the result | What it is |
+|---|---|
+| `outages` | Each capability that stops: when, for how long and why |
+| `at(hour)` | The ids of all that is `down`, `restarting` or `breached` at that hour |
+| `path(id)` | The way from the fault to one capability |
+| `breaches` | The capabilities that are down longer than their tolerance |
+| `saved` | The capabilities that a buffer saves, with the closest call first |
+| `deadlocks` | The loops that cannot start again without help |
+| `peak`, `timeline`, `events`, `loss` | The worst hour, the number that is down at each hour, all that happens, and the sum of the hours |
+| `findings` | Short sentences about the result, each with its `nodes` |
+
+The restart time and the tolerance come from the attributes with the roles [`restart` and `tolerance`](model.md#attributes). You can also give a number of hours, or the name of an attribute: `{ restart: 2, tolerance: 'rto' }`. Without a restart time, a capability starts at once. Without a tolerance, it has no limit.
+
+`rank` lets each capability fail in turn, and puts the worst failure first. So it finds [the single points of failure](recipes.md#find-the-single-points-of-failure).
+
+```js
+import { rank } from 'capviz'
+
+const [worst] = rank(atlas, { hours: 8, coldStart: 4 }) // { id, name, loss, others, breaches, peak, … }
+const systems = rank(atlas, { of: 'systems', by: 'others' })
+```
+
+The simulation always uses all levels of the model, also when the atlas shows only some of them. For the invented bank with 3,073 capabilities, one run took about 10 ms, and `rank` 0.5 to 2 seconds. The [outage](views.md#outage) shows a simulation as a picture.
 
 ## Choose the data of a view
 
@@ -249,7 +409,7 @@ CapViz mixes the other tones from these colours, and it selects dark or light te
 | `scale`, `heat` | A value from low to high, and money from low to high. A list of colours |
 | `accent`, `alert` | Something to look at first, and a problem |
 
-Some views have a ground of their own, such as the sea round the territory map. [Your brand colours](recipes.md#your-brand-colours) shows how to change it.
+In some views the ground is a part of the picture, such as a night sky. [Your brand colours](recipes.md#your-brand-colours) shows how to change it.
 
 `fonts: 'atlas'` uses Barlow Semi Condensed and DM Sans. They show more text in a small space. The files are in the package. Load them one time, with a tool such as Vite that reads CSS:
 
@@ -274,13 +434,50 @@ await document.fonts.load('600 16px Inter')
 mount('#map', { model, fonts: { label: face, body: face } })
 ```
 
-## Files
+## Open a file
 
-`view.svg()` gives the drawing as text, and `view.png({ scale: 2 })` gives a `Blob`. Both work in the page, and no data leaves it. [A picture for your slides](recipes.md#a-picture-for-your-slides) has a complete button.
+```html live
+<input type="file" id="file" aria-label="Your file" style="margin: 16px" />
+<p id="note" style="margin: 0 16px">Excel, ArchiMate, CSV or JSON</p>
+<div id="map"></div>
 
-A PNG gets the fonts of the page that it uses. This is new after 1.0.0. In 1.0.0, a PNG needs `css` too, as below.
+<script type="module">
+  import { mount, openFile } from 'https://thomasrohde.github.io/CapViz/lib/capviz.js'
 
-**With `fonts: 'atlas'`, an SVG file also needs the fonts inside it.** Without them, the file shows Arial, which is wider, and names go past their boxes. This is so on your own computer too. First copy the fonts to the folder that your server gives out as it is. In Vite and Next.js, that is `public`:
+  // A small model, until you choose a file.
+  const model = [{ name: 'Shop', children: [{ name: 'Buy goods' }, { name: 'Take payments' }] }]
+  const view = mount('#map', { model, view: 'map' })
+  const note = document.querySelector('#note')
+
+  document.querySelector('#file').addEventListener('change', async (e) => {
+    try {
+      const { model, kind, sheet } = await openFile(e.target.files[0])
+      view.update({ model })
+      note.textContent = sheet ? 'This is the sheet ' + sheet : 'This is a file of the kind ' + kind
+    } catch (error) {
+      note.textContent = error.message
+    }
+  })
+</script>
+```
+
+`openFile` looks at the content, and not at the name of the file. The work is in the page, and no data leaves it. The result has:
+
+| Member | What it is |
+|---|---|
+| `model` | [The model](model.md) |
+| `kind` | `workbook`, `archimate`, `json` or `table` |
+| `sheet`, `sheets` | For a workbook: the name of the sheet that CapViz read, and all visible sheets |
+
+To read a different sheet, use `fromWorkbook(sheets, { sheet: 'Name' })`. The second argument of `openFile` is optional. It takes a `name` for the model, `sheet`, and [the names of your columns](model.md#your-own-column-names). [Excel](model.md#an-excel-workbook) and [ArchiMate](model.md#an-archimate-file) tell what CapViz reads. [Error messages](model.md#error-messages) tells what to do when a file does not open.
+
+## Pictures
+
+`view.svg()` gives the drawing as text, and `view.png({ scale: 2 })` gives a `Blob`. Both work in the page, and no data leaves it. [A picture for your slides](recipes.md#a-picture-for-your-slides) has a complete button. For Word, Visio or a drawing tool that knows only a part of SVG, use `await toPlainSvg(view.scene)`.
+
+**With `fonts: 'atlas'`, a file needs the fonts inside it.** A PNG takes them from your page, when the style sheet with the fonts is on your own site. An SVG does not have them. Without them, it shows Arial, which is wider, and names go past their boxes.
+
+To put the fonts in a file, first copy them to the folder that your server gives out as it is. In Vite and Next.js, that is `public`:
 
 ```sh
 cp -r node_modules/capviz/fonts public/fonts
@@ -295,7 +492,46 @@ const css = await embedFonts('/fonts/fonts.css')
 const svg = view.svg({ css })
 ```
 
-If the address is wrong, a server for an app often answers with the page of the app, and there is no error. So look at the first file that you make, or at the text in `css`: it starts with `@font-face`. In Vite, do not import the address with `capviz/fonts.css?url`. That works in a build, but in development it gives a script and not the CSS.
+With a wrong address, `embedFonts` stops with an error that has the address. In Vite, do not import the address with `capviz/fonts.css?url`. That works in a build, but in development it gives a script and not the CSS.
+
+## PowerPoint
+
+`toDeck` makes a deck from a model: a first slide, and one slide for each view that has its data. `toPptx` makes a file from the drawings that you give.
+
+```js
+import { draw, slideSize, toDeck, toPptx } from 'capviz'
+
+const deck = await toDeck(model) // a Blob with all views
+const short = await toDeck(model, { views: ['map', 'iris', 'territory'] })
+
+const scene = draw(model, 'iris', { ...slideSize })
+const slide = await toPptx([{ scene, title: 'Where we are weak', source: 'Survey, November' }])
+```
+
+Each slide has a title, the picture with a description, the findings as text, the source and speaker notes. You can change all texts in PowerPoint, and put your own theme on the file.
+
+| Option of `toDeck` | What it does |
+|---|---|
+| `views` | The views in their order. The default is each view that has all its data |
+| `cover` | The texts of the first slide that you want to change, such as `{ title: 'Our bank' }`, or `false` for no first slide |
+| `parts` | One more slide for each domain. The default is yes for a model that one map cannot show with readable names |
+| `picture` | `svg` gives a sharp picture. `shapes` gives shapes and texts that you can edit |
+| `theme` | `light`, `dark`, or [your own](#colours-and-fonts) |
+| `draw` | A function that gets a view and returns options for it, such as its `params` |
+| `onProgress` | Gets the steps that are ready, all steps and the title. Each slide has two steps |
+
+**A large model.** Each view shows the deepest level that a person can read on a slide. After the map comes one slide for each domain. Select a domain on the map in a slide show, and PowerPoint goes to its slide.
+
+**In Node.** `toDeckBytes`, `toPptxBytes` and `toWorkbookBytes` give the bytes in place of a `Blob`. Node cannot make a PNG, so the slides have shapes. For pictures, give a function that makes the PNG, for example with the package `sharp`:
+
+```js
+import { writeFile } from 'node:fs/promises'
+import sharp from 'sharp'
+import { toDeckBytes } from 'capviz'
+
+const png = (svg, width) => sharp(Buffer.from(svg)).resize(width).png().toBuffer()
+await writeFile('capabilities.pptx', await toDeckBytes(model, { png }))
+```
 
 ## The element
 
@@ -315,7 +551,7 @@ If the address is wrong, a server for an app often answers with the page of the 
 </script>
 ```
 
-The attributes are `src`, `view`, `theme`, `fonts`, `fit`, `selected`, `controls` and `param-…`. To give data from a script, set the properties `model` and `options`. The element sends the events `capselect` and `caphover` with the id in `event.detail`, and `caperror` when it cannot read the model.
+The attributes are `src`, `view`, `theme`, `fonts`, `fit`, `selected`, `controls` and `param-…`. The file at `src` is a model as JSON. To give data from a script, set the properties `model` and `options`. The element sends the events `capselect` and `caphover` with the id in `event.detail`, and `caperror` when it cannot read the model.
 
 ## React
 
@@ -347,70 +583,6 @@ export function CapView({ className, ...options }: MountOptions & { className?: 
 
 Keep the same set of props from one render to the next, because React needs a list of the same length. Keep the model in a state or in `useMemo`, so that it is the same object until the data changes. CapViz draws again only when an option is different. There are also components for [Vue and Svelte](recipes.md#react-vue-and-svelte).
 
-## Large models, depth and focus
-
-A model of a large company has some thousands of capabilities in five levels. Nobody can read 3,000 names in one picture. So a view shows the deepest level that has readable names in its space, and the reader opens a part to see more. This is new after 1.0.0, and you do not have to do anything for it:
-
-```js live wide
-import { mount } from 'capviz'
-import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
-
-const view = mount('#map', { model: bank, view: 'deep', fonts: 'atlas', path: true })
-
-// The same as a double click on a capability.
-view.open('operations')
-```
-
-Above a model with more than 200 capabilities is a line with the path, the levels and the way back. A double click opens a capability, and Escape goes back up. `path: true` shows the line for a small model too, and `path: false` hides it.
-
-The view `deep` is made for this. It has all levels in one drawing, and it shows more names while the reader zooms in, from the full model to one capability.
-
-| Option of `mount` and `draw` | What it does |
-|---|---|
-| `detail` | `auto` selects the level with readable names. This is the default. A number is a level, and `all` asks for each capability. A view that needs too much time for that stops at the deepest level that it can draw |
-| `focus` | Only for `mount`: the id of the opened capability. `null` is the full model |
-
-Selections and searches work on the full model. When the reader selects a capability that is not visible at this level, the one above it gets the ring. `view.reveal(id)` goes to the place where the capability itself is visible.
-
-**An atlas** is a model that is ready to draw. Make it one time when you draw many views: it keeps its layouts. This is most important for a large model.
-
-```js
-import { createAtlas, draw } from 'capviz'
-
-const atlas = createAtlas(model)
-atlas.levels // [12, 90, 405, 1630, 2230]: the number of capabilities at each level
-
-const payments = atlas.with({ focus: 'payments' }) // Only what is below one capability
-const groups = atlas.with({ level: 2 }) // The first two levels, with the values of the deeper ones combined
-draw(groups, 'territory', { width: 1200, height: 800 })
-```
-
-An atlas with a `level` keeps that level: CapViz does not change your choice.
-
-An atlas also answers questions about the data:
-
-| Member | What it gives |
-|---|---|
-| `domains`, `groups`, `leaves` | The nodes of each kind. A leaf is a capability without children |
-| `levels`, `total`, `full` | The number of capabilities at each level, the number of all of them, and the atlas of the full model. New after 1.0.0 |
-| `search(text)` | The capabilities that fit a text, the best one first, at each level. New after 1.0.0 |
-| `find(id)` | One node, with `name`, `parent`, `children`, `leaves`, `domain` and your `data` |
-| `value('maturity', node)` | The value of an attribute. For a group, it combines the capabilities |
-| `number('maturity', node)` | The same, but only a number. A date becomes an age in months |
-| `measures`, `sets` | Maps of your attributes and sets, by name |
-| `links` | All links between leaves |
-| `degree(node)` | The number of links to and from a node: `{ in, out }`. For a group, the links inside it do not count. New after 1.0.0 |
-| `linksBetween('group')`, `linksBetween('domain')` | One entry for each pair with links: `{ from, to, count }`, with the highest count first. New after 1.0.0 |
-| `path(node)` | The nodes from the top down to this one |
-| `issues` | [Small faults in the data](model.md#problems-in-the-data) |
-
-A date in a set, such as the `start` of a programme, is a number in the atlas: the months since the year 0. So you can compare two dates and find the time between them. Your own text is in `data`:
-
-```js
-for (const item of atlas.sets.get('programmes').items)
-  console.log(item.name, item.start, item.data.start) // Cloud move 24324 2027-01
-```
-
 ## Import paths and size
 
 | Path | What it has |
@@ -419,12 +591,12 @@ for (const item of atlas.sets.get('programmes').items)
 | `capviz/engine` | The [layout engine](api.md) alone, without types of the browser |
 | `capviz/fonts.css` | The two fonts |
 | `capviz/schema.json` | The JSON schema of a model |
-| `capviz/models/retail-bank.json` | A sample. Also `city-hospital.json`, `small-city.json` and `airline.tsv`. After 1.0.0 also `insurer.json`, `online-retailer.json`, `manufacturer.json`, `telecom-operator.json`, `electricity-grid.json` and `university.json` |
+| `capviz/models/retail-bank.json` | A sample. Also `insurer.json`, `online-retailer.json`, `manufacturer.json`, `telecom-operator.json`, `electricity-grid.json`, `city-hospital.json`, `university.json`, `small-city.json` and `airline.tsv`. The large `universal-bank.json` is only [on this site](https://thomasrohde.github.io/CapViz/models/universal-bank.json) |
 | `capviz/render`, `capviz/evaluation`, `capviz/experiments` | [Tools for the layout engine](api.md) |
 
 CapViz is a set of ES modules without dependencies. What a reader of your page loads depends on how you use it. These are the sizes after gzip, with all views:
 
-- **In your own bundle:** about 85 KB, in one file. A tool such as Vite or esbuild makes it.
-- **From the address on this site:** about 70 files, together about 160 KB. One file asks for the next ones, so a slow connection waits longer than for a bundle.
+- **In your own bundle:** about 300 KB. A tool such as Vite or esbuild makes it.
+- **From the address on this site:** about 153 files, together about 564 KB. One file asks for the next ones, so a slow connection waits longer than for a bundle.
 
-The two fonts are up to 128 KB more, and only when you use them.
+The two fonts are up to 128 KB more, and only when you use them. The code for Excel, ArchiMate and PowerPoint is about 40 KB more. It loads when you call one of its functions for the first time, if your tool can split code. Vite does this without a setting.

@@ -17,6 +17,10 @@
       "domain": [0, 100]
     },
     "assessed": { "label": "Last assessment", "role": "assessed" },
+    "ai": { "label": "Work that AI can do", "role": "automation", "unit": "%", "domain": [0, 100] },
+    "seen": { "label": "Seen by the customer", "role": "visibility", "unit": "%", "domain": [0, 100] },
+    "tolerance": { "label": "Impact tolerance", "role": "tolerance", "unit": "hours" },
+    "restart": { "label": "Restart time", "role": "restart", "unit": "hours" },
     "people": { "label": "People", "role": "aspect", "domain": [1, 5] },
     "process": { "label": "Process", "role": "aspect", "domain": [1, 5] },
     "data": { "label": "Data", "role": "aspect", "domain": [1, 5] },
@@ -41,13 +45,13 @@
   "roots": [
     {
       "id": "grid-planning",
-      "name": "Grid Planning",
+      "name": "Grid planning",
       "short": "Grid planning",
       "description": "See what the grid must carry in the next years, and choose what to build.",
       "children": [
         {
           "id": "outlook",
-          "name": "Demand and Generation Outlook",
+          "name": "Demand and generation outlook",
           "short": "Outlook",
           "description": "Know how much power people will use and make, and where.",
           "people": 3.4,
@@ -65,7 +69,7 @@
           "children": [
             {
               "id": "load-forecasting",
-              "name": "Load Forecasting",
+              "name": "Load forecasting",
               "short": "Load forecast",
               "description": "Estimate how much power each part of the grid must carry, tomorrow and in the next years.",
               "maturity": 3.6,
@@ -73,11 +77,15 @@
               "importance": 5,
               "spend": 1.9,
               "lead": 52,
-              "assessed": "2026-07-20"
+              "assessed": "2026-07-20",
+              "ai": 85,
+              "seen": 0,
+              "tolerance": 24,
+              "restart": 2
             },
             {
               "id": "generation-outlook",
-              "name": "Local Generation Forecasting",
+              "name": "Local generation forecasting",
               "short": "Local generation",
               "description": "Estimate how much solar and wind power will come into the local grid.",
               "maturity": 2.6,
@@ -85,11 +93,15 @@
               "importance": 4,
               "spend": 1.1,
               "lead": 40,
-              "assessed": "2026-03-09"
+              "assessed": "2026-03-09",
+              "ai": 85,
+              "seen": 0,
+              "tolerance": 24,
+              "restart": 4
             },
             {
               "id": "electrification-outlook",
-              "name": "Electrification Forecasting",
+              "name": "Electrification forecasting",
               "short": "Electrification",
               "description": "Estimate which streets will get electric cars and heat pumps, and when.",
               "maturity": 1.9,
@@ -97,13 +109,17 @@
               "importance": 4,
               "spend": 0.7,
               "lead": 28,
-              "assessed": "2025-06-04"
+              "assessed": "2025-06-04",
+              "ai": 75,
+              "seen": 0,
+              "tolerance": 336,
+              "restart": 6
             }
           ]
         },
         {
           "id": "network-development",
-          "name": "Network Development",
+          "name": "Network development",
           "short": "Development",
           "description": "Design the grid of the future, one area at a time.",
           "people": 3.9,
@@ -121,7 +137,7 @@
           "children": [
             {
               "id": "reinforcement-planning",
-              "name": "Grid Reinforcement Planning",
+              "name": "Grid reinforcement planning",
               "short": "Reinforcement",
               "description": "Decide which lines and stations must be stronger, and in which year.",
               "maturity": 3.7,
@@ -129,11 +145,15 @@
               "importance": 5,
               "spend": 4.1,
               "lead": 58,
-              "assessed": "2026-06-25"
+              "assessed": "2026-06-25",
+              "ai": 55,
+              "seen": 0,
+              "tolerance": 336,
+              "restart": 4
             },
             {
               "id": "hosting-capacity",
-              "name": "Hosting Capacity Analysis",
+              "name": "Hosting capacity analysis",
               "short": "Hosting capacity",
               "description": "Know how much more solar power, charging and heat each part of the grid can take.",
               "maturity": 2.2,
@@ -141,11 +161,15 @@
               "importance": 5,
               "spend": 1.3,
               "lead": 33,
-              "assessed": "2025-12-07"
+              "assessed": "2025-12-07",
+              "ai": 80,
+              "seen": 25,
+              "tolerance": 72,
+              "restart": 12
             },
             {
               "id": "reliability-analysis",
-              "name": "Supply Reliability Analysis",
+              "name": "Supply reliability analysis",
               "short": "Reliability",
               "description": "Know where power cuts occur most, and which action prevents them.",
               "maturity": 4.1,
@@ -153,13 +177,17 @@
               "importance": 4,
               "spend": 1,
               "lead": 67,
-              "assessed": "2026-08-07"
+              "assessed": "2026-08-07",
+              "ai": 70,
+              "seen": 0,
+              "tolerance": 336,
+              "restart": 3
             }
           ]
         },
         {
           "id": "investment-choice",
-          "name": "Investment Choice",
+          "name": "Investment choice",
           "short": "Investment",
           "description": "Use a limited budget for the work that helps most.",
           "people": 3.6,
@@ -176,7 +204,7 @@
           "children": [
             {
               "id": "investment-priorities",
-              "name": "Investment Prioritisation",
+              "name": "Investment prioritisation",
               "short": "Priorities",
               "description": "Compare all projects by risk, cost and value, and choose the order.",
               "maturity": 3.1,
@@ -184,11 +212,15 @@
               "importance": 5,
               "spend": 1.4,
               "lead": 45,
-              "assessed": "2026-05-06"
+              "assessed": "2026-05-06",
+              "ai": 45,
+              "seen": 0,
+              "tolerance": 720,
+              "restart": 2
             },
             {
               "id": "replacement-planning",
-              "name": "Asset Replacement Planning",
+              "name": "Asset replacement planning",
               "short": "Replacement plan",
               "description": "Decide when to replace an old cable, transformer or station.",
               "maturity": 3.3,
@@ -196,7 +228,11 @@
               "importance": 4,
               "spend": 2.2,
               "lead": 47,
-              "assessed": "2026-02-26"
+              "assessed": "2026-02-26",
+              "ai": 65,
+              "seen": 0,
+              "tolerance": 336,
+              "restart": 2
             }
           ]
         }
@@ -204,13 +240,13 @@
     },
     {
       "id": "connections",
-      "name": "Customer Connections",
+      "name": "Customer connections",
       "short": "Connections",
       "description": "Connect new homes, companies, solar parks and charging sites to the grid.",
       "children": [
         {
           "id": "connection-requests",
-          "name": "Connection Requests",
+          "name": "Connection requests",
           "short": "Requests",
           "description": "Answer each request with a price, a date and a place in the grid.",
           "people": 3.4,
@@ -228,7 +264,7 @@
           "children": [
             {
               "id": "connection-enquiries",
-              "name": "Connection Enquiry Handling",
+              "name": "Connection enquiry handling",
               "short": "New requests",
               "description": "Receive a request and help the customer to make it complete.",
               "maturity": 3.4,
@@ -236,11 +272,15 @@
               "importance": 3,
               "spend": 2.6,
               "lead": 41,
-              "assessed": "2026-04-24"
+              "assessed": "2026-04-24",
+              "ai": 75,
+              "seen": 100,
+              "tolerance": 48,
+              "restart": 1
             },
             {
               "id": "connection-offer",
-              "name": "Connection Offer Preparation",
+              "name": "Connection offer preparation",
               "short": "Offers",
               "description": "Give a price, a date and conditions for one connection.",
               "maturity": 2.7,
@@ -248,11 +288,15 @@
               "importance": 4,
               "spend": 2.9,
               "lead": 36,
-              "assessed": "2026-01-13"
+              "assessed": "2026-01-13",
+              "ai": 65,
+              "seen": 95,
+              "tolerance": 120,
+              "restart": 4
             },
             {
               "id": "connection-queue",
-              "name": "Connection Queue Control",
+              "name": "Connection queue control",
               "short": "Queue",
               "description": "Give each project a fair place in the queue when the grid is full.",
               "maturity": 1.7,
@@ -260,13 +304,17 @@
               "importance": 4,
               "spend": 0.6,
               "lead": 19,
-              "assessed": "2024-05-20"
+              "assessed": "2024-05-20",
+              "ai": 65,
+              "seen": 60,
+              "tolerance": 120,
+              "restart": 24
             }
           ]
         },
         {
           "id": "connection-delivery",
-          "name": "Connection Delivery",
+          "name": "Connection delivery",
           "short": "New connections",
           "description": "Build and approve one connection.",
           "people": 3.9,
@@ -283,7 +331,7 @@
           "children": [
             {
               "id": "service-lines",
-              "name": "Service Line Installation",
+              "name": "Service line installation",
               "short": "Service lines",
               "description": "Put the last piece of cable from the street to the building.",
               "maturity": 3.9,
@@ -291,11 +339,15 @@
               "importance": 4,
               "spend": 31,
               "lead": 54,
-              "assessed": "2026-06-03"
+              "assessed": "2026-06-03",
+              "ai": 10,
+              "seen": 95,
+              "tolerance": 72,
+              "restart": 2
             },
             {
               "id": "solar-wind-connection",
-              "name": "Solar and Wind Connection",
+              "name": "Solar and wind connection",
               "short": "Solar and wind",
               "description": "Connect producers, and make sure that they do not disturb the voltage.",
               "maturity": 2.8,
@@ -303,11 +355,15 @@
               "importance": 5,
               "spend": 14,
               "lead": 38,
-              "assessed": "2026-02-16"
+              "assessed": "2026-02-16",
+              "ai": 30,
+              "seen": 85,
+              "tolerance": 168,
+              "restart": 6
             },
             {
               "id": "large-customers",
-              "name": "Large Customer Connection",
+              "name": "Large customer connection",
               "short": "Large customers",
               "description": "Connect factories, data centres and charging sites that need a station of their own.",
               "maturity": 3,
@@ -315,7 +371,11 @@
               "importance": 4,
               "spend": 19,
               "lead": 43,
-              "assessed": "2026-03-07"
+              "assessed": "2026-03-07",
+              "ai": 25,
+              "seen": 85,
+              "tolerance": 168,
+              "restart": 3
             }
           ]
         }
@@ -329,7 +389,7 @@
       "children": [
         {
           "id": "asset-knowledge",
-          "name": "Asset Knowledge",
+          "name": "Asset knowledge",
           "short": "Asset knowledge",
           "description": "Keep true data about all things in the grid.",
           "people": 3.3,
@@ -347,7 +407,7 @@
           "children": [
             {
               "id": "asset-data",
-              "name": "Asset Data Management",
+              "name": "Asset data management",
               "short": "Asset data",
               "description": "Know each piece of equipment in the grid, how old it is and who made it.",
               "maturity": 2.3,
@@ -355,11 +415,15 @@
               "importance": 5,
               "spend": 1.8,
               "lead": 30,
-              "assessed": "2024-01-09"
+              "assessed": "2024-01-09",
+              "ai": 75,
+              "seen": 0,
+              "tolerance": 24,
+              "restart": 12
             },
             {
               "id": "grid-mapping",
-              "name": "Grid Mapping",
+              "name": "Grid mapping",
               "short": "Grid map",
               "description": "Show where each line, cable and station is, and how they connect.",
               "maturity": 3.4,
@@ -367,11 +431,15 @@
               "importance": 4,
               "spend": 2.4,
               "lead": 49,
-              "assessed": "2026-05-22"
+              "assessed": "2026-05-22",
+              "ai": 70,
+              "seen": 10,
+              "tolerance": 4,
+              "restart": 1
             },
             {
               "id": "asset-condition",
-              "name": "Asset Condition Assessment",
+              "name": "Asset condition assessment",
               "short": "Asset condition",
               "description": "Know which equipment is weak before it fails.",
               "maturity": 2.5,
@@ -379,13 +447,17 @@
               "importance": 4,
               "spend": 3.2,
               "lead": 35,
-              "assessed": "2025-04-11"
+              "assessed": "2025-04-11",
+              "ai": 70,
+              "seen": 0,
+              "tolerance": 168,
+              "restart": 4
             }
           ]
         },
         {
           "id": "asset-strategy",
-          "name": "Asset Strategy",
+          "name": "Asset strategy",
           "short": "Asset strategy",
           "description": "Decide the rules for how the company buys, cares for and removes equipment.",
           "people": 3.8,
@@ -403,7 +475,7 @@
           "children": [
             {
               "id": "maintenance-strategy",
-              "name": "Maintenance Planning",
+              "name": "Maintenance planning",
               "short": "Maintenance plan",
               "description": "Decide which equipment gets which care, and how often.",
               "maturity": 3.5,
@@ -411,11 +483,15 @@
               "importance": 4,
               "spend": 0.9,
               "lead": 46,
-              "assessed": "2026-01-04"
+              "assessed": "2026-01-04",
+              "ai": 65,
+              "seen": 0,
+              "tolerance": 336,
+              "restart": 2
             },
             {
               "id": "equipment-standards",
-              "name": "Equipment Standardisation",
+              "name": "Equipment standardisation",
               "short": "Standards",
               "description": "Approve a small number of types for cables, transformers and stations.",
               "maturity": 4,
@@ -423,11 +499,15 @@
               "importance": 3,
               "spend": 1.1,
               "lead": 53,
-              "assessed": "2026-05-11"
+              "assessed": "2026-05-11",
+              "ai": 35,
+              "seen": 0,
+              "tolerance": 720,
+              "restart": 2
             },
             {
               "id": "asset-disposal",
-              "name": "Asset Disposal and Recycling",
+              "name": "Asset disposal and recycling",
               "short": "Disposal",
               "description": "Take away old equipment safely, and use the metal and the oil again.",
               "maturity": 3.1,
@@ -435,7 +515,11 @@
               "importance": 2,
               "spend": 2.7,
               "lead": 37,
-              "assessed": "2025-05-17"
+              "assessed": "2025-05-17",
+              "ai": 25,
+              "seen": 0,
+              "tolerance": 720,
+              "restart": 4
             }
           ]
         }
@@ -443,13 +527,13 @@
     },
     {
       "id": "field-work",
-      "name": "Field Work",
+      "name": "Field work",
       "short": "Field work",
       "description": "Build, care for and repair the grid outside.",
       "children": [
         {
           "id": "grid-construction",
-          "name": "Grid Construction",
+          "name": "Grid construction",
           "short": "Construction",
           "description": "Build new lines, cables and stations.",
           "people": 4,
@@ -467,7 +551,7 @@
           "children": [
             {
               "id": "construction-design",
-              "name": "Construction Design",
+              "name": "Construction design",
               "short": "Design",
               "description": "Make drawings, lists of parts and a plan for one project.",
               "maturity": 3.6,
@@ -475,11 +559,15 @@
               "importance": 4,
               "spend": 12,
               "lead": 48,
-              "assessed": "2026-04-04"
+              "assessed": "2026-04-04",
+              "ai": 55,
+              "seen": 0,
+              "tolerance": 168,
+              "restart": 2
             },
             {
               "id": "land-access",
-              "name": "Land Access and Permit Acquisition",
+              "name": "Land access and permit acquisition",
               "short": "Land access",
               "description": "Get permission from land owners, cities and nature authorities.",
               "maturity": 2.4,
@@ -487,11 +575,15 @@
               "importance": 4,
               "spend": 3.6,
               "lead": 27,
-              "assessed": "2025-02-25"
+              "assessed": "2025-02-25",
+              "ai": 45,
+              "seen": 20,
+              "tolerance": 336,
+              "restart": 4
             },
             {
               "id": "line-construction",
-              "name": "Line and Cable Construction",
+              "name": "Line and cable construction",
               "short": "Lines and cables",
               "description": "Put new cables in the ground and new lines in the air.",
               "maturity": 3.9,
@@ -499,11 +591,15 @@
               "importance": 5,
               "spend": 118,
               "lead": 56,
-              "assessed": "2026-07-23"
+              "assessed": "2026-07-23",
+              "ai": 10,
+              "seen": 25,
+              "tolerance": 168,
+              "restart": 8
             },
             {
               "id": "station-construction",
-              "name": "Substation Construction",
+              "name": "Substation construction",
               "short": "New stations",
               "description": "Build and renew stations and transformers.",
               "maturity": 3.7,
@@ -511,13 +607,17 @@
               "importance": 4,
               "spend": 64,
               "lead": 51,
-              "assessed": "2026-05-09"
+              "assessed": "2026-05-09",
+              "ai": 10,
+              "seen": 0,
+              "tolerance": 168,
+              "restart": 8
             }
           ]
         },
         {
           "id": "grid-maintenance",
-          "name": "Grid Maintenance",
+          "name": "Grid maintenance",
           "short": "Maintenance",
           "description": "Keep the grid healthy, and repair what breaks.",
           "people": 4,
@@ -535,7 +635,7 @@
           "children": [
             {
               "id": "line-inspection",
-              "name": "Line Inspection",
+              "name": "Line inspection",
               "short": "Line inspection",
               "description": "Look at each line from the ground and from the air.",
               "maturity": 3.3,
@@ -543,11 +643,15 @@
               "importance": 4,
               "spend": 7.4,
               "lead": 44,
-              "assessed": "2026-03-07"
+              "assessed": "2026-03-07",
+              "ai": 75,
+              "seen": 5,
+              "tolerance": 168,
+              "restart": 2
             },
             {
               "id": "vegetation-clearance",
-              "name": "Vegetation Clearance",
+              "name": "Vegetation clearance",
               "short": "Vegetation",
               "description": "Keep trees and branches away from the lines before the storm season.",
               "maturity": 2.6,
@@ -555,11 +659,15 @@
               "importance": 4,
               "spend": 9.8,
               "lead": 31,
-              "assessed": "2025-08-27"
+              "assessed": "2025-08-27",
+              "ai": 35,
+              "seen": 15,
+              "tolerance": 168,
+              "restart": 4
             },
             {
               "id": "station-maintenance",
-              "name": "Substation Maintenance",
+              "name": "Substation maintenance",
               "short": "Station care",
               "description": "Test and care for stations, switches and transformers.",
               "maturity": 4,
@@ -567,11 +675,15 @@
               "importance": 4,
               "spend": 16,
               "lead": 57,
-              "assessed": "2026-06-14"
+              "assessed": "2026-06-14",
+              "ai": 20,
+              "seen": 0,
+              "tolerance": 168,
+              "restart": 3
             },
             {
               "id": "fault-repair",
-              "name": "Network Fault Repair",
+              "name": "Network fault repair",
               "short": "Fault repair",
               "description": "Repair a broken line, cable or station and test it.",
               "maturity": 4.2,
@@ -579,13 +691,17 @@
               "importance": 4,
               "spend": 23,
               "lead": 63,
-              "assessed": "2026-08-09"
+              "assessed": "2026-08-09",
+              "ai": 10,
+              "seen": 45,
+              "tolerance": 4,
+              "restart": 1
             }
           ]
         },
         {
           "id": "field-resources",
-          "name": "Field Resources",
+          "name": "Field resources",
           "short": "Field resources",
           "description": "Have people, partners and parts at the correct place, and keep them safe.",
           "people": 4.2,
@@ -602,7 +718,7 @@
           "children": [
             {
               "id": "crew-scheduling",
-              "name": "Crew Scheduling",
+              "name": "Crew scheduling",
               "short": "Crew plan",
               "description": "Send the correct crew to each job, and change the plan when a fault occurs.",
               "maturity": 2.7,
@@ -610,11 +726,15 @@
               "importance": 4,
               "spend": 2.1,
               "lead": 34,
-              "assessed": "2025-10-18"
+              "assessed": "2025-10-18",
+              "ai": 85,
+              "seen": 0,
+              "tolerance": 4,
+              "restart": 3
             },
             {
               "id": "contractor-supervision",
-              "name": "Contractor Supervision",
+              "name": "Contractor supervision",
               "short": "Contractors",
               "description": "Make sure that partners work safely and well.",
               "maturity": 3,
@@ -622,11 +742,15 @@
               "importance": 4,
               "spend": 4.4,
               "lead": 42,
-              "assessed": "2026-01-13"
+              "assessed": "2026-01-13",
+              "ai": 35,
+              "seen": 0,
+              "tolerance": 24,
+              "restart": 1
             },
             {
               "id": "material-supply",
-              "name": "Material Supply",
+              "name": "Material supply",
               "short": "Materials",
               "description": "Have cables and transformers in stock, because delivery can take two years.",
               "maturity": 2.4,
@@ -634,11 +758,15 @@
               "importance": 4,
               "spend": 8.6,
               "lead": 29,
-              "assessed": "2025-03-09"
+              "assessed": "2025-03-09",
+              "ai": 65,
+              "seen": 0,
+              "tolerance": 12,
+              "restart": 6
             },
             {
               "id": "work-safety",
-              "name": "Electrical Work Safety",
+              "name": "Electrical work safety",
               "short": "Work safety",
               "description": "Make sure that each person comes home from work without an injury.",
               "maturity": 4.6,
@@ -646,7 +774,11 @@
               "importance": 5,
               "spend": 6.2,
               "lead": 81,
-              "assessed": "2026-09-01"
+              "assessed": "2026-09-01",
+              "ai": 20,
+              "seen": 0,
+              "tolerance": 1,
+              "restart": 0.5
             }
           ]
         }
@@ -654,13 +786,13 @@
     },
     {
       "id": "grid-operation",
-      "name": "Grid Operation",
+      "name": "Grid operation",
       "short": "Grid operation",
       "description": "Keep the power on at each moment, and bring it back fast.",
       "children": [
         {
           "id": "network-control",
-          "name": "Network Control",
+          "name": "Network control",
           "short": "Control",
           "description": "Watch and control the grid from the control room.",
           "people": 4.3,
@@ -678,7 +810,7 @@
           "children": [
             {
               "id": "high-voltage-monitoring",
-              "name": "High-Voltage Monitoring",
+              "name": "High-voltage monitoring",
               "short": "High voltage",
               "description": "See the load and the state of each large line and station at all times.",
               "maturity": 4.4,
@@ -686,11 +818,15 @@
               "importance": 5,
               "spend": 5.2,
               "lead": 72,
-              "assessed": "2026-09-24"
+              "assessed": "2026-09-24",
+              "ai": 65,
+              "seen": 0,
+              "tolerance": 0.5,
+              "restart": 0.25
             },
             {
               "id": "low-voltage-monitoring",
-              "name": "Low-Voltage Monitoring",
+              "name": "Low-voltage monitoring",
               "short": "Low voltage",
               "description": "See the load and the voltage in the last streets, where homes, cars and solar roofs connect.",
               "maturity": 1.5,
@@ -698,11 +834,15 @@
               "importance": 5,
               "spend": 1.2,
               "lead": 24,
-              "assessed": "2025-05-06"
+              "assessed": "2025-05-06",
+              "ai": 75,
+              "seen": 0,
+              "tolerance": 24,
+              "restart": 12
             },
             {
               "id": "switching-control",
-              "name": "Switching Control",
+              "name": "Switching control",
               "short": "Switching",
               "description": "Open and close parts of the grid in a safe order.",
               "maturity": 4.3,
@@ -710,11 +850,15 @@
               "importance": 5,
               "spend": 4.8,
               "lead": 69,
-              "assessed": "2026-08-08"
+              "assessed": "2026-08-08",
+              "ai": 45,
+              "seen": 0,
+              "tolerance": 0.5,
+              "restart": 0.25
             },
             {
               "id": "voltage-control",
-              "name": "Voltage Control",
+              "name": "Voltage control",
               "short": "Voltage",
               "description": "Keep the voltage inside the limits, also when the sun shines on all roofs.",
               "maturity": 3.2,
@@ -722,13 +866,17 @@
               "importance": 4,
               "spend": 1.7,
               "lead": 46,
-              "assessed": "2026-04-05"
+              "assessed": "2026-04-05",
+              "ai": 75,
+              "seen": 0,
+              "tolerance": 1,
+              "restart": 0.5
             }
           ]
         },
         {
           "id": "outage-response",
-          "name": "Outage Response",
+          "name": "Outage response",
           "short": "Outages",
           "description": "Find a fault, bring the power back and tell the customers.",
           "people": 4.4,
@@ -746,7 +894,7 @@
           "children": [
             {
               "id": "fault-location",
-              "name": "Fault Location",
+              "name": "Fault location",
               "short": "Fault location",
               "description": "Find the place of a fault in minutes.",
               "maturity": 3.5,
@@ -754,11 +902,15 @@
               "importance": 4,
               "spend": 2,
               "lead": 55,
-              "assessed": "2026-05-04"
+              "assessed": "2026-05-04",
+              "ai": 75,
+              "seen": 0,
+              "tolerance": 1,
+              "restart": 0.5
             },
             {
               "id": "outage-restoration",
-              "name": "Outage Restoration",
+              "name": "Outage restoration",
               "short": "Restoration",
               "description": "Bring the power back, first by switching and then by repair.",
               "maturity": 4.3,
@@ -766,11 +918,15 @@
               "importance": 5,
               "spend": 11,
               "lead": 70,
-              "assessed": "2026-09-12"
+              "assessed": "2026-09-12",
+              "ai": 45,
+              "seen": 55,
+              "tolerance": 1,
+              "restart": 0.5
             },
             {
               "id": "outage-information",
-              "name": "Customer Outage Communication",
+              "name": "Customer outage communication",
               "short": "Outage news",
               "description": "Tell each customer what is wrong and when the power comes back.",
               "maturity": 2.8,
@@ -778,11 +934,15 @@
               "importance": 4,
               "spend": 0.9,
               "lead": 39,
-              "assessed": "2026-02-01"
+              "assessed": "2026-02-01",
+              "ai": 85,
+              "seen": 100,
+              "tolerance": 1,
+              "restart": 2
             },
             {
               "id": "storm-readiness",
-              "name": "Storm Preparation",
+              "name": "Storm preparation",
               "short": "Storm readiness",
               "description": "Have crews, parts and a plan ready before a storm comes.",
               "maturity": 3.8,
@@ -790,11 +950,15 @@
               "importance": 5,
               "spend": 3.4,
               "lead": 62,
-              "assessed": "2026-08-01"
+              "assessed": "2026-08-01",
+              "ai": 45,
+              "seen": 10,
+              "tolerance": 12,
+              "restart": 3
             },
             {
               "id": "planned-outages",
-              "name": "Planned Outage Coordination",
+              "name": "Planned outage coordination",
               "short": "Planned outages",
               "description": "Plan work that needs a line without power, and disturb few customers.",
               "maturity": 3.6,
@@ -802,13 +966,17 @@
               "importance": 4,
               "spend": 1.3,
               "lead": 50,
-              "assessed": "2026-03-06"
+              "assessed": "2026-03-06",
+              "ai": 55,
+              "seen": 90,
+              "tolerance": 48,
+              "restart": 2
             }
           ]
         },
         {
           "id": "protection-automation",
-          "name": "Protection and Automation",
+          "name": "Protection and automation",
           "short": "Protection",
           "description": "Let the grid protect itself in a part of a second.",
           "people": 3.7,
@@ -825,7 +993,7 @@
           "children": [
             {
               "id": "protection-settings",
-              "name": "Protection Engineering",
+              "name": "Protection engineering",
               "short": "Relay settings",
               "description": "Set each relay so that it stops a fault and nothing more.",
               "maturity": 3.9,
@@ -833,11 +1001,15 @@
               "importance": 5,
               "spend": 1.9,
               "lead": 59,
-              "assessed": "2025-01-19"
+              "assessed": "2025-01-19",
+              "ai": 45,
+              "seen": 0,
+              "tolerance": 48,
+              "restart": 2
             },
             {
               "id": "remote-control",
-              "name": "Station Remote Control",
+              "name": "Station remote control",
               "short": "Remote control",
               "description": "Open and close a switch from the control room, without a drive to the station.",
               "maturity": 3.4,
@@ -845,11 +1017,15 @@
               "importance": 4,
               "spend": 7.1,
               "lead": 48,
-              "assessed": "2025-09-25"
+              "assessed": "2025-09-25",
+              "ai": 40,
+              "seen": 0,
+              "tolerance": 1,
+              "restart": 1
             },
             {
               "id": "operational-telecom",
-              "name": "Operational Telecommunication",
+              "name": "Operational telecommunication",
               "short": "Grid telecom",
               "description": "Connect stations, crews and the control room, also when the public network is down.",
               "maturity": 2.5,
@@ -857,7 +1033,11 @@
               "importance": 5,
               "spend": 6.3,
               "lead": 32,
-              "assessed": "2023-10-24"
+              "assessed": "2023-10-24",
+              "ai": 40,
+              "seen": 0,
+              "tolerance": 1,
+              "restart": 4
             }
           ]
         }
@@ -865,7 +1045,7 @@
     },
     {
       "id": "metering-market",
-      "name": "Metering and Market",
+      "name": "Metering and market",
       "short": "Metering and market",
       "description": "Measure the power, and give the market correct data.",
       "children": [
@@ -888,7 +1068,7 @@
           "children": [
             {
               "id": "meter-installation",
-              "name": "Meter Installation",
+              "name": "Meter installation",
               "short": "Meters",
               "description": "Put in, test and change meters.",
               "maturity": 4.1,
@@ -896,11 +1076,15 @@
               "importance": 3,
               "spend": 21,
               "lead": 52,
-              "assessed": "2026-05-23"
+              "assessed": "2026-05-23",
+              "ai": 10,
+              "seen": 95,
+              "tolerance": 168,
+              "restart": 1
             },
             {
               "id": "meter-reading",
-              "name": "Remote Meter Reading",
+              "name": "Remote meter reading",
               "short": "Meter reading",
               "description": "Get a value from each meter for each quarter of an hour.",
               "maturity": 4.3,
@@ -908,11 +1092,15 @@
               "importance": 4,
               "spend": 6.7,
               "lead": 64,
-              "assessed": "2026-07-10"
+              "assessed": "2026-07-10",
+              "ai": 90,
+              "seen": 15,
+              "tolerance": 48,
+              "restart": 4
             },
             {
               "id": "meter-data",
-              "name": "Meter Data Validation",
+              "name": "Meter data validation",
               "short": "Meter data",
               "description": "Find missing and wrong values, and correct them.",
               "maturity": 3.7,
@@ -920,13 +1108,17 @@
               "importance": 4,
               "spend": 1.6,
               "lead": 56,
-              "assessed": "2026-06-26"
+              "assessed": "2026-06-26",
+              "ai": 90,
+              "seen": 0,
+              "tolerance": 24,
+              "restart": 3
             }
           ]
         },
         {
           "id": "market-services",
-          "name": "Market Services",
+          "name": "Market services",
           "short": "Market",
           "description": "Make it possible for suppliers and customers to trade power.",
           "people": 3.8,
@@ -944,7 +1136,7 @@
           "children": [
             {
               "id": "supplier-change",
-              "name": "Supplier Change Handling",
+              "name": "Supplier change handling",
               "short": "Supplier change",
               "description": "Move a customer from one power supplier to another without an error.",
               "maturity": 4,
@@ -952,11 +1144,15 @@
               "importance": 4,
               "spend": 1.9,
               "lead": 47,
-              "assessed": "2026-06-02"
+              "assessed": "2026-06-02",
+              "ai": 90,
+              "seen": 50,
+              "tolerance": 24,
+              "restart": 2
             },
             {
               "id": "energy-settlement",
-              "name": "Energy Settlement",
+              "name": "Energy settlement",
               "short": "Settlement",
               "description": "Tell each supplier how much power its customers used in each period.",
               "maturity": 3.8,
@@ -964,11 +1160,15 @@
               "importance": 4,
               "spend": 1.5,
               "lead": 50,
-              "assessed": "2026-04-24"
+              "assessed": "2026-04-24",
+              "ai": 85,
+              "seen": 0,
+              "tolerance": 48,
+              "restart": 3
             },
             {
               "id": "grid-losses",
-              "name": "Grid Loss Purchase",
+              "name": "Grid loss purchase",
               "short": "Grid losses",
               "description": "Buy the power that is lost as heat in the grid.",
               "maturity": 3.2,
@@ -976,11 +1176,15 @@
               "importance": 4,
               "spend": 42,
               "lead": 38,
-              "assessed": "2025-12-17"
+              "assessed": "2025-12-17",
+              "ai": 70,
+              "seen": 0,
+              "tolerance": 24,
+              "restart": 2
             },
             {
               "id": "transmission-coordination",
-              "name": "Transmission Grid Coordination",
+              "name": "Transmission grid coordination",
               "short": "Transmission",
               "description": "Agree on power flows and plans with the owner of the large national grid.",
               "maturity": 3.4,
@@ -988,7 +1192,11 @@
               "importance": 4,
               "spend": 3.1,
               "lead": 44,
-              "assessed": "2026-01-10"
+              "assessed": "2026-01-10",
+              "ai": 45,
+              "seen": 0,
+              "tolerance": 1,
+              "restart": 1
             }
           ]
         },
@@ -1011,7 +1219,7 @@
           "children": [
             {
               "id": "congestion-forecasting",
-              "name": "Congestion Forecasting",
+              "name": "Congestion forecasting",
               "short": "Congestion",
               "description": "Tell the day before where the grid will be too full.",
               "maturity": 1.8,
@@ -1019,11 +1227,15 @@
               "importance": 4,
               "spend": 0.6,
               "lead": 26,
-              "assessed": "2026-02-17"
+              "assessed": "2026-02-17",
+              "ai": 85,
+              "seen": 0,
+              "tolerance": 24,
+              "restart": 12
             },
             {
               "id": "flexibility-purchase",
-              "name": "Flexibility Purchase",
+              "name": "Flexibility purchase",
               "short": "Buying flexibility",
               "description": "Pay customers to use less, or to use power later.",
               "maturity": 1.4,
@@ -1031,11 +1243,15 @@
               "importance": 5,
               "spend": 0.8,
               "lead": 22,
-              "assessed": "2026-04-26"
+              "assessed": "2026-04-26",
+              "ai": 75,
+              "seen": 35,
+              "tolerance": 24,
+              "restart": 36
             },
             {
               "id": "demand-response",
-              "name": "Demand Response Activation",
+              "name": "Demand response activation",
               "short": "Demand response",
               "description": "Ask heat pumps, batteries and chargers to wait, and check that they did.",
               "maturity": 1.3,
@@ -1043,7 +1259,11 @@
               "importance": 4,
               "spend": 0.5,
               "lead": 17,
-              "assessed": "2026-03-25"
+              "assessed": "2026-03-25",
+              "ai": 80,
+              "seen": 45,
+              "tolerance": 2,
+              "restart": 6
             }
           ]
         }
@@ -1051,13 +1271,13 @@
     },
     {
       "id": "customers-tariffs",
-      "name": "Customers and Tariffs",
+      "name": "Customers and tariffs",
       "short": "Customers",
       "description": "Help the customers, and share the cost of the grid in a fair way.",
       "children": [
         {
           "id": "customer-service",
-          "name": "Customer Service",
+          "name": "Customer service",
           "short": "Customer service",
           "description": "Answer questions, and care for customers who need more help.",
           "people": 3.8,
@@ -1074,7 +1294,7 @@
           "children": [
             {
               "id": "customer-enquiries",
-              "name": "Customer Enquiry Handling",
+              "name": "Customer enquiry handling",
               "short": "Enquiries",
               "description": "Answer questions by phone, mail and web.",
               "maturity": 3.5,
@@ -1082,11 +1302,15 @@
               "importance": 3,
               "spend": 5.4,
               "lead": 45,
-              "assessed": "2025-11-24"
+              "assessed": "2025-11-24",
+              "ai": 80,
+              "seen": 100,
+              "tolerance": 4,
+              "restart": 1
             },
             {
               "id": "compensation",
-              "name": "Complaint and Compensation Handling",
+              "name": "Complaint and compensation handling",
               "short": "Compensation",
               "description": "Solve complaints, and pay when a power cut was too long.",
               "maturity": 3.2,
@@ -1094,11 +1318,15 @@
               "importance": 4,
               "spend": 2.3,
               "lead": 41,
-              "assessed": "2025-02-08"
+              "assessed": "2025-02-08",
+              "ai": 75,
+              "seen": 95,
+              "tolerance": 168,
+              "restart": 3
             },
             {
               "id": "moving",
-              "name": "Move-In and Move-Out Handling",
+              "name": "Move-in and move-out handling",
               "short": "Moves",
               "description": "Change the name on a connection on the correct day.",
               "maturity": 3.9,
@@ -1106,11 +1334,15 @@
               "importance": 3,
               "spend": 1.2,
               "lead": 48,
-              "assessed": "2025-07-26"
+              "assessed": "2025-07-26",
+              "ai": 90,
+              "seen": 85,
+              "tolerance": 72,
+              "restart": 1
             },
             {
               "id": "priority-customers",
-              "name": "Priority Customer Care",
+              "name": "Priority customer care",
               "short": "Priority customers",
               "description": "Know who needs power for medical equipment, and call them first.",
               "maturity": 2,
@@ -1118,13 +1350,17 @@
               "importance": 4,
               "spend": 0.4,
               "lead": 23,
-              "assessed": "2023-06-23"
+              "assessed": "2023-06-23",
+              "ai": 45,
+              "seen": 100,
+              "tolerance": 1,
+              "restart": 4
             }
           ]
         },
         {
           "id": "tariffs-billing",
-          "name": "Tariffs and Billing",
+          "name": "Tariffs and billing",
           "short": "Tariffs",
           "description": "Set the prices, send the bills and get the payments.",
           "people": 3.9,
@@ -1142,7 +1378,7 @@
           "children": [
             {
               "id": "tariff-design",
-              "name": "Grid Tariff Design",
+              "name": "Grid tariff design",
               "short": "Tariff design",
               "description": "Set prices that share the cost fairly and help to move use away from the peak.",
               "maturity": 2.7,
@@ -1150,11 +1386,15 @@
               "importance": 4,
               "spend": 0.8,
               "lead": 37,
-              "assessed": "2025-09-22"
+              "assessed": "2025-09-22",
+              "ai": 45,
+              "seen": 60,
+              "tolerance": 720,
+              "restart": 4
             },
             {
               "id": "grid-billing",
-              "name": "Grid Billing",
+              "name": "Grid billing",
               "short": "Grid bills",
               "description": "Send correct bills to customers and suppliers.",
               "maturity": 4.2,
@@ -1162,11 +1402,15 @@
               "importance": 4,
               "spend": 3.9,
               "lead": 53,
-              "assessed": "2026-05-19"
+              "assessed": "2026-05-19",
+              "ai": 85,
+              "seen": 45,
+              "tolerance": 120,
+              "restart": 4
             },
             {
               "id": "payment-collection",
-              "name": "Payment Collection",
+              "name": "Payment collection",
               "short": "Payments",
               "description": "Get the payments, and help customers who pay late.",
               "maturity": 4.1,
@@ -1174,11 +1418,15 @@
               "importance": 3,
               "spend": 1.7,
               "lead": 49,
-              "assessed": "2026-05-14"
+              "assessed": "2026-05-14",
+              "ai": 85,
+              "seen": 60,
+              "tolerance": 72,
+              "restart": 2
             },
             {
               "id": "energy-theft",
-              "name": "Energy Theft Detection",
+              "name": "Energy theft detection",
               "short": "Energy theft",
               "description": "Find power that is used but not measured.",
               "maturity": 2.3,
@@ -1186,7 +1434,11 @@
               "importance": 3,
               "spend": 0.6,
               "lead": 28,
-              "assessed": "2024-11-24"
+              "assessed": "2024-11-24",
+              "ai": 80,
+              "seen": 5,
+              "tolerance": 336,
+              "restart": 4
             }
           ]
         }
@@ -1194,13 +1446,13 @@
     },
     {
       "id": "company-support",
-      "name": "Management and Support",
+      "name": "Management and support",
       "short": "Management",
       "description": "Give the company a direction, money, people, data and protection.",
       "children": [
         {
           "id": "company-management",
-          "name": "Company Management",
+          "name": "Company management",
           "short": "Company management",
           "description": "Choose the direction for the next years, and know the largest risks.",
           "people": 3.7,
@@ -1218,7 +1470,7 @@
           "children": [
             {
               "id": "company-strategy",
-              "name": "Strategic Planning",
+              "name": "Strategic planning",
               "short": "Strategy",
               "description": "Decide how the company prepares the grid and itself for the next twenty years.",
               "maturity": 3.3,
@@ -1226,11 +1478,15 @@
               "importance": 5,
               "spend": 1.2,
               "lead": 41,
-              "assessed": "2026-06-18"
+              "assessed": "2026-06-18",
+              "ai": 15,
+              "seen": 0,
+              "tolerance": 720,
+              "restart": 1
             },
             {
               "id": "enterprise-risk",
-              "name": "Enterprise Risk Control",
+              "name": "Enterprise risk control",
               "short": "Enterprise risk",
               "description": "Compare the risks for people, supply and money, and decide which ones are too high.",
               "maturity": 3.6,
@@ -1238,11 +1494,15 @@
               "importance": 4,
               "spend": 0.6,
               "lead": 51,
-              "assessed": "2026-08-27"
+              "assessed": "2026-08-27",
+              "ai": 35,
+              "seen": 0,
+              "tolerance": 336,
+              "restart": 1
             },
             {
               "id": "change-portfolio",
-              "name": "Change Portfolio Management",
+              "name": "Change portfolio management",
               "short": "Change portfolio",
               "description": "Decide which new systems and work methods come first, and give each one enough people.",
               "maturity": 2.1,
@@ -1250,11 +1510,15 @@
               "importance": 4,
               "spend": 1.6,
               "lead": 24,
-              "assessed": "2025-04-10"
+              "assessed": "2025-04-10",
+              "ai": 35,
+              "seen": 0,
+              "tolerance": 336,
+              "restart": 2
             },
             {
               "id": "legal-advice",
-              "name": "Legal Advice",
+              "name": "Legal advice",
               "short": "Legal advice",
               "description": "Give advice on contracts, land rights and disputes.",
               "maturity": 3.5,
@@ -1262,11 +1526,15 @@
               "importance": 3,
               "spend": 1.4,
               "lead": 38,
-              "assessed": "2025-09-03"
+              "assessed": "2025-09-03",
+              "ai": 40,
+              "seen": 0,
+              "tolerance": 168,
+              "restart": 1
             },
             {
               "id": "internal-audit",
-              "name": "Internal Audit",
+              "name": "Internal audit",
               "short": "Internal audit",
               "description": "Check independently that purchases, projects and safety rules are in order.",
               "maturity": 3.4,
@@ -1274,13 +1542,17 @@
               "importance": 3,
               "spend": 0.7,
               "lead": 36,
-              "assessed": "2026-02-12"
+              "assessed": "2026-02-12",
+              "ai": 40,
+              "seen": 0,
+              "tolerance": 720,
+              "restart": 1
             }
           ]
         },
         {
           "id": "regulation-finance",
-          "name": "Regulation and Finance",
+          "name": "Regulation and finance",
           "short": "Finance",
           "description": "Work inside the income that the regulator permits.",
           "people": 3.9,
@@ -1298,7 +1570,7 @@
           "children": [
             {
               "id": "revenue-cap",
-              "name": "Revenue Cap Planning",
+              "name": "Revenue cap planning",
               "short": "Revenue cap",
               "description": "Know how much income the regulator permits, and plan for it.",
               "maturity": 3.9,
@@ -1306,11 +1578,15 @@
               "importance": 4,
               "spend": 0.9,
               "lead": 61,
-              "assessed": "2026-06-21"
+              "assessed": "2026-06-21",
+              "ai": 45,
+              "seen": 0,
+              "tolerance": 336,
+              "restart": 3
             },
             {
               "id": "regulatory-reporting",
-              "name": "Regulatory Reporting",
+              "name": "Regulatory reporting",
               "short": "Regulator reports",
               "description": "Give the regulator correct data on cost, quality and power cuts.",
               "maturity": 3.8,
@@ -1318,11 +1594,15 @@
               "importance": 4,
               "spend": 1.3,
               "lead": 52,
-              "assessed": "2026-05-05"
+              "assessed": "2026-05-05",
+              "ai": 70,
+              "seen": 0,
+              "tolerance": 336,
+              "restart": 4
             },
             {
               "id": "financial-control",
-              "name": "Financial Control",
+              "name": "Financial control",
               "short": "Financial control",
               "description": "Keep correct accounts, and explain the result.",
               "maturity": 4.1,
@@ -1330,7 +1610,11 @@
               "importance": 3,
               "spend": 4.2,
               "lead": 44,
-              "assessed": "2026-07-08"
+              "assessed": "2026-07-08",
+              "ai": 60,
+              "seen": 0,
+              "tolerance": 72,
+              "restart": 3
             },
             {
               "id": "procurement",
@@ -1341,13 +1625,17 @@
               "importance": 4,
               "spend": 3.1,
               "lead": 39,
-              "assessed": "2025-12-26"
+              "assessed": "2025-12-26",
+              "ai": 50,
+              "seen": 0,
+              "tolerance": 168,
+              "restart": 2
             }
           ]
         },
         {
           "id": "security-resilience",
-          "name": "Security and Resilience",
+          "name": "Security and resilience",
           "short": "Security",
           "description": "Protect the grid from attack, and work in a crisis.",
           "people": 3.6,
@@ -1364,7 +1652,7 @@
           "children": [
             {
               "id": "control-security",
-              "name": "Control System Security",
+              "name": "Control system security",
               "short": "Control security",
               "description": "Keep attackers away from the systems that open and close the grid.",
               "maturity": 2.9,
@@ -1372,11 +1660,15 @@
               "importance": 5,
               "spend": 3.8,
               "lead": 43,
-              "assessed": "2024-10-05"
+              "assessed": "2024-10-05",
+              "ai": 55,
+              "seen": 0,
+              "tolerance": 1,
+              "restart": 4
             },
             {
               "id": "site-security",
-              "name": "Station and Site Security",
+              "name": "Station and site security",
               "short": "Site security",
               "description": "Keep people who must not be there out of stations and stores.",
               "maturity": 3.1,
@@ -1384,11 +1676,15 @@
               "importance": 4,
               "spend": 4.6,
               "lead": 40,
-              "assessed": "2025-01-12"
+              "assessed": "2025-01-12",
+              "ai": 50,
+              "seen": 5,
+              "tolerance": 4,
+              "restart": 2
             },
             {
               "id": "crisis-management",
-              "name": "Crisis Management",
+              "name": "Crisis management",
               "short": "Crisis management",
               "description": "Lead the company, and work with the authorities, when many things fail at the same time.",
               "maturity": 3.7,
@@ -1396,13 +1692,17 @@
               "importance": 4,
               "spend": 1,
               "lead": 58,
-              "assessed": "2026-08-06"
+              "assessed": "2026-08-06",
+              "ai": 25,
+              "seen": 15,
+              "tolerance": 2,
+              "restart": 1
             }
           ]
         },
         {
           "id": "people-digital",
-          "name": "People and Digital Services",
+          "name": "People and digital services",
           "short": "People and IT",
           "description": "Have the skills, the data and the systems that the work needs.",
           "people": 3.3,
@@ -1420,7 +1720,7 @@
           "children": [
             {
               "id": "specialist-training",
-              "name": "Specialist Training",
+              "name": "Specialist training",
               "short": "Training",
               "description": "Teach electricians and engineers, and renew their permits to work.",
               "maturity": 3.4,
@@ -1428,11 +1728,15 @@
               "importance": 5,
               "spend": 3.7,
               "lead": 54,
-              "assessed": "2026-04-21"
+              "assessed": "2026-04-21",
+              "ai": 25,
+              "seen": 0,
+              "tolerance": 336,
+              "restart": 2
             },
             {
               "id": "workforce-planning",
-              "name": "Workforce Planning",
+              "name": "Workforce planning",
               "short": "Workforce plan",
               "description": "Know who will retire, and find new electricians and engineers in time.",
               "maturity": 2.6,
@@ -1440,11 +1744,15 @@
               "importance": 4,
               "spend": 1.1,
               "lead": 35,
-              "assessed": "2025-08-26"
+              "assessed": "2025-08-26",
+              "ai": 55,
+              "seen": 0,
+              "tolerance": 336,
+              "restart": 2
             },
             {
               "id": "pay-shifts",
-              "name": "Pay and Standby Administration",
+              "name": "Pay and standby administration",
               "short": "Pay and standby",
               "description": "Pay salaries, night shifts and standby duty correctly.",
               "maturity": 4,
@@ -1452,11 +1760,15 @@
               "importance": 2,
               "spend": 1.3,
               "lead": 43,
-              "assessed": "2025-06-05"
+              "assessed": "2025-06-05",
+              "ai": 75,
+              "seen": 0,
+              "tolerance": 96,
+              "restart": 2
             },
             {
               "id": "enterprise-architecture",
-              "name": "Enterprise Architecture",
+              "name": "Enterprise architecture",
               "short": "Architecture",
               "description": "Decide how office, field and control room share data, and where their systems must stay apart.",
               "maturity": 2.2,
@@ -1464,11 +1776,15 @@
               "importance": 4,
               "spend": 0.9,
               "lead": 26,
-              "assessed": "2026-01-29"
+              "assessed": "2026-01-29",
+              "ai": 30,
+              "seen": 0,
+              "tolerance": 720,
+              "restart": 1
             },
             {
               "id": "shared-data",
-              "name": "Shared Data Management",
+              "name": "Shared data management",
               "short": "Shared data",
               "description": "Give all teams the same data from meters, stations and maps.",
               "maturity": 2.2,
@@ -1476,11 +1792,15 @@
               "importance": 4,
               "spend": 5.5,
               "lead": 29,
-              "assessed": "2025-12-12"
+              "assessed": "2025-12-12",
+              "ai": 65,
+              "seen": 0,
+              "tolerance": 48,
+              "restart": 12
             },
             {
               "id": "it-operation",
-              "name": "IT Operations",
+              "name": "IT operations",
               "short": "IT operation",
               "description": "Keep the systems of the company on, and repair them when they fail.",
               "maturity": 3.6,
@@ -1488,7 +1808,11 @@
               "importance": 4,
               "spend": 12.5,
               "lead": 42,
-              "assessed": "2026-06-02"
+              "assessed": "2026-06-02",
+              "ai": 60,
+              "seen": 0,
+              "tolerance": 4,
+              "restart": 2
             }
           ]
         }
@@ -1497,6 +1821,7 @@
   ],
   "links": [
     { "from": "operational-telecom", "to": "high-voltage-monitoring", "delay": 1 },
+    { "from": "station-maintenance", "to": "reliability-analysis", "delay": 160 },
     { "from": "operational-telecom", "to": "remote-control", "delay": 1 },
     { "from": "operational-telecom", "to": "switching-control", "delay": 1 },
     { "from": "operational-telecom", "to": "fault-location", "delay": 1 },
@@ -1549,19 +1874,14 @@
     { "from": "outage-restoration", "to": "crisis-management", "delay": 8 },
     { "from": "outage-restoration", "to": "regulatory-reporting", "delay": 120 },
     { "from": "fault-repair", "to": "outage-restoration", "delay": 6 },
-    { "from": "fault-repair", "to": "material-supply", "delay": 24 },
-    { "from": "fault-repair", "to": "asset-data", "delay": 48 },
-    { "from": "fault-repair", "to": "asset-condition", "delay": 72 },
     { "from": "fault-repair", "to": "reliability-analysis", "delay": 120 },
     { "from": "outage-information", "to": "customer-enquiries", "delay": 1 },
     { "from": "outage-information", "to": "priority-customers", "delay": 2 },
     { "from": "outage-information", "to": "crisis-management", "delay": 4 },
     { "from": "outage-information", "to": "compensation", "delay": 48 },
     { "from": "storm-readiness", "to": "outage-restoration", "delay": 4 },
-    { "from": "storm-readiness", "to": "crew-scheduling", "delay": 8 },
     { "from": "storm-readiness", "to": "crisis-management", "delay": 8 },
     { "from": "storm-readiness", "to": "material-supply", "delay": 24 },
-    { "from": "storm-readiness", "to": "contractor-supervision", "delay": 24 },
     { "from": "planned-outages", "to": "outage-information", "delay": 8 },
     { "from": "planned-outages", "to": "station-maintenance", "delay": 24 },
     { "from": "planned-outages", "to": "line-construction", "delay": 24 },
@@ -1640,9 +1960,6 @@
     { "from": "vegetation-clearance", "to": "storm-readiness", "delay": 72 },
     { "from": "vegetation-clearance", "to": "reliability-analysis", "delay": 160 },
     { "from": "vegetation-clearance", "to": "fault-repair", "delay": 96 },
-    { "from": "station-maintenance", "to": "asset-condition", "delay": 72 },
-    { "from": "station-maintenance", "to": "high-voltage-monitoring", "delay": 72 },
-    { "from": "station-maintenance", "to": "protection-settings", "delay": 96 },
     { "from": "load-forecasting", "to": "congestion-forecasting", "delay": 24 },
     { "from": "load-forecasting", "to": "grid-losses", "delay": 24 },
     { "from": "load-forecasting", "to": "transmission-coordination", "delay": 24 },
@@ -1660,17 +1977,14 @@
     { "from": "hosting-capacity", "to": "flexibility-purchase", "delay": 72 },
     { "from": "hosting-capacity", "to": "reinforcement-planning", "delay": 120 },
     { "from": "reliability-analysis", "to": "investment-priorities", "delay": 120 },
-    { "from": "reliability-analysis", "to": "vegetation-clearance", "delay": 120 },
     { "from": "reliability-analysis", "to": "revenue-cap", "delay": 160 },
     { "from": "reinforcement-planning", "to": "investment-priorities", "delay": 120 },
     { "from": "reinforcement-planning", "to": "construction-design", "delay": 120 },
     { "from": "reinforcement-planning", "to": "land-access", "delay": 96 },
     { "from": "reinforcement-planning", "to": "transmission-coordination", "delay": 120 },
     { "from": "replacement-planning", "to": "investment-priorities", "delay": 120 },
-    { "from": "replacement-planning", "to": "procurement", "delay": 120 },
     { "from": "investment-priorities", "to": "line-construction", "delay": 160 },
     { "from": "investment-priorities", "to": "station-construction", "delay": 160 },
-    { "from": "investment-priorities", "to": "revenue-cap", "delay": 120 },
     { "from": "connection-enquiries", "to": "connection-offer", "delay": 24 },
     { "from": "connection-enquiries", "to": "connection-queue", "delay": 24 },
     { "from": "connection-enquiries", "to": "customer-enquiries", "delay": 48 },
@@ -1682,11 +1996,6 @@
     { "from": "connection-offer", "to": "large-customers", "delay": 96 },
     { "from": "connection-offer", "to": "grid-billing", "delay": 160 },
     { "from": "service-lines", "to": "meter-installation", "delay": 24 },
-    { "from": "service-lines", "to": "grid-mapping", "delay": 72 },
-    { "from": "solar-wind-connection", "to": "energy-settlement", "delay": 72 },
-    { "from": "solar-wind-connection", "to": "generation-outlook", "delay": 96 },
-    { "from": "solar-wind-connection", "to": "protection-settings", "delay": 72 },
-    { "from": "large-customers", "to": "load-forecasting", "delay": 120 },
     { "from": "large-customers", "to": "meter-installation", "delay": 48 },
     { "from": "construction-design", "to": "line-construction", "delay": 72 },
     { "from": "construction-design", "to": "station-construction", "delay": 72 },
@@ -1697,15 +2006,9 @@
     { "from": "land-access", "to": "station-construction", "delay": 96 },
     { "from": "land-access", "to": "vegetation-clearance", "delay": 72 },
     { "from": "land-access", "to": "line-inspection", "delay": 96 },
-    { "from": "line-construction", "to": "grid-mapping", "delay": 48 },
-    { "from": "line-construction", "to": "asset-data", "delay": 72 },
     { "from": "line-construction", "to": "large-customers", "delay": 96 },
     { "from": "line-construction", "to": "service-lines", "delay": 96 },
-    { "from": "station-construction", "to": "asset-data", "delay": 72 },
-    { "from": "station-construction", "to": "remote-control", "delay": 96 },
-    { "from": "station-construction", "to": "protection-settings", "delay": 96 },
     { "from": "station-construction", "to": "large-customers", "delay": 120 },
-    { "from": "meter-installation", "to": "meter-reading", "delay": 24 },
     { "from": "meter-installation", "to": "moving", "delay": 48 },
     { "from": "meter-reading", "to": "meter-data", "delay": 4 },
     { "from": "meter-reading", "to": "low-voltage-monitoring", "delay": 4 },
@@ -1735,18 +2038,13 @@
     { "from": "flexibility-purchase", "to": "demand-response", "delay": 24 },
     { "from": "flexibility-purchase", "to": "investment-priorities", "delay": 160 },
     { "from": "demand-response", "to": "voltage-control", "delay": 8 },
-    { "from": "demand-response", "to": "congestion-forecasting", "delay": 24 },
     { "from": "customer-enquiries", "to": "compensation", "delay": 24 },
-    { "from": "customer-enquiries", "to": "moving", "delay": 24 },
-    { "from": "customer-enquiries", "to": "priority-customers", "delay": 48 },
-    { "from": "compensation", "to": "regulatory-reporting", "delay": 120 },
     { "from": "compensation", "to": "financial-control", "delay": 120 },
     { "from": "moving", "to": "supplier-change", "delay": 48 },
     { "from": "moving", "to": "grid-billing", "delay": 72 },
     { "from": "priority-customers", "to": "outage-restoration", "delay": 8 },
     { "from": "priority-customers", "to": "planned-outages", "delay": 24 },
     { "from": "tariff-design", "to": "grid-billing", "delay": 120 },
-    { "from": "tariff-design", "to": "demand-response", "delay": 160 },
     { "from": "grid-billing", "to": "payment-collection", "delay": 72 },
     { "from": "grid-billing", "to": "customer-enquiries", "delay": 48 },
     { "from": "grid-billing", "to": "financial-control", "delay": 72 },
@@ -1756,22 +2054,18 @@
     { "from": "revenue-cap", "to": "tariff-design", "delay": 120 },
     { "from": "revenue-cap", "to": "investment-priorities", "delay": 160 },
     { "from": "regulatory-reporting", "to": "revenue-cap", "delay": 160 },
-    { "from": "financial-control", "to": "revenue-cap", "delay": 120 },
-    { "from": "financial-control", "to": "procurement", "delay": 96 },
     { "from": "procurement", "to": "material-supply", "delay": 72 },
     { "from": "procurement", "to": "contractor-supervision", "delay": 96 },
     { "from": "procurement", "to": "grid-losses", "delay": 48 },
-    { "from": "control-security", "to": "remote-control", "delay": 1 },
-    { "from": "control-security", "to": "high-voltage-monitoring", "delay": 2 },
-    { "from": "control-security", "to": "switching-control", "delay": 2 },
-    { "from": "control-security", "to": "operational-telecom", "delay": 4 },
+    { "from": "control-security", "to": "remote-control", "delay": 72 },
+    { "from": "control-security", "to": "high-voltage-monitoring", "delay": 72 },
+    { "from": "control-security", "to": "switching-control", "delay": 72 },
+    { "from": "control-security", "to": "operational-telecom", "delay": 72 },
     { "from": "control-security", "to": "crisis-management", "delay": 8 },
-    { "from": "control-security", "to": "meter-reading", "delay": 8 },
+    { "from": "control-security", "to": "meter-reading", "delay": 96 },
     { "from": "site-security", "to": "station-maintenance", "delay": 24 },
     { "from": "site-security", "to": "crisis-management", "delay": 24 },
     { "from": "site-security", "to": "material-supply", "delay": 48 },
-    { "from": "crisis-management", "to": "priority-customers", "delay": 24 },
-    { "from": "crisis-management", "to": "storm-readiness", "delay": 24 },
     { "from": "shared-data", "to": "low-voltage-monitoring", "delay": 8 },
     { "from": "shared-data", "to": "congestion-forecasting", "delay": 24 },
     { "from": "shared-data", "to": "hosting-capacity", "delay": 24 },
@@ -1790,26 +2084,23 @@
     { "from": "it-operation", "to": "grid-billing", "delay": 8 },
     { "from": "it-operation", "to": "payment-collection", "delay": 8 },
     { "from": "electrification-outlook", "to": "company-strategy", "delay": 720 },
-    { "from": "financial-control", "to": "company-strategy", "delay": 720 },
     { "from": "company-strategy", "to": "investment-priorities", "delay": 1440 },
     { "from": "company-strategy", "to": "flexibility-purchase", "delay": 1440 },
     { "from": "company-strategy", "to": "change-portfolio", "delay": 720 },
     { "from": "enterprise-architecture", "to": "change-portfolio", "delay": 720 },
     { "from": "enterprise-architecture", "to": "shared-data", "delay": 720 },
     { "from": "control-security", "to": "enterprise-architecture", "delay": 336 },
-    { "from": "change-portfolio", "to": "shared-data", "delay": 720 },
     { "from": "asset-condition", "to": "enterprise-risk", "delay": 336 },
     { "from": "work-safety", "to": "enterprise-risk", "delay": 336 },
     { "from": "enterprise-risk", "to": "investment-priorities", "delay": 720 },
     { "from": "enterprise-risk", "to": "crisis-management", "delay": 720 },
     { "from": "enterprise-risk", "to": "internal-audit", "delay": 336 },
-    { "from": "internal-audit", "to": "procurement", "delay": 720 },
-    { "from": "internal-audit", "to": "contractor-supervision", "delay": 1440 },
     { "from": "legal-advice", "to": "land-access", "delay": 120 },
     { "from": "legal-advice", "to": "compensation", "delay": 160 },
     { "from": "legal-advice", "to": "procurement", "delay": 160 },
     { "from": "crew-scheduling", "to": "pay-shifts", "delay": 240 },
     { "from": "it-operation", "to": "pay-shifts", "delay": 24 },
+    { "from": "it-operation", "to": "moving", "delay": 8 },
     { "from": "pay-shifts", "to": "financial-control", "delay": 160 }
   ],
   "sets": {
@@ -2796,58 +3087,58 @@
     "roots": [
       {
         "id": "grid-planning",
-        "name": "Grid Planning",
+        "name": "Grid planning",
         "short": "Grid planning",
         "children": [
           {
             "id": "outlook",
-            "name": "Demand and Generation Outlook",
+            "name": "Demand and generation outlook",
             "short": "Outlook",
             "children": [
-              { "id": "load-forecasting", "name": "Load Estimates" },
+              { "id": "load-forecasting", "name": "Load estimates" },
               {
                 "id": "generation-outlook",
-                "name": "Local Generation Forecasting",
+                "name": "Local generation forecasting",
                 "short": "Local generation"
               },
               {
                 "id": "electrification-outlook",
-                "name": "Electrification Forecasting",
+                "name": "Electrification forecasting",
                 "short": "Electrification"
               }
             ]
           },
           {
             "id": "network-development",
-            "name": "Network Development",
+            "name": "Network development",
             "short": "Development",
             "children": [
               {
                 "id": "reinforcement-planning",
-                "name": "Grid Reinforcement Planning",
+                "name": "Grid reinforcement planning",
                 "short": "Reinforcement"
               },
               {
                 "id": "hosting-capacity",
-                "name": "Hosting Capacity Analysis",
+                "name": "Hosting capacity analysis",
                 "short": "Hosting capacity"
               },
               {
                 "id": "reliability-analysis",
-                "name": "Supply Reliability Analysis",
+                "name": "Supply reliability analysis",
                 "short": "Reliability"
               }
             ]
           },
           {
             "id": "investment-choice",
-            "name": "Investment Choice",
+            "name": "Investment choice",
             "short": "Investment",
             "children": [
-              { "id": "investment-priorities", "name": "Investment Prioritisation", "short": "Priorities" },
+              { "id": "investment-priorities", "name": "Investment prioritisation", "short": "Priorities" },
               {
                 "id": "replacement-planning",
-                "name": "Asset Replacement Planning",
+                "name": "Asset replacement planning",
                 "short": "Replacement plan"
               }
             ]
@@ -2856,34 +3147,34 @@
       },
       {
         "id": "connections",
-        "name": "Customer Connections",
+        "name": "Customer connections",
         "short": "Connections",
         "children": [
           {
             "id": "connection-requests",
-            "name": "Connection Requests",
+            "name": "Connection requests",
             "short": "Requests",
             "children": [
               {
                 "id": "connection-enquiries",
-                "name": "Connection Enquiry Handling",
+                "name": "Connection enquiry handling",
                 "short": "New requests"
               },
-              { "id": "connection-offer", "name": "Connection Offer Preparation", "short": "Offers" }
+              { "id": "connection-offer", "name": "Connection offer preparation", "short": "Offers" }
             ]
           },
           {
             "id": "connection-delivery",
-            "name": "Connection Delivery",
+            "name": "Connection delivery",
             "short": "New connections",
             "children": [
-              { "id": "service-lines", "name": "Service Line Installation", "short": "Service lines" },
+              { "id": "service-lines", "name": "Service line installation", "short": "Service lines" },
               {
                 "id": "solar-wind-connection",
-                "name": "Solar and Wind Connection",
+                "name": "Solar and wind connection",
                 "short": "Solar and wind"
               },
-              { "id": "large-customers", "name": "Large Customer Connection", "short": "Large customers" }
+              { "id": "large-customers", "name": "Large customer connection", "short": "Large customers" }
             ]
           }
         ]
@@ -2895,108 +3186,108 @@
         "children": [
           {
             "id": "asset-knowledge",
-            "name": "Asset Knowledge",
+            "name": "Asset knowledge",
             "short": "Asset knowledge",
             "children": [
-              { "id": "asset-data", "name": "Asset Data Management", "short": "Asset data" },
-              { "id": "paper-maps", "name": "Paper Map Archive" },
-              { "id": "grid-mapping", "name": "Grid Mapping", "short": "Grid map" },
-              { "id": "asset-condition", "name": "Asset Condition Assessment", "short": "Asset condition" }
+              { "id": "asset-data", "name": "Asset data management", "short": "Asset data" },
+              { "id": "paper-maps", "name": "Paper map archive" },
+              { "id": "grid-mapping", "name": "Grid mapping", "short": "Grid map" },
+              { "id": "asset-condition", "name": "Asset condition assessment", "short": "Asset condition" }
             ]
           },
           {
             "id": "asset-strategy",
-            "name": "Asset Strategy",
+            "name": "Asset strategy",
             "short": "Asset strategy",
             "children": [
-              { "id": "maintenance-strategy", "name": "Maintenance Planning", "short": "Maintenance plan" },
-              { "id": "vegetation-clearance", "name": "Vegetation Clearance", "short": "Vegetation" },
-              { "id": "equipment-standards", "name": "Equipment Standardisation", "short": "Standards" },
-              { "id": "asset-disposal", "name": "Asset Disposal and Recycling", "short": "Disposal" }
+              { "id": "maintenance-strategy", "name": "Maintenance planning", "short": "Maintenance plan" },
+              { "id": "vegetation-clearance", "name": "Vegetation clearance", "short": "Vegetation" },
+              { "id": "equipment-standards", "name": "Equipment standardisation", "short": "Standards" },
+              { "id": "asset-disposal", "name": "Asset disposal and recycling", "short": "Disposal" }
             ]
           }
         ]
       },
       {
         "id": "field-work",
-        "name": "Field Work",
+        "name": "Field work",
         "short": "Field work",
         "children": [
           {
             "id": "grid-construction",
-            "name": "Grid Construction",
+            "name": "Grid construction",
             "short": "Construction",
             "children": [
-              { "id": "construction-design", "name": "Construction Design", "short": "Design" },
-              { "id": "land-access", "name": "Land Access and Permit Acquisition", "short": "Land access" },
+              { "id": "construction-design", "name": "Construction design", "short": "Design" },
+              { "id": "land-access", "name": "Land access and permit acquisition", "short": "Land access" },
               {
                 "id": "line-construction",
-                "name": "Line and Cable Construction",
+                "name": "Line and cable construction",
                 "short": "Lines and cables"
               },
-              { "id": "station-construction", "name": "Substation Construction", "short": "New stations" }
+              { "id": "station-construction", "name": "Substation construction", "short": "New stations" }
             ]
           },
           {
             "id": "grid-maintenance",
-            "name": "Grid Maintenance",
+            "name": "Grid maintenance",
             "short": "Maintenance",
             "children": [
-              { "id": "line-inspection", "name": "Line Inspection", "short": "Line inspection" },
-              { "id": "station-maintenance", "name": "Substation Maintenance", "short": "Station care" },
-              { "id": "fault-repair", "name": "Network Fault Repair", "short": "Fault repair" },
-              { "id": "street-lighting", "name": "Street Light Upkeep" }
+              { "id": "line-inspection", "name": "Line inspection", "short": "Line inspection" },
+              { "id": "station-maintenance", "name": "Substation maintenance", "short": "Station care" },
+              { "id": "fault-repair", "name": "Network fault repair", "short": "Fault repair" },
+              { "id": "street-lighting", "name": "Street light upkeep" }
             ]
           },
           {
             "id": "field-resources",
-            "name": "Field Resources",
+            "name": "Field resources",
             "short": "Field resources",
             "children": [
-              { "id": "crew-scheduling", "name": "Crew Scheduling", "short": "Crew plan" },
-              { "id": "contractor-supervision", "name": "Contractor Supervision", "short": "Contractors" },
-              { "id": "material-supply", "name": "Material Supply", "short": "Materials" },
-              { "id": "work-safety", "name": "Electrical Work Safety", "short": "Work safety" }
+              { "id": "crew-scheduling", "name": "Crew scheduling", "short": "Crew plan" },
+              { "id": "contractor-supervision", "name": "Contractor supervision", "short": "Contractors" },
+              { "id": "material-supply", "name": "Material supply", "short": "Materials" },
+              { "id": "work-safety", "name": "Electrical work safety", "short": "Work safety" }
             ]
           }
         ]
       },
       {
         "id": "grid-operation",
-        "name": "Grid Operation",
+        "name": "Grid operation",
         "short": "Grid operation",
         "children": [
           {
             "id": "network-control",
-            "name": "Network Control",
+            "name": "Network control",
             "short": "Control",
             "children": [
-              { "id": "high-voltage-monitoring", "name": "Grid Monitoring" },
-              { "id": "switching-control", "name": "Switching Control", "short": "Switching" },
-              { "id": "voltage-control", "name": "Voltage Control", "short": "Voltage" }
+              { "id": "high-voltage-monitoring", "name": "Grid monitoring" },
+              { "id": "switching-control", "name": "Switching control", "short": "Switching" },
+              { "id": "voltage-control", "name": "Voltage control", "short": "Voltage" }
             ]
           },
           {
             "id": "outage-response",
-            "name": "Outage Response",
+            "name": "Outage response",
             "short": "Outages",
             "children": [
-              { "id": "fault-location", "name": "Fault Location", "short": "Fault location" },
-              { "id": "outage-restoration", "name": "Outage Restoration", "short": "Restoration" },
-              { "id": "storm-readiness", "name": "Storm Preparation", "short": "Storm readiness" },
-              { "id": "planned-outages", "name": "Planned Outage Coordination", "short": "Planned outages" }
+              { "id": "fault-location", "name": "Fault location", "short": "Fault location" },
+              { "id": "outage-restoration", "name": "Outage restoration", "short": "Restoration" },
+              { "id": "storm-readiness", "name": "Storm preparation", "short": "Storm readiness" },
+              { "id": "planned-outages", "name": "Planned outage coordination", "short": "Planned outages" }
             ]
           },
           {
             "id": "protection-automation",
-            "name": "Protection and Automation",
+            "name": "Protection and automation",
             "short": "Protection",
             "children": [
-              { "id": "protection-settings", "name": "Protection Engineering", "short": "Relay settings" },
-              { "id": "remote-control", "name": "Station Remote Control", "short": "Remote control" },
+              { "id": "protection-settings", "name": "Protection engineering", "short": "Relay settings" },
+              { "id": "remote-control", "name": "Station remote control", "short": "Remote control" },
               {
                 "id": "operational-telecom",
-                "name": "Operational Telecommunication",
+                "name": "Operational telecommunication",
                 "short": "Grid telecom"
               }
             ]
@@ -3005,31 +3296,31 @@
       },
       {
         "id": "metering-market",
-        "name": "Metering and Market",
+        "name": "Metering and market",
         "short": "Metering and market",
         "children": [
           {
             "id": "metering",
             "name": "Metering",
             "children": [
-              { "id": "meter-installation", "name": "Meter Installation", "short": "Meters" },
-              { "id": "manual-reading", "name": "Manual Meter Reading" },
-              { "id": "meter-reading", "name": "Remote Meter Reading", "short": "Meter reading" },
-              { "id": "meter-data", "name": "Meter Value Check" },
-              { "id": "energy-theft", "name": "Energy Theft Detection", "short": "Energy theft" }
+              { "id": "meter-installation", "name": "Meter installation", "short": "Meters" },
+              { "id": "manual-reading", "name": "Manual meter reading" },
+              { "id": "meter-reading", "name": "Remote meter reading", "short": "Meter reading" },
+              { "id": "meter-data", "name": "Meter value check" },
+              { "id": "energy-theft", "name": "Energy theft detection", "short": "Energy theft" }
             ]
           },
           {
             "id": "market-services",
-            "name": "Market Services",
+            "name": "Market services",
             "short": "Market",
             "children": [
-              { "id": "supplier-change", "name": "Supplier Change Handling", "short": "Supplier change" },
-              { "id": "energy-settlement", "name": "Energy Settlement", "short": "Settlement" },
-              { "id": "grid-losses", "name": "Grid Loss Purchase", "short": "Grid losses" },
+              { "id": "supplier-change", "name": "Supplier change handling", "short": "Supplier change" },
+              { "id": "energy-settlement", "name": "Energy settlement", "short": "Settlement" },
+              { "id": "grid-losses", "name": "Grid loss purchase", "short": "Grid losses" },
               {
                 "id": "transmission-coordination",
-                "name": "Transmission Grid Coordination",
+                "name": "Transmission grid coordination",
                 "short": "Transmission"
               }
             ]
@@ -3038,106 +3329,106 @@
       },
       {
         "id": "customers-tariffs",
-        "name": "Customers and Tariffs",
+        "name": "Customers and tariffs",
         "short": "Customers",
         "children": [
           {
             "id": "customer-service",
-            "name": "Customer Service",
+            "name": "Customer service",
             "short": "Customer service",
             "children": [
-              { "id": "customer-enquiries", "name": "Customer Enquiry Handling", "short": "Enquiries" },
+              { "id": "customer-enquiries", "name": "Customer enquiry handling", "short": "Enquiries" },
               {
                 "id": "outage-information",
-                "name": "Customer Outage Communication",
+                "name": "Customer outage communication",
                 "short": "Outage news"
               },
               {
                 "id": "compensation",
-                "name": "Complaint and Compensation Handling",
+                "name": "Complaint and compensation handling",
                 "short": "Compensation"
               },
-              { "id": "moving", "name": "Move-In and Move-Out Handling", "short": "Moves" },
+              { "id": "moving", "name": "Move-in and move-out handling", "short": "Moves" },
               {
                 "id": "priority-customers",
-                "name": "Priority Customer Care",
+                "name": "Priority customer care",
                 "short": "Priority customers"
               }
             ]
           },
           {
             "id": "tariffs-billing",
-            "name": "Tariffs and Billing",
+            "name": "Tariffs and billing",
             "short": "Tariffs",
             "children": [
-              { "id": "tariff-design", "name": "Grid Tariff Design", "short": "Tariff design" },
-              { "id": "grid-billing", "name": "Grid Billing", "short": "Grid bills" },
-              { "id": "payment-collection", "name": "Payment Collection", "short": "Payments" }
+              { "id": "tariff-design", "name": "Grid tariff design", "short": "Tariff design" },
+              { "id": "grid-billing", "name": "Grid billing", "short": "Grid bills" },
+              { "id": "payment-collection", "name": "Payment collection", "short": "Payments" }
             ]
           }
         ]
       },
       {
         "id": "company-support",
-        "name": "Management and Support",
+        "name": "Management and support",
         "short": "Management",
         "children": [
           {
             "id": "company-management",
-            "name": "Company Management",
+            "name": "Company management",
             "short": "Company management",
             "children": [
-              { "id": "company-strategy", "name": "Strategic Planning", "short": "Strategy" },
-              { "id": "enterprise-risk", "name": "Enterprise Risk Control", "short": "Enterprise risk" },
+              { "id": "company-strategy", "name": "Strategic planning", "short": "Strategy" },
+              { "id": "enterprise-risk", "name": "Enterprise risk control", "short": "Enterprise risk" },
               {
                 "id": "change-portfolio",
-                "name": "Change Portfolio Management",
+                "name": "Change portfolio management",
                 "short": "Change portfolio"
               },
-              { "id": "legal-advice", "name": "Legal Advice", "short": "Legal advice" },
-              { "id": "internal-audit", "name": "Internal Audit", "short": "Internal audit" }
+              { "id": "legal-advice", "name": "Legal advice", "short": "Legal advice" },
+              { "id": "internal-audit", "name": "Internal audit", "short": "Internal audit" }
             ]
           },
           {
             "id": "regulation-finance",
-            "name": "Regulation and Finance",
+            "name": "Regulation and finance",
             "short": "Finance",
             "children": [
-              { "id": "revenue-cap", "name": "Revenue Cap Planning", "short": "Revenue cap" },
+              { "id": "revenue-cap", "name": "Revenue cap planning", "short": "Revenue cap" },
               {
                 "id": "regulatory-reporting",
-                "name": "Regulatory Reporting",
+                "name": "Regulatory reporting",
                 "short": "Regulator reports"
               },
-              { "id": "financial-control", "name": "Financial Control", "short": "Financial control" },
+              { "id": "financial-control", "name": "Financial control", "short": "Financial control" },
               { "id": "procurement", "name": "Procurement" }
             ]
           },
           {
             "id": "security-resilience",
-            "name": "Security and Resilience",
+            "name": "Security and resilience",
             "short": "Security",
             "children": [
-              { "id": "control-security", "name": "Control System Security", "short": "Control security" },
-              { "id": "site-security", "name": "Station and Site Security", "short": "Site security" },
-              { "id": "crisis-management", "name": "Crisis Management", "short": "Crisis management" }
+              { "id": "control-security", "name": "Control system security", "short": "Control security" },
+              { "id": "site-security", "name": "Station and site security", "short": "Site security" },
+              { "id": "crisis-management", "name": "Crisis management", "short": "Crisis management" }
             ]
           },
           {
             "id": "people-digital",
-            "name": "People and Digital Services",
+            "name": "People and digital services",
             "short": "People and IT",
             "children": [
-              { "id": "specialist-training", "name": "Specialist Training", "short": "Training" },
-              { "id": "workforce-planning", "name": "Workforce Planning", "short": "Workforce plan" },
-              { "id": "pay-shifts", "name": "Pay and Standby Administration", "short": "Pay and standby" },
+              { "id": "specialist-training", "name": "Specialist training", "short": "Training" },
+              { "id": "workforce-planning", "name": "Workforce planning", "short": "Workforce plan" },
+              { "id": "pay-shifts", "name": "Pay and standby administration", "short": "Pay and standby" },
               {
                 "id": "enterprise-architecture",
-                "name": "Enterprise Architecture",
+                "name": "Enterprise architecture",
                 "short": "Architecture"
               },
-              { "id": "shared-data", "name": "Shared Data Management", "short": "Shared data" },
-              { "id": "it-operation", "name": "IT Operations", "short": "IT operation" }
+              { "id": "shared-data", "name": "Shared data management", "short": "Shared data" },
+              { "id": "it-operation", "name": "IT operations", "short": "IT operation" }
             ]
           }
         ]
