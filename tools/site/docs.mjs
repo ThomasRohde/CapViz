@@ -126,7 +126,7 @@ function list(now, all) {
 <ul>${all
     .filter((g) => !g.engine)
     .map(item)
-    .join('')}<li><a href="${root}views/">All 22 views</a></li></ul>
+    .join('')}<li><a href="${root}views/">All ${views.length} views</a></li></ul>
 <p>Layout engine</p>
 <ul>${all
     .filter((g) => g.engine)

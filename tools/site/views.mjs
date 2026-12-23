@@ -231,7 +231,7 @@ function viewPage(id, i) {
   const main = `
 <section class="view ${text.wide ? 'over' : 'beside'}" style="--large: ${size.join(' / ')}; --narrow: ${text.phone.join(' / ')}; --ratio: ${(size[0] / size[1]).toFixed(3)}; --rows: ${rows}">
   <div class="say">
-    <p class="crumbs"><a href="../">All 22 views</a> <span>${view.title}</span></p>
+    <p class="crumbs"><a href="../">All ${views.length} views</a> <span>${view.title}</span></p>
     <h1${view.question.length > 44 ? ' class="long"' : ''}>${escape(view.question)}</h1>
     <p class="lead">${escape(text.lead)}</p>
     <div class="told">
@@ -245,6 +245,7 @@ ${sentences(large)
     <p class="actions">
       <a class="button" id="app" href="../../atlas/${escape(query(id))}">Open in the app</a>
       <button type="button" class="button quiet" id="share" hidden>Send this view</button>
+      <button type="button" class="button quiet" data-voice="view/${id}" hidden>Listen</button>
     </p>
   </div>
   <div class="live${text.pan ? ' pan' : ''}" id="live">
@@ -398,7 +399,7 @@ function list() {
   const main = `
 <section class="head finder">
   <h1>What do you want to know?</h1>
-  <p>Each of the 22 views answers one question about a business. Start with your question, or with the data that you have.</p>
+  <p>Each of the ${views.length} views answers one question about a business. Start with your question, or with the data that you have.</p>
   <form class="find" id="find" role="search" hidden>
     <label for="word">Find a question</label>
     <input id="word" type="search" autocomplete="off" placeholder="cost, owner, merger" />
@@ -409,7 +410,7 @@ function list() {
 ${have.map(([id, name]) => `        <label><input type="checkbox" value="${id}" />${name}</label>`).join('\n')}
       </fieldset>
     </details>
-    <div class="answer"><p id="count" role="status">All 22 views.</p><button type="button" class="link" id="clear" hidden>Show all views</button></div>
+    <div class="answer"><p id="count" role="status" data-all="All ${views.length} views.">All ${views.length} views.</p><button type="button" class="link" id="clear" hidden>Show all views</button></div>
   </form>
 </section>
 ${Object.entries(families)
@@ -433,16 +434,15 @@ ${views
 </section>`
   return page({
     path: 'views/',
-    title: '22 views of a business capability map | CapViz',
-    description:
-      'Find the right picture for your question: heat map, cost, maturity gaps, ownership, dependencies, applications, roadmap or merger. 22 views of one capability model.',
+    title: `${views.length} views of a business capability map | CapViz`,
+    description: `Find the right picture for your question: heat map, cost, maturity gaps, ownership, dependencies, applications, roadmap or merger. ${views.length} views of one capability model.`,
     ground: '#ffffff',
     styles: ['views.css'],
     scripts: ['js/view-finder.js'],
     head: data({
       '@context': 'https://schema.org',
       '@type': 'ItemList',
-      name: 'The 22 views of CapViz',
+      name: `The ${views.length} views of CapViz`,
       itemListElement: views.map((v, i) => ({
         '@type': 'ListItem',
         position: i + 1,

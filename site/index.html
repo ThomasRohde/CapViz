@@ -85,6 +85,7 @@
             <p class="actions">
               <a class="button" href="atlas/">Open the app</a>
               <a class="button quiet" href="#film">Watch the film</a>
+              <button type="button" class="button quiet" data-voice="story" hidden>Listen</button>
             </p>
           </div>
         </section>
@@ -251,6 +252,27 @@
         </figure>
       </section>
 
+      <section class="trades" id="templates" aria-labelledby="tradesTitle">
+        <div class="text">
+          <h2 id="tradesTitle">No sheet yet? Take one of ours.</h2>
+          <p>
+            Each template is a complete model of one industry, for Excel or for the app. It is free, and we
+            do not ask for your email address. All values are invented.
+          </p>
+        </div>
+        <ul>
+          <li><a href="templates/retail-bank/">Retail banking</a></li>
+          <li><a href="templates/insurer/">Insurance</a></li>
+          <li><a href="templates/online-retailer/">Online retail</a></li>
+          <li><a href="templates/manufacturer/">Manufacturing</a></li>
+          <li><a href="templates/telecom-operator/">Telecommunications</a></li>
+          <li><a href="templates/electricity-grid/">Energy</a></li>
+          <li><a href="templates/city-hospital/">Hospital</a></li>
+          <li><a href="templates/university/">University</a></li>
+          <li><a href="templates/small-city/">City</a></li>
+        </ul>
+      </section>
+
       <section class="score" id="score" aria-labelledby="scoreTitle">
         <div class="text">
           <h2 id="scoreTitle">Buying a home sounds like this.</h2>
@@ -291,6 +313,30 @@
         </div>
       </section>
 
+      <section class="games" id="games" aria-labelledby="gamesTitle">
+        <div class="text">
+          <h2 id="gamesTitle">02:00. Sign-in stops. What do you restore first?</h2>
+          <p>
+            We made nine short games on the same bank. Each one turns the map into a decision that your team
+            can try together. The bank is invented, and each game tells you its rules.
+          </p>
+          <p class="actions"><a class="button" href="play/">See all nine games</a></p>
+        </div>
+        <div class="boards">
+          <a href="play/outage/"
+            ><img src="og/play/outage.webp" width="1280" height="800" alt="" loading="lazy" />Outage
+            night</a
+          >
+          <a href="play/city/"
+            ><img src="og/play/city.webp" width="1280" height="800" alt="" loading="lazy" />Bank city</a
+          >
+          <a href="play/strategy/"
+            ><img src="og/play/strategy.webp" width="1280" height="800" alt="" loading="lazy" />Strategy
+            cards</a
+          >
+        </div>
+      </section>
+
       <section class="code" id="code" aria-labelledby="codeTitle">
         <div class="text">
           <h2 id="codeTitle">One model in. One call. Any view.</h2>
@@ -298,7 +344,7 @@
             CapViz is written in TypeScript and has no runtime dependencies. Each view is SVG, in a browser
             or in Node. Use the same field names that you use today, and tell CapViz what they mean.
           </p>
-          <p class="install"><code>npm install github:ThomasRohde/CapViz</code></p>
+          <p class="install"><code>npm install github:ThomasRohde/CapViz#v1.0.0</code></p>
         </div>
         <div class="pair">
           <div class="source">
@@ -347,7 +393,10 @@
         <a href="atlas/">CapViz Atlas</a>
         <a href="workbench/">Layout workbench</a>
         <a href="research/gallery/">Research gallery</a>
-        <a href="https://github.com/ThomasRohde/CapViz/tree/main/docs">Documentation</a>
+        <a href="views/">All views</a>
+        <a href="templates/">Templates</a>
+        <a href="play/">Games</a>
+        <a href="docs/">Documentation</a>
         <a href="https://github.com/ThomasRohde/CapViz/issues">Report a problem</a>
       </nav>
     </footer>
@@ -356,6 +405,8 @@
       <div class="viewerBar">
         <h2 id="viewerName"></h2>
         <p id="viewerAsk"></p>
+        <button type="button" class="link" id="viewerVoice" data-voice="view/map" hidden>Listen</button>
+        <a class="link" id="viewerMore" href="views/">About this view</a>
         <a class="button" id="viewerOpen" href="atlas/">Open in the app</a>
         <button type="button" id="viewerPrev" class="round" aria-label="Previous view">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>

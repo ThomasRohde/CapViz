@@ -97,7 +97,7 @@ async function update() {
   const views = (n) => (n === 1 ? '1 view' : n + ' views')
   $('#count').textContent =
     !have.size && !words.length
-      ? 'All 22 views.'
+      ? $('#count').dataset.all
       : !seen
         ? 'No view has this word. Try another one, such as cost or link.'
         : state

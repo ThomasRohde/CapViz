@@ -118,7 +118,7 @@ You do not change your data to fit CapViz. Any column or key is an attribute. Ca
 
 **Start from a template.** Nine complete models, with invented data: [retail bank](https://thomasrohde.github.io/CapViz/templates/retail-bank/), [insurer](https://thomasrohde.github.io/CapViz/templates/insurer/), [online retailer](https://thomasrohde.github.io/CapViz/templates/online-retailer/), [manufacturer](https://thomasrohde.github.io/CapViz/templates/manufacturer/), [telecom operator](https://thomasrohde.github.io/CapViz/templates/telecom-operator/), [electricity grid](https://thomasrohde.github.io/CapViz/templates/electricity-grid/), [city hospital](https://thomasrohde.github.io/CapViz/templates/city-hospital/), [university](https://thomasrohde.github.io/CapViz/templates/university/) and [small city](https://thomasrohde.github.io/CapViz/templates/small-city/).
 
-**Play first.** [Small demos](https://thomasrohde.github.io/CapViz/play/) let you change a model and see what occurs.
+**Play it.** [Nine short games](https://thomasrohde.github.io/CapViz/play/) turn the same bank into a decision. It is 02:00, and sign-in stops. [What do you restore first?](https://thomasrohde.github.io/CapViz/play/outage/)
 
 ## Examples
 

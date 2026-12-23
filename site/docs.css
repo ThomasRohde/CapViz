@@ -35,6 +35,11 @@
   height: auto;
   translate: 0 -50%;
 }
+/* The picture of the first guide is complete. The others are only a cut of a view. */
+.docs-head:not(.small) .art svg {
+  width: 104%;
+  left: -2%;
+}
 .docs-head.small {
   min-height: 0;
 }
@@ -467,6 +472,14 @@
     top: 0;
     width: max(100%, 620px);
     translate: 0 0;
+  }
+  .docs-head:not(.small) .art {
+    height: auto;
+    margin-bottom: 0;
+  }
+  .docs-head:not(.small) .art svg {
+    position: static;
+    width: 100%;
   }
   .docs-head.small .art {
     display: none;
