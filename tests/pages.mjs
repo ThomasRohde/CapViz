@@ -24,7 +24,7 @@ const issues = []
 async function tab(base, options) {
   const page = await b.newPage(options)
   page.setDefaultTimeout(20000)
-  page.on('pageerror', (e) => issues.push(String(e)))
+  page.on('pageerror', (e) => issues.push(String(e.stack)))
   page.on('response', (r) => {
     if (r.status() >= 400) issues.push(r.status() + ' ' + r.url())
   })
@@ -46,6 +46,9 @@ async function look(page, selector, screens = 0) {
     },
     [selector, screens],
   )
+  // The sections below the story wait for the full library.
+  if (!(await page.locator('#tale ' + selector).count()) && selector !== '#tale')
+    await page.waitForSelector('html[data-all]', { state: 'attached' })
   await page.waitForTimeout(150)
 }
 /** How many capabilities feel the failure of the story after some hours, from the links of the model. */
@@ -125,6 +128,13 @@ async function widths(base) {
         .filter((rest) => rest > 9000).length
     })
     if (width > 820) assert.equal(holes, 0, 'the wall has no empty place at ' + width)
+    // The words of a tile leave room for its picture.
+    const low = await page.evaluate(() =>
+      [...document.querySelectorAll('.tile[data-view]')]
+        .filter((tile) => tile.querySelector('.art').offsetHeight < tile.offsetHeight * 0.3)
+        .map((tile) => tile.dataset.view),
+    )
+    assert.deepEqual(low, [], 'pictures that are too small at ' + width)
   }
   await page.close()
   console.log('The page fits 13 widths')
@@ -567,6 +577,7 @@ async function frame(base) {
   // The voice gives the focus back, and a new recording does not stop because an old one did.
   const talk = await tab(base, { viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' })
   await ready(talk, base)
+  await look(talk, '#views')
   await talk.locator('.tile[data-view=iris]').click()
   await talk.click('#viewerVoice')
   await talk.locator('.voiceBar button').press('Enter')

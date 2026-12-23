@@ -546,7 +546,7 @@
 }
 
 /* The large model. The map goes to the edges of the window. */
-.large {
+.atscale {
   padding: clamp(72px, 9vw, 150px) var(--gutter) clamp(40px, 5vw, 80px);
   background: var(--night);
   color: #fff;

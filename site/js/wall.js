@@ -3,7 +3,7 @@
 const $ = (s) => document.querySelector(s)
 const wide = matchMedia('(min-width: 821px)')
 
-export function wall({ sketch, open, support, fields }) {
+export function wall({ sketch, open, support }) {
   const root = $('#wall')
   const tiles = new Map([...root.querySelectorAll('.tile[data-view]')].map((el) => [el.dataset.view, el]))
   root.addEventListener('click', (e) => {
@@ -18,6 +18,7 @@ export function wall({ sketch, open, support, fields }) {
   // keeps the pictures. One drawing can need a third of a second, so each one waits for its turn, and
   // all of them wait while the page scrolls.
   const queue = new Set()
+  const visible = new Set()
   let moved = 0
   let waiting = 0
   addEventListener('scroll', () => (moved = performance.now()), { passive: true })
@@ -37,31 +38,23 @@ export function wall({ sketch, open, support, fields }) {
   const seen = new IntersectionObserver((entries) => {
     for (const { target, isIntersecting } of entries) {
       target.classList.toggle('cv-alive', isIntersecting)
-      if (isIntersecting && !target.querySelector('svg')) queue.add(target)
-      else queue.delete(target)
+      if (isIntersecting) visible.add(target)
+      else visible.delete(target)
     }
-    if (queue.size && wide.matches) wait()
+    fill()
   })
+  // A closed tile keeps its pale picture, and the words about its data can take the room.
+  const fill = () => {
+    queue.clear()
+    for (const tile of visible) if (!tile.matches('.shut') && !tile.querySelector('svg')) queue.add(tile)
+    if (queue.size && wide.matches) wait()
+  }
   for (const tile of root.querySelectorAll('.tile.large')) seen.observe(tile)
 
   // The data chips. The library itself says which views a model supports.
   const have = $('#have')
-  const chip = (id, label, fixed) => {
-    const l = document.createElement('label')
-    const box = document.createElement('input')
-    box.type = 'checkbox'
-    box.id = 'have-' + id
-    box.checked = true
-    box.disabled = !!fixed
-    box.value = id
-    l.append(box, label)
-    have.append(l)
-    return box
-  }
-  chip('names', 'Names', true)
-  const boxes = fields.map((f) => chip(f.id, f.label))
   const update = () => {
-    const missing = boxes.filter((b) => !b.checked).map((b) => b.value)
+    const missing = [...have.querySelectorAll('input:not(:checked)')].map((b) => b.value)
     const state = support(missing)
     let count = 0
     for (const [id, tile] of tiles) {
@@ -74,9 +67,11 @@ export function wall({ sketch, open, support, fields }) {
       count === tiles.size ? `All ${count} views are open.` : `${count} of ${tiles.size} views are open.`
     // On a phone, the open views come first in each row.
     for (const row of root.querySelectorAll('.tiles')) row.scrollTo({ left: 0 })
+    fill()
   }
   have.addEventListener('change', update)
-  $('#openCount').textContent = `All ${tiles.size} views are open.`
+  // The reader can be faster than the library.
+  if (have.querySelector('input:not(:checked)')) update()
   return [...tiles.keys()]
 }
 

@@ -38,6 +38,7 @@
     <link rel="stylesheet" href="fonts/fonts.css" />
     <link rel="stylesheet" href="base.css" />
     <link rel="stylesheet" href="site.css" />
+    <!-- tools/site/home.mjs adds the modules of the first view, and the wall of views. -->
     <script type="module" src="js/main.js"></script>
   </head>
   <body>
@@ -177,10 +178,21 @@
           </p>
           <fieldset class="have" id="have">
             <legend>I have</legend>
+            <label><input type="checkbox" value="names" checked disabled />Names</label>
+            <label><input type="checkbox" value="importance" checked />Importance</label>
+            <label><input type="checkbox" value="maturity" checked />Maturity</label>
+            <label><input type="checkbox" value="cost" checked />Cost</label>
+            <label><input type="checkbox" value="lead" checked />Market lead</label>
+            <label><input type="checkbox" value="links" checked />Links</label>
+            <label><input type="checkbox" value="owners" checked />Owners</label>
+            <label><input type="checkbox" value="products" checked />Products</label>
+            <label><input type="checkbox" value="journeys" checked />Journeys</label>
+            <label><input type="checkbox" value="systems" checked />Systems</label>
+            <label><input type="checkbox" value="dates" checked />Dates and plans</label>
+            <label><input type="checkbox" value="second" checked />A second version</label>
           </fieldset>
-          <p class="open" id="openCount" role="status"></p>
+          <p class="open" id="openCount" role="status">All 42 views are open.</p>
         </div>
-        <!-- tools/site/wall.mjs puts the views here. -->
         <div class="wall" id="wall"></div>
         <a class="more" href="atlas/">See all of them move in the app</a>
       </section>
@@ -289,7 +301,7 @@
         </div>
       </section>
 
-      <section class="large" id="large" aria-labelledby="largeTitle">
+      <section class="atscale" id="large" aria-labelledby="largeTitle">
         <div class="text">
           <h2 id="largeTitle">3,000 capabilities on one map.</h2>
           <p>
