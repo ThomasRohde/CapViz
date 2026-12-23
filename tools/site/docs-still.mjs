@@ -22,7 +22,8 @@ export function mount(_, options) {
       const width = all.minWidth ?? 1000
       const { shape } = globalThis.capvizStill
       view.scene = draw(view.atlas, all.view ?? 'map', { ...all, width, height: shape && width / shape })
-      Object.assign(globalThis.capvizStill, { scene: view.scene, controls: all.controls })
+      const path = all.path !== false && !!(all.focus || view.atlas.full.total > 200)
+      Object.assign(globalThis.capvizStill, { scene: view.scene, controls: all.controls, path })
       all.onDraw?.(view.scene, view.scene.support)
       return view
     },
@@ -81,8 +82,9 @@ export async function still(code, language) {
       const scene = draw(model, get('view') ?? 'map', { theme: get('theme'), fonts: 'atlas', params })
       return { svg: toSvg(scene), lines: [], more: /\scontrols\b/.test(tag) ? room(scene) : 0 }
     }
-    // A button and a line of text have these heights in the frame.
-    more = 60 * code.split('<button').length + 40 * code.split('<p ').length - 100
+    // A button, a field and a line of text have these heights in the frame.
+    const count = (tag) => code.split(tag).length - 1
+    more = 60 * count('<button') + 54 * count('<label') + 40 * count('<p ')
     code = /<script type="module">([\s\S]*?)<\/script>/.exec(code)[1]
   }
   const log = console.log
@@ -111,7 +113,9 @@ export async function still(code, language) {
     delete globalThis.document
     delete globalThis.matchMedia
   }
-  const { scene, svg, controls } = out
+  const { scene, svg, controls, path } = out
+  // The line above a large model, with the path and the levels.
+  if (path) more += 46
   if (!scene && !svg) throw new Error('This example draws nothing:\n' + code)
   const drawing = svg ?? toSvg(scene)
   return {
