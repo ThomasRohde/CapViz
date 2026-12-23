@@ -3,6 +3,7 @@ import type { Box, Point, Polygon } from '../scene/geometry.js'
 
 /** One star to place. `width` and `height` are the space for its name, or zero without a name. */
 export interface Star {
+  /** The size of the star, with its ring when it has one. */
   radius: number
   /** The distance from the middle to the name: the radius, or the length of the rays. */
   reach: number
@@ -25,6 +26,8 @@ export interface Placed {
   label?: Box
   /** Where the text starts: `start`, `middle` or `end`. */
   anchor: 'start' | 'middle' | 'end'
+  /** True when a line goes behind the name, because no other place is free. */
+  struck?: boolean
 }
 
 /** The sides of a star where its name can stand, and how much we like each one less than the right. */
@@ -39,17 +42,30 @@ const sides = [
   { x: -0.72, y: -0.72, cost: 0.35 },
 ]
 
+/** The distance from a star to its name. Between two rays, a name can stand nearer to the star. */
+const offset = (side: (typeof sides)[number], radius: number, reach: number) =>
+  side.x && side.y ? radius + 4 : reach + 4
+
 /** The places round a star where a name of this size can stand, with the best one first. */
-export const seats = (x: number, y: number, reach: number, width: number, height: number) =>
-  sides.map((s): { label: Box; anchor: Placed['anchor'] } => ({
-    label: {
-      x: x + reach * s.x - (s.x === 0 ? width / 2 : s.x < 0 ? width : 0),
-      y: y + reach * s.y - (s.y === 0 ? height / 2 : s.y < 0 ? height : 0),
-      width,
-      height,
-    },
-    anchor: s.x > 0 ? 'start' : s.x < 0 ? 'end' : 'middle',
-  }))
+export const seats = (
+  x: number,
+  y: number,
+  radius: number,
+  reach: number,
+  { width, height }: { width: number; height: number },
+) =>
+  sides.map((s): { label: Box; anchor: Placed['anchor'] } => {
+    const r = offset(s, radius, reach)
+    return {
+      label: {
+        x: x + r * s.x - (s.x === 0 ? width / 2 : s.x < 0 ? width : 0),
+        y: y + r * s.y - (s.y === 0 ? height / 2 : s.y < 0 ? height : 0),
+        width,
+        height,
+      },
+      anchor: s.x > 0 ? 'start' : s.x < 0 ? 'end' : 'middle',
+    }
+  })
 
 /** Tell if the line from `a` to `b` goes through the box, or comes nearer than `gap`. */
 export function crosses(box: Box, a: Point, b: Point, gap: number) {
@@ -104,7 +120,7 @@ export function placeStars(
   })
   size = Math.abs(size)
   const pitch = Math.sqrt(size / n)
-  const usual = Math.min(pitch * 0.92, 250)
+  const usual = Math.min(pitch * 0.92, 320)
   const near = Math.min(pitch * 0.6, 70)
   const spread = Math.sqrt(size) * 0.36
   const xs = new Float64Array(n),
@@ -128,7 +144,7 @@ export function placeStars(
     side[i] = s
     const { width, height } = stars[i]
     const { x: sx, y: sy } = sides[s]
-    const r = reach[i] + 5
+    const r = offset(sides[s], radius[i], reach[i])
     x0[i] = sx === 0 ? x - width / 2 : sx > 0 ? x + r * sx : x + r * sx - width
     y0[i] = sy === 0 ? y - height / 2 : sy > 0 ? y + r * sy : y + r * sy - height
     x1[i] = x0[i] + width
@@ -253,7 +269,7 @@ export function placeStars(
         vx = xs[q] - xs[hub],
         vy = ys[q] - ys[hub]
       const cos = (ux * vx + uy * vy) / Math.sqrt((ux * ux + uy * uy) * (vx * vx + vy * vy) || 1)
-      return cos > 0.5 ? (cos - 0.5) * 7 : 0
+      return cos > 0.5 ? (cos - 0.5) * 7 + Math.max(0, cos - 0.9) * 40 : 0
     }
     const ax = xs[a],
       ay = ys[a],
@@ -371,6 +387,25 @@ export function placeStars(
           count++
     return count
   }
+  /** Move the full figure to the middle of its part of the sky, as far as it stays inside. */
+  const centre = () => {
+    const all = () => range(n).reduce((a, i) => a + outside(i), 0)
+    const ends = (low: Float64Array, high: Float64Array, own: Float64Array) =>
+      (Math.min(...range(n).map((i) => (named[i] ? Math.min(low[i], own[i]) : own[i]))) +
+        Math.max(...range(n).map((i) => (named[i] ? Math.max(high[i], own[i]) : own[i])))) /
+      2
+    const dx = cx - ends(x0, x1, xs),
+      dy = cy - ends(y0, y1, ys)
+    const shift = (k: number) => {
+      for (let i = 0; i < n; i++) set(i, xs[i] + dx * k, ys[i] + dy * k, side[i])
+    }
+    const before = all()
+    for (const k of [1, 0.75, 0.5, 0.25]) {
+      shift(k)
+      if (all() <= before + 0.01) return
+      shift(-k)
+    }
+  }
   const now = () =>
     range(n).map(
       (i): Placed => ({
@@ -386,8 +421,8 @@ export function placeStars(
   const needed = range(lines.length).filter((k) => !lines[k].spare)
   let best: { stars: Placed[]; lines: number[] } = { stars: [], lines: [] },
     least = Infinity
-  // Some figures need another start before no line goes through a name.
-  for (let t = 0; t < (n < 25 ? 3 : 1) && least; t++) {
+  // Some figures need another start before no line goes through a name. The loss of a spare line is small.
+  for (let t = 0; t < (n > 24 ? 1 : 6) && least >= 1; t++) {
     open()
     settle(rounds, rounds > 100 ? 6 : 2, spread * (rounds > 100 ? 0.9 : 0.5))
     // A spare line that crosses something goes away.
@@ -397,6 +432,7 @@ export function placeStars(
       needed.filter((k) => fault(k, needed)).length + (lines.length - shown.length) * 0.2 + touching()
     if (count >= least) continue
     least = count
+    centre()
     best = { stars: now(), lines: shown }
   }
   return best

@@ -5,6 +5,7 @@ import {
   area,
   centroid,
   clamp,
+  clipHalf,
   draw,
   overlap,
   random,
@@ -36,6 +37,30 @@ function seenBy(data: Data): Node[] {
   const supplies = new Set(data.links.map((l) => l.from))
   const last = leaves.filter((l) => !supplies.has(l))
   return last.length ? last : leaves.slice(0, 1)
+}
+
+/**
+ * The person who looks at the ice, in the words of the model. A measure with the label "Seen by the
+ * patient" gives "the patient".
+ */
+function viewer(data: Data) {
+  const word = /\bby (?:the |an? |our )?(\w+)$/i.exec(data.maybe('seen')?.label ?? '')?.[1]
+  return 'the ' + (word?.toLowerCase() ?? 'customer')
+}
+
+/** The rule that decides what the customer sees, for the reader. */
+function ruleOf(data: Data) {
+  const seen = data.maybe('seen')
+  if (seen && data.atlas.leaves.some((l) => (seen.part(l) ?? 0) >= 0.5)) return 'Visibility of 50% or more'
+  return data.set('journeys')?.items.some((i) => i.steps.length)
+    ? 'The first step of each journey'
+    : 'No other capability needs them'
+}
+
+/** The work below the water that one capability above the water needs, over any number of links. */
+const supportOf = (data: Data, top: Node, seen: readonly Node[]) => {
+  const above = new Set(seen)
+  return new Set([...stepsBelow(data.links, [top]).keys()].filter((l) => !above.has(l)))
 }
 
 interface World {
@@ -94,8 +119,9 @@ export const iceberg = defineView({
   question: 'How much work is below what the customer sees?',
   family: 'connection',
   guide:
-    'Each piece of ice is a capability, and its area is its cost. The customer sees only the ice above the water. Deeper ice is more steps away from the customer. The loose block has no path to the customer.',
+    'Each piece of ice is a capability. The customer sees only those above the water. Deeper ice is more links away. The loose block has no path to the customer. Select a piece at the top to see its support.',
   aspect: 1.6,
+  follows: 'top',
   ground: (t) => (t.dark ? night : day).sky[0],
   channels: [
     {
@@ -129,11 +155,35 @@ export const iceberg = defineView({
       hint: 'Add the journeys of a customer. The first step of each one is above the water.',
     },
   ],
+  params: (data) => {
+    // A list with more names than this is too long to use.
+    const size = data.maybe('size')
+    const tops = [...seenBy(data)].sort((a, b) => (size?.of(b) ?? 0) - (size?.of(a) ?? 0)).slice(0, 40)
+    return [
+      {
+        key: 'top',
+        label: 'Show the work that supports',
+        type: 'choice',
+        options: [
+          { value: '', label: 'All that ' + viewer(data) + ' sees' },
+          ...tops
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map((l) => ({ value: l.id, label: l.name + ' (' + l.domain.short + ')' })),
+        ],
+        default: '',
+      },
+    ]
+  },
   draw(c) {
     const world = c.theme.dark ? night : day
     const { leaves } = c.atlas
     const size = c.maybe('size')
     const seen = seenBy(c)
+    const who = viewer(c)
+    const top = c.atlas.find(String(c.param('top')))
+    // With one capability in focus, the pieces that do not support it become pale.
+    const chain = top && supportOf(c, top, seen)
+    const pale = (l: Node) => !!chain && l !== top && !chain.has(l)
     // The data that decides what the customer sees. A layout that is kept depends on it.
     const source = [c.encoding.seen, c.encoding.journeys].join(' ')
     const steps = c.atlas.memo(['iceberg', source].join(' '), () => stepsBelow(c.links, seen))
@@ -160,10 +210,12 @@ export const iceberg = defineView({
       role === 'cost'
         ? 'the money'
         : role === 'people'
-          ? 'the people'
+          ? 'the staff'
           : size
             ? 'the ' + lower(size.label)
             : 'the capabilities'
+
+    const be = size ? ' is ' : ' are '
 
     const key = c.atlas.memo(['iceberg key', source, size?.id].join(' '), () => widest(c, tip.nodes))
 
@@ -175,7 +227,7 @@ export const iceberg = defineView({
           left: column + 6,
           right: c.width - 4,
           top: clamp(c.height * 0.03, 12, 30),
-          bottom: c.height - 12,
+          bottom: c.height - (wide ? 24 : 14),
         },
         tip,
         levels,
@@ -201,7 +253,9 @@ export const iceberg = defineView({
       levels.map((l) => l.key),
     )
     const facets = (cut: Cut, tones: readonly string[], dry: boolean) =>
-      cut.facets.map((f) => facet(c, f, ramp(tones, f.light), dry, size && size.text(size.of(f.node))))
+      cut.facets.map((f) =>
+        facet(c, f, ramp(tones, f.light), dry, size && size.text(size.of(f.node)), pale(f.node)),
+      )
     c.add(
       facets(ice.tip, world.dry, true),
       ice.body.map((b, i) => facets(b, world.wet[levels[i].key - 1], false)),
@@ -210,69 +264,89 @@ export const iceberg = defineView({
     )
 
     // At the left: what each depth holds.
-    const many = (nodes: readonly Node[]) => count(nodes.length, 'capability', 'capabilities')
+    const many = (nodes: readonly Node[]) => {
+      const all = count(nodes.length, 'capability', 'capabilities')
+      return chain ? nodes.filter((l) => l === top || chain.has(l)).length + ' of ' + all : all
+    }
     const labels = [
       ...ice.body.map((b, i) => ({ ...b, name: depths[levels[i].key], nodes: levels[i].nodes })),
-      ...(ice.loose ? [{ ...ice.loose, name: 'No path to the customer', nodes: loose.nodes }] : []),
+      ...(ice.loose ? [{ ...ice.loose, name: 'No path to ' + who, nodes: loose.nodes }] : []),
     ].map((l) => {
       const part = percent(l.nodes)
-      const rows =
-        l.bottom - l.top > 62 ? [part + ' of ' + what, many(l.nodes)] : [part + ', ' + many(l.nodes)]
+      const rows = chain
+        ? [many(l.nodes)]
+        : l.bottom - l.top > 62
+          ? [part + ' of ' + what, many(l.nodes)]
+          : [part + ', ' + many(l.nodes)]
       return sideLabel(c, (l.top + l.bottom) / 2, l.name, rows, column)
     })
     spread(labels, ice.water + 8, c.height - 4)
-    const sky = sideLabel(c, 0, 'What the customer sees', [many(tip.nodes)], column)
-    sky.y = Math.max(0, ice.water - boat * 1.35 - 10 - sky.height)
+    const over = ice.water - boat * 1.35 - 10
+    const words = (rows: string[]) => sideLabel(c, 0, 'What ' + who + ' sees', rows, column)
+    const long = words([many(tip.nodes), ruleOf(c)])
+    const sky = long.height < over ? long : words([many(tip.nodes)])
+    sky.y = Math.max(0, over - sky.height)
     c.add(
       sky.draw(c.ink),
       labels.map((l) => l.draw('#FFFFFF')),
     )
     const taken: Box[] = [sky, ...labels].map((l) => ({ x: 0, y: l.y, width: column, height: l.height }))
 
-    // The large numbers: how much is above the water, and how much is below it.
-    const giant = (value: string, words: string, y: number, room: number, fill: string) => {
-      const big = Math.min(84, room / 1.72)
-      const text = c.text.wrap(words, 15, room)
-      taken.push({ x: c.width - room, y: y - big, width: room, height: big + 10 + text.length * 18 })
-      return g(
-        {},
-        c.label(c.width, y, value, big, {
-          'text-anchor': 'end',
-          'font-weight': 700,
-          'letter-spacing': '-0.02em',
-          fill,
-        }),
-        c.lines(c.width, y + 22, text, 15, 18, { 'text-anchor': 'end', fill }),
-      )
-    }
+    // The answer is the number below the water, so it is the larger one.
     const above = share(tip.nodes)
-    const edge = (from: number, to: number) =>
-      Math.max(
-        0,
-        ...ice.outlines
-          .flat()
-          .filter((p) => p[1] > from && p[1] < to)
-          .map((p) => p[0]),
-      )
-    const roomUp = Math.min(230, c.width - edge(0, 130) - 20)
-    if (roomUp > 100) c.add(giant(above + '%', 'of ' + what + ' is above the water', 66, roomUp, c.ink))
-    const roomDown = Math.min(200, c.width - edge(c.height - 150, c.height) - 20)
-    if (roomDown > 100)
-      c.add(giant(100 - above + '%', 'is below the water', c.height - 44, roomDown, '#FFFFFF'))
-    c.add(outside(c, ice, taken, key?.node))
+    const below = above === 100 && tip.nodes.length < leaves.length ? 'less than 1%' : 100 - above + '%'
+    const high = clamp(c.width * 0.09, 64, 150)
+    const numbers =
+      top && chain
+        ? [
+            giant(c, ice, percent([top]), 'of ' + what + ': ' + top.short, high * 0.6, true),
+            giant(
+              c,
+              ice,
+              percent([...chain]),
+              'of ' + what + be + 'below the water and ' + (size ? 'supports it' : 'support it'),
+              high,
+              false,
+            ),
+          ]
+        : [
+            giant(c, ice, percent(tip.nodes), 'of ' + what + be + 'above the water', high * 0.6, true),
+            giant(c, ice, below, 'of ' + what + be + 'below the water', high, false),
+          ]
+    for (const number of numbers) {
+      if (!number) continue
+      c.add(number.draw)
+      taken.push(number.box)
+    }
+    c.add(outside(c, ice, taken, pale, key?.node))
     c.domainLegend()
     c.legends.push({
       type: 'items',
       label: size ? 'Area shows ' + lower(size.label) : 'Each piece of ice has the same area',
       items: [],
     })
-    findings(c, { tip: tip.nodes, loose: loose.nodes, steps, key, what, percent })
+    const carried = c.atlas.memo(['iceberg carried', source].join(' '), () => carriedBy(c.links, tip.nodes))
+    for (const l of leaves) {
+      const depth = steps.get(l)
+      if (depth === 0) {
+        c.note(l, 'Seen by ' + who, 'yes')
+        c.note(l, 'Supported by', count(supportOf(c, l, seen).size, 'capability') + ' below the water')
+      } else {
+        c.note(l, 'Steps from ' + who, depth === undefined ? 'no path' : String(depth))
+        const needs = carried.get(l)?.length ?? 0
+        if (needs) c.note(l, 'Supports', needs + ' of ' + tip.nodes.length + ' above the water')
+      }
+    }
+    findings(c, { tip: tip.nodes, loose: loose.nodes, steps, key, what, who, below, percent, top, chain })
     c.description =
       'An iceberg. ' +
       above +
       '% of ' +
       what +
-      ' is above the water, where the customer sees it.' +
+      be +
+      'above the water, where ' +
+      who +
+      (size ? ' sees it.' : ' sees them.') +
       (tip.nodes.length < leaves.length
         ? ' The rest is in ' +
           count(levels.length + (loose.nodes.length ? 1 : 0), 'layer') +
@@ -280,6 +354,52 @@ export const iceberg = defineView({
         : '')
   },
 })
+
+/** A large number at the right side with some words below it, as large as the free space permits. */
+function giant(c: Context, ice: Ice, value: string, words: string, most: number, up: boolean) {
+  const fill = up ? c.ink : '#FFFFFF'
+  const free = (from: number, to: number) => {
+    let edge = 0
+    for (let y = from; y <= to; y += 5) for (const o of ice.outlines) edge = Math.max(edge, spanAt(o, y)[1])
+    return c.width - edge - 18
+  }
+  for (let big = most; big >= 30; big -= 3)
+    for (const small of big > 60 ? [15] : [15, 13])
+      for (const room of [210, 170, 140, 110]) {
+        // Lines of almost the same length are easier to read.
+        let width = room
+        while (
+          width > 80 &&
+          c.text.wrap(words, small, width - 5).length === c.text.wrap(words, small, room).length
+        )
+          width -= 5
+        const lines = c.text.wrap(words, small, width)
+        const wide = Math.max(
+          c.text.width(value, big, 700),
+          ...lines.map((l) => c.text.width(l, small, 500)),
+        )
+        const tall = big * 0.74 + 8 + lines.length * small * 1.2
+        const y = up ? 6 : c.height - 14 - tall
+        if (wide > free(y - 10, y + tall + 10) || (up && tall > ice.water - 20)) continue
+        return {
+          box: { x: c.width - wide, y, width: wide, height: tall },
+          draw: g(
+            {},
+            c.label(c.width, y + big * 0.74, value, big, {
+              'text-anchor': 'end',
+              'font-weight': 700,
+              'letter-spacing': '-0.02em',
+              fill,
+            }),
+            c.lines(c.width, y + big * 0.74 + 8 + small * 0.85, lines, small, small * 1.2, {
+              'text-anchor': 'end',
+              fill,
+            }),
+          ),
+        }
+      }
+  return undefined
+}
 
 /** The capability below the water that the most capabilities above the water need. */
 interface Key {
@@ -300,57 +420,80 @@ interface Reading {
   steps: ReadonlyMap<Node, number>
   key: Key | undefined
   what: string
+  who: string
+  /** The part that is below the water. */
+  below: string
   percent: (nodes: readonly Node[]) => string
+  top: Node | undefined
+  chain: ReadonlySet<Node> | undefined
 }
 
-function findings(c: Context, { tip, loose, steps, key, what, percent }: Reading) {
+function findings(c: Context, { tip, loose, steps, key, what, who, below, percent, top, chain }: Reading) {
   const { leaves } = c.atlas
   const size = c.maybe('size')
-  if (tip.length === leaves.length)
-    c.find('The customer sees each capability. Nothing is below the water.', tip)
+  const seen = new Set(tip)
+  const under = leaves.filter((l) => !seen.has(l))
+  if (top && chain)
+    c.find(
+      chain.size
+        ? top.short +
+            ' needs ' +
+            count(chain.size, 'capability') +
+            ' below the water, directly or through others.' +
+            (size
+              ? (chain.size === 1 ? ' It takes ' : ' They take ') +
+                percent([...chain]) +
+                ' of ' +
+                what +
+                '.'
+              : '')
+        : top.short + ' needs nothing below the water.',
+      [top, ...chain],
+    )
+  if (!under.length) c.find('The work is visible: ' + who + ' sees each capability.', tip)
   else {
-    const many = tip.length + ' of ' + count(leaves.length, 'capability', 'capabilities')
+    const many = under.length + ' of ' + count(leaves.length, 'capability', 'capabilities')
     c.find(
       size
-        ? 'The customer sees ' + percent(tip) + ' of ' + what + ': ' + many + '.'
-        : 'The customer sees ' + many + ': ' + percent(tip) + '.',
-      tip,
+        ? below + ' of ' + what + ' is in work that ' + who + ' does not see: ' + many + '.'
+        : who[0].toUpperCase() + who.slice(1) + ' does not see ' + many + ': ' + below + '.',
+      under,
     )
   }
   const worth = (l: Node) => (size ? (size.of(l) ?? 0) : 1)
   const hidden = key?.node
   if (key && key.above > 1)
     c.find(
-      'The customer does not see ' +
-        key.node.short +
-        ', but ' +
+      hidden!.short +
+        ' is below the water, but ' +
         (key.above < tip.length ? key.above + ' of the ' : tip.length > 2 ? 'all ' : 'the ') +
         tip.length +
-        ' capabilities above the water need it.',
+        ' capabilities above the water need it, directly or through others.',
       [key.node],
     )
-  const below = leaves.filter((l) => steps.get(l))
-  const large = [...below].sort((a, b) => worth(b) - worth(a))[0]
-  if (size && large && large !== hidden && worth(large) > 0)
+  const large = [...under].sort((a, b) => worth(b) - worth(a))[0]
+  if (!chain && size && large && large !== hidden && worth(large) > 0) {
+    const depth = steps.get(large)
     c.find(
-      'The largest piece below the water is ' +
+      'The largest amount below the water is ' +
         large.short +
-        ', ' +
-        count(steps.get(large)!, 'step') +
-        ' from the customer: ' +
+        ': ' +
         size.text(size.of(large)) +
+        ', ' +
+        (depth ? count(depth, 'step') + ' from ' + who : 'with no path to ' + who) +
         '.',
       [large],
     )
+  }
   const part = (start: string) => (size ? ' ' + start + percent(loose) + ' of ' + what + '.' : '')
   if (loose.length)
     c.find(
       loose.length === 1
-        ? loose[0].short + ' has no path to the customer.' + part('It takes ')
-        : loose.length + ' capabilities have no path to the customer.' + part('They take '),
+        ? loose[0].short + ' has no path to ' + who + '.' + part('It takes ')
+        : loose.length + ' capabilities have no path to ' + who + '.' + part('They take '),
       loose,
     )
-  else if (below.length) c.find('Each capability below the water has a path to the customer.', below)
+  else if (under.length) c.find('Each capability below the water has a path to ' + who + '.', under)
 }
 
 /** Some lines at the left side: a name and its numbers. */
@@ -385,18 +528,35 @@ function spread(labels: { y: number; height: number }[], top: number, bottom: nu
   }
 }
 
+/** The ways to break a name into lines, and their widths. The search for the best ice asks often. */
+const known = new WeakMap<Context, Map<string, { lines: string[]; wide: number }[]>>()
+function breaksOf(c: Context, name: string, size: number, weight: number) {
+  const all = known.get(c) ?? new Map<string, { lines: string[]; wide: number }[]>()
+  known.set(c, all)
+  const key = size + ' ' + name
+  let found = all.get(key)
+  if (!found) {
+    found = [190, 130, 92, 68, 50]
+      .map((width) => c.text.wrap(name, size, width, weight))
+      // A smaller width often gives the same lines.
+      .filter((lines, k, list) => !k || lines.length !== list[k - 1].length)
+      .map((lines) => ({ lines, wide: Math.max(...lines.map((s) => c.text.width(s, size, weight))) }))
+    all.set(key, found)
+  }
+  return found
+}
+
 /** The largest name that fits in a facet, flat or, in a narrow facet, turned. */
 function nameIn(c: Context, name: string, shape: Polygon, max: number, extra: number, least = 0) {
   const weight = 600
+  const min = Math.max(9.5, c.text.floor)
   const room = area(shape)
   const upright = shape.map(([x, y]): Point => [-y, x])
-  for (let size = max; size >= 9.5; size -= 0.5) {
-    const breaks = [190, 130, 92, 68, 50].map((width) => c.text.wrap(name, size, width, weight))
-    for (const turned of size <= 11 && !least ? [false, true] : [false])
-      for (const [k, lines] of breaks.entries()) {
-        // A smaller width often gives the same lines.
-        if (k && lines.length === breaks[k - 1].length) continue
-        const w = Math.max(least, ...lines.map((s) => c.text.width(s, size, weight))) + 7
+  for (let size = Math.max(max, min); size >= min; size -= 0.5) {
+    const breaks = breaksOf(c, name, size, weight)
+    for (const turned of size <= min + 1.5 && !least ? [false, true] : [false])
+      for (const { lines, wide } of breaks) {
+        const w = Math.max(least, wide) + 7
         const tall = lines.length * size * 1.05
         if (w * (tall + extra) > room) continue
         const at = boxIn(turned ? upright : shape, w, tall + 4 + extra, 6)
@@ -406,21 +566,26 @@ function nameIn(c: Context, name: string, shape: Polygon, max: number, extra: nu
   return undefined
 }
 
-/** Names beside the ice, for small pieces at its left or right edge. */
-function outside(c: Context, ice: Ice, taken: readonly Box[], key?: Node): Mark[] {
+/** Names beside the ice, for small pieces at an edge of it. */
+function outside(
+  c: Context,
+  ice: Ice,
+  taken: readonly Box[],
+  pale: (l: Node) => boolean,
+  key?: Node,
+): Mark[] {
   const boxes = [...taken]
   const marks: Mark[] = []
+  const size = Math.max(11, c.text.floor)
   const cuts = [ice.tip, ...ice.body, ...(ice.loose ? [ice.loose] : [])]
   cuts.forEach((cut, k) => {
-    const all = cut.facets.map((f) => f.shape)
-    const edgeAt = (y: number) => {
-      const spans = all.map((p) => spanAt(p, y))
-      return [Math.min(...spans.map((s) => s[0])), Math.max(...spans.map((s) => s[1]))] as const
-    }
+    const all = cut.facets.map((f) => f.shape),
+      aside = all.map(turned)
+    const names = new Map(cut.facets.map((f) => [f, nameOf(c, f)]))
     /** True when a line goes over a name in this layer. */
     const crosses = (ax: number, ay: number, bx: number, by: number) =>
       cut.facets.some((f) => {
-        const name = nameOf(c, f)
+        const name = names.get(f)
         if (!name) return false
         const wide = Math.max(...name.lines.map((line) => c.text.width(line, name.size, 600)))
         const [w, h] = name.turned ? [name.tall, wide] : [wide, name.tall]
@@ -433,66 +598,67 @@ function outside(c: Context, ice: Ice, taken: readonly Box[], key?: Node): Mark[
     // The capability in the findings chooses its place first.
     const first = (f: Facet) => (f.node === key ? 0 : 1)
     for (const f of [...cut.facets].sort((a, b) => first(a) - first(b))) {
-      if (nameOf(c, f)) continue
+      if (names.get(f)) continue
       const [cx, cy] = centroid(f.shape)
       const ys = f.shape.map((p) => p[1])
       const [y0, y1] = [Math.min(...ys), Math.max(...ys)]
-      const w = c.text.width(f.node.short, 11, 600)
-      const tries = [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9].flatMap((t) => {
+      const xs = f.shape.map((p) => p[0])
+      const [x0, x1] = [Math.min(...xs), Math.max(...xs)]
+      const w = c.text.width(f.node.short, size, 600)
+      const parts = [0.5, 0.35, 0.65, 0.2, 0.8, 0.1, 0.9]
+      const tries = parts.flatMap((t) => {
         const y = y0 + (y1 - y0) * t
         const mine = spanAt(f.shape, y),
-          full = edgeAt(y)
+          full = edgeAt(all, y)
         return [
-          Math.abs(mine[0] - full[0]) < 2 && { side: -1, x: full[0], y },
-          Math.abs(mine[1] - full[1]) < 2 && { side: 1, x: full[1], y },
-        ].filter((v): v is { side: number; x: number; y: number } => !!v)
+          Math.abs(mine[0] - full[0]) < 2 && level(full[0], y, -1),
+          Math.abs(mine[1] - full[1]) < 2 && level(full[1], y, 1),
+        ].filter((v) => !!v)
       })
       // One shard can stand between the capability of the findings and the water. Its line goes over it.
       if (f.node === key)
         for (const y of [0.5, 0.3, 0.7, 0.1, 0.9, 1.2, -0.2].map((t) => y0 + (y1 - y0) * t)) {
-          const full = edgeAt(y)
+          const full = edgeAt(all, y)
           const side = full[1] - cx < cx - full[0] ? 1 : -1
           const x = side > 0 ? full[1] : full[0]
-          if (Math.abs(x - cx) < 130 && !crosses(cx, cy, x, y)) tries.push({ side, x, y })
+          if (Math.abs(x - cx) < 130 && !crosses(cx, cy, x, y))
+            for (const reach of [16, 28, 44]) tries.push(level(x, y, side, reach))
         }
+      // A piece at the lower or the upper edge can have its name below or above it.
+      for (const t of parts) {
+        const x = x0 + (x1 - x0) * t
+        const mine = spanAt(turned(f.shape), x),
+          full = edgeAt(aside, x)
+        if (Math.abs(mine[1] - full[1]) < 2) tries.push(upright(x, full[1], 1))
+        if (Math.abs(mine[0] - full[0]) < 2) tries.push(upright(x, full[0], -1))
+      }
       const free = tries
-        .flatMap((t) => (f.node === key ? [16, 28, 44] : [16]).map((reach) => ({ ...t, reach })))
         .map((t) => ({
           ...t,
-          box: { x: t.side < 0 ? t.x - t.reach - w : t.x + t.reach, y: t.y - 7, width: w, height: 14 },
+          box: { x: t.x - w * t.part, y: t.y - size * 0.64, width: w, height: size * 1.28 },
         }))
         .find(
-          ({ box }) =>
+          ({ box, from, to }) =>
             box.x > 2 &&
             box.x + w < c.width - 2 &&
-            box.y > 2 &&
-            box.y + 14 < c.height &&
-            !boxes.some((b) => overlap(b, box, 3)) &&
+            box.y > (k ? ice.water + 5 : 2) &&
+            box.y + box.height < (k ? c.height : ice.water - 2) &&
+            !boxes.some((b) => overlap(b, box, 3) || overlap(b, spanOf(from, to), 1)) &&
             !cuts.some((q) => q.facets.some((o) => touches(o.shape, box))),
         )
       if (!free) continue
-      boxes.push(free.box)
+      boxes.push(free.box, spanOf(free.from, free.to))
       const fill = k ? '#FFFFFF' : c.ink
       marks.push(
         g(
-          { 'data-cap': f.node.id },
-          path(
-            draw(
-              [
-                [cx, cy],
-                [free.x, free.y],
-                [free.x + free.side * (free.reach - 4), free.y],
-              ],
-              false,
-            ),
-            {
-              fill: 'none',
-              stroke: fill,
-              'stroke-width': 0.9,
-            },
-          ),
-          c.label(free.x + free.side * free.reach, free.y + 4, f.node.short, 11, {
-            'text-anchor': free.side < 0 ? 'end' : 'start',
+          { 'data-cap': f.node.id, ...(pale(f.node) ? { opacity: 0.22 } : {}) },
+          path(draw([[cx, cy], free.from, free.to], false), {
+            fill: 'none',
+            stroke: fill,
+            'stroke-width': 0.9,
+          }),
+          c.label(free.x, free.y + size * 0.36, f.node.short, size, {
+            'text-anchor': free.part === 1 ? 'end' : free.part ? 'middle' : 'start',
             'font-weight': 600,
             fill,
           }),
@@ -501,6 +667,41 @@ function outside(c: Context, ice: Ice, taken: readonly Box[], key?: Node): Mark[
     }
   })
   return marks
+}
+
+/** The place of a name outside the ice: its line, the middle of its text, and the part of the text before `x`. */
+interface Seat {
+  from: Point
+  to: Point
+  x: number
+  y: number
+  part: 0 | 0.5 | 1
+}
+const level = (x: number, y: number, side: number, reach = 16): Seat => ({
+  from: [x, y],
+  to: [x + side * (reach - 4), y],
+  x: x + side * reach,
+  y,
+  part: side < 0 ? 1 : 0,
+})
+const upright = (x: number, y: number, side: number): Seat => ({
+  from: [x, y],
+  to: [x, y + side * 6],
+  x,
+  y: y + side * 14,
+  part: 0.5,
+})
+const spanOf = (a: Point, b: Point): Box => ({
+  x: Math.min(a[0], b[0]),
+  y: Math.min(a[1], b[1]),
+  width: Math.abs(a[0] - b[0]),
+  height: Math.abs(a[1] - b[1]),
+})
+const turned = (p: Polygon): Polygon => p.map(([x, y]): Point => [y, x])
+/** The first and the last point of some shapes on the horizontal line at `y`. */
+const edgeAt = (shapes: readonly Polygon[], y: number) => {
+  const spans = shapes.map((p) => spanAt(p, y))
+  return [Math.min(...spans.map((s) => s[0])), Math.max(...spans.map((s) => s[1]))] as const
 }
 const touches = (p: Polygon, b: Box) =>
   p.some(([x, y]) => x > b.x - 3 && x < b.x + b.width + 3 && y > b.y && y < b.y + b.height) ||
@@ -517,56 +718,48 @@ function nameOf(c: Context, f: Facet, amount?: string) {
   return name && { ...name, amount: undefined }
 }
 
-/** One piece of ice: a flat plane, with a narrow edge on each side that takes more or less light. */
-function facet(c: Context, f: Facet, fill: string, dry: boolean, amount: string | undefined): Mark {
+/** One piece of ice: flat planes that meet at one point, and that take more or less light. */
+function facet(
+  c: Context,
+  f: Facet,
+  fill: string,
+  dry: boolean,
+  amount: string | undefined,
+  pale: boolean,
+): Mark {
   const [x, y] = centroid(f.shape)
   const a = area(f.shape)
   const r = Math.sqrt(a) / 2
-  const light = dry ? '#FFFFFF' : mix(fill, '#FFFFFF', 0.6)
-  const dark = mix(fill, dry ? '#3F7FA0' : '#0A3450', 0.5)
-  const turn = signed(f.shape)
-  const top = peak(f, turn)
-  const planes =
-    top &&
-    f.shape.map((p, i) => {
-      const q = f.shape[(i + 1) % f.shape.length]
-      const long = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1
-      // The outside of a side is to the right of its direction.
-      const lit = (turn * ((q[1] - p[1]) * -0.62 - (q[0] - p[0]) * -0.78)) / long
-      return path(draw([p, q, top]), {
-        fill: lit > 0 ? light : dark,
-        'fill-opacity': Math.abs(lit) * (lit > 0 ? 0.36 : 0.26),
-      })
-    })
   const hue = c.color(f.node)
   const ink = c.on(fill)
   const name = nameOf(c, f, amount)
-  const sign = (sx: number, sy: number, w: number) =>
-    rect(sx - w / 2, sy - 1.75, w, 3.5, {
+  /** The sign of the domain, in proportion to the name. */
+  const sign = (sx: number, sy: number, size: number) =>
+    rect(sx - size * 0.8, sy - size * 0.25, size * 1.6, Math.max(3.6, size * 0.29), {
       fill: hue,
       stroke: '#FFFFFF',
       'stroke-width': 1,
-      'stroke-opacity': 0.8,
+      'stroke-opacity': 0.9,
     })
   const marks: Mark[] = []
   if (name) {
     const [tx, ty] = name.at
-    const mid = ty + (name.amount ? -5 : 3)
+    const mid = ty + (name.amount ? -5 : 3.5)
     const at: Point = name.turned ? [0, 0] : [tx, mid]
     const block = c.block(...at, name, { fill: ink, 'font-weight': 600 })
     marks.push(
       name.turned ? g({ transform: 'translate(' + n(ty) + ' ' + n(-tx) + ') rotate(-90)' }, block) : block,
     )
-    if (!name.turned) marks.push(sign(tx, mid - name.tall / 2 - 3, 16))
+    if (!name.turned) marks.push(sign(tx, mid - name.tall / 2 - 3, name.size))
     if (name.amount)
       marks.push(
         c.label(tx, mid + name.tall / 2 + 11, name.amount, 12, { 'text-anchor': 'middle', fill: ink }),
       )
-  } else if (a > 60) marks.push(circle(x, y, 2.6, { fill: hue, stroke: '#FFFFFF' }))
+  } else if (a > 60) marks.push(circle(x, y, 3.2, { fill: hue, stroke: '#FFFFFF' }))
   return c.cap(
     f.node,
     { x: x - r, y: y - r, width: 2 * r, height: 2 * r },
-    {},
+    pale ? { opacity: 0.22 } : {},
     path(draw(f.shape), {
       fill,
       stroke: dry ? mix(fill, '#4C8BAA', 0.55) : mix(fill, '#FFFFFF', 0.62),
@@ -574,8 +767,46 @@ function facet(c: Context, f: Facet, fill: string, dry: boolean, amount: string 
       'stroke-linejoin': 'round',
       'data-mark': 1,
     }),
-    g({ 'pointer-events': 'none' }, planes, marks),
+    g({ 'pointer-events': 'none' }, planesOf(f, fill, dry), marks),
   )
+}
+
+/** The planes of a piece. Each one is between two main corners and the point where all planes meet. */
+function planesOf(f: Facet, fill: string, dry: boolean): Mark[] {
+  const turn = signed(f.shape)
+  const top = peak(f, turn)
+  if (!top) return []
+  const light = dry ? '#FFFFFF' : mix(fill, '#FFFFFF', 0.6)
+  const dark = mix(fill, dry ? '#3F7FA0' : '#0A3450', 0.5)
+  const main = corners(f.shape, 7)
+  return main.map((from, k) => {
+    const to = main[(k + 1) % main.length]
+    const count = (to - from + f.shape.length) % f.shape.length || f.shape.length
+    const side = range(count + 1).map((i) => f.shape[(from + i) % f.shape.length])
+    const [p, q] = [side[0], side[count]]
+    const long = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1
+    // The outside of a side is to the right of its direction.
+    const lit = (turn * ((q[1] - p[1]) * -0.62 - (q[0] - p[0]) * -0.78)) / long
+    return path(draw([...side, top]), {
+      fill: lit > 0 ? light : dark,
+      'fill-opacity': Math.abs(lit) * (lit > 0 ? 0.36 : 0.26),
+    })
+  })
+}
+
+/** The places of the main corners of a polygon. The corner that changes the area least goes first. */
+function corners(p: Polygon, most: number): number[] {
+  const kept = range(p.length)
+  const least = area(p) * 0.006
+  while (kept.length > 3) {
+    const sizes = kept.map((at, i) =>
+      area([p[kept[(i + kept.length - 1) % kept.length]], p[at], p[kept[(i + 1) % kept.length]]]),
+    )
+    const i = sizes.indexOf(Math.min(...sizes))
+    if (kept.length <= most && sizes[i] > least) break
+    kept.splice(i, 1)
+  }
+  return kept
 }
 const signed = (p: Polygon) => Math.sign(signedArea(p)) || 1
 
@@ -586,11 +817,19 @@ function peak(f: Facet, turn: number): Point | undefined {
   const next = random('plane' + f.node.id)
   const a = r * (0.1 + 0.4 * next()),
     b = r * (0.15 + 0.45 * next())
-  return [1, 0.6, 0.25, 0, -0.4]
+  const found = [1, 0.6, 0.25, 0, -0.4]
     .map((t): Point => [x - a * t, y - b * t])
     .find((top) =>
       f.shape.every((p, i) => signedArea([p, f.shape[(i + 1) % f.shape.length], top]) * turn > -0.01),
     )
+  if (found) return found
+  // A piece with a notch: find the part of it that sees each side.
+  const sees = f.shape.reduce<Polygon>((left, p, i) => {
+    const q = f.shape[(i + 1) % f.shape.length]
+    const [u, v] = [(q[1] - p[1]) * turn, (p[0] - q[0]) * turn]
+    return left.length ? clipHalf(left, u, v, u * p[0] + v * p[1]) : left
+  }, f.shape)
+  return sees.length > 2 ? centroid(sees) : undefined
 }
 
 const inSky = (points: readonly Point[], x: number, y: number, size: number): Polygon =>
