@@ -10,8 +10,10 @@ import type { Theme } from '../scene/theme.js'
 import { alive } from './alive.js'
 import {
   Rampart,
+  Squares,
   away,
   between,
+  close,
   depths,
   distance,
   fortIn,
@@ -19,11 +21,13 @@ import {
   meet,
   right,
   segments,
+  together,
   unit,
 } from './fortress-plan.js'
 import type { Line, Plan } from './fortress-plan.js'
-import { attacks, brief, facts, names, outside } from './fortress-names.js'
-import type { Field, Look, Section, Slot } from './fortress-names.js'
+import { attacks, brief, cuts, facts, names, outside } from './fortress-names.js'
+import type { Field, Look, Section, Slot, Taken } from './fortress-names.js'
+import type { Fitted } from '../scene/text.js'
 import { halo, lower } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Bound, Context, Data } from './view.js'
@@ -77,19 +81,45 @@ const strength = (m: Bound, node: Node) => {
 }
 const solid = (m: Bound, v: number) =>
   m.low < 0 ? clamp((v - m.low) / (m.high - m.low), 0, 1) : m.high > 0 ? clamp(v / m.high, 0, 1) : 0
+/**
+ * The importance that makes a wall important: the upper quarter of the scale. In a large model, the value
+ * of a capability is often a mean of others, and few means are that high. Then it is the upper quarter of
+ * the values.
+ */
+export function floorOf(data: Data) {
+  const m = data.measure('importance')
+  return data.atlas.memo('fortress floor ' + m.id, () => {
+    const wish = m.low + 0.75 * (m.high - m.low)
+    const values = data.atlas.leaves.flatMap((l) => m.of(l) ?? []).sort((a, b) => b - a)
+    if (values.length < 20 || values.filter((v) => v >= wish).length >= values.length * 0.15) return wish
+    // One decimal, so that the words tell the exact border.
+    const step = (m.high - m.low) / 40
+    return Math.floor(values[Math.floor(values.length / 4)] / step + 1e-6) * step
+  })
+}
+const keyOf = (data: Data) => data.measure('wall').id + '|' + data.measure('importance').id
+/** The important capabilities, in the order of the model. */
 const important = (data: Data) => {
   const m = data.measure('importance')
-  return data.atlas.leaves.filter((l) => (m.part(l) ?? 0) >= 0.75)
+  return data.atlas.memo('fortress important ' + m.id, () => {
+    const floor = floorOf(data) - 1e-6
+    return data.atlas.leaves.filter((l) => (m.of(l) ?? -Infinity) >= floor)
+  })
 }
-/** Importance times the part of the wall that is missing. */
-const danger = (data: Data, node: Node) =>
-  (strength(data.measure('importance'), node) ?? 0) * (1 - (strength(data.measure('wall'), node) ?? 1))
-const breaches = (data: Data, limit: number) => {
-  const m = data.measure('wall')
-  return important(data)
-    .filter((l) => (m.of(l) ?? Infinity) < limit)
-    .sort((a, b) => danger(data, b) - danger(data, a))
-}
+/** The important ones with their wall, the most open one first: importance times the missing part of the wall. */
+const danger = (data: Data) =>
+  data.atlas.memo('fortress danger ' + keyOf(data), () => {
+    const [wall, value] = [data.measure('wall'), data.measure('importance')]
+    return important(data)
+      .map((node) => ({
+        node,
+        lead: wall.of(node) ?? Infinity,
+        by: (strength(value, node) ?? 0) * (1 - (strength(wall, node) ?? 1)),
+      }))
+      .sort((a, b) => b.by - a.by)
+  })
+const breaches = (data: Data, limit: number) =>
+  danger(data).flatMap(({ node, lead }) => (lead < limit ? node : []))
 
 const stepOf = (m: Bound) => Number(((m.high - m.low) / 20).toPrecision(3))
 /** The limit that shows a good number of breaches. With more of them, no place comes first. */
@@ -144,23 +174,26 @@ export const fortress = defineView({
     const look = lookOf(c.theme)
     const open = breaches(c, c.range('limit'))
     // The fort does not change when the reader moves the limit.
-    const fort = c.keep('fort', () => build(c))
+    const fort = c.keep('fort ' + keyOf(c), () => build(c))
     const strong = [...important(c)]
       .filter((l) => !open.includes(l) && strength(c.measure('wall'), l) !== undefined)
       .sort((a, b) => strength(c.measure('wall'), b)! - strength(c.measure('wall'), a)!)
       .slice(0, 5)
-    const signs = signsOf(c, fort.plan, look, fort.rim)
+    const islands = onIslands(c, fort.plan, look)
     const field: Field = {
       c,
       look,
       ...fort,
       enough: solid(c.measure('wall'), c.range('limit')) * fort.thick,
+      top: danger(c).map((x) => x.node),
       open,
       strong,
+      key: keyOf(c),
       heart: heartOf(c, fort.plan),
-      signs: [...signs.values()].map((s) => s.box),
+      signs: [...(islands?.values() ?? [])].map((s) => s.box),
     }
     const arrows = attacks(field)
+    const signs = islands ?? beforeIslands(field, arrows.taken)
     const inner = names(field, arrows.named)
     c.add(
       ground(field, signs),
@@ -168,7 +201,7 @@ export const fortress = defineView({
       measure(field),
       fort.sections.map((s) => drawSection(field, s)),
       inner.marks,
-      outside(field, inner.rest, arrows.taken),
+      outside(field, inner.rest, [...arrows.taken, ...signs.values()]),
       arrows.marks,
     )
     key(field)
@@ -271,13 +304,24 @@ function man(
         face,
       }
     })
-  const need = (l: Node) => (strength(lead, l) ?? 0) * thick + side * Math.sqrt(strength(value, l) ?? 0.2)
+  const needs = new Map(
+    domain.leaves.map((l) => [
+      l,
+      (strength(lead, l) ?? 0) * thick + side * Math.sqrt(strength(value, l) ?? 0.2),
+    ]),
+  )
+  const need = (l: Node) => needs.get(l)!
   // The arrows need the outer faces. The others keep the order of the model.
   const faces = slots.filter((s) => s.face).sort((a, b) => b.room - a.room)
   const place = new Map<Node, Slot>()
-  own.forEach((l, i) => place.set(l, faces[i] ?? slots.find((s) => ![...place.values()].includes(s))!))
-  const free = slots.filter((s) => ![...place.values()].includes(s))
-  const rest = domain.leaves.filter((l) => !own.includes(l))
+  const taken = new Set<Slot>()
+  own.forEach((l, i) => {
+    const slot = faces[i] ?? slots.find((s) => !taken.has(s))!
+    taken.add(slot)
+    place.set(l, slot)
+  })
+  const free = slots.filter((s) => !taken.has(s))
+  const rest = domain.leaves.filter((l) => !place.has(l))
   rest.forEach((l, i) => place.set(l, free[i]))
   // A thick wall with a large store does not fit in the point of a bastion. It takes the place of a smaller one.
   for (const l of [...rest].sort((a, b) => need(b) - need(a))) {
@@ -308,16 +352,27 @@ function man(
 
 /** Move the stores away from each other and from the walls, as little as possible. */
 function settle(sections: Section[], court: Line[], yard: Point[]) {
-  const done: Section[] = []
+  // In a very large model the stores are dots, and they stay where they are.
+  if (sections.length > 1000) return
+  const done = new Squares<Section>(110)
+  // A long line is in some squares, so its parts are there one by one.
+  const lines = new Squares<Line>(110)
+  for (const l of court) {
+    const parts = Math.ceil(Math.hypot(l[1][0] - l[0][0], l[1][1] - l[0][1]) / 60)
+    range(parts + 1).forEach((i) => lines.add(between(l[0], l[1], i / parts), l))
+  }
   for (const s of [...sections].sort((a, b) => a.slot.room - b.slot.room)) {
     const r = s.store.side * 0.6
     const start = s.store.at
     const n = right(s.store.turn)
     const first = Math.atan2(n[1], n[0])
-    const near = court.filter((l) => distance(start, l) < 70 + r)
-    const others = done.filter((o) => Math.hypot(o.store.at[0] - start[0], o.store.at[1] - start[1]) < 110)
+    const near = [...new Set(lines.near(start))].filter(
+      (l) => close(start, l, 70 + r) && distance(start, l) < 70 + r,
+    )
+    const others = done.near(start)
+    const home = inside(start, yard)
     const clear = (p: Point, slack: number) =>
-      inside(p, yard) &&
+      together(p, start, near) === home &&
       others.every(
         (o) => Math.hypot(o.store.at[0] - p[0], o.store.at[1] - p[1]) > (r + o.store.side * 0.6) * slack,
       ) &&
@@ -332,7 +387,7 @@ function settle(sections: Section[], court: Line[], yard: Point[]) {
       return undefined
     }
     s.store.at = spot(1) ?? spot(0.8) ?? spot(0.6) ?? start
-    done.push(s)
+    done.add(s.store.at, s)
   }
 }
 
@@ -435,28 +490,37 @@ function boxOf(p: readonly Point[]): Box {
   return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
 }
 
-function signsOf(c: Context, plan: Plan, look: Look, rim: number) {
+/**
+ * The names of the domains. All of them stand on their islands, or all of them on the ground before the
+ * islands, so that the reader finds them in one kind of place.
+ */
+function onIslands(c: Context, plan: Plan, look: Look): Map<Node, Sign> | undefined {
+  const all = c.atlas.domains.map((d, i) => onIsland(c, d, plan.fronts[middle(c, plan, i)], look))
+  return all.every((s): s is Sign => !!s) ? new Map(c.atlas.domains.map((d, i) => [d, all[i]])) : undefined
+}
+function beforeIslands({ c, plan, look, rim }: Field, taken: readonly Taken[]): Map<Node, Sign> {
+  const used = [...taken]
+  if (c.atlas.domains.length > 14) return new Map()
+  return new Map(
+    c.atlas.domains.flatMap((d, i): [Node, Sign][] => {
+      const one = beforeIsland(c, d, plan, plan.fronts[middle(c, plan, i)], look, rim, used)
+      if (one) used.push(one)
+      return one ? [[d, one]] : []
+    }),
+  )
+}
+/** The front in the middle of a domain. */
+const middle = (c: Context, plan: Plan, i: number) => {
   const each = plan.fronts.length / c.atlas.domains.length
-  const signs = new Map<Node, Sign>()
-  c.atlas.domains.forEach((d, i) => {
-    const one = sign(c, d, plan.fronts[i * each + Math.floor((each - 1) / 2)], look, rim)
-    if (one) signs.set(d, one)
-  })
-  return signs
+  return i * each + Math.floor((each - 1) / 2)
 }
 
 interface Sign {
   text: Mark
   box: Box
 }
-/** The name of a domain on its island, or on the ground before it when the island is small. */
-function sign(
-  c: Context,
-  d: Node,
-  front: Plan['fronts'][number],
-  look: Look,
-  rim: number,
-): Sign | undefined {
+/** The largest name of a domain that fits on its island. */
+function onIsland(c: Context, d: Node, front: Plan['fronts'][number], look: Look): Sign | undefined {
   const small = Math.min(c.width, c.height) < 600 ? 9.5 : 10.5
   const all = d.short.split(/\s+/).length
   for (let size = 16; size >= small; size -= 0.5)
@@ -474,14 +538,48 @@ function sign(
         return { box, text: c.block(...at, { lines: rows, size, leading: size * 1.02 }, style) }
       }
     }
-  if (c.atlas.domains.length > 14) return undefined
-  const name = c.text.place(d.short, { width: 110, height: 32, max: 13, min: 10.5, weight: 700, lines: 2 })
-  const [x0, y0] = front.at(0.5, -0.27 - (rim + 8) / front.length)
-  const u = unit(front.at(0.5, 0), [x0, y0])
-  const x = clamp(x0 + (u[0] * name.width) / 2, name.width / 2, c.width - name.width / 2)
-  const y = clamp(y0 + (u[1] * name.height) / 2, name.height / 2 + 2, c.height - name.height / 2 - 2)
+  return undefined
+}
+/** The name of a domain on the ground, near the point of its island, where no arrow is. */
+function beforeIsland(
+  c: Context,
+  d: Node,
+  plan: Plan,
+  front: Plan['fronts'][number],
+  look: Look,
+  rim: number,
+  taken: readonly Taken[],
+): Sign | undefined {
+  const max = clamp(Math.min(c.width, c.height) / 52, 11, 16)
+  const [bank, water] = [segments(plan.star(rim)), segments(plan.star(0))]
+  const from = front.at(0.5, 0)
+  let best: { at: Point; name: Fitted; box: Box; cost: number } | undefined
+  for (const wide of [120, 66]) {
+    const name = c.text.place(d.short, { width: wide, height: 36, max, min: 10, weight: 700, lines: 3 })
+    const { width, height } = name
+    for (const [step, x] of [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9, 0, 1].entries())
+      for (let far = 0; far < 8; far++) {
+        const to = front.at(x, -0.27 - (rim + 8 + 7 * far) / front.length)
+        const u = unit(from, to)
+        const at: Point = [
+          clamp(to[0] + (u[0] * width) / 2, width / 2, c.width - width / 2),
+          clamp(to[1] + (u[1] * height) / 2, height / 2 + 2, c.height - height / 2 - 2),
+        ]
+        const box = around(at, width, height)
+        const busy = taken.some((t) => overlap(t.box, box, 5) || (t.lane && cuts(t.lane, box)))
+        const cost =
+          Math.ceil(step / 2) * 9 +
+          far * 5 +
+          (wide < 120 ? 12 : 0) +
+          (busy ? 500 : 0) +
+          (bank.some((l) => cuts(l, box)) ? 24 : 0) +
+          (water.some((l) => cuts(l, box)) || inside(at, plan.star(0)) ? 200 : 0)
+        if (!best || cost < best.cost) best = { at, name, box, cost }
+      }
+  }
+  if (!best || best.cost >= 500) return undefined
   const style = { 'font-weight': 700, fill: c.tone(c.color(d), look.paper), ...halo(look.paper, 4) }
-  return { box: around([x, y], name.width, name.height), text: c.block(x, y, name, style) }
+  return { box: best.box, text: c.block(...best.at, best.name, style) }
 }
 const around = ([x, y]: Point, width: number, height: number): Box => ({
   x: x - width / 2,
@@ -680,7 +778,12 @@ function key({ c, look, thick, sections }: Field) {
     items: [
       {
         label:
-          'Breach: high importance and ' + lower(brief(lead)) + ' below ' + lead.text(c.range('limit')),
+          'Breach: importance of ' +
+          decimal(floorOf(c)) +
+          ' or more and ' +
+          lower(brief(lead)) +
+          ' below ' +
+          lead.text(c.range('limit')),
         color: look.alert,
       },
       { label: 'Limit of ' + lead.text(c.range('limit')), color: c.quiet, shape: 'dash' },
