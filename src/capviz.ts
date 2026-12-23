@@ -37,6 +37,7 @@ export type {
   StepInput,
 } from './model/types.js'
 export { MissingDataError, sceneMark, toSvg } from './scene/frame.js'
+export { outline } from './scene/outline.js'
 export type { DrawOptions, Scene, SvgOptions } from './scene/frame.js'
 export * as shapes from './scene/node.js'
 export type { Attrs, Mark } from './scene/node.js'

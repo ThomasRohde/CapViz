@@ -218,3 +218,31 @@ test('an earlier version with one domain stays at the same level', () => {
     [['added', 'b']],
   )
 })
+
+test('an atlas counts the links of a node, and between groups or domains', () => {
+  const atlas = createAtlas({
+    roots: [
+      {
+        id: 'a',
+        name: 'A',
+        children: [
+          { id: 'a1', name: 'A1' },
+          { id: 'a2', name: 'A2' },
+        ],
+      },
+      { id: 'b', name: 'B', children: [{ id: 'b1', name: 'B1' }] },
+    ],
+    links: [
+      { from: 'a1', to: 'a2' },
+      { from: 'a1', to: 'b1' },
+      { from: 'a2', to: 'b1' },
+    ],
+  })
+  assert.deepEqual(atlas.degree(atlas.find('a1')), { in: 0, out: 2 })
+  assert.deepEqual(atlas.degree(atlas.find('a')), { in: 0, out: 2 })
+  assert.deepEqual(atlas.degree(atlas.find('b1')), { in: 2, out: 0 })
+  assert.deepEqual(
+    atlas.linksBetween('domain').map((l) => [l.from.id, l.to.id, l.count]),
+    [['a', 'b', 2]],
+  )
+})

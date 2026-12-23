@@ -28,6 +28,12 @@ export interface MountOptions extends DrawOptions {
   selected?: string | null
   /** Capabilities to look at. All others become pale. */
   highlight?: readonly string[] | null
+  /** Also draw a ring in this colour round each capability of `highlight`. */
+  highlightColor?: string
+  /** How much of the others stays when there is a `highlight`, from 0 to 1. The default is 0.16. */
+  rest?: number
+  /** `false` switches off the zoom of the wheel, the keys and the double click. */
+  zoom?: boolean
   /** Show form controls for the parameters of the view. */
   controls?: boolean
   /** `false` gives a picture without a tooltip, a selection or keys. */
@@ -36,7 +42,7 @@ export interface MountOptions extends DrawOptions {
   tooltip?: boolean | ((node: Capability, atlas: Atlas, view: View) => string | HTMLElement | null)
   /** The time of a movement between views in milliseconds. 0 is no movement. */
   motion?: number
-  /** `width` keeps the shape of the view. `box` also fills the height of the element. */
+  /** `width` keeps the shape of the view. `box` also fills the height of the element, also when it is very tall. */
   fit?: 'width' | 'box'
   /** The smallest width that a view is drawn for. A smaller element shows a smaller picture. */
   minWidth?: number
@@ -84,6 +90,7 @@ export class Mounted {
   private mark: Mark | null = null
   private zoom: Box | null = null
   private size = ''
+  private last = { width: 1200 }
   private state!: Support
   private readonly watch: ResizeObserver
   private readonly stop = new AbortController()
@@ -102,7 +109,8 @@ export class Mounted {
     element.replaceChildren(this.stage, this.controls.element, this.live)
     this.listen()
     this.watch = new ResizeObserver(() => {
-      if (this.svgEl && this.measure().key !== this.size) this.render(0)
+      // A hidden element keeps its drawing. It gets a new one when it has a size again.
+      if (this.svgEl && this.stage.clientWidth && this.measure().key !== this.size) this.render(0)
     })
     this.update({ motion: 0, ...options })
     this.options.motion = options.motion
@@ -144,7 +152,10 @@ export class Mounted {
 
   /** True when these options change nothing except the selection, the highlight and the functions. */
   private same(options: MountOptions): boolean {
-    const free = ['selected', 'highlight', 'motion', 'tooltip', 'onSelect', 'onHover', 'onParams', 'onDraw']
+    const free = [
+      ...['selected', 'highlight', 'highlightColor', 'rest', 'zoom', 'motion', 'tooltip'],
+      ...['onSelect', 'onHover', 'onParams', 'onDraw'],
+    ]
     return Object.entries(options).every(([key, value]) => {
       if (free.includes(key)) return true
       if (key === 'model' || key === 'atlas') return value === this.given
@@ -223,15 +234,17 @@ export class Mounted {
   }
 
   private measure() {
-    const { width, height, frame, fit, minWidth = 860 } = this.options
+    const { width, height, frame, fit, minWidth = 860, minText = 0 } = this.options
     this.element.classList.toggle('cv-fixed', fit === 'box')
     const box = this.stage.getBoundingClientRect()
-    const w = width ?? Math.max(minWidth, Math.round(box.width) || 1200)
+    const w = width ?? Math.max(minWidth, Math.round(box.width) || this.last.width)
     const ratio = frame === 'poster' ? 1.5 : (this.view.aspect ?? 1.75)
     const fills = fit === 'box' && box.width > 0 && box.height > 0
     const h =
-      height ?? Math.round(fills ? clamp((w * box.height) / box.width, w * 0.4, w * 1.5) : w / ratio)
-    return { width: w, height: h, key: w + 'x' + h }
+      height ?? Math.round(fills ? clamp((w * box.height) / box.width, w * 0.3, w * 3.5) : w / ratio)
+    // A narrow element shows a smaller picture, so its names must be larger in the drawing.
+    const text = minText && box.width ? +(minText * Math.max(1, w / box.width)).toFixed(1) : minText
+    return { width: w, height: h, minText: text, key: [w, h, text].join('x') }
   }
 
   private render(motion?: number) {
@@ -248,13 +261,15 @@ export class Mounted {
       this.empty(theme.ground, theme.ink)
       return
     }
-    const { width, height, key } = this.measure()
+    const { width, height, minText, key } = this.measure()
     this.size = key
+    if (this.stage.clientWidth) this.last = { width }
     const scene = drawView(atlas, view, {
       ...this.options,
       params: this.params,
       width,
       height,
+      minText,
       uid: this.uid,
     })
     const mark = sceneMark(scene, { ground: false })
@@ -387,6 +402,7 @@ export class Mounted {
     for (const el of svg.querySelectorAll('.cv-on')) el.classList.remove('cv-on')
     const lit = this.highlighted
     svg.classList.toggle('cv-dim', !!lit?.length)
+    svg.style.setProperty('--cv-rest', String(clamp(this.options.rest ?? 0.16, 0, 1)))
     if (lit?.length) {
       const own = new Set(lit.flatMap((id) => this.elements(id)))
       const nodes = lit
@@ -444,6 +460,7 @@ export class Mounted {
         }
       }
     }
+    if (lit && this.options.highlightColor) for (const id of lit) add(id, this.options.highlightColor, 2.6)
     if (this.selected) add(this.selected, this.scene.dark ? '#FFFFFF' : this.scene.ink, 3)
     if (this.hovered && this.hovered !== this.selected) add(this.hovered, this.scene.ink, 1.6)
     if (rings.childNodes.length) svg.append(rings)
@@ -552,15 +569,16 @@ export class Mounted {
       this.choose(id === this.selected ? null : id)
       if (id) this.hover(id, e)
     })
+    const zooms = () => active() && this.options.zoom !== false
     on('dblclick', (e) => {
-      if (!active()) return
+      if (!zooms()) return
       const p = this.point(e)
       this.zoomAt(this.zoom ? 1e-3 : 2.4, p.x, p.y)
     })
     on(
       'wheel',
       (e) => {
-        if (!active() || !(e.ctrlKey || e.metaKey)) return
+        if (!zooms() || !(e.ctrlKey || e.metaKey)) return
         e.preventDefault()
         const p = this.point(e)
         this.zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.006)), p.x, p.y)
@@ -585,8 +603,8 @@ export class Mounted {
         this.hover(null)
         if (this.zoom) this.zoomReset()
         else this.choose(null)
-      } else if (e.key === '+' || e.key === '=') this.zoomBy(1.5, this.hovered ?? undefined)
-      else if (e.key === '-') this.zoomBy(1 / 1.5)
+      } else if (zooms() && (e.key === '+' || e.key === '=')) this.zoomBy(1.5, this.hovered ?? undefined)
+      else if (zooms() && e.key === '-') this.zoomBy(1 / 1.5)
       else return
       e.preventDefault()
       e.stopPropagation()

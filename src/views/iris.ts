@@ -49,17 +49,19 @@ export const iris = defineView({
     // Find the largest circle that leaves room for the names.
     let size = 13.5
     let R = 0
-    for (; size >= 8; size -= 0.5) {
-      R = Math.min(cy, c.width / 2) - Math.min(long, 13) * size - 16
-      if (R * step >= size * 0.98 && R > cy * 0.45) break
+    const least = Math.max(8, c.text.floor)
+    const half = Math.min(cy, c.width / 2)
+    for (; size >= least; size -= 0.5) {
+      R = half - Math.min(long, 13) * size - 16
+      if (R * step >= size * 0.98 && R > half * 0.45) break
     }
-    const named = size >= 8
-    if (!named) R = Math.min(cy, c.width / 2) - 40
+    const named = size >= least
+    const longest = Math.max(...domains.map((d) => c.text.width(d.short, 14, 700)))
+    // In a narrow view, only the legend has the names of the domains.
+    const tight = !named && c.width / 2 - longest - 22 < half * 0.6
+    if (!named) R = tight ? half - 14 : Math.min(cy - 40, c.width / 2 - longest - 22)
     // The list of gaps stands at the right. The circle moves to the left when the names need the room.
-    const reach =
-      R +
-      20 +
-      (named ? Math.min(long, 13) * size : Math.max(...domains.map((d) => c.text.width(d.short, 14, 700))))
+    const reach = R + 20 + (named ? Math.min(long, 13) * size : longest)
     const listW = 225
     const side = c.width >= 2 * reach + listW + 16
     const cx = side ? Math.min(c.width / 2, c.width - listW - 16 - reach) : c.width / 2
@@ -142,7 +144,7 @@ export const iris = defineView({
           path(ring(cx, cy, R + 3, R + 8, start, a), { fill: hue }),
         ),
       )
-      if (!named) {
+      if (!named && !tight) {
         const [x, y] = polar(cx, cy, R + 18, mid)
         names.push(
           c.label(x, y + 4, d.short, 14, {

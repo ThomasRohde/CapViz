@@ -4,6 +4,7 @@ import type { Node } from '../model/types.js'
 import { circle, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { decimal, defineView, list } from './view.js'
+import { groundOf } from '../scene/theme.js'
 
 export const zipper = defineView({
   id: 'zipper',
@@ -13,7 +14,7 @@ export const zipper = defineView({
   guide:
     'Each pair of teeth is one group. The length of a bar shows the value in each organisation. Below the slider, the decision is made and the zipper is closed. Above the slider, the groups are still open.',
   aspect: 1.6,
-  ground: (t) => (t.dark ? t.ground : '#EEF2F4'),
+  ground: (t) => groundOf(t, '#EEF2F4'),
   channels: [
     {
       key: 'ours',

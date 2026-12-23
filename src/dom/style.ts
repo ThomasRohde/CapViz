@@ -10,7 +10,7 @@ export const css = `
 .cv-stage [data-cap],.cv-stage [data-set]{cursor:pointer}
 .cv-stage .cv-fade{opacity:var(--cv-fade);transition:none}
 .cv-soft [data-mark]{transition:fill .28s,opacity .22s}
-.cv-dim .cv-figure [data-cap]:not([data-group]):not(.cv-on),.cv-dim.cv-groups .cv-figure [data-cap]:not(.cv-on){opacity:.16}
+.cv-dim .cv-figure [data-cap]:not([data-group]):not(.cv-on),.cv-dim.cv-groups .cv-figure [data-cap]:not(.cv-on){opacity:var(--cv-rest,.16)}
 .cv-zoomed{cursor:grab;touch-action:none}
 .cv-zoomed.cv-drag,.cv-zoomed.cv-drag *{cursor:grabbing!important}
 .cv-rings{pointer-events:none}
