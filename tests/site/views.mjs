@@ -136,7 +136,8 @@ export const checks = {
         .map((c) => c.key)
       const own = textOf(id).columns
       for (const name of own) {
-        if (viewOf(id).channels.every((c) => optional.includes(c.key)) || name === 'Decision') continue
+        if (viewOf(id).channels.every((c) => optional.includes(c.key))) continue
+        if (textOf(id).optional?.includes(name)) continue
         assert.ok(!opens(tableModel(without(rows[0].indexOf(name))), id).ready, `${id} needs ${name}`)
       }
       const before = Object.keys(opens(tableModel(rows), id).encoding).join()

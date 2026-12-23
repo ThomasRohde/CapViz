@@ -31,6 +31,7 @@ const found = new Map()
 /** The name of the sample model for a view, or undefined when no model has its data. */
 export function sampleOf(id) {
   const view = viewOf(id)
+  if (textOf(id).sample) return textOf(id).sample
   if (!found.has(view))
     found.set(
       view,
@@ -249,12 +250,11 @@ ${rows.map((r) => `<tr>${r.map((c, i) => cell(c, head[i])).join('')}</tr>`).join
 
 /** What each column holds, and the names that CapViz also knows. */
 function legend(id) {
-  const { columns: own = [], extra = [] } = textOf(id)
-  const optional = new Set(extra)
+  const { columns: own = [], optional: more = [], extra = [] } = textOf(id)
+  const optional = new Set([...more, ...extra])
   // A channel that is not necessary makes its column optional.
   const view = viewOf(id)
   if (view.channels.every((c) => c.optional)) own.forEach((c) => optional.add(c))
-  if (id === 'zipper') optional.add('Decision')
   return `<dl class="fields">
 ${[...own, ...extra]
   .map((name) => {
