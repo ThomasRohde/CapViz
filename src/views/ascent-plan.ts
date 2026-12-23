@@ -150,7 +150,15 @@ export function plan(nodes: readonly Node[], links: readonly Link[], value: (n: 
         return [x, found]
       }),
     )
-  const after = reach(customers),
-    before = reach(suppliers)
-  return { camps, team, ropes, route, after, before, through }
+  // These take the most time in a large model, and a test of a smallest gap does not need them.
+  let after: Map<Node, Set<Node>> | undefined, before: Map<Node, Set<Node>> | undefined
+  return {
+    ...{ camps, team, ropes, route, through },
+    get after() {
+      return (after ??= reach(customers))
+    },
+    get before() {
+      return (before ??= reach(suppliers))
+    },
+  }
 }

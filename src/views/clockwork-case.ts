@@ -5,6 +5,7 @@ import { circle, g, h, line, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { alive } from './alive.js'
 import type { Disc, Frame } from './clockwork-gears.js'
+import { decimal } from './view.js'
 import type { Context } from './view.js'
 
 /** The metals of the watch. Gold and blue are the same in all themes, and only the plate changes. */
@@ -56,21 +57,23 @@ export function around(
     y0 = frame.cy - frame.ry - 30
   const nx = Math.ceil((2 * frame.rx + 60) / cell),
     ny = Math.ceil((2 * frame.ry + 60) / cell)
-  const field = new Float64Array(nx * ny)
-  for (let j = 0; j < ny; j++)
-    for (let i = 0; i < nx; i++) {
-      const x = x0 + i * cell,
-        y = y0 + j * cell
-      let s = 1e-30
-      for (const d of discs) {
-        const dx = x - d.x,
-          dy = y - d.y
+  const field = new Float64Array(nx * ny).fill(1e-30)
+  for (const d of discs) {
+    // A disc that is far away has no influence.
+    const all = d.r + 110
+    const from = Math.max(0, Math.ceil((d.x - all - x0) / cell)),
+      to = Math.min(nx - 1, Math.floor((d.x + all - x0) / cell))
+    const last = Math.min(ny - 1, Math.floor((d.y + all - y0) / cell))
+    for (let j = Math.max(0, Math.ceil((d.y - all - y0) / cell)); j <= last; j++) {
+      const dy = y0 + j * cell - d.y
+      for (let i = from; i <= to; i++) {
+        const dx = x0 + i * cell - d.x
         const far = dx * dx + dy * dy
-        // A disc that is far away has no influence.
-        if (far < (d.r + 110) ** 2) s += Math.exp((d.r - Math.sqrt(far)) / soft)
+        if (far < all * all) field[j * nx + i] += Math.exp((d.r - Math.sqrt(far)) / soft)
       }
-      field[j * nx + i] = Math.log(s) * soft
     }
+  }
+  for (let k = 0; k < field.length; k++) field[k] = Math.log(field[k]) * soft
   return sizes.map((grow) => {
     const rings = outlines(field, nx, ny, -grow).map((r) =>
       r.map((p): Point => [x0 + p[0] * cell, y0 + p[1] * cell]),
@@ -129,23 +132,34 @@ export const screw = (x: number, y: number, r: number, turn: number, colour: Met
   ]
 }
 
+/** The radius of the round plate with the number, on the balance wheel. A large loop needs more words. */
+export const plateOf = (d: Disc, words: number) => d.r * 0.92 * (words > 1 ? 0.52 : 0.44)
+
 /**
  * The wheel and the spring that give a watch its beat. The number of capabilities that wait stands in
  * the middle, and the wheel stands still until that number is 0.
  */
-export function balance(c: Context, d: Disc, colour: Metal, waiting: number): Mark[] {
+export function balance(c: Context, d: Disc, colour: Metal, waiting: number, note?: string): Mark[] {
   const { x, y } = d
   const r = d.r * 0.92
-  const hub = r * 0.44
+  const hub = plateOf(d, note ? 2 : 1)
   const spring = range(240).map((i): Point => {
     const t = i / 239
-    const a = t * 4.5 * 2 * Math.PI
-    const s = hub + r * (0.03 + 0.28 * t)
+    const a = t * (note ? 3.5 : 4.5) * 2 * Math.PI
+    const s = hub + r * (0.03 + (0.72 - hub / r) * t)
     return [x + s * Math.cos(a), y + s * Math.sin(a)]
   })
   const beat = alive('sway', { time: 1.4, by: 42, origin: '50% 50%' })
   const word = hub > 23
-  const size = Math.min(hub * (word ? 0.95 : 1.15), (1.6 * hub) / c.text.width(String(waiting), 1, 700))
+  const size = Math.min(
+    hub * (note ? 0.8 : word ? 0.95 : 1.15),
+    (1.6 * hub) / c.text.width(decimal(waiting), 1, 700),
+  )
+  const base = y + size * (note ? 0.08 : word ? 0.2 : 0.36)
+  const second = Math.max(9.5, hub * (note ? 0.3 : 0.4))
+  // The last line stands low on the round plate, so it has less width than the others.
+  const last = note ? Math.min(hub * 0.24, (hub * 1.5) / c.text.width(note, 1, 600)) : 0
+  const middle = { 'text-anchor': 'middle', fill: '#102B35' }
   return [
     g(
       waiting ? {} : beat,
@@ -173,17 +187,13 @@ export function balance(c: Context, d: Disc, colour: Metal, waiting: number): Ma
     ),
     circle(x, y, hub + Math.max(1.5, r * 0.03), { fill: waiting ? gold.face : steel.dark }),
     circle(x, y, hub, { fill: colour.light }),
-    c.label(x, y + size * (word ? 0.2 : 0.36), String(waiting), size, {
-      'text-anchor': 'middle',
-      'font-weight': 700,
-      fill: '#102B35',
-    }),
+    c.label(x, base, decimal(waiting), size, { 'font-weight': 700, ...middle }),
     word &&
-      c.label(x, y + size * 0.2 + hub * 0.44, waiting === 1 ? 'waits' : 'wait', Math.max(9.5, hub * 0.4), {
-        'text-anchor': 'middle',
+      c.label(x, base + hub * (note ? 0.3 : 0.44), waiting === 1 ? 'waits' : 'wait', second, {
         'font-weight': 600,
-        fill: '#102B35',
+        ...middle,
       }),
+    last >= 9 && c.label(x, base + hub * 0.3 + last * 1.25, note!, last, { 'font-weight': 600, ...middle }),
   ].filter((m) => m !== false)
 }
 

@@ -7,12 +7,12 @@ import type { Box, Point } from '../scene/geometry.js'
 import type { Fitted } from '../scene/text.js'
 import { nice } from '../model/atlas.js'
 import { alive } from './alive.js'
-import { climb, ropeWay, routeWay, waitText } from './ascent-climb.js'
-import type { Climb, Tent } from './ascent-climb.js'
-import { firs, mountain, shelf, snowOf } from './ascent-mountain.js'
+import { climb, isField, ropeWay, routeWay, waitText } from './ascent-climb.js'
+import type { Climb, Field, Stop, Tent } from './ascent-climb.js'
+import { firs, mountain, shelf, snowField, snowOf } from './ascent-mountain.js'
 import type { Snow } from './ascent-mountain.js'
 import { plan } from './ascent-plan.js'
-import type { Plan } from './ascent-plan.js'
+import type { Plan, Team } from './ascent-plan.js'
 import { halo, panel } from './parts.js'
 import { count, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
@@ -130,9 +130,12 @@ export const ascent = defineView({
     const importance = c.maybe('importance')
     const side = c.width > 900 ? 62 : 50
     const ids = ['maturity', 'target', 'importance'].map((k) => c.maybe(k)?.id)
+    // A large team is one step of the route, so its members on the route are not special.
+    const alone = route.filter((l) => l === chosen || !isField(p.team.get(l)!))
     const q = c.keep([...ids, least, chosen?.id].join('|'), () =>
-      climb(c, p, (l) => importance?.part(l) ?? 0.5, side, new Set(route)),
+      climb(c, p, (l) => importance?.part(l) ?? 0.5, side, new Set(alone)),
     )
+    const fieldOf = (l: Node) => q.fields.find((f) => f.team === p.team.get(l))
     const { peak, marks, left, right } = mountain(c, q, t, side)
     c.add(marks.slice(0, 3))
     // The height is the number of the camp.
@@ -157,16 +160,33 @@ export const ascent = defineView({
         c.label(0, y + 4, 'Camp ' + (k + 1), 13.5, { 'font-weight': 700, ...halo(c.ground, 3) }),
       ),
     )
-    const onRoute = new Set(route)
-    const steps = route.slice(1).map((to, i) => [q.tents.get(route[i])!, q.tents.get(to)!] as const)
+    const onRoute = new Set(alone)
+    const stops: Stop[] = []
+    for (const l of route) {
+      const field = fieldOf(l)
+      if (!field) stops.push({ tent: q.tents.get(l)! })
+      else if (stops.at(-1)?.field !== field) stops.push({ field })
+    }
+    const steps = stops.slice(1).map((to, i) => [stops[i], to] as const)
     const isRoute = (a: Node, b: Node) => onRoute.has(a) && route.indexOf(b) === route.indexOf(a) + 1
     const isNear = (l: Node) => !near || near.has(l)
+    const ropeOf = (from: Node, to: Node) => {
+      const [low, high] = [fieldOf(from), fieldOf(to)]
+      const a = q.tents.get(from)!,
+        b = q.tents.get(to)!
+      // One rope is enough between a tent and a field.
+      if (low || high) return toField(low ?? a, high ?? b)
+      return isRoute(from, to) ? '' : draw(ropeWay(a, b), false)
+    }
     const ropes = (own: boolean) =>
       path(
-        p.ropes
-          .filter((r) => !isRoute(r.from, r.to) && (isNear(r.from) && isNear(r.to)) === own)
-          .map((r) => draw(ropeWay(q.tents.get(r.from)!, q.tents.get(r.to)!), false))
-          .join(''),
+        [
+          ...new Set(
+            p.ropes
+              .filter((r) => (isNear(r.from) && isNear(r.to)) === own)
+              .map((r) => ropeOf(r.from, r.to)),
+          ),
+        ].join(''),
         {
           fill: 'none',
           stroke: t.rope,
@@ -176,10 +196,14 @@ export const ascent = defineView({
         },
       )
     c.add(near && ropes(false), ropes(true))
-    c.add(q.ledges.filter((l) => l.row > 0).flatMap((l) => shelf(l, q.deep[l.row], t)))
+    const inField = (row: number) => q.fields.some((f) => f.low <= row && row <= f.high)
+    c.add(q.ledges.filter((l) => l.row > 0 && !inField(l.row)).flatMap((l) => shelf(l, q.deep[l.row], t)))
+    c.add(q.fields.map((f) => snowField(f, q, t, c.theme.alert)))
     c.add(loops(c, p, q))
     // The route goes on from the last tent to the flag on the peak.
-    const last = q.tents.get(route[route.length - 1])
+    const end = stops[stops.length - 1]
+    const last =
+      end?.tent ?? (end && { x: end.field!.way!, y: end.field!.top, height: 0, camp: end.field!.team.camp })
     const way = steps.map(([a, b]) => rounded(routeWay(q, a, b), 9))
     // Only a chain that ends in the highest camp reaches the peak.
     if (last && steps.length && last.camp === p.camps.length)
@@ -248,6 +272,7 @@ export const ascent = defineView({
         ),
       ),
     )
+    c.add(q.fields.map((f) => sign(c, f)))
     if (!p.camps.length)
       c.add(
         c.label(c.width / 2, q.base + 26, 'No capability has a gap to its target', 15, {
@@ -256,7 +281,8 @@ export const ascent = defineView({
         }),
       )
     else c.add(story(c, p, least, heights[heights.length - 1].y - 14, other))
-    c.add(first(c, p, chosen, right))
+    const largest = [...q.fields].sort((a, b) => b.team.members.length - a.team.members.length)[0]
+    c.add(first(c, p, chosen, right, largest))
     c.domainLegend()
     if (importance)
       c.legends.push({
@@ -301,7 +327,7 @@ export const ascent = defineView({
 function loops(c: Context, p: Plan, q: Climb): Mark[] {
   return p.camps
     .flat()
-    .filter((t) => t.members.length > 1)
+    .filter((t) => t.members.length > 1 && !isField(t))
     .flatMap((team) => {
       const tents = team.members.map((m) => q.tents.get(m)!).sort((a, b) => a.row - b.row || a.x - b.x)
       const tie = tents.slice(1).map((b, i) => {
@@ -326,6 +352,37 @@ function loops(c: Context, p: Plan, q: Climb): Mark[] {
         }),
       ]
     })
+}
+
+/** A rope between a tent and the snow of a large team, or between two large teams. */
+function toField(a: Tent | Field, b: Tent | Field) {
+  const inside = (f: Field, x: number, row: number) =>
+    Math.max(f.ends[row][0] + 14, Math.min(f.ends[row][1] - 14, x))
+  const from: Point =
+    'team' in a
+      ? [inside(a, 'team' in b ? b.ends[0][0] : b.x, a.ends.length - 1), a.top]
+      : [a.x, a.y - a.height * 0.9]
+  const to: Point = 'team' in b ? [inside(b, from[0], 0), b.bottom] : [b.x, b.y + 6]
+  return draw([from, to], false)
+}
+
+/** What a large team is, on the rope round it. */
+function sign(c: Context, f: Field): Mark {
+  const size = c.width > 900 ? 13.5 : 11
+  const text = f.team.members.length + ' climb together'
+  const w = c.text.width(text, size, 700) + 18,
+    h = size + 9
+  const x = f.ends[f.ends.length - 1][0] + 16,
+    y = f.top
+  return g(
+    {},
+    rect(x, y - h / 2, w, h, { rx: h / 2, fill: c.theme.alert, stroke: c.ground, 'stroke-width': 2 }),
+    c.label(x + w / 2, y + size * 0.36, text, size, {
+      'text-anchor': 'middle',
+      'font-weight': 700,
+      fill: c.on(c.theme.alert),
+    }),
+  )
 }
 
 /** The size of a gap. The difference between two values in per cent is a number of points. */
@@ -380,38 +437,62 @@ function story(c: Context, p: Plan, least: number, room: number, chosen?: Node):
   ]
 }
 
-/** The answer as a list: the capabilities in the first camp for which most others wait. */
+/** How many of the others in a team need a capability directly, the most first. */
+function neededIn(c: Context, team: Team) {
+  const inside = new Set(team.members)
+  const count = new Map(team.members.map((l) => [l, 0]))
+  for (const l of c.links)
+    if (l.from !== l.to && inside.has(l.from) && inside.has(l.to)) count.set(l.from, count.get(l.from)! + 1)
+  return [...count].map(([node, value]) => ({ node, value })).sort((a, b) => b.value - a.value)
+}
+
+/**
+ * The answer as a list: the capabilities in the first camp for which most others wait. When a large team
+ * is on the mountain, a second list has the members that most others in the team need.
+ */
 function first(
   c: Context,
   p: Plan,
   chosen: Node | undefined,
   right: (y: number) => number,
-): Mark | undefined {
+  field: Field | undefined,
+): Mark[] {
   const width = 212,
     x = c.width - width,
     pitch = 23,
     y = 14
   const wait = (node: Node) => p.after.get(node)!.size
   const camp = p.camps[0]?.flatMap((t) => t.members) ?? []
-  const rows = camp
+  const free = (y: number) => right(y) <= x - 24
+  const all = camp
     .filter((node) => wait(node) > 0 && (!chosen || p.before.get(chosen)!.has(node)))
     .sort((a, b) => wait(b) - wait(a) || a.index - b.index)
-    .slice(0, 9)
-  while (rows.length && right(y + 26 + rows.length * pitch + 30) > x - 24) rows.pop()
-  if (rows.length < Math.min(3, camp.length)) if (!chosen || !rows.length) return undefined
-  return panel(
-    c,
-    x,
-    y,
-    width,
-    'Start with these',
-    rows.map((node) => ({
-      node,
-      name: node.short,
-      value: waitText(p, node),
-    })),
-    pitch,
-  )
+  const rows = all.slice(0, field ? 5 : 9)
+  while (rows.length && !free(y + 26 + rows.length * pitch + 30)) rows.pop()
+  if (rows.length < Math.min(3, all.length, camp.length)) if (!chosen || !rows.length) return []
+  const start = rows.map((node) => ({ node, name: node.short, value: waitText(p, node) }))
+  const out = rows.length ? [panel(c, x, y, width, 'Start with these', start, pitch)] : []
+  if (!field || chosen) return out
+  const top = rows.length ? y + 26 + rows.length * pitch + 22 : y
+  const inside = neededIn(c, field.team).slice(0, 5)
+  while (inside.length && !free(top + 26 + inside.length * pitch + 30)) inside.pop()
+  if (inside.length > 1)
+    out.push(
+      panel(
+        c,
+        x,
+        top,
+        width,
+        'Then these in the team',
+        inside.map(({ node, value }) => ({
+          node,
+          name: node.short,
+          value: value + (value === 1 ? ' needs it' : ' need it'),
+        })),
+        pitch,
+      ),
+    )
+  return out
 }
 
 function report(c: Context, p: Plan, least: number) {
@@ -440,10 +521,9 @@ function report(c: Context, p: Plan, least: number) {
     )
     const key = first.reduce((x, y) => (p.after.get(y)!.size > p.after.get(x)!.size ? y : x))
     c.find(
-      count(first.length, 'capability') +
-        ' can start now. ' +
-        key.short +
-        ' matters most: ' +
+      (first.length === 1
+        ? 'Only ' + key.short + ' can start now: '
+        : count(first.length, 'capability') + ' can start now. ' + key.short + ' matters most: ') +
         others(p.after.get(key)!.size) +
         (p.after.get(key)!.size === 1 ? ' waits' : ' wait') +
         ' for it.',
@@ -477,7 +557,7 @@ function report(c: Context, p: Plan, least: number) {
     .flat()
     .filter((t) => t.members.length > 1)
     .sort((a, b) => b.members.length - a.members.length)[0]
-  if (loop)
+  if (loop) {
     c.find(
       loop.members.length +
         ' capabilities need each other, so they must climb together: ' +
@@ -485,6 +565,10 @@ function report(c: Context, p: Plan, least: number) {
         '.',
       loop.members,
     )
+    const [{ node, value }] = neededIn(c, loop)
+    if (isField(loop) && value > 2)
+      c.find('In this team, ' + value + ' others need ' + node.short + ' directly.', [node])
+  }
   c.description =
     'A mountain with ' +
     count(steps, 'camp') +
