@@ -87,6 +87,14 @@ CapViz is not on npm yet. This command gets version 1.0.0 from GitHub and builds
 npm install github:ThomasRohde/CapViz#v1.0.0
 ```
 
+Do you use pnpm, yarn or bun? Then the address on GitHub does not work well. Use the finished package:
+
+```sh
+pnpm add https://thomasrohde.github.io/CapViz/packages/capviz-1.0.0.tgz
+```
+
+It needs no Git and no build. [Install](library.md#install) tells more.
+
 The package has no dependencies. It contains TypeScript types, and a sample bank that you can use while you build:
 
 ```js live wide
