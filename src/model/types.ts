@@ -1,6 +1,7 @@
 /** Any extra key on a capability is an attribute. CapViz never drops or renames it. */
 export interface CapabilityInput {
-  id: string
+  /** A stable identity. Without it, CapViz uses the position, such as `2.1.3`. */
+  id?: string
   name: string
   /** A shorter name for views with little space. */
   short?: string
@@ -12,19 +13,22 @@ export interface CapabilityInput {
 export type MeasureType = 'number' | 'category' | 'date' | 'series' | 'text'
 export type Aggregate = 'mean' | 'sum' | 'max' | 'min'
 
+/** A known word, or any text from a JSON file. CapViz reports a word that it does not know. */
+type Word<T extends string> = T | (string & {})
+
 /** Optional facts about an attribute. CapViz infers everything that is absent. */
 export interface MeasureInput {
   label?: string
   description?: string
-  type?: MeasureType
+  type?: Word<MeasureType>
   /** What the attribute means to a view, for example `maturity` or `cost`. See `roles`. */
   role?: string
   /** Written after the value, for example `million euro`. */
   unit?: string
   /** The scale of the measure. A maturity scale is often `[1, 5]`. */
-  domain?: readonly [number, number]
+  domain?: readonly number[]
   /** How a group gets its value from its capabilities. */
-  aggregate?: Aggregate
+  aggregate?: Word<Aggregate>
   /** The limit in a series. A value above it is an overload. */
   limit?: number
   /** Names along a series, for example the months. */
@@ -52,7 +56,7 @@ export interface StepInput {
 
 /** A product, a journey, a system, a programme, an organisation unit, or a thing of your own. */
 export interface ItemInput {
-  id: string
+  id?: string
   name: string
   capabilities?: readonly (string | StepInput)[]
   start?: number | string
@@ -61,7 +65,7 @@ export interface ItemInput {
   state?: string
   color?: string
   stages?: readonly { name: string; start: number; end: number }[]
-  mood?: readonly (readonly [number, number])[]
+  mood?: readonly (readonly number[])[]
   [attribute: string]: unknown
 }
 
@@ -124,7 +128,7 @@ export interface Node {
   data: Readonly<Record<string, unknown>>
 }
 
-export interface Measure extends Omit<MeasureInput, 'categories' | 'domain'> {
+export interface Measure extends Omit<MeasureInput, 'categories' | 'domain' | 'type' | 'aggregate'> {
   id: string
   label: string
   type: MeasureType

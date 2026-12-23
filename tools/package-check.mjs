@@ -16,9 +16,17 @@ function node(cwd, ...args) {
 const [pkg] = JSON.parse(
   node(root, npm, 'pack', '--offline', '--ignore-scripts', '--json', '--pack-destination', output),
 )
-const allowed = pkg.files.every((f) => !f.path.startsWith('research/') && !f.path.startsWith('dist/web/'))
+const allowed = pkg.files.every((f) => !/^(research|app|site|dist\/(web|atlas))\//.test(f.path))
 assert.ok(allowed)
-for (const path of ['LICENSE', 'data/LICENSE-lab.txt', 'README.md']) {
+for (const path of [
+  'LICENSE',
+  'data/LICENSE-lab.txt',
+  'README.md',
+  'fonts/LICENSE',
+  'fonts/fonts.css',
+  'schema/model-v1.json',
+  'models/retail-bank.json',
+]) {
   assert.ok(
     pkg.files.some((f) => f.path === path),
     'Missing package file ' + path,
@@ -41,7 +49,7 @@ node(
   resolve('.tmp/npm-cache'),
   archive,
 )
-const consumer = `import {layout, frames, type Model, type Options, type Layout} from 'capviz'
+const consumer = `import {layout, frames, type Model, type Options, type Layout} from 'capviz/engine'
 import {renderSvg} from 'capviz/render'
 import {evaluate} from 'capviz/evaluation'
 import {edit} from 'capviz/experiments'
@@ -55,21 +63,45 @@ const next:Layout=layout(after,{...options,previous:first})
 if(evaluate(after,next,first).violations.length||!renderSvg(next).includes('Second'))throw Error('Bad output')
 `
 writeFileSync(join(folder, 'main.ts'), consumer)
-node(
-  folder,
-  resolve('node_modules/typescript/bin/tsc'),
-  '--strict',
-  '--target',
-  'ES2022',
-  '--lib',
-  'ES2022',
-  '--module',
-  'NodeNext',
-  '--moduleResolution',
-  'NodeNext',
-  'main.ts',
-)
+// The main entry has the engine, all views, and the types of the browser part.
+const atlas = `import {createAtlas, defineCapView, draw, layout, mount, overview, toSvg, views} from 'capviz'
+import type {CapabilityInput, Layout, ModelInput, Mounted, View} from 'capviz'
+import bank from 'capviz/models/retail-bank.json' with {type: 'json'}
+import schema from 'capviz/schema.json' with {type: 'json'}
+interface Mine extends CapabilityInput {owner: string}
+const roots: Mine[] = [{name: 'Sales', owner: 'Kim', cost: 4}, {name: 'IT', owner: 'Bo', cost: 2}]
+const model: ModelInput = {roots}
+const ready = overview(model).filter((s) => s.ready)
+if (!ready.some((s) => s.view === 'territory')) throw Error('No territory')
+const first: View = views[0]
+if (!toSvg(draw(model, first, {frame: 'poster'})).includes('Sales')) throw Error('Bad output')
+if (overview(createAtlas(bank)).some((s) => !s.ready)) throw Error('A view is not ready')
+const old: Layout = layout({roots: [{id: 'a', name: 'A'}]})
+if (!old.nodes.length || !schema.$id) throw Error('Bad output')
+export const show = (el: HTMLElement): Mounted => mount(el, {model, view: 'iris'})
+export const register = () => defineCapView()
+`
+writeFileSync(join(folder, 'atlas.ts'), atlas)
+const compile = (file, ...lib) =>
+  node(
+    folder,
+    resolve('node_modules/typescript/bin/tsc'),
+    '--strict',
+    '--target',
+    'ES2022',
+    '--lib',
+    ['ES2022', ...lib].join(),
+    '--module',
+    'NodeNext',
+    '--moduleResolution',
+    'NodeNext',
+    '--resolveJsonModule',
+    file,
+  )
+compile('main.ts')
+compile('atlas.ts', 'DOM', 'DOM.Iterable')
 node(folder, 'main.js')
+node(folder, 'atlas.js')
 node(folder, 'node_modules/capviz/examples/integrate.mjs')
 node(folder, 'node_modules/capviz/examples/auto.mjs')
 const sample = (name) => readFileSync(join(folder, '.tmp/example', name), 'utf8')

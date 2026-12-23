@@ -1,5 +1,13 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "lib": ["ES2022"], "types": [], "noEmit": true },
-  "include": ["src/index.ts", "src/evaluation/**/*.ts", "src/experiments/**/*.ts", "src/research/**/*.ts"]
+  "include": [
+    "src/index.ts",
+    "src/model/**/*.ts",
+    "src/scene/**/*.ts",
+    "src/views/**/*.ts",
+    "src/evaluation/**/*.ts",
+    "src/experiments/**/*.ts",
+    "src/research/**/*.ts"
+  ]
 }

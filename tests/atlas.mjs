@@ -1,0 +1,245 @@
+import { browser } from '../tools/browser.mjs'
+import assert from 'node:assert/strict'
+import { execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+
+// The demo app and the browser part of the library, in a real browser.
+const server = spawn(process.execPath, ['tools/serve.mjs'], {
+  windowsHide: true,
+  env: { ...process.env, PORT: '0' },
+  stdio: ['ignore', 'pipe', 'inherit'],
+})
+const folder = '.tmp/atlas/'
+rmSync(folder, { recursive: true, force: true })
+mkdirSync(folder, { recursive: true })
+let b
+try {
+  const base = String((await once(server.stdout, 'data'))[0])
+    .trim()
+    .split(' ')[1]
+  b = await browser()
+  const errors = []
+  const open = async (options) => {
+    const page = await b.newPage({
+      viewport: { width: 1440, height: 900 },
+      acceptDownloads: true,
+      ...options,
+    })
+    page.setDefaultTimeout(10000)
+    page.on('pageerror', (e) => errors.push(String(e)))
+    page.on('response', (r) => r.status() >= 400 && errors.push(r.status() + ' ' + r.url()))
+    page.on('request', (r) => {
+      if (r.url().startsWith('http') && !r.url().startsWith(base)) errors.push('Outside request ' + r.url())
+    })
+    return page
+  }
+  const page = await open()
+  const at = (key) => new URL(page.url()).searchParams.get(key)
+  const text = (q) => page.locator(q).first().textContent()
+  const view = async (id) => {
+    await page.waitForFunction((id) => window.atlasApp?.view().view.id === id, id)
+    await page.waitForSelector('#stage-a svg')
+  }
+
+  // The first page.
+  await page.goto(base)
+  await view('map')
+  assert.match(page.url(), /\/atlas\/$|\/atlas\/\?/)
+  assert.equal(await page.locator('#rail [data-open]').count(), 22)
+  assert.equal(await text('#question'), 'Where does each capability live?')
+
+  // Each view opens from the rail, has a finding, and gives an address that shows the same thing.
+  for (const id of await page
+    .locator('#rail [data-open]')
+    .evaluateAll((all) => all.map((e) => e.dataset.open))) {
+    await page.click('#rail [data-open="' + id + '"]')
+    await view(id)
+    assert.equal(at('view') ?? 'map', id)
+    assert.ok(await page.locator('.finding').count(), id)
+    assert.ok(await page.locator('#stage-a [data-cap]').count(), id)
+  }
+  await page.goBack()
+  await view('redline')
+  await page.goForward()
+  await view('zipper')
+
+  // An address with a parameter and a selection.
+  await page.goto(
+    base + 'atlas/?view=shockwave&source=payment-processing&hours=4&select=liquidity&theme=dark',
+  )
+  await view('shockwave')
+  assert.equal(await page.evaluate(() => window.atlasApp.view().scene.values.hours), 4)
+  assert.match(await text('#notes h2.name'), /Liquidity/)
+  assert.equal(await page.getAttribute('#theme', 'aria-pressed'), 'true')
+
+  // Find, with the keyboard only.
+  await page.goto(base + 'atlas/?theme=light')
+  await view('map')
+  await page.keyboard.press('/')
+  await page.keyboard.type('sanctions')
+  await page.keyboard.press('Enter')
+  assert.match(await text('#notes h2.name'), /Sanctions/)
+  assert.equal(at('select'), 'sanctions')
+
+  // Two views share the selection.
+  await page.click('#compare')
+  await page.waitForSelector('#stage-b svg')
+  await page.click('#stage-b [data-cap="pricing"]')
+  assert.equal(at('select'), 'pricing')
+  await page.click('#compare')
+  assert.equal(at('with'), null)
+
+  // A change in the table changes the picture.
+  await page.click('#rail [data-open="territory"]')
+  await view('territory')
+  const width = () => page.evaluate(() => window.atlasApp.view().scene.places.get('pricing').width)
+  const before = await width()
+  await page.click('#table-open')
+  const cell = page.locator('#table tr[data-id="pricing"] input[aria-label*="spend" i]').first()
+  await cell.fill('60')
+  await cell.press('Tab')
+  await page.waitForFunction(
+    (w) => window.atlasApp.view().scene.places.get('pricing').width > w * 1.5,
+    before,
+  )
+  await page.click('#table-open')
+
+  // Files.
+  const download = async (kind) => {
+    await page.click('#share-open')
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('[data-file="' + kind + '"]'),
+    ])
+    const path = folder + file.suggestedFilename()
+    await file.saveAs(path)
+    return readFileSync(path)
+  }
+  const svg = String(await download('svg'))
+  assert.match(svg, /^<svg[^>]+role="img"/)
+  assert.match(svg, /@font-face/)
+  assert.doesNotMatch(svg, /https?:\/\/(?!www\.w3\.org)/)
+  assert.match(String(await download('poster-svg')), /Where does the money go\?/)
+  const png = await download('png')
+  assert.equal(png.toString('latin1', 1, 4), 'PNG')
+  assert.ok(png.readUInt32BE(16) > 1000)
+  assert.equal(JSON.parse(await download('model')).roots.length, 8)
+
+  // The code that the app shows is real: run it.
+  await page.goto(base + 'atlas/?view=fog&months=6&theme=dark')
+  await view('fog')
+  await page.click('#code-open')
+  await page.click('#code >> text=In Node')
+  const code = await text('#code pre')
+  writeFileSync(
+    folder + 'view.mjs',
+    code
+      .replace("'capviz'", "'../../dist/capviz.js'")
+      .replace(/'[^']*\.json'/, "'../../models/retail-bank.json'"),
+  )
+  const said = execFileSync(process.execPath, ['view.mjs'], { cwd: folder, encoding: 'utf8' })
+  assert.ok(said.length > 40)
+  assert.match(readFileSync(folder + 'fog.svg', 'utf8'), /#[0-9A-F]{6}/i)
+
+  // A sheet of the user.
+  await page.goto(base + 'atlas/?theme=light')
+  await view('map')
+  await page.click('#own-open')
+  await page.fill('#own textarea', 'nothing')
+  await page.click('text=Load an example sheet')
+  await page.waitForSelector('#own >> text=of 22 views can show this')
+  assert.match(await text('#own'), /17/)
+  await page.click('text=Show my map')
+  await page.waitForFunction(() => window.atlasApp.view().atlas.leaves.length === 19)
+  await page.reload()
+  await page.waitForFunction(() => window.atlasApp?.view().atlas?.leaves.length === 19)
+
+  // A model with names only tells what the other views need.
+  await page.goto(base + 'atlas/?model=small-city&view=territory')
+  await page.waitForSelector('#rail [data-open]')
+  assert.match(await text('body'), /Add an amount/)
+
+  // A view alone, for another page.
+  await page.goto(base + 'atlas/?view=iris&embed=1')
+  await page.waitForSelector('#stage-a svg')
+  assert.equal(await page.locator('.rail').isVisible(), false)
+
+  // A phone.
+  const phone = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  for (const id of ['map', 'territory', 'score']) {
+    await phone.goto(base + 'atlas/?view=' + id)
+    await phone.waitForSelector('#stage-a svg')
+    assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id)
+  }
+
+  // The library in a page of its own.
+  const own = await open()
+  await own.route('**/blank.html', (r) =>
+    r.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><title>Test</title><div id="map" style="width:900px"></div><cap-view id="el" src="models/city-hospital.json" view="fog" param-months="3" controls></cap-view>',
+    }),
+  )
+  await own.goto(base + 'blank.html')
+  const result = await own.evaluate(async (lib) => {
+    const { mount, defineCapView } = await import(lib)
+    const model = await (await fetch('models/retail-bank.json')).json()
+    const seen = []
+    const map = mount('#map', { model, view: 'map', motion: 0, onSelect: (id) => seen.push(id) })
+    const host = document.querySelector('#map')
+    const at = (id) => host.querySelector('[data-cap="' + id + '"]').getBoundingClientRect().x
+    const first = at('pricing')
+    map.update({ view: 'iris' })
+    const second = at('pricing')
+    map.select('pricing')
+    // A view that needs more data gives a message, and the next model repairs it.
+    map.update({ model: [{ name: 'Sales' }], view: 'territory' })
+    const empty = host.textContent
+    map.update({ model })
+    const again = !!host.querySelector('svg')
+    // Data from a stranger is text, never markup.
+    map.update({ model: [{ id: 'x', name: '<img src=x onerror=alert(1)>' }], view: 'map' })
+    const images = host.querySelectorAll('img').length
+    map.destroy()
+    defineCapView()
+    const el = document.querySelector('#el')
+    for (let i = 0; i < 100 && !el.querySelector('svg'); i++) await new Promise((r) => setTimeout(r, 20))
+    let event = null
+    el.addEventListener('capselect', (e) => (event = e.detail))
+    el.querySelector('[data-cap]').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    return {
+      moved: first !== second,
+      seen,
+      empty,
+      again,
+      images,
+      left: host.childNodes.length,
+      months: el.handle.scene.values.months,
+      event,
+    }
+  }, '/lib/capviz.js')
+  assert.ok(result.moved && result.again)
+  assert.match(result.empty, /amount/)
+  assert.equal(result.images, 0)
+  assert.equal(result.left, 0)
+  assert.equal(result.months, 3)
+  assert.ok(result.event)
+
+  // The keyboard can reach a capability and select it.
+  await own.evaluate(async (lib) => {
+    const { mount } = await import(lib)
+    const model = await (await fetch('models/small-city.json')).json()
+    mount('#map', { model, view: 'map', motion: 0, onSelect: (id) => (window.chosen = id) })
+  }, '/lib/capviz.js')
+  await own.locator('#map [role="application"]').focus()
+  await own.keyboard.press('ArrowRight')
+  await own.keyboard.press('Enter')
+  assert.ok(await own.evaluate(() => window.chosen))
+
+  assert.deepEqual(errors, [])
+  console.log('Verified the Atlas app and the browser library')
+} finally {
+  await b?.close()
+  server.kill()
+}

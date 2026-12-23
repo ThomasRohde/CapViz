@@ -120,7 +120,37 @@ function scaleOf(values: number[], role: string | undefined): [number, number] {
 
 const additive = new Set(['cost', 'people'])
 
-function readMeasures(all: Raw[], declared: Readonly<Record<string, MeasureInput>>, leaves: Raw[]) {
+const types: readonly string[] = ['number', 'category', 'date', 'series', 'text']
+
+/** Remove a declaration that CapViz cannot use, and tell which one it is. */
+function checked(id: string, d: MeasureInput, issues: Issue[]) {
+  const { type, aggregate, domain, ...rest } = d
+  const drop = (key: string, value: unknown) => {
+    issues.push({
+      code: 'invalid-measure',
+      severity: 'warning',
+      id,
+      message: 'The measure ' + id + ' has an unknown ' + key + ': ' + JSON.stringify(value),
+    })
+  }
+  const scale = domain?.length === 2 && domain.every(Number.isFinite) && domain[0] < domain[1]
+  if (type !== undefined && !types.includes(type)) drop('type', type)
+  if (aggregate !== undefined && !Object.hasOwn(combine, aggregate)) drop('aggregate', aggregate)
+  if (domain && !scale) drop('domain', domain)
+  return {
+    ...rest,
+    type: types.includes(type ?? '') ? (type as MeasureType) : undefined,
+    aggregate: Object.hasOwn(combine, aggregate ?? '') ? (aggregate as Aggregate) : undefined,
+    domain: scale ? ([domain[0], domain[1]] as const) : undefined,
+  }
+}
+
+function readMeasures(
+  all: Raw[],
+  declared: Readonly<Record<string, MeasureInput>>,
+  leaves: Raw[],
+  issues: Issue[],
+) {
   const values = new Map<string, unknown[]>()
   for (const key of Object.keys(declared)) values.set(key, [])
   for (const { input } of all)
@@ -131,7 +161,7 @@ function readMeasures(all: Raw[], declared: Readonly<Record<string, MeasureInput
     }
   const result = new Map<string, Measure>()
   for (const [id, list] of values) {
-    const d = declared[id] ?? {}
+    const d = checked(id, declared[id] ?? {}, issues)
     const type = d.type ?? (list.length ? typeOf(list) : 'number')
     const role = d.role ?? (type === 'text' ? undefined : guessRole(id, d.label))
     const numbers = (type === 'series' ? (list as number[][]).flat() : list).filter(
@@ -226,7 +256,7 @@ export class Atlas {
     this.source = model.source ?? model.name ?? ''
     this.build(top, options.level ?? Infinity)
     const visible = this.leaves.map((l) => byId.get(l.id)!)
-    this.measures = readMeasures([...byId.values()], model.measures ?? {}, visible)
+    this.measures = readMeasures([...byId.values()], model.measures ?? {}, visible, this.issues)
     this.connect(model)
   }
 
