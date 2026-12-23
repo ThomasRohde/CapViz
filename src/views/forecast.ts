@@ -38,6 +38,7 @@ export const forecast = defineView({
   title: 'Forecast',
   question: 'Where does trouble come in the next months?',
   family: 'change',
+  limit: 450,
   guide:
     'Each place is a group or a capability. Its pressure falls with a high load, with many programmes, and with a low maturity. A thick line goes round each storm. Blue triangles point at a place that gets much worse next.',
   aspect: 1.55,

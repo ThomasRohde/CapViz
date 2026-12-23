@@ -63,6 +63,7 @@ export const division = defineView({
   title: 'Cell division',
   question: 'What must we cut or copy if one part leaves?',
   family: 'connection',
+  limit: 130,
   most: 700,
   guide:
     'One part leaves in its own cell. Both cells need the capabilities in the middle. A full shape is the original, an empty shape is the copy. A thread with a bead is a link to cut. Many links make one cable, with their number.',

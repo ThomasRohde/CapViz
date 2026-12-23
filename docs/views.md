@@ -205,7 +205,7 @@ Id: `territory`
 
 | Channel | Shows | Data | Necessary |
 |---|---|---|---|
-| `size` | Land area | a value for each capability with the role `cost`, `people`, `importance` | yes |
+| `size` | Land area | a value for each capability with the role `cost`, `people` | yes |
 
 ### Relief
 
@@ -217,8 +217,8 @@ Id: `relief`
 
 | Channel | Shows | Data | Necessary |
 |---|---|---|---|
-| `height` | Height | a value for each capability with the role `cost`, `people`, `importance` | yes |
-| `color` | Roof colour | a value for each capability with the role `maturity`, `risk`, `importance` | yes |
+| `height` | Height | a value for each capability with the role `cost`, `people` | yes |
+| `color` | Roof colour | a value for each capability with the role `maturity`, `risk` | yes |
 
 ### Mobile
 
@@ -243,7 +243,7 @@ Id: `sealevel`
 
 | Channel | Shows | Data | Necessary |
 |---|---|---|---|
-| `value` | Height | a value for each capability with the role `advantage`, `maturity`, `importance` | yes |
+| `value` | Height | a value for each capability with the role `advantage`, `maturity` | yes |
 
 - Parameter `level`: Level of the market, from 0 to 100 points.
 
@@ -311,7 +311,7 @@ Id: `autumn`
 
 ### Balance
 
-**How few capabilities take half of the money?** Each weight is a capability, and its area is its money. The left pan has the largest ones, and the right pan has all the others. The lower pan has more money. See how few weights balance all the others.
+**How few capabilities take half of the money?** Each weight is a capability, and its area is its money. Small ones can share a weight with the name of their domain. The left pan has the largest ones, and the right pan has all the others. The lower pan has more money.
 
 ![Balance](images/balance.webp)
 
@@ -436,7 +436,7 @@ Id: `iceberg`
 
 ### Clockwork
 
-**Where do we wait for ourselves?** Gold gears form a loop: each waits for the one before it, so none can start. Cut the link at the hand, and see what can start. The spring wheel counts all that wait. Large gears have many links.
+**Where do we wait for ourselves?** Gold gears form a loop: each waits for the one before it, so none can start. Cut the link at the hand. The spring counts all that wait. Large gears have many links. A very large loop shows only short rings.
 
 ![Clockwork](images/clockwork.webp)
 
@@ -450,7 +450,7 @@ Id: `clockwork`
 
 ### Cell division
 
-**What must we cut or copy if one part leaves?** One part leaves in its own cell. Both cells need the capabilities in the middle. A full shape is the original, an empty shape is the copy. A thread with a bead is a link to cut.
+**What must we cut or copy if one part leaves?** One part leaves in its own cell. Both cells need the capabilities in the middle. A full shape is the original, an empty shape is the copy. A thread with a bead is a link to cut. Many links make one cable, with their number.
 
 ![Cell division](images/division.webp)
 
@@ -566,7 +566,7 @@ Id: `eyes`
 
 ### Forecast
 
-**Where does trouble come in the next months?** Each place is a group. Its pressure falls with a high load, with many programmes, and with a low maturity. A thick line goes round each storm. Blue triangles point at a group that gets much worse next.
+**Where does trouble come in the next months?** Each place is a group or a capability. Its pressure falls with a high load, with many programmes, and with a low maturity. A thick line goes round each storm. Blue triangles point at a place that gets much worse next.
 
 ![Forecast](images/forecast.webp)
 

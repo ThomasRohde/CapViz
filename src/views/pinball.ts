@@ -248,6 +248,7 @@ export const pinball = defineView({
   title: 'Pinball',
   question: 'How many times does the work change hands?',
   family: 'connection',
+  limit: 450,
   guide:
     'The ball is the work of one journey. Each bumper is a domain or a unit, and its numbered lamps are the steps. Each line is a change of hands. In a long journey, a thick line is many changes.',
   aspect: 1.6,

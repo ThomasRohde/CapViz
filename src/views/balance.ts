@@ -145,7 +145,8 @@ export const balance = defineView({
   },
   draw(c) {
     const m = c.measure('size')
-    const list = weightsOf(c, m)
+    // The piles stay between two drawings, and they point to these weights.
+    const list = c.keep('weights ' + m.id, () => weightsOf(c, m))
     const t = tones(c)
     const r = rigOf(c)
     const all = totalOf(list) || 1

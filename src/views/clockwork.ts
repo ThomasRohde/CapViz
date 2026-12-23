@@ -188,6 +188,7 @@ export const clockwork = defineView({
   title: 'Clockwork',
   question: 'Where do we wait for ourselves?',
   family: 'connection',
+  limit: 130,
   most: 700,
   guide:
     'Gold gears form a loop: each waits for the one before it, so none can start. Cut the link at the hand. The spring counts all that wait. Large gears have many links. A very large loop shows only short rings.',

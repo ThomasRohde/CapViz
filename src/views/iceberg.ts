@@ -147,6 +147,7 @@ export const iceberg = defineView({
   title: 'Iceberg',
   question: 'How much work is below what the customer sees?',
   family: 'connection',
+  limit: 130,
   most: 700,
   guide:
     'Each piece of ice is a capability. The customer sees only those above the water. Deeper ice is more links away. The loose block has no path to the customer. Select a piece at the top to see its support.',

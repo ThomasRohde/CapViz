@@ -210,6 +210,7 @@ export const constellations = defineView({
   title: 'Constellations',
   question: 'Which capabilities belong together, whatever the organisation chart says?',
   family: 'overview',
+  limit: 130,
   most: 700,
   guide:
     'Each star is a capability, coloured by domain. Lines join capabilities that need each other or share journeys, products, programmes or systems. The star in a ring has the strongest ties and names its constellation. The bar shows the domains.',
