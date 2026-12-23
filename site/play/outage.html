@@ -61,7 +61,7 @@
   .room:hover { filter: brightness(1.08); }
   /* All failures: the dark part of a room is the damage that its failure does */
   .year .room { color: var(--light); text-shadow: 0 0 3px #0b1e1a, 0 0 3px #0b1e1a; background: linear-gradient(to top, #a8432a var(--harm, 0%), transparent var(--harm, 0%)), linear-gradient(to top, #6d3020 var(--was, 0%), #21463d var(--was, 0%)); }
-  .year .room small { font-weight: 600; font-size: 14px; } .year .room s { font-weight: 500; opacity: .75; }
+  .year .room small { font-weight: 600; font-size: 14px; } .year .room s { font-weight: 400; }
   .year .room.hand { box-shadow: inset 0 0 0 3px var(--team); } .year .room.near { box-shadow: 0 0 0 3px #fff; }
   .pane { position: absolute; border-radius: 1px; background: repeating-linear-gradient(to bottom, #2c4c43 0 1px, var(--quiet) 1px 5px); }
   .pane:nth-child(3n) { background: linear-gradient(to bottom, #2c4c43 62%, #55806f 62%); }
@@ -92,7 +92,7 @@
   .team b { font-weight: 400; }
   #then { flex: 1.3 1 0; min-width: 0; font-size: 14px; line-height: 1.25; align-self: center; color: var(--soft); }
   #more { display: flex; gap: 10px; }
-  #fine { margin: 0; padding: 4px 20px 16px; font-size: 13px; line-height: 1.45; color: var(--soft); max-width: 1240px; }
+  #fine { margin: 0; padding: 4px 20px 16px; font-size: 13px; line-height: 1.45; color: #dfeada; max-width: 1240px; }
 
   /* A building that is higher than the window: the clock and the shops stay at the top, the floors go below them */
   .stack #top { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; align-items: center; padding: 8px 20px; background: var(--slab); }
@@ -158,6 +158,7 @@
   .grid .good { display: flex; align-items: center; gap: 10px; font-size: 14px; } .grid .good label { flex: 1; justify-content: flex-start; min-height: 36px; } .grid .good input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--steel); flex: none; }
   summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
   #trouble { color: var(--alarm-deep); font-weight: 600; margin: 0; flex: 1 1 240px; align-self: center; }
+  #trouble.good { color: var(--steel); }
   dialog footer { position: sticky; bottom: 0; background: var(--paper); border-top: 1px solid var(--line); padding: 12px 30px; display: flex; flex-wrap: wrap; gap: 10px; }
 
   @media (max-width: 1180px) and (min-width: 900px) {
@@ -178,7 +179,7 @@
     #then { flex: 1 0 100%; order: -1; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #bar > .key { flex: 1; padding: 0 10px; min-height: 44px; } .key.main { min-width: 120px; } #bar > .key.main { flex: 2; }
     #report { grid-template-columns: minmax(0, 1fr); padding: 18px 12px; } #report h2 { font-size: 34px; }
-    #crowds { grid-template-columns: 1fr; gap: 4px; } #crowds dd { margin-bottom: 8px; }
+    #crowds { grid-template-columns: minmax(0, 1fr); gap: 4px; } #crowds dd { margin-bottom: 8px; }
     .acts .key { flex: 1 0 auto; }
     .sheet { padding: 18px 14px; } .sheet header { display: block; } #report .sheet header h3 { font-size: 27px; } #report .sheet header p { text-align: left; margin-top: 8px; } .sheet .lead { font-size: 19px; }
     .lanes { gap: 3px 8px; } .sheet .wide { display: none; } .sheet .fill { gap: 10px; }
@@ -197,6 +198,7 @@
     body.day { background: none; } #report { display: block; padding: 0; } #report > :not(#paper), .tools, #game, dialog { display: none !important; }
     .sheet { padding: 0; font-size: 12px; line-height: 1.32; } .sheet h4 { margin: 13px 0 4px; font-size: 15px; } .sheet .lead { font-size: 18px; margin-bottom: 11px; } #report .sheet header h3 { font-size: 26px; } .sheet td { padding-block: 3px; } .sheet .small { font-size: 10.5px; } .sheet tr, .lanes { break-inside: avoid; }
     .dense { font-size: 11px; } .dense td, .dense th { padding-block: 1.5px !important; } .dense h4 { margin-top: 9px !important; } .dense .lanes { gap: 2px 12px; } .dense .fill { margin: 10px 0 8px; } .dense .small { font-size: 9.5px !important; }
+    .packed { line-height: 1.2; } .packed .lead { font-size: 16px; margin-bottom: 8px !important; } .packed td, .packed th { padding-block: .8px !important; } .packed h4 { margin-top: 7px !important; } .packed .fill { margin-top: 2px; } .packed .small { font-size: 9px !important; } .packed .lane { height: 16px; } .packed .lane.goods { height: 11px; }
   }
 </style>
 </head>
@@ -249,6 +251,7 @@ const word = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six'][n] ?? n;
 const big = s => s.charAt(0).toUpperCase() + s.slice(1);
 const allOf = (n, one, many) => n === 1 ? `the ${one}` : n === 2 ? `both ${many}` : `all ${n} ${many}`;
 const more = h => Math.abs(h) < .01 ? 'the same number of hours as' : `${hours(Math.abs(h))} ${h > 0 ? 'more' : 'less'} than`;
+const article = s => /^[aeiou]/i.test(s) && !/^(uni|use|eu|one)/i.test(s) ? `an ${s}` : `a ${s}`;
 const list = a => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return e; };
 const css = (e, text) => { e.style.cssText = text; return e; };
@@ -265,16 +268,25 @@ const MODELS = {
   airline: { file: 'airline.tsv', name: 'Airline', place: 'airline' },
 };
 const normal = () => ({ teams: 3, repair: 6, length: 0, crew: false, hand: {}, street: null, goods: null, limits: {} });
-const read = text => { const t = text.trim(); return createAtlas(/^[[{]/.test(t) ? JSON.parse(t) : fromTable(parseTable(t))); };
+const read = text => { const t = text.trim(); return createAtlas(/^[[{]/.test(t) ? JSON.parse(t) : fromTable(commas(parseTable(t)))); };
+/** People also put commas between suppliers. A comma divides when a delay comes before it, or when each part is the name of a capability. */
+function commas(rows) {
+  const bare = s => String(s).replace(/\([^)]*\)\s*$/, '').trim().toLowerCase(), needs = k => /need|depend|requires|uses|supplied|input/i.test(k);
+  const names = new Set(rows.flatMap(r => Object.entries(r).filter(([k]) => !needs(k)).map(e => bare(e[1])))), known = s => names.has(bare(s));
+  const divide = e => known(e) ? [e] : e.split(/(?<=\))\s*,/).flatMap(x => !known(x) && x.split(',').every(known) ? x.split(',') : [x]);
+  return rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'string' && needs(k) ? v.split(';').flatMap(divide).join(';') : v])));
+}
 async function load(id) { const r = await fetch('../models/' + MODELS[id].file); return read(await r.text()); }
 let model = 'bank', atlas, rule = normal(), world, fails, best, year, text = '';
 const name = i => world.caps[i].short || world.caps[i].name;
+const full = i => name(i) === world.caps[i].name ? name(i) : `${name(i)} (${world.caps[i].name})`;
 const handOf = (a, r) => handHours(a).map((h, i) => a.leaves[i].id in r.hand ? r.hand[a.leaves[i].id] : h);
 const worldOf = (a, r) => { const hand = handOf(a, r); return createWorld(a, { ...r, hand, length: r.length || lengthOf(a, { ...r, hand }) }); };
-/** The shortest night in which three failures spread and stop a product, or as many as this model has. */
+/** The shortest night that holds two repairs, and in which three failures spread and stop a product, or as many as this model has. */
 function lengthOf(a, r) {
-  let best = [16, 0];
-  for (const length of [16, 24, 48, 96]) {
+  const lengths = [16, 24, 48, 96].filter(x => x >= r.repair * 2 || x === 96);
+  let best = [lengths[0], 0];
+  for (const length of lengths) {
     const spread = failures(createWorld(a, { ...r, length })).filter(f => f.reach.length > 1).length;
     if (spread > 2) return length;
     if (spread > best[1]) best = [length, spread];
@@ -287,13 +299,13 @@ function words() {                // what stands on the street, in the words of 
   const many = world.street.label.charAt(0).toLowerCase() + world.street.label.slice(1), one = many.replace(/ies$/, 'y').replace(/(ss|sh|ch|x)es$/, '$1').replace(/([^s])s$/, '$1');
   return one !== many ? [one, many] : known[world.street.role] ?? ['item', 'items'];
 }
-let one = 'product', many = 'products', worst = 0;
+let one = 'product', many = 'products', any = 'a product', worst = 0;
 function use(id, a, r) {          // returns a text when the model cannot be played
   const w = worldOf(a, r);
   if (!w.links.length) return 'This model has no links that can act in the night. Give each capability its suppliers in the column Needs, for example: Booking (1 h).';
   const f = failures(w);
   if (!f.length) return 'In this model, no failure stops anything on the street. Choose other items, or a longer night.';
-  model = id; atlas = a; rule = r; world = w; fails = f; best = new Map(); year = createYear(w, f); picked = []; [one, many] = words();
+  model = id; atlas = a; rule = r; world = w; fails = f; best = new Map(); year = createYear(w, f); picked = []; [one, many] = words(); any = article(one);
   const group = (label, set) => set.length && el('optgroup', { label }, set.map(x => el('option', { value: x.source, textContent: name(x.source) })));
   const wide = f.filter(x => x.reach.length > 4), two = f.filter(x => x.reach.length > 1), kept = wide.length ? wide : two.length ? two : f;
   worst = kept[0].source;
@@ -307,7 +319,7 @@ const invented = () => place() ? `The ${place()} and its values are invented sam
 function study(source) {
   if (!best.has(source)) best.set(source, (async (w, a, r) => {
     const hand = handOf(a, r), base = { ...r, hand, length: w.end / STEP };
-    const nights = [['The night as expected', {}], ['The repair takes twice as long', { repair: r.repair * 2 }], ['Manual work takes half as long again', { hand: hand.map(x => x && x * 1.5) }], ['The teams start one hour later', { late: 1 }], ...(r.teams > 1 ? [['One team is missing', { teams: r.teams - 1 }]] : [])]
+    const nights = [['The night as expected', {}], ['The repair takes twice as long', { repair: r.repair * 2 }], ['Manual work takes 1.5 times as long', { hand: hand.map(x => x && x * 1.5) }], ['The teams start one hour later', { late: 1 }], ...(r.teams > 1 ? [['One team is missing', { teams: r.teams - 1 }]] : [])]
       .map(([label, change]) => ({ label, w: createWorld(a, { ...base, ...change }) }));
     const orders = [];
     for (const n of nights) orders.push(await betterOrder(n.w, source));
@@ -336,29 +348,30 @@ function begin(source, order = null) {
   $('#source').value = source; $('#source').disabled = !!order;
   $('#again').textContent = order ? 'Back to the plan' : 'Restart'; $('#all').textContent = 'All failures'; $('#fast').hidden = false; $('#run').disabled = false;
   const start = startTeams();
-  say(order ? 'You see the better order. The teams follow it alone.' : `${world.crew ? `A repair team works at the source for ${span(world.repair)}.` : `Repair takes ${span(world.repair)}.`} ${handTimes()}Click ${start === 1 ? 'one room to send a team' : `${word(start)} rooms to send your teams`}.`);
+  say(order ? 'You see the better order. The teams follow it by themselves.' : `${world.crew ? `A repair team works at the source for ${span(world.repair)}.` : `Repair takes ${span(world.repair)}.`} ${handTimes()}${press()} ${start === 1 ? 'one room to send a team' : `${word(start)} rooms to send your teams`}.`);
   fine(); build(); refresh();
   setTimeout(() => study(source), 400);
 }
 const focusTitle = () => $('h1').focus({ preventScroll: true });
 const startTeams = () => Math.min(world.teams, reach.filter(c => canWork(world, c, night.source)).length);
-const handTimes = () => { const t = reach.filter(c => c !== night.source && world.hand[c]).map(c => world.hand[c]); if (reach.length < 2) return 'No other room goes dark. '; if (!t.length) return 'No room can work by hand. '; const [a, b] = [span(Math.min(...t)), span(Math.max(...t))]; return `Manual work in another room is ready in ${a === b ? a : `${a} to ${b}`}. `; };
+const handTimes = () => { const t = reach.filter(c => c !== night.source && world.hand[c]).map(c => world.hand[c]); if (reach.length < 2) return 'No other room goes dark. '; if (!t.length) return 'Manual work is not possible in the other rooms. '; const [a, b] = [span(Math.min(...t)), span(Math.max(...t))]; return `Manual work in another room is ready in ${a === b ? a : `${a} to ${b}`}. `; };
 const say = t => { $('#say').textContent = t; };
+const press = () => touch() ? 'Tap' : 'Click', STANDS = 'The clock stands still. Press Run.', RUNS = 'The clock runs.';
 const per = () => Math.max(1, Math.ceil(world.end / STEP / 16));   // hours for one figure
 /** Where the times for manual work come from, for the text below the building and for the sheets. */
 function handRule() {
   if (Object.keys(rule.hand).length) return 'the time that you gave in Rules';
   const { known, scaled, partly } = handSource(atlas);
-  return !known ? '1 h 30 min, because the model gives no maturity' : `half of (6 − maturity) hours, rounded up to 15 minutes${scaled ? '. For this, the page puts the maturity on a scale from 1 to 5' : ''}${partly ? '. A room without a maturity counts as 3' : ''}`;
+  return !known ? '1 h 30 min, because the model gives no maturity' : `half of (6 − maturity) hours, rounded up to 15 minutes${scaled ? '. For this, the page puts the maturity on a scale from 1 to 5' : ''}${partly ? '. A capability without a maturity counts as 3' : ''}`;
 }
 const linkRule = () => atlas.links.some(l => l.delay === undefined) ? ` A link without a delay counts as ${span(usualDelay(atlas) * STEP)}.` : '';
 const limited = () => world.goods.some(g => g.limit < Infinity);
-const crewRule = () => `${count(world.teams, 'team')} can work${world.teams > 1 ? ', and each team can do each step' : ''}${world.crew ? '. A team of its own repairs the source' : ''}`;
+const crewRule = () => `${count(world.teams, 'team')} can work${world.teams > 1 ? ', and each team can do each step' : ''}${world.crew ? '. A separate team repairs the source' : ''}`;
 function fine() {
   const g = world.goods.length;
   $('#fine').textContent = mode === 'year'
-    ? `Each room is one capability. The red part and the number show the hours that ${allOf(g, one, many)} ${g === 1 ? 'loses' : 'lose'} when this room fails, and a team only repairs it. A written procedure makes manual work possible in its room when another room fails. It does not help when the room itself is the source. Assumptions: each failure occurs one time and starts at 02:00. ${big(crewRule())}. The repair takes ${span(world.repair)}, and the count stops at ${clock(world.end)}. For each failure, the page takes the best order for the procedures that you have.${limited() ? ' Limits do not count here.' : ''} ${invented()}`
-    : `Each room is one capability. The marks on its lower edge show which ${many} need it. ${innerWidth < 900 ? '' : `One figure at a shop is ${per() > 1 ? `${per()} hours` : 'one hour'} without that ${one}. `}Rules: a room stops when a supplier has been down for the delay on the link. It starts again as soon as its suppliers work. A ${one} stops when one of its rooms is dark.${linkRule()} Assumptions: the source needs ${span(world.repair)} of repair. In any other room, a team sets up manual work in ${handRule()}. The room then stays on until the end. ${big(crewRule())}. Change this in Rules. Keys: arrows move, Enter sends a team, P stops the clock. ${invented()}`;
+    ? `Each room is one capability. The red part and the number show the hours that ${allOf(g, one, many)} ${g === 1 ? 'loses' : 'lose'} when this room fails, and a team only repairs it. Manual work is possible in a room only when you have a written procedure for it. A procedure does not help when its own room is the source. Assumptions: each failure occurs one time and starts at 02:00. ${big(crewRule())}. The repair takes ${span(world.repair)}, and the count stops at ${clock(world.end)}. For each failure, the page takes the best order for the procedures that you have.${limited() ? ' Limits do not count here.' : ''} ${invented()}`
+    : `Each room is one capability. A dark room does not work. The marks on its lower edge show which ${many} need it. ${innerWidth < 900 ? '' : `One figure at a shop is ${per() > 1 ? `${per()} hours` : 'one hour'} without that ${one}. `}Rules: a room stops when a supplier has been dark for the delay on the link. It starts again when no supplier has been dark for that long. ${big(any)} stops when one of its rooms is dark.${linkRule()} The count stops at ${clock(world.end)}. Assumptions: the repair takes ${span(world.repair)}. In any other room, a team starts manual work in ${handRule()}. The room then works until the end. ${big(crewRule())}. Change this in Rules. Keys: arrows move, Enter sends a team, P stops the clock. ${invented()}`;
 }
 
 // ---- The building: floors are domains, rooms are capabilities, a shaft carries the links ----
@@ -446,6 +459,8 @@ function build(force = false) {
     b.onclick = () => mode === 'year' ? pick(s.c) : send(s.c);
     b.onpointerenter = b.onfocus = () => look(s.c); b.onpointerleave = b.onblur = () => look(null);
     stage.append(b); rooms.set(s.c, { ...s, b, text: b.querySelector('small') });
+    const sign = b.firstChild, fits = s.w - (slim ? 8 : 12);
+    if (sign.scrollWidth > fits) sign.style.cssText = `font-size:${Math.max(10.5, Math.floor(parseFloat(getComputedStyle(b).fontSize) * fits / sign.scrollWidth * 2) / 2)}px;overflow-wrap:anywhere`;
   }
   // Shops: some on the left of the shaft, the others on the right
   const n = world.goods.length, gap = 3, lefts = Math.min(n - 1, Math.round(n * .4)), span1 = shaftX - 5 - g.left - g.label, span2 = W - g.left - shaftX - g.shaft - 5;
@@ -488,14 +503,18 @@ function send(cap) {
   if (replay || mode === 'over') return;
   const job = night.jobs.findIndex(j => j.cap === cap), wait = night.queue.indexOf(cap);
   if (night.hand[cap]) say(`${name(cap)} works already. Send the team to another room.`);
-  else if (cap === night.source && world.crew) say('A team of its own repairs the source. Send your teams to other rooms.');
+  else if (cap === night.source && world.crew) say('A separate team repairs the source. Send your teams to other rooms.');
   else if (!canWork(world, cap, night.source)) say(`Manual work is not possible in ${name(cap)}. It waits for its suppliers.`);
-  else if (job >= 0 && asked !== cap) { asked = cap; refresh(); look(touch() ? null : cap); say(`A team works in ${name(cap)} until ${clock(night.jobs[job].to)}. Click the room again to take the team away.`); return; }
+  else if (job >= 0 && asked !== cap) { asked = cap; refresh(); look(touch() ? null : cap); say(`A team works in ${name(cap)} until ${clock(night.jobs[job].to)}. ${press()} the room again to take the team away.`); return; }
   else if (job >= 0) { night.jobs.splice(job, 1); night.order.splice(night.order.lastIndexOf(cap), 1); say(`The team leaves ${name(cap)}. Its work there is lost.`); }
-  else if (wait >= 0) night.queue.splice(wait, 1);
-  else night.queue.push(cap);
+  else if (wait >= 0) { night.queue.splice(wait, 1); say(`${name(cap)} is not in the order now.`); }
+  else {
+    night.queue.push(cap); assign(night);
+    const now = night.jobs.find(j => j.cap === cap), left = startTeams() - (world.teams - idle(night)), sent = now && `A team goes to ${name(cap)}.`;
+    if (mode === 'hold' && !left) { mode = 'run'; say(`${sent} ${RUNS} ${press()} more rooms to add them to the order.`); }
+    else say(!now ? `${name(cap)} is number ${night.queue.indexOf(cap) + 1} in the order.` : `${sent} It is ready at ${clock(now.to)}.${mode === 'hold' ? ` ${press()} ${left === 1 ? 'one more room' : `${word(left)} more rooms`}.` : ''}`);
+  }
   asked = null; assign(night);
-  if (mode === 'hold' && world.teams - idle(night) === startTeams()) { mode = 'run'; say('The clock runs. Click more rooms to put them in line.'); }
   refresh();
   if (touch()) $('#then').textContent = describe(cap); else look(cap);
 }
@@ -507,8 +526,8 @@ function look(cap) {             // light up the shops that need this room, and 
 }
 function describe(cap) {
   const n = world.goods.filter(p => p.needs.includes(cap)).length, need = n ? `${n} ${n === 1 ? `${one} needs` : `${many} need`} it.` : `No ${one} needs it directly.`;
-  const w = waitsFor(cap), t = night.hand[cap] ? '' : canWork(world, cap, night.source) ? `A team needs ${span(work(world, cap, night.source))}.` : cap === night.source ? 'A team of its own repairs it.' : 'Manual work is not possible.';
-  return `${world.caps[cap].name}. ${need} ${t} ${w.length ? `Waits for ${list(w.slice(0, 3).map(name))}.` : ''}`;
+  const w = waitsFor(cap), t = night.hand[cap] ? '' : canWork(world, cap, night.source) ? `A team needs ${span(work(world, cap, night.source))}.` : cap === night.source ? 'A separate team repairs it.' : 'Manual work is not possible.';
+  return `${full(cap)}. ${need} ${t} ${w.length ? `Waits for ${list(w.slice(0, 3).map(name))}.` : ''}`;
 }
 const waitsFor = (cap, n = night) => n.down[cap] < 0 ? [] : [...new Set(world.links.filter(l => l.b === cap && feels(n, l)).map(l => l.a))];
 function stuck(n, byHand) {      // the dark rooms that stay dark when the source works, and also this room by hand
@@ -544,17 +563,18 @@ function refresh() {
     r.b.className = `room${off ? ' off' : ''}${j ? ' busy' : ''}${night.hand[c] ? ' hand' : ''}${next && !off ? ' falls' : ''}${c === night.source ? ' source' : ''}`;
     if (off !== was) r.b.classList.add('jolt');
     const w = off ? waitsFor(c) : [];
-    r.text.textContent = j ? `team to ${short(j.to)}` : night.hand[c] ? (c === night.source ? 'repaired' : 'by hand') : off ? (c === night.source ? 'the source' : !w.length ? 'starts again' : w.length > 1 ? `waits for ${w.length} rooms` : w[0] === night.source ? 'waits for source' : `waits: ${name(w[0])}`) : next ? `stops ${short(next)}` : '';
+    r.text.textContent = j ? `team to ${short(j.to)}` : night.hand[c] ? (c === night.source ? 'repaired' : 'manual work') : off ? (c === night.source ? 'the source' : !w.length ? 'starts again' : w.length > 1 ? `waits for ${w.length} rooms` : w[0] === night.source ? 'waits for source' : `waits: ${name(w[0])}`) : next ? `stops ${short(next)}` : '';
     if (off && !j && w.length === 1 && r.text.scrollWidth > r.text.clientWidth) r.text.textContent = 'waits for 1 room';
+    if (off && !j && r.text.scrollWidth > r.text.clientWidth) r.text.textContent = 'waits';
     r.b.querySelectorAll('em').forEach(e => e.remove());
     if (q >= 0) r.b.append(el('em', { textContent: q + 1 }));
-    r.b.setAttribute('aria-label', `${world.caps[c].name}. ${r.text.textContent || 'not at risk'}.${q >= 0 ? ` Number ${q + 1} in line.` : ''}`);
+    r.b.setAttribute('aria-label', `${name(c)}. ${r.text.textContent || 'not at risk'}.${q >= 0 ? ` Number ${q + 1} in the order.` : ''}`);
   }
   shops.forEach((s, k) => {
     const p = world.goods[k], off = closed(night, k), t = future.shop.get(k), h = hoursOf(night.dark[k]), dark = p.needs.filter(c => night.down[c] >= 0).length;
     if (off !== s.s.classList.contains('off')) s.s.classList.add('jolt');
     s.s.classList.toggle('off', off); s.s.classList.toggle('falls', !off && t !== undefined);
-    s.text.textContent = off ? (t ? `Opens ${short(t)}` : stack ? (h ? `Closed ${num(h)} h` : 'Closed') : `Closed: ${dark} dark ${dark === 1 ? 'room' : 'rooms'}`) : t ? `Stops ${short(t)}` : h ? (stack ? `Open, lost ${num(h)} h` : 'Open again') : 'Open';
+    s.text.textContent = off ? (t ? `${stack ? 'Starts' : 'Starts again'} ${short(t)}` : stack ? (h ? `Stopped ${num(h)} h` : 'Stopped') : `Stopped: ${dark} dark ${dark === 1 ? 'room' : 'rooms'}`) : t ? `Stops ${short(t)}` : h ? (stack ? `Works, lost ${num(h)} h` : 'Works again') : 'Works';
     s.path.setAttribute('d', crowd(h / per(), 16));
     s.s.setAttribute('aria-label', `${p.name}: ${s.text.textContent}. ${hours(h)} stopped.`);
   });
@@ -564,7 +584,7 @@ function refresh() {
   $('#teams').classList.toggle('many', world.teams > 3);
   $('#teams').replaceChildren(...Array.from({ length: world.teams }, (_, i) => {
     const j = night.jobs.find(x => x.team === i);
-    return el('div', { className: j ? 'team' : 'team free' }, icon(figure(), world.teams > 3 ? 20 : innerWidth < 900 ? 28 : 36), j ? el('span', {}, el('b', { textContent: name(j.cap) }), el('span', { textContent: world.teams > 3 ? short(j.to) : `ready ${short(j.to)}` })) : el('span', {}, 'Free team', el('span', { textContent: world.teams > 3 ? '' : 'Click a room' })));
+    return el('div', { className: j ? 'team' : 'team free' }, icon(figure(), world.teams > 3 ? 20 : innerWidth < 900 ? 28 : 36), j ? el('span', {}, el('b', { textContent: name(j.cap) }), el('span', { textContent: world.teams > 3 ? short(j.to) : `ready ${short(j.to)}` })) : el('span', {}, 'Free team', el('span', { textContent: world.teams > 3 ? '' : `${press()} a room` })));
   }));
   if (!$('.room:hover') && !document.activeElement?.matches('.room:focus-visible')) drawOrder();
   $('#run').textContent = mode === 'hold' ? 'Start the clock' : mode === 'run' ? 'Pause' : 'Run';
@@ -573,7 +593,7 @@ function refresh() {
 }
 function drawOrder() {
   const soon = innerWidth < 900 && [...future.room].filter(([c]) => night.down[c] < 0).sort((a, b) => a[1] - b[1])[0];
-  $('#then').textContent = night.queue.length ? `Then: ${night.queue.map((c, i) => `${i + 1} ${name(c)}`).join(', ')}` : soon ? `Stops next: ${short(soon[1])} ${name(soon[0])}` : idle(night) && mode === 'run' && !fast && !replay && !future.settled ? 'The clock runs slowly while a team is free.' : mode === 'hold' ? `${touch() ? 'Tap' : 'Point at'} a room to see which ${many} need it.` : 'Click more rooms to put them in line.';
+  $('#then').textContent = night.queue.length ? `Then: ${night.queue.map((c, i) => `${i + 1} ${name(c)}`).join(', ')}` : soon ? `Stops next: ${short(soon[1])} ${name(soon[0])}` : idle(night) && mode === 'run' && !fast && !replay && !future.settled ? 'The clock runs slowly while a team is free.' : mode === 'hold' ? `${touch() ? 'Tap' : 'Point at'} a room to see which ${many} need it.` : `${press()} more rooms to add them to the order.`;
 }
 function paint() {
   const now = night.t + part, yearly = mode === 'year';
@@ -611,9 +631,12 @@ function frame(ms) {
     const was = part;
     part += dt / secondsPerHour * STEP;
     if (part >= 1) {
-      part = Math.min(part - 1, .99); const had = night.down[night.source] >= 0;
+      part = Math.min(part - 1, .99); const had = night.down[night.source] >= 0, busy = night.jobs.map(j => j.cap), were = idle(night);
       advance(night); refresh();
+      const sent = night.jobs.filter(j => !busy.includes(j.cap));
       if (had && night.down[night.source] < 0) sourceBack();
+      else if (sent.length) say(sent.map(j => `A team goes to ${name(j.cap)}. It is ready at ${clock(j.to)}.`).join(' '));
+      else if (idle(night) > were && !replay && !future.settled) say(`A team is free. ${press()} a room to send it.`);
       const quiet = !night.down.some(d => d >= 0) && !future.room.size;
       if (night.t >= world.end || quiet) { mode = 'over'; part = 0; paint(); const ended = night; setTimeout(() => { if (night === ended && mode === 'over' && !$('#game').hidden) finish(); }, calm ? 200 : 1100); }
     } else if (!calm) paint(); else if (Math.floor(was * 4) !== Math.floor(part * 4)) $('#clock span').textContent = clock(night.t + part).replace(/^day \d+, /, '');
@@ -622,14 +645,14 @@ function frame(ms) {
 }
 function sourceBack() {
   const k = knot(night), started = k && [...night.queue, ...night.jobs.map(j => j.cap)].some(c => k.circle.includes(c));
-  say(k && !started ? `The source works again. But ${list(k.circle.map(name))} wait for each other. ${k.open.length ? `Start ${k.open.length === k.circle.length ? 'one' : name(k.circle[0])} by hand.` : 'Manual work is not possible there.'}` : 'The source works again.');
+  say(k && !started ? `The source works again. But ${list(k.circle.map(name))} wait for each other. ${k.open.length ? `Start manual work in ${k.open.length === k.circle.length ? 'one of them' : name(k.circle[0])}.` : 'Manual work is not possible there.'}` : 'The source works again.');
 }
 
 // ---- The morning: the result of the night, and the plan on one sheet ----
 async function finish() {
   if (replay) { replay = null; return showReport(lastReport); }
   const n = rest(copy(night)), source = n.source, w = world, able = reach.filter(c => canWork(world, c, source));
-  say('The morning comes. The page writes the plan.');
+  say('The night ends. The page writes the plan.');
   const mine = await polish(o => value(w, source, o), n.order, able), s = await study(source), ahead = value(w, source, mine) < value(w, source, s.best) - 1e-9;
   if (world !== w || night.source !== source || mode !== 'over') return;
   lastReport = { source, you: n, order: n.order, ...s, ...(ahead && { best: mine, nights: s.nights.map((x, i) => i ? x : { ...x, best: mine }) }) };
@@ -651,25 +674,29 @@ const fill = () => el('div', { className: 'fill' }, ['Owner', 'Approved by', 'Ne
 /** The plan for one order. The page adds the repair only to orders of its own, never to the order of the player. */
 function planOf(source, given, own) {
   const order = own || world.crew || given.includes(source) ? given : [...given, source], n = play(world, source, order), lost = total(n), alarm = { ...world, crew: false };
-  const only = play(world, source, [source]), alone = total(only), src = name(source), at = order.indexOf(source), T = world.teams, g = world.goods.length;
+  const only = play(world, source, [source]), src = name(source), T = world.teams, g = world.goods.length, end = clock(world.end);
   const steps = [...n.done, ...n.jobs].sort((a, b) => order.indexOf(a.cap) - order.indexOf(b.cap)).map(j => ({ ...j, less: lossOf(j.crew ? alarm : world, source, order.filter(c => c !== j.cap)).hours - lost }));
-  const shut = world.goods.filter((_, k) => only.dark[k][world.end - 1]).length;
-  const why = shut && alone > lost + .01 ? `, because with the repair alone ${shut === g ? `${allOf(g, one, many)} ${g === 1 ? 'is' : 'are'}` : `${shut} of the ${g} ${many} ${shut === 1 ? 'is' : 'are'}`} still stopped at ${clock(world.end)}` : '';
-  const late = at >= T, named = order.slice(0, late ? at : order.length).filter(c => c !== source).map(name), others = list(named.length > 5 ? [...named.slice(0, 4), `${named.length - 4} other rooms`] : named);
-  const lead = !named.length ? `When ${src} stops, ${world.crew ? 'its repair team starts at once' : at < 0 ? 'nobody repairs it' : T === 1 ? 'the team repairs it' : 'one team repairs it'}. ${own ? `This order uses no manual work${why.replace(', because', ', and')}.` : 'The page found no manual work that saves more.'}`
-    : world.crew ? `When ${src} stops, its repair team starts at once. ${T === 1 ? 'The other team sets' : 'The other teams set'} up manual work in ${others}${why}.`
-    : at < 0 ? `When ${src} stops, set up manual work in ${others}. This order has no repair.`
-    : late ? `When ${src} stops, set up manual work in ${others} before you start the repair${why}.`
-    : T === 1 ? `When ${src} stops, the team repairs it first. Then it sets up manual work in ${others}${why}.`
-    : `When ${src} stops, one team repairs it while ${T === 2 ? 'the other one sets' : 'the others set'} up manual work in ${others}${why}.`;
-  const k = knot(only), key = steps.filter(s => s.cap !== source).sort((a, b) => b.less - a.less)[0];
-  const circle = k && `${list(k.circle.map(name))} wait for each other, so they stay dark when ${src} works again. ${!k.open.length ? 'Manual work is not possible in these rooms, so no team can open this circle.'
-    : `When a team starts ${name(k.circle[0])} by hand, ${k.others === 0 ? 'the circle opens' : `${k.brings === k.others ? (k.others === 1 ? 'the other dark room' : allOf(k.others, '', 'other dark rooms')) : `${k.brings} of the ${k.others} other dark rooms`} can start again`}.`}`;
-  const direct = world.goods.filter(x => x.needs.includes(source)), strict = direct.filter(x => x.limit < world.repair), broken = world.goods.filter((x, i) => longest(n.dark[i]) > x.limit && !strict.includes(x));
-  const waits = [direct.length && lost > 0 && `${direct.length === g && g > 1 ? `${big(allOf(g, one, many))} need` : `${list(direct.map(x => x.name))} ${direct.length === 1 ? 'needs' : 'need'}`} ${src} directly, so only the repair can open ${direct.length === 1 ? 'it' : 'them'} again.`,
+  const shut = x => world.goods.filter((_, k) => x.dark[k][world.end - 1]).length, still = k => `${k === g ? `${allOf(g, one, many)} ${g === 1 ? 'is' : 'are'}` : `${k} of the ${g} ${many} ${k === 1 ? 'is' : 'are'}`} still stopped at ${end}.`;
+  // The first sentence: what the teams do at the start, when the repair starts, and the manual work that saves most
+  const start = Math.min(...steps.map(s => s.from)), manual = steps.filter(s => s.cap !== source), fix = steps.find(s => s.cap === source), key = [...manual].sort((a, b) => b.less - a.less)[0];
+  const early = manual.filter(s => s.from === start), wave = early.length ? early : manual.slice(0, 1), later = manual.filter(s => !wave.includes(s)), work1 = `manual work in ${list(wave.map(s => name(s.cap)))}`, others = wave.length === 1 ? 'Another team starts' : 'Other teams start';
+  const what = !manual.length ? `${!fix ? 'nobody repairs it' : world.crew ? 'its repair team starts at once' : T === 1 ? 'the team repairs it at once' : 'one team repairs it at once'}. ${own ? 'This order uses no manual work.' : 'The page found no manual work that saves more.'}`
+    : !fix ? `start ${work1}. This order has no repair.`
+    : fix.from > start ? `first start ${work1}. Start the repair at ${clock(fix.from)}.`
+    : early.length ? `${world.crew ? 'its repair team starts' : 'one team repairs it'} at once. ${others} ${work1}.` : `repair it first. Then start ${work1}.`;
+  const top = key && key.less >= .25 && (later.includes(key) ? `The most important manual work is in ${name(key.cap)}, from ${clock(key.from)}.` : wave.length > 1 && `The most important manual work is in ${name(key.cap)}.`);
+  const lead = [`When ${src} stops, ${what}`, top, later.length > (top && later.includes(key) ? 1 : 0) && 'Then do the later steps in the table.'].filter(Boolean).join(' ');
+  // Why the repair alone is not enough
+  const inTime = world.repair <= world.end, left = shut(n), alone = shut(only), k = inTime && knot(only), others2 = k && `${k.brings === k.others ? (k.others === 1 ? 'the other stopped capability' : allOf(k.others, '', 'other stopped capabilities')) : `${k.brings} of the ${k.others} other stopped capabilities`} can start again`;
+  const circle = k && `${list(k.circle.map(name))} need each other, so they stay stopped when ${src} works again. ${!k.open.length ? 'Manual work is not possible in them, so no team can start them.'
+    : k.brings ? `With manual work in ${name(k.circle[0])}, ${others2}.` : `Manual work in ${name(k.circle[0])} alone starts no other capability.`}`;
+  const direct = world.goods.filter(x => x.needs.includes(source)), self = direct.filter(x => !world.street && x.id === world.caps[source].id), strict = direct.filter(x => x.limit < world.repair), broken = world.goods.filter((x, i) => longest(n.dark[i]) > x.limit && !strict.includes(x));
+  const waits = [left > 0 ? `With this order, ${still(left)}` : alone > 0 && `With the repair alone, ${still(alone)}`, circle,
+    self.length ? `${src} is itself ${article('critical capability')}, so only the repair can start it again.` : direct.length && lost > 0 && `${direct.length === g && g > 1 ? `${big(allOf(g, one, many))} need` : `${list(direct.map(x => x.name))} ${direct.length === 1 ? 'needs' : 'need'}`} ${src} directly, so only the repair can start ${direct.length === 1 ? 'it' : 'them'} again.`,
     ...strict.map(x => `The limit of ${span(x.limit)} for ${x.name} is shorter than the repair. Only a faster repair can keep it.`), broken.length && `This order does not keep the limit for ${list(broken.map(x => x.name))}.`].filter(Boolean).join(' ');
+  const repair = fix && (fix.to > world.end ? `The repair is ready after ${end}, so this count does not show its value.` : fix.less < .01 && fix.less > -.01 ? `The repair saves 0 h in this count${left ? '' : `, because manual work alone is enough for the ${g === 1 ? one : many}`}. ${src} itself works again only after the repair.` : '');
   const first = key && key.less >= .25 && `Test this step first: manual work in ${name(key.cap)}. Without it, you lose ${hours(key.less)} more.`;
-  return { source, order, n, lost, alone, steps, lead, circle, waits, first };
+  return { source, order, n, lost, steps, lead, waits, first, repair };
 }
 function lanes(p) {
   const pos = (a, b) => `left:${a / world.end * 100}%;width:${(b - a) / world.end * 100}%`, end = j => Math.min(j.to, world.end);
@@ -698,7 +725,11 @@ function showReport(r, plan = lastPlan) {
   const yours = above(r.you) * 1e4 + you, theirs = value(world, r.source, r.best);
   const p = planOf(r.source, { safe: r.safe, best: r.best, you: r.order }[plan], plan === 'you'), src = name(r.source), notes = [];
   if (you - smooth >= .5) notes.push(`Free teams and lost work cost you ${hours(you - smooth)}.`);
-  if (change.saves >= .5) notes.push(`One change helps your order most: start ${name(change.cap)} ${change.first ? (world.teams === 1 && change.before !== undefined ? `before ${name(change.before)}` : 'with the first teams') : change.before === undefined ? 'as the last step' : `before ${name(change.before)}`}. It saves ${hours(change.saves)}.`);
+const near = change.order ? lossOf(world, r.source, r.order).above - lossOf(world, r.source, change.order).above : 0;
+  if (change.order && (near > .01 || change.saves >= .5)) {
+    const what = `start ${change.cap === r.source ? 'the repair of' : 'manual work in'} ${name(change.cap)} ${change.first && world.teams > 1 ? 'with the first teams' : change.before !== undefined ? `before ${change.before === r.source ? 'the repair' : name(change.before)}` : change.order.length > 1 ? 'as the last step' : 'first'}`;
+    notes.push(near > .01 ? `One change brings your order nearest to your limits: ${what}. It takes away ${hours(near)} above the limits${change.saves > .01 ? ` and saves ${hours(change.saves)}` : change.saves < -.01 ? `, but it loses ${hours(-change.saves)} more` : ''}.` : `One change helps your order most: ${what}. It saves ${hours(change.saves)}.`);
+  }
   if (yours <= theirs + 1e-9) notes.push('The search found no better order than yours.');
   else if (you < better + .01) notes.push(`Your order loses ${you < better - .01 ? 'fewer' : 'the same number of'} hours, but it is longer above your limits. The page puts the limits first.`);
   const steps = (order, other) => order.length ? el('ol', {}, order.map((c, i) => el('li', { textContent: name(c), className: other[i] === c ? 'same' : '' }))) : el('p', { textContent: 'No room.' });
@@ -706,27 +737,27 @@ function showReport(r, plan = lastPlan) {
   const heading = el('h2', { tabIndex: -1, textContent: you ? `Your night: ${num(you)} ${one} hours lost` : `Your night: no ${one} stopped` });
   const works = s => s.cap === r.source ? `Repair ${name(s.cap)}` : `Manual work in ${name(s.cap)}`, when = s => `${short(s.from)} to ${short(s.to)}`;
   const cell = l => `${num(l.hours)} h${l.above > .01 ? `, ${num(l.above)} h above limits` : ''}`;
-  const sheet = el('article', { className: p.steps.length > 5 ? 'sheet dense' : 'sheet' }, masthead(`Continuity plan: ${src} stops`),
+  const sheet = el('article', { className: `sheet${p.steps.length > 5 ? ' dense' : ''}${p.steps.length > 9 ? ' packed' : ''}` }, masthead(`Continuity plan: ${src} stops`),
     el('p', { className: 'lead', textContent: p.lead }),
     el('div', { className: 'nocopy' }, lanes(p)),
     el('div', { className: 'copyonly' }, el('h4', { textContent: `Hours without each ${one}` }), table([big(one), 'Stopped'], world.goods.map((g, k) => [g.name, stopOf(p, k)]))),
     p.steps.length > 0 && [el('h4', { textContent: 'The steps' }),
-      table(['Step', 'Work', { wide: 'Team' }, 'Time', 'Loss without this step'], p.steps.map((s, i) => [el('b', { textContent: i + 1 }), works(s), s.crew ? 'Repair' : String(s.team + 1), when(s), s.less > .01 ? `+${num(s.less)} h` : s.less < -.01 ? `−${num(-s.less)} h` : '0 h']))],
-    (p.circle || p.waits) && [el('h4', { textContent: 'What waits for what' }), el('p', { textContent: [p.circle, p.waits].filter(Boolean).join(' ') })],
+      table(['Step', 'Work', { wide: 'Team' }, 'Time', 'Extra loss without this step'], p.steps.map((s, i) => [el('b', { textContent: i + 1 }), works(s), s.crew ? 'Repair' : String(s.team + 1), when(s), s.less > .01 ? `+${num(s.less)} h` : s.less < -.01 ? `−${num(-s.less)} h` : '0 h']))],
+    p.waits && [el('h4', { textContent: 'What waits for what' }), el('p', { textContent: p.waits })],
     el('h4', { textContent: 'What if the night goes wrong?' }),
     table(['Night', plan === 'you' ? 'Your order' : 'This plan', 'Best order for that night'], r.nights.map(n => [n.label, cell(lossOf(n.w, r.source, p.order)), cell(lossOf(n.w, r.source, n.best))])),
-    el('p', { className: 'after', textContent: [verdictOf(r, plan, p.order), plan === 'safe' && p.steps.some(s => s.less < .01) && 'A step with 0 h or less helps only when the night goes wrong.', p.first].filter(Boolean).join(' ') }),
+    el('p', { className: 'after', textContent: [verdictOf(r, plan, p.order), plan === 'safe' && p.steps.some(s => s.less < .01 && s.cap !== r.source) && 'A manual step with 0 h or less helps only when the night goes wrong.', p.repair, p.first].filter(Boolean).join(' ') }),
     fill(),
-    el('p', { className: 'small' }, el('span', { className: 'nocopy', textContent: `Light bars show the work of a team, and dark bars show when a ${one} is stopped. ` }),
-      `A loss is the hours without each ${one} added together, from 02:00 to ${clock(world.end)}. A room stops when a supplier has been down for the delay on the link, and starts again as soon as its suppliers work. A ${one} stops when one of its rooms is dark.${linkRule()} Assumptions: the repair takes ${span(world.repair)}. Manual work is ready in ${handRule()}. The room then gives its full service until the end. ${big(crewRule())}. The orders come from a search that plays thousands of nights. It is not a proof. Check the links and the times with the owner of each room before you use this plan. ${invented()}`));
+    el('p', { className: 'small' }, el('span', { className: 'nocopy', textContent: `Light bars show the work of a team, and dark bars show when ${any} is stopped. ` }),
+      `A loss is the hours without each ${one} added together, from 02:00 to ${clock(world.end)}. A capability stops when a supplier has been stopped for the delay on the link. It starts again when no supplier has been stopped for that long. ${big(any)} stops when one of its capabilities is stopped.${linkRule()} Assumptions: the repair takes ${span(world.repair)}. Each capability in this plan has a written manual procedure and trained people. Manual work is ready in ${handRule()}. The capability then gives its full service until the end. ${big(crewRule())}. The orders come from a search that plays thousands of nights. This is not a proof. Check the links and the times with the owner of each capability before you use this plan. ${invented()}`));
   const choose = (id, label) => el('button', { className: 'key', textContent: label, ariaPressed: String(id === plan), onclick: () => showReport(r, id) });
   $('#report').replaceChildren(heading, people,
     el('div', {},
       el('div', { className: 'acts' }, el('button', { className: 'key main', textContent: 'All failures', onclick: () => { beginYear(); focusTitle(); } }), el('button', { className: 'key', textContent: 'Play again', onclick: () => { begin(r.source); focusTitle(); } }), el('button', { className: 'key', textContent: 'Watch the better order', onclick: () => { begin(r.source, r.best); focusTitle(); } }), el('button', { className: 'key', textContent: 'Rules', onclick: openRules })),
-      el('p', { textContent: fails.length === 1 ? `This is the only failure that stops a ${one} here.` : `This was one failure. ${fails.length} different failures can stop a ${one} here. Look at all of them to see which manual work to prepare.` }),
+      el('p', { textContent: fails.length === 1 ? `This is the only failure that stops ${any} here.` : `This was one failure. ${fails.length} different failures can stop ${any} here. Look at all of them to see which manual work to prepare.` }),
       notes.map(t => el('p', { textContent: t })),
       el('div', { className: 'orders' }, el('div', {}, el('h3', { textContent: 'Your order' }), steps(r.order, r.best)), el('div', {}, el('h3', { textContent: 'Better order' }), steps(r.best, r.order))),
-      el('p', { className: 'small', textContent: `Bold steps are the same in both orders. ${figures}` })),
+      el('p', { className: 'small', textContent: `${r.order.some((c, i) => r.best[i] === c) ? 'Bold steps have the same position in both orders. ' : ''}${figures}` })),
     el('div', { id: 'paper' },
       el('div', { className: 'tools' }, el('span', { textContent: 'Plan with' }), choose('safe', 'Safe order'), choose('best', 'Better order'), choose('you', 'Your order'), ...sheetKeys(sheet, 'Copy the plan')), sheet));
   dayTop(heading, document.body.classList.contains('day'));
@@ -753,13 +784,16 @@ function beginYear() {
   show(false); document.body.classList.add('year');
   $('h1').textContent = 'What do we prepare?';
   $('#night-line').hidden = true; $('#year-line').hidden = false;
-  $('#year-line').textContent = `${count(fails.length, 'failure')} can stop a ${one}. Write three procedures.`;
+  $('#year-line').textContent = `${count(fails.length, 'failure')} can stop ${any}. Write three procedures.`;
   $('#game').style.setProperty('--sky', '#1d3f39');
   $('#fast').hidden = true; $('#again').textContent = 'Clear'; $('#all').textContent = wayBack(); $('#run').disabled = false;
-  say('Click a room to write the procedure for its manual work. The red goes down in each failure where it helps.');
+  say(`${press()} a room to write the procedure for its manual work. The red goes down in each failure where it helps.`);
+  const y = year; setTimeout(() => { if (y === year && mode === 'year') bestThree(y); }, 600);
   $('#next h2').textContent = 'Worst failures'; $('#next ol').replaceChildren(el('li', { textContent: 'The page calculates them.' }));
   fine(); build(); refresh();
 }
+/** The best three, one time for each world. The page starts to look for them while the player chooses. */
+const bestThree = y => y.three ??= y.best(BUDGET, { swap: true, within: 12000 });
 const wayBack = () => parked ? 'Back to the night' : lastReport ? 'Back to the plan' : 'Play one night';
 function backToNight() {
   if (!parked && lastReport) { mode = 'over'; document.body.classList.remove('year'); return showReport(lastReport); }
@@ -767,14 +801,14 @@ function backToNight() {
   mode = parked; parked = null; risky = new Set(reach); document.body.classList.remove('year');
   $('h1').textContent = 'What do we restore first?'; $('#night-line').hidden = false; $('#year-line').hidden = true;
   $('#fast').hidden = false; $('#again').textContent = replay ? 'Back to the plan' : 'Restart'; $('#all').textContent = 'All failures';
-  say(mode === 'hold' ? 'Click rooms to send your teams.' : 'The clock stands still. Press Run.');
+  say(mode === 'hold' ? `${press()} rooms to send your teams.` : STANDS);
   show(false); fine(); build(); refresh(); focusTitle();
 }
 async function pick(cap) {
   const i = picked.indexOf(cap);
   if (i >= 0) picked.splice(i, 1);
   else if (!world.hand[cap]) return say(`Manual work is not possible in ${name(cap)}.`);
-  else if (picked.length === BUDGET) return say(`You have ${word(BUDGET)} procedures. Click one of them again to take it back.`);
+  else if (picked.length === BUDGET) return say(`You have ${word(BUDGET)} procedures. ${press()} one of them again to take it back.`);
   else picked.push(cap);
   const was = losses, done = await refreshYear();
   if (!done) return;
@@ -785,14 +819,14 @@ async function pick(cap) {
 const helpsIn = cap => fails.filter(f => f.source !== cap && f.reach.includes(cap)).length;
 function describeYear(cap) {
   const k = fails.findIndex(f => f.source === cap), h = losses[k];
-  return `${world.caps[cap].name}. ${k < 0 ? `Its failure stops no ${one}.` : `If it fails, ${fails[k].reach.length > 1 ? `${count(fails[k].reach.length - 1, 'other room')} can go dark` : 'no other room goes dark'}${h === undefined ? '' : `, and you lose ${hours(h)}`}.`} ${helpsIn(cap) ? `${count(helpsIn(cap), 'other failure')} can reach it.` : 'No other failure reaches it.'}`;
+  return `${full(cap)}. ${k < 0 ? `Its failure stops no ${one}.` : `If it fails, ${fails[k].reach.length > 1 ? `${count(fails[k].reach.length - 1, 'other room')} can go dark` : 'no other room goes dark'}${h === undefined ? '' : `, and you lose ${hours(h)}`}.`} ${helpsIn(cap) ? `${count(helpsIn(cap), 'other failure')} can reach it.` : 'No other failure reaches it.'}`;
 }
 async function refreshYear() {
   const mine = ++turn, w = world;
   $('#run').textContent = picked.length === BUDGET ? 'See the result' : 'See the best three';
   $('#teams').classList.remove('many');
   const paper = 'M1 1h7l4 4v14h-11zM8 1v4h4z';
-  $('#teams').replaceChildren(...Array.from({ length: BUDGET }, (_, i) => { const c = picked[i]; return el('div', { className: c === undefined ? 'team free' : 'team' }, icon(paper, innerWidth < 900 ? 26 : 32, innerWidth < 900 ? 17 : 21, '0 0 13 20'), el('span', {}, c === undefined ? 'Free procedure' : name(c), el('span', { textContent: c === undefined ? 'Click a room' : 'written' }))); }));
+  $('#teams').replaceChildren(...Array.from({ length: BUDGET }, (_, i) => { const c = picked[i]; return el('div', { className: c === undefined ? 'team free' : 'team' }, icon(paper, innerWidth < 900 ? 26 : 32, innerWidth < 900 ? 17 : 21, '0 0 13 20'), el('span', {}, c === undefined ? 'Free procedure' : name(c), el('span', { textContent: c === undefined ? `${press()} a room` : 'written' }))); }));
   for (const [c, r] of rooms) { const i = picked.indexOf(c); r.b.classList.toggle('hand', i >= 0); r.b.querySelectorAll('em').forEach(e => e.remove()); if (i >= 0) r.b.append(el('em', { textContent: i + 1 })); }
   if (!zero.length || zero.of !== year) { zero = await year.lossesOf(new Set()); zero.of = year; }
   const now = await year.lossesOf(new Set(picked));
@@ -814,37 +848,38 @@ async function refreshYear() {
   paint();
   return true;
 }
-function drawSum() { $('#then').textContent = picked.length && losses.length ? `The repair alone loses ${hours(year.sum(zero))}. With your ${picked.length === 1 ? 'procedure' : `${word(picked.length)} procedures`}: ${num(year.sum(losses))}.` : touch() ? 'Red is damage. Tap a room to write its procedure.' : 'Red is damage. Point at a room to see its links.'; }
+function drawSum() { $('#then').textContent = picked.length && losses.length ? `The repair alone loses ${hours(year.sum(zero))}. With your ${picked.length === 1 ? 'procedure' : `${word(picked.length)} procedures`}: ${num(year.sum(losses))}.` : touch() ? 'Red shows the hours lost. Tap a room to write its procedure.' : 'Red shows the hours lost. Point at a room to see its links.'; }
 async function showYear() {
   const w = world, y = year, mine = [...picked];
   $('#run').textContent = 'One moment'; $('#run').disabled = true; say('The page plays all failures with many sets of procedures.');
-  const start = await y.lossesOf(new Set()), search = await y.best(BUDGET, { swap: true }), every = y.sum(await y.lossesOf(new Set(w.caps.keys()))), yours = await y.lossesOf(new Set(mine));
+  const start = await y.lossesOf(new Set()), search = await bestThree(y), whole = y.sum(await y.lossesOf(new Set(w.caps.keys()))), yours = await y.lossesOf(new Set(mine));
   if (w !== world || mode !== 'year') return $('#run').disabled = false;
-  const sum0 = y.sum(start), better = y.sum(yours) < y.sum(search.losses) - 1e-9 ? { ready: new Set(mine), losses: yours } : search, sum1 = y.sum(better.losses), mineSum = y.sum(yours), can = sum0 - every;
+  const sum0 = y.sum(start), better = y.sum(yours) < y.sum(search.losses) - 1e-9 ? { ready: new Set(mine), losses: yours } : search, sum1 = y.sum(better.losses), mineSum = y.sum(yours);
   const steps = await y.ranked(better.ready, 5), chosen = steps.slice(0, better.ready.size).map(s => s.cap), own = `Your ${mine.length === 1 ? 'procedure' : `${word(mine.length)} procedures`}`;
   $('#run').disabled = false;
   if (w !== world || mode !== 'year') return;
+  const every = Math.min(whole, sum1, ...steps.map(s => y.sum(s.losses))), can = sum0 - every, some = chosen.length > 0, group = chosen.length === 1 ? 'procedure' : `${word(chosen.length)} procedures`;
   const enough = steps.findIndex(s => (sum0 - y.sum(s.losses)) / can >= .7) + 1, share = enough && Math.round((sum0 - y.sum(steps[enough - 1].losses)) / can * 100);
-  const lead = !chosen.length ? `Manual work saves nothing in this model: the repair alone is as good in each failure.`
-    : `Write ${chosen.length === 1 ? 'a manual procedure' : 'manual procedures'} for ${list(chosen.map(name))} first. Over the ${fails.length} failures that can stop a ${one}, they cut the loss from ${num(sum0)} to ${num(sum1)} ${one} hours. Procedures in all rooms cut it only to about ${Math.round(every)}.`;
-  const heading = el('h2', { tabIndex: -1, textContent: !mine.length ? 'Three procedures, and every failure' : mineSum <= sum1 + .01 && mine.length === BUDGET ? `Your three save ${num(sum0 - mineSum)} hours. No better three were found` : `${own} ${mine.length === 1 ? 'saves' : 'save'} ${num(sum0 - mineSum)} of ${num(sum0)} hours` });
-  const [people, figures] = crowds([['Only the source repaired', sum0, ''], ...(mine.length ? [[own, mineSum, 'you']] : []), [`Best ${chosen.length === 1 ? 'procedure' : `${word(chosen.length)} procedures`}`, sum1, 'best'], ['Procedures in all rooms', Math.round(every), '']], '');
+  const lead = !chosen.length ? `Manual work saves nothing here. The repair alone is as good in each failure.`
+    : `Write ${chosen.length === 1 ? 'a manual procedure' : 'manual procedures'} for ${list(chosen.map(name))}${chosen.length === BUDGET ? ' first' : ''}. Over the ${fails.length === 1 ? 'one failure' : `${fails.length} failures`} that can stop ${any}, ${chosen.length === 1 ? 'it cuts' : 'they cut'} the loss from ${num(sum0)} to ${num(sum1)} ${one} hours. ${every > sum1 - .01 ? 'More procedures save nothing more.' : `Procedures for all capabilities cut it only to ${num(every)}.`}`;
+  const heading = el('h2', { tabIndex: -1, textContent: !mine.length ? 'Three procedures, and every failure' : mineSum <= sum1 + .01 && mine.length === BUDGET ? `Your three save ${hours(sum0 - mineSum)}. ${search.sure ? 'No other three save more' : 'The page found no better three'}` : `${own} ${mine.length === 1 ? 'saves' : 'save'} ${num(sum0 - mineSum)} of ${num(sum0)} hours` });
+  const [people, figures] = crowds([['Only the source repaired', sum0, ''], ...(mine.length ? [[own, mineSum, 'you']] : []), ...(some ? [[`Best ${group}`, sum1, 'best']] : []), ['Procedures in all rooms', every, '']], '');
   const table10 = start.map((h, k) => ({ h, now: better.losses[k], c: fails[k].source })).sort((a, b) => b.h - a.h).slice(0, 10), most = table10[0].h;
   const sheet = el('article', { className: 'sheet' },
     masthead('Which manual work to prepare'),
     el('p', { className: 'lead', textContent: lead }),
     enough > 0 && enough < 4 && el('p', { textContent: `${enough === 1 ? 'The first one does' : `The first ${word(enough)} do`} most of the work: ${share}% of all that manual work can save.` }),
     steps.length > 0 && [el('h4', { textContent: 'Write them in this order' }),
-      table(['Step', 'Procedure for', 'Saves', 'Helps in', 'Loss after it'], steps.map((s, i) => [el('b', { textContent: i + 1 }), name(s.cap), `${num(s.saves)} h`, count(s.helps, 'failure'), `${num(y.sum(s.losses))} h`]))],
+      table(['Step', 'Procedure for', 'Saves', 'Helps in', 'Loss after this step'], steps.map((s, i) => [el('b', { textContent: i + 1 }), name(s.cap), `${num(s.saves)} h`, count(s.helps, 'failure'), `${num(y.sum(s.losses))} h`]))],
     el('h4', { textContent: `The ${table10.length === 10 ? 'ten ' : ''}worst failures` }),
-    table(['Failure', { wide: `Dark red: the loss that stays with ${chosen.length === 1 ? 'the procedure' : `the ${word(chosen.length)} procedures`}`, nocopy: true }, 'Repair alone', 'With them'], table10.map(x => [el('button', { className: 'link', textContent: name(x.c), title: 'Play this night', onclick: () => { begin(x.c); focusTitle(); } }), css(el('span', { className: 'bar was' }, css(el('i'), `width:${x.now / x.h * 100}%`)), `width:${x.h / most * 100}%`), `${num(x.h)} h`, `${num(x.now)} h`])),
+    table(['Failure', { wide: some ? `Dark red: the loss that stays with the ${group}` : 'The loss', nocopy: true }, 'Repair alone', ...(some ? [chosen.length === 1 ? 'With it' : 'With them'] : [])], table10.map(x => [el('button', { className: 'link', textContent: name(x.c), title: 'Play this night', onclick: () => { begin(x.c); focusTitle(); } }), css(el('span', { className: 'bar was' }, css(el('i'), `width:${x.now / x.h * 100}%`)), `width:${x.h / most * 100}%`), `${num(x.h)} h`, ...(some ? [`${num(x.now)} h`] : [])])),
     fill(),
-    el('p', { className: 'small', textContent: `A loss is the hours without each ${one} added together, from 02:00 to ${clock(world.end)}. A room stops when a supplier has been down for the delay on the link, and starts again as soon as its suppliers work. A ${one} stops when one of its rooms is dark.${linkRule()} Assumptions: each failure occurs one time. The repair takes ${span(world.repair)}. Manual work is possible only in a room with a procedure, and is ready there in ${handRule()}. The room then gives its full service until the end. ${big(crewRule())}. A procedure does not help when its own room is the source.${limited() ? ' Limits do not count here.' : ''} For up to three procedures, the page tries every order. It finds the best three by a search: it adds the best one, again and again, and then tries exchanges.${y.candidates().length === 60 ? ' In a model of this size, it tries only the 60 rooms that the most damage can reach.' : ''} ${invented()}` }));
+    el('p', { className: 'small', textContent: `A loss is the hours without each ${one} added together, from 02:00 to ${clock(world.end)}. A capability stops when a supplier has been stopped for the delay on the link. It starts again when no supplier has been stopped for that long. ${big(any)} stops when one of its capabilities is stopped.${linkRule()} Assumptions: each failure occurs one time. The repair takes ${span(world.repair)}. Manual work is possible only in a capability with a written procedure and trained people, and is ready there in ${handRule()}. The capability then gives its full service until the end. ${big(crewRule())}. A procedure does not help when its own capability fails first.${limited() ? ' Limits do not count here.' : ''} For up to three procedures, the page tries every order. ${search.sure ? 'It tried every set of three procedures.' : 'It looks for the best three with a search. This is not a proof.'} The numbers for more than three procedures come from a search. ${invented()}` }));
   $('#report').replaceChildren(heading, people,
     el('div', {},
       el('div', { className: 'acts' }, el('button', { className: 'key main', textContent: mine.length ? 'Choose again' : 'Choose three yourself', onclick: () => { picked = []; beginYear(); focusTitle(); } }), el('button', { className: 'key', textContent: wayBack(), onclick: backToNight }), el('button', { className: 'key', textContent: 'Rules', onclick: openRules })),
       mine.length > 0 && el('p', { textContent: `${own}: ${list(mine.map(name))}.` }),
-      el('p', { textContent: 'Click a failure in the list to play its night.' }),
+      el('p', { textContent: `${press()} a failure in the list to play its night.` }),
       el('p', { className: 'small', textContent: figures })),
     el('div', { id: 'paper' }, el('div', { className: 'tools' }, ...sheetKeys(sheet, 'Copy this page')), sheet));
   dayTop(heading);
@@ -853,10 +888,12 @@ async function showYear() {
 // ---- Rules and model ----
 let draft;
 function openRules() {
-  if (mode === 'run') { mode = 'pause'; refresh(); }
-  draft = { id: model, atlas, rule: structuredClone(rule), text }; $('#trouble').textContent = '';
+  if (mode === 'run') { mode = 'pause'; halt(); refresh(); }
+  draft = { id: model, atlas, rule: structuredClone(rule), text }; tell('');
   drawRules(); $('#setup').showModal(); $('#setup').scrollTop = 0;
 }
+/** The line at the end of the dialog: a fault in red, or good news. */
+const tell = (t, good = false) => { $('#trouble').textContent = t; $('#trouble').classList.toggle('good', good); };
 function drawRules() {
   const d = draft, r = d.rule, body = $('#setup-body');
   const model = [...Object.entries(MODELS).map(([id, m]) => [id, m.name]), ['own', 'Your own model']].map(([id, label]) => el('label', {}, el('input', { type: 'radio', name: 'model', checked: d.id === id, onchange: () => choose(id) }), label));
@@ -865,20 +902,21 @@ function drawRules() {
   const own = d.id === 'own' && el('div', { style: 'margin-top:14px' },
     el('p', { className: 'hint', textContent: 'Paste a table from a spreadsheet, or a CapViz model as JSON. The columns Domain and Capability are necessary. Needs makes the links: write the supplier and the delay, for example Booking (1 h). Products or Journeys says what must keep running. Maturity gives the time for manual work. The page reads the text here. It does not send it and does not keep it.' }),
     area, el('p', { className: 'hint', style: 'margin-top:8px' }, 'Or open a file: ', file),
-    el('div', { className: 'picks' }, el('button', { className: 'key', textContent: 'Read the text', onclick: readOwn }), el('button', { className: 'key', textContent: 'Put an example here', onclick: async () => { d.text = area.value = await (await fetch('../models/airline.tsv')).text(); readOwn(); } })));
+    el('div', { className: 'picks' }, el('button', { className: 'key', textContent: 'Read the text', id: 'read', onclick: () => { readOwn(); $('#read').focus(); } }), el('button', { className: 'key', textContent: 'Put an example here', onclick: async () => { d.text = area.value = await (await fetch('../models/airline.tsv')).text(); readOwn(); $('#read').focus(); } })));
+  const automatic = () => d.atlas.leaves.length > 150 ? 'Automatic' : `Automatic (${lengthOf(d.atlas, { ...r, hand: handOf(d.atlas, r) })} hours)`, renew = () => { const o = $('#setup option[value="0"]'); if (o) o.textContent = automatic(); };
   const parts = [el('h2', { id: 'setup-title', textContent: 'Rules of the night' }), el('fieldset', {}, el('legend', { textContent: 'Model' }), el('div', { className: 'picks' }, model), own)];
   if (d.atlas) {
     const a = d.atlas, sets = streets(a), street = sets.find(s => s.id === r.street) ?? sets[0], items = street?.items.filter(i => i.nodes.length) ?? [], on = new Set(r.goods ?? items.slice(0, 5).map(i => i.id));
-    const field = (label, value, min, max, step, set) => el('label', {}, label, el('input', { type: 'number', value, min, max, step, required: true, name: label.replace(/ \(.*/, ''), oninput: e => { const v = e.target.valueAsNumber; if (v >= min && v <= max) set(v); } }));
+    const field = (label, value, min, max, step, set) => el('label', {}, label, el('input', { type: 'number', value, min, max, step, required: true, name: label.replace(/ \(.*/, ''), oninput: e => { const v = e.target.valueAsNumber; if (v >= min && v <= max) { set(v); renew(); } } }));
     parts.push(el('fieldset', {}, el('legend', { textContent: 'The night' }), el('div', { className: 'fields' },
       field('Teams (1 to 6)', r.teams, 1, 6, 1, v => { r.teams = Math.round(v); }),
       field('Hours to repair the source', r.repair, .25, 96, .25, v => { r.repair = v; }),
-      el('label', { className: 'tick' }, el('input', { type: 'checkbox', checked: r.crew, onchange: e => { r.crew = e.target.checked; } }), 'The repair has a team of its own'),
-      el('label', {}, 'The night lasts', el('select', { onchange: e => { r.length = +e.target.value; } }, [[0, 'Automatic'], [16, '16 hours'], [24, '1 day'], [48, '2 days'], [96, '4 days']].map(([v, t]) => el('option', { value: v, textContent: t, selected: r.length === v })))))));
+      el('label', { className: 'tick' }, el('input', { type: 'checkbox', checked: r.crew, onchange: e => { r.crew = e.target.checked; } }), 'A separate team repairs the source'),
+      el('label', {}, 'The night lasts', el('select', { onchange: e => { r.length = +e.target.value; } }, [[0, automatic()], [16, '16 hours'], [24, '1 day'], [48, '2 days'], [96, '4 days']].map(([v, t]) => el('option', { value: v, textContent: t, selected: r.length === v })))))));
     if (street) parts.push(el('fieldset', {}, el('legend', { textContent: 'What must keep running' }),
       sets.length > 1 && el('div', { className: 'fields', style: 'margin-bottom:12px' }, el('label', {}, 'From the model', el('select', { onchange: e => { r.street = e.target.value; r.goods = null; r.limits = {}; drawRules(); } }, sets.map(s => el('option', { value: s.id, textContent: s.label, selected: s === street }))))),
       el('p', { className: 'hint', textContent: 'Choose up to six. A limit is the longest stop that you accept, in hours. With a limit, the page first looks for an order that keeps it.' }),
-      el('div', { className: 'grid' }, items.map(i => el('div', { className: 'good' }, el('label', {}, el('input', { type: 'checkbox', checked: on.has(i.id), onchange: e => { if (e.target.checked && on.size > 5) { e.target.checked = false; $('#trouble').textContent = `You can choose six. Remove one first.`; return; } $('#trouble').textContent = ''; on[e.target.checked ? 'add' : 'delete'](i.id); r.goods = [...on]; } }), i.name), el('input', { type: 'number', min: 0, max: 96, step: .25, placeholder: 'none', ariaLabel: `Limit for ${i.name} in hours`, name: `Limit for ${i.name}`, value: r.limits[i.id] ?? '', oninput: e => { const v = e.target.valueAsNumber; if (v >= 0) r.limits[i.id] = v; else delete r.limits[i.id]; } }))))));
+      el('div', { className: 'grid' }, items.map(i => el('div', { className: 'good' }, el('label', {}, el('input', { type: 'checkbox', checked: on.has(i.id), onchange: e => { if (e.target.checked && on.size > 5) { e.target.checked = false; tell('You can choose six. Remove one first.'); return; } tell(''); on[e.target.checked ? 'add' : 'delete'](i.id); r.goods = [...on]; } }), i.name), el('input', { type: 'number', min: 0, max: 96, step: .25, placeholder: 'none', ariaLabel: `Limit for ${i.name} in hours`, name: `Limit for ${i.name}`, value: r.limits[i.id] ?? '', oninput: e => { const v = e.target.valueAsNumber; if (v >= 0) r.limits[i.id] = v; else delete r.limits[i.id]; } }))))));
     const h = handOf(a, r), standard = handHours(a);
     parts.push(el('fieldset', {}, el('legend', { textContent: 'Manual work' }), el('p', { className: 'hint', textContent: 'The hours that a team needs to start manual work in a room. The start value is half of (6 − maturity). Make a field empty when manual work is not possible there.' }),
       el('details', {}, el('summary', { textContent: `Change the time for ${count(a.leaves.length, 'room')}` }), el('div', { className: 'grid' }, a.domains.flatMap(dom => [el('h3', { textContent: dom.name }), ...dom.leaves.map(c => { const i = a.leaves.indexOf(c); return el('label', {}, c.short || c.name, el('input', { type: 'number', min: .25, max: 96, step: .25, placeholder: 'not possible', name: c.short || c.name, value: h[i] ?? '', oninput: e => { const v = e.target.valueAsNumber; if (v === standard[i]) delete r.hand[c.id]; else if (v > 0) r.hand[c.id] = v; else if (e.target.value === '') r.hand[c.id] = null; } })); })])))));
@@ -886,31 +924,35 @@ function drawRules() {
   body.replaceChildren(...parts);
 }
 function readOwn() {
-  draft.atlas = null; $('#trouble').textContent = '';
-  if (!draft.text.trim()) { $('#trouble').textContent = 'Paste a model first.'; return false; }
+  draft.atlas = null; tell('');
+  if (!draft.text.trim()) { tell('Paste a model first.'); return false; }
   try {
     const a = read(draft.text), r = normal();
     if (!a.links.length) throw new Error('This model has no links. Give each capability its suppliers in the column Needs, for example: Booking (1 h).');
-    draft.atlas = a; draft.rule = r; drawRules(); $('#trouble').textContent = ''; return true;
-  } catch (e) { drawRules(); $('#trouble').textContent = e instanceof SyntaxError ? `The page cannot read this JSON. ${e.message}` : e.message; return false; }
+    draft.atlas = a; draft.rule = r; drawRules();
+    const lost = [...new Set(a.issues.filter(i => i.code === 'unknown-capability').map(i => i.id))];
+    draft.lost = lost.length > 0;
+    tell(`The page read ${count(a.leaves.length, 'capability', 'capabilities')} and ${count(a.links.length, 'link')}.${lost.length ? ` It did not find ${lost.length === 1 ? 'this supplier' : 'these suppliers'}: ${lost.slice(0, 4).join('; ')}${lost.length > 4 ? `; and ${lost.length - 4} more` : ''}. Correct the text, or start without ${lost.length === 1 ? 'it' : 'them'}.` : ''}`, !lost.length);
+    return true;
+  } catch (e) { drawRules(); tell(e instanceof SyntaxError ? `The page cannot read this JSON. ${e.message}` : e.message); return false; }
 }
 async function choose(id) {
-  draft.id = id; draft.rule = normal(); $('#trouble').textContent = '';
+  draft.id = id; draft.rule = normal(); tell('');
   if (id === 'own') { draft.atlas = null; drawRules(); if (draft.text) readOwn(); return; }
-  try { const a = await load(id); if (draft.id === id) { draft.atlas = a; drawRules(); $(`#setup input[type=radio]:checked`)?.focus(); } } catch { $('#trouble').textContent = 'The page cannot load this model.'; }
+  try { const a = await load(id); if (draft.id === id) { draft.atlas = a; drawRules(); $(`#setup input[type=radio]:checked`)?.focus(); } } catch { tell('The page cannot load this model.'); }
 }
 /** Wrong numbers stay in the dialog, with a text that names the field. */
 function wrongField() {
   for (const i of $('#setup-body').querySelectorAll('input[type=number]')) {
     const v = i.valueAsNumber, empty = i.value === '' && !i.validity.badInput;
-    if (empty ? i.required : !(v >= +i.min && v <= +i.max) || (i.max === '6' && v % 1)) { i.closest('details')?.setAttribute('open', ''); i.focus(); return `${i.name}: give a number from ${i.min} to ${i.max}.`; }
+    if (empty ? i.required : !(v >= +i.min && v <= +i.max) || (i.max === '6' && v % 1)) { i.closest('details')?.setAttribute('open', ''); i.focus(); return `${i.name}: give ${i.max === '6' ? 'a whole number' : 'a number'} from ${i.min} to ${i.max}.`; }
   }
   return draft.rule.goods && !draft.rule.goods.length ? 'Choose at least one item that must keep running.' : '';
 }
 function applyRules() {
-  if (!draft.atlas && (draft.id !== 'own' || !readOwn())) return;
+  if (!draft.atlas && (draft.id !== 'own' || !readOwn() || draft.lost)) return;
   const wrong = wrongField();
-  if (wrong) { $('#trouble').textContent = wrong; return; }
+  if (wrong) return tell(wrong);
   const yearly = mode === 'year', keep = night && draft.atlas === atlas ? night.source : null;
   let trouble;
   try { trouble = use(draft.id, draft.atlas, draft.rule); } catch (e) { trouble = e.message; }
@@ -924,9 +966,11 @@ function applyRules() {
 $('#setup').addEventListener('close', () => { text = draft.text; });
 
 // ---- Controls ----
-const toggle = () => { if (mode === 'over' || mode === 'year') return; mode = mode === 'run' ? 'pause' : 'run'; if (/stands still|send your team/.test($('#say').textContent)) say(mode === 'run' ? 'The clock runs. Click rooms to send your teams.' : 'The clock stands still. Press Run.'); refresh(); };
+const toggle = () => { if (mode === 'over' || mode === 'year') return; mode = mode === 'run' ? 'pause' : 'run'; halt(); refresh(); };
+/** The line above the building says if the clock runs. */
+const halt = () => say(mode === 'pause' ? STANDS : replay ? RUNS : `${RUNS} ${press()} rooms to ${idle(night) ? 'send your teams' : 'add them to the order'}.`);
 $('#run').onclick = () => mode === 'year' ? showYear() : toggle();
-$('#fast').onclick = () => { fast = !fast; if (mode !== 'over') mode = 'run'; refresh(); };
+$('#fast').onclick = () => { fast = !fast; if (mode !== 'over' && mode !== 'run') { mode = 'run'; halt(); } refresh(); };
 $('#again').onclick = () => { if (mode === 'year') { picked = []; say('You have three free procedures.'); refresh(); } else if (replay) { replay = null; mode = 'over'; showReport(lastReport); } else begin(night.source); };
 $('#all').onclick = () => { if (mode === 'year') backToNight(); else { beginYear(); focusTitle(); } };
 $('#rules').onclick = openRules;
@@ -938,7 +982,7 @@ $('#source').onchange = e => {      // a night that runs does not stop because o
   if (mode === 'hold' || !night.t) return begin(next);
   if (mode === 'run') { mode = 'pause'; refresh(); }
   $('#source').value = night.source;
-  say(''); $('#say').append('Start a new night? This one ends. ', el('button', { className: 'link', textContent: `Start ${name(next)}`, onclick: () => { begin(next); focusTitle(); } }));
+  say(''); $('#say').append('The clock stands still. A new night ends this one. ', el('button', { className: 'link', textContent: `Start a night with ${name(next)}`, onclick: () => { begin(next); focusTitle(); } }));
 };
 addEventListener('keydown', e => {
   if ($('#game').hidden || $('#setup').open || e.target.matches('select, input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -953,8 +997,9 @@ addEventListener('keydown', e => {
   for (const r of rooms.values()) { const [a, b] = mid(r), ahead = (a - x) * way[0] + (b - y) * way[1], side = Math.abs((a - x) * way[1]) + Math.abs((b - y) * way[0]); if (ahead > 4 && ahead + side * 3 < near) { near = ahead + side * 3; to = r; } }
   to?.b.focus();
 });
-let width = 0;
-new ResizeObserver(() => { const w = $('#stage').clientWidth; if (w && night && Math.abs(w - width) > 1) { width = w; build(); refresh(); } }).observe($('#stage'));
+let width = 0, height = innerHeight;
+const resized = () => { const w = $('#stage').clientWidth, tall = w >= 900 && Math.abs(innerHeight - height) > 8; if (w && night && (Math.abs(w - width) > 1 || tall)) { width = w; height = innerHeight; build(); refresh(); } };
+new ResizeObserver(resized).observe($('#stage')); addEventListener('resize', resized);
 
 // ---- Start. The address can choose the night: outage.html#model=hospital&fails=cyber-security&teams=2&view=all ----
 const ask = new URLSearchParams(location.hash.slice(1)), first = normal();
