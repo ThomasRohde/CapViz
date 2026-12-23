@@ -744,7 +744,7 @@ export const outage = defineView({
           'stroke-dasharray': '0 7',
         }),
       )
-    if (rows.some((r) => r.size > 1))
+    if (rows.some((r, i) => words[i].steps.some((q) => total(q.amounts) % r.size)))
       art(
         'A part of it is down',
         rect(0.6, 9.5, 11, 4, { fill: base }),
