@@ -17,11 +17,8 @@ const out = '.tmp/film'
 const POSTER = 74.35
 const fps = Number(option('fps') ?? 60)
 const stills = option('stills')
-const only = process.argv.includes('--sound')
-  ? 'sound'
-  : process.argv.includes('--picture')
-    ? 'picture'
-    : null
+// --picture and --sound make one half, and --join only puts the halves of the last time together.
+const only = ['sound', 'picture', 'join'].find((part) => process.argv.includes('--' + part))
 mkdirSync(out + '/tiles', { recursive: true })
 const site = await serve()
 
@@ -127,14 +124,18 @@ else if (stills !== undefined) {
   }
   await b.close()
 } else {
-  await tiles()
+  if (only !== 'join' && only !== 'sound') await tiles()
   // The music needs one core, and the pictures use the others.
-  await Promise.all([only !== 'picture' && sound(), only !== 'sound' && pictures()])
-  // --picture and --sound make one half, and the film uses the other half from the last time.
+  await Promise.all([(!only || only === 'sound') && sound(), (!only || only === 'picture') && pictures()])
   if (existsSync(out + '/music.wav') && existsSync(out + '/parts.txt')) {
+    // All pictures fly at the same time, and nobody sees a sharp edge in such a second. So the
+    // wall gets fewer bits, or it takes a third of the file.
+    const { cues } = await import('./cues.js')
+    const wall = [cues.wall.at, cues.wall.at + cues.wall.words].map((t) => Math.round(t * fps))
     const run = await ffmpeg([
       ...['-f', 'concat', '-i', out + '/parts.txt', '-i', out + '/music.wav'],
       ...['-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-profile:v', 'high', '-pix_fmt', 'yuv420p'],
+      ...['-x264-params', `zones=${wall.join()},b=0.5`],
       ...['-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-shortest', out + '/film.mp4'],
     ])
     run.stdin.end()
