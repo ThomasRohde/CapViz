@@ -106,6 +106,6 @@ Never change or remove an older file in `site/packages/`: the lock files of othe
 
 ## Send it
 
-Make a branch, and open a pull request to `main`. Say what changes for a person who uses CapViz, and how you tested it. Add a line below **Unreleased** in the [changelog](CHANGELOG.md). Your work gets the [MIT licence](LICENSE).
+Make a branch, and open a pull request to `main`. Say what changes for a person who uses CapViz, and how you tested it. Add a line below **Unreleased** at the top of the [changelog](CHANGELOG.md), and add this heading when it is not there. Your work gets the [MIT licence](LICENSE).
 
 Be kind. The [code of conduct](CODE_OF_CONDUCT.md) is short.
