@@ -158,6 +158,7 @@
   dialog textarea { width: 100%; height: 150px; padding: 10px; font: 13px/1.4 ui-monospace, Consolas, monospace; white-space: pre; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 6px 24px; } .grid label { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; line-height: 1.2; } .grid input[type=number] { min-height: 36px; width: 78px; flex: none; }
   .grid h3 { grid-column: 1 / -1; font-size: 16px; margin-top: 10px; }
+  .where { margin: 14px 0 22px; } .where .part { max-width: 100%; } .where select { max-width: 100%; } .where small { margin-top: 5px; font-size: 13px; }
   .grid .good { display: flex; align-items: center; gap: 10px; font-size: 14px; } .grid .good label { flex: 1; justify-content: flex-start; min-height: 36px; } .grid .good input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--steel); flex: none; }
   summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
   #trouble { color: var(--alarm-deep); font-weight: 600; margin: 0; flex: 1 1 240px; align-self: center; }
@@ -265,10 +266,9 @@ const crowd = (n, perRow) => Array.from({ length: Math.ceil(n - 1e-6) }, (_, i) 
 const nice = v => { const p = 10 ** Math.floor(Math.log10(Math.max(v, 1))); return [1, 2, 5, 10].map(k => k * p).find(k => k >= v - 1e-9); };
 
 // ---- The model and the rules ----
-const MODELS = Object.fromEntries(kit.SAMPLES.map(m => [m.id, m]));
 const normal = () => ({ teams: 3, repair: 6, length: 0, crew: false, hand: {}, street: null, goods: null, limits: {} });
 const { read, sample: load } = kit;
-let model = 'bank', atlas, rule = normal(), world, fails, best, year, text = '';
+let game, atlas, rule = normal(), world, fails, best, year, text = '';
 const label = c => c.short || c.name;
 let twins = new Set();                       // names that two capabilities have
 const name = i => twins.has(label(world.caps[i])) ? `${label(world.caps[i])} (${label(world.caps[i].domain)})` : label(world.caps[i]);
@@ -294,21 +294,20 @@ function words() {                // what stands on the street, in the words of 
   return one !== many ? [one, many] : known[world.street.role] ?? ['item', 'items'];
 }
 let one = 'product', many = 'products', any = 'a product', worst = 0;
-function use(id, a, r) {          // returns a text when the model cannot be played
-  const w = worldOf(a, r);
+function use(next, r) {          // returns a text when the model cannot be played
+  const a = next.atlas, w = worldOf(a, r);
   if (!w.links.length) return 'This model has no links that can act in the night. Give each capability its suppliers in the column Needs, for example: Booking (1 h).';
   const f = failures(w);
   if (!f.length) return 'In this model, no failure stops anything on the street. Choose other items, or a longer night.';
-  model = id; atlas = a; rule = r; world = w; fails = f; best = new Map(); year = createYear(w, f); picked = []; [one, many] = words(); any = article(one); twins = new Set(w.caps.map(label).filter((x, i, all) => all.indexOf(x) !== i));
+  game = next; atlas = a; rule = r; world = w; fails = f; best = new Map(); year = createYear(w, f); picked = []; [one, many] = words(); any = article(one); twins = new Set(w.caps.map(label).filter((x, i, all) => all.indexOf(x) !== i));
   const group = (label, set) => set.length && el('optgroup', { label }, set.map(x => el('option', { value: x.source, textContent: name(x.source) })));
   const wide = f.filter(x => x.reach.length > 4), two = f.filter(x => x.reach.length > 1), kept = wide.length ? wide : two.length ? two : f;
   worst = kept[0].source;
   $('#source').replaceChildren(...[group('The failure spreads', kept), group('The failure stays small', f.filter(x => !kept.includes(x)))].filter(Boolean));
   return '';
 }
-const place = () => MODELS[model]?.place;
-const title = () => MODELS[model]?.name ?? atlas.name;
-const invented = () => place() ? `The ${place()} and its values are invented samples.` : 'The values come from your model. This page does not send it.';
+const title = () => game.name;
+const invented = () => game.note + game.wide;
 /** The best order for the expected night, the safe order, and four nights that are worse than expected. */
 function study(source) {
   if (!best.has(source)) best.set(source, (async (w, a, r) => {
@@ -769,7 +768,7 @@ const near = change.order ? lossOf(world, r.source, r.order).above - lossOf(worl
       el('div', { className: 'tools' }, el('span', { textContent: 'Plan with' }), choose('safe', 'Safe order'), choose('best', 'Better order'), choose('you', 'Your order'), ...sheetKeys(sheet, 'Copy the plan')), sheet));
   dayTop(heading, document.body.classList.contains('day'));
 }
-const masthead = text => el('header', {}, el('h3', { textContent: text }), el('p', {}, title(), el('br'), `Draft, ${today()}`, place() && [el('br'), 'Invented sample data']));
+const masthead = text => el('header', {}, el('h3', { textContent: text }), el('p', {}, title(), el('br'), `Draft, ${today()}`, game.sample && [el('br'), 'Invented sample data']));
 function dayTop(heading, stay) { show(true); if (!stay) { scrollTo(0, 0); heading.focus({ preventScroll: true }); } else $('.tools [aria-pressed=true]')?.focus({ preventScroll: true }); }
 function sheetKeys(sheet, label) {
   const key = el('button', { className: 'key', textContent: label });
@@ -867,7 +866,7 @@ async function showYear() {
   if (w !== world || mode !== 'year') return;
   const every = Math.min(whole, sum1, ...steps.map(s => y.sum(s.losses))), can = sum0 - every, some = chosen.length > 0, group = chosen.length === 1 ? 'procedure' : `${word(chosen.length)} procedures`;
   const enough = steps.findIndex(s => (sum0 - y.sum(s.losses)) / can >= .7) + 1, share = enough && Math.round((sum0 - y.sum(steps[enough - 1].losses)) / can * 100);
-  const lead = !chosen.length ? `Manual work saves nothing here. The repair alone is as good in each failure.`
+  const lead = !chosen.length ? every < sum0 - .01 ? `Three procedures save nothing here. Procedures for all capabilities cut the loss from ${num(sum0)} to ${num(every)} ${one} hours.` : `Manual work saves nothing here. The repair alone is as good in each failure.`
     : `Write ${chosen.length === 1 ? 'a manual procedure' : 'manual procedures'} for ${list(chosen.map(name))}${chosen.length === BUDGET ? ' first' : ''}. Over the ${fails.length === 1 ? 'one failure' : `${fails.length} failures`} that can stop ${any}, ${chosen.length === 1 ? 'it cuts' : 'they cut'} the loss from ${num(sum0)} to ${num(sum1)} ${one} hours. ${every > sum1 - .01 ? 'More procedures save nothing more.' : `Procedures for all capabilities cut it only to ${num(every)}.`}`;
   const heading = el('h2', { tabIndex: -1, textContent: !mine.length ? 'Three procedures, and every failure' : mineSum <= sum1 + .01 && mine.length === BUDGET ? `Your three save ${hours(sum0 - mineSum)}. ${search.sure ? 'No other three save more' : 'The page found no better three'}` : `${own} ${mine.length === 1 ? 'saves' : 'save'} ${num(sum0 - mineSum)} of ${num(sum0)} hours` });
   const [people, figures] = crowds([['Only the source repaired', sum0, ''], ...(mine.length ? [[own, mineSum, 'you']] : []), ...(some ? [[`Best ${group}`, sum1, 'best']] : []), ['Procedures in all rooms', every, '']], '');
@@ -896,14 +895,16 @@ async function showYear() {
 let draft;
 function openRules() {
   if (mode === 'run') { mode = 'pause'; halt(); refresh(); }
-  draft = { id: model, atlas, rule: structuredClone(rule), text }; tell('');
+  draft = { id: game.id, game, atlas, rule: structuredClone(rule), text }; tell('');
   drawRules(); $('#setup').showModal(); $('#setup').scrollTop = 0;
 }
+/** Take a model in the dialog, or one part of a large model, with the normal rules. */
+const take = (full, part) => { draft.game = kit.chosen(draft.id, full, draft.text, part); draft.atlas = draft.game.atlas; draft.rule = normal(); };
 /** The line at the end of the dialog: a fault in red, or good news. */
 const tell = (t, good = false) => { $('#trouble').textContent = t; $('#trouble').classList.toggle('good', good); };
 function drawRules() {
   const d = draft, r = d.rule, body = $('#setup-body');
-  const model = [...Object.entries(MODELS).map(([id, m]) => [id, m.name]), ['own', 'Your own model']].map(([id, label]) => el('label', {}, el('input', { type: 'radio', name: 'model', checked: d.id === id, onchange: () => choose(id) }), label));
+  const model = [...kit.SAMPLES.map(m => [m.id, m.name]), ['own', 'Your own model']].map(([id, label]) => el('label', {}, el('input', { type: 'radio', name: 'model', checked: d.id === id, onchange: () => choose(id) }), label));
   const area = el('textarea', { value: d.text, spellcheck: false, ariaLabel: 'Your model as text', placeholder: 'Domain\tCapability\tMaturity\tImportance\tNeeds\tJourneys', oninput: () => { d.text = area.value; d.atlas = null; } });
   const file = el('input', { type: 'file', accept: '.json,.tsv,.csv,.txt', onchange: async () => { const f = file.files[0]; if (f) { d.text = area.value = await f.text(); readOwn(); } } });
   const own = d.id === 'own' && el('div', { style: 'margin-top:14px' },
@@ -912,6 +913,8 @@ function drawRules() {
     el('div', { className: 'picks' }, el('button', { className: 'key', textContent: 'Read the text', id: 'read', onclick: () => { readOwn(); $('#read').focus(); } }), el('button', { className: 'key', textContent: 'Put an example here', onclick: async () => { d.text = area.value = await (await fetch('../models/airline.tsv')).text(); readOwn(); $('#read').focus(); } })));
   const automatic = () => d.atlas.leaves.length > 150 ? 'Automatic' : `Automatic (${lengthOf(d.atlas, { ...r, hand: handOf(d.atlas, r) })} hours)`, renew = () => { const o = $('#setup option[value="0"]'); if (o) o.textContent = automatic(); };
   const parts = [el('h2', { id: 'setup-title', textContent: 'Rules of the night' }), el('fieldset', {}, el('legend', { textContent: 'Model' }), el('div', { className: 'picks' }, model), own)];
+  const part = d.atlas && kit.partField(d.game.full, d.game.part, p => { take(d.game.full, p); tell(''); drawRules(); $('#setup .part select').focus(); });
+  if (part) parts.push(el('div', { className: 'fields where' }, part));
   if (d.atlas) {
     const a = d.atlas, sets = streets(a), street = sets.find(s => s.id === r.street) ?? sets[0], items = street?.items.filter(i => i.nodes.length) ?? [], on = new Set(r.goods ?? items.slice(0, 5).map(i => i.id));
     const field = (label, value, min, max, step, set) => el('label', {}, label, el('input', { type: 'number', value, min, max, step, required: true, name: label.replace(/ \(.*/, ''), oninput: e => { const v = e.target.valueAsNumber; if (v >= min && v <= max) { set(v); renew(); } } }));
@@ -933,19 +936,19 @@ function drawRules() {
 function readOwn() {
   draft.atlas = null; tell('');
   try {
-    const a = read(draft.text), r = normal();
+    const a = read(draft.text);
     if (!a.links.length && kit.report(a).lost.length) throw new Error(`The page did not find ${kit.report(a).lost.length === 1 ? 'this supplier' : 'these suppliers'}: ${kit.report(a).lost.slice(0, 4).join('; ')}. Write the name of a capability and the delay in brackets, for example: Booking (1 h).`);
     if (!a.links.length) throw new Error('This model has no links. Give each capability its suppliers in the column Needs, for example: Booking (1 h).');
-    draft.atlas = a; draft.rule = r; drawRules();
+    take(a); drawRules();
     const { text, lost } = kit.report(a);
     draft.lost = lost.length > 0; tell(text, !lost.length);
     return true;
   } catch (e) { drawRules(); tell(e.message); return false; }
 }
 async function choose(id) {
-  draft.id = id; draft.rule = normal(); tell('');
-  if (id === 'own') { draft.atlas = null; drawRules(); if (draft.text) readOwn(); return; }
-  try { const a = await load(id); if (draft.id === id) { draft.atlas = a; drawRules(); $(`#setup input[type=radio]:checked`)?.focus(); } } catch { tell('The page cannot load this model.'); }
+  draft.id = id; draft.atlas = null; tell('');
+  if (id === 'own') { drawRules(); if (draft.text) readOwn(); return; }
+  try { const a = await load(id); if (draft.id === id) { take(a); drawRules(); $(`#setup input[type=radio]:checked`)?.focus(); } } catch { tell('The page cannot load this model.'); }
 }
 /** Wrong numbers stay in the dialog, with a text that names the field. */
 function wrongField() {
@@ -961,9 +964,9 @@ function applyRules() {
   if (wrong) return tell(wrong);
   const yearly = mode === 'year', keep = night && draft.atlas === atlas ? night.source : null;
   let trouble;
-  try { trouble = use(draft.id, draft.atlas, draft.rule); } catch (e) { trouble = e.message; }
+  try { trouble = use(draft.game, draft.rule); } catch (e) { trouble = e.message; }
   if (trouble) return tell(trouble);
-  kit.remember(draft.id, draft.text);
+  kit.remember(draft.id, draft.text, draft.game.part);
   losses = []; zero = []; parked = null; night = null; lastReport = null; replay = null;
   $('#setup').close();
   begin(fails.some(f => f.source === keep) ? keep : worst);
@@ -1013,7 +1016,7 @@ const ask = new URLSearchParams(location.hash.slice(1)), first = normal();
 for (const [k, lo, hi] of [['teams', 1, 6], ['repair', .25, 96], ['length', 1, 96]]) { const v = parseFloat(ask.get(k)); if (v >= lo && v <= hi) first[k] = k === 'teams' ? Math.round(v) : v; }
 const start = await kit.first(a => a.links.length ? '' : 'no links');
 text = start.text ?? kit.recall()?.text ?? '';
-if (use(start.id, start.atlas, first) && use(start.id, start.atlas, normal())) use('bank', await load('bank'), normal());
+if (use(start, first) && use(start, normal())) use(kit.chosen('bank', await load('bank')), normal());
 await document.fonts.ready;
 const wanted = fails.find(f => world.caps[f.source].id === ask.get('fails'));
 begin(wanted?.source ?? worst);

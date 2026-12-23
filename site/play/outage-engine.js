@@ -697,7 +697,13 @@ export function createYear(w, fails = failures(w), pause = breath) {
     }
     let sure = false
     if (within && count === 3 && useful.length < 60) {
-      const top = await everyThree(useful, () => performance.now() - started > within)
+      const begun = performance.now()
+      // Stop early when the search is much too large for the time.
+      const over = (share) => {
+        const t = performance.now()
+        return t - started > within || (t - begun > 1500 && (t - begun) / share > within * 3)
+      }
+      const top = await everyThree(useful, over)
       sure = !!top
       if (top && top.sum < sum(now) - 1e-9) {
         ready = new Set(top.set)
@@ -731,7 +737,7 @@ export function createYear(w, fails = failures(w), pause = breath) {
             let v = known.get(key)
             if (v === undefined) {
               await pause()
-              if (over()) return null
+              if (over((k + a / n) / fails.length)) return null
               known.set(key, (v = await loss(k, new Set(part.map((i) => rooms[i])))))
             }
             const at = (a * n + b) * n + c
@@ -747,7 +753,7 @@ export function createYear(w, fails = failures(w), pause = breath) {
         }
     return top ?? { sum: Infinity, set: [] }
   }
-  /** Steps to a longer list: first the rooms of `first`, the one that saves most first, and then the best others. */
+  /** Steps to a longer list: first the rooms of `first`, the one that saves most first, and then the best others. In a large model, it looks only at the 20 rooms with the most damage. */
   async function ranked(first, count) {
     const steps = []
     let ready = new Set(),
@@ -756,7 +762,7 @@ export function createYear(w, fails = failures(w), pause = breath) {
       const left = [...first].filter((c) => !ready.has(c)),
         base = now
       let top = null
-      for (const c of left.length ? left : candidates())
+      for (const c of left.length ? left : candidates().slice(0, 20))
         if (!ready.has(c)) {
           const next = new Set([...ready, c]),
             l = await lossesOf(next, base, c)
