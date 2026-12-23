@@ -803,7 +803,7 @@ function drawGroup() {
   drawFound();
 }
 function invitation() {
-  const here = kit.canPrint && location.protocol.startsWith('http') ? `${location.href.split('#')[0]}#${game.sample ? `model=${game.id}&` : ''}play=${myCode(true)}` : '';
+  const here = kit.canPrint && location.protocol.startsWith('http') ? `${location.href.split('#')[0]}#${kit.address(game)}${game.sample ? '&' : ''}play=${myCode(true)}` : '';
   return [ask(), `Play “Head to head”: ${goalFor(N)} quick choices between two ${noun()}, in about ${['', 'one minute', 'two minutes', 'three minutes'][Math.max(1, Math.round(goalFor(N) / 15))] ?? 'four minutes'}.`, here ? `1. Open ${here}` : `1. Open the game, press “Several people”, and paste this invitation: ${myCode(true)}`, ...(game.sample ? [] : [`   Use this model: ${game.name}. I send it to you separately.`]), '2. Make your choices.', '3. Copy your code and send it to me. The page itself sends nothing.'].join('\n');
 }
 function handOver() {

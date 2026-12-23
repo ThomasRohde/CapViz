@@ -279,7 +279,7 @@ async function facts() {
   }
   add(resolve('dist/capviz.js'))
   const total = [...sizes.values()].reduce((sum, size) => sum + size) / 1000
-  const said = text('docs/library.md').match(/about (\d+) files, together about (\d+) KB/)
+  const said = text('docs/library.md').match(/all \d+ views \| about \d+ KB \| (\d+) files, about (\d+) KB/)
   const near = (a, b) => Math.abs(a / b - 1) < 0.1
   assert.ok(
     near(said[1], sizes.size) && near(said[2], total),
