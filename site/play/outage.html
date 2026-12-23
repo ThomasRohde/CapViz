@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Outage night</title>
+<meta name="claude:search" content="A playable night at a bank: one capability fails at 02:00, the failure spreads along the links, and the player sends three repair teams to keep five products running. It shows which capability to restore first and gives one sentence for a continuity plan.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  :root {
+    --sky: #1d3f39; --wall: #122b26; --slab: #0b1e1a; --wire: #23483f;
+    --lit: #dce9c5; --drained: #a8bfa3; --quiet: #365a4f; --dark: #091613;
+    --alarm: #ef7f62; --alarm-ink: #f7b19d; --alarm-deep: #842712;
+    --hand: #b5dfea; --team: #86cbdd; --light: #f0f6e6; --soft: #b4cbbd; --ink: #102923;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--slab); color: var(--light); font: 16px/1.4 'DM Sans', system-ui, sans-serif; }
+  body.day { background: #d5e3c6; color: var(--ink); color-scheme: light; }
+  button, select { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .day :focus-visible { outline-color: var(--ink); }
+  [hidden] { display: none !important; }
+  h1, h2, h3, .sign { font-family: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif; font-weight: 600; line-height: 1.08; margin: 0; }
+
+  /* The night: sky, building, street, basement */
+  #game { position: relative; background: var(--sky); }
+  #moon { position: absolute; top: 12px; width: 58px; height: 58px; border-radius: 50%; background: radial-gradient(circle at 38% 40%, #e3edcf 0 30%, #cfdfbf 31% 48%, #dfeacb 49%); }
+  #brief { position: absolute; left: 22px; top: 18px; z-index: 2; }
+  h1 { font-size: 42px; }
+  #brief p { margin: 10px 0 0; font-size: 17px; line-height: 1.35; }
+  #say { position: absolute; top: 20px; z-index: 2; margin: 0; font-size: 17px; line-height: 1.3; max-width: 290px; text-wrap: balance; }
+  #source { height: 44px; margin: -8px 0; padding: 0 4px; border: 0; border-bottom: 2px solid var(--alarm); background: transparent; font-weight: 600; max-width: 250px; }
+  #source option { background: var(--wall); color: var(--light); }
+  #next { position: absolute; right: 22px; top: 16px; z-index: 2; }
+  #next h2 { font-size: 17px; margin-bottom: 4px; }
+  #next ol { list-style: none; margin: 0; padding: 0; font-size: 14px; line-height: 1.45; }
+  #next time { display: inline-block; width: 46px; font-weight: 600; color: #ffd9cd; font-variant-numeric: tabular-nums; }
+  #clock { position: absolute; z-index: 2; display: grid; place-items: center; background: var(--slab); clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%, 0 14px); font: 600 72px/1 'Barlow Semi Condensed', sans-serif; font-variant-numeric: tabular-nums; }
+  #stage { position: relative; }
+  #wires { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .floor { position: absolute; font: 500 15px/1.1 'Barlow Semi Condensed', sans-serif; color: var(--soft); display: flex; align-items: center; }
+  .room { position: absolute; border: 0; padding: 4px 6px 7px; border-radius: 2px; text-align: left; overflow: hidden; color: var(--ink);
+    font: 600 14px/1.05 'Barlow Semi Condensed', sans-serif; display: flex; flex-direction: column; justify-content: space-between;
+    background: linear-gradient(to top, transparent var(--level, 100%), var(--drained) var(--level, 100%)), radial-gradient(ellipse 62% 90% at 50% 0, #fbffea, var(--lit)); }
+  .room small { font: 500 12.5px/1.05 'Barlow Semi Condensed', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .room i { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; display: flex; gap: 2px; }
+  .room i b { flex: 1; background: currentColor; opacity: .1; } .room i b.on { opacity: .7; }
+  .room svg { position: absolute; right: 5px; bottom: 6px; fill: currentColor; }
+  .room.falls small { color: var(--alarm-deep); }
+  .room.off { background: var(--dark); color: var(--alarm-ink); box-shadow: inset 0 0 0 1px #7d4435; }
+  .room.hand { background: radial-gradient(ellipse 62% 90% at 50% 0, #ecfbff, var(--hand)); }
+  .room.busy { background: linear-gradient(to right, var(--team) var(--done, 0%), var(--drained) var(--done, 0%)); }
+  .room.busy.off { color: var(--light); box-shadow: inset 0 0 0 2px var(--team); background: linear-gradient(to right, #2f6470 var(--done, 0%), var(--dark) var(--done, 0%)); }
+  .room.near { box-shadow: 0 0 0 3px #fff; }
+  .room.source.off:not(.busy) { box-shadow: inset 0 0 0 2px var(--alarm); }
+  .room em { position: absolute; right: 0; top: 0; min-width: 20px; height: 20px; padding: 2px 5px; background: var(--team); color: var(--ink); font: 700 14px/16px 'Barlow Semi Condensed', sans-serif; text-align: center; }
+  .room:hover:not(:disabled) { filter: brightness(1.08); }
+  .pane { position: absolute; border-radius: 1px; background: repeating-linear-gradient(to bottom, #2c4c43 0 1px, var(--quiet) 1px 5px); }
+  .pane:nth-child(3n) { background: linear-gradient(to bottom, #2c4c43 62%, #55806f 62%); }
+  .pane:nth-child(7n) { background: linear-gradient(to bottom, #42695c 20%, #78a08a); }
+  .pane:nth-child(5n) { background: #1c3a33; }
+  .shop { position: absolute; display: flex; flex-direction: column; background: linear-gradient(to left, transparent 10px, #b9cba6 10px 12px, transparent 12px 42px, #b9cba6 42px 44px, transparent 44px) no-repeat 0 100% / 100% 58%, radial-gradient(ellipse 60% 90% at 50% 0, #fffff2, #e6efd0); color: var(--ink); padding: 17px 9px 6px; overflow: hidden; }
+  .shop::before { content: ''; position: absolute; inset: 0 0 auto; height: 11px; background: repeating-linear-gradient(90deg, #6f9a87 0 14px, #e3eccd 14px 28px); }
+  .shop b { font: 600 18px/1.05 'Barlow Semi Condensed', sans-serif; }
+  .shop span { font-size: 13px; line-height: 1.2; font-weight: 500; }
+  .shop.falls span { color: var(--alarm-deep); }
+  .shop.off { color: var(--alarm-ink); background: repeating-linear-gradient(to bottom, var(--dark) 0 6px, #142a24 6px 8px); }
+  .shop.off::before { background: repeating-linear-gradient(90deg, #7d4435 0 14px, #2b2521 14px 28px); }
+  .shop.near { box-shadow: 0 0 0 3px #fff; z-index: 1; }
+  .shop svg { position: absolute; left: 8px; bottom: 0; fill: currentColor; }
+
+  /* Teams and order */
+  #bar { position: sticky; bottom: 0; z-index: 3; display: flex; gap: 10px; align-items: stretch; padding: 10px 20px; background: var(--slab); }
+  .key { min-height: 48px; min-width: 48px; padding: 0 16px; border: 0; border-radius: 4px; background: #2a5147; color: var(--light); font-weight: 600; font-size: 15px; white-space: nowrap; }
+  .key:hover { background: #35645a; }
+  .key.main { background: var(--light); color: var(--ink); min-width: 132px; }
+  .key[aria-pressed=true] { background: var(--team); color: var(--ink); }
+  #teams { display: flex; gap: 10px; flex: 1; min-width: 0; }
+  .team { flex: 1 1 0; min-width: 0; max-width: 190px; display: flex; gap: 8px; align-items: center; font-size: 14px; line-height: 1.2; }
+  .team svg { flex: none; fill: var(--team); } .team.free svg { fill: var(--light); }
+  .team span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .team span span { display: block; color: var(--soft); font-size: 13px; white-space: nowrap; }
+  #then { flex: 1.3 1 0; min-width: 0; font-size: 14px; line-height: 1.25; align-self: center; color: var(--soft); }
+  #fine { margin: 0; padding: 4px 20px 16px; font-size: 13px; line-height: 1.45; color: var(--soft); max-width: 1240px; }
+
+  /* The morning report */
+  #report { padding: 26px 28px 30px; max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 22px 52px; }
+  #report h2 { font-size: 44px; grid-column: 1 / -1; outline: 0; }
+  #report h3 { font-size: 21px; margin-bottom: 8px; }
+  #report p { margin: 0 0 10px; }
+  #crowds { grid-column: 1 / -1; display: grid; grid-template-columns: max-content 1fr; gap: 9px 18px; align-items: center; margin: 0; font-size: 16px; }
+  #crowds dt { font-weight: 500; } #crowds dd { margin: 0; display: flex; align-items: center; gap: 12px; font: 600 24px/1 'Barlow Semi Condensed', sans-serif; font-variant-numeric: tabular-nums; }
+  #crowds svg { fill: #587869; flex: 0 1 auto; min-width: 0; } #crowds .you { color: var(--alarm-deep); } #crowds .best { color: #14606f; } #crowds .you svg, #crowds .best svg { fill: currentColor; }
+  #plan { font: 600 23px/1.28 'Barlow Semi Condensed', sans-serif; margin: 0 0 12px; }
+  .strips { display: grid; grid-template-columns: max-content 40px 1fr 52px; gap: 3px 10px; align-items: center; font-size: 14px; }
+  .strips .product { grid-row: span 2; font-weight: 600; padding-right: 6px; }
+  .strips .product, .strips .product + span, .strips .product + span + .strip, .strips .product + span + .strip + .num { margin-top: 7px; }
+  .strip { height: 15px; background: #f8fbea; position: relative; }
+  .strip u { position: absolute; top: 0; bottom: 0; background: var(--ink); }
+  .num { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .axis { grid-column: 3; display: flex; justify-content: space-between; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .orders { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; margin: 20px 0 6px; font-size: 15px; }
+  .orders ol { margin: 0; padding-left: 22px; line-height: 1.42; }
+  .orders li.same { font-weight: 600; }
+  .acts { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+  .day .key { background: #b4cbae; color: var(--ink); } .day .key.main { background: var(--ink); color: var(--light); }
+  .notes { margin: 14px 0 12px; }
+  .small { font-size: 13px; line-height: 1.45; }
+
+  @media (max-width: 899px) {
+    #brief, #next, #say { position: relative; inset: auto; padding: 12px 14px 0; max-width: none; }
+    #brief p { margin-top: 6px; font-size: 16px; } #brief label span { display: none; } #source { padding-left: 0; }
+    #say { font-size: 15px; min-height: 50px; text-wrap: wrap; padding-top: 13px; }
+    #next { padding-top: 4px; min-height: 92px; padding-bottom: 8px; } #next li:nth-child(n+4) { display: none; }
+    h1 { font-size: 32px; padding-right: 0; }
+    #clock { font-size: 54px; right: 0; padding: 10px 14px; background: none; }
+    #moon { display: none; }
+    .floor { font-size: 13px; }
+    .room { font-size: 13px; padding: 3px 4px 6px; } .room small { font-size: 12px; } .room em { top: auto; bottom: 5px; height: 18px; padding: 1px 5px; }
+    .acts .key { flex: 1 0 auto; }
+    .shop { padding: 13px 4px 4px; background: radial-gradient(ellipse 60% 90% at 50% 0, #fffff2, #e6efd0); } .shop::before { height: 9px; } .shop b { font-size: 14px; } .shop span { font-size: 13px; line-height: 1.05; margin-top: 2px; } .shop svg { left: 4px; }
+    #bar { flex-wrap: wrap; padding: 8px 12px; gap: 6px 8px; }
+    #teams { order: -1; flex: 1 0 100%; gap: 6px; } .team { font-size: 13px; gap: 4px; max-width: none; }
+    #then { flex: 1 0 100%; order: -1; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .key { flex: 1; padding: 0 10px; min-height: 44px; } .key.main { min-width: 120px; flex: 2; }
+    #report { grid-template-columns: minmax(0, 1fr); padding: 18px 16px; } #report h2 { font-size: 34px; }
+    .strips { grid-template-columns: max-content 1fr 46px; gap: 3px 8px; }
+    .strips .product { grid-column: 1 / -1; grid-row: auto; } .strips .axis { grid-column: 2; }
+    .strips .product + span, .strips .product + span + .strip, .strips .product + span + .strip + .num { margin-top: 0; }
+    #crowds { grid-template-columns: 1fr; gap: 4px; } #crowds dd { margin-bottom: 8px; }
+    .orders { gap: 0 12px; font-size: 14px; } .orders ol { padding-left: 18px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .room, .shop { transition: box-shadow .2s, color .4s; }
+    .room.jolt, .shop.jolt { animation: jolt .7s ease-out; }
+    .team.free svg { animation: call 1.4s ease-in-out infinite; }
+    @keyframes jolt { 0% { filter: brightness(2.6); } 18% { filter: brightness(.7); } 34% { filter: brightness(2); } 100% { filter: none; } }
+    @keyframes call { 50% { opacity: .35; } }
+  }
+</style>
+</head>
+<body>
+<main id="game">
+  <div id="moon"></div>
+  <div id="brief">
+    <h1>What do we restore first?</h1>
+    <p><label><span>At 02:00, </span><select id="source" aria-label="Capability that fails at 02:00"></select></label> stopped.</p>
+  </div>
+  <p id="say" role="status"></p>
+  <div id="clock" role="timer" aria-label="Time in the bank">02:00</div>
+  <div id="next"><h2>Stops next</h2><ol></ol></div>
+  <div id="stage"><svg id="wires" aria-hidden="true"></svg></div>
+  <div id="bar">
+    <button class="key main" id="run">Start the clock</button>
+    <button class="key" id="fast" aria-pressed="false">Fast</button>
+    <div id="teams"></div>
+    <div id="then"></div>
+    <button class="key" id="again">Restart</button>
+  </div>
+  <p id="fine">Each room is one capability. The marks on its lower edge show which of the five products need it. One figure at a shop is one hour without that product.
+    Rule: a room stops when a supplier has been down for the delay on the link. It starts again 15 minutes after those suppliers work. A product stops when one of its rooms is dark.
+    Assumptions: the source needs 6 hours of repair, and a restart needs 15 minutes for each link. In any other room a team sets up manual work in half of (6 − maturity) hours, and the room then stays on.
+    Keys: arrows move, Enter sends a team, P stops the clock. The bank and its values are invented samples.</p>
+</main>
+<section id="report" hidden></section>
+
+<script type="module">
+import { createAtlas } from '../lib/capviz.js';
+
+const atlas = createAtlas(await (await fetch('../models/retail-bank.json')).json());
+const $ = s => document.querySelector(s);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---- The night: one engine for the game, for the forecast and for the search ----
+const STEP = 4;                 // four steps in one hour
+const END = 16 * STEP;          // 02:00 to 18:00
+const TEAMS = 3, SOURCE_HOURS = 6;
+const caps = atlas.leaves, at = new Map(caps.map((c, i) => [c.id, i]));
+const name = i => caps[i].short || caps[i].name;
+const links = atlas.links.map(l => ({ a: at.get(l.from.id), b: at.get(l.to.id), wait: l.delay * STEP })).filter(l => l.wait < END);
+const products = atlas.sets.get('products').items.map(p => ({ name: p.name, needs: p.nodes.map(n => at.get(n.id)) }));
+const work = (i, source) => i === source ? SOURCE_HOURS * STEP : Math.ceil((6 - caps[i].data.maturity) / 2 * STEP);
+
+function newNight(source, order = []) {
+  const n = { source, t: 0, down: new Int16Array(caps.length).fill(-1), hand: new Uint8Array(caps.length), jobs: [], queue: [...order], order: [],
+    dark: products.map(() => new Uint8Array(END)), darkRooms: 0 };
+  n.down[source] = 0;
+  assign(n);
+  return n;
+}
+function assign(n) {            // a free team takes the next room of the order
+  while (n.jobs.length < TEAMS && n.queue.length) {
+    const cap = n.queue.shift();
+    if (n.hand[cap]) continue;
+    n.jobs.push({ cap, from: n.t, to: n.t + work(cap, n.source) });
+    n.order.push(cap);
+  }
+}
+const feels = (n, l) => n.down[l.a] >= 0 && n.t - n.down[l.a] >= l.wait;
+function advance(n) {           // one quarter of an hour
+  products.forEach((p, k) => { if (p.needs.some(c => n.down[c] >= 0)) n.dark[k][n.t] = 1; });
+  n.t++;
+  for (const j of n.jobs) if (j.to <= n.t) { n.hand[j.cap] = 1; n.down[j.cap] = -1; }
+  n.jobs = n.jobs.filter(j => j.to > n.t);
+  const hit = new Uint8Array(caps.length);
+  hit[n.source] = 1;
+  for (const l of links) if (feels(n, l)) hit[l.b] = 1;
+  for (let i = 0; i < hit.length; i++) {
+    if (n.hand[i] || !hit[i]) n.down[i] = -1;
+    else { if (n.down[i] < 0) n.down[i] = n.t; n.darkRooms++; }
+  }
+  assign(n);
+}
+function play(source, order) { const n = newNight(source, order); while (n.t < END) advance(n); return n; }
+const hoursOf = lights => lights.reduce((a, b) => a + b, 0) / STEP;
+const total = n => n.dark.reduce((sum, d) => sum + hoursOf(d), 0);
+const copy = n => ({ ...n, down: n.down.slice(), hand: n.hand.slice(), jobs: [...n.jobs], queue: [...n.queue], order: [...n.order], dark: n.dark.map(d => d.slice()) });
+const closed = (n, k) => products[k].needs.some(c => n.down[c] >= 0);
+
+function forecast(night) {      // what happens if the player adds nothing to the order
+  const n = copy(night), room = new Map(), shop = new Map();
+  while (n.t < END) {
+    const before = n.down.slice(), was = products.map((_, k) => closed(n, k));
+    advance(n);
+    n.down.forEach((d, i) => { if (d >= 0 && before[i] < 0 && !room.has(i)) room.set(i, n.t); });
+    products.forEach((_, k) => { if (closed(n, k) !== was[k] && !shop.has(k)) shop.set(k, n.t); });
+  }
+  return { room, shop, settled: !room.size && !n.down.some(d => d >= 0) };
+}
+function reachOf(source) { const f = forecast(newNight(source)); return [source, ...[...f.room].sort((a, b) => a[1] - b[1]).map(e => e[0])]; }
+
+// The better order: grow orders step by step, keep the 8 best, play each one to 18:00.
+const score = n => total(n) * 1e4 + n.darkRooms;
+const found = new Map();
+function betterOrder(source) {
+  if (!found.has(source)) found.set(source, (async () => {
+    const choice = reachOf(source);
+    let keep = [{ order: [], s: score(play(source, [])) }], best = keep[0];
+    for (let depth = 0; depth < 9; depth++) {
+      await new Promise(r => setTimeout(r, 15));
+      const grown = [];
+      for (const k of keep) for (const c of choice) if (!k.order.includes(c)) {
+        const order = [...k.order, c];
+        grown.push({ order, s: score(play(source, order)) });
+      }
+      const seen = new Set();
+      keep = grown.sort((a, b) => a.s - b.s).filter(g => !seen.has(g.s) && seen.add(g.s)).slice(0, 8);
+      if (!keep.length) break;
+      if (keep[0].s < best.s) best = keep[0];
+    }
+    return polish(source, best.order);
+  })());
+  return found.get(source);
+}
+function trim(source, order) {  // drop each step that saves no product hours
+  let now = total(play(source, order));
+  for (let i = order.length - 1; i >= 0; i--) {
+    const less = order.filter((_, j) => j !== i), t = total(play(source, less));
+    if (t <= now) { order = less; now = t; }
+  }
+  return order;
+}
+function polish(source, order) { // then repeat the best single change until none helps
+  for (let c; (c = oneChange(source, order)).saves > 0;) order = c.order;
+  return trim(source, order);
+}
+function oneChange(source, order) { // the single move or addition that helps this order most
+  const now = total(play(source, order));
+  let best = { saves: 0 };
+  for (const cap of reachOf(source)) {
+    const rest = order.filter(c => c !== cap);
+    for (let i = 0; i <= rest.length; i++) {
+      const tried = [...rest.slice(0, i), cap, ...rest.slice(i)], saves = now - total(play(source, tried));
+      if (saves > best.saves) best = { saves, cap, order: tried, before: rest[i], first: i < TEAMS };
+    }
+  }
+  return best;
+}
+
+// ---- Words ----
+const clock = t => { const m = Math.floor(120 + t / STEP * 60 + 1e-6); return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const span = t => { const m = Math.round(t / STEP * 60), h = Math.floor(m / 60); return [h && `${h} h`, m % 60 && `${m % 60} min`].filter(Boolean).join(' ') || '0 h'; };
+const hours = h => `${+h.toFixed(2)} ${h === 1 ? 'hour' : 'hours'}`;
+const list = a => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const svg = (tag, attrs = {}) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+const figure = (x = 0, y = 0) => `M${x + 4} ${y}a2.6 2.6 0 1 1 0 5.2a2.6 2.6 0 0 1 0-5.2ZM${x + 1} ${y + 8.6}q0-2.6 3-2.6t3 2.6v5.4h-1.1v6h-3.8v-6h-1.1Z`;
+const person = h => { const s = svg('svg', { width: h * .4, height: h, viewBox: '0 0 8 20', 'aria-hidden': true }); s.append(svg('path', { d: figure() })); return s; };
+const crowd = (n, perRow, step = 9) => Array.from({ length: Math.ceil(n) }, (_, i) => figure(i % perRow * step, Math.floor(i / perRow) * 23)).join('');
+
+// ---- State of the page ----
+let night, future, reach, mode, fast = false, part = 0, last = 0, replay = null, lastReport = null;
+let rooms = new Map(), shops = [], wires = [];
+
+function begin(source, order = null) {
+  night = newNight(source, order || []);
+  replay = order;
+  mode = order ? 'run' : 'hold';
+  fast = false; part = 0;
+  reach = reachOf(source);
+  document.body.classList.remove('day');
+  $('#report').hidden = true; $('#game').hidden = false;
+  $('#source').value = source; $('#source').disabled = !!order;
+  $('#again').textContent = order ? 'Back to the report' : 'Restart';
+  say(order ? 'You see the better order. The teams follow it alone.' : `Repair takes ${SOURCE_HOURS} hours. Manual work in another room is ready in ${handTimes()}. Click three rooms to send your teams.`);
+  build(); refresh();
+  setTimeout(() => betterOrder(source), 400);
+}
+const handTimes = () => { const t = reach.filter(c => c !== night.source).map(c => work(c, night.source)); return `${span(Math.min(...t))} to ${span(Math.max(...t))}`; };
+const say = text => { $('#say').textContent = text; };
+
+// ---- The building: floors are domains, rooms are capabilities, a shaft carries the links ----
+function build() {
+  const stage = $('#stage'), W = stage.clientWidth, slim = W < 900;
+  const g = slim ? { left: 6, label: 0, shaft: 24, slab: 9, quiet: 14, title: 16, street: 92, top: 0 }
+                 : { left: 20, label: 132, shaft: 66, slab: innerHeight < 780 ? 12 : 15, quiet: innerHeight < 780 ? 15 : 20, title: 0, street: innerHeight < 780 ? 88 : 100, top: 134 };
+  const inner = W - g.left * 2 - g.label, risky = new Set(reach);
+  const shaftX = slim ? g.left : g.left + g.label + (inner - g.shaft) * .4;
+  stage.querySelectorAll(':scope > :not(svg)').forEach(e => e.remove());
+  rooms = new Map(); shops = [];
+  const art = $('#wires'); art.replaceChildren();
+  const wall = svg('g'); art.append(wall);
+  const box = (x, y, w, h, fill) => wall.append(svg('rect', { x, y, width: w, height: h, fill }));
+
+  // Floors from the roof to the basement. The street is above the last two.
+  // On a phone the shops come first, then the floors from the basement up, then the floors at rest.
+  const loud = d => d !== 'street' && d.leaves.some(c => risky.has(at.get(c.id))), upward = [...atlas.domains.slice(6, 7), ...atlas.domains.slice(0, 6).reverse(), atlas.domains[7]];
+  const order = slim ? ['street', ...upward.filter(loud), ...upward.filter(d => !loud(d))] : [...atlas.domains.slice(0, 6), 'street', ...atlas.domains.slice(6).reverse()];
+  const perRow = Math.max(4, Math.floor((inner - g.shaft) / 92));
+  const still = atlas.domains.filter(d => !loud(d)).length;
+  const free = innerHeight - 69 - g.top - g.street - 14 - atlas.domains.length * g.slab - still * g.quiet;
+  const high = slim ? 50 : Math.max(54, Math.min(76, free / order.filter(loud).length));
+  let y = g.top;
+  const spots = [];
+  for (const d of order) {
+    if (d === 'street') { spots.push({ street: y }); y += g.street + 14; continue; }
+    const all = d.leaves.map(c => at.get(c.id));
+    if (slim) y += g.title;
+    const top = y;
+    if (!slim) {                 // one row on each side of the shaft
+      const h = loud(d) ? high : g.quiet, unit = c => risky.has(c) ? 2.7 : 1, sum = a => a.reduce((s, c) => s + unit(c), 0);
+      let cut = 1;
+      for (let i = 1; i < all.length; i++) if (Math.abs(sum(all.slice(0, i)) / sum(all) - .4) < Math.abs(sum(all.slice(0, cut)) / sum(all) - .4)) cut = i;
+      for (const [part, x0, x1] of [[all.slice(0, cut), g.left + g.label, shaftX - 5], [all.slice(cut), shaftX + g.shaft + 5, W - g.left]]) row(part, x0, x1, y, h, unit);
+      y += h + g.slab;
+    } else {                     // as many rows as the rooms at risk need, thin panes for the others
+      const hot = all.filter(c => risky.has(c)), cold = all.filter(c => !risky.has(c)), count = Math.max(1, Math.ceil(hot.length / perRow));
+      for (let r = 0; r < count; r++) {
+        const pick = a => a.slice(Math.round(a.length * r / count), Math.round(a.length * (r + 1) / count));
+        const h = hot.length ? high : g.quiet;
+        row([...pick(hot), ...pick(cold)], shaftX + g.shaft + 3, W - g.left, y, h, c => risky.has(c) ? (hot.length === 1 ? 3 : 8.5) : 1);
+        y += h + g.slab;
+      }
+    }
+    const label = el('div', { className: 'floor', textContent: d.short || d.name });
+    label.style.cssText = slim ? `left:${shaftX + g.shaft + 3}px;top:${top - g.title}px;height:${g.title - 1}px` : `left:${g.left + 8}px;top:${top}px;width:${g.label - 14}px;height:${y - g.slab - top}px`;
+    stage.append(label);
+  }
+  function row(list, x0, x1, y, h, unit) {
+    const gap = 3, one = (x1 - x0 - gap * (list.length - 1)) / list.reduce((s, c) => s + unit(c), 0);
+    let x = x0;
+    for (const c of list) { const w = one * unit(c); spots.push({ c, x, y, w, h, lane: y + h }); x += w + gap; }
+  }
+  const bottom = y, street = spots.find(s => 'street' in s).street;
+  stage.style.height = `${bottom}px`;
+
+  // Walls, slabs, shaft, street
+  box(g.left - 5, g.top - g.slab, W - g.left * 2 + 10, bottom - g.top + g.slab, 'var(--wall)');
+  box(0, street + g.street, W, bottom, 'var(--slab)');
+  box(g.left - 5, street + g.street, W - g.left * 2 + 10, bottom, 'var(--wall)');
+  for (const ly of new Set(spots.filter(s => s.lane).map(s => s.lane))) box(g.left - 5, ly, W - g.left * 2 + 10, g.slab, 'var(--slab)');
+  box(shaftX, g.top - (slim ? 0 : 20), g.shaft, bottom - g.top + 20, 'var(--slab)');
+  box(0, street + g.street, W, 8, '#4c7467');
+  const tower = $('#clock');
+  const mid = shaftX + g.shaft / 2;
+  tower.style.cssText = slim ? `top:${$('#next').offsetTop + 4}px` : `left:${mid - 104}px;top:14px;width:208px;height:106px`;
+  $('#moon').style.left = `${mid + 118}px`;
+  $('#say').style.left = slim ? '' : `${mid + 196}px`;
+  $('#say').style.maxWidth = slim ? '' : `${Math.min(290, $('#next').offsetLeft - mid - 212)}px`;
+
+  // Rooms
+  for (const s of spots) if (s.c !== undefined) {
+    const at2 = `left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px`;
+    if (!risky.has(s.c)) { const p = el('div', { className: 'pane', title: `${caps[s.c].name}: the failure does not come here before 18:00` }); p.style.cssText = at2; stage.append(p); continue; }
+    const b = el('button', { className: 'room' }, el('span', { textContent: name(s.c) }), el('small'), el('i', {}, ...products.map(p => el('b', { className: p.needs.includes(s.c) ? 'on' : '' }))));
+    b.style.cssText = at2; b.dataset.cap = caps[s.c].id;
+    b.onclick = () => send(s.c);
+    b.onpointerenter = b.onfocus = () => look(s.c); b.onpointerleave = b.onblur = () => look(null);
+    stage.append(b); rooms.set(s.c, { ...s, b, text: b.querySelector('small') });
+  }
+  // Shops: two on the left of the shaft, three on the right
+  const sx = slim ? shaftX + g.shaft + 3 : g.left + g.label;
+  products.forEach((p, k) => {
+    const w = slim ? (W - g.left - sx - 12) / 5 : (inner - g.shaft - 20) / 5;
+    const x = slim ? sx + k * (w + 3) : k < 2 ? shaftX - 5 - (2 - k) * (w + 3) + 3 : shaftX + g.shaft + 5 + (k - 2) * (w + 3);
+    const s = el('div', { className: 'shop' }, el('b', { textContent: p.name }), el('span'));
+    s.style.cssText = `left:${x}px;top:${street}px;width:${w}px;height:${g.street}px`;
+    const perRow = slim ? 8 : 16, tall = slim ? 43 : 20, wide = Math.min(w - (slim ? 8 : 18), slim ? 90 : 200);
+    const people = svg('svg', { width: wide, height: slim ? 38 : 30, viewBox: `0 0 ${perRow * 9} ${tall}`, preserveAspectRatio: 'xMinYMax meet', 'aria-hidden': true }), path = people.appendChild(svg('path'));
+    s.append(people);
+    s.onpointerenter = () => p.needs.forEach(c => rooms.get(c)?.b.classList.add('near'));
+    s.onpointerleave = () => rooms.forEach(r => r.b.classList.remove('near'));
+    stage.append(s); shops.push({ s, text: s.querySelector('span'), path, perRow });
+  });
+  // Wires: down to the slab, along to the shaft, up or down, and along to the next room
+  const under = svg('g', { fill: 'none', stroke: 'var(--wire)', 'stroke-width': 1.4 }), tracks = svg('g', { fill: 'none', stroke: 'var(--alarm)', 'stroke-width': 1.6, opacity: .45 }), live = svg('g', { fill: 'none', 'stroke-linecap': 'round' }), heads = svg('g', { fill: '#ffd9cd' });
+  art.append(under, tracks, live, heads);
+  wires = links.filter(l => rooms.has(l.a) && rooms.has(l.b)).map((l, i) => {
+    const a = rooms.get(l.a), b = rooms.get(l.b), k = [...rooms.keys()].indexOf(l.a);
+    const xa = a.x + a.w * (.2 + .6 * ((i * 7) % 10) / 10), xb = b.x + b.w * (.15 + .7 * ((i * 3) % 10) / 10), off = 2 + (k * 5) % (g.slab - 3), sxx = shaftX + 5 + (k * 13) % (g.shaft - 9);
+    const pts = a.lane === b.lane && (slim || (a.x < shaftX) === (b.x < shaftX)) ? [[xa, a.lane - 2], [xa, a.lane + off], [xb, a.lane + off], [xb, b.lane]]
+      : [[xa, a.lane - 2], [xa, a.lane + off], [sxx, a.lane + off], [sxx, b.lane + off], [xb, b.lane + off], [xb, b.lane]];
+    const d = bend(pts, 4), line = svg('path', { d }), track = svg('path', { d }), head = svg('circle', { r: 4 });
+    under.append(svg('path', { d })); tracks.append(track); live.append(line); heads.append(head);
+    return { ...l, line, track, head, long: line.getTotalLength() };
+  });
+}
+function bend(p, r) {
+  let d = `M${p[0]}`;
+  for (let i = 1; i < p.length - 1; i++) {
+    const [a, b, c] = [p[i - 1], p[i], p[i + 1]], cut = (q) => { const L = Math.hypot(q[0] - b[0], q[1] - b[1]) || 1, m = Math.min(r, L / 2) / L; return [b[0] + (q[0] - b[0]) * m, b[1] + (q[1] - b[1]) * m]; };
+    d += `L${cut(a)}Q${b} ${cut(c)}`;
+  }
+  return d + `L${p.at(-1)}`;
+}
+
+// ---- What the player does ----
+function send(cap) {
+  if (replay || mode === 'over') return;
+  const job = night.jobs.findIndex(j => j.cap === cap), wait = night.queue.indexOf(cap);
+  if (night.hand[cap]) say(`${name(cap)} works already. Send the team to another room.`);
+  else if (job >= 0) { night.jobs.splice(job, 1); night.order.splice(night.order.lastIndexOf(cap), 1); say(`The team leaves ${name(cap)}. Its work there is lost.`); }
+  else if (wait >= 0) night.queue.splice(wait, 1);
+  else night.queue.push(cap);
+  assign(night);
+  if (mode === 'hold' && night.jobs.length === TEAMS) { mode = 'run'; say('The clock runs. Click more rooms to put them in line.'); }
+  refresh();
+  if (matchMedia('(hover: hover)').matches) look(cap); else $('#then').textContent = describe(cap);
+}
+function look(cap) {             // light up the shops that need this room, and say what it is
+  shops.forEach((s, k) => s.s.classList.toggle('near', cap !== null && products[k].needs.includes(cap)));
+  wires.forEach(w => { w.near = cap !== null && (w.a === cap || (w.b === cap && night.down[cap] >= 0 && feels(night, w))); });
+  if (cap !== null) $('#then').textContent = describe(cap); else drawOrder();
+  paint();
+}
+function describe(cap) {
+  const n = products.filter(p => p.needs.includes(cap)).length, need = n ? `${n} ${n === 1 ? 'product needs' : 'products need'} it.` : 'No product needs it directly.';
+  const w = waitsFor(cap);
+  return `${caps[cap].name}. ${need} ${night.hand[cap] ? '' : `A team needs ${span(work(cap, night.source))}.`} ${w.length ? `Waits for ${list(w.slice(0, 3).map(name))}.` : ''}`;
+}
+const waitsFor = (cap, n = night) => n.down[cap] < 0 ? [] : [...new Set(links.filter(l => l.b === cap && feels(n, l)).map(l => l.a))];
+function stuck(n, byHand) {      // the dark rooms that stay dark when the source works, and also this room by hand
+  const dark = new Set([...n.down.keys()].filter(c => n.down[c] >= 0 && c !== n.source && c !== byHand));
+  for (let size = 0; size !== dark.size;) {
+    size = dark.size;
+    for (const c of dark) if (!links.some(l => l.b === c && dark.has(l.a) && feels(n, l))) dark.delete(c);
+  }
+  return dark;
+}
+function knot(n) {               // the room that brings the most stuck rooms back, and the smallest circle of rooms around it
+  const all = stuck(n);
+  if (!all.size) return null;
+  const [key, rest] = [...all].map(c => [c, stuck(n, c).size]).reduce((a, b) => b[1] < a[1] ? b : a);
+  const trails = [[key]], seen = new Set();
+  for (const trail of trails) for (const c of waitsFor(trail.at(-1), n)) {
+    if (c === key) return { circle: trail, brings: all.size - 1 - rest, others: all.size - 1 };
+    if (all.has(c) && !seen.has(c)) { seen.add(c); trails.push([...trail, c]); }
+  }
+  return null;
+}
+
+// ---- Draw: refresh() once for each quarter of an hour, paint() for each frame ----
+function refresh() {
+  future = forecast(night);
+  const busy = new Map(night.jobs.map(j => [j.cap, j]));
+  for (const [c, r] of rooms) {
+    const off = night.down[c] >= 0, j = busy.get(c), next = future.room.get(c), q = night.queue.indexOf(c), was = r.b.classList.contains('off');
+    r.b.className = `room${off ? ' off' : ''}${j ? ' busy' : ''}${night.hand[c] ? ' hand' : ''}${next && !off ? ' falls' : ''}${c === night.source ? ' source' : ''}`;
+    if (off !== was) { r.b.classList.add('jolt'); }
+    const w = off ? waitsFor(c) : [];
+    r.text.textContent = j ? `team to ${clock(j.to)}` : night.hand[c] ? (c === night.source ? 'repaired' : 'by hand') : off ? (c === night.source ? 'the source' : !w.length ? 'starts again' : w.length > 1 ? `waits for ${w.length} rooms` : w[0] === night.source ? 'waits for source' : `waits: ${name(w[0])}`) : next ? `stops ${clock(next)}` : '';
+    if (off && !j && w.length === 1 && r.text.scrollWidth > r.text.clientWidth) r.text.textContent = 'waits for 1 room';
+    if (j) r.b.append(person(24));
+    r.b.querySelectorAll('em, svg').forEach(e => e.remove());
+    if (q >= 0) r.b.append(el('em', { textContent: q + 1 }));
+    r.b.setAttribute('aria-label', `${caps[c].name}. ${r.text.textContent || 'not at risk'}.${q >= 0 ? ` Number ${q + 1} in line.` : ''}`);
+  }
+  shops.forEach((s, k) => {
+    const off = closed(night, k), t = future.shop.get(k), h = hoursOf(night.dark[k]), dark = products[k].needs.filter(c => night.down[c] >= 0).length;
+    if (off !== s.s.classList.contains('off')) s.s.classList.toggle('jolt', true);
+    s.s.classList.toggle('off', off); s.s.classList.toggle('falls', !off && t !== undefined);
+    s.text.textContent = off ? (t ? `Opens ${clock(t)}` : `Closed: ${dark} dark ${dark === 1 ? 'room' : 'rooms'}`) : t ? `Stops ${clock(t)}` : h ? 'Open again' : 'Open';
+    s.path.setAttribute('d', crowd(h, s.perRow));
+    s.s.setAttribute('aria-label', `${products[k].name}: ${s.text.textContent}. ${hours(h)} stopped.`);
+  });
+  const soon = [...future.room].filter(([c]) => night.down[c] < 0).sort((a, b) => a[1] - b[1]).slice(0, 4);
+  $('#next ol').replaceChildren(...(soon.length ? soon.map(([c, t]) => el('li', {}, el('time', { textContent: clock(t) }), name(c))) : [el('li', { textContent: 'Nothing more will stop.' })]));
+  $('#teams').replaceChildren(...Array.from({ length: TEAMS }, (_, i) => {
+    const j = night.jobs[i], icon = person(36);
+    return el('div', { className: j ? 'team' : 'team free' }, icon, j ? el('span', {}, name(j.cap), el('span', { textContent: `ready ${clock(j.to)}` })) : el('span', {}, 'Free team', el('span', { textContent: 'Click a room' })));
+  }));
+  if (!$('.room:hover') && !document.activeElement?.matches('.room:focus-visible')) drawOrder();
+  $('#run').textContent = mode === 'hold' ? 'Start the clock' : `${mode === 'run' ? 'Pause' : 'Run'}${innerWidth < 900 ? `, ${clock(night.t)}` : ''}`;
+  $('#fast').setAttribute('aria-pressed', fast);
+  paint();
+}
+function drawOrder() {
+  $('#then').textContent = night.queue.length ? `Then: ${night.queue.map((c, i) => `${i + 1} ${name(c)}`).join(', ')}` : night.jobs.length < TEAMS && mode === 'run' && !fast && !replay && !future.settled ? 'The clock runs slowly while a team is free.' : mode === 'hold' ? (innerWidth < 900 ? 'Each room is one capability.' : 'Point at a room to see which products need it.') : 'Click more rooms to put them in line.';
+}
+function paint() {
+  const now = night.t + part;
+  $('#clock').textContent = clock(now);
+  const dawn = Math.max(0, Math.min(1, (now / STEP - 2) / 5));
+  $('#game').style.setProperty('--sky', `color-mix(in oklab, #1d3f39, #3d685c ${dawn * 100}%)`);
+  $('#moon').style.transform = `translateY(${Math.min(140, now / STEP * 26)}px)`;
+  const level = new Map();
+  for (const w of wires) {
+    const on = night.down[w.a] >= 0 && !night.hand[w.b], run = on ? Math.min(1, (now - night.down[w.a]) / w.wait) : 0, due = night.down[w.a] + w.wait, first = future.room.get(w.b);
+    const moving = on && run < 1 && night.down[w.b] < 0 && due < END, sharp = moving && due === first;
+    if (moving) level.set(w.b, Math.max(level.get(w.b) || 0, run));
+    w.line.style.display = on && (moving || run === 1) || w.near ? '' : 'none';
+    w.line.setAttribute('stroke-width', w.near ? 2.6 : sharp ? 3.2 : 1.2);
+    w.line.setAttribute('opacity', w.near || sharp ? 1 : moving ? .55 : .3);
+    w.line.setAttribute('stroke', w.near ? '#fff' : 'var(--alarm)');
+    w.line.setAttribute('stroke-dasharray', w.near ? 'none' : `${run * w.long} ${w.long + 9}`);
+    w.head.style.display = w.track.style.display = sharp ? '' : 'none';
+    if (sharp) { const p = w.line.getPointAtLength(run * w.long); w.head.setAttribute('cx', p.x); w.head.setAttribute('cy', p.y); }
+  }
+  for (const [c, r] of rooms) r.b.style.setProperty('--level', `${100 - 100 * (level.get(c) || 0)}%`);
+  for (const j of night.jobs) rooms.get(j.cap)?.b.style.setProperty('--done', `${100 * (now - j.from) / (j.to - j.from)}%`);
+}
+
+// ---- Time ----
+function frame(ms) {
+  const dt = Math.min(.1, (ms - last) / 1000); last = ms;
+  if (mode === 'run' && !$('#game').hidden) {
+    const waiting = night.jobs.length < TEAMS && !night.queue.length && !future.settled;
+    const secondsPerHour = fast ? .7 : replay ? 1.7 : waiting ? 11 : 4.5;
+    const before = part;
+    part += dt / secondsPerHour * STEP;
+    if (part >= 1) {
+      part -= 1; const had = night.down[night.source] >= 0;
+      advance(night); refresh();
+      if (had && night.down[night.source] < 0) sourceBack();
+      const quiet = !night.down.some(d => d >= 0) && !future.room.size;
+      if (night.t >= END || quiet) { mode = 'over'; part = 0; paint(); const ended = night; setTimeout(() => { if (night === ended && !$('#game').hidden) finish(); }, calm ? 200 : 1100); }
+    } else if (!calm) paint(); else if (Math.floor(before * 4) !== Math.floor(part * 4)) $('#clock').textContent = clock(night.t + part);
+  }
+  requestAnimationFrame(frame);
+}
+function sourceBack() {
+  const k = knot(night), started = k && [...night.queue, ...night.jobs.map(j => j.cap)].some(c => k.circle.includes(c));
+  say(k && !started ? `The source works again. But ${list(k.circle.map(name))} wait for each other. Start one by hand.` : 'The source works again.');
+}
+
+// ---- The morning report ----
+async function finish() {
+  if (replay) { replay = null; return showReport(lastReport); }
+  const n = copy(night); while (n.t < END) advance(n);
+  const source = n.source, value = o => total(play(source, o));
+  const best = [await betterOrder(source), polish(source, n.order)].sort((a, b) => value(a) - value(b))[0];
+  lastReport = { source, you: n, order: n.order, best, bestNight: play(source, best), sourceOnly: play(source, [source]), none: play(source, []) };
+  if (night.source === source && mode === 'over') showReport(lastReport);
+}
+function showReport(r) {
+  const you = total(r.you), better = total(r.bestNight), only = total(r.sourceOnly), none = total(r.none), smooth = total(play(r.source, r.order));
+  const won = you <= better, change = oneChange(r.source, r.order), stopped = products.filter((_, k) => r.sourceOnly.dark[k][END - 1]).length;
+  const use = won ? r.order : r.best, src = name(r.source), place = use.indexOf(r.source), late = place < 0 || place >= TEAMS;
+  const others = list(use.slice(0, place > 0 && late ? place : use.length).filter(c => c !== r.source).slice(0, 4).map(name));
+  const alone = stopped ? `, because with the repair alone ${stopped === products.length ? 'all' : `${stopped} of the`} ${products.length} products are still stopped ${END / STEP - SOURCE_HOURS} hours later` : '';
+  const plan = !late ? `After a failure of ${src}, one team repairs it${others ? ` while the other teams set up manual work in ${others}` : ''}${alone}.`
+    : `After a failure of ${src}, set up manual work in ${others} before you start the repair${alone}.`;
+  const slim = innerWidth < 900, perRow = slim ? 25 : 80, most = Math.max(none, you);
+  const row = (label, h, cls) => {
+    const w = Math.max(1, Math.min(perRow, Math.ceil(h))) * 9, rows = Math.max(1, Math.ceil(h / perRow)), s = svg('svg', { viewBox: `0 0 ${w} ${rows * 23 - 3}`, width: w * (slim ? 1.25 : Math.min(1.45, (Math.min(innerWidth, 1240) - 370) / most / 9)), 'aria-hidden': true });
+    s.append(svg('path', { d: crowd(h, perRow) }));
+    return [el('dt', { textContent: label }), el('dd', { className: cls }, s, `${+h.toFixed(2)}`)];
+  };
+  const strip = d => { const s = el('div', { className: 'strip' }); for (let i = 0; i < END; i++) if (d[i] && !d[i - 1]) { let j = i; while (d[j] && j < END) j++; const u = el('u'); u.style.left = `${i / END * 100}%`; u.style.width = `${(j - i) / END * 100}%`; s.append(u); } return s; };
+  const steps = (order, other) => el('ol', {}, ...order.map((c, i) => el('li', { textContent: name(c), className: other[i] === c ? 'same' : '' })));
+  const notes = [], k = knot(r.sourceOnly);
+  if (k) notes.push(`Why the repair is not enough: ${list(k.circle.map(name))} wait for each other, so they stay dark. When a team starts ${name(k.circle[0])} by hand, ${k.brings === k.others ? `all ${k.others}` : `${k.brings} of the ${k.others}`} other dark rooms start again.`);
+  if (you - smooth >= .5) notes.push(`Free teams and lost work cost you ${hours(you - smooth)}.`);
+  if (change.saves >= .5) notes.push(`One change helps your order most: start ${name(change.cap)} ${change.first ? 'with the first teams' : change.before === undefined ? 'as the last step' : `before ${name(change.before)}`}. It saves ${hours(change.saves)}.`);
+  if (won) notes.push('The search found no better order than yours.');
+  const copyKey = el('button', { className: 'key', textContent: 'Copy the sentence' });
+  copyKey.onclick = async () => { try { await navigator.clipboard.writeText(plan); copyKey.textContent = 'Copied'; } catch { getSelection().selectAllChildren($('#plan')); copyKey.textContent = 'Selected: copy it now'; } };
+  const again = el('button', { className: 'key main', textContent: 'Play again', onclick: () => begin(r.source) }), watch = el('button', { className: 'key', textContent: 'Watch the better order', onclick: () => begin(r.source, r.best) });
+  const title = el('h2', { tabIndex: -1, textContent: you ? `Your night: ${+you.toFixed(2)} product hours lost` : 'Your night: no product stopped' });
+  $('#report').replaceChildren(title,
+    el('dl', { id: 'crowds' }, ...row('No repair', none, ''), ...row('Only the source repaired', only, ''), ...row('Your order', you, 'you'), ...row('Better order', better, 'best')),
+    el('div', {},
+      el('h3', { textContent: 'For the continuity plan' }), el('p', { id: 'plan', textContent: plan }),
+      el('div', { className: 'acts' }, again, watch, copyKey),
+      el('div', { className: 'orders' }, el('div', {}, el('h3', { textContent: 'Your order' }), r.order.length ? steps(r.order, r.best) : el('p', { textContent: 'No room.' })), el('div', {}, el('h3', { textContent: 'Better order' }), steps(r.best, r.order)))),
+    el('div', {},
+      el('h3', { textContent: 'When each product was stopped' }),
+      el('div', { className: 'strips' }, ...products.flatMap((p, k) => [el('span', { className: 'product', textContent: p.name }),
+        el('span', { textContent: 'You' }), strip(r.you.dark[k]), el('span', { className: 'num', textContent: `${+hoursOf(r.you.dark[k]).toFixed(2)} h` }),
+        el('span', { textContent: 'Better' }), strip(r.bestNight.dark[k]), el('span', { className: 'num', textContent: `${+hoursOf(r.bestNight.dark[k]).toFixed(2)} h` })]),
+        el('div', { className: 'axis' }, ...['02:00', '06:00', '10:00', '14:00', '18:00'].map(t => el('span', { textContent: t })))),
+      el('div', { className: 'notes' }, ...notes.map(t => el('p', { textContent: t }))),
+      el('p', { className: 'small', textContent: `One figure is one hour without one product. Bold steps are the same in both orders. The page finds the better order like this: it adds one room at a time, plays each order to 18:00 with the same rules and ${TEAMS} teams, and keeps the 8 orders that lose the fewest hours. Then it tries each single change. It is a search, not a proof. Repair times and manual work are assumptions. The bank is an invented sample.` })));
+  $('#game').hidden = true; $('#report').hidden = false; document.body.classList.add('day');
+  scrollTo(0, 0); title.focus({ preventScroll: true });
+}
+
+// ---- Controls ----
+const toggle = () => { if (mode === 'over') return; mode = mode === 'run' ? 'pause' : 'run'; refresh(); };
+$('#run').onclick = toggle;
+$('#fast').onclick = () => { fast = !fast; if (mode !== 'over') mode = 'run'; refresh(); };
+$('#again').onclick = () => replay ? (replay = null, mode = 'over', showReport(lastReport)) : begin(night.source);
+$('#source').onchange = e => begin(+e.target.value);
+addEventListener('keydown', e => {
+  if ($('#game').hidden || e.target.matches('select') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key.toLowerCase() === 'p' || (e.key === ' ' && e.target === document.body)) { e.preventDefault(); toggle(); }
+  const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!way) return;
+  e.preventDefault();
+  const from = [...rooms.values()].find(r => r.b === document.activeElement);
+  if (!from) return rooms.get(night.source).b.focus();
+  const mid = r => [r.x + r.w / 2, r.y + r.h / 2], [x, y] = mid(from);
+  let best = null, near = 1e9;
+  for (const r of rooms.values()) { const [a, b] = mid(r), ahead = (a - x) * way[0] + (b - y) * way[1], side = Math.abs((a - x) * way[1]) + Math.abs((b - y) * way[0]); if (ahead > 4 && ahead + side * 3 < near) { near = ahead + side * 3; best = r; } }
+  best?.b.focus();
+});
+let width = 0;
+new ResizeObserver(() => { const w = $('#stage').clientWidth; if (w && night && Math.abs(w - width) > 1) { width = w; build(); refresh(); } }).observe($('#stage'));
+
+// Failures worth a night: it reaches many rooms, it stops at least four products, and the repair alone is too late
+for (const { i } of caps.map((_, i) => ({ i, r: reachOf(i).length, stop: play(i, []).dark.filter(d => d.some(Boolean)).length })).filter(x => x.r > 7 && x.stop > 3 && total(play(x.i, [x.i]))).sort((a, b) => b.r - a.r)) $('#source').append(el('option', { value: i, textContent: name(i) }));
+await document.fonts.ready;
+begin(at.get('iam'));
+requestAnimationFrame(t => { last = t; frame(t); });
+</script>
+</body>
+</html>
