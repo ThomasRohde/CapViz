@@ -190,8 +190,12 @@ test('a search with a time limit ends in time, with a good order', async () => {
     ),
   )
   const w = rules.createWorld(big, { repair: 30, length: 72 }),
+    hours = (order) => rules.lossOf(w, 0, order).hours,
     started = performance.now(),
     order = await rules.betterOrder(w, 0, { wait: rules.within(300) })
   assert.ok(performance.now() - started < 1500, `${performance.now() - started} ms`)
-  assert.ok(rules.lossOf(w, 0, order).hours < rules.lossOf(w, 0, [0]).hours)
+  assert.ok(hours(order) <= hours([0]))
+  // The clock of a busy machine does not decide how good the order is. So count the pauses, not the time.
+  let pauses = 0
+  assert.ok(hours(await rules.betterOrder(w, 0, { wait: () => ++pauses > 60 })) < hours([0]))
 })
