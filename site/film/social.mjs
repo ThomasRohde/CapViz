@@ -1,4 +1,4 @@
-// Make the clips for social media: node site/film/social.mjs [square] [vertical] [loop] [size] [size-vertical]
+// Make the clips for social media: node site/film/social.mjs [square] [vertical] [loop] [size-square] [size-vertical]
 //   [--stills 0,3.2] [--fps 30]
 // Make the pictures: node site/film/social.mjs cards
 // Run `npm run build:pages` first. The files go to .tmp/film/social, or to the folder after --to.
@@ -14,8 +14,8 @@ const work = '.tmp/film/social'
 const to = option('to') ?? work
 const fps = Number(option('fps') ?? 30)
 const stills = option('stills')
-const shapes = ['square', 'vertical', 'loop', 'size', 'size-vertical'].filter((s) => args.includes(s))
-const address = { size: 'clip=size&shape=square', 'size-vertical': 'clip=size&shape=vertical' }
+const shapes = ['square', 'vertical', 'loop', 'size-square', 'size-vertical'].filter((s) => args.includes(s))
+const address = { 'size-square': 'clip=size&shape=square', 'size-vertical': 'clip=size&shape=vertical' }
 const WORKERS = 2
 mkdirSync(work, { recursive: true })
 mkdirSync(to, { recursive: true })

@@ -413,9 +413,9 @@ window.seek = (t) => {
       img.style.zIndex = Math.round(now.s * 100)
     })
     home.style.opacity = clamp((since - 0.9) / 0.5)
-    // Then the camera waits, but never stops. At the end it goes into the mark.
+    // The camera comes to rest before the words. At the end it goes into the mark.
     const leave = ease(clamp((t - c.end.at + 0.2) / 1.2))
-    const calm = 1.035 - 0.035 * clamp(since / 7)
+    const calm = 1 + 0.035 * (1 - clamp(since / c.wall.words)) ** 2
     const s = leave ? CLOSE ** leave : calm
     const part = leave ? (s - 1) / (CLOSE - 1) : 0
     const x = leave ? (960 - mark.x * CLOSE) * part : 960 * (1 - calm)
