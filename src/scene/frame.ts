@@ -64,6 +64,8 @@ export interface Scene {
   figure: Box
   /** The place of each capability in the picture. */
   places: ReadonlyMap<string, Box>
+  /** Values that the view computes for a capability, as pairs of a label and a text. */
+  notes: ReadonlyMap<string, readonly [string, string][]>
   findings: Finding[]
   description: string
   support: Support
@@ -271,6 +273,7 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
     defs: c.defs,
     figure: { x: pad, y: top, width: c.width, height: c.height },
     places,
+    notes: c.notes,
     findings: c.findings,
     description: c.description || view.question,
     support: s,

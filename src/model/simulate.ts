@@ -650,7 +650,8 @@ function eventsOf(
   return events.sort((a, b) => a.hour - b.hour || turn.indexOf(a.kind) - turn.indexOf(b.kind))
 }
 
-const plural = (n: number, one: string, many: string) => n + ' ' + (n === 1 ? one : many)
+const written = (n: number) => n.toLocaleString('en-GB')
+const plural = (n: number, one: string, many: string) => written(n) + ' ' + (n === 1 ? one : many)
 const others = (n: number) => plural(n, 'other capability', 'other capabilities')
 
 /** A length of time in words. */
@@ -664,7 +665,8 @@ export function duration(hours: number): string {
 
 function names(atlas: Atlas, ids: readonly string[], most = 3) {
   const list = ids.map((id) => atlas.find(id)?.short ?? id)
-  if (list.length > most) return list.slice(0, most).join(', ') + ' and ' + (list.length - most) + ' more'
+  if (list.length > most)
+    return list.slice(0, most).join(', ') + ' and ' + written(list.length - most) + ' more'
   return list.length < 2 ? (list[0] ?? '') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1]
 }
 
@@ -714,7 +716,7 @@ function findingsOf(s: Simulation, atlas: Atlas): SimulationFinding[] {
     find(
       (ids.length === 1
         ? '1 capability is down longer than its tolerance'
-        : ids.length + ' capabilities are down longer than their tolerance') +
+        : written(ids.length) + ' capabilities are down longer than their tolerance') +
         '. ' +
         (ids.length === 1 ? 'It is ' : 'The first one is ') +
         names(atlas, [b.id]) +
@@ -752,7 +754,7 @@ function findingsOf(s: Simulation, atlas: Atlas): SimulationFinding[] {
       saved.length === 1
         ? 'The buffer saves ' + names(atlas, [closest.id]) + '. Its supplier is back in time.'
         : 'Buffers save ' +
-            saved.length +
+            written(saved.length) +
             ' capabilities. The closest call is ' +
             names(atlas, [closest.id]) +
             (closest.left ? ', with ' + duration(closest.left) + ' left.' : ', with no time left.'),

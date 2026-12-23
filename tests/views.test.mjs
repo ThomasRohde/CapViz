@@ -21,7 +21,7 @@ const ready = (atlas) =>
     .map((s) => s.view)
 
 test('each view tells what it is for', () => {
-  assert.ok(views.length >= 23)
+  assert.ok(views.length >= 42)
   assert.equal(new Set(views.map((v) => v.id)).size, views.length)
   for (const v of views) {
     assert.match(v.question, /\?$/, v.id)
@@ -32,7 +32,7 @@ test('each view tells what it is for', () => {
 test('the data decides which views are ready', () => {
   assert.equal(ready(all['retail-bank']).length, views.length)
   assert.equal(ready(all['city-hospital']).length, views.length - 3)
-  assert.equal(ready(all.airline).length, views.length - 5)
+  assert.equal(ready(all.airline).length, views.length - 10)
   assert.equal(ready(all.tiny).length, views.length)
   assert.deepEqual(ready(all['small-city']), ['map', 'deep', 'wordmap', 'periodic'])
   for (const s of overview(all['small-city']))

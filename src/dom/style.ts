@@ -1,3 +1,5 @@
+import { aliveCss } from '../views/alive.js'
+
 /** The style of the mounted view. All names begin with `cv-`, and a host can change the variables. */
 export const css = `
 .cv-host{position:relative;display:flex;flex-direction:column;min-width:0;font-family:var(--cv-font,inherit);color:var(--cv-ink)}
@@ -60,7 +62,7 @@ export const css = `
 .cv-empty strong{font-size:21px;line-height:1.2}
 .cv-empty p{margin:0 auto;max-width:46ch;opacity:.82}
 @media (prefers-reduced-motion:reduce){.cv-host *{transition:none!important}}
-`
+${aliveCss}`
 const id = 'capviz-style'
 /** Add the style one time for each document or shadow root. */
 export function addStyle(host: Element) {

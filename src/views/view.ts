@@ -55,6 +55,8 @@ export type Param =
       step: number
       default: number
       unit?: string
+      /** Words for the values, from the lowest one, for example the names of the months. */
+      labels?: readonly string[]
     }
   | {
       key: string
@@ -220,6 +222,9 @@ export class Data {
   }
 }
 
+/** Facts about the work, which say nothing about how good it is. */
+const apart = new Set(['automation', 'visibility'])
+
 /** Different measures can stand side by side only on one scale, so take the largest set that has one. */
 function sameScale(measures: readonly Measure[]): string[] {
   const sets = new Map<string, string[]>()
@@ -271,7 +276,7 @@ export function support(atlas: Atlas, view: View, encode: Encoding = {}): Suppor
         : ch.roles?.length && all.some((m) => ch.roles!.includes(m.role ?? '') && fits(m, ch))
           ? all.filter((m) => ch.roles!.includes(m.role ?? '') && fits(m, ch)).map((m) => m.id)
           : ch.any
-            ? sameScale(all.filter((m) => fits(m, ch)))
+            ? sameScale(all.filter((m) => fits(m, ch) && !apart.has(m.role ?? '')))
             : []
       if (ids.length >= (ch.min ?? 1)) found = ids
       if (found && !ch.optional)
@@ -335,6 +340,8 @@ export class Context extends Data {
   readonly findings: Finding[] = []
   /** Where each capability is. Selection, keyboard use and movement between views need it. */
   readonly places = new Map<string, Box>()
+  /** Values that the view computes for a capability. The tooltip shows them. */
+  readonly notes = new Map<string, [string, string][]>()
   description = ''
   /** The visible part of the full drawing. It is all of it, unless the view has a `sheet`. */
   readonly window: Box
@@ -495,6 +502,10 @@ export class Context extends Data {
     )
   }
 
+  /** Tell a value that this view computes for a capability, for example "Camp" and "3". */
+  note(node: Node, label: string, value: string) {
+    this.notes.set(node.id, [...(this.notes.get(node.id) ?? []), [label, value]])
+  }
   find(text: string, nodes: readonly Node[] = []) {
     // A group that the atlas made itself stands for the capability above it.
     const ids = nodes.map((x) => (x.implicit && !this.atlas.find(x.id) ? (x.parent?.id ?? x.id) : x.id))

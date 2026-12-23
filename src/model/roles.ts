@@ -30,6 +30,8 @@ export const measureRoles: Readonly<Record<string, readonly string[]>> = {
     'maxoutage',
   ],
   restart: ['restart', 'restarttime', 'recovery', 'recoverytime', 'rta', 'startup', 'startuptime'],
+  automation: ['automation', 'ai', 'aipotential', 'automatable', 'aishare', 'automationpotential'],
+  visibility: ['visibility', 'seen', 'visible', 'customerfacing', 'customercontact', 'frontstage'],
 }
 
 export const setRoles: Readonly<Record<string, readonly string[]>> = {

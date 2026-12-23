@@ -358,6 +358,12 @@ export function paint(scene: Scene): Item[] {
       const id = attrs['data-cap'] ?? attrs['data-group']
       return typeof id === 'string' && items.length > 1 ? [{ kind: 'group', id, items }] : items
     }
+    if (mark.tag === 'use') {
+      // Office does not know a mark that stands for another one, so draw the other one here.
+      const other = defs.get(String(attrs.href ?? '').slice(1))
+      const place = times(matrix, [1, 0, 0, 1, num(attrs.x), num(attrs.y)])
+      return other ? visit(other, { ...state, matrix: place }) : []
+    }
     if (mark.tag === 'text') return labels(mark, state, defs)
     const form = formOf(mark, state.matrix)
     if (form === undefined) return [{ kind: 'other', mark, matrix }]

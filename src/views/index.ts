@@ -22,6 +22,24 @@ import { territory } from './territory.js'
 import { transit } from './transit.js'
 import { wordmap } from './wordmap.js'
 import { zipper } from './zipper.js'
+import { arrivals } from './arrivals.js'
+import { ascent } from './ascent.js'
+import { autumn } from './autumn.js'
+import { circuit } from './circuit.js'
+import { clockwork } from './clockwork.js'
+import { constellations } from './constellations.js'
+import { division } from './division.js'
+import { eyes } from './eyes.js'
+import { forecast } from './forecast.js'
+import { fortress } from './fortress.js'
+import { halves } from './halves.js'
+import { iceberg } from './iceberg.js'
+import { ladders } from './ladders.js'
+import { orchard } from './orchard.js'
+import { pinball } from './pinball.js'
+import { receipt } from './receipt.js'
+import { spectrum } from './spectrum.js'
+import { table } from './table.js'
 import { ModelError } from '../model/types.js'
 import type { View } from './view.js'
 
@@ -50,6 +68,24 @@ export {
   transit,
   wordmap,
   zipper,
+  iceberg,
+  constellations,
+  clockwork,
+  division,
+  pinball,
+  ladders,
+  spectrum,
+  receipt,
+  fortress,
+  orchard,
+  autumn,
+  halves,
+  circuit,
+  eyes,
+  forecast,
+  arrivals,
+  table,
+  ascent,
 }
 /** All built-in views, in the order of the questions that they answer. */
 export const views: readonly View[] = [
@@ -77,6 +113,24 @@ export const views: readonly View[] = [
   loom,
   redline,
   zipper,
+  iceberg,
+  constellations,
+  clockwork,
+  division,
+  pinball,
+  ladders,
+  spectrum,
+  receipt,
+  fortress,
+  orchard,
+  autumn,
+  halves,
+  circuit,
+  eyes,
+  forecast,
+  arrivals,
+  table,
+  ascent,
 ]
 
 /** A built-in view by its id. A view object passes through, so that a host can use its own views. */

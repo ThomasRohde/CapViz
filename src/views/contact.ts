@@ -256,7 +256,7 @@ export const contact = defineView({
         0,
         low,
         w,
-        'Strong links across a domain border',
+        'Strong links across a ' + c.top + ' border',
         pairs.map((p, i) => ({
           name: i + 1 + '  ' + p.a.short + ' and ' + p.b.short,
           value: String(p.links),
@@ -296,7 +296,9 @@ export const contact = defineView({
     const top = [...pairs].sort((a, b) => b.links - a.links)[0]
     if (top)
       c.find(
-        'The strongest contact across a domain border is ' +
+        'The strongest contact across a ' +
+          c.top +
+          ' border is ' +
           top.a.short +
           ' and ' +
           top.b.short +

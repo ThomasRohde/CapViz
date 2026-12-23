@@ -1,0 +1,625 @@
+import type { Node } from '../model/types.js'
+import { circle, g, line, n, path, rect } from '../scene/node.js'
+import type { Mark } from '../scene/node.js'
+import { blob, clamp, overlap, polar, random, range, sum } from '../scene/geometry.js'
+import type { Box, Point } from '../scene/geometry.js'
+import { mix } from '../scene/color.js'
+import type { Theme } from '../scene/theme.js'
+import { alive } from './alive.js'
+import { contours } from './division-cell.js'
+import { layout, plateOf } from './division-layout.js'
+import type { Organelle } from './division-layout.js'
+import { firstSplit, splitsOf } from './division-split.js'
+import type { Copy, Split } from './division-split.js'
+import { halo, lower } from './parts.js'
+import { count, defineView, list } from './view.js'
+import type { Context } from './view.js'
+
+/** The colours of a stained slide, and of a cell in dark light with green threads. */
+const stains = {
+  light: {
+    ground: '#F6F2F5',
+    ghost: '#EFE7EE',
+    ghostCore: '#E7DAE6',
+    rim: '#8B5A8C',
+    skin: '#EBC9DA',
+    body: '#F8E6EE',
+    grain: '#DDB2C9',
+    core: '#54366F',
+    coreEdge: '#A884B8',
+    coreInk: '#FFFFFF',
+    thread: '#5F3B86',
+    fine: '#D3A9C4',
+  },
+  dark: {
+    ground: '#060A16',
+    ghost: '#0A1022',
+    ghostCore: '#0E1730',
+    rim: '#6C7FE0',
+    skin: '#1C2654',
+    body: '#111938',
+    grain: '#2C3B78',
+    core: '#2F49C4',
+    coreEdge: '#5F78E8',
+    coreInk: '#FFFFFF',
+    thread: '#4FE39A',
+    fine: '#24506A',
+  },
+}
+const stainOf = (t: Theme) => (t.dark ? stains.dark : stains.light)
+const groundOf = (t: Theme) => (t.name === 'print' ? '#FFFFFF' : stainOf(t).ground)
+
+const kinds = { domain: 'Domain', part: 'Part', product: 'Product', unit: 'Unit' }
+
+export const division = defineView({
+  id: 'division',
+  title: 'Cell division',
+  question: 'What must we cut or copy if one part leaves?',
+  family: 'connection',
+  guide:
+    'One part leaves in its own cell. The pairs in the waist are capabilities that both cells need. A full shape is the original, an empty shape is the copy to make or buy. Each thread is a link to cut.',
+  aspect: 1.6,
+  ground: groundOf,
+  channels: [
+    {
+      key: 'links',
+      label: 'Links',
+      kind: 'links',
+      hint: 'Add links between capabilities, from the one that supplies to the one that needs it.',
+    },
+    {
+      key: 'size',
+      label: 'Size',
+      kind: 'measure',
+      roles: ['cost', 'people'],
+      optional: true,
+      hint: 'Add a cost or a number of people.',
+    },
+    {
+      key: 'products',
+      label: 'Products that can leave',
+      kind: 'set',
+      roles: ['products'],
+      optional: true,
+      hint: 'Add a set of products with the capabilities that each one uses.',
+    },
+    {
+      key: 'units',
+      label: 'Units that can leave',
+      kind: 'set',
+      roles: ['units'],
+      optional: true,
+      hint: 'Add a set of units with the capabilities that each one has.',
+    },
+  ],
+  params: (data) => {
+    const splits = splitsOf(data)
+    return [
+      {
+        key: 'part',
+        label: 'Part that leaves',
+        type: 'choice',
+        options: splits.map((s) => ({ value: s.value, label: kinds[s.kind] + ': ' + s.name })),
+        default: firstSplit(splits).value,
+      },
+    ]
+  },
+  draw(c) {
+    const splits = splitsOf(c)
+    const s = splits.find((x) => x.value === c.param('part')) ?? firstSplit(splits)
+    const cost = c.maybe('size')
+    const stain = stainOf(c.theme)
+    const { width, height } = c
+    // The cells lie side by side, or one above the other in a tall space.
+    const tall = height > width * 1.1
+    const across = tall ? width : height
+    const at = (u: number, v: number): Point => (tall ? [v, u] : [u, v])
+    const most = Math.max(...splits.map((x) => x.copies.length))
+    const plate = plateOf(c, s, most, tall, across)
+    const weigh = (l: Node) => Math.max(0, cost ? (cost.of(l) ?? 0) : 1)
+    const { bodies, nuclei, far, waistAt, copies } = c.keep([s.value, cost?.id].join('|'), () =>
+      layout(c, s, plate, tall ? height : width, across, weigh),
+    )
+    const depth = (x: number, y: number) => -(tall ? far(y, x) : far(x, y))
+    const money = (nodes: readonly Node[]) => {
+      if (!cost) return ''
+      const text = cost.text(sum(nodes.map(weigh)))
+      return cost.unit ? text : lower(cost.label) + ' ' + text
+    }
+    const stay = c.atlas.leaves.filter((l) => !s.own.includes(l))
+
+    // Words stand in the open slide round the cells.
+    const words: Mark[] = []
+    const taken: Box[] = []
+    const open = (b: Box) =>
+      b.x >= 0 &&
+      b.y >= 0 &&
+      b.x + b.width <= width &&
+      b.y + b.height <= height &&
+      range(9).every((i) =>
+        range(9).every((j) => depth(b.x + (b.width * i) / 8, b.y + (b.height * j) / 8) < -14),
+      )
+    /** A large number and its meaning beside the waist, and a line that shows where to cut. */
+    const beside = (value: number, text: string, way: 1 | -1) => {
+      const [mx, my] = at(waistAt, across / 2)
+      for (let size = 66; size >= 24; size -= 3) {
+        const small = size > 40 ? 15 : 13
+        const lines = c.text.wrap(text, small, size > 40 ? 150 : 200)
+        const w = Math.max(
+          ...lines.map((l) => c.text.width(l, small)),
+          c.text.width(String(value), size, 700),
+        )
+        const h = size * 0.76 + lines.length * small * 1.2 + 4
+        const box = tall
+          ? { x: way < 0 ? 4 : width - w - 4, y: my - h / 2, width: w, height: h }
+          : { x: mx - w / 2, y: way < 0 ? 4 : height - h - 4, width: w, height: h }
+        if (!open({ ...box, x: box.x - 4, width: w + 8 })) continue
+        const x = box.x + w / 2
+        words.push(
+          c.label(x, box.y + size * 0.74, String(value), size, {
+            'text-anchor': 'middle',
+            'font-weight': 700,
+          }),
+          c.lines(x, box.y + size * 0.76 + small * 1.15, lines, small, small * 1.2, {
+            'text-anchor': 'middle',
+            fill: c.quiet,
+          }),
+        )
+        // From the words to the skin.
+        const from = way < 0 ? (tall ? box.x + w : box.y + h) : tall ? box.x : box.y
+        let to = from
+        while (depth(...at(waistAt, to)) < -7 && Math.abs(to - from) < across) to -= way
+        if (Math.abs(to - from) > 30)
+          words.push(
+            line(...at(waistAt, from - way * 9), ...at(waistAt, to), {
+              stroke: stain.rim,
+              'stroke-width': 1.6,
+              'stroke-dasharray': '7 6',
+            }),
+          )
+        const [bx, by] = at(waistAt - 10, Math.min(from, to))
+        const long = Math.abs(to - from)
+        taken.push(box, { x: bx, y: by, width: tall ? long : 20, height: tall ? 20 : long })
+        return
+      }
+    }
+    beside(
+      s.copies.length,
+      s.copies.length === 1 ? 'capability that both cells need' : 'capabilities that both cells need',
+      -1,
+    )
+    beside(s.cuts, s.cuts === 1 ? 'link to cut' : 'links to cut', 1)
+
+    /** The same question for the other parts of the same kind. A click opens one. */
+    const others = splits
+      .filter((x) => x.kind === s.kind && splits.length > 1)
+      .sort((x, y) => x.copies.length - y.copies.length || x.part.length - y.part.length)
+    const compare = (rows: readonly Split[], right: boolean) => {
+      const pitch = 23
+      const w = clamp(Math.max(...rows.map((x) => c.text.width(x.name, 13.5, 600))) + 118, 210, 300)
+      const h = 24 + rows.length * pitch
+      const box = { x: right ? width - w : 0, y: height - h, width: w, height: h }
+      if (!open(box)) return false
+      taken.push(box)
+      const name = w - 104
+      const longest = Math.max(1, ...others.map((x) => x.copies.length))
+      words.push(
+        c.label(box.x, box.y + 12, 'Copies if this ' + s.kind + ' leaves', 13.5, { fill: c.quiet }),
+        ...rows.map((x, i) => {
+          const y = box.y + 24 + (i + 0.5) * pitch
+          const on = x === s
+          return g(
+            { 'data-set': 'part=' + x.value },
+            rect(box.x, y - pitch / 2, w, pitch, { fill: c.ground, 'fill-opacity': 0 }),
+            c.label(box.x, y + 4.8, c.text.cut(x.name, 13.5, name - 8, on ? 700 : 500), 13.5, {
+              'font-weight': on ? 700 : 500,
+            }),
+            rect(box.x + name, y - 4.5, Math.max(2, (74 * x.copies.length) / longest), 9, {
+              rx: 4.5,
+              fill: on ? stain.thread : stain.fine,
+            }),
+            c.label(box.x + w, y + 4.8, String(x.copies.length), 13.5, {
+              'text-anchor': 'end',
+              'font-weight': on ? 700 : 500,
+            }),
+          )
+        }),
+      )
+      return true
+    }
+    // All of them, or the ones round the part of now if there is less space.
+    const now = others.indexOf(s)
+    for (let size = Math.min(12, others.length); size > 2; size--) {
+      const first = clamp(now - (size >> 1), 0, others.length - size)
+      const rows = others.slice(first, first + size)
+      if (compare(rows, true) || (tall && compare(rows, false))) break
+    }
+
+    // The slide, both cells with a double skin, and the small grains in them.
+    const [outside, body] = contours(depth, width, height, [0, 7]).map((rings) =>
+      rings.map((p) => blob(p.filter((_, i) => i % 2 === 0))).join(''),
+    )
+    const r = random(s.value)
+    const grains = range(520).flatMap(() => {
+      const x = r() * width,
+        y = r() * height
+      const hidden = bodies.some((b) => Math.hypot(b.u - (tall ? y : x), b.v - (tall ? x : y)) < b.room)
+      // No grains behind the names in the waist.
+      const [u, v] = tall ? [y, x] : [x, y]
+      const list =
+        Math.abs(u - waistAt) < (plate.depth * plate.step) / 2 && Math.abs(v - across / 2) < plate.waist / 2
+      return depth(x, y) > 13 && !hidden && !list ? ['M' + n(x) + ' ' + n(y) + 'h0'] : []
+    })
+    c.add(
+      ghosts(r, width, height, depth, taken).map(([x, y, size], i) =>
+        g(
+          alive('drift', { time: 26 + 5 * i, by: 6, delay: 7 * i }),
+          path(petal(x, y, size, i), { fill: stain.ghost }),
+          circle(x + size * 0.1, y - size * 0.08, size * 0.3, { fill: stain.ghostCore }),
+        ),
+      ),
+      path(outside, { fill: stain.skin, stroke: stain.rim, 'stroke-width': 2.6 }),
+      path(body, { fill: stain.body, stroke: stain.rim, 'stroke-width': 1.1, 'stroke-opacity': 0.75 }),
+      path(grains.join(''), {
+        ...alive('drift', { time: 16, by: 3 }),
+        fill: 'none',
+        stroke: stain.grain,
+        'stroke-width': 3,
+        'stroke-linecap': 'round',
+      }),
+    )
+
+    const placeOf = new Map(bodies.map((b) => [b.side + b.node.id, b]))
+    /** The middle of the circle in the picture. */
+    const dot = (b: Organelle): Point => {
+      const [x, y] = at(b.u, b.v)
+      return [x, y - b.lift]
+    }
+    const slot = new Map(
+      copies.map((x, i) => [
+        x,
+        {
+          u: waistAt + ((i % plate.depth) - (plate.depth - 1) / 2) * plate.step,
+          v: across / 2 + ((Math.floor(i / plate.depth) + 0.5) / plate.lanes - 0.5) * plate.waist,
+        },
+      ]),
+    )
+    const half = tall ? plate.step / 2 - 4 : plate.name / 2 + 9
+    const thread = (x: Copy, side: number, b: Organelle, attrs: Record<string, string | number>) => {
+      const way = side ? 1 : -1
+      const { u, v } = slot.get(x)!
+      const u0 = u + way * (half + 5)
+      const [ex, ey] = dot(b)
+      const [eu, ev] = tall ? [ey, ex] : [ex, ey]
+      const d = Math.abs(eu - u0) * 0.5
+      const p = [at(u0 + way * d, v), at(eu - way * d * 0.6, ev), [ex, ey]]
+      return path('M' + at(u0, v).map(n).join(' ') + 'C' + p.map((q) => q.map(n).join(' ')).join(' '), {
+        fill: 'none',
+        stroke: stain.thread,
+        ...attrs,
+      })
+    }
+    c.add(
+      // From the original, one strong thread for all the links that pass here.
+      copies.map((x) => {
+        const b = placeOf.get(Number(x.leaves) + x.node.id)!
+        return thread(x, Number(x.leaves), b, {
+          'stroke-width': 1.4 + 1.1 * x.ends.length,
+          'stroke-opacity': 0.32,
+          'stroke-linecap': 'round',
+        })
+      }),
+      // From the copy, one thread for each link that somebody must cut.
+      copies.flatMap((x) =>
+        x.ends.map((e) => {
+          const b = placeOf.get(Number(!x.leaves) + e.id)!
+          return thread(x, Number(!x.leaves), b, { 'stroke-width': 1.7 })
+        }),
+      ),
+      copies
+        .filter((x) => s.common.includes(x.node))
+        .map((x) =>
+          thread(x, 1, placeOf.get('1' + x.node.id)!, {
+            'stroke-width': 1.7,
+            'stroke-dasharray': '1 5',
+            'stroke-linecap': 'round',
+          }),
+        ),
+    )
+
+    // The nuclei say what each cell is.
+    const core = (side: 0 | 1, over: string, title: string, under: string[]) => {
+      const { u, v, a } = nuclei[side]
+      const [x, y] = at(u, v)
+      // The lines get shorter towards the top and the bottom of the circle. In a small one, the
+      // least important lines go.
+      const chord = (dy: number) => 2 * Math.sqrt(Math.max(0, (a - 3) ** 2 - dy * dy))
+      const lines = [over, ...under.filter(Boolean)]
+      const plans = [lines, lines.slice(0, -1), lines.slice(0, 1), ['']].flatMap(([over, ...rest]) =>
+        range(9).map((i) => {
+          const size = Math.max(9.5, clamp(a * 0.2, 9.5, 14) * (1 - i * 0.04))
+          const max = Math.min(side ? 20 : 23, size * 1.6)
+          const room = { width: a * 1.7, height: a * 0.8, max, min: 9.5, weight: 700, lines: 3 }
+          const name = c.text.place(title, room)
+          const h = name.height + (rest.length + 1) * size * 1.2 + 5
+          const ok = [over, ...rest].every(
+            (l, i, all) =>
+              c.text.width(l, size) <= chord(i ? h / 2 - (all.length - i - 1) * size * 1.2 : h / 2),
+          )
+          return { over, size, name, rest, h, ok }
+        }),
+      )
+      const { over: first, size, name, rest, h } = plans.find((x) => x.ok) ?? plans[plans.length - 1]
+      const top = y - h / 2
+      return [
+        path(
+          [8, 14]
+            .flatMap((far, k) =>
+              range(3).map((i) => {
+                const from = i * 2.1 + k * 0.5 + side
+                return (
+                  'M' +
+                  polar(x, y, a + far, from)
+                    .map(n)
+                    .join(' ') +
+                  'A' +
+                  n(a + far) +
+                  ' ' +
+                  n(a + far) +
+                  ' 0 0 1 ' +
+                  polar(x, y, a + far, from + 1.45 - k * 0.3)
+                    .map(n)
+                    .join(' ')
+                )
+              }),
+            )
+            .join(''),
+          {
+            fill: 'none',
+            stroke: stain.coreEdge,
+            'stroke-width': 2.4,
+            'stroke-linecap': 'round',
+            'stroke-opacity': 0.55,
+          },
+        ),
+        circle(x, y, a, { fill: stain.core }),
+        first &&
+          c.label(x, top + size * 0.9, first, size, { 'text-anchor': 'middle', fill: stain.coreInk }),
+        c.block(x, top + size * 1.2 + 1 + name.height / 2, name, {
+          'font-weight': 700,
+          fill: stain.coreInk,
+        }),
+        c.lines(x, top + size * 1.2 + name.height + 5 + size * 0.95, rest, size, size * 1.2, {
+          'text-anchor': 'middle',
+          fill: stain.coreInk,
+        }),
+      ]
+    }
+    c.add(
+      core(0, 'This stays', 'All the rest', [count(stay.length, 'capability'), money(stay)]),
+      core(1, 'This leaves', s.name, [count(s.own.length, 'capability'), money(s.own)]),
+    )
+
+    c.add(
+      bodies.map((b) => {
+        const hue = c.color(b.node)
+        const [x, y] = dot(b)
+        const calm = !b.side && !b.tied
+        const fill = b.hollow ? stain.body : calm ? mix(hue, stain.body, 0.62) : hue
+        const text =
+          b.tag &&
+          (b.tag.below
+            ? c.lines(x, y + b.r + 3 + b.tag.size * 0.86, b.tag.lines, b.tag.size, b.tag.leading, {
+                'text-anchor': 'middle',
+                'font-weight': 600,
+                ...halo(stain.body, 3),
+              })
+            : c.block(x, y, b.tag, { 'font-weight': 600, fill: b.hollow ? c.ink : c.on(fill) }))
+        const shape = circle(x, y, b.r, {
+          fill,
+          ...(b.hollow ? { stroke: hue, 'stroke-width': 2, 'stroke-dasharray': '5 3.5' } : {}),
+        })
+        return b.hollow
+          ? g({ 'data-cap': b.node.id }, shape, text)
+          : c.cap(b.node, { x: x - b.r, y: y - b.r, width: 2 * b.r, height: 2 * b.r }, {}, shape, text)
+      }),
+    )
+
+    // The pairs in the waist: a full half for the original, an empty one for the copy.
+    const arm = tall ? 12 : Math.min(8.5, plate.lane * 0.31)
+    c.add(
+      copies.map((x) => {
+        const { u, v } = slot.get(x)!
+        const [tx, ty] = at(u, v)
+        const wide = c.text.width(x.node.short, plate.size, 600)
+        const size = Math.max(9.5, plate.size * Math.min(1, plate.name / wide))
+        const line = { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }
+        const one = (way: number, full: boolean) => [
+          path(wing(u + way * half, v, way, arm, tall), {
+            ...line,
+            stroke: c.color(x.node),
+            'stroke-width': 6.2,
+          }),
+          !full &&
+            path(wing(u + way * half, v, way, arm, tall), {
+              ...line,
+              stroke: stain.body,
+              'stroke-width': 2.8,
+            }),
+        ]
+        return g(
+          { 'data-cap': x.node.id },
+          one(-1, !x.leaves),
+          one(1, x.leaves),
+          c.label(tx, ty + size * 0.35, c.text.cut(x.node.short, size, plate.name, 600), size, {
+            'text-anchor': 'middle',
+            'font-weight': 600,
+            ...halo(stain.body, 3.4),
+          }),
+        )
+      }),
+    )
+    c.add(words)
+
+    c.domainLegend()
+    const ink = c.quiet
+    c.legends.push(
+      {
+        type: 'art',
+        label: 'Original and copy',
+        width: 34,
+        height: 22,
+        marks: [-1, 1].flatMap((way) => [
+          path(wing(17 + way * 10, 11.5, way, 5.5), {
+            fill: 'none',
+            stroke: ink,
+            'stroke-width': 5.4,
+            'stroke-linecap': 'round',
+          }),
+          ...(way > 0
+            ? [
+                path(wing(17 + way * 10, 11.5, way, 5.5), {
+                  fill: 'none',
+                  stroke: c.ground,
+                  'stroke-width': 2.4,
+                  'stroke-linecap': 'round',
+                }),
+              ]
+            : []),
+        ]),
+      },
+      {
+        type: 'art',
+        label: 'Pale: not tied to the part',
+        width: 14,
+        height: 22,
+        marks: [circle(7, 11.5, 6.5, { fill: mix(c.color(c.atlas.domains[0]), stain.body, 0.62) })],
+      },
+    )
+    if (cost) c.legends.push({ type: 'items', label: 'Area: ' + lower(cost.label), items: [] })
+    findings(c, s, splits)
+    c.description =
+      'A cell that divides. The small cell is ' +
+      s.name +
+      ', which leaves. The large cell is all that stays.'
+  },
+})
+
+/** One half of a pair in the waist: a curved wing with its point to the outside. */
+const wing = (u: number, v: number, way: number, arm: number, tall = false) => {
+  // In a tall space the wings are above and below the name, so they are flat.
+  const d = tall ? 0.6 : 1
+  const p = (x: number, y: number) => (tall ? [y, x] : [x, y]).map(n).join(' ')
+  return (
+    'M' +
+    p(u - way * 5 * d, v - arm) +
+    'Q' +
+    p(u + way * 3 * d, v - arm * 0.75) +
+    ' ' +
+    p(u + way * 5 * d, v) +
+    'Q' +
+    p(u + way * 3 * d, v + arm * 0.75) +
+    ' ' +
+    p(u - way * 5 * d, v + arm)
+  )
+}
+
+/** Other cells on the slide, far out of the light. They are only the background. */
+function ghosts(
+  r: () => number,
+  width: number,
+  height: number,
+  depth: (x: number, y: number) => number,
+  taken: readonly Box[],
+) {
+  const out: [number, number, number][] = []
+  for (let i = 0; i < 160 && out.length < 9; i++) {
+    const size = 20 + 46 * r() ** 2
+    const x = size + 10 + r() * (width - 2 * size - 20),
+      y = size + 4 + r() * (height - 2 * size - 8)
+    const box = { x: x - size, y: y - size, width: 2 * size, height: 2 * size }
+    if (depth(x, y) > -size - 14 || taken.some((t) => overlap(t, box, 6))) continue
+    if (out.every(([a, b, s]) => Math.hypot(a - x, b - y) > s + size + 10)) out.push([x, y, size])
+  }
+  return out
+}
+
+/** A round shape that is not exact. */
+const petal = (x: number, y: number, r: number, turn: number) =>
+  blob(
+    range(14).map((i) => {
+      const a = (i / 14) * 2 * Math.PI
+      return polar(x, y, r * (1 + 0.07 * Math.sin(2 * a + turn * 1.7) + 0.04 * Math.sin(3 * a + turn)), a)
+    }),
+  )
+
+function findings(c: Context, s: Split, splits: readonly Split[]) {
+  const many = s.copies.length
+  if (!many)
+    c.find(s.name + ' can leave now. No other capability needs it, and it needs no other one.', s.own)
+  else
+    c.find(
+      'If ' +
+        (s.kind === 'product' ? '' : 'the ' + s.kind + ' ') +
+        s.name +
+        ' leaves, ' +
+        count(many, 'capability') +
+        ' must be copied and ' +
+        count(s.cuts, 'link') +
+        ' must be cut.',
+      s.copies.map((x) => x.node),
+    )
+  if (s.common.length)
+    c.find(
+      s.own.length
+        ? 'Only ' +
+            s.own.length +
+            ' of the ' +
+            s.part.length +
+            ' capabilities of ' +
+            s.name +
+            (s.own.length === 1 ? ' works' : ' work') +
+            ' for no other ' +
+            s.kind +
+            '.'
+        : s.name + ' has no capability of its own. Another ' + s.kind + ' uses each one.',
+      s.own.length ? s.own : s.common,
+    )
+  const strong = [...s.copies].sort((x, y) => y.ends.length - x.ends.length)[0]
+  if (strong?.ends.length > 1)
+    c.find(
+      strong.node.short +
+        ' is the strongest tie. ' +
+        strong.ends.length +
+        ' capabilities on the other side need it.',
+      [strong.node, ...strong.ends],
+    )
+  if (s.loose.length)
+    c.find(
+      list(s.loose.map((l) => l.short)) +
+        (s.loose.length === 1 ? ' supplies' : ' supply') +
+        ' only ' +
+        s.name +
+        '. ' +
+        (s.loose.length === 1 ? 'It' : 'They') +
+        ' can leave too.',
+      s.loose,
+    )
+  else {
+    const same = splits.filter((x) => x.kind === s.kind && x !== s)
+    const easy = same.reduce<Split | undefined>(
+      (a, b) => (!a || b.copies.length < a.copies.length ? b : a),
+      undefined,
+    )
+    if (easy && easy.copies.length < many)
+      c.find(
+        easy.name +
+          ' is the easiest ' +
+          s.kind +
+          ' to separate, with ' +
+          (easy.copies.length ? count(easy.copies.length, 'copy', 'copies') : 'no copy') +
+          '.',
+        easy.own.length ? easy.own : easy.common,
+      )
+  }
+}

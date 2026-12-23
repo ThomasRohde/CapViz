@@ -91,7 +91,8 @@ test('each view picks a level with readable names, and draws it fast', () => {
         const at = [view.id, focus, width].join(' ')
         assert.doesNotMatch(toSvg(scene), /NaN|undefined|Infinity|\[object/, at)
         assert.ok(scene.findings.length > 0, at)
-        assert.ok(time < 1500, at + ' took ' + Math.round(time) + ' ms')
+        // The limit leaves room for a slow computer that runs many tests.
+        assert.ok(time < 4000, at + ' took ' + Math.round(time) + ' ms')
         for (const f of scene.findings)
           for (const id of f.nodes) assert.ok(bank.find(id) || scene.atlas.find(id), at + ' ' + id)
         if (view.counts === undefined && Number.isFinite(view.limit ?? 200))

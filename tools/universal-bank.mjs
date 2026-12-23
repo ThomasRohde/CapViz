@@ -149,6 +149,30 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const pick = (list) => list[Math.floor(random() * list.length)]
 const lower = (s) => s[0].toLowerCase() + s.slice(1)
 const wave = () => random() + random() + random() - 1.5
+/** A number from a text. A new measure uses it, so that the older numbers stay as they are. */
+const chance = (text) => {
+  let n = 2166136261
+  for (const c of text) n = Math.imul(n ^ c.charCodeAt(0), 16777619)
+  n = Math.imul(n ^ (n >>> 15), 2246822507)
+  n = Math.imul(n ^ (n >>> 13), 3266489909)
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296
+}
+/**
+ * For each kind of work: the part that AI can do, the part that the customer sees (both in %),
+ * and the longest time that the bank can be without it, in hours.
+ */
+const nature = {
+  market: [58, 12, 120],
+  product: [40, 22, 120],
+  service: [55, 72, 12],
+  process: [68, 24, 12],
+  risk: [42, 8, 48],
+  finance: [60, 3, 72],
+  technology: [48, 4, 8],
+  data: [62, 3, 24],
+  people: [38, 2, 168],
+}
+const hours = [0.5, 1, 2, 4, 8, 12, 24, 48, 72, 120, 168, 240]
 
 const roots = []
 const leaves = []
@@ -184,6 +208,17 @@ for (const line of bank.trim().split('\n')) {
     // The aspects of a capability are measured at level 3. They apply to all that is below it.
     for (const aspect of ['people', 'process', 'data', 'technology', 'governance'])
       node[aspect] = clamp(Math.round((own + wave() * 1.1) * 2) / 2, 1, 5)
+    const [ai, seen, without] = nature[kind]
+    const near = (part, middle) => {
+      const v = middle + (chance(node.id + part) + chance(part + node.id) - 1) * 55
+      return clamp(Math.round(v / 5) * 5, 0, 95)
+    }
+    node.ai = near('ai', ai)
+    node.seen = seen < 5 && chance(node.id) < 0.7 ? 0 : near('seen', seen)
+    // A restart takes less time than the bank can wait, in all but a few capabilities.
+    const limit = hours.indexOf(without) + Math.round((chance(node.id + 'limit') - 0.5) * 4)
+    node.tolerance = hours[clamp(limit, 1, hours.length - 1)]
+    node.restart = hours[clamp(Math.round(limit * 0.55 + chance(node.id + 'restart') * 2.4 - 1), 0, 7)]
     node.decision = random() < 0.62 ? 'ours' : random() < 0.75 ? 'theirs' : 'new'
     const importance = clamp(Math.round(3 + wave() * 1.7), 1, 5)
     const fill = (n) => {
@@ -299,7 +334,11 @@ const model = {
     importance: { label: 'Strategic importance', role: 'importance', domain: [1, 5] },
     spend: { label: 'Yearly spend', role: 'cost', unit: 'million euro', aggregate: 'sum' },
     lead: { label: 'Lead over the market', role: 'advantage', unit: 'points', domain: [0, 100] },
+    tolerance: { label: 'Impact tolerance', role: 'tolerance', unit: 'hours' },
+    restart: { label: 'Restart time', role: 'restart', unit: 'hours' },
     assessed: { label: 'Last assessment', role: 'assessed' },
+    ai: { label: 'Work that AI can do', role: 'automation', unit: '%', domain: [0, 100] },
+    seen: { label: 'Seen by the customer', role: 'visibility', unit: '%', domain: [0, 100] },
     ...Object.fromEntries(
       ['People', 'Process', 'Data', 'Technology', 'Governance'].map((label) => [
         label.toLowerCase(),
