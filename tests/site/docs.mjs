@@ -19,6 +19,8 @@ const version = '1.1.0'
 const packages = {
   '1.0.0':
     'sha512-8jLdVY9htqVbr7Pv6m+G5Scee+HmW5dQataMzZDqPbZXJu3D/vjOVWT36iYhB3oZC6MjIxVgbr9EeZChkCRK6g==',
+  '1.1.0':
+    'sha512-qQCAefdrRv2hcPSYeelCCUC5PDgWBKyRxYvNnM24qpB7VwdaeiUnvQLHj/D9e7qYYt6u76oZiMOUg+cbBmJgmQ==',
 }
 
 const text = (path) => readFileSync(path, 'utf8')
