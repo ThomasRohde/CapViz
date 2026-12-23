@@ -64,6 +64,20 @@ try {
   await page.goForward()
   await view('zipper')
 
+  // The voice starts only after a click. It shows its words, and it stops with its view.
+  await page.click('#rail [data-open="iris"]')
+  await view('iris')
+  const listen = page.locator('.listen')
+  await listen.waitFor()
+  assert.equal(await page.locator('.voiceBar').count(), 0)
+  await listen.click()
+  await page.waitForFunction(() => /its target\?$/.test(document.querySelector('.voiceBar p')?.textContent))
+  assert.equal(await listen.textContent(), 'Stop')
+  await page.click('#rail [data-open="zipper"]')
+  await view('zipper')
+  await page.locator('.voiceBar').waitFor({ state: 'hidden' })
+  assert.equal(await listen.textContent(), 'Listen')
+
   // An address with a parameter and a selection.
   await page.goto(
     base + 'atlas/?view=shockwave&capability=payment-processing&hours=4&select=liquidity&theme=dark',
@@ -77,13 +91,13 @@ try {
   assert.equal(await page.getAttribute('#theme', 'aria-pressed'), 'true')
 
   // Find, with the keyboard only. The model comes late, so the page waits for it first.
-  await page.route('**/*.json', async (route) => {
+  await page.route('**/models/*.json', async (route) => {
     await new Promise((done) => setTimeout(done, 400))
     await route.continue()
   })
   await page.goto(base + 'atlas/?theme=light')
   await view('map')
-  await page.unroute('**/*.json')
+  await page.unroute('**/models/*.json')
   await page.keyboard.press('/')
   await page.keyboard.type('sanctions')
   await page.keyboard.press('Enter')

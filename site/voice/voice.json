@@ -1,0 +1,1387 @@
+{
+ "story/hero": {
+  "file": "story-hero.mp3",
+  "seconds": 9.47,
+  "lines": [
+   {
+    "who": "narrator",
+    "text": "This is a bank.",
+    "from": 0.12,
+    "to": 1.42
+   },
+   {
+    "who": "narrator",
+    "text": "It is not a real one, so we can be honest about it.",
+    "from": 1.42,
+    "to": 4.63
+   },
+   {
+    "who": "narrator",
+    "text": "Keep your eye on the boxes.",
+    "from": 5.13,
+    "to": 6.83
+   },
+   {
+    "who": "narrator",
+    "text": "The same ones stay with you to the end.",
+    "from": 6.83,
+    "to": 9.12
+   }
+  ]
+ },
+ "story/map": {
+  "file": "story-map.mp3",
+  "seconds": 16.32,
+  "lines": [
+   {
+    "who": "colleague",
+    "name": "New colleague:",
+    "text": "What does this bank do?",
+    "from": 0.12,
+    "to": 1.54
+   },
+   {
+    "who": "narrator",
+    "text": "Eighty-seven things.",
+    "from": 1.96,
+    "to": 3.74
+   },
+   {
+    "who": "narrator",
+    "text": "Each box is one capability, and each colour is a domain.",
+    "from": 3.74,
+    "to": 8.06
+   },
+   {
+    "who": "narrator",
+    "text": "Most companies have a map like this one.",
+    "from": 8.06,
+    "to": 10.56
+   },
+   {
+    "who": "narrator",
+    "text": "They put it on a wall, and nobody looks at it again.",
+    "from": 10.56,
+    "to": 13.53
+   },
+   {
+    "who": "narrator",
+    "text": "So let us ask it a question.",
+    "from": 14.03,
+    "to": 15.97
+   }
+  ]
+ },
+ "story/territory": {
+  "file": "story-territory.mp3",
+  "seconds": 16.48,
+  "lines": [
+   {
+    "who": "finance",
+    "name": "Finance:",
+    "text": "Where does the money go?",
+    "from": 0.12,
+    "to": 1.76
+   },
+   {
+    "who": "narrator",
+    "text": "Now the boxes become land, and land is money.",
+    "from": 2.18,
+    "to": 5.88
+   },
+   {
+    "who": "narrator",
+    "text": "The largest country is technology and data.",
+    "from": 5.88,
+    "to": 8.93
+   },
+   {
+    "who": "narrator",
+    "text": "It takes one hundred and seven million euros, of three hundred and eighty-eight.",
+    "from": 8.93,
+    "to": 13.36
+   },
+   {
+    "who": "narrator",
+    "text": "On the first map, you could not see that.",
+    "from": 13.86,
+    "to": 16.13
+   }
+  ]
+ },
+ "story/iris": {
+  "file": "story-iris.mp3",
+  "seconds": 15.15,
+  "lines": [
+   {
+    "who": "operations",
+    "name": "Operations:",
+    "text": "How far is each capability from its target?",
+    "from": 0.12,
+    "to": 2.74
+   },
+   {
+    "who": "narrator",
+    "text": "Put them in a circle.",
+    "from": 3.16,
+    "to": 4.49
+   },
+   {
+    "who": "narrator",
+    "text": "Solid colour is today, and the dark edge is the target.",
+    "from": 4.49,
+    "to": 8.36
+   },
+   {
+    "who": "narrator",
+    "text": "The mean is two point eight.",
+    "from": 8.36,
+    "to": 10.33
+   },
+   {
+    "who": "narrator",
+    "text": "The target is four.",
+    "from": 10.33,
+    "to": 11.93
+   },
+   {
+    "who": "narrator",
+    "text": "The pale part is the work that remains.",
+    "from": 12.43,
+    "to": 14.8
+   }
+  ]
+ },
+ "story/shockwave": {
+  "file": "story-shockwave.mp3",
+  "seconds": 16.17,
+  "lines": [
+   {
+    "who": "risk",
+    "name": "Risk:",
+    "text": "Payment processing stops.",
+    "from": 0.12,
+    "to": 2.1,
+    "hold": 0
+   },
+   {
+    "who": "risk",
+    "name": "Risk:",
+    "text": "Who feels it?",
+    "from": 2.1,
+    "to": 3.31
+   },
+   {
+    "who": "narrator",
+    "text": "After one hour, one capability.",
+    "from": 3.73,
+    "to": 6.28,
+    "hold": 0.06,
+    "still": true
+   },
+   {
+    "who": "narrator",
+    "text": "After one day, twelve.",
+    "from": 6.78,
+    "to": 8.67,
+    "hold": 0.56,
+    "still": true
+   },
+   {
+    "who": "narrator",
+    "text": "After one week, thirty.",
+    "from": 9.17,
+    "to": 11.12,
+    "hold": 0.9,
+    "still": true
+   },
+   {
+    "who": "narrator",
+    "text": "A failure does not stay where it starts.",
+    "from": 11.62,
+    "to": 14.11,
+    "hold": 1
+   },
+   {
+    "who": "narrator",
+    "text": "It goes where the links go.",
+    "from": 14.11,
+    "to": 15.82
+   }
+  ]
+ },
+ "story/fog": {
+  "file": "story-fog.mp3",
+  "seconds": 14.62,
+  "lines": [
+   {
+    "who": "risk",
+    "name": "Risk:",
+    "text": "How much of this map can we trust?",
+    "from": 0.12,
+    "to": 2.23,
+    "hold": 0
+   },
+   {
+    "who": "narrator",
+    "text": "Every score has an age.",
+    "from": 2.65,
+    "to": 4.55,
+    "hold": 0,
+    "still": true
+   },
+   {
+    "who": "narrator",
+    "text": "Today, sixty-eight of them are still good.",
+    "from": 4.55,
+    "to": 7.24
+   },
+   {
+    "who": "narrator",
+    "text": "If nobody looks again, the fog comes in.",
+    "from": 7.74,
+    "to": 10.63,
+    "hold": 0.12
+   },
+   {
+    "who": "narrator",
+    "text": "After one year, there is no score that you can trust.",
+    "from": 11.13,
+    "to": 14.27,
+    "hold": 0.9
+   }
+  ]
+ },
+ "story/sealevel": {
+  "file": "story-sealevel.mp3",
+  "seconds": 19.97,
+  "lines": [
+   {
+    "who": "strategy",
+    "name": "Strategy:",
+    "text": "What still sets us apart?",
+    "from": 0.12,
+    "to": 2.17,
+    "hold": 0
+   },
+   {
+    "who": "narrator",
+    "text": "Height is the lead over the market.",
+    "from": 2.59,
+    "to": 4.79,
+    "hold": 0
+   },
+   {
+    "who": "narrator",
+    "text": "The sea is what every bank can do.",
+    "from": 4.79,
+    "to": 7.21
+   },
+   {
+    "who": "narrator",
+    "text": "Then the others catch up, and the water rises.",
+    "from": 7.71,
+    "to": 10.63,
+    "hold": 0.15
+   },
+   {
+    "who": "narrator",
+    "text": "These few islands are the reasons to choose this bank.",
+    "from": 11.13,
+    "to": 14.36,
+    "hold": 0.9
+   },
+   {
+    "who": "narrator",
+    "text": "One model, and nobody drew a new map.",
+    "from": 14.86,
+    "to": 17.59,
+    "hold": 1
+   },
+   {
+    "who": "narrator",
+    "text": "Now ask your own question.",
+    "from": 17.59,
+    "to": 19.62
+   }
+  ]
+ },
+ "tour/map": {
+  "file": "tour-map.mp3",
+  "seconds": 6.58,
+  "lines": [
+   {
+    "who": "narrator",
+    "text": "Start with one page.",
+    "from": 0.12,
+    "to": 1.77
+   },
+   {
+    "who": "narrator",
+    "text": "Every capability has one place, and everybody knows where it is.",
+    "from": 1.77,
+    "to": 6.23
+   }
+  ]
+ },
+ "tour/territory": {
+  "file": "tour-territory.mp3",
+  "seconds": 4.97,
+  "lines": [
+   {
+    "who": "narrator",
+    "text": "The same capabilities, with the money.",
+    "from": 0.12,
+    "to": 2.63
+   },
+   {
+    "who": "narrator",
+    "text": "The land area is the cost.",
+    "from": 2.63,
+    "to": 4.62
+   }
+  ]
+ },
+ "tour/mobile": {
+  "file": "tour-mobile.mp3",
+  "seconds": 5.08,
+  "lines": [
+   {
+    "who": "narrator",
+    "text": "Does the money follow the strategy?",
+    "from": 0.12,
+    "to": 2.13
+   },
+   {
+    "who": "narrator",
+    "text": "A beam that is not level says no.",
+    "from": 2.13,
+    "to": 4.73
+   }
+  ]
+ },
+ "tour/iris": {
+  "file": "tour-iris.mp3",
+  "seconds": 5.65,
+  "lines": [
+   {
+    "who": "narrator",
+    "text": "Now the state.",
+    "from": 0.12,
+    "to": 1.39
+   },
+   {
+    "who": "narrator",
+    "text": "Each spoke shows how far a capability is from its target.",
+    "from": 1.39,
+    "to": 5.3
+   }
+  ]
+ },
+ "tour/garden": {
+  "file": "tour-garden.mp3",
+  "seconds": 3.83,
+  "lines": [
+   {
+    "who": "narrator",
+    "text": "What holds a group back?",
+    "from": 0.12,
+    "to": 1.77
+   },
+   {
+    "who": "narrator",
+    "text": "Look for the white petal.",
+    "from": 1.77,
+    "to": 3.48
+   }
+  ]
+ },
+ "tour/fog": {
+  "file": "tour-fog.mp3",
+  "seconds": 4.71,
+  "lines": [
+   {
+    "who": "narrator",
+    "text": "But is the data new?",
+    "from": 0.12,
+    "to": 1.8
+   },
+   {
+    "who": "narrator",
+    "text": "Move the time, and the fog comes in.",
+    "from": 1.8,
+    "to": 4.36
+   }
+  ]
+ },
+ "tour/transit": {
+  "file": "tour-transit.mp3",
+  "seconds": 4.46,
+  "lines": [
+   {
+    "who": "narrator",
+    "text": "Customers do not see capabilities.",
+    "from": 0.12,
+    "to": 2.6
+   },
+   {
+    "who": "narrator",
+    "text": "They travel through them.",
+    "from": 2.6,
+    "to": 4.11
+   }
+  ]
+ },
+ "tour/shockwave": {
+  "file": "tour-shockwave.mp3",
+  "seconds": 4.54,
+  "lines": [
+   {
+    "who": "narrator",
+    "text": "If one capability stops, the failure moves out like a wave.",
+    "from": 0.12,
+    "to": 4.19
+   }
+  ]
+ },
+ "tour/bedrock": {
+  "file": "tour-bedrock.mp3",
+  "seconds": 5.27,
+  "lines": [
+   {
+    "who": "narrator",
+    "text": "Below each group there is technology.",
+    "from": 0.12,
+    "to": 2.56
+   },
+   {
+    "who": "narrator",
+    "text": "The cracks show the end of support.",
+    "from": 2.56,
+    "to": 4.92
+   }
+  ]
+ },
+ "tour/pulse": {
+  "file": "tour-pulse.mp3",
+  "seconds": 5.25,
+  "lines": [
+   {
+    "who": "narrator",
+    "text": "Each group has a rhythm.",
+    "from": 0.12,
+    "to": 1.78
+   },
+   {
+    "who": "narrator",
+    "text": "The light columns are the times for a large change.",
+    "from": 1.78,
+    "to": 4.9
+   }
+  ]
+ },
+ "tour/loom": {
+  "file": "tour-loom.mp3",
+  "seconds": 4.89,
+  "lines": [
+   {
+    "who": "narrator",
+    "text": "This is where the change programmes meet.",
+    "from": 0.12,
+    "to": 2.49
+   },
+   {
+    "who": "narrator",
+    "text": "A red knot is a collision.",
+    "from": 2.49,
+    "to": 4.54
+   }
+  ]
+ },
+ "tour/redline": {
+  "file": "tour-redline.mp3",
+  "seconds": 3.15,
+  "lines": [
+   {
+    "who": "narrator",
+    "text": "And this is what changed since the last version.",
+    "from": 0.12,
+    "to": 2.8
+   }
+  ]
+ },
+ "tour/end": {
+  "file": "tour-end.mp3",
+  "seconds": 3.91,
+  "lines": [
+   {
+    "who": "narrator",
+    "text": "One model made all of these.",
+    "from": 0.12,
+    "to": 2.1
+   },
+   {
+    "who": "narrator",
+    "text": "Yours can do the same.",
+    "from": 2.1,
+    "to": 3.56
+   }
+  ]
+ },
+ "view/map": {
+  "file": "view-map.mp3",
+  "seconds": 16.58,
+  "lines": [
+   {
+    "who": "colleague",
+    "name": "New colleague:",
+    "text": "Where does each capability live?",
+    "from": 0.12,
+    "to": 2.12
+   },
+   {
+    "who": "narrator",
+    "text": "Each box is one capability.",
+    "from": 2.54,
+    "to": 4.91
+   },
+   {
+    "who": "narrator",
+    "text": "Boxes sit in a group, and groups sit in a domain.",
+    "from": 4.91,
+    "to": 8.7
+   },
+   {
+    "who": "narrator",
+    "text": "Every capability has one place, and it stays there.",
+    "from": 8.7,
+    "to": 12.3
+   },
+   {
+    "who": "narrator",
+    "text": "So when you point at a box, everybody talks about the same thing.",
+    "from": 12.3,
+    "to": 16.23
+   }
+  ]
+ },
+ "view/wordmap": {
+  "file": "view-wordmap.mp3",
+  "seconds": 17.47,
+  "lines": [
+   {
+    "who": "colleague",
+    "name": "New colleague:",
+    "text": "Can I read the full model in one minute?",
+    "from": 0.12,
+    "to": 2.28
+   },
+   {
+    "who": "narrator",
+    "text": "Yes.",
+    "from": 2.7,
+    "to": 3.44
+   },
+   {
+    "who": "narrator",
+    "text": "There are no boxes here, only words.",
+    "from": 3.44,
+    "to": 6.25
+   },
+   {
+    "who": "narrator",
+    "text": "Large, heavy words are important to the strategy.",
+    "from": 6.25,
+    "to": 9.73
+   },
+   {
+    "who": "narrator",
+    "text": "An orange word with a dot is far from its target.",
+    "from": 9.73,
+    "to": 13.21
+   },
+   {
+    "who": "narrator",
+    "text": "So look for the words that are large and orange.",
+    "from": 13.21,
+    "to": 16.13
+   },
+   {
+    "who": "narrator",
+    "text": "Start there.",
+    "from": 16.13,
+    "to": 17.12
+   }
+  ]
+ },
+ "view/periodic": {
+  "file": "view-periodic.mp3",
+  "seconds": 15.02,
+  "lines": [
+   {
+    "who": "strategy",
+    "name": "Strategy:",
+    "text": "What is each product made of?",
+    "from": 0.12,
+    "to": 1.98
+   },
+   {
+    "who": "narrator",
+    "text": "Each capability is an element, and a product is a compound.",
+    "from": 2.4,
+    "to": 6.39
+   },
+   {
+    "who": "narrator",
+    "text": "Choose a product to see its elements.",
+    "from": 6.39,
+    "to": 8.89
+   },
+   {
+    "who": "narrator",
+    "text": "An element that is in many products is a good one to share.",
+    "from": 8.89,
+    "to": 12.39
+   },
+   {
+    "who": "narrator",
+    "text": "Build it once, and build it well.",
+    "from": 12.39,
+    "to": 14.67
+   }
+  ]
+ },
+ "view/patchwork": {
+  "file": "view-patchwork.mp3",
+  "seconds": 15.77,
+  "lines": [
+   {
+    "who": "finance",
+    "name": "Finance:",
+    "text": "Who does this work, and how many times?",
+    "from": 0.12,
+    "to": 2.95
+   },
+   {
+    "who": "narrator",
+    "text": "Each patch is a capability, and each colour is a unit that does the work.",
+    "from": 3.37,
+    "to": 8.03
+   },
+   {
+    "who": "narrator",
+    "text": "A plain patch has one owner.",
+    "from": 8.03,
+    "to": 10.19
+   },
+   {
+    "who": "narrator",
+    "text": "A patch with many triangles is the same work, in many units.",
+    "from": 10.19,
+    "to": 14.25
+   },
+   {
+    "who": "narrator",
+    "text": "Ask them why.",
+    "from": 14.25,
+    "to": 15.42
+   }
+  ]
+ },
+ "view/iris": {
+  "file": "view-iris.mp3",
+  "seconds": 15.61,
+  "lines": [
+   {
+    "who": "operations",
+    "name": "Operations:",
+    "text": "How far is each capability from its target?",
+    "from": 0.12,
+    "to": 2.74
+   },
+   {
+    "who": "narrator",
+    "text": "This is the full model in one circle.",
+    "from": 3.16,
+    "to": 5.79
+   },
+   {
+    "who": "narrator",
+    "text": "Each spoke is one capability.",
+    "from": 5.79,
+    "to": 8.2
+   },
+   {
+    "who": "narrator",
+    "text": "Solid colour is today, and the dark edge is the target.",
+    "from": 8.2,
+    "to": 12.07
+   },
+   {
+    "who": "narrator",
+    "text": "The pale part between them is the work that remains.",
+    "from": 12.07,
+    "to": 15.26
+   }
+  ]
+ },
+ "view/spread": {
+  "file": "view-spread.mp3",
+  "seconds": 16.11,
+  "lines": [
+   {
+    "who": "risk",
+    "name": "Risk:",
+    "text": "What does the heat map hide?",
+    "from": 0.12,
+    "to": 1.92
+   },
+   {
+    "who": "narrator",
+    "text": "It hides the differences.",
+    "from": 2.34,
+    "to": 4.07
+   },
+   {
+    "who": "narrator",
+    "text": "Here, each dot is one capability, and the short line is the mean of its group.",
+    "from": 4.07,
+    "to": 9.42
+   },
+   {
+    "who": "narrator",
+    "text": "A bold name is a warning.",
+    "from": 9.42,
+    "to": 11.51
+   },
+   {
+    "who": "narrator",
+    "text": "In that group the dots are far apart, and the mean does not tell you.",
+    "from": 11.51,
+    "to": 15.76
+   }
+  ]
+ },
+ "view/garden": {
+  "file": "view-garden.mp3",
+  "seconds": 15.26,
+  "lines": [
+   {
+    "who": "operations",
+    "name": "Operations:",
+    "text": "What holds each group back?",
+    "from": 0.12,
+    "to": 1.89
+   },
+   {
+    "who": "narrator",
+    "text": "Each flower is a group, and each petal is one aspect of its work.",
+    "from": 2.31,
+    "to": 6.59
+   },
+   {
+    "who": "narrator",
+    "text": "A long petal is strong.",
+    "from": 6.59,
+    "to": 8.51
+   },
+   {
+    "who": "narrator",
+    "text": "The white petal is the weakest one.",
+    "from": 8.51,
+    "to": 10.72
+   },
+   {
+    "who": "narrator",
+    "text": "You do not need a new garden.",
+    "from": 10.72,
+    "to": 12.71
+   },
+   {
+    "who": "narrator",
+    "text": "Take care of the white petal first.",
+    "from": 12.71,
+    "to": 14.91
+   }
+  ]
+ },
+ "view/fog": {
+  "file": "view-fog.mp3",
+  "seconds": 15.13,
+  "lines": [
+   {
+    "who": "risk",
+    "name": "Risk:",
+    "text": "How much of this map can we trust?",
+    "from": 0.12,
+    "to": 2.23
+   },
+   {
+    "who": "narrator",
+    "text": "A number looks certain, even when it is old.",
+    "from": 2.65,
+    "to": 5.65
+   },
+   {
+    "who": "narrator",
+    "text": "Here, fog covers each capability that nobody assessed for a long time.",
+    "from": 5.65,
+    "to": 10.64
+   },
+   {
+    "who": "narrator",
+    "text": "Move the time forward, and see what you lose when nobody looks again.",
+    "from": 10.64,
+    "to": 14.78
+   }
+  ]
+ },
+ "view/territory": {
+  "file": "view-territory.mp3",
+  "seconds": 15.75,
+  "lines": [
+   {
+    "who": "finance",
+    "name": "Finance:",
+    "text": "Where does the money go?",
+    "from": 0.12,
+    "to": 1.76
+   },
+   {
+    "who": "narrator",
+    "text": "Here, land is money.",
+    "from": 2.18,
+    "to": 4.45
+   },
+   {
+    "who": "narrator",
+    "text": "Each country is a domain, and a large area is a large cost.",
+    "from": 4.45,
+    "to": 9.04
+   },
+   {
+    "who": "narrator",
+    "text": "Look for a name that you do not know, on a lot of land.",
+    "from": 9.04,
+    "to": 12.52
+   },
+   {
+    "who": "narrator",
+    "text": "That is a good place to ask the next question.",
+    "from": 12.52,
+    "to": 15.4
+   }
+  ]
+ },
+ "view/relief": {
+  "file": "view-relief.mp3",
+  "seconds": 15.77,
+  "lines": [
+   {
+    "who": "finance",
+    "name": "Finance:",
+    "text": "Where is a lot of money on weak ground?",
+    "from": 0.12,
+    "to": 2.85
+   },
+   {
+    "who": "narrator",
+    "text": "A high block costs a lot.",
+    "from": 3.27,
+    "to": 5.34
+   },
+   {
+    "who": "narrator",
+    "text": "A pale roof is weak.",
+    "from": 5.34,
+    "to": 7.34
+   },
+   {
+    "who": "narrator",
+    "text": "A high block can be fine, and a pale roof can be fine.",
+    "from": 7.34,
+    "to": 11.03
+   },
+   {
+    "who": "narrator",
+    "text": "But a high block with a pale roof is a lot of money on weak ground.",
+    "from": 11.03,
+    "to": 15.42
+   }
+  ]
+ },
+ "view/mobile": {
+  "file": "view-mobile.mp3",
+  "seconds": 16.17,
+  "lines": [
+   {
+    "who": "strategy",
+    "name": "Strategy:",
+    "text": "Does the money follow the strategy?",
+    "from": 0.12,
+    "to": 1.94
+   },
+   {
+    "who": "narrator",
+    "text": "Each shape is a group, and its area is its money.",
+    "from": 2.36,
+    "to": 5.85
+   },
+   {
+    "who": "narrator",
+    "text": "Each beam hangs from its strategic centre.",
+    "from": 5.85,
+    "to": 8.98
+   },
+   {
+    "who": "narrator",
+    "text": "If the money and the strategy agree, the beam is level.",
+    "from": 8.98,
+    "to": 12.73
+   },
+   {
+    "who": "narrator",
+    "text": "The low side gets more money than its importance.",
+    "from": 12.73,
+    "to": 15.82
+   }
+  ]
+ },
+ "view/sealevel": {
+  "file": "view-sealevel.mp3",
+  "seconds": 14.76,
+  "lines": [
+   {
+    "who": "strategy",
+    "name": "Strategy:",
+    "text": "What still sets us apart when the market catches up?",
+    "from": 0.12,
+    "to": 3.17
+   },
+   {
+    "who": "narrator",
+    "text": "The height of the land is your lead.",
+    "from": 3.59,
+    "to": 5.64
+   },
+   {
+    "who": "narrator",
+    "text": "The sea is what everybody can do.",
+    "from": 5.64,
+    "to": 8.04
+   },
+   {
+    "who": "narrator",
+    "text": "Raise the sea, and see the land go under.",
+    "from": 8.04,
+    "to": 11.13
+   },
+   {
+    "who": "narrator",
+    "text": "The islands that stay are the reasons to choose you.",
+    "from": 11.13,
+    "to": 14.41
+   }
+  ]
+ },
+ "view/transit": {
+  "file": "view-transit.mp3",
+  "seconds": 17.71,
+  "lines": [
+   {
+    "who": "operations",
+    "name": "Operations:",
+    "text": "How does value flow through the capabilities?",
+    "from": 0.12,
+    "to": 2.72
+   },
+   {
+    "who": "narrator",
+    "text": "Customers do not see your capabilities.",
+    "from": 3.14,
+    "to": 5.6
+   },
+   {
+    "who": "narrator",
+    "text": "They travel through them.",
+    "from": 5.6,
+    "to": 7.21
+   },
+   {
+    "who": "narrator",
+    "text": "Each line is a journey, and each station is a capability.",
+    "from": 7.21,
+    "to": 11.33
+   },
+   {
+    "who": "narrator",
+    "text": "A yellow station is weak.",
+    "from": 11.33,
+    "to": 13.33
+   },
+   {
+    "who": "narrator",
+    "text": "If it is also a large station, more than one journey stops there.",
+    "from": 13.33,
+    "to": 17.36
+   }
+  ]
+ },
+ "view/contact": {
+  "file": "view-contact.mp3",
+  "seconds": 17.38,
+  "lines": [
+   {
+    "who": "planner",
+    "name": "Planning:",
+    "text": "Where are the natural seams in the organisation?",
+    "from": 0.12,
+    "to": 2.67
+   },
+   {
+    "who": "narrator",
+    "text": "Find two capabilities, and read down to the cell where they meet.",
+    "from": 3.09,
+    "to": 7.17
+   },
+   {
+    "who": "narrator",
+    "text": "A dark cell is a strong link.",
+    "from": 7.17,
+    "to": 9.65
+   },
+   {
+    "who": "narrator",
+    "text": "The line at the top shows the traffic across each cut.",
+    "from": 9.65,
+    "to": 13.19
+   },
+   {
+    "who": "narrator",
+    "text": "Where that line is low, you can divide the work with little pain.",
+    "from": 13.19,
+    "to": 17.03
+   }
+  ]
+ },
+ "view/shockwave": {
+  "file": "view-shockwave.mp3",
+  "seconds": 17.33,
+  "lines": [
+   {
+    "who": "risk",
+    "name": "Risk:",
+    "text": "If this capability stops, who feels it, and how soon?",
+    "from": 0.12,
+    "to": 4.03
+   },
+   {
+    "who": "narrator",
+    "text": "The capability that stops is at the centre, and distance is time.",
+    "from": 4.45,
+    "to": 8.9
+   },
+   {
+    "who": "narrator",
+    "text": "The names near the centre feel it first.",
+    "from": 8.9,
+    "to": 11.48
+   },
+   {
+    "who": "narrator",
+    "text": "The names at the edge feel it later.",
+    "from": 11.48,
+    "to": 13.86
+   },
+   {
+    "who": "narrator",
+    "text": "Select a different name, and make that one stop.",
+    "from": 13.86,
+    "to": 16.98
+   }
+  ]
+ },
+ "view/bedrock": {
+  "file": "view-bedrock.mp3",
+  "seconds": 16.22,
+  "lines": [
+   {
+    "who": "risk",
+    "name": "Risk:",
+    "text": "What does each capability stand on?",
+    "from": 0.12,
+    "to": 2.41
+   },
+   {
+    "who": "narrator",
+    "text": "The groups stand on the surface.",
+    "from": 2.83,
+    "to": 4.83
+   },
+   {
+    "who": "narrator",
+    "text": "The rock below is the technology that carries them.",
+    "from": 4.83,
+    "to": 7.9
+   },
+   {
+    "who": "narrator",
+    "text": "A wide layer carries many groups.",
+    "from": 7.9,
+    "to": 10.49
+   },
+   {
+    "who": "narrator",
+    "text": "A cracked layer is at the end of its support.",
+    "from": 10.49,
+    "to": 13.35
+   },
+   {
+    "who": "narrator",
+    "text": "Read down, and see what you stand on.",
+    "from": 13.35,
+    "to": 15.87
+   }
+  ]
+ },
+ "view/compass": {
+  "file": "view-compass.mp3",
+  "seconds": 15.33,
+  "lines": [
+   {
+    "who": "colleague",
+    "name": "New colleague:",
+    "text": "What is around this one capability?",
+    "from": 0.12,
+    "to": 2.31
+   },
+   {
+    "who": "narrator",
+    "text": "One capability is at the centre.",
+    "from": 2.73,
+    "to": 5.06
+   },
+   {
+    "who": "narrator",
+    "text": "In the west is what it needs.",
+    "from": 5.06,
+    "to": 7.18
+   },
+   {
+    "who": "narrator",
+    "text": "In the east is what needs it.",
+    "from": 7.18,
+    "to": 9.36
+   },
+   {
+    "who": "narrator",
+    "text": "Products are in the north, and technology is in the south.",
+    "from": 9.36,
+    "to": 13.09
+   },
+   {
+    "who": "narrator",
+    "text": "Select a neighbour to go there.",
+    "from": 13.09,
+    "to": 14.98
+   }
+  ]
+ },
+ "view/pulse": {
+  "file": "view-pulse.mp3",
+  "seconds": 14.4,
+  "lines": [
+   {
+    "who": "planner",
+    "name": "Planning:",
+    "text": "When is each capability busy?",
+    "from": 0.12,
+    "to": 2.08
+   },
+   {
+    "who": "narrator",
+    "text": "Each line is the load on one group.",
+    "from": 2.5,
+    "to": 5
+   },
+   {
+    "who": "narrator",
+    "text": "Orange is above the limit.",
+    "from": 5,
+    "to": 7.02
+   },
+   {
+    "who": "narrator",
+    "text": "Now look for the light columns.",
+    "from": 7.02,
+    "to": 9.12
+   },
+   {
+    "who": "narrator",
+    "text": "At those times, no group is above the limit.",
+    "from": 9.12,
+    "to": 12.13
+   },
+   {
+    "who": "narrator",
+    "text": "Put your large change there.",
+    "from": 12.13,
+    "to": 14.05
+   }
+  ]
+ },
+ "view/score": {
+  "file": "view-score.mp3",
+  "seconds": 16.37,
+  "lines": [
+   {
+    "who": "operations",
+    "name": "Operations:",
+    "text": "Who plays, and when, in one journey?",
+    "from": 0.12,
+    "to": 2.8
+   },
+   {
+    "who": "narrator",
+    "text": "This is a music score for one journey.",
+    "from": 3.22,
+    "to": 5.87
+   },
+   {
+    "who": "narrator",
+    "text": "Each staff is a domain, and each note is a capability at work.",
+    "from": 5.87,
+    "to": 10.5
+   },
+   {
+    "who": "narrator",
+    "text": "A yellow column is a chord, where many domains must play together.",
+    "from": 10.5,
+    "to": 14.7
+   },
+   {
+    "who": "narrator",
+    "text": "Practise that part.",
+    "from": 14.7,
+    "to": 16.02
+   }
+  ]
+ },
+ "view/loom": {
+  "file": "view-loom.mp3",
+  "seconds": 17.31,
+  "lines": [
+   {
+    "who": "planner",
+    "name": "Planning:",
+    "text": "Where do our change programmes collide?",
+    "from": 0.12,
+    "to": 2.22
+   },
+   {
+    "who": "narrator",
+    "text": "The vertical threads are your groups.",
+    "from": 2.64,
+    "to": 4.87
+   },
+   {
+    "who": "narrator",
+    "text": "The horizontal threads are your programmes.",
+    "from": 4.87,
+    "to": 7.54
+   },
+   {
+    "who": "narrator",
+    "text": "A programme goes over each group that it changes.",
+    "from": 7.54,
+    "to": 10.87
+   },
+   {
+    "who": "narrator",
+    "text": "A red knot is three programmes or more, in one group, at the same time.",
+    "from": 10.87,
+    "to": 15.74
+   },
+   {
+    "who": "narrator",
+    "text": "Move one of them.",
+    "from": 15.74,
+    "to": 16.96
+   }
+  ]
+ },
+ "view/redline": {
+  "file": "view-redline.mp3",
+  "seconds": 14.39,
+  "lines": [
+   {
+    "who": "colleague",
+    "name": "New colleague:",
+    "text": "What changed in the model?",
+    "from": 0.12,
+    "to": 1.56
+   },
+   {
+    "who": "narrator",
+    "text": "Here are two versions in one drawing.",
+    "from": 1.98,
+    "to": 4.51
+   },
+   {
+    "who": "narrator",
+    "text": "Capabilities without a change are quiet.",
+    "from": 4.51,
+    "to": 7.36
+   },
+   {
+    "who": "narrator",
+    "text": "The changes are loud.",
+    "from": 7.36,
+    "to": 9.19
+   },
+   {
+    "who": "narrator",
+    "text": "And each change has its place on the map, so everybody can see what you talk about.",
+    "from": 9.19,
+    "to": 14.04
+   }
+  ]
+ },
+ "view/zipper": {
+  "file": "view-zipper.mp3",
+  "seconds": 16.98,
+  "lines": [
+   {
+    "who": "strategy",
+    "name": "Strategy:",
+    "text": "What do we keep when two organisations become one?",
+    "from": 0.12,
+    "to": 3.4
+   },
+   {
+    "who": "narrator",
+    "text": "Each pair of teeth is one group, ours and theirs.",
+    "from": 3.82,
+    "to": 7.45
+   },
+   {
+    "who": "narrator",
+    "text": "A long bar is a high value.",
+    "from": 7.45,
+    "to": 9.83
+   },
+   {
+    "who": "narrator",
+    "text": "Below the slider, the decisions are made, and the zipper is closed.",
+    "from": 9.83,
+    "to": 13.94
+   },
+   {
+    "who": "narrator",
+    "text": "Above it, each group waits for an answer.",
+    "from": 13.94,
+    "to": 16.63
+   }
+  ]
+ }
+}

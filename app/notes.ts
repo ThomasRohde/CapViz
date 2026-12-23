@@ -1,5 +1,6 @@
 import type { Atlas, CapabilityNode, Finding, Scene } from 'capviz'
 import { el, get, plural } from './dom.js'
+import { wire } from './voice.js'
 
 export interface NotesActions {
   select(id: string | null): void
@@ -23,6 +24,7 @@ export class Notes {
       ...(node ? [this.capability(atlas, node)] : []),
       ...(scene ? [this.findings(scene.findings), this.guide(scene)] : []),
     )
+    void wire(get('notes'))
   }
 
   private findings(list: readonly Finding[]) {
@@ -53,7 +55,17 @@ export class Notes {
   }
 
   private guide(scene: Scene) {
-    return el('section', {}, el('h2', {}, 'How to read it'), el('p', { class: 'guide' }, scene.view.guide))
+    return el(
+      'section',
+      {},
+      el('h2', {}, 'How to read it'),
+      el('p', { class: 'guide' }, scene.view.guide),
+      el(
+        'button',
+        { type: 'button', class: 'listen', 'data-voice': 'view/' + scene.view.id, hidden: true },
+        'Listen',
+      ),
+    )
   }
 
   private capability(atlas: Atlas, node: CapabilityNode) {

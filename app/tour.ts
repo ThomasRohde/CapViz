@@ -1,5 +1,6 @@
 import type { Scene } from 'capviz'
 import { el, get } from './dom.js'
+import { hasVoice, silence, speak } from './voice.js'
 
 interface Stop {
   view: string
@@ -50,6 +51,9 @@ export class Tour {
   private at = 0
   private frame = 0
   private timer = 0
+  /** With the voice, the tour is a talk: it goes to the next stop by itself. */
+  private voice = false
+  private canSpeak = false
 
   constructor(private readonly act: TourActions) {
     addEventListener('keydown', (e) => {
@@ -66,7 +70,8 @@ export class Tour {
     return !this.box.hidden
   }
 
-  start() {
+  async start() {
+    this.canSpeak = await hasVoice('tour/map')
     const ready = this.act.ready()
     this.list = stops.filter((s) => ready.includes(s.view))
     this.box.hidden = false
@@ -77,6 +82,7 @@ export class Tour {
 
   close() {
     this.stop()
+    this.voice = false
     this.box.hidden = true
     document.body.classList.remove('touring')
     this.act.highlight(null)
@@ -85,6 +91,37 @@ export class Tour {
   private stop() {
     cancelAnimationFrame(this.frame)
     clearTimeout(this.timer)
+    clearTimeout(this.next)
+    void silence()
+  }
+
+  /** Say the words of this stop. Then wait until the picture is at rest, and go on. */
+  private async talk(id: string, rest: number) {
+    const at = this.at
+    const start = performance.now()
+    if (!(await speak('tour/' + id, { words: false }))) return
+    if (at !== this.at || !this.voice || id === 'end') return
+    const wait = Math.max(1300, rest - (performance.now() - start))
+    this.next = window.setTimeout(() => this.voice && at === this.at && this.step(1), wait)
+  }
+  private next = 0
+
+  private speaker() {
+    if (!this.canSpeak) return null
+    return el(
+      'button',
+      {
+        type: 'button',
+        id: 'tour-voice',
+        'aria-pressed': String(this.voice),
+        onclick: () => {
+          this.voice = !this.voice
+          this.show()
+          get('tour-voice').focus({ preventScroll: true })
+        },
+      },
+      this.voice ? 'Stop the voice' : 'Listen',
+    )
   }
 
   private step(by: number) {
@@ -119,6 +156,7 @@ export class Tour {
           button('Close', () => this.close()),
         ),
       )
+      if (this.voice) void this.talk('end', 0)
       return
     }
     const { play } = stop
@@ -139,10 +177,12 @@ export class Tour {
           { class: 'dots', 'aria-label': 'Step ' + (this.at + 1) + ' of ' + this.list.length },
           ...this.list.map((_, i) => el('i', { class: i === this.at ? 'on' : i < this.at ? 'past' : '' })),
         ),
+        this.speaker(),
         button('Close', () => this.close()),
       ),
     )
     get('tour-next').focus({ preventScroll: true })
+    if (this.voice) void this.talk(stop.view, play ? 7200 : 5200)
     const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches
     if (play && quiet) this.act.set({ [play.key]: play.to })
     else if (play) this.timer = window.setTimeout(() => this.run(play), 1500)
