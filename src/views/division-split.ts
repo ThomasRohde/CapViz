@@ -83,9 +83,11 @@ export function splitsOf(data: Data): Split[] {
 
 /**
  * The part to show first: a small part with many ties. A large part has many ties because it is large,
- * and that is no surprise.
+ * and that is no surprise. The same is true for a part that most of the others need, such as technology.
  */
-export function firstSplit(splits: readonly Split[]): Split {
+export function firstSplit(splits: readonly Split[], leaves: number): Split {
+  const needed = (s: Split) => new Set(s.copies.filter((x) => x.leaves).flatMap((x) => x.ends)).size
+  const some = splits.filter((s) => needed(s) < leaves / 2)
   const score = (s: Split) => s.cuts / Math.max(4, s.part.length)
-  return splits.reduce((a, b) => (score(b) > score(a) ? b : a))
+  return (some.length ? some : splits).reduce((a, b) => (score(b) > score(a) ? b : a))
 }
