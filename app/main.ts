@@ -481,6 +481,7 @@ async function open() {
   atlas = atlasOf(model, state)
   if (state.select && !atlas.find(state.select)) state.select = null
   start()
+  window.atlasApp = { view: () => first, go, views: views.map((v) => v.id) }
   if (embed) return
   rail.show(atlas, state.dark, state.view)
   fillModels()
@@ -492,8 +493,7 @@ void open()
 
 declare global {
   interface Window {
-    /** For tests and for a film of the app. */
+    /** For tests and for a film of the app. It is there when the first view is drawn. */
     atlasApp?: { view: () => Mounted; go: typeof go; views: readonly string[] }
   }
 }
-window.atlasApp = { view: () => first, go, views: views.map((v) => v.id) }

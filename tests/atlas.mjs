@@ -76,9 +76,14 @@ try {
   assert.match(await text('#notes h2.name'), /Liquidity/)
   assert.equal(await page.getAttribute('#theme', 'aria-pressed'), 'true')
 
-  // Find, with the keyboard only.
+  // Find, with the keyboard only. The model comes late, so the page waits for it first.
+  await page.route('**/*.json', async (route) => {
+    await new Promise((done) => setTimeout(done, 400))
+    await route.continue()
+  })
   await page.goto(base + 'atlas/?theme=light')
   await view('map')
+  await page.unroute('**/*.json')
   await page.keyboard.press('/')
   await page.keyboard.type('sanctions')
   await page.keyboard.press('Enter')
