@@ -672,10 +672,10 @@ export const table = defineView({
     seated.forEach((q, i) => {
       const { cards, rest } = deal.hands[i]
       const own = new Map(cards.map((v) => [v.node, v.box]))
-      for (const l of q.cards) {
-        const box = own.get(l) ?? rest?.box
-        if (box) at.set(l, [...(at.get(l) ?? []), box])
-      }
+      // On a small table, a hand can have no place for its last cards. Then the line goes to its person.
+      const [x, y] = polar(p.cx, p.cy, inner * 0.92, seats[i].mid)
+      const edge = { x: x - 1, y: y - 1, width: 2, height: 2 }
+      for (const l of q.cards) at.set(l, [...(at.get(l) ?? []), own.get(l) ?? rest?.box ?? edge])
     })
 
     c.add(room(p.room, t, p.s, p.tall))
