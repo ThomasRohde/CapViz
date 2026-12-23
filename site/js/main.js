@@ -6,6 +6,7 @@ import { yours } from './yours.js'
 import { sources } from './sources.js'
 import { listen } from './listen.js'
 import { clip } from './clip.js'
+import './voice.js'
 
 const $ = (s) => document.querySelector(s)
 await document.fonts.ready

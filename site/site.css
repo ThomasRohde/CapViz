@@ -853,6 +853,10 @@ dialog[open] {
 .viewerBar h2 {
   font-size: 34px;
 }
+.viewerBar .link {
+  display: inline-flex;
+  align-items: center;
+}
 .viewerBar p {
   flex: 1;
   margin-left: 10px;

@@ -703,3 +703,12 @@ main .over h1 {
     padding-bottom: 60px;
   }
 }
+
+/* The voice of a view stands beside its name, so that a phone shows it first. */
+.crumbs .link {
+  margin-left: 14px;
+  min-width: 44px;
+}
+.crumbs > :nth-last-child(2)::after {
+  content: none;
+}

@@ -231,7 +231,7 @@ function viewPage(id, i) {
   const main = `
 <section class="view ${text.wide ? 'over' : 'beside'}" style="--large: ${size.join(' / ')}; --narrow: ${text.phone.join(' / ')}; --ratio: ${(size[0] / size[1]).toFixed(3)}; --rows: ${rows}">
   <div class="say">
-    <p class="crumbs"><a href="../">All ${views.length} views</a> <span>${view.title}</span></p>
+    <p class="crumbs"><a href="../">All ${views.length} views</a> <span>${view.title}</span> <button type="button" class="link" data-voice="view/${id}" hidden>Listen</button></p>
     <h1${view.question.length > 44 ? ' class="long"' : ''}>${escape(view.question)}</h1>
     <p class="lead">${escape(text.lead)}</p>
     <div class="told">
@@ -245,7 +245,6 @@ ${sentences(large)
     <p class="actions">
       <a class="button" id="app" href="../../atlas/${escape(query(id))}">Open in the app</a>
       <button type="button" class="button quiet" id="share" hidden>Send this view</button>
-      <button type="button" class="button quiet" data-voice="view/${id}" hidden>Listen</button>
     </p>
   </div>
   <div class="live${text.pan ? ' pan' : ''}" id="live">
@@ -345,7 +344,7 @@ ${[
     ground: large.ground,
     ink: large.ink,
     styles: ['views.css'],
-    scripts: ['js/view-page.js'],
+    scripts: ['js/view-page.js', 'js/voice.js'],
     head: [
       ...modules().map((f) => `<link rel="modulepreload" href="../../${f}" />`),
       `<script type="application/json" id="setup">${JSON.stringify(setup).replaceAll('<', '\\u003c')}</script>`,
