@@ -251,8 +251,8 @@ async function install({ base, tab }) {
 async function facts() {
   const codes = new Set(
     files('src', '.ts')
-      .filter((path) => /^src\/(model|scene|views|dom)\//.test(path))
-      .flatMap((path) => [...text(path).matchAll(/(?:ModelError\(\s*|code: )'([a-z-]+)'/g)])
+      .filter((path) => /^src\/(model|office|scene|views|dom)\//.test(path))
+      .flatMap((path) => [...text(path).matchAll(/(?:ModelError\(\s*|code: |note\(\s*)'([a-z-]+)'/g)])
       .map((found) => found[1]),
   )
   assert.ok(codes.size > 10)

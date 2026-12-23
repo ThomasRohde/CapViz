@@ -205,7 +205,7 @@ Id: `territory`
 
 | Channel | Shows | Data | Necessary |
 |---|---|---|---|
-| `size` | Land area | a value for each capability with the role `cost`, `people`, `importance` | yes |
+| `size` | Land area | a value for each capability with the role `cost`, `people` | yes |
 
 ### Relief
 
@@ -217,8 +217,8 @@ Id: `relief`
 
 | Channel | Shows | Data | Necessary |
 |---|---|---|---|
-| `height` | Height | a value for each capability with the role `cost`, `people`, `importance` | yes |
-| `color` | Roof colour | a value for each capability with the role `maturity`, `risk`, `importance` | yes |
+| `height` | Height | a value for each capability with the role `cost`, `people` | yes |
+| `color` | Roof colour | a value for each capability with the role `maturity`, `risk` | yes |
 
 ### Mobile
 
@@ -243,7 +243,7 @@ Id: `sealevel`
 
 | Channel | Shows | Data | Necessary |
 |---|---|---|---|
-| `value` | Height | a value for each capability with the role `advantage`, `maturity`, `importance` | yes |
+| `value` | Height | a value for each capability with the role `advantage`, `maturity` | yes |
 
 - Parameter `level`: Level of the market, from 0 to 100 points.
 
