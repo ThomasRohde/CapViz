@@ -14,7 +14,9 @@ const work = '.tmp/film/social'
 const to = option('to') ?? work
 const fps = Number(option('fps') ?? 30)
 const stills = option('stills')
-const shapes = ['square', 'vertical', 'loop', 'size-square', 'size-vertical'].filter((s) => args.includes(s))
+const shapes = ['square', 'vertical', 'loop', 'size-square', 'size-vertical'].filter((s) =>
+  args.includes(s),
+)
 const address = { 'size-square': 'clip=size&shape=square', 'size-vertical': 'clip=size&shape=vertical' }
 const WORKERS = 2
 mkdirSync(work, { recursive: true })

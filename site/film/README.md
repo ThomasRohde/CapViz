@@ -4,15 +4,17 @@ Each frame here is output of the real library. A page has a clock: `seek(t)` dra
 
 First run `npm run build:pages`. You also need `ffmpeg` and Chromium. If the scripts do not find a browser, run `npx playwright install chromium`, or set `CAPVIZ_BROWSER` to the path of Chrome or Edge.
 
-| Command                              | What it makes                                                            |
-| ------------------------------------ | ------------------------------------------------------------------------ |
-| `node site/film/render.mjs`          | The film with its music, `site/media/capviz-film.mp4`                    |
-| `node site/film/render.mjs --cover`  | The picture for links, and the picture on the film                       |
-| `node site/film/demo.mjs`            | The recording of the app                                                 |
-| `node site/film/social.mjs square`   | A clip of 1080 × 1350 for a feed                                         |
-| `node site/film/social.mjs vertical` | The same clip in 1080 × 1920                                             |
-| `node site/film/social.mjs loop`     | A loop of 6 seconds, as MP4 and GIF                                      |
-| `node site/film/social.mjs cards`    | Five pictures with one question each, and the picture for the repository |
+| Command | What it makes |
+|---|---|
+| `node site/film/render.mjs` | The film with its music, `site/media/capviz-film.mp4` |
+| `node site/voice/build.mjs --film` | The voice in this film, after each new render, and its captions |
+| `node site/film/render.mjs --cover` | The picture for links, and the picture on the film |
+| `node site/film/demo.mjs` | The recording of the app |
+| `node site/film/social.mjs square` | A clip of 1080 × 1350 for a feed |
+| `node site/film/social.mjs vertical` | The same clip in 1080 × 1920 |
+| `node site/film/social.mjs loop` | A loop of 6 seconds, as MP4 and GIF |
+| `node site/film/social.mjs size-square size-vertical` | A clip of 20 seconds about a model with 3,073 capabilities, in the same two shapes |
+| `node site/film/social.mjs cards` | One picture for each question, and the picture for the repository |
 
 The home page shows a small WebP of the two pictures: `ffmpeg -i site/media/capviz-film.jpg -vf scale=1280:-2 -quality 74 site/media/capviz-film.webp`, and the same for `capviz-app`.
 
