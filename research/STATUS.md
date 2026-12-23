@@ -2,7 +2,7 @@
 
 **Current default · Flush.** The library, CLI and workbench offer [experimental Auto](../docs/api.md#experimental-auto) alongside the explicit revisions. See [the fresh-family study](auto-study/README.md) and [two-frame example](../examples/auto.mjs).
 
-**CapViz 0.1.0** completed five milestones and four visual refinement cycles. The evaluation used the `stable` revision. [Results and limitations](RESULTS.md) · [Integration](../docs/api.md) · [Run the workbench](../README.md#run-the-workbench)
+**CapViz 0.1.0** completed five milestones and four visual refinement cycles. The evaluation used the `stable` revision. [Results and limitations](RESULTS.md) · [Integration](../docs/api.md) · [Run the workbench](../docs/engine.md#run-the-workbench)
 
 ## M1 · Foundations
 

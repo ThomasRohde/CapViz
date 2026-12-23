@@ -1,10 +1,13 @@
-# CapViz API and file formats
+# Layout engine: API and file formats
+
+This page is about the layout engine of the capability map. For the 22 views, see [the library](library.md) and [the model](model.md).
 
 The engine is a synchronous, dependency-free ESM package for Node or a browser bundler. It does not read the DOM, measure elapsed time, contact an AI service or change the input tree. Browser rendering and timing are separate. Public declarations are built from [the core contracts](../src/core/types.ts).
 
 | Import | Exports |
 |---|---|
-| `capviz` | `layout`, `frames`, `defaults`, `asModel`, `measureText`, `renderSvg`, `LayoutError` and types |
+| `capviz` | All of `capviz/engine`, and [the library](library.md) with the 22 views |
+| `capviz/engine` | `layout`, `frames`, `defaults`, `asModel`, `measureText`, `renderSvg`, `LayoutError` and types |
 | `capviz/render` | `renderSvg`, `escapeXml` |
 | `capviz/evaluation` | `validate`, `evaluate`, `geometry`, `assess`, `movement`, `trajectory`, `whitespace` and analysis types |
 | `capviz/experiments` | `edit`, `steps`, `Dataset`, `Sequence` |
@@ -106,7 +109,7 @@ const updated = layout(editedModel, { ...savedLayout.options, previous: savedLay
 ## Incremental use
 
 ```ts
-import { layout, frames, renderSvg } from 'capviz'
+import { layout, frames, renderSvg } from 'capviz/engine'
 import { evaluate, assess } from 'capviz/evaluation'
 import { edit } from 'capviz/experiments'
 
