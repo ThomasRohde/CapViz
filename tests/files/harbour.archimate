@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- An invented model in the format of the Archi tool, for tests/office.test.mjs. -->
+<archimate:model xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:archimate="http://www.archimatetool.com/archimate" name="Harbour Ferries" id="id-model" version="5.0.0">
+  <folder name="Strategy" id="f-1" type="strategy">
+    <folder name="Sail" id="f-2">
+      <element xsi:type="archimate:Capability" name="Timetable Planning" id="c-plan" profiles="s-1">
+        <documentation>Decide when each ferry sails.</documentation>
+        <property key="Maturity" value="3"/>
+        <property key="Cost" value="1,5"/>
+      </element>
+      <element xsi:type="archimate:Capability" name="Crew&#xA;Rostering" id="c-crew">
+        <property key="Maturity" value="2"/>
+        <property key="Cost" value="2"/>
+      </element>
+    </folder>
+    <folder name="Sell" id="f-3">
+      <element xsi:type="archimate:Capability" name="Booking" id="c-book">
+        <property key="Maturity" value="4"/>
+        <property key="__proto__" value="nothing"/>
+      </element>
+      <element xsi:type="archimate:Capability" name="" id="c-none"/>
+    </folder>
+  </folder>
+  <folder name="Business" id="f-4" type="business">
+    <element xsi:type="archimate:BusinessRole" name="Planner" id="b-plan"/>
+  </folder>
+  <folder name="Application" id="f-5" type="application">
+    <element xsi:type="archimate:ApplicationComponent" name="Roster" id="a-roster"/>
+  </folder>
+  <folder name="Technology &amp; Physical" id="f-6" type="technology"/>
+  <folder name="Relations" id="f-7" type="relations">
+    <element xsi:type="archimate:ServingRelationship" id="r-1" source="c-plan" target="c-crew">
+      <property key="Delay" value="48"/>
+    </element>
+    <element xsi:type="archimate:ServingRelationship" id="r-2" source="a-roster" target="c-crew"/>
+    <element xsi:type="archimate:AssociationRelationship" id="r-3" source="c-plan" target="b-plan"/>
+  </folder>
+  <folder name="Views" id="f-8" type="diagrams">
+    <element xsi:type="archimate:ArchimateDiagramModel" name="Default View" id="v-1">
+      <child xsi:type="archimate:DiagramObject" id="n-1" archimateElement="c-plan">
+        <bounds x="24" y="24" width="120" height="55"/>
+        <sourceConnection xsi:type="archimate:Connection" id="n-2" source="n-1" target="n-3" archimateRelationship="r-1"/>
+      </child>
+      <child xsi:type="archimate:DiagramObject" id="n-3" targetConnections="n-2" archimateElement="c-crew">
+        <bounds x="204" y="24" width="120" height="55"/>
+      </child>
+    </element>
+  </folder>
+  <profile name="Core" id="s-1" conceptType="Capability"/>
+</archimate:model>

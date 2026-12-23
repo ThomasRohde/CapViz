@@ -238,6 +238,15 @@ export class Atlas {
     const { model, roots: given } = rootsOf(input)
     this.input = model.roots === given ? model : { ...model, roots: given }
     this.options = options
+    if (Array.isArray(model.issues))
+      for (const i of model.issues as readonly Partial<Issue>[])
+        if (typeof i?.message === 'string')
+          this.issues.push({
+            ...i,
+            code: String(i.code ?? 'import'),
+            severity: i.severity ?? 'warning',
+            message: i.message,
+          })
     const { roots, byId } = read(given, this.issues)
     this.raw = byId
     if (!roots.length) throw new ModelError('empty-model', 'The model has no capabilities')

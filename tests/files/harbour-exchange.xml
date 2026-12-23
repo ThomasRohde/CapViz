@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- An invented model in the ArchiMate Model Exchange File Format, for tests/office.test.mjs. -->
+<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd" identifier="id-model">
+  <name xml:lang="en">Harbour Ferries</name>
+  <name xml:lang="da">Havnens Færger</name>
+  <documentation xml:lang="en">An invented ferry company &amp; its harbour.</documentation>
+  <elements>
+    <element identifier="c-sail" xsi:type="Capability"><name xml:lang="en">Sail</name><name xml:lang="da">Sejle</name></element>
+    <element identifier="c-plan" xsi:type="Capability">
+      <name xml:lang="en">Timetable Planning</name>
+      <name xml:lang="da">Køreplan</name>
+      <documentation xml:lang="en">Decide when each ferry sails.</documentation>
+      <properties>
+        <property propertyDefinitionRef="p-maturity"><value xml:lang="en">3</value></property>
+        <property propertyDefinitionRef="p-cost"><value xml:lang="en">1.2</value></property>
+        <property propertyDefinitionRef="p-owner"><value xml:lang="en">Operations</value></property>
+      </properties>
+    </element>
+    <element identifier="c-crew" xsi:type="Capability">
+      <name xml:lang="en">Crew Rostering</name>
+      <properties>
+        <property propertyDefinitionRef="p-maturity"><value xml:lang="en">2 - Repeatable</value></property>
+        <property propertyDefinitionRef="p-cost"><value xml:lang="en">2.4</value></property>
+      </properties>
+    </element>
+    <element identifier="c-sell" xsi:type="Capability"><name xml:lang="en">Sell</name></element>
+    <element identifier="c-book" xsi:type="Capability">
+      <name xml:lang="en">Booking</name>
+      <properties>
+        <property propertyDefinitionRef="p-maturity"><value xml:lang="en">4</value></property>
+        <property propertyDefinitionRef="p-cost"><value xml:lang="en">3</value></property>
+      </properties>
+    </element>
+    <element identifier="c-fare" xsi:type="Capability"><name xml:lang="en">Fare Management</name></element>
+    <element identifier="a-shop" xsi:type="ApplicationComponent">
+      <name xml:lang="en">Web shop</name>
+      <properties><property propertyDefinitionRef="p-state"><value xml:lang="en">Phase out</value></property></properties>
+    </element>
+    <element identifier="a-order" xsi:type="ApplicationService"><name xml:lang="en">Ticket order</name></element>
+    <element identifier="t-db" xsi:type="SystemSoftware"><name xml:lang="en">Database</name></element>
+    <element identifier="t-far" xsi:type="Node"><name xml:lang="en">Server room</name></element>
+    <element identifier="b-ops" xsi:type="BusinessActor"><name xml:lang="en">Operations</name></element>
+    <element identifier="v-trip" xsi:type="ValueStream"><name xml:lang="en">Make a trip</name></element>
+    <element identifier="v-sail" xsi:type="ValueStream"><name xml:lang="en">Go on board</name></element>
+    <element identifier="v-find" xsi:type="ValueStream"><name xml:lang="en">Find a ferry</name></element>
+    <element identifier="v-buy" xsi:type="ValueStream"><name xml:lang="en">Buy a ticket</name></element>
+    <element identifier="j-1" xsi:type="AndJunction" />
+    <element identifier="w-cloud" xsi:type="WorkPackage">
+      <name xml:lang="en">New web shop</name>
+      <properties>
+        <property propertyDefinitionRef="p-start"><value xml:lang="en">2027-01-15</value></property>
+        <property propertyDefinitionRef="p-end"><value xml:lang="en">2027-09-30</value></property>
+      </properties>
+    </element>
+  </elements>
+  <relationships>
+    <relationship identifier="r-01" xsi:type="Composition" source="c-sail" target="c-plan" />
+    <relationship identifier="r-02" xsi:type="Aggregation" source="c-sail" target="c-crew" />
+    <relationship identifier="r-03" xsi:type="Composition" source="c-sell" target="c-book" />
+    <relationship identifier="r-04" xsi:type="Composition" source="c-sell" target="c-fare" />
+    <relationship identifier="r-05" xsi:type="Aggregation" source="c-sail" target="c-fare" />
+    <relationship identifier="r-06" xsi:type="Aggregation" source="c-crew" target="c-sail" />
+    <relationship identifier="r-07" xsi:type="Serving" source="c-fare" target="c-book" />
+    <relationship identifier="r-08" xsi:type="Flow" source="c-plan" target="j-1" />
+    <relationship identifier="r-09" xsi:type="Flow" source="j-1" target="c-crew" />
+    <relationship identifier="r-10" xsi:type="Flow" source="j-1" target="c-book" />
+    <relationship identifier="r-11" xsi:type="Realization" source="a-order" target="c-book" />
+    <relationship identifier="r-12" xsi:type="Assignment" source="a-shop" target="a-order" />
+    <relationship identifier="r-13" xsi:type="Serving" source="t-db" target="c-plan" />
+    <relationship identifier="r-14" xsi:type="Serving" source="t-far" target="t-db" />
+    <relationship identifier="r-15" xsi:type="Assignment" source="b-ops" target="c-sail" />
+    <relationship identifier="r-16" xsi:type="Composition" source="v-trip" target="v-sail" />
+    <relationship identifier="r-17" xsi:type="Composition" source="v-trip" target="v-find" />
+    <relationship identifier="r-18" xsi:type="Composition" source="v-trip" target="v-buy" />
+    <relationship identifier="r-19" xsi:type="Triggering" source="v-find" target="v-buy" />
+    <relationship identifier="r-20" xsi:type="Triggering" source="v-buy" target="v-sail" />
+    <relationship identifier="r-21" xsi:type="Serving" source="c-plan" target="v-find" />
+    <relationship identifier="r-22" xsi:type="Serving" source="c-book" target="v-find" />
+    <relationship identifier="r-23" xsi:type="Serving" source="c-book" target="v-buy" />
+    <relationship identifier="r-24" xsi:type="Serving" source="c-crew" target="v-sail" />
+    <relationship identifier="r-25" xsi:type="Realization" source="w-cloud" target="c-book" />
+    <relationship identifier="r-26" xsi:type="Association" source="c-book" target="gone" isDirected="true" />
+  </relationships>
+  <organizations>
+    <item><label xml:lang="en">Strategy</label><item identifierRef="c-sail" /><item identifierRef="c-sell" /></item>
+  </organizations>
+  <propertyDefinitions>
+    <propertyDefinition identifier="p-maturity" type="string"><name>Maturity</name></propertyDefinition>
+    <propertyDefinition identifier="p-cost" type="number"><name>Yearly cost (million euro)</name></propertyDefinition>
+    <propertyDefinition identifier="p-owner" type="string"><name>Owner</name></propertyDefinition>
+    <propertyDefinition identifier="p-state" type="string"><name>Lifecycle</name></propertyDefinition>
+    <propertyDefinition identifier="p-start" type="date"><name>Start date</name></propertyDefinition>
+    <propertyDefinition identifier="p-end" type="date"><name>End date</name></propertyDefinition>
+  </propertyDefinitions>
+</model>

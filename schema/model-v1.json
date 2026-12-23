@@ -107,6 +107,20 @@
               }
             }
           ]
+        },
+        "issues": {
+          "description": "Notes from the import of a file, for example a capability with two parents. A reader sees them with the other problems in the data.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["message"],
+            "properties": {
+              "code": { "type": "string" },
+              "message": { "type": "string" },
+              "severity": { "enum": ["error", "warning"] },
+              "id": { "type": "string" }
+            }
+          }
         }
       }
     },
