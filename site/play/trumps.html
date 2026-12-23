@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Capability trumps</title>
+<meta name="claude:search" content="A two-minute card game against the bank with 87 capability cards, where you pick the value that beats a card you cannot see. At the end it shows which capabilities you misjudged most, and the full deck is there to search and use in a workshop.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+  :root {
+    color-scheme: light;
+    --table: #f4b8c4; --ring: #eda3b3; --ink: #17352b; --soft: #3d574d; --card: #fff; --line: #dfe5e1;
+    --good: #14684b; --bad: #c42d1c;
+    --face: Gabarito, 'DM Sans', system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--table); color: var(--ink); font: 16px/1.45 'DM Sans', system-ui, sans-serif; overflow-x: hidden; }
+  h1, h2, h3, .num, .lead, .score { font-family: var(--face); }
+  h1 { font-size: 44px; line-height: 1; font-weight: 800; letter-spacing: -.01em; text-wrap: balance; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  h1:focus { outline: none; }
+  [hidden] { display: none !important; }
+
+  .solid, .plain { min-height: 48px; padding: 0 22px; border-radius: 24px; font-weight: 650; border: 0; }
+  .solid { background: var(--ink); color: #fff; }
+  .solid:hover { background: #0c211a; }
+  .plain { background: none; box-shadow: inset 0 0 0 2px var(--ink); }
+  .plain:hover { background: #ffffff80; }
+  .link { background: none; border: 0; padding: 0; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+
+  /* The table */
+  #play, #end { display: grid; min-height: 100svh; max-width: 1300px; margin: auto; padding: 24px 32px; column-gap: 28px; position: relative; }
+  #play { grid-template: auto auto auto 1fr / minmax(280px, 340px) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'title mine bank' 'say mine bank' 'track mine bank' 'foot mine bank'; background: radial-gradient(circle at calc(50% + 184px) 50%, var(--ring) 449px, transparent 450px); }
+  .title { grid-area: title; padding-top: 6px; }
+  .say { grid-area: say; min-height: 244px; padding-top: 22px; }
+  .lead { font-size: 23px; line-height: 1.18; font-weight: 700; text-wrap: balance; }
+  .fact { margin-top: 10px; }
+  .say .solid { margin-top: 18px; }
+  .track { grid-area: track; }
+  .score { display: flex; justify-content: space-between; font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+  .minis { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; list-style: none; padding: 0; }
+  .minis li { aspect-ratio: 5 / 8; border-radius: 5px; border: 2px dashed #17352b80; display: grid; place-items: center; }
+  .minis li.now { border: 2px solid var(--ink); }
+  .minis li.won { border: 0; background: var(--good); color: #fff; }
+  .minis li.lost { border: 0; background: #fff; color: var(--bad); rotate: 5deg; }
+  .minis svg { width: 72%; aspect-ratio: 1; }
+  .foot { grid-area: foot; align-self: end; font-size: 14px; padding-top: 12px; }
+  .foot p + p { margin-top: 6px; }
+  .foot .link { font-size: 16px; margin-right: 20px; }
+  @media (hover: none) { .keys { display: none; } }
+  .mine { grid-area: mine; } .bank { grid-area: bank; }
+  .mine, .bank { align-self: center; justify-self: center; width: 100%; max-width: 420px; position: relative; }
+
+  /* A card. All sizes follow the width of the card. */
+  .card { container-type: inline-size; perspective: 1600px; position: relative; height: 100%; }
+  .seat .card { height: min(calc(100svh - 48px), 720px); }
+  .leaf { position: relative; height: 100%; transform-style: preserve-3d; transition: transform .62s cubic-bezier(.3, 1.25, .5, 1); }
+  .card.down .leaf { transform: rotateY(-180deg); }
+  .front, .back { position: absolute; inset: 0; backface-visibility: hidden; background: var(--card); border-radius: clamp(12px, 5cqi, 20px); padding: clamp(6px, 2.6cqi, 11px); display: flex; flex-direction: column; box-shadow: 0 1px 2px #17352b40, 0 14px 30px -10px #17352b66; }
+  .back { transform: rotateY(180deg); }
+  .pic { flex: 1 1 0; min-height: 0; position: relative; border-radius: clamp(7px, 3cqi, 12px); overflow: hidden; background: var(--g); }
+  .art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .front .pic { border-bottom-right-radius: 0; }
+  .front .plan { position: absolute; right: 0; bottom: 0; background: var(--card); padding: 6px 0 0 6px; border-top-left-radius: 10px; width: clamp(56px, 27cqi, 112px); }
+  .plan svg { display: block; width: 100%; }
+  .name { padding: clamp(6px, 2.4cqi, 10px) clamp(2px, 1.6cqi, 8px) clamp(4px, 1.6cqi, 8px); }
+  .name h3 { font-size: clamp(17px, 7.8cqi, 32px); line-height: 1.02; font-weight: 800; letter-spacing: -.01em; }
+  .name p { font-size: clamp(13px, 3.6cqi, 15px); line-height: 1.25; color: var(--soft); margin-top: 3px; }
+  .seat .front .name { min-height: clamp(76px, 19cqi, 84px); }
+  .row { display: grid; grid-template: 1fr auto / 1fr auto; align-items: center; width: 100%; min-height: 44px; padding: 3px clamp(4px, 1.8cqi, 9px) 6px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; font-size: clamp(13px, 4cqi, 17px); position: relative; }
+  .seat .row { min-height: clamp(44px, 12.2cqi, 50px); }
+  .row .lab { display: flex; align-items: center; gap: 6px; line-height: 1.1; }
+  .num { font-size: clamp(17px, 6.2cqi, 25px); line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: #17352b1f; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: var(--w); background: currentColor; border-radius: 2px; }
+  .pips { display: inline-flex; gap: 3px; }
+  .pips i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); }
+  .pips i.off { background: none; box-shadow: inset 0 0 0 1.5px #17352b80; }
+  button.row { border-radius: 0; }
+  button.row:not(:disabled):hover, button.row:focus-visible { background: #fbe3e8; border-radius: 8px; }
+  button.row:focus-visible { outline-offset: -2px; z-index: 1; }
+  button.row:disabled { cursor: default; color: inherit; }
+  .choose button.row:disabled { color: #17352b80; }
+  .card.done .row.less { color: #17352b85; }
+  .card.done .row.win, .card.done .row.lose { color: #fff; border-radius: 8px; border-color: transparent; }
+  .row.win { background: var(--good); } .row.lose { background: var(--bad); }
+  .row.win .bar, .row.lose .bar { background: #ffffff4d; }
+  .row.win .pips i, .row.lose .pips i { background: #fff; } .row.win .pips i.off, .row.lose .pips i.off { background: none; box-shadow: inset 0 0 0 1.5px #fff; }
+
+  /* The back is a court card: the picture stands on both ends. */
+  .back .pic:last-child { rotate: 180deg; }
+  .band { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: clamp(8px, 3.4cqi, 14px) clamp(3px, 2cqi, 9px); }
+  .band h3 { font-family: var(--face); font-size: clamp(20px, 10.4cqi, 43px); line-height: .98; font-weight: 800; letter-spacing: -.015em; }
+  .band p { font-size: clamp(13px, 3.8cqi, 16px); line-height: 1.25; margin-top: 5px; color: var(--soft); }
+  .band .plan { width: clamp(44px, 24cqi, 100px); }
+  .who { position: absolute; z-index: 3; top: clamp(12px, 5%, 26px); left: -10px; padding: 5px 14px; border-radius: 6px; font: 700 clamp(15px, 2vw, 20px)/1.2 var(--face); background: var(--ink); color: #fff; rotate: -4deg; }
+  .who.won { background: var(--good); } .who.lost { background: var(--bad); }
+  .bit { position: absolute; z-index: 5; width: 22px; height: 22px; pointer-events: none; }
+
+  /* The end */
+  #end { grid-template-columns: minmax(280px, 340px) minmax(240px, 330px) 1fr; align-items: center; column-gap: 34px; }
+  #end .worst { height: min(calc(100svh - 150px), 580px); rotate: -2.5deg; }
+  .result > * + * { margin-top: 16px; }
+  .result ul { padding: 0; list-style: none; }
+  .result li { padding: 5px 0; display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #17352b33; font-size: 15px; }
+  .base { font-size: 14px; }
+  .marks { display: flex; gap: 5px; }
+  .marks b { min-width: 46px; text-align: center; font-size: 13px; line-height: 1.5; border-radius: 4px; background: var(--good); color: #fff; }
+  .marks b.no { background: var(--bad); }
+  .acts { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+  .others { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .tile { padding: 6px; border: 0; border-radius: 12px; background: #fff; text-align: left; display: flex; flex-direction: column; box-shadow: 0 8px 18px -10px #17352b80; min-height: 206px; transition: translate .15s; }
+  .tile:hover { translate: 0 -4px; }
+  .tile .pic { flex: 0 0 84px; border-radius: 7px; }
+  .tile strong { font: 700 16px/1.08 var(--face); padding: 7px 3px; flex: 1; }
+  .tile span { display: block; border-radius: 6px; background: var(--good); color: #fff; padding: 5px 7px; font-size: 13px; line-height: 1.25; }
+  .tile.no span { background: var(--bad); }
+
+  /* The deck */
+  #deck { max-width: 1300px; margin: auto; padding: 28px 32px 60px; }
+  .bar-top { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin-bottom: 24px; }
+  .bar-top h1 { flex: 1 1 300px; }
+  .bar-top label { font-size: 14px; font-weight: 600; display: grid; gap: 4px; }
+  .bar-top input, .bar-top select { height: 48px; border: 2px solid var(--ink); border-radius: 10px; padding: 0 12px; background: #fff; font-size: 16px; font-weight: 400; }
+  .bar-top input { width: 250px; }
+  .fan { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 22px 18px; }
+  .fan .card { height: 452px; cursor: pointer; border-radius: 14px; transition: translate .15s; content-visibility: auto; contain-intrinsic-size: auto 100px auto 452px; }
+  .fan .card:hover { translate: 0 -5px; }
+  .fan .row { min-height: 37px; }
+  .fan .row.sorted { background: var(--ink); color: #fff; border-radius: 6px; } .fan .row.sorted .bar { background: #ffffff4d; }
+  .notes { margin-top: 30px; font-size: 14px; max-width: 70ch; }
+  dialog { border: 0; padding: 26px; margin: auto; background: var(--table); color: var(--ink); border-radius: 26px; width: min(820px, 94vw); max-height: 96svh; overflow: auto; }
+  dialog::backdrop { background: #17352bb3; }
+  .show { display: grid; grid-template-columns: 350px 1fr; gap: 30px; }
+  .show .card { height: min(600px, 84svh); }
+  .talk { display: flex; flex-direction: column; gap: 14px; }
+  .talk .lead { font-size: 28px; }
+  .talk .acts { margin-top: auto; }
+
+  @media (max-width: 1000px) {
+    h1 { font-size: 36px; }
+    #play { grid-template: auto auto auto auto auto / 1fr 1fr; grid-template-areas: 'title title' 'mine bank' 'say say' 'track track' 'foot foot'; column-gap: 20px; padding: 16px 28px 28px; align-content: start; background: radial-gradient(circle at 50% 360px, var(--ring) min(50vw, 379px), transparent min(calc(50vw + 1px), 380px)); }
+    .title { padding: 0 0 16px; }
+    .seat .card { height: 590px; }
+    .say { min-height: 190px; padding-top: 20px; }
+    #end { grid-template-columns: 1fr 1fr; row-gap: 30px; padding-top: 28px; }
+    #end .others { grid-column: 1 / -1; }
+  }
+  @media (max-width: 600px) {
+    h1 { font-size: 32px; }
+    #play, #end { padding: 12px 14px 24px; column-gap: 12px; }
+    .title { padding-bottom: 12px; }
+    .seat .card { height: 432px; }
+    .lead { font-size: 20px; } .fact { margin-top: 6px; font-size: 15px; line-height: 1.38; }
+    .say { min-height: 176px; padding-top: 14px; } .say .solid { margin-top: 12px; width: 100%; }
+    .who { left: -5px; }
+    #end { grid-template-columns: 1fr; padding-top: 22px; row-gap: 16px; min-height: 0; }
+    .result { display: contents; } .result > * + * { margin: 0; } .worst { order: 1; } .result .fact, .result ul, .result .base, .result .acts { order: 2; } .others { order: 3; }
+    #end .worst { width: 270px; height: 480px; justify-self: center; }
+    .others { gap: 8px; } .tile strong { font-size: 15px; } .tile { min-height: 196px; }
+    #deck { padding: 18px 14px 40px; }
+    .bar-top label { flex: 1 1 100%; } .bar-top input, .bar-top select { width: 100%; }
+    .fan { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; } .fan .card { height: 430px; }
+    dialog { padding: 14px; } .show { grid-template-columns: 1fr; gap: 16px; } .show .card { height: 470px; width: 280px; justify-self: center; }
+    .talk .lead { font-size: 22px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  @media print {
+    body, dialog { background: #fff; } .bar-top, .notes { display: none; } #deck { padding: 0; }
+    .fan { display: block; } .fan .card { display: inline-block; width: 60mm; height: 116mm; margin: 1mm; break-inside: avoid; content-visibility: visible; }
+    .leaf { transform-style: flat; } .back { display: none; } .front { box-shadow: 0 0 0 .3mm #999; } .pic, .bar i, .bar { print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<svg id="sprite" width="0" height="0" style="position:absolute" aria-hidden="true"></svg>
+
+<main id="play">
+  <h1 class="title">Do we know our own capabilities?</h1>
+  <section class="mine seat" aria-label="Your card"></section>
+  <section class="bank seat" aria-label="The card of the bank"></section>
+  <div class="say">
+    <div aria-live="polite"><p class="lead"></p><p class="fact"></p></div>
+    <button class="solid" id="next" hidden>Next card</button>
+  </div>
+  <div class="track"><p class="score"><span id="you"></span><span id="them"></span></p><ol class="minis"></ol></div>
+  <div class="foot">
+    <button class="link" id="to-deck">See all 87 cards</button><button class="link" data-new>New match</button>
+    <p>The dots show how often you can still use a value. The dealer gives no ties and no close calls. One or more of your free values always win, but in 5 of 10 rounds the longest free bar loses.<span class="keys"> Keys 1 to 6 also pick a value.</span></p>
+    <p>The bank and its values are invented samples.</p>
+  </div>
+</main>
+
+<main id="end" hidden>
+  <section class="result">
+    <h1 tabindex="-1"></h1>
+    <p class="lead"></p>
+    <p class="fact"></p>
+    <ul></ul>
+    <p class="base">If you always take the longest free bar, you get 5.</p>
+    <div class="acts"><button class="solid" data-new>New match</button><button class="plain" id="copy">Copy the result</button><button class="link" id="end-deck">See all 87 cards</button></div>
+  </section>
+  <section class="worst" aria-label="The card to talk about"></section>
+  <section class="others" aria-label="The other nine cards"></section>
+</main>
+
+<main id="deck" hidden>
+  <div class="bar-top">
+    <h1 tabindex="-1">87 capability cards</h1>
+    <label>Search <input type="search" id="find" placeholder="Name, group or domain" autocomplete="off"></label>
+    <label>Highest first <select id="order"><option value="">Order of the map</option></select></label>
+    <button class="solid" id="draw">Draw a card</button>
+    <button class="plain" id="to-play">Back to the match</button>
+  </div>
+  <div class="fan"></div>
+  <div class="notes"><p id="none" hidden>No card has this text.</p><p>Market lead is the lead over the market, from 0 to 100. Needed by is the number of capabilities that take a supply from this one. Gap is the target minus the maturity. A bar shows how many cards of the deck the value beats.</p></div>
+</main>
+
+<dialog aria-label="One card"><div class="show"><div class="hold"></div><div class="talk">
+  <p class="lead"></p><p class="fact"></p><p class="needs"></p>
+  <div class="acts"><button class="solid" id="turn">Turn the card</button><button class="plain" id="another">Draw another</button><button class="link" id="close">Close</button></div>
+</div></div></dialog>
+
+<script type="module">
+import { createAtlas, draw } from '../lib/capviz.js';
+
+const atlas = createAtlas(await (await fetch('../models/retail-bank.json')).json());
+const $ = (s, root = document) => root.querySelector(s);
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = ms => new Promise(r => setTimeout(r, still ? 0 : ms));
+function el(tag, cls, ...kids) { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; }
+
+// rules:start
+// The deck. Six values for each capability, all from the model.
+const VALUES = {
+  maturity: { label: 'Maturity', show: x => x.toFixed(1), of: n => `the maturity of ${n}` },
+  importance: { label: 'Importance', show: x => String(x), of: n => `the importance of ${n}` },
+  spend: { label: 'Spend, €m', show: x => x.toFixed(1), of: n => `the yearly spend on ${n}`, unit: ' million euro' },
+  lead: { label: 'Market lead', show: x => String(x), of: n => `the market lead of ${n}` },
+  needed: { label: 'Needed by', show: x => String(x), of: n => `the number of capabilities that need ${n}` },
+  gap: { label: 'Gap to target', show: x => x.toFixed(1).replace('-', '−'), of: n => `the gap of ${n}` },
+};
+const plain = k => VALUES[k].label.replace(', €m', ''), full = (k, x) => VALUES[k].show(x) + (VALUES[k].unit || '');
+const KEYS = Object.keys(VALUES), ROUNDS = 10, USES = 2;
+const cards = atlas.leaves.map(n => ({
+  id: n.id, name: n.short, full: n.name, domain: n.domain, group: n.group, tint: n.group.index % 3,
+  needs: atlas.links.filter(l => l.to === n).map(l => l.from.short), feeds: atlas.links.filter(l => l.from === n).map(l => l.to.short),
+  maturity: n.data.maturity, importance: n.data.importance, spend: n.data.spend, lead: n.data.lead,
+  needed: new Set(atlas.links.filter(l => l.from === n).map(l => l.to.id)).size, gap: n.data.target - n.data.maturity,
+}));
+// The share of the other cards that a value beats. This is the length of the bar.
+for (const c of cards) c.beats = Object.fromEntries(KEYS.map(k => [k, cards.filter(o => o[k] < c[k]).length / (cards.length - 1)]));
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const longest = (c, free) => free.reduce((a, k) => (c.beats[k] > c.beats[a] ? k : a));
+
+// The dealer. It looks for a pair where some free values win and some lose, with no close call.
+// In a trap round the longest free bar loses. In the other rounds it wins.
+function deal(m) {
+  const free = KEYS.filter(k => m.uses[k] > 0), trap = m.traps[m.log.length], want = m.order[m.log.length];
+  const seen = new Set(m.log.flatMap(r => [r.mine, r.bank]));
+  const open = cards.filter(c => !seen.has(c));
+  for (const [margin, anyDomain, options] of [[.12, 0, 3], [.08, 0, 3], [.08, 0, 2], [.08, 1, 2], [.05, 1, 1]]) {
+    const found = [];
+    for (const bank of open) if (anyDomain || bank.domain.id === want) for (const mine of open) {
+      if (mine.domain === bank.domain) continue;
+      if (free.filter(k => mine.beats[k] > .25).length < Math.min(options, free.length)) continue; // enough good options
+      const diff = free.map(k => mine.beats[k] - bank.beats[k]);
+      if (diff.some(d => Math.abs(d) < margin)) continue;
+      const wins = diff.filter(d => d > 0).length, best = longest(mine, free);
+      if (!wins || wins === free.length || (free.length > 3 && wins > free.length / 2)) continue;
+      if (free.filter(k => mine.beats[best] - mine.beats[k] < .03).length > 1 || (mine[best] < bank[best]) !== trap) continue;
+      found.push({ mine, bank, free, best, trap, luck: Math.random() + (trap ? bank.beats[best] - mine.beats[best] : 0) });
+    }
+    if (found.length) return found.sort((a, b) => b.luck - a.luck)[Math.floor(Math.random() * Math.min(6, found.length))];
+  }
+}
+const newMatch = () => {
+  const domains = atlas.domains.map(d => d.id);
+  return { log: [], uses: Object.fromEntries(KEYS.map(k => [k, USES])), traps: shuffle(Array.from({ length: ROUNDS }, (_, i) => i < ROUNDS / 2)), order: shuffle([...shuffle([...domains]).slice(0, ROUNDS - domains.length), ...domains]) };
+};
+// One true fact about a value: what it is, and how rare that is in the deck.
+function truth(c, k) {
+  const above = cards.filter(o => o[k] > c[k]).length, below = cards.filter(o => o[k] < c[k]).length;
+  const [n, side] = above <= below ? [above, 'higher'] : [below, 'lower'], of = VALUES[k].of(c.name);
+  const rank = !n ? `No capability has a ${side} value.` : n === 1 ? `Only one capability has a ${side} value.` : n <= 20 ? `Only ${n} of 87 have a ${side} value.` : `${n} of 87 have a ${side} value.`;
+  return `${of[0].toUpperCase()}${of.slice(1)} is ${full(k, c[k])}. ${rank}`;
+}
+// rules:end
+
+// Pictures. One for each domain, drawn on 400 by 300. --g is the ground, --a to --c are the inks.
+const D = '#17352b', W = '#fff', ring = (n, f) => Array.from({ length: n }, (_, i) => f(i * 360 / n, i)).join('');
+const person = (x, y, s, skin, shade, hair, shirt, cut) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-84 190v-62a84 74 0 0 1 168 0v62z" fill="${shirt}"/><path d="M-20 30h40v34a20 20 0 0 1-40 0z" fill="${shade}"/><rect x="-42" y="-58" width="84" height="108" rx="42" fill="${skin}"/><path d="M0-58a42 42 0 0 1 42 42v24a42 42 0 0 1-42 42z" fill="${shade}"/>${cut === 1 ? `<path d="M-50 12v-34a50 50 0 0 1 100 0v34h-14v-30h-72v30z" fill="${hair}"/>` : cut === 2 ? `<path d="M-44-18a44 44 0 0 1 88 0z" fill="${hair}"/><circle cy="-74" r="20" fill="${hair}"/>` : `<path d="M-44-10a44 48 0 0 1 88-8q-30 4-46-18-14 22-42 26z" fill="${hair}"/>`}<circle cx="-17" cy="4" r="4.5" fill="${D}"/><circle cx="17" cy="4" r="4.5" fill="${D}"/><path d="M-12 27q12 11 24 0" fill="none" stroke="${D}" stroke-width="4" stroke-linecap="round"/></g>`;
+const wheel = (x, y, r, fill, n) => `<g transform="translate(${x} ${y})">${ring(n * 2, a => `<rect x="-7" y="${-r - 9}" width="14" height="18" rx="3" transform="rotate(${a})" fill="${fill}"/>`)}<circle r="${r}" fill="${fill}"/><circle r="${r * .72}" fill="var(--g)"/>${ring(n, a => `<path d="M0 0V${-r * .8}" transform="rotate(${a})" stroke="${fill}" stroke-width="${r * .17}"/>`)}<circle r="${r * .3}" fill="${fill}"/><circle r="${r * .12}" fill="var(--g)"/></g>`;
+const coin = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="var(--b)"/><circle cx="${x}" cy="${y}" r="${r * .66}" fill="none" stroke="${D}" stroke-width="3"/><path d="M${x} ${y - r * .3}v${r * .6}" stroke="${D}" stroke-width="4"/>`;
+const pane = (x, y, lit, inside) => `<g transform="translate(${x} ${y})"><path d="M0 84V34a32 32 0 0 1 64 0v50z" fill="${lit}"/>${inside}<rect x="-6" y="84" width="76" height="8" fill="${W}"/></g>`;
+const plant = `<path d="M22 84l4-20h16l4 20z" fill="var(--a)"/><path d="M34 64q-24-6-20-30 20 4 20 30 0-30 18-36 6 26-18 36z" fill="${D}"/>`, lamp = `<path d="M32 0v22" stroke="${D}" stroke-width="3"/><path d="M14 44a18 18 0 0 1 36 0z" fill="var(--a)"/>`;
+const blind = `<path d="M0 34h64M0 46h64M0 58h64M0 22h64" stroke="${W}" stroke-width="5"/>`, worker = `<circle cx="32" cy="46" r="12" fill="var(--c)"/><path d="M10 84a22 24 0 0 1 44 0z" fill="var(--a)"/><path d="M20 44a12 12 0 0 1 24 0z" fill="${D}"/>`;
+const ART = {
+  'customer-market': person(62, 116, .82, '#c98a5e', '#b3744a', D, 'var(--b)', 1) + person(338, 112, .82, '#f7cfae', '#eab98f', 'var(--a)', 'var(--c)', 3) + person(200, 124, 1.12, '#8a5a3c', '#744729', D, 'var(--a)', 2),
+  product: `<circle cx="300" cy="76" r="44" fill="var(--b)"/><rect y="236" width="400" height="70" fill="${D}"/><g transform="rotate(-11 96 170)"><rect x="24" y="122" width="150" height="98" rx="12" fill="var(--c)"/><rect x="24" y="142" width="150" height="20" fill="${D}"/><rect x="38" y="180" width="34" height="24" rx="5" fill="var(--b)"/><path d="M92 192h62" stroke="${D}" stroke-width="6" stroke-linecap="round"/></g><path d="M142 236V136h132v100z" fill="${W}"/><path d="M208 136h66v100h-66z" fill="#dfe8ee"/><path d="M122 140l86-78 86 78z" fill="var(--a)"/><path d="M208 62l86 78h-86z" fill="${D}" opacity=".22"/><path d="M190 236v-44a18 18 0 0 1 36 0v44z" fill="${D}"/><rect x="154" y="154" width="26" height="26" fill="var(--b)"/><rect x="236" y="154" width="26" height="26" fill="var(--b)"/>${[0, 1, 2, 3, 4].map(i => `<rect x="${300 + (i % 2) * 6}" y="${218 - i * 19}" width="78" height="18" rx="6" fill="${i % 2 ? 'var(--c)' : 'var(--b)'}"/>`).join('')}`,
+  'sales-service': `${ring(16, a => `<path d="M0 0L-26-330H26z" transform="translate(200 214) rotate(${a})" fill="var(--b)"/>`)}<rect y="232" width="400" height="80" fill="${D}"/><circle cx="200" cy="214" r="124" fill="var(--g)"/><path d="M100 214a100 100 0 0 1 200 0z" fill="${W}"/><path d="M200 114a100 100 0 0 1 100 100H200z" fill="var(--c)"/><path d="M122 196a80 80 0 0 1 46-56" fill="none" stroke="var(--b)" stroke-width="10" stroke-linecap="round"/><rect x="191" y="92" width="18" height="24" fill="${D}"/><rect x="174" y="78" width="52" height="18" rx="9" fill="${D}"/><rect x="80" y="214" width="240" height="22" rx="11" fill="var(--a)"/>`,
+  operations: `<path d="M123 65L299 63A59 59 0 0 1 324 176L162 247A95 95 0 1 1 123 65z" fill="none" stroke="var(--c)" stroke-width="16"/>${wheel(124, 160, 78, 'var(--a)', 6)}${wheel(300, 122, 42, W, 5)}${coin(150, 31, 25)}${coin(212, 31, 25)}${coin(274, 31, 25)}<g transform="translate(332 252)">${wheel(0, 0, 52, 'var(--c)', 5)}</g>`,
+  'risk-compliance': `${Array.from({ length: 77 }, (_, i) => { const x = (i % 11) * 42 - 6 + (Math.floor(i / 11) % 2) * 21, y = Math.floor(i / 11) * 46 - 14; return `<path d="M${x} ${y}l-9 24" stroke="${W}" stroke-width="6" stroke-linecap="round"/>`; }).join('')}<g transform="translate(200 40) rotate(-9) scale(.84) translate(-200 -22)"><path d="M44 172h312l-26 230H70z" fill="var(--g)"/><path d="M200 60v182a26 26 0 0 0 52 0" fill="none" stroke="${D}" stroke-width="13" stroke-linecap="round"/><path d="M44 172a156 140 0 0 1 312 0q-26-24-52 0-26-24-52 0-52-28-104 0-26-24-52 0-26-24-52 0z" fill="var(--a)"/><path d="M96 172q4-104 104-140-52 50-52 140-26-24-52 0zM304 172q-4-104-104-140 52 50 52 140 26-24 52 0z" fill="var(--b)"/><path d="M148 172q0-90 52-140 52 50 52 140-52-28-104 0z" fill="${W}"/><path d="M200 34V16" stroke="${D}" stroke-width="10" stroke-linecap="round"/></g>`,
+  'finance-treasury': `<rect x="26" y="88" width="60" height="30" rx="6" fill="${D}"/><rect x="26" y="182" width="60" height="30" rx="6" fill="${D}"/><circle cx="208" cy="150" r="138" fill="${D}"/><circle cx="208" cy="150" r="122" fill="var(--a)"/>${ring(16, a => `<circle cy="-104" r="7" transform="translate(208 150) rotate(${a})" fill="${W}"/>`)}<circle cx="208" cy="150" r="84" fill="${D}"/><circle cx="208" cy="150" r="76" fill="var(--c)"/><path d="M208 74a76 76 0 0 1 0 152z" fill="${W}" opacity=".35"/>${ring(5, a => `<g transform="translate(208 150) rotate(${a})"><path d="M0 0V-60" stroke="${D}" stroke-width="11"/><circle cy="-62" r="14" fill="var(--b)"/></g>`)}<circle cx="208" cy="150" r="25" fill="${D}"/><circle cx="208" cy="150" r="10" fill="var(--b)"/>`,
+  'technology-data': `${Array.from({ length: 40 }, (_, i) => { const x = 25 + (i % 8) * 50, y = 30 + Math.floor(i / 8) * 60; return `<circle cx="${x}" cy="${y}" r="15" fill="${W}" opacity=".2"/><circle cx="${x}" cy="${y}" r="7" fill="${D}"/>`; }).join('')}${[['75 30', '275 210', 'var(--a)', 'C75 190 275 60 275 210'], ['25 210', '225 90', 'var(--b)', 'C40 330 225 280 225 90'], ['325 30', '125 150', 'var(--c)', 'C325 160 125 20 125 150'], ['375 270', '325 150', W, 'C340 330 300 260 325 150']].map(([a, b, c, d]) => `<path d="M${a}${d}" fill="none" stroke="${D}" stroke-width="22" stroke-linecap="round" opacity=".35" transform="translate(0 7)"/><path d="M${a}${d}" fill="none" stroke="${c}" stroke-width="16" stroke-linecap="round"/>${[a, b].map(p => `<circle cx="${p.split(' ')[0]}" cy="${p.split(' ')[1]}" r="18" fill="${c}"/><circle cx="${p.split(' ')[0]}" cy="${p.split(' ')[1]}" r="7" fill="${D}"/>`).join('')}`).join('')}`,
+  'corporate-services': [[blind, 0], [plant, 1], [lamp, 1], [worker, 1], [worker, 1], ['', 0], [plant, 1], [lamp, 0], [lamp, 1], [worker, 1], [blind, 0], [plant, 1]].map(([inside, lit], i) => pane(18 + (i % 4) * 100, 14 + Math.floor(i / 4) * 106 - 8, lit ? 'var(--b)' : D, inside)).join(''),
+};
+const SUIT = {
+  'customer-market': '<circle cx="12" cy="7.5" r="5"/><path d="M2.5 22a9.5 8.5 0 0 1 19 0z"/>', product: '<path d="M12 2l11 10h-3v10H4V12H1z"/>',
+  'sales-service': '<path d="M3 17a9 9 0 0 1 18 0zM1.500 18.500h21v3h-21zM9 4h6v2.500H9z"/>', operations: `<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="4"/><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="3"/>`,
+  'risk-compliance': '<path d="M1.500 13a10.500 10.500 0 0 1 21 0z"/><path d="M12 12v7a2.500 2.500 0 0 0 5 0" fill="none" stroke="currentColor" stroke-width="2.600"/>', 'finance-treasury': '<rect x="3" y="3" width="18" height="5" rx="2"/><rect x="3" y="9.500" width="18" height="5" rx="2"/><rect x="3" y="16" width="18" height="5" rx="2"/>',
+  'technology-data': '<path d="M7 1h3v6H7zM14 1h3v6h-3zM4 8h16v3a8 8 0 0 1-16 0zM10.500 18h3v6h-3z"/>', 'corporate-services': '<path fill-rule="evenodd" d="M4 2h16v20H4zM8 6h3v3H8zM13 6h3v3h-3zM8 12h3v3H8zM13 12h3v3h-3z"/>',
+};
+const COLOURS = { // three grounds, one for each group of the domain, then the inks a, b and c
+  'customer-market': [['#f5b82e', '#7fb8e0', '#f0876a'], '#d9402b', '#1f6f54', '#2f5fc4'], product: [['#2f62cf', '#1f7a5c', '#e2583a'], '#f08a78', '#f7c33c', '#b5dcf2'],
+  'sales-service': [['#e0452f', '#2c67c9', '#1c7257'], '#f7c33c', '#f3a08f', '#dfe8ee'], operations: [['#1b6b50', '#34589f', '#a93a4e'], '#f28b74', '#f7c33c', '#a9d8c1'],
+  'risk-compliance': [['#8cc3e6', '#f2a65a', '#86c8a6'], '#d9402b', '#f7c33c', '#fff'], 'finance-treasury': [['#86c8a6', '#f7c33c', '#9cc6ec'], '#d9402b', '#f7c33c', '#8fb7ea'],
+  'technology-data': [['#2a4a9c', '#17705a', '#b63a48'], '#f0705a', '#f7c33c', '#9ed4ea'], 'corporate-services': [['#ef7d57', '#4b86d0', '#3b9272'], '#d9402b', '#ffd873', '#c98a5e'],
+};
+const plan = draw(atlas, 'map', { width: 240, height: 156, fonts: 'atlas' }).places;
+const box = b => `M${b.x.toFixed(1)} ${b.y.toFixed(1)}h${b.width.toFixed(1)}v${b.height.toFixed(1)}h${(-b.width).toFixed(1)}z`;
+$('#sprite').innerHTML = Object.entries(ART).map(([id, art]) => `<symbol id="art-${id}" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">${art}</symbol>`).join('')
+  + Object.entries(SUIT).map(([id, s]) => `<symbol id="suit-${id}" viewBox="0 0 24 24" fill="currentColor">${s}</symbol>`).join('')
+  + `<symbol id="plan" viewBox="6 6 228 144"><path fill="#b9c7c0" d="${cards.map(c => box(plan.get(c.id))).join('')}"/></symbol>`;
+
+function svg(cls, inner) { const t = document.createElement('template'); t.innerHTML = `<svg class="${cls}" aria-hidden="true" ${inner}</svg>`; return t.content.firstChild; }
+const suit = c => svg('suit', `viewBox="0 0 24 24"><use href="#suit-${c.domain.id}"/>`);
+function picture(c) {
+  const [grounds, a, b, d] = COLOURS[c.domain.id], p = el('div', 'pic', svg('art', `><use href="#art-${c.domain.id}" width="100%" height="100%"/>`));
+  for (const [k, v] of Object.entries({ g: grounds[c.tint], a, b, c: d })) p.style.setProperty('--' + k, v);
+  return p;
+}
+function position(c) {
+  const b = plan.get(c.id);
+  return el('div', 'plan', svg('', `viewBox="6 6 228 144"><use href="#plan"/><rect x="${b.x - 5}" y="${b.y - 5}" width="${b.width + 10}" height="${b.height + 10}" rx="3" fill="#c42d1c" stroke="#fff" stroke-width="3"/>`));
+}
+function card(c, { down = false, uses = null } = {}) {
+  const pic = picture(c); pic.append(position(c));
+  const rows = KEYS.map(k => {
+    const lab = el('span', 'lab', VALUES[k].label), bar = el('span', 'bar', el('i')), r = el(uses ? 'button' : 'div', 'row', lab, el('b', 'num', VALUES[k].show(c[k])), bar);
+    r.dataset.v = k; bar.firstChild.style.setProperty('--w', Math.max(2, c.beats[k] * 100) + '%');
+    if (uses) {
+      lab.append(el('span', 'pips', ...Array.from({ length: USES }, (_, i) => el('i', i < uses[k] ? '' : 'off'))));
+      r.disabled = !uses[k];
+      r.setAttribute('aria-label', `${VALUES[k].label} ${VALUES[k].show(c[k])}. It beats ${Math.round(c.beats[k] * 86)} of the 86 other cards. ${uses[k]} of ${USES} uses left.`);
+    }
+    return r;
+  });
+  const where = `${c.domain.short}, ${c.group.short}`;
+  const front = el('div', 'front', pic, el('div', 'name', el('h3', '', c.name), el('p', '', where)), el('div', 'rows', ...rows));
+  const back = el('div', 'back', picture(c), el('div', 'band', el('div', '', el('h3', '', c.name), el('p', '', where)), position(c)), picture(c));
+  const box = el('div', 'card' + (down ? ' down' : ''), el('div', 'leaf', front, back));
+  box.dataset.id = c.id; turned(box);
+  return box;
+}
+function turned(box) { const down = box.classList.contains('down'); $('.front', box).inert = down; $('.back', box).inert = !down; $('.front', box).ariaHidden = down; $('.back', box).ariaHidden = !down; }
+
+// The match
+let match, now, busy = false;
+const seat = { mine: $('.mine'), bank: $('.bank') }, next = $('#next');
+const move = (e, frames, ms, more = {}) => still ? Promise.resolve() : e.animate(frames, { duration: ms, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'both', ...more }).finished;
+function say(lead, fact) { $('.say .lead').textContent = lead; $('.say .fact').textContent = fact; }
+function scores() {
+  const won = match.log.filter(r => r.won).length;
+  $('#you').textContent = `You ${won}`; $('#them').textContent = `Bank ${match.log.length - won}`;
+  $('.minis').replaceChildren(...Array.from({ length: ROUNDS }, (_, i) => {
+    const r = match.log[i], li = el('li', r ? (r.won ? 'won' : 'lost') : i === match.log.length ? 'now' : '');
+    if (r) li.append(suit(r.bank));
+    li.setAttribute('aria-label', r ? `Round ${i + 1}: ${r.bank.name}, ${r.won ? 'won' : 'lost'}` : `Round ${i + 1}`);
+    return li;
+  }));
+}
+function round(focus) {
+  now = deal(match); busy = false; next.hidden = true;
+  seat.mine.replaceChildren(card(now.mine, { uses: match.uses })); seat.mine.firstChild.classList.add('choose');
+  seat.bank.replaceChildren(card(now.bank, { down: true }));
+  say(`Pick a value where ${now.mine.name} beats ${now.bank.name}.`, 'The higher number wins. A longer bar beats more of the 87 cards. You can use each value two times.');
+  scores();
+  move(seat.mine, [{ transform: 'translate(-60px, 110vh) rotate(-14deg)' }, { transform: 'none' }], 520);
+  move(seat.bank, [{ transform: 'translate(60px, -110vh) rotate(12deg)' }, { transform: 'none' }], 520, { delay: 90 });
+  if (focus) $('button.row:not(:disabled)', seat.mine).focus({ preventScroll: true });
+}
+async function pick(k) {
+  if (busy || !match.uses[k]) return;
+  busy = true; match.uses[k]--;
+  const { mine, bank } = now, won = mine[k] > bank[k], game = match;
+  const A = seat.mine.firstChild, B = seat.bank.firstChild, a = $(`[data-v=${k}]`, A), b = $(`[data-v=${k}]`, B), num = $('.num', b);
+  A.classList.remove('choose'); a.style.background = '#fbe3e8'; a.style.borderRadius = '8px';
+  for (const r of A.querySelectorAll('button.row')) r.disabled = true;
+  $('.pips', a).children[match.uses[k]].className = 'off';
+  if (!still) num.textContent = '?';
+  B.classList.remove('down'); turned(B);
+  move(seat.bank, [{ transform: 'none' }, { transform: 'translateY(-14px) scale(1.035)' }, { transform: 'none' }], 640);
+  await wait(560);
+  if (!still) for (let t = 0; t <= 1; t += .1) { num.textContent = VALUES[k].show(k === 'importance' || k === 'lead' || k === 'needed' ? Math.round(bank[k] * t) : bank[k] * t); await wait(34); }
+  num.textContent = VALUES[k].show(bank[k]);
+  if (game !== match) return;
+  a.style.background = '';
+  for (const [box, me, it] of [[A, mine, bank], [B, bank, mine]]) { box.classList.add('done'); for (const r of box.querySelectorAll('.row')) { if (r.dataset.v === k) r.classList.add(me[k] > it[k] ? 'win' : 'lose'); else if (me[r.dataset.v] < it[r.dataset.v]) r.classList.add('less'); } }
+  const other = now.free.filter(v => mine[v] > bank[v]).sort((x, y) => (mine.beats[y] - bank.beats[y]) - (mine.beats[x] - bank.beats[x]))[0];
+  match.log.push({ ...now, k, won, miss: won || !mine.beats[k] ? 0 : bank.beats[k] - mine.beats[k] }); // a value that beats no card is a card given up, not a guess
+  const pair = `${VALUES[k].show(mine[k])} against ${VALUES[k].show(bank[k])}`;
+  if (won) say(`You win. ${pair}.`, now.trap ? `Good choice. Your longest free bar was ${plain(now.best).toLowerCase()}, and it loses here.` : truth(bank, k));
+  else say(`The bank wins. ${pair}.`, `${truth(bank, k)} “${plain(other)}” wins here: ${VALUES[other].show(mine[other])} against ${VALUES[other].show(bank[other])}.`);
+  scores();
+  const from = won ? seat.bank : seat.mine, side = won ? -1 : 1, tag = el('span', 'who ' + (won ? 'won' : 'lost'), won ? 'You take it' : 'The bank takes it');
+  from.append(tag); move(tag, [{ transform: 'scale(2.2)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260);
+  move(from, [{ transform: 'none' }, { transform: `translateX(${side * 16}px) rotate(${side * 2.2}deg)` }], 420, { easing: 'cubic-bezier(.3,1.8,.5,1)' });
+  if (won) burst(a, mine);
+  next.textContent = match.log.length < ROUNDS ? 'Next card' : 'See the result'; next.hidden = false; next.focus({ preventScroll: true });
+}
+function burst(row, c) {
+  if (still) return;
+  const r = row.getBoundingClientRect(), colours = ['#d9402b', '#f7c33c', '#14684b', '#2f62cf', '#fff'];
+  for (let i = 0; i < 22; i++) {
+    const s = suit(i % 2 ? c : now.bank), turn = Math.random() * Math.PI * 2, far = 90 + Math.random() * 190;
+    s.classList.add('bit'); s.style.cssText = `position:fixed;left:${r.right - 40}px;top:${r.top + r.height / 2 - 11}px;color:${colours[i % 5]}`;
+    document.body.append(s);
+    s.animate([{ transform: 'scale(.3)' }, { transform: `translate(${Math.cos(turn) * far}px, ${Math.sin(turn) * far - 60}px) rotate(${far}deg)`, opacity: 1, offset: .55 }, { transform: `translate(${Math.cos(turn) * far * 1.15}px, ${Math.sin(turn) * far + 120}px) rotate(${far * 2}deg)`, opacity: 0 }], { duration: 950 + Math.random() * 350, easing: 'cubic-bezier(.15,.7,.4,1)' }).finished.then(() => s.remove());
+  }
+}
+async function go() {
+  if (next.hidden) return;
+  next.hidden = true;
+  const out = match.log.at(-1).won ? 'translate(-70vw, 60vh) rotate(-24deg) scale(.4)' : 'translate(50vw, -90vh) rotate(24deg) scale(.6)';
+  if (!still) await Promise.all([move(seat.mine, [{ transform: out }], 300, { easing: 'ease-in' }), move(seat.bank, [{ transform: out }], 300, { easing: 'ease-in', delay: 50 })]);
+  if (match.log.length < ROUNDS) round(true); else finish();
+}
+function start() { match = newMatch(); show('play'); round(false); }
+
+// The end. The largest mistake is the largest difference between the two bars.
+let sentence = '';
+function finish() {
+  const won = match.log.filter(r => r.won), lost = match.log.filter(r => !r.won).sort((a, b) => b.miss - a.miss);
+  const wrong = lost.find(r => r.miss), top = wrong || won.filter(r => r.trap).sort((a, b) => (b.bank.beats[b.best] - b.mine.beats[b.best]) - (a.bank.beats[a.best] - a.mine.beats[a.best]))[0] || [...won, ...lost][0];
+  const root = $('#end'), k = top.k, v = VALUES[k];
+  const claim = wrong ? `${v.of(top.bank.name)} is below ${v.show(top.mine[k])}. It is ${full(k, top.bank[k])}.` : '';
+  sentence = `I was right on ${won.length} of ${ROUNDS} questions about our capabilities. ` + (claim ? `My largest mistake: I bet that ${claim}` : lost.length ? '' : 'I made no mistake in this match.');
+  $('h1', root).textContent = `You were right on ${won.length} of ${ROUNDS}`;
+  $('.lead', root).textContent = claim ? `You bet that ${claim}` : `${lost.length ? '' : 'No blind spot in this match. '}${top.bank.name} was your best call.`;
+  const ask = question(top.bank);
+  $('.fact', root).textContent = `Ask the team about ${top.bank.name}: ${ask}`;
+  sentence += ` A question about ${top.bank.name}: ${ask} The bank is an invented sample.`;
+  $('ul', root).replaceChildren(...KEYS.map(key => {
+    const asked = match.log.filter(r => r.k === key);
+    return el('li', '', el('span', '', plain(key)), el('span', 'marks', ...(asked.length ? asked.map(r => el('b', r.won ? '' : 'no', r.won ? 'Right' : 'Wrong')) : ['Not used'])));
+  }));
+  const big = card(top.bank); big.classList.add('done'); $(`[data-v=${k}]`, big).classList.add(wrong ? 'lose' : 'win');
+  const tag = el('span', 'who ' + (wrong ? 'lost' : 'won'), wrong ? `You bet: below ${v.show(top.mine[k])}` : 'Your best call');
+  $('.worst').replaceChildren(big, tag); $('.worst').style.position = 'relative';
+  $('.others').replaceChildren(...[...lost, ...won].filter(r => r !== top).map(r => {
+    const line = el('span', '', `${plain(r.k)} ${VALUES[r.k].show(r.bank[r.k])}`, el('br'), r.won ? `Right: below ${VALUES[r.k].show(r.mine[r.k])}` : !r.miss ? `Your ${VALUES[r.k].show(r.mine[r.k])} beats no card` : `You bet: below ${VALUES[r.k].show(r.mine[r.k])}`);
+    const t = el('button', 'tile' + (r.won ? '' : ' no'), picture(r.bank), el('strong', '', r.bank.name), line);
+    t.onclick = () => open(r.bank); return t;
+  }));
+  show('end'); $('h1', root).focus({ preventScroll: true });
+  move($('.worst'), [{ transform: 'translateY(60vh) rotate(18deg)' }, { transform: 'none' }], 620);
+  [...$('.others').children].forEach((t, i) => move(t, [{ transform: 'translateY(70vh)' }, { transform: 'none' }], 420, { delay: 120 + i * 55, fill: 'backwards' }));
+}
+
+// The deck, and one card for the workshop
+let from = 'play', shown;
+function show(id) { for (const m of ['play', 'end', 'deck']) $('#' + m).hidden = m !== id; if (id !== 'deck') from = id; scrollTo(0, 0); }
+const fan = new Map();
+function deck() {
+  if (!fan.size) for (const c of cards) { const e = card(c); e.tabIndex = 0; e.setAttribute('role', 'button'); e.setAttribute('aria-label', `${c.full}. Open the card.`); fan.set(c, e); }
+  const words = $('#find').value.toLowerCase().split(/\s+/).filter(Boolean), k = $('#order').value;
+  const list = cards.filter(c => words.every(w => `${c.full} ${c.name} ${c.group.name} ${c.domain.name}`.toLowerCase().includes(w)));
+  if (k) list.sort((a, b) => b[k] - a[k]);
+  for (const c of list) for (const r of fan.get(c).querySelectorAll('.row')) r.classList.toggle('sorted', r.dataset.v === k);
+  $('.fan').replaceChildren(...list.map(c => fan.get(c)));
+  $('#deck h1').textContent = `${list.length === 87 ? '87' : list.length + ' of 87'} capability cards`; $('#none').hidden = list.length > 0;
+}
+function question(c) {
+  if (c.importance >= 4 && c.maturity <= 2.5) return `Importance is ${c.importance} and maturity is ${c.maturity.toFixed(1)}. What stops us?`;
+  if (c.importance <= 2 && c.beats.spend > .6) return `Importance is ${c.importance}, but we spend ${c.spend.toFixed(1)} million euro per year. Is that correct?`;
+  if (c.gap <= 0) return 'The target is not above the maturity. Is this good enough for the next years?';
+  if (c.needed >= 4) return `${c.needed} capabilities need it. What do we do when it stops?`;
+  if (c.lead >= 60) return `The market lead is ${c.lead} of 100. How do we keep it?`;
+  if (c.gap >= 1.5) return `The gap to the target is ${c.gap.toFixed(1)}. Who closes it?`;
+  return `Maturity is ${c.maturity.toFixed(1)}. Do you agree?`;
+}
+const names = a => a.length > 6 ? `${a.slice(0, 6).join(', ')} and ${a.length - 6} more` : a.join(', ') || 'nothing in this model';
+function open(c, down = false) {
+  shown = c; $('.hold').replaceChildren(card(c, { down })); talk();
+  if (!$('dialog').open) $('dialog').showModal();
+}
+function talk() {
+  const down = $('.hold .card').classList.contains('down');
+  $('dialog .lead').textContent = down ? `Is ${shown.name} strong or weak? Say it first, then turn the card.` : question(shown);
+  $('dialog .fact').textContent = down ? '' : `It needs: ${names(shown.needs)}.`;
+  $('dialog .needs').textContent = down ? '' : `Needed by: ${names(shown.feeds)}.`;
+}
+function turn() { const c = $('.hold .card'); c.classList.toggle('down'); turned(c); talk(); }
+const any = () => open(cards[Math.floor(Math.random() * cards.length)], true);
+
+for (const k of KEYS) $('#order').append(new Option(plain(k), k));
+seat.mine.addEventListener('click', e => { const r = e.target.closest('button.row'); if (r) pick(r.dataset.v); });
+next.onclick = go;
+for (const b of document.querySelectorAll('[data-new]')) b.onclick = start;
+for (const id of ['#to-deck', '#end-deck']) $(id).onclick = () => { deck(); show('deck'); $('#deck h1').focus({ preventScroll: true }); };
+$('#to-play').onclick = () => show(from);
+$('#find').oninput = $('#order').onchange = deck;
+$('#draw').onclick = $('#another').onclick = any;
+$('#turn').onclick = turn; $('.hold').onclick = turn; $('#close').onclick = () => $('dialog').close();
+$('dialog').onclick = e => { if (e.target === $('dialog')) $('dialog').close(); };
+const chosen = e => { const c = e.target.closest('.card'); if (c) open(cards.find(x => x.id === c.dataset.id)); };
+$('.fan').onclick = chosen;
+$('.fan').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); chosen(e); } };
+$('#copy').onclick = async e => { try { await navigator.clipboard.writeText(sentence); e.target.textContent = 'Copied'; } catch { e.target.textContent = 'Copy is blocked here'; } setTimeout(() => { e.target.textContent = 'Copy the result'; }, 1800); };
+addEventListener('keydown', e => { if (!$('#play').hidden && !$('dialog').open && !e.metaKey && !e.ctrlKey && !e.altKey && e.key >= '1' && e.key <= '6') pick(KEYS[e.key - 1]); });
+start();
+</script>
+</body>
+</html>

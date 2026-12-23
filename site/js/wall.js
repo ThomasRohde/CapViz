@@ -96,6 +96,8 @@ export function viewer({ views, live, link }) {
     $('#viewerName').textContent = view.title
     $('#viewerAsk').textContent = view.question
     $('#viewerOpen').href = link(view.id)
+    $('#viewerMore').href = `views/${view.id}/`
+    $('#viewerVoice').dataset.voice = 'view/' + view.id
   }
   const close = () => dialog.close()
   $('#viewerPrev').addEventListener('click', () => show(i - 1))

@@ -1,0 +1,20 @@
+/* Display faces for three of the games. The shared faces are in ../../fonts. */
+@font-face {
+  font-family: Archivo;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  src: url('./archivo.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('./bricolage-grotesque.woff2') format('woff2');
+}
+@font-face {
+  font-family: Gabarito;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('./gabarito.woff2') format('woff2');
+}

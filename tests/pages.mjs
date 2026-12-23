@@ -4,6 +4,10 @@ import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { browser } from '../tools/browser.mjs'
 import { createAtlas, fromTable, overview, parseTable } from '../dist/capviz.js'
+import { checks as docs } from './site/docs.mjs'
+import { checks as play } from './site/play.mjs'
+import { checks as templates } from './site/templates.mjs'
+import { checks as viewPages } from './site/views.mjs'
 
 const remote = process.env.CAPVIZ_PAGES_URL
 const server = remote
@@ -294,6 +298,12 @@ try {
     music: () => music(base),
     others: () => others(base),
   }
+  // The pages below the home page have their own checks: node tests/pages.mjs docs
+  const parts = { views: viewPages, templates, play, docs }
+  for (const [part, list] of Object.entries(parts))
+    checks[part] = async () => {
+      for (const check of Object.values(list)) await check({ base, tab, ready })
+    }
   // Name one or more checks to run only those: node tests/pages.mjs phone music
   const names = process.argv.slice(2)
   for (const name of names.length ? names : Object.keys(checks)) await checks[name]()

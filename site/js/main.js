@@ -6,6 +6,7 @@ import { yours } from './yours.js'
 import { sources } from './sources.js'
 import { listen } from './listen.js'
 import { clip } from './clip.js'
+import './voice.js'
 
 const $ = (s) => document.querySelector(s)
 await document.fonts.ready
@@ -130,8 +131,10 @@ const sections = [
   ['#film', () => ['#0e2430', '#fff']],
   ['#views', () => ['#fff', '#102b35']],
   ['#app', () => ['#bfe3ea', '#102b35']],
+  ['#templates', () => ['#fff6dd', '#102b35']],
   ['#score', () => ['#ffcf4a', '#102b35']],
   ['#yours', () => ['#087961', '#fff']],
+  ['#games', () => ['#17302b', '#fff']],
   ['#code', () => ['#fff', '#102b35']],
   ['#posters', () => ['#f4f1ec', '#102b35']],
   ['.last', () => ['#102b35', '#fff']],

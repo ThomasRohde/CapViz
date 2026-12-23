@@ -9,6 +9,7 @@ const types = {
   '.json': 'application/json',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.mp4': 'video/mp4',
   '.mp3': 'audio/mpeg',
   '.vtt': 'text/vtt; charset=UTF-8',
@@ -16,6 +17,9 @@ const types = {
   '.md': 'text/plain; charset=UTF-8',
   '.txt': 'text/plain; charset=UTF-8',
   '.tsv': 'text/plain; charset=UTF-8',
+  '.csv': 'text/csv; charset=UTF-8',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.xml': 'application/xml',
   '.woff2': 'font/woff2',
 }
 const pages = process.argv.includes('--pages')
