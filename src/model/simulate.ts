@@ -1,5 +1,5 @@
 import { Atlas, createAtlas } from './atlas.js'
-import { compile, run, toHours, toMinutes } from './outage.js'
+import { compile, knots, run, toHours, toMinutes } from './outage.js'
 import type { Edge, Net, Run, Span, Stopped } from './outage.js'
 import { ModelError } from './types.js'
 import type { AtlasInput, Item, ItemSet, Measure, Node } from './types.js'
@@ -139,6 +139,20 @@ export interface Deadlock {
   waiting: string[]
 }
 
+/** A capability that keeps working, because its supplier is back before the buffer is empty. */
+export interface Saved {
+  id: string
+  name: string
+  /** The supplier with the least time left. */
+  supplier: Cause
+  /** The hour at which that supplier stops. */
+  from: number
+  /** The hour at which that supplier works again. */
+  to: number
+  /** The hours that are left in the buffer then. */
+  left: number
+}
+
 /** The state at one hour. */
 export interface Moment {
   hour: number
@@ -173,8 +187,8 @@ export interface Simulation {
   loss: { total: number; measure?: string; label: string }
   breaches: Breach[]
   deadlocks: Deadlock[]
-  /** Capabilities that keep working because the supplier is back before their buffer is empty. */
-  saved: string[]
+  /** Capabilities that keep working because the supplier is back in time, the closest call first. */
+  saved: Saved[]
   /** Short sentences about the result, the most important one first. */
   findings: SimulationFinding[]
   /** The state at one hour. */
@@ -330,6 +344,19 @@ function placesOf(atlas: Atlas): Places {
   placed.set(atlas, places)
   return places
 }
+
+/** True when some capabilities depend on each other, so that a failure can lock them. */
+export const hasLoop = (atlas: Atlas): boolean =>
+  atlas.memo('has a loop', () => {
+    const { nodes, links } = placesOf(fullOf(atlas))
+    const next = nodes.map((): number[] => [])
+    for (const l of links) next[l.from].push(...l.to)
+    // The parts of a group hold the group.
+    nodes.forEach((g, i) => {
+      if (g.children.length) for (const part of g.leaves) next[part.index].push(i)
+    })
+    return knots(next).length > 0
+  })
 
 interface Setup {
   places: Places
@@ -528,7 +555,16 @@ function report(atlas: Atlas, setup: Setup, result: Run, faults: Simulation['fau
     loss,
     breaches,
     deadlocks,
-    saved: result.saved.map((i) => nodes[i].id),
+    saved: result.saved.map(
+      (s): Saved => ({
+        id: nodes[s.node].id,
+        name: nodes[s.node].name,
+        supplier: causeOf({ kind: 'supplier', by: s.by }),
+        from: toHours(s.since),
+        to: toHours(s.until),
+        left: toHours(s.left),
+      }),
+    ),
     findings: [],
     at(hour) {
       const h = Math.max(0, Math.min(until, Number(hour) || 0))
@@ -689,6 +725,19 @@ function findingsOf(s: Simulation, atlas: Atlas): SimulationFinding[] {
     )
   } else if (outages.some((o) => o.tolerance !== undefined))
     find('No capability is down longer than its tolerance.', [])
+  // The repair is not the end. How long does the rest need?
+  const repaired = Math.max(...s.faults.map((f) => f.at + f.hours))
+  const back = outages.map((o) => o.stops.at(-1)!.to ?? Infinity)
+  const last = Math.max(...back)
+  if (last < Infinity && last - repaired >= 0.1 * repaired)
+    find(
+      'The repair is ready after ' +
+        duration(repaired) +
+        '. All capabilities work again after ' +
+        duration(last) +
+        '.',
+      outages.filter((_, i) => back[i] === last).map((o) => o.id),
+    )
   if (hit.length)
     find(
       (peak.hour ? 'The worst time begins after ' + duration(peak.hour) : 'The start is the worst time') +
@@ -697,17 +746,19 @@ function findingsOf(s: Simulation, atlas: Atlas): SimulationFinding[] {
         ' down together.',
       s.at(peak.hour).down,
     )
-  if (saved.length && out.length < 5)
+  if (saved.length && out.length < 5) {
+    const [closest] = saved
     find(
       saved.length === 1
-        ? 'The buffer saves ' + names(atlas, saved) + '. Its supplier is back in time.'
+        ? 'The buffer saves ' + names(atlas, [closest.id]) + '. Its supplier is back in time.'
         : 'Buffers save ' +
-            plural(saved.length, 'capability', 'capabilities') +
-            ': ' +
-            names(atlas, saved) +
-            '.',
-      saved,
+            saved.length +
+            ' capabilities. The closest call is ' +
+            names(atlas, [closest.id]) +
+            (closest.left ? ', with ' + duration(closest.left) + ' left.' : ', with no time left.'),
+      saved.map((x) => x.id),
     )
+  }
   if (out.length < 2) {
     const [o] = outages
     find(names(atlas, [o.id]) + ' is down for ' + duration(o.hours) + '.', [o.id])

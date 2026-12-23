@@ -78,14 +78,25 @@ export interface Lock {
   waiting: number[]
 }
 
+/** A capability that did not stop, because its supplier was back in time. */
+export interface Spared {
+  node: number
+  /** The supplier with the least time left, and the minutes at which it stopped and worked again. */
+  by: number
+  since: number
+  until: number
+  /** The minutes that were left in the buffer. */
+  left: number
+}
+
 export interface Run {
   /** The capabilities that stop, in the order in which they stop. */
   order: number[]
   /** For each place that stops, its times down. The cause for a group is its last capability. */
   stops: (Stopped[] | undefined)[]
   locks: Lock[]
-  /** Capabilities that had a supplier down and did not stop. */
-  saved: number[]
+  /** Capabilities that had a supplier down and did not stop, the closest call first. */
+  saved: Spared[]
 }
 
 export function compile(
@@ -361,15 +372,28 @@ export function run(
 
   time = end
   const locks = loops.finish()
-  const saved = new Set<number>()
+  const saved = new Map<number, Spared>()
   // `stops` has holes, and `forEach` steps over them.
   if (full)
-    stops.forEach((_, p) => {
+    stops.forEach((list, p) => {
       for (const e of net.out[p])
-        for (const i of e.to)
-          if (!stops[i] && net.manual[i] === Infinity && !net.in[i].some((h) => now[h.from])) saved.add(i)
+        for (const { from, to } of list!) {
+          if (to === undefined) continue
+          const left = Math.max(0, from + e.wait - to)
+          for (const i of e.to)
+            if (!stops[i] && left < (saved.get(i)?.left ?? Infinity))
+              saved.set(i, { node: i, by: p, since: from, until: to, left })
+        }
     })
-  return { order, stops, saved: [...saved].sort((a, b) => a - b), locks }
+  return {
+    order,
+    stops,
+    // One with a supplier that is still down is not safe yet.
+    saved: [...saved.values()]
+      .filter(({ node }) => net.manual[node] === Infinity && !net.in[node].some((h) => now[h.from]))
+      .sort((a, b) => a.left - b.left || a.node - b.node),
+    locks,
+  }
 
   /** The search for capabilities that hold only each other down. */
   function finder() {
@@ -519,7 +543,7 @@ export function run(
 }
 
 /** The groups of positions that all lead to each other (strongly connected parts). */
-function knots(next: readonly (readonly number[])[]): number[][] {
+export function knots(next: readonly (readonly number[])[]): number[][] {
   const size = next.length
   // The search starts at 1, so that 0 means that it was not here yet.
   const index = new Int32Array(size),

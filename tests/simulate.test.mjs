@@ -72,7 +72,9 @@ test('a buffer saves a capability when the supplier is back in time', () => {
   const model = net(['a b 5', 'b c 0'])
   const s = simulate(model, { fail: { id: 'a', hours: 5 } })
   assert.equal(down(s, 'b'), '')
-  assert.deepEqual(s.saved, ['b'])
+  assert.deepEqual(s.saved, [
+    { id: 'b', name: 'B', supplier: { kind: 'supplier', id: 'a', name: 'A' }, from: 0, to: 5, left: 0 },
+  ])
   assert.match(s.findings.map((f) => f.text).join(' '), /The buffer saves B/)
   assert.equal(down(simulate(model, { fail: { id: 'a', hours: 5.5 } }), 'c'), '5-5.5')
   // The buffer is full again after each fault, so two short faults do no harm.
@@ -84,6 +86,17 @@ test('a buffer saves a capability when the supplier is back in time', () => {
   })
   assert.equal(down(twice, 'b'), '')
   assert.equal(down(twice, 'a'), '0-4 4.5-8.5')
+  // The closest call comes first.
+  const calls = simulate(net(['a b 9', 'a c 6', 'c b 1']), {
+    fail: [
+      { id: 'a', hours: 4 },
+      { id: 'a', at: 10, hours: 5 },
+    ],
+  })
+  assert.deepEqual(
+    calls.saved.map((x) => [x.id, x.from, x.to, x.left].join(' ')),
+    ['c 10 15 1', 'b 10 15 4'],
+  )
   // Two faults without a break between them are one stop.
   const long = simulate(model, {
     fail: [
@@ -232,7 +245,10 @@ test('a link at a group stays one link', () => {
   assert.equal(down(one, 'b1'), '6-')
   assert.deepEqual(one.path('b1'), ['a3', 'a', 'b1'])
   // The buffer of B holds when one part of A is back in time for all.
-  assert.deepEqual(simulate(model, { fail: { id: 'a', hours: 2 }, restart: 0 }).saved, ['b1', 'b2', 'b3'])
+  assert.deepEqual(
+    simulate(model, { fail: { id: 'a', hours: 2 }, restart: 0 }).saved.map((x) => x.id),
+    ['b1', 'b2', 'b3'],
+  )
 })
 
 test('groups can wait for each other, and a link inside one group does no harm', () => {

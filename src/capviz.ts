@@ -26,8 +26,10 @@ export type {
   OutageEventKind,
   RankOptions,
   Ranked,
+  Saved,
   SimulateOptions,
   Simulation,
+  SimulationFinding,
   Stop,
 } from './model/simulate.js'
 export { detectColumns, fromTable, parseTable, withValues } from './model/table.js'
