@@ -24,9 +24,10 @@ copy('site/pages.css', 'pages.css')
 copy('site/preview.png', 'preview.png')
 include('site/js', /\.js$/, 'js')
 include('site/voice', /^(voice\.json|.*\.mp3)$/, 'voice')
-include('site/media', /\.(mp4|jpg|png|vtt)$/, 'media')
+include('site/media', /\.(mp4|webp|vtt)$/, 'media')
 copy('web/index.html', 'workbench/index.html')
 copy('web/mark.svg')
+copy('web/touch.png')
 copy('web/studio.css')
 copy('web/workbench.css')
 copy('examples/fulfilment.json')
@@ -46,6 +47,9 @@ include(
 include('schema', /\.json$/)
 include('models', /\.(json|tsv)$/)
 include('fonts', /\.(woff2|css)$|^LICENSE$/)
+// A finished package of each version, for tools that do not build a package from GitHub. The files are
+// in the repository and are not made here: a lock file holds the hash of the file, so it can never change.
+include('site/packages', /^capviz-\d+\.\d+\.\d+\.tgz$/, 'packages')
 // The pages for each view, the templates, the demos and the guides.
 for (const { path, text, from } of await pages()) {
   const file = join(root, path)

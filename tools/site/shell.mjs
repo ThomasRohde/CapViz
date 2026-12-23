@@ -30,6 +30,8 @@ export const data = (value) =>
  * - `ground`, `ink`: the colours of the bar and the first section.
  * - `styles`, `scripts`: more files, as paths from the root.
  * - `head`: more HTML for the head.
+ * - `root`: the way to the root of the site, if the page can be at more than one address.
+ * - `listed`: `false` for a page that a search engine must not show.
  */
 export function page({
   path,
@@ -43,8 +45,9 @@ export function page({
   styles = [],
   scripts = [],
   head = '',
+  root = up(path),
+  listed = true,
 }) {
-  const root = up(path)
   const link = ([to, name]) => {
     const here = !to.startsWith('http') && path.startsWith(to) ? ' aria-current="page"' : ''
     return `<a href="${to.startsWith('http') ? to : root + to}"${here}>${name}</a>`
@@ -57,8 +60,9 @@ export function page({
     <title>${escape(title)}</title>
     <meta name="description" content="${escape(description)}" />
     <meta name="theme-color" content="${ground}" />
-    <link rel="canonical" href="${address + path}" />
+    ${listed ? `<link rel="canonical" href="${address + path}" />` : '<meta name="robots" content="noindex" />'}
     <link rel="icon" href="${root}web/mark.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="${root}web/touch.png" />
     <link rel="preload" href="${root}fonts/barlow-semi-condensed-700.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="${root}fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
     <meta property="og:type" content="website" />
@@ -72,7 +76,7 @@ export function page({
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     ${['fonts/fonts.css', 'base.css', 'pages.css', ...styles].map((f) => `<link rel="stylesheet" href="${root + f}" />`).join('\n    ')}
-    ${scripts.map((f) => `<script type="module" src="${root + f}"></script>`).join('\n    ')}
+    ${['js/menu.js', ...scripts].map((f) => `<script type="module" src="${root + f}"></script>`).join('\n    ')}
     ${head}
   </head>
   <body style="--ground: ${ground}; --ground-ink: ${ink}; --bar-ink: ${ink}">

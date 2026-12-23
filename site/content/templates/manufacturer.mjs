@@ -4,7 +4,7 @@ export default {
   industry: 'Manufacturing',
   title: 'Manufacturing capability map: a free template you can edit',
   description:
-    'A complete business capability map for a manufacturer with its own plants: 84 capabilities with descriptions, from design to service. Download it for Excel. Free, without sign-up.',
+    'A business capability map for a manufacturer: {count} capabilities with descriptions, from design to service. Download it for Excel. Free, without sign-up.',
   ground: '#ffcf4a',
   cover: 'sealevel',
   views: ['territory', 'sealevel', 'shockwave', 'bedrock', 'fog', 'transit'],

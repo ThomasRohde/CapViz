@@ -1,5 +1,6 @@
 // The Score view that you can hear. A line moves over the sheet while the
 // orchestra plays, and the name of each instrument lights up with its part.
+import { near } from './near.js'
 import { Orchestra, Part, parts, perform } from './orchestra.js'
 
 const $ = (s) => document.querySelector(s)
@@ -9,11 +10,12 @@ export function listen({ kit, palette }) {
   const sheet = $('#sheet')
   const button = $('#listen')
   const score = kit.scoreData()
-  const drawn = kit.make(sheet, 'score', {}, kit.scoreSize)
-  const { svg, box } = drawn
-  svg.style.width = '100%'
-  svg.style.height = 'auto'
-  svg.style.minWidth = '860px'
+  let drawn
+  near(sheet, () => {
+    drawn = kit.make(sheet, 'score', {}, kit.scoreSize)
+    Object.assign(drawn.svg.style, { width: '100%', height: 'auto', minWidth: '860px' })
+    button.disabled = false
+  })
   const items = kit.domains.map((name, i) => {
     const li = document.createElement('li')
     li.style.setProperty('--part', palette[i])
@@ -45,6 +47,7 @@ export function listen({ kit, palette }) {
     if (!ctx) return
     const week = (ctx.currentTime - start) / WEEK
     if (week > score.end + 2.5) return stop()
+    const { svg, box } = drawn
     const s = svg.getBoundingClientRect().width / box.width
     head.hidden = week < 0 || week > score.end
     head.style.translate = `${(kit.scoreX(Math.max(0, week)) - box.x) * s}px 0`
@@ -59,7 +62,6 @@ export function listen({ kit, palette }) {
     )
     frame = requestAnimationFrame(move)
   }
-  button.disabled = false
   button.addEventListener('click', async () => {
     if (ctx) return stop()
     ctx = new AudioContext()

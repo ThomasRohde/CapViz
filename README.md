@@ -46,11 +46,19 @@ A capability map shows what an organisation does. CapViz is a TypeScript library
 
 <p><img alt="The result is a map with two countries, Sales and Service. Orders is the largest area, because it has the highest cost." src="docs/images/first-map.webp" width="560"></p>
 
-**In your app.** CapViz is not on npm yet, so install it from GitHub. You need Node.js 22 or newer. The install builds the library, and that takes about a minute.
+**In your app.** CapViz is not on npm yet, so npm gets it from GitHub and builds it. That can take a minute. You need Git, and Node.js 22 or newer.
 
 ```sh
 npm install github:ThomasRohde/CapViz#v1.0.0
 ```
+
+With pnpm, yarn or bun, add [the finished package](docs/library.md#install) instead. It needs no Git and no build:
+
+```sh
+pnpm add https://thomasrohde.github.io/CapViz/packages/capviz-1.0.0.tgz
+```
+
+Then draw a model:
 
 ```js
 import { mount } from 'capviz'
@@ -93,7 +101,7 @@ for (const finding of scene.findings) console.log(finding.text)
 - **You can follow one capability.** When the view changes, each capability moves from its old place to its new one.
 - **Names are sufficient to start.** They open three views. A sheet with [19 rows and 11 columns](models/airline.tsv) opens 17.
 - **The same input gives the same picture.** So you can compare two versions in a test or in Git.
-- **It is small, and it is only a library.** It has no dependencies and needs no server. With all views, it is about 84 KB when it is minified and compressed. It sends no data.
+- **It is small, and it is only a library.** It has no dependencies, needs no server and sends no data. With all views, it adds about 85 KB to your bundle ([measured after gzip](docs/library.md#import-paths-and-size)).
 - **A keyboard is sufficient.** The arrow keys go from one capability to the next, and a screen reader gets the values.
 - **You can add a question.** [Your own view](docs/custom-views.md) gets the same data, colours, tooltips and movement as the 22.
 
@@ -134,7 +142,7 @@ You do not change your data to fit CapViz. Any column or key is an attribute. Ca
 
 - The views are at their best up to about 200 capabilities. For a larger model, [show the groups first](docs/library.md#large-models-depth-and-focus).
 - The tests run in Chromium. Safari and Firefox are not in the tests.
-- On a phone, a view is a small picture of the full view. You can zoom in.
+- On a phone, most views are a small picture of the full view. You can zoom in, and the capability map [can fill the screen](docs/recipes.md#a-map-for-a-phone).
 - Some views need data that you have to collect, such as the hours until a failure is felt. `overview` tells you which.
 - The findings and the labels of the views are in English.
 - CapViz draws. It does not store your model, and it has no users or permissions.

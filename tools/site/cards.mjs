@@ -1,10 +1,11 @@
 // Make the pictures of the views: `node tools/site/cards.mjs`, or with ids for only some of them.
-// For each view: site/og/views/<id>.jpg for a link in a chat, and <id>-small.jpg for the lists.
+// For each view: site/og/views/<id>.jpg for a link in a chat, and <id>-small.webp for the lists. The
+// link picture stays a JPEG, because not all programs that show a link can read WebP.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { toSvg, views } from '../../dist/capviz.js'
-import { pages } from '../../site/content/views.mjs'
 import { browser } from '../browser.mjs'
-import { scene } from './views.mjs'
+import { textOf } from './view-text.mjs'
+import { sampleOf, scene } from './views.mjs'
 
 const folder = 'site/og/views/'
 mkdirSync(folder, { recursive: true })
@@ -27,8 +28,13 @@ const wanted = process.argv.slice(2)
 const b = await browser()
 const page = await b.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 })
 for (const { id, question } of views.filter((v) => !wanted.length || wanted.includes(v.id))) {
+  if (!sampleOf(id)) {
+    console.log(id, 'has no picture, because no sample model has its data')
+    continue
+  }
   // A still picture is at its best at the end of the slider.
-  const full = pages[id].card ? { params: { ...pages[id].params, ...pages[id].card } } : {}
+  const { params, card: last } = textOf(id)
+  const full = last ? { params: { ...params, ...last } } : {}
   const large = scene(id, [860, 722], { legend: false, ...full })
   await page.setViewportSize({ width: 1200, height: 630 })
   await page.setContent(`<!doctype html>${style}
@@ -66,9 +72,9 @@ for (const { id, question } of views.filter((v) => !wanted.length || wanted.incl
     const c = canvas.getContext('2d')
     c.imageSmoothingQuality = 'high'
     c.drawImage(image, 0, 0, 480, 300)
-    return canvas.toDataURL('image/jpeg', 0.8).split(',')[1]
+    return canvas.toDataURL('image/webp', 0.75).split(',')[1]
   }, png)
-  writeFileSync(folder + id + '-small.jpg', Buffer.from(less, 'base64'))
+  writeFileSync(folder + id + '-small.webp', Buffer.from(less, 'base64'))
   console.log(id, Math.round(card.length / 1024) + ' KB', Math.round((less.length * 0.75) / 1024) + ' KB')
 }
 await b.close()

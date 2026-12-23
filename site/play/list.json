@@ -1,7 +1,7 @@
 [
-  {"id":"outage","name":"Outage night","question":"What do we restore first?","learn":"Repair only Identity and access, and this bank still loses 73 of 75 product hours. Set up manual work first, and it loses fewer than 10."},
+  {"id":"outage","name":"Outage night","question":"What do we restore first?","learn":"Identity and access stops at 02:00, and the failure spreads from room to room. You have three teams. The repair alone is not enough, because other dark rooms wait for each other."},
   {"id":"strategy","name":"Strategy cards","question":"Can this bank carry the strategy?","learn":"There are 56 sets of three strategies. This bank can carry only 4 of them."},
-  {"id":"reorg","name":"Reorg studio","question":"Which organization needs the fewest hand-offs?","learn":"Four good moves cut 93 hand-offs to 82. The best organization that we found still needs 77."},
+  {"id":"reorg","name":"Reorg studio","question":"Which organisation needs the fewest hand-offs?","learn":"Four good moves cut 93 hand-offs to 82. The best organisation that we found still needs 77."},
   {"id":"city","name":"Bank city","question":"Where would you not walk at night?","learn":"Four of the five most dangerous buildings are in Technology and Data. The five tallest towers include only one of the five."},
   {"id":"duel","name":"Head to head","question":"Which capability matters more?","learn":"Twenty quick choices give a full order, and the first disagreement with the model that leaders must talk about."},
   {"id":"vote","name":"The quiet vote","question":"Where do we disagree?","learn":"Seven roles give General ledger an average of 3. Not one of them says 3."},

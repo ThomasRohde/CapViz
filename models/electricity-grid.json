@@ -2,7 +2,7 @@
   "$schema": "https://thomasrohde.github.io/CapViz/schema/model-v1.json",
   "id": "electricity-grid",
   "name": "Electricity grid company",
-  "description": "A company that runs an electricity distribution grid, with 8 domains, 21 groups and 73 capabilities. All values are invented samples.",
+  "description": "A company that runs an electricity distribution grid, with 8 domains, 22 groups and 80 capabilities. All values are invented samples.",
   "source": "Electricity grid company. An invented sample. The values are not from a real company.",
   "asOf": "2026-12-01",
   "measures": {
@@ -67,7 +67,7 @@
               "id": "load-forecasting",
               "name": "Load Forecasting",
               "short": "Load forecast",
-              "description": "Tell how much power each part of the grid must carry, for tomorrow and for the next years.",
+              "description": "Estimate how much power each part of the grid must carry, tomorrow and in the next years.",
               "maturity": 3.6,
               "target": 4.3,
               "importance": 5,
@@ -77,9 +77,9 @@
             },
             {
               "id": "generation-outlook",
-              "name": "Local Generation Outlook",
+              "name": "Local Generation Forecasting",
               "short": "Local generation",
-              "description": "Tell how much solar and wind power will come into the local grid.",
+              "description": "Estimate how much solar and wind power will come into the local grid.",
               "maturity": 2.6,
               "target": 4.2,
               "importance": 4,
@@ -89,9 +89,9 @@
             },
             {
               "id": "electrification-outlook",
-              "name": "Electrification Outlook",
+              "name": "Electrification Forecasting",
               "short": "Electrification",
-              "description": "Tell which streets will get electric cars and heat pumps, and when.",
+              "description": "Estimate which streets will get electric cars and heat pumps, and when.",
               "maturity": 1.9,
               "target": 4.1,
               "importance": 4,
@@ -190,7 +190,7 @@
               "id": "replacement-planning",
               "name": "Asset Replacement Planning",
               "short": "Replacement plan",
-              "description": "Decide when an old cable, transformer or station must go.",
+              "description": "Decide when to replace an old cable, transformer or station.",
               "maturity": 3.3,
               "target": 4.1,
               "importance": 4,
@@ -240,7 +240,7 @@
             },
             {
               "id": "connection-offer",
-              "name": "Connection Offer",
+              "name": "Connection Offer Preparation",
               "short": "Offers",
               "description": "Give a price, a date and conditions for one connection.",
               "maturity": 2.7,
@@ -346,10 +346,10 @@
           ],
           "children": [
             {
-              "id": "asset-register",
-              "name": "Asset Register",
-              "short": "Asset register",
-              "description": "Know what each thing in the grid is, how old it is and who made it.",
+              "id": "asset-data",
+              "name": "Asset Data Management",
+              "short": "Asset data",
+              "description": "Know each piece of equipment in the grid, how old it is and who made it.",
               "maturity": 2.3,
               "target": 4.4,
               "importance": 5,
@@ -373,7 +373,7 @@
               "id": "asset-condition",
               "name": "Asset Condition Assessment",
               "short": "Asset condition",
-              "description": "Know which things are weak before they fail.",
+              "description": "Know which equipment is weak before it fails.",
               "maturity": 2.5,
               "target": 4.1,
               "importance": 4,
@@ -403,8 +403,8 @@
           "children": [
             {
               "id": "maintenance-strategy",
-              "name": "Maintenance Strategy",
-              "short": "Maintenance rules",
+              "name": "Maintenance Planning",
+              "short": "Maintenance plan",
               "description": "Decide which equipment gets which care, and how often.",
               "maturity": 3.5,
               "target": 4,
@@ -415,7 +415,7 @@
             },
             {
               "id": "equipment-standards",
-              "name": "Equipment Standards",
+              "name": "Equipment Standardisation",
               "short": "Standards",
               "description": "Approve a small number of types for cables, transformers and stations.",
               "maturity": 4,
@@ -479,7 +479,7 @@
             },
             {
               "id": "land-access",
-              "name": "Land Access and Permits",
+              "name": "Land Access and Permit Acquisition",
               "short": "Land access",
               "description": "Get permission from land owners, cities and nature authorities.",
               "maturity": 2.4,
@@ -587,7 +587,7 @@
           "id": "field-resources",
           "name": "Field Resources",
           "short": "Field resources",
-          "description": "Have persons, partners and parts at the correct place, and keep them safe.",
+          "description": "Have people, partners and parts at the correct place, and keep them safe.",
           "people": 4.2,
           "process": 3.1,
           "data": 2.4,
@@ -628,7 +628,7 @@
               "id": "material-supply",
               "name": "Material Supply",
               "short": "Materials",
-              "description": "Have cables and transformers in stock, although delivery can take two years.",
+              "description": "Have cables and transformers in stock, because delivery can take two years.",
               "maturity": 2.4,
               "target": 3.9,
               "importance": 4,
@@ -689,8 +689,8 @@
               "assessed": "2026-09-24"
             },
             {
-              "id": "low-voltage-visibility",
-              "name": "Low-Voltage Visibility",
+              "id": "low-voltage-monitoring",
+              "name": "Low-Voltage Monitoring",
               "short": "Low voltage",
               "description": "See the load and the voltage in the last streets, where homes, cars and solar roofs connect.",
               "maturity": 1.5,
@@ -770,7 +770,7 @@
             },
             {
               "id": "outage-information",
-              "name": "Customer Outage Information",
+              "name": "Customer Outage Communication",
               "short": "Outage news",
               "description": "Tell each customer what is wrong and when the power comes back.",
               "maturity": 2.8,
@@ -782,9 +782,9 @@
             },
             {
               "id": "storm-readiness",
-              "name": "Storm Readiness",
+              "name": "Storm Preparation",
               "short": "Storm readiness",
-              "description": "Have crews, parts and a plan ready before the wind comes.",
+              "description": "Have crews, parts and a plan ready before a storm comes.",
               "maturity": 3.8,
               "target": 4.4,
               "importance": 5,
@@ -825,7 +825,7 @@
           "children": [
             {
               "id": "protection-settings",
-              "name": "Protection Settings",
+              "name": "Protection Engineering",
               "short": "Relay settings",
               "description": "Set each relay so that it stops a fault and nothing more.",
               "maturity": 3.9,
@@ -944,7 +944,7 @@
           "children": [
             {
               "id": "supplier-change",
-              "name": "Change of Supplier",
+              "name": "Supplier Change Handling",
               "short": "Supplier change",
               "description": "Move a customer from one power supplier to another without an error.",
               "maturity": 4,
@@ -1086,7 +1086,7 @@
             },
             {
               "id": "compensation",
-              "name": "Complaints and Compensation",
+              "name": "Complaint and Compensation Handling",
               "short": "Compensation",
               "description": "Solve complaints, and pay when a power cut was too long.",
               "maturity": 3.2,
@@ -1098,7 +1098,7 @@
             },
             {
               "id": "moving",
-              "name": "Moving In and Out",
+              "name": "Move-In and Move-Out Handling",
               "short": "Moves",
               "description": "Change the name on a connection on the correct day.",
               "maturity": 3.9,
@@ -1109,9 +1109,9 @@
               "assessed": "2025-07-26"
             },
             {
-              "id": "vulnerable-customers",
-              "name": "Care for Vulnerable Customers",
-              "short": "Vulnerable people",
+              "id": "priority-customers",
+              "name": "Priority Customer Care",
+              "short": "Priority customers",
               "description": "Know who needs power for medical equipment, and call them first.",
               "maturity": 2,
               "target": 4,
@@ -1194,10 +1194,90 @@
     },
     {
       "id": "company-support",
-      "name": "Company Support",
-      "short": "Support functions",
-      "description": "Give the company money, people, data and protection.",
+      "name": "Management and Support",
+      "short": "Management",
+      "description": "Give the company a direction, money, people, data and protection.",
       "children": [
+        {
+          "id": "company-management",
+          "name": "Company Management",
+          "short": "Company management",
+          "description": "Choose the direction for the next years, and know the largest risks.",
+          "people": 3.7,
+          "process": 3.2,
+          "data": 2.8,
+          "technology": 2.3,
+          "governance": 4,
+          "partner": 3,
+          "decision": "ours",
+          "load": [
+            51, 56, 48, 50, 56, 55, 56, 61, 65, 65, 67, 57, 61, 54, 55, 56, 64, 69, 69, 74, 78, 76, 68, 68,
+            65, 58, 55, 53, 56, 54, 56, 50, 51, 58, 58, 60, 62, 69, 66, 73, 79, 81, 74, 77, 69, 69, 64, 58,
+            56, 53, 52, 56
+          ],
+          "children": [
+            {
+              "id": "company-strategy",
+              "name": "Strategic Planning",
+              "short": "Strategy",
+              "description": "Decide how the company prepares the grid and itself for the next twenty years.",
+              "maturity": 3.3,
+              "target": 4.1,
+              "importance": 5,
+              "spend": 1.2,
+              "lead": 41,
+              "assessed": "2026-06-18"
+            },
+            {
+              "id": "enterprise-risk",
+              "name": "Enterprise Risk Control",
+              "short": "Enterprise risk",
+              "description": "Compare the risks for people, supply and money, and decide which ones are too high.",
+              "maturity": 3.6,
+              "target": 4.1,
+              "importance": 4,
+              "spend": 0.6,
+              "lead": 51,
+              "assessed": "2026-08-27"
+            },
+            {
+              "id": "change-portfolio",
+              "name": "Change Portfolio Management",
+              "short": "Change portfolio",
+              "description": "Decide which new systems and work methods come first, and give each one enough people.",
+              "maturity": 2.1,
+              "target": 3.8,
+              "importance": 4,
+              "spend": 1.6,
+              "lead": 24,
+              "assessed": "2025-04-10"
+            },
+            {
+              "id": "legal-advice",
+              "name": "Legal Advice",
+              "short": "Legal advice",
+              "description": "Give advice on contracts, land rights and disputes.",
+              "maturity": 3.5,
+              "target": 3.7,
+              "importance": 3,
+              "spend": 1.4,
+              "lead": 38,
+              "assessed": "2025-09-03"
+            },
+            {
+              "id": "internal-audit",
+              "name": "Internal Audit",
+              "short": "Internal audit",
+              "description": "Check independently that purchases, projects and safety rules are in order.",
+              "maturity": 3.4,
+              "target": 3.7,
+              "importance": 3,
+              "spend": 0.7,
+              "lead": 36,
+              "assessed": "2026-02-12"
+            }
+          ]
+        },
         {
           "id": "regulation-finance",
           "name": "Regulation and Finance",
@@ -1298,7 +1378,7 @@
               "id": "site-security",
               "name": "Station and Site Security",
               "short": "Site security",
-              "description": "Keep persons who must not be there out of stations and stores.",
+              "description": "Keep people who must not be there out of stations and stores.",
               "maturity": 3.1,
               "target": 3.9,
               "importance": 4,
@@ -1363,8 +1443,32 @@
               "assessed": "2025-08-26"
             },
             {
+              "id": "pay-shifts",
+              "name": "Pay and Standby Administration",
+              "short": "Pay and standby",
+              "description": "Pay salaries, night shifts and standby duty correctly.",
+              "maturity": 4,
+              "target": 4,
+              "importance": 2,
+              "spend": 1.3,
+              "lead": 43,
+              "assessed": "2025-06-05"
+            },
+            {
+              "id": "enterprise-architecture",
+              "name": "Enterprise Architecture",
+              "short": "Architecture",
+              "description": "Decide how office, field and control room share data, and where their systems must stay apart.",
+              "maturity": 2.2,
+              "target": 4.1,
+              "importance": 4,
+              "spend": 0.9,
+              "lead": 26,
+              "assessed": "2026-01-29"
+            },
+            {
               "id": "shared-data",
-              "name": "Shared Data Service",
+              "name": "Shared Data Management",
               "short": "Shared data",
               "description": "Give all teams the same data from meters, stations and maps.",
               "maturity": 2.2,
@@ -1376,7 +1480,7 @@
             },
             {
               "id": "it-operation",
-              "name": "IT Operation",
+              "name": "IT Operations",
               "short": "IT operation",
               "description": "Keep the systems of the company on, and repair them when they fail.",
               "maturity": 3.6,
@@ -1415,15 +1519,15 @@
     { "from": "high-voltage-monitoring", "to": "storm-readiness", "delay": 8 },
     { "from": "high-voltage-monitoring", "to": "load-forecasting", "delay": 48 },
     { "from": "high-voltage-monitoring", "to": "reliability-analysis", "delay": 120 },
-    { "from": "low-voltage-visibility", "to": "fault-location", "delay": 2 },
-    { "from": "low-voltage-visibility", "to": "voltage-control", "delay": 4 },
-    { "from": "low-voltage-visibility", "to": "congestion-forecasting", "delay": 4 },
-    { "from": "low-voltage-visibility", "to": "demand-response", "delay": 4 },
-    { "from": "low-voltage-visibility", "to": "outage-information", "delay": 4 },
-    { "from": "low-voltage-visibility", "to": "hosting-capacity", "delay": 72 },
-    { "from": "low-voltage-visibility", "to": "electrification-outlook", "delay": 120 },
-    { "from": "low-voltage-visibility", "to": "flexibility-purchase", "delay": 24 },
-    { "from": "low-voltage-visibility", "to": "tariff-design", "delay": 160 },
+    { "from": "low-voltage-monitoring", "to": "fault-location", "delay": 2 },
+    { "from": "low-voltage-monitoring", "to": "voltage-control", "delay": 4 },
+    { "from": "low-voltage-monitoring", "to": "congestion-forecasting", "delay": 4 },
+    { "from": "low-voltage-monitoring", "to": "demand-response", "delay": 4 },
+    { "from": "low-voltage-monitoring", "to": "outage-information", "delay": 4 },
+    { "from": "low-voltage-monitoring", "to": "hosting-capacity", "delay": 72 },
+    { "from": "low-voltage-monitoring", "to": "electrification-outlook", "delay": 120 },
+    { "from": "low-voltage-monitoring", "to": "flexibility-purchase", "delay": 24 },
+    { "from": "low-voltage-monitoring", "to": "tariff-design", "delay": 160 },
     { "from": "switching-control", "to": "outage-restoration", "delay": 1 },
     { "from": "switching-control", "to": "work-safety", "delay": 1 },
     { "from": "switching-control", "to": "planned-outages", "delay": 2 },
@@ -1439,18 +1543,18 @@
     { "from": "fault-location", "to": "fault-repair", "delay": 2 },
     { "from": "fault-location", "to": "crew-scheduling", "delay": 2 },
     { "from": "outage-restoration", "to": "outage-information", "delay": 1 },
-    { "from": "outage-restoration", "to": "vulnerable-customers", "delay": 2 },
+    { "from": "outage-restoration", "to": "priority-customers", "delay": 2 },
     { "from": "outage-restoration", "to": "fault-repair", "delay": 4 },
     { "from": "outage-restoration", "to": "compensation", "delay": 24 },
     { "from": "outage-restoration", "to": "crisis-management", "delay": 8 },
     { "from": "outage-restoration", "to": "regulatory-reporting", "delay": 120 },
     { "from": "fault-repair", "to": "outage-restoration", "delay": 6 },
     { "from": "fault-repair", "to": "material-supply", "delay": 24 },
-    { "from": "fault-repair", "to": "asset-register", "delay": 48 },
+    { "from": "fault-repair", "to": "asset-data", "delay": 48 },
     { "from": "fault-repair", "to": "asset-condition", "delay": 72 },
     { "from": "fault-repair", "to": "reliability-analysis", "delay": 120 },
     { "from": "outage-information", "to": "customer-enquiries", "delay": 1 },
-    { "from": "outage-information", "to": "vulnerable-customers", "delay": 2 },
+    { "from": "outage-information", "to": "priority-customers", "delay": 2 },
     { "from": "outage-information", "to": "crisis-management", "delay": 4 },
     { "from": "outage-information", "to": "compensation", "delay": 48 },
     { "from": "storm-readiness", "to": "outage-restoration", "delay": 4 },
@@ -1501,15 +1605,15 @@
     { "from": "workforce-planning", "to": "specialist-training", "delay": 120 },
     { "from": "workforce-planning", "to": "crew-scheduling", "delay": 120 },
     { "from": "workforce-planning", "to": "contractor-supervision", "delay": 120 },
-    { "from": "asset-register", "to": "fault-repair", "delay": 8 },
-    { "from": "asset-register", "to": "grid-mapping", "delay": 24 },
-    { "from": "asset-register", "to": "asset-condition", "delay": 48 },
-    { "from": "asset-register", "to": "material-supply", "delay": 72 },
-    { "from": "asset-register", "to": "regulatory-reporting", "delay": 72 },
-    { "from": "asset-register", "to": "maintenance-strategy", "delay": 96 },
-    { "from": "asset-register", "to": "replacement-planning", "delay": 96 },
-    { "from": "asset-register", "to": "financial-control", "delay": 120 },
-    { "from": "asset-register", "to": "reinforcement-planning", "delay": 120 },
+    { "from": "asset-data", "to": "fault-repair", "delay": 8 },
+    { "from": "asset-data", "to": "grid-mapping", "delay": 24 },
+    { "from": "asset-data", "to": "asset-condition", "delay": 48 },
+    { "from": "asset-data", "to": "material-supply", "delay": 72 },
+    { "from": "asset-data", "to": "regulatory-reporting", "delay": 72 },
+    { "from": "asset-data", "to": "maintenance-strategy", "delay": 96 },
+    { "from": "asset-data", "to": "replacement-planning", "delay": 96 },
+    { "from": "asset-data", "to": "financial-control", "delay": 120 },
+    { "from": "asset-data", "to": "reinforcement-planning", "delay": 120 },
     { "from": "grid-mapping", "to": "work-safety", "delay": 2 },
     { "from": "grid-mapping", "to": "fault-location", "delay": 2 },
     { "from": "grid-mapping", "to": "switching-control", "delay": 4 },
@@ -1528,7 +1632,7 @@
     { "from": "equipment-standards", "to": "construction-design", "delay": 120 },
     { "from": "equipment-standards", "to": "material-supply", "delay": 120 },
     { "from": "equipment-standards", "to": "procurement", "delay": 160 },
-    { "from": "asset-disposal", "to": "asset-register", "delay": 120 },
+    { "from": "asset-disposal", "to": "asset-data", "delay": 120 },
     { "from": "asset-disposal", "to": "financial-control", "delay": 160 },
     { "from": "line-inspection", "to": "vegetation-clearance", "delay": 72 },
     { "from": "line-inspection", "to": "asset-condition", "delay": 48 },
@@ -1594,20 +1698,20 @@
     { "from": "land-access", "to": "vegetation-clearance", "delay": 72 },
     { "from": "land-access", "to": "line-inspection", "delay": 96 },
     { "from": "line-construction", "to": "grid-mapping", "delay": 48 },
-    { "from": "line-construction", "to": "asset-register", "delay": 72 },
+    { "from": "line-construction", "to": "asset-data", "delay": 72 },
     { "from": "line-construction", "to": "large-customers", "delay": 96 },
     { "from": "line-construction", "to": "service-lines", "delay": 96 },
-    { "from": "station-construction", "to": "asset-register", "delay": 72 },
+    { "from": "station-construction", "to": "asset-data", "delay": 72 },
     { "from": "station-construction", "to": "remote-control", "delay": 96 },
     { "from": "station-construction", "to": "protection-settings", "delay": 96 },
     { "from": "station-construction", "to": "large-customers", "delay": 120 },
     { "from": "meter-installation", "to": "meter-reading", "delay": 24 },
     { "from": "meter-installation", "to": "moving", "delay": 48 },
     { "from": "meter-reading", "to": "meter-data", "delay": 4 },
-    { "from": "meter-reading", "to": "low-voltage-visibility", "delay": 4 },
+    { "from": "meter-reading", "to": "low-voltage-monitoring", "delay": 4 },
     { "from": "meter-reading", "to": "outage-information", "delay": 6 },
     { "from": "meter-reading", "to": "demand-response", "delay": 24 },
-    { "from": "meter-data", "to": "low-voltage-visibility", "delay": 8 },
+    { "from": "meter-data", "to": "low-voltage-monitoring", "delay": 8 },
     { "from": "meter-data", "to": "energy-settlement", "delay": 24 },
     { "from": "meter-data", "to": "supplier-change", "delay": 24 },
     { "from": "meter-data", "to": "grid-billing", "delay": 48 },
@@ -1634,13 +1738,13 @@
     { "from": "demand-response", "to": "congestion-forecasting", "delay": 24 },
     { "from": "customer-enquiries", "to": "compensation", "delay": 24 },
     { "from": "customer-enquiries", "to": "moving", "delay": 24 },
-    { "from": "customer-enquiries", "to": "vulnerable-customers", "delay": 48 },
+    { "from": "customer-enquiries", "to": "priority-customers", "delay": 48 },
     { "from": "compensation", "to": "regulatory-reporting", "delay": 120 },
     { "from": "compensation", "to": "financial-control", "delay": 120 },
     { "from": "moving", "to": "supplier-change", "delay": 48 },
     { "from": "moving", "to": "grid-billing", "delay": 72 },
-    { "from": "vulnerable-customers", "to": "outage-restoration", "delay": 8 },
-    { "from": "vulnerable-customers", "to": "planned-outages", "delay": 24 },
+    { "from": "priority-customers", "to": "outage-restoration", "delay": 8 },
+    { "from": "priority-customers", "to": "planned-outages", "delay": 24 },
     { "from": "tariff-design", "to": "grid-billing", "delay": 120 },
     { "from": "tariff-design", "to": "demand-response", "delay": 160 },
     { "from": "grid-billing", "to": "payment-collection", "delay": 72 },
@@ -1666,9 +1770,9 @@
     { "from": "site-security", "to": "station-maintenance", "delay": 24 },
     { "from": "site-security", "to": "crisis-management", "delay": 24 },
     { "from": "site-security", "to": "material-supply", "delay": 48 },
-    { "from": "crisis-management", "to": "vulnerable-customers", "delay": 24 },
+    { "from": "crisis-management", "to": "priority-customers", "delay": 24 },
     { "from": "crisis-management", "to": "storm-readiness", "delay": 24 },
-    { "from": "shared-data", "to": "low-voltage-visibility", "delay": 8 },
+    { "from": "shared-data", "to": "low-voltage-monitoring", "delay": 8 },
     { "from": "shared-data", "to": "congestion-forecasting", "delay": 24 },
     { "from": "shared-data", "to": "hosting-capacity", "delay": 24 },
     { "from": "shared-data", "to": "load-forecasting", "delay": 24 },
@@ -1679,12 +1783,34 @@
     { "from": "it-operation", "to": "crew-scheduling", "delay": 1 },
     { "from": "it-operation", "to": "shared-data", "delay": 2 },
     { "from": "it-operation", "to": "grid-mapping", "delay": 2 },
-    { "from": "it-operation", "to": "asset-register", "delay": 2 },
+    { "from": "it-operation", "to": "asset-data", "delay": 2 },
     { "from": "it-operation", "to": "connection-enquiries", "delay": 2 },
     { "from": "it-operation", "to": "meter-data", "delay": 4 },
     { "from": "it-operation", "to": "supplier-change", "delay": 4 },
     { "from": "it-operation", "to": "grid-billing", "delay": 8 },
-    { "from": "it-operation", "to": "payment-collection", "delay": 8 }
+    { "from": "it-operation", "to": "payment-collection", "delay": 8 },
+    { "from": "electrification-outlook", "to": "company-strategy", "delay": 720 },
+    { "from": "financial-control", "to": "company-strategy", "delay": 720 },
+    { "from": "company-strategy", "to": "investment-priorities", "delay": 1440 },
+    { "from": "company-strategy", "to": "flexibility-purchase", "delay": 1440 },
+    { "from": "company-strategy", "to": "change-portfolio", "delay": 720 },
+    { "from": "enterprise-architecture", "to": "change-portfolio", "delay": 720 },
+    { "from": "enterprise-architecture", "to": "shared-data", "delay": 720 },
+    { "from": "control-security", "to": "enterprise-architecture", "delay": 336 },
+    { "from": "change-portfolio", "to": "shared-data", "delay": 720 },
+    { "from": "asset-condition", "to": "enterprise-risk", "delay": 336 },
+    { "from": "work-safety", "to": "enterprise-risk", "delay": 336 },
+    { "from": "enterprise-risk", "to": "investment-priorities", "delay": 720 },
+    { "from": "enterprise-risk", "to": "crisis-management", "delay": 720 },
+    { "from": "enterprise-risk", "to": "internal-audit", "delay": 336 },
+    { "from": "internal-audit", "to": "procurement", "delay": 720 },
+    { "from": "internal-audit", "to": "contractor-supervision", "delay": 1440 },
+    { "from": "legal-advice", "to": "land-access", "delay": 120 },
+    { "from": "legal-advice", "to": "compensation", "delay": 160 },
+    { "from": "legal-advice", "to": "procurement", "delay": 160 },
+    { "from": "crew-scheduling", "to": "pay-shifts", "delay": 240 },
+    { "from": "it-operation", "to": "pay-shifts", "delay": 24 },
+    { "from": "pay-shifts", "to": "financial-control", "delay": 160 }
   ],
   "sets": {
     "products": {
@@ -1704,7 +1830,7 @@
             "outage-information",
             "customer-enquiries",
             "voltage-control",
-            "vulnerable-customers"
+            "priority-customers"
           ]
         },
         {
@@ -1756,7 +1882,7 @@
           "id": "flexible-use-of-power",
           "name": "Flexible use of power",
           "capabilities": [
-            "low-voltage-visibility",
+            "low-voltage-monitoring",
             "congestion-forecasting",
             "flexibility-purchase",
             "demand-response",
@@ -1855,7 +1981,7 @@
           "color": "#A8325A",
           "capabilities": [
             "high-voltage-monitoring",
-            "low-voltage-visibility",
+            "low-voltage-monitoring",
             "switching-control",
             "voltage-control",
             "fault-location",
@@ -1869,7 +1995,8 @@
             "congestion-forecasting",
             "demand-response",
             "crisis-management",
-            "work-safety"
+            "work-safety",
+            "enterprise-architecture"
           ]
         },
         {
@@ -1885,7 +2012,7 @@
             "reliability-analysis",
             "investment-priorities",
             "replacement-planning",
-            "asset-register",
+            "asset-data",
             "grid-mapping",
             "asset-condition",
             "maintenance-strategy",
@@ -1896,7 +2023,8 @@
             "protection-settings",
             "connection-queue",
             "connection-offer",
-            "flexibility-purchase"
+            "flexibility-purchase",
+            "enterprise-risk"
           ]
         },
         {
@@ -1915,7 +2043,7 @@
             "customer-enquiries",
             "compensation",
             "moving",
-            "vulnerable-customers",
+            "priority-customers",
             "tariff-design",
             "grid-billing",
             "payment-collection",
@@ -1943,7 +2071,14 @@
             "it-operation",
             "tariff-design",
             "material-supply",
-            "operational-telecom"
+            "operational-telecom",
+            "company-strategy",
+            "enterprise-risk",
+            "change-portfolio",
+            "legal-advice",
+            "internal-audit",
+            "pay-shifts",
+            "enterprise-architecture"
           ]
         }
       ]
@@ -2007,42 +2142,69 @@
           "name": "Work order system",
           "layer": "Applications",
           "state": "end",
-          "capabilities": ["grid-maintenance", "field-resources"]
+          "capabilities": ["grid-maintenance", "crew-scheduling", "contractor-supervision"]
+        },
+        {
+          "id": "stock-tool",
+          "name": "Stock tool",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["material-supply"]
+        },
+        {
+          "id": "safety-register",
+          "name": "Safety register",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["work-safety"]
         },
         {
           "id": "control-system",
           "name": "Control system",
           "layer": "Applications",
           "state": "supported",
-          "capabilities": ["network-control"]
+          "capabilities": [
+            "high-voltage-monitoring",
+            "switching-control",
+            "voltage-control",
+            "remote-control",
+            "transmission-coordination"
+          ]
         },
         {
           "id": "outage-tool",
           "name": "Outage tool",
           "layer": "Applications",
           "state": "ageing",
-          "capabilities": ["outage-response"]
+          "capabilities": ["outage-response", "crisis-management"]
         },
         {
           "id": "relay-database",
           "name": "Relay database",
           "layer": "Applications",
           "state": "end",
-          "capabilities": ["protection-automation"]
+          "capabilities": ["protection-settings"]
+        },
+        {
+          "id": "telecom-monitor",
+          "name": "Telecom monitor",
+          "layer": "Applications",
+          "state": "ageing",
+          "capabilities": ["operational-telecom"]
         },
         {
           "id": "meter-system",
           "name": "Meter system",
           "layer": "Applications",
           "state": "supported",
-          "capabilities": ["metering"]
+          "capabilities": ["metering", "low-voltage-monitoring"]
         },
         {
           "id": "market-hub",
           "name": "Market hub",
           "layer": "Applications",
           "state": "supported",
-          "capabilities": ["market-services"]
+          "capabilities": ["supplier-change", "energy-settlement", "grid-losses"]
         },
         {
           "id": "no-tool-yet",
@@ -2063,28 +2225,63 @@
           "name": "Billing system",
           "layer": "Applications",
           "state": "supported",
-          "capabilities": ["tariffs-billing"]
+          "capabilities": ["grid-billing", "payment-collection", "energy-theft"]
+        },
+        {
+          "id": "tariff-model",
+          "name": "Tariff and income model",
+          "layer": "Applications",
+          "state": "ageing",
+          "capabilities": ["tariff-design", "revenue-cap"]
         },
         {
           "id": "finance-suite",
           "name": "Finance suite",
           "layer": "Applications",
           "state": "supported",
-          "capabilities": ["regulation-finance"]
+          "capabilities": ["regulatory-reporting", "financial-control", "procurement"]
         },
         {
           "id": "security-centre",
           "name": "Security centre",
           "layer": "Applications",
           "state": "supported",
-          "capabilities": ["security-resilience"]
+          "capabilities": ["control-security", "site-security"]
+        },
+        {
+          "id": "case-register",
+          "name": "Case register",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["enterprise-risk", "legal-advice", "internal-audit"]
+        },
+        {
+          "id": "roadmap-tool",
+          "name": "Roadmap tool",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["company-strategy", "change-portfolio", "enterprise-architecture"]
         },
         {
           "id": "people-suite",
           "name": "People suite",
           "layer": "Applications",
           "state": "ageing",
-          "capabilities": ["people-digital"]
+          "capabilities": ["specialist-training", "workforce-planning", "pay-shifts"]
+        },
+        {
+          "id": "data-catalogue",
+          "name": "Data catalogue",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["shared-data"]
+        },
+        {
+          "id": "operations-desk",
+          "name": "Operations desk",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["it-operation"]
         },
         {
           "id": "planning-workbench",
@@ -2113,14 +2310,28 @@
           "name": "Control room platform",
           "layer": "Shared platforms",
           "state": "supported",
-          "capabilities": ["network-control", "outage-response", "protection-automation"]
+          "capabilities": [
+            "high-voltage-monitoring",
+            "switching-control",
+            "voltage-control",
+            "outage-response",
+            "protection-automation",
+            "transmission-coordination"
+          ]
         },
         {
           "id": "meter-platform",
           "name": "Meter platform",
           "layer": "Shared platforms",
           "state": "supported",
-          "capabilities": ["metering", "market-services", "flexibility"]
+          "capabilities": [
+            "metering",
+            "supplier-change",
+            "energy-settlement",
+            "grid-losses",
+            "flexibility",
+            "low-voltage-monitoring"
+          ]
         },
         {
           "id": "customer-platform",
@@ -2134,7 +2345,12 @@
           "name": "Office platform",
           "layer": "Shared platforms",
           "state": "supported",
-          "capabilities": ["regulation-finance", "security-resilience", "people-digital"]
+          "capabilities": [
+            "regulation-finance",
+            "security-resilience",
+            "people-digital",
+            "company-management"
+          ]
         },
         {
           "id": "nightly-files",
@@ -2163,7 +2379,14 @@
           "name": "Control data bus",
           "layer": "Integration",
           "state": "supported",
-          "capabilities": ["network-control", "outage-response", "protection-automation"]
+          "capabilities": [
+            "high-voltage-monitoring",
+            "switching-control",
+            "voltage-control",
+            "outage-response",
+            "protection-automation",
+            "transmission-coordination"
+          ]
         },
         {
           "id": "market-data-link",
@@ -2172,10 +2395,13 @@
           "state": "supported",
           "capabilities": [
             "metering",
-            "market-services",
+            "supplier-change",
+            "energy-settlement",
+            "grid-losses",
             "flexibility",
             "customer-service",
-            "tariffs-billing"
+            "tariffs-billing",
+            "low-voltage-monitoring"
           ]
         },
         {
@@ -2183,7 +2409,12 @@
           "name": "Service bus",
           "layer": "Integration",
           "state": "ageing",
-          "capabilities": ["regulation-finance", "security-resilience", "people-digital"]
+          "capabilities": [
+            "regulation-finance",
+            "security-resilience",
+            "people-digital",
+            "company-management"
+          ]
         },
         {
           "id": "plan-archive",
@@ -2212,7 +2443,14 @@
           "name": "Event history",
           "layer": "Data stores",
           "state": "supported",
-          "capabilities": ["network-control", "outage-response", "protection-automation"]
+          "capabilities": [
+            "high-voltage-monitoring",
+            "switching-control",
+            "voltage-control",
+            "outage-response",
+            "protection-automation",
+            "transmission-coordination"
+          ]
         },
         {
           "id": "meter-data-store",
@@ -2221,10 +2459,13 @@
           "state": "supported",
           "capabilities": [
             "metering",
-            "market-services",
+            "supplier-change",
+            "energy-settlement",
+            "grid-losses",
             "flexibility",
             "customer-service",
-            "tariffs-billing"
+            "tariffs-billing",
+            "low-voltage-monitoring"
           ]
         },
         {
@@ -2232,7 +2473,12 @@
           "name": "Data warehouse",
           "layer": "Data stores",
           "state": "supported",
-          "capabilities": ["regulation-finance", "security-resilience", "people-digital"]
+          "capabilities": [
+            "regulation-finance",
+            "security-resilience",
+            "people-digital",
+            "company-management"
+          ]
         },
         {
           "id": "public-cloud",
@@ -2246,7 +2492,9 @@
             "connection-requests",
             "connection-delivery",
             "asset-knowledge",
-            "asset-strategy"
+            "asset-strategy",
+            "construction-design",
+            "land-access"
           ]
         },
         {
@@ -2255,10 +2503,13 @@
           "layer": "Networks and hosting",
           "state": "end",
           "capabilities": [
-            "grid-construction",
+            "line-construction",
+            "station-construction",
             "grid-maintenance",
             "field-resources",
-            "network-control",
+            "high-voltage-monitoring",
+            "switching-control",
+            "voltage-control",
             "outage-response",
             "protection-automation"
           ]
@@ -2268,7 +2519,14 @@
           "name": "Mobile network",
           "layer": "Networks and hosting",
           "state": "supported",
-          "capabilities": ["metering", "market-services", "flexibility"]
+          "capabilities": [
+            "metering",
+            "supplier-change",
+            "energy-settlement",
+            "grid-losses",
+            "flexibility",
+            "low-voltage-monitoring"
+          ]
         },
         {
           "id": "office-network",
@@ -2280,7 +2538,9 @@
             "tariffs-billing",
             "regulation-finance",
             "security-resilience",
-            "people-digital"
+            "people-digital",
+            "company-management",
+            "transmission-coordination"
           ]
         }
       ]
@@ -2322,7 +2582,7 @@
           "name": "Put solar on a roof",
           "color": "#0E9C86",
           "capabilities": [
-            "low-voltage-visibility",
+            "low-voltage-monitoring",
             "hosting-capacity",
             "connection-queue",
             "connection-offer",
@@ -2355,7 +2615,7 @@
             "land-access",
             "material-supply",
             "line-construction",
-            "asset-register"
+            "asset-data"
           ]
         },
         {
@@ -2375,7 +2635,7 @@
           "name": "Move the peak",
           "color": "#3E7F2C",
           "capabilities": [
-            "low-voltage-visibility",
+            "low-voltage-monitoring",
             "congestion-forecasting",
             "flexibility-purchase",
             "demand-response",
@@ -2411,7 +2671,7 @@
             { "capability": "connection-enquiries", "start": 72, "end": 82 },
             { "capability": "grid-mapping", "start": 31, "end": 44 },
             { "capability": "asset-condition", "start": 76, "end": 89 },
-            { "capability": "asset-register", "start": 64, "end": 75 },
+            { "capability": "asset-data", "start": 64, "end": 75 },
             { "capability": "material-supply", "start": 2, "end": 13 },
             { "capability": "material-supply", "start": 62, "end": 71.6 },
             { "capability": "vegetation-clearance", "start": 5, "end": 16.5 },
@@ -2432,7 +2692,7 @@
             { "capability": "meter-data", "start": 46, "end": 58 },
             { "capability": "transmission-coordination", "start": 8, "end": 20 },
             { "capability": "customer-enquiries", "start": 19, "end": 44 },
-            { "capability": "vulnerable-customers", "start": 26, "end": 46 },
+            { "capability": "priority-customers", "start": 26, "end": 46 },
             { "capability": "compensation", "start": 74, "end": 96 },
             { "capability": "crisis-management", "start": 14, "end": 46 },
             { "capability": "it-operation", "start": 18, "end": 32 },
@@ -2547,12 +2807,12 @@
               { "id": "load-forecasting", "name": "Load Estimates" },
               {
                 "id": "generation-outlook",
-                "name": "Local Generation Outlook",
+                "name": "Local Generation Forecasting",
                 "short": "Local generation"
               },
               {
                 "id": "electrification-outlook",
-                "name": "Electrification Outlook",
+                "name": "Electrification Forecasting",
                 "short": "Electrification"
               }
             ]
@@ -2609,7 +2869,7 @@
                 "name": "Connection Enquiry Handling",
                 "short": "New requests"
               },
-              { "id": "connection-offer", "name": "Connection Offer", "short": "Offers" }
+              { "id": "connection-offer", "name": "Connection Offer Preparation", "short": "Offers" }
             ]
           },
           {
@@ -2638,7 +2898,7 @@
             "name": "Asset Knowledge",
             "short": "Asset knowledge",
             "children": [
-              { "id": "asset-register", "name": "Asset Register", "short": "Asset register" },
+              { "id": "asset-data", "name": "Asset Data Management", "short": "Asset data" },
               { "id": "paper-maps", "name": "Paper Map Archive" },
               { "id": "grid-mapping", "name": "Grid Mapping", "short": "Grid map" },
               { "id": "asset-condition", "name": "Asset Condition Assessment", "short": "Asset condition" }
@@ -2649,13 +2909,9 @@
             "name": "Asset Strategy",
             "short": "Asset strategy",
             "children": [
-              {
-                "id": "maintenance-strategy",
-                "name": "Maintenance Strategy",
-                "short": "Maintenance rules"
-              },
+              { "id": "maintenance-strategy", "name": "Maintenance Planning", "short": "Maintenance plan" },
               { "id": "vegetation-clearance", "name": "Vegetation Clearance", "short": "Vegetation" },
-              { "id": "equipment-standards", "name": "Equipment Standards", "short": "Standards" },
+              { "id": "equipment-standards", "name": "Equipment Standardisation", "short": "Standards" },
               { "id": "asset-disposal", "name": "Asset Disposal and Recycling", "short": "Disposal" }
             ]
           }
@@ -2672,7 +2928,7 @@
             "short": "Construction",
             "children": [
               { "id": "construction-design", "name": "Construction Design", "short": "Design" },
-              { "id": "land-access", "name": "Land Access and Permits", "short": "Land access" },
+              { "id": "land-access", "name": "Land Access and Permit Acquisition", "short": "Land access" },
               {
                 "id": "line-construction",
                 "name": "Line and Cable Construction",
@@ -2727,7 +2983,7 @@
             "children": [
               { "id": "fault-location", "name": "Fault Location", "short": "Fault location" },
               { "id": "outage-restoration", "name": "Outage Restoration", "short": "Restoration" },
-              { "id": "storm-readiness", "name": "Storm Readiness", "short": "Storm readiness" },
+              { "id": "storm-readiness", "name": "Storm Preparation", "short": "Storm readiness" },
               { "id": "planned-outages", "name": "Planned Outage Coordination", "short": "Planned outages" }
             ]
           },
@@ -2736,7 +2992,7 @@
             "name": "Protection and Automation",
             "short": "Protection",
             "children": [
-              { "id": "protection-settings", "name": "Protection Settings", "short": "Relay settings" },
+              { "id": "protection-settings", "name": "Protection Engineering", "short": "Relay settings" },
               { "id": "remote-control", "name": "Station Remote Control", "short": "Remote control" },
               {
                 "id": "operational-telecom",
@@ -2768,7 +3024,7 @@
             "name": "Market Services",
             "short": "Market",
             "children": [
-              { "id": "supplier-change", "name": "Change of Supplier", "short": "Supplier change" },
+              { "id": "supplier-change", "name": "Supplier Change Handling", "short": "Supplier change" },
               { "id": "energy-settlement", "name": "Energy Settlement", "short": "Settlement" },
               { "id": "grid-losses", "name": "Grid Loss Purchase", "short": "Grid losses" },
               {
@@ -2791,13 +3047,21 @@
             "short": "Customer service",
             "children": [
               { "id": "customer-enquiries", "name": "Customer Enquiry Handling", "short": "Enquiries" },
-              { "id": "outage-information", "name": "Customer Outage Information", "short": "Outage news" },
-              { "id": "compensation", "name": "Complaints and Compensation", "short": "Compensation" },
-              { "id": "moving", "name": "Moving In and Out", "short": "Moves" },
               {
-                "id": "vulnerable-customers",
-                "name": "Care for Vulnerable Customers",
-                "short": "Vulnerable people"
+                "id": "outage-information",
+                "name": "Customer Outage Communication",
+                "short": "Outage news"
+              },
+              {
+                "id": "compensation",
+                "name": "Complaint and Compensation Handling",
+                "short": "Compensation"
+              },
+              { "id": "moving", "name": "Move-In and Move-Out Handling", "short": "Moves" },
+              {
+                "id": "priority-customers",
+                "name": "Priority Customer Care",
+                "short": "Priority customers"
               }
             ]
           },
@@ -2815,9 +3079,25 @@
       },
       {
         "id": "company-support",
-        "name": "Company Support",
-        "short": "Support functions",
+        "name": "Management and Support",
+        "short": "Management",
         "children": [
+          {
+            "id": "company-management",
+            "name": "Company Management",
+            "short": "Company management",
+            "children": [
+              { "id": "company-strategy", "name": "Strategic Planning", "short": "Strategy" },
+              { "id": "enterprise-risk", "name": "Enterprise Risk Control", "short": "Enterprise risk" },
+              {
+                "id": "change-portfolio",
+                "name": "Change Portfolio Management",
+                "short": "Change portfolio"
+              },
+              { "id": "legal-advice", "name": "Legal Advice", "short": "Legal advice" },
+              { "id": "internal-audit", "name": "Internal Audit", "short": "Internal audit" }
+            ]
+          },
           {
             "id": "regulation-finance",
             "name": "Regulation and Finance",
@@ -2850,8 +3130,14 @@
             "children": [
               { "id": "specialist-training", "name": "Specialist Training", "short": "Training" },
               { "id": "workforce-planning", "name": "Workforce Planning", "short": "Workforce plan" },
-              { "id": "shared-data", "name": "Shared Data Service", "short": "Shared data" },
-              { "id": "it-operation", "name": "IT Operation", "short": "IT operation" }
+              { "id": "pay-shifts", "name": "Pay and Standby Administration", "short": "Pay and standby" },
+              {
+                "id": "enterprise-architecture",
+                "name": "Enterprise Architecture",
+                "short": "Architecture"
+              },
+              { "id": "shared-data", "name": "Shared Data Management", "short": "Shared data" },
+              { "id": "it-operation", "name": "IT Operations", "short": "IT operation" }
             ]
           }
         ]

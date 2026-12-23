@@ -1,4 +1,5 @@
 // The playground: an outline on the left, a live drawing on the right.
+import { near } from './near.js'
 import { parse } from './outline.js'
 
 const $ = (s) => document.querySelector(s)
@@ -119,5 +120,5 @@ export function yours({ kit }) {
     if (handle?.scene) kit.save(kit.ownSvg(parse(text.value), view), 'my-capability-' + view + '.svg')
   })
   text.value = starts['A coffee shop']
-  draw()
+  near($('#yours'), draw)
 }

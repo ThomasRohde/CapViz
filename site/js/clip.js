@@ -1,13 +1,23 @@
-// The clip of the app. It plays while it is in sight, and its steps are also buttons.
+// The clip of the app. It plays while it is in sight, and its steps are also buttons. It is a
+// file of 5 MB, so on a small screen, and for a reader who saves data, it waits for a tap.
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
+const small = matchMedia('(max-width: 820px)')
 
 export function clip() {
   const film = document.querySelector('#clip')
   const hold = document.querySelector('#clipHold')
+  const first = document.querySelector('#clipPlay')
   const steps = [...document.querySelectorAll('#clipSteps button')]
   const from = steps.map((b) => Number(b.dataset.at))
-  let paused = calm.matches
+  let paused = calm.matches || small.matches || !!navigator.connection?.saveData
   let seen = false
+
+  first.hidden = !paused
+  first.addEventListener('click', () => hold.click())
+  film.addEventListener('play', () => {
+    if (document.activeElement === first) hold.focus({ preventScroll: true })
+    first.hidden = true
+  })
 
   const label = () => {
     hold.toggleAttribute('data-paused', paused)

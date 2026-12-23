@@ -2,7 +2,7 @@
  "$schema": "https://thomasrohde.github.io/CapViz/schema/model-v1.json",
  "id": "online-retailer",
  "name": "Online retailer",
- "description": "An online shop for clothes, home and garden in several countries, with its own warehouses. It has 9 domains, 26 groups and 91 capabilities. All values are invented.",
+ "description": "An online shop for clothes, home and garden in several countries, with its own warehouses. It has 9 domains, 27 groups and 99 capabilities. All values are invented.",
  "source": "Online retailer. An invented sample. The values are not from a real company.",
  "asOf": "2026-12-01",
  "measures": {
@@ -82,10 +82,10 @@
      "decision": "theirs",
      "load": [66,69,65,75,79,79,94,93,94,90,92,81,77,70,71,65,67,70,69,64,65,67,66,66,65,69,67,70,75,79,85,89,102,108,110,104,104,89,78,71,71,73,62,68,66,67,64,69,65,70,61,65],
      "children": [
-      {"id":"product-records","name":"Product Records","short":"Product records","description":"Keeps one correct set of facts for each product: size, colour, material and origin.","maturity":2,"target":4.5,"importance":5,"spend":3.4,"lead":28,"assessed":"2026-04-01"},
-      {"id":"product-imagery","name":"Product Imagery","short":"Imagery","description":"Makes photographs and films of each product.","maturity":4,"target":4,"importance":4,"spend":7.6,"lead":63,"assessed":"2026-08-01"},
-      {"id":"product-texts","name":"Product Description","short":"Product texts","description":"Writes texts that answer the questions of a customer, in each language.","maturity":3,"target":4,"importance":3,"spend":2.7,"lead":41,"assessed":"2026-08-01"},
-      {"id":"size-advice","name":"Size and Fit Advice","short":"Size advice","description":"Helps a customer to choose the correct size at the first try.","maturity":1.5,"target":4.5,"importance":5,"spend":0.9,"lead":24,"assessed":"2025-08-01"}
+      {"id":"product-records","name":"Product Data Management","short":"Product data","description":"Keeps one correct set of facts for each product: size, colour, material and origin.","maturity":2,"target":4.5,"importance":5,"spend":3.4,"lead":28,"assessed":"2026-04-01"},
+      {"id":"product-imagery","name":"Product Photography","short":"Product photos","description":"Makes photographs and films of each product.","maturity":4,"target":4,"importance":4,"spend":7.6,"lead":63,"assessed":"2026-08-01"},
+      {"id":"product-texts","name":"Product Copywriting","short":"Product texts","description":"Writes texts that answer the questions of a customer, in each language.","maturity":3,"target":4,"importance":3,"spend":2.7,"lead":41,"assessed":"2026-08-01"},
+      {"id":"size-advice","name":"Size and Fit Advice","short":"Size advice","description":"Helps a customer to choose the correct size on the first try.","maturity":1.5,"target":4.5,"importance":5,"spend":0.9,"lead":24,"assessed":"2025-08-01"}
      ]
     }
    ]
@@ -110,9 +110,9 @@
      "load": [59,59,63,66,60,66,67,58,62,63,65,59,61,68,65,67,75,80,77,81,79,80,77,70,65,63,60,65,63,65,62,64,60,63,67,64,59,64,63,61,69,65,73,83,96,110,116,111,100,80,75,71],
      "children": [
       {"id":"search-advertising","name":"Search Advertising","short":"Search ads","description":"Buys places in search results for the products that earn money.","maturity":4.5,"target":4.5,"importance":4,"spend":31.5,"lead":58,"assessed":"2026-10-01"},
-      {"id":"creator-marketing","name":"Social and Creator Marketing","short":"Social media","description":"Shows products through social media and the persons that customers follow.","maturity":3.5,"target":4.5,"importance":4,"spend":14.2,"lead":62,"assessed":"2026-09-01"},
-      {"id":"search-visibility","name":"Search Visibility","short":"Search visibility","description":"Makes the shop easy to find without advertising.","maturity":3,"target":4.5,"importance":5,"spend":2.3,"lead":47,"assessed":"2025-12-01"},
-      {"id":"affiliate-partners","name":"Affiliate Partners","short":"Affiliates","description":"Pays other sites for the customers that they send.","maturity":3.5,"target":3.5,"importance":2,"spend":6.1,"lead":33,"assessed":"2025-06-01"}
+      {"id":"creator-marketing","name":"Social and Creator Marketing","short":"Social media","description":"Shows products through social media and the people that customers follow.","maturity":3.5,"target":4.5,"importance":4,"spend":14.2,"lead":62,"assessed":"2026-09-01"},
+      {"id":"search-visibility","name":"Search Optimisation","short":"Search ranking","description":"Makes the shop easy to find without advertising.","maturity":3,"target":4.5,"importance":5,"spend":2.3,"lead":47,"assessed":"2025-12-01"},
+      {"id":"affiliate-partners","name":"Affiliate Marketing","short":"Affiliates","description":"Pays other sites for the customers that they send.","maturity":3.5,"target":3.5,"importance":2,"spend":6.1,"lead":33,"assessed":"2025-06-01"}
      ]
     },
     {
@@ -129,10 +129,10 @@
      "decision": "theirs",
      "load": [63,57,57,58,55,60,63,53,56,55,57,60,59,64,64,70,80,79,76,75,70,57,56,57,53,61,59,62,61,60,55,54,56,56,58,60,53,56,58,61,61,66,79,87,97,108,96,93,83,85,77,75],
      "children": [
-      {"id":"loyalty","name":"Loyalty Programme","short":"Loyalty","description":"Rewards customers who buy again.","maturity":2.5,"target":4,"importance":4,"spend":5.8,"lead":35,"assessed":"2026-01-01"},
+      {"id":"loyalty","name":"Loyalty Management","short":"Loyalty","description":"Rewards customers who buy again.","maturity":2.5,"target":4,"importance":4,"spend":5.8,"lead":35,"assessed":"2026-01-01"},
       {"id":"customer-messaging","name":"Customer Messaging","short":"Messages","description":"Sends mail and app messages that a customer wants to read.","maturity":4,"target":4.5,"importance":4,"spend":3.3,"lead":55,"assessed":"2026-09-01"},
-      {"id":"churn-prevention","name":"Churn Prevention","short":"Churn prevention","description":"Sees which customers stop buying, and invites them back.","maturity":2,"target":4,"importance":4,"spend":1.4,"lead":30,"assessed":"2025-10-01"},
-      {"id":"consent-records","name":"Consent Records","short":"Consent","description":"Keeps what each customer said yes and no to.","maturity":3.5,"target":4,"importance":4,"spend":0.8,"lead":31,"assessed":"2026-06-01"}
+      {"id":"churn-prevention","name":"Churn Prevention","short":"Churn prevention","description":"Sees which customers are likely to stop buying, and invites them back.","maturity":2,"target":4,"importance":4,"spend":1.4,"lead":30,"assessed":"2025-10-01"},
+      {"id":"consent-records","name":"Consent Management","short":"Consent","description":"Keeps what each customer said yes and no to.","maturity":3.5,"target":4,"importance":4,"spend":0.8,"lead":31,"assessed":"2026-06-01"}
      ]
     },
     {
@@ -148,8 +148,8 @@
      "partner": 2.8,
      "load": [55,55,55,64,64,72,69,72,76,66,64,58,61,54,54,56,50,49,53,56,48,55,49,50,51,51,56,52,55,54,55,55,56,60,64,74,73,79,78,72,68,59,58,55,53,50,55,51,52,49,53,54],
      "children": [
-      {"id":"customer-segments","name":"Customer Segments","short":"Segments","description":"Divides customers into groups that need a different offer.","maturity":3,"target":4,"importance":4,"spend":1.2,"lead":49,"assessed":"2026-05-01"},
-      {"id":"review-collection","name":"Product Review Collection","short":"Reviews","description":"Asks for reviews, removes false ones and shows the rest.","maturity":4,"target":4,"importance":4,"spend":1.6,"lead":66,"assessed":"2026-04-01"},
+      {"id":"customer-segments","name":"Customer Segmentation","short":"Segments","description":"Divides customers into groups that need a different offer.","maturity":3,"target":4,"importance":4,"spend":1.2,"lead":49,"assessed":"2026-05-01"},
+      {"id":"review-collection","name":"Product Review Management","short":"Reviews","description":"Asks for reviews, removes false ones and shows the rest.","maturity":4,"target":4,"importance":4,"spend":1.6,"lead":66,"assessed":"2026-04-01"},
       {"id":"marketing-effect","name":"Marketing Effect Measurement","short":"Marketing effect","description":"Shows which part of the marketing money brings new sales.","maturity":2,"target":4.5,"importance":5,"spend":1.9,"lead":39,"assessed":"2025-03-01"}
      ]
     }
@@ -175,8 +175,8 @@
      "decision": "ours",
      "load": [64,58,64,62,63,62,57,61,61,61,63,61,63,58,63,66,56,63,62,59,69,75,75,81,71,68,68,67,59,58,58,57,65,62,61,60,65,65,65,63,61,62,75,83,101,113,116,107,101,84,67,69],
      "children": [
-      {"id":"site-search","name":"Site Search","short":"Site search","description":"Finds the correct product from a few words, a picture or a mistake in spelling.","maturity":4.5,"target":4.5,"importance":5,"spend":4.7,"lead":83,"assessed":"2026-10-01"},
-      {"id":"catalogue-browsing","name":"Catalogue Browsing","short":"Browsing","description":"Lets a customer walk through categories, filters and collections.","maturity":4,"target":4,"importance":4,"spend":3.2,"lead":61,"assessed":"2026-08-01"},
+      {"id":"site-search","name":"Site Search","short":"Site search","description":"Finds the correct product from a few words or a picture, also when the spelling is wrong.","maturity":4.5,"target":4.5,"importance":5,"spend":4.7,"lead":83,"assessed":"2026-10-01"},
+      {"id":"catalogue-browsing","name":"Catalogue Presentation","short":"Catalogue","description":"Shows the products in categories, filters and collections.","maturity":4,"target":4,"importance":4,"spend":3.2,"lead":61,"assessed":"2026-08-01"},
       {"id":"recommendation","name":"Product Recommendation","short":"Suggestions","description":"Shows products that fit this customer at this moment.","maturity":4,"target":4.5,"importance":5,"spend":4.4,"lead":79,"assessed":"2026-11-01"}
      ]
     },
@@ -194,10 +194,10 @@
      "decision": "ours",
      "load": [68,62,63,65,55,61,60,61,60,62,59,64,62,60,57,56,57,63,60,64,65,73,72,79,78,70,70,66,65,58,57,58,56,59,64,65,60,60,55,65,60,65,69,81,99,117,127,125,111,107,101,91],
      "children": [
-      {"id":"basket","name":"Shopping Basket","short":"Basket","description":"Keeps the chosen products, on each device, until the customer is ready.","maturity":4,"target":4,"importance":3,"spend":2.1,"lead":50,"assessed":"2026-09-01"},
+      {"id":"basket","name":"Basket Management","short":"Basket","description":"Keeps the chosen products, on each device, until the customer is ready.","maturity":4,"target":4,"importance":3,"spend":2.1,"lead":50,"assessed":"2026-09-01"},
       {"id":"delivery-promise","name":"Delivery Promise","short":"Delivery promise","description":"Tells the customer the day and the price of delivery before the order.","maturity":2.5,"target":4.5,"importance":5,"spend":1.8,"lead":42,"assessed":"2026-09-01"},
-      {"id":"order-placement","name":"Order Placement","short":"Order placement","description":"Turns a basket into an order, one time and without an error.","maturity":4.5,"target":4.5,"importance":5,"spend":3.6,"lead":72,"assessed":"2026-11-01"},
-      {"id":"customer-account","name":"Customer Account","short":"Account","description":"Lets a customer see orders, addresses, returns and choices.","maturity":3.5,"target":4,"importance":3,"spend":2.4,"lead":45,"assessed":"2026-02-01"}
+      {"id":"order-placement","name":"Order Capture","short":"Order capture","description":"Turns a basket into one order, without an error.","maturity":4.5,"target":4.5,"importance":5,"spend":3.6,"lead":72,"assessed":"2026-11-01"},
+      {"id":"customer-account","name":"Customer Account Management","short":"Account","description":"Lets a customer see orders, addresses, returns and choices.","maturity":3.5,"target":4,"importance":3,"spend":2.4,"lead":45,"assessed":"2026-02-01"}
      ]
     },
     {
@@ -214,8 +214,8 @@
      "load": [62,67,68,68,65,67,74,76,83,81,86,86,77,78,71,71,64,68,67,64,65,67,65,68,68,63,64,64,70,76,78,84,95,95,94,90,77,77,68,65,66,66,67,63,64,68,66,66,64,68,66,61],
      "children": [
       {"id":"interface-design","name":"Interface Design","short":"Interface","description":"Designs screens that a customer understands without help.","maturity":4,"target":4.5,"importance":4,"spend":3.9,"lead":65,"assessed":"2026-07-01"},
-      {"id":"experimentation","name":"Shop Experiments","short":"Experiments","description":"Tests two versions of the shop, and keeps the better one.","maturity":3.5,"target":4.5,"importance":4,"spend":1.7,"lead":69,"assessed":"2026-10-01"},
-      {"id":"accessibility","name":"Accessible Shopping","short":"Accessibility","description":"Makes sure that persons with a disability can buy without help.","maturity":2,"target":4,"importance":4,"spend":0.8,"lead":29,"assessed":"2025-05-01"}
+      {"id":"experimentation","name":"Shop Experimentation","short":"Experiments","description":"Tests two versions of the shop, and keeps the better one.","maturity":3.5,"target":4.5,"importance":4,"spend":1.7,"lead":69,"assessed":"2026-10-01"},
+      {"id":"accessibility","name":"Accessibility Assurance","short":"Accessibility","description":"Makes sure that people with a disability can buy without help.","maturity":2,"target":4,"importance":4,"spend":0.8,"lead":29,"assessed":"2025-05-01"}
      ]
     }
    ]
@@ -258,7 +258,7 @@
      "partner": 3,
      "load": [78,86,88,81,75,65,61,55,52,55,54,52,54,54,56,56,58,52,56,56,59,63,71,75,84,85,84,73,68,60,60,59,57,59,59,56,53,57,67,77,90,101,115,122,110,107,88,75,73,63,62,66],
      "children": [
-      {"id":"campaign-calendar","name":"Sales Calendar","short":"Sales calendar","description":"Plans the large sales events of the year with all parts of the company.","maturity":3.5,"target":4,"importance":4,"spend":1,"lead":46,"assessed":"2026-08-01"},
+      {"id":"campaign-calendar","name":"Sales Event Planning","short":"Sales events","description":"Plans the large sales events of the year with all parts of the company.","maturity":3.5,"target":4,"importance":4,"spend":1,"lead":46,"assessed":"2026-08-01"},
       {"id":"offer-design","name":"Offer Design","short":"Offers","description":"Makes offers that bring profit, and not only orders.","maturity":2.5,"target":4,"importance":4,"spend":1.3,"lead":40,"assessed":"2026-01-01"},
       {"id":"voucher-control","name":"Voucher Control","short":"Vouchers","description":"Issues gift cards and codes, and stops their misuse.","maturity":3,"target":3.5,"importance":2,"spend":0.9,"lead":25,"assessed":"2025-02-01"}
      ]
@@ -308,7 +308,7 @@
       {"id":"demand-forecast","name":"Demand Forecasting","short":"Demand forecast","description":"Predicts how many of each product customers will buy.","maturity":3,"target":4.5,"importance":5,"spend":2.3,"lead":51,"assessed":"2026-06-01"},
       {"id":"replenishment","name":"Replenishment","short":"Replenishment","description":"Orders more of a product before it is sold out.","maturity":3.5,"target":4,"importance":4,"spend":1.7,"lead":43,"assessed":"2026-06-01"},
       {"id":"stock-allocation","name":"Stock Allocation","short":"Stock allocation","description":"Divides stock between warehouses, countries and sellers.","maturity":2.5,"target":4,"importance":4,"spend":1.2,"lead":33,"assessed":"2025-07-01"},
-      {"id":"stock-accuracy","name":"Stock Accuracy","short":"Stock accuracy","description":"Makes sure that the number in the system is the number on the shelf.","maturity":2,"target":4.5,"importance":5,"spend":2.9,"lead":19,"assessed":"2024-12-01"}
+      {"id":"stock-accuracy","name":"Stock Accuracy Control","short":"Stock accuracy","description":"Makes sure that the number in the system is the number on the shelf.","maturity":2,"target":4.5,"importance":5,"spend":2.9,"lead":19,"assessed":"2024-12-01"}
      ]
     },
     {
@@ -324,7 +324,7 @@
      "partner": 3.3,
      "load": [59,58,60,62,68,76,79,84,94,91,78,75,65,61,63,63,60,64,63,61,63,57,65,57,60,60,61,63,59,63,63,72,74,90,101,106,108,100,93,93,106,105,102,91,75,69,61,65,59,62,60,58],
      "children": [
-      {"id":"import-customs","name":"Import and Customs","short":"Import","description":"Brings goods over a border with the correct papers and duties.","maturity":3.5,"target":4,"importance":3,"spend":5.4,"lead":37,"assessed":"2026-03-01"},
+      {"id":"import-customs","name":"Import and Customs Clearance","short":"Import","description":"Brings goods over a border with the correct papers and duties.","maturity":3.5,"target":4,"importance":3,"spend":5.4,"lead":37,"assessed":"2026-03-01"},
       {"id":"goods-receipt","name":"Goods Receipt","short":"Goods receipt","description":"Unloads, counts and stores what arrives.","maturity":3.5,"target":4,"importance":3,"spend":11.8,"lead":35,"assessed":"2026-04-01"},
       {"id":"product-inspection","name":"Product Inspection","short":"Inspection","description":"Tests samples for quality and safety before they are sold.","maturity":3,"target":4,"importance":4,"spend":2.6,"lead":45,"assessed":"2025-12-01"}
      ]
@@ -371,9 +371,9 @@
      "decision": "theirs",
      "load": [80,88,90,76,70,70,61,63,64,65,59,64,68,65,69,66,66,64,64,65,69,64,64,69,65,61,63,67,63,65,65,65,66,59,63,60,65,67,65,68,62,65,61,71,77,88,116,130,147,134,115,94],
      "children": [
-      {"id":"carrier-steering","name":"Carrier Steering","short":"Carriers","description":"Selects carriers, agrees prices and follows their quality.","maturity":3.5,"target":4,"importance":5,"spend":38.6,"lead":46,"assessed":"2026-08-01"},
+      {"id":"carrier-steering","name":"Carrier Management","short":"Carriers","description":"Selects carriers, agrees prices and follows their quality.","maturity":3.5,"target":4,"importance":5,"spend":38.6,"lead":46,"assessed":"2026-08-01"},
       {"id":"shipment-tracking","name":"Shipment Tracking","short":"Tracking","description":"Tells a customer where the box is, and when it comes.","maturity":3,"target":4.5,"importance":5,"spend":1.8,"lead":44,"assessed":"2026-08-01"},
-      {"id":"pick-up-points","name":"Pick-Up Points","short":"Pick-up points","description":"Gives customers a shop or a locker near home as an address.","maturity":4,"target":4,"importance":3,"spend":3.1,"lead":56,"assessed":"2026-02-01"}
+      {"id":"pick-up-points","name":"Pick-Up Point Management","short":"Pick-up points","description":"Gives customers a shop or a locker near home as an address.","maturity":4,"target":4,"importance":3,"spend":3.1,"lead":56,"assessed":"2026-02-01"}
      ]
     },
     {
@@ -391,8 +391,8 @@
      "load": [119,139,152,139,117,96,75,65,56,58,60,62,58,63,61,62,61,59,54,55,61,62,65,66,76,80,76,80,69,70,58,56,56,62,61,57,62,53,59,55,54,56,55,54,56,58,65,73,92,105,107,107],
      "children": [
       {"id":"return-registration","name":"Return Registration","short":"Return start","description":"Lets a customer start a return, and learns the reason.","maturity":3.5,"target":4,"importance":4,"spend":1.5,"lead":40,"assessed":"2026-03-01"},
-      {"id":"return-inspection","name":"Return Inspection","short":"Return check","description":"Decides if a returned product is new, used, broken or false.","maturity":1.5,"target":4,"importance":5,"spend":12.9,"lead":20,"assessed":"2025-02-01"},
-      {"id":"refund","name":"Refund","short":"Refund","description":"Gives the money back within the time that was promised.","maturity":2,"target":4.5,"importance":5,"spend":1.9,"lead":23,"assessed":"2025-11-01"},
+      {"id":"return-inspection","name":"Return Inspection","short":"Return check","description":"Decides if a returned product is new, used, broken or a fake.","maturity":1.5,"target":4,"importance":5,"spend":12.9,"lead":20,"assessed":"2025-02-01"},
+      {"id":"refund","name":"Refund Payment","short":"Refund","description":"Gives the money back within the time that was promised.","maturity":2,"target":4.5,"importance":5,"spend":1.9,"lead":23,"assessed":"2025-11-01"},
       {"id":"resale-recycling","name":"Resale and Recycling","short":"Resale","description":"Sells a returned product again, or uses its material.","maturity":2,"target":4,"importance":4,"spend":3.2,"lead":32,"assessed":"2025-04-01"}
      ]
     },
@@ -412,7 +412,7 @@
      "children": [
       {"id":"enquiry-handling","name":"Enquiry Handling","short":"Enquiries","description":"Answers questions by chat, mail and telephone.","maturity":4,"target":4.5,"importance":4,"spend":15.4,"lead":58,"assessed":"2026-09-01"},
       {"id":"problem-resolution","name":"Order Problem Resolution","short":"Order problems","description":"Repairs an order that is late, wrong or broken.","maturity":3,"target":4.5,"importance":5,"spend":4.6,"lead":50,"assessed":"2026-04-01"},
-      {"id":"self-help","name":"Customer Self-Help","short":"Self-help","description":"Gives answers that a customer finds without contact.","maturity":3,"target":4,"importance":4,"spend":1.2,"lead":38,"assessed":"2025-12-01"}
+      {"id":"self-help","name":"Customer Self-Service","short":"Self-service","description":"Gives answers that a customer finds without contact.","maturity":3,"target":4,"importance":4,"spend":1.2,"lead":38,"assessed":"2025-12-01"}
      ]
     }
    ]
@@ -439,7 +439,7 @@
      "children": [
       {"id":"payment-acceptance","name":"Payment Acceptance","short":"Payment","description":"Accepts the ways to pay that customers in each country expect.","maturity":4,"target":4.5,"importance":5,"spend":9.8,"lead":60,"assessed":"2026-10-01"},
       {"id":"fraud-screening","name":"Payment Fraud Screening","short":"Fraud screening","description":"Stops false orders without stopping good customers.","maturity":3.5,"target":4.5,"importance":5,"spend":3.1,"lead":57,"assessed":"2026-09-01"},
-      {"id":"pay-later","name":"Pay-Later Credit","short":"Pay later","description":"Lets a customer pay after delivery, and controls the credit risk.","maturity":2.5,"target":3.5,"importance":3,"spend":2.4,"lead":36,"assessed":"2025-10-01"}
+      {"id":"pay-later","name":"Pay-Later Lending","short":"Pay later","description":"Lets a customer pay after delivery, and controls the credit risk.","maturity":2.5,"target":3.5,"importance":3,"spend":2.4,"lead":36,"assessed":"2025-10-01"}
      ]
     },
     {
@@ -455,11 +455,12 @@
      "partner": 3.4,
      "load": [89,103,105,99,86,77,61,59,51,54,58,62,74,83,74,63,56,54,54,53,52,55,50,57,61,75,82,74,65,53,55,56,49,52,51,54,54,58,69,78,69,61,58,54,52,57,54,51,53,56,62,75],
      "children": [
-      {"id":"general-ledger","name":"General Ledger","short":"General ledger","description":"Keeps the accounts of the company.","maturity":4,"target":4,"importance":3,"spend":2.7,"lead":29,"assessed":"2026-05-01"},
+      {"id":"budget-planning","name":"Budget Planning","short":"Budget","description":"Sets the budget for marketing, stock and people, and corrects it each month.","maturity":3,"target":4,"importance":4,"spend":0.8,"lead":32,"assessed":"2026-06-01"},
+      {"id":"general-ledger","name":"General Accounting","short":"Accounting","description":"Keeps the accounts of the company.","maturity":4,"target":4,"importance":3,"spend":2.7,"lead":29,"assessed":"2026-05-01"},
       {"id":"sales-reconciliation","name":"Sales Reconciliation","short":"Reconciliation","description":"Matches orders, payments, fees and refunds to the last cent.","maturity":2.5,"target":4,"importance":4,"spend":1.9,"lead":24,"assessed":"2026-05-01"},
       {"id":"margin-analysis","name":"Margin Analysis","short":"Margin","description":"Shows the profit of each product after advertising, delivery and returns.","maturity":2,"target":4.5,"importance":5,"spend":1.1,"lead":41,"assessed":"2025-01-01"},
       {"id":"cash-planning","name":"Cash Planning","short":"Cash plan","description":"Makes sure that there is money for stock before the high season.","maturity":3.5,"target":4,"importance":4,"spend":0.6,"lead":34,"assessed":"2026-07-01"},
-      {"id":"cross-border-tax","name":"Cross-Border Tax","short":"Tax abroad","description":"Calculates and pays sales tax and duties in each country.","maturity":3,"target":4,"importance":3,"spend":1.3,"lead":28,"assessed":"2025-09-01"}
+      {"id":"cross-border-tax","name":"Cross-Border Tax Handling","short":"Tax abroad","description":"Calculates and pays sales tax and duties in each country.","maturity":3,"target":4,"importance":3,"spend":1.3,"lead":28,"assessed":"2025-09-01"}
      ]
     },
     {
@@ -477,7 +478,8 @@
      "children": [
       {"id":"product-safety","name":"Product Safety Assurance","short":"Product safety","description":"Proves that products are safe, and takes a dangerous one back.","maturity":3,"target":4.5,"importance":5,"spend":1.6,"lead":37,"assessed":"2026-07-01"},
       {"id":"consumer-law","name":"Consumer Rights Compliance","short":"Consumer rights","description":"Keeps prices, terms and offers inside the law of each country.","maturity":3.5,"target":4,"importance":4,"spend":1.1,"lead":35,"assessed":"2026-06-01"},
-      {"id":"data-protection","name":"Personal Data Protection","short":"Data protection","description":"Protects the data of customers, and answers requests about it.","maturity":3.5,"target":4,"importance":4,"spend":1.4,"lead":39,"assessed":"2026-04-01"}
+      {"id":"data-protection","name":"Personal Data Protection","short":"Data protection","description":"Protects the data of customers, and answers requests about it.","maturity":3.5,"target":4,"importance":4,"spend":1.4,"lead":39,"assessed":"2026-04-01"},
+      {"id":"contract-disputes","name":"Contract and Dispute Handling","short":"Contracts","description":"Checks contracts, protects the names of the own brands, and leads disputes.","maturity":3.5,"target":3.5,"importance":3,"spend":1.2,"lead":33,"assessed":"2025-11-01"}
      ]
     }
    ]
@@ -502,8 +504,8 @@
      "load": [59,62,61,58,59,58,58,62,70,71,76,78,84,82,72,71,68,60,65,60,59,57,63,57,59,62,59,63,59,66,64,70,73,83,87,89,90,84,74,67,67,64,61,57,57,57,61,63,60,62,60,62],
      "children": [
       {"id":"behaviour-data","name":"Behaviour Data Collection","short":"Behaviour data","description":"Records what visitors see, select and leave, with their consent.","maturity":3.5,"target":4,"importance":4,"spend":2.6,"lead":56,"assessed":"2026-05-01"},
-      {"id":"data-platform","name":"Data Platform","short":"Data platform","description":"Stores data from all systems in one place, ready to use.","maturity":3,"target":4,"importance":4,"spend":4.9,"lead":43,"assessed":"2026-03-01"},
-      {"id":"machine-learning","name":"Machine Learning","short":"Machine learning","description":"Builds and controls the models for search, price, demand and fraud.","maturity":4,"target":4.5,"importance":5,"spend":5.2,"lead":75,"assessed":"2026-11-01"}
+      {"id":"data-platform","name":"Data Platform Management","short":"Data platform","description":"Stores data from all systems in one place, ready to use.","maturity":3,"target":4,"importance":4,"spend":4.9,"lead":43,"assessed":"2026-03-01"},
+      {"id":"predictive-modelling","name":"Predictive Modelling","short":"Prediction","description":"Builds and controls the models for search, price, demand and fraud.","maturity":4,"target":4.5,"importance":5,"spend":5.2,"lead":75,"assessed":"2026-11-01"}
      ]
     },
     {
@@ -520,9 +522,10 @@
      "decision": "ours",
      "load": [71,66,66,69,77,70,72,80,83,92,97,93,90,86,84,84,75,76,77,72,70,72,71,72,76,68,70,71,78,87,97,100,107,111,107,105,96,81,75,70,72,63,61,54,49,49,41,42,48,54,61,64],
      "children": [
+      {"id":"enterprise-architecture","name":"Enterprise Architecture","short":"Architecture","description":"Plans how the shop, the warehouses and the systems of partners fit together.","maturity":2.5,"target":4,"importance":4,"spend":0.9,"lead":35,"assessed":"2026-03-01"},
       {"id":"software-delivery","name":"Software Delivery","short":"Software delivery","description":"Builds, tests and releases changes, many times each day.","maturity":4,"target":4.5,"importance":5,"spend":18.3,"lead":64,"assessed":"2026-10-01"},
       {"id":"system-integration","name":"System Integration","short":"Integration","description":"Moves orders, stock and prices between systems within seconds.","maturity":2.5,"target":4.5,"importance":5,"spend":4.4,"lead":33,"assessed":"2026-04-01"},
-      {"id":"warehouse-automation","name":"Warehouse Automation","short":"Automation","description":"Controls conveyors, shuttles and robots in the warehouse.","maturity":2.5,"target":4,"importance":4,"spend":6.8,"lead":42,"assessed":"2025-06-01"}
+      {"id":"warehouse-automation","name":"Warehouse Automation Control","short":"Automation","description":"Controls conveyors, shuttles and robots in the warehouse.","maturity":2.5,"target":4,"importance":4,"spend":6.8,"lead":42,"assessed":"2025-06-01"}
      ]
     },
     {
@@ -539,25 +542,45 @@
      "decision": "theirs",
      "load": [60,55,59,62,60,63,65,61,63,56,60,64,60,60,65,61,62,62,62,61,58,59,63,60,57,62,58,59,67,65,80,85,89,88,87,79,76,70,69,69,68,76,82,106,113,119,117,101,87,69,66,63],
      "children": [
-      {"id":"site-reliability","name":"Site Reliability","short":"Site reliability","description":"Keeps the shop open and quick, day and night.","maturity":3.5,"target":4.5,"importance":5,"spend":9.7,"lead":53,"assessed":"2024-11-01"},
+      {"id":"site-reliability","name":"Site Reliability Engineering","short":"Site reliability","description":"Keeps the shop open and quick, day and night.","maturity":3.5,"target":4.5,"importance":5,"spend":9.7,"lead":53,"assessed":"2024-11-01"},
       {"id":"peak-capacity","name":"Peak Capacity Control","short":"Peak capacity","description":"Tests and adds capacity before the largest days of the year.","maturity":3,"target":4.5,"importance":5,"spend":3.5,"lead":49,"assessed":"2025-11-01"},
       {"id":"cyber-defence","name":"Cyber Defence","short":"Cyber defence","description":"Finds and stops attacks, false accounts and automatic buyers.","maturity":3,"target":4.5,"importance":5,"spend":3.8,"lead":38,"assessed":"2026-08-01"},
-      {"id":"access-control","name":"Access Control","short":"Access","description":"Gives each person and system the correct access, and takes it back.","maturity":3,"target":4,"importance":4,"spend":1.6,"lead":27,"assessed":"2026-01-01"}
+      {"id":"access-control","name":"Identity and Access Management","short":"Access","description":"Gives each person and system the correct access, and takes it back.","maturity":3,"target":4,"importance":4,"spend":1.6,"lead":27,"assessed":"2026-01-01"}
      ]
     }
    ]
   },
   {
    "id": "support",
-   "name": "People and Support",
+   "name": "Management and Support",
    "short": "Support",
-   "description": "The persons and the suppliers behind the work.",
+   "description": "The direction of the company, and the people and the suppliers behind the work.",
    "children": [
+    {
+     "id": "direction",
+     "name": "Strategy and Control",
+     "short": "Strategy",
+     "description": "Where the shop wants to grow, and what can stop it.",
+     "people": 3.5,
+     "process": 2.5,
+     "data": 3,
+     "technology": 2.5,
+     "governance": 3,
+     "partner": 2.7,
+     "decision": "ours",
+     "load": [57,62,68,71,75,68,62,57,54,55,55,50,53,48,53,53,57,58,67,72,77,74,79,71,68,61,60,55,53,61,66,75,79,87,91,90,85,77,69,64,59,53,56,52,50,49,48,52,54,53,55,56],
+     "children": [
+      {"id":"growth-strategy","name":"Growth Strategy Development","short":"Growth strategy","description":"Decides in which countries, categories and services the shop wants to grow.","maturity":3.5,"target":4.5,"importance":5,"spend":0.9,"lead":47,"assessed":"2026-08-01"},
+      {"id":"change-portfolio","name":"Change Portfolio Management","short":"Change portfolio","description":"Decides which changes come first, and keeps large ones out of the high season.","maturity":2.5,"target":4,"importance":4,"spend":1.3,"lead":30,"assessed":"2026-05-01"},
+      {"id":"business-risk","name":"Business Risk Control","short":"Business risk","description":"Finds what can stop the shop, such as a fire in a warehouse, and prepares an answer.","maturity":2,"target":4,"importance":4,"spend":0.5,"lead":21,"assessed":"2025-08-01"},
+      {"id":"internal-audit","name":"Internal Audit","short":"Internal audit","description":"Tests stock, payments and the money of sellers independently, and reports to the board.","maturity":3,"target":3.5,"importance":3,"spend":0.6,"lead":28,"assessed":"2026-01-01"}
+     ]
+    },
     {
      "id": "workforce",
      "name": "Workforce",
      "short": "Workforce",
-     "description": "Persons with the right skills, in the right season.",
+     "description": "People with the right skills, in the right season.",
      "people": 3.5,
      "process": 3,
      "data": 2.5,
@@ -566,15 +589,16 @@
      "partner": 3.2,
      "load": [53,50,54,59,67,65,67,61,60,49,50,47,50,47,53,53,48,51,48,52,47,51,52,49,46,47,46,49,52,53,49,49,52,56,61,75,86,97,111,111,104,101,84,74,66,54,53,51,48,51,54,51],
      "children": [
-      {"id":"seasonal-staffing","name":"Seasonal Staffing","short":"Season staff","description":"Finds and trains some hundreds of extra persons for the high season.","maturity":2.5,"target":4,"importance":5,"spend":3.4,"lead":31,"assessed":"2026-01-01"},
-      {"id":"recruitment","name":"Recruitment","short":"Recruitment","description":"Finds and hires the right persons.","maturity":3.5,"target":4,"importance":3,"spend":2.1,"lead":40,"assessed":"2025-08-01"},
-      {"id":"skills-training","name":"Skills Training","short":"Training","description":"Teaches warehouse, care and technology skills.","maturity":3,"target":3.5,"importance":3,"spend":1.5,"lead":35,"assessed":"2025-08-01"}
+      {"id":"seasonal-staffing","name":"Seasonal Staffing","short":"Season staff","description":"Finds and trains hundreds of extra people for the high season.","maturity":2.5,"target":4,"importance":5,"spend":3.4,"lead":31,"assessed":"2026-01-01"},
+      {"id":"recruitment","name":"Recruitment","short":"Recruitment","description":"Finds and hires the right people.","maturity":3.5,"target":4,"importance":3,"spend":2.1,"lead":40,"assessed":"2025-08-01"},
+      {"id":"skills-training","name":"Skills Training","short":"Training","description":"Teaches warehouse, care and technology skills.","maturity":3,"target":3.5,"importance":3,"spend":1.5,"lead":35,"assessed":"2025-08-01"},
+      {"id":"payroll","name":"Payroll","short":"Payroll","description":"Pays the hours of the people in the warehouses, in customer care and in the offices.","maturity":3.5,"target":4,"importance":2,"spend":1.1,"lead":24,"assessed":"2025-05-01"}
      ]
     },
     {
      "id": "services",
      "name": "Purchasing and Environment",
-     "short": "Purchasing",
+     "short": "Services",
      "description": "What the company buys for itself, and its effect on the world.",
      "people": 3,
      "process": 3,
@@ -584,7 +608,7 @@
      "partner": 3.4,
      "load": [47,45,42,40,42,47,46,45,48,45,53,52,60,60,64,61,56,55,49,48,47,47,48,47,42,41,46,44,43,43,42,48,43,43,47,43,51,54,55,60,70,72,69,63,58,53,49,47,42,46,43,48],
      "children": [
-      {"id":"service-contracts","name":"Service Contracts","short":"Contracts","description":"Agrees contracts for software, buildings, packaging and advice.","maturity":3,"target":3.5,"importance":2,"spend":1.2,"lead":26,"assessed":"2025-05-01"},
+      {"id":"indirect-purchasing","name":"Indirect Purchasing","short":"Purchasing","description":"Buys software, buildings, packaging and advice, and agrees the contracts.","maturity":3,"target":3.5,"importance":2,"spend":1.2,"lead":26,"assessed":"2025-05-01"},
       {"id":"carbon-reporting","name":"Climate and Packaging Reporting","short":"Climate report","description":"Measures the emissions and the packaging of the company, and reports them.","maturity":2,"target":4,"importance":4,"spend":0.7,"lead":22,"assessed":"2026-02-01"},
       {"id":"workplace-safety","name":"Workplace Safety","short":"Work safety","description":"Prevents injuries in warehouses and offices.","maturity":3.5,"target":4.5,"importance":4,"spend":1.8,"lead":37,"assessed":"2026-09-01"}
      ]
@@ -626,7 +650,7 @@
   {"from":"warehouse-automation","to":"packing","delay":1},
   {"from":"warehouse-automation","to":"dispatch","delay":3},
   {"from":"warehouse-automation","to":"return-inspection","delay":24},
-  {"from":"data-platform","to":"machine-learning","delay":24},
+  {"from":"data-platform","to":"predictive-modelling","delay":24},
   {"from":"data-platform","to":"customer-segments","delay":24},
   {"from":"data-platform","to":"margin-analysis","delay":48},
   {"from":"data-platform","to":"marketing-effect","delay":48},
@@ -635,11 +659,11 @@
   {"from":"behaviour-data","to":"data-platform","delay":12},
   {"from":"behaviour-data","to":"experimentation","delay":8},
   {"from":"behaviour-data","to":"search-advertising","delay":24},
-  {"from":"machine-learning","to":"site-search","delay":24},
-  {"from":"machine-learning","to":"recommendation","delay":12},
-  {"from":"machine-learning","to":"fraud-screening","delay":24},
-  {"from":"machine-learning","to":"demand-forecast","delay":48},
-  {"from":"machine-learning","to":"price-setting","delay":48},
+  {"from":"predictive-modelling","to":"site-search","delay":24},
+  {"from":"predictive-modelling","to":"recommendation","delay":12},
+  {"from":"predictive-modelling","to":"fraud-screening","delay":24},
+  {"from":"predictive-modelling","to":"demand-forecast","delay":48},
+  {"from":"predictive-modelling","to":"price-setting","delay":48},
   {"from":"trend-spotting","to":"range-selection","delay":120},
   {"from":"trend-spotting","to":"own-brand","delay":144},
   {"from":"category-planning","to":"range-selection","delay":72},
@@ -826,12 +850,36 @@
   {"from":"recruitment","to":"skills-training","delay":120},
   {"from":"skills-training","to":"order-picking","delay":96},
   {"from":"skills-training","to":"enquiry-handling","delay":96},
-  {"from":"service-contracts","to":"packing","delay":120},
-  {"from":"service-contracts","to":"data-platform","delay":144},
+  {"from":"indirect-purchasing","to":"packing","delay":120},
+  {"from":"indirect-purchasing","to":"data-platform","delay":144},
   {"from":"carbon-reporting","to":"packing","delay":144},
   {"from":"carbon-reporting","to":"carrier-steering","delay":144},
   {"from":"workplace-safety","to":"order-picking","delay":48},
-  {"from":"workplace-safety","to":"warehouse-automation","delay":48}
+  {"from":"workplace-safety","to":"warehouse-automation","delay":48},
+  {"from":"margin-analysis","to":"growth-strategy","delay":720},
+  {"from":"customer-segments","to":"growth-strategy","delay":720},
+  {"from":"budget-planning","to":"growth-strategy","delay":720},
+  {"from":"growth-strategy","to":"category-planning","delay":1440},
+  {"from":"growth-strategy","to":"change-portfolio","delay":720},
+  {"from":"campaign-calendar","to":"change-portfolio","delay":336},
+  {"from":"enterprise-architecture","to":"change-portfolio","delay":720},
+  {"from":"enterprise-architecture","to":"system-integration","delay":720},
+  {"from":"change-portfolio","to":"software-delivery","delay":336},
+  {"from":"margin-analysis","to":"budget-planning","delay":168},
+  {"from":"budget-planning","to":"search-advertising","delay":336},
+  {"from":"budget-planning","to":"cash-planning","delay":168},
+  {"from":"contract-disputes","to":"terms-negotiation","delay":120},
+  {"from":"contract-disputes","to":"seller-onboarding","delay":96},
+  {"from":"contract-disputes","to":"indirect-purchasing","delay":120},
+  {"from":"consumer-law","to":"contract-disputes","delay":168},
+  {"from":"business-risk","to":"peak-capacity","delay":720},
+  {"from":"business-risk","to":"supplier-discovery","delay":1440},
+  {"from":"business-risk","to":"internal-audit","delay":336},
+  {"from":"internal-audit","to":"stock-accuracy","delay":720},
+  {"from":"internal-audit","to":"seller-payout","delay":720},
+  {"from":"access-control","to":"payroll","delay":24},
+  {"from":"seasonal-staffing","to":"payroll","delay":72},
+  {"from":"payroll","to":"general-ledger","delay":120}
  ],
  "sets": {
   "products": {
@@ -849,12 +897,12 @@
    "label": "Organisation units",
    "role": "units",
    "items": [
-    {"id":"trade","name":"Trade","color":"#1F5FA8","capabilities":["assortment","pricing","promotion","marketplace","demand-forecast","replenishment","stock-allocation","product-inspection","margin-analysis","customer-segments"]},
+    {"id":"trade","name":"Trade","color":"#1F5FA8","capabilities":["assortment","pricing","promotion","marketplace","demand-forecast","replenishment","stock-allocation","product-inspection","margin-analysis","customer-segments","growth-strategy"]},
     {"id":"growth","name":"Growth","color":"#E2662F","capabilities":["marketing","discovery","experimentation","interface-design","offer-design","campaign-calendar","product-texts","behaviour-data","price-watch"]},
     {"id":"shop-team","name":"Shop and app","color":"#C2185B","capabilities":["shop","self-help","accessibility","payment-acceptance","shipment-tracking","recommendation","review-collection","return-registration","software-delivery","behaviour-data"]},
-    {"id":"logistics","name":"Logistics","color":"#F2B632","capabilities":["supply","delivery","returns","warehouse-automation","demand-forecast","seasonal-staffing","skills-training","workplace-safety","delivery-promise"]},
+    {"id":"logistics","name":"Logistics","color":"#F2B632","capabilities":["supply","delivery","returns","warehouse-automation","demand-forecast","seasonal-staffing","skills-training","workplace-safety","delivery-promise","payroll"]},
     {"id":"care-unit","name":"Customer care","color":"#0E9C86","capabilities":["customer-care","return-registration","refund","loyalty","shipment-tracking","seller-performance","voucher-control","skills-training"]},
-    {"id":"tech-unit","name":"Technology","color":"#6A4C93","capabilities":["technology","product-records","site-search","fraud-screening","consent-records"]},
+    {"id":"tech-unit","name":"Technology","color":"#6A4C93","capabilities":["technology","product-records","site-search","fraud-screening","consent-records","change-portfolio"]},
     {"id":"group","name":"Group services","color":"#7F8C3A","capabilities":["money","support","cash-planning","consent-records","workplace-safety","product-safety","import-customs"]}
    ]
   },
@@ -864,28 +912,36 @@
    "layers": ["Applications","Shared platforms","Integration","Data stores","Infrastructure"],
    "items": [
     {"id":"range-planner","name":"Range planner","layer":"Applications","state":"ageing","capabilities":["range-planning","buying"]},
-    {"id":"picture-library","name":"Picture library","layer":"Applications","state":"supported","capabilities":["product-content"]},
-    {"id":"ad-console","name":"Advertising desk","layer":"Applications","state":"supported","capabilities":["acquisition","relationship","customer-insight"]},
-    {"id":"web-front","name":"Web shop and app","layer":"Applications","state":"supported","capabilities":["discovery","checkout","shop-experience"]},
-    {"id":"price-tool","name":"Price tool","layer":"Applications","state":"supported","capabilities":["pricing","promotion"]},
-    {"id":"seller-portal","name":"Seller portal","layer":"Applications","state":"supported","capabilities":["marketplace"]},
-    {"id":"forecast-tool","name":"Forecast tool","layer":"Applications","state":"ageing","capabilities":["stock-planning"]},
-    {"id":"warehouse-control","name":"Warehouse control","layer":"Applications","state":"end","capabilities":["inbound","fulfilment"]},
+    {"id":"product-editor","name":"Product editor","layer":"Applications","state":"ageing","capabilities":["product-records","product-texts"]},
+    {"id":"picture-library","name":"Picture library","layer":"Applications","state":"supported","capabilities":["product-imagery"]},
+    {"id":"ad-console","name":"Advertising desk","layer":"Applications","state":"supported","capabilities":["acquisition","marketing-effect"]},
+    {"id":"message-tool","name":"Message tool","layer":"Applications","state":"supported","capabilities":["relationship","customer-segments"]},
+    {"id":"web-front","name":"Web shop and app","layer":"Applications","state":"supported","capabilities":["discovery","checkout","shop-experience","size-advice","review-collection","return-registration","self-help"]},
+    {"id":"price-tool","name":"Price and offer tool","layer":"Applications","state":"supported","capabilities":["pricing","promotion"]},
+    {"id":"seller-portal","name":"Seller portal","layer":"Applications","state":"supported","capabilities":["seller-onboarding","listing-control","seller-performance"]},
+    {"id":"forecast-tool","name":"Forecast tool","layer":"Applications","state":"ageing","capabilities":["demand-forecast","replenishment","stock-allocation"]},
+    {"id":"customs-tool","name":"Customs tool","layer":"Applications","state":"supported","capabilities":["import-customs"]},
+    {"id":"order-manager","name":"Order manager","layer":"Applications","state":"supported","capabilities":["order-routing"]},
+    {"id":"warehouse-control","name":"Warehouse control","layer":"Applications","state":"end","capabilities":["goods-receipt","product-inspection","order-picking","packing","dispatch","stock-accuracy","warehouse-automation"]},
     {"id":"carrier-hub","name":"Carrier hub","layer":"Applications","state":"supported","capabilities":["delivery"]},
-    {"id":"return-sheets","name":"Paper lists","layer":"Applications","state":"none","capabilities":["returns"]},
-    {"id":"care-desk","name":"Care desk","layer":"Applications","state":"supported","capabilities":["customer-care"]},
-    {"id":"payment-desk","name":"Payment desk","layer":"Applications","state":"supported","capabilities":["payment"]},
-    {"id":"finance-suite","name":"Finance suite","layer":"Applications","state":"supported","capabilities":["finance-control","services"]},
-    {"id":"case-files","name":"Case files","layer":"Applications","state":"ageing","capabilities":["legal"]},
-    {"id":"build-tools","name":"Build tools","layer":"Applications","state":"supported","capabilities":["data","software","operations"]},
+    {"id":"return-sheets","name":"Paper lists","layer":"Applications","state":"none","capabilities":["return-inspection","resale-recycling"]},
+    {"id":"care-desk","name":"Care desk","layer":"Applications","state":"supported","capabilities":["enquiry-handling","problem-resolution"]},
+    {"id":"payment-desk","name":"Payment desk","layer":"Applications","state":"supported","capabilities":["payment","refund","seller-payout"]},
+    {"id":"finance-suite","name":"Finance suite","layer":"Applications","state":"supported","capabilities":["finance-control","indirect-purchasing","carbon-reporting"]},
+    {"id":"case-files","name":"Case files","layer":"Applications","state":"ageing","capabilities":["legal","workplace-safety","business-risk","internal-audit"]},
+    {"id":"data-workbench","name":"Data workbench","layer":"Applications","state":"supported","capabilities":["data"]},
+    {"id":"planning-tool","name":"Planning tool","layer":"Applications","state":"supported","capabilities":["enterprise-architecture","growth-strategy","change-portfolio"]},
+    {"id":"build-tools","name":"Build tools","layer":"Applications","state":"supported","capabilities":["software-delivery","system-integration"]},
+    {"id":"operations-desk","name":"Operations desk","layer":"Applications","state":"supported","capabilities":["site-reliability","peak-capacity"]},
+    {"id":"security-centre","name":"Security centre","layer":"Applications","state":"supported","capabilities":["cyber-defence","access-control"]},
     {"id":"staff-planner","name":"Staff planner","layer":"Applications","state":"ageing","capabilities":["workforce"]},
     {"id":"stock-ledger","name":"Old order system","layer":"Shared platforms","state":"end","capabilities":["buying","stock-planning","inbound","fulfilment","returns","finance-control"]},
     {"id":"product-hub","name":"Product hub","layer":"Shared platforms","state":"ageing","capabilities":["range-planning","product-content","marketplace"]},
     {"id":"customer-platform","name":"Customer platform","layer":"Shared platforms","state":"supported","capabilities":["acquisition","relationship","customer-insight","customer-care"]},
     {"id":"commerce-platform","name":"Commerce platform","layer":"Shared platforms","state":"supported","capabilities":["discovery","checkout","shop-experience","pricing","promotion","delivery","payment"]},
     {"id":"cloud-services","name":"Cloud services","layer":"Shared platforms","state":"supported","capabilities":["data","software","operations"]},
-    {"id":"office-platform","name":"Office platform","layer":"Shared platforms","state":"supported","capabilities":["legal","workforce","services"]},
-    {"id":"nightly-files","name":"Nightly files","layer":"Integration","state":"ageing","capabilities":["range-planning","buying","stock-planning","inbound","returns","finance-control","legal","workforce","services"]},
+    {"id":"office-platform","name":"Office platform","layer":"Shared platforms","state":"supported","capabilities":["legal","workforce","services","direction"]},
+    {"id":"nightly-files","name":"Nightly files","layer":"Integration","state":"ageing","capabilities":["range-planning","buying","stock-planning","inbound","returns","finance-control","legal","workforce","services","direction"]},
     {"id":"event-stream","name":"Event stream","layer":"Integration","state":"supported","capabilities":["product-content","acquisition","relationship","customer-insight","discovery","checkout","shop-experience","pricing","promotion","fulfilment","delivery","customer-care","payment","data","software","operations"]},
     {"id":"seller-files","name":"Seller files","layer":"Integration","state":"end","capabilities":["marketplace"]},
     {"id":"product-store","name":"Product store","layer":"Data stores","state":"ageing","capabilities":["range-planning","buying","product-content","marketplace"]},
@@ -894,9 +950,9 @@
     {"id":"stock-store","name":"Stock store","layer":"Data stores","state":"end","capabilities":["stock-planning","inbound"]},
     {"id":"no-return-data","name":"No return data","layer":"Data stores","state":"none","capabilities":["returns"]},
     {"id":"data-lake","name":"Data lake","layer":"Data stores","state":"supported","capabilities":["acquisition","discovery","shop-experience","pricing","promotion","data","software","operations"]},
-    {"id":"shared-folders","name":"Shared folders","layer":"Data stores","state":"ageing","capabilities":["legal","workforce","services"]},
-    {"id":"cloud","name":"Public cloud","layer":"Infrastructure","state":"supported","capabilities":["range-planning","buying","product-content","acquisition","relationship","customer-insight","discovery","checkout","shop-experience","pricing","promotion","marketplace","delivery","customer-care","payment","finance-control","legal","data","software","operations","workforce","services"]},
-    {"id":"warehouse-servers","name":"Warehouse servers","layer":"Infrastructure","state":"end","capabilities":["stock-planning","inbound","fulfilment","returns"]}
+    {"id":"shared-folders","name":"Shared folders","layer":"Data stores","state":"ageing","capabilities":["legal","workforce","services","direction"]},
+    {"id":"cloud","name":"Public cloud","layer":"Infrastructure","state":"supported","capabilities":["range-planning","buying","product-content","acquisition","relationship","customer-insight","discovery","checkout","shop-experience","pricing","promotion","marketplace","delivery","customer-care","payment","finance-control","legal","data","enterprise-architecture","software-delivery","system-integration","operations","workforce","services","direction"]},
+    {"id":"warehouse-servers","name":"Warehouse servers","layer":"Infrastructure","state":"end","capabilities":["stock-planning","inbound","fulfilment","returns","warehouse-automation"]}
    ]
   },
   "journeys": {
@@ -973,7 +1029,7 @@
       {"capability":"sales-reconciliation","start":26,"end":30},
       {"capability":"peak-capacity","start":3,"end":6.8},
       {"capability":"site-reliability","start":5,"end":10},
-      {"capability":"machine-learning","start":0,"end":3},
+      {"capability":"predictive-modelling","start":0,"end":3},
       {"capability":"system-integration","start":8,"end":11.6},
       {"capability":"seasonal-staffing","start":6.8,"end":11},
       {"capability":"workplace-safety","start":11.4,"end":14.6}
@@ -1032,9 +1088,9 @@
       "name": "Product Content",
       "short": "Product content",
       "children": [
-       {"id":"product-records","name":"Product Records","short":"Product records"},
-       {"id":"product-imagery","name":"Product Imagery","short":"Imagery"},
-       {"id":"product-texts","name":"Product Description","short":"Product texts"}
+       {"id":"product-records","name":"Product Data Management","short":"Product data"},
+       {"id":"product-imagery","name":"Product Photography","short":"Product photos"},
+       {"id":"product-texts","name":"Product Copywriting","short":"Product texts"}
       ]
      }
     ]
@@ -1051,8 +1107,8 @@
       "children": [
        {"id":"search-advertising","name":"Search Advertising","short":"Search ads"},
        {"id":"creator-marketing","name":"Social Media Page"},
-       {"id":"search-visibility","name":"Search Visibility","short":"Search visibility"},
-       {"id":"affiliate-partners","name":"Affiliate Partners","short":"Affiliates"},
+       {"id":"search-visibility","name":"Search Optimisation","short":"Search ranking"},
+       {"id":"affiliate-partners","name":"Affiliate Marketing","short":"Affiliates"},
        {"id":"paper-catalogue","name":"Printed Catalogue"}
       ]
      },
@@ -1061,7 +1117,7 @@
       "name": "Customer Relationship",
       "short": "Relationship",
       "children": [
-       {"id":"loyalty","name":"Loyalty Programme","short":"Loyalty"},
+       {"id":"loyalty","name":"Loyalty Management","short":"Loyalty"},
        {"id":"customer-messaging","name":"Customer Messaging","short":"Messages"},
        {"id":"churn-prevention","name":"Churn Prevention","short":"Churn prevention"}
       ]
@@ -1071,8 +1127,8 @@
       "name": "Customer Insight",
       "short": "Insight",
       "children": [
-       {"id":"customer-segments","name":"Customer Segments","short":"Segments"},
-       {"id":"review-collection","name":"Product Review Collection","short":"Reviews"},
+       {"id":"customer-segments","name":"Customer Segmentation","short":"Segments"},
+       {"id":"review-collection","name":"Product Review Management","short":"Reviews"},
        {"id":"marketing-effect","name":"Marketing Effect Measurement","short":"Marketing effect"}
       ]
      }
@@ -1089,7 +1145,7 @@
       "short": "Discovery",
       "children": [
        {"id":"site-search","name":"Site Search","short":"Site search"},
-       {"id":"catalogue-browsing","name":"Catalogue Browsing","short":"Browsing"},
+       {"id":"catalogue-browsing","name":"Catalogue Presentation","short":"Catalogue"},
        {"id":"recommendation","name":"Product Recommendation","short":"Suggestions"}
       ]
      },
@@ -1098,9 +1154,9 @@
       "name": "Basket and Checkout",
       "short": "Checkout",
       "children": [
-       {"id":"basket","name":"Shopping Basket","short":"Basket"},
-       {"id":"order-placement","name":"Order Placement","short":"Order placement"},
-       {"id":"customer-account","name":"Customer Account","short":"Account"}
+       {"id":"basket","name":"Basket Management","short":"Basket"},
+       {"id":"order-placement","name":"Order Capture","short":"Order capture"},
+       {"id":"customer-account","name":"Customer Account Management","short":"Account"}
       ]
      },
      {
@@ -1109,7 +1165,7 @@
       "short": "Shop experience",
       "children": [
        {"id":"interface-design","name":"Interface Design","short":"Interface"},
-       {"id":"experimentation","name":"Shop Experiments","short":"Experiments"}
+       {"id":"experimentation","name":"Shop Experimentation","short":"Experiments"}
       ]
      }
     ]
@@ -1134,7 +1190,7 @@
       "name": "Promotions",
       "short": "Promotions",
       "children": [
-       {"id":"campaign-calendar","name":"Sales Calendar","short":"Sales calendar"},
+       {"id":"campaign-calendar","name":"Sales Event Planning","short":"Sales events"},
        {"id":"offer-design","name":"Offer Design","short":"Offers"},
        {"id":"voucher-control","name":"Voucher Control","short":"Vouchers"}
       ]
@@ -1155,7 +1211,7 @@
        {"id":"demand-forecast","name":"Demand Forecasting","short":"Demand forecast"},
        {"id":"replenishment","name":"Replenishment","short":"Replenishment"},
        {"id":"stock-allocation","name":"Stock Allocation","short":"Stock allocation"},
-       {"id":"stock-accuracy","name":"Stock Accuracy","short":"Stock accuracy"}
+       {"id":"stock-accuracy","name":"Stock Accuracy Control","short":"Stock accuracy"}
       ]
      },
      {
@@ -1163,7 +1219,7 @@
       "name": "Inbound Goods",
       "short": "Inbound",
       "children": [
-       {"id":"import-customs","name":"Import and Customs","short":"Import"},
+       {"id":"import-customs","name":"Import and Customs Clearance","short":"Import"},
        {"id":"goods-receipt","name":"Goods Receipt","short":"Goods receipt"},
        {"id":"product-inspection","name":"Product Inspection","short":"Inspection"}
       ]
@@ -1191,9 +1247,9 @@
       "name": "Delivery",
       "short": "Delivery",
       "children": [
-       {"id":"carrier-steering","name":"Carrier Steering","short":"Carriers"},
+       {"id":"carrier-steering","name":"Carrier Management","short":"Carriers"},
        {"id":"shipment-tracking","name":"Shipment Tracking","short":"Tracking"},
-       {"id":"pick-up-points","name":"Pick-Up Points","short":"Pick-up points"},
+       {"id":"pick-up-points","name":"Pick-Up Point Management","short":"Pick-up points"},
        {"id":"delivery-promise","name":"Delivery Promise","short":"Delivery promise"}
       ]
      },
@@ -1204,7 +1260,7 @@
       "children": [
        {"id":"return-registration","name":"Return Registration","short":"Return start"},
        {"id":"return-inspection","name":"Return Inspection","short":"Return check"},
-       {"id":"refund","name":"Refund","short":"Refund"},
+       {"id":"refund","name":"Refund Payment","short":"Refund"},
        {"id":"resale-recycling","name":"Resale and Recycling","short":"Resale"},
        {"id":"outlet-stores","name":"Outlet Stores"}
       ]
@@ -1216,7 +1272,7 @@
       "children": [
        {"id":"enquiry-handling","name":"Enquiry Handling","short":"Enquiries"},
        {"id":"problem-resolution","name":"Order Problem Resolution","short":"Order problems"},
-       {"id":"self-help","name":"Customer Self-Help","short":"Self-help"},
+       {"id":"self-help","name":"Customer Self-Service","short":"Self-service"},
        {"id":"size-advice","name":"Size and Fit Advice","short":"Size advice"}
       ]
      }
@@ -1233,7 +1289,7 @@
       "short": "Payment",
       "children": [
        {"id":"payment-acceptance","name":"Payment Acceptance","short":"Payment"},
-       {"id":"pay-later","name":"Pay-Later Credit","short":"Pay later"},
+       {"id":"pay-later","name":"Pay-Later Lending","short":"Pay later"},
        {"id":"cash-on-delivery","name":"Cash on Delivery"}
       ]
      },
@@ -1242,11 +1298,12 @@
       "name": "Finance",
       "short": "Finance control",
       "children": [
-       {"id":"general-ledger","name":"General Ledger","short":"General ledger"},
+       {"id":"budget-planning","name":"Budget Planning","short":"Budget"},
+       {"id":"general-ledger","name":"General Accounting","short":"Accounting"},
        {"id":"sales-reconciliation","name":"Sales Reconciliation","short":"Reconciliation"},
        {"id":"margin-analysis","name":"Margin Analysis","short":"Margin"},
        {"id":"cash-planning","name":"Cash Planning","short":"Cash plan"},
-       {"id":"cross-border-tax","name":"Cross-Border Tax","short":"Tax abroad"},
+       {"id":"cross-border-tax","name":"Cross-Border Tax Handling","short":"Tax abroad"},
        {"id":"fraud-screening","name":"Payment Fraud Screening","short":"Fraud screening"}
       ]
      },
@@ -1258,7 +1315,8 @@
        {"id":"product-safety","name":"Product Safety Assurance","short":"Product safety"},
        {"id":"consumer-law","name":"Consumer Rights Compliance","short":"Consumer rights"},
        {"id":"data-protection","name":"Personal Data Protection","short":"Data protection"},
-       {"id":"consent-records","name":"Consent Records","short":"Consent"}
+       {"id":"consent-records","name":"Consent Management","short":"Consent"},
+       {"id":"contract-disputes","name":"Contract and Dispute Handling","short":"Contracts"}
       ]
      }
     ]
@@ -1274,8 +1332,8 @@
       "short": "Data",
       "children": [
        {"id":"behaviour-data","name":"Behaviour Data Collection","short":"Behaviour data"},
-       {"id":"data-platform","name":"Data Platform","short":"Data platform"},
-       {"id":"machine-learning","name":"Statistics"}
+       {"id":"data-platform","name":"Data Platform Management","short":"Data platform"},
+       {"id":"predictive-modelling","name":"Statistics"}
       ]
      },
      {
@@ -1283,9 +1341,10 @@
       "name": "Software and Integration",
       "short": "Software",
       "children": [
+       {"id":"enterprise-architecture","name":"Enterprise Architecture","short":"Architecture"},
        {"id":"software-delivery","name":"Software Delivery","short":"Software delivery"},
        {"id":"system-integration","name":"System Integration","short":"Integration"},
-       {"id":"warehouse-automation","name":"Warehouse Automation","short":"Automation"}
+       {"id":"warehouse-automation","name":"Warehouse Automation Control","short":"Automation"}
       ]
      },
      {
@@ -1296,16 +1355,27 @@
        {"id":"site-reliability","name":"Server Management"},
        {"id":"peak-capacity","name":"Peak Capacity Control","short":"Peak capacity"},
        {"id":"cyber-defence","name":"Cyber Defence","short":"Cyber defence"},
-       {"id":"access-control","name":"Access Control","short":"Access"}
+       {"id":"access-control","name":"Identity and Access Management","short":"Access"}
       ]
      }
     ]
    },
    {
     "id": "support",
-    "name": "People and Support",
+    "name": "Management and Support",
     "short": "Support",
     "children": [
+     {
+      "id": "direction",
+      "name": "Strategy and Control",
+      "short": "Strategy",
+      "children": [
+       {"id":"growth-strategy","name":"Growth Strategy Development","short":"Growth strategy"},
+       {"id":"change-portfolio","name":"Change Portfolio Management","short":"Change portfolio"},
+       {"id":"business-risk","name":"Business Risk Control","short":"Business risk"},
+       {"id":"internal-audit","name":"Internal Audit","short":"Internal audit"}
+      ]
+     },
      {
       "id": "workforce",
       "name": "Workforce",
@@ -1313,15 +1383,16 @@
       "children": [
        {"id":"seasonal-staffing","name":"Seasonal Staffing","short":"Season staff"},
        {"id":"recruitment","name":"Recruitment","short":"Recruitment"},
-       {"id":"skills-training","name":"Skills Training","short":"Training"}
+       {"id":"skills-training","name":"Skills Training","short":"Training"},
+       {"id":"payroll","name":"Payroll","short":"Payroll"}
       ]
      },
      {
       "id": "services",
       "name": "Purchasing and Environment",
-      "short": "Purchasing",
+      "short": "Services",
       "children": [
-       {"id":"service-contracts","name":"Service Contracts","short":"Contracts"},
+       {"id":"indirect-purchasing","name":"Indirect Purchasing","short":"Purchasing"},
        {"id":"workplace-safety","name":"Workplace Safety","short":"Work safety"}
       ]
      }

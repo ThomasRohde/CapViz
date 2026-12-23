@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { browser } from '../tools/browser.mjs'
-import { createAtlas, fromTable, overview, parseTable } from '../dist/capviz.js'
+import { createAtlas, fromTable, overview, parseTable, views } from '../dist/capviz.js'
 import { checks as docs } from './site/docs.mjs'
 import { checks as play } from './site/play.mjs'
 import { checks as templates } from './site/templates.mjs'
@@ -47,6 +47,20 @@ async function look(page, selector, screens = 0) {
     [selector, screens],
   )
   await page.waitForTimeout(150)
+}
+/** How many capabilities feel the failure of the story after some hours, from the links of the model. */
+function after(hours) {
+  const atlas = createAtlas(JSON.parse(readFileSync('models/retail-bank.json', 'utf8')))
+  const time = new Map([['payment-processing', 0]])
+  for (const at of time.keys())
+    for (const { from, to, delay = 1 } of atlas.links) {
+      const h = time.get(at) + delay
+      if (from.id !== at || h >= (time.get(to.id) ?? Infinity)) continue
+      // A shorter way to a capability changes everything after it.
+      time.delete(to.id)
+      time.set(to.id, h)
+    }
+  return [...time.values()].filter((h) => h > 0 && h <= hours).length
 }
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
 
@@ -141,6 +155,15 @@ async function story(base, options, name) {
     const end = await number(id)
     assert.ok(up ? end > start : end < start, `${view} changes with the scroll: ${start} to ${end}`)
   }
+  // The first chapter says that the bank is not real, and the count is exact for the time beside it.
+  assert.match(await page.locator('[data-view=map] p').first().textContent(), /all its values are invented/)
+  for (const screens of [0.5, 0.9, 1.1, 1.2, 1.3, 1.4, 1.45]) {
+    await look(page, '[data-view=shockwave]', screens)
+    const text = await page.locator('#shockTime').textContent()
+    const [, n, unit] = / in (\w+) (hour|day|week)/.exec(text) ?? [null, '0', 'hour']
+    const hours = (n === 'one' ? 1 : Number(n)) * { hour: 1, day: 24, week: 168 }[unit]
+    assert.equal(await number('#shockCount'), after(hours), text)
+  }
   // Between two chapters the shapes are on the canvas.
   if (options.reducedMotion !== 'reduce') {
     await look(page, '[data-view=territory]', -0.5)
@@ -160,26 +183,38 @@ async function tools(base) {
 
   // The wall, and the data that each view needs
   await look(page, '#views')
-  assert.equal(await page.locator('.tile[data-view]').count(), 23)
-  assert.match(await page.locator('#openCount').textContent(), /^All 23 /)
+  const all = views.length
+  assert.equal(await page.locator('.tile[data-view]').count(), all)
+  assert.match(await page.locator('#openCount').textContent(), new RegExp(`^All ${all} `))
   for (const box of await page.locator('#have input:not(:disabled)').all()) await box.uncheck()
   const names = Number((await page.locator('#openCount').textContent()).split(' ')[0])
-  assert.ok(names > 0 && names < 23, names + ' views need only names')
+  assert.ok(names > 0 && names < all, names + ' views need only names')
   assert.equal(await page.locator('.tile[data-view]:not(.shut)').count(), names)
   for (const box of await page.locator('#have input:not(:disabled)').all()) await box.check()
 
   // The viewer shows each view, and the keyboard moves between them.
   await page.locator('.tile[data-view]').first().click()
   const titles = new Set()
-  for (let i = 0; i < 23; i++) {
+  for (let i = 0; i < all; i++) {
     await page.waitForSelector('#viewerSheet svg [data-cap]')
     titles.add(await page.locator('#viewerName').textContent())
     assert.match(await page.locator('#viewerOpen').getAttribute('href'), /^atlas\/\?view=/)
     await page.locator('#viewerNext').click()
   }
-  assert.equal(titles.size, 23)
+  assert.equal(titles.size, all)
   await page.keyboard.press('Escape')
   assert.ok(await page.locator('#viewer').isHidden())
+
+  // The story, the viewer and the app count the same good scores.
+  await page.locator('.tile[data-view=fog]').click()
+  const more = await page.locator('#viewerOpen').getAttribute('href')
+  await page.keyboard.press('Escape')
+  await look(page, '[data-view=fog]')
+  const good = await page.locator('#fogCount').textContent()
+  const app = await tab(base, { viewport: { width: 1440, height: 900 } })
+  await app.goto(base + more)
+  await app.getByText(`Today, ${good} of `).first().waitFor()
+  await app.close()
 
   // Your own names
   await look(page, '#yours')
@@ -199,6 +234,14 @@ async function tools(base) {
     await page.waitForSelector('#codeSheet svg')
     assert.match(await page.locator('#source').textContent(), /from 'capviz'/)
   }
+  // The copy button always answers.
+  await page.evaluate(() => (navigator.clipboard.writeText = () => Promise.reject(Error('refused'))))
+  await page.click('#copy')
+  await page.getByText('Selected. Copy it now').waitFor()
+  assert.equal(
+    await page.evaluate(() => String(getSelection()).trim()),
+    (await page.locator('#source').textContent()).trim(),
+  )
   // The posters
   const [poster] = await Promise.all([
     page.waitForEvent('download'),
@@ -214,9 +257,24 @@ async function clip(base) {
   const table = parseTable(readFileSync('models/airline.tsv', 'utf8'))
   const atlas = createAtlas(fromTable(table, { name: 'Airline' }))
   assert.equal(atlas.leaves.length, 19, 'the text says 19 rows')
-  assert.equal(overview(atlas).filter((v) => v.ready).length, 18, 'the title says eighteen views')
+  assert.equal(overview(atlas).filter((v) => v.ready).length, 17, 'site/index.html says seventeen views')
   const page = await tab(base, { viewport: { width: 1280, height: 860 } })
   await ready(page, base)
+
+  // The keyboard comes to the main buttons before the button that stops the views.
+  const order = await page.evaluate(() =>
+    [...document.querySelectorAll('#tale :is(a[href], button)')].map(
+      (el) => el.id || el.textContent.trim(),
+    ),
+  )
+  assert.deepEqual(order, ['Open the app', 'watch', 'Hear the story', 'hold', 'nowLink'])
+  // The link in the opening shows the full film and starts it.
+  await page.click('#watch')
+  await page.waitForFunction(() => document.querySelector('#movie').currentTime > 0.1)
+  const box = await page.locator('#movie').boundingBox()
+  assert.ok(box.y >= 64 && box.y + box.height <= 860, 'the film is in the window')
+  await page.locator('#movie').evaluate((v) => v.pause())
+
   const film = page.locator('#clip')
   assert.equal(await film.evaluate((v) => v.readyState), 0, 'the clip waits until it is in sight')
   await look(page, '.clip')
@@ -239,6 +297,21 @@ async function clip(base) {
   await calm.click('#clipHold')
   await calm.waitForFunction(() => document.querySelector('#clip').currentTime > 0.1)
   await calm.close()
+
+  // A phone gets the file of 5 MB only after a tap.
+  const size = statSync('site/media/capviz-app.mp4').size / 1e6
+  assert.ok(size > 4 && size < 6, 'site/js/clip.js says 5 MB')
+  const phone = await tab(base, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  const loaded = []
+  phone.on('request', (r) => r.url().endsWith('.mp4') && loaded.push(r.url()))
+  await ready(phone, base)
+  await look(phone, '.clip')
+  await phone.waitForTimeout(400)
+  assert.deepEqual(loaded, [])
+  await phone.tap('#clipPlay')
+  await phone.waitForFunction(() => document.querySelector('#clip').currentTime > 0.1)
+  assert.ok(await phone.locator('#clipPlay').isHidden())
+  await phone.close()
   console.log('The clip of the app plays, moves to a step and stops')
 }
 
@@ -254,6 +327,90 @@ async function music(base) {
   await page.waitForFunction((t) => document.querySelector('#listen').textContent === t, text)
   await page.close()
   console.log('The journey plays and stops')
+}
+
+// What all pages share: the bar, the menu, the paper, the voice and the page for a wrong address.
+async function frame(base) {
+  const page = await tab(base, { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+  const open = () => page.locator('.menu').evaluate((m) => m.open)
+  for (const path of ['', 'views/', 'docs/recipes/']) {
+    await page.goto(base + path)
+    if (!path) await page.waitForSelector('html[data-ready]', { state: 'attached' })
+    const leave = {
+      Escape: () => page.keyboard.press('Escape'),
+      click: () => page.mouse.click(20, 700),
+      Tab: async () => {
+        for (let i = 0; i <= 6 && (await open()); i++) await page.keyboard.press('Tab')
+      },
+    }
+    for (const [name, act] of Object.entries(leave)) {
+      await page.click('.menu summary')
+      assert.ok(await open())
+      await act()
+      assert.ok(!(await open()), `${name} closes the menu of /${path}`)
+      if (name === 'Escape')
+        assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Menu')
+    }
+    await page.setViewportSize({ width: 320, height: 700 })
+    assert.ok(await fits(page), 'the bar fits 320 px')
+    assert.ok((await page.locator('.bar .go').boundingBox()).height <= 44, '"Open the app" is on one line')
+    await page.click('.menu summary')
+    assert.ok((await page.locator('.menu div').boundingBox()).x >= 0, 'the full menu is in the window')
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ media: 'print' })
+    assert.ok(await page.locator('.bar').isHidden())
+    assert.ok(await page.locator('.skip').isHidden())
+    await page.emulateMedia({ media: 'screen' })
+    const icon = await page.locator('link[rel=apple-touch-icon]').evaluate((l) => l.href)
+    assert.equal((await (await page.request.get(icon)).body()).readUInt32BE(16), 180)
+  }
+
+  // A wrong address, at any depth, gets the map of the site.
+  const lost = await b.newPage({ viewport: { width: 390, height: 844 } })
+  for (const [wrong, name] of [
+    ['views/shokwave/', 'Shock wave'],
+    ['nothing/like/this/at/all', null],
+  ]) {
+    assert.equal((await lost.goto(base + wrong)).status(), 404)
+    assert.equal(await lost.locator('meta[name=robots]').getAttribute('content'), 'noindex')
+    if (name) assert.equal(await lost.locator('#near a').textContent(), name)
+    else assert.ok(await lost.locator('#near').isHidden())
+    assert.ok(await fits(lost))
+    const broken = await lost.evaluate(async () => {
+      const local = [...document.links].map((a) => a.href).filter((u) => u.startsWith(location.origin))
+      const files = [...document.querySelectorAll('link[href], script[src], img')]
+      const all = new Set([...local, ...files.map((f) => f.src || f.href)].map((u) => u.split('#')[0]))
+      const states = await Promise.all([...all].map(async (u) => [u, (await fetch(u)).status]))
+      return states.filter(([u, status]) => status !== 200 && u !== location.href)
+    })
+    assert.deepEqual(broken, [])
+    assert.ok((await lost.locator('#site a').count()) > views.length + 20)
+  }
+  await lost.close()
+  await page.close()
+
+  // The voice gives the focus back, and a new recording does not stop because an old one did.
+  const talk = await tab(base, { viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' })
+  await ready(talk, base)
+  await talk.locator('.tile[data-view=iris]').click()
+  await talk.click('#viewerVoice')
+  await talk.locator('.voiceBar button').press('Enter')
+  assert.equal(await talk.evaluate(() => document.activeElement.id), 'viewerVoice')
+  const both = await talk.evaluate(async () => {
+    const { speak, stop } = await import('./js/voice.js')
+    const first = speak('view/map')
+    await new Promise((done) => setTimeout(done))
+    speak('view/fog')
+    const one = await first
+    await new Promise((done) => setTimeout(done, 600))
+    const { hidden } = document.querySelector('.voiceBar')
+    stop()
+    return [one, hidden]
+  })
+  assert.deepEqual(both, [false, false])
+  await talk.close()
+  console.log('The menu closes, paper is clean, a wrong address helps, and the voice gives the focus back')
 }
 
 async function others(base) {
@@ -296,6 +453,7 @@ try {
     tools: () => tools(base),
     clip: () => clip(base),
     music: () => music(base),
+    frame: () => frame(base),
     others: () => others(base),
   }
   // The pages below the home page have their own checks: node tests/pages.mjs docs

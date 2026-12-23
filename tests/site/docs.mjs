@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { gzipSync } from 'node:zlib'
 import { createAtlas, overview } from '../../dist/capviz.js'
 
 const repository = 'https://github.com/ThomasRohde/CapViz/blob/main/'
@@ -7,6 +11,19 @@ const guides = [
   ...['', 'model/', 'library/', 'recipes/', 'custom-views/', 'atlas/', 'questions/'],
   ...['engine/', 'workbench/', 'api/', 'algorithm/', 'evaluation/'],
 ].map((path) => 'docs/' + path)
+
+// The hash of each finished package, as npm writes it in a lock file. A file never changes after the
+// first day: with other bytes, each project that has it in a lock file cannot install.
+const packages = {
+  '1.0.0':
+    'sha512-8jLdVY9htqVbr7Pv6m+G5Scee+HmW5dQataMzZDqPbZXJu3D/vjOVWT36iYhB3oZC6MjIxVgbr9EeZChkCRK6g==',
+}
+
+const text = (path) => readFileSync(path, 'utf8')
+const files = (folder, end) =>
+  readdirSync(folder, { recursive: true })
+    .map((path) => folder + '/' + path.replaceAll('\\', '/'))
+    .filter((path) => path.endsWith(end) && !path.includes('node_modules'))
 
 /** Goes to each live example, and waits until the frame shows its own drawing. */
 async function examples(page) {
@@ -18,7 +35,8 @@ async function examples(page) {
     await bench.and(page.locator('[data-state="ready"]')).waitFor({ state: 'attached' })
     const where = `${page.url()} example ${i + 1}`
     assert.equal(await bench.locator('.fault').textContent(), '', where)
-    assert.ok((await bench.frameLocator('iframe').locator('svg text').count()) > 2, where)
+    const marks = bench.frameLocator('iframe').locator('svg').locator('text, [data-cap]')
+    assert.ok((await marks.count()) > 2, where)
   }
   return all
 }
@@ -191,4 +209,165 @@ async function assistants({ base, tab }) {
   console.log(`llms.txt names each view, and ${models.length} models in the text are correct`)
 }
 
-export const checks = { open, change, links, search, phone, assistants }
+async function install({ base, tab }) {
+  const page = await tab(base)
+  const hash = (bytes) => 'sha512-' + createHash('sha512').update(bytes).digest('base64')
+  const names = Object.keys(packages).map((version) => `capviz-${version}.tgz`)
+  assert.deepEqual(readdirSync('site/packages').sort(), names.sort(), 'each package has its hash here')
+  for (const [version, integrity] of Object.entries(packages)) {
+    const path = `site/packages/capviz-${version}.tgz`
+    assert.equal(hash(readFileSync(path)), integrity, path + ' has other bytes than before')
+    const served = await page.request.get(`${base}packages/capviz-${version}.tgz`)
+    assert.equal(hash(await served.body()), integrity, 'the file on the site')
+    const tar = (...args) => execFileSync('tar', args, { encoding: 'utf8' })
+    const about = JSON.parse(tar('-xzOf', path, 'package/package.json'))
+    assert.equal(about.name + ' ' + about.version, 'capviz ' + version)
+    assert.ok(tar('-tzf', path).split(/\r?\n/).includes('package/dist/capviz.js'), 'the package is built')
+  }
+
+  // Each install command has the newest of these versions.
+  const newest = Object.keys(packages).at(-1)
+  const places = [
+    ...['README.md', 'site/index.html', 'site/content/llms.md', 'tools/site/views.mjs'],
+    ...files('docs', '.md'),
+    ...files('examples', 'package.json'),
+  ]
+  const old = []
+  let commands = 0
+  for (const path of places)
+    for (const [address, git, file] of text(path).matchAll(
+      /ThomasRohde\/CapViz#v([\d.]+\d)|packages\/capviz-([\d.]+\d)\.tgz/g,
+    )) {
+      commands++
+      if ((git ?? file) !== newest) old.push(path + ' ' + address)
+    }
+  assert.deepEqual(old, [])
+  assert.ok(commands > 10)
+  await page.close()
+  console.log(`The package of ${newest} is complete, and ${commands} addresses have this version`)
+}
+
+/** Numbers and codes that are in the guides by hand, and that the code decides. */
+async function facts() {
+  const codes = new Set(
+    files('src', '.ts')
+      .filter((path) => /^src\/(model|scene|views|dom)\//.test(path))
+      .flatMap((path) => [...text(path).matchAll(/(?:ModelError\(\s*|code: )'([a-z-]+)'/g)])
+      .map((found) => found[1]),
+  )
+  assert.ok(codes.size > 10)
+  const model = text('docs/model.md')
+  assert.deepEqual(
+    [...codes].filter((code) => !model.includes('`' + code + '`')),
+    [],
+    'each error code is in docs/model.md',
+  )
+
+  // The size of the separate files, as a browser gets them.
+  const sizes = new Map()
+  const add = (path) => {
+    if (sizes.has(path)) return
+    const code = readFileSync(path)
+    sizes.set(path, gzipSync(code).length)
+    for (const [, next] of String(code).matchAll(/(?:from|import)\s*['"](\.[^'"]+)['"]/g))
+      add(resolve(dirname(path), next))
+  }
+  add(resolve('dist/capviz.js'))
+  const total = [...sizes.values()].reduce((sum, size) => sum + size) / 1000
+  const said = text('docs/library.md').match(/about (\d+) files, together about (\d+) KB/)
+  const near = (a, b) => Math.abs(a / b - 1) < 0.1
+  assert.ok(
+    near(said[1], sizes.size) && near(said[2], total),
+    `docs/library.md says ${said[0]}. Now there are ${sizes.size} files with ${Math.round(total)} KB. Measure the bundle again too.`,
+  )
+  console.log(`The guides have ${codes.size} error codes, and the size of the library is correct`)
+}
+
+/** Things that go wrong: a loop without an end, a refused copy, a search file that does not come. */
+async function faults({ base, tab, ready }) {
+  const page = await tab(base, { viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' })
+  await ready(page, base + 'docs/')
+  const loop = '\nwhile (true) {}\n'
+  // The first example is a page, and the second one is only a script.
+  for (const n of [1, 0]) {
+    const bench = page.locator('.bench').nth(n)
+    await bench.scrollIntoViewIfNeeded()
+    await bench.and(page.locator('[data-state="ready"]')).waitFor({ state: 'attached' })
+    const code = bench.locator('textarea')
+    const good = await code.inputValue()
+    await code.fill(n ? good + loop : good.replace('</script>', loop + '</script>'))
+    await bench.getByText('A loop in this code does not stop').waitFor()
+    await code.fill(good)
+    await bench.and(page.locator(':not(:has(.fault:not(:empty)))')).waitFor()
+  }
+
+  // A browser can refuse the clipboard. Then the text is selected, and the button says so.
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error('refused'))
+  })
+  const bench = page.locator('.bench').first()
+  await bench.getByRole('button', { name: 'Copy' }).click()
+  await bench.getByText('Selected. Copy it with your keyboard').waitFor()
+  const [selected, all] = await bench
+    .locator('textarea')
+    .evaluate((el) => [el.value.slice(el.selectionStart, el.selectionEnd), el.value])
+  assert.equal(selected, all)
+
+  // The file for the search does not come the first time.
+  let stop = true
+  await page.route('**/docs/search.json', (route) =>
+    stop ? route.fulfill({ body: 'no' }) : route.continue(),
+  )
+  const input = page.locator('.seek input')
+  const hits = page.locator('.hits')
+  await input.fill('duplicate id')
+  await hits.getByText('The search did not load').waitFor()
+  stop = false
+  await page.keyboard.press('Enter')
+  await hits.locator('a').first().waitFor()
+  assert.match(await hits.locator('a').first().getAttribute('href'), /docs\/model\/#error-messages/)
+
+  // A message with the reader's own names has no exact answer. The nearest part comes.
+  await input.fill('Two capabilities have the id "my-own-payments".')
+  await hits.getByText('No part has all these words').waitFor()
+  assert.match(await hits.locator('a').first().getAttribute('href'), /docs\/model\//)
+
+  // The results go away with the Tab key, and with an empty box.
+  await hits.locator('a').last().focus()
+  await page.keyboard.press('Tab')
+  assert.equal(await hits.isVisible(), false)
+  await input.fill('cost')
+  await hits.locator('a').first().waitFor()
+  await input.fill('')
+  await page.waitForTimeout(100)
+  assert.equal(await hits.isVisible(), false)
+  await page.close()
+  console.log('A loop without an end, a refused copy and a lost search file give a message')
+}
+
+/** The place for the drawing and the buttons is there before the script runs, so nothing jumps. */
+async function still({ base, tab, ready }) {
+  const page = await tab(base, { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+  await page.addInitScript(() => {
+    window.jumps = 0
+    new PerformanceObserver((list) => {
+      for (const jump of list.getEntries()) window.jumps += jump.value
+    }).observe({ type: 'layout-shift', buffered: true })
+    window.heights = () => [...document.querySelectorAll('.result')].map((el) => el.offsetHeight)
+    addEventListener('DOMContentLoaded', () => (window.before = window.heights()))
+  })
+  for (const path of ['docs/', 'docs/library/', 'docs/recipes/']) {
+    await ready(page, base + path)
+    await page.waitForTimeout(1000)
+    const jumps = await page.evaluate(() => window.jumps)
+    assert.ok(jumps < 0.02, `${path} jumps by ${jumps}`)
+    await examples(page)
+    const [before, after] = await page.evaluate(() => [window.before, window.heights()])
+    for (const [i, height] of after.entries())
+      assert.ok(Math.abs(height - before[i]) < 60, `${path} example ${i + 1}: ${before[i]} and ${height}`)
+  }
+  await page.close()
+  console.log('The guides do not jump, and a still picture has the height of the live one')
+}
+
+export const checks = { install, facts, open, change, faults, still, links, search, phone, assistants }

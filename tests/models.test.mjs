@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
-import { createAtlas, overview } from '../dist/capviz.js'
+import { createAtlas, overview, views } from '../dist/capviz.js'
 import { check, schema } from './schema.mjs'
 
 const folder = new URL('../models/', import.meta.url)
@@ -20,6 +20,9 @@ test('the folder has the sample models', () => {
     'insurer',
     'online-retailer',
     'manufacturer',
+    'telecom-operator',
+    'electricity-grid',
+    'university',
   ])
     assert.ok(files.includes(id + '.json'), id)
 })
@@ -68,6 +71,13 @@ for (const [id, model] of models) {
       }
   })
 
+  test(id + ': the numbers in the text agree with the tree', () => {
+    const { domains, groups, leaves } = createAtlas(model)
+    const real = { domains, groups: groups.filter((g) => !g.implicit), capabilities: leaves }
+    for (const [, n, kind] of (model.description ?? '').matchAll(/(\d+) (domains|groups|capabilities)/g))
+      assert.equal(Number(n), real[kind].length, kind)
+  })
+
   test(id + ': each value is inside its scale', () => {
     for (const [key, { domain }] of Object.entries(model.measures ?? {}))
       for (const n of nodes) {
@@ -86,13 +96,33 @@ for (const [id, model] of models) {
   })
 }
 
-// These models have all kinds of data, so each view must open.
-for (const [id, model] of models.filter(([, m]) => m.baseline))
+// These models have all kinds of data, so each view must open and no capability is an empty box.
+for (const [id, model] of models.filter(([, m]) => m.baseline)) {
+  test(id + ': each capability has values, an owner and a system, and almost all have a link', () => {
+    const atlas = createAtlas(model)
+    const measures = [...atlas.measures.values()].filter((m) =>
+      ['maturity', 'target', 'importance', 'cost', 'assessed'].includes(m.role),
+    )
+    const sets = [...atlas.sets.values()].filter((s) => ['units', 'systems'].includes(s.role))
+    const linked = new Set(atlas.links.flatMap((l) => [l.from, l.to]))
+    for (const leaf of atlas.leaves) {
+      for (const m of measures) assert.notEqual(atlas.value(m, leaf), undefined, leaf.name + ' ' + m.label)
+      for (const s of sets)
+        assert.ok(
+          s.items.some((i) => i.nodes.includes(leaf)),
+          leaf.name + ' ' + s.role,
+        )
+    }
+    const alone = atlas.leaves.filter((l) => !linked.has(l))
+    assert.ok(alone.length <= 3, 'no link: ' + alone.map((l) => l.name))
+  })
+
   test(id + ': all views open', () => {
     const list = overview(createAtlas(model))
-    assert.equal(list.length, 22)
+    assert.equal(list.length, views.length)
     assert.deepEqual(
       list.filter((v) => !v.ready).map((v) => v.view),
       [],
     )
   })
+}
