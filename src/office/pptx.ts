@@ -83,7 +83,7 @@ const I = (v: number) => Math.round(v * inch)
 /** The places on a slide with a view, in inches. */
 const spots = {
   label: { x: 0.5, y: 0.36, width: 8.6, height: 0.28 },
-  title: { x: 0.5, y: 0.62, width: 12.33, height: 0.62 },
+  title: { x: 0.5, y: 0.69, width: 12.33, height: 0.62 },
   picture: { x: 0.5, y: 1.36, width: 9.3, height: 5.5 },
   findings: { x: 10.05, y: 1.36, width: 2.78, height: 5.5 },
   source: { x: 0.5, y: 6.96, width: 10.5, height: 0.28 },
