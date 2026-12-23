@@ -5,6 +5,7 @@ import { circle, g, h, line, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { alive } from './alive.js'
 import type { Disc, Frame } from './clockwork-gears.js'
+import type { Context } from './view.js'
 
 /** The metals of the watch. Gold and blue are the same in all themes, and only the plate changes. */
 export const metal = (night: boolean) =>
@@ -128,20 +129,26 @@ export const screw = (x: number, y: number, r: number, turn: number, colour: Met
   ]
 }
 
-/** The wheel and the spring that give a watch its beat. They have no data. */
-export function balance(d: Disc, colour: Metal): Mark[] {
+/**
+ * The wheel and the spring that give a watch its beat. The number of capabilities that wait stands in
+ * the middle, and the wheel stands still until that number is 0.
+ */
+export function balance(c: Context, d: Disc, colour: Metal, waiting: number): Mark[] {
   const { x, y } = d
   const r = d.r * 0.92
-  const spring = range(260).map((i): Point => {
-    const t = i / 259
-    const a = t * 7 * 2 * Math.PI
-    const s = r * (0.13 + 0.5 * t)
+  const hub = r * 0.44
+  const spring = range(240).map((i): Point => {
+    const t = i / 239
+    const a = t * 4.5 * 2 * Math.PI
+    const s = hub + r * (0.03 + 0.28 * t)
     return [x + s * Math.cos(a), y + s * Math.sin(a)]
   })
-  const beat = alive('sway', { time: 1.4, by: 42 })
+  const beat = alive('sway', { time: 1.4, by: 42, origin: '50% 50%' })
+  const word = hub > 23
+  const size = Math.min(hub * (word ? 0.95 : 1.15), (1.6 * hub) / c.text.width(String(waiting), 1, 700))
   return [
     g(
-      { ...beat, style: beat.style + ';transform-origin:50% 50%' },
+      waiting ? {} : beat,
       circle(x, y, r * 1.06, { fill: 'none' }),
       range(3).map((i) => {
         const a = (i * 2 * Math.PI) / 3 - Math.PI / 2
@@ -164,9 +171,20 @@ export function balance(d: Disc, colour: Metal): Mark[] {
         'stroke-width': Math.max(1, r * 0.02),
       }),
     ),
-    circle(x, y, r * 0.14, { fill: gold.dark }),
-    circle(x, y, r * 0.09, { fill: colour.light }),
-  ]
+    circle(x, y, hub + Math.max(1.5, r * 0.03), { fill: waiting ? gold.face : steel.dark }),
+    circle(x, y, hub, { fill: colour.light }),
+    c.label(x, y + size * (word ? 0.2 : 0.36), String(waiting), size, {
+      'text-anchor': 'middle',
+      'font-weight': 700,
+      fill: '#102B35',
+    }),
+    word &&
+      c.label(x, y + size * 0.2 + hub * 0.44, waiting === 1 ? 'waits' : 'wait', Math.max(9.5, hub * 0.4), {
+        'text-anchor': 'middle',
+        'font-weight': 600,
+        fill: '#102B35',
+      }),
+  ].filter((m) => m !== false)
 }
 
 export const shape = (f: Frame, by = 0) =>
