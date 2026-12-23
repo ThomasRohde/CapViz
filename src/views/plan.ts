@@ -46,8 +46,9 @@ export function floorPlan(c: Context, width: number, height: number, o: PlanOpti
     }
     const roots = c.atlas.domains.map(copy)
     let best: { l: Layout; scale: number; score: number } | undefined
-    const small = c.atlas.leaves.length > 220 ? widths.slice(1, 2) : widths
-    for (const [leafWidth, fw, fh] of small.flatMap((w) => shapes.map((s) => [w, ...s]))) {
+    // A large model takes longer, so it tries the middle width only.
+    const tried = c.atlas.leaves.length > 220 ? [widths[Math.floor(widths.length / 2)]] : widths
+    for (const [leafWidth, fw, fh] of tried.flatMap((w) => shapes.map((s) => [w, ...s]))) {
       const l = layout(
         { id: 'plan', name: 'plan', roots },
         {

@@ -109,3 +109,30 @@ export const atlases = () => ({
   airline: createAtlas(airline()),
   tiny: createAtlas(tiny),
 })
+
+/** The bank `times` over, with all its links, sets and earlier version: a model of a large company. */
+export function large(times) {
+  const bank = json('retail-bank')
+  const ids = new Set()
+  const note = (node) => {
+    ids.add(node.id)
+    node.children?.forEach(note)
+  }
+  bank.roots.forEach(note)
+  bank.baseline.roots.forEach(note)
+  const copy = (value, n) => {
+    if (typeof value === 'string') return ids.has(value) ? value + '-' + n : value
+    if (Array.isArray(value)) return value.map((v) => copy(v, n))
+    if (!value || typeof value !== 'object') return value
+    return Object.fromEntries(
+      Object.entries(value).map(([key, v]) => [ids.has(key) ? key + '-' + n : key, copy(v, n)]),
+    )
+  }
+  const copies = Array.from({ length: times }, (_, n) => copy(bank, n))
+  return {
+    ...copies[0],
+    roots: copies.flatMap((m) => m.roots),
+    links: copies.flatMap((m) => m.links),
+    baseline: { ...copies[0].baseline, roots: copies.flatMap((m) => m.baseline.roots) },
+  }
+}

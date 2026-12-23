@@ -11,7 +11,7 @@ import {
   viewOf,
   views,
 } from '../dist/capviz.js'
-import { atlases, json } from './samples.mjs'
+import { atlases, json, large } from './samples.mjs'
 
 const all = atlases()
 const ready = (atlas) =>
@@ -38,6 +38,16 @@ test('the data decides which views are ready', () => {
     if (!s.ready) assert.ok(s.missing.length && s.missing.every((m) => m.hint.length > 10), s.view)
   assert.throws(() => draw(all['small-city'], 'territory'), MissingDataError)
   assert.throws(() => viewOf('pie'), /pie/)
+})
+
+test('each view draws the model of a large company', () => {
+  const atlas = createAtlas(large(4))
+  assert.equal(atlas.leaves.length, 348)
+  assert.equal(ready(atlas).length, 22)
+  for (const view of ready(atlas)) {
+    const svg = toSvg(draw(atlas, view))
+    assert.doesNotMatch(svg, /NaN|undefined|Infinity|\[object/, view)
+  }
 })
 
 test('each view draws each model that it can show, at each size, in each theme', () => {

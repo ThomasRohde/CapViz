@@ -546,14 +546,17 @@ try {
       'Gallery overflow at ' + width,
     )
   }
-  await page.evaluate(() =>
-    Promise.all(
-      Array.from(document.images, async (img) => {
-        img.loading = 'eager'
-        await img.decode()
-      }),
-    ),
-  )
+  // One picture at a time, so that a failure names the picture.
+  const broken = await page.evaluate(async () => {
+    const broken = []
+    for (const { src } of document.images) {
+      const img = new Image()
+      img.src = src
+      await img.decode().catch((e) => broken.push(src + ' ' + e.message))
+    }
+    return broken
+  })
+  assert.deepEqual(broken, [])
   const missing = await page.evaluate(async () => {
     const results = await Promise.all(
       Array.from(document.links, async (a) => [a.href, (await fetch(a.href, { method: 'HEAD' })).status]),
