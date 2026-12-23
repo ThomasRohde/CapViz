@@ -1,6 +1,7 @@
 import type { Node } from '../model/types.js'
 import { n } from '../scene/node.js'
-import { clamp, overlap, polar, random, range, sum } from '../scene/geometry.js'
+import { outlines } from '../scene/contour.js'
+import { clamp, draw, overlap, polar, random, range, sum } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import type { TextTools } from '../scene/text.js'
 
@@ -20,8 +21,8 @@ export interface Fruit {
   name?: { box: Box; lines: string[]; size: number }
 }
 
-/** A capability that is at its target. */
-export interface Blossom {
+/** A capability that is at its target. It needs no effort, so it is a flower in the grass. */
+export interface Flower {
   node: Node
   x: number
   y: number
@@ -32,32 +33,24 @@ export interface Blossom {
 export interface Tree {
   domain: Node
   fruits: Fruit[]
-  blossoms: Blossom[]
+  flowers: Flower[]
   /** The middle of the trunk on the ground. */
   x: number
   ground: number
-  /** The space for the tree and its names, and the width of the leaves. */
+  /** The space for the tree and its names. */
   width: number
-  crown: number
-  /** The top and the lower edge of the leaves. */
+  /** The highest and the lowest place where a fruit can be. */
   top: number
   base: number
+  /** The usual height of the ladder. A line is there, so no name should be on it. */
+  line: number
   seed: string
 }
 
-/** Half of the width of the crown at a height. Round at the top, narrow at the lower edge, with some bulges. */
-export function spread(t: Tree, y: number) {
-  const tall = Math.max(1, t.base - t.top)
-  const u = clamp((y - t.top) / tall, 0, 1)
-  const wide = t.crown * 0.5
-  // A tall crown gets its full width early, so that it does not look like a cone. A short one is round.
-  const round = clamp((0.72 * wide) / tall, 0.26, 0.55)
-  const line =
-    u < round
-      ? Math.sqrt(1 - (1 - u / round) ** 2 * 0.94)
-      : 1 - (0.1 + round * 0.72) * ((u - round) / (1 - round)) ** 2.1
-  const bulge = Math.cos((u * tall * 5.2) / wide + random(t.seed)() * 6) * 0.055
-  return wide * (line * 0.945 + bulge)
+/** Half of the width in which the fruit hangs at a height: wide in the lower half, narrow at the top. */
+const spread = (t: Tree, y: number) => {
+  const u = clamp((y - t.top) / Math.max(1, t.base - t.top), 0, 1)
+  return (t.width * 0.5 - tuft(t) * 0.8) * (0.62 + 0.38 * Math.sin(Math.PI * (0.05 + 0.75 * u)))
 }
 
 /** The middle of the trunk at a height. It bends a little. */
@@ -71,8 +64,6 @@ export const stemAt = (t: Tree, y: number) => {
 interface Way {
   x: number
   fruit: Box
-  /** The branch above a fruit that hangs below the leaves. */
-  stem?: Box
   name?: { box: Box; lines: string[]; size: number }
   /** How far this way is from a good one, without the other fruit. */
   cost: number
@@ -82,13 +73,12 @@ interface Way {
  * Find a place for each fruit and its name. Each fruit takes the best way for the places of the others, some
  * times after each other, and the best of some starts stays.
  */
-export function hang(t: Tree, text: TextTools, size: number, naming: boolean): Box[] {
+export function hang(t: Tree, text: TextTools, size: number, naming: boolean) {
   const all = t.fruits.map((f) => ways(t, f, text, size, naming))
   const near = t.fruits.map((f, i) =>
     range(t.fruits.length).filter((j) => {
       const o = t.fruits[j]
-      // A branch goes from the leaves to its fruit, so it can cross everything above that fruit.
-      return j !== i && (Math.abs(o.y - f.y) < 2.4 * size + 2 * (o.r + f.r) || Math.max(o.y, f.y) > t.base)
+      return j !== i && Math.abs(o.y - f.y) < 3.4 * size + 2 * (o.r + f.r)
     }),
   )
   const next = random(t.seed + 'hang')
@@ -126,15 +116,11 @@ export function hang(t: Tree, text: TextTools, size: number, naming: boolean): B
     const hits = at.some((k, i) => near[i].some((j) => hit(all[i][k].fruit, all[j][at[j]].fruit)))
     best = { cost, at, hits }
   }
-  const used: Box[] = []
   t.fruits.forEach((f, i) => {
     const w = all[i][best!.at[i]]
     f.x = w.x
     f.name = w.name
-    used.push(w.fruit)
-    if (w.name) used.push(w.name.box)
   })
-  return used
 }
 
 /** Two fruit cover each other. They are round, so their corners do not count. */
@@ -146,36 +132,26 @@ const clash = (a: Way, b: Way) =>
   (hit(a.fruit, b.fruit) ? 900 : 0) +
   (a.name && overlap(a.name.box, b.fruit, 1) ? 500 : 0) +
   (b.name && overlap(b.name.box, a.fruit, 1) ? 500 : 0) +
-  (a.name && b.name && overlap(a.name.box, b.name.box, 2) ? 500 : 0) +
-  (a.stem && ((b.name && overlap(a.stem, b.name.box)) || overlap(a.stem, b.fruit)) ? 16 : 0) +
-  (b.stem && ((a.name && overlap(b.stem, a.name.box)) || overlap(b.stem, a.fruit)) ? 16 : 0)
+  (a.name && b.name && overlap(a.name.box, b.name.box, 2) ? 500 : 0)
 
 function ways(t: Tree, f: Fruit, text: TextTools, size: number, naming: boolean): Way[] {
   const s = f.main ? size + 1.5 : size
   const weight = f.main ? 700 : 500
-  const leafy = f.y < t.base - 4
-  const half = Math.max(8, (leafy ? spread(t, f.y) : t.width * 0.48) - f.r - 3)
-  // A fruit below the leaves hangs from them. It goes farther out only when there is no other room.
-  const under = leafy ? half : t.crown * 0.62 - f.r - 3
-  // A name in the leaves stays in the leaves, because it is white.
-  const edge = leafy ? Math.min(t.width / 2 - 1, spread(t, f.y + 12) + 5) : t.width / 2 - 1
+  const half = Math.max(6, spread(t, f.y) - f.r - 3)
+  // The leaves go past the names, so the names stay away from the next tree.
+  const edge = Math.min(t.width / 2 - tuft(t) * 0.4, spread(t, f.y) + 24)
   const left = t.x - edge,
     right = t.x + edge
-  const names = naming ? shapes(text, f.node.short, s, weight, 2 * edge) : []
-  const without = f.main ? 380 : 40 + f.r * 5
+  const names = naming ? shapes(text, f.node.short, s, weight, right - left) : []
+  const without = f.main ? 470 : 44 + f.r * 5
+  // The fruit of a full tree hangs on both sides of the trunk. A single fruit hangs in the middle.
+  const wish = clamp((t.fruits.length - 1) * 0.09, 0, 0.5)
   const out: Way[] = []
   for (let k = -9; k <= 9; k++) {
     const x = t.x + (k / 9) * half
     const fruit = { x: x - f.r - 1, y: f.y - f.r - 3, width: 2 * f.r + 2, height: 2 * f.r + 4 }
-    const stem = leafy
-      ? undefined
-      : { x: x - 2, y: t.base, width: 4, height: Math.max(0, f.y - f.r - t.base) }
-    const base =
-      Math.abs(Math.abs(k / 9) - 0.55) * 9 +
-      (Math.abs(x - stemAt(t, f.y)) < f.r + 9 ? 26 : 0) +
-      Math.max(0, Math.abs(x - t.x) - under) * 6 +
-      (k > 0 ? 0.5 : 0)
-    out.push({ x, fruit, stem, cost: base + (naming ? without : 0) })
+    const base = Math.abs(Math.abs(k / 9) - wish) * 9 + (k > 0 ? 0.5 : 0)
+    out.push({ x, fruit, cost: base + (naming ? without : 0) })
     names.forEach((lines, i) => {
       const width = Math.max(...lines.map((l) => text.width(l, s, weight))),
         height = lines.length * s * 1.02
@@ -188,64 +164,69 @@ function ways(t: Tree, f: Fruit, text: TextTools, size: number, naming: boolean)
         if (bx < left - 0.5 || bx + width > right + 0.5 || by + height > t.ground - 2) continue
         const off = Math.abs(bx + width / 2 - x)
         if (off > width / 2 + f.r + 5) continue
-        const post = !leafy && Math.abs(bx + width / 2 - t.x) < width / 2 + 7
-        const box = { x: bx, y: by, width, height }
-        const cost = base + i * 4 + extra + (extra ? 0 : off * 0.25) + (post ? (f.main ? 40 : 22) : 0)
-        out.push({ x, fruit, stem, name: { box, lines, size: s }, cost })
+        const over = by < t.line + 1 && by + height > t.line - 1
+        const cost = base + i * 4 + extra + (extra ? 0 : off * 0.25) + (over ? 24 : 0)
+        out.push({ x, fruit, name: { box: { x: bx, y: by, width, height }, lines, size: s }, cost })
       }
     })
   }
   return out.sort((a, b) => a.cost - b.cost)
 }
 
-/** The lower edge of the leaves near a wish, where it does not go through a fruit or its name. */
-export function edgeOf(fruits: readonly Fruit[], wish: number, slack: number, size: number) {
-  let best = { y: wish, cost: Infinity }
-  for (let k = -14; k <= 14; k++) {
-    const y = wish + (k / 14) * slack
-    const cut = fruits.filter((f) => y > f.y - f.r - 12 && y < f.y + f.r + size * 1.6)
-    const cost = sum(cut.map((f) => (f.main ? 4 : 1))) + Math.abs(k) * 0.07
-    if (cost < best.cost) best = { y, cost }
-  }
-  return best.y
-}
-
-/** Put the capabilities without a gap between the leaves, where there is room. Their height says nothing. */
-export function bloom(
+/** Put the flowers in the grass round the trunk, in some rows, with their names where they have room. */
+export function meadow(
   t: Tree,
   nodes: readonly Node[],
-  taken: Box[],
   text: TextTools,
   size: number,
   r: number,
   naming: boolean,
-) {
-  const next = random(t.seed + 'bloom')
-  return nodes.map((node): Blossom => {
-    let best: Blossom | undefined
-    for (let k = 0; k < 240 && !(naming ? best?.name : best); k++) {
-      const y = t.top + r * 2 + next() * Math.max(1, t.base - t.top - r * 3 - size)
-      const half = spread(t, y) - r * 1.6
-      const x = t.x + (next() * 2 - 1) * Math.max(0, half)
-      const box = { x: x - r - 1, y: y - r - 1, width: 2 * r + 2, height: 2 * r + 2 }
-      if (taken.some((b) => overlap(b, box, 1))) continue
-      best ??= { node, x, y, r }
-      const width = text.width(node.short, size, 500)
-      const label = { x: x - width / 2, y: y + r + 1, width, height: size }
-      const edge = Math.min(t.width / 2, spread(t, y + 10) + 4)
-      if (
-        !naming ||
-        k > 200 ||
-        label.x < t.x - edge ||
-        label.x + width > t.x + edge ||
-        label.y + size > t.base
-      )
-        continue
-      if (taken.some((b) => overlap(b, label, 2))) continue
-      best = { node, x, y, r, name: { box: label, lines: [node.short], size } }
+  /** What stands in the grass already. The new flowers go into this list. */
+  taken: Box[],
+): Flower[] {
+  const next = random(t.seed + 'meadow')
+  const left = t.x - t.width / 2,
+    right = t.x + t.width / 2
+  const row = Math.max(size * 1.15, 2 * r + 2)
+  const rows = naming ? 3 : 2
+  return nodes.map((node): Flower => {
+    const long = naming ? text.width(node.short, size, 500) : 0
+    let best: Flower | undefined,
+      least = Infinity
+    // On the left of the trunk, the name can be on the left of the flower.
+    for (const named of long ? [true, false] : [false]) {
+      const width = 2 * r + (named ? 4 + long : 1)
+      for (let k = 0; k < 3 * rows; k++) {
+        const y = t.ground - r - 5 - (k % rows) * row - (k >= rows ? row * 0.4 : 0)
+        for (let x = left - long * 0.6; x < right + t.width * 0.2; x += 4) {
+          const box = {
+            x,
+            y: y - Math.max(r, named ? size / 2 : 0),
+            width,
+            height: Math.max(2 * r, named ? size : 0),
+          }
+          if (taken.some((b) => overlap(b, box, 3))) continue
+          const back = named && x + width < t.x && next() < 0.5
+          const at = back ? x + width - r : x + r
+          const stem = { x: at - 1, y, width: 2, height: t.ground - y }
+          if (taken.some((b) => overlap(b, stem, 1))) continue
+          const cost = (k % rows) * 7 + next() * 26 + Math.abs(x + width / 2 - t.x) * 0.24
+          if (cost >= least) continue
+          least = cost
+          const label = { x: back ? x : x + 2 * r + 4, y: y - size / 2, width: long, height: size }
+          best = { node, x: at, y, r, name: named ? { box: label, lines: [node.short], size } : undefined }
+        }
+      }
+      if (best) break
     }
-    const done = best ?? { node, x: t.x, y: t.top + r, r }
-    taken.push({ x: done.x - r, y: done.y - r, width: 2 * r, height: 2 * r })
+    // Without room, a small flower stands where it covers the least.
+    const spots = range(30).map(
+      (): Flower => ({ node, x: left + next() * (right - left), y: t.ground - r - 2, r }),
+    )
+    const hits = (f: Flower) =>
+      taken.filter((b) => overlap(b, { x: f.x - r, y: f.y - r, width: 2 * r, height: 2 * r })).length
+    const done = best ?? spots.reduce((a, b) => (hits(b) < hits(a) ? b : a))
+    taken.push({ x: done.x - r, y: done.y - r, width: 2 * r, height: t.ground - done.y + r })
     if (done.name) taken.push(done.name.box)
     return done
   })
@@ -279,47 +260,137 @@ const dot = ([x, y]: Point, r: number) =>
   n(-2 * r) +
   ' 0Z'
 
-/** The leaves of a tree as three layers of round shapes: dark, middle and light. */
-export function leaves(t: Tree): string[] {
-  const next = random(t.seed + 'leaves')
-  const tall = t.base - t.top
-  const unit = clamp(Math.min(t.crown * 0.15, tall * 0.2), Math.min(6, tall * 0.3), 28)
-  const rows = Math.max(2, Math.round(tall / (unit * 0.95)))
-  const layers: [number, number, number][] = [
-    // Size, distance from the edge, move to the light.
-    [1.12, 0.86, 0],
-    [0.95, 1.35, 0.3],
-    [0.8, 1.75, 0.62],
-  ]
-  return layers.map(([big, inset, light], k) => {
-    const out: string[] = []
-    for (let i = 0; i <= rows; i++) {
-      const y = t.top + unit * inset + ((tall - unit * inset * 1.7) * i) / rows
-      const half = Math.max(0, spread(t, y) - unit * inset)
-      const across = Math.max(1, Math.round((2 * half) / (unit * 1.05)))
-      for (let j = 0; j <= across; j++) {
-        const x = stemAt(t, y) - half + (2 * half * j) / across
-        const r = unit * big * (0.84 + next() * 0.4)
-        const [dx, dy] = [next() - 0.5, next() - 0.5]
-        // The light comes from the left. The lightest leaves are at the top left.
-        if (k === 2 && j / across + (i / rows) * 0.85 > 0.72 + dx * 0.2) continue
-        if (k === 1 && j / across + (i / rows) * 0.6 > 1.28 + dx * 0.2) continue
-        out.push(dot([x - unit * light + dx * 5, y - unit * light * 0.8 + dy * unit * 0.5], r))
-      }
-    }
-    return out.join('')
-  })
+/** The size of a round tuft of leaves. */
+const tuft = (t: Tree) => clamp(t.width * 0.085, 4, t.fruits.length < 7 ? 19 : 15)
+
+/** How far the leaves grow from a fruit or a name. */
+const reachOf = (t: Tree) => clamp(t.width * 0.24, 10, t.fruits.length < 7 ? 60 : 42)
+
+/** The boxes that the leaves of a tree cover, for the things that stand near it. */
+export function shadow(t: Tree): Box[] {
+  const pad = reachOf(t) * 0.45 + tuft(t) * 1.1
+  return t.fruits
+    .flatMap((f) => [
+      { x: f.x - f.r, y: f.y - f.r, width: 2 * f.r, height: 2 * f.r },
+      ...(f.name ? [f.name.box] : []),
+    ])
+    .map((b) => ({
+      x: b.x - pad,
+      y: b.y - pad,
+      width: b.width + 2 * pad,
+      height: b.height + 2 * pad,
+    }))
 }
 
-/** Small single leaves over the crown and along its edge. */
-export function twigs(t: Tree): string {
+/**
+ * The leaves of a tree in three tones: dark, middle and light. They grow round the fruit and the names, so the
+ * tree gets its shape from its capabilities, and the sky is between the branches where nothing hangs. Each
+ * fruit and each name is strong in a field, and the leaves are where the field is strong.
+ */
+export function leaves(t: Tree) {
+  const next = random(t.seed + 'leaves')
+  const r = tuft(t)
+  const far = reachOf(t)
+  const boxes: [Box, number][] = t.fruits.flatMap((f): [Box, number][] => [
+    [{ x: f.x - f.r, y: f.y - f.r - 3, width: 2 * f.r, height: 2 * f.r + 3 }, 1],
+    ...(f.name ? [[f.name.box, 1] as [Box, number]] : []),
+  ])
+  // A tree without fruit still has a small crown.
+  if (!boxes.length)
+    boxes.push([
+      { x: t.x - t.width * 0.2, y: t.base - t.width * 0.3, width: t.width * 0.4, height: t.width * 0.24 },
+      1,
+    ])
+  const high = Math.min(...boxes.map(([b]) => b.y)),
+    low = Math.max(...boxes.map(([b]) => b.y + b.height))
+  // Some leaves are near the trunk. In a tree with much fruit they only join its parts. In a tree with little
+  // fruit they cover the end of the trunk too.
+  for (const f of t.fruits.length < 7 ? t.fruits : [])
+    boxes.push([
+      {
+        x: Math.min(f.x, stemAt(t, f.y)),
+        y: f.y - f.r,
+        width: Math.abs(f.x - stemAt(t, f.y)),
+        height: 2 * f.r,
+      },
+      1,
+    ])
+  boxes.push([{ x: t.x - 1, y: high, width: 2, height: low - high }, 0.24])
+  const step = clamp(r / 3, 2, 5)
+  const pad = far + r
+  const x0 = t.x - t.width / 2 - pad,
+    y0 = high - pad
+  const nx = Math.ceil((t.width + 2 * pad) / step) + 1,
+    ny = Math.ceil((low - high + 2 * pad) / step) + 1
+  const field = new Float32Array(nx * ny)
+  for (const [b, weight] of boxes) {
+    const [i0, i1] = [(b.x - far - x0) / step, (b.x + b.width + far - x0) / step]
+    const [j0, j1] = [(b.y - far - y0) / step, (b.y + b.height + far - y0) / step]
+    for (let j = Math.max(0, Math.ceil(j0)); j <= Math.min(ny - 1, j1); j++)
+      for (let i = Math.max(0, Math.ceil(i0)); i <= Math.min(nx - 1, i1); i++) {
+        const x = x0 + i * step,
+          y = y0 + j * step
+        const d = Math.hypot(
+          Math.max(b.x - x, 0, x - b.x - b.width),
+          Math.max(b.y - y, 0, y - b.y - b.height),
+        )
+        if (d < far) field[j * nx + i] += weight * (1 - d / far) ** 2
+      }
+  }
+  const value = (x: number, y: number) => {
+    const i = Math.round((x - x0) / step),
+      j = Math.round((y - y0) / step)
+    return i < 0 || j < 0 || i >= nx || j >= ny ? 0 : field[j * nx + i]
+  }
+  const rings = (level: number) =>
+    outlines(field, nx, ny, level)
+      .filter((p) => p.length > 8)
+      .map((p) => p.map(([i, j]): Point => [x0 + i * step, y0 + j * step]))
+  /** A shape with round tufts along its edge. */
+  const crown = (level: number, size: number, dx: number, dy: number) =>
+    rings(level)
+      .map((p) => {
+        const at = p.map(([x, y]): Point => [x + dx, y + dy])
+        let out = draw(at.filter((_, i) => i % 2 === 0))
+        let gone = Infinity
+        at.forEach((q, i) => {
+          if (i) gone += Math.hypot(q[0] - at[i - 1][0], q[1] - at[i - 1][1])
+          if (gone < size * 0.95) return
+          gone = 0
+          out += dot(q, size * (0.72 + next() * 0.5))
+        })
+        return out
+      })
+      .join('')
+  // The sun stands low at the left, so the light is on the upper left side of each part.
+  const light: string[] = []
+  const cell = r * 0.95
+  for (let y = y0; y < y0 + ny * step; y += cell)
+    for (let x = x0; x < x0 + nx * step; x += cell) {
+      const [px, py] = [x + (next() - 0.5) * cell * 0.7, y + (next() - 0.5) * cell * 0.7]
+      const shade = 0.26 + next() * 0.2
+      if (value(px, py) > 0.62 && value(px - r * 1.9, py - r * 2) < shade)
+        light.push(dot([px, py], r * (0.7 + next() * 0.4)))
+    }
+  const outer = rings(0.3)
+  const edge = outer.flat()
+  return {
+    layers: [crown(0.3, r, 0, 0), crown(0.48, r * 0.86, -r * 0.12, -r * 0.22), light.join('')],
+    edge,
+    leafy: (x: number, y: number) => value(x, y) > 0.36,
+  }
+}
+
+/** Small single leaves along the edge of the crown. */
+export function twigs(t: Tree, edge: readonly Point[]): string {
+  if (!edge.length) return ''
   const next = random(t.seed + 'twigs')
-  const count = clamp(Math.round((t.crown * (t.base - t.top)) / 900), 6, 90)
-  return range(count)
+  const r = tuft(t)
+  return range(clamp(Math.round(edge.length / 14), 6, 46))
     .map(() => {
-      const y = t.top + 8 + next() * (t.base - t.top - 14)
-      const x = t.x + (next() * 2 - 1) * (spread(t, y) + 2)
-      return leaf([x, y], clamp(t.width * 0.05, 4, 8), next() * Math.PI * 2)
+      const [x, y] = edge[Math.floor(next() * edge.length)]
+      const turn = Math.atan2(y - (t.top + t.base) / 2, x - t.x) + (next() - 0.5) * 1.6
+      return leaf([x + Math.cos(turn) * r * 0.7, y + Math.sin(turn) * r * 0.7], clamp(r * 0.8, 4, 10), turn)
     })
     .join('')
 }
@@ -354,58 +425,61 @@ export function leaf([x, y]: Point, long: number, angle: number) {
   )
 }
 
-/** The trunk: wide on the ground, thin in the crown. */
-export function trunk(t: Tree) {
-  const w = clamp(t.width * 0.05, 3, 11)
-  const top = t.top + (t.base - t.top) * 0.18
-  const steps = 14
-  const ys = range(steps + 1).map((i) => t.ground + 3 + ((top - t.ground - 3) * i) / steps)
-  const half = (i: number) => w * (1 - (i / steps) * 0.82) + (i === 0 ? w * 0.9 : i === 1 ? w * 0.16 : 0)
-  const side = (s: number) => ys.map((y, i): Point => [stemAt(t, y) + s * half(i), y])
-  const l = side(-1),
-    r = side(1).reverse()
-  const curve = (p: Point[]) =>
-    p
-      .slice(1)
-      .map((q, i) => {
-        const a = p[i]
-        return 'Q' + n(a[0]) + ' ' + n(a[1]) + ' ' + n((a[0] + q[0]) / 2) + ' ' + n((a[1] + q[1]) / 2)
-      })
-      .join('') +
-    'L' +
-    n(p[p.length - 1][0]) +
-    ' ' +
-    n(p[p.length - 1][1])
-  return (
-    'M' + n(l[0][0]) + ' ' + n(l[0][1]) + curve(l) + 'L' + n(r[0][0]) + ' ' + n(r[0][1]) + curve(r) + 'Z'
-  )
+/** A point on a piece of wood, and half of its width there. */
+type Wood = [x: number, y: number, half: number]
+
+/** The trunk: wide on the ground, thin in the crown. It ends at the highest fruit. */
+export function trunk(t: Tree): Wood[] {
+  const foot = t.ground + 3
+  const top = Math.min(t.base, ...t.fruits.map((f) => f.y - f.r * 0.4))
+  const w = clamp(Math.max(t.width * 0.05, (foot - top) * 0.017), 3, 11)
+  return range(41).map((i) => {
+    const y = foot + ((top - foot) * i) / 40
+    return [stemAt(t, y), y, w * (1 - i / 47) + w * 0.9 * Math.max(0, 1 - i / 3.4) ** 2]
+  })
 }
 
-/** A branch from the trunk to a fruit. High ones go up, low ones hang down with leaves. */
-export function branch(t: Tree, f: Fruit): { line: string; width: number; leaves: string } {
-  const end: Point = [f.x, f.y - f.r - 3]
-  const low = f.y > t.base - 14
+/** A branch from the trunk to a fruit. It is thick at the trunk and thin at its end. */
+export function branch(t: Tree, f: Fruit): Wood[] {
+  const end: Point = [f.x, f.y - f.r - 2]
   const dx = f.x - t.x
-  const from = low ? Math.min(t.base - 6, f.y - 26) : Math.min(t.base - 4, f.y + Math.abs(dx) * 0.55 + 10)
+  const from = Math.min(t.ground - 24, f.y + Math.abs(dx) * 0.7 + 12)
   const start: Point = [stemAt(t, from), from]
-  const bend: Point = low
-    ? [f.x + dx * 0.12, start[1] - Math.abs(dx) * 0.12]
-    : [f.x - dx * 0.25, end[1] - 10]
-  const line = 'M' + start.map(n).join(' ') + 'Q' + bend.map(n).join(' ') + ' ' + end.map(n).join(' ')
-  let leaves = ''
-  if (low) {
-    const next = random(f.node.id + 'twig')
-    for (const u of [0.35, 0.5, 0.64, 0.78, 0.9]) {
-      const p: Point = [0, 1].map(
-        (k) => (1 - u) ** 2 * start[k] + 2 * u * (1 - u) * bend[k] + u ** 2 * end[k],
-      ) as Point
-      const down = Math.PI / 2 + (next() - 0.5) * 1.2
-      leaves += leaf(
-        p,
-        clamp(t.width * 0.085, 5, 13),
-        (u * 10) % 2 < 1 ? down : down - Math.sign(dx || 1) * 1.7,
-      )
-    }
+  const bend: Point = [f.x - dx * 0.3, end[1] - 8]
+  const thick = clamp(t.width * 0.02, 1, 3.6)
+  return range(13).map((i) => {
+    const u = i / 12
+    const at = (k: 0 | 1) => (1 - u) ** 2 * start[k] + 2 * u * (1 - u) * bend[k] + u ** 2 * end[k]
+    return [at(0), at(1), thick * (1 - 0.72 * u)]
+  })
+}
+
+/** The shape of a piece of wood. `from` is its left side, from -1 to 1, so 0 gives the half in the shade. */
+export function shape(wood: readonly Wood[], from = -1) {
+  const side = (s: number) =>
+    wood.map(([x, y, half], i): Point => {
+      const [a, b] = [wood[Math.max(0, i - 1)], wood[Math.min(wood.length - 1, i + 1)]]
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+      return [x - ((b[1] - a[1]) / l) * half * s, y + ((b[0] - a[0]) / l) * half * s]
+    })
+  return draw([...side(from), ...side(1).reverse()])
+}
+
+/** The parts of a piece of wood that are between the leaves. Each part has a point at both ends. */
+export function covered(wood: readonly Wood[], leafy: (x: number, y: number) => boolean): Wood[][] {
+  const runs: Wood[][] = [[]]
+  for (const w of wood)
+    if (leafy(w[0], w[1])) runs[runs.length - 1].push(w)
+    else if (runs[runs.length - 1].length) runs.push([])
+  const end = ([x, y, half]: Wood, [bx, by]: Wood): Wood[] => {
+    const l = Math.hypot(x - bx, y - by) || 1
+    return [0.9, 1.7, 2.4, 3].map((k, i) => [
+      x + ((x - bx) / l) * half * k,
+      y + ((y - by) / l) * half * k,
+      half * [0.82, 0.55, 0.28, 0][i],
+    ])
   }
-  return { line, width: clamp(t.width * 0.016, 1, 2.6), leaves }
+  return runs
+    .filter((r) => r.length > 1)
+    .map((r) => [...end(r[0], r[1]).reverse(), ...r, ...end(r[r.length - 1], r[r.length - 2])])
 }

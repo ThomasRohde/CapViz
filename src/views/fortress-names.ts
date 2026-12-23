@@ -45,6 +45,8 @@ export interface Field {
   rim: number
   /** The thickness of the largest possible wall. */
   thick: number
+  /** The thickness that is enough: the limit. */
+  enough: number
   sections: Section[]
   /** The inside of the walls. */
   yard: Point[]
@@ -56,13 +58,27 @@ export interface Field {
   signs: Box[]
 }
 
-const edges = ({ x, y, width, height }: Box) =>
-  segments([
+const edges = ({ x, y, width, height }: Box): Line[] => {
+  const [a, b, c, d]: Point[] = [
     [x, y],
     [x + width, y],
     [x + width, y + height],
     [x, y + height],
-  ])
+  ]
+  return [
+    [a, b],
+    [b, c],
+    [c, d],
+    [d, a],
+  ]
+}
+/** True when a line goes through the edge of a box. */
+const cuts = (l: Line, box: Box) =>
+  Math.max(l[0][0], l[1][0]) > box.x &&
+  Math.min(l[0][0], l[1][0]) < box.x + box.width &&
+  Math.max(l[0][1], l[1][1]) > box.y &&
+  Math.min(l[0][1], l[1][1]) < box.y + box.height &&
+  edges(box).some((e) => meet(l, e))
 /** The point of a box that is nearest to `p`. */
 const nearest = (p: Point, b: Box): Point => [
   clamp(p[0], b.x, b.x + b.width),
@@ -78,8 +94,8 @@ interface Name {
   box: Box
   lines: string[]
   cost: number
-  /** Another store is as near as the store of this name, so the name needs a line. */
-  doubt: boolean
+  /** The thin line to the store, when the name is not beside it or another store is as near. */
+  lane?: Line
 }
 
 /** The names of the capabilities in the town, the important ones first, as many as have room. */
@@ -88,122 +104,143 @@ export function names(field: Field, named: ReadonlySet<Node>): { marks: Mark[]; 
   if (c.atlas.leaves.length > 160) return { marks: [], rest: [] }
   const value = c.measure('importance'),
     lead = c.measure('wall')
-  const taken: Box[] = [heart]
   const walls = segments(yard)
-  const towers = sections
-    .filter((s) => strong.includes(s.node))
-    .map((s): Box => {
-      const at = s.slot.wall.point((s.slot.from + s.slot.to) / 2, s.thick! / 2)
-      const r = s.thick! / 2 + 5
-      return { x: at[0] - r, y: at[1] - r, width: 2 * r, height: 2 * r }
-    })
   const stores = sections.map((s): Box => {
     const r = s.store.side * 0.62 + 1
     return { x: s.store.at[0] - r, y: s.store.at[1] - r, width: 2 * r, height: 2 * r }
   })
+  const much = (s: Section) => (value.part(s.node) ?? 0) >= 0.75
   const order = sections
     .filter((s) => !named.has(s.node))
     .sort((a, b) => (value.of(b.node) ?? 0) - (value.of(a.node) ?? 0) || (b.thick ?? 0) - (a.thick ?? 0))
-  const base = small(c) ? 9.5 : c.atlas.leaves.length < 30 ? 13 : 11
-  const rest: Node[] = []
-  const marks = order.flatMap((s) => {
+  const base = small(c) ? 9.5 : c.atlas.leaves.length < 30 ? 13 : 11.5
+  const all = order.map((s) => {
     const main = strong.includes(s.node)
-    const size = base + (main ? 2 : (value.part(s.node) ?? 0) >= 0.75 ? 1 : 0)
-    const weight = main ? 700 : 500
+    const size = base + (main ? 2 : much(s) ? 1 : 0),
+      weight = main ? 700 : 500
     const text = s.node.short + (main ? ' ' + decimal(lead.of(s.node)!) : '')
-    const close = <T>(list: T[], at: (t: T) => Point) =>
-      list.filter((t) => Math.hypot(at(t)[0] - s.store.at[0], at(t)[1] - s.store.at[1]) < 260)
+    const far = 100 + c.text.width(text, size, weight)
     const near = {
-      texts: taken,
-      marks: [...stores.filter((b) => gapTo(s.store.at, b) < 260), ...towers],
-      walls: walls.filter((l) => distance(s.store.at, l) < 260),
-      others: close(sections, (o) => o.store.at).filter((o) => o !== s),
+      marks: stores.filter((b) => gapTo(s.store.at, b) < far),
+      walls: walls.filter((l) => distance(s.store.at, l) < far),
+      others: sections.filter(
+        (o) => o !== s && Math.hypot(o.store.at[0] - s.store.at[0], o.store.at[1] - s.store.at[1]) < far,
+      ),
       yard,
     }
-    const gaps = (value.part(s.node) ?? 0) >= 0.75 ? [...reach, 60, 76, 94, 114] : reach
-    const best = nameOf(c, s, text, size, weight, near, gaps)
-    if (!best) {
-      if ((value.part(s.node) ?? 0) >= 0.75) rest.push(s.node)
-      return []
+    return { s, main, size, weight, places: placesOf(c, s, text, size, weight, near) }
+  })
+  const put = (found: Map<Section, Name>, list: readonly (typeof all)[number][]) => {
+    for (const q of list) {
+      found.delete(q.s)
+      const best = free(q.places, [{ box: heart }, ...found.values()])
+      if (best) found.set(q.s, best)
     }
-    taken.push(best.box)
-    const { box, lines } = best
-    const from = s.store.at,
-      to = nearest(from, box)
-    const radius = s.store.side * 0.6
-    const long = gapTo(from, box) - radius
+    return list.filter((q) => !found.has(q.s))
+  }
+  // The important names come first. One that finds no place goes to the front, and all of them try again.
+  let first = all.filter((q) => much(q.s))
+  let found = new Map<Section, Name>()
+  for (let round = 0; round < 7; round++) {
+    const next = new Map<Section, Name>()
+    const late = put(next, first)
+    if (!round || next.size > found.size) found = next
+    if (!late.length) break
+    first = [...late, ...first.filter((q) => !late.includes(q))]
+  }
+  // Then each name takes the best place that the others leave.
+  put(
+    found,
+    all.filter((q) => !much(q.s)),
+  )
+  put(found, all)
+  put(found, all)
+  const marks = all.flatMap(({ s, main, size, weight }) => {
+    const name = found.get(s)
+    if (!name) return []
+    const { box, lines, lane } = name
     return g(
       { 'data-cap': s.node.id },
-      (long > 13 || (best.doubt && long > 5)) &&
-        path(draw([away(from, unit(from, to), radius + 1), away(to, unit(to, from), 1)], false), {
-          stroke: c.quiet,
-          'stroke-width': 0.8,
-        }),
+      lane && path(draw(lane, false), { stroke: c.quiet, 'stroke-width': 0.8 }),
       c.block(
         box.x + box.width / 2,
         box.y + box.height / 2,
         { lines, size, leading: size * 1.04 },
-        { 'font-weight': weight, fill: c.ink, ...halo(look.court, 2.5) },
+        { 'font-weight': main ? 700 : weight, fill: c.ink, ...halo(look.court, 2.5) },
       ),
     )
   })
-  return { marks, rest }
+  return { marks, rest: all.filter(({ s }) => much(s) && !found.has(s)).map(({ s }) => s.node) }
 }
 
 /** How far a name can be from its store. An important one can go further. */
-const reach = [2, 8, 15, 24, 34, 46]
+const reach = [2, 6, 11, 17, 24, 32, 42, 54, 68, 84]
 
-/** Try places round a store, near ones first, on one line or on two. */
-function nameOf(
+/** All places for a name round its store, on one line or on two, the best ones first. */
+function placesOf(
   c: Context,
   s: Section,
   text: string,
   size: number,
   weight: number,
-  near: { texts: Box[]; marks: Box[]; walls: Line[]; others: Section[]; yard: Point[] },
-  gaps: readonly number[],
-): Name | undefined {
+  near: { marks: Box[]; walls: Line[]; others: Section[]; yard: Point[] },
+): Name[] {
   const [x, y] = s.store.at
   const inwards = right(s.store.turn)
-  const wide = c.text.width(text, size, weight)
-  const shapes = [[text], c.text.wrap(text, size, wide * 0.62, weight)].filter(
+  const radius = s.store.side * 0.6
+  const shapes = [[text], c.text.wrap(text, size, c.text.width(text, size, weight) * 0.62, weight)].filter(
     (l, i) => !i || l.length === 2,
   )
-  let best: Name | undefined
+  const out: Name[] = []
   for (const lines of shapes) {
     const width = Math.max(...lines.map((l) => c.text.width(l, size, weight))),
       height = lines.length * size * 1.04
-    for (const gap of gaps)
-      for (let k = 0; k < 24; k++) {
+    for (const gap of reach)
+      for (let q = 0; q < 28; q++) {
+        // Above and below a store, the name can also start or end there.
+        const slide = q < 24 ? 0 : q % 2 ? 0.44 : -0.44
+        const k = q < 24 ? q : q < 26 ? 6 : 18
         const a = (k * Math.PI) / 12
         const d: Point = [Math.cos(a), Math.sin(a)]
-        const turn = 1 - d[0] * inwards[0] - d[1] * inwards[1]
-        const base = gap * 1.6 + (lines.length - 1) * 5 + turn * 9
-        if (best && base >= best.cost) continue
-        const r = s.store.side * 0.6 + gap
         const push = (v: number, half: number) => (Math.abs(v) < 0.2 ? 0 : Math.sign(v) * half)
         const box = {
-          x: x + d[0] * r + push(d[0], width / 2) - width / 2,
-          y: y + d[1] * r + push(d[1], height / 2) - height / 2,
+          x: x + d[0] * (radius + gap) + push(d[0], width / 2) - width / 2 + slide * width,
+          y: y + d[1] * (radius + gap) + push(d[1], height / 2) - height / 2,
           width,
           height,
         }
-        if (near.texts.some((t) => overlap(t, box, 3)) || near.marks.some((t) => overlap(t, box, 1)))
-          continue
-        const sides = edges(box)
-        if (!inside(sides[0][0], near.yard) || !inside(sides[2][0], near.yard)) continue
-        if (near.walls.some((l) => sides.some((q) => meet(l, q)))) continue
-        const own = gapTo(s.store.at, box) - s.store.side * 0.6
+        if (near.marks.some((t) => overlap(t, box, 1))) continue
+        if (near.walls.some((l) => cuts(l, box))) continue
+        if (!inside([box.x, box.y], near.yard)) continue
+        const own = gapTo(s.store.at, box) - radius
         const doubt = near.others.some((o) => gapTo(o.store.at, box) - o.store.side * 0.6 < own + 5)
-        // The thin line to the name must not go over the store of another one.
-        const lane: Line = [s.store.at, nearest(s.store.at, box)]
-        if (near.others.some((o) => distance(o.store.at, lane) < o.store.side * 0.6)) continue
-        const cost = base + (doubt ? 16 : 0)
-        if (!best || cost < best.cost) best = { box, lines, cost, doubt }
+        let lane: Line | undefined
+        if (own > 13 || (doubt && own > 5)) {
+          const to = nearest(s.store.at, box)
+          const u = unit(s.store.at, to)
+          lane = [away(s.store.at, u, radius + 1), away(to, u, -1.5)]
+          // The line must not go over a wall or the store of another one.
+          if (near.others.some((o) => distance(o.store.at, lane!) < o.store.side * 0.6)) continue
+          if (near.walls.some((l) => meet(l, lane!))) continue
+        }
+        const turn = 1 - d[0] * inwards[0] - d[1] * inwards[1]
+        const cost = gap * 1.6 + (lines.length - 1) * 5 + turn * 9 + (slide ? 4 : 0) + (doubt ? 16 : 0)
+        out.push({ box, lines, cost, lane })
       }
   }
-  return best
+  return out.sort((a, b) => a.cost - b.cost)
 }
+
+/** The first place that does not touch the other names and their lines. */
+const free = (places: readonly Name[], names: readonly { box: Box; lane?: Line }[]) =>
+  places.find(({ box, lane }) =>
+    names.every(
+      (t) =>
+        !overlap(t.box, box, 3) &&
+        !(t.lane && (cuts(t.lane, box) || (lane && meet(t.lane, lane)))) &&
+        !(lane && cuts(lane, t.box)),
+    ),
+  )
 
 interface Attack {
   node: Node
@@ -263,6 +300,10 @@ export function outside(field: Field, nodes: readonly Node[], taken: readonly Ta
   })
 }
 
+/** The distance between two lines that do not cross. */
+const apart = (a: Line, b: Line) =>
+  Math.min(distance(a[0], b), distance(a[1], b), distance(b[0], a), distance(b[1], a))
+
 /** The best place for an arrow and its name, when others have their place. */
 function aim(
   { c, plan, rim }: Field,
@@ -272,7 +313,8 @@ function aim(
   star: Point[],
 ): Aim | undefined {
   const islands = plan.fronts.flatMap((f) => segments(f.ravelin)),
-    moat = segments(plan.star(0))
+    moat = segments(plan.star(0)),
+    walls = segments(plan.outline)
   let best: Aim | undefined
   for (let k = -27; k <= 27; k++)
     for (let j = 0; j < 17; j++) {
@@ -294,27 +336,27 @@ function aim(
       }
       if (box.x < 0 || box.y < 0 || box.x + a.width > c.width || box.y + a.height > c.height) continue
       const lane: Line = [a.to, tail]
-      const sides = edges(box)
       const crossed = others.some(
         (o) =>
           overlap(o.box, box, 6) ||
-          (o.lane && meet(o.lane, lane)) ||
-          edges(o.box).some((q) => meet(q, lane)) ||
-          (o.lane && sides.some((q) => meet(q, o.lane!))),
+          (o.lane && (meet(o.lane, lane) || apart(o.lane, lane) < 9)) ||
+          cuts(lane, o.box) ||
+          (o.lane && cuts(o.lane, box)),
       )
       if (crossed) continue
-      const covers = (lines: Line[]) => lines.some((q) => sides.some((r) => meet(q, r)))
+      const covers = (lines: Line[]) => lines.some((q) => cuts(q, box))
       const cost =
         base +
         (covers(ring) ? 26 : 0) +
         (covers(moat) ? 90 : 0) +
+        (covers(walls) ? 400 : 0) +
         (islands.some((q) => meet(q, lane)) ? 90 : 0)
       if (!best || cost < best.cost) best = { box, tail, cost, side }
     }
   return best
 }
 
-/** With more arrows than this, no name has room. */
+/** With more arrows than this, no name has room. The other arrows are short and have no name. */
 const most = 14
 
 /** Arrows from the field to the breaches, with the names of what is in danger. */
@@ -323,68 +365,77 @@ export function attacks(field: Field): { marks: Mark[]; named: Set<Node>; taken:
   const size = clamp(Math.min(c.width, c.height) / 50, 11.5, 15)
   const star = plan.star(rim),
     ring = segments(star)
-  const all = open.slice(0, most).map((node): Attack => {
-    const { slot, thick } = sections.find((s) => s.node === node)!
+  const every = open.map((node): Attack => {
+    const { slot } = sections.find((s) => s.node === node)!
     const mid = (slot.from + slot.to) / 2
     const n = slot.wall.inward(mid)
-    const sub = facts(c, node)
+    const sub = facts(c, node, small(c))
     return {
       node,
-      to: slot.wall.point(mid, (thick ?? 0) + 1),
+      // The arrow ends before the wall, so that the hole and its depth stay free.
+      to: slot.wall.point(mid, -2),
       out: Math.atan2(-n[1], -n[0]),
       width: Math.max(c.text.width(node.short, size, 700), c.text.width(sub, size * 0.82, 500)),
       height: size * 2,
       sub,
     }
   })
+  const all = every.slice(0, most)
   const signs = field.signs.map((box) => ({ box }))
+  // With little room, an arrow has only the name.
+  const bare = (a: Attack) => ({ width: c.text.width(a.node.short, size, 700), height: size, sub: '' })
   // The order decides who gets the best place, so try some orders and keep the best result.
   const round = [...all].sort((a, b) => a.out - b.out)
-  let best: { aims: (Aim | undefined)[]; cost: number } | undefined
+  let best: { aims: Map<Attack, Aim>; cost: number } | undefined
   for (const order of [all, round, [...round].reverse(), [...all].reverse()]) {
     const aims = new Map<Attack, Aim>()
     const others = (a: Attack) =>
       [...aims].filter(([o]) => o !== a).map(([o, m]) => ({ box: m.box, lane: [o.to, m.tail] as Line }))
     for (const a of [...order, ...order]) {
-      const found = aim(field, a, [...others(a), ...signs], ring, star)
+      const rest = [...others(a), ...signs]
+      const found = aim(field, a, rest, ring, star) ?? aim(field, { ...a, ...bare(a) }, rest, ring, star)
       if (found) aims.set(a, found)
     }
     const cost = sum(all.map((a) => aims.get(a)?.cost ?? 600))
-    if (!best || cost < best.cost) best = { aims: all.map((a) => aims.get(a)), cost }
+    if (!best || cost < best.cost) best = { aims, cost }
   }
-  const marks = all.flatMap((a, i) => {
-    const m = best!.aims[i]
-    if (!m) return []
-    const { box, tail, side } = m
-    const x = side === 1 ? box.x : side ? box.x + a.width : box.x + a.width / 2
-    const text = { 'text-anchor': side === 1 ? 'start' : side ? 'end' : 'middle', ...halo(look.paper, 4) }
-    return g(
-      { 'data-cap': a.node.id },
-      path(swoop(tail, a.to), { fill: look.alert, stroke: look.paper, 'stroke-width': 1.2 }),
-      c.label(x, box.y + size * 0.82, a.node.short, size, { 'font-weight': 700, ...text }),
-      c.label(x, box.y + size * 1.78, a.sub, size * 0.82, { fill: c.quiet, ...text }),
-    )
-  })
+  const { aims } = best ?? { aims: new Map<Attack, Aim>() }
+  // The short arrows come first, so that no name is behind them.
+  const marks = [...every]
+    .sort((a, b) => Number(aims.has(a)) - Number(aims.has(b)))
+    .map((a) => {
+      const m = aims.get(a)
+      if (!m) {
+        const tail = away(a.to, [Math.cos(a.out), Math.sin(a.out)], Math.max(26, plan.moat * 0.9))
+        const alone = { fill: look.alert, stroke: look.paper, 'stroke-width': 1.2 }
+        return g({ 'data-cap': a.node.id }, path(swoop(tail, a.to), alone))
+      }
+      const { box, tail, side } = m
+      const x = side === 1 ? box.x : side ? box.x + box.width : box.x + box.width / 2
+      const text = { 'text-anchor': side === 1 ? 'start' : side ? 'end' : 'middle', ...halo(look.paper, 4) }
+      return g(
+        { 'data-cap': a.node.id },
+        path(swoop(tail, a.to), { fill: look.alert, stroke: look.paper, 'stroke-width': 1.2 }),
+        c.label(x, box.y + size * 0.82, a.node.short, size, { 'font-weight': 700, ...text }),
+        box.height > size * 1.5 &&
+          c.label(x, box.y + size * 1.78, a.sub, size * 0.82, { fill: c.quiet, ...text }),
+      )
+    })
   return {
     marks,
-    named: new Set(all.filter((_, i) => best!.aims[i]).map((a) => a.node)),
-    taken: [
-      ...signs,
-      ...all.flatMap((a, i) => {
-        const m = best!.aims[i]
-        return m ? [{ box: m.box, lane: [a.to, m.tail] as Line }] : []
-      }),
-    ],
+    named: new Set([...aims.keys()].map((a) => a.node)),
+    taken: [...signs, ...[...aims].map(([a, m]) => ({ box: m.box, lane: [a.to, m.tail] as Line }))],
   }
 }
 
 /** A short name for the measure of the wall. */
 export const brief = (m: Bound) => (m.measure.role === 'advantage' ? 'Lead' : m.label)
 
-/** The two values of a capability in words. */
-export function facts(c: Context, node: Node) {
+/** The two values of a capability in words, or only the wall when there is little room. */
+export function facts(c: Context, node: Node, short = false) {
   const lead = c.measure('wall'),
     value = c.measure('importance')
+  if (short) return lower(brief(lead)) + ' ' + lead.text(lead.of(node))
   return (
     'importance ' + decimal(value.of(node)!) + ', ' + lower(brief(lead)) + ' ' + lead.text(lead.of(node))
   )
@@ -394,14 +445,14 @@ export function facts(c: Context, node: Node) {
 function swoop(from: Point, to: Point): string {
   const d = unit(from, to),
     n = right(d)
-  const neck = away(to, d, -15)
+  const neck = away(to, d, -17)
   return draw([
     away(from, n, 1.2),
-    away(neck, n, 4),
-    away(away(neck, d, -2.5), n, 9.5),
+    away(neck, n, 4.6),
+    away(away(neck, d, -2.5), n, 11),
     to,
-    away(away(neck, d, -2.5), n, -9.5),
-    away(neck, n, -4),
+    away(away(neck, d, -2.5), n, -11),
+    away(neck, n, -4.6),
     away(from, n, -1.2),
   ])
 }
