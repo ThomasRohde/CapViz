@@ -109,7 +109,11 @@ function movement(c: Context, w: Waits, pieces: readonly Piece[], frame: Frame):
   // A few large gears need smaller teeth, or they look like the gears of a mill.
   const many = w.inside.size + (w.trains[0]?.length ?? 0)
   const fine = many < 7 ? 64 : many < 14 ? 46 : 35
-  const teeth = (x: Node) => (large ? teethIn : teethOf)(links.get(x) ?? 1, fine)
+  // When each one has very many links, all gears would have hundreds of fine teeth.
+  const all = [...pieces.flatMap((p) => p.ring), ...w.trains.flat()].map((x) => links.get(x) ?? 1)
+  const usual = all.sort((a, b) => a - b)[all.length >> 1]
+  const part = !large && usual > 8 ? 5 / usual : 1
+  const teeth = (x: Node) => (large ? teethIn : teethOf)((links.get(x) ?? 1) * part, fine)
   const made = pieces.map((piece) => {
     const { loop, ring } = piece
     const part = ringOf(ring.map(teeth), fine)
