@@ -1,0 +1,98 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
+import { createAtlas, overview } from '../dist/capviz.js'
+import { check, schema } from './schema.mjs'
+
+const folder = new URL('../models/', import.meta.url)
+const files = readdirSync(folder).filter((f) => f.endsWith('.json'))
+const models = files.map((f) => [f.slice(0, -5), JSON.parse(readFileSync(new URL(f, folder), 'utf8'))])
+
+const flat = (nodes) => nodes.flatMap((n) => [n, ...flat(n.children ?? [])])
+/** A model with names only has no ids. All other models give one to each capability. */
+const named = (model) => flat(model.roots).every((n) => !n.id)
+
+test('the folder has the sample models', () => {
+  for (const id of [
+    'retail-bank',
+    'city-hospital',
+    'small-city',
+    'insurer',
+    'online-retailer',
+    'manufacturer',
+  ])
+    assert.ok(files.includes(id + '.json'), id)
+})
+
+for (const [id, model] of models) {
+  const nodes = flat(model.roots)
+
+  test(id + ': the file agrees with the schema', () => {
+    assert.deepEqual(check(schema, model), [])
+  })
+
+  test(id + ': the ids and the names are clear', () => {
+    assert.equal(model.id ?? id, id)
+    if (!named(model)) assert.equal(new Set(nodes.map((n) => n.id)).size, nodes.length, 'unique ids')
+    const names = nodes.map((n) => n.name.toLowerCase())
+    // A sheet finds a capability by its name, so no two capabilities can share one.
+    assert.deepEqual(
+      names.filter((n, i) => names.indexOf(n) !== i),
+      [],
+      'unique names',
+    )
+    for (const n of nodes) {
+      assert.equal(n.name, n.name.trim())
+      if (n.description !== undefined) assert.match(n.description, /^[A-Z].*\.$/s, n.name)
+    }
+  })
+
+  test(id + ': the library reads the model without a fault', () => {
+    const atlas = createAtlas(model)
+    assert.deepEqual(
+      atlas.issues.filter((i) => i.code !== 'missing-id'),
+      [],
+    )
+    const known = new Set(nodes.map((n) => n.id))
+    for (const { from, to, delay } of model.links ?? []) {
+      assert.ok(known.has(from) && known.has(to), from + ' to ' + to)
+      assert.notEqual(from, to)
+      assert.ok(delay >= 0, from + ' to ' + to + ' has a delay')
+    }
+    for (const [key, set] of Object.entries(model.sets ?? {}))
+      for (const item of set.items) {
+        assert.ok(item.capabilities.length, key + ' / ' + item.name)
+        for (const c of item.capabilities)
+          assert.ok(known.has(c.capability ?? c), item.name + ': ' + (c.capability ?? c))
+        if (set.layers) assert.ok(set.layers.includes(item.layer), item.name)
+      }
+  })
+
+  test(id + ': each value is inside its scale', () => {
+    for (const [key, { domain }] of Object.entries(model.measures ?? {}))
+      for (const n of nodes) {
+        const values = [n[key] ?? []].flat().filter((v) => typeof v === 'number')
+        if (domain)
+          for (const v of values) assert.ok(v >= domain[0] && v <= domain[1], n.id + ' ' + key + ' ' + v)
+      }
+  })
+
+  test(id + ': the text says that the values are invented, and names no real product', () => {
+    assert.match(model.source, /invented/i)
+    // Common names in the systems of a company. A sample must not say anything about one of them.
+    const real =
+      /\b(SAP|Oracle|Salesforce|Microsoft|Azure|AWS|Amazon|Google|IBM|Workday|ServiceNow|Siemens|Guidewire|Duck Creek|Temenos|Epic|Cerner|Shopify|Adobe|Snowflake|Databricks|Netcracker|Amdocs|Ericsson|Nokia|Huawei|Moodle|Zendesk|Klarna|PayPal|Stripe|LeanIX|Ardoq|BIAN|ACORD|APQC|eTOM|SCOR|BIZBOK)\b/i
+    assert.equal(JSON.stringify(model).match(real)?.[0], undefined)
+  })
+}
+
+// These models have all kinds of data, so each view must open.
+for (const [id, model] of models.filter(([, m]) => m.baseline))
+  test(id + ': all views open', () => {
+    const list = overview(createAtlas(model))
+    assert.equal(list.length, 22)
+    assert.deepEqual(
+      list.filter((v) => !v.ready).map((v) => v.view),
+      [],
+    )
+  })
