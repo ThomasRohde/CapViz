@@ -219,12 +219,25 @@ const hits = (a: Disc, list: readonly Disc[], gap: number) =>
     return (a.x - b.x) ** 2 + (a.y - b.y) ** 2 < s * s
   })
 
+/** A free place for a disc that touches the last and the first gear of a ring, on the outer side. */
+export function beside(part: Part, r: number): Disc {
+  const a = part.gears[part.gears.length - 1],
+    b = part.gears[0]
+  const from = a.r + r + 1.4 * TIP,
+    to = b.r + r + 1.4 * TIP
+  const one = corner([a.x, a.y], [b.x, b.y], from, to),
+    two = corner([b.x, b.y], [a.x, a.y], to, from)
+  const [x, y] = Math.hypot(...one) > Math.hypot(...two) ? one : two
+  return { x, y, r }
+}
+
 /** Put one more gear against `host`, outside the ring. It gives nothing when there is no room. */
 export function attach(part: Part, host: number, teeth: number, gap: number): Gear | undefined {
   const h = part.gears[host]
   const out = Math.atan2(h.y, h.x)
   const others: Disc[] = part.gears.filter((_, i) => i !== host).map((g) => ({ ...g, r: g.r + TIP }))
   if (part.hole) others.push(part.hole)
+  if (part.extra) others.push(...part.extra)
   for (let i = 0; i < 24; i++) {
     const t = out + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.26
     const s = h.r + (h.r * teeth) / h.teeth

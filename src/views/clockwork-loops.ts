@@ -108,7 +108,45 @@ function way(out: ReadonlyMap<Node, Node[]>, a: Node, b: Node, most: number): No
     }
   }
   visit(a)
+  if (found.length) return found
+  // All ways are longer than the limit, so take the shortest one.
+  const before = new Map<Node, Node>([[a, a]])
+  for (const x of before.keys()) for (const y of out.get(x)!) if (!before.has(y)) before.set(y, x)
+  found = [b]
+  while (found[0] !== a) found.unshift(before.get(found[0])!)
   return found
+}
+
+/**
+ * A small list of links that opens all loops of a large group. It puts the capabilities in an order in
+ * which most links go forward, and then keeps only the links back that are necessary.
+ */
+function enough(nodes: readonly Node[], links: readonly Link[]): Link[] {
+  const left = new Set(nodes)
+  const start: Node[] = [],
+    end: Node[] = []
+  while (left.size) {
+    const inside = links.filter((l) => left.has(l.from) && left.has(l.to))
+    const balance = new Map([...left].map((x) => [x, { out: 0, in: 0 }]))
+    for (const l of inside) {
+      balance.get(l.from)!.out++
+      balance.get(l.to)!.in++
+    }
+    const all = [...balance]
+    const next =
+      all.find(([, b]) => !b.out) ?? all.reduce((a, b) => (b[1].out - b[1].in > a[1].out - a[1].in ? b : a))
+    if (next[1].out) start.push(next[0])
+    else end.unshift(next[0])
+    left.delete(next[0])
+  }
+  const order = new Map([...start, ...end].map((x, i) => [x, i]))
+  const kept = links.filter((l) => order.get(l.from)! < order.get(l.to)!)
+  return links.filter((l) => {
+    if (kept.includes(l)) return false
+    if (reach(group(nodes, kept), [l.to]).has(l.from)) return true
+    kept.push(l)
+    return false
+  })
 }
 
 function open(nodes: Node[], all: readonly Link[], most: number): Loop {
@@ -122,6 +160,11 @@ function open(nodes: Node[], all: readonly Link[], most: number): Loop {
   const { link, ring } = rings[0]
   const cuts = [link]
   let rest = links.filter((l) => l !== link)
+  // One link after the other is best for a small group. For a large one, that is slow and not better.
+  if (links.length > 40) {
+    cuts.push(...enough(nodes, rest))
+    rest = []
+  }
   while (stuck(nodes, rest)) {
     const next = best(nodes, rest).links
     // A cut that the picture can show comes first.

@@ -20,6 +20,7 @@ import {
 import type { Metal } from './clockwork-case.js'
 import {
   attach,
+  beside,
   discsOf,
   insideFrame,
   planOf,
@@ -52,6 +53,8 @@ function movement(c: Context, w: Waits, frame: Frame): Movement {
   const teeth = (x: Node) => teethOf(links.get(x) ?? 1, fine)
   const made = w.loops.map((loop) => {
     const part = ringOf(loop.ring.map(teeth), fine)
+    // A small ring has no space in the middle, so its number stands beside the first link to cut.
+    if ((part.hole?.r ?? 0) < 0.3) part.extra = [beside(part, 0.45)]
     const nodes = [...loop.ring]
     // The other capabilities of the loop touch a gear that they have a link with.
     for (let again = true; again; ) {
@@ -70,8 +73,6 @@ function movement(c: Context, w: Waits, frame: Frame): Movement {
         }
       }
     }
-    // A pair has no space in the middle, so its number stands beside the point of contact.
-    if (part.gears.length === 2) part.extra = [{ x: 0, y: -1, r: 0.45 }]
     return { loop, nodes, part }
   })
   const chains = w.trains.map((t) => t.slice(0, 24))
@@ -319,7 +320,7 @@ function wheel(
     c.block(x.x, x.y, name, {
       'font-weight': 600,
       fill: c.on(hue),
-      ...(name.width > face * 1.8 ? halo(hue, 3.5) : {}),
+      ...(name.width > face * 1.9 ? halo(hue, 2.4) : {}),
     }),
   )
 }
@@ -333,9 +334,9 @@ function dial(
   tip: number,
   colour: Metal,
 ): Mark[] {
-  const pair = part.gears.length === 2
-  const at = pair ? part.extra![0] : part.hole!
-  const hub = pair ? at.r * 0.82 : clamp(at.r * 0.4, Math.min(at.r * 0.8, 17), 60)
+  const out = part.extra?.[0]
+  const at = out ?? part.hole!
+  const hub = out ? at.r * 0.82 : clamp(at.r * (at.r < 74 ? 0.58 : 0.4), Math.min(at.r * 0.8, 17), 60)
   const marks: Mark[] = []
   const touch = (from: Node, to: Node) => {
     const a = part.gears[nodes.indexOf(from)],
@@ -345,7 +346,7 @@ function dial(
     return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, turn: Math.atan2(b.y - a.y, b.x - a.x) }
   }
   // An arrow at each contact points to the capability that waits.
-  if (!pair && at.r > 40) {
+  if (!out && at.r > 40) {
     marks.push(
       circle(at.x, at.y, at.r * 0.86, {
         fill: 'none',
@@ -466,14 +467,14 @@ const token = (label: string, tone: typeof gold): Legend => {
 
 function report(c: Context, { loops, inside, behind, trains }: Waits) {
   c.domainLegend()
-  const dot = c.quiet
-  if (loops.length)
-    c.legends.push(token('Waits in a loop', gold), {
+  if (loops.length) c.legends.push(token('Waits in a loop', gold))
+  if (behind.length)
+    c.legends.push({
       type: 'art',
       label: 'Waits behind a loop',
       width: 18,
       height: 24,
-      marks: [circle(9, 12, 8, { fill: gold.face }), circle(9, 12, 5.4, { fill: dot })],
+      marks: [circle(9, 12, 8, { fill: gold.face }), circle(9, 12, 5.4, { fill: c.quiet })],
     })
   if (trains.length) c.legends.push(token('Can run', steel))
   if (loops.length)
@@ -494,7 +495,7 @@ function report(c: Context, { loops, inside, behind, trains }: Waits) {
     c.find(
       count(first.nodes.length, 'capability') +
         ' wait for each other in one loop: ' +
-        list(first.ring.map((x) => x.short)) +
+        list([...new Set([...first.ring, ...first.nodes])].map((x) => x.short)) +
         '.',
       first.nodes,
     )

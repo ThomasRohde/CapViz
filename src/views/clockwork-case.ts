@@ -132,8 +132,8 @@ export const screw = (x: number, y: number, r: number, turn: number, colour: Met
 export function balance(d: Disc, colour: Metal): Mark[] {
   const { x, y } = d
   const r = d.r * 0.92
-  const spring = range(170).map((i): Point => {
-    const t = i / 169
+  const spring = range(260).map((i): Point => {
+    const t = i / 259
     const a = t * 7 * 2 * Math.PI
     const s = r * (0.13 + 0.5 * t)
     return [x + s * Math.cos(a), y + s * Math.sin(a)]
