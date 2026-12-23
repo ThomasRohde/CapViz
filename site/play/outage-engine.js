@@ -433,7 +433,8 @@ export function lossOf(w, source, order) {
     hit = new Uint8Array(size),
     ready = new Int32Array(size),
     run = new Int32Array(K),
-    most = new Int32Array(K)
+    most = new Int32Array(K),
+    away = new Map()
   let next = 0,
     working = 0,
     hours = 0,
@@ -446,8 +447,17 @@ export function lossOf(w, source, order) {
       ready[0] = t + w.repair
     }
     while (working < w.teams && next < order.length) {
-      const c = to.get(order[next++])
-      if (c === undefined || hand[c] || !time[c] || ready[c]) continue
+      const room = order[next++],
+        c = to.get(room)
+      // A room that the source cannot reach saves nothing, but a team goes there and loses the time.
+      if (c === undefined) {
+        if (w.hand[room] > 0 && !away.has(room)) {
+          away.set(room, t + w.hand[room])
+          working++
+        }
+        continue
+      }
+      if (hand[c] || !time[c] || ready[c]) continue
       ready[c] = t + time[c]
       working++
     }
@@ -476,6 +486,7 @@ export function lossOf(w, source, order) {
         down[i] = -1
         if (i || !w.crew) working--
       }
+    for (const ends of away.values()) if (ends === t) working--
     for (let again = true; again; ) {
       again = false
       hit.fill(0)

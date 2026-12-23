@@ -89,9 +89,10 @@ test('the fast loss is the same as the played night', () => {
       for (let i = 0; i < 150; i++) {
         const source = Math.floor(next() * atlas.leaves.length),
           reach = rules.reachOf(w, source)
-        const order = Array.from(
-          { length: Math.floor(next() * 9) },
-          () => reach[Math.floor(next() * reach.length)],
+        const order = Array.from({ length: Math.floor(next() * 9) }, () =>
+          next() < 0.8
+            ? reach[Math.floor(next() * reach.length)]
+            : Math.floor(next() * atlas.leaves.length),
         )
         const night = rules.play(w, source, order),
           loss = rules.lossOf(w, source, order)
