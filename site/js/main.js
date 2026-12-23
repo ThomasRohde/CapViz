@@ -5,6 +5,7 @@ import { yours } from './yours.js'
 import { sources } from './sources.js'
 import { listen } from './listen.js'
 import { clip } from './clip.js'
+import { large } from './large.js'
 import './menu.js'
 import './voice.js'
 
@@ -151,6 +152,7 @@ yours({ kit })
 sources()
 listen({ kit, palette: kit.palette })
 clip()
+large(kit.load)
 
 const prints = $('#prints')
 for (const id of ['territory', 'transit', 'sealevel', 'periodic']) {

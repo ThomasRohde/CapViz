@@ -4,7 +4,8 @@ import { addStyle } from '../lib/dom/style.js'
 import { mix, rgba } from './stage.js'
 
 const { createAtlas, draw, mount, toSvg, overview, views, light } = capviz
-const json = await (await fetch(new URL('../models/retail-bank.json', import.meta.url))).json()
+const load = async (id) => (await fetch(new URL(`../models/${id}.json`, import.meta.url))).json()
+const json = await load('retail-bank')
 // The story follows the domains, so the site adds the domain of each box as one more attribute.
 const mark = (nodes, domain) =>
   nodes.map((n) => {
@@ -171,6 +172,7 @@ function weeks() {
 const scoreX = (week) => weeks().zero + week * weeks().pace
 
 export const kit = {
+  load,
   atlas,
   views,
   palette,

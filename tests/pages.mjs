@@ -341,6 +341,58 @@ async function clip(base) {
   console.log('The clip of the app plays, moves to a step and stops')
 }
 
+// The map of the large model: it comes late, it goes to one capability, and a search finds a name.
+async function large(base) {
+  const page = await tab(base, { viewport: { width: 1280, height: 860 } })
+  const loaded = []
+  page.on('request', (r) => r.url().endsWith('universal-bank.json') && loaded.push(r.url()))
+  await ready(page, base)
+  assert.deepEqual(loaded, [], 'the large model waits until the reader is near')
+  await look(page, '#large')
+  await page.waitForSelector('#deepFly:not(:disabled)')
+  const { total } = createAtlas(JSON.parse(readFileSync('models/universal-bank.json', 'utf8')))
+  const all = total.toLocaleString('en-GB')
+  assert.ok((await page.locator('#large .text p').first().textContent()).includes(all))
+  assert.ok((await page.locator('#deepSays').textContent()).includes(all))
+  const count = async () => Number(await page.locator('#deepCount').textContent())
+  const steps = () => page.locator('#deepPath li').count()
+  const top = await count()
+  assert.ok(top > 50 && top < 250, top + ' capabilities at the start')
+
+  // The flight goes down four levels, and the reader can stop it.
+  await page.click('#deepFly')
+  await page.waitForFunction(() => document.querySelectorAll('#deepPath li').length === 5)
+  assert.ok((await count()) < 40)
+  await page.waitForFunction(() => document.querySelectorAll('#deepPath li').length === 1)
+  await page.click('#deepFly')
+  await page.waitForTimeout(100)
+  const at = await count()
+  await page.waitForTimeout(1500)
+  assert.equal(await count(), at, 'the flight stops')
+  assert.notEqual(at, top)
+  await page.focus('#deepMap .cv-stage')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction((n) => document.querySelector('#deepCount').textContent === String(n), top)
+
+  await page.fill('#deepTools input', 'incident response')
+  await page.locator('#deepTools li button').first().click()
+  await page.waitForFunction(() => /Cyber security/.test(document.querySelector('#deepPath').textContent))
+  assert.ok((await steps()) >= 3)
+  await page.close()
+
+  // Without movement, each step is one level.
+  const calm = await tab(base, { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+  await ready(calm, base)
+  await look(calm, '#large')
+  await calm.waitForSelector('#deepFly:not(:disabled)')
+  await calm.click('#deepFly')
+  for (const n of [2, 3])
+    await calm.waitForFunction((n) => document.querySelectorAll('#deepPath li').length === n, n)
+  assert.ok(await fits(calm))
+  await calm.close()
+  console.log(`The large map shows ${top} of ${all} capabilities, flies, stops and finds a name`)
+}
+
 async function music(base) {
   const page = await tab(base, { viewport: { width: 1280, height: 860 } })
   await ready(page, base)
@@ -478,6 +530,7 @@ try {
     calm: () => story(base, { ...desk, reducedMotion: 'reduce' }, 'reduced motion'),
     tools: () => tools(base),
     clip: () => clip(base),
+    large: () => large(base),
     music: () => music(base),
     frame: () => frame(base),
     others: () => others(base),

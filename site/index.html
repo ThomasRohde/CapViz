@@ -259,6 +259,49 @@
         </figure>
       </section>
 
+      <section class="large" id="large" aria-labelledby="largeTitle">
+        <div class="text">
+          <h2 id="largeTitle">3,000 capabilities on one map.</h2>
+          <p>
+            This invented bank has 3,073 capabilities in five levels. A box shows what is inside when you
+            come near, so you never get more names than you can read. On our test computer with four cores,
+            CapViz reads the model in less than 0.1 seconds.
+          </p>
+          <p class="actions">
+            <button type="button" class="button" id="deepFly" disabled>Fly into one capability</button>
+            <a class="button quiet" href="atlas/?model=universal-bank&amp;view=deep">Open it in the app</a>
+          </p>
+        </div>
+        <div class="where">
+          <p class="figure">
+            <output id="deepCount">3,073</output>
+            <span id="deepSays">capabilities in one model</span>
+          </p>
+          <ol id="deepPath"></ol>
+        </div>
+        <div class="deep" id="deepMap">
+          <picture>
+            <source media="(max-width: 820px)" srcset="media/large-phone.webp" />
+            <img src="media/large.webp" width="1680" height="822" alt="" loading="lazy" />
+          </picture>
+        </div>
+        <div class="under">
+          <div class="tools" id="deepTools" hidden>
+            <button type="button" class="round" id="deepOut" aria-label="Zoom out">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+            </button>
+            <button type="button" class="round" id="deepIn" aria-label="Zoom in">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+            </button>
+          </div>
+          <p>
+            <span class="mouse">Double-click a box to go in, and press Escape to see the full map.</span>
+            <span class="finger">Tap a box two times to go in, or use two fingers.</span>
+            <span id="deepTime"></span>
+          </p>
+        </div>
+      </section>
+
       <section class="trades" id="templates" aria-labelledby="tradesTitle">
         <div class="text">
           <h2 id="tradesTitle">No sheet yet? Take one of ours.</h2>
