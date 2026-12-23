@@ -333,7 +333,7 @@ export function papers(c: Context, f: Field, facts: readonly { value: number; wo
   const wide = 170 * k
   const y = f.y + f.height - 112 * k,
     big = 44 * k,
-    text = 18 * k
+    text = Math.max(10, 18 * k)
   return facts.map(({ value, word }, i) => {
     const x = i ? f.right - 34 * k - wide : f.x + 34 * k
     const first = c.text.width(String(value), big, 700) + 9 * k

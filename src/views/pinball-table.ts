@@ -223,16 +223,19 @@ export interface Bumper {
   /** The size of the names: they need this space at one side of the ring. */
   wide: number
   tall: number
+  /** How far a long curve of lamps goes back over the ring. */
+  inset: number
   x: number
   y: number
   /** The side of the names: -1 is left, 1 is right. */
   side: number
 }
 
-const boxOf = (b: Bumper): Box => ({
-  x: b.side > 0 ? b.x + b.ring - 6 : b.x - b.ring + 6 - b.wide,
+/** The space of the lamps and the names. */
+export const boxOf = (b: Bumper): Box => ({
+  x: b.side > 0 ? b.x + b.ring - 6 - b.inset : b.x - b.ring + 6 - b.wide,
   y: b.y - b.tall / 2,
-  width: b.wide,
+  width: b.wide + b.inset,
   height: b.tall,
 })
 
@@ -492,7 +495,9 @@ function webCost(
     sum += Math.hypot(l.p[0] - l.q[0], l.p[1] - l.q[1]) * 0.02 * l.times
     for (const s of slings) sum += inside(l.p, l.q, s, 6) * 5
     for (let j = 0; j < i; j++)
-      if (crosses(l.p, l.q, lines[j].p, lines[j].q)) sum += 5 * Math.sqrt(l.times * lines[j].times)
+      if (crosses(l.p, l.q, lines[j].p, lines[j].q))
+        // A reader must see where the ball comes in and goes out, so these two lines cross no others.
+        sum += (j < 2 ? 25 : 5) * Math.sqrt(l.times * lines[j].times)
   })
   return sum
 }
