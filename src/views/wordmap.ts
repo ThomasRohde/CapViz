@@ -1,0 +1,244 @@
+import { circle, h, rect } from '../scene/node.js'
+import type { Mark } from '../scene/node.js'
+import { clamp, columns } from '../scene/geometry.js'
+import type { Node } from '../model/types.js'
+import { border } from './parts.js'
+import { count as counted, defineView, list } from './view.js'
+
+export const wordmap = defineView({
+  id: 'wordmap',
+  title: 'Word map',
+  question: 'Can I read the full model in one minute?',
+  family: 'overview',
+  guide:
+    'This map has no boxes. Large and heavy words are important to the strategy. Orange words with a dot have a large gap to the target. All words are text, so you can search them and copy them.',
+  channels: [
+    {
+      key: 'size',
+      label: 'Size of the word',
+      kind: 'measure',
+      roles: ['importance', 'advantage', 'cost', 'risk'],
+      optional: true,
+      any: true,
+      hint: 'Add a measure of importance.',
+    },
+    {
+      key: 'now',
+      label: 'Now',
+      kind: 'measure',
+      roles: ['maturity'],
+      optional: true,
+      hint: 'Add the maturity.',
+    },
+    {
+      key: 'target',
+      label: 'Target',
+      kind: 'measure',
+      roles: ['target'],
+      optional: true,
+      hint: 'Add the target.',
+    },
+  ],
+  draw(c) {
+    const size = c.maybe('size')
+    const now = c.maybe('now'),
+      target = c.maybe('target')
+    const gap = (l: Node) => {
+      const a = now?.of(l),
+        b = target?.of(l)
+      return a === undefined || b === undefined ? 0 : b - a
+    }
+    const gaps = c.atlas.leaves.map(gap).filter((v) => v > 0)
+    const wide = now && target && gaps.length ? border(gaps, (now.high - now.low) / 2) : Infinity
+    const weights = [400, 500, 600, 700]
+    const { domains } = c.atlas
+    const count = Math.max(1, Math.min(domains.length, Math.round(c.width / 330)))
+    const gutter = 34
+    const w = (c.width - gutter * (count - 1)) / count
+    interface Word {
+      node: Node
+      x: number
+      y: number
+      size: number
+      weight: number
+      width: number
+      last: boolean
+    }
+    const setWords = (k: number) =>
+      domains.map((d) => {
+        const words: Word[] = []
+        let y = 30 * k
+        for (const group of c.atlas.groups.filter((q) => q.domain === d)) {
+          let line: Word[] = []
+          let x = 0
+          const flush = () => {
+            if (!line.length) return
+            const tall = Math.max(...line.map((q) => q.size))
+            y += tall * 1.12
+            for (const q of line) q.y = y
+            words.push(...line)
+            line = []
+            x = 0
+          }
+          group.leaves.forEach((node, i) => {
+            const t = size?.part(node) ?? 0.45
+            let fs = (12.5 + t * 13) * k
+            const weight = weights[Math.min(3, Math.floor(t * 4))]
+            let width = c.text.width(node.short, fs, weight)
+            if (width > w - 12) {
+              fs *= (w - 12) / width
+              width = w - 12
+            }
+            const last = i === group.leaves.length - 1
+            const sep = last ? 0 : c.text.width(' / ', fs, 400)
+            const dot = gap(node) >= wide ? fs * 0.42 : 0
+            if (x && x + width + dot + sep * 0.6 > w) flush()
+            line.push({ node, x, y: 0, size: fs, weight, width: width + dot, last })
+            x += width + dot + sep + 2
+          })
+          flush()
+          y += 7 * k
+        }
+        return { d, words, height: y + 14 * k }
+      })
+    // Large text must not make a long word smaller than its neighbours.
+    const longest = Math.max(
+      ...c.atlas.leaves.map((node) => {
+        const t = size?.part(node) ?? 0.45
+        const fs = 12.5 + t * 13
+        return c.text.width(node.short, fs, weights[Math.min(3, Math.floor(t * 4))]) + fs * 0.42
+      }),
+    )
+    // The largest text that still fits the height.
+    let lo = 0.4,
+      hi = clamp((w - 12) / longest, 1, 2.4)
+    const fits = (k: number) => {
+      const blocks = setWords(k)
+      const cols = columns(
+        blocks.map((b) => b.height),
+        count,
+      )
+      return cols.every((col) => col.reduce((a, i) => a + blocks[i].height, 0) <= c.height)
+    }
+    for (let i = 0; i < 12; i++) {
+      const m = (lo + hi) / 2
+      if (fits(m)) lo = m
+      else hi = m
+    }
+    const k = lo
+    const blocks = setWords(k)
+    const cols = columns(
+      blocks.map((b) => b.height),
+      count,
+    )
+    let far: Node[] = []
+    cols.forEach((col, ci) => {
+      const x0 = ci * (w + gutter)
+      const free = c.height - col.reduce((a, i) => a + blocks[i].height, 0)
+      const extra = col.length > 1 ? Math.min(40, free / (col.length - 1)) : 0
+      let y0 = 0
+      for (const i of col) {
+        const { d, words, height } = blocks[i]
+        const hue = c.color(d)
+        const marks: (Mark | false)[] = [
+          rect(x0, y0, w, 3, { fill: hue }),
+          c.label(
+            x0,
+            y0 + 20 * Math.max(0.85, k),
+            c.text.cut(d.name, 14 * Math.max(0.85, k), w, 700),
+            14 * Math.max(0.85, k),
+            {
+              'font-weight': 700,
+              fill: c.tone(hue),
+            },
+          ),
+        ]
+        c.add(c.cap(d, { x: x0, y: y0, width: w, height }, { 'data-group': 1 }, ...marks))
+        for (const q of words) {
+          const hot = gap(q.node) >= wide
+          if (hot) far.push(q.node)
+          c.add(
+            c.cap(
+              q.node,
+              { x: x0 + q.x, y: y0 + q.y - q.size, width: q.width, height: q.size * 1.2 },
+              {},
+              hot &&
+                circle(x0 + q.x + q.size * 0.14, y0 + q.y - q.size * 0.32, q.size * 0.14, {
+                  fill: c.theme.alert,
+                }),
+              h(
+                'text',
+                {
+                  x: x0 + q.x + (hot ? q.size * 0.42 : 0),
+                  y: y0 + q.y,
+                  'font-size': q.size,
+                  'font-weight': q.weight,
+                  fill: hot ? c.theme.alert : c.ink,
+                },
+                q.node.short,
+                !q.last && h('tspan', { fill: c.tint(c.quiet, 0.45), 'font-weight': 400 }, ' /'),
+              ),
+            ),
+          )
+        }
+        y0 += height + extra
+      }
+    })
+    far = far.sort((a, b) => gap(b) - gap(a))
+    if (size)
+      c.legends.push({
+        type: 'art',
+        label: 'Size shows ' + size.label.toLowerCase(),
+        width: 46,
+        height: 24,
+        marks: [
+          c.label(0, 17, 'Aa', 11, { 'font-weight': 400, fill: c.ink }),
+          c.label(18, 18, 'Aa', 21, { 'font-weight': 700, fill: c.ink }),
+        ],
+      })
+    if (now && target)
+      c.legends.push({
+        type: 'items',
+        items: [
+          {
+            label: 'Gap of ' + c.bind(now.measure).text(wide) + ' or more',
+            color: c.theme.alert,
+            shape: 'dot',
+          },
+        ],
+      })
+    c.description = 'All names of the model as text, in ' + domains.length + ' domains.'
+    if (size) {
+      const top = c.atlas.leaves.filter((l) => (size.part(l) ?? 0) >= 1)
+      if (top.length)
+        c.find(
+          counted(top.length, 'capability') +
+            (top.length === 1 ? ' has' : ' have') +
+            ' the highest ' +
+            size.label.toLowerCase() +
+            '.',
+          top,
+        )
+      const both = far.filter((l) => (size.part(l) ?? 0) >= 0.75)
+      if (both.length)
+        c.find(
+          'Start here. These are important and far from the target: ' +
+            list(both.map((l) => l.short)) +
+            '.',
+          both,
+        )
+    } else if (far.length)
+      c.find(
+        counted(far.length, 'capability') + (far.length === 1 ? ' is' : ' are') + ' far from the target.',
+        far,
+      )
+    if (!c.findings.length)
+      c.find(
+        'The model has ' +
+          counted(c.atlas.leaves.length, 'capability') +
+          ' in ' +
+          counted(domains.length, 'domain') +
+          '.',
+      )
+  },
+})

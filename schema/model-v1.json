@@ -1,0 +1,396 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thomasrohde.github.io/CapViz/schema/model-v1.json",
+  "title": "CapViz capability model",
+  "description": "One model for all views. Only the names of the capabilities are necessary. Any extra key is permitted and stays in the model. A list of capabilities is also a correct model.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/model"
+    },
+    {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/capability"
+      }
+    }
+  ],
+  "$defs": {
+    "model": {
+      "type": "object",
+      "anyOf": [
+        {
+          "required": ["roots"]
+        },
+        {
+          "required": ["capabilities"]
+        },
+        {
+          "required": ["tree"]
+        }
+      ],
+      "properties": {
+        "$schema": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "description": "The identity of the model."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the organisation or the map."
+        },
+        "description": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string",
+          "description": "One line about the data. A poster shows it below the drawing."
+        },
+        "asOf": {
+          "type": "string",
+          "description": "The date of the model, for example 2026-12-01. Ages count back from it. Without it, CapViz uses the latest date in the data.",
+          "pattern": "^\\d{4}-\\d{2}(-\\d{2})?"
+        },
+        "roots": {
+          "description": "The capabilities at the top level.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/capability"
+          }
+        },
+        "capabilities": {
+          "description": "Another name for `roots`.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/capability"
+          }
+        },
+        "tree": {
+          "description": "One capability that holds all others.",
+          "$ref": "#/$defs/capability"
+        },
+        "measures": {
+          "description": "Facts about the attributes of the capabilities. The key is the name of the attribute. CapViz infers each fact that is absent.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/measure"
+          }
+        },
+        "links": {
+          "description": "What each capability supplies to others.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/link"
+          }
+        },
+        "sets": {
+          "description": "Things that use or change capabilities: products, journeys, systems, programmes, organisation units, or things of your own.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/set"
+          }
+        },
+        "baseline": {
+          "description": "An earlier version of the same model. The same id means the same capability.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/model"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/capability"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "capability": {
+      "type": "object",
+      "description": "One capability. Each key that is not in this list is an attribute, for example `maturity` or `owner`. A value on a parent applies to the capabilities below it.",
+      "required": ["name"],
+      "properties": {
+        "id": {
+          "description": "A stable identity. Links, sets and earlier versions use it. Without it, CapViz uses the position, such as 2.1.3.",
+          "type": ["string", "number"]
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the capability.",
+          "minLength": 1
+        },
+        "short": {
+          "type": "string",
+          "description": "A shorter name for views with little space."
+        },
+        "description": {
+          "type": "string"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/capability"
+          }
+        }
+      }
+    },
+    "measure": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "type": {
+          "enum": ["number", "category", "date", "series", "text"]
+        },
+        "role": {
+          "type": "string",
+          "description": "What the attribute means to a view. CapViz knows these roles: maturity, target, importance, cost, people, advantage, assessed, load, partner, decision, risk, aspect. Other words are permitted."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Written after the value, for example `million euro`."
+        },
+        "domain": {
+          "description": "The scale, from the lowest value to the highest value.",
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "aggregate": {
+          "description": "How a group gets its value from its capabilities.",
+          "enum": ["mean", "sum", "max", "min"]
+        },
+        "limit": {
+          "description": "The limit in a series. A value above it is an overload.",
+          "type": "number"
+        },
+        "labels": {
+          "description": "Names along a series, for example the months.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "categories": {
+          "description": "Names and colours for the values of a category.",
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "color": {
+                    "type": "string",
+                    "description": "A CSS colour."
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "link": {
+      "type": "object",
+      "description": "`from` supplies `to`. If `from` stops, `to` feels it.",
+      "required": ["from", "to"],
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "delay": {
+          "description": "The hours until `to` feels a stop of `from`.",
+          "type": "number",
+          "minimum": 0
+        },
+        "weight": {
+          "type": "number"
+        },
+        "kind": {
+          "type": "string"
+        }
+      }
+    },
+    "set": {
+      "type": "object",
+      "required": ["items"],
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string",
+          "description": "What the set means to a view: products, journeys, systems, programmes or units. Other words are permitted."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/item"
+          }
+        },
+        "layers": {
+          "description": "The order of the layers, from the top down.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "periods": {
+          "description": "Names for a time axis when `start` and `end` are positions.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "capabilities": {
+          "description": "The capabilities that the item uses or changes, in their order. The id of a parent stands for all capabilities below it.",
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "required": ["capability"],
+                "properties": {
+                  "capability": {
+                    "type": "string"
+                  },
+                  "start": {
+                    "description": "A date (2027-03 or 2027-03-15) or a number on the time axis of the set.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}(-\\d{2})?"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "end": {
+                    "description": "A date (2027-03 or 2027-03-15) or a number on the time axis of the set.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}(-\\d{2})?"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "start": {
+          "description": "A date (2027-03 or 2027-03-15) or a number on the time axis of the set.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}(-\\d{2})?"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "end": {
+          "description": "A date (2027-03 or 2027-03-15) or a number on the time axis of the set.",
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}(-\\d{2})?"
+            },
+            {
+              "type": "number"
+            }
+          ]
+        },
+        "layer": {
+          "type": "string",
+          "description": "For a system: the layer that it is in."
+        },
+        "state": {
+          "type": "string",
+          "description": "For a system: supported, ageing, end or none. CapViz also reads other common words, such as invest, migrate and eliminate."
+        },
+        "color": {
+          "type": "string",
+          "description": "A CSS colour."
+        },
+        "unit": {
+          "type": "string",
+          "description": "For a journey: the unit of its time axis, for example week."
+        },
+        "stages": {
+          "description": "For a journey: the parts of its time axis.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "start", "end"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "start": {
+                "type": "number"
+              },
+              "end": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        "mood": {
+          "description": "For a journey: points with a time and a mood from 0 to 1.",
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      }
+    }
+  }
+}

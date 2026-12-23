@@ -1,0 +1,754 @@
+import { Atlas, createAtlas } from '../model/atlas.js'
+import type { AtlasInput, Node as Capability } from '../model/types.js'
+import { ModelError } from '../model/types.js'
+import { MissingDataError, drawView, sceneMark, toSvg } from '../scene/frame.js'
+import type { DrawOptions, Scene, SvgOptions } from '../scene/frame.js'
+import type { Box } from '../scene/geometry.js'
+import type { Mark } from '../scene/node.js'
+import { mix, readable } from '../scene/color.js'
+import { dark, light, makeTheme } from '../scene/theme.js'
+import { viewOf } from '../views/index.js'
+import { Data, support } from '../views/view.js'
+import type { ParamValues, Support, View } from '../views/view.js'
+import { Controls } from './controls.js'
+import { toPng } from './files.js'
+import type { PngOptions } from './files.js'
+import { movement } from './morph.js'
+import type { Movement } from './morph.js'
+import { create, patch } from './patch.js'
+import { addStyle } from './style.js'
+
+export interface MountOptions extends DrawOptions {
+  /** The capabilities: a model as data, or an atlas from `createAtlas`. */
+  model?: Atlas | AtlasInput
+  /** The same as `model`. */
+  atlas?: Atlas | AtlasInput
+  view?: string | View
+  /** The selected capability. */
+  selected?: string | null
+  /** Capabilities to look at. All others become pale. */
+  highlight?: readonly string[] | null
+  /** Show form controls for the parameters of the view. */
+  controls?: boolean
+  /** `false` gives a picture without a tooltip, a selection or keys. */
+  interactive?: boolean
+  /** Show a tooltip, or make your own. A string is shown as text, never as HTML. */
+  tooltip?: boolean | ((node: Capability, atlas: Atlas, view: View) => string | HTMLElement | null)
+  /** The time of a movement between views in milliseconds. 0 is no movement. */
+  motion?: number
+  /** `width` keeps the shape of the view. `box` also fills the height of the element. */
+  fit?: 'width' | 'box'
+  /** The smallest width that a view is drawn for. A smaller element shows a smaller picture. */
+  minWidth?: number
+  onSelect?: (id: string | null) => void
+  onHover?: (id: string | null) => void
+  /** After a user changes a parameter. */
+  onParams?: (params: Record<string, string | number>) => void
+  /** After each drawing, also when data is missing. */
+  onDraw?: (scene: Scene | null, support: Support) => void
+}
+
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+const uids = { next: 0 }
+
+function equal(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+  const keys = Object.keys(a)
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((k) => equal((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+  )
+}
+
+/** One view in one element of a page. */
+export class Mounted {
+  /** The last drawing, or null when the view needs more data. */
+  scene: Scene | null = null
+  atlas!: Atlas
+  view!: View
+  /** The movement between two views, while it runs. */
+  transition: Movement | null = null
+  readonly stage = document.createElement('div')
+  private readonly tip = document.createElement('div')
+  private readonly live = document.createElement('div')
+  private readonly controls = new Controls((key, value, live) => this.setParam(key, value, !live))
+  private readonly uid = 'v' + (uids.next++).toString(36)
+  private options: MountOptions = {}
+  private given: MountOptions['model']
+  private params: ParamValues = {}
+  private selected: string | null = null
+  private hovered: string | null = null
+  private highlighted: readonly string[] | null = null
+  private svgEl: SVGSVGElement | null = null
+  private mark: Mark | null = null
+  private zoom: Box | null = null
+  private size = ''
+  private state!: Support
+  private readonly watch: ResizeObserver
+  private readonly stop = new AbortController()
+
+  constructor(
+    readonly element: HTMLElement,
+    options: MountOptions,
+  ) {
+    addStyle(element)
+    element.classList.add('cv-host')
+    this.stage.className = 'cv-stage'
+    this.tip.className = 'cv-tip'
+    this.tip.setAttribute('aria-hidden', 'true')
+    this.live.className = 'cv-live'
+    this.live.setAttribute('aria-live', 'polite')
+    element.replaceChildren(this.stage, this.controls.element, this.live)
+    this.listen()
+    this.watch = new ResizeObserver(() => {
+      if (this.svgEl && this.measure().key !== this.size) this.render(0)
+    })
+    this.update({ motion: 0, ...options })
+    this.options.motion = options.motion
+    this.watch.observe(this.stage)
+  }
+
+  /** Change any option. What you leave out keeps its value. */
+  update(options: MountOptions): this {
+    const old = this.view
+    const given = options.model ?? options.atlas
+    // A framework sends all options each time. Only what is different needs work.
+    const input = given === this.given ? undefined : given
+    const quiet = this.scene !== null && this.same(options)
+    this.options = { ...this.options, ...options }
+    if (input) {
+      this.given = input
+      this.atlas = input instanceof Atlas ? input : createAtlas(input)
+    }
+    if (!this.atlas) throw new ModelError('missing-model', 'Give a model to `mount`')
+    this.view = viewOf(this.options.view ?? 'map')
+    const changed = old !== this.view
+    if (changed) {
+      this.params = {}
+      this.zoom = null
+    }
+    if (options.params) this.params = { ...this.params, ...options.params }
+    const before = this.selected
+    if ('selected' in options) this.selected = options.selected ?? null
+    if ('highlight' in options) this.highlighted = options.highlight ?? null
+    if (this.selected && !this.atlas.find(this.selected)) this.selected = null
+    const other = before !== this.selected
+    // A parameter that the host gives is stronger than the selection.
+    const fixed = options.params?.[this.view.follows ?? ''] !== undefined
+    if ((changed || other) && !fixed) this.follow()
+    if (quiet && !changed && !(other && this.view.follows)) this.show()
+    else this.render(changed || input ? options.motion : (options.motion ?? 0))
+    return this
+  }
+
+  /** True when these options change nothing except the selection, the highlight and the functions. */
+  private same(options: MountOptions): boolean {
+    const free = ['selected', 'highlight', 'motion', 'tooltip', 'onSelect', 'onHover', 'onParams', 'onDraw']
+    return Object.entries(options).every(([key, value]) => {
+      if (free.includes(key)) return true
+      if (key === 'model' || key === 'atlas') return value === this.given
+      if (key === 'params')
+        return Object.entries(value ?? {}).every(([k, v]) => v === undefined || v === this.scene?.values[k])
+      return equal(value, this.options[key as keyof MountOptions])
+    })
+  }
+
+  /** Select a capability, or nothing. */
+  select(id: string | null): this {
+    return this.update({ selected: id })
+  }
+
+  /** Put a thin ring round a capability, for example when the pointer is on it in another view. */
+  hint(id: string | null): this {
+    if (id !== this.hovered) {
+      this.hovered = id
+      if (!this.transition) this.show()
+    }
+    return this
+  }
+
+  /** Stop a movement at a part of its time, from 0 to 1. */
+  seek(progress: number): this {
+    this.transition?.seek(progress)
+    return this
+  }
+
+  /** Zoom in or out round the middle, or round one capability. */
+  zoomBy(factor: number, id?: string): this {
+    const s = this.scene
+    if (!s) return this
+    const b = this.zoom ?? { x: 0, y: 0, width: s.width, height: s.height }
+    const p = id === undefined ? undefined : s.places.get(id)
+    const x = p ? p.x + p.width / 2 : b.x + b.width / 2,
+      y = p ? p.y + p.height / 2 : b.y + b.height / 2
+    this.zoomAt(factor, x, y, !!p)
+    return this
+  }
+  zoomReset(): this {
+    this.zoom = null
+    this.frame()
+    return this
+  }
+
+  /** The drawing as an SVG file. */
+  svg(options?: SvgOptions): string {
+    return toSvg(this.need(), options)
+  }
+  /** The drawing as a PNG file. */
+  png(options?: PngOptions): Promise<Blob> {
+    return toPng(this.need(), options)
+  }
+
+  destroy() {
+    this.controls.stop()
+    this.transition?.finish()
+    this.watch.disconnect()
+    this.stop.abort()
+    this.element.classList.remove('cv-host', 'cv-fixed')
+    this.element.replaceChildren()
+  }
+
+  private need() {
+    if (!this.scene) throw new MissingDataError(this.state, this.view.title)
+    return this.scene
+  }
+
+  /** The selection sets the parameter that follows it. */
+  private follow() {
+    const key = this.view.follows
+    const node = this.selected ? this.atlas.find(this.selected) : undefined
+    if (key && node)
+      this.params = { ...this.params, [key]: (node.leaves.includes(node) ? node : node.leaves[0]).id }
+  }
+
+  private measure() {
+    const { width, height, frame, fit, minWidth = 860 } = this.options
+    this.element.classList.toggle('cv-fixed', fit === 'box')
+    const box = this.stage.getBoundingClientRect()
+    const w = width ?? Math.max(minWidth, Math.round(box.width) || 1200)
+    const ratio = frame === 'poster' ? 1.5 : (this.view.aspect ?? 1.75)
+    const fills = fit === 'box' && box.width > 0 && box.height > 0
+    const h =
+      height ?? Math.round(fills ? clamp((w * box.height) / box.width, w * 0.4, w * 1.5) : w / ratio)
+    return { width: w, height: h, key: w + 'x' + h }
+  }
+
+  private render(motion?: number) {
+    this.transition?.finish()
+    const { atlas, view } = this
+    const theme = makeTheme(this.options.theme, this.options.fonts)
+    this.state = support(atlas, view, this.options.encode)
+    const host = this.element.style
+    host.setProperty('--cv-focus', theme.dark ? '#7FC4FF' : '#1F5FA8')
+    host.setProperty('--cv-tip', theme.dark ? '#EAF2F4' : '#102B35')
+    host.setProperty('--cv-tip-ink', theme.dark ? '#0C1C24' : '#FFFFFF')
+    host.setProperty('--cv-font', theme.fonts.label.family)
+    if (!this.state.ready) {
+      this.empty(theme.ground, theme.ink)
+      return
+    }
+    const { width, height, key } = this.measure()
+    this.size = key
+    const scene = drawView(atlas, view, {
+      ...this.options,
+      params: this.params,
+      width,
+      height,
+      uid: this.uid,
+    })
+    const mark = sceneMark(scene, { ground: false })
+    const before = this.scene
+    const time = motion ?? this.time(1100)
+    const same = before?.view === view && this.svgEl && this.mark
+    this.colors(scene.ground, scene.ink)
+    this.stage.style.backgroundColor = scene.ground
+    this.scene = scene
+    if (same && !time) {
+      this.stage.classList.add('cv-soft')
+      patch(this.svgEl!, this.mark!, mark)
+    } else {
+      this.stage.classList.remove('cv-soft')
+      const old = this.svgEl
+      const svg = create(mark) as SVGSVGElement
+      svg.classList.add('cv-new')
+      this.stage.querySelector('.cv-empty')?.remove()
+      if (old && time > 0) {
+        old.querySelector('.cv-rings')?.remove()
+        old.classList.replace('cv-new', 'cv-old')
+        this.stage.append(svg)
+        this.svgEl = svg
+        const move = movement(old, svg, atlas, time)
+        this.transition = move
+        void move.done.then(() => {
+          if (this.transition === move) this.transition = null
+          this.show()
+        })
+      } else {
+        old?.remove()
+        this.stage.prepend(svg)
+      }
+      this.svgEl = svg
+    }
+    this.mark = mark
+    this.frame()
+    this.tip.classList.remove('cv-show')
+    if (this.options.interactive !== false) {
+      this.stage.tabIndex = 0
+      this.stage.setAttribute('role', 'application')
+      this.stage.setAttribute(
+        'aria-label',
+        view.title +
+          '. ' +
+          scene.description +
+          ' Use the arrow keys to go from one capability to the next.',
+      )
+      if (!this.tip.isConnected) this.stage.append(this.tip)
+    } else this.stage.removeAttribute('tabindex')
+    this.controls.element.hidden = !this.options.controls
+    if (this.options.controls) this.controls.show(atlas, scene.params, scene.values)
+    if (!this.transition) this.show()
+    this.options.onDraw?.(scene, this.state)
+  }
+
+  /** The controls stand on the ground of the view, which can be dark in a light theme. */
+  private colors(ground: string, ink: string) {
+    const host = this.element.style
+    host.setProperty('--cv-ink', ink)
+    host.setProperty('--cv-ground', ground)
+    host.setProperty('--cv-accent', readable(ground, dark.accent, light.accent))
+    host.setProperty('--cv-surface', mix(ground, ink, 0.05))
+    host.setProperty('--cv-line', mix(ground, ink, 0.25))
+  }
+
+  private empty(ground: string, ink: string) {
+    this.svgEl?.remove()
+    this.stage.querySelector('.cv-empty')?.remove()
+    this.svgEl = this.mark = this.scene = null
+    this.size = ''
+    this.stage.style.backgroundColor = ground
+    this.colors(ground, ink)
+    this.hovered = null
+    this.tip.classList.remove('cv-show')
+    const box = document.createElement('div')
+    box.className = 'cv-empty'
+    const title = document.createElement('strong')
+    title.textContent = this.view.title + ' needs more data'
+    box.append(
+      title,
+      ...this.state.missing.map((m) => {
+        const p = document.createElement('p')
+        p.textContent = m.label + ': ' + m.hint
+        return p
+      }),
+    )
+    this.stage.prepend(box)
+    this.controls.element.hidden = true
+    this.options.onDraw?.(null, this.state)
+  }
+
+  /** A movement for this drawing, or none when the user asks for less motion. */
+  private time(standard: number) {
+    if (this.options.motion !== undefined) return this.options.motion
+    return matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : standard
+  }
+
+  private setParam(key: string, value: string | number, settle = true) {
+    this.params = { ...this.params, [key]: value }
+    if (this.view.follows === key && this.selected !== value) {
+      this.selected = String(value)
+      this.options.onSelect?.(this.selected)
+    }
+    this.render(settle ? this.time(700) : 0)
+    this.options.onParams?.({ ...this.scene?.values })
+  }
+
+  // Selection and highlight ---------------------------------------------------------------------
+
+  /** The elements that stand for a capability here: its own, those of its group, or those below it. */
+  private elements(id: string): Element[] {
+    const all = (x: string) => [
+      ...(this.svgEl?.querySelectorAll('.cv-figure [data-cap="' + CSS.escape(x) + '"]') ?? []),
+    ]
+    const own = all(id)
+    if (own.length) return own
+    const node = this.atlas.find(id)
+    for (let n = node?.parent ?? null; n; n = n.parent) {
+      const up = all(n.id)
+      if (up.length && node!.leaves.includes(node!)) return up
+    }
+    return (node?.leaves ?? []).filter((l) => l !== node).flatMap((l) => all(l.id))
+  }
+
+  private show() {
+    const svg = this.svgEl
+    if (!svg || !this.scene) return
+    svg.querySelector('.cv-rings')?.remove()
+    for (const el of svg.querySelectorAll('.cv-on')) el.classList.remove('cv-on')
+    const lit = this.highlighted
+    svg.classList.toggle('cv-dim', !!lit?.length)
+    if (lit?.length) {
+      const own = new Set(lit.flatMap((id) => this.elements(id)))
+      const nodes = lit
+        .flatMap((id) => this.atlas.find(id)?.leaves ?? [])
+        .flatMap((l) => this.elements(l.id))
+      for (const el of [...own, ...nodes]) el.classList.add('cv-on')
+      svg.classList.toggle('cv-groups', !svg.querySelector('.cv-figure [data-cap]:not([data-group])'))
+    }
+    const rings = document.createElementNS(svg.namespaceURI, 'g') as SVGGElement
+    rings.setAttribute('class', 'cv-rings')
+    const add = (id: string, color: string, width: number) => {
+      const under = this.scene!.ground
+      for (const el of this.elements(id)) {
+        const shape = el.querySelector<SVGGraphicsElement>('[data-mark]') ?? (el as SVGGraphicsElement)
+        const root = svg.getScreenCTM(),
+          own = shape.getScreenCTM()
+        if (!root || !own) continue
+        const m = root.inverse().multiply(own)
+        const b = shape.getBBox()
+        for (const [stroke, wide] of [
+          [under, width + 3],
+          [color, width],
+        ] as const) {
+          let ring: SVGGraphicsElement
+          if (shape.hasAttribute('data-mark')) {
+            ring = shape.cloneNode(false) as SVGGraphicsElement
+            for (const a of [
+              'data-mark',
+              'opacity',
+              'fill-opacity',
+              'stroke-opacity',
+              'stroke-dasharray',
+              'style',
+              'filter',
+            ])
+              ring.removeAttribute(a)
+          } else {
+            ring = document.createElementNS(svg.namespaceURI, 'rect') as SVGGraphicsElement
+            for (const [k, v] of Object.entries({
+              x: b.x - 3,
+              y: b.y,
+              width: b.width + 6,
+              height: b.height,
+              rx: 4,
+            }))
+              ring.setAttribute(k, String(v))
+          }
+          ring.setAttribute('transform', 'matrix(' + [m.a, m.b, m.c, m.d, m.e, m.f].join(' ') + ')')
+          ring.setAttribute('fill', 'none')
+          ring.setAttribute('stroke', stroke)
+          ring.setAttribute('stroke-width', String(wide))
+          ring.setAttribute('stroke-linejoin', 'round')
+          ring.setAttribute('vector-effect', 'non-scaling-stroke')
+          rings.append(ring)
+        }
+      }
+    }
+    if (this.selected) add(this.selected, this.scene.dark ? '#FFFFFF' : this.scene.ink, 3)
+    if (this.hovered && this.hovered !== this.selected) add(this.hovered, this.scene.ink, 1.6)
+    if (rings.childNodes.length) svg.append(rings)
+  }
+
+  // Zoom ----------------------------------------------------------------------------------------
+
+  private frame() {
+    const s = this.scene
+    if (!s || !this.svgEl) return
+    const b = this.zoom ?? { x: 0, y: 0, width: s.width, height: s.height }
+    this.svgEl.setAttribute('viewBox', [b.x, b.y, b.width, b.height].map((v) => +v.toFixed(2)).join(' '))
+    this.stage.classList.toggle('cv-zoomed', !!this.zoom)
+  }
+  private zoomAt(factor: number, x: number, y: number, center = false) {
+    const s = this.scene!
+    const b = this.zoom ?? { x: 0, y: 0, width: s.width, height: s.height }
+    const width = clamp(b.width / factor, s.width / 12, s.width)
+    const k = width / b.width
+    const height = b.height * k
+    this.moveTo({
+      x: center ? x - width / 2 : x - (x - b.x) * k,
+      y: center ? y - height / 2 : y - (y - b.y) * k,
+      width,
+      height,
+    })
+  }
+  private moveTo(b: Box) {
+    const s = this.scene!
+    this.zoom =
+      b.width >= s.width * 0.999
+        ? null
+        : { ...b, x: clamp(b.x, 0, s.width - b.width), y: clamp(b.y, 0, s.height - b.height) }
+    this.frame()
+  }
+  private point(e: { clientX: number; clientY: number }) {
+    const m = this.svgEl!.getScreenCTM()!.inverse()
+    return new DOMPoint(e.clientX, e.clientY).matrixTransform(m)
+  }
+
+  // Pointer and keys ----------------------------------------------------------------------------
+
+  private listen() {
+    const { stage } = this
+    const on = <K extends keyof HTMLElementEventMap>(
+      type: K,
+      f: (e: HTMLElementEventMap[K]) => void,
+      options = {},
+    ) => stage.addEventListener(type, f, { signal: this.stop.signal, ...options })
+    const active = () => this.options.interactive !== false && !!this.scene && !this.transition
+    const capAt = (e: Event) =>
+      (e.target as Element).closest?.('[data-cap]')?.getAttribute('data-cap') ?? null
+    const pointers = new Map<number, { x: number; y: number }>()
+    let moved = false,
+      spread = 0
+
+    on('pointermove', (e) => {
+      if (!active()) return
+      const last = pointers.get(e.pointerId)
+      if (last && this.zoom) {
+        const dx = e.clientX - last.x,
+          dy = e.clientY - last.y
+        if (moved || Math.hypot(dx, dy) > 4) {
+          moved = true
+          stage.classList.add('cv-drag')
+          const k = this.zoom.width / stage.clientWidth
+          pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+          if (pointers.size === 2) {
+            const [a, b] = [...pointers.values()]
+            const now = Math.hypot(a.x - b.x, a.y - b.y)
+            const mid = this.point({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 })
+            if (spread) this.zoomAt(now / spread, mid.x, mid.y)
+            spread = now
+          } else this.moveTo({ ...this.zoom, x: this.zoom.x - dx * k, y: this.zoom.y - dy * k })
+          this.hover(null)
+          return
+        }
+      }
+      if (e.pointerType === 'mouse') this.hover(capAt(e), e)
+    })
+    on('pointerleave', () => this.hover(null))
+    on('pointerdown', (e) => {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      moved = false
+      spread = 0
+    })
+    for (const type of ['pointerup', 'pointercancel'] as const)
+      addEventListener(
+        type,
+        (e) => {
+          pointers.delete(e.pointerId)
+          spread = 0
+          stage.classList.remove('cv-drag')
+        },
+        { signal: this.stop.signal },
+      )
+    on('click', (e) => {
+      if (!active() || moved) return
+      const set = (e.target as Element).closest('[data-set]')?.getAttribute('data-set')
+      if (set) {
+        const at = set.indexOf('=')
+        this.setParam(set.slice(0, at), set.slice(at + 1))
+        return
+      }
+      const id = capAt(e)
+      this.choose(id === this.selected ? null : id)
+      if (id) this.hover(id, e)
+    })
+    on('dblclick', (e) => {
+      if (!active()) return
+      const p = this.point(e)
+      this.zoomAt(this.zoom ? 1e-3 : 2.4, p.x, p.y)
+    })
+    on(
+      'wheel',
+      (e) => {
+        if (!active() || !(e.ctrlKey || e.metaKey)) return
+        e.preventDefault()
+        const p = this.point(e)
+        this.zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.006)), p.x, p.y)
+      },
+      { passive: false },
+    )
+    on('keydown', (e) => {
+      if (!active()) return
+      const ways: Record<string, [number, number]> = {
+        ArrowRight: [1, 0],
+        ArrowLeft: [-1, 0],
+        ArrowDown: [0, 1],
+        ArrowUp: [0, -1],
+      }
+      const way = ways[e.key]
+      if (way && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        const next = this.next(this.hovered ?? this.selected, way)
+        if (next) this.hover(next)
+      } else if ((e.key === 'Enter' || e.key === ' ') && this.hovered)
+        this.choose(this.hovered === this.selected ? null : this.hovered)
+      else if (e.key === 'Escape' && (this.selected || this.hovered || this.zoom)) {
+        this.hover(null)
+        if (this.zoom) this.zoomReset()
+        else this.choose(null)
+      } else if (e.key === '+' || e.key === '=') this.zoomBy(1.5, this.hovered ?? undefined)
+      else if (e.key === '-') this.zoomBy(1 / 1.5)
+      else return
+      e.preventDefault()
+      e.stopPropagation()
+    })
+    on('blur', () => this.hover(null))
+  }
+
+  /** The nearest capability in one direction. */
+  private next(from: string | null, [dx, dy]: [number, number]): string | null {
+    const s = this.scene!
+    const leaves = [...s.places].filter(([id]) =>
+      this.atlas.find(id)?.leaves.includes(this.atlas.find(id)!),
+    )
+    const places = leaves.length ? leaves : [...s.places]
+    const start = from ? s.places.get(from) : undefined
+    const mid = (b: Box) => [b.x + b.width / 2, b.y + b.height / 2]
+    if (!start)
+      return (
+        places.sort(
+          (a, b) => mid(a[1])[1] * 2 + mid(a[1])[0] - (mid(b[1])[1] * 2 + mid(b[1])[0]),
+        )[0]?.[0] ?? null
+      )
+    const [x, y] = mid(start)
+    let best: string | null = null,
+      low = Infinity
+    for (const [id, b] of places) {
+      if (id === from) continue
+      const [u, v] = mid(b)
+      const ahead = (u - x) * dx + (v - y) * dy
+      const aside = Math.abs((u - x) * dy) + Math.abs((v - y) * dx)
+      if (ahead < 1 || ahead < aside * 0.35) continue
+      const cost = ahead + aside * 2.2
+      if (cost < low) {
+        low = cost
+        best = id
+      }
+    }
+    return best
+  }
+
+  private choose(id: string | null) {
+    if (id === this.selected) return
+    this.selected = id
+    this.options.onSelect?.(id)
+    const key = this.view.follows
+    const node = id ? this.atlas.find(id) : undefined
+    const leaf = node && (node.leaves.includes(node) ? node : node.leaves[0])
+    if (key && leaf && this.params[key] !== leaf.id) this.setParam(key, leaf.id)
+    else this.show()
+  }
+
+  private hover(id: string | null, at?: MouseEvent) {
+    const change = id !== this.hovered
+    if (change) {
+      this.hovered = id
+      this.show()
+      this.options.onHover?.(id)
+    }
+    const node = id ? this.atlas.find(id) : undefined
+    if (!node || !this.scene || this.options.tooltip === false) {
+      this.tip.classList.remove('cv-show')
+      return
+    }
+    if (change || !this.tip.childNodes.length) {
+      const content = this.describe(node)
+      if (!content) {
+        this.tip.classList.remove('cv-show')
+        return
+      }
+      this.tip.replaceChildren(content)
+    }
+    const stage = this.stage.getBoundingClientRect()
+    let x: number, y: number
+    if (at) {
+      x = at.clientX - stage.left
+      y = at.clientY - stage.top
+    } else {
+      const b = this.elements(node.id)[0]?.getBoundingClientRect()
+      if (!b) return
+      x = b.right - stage.left
+      y = b.top - stage.top + b.height / 2
+      this.live.textContent = this.tip.textContent
+    }
+    const w = this.tip.offsetWidth,
+      h = this.tip.offsetHeight
+    const left = x + 16 + w > stage.width - 6 ? x - 16 - w : x + 16
+    this.tip.style.transform =
+      'translate(' +
+      clamp(left, 6, Math.max(6, stage.width - w - 6)) +
+      'px,' +
+      clamp(y + 14, 6, Math.max(6, stage.height - h - 6)) +
+      'px)'
+    this.tip.classList.add('cv-show')
+  }
+
+  private describe(node: Capability): globalThis.Node | null {
+    const make = this.options.tooltip
+    if (typeof make === 'function') {
+      const own = make(node, this.atlas, this.view)
+      return typeof own === 'string' ? document.createTextNode(own) : own
+    }
+    const box = document.createElement('div')
+    const el = (tag: string, text: string) => {
+      const e = document.createElement(tag)
+      e.textContent = text
+      return e
+    }
+    box.append(el('b', node.name))
+    const path = this.atlas.path(node).slice(0, -1)
+    if (path.length) box.append(el('small', path.map((p) => p.name).join(' / ')))
+    const data = new Data(this.atlas, this.view, this.state.encoding)
+    const rows = facts(data, node)
+    if (rows.length) {
+      const dl = document.createElement('dl')
+      for (const [k, v] of rows) dl.append(el('dt', k), el('dd', v))
+      box.append(dl)
+    }
+    return box
+  }
+}
+
+/** What the current view knows about one capability, as pairs of a label and a value. */
+export function facts(data: Data, node: Capability): [string, string][] {
+  const rows: [string, string][] = []
+  const { atlas } = data
+  for (const ch of data.view.channels) {
+    if (!data.has(ch.key)) continue
+    if (ch.kind === 'measure' || ch.kind === 'measures')
+      for (const id of [data.encoding[ch.key]].flat()) {
+        const m = atlas.measures.get(id)
+        if (!m || rows.some((r) => r[0] === m.label)) continue
+        const v = atlas.value(m, node)
+        if (m.type === 'number' || m.type === 'date')
+          rows.push([m.label, data.bind(m).text(atlas.number(m, node))])
+        else if (m.type === 'series') {
+          if (Array.isArray(v) && v.length)
+            rows.push(['Highest ' + m.label.toLowerCase(), data.bind(m).text(Math.max(...(v as number[])))])
+        } else if (v !== undefined)
+          rows.push([m.label, m.categories.find((c) => c.value === String(v))?.label ?? String(v)])
+      }
+    else if (ch.kind === 'set') {
+      const set = data.set(ch.key)!
+      const own = new Set(node.leaves)
+      const items = set.items.filter((i) => i.nodes.some((x) => own.has(x)))
+      if (items.length)
+        rows.push([
+          set.label,
+          items.length > 2 ? String(items.length) : items.map((i) => i.name).join(', '),
+        ])
+    } else if (ch.kind === 'links') {
+      const own = new Set(node.leaves)
+      const count = (a: 'from' | 'to', b: 'from' | 'to') =>
+        new Set(atlas.links.filter((l) => own.has(l[a]) && !own.has(l[b])).map((l) => l[b])).size
+      rows.push(['Needs', String(count('to', 'from'))], ['Is needed by', String(count('from', 'to'))])
+    }
+  }
+  return rows
+}
+
+/** Show a view in an element of a page. */
+export function mount(target: HTMLElement | string, options: MountOptions): Mounted {
+  const el = typeof target === 'string' ? document.querySelector<HTMLElement>(target) : target
+  if (!el) throw new ModelError('missing-element', 'No element fits ' + String(target))
+  return new Mounted(el, options)
+}

@@ -1,0 +1,213 @@
+import type { Node } from '../model/types.js'
+import { n, path, rect } from '../scene/node.js'
+import type { Point } from '../scene/geometry.js'
+import { halo, lower } from './parts.js'
+import { count, defineView, list } from './view.js'
+
+/** A smooth value between two points of a series. */
+const between = (v: readonly number[], x: number) => {
+  const i = Math.max(0, Math.min(v.length - 1, Math.floor(x)))
+  const at = (k: number) => v[Math.max(0, Math.min(v.length - 1, k))]
+  const t = x - i
+  const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+  return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
+}
+
+export const pulse = defineView({
+  id: 'pulse',
+  title: 'Pulse',
+  question: 'When is each capability busy?',
+  family: 'change',
+  guide:
+    'Each line shows the load on one group. Orange shows a load above the limit. The light columns show the times when no group is above the limit. Use these times for large changes.',
+  aspect: 1.6,
+  ground: (t) => (t.dark ? '#0A1A22' : '#0E2430'),
+  channels: [
+    {
+      key: 'load',
+      label: 'Load',
+      kind: 'measure',
+      roles: ['load'],
+      types: ['series'],
+      any: true,
+      hint: 'Add a list of numbers to each group or capability, such as the load for each week. Give the measure a limit.',
+    },
+  ],
+  draw(c) {
+    const m = c.measure('load').measure
+    const data = c.atlas.groups.flatMap((group) => {
+      const v = c.atlas.value(m, group)
+      return Array.isArray(v) && v.length > 1 ? [{ group, v: v as number[] }] : []
+    })
+    const many = data.length > 48
+    const rows = many ? data.slice(0, 48) : data
+    const steps = Math.max(2, ...rows.map((r) => r.v.length))
+    const all = rows.flatMap((r) => r.v)
+    const limit = m.limit ?? Infinity
+    const low = Math.min(...all),
+      high = Math.max(...all, Number.isFinite(limit) ? limit * 1.05 : -Infinity)
+    const names = Math.min(
+      190,
+      c.width * 0.2,
+      20 + Math.max(...rows.map((r) => c.text.width(r.group.short, 14, 600))),
+    )
+    const x0 = names,
+      x1 = c.width
+    const X = (i: number) => x0 + (i / (steps - 1)) * (x1 - x0)
+    const head = 28,
+      foot = 24
+    const tall = c.height - head - foot
+    const pitch = tall / (rows.length + 1.9)
+    const top = head + pitch * 2.4
+    const amp = (pitch * 3.1) / (high - low || 1)
+    const size = Math.max(8.5, Math.min(14.5, pitch * 0.56))
+    const labels = m.labels ?? []
+    labels.forEach((s, i) => {
+      const x = x0 + ((i + 0.5) / labels.length) * (x1 - x0)
+      if (c.text.width(s, 14.5, 600) < (x1 - x0) / labels.length + 4 || i % 2 === 0)
+        c.add(c.label(x, 14, s, 14.5, { 'text-anchor': 'middle', 'font-weight': 600, fill: '#D6E4E9' }))
+    })
+    const over = Array.from({ length: steps }, (_, i) => rows.filter((r) => (r.v[i] ?? 0) > limit))
+    const night = c.ground
+    const ridges = rows.map(({ group, v }, i) => {
+      const base = top + i * pitch
+      const y = (value: number) => base - (value - low) * amp
+      const fine: Point[] = []
+      const part = Math.max(1, Math.round(240 / steps))
+      for (let k = 0; k <= (v.length - 1) * part; k++) fine.push([k / part, between(v, k / part)])
+      const curve = fine.map(([k, z]) => n(X(k)) + ' ' + n(y(z))).join('L')
+      const end = n(X(v.length - 1))
+      let hot = '',
+        run: Point[] = []
+      const close = () => {
+        if (run.length > 1)
+          hot +=
+            'M' +
+            n(X(run[0][0])) +
+            ' ' +
+            n(y(limit)) +
+            'L' +
+            run.map(([k, z]) => n(X(k)) + ' ' + n(y(z))).join('L') +
+            'L' +
+            n(X(run[run.length - 1][0])) +
+            ' ' +
+            n(y(limit)) +
+            'Z'
+        run = []
+      }
+      for (const p of fine)
+        if (p[1] > limit) run.push(p)
+        else close()
+      close()
+      return c.cap(
+        group,
+        { x: 0, y: base - pitch, width: c.width, height: pitch },
+        { 'data-group': 1 },
+        path('M' + n(x0) + ' ' + n(base + 4) + 'L' + curve + 'L' + end + ' ' + n(base + 4) + 'Z', {
+          fill: night,
+          'fill-opacity': 0.94,
+          'data-mark': 1,
+        }),
+        hot && path(hot, { fill: '#FF8552' }),
+        path('M' + curve, { fill: 'none', stroke: '#FFFFFF', 'stroke-width': 1.6 }),
+        c.label(x0 - 12, base - pitch * 0.3, c.text.cut(group.short, size, names - 14, 600), size, {
+          'text-anchor': 'end',
+          'font-weight': hot ? 600 : 500,
+          fill: hot ? '#FFFFFF' : '#B9CDD5',
+        }),
+      )
+    })
+    c.add(ridges)
+    // The longest times without an overload.
+    const runs: Point[] = []
+    if (Number.isFinite(limit)) {
+      let from = -1
+      for (let i = 0; i <= steps; i++) {
+        const calm = i < steps && !over[i].length && !over[i - 1]?.length && !over[i + 1]?.length
+        if (calm && from < 0) from = i
+        if (!calm && from >= 0) {
+          runs.push([from, i - 1])
+          from = -1
+        }
+      }
+    }
+    const quiet = runs.sort((a, b) => b[1] - b[0] - (a[1] - a[0])).slice(0, 3)
+    const name =
+      steps === 52 || steps === 53
+        ? 'week'
+        : steps === 12
+          ? 'month'
+          : steps === 4
+            ? 'quarter'
+            : steps === 24
+              ? 'hour'
+              : 'step'
+    const span = ([a, b]: Point) =>
+      a === b
+        ? name[0].toUpperCase() + name.slice(1) + ' ' + (a + 1)
+        : name[0].toUpperCase() + name.slice(1) + 's ' + (a + 1) + ' to ' + (b + 1)
+    let right = -Infinity
+    for (const q of [...quiet].sort((a, b) => a[0] - b[0])) {
+      const xa = X(Math.max(0, q[0] - 0.5)),
+        xb = X(Math.min(steps - 1, q[1] + 0.5))
+      const mid = (xa + xb) / 2,
+        w = c.text.width(span(q), 14, 600)
+      c.add(
+        rect(xa, head - 4, xb - xa, c.height - head - foot + 6, {
+          fill: '#9FD3E6',
+          'fill-opacity': 0.17,
+          'pointer-events': 'none',
+        }),
+      )
+      if (mid - w / 2 > right + 6) {
+        c.add(
+          c.label(Math.min(mid, c.width - w / 2), c.height - 6, span(q), 14, {
+            'text-anchor': 'middle',
+            'font-weight': 600,
+            fill: '#CFE8F1',
+            ...halo(night, 3),
+          }),
+        )
+        right = mid + w / 2
+      }
+    }
+    c.legends.push({
+      type: 'items',
+      items: [
+        ...(Number.isFinite(limit)
+          ? [
+              { label: 'Above ' + limit + (m.unit ? ' ' + m.unit : ''), color: '#FF8552' },
+              { label: 'No group is above the limit', color: '#2F4F5D' },
+            ]
+          : []),
+        { label: m.label, color: '#FFFFFF', shape: 'line' as const },
+      ],
+    })
+    if (quiet.length)
+      c.find('The best times for a large change: ' + list(quiet.map((q) => span(q).toLowerCase())) + '.')
+    const peak = over.map((r, i) => ({ i, r })).sort((a, b) => b.r.length - a.r.length)[0]
+    if (peak?.r.length)
+      c.find(
+        'The busiest time is ' +
+          name +
+          ' ' +
+          (peak.i + 1) +
+          '. ' +
+          count(peak.r.length, 'group') +
+          (peak.r.length === 1 ? ' is' : ' are') +
+          ' above the limit: ' +
+          list(peak.r.map((r) => r.group.short)) +
+          '.',
+        peak.r.map((r) => r.group),
+      )
+    else c.find('No group is above the limit.')
+    const worst = rows
+      .map((r) => ({ g: r.group as Node, k: r.v.filter((v) => v > limit).length }))
+      .sort((a, b) => b.k - a.k)[0]
+    if (worst?.k)
+      c.find(worst.g.name + ' is above the limit in ' + worst.k + ' of ' + steps + ' ' + name + 's.', [
+        worst.g,
+      ])
+    c.description = 'Ridge lines of ' + lower(m.label) + ' for ' + rows.length + ' groups.'
+  },
+})

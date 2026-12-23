@@ -1,0 +1,335 @@
+import { severity } from '../model/roles.js'
+import type { Item, Link, Node } from '../model/types.js'
+import { circle, g, line, n, path, rect } from '../scene/node.js'
+import type { Mark } from '../scene/node.js'
+import { polar, range } from '../scene/geometry.js'
+import { hours } from '../scene/wave.js'
+import { lower } from './parts.js'
+import { count, defineView, list } from './view.js'
+import type { Data } from './view.js'
+
+const busiest = (data: Data) =>
+  data.atlas.memo('most links', () => {
+    const uses = new Map<Node, number>()
+    for (const l of data.links) for (const x of [l.from, l.to]) uses.set(x, (uses.get(x) ?? 0) + 1)
+    return data.atlas.leaves.reduce((a, b) => ((uses.get(b) ?? 0) > (uses.get(a) ?? 0) ? b : a))
+  })
+
+export const compass = defineView({
+  id: 'compass',
+  title: 'Compass',
+  question: 'What is around this one capability?',
+  family: 'connection',
+  guide:
+    'One capability is at the centre. North shows the products that use it. South shows the technology below it. West shows what it needs. East shows what needs it. Select a neighbour to go there.',
+  aspect: 1.75,
+  ground: (t) => (t.dark ? t.ground : '#F2F5F6'),
+  follows: 'capability',
+  channels: [
+    {
+      key: 'links',
+      label: 'Links',
+      kind: 'links',
+      hint: 'Add links between capabilities: from the one that supplies to the one that receives.',
+    },
+    {
+      key: 'north',
+      label: 'Products',
+      kind: 'set',
+      roles: ['products', 'journeys'],
+      optional: true,
+      hint: 'Add a set of products.',
+    },
+    {
+      key: 'south',
+      label: 'Technology',
+      kind: 'set',
+      roles: ['systems'],
+      optional: true,
+      hint: 'Add a set of systems.',
+    },
+  ],
+  params: (data) => [
+    { key: 'capability', label: 'Capability', type: 'capability', default: busiest(data).id },
+  ],
+  draw(c) {
+    const me = c.atlas.find(String(c.param('capability')))?.leaves[0] ?? c.atlas.leaves[0]
+    const cx = c.width / 2,
+      cy = c.height / 2
+    const big = Math.min(c.width * 0.21, cy - 72)
+    const night = c.theme.dark
+    const soft = night ? '#1C343F' : '#DCE6EA'
+    // The rose.
+    c.add(
+      circle(cx, cy, big, { fill: 'none', stroke: c.tint(c.quiet, 0.65), 'stroke-width': 1.6 }),
+      circle(cx, cy, big * 0.76, { fill: 'none', stroke: c.tint(c.quiet, 0.75) }),
+      range(72).map((i) => {
+        const a = (i * Math.PI) / 36
+        const p = polar(cx, cy, big, a),
+          q = polar(cx, cy, big - (i % 6 ? 6 : 14), a)
+        return line(p[0], p[1], q[0], q[1], { stroke: c.tint(c.quiet, 0.55), 'stroke-width': 1.2 })
+      }),
+      range(8).map((i) => {
+        const main = i % 2 === 0
+        const L = big * (main ? 0.71 : 0.45),
+          w = big * (main ? 0.11 : 0.075)
+        return g(
+          { transform: 'translate(' + n(cx) + ' ' + n(cy) + ') rotate(' + i * 45 + ')' },
+          path('M0 ' + n(-L) + 'L' + n(w) + ' ' + n(-w) + 'L0 0Z', {
+            fill: main ? c.tint(c.quiet, 0.68) : soft,
+          }),
+          path('M0 ' + n(-L) + 'L' + n(-w) + ' ' + n(-w) + 'L0 0Z', {
+            fill: main ? c.tint(c.quiet, 0.83) : c.tint(soft, 0.5),
+          }),
+        )
+      }),
+    )
+    const sort = (l: Link[]) => l.sort((a, b) => (a.delay ?? 1e9) - (b.delay ?? 1e9) || b.weight - a.weight)
+    const west = sort(c.links.filter((l) => l.to === me)),
+      east = sort(c.links.filter((l) => l.from === me))
+    const cardW = Math.min(262, c.width * 0.2),
+      cardH = 42,
+      pitch = 50
+    const most = Math.max(1, Math.floor((c.height - 40) / pitch))
+    const half = Math.min(126, big * 0.47),
+      tall = Math.min(92, big * 0.36)
+    const side = (all: Link[], isWest: boolean) => {
+      const shown = all.slice(0, all.length > most ? most - 1 : most)
+      const rest = all.length - shown.length
+      const rows = shown.length + (rest ? 1 : 0)
+      const top = cy - (rows * pitch) / 2 + 14
+      const x = isWest ? 0 : c.width - cardW
+      const title = isWest ? 'Needs' : 'Is needed by'
+      const head = c.label(x, top - 14, title, 16.5, { 'font-weight': 700 })
+      const num = c.label(x + c.text.width(title + ' ', 16.5, 700) + 4, top - 14, String(all.length), 16.5)
+      const marks: Mark[] = [head, num]
+      const wires: Mark[] = []
+      shown.forEach((l, i) => {
+        const node = isWest ? l.from : l.to
+        const y = top + i * pitch,
+          mid = y + cardH / 2
+        const fast = l.delay === undefined ? 3 : l.delay <= 4 ? 5 : l.delay <= 24 ? 3 : 1.5
+        const a = isWest ? cardW : cx + half,
+          b = isWest ? cx - half : c.width - cardW
+        const ya = isWest ? mid : cy,
+          yb = isWest ? cy : mid
+        const m = (b - a) * 0.5
+        wires.push(
+          path('M' + n(a) + ' ' + n(ya) + 'C' + [a + m, ya, b - m, yb, b, yb].map(n).join(' '), {
+            fill: 'none',
+            stroke: isWest ? c.tint(c.quiet, 0.15) : c.theme.alert,
+            'stroke-width': fast,
+            'stroke-opacity': 0.85,
+          }),
+        )
+        const time = l.delay === undefined ? '' : hours(l.delay)
+        const tw = c.text.width(time, 12.5, 700)
+        const name = c.text.place(node.short, {
+          width: cardW - 46 - tw,
+          height: cardH - 8,
+          max: 14.5,
+          min: 10,
+          lines: 2,
+        })
+        const dot = isWest ? x + cardW - 15 : x + 15
+        marks.push(
+          c.cap(
+            node,
+            { x, y, width: cardW, height: cardH },
+            {},
+            rect(x, y, cardW, cardH, {
+              rx: 6,
+              fill: c.theme.surface,
+              stroke: c.tint(c.quiet, 0.6),
+              'data-mark': 1,
+            }),
+            circle(dot, mid, 6, { fill: c.color(node) }),
+            c.block(isWest ? x + cardW - 29 : x + 29, mid, name, {
+              'text-anchor': isWest ? 'end' : 'start',
+              fill: c.on(c.theme.surface),
+            }),
+            time &&
+              c.label(isWest ? x + 12 : x + cardW - 12, mid + 4.5, time, 12.5, {
+                'text-anchor': isWest ? 'start' : 'end',
+                'font-weight': 700,
+                fill: c.on(c.theme.surface),
+              }),
+          ),
+        )
+      })
+      if (rest)
+        marks.push(
+          c.label(
+            isWest ? cardW - 4 : x + 4,
+            top + shown.length * pitch + 24,
+            'and ' + rest + ' more',
+            14,
+            { 'text-anchor': isWest ? 'end' : 'start', fill: c.quiet },
+          ),
+        )
+      if (!all.length) marks.push(c.label(x, top + 18, 'No link in the model', 14, { fill: c.quiet }))
+      return { marks, wires }
+    }
+    const L = side(west, true),
+      R = side(east, false)
+    c.add(L.wires, R.wires, L.marks, R.marks)
+    // Chips in the north and the south.
+    const chips = (items: Item[], y: number, south: boolean) => {
+      const wide = c.width - 2 * cardW - 60
+      const size = 14
+      const rows: { item: Item; w: number }[][] = [[]]
+      let used = 0
+      for (const item of items) {
+        const w = c.text.width(item.name, size, 600) + (south ? 38 : 24)
+        if (used + w > wide && used) {
+          rows.push([])
+          used = 0
+        }
+        rows[rows.length - 1].push({ item, w })
+        used += w + 8
+      }
+      const shown = rows.slice(0, 1)
+      const hidden = items.length - shown.flat().length
+      if (hidden)
+        shown[0][shown[0].length - 1].item = {
+          ...shown[0][shown[0].length - 1].item,
+          name: '+ ' + (hidden + 1) + ' more',
+        }
+      return shown.flatMap((row, r): Mark[] => {
+        let x = cx - (row.reduce((a, q) => a + q.w + 8, 0) - 8) / 2
+        const yy = south ? y + r * 38 : y - (shown.length - 1 - r) * 38
+        return row.map(({ item, w }) => {
+          const bad = severity(item.state)
+          const fill = south ? c.theme.surface : c.ink
+          const mark = g(
+            { 'data-item': (south ? c.set('south')! : c.set('north')!).id + '/' + item.id },
+            rect(x, yy, w, 31, { rx: south ? 4 : 15.5, fill, stroke: south ? c.tint(c.quiet, 0.6) : null }),
+            south &&
+              rect(x + 10, yy + 9.5, 12, 12, {
+                rx: 2,
+                fill: ['#5C8C7A', '#D99A00', '#C63D22', night ? '#050E13' : '#102B35'][bad],
+              }),
+            c.label(x + (south ? 28 : 12), yy + 20.5, item.name, size, {
+              'font-weight': 600,
+              fill: c.on(fill),
+            }),
+          )
+          x += w + 8
+          return mark
+        })
+      })
+    }
+    const north = c.set('north'),
+      south = c.set('south')
+    const uses = north?.items.filter((i) => i.nodes.includes(me)) ?? []
+    const below = south?.items.filter((i) => i.nodes.includes(me)) ?? []
+    const order = south?.layers ?? []
+    below.sort((a, b) => order.indexOf(a.layer ?? '') - order.indexOf(b.layer ?? ''))
+    if (north) {
+      const y = cy - big - 40
+      c.add(
+        uses.length > 0 &&
+          c.label(cx, y - 10, north.label + ' that use it', 14, {
+            'text-anchor': 'middle',
+            'font-weight': 700,
+          }),
+      )
+      c.add(
+        uses.length
+          ? chips(uses, y, false)
+          : c.label(cx, y + 21, 'No direct ' + lower(north.label).replace(/s$/, ''), 14, {
+              'text-anchor': 'middle',
+              fill: c.quiet,
+            }),
+      )
+    }
+    if (south) {
+      const y = cy + big + 32
+      c.add(
+        below.length > 0 &&
+          c.label(cx, y - 9, south.label + ' below it', 14, {
+            'text-anchor': 'middle',
+            'font-weight': 700,
+          }),
+      )
+      c.add(
+        below.length
+          ? chips(below, y, true)
+          : c.label(cx, y + 21, 'No technology in the model', 14, {
+              'text-anchor': 'middle',
+              fill: c.quiet,
+            }),
+      )
+    }
+    const hue = night ? c.color(me) : c.shade(c.color(me), 0.3)
+    const ink = c.on(hue)
+    const name = c.text.place(me.name, {
+      width: half * 2 - 28,
+      height: tall * 0.95,
+      max: 25,
+      min: 12,
+      weight: 700,
+      lines: 3,
+    })
+    const facts = [...c.atlas.measures.values()]
+      .filter((m) => m.type === 'number' && m.role && m.role !== 'aspect' && m.role !== 'partner')
+      .slice(0, 3)
+      .map((m) => c.bind(m))
+      .filter((m) => m.of(me) !== undefined)
+      .map((m) => m.label + ' ' + m.text(m.of(me)))
+    const lines = facts.slice(0, tall > 70 ? 3 : 2).map((f) => c.text.cut(f, 13, half * 2 - 16))
+    const all = name.height + 22 + lines.length * 17
+    c.add(
+      c.cap(
+        me,
+        { x: cx - half, y: cy - tall, width: half * 2, height: tall * 2 },
+        {},
+        rect(cx - half, cy - tall, half * 2, tall * 2, { rx: 10, fill: hue, 'data-mark': 1 }),
+        c.label(
+          cx,
+          cy - all / 2 + 11,
+          c.text.cut(
+            me.group.implicit ? me.domain.short : me.domain.short + ' / ' + me.group.short,
+            12.5,
+            half * 2 - 16,
+          ),
+          12.5,
+          { 'text-anchor': 'middle', fill: ink },
+        ),
+        c.lines(cx, cy - all / 2 + 20 + name.size, name.lines, name.size, name.leading, {
+          'text-anchor': 'middle',
+          'font-weight': 700,
+          fill: ink,
+        }),
+        c.lines(cx, cy - all / 2 + 36 + name.height, lines, 13, 17, { 'text-anchor': 'middle', fill: ink }),
+      ),
+    )
+    c.legends.push({
+      type: 'items',
+      items: [
+        { label: 'What it needs', color: c.tint(c.quiet, 0.15), shape: 'line' },
+        { label: 'What needs it. A wide line is a fast effect', color: c.theme.alert, shape: 'line' },
+      ],
+    })
+    c.find(
+      me.name +
+        ' needs ' +
+        count(west.length, 'capability') +
+        '. ' +
+        count(east.length, 'capability') +
+        (east.length === 1 ? ' needs it.' : ' need it.'),
+      [me, ...west.map((l) => l.from), ...east.map((l) => l.to)],
+    )
+    const fast = east.filter((l) => l.delay !== undefined && l.delay <= 4)
+    if (fast.length)
+      c.find(
+        'A failure reaches ' + list(fast.map((l) => l.to.short)) + ' in four hours or less.',
+        fast.map((l) => l.to),
+      )
+    const poor = below.filter((i) => severity(i.state) === 2)
+    if (poor.length)
+      c.find('It stands on ' + list(poor.map((i) => i.name)) + ', at the end of support.', [me])
+    c.description =
+      me.name + ' at the centre, with ' + count(west.length + east.length, 'link') + ' around it.'
+  },
+})

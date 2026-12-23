@@ -1,6 +1,6 @@
 # CapViz workbench
 
-[Open the workbench](https://thomasrohde.github.io/CapViz/workbench/) or [run it locally](../README.md#run-the-workbench). The examples below use the hosted version. To open one locally, copy the query string starting with `?` to the end of your local workbench URL. Imported models are processed in the browser.
+[Open the workbench](https://thomasrohde.github.io/CapViz/workbench/) or [run it locally](engine.md#run-the-workbench). The examples below use the hosted version. To open one locally, copy the query string starting with `?` to the end of your local workbench URL. Imported models are processed in the browser.
 
 ## Explore a model
 

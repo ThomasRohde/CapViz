@@ -1,7 +1,7 @@
 {
   "name": "capviz",
-  "version": "0.1.0",
-  "description": "Create, compare and export business capability maps with a deterministic TypeScript layout engine and browser workbench.",
+  "version": "1.0.0",
+  "description": "See one capability model in 22 ways. A TypeScript library without dependencies, for the browser and for Node.",
   "homepage": "https://thomasrohde.github.io/CapViz/",
   "repository": {
     "type": "git",
@@ -11,39 +11,55 @@
     "url": "https://github.com/ThomasRohde/CapViz/issues"
   },
   "keywords": [
+    "capability-map",
     "business-capabilities",
     "business-architecture",
     "enterprise-architecture",
-    "diagram-layout",
     "data-visualization",
     "svg",
+    "diagram",
     "typescript"
   ],
   "license": "MIT",
   "private": true,
   "files": [
+    "dist/capviz.*",
     "dist/index.*",
+    "dist/model",
+    "dist/scene",
+    "dist/views",
+    "dist/dom",
     "dist/core",
     "dist/algorithms",
     "dist/evaluation",
     "dist/render",
     "dist/experiments",
+    "fonts",
+    "schema",
+    "models",
     "cli",
     "data",
     "examples",
-    "docs/api.md",
-    "docs/evaluation.md",
-    "docs/algorithm.md"
+    "docs/*.md"
   ],
   "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
   "engines": {
     "node": ">=22"
   },
   "exports": {
     ".": {
+      "types": "./dist/capviz.d.ts",
+      "import": "./dist/capviz.js"
+    },
+    "./engine": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./fonts.css": "./fonts/fonts.css",
+    "./schema.json": "./schema/model-v1.json",
     "./evaluation": {
       "types": "./dist/evaluation/index.d.ts",
       "import": "./dist/evaluation/index.js"
@@ -55,13 +71,14 @@
     "./experiments": {
       "types": "./dist/experiments/sequence.d.ts",
       "import": "./dist/experiments/sequence.js"
-    }
+    },
+    "./models/*": "./models/*"
   },
   "bin": {
     "capviz": "./cli/capviz.mjs"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.app.json",
     "start": "node tools/serve.mjs",
     "build:pages": "npm run build && node tools/pages.mjs",
     "test:pages": "npm run build:pages && node tests/pages.mjs",
@@ -76,11 +93,11 @@
     "benchmark:r6": "npm run build && node tools/run6.mjs && node tools/run6-plates.mjs",
     "review:r6": "npm run verify:r6 && node tools/score-six.mjs && node tools/score-six.mjs --new",
     "review:r6:render": "npm run verify:r6 && node tools/probe-six.mjs && node tools/blind-six.mjs && node tools/blind-six.mjs --new",
-    "test:browser": "npm run build && node tests/browser.mjs",
-    "screenshots": "npm run test:browser -- --docs",
+    "test:browser": "npm run build && node tests/browser.mjs && node tests/atlas.mjs",
+    "screenshots": "npm run build && node tests/browser.mjs --docs",
     "test:package": "npm run build && node tools/package-check.mjs",
     "examples": "npm run build && node examples/integrate.mjs && node examples/auto.mjs",
-    "prepack": "npm run build"
+    "prepare": "npm run build"
   },
   "devDependencies": {
     "typescript": "5.9.3",

@@ -1,0 +1,238 @@
+import { circle, line, path } from '../scene/node.js'
+import { mean, polar, ring } from '../scene/geometry.js'
+import { halo, known, lower, panel, ticks } from './parts.js'
+import { decimal, defineView, list } from './view.js'
+
+export const iris = defineView({
+  id: 'iris',
+  title: 'Iris',
+  question: 'How far is each capability from its target?',
+  family: 'quality',
+  guide:
+    'The full model in one circle. Each spoke is one capability. Solid colour shows the value now. Pale colour shows the gap. The dark edge is the target.',
+  aspect: 1.5,
+  channels: [
+    {
+      key: 'now',
+      label: 'Now',
+      kind: 'measure',
+      roles: ['maturity', 'risk'],
+      any: true,
+      hint: 'Add a measure of the present state, such as maturity.',
+    },
+    {
+      key: 'target',
+      label: 'Target',
+      kind: 'measure',
+      roles: ['target'],
+      hint: 'Add the target for each capability, on the same scale.',
+    },
+    {
+      key: 'weight',
+      label: 'Importance',
+      kind: 'measure',
+      roles: ['importance'],
+      optional: true,
+      hint: 'Add the importance.',
+    },
+  ],
+  draw(c) {
+    const now = c.measure('now'),
+      target = c.measure('target'),
+      weight = c.maybe('weight')
+    const { domains, leaves } = c.atlas
+    const n = leaves.length
+    const cy = c.height / 2
+    const gapAngle = Math.min(0.05, 0.4 / domains.length)
+    const step = (2 * Math.PI - domains.length * gapAngle) / n
+    const long = Math.max(...leaves.map((l) => c.text.width(l.short, 1)))
+    // Find the largest circle that leaves room for the names.
+    let size = 13.5
+    let R = 0
+    for (; size >= 8; size -= 0.5) {
+      R = Math.min(cy, c.width / 2) - Math.min(long, 13) * size - 16
+      if (R * step >= size * 0.98 && R > cy * 0.45) break
+    }
+    const named = size >= 8
+    if (!named) R = Math.min(cy, c.width / 2) - 40
+    // The list of gaps stands at the right. The circle moves to the left when the names need the room.
+    const reach =
+      R +
+      20 +
+      (named ? Math.min(long, 13) * size : Math.max(...domains.map((d) => c.text.width(d.short, 14, 700))))
+    const listW = 225
+    const side = c.width >= 2 * reach + listW + 16
+    const cx = side ? Math.min(c.width / 2, c.width - listW - 16 - reach) : c.width / 2
+    const inner = R * 0.32
+    const low = Math.min(now.low, target.low),
+      high = Math.max(now.high, target.high)
+    const at = (v: number) => inner + ((v - low) / (high - low || 1)) * (R - inner)
+    const marks = ticks(low, high).map((v) => circle(cx, cy, at(v), { fill: 'none', stroke: c.theme.line }))
+    c.add(marks)
+    const gaps = leaves
+      .flatMap((l) => {
+        const a = now.of(l),
+          b = target.of(l)
+        return a === undefined || b === undefined
+          ? []
+          : [{ l, a, b, gap: b - a, rank: (b - a) * (0.2 + (weight?.part(l) ?? 0.8)) }]
+      })
+      .sort((x, y) => y.rank - x.rank)
+    const hot = new Set(
+      gaps
+        .filter((q) => q.gap > 0)
+        .slice(0, 6)
+        .map((q) => q.l),
+    )
+    let a = -Math.PI / 2 + gapAngle / 2
+    const names = []
+    for (const d of domains) {
+      const hue = c.color(d)
+      const start = a
+      for (const l of d.leaves) {
+        const v = now.of(l),
+          t = target.of(l)
+        const m = a + step / 2,
+          a0 = a + step * 0.1,
+          a1 = a + step * 0.9
+        const [bx, by] = polar(cx, cy, (inner + R) / 2, m)
+        const parts = []
+        if (v !== undefined)
+          parts.push(path(ring(cx, cy, inner, Math.max(inner + 1, at(v)), a0, a1), { fill: hue }))
+        else parts.push(path(ring(cx, cy, inner, R, a0, a1), { fill: c.empty }))
+        if (v !== undefined && t !== undefined && t > v)
+          parts.push(path(ring(cx, cy, at(v) + 1.5, at(t), a0, a1), { fill: c.tint(hue, 0.68) }))
+        if (t !== undefined) {
+          const p = polar(cx, cy, at(t), a + step * 0.06),
+            q = polar(cx, cy, at(t), a + step * 0.94)
+          parts.push(line(p[0], p[1], q[0], q[1], { stroke: c.ink, 'stroke-width': 2.4 }))
+        }
+        if (named) {
+          const [x, y] = polar(cx, cy, R + 13, m)
+          const deg = (m * 180) / Math.PI
+          const left = Math.cos(m) < -1e-4
+          parts.push(
+            c.label(0, 0, c.text.cut(l.short, size, 13 * size, hot.has(l) ? 700 : 500), size, {
+              x: null,
+              y: null,
+              transform:
+                'translate(' +
+                x.toFixed(1) +
+                ' ' +
+                y.toFixed(1) +
+                ') rotate(' +
+                (left ? deg + 180 : deg).toFixed(1) +
+                ')',
+              dy: size * 0.34,
+              'text-anchor': left ? 'end' : 'start',
+              'font-weight': hot.has(l) ? 700 : 500,
+            }),
+          )
+        }
+        c.add(c.cap(l, { x: bx - 12, y: by - 12, width: 24, height: 24 }, {}, ...parts))
+        a += step
+      }
+      const mid = (start + a) / 2
+      const [mx, my] = polar(cx, cy, R + 6, mid)
+      c.add(
+        c.cap(
+          d,
+          { x: mx - 20, y: my - 20, width: 40, height: 40 },
+          { 'data-group': 1 },
+          path(ring(cx, cy, R + 3, R + 8, start, a), { fill: hue }),
+        ),
+      )
+      if (!named) {
+        const [x, y] = polar(cx, cy, R + 18, mid)
+        names.push(
+          c.label(x, y + 4, d.short, 14, {
+            'text-anchor': Math.cos(mid) < -0.2 ? 'end' : Math.cos(mid) > 0.2 ? 'start' : 'middle',
+            'font-weight': 700,
+            fill: c.tone(hue),
+          }),
+        )
+      }
+      a += gapAngle
+    }
+    c.add(names)
+    const have = known(leaves, now).map((k) => k.value)
+    const core = inner - 9
+    const goal = known(leaves, target).map((k) => k.value)
+    const ink = c.theme.dark ? c.theme.surface : c.ink
+    c.add(
+      circle(cx, cy, core, { fill: ink }),
+      c.label(cx, cy + core * 0.09, decimal(mean(have)), core * 0.62, {
+        'text-anchor': 'middle',
+        'font-weight': 600,
+        fill: '#FFFFFF',
+      }),
+      c.label(cx, cy + core * 0.42, 'target ' + decimal(mean(goal)), Math.max(10, core * 0.19), {
+        'text-anchor': 'middle',
+        fill: '#C9DAE0',
+      }),
+      ticks(low, high)
+        .filter((v) => v > low)
+        .map((v) =>
+          c.label(cx, cy - at(v) + 4.5, decimal(v), 12, {
+            'text-anchor': 'middle',
+            'font-weight': 700,
+            ...halo(c.ground),
+          }),
+        ),
+    )
+    if (side && gaps.length) {
+      const shown = gaps.filter((q) => q.gap > 0).slice(0, 6)
+      if (shown.length)
+        c.add(
+          panel(
+            c,
+            c.width - listW,
+            c.height - 40 - shown.length * 29,
+            listW,
+            weight ? 'Largest gaps by importance' : 'Largest gaps',
+            shown.map((q) => ({
+              name: q.l.short,
+              value: decimal(q.a) + ' to ' + decimal(q.b),
+              node: q.l,
+            })),
+          ),
+        )
+    }
+    c.domainLegend()
+    const wide = gaps.filter((q) => q.gap > 0)
+    const largest = Math.max(0, ...wide.map((q) => q.gap))
+    if (wide.length)
+      c.find(
+        'The mean ' +
+          lower(now.label) +
+          ' is ' +
+          now.text(mean(have)) +
+          '. The mean target is ' +
+          target.text(mean(goal)) +
+          '.',
+      )
+    if (hot.size) c.find('Close these gaps first: ' + list([...hot].map((l) => l.short)) + '.', [...hot])
+    const done = gaps.filter((q) => q.gap <= 0)
+    if (done.length)
+      c.find(
+        done.length +
+          ' of ' +
+          n +
+          ' capabilities ' +
+          (done.length === 1 ? 'is' : 'are') +
+          ' at the target now.',
+        done.map((q) => q.l),
+      )
+    if (largest)
+      c.find(
+        'The largest gap is ' +
+          now.text(largest) +
+          ', in ' +
+          list(wide.filter((q) => q.gap === largest).map((q) => q.l.short)) +
+          '.',
+        wide.filter((q) => q.gap === largest).map((q) => q.l),
+      )
+    c.description =
+      'A radial chart. Each spoke is a capability. The solid part is the value now, and the pale part is the gap to the target.'
+  },
+})

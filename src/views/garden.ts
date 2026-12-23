@@ -1,0 +1,244 @@
+import { circle, g, n, path } from '../scene/node.js'
+import { mean, random } from '../scene/geometry.js'
+import { lower, rowsOf } from './parts.js'
+import { decimal, defineView, list } from './view.js'
+
+const petal = (long: number, wide: number) =>
+  'M0 0C' +
+  [-wide, -long * 0.35, -wide * 0.85, -long * 0.92, 0, -long].map(n).join(' ') +
+  'C' +
+  [wide * 0.85, -long * 0.92, wide, -long * 0.35, 0, 0].map(n).join(' ') +
+  'Z'
+
+export const garden = defineView({
+  id: 'garden',
+  title: 'Garden',
+  question: 'What holds each group back?',
+  family: 'quality',
+  guide:
+    'Each flower is a group. Each petal is one aspect. A long petal is strong. The white petal is the weakest aspect. A high stem shows a high mean.',
+  ground: (t) => (t.dark ? '#0F211B' : '#DDEBDD'),
+  channels: [
+    {
+      key: 'aspects',
+      label: 'Aspects',
+      kind: 'measures',
+      roles: ['aspect'],
+      min: 3,
+      any: true,
+      hint: 'Add three measures or more on the same scale, such as people, process and data. Give them the role "aspect".',
+    },
+  ],
+  draw(c) {
+    const aspects = c.measures('aspects').slice(0, 9)
+    const k = aspects.length
+    const { domains, groups } = c.atlas
+    const of = domains.map((d) => groups.filter((q) => q.domain === d))
+    const widths = of.map((q) => q.length + 0.3)
+    let best = { unit: 0, rows: [] as number[][] }
+    for (let r = 1; r <= domains.length; r++) {
+      const rows = rowsOf(widths, r)
+      const across = Math.max(...rows.map((q) => q.reduce((a, i) => a + widths[i], 0)))
+      const unit = Math.min(c.width / across, (c.height / rows.length) * 0.31, 190)
+      if (unit > best.unit) best = { unit, rows }
+    }
+    const { unit, rows } = best
+    const high = c.height / rows.length
+    const s = unit / 104
+    const angle = 360 / k
+    const wide = Math.min(18, 88 / k) * s
+    const night = c.theme.dark
+    const hills = night ? ['#17332A', '#1D3F33', '#234A3C'] : ['#CADFCB', '#B9D3BB', '#A9C8AD']
+    const stem = night ? '#5E9A72' : '#3C6B4A',
+      leaf = night ? '#4A8160' : '#5B8E62'
+    const pad = 80
+    const weakest = new Map<string, number>()
+    const scores: { group: (typeof groups)[number]; mean: number }[] = []
+    rows.forEach((row, ri) => {
+      const base = (ri + 1) * high - 44 * s
+      const x1 = c.width + pad
+      const w = x1 + pad
+      const bottom = ri === rows.length - 1 ? c.height + 200 : (ri + 1) * high + 12
+      c.add(
+        path(
+          'M' +
+            -pad +
+            ' ' +
+            n(base) +
+            'C' +
+            [w * 0.17, base - 9 * s, w * 0.3, base + 7 * s, w * 0.5 - pad, base - 2].map(n).join(' ') +
+            'S' +
+            [w * 0.8, base + 8 * s, x1, base - 4 * s].map(n).join(' ') +
+            'V' +
+            n(bottom) +
+            'H' +
+            -pad +
+            'Z',
+          { fill: hills[ri % hills.length] },
+        ),
+      )
+      const used = row.reduce((a, i) => a + widths[i], 0) * unit
+      let x = Math.max(0, (c.width - used) / 2)
+      for (const di of row) {
+        const d = domains[di],
+          hue = c.color(d)
+        const top = base - high + 44 * s + (ri ? 30 : 16) * s
+        const sizeD = Math.max(12, Math.min(18, 17 * s))
+        const flowers = of[di].map((group, j) => {
+          const values = aspects.map((a) => a.part(group))
+          const have = values.filter((v): v is number => v !== undefined)
+          const m = have.length ? mean(have) : 0
+          const lo = have.length ? Math.min(...have) : -1
+          if (have.length === k) {
+            scores.push({ group, mean: m })
+            values.forEach(
+              (v, i) => v === lo && weakest.set(aspects[i].label, (weakest.get(aspects[i].label) ?? 0) + 1),
+            )
+          }
+          const next = random(group.id)
+          const cx0 = x + (j + 0.5 + 0.08) * unit
+          const sway = (next() - 0.5) * 22 * s
+          const head = 70 * s
+          const reach = base - top - sizeD - head * 2
+          const y =
+            base - head * 0.72 - 18 * s - Math.max(0, Math.min(1, (m - 0.12) / 0.7)) * Math.max(0, reach)
+          const cx = cx0 + sway * 0.4
+          const name = c.text.place(group.short, {
+            width: unit - 8,
+            height: 32 * s + 6,
+            max: 14.5 * Math.min(1.15, s),
+            min: 9,
+            weight: 600,
+            lines: 2,
+          })
+          const ly = base - 24 * s
+          return c.cap(
+            group,
+            { x: cx0 - unit / 2, y: y - head, width: unit, height: base - y + head + 34 * s },
+            { 'data-group': 1 },
+            path(
+              'M' +
+                n(cx0) +
+                ' ' +
+                n(base + 4 * s) +
+                'Q' +
+                n(cx0 + sway) +
+                ' ' +
+                n((base + y) / 2) +
+                ' ' +
+                n(cx) +
+                ' ' +
+                n(y),
+              {
+                fill: 'none',
+                stroke: stem,
+                'stroke-width': 3.4 * s,
+                'stroke-linecap': 'round',
+              },
+            ),
+            path(
+              'M' +
+                n(cx0 + 1) +
+                ' ' +
+                n(ly + 14 * s) +
+                'q' +
+                [26 * s, -4 * s, 32 * s, -26 * s].map(n).join(' ') +
+                'q' +
+                [-28 * s, 2 * s, -32 * s, 26 * s].map(n).join(' ') +
+                'z',
+              { fill: leaf },
+            ),
+            m > 0.48 &&
+              path(
+                'M' +
+                  n(cx0) +
+                  ' ' +
+                  n(ly - 10 * s) +
+                  'q' +
+                  [-24 * s, -4 * s, -29 * s, -24 * s].map(n).join(' ') +
+                  'q' +
+                  [26 * s, 2 * s, 29 * s, 24 * s].map(n).join(' ') +
+                  'z',
+                { fill: leaf },
+              ),
+            g(
+              { transform: 'translate(' + n(cx) + ' ' + n(y) + ')' },
+              values.map((v, i) =>
+                path(petal((23 + (v ?? 0) * 49) * s, wide), {
+                  transform: 'rotate(' + n(i * angle) + ')',
+                  fill: v === undefined ? 'none' : v === lo ? '#FFFFFF' : hue,
+                  stroke: v === lo || v === undefined ? (night ? '#0F211B' : c.ink) : c.ground,
+                  'stroke-width': (v === lo ? 1.8 : 1.2) * Math.min(1.2, s),
+                  'stroke-dasharray': v === undefined ? '3 3' : null,
+                }),
+              ),
+              circle(0, 0, 8.5 * s, { 'data-mark': 1, fill: night ? '#0F211B' : c.ink }),
+            ),
+            c.lines(cx0, base + 10 * s + name.size, name.lines, name.size, name.leading, {
+              'text-anchor': 'middle',
+              'font-weight': 600,
+              fill: c.on(hills[ri % hills.length]),
+            }),
+          )
+        })
+        c.add(
+          c.cap(
+            d,
+            { x, y: top - sizeD, width: widths[di] * unit, height: high - 10 },
+            { 'data-group': 1 },
+            c.label(x + 0.1 * unit, top, c.text.cut(d.name, sizeD, widths[di] * unit - 8, 700), sizeD, {
+              'font-weight': 700,
+              fill: c.tone(hue),
+            }),
+          ),
+          ...flowers,
+        )
+        x += widths[di] * unit
+      }
+    })
+    c.legends.push({
+      type: 'art',
+      label: aspects.map((a, i) => i + 1 + ' ' + a.label).join('   '),
+      width: 30,
+      height: 26,
+      marks: [
+        g(
+          { transform: 'translate(15 13)' },
+          aspects.map((_, i) =>
+            path(petal(14, 34 / k), {
+              transform: 'rotate(' + n(i * angle) + ')',
+              fill: c.quiet,
+              stroke: c.ground,
+            }),
+          ),
+          c.label(0, -5, '1', 8.5, { 'text-anchor': 'middle', 'font-weight': 700, fill: c.ground }),
+        ),
+      ],
+    })
+    c.legends.push({ type: 'items', items: [{ label: 'Weakest aspect', color: '#FFFFFF' }] })
+    const order = [...weakest].sort((a, b) => b[1] - a[1])
+    if (order.length)
+      c.find(order[0][0] + ' is the weakest aspect in ' + order[0][1] + ' of ' + groups.length + ' groups.')
+    scores.sort((a, b) => a.mean - b.mean)
+    if (scores.length > 2)
+      c.find(
+        'The smallest flowers are ' +
+          list(scores.slice(0, 3).map((q) => q.group.short)) +
+          '. The best is ' +
+          scores[scores.length - 1].group.short +
+          '.',
+        scores.slice(0, 3).map((q) => q.group),
+      )
+    c.description =
+      groups.length +
+      ' flowers. Each flower shows a group in ' +
+      k +
+      ' aspects: ' +
+      aspects.map((a) => lower(a.label)).join(', ') +
+      '. The scale is from ' +
+      decimal(aspects[0].low) +
+      ' to ' +
+      aspects[0].text(aspects[0].high) +
+      '.'
+  },
+})

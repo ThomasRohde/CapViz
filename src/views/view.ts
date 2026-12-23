@@ -1,0 +1,461 @@
+import { Atlas } from '../model/atlas.js'
+import { ModelError } from '../model/types.js'
+import type { ItemSet, Item, Link, Measure, MeasureType, Node } from '../model/types.js'
+import { legible, mix, ramp, readable } from '../scene/color.js'
+import { g } from '../scene/node.js'
+import type { Attrs, Child, Mark } from '../scene/node.js'
+import type { Box } from '../scene/geometry.js'
+import { TextTools } from '../scene/text.js'
+import type { Fitted } from '../scene/text.js'
+import { pick } from '../scene/theme.js'
+import type { Theme } from '../scene/theme.js'
+
+export type Family = 'overview' | 'quality' | 'strategy' | 'connection' | 'change'
+export const families: Readonly<Record<Family, string>> = {
+  overview: 'What we do and who does it',
+  quality: 'How good we are',
+  strategy: 'Money and strategy',
+  connection: 'What depends on what',
+  change: 'Time and change',
+}
+
+export type ChannelKind = 'measure' | 'measures' | 'links' | 'set' | 'baseline'
+
+/** One kind of data that a view can show. The host binds it to an attribute, or CapViz does. */
+export interface Channel {
+  key: string
+  label: string
+  kind: ChannelKind
+  /** The roles that fit, the best one first. */
+  roles?: readonly string[]
+  /** For a measure. The default is `['number']`. */
+  types?: readonly MeasureType[]
+  /** Use any attribute of the correct type when no role fits. */
+  any?: boolean
+  optional?: boolean
+  /** The least number of measures, for the kind `measures`. */
+  min?: number
+  /** For a set, when the view needs more than capabilities, such as times. */
+  accept?: (set: ItemSet) => boolean
+  /** How to supply the data, in one short sentence. */
+  hint: string
+}
+
+export type Encoding = Readonly<Record<string, string | readonly string[] | false | undefined>>
+
+export type Param =
+  | {
+      key: string
+      label: string
+      type: 'range'
+      min: number
+      max: number
+      step: number
+      default: number
+      unit?: string
+    }
+  | {
+      key: string
+      label: string
+      type: 'choice'
+      options: { value: string; label: string }[]
+      default: string
+    }
+  | { key: string; label: string; type: 'capability'; default: string }
+
+export type ParamValues = Readonly<Record<string, string | number | undefined>>
+
+export interface Missing {
+  channel: string
+  label: string
+  hint: string
+}
+
+/** What a view can and cannot show for one model. */
+export interface Support {
+  view: string
+  ready: boolean
+  /** The attribute, set or list that each channel uses. */
+  encoding: Record<string, string | string[]>
+  missing: Missing[]
+  /** The part of the capabilities that has all required values, from 0 to 1. */
+  coverage: number
+}
+
+export interface Finding {
+  text: string
+  /** The capabilities that the sentence is about. */
+  nodes: string[]
+}
+
+export type Legend =
+  | { type: 'ramp'; label: string; colors: string[]; from: string; to: string }
+  | { type: 'items'; label?: string; items: LegendItem[] }
+  | { type: 'art'; label: string; width: number; height: number; marks: Mark[] }
+export interface LegendItem {
+  label: string
+  color: string
+  shape?: 'square' | 'dot' | 'line' | 'ring' | 'dash'
+}
+
+export interface View {
+  id: string
+  title: string
+  /** The one question that the view answers. */
+  question: string
+  family: Family
+  /** How to read the view, in short sentences. */
+  guide: string
+  channels: readonly Channel[]
+  params?: (data: Data) => Param[]
+  /** The capability parameter that follows a selection. */
+  follows?: string
+  /** A colour behind the view, when the plain ground does not fit. */
+  ground?: (theme: Theme) => string
+  /** The width divided by the height that suits the view best. */
+  aspect?: number
+  draw: (c: Context) => void
+}
+
+/** Make a view of your own. It gets the same data, theme, text tools and support as a built-in view. */
+export const defineView = (view: View): View => view
+
+/** A measure that is bound to a channel. */
+export interface Bound {
+  id: string
+  label: string
+  unit: string
+  low: number
+  high: number
+  measure: Measure
+  of: (node: Node) => number | undefined
+  /** The value as a part of the scale, from 0 to 1. */
+  part: (node: Node) => number | undefined
+  text: (value: number | undefined) => string
+}
+
+export const decimal = (v: number) => {
+  const a = Math.abs(v)
+  const r = a >= 100 ? Math.round(v) : Math.round(v * 10) / 10
+  return r.toLocaleString('en-GB', { maximumFractionDigits: 1 })
+}
+
+/** The data of a view after its channels are bound. */
+export class Data {
+  constructor(
+    readonly atlas: Atlas,
+    readonly view: View,
+    readonly encoding: Readonly<Record<string, string | string[]>>,
+  ) {}
+
+  has(key: string) {
+    return this.encoding[key] !== undefined
+  }
+
+  maybe(key: string): Bound | undefined {
+    const id = this.encoding[key]
+    const measure = typeof id === 'string' ? this.atlas.measures.get(id) : undefined
+    return measure && this.bind(measure)
+  }
+
+  measure(key: string): Bound {
+    const m = this.maybe(key)
+    if (!m) throw new ModelError('missing-data', this.view.title + ' needs a measure for ' + key)
+    return m
+  }
+
+  measures(key: string): Bound[] {
+    const ids = this.encoding[key] ?? []
+    return (typeof ids === 'string' ? [ids] : ids).map((id) => this.bind(this.atlas.measures.get(id)!))
+  }
+
+  set(key: string): ItemSet | undefined {
+    const id = this.encoding[key]
+    return typeof id === 'string' ? this.atlas.sets.get(id) : undefined
+  }
+
+  get links(): Link[] {
+    return this.atlas.links
+  }
+
+  bind(measure: Measure): Bound {
+    const date = measure.type === 'date'
+    const values = date ? this.atlas.leaves.map((l) => this.atlas.number(measure, l) ?? 0) : []
+    const [low, high] = date ? [0, Math.max(1, ...values)] : measure.domain
+    const of = (node: Node) => this.atlas.number(measure, node)
+    const unit = date ? 'months' : measure.unit
+    return {
+      id: measure.id,
+      label: measure.label,
+      unit,
+      low,
+      high,
+      measure,
+      of,
+      part: (node) => {
+        const v = of(node)
+        return v === undefined
+          ? undefined
+          : high > low
+            ? Math.max(0, Math.min(1, (v - low) / (high - low)))
+            : 1
+      },
+      text: (v) =>
+        v === undefined ? 'no data' : decimal(v) + (unit ? (unit === '%' ? '' : ' ') + unit : ''),
+    }
+  }
+}
+
+/** Different measures can stand side by side only on one scale, so take the largest set that has one. */
+function sameScale(measures: readonly Measure[]): string[] {
+  const sets = new Map<string, string[]>()
+  for (const m of measures) {
+    const key = m.unit + ' ' + m.domain.join(' ')
+    sets.set(key, [...(sets.get(key) ?? []), m.id])
+  }
+  return [...sets.values()].sort((a, b) => b.length - a.length)[0] ?? []
+}
+
+/** Bind each channel of a view, and tell which data is missing. */
+export function support(atlas: Atlas, view: View, encode: Encoding = {}): Support {
+  const encoding: Record<string, string | string[]> = {}
+  const missing: Missing[] = []
+  const used = new Set<string>()
+  let coverage = 1
+  const all = [...atlas.measures.values()].filter((m) => m.coverage > 0)
+  const fits = (m: Measure, ch: Channel) => (ch.types ?? ['number']).includes(m.type)
+  for (const v of Object.values(encode)) if (typeof v === 'string') used.add(v)
+  for (const ch of view.channels) {
+    const wish = encode[ch.key]
+    let found: string | string[] | undefined
+    if (wish === false) found = undefined
+    else if (ch.kind === 'measure') {
+      if (typeof wish === 'string') {
+        const m = atlas.measures.get(wish)
+        if (!m) throw new ModelError('unknown-measure', 'The model has no attribute with the name ' + wish)
+        if (!fits(m, ch))
+          throw new ModelError(
+            'wrong-type',
+            view.title + ' cannot use ' + wish + ' for ' + ch.label.toLowerCase() + '. It is a ' + m.type,
+          )
+        found = wish
+      } else {
+        for (const role of ch.roles ?? [])
+          found ??= all.find((m) => m.role === role && fits(m, ch) && !used.has(m.id))?.id
+        if (!found && ch.any)
+          found = all
+            .filter((m) => fits(m, ch) && !used.has(m.id))
+            .sort((a, b) => b.coverage - a.coverage)[0]?.id
+      }
+      if (typeof found === 'string') {
+        used.add(found)
+        if (!ch.optional) coverage = Math.min(coverage, atlas.measures.get(found)!.coverage)
+      }
+    } else if (ch.kind === 'measures') {
+      const ids = Array.isArray(wish)
+        ? wish.filter((id) => atlas.measures.has(id))
+        : ch.roles?.length && all.some((m) => ch.roles!.includes(m.role ?? '') && fits(m, ch))
+          ? all.filter((m) => ch.roles!.includes(m.role ?? '') && fits(m, ch)).map((m) => m.id)
+          : ch.any
+            ? sameScale(all.filter((m) => fits(m, ch)))
+            : []
+      if (ids.length >= (ch.min ?? 1)) found = ids
+      if (found && !ch.optional)
+        coverage = Math.min(coverage, ...ids.map((id) => atlas.measures.get(id)!.coverage))
+    } else if (ch.kind === 'set') {
+      const sets = [...atlas.sets.values()].filter(
+        (s) => s.items.some((i) => i.nodes.length) && (ch.accept?.(s) ?? true),
+      )
+      if (typeof wish === 'string') {
+        if (!atlas.sets.has(wish))
+          throw new ModelError('unknown-set', 'The model has no set with the name ' + wish)
+        found = wish
+      } else {
+        for (const role of ch.roles ?? []) found ??= sets.find((s) => s.role === role)?.id
+        if (!found && ch.any) found = sets[0]?.id
+      }
+    } else if (ch.kind === 'links') found = atlas.links.length ? 'links' : undefined
+    else found = atlas.input.baseline ? 'baseline' : undefined
+    if (found !== undefined) encoding[ch.key] = found
+    else if (!ch.optional) missing.push({ channel: ch.key, label: ch.label, hint: ch.hint })
+  }
+  return {
+    view: view.id,
+    ready: !missing.length,
+    encoding,
+    missing,
+    coverage: missing.length ? 0 : coverage,
+  }
+}
+
+const shapes = new Set(['rect', 'path', 'circle', 'ellipse'])
+/** The first mark in a tree that passes a test. */
+function within(mark: Mark, test: (m: Mark) => boolean): Mark | undefined {
+  for (const c of mark.children) {
+    if (typeof c === 'string') continue
+    const found = test(c) ? c : within(c, test)
+    if (found) return found
+  }
+  return undefined
+}
+
+/** Everything that a view needs to draw. */
+export class Context extends Data {
+  readonly text: TextTools
+  readonly body: TextTools
+  readonly ink: string
+  readonly quiet: string
+  readonly marks: Mark[] = []
+  readonly defs: Mark[] = []
+  readonly legends: Legend[] = []
+  readonly findings: Finding[] = []
+  /** Where each capability is. Selection, keyboard use and movement between views need it. */
+  readonly places = new Map<string, Box>()
+  description = ''
+
+  constructor(
+    data: Data,
+    readonly width: number,
+    readonly height: number,
+    readonly theme: Theme,
+    readonly ground: string,
+    private readonly params: ParamValues,
+    /** A prefix for ids, so that two views can be in one page. */
+    readonly uid: string,
+  ) {
+    super(data.atlas, data.view, data.encoding)
+    this.text = new TextTools(theme.fonts.label)
+    this.body = new TextTools(theme.fonts.body)
+    this.ink = readable(ground, theme.dark ? '#0C1C24' : theme.ink, theme.dark ? theme.ink : '#FFFFFF')
+    this.quiet = legible(mix(this.ink, ground, 0.32), ground, this.ink, 4.6)
+  }
+
+  param(key: string) {
+    return this.params[key]
+  }
+  range(key: string) {
+    return Number(this.params[key])
+  }
+
+  add(...marks: Child[]) {
+    this.marks.push(...g({}, ...marks).children.filter((m): m is Mark => typeof m !== 'string'))
+  }
+
+  /** The marks of one capability. A selection and a tooltip find them again. */
+  cap(node: Node, box: Box, attrs: Attrs, ...children: Child[]): Mark {
+    if (!node.implicit && !this.places.has(node.id)) this.places.set(node.id, box)
+    const mark = g({ 'data-cap': node.implicit ? node.domain.id : node.id, ...attrs }, ...children)
+    // One shape stands for the capability when it moves to another view.
+    if (!within(mark, (m) => m.attrs['data-mark'] !== undefined)) {
+      const shape = within(mark, (m) => shapes.has(m.tag) && !!m.attrs.fill && m.attrs.fill !== 'none')
+      if (shape) shape.attrs = { ...shape.attrs, 'data-mark': 1 }
+    }
+    return mark
+  }
+
+  label(x: number, y: number, text: string, size: number, attrs: Attrs = {}): Mark {
+    return { tag: 'text', attrs: { x, y, 'font-size': size, ...attrs }, children: [text] }
+  }
+
+  /** Lines of text with their middle at `x`, `y`. */
+  block(x: number, y: number, fit: Pick<Fitted, 'lines' | 'size' | 'leading'>, attrs: Attrs = {}): Mark {
+    const top = y - ((fit.lines.length - 1) * fit.leading) / 2 + fit.size * 0.35
+    return {
+      tag: 'text',
+      attrs: { 'font-size': fit.size, 'text-anchor': 'middle', ...attrs },
+      children: fit.lines.map((l, i) => ({
+        tag: 'tspan',
+        attrs: { x, y: top + i * fit.leading },
+        children: [l],
+      })),
+    }
+  }
+
+  /** Lines of text with the first baseline at `y`. */
+  lines(
+    x: number,
+    y: number,
+    lines: readonly string[],
+    size: number,
+    leading: number,
+    attrs: Attrs = {},
+  ): Mark {
+    return {
+      tag: 'text',
+      attrs: { 'font-size': size, ...attrs },
+      children: lines.map((l, i) => ({ tag: 'tspan', attrs: { x, y: y + i * leading }, children: [l] })),
+    }
+  }
+
+  color(node: Node) {
+    return pick(this.theme.domains, node.domain.index, this.ink)
+  }
+  member(item: Item) {
+    return item.color ?? pick(this.theme.members, item.index, this.ink)
+  }
+  /** Paler: towards the ground. */
+  tint(color: string, amount: number) {
+    return mix(color, this.ground, amount)
+  }
+  /** Stronger: towards the ink. */
+  shade(color: string, amount: number) {
+    return mix(color, this.ink, amount)
+  }
+  /** Text in a colour that stays readable on the ground. */
+  tone(color: string, ground = this.ground) {
+    return legible(mix(color, this.ink, 0.25), ground, this.ink)
+  }
+  on(ground: string) {
+    return readable(ground, this.theme.dark ? '#0C1C24' : '#102B35')
+  }
+  scale(part: number | undefined) {
+    return part === undefined ? this.empty : ramp(this.theme.scale, part)
+  }
+  heat(part: number | undefined) {
+    return part === undefined ? this.empty : ramp(this.theme.heat, part)
+  }
+  /** The colour of a capability without a value. */
+  get empty() {
+    return mix(this.ground, this.quiet, 0.12)
+  }
+
+  /** Keep a slow layout. The key must name each input except the atlas, the view and the size. */
+  keep<T>(key: string, make: () => T): T {
+    return this.atlas.memo(
+      [this.view.id, this.width, this.height, this.theme.fonts.label.family, key].join('|'),
+      make,
+    )
+  }
+
+  find(text: string, nodes: readonly Node[] = []) {
+    this.findings.push({ text, nodes: nodes.map((x) => x.id) })
+  }
+  domainLegend() {
+    this.legends.push({
+      type: 'items',
+      items: this.atlas.domains.map((d) => ({ label: d.short, color: this.color(d) })),
+    })
+  }
+  scaleLegend(m: Bound, heat = false) {
+    this.legends.push({
+      type: 'ramp',
+      label: m.label,
+      colors: [0, 0.25, 0.5, 0.75, 1].map((t) => (heat ? this.heat(t) : this.scale(t))),
+      from: decimal(m.low),
+      to: m.text(m.high),
+    })
+  }
+}
+
+/** Names in a sentence: "a", "a and b", "a, b and c". */
+export function list(names: readonly string[], max = 3) {
+  const shown = names.slice(0, max)
+  const rest = names.length - shown.length
+  if (rest > 0) return shown.join(', ') + ' and ' + rest + ' more'
+  return shown.length < 2
+    ? (shown[0] ?? '')
+    : shown.slice(0, -1).join(', ') + ' and ' + shown[shown.length - 1]
+}
+/** A count and a noun with the correct ending. */
+export const count = (value: number, one: string, many = one.replace(/([^aeiou])y$/, '$1ie') + 's') =>
+  decimal(value) + ' ' + (value === 1 ? one : many)

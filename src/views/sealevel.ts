@@ -1,0 +1,233 @@
+import { circle, path } from '../scene/node.js'
+import { area, centroid, clamp } from '../scene/geometry.js'
+import { ramp } from '../scene/color.js'
+import { outlines } from '../scene/contour.js'
+import { divideLand } from './land.js'
+import { halo, lower } from './parts.js'
+import { defineView, list } from './view.js'
+
+const sea = ['#0A3142', '#0C3B4F', '#0F465D', '#13526B', '#185F7A', '#1F6D89', '#2A7D99', '#3A8FAA']
+const land = [
+  '#F3DE9B',
+  '#D8DB8C',
+  '#B4CF7F',
+  '#8FBE72',
+  '#6FAC68',
+  '#579A62',
+  '#4C8C62',
+  '#7FA690',
+  '#B9CEC2',
+  '#F2F7F5',
+]
+
+export const sealevel = defineView({
+  id: 'sealevel',
+  title: 'Sea level',
+  question: 'What still sets us apart when the market catches up?',
+  family: 'strategy',
+  guide:
+    'Height shows our lead. The sea is what all others can do. Raise the sea. The islands that stay above the water still make a difference. Islands that are close together are from the same group.',
+  ground: () => sea[0],
+  channels: [
+    {
+      key: 'value',
+      label: 'Height',
+      kind: 'measure',
+      roles: ['advantage', 'maturity', 'importance'],
+      any: true,
+      hint: 'Add your lead over the market for each capability.',
+    },
+  ],
+  params: (data) => {
+    const m = data.measure('value')
+    const span = m.high - m.low
+    const step = span / 50
+    const values = data.atlas.leaves
+      .map((l) => m.of(l))
+      .filter((v): v is number => v !== undefined)
+      .sort((a, b) => a - b)
+    const middle = values[Math.floor(values.length * 0.6)] ?? m.low
+    return [
+      {
+        key: 'level',
+        label: 'Level of the market',
+        type: 'range',
+        min: m.low,
+        max: m.high,
+        step: Number(step.toPrecision(3)),
+        default: Number((m.low + Math.round((middle - m.low) / step) * step).toPrecision(4)),
+        unit: m.unit,
+      },
+    ]
+  },
+  draw(c) {
+    const m = c.measure('value')
+    const { leaves } = c.atlas
+    const level = c.range('level')
+    const bands = 16
+    const step = (m.high - m.low) / bands
+    const margin = 40
+    const { at, field, nx, ny, grid } = c.keep('islands' + m.id, () => {
+      const pad = 26
+      const box: [number, number][] = [
+        [pad, 6],
+        [c.width - pad, 6],
+        [c.width - pad, c.height - 26],
+        [pad, c.height - 26],
+      ]
+      const cells = divideLand(c, box, () => 1, 'isle3')
+      const at = leaves.map((l) => centroid(cells.get(l.id)!))
+      const cell = Math.sqrt((c.width * c.height) / leaves.length)
+      const grid = clamp(cell / 13, 4, 12)
+      const nx = Math.ceil((c.width + 2 * margin) / grid),
+        ny = Math.ceil((c.height + 2 * margin) / grid)
+      const field = new Float64Array(nx * ny)
+      const near = 2 * (cell * 0.265) ** 2,
+        far = 2 * (cell * 0.405) ** 2
+      const reach = cell * 2.6
+      const goal = leaves.map((l) => m.part(l) ?? 0)
+      const shape = (k: number, x: number, y: number) => {
+        const dx = x - at[k][0],
+          dy = (y - at[k][1]) * 1.15
+        const t = Math.atan2(dy, dx)
+        return (dx * dx + dy * dy) * (1 + 0.16 * Math.sin(3 * t + k) + 0.09 * Math.sin(5 * t + k * 2.3))
+      }
+      // Neighbours pull a peak down. Correct that, so that each peak has its true height.
+      const parts = [...goal]
+      const pull = at.map(([x, y]) => leaves.map((_, k) => Math.exp(-shape(k, x, y) / near)))
+      for (let t = 0; t < 5; t++) {
+        const now = pull.map(
+          (w) => w.reduce((a, v, k) => a + v * parts[k], 0) / w.reduce((a, v) => a + v, 0),
+        )
+        now.forEach((v, k) => (parts[k] += goal[k] - v))
+      }
+      const weight = new Float64Array(nx * ny),
+        peak = new Float64Array(nx * ny)
+      leaves.forEach((_, k) => {
+        const [x, y] = at[k]
+        const i0 = Math.max(0, Math.floor((x - reach + margin) / grid)),
+          i1 = Math.min(nx - 1, Math.ceil((x + reach + margin) / grid))
+        const j0 = Math.max(0, Math.floor((y - reach + margin) / grid)),
+          j1 = Math.min(ny - 1, Math.ceil((y + reach + margin) / grid))
+        for (let j = j0; j <= j1; j++)
+          for (let i = i0; i <= i1; i++) {
+            const d = shape(k, i * grid - margin, j * grid - margin)
+            const w = Math.exp(-d / near)
+            const q = j * nx + i
+            weight[q] += w
+            field[q] += w * parts[k]
+            peak[q] = Math.max(peak[q], Math.exp(-d / far))
+          }
+      })
+      for (let q = 0; q < field.length; q++)
+        field[q] =
+          weight[q] > 1e-9 ? (field[q] / weight[q]) * (0.3 + 0.7 * peak[q]) * Math.min(1, peak[q] * 2.2) : 0
+      return { at, field, nx, ny, grid }
+    })
+    const ring = (part: number) =>
+      c.keep('ring' + m.id + part.toFixed(4), () =>
+        outlines(field, nx, ny, part)
+          .filter((r) => area(r) > 1.2)
+          .map(
+            (r) =>
+              'M' +
+              r
+                .map((p) => (p[0] * grid - margin).toFixed(0) + ' ' + (p[1] * grid - margin).toFixed(0))
+                .join('L') +
+              'Z',
+          )
+          .join(''),
+      )
+    const dry = leaves.filter((l) => (m.of(l) ?? -Infinity) > level)
+    // The coast is always at the exact level. The other lines keep their place when the sea moves.
+    const coast = (level - m.low) / (m.high - m.low)
+    const heights = Array.from({ length: bands - 1 }, (_, b) => (b + 1) / bands).filter(
+      (v) => Math.abs(v - coast) > 0.25 / bands,
+    )
+    if (coast > 0) heights.push(coast + 1e-6)
+    heights.sort((a, b) => a - b)
+    for (const v of heights) {
+      const d = ring(v)
+      if (!d) continue
+      const up = (v - coast) * bands
+      const shore = Math.abs(up) < 0.01
+      c.add(
+        path(d, {
+          fill:
+            up >= -0.01 ? ramp(land, clamp(up / 9, 0, 1)) : ramp(sea, clamp(1 + (up / 7) * 0.9, 0.08, 1)),
+          stroke: shore ? '#FFFFFF' : up > 0 ? '#102B35' : '#FFFFFF',
+          'stroke-opacity': shore ? 1 : up > 0 ? 0.16 : 0.1,
+        }),
+      )
+    }
+    const wide = Math.sqrt((c.width * c.height) / leaves.length)
+    const max = clamp(wide * 0.135, 9, 16)
+    c.add(
+      leaves.map((l, i) => {
+        const [x, y] = at[i]
+        const up = dry.includes(l)
+        const fit = c.text.place(l.short, {
+          width: wide * 0.98,
+          height: wide * 0.5,
+          max,
+          min: 8,
+          weight: 600,
+        })
+        return c.cap(
+          l,
+          { x: x - wide * 0.3, y: y - wide * 0.2, width: wide * 0.6, height: wide * 0.5 },
+          {},
+          circle(x, y, wide * 0.3, { fill: '#000000', 'fill-opacity': 0 }),
+          up
+            ? [
+                circle(x, y - 3, 3, { fill: '#0A2C3B' }),
+                c.lines(x, y + fit.size, fit.lines, fit.size, fit.leading, {
+                  'text-anchor': 'middle',
+                  'font-weight': 600,
+                  fill: '#FFFFFF',
+                  ...halo('#0A2C3B', 3.6),
+                }),
+              ]
+            : circle(x, y, 2.6, { fill: 'none', stroke: '#8FC3D3', 'stroke-width': 1.2 }),
+        )
+      }),
+    )
+    c.legends.push({
+      type: 'ramp',
+      label: m.label,
+      colors: [sea[2], sea[5], land[0], land[3], land[5], land[8]],
+      from: 'below the sea',
+      to: 'high',
+    })
+    c.find(
+      'At a market level of ' +
+        m.text(level) +
+        ', ' +
+        dry.length +
+        ' of ' +
+        leaves.length +
+        ' capabilities ' +
+        (dry.length === 1 ? 'stays' : 'stay') +
+        ' above the water.',
+      dry,
+    )
+    const high = [...dry].sort((a, b) => m.of(b)! - m.of(a)!)
+    if (high.length)
+      c.find(
+        (high.length > 1 ? 'The highest islands are ' : 'The highest island is ') +
+          list(high.slice(0, 3).map((l) => l.short)) +
+          '.',
+        high.slice(0, 3),
+      )
+    const next = leaves.filter((l) => (m.of(l) ?? -Infinity) > level && m.of(l)! <= level + step * 2)
+    if (next.length)
+      c.find(
+        (next.length > 1 ? 'These go below the water next: ' : 'This goes below the water next: ') +
+          list(next.sort((a, b) => m.of(a)! - m.of(b)!).map((l) => l.short)) +
+          '.',
+        next,
+      )
+    c.description =
+      'Islands show the capabilities with a ' + lower(m.label) + ' above ' + m.text(level) + '.'
+  },
+})

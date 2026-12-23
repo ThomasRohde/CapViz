@@ -1,0 +1,1397 @@
+{
+ "$schema": "https://thomasrohde.github.io/CapViz/schema/model-v1.json",
+ "id": "city-hospital",
+ "name": "City Hospital",
+ "asOf": "2026-12-01",
+ "source": "City Hospital. An invented sample. The values are not from a real hospital.",
+ "measures": {
+  "performance": {
+   "label": "Performance",
+   "role": "maturity",
+   "unit": "%",
+   "domain": [0, 100],
+   "type": "number"
+  },
+  "ambition": {
+   "label": "Ambition",
+   "role": "target",
+   "unit": "%",
+   "domain": [0, 100],
+   "type": "number"
+  },
+  "priority": {
+   "label": "Clinical priority",
+   "role": "importance",
+   "domain": [1, 5],
+   "type": "number"
+  },
+  "budget": {
+   "label": "Yearly budget",
+   "role": "cost",
+   "unit": "million",
+   "aggregate": "sum",
+   "type": "number"
+  },
+  "staff": {
+   "label": "Staff",
+   "role": "people",
+   "unit": "people",
+   "aggregate": "sum",
+   "type": "number"
+  },
+  "reviewed": {
+   "label": "Last review",
+   "role": "assessed",
+   "type": "date"
+  },
+  "risk": {
+   "label": "Risk",
+   "type": "category",
+   "categories": {
+    "Low": "Low",
+    "Medium": "Medium",
+    "High": "High"
+   }
+  },
+  "occupancy": {
+   "label": "Occupancy",
+   "role": "load",
+   "type": "series",
+   "unit": "%",
+   "limit": 95,
+   "labels": [
+    "00",
+    "03",
+    "06",
+    "09",
+    "12",
+    "15",
+    "18",
+    "21"
+   ]
+  }
+ },
+ "roots": [
+  {
+   "id": "patient-access",
+   "name": "Patient Access",
+   "short": "Access",
+   "children": [
+    {
+     "id": "referral-and-triage",
+     "name": "Referral and Triage",
+     "occupancy": [48, 49, 49, 49, 51, 53, 60, 67, 79, 89, 93, 88, 80, 68, 59, 52, 50, 48, 48, 47, 48, 48, 49, 49],
+     "children": [
+      {
+       "id": "referral-management",
+       "name": "Referral Management",
+       "short": "Referrals",
+       "performance": 62,
+       "ambition": 85,
+       "priority": 4,
+       "budget": 3.1,
+       "staff": 34,
+       "reviewed": "2026-01-01",
+       "risk": "Medium"
+      },
+      {
+       "id": "clinical-triage",
+       "name": "Clinical Triage",
+       "short": "Triage",
+       "performance": 71,
+       "ambition": 90,
+       "priority": 5,
+       "budget": 5.4,
+       "staff": 48,
+       "reviewed": "2024-10-02",
+       "risk": "Medium"
+      },
+      {
+       "id": "waiting-list-management",
+       "name": "Waiting List Management",
+       "short": "Waiting lists",
+       "performance": 44,
+       "ambition": 80,
+       "priority": 5,
+       "budget": 2.2,
+       "staff": 21,
+       "reviewed": "2025-06-09",
+       "risk": "High"
+      }
+     ]
+    },
+    {
+     "id": "scheduling",
+     "name": "Scheduling",
+     "occupancy": [41, 41, 40, 39, 42, 44, 53, 71, 89, 98, 95, 82, 73, 70, 71, 68, 58, 50, 43, 41, 39, 39, 39, 39],
+     "children": [
+      {
+       "id": "outpatient-booking",
+       "name": "Outpatient Booking",
+       "short": "Outpatient booking",
+       "performance": 58,
+       "ambition": 85,
+       "priority": 4,
+       "budget": 2.9,
+       "staff": 40,
+       "reviewed": "2024-10-18",
+       "risk": "Medium"
+      },
+      {
+       "id": "theatre-scheduling",
+       "name": "Theatre Scheduling",
+       "short": "Theatre schedule",
+       "performance": 49,
+       "ambition": 85,
+       "priority": 5,
+       "budget": 1.8,
+       "staff": 16,
+       "reviewed": "2024-05-18",
+       "risk": "High"
+      },
+      {
+       "id": "bed-allocation",
+       "name": "Bed Allocation",
+       "short": "Bed allocation",
+       "performance": 41,
+       "ambition": 85,
+       "priority": 5,
+       "budget": 2.6,
+       "staff": 24,
+       "reviewed": "2025-03-16",
+       "risk": "High"
+      }
+     ]
+    },
+    {
+     "id": "patient-registration",
+     "name": "Patient Registration",
+     "short": "Registration",
+     "performance": 78,
+     "ambition": 85,
+     "priority": 2,
+     "budget": 1.9,
+     "staff": 38,
+     "reviewed": "2025-04-18",
+     "risk": "Low"
+    }
+   ]
+  },
+  {
+   "id": "clinical-care",
+   "name": "Clinical Care",
+   "short": "Clinical care",
+   "children": [
+    {
+     "id": "emergency-care",
+     "name": "Emergency Care",
+     "occupancy": [73, 68, 65, 64, 62, 63, 68, 71, 76, 85, 90, 94, 91, 89, 87, 90, 97, 106, 113, 115, 110, 102, 93, 80],
+     "children": [
+      {
+       "id": "resuscitation",
+       "name": "Resuscitation",
+       "performance": 88,
+       "ambition": 90,
+       "priority": 5,
+       "budget": 14.2,
+       "staff": 96,
+       "reviewed": "2024-08-18",
+       "risk": "Medium"
+      },
+      {
+       "id": "emergency-assessment",
+       "name": "Emergency Assessment",
+       "short": "Emergency assessment",
+       "performance": 63,
+       "ambition": 85,
+       "priority": 5,
+       "budget": 21.5,
+       "staff": 170,
+       "reviewed": "2026-03-10",
+       "risk": "Medium"
+      },
+      {
+       "id": "short-stay-observation",
+       "name": "Short Stay Observation",
+       "short": "Observation",
+       "performance": 66,
+       "ambition": 80,
+       "priority": 3,
+       "budget": 8.3,
+       "staff": 74,
+       "reviewed": "2026-11-12",
+       "risk": "Low"
+      }
+     ]
+    },
+    {
+     "id": "surgery",
+     "name": "Surgery",
+     "occupancy": [34, 33, 34, 36, 40, 45, 56, 69, 83, 95, 105, 105, 103, 94, 84, 71, 55, 46, 40, 35, 34, 33, 34, 35],
+     "children": [
+      {
+       "id": "pre-operative-assessment",
+       "name": "Pre-operative Assessment",
+       "short": "Pre-op assessment",
+       "performance": 69,
+       "ambition": 85,
+       "priority": 3,
+       "budget": 4.6,
+       "staff": 38,
+       "reviewed": "2024-11-23",
+       "risk": "Low"
+      },
+      {
+       "id": "operating-theatres",
+       "name": "Operating Theatres",
+       "short": "Theatres",
+       "performance": 74,
+       "ambition": 88,
+       "priority": 5,
+       "budget": 48.9,
+       "staff": 310,
+       "reviewed": "2026-05-26",
+       "risk": "Medium"
+      },
+      {
+       "id": "anaesthesia",
+       "name": "Anaesthesia",
+       "performance": 85,
+       "ambition": 90,
+       "priority": 5,
+       "budget": 22.4,
+       "staff": 120,
+       "reviewed": "2025-04-20",
+       "risk": "Medium"
+      },
+      {
+       "id": "recovery-care",
+       "name": "Recovery Care",
+       "short": "Recovery",
+       "performance": 77,
+       "ambition": 85,
+       "priority": 4,
+       "budget": 9.7,
+       "staff": 82,
+       "reviewed": "2025-05-02",
+       "risk": "Low"
+      }
+     ]
+    },
+    {
+     "id": "inpatient-care",
+     "name": "Inpatient Care",
+     "occupancy": [74, 75, 74, 73, 74, 75, 78, 87, 100, 103, 98, 87, 79, 79, 80, 84, 89, 91, 89, 84, 79, 75, 74, 75],
+     "children": [
+      {
+       "id": "ward-nursing",
+       "name": "Ward Nursing",
+       "short": "Ward nursing",
+       "performance": 68,
+       "ambition": 85,
+       "priority": 5,
+       "budget": 64.3,
+       "staff": 890,
+       "reviewed": "2024-03-12",
+       "risk": "Medium"
+      },
+      {
+       "id": "medical-review",
+       "name": "Medical Review",
+       "short": "Medical review",
+       "performance": 72,
+       "ambition": 85,
+       "priority": 4,
+       "budget": 38.1,
+       "staff": 260,
+       "reviewed": "2025-09-22",
+       "risk": "Medium"
+      },
+      {
+       "id": "rehabilitation",
+       "name": "Rehabilitation",
+       "performance": 57,
+       "ambition": 80,
+       "priority": 3,
+       "budget": 12.8,
+       "staff": 140,
+       "reviewed": "2026-11-10",
+       "risk": "Low"
+      }
+     ]
+    },
+    {
+     "id": "maternity",
+     "name": "Maternity",
+     "occupancy": [78, 81, 84, 86, 85, 84, 78, 75, 71, 68, 69, 69, 72, 75, 77, 77, 75, 74, 73, 71, 68, 69, 71, 73],
+     "children": [
+      {
+       "id": "antenatal-care",
+       "name": "Antenatal Care",
+       "short": "Antenatal",
+       "performance": 79,
+       "ambition": 85,
+       "priority": 4,
+       "budget": 7.7,
+       "staff": 66,
+       "reviewed": "2026-10-03",
+       "risk": "Low"
+      },
+      {
+       "id": "birth-care",
+       "name": "Birth Care",
+       "short": "Birth",
+       "performance": 84,
+       "ambition": 90,
+       "priority": 5,
+       "budget": 16.9,
+       "staff": 150,
+       "reviewed": "2026-04-04",
+       "risk": "Medium"
+      },
+      {
+       "id": "neonatal-care",
+       "name": "Neonatal Care",
+       "short": "Neonatal",
+       "performance": 87,
+       "ambition": 90,
+       "priority": 5,
+       "budget": 19.2,
+       "staff": 130,
+       "reviewed": "2026-07-13",
+       "risk": "Medium"
+      }
+     ]
+    },
+    {
+     "id": "mental-health-care",
+     "name": "Mental Health Care",
+     "short": "Mental health",
+     "performance": 52,
+     "ambition": 80,
+     "priority": 4,
+     "budget": 15.5,
+     "staff": 160,
+     "reviewed": "2025-07-15",
+     "risk": "Medium"
+    }
+   ]
+  },
+  {
+   "id": "diagnostics",
+   "name": "Diagnostics",
+   "short": "Diagnostics",
+   "children": [
+    {
+     "id": "imaging",
+     "name": "Imaging",
+     "occupancy": [42, 38, 37, 37, 38, 40, 45, 52, 68, 83, 94, 100, 96, 81, 66, 54, 49, 48, 52, 60, 62, 61, 54, 46],
+     "children": [
+      {
+       "id": "image-acquisition",
+       "name": "Image Acquisition",
+       "short": "Scanning",
+       "performance": 70,
+       "ambition": 85,
+       "priority": 4,
+       "budget": 17.8,
+       "staff": 110,
+       "reviewed": "2024-02-19",
+       "risk": "Medium"
+      },
+      {
+       "id": "image-reporting",
+       "name": "Image Reporting",
+       "short": "Image reports",
+       "performance": 47,
+       "ambition": 85,
+       "priority": 5,
+       "budget": 9.9,
+       "staff": 42,
+       "reviewed": "2025-01-12",
+       "risk": "High"
+      },
+      {
+       "id": "interventional-radiology",
+       "name": "Interventional Radiology",
+       "short": "Interventional radiology",
+       "performance": 73,
+       "ambition": 85,
+       "priority": 3,
+       "budget": 8.1,
+       "staff": 36,
+       "reviewed": "2025-10-09",
+       "risk": "Low"
+      }
+     ]
+    },
+    {
+     "id": "laboratory",
+     "name": "Laboratory",
+     "occupancy": [45, 44, 45, 44, 47, 50, 65, 89, 107, 92, 67, 56, 59, 63, 67, 63, 59, 53, 49, 46, 46, 44, 46, 44],
+     "children": [
+      {
+       "id": "sample-collection",
+       "name": "Sample Collection",
+       "short": "Sample collection",
+       "performance": 67,
+       "ambition": 85,
+       "priority": 3,
+       "budget": 3.2,
+       "staff": 58,
+       "reviewed": "2025-06-14",
+       "risk": "Low"
+      },
+      {
+       "id": "blood-sciences",
+       "name": "Blood Sciences",
+       "short": "Blood sciences",
+       "performance": 82,
+       "ambition": 88,
+       "priority": 4,
+       "budget": 13.4,
+       "staff": 95,
+       "reviewed": "2026-07-02",
+       "risk": "Low"
+      },
+      {
+       "id": "microbiology",
+       "name": "Microbiology",
+       "performance": 76,
+       "ambition": 85,
+       "priority": 4,
+       "budget": 6.8,
+       "staff": 44,
+       "reviewed": "2025-05-13",
+       "risk": "Medium"
+      },
+      {
+       "id": "pathology-reporting",
+       "name": "Pathology Reporting",
+       "short": "Pathology",
+       "performance": 51,
+       "ambition": 85,
+       "priority": 5,
+       "budget": 7.5,
+       "staff": 39,
+       "reviewed": "2026-10-15",
+       "risk": "High"
+      }
+     ]
+    },
+    {
+     "id": "point-of-care-testing",
+     "name": "Point of Care Testing",
+     "short": "Bedside tests",
+     "ambition": 80,
+     "priority": 2,
+     "budget": 1.4,
+     "staff": 9,
+     "risk": "Low"
+    }
+   ]
+  },
+  {
+   "id": "medicines",
+   "name": "Medicines",
+   "short": "Medicines",
+   "children": [
+    {
+     "id": "prescribing",
+     "name": "Prescribing",
+     "performance": 75,
+     "ambition": 90,
+     "priority": 5,
+     "budget": 2.4,
+     "staff": 12,
+     "reviewed": "2026-01-20",
+     "risk": "Medium"
+    },
+    {
+     "id": "dispensing",
+     "name": "Dispensing",
+     "performance": 80,
+     "ambition": 88,
+     "priority": 4,
+     "budget": 6.1,
+     "staff": 71,
+     "reviewed": "2024-09-22",
+     "risk": "Low"
+    },
+    {
+     "id": "medicine-supply",
+     "name": "Medicine Supply",
+     "short": "Medicine supply",
+     "performance": 64,
+     "ambition": 85,
+     "priority": 4,
+     "budget": 58.6,
+     "staff": 33,
+     "reviewed": "2025-04-22",
+     "risk": "Medium"
+    },
+    {
+     "id": "controlled-drug-oversight",
+     "name": "Controlled Drug Oversight",
+     "short": "Controlled drugs",
+     "performance": 83,
+     "ambition": 90,
+     "priority": 3,
+     "budget": 0.9,
+     "staff": 7,
+     "reviewed": "2026-04-15",
+     "risk": "Low"
+    }
+   ]
+  },
+  {
+   "id": "flow",
+   "name": "Patient Flow and Discharge",
+   "short": "Flow",
+   "children": [
+    {
+     "id": "flow-coordination",
+     "name": "Flow Coordination",
+     "short": "Flow coordination",
+     "performance": 39,
+     "ambition": 85,
+     "priority": 5,
+     "budget": 1.7,
+     "staff": 18,
+     "reviewed": "2025-09-20",
+     "risk": "High"
+    },
+    {
+     "id": "discharge",
+     "name": "Discharge",
+     "occupancy": [27, 27, 27, 28, 27, 28, 29, 30, 32, 45, 67, 94, 107, 94, 66, 43, 32, 29, 28, 29, 28, 28, 27, 27],
+     "children": [
+      {
+       "id": "discharge-planning",
+       "name": "Discharge Planning",
+       "short": "Discharge plans",
+       "performance": 43,
+       "ambition": 85,
+       "priority": 5,
+       "budget": 3.3,
+       "staff": 46,
+       "reviewed": "2024-12-07",
+       "risk": "High"
+      },
+      {
+       "id": "transport",
+       "name": "Transport",
+       "performance": 61,
+       "ambition": 75,
+       "priority": 2,
+       "budget": 4.9,
+       "staff": 52,
+       "reviewed": "2025-03-10",
+       "risk": "Low"
+      },
+      {
+       "id": "community-handover",
+       "name": "Community Handover",
+       "short": "Community handover",
+       "performance": 36,
+       "ambition": 80,
+       "priority": 5,
+       "budget": 1.5,
+       "staff": 14,
+       "reviewed": "2025-11-08",
+       "risk": "High"
+      }
+     ]
+    },
+    {
+     "id": "follow-up-care",
+     "name": "Follow-up Care",
+     "short": "Follow-up",
+     "performance": 55,
+     "ambition": 80,
+     "priority": 3,
+     "budget": 6.2,
+     "staff": 57,
+     "reviewed": "2025-09-19",
+     "risk": "Medium"
+    }
+   ]
+  },
+  {
+   "id": "safety",
+   "name": "Safety and Quality",
+   "short": "Safety",
+   "children": [
+    {
+     "id": "infection-prevention",
+     "name": "Infection Prevention",
+     "short": "Infection control",
+     "performance": 79,
+     "ambition": 90,
+     "priority": 5,
+     "budget": 2.1,
+     "staff": 19,
+     "reviewed": "2025-01-05",
+     "risk": "Medium"
+    },
+    {
+     "id": "incident-learning",
+     "name": "Incident Learning",
+     "short": "Incident learning",
+     "performance": 54,
+     "ambition": 85,
+     "priority": 4,
+     "budget": 1.1,
+     "staff": 11,
+     "reviewed": "2025-11-03",
+     "risk": "Medium"
+    },
+    {
+     "id": "clinical-audit",
+     "name": "Clinical Audit",
+     "short": "Clinical audit",
+     "performance": 60,
+     "ambition": 80,
+     "priority": 3,
+     "budget": 0.8,
+     "staff": 9,
+     "reviewed": "2025-03-19",
+     "risk": "Low"
+    },
+    {
+     "id": "safeguarding",
+     "name": "Safeguarding",
+     "performance": 74,
+     "ambition": 88,
+     "priority": 4,
+     "budget": 1.3,
+     "staff": 13,
+     "reviewed": "2026-06-21",
+     "risk": "Medium"
+    },
+    {
+     "id": "patient-experience",
+     "name": "Patient Experience",
+     "short": "Patient experience",
+     "ambition": 80,
+     "priority": 3,
+     "budget": 0.6,
+     "staff": 6,
+     "risk": "Medium"
+    }
+   ]
+  },
+  {
+   "id": "people",
+   "name": "People",
+   "short": "People",
+   "children": [
+    {
+     "id": "rostering",
+     "name": "Rostering",
+     "short": "Rosters",
+     "performance": 46,
+     "ambition": 85,
+     "priority": 5,
+     "budget": 1.6,
+     "staff": 22,
+     "reviewed": "2026-04-22",
+     "risk": "High"
+    },
+    {
+     "id": "recruitment",
+     "name": "Recruitment",
+     "performance": 53,
+     "ambition": 80,
+     "priority": 4,
+     "budget": 2.7,
+     "staff": 31,
+     "reviewed": "2026-05-03",
+     "risk": "Medium"
+    },
+    {
+     "id": "clinical-training",
+     "name": "Clinical Training",
+     "short": "Clinical training",
+     "performance": 71,
+     "ambition": 85,
+     "priority": 4,
+     "budget": 5.8,
+     "staff": 40,
+     "reviewed": "2026-08-19",
+     "risk": "Medium"
+    },
+    {
+     "id": "staff-wellbeing",
+     "name": "Staff Wellbeing",
+     "short": "Wellbeing",
+     "ambition": 75,
+     "priority": 3,
+     "budget": 0.7,
+     "staff": 5,
+     "risk": "Medium"
+    }
+   ]
+  },
+  {
+   "id": "digital",
+   "name": "Digital and Estate",
+   "short": "Digital and estate",
+   "children": [
+    {
+     "id": "digital-health",
+     "name": "Digital Health",
+     "occupancy": [60, 52, 51, 50, 51, 55, 58, 67, 76, 79, 75, 68, 58, 55, 51, 50, 49, 51, 50, 54, 58, 68, 71, 69],
+     "children": [
+      {
+       "id": "electronic-patient-record",
+       "name": "Electronic Patient Record",
+       "short": "Patient record",
+       "performance": 59,
+       "ambition": 90,
+       "priority": 5,
+       "budget": 18.3,
+       "staff": 64,
+       "reviewed": "2025-09-02",
+       "risk": "Medium"
+      },
+      {
+       "id": "data-and-analytics",
+       "name": "Data and Analytics",
+       "short": "Analytics",
+       "performance": 42,
+       "ambition": 80,
+       "priority": 4,
+       "budget": 3.6,
+       "staff": 23,
+       "reviewed": "2026-06-06",
+       "risk": "Medium"
+      },
+      {
+       "id": "cyber-security",
+       "name": "Cyber Security",
+       "short": "Cyber security",
+       "performance": 56,
+       "ambition": 88,
+       "priority": 5,
+       "budget": 2.8,
+       "staff": 14,
+       "reviewed": "2024-10-01",
+       "risk": "High"
+      },
+      {
+       "id": "medical-device-integration",
+       "name": "Medical Device Integration",
+       "short": "Device data",
+       "performance": 38,
+       "ambition": 75,
+       "priority": 3,
+       "budget": 1.9,
+       "staff": 8,
+       "reviewed": "2026-07-18",
+       "risk": "Medium"
+      }
+     ]
+    },
+    {
+     "id": "estate",
+     "name": "Estate",
+     "occupancy": [52, 52, 53, 59, 67, 83, 88, 82, 69, 59, 56, 62, 68, 71, 67, 61, 56, 53, 51, 52, 51, 52, 52, 51],
+     "children": [
+      {
+       "id": "facilities-maintenance",
+       "name": "Facilities Maintenance",
+       "short": "Maintenance",
+       "performance": 65,
+       "ambition": 75,
+       "priority": 3,
+       "budget": 14.6,
+       "staff": 88,
+       "reviewed": "2026-01-23",
+       "risk": "Low"
+      },
+      {
+       "id": "sterile-services",
+       "name": "Sterile Services",
+       "short": "Sterile services",
+       "performance": 81,
+       "ambition": 88,
+       "priority": 4,
+       "budget": 4.4,
+       "staff": 51,
+       "reviewed": "2024-07-20",
+       "risk": "Low"
+      },
+      {
+       "id": "catering-and-cleaning",
+       "name": "Catering and Cleaning",
+       "short": "Catering and cleaning",
+       "performance": 72,
+       "ambition": 78,
+       "priority": 2,
+       "budget": 19.9,
+       "staff": 240,
+       "reviewed": "2026-02-18",
+       "risk": "Low"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "links": [
+  { "from": "electronic-patient-record", "to": "clinical-triage", "delay": 1 },
+  { "from": "electronic-patient-record", "to": "emergency-assessment", "delay": 0.5 },
+  { "from": "electronic-patient-record", "to": "prescribing", "delay": 0.5 },
+  { "from": "electronic-patient-record", "to": "ward-nursing", "delay": 2 },
+  { "from": "electronic-patient-record", "to": "medical-review", "delay": 2 },
+  { "from": "electronic-patient-record", "to": "image-reporting", "delay": 1 },
+  { "from": "electronic-patient-record", "to": "outpatient-booking", "delay": 2 },
+  { "from": "electronic-patient-record", "to": "theatre-scheduling", "delay": 3 },
+  { "from": "electronic-patient-record", "to": "discharge-planning", "delay": 3 },
+  { "from": "electronic-patient-record", "to": "patient-registration", "delay": 0.5 },
+  { "from": "cyber-security", "to": "electronic-patient-record", "delay": 1 },
+  { "from": "cyber-security", "to": "medical-device-integration", "delay": 1 },
+  { "from": "medical-device-integration", "to": "resuscitation", "delay": 1 },
+  { "from": "medical-device-integration", "to": "anaesthesia", "delay": 1 },
+  { "from": "patient-registration", "to": "clinical-triage", "delay": 1 },
+  { "from": "clinical-triage", "to": "emergency-assessment", "delay": 0.5 },
+  { "from": "emergency-assessment", "to": "short-stay-observation", "delay": 3 },
+  { "from": "emergency-assessment", "to": "image-acquisition", "delay": 1 },
+  { "from": "emergency-assessment", "to": "blood-sciences", "delay": 1 },
+  { "from": "image-acquisition", "to": "image-reporting", "delay": 2 },
+  { "from": "image-reporting", "to": "emergency-assessment", "delay": 2 },
+  { "from": "image-reporting", "to": "operating-theatres", "delay": 4 },
+  { "from": "image-reporting", "to": "medical-review", "delay": 4 },
+  { "from": "sample-collection", "to": "blood-sciences", "delay": 1 },
+  { "from": "blood-sciences", "to": "emergency-assessment", "delay": 1 },
+  { "from": "blood-sciences", "to": "operating-theatres", "delay": 2 },
+  { "from": "blood-sciences", "to": "medical-review", "delay": 4 },
+  { "from": "microbiology", "to": "infection-prevention", "delay": 24 },
+  { "from": "sample-collection", "to": "microbiology", "delay": 4 },
+  { "from": "pathology-reporting", "to": "medical-review", "delay": 48 },
+  { "from": "sterile-services", "to": "operating-theatres", "delay": 4 },
+  { "from": "anaesthesia", "to": "operating-theatres", "delay": 0.5 },
+  { "from": "pre-operative-assessment", "to": "theatre-scheduling", "delay": 24 },
+  { "from": "theatre-scheduling", "to": "operating-theatres", "delay": 12 },
+  { "from": "operating-theatres", "to": "recovery-care", "delay": 1 },
+  { "from": "recovery-care", "to": "ward-nursing", "delay": 3 },
+  { "from": "prescribing", "to": "dispensing", "delay": 1 },
+  { "from": "dispensing", "to": "ward-nursing", "delay": 3 },
+  { "from": "medicine-supply", "to": "dispensing", "delay": 24 },
+  { "from": "dispensing", "to": "discharge-planning", "delay": 4 },
+  { "from": "controlled-drug-oversight", "to": "dispensing", "delay": 24 },
+  { "from": "bed-allocation", "to": "emergency-assessment", "delay": 2 },
+  { "from": "bed-allocation", "to": "operating-theatres", "delay": 6 },
+  { "from": "flow-coordination", "to": "bed-allocation", "delay": 1 },
+  { "from": "discharge-planning", "to": "bed-allocation", "delay": 4 },
+  { "from": "community-handover", "to": "discharge-planning", "delay": 8 },
+  { "from": "transport", "to": "discharge-planning", "delay": 3 },
+  { "from": "ward-nursing", "to": "discharge-planning", "delay": 6 },
+  { "from": "medical-review", "to": "discharge-planning", "delay": 4 },
+  { "from": "rehabilitation", "to": "community-handover", "delay": 24 },
+  { "from": "rostering", "to": "ward-nursing", "delay": 12 },
+  { "from": "rostering", "to": "operating-theatres", "delay": 12 },
+  { "from": "rostering", "to": "emergency-assessment", "delay": 8 },
+  { "from": "recruitment", "to": "rostering", "delay": 168 },
+  { "from": "clinical-training", "to": "resuscitation", "delay": 168 },
+  { "from": "catering-and-cleaning", "to": "bed-allocation", "delay": 3 },
+  { "from": "facilities-maintenance", "to": "sterile-services", "delay": 6 },
+  { "from": "facilities-maintenance", "to": "operating-theatres", "delay": 8 },
+  { "from": "infection-prevention", "to": "ward-nursing", "delay": 12 },
+  { "from": "referral-management", "to": "waiting-list-management", "delay": 24 },
+  { "from": "waiting-list-management", "to": "outpatient-booking", "delay": 24 },
+  { "from": "waiting-list-management", "to": "theatre-scheduling", "delay": 48 },
+  { "from": "outpatient-booking", "to": "follow-up-care", "delay": 48 },
+  { "from": "discharge-planning", "to": "follow-up-care", "delay": 72 },
+  { "from": "antenatal-care", "to": "birth-care", "delay": 12 },
+  { "from": "birth-care", "to": "neonatal-care", "delay": 0.5 },
+  { "from": "resuscitation", "to": "birth-care", "delay": 0.5 },
+  { "from": "data-and-analytics", "to": "flow-coordination", "delay": 12 },
+  { "from": "data-and-analytics", "to": "waiting-list-management", "delay": 72 },
+  { "from": "incident-learning", "to": "clinical-training", "delay": 168 },
+  { "from": "clinical-audit", "to": "incident-learning", "delay": 168 }
+ ],
+ "sets": {
+  "pathways": {
+   "label": "Pathways",
+   "role": "journeys",
+   "items": [
+    {
+     "id": "hip-fracture",
+     "name": "Hip fracture",
+     "unit": "day",
+     "stages": [
+      {
+       "name": "Arrive",
+       "start": 0,
+       "end": 1
+      },
+      {
+       "name": "Prepare",
+       "start": 1,
+       "end": 2.5
+      },
+      {
+       "name": "Operate",
+       "start": 2.5,
+       "end": 4
+      },
+      {
+       "name": "Recover",
+       "start": 4,
+       "end": 10
+      },
+      {
+       "name": "Go home",
+       "start": 10,
+       "end": 14
+      }
+     ],
+     "mood": [
+      [0, 0.12],
+      [1, 0.2],
+      [2, 0.32],
+      [3, 0.24],
+      [4, 0.45],
+      [7, 0.6],
+      [10, 0.72],
+      [12, 0.62],
+      [14, 0.9]
+     ],
+     "capabilities": [
+      { "capability": "patient-registration", "start": 0, "end": 0.5 },
+      { "capability": "clinical-triage", "start": 0.1, "end": 0.6 },
+      { "capability": "emergency-assessment", "start": 0.4, "end": 1.4 },
+      { "capability": "image-acquisition", "start": 0.6, "end": 1.2 },
+      { "capability": "image-reporting", "start": 1, "end": 1.7 },
+      { "capability": "blood-sciences", "start": 0.7, "end": 1.5 },
+      { "capability": "bed-allocation", "start": 1, "end": 2 },
+      { "capability": "pre-operative-assessment", "start": 1.4, "end": 2.5 },
+      { "capability": "theatre-scheduling", "start": 1.5, "end": 2.6 },
+      { "capability": "prescribing", "start": 1.2, "end": 2.2 },
+      { "capability": "anaesthesia", "start": 2.6, "end": 3.6 },
+      { "capability": "operating-theatres", "start": 2.7, "end": 3.7 },
+      { "capability": "sterile-services", "start": 2.5, "end": 3.4 },
+      { "capability": "recovery-care", "start": 3.6, "end": 4.6 },
+      { "capability": "ward-nursing", "start": 4.4, "end": 11 },
+      { "capability": "dispensing", "start": 5, "end": 8 },
+      { "capability": "rehabilitation", "start": 5, "end": 12.5 },
+      { "capability": "medical-review", "start": 6, "end": 9 },
+      { "capability": "infection-prevention", "start": 4, "end": 7 },
+      { "capability": "rostering", "start": 2.5, "end": 5 },
+      { "capability": "electronic-patient-record", "start": 0, "end": 2 },
+      { "capability": "discharge-planning", "start": 8, "end": 11.5 },
+      { "capability": "transport", "start": 11.4, "end": 12.6 },
+      { "capability": "community-handover", "start": 10.4, "end": 13 },
+      { "capability": "follow-up-care", "start": 12.4, "end": 14 }
+     ]
+    },
+    {
+     "id": "birth",
+     "name": "Birth",
+     "capabilities": [
+      "referral-management",
+      "patient-registration",
+      "antenatal-care",
+      "outpatient-booking",
+      "birth-care",
+      "neonatal-care",
+      "ward-nursing",
+      "discharge-planning",
+      "community-handover"
+     ]
+    },
+    {
+     "id": "cancer-check",
+     "name": "Cancer check",
+     "capabilities": [
+      "referral-management",
+      "waiting-list-management",
+      "outpatient-booking",
+      "image-acquisition",
+      "image-reporting",
+      "sample-collection",
+      "pathology-reporting",
+      "medical-review",
+      "follow-up-care"
+     ]
+    },
+    {
+     "id": "planned-surgery",
+     "name": "Planned surgery",
+     "capabilities": [
+      "referral-management",
+      "waiting-list-management",
+      "pre-operative-assessment",
+      "theatre-scheduling",
+      "operating-theatres",
+      "recovery-care",
+      "ward-nursing",
+      "discharge-planning",
+      "follow-up-care"
+     ]
+    },
+    {
+     "id": "chest-pain",
+     "name": "Chest pain",
+     "capabilities": [
+      "clinical-triage",
+      "emergency-assessment",
+      "blood-sciences",
+      "image-acquisition",
+      "medical-review",
+      "short-stay-observation",
+      "prescribing",
+      "discharge-planning"
+     ]
+    }
+   ]
+  },
+  "sites": {
+   "label": "Sites",
+   "role": "units",
+   "items": [
+    {
+     "id": "north",
+     "name": "North site",
+     "capabilities": [
+      "referral-management",
+      "clinical-triage",
+      "waiting-list-management",
+      "theatre-scheduling",
+      "bed-allocation",
+      "patient-registration",
+      "resuscitation",
+      "short-stay-observation",
+      "pre-operative-assessment",
+      "operating-theatres",
+      "anaesthesia",
+      "ward-nursing",
+      "medical-review",
+      "rehabilitation",
+      "mental-health-care",
+      "image-acquisition",
+      "image-reporting",
+      "sample-collection",
+      "blood-sciences",
+      "microbiology",
+      "pathology-reporting",
+      "prescribing",
+      "dispensing",
+      "medicine-supply",
+      "controlled-drug-oversight",
+      "discharge-planning",
+      "transport",
+      "community-handover",
+      "follow-up-care",
+      "incident-learning",
+      "clinical-audit",
+      "safeguarding",
+      "patient-experience",
+      "recruitment",
+      "clinical-training",
+      "staff-wellbeing",
+      "electronic-patient-record",
+      "cyber-security",
+      "medical-device-integration",
+      "facilities-maintenance",
+      "sterile-services"
+     ]
+    },
+    {
+     "id": "harbour",
+     "name": "Harbour site",
+     "capabilities": [
+      "clinical-triage",
+      "emergency-assessment",
+      "resuscitation",
+      "antenatal-care",
+      "birth-care",
+      "neonatal-care",
+      "ward-nursing",
+      "medical-review",
+      "patient-registration",
+      "bed-allocation",
+      "image-acquisition",
+      "sample-collection",
+      "blood-sciences",
+      "dispensing",
+      "discharge-planning",
+      "flow-coordination",
+      "rostering",
+      "facilities-maintenance",
+      "catering-and-cleaning"
+     ]
+    },
+    {
+     "id": "clinic",
+     "name": "Day clinic",
+     "capabilities": [
+      "outpatient-booking",
+      "pre-operative-assessment",
+      "follow-up-care",
+      "sample-collection",
+      "patient-registration",
+      "rehabilitation",
+      "mental-health-care",
+      "transport"
+     ]
+    },
+    {
+     "id": "partners",
+     "name": "Partners",
+     "capabilities": [
+      "pathology-reporting",
+      "microbiology",
+      "sterile-services",
+      "transport",
+      "community-handover",
+      "catering-and-cleaning",
+      "recruitment"
+     ]
+    }
+   ]
+  },
+  "systems": {
+   "label": "Systems",
+   "role": "systems",
+   "layers": [
+    "Clinical systems",
+    "Shared services",
+    "Infrastructure"
+   ],
+   "items": [
+    {
+     "id": "epr",
+     "name": "Patient record",
+     "layer": "Clinical systems",
+     "state": "Current",
+     "capabilities": [
+      "electronic-patient-record",
+      "clinical-triage",
+      "emergency-assessment",
+      "ward-nursing",
+      "medical-review",
+      "prescribing",
+      "discharge-planning",
+      "patient-registration",
+      "follow-up-care",
+      "outpatient-booking"
+     ]
+    },
+    {
+     "id": "pacs",
+     "name": "Image archive",
+     "layer": "Clinical systems",
+     "state": "End of support",
+     "capabilities": [
+      "image-acquisition",
+      "image-reporting",
+      "interventional-radiology"
+     ]
+    },
+    {
+     "id": "lims",
+     "name": "Laboratory system",
+     "layer": "Clinical systems",
+     "state": "Ageing",
+     "capabilities": [
+      "sample-collection",
+      "blood-sciences",
+      "microbiology",
+      "pathology-reporting"
+     ]
+    },
+    {
+     "id": "theatre",
+     "name": "Theatre system",
+     "layer": "Clinical systems",
+     "state": "Ageing",
+     "capabilities": [
+      "theatre-scheduling",
+      "operating-theatres",
+      "anaesthesia",
+      "recovery-care",
+      "pre-operative-assessment"
+     ]
+    },
+    {
+     "id": "roster",
+     "name": "Roster tool",
+     "layer": "Clinical systems",
+     "state": "Current",
+     "capabilities": [
+      "rostering",
+      "recruitment",
+      "staff-wellbeing"
+     ]
+    },
+    {
+     "id": "bus",
+     "name": "Integration engine",
+     "layer": "Shared services",
+     "state": "Current",
+     "capabilities": [
+      "electronic-patient-record",
+      "medical-device-integration",
+      "image-acquisition",
+      "blood-sciences",
+      "dispensing",
+      "bed-allocation",
+      "clinical-triage"
+     ]
+    },
+    {
+     "id": "identity",
+     "name": "Sign-in service",
+     "layer": "Shared services",
+     "state": "Current",
+     "capabilities": [
+      "electronic-patient-record",
+      "prescribing",
+      "cyber-security",
+      "rostering",
+      "operating-theatres"
+     ]
+    },
+    {
+     "id": "warehouse",
+     "name": "Data warehouse",
+     "layer": "Shared services",
+     "state": "Ageing",
+     "capabilities": [
+      "data-and-analytics",
+      "flow-coordination",
+      "waiting-list-management",
+      "clinical-audit"
+     ]
+    },
+    {
+     "id": "network",
+     "name": "Site network",
+     "layer": "Infrastructure",
+     "state": "Ageing",
+     "capabilities": [
+      "electronic-patient-record",
+      "image-acquisition",
+      "medical-device-integration",
+      "patient-registration",
+      "ward-nursing",
+      "emergency-assessment",
+      "dispensing"
+     ]
+    },
+    {
+     "id": "servers",
+     "name": "Server room",
+     "layer": "Infrastructure",
+     "state": "End of support",
+     "capabilities": [
+      "image-reporting",
+      "blood-sciences",
+      "pathology-reporting",
+      "operating-theatres",
+      "facilities-maintenance"
+     ]
+    },
+    {
+     "id": "cloud",
+     "name": "Cloud",
+     "layer": "Infrastructure",
+     "state": "Current",
+     "capabilities": [
+      "data-and-analytics",
+      "outpatient-booking",
+      "rostering",
+      "patient-experience"
+     ]
+    }
+   ]
+  },
+  "projects": {
+   "label": "Projects",
+   "role": "programmes",
+   "items": [
+    {
+     "id": "flow-first",
+     "name": "Flow first",
+     "start": "2027-01-01",
+     "end": "2027-09-30",
+     "capabilities": [
+      "flow-coordination",
+      "bed-allocation",
+      "discharge-planning",
+      "community-handover",
+      "transport"
+     ]
+    },
+    {
+     "id": "record-2",
+     "name": "New patient record",
+     "start": "2027-02-01",
+     "end": "2028-06-30",
+     "capabilities": [
+      "electronic-patient-record",
+      "prescribing",
+      "clinical-triage",
+      "ward-nursing",
+      "outpatient-booking",
+      "discharge-planning",
+      "medical-device-integration"
+     ]
+    },
+    {
+     "id": "fast-reports",
+     "name": "Fast reports",
+     "start": "2027-04-01",
+     "end": "2027-12-31",
+     "capabilities": [
+      "image-reporting",
+      "image-acquisition",
+      "pathology-reporting",
+      "data-and-analytics"
+     ]
+    },
+    {
+     "id": "theatre-plus",
+     "name": "Theatre plus",
+     "start": "2027-05-01",
+     "end": "2028-03-31",
+     "capabilities": [
+      "theatre-scheduling",
+      "operating-theatres",
+      "pre-operative-assessment",
+      "sterile-services",
+      "bed-allocation"
+     ]
+    },
+    {
+     "id": "safe-staffing",
+     "name": "Safe staffing",
+     "start": "2027-03-01",
+     "end": "2027-10-31",
+     "capabilities": [
+      "rostering",
+      "recruitment",
+      "staff-wellbeing",
+      "ward-nursing"
+     ]
+    },
+    {
+     "id": "server-exit",
+     "name": "Server room exit",
+     "start": "2027-07-01",
+     "end": "2028-09-30",
+     "capabilities": [
+      "cyber-security",
+      "electronic-patient-record",
+      "image-reporting",
+      "blood-sciences",
+      "pathology-reporting"
+     ]
+    }
+   ]
+  }
+ }
+}
