@@ -1,6 +1,18 @@
 /** The words that connect an attribute to a role. An explicit `role` always wins. */
 export const measureRoles: Readonly<Record<string, readonly string[]>> = {
-  maturity: ['maturity', 'now', 'current', 'asis', 'score', 'rating', 'level', 'health', 'performance'],
+  maturity: [
+    'maturity',
+    'now',
+    'current',
+    'asis',
+    'score',
+    'rating',
+    'level',
+    'health',
+    'performance',
+    'modenhed',
+    'reifegrad',
+  ],
   target: ['target', 'tobe', 'goal', 'desired', 'ambition', 'future'],
   importance: [
     'importance',
@@ -10,7 +22,19 @@ export const measureRoles: Readonly<Record<string, readonly string[]>> = {
     'criticality',
     'businessvalue',
   ],
-  cost: ['cost', 'spend', 'budget', 'opex', 'tco', 'investment', 'annualcost', 'runcost'],
+  cost: [
+    'cost',
+    'spend',
+    'budget',
+    'opex',
+    'tco',
+    'investment',
+    'annualcost',
+    'runcost',
+    'omkostning',
+    'omkostninger',
+    'kosten',
+  ],
   people: ['fte', 'headcount', 'staff', 'people', 'employees'],
   advantage: ['advantage', 'lead', 'differentiation', 'uniqueness', 'competitiveadvantage'],
   assessed: ['assessed', 'age', 'assessedon', 'lastassessed', 'reviewed', 'lastreview', 'updated'],
@@ -39,7 +63,17 @@ export const setRoles: Readonly<Record<string, readonly string[]>> = {
   journeys: ['journeys', 'valuestreams', 'streams', 'processes', 'flows', 'customerjourneys'],
   systems: ['systems', 'applications', 'apps', 'platforms', 'technology', 'assets'],
   programmes: ['programmes', 'programs', 'projects', 'initiatives', 'changes', 'roadmap', 'epics'],
-  units: ['units', 'organisation', 'organization', 'owners', 'teams', 'departments', 'organisationunits'],
+  units: [
+    'units',
+    'organisation',
+    'organization',
+    'owners',
+    'teams',
+    'departments',
+    'organisationunits',
+    'ejer',
+    'ejere',
+  ],
 }
 
 const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')

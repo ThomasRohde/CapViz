@@ -10,13 +10,14 @@ import { own, still } from './docs-still.mjs'
 
 /**
  * Each guide in the order of the list. `name` is the short name, `art` is the drawing in the first
- * section, and `ground` is the colour behind it.
+ * section, and `ground` is the colour behind it. `index` keeps the list of headings above the text,
+ * for a guide in which each reader wants only one part.
  */
 const guides = [
   { file: 'start', path: 'docs/', name: 'Start', ground: '#bfe3ea', art: ['territory', 'city-hospital'] },
   { file: 'model', name: 'Your data', ground: '#fff6dd', art: ['patchwork', 'retail-bank'] },
   { file: 'library', name: 'The library', ground: '#e8f1ff', art: ['iris', 'retail-bank'] },
-  { file: 'recipes', name: 'Recipes', ground: '#ffcf4a', art: ['loom', 'retail-bank'] },
+  { file: 'recipes', name: 'Recipes', ground: '#ffcf4a', art: ['loom', 'retail-bank'], index: true },
   { file: 'custom-views', name: 'Make a view', ground: '#f5effc', art: ['mobile', 'retail-bank'] },
   { file: 'atlas', name: 'The Atlas app', ground: '#eef7f3', art: ['transit', 'retail-bank'] },
   { file: 'questions', name: 'Questions', ground: '#fbeee6', art: ['fog', 'retail-bank'] },
@@ -76,20 +77,28 @@ async function read(guide) {
     code(text, info) {
       const [language = '', ...words] = info.split(/\s+/)
       const label = names[language] ?? 'Text'
-      const pre = `<pre tabindex="0"><code>${paint(text, language)}</code></pre>`
-      if (!words.includes('live')) return `<div class="code" data-code="${label}">${pre}</div>`
+      const live = words.includes('live')
+      // The line for the buttons is there before the script, so that nothing moves when they come.
+      const name = `<span>${label}${live ? ' that you can change' : ''}</span><div class="tools"></div>`
+      const box = `<div class="code" data-code="${label}">${name}<pre tabindex="0"><code>${paint(text, language)}</code></pre></div>`
+      if (!live) return box
       const n = waiting.push({ text, language }) - 1
       const wide = words.includes('wide') ? ' wide' : ''
-      return `<div class="bench${wide}" data-live="${language}"><div class="code" data-code="${label}">${pre}</div><div class="result"\u0003${n}\u0003</div></div>`
+      return `<div class="bench${wide}" data-live="${language}">${box}<div class="result"\u0003${n}\u0003</div></div>`
     },
   })
   const pictures = []
-  for (const [i, { text, language }] of waiting.entries())
-    pictures.push(own(await still(text, language), `${guide.file}${i}`))
+  const said = []
+  for (const [i, { text, language }] of waiting.entries()) {
+    const { svg, lines, more } = await still(text, language)
+    const rest = more ? `<div style="height: ${more}px"></div>` : ''
+    pictures.push(own(svg, `${guide.file}${i}`) + rest)
+    said.push(escape(lines.join('\n')))
+  }
   made.html = made.html.replace(/\u0003(\d+)\u0003/g, (_, i) => {
     // The box round a picture has the ground of the picture.
     const ground = /<rect[^>]*fill="([^"]+)"[^>]*class="cv-ground"/.exec(pictures[i])?.[1] ?? '#fff'
-    return ` style="--sheet: ${ground}"><div class="sheet">${pictures[i]}</div>`
+    return ` style="--sheet: ${ground}"><div class="sheet">${pictures[i]}</div><pre class="said"${said[i] ? '' : ' hidden'}>${said[i]}</pre><p class="fault" role="status"></p>`
   })
   return { ...guide, ...made, source: guideText, live: waiting.length }
 }
@@ -149,6 +158,7 @@ function whole(guide, i, all) {
   if (first) {
     body = body.slice(first[0].length)
     if (start) choices = `<ul class="ways">${first[1]}</ul>`
+    if (guide.index) body = `<ul class="index">${first[1]}</ul>${body}`
   }
   const main = `<section class="head docs-head${guide.engine ? ' small' : ''}">
 <div>

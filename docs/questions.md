@@ -12,11 +12,9 @@ This site is on GitHub Pages. GitHub can see that you asked for a page, as each 
 
 ## How large can a model be?
 
-The views are at their best with up to about 200 capabilities. The names must stay readable, and that is the limit, not the speed. On our test computer, the slowest view took half a second for 200 capabilities, and 2.5 seconds for 2000.
+The views are at their best with up to about 200 capabilities. The names must stay readable, and that is the limit, not the speed. On our test computer, the slowest view took about half a second for 200 capabilities.
 
 For a larger model, show the groups first and let the reader open one. See [large models, depth and focus](library.md#large-models-depth-and-focus).
-
-One fault is known in version 1.0.0: the view Relief stops with an error above 220 capabilities. Use `level` or `focus` with that view.
 
 ## Which browsers work?
 
@@ -26,13 +24,15 @@ Without a browser, `draw` and `toSvg` work in Node.js 22 or newer.
 
 ## Is it on npm?
 
-Not yet. Install it from GitHub:
+Not yet. With npm, install it from GitHub. Git is necessary:
 
 ```sh
 npm install github:ThomasRohde/CapViz#v1.0.0
 ```
 
 The part after `#` is the version. Without it, you get the newest code, and that can change from one day to the next.
+
+pnpm, yarn and bun do not build a package from GitHub without your permission. For them, there is [a finished package on this site](library.md#install). Each version has its own file, and that file never changes.
 
 ## Can I use it at work, and sell a product with it?
 
@@ -65,7 +65,7 @@ A picture of 90 capabilities is still a picture. Give the same data as a table b
 
 ## What does a capability map not show?
 
-A capability is what an organisation can do, such as "Payment Processing". The map shows all of them, and one or two facts about each.
+A capability is what an organisation can do, such as "Payment processing". The map shows all of them, and one or two facts about each.
 
 - It is not an organisation chart. It does not show who reports to whom.
 - It is not a process. It does not show the order of the work. A [journey](views.md#score) comes nearest.

@@ -3,18 +3,17 @@ export default {
   id: 'university',
   name: 'University',
   industry: 'Higher education',
-  title: 'Business capability map for a university',
+  title: 'University capability map: a free template you can edit',
   description:
-    'A complete capability model for education, research and all the services around them. It has 8 domains, 23 groups and 74 capabilities, and you can start with it today.',
+    'A business capability map for a university: {count} capabilities for education, research and support. Download it for Excel. Free, without sign-up.',
   ground: '#f5effc',
-  views: ['patchwork', 'periodic', 'pulse', 'territory', 'bedrock'],
+  views: ['periodic', 'patchwork', 'pulse', 'territory', 'bedrock'],
   typical:
-    'A university does much of its work many times, because each faculty plans courses, exams and guidance in its own way. Teaching and research take most of the money. The timetable, the student record and the sign-in cost little, but each student and each teacher needs them on the first day of the semester.',
+    'In this model, almost half of the capabilities have more than one owner, because each faculty plans its own teaching, exams and guidance. Teaching and research take about two thirds of the money. The timetable, the student record and the sign-in cost little, but each student and each teacher needs them on the first day of the semester.',
   questions: [
     {
-      ask: 'Which work do all faculties do on their own?',
+      ask: 'Which work do we do in many places?',
       view: 'patchwork',
-      params: {},
     },
     {
       ask: 'If nobody can sign in, what stops on the same day?',
@@ -24,7 +23,6 @@ export default {
     {
       ask: 'Where do our change programmes meet at the same time?',
       view: 'loom',
-      params: {},
     },
   ],
 }

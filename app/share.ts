@@ -57,9 +57,15 @@ async function present(kind: string, { atlas, handle, options, encode }: Shared)
 }
 
 async function run(kind: string, shared: Shared) {
-  const { atlas, model, handle, options } = shared
-  if (kind === 'link') return copy(location.href, 'The link is on the clipboard')
-  const base = fileName(atlas.name + ' ' + handle.view.title)
+  const { atlas, model, handle, options, file } = shared
+  if (kind === 'link')
+    return copy(
+      location.href,
+      file
+        ? 'The link is on the clipboard'
+        : 'The link is on the clipboard. Your data is only in this browser, so send the model file too',
+    )
+  const base = fileName(atlas.name + ' ' + handle.view.title + (kind.startsWith('poster') ? ' poster' : ''))
   if (kind === 'model')
     return save(
       fileName(atlas.name) + '.json',

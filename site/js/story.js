@@ -3,6 +3,7 @@
 import { between, css, fit, mix, read, rgba } from './stage.js'
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+const rest = () => new Promise((done) => (window.requestIdleCallback ?? setTimeout)(done, { timeout: 400 }))
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 export class Story {
@@ -26,7 +27,9 @@ export class Story {
     this.turned = -Infinity
     this.paused = calm.matches
     this.size()
-    new ResizeObserver(() => {
+    const room = new ResizeObserver(() => {
+      // A stage in a hidden frame has no size. It keeps its drawings.
+      if (this.stage.clientWidth < 200) return
       this.size()
       for (const [key, scene] of this.scenes) {
         const pane = this.pane(scene.chapter)
@@ -35,7 +38,10 @@ export class Story {
         else this.scenes.set(key, this.draw(scene.host, key, scene.chapter))
       }
       this.wake()
-    }).observe(this.stage)
+    })
+    room.observe(this.stage)
+    // The heading moves up when the words below it grow, for example when the voice button appears.
+    for (const part of this.words[0].children) room.observe(part)
     addEventListener('scroll', () => this.wake(), { passive: true })
   }
 
@@ -64,15 +70,16 @@ export class Story {
     return { x: w * 0.41, y: 78, w: w * 0.57, h: h - 104 }
   }
 
-  async scene(key) {
-    if (!this.scenes.has(key)) {
-      const chapter = this.opening.find((c) => c.key === key) ?? this.chapters.find((c) => c.key === key)
-      const host = document.createElement('div')
-      this.layers.append(host)
-      const scene = this.draw(host, key, chapter)
-      this.scenes.set(key, scene)
-    }
-    return this.scenes.get(key)
+  // Draw a view, and read its outlines a moment later. Between the two, the page can answer the reader.
+  async scene(chapter) {
+    const { key } = chapter
+    if (this.scenes.has(key)) return
+    const host = document.createElement('div')
+    this.layers.append(host)
+    this.scenes.set(key, this.draw(host, key, chapter))
+    this.wake()
+    await rest()
+    this.trace(this.scenes.get(key))
   }
 
   // The library lays each view out again for the shape of the pane.
@@ -85,13 +92,21 @@ export class Story {
       chapter,
       host,
       size,
+      stale: true,
     })
     this.settle(scene)
     return scene
   }
 
-  // Find the place of a drawing on the stage, then read its outlines.
-  settle(scene, outlines = true) {
+  // The outlines are only for the movement from one view to the next. A new drawing makes them stale.
+  trace(scene) {
+    if (!scene.stale) return
+    scene.marks = read(scene.svg, this.color, scene.colors)
+    scene.stale = false
+  }
+
+  // Find the place of a drawing on the stage.
+  settle(scene) {
     scene.place = fit(scene.box, this.pane(scene.chapter), scene.chapter.grow ?? 1)
     const { s, x, y } = scene.place
     const { style } = scene.svg
@@ -99,7 +114,6 @@ export class Story {
     style.top = y + scene.box.y * s + 'px'
     style.width = scene.box.width * s + 'px'
     style.height = scene.box.height * s + 'px'
-    if (outlines) scene.marks = read(scene.svg, this.color, scene.colors)
   }
 
   wake() {
@@ -152,7 +166,7 @@ export class Story {
       if (step.id === scene.step) continue
       scene.step = step.id
       scene.update(step.params)
-      this.settle(scene, false)
+      this.settle(scene)
       scene.stale = true
       step.tell?.(scene)
     }
@@ -170,11 +184,8 @@ export class Story {
     }
     this.ctx.clearRect(0, 0, this.w, this.h)
     if (a !== b && k > 0 && k < 1) {
-      for (const scene of [A, B])
-        if (scene.stale) {
-          scene.marks = read(scene.svg, this.color, scene.colors)
-          scene.stale = false
-        }
+      this.trace(A)
+      this.trace(B)
       between(this.ctx, A, B, k, this.order)
     }
     const blend = a === b ? 0 : clamp((k - 0.34) / 0.3)
@@ -202,15 +213,11 @@ export class Story {
   }
 
   async start() {
-    await this.scene(this.opening[0].key)
+    await this.scene(this.opening[0])
     this.onturn?.(this.opening[0])
-    this.wake()
-    const rest = () =>
-      new Promise((done) => (window.requestIdleCallback ?? setTimeout)(done, { timeout: 400 }))
-    for (const c of [...this.chapters.slice(0, 1), ...this.opening.slice(1), ...this.chapters.slice(1)]) {
+    for (const c of [this.opening[1], ...this.chapters]) {
       await rest()
-      await this.scene(c.key)
-      this.wake()
+      await this.scene(c)
     }
     this.ready = true
     setInterval(() => {
@@ -220,7 +227,10 @@ export class Story {
     }, 4200)
   }
 
-  next() {
+  // The opening shows its next view. The drawing starts only now, so the first seconds stay free.
+  async next() {
+    if (this.turned > 0) return
+    await this.scene(this.opening[(this.turn + 1) % this.opening.length])
     if (this.turned > 0) return
     this.turned = performance.now()
     this.wake()

@@ -5,14 +5,54 @@ const $ = (s) => document.querySelector(s)
 const { id, ground, questions } = JSON.parse($('#template').textContent)
 const atlas = createAtlas(await (await fetch(id + '.json')).json())
 
-// In a narrow window, a view is drawn for a smaller sheet, so that its words stay large.
-const narrow = matchMedia('(max-width: 640px)')
-const minWidth = () => (narrow.matches ? 620 : 860)
+// A phone gets a narrow and tall drawing with short names. For each view: the width of the drawing, the
+// smallest word that it shows in pixels, and its height as a part of its width.
+const tall = {
+  bedrock: [480, 9, 2.5],
+  fog: [360, 10.5, 2.7],
+  iris: [420, 9, 1.4],
+  loom: [480, 9, 2.2],
+  map: [360, 10.5, 2.3],
+  patchwork: [480, 9, 2.7],
+  periodic: [520, 0, 2.1],
+  pulse: [560, 0, 2],
+  relief: [480, 9, 2.25],
+  score: [540, 0, 2.2],
+  sealevel: [360, 10.5, 2.8],
+  shockwave: [400, 10.5, 1.65],
+  territory: [360, 10.5, 2.8],
+  transit: [540, 0, 1.55],
+  wordmap: [360, 10.5, 2],
+}
+const phone = matchMedia('(max-width: 640px)')
+/** The options for the size of this window. The style sheet reads the height. */
+function sheet(element, view) {
+  const [minWidth, minText, height] = tall[view] ?? [480, 9, 2.4]
+  element.style.setProperty('--tall', height)
+  return phone.matches
+    ? { minWidth, minText, names: 'short' }
+    : { minWidth: 860, minText: 0, names: 'full' }
+}
 // The land of a territory map stands on the colour of the page. The other views keep their own ground.
 const onGround = (view) => (view === 'territory' ? { ...viewOf(view), ground: () => ground } : view)
-const common = () => ({ model: atlas, fonts: 'atlas', fit: 'box', theme: { ground }, minWidth: minWidth() })
+const look = { fonts: 'atlas', theme: { ground } }
 const mounted = []
-narrow.addEventListener('change', () => mounted.forEach((m) => m.update({ minWidth: minWidth() })))
+/** One live drawing. */
+function show(element, view, options) {
+  const handle = mount(element, {
+    model: atlas,
+    view: onGround(view),
+    fit: 'box',
+    ...look,
+    ...sheet(element, view),
+    ...options,
+  })
+  mounted.push([element, handle])
+  return handle
+}
+phone.addEventListener('change', () => {
+  for (const [element, handle] of mounted) handle.update(sheet(element, handle.scene.view.id))
+})
 
 const address = (view, params) =>
   '../../atlas/?' + new URLSearchParams({ view, model: id, ...(params ?? {}) })
@@ -35,9 +75,7 @@ function dark(color) {
 }
 
 $('#map').replaceChildren()
-const map = mount('#map', {
-  ...common(),
-  view: onGround(picks[0].dataset.view),
+const map = show($('#map'), picks[0].dataset.view, {
   controls: true,
   onSelect(cap) {
     selected = cap
@@ -54,7 +92,6 @@ const map = mount('#map', {
     live.style.setProperty('--band-ink', dark(scene.ground) ? '#ffffff' : '#102b35')
   },
 })
-mounted.push(map)
 
 for (const pick of picks)
   pick.addEventListener('click', (e) => {
@@ -64,14 +101,15 @@ for (const pick of picks)
     for (const p of picks) p.toggleAttribute('aria-current', false)
     pick.setAttribute('aria-current', 'true')
     pick.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-    map.update({ view: onGround(pick.dataset.view) })
+    const { view } = pick.dataset
+    map.update({ view: onGround(view), ...sheet($('#map'), view) })
   })
 
 $('#save').hidden = false
 $('#save').addEventListener('click', async () => {
   const { view, values } = map.scene
   const css = await embedFonts(new URL('../fonts/fonts.css', import.meta.url))
-  const poster = { ...common(), params: values, frame: 'poster', width: 1500, height: 1000 }
+  const poster = { ...look, params: values, frame: 'poster', width: 1500, height: 1000 }
   const url = URL.createObjectURL(
     new Blob([toSvg(draw(atlas, view, poster), { css })], { type: 'image/svg+xml' }),
   )
@@ -81,26 +119,24 @@ $('#save').addEventListener('click', async () => {
 })
 
 // The questions -----------------------------------------------------------------------------------
-// Each answer draws itself shortly before the reader comes to it.
+// Each answer draws itself shortly before the reader comes to it, and all of them before a print.
+const waiting = new Set(document.querySelectorAll('[data-ask]'))
+function answer(section) {
+  if (!waiting.delete(section)) return
+  near.unobserve(section)
+  const { view, params } = questions[Number(section.dataset.ask)]
+  show(section.querySelector('.ask-map'), view, {
+    params,
+    legend: !viewOf(view).follows,
+    controls: view === 'shockwave',
+    motion: 0,
+  })
+}
 const near = new IntersectionObserver(
-  (entries) => {
-    for (const { isIntersecting, target } of entries) {
-      if (!isIntersecting) continue
-      near.unobserve(target)
-      const { view, params } = questions[Number(target.dataset.ask)]
-      const answer = mount(target.querySelector('.ask-map'), {
-        ...common(),
-        view: onGround(view),
-        params,
-        legend: !viewOf(view).follows,
-        controls: view === 'shockwave',
-        motion: 0,
-      })
-      mounted.push(answer)
-    }
-  },
+  (entries) => entries.forEach((e) => e.isIntersecting && answer(e.target)),
   { rootMargin: '600px' },
 )
-for (const section of document.querySelectorAll('[data-ask]')) near.observe(section)
+waiting.forEach((section) => near.observe(section))
+addEventListener('beforeprint', () => waiting.forEach(answer))
 
 document.documentElement.dataset.ready = ''

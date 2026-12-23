@@ -35,7 +35,7 @@ export function toast(text: string, stay = false) {
   t.classList.add('show')
   clearTimeout(timer)
   if (stay) return
-  timer = window.setTimeout(() => t.classList.remove('show'), 2600)
+  timer = window.setTimeout(() => t.classList.remove('show'), Math.max(2600, text.length * 60))
 }
 
 export function save(name: string, content: Blob) {

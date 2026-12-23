@@ -565,6 +565,56 @@ test('the ranking puts the worst failure first, and it is fast', () => {
   assert.ok(time < 1000, 'The ranking needs ' + time.toFixed(0) + ' ms')
 })
 
+test('the ranking says the same as one simulation of each failure', () => {
+  // The ranking takes capabilities that always stop together as one. Many of them have the same links here.
+  for (let seed = 1; seed <= 250; seed++) {
+    const next = dice(seed)
+    const roots = Array.from({ length: 2 + next(5) }, (_, g) => ({
+      id: 'g' + g,
+      name: 'g' + g,
+      children: Array.from({ length: 1 + next(4) }, (_, k) => ({
+        id: 'g' + g + k,
+        name: 'g' + g + k,
+        restart: next(3) ? 2 : next(5),
+        importance: 1 + next(5),
+        ...(next(3) ? { tolerance: next(12) } : {}),
+      })),
+    }))
+    const leaves = roots.flatMap((g) => g.children.map((c) => c.id))
+    const end = () => (next(4) ? 'g' + next(roots.length) : leaves[next(leaves.length)])
+    const links = Array.from({ length: next(3 * roots.length) }, () => ({
+      from: end(),
+      to: end(),
+      delay: next(5),
+    }))
+    const items = ['s', 't'].map((id) => ({ id, name: id, capabilities: leaves.filter(() => !next(3)) }))
+    const sets = { systems: { role: 'systems', items: items.filter((i) => i.capabilities.length) } }
+    const atlas = createAtlas({ roots, links, sets })
+    const options = { until: 60, ...(next(3) ? { coldStart: next(4) } : {}) }
+    if (!next(4)) options.manual = [{ id: end(), at: next(9) }]
+    const lists = [
+      rank(atlas, { ...options, hours: 6 }),
+      rank(atlas.with({ level: 1 }), { ...options, hours: 6 }),
+      rank(atlas, { ...options, hours: 6, of: 'systems' }),
+    ]
+    for (const r of lists.flat()) {
+      const s = simulate(atlas, { ...options, fail: { id: r.id, hours: 6 } })
+      const { capabilities } = s.faults[0]
+      assert.ok(Math.abs(s.loss.total - r.loss) < 1e-6, 'seed ' + seed + ' ' + r.id)
+      assert.deepEqual(
+        [r.others, r.peak, r.breaches, r.deadlock],
+        [
+          s.outages.length - capabilities.length,
+          s.peak.down,
+          new Set(s.breaches.map((b) => b.id)).size,
+          s.deadlocks.some((d) => d.broken === undefined),
+        ],
+        'seed ' + seed + ' ' + r.id,
+      )
+    }
+  }
+})
+
 test('one run on 3,000 capabilities is fast enough for a slider, and the full ranking too', () => {
   const next = dice(3)
   const ids = Array.from({ length: 375 }, (_, g) => 'g' + g)

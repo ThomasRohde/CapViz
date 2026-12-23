@@ -7,6 +7,8 @@ Short answers to real tasks. Each recipe is complete, so you can copy it and cha
 - [A poster to print](#a-poster-to-print)
 - [Your brand colours](#your-brand-colours)
 - [One domain only](#one-domain-only)
+- [A map for a phone](#a-map-for-a-phone)
+- [A small map that shows a place](#a-small-map-that-shows-a-place)
 - [Your own panel for a selection](#your-own-panel-for-a-selection)
 - [React, Vue and Svelte](#react-vue-and-svelte)
 - [All views for each commit](#all-views-for-each-commit)
@@ -67,6 +69,8 @@ Then ask which views are ready, and what the others need:
 for (const { view, ready, missing } of overview(model))
   console.log(view, ready ? 'is ready' : missing[0].hint)
 ```
+
+A view that is ready can still show the wrong column. An export often has a column `Level`, for example, and CapViz reads that name as a maturity. [Check what CapViz read](model.md#check-what-capviz-read) before you show the picture to other people.
 
 ## A picture for your slides
 
@@ -146,7 +150,8 @@ const theme = {
   domains: ['#4B2E83', '#E4572E', '#17BEBB', '#FFC914', '#76B041', '#2E86AB', '#A23B72', '#8D6A4F'],
 }
 
-// Some views have a ground of their own, such as the sea round this land. This view uses yours.
+// In version 1.0.0, a view can keep a ground of its own, such as the sea round this land.
+// This view uses yours.
 const land = { ...viewOf('territory'), ground: (t) => t.ground }
 
 mount('#map', { model: bank, view: land, theme, fonts: 'atlas' })
@@ -169,6 +174,72 @@ mount('#map', { model: risk, view: 'relief', fonts: 'atlas' })
 ```
 
 In a link to Atlas, use [the key `focus`](atlas.md#a-link-to-a-view). For the opposite, all domains without details, use `level`: `atlas.with({ level: 2 })` shows the groups.
+
+## A map for a phone
+
+A view has the shape of a computer screen. On a phone it becomes a small picture, and the names are too small. A capability map can do better. Give it an element that is about three times as high as it is wide, and tell CapViz how small a name can be:
+
+```html live
+<link rel="stylesheet" href="https://thomasrohde.github.io/CapViz/fonts/fonts.css" />
+<style>
+  @media (max-width: 640px) {
+    #map {
+      max-width: 400px;
+      aspect-ratio: 1 / 3;
+      margin: auto;
+    }
+  }
+</style>
+<div id="map"></div>
+
+<script type="module">
+  import { mount } from 'https://thomasrohde.github.io/CapViz/lib/capviz.js'
+
+  const file = await fetch('https://thomasrohde.github.io/CapViz/models/retail-bank.json')
+  const model = await file.json()
+
+  const phone = matchMedia('(max-width: 640px)')
+  const look = () =>
+    phone.matches
+      ? { fit: 'box', minWidth: 360, minText: 10.5, names: 'short' }
+      : { fit: 'width', minWidth: 860, minText: 0, names: 'full' }
+
+  const view = mount('#map', { model, view: 'map', fonts: 'atlas', ...look() })
+  phone.addEventListener('change', () => view.update(look()))
+</script>
+```
+
+- `minWidth: 360` draws the map for the width of a phone, and not for 860 pixels.
+- `minText: 10.5` makes the boxes high enough for names of that size.
+- `names: 'short'` uses the key `short` of each capability. Without it, CapViz uses the full name.
+
+This recipe needs code that is newer than version 1.0.0, such as [the address in the example](library.md#install). It works best with the views `map` and `redline`, because they have boxes. For the other views, a wide picture is better: let the reader turn the phone, or show [one domain](#one-domain-only).
+
+## A small map that shows a place
+
+On a page about one capability, a small map shows where it is. It has no names and no legend, and nobody can select in it. Say the place in words too, because the map alone does not tell it to each reader.
+
+```html live
+<p style="margin: 16px">Fraud prevention is in the domain Risk and compliance.</p>
+<div id="map" style="width: 300px; margin: 16px"></div>
+
+<script type="module">
+  import { mount } from 'https://thomasrohde.github.io/CapViz/lib/capviz.js'
+
+  const file = await fetch('https://thomasrohde.github.io/CapViz/models/retail-bank.json')
+
+  mount('#map', {
+    model: await file.json(),
+    names: 'none',
+    legend: false,
+    interactive: false,
+    minWidth: 320,
+    selected: 'fraud',
+  })
+</script>
+```
+
+The option `names` is newer than version 1.0.0. The address in the example has it.
 
 ## Your own panel for a selection
 

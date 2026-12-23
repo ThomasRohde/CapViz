@@ -41,7 +41,7 @@ export type {
   Stop,
 } from './model/simulate.js'
 export { detectColumns, fromTable, parseTable, withValues } from './model/table.js'
-export type { Row, TableOptions } from './model/table.js'
+export type { Row, TableNotes, TableOptions } from './model/table.js'
 export { ModelError } from './model/types.js'
 export type {
   Aggregate,

@@ -11,6 +11,7 @@
     <meta name="theme-color" content="#ffffff" />
     <link rel="canonical" href="https://thomasrohde.github.io/CapViz/" />
     <link rel="icon" href="web/mark.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="web/touch.png" />
     <link
       rel="preload"
       href="fonts/barlow-semi-condensed-700.woff2"
@@ -69,10 +70,6 @@
         <div class="stage" id="stage">
           <div class="layers" id="layers"></div>
           <canvas id="flight" aria-hidden="true"></canvas>
-          <p class="now" id="now" hidden>
-            <button type="button" id="hold" aria-label="Pause the views"></button>
-            <a id="nowLink" href="atlas/"><b id="nowName"></b> <span id="nowAsk"></span></a>
-          </p>
         </div>
 
         <section class="step opening" data-view="hero">
@@ -84,8 +81,12 @@
             </p>
             <p class="actions">
               <a class="button" href="atlas/">Open the app</a>
-              <a class="button quiet" href="#film">Watch the film</a>
+              <a class="button quiet" id="watch" href="#film">Watch the film</a>
               <button type="button" class="button quiet" data-voice="story" hidden>Hear the story</button>
+            </p>
+            <p class="now" id="now" hidden>
+              <button type="button" id="hold" aria-label="Pause the views"></button>
+              <a id="nowLink" href="atlas/"><b id="nowName"></b> <span id="nowAsk"></span></a>
             </p>
           </div>
         </section>
@@ -94,8 +95,9 @@
           <div class="words">
             <h2>What does this bank do?</h2>
             <p>
-              It has <b data-fact="capabilities">87</b> capabilities, in <b data-fact="groups">24</b> groups
-              and <b data-fact="domains">8</b> domains. Most companies have a map like this one.
+              This bank and all its values are invented. It has
+              <b data-fact="capabilities">87</b> capabilities, in <b data-fact="groups">24</b> groups and
+              <b data-fact="domains">8</b> domains. Many companies have a map like this one.
             </p>
             <p>
               Keep your eye on the boxes. The same <span data-fact="capabilities">87</span> stay with you
@@ -142,8 +144,9 @@
           <div class="words">
             <h2>How much of this map can we trust?</h2>
             <p>
-              An old score is a guess. Fog covers each capability that nobody assessed in the last year.
-              Scroll, and the months go by without a new assessment.
+              An old score is a guess. Here a score is good for <span data-fact="good">12</span> months, and
+              then fog covers it. In the app, you choose that time. Scroll, and the months go by without a
+              new assessment.
             </p>
             <p class="figure">
               <output id="fogCount">0</output> <span id="fogTime">values are still good today</span>
@@ -165,35 +168,6 @@
         </section>
       </div>
 
-      <section class="film" id="film" aria-labelledby="filmTitle">
-        <div class="text">
-          <h2 id="filmTitle">One model. One film.</h2>
-          <p>
-            Every shape in this film is library output. Every note in the music is a capability in the
-            model.
-          </p>
-        </div>
-        <figure class="screen">
-          <video
-            id="movie"
-            controls
-            playsinline
-            preload="none"
-            poster="media/capviz-film.jpg"
-            width="1920"
-            height="1080"
-          >
-            <source src="media/capviz-film.mp4" type="video/mp4" />
-            <track kind="captions" src="media/capviz-film.vtt" srclang="en" label="English" />
-            <a href="media/capviz-film.mp4">Download the film</a>
-          </video>
-          <button type="button" id="play" class="play" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg>
-            Play the film
-          </button>
-        </figure>
-      </section>
-
       <section class="views" id="views" aria-labelledby="viewsTitle">
         <div class="text">
           <h2 id="viewsTitle">Start with the question.</h2>
@@ -209,6 +183,31 @@
         <div class="wall" id="wall"></div>
       </section>
 
+      <section class="yours" id="yours" aria-labelledby="yoursTitle">
+        <div class="text">
+          <h2 id="yoursTitle">Now use your own words.</h2>
+          <p>
+            Type names. Put two spaces before a name to put it in a group. The map draws itself while you
+            type, and your text stays in this browser.
+          </p>
+        </div>
+        <div class="desk">
+          <div class="pad">
+            <label for="outline">Your model</label>
+            <textarea id="outline" spellcheck="false" autocapitalize="off" rows="18"></textarea>
+            <p class="starts" id="starts"></p>
+          </div>
+          <div class="result">
+            <div class="tabs" id="yoursViews" role="group" aria-label="View"></div>
+            <div class="sheet" id="yoursSheet"></div>
+            <p class="line">
+              <span id="yoursNote" role="status"></span
+              ><button type="button" id="yoursSave" class="link">Save as SVG</button>
+            </p>
+          </div>
+        </div>
+      </section>
+
       <section class="app" id="app" aria-labelledby="appTitle">
         <div class="text">
           <h2 id="appTitle">Paste a sheet. Get eighteen views.</h2>
@@ -221,19 +220,25 @@
           </p>
         </div>
         <figure class="clip">
-          <video
-            id="clip"
-            muted
-            loop
-            playsinline
-            preload="none"
-            poster="media/capviz-app.jpg"
-            width="1920"
-            height="1200"
-            aria-label="The app loads a sheet, moves a border, compares two views and plays a failure"
-          >
-            <source src="media/capviz-app.mp4" type="video/mp4" />
-          </video>
+          <div class="screen">
+            <img src="media/capviz-app.webp" width="1280" height="800" alt="" loading="lazy" />
+            <video
+              id="clip"
+              muted
+              loop
+              playsinline
+              preload="none"
+              width="1920"
+              height="1200"
+              aria-label="The app loads a sheet, moves a border, compares two views and plays a failure"
+            >
+              <source src="media/capviz-app.mp4" type="video/mp4" />
+            </video>
+            <button type="button" id="clipPlay" class="play" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg>
+              Play the clip
+            </button>
+          </div>
           <div class="deck">
             <button type="button" id="clipHold" class="round" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -273,70 +278,6 @@
         </ul>
       </section>
 
-      <section class="score" id="score" aria-labelledby="scoreTitle">
-        <div class="text">
-          <h2 id="scoreTitle">Buying a home sounds like this.</h2>
-          <p>
-            The Score view writes a customer journey as sheet music. Each staff is a domain, and each note
-            is a capability at work. So we gave each domain an instrument.
-          </p>
-          <button type="button" class="button" id="listen" disabled>Play the journey</button>
-        </div>
-        <div class="paper">
-          <div id="sheet" class="sheet"></div>
-          <ul class="band" id="bandList"></ul>
-        </div>
-      </section>
-
-      <section class="yours" id="yours" aria-labelledby="yoursTitle">
-        <div class="text">
-          <h2 id="yoursTitle">Now use your own words.</h2>
-          <p>
-            Type names. Put two spaces before a name to put it in a group. The map draws itself while you
-            type, and your text stays in this browser.
-          </p>
-        </div>
-        <div class="desk">
-          <div class="pad">
-            <label for="outline">Your model</label>
-            <textarea id="outline" spellcheck="false" autocapitalize="off" rows="18"></textarea>
-            <p class="starts" id="starts"></p>
-          </div>
-          <div class="result">
-            <div class="tabs" id="yoursViews" role="group" aria-label="View"></div>
-            <div class="sheet" id="yoursSheet"></div>
-            <p class="line">
-              <span id="yoursNote" role="status"></span
-              ><button type="button" id="yoursSave" class="link">Save as SVG</button>
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <section class="games" id="games" aria-labelledby="gamesTitle">
-        <div class="text">
-          <h2 id="gamesTitle">02:00. Sign-in stops. What do you restore first?</h2>
-          <p>
-            We made nine short games on the same bank. Each one turns the map into a decision that your team
-            can try together. The bank is invented, and each game tells you its rules.
-          </p>
-          <p class="actions"><a class="button" href="play/">See all nine games</a></p>
-        </div>
-        <div class="boards">
-          <a href="play/outage/"
-            ><img src="og/play/outage.webp" width="1280" height="800" alt="" loading="lazy" />Outage
-            night</a
-          >
-          <a href="play/city/"
-            ><img src="og/play/city.webp" width="1280" height="800" alt="" loading="lazy" />Bank city</a
-          >
-          <a href="play/strategy/"
-            ><img src="og/play/strategy.webp" width="1280" height="800" alt="" loading="lazy" />Strategy
-            cards</a
-          >
-        </div>
-      </section>
-
       <section class="code" id="code" aria-labelledby="codeTitle">
         <div class="text">
           <h2 id="codeTitle">One model in. One call. Any view.</h2>
@@ -356,23 +297,87 @@
         </div>
       </section>
 
-      <section class="hall" id="posters" aria-labelledby="postersTitle">
-        <div class="room">
-          <div class="walk">
-            <div class="side floor"></div>
-            <div class="side roof"></div>
-            <div class="side west"></div>
-            <div class="side east"></div>
-            <div class="side far">
-              <h2 id="postersTitle">Good maps belong on a wall.</h2>
-              <p>
-                Each view is vector art. Save one as SVG, print it at any size, and let people argue in
-                front of it.
-              </p>
-              <p class="prints" id="prints"></p>
-            </div>
-          </div>
+      <section class="games" id="games" aria-labelledby="gamesTitle">
+        <div class="text">
+          <h2 id="gamesTitle">02:00. Sign-in stops. What do you restore first?</h2>
+          <p>
+            We made nine short games on the same bank. Each one turns the map into a decision that your team
+            can try together. The bank is invented, and each game tells you its rules.
+          </p>
+          <p class="actions"><a class="button" href="play/">See all nine games</a></p>
         </div>
+        <div class="boards">
+          <a href="play/outage/"
+            ><img
+              src="og/play/outage-800.webp"
+              srcset="og/play/outage-800.webp 800w, og/play/outage.webp 1280w"
+              sizes="(max-width: 820px) 90vw, 60vw"
+              width="1280"
+              height="800"
+              alt=""
+              loading="lazy"
+            />Outage night</a
+          >
+          <a href="play/city/"
+            ><img
+              src="og/play/city-800.webp"
+              srcset="og/play/city-800.webp 800w, og/play/city.webp 1280w"
+              sizes="(max-width: 820px) 45vw, 29vw"
+              width="1280"
+              height="800"
+              alt=""
+              loading="lazy"
+            />Bank city</a
+          >
+          <a href="play/strategy/"
+            ><img
+              src="og/play/strategy-800.webp"
+              srcset="og/play/strategy-800.webp 800w, og/play/strategy.webp 1280w"
+              sizes="(max-width: 820px) 45vw, 29vw"
+              width="1280"
+              height="800"
+              alt=""
+              loading="lazy"
+            />Strategy cards</a
+          >
+        </div>
+      </section>
+
+      <section class="score" id="score" aria-labelledby="scoreTitle">
+        <div class="text">
+          <h2 id="scoreTitle">Buying a home sounds like this.</h2>
+          <p>
+            The Score view writes a customer journey as sheet music. Each staff is a domain, and each note
+            is a capability at work. So we gave each domain an instrument.
+          </p>
+          <button type="button" class="button" id="listen" disabled>Play the journey</button>
+        </div>
+        <div class="paper">
+          <div id="sheet" class="sheet"></div>
+          <ul class="band" id="bandList"></ul>
+        </div>
+      </section>
+
+      <section class="film" id="film" aria-labelledby="filmTitle">
+        <div class="text">
+          <h2 id="filmTitle">One model. One film.</h2>
+          <p>
+            Every shape in this film is library output. Every note in the music is a capability in the
+            model.
+          </p>
+        </div>
+        <figure class="screen">
+          <img src="media/capviz-film.webp" width="1280" height="720" alt="" loading="lazy" />
+          <video id="movie" controls playsinline preload="none" width="1920" height="1080">
+            <source src="media/capviz-film.mp4" type="video/mp4" />
+            <track kind="captions" src="media/capviz-film.vtt" srclang="en" label="English" />
+            <a href="media/capviz-film.mp4">Download the film</a>
+          </video>
+          <button type="button" id="play" class="play" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg>
+            Play the film
+          </button>
+        </figure>
       </section>
 
       <section class="last" aria-labelledby="lastTitle">
@@ -381,6 +386,7 @@
           <a class="button" href="atlas/">Open the app</a>
           <a class="button quiet" href="https://github.com/ThomasRohde/CapViz">Get the code</a>
         </p>
+        <p class="prints" id="prints" hidden>Or print one for the wall. Each file is SVG:</p>
       </section>
     </main>
 

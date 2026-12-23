@@ -659,12 +659,14 @@ export const table = defineView({
       .sort((a, b) => b.feels.length - a.feels.length)
 
     const p = planOf(c, !guests.length)
-    const places = placesOf(c, p, item.id, seated, waits)
+    // The menus change who sits at the table, and in which order the cards come.
+    const key = [item.id, c.set('programmes')?.id, c.set('units')?.id, importance?.id].join('|')
+    const places = placesOf(c, p, key, seated, waits)
     const { seats, labels, names, radius: R } = places
     const inner = R - 31 * p.s,
       mat = inner * 0.3
     const needed = new Set(guests.flatMap((q) => q.feels.map((f) => f.link.from)))
-    const deal = dealt(c, p, item.id, seated, seats, inner, mat, needed)
+    const deal = dealt(c, p, key, seated, seats, inner, mat, needed)
     // Where a line can end: at a card, or at the card that stands for the others.
     const at = new Map<Node, Box[]>()
     seated.forEach((q, i) => {

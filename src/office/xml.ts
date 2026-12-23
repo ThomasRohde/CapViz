@@ -169,6 +169,13 @@ export function xmlText(bytes: Uint8Array): string {
     const head = new TextDecoder('latin1').decode(bytes.subarray(0, 200))
     label = /^\s*<\?xml[^>]*\bencoding\s*=\s*["']([\w.:-]+)["']/.exec(head)?.[1] ?? label
   }
+  // Excel on Windows can save a text in an older character set, and the file does not say so.
+  if (label === 'utf-8')
+    try {
+      return new TextDecoder(label, { fatal: true }).decode(bytes)
+    } catch {
+      label = 'windows-1252'
+    }
   try {
     return new TextDecoder(label).decode(bytes)
   } catch {

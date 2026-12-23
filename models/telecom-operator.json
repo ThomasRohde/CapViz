@@ -2,7 +2,7 @@
   "$schema": "https://thomasrohde.github.io/CapViz/schema/model-v1.json",
   "id": "telecom-operator",
   "name": "Telecom operator",
-  "description": "A telecom operator for mobile, broadband and TV with 8 domains, 27 groups and 88 capabilities. All values are invented samples.",
+  "description": "A telecom operator for mobile, broadband and TV with 8 domains, 28 groups and 95 capabilities. All values are invented samples.",
   "source": "Telecom operator. An invented sample. The values are not from a real company.",
   "asOf": "2026-12-01",
   "measures": {
@@ -163,7 +163,7 @@
             },
             {
               "id": "content-offers",
-              "name": "Content and Partner Offers",
+              "name": "Content and Partner Sourcing",
               "short": "Partner content",
               "description": "Buy TV channels, streaming and other partner services, and add them to the plans.",
               "maturity": 3.1,
@@ -179,7 +179,7 @@
           "id": "consumer-sales",
           "name": "Consumer Sales",
           "short": "Consumer sales",
-          "description": "Sell plans and devices to private persons.",
+          "description": "Sell plans and devices to people and families.",
           "people": 4,
           "process": 3.6,
           "data": 3.2,
@@ -197,7 +197,7 @@
               "id": "shop-sales",
               "name": "Shop Sales",
               "short": "Shops",
-              "description": "Advise and sell in own shops and in the shops of partners.",
+              "description": "Advise customers and sell to them, in our own shops and in the shops of partners.",
               "maturity": 4,
               "target": 3.8,
               "importance": 3,
@@ -251,9 +251,9 @@
           "children": [
             {
               "id": "business-relations",
-              "name": "Business Customer Relations",
+              "name": "Business Account Management",
               "short": "Business relations",
-              "description": "Know each large business customer, and plan the future of the relation together.",
+              "description": "Know each large business customer, and plan the next years together.",
               "maturity": 3.7,
               "target": 4.2,
               "importance": 4,
@@ -277,7 +277,7 @@
               "id": "tender-response",
               "name": "Tender Response",
               "short": "Tenders",
-              "description": "Answer public and private tenders in time and with a correct price.",
+              "description": "Answer public and private tenders on time and with a correct price.",
               "maturity": 3.3,
               "target": 3.6,
               "importance": 3,
@@ -307,7 +307,7 @@
           "children": [
             {
               "id": "wholesale-access",
-              "name": "Wholesale Network Access",
+              "name": "Wholesale Access Provision",
               "short": "Wholesale access",
               "description": "Give other operators access to the fixed and the mobile network on fair terms.",
               "maturity": 3,
@@ -331,7 +331,7 @@
             },
             {
               "id": "roaming-agreements",
-              "name": "Roaming Agreements",
+              "name": "Roaming Agreement Management",
               "short": "Roaming deals",
               "description": "Agree with operators in other countries on price and quality for travellers.",
               "maturity": 4.2,
@@ -529,8 +529,8 @@
             },
             {
               "id": "loyalty-rewards",
-              "name": "Loyalty Rewards",
-              "short": "Rewards",
+              "name": "Loyalty Management",
+              "short": "Loyalty",
               "description": "Thank customers for their time with the company.",
               "maturity": 3.5,
               "target": 3.5,
@@ -583,7 +583,7 @@
               "id": "order-coordination",
               "name": "Order Coordination",
               "short": "Order coordination",
-              "description": "Split an order into tasks, and keep all tasks in step to the agreed day.",
+              "description": "Split an order into tasks, and keep all tasks on time for the agreed day.",
               "maturity": 2,
               "target": 4.2,
               "importance": 5,
@@ -593,9 +593,9 @@
             },
             {
               "id": "order-status",
-              "name": "Order Status Updates",
+              "name": "Order Status Communication",
               "short": "Order status",
-              "description": "Tell the customer what occurs with the order, before the customer asks.",
+              "description": "Tell the customer what happens with the order, before the customer asks.",
               "maturity": 2.2,
               "target": 3.9,
               "importance": 4,
@@ -781,7 +781,7 @@
             },
             {
               "id": "spectrum-planning",
-              "name": "Spectrum Planning",
+              "name": "Spectrum Management",
               "short": "Spectrum",
               "description": "Get the radio frequencies that the network needs, and use them well.",
               "maturity": 4,
@@ -825,7 +825,7 @@
             },
             {
               "id": "permits-wayleaves",
-              "name": "Permits and Wayleaves",
+              "name": "Permit and Wayleave Acquisition",
               "short": "Permits",
               "description": "Get permission from cities and land owners to dig and to build.",
               "maturity": 1.9,
@@ -880,9 +880,9 @@
               "assessed": "2026-06-03"
             },
             {
-              "id": "fibre-rollout",
-              "name": "Fibre Rollout",
-              "short": "Fibre rollout",
+              "id": "fibre-construction",
+              "name": "Fibre Network Construction",
+              "short": "Fibre construction",
               "description": "Dig, lay and splice fibre from the exchange to the street and the home.",
               "maturity": 3.3,
               "target": 4.3,
@@ -892,10 +892,10 @@
               "assessed": "2026-07-16"
             },
             {
-              "id": "copper-retirement",
-              "name": "Copper Network Retirement",
-              "short": "Copper retirement",
-              "description": "Move the last customers from copper lines, and close the old network.",
+              "id": "network-decommissioning",
+              "name": "Network Decommissioning",
+              "short": "Decommissioning",
+              "description": "Move customers away from an old network, such as copper, and take it down safely.",
               "maturity": 1.8,
               "target": 3.6,
               "importance": 4,
@@ -1013,7 +1013,7 @@
           "children": [
             {
               "id": "voice-messaging",
-              "name": "Voice and Messaging",
+              "name": "Voice and Message Delivery",
               "short": "Voice and messages",
               "description": "Carry calls and text messages between all networks.",
               "maturity": 4.1,
@@ -1025,7 +1025,7 @@
             },
             {
               "id": "mobile-data",
-              "name": "Mobile Data",
+              "name": "Mobile Data Delivery",
               "short": "Mobile data",
               "description": "Carry data to and from each mobile device, also while it moves.",
               "maturity": 4.4,
@@ -1037,7 +1037,7 @@
             },
             {
               "id": "internet-access",
-              "name": "Internet Access",
+              "name": "Internet Access Delivery",
               "short": "Internet access",
               "description": "Connect customers to the internet, and give each line an address and a route.",
               "maturity": 3.9,
@@ -1148,9 +1148,9 @@
             },
             {
               "id": "backup-power",
-              "name": "Backup Power",
+              "name": "Backup Power Provision",
               "short": "Backup power",
-              "description": "Keep sites on with batteries and generators when the grid is down.",
+              "description": "Keep sites running on batteries and generators when the grid is down.",
               "maturity": 2,
               "target": 4.1,
               "importance": 4,
@@ -1269,7 +1269,7 @@
               "id": "debt-recovery",
               "name": "Debt Recovery",
               "short": "Debt recovery",
-              "description": "Get late payments, and agree on a plan with customers who cannot pay.",
+              "description": "Collect late payments, and agree on a plan with customers who cannot pay.",
               "maturity": 3.3,
               "target": 3.5,
               "importance": 3,
@@ -1405,7 +1405,7 @@
           "children": [
             {
               "id": "emergency-calls",
-              "name": "Emergency Call Access",
+              "name": "Emergency Call Routing",
               "short": "Emergency calls",
               "description": "Connect each emergency call, and tell where the caller is.",
               "maturity": 3.9,
@@ -1429,7 +1429,7 @@
             },
             {
               "id": "crisis-readiness",
-              "name": "Crisis Readiness",
+              "name": "Crisis Preparation",
               "short": "Crisis readiness",
               "description": "Be ready for storms, attacks and long power cuts, together with the authorities.",
               "maturity": 2.9,
@@ -1459,7 +1459,7 @@
           "children": [
             {
               "id": "licence-duties",
-              "name": "Licence Obligations",
+              "name": "Licence Compliance",
               "short": "Licence duties",
               "description": "Keep the promises on coverage and quality that belong to each licence.",
               "maturity": 3.8,
@@ -1470,9 +1470,9 @@
               "assessed": "2025-03-18"
             },
             {
-              "id": "price-regulation",
-              "name": "Price and Access Regulation",
-              "short": "Price regulation",
+              "id": "regulatory-affairs",
+              "name": "Regulatory Affairs",
+              "short": "Regulatory affairs",
               "description": "Work with the regulator on prices and on access for other operators.",
               "maturity": 3.6,
               "target": 3.7,
@@ -1487,10 +1487,90 @@
     },
     {
       "id": "company-support",
-      "name": "Company Support",
-      "short": "Support functions",
-      "description": "Give all others the data, the money, the suppliers and the people that they need.",
+      "name": "Management and Support",
+      "short": "Management",
+      "description": "Give all teams the direction, the data, the money, the suppliers and the people that they need.",
       "children": [
+        {
+          "id": "direction-control",
+          "name": "Direction and Control",
+          "short": "Direction",
+          "description": "Choose the direction of the company, and check that it stays in control.",
+          "people": 3.8,
+          "process": 3.1,
+          "data": 2.7,
+          "technology": 2.4,
+          "governance": 3.9,
+          "partner": 3.3,
+          "decision": "ours",
+          "load": [
+            55, 56, 58, 59, 69, 70, 73, 70, 64, 62, 62, 60, 57, 58, 54, 58, 53, 61, 53, 54, 59, 54, 54, 58,
+            54, 60, 55, 54, 59, 56, 61, 66, 77, 77, 87, 86, 87, 84, 78, 66, 64, 61, 66, 70, 82, 80, 81, 72,
+            69, 61, 58, 60
+          ],
+          "children": [
+            {
+              "id": "company-strategy",
+              "name": "Corporate Strategy Development",
+              "short": "Strategy",
+              "description": "Decide in which markets, networks and partners the company invests for the next ten years.",
+              "maturity": 3.6,
+              "target": 4.2,
+              "importance": 5,
+              "spend": 3.5,
+              "lead": 46,
+              "assessed": "2026-09-14"
+            },
+            {
+              "id": "change-portfolio",
+              "name": "Change Portfolio Management",
+              "short": "Change portfolio",
+              "description": "Choose the change projects, and make sure that they do not meet in the same systems.",
+              "maturity": 2.3,
+              "target": 4,
+              "importance": 4,
+              "spend": 5.5,
+              "lead": 25,
+              "assessed": "2026-01-22"
+            },
+            {
+              "id": "enterprise-risk",
+              "name": "Enterprise Risk Management",
+              "short": "Enterprise risk",
+              "description": "Find what can harm the company most, and decide who acts on it.",
+              "maturity": 2.9,
+              "target": 3.9,
+              "importance": 4,
+              "spend": 1.8,
+              "lead": 32,
+              "assessed": "2025-11-06"
+            },
+            {
+              "id": "legal-advice",
+              "name": "Legal Advice",
+              "short": "Legal advice",
+              "description": "Write and check contracts, and handle disputes with customers, suppliers and other operators.",
+              "maturity": 3.6,
+              "target": 3.7,
+              "importance": 3,
+              "spend": 6.8,
+              "lead": 36,
+              "assessed": "2025-08-19"
+            },
+            {
+              "id": "internal-audit",
+              "name": "Internal Audit",
+              "short": "Internal audit",
+              "description": "Test independently that the controls work, from the mast to the bill, and report to the board.",
+              "maturity": 3.7,
+              "target": 3.8,
+              "importance": 3,
+              "spend": 2.1,
+              "lead": 38,
+              "assessed": "2026-06-30"
+            }
+          ]
+        },
         {
           "id": "data-technology",
           "name": "Data and Technology",
@@ -1510,6 +1590,18 @@
           ],
           "children": [
             {
+              "id": "enterprise-architecture",
+              "name": "Enterprise Architecture",
+              "short": "Architecture",
+              "description": "Decide how the network, the systems and the data fit together, and remove duplicate systems.",
+              "maturity": 2.4,
+              "target": 4.1,
+              "importance": 4,
+              "spend": 2.8,
+              "lead": 27,
+              "assessed": "2026-03-17"
+            },
+            {
               "id": "network-inventory",
               "name": "Network Inventory",
               "short": "Network inventory",
@@ -1523,8 +1615,8 @@
             },
             {
               "id": "customer-records",
-              "name": "Customer Records",
-              "short": "Customer records",
+              "name": "Customer Data Management",
+              "short": "Customer data",
               "description": "Keep one correct record of each customer, home and contract.",
               "maturity": 2.6,
               "target": 4.2,
@@ -1559,7 +1651,7 @@
             },
             {
               "id": "it-operation",
-              "name": "IT Operation",
+              "name": "IT Operations",
               "short": "IT operation",
               "description": "Keep the systems of the company on, and repair them when they fail.",
               "maturity": 3.5,
@@ -1631,7 +1723,7 @@
           "id": "people-skills",
           "name": "People and Skills",
           "short": "People",
-          "description": "Have enough persons with the correct skills.",
+          "description": "Have enough people with the correct skills.",
           "people": 3.4,
           "process": 3.1,
           "data": 2.7,
@@ -1648,7 +1740,7 @@
               "id": "workforce-planning",
               "name": "Workforce Planning",
               "short": "Workforce plan",
-              "description": "Know how many persons and which skills the company needs in the next years.",
+              "description": "Know how many people and which skills the company needs in the next years.",
               "maturity": 3.1,
               "target": 3.8,
               "importance": 3,
@@ -1671,13 +1763,25 @@
             {
               "id": "recruitment",
               "name": "Recruitment",
-              "description": "Find and hire the persons that the company needs.",
+              "description": "Find and hire the people that the company needs.",
               "maturity": 3.4,
               "target": 3.6,
               "importance": 3,
               "spend": 6,
               "lead": 35,
               "assessed": "2026-04-27"
+            },
+            {
+              "id": "pay-benefits",
+              "name": "Pay and Benefits",
+              "short": "Pay and benefits",
+              "description": "Pay salaries, night shifts and sales bonuses correctly and on time.",
+              "maturity": 3.8,
+              "target": 3.8,
+              "importance": 2,
+              "spend": 3.4,
+              "lead": 30,
+              "assessed": "2025-07-08"
             }
           ]
         }
@@ -1761,7 +1865,7 @@
     { "from": "network-inventory", "to": "change-control", "delay": 6 },
     { "from": "network-inventory", "to": "wholesale-access", "delay": 24 },
     { "from": "network-inventory", "to": "network-monitoring", "delay": 24 },
-    { "from": "network-inventory", "to": "copper-retirement", "delay": 24 },
+    { "from": "network-inventory", "to": "network-decommissioning", "delay": 24 },
     { "from": "network-inventory", "to": "emergency-calls", "delay": 48 },
     { "from": "network-inventory", "to": "fibre-areas", "delay": 72 },
     { "from": "network-inventory", "to": "capacity-planning", "delay": 72 },
@@ -1770,11 +1874,11 @@
     { "from": "build-acceptance", "to": "broadband-activation", "delay": 48 },
     { "from": "build-acceptance", "to": "network-monitoring", "delay": 48 },
     { "from": "build-acceptance", "to": "invoicing", "delay": 120 },
-    { "from": "fibre-rollout", "to": "build-acceptance", "delay": 24 },
-    { "from": "fibre-rollout", "to": "broadband-activation", "delay": 72 },
-    { "from": "fibre-rollout", "to": "copper-retirement", "delay": 160 },
-    { "from": "fibre-rollout", "to": "wholesale-access", "delay": 120 },
-    { "from": "permits-wayleaves", "to": "fibre-rollout", "delay": 72 },
+    { "from": "fibre-construction", "to": "build-acceptance", "delay": 24 },
+    { "from": "fibre-construction", "to": "broadband-activation", "delay": 72 },
+    { "from": "fibre-construction", "to": "network-decommissioning", "delay": 160 },
+    { "from": "fibre-construction", "to": "wholesale-access", "delay": 120 },
+    { "from": "permits-wayleaves", "to": "fibre-construction", "delay": 72 },
     { "from": "permits-wayleaves", "to": "radio-sites", "delay": 96 },
     { "from": "permits-wayleaves", "to": "site-acquisition", "delay": 120 },
     { "from": "site-acquisition", "to": "permits-wayleaves", "delay": 72 },
@@ -1793,14 +1897,14 @@
     { "from": "capacity-planning", "to": "internet-access", "delay": 120 },
     { "from": "capacity-planning", "to": "change-control", "delay": 96 },
     { "from": "fibre-areas", "to": "permits-wayleaves", "delay": 72 },
-    { "from": "fibre-areas", "to": "fibre-rollout", "delay": 120 },
+    { "from": "fibre-areas", "to": "fibre-construction", "delay": 120 },
     { "from": "fibre-areas", "to": "campaign-targeting", "delay": 120 },
     { "from": "radio-sites", "to": "build-acceptance", "delay": 48 },
     { "from": "radio-sites", "to": "radio-tuning", "delay": 24 },
     { "from": "radio-sites", "to": "radio-coverage", "delay": 120 },
-    { "from": "copper-retirement", "to": "broadband-activation", "delay": 96 },
-    { "from": "copper-retirement", "to": "energy-supply", "delay": 160 },
-    { "from": "copper-retirement", "to": "enquiry-handling", "delay": 72 },
+    { "from": "network-decommissioning", "to": "broadband-activation", "delay": 96 },
+    { "from": "network-decommissioning", "to": "energy-supply", "delay": 160 },
+    { "from": "network-decommissioning", "to": "enquiry-handling", "delay": 72 },
     { "from": "network-monitoring", "to": "outage-restoration", "delay": 1 },
     { "from": "network-monitoring", "to": "fault-diagnosis", "delay": 1 },
     { "from": "network-monitoring", "to": "enquiry-handling", "delay": 2 },
@@ -1890,7 +1994,7 @@
     { "from": "self-service", "to": "payment-collection", "delay": 24 },
     { "from": "self-service", "to": "contract-renewal", "delay": 48 },
     { "from": "complaint-resolution", "to": "churn-prediction", "delay": 96 },
-    { "from": "complaint-resolution", "to": "price-regulation", "delay": 160 },
+    { "from": "complaint-resolution", "to": "regulatory-affairs", "delay": 160 },
     { "from": "churn-prediction", "to": "contract-renewal", "delay": 72 },
     { "from": "churn-prediction", "to": "campaign-targeting", "delay": 48 },
     { "from": "churn-prediction", "to": "loyalty-rewards", "delay": 96 },
@@ -1943,9 +2047,9 @@
     { "from": "lawful-access", "to": "licence-duties", "delay": 48 },
     { "from": "licence-duties", "to": "spectrum-planning", "delay": 160 },
     { "from": "licence-duties", "to": "radio-coverage", "delay": 160 },
-    { "from": "price-regulation", "to": "wholesale-access", "delay": 120 },
-    { "from": "price-regulation", "to": "price-plan-design", "delay": 120 },
-    { "from": "price-regulation", "to": "roaming-agreements", "delay": 160 },
+    { "from": "regulatory-affairs", "to": "wholesale-access", "delay": 120 },
+    { "from": "regulatory-affairs", "to": "price-plan-design", "delay": 120 },
+    { "from": "regulatory-affairs", "to": "roaming-agreements", "delay": 160 },
     { "from": "software-delivery", "to": "it-operation", "delay": 72 },
     { "from": "software-delivery", "to": "self-service", "delay": 96 },
     { "from": "software-delivery", "to": "system-integration", "delay": 72 },
@@ -2005,7 +2109,31 @@
     { "from": "wholesale-access", "to": "interconnect-settlement", "delay": 96 },
     { "from": "virtual-operators", "to": "interconnect-settlement", "delay": 96 },
     { "from": "roaming-agreements", "to": "mobile-data", "delay": 48 },
-    { "from": "roaming-agreements", "to": "interconnect-settlement", "delay": 72 }
+    { "from": "roaming-agreements", "to": "interconnect-settlement", "delay": 72 },
+    { "from": "customer-insight", "to": "company-strategy", "delay": 720 },
+    { "from": "financial-control", "to": "company-strategy", "delay": 720 },
+    { "from": "company-strategy", "to": "investment-planning", "delay": 1440 },
+    { "from": "company-strategy", "to": "spectrum-planning", "delay": 1440 },
+    { "from": "company-strategy", "to": "brand-positioning", "delay": 1440 },
+    { "from": "company-strategy", "to": "change-portfolio", "delay": 720 },
+    { "from": "enterprise-architecture", "to": "change-portfolio", "delay": 720 },
+    { "from": "enterprise-architecture", "to": "system-integration", "delay": 720 },
+    { "from": "network-inventory", "to": "enterprise-architecture", "delay": 336 },
+    { "from": "change-portfolio", "to": "software-delivery", "delay": 336 },
+    { "from": "change-portfolio", "to": "change-control", "delay": 336 },
+    { "from": "network-security", "to": "enterprise-risk", "delay": 336 },
+    { "from": "telecom-fraud", "to": "enterprise-risk", "delay": 336 },
+    { "from": "enterprise-risk", "to": "crisis-readiness", "delay": 720 },
+    { "from": "enterprise-risk", "to": "internal-audit", "delay": 336 },
+    { "from": "internal-audit", "to": "revenue-leaks", "delay": 720 },
+    { "from": "internal-audit", "to": "financial-control", "delay": 720 },
+    { "from": "legal-advice", "to": "tender-response", "delay": 72 },
+    { "from": "legal-advice", "to": "site-acquisition", "delay": 120 },
+    { "from": "legal-advice", "to": "supplier-management", "delay": 120 },
+    { "from": "legal-advice", "to": "roaming-agreements", "delay": 336 },
+    { "from": "it-operation", "to": "pay-benefits", "delay": 24 },
+    { "from": "recruitment", "to": "pay-benefits", "delay": 336 },
+    { "from": "pay-benefits", "to": "financial-control", "delay": 160 }
   ],
   "sets": {
     "products": {
@@ -2100,7 +2228,7 @@
             "usage-records",
             "interconnect-settlement",
             "mobile-data",
-            "price-regulation",
+            "regulatory-affairs",
             "network-inventory"
           ]
         }
@@ -2166,7 +2294,7 @@
             "order-status",
             "business-activation",
             "interconnect-settlement",
-            "price-regulation",
+            "regulatory-affairs",
             "customer-records",
             "address-check",
             "fault-diagnosis"
@@ -2205,7 +2333,7 @@
             "site-acquisition",
             "site-sharing",
             "radio-sites",
-            "copper-retirement",
+            "network-decommissioning",
             "network-monitoring",
             "outage-restoration",
             "change-control",
@@ -2223,7 +2351,8 @@
             "broadband-activation",
             "business-activation",
             "crisis-readiness",
-            "energy-supply"
+            "energy-supply",
+            "enterprise-architecture"
           ]
         },
         {
@@ -2234,9 +2363,9 @@
             "permits-wayleaves",
             "site-acquisition",
             "radio-sites",
-            "fibre-rollout",
+            "fibre-construction",
             "build-acceptance",
-            "copper-retirement",
+            "network-decommissioning",
             "visit-booking",
             "in-home-installation",
             "technician-dispatch",
@@ -2272,7 +2401,9 @@
             "customer-records",
             "network-inventory",
             "churn-prediction",
-            "change-control"
+            "change-control",
+            "change-portfolio",
+            "enterprise-architecture"
           ]
         },
         {
@@ -2285,7 +2416,7 @@
             "lawful-access",
             "crisis-readiness",
             "licence-duties",
-            "price-regulation",
+            "regulatory-affairs",
             "investment-planning",
             "financial-control",
             "supplier-management",
@@ -2294,7 +2425,13 @@
             "recruitment",
             "debt-recovery",
             "revenue-leaks",
-            "invoicing"
+            "invoicing",
+            "company-strategy",
+            "change-portfolio",
+            "enterprise-risk",
+            "legal-advice",
+            "internal-audit",
+            "pay-benefits"
           ]
         }
       ]
@@ -2309,7 +2446,7 @@
           "name": "Campaign tool",
           "layer": "Applications",
           "state": "supported",
-          "capabilities": ["market-brand"]
+          "capabilities": ["market-brand", "churn-prediction", "loyalty-rewards"]
         },
         {
           "id": "offer-catalogue",
@@ -2337,14 +2474,34 @@
           "name": "Partner portal",
           "layer": "Applications",
           "state": "supported",
-          "capabilities": ["wholesale"]
+          "capabilities": ["wholesale", "interconnect-settlement"]
         },
         {
           "id": "service-desk",
           "name": "Service desk",
           "layer": "Applications",
           "state": "supported",
-          "capabilities": ["joining", "customer-support", "customer-loyalty"]
+          "capabilities": [
+            "joining",
+            "enquiry-handling",
+            "fault-diagnosis",
+            "complaint-resolution",
+            "contract-renewal"
+          ]
+        },
+        {
+          "id": "customer-app",
+          "name": "Customer app",
+          "layer": "Applications",
+          "state": "ageing",
+          "capabilities": ["self-service"]
+        },
+        {
+          "id": "customer-register",
+          "name": "Customer register",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["customer-records"]
         },
         {
           "id": "order-manager",
@@ -2365,14 +2522,21 @@
           "name": "Visit planner",
           "layer": "Applications",
           "state": "ageing",
-          "capabilities": ["home-installation"]
+          "capabilities": ["visit-booking", "in-home-installation"]
+        },
+        {
+          "id": "stock-tool",
+          "name": "Stock tool",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["home-equipment", "spare-parts"]
         },
         {
           "id": "planning-studio",
           "name": "Planning studio",
           "layer": "Applications",
           "state": "supported",
-          "capabilities": ["network-planning"]
+          "capabilities": ["network-planning", "radio-tuning"]
         },
         {
           "id": "shared-spreadsheets",
@@ -2393,7 +2557,7 @@
           "name": "Alarm centre",
           "layer": "Applications",
           "state": "supported",
-          "capabilities": ["network-supervision"]
+          "capabilities": ["network-monitoring", "outage-restoration", "change-control"]
         },
         {
           "id": "service-core",
@@ -2407,7 +2571,7 @@
           "name": "Work order tool",
           "layer": "Applications",
           "state": "end",
-          "capabilities": ["field-service"]
+          "capabilities": ["technician-dispatch", "site-maintenance"]
         },
         {
           "id": "energy-meter-tool",
@@ -2421,7 +2585,7 @@
           "name": "Charging engine",
           "layer": "Applications",
           "state": "supported",
-          "capabilities": ["usage-charging"]
+          "capabilities": ["usage-records", "real-time-charging"]
         },
         {
           "id": "bill-engine",
@@ -2442,28 +2606,57 @@
           "name": "Security centre",
           "layer": "Applications",
           "state": "supported",
-          "capabilities": ["security"]
+          "capabilities": ["network-security", "account-protection"]
         },
         {
           "id": "emergency-router",
           "name": "Emergency router",
           "layer": "Applications",
           "state": "ageing",
-          "capabilities": ["public-duties"]
+          "capabilities": ["emergency-calls"]
         },
         {
-          "id": "duty-register",
-          "name": "Duty register",
+          "id": "case-register",
+          "name": "Case register",
           "layer": "Applications",
           "state": "supported",
-          "capabilities": ["regulation"]
+          "capabilities": [
+            "regulation",
+            "data-privacy",
+            "lawful-access",
+            "crisis-readiness",
+            "enterprise-risk",
+            "legal-advice",
+            "internal-audit"
+          ]
+        },
+        {
+          "id": "inventory-screens",
+          "name": "Inventory screens",
+          "layer": "Applications",
+          "state": "end",
+          "capabilities": ["network-inventory"]
         },
         {
           "id": "developer-tools",
           "name": "Developer tools",
           "layer": "Applications",
           "state": "supported",
-          "capabilities": ["data-technology"]
+          "capabilities": ["system-integration", "software-delivery"]
+        },
+        {
+          "id": "operations-desk",
+          "name": "Operations desk",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["it-operation"]
+        },
+        {
+          "id": "roadmap-tool",
+          "name": "Roadmap tool",
+          "layer": "Applications",
+          "state": "supported",
+          "capabilities": ["company-strategy", "change-portfolio", "enterprise-architecture"]
         },
         {
           "id": "finance-and-people-suite",
@@ -2485,7 +2678,8 @@
             "wholesale",
             "joining",
             "customer-support",
-            "customer-loyalty"
+            "customer-loyalty",
+            "customer-records"
           ]
         },
         {
@@ -2507,7 +2701,10 @@
             "network-supervision",
             "core-services",
             "field-service",
-            "site-energy"
+            "site-energy",
+            "network-inventory",
+            "emergency-calls",
+            "network-security"
           ]
         },
         {
@@ -2522,14 +2719,28 @@
           "name": "Case platform",
           "layer": "Shared platforms",
           "state": "supported",
-          "capabilities": ["security", "public-duties", "regulation"]
+          "capabilities": [
+            "account-protection",
+            "data-privacy",
+            "lawful-access",
+            "crisis-readiness",
+            "regulation"
+          ]
         },
         {
           "id": "office-platform",
           "name": "Office platform",
           "layer": "Shared platforms",
           "state": "supported",
-          "capabilities": ["data-technology", "finance-supply", "people-skills"]
+          "capabilities": [
+            "enterprise-architecture",
+            "system-integration",
+            "software-delivery",
+            "it-operation",
+            "finance-supply",
+            "people-skills",
+            "direction-control"
+          ]
         },
         {
           "id": "nightly-files",
@@ -2564,7 +2775,9 @@
             "network-supervision",
             "core-services",
             "field-service",
-            "site-energy"
+            "site-energy",
+            "emergency-calls",
+            "network-security"
           ]
         },
         {
@@ -2580,12 +2793,15 @@
           "layer": "Integration",
           "state": "ageing",
           "capabilities": [
-            "security",
-            "public-duties",
+            "account-protection",
+            "data-privacy",
+            "lawful-access",
+            "crisis-readiness",
             "regulation",
             "data-technology",
             "finance-supply",
-            "people-skills"
+            "people-skills",
+            "direction-control"
           ]
         },
         {
@@ -2601,7 +2817,8 @@
             "wholesale",
             "joining",
             "customer-support",
-            "customer-loyalty"
+            "customer-loyalty",
+            "customer-records"
           ]
         },
         {
@@ -2617,10 +2834,17 @@
             "sites-permits",
             "network-construction",
             "network-supervision",
-            "core-services",
             "field-service",
-            "site-energy"
+            "site-energy",
+            "network-inventory"
           ]
+        },
+        {
+          "id": "service-profiles",
+          "name": "Service profiles",
+          "layer": "Data stores",
+          "state": "supported",
+          "capabilities": ["core-services", "emergency-calls", "network-security"]
         },
         {
           "id": "usage-store",
@@ -2635,12 +2859,18 @@
           "layer": "Data stores",
           "state": "ageing",
           "capabilities": [
-            "security",
-            "public-duties",
+            "account-protection",
+            "data-privacy",
+            "lawful-access",
+            "crisis-readiness",
             "regulation",
-            "data-technology",
+            "enterprise-architecture",
+            "system-integration",
+            "software-delivery",
+            "it-operation",
             "finance-supply",
-            "people-skills"
+            "people-skills",
+            "direction-control"
           ]
         },
         {
@@ -2677,7 +2907,10 @@
             "site-energy",
             "usage-charging",
             "billing-payment",
-            "revenue-protection"
+            "revenue-protection",
+            "data-technology",
+            "emergency-calls",
+            "network-security"
           ]
         },
         {
@@ -2686,10 +2919,12 @@
           "layer": "Infrastructure",
           "state": "supported",
           "capabilities": [
-            "security",
-            "public-duties",
+            "account-protection",
+            "data-privacy",
+            "lawful-access",
+            "crisis-readiness",
             "regulation",
-            "data-technology",
+            "direction-control",
             "finance-supply",
             "people-skills"
           ]
@@ -2723,6 +2958,7 @@
             "address-check",
             "order-capture",
             "order-coordination",
+            "network-inventory",
             "visit-booking",
             "in-home-installation",
             "broadband-activation",
@@ -2762,7 +2998,7 @@
           "capabilities": [
             "fibre-areas",
             "permits-wayleaves",
-            "fibre-rollout",
+            "fibre-construction",
             "build-acceptance",
             "network-inventory",
             "campaign-targeting"
@@ -2785,13 +3021,7 @@
           "id": "call-for-help",
           "name": "Call for help",
           "color": "#3E7F2C",
-          "capabilities": [
-            "voice-messaging",
-            "emergency-calls",
-            "customer-records",
-            "network-inventory",
-            "crisis-readiness"
-          ]
+          "capabilities": ["voice-messaging", "emergency-calls", "customer-records", "crisis-readiness"]
         },
         {
           "id": "fibre-for-one-home",
@@ -2835,7 +3065,7 @@
             { "capability": "home-equipment", "start": 12.8, "end": 14.4 },
             { "capability": "broadband-activation", "start": 15.4, "end": 17 },
             { "capability": "permits-wayleaves", "start": 4.6, "end": 8.8 },
-            { "capability": "fibre-rollout", "start": 8.6, "end": 13.6 },
+            { "capability": "fibre-construction", "start": 8.6, "end": 13.6 },
             { "capability": "build-acceptance", "start": 13.4, "end": 15.6 },
             { "capability": "network-monitoring", "start": 14.6, "end": 17.4 },
             { "capability": "technician-dispatch", "start": 13.2, "end": 15.6 },
@@ -2845,7 +3075,7 @@
             { "capability": "usage-records", "start": 16.4, "end": 18.6 },
             { "capability": "payment-collection", "start": 19.2, "end": 21 },
             { "capability": "data-privacy", "start": 3.2, "end": 5.2 },
-            { "capability": "price-regulation", "start": 6, "end": 8.4 },
+            { "capability": "regulatory-affairs", "start": 6, "end": 8.4 },
             { "capability": "account-protection", "start": 16.4, "end": 18.6 },
             { "capability": "network-inventory", "start": 2.8, "end": 4.6 },
             { "capability": "network-inventory", "start": 13.8, "end": 16 },
@@ -2956,7 +3186,7 @@
               { "id": "competitor-watch", "name": "Competitor Price Watch", "short": "Competitor prices" },
               { "id": "brand-positioning", "name": "Brand Positioning", "short": "Brand" },
               { "id": "campaign-targeting", "name": "Campaign Targeting", "short": "Campaigns" },
-              { "id": "loyalty-rewards", "name": "Loyalty Rewards", "short": "Rewards" }
+              { "id": "loyalty-rewards", "name": "Loyalty Management", "short": "Loyalty" }
             ]
           },
           {
@@ -2967,7 +3197,7 @@
               { "id": "price-plan-design", "name": "Price Plan Design", "short": "Price plans" },
               { "id": "bundle-design", "name": "Bundle Design", "short": "Bundles" },
               { "id": "device-range", "name": "Device Range Selection", "short": "Device range" },
-              { "id": "content-offers", "name": "Content and Partner Offers", "short": "Partner content" }
+              { "id": "content-offers", "name": "Content and Partner Sourcing", "short": "Partner content" }
             ]
           },
           {
@@ -2987,7 +3217,7 @@
             "children": [
               {
                 "id": "business-relations",
-                "name": "Business Customer Relations",
+                "name": "Business Account Management",
                 "short": "Business relations"
               },
               {
@@ -3003,8 +3233,16 @@
             "name": "Wholesale and Roaming",
             "short": "Wholesale",
             "children": [
-              { "id": "wholesale-access", "name": "Wholesale Network Access", "short": "Wholesale access" },
-              { "id": "roaming-agreements", "name": "Roaming Agreements", "short": "Roaming deals" }
+              {
+                "id": "wholesale-access",
+                "name": "Wholesale Access Provision",
+                "short": "Wholesale access"
+              },
+              {
+                "id": "roaming-agreements",
+                "name": "Roaming Agreement Management",
+                "short": "Roaming deals"
+              }
             ]
           }
         ]
@@ -3112,7 +3350,7 @@
               { "id": "radio-coverage", "name": "Radio Coverage Planning", "short": "Radio coverage" },
               { "id": "capacity-planning", "name": "Network Capacity Planning", "short": "Capacity" },
               { "id": "fibre-areas", "name": "Line Area Planning", "short": "Line areas" },
-              { "id": "spectrum-planning", "name": "Spectrum Planning", "short": "Spectrum" }
+              { "id": "spectrum-planning", "name": "Spectrum Management", "short": "Spectrum" }
             ]
           },
           {
@@ -3121,7 +3359,7 @@
             "short": "Sites and permits",
             "children": [
               { "id": "site-acquisition", "name": "Site Acquisition", "short": "New sites" },
-              { "id": "permits-wayleaves", "name": "Permits and Wayleaves", "short": "Permits" },
+              { "id": "permits-wayleaves", "name": "Permit and Wayleave Acquisition", "short": "Permits" },
               { "id": "site-sharing", "name": "Mast and Site Sharing", "short": "Site sharing" }
             ]
           },
@@ -3131,11 +3369,15 @@
             "short": "Construction",
             "children": [
               { "id": "radio-sites", "name": "Radio Site Construction", "short": "Radio sites" },
-              { "id": "fibre-rollout", "name": "Fibre Rollout", "short": "Fibre rollout" },
               {
-                "id": "copper-retirement",
-                "name": "Copper Network Retirement",
-                "short": "Copper retirement"
+                "id": "fibre-construction",
+                "name": "Fibre Network Construction",
+                "short": "Fibre construction"
+              },
+              {
+                "id": "network-decommissioning",
+                "name": "Network Decommissioning",
+                "short": "Decommissioning"
               },
               { "id": "network-inventory", "name": "Network Inventory", "short": "Network inventory" },
               { "id": "build-acceptance", "name": "Construction Acceptance", "short": "Build acceptance" }
@@ -3165,9 +3407,13 @@
             "name": "Core Network Services",
             "short": "Core services",
             "children": [
-              { "id": "voice-messaging", "name": "Voice and Messaging", "short": "Voice and messages" },
-              { "id": "mobile-data", "name": "Mobile Data", "short": "Mobile data" },
-              { "id": "internet-access", "name": "Internet Access", "short": "Internet access" },
+              {
+                "id": "voice-messaging",
+                "name": "Voice and Message Delivery",
+                "short": "Voice and messages"
+              },
+              { "id": "mobile-data", "name": "Mobile Data Delivery", "short": "Mobile data" },
+              { "id": "internet-access", "name": "Internet Access Delivery", "short": "Internet access" },
               { "id": "tv-streaming", "name": "Cable TV Distribution", "short": "Cable TV" },
               { "id": "phone-directory", "name": "Phone Directory Service" }
             ]
@@ -3249,39 +3495,51 @@
             "name": "Public Duties",
             "short": "Public duties",
             "children": [
-              { "id": "emergency-calls", "name": "Emergency Call Access", "short": "Emergency calls" },
+              { "id": "emergency-calls", "name": "Emergency Call Routing", "short": "Emergency calls" },
               { "id": "lawful-access", "name": "Lawful Access Support", "short": "Lawful access" },
-              { "id": "crisis-readiness", "name": "Crisis Readiness", "short": "Crisis readiness" }
+              { "id": "crisis-readiness", "name": "Crisis Preparation", "short": "Crisis readiness" }
             ]
           },
           {
             "id": "regulation",
             "name": "Regulation",
             "children": [
-              { "id": "licence-duties", "name": "Licence Obligations", "short": "Licence duties" },
-              {
-                "id": "price-regulation",
-                "name": "Price and Access Regulation",
-                "short": "Price regulation"
-              }
+              { "id": "licence-duties", "name": "Licence Compliance", "short": "Licence duties" },
+              { "id": "regulatory-affairs", "name": "Regulatory Affairs", "short": "Regulatory affairs" }
             ]
           }
         ]
       },
       {
         "id": "company-support",
-        "name": "Company Support",
-        "short": "Support functions",
+        "name": "Management and Support",
+        "short": "Management",
         "children": [
+          {
+            "id": "direction-control",
+            "name": "Direction and Control",
+            "short": "Direction",
+            "children": [
+              { "id": "company-strategy", "name": "Corporate Strategy Development", "short": "Strategy" },
+              {
+                "id": "change-portfolio",
+                "name": "Change Portfolio Management",
+                "short": "Change portfolio"
+              },
+              { "id": "enterprise-risk", "name": "Enterprise Risk Management", "short": "Enterprise risk" },
+              { "id": "legal-advice", "name": "Legal Advice", "short": "Legal advice" },
+              { "id": "internal-audit", "name": "Internal Audit", "short": "Internal audit" }
+            ]
+          },
           {
             "id": "data-technology",
             "name": "Data and Technology",
             "short": "Data and IT",
             "children": [
-              { "id": "customer-records", "name": "Customer Records", "short": "Customer records" },
+              { "id": "customer-records", "name": "Customer Data Management", "short": "Customer data" },
               { "id": "system-integration", "name": "System Integration", "short": "Integration" },
               { "id": "software-delivery", "name": "Software Delivery", "short": "Software" },
-              { "id": "it-operation", "name": "IT Operation", "short": "IT operation" }
+              { "id": "it-operation", "name": "IT Operations", "short": "IT operation" }
             ]
           },
           {
@@ -3301,7 +3559,8 @@
             "children": [
               { "id": "workforce-planning", "name": "Workforce Planning", "short": "Workforce plan" },
               { "id": "technical-training", "name": "Technical Training", "short": "Training" },
-              { "id": "recruitment", "name": "Recruitment" }
+              { "id": "recruitment", "name": "Recruitment" },
+              { "id": "pay-benefits", "name": "Pay and Benefits", "short": "Pay and benefits" }
             ]
           }
         ]

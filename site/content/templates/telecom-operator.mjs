@@ -3,13 +3,13 @@ export default {
   id: 'telecom-operator',
   name: 'Telecom operator',
   industry: 'Telecommunications',
-  title: 'Business capability map for a telecom operator',
+  title: 'Telecom capability map: a free template you can edit',
   description:
-    'A complete capability model for an operator with mobile, broadband and TV. It has 8 domains, 27 groups and 88 capabilities, and you can change all of them.',
+    'A business capability map for a telecom operator: {count} capabilities with descriptions, from network to billing. Download it for Excel. Free, without sign-up.',
   ground: '#e8f1ff',
   views: ['shockwave', 'transit', 'bedrock', 'pulse', 'territory'],
   typical:
-    'Most of the money goes to a few capabilities that build and run the network. The work that connects the customer to the network, such as orders, fault diagnosis and the record of each cable, is cheap, and many other capabilities need it. New phones in September and the sales in November decide when a large change is possible.',
+    'The network takes {share:network-build+network-operations} of the money in this model. The work that connects a customer to it, such as orders, fault diagnosis and the record of each cable, costs little, and many other capabilities need it. New phones in September and the sales in November leave few weeks for a large change.',
   questions: [
     {
       ask: 'If we lose the record of our network, who feels it in one day?',
@@ -19,12 +19,11 @@ export default {
     {
       ask: 'Which weak capability is on more than one customer journey?',
       view: 'transit',
-      params: {},
+      finding: 1,
     },
     {
       ask: 'In which weeks can we change a large system?',
       view: 'pulse',
-      params: {},
     },
   ],
 }

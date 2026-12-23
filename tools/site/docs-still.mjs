@@ -19,8 +19,10 @@ export function mount(_, options) {
     update(more) {
       Object.assign(all, more, more?.params ? { params: { ...all.params, ...more.params } } : {})
       view.atlas = all.model instanceof Atlas ? all.model : createAtlas(all.model)
-      view.scene = draw(view.atlas, all.view ?? 'map', { ...all, width: all.minWidth ?? 1000 })
-      globalThis.capvizStill.scene = view.scene
+      const width = all.minWidth ?? 1000
+      const { shape } = globalThis.capvizStill
+      view.scene = draw(view.atlas, all.view ?? 'map', { ...all, width, height: shape && width / shape })
+      Object.assign(globalThis.capvizStill, { scene: view.scene, controls: all.controls })
       all.onDraw?.(view.scene, view.scene.support)
       return view
     },
@@ -54,8 +56,18 @@ export const own = (svg, prefix) =>
     .replace(/url\(#/g, `url(#${prefix}-`)
     .replace(/ href="#/g, ` href="#${prefix}-`)
 
-/** The first drawing of an example, as SVG. */
+// The height of the controls below a view, in pixels: one line for each parameter.
+const room = ({ params }) => (params.length ? 14 + params.length * 42 : 0)
+
+/**
+ * The first drawing of an example as SVG, and the lines that it writes. `more` is the height of what
+ * the live example has beside the drawing, so that the page can keep that space free.
+ */
 export async function still(code, language) {
+  let more = 0
+  // The size of the element, when the example gives one. The examples for a phone are always small here.
+  const [, wide, a, b, margin] =
+    /\bwidth: (\d+)px;(?:\s+aspect-ratio: (\d+) \/ (\d+);)?\s+margin: (\w+)/.exec(code) ?? []
   if (language === 'html') {
     const tag = /<cap-view([^>]*)>/.exec(code)?.[1]
     if (tag) {
@@ -66,14 +78,19 @@ export async function still(code, language) {
       const model = JSON.parse(
         readFileSync(new URL(get('src')).pathname.replace(/^\/CapViz\//, ''), 'utf8'),
       )
-      return toSvg(draw(model, get('view') ?? 'map', { theme: get('theme'), fonts: 'atlas', params }))
+      const scene = draw(model, get('view') ?? 'map', { theme: get('theme'), fonts: 'atlas', params })
+      return { svg: toSvg(scene), lines: [], more: /\scontrols\b/.test(tag) ? room(scene) : 0 }
     }
+    // A button and a line of text have these heights in the frame.
+    more = 60 * code.split('<button').length + 40 * code.split('<p ').length - 100
     code = /<script type="module">([\s\S]*?)<\/script>/.exec(code)[1]
   }
   const log = console.log
-  const out = (globalThis.capvizStill = {})
+  const out = (globalThis.capvizStill = { shape: a && a / b })
   globalThis.document = element()
-  console.log = () => {}
+  globalThis.matchMedia = () => ({ matches: true, addEventListener() {} })
+  const lines = []
+  console.log = (...all) => lines.push(all.join(' '))
   try {
     await import(
       module(
@@ -92,8 +109,14 @@ export async function still(code, language) {
   } finally {
     console.log = log
     delete globalThis.document
+    delete globalThis.matchMedia
   }
-  const { scene, svg } = out
+  const { scene, svg, controls } = out
   if (!scene && !svg) throw new Error('This example draws nothing:\n' + code)
-  return svg ?? toSvg(scene)
+  const drawing = svg ?? toSvg(scene)
+  return {
+    svg: wide ? drawing.replace('<svg', `<svg style="max-width: ${wide}px; margin: ${margin}"`) : drawing,
+    lines,
+    more: controls ? more + room(scene) : more,
+  }
 }

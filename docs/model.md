@@ -9,7 +9,9 @@ A model is a tree of capabilities. Only the names are necessary. Each capability
 - [An earlier version](#an-earlier-version)
 - [A sheet](#a-sheet)
 - [Your own column names](#your-own-column-names)
+- [Check what CapViz read](#check-what-capviz-read)
 - [Problems in the data](#problems-in-the-data)
+- [Error messages](#error-messages)
 
 ## Start with names
 
@@ -164,7 +166,7 @@ A sheet has one row for each capability. [Atlas](https://thomasrohde.github.io/C
 | Operations | Crew Rostering | 2.5 | 8.8 | Operations | Roster tool | Aircraft Assignment (6 h) |
 | Operations | Fuel Management | 3 | 41 | Operations; Finance | Fuel desk | |
 
-- The columns Domain, Group and Capability, or Level 1, Level 2 and so on, make the tree. You can leave a cell empty when it repeats the cell above it.
+- The columns Domain, Group and Capability, or Level 1, Level 2 and so on, make the tree. Similar names also work, such as Business area, Function, Business capability and L2 capability. You can leave a cell empty when it repeats the cell above it.
 - A table with the columns ID, Name and Parent also works. Parent holds the ID or the name of the capability above.
 - Owner, Systems, Products, Journeys and Projects become sets. Put a semicolon between two names. For a journey, a number gives the position: `Book a flight (2)`.
 - Needs becomes links. `Aircraft Assignment (6 h)` has a delay of 6 hours. You can also write `2 d` for days.
@@ -188,12 +190,16 @@ const model = fromTable(parseTable(sheet), { name: 'Airline' })
 mount('#map', { model, view: 'compass', fonts: 'atlas' })
 ```
 
+Both functions take a `note` function in their options. It gets one sentence for each value that CapViz left out and for each choice that it made: `parseTable(sheet, { note: console.warn })`.
+
 The [example sheet](../models/airline.tsv) has more rows and all these columns.
 
 **Excel files.** CapViz reads text, not `.xlsx` files. Copy the cells and paste them, or save the sheet as **CSV UTF-8**. Then letters such as æ, é and ü stay correct. Look at these points before you copy:
 
-- Write numbers without a separator for thousands: `1200`, not `1,200`. In rows that you paste, CapViz reads a comma as the decimal sign, so `1,200` becomes 1.2.
-- Write numbers without a currency sign. Put the unit in `measures`.
+- CapViz finds the decimal sign from the full sheet. `1,200` is 1200, unless other cells use a comma for decimals, such as `3,5`. Atlas tells you how it read such a number.
+- A currency sign and a percent sign go away. Put the unit in `measures`.
+- When most cells of a column are numbers, a cell such as `n/a` becomes empty. Atlas tells you which ones.
+- When a capability is in two rows, the last number stays, and names in Owner, Systems or Needs come together.
 - Give date cells the format `yyyy-mm-dd`.
 
 ## Your own column names
@@ -216,10 +222,74 @@ To add values from another source to a model, use `withValues`. The keys are the
 const richer = withValues(model, { crew: { cost: 9 }, fuel: { cost: 41 } })
 ```
 
+## Check what CapViz read
+
+CapViz guesses the meaning of a column from its name. A wrong guess gives a wrong picture, and no error. So look one time at what CapViz read from each new source, most of all from the export of an architecture tool:
+
+```js
+import { createAtlas, overview } from 'capviz'
+
+const atlas = createAtlas(model)
+
+// The tree. Are these your domains, and is this the correct number of capabilities?
+console.log(atlas.domains.map((d) => d.name), atlas.leaves.length)
+
+// Each attribute, its type, and the role that CapViz gave it.
+for (const m of atlas.measures.values()) console.log(m.label, m.type, m.role)
+
+// The faults that do not stop a drawing.
+for (const issue of atlas.issues) console.log(issue.message)
+
+// The attribute that each view uses.
+for (const { view, ready, encoding } of overview(atlas)) if (ready) console.log(view, encoding)
+```
+
+In [Atlas](https://thomasrohde.github.io/CapViz/atlas/), the legend and the box at the pointer have the name of the attribute that the view uses.
+
+| What you see | Why | What to do |
+|---|---|---|
+| The maturity is 1, 2 or 3 for each capability | The export has a column `Level` for the level in the tree. CapViz reads that name as a maturity | Remove the column before `fromTable`: `rows.map(({ Level, ...row }) => row)` |
+| Each capability is a domain | CapViz does not know the name of the column with the domains, such as `Business area` | Give the columns: `fromTable(rows, { levels: ['Business area', 'Capability'] })` |
+| A cost is not there, or its type is `text` | One cell has a text, such as `n/a`, `€ 40` or `1,200` | Make the cell empty, or write the number only |
+| A cost is a thousand times too small | In rows with tabs or semicolons, `1,200` is 1.2 | Write `1200` |
+| A view uses the wrong attribute | Two columns have names for the same role | Give the correct one [a role](#attributes) in `measures`, or use [`encode`](library.md#choose-the-data-of-a-view) |
+
 ## Problems in the data
 
-A fault that makes a drawing impossible stops with a `ModelError`. It has a `code`, a message and the `id`. Examples are two capabilities with the same id, or a capability without a name.
-
-A small fault does not stop the drawing. You find it in `createAtlas(model).issues`. An example is a link to a capability that is not in the model. Look at this list each time you make a new model.
+A fault that makes a drawing impossible stops with a `ModelError`. It has a `code`, a message and the `id`. A small fault does not stop the drawing. You find it in `createAtlas(model).issues`. Look at this list each time you make a new model.
 
 When a view needs more data, `draw` stops with a `MissingDataError`. `mount` shows a short text that tells the reader what to add. Use `overview(model)` to know this before you draw.
+
+## Error messages
+
+The dots stand for a name or an id from your model.
+
+| Message | Code | What to do |
+|---|---|---|
+| Two capabilities have the id … | `duplicate-id` | Give one of them another id. An id is unique in the full model, not only in its domain |
+| The capability at … has no name | `missing-name` | The place `2.1.3` is the third child of the first child of the second domain. Give it a `name` |
+| Expected a capability at … | `invalid-capability` | A list of children holds a text or an empty value. Each child is an object |
+| The children of … must be a list | `invalid-children` | Write `"children": [ … ]` |
+| The model has no `roots`, `capabilities` or `tree` | `invalid-model` | Put your list in `roots`, or give the list alone |
+| The model has no capabilities | `empty-model` | The list is empty |
+| No capability has the id … | `unknown-focus` | The `focus` is an id, not a name |
+| The table has no rows | `empty-table` | The text needs a line with the names of the columns, and lines below it |
+| The table has no column with capability names | `no-levels` | Tell which columns make the tree, with `levels` |
+| … has the parent …, which is not in the table | `unknown-parent` | Add the parent as a row, or make the cell empty for a domain |
+| Some capabilities are their own ancestor | `parent-loop` | A is below B, and B is below A. Correct the column with the parents |
+| No view has the id … | `unknown-view` | The message has all ids. [The views](views.md) explains them |
+| The model has no attribute with the name … | `unknown-measure` | The name in `encode` is different from the name in your data. Large and small letters count |
+| … cannot use … for … | `wrong-type` | The view needs a number, for example, and the attribute is a text. One cell with a text is sufficient for that |
+| The model has no set with the name … | `unknown-set` | Use the name that the set has in `sets` |
+| … needs more data | `missing-data` | The message tells what to add |
+| Give a model to `mount` | `missing-model` | The option `model` is empty, for example because the file is not there yet |
+| No element fits … | `missing-element` | The page has no element for this selector at this time. Put the script after the element |
+
+These are in `issues`, and do not stop a drawing:
+
+| Message | Code | What to do |
+|---|---|---|
+| … has no id. CapViz uses … | `missing-id` | Give an id when you use links, sets or an earlier version |
+| … points to …, which is not in the model | `unknown-capability` | A link or a set has an id that does not exist. CapViz leaves it out |
+| The measure … has an unknown … | `invalid-measure` | Correct the `type`, the `aggregate` or the `domain` in `measures` |
+| The set … has no items | `invalid-set` | A set needs a list with the name `items` |

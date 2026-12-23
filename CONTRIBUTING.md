@@ -34,13 +34,15 @@ Open [localhost:4186](http://127.0.0.1:4186/) for the Atlas app, and [localhost:
 ```sh
 npm test               # The model, the views and the engine. Run this for each change.
 npm run test:browser   # The workbench and the app.
-npm run test:pages     # The website.
+npm run test:pages     # The website and the guides.
 npm run test:package   # The package in an empty project.
 ```
 
 The browser tests need Chromium. Run `npx playwright install chromium` one time, or set `CAPVIZ_BROWSER` to the path of Chrome or Edge. The tests do not run in Safari or Firefox. If you use one of them, tell us what you see.
 
-`npx prettier --check <files>` checks the format of the code.
+`npm run test:pages` takes some minutes. After one time, `npm run build:pages && node tests/pages.mjs docs` runs only the tests of the guides.
+
+`npx prettier --check <files>` checks the format of the code. The guides in `docs/` keep their own format.
 
 ## Add a view
 
@@ -71,6 +73,15 @@ The text in the guides, the app and the findings uses Simplified Technical Engli
 - A comment in the code says why, not what.
 
 The code uses American spelling for names, such as `color`. The text uses British spelling, such as *colour*.
+
+## Make a release
+
+This part is for the maintainer.
+
+1. Change the version in `package.json`, and the heading **Unreleased** in the changelog. Merge, and add the tag.
+2. Make a clean copy of the tag. Run `npm ci` and `npm pack` there, and put the file in `site/packages/`. pnpm, yarn and bun install from it. Never change or remove an older file: the lock files of other projects have its hash.
+3. Add the hash of the new file to `tests/site/docs.mjs`.
+4. Change the version in each install command. `node tests/pages.mjs docs` stops until all of them have the newest version.
 
 ## Send it
 

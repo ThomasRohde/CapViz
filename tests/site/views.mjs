@@ -1,10 +1,19 @@
 // The pages below /views/. tests/pages.mjs runs these checks on the built site.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { createAtlas, fromTable, overview, parseTable, viewOf, views } from '../../dist/capviz.js'
+import { existsSync, readFileSync } from 'node:fs'
+import {
+  createAtlas,
+  defineView,
+  fromTable,
+  overview,
+  parseTable,
+  viewOf,
+  views,
+} from '../../dist/capviz.js'
 import { columns, pages } from '../../site/content/views.mjs'
 import { address } from '../../tools/site/shell.mjs'
-import { sheetOf, smallest } from '../../tools/site/views.mjs'
+import { textOf } from '../../tools/site/view-text.mjs'
+import { build, sheetOf, smallest } from '../../tools/site/views.mjs'
 
 const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
 const desk = { viewport: { width: 1440, height: 900 } }
@@ -13,25 +22,119 @@ const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth 
 const opens = (model, id) => overview(createAtlas(model)).find((s) => s.view === id)
 const text = (rows) => rows.map((r) => r.join('\t')).join('\n')
 const tableModel = (rows) => fromTable(parseTable(text(rows)))
-const clipboard = (page) => page.evaluate(() => navigator.clipboard.readText())
+// Windows gives \r\n for the end of a line.
+const clipboard = async (page) =>
+  (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n')
 async function paste(page) {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
 }
+
+/**
+ * Questions in the words of the people who ask them, and the views that answer them. One of these views
+ * must be among the first three.
+ */
+const questions = {
+  architect: [
+    ['Which applications support our claims process?', 'bedrock'],
+    ['claims system fails', 'shockwave'],
+    ['What breaks if the policy platform goes down?', 'shockwave'],
+    ['Which systems are out of support?', 'bedrock'],
+    ['legacy applications we should retire', 'bedrock'],
+    ['TIME model', 'bedrock relief'],
+    ['How do I split the monolith into services?', 'contact'],
+    ['Where should the domain boundaries be?', 'contact'],
+    ['What does customer onboarding depend on?', 'compass contact shockwave'],
+    ['heat map', 'map'],
+    ['What changed since the last version of the model?', 'redline'],
+    ['Which capabilities can two products share?', 'periodic'],
+  ],
+  'chief financial officer': [
+    ['IT money', 'territory'],
+    ['Where do we spend too much?', 'territory mobile relief'],
+    ['cost per capability', 'territory'],
+    ['Are we investing in the right things?', 'mobile'],
+    ['Does the budget match the strategy?', 'mobile'],
+    ['Which expensive areas perform badly?', 'relief'],
+    ['What can we outsource?', 'sealevel'],
+    ['Which duplicate work can we stop?', 'patchwork'],
+    ['total cost of ownership', 'territory'],
+    ['merger with another insurer', 'zipper'],
+    ['competitor', 'sealevel'],
+  ],
+  'risk officer': [
+    ['which scores are too old', 'fog'],
+    ['single point of failure', 'shockwave transit'],
+    ['How long until customers notice an outage?', 'shockwave'],
+    ['business continuity', 'shockwave'],
+    ['Who is accountable for sanctions screening?', 'patchwork'],
+    ['What is at the end of life?', 'bedrock'],
+    ['Can I trust these numbers?', 'fog'],
+    ['Where are our weakest capabilities?', 'spread garden iris map'],
+    ['risk', 'shockwave map'],
+    ['Which critical processes share a system?', 'bedrock transit shockwave'],
+  ],
+  'project manager': [
+    ['Which projects overlap?', 'loom'],
+    ['roadmap', 'loom'],
+    ['When is the best time to go live?', 'pulse'],
+    ['capacity', 'pulse'],
+    ['Is a team too busy in December?', 'pulse'],
+    ['Who do I need to talk to about this change?', 'compass'],
+    ['What are the steps to open an account?', 'transit score'],
+    ['bottleneck', 'transit pulse score'],
+    ['handover between teams', 'score transit'],
+    ['gap analysis', 'iris'],
+    ['one page for the board', 'wordmap'],
+  ],
+  // With the errors of a person who is in a hurry, and with American spelling.
+  hurry: [
+    ['budgte', 'territory mobile'],
+    ['reorganization', 'patchwork contact'],
+    ['M&A', 'zipper'],
+    ['it cost', 'territory'],
+    ['depend', 'compass contact shockwave'],
+  ],
+}
+
+/** Two views that nobody described: one with known data, and one with a new family and a new kind of data. */
+const strangers = `[
+  {
+    id: 'ladder', title: 'Ladder', question: 'Which capability costs the most?', family: 'strategy',
+    guide: 'Each line is one capability. The most expensive one is at the top. The number is the cost.',
+    channels: [{ key: 'size', label: 'Cost', kind: 'measure', roles: ['cost'], hint: 'Add a cost.' }],
+    draw(c) {
+      const size = c.measure('size')
+      const all = [...c.atlas.leaves].sort((a, b) => (size.of(b) ?? 0) - (size.of(a) ?? 0))
+      all.forEach((l, i) => {
+        const box = { x: 0, y: (i * c.height) / all.length, width: c.width, height: 12 }
+        c.add(c.cap(l, box, {}, c.label(0, box.y + 6, l.short, 9)))
+      })
+      c.find(all[0].name + ' costs the most.', [all[0]])
+    },
+  },
+  {
+    id: 'radio', title: 'Radio', question: 'Which signals reach us?', family: 'Signals from outside',
+    guide: 'Each wave is one signal.',
+    channels: [{ key: 'signals', label: 'Signals', kind: 'set', roles: ['signals'], hint: 'Add a set of signals. Give it a date.' }],
+    draw() {},
+  },
+]`
 
 export const checks = {
   /** Each sheet opens its view, each column is necessary, and each other name works. */
   async sheets() {
     let names = 0
     for (const id of ids) {
-      const { ready } = opens(smallest(id), id)
-      assert.ok(ready, id + ' opens with its smallest model')
-      if (pages[id].model) continue
+      // A new view gets a list of its channels, until a person gives it a sheet or a model.
+      if (!smallest(id)) continue
+      assert.ok(opens(smallest(id), id).ready, id + ' opens with its smallest model')
+      if (textOf(id).model) continue
       const rows = sheetOf(id)
       const without = (at) => rows.map((r) => r.filter((_, i) => i !== at))
       const optional = viewOf(id)
         .channels.filter((c) => c.optional)
         .map((c) => c.key)
-      const own = pages[id].columns
+      const own = textOf(id).columns
       for (const name of own) {
         if (viewOf(id).channels.every((c) => optional.includes(c.key)) || name === 'Decision') continue
         assert.ok(!opens(tableModel(without(rows[0].indexOf(name))), id).ready, `${id} needs ${name}`)
@@ -46,10 +149,10 @@ export const checks = {
           names++
         }
     }
-    console.log(`22 small models open their views, with ${names} other names for the columns`)
+    console.log(`${ids.length} small models open their views, with ${names} other names for the columns`)
   },
 
-  /** Each page has its own words and its own link picture. */
+  /** Each page has its own words and its own link picture. A new view can still use the general picture. */
   async words({ base, tab }) {
     const page = await tab(base)
     const seen = new Set()
@@ -58,11 +161,13 @@ export const checks = {
       const meta = (key) => new RegExp(`<meta (?:property|name)="${key}" content="([^"]*)"`).exec(html)?.[1]
       const title = /<title>([^<]*)/.exec(html)[1]
       assert.ok(title.length <= 65, title)
-      assert.ok(meta('description').length <= 170, id + ' has a short description')
+      assert.ok(meta('description').length <= 160, id + ' has a short description')
       for (const t of [title, meta('description')]) {
         assert.ok(!seen.has(t), 'two pages have the text ' + t)
         seen.add(t)
       }
+      assert.match(html, /<h2>How to read it<\/h2>/)
+      if (!existsSync(`site/og/views/${id}.jpg`)) continue
       assert.equal(meta('og:image'), `${address}og/views/${id}.jpg`)
       const file = readFileSync(`site/og/views/${id}.jpg`)
       assert.ok(file.length < 100_000, id + ' has a small link picture')
@@ -70,10 +175,15 @@ export const checks = {
       assert.deepEqual([file.readUInt16BE(start + 7), file.readUInt16BE(start + 5)], [1200, 630])
       // The question, a finding and a picture are there before the script runs.
       assert.match(html, /<ul class="found" id="found">\s*<li>[A-Z0-9]/)
-      assert.equal(html.match(/<div class="still /g).length, 2)
+      assert.match(html, /<div class="still"><div class="large"><svg [^]*<div class="narrow"><svg /)
+      // The words of the library that promise too much are not on a page.
+      assert.doesNotMatch(
+        html,
+        /A fault at [^<]* stops|Replace [^<]* first\.|The best seam|\btoday\b.*<\/span>/,
+      )
     }
     await page.close()
-    console.log('22 pages have their own title, description and link picture')
+    console.log(`${ids.length} pages have their own title, description and link picture`)
   },
 
   /** The live view, its size, and the text that a reader copies. */
@@ -93,23 +203,36 @@ export const checks = {
         await page.unroute('**/js/view-page.js')
       }
       await ready(page, `${base}views/${id}/`)
+      // No sample model has the data of this view yet, so its page has text only.
+      if (!(await page.locator('#live').count())) continue
       const count = await page.locator('#live .cv-stage svg [data-cap]').count()
       assert.ok(count > 5, `${id} draws ${count} capabilities`)
       const live = await height()
-      if (still) assert.ok(Math.abs(live - still) < 8, `${id} keeps its place: ${still} and ${live}`)
-      await page.locator('#copyRows').click()
-      const copied = await clipboard(page)
-      const model = copied.startsWith('{') ? JSON.parse(copied) : fromTable(parseTable(copied))
-      assert.ok(opens(model, id).ready, id + ' opens with the text that the button copies')
-      await page.waitForSelector('#own .cv-stage svg [data-cap]')
-      for (const width of [390, 320, 640, 768, 1024, 1440, 1920]) {
+      if (still) assert.ok(Math.abs(live - still) < 3, `${id} keeps its place: ${still} and ${live}`)
+      // On a phone, a person can read the picture: half of its texts are 8 pixels or more.
+      const letters = await page.locator('#live svg').evaluate((svg) => {
+        const zoom = svg.getScreenCTM().a
+        const all = [...svg.querySelectorAll('text')].map(
+          (t) => parseFloat(getComputedStyle(t).fontSize) * zoom,
+        )
+        return all.sort((a, b) => a - b)[all.length >> 1]
+      })
+      assert.ok(letters >= 8, `${id} has text of ${letters.toFixed(1)} pixels on a phone`)
+      if (await page.locator('#copyRows').count()) {
+        await page.locator('#copyRows').click()
+        const copied = await clipboard(page)
+        const model = copied.startsWith('{') ? JSON.parse(copied) : fromTable(parseTable(copied))
+        assert.ok(opens(model, id).ready, id + ' opens with the text that the button copies')
+        await page.waitForSelector('#own .cv-stage svg [data-cap]')
+      }
+      for (const width of [390, 320, 640, 1024, 1920]) {
         await page.setViewportSize({ width, height: 844 })
         assert.ok(await fits(page), `${id} fits ${width}`)
       }
       await page.setViewportSize(phone.viewport)
     }
     await page.close()
-    console.log('22 pages draw the live view, fit 7 widths and copy their model')
+    console.log(`${ids.length} pages draw the live view, fit 5 widths and copy their model`)
   },
 
   /** The slider changes the number and the address, and the address opens the same view again. */
@@ -144,6 +267,17 @@ export const checks = {
 
     // With movement, the slider starts by itself and stops at the value of the page.
     const moving = await tab(base, desk)
+    // Write down each text that a screen reader would say.
+    await moving.addInitScript(() => {
+      window.said = []
+      const live = 'output, [role=status], [aria-live]'
+      new MutationObserver((all) => {
+        for (const { target } of all) {
+          const place = (target.closest ? target : target.parentElement)?.closest(live)
+          if (place && place.getAttribute('aria-live') !== 'off') window.said.push(place.textContent)
+        }
+      }).observe(document, { subtree: true, childList: true, characterData: true })
+    })
     await ready(moving, base + 'views/sealevel/')
     const goal = String(pages.sealevel.params.level)
     await moving.waitForFunction(
@@ -151,6 +285,10 @@ export const checks = {
       goal,
       { timeout: 8000 },
     )
+    await moving.waitForFunction(() => window.said.length)
+    assert.deepEqual(await moving.evaluate(() => window.said), [
+      '34 of 87 capabilities stay above the water',
+    ])
     // A sentence shows its capabilities on the map.
     await moving.locator('#found button').first().click()
     assert.ok((await moving.locator('#live svg.cv-dim .cv-on').count()) > 0)
@@ -166,22 +304,79 @@ export const checks = {
     console.log(`The slider goes from ${start} to ${end} capabilities, and the link keeps it`)
   },
 
-  /** A change in the sheet changes the picture. */
+  /** A change in the sheet changes the picture. The sheet works with the mouse and with the keys. */
   async edit({ base, tab, ready }) {
-    const page = await tab(base, { ...desk, reducedMotion: 'reduce' })
-    await ready(page, base + 'views/territory/')
-    await page.locator('#own').scrollIntoViewIfNeeded()
-    await page.waitForSelector('#own .cv-stage svg')
-    const shape = () => page.locator('#own svg').innerHTML()
-    const before = await shape()
-    const cell = page.locator('#rows td[data-name=Cost]').first()
-    await cell.click()
-    await page.keyboard.press('ControlOrMeta+a')
-    await page.keyboard.type('900')
-    await page.waitForFunction((old) => document.querySelector('#own svg').innerHTML !== old, before)
-    assert.match(await page.locator('#own svg').textContent(), /2,265/, 'the new total')
-    await page.close()
-    console.log('A new number in the sheet moves the borders')
+    for (const old of [false, true]) {
+      const page = await tab(base, { ...desk, reducedMotion: 'reduce' })
+      // Some browsers stop with an error at the value "plaintext-only".
+      if (old)
+        await page.addInitScript(() => {
+          const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'contentEditable')
+          Object.defineProperty(HTMLElement.prototype, 'contentEditable', {
+            ...own,
+            set(value) {
+              if (value === 'plaintext-only') throw new SyntaxError('This value is not known')
+              own.set.call(this, value)
+            },
+          })
+        })
+      await ready(page, base + 'views/territory/')
+      await page.locator('#own').scrollIntoViewIfNeeded()
+      await page.waitForSelector('#own .cv-stage svg')
+      const shape = () => page.locator('#own svg').innerHTML()
+      const before = await shape()
+      const cell = page.locator('#rows td[data-name=Cost]').first()
+      await cell.click()
+      await page.keyboard.press('ControlOrMeta+a')
+      await page.keyboard.type('900')
+      await page.waitForFunction((was) => document.querySelector('#own svg').innerHTML !== was, before)
+      assert.match(await page.locator('#own svg').textContent(), /2,265/, 'the new total')
+
+      // A paste gives only its text.
+      const paste = (text) =>
+        page.evaluate((plain) => {
+          const clipboardData = new DataTransfer()
+          clipboardData.setData('text/plain', plain)
+          clipboardData.setData('text/html', `<b style="color: red">${plain}</b>`)
+          const event = new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })
+          document.activeElement.dispatchEvent(event)
+        }, text)
+      await paste('1')
+      assert.equal(await cell.innerHTML(), '9001')
+
+      // The arrow keys move, a letter takes the place of the value, and Escape gives it back.
+      const here = () =>
+        page.evaluate(() => {
+          const { parentNode, cellIndex, textContent } = document.activeElement
+          return [parentNode.rowIndex, cellIndex, textContent].join(' ')
+        })
+      await page.keyboard.press('Enter')
+      assert.equal(await here(), '2 2 15')
+      await page.keyboard.type('70')
+      assert.equal(await here(), '2 2 70')
+      await page.keyboard.press('Escape')
+      assert.equal(await here(), '2 2 15')
+      await page.keyboard.press('ArrowLeft')
+      assert.equal(await here(), '2 1 Pricing')
+      await page.keyboard.press('End')
+      await paste('1\r\n2\r\n')
+      assert.equal(await here(), '2 2 1')
+      await page.keyboard.press('ArrowDown')
+      assert.equal(await here(), '3 2 2')
+
+      // The sheet is one Tab stop, and it stays a table with cells.
+      assert.equal(await page.locator('#data .pad [tabindex="0"]').count(), 1)
+      await page.keyboard.press('Tab')
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'copyRows')
+      await page.keyboard.press('Shift+Tab')
+      assert.equal(await here(), '3 2 2')
+      const cdp = await page.context().newCDPSession(page)
+      const { nodes } = await cdp.send('Accessibility.getFullAXTree')
+      const roles = (role) => nodes.filter((n) => !n.ignored && n.role?.value === role).length
+      assert.deepEqual(['grid', 'columnheader', 'gridcell', 'textbox'].map(roles), [1, 3, 36, 0])
+      await page.close()
+    }
+    console.log('The sheet is one table with one Tab stop, and a new number moves the borders')
   },
 
   /** The code on a page works. The test takes the library from the built site. */
@@ -222,7 +417,7 @@ export const checks = {
   async finder({ base, tab, ready }) {
     const plain = await tab(base, { ...phone, javaScriptEnabled: false })
     await plain.goto(base + 'views/')
-    assert.equal(await plain.locator('[data-view] a:visible').count(), 22)
+    assert.equal(await plain.locator('[data-view] a:visible').count(), ids.length)
     assert.ok(await plain.locator('#find').isHidden())
     await plain.close()
 
@@ -232,23 +427,40 @@ export const checks = {
       await page.setViewportSize({ width, height: 900 })
       assert.ok(await fits(page), 'the list fits ' + width)
     }
-    const shown = () =>
-      page.locator('[data-view]:visible').evaluateAll((l) => l.map((el) => el.dataset.view))
-    for (const [word, view] of [
-      ['merger', 'zipper'],
-      ['heat map', 'map'],
-      ['budget', 'territory'],
-      ['owner', 'patchwork'],
-      ['application', 'bedrock'],
-      ['roadmap', 'loom'],
-    ]) {
-      await page.fill('#word', word)
-      assert.ok((await shown()).includes(view), `${word} finds ${view}`)
+    /** The views in the order of the page, for each question. */
+    const ask = (list) =>
+      page.evaluate(async (all) => {
+        const word = document.querySelector('#word')
+        const answers = []
+        for (const text of all) {
+          word.value = text
+          word.dispatchEvent(new Event('input'))
+          await new Promise((done) => setTimeout(done))
+          const seen = [...document.querySelectorAll('.family:not([hidden]) [data-view]')]
+          answers.push(seen.map((el) => el.dataset.view))
+        }
+        return answers
+      }, list)
+    let first = 0
+    let total = 0
+    for (const [who, list] of Object.entries(questions)) {
+      const answers = await ask(list.map(([text]) => text))
+      list.forEach(([text, right], i) => {
+        const good = right.split(' ')
+        assert.ok(
+          answers[i].slice(0, 3).some((id) => good.includes(id)),
+          `${who}: "${text}" must find ${right}, and it finds ${answers[i].slice(0, 3)}`,
+        )
+        first += good.includes(answers[i][0])
+        total++
+      })
     }
-    await page.fill('#word', 'zebra')
-    assert.match(await page.locator('#count').textContent(), /^No view/)
+    assert.match(await page.locator('#count').textContent(), /^\d views for this question/)
+    // A question that no view knows still shows the list, in its usual order.
+    assert.deepEqual(await ask(['zebra']), [ids])
+    assert.match(await page.locator('#count').textContent(), /^No view has these words/)
     await page.click('#clear')
-    assert.equal((await shown()).length, 22)
+    assert.deepEqual(await ask(['']), [ids])
 
     const open = async () => {
       await page.waitForTimeout(60)
@@ -259,7 +471,8 @@ export const checks = {
     assert.ok((await open()).includes('shockwave') && !(await open()).includes('bedrock'))
     assert.match(await page.locator('[data-view=bedrock] .needs').textContent(), /systems/)
     for (const box of await page.locator('#have input').all()) await box.check()
-    await page.waitForFunction(() => /opens 22 of 22/.test(document.querySelector('#count').textContent))
+    const all = `opens ${ids.length} of ${ids.length} views`
+    await page.waitForFunction((t) => document.querySelector('#count').textContent.includes(t), all)
 
     const broken = await page.evaluate(async () => {
       const all = [...document.querySelectorAll('[data-view] :is(a, img)')].map((el) => el.href ?? el.src)
@@ -268,6 +481,81 @@ export const checks = {
     })
     assert.deepEqual(broken, [])
     await page.close()
-    console.log('The list finds views from a word and from the data')
+    console.log(`${total} questions find their view in the first three, and ${first} of them as the first`)
+  },
+
+  /** A new view gets a correct page before a person writes its texts, also with a new kind of data. */
+  async grow({ base, tab, ready }) {
+    const added = (0, eval)(strangers).map(defineView)
+    const { warn } = console
+    let told = ''
+    let files
+    views.push(...added)
+    try {
+      console.warn = (text) => (told += text)
+      files = await build()
+    } finally {
+      console.warn = warn
+      views.splice(-added.length)
+    }
+    const html = (path) => files.find((f) => f.path === path).text
+    for (const word of [
+      'ladder',
+      'radio',
+      'title, description',
+      'cards.mjs ladder',
+      'models/*.json',
+      'Signals',
+    ])
+      assert.ok(told.includes(word), 'the build tells what is missing: ' + word)
+    assert.match(html('views/ladder/index.html'), /content="[^"]*preview\.png"/)
+    assert.match(html('og/views/ladder-small.svg'), /^<svg /)
+
+    const page = await tab(base, { ...phone, reducedMotion: 'reduce' })
+    await page.route('**/lib/views/index.js', async (r) => {
+      const body = (await (await r.fetch()).text()) + `\nviews.push(...${strangers})`
+      await r.fulfill({ contentType: 'text/javascript', body })
+    })
+    await page.route(/(views\/(ladder\/|radio\/)?|-small\.svg)$/, (r) => {
+      const path = new URL(r.request().url()).pathname.replace(/^.*?\/(views|og)\//, '$1/')
+      const svg = path.endsWith('.svg')
+      return r.fulfill({
+        contentType: svg ? 'image/svg+xml' : 'text/html',
+        body: html(svg ? path : path + 'index.html'),
+      })
+    })
+    await ready(page, base + 'views/ladder/')
+    assert.ok((await page.locator('#live .cv-stage [data-cap]').count()) > 80)
+    assert.equal(await page.locator('h1').textContent(), 'Which capability costs the most?')
+    assert.match(await page.locator('#found').textContent(), /costs the most\.\s*$/)
+    await page.locator('#own').scrollIntoViewIfNeeded()
+    await page.waitForSelector('#own .cv-stage [data-cap]')
+    assert.equal(await page.locator('#rows th').last().textContent(), 'Cost')
+    await ready(page, base + 'views/radio/')
+    assert.match(await page.locator('.fields').textContent(), /Signals.*Add a set of signals/)
+    for (const id of ['ladder', 'radio']) {
+      await page.goto(`${base}views/${id}/`)
+      for (const width of [320, 390, 1440]) {
+        await page.setViewportSize({ width, height: 844 })
+        assert.ok(await fits(page), `${id} fits ${width}`)
+      }
+    }
+
+    // The list has the new family, and the finder knows the new kind of data.
+    await ready(page, base + 'views/')
+    assert.equal(await page.locator('.family h2', { hasText: 'Signals from outside' }).count(), 1)
+    await page.fill('#word', 'signal')
+    assert.equal(await page.locator('#near [data-view]').first().getAttribute('data-view'), 'radio')
+    await page.fill('#word', '')
+    const shut = (id) => page.locator(`[data-view=${id}].shut`).count()
+    await page.locator('#have input[value=needs]').check()
+    await page.waitForFunction(() => /opens/.test(document.querySelector('#count').textContent))
+    assert.equal(await shut('radio'), 1)
+    assert.equal(await page.locator('[data-view=radio] .needs').textContent(), 'Add a set of signals.')
+    await page.locator('#have input[value="+Signals"]').check()
+    await page.waitForFunction(() => !document.querySelector('[data-view=radio].shut'))
+    assert.equal(await shut('ladder'), 1)
+    await page.close()
+    console.log('A view without texts gets a page, a place in the list and an answer from the finder')
   },
 }

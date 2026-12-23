@@ -22,6 +22,11 @@
   display: inline-flex;
   align-items: center;
 }
+/* The voice comes later than the text. Its place is there from the start, so nothing moves. */
+.view .crumbs {
+  min-height: 44px;
+  align-items: center;
+}
 main .view h1 {
   font-size: clamp(40px, 4.5vw, 84px);
 }
@@ -100,6 +105,11 @@ main .view h1.long {
 /* The live view takes the place of the still picture, which has the same size. */
 .live {
   width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.live > .controls {
+  order: 1;
 }
 .beside .live {
   max-width: calc(max(480px, var(--room)) * var(--ratio));
@@ -109,12 +119,12 @@ main .view h1.long {
   max-width: calc(max(520px, 100svh - 150px) * var(--ratio));
   margin-inline: auto;
 }
+/* This box has its shape before the first line of the picture comes, so nothing moves on a slow line. */
 .still {
   aspect-ratio: var(--large);
 }
-.still.narrow {
+.still .narrow {
   display: none;
-  aspect-ratio: var(--narrow);
 }
 .still svg {
   display: block;
@@ -145,9 +155,25 @@ main .view h1.long {
   width: 14px;
   height: 14px;
 }
+/* The ground of a page can be dark. Without its own arrow and its own list, a browser can draw a white
+   menu below white text. */
 .live .cv-controls select {
   min-height: 44px;
-  padding-inline: 12px;
+  padding: 0 40px 0 12px;
+  appearance: none;
+  background-color: var(--cv-surface);
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(-45deg, transparent 50%, currentColor 50%);
+  background-position:
+    right 20px center,
+    right 13px center;
+  background-size: 7px 7px;
+  background-repeat: no-repeat;
+}
+.live .cv-controls :is(option, optgroup) {
+  background: var(--cv-ground);
+  color: var(--cv-ink);
 }
 .live .cv-controls input[type='range'] {
   height: 44px;
@@ -187,6 +213,14 @@ main .over h1 {
 }
 .read h2 {
   margin-bottom: 24px;
+}
+.read h3 {
+  margin-top: 34px;
+}
+.not {
+  margin-top: 8px;
+  max-width: 36em;
+  font-size: 20px;
 }
 .lines {
   list-style: none;
@@ -261,6 +295,9 @@ main .over h1 {
 .rows :is(th, td) {
   padding: 9px 12px;
   border: 1px solid #ccd8dc;
+}
+.rows [data-name='Assessed'] {
+  white-space: nowrap;
 }
 .rows td:hover {
   background: #fff8df;
@@ -553,6 +590,24 @@ main .over h1 {
   gap: 20px;
 }
 
+/* A view that the sample models cannot show yet */
+.bare {
+  display: block;
+  padding-block: 8px clamp(32px, 4vw, 64px);
+}
+.bare .say {
+  max-width: 1000px;
+}
+
+/* A result for a screen reader only */
+.hush {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 @media (max-width: 1000px) {
   .beside,
   .read,
@@ -620,6 +675,7 @@ main .over h1 {
   .number {
     order: 2;
     margin-top: 6px;
+    min-height: 2.5em;
   }
   .live {
     order: 3;
@@ -637,10 +693,13 @@ main .over h1 {
     padding: 0 8px;
     font-size: 17px;
   }
-  .still.large {
+  .still {
+    aspect-ratio: var(--narrow);
+  }
+  .still .large {
     display: none;
   }
-  .still.narrow {
+  .still .narrow {
     display: block;
   }
   /* Each control has two lines of one height, so the page does not move when they come. */
@@ -676,17 +735,29 @@ main .over h1 {
   .number span {
     max-width: none;
   }
-  /* The slider is the first thing to try. */
+  /* The slider is the first thing to try. A tall picture would hide it, so it stands above. */
   .live .cv-range {
     order: -1;
   }
-  /* A drawing with much text stays large, and scrolls in its own box. */
-  .live.pan .still.narrow,
-  .live.pan .cv-stage {
-    width: 760px;
+  .live > .controls {
+    order: 0;
   }
+  /* On a slow line, the text comes before the picture that stands above it. It waits for its place. */
+  .view:not(:has(.live)) .say > :not(.crumbs, h1) {
+    visibility: hidden;
+  }
+  /* A drawing with much text stays large, and scrolls in its own box. Its controls stay in view. */
   .live.pan {
+    display: block;
     overflow-x: auto;
+  }
+  .live.pan :is(.still, .cv-host) {
+    width: var(--pan);
+  }
+  .live.pan .cv-controls {
+    position: sticky;
+    left: 0;
+    width: 100vw;
   }
   .others li {
     grid-template-columns: 116px minmax(0, 1fr);
@@ -695,8 +766,12 @@ main .over h1 {
   .pad .scroll {
     max-height: none;
   }
+  /* A finger needs a row of 44 pixels. */
+  .rows {
+    font-size: 14px;
+  }
   .rows :is(th, td) {
-    padding: 8px 9px;
+    padding: 13px 7px;
   }
   .way pre {
     padding-right: 20px;
@@ -711,4 +786,72 @@ main .over h1 {
 }
 .crumbs > :nth-last-child(2)::after {
   content: none;
+}
+
+/* Without the script there are no controls, so their place is not necessary. */
+@media (scripting: none) {
+  .controls {
+    display: none;
+  }
+}
+
+/* On paper: the question, the picture, how to read it and the full sheet. The code stays on the screen. */
+@media print {
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .bar {
+    position: static;
+  }
+  body {
+    padding-top: 0;
+  }
+  .view .actions,
+  .live .cv-controls,
+  .controls,
+  .crumbs .link,
+  .copy,
+  .bar nav,
+  .bar .go,
+  .skip,
+  .menu,
+  .find,
+  .code,
+  .needs,
+  .next,
+  footer {
+    display: none !important;
+  }
+  .live.pan {
+    overflow: visible;
+  }
+  .live,
+  .others li,
+  .family li,
+  .fields > div,
+  .rows tr {
+    break-inside: avoid;
+  }
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+  .rows th {
+    position: static;
+  }
+  .pad :is(.scroll, pre) {
+    max-height: none;
+    overflow: visible;
+  }
+  /* A grid can cut a row between two sheets of paper, or put the picture on the last rows. */
+  .yours .desk,
+  .pad,
+  .others,
+  .family ul {
+    display: block;
+  }
+  :is(.others, .family) li + li {
+    margin-top: 20px;
+  }
 }

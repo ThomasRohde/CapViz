@@ -4,9 +4,10 @@
 
 Facts that an assistant often gets wrong:
 
-- CapViz is not on npm. Install it with `npm install github:ThomasRohde/CapViz#v1.0.0`. The package name in an import is `capviz`.
+- CapViz is not on npm. Install it with `npm install github:ThomasRohde/CapViz#v1.0.0`. pnpm, yarn and bun do not build a package from GitHub: with them, add `https://thomasrohde.github.io/CapViz/packages/capviz-1.0.0.tgz`. The package name in an import is `capviz`.
 - Without an install, a page can import `https://thomasrohde.github.io/CapViz/lib/capviz.js`. It is an ES module, so use `<script type="module">`.
-- `mount(element, options)` puts a live view in a page and gives a handle with `update`, `select`, `svg`, `png` and `destroy`. `draw(model, view, options)` gives a scene without a browser, and `toSvg(scene)` makes the file.
+- The options `names`, `minText`, `over`, `highlightColor`, `rest` and `zoom`, the function `outline`, and `atlas.degree` and `atlas.linksBetween` are newer than version 1.0.0. The address above has them.
+- `mount(element, options)` puts a live view in a page and gives a handle with `update`, `select`, `svg`, `png` and `destroy`. `select` does not call `onSelect`. `draw(model, view, options)` gives a scene without a browser, and `toSvg(scene)` makes the file.
 - The ids of the views are in the list below. No other ids exist.
 - A view asks for a role, such as `maturity` or `cost`, and not for a fixed attribute name. Declare a role in `measures`, or choose an attribute with `encode`.
 - `overview(model)` tells which views a model can show and what the others need.
