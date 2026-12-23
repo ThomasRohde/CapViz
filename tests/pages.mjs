@@ -210,7 +210,7 @@ async function clip(base) {
   const table = parseTable(readFileSync('models/airline.tsv', 'utf8'))
   const atlas = createAtlas(fromTable(table, { name: 'Airline' }))
   assert.equal(atlas.leaves.length, 19, 'the text says 19 rows')
-  assert.equal(overview(atlas).filter((v) => v.ready).length, 17, 'the title says seventeen views')
+  assert.equal(overview(atlas).filter((v) => v.ready).length, 18, 'the title says eighteen views')
   const page = await tab(base, { viewport: { width: 1280, height: 860 } })
   await ready(page, base)
   const film = page.locator('#clip')
