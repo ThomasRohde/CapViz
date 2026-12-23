@@ -21,6 +21,7 @@ const types = {
   '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   '.xml': 'application/xml',
   '.woff2': 'font/woff2',
+  '.tgz': 'application/gzip',
 }
 const pages = process.argv.includes('--pages')
 const port = Number(process.env.PORT ?? (pages ? 4187 : process.argv[2]) ?? 4186)

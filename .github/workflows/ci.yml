@@ -32,6 +32,20 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Exercise the workbench and check the gallery
         run: npm run test:browser
+
+  site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
       - name: Build and test the Pages site under /CapViz/
         run: npm run test:pages
       - name: Upload the tested site
@@ -40,9 +54,65 @@ jobs:
         with:
           path: .tmp/pages/CapViz
 
+  # The next two jobs do nothing in a branch without tests/engines.mjs.
+  engines:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Say that there is nothing to test
+        if: hashFiles('tests/engines.mjs') == ''
+        run: echo "::notice::This branch has no tests/engines.mjs. Nothing was tested in Firefox or WebKit."
+      - uses: actions/setup-node@v7
+        if: hashFiles('tests/engines.mjs') != ''
+        with:
+          node-version: '22'
+      - name: Install WebKitGTK. Firefox is already on this computer
+        if: hashFiles('tests/engines.mjs') != ''
+        run: sudo apt-get update && sudo apt-get install -y webkit2gtk-driver xvfb
+      - if: hashFiles('tests/engines.mjs') != ''
+        run: npm ci
+      - if: hashFiles('tests/engines.mjs') != ''
+        run: npm run build
+      - name: Test in Firefox
+        if: hashFiles('tests/engines.mjs') != ''
+        run: node tests/engines.mjs firefox
+      - name: Test in WebKit
+        # A fault in Firefox does not hide the result in WebKit.
+        if: "!cancelled() && hashFiles('tests/engines.mjs') != ''"
+        run: node tests/engines.mjs webkit
+
+  safari:
+    # The deployment does not wait for this job: a computer with Safari can be slow to start.
+    runs-on: macos-15
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Say that there is nothing to test
+        if: hashFiles('tests/engines.mjs') == ''
+        run: echo "::notice::This branch has no tests/engines.mjs. Nothing was tested in Safari."
+      - uses: actions/setup-node@v7
+        if: hashFiles('tests/engines.mjs') != ''
+        with:
+          node-version: '22'
+      - if: hashFiles('tests/engines.mjs') != ''
+        run: sudo safaridriver --enable
+      - if: hashFiles('tests/engines.mjs') != ''
+        run: npm ci
+      - if: hashFiles('tests/engines.mjs') != ''
+        run: npm run build
+      - name: Test in Safari
+        if: hashFiles('tests/engines.mjs') != ''
+        run: node tests/engines.mjs safari
+
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: verify
+    needs: [verify, site, engines]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

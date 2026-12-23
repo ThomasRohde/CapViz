@@ -1,5 +1,21 @@
 /* The guides below /docs/. base.css and pages.css come first. */
 
+/* Until the fonts load, Arial stands in with the same widths, so that no line breaks at another place. */
+@font-face {
+  font-family: 'Before DM Sans';
+  src: local('Arial'), local('Liberation Sans'), local('Helvetica'), local('Roboto');
+  size-adjust: 103.7%;
+}
+@font-face {
+  font-family: 'Before Barlow';
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Helvetica-Bold');
+  size-adjust: 83.7%;
+}
+:root {
+  --sign: 'Barlow Semi Condensed', 'Before Barlow', 'Arial Narrow', Arial, sans-serif;
+  font-family: 'DM Sans', 'Before DM Sans', 'Segoe UI', Arial, sans-serif;
+}
+
 /* The first section: the title on a field of colour, and a drawing that goes past its edge. */
 .docs-head {
   --edge: clamp(24px, 3.4vw, 56px);
@@ -145,6 +161,13 @@
   position: relative;
   scroll-margin-top: 16px;
 }
+/* The search needs the script. Its place is there before, so that the page does not move. */
+@media (scripting: enabled) {
+  .seek[hidden] {
+    display: block !important;
+    visibility: hidden;
+  }
+}
 .seek label {
   display: block;
   margin-bottom: 6px;
@@ -215,6 +238,33 @@
   display: none;
 }
 
+/* The headings of a guide in which each reader wants only one part. */
+.docs .prose .index {
+  max-width: 940px;
+  margin-bottom: clamp(40px, 4vw, 64px);
+  padding: 0;
+  list-style: none;
+  columns: 290px 3;
+  column-gap: 36px;
+}
+.index li {
+  break-inside: avoid;
+}
+.docs .prose .index li + li {
+  margin-top: 0;
+}
+.index a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding-block: 6px;
+  font: 700 22px/1.1 var(--sign);
+  text-decoration-thickness: 2px;
+}
+.index a:hover {
+  text-decoration-thickness: 4px;
+}
+
 /* Text has a short line. A picture or a table can use the full width. */
 .docs .prose {
   max-width: none;
@@ -273,6 +323,7 @@
 }
 .code .tools {
   display: flex;
+  min-height: 46px;
 }
 .code .tools button {
   min-height: 46px;
@@ -300,8 +351,13 @@
   scrollbar-width: thin;
   scrollbar-color: #55747f transparent;
 }
-.code > pre:first-child {
-  grid-row: 1 / -1;
+/* The selection in a text box covers the coloured code, so it brings its own letters. */
+.code s {
+  color: #b4c6cc;
+}
+.code ::selection {
+  background: #27657a;
+  color: #fff;
 }
 
 /* Rows from a sheet have tabs, so their columns are below each other. */
@@ -346,9 +402,6 @@
   background: none;
   color: transparent;
   caret-color: #fff;
-}
-.bench textarea::selection {
-  background: rgb(125 178 198 / 0.45);
 }
 .bench textarea:focus-visible {
   box-shadow: none;

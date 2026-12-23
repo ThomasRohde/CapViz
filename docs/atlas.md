@@ -5,8 +5,8 @@ Atlas shows one model in all views, in your browser. You need no code and no acc
 ## What you can do
 
 - **Views.** The column at the left shows a live picture of each view. Use `[` and `]` for the view before and after. **All views** shows them side by side.
-- **Tour.** Twelve stops tell the story of one organisation. Page Down goes to the next stop, and Page Up goes back.
-- **Notes.** Point to a sentence, and the map shows the capabilities that it is about. Select a capability to see its values and its neighbours, or what happens when it stops.
+- **Tour.** Twelve stops tell the story of one organisation. Page Down goes to the next stop, and Page Up goes back. With **Listen**, a voice tells the story in English, and the tour goes on by itself.
+- **Notes.** Point to a sentence, and the map shows the capabilities that it is about. Select a capability to see its values and its neighbours, or what happens when it stops. **Listen** plays a short explanation of the view.
 - **Table.** Change a value, and the picture changes at once.
 - **Compare.** Two views side by side have the same selection.
 - **Find.** Press `/`.
@@ -29,7 +29,7 @@ The address holds what you see. You can also write it:
 |---|---|---|
 | `view` | `view=shockwave` | The id of [a view](views.md) |
 | `with` | `with=territory` | A second view |
-| `model` | `model=city-hospital` | `retail-bank`, `city-hospital` or `small-city` |
+| `model` | `model=city-hospital` | A sample: `retail-bank`, `insurer`, `online-retailer`, `manufacturer`, `telecom-operator`, `electricity-grid`, `city-hospital`, `university` or `small-city` |
 | `select` | `select=payment-processing` | The selected capability |
 | `focus`, `level` | `focus=payments`, `level=2` | A part of the model, or its first levels |
 | `theme` | `theme=dark` | `light` or `dark`. Without it, Atlas follows the setting of the computer |

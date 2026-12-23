@@ -2,7 +2,9 @@
 
 There are two ways to use CapViz in code. `mount` puts a live view in a page. `draw` makes a drawing as plain data, in a browser or in Node. Both take a [model](model.md) and the id of [a view](views.md).
 
+- [Install](#install)
 - [A live view](#a-live-view)
+- [Your own marks](#your-own-marks)
 - [A drawing](#a-drawing)
 - [Which views are ready](#which-views-are-ready)
 - [Choose the data of a view](#choose-the-data-of-a-view)
@@ -11,13 +13,38 @@ There are two ways to use CapViz in code. `mount` puts a live view in a page. `d
 - [The element](#the-element)
 - [React](#react)
 - [Large models, depth and focus](#large-models-depth-and-focus)
-- [Import paths](#import-paths)
+- [Import paths and size](#import-paths-and-size)
 
-Install CapViz from GitHub. It is not on npm yet. You need Git, and Node.js 22 or newer.
+## Install
+
+CapViz is not on npm yet. With npm, install it from GitHub. You need Git, and Node.js 22 or newer. npm gets the code and builds it, and that can take a minute.
 
 ```sh
 npm install github:ThomasRohde/CapViz#v1.0.0
 ```
+
+**With pnpm, yarn or bun,** use the finished package from this site. It needs no Git and no build. It is the same version, and it works with npm too:
+
+```sh
+pnpm add https://thomasrohde.github.io/CapViz/packages/capviz-1.0.0.tgz
+yarn add https://thomasrohde.github.io/CapViz/packages/capviz-1.0.0.tgz
+bun add https://thomasrohde.github.io/CapViz/packages/capviz-1.0.0.tgz
+```
+
+The file of a version never changes, so your lock file stays correct.
+
+The address on GitHub does not work well outside npm, because these tools do not build a package from Git without your permission:
+
+- yarn 1 and bun say that the install is complete, but the folder `dist` is missing. Then your app cannot find `capviz`.
+- yarn 4 stops, because GitHub is not in its `approvedGitRepositories`.
+- pnpm stops with `ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED`. If you must use GitHub with pnpm 10, put these lines in `pnpm-workspace.yaml`. For a newer pnpm, the message shows which lines to add.
+
+```yaml
+onlyBuiltDependencies:
+  - capviz
+```
+
+**Without an install,** a page can import `https://thomasrohde.github.io/CapViz/lib/capviz.js`. That address always has the newest code. Some options on this page are newer than version 1.0.0, and the text says so. The address has them. With npm, `npm install github:ThomasRohde/CapViz` without a version also gets them.
 
 ## A live view
 
@@ -51,16 +78,22 @@ The first argument is an element, or a selector such as `#map`. The view takes t
 | `theme`, `fonts` | [Colours and fonts](#colours-and-fonts) |
 | `selected` | The id of the selected capability, or `null` |
 | `highlight` | A list of ids. All other capabilities become pale. Use it with a finding |
+| `highlightColor` | A ring in this colour round each capability of `highlight`. New after 1.0.0 |
+| `rest` | How much of the other capabilities stays with a `highlight`, from 0 to 1. The default is 0.16. New after 1.0.0 |
 | `controls` | `true` shows form controls for the parameters |
 | `tooltip` | `false`, or a function that gives a text or an element. CapViz never reads a text as HTML |
 | `interactive` | `false` gives a picture without a tooltip, a selection or keys |
+| `zoom` | `false` switches off the zoom of the wheel, the keys and the double click. New after 1.0.0 |
 | `motion` | The time of a movement in milliseconds. 0 is no movement. CapViz also obeys the setting for less motion of the computer |
-| `fit` | `width` keeps the shape of the view. `box` also fills the height of the element |
-| `minWidth` | An element that is narrower gets a picture of this width, made smaller. The default is 860. A small value keeps the text large |
+| `fit` | `width` keeps the shape of the view. `box` also fills the height of the element, up to 3.5 times the width. In 1.0.0, up to 1.5 times |
+| `minWidth` | An element that is narrower gets a picture of this width, made smaller. The default is 860. A small value keeps the text large, for example [on a phone](recipes.md#a-map-for-a-phone) |
+| `names` | `full` shows full names where they fit, and short names where they do not. This is the default. `short` shows short names only, and `none` shows no names. New after 1.0.0 |
+| `minText` | The size of the smallest name on the screen, in pixels. A name that has no room at this size is cut or left out. New after 1.0.0 |
+| `over` | [Your own marks](#your-own-marks) on top of the view. New after 1.0.0 |
 | `width`, `height` | A fixed size for the drawing. Without them, the element gives the width and the view gives the shape |
 | `frame` | `poster` adds a title, the question, the guide and the source |
 | `legend` | `false` removes the legend |
-| `onSelect`, `onHover` | Get the id, or `null` |
+| `onSelect`, `onHover` | Get the id, or `null`, after the reader selects or points |
 | `onParams` | Gets the parameters after the reader changes one |
 | `onDraw` | Gets the scene and the support after each drawing. The scene is `null` when the view needs more data |
 
@@ -69,7 +102,7 @@ The first argument is an element, or a selector such as `#map`. The view takes t
 | Member | What it does |
 |---|---|
 | `update(options)` | Changes options |
-| `select(id)` | Selects a capability, or nothing with `null` |
+| `select(id)` | Selects a capability, or nothing with `null`. It does not call `onSelect`, because your code made this choice |
 | `hint(id)` | Puts a thin ring round a capability, for example when the pointer is on it in your list |
 | `zoomBy(factor, id)`, `zoomReset()` | Changes the zoom. The id is optional and gives the centre |
 | `svg(options)`, `png(options)` | [Files](#files) of the drawing |
@@ -78,6 +111,42 @@ The first argument is an element, or a selector such as `#map`. The view takes t
 | `scene`, `atlas` | The last [drawing](#a-drawing), and the [atlas](#large-models-depth-and-focus) with the data |
 
 **Keys.** The arrow keys go to the nearest capability. Enter selects it. Escape goes back. `+` and `-` change the zoom. With a mouse, hold Ctrl or Cmd and turn the wheel.
+
+## Your own marks
+
+`over` puts your marks on top of a view: a flag, a count or a warning. The function gets [the scene](#a-drawing) and returns a list of marks. They are part of the drawing, so an SVG or a PNG file has them too. This option is new after version 1.0.0.
+
+```js live wide
+import { mount, outline, shapes } from 'capviz'
+import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
+
+// The open points of an audit. The ids are in the model.
+const audit = { 'payment-processing': 4, sanctions: 2, 'data-quality': 7 }
+
+function flags(scene) {
+  return Object.entries(audit).flatMap(([id, count]) => {
+    const box = scene.places.get(id)
+    if (!box) return []
+    const x = box.x + box.width
+    return [
+      outline(scene, id, { fill: 'none', stroke: '#B3261E', 'stroke-width': 4 }),
+      shapes.circle(x, box.y, 14, { fill: '#B3261E' }),
+      shapes.h(
+        'text',
+        { x, y: box.y + 5, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700, fill: '#FFFFFF' },
+        String(count),
+      ),
+    ]
+  })
+}
+
+mount('#map', { model: bank, view: 'map', over: flags, fonts: 'atlas' })
+```
+
+- `scene.places` has the box of each capability. `outline(scene, id, attributes)` gives its shape, also when it is not a box. Try the view `territory` in the code. When the view does not show the capability, `outline` gives nothing.
+- `shapes` has `rect`, `circle`, `path`, `line`, `g`, and `h` for any SVG element.
+- Keep the same function from one `update` to the next. A new function draws the view again. In React, use `useCallback`.
+- The marks do not get the pointer, so a selection and a tooltip continue to work below them.
 
 ## A drawing
 
@@ -92,7 +161,7 @@ document.querySelector('#map').innerHTML = toSvg(scene)
 for (const finding of scene.findings) console.log(finding.text)
 ```
 
-`draw` takes `width`, `height`, `frame`, `legend`, `encode`, `params`, `theme` and `fonts` from the table above. In Node, write the text to a file: `writeFileSync('territory.svg', toSvg(scene))`.
+`draw` takes `width`, `height`, `frame`, `legend`, `encode`, `params`, `theme`, `fonts`, `names`, `minText` and `over` from the table above. In Node, write the text to a file: `writeFileSync('territory.svg', toSvg(scene))`.
 
 | In the scene | What it is |
 |---|---|
@@ -113,7 +182,7 @@ for (const { view, ready, missing, coverage } of overview(model))
   console.log(view, ready, coverage, missing.map((m) => m.hint))
 ```
 
-`coverage` is the part of the capabilities that has all necessary values, from 0 to 1.
+`coverage` is the part of the capabilities that has all necessary values, from 0 to 1. `ready` says that the view has data. It does not say that CapViz understood your data, so [look at that one time](model.md#check-what-capviz-read) for each new source.
 
 ## Choose the data of a view
 
@@ -202,6 +271,16 @@ mount('#map', { model, fonts: { label: face, body: face } })
 
 ## Files
 
+`view.svg()` gives the drawing as text, and `view.png({ scale: 2 })` gives a `Blob`. Both work in the page, and no data leaves it. [A picture for your slides](recipes.md#a-picture-for-your-slides) has a complete button.
+
+**With `fonts: 'atlas'`, a file also needs the fonts inside it.** Without them, the file shows Arial, which is wider, and names go past their boxes. This is so on your own computer too. First copy the fonts to the folder that your server gives out as it is. In Vite and Next.js, that is `public`:
+
+```sh
+cp -r node_modules/capviz/fonts public/fonts
+```
+
+Then `embedFonts` reads them and gives the CSS for the file:
+
 ```js
 import { embedFonts } from 'capviz'
 
@@ -210,7 +289,7 @@ const svg = view.svg({ css })
 const png = await view.png({ css, scale: 2 })
 ```
 
-The address `/fonts/fonts.css` is the place of the font files on your server. `embedFonts` puts them inside the picture. Without it, a computer that does not have the fonts shows a different font. `svg` gives text, and `png` gives a `Blob`. Both work in the page, and no data leaves it. [A picture for your slides](recipes.md#a-picture-for-your-slides) has a complete button.
+If the address is wrong, a server for an app often answers with the page of the app, and there is no error. So look at the first file that you make, or at the text in `css`: it starts with `@font-face`. In Vite, do not import the address with `capviz/fonts.css?url`. That works in a build, but in development it gives a script and not the CSS.
 
 ## The element
 
@@ -311,10 +390,19 @@ An atlas also answers questions about the data:
 | `number('maturity', node)` | The same, but only a number. A date becomes an age in months |
 | `measures`, `sets` | Maps of your attributes and sets, by name |
 | `links` | All links between leaves |
+| `degree(node)` | The number of links to and from a node: `{ in, out }`. For a group, the links inside it do not count. New after 1.0.0 |
+| `linksBetween('group')`, `linksBetween('domain')` | One entry for each pair with links: `{ from, to, count }`, with the highest count first. New after 1.0.0 |
 | `path(node)` | The nodes from the top down to this one |
 | `issues` | [Small faults in the data](model.md#problems-in-the-data) |
 
-## Import paths
+A date in a set, such as the `start` of a programme, is a number in the atlas: the months since the year 0. So you can compare two dates and find the time between them. Your own text is in `data`:
+
+```js
+for (const item of atlas.sets.get('programmes').items)
+  console.log(item.name, item.start, item.data.start) // Cloud move 24324 2027-01
+```
+
+## Import paths and size
 
 | Path | What it has |
 |---|---|
@@ -322,7 +410,12 @@ An atlas also answers questions about the data:
 | `capviz/engine` | The [layout engine](api.md) alone, without types of the browser |
 | `capviz/fonts.css` | The two fonts |
 | `capviz/schema.json` | The JSON schema of a model |
-| `capviz/models/retail-bank.json` | A sample. Also `city-hospital.json`, `small-city.json` and `airline.tsv` |
+| `capviz/models/retail-bank.json` | A sample. Also `city-hospital.json`, `small-city.json` and `airline.tsv`. After 1.0.0 also `insurer.json`, `online-retailer.json`, `manufacturer.json`, `telecom-operator.json`, `electricity-grid.json` and `university.json` |
 | `capviz/render`, `capviz/evaluation`, `capviz/experiments` | [Tools for the layout engine](api.md) |
 
-CapViz is a set of ES modules without dependencies. `mount` with all views is about 84 KB when it is minified and compressed with gzip.
+CapViz is a set of ES modules without dependencies. What a reader of your page loads depends on how you use it. These are the sizes after gzip, with all views:
+
+- **In your own bundle:** about 85 KB, in one file. A tool such as Vite or esbuild makes it.
+- **From the address on this site:** about 70 files, together about 160 KB. One file asks for the next ones, so a slow connection waits longer than for a bundle.
+
+The two fonts are up to 128 KB more, and only when you use them.
