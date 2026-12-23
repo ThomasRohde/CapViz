@@ -114,17 +114,6 @@ async function pictures() {
   const picture = (v, theme, width, height) =>
     toSvg(draw(atlas, v, { theme, fonts: 'atlas', width, height, uid: v.id + theme, legend: height > 600 }))
   for (const v of views) await save(v.id, await shoot(picture(v, 'light', 1200, 760), 1200, 760), 1400)
-  // All views on one sheet.
-  const tiles = views.map(
-    (v) => '<figure>' + picture(v, 'dark', 960, 600) + '<figcaption>' + v.title + '</figcaption></figure>',
-  )
-  const sheet = `<style>
-    body { background: #08161c; font: 600 21px 'Barlow Semi Condensed'; color: #eaf2f4 }
-    main { display: grid; grid-template-columns: repeat(6, 1fr); gap: 22px 18px; padding: 26px }
-    figure { margin: 0 } figure svg { width: 100%; height: auto; display: block; border-radius: 6px }
-    figcaption { padding: 6px 2px 0 }
-  </style><main>${tiles.join('')}</main>`
-  await save('all-views', await shoot(sheet, 1920, 976), 2400)
   // The demo app.
   const server = spawn(process.execPath, ['tools/serve.mjs'], {
     env: { ...process.env, PORT: '0' },

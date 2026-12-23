@@ -391,6 +391,7 @@ When a file does not open:
 | This ArchiMate model has no capabilities and no business functions | `no-capabilities` | Give the types that you want: `{ types: ['BusinessProcess'] }` |
 | The XML is not correct | `invalid-xml` | The message tells what is wrong. The file is often not complete |
 | This starts as JSON, but it is not complete | `invalid-json` | The message tells the place |
+| CapViz cannot read this kind of file | `unknown-file` | This is a picture, a PDF or another program. Give one of [the files that CapViz reads](library.md#open-a-file) |
 | The file is empty | `empty-file` | Look if the program that wrote the file was ready |
 | The file is too large. The sheet … has too many cells | `too-large` | Remove the sheets, columns or pictures that are not necessary |
 | The file is damaged | `broken-zip` | Open it in the program that made it, and save it again. This also helps for `not-a-zip`, `split-zip` and `unknown-zip` |

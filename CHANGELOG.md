@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 (2026-12-23)
+## 1.1.0 (2026-12-24)
 
 Your code for 1.0 continues to work: no function, view or option is gone. [What is different](#when-you-update) is at the end of this part.
 
@@ -74,6 +74,9 @@ There are now [42 views](docs/views.md). These are new:
 - The names of the domains in the territory map stay readable in a narrow element, and the fields stay in place when the size changes a little.
 - The territory map and seven other views use the `ground` of your theme.
 - An element that you hide keeps its drawing.
+- In Relief, a high block does not cover the name of a group. In the periodic table, a number does not touch its symbol.
+- A PNG file is complete in Safari.
+- A picture or a PDF that you open by mistake gives a clear message.
 - In WebKit, the menus of the controls are readable in dark views.
 - The library and Atlas are now tested in Chromium, Firefox and WebKit.
 
@@ -81,6 +84,8 @@ There are now [42 views](docs/views.md). These are new:
 
 - **The size.** The 20 new views and the simulation are in the library, so it adds about 320 KB to your bundle after gzip. In 1.0.0, it was 85 KB. For a page with one or two views, import [`capviz/base` and these views](docs/library.md#only-the-views-that-you-use). That is about 35 KB. The code for the files loads only when you use it.
 - **The pictures.** The territory map puts its fields in slightly different places, and some views have a better layout. If you compare SVG files in a test, make them again.
+- **Fog.** A value now stays good for 12 months. In 1.0.0, it was 14 months. Give `params: { good: 14 }` for the picture from before.
+- **The address of Atlas.** The number of levels is now `levels`. A link with `level` still works.
 - **The samples.** The names in the hospital and the small city are clearer, and there are 12 more capabilities. The ids are the same.
 
 ## 1.0.0 (2026-12-23)

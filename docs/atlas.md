@@ -57,7 +57,7 @@ The address holds what you see. You can also write it:
 | `model` | `model=city-hospital` | A sample: `retail-bank`, `insurer`, `online-retailer`, `manufacturer`, `telecom-operator`, `electricity-grid`, `city-hospital`, `university`, `universal-bank` or `small-city` |
 | `select` | `select=payment-processing` | The selected capability |
 | `focus` | `focus=payments` | The opened capability. The view shows what is inside |
-| `level` | `level=2` | How many levels the view shows. Without it, Atlas selects the level |
+| `levels` | `levels=2` | How many levels the view shows. Without it, Atlas selects the level |
 | `theme` | `theme=dark` | `light` or `dark`. Without it, Atlas follows the setting of the computer |
 | `by-…` | `by-size=people` | The attribute for a channel |
 | A parameter | `hours=12` | A parameter of the view |

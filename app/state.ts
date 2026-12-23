@@ -47,14 +47,18 @@ export const known = (id: string | null) => !!id && views.some((v) => v.id === i
 export function readAddress(search = location.search): State {
   const q = new URLSearchParams(search)
   const view = q.get('view')
-  const reserved = ['view', 'model', 'select', 'focus', 'level', 'theme', 'with', 'embed']
+  const shown = known(view) ? view! : 'map'
+  // A link of version 1.0 has the levels in `level`. That is also the slider of Sea level.
+  const old = shown === 'sealevel' ? null : q.get('level')
+  const reserved = ['view', 'model', 'select', 'focus', 'levels', 'theme', 'with', 'embed']
+  if (old) reserved.push('level')
   const state: State = {
     model: q.get('model') ?? samples[0].id,
-    view: known(view) ? view! : 'map',
+    view: shown,
     second: known(q.get('with')) ? q.get('with') : null,
     select: q.get('select'),
     focus: q.get('focus'),
-    level: Number(q.get('level')) || null,
+    level: Number(q.get('levels') ?? old) || null,
     dark: q.has('theme') ? q.get('theme') === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches,
     params: {},
     encode: {},
@@ -76,7 +80,7 @@ export function writeAddress(s: State, params: Readonly<Record<string, string | 
   if (s.second) q.set('with', s.second)
   if (s.select) q.set('select', s.select)
   if (s.focus) q.set('focus', s.focus)
-  if (s.level) q.set('level', String(s.level))
+  if (s.level) q.set('levels', String(s.level))
   for (const [k, v] of Object.entries(s.encode[s.view] ?? {})) q.set('by-' + k, v)
   const follows = viewOf(s.view).follows
   for (const [k, v] of Object.entries(params)) if (k !== follows || v !== s.select) q.set(k, String(v))
