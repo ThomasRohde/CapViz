@@ -496,7 +496,7 @@ test('a fault without an end reaches each capability at the time of the shock wa
     const atlas = createAtlas(json(name))
     for (const start of atlas.leaves) {
       const { time } = wave(atlas.links, start, true)
-      const s = simulate(atlas, { fail: start.id, until: 2000 })
+      const s = simulate(atlas, { fail: start.id, until: Math.max(...time.values()) + 1 })
       assert.equal(s.outages.length, time.size)
       for (const o of s.outages) assert.ok(Math.abs(o.stops[0].from - time.get(atlas.find(o.id))) < 1e-9)
     }

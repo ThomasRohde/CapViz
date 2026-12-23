@@ -28,6 +28,10 @@ export function mount(_, options) {
     },
     select: () => view,
     destroy() {},
+    // A drawing cannot open a part of a model, so these change nothing.
+    open: () => view,
+    up: () => view,
+    reveal: () => view,
   }
   return view.update({})
 }
