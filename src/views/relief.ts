@@ -1,8 +1,10 @@
 import { mix } from '../scene/color.js'
 import { g, n, path, rect } from '../scene/node.js'
 import { halo, lower } from './parts.js'
-import { floorPlan } from './plan.js'
+import { floorPlan, nameSize, titleSize } from './plan.js'
+import type { Place } from './plan.js'
 import { defineView, list } from './view.js'
+import { groundOf } from '../scene/theme.js'
 
 export const relief = defineView({
   id: 'relief',
@@ -11,7 +13,7 @@ export const relief = defineView({
   family: 'strategy',
   guide:
     'This is the capability map with a second measure. The height of a block shows one measure and the colour of its roof shows the other. Look for high blocks with pale roofs. In each group, high blocks are at the back.',
-  ground: (t) => (t.dark ? t.ground : '#D9E3E7'),
+  ground: (t) => groundOf(t, '#D9E3E7'),
   channels: [
     {
       key: 'height',
@@ -83,8 +85,8 @@ export const relief = defineView({
           rect(p.x, y, p.width, p.height, { rx: top ? 4 : 3, fill }),
         ),
       )
-      const size = top ? 16.5 : 13
-      const name = c.text.cut(p.node.name, size, p.width - 18, top ? 700 : 600)
+      const size = top ? titleSize(c, plan, 12, 16.5, 19) : titleSize(c, plan, 11, 13, 17)
+      const name = c.title(p.node, size, p.width - 18, top ? 700 : 600)
       const long = c.text.width(name, size, top ? 700 : 600)
       // A high block of the next row can stand in front of a name. Then the name goes to the right.
       const free = (x: number) =>
@@ -109,6 +111,15 @@ export const relief = defineView({
         }),
       )
     }
+    const room = (p: Place) => ({
+      width: p.width - 6,
+      height: p.height - 3,
+      min: 8,
+      lines: 2,
+      leading: 1.02,
+      scale: s,
+    })
+    const normal = nameSize(c, plan, 12, (node) => node.short, room)
     const shadows = [],
       solids = []
     for (const p of blocks) {
@@ -141,14 +152,7 @@ export const relief = defineView({
           },
         ),
       )
-      const fit = c.text.place(p.node.short, {
-        width: w - 6,
-        height: q - 3,
-        max: 12,
-        min: 8,
-        lines: 2,
-        leading: 1.02,
-      })
+      const fit = c.text.place(p.node.short, { ...room(p), max: normal })
       solids.push(
         c.cap(
           p.node,

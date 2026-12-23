@@ -1,6 +1,7 @@
 import { g, path, rect } from '../scene/node.js'
 import { decimal, defineView, list } from './view.js'
-import { floorPlan } from './plan.js'
+import { floorPlan, nameSize, titleSize } from './plan.js'
+import type { Place } from './plan.js'
 
 export const map = defineView({
   id: 'map',
@@ -22,12 +23,22 @@ export const map = defineView({
     },
   ],
   draw(c) {
-    const plan = floorPlan(c, c.width, c.height, { leafHeight: c.has('color') ? 48 : 43 })
+    const plan = floorPlan(c, c.width, c.height, { leafHeight: c.has('color') ? 48 : 43, grow: true })
     const s = plan.scale
     const ox = (c.width - plan.width * s) / 2,
       oy = (c.height - plan.height * s) / 2
     const m = c.maybe('color')
     const category = m?.measure.type === 'category' ? m.measure.categories : undefined
+    const small = Math.min(13, Math.max(10, 8.5 / s))
+    // When the host asks for larger text, the names take the room of the values.
+    const values = !!m && !category && small * s >= c.text.floor
+    const room = (p: Place) => ({
+      width: p.width - 10,
+      height: p.height - (values ? small + 6 : 6),
+      min: 10,
+      scale: s,
+    })
+    const size = nameSize(c, plan, 12, (node) => c.names(node), room)
     const marks = plan.places.map((p) => {
       const { node, x, y, width: w, height: h } = p
       const hue = c.color(node)
@@ -42,17 +53,16 @@ export const map = defineView({
               ? c.empty
               : (category[at].color ?? c.theme.members[at % c.theme.members.length])
             : c.scale(m.part(node))
-        const shown = m && !category && value !== undefined ? decimal(value as number) : undefined
-        const room = { width: w - 10, height: h - (shown ? 16 : 6), max: 12, min: 10 }
-        const fit = c.text.fit(node.name, room) ?? c.text.place(node.short, room)
+        const shown = values && value !== undefined ? decimal(value as number) : undefined
+        const fit = c.name(node, { ...room(p), max: size })
         return c.cap(
           node,
           box,
           {},
           rect(x + 0.5, y + 0.5, w - 1, h - 1, { rx: 4, fill, stroke: c.tint(hue, 0.55) }),
-          c.block(x + w / 2, y + h / 2 - (shown ? 5 : 0), fit, { fill: c.on(fill) }),
+          c.block(x + w / 2, y + h / 2 - (shown ? small / 2 : 0), fit, { fill: c.on(fill) }),
           shown &&
-            c.label(x + w / 2, y + h / 2 + fit.height / 2 + 5.5, shown, 10, {
+            c.label(x + w / 2, y + h / 2 + fit.height / 2 + small * 0.55, shown, small, {
               'text-anchor': 'middle',
               'font-weight': 700,
               fill: c.on(fill),
@@ -61,8 +71,8 @@ export const map = defineView({
       }
       const top = p.depth === 1
       const bar = c.shade(hue, c.theme.dark ? 0 : 0.25)
-      const size = top ? 14 : 13
-      const name = c.text.cut(node.name, size, w - 18, 600)
+      const high = top ? titleSize(c, plan, 12, 14, 18) : titleSize(c, plan, 11, 13, 17)
+      const name = c.title(node, high, w - 18, 600)
       return c.cap(
         node,
         box,
@@ -87,7 +97,10 @@ export const map = defineView({
               'z',
             { fill: bar },
           ),
-        c.label(x + 9, y + 17.3, name, size, { 'font-weight': 600, fill: top ? c.on(bar) : c.tone(hue) }),
+        c.label(x + 9, y + plan.title / 2 + high * 0.34, name, high, {
+          'font-weight': 600,
+          fill: top ? c.on(bar) : c.tone(hue),
+        }),
       )
     })
     c.add(

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   createAtlas,
+  outline,
   defineView,
   draw,
   MissingDataError,
@@ -38,6 +39,93 @@ test('the data decides which views are ready', () => {
     if (!s.ready) assert.ok(s.missing.length && s.missing.every((m) => m.hint.length > 10), s.view)
   assert.throws(() => draw(all['small-city'], 'territory'), MissingDataError)
   assert.throws(() => viewOf('pie'), /pie/)
+})
+
+const texts = (scene) => {
+  const out = []
+  const visit = (mark, scale, leaf) => {
+    const k = scale * Number(/scale\(([\d.]+)/.exec(mark.attrs.transform ?? '')?.[1] ?? 1)
+    const inside = leaf || (mark.attrs['data-cap'] !== undefined && !mark.attrs['data-group'])
+    if (mark.tag === 'text')
+      out.push({
+        leaf: inside,
+        size: mark.attrs['font-size'] * k,
+        text: mark.children.map((c) => (typeof c === 'string' ? c : c.children[0])).join(' '),
+      })
+    else for (const c of mark.children) if (typeof c !== 'string') visit(c, k, inside)
+  }
+  for (const mark of scene.marks) visit(mark, 1, false)
+  return out
+}
+
+test('the host sets the smallest name, short names, or no names', () => {
+  const bank = all['retail-bank']
+  const size = { width: 860, height: 600 }
+  for (const view of ready(bank)) {
+    const scene = draw(bank, view, { ...size, minText: 12 })
+    for (const t of texts(scene).filter((t) => t.leaf)) assert.ok(t.size > 11.9, view + ' ' + t.text)
+    const none = texts(draw(bank, view, { ...size, names: 'none' }))
+    assert.deepEqual(
+      none.filter((t) => t.leaf),
+      [],
+      view,
+    )
+    assert.ok(!none.some((t) => t.text === 'Payment processing'), view)
+  }
+  const short = texts(draw(bank, 'map', { names: 'short' })).map((t) => t.text)
+  assert.ok(short.includes('Next best action') && !short.includes('Customer and Market'))
+  const plain = texts(draw(bank, 'map', size)).filter((t) => t.leaf && /[a-z]/.test(t.text))
+  assert.ok(plain.filter((t) => t.size > 7.4).length > plain.length * 0.9, 'names on a small map')
+})
+
+test('a host can put its own marks on a view', () => {
+  const bank = all['retail-bank']
+  let seen
+  const scene = draw(bank, 'map', {
+    over: (s) => {
+      seen = s
+      return [
+        outline(s, 'pricing', { fill: 'none', stroke: 'red' }),
+        shapes.circle(5, 5, 2, { id: 'mine' }),
+      ]
+    },
+  })
+  assert.equal(seen, scene)
+  assert.match(
+    toSvg(scene),
+    /class="cv-over"[^>]*><rect[^>]+transform="translate[^>]+stroke="red"\/><circle/,
+  )
+  for (const view of ready(bank)) {
+    const s = draw(bank, view)
+    const id = [...s.places.keys()].find((x) => outline(s, x))
+    assert.ok(id, view + ' has no outline')
+  }
+  assert.equal(outline(scene, 'nobody'), undefined)
+})
+
+test('a ground of the host replaces the ground of the view', () => {
+  const bank = all['retail-bank']
+  for (const view of ['territory', 'relief', 'mobile', 'bedrock', 'map'])
+    assert.equal(draw(bank, view, { theme: { ground: '#F6EFE2' } }).ground, '#F6EFE2', view)
+  assert.equal(draw(bank, 'territory').ground, '#CFE2E8')
+  assert.equal(draw(bank, 'territory', { theme: 'dark' }).ground, '#0B2733')
+})
+
+test('the countries of the territory map stay in place when the height changes a little', () => {
+  const at = (height) => draw(all['retail-bank'], 'territory', { width: 1200, height }).places
+  const a = at(760),
+    b = at(775)
+  for (const l of all['retail-bank'].leaves)
+    assert.ok(Math.hypot(a.get(l.id).x - b.get(l.id).x, a.get(l.id).y - b.get(l.id).y) < 30, l.id)
+})
+
+test('each view draws in a very tall box', () => {
+  for (const view of ready(all['retail-bank']))
+    assert.doesNotMatch(
+      toSvg(draw(all['retail-bank'], view, { width: 680, height: 2300 })),
+      /NaN|undefined|Infinity/,
+      view,
+    )
 })
 
 test('each view draws the model of a large company', () => {

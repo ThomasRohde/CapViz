@@ -1,6 +1,8 @@
+import { mix } from '../scene/color.js'
 import { line, path, rect } from '../scene/node.js'
 import { area, centroid, clamp, dense, draw, flow, shared } from '../scene/geometry.js'
 import type { Point, Polygon } from '../scene/geometry.js'
+import { groundOf } from '../scene/theme.js'
 import { boxIn } from '../scene/voronoi.js'
 import { divideLand, island } from './land.js'
 import { lower } from './parts.js'
@@ -13,7 +15,7 @@ export const territory = defineView({
   family: 'strategy',
   guide:
     'Land area shows the size of the measure. Each country is a domain. Black lines are the borders of domains. White lines are the borders of groups. Point at a small area to see its name.',
-  ground: (t) => (t.dark ? '#0B2733' : '#CFE2E8'),
+  ground: (t) => groundOf(t, '#CFE2E8', '#0B2733'),
   channels: [
     {
       key: 'size',
@@ -33,17 +35,36 @@ export const territory = defineView({
     const total = leaves.reduce((a, l) => a + (m.of(l) ?? 0), 0)
     const names = domains.flatMap((d) => [...d.short.split(' '), m.text(m.of(d))])
     const need = Math.max(...names.map((t) => c.text.width(t, 14, 600))) + 40
-    const sideX = clamp(need, Math.min(170, c.width * 0.13), c.width * 0.2),
-      sideY = Math.min(54, c.height * 0.08)
+    // In a narrow view, the names of the countries stand on the land.
+    const narrow = c.width < 560
+    const sideX = narrow ? 14 : clamp(need, Math.min(170, c.width * 0.13), c.width * 0.2),
+      sideY = narrow ? 14 : Math.max(Math.min(54, c.height * 0.08), Math.min(46, c.height * 0.14))
     const k = Math.min(1, c.height / 700)
     const { land, coast } = c.keep('land' + m.id, () => {
-      const clip = island(c.width, c.height, sideX, sideY)
-      const straight = divideLand(c, clip, value, 'land')
+      // The fields keep their places when the size changes a little: the land is divided for the nearest
+      // of some shapes, and then stretched. That keeps all areas in proportion.
+      const width = c.width - 2 * sideX,
+        height = c.height - 2 * sideY
+      const step = Math.log(1.2)
+      const shape = Math.round(Math.log(width / height) / step)
+      const w = 1000 * Math.exp((shape * step) / 2),
+        h = 1000 * Math.exp((-shape * step) / 2)
+      const { clip, straight } = c.atlas.memo(['land', m.id, shape].join('|'), () => {
+        const clip = island(w, h, 0, 0)
+        return { clip, straight: divideLand(c, clip, value, 'land') }
+      })
       const warp = flow('coast4', 15 * k, k)
-      const bend = (p: Polygon) => dense(p, 5).map(warp)
+      const bend = (p: Polygon) =>
+        dense(
+          p.map(([x, y]): Point => [sideX + (x / w) * width, sideY + (y / h) * height]),
+          5,
+        ).map(warp)
       return { land: new Map([...straight].map(([id, p]) => [id, bend(p)])), coast: bend(clip) }
     })
-    const water = c.theme.dark ? ['#0F303E', '#133848', '#174253'] : ['#C5DCE3', '#BAD5DE', '#ADCDD8']
+    // The sea becomes deeper near the coast.
+    const water = [0.06, 0.125, 0.19].map((part) =>
+      mix(c.ground, c.theme.dark ? '#5FA9C4' : '#1F6C8A', part),
+    )
     c.add(
       [64, 42, 22].map((w, i) =>
         path(draw(coast), {
@@ -58,12 +79,16 @@ export const territory = defineView({
     // A country without a coast gets its name on a plate inside its border.
     const near = (p: Point, q: Polygon) =>
       q.some((z) => Math.abs(z[0] - p[0]) < 1.5 && Math.abs(z[1] - p[1]) < 1.5)
-    const shores = new Map(domains.map((d) => [d, coast.filter((p) => near(p, land.get(d.id)!))]))
+    const shores = new Map(
+      domains.map((d) => [d, narrow ? [] : coast.filter((p) => near(p, land.get(d.id)!))]),
+    )
+    const big = narrow ? 12.5 : 14
     const plates = domains
       .filter((d) => !shores.get(d)!.length)
       .map((d) => {
         const text = m.text(m.of(d) ?? 0)
-        const w = Math.max(c.text.width(d.short, 14, 700), c.text.width(text, 12.5)) + 16
+        const w =
+          Math.max(c.text.width(d.short, big, 700), c.text.width(text, big - 1.5)) + (narrow ? 10 : 16)
         const [x, y] = boxIn(land.get(d.id)!, w, 38) ?? centroid(land.get(d.id)!)
         return { d, text, x, y, box: { x: x - w / 2, y: y - 19, width: w, height: 38 } }
       })
@@ -76,9 +101,10 @@ export const territory = defineView({
           ? c.tint(hue, [0.08, 0.26, 0.42][order % 3])
           : c.tint(hue, [0.05, 0.28, 0.5][order % 3])
         const a = area(p)
-        const max = clamp(Math.sqrt(a) / 6, 9.5, 21)
+        const least = Math.max(9.5, c.text.floor)
+        const max = clamp(Math.sqrt(a) / 6, least, 21)
         let placed = false
-        for (let size = max; size >= 9.5 && !placed; size -= 0.5)
+        for (let size = max; size >= least && !placed; size -= 0.5)
           for (const width of [170, 120, 85, 60]) {
             const weight = size > 14 ? 600 : 500
             const wrapped = c.text.wrap(l.short, size, width, weight)
@@ -134,8 +160,8 @@ export const territory = defineView({
           box,
           { 'data-group': 1 },
           rect(box.x, box.y, box.width, box.height, { rx: 4, fill: c.ground }),
-          c.label(x, y - 3, d.short, 14, { 'text-anchor': 'middle', 'font-weight': 700 }),
-          c.label(x, y + 13, text, 12.5, { 'text-anchor': 'middle' }),
+          c.label(x, y - 3, d.short, big, { 'text-anchor': 'middle', 'font-weight': 700 }),
+          c.label(x, y + 13, text, big - 1.5, { 'text-anchor': 'middle' }),
         ),
       ),
     )
@@ -212,13 +238,13 @@ export const territory = defineView({
         '.',
       top.map((t) => t.l),
     )
-    const big = [...domains].sort((a, b) => (m.of(b) ?? 0) - (m.of(a) ?? 0))[0]
+    const first = [...domains].sort((a, b) => (m.of(b) ?? 0) - (m.of(a) ?? 0))[0]
     c.find(
-      big.name +
+      first.name +
         ' is the largest country, with ' +
-        part(leaves.filter((l) => l.domain === big).reduce((a, l) => a + (m.of(l) ?? 0), 0)) +
+        part(leaves.filter((l) => l.domain === first).reduce((a, l) => a + (m.of(l) ?? 0), 0)) +
         ' of the land.',
-      [big],
+      [first],
     )
     c.legends.push({
       type: 'items',
