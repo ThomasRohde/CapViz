@@ -7,7 +7,7 @@ import { groundOf } from '../scene/theme.js'
 import { halo } from './parts.js'
 import { cardsOf, labelsOf, layCards, seatsOf } from './table-cards.js'
 import type { Label, Seat } from './table-cards.js'
-import { drawGuests } from './table-guests.js'
+import { byPull, drawGuests } from './table-guests.js'
 import type { Guest } from './table-guests.js'
 import type { Block } from './table-lines.js'
 import { cup, person, plant, room, tones } from './table-room.js'
@@ -21,14 +21,24 @@ interface Party {
   color: string
   item?: Item
   node?: Node
+  /** The number of units that share this place, when there are too many for the table. */
+  many?: number
   /** The capabilities that the programme changes and that this party owns. */
   cards: Node[]
 }
+const mostSeats = 14
+/** More cards than this stand in two or more blocks. */
+const block = 12
 /** A unit that the change touches, but that has no place at the table. */
 interface Late {
   unit: Item
   feels: Node[]
 }
+/** The other owners of a card. More than five signs on one card say nothing more. */
+const othersOf = (owners: (l: Node) => Item[], party: Party, l: Node) =>
+  owners(l)
+    .filter((u) => u !== party.item)
+    .slice(0, 5)
 const programmes = (data: Data): Item[] => data.set('programmes')?.items.filter((i) => i.nodes.length) ?? []
 
 /** For each capability outside the programme, the strongest link from a capability inside it. */
@@ -101,14 +111,27 @@ function whoSits(c: Context, t: Tones, item: Item, weight: (l: Node) => number):
         cards: cards.filter((l) => l.domain === d),
       }))
       .filter((p) => p.cards.length)
-  // Capabilities that nobody owns stand in front of an empty chair.
-  return [
-    ...units.items.map((u) => ({
+  const people = units.items
+    .map((u) => ({
       name: u.name,
       color: c.member(u),
       item: u,
       cards: cards.filter((l) => u.nodes.includes(l)),
-    })),
+    }))
+    .filter((p) => p.cards.length)
+  // A table with more people has no room for their names. The ones with the fewest cards share a place.
+  const least = [...people].sort((a, b) => a.cards.length - b.cards.length || b.item.index - a.item.index)
+  const others = new Set(people.length > mostSeats ? least.slice(0, people.length - mostSeats + 1) : [])
+  const shared = new Set([...others].flatMap((p) => p.cards))
+  // Capabilities that nobody owns stand in front of an empty chair.
+  return [
+    ...people.filter((p) => !others.has(p)),
+    {
+      name: others.size + ' more units',
+      color: t.plain,
+      many: others.size,
+      cards: cards.filter((l) => shared.has(l)),
+    },
     { name: 'No owner', color: t.plain, cards: cards.filter((l) => !owners(l).length) },
   ].filter((p) => p.cards.length)
 }
@@ -116,7 +139,7 @@ function whoSits(c: Context, t: Tones, item: Item, weight: (l: Node) => number):
 /** The groups with capabilities that feel the change and are not in the programme. */
 function whoWaits(c: Context, item: Item, weight: (l: Node) => number): Guest[] {
   const feels = felt(c, item)
-  return c.atlas.groups
+  const guests = c.atlas.groups
     .map((group) => ({
       group,
       feels: group.leaves
@@ -124,6 +147,7 @@ function whoWaits(c: Context, item: Item, weight: (l: Node) => number): Guest[] 
         .sort((a, b) => weight(b.node) - weight(a.node)),
     }))
     .filter((q) => q.feels.length)
+  return byPull(guests, weight)
 }
 
 /** The size of all parts of the drawing. */
@@ -190,7 +214,7 @@ function placesOf(c: Context, p: Plan, id: string, seated: readonly Party[], wai
         c.text.width(noPlace, text * 0.86, 600),
         ...waits.map((q) => c.text.width(q.unit.name, text, 700)),
       ),
-    height: (waits.length > 1 ? 140 : 78) * s,
+    height: (waits.length > 2 ? 172 : waits.length > 1 ? 140 : 78) * s,
   }
   const taken = waits.length
     ? { ...door, x: room.x, y: p.tall ? room.y : room.y + room.height - door.height }
@@ -222,7 +246,17 @@ function placesOf(c: Context, p: Plan, id: string, seated: readonly Party[], wai
 }
 type Places = ReturnType<typeof placesOf>
 
-/** The cards on the table. A few cards can be large. Many cards get smaller until all of them fit. */
+/** The cards of one party on the table. */
+interface Hand {
+  cards: { node: Node; box: Box }[]
+  /** The card that stands for all cards without room. */
+  rest?: { count: number; box: Box }
+}
+
+/**
+ * The cards on the table. A few cards can be large. Many cards get smaller until all of them fit. When
+ * the smallest size is not small enough, each place shows its first cards and the number of the others.
+ */
 function dealt(
   c: Context,
   p: Plan,
@@ -231,47 +265,90 @@ function dealt(
   seats: readonly Seat[],
   radius: number,
   mat: number,
+  /** The capabilities that somebody outside needs. Their cards must be on the table. */
+  needed: ReadonlySet<Node>,
 ) {
   const owners = ownersOf(c)
-  const total = sum(seated.map((q) => q.cards.length))
-  const least = p.small ? 7.2 : 10
-  /** On a phone, the cards have no names when the names would lie on each other. A touch shows the name. */
-  const plain = () => {
-    const f = 8.5
-    const [width, height, gap] = [f * 2.3, f * 1.5, 2.5]
-    const laid = layCards(
-      seats,
-      seated.map((q) => ({ count: q.cards.length, width })),
-      { radius, mat, height, gap, seed: id },
-    )
-    const blocks = laid.blocks.map((b) => ({ ...b, x: b.x + p.cx, y: b.y + p.cy }))
-    const cards = blocks.map((b, i) => cardsOf(b, seated[i].cards.length, width, height, gap))
-    return { cost: laid.cost, blocks, cards, f, dot: f * 0.72, named: false }
-  }
-  return c.keep('cards ' + [id, radius].join('|'), () => {
+  const least = Math.max(p.small ? 7.2 : 10, c.text.floor)
+  const deal = (most: number, from: number) => {
+    const hands = seated.map(({ cards }) => {
+      if (cards.length <= most) return { cards, rest: 0 }
+      const first = [...cards].sort((a, b) => Number(needed.has(b)) - Number(needed.has(a)))
+      const kept = new Set(first.slice(0, most - 1))
+      return { cards: cards.filter((l) => kept.has(l)), rest: cards.length - most + 1 }
+    })
+    const counts = hands.map((q) => q.cards.length + (q.rest ? 1 : 0))
+    // A long hand stands in some blocks, each in its own part of the place.
+    const blocks = counts.flatMap((v, i) => {
+      const parts = Math.ceil(v / block)
+      const { from: a, to: z } = seats[i]
+      return range(parts).map((k) => {
+        const [low, high] = [Math.round((k * v) / parts), Math.round(((k + 1) * v) / parts)]
+        const part = (z - a) / parts
+        return {
+          i,
+          low,
+          count: high - low,
+          seat: { from: a + k * part, to: a + (k + 1) * part, mid: a + (k + 0.5) * part },
+        }
+      })
+    })
     let best
     let again = 0
-    for (let size = clamp(23 - total * 0.32, 14.5, 20) * p.s; ; size -= 0.75) {
+    for (let size = from; ; size -= 0.75) {
       const f = Math.max(least, size)
       const dot = f * 0.72
       const height = f * 1.62,
         gap = Math.max(2, f * 0.26)
-      const need = (l: Node) =>
-        c.text.width(l.short, f, 600) + Math.max(0, owners(l).length - 1) * dot + f * 1.5
-      const wide = seated.map((q) => Math.max(...q.cards.map(need)))
+      const wide = hands.map((q, i) =>
+        Math.max(
+          ...q.cards.map(
+            (l) => c.text.width(l.short, f, 600) + othersOf(owners, seated[i], l).length * dot + f * 1.5,
+          ),
+          q.rest ? c.text.width('and 888 more', f, 600) + f * 1.5 : 0,
+        ),
+      )
+      const last = size <= least
+      // Cards that take more than this part of the table never fit.
+      const room = Math.PI * (radius * radius - mat * mat) * 0.95
+      if (sum(counts.map((v, i) => v * (wide[i] + gap) * (height + gap))) > room) {
+        if (last) return undefined
+        continue
+      }
       const laid = layCards(
-        seats,
-        seated.map((q, i) => ({ count: q.cards.length, width: wide[i] })),
+        blocks.map((b) => b.seat),
+        blocks.map((b) => ({ count: b.count, width: wide[b.i] })),
         { radius, mat, height, gap, seed: id + again },
       )
       if (!best || laid.cost < best.cost) {
-        const blocks = laid.blocks.map((b) => ({ ...b, x: b.x + p.cx, y: b.y + p.cy }))
-        const cards = blocks.map((b, i) => cardsOf(b, seated[i].cards.length, wide[i], height, gap))
-        best = { cost: laid.cost, blocks, cards, f, dot, named: true }
+        const places = laid.blocks.map((b) => ({ ...b, x: b.x + p.cx, y: b.y + p.cy }))
+        const boxes: Box[][] = seated.map(() => [])
+        places.forEach((b, k) => {
+          const { i, count } = blocks[k]
+          boxes[i].push(...cardsOf(b, count, wide[i], height, gap))
+        })
+        const all = hands.map(
+          (q, i): Hand => ({
+            cards: q.cards.map((node, k) => ({ node, box: boxes[i][k] })),
+            rest: q.rest ? { count: q.rest, box: boxes[i][q.cards.length] } : undefined,
+          }),
+        )
+        best = { cost: laid.cost, blocks: places, hands: all, f, dot }
       }
-      if (laid.cost < 0.5 || (size <= least && ++again > 3))
-        return p.small && best.cost > 60 ? plain() : best
+      if (laid.cost < 0.5 || (last && ++again > 3)) return best
     }
+  }
+  return c.keep('cards ' + [id, radius].join('|'), () => {
+    const total = sum(seated.map((q) => q.cards.length))
+    const longest = Math.max(...seated.map((q) => q.cards.length))
+    let best = deal(Infinity, clamp(23 - total * 0.32, 14.5, 20) * p.s)
+    for (const most of [28, 22, 17, 13, 10, 8, 6, 4, 3, 2]) {
+      // A card can go a little over the coloured edge of the table. More than this hides a name.
+      if (best && best.cost < 30) break
+      const next = most < longest ? deal(most, least * 1.15) : undefined
+      if (next && (!best || next.cost < best.cost)) best = next
+    }
+    return best ?? { cost: 0, blocks: [], hands: seated.map((): Hand => ({ cards: [] })), f: least, dot: 0 }
   })
 }
 type Dealt = ReturnType<typeof dealt>
@@ -288,6 +365,8 @@ function wood(c: Context, t: Tones, p: Plan, R: number) {
     ),
   )
 }
+
+const sits = (p: Party) => !!(p.item || p.node || p.many)
 
 /** A person, the coloured edge of the place, and the name. */
 function drawSeat(
@@ -308,7 +387,7 @@ function drawSeat(
   const { fit, cards, note } = name
   const text = { 'text-anchor': label.anchor, ...halo(t.floor, 5) }
   const marks = [
-    person(x, y, seat.mid + Math.PI, size, party.color, t, party.item || party.node ? 'sits' : 'empty'),
+    person(x, y, seat.mid + Math.PI, size, party.color, t, sits(party) ? 'sits' : 'empty'),
     path(ring(p.cx, p.cy, R - 22 * s, R - 3 * s, seat.from, seat.to), {
       fill: party.color,
       'data-mark': party.node ? 1 : null,
@@ -328,23 +407,26 @@ function drawSeat(
 }
 
 /** The cards of one party. A capability with more than one owner has a card at each place. */
-function drawCards(c: Context, t: Tones, party: Party, boxes: readonly Box[], d: Dealt, done: Set<Node>) {
+function drawCards(c: Context, t: Tones, party: Party, hand: Hand, d: Dealt, done: Set<Node>) {
   const owners = ownersOf(c)
+  const paper = (b: Box, fill: string, mark: boolean) => [
+    rect(b.x + 1, b.y + 1.6, b.width, b.height, { rx: 2, fill: t.edge }),
+    rect(b.x, b.y, b.width, b.height, { rx: 2, fill, 'data-mark': mark ? 1 : null }),
+    rect(b.x, b.y, d.f * 0.36, b.height, { rx: 1.5, fill: party.color }),
+  ]
+  const words = (b: Box, name: string, weight: number) =>
+    c.label(b.x + d.f * 0.8, b.y + b.height / 2 + d.f * 0.34, name, d.f, {
+      'font-weight': weight,
+      fill: t.cardInk,
+    })
   c.add(
-    party.cards.map((l, k) => {
-      const b = boxes[k]
-      const others = owners(l).filter((u) => u !== party.item)
+    hand.cards.map(({ node: l, box: b }) => {
+      const others = othersOf(owners, party, l)
       const again = done.has(l)
       done.add(l)
       const marks = [
-        rect(b.x + 1, b.y + 1.6, b.width, b.height, { rx: 2, fill: t.edge }),
-        rect(b.x, b.y, b.width, b.height, { rx: 2, fill: t.card, 'data-mark': again ? null : 1 }),
-        rect(b.x, b.y, d.f * 0.36, b.height, { rx: 1.5, fill: party.color }),
-        d.named &&
-          c.label(b.x + d.f * 0.8, b.y + b.height / 2 + d.f * 0.34, l.short, d.f, {
-            'font-weight': 600,
-            fill: t.cardInk,
-          }),
+        ...paper(b, t.card, !again),
+        words(b, l.short, 600),
         ...others.map((u, j) =>
           circle(
             b.x + b.width - d.f * 0.62 - (others.length - 1 - j) * d.dot,
@@ -357,6 +439,11 @@ function drawCards(c: Context, t: Tones, party: Party, boxes: readonly Box[], d:
       return again ? g({ 'data-cap': l.id }, ...marks) : c.cap(l, b, {}, ...marks)
     }),
   )
+  if (hand.rest)
+    c.add(
+      paper(hand.rest.box, mix(t.card, t.wood, 0.4), false),
+      words(hand.rest.box, 'and ' + hand.rest.count + ' more', 500),
+    )
 }
 
 /** What a line from outside must go round, the names first. */
@@ -453,8 +540,9 @@ function plants(c: Context, t: Tones, p: Plan, labels: readonly Label[], lines: 
 /** Units that have no place at the table, although the change touches what they own. */
 function atDoor(c: Context, t: Tones, p: Plan, waits: readonly Late[]) {
   const { room: b, s, text, tall } = p
+  const more = waits.length - 2
   waits.slice(0, 2).forEach((q, i) => {
-    const far = (34 + i * 62) * s
+    const far = (34 + i * 58 + (more > 0 && !tall ? 24 : 0)) * s
     const x = b.x + 71 * s,
       y = tall ? b.y + far : b.y + b.height - far
     c.add(
@@ -473,6 +561,16 @@ function atDoor(c: Context, t: Tones, p: Plan, waits: readonly Late[]) {
       ),
     )
   })
+  if (more > 0)
+    c.add(
+      c.label(
+        b.x + (tall ? 45 : 123) * s,
+        tall ? b.y + 140 * s : b.y + b.height - 12 * s,
+        'and ' + count(more, 'more unit', 'more units'),
+        text * 0.92,
+        { 'font-weight': 600, ...halo(t.floor, 5) },
+      ),
+    )
 }
 
 export const table = defineView({
@@ -543,37 +641,53 @@ export const table = defineView({
         feels: guests.flatMap((q) => q.feels.map((f) => f.node)).filter((l) => owners(l).includes(unit)),
       }))
       .filter((q) => q.feels.length)
+      .sort((a, b) => b.feels.length - a.feels.length)
 
     const p = planOf(c, !guests.length)
     const places = placesOf(c, p, item.id, seated, waits)
     const { seats, labels, names, radius: R } = places
     const inner = R - 31 * p.s,
       mat = inner * 0.3
-    const deal = dealt(c, p, item.id, seated, seats, inner, mat)
+    const needed = new Set(guests.flatMap((q) => q.feels.map((f) => f.link.from)))
+    const deal = dealt(c, p, item.id, seated, seats, inner, mat, needed)
+    // Where a line can end: at a card, or at the card that stands for the others.
     const at = new Map<Node, Box[]>()
-    seated.forEach((q, i) => q.cards.forEach((l, k) => at.set(l, [...(at.get(l) ?? []), deal.cards[i][k]])))
+    seated.forEach((q, i) => {
+      const { cards, rest } = deal.hands[i]
+      const own = new Map(cards.map((v) => [v.node, v.box]))
+      for (const l of q.cards) {
+        const box = own.get(l) ?? rest?.box
+        if (box) at.set(l, [...(at.get(l) ?? []), box])
+      }
+    })
 
     c.add(room(p.room, t, p.s, p.tall))
     wood(c, t, p, R)
-    const lines = drawGuests(c, t, guests, {
+    const outside = drawGuests(c, t, guests, {
       box: p.room,
       tall: p.tall,
       s: p.s,
       at,
       missing: new Set(missing),
       owners,
-      blocks: blocksOf(p, seats, labels, deal.cards.flat(), R, mat),
+      blocks: blocksOf(
+        p,
+        seats,
+        labels,
+        deal.hands.flatMap((q) => [...q.cards.map((v) => v.box), ...(q.rest ? [q.rest.box] : [])]),
+        R,
+        mat,
+      ),
     })
     const done = new Set<Node>()
     seated.forEach((q, i) => {
       drawSeat(c, t, p, q, seats[i], labels[i], names[i], R)
-      if (q.item || q.node)
-        c.add(cup(seats[i], deal.blocks, { cx: p.cx, cy: p.cy, r: inner - 6 * p.s, s: p.s, t }))
-      drawCards(c, t, q, deal.cards[i], deal, done)
+      if (sits(q)) c.add(cup(seats[i], deal.blocks, { cx: p.cx, cy: p.cy, r: inner - 6 * p.s, s: p.s, t }))
+      drawCards(c, t, q, deal.hands[i], deal, done)
     })
-    const people = seated.filter((q) => q.item || q.node).length
+    const people = peopleOf(seated)
     drawMat(c, t, p, item, mat, people ? count(people, c.has('units') ? 'unit' : c.top) : '')
-    plants(c, t, p, labels, lines)
+    plants(c, t, p, labels, outside.near)
     atDoor(c, t, p, waits)
 
     if (item.nodes.some((l) => owners(l).length > 1))
@@ -585,7 +699,13 @@ export const table = defineView({
       c.legends.push({
         type: 'items',
         items: [
-          { label: 'Needs a capability that changes', color: c.theme.alert, shape: 'dash' },
+          {
+            label: outside.shared
+              ? 'Needs a capability that changes: one line for each group, to the one that it needs most'
+              : 'Needs a capability that changes',
+            color: c.theme.alert,
+            shape: 'dash',
+          },
           ...(waits.length
             ? [{ label: 'Its owner has no place at the table', color: c.quiet, shape: 'ring' as const }]
             : []),
@@ -603,6 +723,9 @@ export const table = defineView({
       ' outside the room.'
   },
 })
+
+/** The number of units or domains at the table. */
+const peopleOf = (seated: readonly Party[]) => sum(seated.map((q) => (sits(q) ? (q.many ?? 1) : 0)))
 
 /** The values for the tooltip: who owns the capability, and what it needs from the programme. */
 function notes(c: Context, item: Item, guests: readonly Guest[]) {
@@ -627,12 +750,9 @@ function findings(
 ) {
   const owners = ownersOf(c)
   const units = c.has('units')
-  const people = seated.filter((p) => p.item || p.node)
-  if (people.length)
-    c.find(
-      item.name + ' needs ' + count(people.length, units ? 'unit' : c.top) + ' at the table.',
-      item.nodes,
-    )
+  const people = peopleOf(seated)
+  if (people)
+    c.find(item.name + ' needs ' + count(people, units ? 'unit' : c.top) + ' at the table.', item.nodes)
   const outside = guests.flatMap((q) => q.feels.map((f) => f.node))
   if (guests.length) {
     const size = Math.max(...guests.map((q) => q.feels.length))
@@ -655,14 +775,23 @@ function findings(
         ? 'No capability outside the programme needs one that it changes.'
         : 'The model has no links, so the view cannot show who else feels the change.',
     )
-  for (const q of waits.slice(0, 1))
+  if (waits.length > 2)
     c.find(
-      q.unit.name +
-        ' has no place at the table, but the change touches ' +
-        list(q.feels.map((l) => l.short)) +
+      waits.length +
+        ' units have no place at the table, but the change touches what they own: ' +
+        list(waits.map((q) => q.unit.name)) +
         '.',
-      q.feels,
+      [...new Set(waits.flatMap((q) => q.feels))],
     )
+  else
+    for (const q of waits.slice(0, 1))
+      c.find(
+        q.unit.name +
+          ' has no place at the table, but the change touches ' +
+          list(q.feels.map((l) => l.short)) +
+          '.',
+        q.feels,
+      )
   const nobody = units ? item.nodes.filter((l) => !owners(l).length) : []
   if (nobody.length) c.find('Nobody at the table owns ' + list(nobody.map((l) => l.short)) + '.', nobody)
   const joint = item.nodes.filter((l) => owners(l).length > 1)
