@@ -466,12 +466,20 @@ export function freeze(
           shape: bend(cells[n]),
           light,
           open: !i && leaves(cells[n], shape),
-          facets: q.parts?.map((v, k) => ({
-            ...v,
-            shape: bend(inner[n][k]),
-            open: !i && leaves(inner[n][k], shape),
-            light: clamp(light + (random('plane' + v.node.id)() - 0.5) * 0.3, 0, 1),
-          })),
+          // A part without a value has no shape of its own.
+          facets: q.parts?.flatMap((v, k) => {
+            const own = inner[n][k]
+            if (!own) return []
+            const change = (random('plane' + v.node.id)() - 0.5) * 0.3
+            return [
+              {
+                ...v,
+                shape: bend(own),
+                open: !i && leaves(own, shape),
+                light: clamp(light + change, 0, 1),
+              },
+            ]
+          }),
         }
       }),
     }
