@@ -122,6 +122,8 @@ export interface View {
   ground?: (theme: Theme) => string
   /** The width divided by the height that suits the view best. */
   aspect?: number
+  /** The least width for a clear drawing. A narrower one is made at this width, and shown smaller. */
+  least?: number
   /**
    * How much the view shows with readable names at 1200 by 800. The default is 200 capabilities.
    * A larger model is drawn at a higher level, and a reader can open each part of it.
@@ -362,6 +364,11 @@ export class Context extends Data {
   /** Values that the view computes for a capability. The tooltip shows them. */
   readonly notes = new Map<string, [string, string][]>()
   description = ''
+  /**
+   * How many times larger the space must be for a clear drawing. A view sets it when its parts do not fit. Then
+   * CapViz draws the view again in a larger space, and shows it smaller.
+   */
+  enlarge = 1
   /** The visible part of the full drawing. It is all of it, unless the view has a `sheet`. */
   readonly window: Box
 

@@ -413,7 +413,7 @@ function drawStrip(
       const storms = stormsIn(known, i).length
       const pad = Math.min(9, wide * 0.09)
       const inside = wide - 2 * pad
-      // In a narrow strip, the number stands without its small sign.
+      // In a narrow strip, the number stands without its small sign. In a very narrow one, only the dots tell it.
       const words = c.text.width(p.short + String(storms), small, 700)
       const cloud = words + small * 1.55 + 5 < inside ? small * 1.55 : 0
       const room = foot - small * 2 - 14
@@ -429,15 +429,16 @@ function drawStrip(
           'font-weight': 700,
           fill: on ? c.ink : sky.ink,
         }),
-        storms > 0 && [
-          cloud > 0 &&
-            sign(sky, 3, x + wide - pad - small * 0.62, top + small * 0.95, small * 1.5, 0, true),
-          c.label(x + wide - pad - cloud, top + small * 1.35, String(storms), small, {
-            'text-anchor': 'end',
-            'font-weight': 700,
-            fill: sky.low,
-          }),
-        ],
+        storms > 0 &&
+          words + 3 < inside && [
+            cloud > 0 &&
+              sign(sky, 3, x + wide - pad - small * 0.62, top + small * 0.95, small * 1.5, 0, true),
+            c.label(x + wide - pad - cloud, top + small * 1.35, String(storms), small, {
+              'text-anchor': 'end',
+              'font-weight': 700,
+              fill: sky.low,
+            }),
+          ],
         kinds.map((k, q) =>
           circle(
             x + pad + ((q % cols) + 0.5) * Math.min(inside / cols, dot * 1.3),

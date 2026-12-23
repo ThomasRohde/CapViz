@@ -366,6 +366,9 @@ function aimsOf({ c, plan, rim }: Field, a: Attack, ring: Line[], star: Point[])
       }
       if (box.x < 0 || box.y < 0 || box.x + a.width > c.width || box.y + a.height > c.height) continue
       if (inside(tail, star)) continue
+      // An arrow comes from the field, and not through the town.
+      const near = away(a.to, d, 5)
+      if (walls.some((q) => meet(q, [near, tail]))) continue
       const covers = (lines: Line[]) => lines.some((q) => cuts(q, box))
       const cost =
         Math.abs(Math.trunc(k / 3)) * 7 +

@@ -57,6 +57,7 @@ Try it: change `c.color(d)` to `c.heat(size.part(d))`, or `15` to a larger numbe
 | `channels` | [The data that the view needs](#the-channels) |
 | `aspect` | Optional: the width divided by the height that suits the view best |
 | `ground` | Optional: a function that gets the theme and gives the colour behind the view |
+| `least` | Optional: the least width for a clear drawing. A narrower one is [made larger, and shown smaller](#a-small-drawing) |
 | `limit`, `counts`, `most` | Optional: [how much the view can show](#a-large-model) |
 | `draw` | The function that draws |
 
@@ -102,6 +103,13 @@ draw(c) {
 ```
 
 The types are `range`, `choice` with `options`, and `capability`. For the last two, read the value with `c.param(key)`. Add `follows: 'capability'` to the view, and that parameter takes the capability that the reader selects.
+
+## A small drawing
+
+A host can ask for a drawing of 300 by 400 pixels. When the parts of your view do not fit there, ask for more room. CapViz draws the view again in a larger space, and shows it smaller. So nothing leaves the picture, and no two names cover each other.
+
+- `least: 500` is for a view that always needs this width.
+- `c.enlarge` is for a need that you see only in `draw`. Give the factor: `if (step < 12) c.enlarge = 12 / step`. CapViz tries three times at most.
 
 ## A large model
 

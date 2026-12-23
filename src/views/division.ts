@@ -1,7 +1,7 @@
 import type { Node } from '../model/types.js'
 import { circle, g, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
-import { blob, clamp, draw, overlap, polar, random, range, sum } from '../scene/geometry.js'
+import { blob, clamp, draw, overlap, polar, random, range, sum, shared } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import { mix } from '../scene/color.js'
 import { groundOf } from '../scene/theme.js'
@@ -121,14 +121,20 @@ export const division = defineView({
     const { width, height } = c
     // The cells lie side by side, or one above the other in a tall space.
     const tall = height > width * 1.1
-    const across = tall ? width : height
+    const along = tall ? height : width
+    // In a square space, the cells keep their shape and leave some room beside them.
+    const across = Math.min(tall ? width : height, along * 0.82)
+    const middle = (tall ? width : height) / 2
     const at = (u: number, v: number): Point => (tall ? [v, u] : [u, v])
     const most = Math.max(...splits.map((x) => x.copies.length))
-    const plate = plateOf(c, s, most, tall, tall ? height : width, across)
+    const plate = plateOf(c, s, most, tall, along, across)
     const weigh = (l: Node) => Math.max(0, cost ? (cost.of(l) ?? 0) : 1)
-    const { bodies, nuclei, far, waistAt, copies, cables } = c.keep([s.value, cost?.id].join('|'), () =>
-      layout(c, s, plate, tall ? height : width, across, weigh, tall),
+    const { bodies, nuclei, far, waistAt, copies, cables, long } = c.keep(
+      [s.value, cost?.id].join('|'),
+      () => layout(c, s, plate, along, across, middle, weigh, tall),
     )
+    // The cells and the list have a least size.
+    c.enlarge = (long + 20) / along
     const depth = (x: number, y: number) => -(tall ? far(y, x) : far(x, y))
     const money = (nodes: readonly Node[]) => {
       if (!cost) return ''
@@ -154,7 +160,7 @@ export const division = defineView({
      * text needs more space, so a small picture does not have it.
      */
     const tell = (value: number, first: string, second: readonly string[], way: 1 | -1) => {
-      const [mx, my] = at(waistAt, across / 2)
+      const [mx, my] = at(waistAt, middle)
       for (let size = 66; size >= 24; size -= 3) {
         const small = size > 40 ? 15 : 13
         const more = tall ? second : [second.join(', ')]
@@ -217,7 +223,7 @@ export const division = defineView({
       const w = clamp(Math.max(...rows.map((x) => c.text.width(x.name, 13.5, 600))) + 118, 210, 300)
       const h = 24 + rows.length * pitch
       const box = { x: right ? width - w : 0, y: height - h, width: w, height: h }
-      if (!open(box)) return false
+      if (!open(box) || taken.some((t) => shared(t, { ...box, x: box.x - 10, width: w + 20 }))) return false
       taken.push(box)
       const name = w - 104
       const longest = Math.max(1, ...others.map((x) => x.copies.length))
@@ -265,7 +271,7 @@ export const division = defineView({
       const hidden = bodies.some((b) => (b.u - u) ** 2 + (b.v - v) ** 2 < b.room * b.room)
       // No grains behind the names in the waist.
       const list =
-        Math.abs(u - waistAt) < (plate.depth * plate.step) / 2 && Math.abs(v - across / 2) < plate.waist / 2
+        Math.abs(u - waistAt) < (plate.depth * plate.step) / 2 && Math.abs(v - middle) < plate.waist / 2
       return depth(x, y) > 13 && !hidden && !list ? ['M' + n(x) + ' ' + n(y) + 'h0'] : []
     })
     c.add(
@@ -302,7 +308,7 @@ export const division = defineView({
       [...copies, ...(hidden ? [unnamed] : [])].map((x, i) => {
         const [col, row] = [i % plate.depth, Math.floor(i / plate.depth)]
         const u = waistAt + (col - (plate.depth - 1) / 2) * plate.step,
-          v = across / 2 + ((row + 0.5) / plate.lanes - 0.5) * plate.waist
+          v = middle + ((row + 0.5) / plate.lanes - 0.5) * plate.waist
         return [x, { col, at: at(u, v) }]
       }),
     )
@@ -546,7 +552,7 @@ export const division = defineView({
         ),
         // The list, with some room for the threads that leave it.
         (([x, y], [w, h]) => ({ x: x - w / 2, y: y - h / 2, width: w, height: h }))(
-          at(waistAt, across / 2),
+          at(waistAt, middle),
           at(plate.depth * plate.step + 24, plate.waist),
         ),
       ]

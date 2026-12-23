@@ -11,6 +11,7 @@ export const patchwork = defineView({
   title: 'Patchwork',
   question: 'Who does this work, and how many times?',
   family: 'overview',
+  least: 440,
   guide:
     'Each patch is a capability. Each colour is a unit that does the work. A plain patch has one owner. A patch with many triangles shows the same work in many units.',
   limit: 200,

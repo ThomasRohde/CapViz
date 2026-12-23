@@ -63,6 +63,7 @@ export const mobile = defineView({
   title: 'Mobile',
   question: 'Does the money follow the strategy?',
   family: 'strategy',
+  least: 440,
   guide:
     'Each shape is a group. Its area shows the money. Each beam hangs from its strategic centre. If the money agrees with the strategy, the beam is level. The low side gets more money than its importance.',
   ground: (t) => groundOf(t, '#F1F5F6'),

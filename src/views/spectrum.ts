@@ -27,6 +27,7 @@ export const spectrum = defineView({
   guide:
     'Each dark strip is one item, such as a unit or a system. A bright line shows each capability that it has. Strips with many equal lines stand together. The white frame and the brackets show how much they share.',
   aspect: 1.6,
+  least: 370,
   ground: () => dark,
   channels: [
     {

@@ -14,6 +14,7 @@ export const territory = defineView({
   title: 'Territory map',
   question: 'Where does the money go?',
   family: 'strategy',
+  least: 440,
   guide:
     'Land area shows the size of the measure. Each country is a domain. Thick lines are the borders of domains. Thin lines are the borders of groups. Point at a small area to see its name.',
   ground: (t) => groundOf(t, '#CFE2E8', '#0B2733'),

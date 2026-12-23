@@ -437,7 +437,9 @@ function sign(
   const most = Math.min(13.5, size * 0.3)
   const one = room / c.text.width(why, 1)
   const small = one >= 10 ? Math.min(most, one) : most
-  const lines = small >= 9.5 ? c.text.wrap(why, small, room + 0.1) : []
+  const all = small >= 9.5 ? c.text.wrap(why, small, room + 0.1) : []
+  // The sentence is also in the findings, so it can go when it is higher than the free space.
+  const lines = head + all.length * small * 1.22 <= b.height - 6 ? all : []
   const wide = Math.max(c.text.width(what, head, 700), ...lines.map((l) => c.text.width(l, small)))
   const x = way < 0 ? b.x + 30 : b.x + Math.max(10, b.width - 30 - w - 12 - wide)
   const y = b.y + b.height / 2

@@ -53,6 +53,7 @@ There are now [42 views](docs/views.md). These are new:
 - `highlightColor` draws a ring round each capability of a `highlight`, and `rest` sets how pale the others are.
 - `focus`, `detail`, `onFocus` and `onDetail` control a large model from your code. `path: false` hides the path.
 - `zoom: false` switches off the zoom, and `zoom: 'wheel'` lets the wheel zoom without a key. `alive: false` stops the slow movement of clouds and gears.
+- Small drawings are clear: when the parts of a view do not fit, CapViz makes the drawing larger and shows it smaller. A view of your own can [ask for this](docs/custom-views.md#a-small-drawing) with `least` and `c.enlarge`.
 - `fit: 'box'` fills an element up to 3.5 times as high as it is wide. The limit was 1.5.
 - `atlas.with`, `atlas.search`, `atlas.degree` and `atlas.linksBetween` [answer questions](docs/library.md#the-atlas) about the model.
 - For [your own view](docs/custom-views.md#a-large-model), `limit`, `most` and `sheet` tell CapViz how much it can show.

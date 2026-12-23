@@ -153,6 +153,8 @@ export function plateOf(
 }
 
 export interface Layout {
+  /** The room that both cells take together. It can be more than there is. */
+  long: number
   bodies: Organelle[]
   cells: readonly [Cell, Cell]
   nuclei: readonly [Cell, Cell]
@@ -291,6 +293,7 @@ export function layout(
   plate: Plate,
   along: number,
   across: number,
+  middle: number,
   weigh: (l: Node) => number,
   tall: boolean,
 ): Layout {
@@ -302,10 +305,7 @@ export function layout(
   const { length } = c.atlas.leaves
   for (let i = 0; i < (length > 1000 ? 1 : length > 300 ? 3 : 6); i++) {
     const sizes = measure(c, s, plate, along, across, weigh, filled, bunches)
-    found = arrange(c, s, plate, along, across, sizes, bunches, tall)
-    ;((globalThis as any).DBG ??= []).push(
-      filled.map((f) => f.toFixed(2)) + ' clash ' + [0, 1].map((x) => clash(found, x as 0 | 1).toFixed(1)),
-    )
+    found = arrange(c, s, plate, along, across, middle, sizes, bunches, tall)
     const bad = ([0, 1] as const).filter((side) => clash(found, side) > 3)
     if (!bad.length) break
     for (const side of bad) filled[side] *= side ? 0.8 : 0.93
@@ -334,12 +334,12 @@ function arrange(
   plate: Plate,
   along: number,
   across: number,
+  middle: number,
   sizes: Sizes,
   bunches: Bunches,
   tall: boolean,
 ): Layout {
   const { all, size, dip, long } = sizes
-  const middle = across / 2
   const waist = waistOf(plate)
   const thick = thickOf(plate)
   const start = Math.max(10, (along - long) / 2)
@@ -526,5 +526,5 @@ function arrange(
   )
   for (let i = 0; i < (bodies.length > 1000 ? 0 : 3) && rescue(bodies, world, cells, 3); i++)
     settle(bodies, world, steps(60))
-  return { bodies, cells, nuclei, far, waistAt: (p0 + p1) / 2, copies, cables }
+  return { long, bodies, cells, nuclei, far, waistAt: (p0 + p1) / 2, copies, cables }
 }

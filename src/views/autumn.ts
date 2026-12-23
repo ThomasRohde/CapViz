@@ -985,7 +985,8 @@ function report(
   } else c.find('No leaf falls in this wind.')
   const loose = leaves.filter((l) => !fallen.includes(l) && hold.has(l))
   const next = order.filter((l) => loose.includes(l)).slice(0, 3)
-  if (next.length > 1 && leaves.length > 6)
+  // In a weak wind, the first leaves to fall are still on the tree. The first sentence has their names.
+  if (next.length > 1 && leaves.length > 6 && !first.some((l) => loose.includes(l)))
     c.find('With more wind, the next to fall are ' + list(next.map((l) => l.short)) + '.', next)
   c.description =
     'A tree in autumn. Each of the ' +

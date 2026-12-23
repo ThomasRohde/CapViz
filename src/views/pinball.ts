@@ -165,14 +165,16 @@ function pairList(c: Context, b: Box, title: number, { ties, about }: Between) {
   const head = title * 3.2
   const rows = (often.length > 1 ? often : ties).slice(
     0,
-    Math.min(10, Math.floor((b.height - head) / least)),
+    clamp(Math.floor((b.height - head) / least), 0, 10),
   )
   const pitch = Math.min((b.height - head) / rows.length, title * 2)
   const size = clamp(title * 0.84, 9.5, 16)
-  if (rows.length < 2) return []
+  const [name, times] = ['Where the work changes hands', 'Times']
+  const wide = c.text.width(name, title, 700) + c.text.width(times, title * 0.86) + 24
+  if (rows.length < 2 || wide > b.width) return []
   return [
-    c.label(b.x, b.y + title * 0.85, 'Where the work changes hands', title, { 'font-weight': 700 }),
-    c.label(b.x + b.width - 10, b.y + title * 0.85, 'Times', title * 0.86, {
+    c.label(b.x, b.y + title * 0.85, name, title, { 'font-weight': 700 }),
+    c.label(b.x + b.width - 10, b.y + title * 0.85, times, title * 0.86, {
       'text-anchor': 'end',
       fill: c.quiet,
     }),

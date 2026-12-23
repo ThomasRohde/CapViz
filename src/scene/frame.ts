@@ -10,7 +10,7 @@ import type { Mark } from './node.js'
 import { makeTheme } from './theme.js'
 import type { Theme, ThemeInput } from './theme.js'
 import type { Fonts } from './text.js'
-import { random } from './geometry.js'
+import { clamp, random } from './geometry.js'
 import { withoutNames } from './names.js'
 
 export interface DrawOptions {
@@ -130,12 +130,20 @@ function legendRow(c: Context, legends: readonly Legend[], x0: number, y0: numbe
   }
   for (const l of legends) {
     if (l.type === 'ramp') {
-      const cell = 24
       const w1 = c.text.width(l.label, size, 600),
         wf = c.text.width(l.from, size),
         wt = c.text.width(l.to, size)
-      room(w1 + 10 + wf + 7 + cell * l.colors.length + 7 + wt)
+      const rest = wf + 14 + wt
+      const cell = clamp((width - rest) / l.colors.length, 8, 24)
+      const need = w1 + 10 + rest + cell * l.colors.length
+      room(need)
       x += text(x, l.label, 600) + 10
+      // In a narrow drawing, the scale stands below its name.
+      if (need > width) {
+        x = x0
+        y += tall
+        tall = 24
+      }
       x += text(x, l.from) + 7
       l.colors.forEach((color, i) =>
         marks.push(rect(x + i * cell, y + 5, cell - 2, 13, { rx: 2, fill: color })),
@@ -224,15 +232,24 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
     top = Math.max(y + big * 0.8 + q * 1.75 + 14, y + guide.length * 20.5) + 14
   }
   const foot = poster ? 30 : 0
+  const inner = width - 2 * pad
+  /** The view, and the size of its picture. In a very small space, the view draws in a larger one. */
   const draw = (h1: number) => {
-    const c = make(width - 2 * pad, Math.max(120, h1))
+    const high = Math.max(120, h1)
+    let scale = Math.max(1, (view.least ?? 0) / inner)
+    let c = make(inner * scale, high * scale)
     view.draw(c)
-    return c
+    for (let i = 0; i < 3 && c.enlarge > 1.001; i++) {
+      scale *= c.enlarge
+      c = make(inner * scale, high * scale)
+      view.draw(c)
+    }
+    return { c, scale, height: high }
   }
   // The legend depends on the drawing, so the first pass assumes one row.
   const space = height - top - foot - (poster ? 10 : pad)
   const withLegend = options.legend !== false
-  const rowOf = (c: Context) => legendRow(c, withLegend ? c.legends : [], pad, 0, width - 2 * pad)
+  const rowOf = (c: Context) => legendRow(c, withLegend ? c.legends : [], pad, 0, inner)
   const need = (row: Row) => (row.height ? row.height + 10 : 0)
   // Most changes keep the legend, so its last height saves one of the two passes. It is kept only when both
   // passes agree. Then the drawing is the same as without it.
@@ -242,31 +259,53 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
     ),
     () => ({ height: NaN }),
   )
-  let c: Context | undefined, row: Row | undefined
+  let picture: ReturnType<typeof draw> | undefined, row: Row | undefined
   if (withLegend && kept.height) {
-    c = draw(space - kept.height)
-    row = rowOf(c)
-    if (need(row) !== kept.height) c = row = undefined
+    picture = draw(space - kept.height)
+    row = rowOf(picture.c)
+    if (need(row) !== kept.height) picture = row = undefined
   }
-  if (!c || !row) {
+  if (!picture || !row) {
     const first = withLegend ? 34 : 0
-    c = draw(space - first)
-    row = rowOf(c)
-    const fits = need(row)
+    picture = draw(space - first)
+    row = rowOf(picture.c)
+    let fits = need(row)
     if (Math.abs(fits - first) > 0.5) {
-      c = draw(space - fits)
-      row = rowOf(c)
+      picture = draw(space - fits)
+      row = rowOf(picture.c)
     }
     if (withLegend) kept.height = need(row) === fits ? fits : NaN
+    // In a lower drawing, some views need more words in the legend.
+    for (let i = 0; i < 2 && need(row) > fits + 0.5; i++) {
+      fits = need(row)
+      picture = draw(space - fits)
+      row = rowOf(picture.c)
+    }
   }
+  const { c, scale } = picture
   // The title is on top, because a sea or a cloud can go past the edge of its view.
   const marks: Mark[] = [
-    g({ transform: 'translate(' + n(pad) + ' ' + n(top) + ')', class: 'cv-figure' }, ...c.marks),
+    g(
+      {
+        transform:
+          'translate(' +
+          n(pad) +
+          ' ' +
+          n(top) +
+          ')' +
+          (scale > 1 ? ' scale(' + (1 / scale).toFixed(5) + ')' : ''),
+        class: 'cv-figure',
+      },
+      ...c.marks,
+    ),
     ...header,
   ]
   if (row.height)
     marks.push(
-      g({ transform: 'translate(0 ' + n(top + c.height + 10) + ')', class: 'cv-legend' }, ...row.marks),
+      g(
+        { transform: 'translate(0 ' + n(top + picture.height + 10) + ')', class: 'cv-legend' },
+        ...row.marks,
+      ),
     )
   if (poster && atlas.source)
     marks.push(
@@ -278,7 +317,14 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
   if (options.names === 'none' || options.minText)
     marks[0] = withoutNames(marks[0], atlas, options.names === 'none' ? Infinity : options.minText!)
   const places = new Map<string, Box>()
-  for (const [id, b] of c.places) places.set(id, { ...b, x: b.x + pad, y: b.y + top })
+  for (const [id, b] of c.places)
+    places.set(id, {
+      ...b,
+      x: b.x / scale + pad,
+      y: b.y / scale + top,
+      width: b.width / scale,
+      height: b.height / scale,
+    })
   const scene: Scene = {
     view,
     atlas,
@@ -290,7 +336,7 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
     font: theme.fonts.label.family,
     marks,
     defs: c.defs,
-    figure: { x: pad, y: top, width: c.width, height: c.height },
+    figure: { x: pad, y: top, width: inner, height: picture.height },
     places,
     notes: c.notes,
     findings: c.findings,

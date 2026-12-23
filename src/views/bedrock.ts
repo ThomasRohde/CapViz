@@ -58,6 +58,7 @@ export const bedrock = defineView({
   title: 'Bedrock',
   question: 'What does each capability stand on?',
   family: 'connection',
+  least: 440,
   guide:
     'The groups stand on the surface. The rock below is the technology that carries them. A wide layer carries many groups. Read down to find a weak layer. A cracked layer is at the end of its support.',
   ground: (t) => groundOf(t, '#E6EEF0'),

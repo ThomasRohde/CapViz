@@ -257,6 +257,7 @@ export const ladders = defineView({
   guide:
     'The weakest capability is first. A snake goes from a strong capability down to a weak one that it needs. Thick snakes are worse. A ladder goes up to a target, with a programme if the model has any.',
   aspect: 1.6,
+  least: 390,
   channels: [
     {
       key: 'level',
@@ -467,18 +468,25 @@ export const ladders = defineView({
         const right = sign ? sign.box.x - 6 : b.x + b.width - 7
         const number = String(before + 1) + (others ? ' to ' + (before + others.length) : '')
         before += others?.length ?? 1
-        const long = c.text.width(number, numeral) + (others ? 0 : 13)
+        const full = c.text.width(number, numeral) + (others ? 0 : 13)
+        const room = right - b.x - 7
         const strong = !!node && ends.has(node)
         // The sign of the level says the same as the value of its first square.
-        const own = strong && !(sign && zoneAt[i].value === value)
+        const said = strong && !(sign && zoneAt[i].value === value)
+        // In a narrow square, the value is more important than the number of the square.
+        const own = said && 15 + c.text.width(decimal(value), 12.5, 700) <= room
         const text = own ? decimal(value) : ''
         const w = own ? c.text.width(text, 12.5, 700) : 0
+        const counted = full + (own ? w + 6 : 0) <= room
+        const long = counted || others ? full : 9
         const x = place(i, b.x + 7, right - (own ? w + 6 : 0), long)
-        const count = c.label(x + (others ? 0 : 13), b.y + head - 2, number, numeral, {
-          fill,
-          'fill-opacity': 0.75,
-          ...halo(fills[i], 2),
-        })
+        const count =
+          counted &&
+          c.label(x + (others ? 0 : 13), b.y + head - 2, number, numeral, {
+            fill,
+            'fill-opacity': 0.75,
+            ...halo(fills[i], 2),
+          })
         if (!node) {
           const p = { text: c.text, max: 12.5, min: tiny, weight: 700 }
           const line = write(
