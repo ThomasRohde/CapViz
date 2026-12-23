@@ -126,7 +126,7 @@ try {
   // Another view opens at the same part.
   await page.evaluate(() => window.atlasApp.go('map'))
   await still()
-  assert.match(await path(), /Compliance and Financial Crime/)
+  assert.match(await path(), /Compliance and financial crime/)
 
   // The table makes rows when they come near, and a change goes into the model.
   await page.evaluate(() => window.atlasApp.view().open(null))
