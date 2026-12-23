@@ -8,26 +8,44 @@
       margin: 0;
     }
     #tile {
-      width: 1440px;
-      height: 1215px;
-      padding: 60px;
+      height: 1080px;
+      padding: 50px;
       box-sizing: border-box;
     }
     #tile div {
-      width: 1320px;
-      height: 1095px;
+      height: 980px;
     }
   </style>
   <div id="tile"><div></div></div>
   <script type="module">
     import { kit } from '../js/kit.js'
-    const host = document.querySelector('#tile div')
+    import { read } from '../js/stage.js'
+    import { grid } from './wall.js'
+    const frame = document.querySelector('#tile')
+    const host = frame.firstElementChild
+    const { w, h } = grid(kit.views.length, 1920, 1080)
+    const width = Math.round((1080 * w) / h)
+    frame.style.width = width + 'px'
+    host.style.width = width - 100 + 'px'
+    window.size = { width, height: 1080 }
     window.ids = kit.views.map((v) => v.id)
+    // The outline of payments in this picture: the capability, or its group. Some views do not show it.
+    const payments = [kit.failed, kit.atlas.nodes.find((n) => n.id === kit.failed).parent.id]
     window.show = (id) => {
       host.textContent = ''
-      const drawn = kit.picture(host, id, 1000)
-      drawn.svg.style.cssText = 'display:block;width:100%;height:100%'
-      document.querySelector('#tile').style.background = drawn.ground
+      const { svg, ground } = kit.picture(host, id, 1000)
+      svg.style.cssText = 'display:block;width:100%;height:100%'
+      frame.style.background = ground
+      const marks = read(svg)
+      const mark = marks.get(payments.find((p) => marks.has(p)))
+      if (!mark) return null
+      const m = svg.getScreenCTM()
+      const at = [mark.cx * m.a + m.e, mark.cy * m.d + m.f]
+      return {
+        cx: at[0] / width,
+        cy: at[1] / 1080,
+        p: Array.from(mark.p, (v, i) => +((v * (i % 2 ? m.d : m.a)) / (i % 2 ? 1080 : width)).toFixed(5)),
+      }
     }
     await document.fonts.ready
     window.ready = true

@@ -7,12 +7,14 @@ First run `npm run build:pages`. You also need `ffmpeg` and Chromium. If the scr
 | Command | What it makes |
 |---|---|
 | `node site/film/render.mjs` | The film with its music, `site/media/capviz-film.mp4` |
+| `node site/voice/build.mjs --film` | The voice in this film, after each new render, and its captions |
 | `node site/film/render.mjs --cover` | The picture for links, and the picture on the film |
 | `node site/film/demo.mjs` | The recording of the app |
 | `node site/film/social.mjs square` | A clip of 1080 × 1350 for a feed |
 | `node site/film/social.mjs vertical` | The same clip in 1080 × 1920 |
 | `node site/film/social.mjs loop` | A loop of 6 seconds, as MP4 and GIF |
-| `node site/film/social.mjs cards` | Five pictures with one question each, and the picture for the repository |
+| `node site/film/social.mjs size-square size-vertical` | A clip of 20 seconds about a model with 3,073 capabilities, in the same two shapes |
+| `node site/film/social.mjs cards` | One picture for each question, and the picture for the repository |
 
 The home page shows a small WebP of the two pictures: `ffmpeg -i site/media/capviz-film.jpg -vf scale=1280:-2 -quality 74 site/media/capviz-film.webp`, and the same for `capviz-app`.
 
@@ -26,7 +28,7 @@ Name more than one part to make them together. The files go to `.tmp/film/social
 node site/film/social.mjs square vertical --stills 0,1.7,7.4,14.9,23
 ```
 
-The pictures go to `.tmp/film/social`. `--fast` uses the small pictures of the 22 views from the last time.
+The pictures go to `.tmp/film/social`. `--fast` uses the small pictures of the views from the last time.
 
 Rules for a clip:
 
@@ -37,4 +39,6 @@ Rules for a clip:
 - The numbers come from the model through `site/js/kit.js`. Do not type them.
 - One scene says that the data is invented.
 
-`tiles.html`, `cover.html` and `cards.html` are pages for single pictures. `cues.js` has the times of the film, for the picture and for the music.
+`tiles.html`, `cover.html` and `cards.html` are pages for single pictures. `cues.js` has the times of the film, for the picture, the music and the voice. `wall.js` puts all views on one wall, for the film and the clips, and `words.js` has the words of the clips. `size.js` is the clip about a large model.
+
+The library says which views there are. When a view comes or goes, the wall, its number and the cards are correct after the next render. A quick scene of the film without its view shows the next one from `spare` in `cues.js`.

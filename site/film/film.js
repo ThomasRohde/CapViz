@@ -2,14 +2,18 @@
 // never depends on the frame before it. So the frames can be made in any order.
 import { between, css, ease, fit, mix, read, rgba } from '../js/stage.js'
 import { kit } from '../js/kit.js'
-import { BEAT, cues, LENGTH } from './cues.js'
+import { cues, LENGTH, spare } from './cues.js'
 import { soundtrack } from './soundtrack.js'
+import { flight, flown, grid, inWords, mixed, tone } from './wall.js'
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const out = (t) => 1 - (1 - clamp(t)) ** 4
 const $ = (s) => document.querySelector(s)
 const ctx = $('canvas').getContext('2d')
 const c = cues
+// The library decides which views there are. A quick scene without its view shows a different one.
+const free = spare.filter((id) => kit.view(id))
+for (const scene of c.montage.views) if (!kit.view(scene.view)) scene.view = free.shift()
 const side = { x: 800, y: 60, w: 1060, h: 960 }
 const wide = { x: 770, y: 110, w: 1120, h: 860 }
 
@@ -47,6 +51,8 @@ scenes.forEach((plan, i) => {
     plan.params?.(0).params ?? {},
     plan.view === 'score' ? kit.scoreSize : size,
   )
+  // A view with a sky or a sea behind it goes soft at its edges, so that it has no frame.
+  if (['iceberg', 'autumn', 'constellations', 'eyes'].includes(plan.view)) host.className = 'soft'
   scenes[i] = Object.assign(drawn, plan, { host })
   place(scenes[i])
 })
@@ -134,32 +140,71 @@ words(c.score.at + 0.1, c.montage.at - 0.1, ['Who plays,', 'and when?'], {
 })
 c.montage.views.forEach(({ view, at }, i) => {
   const next = c.montage.views[i + 1]?.at ?? 12
-  const name = kit.view(view).title
-  words(c.montage.at + at - 0.1, c.montage.at + next - 0.1, name.length > 9 ? name.split(' ') : [name])
+  const lines = []
+  for (const word of kit.view(view).title.split(' ')) {
+    const longer = [lines.at(-1), word].filter(Boolean).join(' ')
+    if (lines.length && longer.length < 11) lines[lines.length - 1] = longer
+    else lines.push(word)
+  }
+  words(c.montage.at + at - 0.1, c.montage.at + next - 0.1, lines)
 })
 
 // The wall: all views, as still pictures that render.mjs made before.
-const cols = 6
-const tileW = 320
-const tileH = 270
-const wall = kit.views.map((v, i) => {
-  const img = new Image()
-  img.src = `tiles/${v.id}.png`
-  img.dataset.x = i % cols
-  img.dataset.y = Math.floor(i / cols)
-  img.style.left = (i % cols) * tileW + 'px'
-  img.style.top = Math.floor(i / cols) * tileH + 'px'
+const plan = grid(kit.views.length, 1920, 1080)
+const lights = await (await fetch('tiles/lights.json')).json()
+const pictures = await Promise.all(
+  kit.views.map(async (v) => {
+    const img = new Image()
+    img.src = `tiles/${v.id}.png`
+    await img.decode()
+    return { id: v.id, img, light: lights[v.id] }
+  }),
+)
+// The camera starts at the last quick view, near the middle of the wall.
+const middle = plan.cells.reduce((best, a, i) => {
+  const far = (p) => Math.hypot(p.x + plan.w / 2 - 840, p.y + plan.h / 2 - 450)
+  return far(a) < far(plan.cells[best]) ? i : best
+}, 0)
+const first = pictures.findIndex((p) => p.id === c.montage.views.at(-1).view)
+const wall = mixed(
+  pictures.map((p) => tone(p.img)),
+  plan.cells,
+  plan,
+  first,
+  middle,
+).map((i, cell) => ({ ...pictures[i], cell: plan.cells[cell] }))
+for (const { img } of wall) {
+  Object.assign(img.style, { width: plan.w + 0.6 + 'px', height: plan.h + 0.6 + 'px' })
   $('#wall').append(img)
-  return { img }
-})
-// The last cells hold the mark. The film ends inside it.
+}
+const eye = wall[middle].cell
+// At the first moment, the picture is where the last quick view was, and it fills the height.
+const start = {
+  w: (1080 / plan.h) * plan.w * 1.04,
+  x: 1330 - ((1080 / plan.h) * plan.w * 1.04) / 2,
+  y: -22,
+}
+
+// The last cells hold the mark, much smaller. The film ends inside it.
+const CLOSE = 4.2
 const home = document.createElement('div')
 home.className = 'home'
 home.innerHTML = $('#end').innerHTML
+const mark = { x: plan.mark.x + plan.mark.w / 2, y: plan.mark.y + plan.mark.h / 2 }
+for (const [k, v] of Object.entries({
+  left: mark.x - 960 / CLOSE,
+  top: mark.y - 540 / CLOSE,
+  // The green field round it covers all cells without a picture.
+  'field-w': plan.mark.w * CLOSE,
+  'field-h': plan.mark.h * CLOSE,
+}))
+  home.style.setProperty('--' + k, v + 'px')
 $('#wall').append(home)
-words(c.wall.at + 3.5, c.end.at - 0.2, ['One model.', 'Twenty-two views.'])
+words(c.wall.at + c.wall.words, c.end.at - 0.2, ['One model.', inWords(kit.views.length) + ' views.'], {
+  small: 'The orange light is payments, each time.',
+})
 const finale = say.at(-1).el
-finale.style.cssText = 'left:0;width:1920px;text-align:center;align-items:center;font-size:232px;color:#fff'
+finale.classList.add('finale')
 
 function type(t, ink) {
   for (const s of say) {
@@ -259,6 +304,40 @@ function overlay(s, t) {
   }
 }
 
+// Payments stopped in the third scene. Now they shine in each picture that shows them.
+function shine(t, { x, y, s }, gone, dim) {
+  for (const { light, cell } of wall) {
+    if (!light) continue
+    const at = [cell.x + light.cx * plan.w, cell.y + light.cy * plan.h]
+    const own = t - Math.hypot(at[0] - 960, at[1] - 540) / 1900
+    const k = out(own / 0.45)
+    if (k <= 0) continue
+    const [cx, cy] = [at[0] * s + x, at[1] * s + y]
+    ctx.globalAlpha = gone * k * (1 - 0.35 * dim)
+    ctx.fillStyle = '#ff8552'
+    ctx.shadowColor = '#ff8552'
+    ctx.shadowBlur = 26
+    ctx.beginPath()
+    for (let i = 0; i < light.p.length; i += 2)
+      ctx.lineTo(cx + light.p[i] * plan.w * s, cy + light.p[i + 1] * plan.h * s)
+    ctx.closePath()
+    ctx.fill()
+    ctx.beginPath()
+    ctx.arc(cx, cy, 6.5, 0, 7)
+    ctx.fill()
+    ctx.shadowBlur = 0
+    const ring = clamp(own / 0.9)
+    if (ring < 1) {
+      ctx.beginPath()
+      ctx.arc(cx, cy, 8 + out(ring) * 54, 0, 7)
+      ctx.lineWidth = 7 * (1 - ring)
+      ctx.strokeStyle = '#ff8552'
+      ctx.stroke()
+    }
+  }
+  ctx.globalAlpha = 1
+}
+
 const jolt = (t) => {
   const s = t - c.shock.at - c.shock.stop
   return s > 0 && s < 0.7 ? Math.sin(s * 58) * 15 * Math.exp(-s * 6) : 0
@@ -321,28 +400,33 @@ window.seek = (t) => {
   type(t, ink)
 
   const w = $('#wall')
+  const since = t - c.wall.at
   w.style.visibility = film || t >= c.end.at + 1.1 ? 'hidden' : 'visible'
   if (!film) {
-    // Start close to the last view of the montage, then go back until all are in the frame.
-    const last = wall.at(-1).img
-    const leave = ease(clamp((t - c.end.at + 0.2) / 1.2))
-    const e = ease(clamp((t - c.wall.at) / 2.4)) * (1 - leave)
-    // The place that the camera looks at, and how close it is.
-    const [fx, fy, zoom] = leave
-      ? [5 * tileW, 3.5 * tileH, 4.2]
-      : [(+last.dataset.x + 0.5) * tileW, (+last.dataset.y + 0.5) * tileH, 1080 / tileH / 0.94]
-    const s = zoom ** (1 - e)
-    // Zoom around the point that stays still, so that the path of the camera is straight.
-    const part = (s - 1) / (zoom - 1)
-    const x = (960 - fx * zoom) * part
-    const y = (540 - fy * zoom) * part
-    w.style.transform = `translate(${x}px, ${y}px) scale(${s})`
-    const dim = clamp((t - c.wall.at - 3.3) / 0.5) * (1 - clamp((t - c.end.at + 0.4) / 0.4))
     ctx.canvas.style.zIndex = 1
     $('#type').style.zIndex = 2
     $('#end').style.zIndex = 3
-    ctx.fillStyle = `rgb(8 32 44 / ${0.8 * dim})`
+    // The pictures come from behind the reader, and each one stops in its cell.
+    wall.forEach(({ img, cell }) => {
+      const now = flight(cell, eye, start, plan, since / c.wall.full)
+      img.style.transform = flown(now, plan)
+      img.style.zIndex = Math.round(now.s * 100)
+    })
+    home.style.opacity = clamp((since - 0.9) / 0.5)
+    // The camera comes to rest before the words. At the end it goes into the mark.
+    const leave = ease(clamp((t - c.end.at + 0.2) / 1.2))
+    const calm = 1 + 0.035 * (1 - clamp(since / c.wall.words)) ** 2
+    const s = leave ? CLOSE ** leave : calm
+    const part = leave ? (s - 1) / (CLOSE - 1) : 0
+    const x = leave ? (960 - mark.x * CLOSE) * part : 960 * (1 - calm)
+    const y = leave ? (540 - mark.y * CLOSE) * part : 540 * (1 - calm)
+    w.style.transform = `translate(${x}px, ${y}px) scale(${s})`
+    const gone = 1 - clamp((t - c.end.at + 0.4) / 0.4)
+    const dim = clamp((since - c.wall.words + 0.25) / 0.5) * gone
+    const dusk = clamp((since - c.wall.lights) / 0.4) * gone
+    ctx.fillStyle = `rgb(8 32 44 / ${0.3 * dusk + 0.46 * dim})`
     ctx.fillRect(0, 0, 1920, 1080)
+    if (since > c.wall.lights) shine(since - c.wall.lights, { x, y, s }, gone, dim)
   }
   const end = $('#end')
   const last = t >= c.end.at + 0.95
