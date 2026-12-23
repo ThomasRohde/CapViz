@@ -134,7 +134,9 @@ export class Mounted {
     if ('highlight' in options) this.highlighted = options.highlight ?? null
     if (this.selected && !this.atlas.find(this.selected)) this.selected = null
     const other = before !== this.selected
-    if (changed || other) this.follow()
+    // A parameter that the host gives is stronger than the selection.
+    const fixed = options.params?.[this.view.follows ?? ''] !== undefined
+    if ((changed || other) && !fixed) this.follow()
     if (quiet && !changed && !(other && this.view.follows)) this.show()
     else this.render(changed || input ? options.motion : (options.motion ?? 0))
     return this
