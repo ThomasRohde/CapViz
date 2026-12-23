@@ -2,6 +2,7 @@
 // Run `npm run build:pages` first. The library draws each frame: `mount` moves the capabilities, and
 // `seek` stops the movement at an exact time. `--look` only writes pictures of the parts to .tmp/hero.
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { views } from '../dist/capviz.js'
 import { serve } from '../site/film/serve.mjs'
 import { browser } from './browser.mjs'
 
@@ -17,9 +18,9 @@ const look = process.argv.includes('--look')
 const steps = (from, to, n) =>
   Array.from({ length: n }, (_, i) => Math.round(from + ((to - from) * (i + 1)) / n))
 const parts = [
-  { view: 'map', sign: ['One bank,', '22 views.'], hold: 2000 },
+  { view: 'map', sign: ['One bank,', `${views.length} views.`], hold: 2000 },
   { view: 'territory', sign: ['Where', 'does the', 'money go?'], hold: 2400 },
-  { view: 'iris', sign: ['How far', 'from the', 'target?'], hold: 2400 },
+  { view: 'iceberg', sign: ['What is', 'below the', 'water?'], hold: 2500 },
   {
     view: 'shockwave',
     sign: ['Payments', 'stop. Who', 'feels it?'],
@@ -28,16 +29,16 @@ const parts = [
     run: { key: 'hours', values: [1, 2, 3, 4, 6, 8, 10, 12, 15, 18, 21, 24], time: 140 },
   },
   {
-    view: 'sealevel',
-    sign: ['What still', 'sets us', 'apart?'],
-    hold: 2100,
-    params: { level: 0 },
-    run: { key: 'level', values: steps(0, 48, 8), time: 180 },
+    view: 'autumn',
+    sign: ['What can', 'we let', 'go?'],
+    hold: 2300,
+    params: { wind: 0 },
+    run: { key: 'wind', values: steps(0, 20, 8), time: 170 },
   },
 ]
 // The large fields of colour of the website. The other views bring their own ground.
 const grounds = {
-  light: { map: '#fff6dd', territory: '#bfe3ea', iris: '#fbeee6' },
+  light: { map: '#fff6dd', territory: '#bfe3ea' },
   dark: {},
 }
 
@@ -52,7 +53,7 @@ const page = (theme) => `<!doctype html>
   .sign { position: absolute; left: 52px; bottom: 44px; font: 700 104px/0.94 'Barlow Semi Condensed' }
   .sign span { display: block; overflow: hidden; padding: 0.04em 0 0.1em; margin-bottom: -0.14em }
   .sign i { display: block; font-style: normal; letter-spacing: -0.012em; white-space: nowrap }
-  .sign p { margin: 30px 0 0; width: 400px; height: 78px; font: 500 28px/1.3 'DM Sans'; text-wrap: balance }
+  .sign p { margin: 30px 0 0; width: 420px; height: 78px; font: 500 28px/1.3 'DM Sans'; text-wrap: balance }
 </style>
 <div id="view"></div>
 <script type="module">
@@ -73,23 +74,21 @@ const page = (theme) => `<!doctype html>
   model.roots = home(model.roots)
   const atlas = createAtlas(model)
   const { leaves, domains } = atlas
-  const mean = (key) => leaves.reduce((a, l) => a + atlas.number(atlas.measures.get(key), l), 0) / leaves.length
   const spend = (list) => list.reduce((a, l) => a + atlas.number(atlas.measures.get('spend'), l), 0)
   const most = [...domains].sort((a, b) => spend(b.leaves) - spend(a.leaves))[0]
-  const lead = atlas.measures.get('lead')
 
-  // One line of facts below each sign. The numbers come from the model.
+  // One line of facts below each sign. The numbers come from the model, or from what the view says.
+  const said = (words) => view.scene.findings.map((f) => f.text).find((t) => t.includes(words)) ?? ''
   const facts = {
     map: () => leaves.length + ' capabilities. All data is invented.',
     territory: () => most.name + ' gets ' + Math.round((100 * spend(most.leaves)) / spend(leaves)) + '% of the spend.',
-    iris: () => 'The mean is ' + +mean('maturity').toFixed(1) + '. The target is ' + +mean('target').toFixed(1) + '.',
+    iceberg: () => said('does not see').replace(/ is in work.*: /, ', in '),
     shockwave: ({ hours }) => {
       if (!hours) return 'Payment processing stops now.'
       const n = reached(hours)
       return n + (n === 1 ? ' capability feels it in ' : ' capabilities feel it in ') + hours + (hours === 1 ? ' hour.' : ' hours.')
     },
-    sealevel: ({ level }) =>
-      leaves.filter((l) => atlas.number(lead, l) > level).length + ' of ' + leaves.length + ' stay above the market.',
+    autumn: ({ wind }) => (wind ? said('fall in this wind').replace(' in this wind', '').replace(' only', '') : 'The wind takes the least useful work first.'),
   }
   const delays = new Map([['${failed}', 0]])
   for (let more = true; more; ) {
@@ -117,7 +116,7 @@ const page = (theme) => `<!doctype html>
   })
   const view = mount(host, {
     model: atlas, ...options(parts[0]), fonts: 'atlas', fit: 'box', legend: false, interactive: false,
-    motion: 0, minWidth: 900,
+    motion: 0, minWidth: 900, alive: false, path: false,
   })
   const own = parts.map((part) => {
     view.update({ ...options(part), motion: 0 })
@@ -159,7 +158,12 @@ const page = (theme) => `<!doctype html>
     words(i, 1, 1)
     signs[i].querySelector('p').textContent = facts[parts[i].view](params)
   }
-  parts.forEach((p, i) => (signs[i].querySelector('p').textContent = facts[p.view](p.params ?? {})))
+  // A view says its facts after it is drawn.
+  for (const [i, part] of parts.entries()) {
+    view.update({ ...options(part), motion: 0 })
+    signs[i].querySelector('p').textContent = facts[part.view](part.params ?? {})
+  }
+  view.update({ ...options(parts[0]), motion: 0 })
   await document.fonts.ready
   window.ready = true
 </script>`
