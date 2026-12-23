@@ -2,26 +2,33 @@
 // view in the place of the picture, and keeps the address, the sentences and the links up to date.
 import { createAtlas, fromTable, mount, parseTable, viewOf } from '../lib/capviz.js'
 import { figure, sentences } from './view-figure.js'
+import { sheet } from './view-sheet.js'
 
 const $ = (s) => document.querySelector(s)
 const setup = JSON.parse($('#setup').textContent)
 const view = setup.ground ? { ...viewOf(setup.view), ground: () => setup.ground } : viewOf(setup.view)
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const phone = matchMedia('(max-width: 640px)')
-const size = ([width, height]) => ({ width, height })
+/** The drawing for this window. A phone has its own shape, names and smallest text. */
+const shape = () => ({ minText: 0, names: 'full', ...(phone.matches ? setup.narrow : setup.large) })
 
 // The live view -----------------------------------------------------------------------------------
 
 const [channel, choices] = setup.choose ?? []
+const [moving, from] = setup.play ?? []
 const given = new URLSearchParams(location.search)
 const by = 'by-' + channel
 /** What the reader changed. The address holds the same words as an address of the app. */
 const state = new URLSearchParams()
 const wanted = choices?.includes(given.get(by)) ? given.get(by) : choices?.[0]
 
+const host = $('#live')
+const stage = document.createElement('div')
+let atlas
 let handle
 let drawn
 let lit = null
+let playing = false
 
 let late
 function address(values) {
@@ -33,14 +40,28 @@ function address(values) {
 }
 const here = () => location.pathname + (state.size ? '?' + state : '') + location.hash
 
+let news
+/** Say the result one time, when the reader or the slider has stopped. */
+function announce() {
+  clearTimeout(news)
+  news = setTimeout(() => {
+    const number = $('#number')
+    $('#news').textContent = (number ?? $('#found li'))?.textContent.trim().replace(/\s+/g, ' ') ?? ''
+  }, 700)
+}
+
 /** The sentences come from the library, and they change with the drawing. */
 function tell(scene) {
   drawn = scene
-  const number = figure(scene, handle?.atlas ?? atlas)
+  const number = figure(scene, atlas)
   if (number) {
     $('#number output').textContent = number.value
     $('#number span').textContent = number.text
   }
+  // The value beside a slider would speak at each step. The slider itself already says it.
+  for (const out of stage.querySelectorAll('output')) out.setAttribute('aria-live', 'off')
+  // Nobody can read sentences that change many times in a second. They come back at the end.
+  if (playing) return
   const list = $('#found')
   const found = sentences(scene)
   found.forEach((f, i) => {
@@ -61,6 +82,9 @@ function tell(scene) {
     button.setAttribute('aria-pressed', String(lit === i))
   })
   while (list.children.length > found.length) list.lastChild.remove()
+  // The list can grow, but a shorter sentence does not move the page below it.
+  if (handle)
+    list.style.minHeight = Math.max(list.offsetHeight, parseFloat(list.style.minHeight) || 0) + 'px'
 }
 
 /** Show the capabilities of one sentence. All others become pale. */
@@ -70,54 +94,75 @@ function light(i) {
   tell(drawn)
 }
 
-const model = await (await fetch(new URL('../models/retail-bank.json', import.meta.url))).json()
-const atlas = createAtlas(model)
-const host = $('#live')
-const stage = document.createElement('div')
-const own = Object.fromEntries([...given].filter(([k]) => !k.startsWith('by-')))
-// A drawing with a slider starts by itself one time, unless the address asks for one moment.
-const [moving, from] = setup.play ?? []
-const plays = moving && !calm.matches && given.get(moving) === null
+/** Put the live view in the place of the still picture. */
+async function live() {
+  const model = await (await fetch(new URL(`../models/${setup.sample}.json`, import.meta.url))).json()
+  atlas = createAtlas(model)
+  const own = Object.fromEntries([...given].filter(([k]) => !k.startsWith('by-')))
+  // A drawing with a slider starts by itself one time, unless the address asks for one moment.
+  const plays = moving && !calm.matches && given.get(moving) === null
 
-handle = mount(stage, {
-  atlas,
-  view,
-  params: { ...setup.params, ...own },
-  ...(channel ? { encode: { [channel]: wanted } } : {}),
-  ...size(phone.matches ? setup.narrow : setup.large),
-  fonts: 'atlas',
-  controls: true,
-  onDraw: (scene) => scene && tell(scene),
-  onParams: (values) => {
-    if (lit !== null) light(null)
-    address(values)
-  },
-})
-let playing = false
-for (const [k, v] of given) if (k === by || k in drawn.values) state.set(k, v)
-if (state.size) address({})
-
-if (channel) {
-  const label = document.createElement('label')
-  const select = document.createElement('select')
-  for (const id of choices) select.append(new Option(atlas.measures.get(id).label, id))
-  select.value = wanted
-  select.addEventListener('change', () => {
-    light(null)
-    handle.update({ encode: { [channel]: select.value }, motion: calm.matches ? 0 : 500 })
-    address({ [by]: select.value })
+  handle = mount(stage, {
+    atlas,
+    view,
+    params: { ...setup.params, ...own },
+    ...(channel ? { encode: { [channel]: wanted } } : {}),
+    ...shape(),
+    fonts: 'atlas',
+    controls: true,
+    onDraw: (scene) => scene && tell(scene),
+    onParams: (values) => {
+      if (lit !== null) light(null)
+      address(values)
+      announce()
+    },
   })
-  label.append(view.channels.find((c) => c.key === channel).label, select)
-  // The library fills its own row of controls, so this one stands beside it.
-  const row = document.createElement('div')
-  row.className = 'cv-controls'
-  row.append(label)
-  stage.append(row)
+  for (const [k, v] of given) if (k === by || k in drawn.values) state.set(k, v)
+  if (state.size) address({})
+
+  if (channel) {
+    const label = document.createElement('label')
+    const select = document.createElement('select')
+    for (const id of choices) select.append(new Option(atlas.measures.get(id).label, id))
+    select.value = wanted
+    select.addEventListener('change', () => {
+      light(null)
+      handle.update({ encode: { [channel]: select.value }, motion: calm.matches ? 0 : 500 })
+      address({ [by]: select.value })
+      announce()
+    })
+    label.append(view.channels.find((c) => c.key === channel).label, select)
+    // The library fills its own row of controls, so this one stands beside it.
+    const row = document.createElement('div')
+    row.className = 'cv-controls'
+    row.append(label)
+    stage.append(row)
+  }
+  /** On a phone, a tall picture hides what is below it, so the controls come first. */
+  const order = () => {
+    const rows = [...stage.querySelectorAll('.cv-controls')]
+    if (phone.matches) stage.prepend(...rows)
+    else stage.querySelector('.cv-stage').after(...rows)
+  }
+  order()
+  host.replaceChildren(stage)
+  addEventListener('resize', () => ($('#found').style.minHeight = ''))
+  phone.addEventListener('change', () => {
+    order()
+    handle.update({ ...shape(), motion: 0 })
+  })
+  if (!plays) return
+  // Wait until the reader can see the drawing.
+  const seen = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry.isIntersecting) return
+      seen.disconnect()
+      play()
+    },
+    { threshold: 0.2 },
+  )
+  seen.observe(stage)
 }
-host.replaceChildren(stage)
-phone.addEventListener('change', () =>
-  handle.update({ ...size(phone.matches ? setup.narrow : setup.large), motion: 0 }),
-)
 
 /** Move the slider from its first value to the value of the page. A touch or a key stops it. */
 function play() {
@@ -129,10 +174,14 @@ function play() {
   const done = (value) => {
     playing = false
     stop.abort()
-    if (value !== undefined) handle.update({ params: { [moving]: value } })
+    if (value === undefined) tell(drawn)
+    else handle.update({ params: { [moving]: value } })
+    announce()
   }
   for (const type of ['pointerdown', 'keydown', 'focusin'])
     host.addEventListener(type, () => done(), { signal: stop.signal, capture: true })
+  // Paper cannot move, so it gets the last moment.
+  addEventListener('beforeprint', () => done(end), { signal: stop.signal })
   let last
   const tick = (now) => {
     if (!playing) return
@@ -146,18 +195,7 @@ function play() {
   }
   requestAnimationFrame(tick)
 }
-if (plays) {
-  // Wait until the reader can see the drawing.
-  const seen = new IntersectionObserver(
-    ([entry]) => {
-      if (!entry.isIntersecting) return
-      seen.disconnect()
-      play()
-    },
-    { threshold: 0.4 },
-  )
-  seen.observe(stage)
-}
+if (setup.sample) await live()
 
 // Copy and send -----------------------------------------------------------------------------------
 
@@ -173,8 +211,8 @@ async function copy(text, button) {
 }
 
 const share = $('#share')
-share.hidden = false
-share.addEventListener('click', async () => {
+if (share) share.hidden = false
+share?.addEventListener('click', async () => {
   // A phone has its own window to send a link. Other computers copy it.
   if (navigator.share && phone.matches)
     try {
@@ -193,23 +231,25 @@ const cells = (row) => [...row.cells].map((c) => c.textContent.trim().replace(/\
 const text = () =>
   rows ? [...rows.rows].map((r) => cells(r).join('\t')).join('\n') : $('#json').textContent
 const read = () => (rows ? fromTable(parseTable(text()), { name: 'Bakery' }) : setup.model)
-$('#copyRows').addEventListener('click', (e) => copy(text(), e.target))
 
 function small() {
   const place = $('#own')
   const box = document.createElement('div')
-  const picture = mount(box, { model: read(), view, ...size(setup.small), fonts: 'atlas', motion: 0 })
+  // The same shape in fewer units gives larger text on a phone, and the page does not move.
+  const units = phone.matches ? 2 / 3 : 1
+  const { width, height } = setup.small
+  const picture = mount(box, {
+    model: read(),
+    view,
+    width: width * units,
+    height: height * units,
+    fonts: 'atlas',
+    motion: 0,
+  })
   place.replaceChildren(box)
   if (!rows) return
-  for (const cell of rows.tBodies[0].querySelectorAll('td')) {
-    cell.contentEditable = 'plaintext-only'
-    if (cell.contentEditable !== 'plaintext-only') cell.contentEditable = 'true'
-    cell.setAttribute('role', 'textbox')
-    cell.setAttribute('aria-label', `${cell.dataset.name}, ${cell.parentNode.cells[1].textContent}`)
-    cell.spellcheck = false
-  }
   let wait
-  rows.addEventListener('input', () => {
+  sheet(rows, () => {
     clearTimeout(wait)
     wait = setTimeout(() => {
       try {
@@ -219,22 +259,18 @@ function small() {
       }
     }, 160)
   })
-  // Enter goes down, as in a sheet.
-  rows.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter') return
-    e.preventDefault()
-    const cell = e.target.closest('td')
-    cell?.parentNode.nextElementSibling?.cells[cell.cellIndex]?.focus()
-  })
 }
-new IntersectionObserver(
-  ([entry], watch) => {
-    if (!entry.isIntersecting) return
-    watch.disconnect()
-    small()
-  },
-  { rootMargin: '400px' },
-).observe($('#own'))
+if (setup.small) {
+  $('#copyRows').addEventListener('click', (e) => copy(text(), e.target))
+  new IntersectionObserver(
+    ([entry], watch) => {
+      if (!entry.isIntersecting) return
+      watch.disconnect()
+      small()
+    },
+    { rootMargin: '400px' },
+  ).observe($('#own'))
+}
 
 // The code. Without the script, all ways are below each other. ------------------------------------
 
