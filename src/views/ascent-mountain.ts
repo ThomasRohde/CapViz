@@ -1,9 +1,9 @@
 import { circle, g, n, path } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
-import { clamp, draw, random, range } from '../scene/geometry.js'
+import { clamp, draw, random, range, rounded } from '../scene/geometry.js'
 import type { Point, Polygon } from '../scene/geometry.js'
 import { alive } from './alive.js'
-import type { Climb, Ledge } from './ascent-climb.js'
+import type { Climb, Field, Ledge } from './ascent-climb.js'
 import type { Context } from './view.js'
 
 export interface Snow {
@@ -329,6 +329,61 @@ export function shelf({ from, to, y, row }: Ledge, deep: number, t: Snow): Mark[
   ]
   const down = p.map(([px, py], i): Point => [px + 2, py + (i > 3 ? 6 : 1)])
   return [path(draw(down), { fill: t.under, 'fill-opacity': 0.5 }), path(draw(p), { fill: t.shelf })]
+}
+
+/** The snow of a large team, with a rope round all its tents. */
+export function snowField(f: Field, q: Climb, t: Snow, rope: string): Mark[] {
+  const next = random('field ' + f.low)
+  const last = f.ends.length - 1
+  const ys = f.ends.map((_, r) => q.rows[f.low + r][0]?.y ?? f.bottom)
+  /** One side, from the lowest row up. Between two rows, the snow is a little narrower. */
+  const side = (k: 0 | 1, out: number) =>
+    f.ends.flatMap((e, r): Point[] => {
+      const x = e[k] + (k ? 1 : -1) * out
+      const low: Point = [x + (next() - 0.5) * 7, ys[r] + q.deep[f.low + r] * 0.55]
+      const high: Point = [x + (next() - 0.5) * 7 - (k ? 1 : -1) * 5, ys[r] - 6]
+      return [low, high]
+    })
+  const edge = (out: number): Point[] => {
+    const [a, b] = [f.ends[0], f.ends[last]]
+    const flat = (from: number, to: number, y: number, by: number) =>
+      range(Math.max(2, Math.round(Math.abs(to - from) / 34))).map(
+        (i, _, all): Point => [
+          from + ((to - from) * (i + 0.5)) / all.length + (next() - 0.5) * 9,
+          y + by * (i % 2 ? 4 : -1) * next(),
+        ],
+      )
+    return [
+      ...side(0, out),
+      ...flat(b[0], b[1], f.top - out, -0.5),
+      ...side(1, out).reverse(),
+      ...flat(a[1], a[0], f.bottom + out * 0.6, 1),
+    ]
+  }
+  const snow = edge(9)
+  const down = snow.map(([x, y]): Point => [x + 2, y + (y > ys[0] ? 7 : 2)])
+  return [
+    path(draw(down), { fill: t.under, 'fill-opacity': 0.5 }),
+    path(draw(snow), { fill: t.shelf }),
+    path(rounded(ring(f, ys), 16), {
+      fill: 'none',
+      stroke: rope,
+      'stroke-width': 2.4,
+      'stroke-dasharray': '6 3',
+    }),
+  ]
+}
+
+/** The way of the rope, a little inside the snow. */
+function ring(f: Field, ys: readonly number[]): Point[] {
+  const last = f.ends.length - 1
+  const up = (k: 0 | 1) => {
+    const by = k ? -1 : 1
+    return f.ends.map((e, r): Point => [e[k] + by * 2, r === 0 ? f.bottom - 2 : r === last ? f.top : ys[r]])
+  }
+  const l = up(0),
+    r = up(1).reverse()
+  return [...l, ...r, l[0]]
 }
 
 /** Small fir trees at the foot of the mountain, to give it a size. */
