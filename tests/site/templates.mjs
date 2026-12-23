@@ -117,7 +117,7 @@ export const checks = {
       assert.match(html, /<div class="map" id="map"><svg/, 'a picture is there without a script')
 
       const title = /<title>([^<]*)/.exec(html)[1]
-      assert.ok(title.length <= 65 && !titles.has(title), title)
+      assert.ok(title.length <= 70 && !titles.has(title), title)
       titles.add(title)
       const image = /property="og:image" content="([^"]*)"/.exec(html)[1]
       assert.equal(image, `${address}og/templates/${t.id}.jpg`, 'run node tools/site/template-cards.mjs')

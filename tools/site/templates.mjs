@@ -62,7 +62,8 @@ export async function templates() {
   // Each industry shows a different view, so that the list also shows what CapViz can draw.
   const used = new Set(list.map((t) => t.cover))
   for (const t of list) {
-    t.cover ??= [...covers, ...t.views].find((v) => !used.has(v)) ?? t.views[0]
+    const own = covers.filter((v) => t.views.includes(v))
+    t.cover ??= [...own, ...covers, ...t.views].find((v) => !used.has(v)) ?? t.views[0]
     used.add(t.cover)
   }
   return list
@@ -109,6 +110,14 @@ export const scene = (t, view, options = {}) =>
     theme: { ground: t.ground },
     ...options,
   })
+
+/** A small picture of the cover. If the view cuts a name at this size, it draws on a larger sheet. */
+export function small(t, width, height) {
+  for (const size of [1, 1.2, 1.4, 1.6, 1.8]) {
+    const drawn = scene(t, t.cover, { width: Math.round(width * size), height: Math.round(height * size) })
+    if (size === 1.8 || !toSvg(drawn).includes('…')) return drawn
+  }
+}
 
 /** SVG for the page itself. One decimal is sufficient for a path, and it makes the page lighter. */
 export const still = (drawn) =>
@@ -356,7 +365,7 @@ function index(all) {
     // Two fields share a row, one wide and one narrow. The last one can have a row alone.
     const alone = i === all.length - 1 && i % 2 === 0
     const [width, height] = alone ? [1100, 500] : [0, 3].includes(i % 4) ? [760, 500] : [560, 540]
-    const drawn = scene(t, t.cover, { width, height })
+    const drawn = small(t, width, height)
     return `<a class="industry" href="${t.id}/" style="--band: ${drawn.ground}; --band-ink: ${inkOn(drawn.ground)}">
           <h2>${escape(t.industry)}</h2>
           <p>${escape(sizes(t))}</p>

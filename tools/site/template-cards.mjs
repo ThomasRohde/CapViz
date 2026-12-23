@@ -3,7 +3,7 @@
 // more, such as `insurer`, makes only those pictures.
 import { mkdirSync, readFileSync, statSync } from 'node:fs'
 import { browser } from '../browser.mjs'
-import { fonts, inkOn, scene, still, templates } from './templates.mjs'
+import { fonts, inkOn, small, still, templates } from './templates.mjs'
 import { escape } from './shell.mjs'
 
 const wanted = process.argv.slice(2)
@@ -31,7 +31,7 @@ const html = (kind, body, colors = '') =>
   `<!doctype html><meta charset="utf-8"><style>${fonts()}${style}</style><body class="${kind}" style="${colors}">${body}`
 
 function one(t) {
-  const drawn = scene(t, t.cover, { width: 750, height: 600 })
+  const drawn = small(t, 750, 600)
   const text = `<div class="text"><h1>${escape(t.industry)} capability map</h1><p>${t.atlas.leaves.length} capabilities${t.model.measures ? ' with invented values' : ''}. A free template for Excel.</p>${brand}</div>`
   return html(
     'one',
@@ -43,7 +43,7 @@ function all(list) {
   const columns = list.length > 4 ? 3 : 2
   const rows = Math.ceil(list.length / columns)
   const fields = list.map((t) => {
-    const drawn = scene(t, t.cover, { width: 520, height: Math.round((520 * 630 * columns) / rows / 760) })
+    const drawn = small(t, 520, Math.round((520 * 630 * columns) / rows / 760))
     return `<div style="background: ${drawn.ground}">${still(drawn)}</div>`
   })
   const text = `<div class="text"><h1>Start from your industry.</h1><p>Free capability map templates for Excel. All values are invented.</p>${brand}</div>`
@@ -61,10 +61,13 @@ try {
     await page.setContent(make())
     await page.evaluate(async () => {
       await document.fonts.ready
-      // A long word, such as Manufacturing, makes the title smaller.
+      // A long word, such as Manufacturing, or many words make the title smaller.
       const title = document.querySelector('h1')
-      for (let size = 84; title.scrollWidth > title.clientWidth && size > 40; size -= 2)
-        title.style.fontSize = size + 'px'
+      const room = () =>
+        document.querySelector('.brand').getBoundingClientRect().top -
+        title.nextElementSibling.getBoundingClientRect().bottom
+      const full = () => title.scrollWidth > title.clientWidth || room() < 32
+      for (let size = 84; full() && size > 40; size -= 2) title.style.fontSize = size + 'px'
     })
     const path = new URL(name + '.jpg', out).pathname
     // The largest quality that keeps the file near 80 KB.
