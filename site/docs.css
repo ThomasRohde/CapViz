@@ -1,0 +1,526 @@
+/* The guides below /docs/. base.css and pages.css come first. */
+
+/* The first section: the title on a field of colour, and a drawing that goes past its edge. */
+.docs-head {
+  --edge: clamp(24px, 3.4vw, 56px);
+  position: relative;
+  overflow: hidden;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 72px);
+  align-items: center;
+  min-height: clamp(300px, 27vw, 440px);
+  padding-block: var(--edge);
+}
+.docs-head > div:first-child {
+  display: grid;
+  gap: 20px;
+}
+.docs-head h1 {
+  font-size: clamp(44px, 6vw, 100px);
+}
+.docs-head p {
+  max-width: 34em;
+  font-size: clamp(18px, 1.45vw, 21px);
+}
+.art {
+  position: relative;
+  align-self: stretch;
+  margin-block: calc(-1 * var(--edge));
+}
+.art svg {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: max(118%, 660px);
+  height: auto;
+  translate: 0 -50%;
+}
+.docs-head.small {
+  min-height: 0;
+}
+.docs-head.small h1 {
+  font-size: clamp(38px, 4.4vw, 68px);
+}
+.docs-head.small .art {
+  opacity: 0.85;
+}
+.ways {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  justify-items: start;
+}
+.ways a {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 50px;
+  font: 700 clamp(23px, 2vw, 30px) / 1.15 var(--sign);
+  text-decoration-thickness: 2px;
+}
+.ways a::after {
+  content: '';
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border: solid currentColor;
+  border-width: 0 3px 3px 0;
+  rotate: 45deg;
+  translate: 0 -3px;
+}
+.ways a:hover {
+  text-decoration-thickness: 4px;
+}
+
+/* The list of guides, and the text */
+.docs {
+  padding: clamp(28px, 3vw, 48px) var(--gutter) clamp(56px, 7vw, 104px);
+  background: #fff;
+  color: var(--ink);
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: 0 clamp(36px, 4.6vw, 80px);
+}
+.side {
+  position: sticky;
+  z-index: 5;
+  top: 64px;
+  align-self: start;
+  height: calc(100vh - 64px);
+  padding-top: 20px;
+  margin-top: -20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.guides {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 0 8px 32px 4px;
+  margin-left: -4px;
+}
+.guides ul,
+.guides ol {
+  list-style: none;
+  padding: 0;
+}
+.guides > p {
+  margin: 22px 0 6px;
+  font: 700 19px/1.2 var(--sign);
+}
+.guides a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: 17px;
+  line-height: 1.25;
+  text-decoration: none;
+}
+.guides a:hover {
+  text-decoration: underline;
+}
+.guides [aria-current] {
+  font-weight: 700;
+}
+.guides ol {
+  margin: 0 0 12px;
+  padding-left: 14px;
+}
+.guides ol a {
+  min-height: 32px;
+  padding-block: 5px;
+  font-size: 15px;
+  color: var(--quiet);
+}
+.guides ol [data-now] {
+  color: var(--jade);
+  font-weight: 700;
+}
+.seek {
+  position: relative;
+}
+.seek label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.seek input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+.hits {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 8px);
+  width: min(600px, calc(100vw - 2 * var(--gutter)));
+  max-height: min(66vh, 640px);
+  overflow-y: auto;
+  padding: 14px 10px 10px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 18px 60px rgb(16 43 53 / 0.28);
+}
+.hits > p {
+  padding: 0 12px 8px;
+  font-size: 15px;
+  color: var(--quiet);
+}
+.hits ul {
+  list-style: none;
+}
+.hits a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 16px;
+  align-items: baseline;
+  padding: 10px 12px;
+  border-radius: 6px;
+  text-decoration: none;
+}
+.hits a:is(:hover, :focus) {
+  background: #e8f3f0;
+}
+.hits strong {
+  font: 700 20px/1.2 var(--sign);
+}
+.hits span {
+  font-size: 14px;
+  color: var(--quiet);
+}
+.hits a p {
+  grid-column: 1 / -1;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.hits mark {
+  background: var(--sun);
+  color: inherit;
+}
+.quick {
+  display: none;
+}
+
+/* Text has a short line. A picture or a table can use the full width. */
+.docs .prose {
+  max-width: none;
+}
+.docs .prose > :is(p, ul, ol, h2, h3, h4) {
+  max-width: 41em;
+}
+.docs .prose > :is(.code, .scroll) {
+  max-width: 940px;
+}
+.docs .prose h2 {
+  font-size: clamp(32px, 2.9vw, 44px);
+}
+.docs .prose > * + h2 {
+  margin-top: 1.7em;
+}
+.docs .prose :is(h2, h3, h4) a {
+  text-decoration: none;
+}
+.docs .prose :is(h2, h3, h4) a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 0.06em;
+}
+.docs .prose > :is(.code, .bench, .scroll, figure) {
+  margin-block: 1.6em;
+}
+.docs .prose figure img {
+  display: block;
+  max-width: min(100%, 940px);
+}
+.docs .number {
+  text-align: right;
+}
+.docs td:first-child {
+  min-width: 7.5em;
+}
+
+/* Code, with a line of tools above it */
+.code {
+  position: relative;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--ink);
+  color: #cfdde2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.code > span {
+  align-self: center;
+  padding-left: 20px;
+  font-size: 15px;
+}
+.code .tools {
+  display: flex;
+}
+.code .tools button {
+  min-height: 46px;
+  padding: 0 20px;
+  border: 0;
+  background: none;
+  font-size: 15px;
+  font-weight: 650;
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.code .tools button:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+.code .tools button:focus-visible {
+  outline-offset: -4px;
+  box-shadow: none;
+}
+.code pre {
+  grid-column: 1 / -1;
+  border-radius: 0;
+  padding: 16px 20px 20px;
+  background: none;
+  scrollbar-width: thin;
+  scrollbar-color: #55747f transparent;
+}
+.code > pre:first-child {
+  grid-row: 1 / -1;
+}
+
+/* A live example: the code, and the picture that it makes */
+.bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.bench .code {
+  border-radius: 0;
+  max-height: 620px;
+}
+.bench .code pre {
+  position: relative;
+  display: grid;
+  align-items: start;
+  align-content: start;
+}
+.bench .code :is(code, textarea) {
+  grid-area: 1 / 1;
+  font: inherit;
+  white-space: pre;
+  tab-size: 2;
+}
+.bench textarea {
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  overflow: hidden;
+  background: none;
+  color: transparent;
+  caret-color: #fff;
+}
+.bench textarea::selection {
+  background: rgb(125 178 198 / 0.45);
+}
+.bench textarea:focus-visible {
+  box-shadow: none;
+}
+.bench pre:focus-within {
+  outline: 3px solid var(--sun);
+  outline-offset: -3px;
+}
+.result {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  background: var(--sheet, #edf1f3);
+}
+.sheet {
+  align-self: start;
+}
+.sheet {
+  position: relative;
+}
+.sheet > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.sheet iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+}
+.sheet .next {
+  position: absolute;
+  inset: 0 0 auto;
+  visibility: hidden;
+}
+.said {
+  padding: 14px 20px;
+  border-radius: 0;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.fault:not(:empty) {
+  padding: 14px 20px;
+  background: #ffe3d6;
+  color: #7a2a08;
+  font-size: 16px;
+}
+.bench.wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+.bench.wide .result {
+  order: -1;
+}
+
+/* The end of a guide */
+.edit {
+  margin-top: 56px;
+}
+.edit a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.steps {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.steps a {
+  padding: 22px 26px 26px;
+  background: #e8f1ff;
+  font: 700 clamp(25px, 2.4vw, 36px) / 1.05 var(--sign);
+  text-decoration: none;
+}
+.steps a + a {
+  text-align: right;
+  background: #bfe3ea;
+}
+.steps span + a {
+  grid-column: 2;
+  text-align: right;
+  background: #bfe3ea;
+}
+.steps a:hover {
+  text-decoration: underline;
+}
+.steps a span {
+  display: block;
+  margin-bottom: 8px;
+  font:
+    500 16px/1.2 'DM Sans',
+    sans-serif;
+}
+
+@media (max-width: 1180px) {
+  .bench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bench .result {
+    order: -1;
+  }
+}
+/* One column: the search, the headings, the text, and then the list of all guides. */
+@media (max-width: 900px) {
+  .docs-head {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+  .docs-head .art {
+    height: 240px;
+    margin-block: 0 calc(-1 * var(--edge));
+  }
+  .docs-head .art svg {
+    top: 0;
+    width: max(100%, 620px);
+    translate: 0 0;
+  }
+  .docs-head.small .art {
+    display: none;
+  }
+  .docs {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .side {
+    display: contents;
+  }
+  .seek {
+    z-index: 5;
+  }
+  .guides {
+    order: 2;
+    overflow: visible;
+    scroll-margin-top: 80px;
+    padding: 0;
+    margin: 24px 0 0;
+  }
+  .guides ol {
+    display: none;
+  }
+  .guides a {
+    min-height: 46px;
+  }
+  .quick {
+    margin-bottom: 28px;
+    display: grid;
+  }
+  .quick a,
+  .quick summary {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    font-weight: 600;
+  }
+  .quick a {
+    order: 2;
+  }
+  .quick details a {
+    font-weight: 400;
+  }
+  .quick ol {
+    list-style: none;
+    padding-left: 18px;
+  }
+  .quick summary {
+    cursor: pointer;
+    list-style: none;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .quick summary::-webkit-details-marker {
+    display: none;
+  }
+  .bench,
+  .docs .prose > .code {
+    margin-inline: calc(-1 * var(--gutter));
+    border-radius: 0;
+  }
+}
+/* A phone makes the page larger when the text in a box is small. */
+@media (pointer: coarse) {
+  .bench .code pre {
+    font-size: 16px;
+  }
+}
