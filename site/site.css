@@ -407,18 +407,20 @@
 }
 .clip .round {
   margin-top: 14px;
+}
+:is(.clip, .hours) .round {
   background: var(--ink);
   color: #fff;
 }
-.clip .round svg {
+:is(.clip, .hours) .round svg {
   fill: currentColor;
   stroke: none;
 }
-.clip .round .go,
-.clip .round[data-paused] .pause {
+:is(.clip, .hours) .round .go,
+:is(.clip, .hours) .round[data-paused] .pause {
   display: none;
 }
-.clip .round[data-paused] .go {
+:is(.clip, .hours) .round[data-paused] .go {
   display: block;
 }
 .beats {
@@ -550,8 +552,14 @@
   flex: none;
   color: #9fd4e4;
 }
+.where .figure {
+  max-width: none;
+}
 .where .figure span {
   max-width: 9em;
+}
+.stop .figure span {
+  max-width: 4.5em;
 }
 .where ol {
   margin: 0;
@@ -717,6 +725,63 @@
 
 .score {
   background: var(--sun);
+}
+
+/* A failure, hour by hour. */
+.stop {
+  padding: clamp(72px, 9vw, 150px) var(--gutter) clamp(48px, 6vw, 96px);
+  background: #fbeee6;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chips button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  font-size: 16px;
+  font-weight: 550;
+}
+.chips button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+.stop .figure {
+  color: #a8482a;
+}
+.stop .figure output {
+  min-width: 2.5em;
+}
+.hours {
+  flex: 0 1 640px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 16px;
+}
+.hours p {
+  grid-column: 1 / -1;
+  min-height: 3em;
+  display: flex;
+  align-items: flex-end;
+  font-size: 21px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.hours input {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: #a8482a;
+  cursor: pointer;
+}
+#stopSheet {
+  height: min(74vh, 58vw);
 }
 
 /* Three of the games. The first one is the largest. */
@@ -1123,6 +1188,20 @@ dialog[open] {
   }
   .where li:first-child {
     margin-left: 0;
+  }
+  #stopSheet {
+    height: 200vw;
+    margin-inline: calc(8px - var(--gutter));
+  }
+  .hours {
+    flex: none;
+  }
+  .hours p {
+    min-height: 2.6em;
+    font-size: 18px;
+  }
+  .stop .figure output {
+    min-width: 2.4em;
   }
   /* The page must still move under a finger, so the map does not fill the screen. */
   .deep {

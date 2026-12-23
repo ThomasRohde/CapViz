@@ -7,6 +7,7 @@ import { listen } from './listen.js'
 import { clip } from './clip.js'
 import { files } from './files.js'
 import { large } from './large.js'
+import { stop } from './stop.js'
 import './menu.js'
 import './voice.js'
 
@@ -155,6 +156,7 @@ listen({ kit, palette: kit.palette })
 clip()
 files({ save: kit.keep })
 large(kit.load)
+stop({ atlas: kit.atlas, live: kit.moving })
 
 const prints = $('#prints')
 for (const id of ['territory', 'transit', 'sealevel', 'periodic']) {

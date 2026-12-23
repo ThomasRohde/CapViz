@@ -312,6 +312,18 @@ export const kit = {
   },
 }
 
+// A view that a section of the page moves by itself, on the ground of the section.
+kit.moving = (host, view, options) =>
+  mount(host, {
+    atlas,
+    view,
+    theme: { ground: getComputedStyle(host.parentElement).backgroundColor },
+    fonts: 'atlas',
+    fit: 'box',
+    legend: false,
+    ...options,
+  })
+
 // The large view in the viewer. The library adds its own controls, tooltips and selection.
 kit.live = (host, view, old) => {
   const options = {

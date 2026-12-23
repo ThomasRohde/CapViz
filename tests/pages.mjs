@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { readFileSync, statSync } from 'node:fs'
 import { browser } from '../tools/browser.mjs'
-import { createAtlas, fromTable, overview, parseTable, views } from '../dist/capviz.js'
+import { createAtlas, fromTable, overview, parseTable, simulate, views } from '../dist/capviz.js'
 import { checks as docs } from './site/docs.mjs'
 import { checks as play } from './site/play.mjs'
 import { checks as templates } from './site/templates.mjs'
@@ -451,6 +451,44 @@ async function files(base) {
   console.log('Excel, ArchiMate and CSV files open, and go to PowerPoint and to the app')
 }
 
+// The hours after a failure: the text has the same numbers as the simulation of the library.
+async function stop(base) {
+  const atlas = createAtlas(JSON.parse(readFileSync('models/retail-bank.json', 'utf8')))
+  const page = await tab(base, { viewport: { width: 1280, height: 860 } })
+  await ready(page, base)
+  await look(page, '#stopTitle')
+  await page.waitForSelector('#stopSheet svg')
+  await look(page, '#stopTells', -0.2)
+  const clock = () => page.locator('#stopClock').textContent()
+  await page.waitForFunction(() => document.querySelector('#stopClock').textContent !== '09:00')
+  await page.click('#stopPlay')
+  const at = await clock()
+  await page.waitForTimeout(700)
+  assert.equal(await clock(), at, 'the clock stops')
+  const move = (hour) =>
+    page.locator('#stopHour').evaluate((r, h) => {
+      r.value = h
+      r.dispatchEvent(new Event('input'))
+    }, hour)
+  const tells = () => page.locator('#stopTells').textContent()
+  const buttons = await page.locator('#stopWhat button').all()
+  assert.ok(buttons.length > 2)
+  for (const button of buttons) {
+    await button.click()
+    const id = 'systems/' + (await button.getAttribute('value'))
+    const run = simulate(atlas, { fail: { id, hours: 8 }, coldStart: 4 })
+    const end = Math.max(...run.outages.map((o) => o.stops.at(-1).to))
+    assert.equal(await page.locator('#stopHour').getAttribute('max'), String(end))
+    await move(12)
+    assert.equal(await clock(), '21:00')
+    assert.match(await tells(), new RegExp(`but ${run.at(12).down.length} capabilities`))
+    await move(end)
+    assert.match(await tells(), new RegExp(`^All work again, ${end - 8} hours after`))
+  }
+  await page.close()
+  console.log('Each system stops, and the clock and the count follow the simulation')
+}
+
 async function music(base) {
   const page = await tab(base, { viewport: { width: 1280, height: 860 } })
   await ready(page, base)
@@ -590,6 +628,7 @@ try {
     clip: () => clip(base),
     files: () => files(base),
     large: () => large(base),
+    stop: () => stop(base),
     music: () => music(base),
     frame: () => frame(base),
     others: () => others(base),

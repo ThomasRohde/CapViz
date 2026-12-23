@@ -372,6 +372,34 @@
         </div>
       </section>
 
+      <section class="stop" id="stop" aria-labelledby="stopTitle">
+        <div class="text">
+          <h2 id="stopTitle">Stop a system at nine in the morning.</h2>
+          <p>
+            See at which hour each capability feels it, which ones a buffer saves, and why the repair is not
+            the end. The repair takes eight hours here. The bank and its links are invented.
+          </p>
+          <div class="chips" id="stopWhat" role="group" aria-label="What stops"></div>
+        </div>
+        <div class="where" id="stopRow" hidden>
+          <p class="figure">
+            <output id="stopClock">09:00</output>
+            <span id="stopDay"></span>
+          </p>
+          <div class="hours">
+            <p id="stopTells"></p>
+            <button type="button" id="stopPlay" class="round" data-paused>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path class="pause" d="M7 5h4v14H7zm6 0h4v14h-4z" />
+                <path class="go" d="M7 4v16l13-8z" />
+              </svg>
+            </button>
+            <input type="range" id="stopHour" min="0" max="36" step="0.5" value="0" aria-label="Time" />
+          </div>
+        </div>
+        <div class="sheet" id="stopSheet"></div>
+      </section>
+
       <section class="games" id="games" aria-labelledby="gamesTitle">
         <div class="text">
           <h2 id="gamesTitle">02:00. Sign-in stops. What do you restore first?</h2>
