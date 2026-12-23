@@ -1,3 +1,32 @@
+/* Until the fonts arrive, the text stands in Arial with the width and the height of the real font.
+   So the lines do not move when the fonts change. */
+@font-face {
+  font-family: 'Text Before';
+  font-weight: 100 450;
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  size-adjust: 103.4%;
+  ascent-override: 95.9%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Text Before';
+  font-weight: 451 1000;
+  src: local('Arial Bold'), local('Liberation Sans Bold'), local('Roboto Bold');
+  size-adjust: 100%;
+  ascent-override: 99.2%;
+  descent-override: 31%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Sign Before';
+  font-weight: 100 1000;
+  src: local('Arial Bold'), local('Liberation Sans Bold'), local('Roboto Bold');
+  size-adjust: 84.1%;
+  ascent-override: 118.8%;
+  descent-override: 23.8%;
+  line-gap-override: 0%;
+}
 :root {
   --ink: #102b35;
   --night: #0e2430;
@@ -6,15 +35,12 @@
   --deep: #05503f;
   --sun: #ffcf4a;
   --line: #ccd8dc;
-  --sign: 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif;
+  --sign: 'Barlow Semi Condensed', 'Sign Before', 'Arial Narrow', Arial, sans-serif;
+  --text: 'DM Sans', 'Text Before', 'Segoe UI', Arial, sans-serif;
   --gutter: max(clamp(20px, 5vw, 88px), env(safe-area-inset-left, 0px));
   color: var(--ink);
   background: #fff;
-  font:
-    18px/1.5 'DM Sans',
-    'Segoe UI',
-    Arial,
-    sans-serif;
+  font: 18px/1.5 var(--text);
   scroll-padding-top: 64px;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -70,6 +96,20 @@ textarea {
 button {
   cursor: pointer;
 }
+/* With only a colour, Safari puts white text on its own white control. So the arrow is ours too.
+   The library styles the controls of a view later, so this rule must be stronger. */
+:root:root body select {
+  appearance: none;
+  padding-right: 34px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(-45deg, transparent 50%, currentColor 50%);
+  background-position:
+    right 18px center,
+    right 13px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
 [hidden] {
   display: none !important;
 }
@@ -107,6 +147,7 @@ button {
   background: var(--bar, transparent);
 }
 .bar a {
+  white-space: nowrap;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
@@ -267,7 +308,56 @@ footer nav a {
   .bar .go {
     padding: 0 12px;
   }
+  /* The list is wider than the room at the left of the button. So it starts at the end of the bar. */
+  .menu {
+    position: static;
+  }
+  .menu div {
+    right: 12px;
+    top: 60px;
+  }
   .brand {
     font-size: 22px;
+  }
+}
+@media (max-width: 360px) {
+  .bar {
+    gap: 6px;
+    padding-inline: 12px;
+    font-size: 15px;
+  }
+  .bar .go {
+    flex: none;
+    padding: 0 10px;
+  }
+  .brand {
+    gap: 6px;
+    font-size: 20px;
+  }
+  .brand img {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+/* On paper, a fixed bar comes back on each sheet and covers the text. A browser also leaves out the
+   dark grounds, so light text gets the dark ink. */
+@media print {
+  .bar,
+  .skip,
+  .voiceBar {
+    display: none !important;
+  }
+  body {
+    padding-top: 0;
+  }
+  pre,
+  pre *,
+  .button,
+  footer {
+    color: var(--ink) !important;
+  }
+  .button {
+    box-shadow: inset 0 0 0 1px;
   }
 }

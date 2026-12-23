@@ -64,8 +64,11 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, head)
     res.end(file)
   } catch {
-    res.writeHead(404)
-    res.end('Not found')
+    // GitHub Pages shows 404.html for each address that does not exist.
+    const file = pages && fileURLToPath(new URL('../.tmp/pages/CapViz/404.html', import.meta.url))
+    const page = file && (await readFile(file).catch(() => null))
+    res.writeHead(404, page ? { 'Content-Type': types['.html'], 'Cache-Control': 'no-store' } : {})
+    res.end(page || 'Not found')
   }
 })
 // When the port is in use, try the next ones, then let the system pick one.

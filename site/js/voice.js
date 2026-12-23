@@ -61,6 +61,13 @@ function captions(host) {
   if (bar.parentNode !== host) host.append(bar)
   return bar
 }
+/** Hide the words. If the focus is on the Stop button, it goes back to the button that started the voice. */
+function hide() {
+  if (!bar || bar.hidden) return
+  const inside = bar.contains(document.activeElement)
+  bar.hidden = true
+  if (inside) active?.button.focus({ preventScroll: true })
+}
 function write(line) {
   const p = bar.firstElementChild
   p.replaceChildren()
@@ -84,7 +91,7 @@ export function stop() {
   const { done } = now
   now = null
   audio.pause()
-  if (bar) bar.hidden = true
+  hide()
   done(false)
 }
 
@@ -123,11 +130,13 @@ export async function speak(
     audio.onended = () => {
       if (now !== mine) return
       now = null
-      if (bar && !keep) bar.hidden = true
+      if (!keep) hide()
       resolve(true)
     }
-    audio.onerror = stop
-    audio.play().then(frame, stop)
+    // A new recording ends the loading of the one before it. That is not an error of the new one.
+    const fail = () => now === mine && stop()
+    audio.onerror = fail
+    audio.play().then(frame, fail)
   })
 }
 
@@ -202,7 +211,7 @@ async function tell() {
   }
   off.abort()
   document.documentElement.toggleAttribute('data-telling', false)
-  if (bar) bar.hidden = true
+  hide()
 }
 
 // The buttons --------------------------------------------------------------------------------------

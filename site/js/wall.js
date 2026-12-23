@@ -28,6 +28,10 @@ export function wall({ views, picture, open, support, fields }) {
   more.className = 'tile more'
   more.href = 'atlas/'
   more.innerHTML = '<b>See all of them move in the app.</b>'
+  // The last tile fills the last row, for each number of columns. A large tile takes four places.
+  const places = views.length + 3 * views.filter((v) => large.has(v.id)).length
+  for (const columns of [2, 3, 4])
+    more.style.setProperty('--rest-' + columns, (-places % columns) + columns)
   root.append(more)
 
   // Draw a view a short time before its tile comes into sight.

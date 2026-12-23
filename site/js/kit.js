@@ -49,13 +49,17 @@ const grounds = {
   zipper: '#e6eef8',
 }
 const plain = { map: { encode: { color: 'home' } } }
+// On this page a score is good for 12 months. The story, the wall, the viewer and each link to the
+// app use the same time, so the number of good scores is the same in all of them.
+const good = 12
+const settings = { fog: { good } }
 
 let serial = 0
 function sketch(view, { width = 1200, height = 800, params = {}, model = atlas, ...rest } = {}) {
   return draw(model, view, {
     width,
     height,
-    params,
+    params: { ...settings[view], ...params },
     fonts: 'atlas',
     frame: 'figure',
     legend: false,
@@ -119,7 +123,6 @@ while (queue.length) {
   }
 }
 const felt = leaves.map((l, i) => ({ i, h: hours.get(l.id) })).filter((x) => x.h > 0 && x.h <= 168)
-const good = 12
 const ages = leaves.map((l, i) => ({ i, m: good - value('assessed', l) }))
 const leads = leaves.map((l, i) => ({ i, level: value('lead', l) }))
 
@@ -144,14 +147,20 @@ const steps = journey.steps.filter((s) => s.end !== undefined)
 const { stages, mood } = journey.data
 const end = Math.max(...stages.map((s) => s.end))
 const scoreSize = { width: 1500, height: 860 }
-const sheet = sketch('score', scoreSize)
-const single = steps
-  .filter((s) => steps.filter((t) => t.node === s.node).length === 1)
-  .sort((a, b) => a.start - b.start)
-const [first, last] = [single[0], single.at(-1)]
-const left = (s) => sheet.places.get(s.node.id).x
-const pace = (left(last) - left(first)) / (last.start - first.start)
-const scoreX = (week) => left(first) + (week - first.start) * pace
+let scale
+/** The first week of the sheet in pixels, and the width of one week. */
+function weeks() {
+  if (scale) return scale
+  const { places } = sketch('score', scoreSize)
+  const single = steps
+    .filter((s) => steps.filter((t) => t.node === s.node).length === 1)
+    .sort((a, b) => a.start - b.start)
+  const [first, last] = [single[0], single.at(-1)]
+  const left = (s) => places.get(s.node.id).x
+  const pace = (left(last) - left(first)) / (last.start - first.start)
+  return (scale = { zero: left(first) - first.start * pace, pace })
+}
+const scoreX = (week) => weeks().zero + week * weeks().pace
 
 export const kit = {
   atlas,
@@ -169,6 +178,7 @@ export const kit = {
     techSpend: total(domains.find((d) => d.id === 'technology-data').leaves),
     now: mean('maturity'),
     target: mean('target'),
+    good,
   },
   make,
   picture,
@@ -202,7 +212,7 @@ export const kit = {
       const box = r.getBBox()
       const m = scene.svg.getScreenCTM().inverse().multiply(r.getScreenCTM())
       const x = box.x + m.e
-      const week = (x - 6 - scoreX(0)) / pace
+      const week = (x - 6 - scoreX(0)) / weeks().pace
       const step = steps
         .filter((s) => s.node.id === id)
         .sort((a, b) => Math.abs(a.start - week) - Math.abs(b.start - week))[0]
@@ -218,7 +228,7 @@ export const kit = {
     })
     return scene.notes
   },
-  link: (view, more = {}) => 'atlas/?' + new URLSearchParams({ view, ...more }),
+  link: (view, more = {}) => 'atlas/?' + new URLSearchParams({ view, ...settings[view], ...more }),
 
   // Which views stay open without some of the data?
   fields: [
@@ -292,7 +302,13 @@ export const kit = {
 
 // The large view in the viewer. The library adds its own controls, tooltips and selection.
 kit.live = (host, view, old) => {
-  const options = { view, theme: themeOf(view), encode: plain[view]?.encode ?? {}, selected: null }
+  const options = {
+    view,
+    theme: themeOf(view),
+    encode: plain[view]?.encode ?? {},
+    params: settings[view] ?? {},
+    selected: null,
+  }
   const live = old
     ? old.update(options)
     : mount(host, {
