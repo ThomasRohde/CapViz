@@ -164,7 +164,7 @@ A sheet has one row for each capability. [Atlas](https://thomasrohde.github.io/C
 | Operations | Crew Rostering | 2.5 | 8.8 | Operations | Roster tool | Aircraft Assignment (6 h) |
 | Operations | Fuel Management | 3 | 41 | Operations; Finance | Fuel desk | |
 
-- The columns Domain, Group and Capability, or Level 1, Level 2 and so on, make the tree. You can leave a cell empty when it repeats the cell above it.
+- The columns Domain, Group and Capability, or Level 1, Level 2 and so on, make the tree. Similar names also work, such as Business area, Function, Business capability and L2 capability. You can leave a cell empty when it repeats the cell above it.
 - A table with the columns ID, Name and Parent also works. Parent holds the ID or the name of the capability above.
 - Owner, Systems, Products, Journeys and Projects become sets. Put a semicolon between two names. For a journey, a number gives the position: `Book a flight (2)`.
 - Needs becomes links. `Aircraft Assignment (6 h)` has a delay of 6 hours. You can also write `2 d` for days.
@@ -188,12 +188,16 @@ const model = fromTable(parseTable(sheet), { name: 'Airline' })
 mount('#map', { model, view: 'compass', fonts: 'atlas' })
 ```
 
+Both functions take a `note` function in their options. It gets one sentence for each value that CapViz left out and for each choice that it made: `parseTable(sheet, { note: console.warn })`.
+
 The [example sheet](../models/airline.tsv) has more rows and all these columns.
 
 **Excel files.** CapViz reads text, not `.xlsx` files. Copy the cells and paste them, or save the sheet as **CSV UTF-8**. Then letters such as æ, é and ü stay correct. Look at these points before you copy:
 
-- Write numbers without a separator for thousands: `1200`, not `1,200`. In rows that you paste, CapViz reads a comma as the decimal sign, so `1,200` becomes 1.2.
-- Write numbers without a currency sign. Put the unit in `measures`.
+- CapViz finds the decimal sign from the full sheet. `1,200` is 1200, unless other cells use a comma for decimals, such as `3,5`. Atlas tells you how it read such a number.
+- A currency sign and a percent sign go away. Put the unit in `measures`.
+- When most cells of a column are numbers, a cell such as `n/a` becomes empty. Atlas tells you which ones.
+- When a capability is in two rows, the last number stays, and names in Owner, Systems or Needs come together.
 - Give date cells the format `yyyy-mm-dd`.
 
 ## Your own column names

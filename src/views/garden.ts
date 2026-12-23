@@ -201,19 +201,26 @@ export const garden = defineView({
     c.legends.push({
       type: 'art',
       label: aspects.map((a, i) => i + 1 + ' ' + a.label).join('   '),
-      width: 30,
-      height: 26,
+      width: 46,
+      height: 42,
       marks: [
         g(
-          { transform: 'translate(15 13)' },
+          { transform: 'translate(23 22)' },
           aspects.map((_, i) =>
-            path(petal(14, 34 / k), {
+            path(petal(21, 46 / k), {
               transform: 'rotate(' + n(i * angle) + ')',
               fill: c.quiet,
               stroke: c.ground,
             }),
           ),
-          c.label(0, -5, '1', 8.5, { 'text-anchor': 'middle', 'font-weight': 700, fill: c.ground }),
+          aspects.map((_, i) => {
+            const a = (i * angle * Math.PI) / 180
+            return c.label(Math.sin(a) * 13.5, 3.2 - Math.cos(a) * 13.5, String(i + 1), 9, {
+              'text-anchor': 'middle',
+              'font-weight': 700,
+              fill: c.ground,
+            })
+          }),
         ),
       ],
     })

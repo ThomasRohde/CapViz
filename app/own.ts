@@ -8,18 +8,38 @@ import {
   parseTable,
   viewOf,
 } from 'capviz'
-import type { Atlas, ModelInput, Opened, Sheet } from 'capviz'
+import type { Atlas, ModelInput, Opened, Sheet, TableNotes } from 'capviz'
 import { el, get, light, plural } from './dom.js'
 
+/** What each column of a sheet became, and what the reader changed. */
+interface Reading {
+  columns: string[]
+  levels: string[]
+  about: string[]
+  notes: string[]
+}
+
 /** Read text as a model. It can be JSON, or rows from a sheet. */
-export function readModel(text: string, name?: string): ModelInput {
+export function readModel(text: string, name?: string, reading?: Reading): ModelInput {
   const t = text.trim()
   if (/^[[{]/.test(t)) {
     const data = JSON.parse(t) as ModelInput | ModelInput[]
     return Array.isArray(data) ? ({ name, roots: data } as unknown as ModelInput) : { name, ...data }
   }
-  return fromTable(parseTable(t), { name: name ?? 'My model' })
+  const says = reading ? listen(reading) : {}
+  return fromTable(parseTable(t, says), { name: name ?? 'My model', ...says })
 }
+
+/** What the library says while it reads a sheet. */
+const listen = (reading: Reading): TableNotes => ({
+  note: (message) => void reading.notes.push(message),
+  columns: (names, tree) => {
+    reading.columns = [...names]
+    reading.levels = [...(tree.levels ?? (tree.label ? [tree.label] : []))]
+    reading.about = [tree.id, tree.parent, tree.outline].filter((c) => c !== undefined)
+  },
+})
+const nothing = (): Reading => ({ columns: [], levels: [], about: [], notes: [] })
 
 function explain(error: unknown) {
   if (error instanceof SyntaxError) return 'This starts as JSON, but it is not complete: ' + error.message
@@ -60,6 +80,18 @@ function outline(model: ModelInput) {
   return el('div', { class: 'file-rows', tabindex: 0 }, el('ul', {}, ...lines))
 }
 
+/** The text of a file. Excel on Windows can save a CSV in an older encoding. */
+function decode(data: Uint8Array) {
+  const [a, b] = data
+  if ((a === 0xff && b === 0xfe) || (a === 0xfe && b === 0xff))
+    return new TextDecoder(a === 0xff ? 'utf-16le' : 'utf-16be').decode(data)
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(data)
+  } catch {
+    return new TextDecoder('windows-1252').decode(data)
+  }
+}
+
 /** The dialog that opens the user's own data, and says which views it opens. */
 export class Own {
   private readonly dialog = get<HTMLDialogElement>('own')
@@ -73,6 +105,7 @@ export class Own {
   private readonly source = el('div', { class: 'own-source' }, this.text)
   private readonly result = el('div', { class: 'result', 'aria-live': 'polite' })
   private model: ModelInput | null = null
+  private reading = nothing()
   private name: string | undefined
   /** The number of the last file, so that a slow file does not replace a newer one. */
   private turn = 0
@@ -145,11 +178,14 @@ export class Own {
     try {
       const bytes = new Uint8Array(await f.arrayBuffer())
       if (!isOffice(bytes)) {
-        if (turn === this.turn) this.paste(new TextDecoder().decode(bytes), name)
+        if (turn === this.turn) this.paste(decode(bytes), name)
         return
       }
-      const opened = await openFile(bytes)
-      if (turn === this.turn) this.card(f.name, name, opened)
+      const reading = nothing()
+      const opened = await openFile(bytes, listen(reading))
+      if (turn !== this.turn) return
+      this.reading = reading
+      this.card(f.name, name, opened)
     } catch (error) {
       if (turn !== this.turn) return
       this.source.replaceChildren(
@@ -206,8 +242,13 @@ export class Own {
         onchange: () => {
           const turn = ++this.turn
           fill(pick.value)
-          fromWorkbook(sheets, { sheet: pick.value }).then(
-            (m) => turn === this.turn && show(m),
+          const reading = nothing()
+          fromWorkbook(sheets, { sheet: pick.value, ...listen(reading) }).then(
+            (m) => {
+              if (turn !== this.turn) return
+              this.reading = reading
+              show(m)
+            },
             (error: unknown) => turn === this.turn && this.fail(error),
           )
         },
@@ -262,7 +303,8 @@ export class Own {
       return
     }
     try {
-      this.use(readModel(this.text.value, this.name))
+      this.reading = nothing()
+      this.use(readModel(this.text.value, this.name, this.reading))
     } catch (error) {
       this.fail(error)
     }
@@ -287,6 +329,32 @@ export class Own {
         { class: 'fault' },
         error instanceof ModelError || error instanceof Error ? explain(error) : 'Unknown error',
       ),
+    )
+  }
+
+  /** Say what each column became, so that the user sees a wrong reading before the map opens. */
+  private columns(atlas: Atlas) {
+    const { columns, levels, about } = this.reading
+    if (!columns.length) return false
+    const what = (c: string): string => {
+      const level = levels.indexOf(c)
+      if (level >= 0)
+        return level === levels.length - 1 ? 'the capability' : 'level ' + (level + 1) + ' of the map'
+      if (about.includes(c)) return 'the place in the tree'
+      const m = atlas.measures.get(c)
+      if (m?.type === 'number')
+        return m.role && m.role !== c.toLowerCase() ? 'number, as ' + m.role : 'number'
+      if (m) return m.type === 'date' ? 'date' : m.type === 'category' ? 'category' : 'text'
+      const found = [...atlas.sets.values()].find((s) => s.label === c || s.label === c + 's')
+      if (found) return plural(found.items.length, 'name')
+      return /^(short|description)$/i.test(c) ? 'text' : atlas.links.length ? 'links' : 'no values'
+    }
+    return el(
+      'details',
+      { open: true, class: 'read' },
+      el('summary', {}, 'How CapViz reads your columns'),
+      el('dl', {}, ...columns.flatMap((c) => [el('dt', {}, c), el('dd', {}, what(c))])),
+      el('p', {}, 'Is a level wrong? Give the columns the names Domain, Group and Capability.'),
     )
   }
 
@@ -315,6 +383,8 @@ export class Own {
               plural(atlas.domains.length, 'domain') +
               '.',
       ),
+      ...this.reading.notes.map((n) => el('p', { class: 'fault' }, n + '.')),
+      this.columns(atlas),
       el('ul', { class: 'chips' }, ...ready.map((s) => chip(s.view, true))),
       ready.length < all.length &&
         el(

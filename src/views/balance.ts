@@ -142,7 +142,8 @@ export const balance = defineView({
   },
   draw(c) {
     const m = c.measure('size')
-    const list = weightsOf(c, m)
+    // The rows that are kept hold these same weights.
+    const list = c.keep('weights', () => weightsOf(c, m))
     const t = tones(c)
     const r = rigOf(c)
     const all = totalOf(list) || 1

@@ -15,7 +15,7 @@ export const territory = defineView({
   question: 'Where does the money go?',
   family: 'strategy',
   guide:
-    'Land area shows the size of the measure. Each country is a domain. Black lines are the borders of domains. White lines are the borders of groups. Point at a small area to see its name.',
+    'Land area shows the size of the measure. Each country is a domain. Thick lines are the borders of domains. Thin lines are the borders of groups. Point at a small area to see its name.',
   ground: (t) => groundOf(t, '#CFE2E8', '#0B2733'),
   limit: 200,
   channels: [

@@ -507,8 +507,7 @@ function toModel(source: Source, options: ArchimateOptions): ModelInput {
         .map(([, v]) => v)
         .join('; '),
     )
-    const comma = cells.some((v) => /^-?\d+,\d{1,2}$/.test(v)) && !cells.some((v) => /^-?\d+\.\d+$/.test(v))
-    return [key, values(key, cells, comma)] as const
+    return [key, values(key, cells)] as const
   })
   const table: Row[] = members.map((_, y) => Object.fromEntries(columns.map(([k, list]) => [k, list[y]])))
   const { rows, measures } = readUnits(table)

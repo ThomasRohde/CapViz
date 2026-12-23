@@ -1,5 +1,5 @@
 import { columnKind, fromTable, toRows } from '../model/table.js'
-import type { TableOptions } from '../model/table.js'
+import type { TableNotes, TableOptions } from '../model/table.js'
 import { guessRole } from '../model/roles.js'
 import { ModelError } from '../model/types.js'
 import type { Issue, ModelInput } from '../model/types.js'
@@ -282,7 +282,7 @@ export function findSheet(sheets: readonly Sheet[]): string | undefined {
   return best?.name
 }
 
-export interface WorkbookOptions extends TableOptions, ZipOptions {
+export interface WorkbookOptions extends TableOptions, TableNotes, ZipOptions {
   /** The name of the sheet. Without it, CapViz takes the sheet that looks most like a list of capabilities. */
   sheet?: string
 }
@@ -367,9 +367,10 @@ export async function fromWorkbook(
     .find((r) => r.length === 1 && r[0].length <= 80)?.[0]
   const typeOf = (name: string) =>
     meaning && Object.hasOwn(meaning.measures, name) ? meaning.measures[name].type : undefined
-  const rows = toRows(cells, false, typeOf)
+  const say = table.note ?? ((message: string) => note('sheet-value', message))
+  const rows = toRows(cells, { typeOf, note: say })
   const model = withCompanions(
-    fromTable(rows, { ...table, name: table.name ?? title }, meaning),
+    fromTable(rows, { ...table, note: say, name: table.name ?? title }, meaning),
     sheets,
     sheet.name,
     meaning,
