@@ -1,5 +1,5 @@
 import type { Node } from '../model/types.js'
-import { range } from '../scene/geometry.js'
+import { clamp, range } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import { circle, g, n, path, rect } from '../scene/node.js'
 import type { Attrs, Mark } from '../scene/node.js'
@@ -7,7 +7,7 @@ import { mix } from '../scene/color.js'
 import { groundOf } from '../scene/theme.js'
 import { alive } from './alive.js'
 import { plan } from './circuit-plan.js'
-import type { Area, Chip } from './circuit-plan.js'
+import type { Area, Chip, Part, Rest } from './circuit-plan.js'
 import { border, known, lower } from './parts.js'
 import { count, defineView, list } from './view.js'
 import type { Bound, Context } from './view.js'
@@ -86,10 +86,11 @@ export const circuit = defineView({
     const weight = c.maybe('weight')
     const limit = c.range('border')
     const values = known(c.atlas.leaves, work)
-    const high = border(
+    const wish = border(
       values.map((v) => v.value),
       work.low + (work.high - work.low) * 0.6,
     )
+    const high = work.high - work.low >= 50 ? Math.floor(wish) : wish
     const ready = (l: Node) => (level.of(l) ?? -Infinity) >= limit
     const much = (l: Node) => (work.of(l) ?? -Infinity) >= high
     const kind = (l: Node): Kind => (much(l) ? (ready(l) ? 'start' : 'prepare') : 'leave')
@@ -97,40 +98,44 @@ export const circuit = defineView({
     const by = (a: Node, b: Node) => gain(b) - gain(a) || (work.of(b) ?? 0) - (work.of(a) ?? 0)
 
     const domains = c.atlas.domains
+    /** The smallest size for the name of a domain. */
+    const smallest = c.width < 1000 ? 8 : 10.5
+    const partOf = (node: Node, leaves: Node[]): Part => ({
+      node,
+      leaves,
+      much: leaves.filter(much).length,
+      title: c.text.width(node.short, smallest, 600) + 77,
+    })
     const parts =
       domains.length > 1
-        ? domains.map((d) => ({ node: d, leaves: [...d.leaves].sort(by) }))
-        : [0, 1].map((k) => ({
-            node: domains[0],
-            leaves: [...domains[0].leaves].sort(by).filter((_, i) => i % 2 === k),
-          }))
+        ? domains.map((d) => partOf(d, [...d.leaves].sort(by)))
+        : [0, 1].map((k) =>
+            partOf(
+              domains[0],
+              [...domains[0].leaves].sort(by).filter((_, i) => i % 2 === k),
+            ),
+          )
     const title = c.height > 600 ? 26 : 18
     const foot = c.height > 600 ? 20 : 12
     const least = c.width < 1000 ? 7.5 : 9.5
-    const named = [...new Set(c.atlas.leaves.map((l) => l.short))].slice(0, 130)
-    const p = plan(
-      c.width,
-      c.height,
-      parts.filter((x) => x.leaves.length),
-      title,
-      foot,
-      (w, h) => {
-        const size = {
-          width: w - (h < 34 ? 6 : 9),
-          height: roomOn(h),
-          max: least,
-          min: least,
-          weight: 700,
-          lines: 2,
-          leading: 1,
-        }
-        return named.filter((x) => c.text.fit(x, size)).length / named.length
-      },
+    const fits = roomFor(c, least)
+    const p = c.keep(['plan', work.id, level.id, weight?.id, limit].join(' '), () =>
+      plan(
+        c.width,
+        c.height,
+        parts.filter((x) => x.leaves.length),
+        title,
+        foot,
+        (nodes, w, h) => {
+          const some =
+            nodes.length > 160 ? nodes.filter((_, i) => i % Math.ceil(nodes.length / 160) === 0) : nodes
+          return some.filter((x) => fits(x, w, h)).length / Math.max(1, some.length)
+        },
+      ),
     )
 
     // All domain names have one size, in which the longest one fits when that is possible.
-    const smallest = c.width < 1000 ? 8 : 10.5
-    const fits = (a: Area, size: number) => c.text.width(a.node.short, size, 600) <= a.box.width - 77
+    const whole = (a: Area, size: number) => c.text.width(a.node.short, size, 600) <= a.box.width - 77
     const size = Math.max(
       smallest,
       Math.min(
@@ -145,11 +150,13 @@ export const circuit = defineView({
       p.gaps.map(smallParts),
       fingers(c.width, c.height, foot),
     )
+    // Traces that stand close together are thinner, so that each one stays a line of its own.
+    const thin = p.pitch < 2.8 ? 1.4 : 1.8
     const d = (q: readonly Point[]) => 'M' + q.map((v) => n(v[0]) + ' ' + n(v[1])).join('L')
     const wire = (chips: readonly Chip[], attrs: Attrs) =>
       path(chips.map((x) => d(x.trace)).join(''), {
         fill: 'none',
-        'stroke-width': 1.8,
+        'stroke-width': thin,
         'stroke-linejoin': 'round',
         ...attrs,
       })
@@ -191,6 +198,7 @@ export const circuit = defineView({
           first.includes(chip.node),
         ),
       ),
+      p.rest.map((r) => restMark(c, r, kind, ready, p.rest)),
     )
     const order = [...top, ...wait]
     for (const l of c.atlas.leaves) {
@@ -233,7 +241,7 @@ export const circuit = defineView({
         1,
       ),
     )
-    if (p.areas.some((a) => !fits(a, size))) c.domainLegend()
+    if (p.areas.some((a) => !whole(a, size))) c.domainLegend()
     legend(c, level, limit)
     tell(c, work, level, high, top, wait)
     c.description =
@@ -248,6 +256,11 @@ export const circuit = defineView({
 /** A part of the work. Many models give it from 0 to 100 without a unit. */
 const share100 = (work: Bound, value: number | undefined) =>
   work.text(value) + (value !== undefined && !work.unit && work.high === 100 ? '%' : '')
+/** The same for one capability. A combined value has many digits, and whole ones are easier to compare. */
+const about = (work: Bound, node: Node) => {
+  const v = work.of(node)
+  return share100(work, v !== undefined && work.high - work.low >= 50 ? Math.round(v) : v)
+}
 
 /** The place of a domain: a lighter field with a white line round it, open to the processor. */
 function areaMark(c: Context, a: Area, title: number, size: number, all: readonly Area[]): Mark {
@@ -422,9 +435,108 @@ function sign(
   )
 }
 
+/** Does the name fit on a chip of this size? The narrowest space for each number of lines is known. */
+function roomFor(c: Context, size: number) {
+  const known = new Map<string, number[]>()
+  const needs = (name: string) => {
+    const words = name.split(/\s+/)
+    const widths = words
+      .flatMap((_, i) => words.slice(i).map((_, k) => words.slice(i, i + k + 1).join(' ')))
+      .map((t) => c.text.width(t, size, 700) + 0.01)
+      .sort((a, b) => a - b)
+    const own = [1, 2, 3].map(
+      (lines) =>
+        widths.find((w) => {
+          const all = c.text.wrap(name, size, w, 700)
+          return all.length <= lines && all.every((l) => c.text.width(l, size, 700) <= w)
+        }) ?? Infinity,
+    )
+    known.set(name, own)
+    return own
+  }
+  return (node: Node, width: number, height: number) => {
+    const lines = Math.min(3, Math.floor(roomOn(height) / size + 1e-6))
+    const own = known.get(node.short) ?? needs(node.short)
+    return lines > 0 && own[lines - 1] <= width - sideOn(height)
+  }
+}
+
+/** The chips without a name: one small chip for each capability, the ones that can start now first. */
+function restMark(
+  c: Context,
+  r: Rest,
+  kind: (l: Node) => Kind,
+  ready: (l: Node) => boolean,
+  all: readonly Rest[],
+): Mark {
+  const size = clamp(r.box.height * 0.42, 7.5, 12)
+  const narrow = all.some((x) => x.box.width < 100)
+  const words = (x: Rest) => (narrow ? ['+' + x.nodes.length] : ['and', x.nodes.length + ' more'])
+  const word = Math.max(...all.map((x) => c.text.width(words(x).at(-1)!, size, 600))) + (narrow ? 6 : 12)
+  // One size for all domains: the largest one at which each domain has room.
+  const across = (x: Rest, h: number) => Math.max(1, Math.floor((x.box.width - word) / (h * 1.42)))
+  let pitch = Math.min(16, r.box.height)
+  while (
+    pitch > 1.5 &&
+    all.some((x) => Math.floor(x.box.height / pitch) * across(x, pitch) < x.nodes.length)
+  )
+    pitch -= 0.25
+  const columns = across(r, pitch)
+  const [w, h] = [pitch * 1.42 * 0.72, pitch * 0.62]
+  const order: Kind[] = ['start', 'prepare', 'leave']
+  const nodes = order.flatMap((k) => r.nodes.filter((l) => kind(l) === k))
+  const lines = Math.ceil(nodes.length / columns)
+  const top = r.box.y + (r.box.height - lines * pitch) / 2 + (pitch - h) / 2
+  const mid = r.box.y + r.box.height / 2
+  return g(
+    {},
+    c.lines(r.box.x, mid + size * (narrow ? 0.35 : -0.2), words(r), size, size * 1.12, {
+      fill: silk,
+      'font-weight': 600,
+    }),
+    nodes.map((l, i) => {
+      const x = r.box.x + word + (i % columns) * pitch * 1.42,
+        y = top + Math.floor(i / columns) * pitch
+      const k = kind(l)
+      const pin = Math.max(0.8, h * 0.17)
+      const legs = range(3)
+        .map(
+          (j) =>
+            'M' +
+            n(x + w * (0.12 + j * 0.3)) +
+            ' ' +
+            n(y - pin) +
+            'h' +
+            n(w * 0.16) +
+            'v' +
+            n(h + 2 * pin) +
+            'h' +
+            n(-w * 0.16) +
+            'Z',
+        )
+        .join('')
+      return c.cap(
+        l,
+        { x, y, width: w, height: h },
+        {},
+        pitch > 5 && path(legs, { fill: ready(l) ? gold : '#5C7A76' }),
+        rect(x, y, w, h, {
+          rx: Math.min(1.5, h * 0.2),
+          fill: k === 'start' ? light : k === 'prepare' ? (pitch > 7 ? black : orange) : dim,
+          stroke: k === 'prepare' && pitch > 7 ? orange : null,
+          'stroke-width': k === 'prepare' && pitch > 7 ? 1.2 : null,
+          'data-mark': 1,
+        }),
+      )
+    }),
+  )
+}
+
 const barOn = (h: number) => Math.max(3, Math.min(7, h * 0.14))
 /** The height for the name on a chip. */
-const roomOn = (h: number) => h - barOn(h) - (h < 34 ? 3 : 10)
+const roomOn = (h: number) => h - barOn(h) - (h < 34 ? 3 : h < 50 ? 8.5 : 10)
+/** The space at the left and the right of the name together. */
+const sideOn = (h: number) => (h < 34 ? 6 : 9)
 
 /** A chip with its name, its bar of ten lamps, and gold pins when it has power. */
 function chipMark(
@@ -451,18 +563,18 @@ function chipMark(
     room = roomOn(h)
   const tight = h < 34
   const size = {
-    width: w - (tight ? 6 : 9),
+    width: w - sideOn(h),
     height: room,
-    max: tight ? least + 1.5 : Math.max(12.5, Math.min(26, h * 0.2)),
+    // Narrow chips have names of almost one size.
+    max: tight || w < 78 ? least + 1.5 : Math.max(12.5, Math.min(26, h * 0.2)),
     min: least,
     weight: kind === 'leave' ? 500 : 700,
-    lines: 2,
+    lines: 3,
     leading: 1,
   }
-  // On a chip that is too small for its name, only the chips with much work for AI keep a part of it.
   const name =
     c.text.fit(chip.node.short, size) ??
-    (kind !== 'leave' && room >= least && w > 46 ? c.text.place(chip.node.short, size) : undefined)
+    (room >= least && w > 46 ? c.text.place(chip.node.short, size) : undefined)
   const part = work.part(chip.node) ?? 0
   const cell = (w - 12) / 10
   const [bx, by] = [x + 6, y + h - bar - (tight ? 2 : 5)]
@@ -588,6 +700,12 @@ function processorMark(
       ),
     ),
   )
+  // Combined values have a decimal. Then all numbers of the column have one, so that they line up.
+  const whole = rows.every((l) => Math.abs((weight?.of(l) ?? 0) % 1) < 0.05)
+  const number = (l: Node) => {
+    const v = weight?.of(l)
+    return v === undefined || whole ? (weight?.text(v) ?? '') : v.toFixed(1)
+  }
   const from = b.y + (b.height - big * 1.6 - pitch * Math.max(1, rows.length)) / 2
   const quiet = { 'text-anchor': 'end', fill: '#A9C7C0' }
   return g(
@@ -605,7 +723,7 @@ function processorMark(
     rows.map((l, i) => {
       const y = from + big * 1.6 + i * pitch
       const line = y + pitch / 2 + size * 0.36
-      const text = share100(work, work.of(l))
+      const text = about(work, l)
       const free = both ? second - x - 24 : right - x - c.text.width(text, size, 700) - 12
       return g(
         { 'data-cap': l.id },
@@ -613,7 +731,7 @@ function processorMark(
         path('M' + n(x) + ' ' + n(y) + 'H' + n(right), { stroke: '#33444A', 'stroke-width': 1 }),
         c.label(x, line, c.text.cut(l.short, size, free, 600), size, { fill: silk, 'font-weight': 600 }),
         both &&
-          c.label(second, line, weight.text(weight.of(l)), size, {
+          c.label(second, line, number(l), size, {
             fill: silk,
             'text-anchor': 'end',
             'font-weight': 600,
@@ -702,7 +820,7 @@ function tell(
         l.short +
         (top.length ? '' : ' first') +
         '. AI can do ' +
-        share100(work, work.of(l)) +
+        about(work, l) +
         ' of the work, but the ' +
         lower(level.label) +
         (now === undefined ? ' is not known.' : ' is ' + level.text(now) + '.'),
@@ -717,12 +835,17 @@ function tell(
     .sort((a, b) => part(b) - part(a) || b.off.length - a.off.length)
   if (most && c.atlas.domains.length > 1)
     c.find(
-      most.d.short +
-        ' has the largest part that is not ready: ' +
-        most.off.length +
-        ' of the ' +
-        (most.off.length + most.on.length) +
-        ' capabilities where AI can do much.',
+      most.on.length
+        ? most.d.short +
+            ' has the largest part that is not ready: ' +
+            most.off.length +
+            ' of the ' +
+            (most.off.length + most.on.length) +
+            ' capabilities where AI can do much.'
+        : most.d.short +
+            ' cannot start now: none of its ' +
+            most.off.length +
+            ' capabilities where AI can do much is ready.',
       most.off,
     )
 }
