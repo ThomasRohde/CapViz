@@ -277,60 +277,89 @@
 .open {
   font-weight: 650;
 }
+/* Each group has a sign, then its views. tools/site/wall.mjs calculates the place of each tile, so
+   no cell stays empty: `--wide` for six columns and `--narrow` for four. */
 .wall {
   margin: clamp(40px, 5vw, 80px) calc(-1 * var(--gutter)) 0;
+}
+.ask {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-flow: dense;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: minmax(max(276px, 19.4vw), auto);
+}
+.ask > .tiles {
+  display: contents;
+}
+.ask > header {
+  container-type: inline-size;
+  grid-area: var(--wide);
+  padding: 20px 22px;
+  background: var(--ground);
+  color: var(--tile-ink);
+  font-size: 17px;
+  line-height: 1.35;
+}
+.ask h3 {
+  margin: 0 0 12px;
+  font: 700 clamp(38px, 19cqi, 104px) / 0.94 var(--sign);
+  letter-spacing: -0.012em;
 }
 .tile {
   position: relative;
-  aspect-ratio: 1;
-  padding: 22px 24px;
+  grid-area: var(--wide);
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  border: 0;
   overflow: clip;
-  text-align: left;
   background: var(--ground, #edf1f3);
   color: var(--tile-ink, var(--ink));
+  text-decoration: none;
 }
 .tile b {
-  font: 700 clamp(22px, 1.9vw, 32px) / 1.02 var(--sign);
+  padding: 18px 18px 0;
+  font: 700 clamp(20px, 1.6vw, 30px) / 1.04 var(--sign);
   text-wrap: balance;
 }
-.tile.large {
-  grid-column: span 2;
-  grid-row: span 2;
-  padding: 34px 38px;
-}
-.tile.large b {
-  font-size: clamp(34px, 3.4vw, 60px);
+.tile .name {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 5px 18px 10px;
+  font-size: 15px;
+  font-weight: 550;
 }
 .tile .art {
   flex: 1;
-  display: block;
   position: relative;
   min-height: 0;
   transition: scale 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.tile .art svg {
+.tile :is(img, svg) {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
 }
-.tile .name {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 15px;
-  font-weight: 600;
+/* A white picture takes the ground of its group. */
+.tile.white img {
+  mix-blend-mode: multiply;
+}
+.tile .drawn img {
+  visibility: hidden;
+}
+.tile.large b {
+  padding: 28px 30px 0;
+  font-size: clamp(32px, 3vw, 58px);
+}
+.tile.large .name {
+  padding: 8px 30px 14px;
+  font-size: 16px;
 }
 .tile:hover .art,
 .tile:focus-visible .art {
-  scale: 1.05;
+  scale: 1.04;
 }
 .tile:focus-visible {
   z-index: 1;
@@ -345,14 +374,19 @@
   filter: grayscale(1);
   opacity: 0.16;
 }
-/* The script knows how many columns are free in the last row. A full row gives a band of its own. */
-.tile.more {
-  grid-column: span var(--rest-4);
-  aspect-ratio: auto;
-  justify-content: flex-end;
-  background: var(--ink);
+.more {
+  display: flex;
+  align-items: center;
+  min-height: 96px;
+  padding: 20px var(--gutter);
+  margin: 0 calc(-1 * var(--gutter));
+  background: var(--night);
   color: #fff;
+  font: 700 clamp(26px, 2.6vw, 44px) / 1 var(--sign);
   text-decoration: none;
+}
+.more:hover {
+  text-decoration: underline;
 }
 
 /* The clip of the app. Each step has a line that fills while the clip plays. */
@@ -752,13 +786,17 @@ dialog[open] {
   background: none !important;
 }
 
+@media (max-width: 1240px) {
+  .ask {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(max(276px, 29vw), auto);
+  }
+  .ask > header,
+  .tile {
+    grid-area: var(--narrow);
+  }
+}
 @media (max-width: 1100px) {
-  .wall {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .tile.more {
-    grid-column: span var(--rest-3);
-  }
   .band {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -797,14 +835,48 @@ dialog[open] {
   .figure output {
     font-size: 72px;
   }
-  .wall {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* One row for each group. The next tile looks in at the right, so a finger finds the others. */
+  .ask {
+    display: block;
+    background: var(--ground);
   }
-  .tile {
-    padding: 16px;
+  .ask > header {
+    padding: 22px var(--gutter) 14px;
   }
-  .tile.more {
-    grid-column: span var(--rest-2);
+  .ask h3 {
+    margin-bottom: 4px;
+    font-size: 40px;
+  }
+  .ask > .tiles {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .tile,
+  .tile.large {
+    flex: 0 0 min(74vw, 330px);
+    min-height: 330px;
+    scroll-snap-align: start;
+  }
+  .tile b,
+  .tile.large b {
+    padding: 18px 18px 0;
+    font-size: 26px;
+  }
+  .tile .name,
+  .tile.large .name {
+    padding: 5px 18px 10px;
+    font-size: 15px;
+  }
+  .tile .art {
+    flex: none;
+    margin-top: auto;
+    aspect-ratio: 8 / 5;
+  }
+  .tile.shut {
+    order: 1;
   }
   .beats {
     grid-template-columns: minmax(0, 1fr);
@@ -865,27 +937,6 @@ dialog[open] {
   }
 }
 @media (max-width: 480px) {
-  /* Two columns, because the pictures are signs here. The viewer shows a view in full. */
-  .tile {
-    aspect-ratio: 3 / 4;
-    padding: 16px 14px;
-    gap: 10px;
-  }
-  .tile b {
-    font-size: 20px;
-  }
-  .tile .name {
-    flex-wrap: wrap;
-    gap: 0 8px;
-    font-size: 14px;
-  }
-  .tile.large {
-    aspect-ratio: 1;
-    padding: 20px;
-  }
-  .tile.large b {
-    font-size: 32px;
-  }
   .band {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -955,12 +1006,7 @@ dialog[open] {
     width: 100%;
     padding-block: 0;
   }
-  /* A picture that the reader did not come near is not drawn. Its question is still useful. */
-  .tile .art:empty,
   .desk {
     display: none;
-  }
-  .tile:has(.art:empty) {
-    aspect-ratio: auto;
   }
 }

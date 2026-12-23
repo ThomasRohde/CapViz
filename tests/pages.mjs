@@ -115,6 +115,16 @@ async function widths(base) {
       )
     })
     assert.ok(!covered, 'tiles overlap at ' + width)
+    const holes = await page.evaluate(() => {
+      const size = (el) => el.offsetWidth * el.offsetHeight
+      return [...document.querySelectorAll('.ask')]
+        .map(
+          (ask) =>
+            size(ask) - [...ask.querySelectorAll('header, .tile')].reduce((n, el) => n + size(el), 0),
+        )
+        .filter((rest) => rest > 9000).length
+    })
+    if (width > 820) assert.equal(holes, 0, 'the wall has no empty place at ' + width)
   }
   await page.close()
   console.log('The page fits 13 widths')
@@ -191,6 +201,19 @@ async function tools(base) {
   assert.ok(names > 0 && names < all, names + ' views need only names')
   assert.equal(await page.locator('.tile[data-view]:not(.shut)').count(), names)
   for (const box of await page.locator('#have input:not(:disabled)').all()) await box.check()
+
+  // A large tile becomes a drawing, and the pictures of the other tiles are complete.
+  await page.evaluate(() =>
+    scrollTo({ top: document.querySelector('#wall').offsetTop, behavior: 'instant' }),
+  )
+  await page.waitForSelector('.tile.large .drawn svg [data-cap]')
+  assert.ok((await page.locator('.tile:not(.large) svg').count()) === 0)
+  const lost = await page.evaluate(async () => {
+    const images = [...document.querySelectorAll('.tile img')]
+    const states = await Promise.all(images.map(async (i) => (await fetch(i.src)).status))
+    return images.filter((_, i) => states[i] !== 200).map((i) => i.src)
+  })
+  assert.deepEqual(lost, [])
 
   // The viewer shows each view, and the keyboard moves between them.
   await page.locator('.tile[data-view]').first().click()

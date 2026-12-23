@@ -139,8 +139,14 @@ const paint = () => {
 }
 addEventListener('scroll', paint, { passive: true })
 
-const open = viewer({ views: kit.views, live: kit.live, link: kit.link })
-wall({ views: kit.views, picture: kit.picture, open, support: kit.support, fields: kit.fields })
+let open
+const order = wall({
+  sketch: kit.still,
+  open: (id) => open(id),
+  support: kit.support,
+  fields: kit.fields,
+})
+open = viewer({ order, view: kit.view, live: kit.live, link: kit.link })
 yours({ kit })
 sources()
 listen({ kit, palette: kit.palette })

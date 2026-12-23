@@ -1,6 +1,7 @@
-import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pages } from './site/index.mjs'
+import { html as wall } from './site/wall.mjs'
 
 // Preserve the project prefix during local preview and browser tests.
 const root = '.tmp/pages/CapViz'
@@ -17,7 +18,6 @@ function include(dir, allowed, to = dir) {
 }
 
 // The public page. Its film pipeline in site/film stays out of the site.
-copy('site/index.html', 'index.html')
 copy('site/base.css', 'base.css')
 copy('site/site.css', 'site.css')
 copy('site/pages.css', 'pages.css')
@@ -50,6 +50,12 @@ include('fonts', /\.(woff2|css)$|^LICENSE$/)
 // A finished package of each version, for tools that do not build a package from GitHub. The files are
 // in the repository and are not made here: a lock file holds the hash of the file, so it can never change.
 include('site/packages', /^capviz-\d+\.\d+\.\d+\.tgz$/, 'packages')
+// The home page, with its wall of views.
+const place = '<div class="wall" id="wall">'
+writeFileSync(
+  join(root, 'index.html'),
+  readFileSync('site/index.html', 'utf8').replace(place, () => place + wall()),
+)
 // The pages for each view, the templates, the demos and the guides.
 for (const { path, text, from } of await pages()) {
   const file = join(root, path)

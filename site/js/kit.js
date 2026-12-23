@@ -1,5 +1,6 @@
 // The only file of the site that knows the library. The page and the film use it.
 import * as capviz from '../lib/capviz.js'
+import { addStyle } from '../lib/dom/style.js'
 import { mix, rgba } from './stage.js'
 
 const { createAtlas, draw, mount, toSvg, overview, views, light } = capviz
@@ -101,10 +102,17 @@ function make(host, view, params = {}, size = {}) {
   }
   return made
 }
-// A still picture in the shape of its host. A lower width gives larger words.
+// The film uses this picture in the shape of its host. A lower width gives larger words.
 function picture(host, view, width = 900) {
   const ratio = host.offsetWidth ? host.offsetHeight / host.offsetWidth : 0.66
   return make(host, view, {}, { width, height: Math.round(width * Math.max(0.45, Math.min(1.5, ratio))) })
+}
+/** A still drawing on a ground of the page. Its slow movements run below the class `cv-alive`. */
+function still(host, view, ground) {
+  const width = 1000
+  const height = Math.round((width * host.offsetHeight) / host.offsetWidth)
+  addStyle(host)
+  place(host, sketch(view, { width, height, theme: { ground } }))
 }
 
 // Shock wave: the hour when each capability feels the failure.
@@ -182,6 +190,7 @@ export const kit = {
   },
   make,
   picture,
+  still,
   failed,
   shock: (h) => ({
     params: { capability: failed, hours: Math.floor(h) },
