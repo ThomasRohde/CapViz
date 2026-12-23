@@ -36,6 +36,11 @@ export interface MountOptions extends DrawOptions {
   tooltip?: boolean | ((node: Capability, atlas: Atlas, view: View) => string | HTMLElement | null)
   /** The time of a movement between views in milliseconds. 0 is no movement. */
   motion?: number
+  /**
+   * Slow movement in a view that nobody touches, such as clouds. The default is true, but never
+   * when the computer asks for less motion.
+   */
+  alive?: boolean
   /** `width` keeps the shape of the view. `box` also fills the height of the element. */
   fit?: 'width' | 'box'
   /** The smallest width that a view is drawn for. A smaller element shows a smaller picture. */
@@ -117,6 +122,7 @@ export class Mounted {
     const input = given === this.given ? undefined : given
     const quiet = this.scene !== null && this.same(options)
     this.options = { ...this.options, ...options }
+    this.element.classList.toggle('cv-alive', this.options.alive !== false)
     if (input) {
       this.given = input
       this.atlas = input instanceof Atlas ? input : createAtlas(input)
@@ -144,7 +150,17 @@ export class Mounted {
 
   /** True when these options change nothing except the selection, the highlight and the functions. */
   private same(options: MountOptions): boolean {
-    const free = ['selected', 'highlight', 'motion', 'tooltip', 'onSelect', 'onHover', 'onParams', 'onDraw']
+    const free = [
+      'alive',
+      'selected',
+      'highlight',
+      'motion',
+      'tooltip',
+      'onSelect',
+      'onHover',
+      'onParams',
+      'onDraw',
+    ]
     return Object.entries(options).every(([key, value]) => {
       if (free.includes(key)) return true
       if (key === 'model' || key === 'atlas') return value === this.given
@@ -205,7 +221,7 @@ export class Mounted {
     this.transition?.finish()
     this.watch.disconnect()
     this.stop.abort()
-    this.element.classList.remove('cv-host', 'cv-fixed')
+    this.element.classList.remove('cv-host', 'cv-fixed', 'cv-alive')
     this.element.replaceChildren()
   }
 

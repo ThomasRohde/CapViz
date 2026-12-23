@@ -206,6 +206,9 @@ export class Data {
   }
 }
 
+/** Facts about the work, which say nothing about how good it is. */
+const apart = new Set(['automation', 'visibility'])
+
 /** Different measures can stand side by side only on one scale, so take the largest set that has one. */
 function sameScale(measures: readonly Measure[]): string[] {
   const sets = new Map<string, string[]>()
@@ -257,7 +260,7 @@ export function support(atlas: Atlas, view: View, encode: Encoding = {}): Suppor
         : ch.roles?.length && all.some((m) => ch.roles!.includes(m.role ?? '') && fits(m, ch))
           ? all.filter((m) => ch.roles!.includes(m.role ?? '') && fits(m, ch)).map((m) => m.id)
           : ch.any
-            ? sameScale(all.filter((m) => fits(m, ch)))
+            ? sameScale(all.filter((m) => fits(m, ch) && !apart.has(m.role ?? '')))
             : []
       if (ids.length >= (ch.min ?? 1)) found = ids
       if (found && !ch.optional)

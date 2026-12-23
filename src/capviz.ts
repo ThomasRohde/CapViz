@@ -51,6 +51,8 @@ export { atlasFonts, systemFonts } from './scene/text.js'
 export type { Face, Fonts } from './scene/text.js'
 export { dark, light, makeTheme, print, themes } from './scene/theme.js'
 export type { Theme, ThemeInput } from './scene/theme.js'
+export { alive } from './views/alive.js'
+export type { Alive, AliveOptions } from './views/alive.js'
 export { viewOf, views } from './views/index.js'
 export { Context, defineView, families, support } from './views/view.js'
 export type {
