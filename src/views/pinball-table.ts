@@ -531,7 +531,7 @@ export function settle(f: Field, start: readonly Bumper[], run: Run): Bumper[] {
     let value = cost(now)
     let best = now,
       least = value
-    const turns = web ? 4500 : Math.round(clamp(60000 / (team.length + 6), 1300, 3000))
+    const turns = web ? 2700 : Math.round(clamp(60000 / (team.length + 6), 1300, 3000))
     // The first part of the search for joined lines only finds who stands beside whom.
     const swaps = web ? turns / 3 : 0
     for (let i = 0; i < turns; i++) {
