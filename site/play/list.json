@@ -3,7 +3,7 @@
   {"id":"strategy","name":"Strategy cards","question":"Can this bank carry the strategy?","learn":"There are 56 sets of three strategies. This bank can carry only one of them."},
   {"id":"reorg","name":"Reorg studio","question":"Which organization needs the fewest hand-offs?","learn":"Four good moves cut 93 hand-offs to 82. The best organization that we found still needs 77."},
   {"id":"city","name":"Bank city","question":"Where would you not walk at night?","learn":"Four of the five most dangerous buildings are in Technology and Data. The five tallest towers include only one of the five."},
-  {"id":"duel","name":"Head to head","question":"Which capability matters more?","learn":"Twenty quick choices give a full order, and the first disagreement with the model that leaders must talk about."},
+  {"id":"duel","name":"Head to head","question":"Which capability matters more?","learn":"Twenty-four quick choices give an order, tell how sure it is, and show which disagreement to talk about first."},
   {"id":"vote","name":"The quiet vote","question":"Where do we disagree?","learn":"Seven roles give General ledger an average of 3. Not one of them says 3."},
   {"id":"times","name":"The Capability Times","question":"What would be news about our bank this morning?","learn":"Four programmes start in January, when six of their groups are overloaded. One month later, none is."},
   {"id":"fifty","name":"Fifty million","question":"Where does the next euro do the most?","learn":"Of each euro for Analytics and AI, 75 cents run away, because Data quality is weak."},
