@@ -7,7 +7,8 @@ import type { Mark } from '../scene/node.js'
 import { rounded } from '../scene/geometry.js'
 import type { Box } from '../scene/geometry.js'
 import { route } from '../scene/route.js'
-import { floorPlan } from './plan.js'
+import { floorPlan, nameSize, titleSize } from './plan.js'
+import type { Place } from './plan.js'
 import { count, defineView, list } from './view.js'
 
 export const redline = defineView({
@@ -48,10 +49,19 @@ export const redline = defineView({
       gap: 6,
       titleHeight: 25,
       key: 'redline',
+      grow: true,
     })
     const s = plan.scale
     const ox = (c.width - plan.width * s) / 2,
       oy = (c.height - plan.height * s) / 2
+    const room = (p: Place) => ({
+      width: p.width - 10,
+      height: p.height - 8,
+      min: 9,
+      weight: 700,
+      scale: s,
+    })
+    const normal = nameSize(c, plan, 12, (node) => c.names(node), room)
     const night = c.theme.dark
     const add = night ? '#2FB59D' : '#087961',
       del = night ? '#F07A6A' : '#C2321B',
@@ -85,8 +95,11 @@ export const redline = defineView({
             : kinds.has('renamed')
               ? c.tone(name)
               : undefined
-        const text = p.node.name + (kinds.has('renamed') ? ' (was ' + names.get(id) + ')' : '')
-        const size = top ? 14 : 12.5
+        const size = top ? titleSize(c, plan, 12, 14, 18) : titleSize(c, plan, 11, 12.5, 17)
+        const strong = top ? 700 : 600
+        const text = kinds.has('renamed')
+          ? c.text.cut(p.node.name + ' (was ' + names.get(id) + ')', size, w - 18, strong)
+          : c.title(p.node, size, w - 18, strong)
         wrap(
           [
             rect(x, y, w, h, {
@@ -95,8 +108,8 @@ export const redline = defineView({
               stroke: tone ?? null,
               'stroke-width': tone ? 1.6 : null,
             }),
-            c.label(x + 10, y + 17.3, c.text.cut(text, size, w - 18, top ? 700 : 600), size, {
-              'font-weight': top ? 700 : 600,
+            c.label(x + 10, y + plan.title / 2 + size * 0.34, text, size, {
+              'font-weight': strong,
               fill: tone ?? (top ? c.ink : c.quiet),
               'text-decoration': kinds.has('removed') || left ? 'line-through' : null,
             }),
@@ -116,42 +129,39 @@ export const redline = defineView({
           'stroke-dasharray': dash ? '5 4' : null,
           'data-mark': 1,
         })
-      const text = (value: string, fill: string, weight: number, strike = false) =>
-        c.block(
-          x + w / 2,
-          y + h / 2,
-          c.text.place([value, p.node.short], { width: w - 10, height: h - 8, max: 12, min: 9, weight }),
-          {
-            fill,
-            'font-weight': weight,
-            'text-decoration': strike ? 'line-through' : null,
-          },
-        )
-      if (left) wrap([at(c.ground, move, true), text(p.node.name, move, 500, true)], loud)
-      else if (kinds.has('added')) wrap([at(add, add), text(p.node.name, c.on(add), 700)], loud)
-      else if (kinds.has('removed')) wrap([at(c.ground, del), text(p.node.name, del, 600, true)], loud)
-      else if (kinds.has('moved')) wrap([at(move, move), text(p.node.name, c.on(move), 700)], loud)
+      const text = (fill: string, weight: number, strike = false) =>
+        c.block(x + w / 2, y + h / 2, c.name(p.node, { ...room(p), max: normal, weight }), {
+          fill,
+          'font-weight': weight,
+          'text-decoration': strike ? 'line-through' : null,
+        })
+      if (left) wrap([at(c.ground, move, true), text(move, 500, true)], loud)
+      else if (kinds.has('added')) wrap([at(add, add), text(c.on(add), 700)], loud)
+      else if (kinds.has('removed')) wrap([at(c.ground, del), text(del, 600, true)], loud)
+      else if (kinds.has('moved')) wrap([at(move, move), text(c.on(move), 700)], loud)
       else if (kinds.has('renamed')) {
         const fill = night ? '#3A3013' : '#FFF3D1'
-        const old = c.text.cut(names.get(id)!, 10.5, w - 10)
-        const now = c.text.place([p.node.name, p.node.short], {
+        const was = c.text.cut(names.get(id)!, 10.5, w - 10)
+        // The old name goes when the host asks for larger text.
+        const old = 10.5 * s >= c.text.floor ? 13 : 0
+        const now = c.name(p.node, {
+          ...room(p),
           width: w - 8,
-          height: h - 20,
-          max: 12,
-          min: 9,
-          weight: 700,
+          height: h - 7 - old,
+          max: normal,
           lines: 2,
         })
-        const total = 13 + now.height
+        const total = old + now.height
         wrap(
           [
             at(fill, name),
-            c.label(x + w / 2, y + (h - total) / 2 + 9.5, old, 10.5, {
-              'text-anchor': 'middle',
-              'text-decoration': 'line-through',
-              fill: night ? '#D8C38A' : '#6B4600',
-            }),
-            c.lines(x + w / 2, y + (h - total) / 2 + 13 + now.size, now.lines, now.size, now.leading, {
+            old > 0 &&
+              c.label(x + w / 2, y + (h - total) / 2 + 9.5, was, 10.5, {
+                'text-anchor': 'middle',
+                'text-decoration': 'line-through',
+                fill: night ? '#D8C38A' : '#6B4600',
+              }),
+            c.lines(x + w / 2, y + (h - total) / 2 + old + now.size, now.lines, now.size, now.leading, {
               'text-anchor': 'middle',
               'font-weight': 700,
               fill: c.on(fill),
@@ -159,7 +169,7 @@ export const redline = defineView({
           ],
           loud,
         )
-      } else wrap([at(c.theme.surface, c.theme.line), text(p.node.name, c.quiet, 500)], quiet)
+      } else wrap([at(c.theme.surface, c.theme.line), text(c.quiet, 500)], quiet)
     }
     // An arrow goes from the old place to the new place, through the gutters.
     const leaves = plan.places.filter((p) => p.leaf)

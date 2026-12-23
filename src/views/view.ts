@@ -6,7 +6,7 @@ import { g } from '../scene/node.js'
 import type { Attrs, Child, Mark } from '../scene/node.js'
 import type { Box } from '../scene/geometry.js'
 import { TextTools } from '../scene/text.js'
-import type { Fitted } from '../scene/text.js'
+import type { FitOptions, Fitted } from '../scene/text.js'
 import { pick } from '../scene/theme.js'
 import type { Theme } from '../scene/theme.js'
 
@@ -299,6 +299,13 @@ function within(mark: Mark, test: (m: Mark) => boolean): Mark | undefined {
   return undefined
 }
 
+/** How the host wants the names. */
+export interface Look {
+  names?: 'full' | 'short' | 'none'
+  /** The smallest name on the screen, in pixels. */
+  minText?: number
+}
+
 /** Everything that a view needs to draw. */
 export class Context extends Data {
   readonly text: TextTools
@@ -322,9 +329,10 @@ export class Context extends Data {
     private readonly params: ParamValues,
     /** A prefix for ids, so that two views can be in one page. */
     readonly uid: string,
+    private readonly look: Look = {},
   ) {
     super(data.atlas, data.view, data.encoding)
-    this.text = new TextTools(theme.fonts.label)
+    this.text = new TextTools(theme.fonts.label, look.minText)
     this.body = new TextTools(theme.fonts.body)
     this.ink = readable(ground, theme.dark ? '#0C1C24' : theme.ink, theme.dark ? theme.ink : '#FFFFFF')
     this.quiet = legible(mix(this.ink, ground, 0.32), ground, this.ink, 4.6)
@@ -351,6 +359,25 @@ export class Context extends Data {
       if (shape) shape.attrs = { ...shape.attrs, 'data-mark': 1 }
     }
     return mark
+  }
+
+  /** The names to try for a node, the best one first. The host can ask for short names only. */
+  names(node: Node): string[] {
+    return this.look.names === 'short' ? [node.short] : [node.name, node.short]
+  }
+  /** The name of a node in a box. The full name can be a little smaller before the short name replaces it. */
+  name(node: Node, o: FitOptions): Fitted {
+    const names = this.names(node)
+    const min = Math.max(o.min ?? 9, o.max * 0.83)
+    return this.text.fit(names[0], { ...o, min }) ?? this.text.place(names[names.length - 1], o)
+  }
+  /** The name of a node on one line: full, short, or cut when both are too long. */
+  title(node: Node, size: number, width: number, weight = 500): string {
+    const names = this.names(node)
+    return (
+      names.find((s) => this.text.width(s, size, weight) <= width) ??
+      this.text.cut(names[names.length - 1], size, width, weight)
+    )
   }
 
   label(x: number, y: number, text: string, size: number, attrs: Attrs = {}): Mark {
@@ -422,7 +449,15 @@ export class Context extends Data {
   /** Keep a slow layout. The key must name each input except the atlas, the view and the size. */
   keep<T>(key: string, make: () => T): T {
     return this.atlas.memo(
-      [this.view.id, this.width, this.height, this.theme.fonts.label.family, key].join('|'),
+      [
+        this.view.id,
+        this.width,
+        this.height,
+        this.theme.fonts.label.family,
+        this.look.names ?? 'full',
+        this.look.minText ?? 0,
+        key,
+      ].join('|'),
       make,
     )
   }

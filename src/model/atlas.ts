@@ -529,6 +529,34 @@ export class Atlas {
     return list
   }
 
+  /** The number of links to and from a node. For a group, links between its own capabilities do not count. */
+  degree(node: Node): { in: number; out: number } {
+    const own = new Set(node.leaves)
+    const out = { in: 0, out: 0 }
+    for (const l of this.links) {
+      if (own.has(l.to) && !own.has(l.from)) out.in++
+      if (own.has(l.from) && !own.has(l.to)) out.out++
+    }
+    return out
+  }
+
+  /** The links between two groups or two domains as one line each, the strongest first. */
+  linksBetween(level: 'group' | 'domain'): { from: Node; to: Node; count: number }[] {
+    return this.memo('between ' + level, () => {
+      const sums = new Map<string, { from: Node; to: Node; count: number }>()
+      for (const l of this.links) {
+        const from = l.from[level],
+          to = l.to[level]
+        if (from === to) continue
+        const key = from.id + '\n' + to.id
+        const sum = sums.get(key) ?? { from, to, count: 0 }
+        sum.count++
+        sums.set(key, sum)
+      }
+      return [...sums.values()].sort((a, b) => b.count - a.count)
+    })
+  }
+
   /** The earlier version, when the model has one. */
   get baseline(): Atlas | undefined {
     const b = this.input.baseline

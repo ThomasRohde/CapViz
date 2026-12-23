@@ -239,6 +239,64 @@ try {
   assert.equal(result.months, 3)
   assert.ok(result.event)
 
+  // What the host can set: the size of names on the screen, the box, the highlight and the zoom.
+  const set = await own.evaluate(async (lib) => {
+    const { mount, outline } = await import(lib)
+    const model = await (await fetch('models/retail-bank.json')).json()
+    const host = document.querySelector('#map')
+    host.style.cssText = 'width:390px;height:1200px'
+    let drawn = 0
+    const map = mount(host, {
+      model,
+      view: 'map',
+      fit: 'box',
+      motion: 0,
+      minText: 10,
+      highlight: ['pricing', 'kyc'],
+      highlightColor: '#d6336c',
+      rest: 0.5,
+      zoom: false,
+      over: (scene) => [outline(scene, 'fraud', { fill: 'none', stroke: 'red', id: 'mine' })],
+      onDraw: () => drawn++,
+    })
+    const svg = host.querySelector('svg')
+    const scale = (el) => el.getScreenCTM().a
+    const sizes = [...svg.querySelectorAll('.cv-figure text')].map(
+      (t) => Number(t.getAttribute('font-size')) * scale(t),
+    )
+    const box = svg.viewBox.baseVal
+    const pale = svg.querySelector('[data-cap="consent"]')
+    await new Promise((r) => setTimeout(r, 300))
+    svg.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 100, clientY: 300 }))
+    const zoomed = svg.viewBox.baseVal.width !== box.width
+    const mine = svg.querySelector('#mine').getBoundingClientRect()
+    const fraud = svg.querySelector('[data-cap="fraud"] [data-mark]').getBoundingClientRect()
+    const before = drawn
+    host.style.display = 'none'
+    await new Promise((r) => setTimeout(r, 200))
+    const hidden = drawn - before
+    host.style.display = ''
+    await new Promise((r) => setTimeout(r, 200))
+    const out = {
+      least: Math.min(...sizes),
+      names: sizes.length,
+      ratio: box.height / box.width,
+      rings: svg.querySelectorAll('.cv-rings [stroke="#d6336c"]').length,
+      rest: getComputedStyle(pale).opacity,
+      zoomed,
+      over: Math.abs(mine.x - fraud.x) + Math.abs(mine.width - fraud.width),
+      hidden,
+      shown: drawn - before,
+    }
+    map.destroy()
+    host.style.cssText = 'width:900px'
+    return out
+  }, '/lib/capviz.js')
+  assert.ok(set.least > 9.9 && set.names > 80, JSON.stringify(set))
+  assert.ok(Math.abs(set.ratio - 1200 / 390) < 0.02, JSON.stringify(set))
+  assert.deepEqual([set.rings, set.rest, set.zoomed, set.hidden, set.shown], [2, '0.5', false, 0, 0])
+  assert.ok(set.over < 8, JSON.stringify(set))
+
   // The keyboard can reach a capability and select it.
   await own.evaluate(async (lib) => {
     const { mount } = await import(lib)

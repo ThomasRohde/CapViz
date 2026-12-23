@@ -5,6 +5,7 @@ import type { Mark } from '../scene/node.js'
 import { random, range } from '../scene/geometry.js'
 import type { Point } from '../scene/geometry.js'
 import { count, defineView, list } from './view.js'
+import { groundOf } from '../scene/theme.js'
 
 interface Strip {
   item?: Item
@@ -59,7 +60,7 @@ export const bedrock = defineView({
   family: 'connection',
   guide:
     'The groups stand on the surface. The rock below is the technology that carries them. A wide layer carries many groups. Read down to find a weak layer. A cracked layer is at the end of its support.',
-  ground: (t) => (t.dark ? t.ground : '#E6EEF0'),
+  ground: (t) => groundOf(t, '#E6EEF0'),
   channels: [
     {
       key: 'systems',
