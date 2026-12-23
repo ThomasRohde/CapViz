@@ -226,7 +226,7 @@ export const balance = defineView({
   },
 })
 
-const least = (c: Context) => (c.width < 1000 ? 7.5 : 9.5)
+const least = (c: Context) => (c.width < 1000 ? 8.5 : 9.5)
 /** The name of a weight, or nothing when it is too small. */
 function nameOf(c: Context, node: Node, width: number, height: number) {
   const min = least(c)

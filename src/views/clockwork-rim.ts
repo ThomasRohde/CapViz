@@ -23,7 +23,7 @@ export function rimFor(c: Context, jewels: number, round: number): Rim {
   if (!jewels) return { named: false, rows: 0, depth: [0, 0] }
   if (round / jewels > 44) return { named: true, rows: 1, depth: [94, 61] }
   const rows = clamp(Math.ceil((jewels * ROW) / (round * 0.92)), 1, 6)
-  const depth = 13 + (rows - 1) * ROW + textOf(c) * 1.5
+  const depth = 15.5 + (rows - 1) * ROW + textOf(c) * 1.5
   return { named: false, rows, depth: [depth, depth] }
 }
 const textOf = (c: Context) => (c.width < 1000 ? 10 : 11.5)
@@ -156,8 +156,8 @@ function domains(
       return { ...d, texts: [d.domain.short + '  ' + much, d.domain.short, ''] }
     })
   const gap = 16
-  // The names have their own line, nearer to the gears.
-  const inner = edgeOf(f, bezel + depth[0] - size * 0.68)
+  // The names have their own line, nearer to the gears, but clear of the edge of the rim.
+  const inner = edgeOf(f, bezel + depth[0] - size * 0.68 - 2.8)
   const spots = range(360).map((i) => {
     const s = (i / 360) * inner.all
     return { s, ...inner.at(s) }

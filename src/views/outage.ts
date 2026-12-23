@@ -459,14 +459,22 @@ export const outage = defineView({
     })
     c.add(through(repaired, 24, { stroke: c.ink, 'stroke-width': 1.2, 'stroke-dasharray': '3 4' }))
     const helps = [...new Set(s.deadlocks.flatMap((d) => (d.broken === undefined ? [] : [d.broken])))]
-    for (const h of helps.slice(0, 3)) {
-      const text = 'Help for the loop'
-      const w = c.text.width(text, 11.5, 600) + 12
-      const xa = x(h) + w > x1 + 8 ? x(h) - w : x(h)
+    // Two flags that touch become one, which counts the loops.
+    const flagOf = (n: number) => (n > 1 ? 'Help for ' + n + ' loops' : 'Help for the loop')
+    const wideOf = (n: number) => c.text.width(flagOf(n), 11.5, 600) + 12
+    const flags: { at: number; n: number }[] = []
+    for (const h of [...helps].sort((a, b) => a - b).slice(0, 12)) {
+      const near = flags.at(-1)
+      if (near && x(h) - x(near.at) < 2 * wideOf(2)) near.n++
+      else flags.push({ at: h, n: 1 })
+      c.add(through(h, top + 6, { stroke: accent, 'stroke-width': 1.4 }))
+    }
+    for (const { at, n } of flags) {
+      const w = wideOf(n)
+      const xa = x(at) + w > x1 + 8 ? x(at) - w : x(at)
       c.add(
-        through(h, top + 6, { stroke: accent, 'stroke-width': 1.4 }),
         rect(xa, top + 6, w, 17, { fill: accent }),
-        c.label(xa + w / 2, top + 18.5, text, 11.5, {
+        c.label(xa + w / 2, top + 18.5, flagOf(n), 11.5, {
           'text-anchor': 'middle',
           'font-weight': 600,
           fill: c.on(accent),
