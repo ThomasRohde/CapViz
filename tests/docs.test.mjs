@@ -50,3 +50,13 @@ test('each JSON example in the guide to the model is correct JSON', () => {
   for (const [, code] of read('docs/model.md').matchAll(/```json\n([\s\S]*?)```/g))
     assert.doesNotThrow(() => JSON.parse(/^\s*"/.test(code) ? '{' + code + '}' : code), code)
 })
+
+test('GitHub runs each check of the website', () => {
+  const code = read('tests/pages.mjs')
+  const own = /const checks = \{([\s\S]*?)\n  \}/.exec(code)[1].matchAll(/^ {4}(\w+):/gm)
+  const parts = /const parts = \{(.*)\}/.exec(code)[1].matchAll(/(\w+)(: \w+)?/g)
+  const all = [...own, ...parts].map((m) => m[1])
+  assert.ok(all.length > 10)
+  const jobs = [...read('.github/workflows/ci.yml').matchAll(/^ +checks: (.+)$/gm)]
+  assert.deepEqual(jobs.flatMap((m) => m[1].split(' ')).sort(), all.sort())
+})
