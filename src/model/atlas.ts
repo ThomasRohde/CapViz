@@ -34,6 +34,19 @@ export interface AtlasOptions {
   root?: boolean
 }
 
+/** A capability that a search finds. It can be at a level that is not visible now. */
+export interface Hit {
+  id: string
+  name: string
+  short: string
+  /** The level in the full model, from 1. */
+  level: number
+  /** The names of the capabilities above it, from the top. */
+  path: string[]
+  /** The visible capability that stands for it, when there is one. */
+  node?: Node
+}
+
 function rootsOf(input: AtlasInput): { model: ModelInput; roots: readonly CapabilityInput[] } {
   if (Array.isArray(input)) return { model: {}, roots: input }
   if (!input || typeof input !== 'object')
@@ -56,6 +69,8 @@ interface Raw {
   input: CapabilityInput
   parent: Raw | null
   children: Raw[]
+  /** The number of capabilities at the end of each branch below this one. 1 for such a capability itself. */
+  ends: number
 }
 
 function read(roots: readonly CapabilityInput[], issues: Issue[]) {
@@ -76,12 +91,13 @@ function read(roots: readonly CapabilityInput[], issues: Issue[]) {
       })
     }
     if (byId.has(id)) throw new ModelError('duplicate-id', 'Two capabilities have the id ' + id, id)
-    const raw: Raw = { id, name, input, parent, children: [] }
+    const raw: Raw = { id, name, input, parent, children: [], ends: 1 }
     byId.set(id, raw)
     const children = input.children ?? []
     if (!Array.isArray(children))
       throw new ModelError('invalid-children', 'The children of ' + name + ' must be a list', id)
     raw.children = children.map((c, i) => visit(c, raw, path + '.' + (i + 1)))
+    if (raw.children.length) raw.ends = raw.children.reduce((a, c) => a + c.ends, 0)
     return raw
   }
   return { roots: roots.map((r, i) => visit(r, null, String(i + 1))), byId }
@@ -147,21 +163,40 @@ function checked(id: string, d: MeasureInput, issues: Issue[]) {
   }
 }
 
-function readMeasures(
-  all: Raw[],
+const given = (v: unknown) => v !== undefined && v !== null && v !== ''
+
+interface Attribute {
+  measure: Measure
+  /** True when the model gives the scale. */
+  scaled: boolean
+  own: ReadonlySet<Raw>
+  /** The capabilities with a value of their own or below them. */
+  above: ReadonlySet<Raw>
+}
+
+/** The attributes of the full model. They are the same for each focus and level. */
+function readAttributes(
+  all: Iterable<Raw>,
   declared: Readonly<Record<string, MeasureInput>>,
-  leaves: Raw[],
   issues: Issue[],
 ) {
   const values = new Map<string, unknown[]>()
-  for (const key of Object.keys(declared)) values.set(key, [])
-  for (const { input } of all)
-    for (const [key, v] of Object.entries(input)) {
-      if (reserved.has(key) || v === null || v === undefined || v === '') continue
-      if (!values.has(key)) values.set(key, [])
+  const owners = new Map<string, Set<Raw>>()
+  for (const key of Object.keys(declared)) {
+    values.set(key, [])
+    owners.set(key, new Set())
+  }
+  for (const raw of all)
+    for (const [key, v] of Object.entries(raw.input)) {
+      if (reserved.has(key) || !given(v)) continue
+      if (!values.has(key)) {
+        values.set(key, [])
+        owners.set(key, new Set())
+      }
       values.get(key)!.push(v)
+      owners.get(key)!.add(raw)
     }
-  const result = new Map<string, Measure>()
+  const result = new Map<string, Attribute>()
   for (const [id, list] of values) {
     const d = checked(id, declared[id] ?? {}, issues)
     const type = d.type ?? (list.length ? typeOf(list) : 'number')
@@ -173,12 +208,10 @@ function readMeasures(
       typeof c === 'string' ? { value, label: c } : { value, label: c.label ?? value, color: c.color },
     )
     const seen = type === 'category' ? [...new Set(list.map(String))] : []
-    const covered = leaves.filter((l) => {
-      for (let n: Raw | null = l; n; n = n.parent)
-        if (n.input[id] != null && n.input[id] !== '') return true
-      return false
-    }).length
-    result.set(id, {
+    const own = owners.get(id)!
+    const above = new Set<Raw>()
+    for (const raw of own) for (let r: Raw | null = raw; r && !above.has(r); r = r.parent) above.add(r)
+    const measure: Measure = {
       ...d,
       id,
       label:
@@ -196,9 +229,10 @@ function readMeasures(
         ...named,
         ...seen.filter((v) => !named.some((n) => n.value === v)).map((v) => ({ value: v, label: v })),
       ],
-      coverage: leaves.length ? covered / leaves.length : 0,
+      coverage: 0,
       declared: id in declared,
-    })
+    }
+    result.set(id, { measure, scaled: !!d.domain, own, above })
   }
   return result
 }
@@ -206,9 +240,39 @@ function readMeasures(
 const combine: Record<Aggregate, (v: number[]) => number> = {
   sum: (v) => v.reduce((a, b) => a + b, 0),
   mean: (v) => v.reduce((a, b) => a + b, 0) / v.length,
-  max: (v) => Math.max(...v),
-  min: (v) => Math.min(...v),
+  max: (v) => v.reduce((a, b) => Math.max(a, b)),
+  min: (v) => v.reduce((a, b) => Math.min(a, b)),
 }
+
+/** What all atlases of one model have in common. */
+interface Base {
+  model: ModelInput
+  roots: Raw[]
+  byId: Map<string, Raw>
+  attributes: Map<string, Attribute>
+  issues: Issue[]
+  made: Map<string, Atlas>
+}
+
+const keyOf = (o: AtlasOptions) => JSON.stringify([o.focus ?? null, o.level ?? 0, !!o.root])
+
+function baseOf(input: AtlasInput): Base {
+  const { model, roots: list } = rootsOf(input)
+  const issues: Issue[] = []
+  const { roots, byId } = read(list, issues)
+  if (!roots.length) throw new ModelError('empty-model', 'The model has no capabilities')
+  return {
+    model: model.roots === list ? model : { ...model, roots: list },
+    roots,
+    byId,
+    attributes: readAttributes(byId.values(), model.measures ?? {}, issues),
+    issues,
+    made: new Map(),
+  }
+}
+
+/** Letters without case and accents, so that a search for "resume" finds "Résumé". */
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 /**
  * One capability model, ready for every view. An atlas does not change the
@@ -230,36 +294,77 @@ export class Atlas {
   readonly sets = new Map<string, ItemSet>()
   readonly input: ModelInput
   readonly options: AtlasOptions
+  /**
+   * The number of visible capabilities at each level, below the focus. The first number is level 1.
+   * A capability that ends at a higher level counts at each level below it.
+   */
+  readonly levels: readonly number[]
+  private readonly base: Base
+  private readonly top: Raw[]
   private readonly byId = new Map<string, Node>()
   private readonly raw: Map<string, Raw>
   private readonly cache = new Map<string, unknown>()
 
-  constructor(input: AtlasInput, options: AtlasOptions = {}) {
-    const { model, roots: given } = rootsOf(input)
-    this.input = model.roots === given ? model : { ...model, roots: given }
+  constructor(input: AtlasInput, options: AtlasOptions = {}, base = baseOf(input)) {
+    this.base = base
+    this.input = base.model
     this.options = options
-    const { roots, byId } = read(given, this.issues)
-    this.raw = byId
-    if (!roots.length) throw new ModelError('empty-model', 'The model has no capabilities')
-    let top = roots
+    this.issues.push(...base.issues)
+    this.raw = base.byId
+    const { model, roots } = base
+    this.top = roots
     let name = model.name
     if (options.focus !== undefined) {
-      const f = byId.get(options.focus)
+      const f = this.raw.get(options.focus)
       if (!f)
         throw new ModelError('unknown-focus', 'No capability has the id ' + options.focus, options.focus)
-      top = f.children.length ? f.children : [f]
+      this.top = f.children.length ? f.children : [f]
       name = f.name
     } else if (roots.length === 1 && roots[0].children.length && !options.root) {
-      top = roots[0].children
+      this.top = roots[0].children
       name ??= roots[0].name
     }
     this.id = model.id ?? 'model'
     this.name = name ?? 'Capability map'
     this.source = model.source ?? model.name ?? ''
-    this.build(top, options.level ?? Infinity)
-    const visible = this.leaves.map((l) => byId.get(l.id)!)
-    this.measures = readMeasures([...byId.values()], model.measures ?? {}, visible, this.issues)
+    this.levels = this.count()
+    this.build(this.top, options.level ?? Infinity)
+    this.measures = this.measure()
     this.connect(model)
+    if (!base.made.has(keyOf(options))) base.made.set(keyOf(options), this)
+  }
+
+  private count() {
+    const levels: number[] = []
+    let ended = 0
+    for (let row = this.top; row.length; row = row.flatMap((r) => r.children)) {
+      levels.push(ended + row.length)
+      ended += row.filter((r) => !r.children.length).length
+    }
+    return levels
+  }
+
+  private measure(): ReadonlyMap<string, Measure> {
+    const raws = this.leaves.map((l) => this.raw.get(l.id)!)
+    const whole = raws.every((r) => !r.children.length)
+    const out = new Map<string, Measure>()
+    for (const [id, { measure, scaled, own, above }] of this.base.attributes) {
+      const known = (l: Raw) => {
+        if (above.has(l)) return true
+        for (let r = l.parent; r; r = r.parent) if (own.has(r)) return true
+        return false
+      }
+      const m = { ...measure, coverage: raws.length ? raws.filter(known).length / raws.length : 0 }
+      out.set(id, m)
+      // A sum of many capabilities is larger than each of them, so it needs a scale of its own.
+      if (!whole && !scaled && m.type === 'number' && m.aggregate === 'sum') {
+        const sums = this.leaves
+          .map((l) => this.leafValue(m, l))
+          .filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
+        if (sums.length) m.domain = scaleOf(sums, m.role)
+      }
+    }
+    return out
   }
 
   private build(top: Raw[], level: number) {
@@ -351,11 +456,16 @@ export class Atlas {
   private resolve(id: string): Node[] {
     const own = this.byId.get(id)
     if (own) return own.leaves
-    for (let r = this.raw.get(id)?.parent ?? null; r; r = r.parent) {
-      const n = this.byId.get(r.id)
-      if (n) return n.children.length ? [] : [n]
-    }
-    return []
+    const n = this.visible(id)
+    if (n) return n.children.length ? [] : [n]
+    return this.around(id) ? this.leaves : []
+  }
+
+  /** True when the focus is this capability, or is somewhere below it. */
+  private around(id: string) {
+    for (let r = this.raw.get(this.options.focus ?? ''); r; r = r.parent ?? undefined)
+      if (r.id === id) return true
+    return false
   }
 
   private connect(model: ModelInput) {
@@ -372,17 +482,25 @@ export class Atlas {
     const merged = new Map<string, Link>()
     for (const l of model.links ?? []) {
       if (!known(l?.from, 'A link') || !known(l?.to, 'A link')) continue
-      for (const from of this.resolve(l.from))
-        for (const to of this.resolve(l.to)) {
-          if (from === to) continue
-          const key = from.id + '\n' + to.id
-          const old = merged.get(key)
-          const delay = typeof l.delay === 'number' ? Math.max(0, l.delay) : undefined
-          if (old) {
-            old.weight += l.weight ?? 1
-            if (delay !== undefined) old.delay = Math.min(old.delay ?? Infinity, delay)
-          } else merged.set(key, { from, to, delay, weight: l.weight ?? 1, kind: l.kind })
-        }
+      if (this.around(l.from) || this.around(l.to)) continue
+      const suppliers = this.resolve(l.from),
+        receivers = this.resolve(l.to)
+      // A link between two large groups is not a link between each pair of their capabilities.
+      const pairs = suppliers.length * receivers.length
+      const many = Math.max(suppliers.length, receivers.length)
+      const some = pairs > 16
+      for (let k = 0; k < (some ? many : pairs); k++) {
+        const from = suppliers[some ? k % suppliers.length : Math.floor(k / receivers.length)],
+          to = receivers[k % receivers.length]
+        if (from === to) continue
+        const key = from.id + '\n' + to.id
+        const old = merged.get(key)
+        const delay = typeof l.delay === 'number' ? Math.max(0, l.delay) : undefined
+        if (old) {
+          old.weight += l.weight ?? 1
+          if (delay !== undefined) old.delay = Math.min(old.delay ?? Infinity, delay)
+        } else merged.set(key, { from, to, delay, weight: l.weight ?? 1, kind: l.kind })
+      }
     }
     this.links.push(...merged.values())
 
@@ -439,6 +557,119 @@ export class Atlas {
         dated,
       })
     }
+  }
+
+  /** The visible capability that stands for a capability of the full model: itself, or the one above it. */
+  visible(id: string): Node | undefined {
+    for (let r = this.raw.get(id); r; r = r.parent ?? undefined) {
+      const n = this.byId.get(r.id)
+      if (n) return n
+    }
+    return undefined
+  }
+
+  /** How many capabilities are below a visible one, but are not visible. */
+  below(node: Node): number {
+    const raw = this.raw.get(node.id)
+    return raw?.children.length && !node.children.length && !node.implicit ? raw.ends : 0
+  }
+
+  /** The number of capabilities below the focus at all levels, counted at the end of each branch. */
+  get total(): number {
+    return this.top.reduce((a, r) => a + r.ends, 0)
+  }
+
+  /** The opened capability and those above it, from the top. It is empty when there is no focus. */
+  get trail(): { id: string; name: string }[] {
+    const list: { id: string; name: string }[] = []
+    const single = this.base.roots.length === 1 && !this.options.root ? this.base.roots[0] : undefined
+    for (let r = this.raw.get(this.options.focus ?? ''); r; r = r.parent ?? undefined)
+      if (r !== single) list.unshift({ id: r.id, name: r.name })
+    return list
+  }
+
+  /** The model with all its levels and without a focus. */
+  get full(): Atlas {
+    return this.with({ focus: undefined, level: undefined })
+  }
+
+  /**
+   * The deepest level, below the focus, that has a value of a measure, or that a link or a set names.
+   * Below it, the data says nothing new.
+   */
+  deepest(what: { measure?: string; set?: string; links?: boolean }): number {
+    return this.memo('deepest ' + JSON.stringify(what), () => {
+      const depth = new Map<Raw, number>()
+      this.top.forEach(function walk(r) {
+        depth.set(r, (depth.get(r.parent!) ?? 0) + 1)
+        r.children.forEach(walk)
+      })
+      let most = 0
+      const note = (r: Raw | undefined) => (most = Math.max(most, (r && depth.get(r)) ?? 0))
+      const id = (v: unknown) => note(this.raw.get(typeof v === 'string' ? v : ''))
+      if (what.measure) this.base.attributes.get(what.measure)?.own.forEach(note)
+      if (what.links)
+        for (const l of this.input.links ?? [])
+          if (this.visible(l?.from) && this.visible(l?.to)) {
+            id(l.from)
+            id(l.to)
+          }
+      if (what.set)
+        for (const it of this.input.sets?.[what.set]?.items ?? [])
+          for (const c of it.capabilities ?? []) id(typeof c === 'string' ? c : c?.capability)
+      return Math.max(1, most)
+    })
+  }
+
+  /** The same part of the model at the deepest level with no more than `limit` capabilities. */
+  fit(limit: number): Atlas {
+    // The numbers grow with the level, so the levels that fit are the first ones.
+    const deep = this.levels.filter((n) => n <= limit).length
+    return this.with({ level: Math.max(1, deep) })
+  }
+
+  /** Find capabilities by the words in their names. It looks at all levels, also those that are not visible. */
+  search(text: string, max = 20): Hit[] {
+    const words = plain(text).split(/\s+/).filter(Boolean)
+    if (!words.length) return []
+    const index = this.shared('search', () =>
+      [...this.raw.values()].map((r) => {
+        const short = typeof r.input.short === 'string' ? r.input.short.trim() : ''
+        const path: string[] = []
+        for (let p = r.parent; p; p = p.parent) path.unshift(p.name)
+        const own = plain(r.name + (short && short !== r.name ? ' ' + short : ''))
+        return { r, path, short: short || r.name, own, up: plain(path.join(' ')) }
+      }),
+    )
+    const starts = (s: string, w: string) => s.startsWith(w) || s.includes(' ' + w)
+    const whole = words.join(' ')
+    const found: { q: (typeof index)[number]; cost: number }[] = []
+    for (const q of index) {
+      const inName = words.filter((w) => q.own.includes(w))
+      if (!inName.length && q.r.id.toLowerCase() !== whole) continue
+      if (!words.every((w) => q.own.includes(w) || q.up.includes(w) || q.r.id.toLowerCase() === whole))
+        continue
+      found.push({
+        q,
+        cost:
+          (q.own === whole ? 0 : q.own.startsWith(whole) ? 1 : starts(q.own, whole) ? 2 : 3) * 10 +
+          (words.length - inName.length) * 20 +
+          (words.every((w) => starts(q.own + ' ' + q.up, w)) ? 0 : 8) +
+          q.path.length,
+      })
+    }
+    // The sort is stable, so capabilities with the same rank keep the order of the model.
+    return found
+      .sort((a, b) => a.cost - b.cost)
+      .slice(0, max)
+      .map(({ q: { r, path, short } }) => ({
+        id: r.id,
+        name: r.name,
+        short,
+        level: path.length + 1,
+        path,
+        node: this.visible(r.id),
+      }))
   }
 
   find(id: string | undefined): Node | undefined {
@@ -576,9 +807,25 @@ export class Atlas {
     return this.cache.get(key) as T
   }
 
-  /** The same model with a different focus or level. */
+  private shared<T>(key: string, make: () => T): T {
+    return this.full.memo('shared ' + key, make)
+  }
+
+  /** The same model with a different focus or level. The same options give the same atlas again. */
   with(options: AtlasOptions): Atlas {
-    return new Atlas(this.input, { ...this.options, ...options })
+    const next = { ...this.options, ...options }
+    if (next.focus === undefined) delete next.focus
+    if (next.level === undefined) delete next.level
+    const key = keyOf(next)
+    let atlas = this.base.made.get(key)
+    if (!atlas) {
+      atlas = new Atlas(this.input, next, this.base)
+      // A level below the last one shows the same as no level.
+      if (next.level !== undefined && next.level >= atlas.levels.length)
+        atlas = this.with({ ...next, level: undefined })
+      this.base.made.set(key, atlas)
+    }
+    return atlas
   }
 }
 

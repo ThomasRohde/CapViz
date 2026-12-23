@@ -10,6 +10,7 @@ export const map = defineView({
   family: 'overview',
   guide:
     'Each box is a capability. Boxes sit in a group, and groups sit in a domain. The reading order is the order of the model. Colour can show any measure.',
+  limit: 200,
   channels: [
     {
       key: 'color',

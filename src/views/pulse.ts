@@ -22,6 +22,8 @@ export const pulse = defineView({
     'Each line shows the load on one group. Orange shows a load above the limit. The light columns show the times when no group is above the limit. Use these times for large changes.',
   aspect: 1.6,
   ground: (t) => (t.dark ? '#0A1A22' : '#0E2430'),
+  limit: 56,
+  counts: 'groups',
   channels: [
     {
       key: 'load',

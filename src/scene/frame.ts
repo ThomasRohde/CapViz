@@ -2,6 +2,8 @@ import type { Atlas } from '../model/atlas.js'
 import { ModelError } from '../model/types.js'
 import { Context, Data, support } from '../views/view.js'
 import type { Encoding, Finding, Legend, Param, ParamValues, Support, View } from '../views/view.js'
+import { detailed } from './detail.js'
+import type { Detail } from './detail.js'
 import type { Box } from './geometry.js'
 import { circle, g, h, line, markup, n, rect } from './node.js'
 import type { Mark } from './node.js'
@@ -22,8 +24,18 @@ export interface DrawOptions {
   params?: ParamValues
   theme?: ThemeInput
   fonts?: Fonts | 'atlas' | 'system'
+  /**
+   * How deep the drawing goes. `auto` is the default: a model with more capabilities than the view can
+   * show with readable names is drawn at a higher level. `all` draws each capability. A number is a level.
+   */
+  detail?: Detail
   /** `full` names where they fit, `short` names only, or `none`. The default is `full`. */
   names?: 'full' | 'short' | 'none'
+  /**
+   * The visible part of a view that shows more when a reader zooms in, such as the deep map. The numbers
+   * are places in `scene.figure`, from its corner. It must have the same shape as the figure.
+   */
+  window?: Box
   /** The smallest name in pixels. A name with no room at this size is cut or left out. */
   minText?: number
   /** Your own marks on top of the view. They are part of the drawing, also in a file. */
@@ -35,6 +47,8 @@ export interface DrawOptions {
 /** A finished drawing. It is plain data: make SVG from it, or read the places and findings. */
 export interface Scene {
   view: View
+  /** The part and the level of the model that the drawing shows. */
+  atlas: Atlas
   width: number
   height: number
   ground: string
@@ -44,6 +58,8 @@ export interface Scene {
   font: string
   marks: Mark[]
   defs: Mark[]
+  /** The place of the view in the picture, without the title and the legend. */
+  figure: Box
   /** The place of each capability in the picture. */
   places: ReadonlyMap<string, Box>
   findings: Finding[]
@@ -74,7 +90,7 @@ function values(atlas: Atlas, params: Param[], given: ParamValues): Record<strin
     } else if (p.type === 'choice')
       out[p.key] = p.options.some((o) => o.value === v) ? (v as string) : p.default
     else {
-      const node = typeof v === 'string' ? atlas.find(v) : undefined
+      const node = typeof v === 'string' ? (atlas.find(v) ?? atlas.visible(v)) : undefined
       out[p.key] = node ? node.id : p.default
     }
   }
@@ -159,18 +175,19 @@ function legendRow(c: Context, legends: readonly Legend[], x0: number, y0: numbe
 }
 
 /** Draw one view of a model. This is a pure function: it needs no browser. */
-export function drawView(atlas: Atlas, view: View, options: DrawOptions = {}): Scene {
+export function drawView(model: Atlas, view: View, options: DrawOptions = {}): Scene {
   const theme: Theme = makeTheme(options.theme, options.fonts)
-  const s = support(atlas, view, options.encode)
-  if (!s.ready) throw new MissingDataError(s, view.title)
-  const data = new Data(atlas, view, s.encoding)
-  const params = view.params?.(data) ?? []
-  const v = values(atlas, params, options.params ?? {})
   const poster = options.frame === 'poster'
   const width = Math.round(options.width ?? 1440)
   const height = Math.round(options.height ?? (poster ? width / 1.5 : width / (view.aspect ?? 1.75)))
   if (!(width >= 200 && height >= 150 && width <= 20000 && height <= 20000))
     throw new RangeError('The size must be from 200 by 150 to 20000 by 20000')
+  const atlas = detailed(model, view, width, height, options.detail, options.encode)
+  const s = support(atlas, view, options.encode)
+  if (!s.ready) throw new MissingDataError(s, view.title)
+  const data = new Data(atlas, view, s.encoding)
+  const params = view.params?.(data) ?? []
+  const v = values(atlas, params, options.params ?? {})
   const ground = view.ground?.(theme) ?? theme.ground
   const uid = options.uid ?? 'c' + Math.floor(random(atlas.id + view.id)() * 1e6).toString(36)
   const make = (w: number, ht: number) => new Context(data, w, ht, theme, ground, v, uid, options)
@@ -240,6 +257,7 @@ export function drawView(atlas: Atlas, view: View, options: DrawOptions = {}): S
   for (const [id, b] of c.places) places.set(id, { ...b, x: b.x + pad, y: b.y + top })
   const scene: Scene = {
     view,
+    atlas,
     width,
     height,
     ground,
@@ -248,6 +266,7 @@ export function drawView(atlas: Atlas, view: View, options: DrawOptions = {}): S
     font: theme.fonts.label.family,
     marks,
     defs: c.defs,
+    figure: { x: pad, y: top, width: c.width, height: c.height },
     places,
     findings: c.findings,
     description: c.description || view.question,

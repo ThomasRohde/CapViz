@@ -28,6 +28,21 @@ export function patch(el: Element, from: Mark, to: Mark) {
   }
   const a = from.children,
     b = to.children
+  if (keyed(a) && keyed(b)) {
+    const had = new Map<string, { mark: Mark; node: Element }>()
+    a.forEach((m, i) => had.set(keyOf(m)!, { mark: m as Mark, node: el.childNodes[i] as Element }))
+    let at = el.firstChild
+    for (const next of b as Mark[]) {
+      const old = had.get(keyOf(next)!)
+      had.delete(keyOf(next)!)
+      if (old) patch(old.node, old.mark, next)
+      const node = old?.node ?? create(next)
+      if (node === at) at = at.nextSibling
+      else el.insertBefore(node, at)
+    }
+    for (const old of had.values()) old.node.remove()
+    return
+  }
   for (let i = 0; i < b.length; i++) {
     const old = a[i],
       next = b[i]
@@ -45,6 +60,14 @@ export function patch(el: Element, from: Mark, to: Mark) {
     else node.replaceWith(create(next))
   }
   for (let i = a.length - 1; i >= b.length; i--) el.childNodes[i].remove()
+}
+const keyOf = (m: Mark | string) =>
+  typeof m === 'string' ? undefined : (m.attrs['data-cap'] as string | undefined)
+/** True for a list of capabilities without repeats. They keep their elements when the list changes. */
+function keyed(list: readonly (Mark | string)[]) {
+  if (list.length < 2) return false
+  const keys = new Set(list.map(keyOf))
+  return keys.size === list.length && !keys.has(undefined)
 }
 /** Two groups for different capabilities are not the same element. */
 const same = (a: Mark, b: Mark) => a.attrs['data-cap'] === b.attrs['data-cap']

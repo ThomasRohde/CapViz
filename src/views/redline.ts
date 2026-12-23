@@ -1,5 +1,5 @@
 import { Atlas } from '../model/atlas.js'
-import { compare, ghost, union } from '../model/compare.js'
+import { changesBelow, compare, ghost, union } from '../model/compare.js'
 import type { Change } from '../model/compare.js'
 import type { Node } from '../model/types.js'
 import { g, n, path, rect } from '../scene/node.js'
@@ -18,6 +18,7 @@ export const redline = defineView({
   family: 'change',
   guide:
     'Two versions of the model in one drawing. Capabilities without a change are quiet. Changes are loud. Each change has a place on the map, so reviewers can discuss it there.',
+  limit: 200,
   channels: [
     {
       key: 'baseline',
@@ -30,11 +31,16 @@ export const redline = defineView({
     const before = c.atlas.baseline!
     const { atlas } = c
     const all = c.keep('changes', () => {
-      const focus = atlas.options.focus
-      const old = focus && before.find(focus) ? before.with({ focus }) : before
-      return { old, changes: compare(old, atlas), both: new Atlas({ roots: union(old, atlas) }) }
+      const { focus, level } = atlas.options
+      const old = before.with({ focus: focus && before.full.find(focus) ? focus : undefined, level })
+      return {
+        old,
+        changes: compare(old, atlas),
+        both: new Atlas({ roots: union(old, atlas) }),
+        below: changesBelow(old, atlas),
+      }
     })
-    const { changes, both } = all
+    const { changes, both, below } = all
     const of = (kind: Change) => changes.filter((q) => q.kind === kind)
     const by = new Map<string, Set<Change>>()
     for (const q of changes) by.set(q.id, (by.get(q.id) ?? new Set()).add(q.kind))
@@ -120,6 +126,10 @@ export const redline = defineView({
         continue
       }
       const change = kinds.size > 0 || left
+      // Changes at a level that is not visible. The number says how many there are inside.
+      const inside = left ? 0 : (below.get(id) ?? 0)
+      const small = 10.5,
+        note = inside && small * s >= c.text.floor ? '+' + inside + (w > 96 ? ' inside' : '') : ''
       const at = (fill: string, stroke: string, dash = false) =>
         rect(x + 1, y + 1, w - 2, h - 2, {
           rx: 4,
@@ -166,6 +176,32 @@ export const redline = defineView({
               'font-weight': 700,
               fill: c.on(fill),
             }),
+          ],
+          loud,
+        )
+      } else if (inside) {
+        const fit = c.name(p.node, {
+          ...room(p),
+          height: h - 8 - (note ? 13 : 0),
+          max: normal,
+          weight: 600,
+        })
+        wrap(
+          [
+            at(c.theme.surface, move),
+            c.block(x + w / 2, y + h / 2 - (note ? 6.5 : 0), fit, { fill: c.ink, 'font-weight': 600 }),
+            !!note &&
+              c.label(
+                x + w / 2,
+                y + h / 2 + fit.height / 2 + 5,
+                note.slice(1).replace('inside', inside === 1 ? 'change' : 'changes'),
+                small,
+                {
+                  'text-anchor': 'middle',
+                  'font-weight': 700,
+                  fill: c.tone(move, c.theme.surface),
+                },
+              ),
           ],
           loud,
         )
@@ -228,6 +264,7 @@ export const redline = defineView({
       ),
     )
     const number = (kind: Change) => of(kind).length + ' ' + kind
+    const deeper = [...below].sort((a, b) => b[1] - a[1])
     c.legends.push({
       type: 'items',
       items: [
@@ -235,6 +272,7 @@ export const redline = defineView({
         { label: number('removed'), color: del, shape: 'ring' },
         { label: number('renamed'), color: name },
         { label: number('moved'), color: move },
+        ...(deeper.length ? [{ label: 'Changes inside', color: move, shape: 'ring' as const }] : []),
       ],
     })
     const real = (q: { id: string }) => atlas.find(q.id)
@@ -242,7 +280,8 @@ export const redline = defineView({
       of(kind)
         .map(real)
         .filter((x): x is Node => !!x)
-    if (!changes.length) c.find('The two versions have the same tree.')
+    if (!changes.length && !deeper.length) c.find('The two versions have the same tree.')
+    else if (!changes.length) c.find('The two versions are the same at this level.')
     else
       c.find(
         count(changes.length, 'change') +
@@ -260,6 +299,22 @@ export const redline = defineView({
         q.name + ' moved from ' + (q.from ?? 'the top level') + ' to ' + (q.to ?? 'the top level') + '.',
         [real(q)].filter((x): x is Node => !!x),
       )
+    if (deeper.length) {
+      const most = deeper.map(([id]) => atlas.find(id)!)
+      c.find(
+        count(
+          deeper.reduce((a, q) => a + q[1], 0),
+          'change',
+        ) +
+          ' more at deeper levels. Most are in ' +
+          list(
+            most.map((x) => x.short),
+            3,
+          ).replace(/ and \d+ more$/, '') +
+          '.',
+        most.slice(0, 3),
+      )
+    }
     c.description = 'The capability map with ' + changes.length + ' changes between two versions.'
   },
 })

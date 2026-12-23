@@ -26,6 +26,8 @@ export const compass = defineView({
   aspect: 1.75,
   ground: (t) => groundOf(t, '#F2F5F6'),
   follows: 'capability',
+  // It shows one capability and what it touches, so the size of the model makes no difference.
+  limit: Infinity,
   channels: [
     {
       key: 'links',

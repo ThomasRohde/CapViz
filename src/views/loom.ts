@@ -28,6 +28,8 @@ export const loom = defineView({
     'Vertical threads are capability groups. Horizontal threads are programmes. Where a programme goes over a group, it changes that group. It goes under the groups that it does not change. A red knot shows three or more programmes at the same time.',
   aspect: 1.6,
   ground: (t) => groundOf(t, '#F4F7F8'),
+  // The columns are domains, so the size of the model makes no difference.
+  limit: Infinity,
   channels: [
     {
       key: 'programmes',

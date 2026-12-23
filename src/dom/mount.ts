@@ -3,12 +3,13 @@ import type { AtlasInput, Node as Capability } from '../model/types.js'
 import { ModelError } from '../model/types.js'
 import { MissingDataError, drawView, sceneMark, toSvg } from '../scene/frame.js'
 import type { DrawOptions, Scene, SvgOptions } from '../scene/frame.js'
+import { detailed } from '../scene/detail.js'
 import type { Box } from '../scene/geometry.js'
 import type { Mark } from '../scene/node.js'
 import { mix, readable } from '../scene/color.js'
 import { dark, light, makeTheme } from '../scene/theme.js'
 import { viewOf } from '../views/index.js'
-import { Data, support } from '../views/view.js'
+import { Data, count, support } from '../views/view.js'
 import type { ParamValues, Support, View } from '../views/view.js'
 import { Controls } from './controls.js'
 import { toPng } from './files.js'
@@ -16,6 +17,7 @@ import type { PngOptions } from './files.js'
 import { movement } from './morph.js'
 import type { Movement } from './morph.js'
 import { create, patch } from './patch.js'
+import { Path } from './path.js'
 import { addStyle } from './style.js'
 
 export interface MountOptions extends DrawOptions {
@@ -24,7 +26,11 @@ export interface MountOptions extends DrawOptions {
   /** The same as `model`. */
   atlas?: Atlas | AtlasInput
   view?: string | View
-  /** The selected capability. */
+  /** The opened capability. The view shows what is inside. `null` is the full model. */
+  focus?: string | null
+  /** `false` hides the line above a large model with the path, the levels and the way back. */
+  path?: boolean
+  /** The selected capability. It can be at any level, also when only the one above it is visible. */
   selected?: string | null
   /** Capabilities to look at. All others become pale. */
   highlight?: readonly string[] | null
@@ -48,6 +54,8 @@ export interface MountOptions extends DrawOptions {
   minWidth?: number
   onSelect?: (id: string | null) => void
   onHover?: (id: string | null) => void
+  /** After a user opens a capability, or goes back up. */
+  onFocus?: (id: string | null) => void
   /** After a user changes a parameter. */
   onParams?: (params: Record<string, string | number>) => void
   /** After each drawing, also when data is missing. */
@@ -71,6 +79,7 @@ function equal(a: unknown, b: unknown): boolean {
 export class Mounted {
   /** The last drawing, or null when the view needs more data. */
   scene: Scene | null = null
+  /** The part and the level of the model that the view shows now. `atlas.full` is all of it. */
   atlas!: Atlas
   view!: View
   /** The movement between two views, while it runs. */
@@ -80,8 +89,14 @@ export class Mounted {
   private readonly live = document.createElement('div')
   private readonly controls = new Controls((key, value, live) => this.setParam(key, value, !live))
   private readonly uid = 'v' + (uids.next++).toString(36)
+  private readonly path = new Path(
+    (id) => this.open(id),
+    (level) => this.update({ detail: level, motion: this.time(900) }),
+  )
   private options: MountOptions = {}
   private given: MountOptions['model']
+  private whole!: Atlas
+  private focused: string | null = null
   private params: ParamValues = {}
   private selected: string | null = null
   private hovered: string | null = null
@@ -106,7 +121,7 @@ export class Mounted {
     this.tip.setAttribute('aria-hidden', 'true')
     this.live.className = 'cv-live'
     this.live.setAttribute('aria-live', 'polite')
-    element.replaceChildren(this.stage, this.controls.element, this.live)
+    element.replaceChildren(this.path.element, this.stage, this.controls.element, this.live)
     this.listen()
     this.watch = new ResizeObserver(() => {
       // A hidden element keeps its drawing. It gets a new one when it has a size again.
@@ -127,9 +142,11 @@ export class Mounted {
     this.options = { ...this.options, ...options }
     if (input) {
       this.given = input
-      this.atlas = input instanceof Atlas ? input : createAtlas(input)
+      this.whole = input instanceof Atlas ? input : createAtlas(input)
     }
-    if (!this.atlas) throw new ModelError('missing-model', 'Give a model to `mount`')
+    if (!this.whole) throw new ModelError('missing-model', 'Give a model to `mount`')
+    if ('focus' in options) this.focused = options.focus ?? null
+    if (this.focused && !this.whole.full.find(this.focused)) this.focused = null
     this.view = viewOf(this.options.view ?? 'map')
     const changed = old !== this.view
     if (changed) {
@@ -140,7 +157,8 @@ export class Mounted {
     const before = this.selected
     if ('selected' in options) this.selected = options.selected ?? null
     if ('highlight' in options) this.highlighted = options.highlight ?? null
-    if (this.selected && !this.atlas.find(this.selected)) this.selected = null
+    this.settle()
+    if (this.selected && !this.node(this.selected)) this.selected = null
     const other = before !== this.selected
     // A parameter that the host gives is stronger than the selection.
     const fixed = options.params?.[this.view.follows ?? ''] !== undefined
@@ -154,11 +172,12 @@ export class Mounted {
   private same(options: MountOptions): boolean {
     const free = [
       ...['selected', 'highlight', 'highlightColor', 'rest', 'zoom', 'motion', 'tooltip'],
-      ...['onSelect', 'onHover', 'onParams', 'onDraw'],
+      ...['onSelect', 'onHover', 'onFocus', 'onParams', 'onDraw'],
     ]
     return Object.entries(options).every(([key, value]) => {
       if (free.includes(key)) return true
       if (key === 'model' || key === 'atlas') return value === this.given
+      if (key === 'focus') return (value ?? null) === this.focused
       if (key === 'params')
         return Object.entries(value ?? {}).every(([k, v]) => v === undefined || v === this.scene?.values[k])
       return equal(value, this.options[key as keyof MountOptions])
@@ -168,6 +187,53 @@ export class Mounted {
   /** Select a capability, or nothing. */
   select(id: string | null): this {
     return this.update({ selected: id })
+  }
+
+  /**
+   * Open a capability: the view shows what is inside, at the best level for its size. A capability with
+   * nothing inside opens the one above it. `null` shows the full model again.
+   */
+  open(id: string | null): this {
+    const node = id === null ? undefined : this.whole.full.find(id)
+    if (id !== null && !node) return this
+    const top = this.root
+    const next = node && !node.children.length ? (node.parent?.id ?? null) : id
+    const before = this.focused ?? top
+    if ((next ?? top) === before) return this
+    this.focused = next === top ? null : next
+    if (typeof this.options.detail === 'number') this.options.detail = undefined
+    this.zoom = null
+    this.hovered = null
+    const selected = this.selected
+    this.settle()
+    // On the way up, the selection shows where the reader comes from.
+    const from = before && this.atlas.find(before)
+    if (from) this.selected = before
+    else if (selected && !this.node(selected)) this.selected = null
+    if (selected !== this.selected) this.follow()
+    this.render(this.time(1000))
+    this.live.textContent =
+      this.atlas.name + '. ' + this.path.element.querySelector('.cv-says')?.textContent
+    this.options.onFocus?.(this.focused)
+    if (selected !== this.selected) this.options.onSelect?.(this.selected)
+    return this
+  }
+
+  /** Go back to the capability above the opened one. */
+  up(): this {
+    if (!this.focused) return this
+    return this.open(this.atlas.trail.at(-2)?.id ?? null)
+  }
+
+  /** Show a capability of any level: open the part of the model where it is visible, and select it. */
+  reveal(id: string): this {
+    const node = this.whole.full.find(id)
+    if (!node) return this
+    const above = this.whole.full.path(node).slice(0, -1)
+    const places = [this.focused, null, ...above.map((n) => n.id)]
+    const place = places.find((focus) => this.level(focus).find(id)) ?? above.at(-1)?.id ?? null
+    this.open(place)
+    return this.select(id)
   }
 
   /** Put a thin ring round a capability, for example when the pointer is on it in another view. */
@@ -225,10 +291,55 @@ export class Mounted {
     return this.scene
   }
 
+  /** The capability that the host opened itself, by the focus of its atlas. */
+  private get root() {
+    return this.whole.options.focus ?? null
+  }
+
+  /** The atlas for a focus, at the level that suits the view, its size and the options. */
+  private level(focus: string | null): Atlas {
+    const { width, height } = this.measure()
+    const part = focus ? this.whole.with({ focus }) : this.whole
+    try {
+      return detailed(part, this.view, width, height, this.options.detail, this.options.encode)
+    } catch {
+      // An encoding that does not fit gives its error in the drawing.
+      return part
+    }
+  }
+
+  /** Find the atlas to draw, and show the path above it when the model is large. */
+  private settle() {
+    const { full } = this.whole
+    this.path.element.hidden = this.options.path === false || !(this.focused || full.total > 200)
+    this.atlas = this.level(this.focused)
+  }
+
+  /** The visible capability for an id: itself, or the one above it that stands for it. */
+  private node(id: string): Capability | undefined {
+    return this.atlas.find(id) ?? this.atlas.visible(id)
+  }
+
+  /** How many capabilities are inside this one, but are not visible. */
+  private inside(node: Capability) {
+    return node.leaves.reduce((a, l) => a + this.atlas.below(l), 0)
+  }
+
+  private place() {
+    if (this.path.element.hidden) return
+    const node = this.selected ? this.node(this.selected) : undefined
+    const count = node ? this.inside(node) : 0
+    this.path.show({
+      atlas: this.atlas,
+      root: this.root,
+      inside: node && count ? { id: node.id, name: node.short, count } : null,
+    })
+  }
+
   /** The selection sets the parameter that follows it. */
   private follow() {
     const key = this.view.follows
-    const node = this.selected ? this.atlas.find(this.selected) : undefined
+    const node = this.selected ? this.node(this.selected) : undefined
     if (key && node)
       this.params = { ...this.params, [key]: (node.leaves.includes(node) ? node : node.leaves[0]).id }
   }
@@ -249,6 +360,7 @@ export class Mounted {
 
   private render(motion?: number) {
     this.transition?.finish()
+    this.settle()
     const { atlas, view } = this
     const theme = makeTheme(this.options.theme, this.options.fonts)
     this.state = support(atlas, view, this.options.encode)
@@ -257,6 +369,7 @@ export class Mounted {
     host.setProperty('--cv-tip', theme.dark ? '#EAF2F4' : '#102B35')
     host.setProperty('--cv-tip-ink', theme.dark ? '#0C1C24' : '#FFFFFF')
     host.setProperty('--cv-font', theme.fonts.label.family)
+    this.place()
     if (!this.state.ready) {
       this.empty(theme.ground, theme.ink)
       return
@@ -266,6 +379,8 @@ export class Mounted {
     if (this.stage.clientWidth) this.last = { width }
     const scene = drawView(atlas, view, {
       ...this.options,
+      // The level is chosen above, for the same size.
+      detail: atlas.options.level ?? 'all',
       params: this.params,
       width,
       height,
@@ -293,7 +408,7 @@ export class Mounted {
         old.classList.replace('cv-new', 'cv-old')
         this.stage.append(svg)
         this.svgEl = svg
-        const move = movement(old, svg, atlas, time)
+        const move = movement(old, svg, atlas.full, time)
         this.transition = move
         void move.done.then(() => {
           if (this.transition === move) this.transition = null
@@ -387,7 +502,8 @@ export class Mounted {
     ]
     const own = all(id)
     if (own.length) return own
-    const node = this.atlas.find(id)
+    const node = this.node(id)
+    if (node && node.id !== id) return this.elements(node.id)
     for (let n = node?.parent ?? null; n; n = n.parent) {
       const up = all(n.id)
       if (up.length && node!.leaves.includes(node!)) return up
@@ -405,9 +521,7 @@ export class Mounted {
     svg.style.setProperty('--cv-rest', String(clamp(this.options.rest ?? 0.16, 0, 1)))
     if (lit?.length) {
       const own = new Set(lit.flatMap((id) => this.elements(id)))
-      const nodes = lit
-        .flatMap((id) => this.atlas.find(id)?.leaves ?? [])
-        .flatMap((l) => this.elements(l.id))
+      const nodes = lit.flatMap((id) => this.node(id)?.leaves ?? []).flatMap((l) => this.elements(l.id))
       for (const el of [...own, ...nodes]) el.classList.add('cv-on')
       svg.classList.toggle('cv-groups', !svg.querySelector('.cv-figure [data-cap]:not([data-group])'))
     }
@@ -464,6 +578,7 @@ export class Mounted {
     if (this.selected) add(this.selected, this.scene.dark ? '#FFFFFF' : this.scene.ink, 3)
     if (this.hovered && this.hovered !== this.selected) add(this.hovered, this.scene.ink, 1.6)
     if (rings.childNodes.length) svg.append(rings)
+    this.place()
   }
 
   // Zoom ----------------------------------------------------------------------------------------
@@ -515,7 +630,8 @@ export class Mounted {
       (e.target as Element).closest?.('[data-cap]')?.getAttribute('data-cap') ?? null
     const pointers = new Map<number, { x: number; y: number }>()
     let moved = false,
-      spread = 0
+      spread = 0,
+      first: string | null = null
 
     on('pointermove', (e) => {
       if (!active()) return
@@ -566,11 +682,22 @@ export class Mounted {
         return
       }
       const id = capAt(e)
+      // The second click of a double click opens what the first one selected.
+      if (e.detail > 1 && opens(first)) return
+      first = id
       this.choose(id === this.selected ? null : id)
       if (id) this.hover(id, e)
     })
+    const opens = (id: string | null) => {
+      const node = id ? this.node(id) : undefined
+      return !!node && this.inside(node) > 0
+    }
     const zooms = () => active() && this.options.zoom !== false
     on('dblclick', (e) => {
+      if (this.options.interactive !== false && this.scene && opens(first)) {
+        this.open(first)
+        return
+      }
       if (!zooms()) return
       const p = this.point(e)
       this.zoomAt(this.zoom ? 1e-3 : 2.4, p.x, p.y)
@@ -598,7 +725,9 @@ export class Mounted {
         const next = this.next(this.hovered ?? this.selected, way)
         if (next) this.hover(next)
       } else if ((e.key === 'Enter' || e.key === ' ') && this.hovered)
-        this.choose(this.hovered === this.selected ? null : this.hovered)
+        if (this.hovered === this.selected && opens(this.hovered)) this.open(this.hovered)
+        else this.choose(this.hovered === this.selected ? null : this.hovered)
+      else if (e.key === 'Backspace' && this.focused) this.up()
       else if (e.key === 'Escape' && (this.selected || this.hovered || this.zoom)) {
         this.hover(null)
         if (this.zoom) this.zoomReset()
@@ -650,7 +779,7 @@ export class Mounted {
     this.selected = id
     this.options.onSelect?.(id)
     const key = this.view.follows
-    const node = id ? this.atlas.find(id) : undefined
+    const node = id ? this.node(id) : undefined
     const leaf = node && (node.leaves.includes(node) ? node : node.leaves[0])
     if (key && leaf && this.params[key] !== leaf.id) this.setParam(key, leaf.id)
     else this.show()
@@ -663,7 +792,7 @@ export class Mounted {
       this.show()
       this.options.onHover?.(id)
     }
-    const node = id ? this.atlas.find(id) : undefined
+    const node = id ? this.node(id) : undefined
     if (!node || !this.scene || this.options.tooltip === false) {
       this.tip.classList.remove('cv-show')
       return
@@ -722,6 +851,16 @@ export class Mounted {
       for (const [k, v] of rows) dl.append(el('dt', k), el('dd', v))
       box.append(dl)
     }
+    const inside = this.inside(node)
+    if (inside)
+      box.append(
+        el(
+          'p',
+          count(inside, 'capability') +
+            ' inside.' +
+            (matchMedia('(hover: hover)').matches ? ' Double-click to open.' : ''),
+        ),
+      )
     return box
   }
 }
@@ -756,9 +895,9 @@ export function facts(data: Data, node: Capability): [string, string][] {
         ])
     } else if (ch.kind === 'links') {
       const own = new Set(node.leaves)
-      const count = (a: 'from' | 'to', b: 'from' | 'to') =>
+      const sides = (a: 'from' | 'to', b: 'from' | 'to') =>
         new Set(atlas.links.filter((l) => own.has(l[a]) && !own.has(l[b])).map((l) => l[b])).size
-      rows.push(['Needs', String(count('to', 'from'))], ['Is needed by', String(count('from', 'to'))])
+      rows.push(['Needs', String(sides('to', 'from'))], ['Is needed by', String(sides('from', 'to'))])
     }
   }
   return rows

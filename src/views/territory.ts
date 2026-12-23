@@ -16,6 +16,7 @@ export const territory = defineView({
   guide:
     'Land area shows the size of the measure. Each country is a domain. Black lines are the borders of domains. White lines are the borders of groups. Point at a small area to see its name.',
   ground: (t) => groundOf(t, '#CFE2E8', '#0B2733'),
+  limit: 200,
   channels: [
     {
       key: 'size',

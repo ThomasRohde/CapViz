@@ -12,6 +12,7 @@ export const wordmap = defineView({
   family: 'overview',
   guide:
     'This map has no boxes. Large and heavy words are important to the strategy. Orange words with a dot have a large gap to the target. All words are text, so you can search them and copy them.',
+  limit: 200,
   channels: [
     {
       key: 'size',

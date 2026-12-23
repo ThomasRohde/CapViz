@@ -12,6 +12,7 @@ export const fog = defineView({
   guide:
     'A heat map hides old data. The number is the value at the last assessment. Fog covers a capability that nobody assessed for a long time. Move the time to see the map without new assessments.',
   ground: (t) => (t.dark ? '#1B2A32' : '#C3CFD4'),
+  limit: 130,
   channels: [
     {
       key: 'value',

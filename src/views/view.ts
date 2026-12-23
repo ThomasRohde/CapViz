@@ -1,7 +1,7 @@
 import { Atlas } from '../model/atlas.js'
 import { ModelError } from '../model/types.js'
 import type { ItemSet, Item, Link, Measure, MeasureType, Node } from '../model/types.js'
-import { legible, mix, ramp, readable } from '../scene/color.js'
+import { carry, legible, mix, ramp, readable } from '../scene/color.js'
 import { g } from '../scene/node.js'
 import type { Attrs, Child, Mark } from '../scene/node.js'
 import type { Box } from '../scene/geometry.js'
@@ -114,6 +114,18 @@ export interface View {
   ground?: (theme: Theme) => string
   /** The width divided by the height that suits the view best. */
   aspect?: number
+  /**
+   * How much the view shows with readable names at 1200 by 800. The default is 200 capabilities.
+   * A larger model is drawn at a higher level, and a reader can open each part of it.
+   */
+  limit?: number
+  /** What `limit` counts: the visible capabilities, the groups, or a number of your own. */
+  counts?: 'capabilities' | 'groups' | ((data: Data) => number)
+  /**
+   * For a view that shows more when a reader zooms in: the place of each capability in the full drawing.
+   * The view draws again at each step of a zoom, and `c.window` is the part that is visible.
+   */
+  sheet?: (atlas: Atlas, width: number, height: number) => ReadonlyMap<string, Box>
   draw: (c: Context) => void
 }
 
@@ -304,6 +316,8 @@ export interface Look {
   names?: 'full' | 'short' | 'none'
   /** The smallest name on the screen, in pixels. */
   minText?: number
+  /** The visible part of a view with a `sheet`. */
+  window?: Box
 }
 
 /** Everything that a view needs to draw. */
@@ -319,6 +333,8 @@ export class Context extends Data {
   /** Where each capability is. Selection, keyboard use and movement between views need it. */
   readonly places = new Map<string, Box>()
   description = ''
+  /** The visible part of the full drawing. It is all of it, unless the view has a `sheet`. */
+  readonly window: Box
 
   constructor(
     data: Data,
@@ -332,6 +348,7 @@ export class Context extends Data {
     private readonly look: Look = {},
   ) {
     super(data.atlas, data.view, data.encoding)
+    this.window = (data.view.sheet && look.window) || { x: 0, y: 0, width, height }
     this.text = new TextTools(theme.fonts.label, look.minText)
     this.body = new TextTools(theme.fonts.body)
     this.ink = readable(ground, theme.dark ? '#0C1C24' : theme.ink, theme.dark ? theme.ink : '#FFFFFF')
@@ -432,14 +449,22 @@ export class Context extends Data {
   tone(color: string, ground = this.ground) {
     return legible(mix(color, this.ink, 0.25), ground, this.ink)
   }
+  private get dark() {
+    return this.theme.dark ? '#0C1C24' : '#102B35'
+  }
+  /** The text colour for a ground. */
   on(ground: string) {
-    return readable(ground, this.theme.dark ? '#0C1C24' : '#102B35')
+    return readable(ground, this.dark)
+  }
+  /** A colour that carries text: a little paler or deeper when no text is easy to read on it. */
+  plate(color: string) {
+    return carry(color, this.dark)
   }
   scale(part: number | undefined) {
-    return part === undefined ? this.empty : ramp(this.theme.scale, part)
+    return part === undefined ? this.empty : this.plate(ramp(this.theme.scale, part))
   }
   heat(part: number | undefined) {
-    return part === undefined ? this.empty : ramp(this.theme.heat, part)
+    return part === undefined ? this.empty : this.plate(ramp(this.theme.heat, part))
   }
   /** The colour of a capability without a value. */
   get empty() {

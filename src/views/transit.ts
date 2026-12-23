@@ -28,6 +28,9 @@ export const transit = defineView({
   family: 'connection',
   guide:
     'Each line is a journey. Each station is a capability. A large station is on two journeys or more, so a fault there stops them all. A yellow station is weak.',
+  limit: 80,
+  // The stations on the map, not the capabilities of the model.
+  counts: (data) => new Set(lines(data).flatMap((i) => i.nodes)).size,
   channels: [
     {
       key: 'journeys',

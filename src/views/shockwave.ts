@@ -24,6 +24,35 @@ const reachOf = (data: Data) => {
   return { timed, best }
 }
 
+/** A box that is turned round its middle. */
+interface Turned {
+  x: number
+  y: number
+  turn: number
+  width: number
+  height: number
+}
+/** A name on a ray, with the places where it can stand. The best place is first. */
+interface Name {
+  l: Node
+  time: number
+  boxes: (Turned & { end: boolean })[]
+  mark: (end: boolean) => Mark
+}
+/** True when two turned boxes touch. */
+function crosses(a: Turned, b: Turned) {
+  const far = (a.width + b.width + a.height + b.height) / 2
+  if (Math.abs(a.x - b.x) > far || Math.abs(a.y - b.y) > far) return false
+  for (const t of [a.turn, a.turn + Math.PI / 2, b.turn, b.turn + Math.PI / 2]) {
+    const X = Math.cos(t),
+      Y = Math.sin(t)
+    const half = (q: Turned) =>
+      (q.width * Math.abs(Math.cos(q.turn - t)) + q.height * Math.abs(Math.sin(q.turn - t))) / 2
+    if (Math.abs((a.x - b.x) * X + (a.y - b.y) * Y) >= half(a) + half(b)) return false
+  }
+  return true
+}
+
 const longTime = (h: number) =>
   h && h % 168 === 0 ? count(h / 168, 'week') : h && h % 24 === 0 ? count(h / 24, 'day') : count(h, 'hour')
 
@@ -39,6 +68,7 @@ export const shockwave = defineView({
   aspect: 1.5,
   ground: (t) => (t.dark ? '#0A1A22' : '#0E2430'),
   follows: 'capability',
+  limit: 160,
   channels: [
     {
       key: 'links',
@@ -123,15 +153,22 @@ export const shockwave = defineView({
         }),
       )
     const gap = Math.min(0.06, 0.5 / domains.length)
-    const step = (2 * Math.PI - domains.length * gap) / leaves.length
     const hit = (l: Node) => l !== start && (time.get(l) ?? Infinity) <= end
-    let a = -Math.PI / 2 + gap / 2
+    // Domains with many names get more of the circle.
+    const share = domains.map((d) => d.leaves.length + 3 * d.leaves.filter(hit).length)
+    const top = 0.2
+    const unit = (2 * Math.PI - top - domains.length * gap) / share.reduce((a, b) => a + b, 0)
+    let a = -Math.PI / 2 + (gap + top) / 2
     const rays: Mark[] = [],
       dots: Mark[] = []
-    const size = Math.max(9, Math.min(13.5, R / 28))
-    for (const d of domains) {
+    const crowd = leaves.filter(hit).length > 70 || R < 190
+    const size = Math.max(9, Math.min(13.5, R / 28)) * (crowd ? 0.9 : 1)
+    const names: Name[] = [],
+      spots: Turned[] = []
+    domains.forEach((d, index) => {
       const from = a,
-        to = a + d.leaves.length * step
+        to = a + share[index] * unit
+      const step = (to - from) / d.leaves.length
       const hue = c.color(d)
       const bright = c.theme.dark ? hue : c.shade(hue, 0.25)
       const pale = c.shade(hue, 0.35)
@@ -142,15 +179,9 @@ export const shockwave = defineView({
       const big = to - from > Math.PI ? 1 : 0
       const [tx, ty] = polar(cx, cy, R + 13, m)
       const deg = (m * 180) / Math.PI + 90
-      const arc = (to - from) * (R + 13)
-      const name = c.text.place(d.short, {
-        width: arc + 20,
-        height: 18,
-        max: 15,
-        min: 9,
-        weight: 700,
-        lines: 1,
-      })
+      const arc = (to - from + gap) * (R + 13) - 8
+      const title = { width: arc, height: 18, max: 15, min: 9, weight: 700, lines: 1 }
+      const name = arc > 60 ? c.text.place(d.short, title) : c.text.fit(d.short, title)
       rays.push(
         c.cap(
           d,
@@ -173,29 +204,33 @@ export const shockwave = defineView({
               ey.toFixed(1),
             { fill: 'none', stroke: bright, 'stroke-width': 4 },
           ),
-          c.label(0, 0, name.lines[0], name.size, {
-            x: null,
-            y: null,
-            transform:
-              'translate(' +
-              tx.toFixed(1) +
-              ' ' +
-              ty.toFixed(1) +
-              ') rotate(' +
-              (flip ? deg + 180 : deg).toFixed(1) +
-              ')',
-            dy: flip ? 10 : 0,
-            'text-anchor': 'middle',
-            'font-weight': 700,
-          }),
+          name &&
+            c.label(0, 0, name.lines[0], name.size, {
+              x: null,
+              y: null,
+              transform:
+                'translate(' +
+                tx.toFixed(1) +
+                ' ' +
+                ty.toFixed(1) +
+                ') rotate(' +
+                (flip ? deg + 180 : deg).toFixed(1) +
+                ')',
+              dy: flip ? 10 : 0,
+              'text-anchor': 'middle',
+              'font-weight': 700,
+            }),
         ),
       )
       // Capabilities that feel the failure share the full sector, so that their names have room.
       const struck = d.leaves.filter(hit)
       d.leaves.forEach((l, i) => {
         const k = struck.indexOf(l)
-        const t = k < 0 ? from + (i + 0.5) * step : from + ((k + 0.5) * (to - from)) / struck.length
         const at = l === start ? 0 : k < 0 ? R - 13 : ringAt(time.get(l)!)
+        let t = k < 0 ? from + (i + 0.5) * step : from + ((k + 0.5) * (to - from)) / struck.length
+        // The names of the rings stand at the top, so no dot goes there.
+        if (k >= 0 && Math.sin(t) < 0 && Math.abs(at * Math.cos(t)) < 36)
+          t = -Math.PI / 2 + (index < domains.length / 2 ? 1 : -1) * Math.asin(Math.min(1, 36 / at))
         const [x, y] = polar(cx, cy, at, t)
         const lit = k >= 0 && time.get(l)! <= now
         const left = Math.cos(t) < 0,
@@ -208,46 +243,89 @@ export const shockwave = defineView({
             l,
             { x: x - 6, y: y - 6, width: 12, height: 12 },
             { opacity: k >= 0 && !lit ? 0.3 : null },
-            circle(x, y, k >= 0 ? 5.5 : 3, { fill: k >= 0 ? pale : '#5E7F8F', 'data-mark': 1 }),
-            k >= 0 &&
-              c.label(0, 0, l.short, size, {
-                x: end1 ? -10 : 10,
-                y: null,
-                transform:
-                  'translate(' +
-                  x.toFixed(1) +
-                  ' ' +
-                  y.toFixed(1) +
-                  ') rotate(' +
-                  (left ? angle + 180 : angle).toFixed(1) +
-                  ')',
-                dy: size * 0.33,
-                'text-anchor': end1 ? 'end' : 'start',
-                'font-weight': 600,
-              }),
+            circle(x, y, k >= 0 ? (crowd ? 4 : 5.5) : 3, {
+              fill: k >= 0 ? pale : '#5E7F8F',
+              'data-mark': 1,
+            }),
           ),
         )
+        if (k < 0) return
+        const width = c.text.width(l.short, size, 600)
+        const turn = left ? t + Math.PI : t
+        // The name can stand on both sides of its dot.
+        const boxes = [end1, !end1]
+          .filter((end) => (left === end ? at + 14 + width < R - 18 : at - 14 - width > core))
+          .map((end) => {
+            const middle = (end ? -1 : 1) * (10 + width / 2)
+            return {
+              x: x + middle * Math.cos(turn),
+              y: y + middle * Math.sin(turn),
+              turn,
+              width: width + 6,
+              height: size * 1.02,
+              end,
+            }
+          })
+        names.push({
+          l,
+          time: time.get(l)!,
+          boxes,
+          mark: (end) =>
+            c.label(0, 0, l.short, size, {
+              x: end ? -10 : 10,
+              y: null,
+              transform:
+                'translate(' +
+                x.toFixed(1) +
+                ' ' +
+                y.toFixed(1) +
+                ') rotate(' +
+                (left ? angle + 180 : angle).toFixed(1) +
+                ')',
+              dy: size * 0.33,
+              'text-anchor': end ? 'end' : 'start',
+              'font-weight': 600,
+            }),
+        })
+        spots.push({ x, y, turn, width: crowd ? 6 : 9, height: crowd ? 6 : 9 })
       })
       a = to + gap
+    })
+    const pills = stops.map(([t, label]) => ({
+      x: cx,
+      y: cy - ringAt(t) - (t === end ? 13 : 11),
+      turn: 0,
+      width: c.text.width(label, 12, 600) + 14,
+      height: 17,
+      label,
+    }))
+    // The first ones to feel it get their names first. A name with no room is in the tooltip only.
+    const taken: Turned[] = [...pills, ...spots]
+    const kept: { l: Node; box: Turned; mark: Mark }[] = []
+    for (const q of names.sort((p, q) => p.time - q.time || p.l.index - q.l.index)) {
+      const box = q.boxes.find((b) => !taken.some((o) => crosses(o, b)))
+      if (!box) continue
+      taken.push(box)
+      if (q.time <= now) kept.push({ l: q.l, box, mark: q.mark(box.end) })
     }
     const name = c.text.place(start.short, {
-      width: core * 1.62,
+      width: core * 1.7,
       height: core * 1.3,
       max: 17,
-      min: 9,
+      min: 7.5,
       weight: 700,
     })
     c.add(
       rays,
-      stops.map(([t, label]) => {
-        const y = cy - ringAt(t) - (t === end ? 13 : 11)
-        const w = c.text.width(label, 12, 600) + 14
-        return [
-          rect(cx - w / 2, y - 8.5, w, 17, { rx: 8.5, fill: '#0E2430' }),
-          c.label(cx, y + 4.2, label, 12, { 'text-anchor': 'middle', 'font-weight': 600, fill: '#CFE8F1' }),
-        ]
-      }),
+      pills.map(({ y, width, label }) => [
+        rect(cx - width / 2, y - 8.5, width, 17, { rx: 8.5, fill: '#0E2430' }),
+        c.label(cx, y + 4.2, label, 12, { 'text-anchor': 'middle', 'font-weight': 600, fill: '#CFE8F1' }),
+      ]),
       dots,
+      // A name comes when the failure reaches its capability.
+      kept.map(({ l, box, mark }) =>
+        c.cap(l, { x: box.x - 6, y: box.y - 6, width: 12, height: 12 }, {}, mark),
+      ),
       c.cap(
         start,
         { x: cx - core, y: cy - core, width: 2 * core, height: 2 * core },

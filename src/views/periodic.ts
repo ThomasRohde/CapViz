@@ -40,6 +40,7 @@ export const periodic = defineView({
   family: 'overview',
   guide:
     'Each capability is an element with a short symbol. Each column is a group. A product is a compound of elements. An element that is in many products is a good candidate to share.',
+  limit: 130,
   channels: [
     {
       key: 'products',

@@ -1,6 +1,7 @@
 import { bedrock } from './bedrock.js'
 import { compass } from './compass.js'
 import { contact } from './contact.js'
+import { deep } from './deep.js'
 import { fog } from './fog.js'
 import { garden } from './garden.js'
 import { iris } from './iris.js'
@@ -27,6 +28,7 @@ export {
   bedrock,
   compass,
   contact,
+  deep,
   fog,
   garden,
   iris,
@@ -50,6 +52,7 @@ export {
 /** All built-in views, in the order of the questions that they answer. */
 export const views: readonly View[] = [
   map,
+  deep,
   wordmap,
   periodic,
   patchwork,
