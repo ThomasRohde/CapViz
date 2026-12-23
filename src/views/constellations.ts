@@ -1,5 +1,5 @@
 import type { Item, Node } from '../model/types.js'
-import { circle, line, n, path, rect } from '../scene/node.js'
+import { circle, g, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { blob, clamp, draw, flow, overlap, random, range, sum } from '../scene/geometry.js'
 import type { Box, Point, Polygon } from '../scene/geometry.js'
@@ -25,11 +25,16 @@ const rayLength = 2.1
 /** The room between the star that names a constellation and its ring. */
 const ringGap = 3.6
 
-/** One constellation: its capabilities with the strongest first, and the ties that become lines. */
-interface Group {
+/** Capabilities that belong together, with the strongest first. */
+interface Cluster {
   nodes: Node[]
-  ties: Tie[]
   domains: number
+  /** The strength of its ties between two domains. */
+  cross: number
+}
+/** A constellation in the sky: a cluster with the ties that become lines. */
+interface Group extends Cluster {
+  ties: Tie[]
   /** The journey, product, programme or system that suits the group best, and how many use it. */
   bond?: { item: Item; count: number }
 }
@@ -95,30 +100,95 @@ function readSky(data: Data, size: string) {
   const { atlas } = data
   return atlas.memo('constellations ' + size + ' ' + sets, () => {
     const ties = tiesOf(data)
+    const all = groupsOf(atlas.leaves.length, ties, ...sizes[size])
+    const where = new Map(all.flatMap((ids, k) => ids.map((i) => [i, k] as const)))
     const force = new Map<Node, number>()
-    const groups: Group[] = []
-    const lone: Node[] = []
-    const items = tieSets.flatMap((k) => data.set(k)?.items ?? [])
-    for (const ids of groupsOf(atlas.leaves.length, ties, ...sizes[size])) {
-      const nodes = ids.map((i) => atlas.leaves[i])
-      if (nodes.length === 1) {
-        lone.push(nodes[0])
-        continue
-      }
-      const inside = new Set(nodes)
-      for (const t of ties)
-        if (inside.has(t.a) && inside.has(t.b))
-          for (const x of [t.a, t.b]) force.set(x, (force.get(x) ?? 0) + t.weight)
-      nodes.sort((a, b) => (force.get(b) ?? 0) - (force.get(a) ?? 0) || a.index - b.index)
-      groups.push({
-        nodes,
-        ties: figure(nodes, ties),
-        domains: new Set(nodes.map((x) => x.domain)).size,
-        bond: bondOf(nodes, items),
-      })
+    const cross = all.map(() => 0)
+    for (const t of ties) {
+      const k = where.get(t.a.index)!
+      if (k !== where.get(t.b.index)) continue
+      for (const x of [t.a, t.b]) force.set(x, (force.get(x) ?? 0) + t.weight)
+      if (t.a.domain !== t.b.domain) cross[k] += t.weight
     }
-    return { ties, groups, lone }
+    const clusters: Cluster[] = []
+    const lone: Node[] = []
+    all.forEach((ids, k) => {
+      const nodes = ids.map((i) => atlas.leaves[i])
+      if (nodes.length === 1) lone.push(nodes[0])
+      else
+        clusters.push({
+          nodes: nodes.sort((a, b) => (force.get(b) ?? 0) - (force.get(a) ?? 0) || a.index - b.index),
+          domains: new Set(nodes.map((x) => x.domain)).size,
+          cross: cross[k],
+        })
+    })
+    return { ties, clusters, lone }
   })
+}
+
+/** The clusters that become constellations in the sky, and the others, which stand in the index below it. */
+interface Chosen {
+  shown: Cluster[]
+  rest: Cluster[]
+  lone: Node[]
+  /** The height of the sky. */
+  height: number
+  index?: Index
+}
+
+/** The least space for one star with a name, as the side of a square. */
+const roomy = 78
+const tightest = 56
+
+/**
+ * A sky for some hundred capabilities is full of small stars without names. Then only the constellations
+ * with the strongest ties between domains are in the sky, because they answer the question. An index has
+ * all others.
+ */
+function choose(c: Context, { clusters, lone }: ReturnType<typeof readSky>): Chosen {
+  const { width, height } = c
+  const space = (all: readonly Cluster[]) => sum(all.map((g) => g.nodes.length + 1.5))
+  const stars = c.atlas.leaves.length
+  if (
+    stars < 130 ||
+    (width * height) / (space(clusters) + lone.length) > tightest ** 2 ||
+    clusters.length < 3
+  )
+    return { shown: clusters, rest: [], lone, height }
+  const order = [...clusters].sort((a, b) => b.cross - a.cross || b.nodes.length - a.nodes.length)
+  /** The strongest ones that have room in a sky of this height. */
+  const pick = (tall: number) => {
+    const shown = new Set<Cluster>()
+    let free = (width * tall) / roomy ** 2
+    for (const g of order) {
+      const need = space([g])
+      if (shown.size && need > free) break
+      shown.add(g)
+      free -= need
+    }
+    return shown
+  }
+  // The index gets the space that it needs, up to a part of the picture.
+  let index = indexOf(c, [], lone, height * 0.3)
+  let shown = pick(height - index.height)
+  for (let i = 0; i < 2; i++) {
+    index = indexOf(
+      c,
+      order.filter((g) => !shown.has(g)),
+      lone,
+      height * 0.3,
+    )
+    shown = pick(height - index.height)
+  }
+  const rest = order.filter((g) => !shown.has(g))
+  index = indexOf(c, rest, lone, height * 0.3)
+  return {
+    shown: clusters.filter((g) => shown.has(g)),
+    rest,
+    lone: [],
+    height: height - index.height,
+    index,
+  }
 }
 
 /** What one constellation is made of, and what its capabilities share, in a few words. */
@@ -140,6 +210,7 @@ export const constellations = defineView({
   title: 'Constellations',
   question: 'Which capabilities belong together, whatever the organisation chart says?',
   family: 'overview',
+  limit: 130,
   most: 700,
   guide:
     'Each star is a capability, coloured by domain. Lines join capabilities that need each other or share journeys, products, programmes or systems. The star in a ring has the strongest ties and names its constellation. The bar shows the domains.',
@@ -190,10 +261,10 @@ export const constellations = defineView({
     },
   ],
   draw(c) {
-    const { ties, groups, lone } = readSky(c, String(c.param('groups')))
+    const sky = readSky(c, String(c.param('groups')))
     const size = c.maybe('size')
-    const plan = skyPlan(c, groups, lone, ties, size)
-    const { unit } = plan
+    const plan = skyPlan(c, sky, size)
+    const { unit, groups, chosen } = plan
     drawSky(c, plan)
 
     const hue = new Map(
@@ -231,7 +302,8 @@ export const constellations = defineView({
     groups.forEach((g, k) =>
       g.nodes.forEach((node, i) => c.add(star(c, node, plan.figures[k].stars[i], plan, hue))),
     )
-    lone.forEach((node, i) => c.add(star(c, node, plan.lone[i], plan, hue)))
+    chosen.lone.forEach((node, i) => c.add(star(c, node, plan.lone[i], plan, hue)))
+    if (chosen.index) c.add(drawIndex(c, chosen.index, chosen.height, hue))
 
     c.legends.push({
       type: 'items',
@@ -265,14 +337,12 @@ export const constellations = defineView({
         }),
       ],
     })
-    for (const g of groups) {
-      for (const x of g.nodes) {
-        c.note(x, 'Constellation', g.nodes[0].short)
-        if (g.bond?.item.nodes.includes(x)) c.note(x, 'Shares with this group', g.bond.item.name)
-      }
-    }
-    for (const x of lone) c.note(x, 'Constellation', 'none')
-    tell(c, groups, lone, ties)
+    for (const g of sky.clusters) for (const x of g.nodes) c.note(x, 'Constellation', g.nodes[0].short)
+    for (const { nodes, bond } of groups)
+      for (const x of nodes)
+        if (bond?.item.nodes.includes(x)) c.note(x, 'Shares with this group', bond.item.name)
+    for (const x of sky.lone) c.note(x, 'Constellation', 'none')
+    tell(c, sky.clusters, sky.lone, sky.ties)
   },
 })
 
@@ -289,21 +359,22 @@ interface Name {
   height: number
 }
 
-function skyPlan(
-  c: Context,
-  groups: readonly Group[],
-  lone: readonly Node[],
-  ties: readonly Tie[],
-  size: Bound | undefined,
-) {
-  const { width, height } = c
+function skyPlan(c: Context, sky: ReturnType<typeof readSky>, size: Bound | undefined) {
   return c.keep(
     'sky ' +
       String(c.param('groups')) +
       (size?.id ?? '') +
       tieSets.map((k) => c.set(k)?.id ?? '').join(' '),
     () => {
-      const stars = c.atlas.leaves.length
+      const chosen = choose(c, sky)
+      const { ties } = sky
+      const { lone, height } = chosen
+      const { width } = c
+      const items = tieSets.flatMap((k) => c.set(k)?.items ?? [])
+      const groups = chosen.shown.map(
+        (g): Group => ({ ...g, ties: figure(g.nodes, ties), bond: bondOf(g.nodes, items) }),
+      )
+      const stars = sum(groups.map((g) => g.nodes.length)) + lone.length
       // The space for one star. A cell needs some space for its border and its large name.
       const pitch = Math.sqrt((width * height) / (stars + groups.length * 1.5))
       const unit = clamp(pitch / 100, 0.55, 2)
@@ -399,8 +470,9 @@ function skyPlan(
         ),
       )
       const group = (x: Node) => groups[where.get(x)!]
-      keepClear(c, seen, names, radius)
-      nameMore(c, seen, drawn, names, edge, (x) =>
+      const area = { width, height }
+      keepClear(area, seen, names, radius)
+      nameMore(area, seen, drawn, names, edge, (x) =>
         names.get(x)!.large
           ? [
               ...[1, 0].map((lines) => nameOf(c, x, text, pitch, group(x), Math.min(about, lines))),
@@ -409,7 +481,7 @@ function skyPlan(
             ]
           : [nameOf(c, x, text, pitch * 0.5)],
       )
-      return { unit, radius, bright, names, cells, figures: placed, lone: single }
+      return { unit, radius, bright, names, cells, chosen, groups, figures: placed, lone: single }
     },
   )
 }
@@ -417,12 +489,14 @@ function skyPlan(
 /** A star, its place, and the distance from its middle to its name. */
 type Seen = readonly [node: Node, place: Placed, reach: number]
 
-const inFrame = (c: Context, b: Box) =>
-  b.x >= 0 && b.y >= 0 && b.x + b.width <= c.width && b.y + b.height <= c.height
+/** The space for the sky. */
+type Area = Pick<Box, 'width' | 'height'>
+const inFrame = (area: Area, b: Box) =>
+  b.x >= 0 && b.y >= 0 && b.x + b.width <= area.width && b.y + b.height <= area.height
 
 /** A name that still touches another name or a star goes away. The large names come first. */
 function keepClear(
-  c: Context,
+  area: Area,
   all: readonly Seen[],
   names: ReadonlyMap<Node, Name>,
   radius: (x: Node) => number,
@@ -436,7 +510,8 @@ function keepClear(
       const r = radius(x)
       return q !== p && overlap(b, { x: q.x - r, y: q.y - r, width: 2 * r, height: 2 * r }, -1)
     })
-    if (!inFrame(c, b) || (covered && !large(node)) || kept.some((k) => overlap(k, b))) p.label = undefined
+    if (!inFrame(area, b) || (covered && !large(node)) || kept.some((k) => overlap(k, b)))
+      p.label = undefined
     else kept.push(b)
   }
 }
@@ -447,7 +522,7 @@ function keepClear(
  * the place of small names, and these look for another place.
  */
 function nameMore(
-  c: Context,
+  area: Area,
   all: readonly Seen[],
   lines: readonly Point[][],
   names: Map<Node, Name>,
@@ -458,7 +533,7 @@ function nameMore(
   const touches = (b: Box, own: Placed, some: (x: Node) => boolean) =>
     all.filter(([x, q]) => q !== own && q.label && some(x) && overlap(q.label, b, 6))
   const clear = (own: Placed, b: Box) =>
-    inFrame(c, b) &&
+    inFrame(area, b) &&
     !lines.some(([u, v]) => crosses(b, u, v, 2)) &&
     // A name near a wrong star misleads.
     !all.some(([, q, r]) => q !== own && overlap(b, { x: q.x, y: q.y, width: 0, height: 0 }, r + 7))
@@ -589,6 +664,83 @@ function nameMarks(
   ]
 }
 
+/** The constellations that are not in the sky: a name, and one small square for each capability. */
+interface Index {
+  title: string
+  about: string
+  entries: { name: string; star?: string; nodes: readonly Node[]; x: number; y: number; step: number }[]
+  size: number
+  /** The height of the squares, and of the full index. */
+  square: number
+  height: number
+}
+
+function indexOf(c: Context, rest: readonly Cluster[], lone: readonly Node[], most: number): Index {
+  const size = Math.max(11, c.text.floor, clamp(c.width / 100, 11, 13))
+  const all = [
+    ...rest.map((g) => ({ name: g.nodes[0].short, star: g.nodes[0].id, nodes: g.nodes })),
+    ...(lone.length ? [{ name: 'In no constellation', star: undefined, nodes: lone }] : []),
+  ]
+  const wide = Math.max(90, ...all.map((e) => c.text.width(e.name, size, 600)))
+  const gap = 18
+  const cols = clamp(Math.floor((c.width + gap) / (wide + gap)), 1, 9)
+  const col = (c.width + gap) / cols
+  const square = size * 0.52
+  const pitch = size * 2.45
+  const top = size * 3.1
+  // At the lower edge, a line of text can say how many there are, so it is honest when some are not here.
+  const rows = clamp(Math.ceil(all.length / cols), 1, Math.max(1, Math.floor((most - top) / pitch)))
+  const shown = all.slice(0, rows * cols)
+  const left = rest.length - Math.min(rest.length, shown.length)
+  return {
+    title: left
+      ? shown.length + ' of ' + count(rest.length, 'more constellation')
+      : count(rest.length, 'more constellation'),
+    about:
+      'Each square is a capability. The sky shows the constellations with the strongest ties between ' +
+      c.top +
+      's.',
+    entries: shown.map((e, i) => ({
+      name: c.text.cut(e.name, size, col - gap, 600),
+      star: e.star,
+      nodes: [...e.nodes].sort((a, b) => a.index - b.index),
+      x: (i % cols) * col,
+      y: top + Math.floor(i / cols) * pitch,
+      step: Math.min(size * 0.72, (col - gap) / e.nodes.length),
+    })),
+    size,
+    square,
+    height: Math.ceil(top + rows * pitch),
+  }
+}
+
+function drawIndex(c: Context, index: Index, top: number, hue: ReadonlyMap<Node, string>): Mark[] {
+  const { size, square } = index
+  const head = size * 1.25
+  const base = top + size * 1.75
+  const next = c.text.width(index.title, head, 700) + size
+  return [
+    line(0, top, c.width, top, { stroke: cream, opacity: 0.42 }),
+    c.label(0, base, index.title, head, { 'font-weight': 700, fill: cream }),
+    c.label(next, base, c.text.cut(index.about, size, c.width - next), size, { fill: dim }),
+    ...index.entries.flatMap(({ name, star, nodes, x, y, step }) => [
+      g(
+        { 'data-cap': star },
+        c.label(x, top + y + size * 0.8, name, size, { 'font-weight': 600, fill: pale }),
+      ),
+      ...nodes.map((node, i) => {
+        const box = { x: x + i * step, y: top + y + size * 1.12, width: step * 0.84, height: square }
+        return c.cap(
+          node,
+          box,
+          {},
+          rect(box.x, box.y, box.width, box.height, { fill: hue.get(node.domain)! }),
+        )
+      }),
+    ]),
+  ]
+}
+
 /** Four thin rays. */
 function sparkle(x: number, y: number, long: number, thin: number) {
   const p = range(8).map((i): Point => {
@@ -601,8 +753,10 @@ function sparkle(x: number, y: number, long: number, thin: number) {
 
 /** The sky behind the stars: the band of small stars, the net and the borders. It has no data. */
 function drawSky(c: Context, plan: ReturnType<typeof skyPlan>) {
-  const { width, height } = c
-  const net = c.keep('net', (): Net => {
+  const { width } = c
+  const { height, index } = plan.chosen
+  const which = String(c.param('groups')) + ' ' + height
+  const net = c.keep('net ' + height, (): Net => {
     const x = width * 0.56,
       y = -Math.max(height * 0.24, 160)
     const corners: Point[] = [
@@ -640,12 +794,14 @@ function drawSky(c: Context, plan: ReturnType<typeof skyPlan>) {
     tag: 'clipPath',
     attrs: { id: c.uid + '-sky' },
     children: [
-      { tag: 'rect', attrs: { x: -12, y: -12, width: width + 24, height: height + 24 }, children: [] },
+      {
+        tag: 'rect',
+        attrs: { x: -12, y: -12, width: width + 24, height: height + (index ? 12 : 24) },
+        children: [],
+      },
     ],
   })
-  const { bands, dust, sparks } = c.keep('milky way ' + String(c.param('groups')), () =>
-    milkyWay(width, height, plan),
-  )
+  const { bands, dust, sparks } = c.keep('milky way ' + which, () => milkyWay(width, height, plan))
   const line = { fill: 'none', stroke: cream }
   // One ring has a fine scale, as the main circles on a chart have.
   const main = 5 * Math.round((net.rings * 0.62) / 5)
@@ -691,7 +847,7 @@ function drawSky(c: Context, plan: ReturnType<typeof skyPlan>) {
       ),
     ],
   })
-  const edges = c.keep('borders ' + String(c.param('groups')), () =>
+  const edges = c.keep('borders ' + which, () =>
     borders(net, ([x, y]) =>
       x < -14 || y < -14 || x > width + 14 || y > height + 14
         ? -1
@@ -708,6 +864,7 @@ function drawSky(c: Context, plan: ReturnType<typeof skyPlan>) {
         'stroke-dasharray': '5 4',
         'stroke-linejoin': 'round',
         opacity: 0.42,
+        ...(index ? { 'clip-path': 'url(#' + c.uid + '-sky)' } : {}),
       }),
     )
 }
@@ -773,7 +930,7 @@ function milkyWay(width: number, height: number, plan: ReturnType<typeof skyPlan
   return { bands, dust, sparks }
 }
 
-function tell(c: Context, groups: readonly Group[], lone: readonly Node[], ties: readonly Tie[]) {
+function tell(c: Context, groups: readonly Cluster[], lone: readonly Node[], ties: readonly Tie[]) {
   const strength = (all: readonly Tie[]) => sum(all.map((t) => t.weight))
   const names = (nodes: readonly Node[]) => list(nodes.map((x) => x.short))
   const wide = [...groups].sort((a, b) => b.domains - a.domains || b.nodes.length - a.nodes.length)[0]

@@ -48,7 +48,7 @@ function score(c: Context, b: Box, run: Run) {
     weight: 700,
     lines: 3,
   })
-  const small = clamp(text * 0.78, 9.5, 19)
+  const small = clamp(text * 0.78, 10, 19)
   const words = [
     ...c.text
       .wrap(run.changes === 1 ? 'change of hands' : 'changes of hands', text * 0.9, room, 700)
@@ -145,7 +145,9 @@ function scores(c: Context, b: Box, title: number, all: readonly Run[], now: Run
           fill: amber,
         }),
         bars,
-        c.label(x + 5, y + pitch * 0.62 + bar * 0.5 + size * 0.28, steps, size * 0.8, { fill: c.quiet }),
+        c.label(x + 5, y + pitch * 0.62 + bar * 0.5 + size * 0.28, steps, Math.max(9.4, size * 0.8), {
+          fill: c.quiet,
+        }),
       )
     }),
   ]
@@ -246,6 +248,7 @@ export const pinball = defineView({
   title: 'Pinball',
   question: 'How many times does the work change hands?',
   family: 'connection',
+  limit: 450,
   guide:
     'The ball is the work of one journey. Each bumper is a domain or a unit, and its numbered lamps are the steps. Each line is a change of hands. In a long journey, a thick line is many changes.',
   aspect: 1.6,

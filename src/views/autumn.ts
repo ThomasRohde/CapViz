@@ -9,6 +9,7 @@ import { groundOf } from '../scene/theme.js'
 import { alive } from './alive.js'
 import { along, leaf, leafArea, ribbon, shaded, soft, spread, sweep, wood } from './autumn-tree.js'
 import type { Bud, Crown, Hung, Joint, Wood } from './autumn-tree.js'
+import { fallenLeaves, landings } from './autumn-ground.js'
 import { halo } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
@@ -85,20 +86,6 @@ function tones(c: Context): Tones {
     grass: '#A3A873',
     sun: print ? '#FBF1DC' : '#FBE8C2',
   }
-}
-
-/** True when a box is inside a shape. */
-function holdsBox(p: Polygon, x: number, y: number, w: number, h: number) {
-  const inside = (px: number, py: number) => {
-    let odd = false
-    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
-      const [ax, ay] = p[i],
-        [bx, by] = p[j]
-      if (ay > py !== by > py && px < ((bx - ax) * (py - ay)) / (by - ay) + ax) odd = !odd
-    }
-    return odd
-  }
-  return [-1, 0, 1].every((s) => inside(x + (s * w) / 2, y - h / 2) && inside(x + (s * w) / 2, y + h / 2))
 }
 
 export const autumn = defineView({
@@ -187,15 +174,21 @@ export const autumn = defineView({
     crown.high = Math.min(crown.fork[1] - 26, c.width * 0.92)
     crown.wide = Math.min(c.width / 2 - 14, crown.high * 1.62)
     const small = clamp(Math.min(c.width / 1300, c.height / 720), 0.8, 1.1)
-    const tree = plant(c, crown, soil, small)
+    const fallen = leaves.filter(down)
+    const signs = [windsock(c, soil, t, wind), board(c, soil, t, fallen)]
+    const tree = plant(
+      c,
+      crown,
+      soil,
+      small,
+      signs.map((q) => q.box),
+    )
 
     ground(c, soil, t)
     c.add(canopy(c, tree, down))
     c.add(trunkOf(c, tree, soil, t))
     // Leaves on the tree.
     for (const [i, l] of leaves.entries()) if (!down(l)) c.add(onTree(c, tree, i, colour(l)))
-    const fallen = leaves.filter(down)
-    const signs = [windsock(c, soil, t, wind), board(c, soil, t, fallen)]
     c.add(leaves.map((l, i) => !down(l) && nameBeside(c, tree, i)))
     c.add(
       domainNames(
@@ -208,20 +201,14 @@ export const autumn = defineView({
     )
     c.add(air(c, tree, fallen, soil))
     c.add(signs.map((q) => q.marks))
-    c.add(
-      heap(
-        c,
-        fallen,
-        landings(
-          c,
-          tree,
-          hold,
-          soil,
-          signs.map((q) => q.box),
-        ),
-        colour,
-      ),
-    )
+    const land = landings(c, {
+      hold,
+      lengths: tree.lengths,
+      base: tree.built.base,
+      soil,
+      signs: signs.map((q) => q.box),
+    })
+    c.add(fallenLeaves(c, fallen, land, colour, blade))
 
     // The scale of the hold, with a mark at the wind.
     const cell = 24
@@ -268,6 +255,7 @@ function nameSpots(
   lengths: readonly number[],
   order: readonly number[],
   width: number,
+  busy: readonly Box[],
 ) {
   const middle = hung.map(
     (q, i): Point => [
@@ -281,7 +269,10 @@ function nameSpots(
     width: q.width,
     height: q.height,
   })
-  const taken = names.flatMap((q, i) => (q.inside ? [box(middle[i][0], middle[i][1], q)] : []))
+  const taken = [
+    ...busy,
+    ...names.flatMap((q, i) => (q.inside ? [box(middle[i][0], middle[i][1], q)] : [])),
+  ]
   const out: (Point | undefined)[] = names.map(() => undefined)
   for (const i of order) {
     const q = names[i]
@@ -331,47 +322,78 @@ function nameSpots(
     out[i] = best
     taken.push(box(best[0], best[1], q))
   }
+  // A large leaf without a free place beside it has its name across it.
+  for (const i of order) {
+    const q = names[i]
+    if (out[i] || q.inside || !q.lines.length || lengths[i] < q.width * 0.8) continue
+    const spot = [0, 6, -6, 12]
+      .map((dy): Point => [middle[i][0], middle[i][1] + dy])
+      .find((p) => !taken.some((o) => overlap(o, box(p[0], p[1], q), 1.5)))
+    if (!spot) continue
+    out[i] = spot
+    taken.push(box(spot[0], spot[1], q))
+  }
   return out
 }
 
 /** The size and the place of each leaf. The wind does not change them, so the tree stays the same. */
-function plant(c: Context, crown: Crown, soil: number, small: number): Tree {
+function plant(c: Context, crown: Crown, soil: number, small: number, signs: readonly Box[]): Tree {
   const size = c.measure('size')
   const hold = holds(c)
   const { leaves, domains } = c.atlas
   return c.keep(['tree', size.id, ...hold.values()].join(' '), () => {
+    const dense = leaves.length > 150
+    // Very many leaves are small, so the air between them is small too.
+    const free = leaves.length > 400 ? 0.5 : 2
     const least = Math.max(1e-9, ...leaves.map((l) => size.of(l) ?? 0)) * 0.004
     const money = leaves.map((l) => Math.max(least, size.of(l) ?? 0))
-    const label = Math.max(9.6, 11 * small)
+    const label = Math.max(9.6, 11 * small, Math.min(11, 11.95 * small), dense ? 10.5 : 0)
     const space = sweep(crown).area
-    const dense = leaves.length > 150
     // The weakest leaves are the next to fall, and the largest ones carry the most money. They are the first
     // to get a name.
     const usual = windFor([...hold.values()], usualPart)
     const stays = (l: Node) => (hold.get(l) ?? 101) + ((hold.get(l) ?? 101) < usual ? 200 : 0)
-    const ranks = [leaves.map(stays), money.map((v) => -v)].map((by) => {
-      const order = by.map((_, i) => i).sort((a, b) => by[a] - by[b])
-      return by.map((_, i) => order.indexOf(i))
-    })
+    /** The place of each value when the smallest one comes first. */
+    const ranked = (by: readonly number[]) => {
+      const out: number[] = []
+      by.map((_, i) => i)
+        .sort((a, b) => by[a] - by[b])
+        .forEach((i, k) => (out[i] = k))
+      return out
+    }
+    const ranks = [leaves.map(stays), money.map((v) => -v)].map(ranked)
     const first = leaves.map((_, i) => Math.min(ranks[0][i], ranks[1][i] + 0.5))
     const queue = leaves.map((_, i) => i).sort((a, b) => first[a] - first[b])
-    const place = leaves.map((_, i) => queue.indexOf(i))
+    const place = ranked(first)
+    /** A long name takes more width or a third line, because a name without its end says too little. */
+    const wider = (name: string) => {
+      const lines = [80, 96, 112]
+        .map((w) => c.text.wrap(name, label, w * small, 600))
+        .find((v, k) => v.length <= (k ? 3 : 2))
+      const kept = lines ?? c.text.wrap(name, label, 130 * small, 600).slice(0, 3)
+      const width = Math.max(...kept.map((v) => c.text.width(v, label, 600)))
+      const leading = label * 1.02
+      return { lines: kept, size: label, leading, width, height: kept.length * leading }
+    }
     const build = (scale: number, named: number) => {
       const lengths = money.map((v) => Math.sqrt((v * scale) / leafArea))
       const names = leaves.map((l, i) => {
         const long = lengths[i]
-        const fits = c.text.fit([l.short], {
-          width: long * 0.68,
-          height: long * 0.42,
-          max: clamp(long * 0.13, 15 * small, 22),
-          min: label,
-          weight: 600,
-          lines: 3,
-        })
+        const fits =
+          long * 0.42 >= label &&
+          c.text.fit([l.short], {
+            width: long * 0.68,
+            height: long * 0.42,
+            max: clamp(long * 0.13, 15 * small, 22),
+            min: label,
+            weight: 600,
+            lines: 3,
+          })
         if (fits) return { ...fits, inside: true }
-        if (place[i] >= named)
+        // Among many leaves, a name beside a very small one does not show which leaf it is.
+        if (place[i] >= named || (dense && long < label * 1.5))
           return { lines: [], size: label, leading: label, width: 0, height: 0, inside: false }
-        const below = c.text.place(l.short, {
+        const usualName = c.text.place(l.short, {
           width: Math.max(
             64 * small,
             long,
@@ -384,12 +406,12 @@ function plant(c: Context, crown: Crown, soil: number, small: number): Tree {
           lines: 2,
           leading: 1.02,
         })
-        return { ...below, inside: false }
+        return { ...(usualName.cut ? wider(l.short) : usualName), inside: false }
       })
       const rooms = lengths.map((long, i) => {
         const own = long * 0.485
         const q = names[i]
-        if (q.inside || dense || !q.lines.length) return own + 2
+        if (q.inside || dense || !q.lines.length) return own + free
         return (
           Math.max(own, Math.sqrt((long * long * 0.72 + q.width * (q.height + 3)) / Math.PI) * 1.02) + 1
         )
@@ -402,20 +424,23 @@ function plant(c: Context, crown: Crown, soil: number, small: number): Tree {
       leafArea * (Math.min(c.width * 0.2, (c.height - soil - 60) * 1.05) ** 2 / Math.max(...money)),
     )
     const largest = (named: number) => {
+      // With many leaves, the names do not change the room of a leaf.
+      const roomy = (m: number) =>
+        dense ? money.map((v) => Math.sqrt((v * m) / leafArea) * 0.485 + free) : build(m, named).rooms
       let lo = 0,
         hi = most
       for (const _ of range(16)) {
         const m = (lo + hi) / 2
-        if (sum(build(m, named).rooms.map((r) => Math.PI * (r + 2) ** 2)) < space * 0.76) lo = m
+        if (sum(roomy(m).map((r) => Math.PI * (r + free) ** 2)) < space * 0.76) lo = m
         else hi = m
       }
       return lo
     }
     // The leaves carry the money, so they come before the names: in a small picture, fewer leaves have a name.
     const enough = Math.min(most * 0.99, (space * 0.21) / sum(money))
-    let named = leaves.length
+    let named = dense ? Math.min(leaves.length, 90) : leaves.length
     let scale = largest(named)
-    if (scale < enough) {
+    if (!dense && scale < enough) {
       let few = 0
       while (named - few > leaves.length / 20) {
         const m = Math.round((few + named) / 2)
@@ -427,7 +452,7 @@ function plant(c: Context, crown: Crown, soil: number, small: number): Tree {
     }
     const { lengths, names, rooms } = build(scale, named)
     const buds: Bud[] = leaves.map((node, i) => ({ node, weight: money[i], room: rooms[i] }))
-    const { places, sectors } = spread(crown, buds, domains, 3)
+    const { places, sectors } = spread(crown, buds, domains, free * 1.5)
     // The leaf is above its name.
     const middles = places.map(
       ([x, y], i): Point => [x, names[i].inside || dense ? y : y - names[i].height / 2],
@@ -442,7 +467,7 @@ function plant(c: Context, crown: Crown, soil: number, small: number): Tree {
       lean: 0.62 - 0.45 * ((hold.get(node) ?? 50) / 100),
     }))
     const built = wood(crown, soil + 26, loads, sectors, thick)
-    const spots = nameSpots(names, built.hung, lengths, queue, c.width)
+    const spots = nameSpots(names, built.hung, lengths, queue, c.width, signs)
     return { scale, places, sectors, built, lengths, rooms, names, spots }
   })
 }
@@ -656,6 +681,8 @@ function trunkOf(c: Context, tree: Tree, soil: number, t: Tones): Mark[] {
 
 /** The marks of one leaf: its shape, a darker side and the veins. */
 function blade(shape: ReturnType<typeof leaf>, long: number, fill: string): Mark[] {
+  // A very small leaf is only a spot.
+  if (long < 9) return [path(shape.outline, { fill, 'data-mark': 1 })]
   const dark = mix(fill, '#3A1D10', 0.13)
   return [
     path(shape.outline, { fill, 'data-mark': 1 }),
@@ -700,6 +727,8 @@ function nameBeside(c: Context, tree: Tree, i: number) {
 
 /** The name of each domain beside its leaves, on the outer side of the crown. */
 function domainNames(c: Context, crown: Crown, tree: Tree, soil: number, busy: readonly Box[]): Mark[] {
+  const hold = holds(c)
+  const usual = windFor([...hold.values()], usualPart)
   // The names of the leaves are in the way too.
   const taken: Box[] = [...busy]
   taken.push(
@@ -719,12 +748,15 @@ function domainNames(c: Context, crown: Crown, tree: Tree, soil: number, busy: r
     const w = c.text.width(name, s, 700) + 4,
       h = s * 1.15
     const mine = domain.leaves.map((l) => discs[l.index])
+    // The name stands next to a leaf that stays in the usual wind. In a large domain, some of these are enough.
+    const near = domain.leaves.filter((l) => !(hold.get(l)! < usual)).map((l) => discs[l.index])
+    const sample = (near.length ? near : mine).filter((_, i) => i % Math.ceil(mine.length / 60) === 0)
     const x0 = mean(mine.map((d) => d.x)),
       y0 = mean(mine.map((d) => d.y))
     const out = (from + to) / 2
     let best: Box | undefined,
       least = Infinity
-    for (const d of mine)
+    for (const d of sample)
       for (const i of range(24)) {
         const a = (i / 24) * 2 * Math.PI
         const [ux, uy] = [Math.cos(a), Math.sin(a)]
@@ -884,185 +916,6 @@ function board(c: Context, soil: number, t: Tones, fallen: readonly Node[]): { m
 const share = (part: number, all: number) => {
   const v = all ? (100 * part) / all : 0
   return (v > 0 && v < 1 ? 'less than 1' : String(Math.round(v))) + '%'
-}
-
-/** A leaf on the ground, before it has a place. */
-interface Lying {
-  l: Node
-  long: number
-  turn: number
-  curl: number
-  /** The box round the leaf when its stem is at 0. */
-  box: Box
-  money: string
-  /** True when the money fits in the leaf. If not, it stands after the name. */
-  inside: boolean
-}
-const moneySize = (long: number) => clamp(long * 0.15, 11.5, 22)
-
-function lie(c: Context, tree: Tree, l: Node): Lying {
-  const long = tree.lengths[l.index]
-  const next = random(l.id + 'fall')
-  const turn = (next() < 0.5 ? 0 : Math.PI) + (next() - 0.5) * 1.7
-  const curl = (next() - 0.5) * 0.2
-  const { points, middle } = leaf([0, 0], turn, long, curl)
-  const xs = points.map((p) => p[0]),
-    ys = points.map((p) => p[1])
-  const [x, y] = [Math.min(...xs), Math.min(...ys)]
-  const value = c.measure('size').of(l)
-  const money = value === undefined ? '' : decimal(value)
-  const size = moneySize(long)
-  const inside =
-    !!money && holdsBox(points, middle[0], middle[1], c.text.width(money, size, 700), size * 0.8)
-  return {
-    l,
-    long,
-    turn,
-    curl,
-    box: { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y },
-    money,
-    inside,
-  }
-}
-
-interface Landing {
-  item: Lying
-  box?: Box
-  /** The size of the name, or 0 without a name. */
-  label: number
-}
-/**
- * Where each leaf lands. Every leaf that the strongest wind can take gets its place now, the weakest one
- * near the trunk. So a leaf always lands at the same place, and the leaves on the
- * ground stay where they are when the wind changes.
- */
-function landings(
-  c: Context,
-  tree: Tree,
-  hold: ReadonlyMap<Node, number>,
-  soil: number,
-  signs: readonly Box[],
-) {
-  const { max: strongest, default: usual } = c.view.params!(c)[0] as { max: number; default: number }
-  const early = (l: Node) => hold.get(l)! < usual
-  // The leaves that fall in the usual wind have the best places. Of the others, a large one needs room first.
-  const loose = [...hold.keys()]
-    .filter((l) => hold.get(l)! < strongest)
-    .sort((a, b) =>
-      early(a) && early(b)
-        ? hold.get(a)! - hold.get(b)! || a.index - b.index
-        : Number(early(b)) - Number(early(a)) || tree.lengths[b.index] - tree.lengths[a.index],
-    )
-  const { base } = tree.built
-  const top = soil + 32
-  const trunk: Box = { x: c.width / 2 - base * 1.5, y: soil - 40, width: base * 3, height: 74 }
-  const key = ['land', tree.scale, ...loose.map((l) => l.id), ...signs.flatMap((b) => [b.x, b.width])]
-  return c.keep(key.join(' '), () => {
-    const items = loose.map((l) => lie(c, tree, l))
-    const cx = c.width / 2,
-      cy = top + (c.height - top) * 0.42
-    const step = items.length > 60 ? 2 : 1
-    const lay = (first: readonly number[], late: readonly number[]) => {
-      const taken = [trunk, ...signs]
-      return items.map((item): Landing => {
-        const next = random(item.l.id + 'land')
-        const find = (text: number, label: number) => {
-          const w = Math.max(item.box.width, text) + 8,
-            h = item.box.height + label * 1.15 + 5
-          let best: Box | undefined
-          let near = Infinity
-          for (let y = top; y + h <= c.height; y += 5 * step)
-            for (let x = 4; x + w <= c.width - 4; x += 8 * step) {
-              // Leaves do not lie in rows, so the best distance is a little different for each of them.
-              const far = Math.hypot((x + w / 2 - cx) / 2.6, y + h / 2 - cy) * (1 + 0.25 * next())
-              if (far >= near) continue
-              const box = { x, y, width: w, height: h }
-              if (taken.some((o) => overlap(o, box))) continue
-              near = far
-              best = box
-            }
-          return best
-        }
-        // The name is large when it has room, and else smaller. The last leaves can lie without a name.
-        for (const label of early(item.l) ? first : late) {
-          const money = item.inside ? 0 : 5 + c.text.width(item.money, label, 700)
-          const box = find(label ? c.text.width(item.l.short, label, 600) + money : 0, label)
-          if (!box) continue
-          taken.push(box)
-          return { item, box, label }
-        }
-        return { item, label: 0 }
-      })
-    }
-    // Smaller names when a leaf has no place, or when one of the first leaves has no name.
-    const good = (list: readonly Landing[]) => list.every((q) => q.box && (q.label || !early(q.item.l)))
-    const tries: [number[], number[]][] =
-      items.length > 60
-        ? [[[10.5, 0], [0]]]
-        : [
-            [
-              [13, 12],
-              [11, 0],
-            ],
-            [[13, 12], [0]],
-            [
-              [11, 10],
-              [10, 0],
-            ],
-            [[11, 10], [0]],
-            [[9.8, 0], [0]],
-          ]
-    let spots = lay(...tries[0])
-    for (const sizes of tries.slice(1)) if (!good(spots)) spots = lay(...sizes)
-    return new Map(spots.map((q) => [q.item.l, q]))
-  })
-}
-
-/** The leaves on the ground, each with its name and its money. */
-function heap(
-  c: Context,
-  fallen: readonly Node[],
-  land: ReturnType<typeof landings>,
-  colour: (l: Node) => string,
-): Mark[] {
-  return fallen.map((l, i) => {
-    const { item: q, box, label } = land.get(l)!
-    const { width, height } = q.box
-    // With no room at all, a leaf lies at the lower edge.
-    const mx = box ? box.x + box.width / 2 : width / 2 + ((i * 97) % Math.max(1, c.width - width))
-    const y = box ? box.y : c.height - height
-    const at: Point = [mx - q.box.x - width / 2, y - q.box.y]
-    const shape = leaf(at, q.turn, q.long, q.curl)
-    const shadow = leaf([at[0] + 1.5, at[1] + 3.5], q.turn, q.long, q.curl)
-    const fill = colour(q.l)
-    const inner = moneySize(q.long)
-    return c.cap(
-      q.l,
-      { x: mx - width / 2, y, width, height },
-      {},
-      path(shadow.outline, { fill: '#2A1D10', 'fill-opacity': 0.16 }),
-      ...blade(shape, q.long, fill),
-      q.inside &&
-        c.label(shape.middle[0], shape.middle[1] + inner * 0.35, q.money, inner, {
-          'text-anchor': 'middle',
-          'font-weight': 700,
-          fill: c.on(fill),
-        }),
-      label > 0 &&
-        h(
-          'text',
-          {
-            x: mx,
-            y: y + height + label + 1,
-            'font-size': label,
-            'text-anchor': 'middle',
-            'font-weight': 600,
-          },
-          q.l.short,
-          !q.inside && !!q.money && h('tspan', { dx: 5, 'font-weight': 700 }, q.money),
-        ),
-    )
-  })
 }
 
 function report(

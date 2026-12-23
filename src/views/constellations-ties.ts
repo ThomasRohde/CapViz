@@ -153,9 +153,15 @@ export function groupsOf(size: number, ties: readonly Tie[], most: number, first
     graph[t.a.index].set(t.b.index, t.weight)
     graph[t.b.index].set(t.a.index, t.weight)
   }
-  const runs = size > 200 ? 2 : 10
+  // A very large model gets few runs and large steps, so that the work has a limit.
+  const huge = size > 1000
+  const runs = huge ? 1 : size > 200 ? 2 : 10
   let result: number[][] = []
-  for (let resolution = first; resolution < 3.6; resolution += size > 200 ? 0.8 : 0.15) {
+  for (
+    let resolution = first;
+    resolution < (huge ? 40 : 3.6);
+    resolution = huge ? resolution * 1.9 : resolution + (size > 200 ? 0.8 : 0.15)
+  ) {
     let best = -Infinity
     for (let run = 0; run < runs; run++) {
       const member = louvain(graph, resolution, random('sky' + run))
@@ -166,7 +172,7 @@ export function groupsOf(size: number, ties: readonly Tie[], most: number, first
       member.forEach((g, i) => groups.set(g, [...(groups.get(g) ?? []), i]))
       result = [...groups.values()].flatMap((g) => parts(graph, g))
     }
-    if (Math.max(...result.map((g) => g.length)) <= most) break
+    if (result.every((g) => g.length <= most)) break
   }
   return result.sort((a, b) => b.length - a.length || a[0] - b[0])
 }

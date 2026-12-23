@@ -172,9 +172,14 @@ test('each view draws each model that it can show, at each size, in each theme',
 
 test('a drawing is the same each time', () => {
   for (const view of ready(all['city-hospital'])) {
-    const one = toSvg(draw(createAtlas(json('city-hospital')), view))
-    const two = toSvg(draw(createAtlas(json('city-hospital')), view))
-    assert.equal(one, two, view)
+    const atlas = createAtlas(json('city-hospital'))
+    const first = draw(atlas, view)
+    const one = toSvg(first)
+    assert.equal(one, toSvg(draw(createAtlas(json('city-hospital')), view)), view)
+    // A view keeps some of its work for the next drawing. This must not change the picture.
+    const again = draw(atlas, view)
+    assert.equal(one, toSvg(again), view + ', the second time')
+    assert.equal(first.places.size, again.places.size, view)
   }
 })
 
