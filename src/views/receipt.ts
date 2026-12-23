@@ -1,6 +1,8 @@
 import type { Item, Node } from '../model/types.js'
+import { mix } from '../scene/color.js'
 import { circle, g, line, n, path, rect } from '../scene/node.js'
 import { draw, range, sum } from '../scene/geometry.js'
+import { groundOf } from '../scene/theme.js'
 import type { Theme } from '../scene/theme.js'
 import { alive } from './alive.js'
 import { lower } from './parts.js'
@@ -9,12 +11,25 @@ import { count, defineView, list } from './view.js'
 import type { Bound, Context } from './view.js'
 
 /** The counter, and the paper with its own ink. Paper is light in each theme. */
-const woods = {
-  light: { ground: '#E3CFAE', shadow: '#CDB48D', paper: '#FFFFFF', back: '#C9C0AE', curl: '#E9E4D8' },
-  dark: { ground: '#1F1A17', shadow: '#120E0C', paper: '#F3EEE2', back: '#A39C8C', curl: '#D9D2C2' },
-  print: { ground: '#FFFFFF', shadow: '#E4E4E4', paper: '#FFFFFF', back: '#CFCFCF', curl: '#EFEFEF' },
+const papers = {
+  light: { paper: '#FFFFFF', back: '#C9C0AE', curl: '#E9E4D8' },
+  dark: { paper: '#F3EEE2', back: '#A39C8C', curl: '#D9D2C2' },
+  print: { paper: '#FFFFFF', back: '#CFCFCF', curl: '#EFEFEF' },
 }
-const woodOf = (t: Theme) => (t.dark ? woods.dark : t.name === 'print' ? woods.print : woods.light)
+const counterOf = (t: Theme) => groundOf(t, t.name === 'print' ? '#FFFFFF' : '#E3CFAE', '#2C221C')
+const woodOf = (t: Theme) => ({
+  ...(t.dark ? papers.dark : t.name === 'print' ? papers.print : papers.light),
+  shadow: mix(counterOf(t), '#000000', t.dark ? 0.42 : 0.1),
+})
+/** The printer and the display of the till. */
+const till = {
+  body: '#27343A',
+  edge: '#3C4D55',
+  screen: '#0F1A1C',
+  light: '#A6F0CC',
+  text: '#E6F1EC',
+  quiet: '#9DB3AB',
+}
 const ink = '#15252C',
   quiet = '#56666D',
   rule = '#A9B2B4'
@@ -86,7 +101,7 @@ export const receipt = defineView({
   guide:
     'Each receipt is a product, and each line is a capability with its cost. When more than one product uses a capability, each one pays an equal part. The long strip has the capabilities that no product uses.',
   aspect: 1.6,
-  ground: (t) => woodOf(t).ground,
+  ground: counterOf,
   channels: [
     {
       key: 'cost',
@@ -154,10 +169,10 @@ export const receipt = defineView({
       const value = figure(x + width, base, l.amount === undefined ? '–' : money(l.amount), size, 500)
       const amounts = Math.max(value.width, 34 * k)
       const piece = l.users > 1 ? '1/' + l.users : ''
-      const room = width - 13 * k - amounts - (piece ? 24 : 6) * k
+      const room = width - 13 * k - amounts - (piece ? 23 : 5) * k
       // A long name gets a little smaller before it gets shorter.
-      const small = (13.4 * k * room) / c.text.width(l.name, 13.4 * k)
-      const letters = Math.max(Math.min(9.5, 13.4 * k), 10.8 * k, Math.min(13.4 * k, small))
+      const small = (13.3 * k * room) / c.text.width(l.name, 13.4 * k)
+      const letters = Math.max(Math.min(9.5, 13.4 * k), 9.6 * k, Math.min(13.4 * k, small))
       const marks = [
         l.node &&
           rect(x, y + p / 2 - 4 * k, 8 * k, 8 * k, {
@@ -266,7 +281,7 @@ export const receipt = defineView({
           'Z',
         { fill, ...edge(fill) },
       )
-    const pad = 12 * k
+    const pad = 11 * k
 
     // The receipts, the most expensive first.
     const rowTall = range(plan.rows).map((r) =>
@@ -300,8 +315,13 @@ export const receipt = defineView({
 
     if (loose.lines.length && plan.folds) {
       const { box, folds, strip: w } = plan
-      const space = (box.width - folds * w) / folds
-      const X = (i: number) => box.x + space / 2 + i * (w + space)
+      // The strip is as wide as the receipts above it, but its parts stay near each other.
+      const grid = plan.below ? plan.columns * plan.place - 22 * k : box.width
+      const space = Math.min(
+        (Math.max(grid, box.width * 0.6) - folds * w) / Math.max(1, folds - 1),
+        125 * k,
+      )
+      const X = (i: number) => box.x + (box.width - folds * w - (folds - 1) * space) / 2 + i * (w + space)
       const lines = shorten(loose.lines, plan.room)
       const rooms = parts(box.height, folds, k)
       const y0 = box.y + 8 * k,
@@ -343,8 +363,8 @@ export const receipt = defineView({
           [...loose.lines].sort((a, b) => a.node!.domain.index - b.node!.domain.index || paid(b) - paid(a)),
         ),
         // The printer.
-        rect(X(0) - 9 * k, box.y, w + 18 * k, 26 * k, { rx: 5 * k, fill: '#27343A' }),
-        rect(X(0) - 3 * k, box.y + 17 * k, w + 6 * k, 5 * k, { rx: 2.5 * k, fill: '#0D1518' }),
+        rect(X(0) - 9 * k, box.y, w + 18 * k, 26 * k, { rx: 5 * k, fill: till.body }),
+        rect(X(0) - 3 * k, box.y + 17 * k, w + 6 * k, 5 * k, { rx: 2.5 * k, fill: till.screen }),
         circle(X(0) + w - 2 * k, box.y + 8.5 * k, 2.8 * k, {
           fill: '#5BD69A',
           ...alive('twinkle', { time: 2 }),
@@ -352,24 +372,28 @@ export const receipt = defineView({
       )
     }
 
+    // One example of a shared line is enough, and two receipts are the easiest one.
     const often = Math.max(0, ...users.values())
-    const shared = often > 1 ? '1/' + often + ': ' + often + ' receipts share the cost' : ''
+    const some = [...users.values()].includes(2) ? 2 : often
+    const shared = often > 1 ? '1/' + some + ' on a line: ' + some + ' receipts share the cost' : ''
     const others = count(hidden.length, 'more receipt') + (hidden.length === 1 ? ' has ' : ' have ') + more
     if (loose.lines.length)
-      answer(share(loose.total), 'of the ' + lower(cost.label) + ' is not on any receipt', [
-        shared,
-        hidden.length ? others : '',
-      ])
-    else if (hidden.length) answer(String(hidden.length), others.replace(/^[^ ]+ /, ''), [shared])
-    /** The large number stands in the free place of the grid, or below the short receipts. */
-    function answer(big: string, text: string, notes: string[]) {
+      answer(
+        share(loose.total),
+        'of the ' + lower(cost.label) + ' is not on any receipt',
+        [shared, hidden.length ? others : ''],
+        all.map((s) => s.total),
+      )
+    else if (hidden.length) answer(String(hidden.length), others.replace(/^[^ ]+ /, ''), [shared], [])
+    /** The display of the till has the answer. It stands in the free place of the grid, or below the short receipts. */
+    function answer(big: string, text: string, notes: string[], pieces: readonly number[]) {
       const row = plan.rows - 1
       const heights = range(plan.columns).map((q) => {
         const s = slips[row * plan.columns + q]
         return s ? tall(Math.min(s.lines.length, plan.most)) * k : 0
       })
       const free = heights.filter((h) => !h).length
-      const need = 190 * k
+      const need = 225 * k
       const bottom = (plan.below ? c.height - plan.box.height : c.height) - 6 * k
       let from = plan.columns
       const top = (q: number) => (heights[q] ? yOf(row) + heights[q] + 16 * k : yOf(row))
@@ -379,23 +403,75 @@ export const receipt = defineView({
       const y0 = Math.max(...range(plan.columns - from).map((q) => top(from + q)))
       const width = (plan.columns - from) * plan.place
       const x = plan.left + from * plan.place + width / 2
-      const size = Math.min(92 * k, width * 0.42)
-      const wide = Math.min(width * 0.82, 330 * k)
-      const words = even(c, text, 19 * k, wide, 600)
+      const wide = Math.min(width * 0.92, 300 * k)
+      const inner = wide - 44 * k
+      const size = Math.min(100 * k, (inner / c.text.width(big, 100, 700)) * 100)
+      const words = even(c, text, 18.5 * k, inner, 600)
       const help = notes.filter(Boolean).flatMap((t) => even(c, t, 13 * k, wide))
-      const h = size * 0.74 + (10 + words.length * 23 + (help.length ? 14 + help.length * 16.5 : 0)) * k
-      const y = y0 + Math.max(0, bottom - y0 - h) * (free ? 0.42 : 0.5) + size * 0.74
+      const bar = pieces.length ? 58 * k : 0
+      const box = size * 0.74 + (words.length * 23 + 40) * k + bar
+      const h = box + (help.length ? 12 + help.length * 16.5 : 0) * k
+      const top0 = y0 + Math.max(0, bottom - y0 - h) * (free ? 0.42 : 0.5)
+      const left = x - wide / 2 + 22 * k
+      const y = top0 + 24 * k + size * 0.74
+      const at = y + (words.length * 23 + 14) * k
+      // One bar for all the money: a block for each receipt, and the part without a receipt.
+      const sums = [...pieces, loose.total]
+      const gap = 2 * k
+      const unit = (inner - gap * (sums.length - 1)) / Math.max(1e-9, sum(sums))
+      let from0 = left
+      const blocks = sums.map((v, i) => {
+        const block = rect(from0, at + 6 * k, v * unit, 13 * k, {
+          rx: 1.5 * k,
+          fill: i === sums.length - 1 ? till.light : till.text,
+        })
+        from0 += v * unit + gap
+        return block
+      })
       c.add(
-        c.label(x, y, big, size, { 'text-anchor': 'middle', 'font-weight': 700 }),
-        c.lines(x, y + 27 * k, words, 19 * k, 23 * k, { 'text-anchor': 'middle', 'font-weight': 600 }),
+        rect(x - wide / 2 + 5 * k, top0 + 6 * k, wide, box, { rx: 12 * k, fill: wood.shadow }),
+        rect(x - wide / 2, top0, wide, box, { rx: 12 * k, fill: till.body }),
+        rect(x - wide / 2 + 9 * k, top0 + 9 * k, wide - 18 * k, box - 18 * k, {
+          rx: 6 * k,
+          fill: till.screen,
+        }),
+        c.label(x, y, big, size, { 'text-anchor': 'middle', 'font-weight': 700, fill: till.light }),
+        c.lines(x, y + 27 * k, words, 18.5 * k, 23 * k, {
+          'text-anchor': 'middle',
+          'font-weight': 600,
+          fill: till.text,
+        }),
+        pieces.length > 0 && [
+          blocks,
+          c.label(left, at + 34 * k, count(pieces.length, 'receipt'), 12 * k, { fill: till.quiet }),
+          c.label(left + inner, at + 34 * k, 'on no receipt', 12 * k, {
+            'text-anchor': 'end',
+            fill: till.light,
+          }),
+        ],
         help.length > 0 &&
-          c.lines(x, y + (41 + words.length * 23) * k, help, 13 * k, 16.5 * k, {
+          c.lines(x, top0 + box + 24 * k, help, 13 * k, 16.5 * k, {
             'text-anchor': 'middle',
             fill: c.quiet,
           }),
       )
     }
 
+    for (const l of c.atlas.leaves) {
+      const on = items.filter((i) => i.nodes.includes(l))
+      const own = cost.of(l)
+      c.note(
+        l,
+        'On the receipts of',
+        on.length
+          ? list(
+              on.map((i) => i.name),
+              2,
+            )
+          : 'none',
+      )
+      if (on.length > 1 && own !== undefined) c.note(l, 'Each receipt pays', cost.text(own / on.length))
+    }
     c.domainLegend()
     findings(c, cost, all, loose, users, share)
     c.description =
