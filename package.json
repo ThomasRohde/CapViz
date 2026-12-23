@@ -94,6 +94,7 @@
     "review:r6": "npm run verify:r6 && node tools/score-six.mjs && node tools/score-six.mjs --new",
     "review:r6:render": "npm run verify:r6 && node tools/probe-six.mjs && node tools/blind-six.mjs && node tools/blind-six.mjs --new",
     "test:browser": "npm run build && node tests/browser.mjs && node tests/atlas.mjs",
+    "test:engines": "npm run build && node tests/engines.mjs",
     "screenshots": "npm run build && node tests/browser.mjs --docs",
     "test:package": "npm run build && node tools/package-check.mjs",
     "examples": "npm run build && node examples/integrate.mjs && node examples/auto.mjs",

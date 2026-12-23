@@ -32,7 +32,8 @@ export const css = `
 .cv-play.cv-on::before{width:10px;height:10px;margin:0;border:0;background:var(--cv-ground)}
 .cv-play:focus-visible{outline:3px solid var(--cv-focus);outline-offset:2px}
 .cv-controls input[type=range]{width:min(320px,42vw);accent-color:var(--cv-accent)}
-.cv-controls select{font:inherit;font-weight:500;color:inherit;background:var(--cv-surface);border:1px solid var(--cv-line);border-radius:6px;padding:6px 8px;max-width:260px}
+.cv-controls select{font:inherit;font-weight:500;color:inherit;appearance:none;-webkit-appearance:none;background:linear-gradient(45deg,transparent 50%,currentColor 0) right 14px center/5px 5px no-repeat,linear-gradient(-45deg,transparent 50%,currentColor 0) right 9px center/5px 5px no-repeat var(--cv-surface);border:1px solid var(--cv-line);border-radius:6px;padding:6px 26px 6px 9px;max-width:260px;text-overflow:ellipsis;cursor:pointer}
+.cv-controls option,.cv-controls optgroup{background:var(--cv-surface);color:var(--cv-ink)}
 .cv-controls output{font-weight:700;font-variant-numeric:tabular-nums;min-width:5.5em}
 .cv-empty{display:grid;place-content:center;gap:8px;min-height:240px;height:100%;padding:32px;text-align:center;font-size:15px;line-height:1.45}
 .cv-empty strong{font-size:21px;line-height:1.2}

@@ -64,6 +64,19 @@ textarea {
   font: inherit;
   color: inherit;
 }
+/* Safari draws its own white menu when a select keeps its appearance. The arrow follows the text colour. */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent no-repeat right 12px center / 5px 5px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 0),
+    linear-gradient(-45deg, transparent 50%, currentColor 0);
+  background-position:
+    right 13px center,
+    right 8px center;
+  cursor: pointer;
+}
 button {
   cursor: pointer;
 }
@@ -222,14 +235,14 @@ button:disabled {
   padding: 0 12px;
   border: 0;
   border-radius: 7px;
-  background: transparent;
+  background-color: transparent;
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
 }
 .bar button:hover,
 .pick select:hover {
-  background: var(--soft);
+  background-color: var(--soft);
 }
 .bar button[aria-pressed='true'] {
   background: var(--ink);
@@ -246,7 +259,7 @@ button:disabled {
 .pick select {
   max-width: 210px;
   margin-left: -8px;
-  padding: 0 4px 0 8px;
+  padding: 0 24px 0 8px;
   text-overflow: ellipsis;
 }
 .pick option,
@@ -327,11 +340,14 @@ h1 {
 }
 .reads select {
   max-width: 190px;
-  padding: 3px 0 2px;
+  padding: 3px 18px 2px 0;
   border: 0;
   border-bottom: 2px solid var(--rule);
   border-radius: 0;
-  background: transparent;
+  background-position:
+    right 5px center,
+    right 0 center;
+  text-overflow: ellipsis;
   color: var(--ink);
   font-weight: 700;
 }
@@ -371,10 +387,10 @@ h1 {
 }
 .second-pick select {
   height: 32px;
-  padding: 0 8px;
+  padding: 0 24px 0 10px;
   border: 0;
   border-radius: 7px;
-  background: var(--page);
+  background-color: var(--page);
   color: var(--page-ink);
   box-shadow: 0 0 0 1px #7f9aa680;
   font-size: 14px;
@@ -596,8 +612,11 @@ h1 {
   height: 30px;
   padding: 0 10px;
   border: 0;
-  background: transparent;
+  background-color: transparent;
   font-variant-numeric: tabular-nums;
+}
+.table select {
+  padding-right: 24px;
 }
 .table select option {
   background: var(--page);
@@ -1067,6 +1086,9 @@ dialog > .close {
   .bar button,
   .pick select {
     padding: 0 9px;
+  }
+  .pick select {
+    padding-right: 24px;
   }
   .bar kbd,
   #depth-box {
