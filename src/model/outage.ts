@@ -13,29 +13,35 @@ export interface Edge {
   to: readonly number[]
   wait: number
 }
-/** The same link, with a number for the pair of supplier and customer. The next customer has the next number. */
+/** The same link, with its number and with the place of each customer in `Holds`. */
 interface Way extends Edge {
-  slot: number
+  link: number
+  at: number[]
 }
-/** The link as one customer sees it. */
-interface Hold {
-  from: number
-  wait: number
-  slot: number
+/**
+ * The same links as their customers see them. The suppliers of capability `i` are at the positions from
+ * `first[i]` to `first[i + 1]`. One run looks here many thousand times, so these are arrays of numbers.
+ */
+interface Holds {
+  first: Int32Array
+  from: Int32Array
+  wait: Int32Array
 }
+/** A time after all others. It fits in 32 bits, also after a difference of two times. */
+const never = 2 ** 30
 
 /** The model as numbers. One net serves many runs. */
 export interface Net {
   /** The number of capabilities. */
   size: number
-  /** The number of pairs of a supplier and a customer. */
-  slots: number
+  /** The number of capabilities that each one stands for. It is more than 1 only after `fold`. */
+  count: readonly number[]
   /** The capabilities in each place. A capability holds only itself. */
   parts: readonly (readonly number[])[]
   /** The links to the customers of each place. */
   out: readonly Way[][]
   /** The suppliers of each capability. */
-  in: readonly Hold[][]
+  in: Holds
   /** For each capability, the groups above it that supply others. */
   above: readonly number[][]
   restart: readonly number[]
@@ -95,6 +101,8 @@ export interface Run {
   /** For each place that stops, its times down. The cause for a group is its last capability. */
   stops: (Stopped[] | undefined)[]
   locks: Lock[]
+  /** The largest number of capabilities that are down together. */
+  peak: number
   /** Capabilities that had a supplier down and did not stop, the closest call first. */
   saved: Spared[]
 }
@@ -105,22 +113,95 @@ export function compile(
   links: readonly Edge[],
   restart: readonly number[],
   manual: readonly { node: number; from: number }[],
+  count: readonly number[] = restart.map(() => 1),
 ): Net {
   const size = restart.length
   const lists = <T>(count: number) => Array.from({ length: count }, (): T[] => [])
   const parts = [...restart.map((_, i) => [i]), ...groups]
   const out = lists<Way>(parts.length)
-  const into = lists<Hold>(size)
   const above = lists<number>(size)
-  let slots = 0
-  for (const { from, to, wait } of links) {
-    out[from].push({ from, to, wait, slot: slots })
-    for (const i of to) into[i].push({ from, wait, slot: slots++ })
-  }
+  const first = new Int32Array(size + 1)
+  for (const { to } of links) for (const i of to) first[i + 1]++
+  for (let i = 0; i < size; i++) first[i + 1] += first[i]
+  const next = first.slice()
+  const from = new Int32Array(first[size]),
+    wait = new Int32Array(first[size])
+  links.forEach((l, link) => {
+    const at = l.to.map((i) => next[i]++)
+    for (const k of at) {
+      from[k] = l.from
+      wait[k] = Math.min(l.wait, never)
+    }
+    out[l.from].push({ ...l, link, at })
+  })
   groups.forEach((g, k) => g.forEach((i) => above[i].push(size + k)))
   const byHand = new Array<number>(size).fill(Infinity)
   for (const m of manual) byHand[m.node] = Math.min(byHand[m.node], m.from)
-  return { size, slots, parts, out, in: into, above, restart, manual: byHand }
+  return { size, count, parts, out, in: { first, from, wait }, above, restart, manual: byHand }
+}
+
+/** A smaller net that gives the same times. */
+export interface Fold {
+  net: Net
+  /** The capabilities behind each capability of the smaller net. */
+  teams: number[][]
+  /** The team of each capability. */
+  of: Int32Array
+}
+
+/**
+ * Take capabilities that always stop and start together as one team. In a large model most links stand at
+ * groups, so the parts of a group have the same suppliers, and few of them supply others on their own.
+ *
+ * Two capabilities are in one team when they have the same suppliers, the same groups above them, the same
+ * times and the same mark, and when none of them has a link of its own to a customer. The host gives a
+ * mark to capabilities that a fault can stop without the others.
+ */
+export function fold(net: Net, marks: readonly string[]): Fold {
+  const teams: number[][] = []
+  const of = new Int32Array(net.size)
+  const known = new Map<string, number>()
+  const { first, from, wait } = net.in
+  for (let i = 0; i < net.size; i++) {
+    const key = [
+      net.out[i].length ? i : '',
+      from.subarray(first[i], first[i + 1]).join(),
+      wait.subarray(first[i], first[i + 1]).join(),
+      net.above[i].join(),
+      net.restart[i],
+      net.manual[i],
+      marks[i],
+    ].join('|')
+    let team = known.get(key)
+    if (team === undefined) known.set(key, (team = teams.push([]) - 1))
+    teams[team].push(i)
+    of[i] = team
+  }
+  const teamsOf = (list: readonly number[]) => [...new Set(list.map((i) => of[i]))]
+  // A team is completely in a group or completely outside it. A group of one team is that team, when the
+  // team supplies nobody in another way. If it does, a loop can hold the one and not yet the other.
+  const groups: number[][] = []
+  const place = net.parts.map((list, p) => {
+    const inside = teamsOf(list)
+    const same =
+      p < net.size || (inside.length === 1 && net.above[list[0]].length === 1 && !net.out[list[0]].length)
+    return same ? inside[0] : teams.length + groups.push(inside) - 1
+  })
+  // The links stay in their order, because the search for loops goes through them in this order.
+  const links = net.out
+    .flatMap((list, p) => list.map((l) => ({ ...l, from: place[p], to: teamsOf(l.to) })))
+    .sort((a, b) => a.link - b.link)
+  return {
+    net: compile(
+      groups,
+      links,
+      teams.map(([i]) => net.restart[i]),
+      teams.map(([i], node) => ({ node, from: net.manual[i] })),
+      teams.map((t) => t.length),
+    ),
+    teams,
+    of,
+  }
 }
 
 /** Times in order. Each time comes out once. */
@@ -178,27 +259,28 @@ export function run(
   /** `false` finds the loops but not all of their members. That is enough for a ranking. */
   full = true,
 ): Run {
-  const { size, parts } = net
+  const { size, parts, manual } = net
+  const { first, from: supplier } = net.in
+  /** The buffers. After a cold start, a pair that does not count has a buffer without an end. */
+  let { wait } = net.in
   /** The stop that a place is in now. */
   const now: (Stopped | undefined)[] = new Array(parts.length)
+  /** The minute at which it stopped, or `never` when it works. The same as in `now`, but faster to read. */
+  const since = new Int32Array(parts.length).fill(never)
   const stops: (Stopped[] | undefined)[] = new Array(parts.length)
   const order: number[] = []
   /** The number of faults that hold a capability down. */
   const held = new Int32Array(size)
   /** The number of capabilities that are down in each group. */
   const dark = new Int32Array(parts.length)
-  /** Pairs that do not count, because of a cold start. */
-  let mute: Uint8Array | undefined
   let time = 0
+  let down = 0,
+    peak = 0
 
-  /** True when this supplier holds the capability down now. */
-  const holds = (from: number, wait: number, slot: number, i: number) => {
-    const s = now[from]
-    return !!s && time - s.from >= wait && time < net.manual[i] && !mute?.[slot]
-  }
   const free = (i: number) => {
     if (held[i]) return false
-    for (const h of net.in[i]) if (holds(h.from, h.wait, h.slot, i)) return false
+    if (time >= manual[i]) return true
+    for (let k = first[i]; k < first[i + 1]; k++) if (time - since[supplier[k]] >= wait[k]) return false
     return true
   }
 
@@ -223,7 +305,7 @@ export function run(
       plan(begins, f.from, f, end - 1)
       plan(ends, f.to, f)
     }
-  net.manual.forEach((from, node) => from > 0 && plan(helped, from, node))
+  manual.forEach((from, node) => from > 0 && plan(helped, from, node))
   const loops = finder()
 
   let events = 0
@@ -244,6 +326,8 @@ export function run(
         if (back) back.to = back.ready = back.release = undefined
         const s = back ?? { from: time, cause }
         now[p] = s
+        since[p] = s.from
+        if (p < size) down += net.count[p]
         fresh.push(p)
         if (back) return
         const list = stops[p]
@@ -273,11 +357,13 @@ export function run(
     const work = (p: number) => {
       now[p]!.to = time
       now[p] = undefined
-      for (const e of net.out[p])
-        e.to.forEach((i, k) => {
-          if (mute) mute[e.slot + k] = 0
-          if (now[i]) wake.push([i, { kind: 'supplier', by: p }])
-        })
+      since[p] = never
+      if (p < size) down -= net.count[p]
+      const why: Why = { kind: 'supplier', by: p }
+      for (const { to, at } of net.out[p]) {
+        if (wait !== net.in.wait) for (const k of at) wait[k] = net.in.wait[k]
+        for (const i of to) if (now[i]) wake.push([i, why])
+      }
     }
 
     // Faults begin and end.
@@ -294,9 +380,10 @@ export function run(
       if (!loops.complete(lock)) continue
       lock.broken = time
       // The members do not wait for each other any more, until each one works.
-      mute ??= new Uint8Array(net.slots)
+      if (wait === net.in.wait) wait = wait.slice()
       for (const i of lock.nodes) {
-        for (const h of net.in[i]) if (loops.lockOf[h.from] === lock) mute[h.slot] = 1
+        for (let k = first[i]; k < first[i + 1]; k++)
+          if (loops.lockOf[supplier[k]] === lock) wait[k] = never
         wake.push([i, { kind: 'cold start', by: i }])
       }
     }
@@ -338,7 +425,7 @@ export function run(
     const spread = () => {
       while (spreads < fresh.length) {
         const p = fresh[spreads++]
-        const { from } = now[p]!
+        const from = since[p]
         for (const e of net.out[p])
           if (time - from >= e.wait) check.push(e)
           else if (from === time) plan(empty, time + e.wait, e, end - 1)
@@ -347,20 +434,22 @@ export function run(
     for (const e of empty.get(time) ?? []) check.push(e)
     spread()
     for (let k = 0; k < check.length; k++) {
-      const { from, to, wait, slot } = check[k]
-      const since = now[from]?.from
-      if (since === undefined || time - since < wait) continue
-      to.forEach((i, n) => {
-        if (!holds(from, wait, slot + n, i)) return
+      const { from, to, at } = check[k]
+      const start = since[from]
+      const why: Why = { kind: 'supplier', by: from, since: start }
+      for (let n = 0; n < to.length; n++) {
+        const i = to[n]
+        if (time - start < wait[at[n]] || time >= manual[i]) continue
         if (now[i]) {
           breakOff(i)
           stuck.push(i)
-        } else stop(i, { kind: 'supplier', by: from, since })
-      })
+        } else stop(i, why)
+      }
       events += to.length
       spread()
     }
 
+    peak = Math.max(peak, down)
     loops.seek(stuck)
     events += wake.length
     if (events > most)
@@ -390,28 +479,48 @@ export function run(
     stops,
     // One with a supplier that is still down is not safe yet.
     saved: [...saved.values()]
-      .filter(({ node }) => net.manual[node] === Infinity && !net.in[node].some((h) => now[h.from]))
+      .filter(
+        ({ node }) =>
+          manual[node] === Infinity &&
+          !supplier.subarray(first[node], first[node + 1]).some((p) => since[p] < never),
+      )
       .sort((a, b) => a.left - b.left || a.node - b.node),
     locks,
+    peak,
   }
 
   /** The search for capabilities that hold only each other down. */
   function finder() {
     const locks: Lock[] = []
     const lockOf: (Lock | undefined)[] = new Array(parts.length)
+    /** All places that were in a loop, also those that are free now. */
+    const inLock = new Map<Lock, number[]>()
     /** Marks for what waits for a known loop, and for what has a fault or a restart behind it. */
     const lost = new Int32Array(parts.length),
       hope = new Int32Array(parts.length)
+    /** Marks for a way that came back to itself. */
+    const round = new Int32Array(parts.length)
+    /** Marks for what a search saw, and its position there. */
+    const seen = new Int32Array(parts.length),
+      at = new Int32Array(parts.length)
     /** A new number makes the old marks invalid. */
     let age = 1,
-      hopes = 0
+      hopes = 0,
+      search = 0
+    const none: readonly number[] = []
 
+    const join = (p: number, lock: Lock) => {
+      lockOf[p] = lock
+      inLock.get(lock)!.push(p)
+    }
     /** The places that hold a place down now. For a group, those are its capabilities that are down. */
     const holders = (p: number) => {
       const by: number[] = []
       if (p >= size) {
         for (const i of parts[p]) if (now[i]) by.push(i)
-      } else for (const h of net.in[p]) if (holds(h.from, h.wait, h.slot, p)) by.push(h.from)
+      } else if (time < manual[p])
+        for (let k = first[p]; k < first[p + 1]; k++)
+          if (time - since[supplier[k]] >= wait[k]) by.push(supplier[k])
       return by
     }
     const known = (p: number) => lockOf[p] !== undefined || lost[p] === age
@@ -420,34 +529,54 @@ export function run(
 
     /** Go to the supplier that stopped first, and on. This way almost always ends at the fault. */
     const quick = (start: number) => {
-      const way = new Set<number>()
-      for (let p = start; !known(p) && !way.has(p); ) {
-        way.add(p)
-        const by = hope[p] === hopes ? [] : holders(p)
-        if (outside(p, by)) {
+      const way: number[] = []
+      search++
+      for (let p = start; !known(p) && seen[p] !== search && round[p] !== hopes; ) {
+        seen[p] = search
+        way.push(p)
+        let next = -1,
+          start = never
+        if (hope[p] !== hopes)
+          if (p >= size) {
+            for (const i of parts[p])
+              if (since[i] < start) {
+                start = since[i]
+                next = i
+              }
+          } else if (!held[p] && time < manual[p])
+            for (let k = first[p]; k < first[p + 1]; k++) {
+              const x = supplier[k]
+              if (since[x] < start && time - since[x] >= wait[k]) {
+                start = since[x]
+                next = x
+              }
+            }
+        if (next < 0) {
           for (const x of way) hope[x] = hopes
           return true
         }
-        p = by.reduce((a, b) => (now[b]!.from < now[a]!.from ? b : a))
+        p = next
       }
+      for (const x of way) round[x] = hopes
       return false
     }
 
     /** All that is behind some places, and what holds what, as positions in `nodes`. */
     const behind = (starts: readonly number[], end: (p: number) => boolean) => {
-      const at = new Map<number, number>()
       const nodes: number[] = [],
         by: number[][] = []
       const open = [...starts].reverse()
+      search++
       for (let p = open.pop(); p !== undefined; p = open.pop()) {
-        if (at.has(p)) continue
-        at.set(p, nodes.length)
-        nodes.push(p)
+        if (seen[p] === search) continue
+        seen[p] = search
+        at[p] = nodes.push(p) - 1
         const list = end(p) ? [] : holders(p)
         by.push(list)
-        for (const x of list) if (!at.has(x)) open.push(x)
+        for (const x of list) if (seen[x] !== search) open.push(x)
       }
-      return { nodes, by: by.map((list) => list.map((x) => at.get(x)!)) }
+      for (const list of by) for (let k = 0; k < list.length; k++) list[k] = at[list[k]]
+      return { nodes, by }
     }
 
     const seek = (stuck: readonly number[]) => {
@@ -457,25 +586,38 @@ export function run(
       if (!rest.length) return
       const { nodes, by } = behind(rest, (p) => known(p) || hope[p] === hopes)
       // What has a fault or a restart behind it can start again. Go from there to all that waits for it.
-      const customers = nodes.map((): number[] => [])
-      by.forEach((list, k) => list.forEach((x) => customers[x].push(k)))
-      const open = nodes.flatMap((p, k) =>
-        !known(p) && (hope[p] === hopes || outside(p, by[k])) ? [k] : [],
-      )
       const saved = new Uint8Array(nodes.length)
-      for (let k = open.pop(); k !== undefined; k = open.pop()) {
-        if (saved[k]) continue
+      const open: number[] = []
+      const save = (k: number) => {
         saved[k] = 1
         hope[nodes[k]] = hopes
-        for (const x of customers[k]) open.push(x)
+        open.push(k)
       }
+      nodes.forEach((p, k) => {
+        if (!known(p) && (hope[p] === hopes || outside(p, by[k]))) save(k)
+      })
+      let left = nodes.length - open.length
+      if (open.length && left) {
+        const customers = nodes.map((): number[] => [])
+        by.forEach((list, k) => {
+          if (!saved[k]) for (const x of list) customers[x].push(k)
+        })
+        for (let k = open.pop(); k !== undefined && left; k = open.pop())
+          for (const x of customers[k])
+            if (!saved[x]) {
+              save(x)
+              left--
+            }
+      }
+      if (!left) return
       nodes.forEach((p, k) => {
         if (!saved[k]) lost[p] = age
       })
-      for (const group of knots(by.map((list, k) => (saved[k] ? [] : list)))) {
+      for (const group of knots(by.map((list, k) => (saved[k] ? none : list)))) {
         const members = group.map((k) => nodes[k])
         const lock: Lock = { nodes: members.filter((p) => p < size), ring: [], from: time, waiting: [] }
-        for (const p of members) lockOf[p] = lock
+        inLock.set(lock, [])
+        for (const p of members) join(p, lock)
         locks.push(lock)
         // Not in this minute, because its work is done.
         if (coldStart !== undefined) plan(cold, time + Math.max(1, coldStart), lock)
@@ -489,7 +631,7 @@ export function run(
       const { nodes, by } = behind([first], (p) => !now[p])
       const group = knots(by).find((g) => g.includes(0))
       if (!group) return false
-      for (const k of group) lockOf[nodes[k]] = lock
+      for (const k of group) join(nodes[k], lock)
       lock.nodes = group
         .map((k) => nodes[k])
         .filter((p) => p < size)
@@ -516,7 +658,9 @@ export function run(
         for (const p of seen) {
           if (p < size) for (const g of net.above[p]) if (now[g]) seen.add(g)
           for (const e of net.out[p])
-            e.to.forEach((i, k) => now[i] && holds(p, e.wait, e.slot + k, i) && seen.add(i))
+            e.to.forEach((i, k) => {
+              if (now[i] && time < manual[i] && time - since[p] >= wait[e.at[k]]) seen.add(i)
+            })
         }
         lock.waiting = [...seen].filter((p) => p < size && !own.has(p) && !held[p])
       }
@@ -535,7 +679,7 @@ export function run(
       /** Nothing holds this capability any more. */
       release(i: number) {
         const lock = lockOf[i]
-        if (lock) lockOf.forEach((l, p) => l === lock && (lockOf[p] = undefined))
+        if (lock) for (const p of inLock.get(lock)!) if (lockOf[p] === lock) lockOf[p] = undefined
         if (lock || lost[i] === age) age++
       },
     }

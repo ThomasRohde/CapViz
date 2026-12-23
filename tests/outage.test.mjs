@@ -141,3 +141,11 @@ test('a model of 3,000 capabilities is fast enough for a slider', () => {
   const time = (performance.now() - start) / 10
   assert.ok(time < 100, 'One picture needs ' + time.toFixed(0) + ' ms')
 })
+
+test('the first drawing of a very large bank is fast, also with the ranking of all failures in it', () => {
+  const atlas = createAtlas(json('universal-bank')).with({ level: 3 })
+  const start = performance.now()
+  draw(atlas, 'outage', size)
+  const time = performance.now() - start
+  assert.ok(time < 900, 'The first drawing needs ' + time.toFixed(0) + ' ms')
+})

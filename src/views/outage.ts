@@ -105,9 +105,16 @@ const worst = (data: Data) => {
   return atlas.memo('worst outage ' + Object.values(o).join('|'), () => {
     const list = rank(atlas, { ...o, ...usual })
     const { id } = list.find((r) => r.others) ?? list[0]
-    const s = simulate(atlas, { ...o, coldStart: usual.coldStart, fail: { id, hours: usual.hours } })
+    const s = failure(data, id, usual.hours, usual.coldStart)
     return { id, list: list.map((r) => r.id), end: roundEnd(lastHour(s)) }
   })
+}
+
+/** What happens when one thing stops. */
+const failure = (data: Data, id: string, hours: number, coldStart: number | undefined) => {
+  const o = options(data)
+  const key = ['outage', id, hours, coldStart, ...Object.values(o)].join('|')
+  return data.atlas.memo(key, () => simulate(data.atlas, { ...o, fail: { id, hours }, coldStart }))
 }
 
 const short = (h: number) =>
@@ -131,40 +138,17 @@ interface Row {
   by?: { id: string; since: number }
 }
 
-/** The visible capability that stands for one of the full model. */
-function visible(atlas: Atlas) {
-  const parents = atlas.memo('outage parents', () => {
-    const up = new Map<string, string>()
-    const visit = (list: readonly { id?: string; children?: readonly unknown[] }[], parent?: string) => {
-      for (const c of list) {
-        const id = String(c.id)
-        if (parent !== undefined) up.set(id, parent)
-        visit((c.children ?? []) as typeof list, id)
-      }
-    }
-    visit((atlas.input.roots ?? []) as Parameters<typeof visit>[0])
-    return up
-  })
-  return (id: string): Node | undefined => {
-    for (let at: string | undefined = id; at !== undefined; at = parents.get(at)) {
-      const node = atlas.find(at)
-      if (node) return node.children.length ? undefined : node
-    }
-    return undefined
-  }
+/** The visible capability that stands for one of the full model. A group with rows below it has none. */
+const visible = (atlas: Atlas) => (id: string) => {
+  const node = atlas.visible(id)
+  return node?.children.length ? undefined : node
 }
 
-/** The number of capabilities of the full model in each visible one. */
-const sizes = (atlas: Atlas) =>
-  atlas.memo('outage sizes', () => {
-    const count = (c: { children?: readonly unknown[] }): number =>
-      c.children?.length ? c.children.reduce((a: number, x) => a + count(x as typeof c), 0) : 1
-    return new Map(atlas.leaves.map((l) => [l, count(l.data as { children?: readonly unknown[] })]))
-  })
+/** The number of capabilities of the full model in a visible one. */
+const sizeOf = (atlas: Atlas, node: Node) => atlas.full.find(node.id)?.leaves.length ?? 1
 
 function rowsOf(c: Context, s: Simulation): { rows: Row[]; outside: number } {
   const see = visible(c.atlas)
-  const size = sizes(c.atlas)
   const own = new Set(s.faults.flatMap((f) => f.capabilities))
   const rows = new Map<Node, Row>()
   let outside = 0
@@ -181,7 +165,16 @@ function rowsOf(c: Context, s: Simulation): { rows: Row[]; outside: number } {
       const way = s.path(o.id)
       const id = [...way].reverse().find((v) => v !== o.id && see(v) !== node)
       const by = cause.kind === 'supplier' && id !== undefined ? { id, since: from - buffer } : undefined
-      row = { node, size: size.get(node)!, outages: [], source: false, from, loss: 0, late: false, by }
+      row = {
+        node,
+        size: sizeOf(c.atlas, node),
+        outages: [],
+        source: false,
+        from,
+        loss: 0,
+        late: false,
+        by,
+      }
       rows.set(node, row)
     }
     row.outages.push(o)
@@ -313,21 +306,15 @@ export const outage = defineView({
     const system = String(c.param('system') ?? '')
     const source = system || String(c.param('capability'))
     const hours = c.range('hours')
-    const help = String(c.param('help') ?? '')
-    const o = options(c)
-    const s = c.atlas.memo(['outage', source, hours, help, ...Object.values(o)].join('|'), () =>
-      simulate(c.atlas, {
-        ...o,
-        fail: { id: source, hours },
-        coldStart: help ? Number(help) : undefined,
-      }),
-    )
+    // Without a loop there is no choice of help, and help changes nothing.
+    const help = String(c.param('help') ?? usual.coldStart)
+    const s = failure(c, source, hours, help ? Number(help) : undefined)
     const last = lastHour(s)
     const end = roundEnd(last)
     const now = c.range('now')
     const live = now < Math.min(end, first.end)
     const { rows: all, outside } = rowsOf(c, s)
-    const count = c.atlas.leaves.reduce((a, l) => a + sizes(c.atlas).get(l)!, 0)
+    const count = c.atlas.leaves.reduce((a, l) => a + sizeOf(c.atlas, l), 0)
 
     // The rows. When there are too many, the most important ones stay.
     const W = c.width,
