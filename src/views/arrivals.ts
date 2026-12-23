@@ -403,7 +403,7 @@ function plan(c: Context, set: ItemSet, rows: readonly Row[], two: boolean): Pla
     word: step * small,
     pitch: flap.height + Math.max(2.5, Math.round(step * 0.32)),
     title: Math.max(11, Math.min(17, step * 1.12)),
-    alarm: legible(mix(c.theme.alert, '#FF7A2F', 0.65), board.ground, '#FFFFFF', 5.5),
+    alarm: legible(mix(c.theme.alert, '#FF7A2F', 0.65), board.ground, '#FFFFFF', 6.4),
     left: first,
     right: both ? panel('b', first.width + gap + (gutter - between) * step, side) : undefined,
   }

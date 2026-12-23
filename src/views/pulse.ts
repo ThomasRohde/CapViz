@@ -32,7 +32,7 @@ export const pulse = defineView({
       kind: 'measure',
       roles: ['load'],
       types: ['series'],
-      any: true,
+      any: 'unknown',
       hint: 'Add a list of numbers to each group or capability, such as the load for each week. Give the measure a limit.',
     },
   ],

@@ -257,7 +257,7 @@ function tasteOf(c: Context): Taste {
 /** One weight: a cast block with a light upper edge and a dark lower edge. */
 function weight(c: Context, m: Bound, s: Stone, x: number, y: number, first: boolean): Mark {
   const box = { ...s.box, x: s.box.x + x, y: s.box.y + y }
-  const fill = c.color(s.node)
+  const fill = c.plate(c.color(s.node))
   const edge = Math.min(3, box.height * 0.09)
   const name = nameOf(c, s.node, box.width, box.height)
   const ink = c.on(fill)

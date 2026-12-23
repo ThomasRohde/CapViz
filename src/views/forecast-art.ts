@@ -41,7 +41,7 @@ export const day: Sky = {
   line: '#24485A',
   gloom: '#38566B',
   halo: '#F4F6EE',
-  low: '#B4320B',
+  low: '#A12A07',
   high: '#1C5E9E',
   worse: '#1C5E9E',
   strip: '#D2E5ED',

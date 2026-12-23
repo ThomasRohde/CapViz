@@ -20,7 +20,7 @@ export const patchwork = defineView({
       label: 'Units',
       kind: 'set',
       roles: ['units', 'systems', 'products'],
-      any: true,
+      any: 'unknown',
       hint: 'Add a set of organisation units, each with the capabilities that it does.',
     },
   ],

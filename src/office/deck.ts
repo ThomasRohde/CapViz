@@ -5,6 +5,7 @@ import { drawView } from '../scene/frame.js'
 import type { DrawOptions, Scene } from '../scene/frame.js'
 import { makeTheme, pick } from '../scene/theme.js'
 import { viewOf, views } from '../views/index.js'
+import type { ViewId } from '../views/index.js'
 import { count, families, support } from '../views/view.js'
 import type { View } from '../views/view.js'
 import { breathe, pptxType, toPptxBytes } from './pptx.js'
@@ -13,7 +14,7 @@ import { slideSize } from './size.js'
 
 export interface DeckOptions extends Omit<PptxOptions, 'cover'> {
   /** The views in their order. The default is each view that has all its data. */
-  views?: readonly (string | View)[]
+  views?: readonly (ViewId | View)[]
   /** The first slide, the parts of it that you want to change, or `false` for no first slide. */
   cover?: false | Partial<Cover>
   /**
@@ -21,7 +22,7 @@ export interface DeckOptions extends Omit<PptxOptions, 'cover'> {
    * a different view. Without this option, a model gets them when it has more capabilities than one map can
    * show with readable names.
    */
-  parts?: boolean | string | View
+  parts?: boolean | ViewId | View
   /** Options for one view, such as its parameters or its data. */
   draw?: (view: View) => DrawOptions | undefined
 }

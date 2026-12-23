@@ -133,8 +133,54 @@ export const views: readonly View[] = [
   ascent,
 ]
 
+/** The id of a built-in view. An editor suggests the ids, and each other text is also correct. */
+export type ViewId =
+  | 'map'
+  | 'deep'
+  | 'wordmap'
+  | 'periodic'
+  | 'patchwork'
+  | 'iris'
+  | 'spread'
+  | 'garden'
+  | 'fog'
+  | 'territory'
+  | 'relief'
+  | 'mobile'
+  | 'sealevel'
+  | 'transit'
+  | 'contact'
+  | 'shockwave'
+  | 'outage'
+  | 'bedrock'
+  | 'compass'
+  | 'pulse'
+  | 'score'
+  | 'loom'
+  | 'redline'
+  | 'zipper'
+  | 'iceberg'
+  | 'constellations'
+  | 'clockwork'
+  | 'division'
+  | 'pinball'
+  | 'ladders'
+  | 'spectrum'
+  | 'receipt'
+  | 'fortress'
+  | 'orchard'
+  | 'autumn'
+  | 'balance'
+  | 'circuit'
+  | 'eyes'
+  | 'forecast'
+  | 'arrivals'
+  | 'table'
+  | 'ascent'
+  | (string & {})
+
 /** A built-in view by its id. A view object passes through, so that a host can use its own views. */
-export function viewOf(view: string | View): View {
+export function viewOf(view: ViewId | View): View {
   if (typeof view !== 'string') return view
   const found = views.find((v) => v.id === view)
   if (!found)

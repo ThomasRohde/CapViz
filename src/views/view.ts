@@ -30,8 +30,12 @@ export interface Channel {
   roles?: readonly string[]
   /** For a measure. The default is `['number']`. */
   types?: readonly MeasureType[]
-  /** Use any attribute of the correct type when no role fits. */
-  any?: boolean
+  /**
+   * What to do when no role fits. `true` uses each attribute or set of the correct type. `'unknown'` uses
+   * only one that has no role, because a role says that it is something else. Without `any`, the view stays
+   * closed and says what it needs. A host can choose an attribute itself with `encode`.
+   */
+  any?: boolean | 'unknown'
   optional?: boolean
   /** For links: the view uses those of the full model, also when only a part of it is open. */
   whole?: boolean
@@ -241,7 +245,12 @@ export function support(atlas: Atlas, view: View, encode: Encoding = {}): Suppor
   const missing: Missing[] = []
   const used = new Set<string>()
   let coverage = 1
-  const all = [...atlas.measures.values()].filter((m) => m.coverage > 0)
+  // An amount that is 0 everywhere has no parts, so no view can share it out.
+  const nothing = (m: Measure) =>
+    m.type === 'number' &&
+    m.aggregate === 'sum' &&
+    atlas.memo('nothing ' + m.id, () => atlas.leaves.every((l) => !(atlas.number(m, l) ?? 0)))
+  const all = [...atlas.measures.values()].filter((m) => m.coverage > 0 && !nothing(m))
   const fits = (m: Measure, ch: Channel) => (ch.types ?? ['number']).includes(m.type)
   for (const v of Object.values(encode)) if (typeof v === 'string') used.add(v)
   for (const ch of view.channels) {
@@ -257,13 +266,13 @@ export function support(atlas: Atlas, view: View, encode: Encoding = {}): Suppor
             'wrong-type',
             view.title + ' cannot use ' + wish + ' for ' + ch.label.toLowerCase() + '. It is a ' + m.type,
           )
-        found = wish
+        found = nothing(m) ? undefined : wish
       } else {
         for (const role of ch.roles ?? [])
           found ??= all.find((m) => m.role === role && fits(m, ch) && !used.has(m.id))?.id
         if (!found && ch.any)
           found = all
-            .filter((m) => fits(m, ch) && !used.has(m.id))
+            .filter((m) => fits(m, ch) && !used.has(m.id) && !(ch.any === 'unknown' && m.role))
             .sort((a, b) => b.coverage - a.coverage)[0]?.id
       }
       if (typeof found === 'string') {
@@ -291,7 +300,7 @@ export function support(atlas: Atlas, view: View, encode: Encoding = {}): Suppor
         found = wish
       } else {
         for (const role of ch.roles ?? []) found ??= sets.find((s) => s.role === role)?.id
-        if (!found && ch.any) found = sets[0]?.id
+        if (!found && ch.any) found = sets.find((s) => ch.any === true || !s.role)?.id
       }
     } else if (ch.kind === 'links')
       found = (ch.whole ? atlas.full : atlas).links.length ? 'links' : undefined

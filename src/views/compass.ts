@@ -264,7 +264,7 @@ export const compass = defineView({
             }),
       )
     }
-    const hue = night ? c.color(me) : c.shade(c.color(me), 0.3)
+    const hue = c.plate(night ? c.color(me) : c.shade(c.color(me), 0.3))
     const ink = c.on(hue)
     const name = c.text.place(me.name, {
       width: half * 2 - 28,

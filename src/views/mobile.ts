@@ -74,7 +74,6 @@ export const mobile = defineView({
       label: 'Load',
       kind: 'measure',
       roles: ['cost', 'people'],
-      any: true,
       hint: 'Add an amount, such as cost.',
     },
     {
@@ -82,7 +81,6 @@ export const mobile = defineView({
       label: 'Importance',
       kind: 'measure',
       roles: ['importance', 'advantage'],
-      any: true,
       hint: 'Add the strategic importance.',
     },
   ],

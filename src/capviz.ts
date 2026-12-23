@@ -10,6 +10,7 @@ import type { ZipOptions } from './office/zip.js'
 import { drawView } from './scene/frame.js'
 import type { DrawOptions, Scene } from './scene/frame.js'
 import { viewOf, views } from './views/index.js'
+import type { ViewId } from './views/index.js'
 import { support } from './views/view.js'
 import type { Encoding, Support, View } from './views/view.js'
 
@@ -89,6 +90,7 @@ export type { Theme, ThemeInput } from './scene/theme.js'
 export { alive } from './views/alive.js'
 export type { Alive, AliveOptions } from './views/alive.js'
 export { viewOf, views } from './views/index.js'
+export type { ViewId } from './views/index.js'
 export { Context, defineView, families, support } from './views/view.js'
 export type {
   Bound,
@@ -106,7 +108,7 @@ export type {
 const atlasOf = (model: Atlas | AtlasInput) => (model instanceof Atlas ? model : createAtlas(model))
 
 /** Draw one view of a model. It needs no browser, and the same input always gives the same drawing. */
-export function draw(model: Atlas | AtlasInput, view: string | View, options?: DrawOptions): Scene {
+export function draw(model: Atlas | AtlasInput, view: ViewId | View, options?: DrawOptions): Scene {
   return drawView(atlasOf(model), viewOf(view), options)
 }
 

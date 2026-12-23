@@ -10,6 +10,7 @@ import type { Mark } from '../scene/node.js'
 import { mix, readable } from '../scene/color.js'
 import { dark, light, makeTheme } from '../scene/theme.js'
 import { viewOf } from '../views/index.js'
+import type { ViewId } from '../views/index.js'
 import { Data, count, support } from '../views/view.js'
 import type { ParamValues, Support, View } from '../views/view.js'
 import { Controls } from './controls.js'
@@ -27,7 +28,7 @@ export interface MountOptions extends DrawOptions {
   model?: Atlas | AtlasInput
   /** The same as `model`. */
   atlas?: Atlas | AtlasInput
-  view?: string | View
+  view?: ViewId | View
   /** The opened capability. The view shows what is inside. `null` is the full model. */
   focus?: string | null
   /** `false` hides the line above a large model with the path, the levels and the way back. */
@@ -1070,7 +1071,7 @@ export class Mounted {
       if (!b) return
       x = b.right - stage.left
       y = b.top - stage.top + b.height / 2
-      this.live.textContent = this.tip.textContent
+      this.live.textContent = spoken(this.tip)
     }
     const w = this.tip.offsetWidth,
       h = this.tip.offsetHeight
@@ -1118,6 +1119,13 @@ export class Mounted {
       )
     return box
   }
+}
+
+/** The words of the tooltip for a screen reader, with a pause between its parts. */
+const spoken = (tip: HTMLElement) => {
+  const parts = [...tip.querySelectorAll('b, small, dt, dd, p')]
+  const say = (e: Element) => e.textContent!.trim() + (e.localName === 'dt' ? ': ' : '. ')
+  return parts.length ? parts.map(say).join('').replaceAll('.. ', '. ').trim() : (tip.textContent ?? '')
 }
 
 /** What the current view knows about one capability, as pairs of a label and a value. */

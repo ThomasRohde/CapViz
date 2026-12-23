@@ -18,7 +18,7 @@ export const iris = defineView({
       label: 'Now',
       kind: 'measure',
       roles: ['maturity', 'risk'],
-      any: true,
+      any: 'unknown',
       hint: 'Add a measure of the present state, such as maturity.',
     },
     {

@@ -353,6 +353,26 @@ try {
   assert.deepEqual([set.rings, set.rest, set.zoomed, set.hidden, set.shown], [2, '0.5', false, 0, 0])
   assert.ok(set.over < 8, JSON.stringify(set))
 
+  // A picture has the fonts of the page, also without its own style. A page is not a style sheet.
+  const files = await own.evaluate(async (lib) => {
+    const { embedFonts, mount } = await import(lib)
+    const model = await (await fetch('models/small-city.json')).json()
+    document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/fonts/fonts.css">')
+    await new Promise((r) => (document.head.lastElementChild.onload = r))
+    const map = mount('#map', { model, view: 'map', motion: 0, fonts: 'atlas' })
+    const bytes = async (o) => String(new Uint8Array(await (await map.png(o)).arrayBuffer()))
+    const [alone, with_, without] = [
+      await bytes(),
+      await bytes({ css: await embedFonts('/fonts/fonts.css') }),
+      await bytes({ css: ' ' }),
+    ]
+    const wrong = await embedFonts('/atlas/index.html').catch((e) => e.message)
+    map.destroy()
+    return { same: alone === with_, other: alone !== without, wrong }
+  }, '/lib/capviz.js')
+  assert.deepEqual([files.same, files.other], [true, true])
+  assert.match(files.wrong, /is a page, not a style sheet/)
+
   // The keyboard can reach a capability and select it.
   await own.evaluate(async (lib) => {
     const { mount } = await import(lib)
@@ -363,6 +383,8 @@ try {
   await own.keyboard.press('ArrowRight')
   await own.keyboard.press('Enter')
   assert.ok(await own.evaluate(() => window.chosen))
+  // A screen reader hears the parts of the tooltip with a pause between them.
+  assert.match(await own.locator('#map .cv-live').textContent(), /^[^.]+\. .+\.$/)
 
   assert.deepEqual(errors, [])
   console.log('Verified the Atlas app and the browser library')

@@ -168,7 +168,10 @@ export const autumn = defineView({
     const [weak, strong] = [Math.min(...known), Math.max(...known)]
     const colour = (l: Node) => {
       const v = hold.get(l)
-      return v === undefined ? c.empty : ramp(colours, strong > weak ? (v - weak) / (strong - weak) : 0.5)
+      // A leaf carries a text, so its colour keeps away from the tones in which no text is easy to read.
+      return v === undefined
+        ? c.empty
+        : c.plate(ramp(colours, strong > weak ? (v - weak) / (strong - weak) : 0.5))
     }
 
     // The ground takes the lower part, and more of it when many leaves can lie there.

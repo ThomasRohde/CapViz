@@ -499,7 +499,13 @@ export class Atlas {
       return false
     }
     const merged = new Map<string, Link>()
-    for (const l of model.links ?? []) {
+    if (model.links && !Array.isArray(model.links))
+      this.issues.push({
+        code: 'invalid-links',
+        severity: 'warning',
+        message: 'The links must be a list, so the model has no links',
+      })
+    for (const l of Array.isArray(model.links) ? model.links : []) {
       if (!known(l?.from, 'A link') || !known(l?.to, 'A link')) continue
       if (this.around(l.from) || this.around(l.to)) continue
       const suppliers = this.resolve(l.from),
@@ -633,7 +639,7 @@ export class Atlas {
       const id = (v: unknown) => note(this.raw.get(typeof v === 'string' ? v : ''))
       if (what.measure) this.base.attributes.get(what.measure)?.own.forEach(note)
       if (what.links)
-        for (const l of this.input.links ?? [])
+        for (const l of Array.isArray(this.input.links) ? this.input.links : [])
           if (this.visible(l?.from) && this.visible(l?.to)) {
             id(l.from)
             id(l.to)
@@ -764,8 +770,8 @@ export class Atlas {
     return typeof v === 'number' && Number.isFinite(v) ? v : undefined
   }
 
-  /** The date of the model in months. Without `asOf`, it is the latest date in the data. */
-  private today() {
+  /** The date of the model in months since year 0. Without `asOf`, it is the latest date in the data. */
+  today() {
     return this.memo('today', () => {
       if (isDate(this.input.asOf)) return toMonths(this.input.asOf)
       let last = 0

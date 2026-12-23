@@ -42,7 +42,7 @@ export type Metal = ReturnType<typeof metal>
 export const gold = { face: '#DFB04C', dark: '#A97B22', light: '#F6DD9C' }
 export const steel = { face: '#B9C7CE', dark: '#7F939D', light: '#E8EFF1' }
 const blue = '#3E74B8'
-export const orange = '#D9531E'
+export const orange = '#CA4A18'
 
 /** Soft shapes round all discs, each one some pixels larger than they are, with round corners inside. */
 export function around(
