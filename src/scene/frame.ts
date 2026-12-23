@@ -9,6 +9,7 @@ import { makeTheme } from './theme.js'
 import type { Theme, ThemeInput } from './theme.js'
 import type { Fonts } from './text.js'
 import { random } from './geometry.js'
+import { withoutNames } from './names.js'
 
 export interface DrawOptions {
   /** The full picture, in CSS pixels. The default is 1440 by 960, or 1440 by 810 without the poster parts. */
@@ -21,6 +22,12 @@ export interface DrawOptions {
   params?: ParamValues
   theme?: ThemeInput
   fonts?: Fonts | 'atlas' | 'system'
+  /** `full` names where they fit, `short` names only, or `none`. The default is `full`. */
+  names?: 'full' | 'short' | 'none'
+  /** The smallest name in pixels. A name with no room at this size is cut or left out. */
+  minText?: number
+  /** Your own marks on top of the view. They are part of the drawing, also in a file. */
+  over?: (scene: Scene) => readonly Mark[]
   /** A prefix for ids in the SVG. */
   uid?: string
 }
@@ -166,7 +173,7 @@ export function drawView(atlas: Atlas, view: View, options: DrawOptions = {}): S
     throw new RangeError('The size must be from 200 by 150 to 20000 by 20000')
   const ground = view.ground?.(theme) ?? theme.ground
   const uid = options.uid ?? 'c' + Math.floor(random(atlas.id + view.id)() * 1e6).toString(36)
-  const make = (w: number, ht: number) => new Context(data, w, ht, theme, ground, v, uid)
+  const make = (w: number, ht: number) => new Context(data, w, ht, theme, ground, v, uid, options)
 
   const pad = poster ? Math.round(width * 0.044) : 12
   const probe = make(width - 2 * pad, height)
@@ -227,9 +234,11 @@ export function drawView(atlas: Atlas, view: View, options: DrawOptions = {}): S
         'font-family': theme.fonts.body.family,
       }),
     )
+  if (options.names === 'none' || options.minText)
+    marks[0] = withoutNames(marks[0], atlas, options.names === 'none' ? Infinity : options.minText!)
   const places = new Map<string, Box>()
   for (const [id, b] of c.places) places.set(id, { ...b, x: b.x + pad, y: b.y + top })
-  return {
+  const scene: Scene = {
     view,
     width,
     height,
@@ -246,6 +255,9 @@ export function drawView(atlas: Atlas, view: View, options: DrawOptions = {}): S
     params,
     values: v,
   }
+  const over = options.over?.(scene)
+  if (over?.length) marks.push(g({ class: 'cv-over', 'pointer-events': 'none' }, ...over))
+  return scene
 }
 
 export interface SvgOptions {

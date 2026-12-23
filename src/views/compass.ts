@@ -7,6 +7,7 @@ import { hours } from '../scene/wave.js'
 import { lower } from './parts.js'
 import { count, defineView, list } from './view.js'
 import type { Data } from './view.js'
+import { groundOf } from '../scene/theme.js'
 
 const busiest = (data: Data) =>
   data.atlas.memo('most links', () => {
@@ -23,7 +24,7 @@ export const compass = defineView({
   guide:
     'One capability is at the centre. North shows the products that use it. South shows the technology below it. West shows what it needs. East shows what needs it. Select a neighbour to go there.',
   aspect: 1.75,
-  ground: (t) => (t.dark ? t.ground : '#F2F5F6'),
+  ground: (t) => groundOf(t, '#F2F5F6'),
   follows: 'capability',
   channels: [
     {
