@@ -4,537 +4,1018 @@
 <meta charset="utf-8">
 <title>Strategy cards</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="claude:search" content="A card game that tests a bank strategy against its capability map. Put strategy cards on the map, and see which capabilities must grow first and if the bank can carry the plan.">
+<meta name="claude:search" content="A card game that tests a strategy against a capability map. Each card is a promise from the model: a programme, a product, a journey or a large gap. Put cards on the map, see which capabilities must grow, and watch the plan run. It ends with one page for a board: which promise to keep, which to drop, what must grow first, and what the answer depends on. You can write your own cards and use your own model.">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <style>
-:root { color-scheme: only light; --felt: #1c5b49; --felt-deep: #154739; --chalk: #f4f7ef; --ink: #15291f; --wall: #dbe9df; --head: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif; }
+:root { color-scheme: only light; --felt: #1c5b49; --felt-deep: #154739; --chalk: #f4f7ef; --ink: #15291f; --wall: #dbe9df; --paper: #f7faf3; --line: #b9c9bd; --red: #b32222; --head: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
+  --kit-paper: #f4f7ef; --kit-ink: #15291f; --kit-fault: #a31c1c; }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--felt); color: var(--chalk); font: 500 16px/1.4 'DM Sans', system-ui, sans-serif; }
-body { overflow-x: hidden; }
+body.answered { background: var(--felt); }
 [hidden] { display: none !important; }
-h1, h2 { margin: 0; font: 700 42px/1.04 var(--head); letter-spacing: -.005em; text-wrap: balance; }
+.unseen { position: absolute !important; width: 1px; height: 1px; min-height: 0 !important; overflow: hidden; clip-path: inset(50%); }
+h1, h2, h3, h4 { margin: 0; font-family: var(--head); font-weight: 700; line-height: 1.06; text-wrap: balance; }
+h1 { font-size: 42px; outline: none; }
 p { margin: 0; }
-button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+button, input, select { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: pointer; }
 :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-
-/* The table */
-#table { padding: 16px 28px 0; max-width: 1680px; margin: auto; background: radial-gradient(120% 90% at 55% 30%, #24705a 0, var(--felt) 60%); }
-header { display: flex; flex-wrap: wrap; gap: 4px 28px; align-items: center; justify-content: space-between; }
-header h1 { flex: 1; } header p { font-size: 17px; }
-.sub { flex: 0 0 100%; display: flex; flex-wrap: wrap; gap: 4px 28px; justify-content: space-between; align-items: center; }
-.key { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; list-style: none; margin: 0; padding: 0; }
-.key li { display: flex; align-items: center; gap: 7px; }
-.key i { width: 15px; height: 15px; border-radius: 4px; }
-.plain { min-height: 44px; padding: 0 18px; border-radius: 22px; box-shadow: inset 0 0 0 2px currentColor; font-weight: 700; white-space: nowrap; }
+.plain { min-height: 44px; padding: 0 17px; border-radius: 22px; box-shadow: inset 0 0 0 2px currentColor; font-weight: 700; font-size: 15px; white-space: nowrap; }
 .plain:hover { background: rgb(255 255 255 / .14); }
-.main { min-height: 56px; padding: 0 28px; border-radius: 28px; background: var(--chalk); color: var(--ink); font: 700 21px/1 var(--head); white-space: nowrap; box-shadow: 0 5px 0 #0d3025; }
+.main { min-height: 54px; padding: 0 26px; border-radius: 27px; background: var(--chalk); color: var(--ink); font: 700 21px/1.05 var(--head); box-shadow: 0 5px 0 #0d3025; }
 .main:hover { background: #fff; transform: translateY(-1px); }
 .main:active { transform: translateY(4px); box-shadow: 0 1px 0 #0d3025; }
-.main:disabled { opacity: .45; cursor: default; }
+.main:disabled { opacity: .45; cursor: default; transform: none; }
 
-#play { position: relative; display: grid; grid-template: minmax(0, 1fr) / 172px minmax(0, 1fr); gap: 30px; margin-top: 14px; height: clamp(420px, 100dvh - 280px, 800px); }
+/* The table */
+#table { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto 142px; height: 100dvh; min-height: 640px; padding: 14px 28px 0; max-width: 1760px; margin: auto; overflow: clip; background: radial-gradient(120% 90% at 55% 30%, #24705a 0, var(--felt) 60%); }
+header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 28px; align-items: center; }
+.under { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 4px 24px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+#goal { font-size: 17px; }
+#key { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px 17px; font-size: 14px; list-style: none; margin: 0; padding: 0; }
+#key li { display: flex; align-items: center; gap: 7px; } #key i { width: 15px; height: 15px; border-radius: 4px; }
+#play { position: relative; display: grid; grid-template-columns: 158px minmax(0, 1fr); gap: 26px; margin: 16px 0 16px; min-height: 0; }
 #slots { position: relative; }
-.slot { position: absolute; left: 0; width: 172px; aspect-ratio: 126 / 176; border-radius: 13px; border: 2.5px dashed rgb(244 247 239 / .42); display: grid; place-items: end center; padding: 16px; text-align: center; font-size: 15px; }
-.slot:nth-child(1) { top: 0; } .slot:nth-child(2) { top: calc((100% - 240px) / 2); } .slot:nth-child(3) { top: calc(100% - 240px); }
-.slot:has(.card) { border-color: transparent; padding: 0; }
-.slot .card { width: 100%; margin: -2.5px; }
-.board { position: relative; min-width: 0; min-height: 0; border-radius: 14px; background: #f0f4ec; padding: 10px; box-shadow: 0 0 0 5px #fff, 0 10px 0 5px #0f3a2d, 0 26px 40px rgb(5 26 19 / .4); }
-.map { height: 100%; }
-.map .cv-stage { overflow: visible; }
-.map [data-cap]:not([data-group]) text { display: none; } /* the page writes its own names on the boxes */
-#over text { font-family: 'Barlow Semi Condensed', sans-serif; }
-.map .cv-stage [data-cap]:not([data-group]) { transition: transform .45s cubic-bezier(.2, 1.5, .5, 1), opacity .22s; }
-#over { position: absolute; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); pointer-events: none; overflow: visible; }
-#over g { transition: transform .45s cubic-bezier(.2, 1.5, .5, 1); }
+#slots .card, #slots .free { position: absolute; left: 0; width: 158px; }
+.free { aspect-ratio: 126 / 176; border-radius: 13px; border: 2.5px dashed rgb(244 247 239 / .5); display: grid; place-items: end center; padding: 16px 10px; text-align: center; font-size: 15px; line-height: 1.3; }
+#board { position: relative; min-width: 0; min-height: 0; border-radius: 12px; background: #f0f4ec; color: var(--ink); box-shadow: 0 0 0 5px #fff, 0 10px 0 5px #0f3a2d, 0 26px 40px rgb(5 26 19 / .4); }
+#board :focus-visible { outline-color: var(--ink); outline-offset: 1px; z-index: 3; }
 #threads { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 2; }
+#threads.gone { opacity: 0; transition: opacity .7s; }
+.dom { position: absolute; border-radius: 4px; background: #e3eae0; }
+.dom b { display: block; height: 17px; padding: 0 6px; border-radius: 4px 4px 0 0; background: #4e6b5c; color: #fff; font: 600 13px/17px var(--head); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grp { position: absolute; font: 500 12.5px/15px var(--head); color: #3a4f43; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.grp span { display: grid; align-items: end; height: 23px; font-size: 13px; line-height: 15px; padding-bottom: 2px; } .grp .low { font-size: 11px; } .grp .two { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; font-size: 11px; line-height: 11px; padding: 0; }
+.ring { position: absolute; border: 3px solid var(--red); border-radius: 7px; pointer-events: none; z-index: 1; }
+.ring span { position: absolute; right: -6px; top: -13px; padding: 0 9px; border-radius: 11px; background: var(--red); color: #fff; font: 600 13px/21px var(--head); white-space: nowrap; }
+.cap { position: absolute; padding: 0 3px 7px; border-radius: 5px; display: grid; place-items: center; text-align: center; font: 600 12px/1.02 var(--head); background: #dfe6db; color: #4d5f54; box-shadow: 0 0 0 1px #cdd7ca; transition: transform .45s cubic-bezier(.2, 1.5, .5, 1), background-color .3s, box-shadow .3s; overflow: visible; }
+.cap span { display: block; }
+.cap.holds, .cap.grows, .cap.first, .cap.stopped, .cap.fight { color: var(--ink); }
+.cap.holds { background: #86cfa6; box-shadow: 0 3px 0 #3b8a60; transform: translateY(-2px); }
+.cap.grows { background: #f7c84b; box-shadow: 0 4px 0 #a87900; transform: translateY(-3px); }
+.cap.first { background: #8dc3f0; box-shadow: 0 4px 0 #3d7fb8; transform: translateY(-3px); }
+.cap.stopped { background: #aebdb4; box-shadow: 0 0 0 1px #8b9c91; }
+.cap.fight { background: #c92a2a; color: #fff; box-shadow: 0 5px 0 #6e1212; transform: translateY(-4px); }
+.cap.stopped::after { content: ''; position: absolute; left: 20%; right: 20%; bottom: 3px; border-top: 2px dashed #47584e; }
+.cap.fight::before { content: ''; position: absolute; left: 0; top: -1px; width: 15px; height: 70%; background: #fff; clip-path: polygon(48% 0, 78% 32%, 40% 55%, 66% 100%, 26% 58%, 62% 34%, 36% 0); }
+.cap u { position: absolute; left: 5px; right: 5px; bottom: 3px; height: 3px; border-radius: 2px; background: rgb(21 41 31 / .24); text-decoration: none; }
+.cap.fight u { background: rgb(255 255 255 / .35); }
+.cap u::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--now); border-radius: 2px; background: currentColor; }
+.cap u::after { content: ''; position: absolute; left: calc(var(--need) - 2px); top: -1.5px; width: 2.5px; height: 6px; background: currentColor; }
+.cap em { position: absolute; top: -5px; right: calc(-3px + var(--i) * 9px); width: 12px; height: 12px; border-radius: 6px; border: 1.6px solid #fff; background: var(--dye); }
+.cap.dim { opacity: .28; }
+.running .cap.grows, .running .cap.first { background: linear-gradient(90deg, #5cbb87 var(--done, 0%), #f7c84b var(--done, 0%)); }
+.running .cap.first { background: linear-gradient(90deg, #5cbb87 var(--done, 0%), #8dc3f0 var(--done, 0%)); }
+.running .cap.ready { background: #5cbb87; box-shadow: 0 2px 0 #2f7f5b; transform: translateY(-2px); }
+.running .cap.late { background: #e58a78; box-shadow: 0 5px 0 #a03a28; }
+.far .cap { font-size: 0; padding: 0; } .far .cap u, .flat .cap u { display: none; } .flat .cap { padding: 0; white-space: nowrap; } .flat .cap span { position: absolute; left: 50%; top: 50%; width: max-content; }
+#rest { position: absolute; right: 8px; bottom: 5px; font-size: 13px; line-height: 1.2; color: #3a4f43; background: #f0f4ec; padding: 2px 4px; }
+#facts { position: absolute; z-index: 40; width: max-content; max-width: 280px; padding: 10px 13px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 14px; line-height: 1.35; pointer-events: none; box-shadow: 0 8px 20px rgb(5 26 19 / .4); }
+#facts b { display: block; font: 700 17px/1.15 var(--head); margin-bottom: 3px; }
 
-#answer { display: grid; grid-template-columns: 1fr auto; gap: 8px 28px; align-items: center; margin-top: 22px; min-height: 62px; }
-#say b { display: block; font: 700 25px/1.15 var(--head); }
-#hand { display: flex; justify-content: center; gap: 10px; padding: 20px 6px 24px; }
+#answer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 28px; align-items: center; }
+#gauge { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; font-size: 14px; margin-top: 8px; }
+#beam { position: relative; height: 16px; border-radius: 8px; background: var(--felt-deep); overflow: hidden; display: flex; }
+#beam span { height: 100%; transition: width .45s; border-right: 1.5px solid var(--felt-deep); }
+#beam i { position: absolute; top: 0; bottom: 0; right: 0; left: var(--at); background: repeating-linear-gradient(115deg, rgb(255 255 255 / .26) 0 3px, transparent 3px 8px); border-left: 3px solid #fff; }
+#gauge b { font: 700 17px/1 var(--head); } #gauge .over { color: #ffc3b5; }
+#say b { display: block; font: 700 22px/1.15 var(--head); } #say, #peek { text-wrap: pretty; font-size: 15.5px; line-height: 1.3; min-height: 46px; }
+#peek b { display: block; font: 700 22px/1.15 var(--head); }
+#hand { display: flex; justify-content: center; align-items: flex-start; padding: 16px 0 0; min-width: 0; }
+#hand .card { margin-right: var(--lap, 10px); } #hand .card:last-child { margin-right: 0; }
+#fine { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; padding: 4px 28px 5px; background: var(--felt-deep); font: 500 14.5px/1.3 var(--head); }
 
 /* A card */
-.card { position: relative; display: block; flex: none; width: 143px; aspect-ratio: 126 / 176; border-radius: 9% / 6.5%; touch-action: pan-x; user-select: none; -webkit-user-select: none; transition: transform .22s; transform: translateY(var(--drop, 0)) rotate(var(--turn, 0deg)); }
+.weight { transform: translate(105px, 153px); transition: transform .3s; }
+#hand .weight { transform: translate(108px, 68px) scale(.8); }
+.card { position: relative; display: block; flex: none; width: 140px; aspect-ratio: 126 / 176; border-radius: 9% / 6.5%; touch-action: pan-x; user-select: none; -webkit-user-select: none; transition: transform .22s, top .3s; transform: translateY(var(--drop, 0)) rotate(var(--turn, 0deg)); }
 .card svg { display: block; width: 100%; height: 100%; border-radius: inherit; box-shadow: 0 0 0 1.5px rgb(255 255 255 / .85), 0 2px 0 2px rgb(6 32 24 / .35), 0 10px 18px rgb(6 32 24 / .32); pointer-events: none; }
-.card:hover, .card:focus-visible { transform: translateY(-16px); z-index: 5; }
-.slot .card:hover, .slot .card:focus-visible { transform: translateX(8px); }
-.card.held { transition: none; z-index: 30; cursor: grabbing; }
+#hand .card:hover, #hand .card:focus-visible { transform: translateY(-46px); z-index: 7; }
+#slots .card:hover, #slots .card:focus-visible { transform: translateX(8px); z-index: 7; }
+.card.held { transition: none; z-index: 30 !important; cursor: grabbing; }
 .card:focus-visible { outline-width: 4px; }
-.rules { background: var(--felt-deep); margin: 0 -28px; padding: 20px 28px 26px; font-size: 14px; line-height: 1.5; }
-.rules p { max-width: 118ch; } .rules p + p { margin-top: 6px; }
+.stamp { position: absolute; left: 6%; right: 6%; bottom: 5%; padding: 4px 2px 5px; border-radius: 6px; background: #fff; color: #17603f; border: 3px solid currentColor; font: 700 15px/1.05 var(--head); text-align: center; transform: rotate(-4deg); }
+.stamp.late { color: var(--red); }
 
 /* The verdict */
-#verdict { min-height: 100dvh; background: linear-gradient(var(--wall) 0 var(--floor, 78%), var(--felt) var(--floor, 78%)); color: var(--ink); display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 860px); gap: 20px 48px; align-content: center; justify-content: center; padding: 100px 32px 24px; }
-#verdict :focus-visible { outline-color: var(--ink); }
-#verdict h2 { font-size: 52px; outline: none; white-space: pre-line; }
-#verdict > div { align-self: end; }
-.words { display: grid; gap: 18px; padding-bottom: 140px; }
-.words p { font-size: 18px; line-height: 1.45; }
-.acts { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-#verdict .main { background: var(--ink); color: #fff; box-shadow: 0 5px 0 #8fae9d; font-size: 19px; white-space: normal; line-height: 1.1; }
-#scene { display: block; width: 100%; height: auto; overflow: visible; }
-.legs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 0; padding: 0 2%; list-style: none; color: #fff; text-align: center; font-size: 15px; line-height: 1.35; padding-top: 14px; }
-.legs b { display: block; font: 700 21px/1.1 var(--head); margin-bottom: 4px; }
-#sheet { display: none; }
+#verdict { color: var(--ink); background: var(--wall); }
+#verdict :focus-visible, dialog :focus-visible { outline-color: var(--ink); }
+#show { min-height: min(calc(100dvh - 116px), 860px); display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 840px); gap: 0 52px; align-content: center; justify-content: center; padding: 28px 32px 20px; background: linear-gradient(var(--wall) 0 var(--floor, 78%), var(--felt) var(--floor, 78%)); }
+#show h2 { font-size: 50px; outline: none; white-space: pre-line; }
+.words p { text-wrap: pretty; }
+.words { display: grid; gap: 14px; align-self: end; padding-bottom: 30px; font-size: 17px; line-height: 1.42; }
+.acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 4px; }
+#verdict .main, dialog .main { background: var(--ink); color: #fff; box-shadow: 0 5px 0 #8fae9d; font-size: 19px; min-height: 50px; text-align: left; }
+dialog .main { box-shadow: none; } #verdict .plain:hover, dialog .plain:hover { background: rgb(21 41 31 / .1); }
+#scene { display: block; width: 100%; height: auto; overflow: visible; align-self: end; }
+#legs { grid-column: -2; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 14px; margin: 0; padding: 12px 1% 0; list-style: none; color: #fff; text-align: center; font-size: 15px; line-height: 1.32; }
+#legs b { display: block; font: 700 21px/1.1 var(--head); margin-bottom: 3px; }
+#desk { background: var(--felt); padding: 26px 20px 44px; }
+#desk .bar { max-width: 860px; margin: 0 auto 14px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; color: var(--chalk); }
+#desk .bar .plain[aria-pressed=true] { background: var(--chalk); color: var(--ink); }
+#desk .bar :focus-visible { outline-color: #fff; }
 
-@media (max-width: 1100px) {
-  #hand { justify-content: flex-start; overflow-x: auto; margin: 0 -28px; padding: 26px 28px 24px; scrollbar-width: none; }
-  #verdict { grid-template-columns: minmax(0, 720px); }
-  .words { padding: 0; }
+/* The page for the board */
+.sheet { max-width: 860px; margin: auto; padding: 34px 42px 28px; background: #fff; color: var(--ink); font-size: 14px; line-height: 1.4; print-color-adjust: exact; -webkit-print-color-adjust: exact; box-shadow: 0 12px 34px rgb(5 26 19 / .35); }
+.sheet header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; padding-bottom: 9px; border-bottom: 3px solid var(--ink); margin-bottom: 13px; }
+.sheet header h3 { font-size: 30px; } .sheet header p { font-size: 13px; line-height: 1.35; text-align: right; flex: none; }
+.sheet .lead { font: 600 21px/1.27 var(--head); margin-bottom: 14px; }
+.sheet h4 { font-size: 17px; margin: 16px 0 5px; }
+.sheet table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sheet th { text-align: left; font-weight: 500; font-size: 13px; line-height: 1.25; padding: 0 10px 4px 0; vertical-align: bottom; border-bottom: 1px solid var(--ink); }
+.sheet td { padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); vertical-align: top; } .sheet td:last-child, .sheet th:last-child { padding-right: 0; }
+.sheet td b { font-weight: 700; } .sheet td i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 7px; background: var(--dye); }
+.sheet .drop { color: #9b1c1c; font-weight: 700; } .sheet .keep { color: #17603f; font-weight: 700; }
+.road { display: grid; grid-template-columns: minmax(90px, max-content) minmax(0, 1fr) max-content; gap: 3px 12px; align-items: center; font-size: 13px; line-height: 1.25; }
+.road .lane { position: relative; background: #e9f0e8; min-height: 13px; border-radius: 2px; }
+.road .lane::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--years) - 1px), #fff calc(100% / var(--years) - 1px) calc(100% / var(--years))); }
+.road .lane i { position: absolute; border-radius: 2px; background: var(--dye); }
+.road .axis { display: flex; } .road .axis span { flex: 1; }
+.sheet .fill { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 30px 0 13px; } .sheet .fill span { border-top: 1px solid var(--ink); padding-top: 3px; font-size: 13px; }
+.sheet .small { font-size: 13px; line-height: 1.4; } .sheet p + p { margin-top: 6px; }
+.copyonly { display: none; }
+
+/* Dialogs */
+dialog { width: min(860px, calc(100vw - 20px)); max-height: calc(100dvh - 20px); padding: 0; border: 0; border-radius: 14px; background: var(--paper); color: var(--ink); overflow: auto; }
+dialog::backdrop { background: rgb(6 28 21 / .72); }
+dialog form { padding: 24px 28px 0; } dialog h2 { font-size: 32px; margin-bottom: 8px; outline: none; } dialog p { font-size: 15px; }
+dialog h3 { font-size: 19px; margin: 18px 0 6px; }
+dialog footer { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: 18px -28px 0; padding: 12px 28px; background: var(--paper); border-top: 1px solid var(--line); }
+dialog footer .tell { flex: 1 1 220px; font-weight: 700; font-size: 15px; line-height: 1.3; }
+.tell.fault { color: #a31c1c; }
+dialog input:not([type=checkbox]), dialog select { min-height: 44px; padding: 0 10px; border: 1.5px solid #64796c; border-radius: 6px; background: #fff; font-size: 16px; }
+.fields { display: grid; grid-template-columns: 1fr max-content; gap: 8px 18px; align-items: center; margin-top: 12px; } .fields label { font-size: 15.5px; line-height: 1.35; } .fields input, .fields select { width: 150px; }
+.pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 2px 18px; }
+.pick > div { display: flex; align-items: center; gap: 8px; min-width: 0; } .pick label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; line-height: 1.2; cursor: pointer; } .pick input { width: 20px; height: 20px; flex: none; margin: 0; accent-color: var(--ink); } .pick small { display: block; font-size: 13px; color: #44584c; }
+.link { min-height: 44px; padding: 0 6px; font-weight: 700; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+#found { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
+#found button { width: 100%; min-height: 44px; padding: 5px 12px; border-radius: 6px; background: #dfe8dd; text-align: left; font-size: 15px; line-height: 1.2; } #found button:hover { background: #cfdccd; } #found small { display: block; font-size: 13px; color: #44584c; }
+#chosen { list-style: none; margin: 0; padding: 0; } #chosen li { display: grid; grid-template-columns: minmax(0, 1fr) 236px auto; gap: 6px 12px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 1.25; } #chosen small { display: block; font-size: 13px; color: #44584c; }
+#pack { display: none; }
+
+@media (min-width: 1500px) and (min-height: 850px) { h1 { font-size: 50px; } #table { grid-template-rows: auto minmax(0, 1fr) auto 168px; } .card { width: 160px; } }
+@media (max-height: 760px) and (min-width: 1000px) { h1 { font-size: 34px; } #table { grid-template-rows: auto minmax(0, 1fr) auto 118px; padding-top: 9px; } #play { margin: 12px 0 13px; } #goal { font-size: 15.5px; } #hand { padding-top: 12px; } }
+@media (max-width: 1180px) and (min-width: 1000px) { #table { padding-inline: 20px; } .card { width: 128px; } #play { grid-template-columns: 128px minmax(0, 1fr); gap: 20px; } #slots .card, #slots .free { width: 128px; } #key { gap: 2px 11px; font-size: 13px; flex: none; } #key i { width: 13px; height: 13px; } #goal { font-size: 15px; } .under { gap: 16px; } #fine { padding-inline: 20px; } }
+
+/* Narrow: the hand is a tray at the bottom, and the page scrolls above it */
+@media screen and (max-width: 999px) {
+  #table { display: block; height: auto; min-height: 100dvh; padding: 14px 16px 236px; overflow: visible; }
+  h1 { font-size: 33px; } .under { flex-wrap: wrap; } header { row-gap: 8px; }
+  #goal { font-size: 16px; } #key { justify-content: flex-start; }
+  #play { display: block; margin: 14px 0 0; }
+  #slots { display: flex; min-height: 132px; margin-bottom: 14px; }
+  #slots .card, #slots .free { position: relative; width: 92px; flex: none; margin-right: var(--lap, 8px); } .free { font-size: 13px; padding: 8px 4px; line-height: 1.15; }
+  #slots .card:hover, #slots .card:focus-visible { transform: none; }
+  #board { margin: 5px; border-radius: 8px; }
+  #answer { position: fixed; z-index: 20; left: 0; right: 0; bottom: 120px; padding: 9px 16px 8px; background: var(--felt-deep); grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; box-shadow: 0 -8px 20px rgb(5 26 19 / .3); }
+  #gauge { margin-top: 5px; font-size: 13px; grid-template-columns: minmax(40px, 1fr) auto; gap: 8px; } #gauge b { font-size: 14px; } #beam { height: 11px; }
+  #say, #peek { font-size: 13.5px; line-height: 1.22; min-height: 50px; } #say b, #peek b { font-size: 15.5px; } #ask { min-height: 48px; padding: 0 16px; font-size: 18px; box-shadow: none; }
+  #hand { position: fixed; z-index: 21; left: 0; right: 0; bottom: 0; height: 120px; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; padding: 6px 16px 0; background: var(--felt-deep); scrollbar-width: none; }
+  #hand .card { width: 104px; margin-right: 8px; } #hand .card:hover, #hand .card:focus-visible { transform: none; }
+  #hand .card:focus-visible, #slots .card:focus-visible { outline-offset: -4px; }
+  #fine { position: static; margin: 16px 0 0; padding: 0; background: none; }
+  #show { grid-template-columns: minmax(0, 700px); min-height: 0; padding: 22px 16px 22px; align-content: start; row-gap: 14px; background: linear-gradient(var(--wall) 0 var(--floor, 78%), var(--felt) var(--floor, 78%)); }
+  #show h2 { font-size: 38px; } .words { padding: 0; font-size: 16px; } #legs { gap: 8px; font-size: 13px; } #legs b { font-size: 16px; }
+  #desk { padding: 18px 8px 30px; } .sheet { padding: 20px 14px; } .sheet header { display: block; } .sheet header p { text-align: left; margin-top: 6px; } .sheet header h3 { font-size: 27px; } .sheet .lead { font-size: 19px; }
+  dialog form { padding: 18px 16px 0; } dialog footer { margin-inline: -16px; padding: 10px 16px; }
 }
-@media (max-width: 760px) {
-  h1 { font-size: 33px; } #verdict h2 { font-size: 40px; }
-  #table { padding: 10px 16px 0; }
-  header { gap: 6px 16px; } header h1 { flex: 0 0 100%; } .sub { display: contents; } header p { flex: 1; font-size: 15px; line-height: 1.3; } .plain { order: 1; } .key { order: 2; }
-  .key { font-size: 13px; gap: 2px 12px; } .key i { width: 12px; height: 12px; }
-  #play { display: flex; flex-direction: column; height: auto; gap: 14px; margin-top: 8px; }
-  #slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .slot { position: static; width: 100%; font-size: 13px; padding: 8px; max-width: min(124px, 27vw); margin: auto; }
-  .board { height: clamp(236px, min(100vw - 150px, 100dvh - 500px), 600px); padding: 6px; } #over { inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); }
-  #answer { margin-top: 16px; grid-template-columns: 1fr; } #say b { font-size: 21px; } #say { font-size: 15px; }
-  .main { width: 100%; }
-  #hand { margin: 0 -16px; padding: 22px 16px 20px; } .card { width: 122px; }
-  .rules { margin: 0 -16px; padding: 16px; }
-  #verdict { padding: 20px 16px 28px; align-content: start; }
-  .words p { font-size: 16px; } .legs { gap: 8px; font-size: 13px; } .legs b { font-size: 16px; }
+@media screen and (max-width: 619px) {
+  header { grid-template-columns: minmax(0, 1fr); } .under { display: contents; } #key { order: 5; gap: 2px 14px; } header .tools { order: 4; justify-content: flex-start; }
+  #table { padding-bottom: 250px; } #hand { height: 104px; } #hand .card { width: 96px; }
+  #answer { bottom: 104px; padding: 8px 16px 6px; gap: 4px 14px; } #answer > div { display: contents; } #say, #peek { grid-column: 1 / -1; min-height: 0; } #gauge { margin: 0; grid-template-columns: minmax(0, 1fr); gap: 3px; align-self: center; } #ask { min-height: 44px; }
+  .sheet .wide { display: none; } .road { gap: 4px 8px; grid-template-columns: minmax(0, 104px) minmax(0, 1fr) max-content; } .sheet .fill { gap: 10px; }
+  .fields { grid-template-columns: minmax(0, 1fr) 132px; gap: 8px 12px; } .fields input, .fields select { width: 132px; padding-right: 4px; } #chosen li { grid-template-columns: minmax(0, 1fr) auto; } #chosen li > div { grid-column: 1 / -1; }
+  .sheet table { font-size: 13px; } .sheet td, .sheet th { padding-right: 6px; }
 }
-.tap, .far .map svg text { display: none; } .far .tap { display: inline; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-/* On paper: the eight cards, 63 by 88 mm, and a second sheet with what each card needs. */
 @media print {
-  @page { size: A4 landscape; margin: 8mm; }
-  html, body { background: #fff; color: #000; } #table, #verdict { display: none !important; }
-  #sheet { display: grid; grid-template-columns: repeat(4, 63mm); gap: 3mm; justify-content: center; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  #sheet > * { width: 63mm; height: 88mm; border-radius: 4mm; overflow: hidden; break-inside: avoid; }
-  #sheet div { border: .3mm solid #000; padding: 4mm; font-size: 9.5pt; line-height: 1.3; } #sheet b { font: 700 13pt/1.1 var(--head); display: block; margin-bottom: 2mm; }
-  #sheet div:nth-child(9) { break-before: page; }
+  @page { size: A4; margin: 10mm 13mm 8mm; }
+  html, body, #verdict, #desk { background: #fff !important; color: #000; } #table, #show, .bar, dialog { display: none !important; }
+  #desk { padding: 0; } .sheet { box-shadow: none; padding: 0; max-width: none; font-size: 11.5px; line-height: 1.3; } .sheet header h3 { font-size: 25px; } .sheet .lead { font-size: 17px; margin-bottom: 9px; } .sheet h4 { font-size: 14.5px; margin: 11px 0 3px; } .sheet td { padding-block: 1.8px; } .sheet th, .road, .sheet .fill span { font-size: 11px; } .sheet .small { font-size: 10px; line-height: 1.32; } .sheet .fill { margin: 21px 0 7px; } .road { gap: 1.5px 10px; line-height: 1.15; } .sheet p + p { margin-top: 3px; } .sheet tr, .road { break-inside: avoid; }
+  .print-cards #verdict { display: none !important; }
+  .print-cards #pack { display: grid; grid-template-columns: repeat(3, 58mm); gap: 4mm; justify-content: center; }
+  #pack > * { width: 58mm; height: 81mm; border-radius: 4mm; overflow: hidden; break-inside: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; } #pack div { border: .3mm solid #000; padding: 3.5mm; font-size: 8.5pt; line-height: 1.25; } #pack div b { display: block; font: 700 12pt/1.1 var(--head); margin-bottom: 1.5mm; }
 }
 </style>
 </head>
 <body>
 <main id="table">
   <header>
-    <h1>Can this bank carry the strategy?</h1>
-    <button class="plain" data-restart>Start again</button>
-    <div class="sub"><p>Find three cards that it can carry. <span class="tap">Tap a box for its name.</span></p><ul class="key" id="key"></ul></div>
+    <h1 tabindex="-1"></h1>
+    <div class="tools"><button class="plain" id="open-cards">Cards</button><button class="plain" id="open-rules">Rules</button><button class="plain" id="open-model">Model</button></div>
+    <div class="under"><p id="goal"></p><ul id="key"></ul></div>
   </header>
   <section id="play" aria-label="The table">
-    <div id="slots"><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
-    <div class="board"><div class="map" id="map"></div><svg id="over" aria-hidden="true"></svg></div>
+    <div id="slots" role="group" aria-label="Cards on the table"></div>
+    <div id="board" role="group" aria-label="The capability map. Use the arrow keys to go from one capability to the next."></div>
     <svg id="threads" aria-hidden="true"></svg>
   </section>
-  <section id="answer"><p id="say" aria-live="polite"></p><button class="main" id="ask">Show the verdict</button></section>
-  <section id="hand" aria-label="Your cards"></section>
-  <footer class="rules" id="rules"></footer>
+  <section id="answer">
+    <div><p id="say" role="status"></p><p id="peek" aria-hidden="true" hidden></p><div id="gauge"><div id="beam" aria-hidden="true"></div><span></span></div></div>
+    <button class="main" id="ask">Show the verdict</button>
+  </section>
+  <section id="hand" role="group" aria-label="Your hand"></section>
+  <p id="fine"></p>
 </main>
-<section id="verdict" hidden aria-label="The verdict">
-  <div class="words"><h2 id="head" tabindex="-1"></h2><p id="why"></p><p id="tip"></p>
-    <div class="acts"><button class="main" id="fix"></button><button class="plain" id="copy">Copy the verdict</button><button class="plain" data-restart>Start again</button></div></div>
-  <div><svg id="scene" viewBox="0 0 860 500" role="img"></svg><ol class="legs" id="legs"></ol></div>
+<section id="verdict" hidden aria-labelledby="head">
+  <div id="show">
+    <div class="words"><h2 id="head" tabindex="-1"></h2><p id="why"></p><p id="tip"></p><p id="note" hidden></p>
+      <div class="acts"><button class="main" id="fix"></button><button class="plain" id="back">Back to the table</button><button class="plain" id="rules2">Change the rules</button></div></div>
+    <svg id="scene" viewBox="0 0 860 500" role="img"></svg><ol id="legs"></ol>
+  </div>
+  <div id="desk"></div>
 </section>
-<section id="sheet" aria-hidden="true"></section>
+<div id="facts" hidden></div>
+<dialog id="cards" aria-labelledby="cards-title"></dialog>
+<dialog id="writer" aria-labelledby="writer-title"></dialog>
+<dialog id="rules" aria-labelledby="rules-title"></dialog>
+<section id="pack" aria-hidden="true"></section>
 
 <script type="module">
-import { createAtlas, mount } from '../lib/capviz.js';
+import * as kit from './kit.js';
+import * as R from './strategy-rules.js';
 
+const { el, count } = kit;
 const $ = (s) => document.querySelector(s);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const model = await (await fetch('../models/retail-bank.json')).json();
-const bank = createAtlas(model);
+const EPS = 1e-6, MOST = 5, HAND = 12;
+const narrow = () => innerWidth < 1000;
 
-// ---- The cards -----------------------------------------------------------------------------------
-// `needs` are ids from the model. We chose them. `stop` lists what the card holds back, and `verb` says how.
-const half = (() => { // the most costly capabilities that together make half of all spend
-  const list = [...bank.leaves].sort((a, b) => b.data.spend - a.data.spend);
-  const total = list.reduce((s, l) => s + l.data.spend, 0);
-  let sum = 0;
-  return list.filter((l) => { const take = sum < total / 2; if (take) sum += l.data.spend; return take; }).map((l) => l.id);
+// ---- The cards as pictures. All of it is our own text; the name of a card goes in as text later. ----
+const { PALETTES, ART } = (() => {
+// Palettes: ground, ink of the title, dye for threads, and four colours for the picture.
+const PALETTES = [
+  ['#F6C445', '#15291f', '#B87900', '#D2412A', '#2F7F5B', '#FFF3CF', '#7E1F16'],
+  ['#F6B2AA', '#15291f', '#D13E68', '#C93455', '#FFE9AE', '#ffffff', '#7C1E3A'],
+  ['#2A60CC', '#ffffff', '#2A60CC', '#F6C445', '#7FD0AE', '#ffffff', '#14306B'],
+  ['#BDE4CF', '#15291f', '#0E8A5F', '#E9553B', '#2A60CC', '#ffffff', '#17493F'],
+  ['#64294A', '#ffffff', '#8A3A66', '#F6C445', '#C98BA6', '#ffffff', '#33122A'],
+  ['#8FCDE8', '#15291f', '#1583AF', '#D2412A', '#FFF0A8', '#ffffff', '#123F63'],
+  ['#E6DDCB', '#15291f', '#7A5A33', '#C08B4F', '#D2412A', '#FFFAF0', '#4A3218'],
+  ['#BC3A1B', '#ffffff', '#BC3A1B', '#F6C445', '#FFD9A0', '#ffffff', '#5E1508'],
+  ['#CFC3EE', '#15291f', '#6B4FB0', '#5B3FA6', '#F6C445', '#ffffff', '#2A1C52'],
+  ['#F2934A', '#15291f', '#C45A0A', '#17556B', '#FFE3A3', '#ffffff', '#5A2106'],
+  ['#D8E389', '#15291f', '#75830F', '#2F7F5B', '#E9553B', '#ffffff', '#36410C'],
+  ['#3D5F6D', '#ffffff', '#3D5F6D', '#F6C445', '#8FCDE8', '#ffffff', '#152A33'],
+].map(([ground, ink, dye, a, b, c, d]) => ({ ground, ink, dye, a, b, c, d }))
+const range = (n) => [...Array(n).keys()]
+const P = (fill, d, more = '') => `<path d="${d}" fill="${fill}" ${more}/>`
+const L = (stroke, width, d, more = '') => `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`
+const C = (fill, x, y, r, more = '') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" ${more}/>`
+const R = (fill, x, y, w, h, r = 0, more = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" ${more}/>`
+const gear = (fill, x, y, r, n) => range(n).map((i) => `<rect x="${x - r * 0.17}" y="${y - r * 1.24}" width="${r * 0.34}" height="${r * 0.5}" fill="${fill}" transform="rotate(${(i * 360) / n} ${x} ${y})"/>`).join('') + C(fill, x, y, r)
+const person = (fill, x, y, s = 1) => C(fill, x, y, 9 * s) + P(fill, `M${x - 16 * s} ${y + 42 * s}v-${14 * s}q0-${15 * s} ${16 * s}-${15 * s}t${16 * s} ${15 * s}v${14 * s}z`)
+// Each picture: words that call it, the palette that suits it best, and the drawing in a box of 126 x 176. The title is above y = 66.
+const ART = {
+  mask: [/crime|fraud|launder|theft|sanction|investigat/i, 4, ({ a, b, c, d }) => range(4).flatMap((r) => range(5).map((k) => C(b, 15 + k * 25 - (r % 2) * 9, 78 + r * 25, 9))).join('') + L(c, 11, 'M80 132l28 34') + C(c, 60, 110, 32) + C(d, 60, 110, 26) + C(a, 60, 110, 19) + P(d, 'M42 103q18-7 36 0v8q-6 5-13 0l-5-3-5 3q-7 5-13 0z') + C(c, 51.5, 107, 2.7) + C(c, 68.5, 107, 2.7) + L(d, 2.6, 'M53 121h14')],
+  cloud: [/cloud|server|hosting|infrastruct|technolog|software|integration|\bit\b/i, 5, ({ a, b, c, d }) => P(c, 'M34 124a18 18 0 0 1-2-36 25 25 0 0 1 48-6 21 21 0 0 1 14 42z') + L(d, 3, 'M46 126v16M63 126v26M80 126v12', 'stroke-dasharray="1 7"') + R(d, 34, 142, 58, 13, 3) + R(d, 34, 158, 58, 13, 3) + C(a, 43, 148.5, 3) + C(b, 43, 164.5, 3) + L(c, 2.6, 'M56 148.500h26M56 164.500h26')],
+  bricks: [/\bcore|exit|foundation|replace|mainframe|policy|redesign|building|closure|structure/i, 6, ({ a, b, c, d }) => P(a, 'M0 162h126v14H0z', 'opacity=".5"') + range(6).map((r) => (r === 3 ? R(a, 30, 78 + r * 14, 16, 13) + R(d, 46, 78 + r * 14, 34, 13) : range(3).map((k) => R((r + k) % 2 ? '#D9AE76' : a, 30 + k * 17 - (r === 1 ? 3 : 0), 78 + r * 14, 16, 13)).join(''))).join('') + R(b, 64, 120, 50, 13) + C(c, 104, 126.5, 2.6) + L(d, 2.4, 'M96 126.500h-22') + L(d, 2.6, 'M90 146h22m-6-5l6 5-6 5')],
+  house: [/\bhome|house|mortgage|roof|\brent|propert/i, 0, ({ a, b, c, d }) => P(b, 'M0 150q34-16 66-6t60-8v40H0z') + P(c, 'M8 158v-30l17-13 17 13v30zM84 154v-30l17-13 17 13v30z') + P(d, 'M19 133h11v11H19zM96 129h11v11H96z') + P(a, 'M33 112l30-31 30 31v52H33z') + P(d, 'M26 115l37-39 37 39-6 5-31-32-31 32z') + C(c, 63, 125, 9) + P(c, 'M59 130h8l6 26H53z')],
+  door: [/account|onboard|join|welcome|enrol|admission|appointment/i, 1, ({ a, b, c, d }) => P(d, 'M0 160h126v16H0z', 'opacity=".25"') + P(d, 'M44 70h60v90H44z') + P(b, 'M49 75h50v85H49z') + P(b, 'M49 160h50l20 16H32z') + P(a, 'M49 75L26 84v90l23-14z') + P(c, 'M44 82l-14 5v30l14-5zM44 122l-14 5v28l14-7z', 'opacity=".35"') + C(b, 43, 121, 2.6) + C(d, 74, 108, 19) + C(c, 74, 108, 15) + P(a, 'M74 108V93a15 15 0 0 1 9 3z') + L(d, 2.4, 'M74 108V96M74 108l7-9')],
+  umbrella: [/insur|cover|storm|flood|claim|risk|rain|protect|accident|damage/i, 2, ({ a, b, c, d }) => L(b, 3.4, 'M20 78l-5 12M44 68l-4 9M100 74l-5 12M116 100l-5 12M12 118l-5 12M26 146l-5 12M104 134l-5 12') + L(d, 5, 'M64 90v64q0 13 11 13t11-12') + P(a, 'M16 124a48 46 0 0 1 96 0q-8-9-16-9t-16 9q-8-9-16-9t-16 9q-8-9-16-9t-16 9z') + P(c, 'M48 124q4-34 16-46 12 12 16 46-8-9-16-9t-16 9z') + L(d, 4, 'M64 78v-6')],
+  payment: [/pay|card|instant|prepaid|cash|wallet|voucher|settle/i, 2, ({ a, b, c, d }) => R(d, 14, 96, 84, 54, 7, 'transform="rotate(-9 56 123)"') + `<g transform="rotate(5 60 126)">` + R(c, 18, 98, 86, 55, 7) + R(d, 18, 108, 86, 10) + R(a, 27, 127, 18, 14, 3) + L(d, 3, 'M54 130h34M54 139h20') + `</g>` + L(a, 4, 'M92 88a13 13 0 0 1 0-17M101 93a24 24 0 0 1 0-28M110 98a34 34 0 0 1 0-38', 'transform="rotate(180 101 80)"')],
+  plant: [/invest|grow|green|garden|climate|sustain|loyal|develop|bachelor|open knowledge|agricult/i, 3, ({ a, b, c, d }) => P(d, 'M0 162h126v14H0z', 'opacity=".25"') + L(d, 4, 'M63 140V88') + P('#2F7F5B', 'M63 104Q36 104 32 80q28-2 31 24zM63 92q2-26 30-24-2 26-30 24zM63 126q24 0 28-20-25-2-28 20z') + P(a, 'M41 136h44l-5 32H46z') + P(d, 'M38 132h50v9H38z') + C('#F6C445', 22, 154, 10) + C(c, 22, 154, 5.5) + C('#F6C445', 104, 142, 7)],
+  shield: [/securit|sign-in|privacy|access|identity|protect|safety|permission|consent/i, 0, ({ a, b, c, d }) => P(d, 'M63 72q20 12 42 12v34q0 34-42 54-42-20-42-54V84q22 0 42-12z') + P(b, 'M63 80q17 10 35 11v27q0 28-35 45z') + P(a, 'M63 80q-17 10-35 11v27q0 28 35 45z') + C(c, 63, 112, 11) + P(c, 'M58 118h10l5 24H53z')],
+  lighthouse: [/audit|resilien|safe|ready|regulat|control room|coast|lead|warning|secure/i, 5, ({ a, b, c, d }) => P(b, 'M70 82L126 64v38z') + P(b, 'M56 82L0 71v22z') + P(c, 'M50 91h26l7 70H43z') + P(a, 'M48.500 106h29l1.500 15H47zM45.600 135h34.800l1.500 15H44z') + P(d, 'M46 87h34v6H46z') + P('#F6C445', 'M53 74h20v13H53z') + P(d, 'M50 75l13-11 13 11z') + P('#1F6FA3', 'M0 154q10-12 21 0t21 0 21 0 21 0 21 0 21 0v24H0z') + P(d, 'M-8 165q10-11 21 0t21 0 21 0 21 0 21 0 21 0 21 0v14H-8z')],
+  plane: [/fly|flight|trip|travel|air|tourism|journey/i, 5, ({ a, b, c, d }) => P(c, 'M8 158q14-14 30-4 12-14 28 0 14-10 24 2 16-8 40 4v20H0v-14z') + P(b, 'M8 92h26v5H8zM16 104h16v4H16z') + P(d, 'M50 104L30 82l10-2 26 20zM56 116l-4 34 9-3 14-34z') + P(c, 'M22 114l-8-20 9-1 11 14 52-8q18-2 26 5 2 8-15 11l-62 9q-10 1-13-10z') + P(a, 'M22 114l-8-20 9-1 11 14z') + P(d, 'M93 101q10-1 14 3l-13 3z') + range(4).map((i) => C(d, 48 + i * 11, 111 - i * 1.6, 2.4)).join('')],
+  truck: [/deliver|warehouse|box|order|return|supply|source|logistic|stock|promise|spare|baggage|import|procure|transport/i, 0, ({ a, b, c, d }) => P(d, 'M0 160h126v16H0z', 'opacity=".3"') + R(a, 10, 92, 68, 56, 3) + P(d, 'M10 116h68v7H10z') + R(c, 34, 92, 18, 24) + P(b, 'M80 108h20l16 20v20H80z') + P(c, 'M86 113h11l10 14H86z') + C(d, 34, 152, 12) + C(c, 34, 152, 5) + C(d, 96, 152, 12) + C(c, 96, 152, 5)],
+  car: [/\bcar\b|motor|charg|garage|vehicle|fleet|drive/i, 5, ({ a, b, c, d }) => P(d, 'M0 156h126v20H0z') + P(c, 'M8 165h16v3H8zM40 165h16v3H40zM72 165h16v3H72z') + P(a, 'M8 146v-18q0-6 8-8l14-3 14-18q3-4 8-4h26q5 0 8 4l14 18q18 1 18 12v17z') + P(c, 'M38 116l11-14q2-3 5-3h8v17zM67 99h11q3 0 5 3l10 14H67z') + C(d, 34, 147, 12) + C(c, 34, 147, 5) + C(d, 92, 147, 12) + C(c, 92, 147, 5) + C(b, 112, 131, 4)],
+  heart: [/\bhip\b|birth|surger|\bpain|cancer|patient|health|hospital|clinic|theatre|medic|nurs|\bward|\bflow/i, 1, ({ a, b, c, d }) => P(a, 'M63 166C20 138 14 118 14 104a25 25 0 0 1 49-8 25 25 0 0 1 49 8c0 14-6 34-49 62z') + P(c, 'M14 104a25 25 0 0 1 25-25q-14 8-14 26 0 12 10 26Q14 118 14 104z', 'opacity=".25"') + L(c, 5, 'M10 122h30l8-18 13 34 9-24 5 8h41')],
+  cap: [/student|degree|course|univers|learn|teach|school|train|talent|master|doctoral|campus/i, 8, ({ a, b, c, d }) => R(a, 22, 146, 74, 14, 2) + R(c, 30, 149, 66, 8) + R(b, 30, 160, 74, 14, 2) + R(c, 30, 163, 66, 8) + P(d, 'M34 104v24q29 18 58 0v-24z') + P(d, 'M63 74l52 22-52 22-52-22z') + P(a, 'M63 80l37 16-37 15-37-15z') + L(b, 3.4, 'M63 96l40 8v26') + P(b, 'M98 128h10l2 16H96z')],
+  calendar: [/time|staff|roster|day|book|schedul|date|plan|calendar|hour|year|fast|appoint/i, 7, ({ a, b, c, d }) => R(d, 22, 82, 82, 84, 7) + R(c, 26, 98, 74, 64, 3) + R(d, 40, 74, 7, 18, 3) + R(d, 79, 74, 7, 18, 3) + range(3).flatMap((r) => range(4).map((k) => R(r * 4 + k === 6 ? a : b, 34 + k * 16, 106 + r * 17, 11, 11, 2))).join('') + C(d, 98, 150, 17) + C(c, 98, 150, 13) + L(d, 2.8, 'M98 142v8l6 4')],
+  flask: [/research|discover|test|lab|patholog|cell|experiment|innovat|design/i, 3, ({ a, b, c, d }) => P(d, 'M0 164h126v12H0z', 'opacity=".25"') + P(c, 'M51 74h24v28l28 54q4 10-8 10H31q-12 0-8-10l28-54z') + P(a, 'M42 122h42l17 34q3 8-6 8H31q-9 0-6-8z') + C(c, 52, 142, 5) + C(c, 72, 150, 4) + C(c, 66, 132, 3) + P(d, 'M47 70h32v7H47z') + C(b, 98, 92, 7) + C(b, 108, 76, 4)],
+  bubble: [/chat|help|service|support|call|care|complain|contact|enquir|communicat|advice/i, 9, ({ a, b, c, d }) => P(a, 'M20 76h62a10 10 0 0 1 10 10v26a10 10 0 0 1-10 10H48l-16 15v-15H20a10 10 0 0 1-10-10V86a10 10 0 0 1 10-10z') + C(c, 34, 99, 5) + C(c, 51, 99, 5) + C(c, 68, 99, 5) + P(c, 'M56 118h48a9 9 0 0 1 9 9v22a9 9 0 0 1-9 9h-6v13l-14-13H56a9 9 0 0 1-9-9v-22a9 9 0 0 1 9-9z') + L(d, 3.4, 'M59 131h42M59 142h26')],
+  coin: [/cost|price|pricing|profit|money|loan|spend|saving|\bfee|tariff|fund|budget|capital|value|treasur/i, 7, ({ a, b, c, d }) => { const at = (t, r, x = 56, y = 122) => (x + r * Math.sin(t)).toFixed(1) + ' ' + (y - r * Math.cos(t)).toFixed(1), f = Math.PI * 0.4, s = 0.25, w = (x, y, r) => `M${x} ${y}L${at(s, r, x, y)}A${r} ${r} 0 0 1 ${at(s + f, r, x, y)}z`; return P(b, `M56 122L${at(s + f, 45)}A45 45 0 1 1 ${at(s, 45)}z`) + P(a, `M56 122L${at(s + f, 36)}A36 36 0 1 1 ${at(s, 36)}z`) + L(d, 5, 'M46 104v36M36 113q10-9 20 0M36 131q10 9 20 0') + P(c, w(68, 111, 45)) + P(b, w(68, 111, 36)) }],
+  bag: [/shop|buy|cloth|sell|sale|gift|goods|retail|market|assort|fashion|club|season/i, 1, ({ a, b, c, d }) => P(d, 'M0 164h126v12H0z', 'opacity=".25"') + L(d, 4, 'M48 100V88a15 15 0 0 1 30 0v12') + P(a, 'M30 98h66l6 70H24z') + P(b, 'M57 98h12v70H57z') + P(d, 'M30 98h66l1 9H29z') + P(c, 'M63 118q-16-12-20 0 4 9 20 6 16 3 20-6-4-12-20 0z') + C(d, 63, 121, 4)],
+  paper: [/report|record|register|list|paper|contract|document|bill|exam|grant|law|legal|compliance|terms|knowledge/i, 8, ({ a, b, c, d }) => P(d, 'M34 78h58v94H34z', 'opacity=".25" transform="rotate(7 63 120)"') + P(c, 'M28 72h48l16 16v78H28z') + P(b, 'M76 72l16 16H76z') + L(d, 3, 'M38 88h26M38 100h42M38 112h42M38 124h28') + C(a, 78, 142, 15) + L(c, 3.4, 'M71 142l5 6 9-11')],
+  antenna: [/mobile|radio|network|broadband|fib|phone|roam|capacity|telecom|copper|tv\b|connect/i, 4, ({ a, b, c, d }) => P(d, 'M0 162q50-14 126 0v14H0z') + L(c, 4, 'M63 98L44 166M63 98l19 68M56 124h14M51 142h24M56 124l19 18M70 124l-19 18') + C(a, 63, 92, 8) + L(b, 5, 'M44 106a22 22 0 0 1 0-28M82 78a22 22 0 0 1 0 28') + L(a, 5, 'M30 116a40 40 0 0 1 0-48M96 68a40 40 0 0 1 0 48')],
+  sun: [/solar|sun|winter|summer|weather|season/i, 9, ({ a, b, c, d }) => C(b, 88, 92, 19) + range(8).map((i) => `<rect x="86" y="62" width="4" height="8" rx="2" fill="${b}" transform="rotate(${i * 45} 88 92)"/>`).join('') + P(d, 'M0 160h126v16H0z') + P(a, 'M12 160l18-44h62l12 44z') + L(c, 2.2, 'M22 138h76M50 116l-6 44M71 116l4 44M30 116h62')],
+  pylon: [/power|grid|electric|energy|peak|cable|line|voltage|network register|flexib|light/i, 11, ({ a, b, c, d }) => P(d, 'M0 160q40-14 70-6t56-6v28H0z') + L(b, 2.2, 'M0 92q30 16 47 4M79 96q24 10 47-6M0 116q26 12 42 0M84 116q22 8 42-4') + L(c, 3.4, 'M63 70L46 162M63 70l17 92M42 96h42M37 116h52M53 126l22 18M73 126l-22 18M57 96l14 20M69 96l-14 20') + P(a, 'M104 100l-14 26h11l-7 24 23-32h-12l10-18z')],
+  molecule: [/\bai\b|analy|model|data|scien|intelligen|insight|digital|automat/i, 3, ({ a, b, c, d }) => P(d, 'M0 162h126v14H0z', 'opacity=".25"') + L(d, 2.6, 'M58 126L44 108l18-16-14-19M62 92l24 10 10-22M44 108L22 98M86 102l14 16') + C(d, 58, 126, 5) + C(a, 44, 108, 7) + C(c, 62, 92, 8.5) + C('#F6C445', 48, 73, 5.5) + C(b, 86, 102, 7) + C(a, 96, 80, 6) + C(b, 22, 98, 5) + C('#F6C445', 100, 118, 4.5) + L(d, 7, 'M80 138h8a10 10 0 0 1 0 20h-8') + P(d, 'M34 130h48v26a12 12 0 0 1-12 12H46a12 12 0 0 1-12-12z') + P(a, 'M34 130h48v8H34z')],
+  arch: [/partner|\bbank|marketplace|platform|other|wholesale|broker/i, 2, ({ a, b, c, d }) => P(c, 'M10 98l53-32 53 32z') + C(d, 63, 85, 6) + P(c, 'M14 101h98v8H14zM6 160h114v16H6z') + P(b, 'M6 160h114v5H6z') + P(a, 'M29 160v-29a10 10 0 0 1 20 0v29z') + P('#F58A6B', 'M53 160v-39h20v39z') + P(b, 'M77 160v-32l10-12 10 12v32z') + P(c, 'M15 109h11v51H15zM100 109h11v51h-11z') + C(d, 39, 132, 4) + P(d, 'M59 129h8v8h-8zM87 126l5 8H82z')],
+  storefront: [/business|compan|small|local|town|branch|unit/i, 9, ({ a, b, c, d }) => P(d, 'M0 164h126v12H0z', 'opacity=".3"') + R(c, 20, 102, 86, 62) + R(a, 28, 116, 34, 30) + R(d, 72, 116, 24, 48) + C(b, 91, 141, 2.4) + range(6).map((i) => P(i % 2 ? c : a, `M${16 + i * 15.7} 82h15.700v20a7.850 7.850 0 0 1-15.700 0z`)).join('') + R(d, 16, 78, 94.2, 6)],
+  people: [/people|customer|employee|team|talent|workforce|human|staff|personal|private|electrician|sales/i, 9, ({ a, b, c, d }) => P(d, 'M0 164h126v12H0z', 'opacity=".3"') + person(d, 29, 100, 1.15) + person(a, 97, 100, 1.15) + person(c, 63, 100, 1.5) + C(b, 63, 143, 6)],
+  gears: [/pump|plant|machin|factor|foundr|parts?\b|engine|repair|work|mainten|manufact|product|process|operation|tool|asset|variant|uptime/i, 11, ({ a, b, c, d }) => gear(b, 50, 116, 28, 9) + C(d, 50, 116, 14) + gear(a, 93, 144, 17, 8) + C(d, 93, 144, 7) + gear(c, 94, 88, 13, 8) + C(d, 94, 88, 5)],
+  bridge: [/(?!)/, 10, ({ a, b, c, d }) => P(d, 'M0 128h32l8 48H0zM126 128H94l-8 48h40z') + P(a, 'M0 120h40v9H0zM88 120h38v9H88z') + L(d, 3, 'M12 120V88M12 90l26 30M114 120V88M114 90l-24 30') + P(b, 'M46 101l34-9 2 9-34 9z') + L(c, 2.6, 'M62 88v-16M58 76l4-5 4 5') + P('#8FCDE8', 'M40 166q12-8 24 0t24 0l3 10H38z')],
+  stairs: [/(?!)/, 8, ({ a, b, c, d }) => range(5).map((i) => R(i % 2 ? c : a, 10 + i * 19, 156 - i * 15, 126, 16)).join('') + P(d, 'M0 172h126v4H0z') + L(d, 3, 'M104 96V68') + P(b, 'M104 68l20 7-20 7z')],
+  mountain: [/(?!)/, 5, ({ a, b, c, d }) => C(b, 26, 92, 11) + P(d, 'M-6 176l46-68 32 40 14 28z') + P(a, 'M22 176l54-90 56 90z') + P(c, 'M76 86l17 28-9 5-8-8-8 8-9-6z') + L(d, 2.6, 'M76 88V68') + P(b, 'M76 68l16 6-16 6z') + L(c, 2.4, 'M62 172q18-6 8-18t10-16-4-14', 'stroke-dasharray="4 5"')],
+  star: [/(?!)/, 0, ({ a, b, c, d }) => P(c, 'M18 78h90v90H18z', 'transform="rotate(-3 63 122)"') + P(a, 'M63 86l10 23 25 2-19 17 6 25-22-13-22 13 6-25-19-17 25-2z') + `<g transform="rotate(38 96 140)">` + R(b, 90, 104, 11, 44) + P(d, 'M90 148h11l-5.500 13z') + R(d, 90, 98, 11, 8, 2) + `</g>`],
+}
+return { PALETTES, ART };
 })();
-const move = bank.sets.get('programmes').items.find((p) => p.id === 'core-banking-exit'); // its groups, without technology itself
-const frozen = move.nodes.flatMap((n) => n.leaves).filter((l) => l.group.id !== 'technology').map((l) => l.id);
-
-const cards = [
-  { id: 'home', short: 'Home loans', lines: ['Become the', 'first choice for', 'home loans'], ground: '#F6C445', ink: '#15291f', dye: '#B87900',
-    needs: ['value-proposition', 'advice', 'pricing', 'kyc', 'credit-assessment', 'collateral', 'loan-fulfilment'],
-    art: `<path d="M0 150q34-16 66-6t60-8v40H0z" fill="#2F7F5B"/><path d="M8 156v-32l17-14 17 14v32zM84 152v-32l17-14 17 14v32z" fill="#FFF3CF"/><path d="M19 131h11v11H19zM96 127h11v11H96z" fill="#F0A22E"/><path d="M33 108l30-34 30 34v56H33z" fill="#D2412A"/><path d="M26 111l37-42 37 42-6 5-31-35-31 35z" fill="#7E1F16"/><circle cx="63" cy="122" r="9.5" fill="#FFF3CF"/><path d="M59 127h8l6 26H53z" fill="#FFF3CF"/>` },
-  { id: 'minutes', short: 'Five minutes', lines: ['Open an account', 'in five minutes'], ground: '#F6B2AA', ink: '#15291f', dye: '#D13E68',
-    needs: ['identity', 'kyc', 'sanctions', 'terms', 'account-opening'],
-    art: `<path d="M0 158h126v18H0z" fill="#E88C86"/><path d="M42 54h62v104H42z" fill="#7C1E3A"/><path d="M47 59h52v99H47z" fill="#FFE9AE"/><path d="M47 158h52l22 18H28z" fill="#FFE9AE"/><path d="M47 59L18 68v104l29-14z" fill="#C93455"/><path d="M42 66l-18 6v38l18-6zM42 112l-18 6v36l18-8z" fill="#E0567A"/><circle cx="41" cy="116" r="2.6" fill="#FFE9AE"/><circle cx="73" cy="100" r="21" fill="#7C1E3A"/><circle cx="73" cy="100" r="17" fill="#fff"/><path d="M73 100V83a17 17 0 0 1 8.5 2.3z" fill="#D13E68"/><path d="M73 100V85M73 100l8-14" stroke="#7C1E3A" stroke-width="2.4" stroke-linecap="round"/>` },
-  { id: 'partners', short: 'Partners', lines: ['Open the bank', 'to partners'], ground: '#2A60CC', ink: '#ffffff', dye: '#2A60CC',
-    needs: ['consent', 'iam', 'payment-initiation', 'architecture', 'platforms', 'supplier-risk', 'contract-management'],
-    art: `<path d="M8 96l55-39 55 39z" fill="#fff"/><circle cx="63" cy="82" r="7" fill="#2A60CC"/><path d="M12 99h102v8H12zM6 160h114v16H6z" fill="#fff"/><path d="M6 160h114v5H6z" fill="#BFD2F7"/><path d="M29 160v-31a10 10 0 0 1 20 0v31z" fill="#F6C445"/><path d="M53 160v-41h20v41z" fill="#F58A6B"/><path d="M77 160v-34l10-12 10 12v34z" fill="#7FD0AE"/><path d="M15 107h11v53H15zM100 107h11v53h-11z" fill="#fff"/><circle cx="39" cy="131" r="4" fill="#15291f"/><path d="M59 128h8v8h-8z" fill="#15291f"/><path d="M87 126l5 8H82z" fill="#15291f"/>` },
-  { id: 'ai', short: 'AI at work', lines: ['Use AI in', 'daily work'], ground: '#BDE4CF', ink: '#15291f', dye: '#0E8A5F',
-    needs: ['analytics-ai', 'data-platform', 'model-risk-r', 'privacy', 'learning'],
-    art: `<path d="M0 160h126v16H0z" fill="#8CCBAC"/><path d="M58 122L44 102l18-18-14-22M62 84l24 12 10-24M44 102L22 90M86 96l14 18" fill="none" stroke="#15291f" stroke-width="2.6"/><circle cx="58" cy="122" r="5" fill="#15291f"/><circle cx="44" cy="102" r="7" fill="#E9553B"/><circle cx="62" cy="84" r="8.5" fill="#fff"/><circle cx="48" cy="62" r="5.5" fill="#F6C445"/><circle cx="86" cy="96" r="7" fill="#2A60CC"/><circle cx="96" cy="72" r="6" fill="#E9553B"/><circle cx="22" cy="90" r="5" fill="#2A60CC"/><circle cx="100" cy="114" r="4.5" fill="#F6C445"/><path d="M80 134h8a11 11 0 0 1 0 22h-8" fill="none" stroke="#17493F" stroke-width="7"/><path d="M34 124h48v30a12 12 0 0 1-12 12H46a12 12 0 0 1-12-12z" fill="#17493F"/><path d="M34 124h48v8H34z" fill="#2F7F5B"/>` },
-  { id: 'crime', short: 'Financial crime', lines: ['Stop financial', 'crime early'], ground: '#64294A', ink: '#ffffff', dye: '#8A3A66',
-    needs: ['kyc', 'sanctions', 'transaction-monitoring', 'aml', 'fraud', 'data-quality'],
-    art: `<g fill="#C98BA6">${[0, 1, 2, 3].flatMap((r) => [0, 1, 2, 3, 4].map((c) => `<circle cx="${15 + c * 25 - (r % 2) * 9}" cy="${62 + r * 27}" r="9.5"/>`)).join('')}</g><path d="M80 122l30 38" stroke="#fff" stroke-width="11" stroke-linecap="round"/><circle cx="60" cy="98" r="33" fill="#fff"/><circle cx="60" cy="98" r="26.5" fill="#8A3A66"/><circle cx="60" cy="98" r="19" fill="#F6C445"/><path d="M42 91q18-7 36 0v8q-6 5-13 0l-5-3-5 3q-7 5-13 0z" fill="#15291f"/><circle cx="51.500" cy="95" r="2.700" fill="#fff"/><circle cx="68.500" cy="95" r="2.700" fill="#fff"/><path d="M53 109h14" stroke="#15291f" stroke-width="2.600" stroke-linecap="round"/>` },
-  { id: 'audit', short: 'Audit', lines: ['Pass the', 'resilience audit'], ground: '#8FCDE8', ink: '#15291f', dye: '#1583AF',
-    needs: ['resilience', 'operations-tech', 'security-operations', 'vulnerability', 'supplier-risk', 'operational-risk-r'],
-    art: `<path d="M70 74L126 54v42z" fill="#FFF0A8"/><path d="M56 74L0 62v24z" fill="#FFF0A8"/><path d="M50 84h26l7 74H43z" fill="#fff"/><path d="M48.300 100h29.400l1.500 16H46.800zM45.300 131h35.400l1.600 16H43.800z" fill="#D2412A"/><path d="M46 80h34v6H46z" fill="#15291f"/><path d="M53 66h20v14H53z" fill="#F6C445"/><path d="M50 66l13-12 13 12z" fill="#15291f"/><path d="M0 150q10-13 21 0t21 0 21 0 21 0 21 0 21 0v26H0z" fill="#1F6FA3"/><path d="M-8 163q10-12 21 0t21 0 21 0 21 0 21 0 21 0 21 0v16H-8z" fill="#123F63"/>` },
-  { id: 'core', short: 'New core', lines: ['Replace the old', 'core system'], ground: '#E6DDCB', ink: '#15291f', dye: '#7A5A33', verb: 'freezes change in',
-    needs: ['ledger', 'payment-processing', 'architecture', 'engineering', 'platforms', 'operations-tech', 'data-quality'], stop: frozen,
-    art: `<path d="M0 162h126v14H0z" fill="#C9BA9C"/>${[0, 1, 2, 3, 4, 5, 6].map((r) => r === 4 ? `<path d="M30 ${64 + r * 14}h16v13H30z" fill="#C08B4F"/><path d="M46 ${64 + r * 14}h34v13H46z" fill="#4A3218"/>` : [0, 1, 2].map((c) => `<path d="M${30 + c * 17 - (r === 1 ? 3 : 0)} ${64 + r * 14}h16v13h-16z" fill="${(r + c) % 2 ? '#D9AE76' : '#C08B4F'}"/>`).join('')).join('')}<path d="M64 120h50v13H64z" fill="#D2412A"/><circle cx="104" cy="126.500" r="2.600" fill="#fff"/><path d="M96 126.500h-22" stroke="#7E1F16" stroke-width="2.400"/><path d="M92 146h20m-6-5l6 5-6 5" fill="none" stroke="#15291f" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>` },
-  { id: 'cost', short: 'Lower cost', lines: ['Cut yearly cost', 'by a fifth'], ground: '#BC3A1B', ink: '#ffffff', dye: '#BC3A1B', verb: 'takes money from',
-    needs: ['product-retirement', 'architecture', 'sourcing', 'workforce', 'management-accounting'], stop: half,
-    art: (() => { // a coin without exactly one fifth
-      const at = (a, r, x = 58, y = 112) => (x + r * Math.sin(a)).toFixed(1) + ' ' + (y - r * Math.cos(a)).toFixed(1), f = Math.PI * 0.4, s = 0.25;
-      const wedge = (x, y, r) => `M${x} ${y}L${at(s, r, x, y)}A${r} ${r} 0 0 1 ${at(s + f, r, x, y)}z`;
-      return `<path d="M58 112L${at(s + f, 47)}A47 47 0 1 1 ${at(s, 47)}z" fill="#FFE3A3"/><path d="M58 112L${at(s + f, 38)}A38 38 0 1 1 ${at(s, 38)}z" fill="#F6C445"/><path d="M60 100a14 14 0 1 0 0 25M36 109h16M36 116h16" fill="none" stroke="#7E1F16" stroke-width="5"/><path d="${wedge(70, 101, 47)}" fill="#fff"/><path d="${wedge(70, 101, 38)}" fill="#FFE3A3"/>`;
-    })() },
-];
-const card = Object.fromEntries(cards.map((c) => [c.id, c]));
-
-// ---- The rule ------------------------------------------------------------------------------------
-const WEEKS = 6, PLAN = 3, FULL = 2.7; // assumptions: weeks for one level, years in the plan, and "almost full"
-const suppliers = {};
-for (const l of bank.links) (suppliers[l.to.id] ??= []).push(l.from.id);
-const now = (id) => bank.find(id).data.maturity;
-const freeWeeks = (g) => 52 * (1 - g.data.load.reduce((a, b) => a + b, 0) / g.data.load.length / 100); // in one year
-
-function test(ids, weeks = WEEKS) {
-  const need = {}, by = {}, named = {}; // the level, the cards behind it, and the cards that name it
-  for (const id of ids) {
-    const own = {}, todo = card[id].needs.map((c) => [c, bank.find(c).data.target]);
-    for (const c of card[id].needs) (named[c] ??= []).push(id);
-    while (todo.length) {
-      const [c, level] = todo.shift();
-      if (own[c] >= level) continue;
-      own[c] = level;
-      // A capability that must grow needs suppliers that are at most one level lower.
-      if (now(c) < level) for (const s of suppliers[c] ?? []) todo.push([s, level - 1]);
-    }
-    for (const c in own) { need[c] = Math.max(need[c] ?? 0, own[c]); (by[c] ??= []).push(id); }
+/** The look of each card stays the same while it is in the game: a picture for its name, and a palette that no other card of the hand has. */
+const looks = new Map();
+function dress(cards) {
+  const free = (kind) => { const used = new Set(cards.map((c) => looks.get(c)?.[kind])); return (x) => !used.has(x); };
+  for (const card of cards) {
+    if (looks.has(card)) continue;
+    const words = card.name, fits = Object.keys(ART).filter((k) => ART[k][0].test(words)), open = free('art');
+    if (card.kind === 'gap') fits.push('bridge');
+    if (card.kind === 'raise') fits.push('stairs');
+    if (card.kind === 'cost') fits.unshift('coin');
+    if (card.kind === 'own') fits.push('star');
+    const art = [...fits, 'mountain', 'bridge', 'stairs', 'plant', 'gears', 'storefront', 'star'].find(open) ?? fits[0] ?? 'mountain';
+    const isFree = free('palette'), first = ART[art][1], palette = PALETTES.map((_, i) => (first + i * 5) % PALETTES.length).find(isFree) ?? first;
+    looks.set(card, { art, palette, ...PALETTES[palette] });
   }
-  const all = Object.keys(need), gap = {}, years = {}, wait = {}, clash = {};
-  for (const c of all) gap[c] = Math.max(0, need[c] - now(c));
-  for (const g of bank.groups) {
-    const levels = g.leaves.reduce((s, l) => s + (gap[l.id] ?? 0), 0);
-    if (levels) years[g.id] = (levels * weeks) / freeWeeks(g);
-  }
-  for (const c of all) { // how many capabilities wait for this one: a supplier holds back only what needs more than its level of today
-    const seen = new Set(), todo = [c];
-    while (todo.length) { const x = todo.pop(); for (const y of all) if (y !== c && gap[y] && !seen.has(y) && suppliers[y]?.includes(x) && need[y] - 1 > now(x)) { seen.add(y); todo.push(y); } }
-    wait[c] = seen.size;
-  }
-  for (const id of ids) for (const c of card[id].stop ?? []) { // one card holds back what another card must raise
-    const other = gap[c] && by[c].find((x) => x !== id);
-    if (other) clash[c] = { stop: id, grow: other };
-  }
-  const time = Math.max(0, ...Object.values(years)), fights = Object.keys(clash);
-  const rank = (c) => (clash[c] ? 2e4 : years[bank.find(c).group.id] > PLAN ? 1e4 : 0) + gap[c] * (1 + wait[c]);
-  const first = all.filter((c) => gap[c]).sort((a, b) => rank(b) - rank(a)).slice(0, 3);
-  const alone = ids.length > 1 ? ids.reduce((s, id) => s + test([id], weeks).levels, 0) : 0;
-  const levels = Object.values(gap).reduce((a, b) => a + b, 0);
-  return { ids, need, by, named, all, gap, years, wait, clash, fights, time, first, levels, saved: alone - levels, ok: !fights.length && time <= PLAN };
 }
-const sets = cards.flatMap((a, i) => cards.slice(i + 1).flatMap((b, j) => cards.slice(i + j + 2).map((c) => [a.id, b.id, c.id])));
-const carried = sets.filter((s) => test(s).ok).length;
-
-// ---- Small helpers -------------------------------------------------------------------------------
-const NS = 'http://www.w3.org/2000/svg';
-const el = (tag, attrs = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.append(...kids); return e; };
-const nameOf = (id) => bank.find(id).short;
-const one = (v) => String(Math.round(v * 10) / 10);
-const and = (list) => list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + (list.some((t) => t.includes(' and ')) ? ', and ' : ' and ') + list.at(-1); // one more comma when a name has its own "and"
-const count = (n, word) => n + ' ' + (n === 1 ? word : word.replace(/y$/, 'ie') + 's');
-const words = ['No', 'One', 'Two', 'Three'];
-const face = (c) => { // one card as SVG text. All of it is our own text.
-  const w = test([c.id]).levels;
-  return `<svg viewBox="0 0 126 176" xmlns="${NS}" aria-hidden="true"><rect width="126" height="176" fill="${c.ground}"/>${c.art}
-    <g font-family="Barlow Semi Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="16" fill="${c.ink}">${c.lines.map((t, i) => `<text x="10" y="${23 + i * 16.5}">${t}</text>`).join('')}</g>
-    <g transform="translate(${w >= 10 ? 28 : 45} 147)"><rect width="${w >= 10 ? 92 : 75}" height="23" rx="11.5" fill="#fff"/><path d="M10 18q-4-5 .5-9.500a3.600 3.600 0 1 1 7.400 0q4.500 4.500 .5 9.500zM12.400 7.600a1.800 1.800 0 1 1 3.600 0z" fill="#15291f" fill-rule="evenodd"/><text x="23" y="17" font-family="Barlow Semi Condensed, Arial Narrow, sans-serif" font-weight="700" font-size="15.500" fill="#15291f">${one(w)} levels</text></g></svg>`;
-};
-
-// ---- The table -----------------------------------------------------------------------------------
-const states = { rest: ['Not needed', '#E1E8DE'], holds: ['Strong enough', '#86CFA6'], grows: ['Must grow', '#F7C84B'], first: ['Must grow, but on no card', '#8DC3F0'], stopped: ['Held back by a card', '#A9B8B0'], clash: ['Two cards fight', '#C92A2A'] };
-$('#key').replaceChildren(...Object.entries(states).slice(1).map(([, [label, color]]) => { const li = document.createElement('li'), i = document.createElement('i'); i.style.background = color; li.append(i, label); return li; }));
-
-let played = [], result = test([]);
-const stateOf = (r, id) => r.clash[id] ? 'clash' : r.gap[id] ? (r.named[id] ? 'grows' : 'first') : r.ids.some((c) => card[c].stop?.includes(id)) ? 'stopped' : r.need[id] ? 'holds' : 'rest';
-const withStates = (r) => { // the same model, with one more measure: the answer to the cards
-  const copy = (n, depth) => n.children ? { ...n, name: depth ? n.short ?? n.name : n.name, children: n.children.map((c) => copy(c, 1)) } : { ...n, answer: stateOf(r, n.id) };
-  return createAtlas({ ...model, measures: { ...model.measures, answer: { label: 'Answer', type: 'category', categories: Object.fromEntries(Object.entries(states).map(([k, [label, color]]) => [k, { label, color }])) } }, roots: model.roots.map((d) => copy(d, 0)) });
-};
-const facts = (node) => { // the text of the tooltip
-  const box = document.createElement('div'), b = document.createElement('b'), r = result, id = node.id;
-  b.textContent = bank.find(id).name;
-  box.append(b);
-  const line = (t) => { const d = document.createElement('div'); d.textContent = t; box.append(d); };
-  if (node.children.length) { const y = r.years[id]; if (node.data.load) line(`Free time: ${Math.round(freeWeeks(node))} weeks a year.`); if (y) line(`Work from the cards: ${one(y)} years.`); return box; }
-  line(r.need[id] ? `Level ${now(id)} today. Needs ${r.need[id]}.` : `Level ${now(id)} today. No card needs it.`);
-  if (r.need[id]) line(`${r.named[id] ? 'On the card' : 'Supports'}: ${and((r.named[id] ?? r.by[id]).map((c) => card[c].short))}.`);
-  if (r.clash[id]) line(`${card[r.clash[id].stop].short} ${card[r.clash[id].stop].verb} it.`);
-  if (r.wait[id]) line(`${count(r.wait[id], 'capability')} wait${r.wait[id] === 1 ? 's' : ''} for it.`);
-  return box;
-};
-const quiet = Array(8).fill('#8AA396');
-const map = mount($('#map'), { model: withStates(result), view: 'map', fonts: 'atlas', fit: 'box', controls: false, legend: false, frame: 'figure', motion: 0, tooltip: facts,
-  theme: { base: 'light', ground: '#F0F4EC', surface: '#FFFFFF', ink: '#15291F', domains: quiet }, encode: { color: 'answer' }, onDraw: () => queueMicrotask(overlay) });
-const lift = document.head.appendChild(document.createElement('style')); // tiles rise and sink
-
 const pen = document.createElement('canvas').getContext('2d');
-const measure = (t, size) => { pen.font = `600 ${size}px "Barlow Semi Condensed"`; return pen.measureText(t).width; };
-const wrap = (text, size, room) => text.split(' ').reduce((l, w) => { const t = l.length ? l.at(-1) + ' ' + w : w; if (l.length && measure(t, size) <= room) l[l.length - 1] = t; else l.push(w); return l; }, []);
-
-function overlay() {
-  if (!map?.scene || !$('#map').clientWidth) return; // the map also draws when the table is hidden
-  const r = result, { width, height, places } = map.scene, k = width / $('#map').clientWidth, box = places.get('kyc'), small = box.height / k < 27 || box.width / k < 50, tight = box.height / k < 38; // too small for names, or for the bar below a name
-  document.body.classList.toggle('far', small);
-  const over = $('#over'), up = { grows: -5, first: -3, clash: -6, stopped: 2, holds: -3 }, css = [];
-  over.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  const marks = [];
-  for (const leaf of bank.leaves) {
-    const id = leaf.id, s = stateOf(r, id), b = places.get(id), dy = (up[s] ?? 0) * k;
-    const pick = `.map .cv-stage [data-cap="${id}"]`, dark = s === 'clash' ? '#fff' : s === 'rest' ? '#53665a' : '#15291f';
-    const g = el('g', { transform: `translate(0 ${dy})` }), at = (n) => n * k; // `at` turns screen pixels into units of the map
-    marks.push(g);
-    if (!small) { // the name, in the size that fits the box
-      const size = Math.min(14, Math.max(11, b.height / k * .27)), lines = wrap(leaf.short, size, b.width / k - (s === 'clash' ? 12 : 6)), mid = b.y + b.height / 2 - at(s === 'rest' || tight ? 0 : 3.5);
-      lines.forEach((t, i) => {
-        const e = el('text', { x: b.x + b.width / 2 + at(s === 'clash' ? 4 : 0), y: mid + at(size * (.34 + i - (lines.length - 1) / 2)), 'text-anchor': 'middle', 'font-size': at(size), 'font-weight': s === 'rest' ? 500 : 600, fill: dark }, t);
-        if (measure(t, size) > b.width / k - 4) { e.setAttribute('textLength', b.width - at(4)); e.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
-        g.append(e);
-      });
-    }
-    if (s === 'rest') continue;
-    css.push(`${pick}{transform:translateY(${up[s]}px)}`);
-    if (s === 'stopped') { g.append(el('path', { d: `M${b.x + b.width * .2} ${b.y + b.height - at(4)}h${b.width * .6}`, stroke: '#4E6158', 'stroke-width': at(2), 'stroke-dasharray': `${at(3)} ${at(3)}` })); continue; }
-    css.push(`${pick} [data-mark]{filter:drop-shadow(0 ${-up[s]}px 0 ${{ grows: '#A87900', first: '#3D7FB8', clash: '#6E1212', holds: '#3B8A60' }[s]})}`);
-    const bw = b.width - at(12), x = b.x + at(6), y = b.y + b.height - at(6);
-    if (!small && !tight) g.append( // today is the full bar, and the tick is the level that the cards need
-      el('rect', { x, y, width: bw, height: at(3), rx: at(1.5), fill: dark, opacity: .22 }),
-      el('rect', { x, y, width: bw * now(id) / 5, height: at(3), rx: at(1.5), fill: dark }),
-      el('rect', { x: x + bw * r.need[id] / 5 - at(1.25), y: y - at(2.5), width: at(2.5), height: at(7), fill: dark }));
-    if (s === 'clash') g.append(el('path', { d: `M${b.x + at(8)} ${b.y}l${at(4)} ${b.height * .2}l${at(-7)} ${b.height * .16}l${at(5)} ${b.height * .16}`, fill: 'none', stroke: '#fff', 'stroke-width': at(2) }));
-    (r.named[id] ?? []).forEach((c, i) => g.append(el('circle', { cx: b.x + b.width - at(3 + i * 10), cy: b.y + at(2), r: at(5), fill: card[c].dye, stroke: '#fff', 'stroke-width': at(1.6) })));
-  }
-  for (const g of bank.groups) { // a group that is full, or almost full
-    const y = r.years[g.id], b = places.get(g.id);
-    if (!(y >= FULL)) continue;
-    const over3 = y > PLAN, text = one(y) + ' years of work', w = 104 * k, color = over3 ? '#C92A2A' : '#15291f';
-    marks.push(el('g', {}, el('rect', { x: b.x, y: b.y, width: b.width, height: b.height, rx: 5 * k, fill: 'none', stroke: color, 'stroke-width': 3 * k }),
-      el('rect', { x: b.x + b.width - w + 6 * k, y: b.y - 17 * k, width: w, height: 21 * k, rx: 10.5 * k, fill: color }),
-      el('text', { x: b.x + b.width - w / 2 + 6 * k, y: b.y - 2 * k, 'text-anchor': 'middle', 'font-size': 13.5 * k, 'font-weight': 700, 'font-family': 'Barlow Semi Condensed', fill: '#fff' }, text)));
-  }
-  over.replaceChildren(...marks);
-  const title = map.scene.places.get('kyc').width / $('#map [data-cap="kyc"] [data-mark]').getBBox().width; // the scale of the plan
-  css.push(`.map .cv-stage [data-group] text{font-size:${Math.max(13, 11.5 * k / title).toFixed(2)}px}`);
-  lift.textContent = css.join('');
-  threads();
+const HEAD = '"Barlow Semi Condensed", "Arial Narrow", sans-serif';
+const wide = (t, size, weight = 700) => { pen.font = `${weight} ${size}px ${HEAD}`; return pen.measureText(t).width; };
+const wrap = (text, size, room, weight) => text.split(/\s+/).reduce((l, x) => { const t = l.length ? l.at(-1) + ' ' + x : x; if (l.length && wide(t, size, weight) <= room) l[l.length - 1] = t; else l.push(x); return l; }, []);
+const cut = (t, size, room, weight) => { if (wide(t, size, weight) <= room) return t; let s = t; while (s.length > 1 && wide(s + '…', size, weight) > room) s = s.slice(0, -1); return s.trimEnd() + '…'; };
+const NS = 'http://www.w3.org/2000/svg';
+const svg = (tag, attrs = {}, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.append(...kids); return e; };
+function face(card) {
+  const look = looks.get(card), room = 108;
+  const size = [17, 16, 15, 14, 13, 12].find((s) => { const l = wrap(card.name, s, room); return l.length <= 3 && l.every((t) => wide(t, s) <= room); }) ?? 12;
+  const lines = wrap(card.name, size, room), shown = lines.slice(0, 3).map((t, i) => cut(i === 2 && lines.length > 3 ? t + '…' : t, size, room));
+  const e = svg('svg', { viewBox: '0 0 126 176', 'aria-hidden': true }), text = svg('g', { 'font-family': HEAD, fill: look.ink });
+  e.innerHTML = `<rect width="126" height="176" fill="${look.ground}"/>${ART[look.art][2](look)}`;
+  text.append(svg('text', { x: 10, y: 17, 'font-size': 11, 'font-weight': 600 }, cut(card.lead, 11, room, 600)), ...shown.map((t, i) => svg('text', { x: 9.500, y: 17 + size * (i + 1) * 0.97, 'font-size': size, 'font-weight': 700 }, t)));
+  const levels = R.workOf(w, card, rule.below), badge = svg('g', { class: 'weight', 'font-family': HEAD, 'font-weight': 700, 'text-anchor': 'middle' });
+  // The weight is the work in levels. A card that stops change shows how many capabilities it stops.
+  if (card.stop.length && levels < EPS) badge.append(svg('path', { d: 'M-7-17H7L17-7V7L7 17H-7L-17 7V-7z', fill: '#C92A2A', stroke: '#fff', 'stroke-width': 2.5 }), svg('text', { y: 5.500, 'font-size': 16, fill: '#fff' }, card.stop.length));
+  else badge.append(svg('path', { d: 'M-8-9Q-12-22 0-22T8-9', fill: 'none', stroke: '#fff', 'stroke-width': 9.500 }), svg('circle', { r: 17.500, cy: 3, fill: '#fff' }), svg('path', { d: 'M-8-9Q-12-22 0-22T8-9', fill: 'none', stroke: '#15291f', 'stroke-width': 4.600 }), svg('circle', { r: 15, cy: 3, fill: '#15291f' }), svg('text', { y: 8.500, 'font-size': levels % 1 > EPS && levels >= 10 ? 13 : 16, fill: '#fff' }, num(levels)));
+  e.append(text, badge);
+  return e;
 }
 
-let flying = false; // no lines while a card moves
-function threads(only, grow) { // lines from each card to the capabilities on it
-  if (flying) { $('#threads').replaceChildren(); return; }
-  const box = $('#play').getBoundingClientRect(), flat = innerWidth <= 760, paths = [];
-  for (const id of played) {
-    const c = buttons[id].getBoundingClientRect();
-    const x0 = (flat ? c.left + c.width / 2 : c.right - 4) - box.left, y0 = (flat ? c.bottom - 6 : c.top + 40) - box.top;
-    for (const n of card[id].needs) {
-      const t = $(`#map [data-cap="${n}"] [data-mark]`)?.getBoundingClientRect();
-      if (!t) continue;
-      const i = result.named[n]?.indexOf(id) ?? 0, x = t.right - 3 - i * 10 - box.left, y = t.top + 2 - box.top, dx = Math.min(120, (x - x0) * .4), dy = (y - y0) * .5;
-      const p = el('path', { d: flat ? `M${x0} ${y0}C${x0} ${y0 + dy} ${x} ${y - dy} ${x} ${y}` : `M${x0} ${y0}C${x0 + dx} ${y0} ${x - dx} ${y} ${x} ${y}`, fill: 'none', stroke: card[id].dye, 'stroke-width': only === id ? 3 : 1.6, opacity: only ? (only === id ? 1 : .08) : .5 });
-      paths.push(p);
-      if (grow === id && !calm) { const len = 2400; p.setAttribute('stroke-dasharray', len); p.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 1500, easing: 'ease-out' }).onfinish = () => p.removeAttribute('stroke-dasharray'); }
-    }
-  }
-  $('#threads').replaceChildren(...paths);
+// ---- Words ----
+const word = (n) => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] ?? String(n);
+const big = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const num = (v) => String(+v.toFixed(1));
+const q = (card) => `‘${card.name}’`;
+/** What the card asks, without the name: 'Close the gap in' becomes 'Close the gap'. */
+const lead = (card) => card.lead.replace(/ in$/, '');
+const names = (cards) => kit.list(cards.map(q));
+const either = (a) => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} or ${a.at(-1)}`;
+const caps = (n) => count(n, 'capability', 'capabilities');
+const cap = (c) => w.caps[c].short;
+const capList = (cs, most = 4) => cs.length > most + 1 ? `${cs.slice(0, most).map(cap).join(', ')} and ${cs.length - most} more` : kit.list(cs.map(cap));
+const level = (v) => R.plainScale(w) ? `level ${R.show(w, v)}` : R.show(w, v);
+const oneLevel = () => R.plainScale(w) ? 'one step of maturity, for example from 2 to 3' : `a quarter of the scale of this model, from ${R.show(w, 1)} to ${R.show(w, 5)}`;
+const span = (m) => { const x = Math.round(m * 10) / 10; return x >= 12 && x % (x >= 24 ? 6 : 12) === 0 ? count(x / 12, 'year') : count(x, 'month'); };
+const years = () => rule.years === 1 ? 'one year' : `${rule.years % 1 ? num(rule.years) : word(rule.years)} years`;
+const crew = () => R.crewOf(w, rule);
+const place = () => game.place;
+const groupWord = () => w.groups.every((g) => g.implicit) ? 'domain' : 'group';
+/** 'The group Payments'. A name that has the word already stays as it is: 'Domain 3'. */
+const theGroup = (g, short) => { const n = short ? g.short : g.name; return n.toLowerCase().includes(groupWord()) ? n : `The ${groupWord()} ${n}`; };
+const MONTHS = 'January February March April May June July August September October November December'.split(' ');
+const monthOf = (i, long = true) => `${long ? MONTHS[i % 12] : MONTHS[i % 12].slice(0, 3)} ${Math.floor(i / 12)}`;
+/** The month in which something is ready, after this many levels of time. */
+const readyAt = (levels, long) => monthOf(rule.start + Math.max(1, Math.ceil(levels * rule.months - EPS)) - 1, long);
+const startAt = (levels, long) => monthOf(rule.start + Math.floor(levels * rule.months + EPS), long);
+const planEnd = (long) => monthOf(rule.start + Math.round(rule.years * 12) - 1, long);
+const capacity = () => crew() * rule.years * 12 / rule.months;
+const nextQuarter = () => { const d = new Date(), m = d.getFullYear() * 12 + d.getMonth(); return m - m % 3 + 3; };
+
+// ---- The game ----
+let game, w, deck, rule, own = [], hand = [], played = [], result, found = 0, sizes = null, asked = null;
+const fits = (atlas) => R.missing(atlas);
+const memory = () => `capviz-strategy ${game.name} ${w.caps.length}`;
+function saveOwn() {
+  try { sessionStorage.setItem(memory(), JSON.stringify(own.map(({ name, lead, needs, stop }) => ({ name, lead, needs: needs.map(([c, l]) => [w.caps[c].id, l]), stop: stop.map((c) => w.caps[c].id) })))); } catch { /* Without storage, the own cards stay until the page closes. */ }
+}
+function loadOwn() {
+  own = [];
+  try {
+    const at = new Map(w.caps.map((c, i) => [c.id, i]));
+    own = (JSON.parse(sessionStorage.getItem(memory())) ?? []).map((c, i) => ({ id: `own:${i}`, kind: 'own', name: String(c.name), lead: String(c.lead), needs: c.needs.map(([x, l]) => [at.get(x), +l]).filter(([x, l]) => x !== undefined && l >= 1 && l <= 5), stop: c.stop.map((x) => at.get(x)).filter((x) => x !== undefined) }));
+  } catch { own = []; }
+}
+function begin(next) {
+  game = next; w = R.createWorld(game.atlas); deck = R.createDeck(w); rule = { ...R.NORMAL, start: nextQuarter() };
+  looks.clear(); loadOwn(); found = 0; asked = null;
+  $('h1').textContent = `Can this ${place()} carry the strategy?`;
+  hand = [...R.deal(w, deck, rule), ...own].slice(-HAND); dress(hand);
+  leaveVerdict();
+  put(firstCards(), true, true); recount(); fine();
+}
+/** Two cards at the start. When a card saves money, the other one is the card that it stops most. */
+function firstCards() {
+  const cost = hand.find((c) => c.kind === 'cost'), others = hand.filter((c) => c !== cost);
+  if (!cost) return others.slice(0, 2);
+  const hurt = others.map((c) => [c, R.test(w, [c, cost], rule).fights.length + (R.test(w, [c], rule).state === 'yes' ? 100 : 0)]).sort((a, b) => b[1] - a[1])[0];
+  return hurt ? [hurt[0], cost] : [cost];
+}
+/** Count in the background which sets of the hand can be carried. */
+let counting = 0;
+async function recount() {
+  const mine = ++counting; sizes = null; goal();
+  const s = await R.countSets(w, hand, rule, MOST);
+  if (mine !== counting) return;
+  sizes = s; goal();
+  if (!$('#verdict').hidden && asked) tips(asked);
+}
+const largest = () => sizes ? sizes.reduce((m, s) => s.yes ? s.size : m, 0) : 0;
+function goal() {
+  const top = largest(), done = found && sizes && found >= top;
+  $('#goal').textContent = !found ? 'Each card is a promise. How many can it carry?' : done ? `Your best: ${count(found, 'card')}. ${top === Math.min(MOST, hand.length) ? 'The table holds no more.' : `The page found no larger strategy in this hand.`}` : `Your best: ${count(found, 'card')}. ${sizes ? 'A larger strategy is possible.' : ''}`;
 }
 
-function speak(note) { // the answer in two sentences
-  const r = result, say = $('#say'), b = document.createElement('b'), hidden = r.first.concat(r.all).filter((c) => r.gap[c] && !r.named[c]);
-  const strong = r.all.filter((c) => !r.gap[c]).length;
-  let next;
+// ---- The states of the map ----
+const KEY = [['holds', '#86CFA6', 'Strong enough'], ['grows', '#F7C84B', 'Must grow'], ['first', '#8DC3F0', 'Must grow, but on no card'], ['stopped', '#AEBDB4', 'A card stops change'], ['fight', '#C92A2A', 'Two cards fight']];
+const namedBy = (r, c) => r.cards.filter((card) => card.needs.some((n) => n[0] === c));
+function stateOf(r, c) {
+  if (r.fights.some((f) => f.cap === c)) return 'fight';
+  if (r.growthOf.has(c)) return namedBy(r, c).length ? 'grows' : 'first';
+  return r.need.has(c) ? 'holds' : r.stops.has(c) ? 'stopped' : 'rest';
+}
+function key() {
+  const on = new Set(w.caps.map((_, c) => stateOf(result, c)));
+  $('#key').replaceChildren(...KEY.filter(([s]) => on.has(s)).map(([, color, label]) => { const i = el('i'); i.style.background = color; return el('li', {}, i, label); }));
+}
+
+// ---- The board: domains, groups and one tile for each capability ----
+let tiles = new Map(), rings = [], shownGroups = [];
+/** The groups that the map draws. A large model shows only the groups that the cards touch. */
+function layoutBoard(list, W, H) {
+  const doms = [];
+  for (const g of list) { if (doms.at(-1)?.node !== g.node.domain) doms.push({ node: g.node.domain, groups: [] }); doms.at(-1).groups.push(g); }
+  const gG = 9, gD = 10, headD = 19, plainOnly = list.every((g) => g.node.implicit), headG = plainOnly ? 5 : 25;
+  let best = null;
+  for (let rows = 1; rows <= Math.min(6, doms.length); rows++)
+    for (let stack = 1; stack <= 6; stack++) {
+      const cols = (g) => Math.ceil(g.caps.length / stack), size = doms.map((d) => d.groups.reduce((s, g) => s + cols(g) + 0.13, 0.2));
+      const parts = split(size, rows).map((p) => p.map((i) => doms[i]));
+      const gaps = (p) => p.reduce((s, d) => s + (d.groups.length - 1) * gG + 10, 0) + (p.length - 1) * gD, sum = (p) => p.reduce((s, d) => s + d.groups.reduce((t, g) => t + cols(g), 0), 0);
+      const high = (p) => Math.max(...p.flatMap((d) => d.groups.map((g) => Math.min(stack, g.caps.length))));
+      const tw = Math.min(...parts.map((p) => (W - gaps(p)) / sum(p))), th = (H - parts.length * (headD + headG + 5) - (parts.length - 1) * 10) / parts.reduce((s, p) => s + high(p), 0);
+      const score = Math.min(1, tw / 68) * Math.min(1, th / 35) + 0.15 * Math.min(tw / 80, th / 40);
+      if (tw > 8 && th > 6 && (!best || score > best.score)) best = { score, parts, stack, cols, gaps, sum, high, tw, th };
+    }
+  if (!best) return null;
+  const tallest = Math.min(list.length < 8 ? 104 : 74, best.th), out = { doms: [], groups: [], tiles: [], tw: best.tw, th: tallest, height: H }, tall = best.parts.reduce((s, p) => s + best.high(p) * tallest + headD + headG + 5, 0) + (best.parts.length - 1) * 10;
+  let y = Math.max(0, (H - tall) / 2);
+  for (const p of best.parts) {
+    const tw = Math.min(list.length < 8 ? 270 : 190, (W - best.gaps(p)) / best.sum(p)), used = best.gaps(p) + tw * best.sum(p), h = best.high(p) * tallest + headD + headG + 5;
+    let x = Math.max(0, (W - used) / 2);
+    for (const d of p) {
+      const x0 = x; x += 5;
+      for (const g of d.groups) {
+        const c = best.cols(g), gw = c * tw, th = Math.min(best.high(p) * tallest / Math.max(...d.groups.map((x) => Math.ceil(x.caps.length / best.cols(x)))), tallest * 1.3);
+        out.groups.push({ g, x, y: y + headD, w: gw, h: h - headD - 3 });
+        g.caps.forEach((id, i) => out.tiles.push({ cap: id, x: x + (i % c) * tw + 1.5, y: y + headD + headG + Math.floor(i / c) * th, w: tw - 3, h: th - 6 }));
+        x += gw + gG;
+      }
+      x += 5 - gG; out.doms.push({ node: d.node, x: x0, y, w: x - x0, h }); x += gD;
+    }
+    y += h + 10;
+  }
+  return out;
+}
+/** Divide a row of sizes into parts so that the largest part is as small as possible. */
+function split(size, parts) {
+  const n = size.length, sum = [0]; for (const s of size) sum.push(sum.at(-1) + s);
+  const cost = Array.from({ length: parts + 1 }, () => Array(n + 1).fill(Infinity)), from = cost.map(() => Array(n + 1).fill(0)); cost[0][0] = 0;
+  for (let k = 1; k <= parts; k++) for (let i = k; i <= n; i++) for (let j = k - 1; j < i; j++) { const c = Math.max(cost[k - 1][j], sum[i] - sum[j]); if (c < cost[k][i] - EPS) { cost[k][i] = c; from[k][i] = j; } }
+  const out = []; for (let k = parts, i = n; k > 0; k--) { const j = from[k][i]; out.unshift([...Array(i - j).keys()].map((x) => x + j)); i = j; } return out;
+}
+/** On a phone: two columns of groups, and a touch on a group tells its capabilities. */
+function layoutPhone(list, W) {
+  const out = { doms: [], groups: [], tiles: [], tw: 0, th: 0, phone: true }, cw = (W - 8) / 2; let y = 0, dom = null, col = 0, rowH = 0;
+  const flush = () => { if (dom) { if (col) y += rowH; dom.h = y - dom.y + 4; y += 10; } };
+  for (const g of list) {
+    if (dom?.node !== g.node.domain) { flush(); dom = { node: g.node.domain, x: 0, y, w: W, h: 0 }; out.doms.push(dom); y += 20; col = 0; rowH = 0; }
+    const n = g.caps.length, per = Math.min(6, Math.max(4, n)), tw = (cw - 10) / per, lines = Math.ceil(n / per), h = 17 + lines * 27 + 3;
+    const x = col * (cw + 8) + 5;
+    out.groups.push({ g, x, y: y + 2, w: cw - 10, h: h - 3 });
+    g.caps.forEach((c, i) => out.tiles.push({ cap: c, x: x + (i % per) * tw + 1, y: y + 19 + Math.floor(i / per) * 27, w: tw - 2, h: 20 }));
+    rowH = Math.max(rowH, h); if (++col === 2) { y += rowH; col = 0; rowH = 0; }
+  }
+  flush(); out.height = Math.max(0, y - 10); return out;
+}
+let map = null, active = null;
+/** The name on a tile. It does not say the name of its group again, because that stands above it: 'Card disputes intake' is 'Intake' there. */
+function inGroup(c) {
+  const text = cap(c), node = w.groups[w.group[c]], head = !node.implicit && [node.short, node.name].find((g) => text.toLowerCase().startsWith(g.toLowerCase() + ' '));
+  return head ? big(text.slice(head.length + 1)) : text;
+}
+function build() {
+  const board = $('#board'), phone = innerWidth < 620, all = w.groups.map((node, i) => ({ node, i, caps: w.caps.map((_, c) => c).filter((c) => w.group[c] === i) }));
+  const touched = (cards) => { const on = new Set(cards.flatMap((c) => [...R.reachOf(w, c, rule.below).keys(), ...c.stop]).map((c) => w.group[c])); return all.filter((g) => on.has(g.i)); };
+  board.style.height = '';
+  const W = board.clientWidth - 20; let H = board.clientHeight - 18;
+  // On a tablet the page scrolls, so the map takes the height that its names need.
+  if (!phone && narrow()) { H = 300; while (H < 1000 && (layoutBoard(all, W, H)?.th ?? 0) < 38) H += 20; board.style.height = H + 18 + 'px'; }
+  let list = all;
+  if (phone) { list = touched(played); map = layoutPhone(list, board.clientWidth - 14); board.style.height = map.height + 16 + (list.length < all.length ? 36 : 0) + 'px'; }
+  else {
+    map = layoutBoard(all, W, H);
+    const clear = (m) => m && m.tw >= 54 && m.th >= 33;
+    for (const cards of [hand, played]) if (!clear(map) && touched(cards).length) { const l = touched(cards), m = l.length < list.length && layoutBoard(l, W, H - 18); if (m) { list = l; map = m; } }
+  }
+  shownGroups = list; tiles = new Map(); rings = [];
+  board.classList.toggle('far', !!phone || !map || map.tw < 46 || map.th < 19); board.classList.toggle('flat', !!map && map.th < 33);
+  const off = phone ? 7 : 10, at = (e, b) => { e.style.cssText += `left:${b.x + off}px;top:${b.y + (phone ? 8 : 9)}px;width:${b.w}px;height:${b.h}px`; return e; };
+  const kids = [];
+  for (const d of map?.doms ?? []) kids.push(at(el('div', { className: 'dom' }, el('b', { textContent: d.node.short })), d));
+  for (const g of map?.groups ?? []) {
+    const e = at(el(phone ? 'button' : 'div', { className: 'grp', textContent: g.g.node.implicit && !phone ? '' : g.g.node.short }), g);
+    if (!phone) { const t = g.g.node.short, small = wide(t, 13, 500) > g.w - 2; e.replaceChildren(el('span', { className: small && wrap(t, 11, g.w - 2, 500).length > 1 ? 'two' : small ? 'low' : '', textContent: g.g.node.implicit ? '' : t })); }
+    if (phone) { e.style.paddingBottom = g.h - 15 + 'px'; e.onclick = () => showFacts(e, groupFacts(g.g)); e.onblur = () => hideFacts(); }
+    kids.push(e); rings.push([g.g.i, g]);
+  }
+  for (const t of map?.tiles ?? []) {
+    const b = at(el(phone ? 'div' : 'button', { className: 'cap', tabIndex: -1 }), t);
+    b.dataset.cap = t.cap; b.ariaLabel = cap(t.cap);
+    if (!phone) {
+      const text = inGroup(t.cap), room = t.w - 6, one = map.th < 33, size = one ? [14, 13, 12.5, 12, 11.5, 11].find((s) => s * 1.1 < t.h - 1 && wide(text, s, 600) <= room) ?? 11 : [t.w > 150 && t.h > 60 ? 18 : 15, 14, 13, 12.5, 12, 11.5, 11].find((s) => { const l = wrap(text, s, room, 600); return l.length * s * 1.02 <= t.h - 9.5 && l.every((x) => wide(x, s, 600) <= room); }) ?? 11;
+      b.style.fontSize = size + 'px';
+      if (!board.classList.contains('far')) { const name = el('span', { textContent: text }), long = one ? wide(text, size, 600) : Math.max(...text.split(/\s+/).map((x) => wide(x, size, 600))); if (one || long > room + 2) name.style.transform = `${one ? 'translate(-50%, -52%) ' : ''}scaleX(${Math.min(1, Math.max(one ? 0.6 : 0.72, (room + 2) / long))})`; b.append(name); }
+      b.onpointerenter = (e) => e.pointerType === 'mouse' && (showFacts(b, capFacts(t.cap)), focusOn(null, t.cap)); b.onpointerleave = () => { hideFacts(); focusOn(null); };
+      b.onfocus = () => { setActive(t.cap); if (b.matches(':focus-visible')) showFacts(b, capFacts(t.cap)); }; b.onblur = hideFacts; b.onclick = () => showFacts(b, capFacts(t.cap));
+    }
+    tiles.set(t.cap, b); kids.push(b);
+  }
+  const hiddenGroups = all.length - list.length;
+  kids.push(el('p', { id: 'rest', hidden: !hiddenGroups, textContent: `The map shows the ${count(list.length, groupWord())} that ${phone || list.length === touched(played).length ? 'the cards on the table' : 'your cards'} touch. ${hiddenGroups === 1 ? 'One other is' : `${hiddenGroups} others are`} not on it.` }));
+  if (!map?.tiles.length) kids.push(el('p', { style: 'padding:22px;font-size:16px', textContent: 'Put a card on the table. The map then shows what the card needs.' }));
+  board.replaceChildren(...kids);
+  if (!tiles.has(active)) active = map?.tiles[0]?.cap ?? null;
+  setActive(active); paint();
+}
+function setActive(c) { tiles.get(active)?.setAttribute('tabindex', -1); active = c; if (innerWidth >= 620) tiles.get(c)?.setAttribute('tabindex', 0); }
+$('#board').addEventListener('keydown', (e) => {
+  const way = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
+  if (!way || active === null || !map) return;
+  e.preventDefault();
+  const a = map.tiles.find((t) => t.cap === active), mid = (t) => [t.x + t.w / 2, t.y + t.h / 2], [ax, ay] = mid(a); let best = null;
+  for (const t of map.tiles) { const [x, y] = mid(t), along = (x - ax) * way[0] + (y - ay) * way[1], side = Math.abs((x - ax) * way[1]) + Math.abs((y - ay) * way[0]); if (along > 2) { const far = along + side * 2.5; if (!best || far < best.far) best = { far, t }; } }
+  if (best) tiles.get(best.t.cap).focus();
+});
+/** Colours, lifts, bars and dots for the cards on the table. */
+function paint() {
+  const r = result;
+  for (const [c, b] of tiles) {
+    const s = stateOf(r, c), by = namedBy(r, c);
+    b.className = `cap ${s}`; b.querySelectorAll('u, em').forEach((x) => x.remove());
+    if (s === 'holds' || s === 'grows' || s === 'first' || s === 'fight') {
+      const u = el('u'); u.style.cssText = `--now:${(w.now[c] / 5) * 100}%;--need:${(r.need.get(c) / 5) * 100}%`; b.append(u);
+      if (innerWidth >= 620) by.forEach((card, i) => { const d = el('em'); d.style.cssText = `--i:${i};--dye:${looks.get(card).dye}`; b.append(d); });
+    }
+    if (innerWidth >= 620) b.setAttribute('aria-label', capFacts(c).join(' '));
+  }
+  $('#board').querySelectorAll('.ring').forEach((e) => e.remove());
+  for (const [i, g] of rings) {
+    const f = r.floors.get(i); if (!f || f.span <= r.limit + EPS) continue;
+    const e = el('div', { className: 'ring' }, el('span', { textContent: `${span(Math.floor(f.span * rule.months + EPS))} of work` }));
+    e.style.cssText = `left:${g.x + 6}px;top:${g.y + 8}px;width:${g.w + 8}px;height:${g.h + 6}px`; $('#board').append(e);
+  }
+}
+function capFacts(c) {
+  const r = result, out = [w.caps[c].name], s = stateOf(r, c), now = w.now[c];
+  out.push(now === undefined ? 'The model gives no level.' : `${big(level(now))} today${w.targets && w.goal[c] !== undefined ? `, target ${R.show(w, w.goal[c])}` : ''}.`);
+  const by = namedBy(r, c).filter((card) => w.now[c] !== undefined);
+  if (s === 'grows' || s === 'fight' || s === 'first') {
+    out.push(`It must reach ${level(r.need.get(c))}${by.length ? ` for ${names(by)}` : ''}.`);
+    if (!by.length) { const d = [...r.need.keys()].find((x) => w.suppliers[x].includes(c) && r.growthOf.has(x) && Math.abs(r.need.get(x) - rule.below - r.need.get(c)) < EPS); if (d !== undefined) out.push(`It supplies ${cap(d)}, which must reach ${level(r.need.get(d))}.`); }
+    if (s === 'fight') out.push(`But ${q(r.cards[r.stops.get(c)])} stops change here.`);
+    const n = R.waiters(r).get(c)?.size; if (n) out.push(n === 1 ? 'One other capability waits for it.' : `${n} other capabilities wait for it.`);
+  } else if (s === 'holds') out.push(`The cards need ${level(r.need.get(c))}. It is strong enough.`);
+  else if (s === 'stopped') out.push(`${q(r.cards[r.stops.get(c)])} stops change here.`);
+  else out.push(played.length ? 'The cards on the table do not need it.' : 'No card is on the table.');
+  return out;
+}
+function groupFacts(g) {
+  const on = g.caps.filter((c) => stateOf(result, c) !== 'rest'), f = result.floors.get(g.i);
+  return [g.node.name, ...on.map((c) => { const s = stateOf(result, c); return s === 'stopped' ? `${cap(c)}: a card stops change.` : s === 'holds' ? `${cap(c)}: strong enough.` : `${cap(c)}: ${R.show(w, w.now[c])} today, needs ${R.show(w, result.need.get(c))}.${s === 'fight' ? ' Two cards fight.' : ''}`; }), ...(f && f.span > result.limit + EPS ? [`This ${groupWord()} needs at least ${span(Math.floor(f.span * rule.months + EPS))}.`] : [])];
+}
+function showFacts(at, lines) {
+  const box = $('#facts'), r = at.getBoundingClientRect();
+  box.replaceChildren(el('b', { textContent: lines[0] }), ...lines.slice(1).map((t) => el('div', { textContent: t }))); box.hidden = false;
+  const b = box.getBoundingClientRect(), x = Math.max(8, Math.min(innerWidth - b.width - 8, r.left + r.width / 2 - b.width / 2)), y = r.top - b.height - 12 > 6 ? r.top - b.height - 12 : r.bottom + 10;
+  box.style.left = x + scrollX + 'px'; box.style.top = y + scrollY + 'px';
+}
+const hideFacts = () => { $('#facts').hidden = true; };
+
+// ---- Threads from the cards on the table to the capabilities that they name ----
+let flying = false, fading = 0;
+function threads(only, grow) {
+  clearTimeout(fading); $('#threads').classList.remove('gone');
+  if (!only && !grow) return $('#threads').replaceChildren();
+  const cards = only ? [only] : grow === true ? played : [grow];
+  const box = $('#play').getBoundingClientRect(), out = [];
+  if (!flying && !narrow()) for (const card of cards) {
+    const b = buttons.get(card).getBoundingClientRect(), look = looks.get(card), k = played.indexOf(card), x0 = b.right - 4 - box.left, y0 = b.top + (k === played.length - 1 ? b.height * 0.45 : 40) - box.top;
+    for (const [c] of card.needs) {
+      const t = tiles.get(c)?.getBoundingClientRect(); if (!t || w.now[c] === undefined) continue;
+      const i = namedBy(result, c).indexOf(card), x = t.right - 3 - i * 9 - box.left, y = t.top + 1 - box.top, dx = Math.min(130, (x - x0) * 0.4);
+      const p = svg('path', { d: `M${x0} ${y0}C${x0 + dx} ${y0} ${x - dx} ${y} ${x} ${y}`, fill: 'none', stroke: look.dye, 'stroke-width': 1.8, opacity: 0.75 });
+      out.push(p);
+      if (!only && !calm) { p.setAttribute('stroke-dasharray', 2600); p.animate([{ strokeDashoffset: 2600 }, { strokeDashoffset: 0 }], { duration: 1300, delay: k * 20, easing: 'ease-out' }).onfinish = () => p.removeAttribute('stroke-dasharray'); }
+    }
+  }
+  $('#threads').replaceChildren(...out);
+  if (!only) fading = setTimeout(() => $('#threads').classList.add('gone'), 2100);
+}
+/** Show only what one card needs, or the suppliers of one capability. */
+function focusOn(card, c) {
+  if (running) return;
+  const near = card ? new Set([...R.reachOf(w, card, rule.below).keys(), ...card.stop]) : c !== undefined && result.need.has(c) && result.growthOf.has(c) ? new Set([c, ...w.suppliers[c].filter((s) => result.need.has(s))]) : null;
+  for (const [x, b] of tiles) b.classList.toggle('dim', !!near && near.size > 1 && !near.has(x));
+  threads(card);
+}
+
+// ---- What the page says under the map ----
+function gauge() {
+  let before = 0; const beam = $('#beam'), all = result.work, most = capacity(), scale = Math.max(all, most * 1.12);
+  const parts = played.map((card, i) => { const now = R.test(w, played.slice(0, i + 1), rule).work, add = Math.max(0, now - before); before = Math.max(before, now); return [card, add]; });
+  beam.replaceChildren(...parts.map(([card, add]) => { const s = el('span'); s.style.cssText = `width:${add / scale * 100}%;background:${looks.get(card).ground}`; return s; }), el('i'));
+  beam.style.setProperty('--at', most / scale * 100 + '%');
+  $('#gauge > span').replaceChildren(el('b', { className: all > most + EPS ? 'over' : '', textContent: num(all) }), narrow() ? ` of ${num(Math.floor(most * 10) / 10)} levels` : ` ${all === 1 ? 'level' : 'levels'} of work. The ${place()} can do ${num(Math.floor(most * 10) / 10)} in ${years()}.`);
+}
+function speak(note) {
+  const r = result, b = el('b'), n = r.need.size, strong = n - r.grow.length; let next = '';
   if (!played.length) { b.textContent = 'The table is empty.'; next = 'Put a card on it.'; }
   else {
-    b.textContent = `${words[played.length]} ${played.length === 1 ? 'strategy needs' : 'strategies need'} ${count(r.all.length, 'capability')}. ${strong ? 'Only ' + strong : 'None'} ${strong > 1 || !strong ? 'are' : 'is'} strong enough today.`;
-    const late = Object.keys(r.years).filter((g) => r.years[g] > PLAN).sort((x, y) => r.years[y] - r.years[x])[0];
-    const f = r.fights.sort((x, y) => r.gap[y] - r.gap[x])[0];
-    if (f) next = `The cards fight over ${count(r.fights.length, 'capability')}. ${nameOf(f)} must grow, but ${card[r.clash[f].stop].short} ${card[r.clash[f].stop].verb} it.`;
-    else if (late) next = `The ${nameOf(late).toLowerCase()} group has work for ${one(r.years[late])} years. The plan has three.`;
-    else if (r.saved >= 1) next = `The cards share work. Together they need ${one(r.levels)} levels, not ${one(r.levels + r.saved)}.`;
-    else next = hidden.length ? `No card names ${and([...new Set(hidden)].slice(0, 2).map(nameOf))}, but ${hidden.length > 1 ? 'they' : 'it'} must grow too.` : 'All that must grow is on the cards.';
+    const only = played.length === 1;
+    b.textContent = !n ? `${only ? 'This card stops' : 'These cards stop'} change, and ${only ? 'needs' : 'need'} no growth.` : `${only ? 'One card needs' : `${big(word(played.length))} cards need`} ${caps(n)}. ${!strong ? (n === 1 ? 'It is not strong enough today.' : 'None is strong enough today.') : strong === n ? (n === 1 ? 'It is strong enough today.' : 'All are strong enough today.') : `Only ${strong} ${strong === 1 ? 'is' : 'are'} strong enough today.`}`;
+    const late = r.slowest && r.slowest.span > r.limit + EPS ? r.slowest : null, extra = r.growth.filter((g) => !namedBy(r, g.cap).length).sort((x, y) => y.to - y.from - (x.to - x.from)), alone = played.reduce((s, c) => s + R.workOf(w, c, rule.below), 0);
+    if (r.fights.length) { const f = r.fights[0], who = r.cards[f.stop]; next = `The cards fight over ${caps(r.fights.length)}. ${cap(f.cap)} must grow, but ${q(who)} stops change there.`; }
+    else if (late) next = `${theGroup(w.groups[late.group], true)} has work for at least ${span(Math.floor(late.span * rule.months + EPS))}. The plan has ${years()}.`;
+    else if (r.work > capacity() + EPS) next = `This is more work than the ${place()} can do in ${years()}.`;
+    else if (alone - r.work >= 1 - EPS) next = `The cards share work. Together they need ${num(r.work)} levels, not ${num(alone)}.`;
+    else if (extra.length) next = extra.length === 1 ? `${cap(extra[0].cap)} is on no card, but must grow too.` : `${extra.length} capabilities are on no card, but must grow too, for example ${cap(extra[0].cap)}.`;
+    else if (played.length < MOST) next = 'Can it carry one more card?';
   }
-  say.replaceChildren(b, note ?? next);
-  $('#ask').disabled = !played.length;
+  $('#say').replaceChildren(b, note ?? next);
+  $('#ask').disabled = !played.length; $('#ask').textContent = 'Show the verdict'; peek('');
+}
+function peek(card) {
+  $('#peek').hidden = !card; $('#say').classList.toggle('unseen', !!card); if (!card) return;
+  const r = R.test(w, [card], rule), stops = card.stop.length, named = card.needs.filter(([c]) => w.now[c] !== undefined).length;
+  const need = !named ? '' : r.grow.length ? `It needs ${caps(named)}${r.need.size > named ? ` and ${count(r.need.size - named, 'supplier')}` : ''}. ${r.grow.length} must grow, by ${count(+num(r.work), 'level')} together.` : `It needs ${caps(named)}, and ${named === 1 ? 'it is' : 'all are'} strong enough.`;
+  const stop = !stops ? '' : card.kind === 'cost' ? (stops === 1 ? `It stops change in the most costly capability, which makes ${share(card)} of all cost.` : `It stops change in the ${stops} most costly capabilities. They make ${share(card)} of all cost.`) : `It stops change in ${caps(stops)}.`;
+  $('#peek').replaceChildren(el('b', { textContent: `${lead(card)}: ${card.name}` }), [need, stop].filter(Boolean).join(' '));
+}
+const share = (card) => { const all = w.cost.reduce((s, v) => s + (v > 0 ? v : 0), 0), some = card.stop.reduce((s, c) => s + (w.cost[c] ?? 0), 0); return `${Math.round(some / all * 100)}%`; };
+function fine() {
+  const busy = rule.busy && w.load.some((l) => l > rule.busy);
+  $('#fine').textContent = `Rules: ${span(rule.months)} for one level. One ${groupWord()} grows ${caps(rule.together)} ${rule.together > 1 ? 'together' : 'at a time'}${busy && rule.together > 1 ? ` (a busy one: 1)` : ''}, the whole ${place()} ${crew()}. ${w.links && rule.below ? `A supplier can be ${rule.below === 1 ? 'one level' : `${rule.below} levels`} lower. ` : ''}${game.note}`;
 }
 
-// ---- Moves ---------------------------------------------------------------------------------------
-const buttons = {};
-for (const c of cards) {
-  const b = buttons[c.id] = document.createElement('button');
-  b.className = 'card';
-  b.innerHTML = face(c);
-  b.addEventListener('click', () => { if (!b.moved) toggle(c.id, true); b.moved = false; });
-  for (const [on, off] of [['pointerenter', 'pointerleave'], ['focus', 'blur']]) { b.addEventListener(on, () => played.includes(c.id) && threads(c.id)); b.addEventListener(off, () => played.includes(c.id) && threads()); }
-  drag(b, c.id);
+// ---- Moves ----
+const buttons = new Map();
+function cardButton(card) {
+  if (buttons.has(card)) return buttons.get(card);
+  const b = el('button', { className: 'card' });
+  b.onclick = () => { if (!b.moved) toggle(card, true); b.moved = false; };
+  b.onpointerenter = (e) => { if (e.pointerType !== 'mouse') return; if (played.includes(card)) focusOn(card); else peek(card); };
+  b.onpointerleave = () => { focusOn(null); peek(''); };
+  b.onfocus = () => { if (!b.matches(':focus-visible')) return; if (played.includes(card)) focusOn(card); else peek(card); };
+  b.onblur = () => { focusOn(null); peek(''); };
+  drag(b, card); buttons.set(card, b); return b;
 }
-
-function toggle(id, focus) {
-  if (played.includes(id)) set(played.filter((x) => x !== id));
-  else if (played.length === 3) { speak('Three cards are on the table. Click one of them to take it back.'); return; }
-  else set([...played, id], id);
-  if (focus) (played.includes(id) ? $('#hand .card:last-child') && buttons[id] : buttons[id]).focus({ preventScroll: true });
+function toggle(card, focus) {
+  stopRun();
+  if (played.includes(card)) put(played.filter((c) => c !== card));
+  else if (played.length === MOST) return speak(`The table holds ${word(MOST)} cards. Take one back first.`);
+  else put([...played, card], card);
+  if (focus) { buttons.get(card).focus({ preventScroll: true }); peek(''); }
 }
-
-function set(next, fresh) {
-  const before = Object.fromEntries(cards.map((c) => [c.id, buttons[c.id].isConnected && buttons[c.id].getBoundingClientRect()]));
-  played = next;
-  result = test(played);
-  const hand = cards.filter((c) => !played.includes(c.id)), mid = (hand.length - 1) / 2;
-  $('#hand').replaceChildren(...hand.map((c, i) => { const b = buttons[c.id]; b.style.cssText = `--turn:${((i - mid) * 1.1).toFixed(2)}deg;--drop:${(Math.abs(i - mid) ** 1.7 * 1.3).toFixed(1)}px`; return b; }));
-  document.querySelectorAll('.slot').forEach((s, i) => {
-    const b = buttons[played[i]];
-    if (b) { b.style.cssText = `--turn:${[-1.6, 1.2, -.8][i]}deg`; s.replaceChildren(b); } else s.textContent = 'Click a card, or drag it here';
-  });
-  for (const c of cards) {
-    const b = buttons[c.id], a = before[c.id], z = b.getBoundingClientRect();
-    b.setAttribute('aria-label', `${c.lines.join(' ')}. ${one(test([c.id]).levels)} levels of work. ${played.includes(c.id) ? 'On the table. Take it back.' : 'In your hand. Put it on the table.'}`);
-    if (a && !calm && Math.hypot(a.x - z.x, a.y - z.y) > 3) b.animate([{ transform: `translate(${a.x - z.x}px,${a.y - z.y}px) scale(${a.width / z.width})`, transformOrigin: '0 0', zIndex: 20 }, { zIndex: 20, transformOrigin: '0 0' }], { duration: 480, easing: 'cubic-bezier(.2,.9,.3,1)' });
+function put(next, fresh = null, quick = false) {
+  const before = new Map(hand.map((c) => [c, buttons.get(c)?.isConnected && buttons.get(c).getBoundingClientRect()]));
+  played = next.filter((c) => hand.includes(c)); result = R.test(w, played, rule);
+  const rest = hand.filter((c) => !played.includes(c)), mid = (rest.length - 1) / 2, tray = $('#hand'), slots = $('#slots');
+  for (const c of hand) { const b = cardButton(c); b.querySelector('svg:not(.stamp svg)')?.remove(); b.prepend(face(c)); b.querySelector('.stamp')?.remove(); const work = R.workOf(w, c, rule.below); b.setAttribute('aria-label', [`${lead(c)}: ${c.name}.`, c.stop.length && `It stops change in ${caps(c.stop.length)}.`, (work > EPS || !c.stop.length) && `${count(+num(work), 'level')} of work.`, played.includes(c) ? 'On the table. Take it back.' : 'In your hand. Put it on the table.'].filter(Boolean).join(' ')); }
+  tray.replaceChildren(...rest.map((c, i) => { const b = buttons.get(c); b.style.cssText = narrow() ? '' : `--turn:${((i - mid) * 0.9).toFixed(2)}deg;--drop:${(Math.abs(i - mid) ** 1.7 * 1.1).toFixed(1)}px`; return b; }));
+  const free = played.length < MOST && el('div', { className: 'free', textContent: narrow() ? 'Touch a card' : 'Click a card, or pull it here' });
+  slots.replaceChildren(...played.map((c, i) => { const b = buttons.get(c); b.style.cssText = `--turn:${[-1.4, 1.1, -0.8, 1.2, -1][i]}deg;z-index:${i + 1}`; return b; }), ...(free ? [free] : []));
+  flying = !calm && !quick; key(); speak(); gauge(); place2(); build();
+  if (!calm && !quick) for (const c of hand) { const b = buttons.get(c), a = before.get(c), z = b.getBoundingClientRect(); if (a && Math.hypot(a.x - z.x, a.y - z.y) > 3) b.animate([{ transform: `translate(${a.x - z.x}px,${a.y - z.y}px) scale(${a.width / z.width})`, transformOrigin: '0 0' }, { transformOrigin: '0 0' }], { duration: 460, easing: 'cubic-bezier(.2,.9,.3,1)' }); }
+  setTimeout(() => { flying = false; if (!running && fresh && !calm) threads(null, fresh); }, calm || quick ? 0 : 470);
+}
+/** Lay the cards so that all of them fit: they cover each other when there is no room. */
+function place2() {
+  const tray = $('#hand'), n = tray.children.length, slots = $('#slots'), kids = [...slots.children];
+  if (narrow()) {
+    const k = kids.length, W = slots.clientWidth; slots.style.setProperty('--lap', Math.min(8, (W - 92 * k) / Math.max(1, k - 1)) + 'px'); tray.style.removeProperty('--lap');
+  } else {
+    const W = tray.clientWidth, cw = tray.firstElementChild?.offsetWidth ?? 140; tray.style.setProperty('--lap', Math.min(12, n > 1 ? (W - 20 - cw * n) / (n - 1) : 0) + 'px');
+    const H = slots.clientHeight, h = (kids[0]?.offsetWidth ?? 158) * 176 / 126, step = Math.min(h + 12, (H - h) / Math.max(1, kids.length - 1)); kids.forEach((e, i) => { e.style.top = i * step + 'px'; });
   }
-  flying = !calm;
-  map.update({ model: withStates(result) });
-  overlay();
-  setTimeout(() => { flying = false; threads(null, fresh); }, calm ? 0 : 490);
-  speak();
 }
-
-function drag(b, id) { // pull a card to the table, or back to the hand
+function drag(b, card) {
   let start = null;
   b.addEventListener('pointerdown', (e) => { if (e.button) return; start = { x: e.clientX, y: e.clientY }; b.moved = false; });
   b.addEventListener('pointermove', (e) => {
     if (!start) return;
     const dx = e.clientX - start.x, dy = e.clientY - start.y;
     if (!b.moved && Math.hypot(dx, dy) < 9) return;
-    if (!b.moved) { b.moved = true; b.setPointerCapture(e.pointerId); b.classList.add('held'); }
+    if (!b.moved) { b.moved = true; try { b.setPointerCapture(e.pointerId); } catch { /* The pointer has gone. */ } b.classList.add('held'); }
     b.style.transform = `translate(${dx}px,${dy}px) rotate(${Math.max(-7, Math.min(7, dx / 30))}deg) scale(1.05)`;
   });
   const end = (e) => {
     if (start && b.moved) {
-      b.classList.remove('held');
-      const low = e.clientY > $('#answer').getBoundingClientRect().top, onTable = played.includes(id);
-      if (e.type === 'pointerup' && (onTable ? low : !low)) toggle(id);
-      b.style.transform = '';
-      if (e.type !== 'pointerup') b.moved = false;
-      else setTimeout(() => { b.moved = false; });
+      b.classList.remove('held'); b.style.transform = '';
+      const low = e.clientY > $('#answer').getBoundingClientRect().top, on = played.includes(card);
+      if (e.type === 'pointerup' && (on ? low : !low)) toggle(card);
+      if (e.type === 'pointerup') setTimeout(() => { b.moved = false; }); else b.moved = false;
     }
     start = null;
   };
-  b.addEventListener('pointerup', end);
-  b.addEventListener('pointercancel', end);
+  b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
 }
 
-// ---- The verdict ---------------------------------------------------------------------------------
-let sentence = '', keep = [];
-function verdict() {
-  const r = result, titles = r.ids.map((id) => card[id].lines.join(' ')), low = titles.map((t) => t[0].toLowerCase() + t.slice(1));
-  const slow = Object.entries(r.years).sort((a, b) => b[1] - a[1])[0], team = bank.find(slow[0]).name, three = and(r.first.map(nameOf));
-  let head, why;
-  if (r.fights.length) {
-    const f = r.clash[r.first[0]], single = r.fights.length === 1;
-    head = 'No.\nThe cards fight.';
-    why = `${count(r.fights.length, 'capability')} must grow for ${card[f.grow].short}, but ${card[f.stop].short} ${f.stop === 'cost' ? `takes ${single ? 'its' : 'their'} money` : `freezes ${single ? 'it' : 'them'}`}.`;
-    if (new Set(r.fights.map((c) => r.clash[c].grow + r.clash[c].stop)).size > 1) why = `${count(r.fights.length, 'capability')} must grow for one card, but another card holds them back.`;
-  } else if (!r.ok) { head = 'Not in three years.'; why = `${team} needs ${one(r.time)} years for this work. The plan has three.`; }
-  else if (r.time >= FULL) { head = 'Yes, but only just.'; why = `${team} needs ${one(r.time)} of the three years. One more level breaks the plan.`; }
-  else { head = 'Yes, if three things grow first.'; why = `The slowest group is ${team}. It needs ${one(r.time)} of the three years.`; }
-  sentence = `Our bank wants to ${and(low)}. Can it carry this? ${head.replace('\n', ' ')} ${why} Three capabilities decide it: ${three}.`;
-  $('#head').textContent = head;
-  $('#why').textContent = `This bank wants to ${and(low)}. ${why}`;
-
-  // The best rest: the largest part of the hand that the bank can carry.
-  const parts = [];
-  for (let m = 1; m < 2 ** r.ids.length - 1; m++) parts.push(test(r.ids.filter((_, i) => m >> i & 1)));
-  const best = parts.filter((p) => p.ok).sort((a, b) => b.ids.length - a.ids.length || b.levels - a.levels)[0];
-  const out = r.ids.filter((id) => !best?.ids.includes(id)), names = (ids) => and(ids.map((id) => card[id].short));
-  keep = r.ok ? r.ids : best?.ids ?? [];
-  if (r.ok) $('#tip').textContent = r.ids.length === 3 ? `There are ${sets.length} sets of three cards. This bank can carry ${carried}. You found one.` : `Now try three cards. This bank can carry ${carried} of the ${sets.length} sets.`;
-  else $('#tip').textContent = best ? `Without ${names(out)}, the bank can carry the rest in ${one(best.time)} years.` : `The bank cannot carry ${r.ids.length === 1 ? 'this card, even alone' : 'any of these cards, even alone'}.`;
-  $('#fix').textContent = r.ok ? (r.ids.length === 3 ? 'Back to the table' : 'Add a card') : best ? `Take back ${names(out)}` : 'Take back all cards';
-  $('#copy').textContent = 'Copy the verdict';
-
-  drawScene(r);
-  $('#table').hidden = true;
-  $('#verdict').hidden = false;
-  scrollTo(0, 0);
-  layFloor();
-  $('#head').focus({ preventScroll: true });
+// ---- The plan runs on the map, month by month ----
+let running = null;
+function run() {
+  const r = result;
+  if (calm || r.fights.length || r.span < EPS) return verdict(r);
+  const end = r.state === 'yes' ? r.span : r.limit, long = Math.min(5600, 1200 + 1500 * end * rule.months / 12); running = { r, t0: performance.now() };
+  $('#table').classList.add('running'); $('#threads').replaceChildren(); hideFacts(); $('#ask').textContent = 'Skip';
+  $('#say').replaceChildren(el('b', { textContent: 'The plan runs.' }), 'A box is green when it has its level.');
+  $('#beam').replaceChildren(el('span')); const bar = $('#beam span'), text = $('#gauge > span'); bar.style.cssText = 'transition:none;background:#f4f7ef';
+  const mine = running, step = (now) => {
+    if (running !== mine) return;
+    const part = Math.min(1, (now - mine.t0) / long), t = part * end;
+    bar.style.width = t / r.limit * 100 + '%'; text.replaceChildren(el('b', { textContent: monthOf(rule.start + Math.min(Math.floor(t * rule.months), Math.round(rule.years * 12) - 1)) }));
+    for (const g of r.growth) { const b = tiles.get(g.cap); if (!b) continue; const done = g.parts.reduce((s, p) => s + Math.max(0, Math.min(1, (t - p.start) / (p.end - p.start))) / g.parts.length, 0); b.style.setProperty('--done', done * 100 + '%'); if (t >= g.end - EPS) b.classList.add('ready'); }
+    r.cards.forEach((card, k) => { if (t >= r.ready[k] - EPS) stamp(card, `Ready ${r.ready[k] < EPS ? 'today' : readyAt(r.ready[k], false)}`); });
+    if (part < 1) return requestAnimationFrame(step);
+    if (r.state !== 'yes') { for (const g of r.growth) if (g.end > end + EPS) tiles.get(g.cap)?.classList.add('late'); r.cards.forEach((card, k) => { if (r.ready[k] > end + EPS) stamp(card, 'Not ready', true); }); }
+    setTimeout(() => { if (running === mine) verdict(r); }, r.state === 'yes' ? 800 : 1300);
+  };
+  requestAnimationFrame(step);
 }
-const layFloor = () => $('#verdict').style.setProperty('--floor', $('#scene').getBoundingClientRect().bottom - $('#verdict').getBoundingClientRect().top - 2 + 'px');
+function stamp(card, text, late) {
+  const b = buttons.get(card); if (b.querySelector('.stamp')) return;
+  const s = el('span', { className: late ? 'stamp late' : 'stamp', textContent: text }); b.append(s);
+  if (!calm) s.animate([{ transform: 'rotate(-4deg) scale(2.2)', opacity: 0 }, { transform: 'rotate(-4deg)', opacity: 1 }], { duration: 260, easing: 'ease-in' });
+}
+function stopRun() {
+  if (!running) return;
+  running = null; $('#table').classList.remove('running'); document.querySelectorAll('.stamp').forEach((e) => e.remove());
+  for (const b of tiles.values()) b.style.removeProperty('--done');
+}
 
-function drawScene(r) { // the cards stand on a bench, and the bench stands on the three capabilities
-  const H = 214, floor = 496, top = floor - H, scene = $('#scene'), part = (c) => now(c) / r.need[c];
-  const legs = [...r.first].sort((a, b) => part(b) - part(a)), X = [143, 430, 717], W = 96;
-  scene.replaceChildren();
-  legs.forEach((c, i) => {
-    const h = H * part(c), x = X[i] - W / 2, unit = H / r.need[c], g = el('g');
-    g.append(el('rect', { x, y: top, width: W, height: H, fill: 'none', stroke: '#5E7A6C', 'stroke-width': 2, 'stroke-dasharray': '5 6' }));
-    for (let l = 0; l * unit < h - 1; l++) { const t = Math.min(unit, h - l * unit); g.append(el('rect', { x, y: floor - l * unit - t, width: W, height: t - 3, rx: 4, fill: r.clash[c] ? '#C92A2A' : '#2F7F5B' })); }
-    if (r.clash[c]) g.append(el('path', { d: `M${x - 6} ${floor - h * .62}l26 15 16-24 22 27 17-23 27 18`, fill: 'none', stroke: '#DBE9DF', 'stroke-width': 9, 'stroke-linejoin': 'round' }));
-    if (r.ok) { // the part that must be built
-      const add = el('rect', { x, y: top, width: W, height: H - h - 3, rx: 4, fill: '#F7C84B' });
-      g.append(add);
-      if (!calm) add.animate([{ transform: 'translateY(-60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 450, delay: 200 + i * 220, fill: 'backwards', easing: 'ease-in' });
-    }
-    scene.append(g);
+// ---- The verdict ----
+/** Why these cards cannot be carried. Each sentence holds for every plan, and not only for the plan of the page. */
+function reason(r) {
+  if (r.fights.length) return [...new Set(r.fights.map((f) => f.stop))].map((s) => {
+    const mine = r.fights.filter((f) => f.stop === s), who = r.cards.filter((_, k) => k !== s && mine.some((f) => f.grow.includes(k))), n = mine.length;
+    return who.length ? `${q(r.cards[s])} stops change in ${caps(n)} that must grow for ${either(who.map(q))}${n < 4 ? `: ${kit.list(mine.map((f) => cap(f.cap)))}` : ''}.` : `${q(r.cards[s])} stops change in ${caps(n)} that must grow for the same card${n < 4 ? `: ${kit.list(mine.map((f) => cap(f.cap)))}` : ''}.`;
+  }).join(' ');
+  if (r.state === 'open') return `The best plan that the page found ends in ${readyAt(r.span)}. The page tried ${r.tries} orders of work. No order ended in time, and the page has no proof that none can.`;
+  const low = (x) => span(Math.floor(x * rule.months + EPS)), s = r.slowest, g = s && w.groups[s.group], at = s && r.places[s.group], simple = s && s.all / at;
+  if (r.work > capacity() + EPS && !(simple > r.whole.span)) return `This is ${num(r.work)} levels of work, and the ${place()} can do ${num(Math.floor(capacity() * 10) / 10)} in ${years()}.`;
+  if (simple > r.limit + EPS) return `${theGroup(g)} has ${num(s.all)} levels of work, and ${R.isBusy(w, s.group, rule) && rule.together > 1 ? 'it is busy, so it grows only one capability at a time' : `it grows ${caps(at)} at the same time`}. This takes at least ${low(simple)}. The plan has ${years()}.`;
+  if (s.span > r.limit + EPS) return `${theGroup(g)} needs at least ${low(s.span)}, because its work must also wait for suppliers, or others wait for it. The plan has ${years()}.`;
+  if (r.chain > r.limit + EPS) return `One capability after another must grow, and the longest chain takes at least ${low(r.chain)}. The plan has ${years()}.`;
+  return `All the work together needs at least ${low(r.floor)}. The plan has ${years()}.`;
+}
+/** The question that all sets of the hand answer: how many sets of this size can be carried? */
+function odds(n) {
+  if (!sizes) return '';
+  const s = sizes.find((x) => x.size === n), next = sizes.find((x) => x.size === n + 1), all = hand.length;
+  if (n < 2 || !s) return '';
+  const text = `Your ${all} cards give ${count(s.all, 'set')} of ${word(n)}. This ${place()} can carry ${s.yes === s.all ? 'all of them' : s.yes === 1 && result.state === 'yes' ? 'only this one' : s.yes ? `only ${s.yes}`.replace(/^only /, s.yes > s.all / 2 ? '' : 'only ') : 'none of them'}.${s.open ? ` For ${count(s.open, 'other set')}, the page found no plan and no proof.` : ''}`;
+  return next && result.state === 'yes' ? `${text} ${next.yes ? `A strategy with ${word(n + 1)} cards is possible.` : next.open ? `With ${word(n + 1)} cards, the page found no plan.` : `No set of ${word(n + 1)} can be carried, so yours is as large as possible.`}` : text;
+}
+function tips(r) { if (!r) return; $('#tip').textContent = [asked.advice, odds(r.cards.length)].filter(Boolean).join(' '); }
+let choices = [], picked = 0;
+function verdict(r, note = '') {
+  stopRun(); hideFacts();
+  const n = r.cards.length, all = r.state === 'yes'; choices = all ? [{ part: r.cards.map((_, i) => i), result: r }] : R.keepers(w, r.cards, rule); picked = 0;
+  if (all) found = Math.max(found, n);
+  goal();
+  const best = choices[0], out = r.cards.filter((_, k) => !best?.part.includes(k)), left = r.limit - r.span;
+  $('#head').textContent = all ? `Yes.\nIt can carry ${n === 1 ? 'this card' : n === 2 ? 'both cards' : `all ${word(n)}`}.` : r.fights.length ? `No.\nThe card${n > 1 ? 's fight' : ' fights itself'}.` : r.state === 'open' ? 'The page found no plan.' : `No.\nNot in ${years()}.`;
+  $('#why').textContent = all ? (r.span < EPS ? `${n === 1 ? 'This card needs' : 'These cards need'} no growth. ${r.need.size ? 'Each capability is strong enough today.' : ''}` : `The last capability is ready in ${readyAt(r.span)}, and the plan ends in ${planEnd()}.${left * rule.months < 1 ? ' There is no time to spare.' : ''}`) : reason(r);
+  r.advice = all ? '' : best ? `Without ${names(out)}, it can carry ${best.part.length === 1 ? 'the other card' : best.part.length === 2 ? 'the other two' : `the other ${word(best.part.length)}`}${best.result.span > EPS ? `. The last capability is then ready in ${readyAt(best.result.span)}` : ''}.` : n === 1 ? '' : 'It cannot carry any of these cards, even alone.';
+  asked = r; tips(r); $('#note').textContent = note; $('#note').hidden = !note;
+  const next = sizes?.find((x) => x.size === n + 1), top = all && next && !next.yes && !next.open, more = all && !top && n < MOST && hand.length > n;
+  const write = all && !top && n < MOST && !more; $('#fix').textContent = top ? 'See the page for the board' : more ? 'Add a card' : write ? 'Write a card' : all ? 'Start again' : best ? (names(out).length < 34 ? `Take back ${names(out)}` : `Take back ${count(out.length, 'card')}`) : 'Take back all cards';
+  $('#fix').onclick = () => top ? ($('#desk').scrollIntoView({ behavior: calm ? 'auto' : 'smooth' }), $('#desk button')?.focus({ preventScroll: true })) : write ? (goBack(r.cards), openWriter()) : goBack(more ? r.cards : all ? firstCards() : best ? best.part.map((k) => r.cards[k]) : []);
+  scene(r); page();
+  $('#table').hidden = true; $('#verdict').hidden = false; scrollTo(0, 0); floorLine(); $('#head').focus({ preventScroll: true });
+}
+const floorLine = () => { const s = $('#scene').getBoundingClientRect(), v = $('#show').getBoundingClientRect(); $('#show').style.setProperty('--floor', s.bottom - v.top - 2 + 'px'); };
+function leaveVerdict() { stopRun(); $('#verdict').hidden = true; $('#table').hidden = false; }
+function goBack(cards) { leaveVerdict(); scrollTo(0, 0); put(cards, true, true); ($('#hand .card') ?? $('#ask')).focus({ preventScroll: true }); peek(''); }
+
+/** The cards stand on a bench, and the bench stands on the capabilities that must grow first. */
+function scene(r) {
+  const H = 214, floor = 496, top = floor - H, box = $('#scene'), ok = r.state === 'yes', part = (g) => g ? g.from / g.to : 1, first = R.firstOf(r, 3).sort((a, b) => part(b) - part(a));
+  const legs = first.length ? first : [null, null, null], n = legs.length, X = n === 1 ? [430] : n === 2 ? [205, 655] : [143, 430, 717], W = 96; box.replaceChildren();
+  legs.forEach((g, i) => {
+    const h = H * part(g), x = X[i] - W / 2, unit = H / (g?.to ?? 5), e = svg('g');
+    e.append(svg('rect', { x, y: top, width: W, height: H, fill: 'none', stroke: '#5E7A6C', 'stroke-width': 2, 'stroke-dasharray': '5 6' }));
+    for (let l = 0; l * unit < h - 1; l++) { const t = Math.min(unit, h - l * unit); e.append(svg('rect', { x, y: floor - l * unit - t, width: W, height: Math.max(1, t - 3), rx: 4, fill: g?.fight ? '#C92A2A' : '#2F7F5B' })); }
+    if (g?.fight) e.append(svg('path', { d: `M${x - 6} ${floor - h * 0.62}l26 15 16-24 22 27 17-23 27 18`, fill: 'none', stroke: '#DBE9DF', 'stroke-width': 9, 'stroke-linejoin': 'round' }));
+    if (ok && g) { const add = svg('rect', { x, y: top, width: W, height: Math.max(1, H - h - 3), rx: 4, fill: '#F7C84B' }); e.append(add); if (!calm) add.animate([{ transform: 'translateY(-60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: 180 + i * 200, fill: 'backwards', easing: 'ease-in' }); }
+    box.append(e);
   });
-  // Where the bench comes to rest: on two of the three legs, low side to the right.
-  const y = legs.map((c) => floor - H * part(c));
-  let angle = 0, mid = top;
-  if (!r.ok) {
-    const [a, b] = y[1] <= (y[0] + y[2]) / 2 ? [1, 2] : [0, 2], slope = (y[b] - y[a]) / (X[b] - X[a]);
-    angle = Math.min(13, Math.max(3, Math.atan(slope) * 180 / Math.PI)); mid = y[a] + slope * (430 - X[a]);
-  }
-  const bench = el('g'), n = r.ids.length, s = 1.32, slide = angle * 3;
-  bench.append(el('rect', { x: 34, y: -18, width: 792, height: 18, rx: 6, fill: '#15291f' }));
-  r.ids.forEach((id, i) => {
-    const g = el('g', { transform: `translate(${430 + (i - (n - 1) / 2) * 205 + slide - 63 * s} ${-18 - 176 * s}) rotate(${r.ok ? [-1, 1, -.5][i] : [4, 7, 11][i]} ${63 * s} ${176 * s}) scale(${s})` });
-    g.innerHTML = `<clipPath id="k${i}"><rect width="126" height="176" rx="11"/></clipPath><rect x="-2" y="-2" width="130" height="180" rx="13" fill="#fff"/><g clip-path="url(#k${i})">${face(card[id])}</g>`;
-    const inner = g.querySelector('svg'); inner.setAttribute('width', 126); inner.setAttribute('height', 176);
-    bench.append(g);
+  const y = legs.map((g) => floor - H * part(g)); let angle = 0, mid = top;
+  if (!ok && n > 1) { const [a, b] = n === 2 ? [0, 1] : y[1] <= (y[0] + y[2]) / 2 ? [1, 2] : [0, 2], slope = (y[b] - y[a]) / (X[b] - X[a]); angle = Math.min(13, Math.max(3, Math.atan(slope) * 180 / Math.PI)); mid = y[a] + slope * (430 - X[a]); }
+  else if (!ok) { angle = 9; mid = y[0]; }
+  const k = r.cards.length, s = k < 4 ? 1.3 : k === 4 ? 1.17 : 1.03, gap = k < 4 ? 205 : k === 4 ? 178 : 148, bench = svg('g'), slide = angle * (k < 4 ? 3 : 1);
+  bench.append(svg('rect', { x: 34, y: -18, width: 792, height: 18, rx: 6, fill: '#15291f' }));
+  r.cards.forEach((card, i) => {
+    const g = svg('g', { transform: `translate(${430 + (i - (k - 1) / 2) * gap + slide - 63 * s} ${-18 - 176 * s}) rotate(${ok ? [-1, 1, -0.5, 0.8, -0.7][i] : 3 + i * 2} ${63 * s} ${176 * s}) scale(${s})` }), id = `clip${i}`, f = face(card); f.setAttribute('width', 126); f.setAttribute('height', 176);
+    g.append(svg('clipPath', { id }, svg('rect', { width: 126, height: 176, rx: 11 })), svg('rect', { x: -2, y: -2, width: 130, height: 180, rx: 13, fill: '#fff' }), svg('g', { 'clip-path': `url(#${id})` }, f)); bench.append(g);
   });
-  const end = `translate(430px,${mid}px) rotate(${angle}deg) translate(-430px,0)`;
-  bench.style.transform = end;
-  scene.append(bench);
-  if (!r.ok && !calm) { const flat = `translate(430px,${top}px) rotate(0deg) translate(-430px,0)`; bench.animate([{ transform: flat }, { transform: flat, offset: .35, easing: 'cubic-bezier(.6,0,.9,.5)' }, { transform: end, offset: .7 }, { transform: `translate(430px,${mid - 9}px) rotate(${angle * .9}deg) translate(-430px,0)`, offset: .82 }, { transform: end }], { duration: 1500 }); }
-  scene.setAttribute('aria-label', r.ok ? 'The cards stand on a level bench with three legs.' : 'The bench tilts, because its three legs are too short.');
-  $('#legs').replaceChildren(...legs.map((c) => {
-    const li = document.createElement('li'), b = document.createElement('b'), q = r.clash[c], y = r.years[bank.find(c).group.id];
-    b.textContent = nameOf(c);
-    li.append(b, `Level ${now(c)} today, needs ${r.need[c]}.`, document.createElement('br'), (q ? `${card[q.stop].short} ${q.stop === 'cost' ? 'takes its money' : 'freezes it'}.` : y > PLAN ? `Its group has work for ${one(y)} years.` : r.wait[c] ? `${count(r.wait[c], 'capability')} wait${r.wait[c] === 1 ? 's' : ''} for it.` : ''));
-    return li;
+  const end = `translate(430px,${mid}px) rotate(${angle}deg) translate(-430px,0)`; bench.style.transform = end; box.append(bench);
+  if (!ok && !calm) { const flat = `translate(430px,${top}px) rotate(0deg) translate(-430px,0)`; bench.animate([{ transform: flat }, { transform: flat, offset: 0.35, easing: 'cubic-bezier(.6,0,.9,.5)' }, { transform: end, offset: 0.7 }, { transform: `translate(430px,${mid - 9}px) rotate(${angle * 0.9}deg) translate(-430px,0)`, offset: 0.82 }, { transform: end }], { duration: 1400 }); }
+  box.setAttribute('aria-label', ok ? 'The cards stand on a level bench.' : 'The bench tilts, because its legs are too short.');
+  $('#legs').replaceChildren(...first.map((g) => {
+    const f = r.floors.get(w.group[g.cap]), wait = !g.waits ? '' : g.waits === 1 ? 'One other waits for it.' : `${g.waits} others wait for it.`;
+    return el('li', {}, el('b', { textContent: cap(g.cap) }), `${big(level(g.from))} today, needs ${R.show(w, g.to)}.`, el('br'), g.fight ? `${q(r.cards[r.stops.get(g.cap)])} stops change here.` : ok ? `Ready in ${readyAt(g.end)}.` : f.span > r.limit + EPS ? `Its ${groupWord()} needs at least ${span(Math.floor(f.span * rule.months + EPS))}.` : wait);
   }));
 }
 
-const back = (ids) => { $('#verdict').hidden = true; $('#table').hidden = false; scrollTo(0, 0); set(ids); };
-$('#ask').addEventListener('click', verdict);
-$('#fix').addEventListener('click', () => { back(keep); $('#hand .card').focus({ preventScroll: true }); });
-$('#copy').addEventListener('click', async (e) => {
-  try { await navigator.clipboard.writeText(sentence); e.target.textContent = 'Copied'; }
-  catch { $('#tip').textContent = sentence; getSelection().selectAllChildren($('#tip')); e.target.textContent = 'The text is selected'; }
-});
-const start = ['home', 'cost']; // the plan that the bank announced this morning
-for (const b of document.querySelectorAll('[data-restart]')) b.addEventListener('click', () => { back(start); $('#ask').focus({ preventScroll: true }); });
-
-for (const text of [
-  `The rule: a card needs its capabilities at the target level in the model. A supplier of a capability that must grow can be at most one level lower. Shared work counts one time. The number on a card is its work in levels. The verdict names first the capabilities in a fight, then those in a full group, then the others by missing levels × (1 + capabilities that wait).`,
-  `Our assumptions: we chose the capabilities for each card. One level costs a group ${WEEKS} of its free weeks, and the plan is ${PLAN} years. If a level costs 5 weeks, the bank can carry ${sets.filter((s) => test(s, 5).ok).length} of ${sets.length} sets of three, not ${carried}. Lower cost takes two fifths from the ${half.length} capabilities that make half of all spend. New core freezes the business groups in the core banking programme.`,
-  `The bank and its values are invented samples. Print this page to get the eight cards on paper.`,
-]) { const p = document.createElement('p'); p.textContent = text; $('#rules').append(p); }
-
-// The sheet for a workshop.
-$('#sheet').innerHTML = cards.map(face).join('');
-for (const c of cards) {
-  const d = document.createElement('div'), b = document.createElement('b');
-  b.textContent = c.lines.join(' ');
-  d.append(b, ...c.needs.map((id) => { const p = document.createElement('p'); p.textContent = `${nameOf(id)}: ${now(id)} to ${bank.find(id).data.target}`; return p; }));
-  if (c.stop) { const p = document.createElement('p'); p.style.marginTop = '2mm'; p.style.fontSize = '7.5pt'; p.textContent = `This card ${c.verb} ${and(c.stop.map(nameOf))}.`; d.append(p); }
-  $('#sheet').append(d);
+// ---- The page for the board ----
+const table = (heads, rows) => { const mark = (e, h) => { if (h.wide) e.className = 'wide'; return e; }; return el('table', {}, el('thead', {}, el('tr', {}, heads.map((h) => mark(el('th', { textContent: h.wide ?? h }), h)))), el('tbody', {}, rows.map((r) => el('tr', {}, r.map((c, i) => mark(el('td', {}, c), heads[i])))))); };
+const dyed = (color, text) => { const i = el('i', { className: 'nocopy' }); i.style.setProperty('--dye', color); return el('span', {}, i, text); };
+let writing = 0;
+async function page() {
+  const r = asked, mine = ++writing, desk = $('#desk');
+  desk.replaceChildren(el('div', { className: 'bar' }, el('span', { textContent: 'The page writes the result for a board.' })));
+  const all = r.state === 'yes', none = !choices.length;
+  /** The plan that the page shows. When no card can be carried, it is the plan of the card that is ready first. */
+  let plan = choices[picked]?.result, kept = plan?.cards ?? [];
+  if (none) { const alone = r.cards.map((c) => R.test(w, [c], rule)).sort((a, b) => !!a.fights.length - !!b.fights.length || a.span - b.span)[0]; plan = alone; }
+  const range = await R.rangeOf(w, plan.cards, rule), whole = all || none && r.cards.length === 1 ? null : await R.rangeOf(w, r.cards, rule), weak = none ? [] : await R.fragile(w, plan.cards, rule);
+  if (mine !== writing) return;
+  const sheet = write(r, plan, kept, { range, whole, weak }), say = el('span', { role: 'status' });
+  const copyPage = el('button', { className: 'plain', textContent: 'Copy the page', onclick: async () => { const [text, part] = plain(sheet); copyPage.textContent = await kit.copy(text, part); } });
+  const steps = plan.growth.length > 0 && el('button', { className: 'plain', textContent: 'Copy all steps as a table', onclick: async () => { const t = allSteps(plan); steps.textContent = await kit.copy([...t.querySelectorAll('tr')].map((x) => [...x.children].map((c) => c.textContent).join('\t')).join('\n'), el('div', {}, t)); } });
+  const keep = choices.length > 1 && [el('span', { textContent: 'Keep' }), ...choices.slice(0, 4).map((c, i) => el('button', { className: 'plain', ariaPressed: String(i === picked), textContent: names(c.result.cards), onclick: async () => { picked = i; await page(); $(`#desk .bar [aria-pressed=true]`)?.focus({ preventScroll: true }); } }))];
+  desk.replaceChildren(el('div', { className: 'bar' }, keep || null, copyPage, steps, kit.canPrint && el('button', { className: 'plain', textContent: 'Print', onclick: () => { document.body.classList.remove('print-cards'); print(); } }), say), sheet);
 }
-addEventListener('resize', () => requestAnimationFrame(() => $('#verdict').hidden ? overlay() : layFloor()));
-set(start);
-document.fonts?.ready.then(overlay); // measure the names again with the right font
+const both = (n) => n === 1 ? 'the promise' : n === 2 ? 'both promises' : `all ${word(n)} promises`;
+function write(r, plan, kept, { range, whole, weak }) {
+  const drop = r.cards.filter((c) => !kept.includes(c)), all = !drop.length, none = !kept.length, n = r.cards.length, grows = plan.growth.length;
+  const last = plan.span > EPS ? `${kept.length === 1 ? 'It is' : 'The last one is'} ready in ${readyAt(plan.span)}.` : kept.length === 1 ? 'It needs no growth.' : 'They need no growth.';
+  const advice = all ? `Keep ${n === 1 ? `the promise ${names(kept)}` : `${both(n)}: ${names(kept)}`}. ${last}` : none ? `${n === 1 ? `Do not promise ${names(drop)}` : `Do not promise any of these: ${names(drop)}`} for ${planEnd()}.${plan.fights.length ? '' : ` ${n === 1 ? 'It' : `The nearest is ${q(plan.cards[0])}. Alone, it`} is ready in ${readyAt(plan.span)}.`}` : `Keep ${names(kept)}. ${last} Drop ${names(drop)}, or move ${drop.length === 1 ? 'it' : 'them'} to a later plan.`;
+  const color = (g) => { const by = R.growersOf(w, plan, g.cap); return by.length === 1 ? looks.get(plan.cards[by[0]]).dye : '#6d7072'; };
+  const first = R.firstOf(plan, 5), waits = first.some((g) => g.waits);
+  const promises = table(['Promise', 'Answer', 'Ready by', { wide: 'Must grow' }, { wide: 'Work alone' }], r.cards.map((card) => {
+    const k = plan.cards.indexOf(card), keep = kept.includes(card), one = R.test(w, [card], rule);
+    return [dyed(looks.get(card).dye, el('span', {}, el('b', { textContent: card.name }), ` (${lead(card).replace(/^./, (x) => x.toLowerCase())})`)), el('span', { className: keep ? 'keep' : 'drop', textContent: keep ? 'Keep' : 'Drop' }),
+      keep ? (plan.ready[k] < EPS ? 'No growth needed' : readyAt(plan.ready[k])) : 'Not in this plan', one.grow.length ? caps(one.grow.length) : card.stop.length ? `Stops change in ${one.cards[0].stop.length}` : 'Nothing', one.work < EPS ? 'No work' : count(+num(one.work), 'level')];
+  }));
+  const steps = first.length > 0 && [el('h4', { textContent: none ? `What must grow first for ${q(plan.cards[0])}` : 'What must grow first' }),
+    table(['Capability', { wide: big(groupWord()) }, 'Level', { wide: 'Start' }, 'Ready by', waits ? 'Who waits for it' : { wide: 'For' }], first.map((g) => [dyed(color(g), el('b', { textContent: cap(g.cap) })), w.groups[w.group[g.cap]].short, `${R.show(w, g.from)} to ${R.show(w, g.to)}`, startAt(g.start, false), readyAt(g.end, false), waits ? (g.waits ? `${g.waits} other${g.waits === 1 ? '' : 's'}` : 'No other') : kit.list(R.growersOf(w, plan, g.cap).map((k) => plan.cards[k].name))])),
+    el('p', { className: 'small', style: 'margin-top:5px', textContent: grows > first.length ? `${waits ? 'These hold back the most other capabilities.' : 'No capability in this plan waits for another one. These are the first in the plan.'} In total, ${caps(grows)} must grow by ${num(plan.work)} levels.` : grows === 1 ? 'No other capability must grow.' : `These are all the capabilities that must grow, by ${count(+num(plan.work), 'level')} in total.` })];
+  const depends = [el('h4', { textContent: 'What this answer depends on' })];
+  if (range && plan.span > EPS) depends.push(ranges(range, whole, plan, r, none)); else if (!range) depends.push(el('p', { textContent: `No change of the numbers helps ${n === 1 ? 'this promise' : 'these promises'}. ${reason(r)}` })); else depends.push(el('p', { textContent: 'The levels of today. No other assumption changes this answer, because nothing must grow.' }));
+  if (!all && !none) depends.push(el('p', { style: 'margin-top:7px', textContent: `Why not all ${word(n)}: ${reason(r)}`.replace('all two', 'both') }));
+  if (!none) depends.push(el('p', { textContent: !weak.length ? 'If one capability is one level lower than the model says, a plan still ends in time.' : weak.length === 1 ? `Check the level of today of ${cap(weak[0])}. If it is one level lower than the model says, the page finds no plan that ends in time.` : `Check the levels of today. If only one of ${weak.length > 6 ? caps(weak.length) : 'these capabilities'} is one level lower than the model says, the page finds no plan that ends in time${weak.length > 6 ? `. ${w.weight.some((v) => v > 0) ? 'The most important of them are' : 'Five of them are'} ${kit.list(weak.sort((a, b) => (w.weight[b] ?? 0) - (w.weight[a] ?? 0)).slice(0, 5).map(cap))}.` : `: ${kit.list(weak.map(cap))}.`}` }));
+  const unknown = new Set(r.cards.flatMap((c) => c.needs.map((x) => x[0])).filter((c) => w.now[c] === undefined));
+  const own = r.cards.filter((c) => c.kind === 'own'), auto = r.cards.filter((c) => c.kind !== 'own' && c.kind !== 'cost'), cost = r.cards.find((c) => c.kind === 'cost'), slow = rule.busy && rule.together > 1 && [...plan.floors.keys()].some((g) => R.isBusy(w, g, rule));
+  const notes = [`One level is ${oneLevel()}.`,
+    auto.length > 0 && (w.targets ? `A promise from the model needs each of its capabilities at the target of the model.` : `The model has no targets, so a promise from the model needs each of its capabilities at ${level(R.AIM)} or higher.`), own.length > 0 && `The levels of ${names(own)} come from the person who wrote ${own.length === 1 ? 'this card' : 'these cards'}.`,
+    cost && `${q(cost)} stops change in ${cost.stop.length === 1 ? 'the most costly capability, which makes' : `the ${cost.stop.length} most costly capabilities, which make`} ${share(cost)} of all cost.`,
+    `Assumptions: one level takes ${span(rule.months)}. One ${groupWord()} grows ${caps(rule.together)} at the same time${slow ? `, or one if its planned load is above ${rule.busy}%` : ''}. The whole ${place()} grows ${crew()} at the same time.`,
+    w.links && (rule.below ? `Before a capability can grow, each supplier must be at most ${rule.below === 1 ? 'one level' : `${rule.below} levels`} below the new level.` : 'Suppliers do not count.'),
+    `A promise that is kept has a plan that ends in time. The plan is one that the page found, and other plans can be as good. The limits in the table come from such plans too.`,
+    unknown.size > 0 && `The model gives no level for ${unknown.size === 1 ? '1 capability' : `${unknown.size} capabilities`} of these promises, and this page does not count ${unknown.size === 1 ? 'it' : 'them'}.`, 'Check the levels and the times with the owner of each capability.', game.note].filter(Boolean).join(' ');
+  return el('article', { className: 'sheet' },
+    el('header', {}, el('h3', { textContent: 'The strategy on one page' }), el('p', {}, game.name, el('br'), `Draft, ${kit.today()}`, game.sample ? [el('br'), 'Invented sample data'] : null)),
+    el('p', { className: 'lead', textContent: advice }), promises, steps || null, grows > 0 && [el('h4', { textContent: `The plan, ${groupWord()} by ${groupWord()}` }), road(plan, color)], depends,
+    el('div', { className: 'fill nocopy' }, ['Owner', 'Approved by', 'Next review on'].map((t) => el('span', { textContent: t }))), el('p', { className: 'small', textContent: notes }));
+}
+/** The values of each assumption with which the promises fit. */
+function ranges(range, whole, plan, r, none) {
+  const same = 'No value helps', some = !!whole, months = (x) => x === undefined ? '' : `${num(Math.floor(x.months * 10 + EPS) / 10)} or less`, ends = (x) => `${num(Math.ceil(x.plan * 10 - EPS) / 10)} or more`, least = (v) => v === null ? same : v === 'open' ? 'The page found none' : v === 1 ? 'Any number' : `${v} or more`;
+  const sup = (x) => x.below.length === 3 ? 'With each rule' : !x.below.length ? (x.unsure ? 'The page found none' : 'No rule helps') : x.below.includes(2) ? '2, or suppliers do not count' : 'Only if suppliers do not count';
+  const col = (x, f) => x ? f(x) : same, rows = [
+    [`Months for one level`, num(rule.months), (x) => months(x)],
+    [`Months in the plan`, num(rule.years * 12), (x) => ends(x)],
+    [`Capabilities that one ${groupWord()} grows at the same time`, num(rule.together), (x) => least(x.together)],
+    [`Capabilities that the whole ${place()} grows at the same time`, num(crew()), (x) => least(x.crew)],
+    w.links && plan.steps.length && ['Levels that a supplier can be lower', rule.below === null ? 'Not counted' : num(rule.below), sup],
+    range.slow && rule.busy && rule.together > 1 && [`A ${groupWord()} with a load above ${rule.busy}% grows only one`, 'Yes', (x) => x === range && !none ? 'With or without this' : x.busy ? 'Without this' : 'Does not help'],
+  ].filter(Boolean);
+  return table(['Assumption', 'This page', none ? `${q(plan.cards[0])} fits with` : some ? (plan.cards.length === 1 ? 'The promise to keep fits with' : 'The promises to keep fit with') : `${big(both(plan.cards.length))} ${plan.cards.length === 1 ? 'fits' : 'fit'} with`, ...(some ? [`${big(both(r.cards.length))} fit with`] : [])], rows.map(([a, b, f]) => [a, b, col(range, f), ...(some ? [col(whole, f)] : [])]));
+}
+/** One line for each group. A bar is a capability that grows. */
+function road(plan, color) {
+  const by = new Map(); for (const g of plan.growth) (by.get(w.group[g.cap]) ?? by.set(w.group[g.cap], []).get(w.group[g.cap])).push(g);
+  const rows = [...by].map(([g, l]) => ({ g, l, start: Math.min(...l.map((x) => x.start)), end: Math.max(...l.map((x) => x.end)) })).sort((a, b) => b.end - a.end || a.start - b.start), shown = rows.slice(0, plan.cards.length > 2 ? 12 : 15), scale = Math.max(plan.limit, plan.span);
+  const lane = ({ l }) => {
+    const free = [], e = el('div', { className: 'lane' }), parts = l.flatMap((g) => g.parts.map((p) => ({ ...p, g }))).sort((a, b) => a.start - b.start), at = new Map();
+    for (const p of parts) { let k = at.get(p.g); if (k === undefined || free[k] > p.start + EPS) k = free.findIndex((x) => x <= p.start + EPS); if (k < 0) k = free.length; free[k] = p.end; at.set(p.g, k); const i = el('i', { title: `${cap(p.g.cap)} to ${R.show(w, p.to)}` }); i.style.cssText = `left:${p.start / scale * 100}%;width:calc(${(p.end - p.start) / scale * 100}% - 1px);top:${2 + k * 6}px;height:4px;--dye:${color(p.g)}`; e.append(i); }
+    e.style.height = Math.max(13, free.length * 6 + 2) + 'px'; return e;
+  };
+  const total = scale * rule.months / 12, box = el('div', { className: 'road nocopy' }); box.style.setProperty('--years', total);
+  const marks = plan.cards.length > 1 && plan.growth.some((g) => R.growersOf(w, plan, g.cap).length > 1);
+  box.append(...shown.flatMap((x) => [el('span', { textContent: w.groups[x.g].short }), lane(x), el('span', { textContent: readyAt(x.end, false) })]), el('span'), el('div', { className: 'axis' }, [...Array(Math.ceil(total - EPS)).keys()].map((i) => { const s = el('span', { textContent: total > 6 && i % 2 ? '' : monthOf(rule.start + i * 12, false) }); if (i === Math.ceil(total - EPS) - 1 && total % 1 > EPS) s.style.flex = total % 1; return s; })), el('span', { textContent: 'Ready by' }));
+  const text = `Each bar is one capability that grows.${marks ? ' It has the colour of its promise, and it is grey when more than one promise needs it.' : ''}${rows.length > shown.length ? ` ${rows.length - shown.length} more ${groupWord()}${rows.length - shown.length === 1 ? ' has' : 's have'} work, and ${rows.length - shown.length === 1 ? 'it is' : 'they are'} not ready later than these.` : ''}`;
+  return [box, el('p', { className: 'copyonly', textContent: rows.map((x) => `${w.groups[x.g].short}: ${startAt(x.start, false)} to ${readyAt(x.end, false)}.`).join(' ') }), el('p', { className: 'small nocopy', style: 'margin-top:5px', textContent: text })];
+}
+function allSteps(plan) {
+  const waits = R.waiters(plan);
+  return table(['Capability', big(groupWord()), 'Today', 'Needed', 'Target in the model', 'Start', 'Ready by', 'Promises', 'Suppliers that must grow too', 'Others that wait'], [...plan.growth].sort((a, b) => a.start - b.start || a.end - b.end).map((g) => [w.caps[g.cap].name, w.groups[w.group[g.cap]].name, R.show(w, g.from), R.show(w, g.to), w.targets && w.goal[g.cap] !== undefined ? R.show(w, w.goal[g.cap]) : '', startAt(g.start), readyAt(g.end), R.growersOf(w, plan, g.cap).map((k) => plan.cards[k].name).join('; '), w.suppliers[g.cap].filter((s) => plan.growthOf.has(s)).map((s) => w.caps[s].name).join('; '), String(waits.get(g.cap)?.size ?? 0)]));
+}
+/** The page as plain text and as an element, without the parts that a document cannot show. */
+function plain(sheet) {
+  const part = sheet.cloneNode(true); part.querySelectorAll('.nocopy').forEach((e) => e.remove()); part.querySelectorAll('header br').forEach((e) => e.replaceWith('. '));
+  return [[...part.querySelectorAll('h3, h4, p, tr')].map((e) => e.matches('tr') ? [...e.children].map((c) => c.textContent).join('\t') : e.matches('h4') ? `\n${e.textContent}` : e.textContent).join('\n'), part];
+}
+
+// ---- The dialogs ----
+const tell = () => el('p', { className: 'tell', role: 'status' });
+const say = (e, t, fault = false) => { e.textContent = t; e.classList.toggle('fault', fault); };
+function openCards() {
+  stopRun(); speak(); hideFacts();
+  const box = $('#cards'), on = new Set(hand), t = tell(), lines = new Map();
+  const kinds = [['own', 'Your own cards'], ...['products', 'journeys', 'programmes'].map((k) => [k, [...w.atlas.sets.values()].filter((s) => s.role === k).map((s) => s.label).join(', ') || k]), ['gap', `The gaps between today and the target`], ['raise', 'One capability'], ['cost', 'Money']];
+  const tellCount = () => say(t, on.size > HAND ? `A hand holds ${HAND} cards at most. You chose ${on.size}.` : !on.size ? 'Choose a card.' : `${count(on.size, 'card')} in the hand.`, on.size > HAND || !on.size);
+  const use = () => { if (on.size > HAND || !on.size) { tellCount(); return false; } const next = [...own, ...deck].filter((c) => on.has(c)), order = new Map(hand.map((c, i) => [c, i])); hand = next.sort((a, b) => (order.get(a) ?? 99) - (order.get(b) ?? 99)); dress(hand); box.close(); found = 0; put(played.filter((c) => on.has(c)), null, true); recount(); return true; };
+  const line = (card) => { const i = el('input', { type: 'checkbox', checked: on.has(card), onchange: () => { if (i.checked) on.add(card); else on.delete(card); tellCount(); } }), r = R.test(w, [card], rule); lines.set(card, i); return el('div', {}, el('label', {}, i, el('span', {}, card.name, el('small', { textContent: card.stop.length && !r.grow.length ? `stops change in ${caps(card.stop.length)}` : `${count(+num(r.work), 'level')} of work${r.state === 'no' ? `, not possible in ${years()}` : ''}` }))), el('button', { type: 'button', className: 'link', textContent: 'Change', ariaLabel: `Change the card ${card.name}`, onclick: () => { if (use()) openWriter(card); } })); };
+  const part = ([kind, label]) => { const cards = (kind === 'own' ? own : deck.filter((c) => c.kind === kind)); if (kind === 'gap') cards.sort((a, b) => R.workOf(w, b, null) - R.workOf(w, a, null)); return cards.length ? [el('h3', { textContent: label }), el('div', { className: 'pick' }, cards.slice(0, 60).map(line))] : []; };
+  box.replaceChildren(el('form', { onsubmit: (e) => { e.preventDefault(); use(); } }, el('h2', { id: 'cards-title', tabIndex: -1, textContent: 'Your cards' }), el('p', { textContent: `The model gives ${count(deck.length, 'card')}. Choose up to ${HAND} for your hand, or write your own.` }), kinds.map(part),
+    el('footer', {}, el('button', { className: 'main', textContent: 'Use these cards' }), el('button', { type: 'button', className: 'plain', textContent: 'Write a card', onclick: () => { if (use()) openWriter(); } }), kit.canPrint && el('button', { type: 'button', className: 'plain', textContent: 'Print the hand', onclick: () => { if (use()) printHand(); } }), el('button', { type: 'button', className: 'plain', textContent: 'Cancel', onclick: () => box.close() }), t)));
+  tellCount(); box.showModal(); box.scrollTop = 0; $('#cards-title').focus({ preventScroll: true });
+}
+/** Write a new card, or change a copy of one. */
+function openWriter(from = null) {
+  const box = $('#writer'), t = tell(), chosen = new Map([...(from?.needs ?? []).filter(([c]) => w.now[c] !== undefined), ...(from?.stop ?? []).map((c) => [c, 'stop'])]);
+  const name = el('input', { value: from?.name ?? '', maxLength: 48, style: 'width:100%', autocomplete: 'off', oninput: check }), find = el('input', { type: 'search', placeholder: 'For example: data', style: 'width:100%', autocomplete: 'off', oninput: search }), hits = el('ul', { id: 'found' }), list = el('ul', { id: 'chosen' });
+  name.id = 'card-name'; find.id = 'card-find';
+  const card = () => ({ kind: 'own', name: name.value.trim(), lead: from && from.kind !== 'own' ? from.lead : from?.lead ?? 'Your own promise', needs: [...chosen].filter((e) => e[1] !== 'stop'), stop: [...chosen].filter((e) => e[1] === 'stop').map((e) => e[0]) });
+  function check(soft = true) {
+    const c = card(), wrong = !c.name ? 'Write a name for the card.' : hand.some((x) => x !== from && x.name === c.name) ? 'Another card in your hand has this name.' : !chosen.size ? 'Add at least one capability.' : '';
+    if (wrong) { say(t, wrong, soft === false); return false; }
+    const r = R.test(w, [c], rule); say(t, r.fights.length ? `This card stops change in ${capList(r.fights.map((f) => f.cap))}, but it also needs growth there.` : !r.grow.length ? (c.needs.length ? 'Each capability that this card needs is strong enough today.' : `This card stops change in ${caps(c.stop.length)}.`) : `${count(+num(r.work), 'level')} of work, with the suppliers. ${r.state === 'yes' ? 'Alone, it fits in the plan.' : r.state === 'no' ? 'Alone, it does not fit in the plan.' : 'The page found no plan for it alone.'}`); return true;
+  }
+  const add = (cs) => { for (const c of cs) if (!chosen.has(c)) chosen.set(c, Math.max(w.goal[c] ?? 0, Math.min(5, w.now[c] + 1))); draw(); check(); };
+  function search() {
+    const s = find.value.trim().toLowerCase(), has = (x) => x.toLowerCase().includes(s), all = [];
+    if (s) { w.groups.forEach((g, i) => { if (has(g.name)) { const cs = w.caps.map((_, c) => c).filter((c) => w.group[c] === i && w.now[c] !== undefined && !chosen.has(c)); if (cs.length > 1) all.push([g.name, `all ${cs.length} capabilities`, cs]); } }); w.caps.forEach((n, c) => { if (w.now[c] !== undefined && !chosen.has(c) && (has(n.name) || has(n.short) || has(n.group.name))) all.push([n.name, `${n.group.short}, ${level(w.now[c])} today`, [c]]); }); }
+    hits.replaceChildren(...all.slice(0, 12).map(([a, b, cs]) => el('li', {}, el('button', { type: 'button', onclick: () => { add(cs); search(); find.focus(); } }, `Add ${a}`, el('small', { textContent: b })))), ...(s && !all.length ? [el('li', { textContent: 'The page found no capability with this text.' })] : []));
+  }
+  function draw() {
+    list.replaceChildren(...[...chosen].map(([c, v]) => {
+      const steps = [...new Set([1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, w.goal[c], v].filter((x) => typeof x === 'number' && x > w.now[c] - EPS).map((x) => +x.toFixed(3)))].sort((a, b) => a - b); if (!steps.length) steps.push(w.now[c]);
+      const pick = el('select', { ariaLabel: `What ${cap(c)} must do`, onchange: () => { chosen.set(c, pick.value === 'stop' ? 'stop' : +pick.value); check(); } }, steps.map((x) => el('option', { value: x, textContent: `Reach ${level(x)}${w.targets && Math.abs(x - w.goal[c]) < 1e-3 ? ', its target' : ''}` })), el('option', { value: 'stop', textContent: 'Must not change' })); pick.value = v === 'stop' ? 'stop' : String(+(+v).toFixed(3));
+      return el('li', {}, el('div', {}, w.caps[c].name, el('small', { textContent: `${w.groups[w.group[c]].short}, ${level(w.now[c])} today` })), pick, el('button', { type: 'button', className: 'link', textContent: 'Remove', ariaLabel: `Remove ${cap(c)}`, onclick: () => { chosen.delete(c); draw(); check(); find.focus(); } }));
+    }));
+  }
+  const save = (e) => {
+    e.preventDefault(); if (!check(false)) return (name.value.trim() ? find : name).focus();
+    const c = { ...card(), id: `own:${Date.now()}` }; own = [...own.filter((x) => x !== from), c]; saveOwn();
+    let spot = hand.indexOf(from); if (spot < 0 && hand.length >= HAND) spot = hand.findIndex((x) => !played.includes(x)); const old = hand[spot];
+    const next = spot < 0 ? [...hand, c] : hand.with ? hand.with(spot, c) : hand.map((x, i) => i === spot ? c : x); if (from && looks.has(from)) looks.set(c, looks.get(from)); hand = next; dress(hand);
+    const on = played.includes(old) ? played.map((x) => x === old ? c : x) : played.length < MOST ? [...played, c] : played;
+    box.close(); found = 0; put(on, c); recount(); buttons.get(c)?.focus({ preventScroll: true });
+  };
+  box.replaceChildren(el('form', { onsubmit: save }, el('h2', { id: 'writer-title', tabIndex: -1, textContent: from ? 'Change a card' : 'Write a card' }), el('p', { textContent: from && from.kind !== 'own' ? 'The page makes your own copy of this card.' : 'A card is a promise. Name it, and choose the capabilities that must grow for it.' }),
+    el('h3', {}, el('label', { htmlFor: 'card-name', textContent: 'What do you promise?' })), name, el('h3', {}, el('label', { htmlFor: 'card-find', textContent: `Which capabilities? Look for a name or a ${groupWord()}` })), find, hits, el('div', { style: 'margin-top:12px' }, list),
+    el('footer', {}, el('button', { className: 'main', textContent: 'Put it on the table' }), el('button', { type: 'button', className: 'plain', textContent: 'Cancel', onclick: () => box.close() }), t)));
+  draw(); search(); check(); box.showModal(); box.scrollTop = 0; name.focus();
+}
+function openRules() {
+  stopRun(); if (!$('#table').hidden) speak(); hideFacts();
+  const box = $('#rules'), t = tell(), field = (label, value, more = {}) => { const id = `rule-${fields.length}`, i = el('input', { type: 'number', id, value, step: 'any', inputMode: 'decimal', ...more }); fields.push(i); return [el('label', { htmlFor: id, textContent: label }), i]; }, choice = (label, value, options) => { const id = `rule-${fields.length}`, s = el('select', { id }, options.map(([v, text]) => el('option', { value: v, textContent: text }))); s.value = value; fields.push(s); return [el('label', { htmlFor: id, textContent: label }), s]; }, fields = [], known = {};
+  const put1 = (key, pair) => { known[key] = pair[1]; return pair; }, busy = w.load.some((l) => l !== undefined), start = nextQuarter();
+  const rows = (r) => [
+    ...put1('months', field(`Months for one level. One level is ${oneLevel()}.`, r.months)), ...put1('together', field(`Capabilities that one ${groupWord()} grows at the same time`, r.together)), ...put1('crew', field(`Capabilities that the whole ${place()} grows at the same time. At the start, this is one in eight.`, R.crewOf(w, r))),
+    ...(busy ? put1('busy', field(`A ${groupWord()} with a planned load above this percentage grows only one at a time. Write 0 to switch this off.`, r.busy)) : []),
+    ...(w.links ? put1('below', choice('How far a supplier can be below the capability that it supplies', String(r.below), [['1', 'One level'], ['2', 'Two levels'], ['null', 'Does not count']])) : []),
+    ...put1('years', field('Years in the plan', r.years)), ...put1('start', choice('The plan starts in', String(r.start), [...new Set([r.start, ...Array.from({ length: 9 }, (_, i) => start - 3 + i * 3)])].sort((a, b) => a - b).map((i) => [String(i), monthOf(i, false)]))),
+  ];
+  const grid = el('div', { className: 'fields' }, rows(rule));
+  const read = () => {
+    const v = (k) => known[k].value.trim() === '' ? NaN : +known[k].value, bad = (k, lo, hi, text, whole) => { const x = v(k); if (!(x >= lo && x <= hi) || whole && x % 1) { say(t, `${text}: write ${whole ? 'a whole number' : 'a number'} from ${lo} to ${hi}.`, true); known[k].focus(); return true; } return false; };
+    if (bad('months', 0.5, 60, 'Months for one level') || bad('together', 1, 50, `One ${groupWord()}`, true) || bad('crew', 1, Math.max(50, w.caps.length), `The whole ${place()}`, true) || busy && bad('busy', 0, 300, 'Planned load') || bad('years', 0.5, 15, 'Years in the plan')) return null;
+    return { months: v('months'), together: v('together'), crew: v('crew'), busy: busy ? v('busy') : rule.busy, below: w.links ? (known.below.value === 'null' ? null : +known.below.value) : rule.below, years: Math.round(v('years') * 12) / 12, start: +known.start.value };
+  };
+  box.replaceChildren(el('form', { noValidate: true, onsubmit: (e) => { e.preventDefault(); const next = read(); if (!next) return; box.close(); useRules(next); } }, el('h2', { id: 'rules-title', tabIndex: -1, textContent: 'The rules' }), el('p', { textContent: `Each rule is an assumption. Change it to what you know of your ${place() === 'organization' ? 'organization' : place()}, and see if the answer stays the same.` }), grid,
+    el('footer', {}, el('button', { className: 'main', textContent: 'Use these rules' }), el('button', { type: 'button', className: 'plain', textContent: 'Rules of the start', onclick: () => { fields.length = 0; grid.replaceChildren(...rows({ ...R.NORMAL, start })); say(t, 'These are the rules of the start. Use them, or change them.'); } }), el('button', { type: 'button', className: 'plain', textContent: 'Cancel', onclick: () => box.close() }), t)));
+  box.showModal(); box.scrollTop = 0; $('#rules-title').focus({ preventScroll: true });
+}
+function useRules(next) {
+  const same = ['months', 'together', 'busy', 'below', 'years', 'start'].every((k) => next[k] === rule[k]) && next.crew === crew(), open = !$('#verdict').hidden, was = asked, kept = choices[0]?.part.join();
+  rule = next; found = 0; hand.forEach((c) => buttons.get(c)); fine(); recount();
+  if (!open) { put(played, null, true); if (!same) speak('You changed the rules. The map shows the new answer.'); return; }
+  result = R.test(w, was.cards, rule); played = was.cards; verdict(result);
+  const now = choices[0]?.part.join(), stay = now === kept && result.state === was.state; $('#note').hidden = false;
+  $('#note').textContent = same ? 'The rules are the same as before.' : stay ? `You changed the rules, and the answer stays the same: ${result.state === 'yes' ? 'it can carry the cards' : kept ? `keep ${names(choices[0].result.cards)}` : 'it cannot carry any of these cards'}.` : 'You changed the rules, and the answer changes. So it depends on these assumptions.';
+}
+function printHand() {
+  const back = (c) => el('div', {}, el('b', { textContent: c.name }), c.needs.filter(([x]) => w.now[x] !== undefined).slice(0, 16).map(([x, l]) => el('p', { textContent: `${cap(x)}: ${w.now[x] < l - EPS ? `${R.show(w, w.now[x])} to ${R.show(w, l)}` : `${R.show(w, w.now[x])}, strong enough`}` })), c.needs.length > 16 ? el('p', { textContent: `And ${c.needs.length - 16} more.` }) : null, c.stop.length ? el('p', { textContent: `No change in: ${capList(c.stop, 9)}.` }) : null);
+  $('#pack').replaceChildren(...hand.flatMap((c) => [face(c), back(c)])); document.body.classList.add('print-cards'); print();
+}
+addEventListener('afterprint', () => document.body.classList.remove('print-cards'));
+
+// ---- Start ----
+$('#ask').onclick = () => { if (running) { const r = running.r; stopRun(); verdict(r); } else run(); };
+$('#back').onclick = () => goBack(asked.cards);
+$('#rules2').onclick = openRules; $('#open-rules').onclick = openRules; $('#open-cards').onclick = openCards;
+$('#open-model').onclick = () => { stopRun(); speak(); hideFacts(); kit.choose(game, fits, (next) => { begin(next); $('h1').focus({ preventScroll: true }); }); };
+addEventListener('keydown', (e) => { if (e.key === 'Escape') hideFacts(); });
+addEventListener('scroll', hideFacts, { passive: true });
+let resizing = 0;
+addEventListener('resize', () => { cancelAnimationFrame(resizing); resizing = requestAnimationFrame(() => { if (!$('#verdict').hidden) return floorLine(); if (running) return; put(played, null, true); }); });
+begin(await kit.first(fits));
+document.fonts?.ready.then(() => { if (!running && !$('#table').hidden) put(played, null, true); else if (!$('#verdict').hidden) scene(asked); });
 </script>
 </body>
 </html>
