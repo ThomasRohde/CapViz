@@ -68,7 +68,7 @@
           "children": [
             {
               "id": "programme-portfolio",
-              "name": "Programme Portfolio Management",
+              "name": "Programme portfolio management",
               "short": "Portfolio",
               "description": "Decide which programmes to start, to change and to close.",
               "maturity": 2.7,
@@ -84,7 +84,7 @@
             },
             {
               "id": "course-design",
-              "name": "Course Design",
+              "name": "Course design",
               "short": "Course design",
               "description": "Build a course with clear goals, good material and a fair test.",
               "maturity": 3.6,
@@ -100,7 +100,7 @@
             },
             {
               "id": "programme-accreditation",
-              "name": "Programme Accreditation",
+              "name": "Programme accreditation",
               "short": "Accreditation",
               "description": "Show the authorities that each programme has the necessary quality.",
               "maturity": 4.1,
@@ -135,7 +135,7 @@
           "children": [
             {
               "id": "lectures",
-              "name": "Lecture and Seminar Teaching",
+              "name": "Lecture and seminar teaching",
               "short": "Lectures",
               "description": "Teach a group of students in a room.",
               "maturity": 4.2,
@@ -151,7 +151,7 @@
             },
             {
               "id": "practical-teaching",
-              "name": "Laboratory and Field Teaching",
+              "name": "Laboratory and field teaching",
               "short": "Practical teaching",
               "description": "Teach skills in laboratories, in clinics and outside.",
               "maturity": 3.8,
@@ -167,7 +167,7 @@
             },
             {
               "id": "online-teaching",
-              "name": "Online Teaching",
+              "name": "Online teaching",
               "short": "Online teaching",
               "description": "Teach students who are not on the campus.",
               "maturity": 2.4,
@@ -183,7 +183,7 @@
             },
             {
               "id": "thesis-supervision",
-              "name": "Thesis Supervision",
+              "name": "Thesis supervision",
               "short": "Thesis supervision",
               "description": "Guide a student through a large independent task.",
               "maturity": 3.9,
@@ -233,7 +233,7 @@
             },
             {
               "id": "feedback",
-              "name": "Feedback to Students",
+              "name": "Feedback to students",
               "short": "Feedback",
               "description": "Tell students what was good, what was not, and how to improve.",
               "maturity": 2.3,
@@ -249,7 +249,7 @@
             },
             {
               "id": "academic-integrity",
-              "name": "Academic Integrity Assurance",
+              "name": "Academic integrity assurance",
               "short": "Integrity",
               "description": "Make sure that the work of a student is really the work of that student.",
               "maturity": 2,
@@ -265,7 +265,7 @@
             },
             {
               "id": "degree-award",
-              "name": "Degree Award",
+              "name": "Degree award",
               "short": "Degrees",
               "description": "Give the correct degree to the correct person, and prove it for life.",
               "maturity": 4.4,
@@ -285,13 +285,13 @@
     },
     {
       "id": "recruitment-admission",
-      "name": "Recruitment and Admission",
+      "name": "Recruitment and admission",
       "short": "Admission",
       "description": "Find the students, select them and welcome them.",
       "children": [
         {
           "id": "student-recruitment",
-          "name": "Student Recruitment",
+          "name": "Student recruitment",
           "short": "Recruitment",
           "description": "Show people at school and in other countries what they can study.",
           "people": 3.9,
@@ -309,7 +309,7 @@
           "children": [
             {
               "id": "school-outreach",
-              "name": "School Outreach",
+              "name": "School outreach",
               "short": "School visits",
               "description": "Visit schools and help young people to choose, also when no parent has a degree.",
               "maturity": 3.7,
@@ -325,7 +325,7 @@
             },
             {
               "id": "international-recruitment",
-              "name": "International Recruitment",
+              "name": "International recruitment",
               "short": "International students",
               "description": "Find good students in other countries.",
               "maturity": 3.1,
@@ -341,7 +341,7 @@
             },
             {
               "id": "open-days",
-              "name": "Open Day Hosting",
+              "name": "Open day hosting",
               "short": "Open days",
               "description": "Let people see the campus and speak with students.",
               "maturity": 4,
@@ -376,7 +376,7 @@
           "children": [
             {
               "id": "applications",
-              "name": "Application Handling",
+              "name": "Application handling",
               "short": "Applications",
               "description": "Receive each application, and check that it is complete.",
               "maturity": 3.5,
@@ -392,7 +392,7 @@
             },
             {
               "id": "applicant-selection",
-              "name": "Applicant Selection",
+              "name": "Applicant selection",
               "short": "Offers of a place",
               "description": "Select students by the same rules for all, and offer them a place.",
               "maturity": 3.3,
@@ -408,7 +408,7 @@
             },
             {
               "id": "earlier-study",
-              "name": "Recognition of Earlier Study",
+              "name": "Recognition of earlier study",
               "short": "Earlier study",
               "description": "Decide which earlier courses and work experience count.",
               "maturity": 1.9,
@@ -443,7 +443,7 @@
           "children": [
             {
               "id": "student-registration",
-              "name": "Student Registration",
+              "name": "Student registration",
               "short": "Registration",
               "description": "Give each student a place on the correct programme and courses.",
               "maturity": 3.2,
@@ -459,7 +459,7 @@
             },
             {
               "id": "student-records",
-              "name": "Student Records Management",
+              "name": "Student records management",
               "short": "Student records",
               "description": "Keep one correct record of each student, course and grade.",
               "maturity": 3.1,
@@ -475,7 +475,7 @@
             },
             {
               "id": "fees-scholarships",
-              "name": "Fee and Scholarship Administration",
+              "name": "Fee and scholarship administration",
               "short": "Fees and grants",
               "description": "Collect fees and pay scholarships at the correct time.",
               "maturity": 3.6,
@@ -491,7 +491,7 @@
             },
             {
               "id": "student-welcome",
-              "name": "Student Welcome",
+              "name": "Student welcome",
               "short": "Welcome weeks",
               "description": "Help new students to find their way and to make friends in the first weeks.",
               "maturity": 4.3,
@@ -511,13 +511,13 @@
     },
     {
       "id": "student-life",
-      "name": "Student Life",
+      "name": "Student life",
       "short": "Student life",
       "description": "Help students to stay, to feel well and to get a job.",
       "children": [
         {
           "id": "study-support",
-          "name": "Study Support",
+          "name": "Study support",
           "short": "Study support",
           "description": "Help each student to finish the study.",
           "people": 3.8,
@@ -535,7 +535,7 @@
           "children": [
             {
               "id": "study-guidance",
-              "name": "Study Guidance",
+              "name": "Study guidance",
               "short": "Study guidance",
               "description": "Help students to plan their study and to make difficult choices.",
               "maturity": 3.2,
@@ -551,7 +551,7 @@
             },
             {
               "id": "early-warning",
-              "name": "Early Warning of Dropout",
+              "name": "Early warning of dropout",
               "short": "Early warning",
               "description": "See that a student is in difficulty before the student leaves.",
               "maturity": 1.4,
@@ -567,7 +567,7 @@
             },
             {
               "id": "disability-support",
-              "name": "Disability Support",
+              "name": "Disability support",
               "short": "Disability support",
               "description": "Give students with a disability the help and the extra time that they need.",
               "maturity": 3.5,
@@ -583,7 +583,7 @@
             },
             {
               "id": "study-skills",
-              "name": "Study Skills Teaching",
+              "name": "Study skills teaching",
               "short": "Study skills",
               "description": "Teach students to read, write and plan at a university level.",
               "maturity": 3.4,
@@ -601,7 +601,7 @@
         },
         {
           "id": "wellbeing",
-          "name": "Health and Housing",
+          "name": "Health and housing",
           "short": "Wellbeing",
           "description": "Give students a home and somebody to speak with.",
           "people": 3.3,
@@ -618,7 +618,7 @@
           "children": [
             {
               "id": "counselling",
-              "name": "Student Counselling",
+              "name": "Student counselling",
               "short": "Counselling",
               "description": "Speak with students who do not feel well, and find further help.",
               "maturity": 2.5,
@@ -634,7 +634,7 @@
             },
             {
               "id": "student-housing",
-              "name": "Student Housing Provision",
+              "name": "Student housing provision",
               "short": "Housing",
               "description": "Find a room for students, first for those from far away.",
               "maturity": 2.2,
@@ -650,7 +650,7 @@
             },
             {
               "id": "hardship-support",
-              "name": "Financial Hardship Support",
+              "name": "Financial hardship support",
               "short": "Hardship support",
               "description": "Help a student who cannot pay for rent or food.",
               "maturity": 3,
@@ -668,7 +668,7 @@
         },
         {
           "id": "careers",
-          "name": "Careers and Alumni",
+          "name": "Careers and alumni",
           "short": "Careers",
           "description": "Bring students and work together, before and after the degree.",
           "people": 3.6,
@@ -686,7 +686,7 @@
           "children": [
             {
               "id": "career-guidance",
-              "name": "Career Guidance",
+              "name": "Career guidance",
               "short": "Career guidance",
               "description": "Help students to find out what they can do with their degree.",
               "maturity": 3.3,
@@ -702,7 +702,7 @@
             },
             {
               "id": "work-placement",
-              "name": "Work Placement Coordination",
+              "name": "Work placement coordination",
               "short": "Work placements",
               "description": "Find places where students work and learn during their study.",
               "maturity": 2.8,
@@ -718,7 +718,7 @@
             },
             {
               "id": "alumni-relations",
-              "name": "Alumni Relations",
+              "name": "Alumni relations",
               "short": "Alumni",
               "description": "Stay in contact with former students for life.",
               "maturity": 2.9,
@@ -744,7 +744,7 @@
       "children": [
         {
           "id": "research-funding",
-          "name": "Research Funding",
+          "name": "Research funding",
           "short": "Research funding",
           "description": "Get money for research, and use it by the rules.",
           "people": 3.8,
@@ -762,7 +762,7 @@
           "children": [
             {
               "id": "funding-search",
-              "name": "Funding Opportunity Search",
+              "name": "Funding opportunity search",
               "short": "Funding search",
               "description": "Find the programmes that can pay for an idea.",
               "maturity": 3.6,
@@ -778,7 +778,7 @@
             },
             {
               "id": "grant-applications",
-              "name": "Grant Application Support",
+              "name": "Grant application support",
               "short": "Grant writing",
               "description": "Help researchers to write an application that can win.",
               "maturity": 3.9,
@@ -794,7 +794,7 @@
             },
             {
               "id": "grant-administration",
-              "name": "Grant Administration",
+              "name": "Grant administration",
               "short": "Grant accounts",
               "description": "Follow the money and the rules of each grant until the last report.",
               "maturity": 2.6,
@@ -812,7 +812,7 @@
         },
         {
           "id": "research-practice",
-          "name": "Research Practice",
+          "name": "Research practice",
           "short": "Research practice",
           "description": "Do research that is new, correct and ethical.",
           "people": 4.5,
@@ -830,7 +830,7 @@
           "children": [
             {
               "id": "scientific-investigation",
-              "name": "Scientific Investigation",
+              "name": "Scientific investigation",
               "short": "Investigation",
               "description": "Ask new questions, and find answers that others can check.",
               "maturity": 4.5,
@@ -846,7 +846,7 @@
             },
             {
               "id": "research-ethics",
-              "name": "Research Ethics Review",
+              "name": "Research ethics review",
               "short": "Ethics review",
               "description": "Check that research does no harm to people, animals and nature.",
               "maturity": 3.7,
@@ -862,7 +862,7 @@
             },
             {
               "id": "doctoral-training",
-              "name": "Doctoral Training",
+              "name": "Doctoral training",
               "short": "Doctoral training",
               "description": "Make young researchers independent.",
               "maturity": 3.8,
@@ -880,7 +880,7 @@
         },
         {
           "id": "research-facilities",
-          "name": "Research Facilities",
+          "name": "Research facilities",
           "short": "Research facilities",
           "description": "Give researchers the instruments, the computers and the data that they need.",
           "people": 3.7,
@@ -898,7 +898,7 @@
           "children": [
             {
               "id": "laboratories",
-              "name": "Laboratory Operation",
+              "name": "Laboratory operation",
               "short": "Laboratories",
               "description": "Keep laboratories and instruments ready for use.",
               "maturity": 3.9,
@@ -914,7 +914,7 @@
             },
             {
               "id": "research-computing",
-              "name": "Research Computing",
+              "name": "Research computing",
               "short": "Research computing",
               "description": "Give researchers fast computers and help to use them.",
               "maturity": 3,
@@ -930,7 +930,7 @@
             },
             {
               "id": "research-data",
-              "name": "Research Data Stewardship",
+              "name": "Research data stewardship",
               "short": "Research data",
               "description": "Keep research data safe, described and ready for others to use.",
               "maturity": 1.7,
@@ -950,13 +950,13 @@
     },
     {
       "id": "knowledge-society",
-      "name": "Knowledge and Society",
+      "name": "Knowledge and society",
       "short": "Society",
       "description": "Bring knowledge out of the university, and bring questions in.",
       "children": [
         {
           "id": "publication-debate",
-          "name": "Publication and Debate",
+          "name": "Publication and debate",
           "short": "Publication",
           "description": "Make new knowledge open to other researchers and to all people.",
           "people": 4.3,
@@ -974,7 +974,7 @@
           "children": [
             {
               "id": "scholarly-publication",
-              "name": "Scholarly Publication",
+              "name": "Scholarly publication",
               "short": "Papers and books",
               "description": "Publish results that other researchers read and use.",
               "maturity": 4.4,
@@ -990,7 +990,7 @@
             },
             {
               "id": "open-access",
-              "name": "Open Access Publishing",
+              "name": "Open access publishing",
               "short": "Open access",
               "description": "Make articles free to read for all.",
               "maturity": 3.1,
@@ -1006,7 +1006,7 @@
             },
             {
               "id": "public-engagement",
-              "name": "Public Engagement",
+              "name": "Public engagement",
               "short": "Public debate",
               "description": "Explain research to people, and take part in public debate.",
               "maturity": 3.6,
@@ -1040,7 +1040,7 @@
           "children": [
             {
               "id": "invention-protection",
-              "name": "Invention Protection",
+              "name": "Invention protection",
               "short": "Inventions",
               "description": "Decide which inventions need a patent, and get it.",
               "maturity": 3.2,
@@ -1056,7 +1056,7 @@
             },
             {
               "id": "company-creation",
-              "name": "New Company Support",
+              "name": "New company support",
               "short": "New companies",
               "description": "Help researchers and students to start a company.",
               "maturity": 2.7,
@@ -1091,7 +1091,7 @@
           "children": [
             {
               "id": "industry-partners",
-              "name": "Industry Partnership Management",
+              "name": "Industry partnership management",
               "short": "Industry partners",
               "description": "Do research together with companies and public organisations.",
               "maturity": 3.4,
@@ -1107,7 +1107,7 @@
             },
             {
               "id": "university-alliances",
-              "name": "University Alliance Management",
+              "name": "University alliance management",
               "short": "Alliances",
               "description": "Share courses, students and equipment with other universities.",
               "maturity": 3.5,
@@ -1123,7 +1123,7 @@
             },
             {
               "id": "continuing-education",
-              "name": "Continuing Education",
+              "name": "Continuing education",
               "short": "Adult courses",
               "description": "Teach people who have a job and come back to learn more.",
               "maturity": 2.1,
@@ -1143,13 +1143,13 @@
     },
     {
       "id": "learning-services",
-      "name": "Learning Services",
+      "name": "Learning services",
       "short": "Learning services",
       "description": "Give teachers and students a timetable, a library and digital tools.",
       "children": [
         {
           "id": "timetable-rooms",
-          "name": "Timetable and Rooms",
+          "name": "Timetable and rooms",
           "short": "Timetable",
           "description": "Bring the student, the teacher and the room together at the same time.",
           "people": 3,
@@ -1167,7 +1167,7 @@
           "children": [
             {
               "id": "course-timetabling",
-              "name": "Course Timetabling",
+              "name": "Course timetabling",
               "short": "Course timetable",
               "description": "Give each course a time without a collision for students and teachers.",
               "maturity": 1.8,
@@ -1183,7 +1183,7 @@
             },
             {
               "id": "exam-scheduling",
-              "name": "Exam Scheduling",
+              "name": "Exam scheduling",
               "short": "Exam schedule",
               "description": "Give each exam a day, a room and an invigilator.",
               "maturity": 2.7,
@@ -1199,7 +1199,7 @@
             },
             {
               "id": "room-allocation",
-              "name": "Room Allocation",
+              "name": "Room allocation",
               "short": "Rooms",
               "description": "Give each class a room with the correct size and equipment.",
               "maturity": 2.1,
@@ -1234,7 +1234,7 @@
           "children": [
             {
               "id": "collections",
-              "name": "Collection Access",
+              "name": "Collection access",
               "short": "Collections",
               "description": "Give students and researchers the books, articles and data that they need.",
               "maturity": 4.3,
@@ -1250,7 +1250,7 @@
             },
             {
               "id": "information-skills",
-              "name": "Information Skills Teaching",
+              "name": "Information skills teaching",
               "short": "Information skills",
               "description": "Teach people to search, to judge a source and to cite it.",
               "maturity": 3.9,
@@ -1266,7 +1266,7 @@
             },
             {
               "id": "archives",
-              "name": "Archive and Special Collection Care",
+              "name": "Archive and special collection care",
               "short": "Archives",
               "description": "Keep unique papers and objects, and let people study them.",
               "maturity": 3.7,
@@ -1284,7 +1284,7 @@
         },
         {
           "id": "digital-learning",
-          "name": "Digital Learning",
+          "name": "Digital learning",
           "short": "Digital learning",
           "description": "Give courses a place online.",
           "people": 3.3,
@@ -1301,7 +1301,7 @@
           "children": [
             {
               "id": "course-spaces",
-              "name": "Learning Platform Management",
+              "name": "Learning platform management",
               "short": "Course spaces",
               "description": "Give each course one online place for material, tasks and messages.",
               "maturity": 3.5,
@@ -1317,7 +1317,7 @@
             },
             {
               "id": "lecture-recording",
-              "name": "Lecture Recording",
+              "name": "Lecture recording",
               "short": "Recordings",
               "description": "Record lectures so that students can see them again.",
               "maturity": 3,
@@ -1333,7 +1333,7 @@
             },
             {
               "id": "digital-exams",
-              "name": "Digital Exam Delivery",
+              "name": "Digital exam delivery",
               "short": "Digital exams",
               "description": "Run exams on computers, also when the network has a problem.",
               "maturity": 2.2,
@@ -1376,7 +1376,7 @@
           "children": [
             {
               "id": "space-planning",
-              "name": "Campus Space Planning",
+              "name": "Campus space planning",
               "short": "Space planning",
               "description": "Decide how much space the university needs, and for what.",
               "maturity": 2.5,
@@ -1392,7 +1392,7 @@
             },
             {
               "id": "building-upkeep",
-              "name": "Building Upkeep",
+              "name": "Building upkeep",
               "short": "Building upkeep",
               "description": "Clean, repair and renew the buildings.",
               "maturity": 3.3,
@@ -1408,7 +1408,7 @@
             },
             {
               "id": "energy-climate",
-              "name": "Energy and Climate Management",
+              "name": "Energy and climate management",
               "short": "Energy and climate",
               "description": "Use less energy, and reach the climate goals.",
               "maturity": 2.8,
@@ -1426,7 +1426,7 @@
         },
         {
           "id": "campus-services",
-          "name": "Campus Life",
+          "name": "Campus life",
           "short": "Campus life",
           "description": "Make each day on the campus safe and pleasant.",
           "people": 3.9,
@@ -1444,7 +1444,7 @@
           "children": [
             {
               "id": "campus-safety",
-              "name": "Campus Safety",
+              "name": "Campus safety",
               "short": "Campus safety",
               "description": "Keep people and buildings safe at all hours.",
               "maturity": 3.8,
@@ -1460,7 +1460,7 @@
             },
             {
               "id": "laboratory-safety",
-              "name": "Laboratory Safety",
+              "name": "Laboratory safety",
               "short": "Laboratory safety",
               "description": "Make sure that work with chemicals, gas and radiation is safe.",
               "maturity": 4,
@@ -1476,7 +1476,7 @@
             },
             {
               "id": "food-places",
-              "name": "Catering and Event Services",
+              "name": "Catering and event services",
               "short": "Food",
               "description": "Give people good food and places to meet.",
               "maturity": 3.4,
@@ -1496,7 +1496,7 @@
     },
     {
       "id": "leadership-support",
-      "name": "Leadership and Support",
+      "name": "Leadership and support",
       "short": "Support functions",
       "description": "Lead the university, and give it people, money and technology.",
       "children": [
@@ -1519,7 +1519,7 @@
           "children": [
             {
               "id": "strategic-planning",
-              "name": "Strategic Planning",
+              "name": "Strategic planning",
               "short": "Strategy",
               "description": "Decide what matters most in education and research for the next years.",
               "maturity": 3.2,
@@ -1535,7 +1535,7 @@
             },
             {
               "id": "budget-allocation",
-              "name": "Budget Allocation",
+              "name": "Budget allocation",
               "short": "Budget",
               "description": "Divide the money between the faculties, research and the shared services.",
               "maturity": 3,
@@ -1551,7 +1551,7 @@
             },
             {
               "id": "change-portfolio",
-              "name": "Change Portfolio Management",
+              "name": "Change portfolio management",
               "short": "Change portfolio",
               "description": "Choose the change projects, and keep them away from the exams and the start of the semester.",
               "maturity": 1.9,
@@ -1567,7 +1567,7 @@
             },
             {
               "id": "teaching-quality",
-              "name": "Teaching Quality Review",
+              "name": "Teaching quality review",
               "short": "Teaching quality",
               "description": "Find out if the teaching works, and act on the answer.",
               "maturity": 3.5,
@@ -1583,7 +1583,7 @@
             },
             {
               "id": "official-reports",
-              "name": "Statutory Reporting",
+              "name": "Statutory reporting",
               "short": "Official reports",
               "description": "Give the ministry and the public correct numbers.",
               "maturity": 3.7,
@@ -1601,7 +1601,7 @@
         },
         {
           "id": "law-risk-audit",
-          "name": "Law, Risk and Audit",
+          "name": "Law, risk and audit",
           "short": "Law and risk",
           "description": "Keep the university inside the law, and find problems early.",
           "people": 3.6,
@@ -1619,7 +1619,7 @@
           "children": [
             {
               "id": "legal-advice",
-              "name": "Legal Advice",
+              "name": "Legal advice",
               "short": "Legal advice",
               "description": "Help with contracts for research, complaints from students and new laws.",
               "maturity": 3.3,
@@ -1635,7 +1635,7 @@
             },
             {
               "id": "institutional-risk",
-              "name": "Institutional Risk Control",
+              "name": "Institutional risk control",
               "short": "Risk control",
               "description": "Find what can harm students, research or the name of the university, and act before it does.",
               "maturity": 2.6,
@@ -1651,7 +1651,7 @@
             },
             {
               "id": "internal-audit",
-              "name": "Internal Audit",
+              "name": "Internal audit",
               "short": "Internal audit",
               "description": "Check independently that grants, purchases and personal data are handled by the rules.",
               "maturity": 3.6,
@@ -1669,7 +1669,7 @@
         },
         {
           "id": "academic-staff",
-          "name": "Academic Staff",
+          "name": "Academic staff",
           "short": "Academic staff",
           "description": "Find, keep and develop good teachers and researchers.",
           "people": 3.7,
@@ -1686,7 +1686,7 @@
           "children": [
             {
               "id": "academic-recruitment",
-              "name": "Academic Recruitment",
+              "name": "Academic recruitment",
               "short": "Academic posts",
               "description": "Find and hire the best teachers and researchers.",
               "maturity": 3.4,
@@ -1702,7 +1702,7 @@
             },
             {
               "id": "academic-promotion",
-              "name": "Academic Promotion",
+              "name": "Academic promotion",
               "short": "Promotion",
               "description": "Judge the work of a researcher and teacher in a fair way.",
               "maturity": 3.3,
@@ -1718,7 +1718,7 @@
             },
             {
               "id": "teacher-development",
-              "name": "Teacher Development",
+              "name": "Teacher development",
               "short": "Teacher training",
               "description": "Help teachers to teach better, with courses and advice from colleagues.",
               "maturity": 2.8,
@@ -1734,7 +1734,7 @@
             },
             {
               "id": "workload-planning",
-              "name": "Teaching Workload Planning",
+              "name": "Teaching workload planning",
               "short": "Workload plan",
               "description": "Divide teaching, research and other tasks between people in a fair way.",
               "maturity": 1.6,
@@ -1750,7 +1750,7 @@
             },
             {
               "id": "pay-contracts",
-              "name": "Pay and Contract Administration",
+              "name": "Pay and contract administration",
               "short": "Pay and contracts",
               "description": "Give each person a correct contract and the correct pay.",
               "maturity": 3.9,
@@ -1768,7 +1768,7 @@
         },
         {
           "id": "finance-technology",
-          "name": "Finance and Technology",
+          "name": "Finance and technology",
           "short": "Finance and IT",
           "description": "Keep the accounts, the network and the systems in order.",
           "people": 3.7,
@@ -1786,7 +1786,7 @@
           "children": [
             {
               "id": "financial-administration",
-              "name": "Financial Administration",
+              "name": "Financial administration",
               "short": "Finance",
               "description": "Keep correct accounts, and buy by the rules.",
               "maturity": 3.8,
@@ -1802,7 +1802,7 @@
             },
             {
               "id": "enterprise-architecture",
-              "name": "Enterprise Architecture",
+              "name": "Enterprise architecture",
               "short": "Architecture",
               "description": "Decide how the systems for students, research and staff fit together.",
               "maturity": 2,
@@ -1818,7 +1818,7 @@
             },
             {
               "id": "digital-identity",
-              "name": "Identity and Access Management",
+              "name": "Identity and access management",
               "short": "Sign-in",
               "description": "Give each person one account with the correct access, from the first day to the last.",
               "maturity": 3.4,
@@ -1834,7 +1834,7 @@
             },
             {
               "id": "cyber-security",
-              "name": "Cyber Security",
+              "name": "Cyber security",
               "short": "Cyber security",
               "description": "Keep attackers out of an open campus.",
               "maturity": 2.4,
@@ -1850,7 +1850,7 @@
             },
             {
               "id": "it-operation",
-              "name": "IT Operations",
+              "name": "IT operations",
               "short": "IT operation",
               "description": "Keep the network, the computers and the systems on.",
               "maturity": 3.6,
@@ -2053,7 +2053,6 @@
     { "from": "building-upkeep", "to": "laboratories", "delay": 8 },
     { "from": "building-upkeep", "to": "room-allocation", "delay": 8 },
     { "from": "building-upkeep", "to": "student-housing", "delay": 24 },
-    { "from": "building-upkeep", "to": "energy-climate", "delay": 24 },
     { "from": "building-upkeep", "to": "laboratory-safety", "delay": 24 },
     { "from": "energy-climate", "to": "laboratories", "delay": 4 },
     { "from": "energy-climate", "to": "it-operation", "delay": 8 },
@@ -3082,30 +3081,30 @@
             "children": [
               {
                 "id": "programme-portfolio",
-                "name": "Programme Portfolio Management",
+                "name": "Programme portfolio management",
                 "short": "Portfolio"
               },
-              { "id": "course-design", "name": "Course Design", "short": "Course design" },
+              { "id": "course-design", "name": "Course design", "short": "Course design" },
               {
                 "id": "programme-accreditation",
-                "name": "Programme Accreditation",
+                "name": "Programme accreditation",
                 "short": "Accreditation"
               },
-              { "id": "printed-catalogue", "name": "Printed Course Catalogue" }
+              { "id": "printed-catalogue", "name": "Printed course catalogue" }
             ]
           },
           {
             "id": "teaching",
             "name": "Teaching",
             "children": [
-              { "id": "lectures", "name": "Lecture and Seminar Teaching", "short": "Lectures" },
+              { "id": "lectures", "name": "Lecture and seminar teaching", "short": "Lectures" },
               {
                 "id": "practical-teaching",
-                "name": "Laboratory and Field Teaching",
+                "name": "Laboratory and field teaching",
                 "short": "Practical teaching"
               },
-              { "id": "online-teaching", "name": "Online Teaching", "short": "Online teaching" },
-              { "id": "thesis-supervision", "name": "Thesis Supervision", "short": "Thesis supervision" }
+              { "id": "online-teaching", "name": "Online teaching", "short": "Online teaching" },
+              { "id": "thesis-supervision", "name": "Thesis supervision", "short": "Thesis supervision" }
             ]
           },
           {
@@ -3113,31 +3112,31 @@
             "name": "Assessment",
             "children": [
               { "id": "examination", "name": "Examination", "short": "Exams" },
-              { "id": "exam-scheduling", "name": "Exam Scheduling", "short": "Exam schedule" },
-              { "id": "feedback", "name": "Feedback to Students", "short": "Feedback" },
-              { "id": "academic-integrity", "name": "Academic Integrity Assurance", "short": "Integrity" },
-              { "id": "degree-award", "name": "Degree Award", "short": "Degrees" }
+              { "id": "exam-scheduling", "name": "Exam scheduling", "short": "Exam schedule" },
+              { "id": "feedback", "name": "Feedback to students", "short": "Feedback" },
+              { "id": "academic-integrity", "name": "Academic integrity assurance", "short": "Integrity" },
+              { "id": "degree-award", "name": "Degree award", "short": "Degrees" }
             ]
           }
         ]
       },
       {
         "id": "recruitment-admission",
-        "name": "Recruitment and Admission",
+        "name": "Recruitment and admission",
         "short": "Admission",
         "children": [
           {
             "id": "student-recruitment",
-            "name": "Student Recruitment",
+            "name": "Student recruitment",
             "short": "Recruitment",
             "children": [
-              { "id": "school-outreach", "name": "School Outreach", "short": "School visits" },
+              { "id": "school-outreach", "name": "School outreach", "short": "School visits" },
               {
                 "id": "international-recruitment",
-                "name": "International Recruitment",
+                "name": "International recruitment",
                 "short": "International students"
               },
-              { "id": "open-days", "name": "Open Day Hosting", "short": "Open days" }
+              { "id": "open-days", "name": "Open day hosting", "short": "Open days" }
             ]
           },
           {
@@ -3145,63 +3144,63 @@
             "name": "Admission",
             "short": "Selection",
             "children": [
-              { "id": "applications", "name": "Application Handling", "short": "Applications" },
-              { "id": "applicant-selection", "name": "Applicant Selection", "short": "Offers of a place" },
-              { "id": "earlier-study", "name": "Recognition of Earlier Study", "short": "Earlier study" }
+              { "id": "applications", "name": "Application handling", "short": "Applications" },
+              { "id": "applicant-selection", "name": "Applicant selection", "short": "Offers of a place" },
+              { "id": "earlier-study", "name": "Recognition of earlier study", "short": "Earlier study" }
             ]
           },
           {
             "id": "enrolment",
             "name": "Enrolment",
             "children": [
-              { "id": "student-registration", "name": "Student Registration", "short": "Registration" },
+              { "id": "student-registration", "name": "Student registration", "short": "Registration" },
               {
                 "id": "fees-scholarships",
-                "name": "Fee and Scholarship Administration",
+                "name": "Fee and scholarship administration",
                 "short": "Fees and grants"
               },
-              { "id": "student-welcome", "name": "Student Welcome", "short": "Welcome weeks" }
+              { "id": "student-welcome", "name": "Student welcome", "short": "Welcome weeks" }
             ]
           }
         ]
       },
       {
         "id": "student-life",
-        "name": "Student Life",
+        "name": "Student life",
         "short": "Student life",
         "children": [
           {
             "id": "study-support",
-            "name": "Study Support",
+            "name": "Study support",
             "short": "Study support",
             "children": [
-              { "id": "study-guidance", "name": "Study Guidance", "short": "Study guidance" },
-              { "id": "disability-support", "name": "Disability Support", "short": "Disability support" },
-              { "id": "study-skills", "name": "Study Skills Teaching", "short": "Study skills" },
-              { "id": "career-guidance", "name": "Career Guidance", "short": "Career guidance" }
+              { "id": "study-guidance", "name": "Study guidance", "short": "Study guidance" },
+              { "id": "disability-support", "name": "Disability support", "short": "Disability support" },
+              { "id": "study-skills", "name": "Study skills teaching", "short": "Study skills" },
+              { "id": "career-guidance", "name": "Career guidance", "short": "Career guidance" }
             ]
           },
           {
             "id": "wellbeing",
-            "name": "Health and Housing",
+            "name": "Health and housing",
             "short": "Wellbeing",
             "children": [
-              { "id": "counselling", "name": "Student Counselling", "short": "Counselling" },
-              { "id": "student-housing", "name": "Student Housing Provision", "short": "Housing" },
+              { "id": "counselling", "name": "Student counselling", "short": "Counselling" },
+              { "id": "student-housing", "name": "Student housing provision", "short": "Housing" },
               {
                 "id": "hardship-support",
-                "name": "Financial Hardship Support",
+                "name": "Financial hardship support",
                 "short": "Hardship support"
               }
             ]
           },
           {
             "id": "careers",
-            "name": "Careers and Alumni",
+            "name": "Careers and alumni",
             "short": "Careers",
             "children": [
-              { "id": "work-placement", "name": "Work Placement Coordination", "short": "Work placements" },
-              { "id": "alumni-relations", "name": "Alumni Relations", "short": "Alumni" }
+              { "id": "work-placement", "name": "Work placement coordination", "short": "Work placements" },
+              { "id": "alumni-relations", "name": "Alumni relations", "short": "Alumni" }
             ]
           }
         ]
@@ -3213,64 +3212,64 @@
         "children": [
           {
             "id": "research-funding",
-            "name": "Research Funding",
+            "name": "Research funding",
             "short": "Research funding",
             "children": [
-              { "id": "funding-search", "name": "Funding Opportunity Search", "short": "Funding search" },
-              { "id": "grant-applications", "name": "Grant Application Support", "short": "Grant writing" },
-              { "id": "grant-administration", "name": "Grant Administration", "short": "Grant accounts" }
+              { "id": "funding-search", "name": "Funding opportunity search", "short": "Funding search" },
+              { "id": "grant-applications", "name": "Grant application support", "short": "Grant writing" },
+              { "id": "grant-administration", "name": "Grant administration", "short": "Grant accounts" }
             ]
           },
           {
             "id": "research-practice",
-            "name": "Research Practice",
+            "name": "Research practice",
             "short": "Research practice",
             "children": [
               {
                 "id": "scientific-investigation",
-                "name": "Scientific Investigation",
+                "name": "Scientific investigation",
                 "short": "Investigation"
               },
-              { "id": "research-ethics", "name": "Research Ethics Review", "short": "Ethics review" },
-              { "id": "doctoral-training", "name": "Doctoral Training", "short": "Doctoral training" }
+              { "id": "research-ethics", "name": "Research ethics review", "short": "Ethics review" },
+              { "id": "doctoral-training", "name": "Doctoral training", "short": "Doctoral training" }
             ]
           },
           {
             "id": "research-facilities",
-            "name": "Research Facilities",
+            "name": "Research facilities",
             "short": "Research facilities",
             "children": [
-              { "id": "laboratories", "name": "Laboratory Operation", "short": "Laboratories" },
-              { "id": "research-computing", "name": "Research Computing", "short": "Research computing" }
+              { "id": "laboratories", "name": "Laboratory operation", "short": "Laboratories" },
+              { "id": "research-computing", "name": "Research computing", "short": "Research computing" }
             ]
           }
         ]
       },
       {
         "id": "knowledge-society",
-        "name": "Knowledge and Society",
+        "name": "Knowledge and society",
         "short": "Society",
         "children": [
           {
             "id": "publication-debate",
-            "name": "Publication and Debate",
+            "name": "Publication and debate",
             "short": "Publication",
             "children": [
               {
                 "id": "scholarly-publication",
-                "name": "Scholarly Publication",
+                "name": "Scholarly publication",
                 "short": "Papers and books"
               },
-              { "id": "open-access", "name": "Open Access Publishing", "short": "Open access" },
-              { "id": "public-engagement", "name": "Public Lectures" }
+              { "id": "open-access", "name": "Open access publishing", "short": "Open access" },
+              { "id": "public-engagement", "name": "Public lectures" }
             ]
           },
           {
             "id": "innovation",
             "name": "Innovation",
             "children": [
-              { "id": "invention-protection", "name": "Invention Protection", "short": "Inventions" },
-              { "id": "company-creation", "name": "New Company Support", "short": "New companies" }
+              { "id": "invention-protection", "name": "Invention protection", "short": "Inventions" },
+              { "id": "company-creation", "name": "New company support", "short": "New companies" }
             ]
           },
           {
@@ -3279,54 +3278,54 @@
             "children": [
               {
                 "id": "industry-partners",
-                "name": "Industry Partnership Management",
+                "name": "Industry partnership management",
                 "short": "Industry partners"
               },
               {
                 "id": "university-alliances",
-                "name": "University Alliance Management",
+                "name": "University alliance management",
                 "short": "Alliances"
               },
-              { "id": "continuing-education", "name": "Evening School" }
+              { "id": "continuing-education", "name": "Evening school" }
             ]
           }
         ]
       },
       {
         "id": "learning-services",
-        "name": "Learning Services",
+        "name": "Learning services",
         "short": "Learning services",
         "children": [
           {
             "id": "timetable-rooms",
-            "name": "Timetable and Rooms",
+            "name": "Timetable and rooms",
             "short": "Timetable",
             "children": [
-              { "id": "course-timetabling", "name": "Course Timetabling", "short": "Course timetable" },
-              { "id": "room-allocation", "name": "Room Allocation", "short": "Rooms" }
+              { "id": "course-timetabling", "name": "Course timetabling", "short": "Course timetable" },
+              { "id": "room-allocation", "name": "Room allocation", "short": "Rooms" }
             ]
           },
           {
             "id": "library",
             "name": "Library",
             "children": [
-              { "id": "collections", "name": "Collection Access", "short": "Collections" },
+              { "id": "collections", "name": "Collection access", "short": "Collections" },
               {
                 "id": "information-skills",
-                "name": "Information Skills Teaching",
+                "name": "Information skills teaching",
                 "short": "Information skills"
               },
-              { "id": "archives", "name": "Archive and Special Collection Care", "short": "Archives" }
+              { "id": "archives", "name": "Archive and special collection care", "short": "Archives" }
             ]
           },
           {
             "id": "digital-learning",
-            "name": "Digital Learning",
+            "name": "Digital learning",
             "short": "Digital learning",
             "children": [
-              { "id": "course-spaces", "name": "Course Web Pages" },
-              { "id": "computer-rooms", "name": "Computer Room Upkeep" },
-              { "id": "lecture-recording", "name": "Lecture Recording", "short": "Recordings" }
+              { "id": "course-spaces", "name": "Course web pages" },
+              { "id": "computer-rooms", "name": "Computer room upkeep" },
+              { "id": "lecture-recording", "name": "Lecture recording", "short": "Recordings" }
             ]
           }
         ]
@@ -3340,83 +3339,83 @@
             "id": "buildings",
             "name": "Buildings",
             "children": [
-              { "id": "space-planning", "name": "Campus Space Planning", "short": "Space planning" },
-              { "id": "building-upkeep", "name": "Building Upkeep", "short": "Building upkeep" },
+              { "id": "space-planning", "name": "Campus space planning", "short": "Space planning" },
+              { "id": "building-upkeep", "name": "Building upkeep", "short": "Building upkeep" },
               {
                 "id": "energy-climate",
-                "name": "Energy and Climate Management",
+                "name": "Energy and climate management",
                 "short": "Energy and climate"
               }
             ]
           },
           {
             "id": "campus-services",
-            "name": "Campus Life",
+            "name": "Campus life",
             "short": "Campus life",
             "children": [
-              { "id": "campus-safety", "name": "Campus Safety", "short": "Campus safety" },
-              { "id": "copy-shop", "name": "Copy Shop" },
-              { "id": "laboratory-safety", "name": "Laboratory Safety", "short": "Laboratory safety" },
-              { "id": "food-places", "name": "Catering and Event Services", "short": "Food" }
+              { "id": "campus-safety", "name": "Campus safety", "short": "Campus safety" },
+              { "id": "copy-shop", "name": "Copy shop" },
+              { "id": "laboratory-safety", "name": "Laboratory safety", "short": "Laboratory safety" },
+              { "id": "food-places", "name": "Catering and event services", "short": "Food" }
             ]
           }
         ]
       },
       {
         "id": "leadership-support",
-        "name": "Leadership and Support",
+        "name": "Leadership and support",
         "short": "Support functions",
         "children": [
           {
             "id": "governance",
             "name": "Governance",
             "children": [
-              { "id": "strategic-planning", "name": "Strategic Planning", "short": "Strategy" },
-              { "id": "budget-allocation", "name": "Budget Allocation", "short": "Budget" },
-              { "id": "teaching-quality", "name": "Teaching Quality Review", "short": "Teaching quality" },
-              { "id": "official-reports", "name": "Statutory Reporting", "short": "Official reports" }
+              { "id": "strategic-planning", "name": "Strategic planning", "short": "Strategy" },
+              { "id": "budget-allocation", "name": "Budget allocation", "short": "Budget" },
+              { "id": "teaching-quality", "name": "Teaching quality review", "short": "Teaching quality" },
+              { "id": "official-reports", "name": "Statutory reporting", "short": "Official reports" }
             ]
           },
           {
             "id": "law-risk-audit",
-            "name": "Law, Risk and Audit",
+            "name": "Law, risk and audit",
             "short": "Law and risk",
             "children": [
-              { "id": "legal-advice", "name": "Legal Advice", "short": "Legal advice" },
-              { "id": "institutional-risk", "name": "Institutional Risk Control", "short": "Risk control" },
-              { "id": "internal-audit", "name": "Internal Audit", "short": "Internal audit" }
+              { "id": "legal-advice", "name": "Legal advice", "short": "Legal advice" },
+              { "id": "institutional-risk", "name": "Institutional risk control", "short": "Risk control" },
+              { "id": "internal-audit", "name": "Internal audit", "short": "Internal audit" }
             ]
           },
           {
             "id": "academic-staff",
-            "name": "Academic Staff",
+            "name": "Academic staff",
             "short": "Academic staff",
             "children": [
-              { "id": "academic-recruitment", "name": "Academic Recruitment", "short": "Academic posts" },
-              { "id": "academic-promotion", "name": "Academic Promotion", "short": "Promotion" },
-              { "id": "teacher-development", "name": "Teacher Development", "short": "Teacher training" },
-              { "id": "workload-planning", "name": "Teaching Workload Planning", "short": "Workload plan" },
+              { "id": "academic-recruitment", "name": "Academic recruitment", "short": "Academic posts" },
+              { "id": "academic-promotion", "name": "Academic promotion", "short": "Promotion" },
+              { "id": "teacher-development", "name": "Teacher development", "short": "Teacher training" },
+              { "id": "workload-planning", "name": "Teaching workload planning", "short": "Workload plan" },
               {
                 "id": "pay-contracts",
-                "name": "Pay and Contract Administration",
+                "name": "Pay and contract administration",
                 "short": "Pay and contracts"
               }
             ]
           },
           {
             "id": "finance-technology",
-            "name": "Finance and Technology",
+            "name": "Finance and technology",
             "short": "Finance and IT",
             "children": [
-              { "id": "financial-administration", "name": "Financial Administration", "short": "Finance" },
+              { "id": "financial-administration", "name": "Financial administration", "short": "Finance" },
               {
                 "id": "enterprise-architecture",
-                "name": "Enterprise Architecture",
+                "name": "Enterprise architecture",
                 "short": "Architecture"
               },
-              { "id": "student-records", "name": "Student Records Management", "short": "Student records" },
-              { "id": "digital-identity", "name": "Identity and Access Management", "short": "Sign-in" },
-              { "id": "it-operation", "name": "IT Operations", "short": "IT operation" }
+              { "id": "student-records", "name": "Student records management", "short": "Student records" },
+              { "id": "digital-identity", "name": "Identity and access management", "short": "Sign-in" },
+              { "id": "it-operation", "name": "IT operations", "short": "IT operation" }
             ]
           }
         ]

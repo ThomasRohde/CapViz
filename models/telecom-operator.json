@@ -40,13 +40,13 @@
   "roots": [
     {
       "id": "market-sales",
-      "name": "Market and Sales",
+      "name": "Market and sales",
       "short": "Market and sales",
       "description": "Know the market, design the offers and sell them to homes, businesses and other operators.",
       "children": [
         {
           "id": "market-brand",
-          "name": "Market and Brand",
+          "name": "Market and brand",
           "short": "Market and brand",
           "description": "Know the customers and the market, and be known there.",
           "people": 3.6,
@@ -64,7 +64,7 @@
           "children": [
             {
               "id": "customer-insight",
-              "name": "Customer Insight",
+              "name": "Customer insight",
               "short": "Customer insight",
               "description": "Know who the customers are, what they need and how they use the services.",
               "maturity": 3.2,
@@ -80,7 +80,7 @@
             },
             {
               "id": "competitor-watch",
-              "name": "Competitor Price Watch",
+              "name": "Competitor price watch",
               "short": "Competitor prices",
               "description": "Follow the prices and the offers of other operators each day.",
               "maturity": 3.6,
@@ -96,7 +96,7 @@
             },
             {
               "id": "brand-positioning",
-              "name": "Brand Positioning",
+              "name": "Brand positioning",
               "short": "Brand",
               "description": "Decide what the brand stands for, and show it in the same way in all places.",
               "maturity": 4.1,
@@ -112,7 +112,7 @@
             },
             {
               "id": "campaign-targeting",
-              "name": "Campaign Targeting",
+              "name": "Campaign targeting",
               "short": "Campaigns",
               "description": "Send the correct offer to the correct customers at the correct time.",
               "maturity": 2.7,
@@ -130,7 +130,7 @@
         },
         {
           "id": "offer-design",
-          "name": "Offer Design",
+          "name": "Offer design",
           "short": "Offers",
           "description": "Turn customer needs and network abilities into offers that people can buy.",
           "people": 3.7,
@@ -147,7 +147,7 @@
           "children": [
             {
               "id": "price-plan-design",
-              "name": "Price Plan Design",
+              "name": "Price plan design",
               "short": "Price plans",
               "description": "Set the price and the content of each mobile and broadband plan.",
               "maturity": 3.4,
@@ -163,7 +163,7 @@
             },
             {
               "id": "bundle-design",
-              "name": "Bundle Design",
+              "name": "Bundle design",
               "short": "Bundles",
               "description": "Combine mobile, broadband and TV in one offer with one price.",
               "maturity": 2.9,
@@ -179,7 +179,7 @@
             },
             {
               "id": "device-range",
-              "name": "Device Range Selection",
+              "name": "Device range selection",
               "short": "Device range",
               "description": "Select the phones, routers and watches that the company sells.",
               "maturity": 3.8,
@@ -195,7 +195,7 @@
             },
             {
               "id": "content-offers",
-              "name": "Content and Partner Sourcing",
+              "name": "Content and partner sourcing",
               "short": "Partner content",
               "description": "Buy TV channels, streaming and other partner services, and add them to the plans.",
               "maturity": 3.1,
@@ -213,7 +213,7 @@
         },
         {
           "id": "consumer-sales",
-          "name": "Consumer Sales",
+          "name": "Consumer sales",
           "short": "Consumer sales",
           "description": "Sell plans and devices to people and families.",
           "people": 4,
@@ -231,7 +231,7 @@
           "children": [
             {
               "id": "shop-sales",
-              "name": "Shop Sales",
+              "name": "Shop sales",
               "short": "Shops",
               "description": "Advise customers and sell to them, in our own shops and in the shops of partners.",
               "maturity": 4,
@@ -247,7 +247,7 @@
             },
             {
               "id": "online-sales",
-              "name": "Online Sales",
+              "name": "Online sales",
               "short": "Online sales",
               "description": "Sell plans and devices on the web and in the app, without help from a person.",
               "maturity": 2.8,
@@ -263,7 +263,7 @@
             },
             {
               "id": "device-financing",
-              "name": "Device Financing",
+              "name": "Device financing",
               "short": "Device financing",
               "description": "Let customers pay for a device in monthly parts.",
               "maturity": 3.5,
@@ -281,7 +281,7 @@
         },
         {
           "id": "business-sales",
-          "name": "Business Sales",
+          "name": "Business sales",
           "short": "Business sales",
           "description": "Win and keep companies and public organisations as customers.",
           "people": 3.9,
@@ -299,7 +299,7 @@
           "children": [
             {
               "id": "business-relations",
-              "name": "Business Account Management",
+              "name": "Business account management",
               "short": "Business relations",
               "description": "Know each large business customer, and plan the next years together.",
               "maturity": 3.7,
@@ -315,7 +315,7 @@
             },
             {
               "id": "business-solutions",
-              "name": "Business Solution Design",
+              "name": "Business solution design",
               "short": "Business solutions",
               "description": "Design networks, voice and security services for one business customer.",
               "maturity": 2.6,
@@ -331,7 +331,7 @@
             },
             {
               "id": "tender-response",
-              "name": "Tender Response",
+              "name": "Tender response",
               "short": "Tenders",
               "description": "Answer public and private tenders on time and with a correct price.",
               "maturity": 3.3,
@@ -349,7 +349,7 @@
         },
         {
           "id": "wholesale",
-          "name": "Wholesale and Roaming",
+          "name": "Wholesale and roaming",
           "short": "Wholesale",
           "description": "Sell network capacity to other operators, and buy capacity from them.",
           "people": 3.6,
@@ -367,7 +367,7 @@
           "children": [
             {
               "id": "wholesale-access",
-              "name": "Wholesale Access Provision",
+              "name": "Wholesale access provision",
               "short": "Wholesale access",
               "description": "Give other operators access to the fixed and the mobile network on fair terms.",
               "maturity": 3,
@@ -383,7 +383,7 @@
             },
             {
               "id": "virtual-operators",
-              "name": "Virtual Operator Hosting",
+              "name": "Virtual operator hosting",
               "short": "Virtual operators",
               "description": "Carry the customers of brands that have no network of their own.",
               "maturity": 3.4,
@@ -399,7 +399,7 @@
             },
             {
               "id": "roaming-agreements",
-              "name": "Roaming Agreement Management",
+              "name": "Roaming agreement management",
               "short": "Roaming deals",
               "description": "Agree with operators in other countries on price and quality for travellers.",
               "maturity": 4.2,
@@ -419,13 +419,13 @@
     },
     {
       "id": "customer-care",
-      "name": "Customer Care",
+      "name": "Customer care",
       "short": "Customer care",
       "description": "Help each customer from the first check of the address to the renewal of the contract.",
       "children": [
         {
           "id": "joining",
-          "name": "Joining the Company",
+          "name": "Joining the company",
           "short": "Joining",
           "description": "Let a new customer start fast and without risk.",
           "people": 3.5,
@@ -442,7 +442,7 @@
           "children": [
             {
               "id": "address-check",
-              "name": "Coverage and Address Check",
+              "name": "Coverage and address check",
               "short": "Address check",
               "description": "Tell which services and speeds an address or a place can get.",
               "maturity": 2.2,
@@ -458,7 +458,7 @@
             },
             {
               "id": "identity-credit-check",
-              "name": "Identity and Credit Check",
+              "name": "Identity and credit check",
               "short": "Identity and credit",
               "description": "Make sure that a new customer is a real person who can pay.",
               "maturity": 3.6,
@@ -474,7 +474,7 @@
             },
             {
               "id": "number-porting",
-              "name": "Number Porting",
+              "name": "Number porting",
               "short": "Number porting",
               "description": "Move a phone number to or from another operator on the agreed day.",
               "maturity": 4.1,
@@ -490,7 +490,7 @@
             },
             {
               "id": "sim-supply",
-              "name": "SIM and eSIM Supply",
+              "name": "SIM and eSIM supply",
               "short": "SIM supply",
               "description": "Give each customer a SIM card or a digital SIM, also when one is lost.",
               "maturity": 3.3,
@@ -508,7 +508,7 @@
         },
         {
           "id": "customer-support",
-          "name": "Customer Support",
+          "name": "Customer support",
           "short": "Support",
           "description": "Answer questions and solve problems of customers.",
           "people": 3.7,
@@ -526,7 +526,7 @@
           "children": [
             {
               "id": "enquiry-handling",
-              "name": "Customer Enquiry Handling",
+              "name": "Customer enquiry handling",
               "short": "Enquiries",
               "description": "Answer questions by phone, chat and mail.",
               "maturity": 3.1,
@@ -542,7 +542,7 @@
             },
             {
               "id": "self-service",
-              "name": "Digital Self-Service",
+              "name": "Digital self-service",
               "short": "Self-service",
               "description": "Let customers change plans, pay and find faults on their own in the app.",
               "maturity": 2.9,
@@ -558,7 +558,7 @@
             },
             {
               "id": "fault-diagnosis",
-              "name": "Customer Fault Diagnosis",
+              "name": "Customer fault diagnosis",
               "short": "Fault diagnosis",
               "description": "Find out if a problem is in the device, in the home or in the network.",
               "maturity": 2.1,
@@ -574,7 +574,7 @@
             },
             {
               "id": "complaint-resolution",
-              "name": "Complaint Resolution",
+              "name": "Complaint resolution",
               "short": "Complaints",
               "description": "Solve a complaint, and remove its cause.",
               "maturity": 3,
@@ -592,7 +592,7 @@
         },
         {
           "id": "customer-loyalty",
-          "name": "Customer Loyalty",
+          "name": "Customer loyalty",
           "short": "Loyalty",
           "description": "Give customers a reason to stay.",
           "people": 3.3,
@@ -609,7 +609,7 @@
           "children": [
             {
               "id": "churn-prediction",
-              "name": "Churn Prediction",
+              "name": "Churn prediction",
               "short": "Churn prediction",
               "description": "See early which customers will leave, and why.",
               "maturity": 2.4,
@@ -625,7 +625,7 @@
             },
             {
               "id": "contract-renewal",
-              "name": "Contract Renewal",
+              "name": "Contract renewal",
               "short": "Renewals",
               "description": "Offer a new contract before the present one ends.",
               "maturity": 3.2,
@@ -641,7 +641,7 @@
             },
             {
               "id": "loyalty-rewards",
-              "name": "Loyalty Management",
+              "name": "Loyalty management",
               "short": "Loyalty",
               "description": "Thank customers for their time with the company.",
               "maturity": 3.5,
@@ -661,13 +661,13 @@
     },
     {
       "id": "service-delivery",
-      "name": "Service Delivery",
+      "name": "Service delivery",
       "short": "Service delivery",
       "description": "Turn an order into a service that works.",
       "children": [
         {
           "id": "order-handling",
-          "name": "Order Handling",
+          "name": "Order handling",
           "short": "Orders",
           "description": "Take an order and bring all its parts to a good end.",
           "people": 3.1,
@@ -685,7 +685,7 @@
           "children": [
             {
               "id": "order-capture",
-              "name": "Order Capture",
+              "name": "Order capture",
               "short": "Order capture",
               "description": "Record a complete and correct order the first time.",
               "maturity": 3.3,
@@ -701,7 +701,7 @@
             },
             {
               "id": "order-coordination",
-              "name": "Order Coordination",
+              "name": "Order coordination",
               "short": "Order coordination",
               "description": "Split an order into tasks, and keep all tasks on time for the agreed day.",
               "maturity": 2,
@@ -717,7 +717,7 @@
             },
             {
               "id": "order-status",
-              "name": "Order Status Communication",
+              "name": "Order status communication",
               "short": "Order status",
               "description": "Tell the customer what happens with the order, before the customer asks.",
               "maturity": 2.2,
@@ -735,7 +735,7 @@
         },
         {
           "id": "service-activation",
-          "name": "Service Activation",
+          "name": "Service activation",
           "short": "Activation",
           "description": "Turn a service on in the network for one customer.",
           "people": 3.8,
@@ -753,7 +753,7 @@
           "children": [
             {
               "id": "mobile-activation",
-              "name": "Mobile Service Activation",
+              "name": "Mobile service activation",
               "short": "Mobile activation",
               "description": "Turn on calls, data and extra services for a SIM in seconds.",
               "maturity": 4.3,
@@ -769,7 +769,7 @@
             },
             {
               "id": "broadband-activation",
-              "name": "Broadband Activation",
+              "name": "Broadband activation",
               "short": "Broadband activation",
               "description": "Turn on the agreed speed on a fibre or cable line.",
               "maturity": 2.9,
@@ -785,7 +785,7 @@
             },
             {
               "id": "business-activation",
-              "name": "Business Line Activation",
+              "name": "Business line activation",
               "short": "Business lines",
               "description": "Turn on private lines and networks with an agreed quality for a business.",
               "maturity": 2.3,
@@ -803,7 +803,7 @@
         },
         {
           "id": "home-installation",
-          "name": "Home Installation",
+          "name": "Home installation",
           "short": "Installation",
           "description": "Make the service work inside the home.",
           "people": 3.6,
@@ -821,7 +821,7 @@
           "children": [
             {
               "id": "visit-booking",
-              "name": "Installation Visit Booking",
+              "name": "Installation visit booking",
               "short": "Visit booking",
               "description": "Find a time for the visit that suits the customer and the technician.",
               "maturity": 2.4,
@@ -837,7 +837,7 @@
             },
             {
               "id": "in-home-installation",
-              "name": "In-Home Installation",
+              "name": "In-home installation",
               "short": "Home installation",
               "description": "Put the line and the equipment in the home, and show that all works.",
               "maturity": 3.4,
@@ -853,7 +853,7 @@
             },
             {
               "id": "home-equipment",
-              "name": "Home Equipment Supply",
+              "name": "Home equipment supply",
               "short": "Home equipment",
               "description": "Buy, send, take back and repair routers and TV boxes.",
               "maturity": 3.2,
@@ -873,13 +873,13 @@
     },
     {
       "id": "network-build",
-      "name": "Network Build",
+      "name": "Network build",
       "short": "Network build",
       "description": "Plan and build the radio network and the fibre network.",
       "children": [
         {
           "id": "network-planning",
-          "name": "Network Planning",
+          "name": "Network planning",
           "short": "Network planning",
           "description": "Decide where the network must grow, and by how much.",
           "people": 4.3,
@@ -897,7 +897,7 @@
           "children": [
             {
               "id": "radio-coverage",
-              "name": "Radio Coverage Planning",
+              "name": "Radio coverage planning",
               "short": "Radio coverage",
               "description": "Decide where masts and antennas must stand to cover people and roads.",
               "maturity": 4.4,
@@ -913,7 +913,7 @@
             },
             {
               "id": "capacity-planning",
-              "name": "Network Capacity Planning",
+              "name": "Network capacity planning",
               "short": "Capacity",
               "description": "Add capacity before the traffic needs it.",
               "maturity": 3.9,
@@ -929,7 +929,7 @@
             },
             {
               "id": "fibre-areas",
-              "name": "Fibre Area Planning",
+              "name": "Fibre area planning",
               "short": "Fibre areas",
               "description": "Choose the towns and streets that get fibre first.",
               "maturity": 3,
@@ -945,7 +945,7 @@
             },
             {
               "id": "spectrum-planning",
-              "name": "Spectrum Management",
+              "name": "Spectrum management",
               "short": "Spectrum",
               "description": "Get the radio frequencies that the network needs, and use them well.",
               "maturity": 4,
@@ -963,7 +963,7 @@
         },
         {
           "id": "sites-permits",
-          "name": "Sites and Permits",
+          "name": "Sites and permits",
           "short": "Sites and permits",
           "description": "Get the right to build and to stay at each place.",
           "people": 2.9,
@@ -981,7 +981,7 @@
           "children": [
             {
               "id": "site-acquisition",
-              "name": "Site Acquisition",
+              "name": "Site acquisition",
               "short": "New sites",
               "description": "Find and rent places for masts and equipment.",
               "maturity": 3.1,
@@ -997,7 +997,7 @@
             },
             {
               "id": "permits-wayleaves",
-              "name": "Permit and Wayleave Acquisition",
+              "name": "Permit and wayleave acquisition",
               "short": "Permits",
               "description": "Get permission from cities and land owners to dig and to build.",
               "maturity": 1.9,
@@ -1013,7 +1013,7 @@
             },
             {
               "id": "site-sharing",
-              "name": "Mast and Site Sharing",
+              "name": "Mast and site sharing",
               "short": "Site sharing",
               "description": "Use the same masts together with other operators.",
               "maturity": 3.5,
@@ -1031,7 +1031,7 @@
         },
         {
           "id": "network-construction",
-          "name": "Network Construction",
+          "name": "Network construction",
           "short": "Construction",
           "description": "Build new network, and take down old network.",
           "people": 3.7,
@@ -1049,7 +1049,7 @@
           "children": [
             {
               "id": "radio-sites",
-              "name": "Radio Site Construction",
+              "name": "Radio site construction",
               "short": "Radio sites",
               "description": "Build new radio sites and give old sites new equipment.",
               "maturity": 3.8,
@@ -1065,7 +1065,7 @@
             },
             {
               "id": "fibre-construction",
-              "name": "Fibre Network Construction",
+              "name": "Fibre network construction",
               "short": "Fibre construction",
               "description": "Dig, lay and splice fibre from the exchange to the street and the home.",
               "maturity": 3.3,
@@ -1081,7 +1081,7 @@
             },
             {
               "id": "network-decommissioning",
-              "name": "Network Decommissioning",
+              "name": "Network decommissioning",
               "short": "Decommissioning",
               "description": "Move customers away from an old network, such as copper, and take it down safely.",
               "maturity": 1.8,
@@ -1097,7 +1097,7 @@
             },
             {
               "id": "build-acceptance",
-              "name": "Construction Acceptance",
+              "name": "Construction acceptance",
               "short": "Build acceptance",
               "description": "Check that the network was built as planned, and record what is in the ground.",
               "maturity": 2.1,
@@ -1117,13 +1117,13 @@
     },
     {
       "id": "network-operations",
-      "name": "Network Operations",
+      "name": "Network operations",
       "short": "Network operations",
       "description": "Keep the network on, and keep it fast.",
       "children": [
         {
           "id": "network-supervision",
-          "name": "Network Supervision",
+          "name": "Network supervision",
           "short": "Supervision",
           "description": "See the state of the network, and act when it changes.",
           "people": 4.4,
@@ -1141,7 +1141,7 @@
           "children": [
             {
               "id": "network-monitoring",
-              "name": "Network Monitoring",
+              "name": "Network monitoring",
               "short": "Monitoring",
               "description": "See each alarm in the network at all hours, and know what it means.",
               "maturity": 4.5,
@@ -1157,7 +1157,7 @@
             },
             {
               "id": "outage-restoration",
-              "name": "Outage Restoration",
+              "name": "Outage restoration",
               "short": "Restoration",
               "description": "Bring a service back after a fault, first by a new route and then by repair.",
               "maturity": 3.8,
@@ -1173,7 +1173,7 @@
             },
             {
               "id": "change-control",
-              "name": "Network Change Control",
+              "name": "Network change control",
               "short": "Change control",
               "description": "Make sure that work on the network does not stop a service.",
               "maturity": 3,
@@ -1189,7 +1189,7 @@
             },
             {
               "id": "radio-tuning",
-              "name": "Radio Performance Tuning",
+              "name": "Radio performance tuning",
               "short": "Radio tuning",
               "description": "Adjust the radio network so that calls and data stay good where people are.",
               "maturity": 4.2,
@@ -1207,7 +1207,7 @@
         },
         {
           "id": "core-services",
-          "name": "Core Network Services",
+          "name": "Core network services",
           "short": "Core services",
           "description": "Carry calls, messages, data and TV.",
           "people": 4.2,
@@ -1225,7 +1225,7 @@
           "children": [
             {
               "id": "voice-messaging",
-              "name": "Voice and Message Delivery",
+              "name": "Voice and message delivery",
               "short": "Voice and messages",
               "description": "Carry calls and text messages between all networks.",
               "maturity": 4.1,
@@ -1241,7 +1241,7 @@
             },
             {
               "id": "mobile-data",
-              "name": "Mobile Data Delivery",
+              "name": "Mobile data delivery",
               "short": "Mobile data",
               "description": "Carry data to and from each mobile device, also while it moves.",
               "maturity": 4.4,
@@ -1257,7 +1257,7 @@
             },
             {
               "id": "internet-access",
-              "name": "Internet Access Delivery",
+              "name": "Internet access delivery",
               "short": "Internet access",
               "description": "Connect customers to the internet, and give each line an address and a route.",
               "maturity": 3.9,
@@ -1273,7 +1273,7 @@
             },
             {
               "id": "tv-streaming",
-              "name": "TV and Streaming Delivery",
+              "name": "TV and streaming delivery",
               "short": "TV and streaming",
               "description": "Send live TV and films to screens in the home and outside it.",
               "maturity": 3.2,
@@ -1291,7 +1291,7 @@
         },
         {
           "id": "field-service",
-          "name": "Field Service",
+          "name": "Field service",
           "short": "Field service",
           "description": "Do the work that a person must do at a site.",
           "people": 3.8,
@@ -1309,7 +1309,7 @@
           "children": [
             {
               "id": "technician-dispatch",
-              "name": "Technician Dispatch",
+              "name": "Technician dispatch",
               "short": "Dispatch",
               "description": "Send the technician with the correct skills and parts to the correct place.",
               "maturity": 2.8,
@@ -1325,7 +1325,7 @@
             },
             {
               "id": "site-maintenance",
-              "name": "Site Maintenance",
+              "name": "Site maintenance",
               "short": "Site maintenance",
               "description": "Inspect and repair masts, cabinets and exchanges before they fail.",
               "maturity": 3.4,
@@ -1341,7 +1341,7 @@
             },
             {
               "id": "spare-parts",
-              "name": "Spare Parts Supply",
+              "name": "Spare parts supply",
               "short": "Spare parts",
               "description": "Have the correct part near the place that needs it.",
               "maturity": 2.7,
@@ -1359,7 +1359,7 @@
         },
         {
           "id": "site-energy",
-          "name": "Site Energy",
+          "name": "Site energy",
           "short": "Site energy",
           "description": "Give power to each site, also when the grid fails.",
           "people": 2.9,
@@ -1376,7 +1376,7 @@
           "children": [
             {
               "id": "energy-supply",
-              "name": "Energy Supply",
+              "name": "Energy supply",
               "short": "Energy supply",
               "description": "Buy power for sites and exchanges, and use less of it.",
               "maturity": 3.1,
@@ -1392,7 +1392,7 @@
             },
             {
               "id": "backup-power",
-              "name": "Backup Power Provision",
+              "name": "Backup power provision",
               "short": "Backup power",
               "description": "Keep sites running on batteries and generators when the grid is down.",
               "maturity": 2,
@@ -1412,13 +1412,13 @@
     },
     {
       "id": "billing-revenue",
-      "name": "Billing and Revenue",
+      "name": "Billing and revenue",
       "short": "Billing",
       "description": "Measure the use, ask for the correct amount and get the money.",
       "children": [
         {
           "id": "usage-charging",
-          "name": "Usage and Charging",
+          "name": "Usage and charging",
           "short": "Charging",
           "description": "Know what each customer uses, and what it costs at that moment.",
           "people": 4,
@@ -1436,7 +1436,7 @@
           "children": [
             {
               "id": "usage-records",
-              "name": "Usage Record Collection",
+              "name": "Usage record collection",
               "short": "Usage records",
               "description": "Collect a record of each call, message and data session.",
               "maturity": 4,
@@ -1452,7 +1452,7 @@
             },
             {
               "id": "real-time-charging",
-              "name": "Real-Time Charging",
+              "name": "Real-time charging",
               "short": "Real-time charging",
               "description": "Know the price and the balance while the customer uses the service.",
               "maturity": 4.2,
@@ -1468,7 +1468,7 @@
             },
             {
               "id": "interconnect-settlement",
-              "name": "Interconnect Settlement",
+              "name": "Interconnect settlement",
               "short": "Interconnect",
               "description": "Pay other operators for traffic, and get money from them.",
               "maturity": 3.6,
@@ -1486,7 +1486,7 @@
         },
         {
           "id": "billing-payment",
-          "name": "Billing and Payment",
+          "name": "Billing and payment",
           "short": "Billing",
           "description": "Send the bill, and get the payment.",
           "people": 3.7,
@@ -1519,7 +1519,7 @@
             },
             {
               "id": "payment-collection",
-              "name": "Payment Collection",
+              "name": "Payment collection",
               "short": "Payments",
               "description": "Take payments in the way that the customer prefers.",
               "maturity": 3.9,
@@ -1535,7 +1535,7 @@
             },
             {
               "id": "debt-recovery",
-              "name": "Debt Recovery",
+              "name": "Debt recovery",
               "short": "Debt recovery",
               "description": "Collect late payments, and agree on a plan with customers who cannot pay.",
               "maturity": 3.3,
@@ -1553,7 +1553,7 @@
         },
         {
           "id": "revenue-protection",
-          "name": "Revenue Protection",
+          "name": "Revenue protection",
           "short": "Revenue protection",
           "description": "Make sure that no money is lost between the network and the bill.",
           "people": 3.2,
@@ -1571,7 +1571,7 @@
           "children": [
             {
               "id": "revenue-leaks",
-              "name": "Revenue Leak Detection",
+              "name": "Revenue leak detection",
               "short": "Revenue leaks",
               "description": "Find services that customers use but do not pay for.",
               "maturity": 2.5,
@@ -1587,7 +1587,7 @@
             },
             {
               "id": "telecom-fraud",
-              "name": "Telecom Fraud Detection",
+              "name": "Telecom fraud detection",
               "short": "Fraud",
               "description": "Find and stop false calls, stolen accounts and misuse of the network.",
               "maturity": 3.4,
@@ -1607,7 +1607,7 @@
     },
     {
       "id": "trust-regulation",
-      "name": "Trust and Regulation",
+      "name": "Trust and regulation",
       "short": "Trust",
       "description": "Protect customers and the network, and do what the law asks.",
       "children": [
@@ -1629,7 +1629,7 @@
           "children": [
             {
               "id": "network-security",
-              "name": "Network Security",
+              "name": "Network security",
               "short": "Network security",
               "description": "Protect the network and its control systems from attack.",
               "maturity": 3.7,
@@ -1645,7 +1645,7 @@
             },
             {
               "id": "account-protection",
-              "name": "Customer Account Protection",
+              "name": "Customer account protection",
               "short": "Account protection",
               "description": "Stop a thief who tries to take over a number or an account.",
               "maturity": 2.1,
@@ -1661,7 +1661,7 @@
             },
             {
               "id": "data-privacy",
-              "name": "Customer Data Protection",
+              "name": "Customer data protection",
               "short": "Data privacy",
               "description": "Use the data of customers only for what they agreed to.",
               "maturity": 3.5,
@@ -1679,7 +1679,7 @@
         },
         {
           "id": "public-duties",
-          "name": "Public Duties",
+          "name": "Public duties",
           "short": "Public duties",
           "description": "Give the services that society must have at all times.",
           "people": 3.8,
@@ -1697,7 +1697,7 @@
           "children": [
             {
               "id": "emergency-calls",
-              "name": "Emergency Call Routing",
+              "name": "Emergency call routing",
               "short": "Emergency calls",
               "description": "Connect each emergency call, and tell where the caller is.",
               "maturity": 3.9,
@@ -1713,7 +1713,7 @@
             },
             {
               "id": "lawful-access",
-              "name": "Lawful Access Support",
+              "name": "Lawful access support",
               "short": "Lawful access",
               "description": "Answer legal requests from the police and the courts, and only those.",
               "maturity": 4,
@@ -1729,7 +1729,7 @@
             },
             {
               "id": "crisis-readiness",
-              "name": "Crisis Preparation",
+              "name": "Crisis preparation",
               "short": "Crisis readiness",
               "description": "Be ready for storms, attacks and long power cuts, together with the authorities.",
               "maturity": 2.9,
@@ -1763,7 +1763,7 @@
           "children": [
             {
               "id": "licence-duties",
-              "name": "Licence Compliance",
+              "name": "Licence compliance",
               "short": "Licence duties",
               "description": "Keep the promises on coverage and quality that belong to each licence.",
               "maturity": 3.8,
@@ -1779,7 +1779,7 @@
             },
             {
               "id": "regulatory-affairs",
-              "name": "Regulatory Affairs",
+              "name": "Regulatory affairs",
               "short": "Regulatory affairs",
               "description": "Work with the regulator on prices and on access for other operators.",
               "maturity": 3.6,
@@ -1799,13 +1799,13 @@
     },
     {
       "id": "company-support",
-      "name": "Management and Support",
+      "name": "Management and support",
       "short": "Management",
       "description": "Give all teams the direction, the data, the money, the suppliers and the people that they need.",
       "children": [
         {
           "id": "direction-control",
-          "name": "Direction and Control",
+          "name": "Direction and control",
           "short": "Direction",
           "description": "Choose the direction of the company, and check that it stays in control.",
           "people": 3.8,
@@ -1823,7 +1823,7 @@
           "children": [
             {
               "id": "company-strategy",
-              "name": "Corporate Strategy Development",
+              "name": "Corporate strategy development",
               "short": "Strategy",
               "description": "Decide in which markets, networks and partners the company invests for the next ten years.",
               "maturity": 3.6,
@@ -1839,7 +1839,7 @@
             },
             {
               "id": "change-portfolio",
-              "name": "Change Portfolio Management",
+              "name": "Change portfolio management",
               "short": "Change portfolio",
               "description": "Choose the change projects, and make sure that they do not meet in the same systems.",
               "maturity": 2.3,
@@ -1855,7 +1855,7 @@
             },
             {
               "id": "enterprise-risk",
-              "name": "Enterprise Risk Management",
+              "name": "Enterprise risk management",
               "short": "Enterprise risk",
               "description": "Find what can harm the company most, and decide who acts on it.",
               "maturity": 2.9,
@@ -1871,7 +1871,7 @@
             },
             {
               "id": "legal-advice",
-              "name": "Legal Advice",
+              "name": "Legal advice",
               "short": "Legal advice",
               "description": "Write and check contracts, and handle disputes with customers, suppliers and other operators.",
               "maturity": 3.6,
@@ -1887,7 +1887,7 @@
             },
             {
               "id": "internal-audit",
-              "name": "Internal Audit",
+              "name": "Internal audit",
               "short": "Internal audit",
               "description": "Test independently that the controls work, from the mast to the bill, and report to the board.",
               "maturity": 3.7,
@@ -1905,7 +1905,7 @@
         },
         {
           "id": "data-technology",
-          "name": "Data and Technology",
+          "name": "Data and technology",
           "short": "Data and IT",
           "description": "Give all teams data that they can trust and systems that work.",
           "people": 3.4,
@@ -1923,7 +1923,7 @@
           "children": [
             {
               "id": "enterprise-architecture",
-              "name": "Enterprise Architecture",
+              "name": "Enterprise architecture",
               "short": "Architecture",
               "description": "Decide how the network, the systems and the data fit together, and remove duplicate systems.",
               "maturity": 2.4,
@@ -1939,7 +1939,7 @@
             },
             {
               "id": "network-inventory",
-              "name": "Network Inventory",
+              "name": "Network inventory",
               "short": "Network inventory",
               "description": "Know each cable, port, antenna and address in the network, and how they connect.",
               "maturity": 1.6,
@@ -1955,7 +1955,7 @@
             },
             {
               "id": "customer-records",
-              "name": "Customer Data Management",
+              "name": "Customer data management",
               "short": "Customer data",
               "description": "Keep one correct record of each customer, home and contract.",
               "maturity": 2.6,
@@ -1971,7 +1971,7 @@
             },
             {
               "id": "system-integration",
-              "name": "System Integration",
+              "name": "System integration",
               "short": "Integration",
               "description": "Let systems exchange data at once and without manual work.",
               "maturity": 2.9,
@@ -1987,7 +1987,7 @@
             },
             {
               "id": "software-delivery",
-              "name": "Software Delivery",
+              "name": "Software delivery",
               "short": "Software",
               "description": "Build and change software fast, in small and safe steps.",
               "maturity": 3.4,
@@ -2003,7 +2003,7 @@
             },
             {
               "id": "it-operation",
-              "name": "IT Operations",
+              "name": "IT operations",
               "short": "IT operation",
               "description": "Keep the systems of the company on, and repair them when they fail.",
               "maturity": 3.5,
@@ -2021,7 +2021,7 @@
         },
         {
           "id": "finance-supply",
-          "name": "Finance and Supply",
+          "name": "Finance and supply",
           "short": "Finance and supply",
           "description": "Decide where the money goes, and buy well.",
           "people": 3.7,
@@ -2039,7 +2039,7 @@
           "children": [
             {
               "id": "investment-planning",
-              "name": "Investment Planning",
+              "name": "Investment planning",
               "short": "Investment plan",
               "description": "Divide the money between fibre, radio, systems and other needs.",
               "maturity": 3.6,
@@ -2055,7 +2055,7 @@
             },
             {
               "id": "financial-control",
-              "name": "Financial Control",
+              "name": "Financial control",
               "short": "Financial control",
               "description": "Keep correct accounts, and explain the result.",
               "maturity": 4,
@@ -2071,7 +2071,7 @@
             },
             {
               "id": "supplier-management",
-              "name": "Supplier Management",
+              "name": "Supplier management",
               "short": "Suppliers",
               "description": "Choose suppliers, and have a second source for each important part.",
               "maturity": 2.8,
@@ -2089,7 +2089,7 @@
         },
         {
           "id": "people-skills",
-          "name": "People and Skills",
+          "name": "People and skills",
           "short": "People",
           "description": "Have enough people with the correct skills.",
           "people": 3.4,
@@ -2106,7 +2106,7 @@
           "children": [
             {
               "id": "workforce-planning",
-              "name": "Workforce Planning",
+              "name": "Workforce planning",
               "short": "Workforce plan",
               "description": "Know how many people and which skills the company needs in the next years.",
               "maturity": 3.1,
@@ -2122,7 +2122,7 @@
             },
             {
               "id": "technical-training",
-              "name": "Technical Training",
+              "name": "Technical training",
               "short": "Training",
               "description": "Teach radio, fibre and software skills, and give the necessary certificates.",
               "maturity": 2.9,
@@ -2153,7 +2153,7 @@
             },
             {
               "id": "pay-benefits",
-              "name": "Pay and Benefits",
+              "name": "Pay and benefits",
               "short": "Pay and benefits",
               "description": "Pay salaries, night shifts and sales bonuses correctly and on time.",
               "maturity": 3.8,
@@ -3513,73 +3513,73 @@
     "roots": [
       {
         "id": "market-sales",
-        "name": "Market and Sales",
+        "name": "Market and sales",
         "short": "Market and sales",
         "children": [
           {
             "id": "market-brand",
-            "name": "Market and Brand",
+            "name": "Market and brand",
             "short": "Market and brand",
             "children": [
-              { "id": "customer-insight", "name": "Customer Insight", "short": "Customer insight" },
-              { "id": "competitor-watch", "name": "Competitor Price Watch", "short": "Competitor prices" },
-              { "id": "brand-positioning", "name": "Brand Positioning", "short": "Brand" },
-              { "id": "campaign-targeting", "name": "Campaign Targeting", "short": "Campaigns" },
-              { "id": "loyalty-rewards", "name": "Loyalty Management", "short": "Loyalty" }
+              { "id": "customer-insight", "name": "Customer insight", "short": "Customer insight" },
+              { "id": "competitor-watch", "name": "Competitor price watch", "short": "Competitor prices" },
+              { "id": "brand-positioning", "name": "Brand positioning", "short": "Brand" },
+              { "id": "campaign-targeting", "name": "Campaign targeting", "short": "Campaigns" },
+              { "id": "loyalty-rewards", "name": "Loyalty management", "short": "Loyalty" }
             ]
           },
           {
             "id": "offer-design",
-            "name": "Offer Design",
+            "name": "Offer design",
             "short": "Offers",
             "children": [
-              { "id": "price-plan-design", "name": "Price Plan Design", "short": "Price plans" },
-              { "id": "bundle-design", "name": "Bundle Design", "short": "Bundles" },
-              { "id": "device-range", "name": "Device Range Selection", "short": "Device range" },
-              { "id": "content-offers", "name": "Content and Partner Sourcing", "short": "Partner content" }
+              { "id": "price-plan-design", "name": "Price plan design", "short": "Price plans" },
+              { "id": "bundle-design", "name": "Bundle design", "short": "Bundles" },
+              { "id": "device-range", "name": "Device range selection", "short": "Device range" },
+              { "id": "content-offers", "name": "Content and partner sourcing", "short": "Partner content" }
             ]
           },
           {
             "id": "consumer-sales",
-            "name": "Consumer Sales",
+            "name": "Consumer sales",
             "short": "Consumer sales",
             "children": [
-              { "id": "shop-sales", "name": "Shop Sales", "short": "Shops" },
-              { "id": "online-sales", "name": "Online Sales", "short": "Online sales" },
-              { "id": "device-financing", "name": "Device Financing", "short": "Device financing" }
+              { "id": "shop-sales", "name": "Shop sales", "short": "Shops" },
+              { "id": "online-sales", "name": "Online sales", "short": "Online sales" },
+              { "id": "device-financing", "name": "Device financing", "short": "Device financing" }
             ]
           },
           {
             "id": "business-sales",
-            "name": "Business Sales",
+            "name": "Business sales",
             "short": "Business sales",
             "children": [
               {
                 "id": "business-relations",
-                "name": "Business Account Management",
+                "name": "Business account management",
                 "short": "Business relations"
               },
               {
                 "id": "business-solutions",
-                "name": "Business Solution Design",
+                "name": "Business solution design",
                 "short": "Business solutions"
               },
-              { "id": "tender-response", "name": "Tender Response", "short": "Tenders" }
+              { "id": "tender-response", "name": "Tender response", "short": "Tenders" }
             ]
           },
           {
             "id": "wholesale",
-            "name": "Wholesale and Roaming",
+            "name": "Wholesale and roaming",
             "short": "Wholesale",
             "children": [
               {
                 "id": "wholesale-access",
-                "name": "Wholesale Access Provision",
+                "name": "Wholesale access provision",
                 "short": "Wholesale access"
               },
               {
                 "id": "roaming-agreements",
-                "name": "Roaming Agreement Management",
+                "name": "Roaming agreement management",
                 "short": "Roaming deals"
               }
             ]
@@ -3588,318 +3588,318 @@
       },
       {
         "id": "customer-care",
-        "name": "Customer Care",
+        "name": "Customer care",
         "short": "Customer care",
         "children": [
           {
             "id": "joining",
-            "name": "Joining the Company",
+            "name": "Joining the company",
             "short": "Joining",
             "children": [
-              { "id": "address-check", "name": "Coverage and Address Check", "short": "Address check" },
+              { "id": "address-check", "name": "Coverage and address check", "short": "Address check" },
               {
                 "id": "identity-credit-check",
-                "name": "Identity and Credit Check",
+                "name": "Identity and credit check",
                 "short": "Identity and credit"
               },
-              { "id": "number-porting", "name": "Number Porting", "short": "Number porting" },
-              { "id": "sim-supply", "name": "SIM and eSIM Supply", "short": "SIM supply" }
+              { "id": "number-porting", "name": "Number porting", "short": "Number porting" },
+              { "id": "sim-supply", "name": "SIM and eSIM supply", "short": "SIM supply" }
             ]
           },
           {
             "id": "customer-support",
-            "name": "Customer Support",
+            "name": "Customer support",
             "short": "Support",
             "children": [
-              { "id": "enquiry-handling", "name": "Customer Enquiry Handling", "short": "Enquiries" },
-              { "id": "self-service", "name": "Web Self-Care", "short": "Web self-care" },
-              { "id": "complaint-resolution", "name": "Complaint Resolution", "short": "Complaints" }
+              { "id": "enquiry-handling", "name": "Customer enquiry handling", "short": "Enquiries" },
+              { "id": "self-service", "name": "Web self-care", "short": "Web self-care" },
+              { "id": "complaint-resolution", "name": "Complaint resolution", "short": "Complaints" }
             ]
           },
           {
             "id": "customer-loyalty",
-            "name": "Customer Loyalty",
+            "name": "Customer loyalty",
             "short": "Loyalty",
             "children": [
-              { "id": "churn-prediction", "name": "Churn Prediction", "short": "Churn prediction" },
-              { "id": "contract-renewal", "name": "Contract Renewal", "short": "Renewals" }
+              { "id": "churn-prediction", "name": "Churn prediction", "short": "Churn prediction" },
+              { "id": "contract-renewal", "name": "Contract renewal", "short": "Renewals" }
             ]
           }
         ]
       },
       {
         "id": "service-delivery",
-        "name": "Service Delivery",
+        "name": "Service delivery",
         "short": "Service delivery",
         "children": [
           {
             "id": "order-handling",
-            "name": "Order Handling",
+            "name": "Order handling",
             "short": "Orders",
             "children": [
-              { "id": "order-capture", "name": "Order Capture", "short": "Order capture" },
-              { "id": "paper-forms", "name": "Paper Order Forms" },
-              { "id": "order-coordination", "name": "Order Coordination", "short": "Order coordination" }
+              { "id": "order-capture", "name": "Order capture", "short": "Order capture" },
+              { "id": "paper-forms", "name": "Paper order forms" },
+              { "id": "order-coordination", "name": "Order coordination", "short": "Order coordination" }
             ]
           },
           {
             "id": "service-activation",
-            "name": "Service Activation",
+            "name": "Service activation",
             "short": "Activation",
             "children": [
               {
                 "id": "mobile-activation",
-                "name": "Mobile Service Activation",
+                "name": "Mobile service activation",
                 "short": "Mobile activation"
               },
               {
                 "id": "broadband-activation",
-                "name": "Broadband Activation",
+                "name": "Broadband activation",
                 "short": "Broadband activation"
               },
-              { "id": "business-activation", "name": "Business Line Activation", "short": "Business lines" }
+              { "id": "business-activation", "name": "Business line activation", "short": "Business lines" }
             ]
           },
           {
             "id": "home-installation",
-            "name": "Home Installation",
+            "name": "Home installation",
             "short": "Installation",
             "children": [
-              { "id": "visit-booking", "name": "Installation Visit Booking", "short": "Visit booking" },
+              { "id": "visit-booking", "name": "Installation visit booking", "short": "Visit booking" },
               {
                 "id": "in-home-installation",
-                "name": "In-Home Installation",
+                "name": "In-home installation",
                 "short": "Home installation"
               },
-              { "id": "home-equipment", "name": "Home Equipment Supply", "short": "Home equipment" }
+              { "id": "home-equipment", "name": "Home equipment supply", "short": "Home equipment" }
             ]
           }
         ]
       },
       {
         "id": "network-build",
-        "name": "Network Build",
+        "name": "Network build",
         "short": "Network build",
         "children": [
           {
             "id": "network-planning",
-            "name": "Network Planning",
+            "name": "Network planning",
             "short": "Network planning",
             "children": [
-              { "id": "radio-coverage", "name": "Radio Coverage Planning", "short": "Radio coverage" },
-              { "id": "capacity-planning", "name": "Network Capacity Planning", "short": "Capacity" },
-              { "id": "fibre-areas", "name": "Line Area Planning", "short": "Line areas" },
-              { "id": "spectrum-planning", "name": "Spectrum Management", "short": "Spectrum" }
+              { "id": "radio-coverage", "name": "Radio coverage planning", "short": "Radio coverage" },
+              { "id": "capacity-planning", "name": "Network capacity planning", "short": "Capacity" },
+              { "id": "fibre-areas", "name": "Line area planning", "short": "Line areas" },
+              { "id": "spectrum-planning", "name": "Spectrum management", "short": "Spectrum" }
             ]
           },
           {
             "id": "sites-permits",
-            "name": "Sites and Permits",
+            "name": "Sites and permits",
             "short": "Sites and permits",
             "children": [
-              { "id": "site-acquisition", "name": "Site Acquisition", "short": "New sites" },
-              { "id": "permits-wayleaves", "name": "Permit and Wayleave Acquisition", "short": "Permits" },
-              { "id": "site-sharing", "name": "Mast and Site Sharing", "short": "Site sharing" }
+              { "id": "site-acquisition", "name": "Site acquisition", "short": "New sites" },
+              { "id": "permits-wayleaves", "name": "Permit and wayleave acquisition", "short": "Permits" },
+              { "id": "site-sharing", "name": "Mast and site sharing", "short": "Site sharing" }
             ]
           },
           {
             "id": "network-construction",
-            "name": "Network Construction",
+            "name": "Network construction",
             "short": "Construction",
             "children": [
-              { "id": "radio-sites", "name": "Radio Site Construction", "short": "Radio sites" },
+              { "id": "radio-sites", "name": "Radio site construction", "short": "Radio sites" },
               {
                 "id": "fibre-construction",
-                "name": "Fibre Network Construction",
+                "name": "Fibre network construction",
                 "short": "Fibre construction"
               },
               {
                 "id": "network-decommissioning",
-                "name": "Network Decommissioning",
+                "name": "Network decommissioning",
                 "short": "Decommissioning"
               },
-              { "id": "network-inventory", "name": "Network Inventory", "short": "Network inventory" },
-              { "id": "build-acceptance", "name": "Construction Acceptance", "short": "Build acceptance" }
+              { "id": "network-inventory", "name": "Network inventory", "short": "Network inventory" },
+              { "id": "build-acceptance", "name": "Construction acceptance", "short": "Build acceptance" }
             ]
           }
         ]
       },
       {
         "id": "network-operations",
-        "name": "Network Operations",
+        "name": "Network operations",
         "short": "Network operations",
         "children": [
           {
             "id": "network-supervision",
-            "name": "Network Supervision",
+            "name": "Network supervision",
             "short": "Supervision",
             "children": [
-              { "id": "network-monitoring", "name": "Network Monitoring", "short": "Monitoring" },
-              { "id": "fault-diagnosis", "name": "Customer Fault Diagnosis", "short": "Fault diagnosis" },
-              { "id": "outage-restoration", "name": "Outage Restoration", "short": "Restoration" },
-              { "id": "change-control", "name": "Network Change Control", "short": "Change control" },
-              { "id": "radio-tuning", "name": "Radio Performance Tuning", "short": "Radio tuning" }
+              { "id": "network-monitoring", "name": "Network monitoring", "short": "Monitoring" },
+              { "id": "fault-diagnosis", "name": "Customer fault diagnosis", "short": "Fault diagnosis" },
+              { "id": "outage-restoration", "name": "Outage restoration", "short": "Restoration" },
+              { "id": "change-control", "name": "Network change control", "short": "Change control" },
+              { "id": "radio-tuning", "name": "Radio performance tuning", "short": "Radio tuning" }
             ]
           },
           {
             "id": "core-services",
-            "name": "Core Network Services",
+            "name": "Core network services",
             "short": "Core services",
             "children": [
               {
                 "id": "voice-messaging",
-                "name": "Voice and Message Delivery",
+                "name": "Voice and message delivery",
                 "short": "Voice and messages"
               },
-              { "id": "mobile-data", "name": "Mobile Data Delivery", "short": "Mobile data" },
-              { "id": "internet-access", "name": "Internet Access Delivery", "short": "Internet access" },
-              { "id": "tv-streaming", "name": "Cable TV Distribution", "short": "Cable TV" },
-              { "id": "phone-directory", "name": "Phone Directory Service" }
+              { "id": "mobile-data", "name": "Mobile data delivery", "short": "Mobile data" },
+              { "id": "internet-access", "name": "Internet access delivery", "short": "Internet access" },
+              { "id": "tv-streaming", "name": "Cable TV distribution", "short": "Cable TV" },
+              { "id": "phone-directory", "name": "Phone directory service" }
             ]
           },
           {
             "id": "field-service",
-            "name": "Field Service",
+            "name": "Field service",
             "short": "Field service",
             "children": [
-              { "id": "technician-dispatch", "name": "Technician Dispatch", "short": "Dispatch" },
-              { "id": "site-maintenance", "name": "Site Maintenance", "short": "Site maintenance" },
-              { "id": "spare-parts", "name": "Spare Parts Supply", "short": "Spare parts" },
-              { "id": "pay-phones", "name": "Pay Phone Upkeep" }
+              { "id": "technician-dispatch", "name": "Technician dispatch", "short": "Dispatch" },
+              { "id": "site-maintenance", "name": "Site maintenance", "short": "Site maintenance" },
+              { "id": "spare-parts", "name": "Spare parts supply", "short": "Spare parts" },
+              { "id": "pay-phones", "name": "Pay phone upkeep" }
             ]
           },
           {
             "id": "site-energy",
-            "name": "Site Energy",
+            "name": "Site energy",
             "short": "Site energy",
-            "children": [{ "id": "energy-supply", "name": "Energy Supply", "short": "Energy supply" }]
+            "children": [{ "id": "energy-supply", "name": "Energy supply", "short": "Energy supply" }]
           }
         ]
       },
       {
         "id": "billing-revenue",
-        "name": "Billing and Revenue",
+        "name": "Billing and revenue",
         "short": "Billing",
         "children": [
           {
             "id": "usage-charging",
-            "name": "Usage and Charging",
+            "name": "Usage and charging",
             "short": "Charging",
             "children": [
-              { "id": "usage-records", "name": "Usage Record Collection", "short": "Usage records" },
-              { "id": "real-time-charging", "name": "Real-Time Charging", "short": "Real-time charging" },
+              { "id": "usage-records", "name": "Usage record collection", "short": "Usage records" },
+              { "id": "real-time-charging", "name": "Real-time charging", "short": "Real-time charging" },
               {
                 "id": "interconnect-settlement",
-                "name": "Interconnect Settlement",
+                "name": "Interconnect settlement",
                 "short": "Interconnect"
               }
             ]
           },
           {
             "id": "billing-payment",
-            "name": "Billing and Payment",
+            "name": "Billing and payment",
             "short": "Billing",
             "children": [
               { "id": "invoicing", "name": "Invoicing", "short": "Invoices" },
-              { "id": "payment-collection", "name": "Payment Collection", "short": "Payments" },
-              { "id": "debt-recovery", "name": "Debt Recovery", "short": "Debt recovery" }
+              { "id": "payment-collection", "name": "Payment collection", "short": "Payments" },
+              { "id": "debt-recovery", "name": "Debt recovery", "short": "Debt recovery" }
             ]
           },
           {
             "id": "revenue-protection",
-            "name": "Revenue Protection",
+            "name": "Revenue protection",
             "short": "Revenue protection",
             "children": [
-              { "id": "revenue-leaks", "name": "Revenue Leak Detection", "short": "Revenue leaks" },
-              { "id": "telecom-fraud", "name": "Telecom Fraud Detection", "short": "Fraud" }
+              { "id": "revenue-leaks", "name": "Revenue leak detection", "short": "Revenue leaks" },
+              { "id": "telecom-fraud", "name": "Telecom fraud detection", "short": "Fraud" }
             ]
           }
         ]
       },
       {
         "id": "trust-regulation",
-        "name": "Trust and Regulation",
+        "name": "Trust and regulation",
         "short": "Trust",
         "children": [
           {
             "id": "security",
             "name": "Security",
             "children": [
-              { "id": "network-security", "name": "Network Security", "short": "Network security" },
-              { "id": "data-privacy", "name": "Customer Data Protection", "short": "Data privacy" }
+              { "id": "network-security", "name": "Network security", "short": "Network security" },
+              { "id": "data-privacy", "name": "Customer data protection", "short": "Data privacy" }
             ]
           },
           {
             "id": "public-duties",
-            "name": "Public Duties",
+            "name": "Public duties",
             "short": "Public duties",
             "children": [
-              { "id": "emergency-calls", "name": "Emergency Call Routing", "short": "Emergency calls" },
-              { "id": "lawful-access", "name": "Lawful Access Support", "short": "Lawful access" },
-              { "id": "crisis-readiness", "name": "Crisis Preparation", "short": "Crisis readiness" }
+              { "id": "emergency-calls", "name": "Emergency call routing", "short": "Emergency calls" },
+              { "id": "lawful-access", "name": "Lawful access support", "short": "Lawful access" },
+              { "id": "crisis-readiness", "name": "Crisis preparation", "short": "Crisis readiness" }
             ]
           },
           {
             "id": "regulation",
             "name": "Regulation",
             "children": [
-              { "id": "licence-duties", "name": "Licence Compliance", "short": "Licence duties" },
-              { "id": "regulatory-affairs", "name": "Regulatory Affairs", "short": "Regulatory affairs" }
+              { "id": "licence-duties", "name": "Licence compliance", "short": "Licence duties" },
+              { "id": "regulatory-affairs", "name": "Regulatory affairs", "short": "Regulatory affairs" }
             ]
           }
         ]
       },
       {
         "id": "company-support",
-        "name": "Management and Support",
+        "name": "Management and support",
         "short": "Management",
         "children": [
           {
             "id": "direction-control",
-            "name": "Direction and Control",
+            "name": "Direction and control",
             "short": "Direction",
             "children": [
-              { "id": "company-strategy", "name": "Corporate Strategy Development", "short": "Strategy" },
+              { "id": "company-strategy", "name": "Corporate strategy development", "short": "Strategy" },
               {
                 "id": "change-portfolio",
-                "name": "Change Portfolio Management",
+                "name": "Change portfolio management",
                 "short": "Change portfolio"
               },
-              { "id": "enterprise-risk", "name": "Enterprise Risk Management", "short": "Enterprise risk" },
-              { "id": "legal-advice", "name": "Legal Advice", "short": "Legal advice" },
-              { "id": "internal-audit", "name": "Internal Audit", "short": "Internal audit" }
+              { "id": "enterprise-risk", "name": "Enterprise risk management", "short": "Enterprise risk" },
+              { "id": "legal-advice", "name": "Legal advice", "short": "Legal advice" },
+              { "id": "internal-audit", "name": "Internal audit", "short": "Internal audit" }
             ]
           },
           {
             "id": "data-technology",
-            "name": "Data and Technology",
+            "name": "Data and technology",
             "short": "Data and IT",
             "children": [
-              { "id": "customer-records", "name": "Customer Data Management", "short": "Customer data" },
-              { "id": "system-integration", "name": "System Integration", "short": "Integration" },
-              { "id": "software-delivery", "name": "Software Delivery", "short": "Software" },
-              { "id": "it-operation", "name": "IT Operations", "short": "IT operation" }
+              { "id": "customer-records", "name": "Customer data management", "short": "Customer data" },
+              { "id": "system-integration", "name": "System integration", "short": "Integration" },
+              { "id": "software-delivery", "name": "Software delivery", "short": "Software" },
+              { "id": "it-operation", "name": "IT operations", "short": "IT operation" }
             ]
           },
           {
             "id": "finance-supply",
-            "name": "Finance and Supply",
+            "name": "Finance and supply",
             "short": "Finance and supply",
             "children": [
-              { "id": "investment-planning", "name": "Investment Planning", "short": "Investment plan" },
-              { "id": "financial-control", "name": "Financial Control", "short": "Financial control" },
-              { "id": "supplier-management", "name": "Supplier Management", "short": "Suppliers" }
+              { "id": "investment-planning", "name": "Investment planning", "short": "Investment plan" },
+              { "id": "financial-control", "name": "Financial control", "short": "Financial control" },
+              { "id": "supplier-management", "name": "Supplier management", "short": "Suppliers" }
             ]
           },
           {
             "id": "people-skills",
-            "name": "People and Skills",
+            "name": "People and skills",
             "short": "People",
             "children": [
-              { "id": "workforce-planning", "name": "Workforce Planning", "short": "Workforce plan" },
-              { "id": "technical-training", "name": "Technical Training", "short": "Training" },
+              { "id": "workforce-planning", "name": "Workforce planning", "short": "Workforce plan" },
+              { "id": "technical-training", "name": "Technical training", "short": "Training" },
               { "id": "recruitment", "name": "Recruitment" },
-              { "id": "pay-benefits", "name": "Pay and Benefits", "short": "Pay and benefits" }
+              { "id": "pay-benefits", "name": "Pay and benefits", "short": "Pay and benefits" }
             ]
           }
         ]

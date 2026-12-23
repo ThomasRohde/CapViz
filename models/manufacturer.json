@@ -28,13 +28,13 @@
  "roots": [
   {
    "id": "sales",
-   "name": "Market and Sales",
+   "name": "Market and sales",
    "short": "Sales",
    "description": "From a need in a customer's plant to a signed order.",
    "children": [
     {
      "id": "market-development",
-     "name": "Market Development",
+     "name": "Market development",
      "short": "Market development",
      "description": "The industries and countries where the pumps are sold.",
      "people": 3.5,
@@ -45,9 +45,9 @@
      "partner": 3.1,
      "load": [51,48,51,48,47,53,54,52,62,67,77,78,71,70,59,57,50,50,52,53,51,47,47,52,46,53,48,48,48,49,47,51,52,55,66,68,79,85,81,75,59,59,54,51,50,52,51,51,52,52,48,51],
      "children": [
-      {"id":"market-analysis","name":"Market Analysis","short":"Market analysis","description":"Follows demand, competitors and projects in each industry.","maturity":3,"target":3.5,"importance":3,"spend":1.3,"lead":38,"assessed":"2025-11-01","ai":65,"seen":0,"tolerance":336,"restart":1},
-      {"id":"segment-offer","name":"Segment Offer Design","short":"Segment offer","description":"Defines the offer for water works, food plants, ships and the chemical industry.","maturity":3,"target":4,"importance":4,"spend":1.1,"lead":49,"assessed":"2026-04-01","ai":30,"seen":40,"tolerance":336,"restart":2},
-      {"id":"trade-promotion","name":"Trade Fairs and Promotion","short":"Trade fairs","description":"Shows products at fairs, in trade media and on the web.","maturity":3.5,"target":3.5,"importance":2,"spend":4.6,"lead":33,"assessed":"2025-06-01","ai":35,"seen":95,"tolerance":168,"restart":2}
+      {"id":"market-analysis","name":"Market analysis","short":"Market analysis","description":"Follows demand, competitors and projects in each industry.","maturity":3,"target":3.5,"importance":3,"spend":1.3,"lead":38,"assessed":"2025-11-01","ai":65,"seen":0,"tolerance":336,"restart":1},
+      {"id":"segment-offer","name":"Segment offer design","short":"Segment offer","description":"Defines the offer for water works, food plants, ships and the chemical industry.","maturity":3,"target":4,"importance":4,"spend":1.1,"lead":49,"assessed":"2026-04-01","ai":30,"seen":40,"tolerance":336,"restart":2},
+      {"id":"trade-promotion","name":"Trade fairs and promotion","short":"Trade fairs","description":"Shows products at fairs, in trade media and on the web.","maturity":3.5,"target":3.5,"importance":2,"spend":4.6,"lead":33,"assessed":"2025-06-01","ai":35,"seen":95,"tolerance":168,"restart":2}
      ]
     },
     {
@@ -64,15 +64,15 @@
      "decision": "ours",
      "load": [71,59,66,67,71,73,79,82,90,92,95,94,93,81,75,67,70,67,65,59,64,68,64,59,63,63,65,68,61,68,59,63,65,71,76,79,86,98,98,93,85,84,76,73,71,63,66,75,86,92,83,77],
      "children": [
-      {"id":"application-engineering","name":"Application Engineering","short":"Application engineering","description":"Finds the correct pump for a liquid, a pressure and a place.","maturity":4.5,"target":4.5,"importance":5,"spend":7.8,"lead":86,"assessed":"2026-09-01","ai":40,"seen":90,"tolerance":24,"restart":1},
-      {"id":"product-configuration","name":"Product Configuration","short":"Configuration","description":"Makes a valid product from options, without help from an engineer.","maturity":2,"target":4.5,"importance":5,"spend":2.1,"lead":34,"assessed":"2026-05-01","ai":80,"seen":85,"tolerance":24,"restart":8},
+      {"id":"application-engineering","name":"Application engineering","short":"Application engineering","description":"Finds the correct pump for a liquid, a pressure and a place.","maturity":4.5,"target":4.5,"importance":5,"spend":7.8,"lead":86,"assessed":"2026-09-01","ai":40,"seen":90,"tolerance":24,"restart":1},
+      {"id":"product-configuration","name":"Product configuration","short":"Configuration","description":"Makes a valid product from options, without help from an engineer.","maturity":2,"target":4.5,"importance":5,"spend":2.1,"lead":34,"assessed":"2026-05-01","ai":80,"seen":85,"tolerance":24,"restart":8},
       {"id":"quotation","name":"Quotation","short":"Quotation","description":"Gives a price, a delivery date and the terms for a request.","maturity":3,"target":4.5,"importance":4,"spend":5.2,"lead":42,"assessed":"2026-05-01","ai":75,"seen":90,"tolerance":24,"restart":2},
-      {"id":"dealer-support","name":"Dealer Support","short":"Dealers","description":"Helps dealers in other countries with training, prices and stock.","maturity":3,"target":4,"importance":4,"spend":3.4,"lead":45,"assessed":"2025-10-01","ai":45,"seen":50,"tolerance":24,"restart":1}
+      {"id":"dealer-support","name":"Dealer support","short":"Dealers","description":"Helps dealers in other countries with training, prices and stock.","maturity":3,"target":4,"importance":4,"spend":3.4,"lead":45,"assessed":"2025-10-01","ai":45,"seen":50,"tolerance":24,"restart":1}
      ]
     },
     {
      "id": "order-desk",
-     "name": "Customer Orders",
+     "name": "Customer orders",
      "short": "Orders",
      "description": "The agreement with the customer, and each change to it.",
      "people": 4,
@@ -84,22 +84,22 @@
      "decision": "theirs",
      "load": [77,77,68,64,62,69,64,68,67,78,78,87,85,84,82,75,71,65,66,62,71,68,62,70,70,66,67,69,67,63,64,70,69,65,66,68,78,83,83,89,84,82,77,73,67,70,81,92,100,105,105,97],
      "children": [
-      {"id":"order-acceptance","name":"Order Acceptance","short":"Order acceptance","description":"Checks that an order is complete, correct and possible before it goes to the plant.","maturity":3.5,"target":4.5,"importance":4,"spend":2.9,"lead":39,"assessed":"2026-06-01","ai":75,"seen":45,"tolerance":24,"restart":2},
-      {"id":"delivery-date","name":"Delivery Date Promise","short":"Date promise","description":"Gives a date from real capacity and real material.","maturity":1.5,"target":4.5,"importance":5,"spend":0.9,"lead":21,"assessed":"2026-06-01","ai":80,"seen":100,"tolerance":24,"restart":36},
-      {"id":"credit-control","name":"Customer Credit Control","short":"Customer credit","description":"Decides how much a customer can buy before the last bill is paid.","maturity":3.5,"target":4,"importance":3,"spend":0.7,"lead":30,"assessed":"2025-05-01","ai":75,"seen":15,"tolerance":24,"restart":1}
+      {"id":"order-acceptance","name":"Order acceptance","short":"Order acceptance","description":"Checks that an order is complete, correct and possible before it goes to the plant.","maturity":3.5,"target":4.5,"importance":4,"spend":2.9,"lead":39,"assessed":"2026-06-01","ai":75,"seen":45,"tolerance":24,"restart":2},
+      {"id":"delivery-date","name":"Delivery date promise","short":"Date promise","description":"Gives a date from real capacity and real material.","maturity":1.5,"target":4.5,"importance":5,"spend":0.9,"lead":21,"assessed":"2026-06-01","ai":80,"seen":100,"tolerance":24,"restart":36},
+      {"id":"credit-control","name":"Customer credit control","short":"Customer credit","description":"Decides how much a customer can buy before the last bill is paid.","maturity":3.5,"target":4,"importance":3,"spend":0.7,"lead":30,"assessed":"2025-05-01","ai":75,"seen":15,"tolerance":24,"restart":1}
      ]
     }
    ]
   },
   {
    "id": "development",
-   "name": "Product Development",
+   "name": "Product development",
    "short": "Development",
    "description": "New products, and better versions of the old ones.",
    "children": [
     {
      "id": "product-planning",
-     "name": "Product Planning",
+     "name": "Product planning",
      "short": "Product planning",
      "description": "Which products to make, to change and to stop.",
      "people": 3.5,
@@ -110,14 +110,14 @@
      "partner": 2.9,
      "load": [44,51,56,57,58,65,72,73,68,65,62,56,55,49,47,45,47,44,45,46,48,44,49,47,50,47,47,48,46,51,51,58,65,72,84,83,85,74,66,58,58,53,51,49,48,46,44,50,46,51,48,48],
      "children": [
-      {"id":"product-roadmap","name":"Product Roadmap Planning","short":"Roadmap","description":"Decides which products to develop in the next five years.","maturity":3.5,"target":4,"importance":5,"spend":1.2,"lead":52,"assessed":"2026-03-01","ai":20,"seen":10,"tolerance":720,"restart":1},
-      {"id":"variant-control","name":"Variant Control","short":"Variants","description":"Limits the number of versions that the plants must make.","maturity":1.5,"target":4,"importance":5,"spend":0.8,"lead":17,"assessed":"2024-10-01","ai":55,"seen":0,"tolerance":336,"restart":4},
-      {"id":"target-costing","name":"Target Costing","short":"Target cost","description":"Sets the cost that a new product must reach before the design starts.","maturity":2.5,"target":4,"importance":4,"spend":0.7,"lead":35,"assessed":"2025-09-01","ai":50,"seen":0,"tolerance":336,"restart":2}
+      {"id":"product-roadmap","name":"Product roadmap planning","short":"Roadmap","description":"Decides which products to develop in the next five years.","maturity":3.5,"target":4,"importance":5,"spend":1.2,"lead":52,"assessed":"2026-03-01","ai":20,"seen":10,"tolerance":720,"restart":1},
+      {"id":"variant-control","name":"Variant control","short":"Variants","description":"Limits the number of versions that the plants must make.","maturity":1.5,"target":4,"importance":5,"spend":0.8,"lead":17,"assessed":"2024-10-01","ai":55,"seen":0,"tolerance":336,"restart":4},
+      {"id":"target-costing","name":"Target costing","short":"Target cost","description":"Sets the cost that a new product must reach before the design starts.","maturity":2.5,"target":4,"importance":4,"spend":0.7,"lead":35,"assessed":"2025-09-01","ai":50,"seen":0,"tolerance":336,"restart":2}
      ]
     },
     {
      "id": "design",
-     "name": "Product Design",
+     "name": "Product design",
      "short": "Design",
      "description": "The idea, the drawing and the proof that it works.",
      "people": 4.5,
@@ -129,15 +129,15 @@
      "decision": "ours",
      "load": [75,77,76,74,77,74,77,75,73,75,86,90,90,90,96,100,100,89,93,87,79,81,72,74,76,78,76,71,73,73,78,73,76,76,76,79,90,92,101,101,103,104,110,100,98,89,89,85,81,80,76,71],
      "children": [
-      {"id":"hydraulic-design","name":"Hydraulic Design","short":"Hydraulics","description":"Shapes the parts that move the liquid, so that the pump uses little energy.","maturity":4.5,"target":5,"importance":5,"spend":9.4,"lead":91,"assessed":"2026-10-01","ai":45,"seen":5,"tolerance":168,"restart":2},
-      {"id":"mechanical-design","name":"Mechanical Design","short":"Mechanics","description":"Designs the housing, the shaft and the seals for a long life.","maturity":4,"target":4.5,"importance":4,"spend":11.8,"lead":70,"assessed":"2026-08-01","ai":40,"seen":5,"tolerance":168,"restart":2},
-      {"id":"control-design","name":"Electronics and Control Design","short":"Electronics","description":"Designs the motor control, the sensors and the software in the pump.","maturity":2.5,"target":4.5,"importance":5,"spend":8.7,"lead":48,"assessed":"2026-08-01","ai":45,"seen":10,"tolerance":168,"restart":4},
-      {"id":"prototype-test","name":"Prototype Testing","short":"Prototype tests","description":"Tests a new product until it breaks, and learns from it.","maturity":4,"target":4,"importance":4,"spend":6.2,"lead":73,"assessed":"2026-02-01","ai":20,"seen":0,"tolerance":168,"restart":24}
+      {"id":"hydraulic-design","name":"Hydraulic design","short":"Hydraulics","description":"Shapes the parts that move the liquid, so that the pump uses little energy.","maturity":4.5,"target":5,"importance":5,"spend":9.4,"lead":91,"assessed":"2026-10-01","ai":45,"seen":5,"tolerance":168,"restart":2},
+      {"id":"mechanical-design","name":"Mechanical design","short":"Mechanics","description":"Designs the housing, the shaft and the seals for a long life.","maturity":4,"target":4.5,"importance":4,"spend":11.8,"lead":70,"assessed":"2026-08-01","ai":40,"seen":5,"tolerance":168,"restart":2},
+      {"id":"control-design","name":"Electronics and control design","short":"Electronics","description":"Designs the motor control, the sensors and the software in the pump.","maturity":2.5,"target":4.5,"importance":5,"spend":8.7,"lead":48,"assessed":"2026-08-01","ai":45,"seen":10,"tolerance":168,"restart":4},
+      {"id":"prototype-test","name":"Prototype testing","short":"Prototype tests","description":"Tests a new product until it breaks, and learns from it.","maturity":4,"target":4,"importance":4,"spend":6.2,"lead":73,"assessed":"2026-02-01","ai":20,"seen":0,"tolerance":168,"restart":24}
      ]
     },
     {
      "id": "product-data",
-     "name": "Product Data",
+     "name": "Product data",
      "short": "Product data",
      "description": "The facts that production, purchasing and service use.",
      "people": 3.5,
@@ -149,16 +149,16 @@
      "decision": "theirs",
      "load": [61,67,66,67,60,58,65,57,59,64,64,61,58,66,67,75,74,83,86,88,86,80,78,74,64,65,63,60,58,66,59,59,63,58,59,60,67,69,72,85,92,95,93,98,84,84,73,72,69,65,59,61],
      "children": [
-      {"id":"parts-list","name":"Parts List Control","short":"Parts lists","description":"Keeps one valid parts list for each product, from design to service.","maturity":2.5,"target":4.5,"importance":5,"spend":2.4,"lead":32,"assessed":"2026-07-01","ai":70,"seen":0,"tolerance":8,"restart":6},
-      {"id":"design-change","name":"Design Change Control","short":"Design changes","description":"Decides a change, and brings it to drawings, stock and plants on one date.","maturity":2,"target":4.5,"importance":5,"spend":2.8,"lead":28,"assessed":"2026-07-01","ai":45,"seen":0,"tolerance":24,"restart":8},
-      {"id":"technical-documents","name":"Technical Documentation","short":"Manuals","description":"Writes manuals and safety documents in the language of the user.","maturity":3.5,"target":4,"importance":3,"spend":3.1,"lead":44,"assessed":"2025-08-01","ai":80,"seen":85,"tolerance":168,"restart":2}
+      {"id":"parts-list","name":"Parts list control","short":"Parts lists","description":"Keeps one valid parts list for each product, from design to service.","maturity":2.5,"target":4.5,"importance":5,"spend":2.4,"lead":32,"assessed":"2026-07-01","ai":70,"seen":0,"tolerance":8,"restart":6},
+      {"id":"design-change","name":"Design change control","short":"Design changes","description":"Decides a change, and brings it to drawings, stock and plants on one date.","maturity":2,"target":4.5,"importance":5,"spend":2.8,"lead":28,"assessed":"2026-07-01","ai":45,"seen":0,"tolerance":24,"restart":8},
+      {"id":"technical-documents","name":"Technical documentation","short":"Manuals","description":"Writes manuals and safety documents in the language of the user.","maturity":3.5,"target":4,"importance":3,"spend":3.1,"lead":44,"assessed":"2025-08-01","ai":80,"seen":85,"tolerance":168,"restart":2}
      ]
     }
    ]
   },
   {
    "id": "supply",
-   "name": "Sourcing and Material",
+   "name": "Sourcing and material",
    "short": "Supply",
    "description": "The material and the parts that come from others.",
    "children": [
@@ -176,10 +176,10 @@
      "decision": "theirs",
      "load": [55,54,56,62,73,80,83,79,73,69,57,58,56,53,55,58,56,57,57,52,56,58,51,54,55,53,52,53,52,59,58,57,56,56,55,53,59,56,56,65,68,75,84,87,89,89,85,73,68,60,61,55],
      "children": [
-      {"id":"category-sourcing","name":"Category Sourcing","short":"Categories","description":"Buys steel, castings, motors and bearings with one plan for each category.","maturity":3.5,"target":4,"importance":4,"spend":2.3,"lead":47,"assessed":"2026-04-01","ai":35,"seen":0,"tolerance":336,"restart":1},
-      {"id":"supplier-approval","name":"Supplier Approval","short":"Supplier approval","description":"Tests and approves a new supplier before the first order.","maturity":4,"target":4,"importance":4,"spend":1.4,"lead":54,"assessed":"2026-01-01","ai":30,"seen":0,"tolerance":168,"restart":2},
-      {"id":"supplier-development","name":"Supplier Development","short":"Supplier growth","description":"Helps important suppliers to improve quality and delivery.","maturity":2.5,"target":4,"importance":4,"spend":1.1,"lead":37,"assessed":"2025-07-01","ai":15,"seen":0,"tolerance":720,"restart":2},
-      {"id":"supply-risk","name":"Supply Risk Control","short":"Supply risk","description":"Finds parts that come from only one source, and prepares a second one.","maturity":1.5,"target":4.5,"importance":5,"spend":0.6,"lead":18,"assessed":"2024-09-01","ai":60,"seen":0,"tolerance":168,"restart":48}
+      {"id":"category-sourcing","name":"Category sourcing","short":"Categories","description":"Buys steel, castings, motors and bearings with one plan for each category.","maturity":3.5,"target":4,"importance":4,"spend":2.3,"lead":47,"assessed":"2026-04-01","ai":35,"seen":0,"tolerance":336,"restart":1},
+      {"id":"supplier-approval","name":"Supplier approval","short":"Supplier approval","description":"Tests and approves a new supplier before the first order.","maturity":4,"target":4,"importance":4,"spend":1.4,"lead":54,"assessed":"2026-01-01","ai":30,"seen":0,"tolerance":168,"restart":2},
+      {"id":"supplier-development","name":"Supplier development","short":"Supplier growth","description":"Helps important suppliers to improve quality and delivery.","maturity":2.5,"target":4,"importance":4,"spend":1.1,"lead":37,"assessed":"2025-07-01","ai":15,"seen":0,"tolerance":720,"restart":2},
+      {"id":"supply-risk","name":"Supply risk control","short":"Supply risk","description":"Finds parts that come from only one source, and prepares a second one.","maturity":1.5,"target":4.5,"importance":5,"spend":0.6,"lead":18,"assessed":"2024-09-01","ai":60,"seen":0,"tolerance":168,"restart":48}
      ]
     },
     {
@@ -195,14 +195,14 @@
      "partner": 3.4,
      "load": [70,67,79,80,82,79,76,68,67,62,63,65,68,68,67,61,66,69,68,59,61,60,67,63,66,67,66,64,69,75,87,98,107,98,88,82,69,70,67,68,62,67,69,76,83,88,84,79,75,73,69,67],
      "children": [
-      {"id":"material-ordering","name":"Material Ordering","short":"Material orders","description":"Orders material on time from the needs of the plants.","maturity":3.5,"target":4,"importance":4,"spend":3.2,"lead":41,"assessed":"2026-05-01","ai":80,"seen":0,"tolerance":24,"restart":2},
-      {"id":"supplier-follow-up","name":"Supplier Delivery Follow-Up","short":"Delivery follow-up","description":"Sees a late delivery early, and finds another way.","maturity":2.5,"target":4,"importance":4,"spend":1.9,"lead":29,"assessed":"2025-12-01","ai":75,"seen":0,"tolerance":24,"restart":4},
-      {"id":"incoming-inspection","name":"Incoming Inspection","short":"Incoming check","description":"Measures and tests material before it goes to the shelf.","maturity":4,"target":4,"importance":3,"spend":2.6,"lead":51,"assessed":"2026-03-01","ai":45,"seen":0,"tolerance":24,"restart":1}
+      {"id":"material-ordering","name":"Material ordering","short":"Material orders","description":"Orders material on time from the needs of the plants.","maturity":3.5,"target":4,"importance":4,"spend":3.2,"lead":41,"assessed":"2026-05-01","ai":80,"seen":0,"tolerance":24,"restart":2},
+      {"id":"supplier-follow-up","name":"Supplier delivery follow-up","short":"Delivery follow-up","description":"Sees a late delivery early, and finds another way.","maturity":2.5,"target":4,"importance":4,"spend":1.9,"lead":29,"assessed":"2025-12-01","ai":75,"seen":0,"tolerance":24,"restart":4},
+      {"id":"incoming-inspection","name":"Incoming inspection","short":"Incoming check","description":"Measures and tests material before it goes to the shelf.","maturity":4,"target":4,"importance":3,"spend":2.6,"lead":51,"assessed":"2026-03-01","ai":45,"seen":0,"tolerance":24,"restart":1}
      ]
     },
     {
      "id": "material-store",
-     "name": "Material Stores",
+     "name": "Material stores",
      "short": "Stores",
      "description": "Parts and material that wait for work.",
      "people": 3.5,
@@ -213,21 +213,21 @@
      "partner": 3.2,
      "load": [72,66,64,59,63,58,62,62,58,57,62,64,56,58,60,57,60,58,58,56,57,58,63,61,59,59,52,42,41,48,67,77,90,88,83,77,72,62,64,62,63,60,61,63,63,64,59,67,73,85,96,87],
      "children": [
-      {"id":"stock-control","name":"Material Stock Control","short":"Material stock","description":"Decides how much to keep of each part, and counts what is there.","maturity":3,"target":4,"importance":4,"spend":1.8,"lead":36,"assessed":"2026-02-01","ai":75,"seen":0,"tolerance":24,"restart":3},
-      {"id":"line-supply","name":"Line Supply","short":"Line supply","description":"Brings the correct parts to each workplace before they are needed.","maturity":3,"target":4,"importance":4,"spend":5.7,"lead":43,"assessed":"2026-02-01","ai":35,"seen":0,"tolerance":2,"restart":1}
+      {"id":"stock-control","name":"Material stock control","short":"Material stock","description":"Decides how much to keep of each part, and counts what is there.","maturity":3,"target":4,"importance":4,"spend":1.8,"lead":36,"assessed":"2026-02-01","ai":75,"seen":0,"tolerance":24,"restart":3},
+      {"id":"line-supply","name":"Line supply","short":"Line supply","description":"Brings the correct parts to each workplace before they are needed.","maturity":3,"target":4,"importance":4,"spend":5.7,"lead":43,"assessed":"2026-02-01","ai":35,"seen":0,"tolerance":2,"restart":1}
      ]
     }
    ]
   },
   {
    "id": "planning",
-   "name": "Planning and Logistics",
+   "name": "Planning and logistics",
    "short": "Planning",
    "description": "The balance of demand, capacity and transport.",
    "children": [
     {
      "id": "demand-balance",
-     "name": "Demand and Capacity Balance",
+     "name": "Demand and capacity balance",
      "short": "Demand balance",
      "description": "One plan for sales, plants and suppliers.",
      "people": 4,
@@ -239,14 +239,14 @@
      "decision": "theirs",
      "load": [64,69,88,93,88,73,58,57,60,55,56,56,54,61,66,73,79,76,64,59,61,60,57,60,54,56,57,64,76,76,72,65,58,58,54,57,56,57,55,65,73,81,93,86,68,59,57,56,60,61,58,55],
      "children": [
-      {"id":"demand-forecast","name":"Demand Forecasting","short":"Demand forecast","description":"Estimates how many pumps and parts customers will order.","maturity":2,"target":4,"importance":5,"spend":0.9,"lead":26,"assessed":"2026-03-01","ai":80,"seen":0,"tolerance":168,"restart":4},
-      {"id":"volume-plan","name":"Sales and Operations Planning","short":"Monthly plan","description":"Agrees with sales, plants and finance what to make in the next months.","maturity":3,"target":4,"importance":4,"spend":0.8,"lead":40,"assessed":"2026-03-01","ai":45,"seen":0,"tolerance":168,"restart":2},
-      {"id":"capacity-plan","name":"Capacity Planning","short":"Capacity plan","description":"Compares the plan with the hours of machines and people.","maturity":2.5,"target":4,"importance":4,"spend":1.1,"lead":33,"assessed":"2025-10-01","ai":70,"seen":0,"tolerance":72,"restart":4}
+      {"id":"demand-forecast","name":"Demand forecasting","short":"Demand forecast","description":"Estimates how many pumps and parts customers will order.","maturity":2,"target":4,"importance":5,"spend":0.9,"lead":26,"assessed":"2026-03-01","ai":80,"seen":0,"tolerance":168,"restart":4},
+      {"id":"volume-plan","name":"Sales and operations planning","short":"Monthly plan","description":"Agrees with sales, plants and finance what to make in the next months.","maturity":3,"target":4,"importance":4,"spend":0.8,"lead":40,"assessed":"2026-03-01","ai":45,"seen":0,"tolerance":168,"restart":2},
+      {"id":"capacity-plan","name":"Capacity planning","short":"Capacity plan","description":"Compares the plan with the hours of machines and people.","maturity":2.5,"target":4,"importance":4,"spend":1.1,"lead":33,"assessed":"2025-10-01","ai":70,"seen":0,"tolerance":72,"restart":4}
      ]
     },
     {
      "id": "shop-planning",
-     "name": "Shop Floor Planning",
+     "name": "Shop floor planning",
      "short": "Shop floor plan",
      "description": "The order of work for this week and today.",
      "people": 4,
@@ -258,8 +258,8 @@
      "decision": "theirs",
      "load": [77,77,77,75,73,72,71,79,84,86,92,96,91,93,86,79,76,69,69,69,70,69,76,76,69,69,73,77,78,90,99,117,114,108,100,89,76,75,71,74,68,69,73,70,80,85,100,112,123,116,104,89],
      "children": [
-      {"id":"work-sequencing","name":"Work Sequencing","short":"Work sequence","description":"Sets the order of jobs on each machine and line.","maturity":2.5,"target":4,"importance":5,"spend":1.6,"lead":31,"assessed":"2026-08-01","ai":80,"seen":0,"tolerance":8,"restart":4},
-      {"id":"shortage-handling","name":"Shortage Handling","short":"Shortages","description":"Changes the plan when a part, a machine or a person is missing.","maturity":3.5,"target":4,"importance":4,"spend":1.3,"lead":50,"assessed":"2025-12-01","ai":55,"seen":0,"tolerance":4,"restart":1}
+      {"id":"work-sequencing","name":"Work sequencing","short":"Work sequence","description":"Sets the order of jobs on each machine and line.","maturity":2.5,"target":4,"importance":5,"spend":1.6,"lead":31,"assessed":"2026-08-01","ai":80,"seen":0,"tolerance":8,"restart":4},
+      {"id":"shortage-handling","name":"Shortage handling","short":"Shortages","description":"Changes the plan when a part, a machine or a person is missing.","maturity":3.5,"target":4,"importance":4,"spend":1.3,"lead":50,"assessed":"2025-12-01","ai":55,"seen":0,"tolerance":4,"restart":1}
      ]
     },
     {
@@ -275,9 +275,9 @@
      "partner": 3.5,
      "load": [81,71,67,62,56,57,59,54,62,64,63,74,85,73,63,61,61,64,63,63,56,60,60,71,90,96,85,71,61,60,62,62,59,63,61,66,66,79,83,75,70,66,59,56,64,70,83,98,120,126,121,100],
      "children": [
-      {"id":"finished-stock","name":"Finished Goods Stock Control","short":"Finished goods","description":"Keeps standard pumps ready to send in each region.","maturity":3,"target":3.5,"importance":3,"spend":6.9,"lead":34,"assessed":"2025-09-01","ai":65,"seen":5,"tolerance":48,"restart":2},
-      {"id":"packing-shipping","name":"Packing and Shipping","short":"Shipping","description":"Packs heavy and delicate goods, and books the transport.","maturity":3.5,"target":4,"importance":3,"spend":14.3,"lead":39,"assessed":"2026-04-01","ai":30,"seen":60,"tolerance":24,"restart":2},
-      {"id":"export-clearance","name":"Export Clearance","short":"Export papers","description":"Prepares papers, permits and duties for each border.","maturity":3.5,"target":4,"importance":4,"spend":1.7,"lead":42,"assessed":"2026-06-01","ai":70,"seen":15,"tolerance":48,"restart":2}
+      {"id":"finished-stock","name":"Finished goods stock control","short":"Finished goods","description":"Keeps standard pumps ready to send in each region.","maturity":3,"target":3.5,"importance":3,"spend":6.9,"lead":34,"assessed":"2025-09-01","ai":65,"seen":5,"tolerance":48,"restart":2},
+      {"id":"packing-shipping","name":"Packing and shipping","short":"Shipping","description":"Packs heavy and delicate goods, and books the transport.","maturity":3.5,"target":4,"importance":3,"spend":14.3,"lead":39,"assessed":"2026-04-01","ai":30,"seen":60,"tolerance":24,"restart":2},
+      {"id":"export-clearance","name":"Export clearance","short":"Export papers","description":"Prepares papers, permits and duties for each border.","maturity":3.5,"target":4,"importance":4,"spend":1.7,"lead":42,"assessed":"2026-06-01","ai":70,"seen":15,"tolerance":48,"restart":2}
      ]
     }
    ]
@@ -290,7 +290,7 @@
    "children": [
     {
      "id": "parts-production",
-     "name": "Parts Production",
+     "name": "Parts production",
      "short": "Parts production",
      "description": "The parts that the company makes itself.",
      "people": 4.5,
@@ -304,12 +304,12 @@
      "children": [
       {"id":"casting","name":"Casting","short":"Casting","description":"Pours iron, steel and bronze into the form of a part.","maturity":3.5,"target":4,"importance":4,"spend":24.6,"lead":55,"assessed":"2025-04-01","ai":20,"seen":0,"tolerance":24,"restart":16},
       {"id":"machining","name":"Machining","short":"Machining","description":"Cuts castings and bars to the exact measure.","maturity":4.5,"target":4.5,"importance":5,"spend":31.8,"lead":84,"assessed":"2026-10-01","ai":35,"seen":0,"tolerance":24,"restart":2},
-      {"id":"surface-treatment","name":"Surface Treatment","short":"Surface treatment","description":"Protects a part against rust, wear and strong liquids.","maturity":3.5,"target":3.5,"importance":3,"spend":7.3,"lead":46,"assessed":"2025-07-01","ai":25,"seen":0,"tolerance":48,"restart":6}
+      {"id":"surface-treatment","name":"Surface treatment","short":"Surface treatment","description":"Protects a part against rust, wear and strong liquids.","maturity":3.5,"target":3.5,"importance":3,"spend":7.3,"lead":46,"assessed":"2025-07-01","ai":25,"seen":0,"tolerance":48,"restart":6}
      ]
     },
     {
      "id": "assembly",
-     "name": "Assembly and Test",
+     "name": "Assembly and test",
      "short": "Assembly",
      "description": "The parts become a pump that works.",
      "people": 4.5,
@@ -321,14 +321,14 @@
      "decision": "ours",
      "load": [82,75,70,69,74,77,72,77,81,86,90,96,96,92,81,75,73,75,77,77,79,70,75,73,69,68,57,32,21,38,64,86,94,103,110,112,112,98,95,83,79,79,81,72,78,85,99,113,112,110,100,85],
      "children": [
-      {"id":"module-assembly","name":"Module Assembly","short":"Modules","description":"Builds motors, seals and hydraulic units that go into many products.","maturity":4,"target":4,"importance":4,"spend":12.9,"lead":62,"assessed":"2026-09-01","ai":25,"seen":0,"tolerance":16,"restart":1},
-      {"id":"final-assembly","name":"Final Assembly","short":"Final assembly","description":"Builds the product that one customer ordered.","maturity":4,"target":4.5,"importance":5,"spend":19.4,"lead":71,"assessed":"2026-09-01","ai":20,"seen":0,"tolerance":8,"restart":1},
-      {"id":"performance-test","name":"Performance Testing","short":"Performance test","description":"Measures flow, pressure and energy of each pump before it leaves the plant.","maturity":4.5,"target":4.5,"importance":5,"spend":6.6,"lead":88,"assessed":"2026-11-01","ai":40,"seen":30,"tolerance":8,"restart":1}
+      {"id":"module-assembly","name":"Module assembly","short":"Modules","description":"Builds motors, seals and hydraulic units that go into many products.","maturity":4,"target":4,"importance":4,"spend":12.9,"lead":62,"assessed":"2026-09-01","ai":25,"seen":0,"tolerance":16,"restart":1},
+      {"id":"final-assembly","name":"Final assembly","short":"Final assembly","description":"Builds the product that one customer ordered.","maturity":4,"target":4.5,"importance":5,"spend":19.4,"lead":71,"assessed":"2026-09-01","ai":20,"seen":0,"tolerance":8,"restart":1},
+      {"id":"performance-test","name":"Performance testing","short":"Performance test","description":"Measures flow, pressure and energy of each pump before it leaves the plant.","maturity":4.5,"target":4.5,"importance":5,"spend":6.6,"lead":88,"assessed":"2026-11-01","ai":40,"seen":30,"tolerance":8,"restart":1}
      ]
     },
     {
      "id": "production-engineering",
-     "name": "Production Engineering",
+     "name": "Production engineering",
      "short": "Production methods",
      "description": "The way that the work is done, and how it becomes better.",
      "people": 4,
@@ -339,15 +339,15 @@
      "partner": 2.9,
      "load": [65,59,59,57,63,62,61,59,62,64,72,69,75,80,84,78,77,74,70,65,66,62,62,62,62,79,95,106,98,80,64,61,59,60,63,59,67,66,74,80,83,84,85,82,73,71,64,65,58,59,65,65],
      "children": [
-      {"id":"process-design","name":"Process and Layout Design","short":"Process design","description":"Designs the steps, the lines and the workplaces.","maturity":3.5,"target":4,"importance":4,"spend":3.6,"lead":58,"assessed":"2026-01-01","ai":35,"seen":0,"tolerance":168,"restart":2},
-      {"id":"tooling","name":"Tool and Fixture Making","short":"Tooling","description":"Makes and maintains the tools that hold, cut and form a part.","maturity":4,"target":4,"importance":3,"spend":5.1,"lead":61,"assessed":"2025-08-01","ai":25,"seen":0,"tolerance":48,"restart":3},
-      {"id":"machine-programming","name":"Machine and Robot Programming","short":"Machine programs","description":"Writes and tests the programs for machines and robots.","maturity":3,"target":4.5,"importance":4,"spend":2.7,"lead":53,"assessed":"2026-05-01","ai":55,"seen":0,"tolerance":48,"restart":2},
-      {"id":"improvement","name":"Continuous Improvement","short":"Improvement","description":"Removes waste and errors with the people who do the work.","maturity":4,"target":4.5,"importance":4,"spend":1.4,"lead":67,"assessed":"2026-06-01","ai":25,"seen":0,"tolerance":336,"restart":1}
+      {"id":"process-design","name":"Process and layout design","short":"Process design","description":"Designs the steps, the lines and the workplaces.","maturity":3.5,"target":4,"importance":4,"spend":3.6,"lead":58,"assessed":"2026-01-01","ai":35,"seen":0,"tolerance":168,"restart":2},
+      {"id":"tooling","name":"Tool and fixture making","short":"Tooling","description":"Makes and maintains the tools that hold, cut and form a part.","maturity":4,"target":4,"importance":3,"spend":5.1,"lead":61,"assessed":"2025-08-01","ai":25,"seen":0,"tolerance":48,"restart":3},
+      {"id":"machine-programming","name":"Machine and robot programming","short":"Machine programs","description":"Writes and tests the programs for machines and robots.","maturity":3,"target":4.5,"importance":4,"spend":2.7,"lead":53,"assessed":"2026-05-01","ai":55,"seen":0,"tolerance":48,"restart":2},
+      {"id":"improvement","name":"Continuous improvement","short":"Improvement","description":"Removes waste and errors with the people who do the work.","maturity":4,"target":4.5,"importance":4,"spend":1.4,"lead":67,"assessed":"2026-06-01","ai":25,"seen":0,"tolerance":336,"restart":1}
      ]
     },
     {
      "id": "equipment-care",
-     "name": "Equipment and Energy",
+     "name": "Equipment and energy",
      "short": "Equipment care",
      "description": "Machines that run when they must run.",
      "people": 4,
@@ -359,22 +359,22 @@
      "decision": "ours",
      "load": [103,76,68,57,60,67,72,77,76,63,62,64,58,60,54,56,57,55,61,59,56,60,56,58,57,65,90,122,148,129,94,69,60,62,62,62,57,60,62,56,57,55,62,62,56,62,56,59,65,77,108,120],
      "children": [
-      {"id":"planned-maintenance","name":"Planned Maintenance","short":"Maintenance","description":"Services machines before they fail.","maturity":3,"target":4.5,"importance":5,"spend":8.9,"lead":44,"assessed":"2025-12-01","ai":40,"seen":0,"tolerance":48,"restart":2},
-      {"id":"breakdown-repair","name":"Breakdown Repair","short":"Breakdowns","description":"Brings a machine back to work after a sudden stop.","maturity":4,"target":4,"importance":4,"spend":5.8,"lead":59,"assessed":"2026-03-01","ai":20,"seen":0,"tolerance":2,"restart":1},
-      {"id":"energy-control","name":"Energy Control","short":"Energy","description":"Controls the use of power, gas and compressed air in the plants.","maturity":2,"target":4,"importance":4,"spend":16.2,"lead":25,"assessed":"2025-02-01","ai":60,"seen":0,"tolerance":24,"restart":8}
+      {"id":"planned-maintenance","name":"Planned maintenance","short":"Maintenance","description":"Services machines before they fail.","maturity":3,"target":4.5,"importance":5,"spend":8.9,"lead":44,"assessed":"2025-12-01","ai":40,"seen":0,"tolerance":48,"restart":2},
+      {"id":"breakdown-repair","name":"Breakdown repair","short":"Breakdowns","description":"Brings a machine back to work after a sudden stop.","maturity":4,"target":4,"importance":4,"spend":5.8,"lead":59,"assessed":"2026-03-01","ai":20,"seen":0,"tolerance":2,"restart":1},
+      {"id":"energy-control","name":"Energy control","short":"Energy","description":"Controls the use of power, gas and compressed air in the plants.","maturity":2,"target":4,"importance":4,"spend":16.2,"lead":25,"assessed":"2025-02-01","ai":60,"seen":0,"tolerance":24,"restart":8}
      ]
     }
    ]
   },
   {
    "id": "quality",
-   "name": "Quality and Safety",
+   "name": "Quality and safety",
    "short": "Quality",
    "description": "Products and workplaces that harm nobody.",
    "children": [
     {
      "id": "quality-control",
-     "name": "Quality Control",
+     "name": "Quality control",
      "short": "Quality control",
      "description": "The proof that each product is as the drawing says.",
      "people": 4.5,
@@ -386,15 +386,15 @@
      "decision": "ours",
      "load": [63,68,64,63,60,70,65,69,80,75,78,83,76,69,68,63,65,65,62,60,63,61,60,65,61,62,61,61,66,66,71,76,75,80,92,94,90,81,78,76,70,66,63,60,70,69,79,80,87,81,73,74],
      "children": [
-      {"id":"process-control","name":"Process Quality Control","short":"Process control","description":"Measures the work while it runs, and stops it before it makes bad parts.","maturity":4,"target":4.5,"importance":5,"spend":4.8,"lead":72,"assessed":"2026-10-01","ai":65,"seen":0,"tolerance":2,"restart":1},
-      {"id":"fault-analysis","name":"Fault and Cause Analysis","short":"Fault analysis","description":"Finds why a part or a pump failed, and prevents the next failure.","maturity":3.5,"target":4.5,"importance":5,"spend":2.2,"lead":64,"assessed":"2026-07-01","ai":45,"seen":25,"tolerance":72,"restart":2},
+      {"id":"process-control","name":"Process quality control","short":"Process control","description":"Measures the work while it runs, and stops it before it makes bad parts.","maturity":4,"target":4.5,"importance":5,"spend":4.8,"lead":72,"assessed":"2026-10-01","ai":65,"seen":0,"tolerance":2,"restart":1},
+      {"id":"fault-analysis","name":"Fault and cause analysis","short":"Fault analysis","description":"Finds why a part or a pump failed, and prevents the next failure.","maturity":3.5,"target":4.5,"importance":5,"spend":2.2,"lead":64,"assessed":"2026-07-01","ai":45,"seen":25,"tolerance":72,"restart":2},
       {"id":"calibration","name":"Calibration","short":"Calibration","description":"Keeps gauges and test stands correct.","maturity":4.5,"target":4.5,"importance":3,"spend":1.2,"lead":68,"assessed":"2026-08-01","ai":30,"seen":0,"tolerance":120,"restart":2},
-      {"id":"traceability","name":"Material Traceability","short":"Traceability","description":"Shows which melt, supplier and machine each part comes from.","maturity":2.5,"target":4.5,"importance":5,"spend":1.5,"lead":38,"assessed":"2026-09-01","ai":75,"seen":25,"tolerance":24,"restart":12}
+      {"id":"traceability","name":"Material traceability","short":"Traceability","description":"Shows which melt, supplier and machine each part comes from.","maturity":2.5,"target":4.5,"importance":5,"spend":1.5,"lead":38,"assessed":"2026-09-01","ai":75,"seen":25,"tolerance":24,"restart":12}
      ]
     },
     {
      "id": "safety-approval",
-     "name": "Safety and Certification",
+     "name": "Safety and certification",
      "short": "Safety",
      "description": "The rules for products, people and nature.",
      "people": 4,
@@ -405,22 +405,22 @@
      "partner": 3.2,
      "load": [53,52,56,66,78,81,80,71,58,56,50,52,49,51,48,48,51,46,52,45,51,49,51,46,54,59,66,74,66,54,52,52,50,46,50,47,55,56,68,73,70,68,68,58,55,49,49,48,46,52,49,52],
      "children": [
-      {"id":"product-certification","name":"Product Certification","short":"Certification","description":"Gets the marks and certificates that each market asks for.","maturity":4,"target":4,"importance":5,"spend":2.9,"lead":57,"assessed":"2026-06-01","ai":35,"seen":40,"tolerance":336,"restart":4},
-      {"id":"workplace-safety","name":"Workplace Safety","short":"Work safety","description":"Prevents injuries at machines, cranes and furnaces.","maturity":4,"target":5,"importance":5,"spend":2.7,"lead":60,"assessed":"2026-11-01","ai":25,"seen":0,"tolerance":2,"restart":0.5},
-      {"id":"environmental-control","name":"Environmental Control","short":"Environment","description":"Controls waste, water, noise and emissions of the plants.","maturity":3,"target":4.5,"importance":4,"spend":2.4,"lead":40,"assessed":"2026-02-01","ai":45,"seen":10,"tolerance":8,"restart":3}
+      {"id":"product-certification","name":"Product certification","short":"Certification","description":"Gets the marks and certificates that each market asks for.","maturity":4,"target":4,"importance":5,"spend":2.9,"lead":57,"assessed":"2026-06-01","ai":35,"seen":40,"tolerance":336,"restart":4},
+      {"id":"workplace-safety","name":"Workplace safety","short":"Work safety","description":"Prevents injuries at machines, cranes and furnaces.","maturity":4,"target":5,"importance":5,"spend":2.7,"lead":60,"assessed":"2026-11-01","ai":25,"seen":0,"tolerance":2,"restart":0.5},
+      {"id":"environmental-control","name":"Environmental control","short":"Environment","description":"Controls waste, water, noise and emissions of the plants.","maturity":3,"target":4.5,"importance":4,"spend":2.4,"lead":40,"assessed":"2026-02-01","ai":45,"seen":10,"tolerance":8,"restart":3}
      ]
     }
    ]
   },
   {
    "id": "service",
-   "name": "Service and Spare Parts",
+   "name": "Service and spare parts",
    "short": "Service",
    "description": "The twenty years after the sale.",
    "children": [
     {
      "id": "field-service",
-     "name": "Field Service",
+     "name": "Field service",
      "short": "Field service",
      "description": "Help at the place where the pump works.",
      "people": 4.5,
@@ -432,15 +432,15 @@
      "decision": "ours",
      "load": [64,63,71,68,68,69,71,70,67,79,86,95,111,111,108,101,86,86,83,92,99,105,106,97,80,77,71,69,65,66,65,64,68,67,69,67,65,67,71,66,66,76,85,83,87,81,84,72,69,73,69,71],
      "children": [
-      {"id":"commissioning","name":"Installation and Start-Up","short":"Start-up","description":"Installs a pump, starts it and hands it over to the user.","maturity":4,"target":4.5,"importance":4,"spend":6.8,"lead":65,"assessed":"2026-08-01","ai":10,"seen":100,"tolerance":48,"restart":2},
-      {"id":"field-repair","name":"Field Repair","short":"Field repair","description":"Repairs a pump in the plant of the customer.","maturity":4,"target":4.5,"importance":5,"spend":15.6,"lead":76,"assessed":"2026-08-01","ai":10,"seen":100,"tolerance":8,"restart":1},
-      {"id":"visit-planning","name":"Service Visit Planning","short":"Visit planning","description":"Sends the correct person with the correct parts to the correct place.","maturity":2,"target":4.5,"importance":5,"spend":1.3,"lead":27,"assessed":"2026-01-01","ai":80,"seen":70,"tolerance":8,"restart":6},
-      {"id":"workshop-overhaul","name":"Workshop Overhaul","short":"Overhaul","description":"Takes an old pump apart in a workshop, and makes it as good as new.","maturity":3.5,"target":4,"importance":4,"spend":7.7,"lead":63,"assessed":"2025-09-01","ai":10,"seen":40,"tolerance":72,"restart":4}
+      {"id":"commissioning","name":"Installation and start-up","short":"Start-up","description":"Installs a pump, starts it and hands it over to the user.","maturity":4,"target":4.5,"importance":4,"spend":6.8,"lead":65,"assessed":"2026-08-01","ai":10,"seen":100,"tolerance":48,"restart":2},
+      {"id":"field-repair","name":"Field repair","short":"Field repair","description":"Repairs a pump in the plant of the customer.","maturity":4,"target":4.5,"importance":5,"spend":15.6,"lead":76,"assessed":"2026-08-01","ai":10,"seen":100,"tolerance":8,"restart":1},
+      {"id":"visit-planning","name":"Service visit planning","short":"Visit planning","description":"Sends the correct person with the correct parts to the correct place.","maturity":2,"target":4.5,"importance":5,"spend":1.3,"lead":27,"assessed":"2026-01-01","ai":80,"seen":70,"tolerance":8,"restart":6},
+      {"id":"workshop-overhaul","name":"Workshop overhaul","short":"Overhaul","description":"Takes an old pump apart in a workshop, and makes it as good as new.","maturity":3.5,"target":4,"importance":4,"spend":7.7,"lead":63,"assessed":"2025-09-01","ai":10,"seen":55,"tolerance":72,"restart":4}
      ]
     },
     {
      "id": "customer-uptime",
-     "name": "Uptime Service",
+     "name": "Uptime service",
      "short": "Uptime",
      "description": "Pumps that do not stop.",
      "people": 3,
@@ -452,14 +452,14 @@
      "decision": "new",
      "load": [53,53,54,53,49,55,50,52,52,51,53,53,61,63,64,68,76,77,72,73,65,60,57,56,52,54,49,52,49,49,56,55,51,56,61,65,63,75,74,77,75,74,67,58,61,55,51,52,52,52,55,48],
      "children": [
-      {"id":"remote-monitoring","name":"Remote Monitoring","short":"Remote monitoring","description":"Reads the condition of a pump from a distance, and warns before it fails.","maturity":1.5,"target":4.5,"importance":5,"spend":2.6,"lead":30,"assessed":"2026-10-01","ai":85,"seen":70,"tolerance":4,"restart":12},
-      {"id":"service-agreements","name":"Service Agreement Management","short":"Agreements","description":"Sells and runs contracts for service at a fixed price.","maturity":2.5,"target":4.5,"importance":5,"spend":1.8,"lead":43,"assessed":"2026-10-01","ai":45,"seen":85,"tolerance":120,"restart":4},
-      {"id":"warranty-decision","name":"Warranty Decision","short":"Warranty","description":"Decides who pays for a failure in the first years.","maturity":3,"target":4,"importance":3,"spend":1.9,"lead":36,"assessed":"2025-04-01","ai":55,"seen":90,"tolerance":72,"restart":2}
+      {"id":"remote-monitoring","name":"Remote monitoring","short":"Remote monitoring","description":"Reads the condition of a pump from a distance, and warns before it fails.","maturity":1.5,"target":4.5,"importance":5,"spend":2.6,"lead":30,"assessed":"2026-10-01","ai":85,"seen":70,"tolerance":4,"restart":12},
+      {"id":"service-agreements","name":"Service agreement management","short":"Agreements","description":"Sells and runs contracts for service at a fixed price.","maturity":2.5,"target":4.5,"importance":5,"spend":1.8,"lead":43,"assessed":"2026-10-01","ai":45,"seen":85,"tolerance":120,"restart":4},
+      {"id":"warranty-decision","name":"Warranty decision","short":"Warranty","description":"Decides who pays for a failure in the first years.","maturity":3,"target":4,"importance":3,"spend":1.9,"lead":36,"assessed":"2025-04-01","ai":55,"seen":90,"tolerance":72,"restart":2}
      ]
     },
     {
      "id": "spare-parts",
-     "name": "Spare Parts",
+     "name": "Spare parts",
      "short": "Spare parts",
      "description": "The parts for each pump that is still in use.",
      "people": 3.5,
@@ -470,22 +470,22 @@
      "partner": 3.4,
      "load": [62,67,61,60,65,64,61,62,67,69,76,90,100,102,106,91,80,76,76,76,92,96,103,96,85,81,71,67,67,69,64,62,64,63,68,61,67,66,68,60,66,67,67,70,71,77,80,84,85,81,73,71],
      "children": [
-      {"id":"part-identification","name":"Part Identification","short":"Part finder","description":"Finds the correct part for a pump that is thirty years old.","maturity":2,"target":4,"importance":4,"spend":1.2,"lead":41,"assessed":"2025-07-01","ai":75,"seen":80,"tolerance":12,"restart":6},
-      {"id":"parts-availability","name":"Spare Parts Stock Planning","short":"Parts stock","description":"Decides which spare parts to keep, where, and for how long.","maturity":2.5,"target":4.5,"importance":5,"spend":5.4,"lead":46,"assessed":"2026-04-01","ai":80,"seen":30,"tolerance":24,"restart":6},
-      {"id":"parts-dispatch","name":"Spare Parts Dispatch","short":"Parts dispatch","description":"Sends a part on the same day to a customer whose plant has stopped.","maturity":3.5,"target":4.5,"importance":5,"spend":4.9,"lead":58,"assessed":"2026-04-01","ai":30,"seen":90,"tolerance":4,"restart":1}
+      {"id":"part-identification","name":"Part identification","short":"Part finder","description":"Finds the correct part for a pump that is thirty years old.","maturity":2,"target":4,"importance":4,"spend":1.2,"lead":41,"assessed":"2025-07-01","ai":75,"seen":80,"tolerance":12,"restart":6},
+      {"id":"parts-availability","name":"Spare parts stock planning","short":"Parts stock","description":"Decides which spare parts to keep, where, and for how long.","maturity":2.5,"target":4.5,"importance":5,"spend":5.4,"lead":46,"assessed":"2026-04-01","ai":80,"seen":30,"tolerance":24,"restart":6},
+      {"id":"parts-dispatch","name":"Spare parts dispatch","short":"Parts dispatch","description":"Sends a part on the same day to a customer whose plant has stopped.","maturity":3.5,"target":4.5,"importance":5,"spend":4.9,"lead":58,"assessed":"2026-04-01","ai":30,"seen":90,"tolerance":4,"restart":1}
      ]
     }
    ]
   },
   {
    "id": "technology",
-   "name": "Plant and Business Technology",
+   "name": "Plant and business technology",
    "short": "Technology",
    "description": "The systems in the office and on the shop floor.",
    "children": [
     {
      "id": "business-systems",
-     "name": "Business Systems",
+     "name": "Business systems",
      "short": "Business systems",
      "description": "The systems for orders, material and money.",
      "people": 3.5,
@@ -497,16 +497,16 @@
      "decision": "theirs",
      "load": [72,81,80,76,67,67,61,63,64,64,63,64,60,60,63,64,62,63,65,74,79,78,89,88,83,84,76,69,65,64,60,67,65,73,71,81,81,85,82,78,76,73,66,63,59,62,62,60,63,58,59,67],
      "children": [
-      {"id":"enterprise-architecture","name":"Enterprise Architecture","short":"Architecture","description":"Plans how the systems of the offices, the plants and the service business fit together.","maturity":2,"target":4,"importance":4,"spend":0.9,"lead":23,"assessed":"2026-02-01","ai":30,"seen":0,"tolerance":720,"restart":1},
-      {"id":"change-portfolio","name":"Change Portfolio Management","short":"Change portfolio","description":"Decides which change projects a plant can carry at the same time, and follows their result.","maturity":2,"target":3.5,"importance":4,"spend":1.2,"lead":22,"assessed":"2025-06-01","ai":30,"seen":0,"tolerance":336,"restart":2},
-      {"id":"system-support","name":"Business System Support","short":"System support","description":"Runs the systems for orders, stock and accounts, and helps their users.","maturity":3.5,"target":4,"importance":4,"spend":12.7,"lead":32,"assessed":"2026-05-01","ai":60,"seen":5,"tolerance":8,"restart":4},
-      {"id":"system-connection","name":"System Integration","short":"Integration","description":"Moves data between design, planning, plants and service.","maturity":1.5,"target":4.5,"importance":5,"spend":2.2,"lead":19,"assessed":"2026-05-01","ai":55,"seen":0,"tolerance":4,"restart":12},
-      {"id":"business-data","name":"Business Reporting","short":"Business reports","description":"Gives managers the same numbers on the same day.","maturity":2.5,"target":4,"importance":4,"spend":2.4,"lead":30,"assessed":"2025-11-01","ai":75,"seen":0,"tolerance":72,"restart":8}
+      {"id":"enterprise-architecture","name":"Enterprise architecture","short":"Architecture","description":"Plans how the systems of the offices, the plants and the service business fit together.","maturity":2,"target":4,"importance":4,"spend":0.9,"lead":23,"assessed":"2026-02-01","ai":30,"seen":0,"tolerance":720,"restart":1},
+      {"id":"change-portfolio","name":"Change portfolio management","short":"Change portfolio","description":"Decides which change projects a plant can carry at the same time, and follows their result.","maturity":2,"target":3.5,"importance":4,"spend":1.2,"lead":22,"assessed":"2025-06-01","ai":30,"seen":0,"tolerance":336,"restart":2},
+      {"id":"system-support","name":"Business system support","short":"System support","description":"Runs the systems for orders, stock and accounts, and helps their users.","maturity":3.5,"target":4,"importance":4,"spend":12.7,"lead":32,"assessed":"2026-05-01","ai":60,"seen":5,"tolerance":8,"restart":4},
+      {"id":"system-connection","name":"System integration","short":"Integration","description":"Moves data between design, planning, plants and service.","maturity":1.5,"target":4.5,"importance":5,"spend":2.2,"lead":19,"assessed":"2026-05-01","ai":55,"seen":0,"tolerance":4,"restart":12},
+      {"id":"business-data","name":"Business reporting","short":"Business reports","description":"Gives managers the same numbers on the same day.","maturity":2.5,"target":4,"importance":4,"spend":2.4,"lead":30,"assessed":"2025-11-01","ai":75,"seen":0,"tolerance":72,"restart":8}
      ]
     },
     {
      "id": "plant-systems",
-     "name": "Plant Systems",
+     "name": "Plant systems",
      "short": "Plant systems",
      "description": "The computers and the networks beside the machines.",
      "people": 3.5,
@@ -518,14 +518,14 @@
      "decision": "new",
      "load": [84,73,68,58,63,62,58,59,63,55,61,62,61,63,65,60,59,59,64,55,60,62,56,60,65,66,84,113,119,105,84,68,64,60,56,63,62,65,61,62,66,76,82,82,85,81,68,62,65,69,88,95],
      "children": [
-      {"id":"machine-connection","name":"Machine Data Collection","short":"Machine data","description":"Reads counts, times and alarms from the machines.","maturity":2,"target":4.5,"importance":5,"spend":2.8,"lead":39,"assessed":"2026-02-01","ai":60,"seen":0,"tolerance":8,"restart":6},
-      {"id":"plant-network","name":"Plant Network Operation","short":"Plant network","description":"Runs the computers and the network on the shop floor.","maturity":2.5,"target":4,"importance":5,"spend":3.9,"lead":28,"assessed":"2024-07-01","ai":45,"seen":0,"tolerance":2,"restart":6},
-      {"id":"work-instructions","name":"Work Instruction Management","short":"Instructions","description":"Shows drawings and steps on a screen at each workplace.","maturity":2.5,"target":4,"importance":3,"spend":1.4,"lead":37,"assessed":"2025-06-01","ai":60,"seen":0,"tolerance":4,"restart":2}
+      {"id":"machine-connection","name":"Machine data collection","short":"Machine data","description":"Reads counts, times and alarms from the machines.","maturity":2,"target":4.5,"importance":5,"spend":2.8,"lead":39,"assessed":"2026-02-01","ai":60,"seen":0,"tolerance":8,"restart":6},
+      {"id":"plant-network","name":"Plant network operation","short":"Plant network","description":"Runs the computers and the network on the shop floor.","maturity":2.5,"target":4,"importance":5,"spend":3.9,"lead":28,"assessed":"2024-07-01","ai":45,"seen":0,"tolerance":2,"restart":6},
+      {"id":"work-instructions","name":"Work instruction management","short":"Instructions","description":"Shows drawings and steps on a screen at each workplace.","maturity":2.5,"target":4,"importance":3,"spend":1.4,"lead":37,"assessed":"2025-06-01","ai":60,"seen":0,"tolerance":4,"restart":2}
      ]
     },
     {
      "id": "security",
-     "name": "Security and Recovery",
+     "name": "Security and recovery",
      "short": "Security",
      "description": "The defence of systems, plants and knowledge.",
      "people": 3,
@@ -537,21 +537,21 @@
      "decision": "theirs",
      "load": [50,52,55,52,50,55,53,51,52,49,54,56,51,52,57,53,58,65,68,69,76,75,65,65,56,60,51,53,54,51,51,55,54,56,51,57,56,58,68,73,76,75,65,63,57,56,53,49,56,49,48,52],
      "children": [
-      {"id":"cyber-defence","name":"Cyber Defence","short":"Cyber defence","description":"Finds and stops attacks on offices, plants and products.","maturity":2.5,"target":4.5,"importance":5,"spend":2.9,"lead":26,"assessed":"2026-09-01","ai":65,"seen":0,"tolerance":4,"restart":2},
-      {"id":"system-recovery","name":"System Recovery","short":"Recovery","description":"Brings plants and systems back after an attack or a failure.","maturity":1.5,"target":4,"importance":5,"spend":0.9,"lead":15,"assessed":"2024-08-01","ai":35,"seen":0,"tolerance":24,"restart":120}
+      {"id":"cyber-defence","name":"Cyber defence","short":"Cyber defence","description":"Finds and stops attacks on offices, plants and products.","maturity":2.5,"target":4.5,"importance":5,"spend":2.9,"lead":26,"assessed":"2026-09-01","ai":65,"seen":0,"tolerance":4,"restart":2},
+      {"id":"system-recovery","name":"System recovery","short":"Recovery","description":"Brings plants and systems back after an attack or a failure.","maturity":1.5,"target":4,"importance":5,"spend":0.9,"lead":15,"assessed":"2024-08-01","ai":35,"seen":0,"tolerance":24,"restart":120}
      ]
     }
    ]
   },
   {
    "id": "support",
-   "name": "Management, Finance and People",
+   "name": "Management, finance and people",
    "short": "Management",
    "description": "The direction of the group, the money and the people.",
    "children": [
     {
      "id": "group-management",
-     "name": "Group Management",
+     "name": "Group management",
      "short": "Group management",
      "description": "The plan for all companies of the group, and the control of it.",
      "people": 4,
@@ -563,10 +563,10 @@
      "decision": "ours",
      "load": [46,50,51,48,58,61,62,67,67,61,57,51,45,51,50,52,46,52,51,53,54,58,64,62,60,54,49,52,48,47,48,50,53,54,63,64,76,82,86,81,80,76,74,65,62,58,57,51,48,49,49,50],
      "children": [
-      {"id":"group-strategy","name":"Group Strategy Development","short":"Group strategy","description":"Decides in which industries, countries and plants the group invests.","maturity":3.5,"target":4,"importance":5,"spend":1.2,"lead":44,"assessed":"2026-05-01","ai":15,"seen":0,"tolerance":720,"restart":1},
-      {"id":"enterprise-risk","name":"Enterprise Risk Management","short":"Enterprise risk","description":"Finds what can stop the plants or harm the group, and decides what to do first.","maturity":2.5,"target":4,"importance":4,"spend":0.6,"lead":27,"assessed":"2025-10-01","ai":35,"seen":0,"tolerance":336,"restart":2},
-      {"id":"legal-patents","name":"Legal and Patent Protection","short":"Law and patents","description":"Checks contracts, and protects inventions and trade marks.","maturity":3.5,"target":4,"importance":4,"spend":2.1,"lead":56,"assessed":"2026-03-01","ai":40,"seen":5,"tolerance":168,"restart":1},
-      {"id":"internal-audit","name":"Internal Audit","short":"Internal audit","description":"Tests the controls of each plant and sales company independently, and reports to the board.","maturity":3,"target":3.5,"importance":3,"spend":0.8,"lead":29,"assessed":"2025-12-01","ai":40,"seen":0,"tolerance":720,"restart":1}
+      {"id":"group-strategy","name":"Group strategy development","short":"Group strategy","description":"Decides in which industries, countries and plants the group invests.","maturity":3.5,"target":4,"importance":5,"spend":1.2,"lead":44,"assessed":"2026-05-01","ai":15,"seen":0,"tolerance":720,"restart":1},
+      {"id":"enterprise-risk","name":"Enterprise risk management","short":"Enterprise risk","description":"Finds what can stop the plants or harm the group, and decides what to do first.","maturity":2.5,"target":4,"importance":4,"spend":0.6,"lead":27,"assessed":"2025-10-01","ai":35,"seen":0,"tolerance":336,"restart":2},
+      {"id":"legal-patents","name":"Legal and patent protection","short":"Law and patents","description":"Checks contracts, and protects inventions and trade marks.","maturity":3.5,"target":4,"importance":4,"spend":2.1,"lead":56,"assessed":"2026-03-01","ai":40,"seen":5,"tolerance":168,"restart":1},
+      {"id":"internal-audit","name":"Internal audit","short":"Internal audit","description":"Tests the controls of each plant and sales company independently, and reports to the board.","maturity":3,"target":3.5,"importance":3,"spend":0.8,"lead":29,"assessed":"2025-12-01","ai":40,"seen":0,"tolerance":720,"restart":1}
      ]
     },
     {
@@ -582,12 +582,12 @@
      "partner": 3.6,
      "load": [111,119,116,110,93,79,61,59,54,57,59,66,77,76,70,59,57,54,50,51,53,55,55,54,60,76,74,70,64,56,57,51,54,51,57,53,58,60,71,82,75,61,61,56,52,54,52,54,58,69,86,98],
      "children": [
-      {"id":"financial-planning","name":"Financial Planning","short":"Financial plan","description":"Sets the budget of each plant and sales company, and explains each difference from it.","maturity":3,"target":4,"importance":4,"spend":1.4,"lead":33,"assessed":"2026-04-01","ai":45,"seen":0,"tolerance":336,"restart":2},
-      {"id":"general-ledger","name":"General Accounting","short":"Accounting","description":"Keeps the accounts of each company in the group.","maturity":4,"target":4,"importance":3,"spend":3.3,"lead":31,"assessed":"2026-04-01","ai":65,"seen":0,"tolerance":72,"restart":4},
-      {"id":"product-costing","name":"Product Costing","short":"Product cost","description":"Calculates what each product and each order really costs.","maturity":2,"target":4.5,"importance":5,"spend":1.5,"lead":35,"assessed":"2025-03-01","ai":65,"seen":0,"tolerance":168,"restart":12},
-      {"id":"cash-control","name":"Cash and Currency Control","short":"Cash","description":"Plans cash, and limits the risk of foreign currency.","maturity":3.5,"target":4,"importance":4,"spend":0.9,"lead":37,"assessed":"2026-05-01","ai":55,"seen":0,"tolerance":48,"restart":2},
-      {"id":"group-tax","name":"Group Tax Management","short":"Tax","description":"Pays the correct tax in each country, and sets prices between the companies of the group.","maturity":3,"target":3.5,"importance":3,"spend":0.8,"lead":27,"assessed":"2025-04-01","ai":55,"seen":0,"tolerance":336,"restart":2},
-      {"id":"plant-investment","name":"Plant Investment Decision","short":"Investment","description":"Decides which machines and buildings to buy.","maturity":3,"target":4,"importance":4,"spend":1.1,"lead":45,"assessed":"2025-10-01","ai":25,"seen":0,"tolerance":720,"restart":1}
+      {"id":"financial-planning","name":"Financial planning","short":"Financial plan","description":"Sets the budget of each plant and sales company, and explains each difference from it.","maturity":3,"target":4,"importance":4,"spend":1.4,"lead":33,"assessed":"2026-04-01","ai":45,"seen":0,"tolerance":336,"restart":2},
+      {"id":"general-ledger","name":"General accounting","short":"Accounting","description":"Keeps the accounts of each company in the group.","maturity":4,"target":4,"importance":3,"spend":3.3,"lead":31,"assessed":"2026-04-01","ai":65,"seen":0,"tolerance":72,"restart":4},
+      {"id":"product-costing","name":"Product costing","short":"Product cost","description":"Calculates what each product and each order really costs.","maturity":2,"target":4.5,"importance":5,"spend":1.5,"lead":35,"assessed":"2025-03-01","ai":65,"seen":0,"tolerance":168,"restart":12},
+      {"id":"cash-control","name":"Cash and currency control","short":"Cash","description":"Plans cash, and limits the risk of foreign currency.","maturity":3.5,"target":4,"importance":4,"spend":0.9,"lead":37,"assessed":"2026-05-01","ai":55,"seen":0,"tolerance":48,"restart":2},
+      {"id":"group-tax","name":"Group tax management","short":"Tax","description":"Pays the correct tax in each country, and sets prices between the companies of the group.","maturity":3,"target":3.5,"importance":3,"spend":0.8,"lead":27,"assessed":"2025-04-01","ai":55,"seen":0,"tolerance":336,"restart":2},
+      {"id":"plant-investment","name":"Plant investment decision","short":"Investment","description":"Decides which machines and buildings to buy.","maturity":3,"target":4,"importance":4,"spend":1.1,"lead":45,"assessed":"2025-10-01","ai":25,"seen":0,"tolerance":720,"restart":1}
      ]
     },
     {
@@ -603,10 +603,10 @@
      "partner": 3.2,
      "load": [56,55,60,62,69,67,73,61,60,53,51,51,56,53,56,53,54,53,51,50,56,50,54,52,52,50,54,64,66,76,87,98,88,76,72,62,54,53,55,54,52,60,60,64,73,76,71,68,60,56,53,55],
      "children": [
-      {"id":"shift-staffing","name":"Shift Staffing","short":"Shift staff","description":"Puts the right skills on each shift.","maturity":3,"target":4,"importance":4,"spend":1.6,"lead":34,"assessed":"2026-03-01","ai":60,"seen":0,"tolerance":8,"restart":2},
-      {"id":"trade-training","name":"Trade Training","short":"Trade training","description":"Teaches young people a trade, and keeps rare skills alive.","maturity":4,"target":4.5,"importance":5,"spend":4.2,"lead":66,"assessed":"2026-07-01","ai":15,"seen":0,"tolerance":336,"restart":1},
+      {"id":"shift-staffing","name":"Shift staffing","short":"Shift staff","description":"Puts the right skills on each shift.","maturity":3,"target":4,"importance":4,"spend":1.6,"lead":34,"assessed":"2026-03-01","ai":60,"seen":0,"tolerance":8,"restart":2},
+      {"id":"trade-training","name":"Trade training","short":"Trade training","description":"Teaches young people a trade, and keeps rare skills alive.","maturity":4,"target":4.5,"importance":5,"spend":4.2,"lead":66,"assessed":"2026-07-01","ai":15,"seen":0,"tolerance":336,"restart":1},
       {"id":"recruitment","name":"Recruitment","short":"Recruitment","description":"Finds and hires engineers, operators and service technicians.","maturity":2.5,"target":4,"importance":4,"spend":2,"lead":28,"assessed":"2026-01-01","ai":45,"seen":0,"tolerance":336,"restart":1},
-      {"id":"pay-hours","name":"Pay and Working Hours","short":"Pay and hours","description":"Records the hours of each shift, and pays the correct wage.","maturity":3.5,"target":4,"importance":2,"spend":1.8,"lead":25,"assessed":"2025-06-01","ai":75,"seen":0,"tolerance":72,"restart":3}
+      {"id":"pay-hours","name":"Pay and working hours","short":"Pay and hours","description":"Records the hours of each shift, and pays the correct wage.","maturity":3.5,"target":4,"importance":2,"spend":1.8,"lead":25,"assessed":"2025-06-01","ai":75,"seen":0,"tolerance":72,"restart":3}
      ]
     }
    ]
@@ -1035,17 +1035,17 @@
   "roots": [
    {
     "id": "sales",
-    "name": "Market and Sales",
+    "name": "Market and sales",
     "short": "Sales",
     "children": [
      {
       "id": "market-development",
-      "name": "Market Development",
+      "name": "Market development",
       "short": "Market development",
       "children": [
-       {"id":"market-analysis","name":"Market Analysis","short":"Market analysis"},
-       {"id":"segment-offer","name":"Segment Offer Design","short":"Segment offer"},
-       {"id":"trade-promotion","name":"Trade Fairs and Promotion","short":"Trade fairs"}
+       {"id":"market-analysis","name":"Market analysis","short":"Market analysis"},
+       {"id":"segment-offer","name":"Segment offer design","short":"Segment offer"},
+       {"id":"trade-promotion","name":"Trade fairs and promotion","short":"Trade fairs"}
       ]
      },
      {
@@ -1053,66 +1053,66 @@
       "name": "Selling",
       "short": "Selling",
       "children": [
-       {"id":"application-engineering","name":"Technical Sales"},
-       {"id":"product-configuration","name":"Product Configuration","short":"Configuration"},
+       {"id":"application-engineering","name":"Technical sales"},
+       {"id":"product-configuration","name":"Product configuration","short":"Configuration"},
        {"id":"quotation","name":"Quotation","short":"Quotation"},
-       {"id":"dealer-support","name":"Dealer Support","short":"Dealers"}
+       {"id":"dealer-support","name":"Dealer support","short":"Dealers"}
       ]
      },
      {
       "id": "order-desk",
-      "name": "Customer Orders",
+      "name": "Customer orders",
       "short": "Orders",
       "children": [
-       {"id":"order-acceptance","name":"Order Acceptance","short":"Order acceptance"},
-       {"id":"delivery-date","name":"Delivery Date Promise","short":"Date promise"},
-       {"id":"credit-control","name":"Customer Credit Control","short":"Customer credit"}
+       {"id":"order-acceptance","name":"Order acceptance","short":"Order acceptance"},
+       {"id":"delivery-date","name":"Delivery date promise","short":"Date promise"},
+       {"id":"credit-control","name":"Customer credit control","short":"Customer credit"}
       ]
      }
     ]
    },
    {
     "id": "development",
-    "name": "Product Development",
+    "name": "Product development",
     "short": "Development",
     "children": [
      {
       "id": "product-planning",
-      "name": "Product Planning",
+      "name": "Product planning",
       "short": "Product planning",
       "children": [
-       {"id":"product-roadmap","name":"Product Roadmap Planning","short":"Roadmap"},
-       {"id":"variant-control","name":"Variant Control","short":"Variants"},
-       {"id":"target-costing","name":"Target Costing","short":"Target cost"}
+       {"id":"product-roadmap","name":"Product roadmap planning","short":"Roadmap"},
+       {"id":"variant-control","name":"Variant control","short":"Variants"},
+       {"id":"target-costing","name":"Target costing","short":"Target cost"}
       ]
      },
      {
       "id": "design",
-      "name": "Product Design",
+      "name": "Product design",
       "short": "Design",
       "children": [
-       {"id":"hydraulic-design","name":"Hydraulic Design","short":"Hydraulics"},
-       {"id":"mechanical-design","name":"Mechanical Design","short":"Mechanics"},
-       {"id":"prototype-test","name":"Prototype Testing","short":"Prototype tests"},
-       {"id":"product-certification","name":"Product Certification","short":"Certification"}
+       {"id":"hydraulic-design","name":"Hydraulic design","short":"Hydraulics"},
+       {"id":"mechanical-design","name":"Mechanical design","short":"Mechanics"},
+       {"id":"prototype-test","name":"Prototype testing","short":"Prototype tests"},
+       {"id":"product-certification","name":"Product certification","short":"Certification"}
       ]
      },
      {
       "id": "product-data",
-      "name": "Product Data",
+      "name": "Product data",
       "short": "Product data",
       "children": [
-       {"id":"parts-list","name":"Parts List Control","short":"Parts lists"},
-       {"id":"design-change","name":"Design Change Control","short":"Design changes"},
-       {"id":"technical-documents","name":"Technical Documentation","short":"Manuals"},
-       {"id":"drawing-office","name":"Drawing Copy Service"}
+       {"id":"parts-list","name":"Parts list control","short":"Parts lists"},
+       {"id":"design-change","name":"Design change control","short":"Design changes"},
+       {"id":"technical-documents","name":"Technical documentation","short":"Manuals"},
+       {"id":"drawing-office","name":"Drawing copy service"}
       ]
      }
     ]
    },
    {
     "id": "supply",
-    "name": "Sourcing and Material",
+    "name": "Sourcing and material",
     "short": "Supply",
     "children": [
      {
@@ -1120,9 +1120,9 @@
       "name": "Sourcing",
       "short": "Sourcing",
       "children": [
-       {"id":"category-sourcing","name":"Category Sourcing","short":"Categories"},
-       {"id":"supplier-approval","name":"Supplier Approval","short":"Supplier approval"},
-       {"id":"supplier-development","name":"Supplier Development","short":"Supplier growth"}
+       {"id":"category-sourcing","name":"Category sourcing","short":"Categories"},
+       {"id":"supplier-approval","name":"Supplier approval","short":"Supplier approval"},
+       {"id":"supplier-development","name":"Supplier development","short":"Supplier growth"}
       ]
      },
      {
@@ -1130,45 +1130,45 @@
       "name": "Purchasing",
       "short": "Purchasing",
       "children": [
-       {"id":"material-ordering","name":"Material Ordering","short":"Material orders"},
-       {"id":"supplier-follow-up","name":"Supplier Delivery Follow-Up","short":"Delivery follow-up"},
-       {"id":"incoming-inspection","name":"Incoming Inspection","short":"Incoming check"}
+       {"id":"material-ordering","name":"Material ordering","short":"Material orders"},
+       {"id":"supplier-follow-up","name":"Supplier delivery follow-up","short":"Delivery follow-up"},
+       {"id":"incoming-inspection","name":"Incoming inspection","short":"Incoming check"}
       ]
      },
      {
       "id": "material-store",
-      "name": "Material Stores",
+      "name": "Material stores",
       "short": "Stores",
       "children": [
-       {"id":"stock-control","name":"Material Stock Control","short":"Material stock"},
-       {"id":"line-supply","name":"Line Supply","short":"Line supply"},
-       {"id":"traceability","name":"Material Traceability","short":"Traceability"}
+       {"id":"stock-control","name":"Material stock control","short":"Material stock"},
+       {"id":"line-supply","name":"Line supply","short":"Line supply"},
+       {"id":"traceability","name":"Material traceability","short":"Traceability"}
       ]
      }
     ]
    },
    {
     "id": "planning",
-    "name": "Planning and Logistics",
+    "name": "Planning and logistics",
     "short": "Planning",
     "children": [
      {
       "id": "demand-balance",
-      "name": "Demand and Capacity Balance",
+      "name": "Demand and capacity balance",
       "short": "Demand balance",
       "children": [
-       {"id":"demand-forecast","name":"Demand Forecasting","short":"Demand forecast"},
-       {"id":"volume-plan","name":"Sales and Operations Planning","short":"Monthly plan"},
-       {"id":"capacity-plan","name":"Capacity Planning","short":"Capacity plan"}
+       {"id":"demand-forecast","name":"Demand forecasting","short":"Demand forecast"},
+       {"id":"volume-plan","name":"Sales and operations planning","short":"Monthly plan"},
+       {"id":"capacity-plan","name":"Capacity planning","short":"Capacity plan"}
       ]
      },
      {
       "id": "shop-planning",
-      "name": "Shop Floor Planning",
+      "name": "Shop floor planning",
       "short": "Shop floor plan",
       "children": [
-       {"id":"work-sequencing","name":"Work Sequencing","short":"Work sequence"},
-       {"id":"shortage-handling","name":"Shortage Handling","short":"Shortages"}
+       {"id":"work-sequencing","name":"Work sequencing","short":"Work sequence"},
+       {"id":"shortage-handling","name":"Shortage handling","short":"Shortages"}
       ]
      },
      {
@@ -1176,11 +1176,11 @@
       "name": "Distribution",
       "short": "Distribution",
       "children": [
-       {"id":"finished-stock","name":"Finished Goods Stock Control","short":"Finished goods"},
-       {"id":"packing-shipping","name":"Packing and Shipping","short":"Shipping"},
-       {"id":"export-clearance","name":"Export Clearance","short":"Export papers"},
-       {"id":"commissioning","name":"Installation and Start-Up","short":"Start-up"},
-       {"id":"in-house-transport","name":"Own Truck Fleet"}
+       {"id":"finished-stock","name":"Finished goods stock control","short":"Finished goods"},
+       {"id":"packing-shipping","name":"Packing and shipping","short":"Shipping"},
+       {"id":"export-clearance","name":"Export clearance","short":"Export papers"},
+       {"id":"commissioning","name":"Installation and start-up","short":"Start-up"},
+       {"id":"in-house-transport","name":"Own truck fleet"}
       ]
      }
     ]
@@ -1192,159 +1192,159 @@
     "children": [
      {
       "id": "parts-production",
-      "name": "Parts Production",
+      "name": "Parts production",
       "short": "Parts production",
       "children": [
        {"id":"casting","name":"Casting","short":"Casting"},
        {"id":"machining","name":"Machining","short":"Machining"},
-       {"id":"surface-treatment","name":"Surface Treatment","short":"Surface treatment"},
-       {"id":"pattern-making","name":"Wooden Pattern Making"}
+       {"id":"surface-treatment","name":"Surface treatment","short":"Surface treatment"},
+       {"id":"pattern-making","name":"Wooden pattern making"}
       ]
      },
      {
       "id": "assembly",
-      "name": "Assembly and Test",
+      "name": "Assembly and test",
       "short": "Assembly",
       "children": [
-       {"id":"module-assembly","name":"Module Assembly","short":"Modules"},
-       {"id":"final-assembly","name":"Final Assembly","short":"Final assembly"},
-       {"id":"performance-test","name":"Performance Testing","short":"Performance test"},
-       {"id":"work-instructions","name":"Work Instruction Management","short":"Instructions"}
+       {"id":"module-assembly","name":"Module assembly","short":"Modules"},
+       {"id":"final-assembly","name":"Final assembly","short":"Final assembly"},
+       {"id":"performance-test","name":"Performance testing","short":"Performance test"},
+       {"id":"work-instructions","name":"Work instruction management","short":"Instructions"}
       ]
      },
      {
       "id": "production-engineering",
-      "name": "Production Engineering",
+      "name": "Production engineering",
       "short": "Production methods",
       "children": [
-       {"id":"process-design","name":"Process and Layout Design","short":"Process design"},
-       {"id":"tooling","name":"Tool and Fixture Making","short":"Tooling"},
-       {"id":"machine-programming","name":"Machine and Robot Programming","short":"Machine programs"},
-       {"id":"improvement","name":"Suggestion Box"}
+       {"id":"process-design","name":"Process and layout design","short":"Process design"},
+       {"id":"tooling","name":"Tool and fixture making","short":"Tooling"},
+       {"id":"machine-programming","name":"Machine and robot programming","short":"Machine programs"},
+       {"id":"improvement","name":"Suggestion box"}
       ]
      },
      {
       "id": "equipment-care",
-      "name": "Equipment and Energy",
+      "name": "Equipment and energy",
       "short": "Equipment care",
       "children": [
-       {"id":"planned-maintenance","name":"Planned Maintenance","short":"Maintenance"},
-       {"id":"breakdown-repair","name":"Breakdown Repair","short":"Breakdowns"},
-       {"id":"energy-control","name":"Boiler House"}
+       {"id":"planned-maintenance","name":"Planned maintenance","short":"Maintenance"},
+       {"id":"breakdown-repair","name":"Breakdown repair","short":"Breakdowns"},
+       {"id":"energy-control","name":"Boiler house"}
       ]
      }
     ]
    },
    {
     "id": "quality",
-    "name": "Quality and Safety",
+    "name": "Quality and safety",
     "short": "Quality",
     "children": [
      {
       "id": "quality-control",
-      "name": "Quality Control",
+      "name": "Quality control",
       "short": "Quality control",
       "children": [
-       {"id":"process-control","name":"Process Quality Control","short":"Process control"},
-       {"id":"fault-analysis","name":"Fault and Cause Analysis","short":"Fault analysis"},
+       {"id":"process-control","name":"Process quality control","short":"Process control"},
+       {"id":"fault-analysis","name":"Fault and cause analysis","short":"Fault analysis"},
        {"id":"calibration","name":"Calibration","short":"Calibration"}
       ]
      },
      {
       "id": "safety-approval",
-      "name": "Safety and Certification",
+      "name": "Safety and certification",
       "short": "Safety",
       "children": [
-       {"id":"workplace-safety","name":"Workplace Safety","short":"Work safety"},
-       {"id":"environmental-control","name":"Environmental Control","short":"Environment"}
+       {"id":"workplace-safety","name":"Workplace safety","short":"Work safety"},
+       {"id":"environmental-control","name":"Environmental control","short":"Environment"}
       ]
      }
     ]
    },
    {
     "id": "service",
-    "name": "Service and Spare Parts",
+    "name": "Service and spare parts",
     "short": "Service",
     "children": [
      {
       "id": "field-service",
-      "name": "Field Service",
+      "name": "Field service",
       "short": "Field service",
       "children": [
-       {"id":"field-repair","name":"Field Repair","short":"Field repair"},
-       {"id":"visit-planning","name":"Service Visit Planning","short":"Visit planning"},
-       {"id":"workshop-overhaul","name":"Workshop Overhaul","short":"Overhaul"}
+       {"id":"field-repair","name":"Field repair","short":"Field repair"},
+       {"id":"visit-planning","name":"Service visit planning","short":"Visit planning"},
+       {"id":"workshop-overhaul","name":"Workshop overhaul","short":"Overhaul"}
       ]
      },
      {
       "id": "customer-uptime",
-      "name": "Uptime Service",
+      "name": "Uptime service",
       "short": "Uptime",
       "children": [
-       {"id":"service-agreements","name":"Service Vouchers"},
-       {"id":"warranty-decision","name":"Warranty Decision","short":"Warranty"}
+       {"id":"service-agreements","name":"Service vouchers"},
+       {"id":"warranty-decision","name":"Warranty decision","short":"Warranty"}
       ]
      },
      {
       "id": "spare-parts",
-      "name": "Spare Parts",
+      "name": "Spare parts",
       "short": "Spare parts",
       "children": [
-       {"id":"part-identification","name":"Part Identification","short":"Part finder"},
-       {"id":"parts-availability","name":"Spare Parts Stock Planning","short":"Parts stock"},
-       {"id":"parts-dispatch","name":"Spare Parts Dispatch","short":"Parts dispatch"}
+       {"id":"part-identification","name":"Part identification","short":"Part finder"},
+       {"id":"parts-availability","name":"Spare parts stock planning","short":"Parts stock"},
+       {"id":"parts-dispatch","name":"Spare parts dispatch","short":"Parts dispatch"}
       ]
      }
     ]
    },
    {
     "id": "technology",
-    "name": "Plant and Business Technology",
+    "name": "Plant and business technology",
     "short": "Technology",
     "children": [
      {
       "id": "business-systems",
-      "name": "Business Systems",
+      "name": "Business systems",
       "short": "Business systems",
       "children": [
-       {"id":"enterprise-architecture","name":"Enterprise Architecture","short":"Architecture"},
-       {"id":"system-support","name":"Business System Support","short":"System support"},
-       {"id":"system-connection","name":"System Integration","short":"Integration"},
-       {"id":"business-data","name":"Business Reporting","short":"Business reports"}
+       {"id":"enterprise-architecture","name":"Enterprise architecture","short":"Architecture"},
+       {"id":"system-support","name":"Business system support","short":"System support"},
+       {"id":"system-connection","name":"System integration","short":"Integration"},
+       {"id":"business-data","name":"Business reporting","short":"Business reports"}
       ]
      },
      {
       "id": "plant-systems",
-      "name": "Plant Systems",
+      "name": "Plant systems",
       "short": "Plant systems",
       "children": [
-       {"id":"plant-network","name":"Plant Network Operation","short":"Plant network"}
+       {"id":"plant-network","name":"Plant network operation","short":"Plant network"}
       ]
      },
      {
       "id": "security",
-      "name": "Security and Recovery",
+      "name": "Security and recovery",
       "short": "Security",
       "children": [
-       {"id":"system-recovery","name":"System Recovery","short":"Recovery"}
+       {"id":"system-recovery","name":"System recovery","short":"Recovery"}
       ]
      }
     ]
    },
    {
     "id": "support",
-    "name": "Management, Finance and People",
+    "name": "Management, finance and people",
     "short": "Management",
     "children": [
      {
       "id": "group-management",
-      "name": "Group Management",
+      "name": "Group management",
       "short": "Group management",
       "children": [
-       {"id":"group-strategy","name":"Group Strategy Development","short":"Group strategy"},
-       {"id":"enterprise-risk","name":"Enterprise Risk Management","short":"Enterprise risk"},
-       {"id":"legal-patents","name":"Legal and Patent Protection","short":"Law and patents"},
-       {"id":"internal-audit","name":"Internal Audit","short":"Internal audit"}
+       {"id":"group-strategy","name":"Group strategy development","short":"Group strategy"},
+       {"id":"enterprise-risk","name":"Enterprise risk management","short":"Enterprise risk"},
+       {"id":"legal-patents","name":"Legal and patent protection","short":"Law and patents"},
+       {"id":"internal-audit","name":"Internal audit","short":"Internal audit"}
       ]
      },
      {
@@ -1352,12 +1352,12 @@
       "name": "Finance",
       "short": "Finance",
       "children": [
-       {"id":"financial-planning","name":"Financial Planning","short":"Financial plan"},
-       {"id":"general-ledger","name":"General Accounting","short":"Accounting"},
-       {"id":"product-costing","name":"Product Costing","short":"Product cost"},
-       {"id":"cash-control","name":"Cash and Currency Control","short":"Cash"},
-       {"id":"group-tax","name":"Group Tax Management","short":"Tax"},
-       {"id":"plant-investment","name":"Plant Investment Decision","short":"Investment"}
+       {"id":"financial-planning","name":"Financial planning","short":"Financial plan"},
+       {"id":"general-ledger","name":"General accounting","short":"Accounting"},
+       {"id":"product-costing","name":"Product costing","short":"Product cost"},
+       {"id":"cash-control","name":"Cash and currency control","short":"Cash"},
+       {"id":"group-tax","name":"Group tax management","short":"Tax"},
+       {"id":"plant-investment","name":"Plant investment decision","short":"Investment"}
       ]
      },
      {
@@ -1365,10 +1365,10 @@
       "name": "Workforce",
       "short": "Workforce",
       "children": [
-       {"id":"shift-staffing","name":"Shift Staffing","short":"Shift staff"},
-       {"id":"trade-training","name":"Trade Training","short":"Trade training"},
+       {"id":"shift-staffing","name":"Shift staffing","short":"Shift staff"},
+       {"id":"trade-training","name":"Trade training","short":"Trade training"},
        {"id":"recruitment","name":"Recruitment","short":"Recruitment"},
-       {"id":"pay-hours","name":"Pay and Working Hours","short":"Pay and hours"}
+       {"id":"pay-hours","name":"Pay and working hours","short":"Pay and hours"}
       ]
      }
     ]
