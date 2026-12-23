@@ -42,6 +42,9 @@ include('dist', /^(capviz|index|core|algorithms|evaluation|render|model|scene|vi
 include('schema', /\.json$/)
 include('models', /\.(json|tsv)$/)
 include('fonts', /\.(woff2|css)$|^LICENSE$/)
+// A finished package of each version, for tools that do not build a package from GitHub. The files are
+// in the repository and are not made here: a lock file holds the hash of the file, so it can never change.
+include('site/packages', /^capviz-\d+\.\d+\.\d+\.tgz$/, 'packages')
 // The pages for each view, the templates, the demos and the guides.
 for (const { path, text, from } of await pages()) {
   const file = join(root, path)
