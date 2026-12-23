@@ -31,7 +31,7 @@ view.select('payment-processing')
 view.destroy()
 ```
 
-`update` changes any option, and keeps all others. When the view or the model changes, each capability moves to its new place.
+`update` changes any option, and keeps all others. When the view or the model changes, each capability moves to its new place. Give a new object when the data changes: CapViz does not look for changes inside a model that it already has.
 
 | Option | What it does |
 |---|---|
@@ -176,7 +176,7 @@ export function CapView({ className, ...options }: MountOptions & { className?: 
 }
 ```
 
-Keep the same set of props from one render to the next, because React needs a list of the same length. Put the model and the functions in `useMemo` and `useCallback`. Then CapViz draws again only when something changes.
+Keep the same set of props from one render to the next, because React needs a list of the same length. Keep the model in a state or in `useMemo`, so that it is the same object until the data changes. CapViz draws again only when an option is different.
 
 ## Large models, depth and focus
 
@@ -204,4 +204,4 @@ An atlas also answers questions: `atlas.find(id)`, `atlas.value('maturity', node
 | `capviz/models/retail-bank.json` | A sample. Also `city-hospital.json`, `small-city.json` and `airline.tsv` |
 | `capviz/render`, `capviz/evaluation`, `capviz/experiments` | [Tools for the layout engine](api.md) |
 
-CapViz is a set of ES modules, and a bundler removes the parts that you do not use.
+CapViz is a set of ES modules without dependencies. With all views, it is about 83 KB when it is minified and compressed.

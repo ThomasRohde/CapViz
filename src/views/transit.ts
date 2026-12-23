@@ -266,6 +266,7 @@ export const transit = defineView({
         'Weak and on more than one journey: ' + list(risk.map((q) => q.node.short)) + '.',
         risk.map((q) => q.node),
       )
+    if (!hubs.length) c.find('No capability is on more than one journey.')
     if (picked >= 0) {
       const nodes = stations(items[picked]).map((id) => byId.get(id)!)
       const bad = nodes.filter((l) => weak.has(l.id))

@@ -32,6 +32,7 @@ test('the data decides which views are ready', () => {
   assert.equal(ready(all['retail-bank']).length, 22)
   assert.equal(ready(all['city-hospital']).length, 19)
   assert.equal(ready(all.airline).length, 17)
+  assert.equal(ready(all.tiny).length, 22)
   assert.deepEqual(ready(all['small-city']), ['map', 'wordmap', 'periodic'])
   for (const s of overview(all['small-city']))
     if (!s.ready) assert.ok(s.missing.length && s.missing.every((m) => m.hint.length > 10), s.view)
@@ -57,7 +58,11 @@ test('each view draws each model that it can show, at each size, in each theme',
         assert.ok(scene.description.length > 20, at)
         for (const f of scene.findings) {
           assert.match(f.text, /\.$/, at)
-          assert.doesNotMatch(f.text, /\b1 capabilities|\b1 domains|\b1 changes|  /, at)
+          assert.doesNotMatch(
+            f.text,
+            /(?<!of )\b1 (capabilities|domains|groups|elements|changes)\b|undefined|  /,
+            at,
+          )
           for (const id of f.nodes) assert.ok(atlas.find(id), at + ' points to ' + id)
         }
         for (const [id, b] of scene.places)

@@ -215,7 +215,12 @@ export const iris = defineView({
     const done = gaps.filter((q) => q.gap <= 0)
     if (done.length)
       c.find(
-        done.length + ' of ' + n + ' capabilities are at the target now.',
+        done.length +
+          ' of ' +
+          n +
+          ' capabilities ' +
+          (done.length === 1 ? 'is' : 'are') +
+          ' at the target now.',
         done.map((q) => q.l),
       )
     if (largest)

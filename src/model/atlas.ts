@@ -30,6 +30,8 @@ export interface AtlasOptions {
   focus?: string
   /** The deepest level to show, from 1. Deeper values are combined. */
   level?: number
+  /** Show a single root as a domain. Without this, its children are the domains. */
+  root?: boolean
 }
 
 function rootsOf(input: AtlasInput): { model: ModelInput; roots: readonly CapabilityInput[] } {
@@ -247,7 +249,7 @@ export class Atlas {
         throw new ModelError('unknown-focus', 'No capability has the id ' + options.focus, options.focus)
       top = f.children.length ? f.children : [f]
       name = f.name
-    } else if (roots.length === 1 && roots[0].children.length) {
+    } else if (roots.length === 1 && roots[0].children.length && !options.root) {
       top = roots[0].children
       name ??= roots[0].name
     }
@@ -530,9 +532,14 @@ export class Atlas {
   /** The earlier version, when the model has one. */
   get baseline(): Atlas | undefined {
     const b = this.input.baseline
-    return b
-      ? this.memo('baseline', () => new Atlas(Array.isArray(b) ? { roots: b } : (b as ModelInput)))
-      : undefined
+    if (!b) return undefined
+    return this.memo('baseline', () => {
+      const model = Array.isArray(b) ? { roots: b } : (b as ModelInput)
+      const { roots } = rootsOf(model)
+      // One root stays a domain when it is a domain in the newer version.
+      const root = roots.length === 1 && this.domains.some((d) => d.id === roots[0].id)
+      return new Atlas(model, { root })
+    })
   }
 
   /** Keep a slow result, such as a layout, for as long as the atlas lives. */

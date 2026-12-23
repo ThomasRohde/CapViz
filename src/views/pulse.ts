@@ -200,6 +200,7 @@ export const pulse = defineView({
           '.',
         peak.r.map((r) => r.group),
       )
+    else c.find('No group is above the limit.')
     const worst = rows
       .map((r) => ({ g: r.group as Node, k: r.v.filter((v) => v > limit).length }))
       .sort((a, b) => b.k - a.k)[0]

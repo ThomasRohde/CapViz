@@ -193,6 +193,10 @@ try {
     map.update({ view: 'iris' })
     const second = at('pricing')
     map.select('pricing')
+    // A framework sends all options each time. The same options must not draw again.
+    const drawing = map.scene
+    map.update({ model, view: 'iris', theme: undefined, selected: 'pricing' })
+    const kept = map.scene === drawing
     // A view that needs more data gives a message, and the next model repairs it.
     map.update({ model: [{ name: 'Sales' }], view: 'territory' })
     const empty = host.textContent
@@ -210,6 +214,7 @@ try {
     el.querySelector('[data-cap]').dispatchEvent(new MouseEvent('click', { bubbles: true }))
     return {
       moved: first !== second,
+      kept,
       seen,
       empty,
       again,
@@ -219,7 +224,7 @@ try {
       event,
     }
   }, '/lib/capviz.js')
-  assert.ok(result.moved && result.again)
+  assert.ok(result.moved && result.kept && result.again)
   assert.match(result.empty, /amount/)
   assert.equal(result.images, 0)
   assert.equal(result.left, 0)

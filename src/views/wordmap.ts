@@ -3,7 +3,7 @@ import type { Mark } from '../scene/node.js'
 import { clamp, columns } from '../scene/geometry.js'
 import type { Node } from '../model/types.js'
 import { border } from './parts.js'
-import { defineView, list } from './view.js'
+import { count as counted, defineView, list } from './view.js'
 
 export const wordmap = defineView({
   id: 'wordmap',
@@ -211,7 +211,14 @@ export const wordmap = defineView({
     if (size) {
       const top = c.atlas.leaves.filter((l) => (size.part(l) ?? 0) >= 1)
       if (top.length)
-        c.find(top.length + ' capabilities have the highest ' + size.label.toLowerCase() + '.', top)
+        c.find(
+          counted(top.length, 'capability') +
+            (top.length === 1 ? ' has' : ' have') +
+            ' the highest ' +
+            size.label.toLowerCase() +
+            '.',
+          top,
+        )
       const both = far.filter((l) => (size.part(l) ?? 0) >= 0.75)
       if (both.length)
         c.find(
@@ -220,8 +227,18 @@ export const wordmap = defineView({
             '.',
           both,
         )
-    } else if (far.length) c.find(far.length + ' capabilities are far from the target.', far)
+    } else if (far.length)
+      c.find(
+        counted(far.length, 'capability') + (far.length === 1 ? ' is' : ' are') + ' far from the target.',
+        far,
+      )
     if (!c.findings.length)
-      c.find('The model has ' + c.atlas.leaves.length + ' capabilities in ' + domains.length + ' domains.')
+      c.find(
+        'The model has ' +
+          counted(c.atlas.leaves.length, 'capability') +
+          ' in ' +
+          counted(domains.length, 'domain') +
+          '.',
+      )
   },
 })

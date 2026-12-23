@@ -304,7 +304,7 @@ export const bedrock = defineView({
           ', under ' +
           (wide.to - wide.from) +
           ' of ' +
-          columns.length +
+          count(columns.length, many ? 'domain' : 'group') +
           '.',
       )
     c.description =

@@ -51,6 +51,16 @@ export interface MountOptions extends DrawOptions {
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const uids = { next: 0 }
 
+function equal(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false
+  const keys = Object.keys(a)
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((k) => equal((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+  )
+}
+
 /** One view in one element of a page. */
 export class Mounted {
   /** The last drawing, or null when the view needs more data. */
@@ -65,6 +75,7 @@ export class Mounted {
   private readonly controls = new Controls((key, value, live) => this.setParam(key, value, !live))
   private readonly uid = 'v' + (uids.next++).toString(36)
   private options: MountOptions = {}
+  private given: MountOptions['model']
   private params: ParamValues = {}
   private selected: string | null = null
   private hovered: string | null = null
@@ -101,9 +112,15 @@ export class Mounted {
   /** Change any option. What you leave out keeps its value. */
   update(options: MountOptions): this {
     const old = this.view
-    const input = options.model ?? options.atlas
+    const given = options.model ?? options.atlas
+    // A framework sends all options each time. Only what is different needs work.
+    const input = given === this.given ? undefined : given
+    const quiet = this.scene !== null && this.same(options)
     this.options = { ...this.options, ...options }
-    if (input) this.atlas = input instanceof Atlas ? input : createAtlas(input)
+    if (input) {
+      this.given = input
+      this.atlas = input instanceof Atlas ? input : createAtlas(input)
+    }
     if (!this.atlas) throw new ModelError('missing-model', 'Give a model to `mount`')
     this.view = viewOf(this.options.view ?? 'map')
     const changed = old !== this.view
@@ -112,15 +129,27 @@ export class Mounted {
       this.zoom = null
     }
     if (options.params) this.params = { ...this.params, ...options.params }
+    const before = this.selected
     if ('selected' in options) this.selected = options.selected ?? null
     if ('highlight' in options) this.highlighted = options.highlight ?? null
     if (this.selected && !this.atlas.find(this.selected)) this.selected = null
-    if (changed || 'selected' in options) this.follow()
-    const keys = Object.keys(options)
-    const only = keys.length > 0 && keys.every((k) => k === 'selected' || k === 'highlight')
-    if (only && !changed && this.scene && !this.view.follows) this.show()
+    const other = before !== this.selected
+    if (changed || other) this.follow()
+    if (quiet && !changed && !(other && this.view.follows)) this.show()
     else this.render(changed || input ? options.motion : (options.motion ?? 0))
     return this
+  }
+
+  /** True when these options change nothing except the selection, the highlight and the functions. */
+  private same(options: MountOptions): boolean {
+    const free = ['selected', 'highlight', 'motion', 'tooltip', 'onSelect', 'onHover', 'onParams', 'onDraw']
+    return Object.entries(options).every(([key, value]) => {
+      if (free.includes(key)) return true
+      if (key === 'model' || key === 'atlas') return value === this.given
+      if (key === 'params')
+        return Object.entries(value ?? {}).every(([k, v]) => v === undefined || v === this.scene?.values[k])
+      return equal(value, this.options[key as keyof MountOptions])
+    })
   }
 
   /** Select a capability, or nothing. */
