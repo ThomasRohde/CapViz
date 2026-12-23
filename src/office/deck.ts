@@ -6,8 +6,9 @@ import { makeTheme, pick } from '../scene/theme.js'
 import { viewOf, views } from '../views/index.js'
 import { count, families, support } from '../views/view.js'
 import type { View } from '../views/view.js'
-import { breathe, slideSize, toPptx } from './pptx.js'
+import { breathe, pptxType, toPptxBytes } from './pptx.js'
 import type { Cover, PptxOptions, SlideInput, SlideLink } from './pptx.js'
+import { slideSize } from './size.js'
 
 export interface DeckOptions extends Omit<PptxOptions, 'cover'> {
   /** The views in their order. The default is each view that has all its data. */
@@ -184,9 +185,17 @@ export async function deckSlides(
  * slide of its own.
  */
 export async function toDeck(model: Atlas | AtlasInput, options: DeckOptions = {}): Promise<Blob> {
+  return new Blob([(await toDeckBytes(model, options)) as BlobPart], { type: pptxType })
+}
+
+/** The same as `toDeck`, but the result is bytes. Use it in Node to write a file. */
+export async function toDeckBytes(
+  model: Atlas | AtlasInput,
+  options: DeckOptions = {},
+): Promise<Uint8Array> {
   const { slides, cover } = await deckSlides(model, options)
   const { onProgress } = options
-  return toPptx(slides, {
+  return toPptxBytes(slides, {
     ...options,
     cover,
     onProgress: onProgress && ((done, total, title) => onProgress(total + done, 2 * total, title)),

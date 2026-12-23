@@ -12,9 +12,6 @@ import { xmlEscape } from './xml.js'
 import { writeZip } from './zip.js'
 import type { ZipFile } from './zip.js'
 
-/** Draw a view with this size, and it fills the place for the picture on a slide. */
-export const slideSize = { width: 1000, height: 592 } as const
-
 /** One slide with a view. Each part has a value from the scene when you leave it out. */
 export interface SlideInput {
   scene: Scene

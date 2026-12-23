@@ -28,12 +28,13 @@ export function get<T extends HTMLElement = HTMLElement>(id: string): T {
 }
 
 let timer = 0
-/** Say one short sentence, for example after a copy. */
-export function toast(text: string) {
+/** Say one short sentence, for example after a copy. With `stay`, it stays until the next one. */
+export function toast(text: string, stay = false) {
   const t = get('toast')
   t.textContent = text
   t.classList.add('show')
   clearTimeout(timer)
+  if (stay) return
   timer = window.setTimeout(() => t.classList.remove('show'), 2600)
 }
 
@@ -52,7 +53,8 @@ export async function copy(text: string, done: string) {
   }
 }
 
-export const plural = (n: number, one: string, many = one + 's') => n + ' ' + (n === 1 ? one : many)
+export const plural = (n: number, one: string, many = one + 's') =>
+  n.toLocaleString('en-GB') + ' ' + (n === 1 ? one : many)
 
 /** Close a dialog when the user clicks beside it. */
 export function light(dialog: HTMLDialogElement) {
