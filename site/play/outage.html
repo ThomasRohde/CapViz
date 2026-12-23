@@ -233,7 +233,7 @@
 </dialog>
 
 <script type="module">
-import { createAtlas, fromTable, parseTable } from '../lib/capviz.js';
+import * as kit from './kit.js';
 import { STEP, above, advance, assign, begin as newNight, betterOrder, canWork, closed, copy, createWorld, createYear, failures, feels, forecast, handHours, handSource, hoursOf, idle, longest, lossOf, oneChange, play, polish, reachOf, rest, safeOrder, streets, total, usualDelay, value, work } from './outage-engine.js';
 
 const $ = s => document.querySelector(s);
@@ -251,7 +251,7 @@ const word = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six'][n] ?? n;
 const big = s => s.charAt(0).toUpperCase() + s.slice(1);
 const allOf = (n, one, many) => n === 1 ? `the ${one}` : n === 2 ? `both ${many}` : `all ${n} ${many}`;
 const more = h => Math.abs(h) < .01 ? 'the same number of hours as' : `${hours(Math.abs(h))} ${h > 0 ? 'more' : 'less'} than`;
-const article = s => /^[aeiou]/i.test(s) && !/^(uni|use|eu|one)/i.test(s) ? `an ${s}` : `a ${s}`;
+const { article } = kit;
 const list = a => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return e; };
 const css = (e, text) => { e.style.cssText = text; return e; };
@@ -262,21 +262,9 @@ const crowd = (n, perRow) => Array.from({ length: Math.ceil(n - 1e-6) }, (_, i) 
 const nice = v => { const p = 10 ** Math.floor(Math.log10(Math.max(v, 1))); return [1, 2, 5, 10].map(k => k * p).find(k => k >= v - 1e-9); };
 
 // ---- The model and the rules ----
-const MODELS = {
-  bank: { file: 'retail-bank.json', name: 'Retail bank', place: 'bank' },
-  hospital: { file: 'city-hospital.json', name: 'City hospital', place: 'hospital' },
-  airline: { file: 'airline.tsv', name: 'Airline', place: 'airline' },
-};
+const MODELS = Object.fromEntries(kit.SAMPLES.map(m => [m.id, m]));
 const normal = () => ({ teams: 3, repair: 6, length: 0, crew: false, hand: {}, street: null, goods: null, limits: {} });
-const read = text => { const t = text.trim(); return createAtlas(/^[[{]/.test(t) ? JSON.parse(t) : fromTable(commas(parseTable(t)))); };
-/** People also put commas between suppliers. A comma divides when a delay comes before it, or when each part is the name of a capability. */
-function commas(rows) {
-  const bare = s => String(s).replace(/\([^)]*\)\s*$/, '').trim().toLowerCase(), needs = k => /need|depend|requires|uses|supplied|input/i.test(k);
-  const names = new Set(rows.flatMap(r => Object.entries(r).filter(([k]) => !needs(k)).map(e => bare(e[1])))), known = s => names.has(bare(s));
-  const divide = e => known(e) ? [e] : e.split(/(?<=\))\s*,/).flatMap(x => !known(x) && x.split(',').every(known) ? x.split(',') : [x]);
-  return rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'string' && needs(k) ? v.split(';').flatMap(divide).join(';') : v])));
-}
-async function load(id) { const r = await fetch('../models/' + MODELS[id].file); return read(await r.text()); }
+const { read, sample: load } = kit;
 let model = 'bank', atlas, rule = normal(), world, fails, best, year, text = '';
 const name = i => world.caps[i].short || world.caps[i].name;
 const full = i => name(i) === world.caps[i].name ? name(i) : `${name(i)} (${world.caps[i].name})`;
@@ -314,7 +302,7 @@ function use(id, a, r) {          // returns a text when the model cannot be pla
 }
 const place = () => MODELS[model]?.place;
 const title = () => MODELS[model]?.name ?? atlas.name;
-const invented = () => place() ? `The ${place()} and its values are invented samples.` : 'The values come from your model. This page does not send it and does not keep it.';
+const invented = () => place() ? `The ${place()} and its values are invented samples.` : 'The values come from your model. This page does not send it.';
 /** The best order for the expected night, the safe order, and four nights that are worse than expected. */
 function study(source) {
   if (!best.has(source)) best.set(source, (async (w, a, r) => {
@@ -900,7 +888,7 @@ function drawRules() {
   const area = el('textarea', { value: d.text, spellcheck: false, ariaLabel: 'Your model as text', placeholder: 'Domain\tCapability\tMaturity\tImportance\tNeeds\tJourneys', oninput: () => { d.text = area.value; d.atlas = null; } });
   const file = el('input', { type: 'file', accept: '.json,.tsv,.csv,.txt', onchange: async () => { const f = file.files[0]; if (f) { d.text = area.value = await f.text(); readOwn(); } } });
   const own = d.id === 'own' && el('div', { style: 'margin-top:14px' },
-    el('p', { className: 'hint', textContent: 'Paste a table from a spreadsheet, or a CapViz model as JSON. The columns Domain and Capability are necessary. Needs makes the links: write the supplier and the delay, for example Booking (1 h). Products or Journeys says what must keep running. Maturity gives the time for manual work. The page reads the text here. It does not send it and does not keep it.' }),
+    el('p', { className: 'hint', textContent: 'Paste a table from a spreadsheet, or a CapViz model as JSON. The columns Domain and Capability are necessary. Needs makes the links: write the supplier and the delay, for example Booking (1 h). Products or Journeys says what must keep running. Maturity gives the time for manual work. The page does not send your model. The text stays in this tab until you close it, so that the other games can use it.' }),
     area, el('p', { className: 'hint', style: 'margin-top:8px' }, 'Or open a file: ', file),
     el('div', { className: 'picks' }, el('button', { className: 'key', textContent: 'Read the text', id: 'read', onclick: () => { readOwn(); $('#read').focus(); } }), el('button', { className: 'key', textContent: 'Put an example here', onclick: async () => { d.text = area.value = await (await fetch('../models/airline.tsv')).text(); readOwn(); $('#read').focus(); } })));
   const automatic = () => d.atlas.leaves.length > 150 ? 'Automatic' : `Automatic (${lengthOf(d.atlas, { ...r, hand: handOf(d.atlas, r) })} hours)`, renew = () => { const o = $('#setup option[value="0"]'); if (o) o.textContent = automatic(); };
@@ -925,16 +913,14 @@ function drawRules() {
 }
 function readOwn() {
   draft.atlas = null; tell('');
-  if (!draft.text.trim()) { tell('Paste a model first.'); return false; }
   try {
     const a = read(draft.text), r = normal();
     if (!a.links.length) throw new Error('This model has no links. Give each capability its suppliers in the column Needs, for example: Booking (1 h).');
     draft.atlas = a; draft.rule = r; drawRules();
-    const lost = [...new Set(a.issues.filter(i => i.code === 'unknown-capability').map(i => i.id))];
-    draft.lost = lost.length > 0;
-    tell(`The page read ${count(a.leaves.length, 'capability', 'capabilities')} and ${count(a.links.length, 'link')}.${lost.length ? ` It did not find ${lost.length === 1 ? 'this supplier' : 'these suppliers'}: ${lost.slice(0, 4).join('; ')}${lost.length > 4 ? `; and ${lost.length - 4} more` : ''}. Correct the text, or start without ${lost.length === 1 ? 'it' : 'them'}.` : ''}`, !lost.length);
+    const { text, lost } = kit.report(a);
+    draft.lost = lost.length > 0; tell(text, !lost.length);
     return true;
-  } catch (e) { drawRules(); tell(e instanceof SyntaxError ? `The page cannot read this JSON. ${e.message}` : e.message); return false; }
+  } catch (e) { drawRules(); tell(e.message); return false; }
 }
 async function choose(id) {
   draft.id = id; draft.rule = normal(); tell('');
@@ -956,7 +942,8 @@ function applyRules() {
   const yearly = mode === 'year', keep = night && draft.atlas === atlas ? night.source : null;
   let trouble;
   try { trouble = use(draft.id, draft.atlas, draft.rule); } catch (e) { trouble = e.message; }
-  if (trouble) { $('#trouble').textContent = trouble; return; }
+  if (trouble) return tell(trouble);
+  kit.remember(draft.id, draft.text);
   losses = []; zero = []; parked = null; night = null; lastReport = null; replay = null;
   $('#setup').close();
   begin(fails.some(f => f.source === keep) ? keep : worst);
@@ -1004,8 +991,9 @@ new ResizeObserver(resized).observe($('#stage')); addEventListener('resize', res
 // ---- Start. The address can choose the night: outage.html#model=hospital&fails=cyber-security&teams=2&view=all ----
 const ask = new URLSearchParams(location.hash.slice(1)), first = normal();
 for (const [k, lo, hi] of [['teams', 1, 6], ['repair', .25, 96], ['length', 1, 96]]) { const v = parseFloat(ask.get(k)); if (v >= lo && v <= hi) first[k] = k === 'teams' ? Math.round(v) : v; }
-const start = MODELS[ask.get('model')] ? ask.get('model') : 'bank';
-if (use(start, await load(start), first)) use(start, atlas ?? await load(start), normal());
+const start = await kit.first(a => a.links.length ? '' : 'no links');
+text = start.text ?? kit.recall()?.text ?? '';
+if (use(start.id, start.atlas, first) && use(start.id, start.atlas, normal())) use('bank', await load('bank'), normal());
 await document.fonts.ready;
 const wanted = fails.find(f => world.caps[f.source].id === ask.get('fails'));
 begin(wanted?.source ?? worst);
