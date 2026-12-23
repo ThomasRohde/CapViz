@@ -228,6 +228,12 @@ export async function first(fits = () => '') {
   return chosen(SAMPLES[0].id, await sample(SAMPLES[0].id))
 }
 
+/** The part of an address that opens the same model and the same part of it. Empty for an own model, because the page never sends it. */
+export const address = (game) =>
+  game.sample
+    ? `model=${game.id}${game.part?.focus ? `&part=${encodeURIComponent(game.part.focus)}` : ''}`
+    : ''
+
 // ---- The dialog ----
 
 const style = `
