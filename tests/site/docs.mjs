@@ -12,6 +12,8 @@ const guides = [
   ...['engine/', 'workbench/', 'api/', 'algorithm/', 'evaluation/'],
 ].map((path) => 'docs/' + path)
 
+// The version that all install commands have. Change it here first, and the test finds each place.
+const version = '1.1.0'
 // The hash of each finished package, as npm writes it in a lock file. A file never changes after the
 // first day: with other bytes, each project that has it in a lock file cannot install.
 const packages = {
@@ -214,6 +216,10 @@ async function install({ base, tab }) {
   const hash = (bytes) => 'sha512-' + createHash('sha512').update(bytes).digest('base64')
   const names = Object.keys(packages).map((version) => `capviz-${version}.tgz`)
   assert.deepEqual(readdirSync('site/packages').sort(), names.sort(), 'each package has its hash here')
+  // The text is ready before the release. From the day of the release, the file must be there.
+  if (JSON.parse(text('package.json')).version === version)
+    assert.ok(packages[version], `Make the package of ${version}. CONTRIBUTING.md tells how`)
+  else console.log(`Not released yet: ${version}. package.json has another version`)
   for (const [version, integrity] of Object.entries(packages)) {
     const path = `site/packages/capviz-${version}.tgz`
     assert.equal(hash(readFileSync(path)), integrity, path + ' has other bytes than before')
@@ -225,8 +231,7 @@ async function install({ base, tab }) {
     assert.ok(tar('-tzf', path).split(/\r?\n/).includes('package/dist/capviz.js'), 'the package is built')
   }
 
-  // Each install command has the newest of these versions.
-  const newest = Object.keys(packages).at(-1)
+  // Each install command has this version.
   const places = [
     ...['README.md', 'site/index.html', 'site/content/llms.md', 'tools/site/views.mjs'],
     ...files('docs', '.md'),
@@ -239,12 +244,12 @@ async function install({ base, tab }) {
       /ThomasRohde\/CapViz#v([\d.]+\d)|packages\/capviz-([\d.]+\d)\.tgz/g,
     )) {
       commands++
-      if ((git ?? file) !== newest) old.push(path + ' ' + address)
+      if ((git ?? file) !== version) old.push(path + ' ' + address)
     }
   assert.deepEqual(old, [])
   assert.ok(commands > 10)
   await page.close()
-  console.log(`The package of ${newest} is complete, and ${commands} addresses have this version`)
+  console.log(`${names.length} finished packages are complete, and ${commands} addresses have ${version}`)
 }
 
 /** Numbers and codes that are in the guides by hand, and that the code decides. */
