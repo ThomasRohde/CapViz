@@ -19,7 +19,7 @@ export const tieSets = ['journeys', 'products', 'programmes', 'systems'] as cons
  * The capabilities that an item names one by one. An item can also name a full group. That says
  * nothing about the parts of the group: it only repeats the organisation chart.
  */
-const named = (item: Item) => {
+export const named = (item: Item): Node[] => {
   const uses = new Map<unknown, number>()
   for (const s of item.steps) uses.set(s.data, (uses.get(s.data) ?? 0) + 1)
   return [...new Set(item.steps.filter((s) => uses.get(s.data) === 1).map((s) => s.node))]

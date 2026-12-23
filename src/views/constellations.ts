@@ -1,30 +1,54 @@
-import type { Node } from '../model/types.js'
-import { circle, line, n, path } from '../scene/node.js'
+import type { Item, Node } from '../model/types.js'
+import { circle, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { blob, clamp, draw, flow, overlap, random, range, sum } from '../scene/geometry.js'
 import type { Box, Point, Polygon } from '../scene/geometry.js'
 import { legible, mix } from '../scene/color.js'
 import { divide } from '../scene/voronoi.js'
 import { alive } from './alive.js'
-import { groupsOf, tieSets, tiesOf } from './constellations-ties.js'
+import { groupsOf, named, tieSets, tiesOf } from './constellations-ties.js'
 import type { Tie } from './constellations-ties.js'
 import { borders, crosses, netPoint, placeGroups, placeStars, seats } from './constellations-sky.js'
 import type { Line, Net, Placed } from './constellations-sky.js'
+import { halo } from './parts.js'
 import { count, defineView, list } from './view.js'
 import type { Bound, Context, Data } from './view.js'
 
 const night = '#111C44'
 const cream = '#F6EEDB'
-const dim = mix(cream, night, 0.36)
+/** The names of the stars. The names of the constellations are larger, and cream. */
+const pale = '#CFDAF6'
+const dim = mix(pale, night, 0.26)
 
 /** The rays of an important star, as a number of times its radius. */
-const rayLength = 2.3
+const rayLength = 2.1
+/** The room between the star that names a constellation and its ring. */
+const ringGap = 3.6
 
 /** One constellation: its capabilities with the strongest first, and the ties that become lines. */
 interface Group {
   nodes: Node[]
   ties: Tie[]
   domains: number
+  /** The journey, product, programme or system that suits the group best, and how many use it. */
+  bond?: { item: Item; count: number }
+}
+
+/** The item that has the most to do with a group: most of its capabilities, and few others. */
+function bondOf(nodes: readonly Node[], items: readonly Item[]) {
+  const inside = new Set(nodes)
+  let best: Group['bond'],
+    most = 0.5
+  for (const item of items) {
+    const all = named(item)
+    const count = all.filter((x) => inside.has(x)).length
+    const fit = (2 * count) / (all.length + nodes.length)
+    if (count > 2 && fit > most) {
+      most = fit
+      best = { item, count }
+    }
+  }
+  return best
 }
 
 /**
@@ -74,6 +98,7 @@ function readSky(data: Data, size: string) {
     const force = new Map<Node, number>()
     const groups: Group[] = []
     const lone: Node[] = []
+    const items = tieSets.flatMap((k) => data.set(k)?.items ?? [])
     for (const ids of groupsOf(atlas.leaves.length, ties, ...sizes[size])) {
       const nodes = ids.map((i) => atlas.leaves[i])
       if (nodes.length === 1) {
@@ -85,17 +110,30 @@ function readSky(data: Data, size: string) {
         if (inside.has(t.a) && inside.has(t.b))
           for (const x of [t.a, t.b]) force.set(x, (force.get(x) ?? 0) + t.weight)
       nodes.sort((a, b) => (force.get(b) ?? 0) - (force.get(a) ?? 0) || a.index - b.index)
-      groups.push({ nodes, ties: figure(nodes, ties), domains: new Set(nodes.map((x) => x.domain)).size })
+      groups.push({
+        nodes,
+        ties: figure(nodes, ties),
+        domains: new Set(nodes.map((x) => x.domain)).size,
+        bond: bondOf(nodes, items),
+      })
     }
     return { ties, groups, lone }
   })
 }
 
-/** What one constellation is made of, in a few words. */
-const madeOf = (g: Group) =>
+/** What one constellation is made of, and what its capabilities share, in a few words. */
+const madeOf = (g: Group) => [
   g.domains === 1
     ? count(g.nodes.length, 'capability') + ', all from ' + g.nodes[0].domain.short
-    : count(g.nodes.length, 'capability') + ' from ' + g.domains + ' domains'
+    : count(g.nodes.length, 'capability') + ' from ' + g.domains + ' domains',
+  ...(g.bond
+    ? [
+        (g.bond.count < g.nodes.length ? g.bond.count + ' of them' : 'All of them') +
+          ' share ' +
+          g.bond.item.name,
+      ]
+    : []),
+]
 
 export const constellations = defineView({
   id: 'constellations',
@@ -103,7 +141,7 @@ export const constellations = defineView({
   question: 'Which capabilities belong together, whatever the organisation chart says?',
   family: 'overview',
   guide:
-    'Each star is a capability in the colour of its domain. Lines join capabilities that need each other, or that share journeys, products, programmes or systems. The strongest star names its constellation. Many colours show work across domains.',
+    'Each star is a capability, coloured by domain. Lines join capabilities that need each other or share journeys, products, programmes or systems. The star in a ring has the strongest ties and names its constellation. The bar shows the domains.',
   aspect: 1.6,
   ground: () => night,
   channels: [
@@ -190,11 +228,9 @@ export const constellations = defineView({
     })
     c.add(lines)
     groups.forEach((g, k) =>
-      g.nodes.forEach((node, i) =>
-        c.add(star(c, node, plan.figures[k].stars[i], plan, hue.get(node.domain)!)),
-      ),
+      g.nodes.forEach((node, i) => c.add(star(c, node, plan.figures[k].stars[i], plan, hue))),
     )
-    lone.forEach((node, i) => c.add(star(c, node, plan.lone[i], plan, hue.get(node.domain)!)))
+    lone.forEach((node, i) => c.add(star(c, node, plan.lone[i], plan, hue)))
 
     c.legends.push({
       type: 'items',
@@ -228,6 +264,13 @@ export const constellations = defineView({
         }),
       ],
     })
+    for (const g of groups) {
+      for (const x of g.nodes) {
+        c.note(x, 'Constellation', g.nodes[0].short)
+        if (g.bond?.item.nodes.includes(x)) c.note(x, 'Shares with this group', g.bond.item.name)
+      }
+    }
+    for (const x of lone) c.note(x, 'Constellation', 'none')
     tell(c, groups, lone, ties)
   },
 })
@@ -237,8 +280,10 @@ interface Name {
   size: number
   /** The strongest star gives its name to the constellation. */
   large: boolean
-  /** The line below a large name. */
-  about?: string
+  /** The domains of all capabilities in the constellation, for the bar below a large name. */
+  bar?: Node[]
+  /** The lines below the bar. */
+  about: string[]
   width: number
   height: number
 }
@@ -263,7 +308,10 @@ function skyPlan(
       const unit = clamp(pitch / 100, 0.55, 2)
       const radius = (x: Node) => (size ? 2.6 + 5.4 * (size.part(x) ?? 0) ** 1.3 : 5) * unit
       const bright = (x: Node) => (size?.part(x) ?? 0) > 0.95
-      const reach = (x: Node) => (bright(x) ? radius(x) * rayLength : radius(x))
+      const first = new Set(groups.map((g) => g.nodes[0]))
+      /** The size of a star with its ring, and with its rays. */
+      const edge = (x: Node) => radius(x) + (first.has(x) ? (ringGap + 1) * unit : 0)
+      const reach = (x: Node) => Math.max(edge(x), bright(x) ? radius(x) * rayLength : 0)
       const values = [...groups.map((g) => g.nodes.length + 1.6), ...lone.map(() => 1.1)]
       const where = new Map<Node, number>()
       groups.forEach((g, i) => g.nodes.forEach((x) => where.set(x, i)))
@@ -300,11 +348,13 @@ function skyPlan(
       // With little space, only the strongest stars of a group are sure of a name.
       const sure = new Set<Node>()
       const part = clamp((pitch / 84) ** 2, 0, 1)
-      const text = clamp(12.5 * unit, 11, 19)
+      const text = Math.max(clamp(12.5 * unit, 11, 19), c.text.floor)
+      // With little space, the bar must be sufficient.
+      const about = pitch > 70 ? 2 : 0
       groups.forEach((g) => {
         const shown = Math.max(1, Math.round(g.nodes.length * part))
         g.nodes.forEach((x, i) => {
-          names.set(x, nameOf(c, x, text, pitch, !i, i ? undefined : madeOf(g)))
+          names.set(x, nameOf(c, x, text, pitch, i ? undefined : g, about))
           if (i < shown) sure.add(x)
         })
       })
@@ -314,14 +364,14 @@ function skyPlan(
       })
 
       const spot = (x: Node) => ({
-        radius: radius(x),
+        radius: edge(x),
         reach: reach(x),
         weight: names.get(x)!.large ? 2.2 : 1,
         width: sure.has(x) ? names.get(x)!.width : 0,
         height: sure.has(x) ? names.get(x)!.height : 0,
       })
       const place = (k: number, nodes: readonly Node[], lines: Line[]) =>
-        placeStars(cells[k], nodes.map(spot), lines, nodes[0].id, stars > 200 ? 45 : 200)
+        placeStars(cells[k], nodes.map(spot), lines, nodes[0].id, stars > 200 ? 45 : 180)
       const placed = groups.map((g, k) =>
         place(
           k,
@@ -347,11 +397,17 @@ function skyPlan(
           }),
         ),
       )
+      const group = (x: Node) => groups[where.get(x)!]
       keepClear(c, seen, names, radius)
-      nameMore(c, seen, drawn, names, (x) => [
-        nameOf(c, x, text, pitch * 0.6, true),
-        nameOf(c, x, text, pitch),
-      ])
+      nameMore(c, seen, drawn, names, edge, (x) =>
+        names.get(x)!.large
+          ? [
+              ...[1, 0].map((lines) => nameOf(c, x, text, pitch, group(x), Math.min(about, lines))),
+              nameOf(c, x, text, pitch * 0.6, group(x), 0),
+              nameOf(c, x, text, pitch),
+            ]
+          : [nameOf(c, x, text, pitch * 0.5)],
+      )
       return { unit, radius, bright, names, cells, figures: placed, lone: single }
     },
   )
@@ -386,7 +442,7 @@ function keepClear(
 
 /**
  * A star without a name gets one when there is a clear place beside it. The large names come first.
- * A large name can become smaller: `less` gives its other forms. When this is not enough, it takes
+ * A name can become smaller: `less` gives its other forms. When this is not enough, it takes
  * the place of small names, and these look for another place.
  */
 function nameMore(
@@ -394,6 +450,7 @@ function nameMore(
   all: readonly Seen[],
   lines: readonly Point[][],
   names: Map<Node, Name>,
+  edge: (x: Node) => number,
   less: (x: Node) => Name[],
 ) {
   const large = (x: Node) => names.get(x)!.large
@@ -406,7 +463,7 @@ function nameMore(
     !all.some(([, q, r]) => q !== own && overlap(b, { x: q.x, y: q.y, width: 0, height: 0 }, r + 7))
   const place = ([node, p, reach]: Seen, forms: readonly Name[], some: (x: Node) => boolean) => {
     for (const name of forms) {
-      const seat = seats(p.x, p.y, reach + 5, name.width, name.height).find(
+      const seat = seats(p.x, p.y, edge(node), reach, name).find(
         ({ label }) => clear(p, label) && !touches(label, p, some).length,
       )
       if (!seat) continue
@@ -416,62 +473,119 @@ function nameMore(
     }
     return undefined
   }
+  // A line through a name: another side of the star can be free.
+  for (const s of all) {
+    const old = { ...s[1] }
+    if (!old.label || !lines.some(([u, v]) => crosses(old.label!, u, v, 0))) continue
+    s[1].label = undefined
+    if (!place(s, [names.get(s[0])!, ...(large(s[0]) ? [] : less(s[0]))], () => true))
+      Object.assign(s[1], old, { struck: true })
+  }
   for (const s of all) {
     if (s[1].label || !large(s[0])) continue
     const forms = [names.get(s[0])!, ...less(s[0])]
     if (!place(s, forms, () => true)) place(s, forms, large)
   }
-  for (const s of all) if (!s[1].label) place(s, [names.get(s[0])!], () => true)
+  for (const s of all)
+    if (!s[1].label) place(s, [names.get(s[0])!, ...(large(s[0]) ? [] : less(s[0]))], () => true)
 }
 
-function nameOf(c: Context, node: Node, text: number, pitch: number, large = false, about?: string): Name {
-  const size = large ? text * 1.5 : text
-  const weight = large ? 700 : 500
-  const lines = c.text
-    .wrap(node.short, size, Math.max(pitch * (large ? 1.9 : 1.15), 60), weight)
-    .slice(0, 3)
+/** The bar below the name of a constellation: the room above it, its height and one capability. */
+const barOf = (text: number) => ({ gap: text * 0.3, height: text * 0.38, step: text * 0.64 })
+
+/** The name of a star, or the name of the constellation `g` at its strongest star. */
+function nameOf(c: Context, node: Node, text: number, pitch: number, g?: Group, most = 0): Name {
+  const size = g ? text * 1.55 : text
+  const weight = g ? 700 : 500
+  const lines = c.text.wrap(node.short, size, Math.max(pitch * (g ? 1.9 : 1.15), 60), weight).slice(0, 3)
   const small = Math.max(11, text * 0.92)
+  const about = g ? madeOf(g).slice(0, most) : []
+  const bar = g && [...g.nodes].sort((a, b) => a.index - b.index).map((x) => x.domain)
+  const { gap, height, step } = barOf(text)
   return {
     lines,
     size,
-    large,
+    large: !!g,
+    bar,
     about,
     width: Math.max(
       ...lines.map((l) => c.text.width(l, size, weight)),
-      about ? c.text.width(about, small, 500) : 0,
+      ...about.map((l) => c.text.width(l, small, 500)),
+      bar ? bar.length * step - 1 : 0,
     ),
-    height: lines.length * size * 1.04 + (about ? small * 1.2 : 0),
+    height:
+      lines.length * size * 1.04 +
+      (bar ? gap + height : 0) +
+      (about.length ? text * 0.2 : 0) +
+      about.length * small * 1.2,
   }
 }
 
 /** A star with its name. The most important stars have four rays. */
-function star(c: Context, node: Node, p: Placed, plan: ReturnType<typeof skyPlan>, fill: string): Mark {
+function star(
+  c: Context,
+  node: Node,
+  p: Placed,
+  plan: ReturnType<typeof skyPlan>,
+  hue: ReadonlyMap<Node, string>,
+): Mark {
   const r = plan.radius(node)
+  const fill = hue.get(node.domain)!
   const name = plan.names.get(node)
-  const box = p.label
-  const x =
-    box && (p.anchor === 'start' ? box.x : p.anchor === 'end' ? box.x + box.width : box.x + box.width / 2)
-  const small = name && Math.max(11, (name.size / 1.5) * 0.92)
   return c.cap(
     node,
     { x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r },
     {},
     plan.bright(node) && path(sparkle(p.x, p.y, r * rayLength, r * 0.42), { fill }),
     circle(p.x, p.y, r, { fill, 'data-mark': 1 }),
-    name &&
-      box && [
-        c.lines(x!, box.y + name.size * 0.8, name.lines, name.size, name.size * 1.04, {
-          'text-anchor': p.anchor,
-          'font-weight': name.large ? 700 : 500,
-          fill: cream,
-        }),
-        name.about &&
-          c.label(x!, box.y + name.lines.length * name.size * 1.04 + small! * 0.86, name.about, small!, {
-            'text-anchor': p.anchor,
+    name?.large &&
+      circle(p.x, p.y, r + ringGap * plan.unit, {
+        fill: 'none',
+        stroke: cream,
+        'stroke-width': 1.3 * plan.unit,
+      }),
+    name && p.label && nameMarks(c, name, p.label, p, hue),
+  )
+}
+
+/** The name of a star. A constellation also has a bar with one part for each of its capabilities. */
+function nameMarks(
+  c: Context,
+  name: Name,
+  box: Box,
+  { anchor, struck }: Placed,
+  hue: ReadonlyMap<Node, string>,
+): (Mark | Mark[])[] {
+  const at = (width: number) =>
+    anchor === 'start'
+      ? box.x
+      : anchor === 'end'
+        ? box.x + box.width - width
+        : box.x + (box.width - width) / 2
+  const x = anchor === 'start' ? box.x : anchor === 'end' ? box.x + box.width : box.x + box.width / 2
+  const text = name.large ? name.size / 1.55 : name.size
+  const small = Math.max(11, text * 0.92)
+  const { gap, height, step } = barOf(text)
+  const below = box.y + name.lines.length * name.size * 1.04
+  const bar = name.bar ?? []
+  const left = at(bar.length * step - 1)
+  return [
+    c.lines(x, box.y + name.size * 0.8, name.lines, name.size, name.size * 1.04, {
+      'text-anchor': anchor,
+      'font-weight': name.large ? 700 : 500,
+      fill: name.large ? cream : pale,
+      ...(struck ? halo(night, 4) : {}),
+    }),
+    bar.map((d, i) => rect(left + i * step, below + gap, step - 1, height, { fill: hue.get(d) })),
+    name.about.length
+      ? [
+          c.lines(x, below + gap + height + text * 0.2 + small * 1.02, name.about, small, small * 1.2, {
+            'text-anchor': anchor,
             fill: dim,
           }),
-      ],
-  )
+        ]
+      : [],
+  ]
 }
 
 /** Four thin rays. */
@@ -690,23 +804,27 @@ function tell(c: Context, groups: readonly Group[], lone: readonly Node[], ties:
   const cross = ties.filter((t) => t.a.domain !== t.b.domain).sort((p, q) => q.weight - p.weight)
   if (cross.length)
     c.find(
-      'Measured by strength, ' +
-        Math.round((100 * strength(cross)) / strength(ties)) +
-        '% of the ties cross the border between two domains. The strongest one joins ' +
+      (cross.length === ties.length
+        ? 'Each tie crosses'
+        : Math.round((100 * strength(cross)) / strength(ties)) + '% of all ties, by strength, cross') +
+        ' the border between two domains. The strongest one joins ' +
         cross[0].a.short +
         ' and ' +
         cross[0].b.short +
         '.',
       [cross[0].a, cross[0].b],
     )
-  if (lone.length)
+  // A star can also stand alone because its ties go to many groups. That is not in this sentence.
+  const tied = new Set(ties.flatMap((t) => [t.a, t.b]))
+  const free = lone.filter((x) => !tied.has(x))
+  if (free.length)
     c.find(
-      count(lone.length, 'capability') +
-        (lone.length === 1 ? ' stands' : ' stand') +
+      count(free.length, 'capability') +
+        (free.length === 1 ? ' stands' : ' stand') +
         ' alone, with no tie to another one: ' +
-        names(lone) +
+        names(free) +
         '.',
-      lone,
+      free,
     )
   c.description =
     'A chart of the sky. ' +

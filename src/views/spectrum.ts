@@ -1,18 +1,16 @@
 import type { Item, ItemSet, Node } from '../model/types.js'
-import { circle, g, n, path, rect } from '../scene/node.js'
+import { g, n, path, rect } from '../scene/node.js'
 import type { Child, Mark } from '../scene/node.js'
-import { clamp, draw, overlap, random, range } from '../scene/geometry.js'
+import { clamp, draw, overlap } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
-import { mix } from '../scene/color.js'
-import { alive } from './alive.js'
-import { halo } from './parts.js'
+import { borderOf, glow, spectroscope } from './spectrum-light.js'
 import { cluster } from './spectrum-order.js'
 import type { Branch } from './spectrum-order.js'
 import { count, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
 
-const dark = '#0A0F16'
-const plate = '#030609'
+const dark = '#0B1F3B'
+const plate = '#061428'
 
 const usable = (s: ItemSet) => s.items.filter((i) => i.nodes.length).length > 1
 /** The sets that have at least two items to compare. */
@@ -24,7 +22,7 @@ export const spectrum = defineView({
   question: 'Who does the same work?',
   family: 'overview',
   guide:
-    'Each dark strip is a unit, a product or a system. A bright line shows each capability that it uses. Strips with the same lines do the same work, and stand together. The brackets show how much they share.',
+    'Each dark strip is one item, such as a unit or a system. A bright line shows each capability that it has. Strips with many equal lines stand together. The white frame and the brackets show how much they share.',
   aspect: 1.6,
   ground: () => dark,
   channels: [
@@ -55,7 +53,7 @@ export const spectrum = defineView({
     const top = closest(items, share)
     const plan = layout(c, items.length)
     c.add(
-      light(c, plan),
+      spectroscope(c, plan, (l) => top.share > 0 && top.both.has(l)),
       strips(c, plan, set, items, order, top),
       tree(c, plan, root, order, top),
       headline(c, plan, items, top),
@@ -63,11 +61,11 @@ export const spectrum = defineView({
     c.legends.push({
       type: 'items',
       items: [
-        { label: 'The strip uses this capability', color: c.quiet, shape: 'line' },
+        { label: 'The strip has this capability', color: c.quiet, shape: 'line' },
         ...(top.share > 0
           ? [
               {
-                label: 'All strips in the white frame use it',
+                label: 'All strips in the white frame have it',
                 color: '#FFFFFF',
                 shape: 'line' as const,
               },
@@ -78,9 +76,9 @@ export const spectrum = defineView({
     findings(c, items, share, top)
     c.description =
       count(items.length, 'dark strip') +
-      ' with a bright line for each capability that an item of ' +
+      ' with a bright line for each capability of an item in ' +
       set.label +
-      ' uses. Strips with the same lines are beside each other.'
+      '. Strips with the same lines are beside each other.'
   },
 })
 
@@ -144,9 +142,10 @@ function layout(c: Context, strips: number): Plan {
     u1 = along - tree - 14
   const space = Math.min(4, 40 / domains.length)
   const pitch = (u1 - u0 - space * (domains.length - 1)) / leaves.length
-  const thick = tall ? 24 : clamp(across * 0.045, 20, 40)
+  // Two lines of the smallest text fit in the reference strip.
+  const thick = Math.max(tall ? 24 : clamp(across * 0.045, 24, 40), 2.4 * c.text.floor)
   // The names of the capabilities need this much room beside the reference strip.
-  const size = nameSize(pitch)
+  const size = nameSize(c, pitch)
   const most = Math.max(...leaves.map((l) => c.text.width(l.short, size, 700)))
   // With a small number of capabilities, a name fits in the width of its own line.
   const level = !tall && pitch > most + 10
@@ -176,110 +175,10 @@ function layout(c: Context, strips: number): Plan {
   }
 }
 
-const nameSize = (pitch: number) => clamp(pitch * 0.93, 9.5, 13.5)
+/** The size of the names of the capabilities. The host can ask for a larger one. */
+const nameSize = (c: Context, pitch: number) => Math.max(c.text.floor, clamp(pitch * 0.93, 9.5, 13.5))
 
 const block = (b: Box, attrs: Mark['attrs']) => rect(b.x, b.y, b.width, b.height, attrs)
-/** The colour of a domain as light: stronger than on paper. */
-const glow = (c: Context, node: Node, more = 0) => {
-  const hue = c.theme.dark ? c.color(node) : mix(c.color(node), '#FFFFFF', 0.22)
-  return mix(hue, '#FFFFFF', more)
-}
-
-/** White light goes into the prism, and one beam for each domain comes out of it. */
-function light(c: Context, p: Plan): Child[] {
-  const [v1] = p.ref
-  const middle = (p.u0 + p.u1) / 2
-  // The corners of the prism, the place where the light goes in, and the side where it comes out.
-  const size = p.tall ? v1 * 0.62 : v1 * 0.66
-  const h = size * 0.87
-  const cx = p.tall ? v1 * 0.4 : middle
-  const y0 = p.tall ? middle - h / 2 : v1 * 0.05
-  const a: Point = [cx, y0],
-    b: Point = [cx - size / 2, y0 + h],
-    d: Point = [cx + size / 2, y0 + h]
-  const on = (s: Point, e: Point, t: number): Point => [s[0] + (e[0] - s[0]) * t, s[1] + (e[1] - s[1]) * t]
-  const into = on(a, b, 0.52)
-  const out: [Point, Point] = p.tall ? [on(a, d, 0.36), on(a, d, 0.78)] : [on(b, d, 0.3), on(b, d, 0.76)]
-  const thick = clamp(size * 0.045, 4, 11)
-  // The beam comes from the left side of the page and falls a little.
-  const fall = p.tall ? 0.25 : Math.min(0.16, Math.max(0, into[1] - 14) / into[0])
-  const far: Point = [-300, into[1] - (into[0] + 300) * fall]
-  // The part of the light for each domain, from 0 to 1.
-  const parts: [number, number][] = c.atlas.domains.map((dom) => [
-    (p.at(dom.leaves[0]) - p.u0) / (p.u1 - p.u0),
-    (p.at(dom.leaves[dom.leaves.length - 1]) + p.pitch - p.u0) / (p.u1 - p.u0),
-  ])
-  const slope: Point = [thick * 0.12, thick * 0.5]
-  const beams = c.atlas.domains.map((dom, i) => {
-    const from = p.at(dom.leaves[0]),
-      to = p.at(dom.leaves[dom.leaves.length - 1]) + p.pitch
-    const [t0, t1] = parts[i]
-    const id = 'beam' + i + '-' + c.uid
-    const mid = on(out[0], out[1], (t0 + t1) / 2)
-    const end = p.point((from + to) / 2, v1)
-    c.defs.push({
-      tag: 'linearGradient',
-      attrs: { id, gradientUnits: 'userSpaceOnUse', x1: mid[0], y1: mid[1], x2: end[0], y2: end[1] },
-      children: [0.95, 0.36].map((o, offset) => ({
-        tag: 'stop',
-        attrs: { offset, 'stop-color': glow(c, dom), 'stop-opacity': o },
-        children: [],
-      })),
-    })
-    return path(
-      draw([on(out[0], out[1], t0), on(out[0], out[1], t1), p.point(to, v1), p.point(from, v1)]),
-      {
-        fill: 'url(#' + id + ')',
-      },
-    )
-  })
-  const next = random('dust')
-  const long = into[0] - far[0]
-  return [
-    ...beams,
-    // Dust in the light, which shows the way of the beam.
-    range(p.tall ? 0 : 26).map((i) => {
-      const t = 0.34 + next() * 0.62
-      const y = far[1] + (into[1] - far[1]) * t + (next() - 0.5) * thick * 9
-      return circle(far[0] + long * t, y, 0.5 + next() * 0.9, {
-        fill: '#FFFFFF',
-        'fill-opacity': 0.25 + 0.45 * next(),
-        ...alive(i % 2 ? 'twinkle' : 'bob', { time: 5 + 5 * next(), delay: 9 * next(), by: 5 }),
-      })
-    }),
-    path(draw([a, b, d]), { fill: '#16222D' }),
-    path(draw([a, on(a, b, 0.999), on(b, d, 0.18)]), { fill: '#223442' }),
-    path(draw([a, d, on(b, d, 0.86)]), { fill: '#101A23' }),
-    // Inside the glass the light starts to spread.
-    ...c.atlas.domains.map((dom, i) => {
-      const [t0, t1] = parts[i]
-      const side = (t: number): Point => {
-        const k = p.tall ? 1 - t : t
-        return [into[0] + slope[0] * (2 * k - 1), into[1] - slope[1] * (2 * k - 1)]
-      }
-      return path(draw([side(t0), side(t1), on(out[0], out[1], t1), on(out[0], out[1], t0)]), {
-        fill: glow(c, dom, 0.55),
-        'fill-opacity': 0.62,
-      })
-    }),
-    path(draw([a, b, d]), {
-      fill: 'none',
-      stroke: '#DDEAF1',
-      'stroke-width': 1.8,
-      'stroke-linejoin': 'round',
-    }),
-    path(
-      draw([
-        [far[0], far[1] - thick / 2],
-        [into[0] + slope[0], into[1] - slope[1]],
-        [into[0] - slope[0], into[1] + slope[1]],
-        [far[0], far[1] + thick / 2],
-      ]),
-      { fill: '#FFFFFF' },
-    ),
-  ]
-}
-
 /** The reference strip with the names, and one strip for each item. */
 function strips(
   c: Context,
@@ -291,12 +190,17 @@ function strips(
 ): Child[] {
   const { leaves, domains } = c.atlas
   const has = items.map((i) => new Set(i.nodes))
+  for (const l of leaves) {
+    const own = items.filter((_, i) => has[i].has(l)).map((i) => i.name)
+    c.note(l, own.length === 1 ? 'In one strip' : 'In ' + own.length + ' strips', list(own, 4) || 'none')
+  }
   const tallRow = p.row - p.gap
   const V = (k: number) => p.body + k * p.row + p.gap / 2
   // Equal items are always beside each other, because they join first.
   const near = (k: number) => top.share > 0 && top.items.includes(order[k])
   const both = (l: Node) => top.both.has(l)
   const marks: Mark[] = []
+  const written = rowsWithName(c, p, order, items, near)
   order.forEach((i, k) => {
     const item = items[i]
     const strong = near(k)
@@ -313,10 +217,10 @@ function strips(
           const from = p.at(d.leaves[0])
           return block(
             p.box(from, V(k) + 1, p.at(d.leaves[d.leaves.length - 1]) + p.pitch - from, tallRow - 2),
-            { fill: glow(c, d), 'fill-opacity': 0.1 },
+            { fill: glow(c, d), 'fill-opacity': 0.07 },
           )
         }),
-        stripName(c, p, item, V(k) + tallRow / 2, strong),
+        written.has(k) && stripName(c, p, item, V(k) + tallRow / 2, strong),
       ),
     )
   })
@@ -357,7 +261,7 @@ function strips(
       const cell = p.box(u + 0.5, v0, p.pitch - 1, v1 - v0)
       return c.cap(l, cell, {}, block(cell, { fill: hue, 'data-mark': 1 }), names.get(l), lines)
     }),
-    ...domains.map((d) => domainName(c, p, d)),
+    ...domainNames(c, p),
     !p.tall &&
       c.block(
         0,
@@ -392,6 +296,27 @@ function frame(p: Plan, v: number, tallRow: number, count: number): Mark {
     rx: 4,
     'pointer-events': 'none',
   })
+}
+
+/**
+ * The strips that get their name. When the strips are thinner than a line of text, the ones in the
+ * frame come first, and then the ones with the most capabilities.
+ */
+function rowsWithName(
+  c: Context,
+  p: Plan,
+  order: readonly number[],
+  items: readonly Item[],
+  near: (k: number) => boolean,
+): ReadonlySet<number> {
+  const need = Math.max(9.5, c.text.floor)
+  const rows = order.map((_, k) => k)
+  if (p.row >= need) return new Set(rows)
+  const size = (k: number) => items[order[k]].nodes.length
+  const out: number[] = []
+  rows.sort((a, b) => Number(near(b)) - Number(near(a)) || size(b) - size(a) || a - b)
+  for (const k of rows) if (out.every((o) => Math.abs(o - k) * p.row >= need)) out.push(k)
+  return new Set(out)
 }
 
 function stripName(c: Context, p: Plan, item: Item, v: number, strong: boolean): Mark {
@@ -433,7 +358,7 @@ function nameSome(
   both: (l: Node) => boolean,
   has: readonly ReadonlySet<Node>[],
 ) {
-  const size = nameSize(p.pitch)
+  const size = nameSize(c, p.pitch)
   const uses = new Map(leaves.map((l) => [l, has.filter((s) => s.has(l)).length]))
   const need = size * 0.96
   const taken: number[] = []
@@ -468,42 +393,38 @@ function nameSome(
   return out
 }
 
-function domainName(c: Context, p: Plan, d: Node): Mark | undefined {
-  const from = p.at(d.leaves[0]),
-    long = p.at(d.leaves[d.leaves.length - 1]) + p.pitch - from
+/** The names of the domains, in one size, on the reference strip. */
+function domainNames(c: Context, p: Plan): Mark[] {
   const [v0, v1] = p.ref
-  if (p.tall) {
-    const hue = glow(c, d)
-    const text = c.text.place(d.short, {
-      width: long - 4,
-      height: 14,
-      max: 13,
-      min: 9.5,
-      weight: 700,
-      lines: 1,
+  const places = c.atlas.domains
+    .map((d) => {
+      const from = p.at(d.leaves[0])
+      return { d, from, long: p.at(d.leaves[d.leaves.length - 1]) + p.pitch - from }
     })
-    if (long < 40) return undefined
-    return g(
-      {
-        transform: 'translate(' + n((v0 + v1) / 2) + ' ' + n(from + long / 2) + ') rotate(-90)',
-        'pointer-events': 'none',
-      },
-      c.block(0, 0, text, { 'font-weight': 700, fill: c.on(hue), ...halo(hue, 3) }),
-    )
-  }
-  if (long < 44) return undefined
-  const text = c.text.place(d.short, {
-    width: long - 6,
-    height: 34,
-    max: 15,
+    .filter(({ long }) => long >= 40)
+  const room = (long: number, max: number) => ({
+    width: long - 8,
+    height: v1 - v0 - 3,
+    max,
     min: 9.5,
     weight: 700,
     lines: 2,
+    leading: 1,
   })
-  return c.block(from + long / 2, v0 - 7 - text.height / 2, text, {
-    'font-weight': 700,
-    fill: '#FFFFFF',
-    'pointer-events': 'none',
+  const size = Math.min(...places.map(({ d, long }) => c.text.place(d.short, room(long, 15)).size))
+  return places.map(({ d, from, long }) => {
+    const hue = glow(c, d)
+    const text = c.text.place(d.short, room(long, size))
+    const [x, y] = p.point(from + long / 2, (v0 + v1) / 2)
+    // The plate covers the small gaps between the capabilities, so that the name stays sharp.
+    return g(
+      {
+        'pointer-events': 'none',
+        transform: 'translate(' + n(x) + ' ' + n(y) + ')' + (p.tall ? ' rotate(-90)' : ''),
+      },
+      rect(-text.width / 2 - 3, -text.height / 2, text.width + 6, text.height, { fill: hue }),
+      c.block(0, 0, text, { 'font-weight': 700, fill: c.on(hue) }),
+    )
   })
 }
 
@@ -515,64 +436,71 @@ function tree(c: Context, p: Plan, root: Branch, order: readonly number[], top: 
   const U = (share: number) => start + 4 + (1 - share) ** 1.7 * (long - 4)
   const V = (i: number) => p.body + (order.indexOf(i) + 0.5) * p.row
   const marks: Mark[] = []
+  const lines: [Point, Point][] = []
   const labels: { u: number; v: number; share: number; strong: boolean }[] = []
   const go = (b: Branch): { u: number; v: number } => {
     if (!b.parts) return { u: start - 6, v: V(b.items[0]) }
     const ends = b.parts.map(go)
     const u = U(b.share)
-    // Two branches with nothing in common have no bracket.
-    if (b.share < 0.01) return { u, v: (ends[0].v + ends[1].v) / 2 }
-    const strong = top.share > 0 && b.items.every((i) => top.items.includes(i))
     const v = (ends[0].v + ends[1].v) / 2
+    // Two branches with nothing in common have no bracket.
+    if (b.share < 0.01) return { u, v }
+    const strong = top.share > 0 && b.items.every((i) => top.items.includes(i))
+    const corners = [
+      [ends[0].u, ends[0].v],
+      [u, ends[0].v],
+      [u, ends[1].v],
+      [ends[1].u, ends[1].v],
+    ].map(([a, b1]) => p.point(a, b1))
+    corners.slice(1).forEach((q, i) => lines.push([corners[i], q]))
     marks.push(
-      path(
-        draw(
-          [
-            [ends[0].u, ends[0].v],
-            [u, ends[0].v],
-            [u, ends[1].v],
-            [ends[1].u, ends[1].v],
-          ].map(([a, b1]) => p.point(a, b1)),
-          false,
-        ),
-        {
-          fill: 'none',
-          stroke: strong ? '#FFFFFF' : '#6C8290',
-          'stroke-width': strong ? 2.6 : 1.3,
-          'stroke-linejoin': 'round',
-        },
-      ),
+      path(draw(corners, false), {
+        fill: 'none',
+        stroke: strong ? '#FFFFFF' : '#7F97AE',
+        'stroke-width': strong ? 2.6 : 1.3,
+        'stroke-linejoin': 'round',
+      }),
     )
     labels.push({ u, v, share: b.share, strong })
     return { u, v }
   }
   go(root)
-  const taken: Box[] = []
+  const title = 'Part in common'
+  const head = c.text.width(title, 12.5, 600)
+  const titled = !p.tall && marks.length > 0 && head < c.width - p.u1 - 10
+  const taken: Box[] = titled ? [{ x: c.width - head, y: p.body - 19, width: head, height: 14 }] : []
+  // In a long list, the numbers of the weak brackets stand too near to each other, and say little.
+  const least = order.length > 12 ? 0.1 : 0
   labels.sort((a, b) => Number(b.strong) - Number(a.strong) || b.share - a.share)
   const texts = labels.flatMap(({ u, v, share, strong }) => {
-    const size = strong ? 16 : 11.5
+    if (share < least) return []
+    const size = strong ? 17 : 11.5
     const text = Math.round(share * 100) + '%'
-    const w = c.text.width(text, size, strong ? 700 : 600)
-    const [x, y] = p.point(u + 5, v)
-    const at = p.tall ? { x: x - w / 2, y: y + size } : { x, y: y + size * 0.35 }
-    const box = { x: at.x, y: at.y - size * 0.8, width: w, height: size }
-    if (box.x + w > c.width || taken.some((t) => overlap(t, box, 1))) return []
-    taken.push(box)
+    const width = c.text.width(text, size, strong ? 700 : 600),
+      height = size * 0.74
+    const [x, y] = p.point(u, v)
+    // A number stands beside the middle of its bracket, where it touches no line.
+    const free = beside(x, y, width, height, p.tall).find(
+      (box) =>
+        box.x >= 0 &&
+        box.x + width <= c.width &&
+        box.y + height <= c.height &&
+        !taken.some((t) => overlap(t, box, 2)) &&
+        !lines.some(([a, b]) => overlap(box, between(a, b), 1.5)),
+    )
+    if (!free) return []
+    taken.push(free)
     return [
-      c.label(at.x, at.y, text, size, {
+      c.label(free.x, free.y + height, text, size, {
         'font-weight': strong ? 700 : 600,
         fill: strong ? '#FFFFFF' : c.quiet,
-        ...halo(dark, 4),
       }),
     ]
   })
-  const title = 'Work in common'
   return [
     ...marks,
     ...texts,
-    !p.tall &&
-      marks.length > 0 &&
-      c.text.width(title, 12.5, 600) < c.width - p.u1 - 10 &&
+    titled &&
       c.label(c.width, p.body - 8, title, 12.5, {
         'text-anchor': 'end',
         'font-weight': 600,
@@ -581,18 +509,54 @@ function tree(c: Context, p: Plan, root: Branch, order: readonly number[], top: 
   ]
 }
 
+/** The box round a level or an upright line. */
+const between = (a: Point, b: Point): Box => ({
+  x: Math.min(a[0], b[0]),
+  y: Math.min(a[1], b[1]),
+  width: Math.abs(a[0] - b[0]),
+  height: Math.abs(a[1] - b[1]),
+})
+
+/** The places for a number at the middle of a bracket, with the best one first. */
+function beside(x: number, y: number, width: number, height: number, tall: boolean): Box[] {
+  const gap = 4
+  const sides = [0, 1].flatMap((far) =>
+    tall
+      ? [
+          [x + gap, y + gap + far * height],
+          [x - gap - width, y + gap + far * height],
+          [x - width / 2, y - gap - height],
+        ]
+      : [
+          [x + gap, y - gap - height - far * height],
+          [x + gap, y + gap + far * height],
+          [x - gap - width, y - height / 2 - far * height],
+          [x - gap - width, y + height / 2 + far * height],
+        ],
+  )
+  const level = tall ? [x - width / 2, y + gap] : [x + gap, y - height / 2]
+  return [level, ...sides].map(([a, b]) => ({ x: a, y: b, width, height }))
+}
+
 /** The answer in one large number. */
-function headline(c: Context, p: Plan, items: readonly Item[], top: Twins): Mark | undefined {
-  if (top.share <= 0) return undefined
-  const words = 'of the work of ' + list(top.items.map((i) => items[i].name)) + ' is the same'
-  const full = p.tall ? p.body - 14 : clamp(c.width * 0.19, 160, 250)
-  // The text must end above the names of the domains.
-  const low = p.tall ? p.u0 - 6 : p.ref[0] - 46
-  let size = p.tall ? 40 : clamp(c.width * 0.056, 38, 84),
+function headline(c: Context, p: Plan, items: readonly Item[], top: Twins): Mark {
+  const names = list(top.items.map((i) => items[i].name))
+  const all = together(items, top)
+  const words =
+    top.share <= 0
+      ? 'No two strips have the same capability.'
+      : top.share > 0.9999
+        ? names + ' have the same ' + count(all, 'capability') + '.'
+        : names + ': ' + top.both.size + ' of their ' + all + ' capabilities are in both.'
+  const full = p.tall ? p.body - 14 : clamp(c.width * 0.2, 170, 260)
+  // The words stay above the last beam of the light.
+  const low = (wide: number) => (p.tall ? p.u0 - 6 : borderOf(p, c.width - wide) - 8)
+  const widest = (lines: readonly string[]) => Math.max(...lines.map((l) => c.text.width(l, small, 500)))
+  let size = p.tall ? 40 : clamp(c.width * 0.064, 42, 96),
     small = p.tall ? 12 : 15,
     room = full,
     text = c.text.wrap(words, small, room)
-  while (size > 26 && size * 0.76 + small * (0.4 + 1.2 * text.length) > low) {
+  while (size > 26 && size * 0.76 + small * (1.6 + 1.2 * text.length) > low(widest(text))) {
     size -= 3
     small = Math.max(10.5, small - 0.5)
     text = c.text.wrap(words, small, room)
@@ -610,9 +574,18 @@ function headline(c: Context, p: Plan, items: readonly Item[], top: Twins): Mark
       'letter-spacing': '-0.02em',
       fill: '#FFFFFF',
     }),
-    c.lines(x, size * 0.76 + small * 1.45, text, small, small * 1.2, { ...anchor, fill: c.ink }),
+    c.label(x, size * 0.76 + small * 1.6, 'in common', small * 1.2, {
+      ...anchor,
+      'font-weight': 700,
+      fill: '#FFFFFF',
+    }),
+    c.lines(x, size * 0.76 + small * 2.95, text, small, small * 1.2, { ...anchor, fill: c.ink }),
   )
 }
+
+/** The number of capabilities that at least one of the twins has. */
+const together = (items: readonly Item[], top: Twins) =>
+  new Set(top.items.flatMap((i) => items[i].nodes)).size
 
 function findings(c: Context, items: readonly Item[], share: readonly number[][], top: Twins) {
   const names = list(top.items.map((i) => items[i].name))
@@ -626,17 +599,17 @@ function findings(c: Context, items: readonly Item[], share: readonly number[][]
         : 'No two of the ' + all + ' have a capability in common.',
     )
   else if (top.share > 0.9999)
-    c.find(
-      names + ' do the same work: ' + count(shared.length, 'equal capability', 'equal capabilities') + '.',
-      shared,
-    )
+    c.find(names + ' have the same lines: ' + count(shared.length, 'capability') + '.', shared)
   else
     c.find(
       names +
         ' share ' +
         Math.round(top.share * 100) +
-        '% of their work: ' +
-        (shared.length === 1 ? '1 capability is' : shared.length + ' capabilities are') +
+        '% of their capabilities: ' +
+        shared.length +
+        ' of ' +
+        together(items, top) +
+        (shared.length === 1 ? ' is' : ' are') +
         ' in both.',
       shared,
     )
@@ -668,7 +641,7 @@ function findings(c: Context, items: readonly Item[], share: readonly number[][]
         most +
         ' of the ' +
         all +
-        '.',
+        '. That is the most.',
       common,
     )
   if (items.length > 2 && top.share > 0) {
