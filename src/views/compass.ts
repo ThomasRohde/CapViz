@@ -289,7 +289,7 @@ export const compass = defineView({
           cx,
           cy - all / 2 + 11,
           c.text.cut(
-            me.group.implicit ? me.domain.short : me.domain.short + ', ' + lower(me.group.short),
+            me.group.implicit ? me.domain.short : me.domain.short + ' / ' + me.group.short,
             12.5,
             half * 2 - 16,
           ),

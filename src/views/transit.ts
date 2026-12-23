@@ -3,7 +3,7 @@ import { path, rect } from '../scene/node.js'
 import { overlap, rounded } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import { metro } from '../scene/metro.js'
-import { halo, lower } from './parts.js'
+import { border, halo, known, lower } from './parts.js'
 import { count, defineView, list } from './view.js'
 import type { Data } from './view.js'
 
@@ -136,9 +136,14 @@ export const transit = defineView({
     }
     const order = items.map((_, i) => i).sort((a, b) => Number(!faded(a)) - Number(!faded(b)))
     c.add(order.map(draw))
-    const weak = new Set(
-      value ? c.atlas.leaves.filter((l) => (value.part(l) ?? 1) <= 0.26).map((l) => l.id) : [],
-    )
+    const scores = value ? known(c.atlas.leaves, value) : []
+    const limit = value
+      ? -border(
+          scores.map((s) => -s.value),
+          -(value.low + (value.high - value.low) / 4),
+        )
+      : 0
+    const weak = new Set(scores.filter((s) => s.value <= limit).map((s) => s.node.id))
     const boxes: Box[] = []
     const small = plan.stops
       .map((stop) => ({ stop, hub: stop.lines.length > 1 }))
@@ -232,12 +237,7 @@ export const transit = defineView({
         type: 'items',
         items: [
           {
-            label:
-              'Weak station: ' +
-              lower(value.label) +
-              ' ' +
-              value.text(value.low + (value.high - value.low) / 4) +
-              ' or less',
+            label: 'Weak station: ' + lower(value.label) + ' ' + value.text(limit) + ' or less',
             color: '#FFC94D',
             shape: 'dot',
           },

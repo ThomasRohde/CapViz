@@ -1,7 +1,7 @@
 import { circle, g, n, path } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
-import { blob, clamp, draw, random, range, sum } from '../scene/geometry.js'
-import type { Point } from '../scene/geometry.js'
+import { blob, clamp, draw, random, range, shared, sum } from '../scene/geometry.js'
+import type { Box, Point } from '../scene/geometry.js'
 import type { Node } from '../model/types.js'
 import { halo, lower, rowsOf } from './parts.js'
 import { defineView } from './view.js'
@@ -105,6 +105,7 @@ export const mobile = defineView({
       labels: Mark[] = []
     const wire = (d: string, w: number) =>
       path(d, { fill: 'none', stroke: c.ink, 'stroke-width': w, 'stroke-linecap': 'round' })
+    const taken: Box[] = []
     rows.forEach((row, lane) => {
       const y0 = lane * high
       const cell = c.width / row.length
@@ -173,22 +174,39 @@ export const mobile = defineView({
             ),
           ),
         )
-        // Three lengths of string, so that wide shapes do not touch.
-        const orders = [
-          [0, 2, 1],
-          [1, 0, 2],
-          [0, 1, 2],
+        // Strings have different lengths, so that wide shapes do not touch.
+        const tiers = [
+          [0, 2, 1, 1.5, 0.5, 2.5],
+          [1, 0, 2, 0.5, 1.5, 2.5],
+          [0, 1, 2, 0.5, 1.5, 2.5],
         ][i % 3]
         const room = y0 + high - yy - 24
         of[di].forEach((group, j) => {
           const [gx, gy] = D.at(at[j])
           const f = plate(Math.max(60, load(group) * unit), group.id)
-          const tier = count === 1 ? 1 : orders[j % 3] + (j > 2 ? 0.5 : 0)
-          const long = clamp(
-            0.05 * high + room * 0.36 * tier,
-            12,
-            Math.max(14, y0 + high - gy - f.h * 2 - 40),
-          )
+          const label = c.text.place(group.short, {
+            width: Math.max(70, cell * 0.58),
+            height: 32,
+            max: 14 * Math.min(1.1, Math.max(0.75, k)),
+            min: 9,
+            weight: 600,
+            lines: 2,
+          })
+          const half = Math.max(f.h, label.width / 2)
+          const place = (tier: number) => {
+            const long = clamp(
+              0.05 * high + room * 0.36 * tier,
+              12,
+              Math.max(14, y0 + high - gy - f.h * 2 - 40),
+            )
+            const box = { x: gx - half, y: gy + long, width: half * 2, height: f.h * 2 + label.height + 8 }
+            return { long, box, clash: sum(taken.map((t) => shared(t, box))) }
+          }
+          const first = count === 1 ? 1 : tiers[j % 3] + (j > 2 ? 0.5 : 0)
+          const { long, box } = [first, ...tiers]
+            .map(place)
+            .reduce((a, b) => (b.clash < a.clash - 1 ? b : a))
+          taken.push(box)
           const cy = gy + long + f.h
           wires.push(wire('M' + n(gx) + ' ' + n(gy) + 'V' + n(gy + long + 4), 1.3))
           shadows.push(
@@ -198,14 +216,6 @@ export const mobile = defineView({
               'fill-opacity': c.theme.dark ? 0.06 : 0.09,
             }),
           )
-          const label = c.text.place(group.short, {
-            width: Math.max(70, cell * 0.58),
-            height: 32,
-            max: 14 * Math.min(1.1, Math.max(0.75, k)),
-            min: 9,
-            weight: 600,
-            lines: 2,
-          })
           shapes.push(
             c.cap(
               group,

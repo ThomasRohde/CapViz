@@ -216,6 +216,10 @@ export interface Box {
   width: number
   height: number
 }
+/** The area that two boxes share. */
+export const shared = (a: Box, b: Box) =>
+  Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
+  Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y))
 export const overlap = (a: Box, b: Box, gap = 0) =>
   a.x < b.x + b.width + gap &&
   b.x < a.x + a.width + gap &&

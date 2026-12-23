@@ -204,6 +204,16 @@ export class Data {
   }
 }
 
+/** Different measures can stand side by side only on one scale, so take the largest set that has one. */
+function sameScale(measures: readonly Measure[]): string[] {
+  const sets = new Map<string, string[]>()
+  for (const m of measures) {
+    const key = m.unit + ' ' + m.domain.join(' ')
+    sets.set(key, [...(sets.get(key) ?? []), m.id])
+  }
+  return [...sets.values()].sort((a, b) => b.length - a.length)[0] ?? []
+}
+
 /** Bind each channel of a view, and tell which data is missing. */
 export function support(atlas: Atlas, view: View, encode: Encoding = {}): Support {
   const encoding: Record<string, string | string[]> = {}
@@ -245,7 +255,7 @@ export function support(atlas: Atlas, view: View, encode: Encoding = {}): Suppor
         : ch.roles?.length && all.some((m) => ch.roles!.includes(m.role ?? '') && fits(m, ch))
           ? all.filter((m) => ch.roles!.includes(m.role ?? '') && fits(m, ch)).map((m) => m.id)
           : ch.any
-            ? all.filter((m) => fits(m, ch)).map((m) => m.id)
+            ? sameScale(all.filter((m) => fits(m, ch)))
             : []
       if (ids.length >= (ch.min ?? 1)) found = ids
       if (found && !ch.optional)

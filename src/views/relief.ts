@@ -63,6 +63,10 @@ export const relief = defineView({
       names = []
     // Titles are at the front edge of a floor, because blocks stand on the back.
     const shift = (depth: number) => (depth - 1) * title
+    const blocks = plan.places
+      .filter((p) => p.leaf)
+      .map((p) => ({ ...p, y: p.y - shift(p.depth) }))
+      .sort((a, b) => a.y - b.y || b.x - a.x)
     for (const p of plan.places) {
       if (p.leaf) continue
       const hue = c.color(p.node)
@@ -78,25 +82,31 @@ export const relief = defineView({
         ),
       )
       const size = top ? 16.5 : 13
+      const name = c.text.cut(p.node.name, size, p.width - 18, top ? 700 : 600)
+      const long = c.text.width(name, size, top ? 700 : 600)
+      // A high block of the next row can stand in front of a name. Then the name goes to the right.
+      const free = (x: number) =>
+        !blocks.some((b) => {
+          const h = up(m.of(b.node) ?? 0)
+          const base = b.y + b.height
+          return (
+            b.y > y + p.height - 8 &&
+            base - h - b.height < y + p.height - 6 &&
+            b.x - h * lean < x + long &&
+            b.x + b.width > x
+          )
+        })
+      const left = p.x + 10,
+        right = p.x + p.width - 10 - long
       names.push(
-        c.label(
-          p.x + 10,
-          y + p.height - 8,
-          c.text.cut(p.node.name, size, p.width - 18, top ? 700 : 600),
-          size,
-          {
-            'font-weight': top ? 700 : 600,
-            fill: c.shade(hue, 0.6),
-            'pointer-events': 'none',
-            ...halo(fill, 4),
-          },
-        ),
+        c.label(!free(left) && free(right) ? right : left, y + p.height - 8, name, size, {
+          'font-weight': top ? 700 : 600,
+          fill: c.shade(hue, 0.6),
+          'pointer-events': 'none',
+          ...halo(fill, 4),
+        }),
       )
     }
-    const blocks = plan.places
-      .filter((p) => p.leaf)
-      .map((p) => ({ ...p, y: p.y - shift(p.depth) }))
-      .sort((a, b) => a.y - b.y || b.x - a.x)
     const shadows = [],
       solids = []
     for (const p of blocks) {

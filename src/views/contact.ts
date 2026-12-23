@@ -254,7 +254,7 @@ export const contact = defineView({
         w,
         'Strong links across a domain border',
         pairs.map((p, i) => ({
-          name: i + 1 + '  ' + p.a.short + ' and ' + lower(p.b.short),
+          name: i + 1 + '  ' + p.a.short + ' and ' + p.b.short,
           value: String(p.links),
         })),
         28,
@@ -295,7 +295,7 @@ export const contact = defineView({
         'The strongest contact across a domain border is ' +
           top.a.short +
           ' and ' +
-          lower(top.b.short) +
+          top.b.short +
           ', with ' +
           count(top.links, 'link') +
           '.',

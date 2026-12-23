@@ -2,6 +2,7 @@ import { circle, h, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { columns } from '../scene/geometry.js'
 import type { Node } from '../model/types.js'
+import { border } from './parts.js'
 import { defineView, list } from './view.js'
 
 export const wordmap = defineView({
@@ -47,7 +48,8 @@ export const wordmap = defineView({
         b = target?.of(l)
       return a === undefined || b === undefined ? 0 : b - a
     }
-    const wide = now && target ? (now.high - now.low) / 2 : Infinity
+    const gaps = c.atlas.leaves.map(gap).filter((v) => v > 0)
+    const wide = now && target && gaps.length ? border(gaps, (now.high - now.low) / 2) : Infinity
     const weights = [400, 500, 600, 700]
     const { domains } = c.atlas
     const count = Math.max(1, Math.min(domains.length, Math.round(c.width / 330)))

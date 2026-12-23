@@ -82,6 +82,15 @@ export function panel(
 
 export const lower = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s)
 export const from = (m: Bound, a: number, b: number) => decimal(a) + ' to ' + m.text(b)
+/**
+ * The border of the values that need attention. It is `wish` when some values pass it. If none does,
+ * it is the border of the strongest part of the values, so that a view always has something to say.
+ */
+export function border(values: readonly number[], wish: number, part = 0.12) {
+  const list = [...values].sort((a, b) => b - a)
+  if (!list.length || list[0] >= wish) return wish
+  return list[Math.floor((list.length - 1) * part)]
+}
 /** The leaves that have a value, and the value. */
 export const known = (nodes: readonly Node[], m: Bound) =>
   nodes.flatMap((node) => {

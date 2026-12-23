@@ -171,14 +171,14 @@ export function drawView(atlas: Atlas, view: View, options: DrawOptions = {}): S
   const pad = poster ? Math.round(width * 0.044) : 12
   const probe = make(width - 2 * pad, height)
   let top = poster ? 0 : pad
-  const marks: Mark[] = []
+  const header: Mark[] = []
   if (poster) {
     const big = Math.round(Math.min(46, width * 0.032 + 4))
     const right = width * 0.36
     const y = Math.round(width * 0.03)
     const q = Math.round(big * 0.44)
     const guide = probe.body.wrap(view.guide, 14.5, right, 400)
-    marks.push(
+    header.push(
       probe.label(pad, y + big * 0.8, view.title, big, {
         'font-weight': 700,
         'letter-spacing': '-0.02em',
@@ -211,7 +211,11 @@ export function drawView(atlas: Atlas, view: View, options: DrawOptions = {}): S
     c = draw(space - fits)
     row = legendRow(c, withLegend ? c.legends : [], pad, 0, width - 2 * pad)
   }
-  marks.push(g({ transform: 'translate(' + n(pad) + ' ' + n(top) + ')', class: 'cv-figure' }, ...c.marks))
+  // The title is on top, because a sea or a cloud can go past the edge of its view.
+  const marks: Mark[] = [
+    g({ transform: 'translate(' + n(pad) + ' ' + n(top) + ')', class: 'cv-figure' }, ...c.marks),
+    ...header,
+  ]
   if (row.height)
     marks.push(
       g({ transform: 'translate(0 ' + n(top + c.height + 10) + ')', class: 'cv-legend' }, ...row.marks),
