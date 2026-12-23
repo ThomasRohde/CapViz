@@ -18,6 +18,18 @@ Id: `map`
 |---|---|---|---|
 | `color` | Colour | a value for each capability with the role `maturity`, `risk`, `importance` | no |
 
+### Deep map
+
+**Where is each capability, down to the last level?** The full model on one sheet. Zoom in, and each box shows what is inside. A box keeps its place, so you always know where you are. The colour of a box is the value of all that is in it.
+
+![Deep map](images/deep.webp)
+
+Id: `deep`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `color` | Colour | a value for each capability with the role `maturity`, `risk`, `importance` | no |
+
 ### Word map
 
 **Can I read the full model in one minute?** This map has no boxes. Large and heavy words are important to the strategy. Orange words with a dot have a large gap to the target. All words are text, so you can search them and copy them.

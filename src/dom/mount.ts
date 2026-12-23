@@ -261,8 +261,8 @@ export class Mounted {
     const above = this.whole.full.path(node).slice(0, -1)
     if (this.view.sheet) return this.enter(above.at(-1)?.id ?? null, false).select(id)
     const places = [this.focused, null, ...above.map((n) => n.id)]
-    const place = places.find((focus) => this.level(focus).find(id)) ?? above.at(-1)?.id ?? null
-    return this.enter(place, false).select(id)
+    const at = places.findIndex((focus) => this.level(focus).find(id))
+    return this.enter(at < 0 ? (above.at(-1)?.id ?? null) : places[at], false).select(id)
   }
 
   /** Put a thin ring round a capability, for example when the pointer is on it in another view. */

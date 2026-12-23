@@ -1,3 +1,4 @@
+import type { Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { line, path, rect } from '../scene/node.js'
 import { area, centroid, clamp, dense, draw, flow, shared } from '../scene/geometry.js'
@@ -76,6 +77,7 @@ export const territory = defineView({
         }),
       ),
     )
+    const named = new Set<Node>()
     const labels: ReturnType<typeof c.label>[] = []
     // A country without a coast gets its name on a plate inside its border.
     const near = (p: Point, q: Polygon) =>
@@ -124,6 +126,7 @@ export const territory = defineView({
               ),
             )
             placed = true
+            named.add(l)
             break
           }
         const [x, y] = centroid(p)
@@ -173,7 +176,8 @@ export const territory = defineView({
     for (const d of domains) {
       const mine = land.get(d.id)!
       const shore = shores.get(d)!
-      if (!shore.length) continue
+      // A country with one capability has its name on the land.
+      if (!shore.length || named.has(d)) continue
       const share = m.of(d) ?? 0
       const text = m.text(share)
       const [mx, my] = centroid(mine)

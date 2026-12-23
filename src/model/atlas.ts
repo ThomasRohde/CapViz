@@ -577,6 +577,11 @@ export class Atlas {
     return raw?.children.length && !node.children.length && !node.implicit ? raw.ends : 0
   }
 
+  /** How many capabilities are inside a visible one at all levels, counted at the end of each branch. */
+  size(node: Node): number {
+    return this.raw.get(node.id)?.ends ?? node.leaves.length
+  }
+
   /** The number of capabilities below the focus at all levels, counted at the end of each branch. */
   get total(): number {
     return this.top.reduce((a, r) => a + r.ends, 0)

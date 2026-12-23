@@ -1,8 +1,9 @@
+import type { Atlas } from '../model/atlas.js'
 import type { Node } from '../model/types.js'
-import { n, path, rect } from '../scene/node.js'
+import { circle, n, path, rect } from '../scene/node.js'
 import type { Point } from '../scene/geometry.js'
 import { halo, lower } from './parts.js'
-import { count, defineView, list } from './view.js'
+import { count, decimal, defineView, list } from './view.js'
 
 /** A smooth value between two points of a series. */
 const between = (v: readonly number[], x: number) => {
@@ -22,7 +23,7 @@ export const pulse = defineView({
     'Each line shows the load on one group. Orange shows a load above the limit. The light columns show the times when no group is above the limit. Use these times for large changes.',
   aspect: 1.6,
   ground: (t) => (t.dark ? '#0A1A22' : '#0E2430'),
-  limit: 56,
+  limit: 48,
   counts: 'groups',
   channels: [
     {
@@ -37,17 +38,22 @@ export const pulse = defineView({
   ],
   draw(c) {
     const m = c.measure('load').measure
-    const data = c.atlas.groups.flatMap((group) => {
-      const v = c.atlas.value(m, group)
-      return Array.isArray(v) && v.length > 1 ? [{ group, v: v as number[] }] : []
-    })
+    const loads = (atlas: Atlas) =>
+      atlas.groups.flatMap((group) => {
+        const v = atlas.value(m, group)
+        return Array.isArray(v) && v.length > 1 ? [{ group, v: v as number[] }] : []
+      })
+    const data = loads(c.atlas)
+    // The mean of a domain hides a busy group in it. The times come from the groups themselves.
+    const all = c.atlas.options.level ? loads(c.atlas.with({ level: undefined })) : data
+    const inside = all.length > data.length ? all : data
     const many = data.length > 48
     const rows = many ? data.slice(0, 48) : data
     const steps = Math.max(2, ...rows.map((r) => r.v.length))
-    const all = rows.flatMap((r) => r.v)
+    const values = rows.flatMap((r) => r.v)
     const limit = m.limit ?? Infinity
-    const low = Math.min(...all),
-      high = Math.max(...all, Number.isFinite(limit) ? limit * 1.05 : -Infinity)
+    const low = Math.min(...values),
+      high = Math.max(...values, Number.isFinite(limit) ? limit * 1.05 : -Infinity)
     const names = Math.min(
       190,
       c.width * 0.2,
@@ -69,7 +75,12 @@ export const pulse = defineView({
       if (c.text.width(s, 14.5, 600) < (x1 - x0) / labels.length + 4 || i % 2 === 0)
         c.add(c.label(x, 14, s, 14.5, { 'text-anchor': 'middle', 'font-weight': 600, fill: '#D6E4E9' }))
     })
-    const over = Array.from({ length: steps }, (_, i) => rows.filter((r) => (r.v[i] ?? 0) > limit))
+    const over = Array.from({ length: steps }, (_, i) => inside.filter((r) => (r.v[i] ?? 0) > limit))
+    /** At a higher level, the number of groups inside that are above the limit, for each time. */
+    const busy = (group: Node) =>
+      inside === data
+        ? []
+        : over.map((r) => r.filter((q) => c.atlas.visible(q.group.id)?.group === group).length)
     const night = c.ground
     const ridges = rows.map(({ group, v }, i) => {
       const base = top + i * pitch
@@ -112,6 +123,9 @@ export const pulse = defineView({
         }),
         hot && path(hot, { fill: '#FF8552' }),
         path('M' + curve, { fill: 'none', stroke: '#FFFFFF', 'stroke-width': 1.6 }),
+        busy(group).map(
+          (k, j) => k > 0 && circle(X(j), y(v[j] ?? low), 2.5 + 1.6 * k, { fill: '#FF8552' }),
+        ),
         c.label(x0 - 12, base - pitch * 0.3, c.text.cut(group.short, size, names - 14, 600), size, {
           'text-anchor': 'end',
           'font-weight': hot ? 600 : 500,
@@ -178,14 +192,30 @@ export const pulse = defineView({
       items: [
         ...(Number.isFinite(limit)
           ? [
-              { label: 'Above ' + limit + (m.unit ? ' ' + m.unit : ''), color: '#FF8552' },
-              { label: 'No group is above the limit', color: '#2F4F5D' },
+              inside === data
+                ? { label: 'Above ' + limit + (m.unit ? ' ' + m.unit : ''), color: '#FF8552' }
+                : { label: 'Groups inside above the limit', color: '#FF8552', shape: 'dot' as const },
+              ...(quiet.length ? [{ label: 'No group is above the limit', color: '#2F4F5D' }] : []),
             ]
           : []),
         { label: m.label, color: '#FFFFFF', shape: 'line' as const },
       ],
     })
-    if (quiet.length)
+    const free = quiet.length === 1 && quiet[0][1] - quiet[0][0] === steps - 1
+    const least = over.map((r, i) => ({ i, k: r.length })).sort((a, b) => a.k - b.k)[0]
+    if (!free && !quiet.length && Number.isFinite(limit))
+      c.find(
+        'No ' +
+          name +
+          ' is good for a large change. The best is ' +
+          name +
+          ' ' +
+          (least.i + 1) +
+          ', with ' +
+          count(least.k, 'group') +
+          ' above the limit.',
+      )
+    if (quiet.length && !free)
       c.find('The best times for a large change: ' + list(quiet.map((q) => span(q).toLowerCase())) + '.')
     const peak = over.map((r, i) => ({ i, r })).sort((a, b) => b.r.length - a.r.length)[0]
     if (peak?.r.length)
@@ -202,8 +232,16 @@ export const pulse = defineView({
           '.',
         peak.r.map((r) => r.group),
       )
-    else c.find('No group is above the limit.')
-    const worst = rows
+    else if (Number.isFinite(limit)) c.find('No group is above the limit, at any time.')
+    else {
+      const top = rows
+        .map((r) => ({ g: r.group as Node, v: Math.max(...r.v) }))
+        .sort((a, b) => b.v - a.v)[0]
+      c.find('The highest ' + lower(m.label) + ' is ' + decimal(top.v) + ', in ' + top.g.name + '.', [
+        top.g,
+      ])
+    }
+    const worst = inside
       .map((r) => ({ g: r.group as Node, k: r.v.filter((v) => v > limit).length }))
       .sort((a, b) => b.k - a.k)[0]
     if (worst?.k)

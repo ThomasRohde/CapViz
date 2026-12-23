@@ -5,7 +5,7 @@ import { g, h, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import type { Fitted } from '../scene/text.js'
 import { rowsOf } from './parts.js'
-import { count, decimal, defineView } from './view.js'
+import { count, decimal, defineView, list } from './view.js'
 import type { Bound, Context } from './view.js'
 
 /** The part of an opened box that has the name. */
@@ -335,11 +335,18 @@ export const deep = defineView({
           ? 'You see ' + count(shown, 'box', 'boxes') + ' now. Zoom in for more.'
           : 'You see all of them.'),
     )
-    const large = [...atlas.domains].sort((a, b) => b.leaves.length - a.leaves.length)[0]
-    if (atlas.domains.length > 1)
+    const most = Math.max(...atlas.domains.map((d) => d.leaves.length))
+    const large = atlas.domains.filter((d) => d.leaves.length === most)
+    if (large.length < atlas.domains.length)
       c.find(
-        'The largest part is ' + large.name + ', with ' + count(large.leaves.length, 'capability') + '.',
-        [large],
+        large.length === 1
+          ? 'The largest ' + c.top + ' is ' + large[0].name + ', with ' + count(most, 'capability') + '.'
+          : 'The largest are ' +
+              list(large.map((d) => d.name)) +
+              ', with ' +
+              count(most, 'capability') +
+              ' each.',
+        large,
       )
   },
 })

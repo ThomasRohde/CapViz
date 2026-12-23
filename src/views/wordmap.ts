@@ -208,7 +208,7 @@ export const wordmap = defineView({
           },
         ],
       })
-    c.description = 'All names of the model as text, in ' + domains.length + ' domains.'
+    c.description = 'All names of the model as text, in ' + counted(domains.length, c.top) + '.'
     if (size) {
       const top = c.atlas.leaves.filter((l) => (size.part(l) ?? 0) >= 1)
       if (top.length)
@@ -238,7 +238,7 @@ export const wordmap = defineView({
         'The model has ' +
           counted(c.atlas.leaves.length, 'capability') +
           ' in ' +
-          counted(domains.length, 'domain') +
+          counted(domains.length, c.top) +
           '.',
       )
   },

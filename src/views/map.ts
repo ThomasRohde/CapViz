@@ -1,5 +1,5 @@
 import { g, path, rect } from '../scene/node.js'
-import { decimal, defineView, list } from './view.js'
+import { count, decimal, defineView, list } from './view.js'
 import { floorPlan, nameSize, titleSize } from './plan.js'
 import type { Place } from './plan.js'
 
@@ -10,7 +10,9 @@ export const map = defineView({
   family: 'overview',
   guide:
     'Each box is a capability. Boxes sit in a group, and groups sit in a domain. The reading order is the order of the model. Colour can show any measure.',
+  // Each box with a title takes the room of one more.
   limit: 200,
+  counts: (data) => data.atlas.nodes.length,
   channels: [
     {
       key: 'color',
@@ -120,20 +122,26 @@ export const map = defineView({
         })),
       })
     else if (m) c.scaleLegend(m)
-    const { domains, leaves } = c.atlas
-    c.description = 'Nested boxes. ' + domains.length + ' domains and ' + leaves.length + ' capabilities.'
-    const large = [...domains].sort((a, b) => b.leaves.length - a.leaves.length)[0]
+    const { domains, leaves, total } = c.atlas
+    const seen = leaves.length < total ? ' You see ' + decimal(leaves.length) + ' of them.' : ''
+    c.description =
+      'Nested boxes. ' + count(domains.length, c.top) + ' and ' + count(leaves.length, 'capability') + '.'
+    const most = Math.max(...domains.map((d) => c.atlas.size(d)))
+    const large = domains.filter((d) => c.atlas.size(d) === most)
     c.find(
-      'The model has ' +
-        leaves.length +
-        ' capabilities in ' +
-        domains.length +
-        ' domains. The largest domain is ' +
-        large.name +
-        ', with ' +
-        large.leaves.length +
-        '.',
-      [large],
+      (c.atlas.options.focus ? c.atlas.name : 'The model') +
+        ' has ' +
+        count(total, 'capability') +
+        ' in ' +
+        count(domains.length, c.top) +
+        '.' +
+        (large.length === domains.length
+          ? ''
+          : large.length === 1
+            ? ' The largest ' + c.top + ' is ' + large[0].name + ', with ' + decimal(most) + '.'
+            : ' The largest are ' + list(large.map((d) => d.name)) + ', with ' + decimal(most) + ' each.') +
+        seen,
+      large.length === domains.length ? [] : large,
     )
     if (m && !category) {
       const known = leaves.filter((l) => m.of(l) !== undefined).sort((a, b) => m.of(a)! - m.of(b)!)

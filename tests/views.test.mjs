@@ -20,9 +20,9 @@ const ready = (atlas) =>
     .filter((s) => s.ready)
     .map((s) => s.view)
 
-test('there are 22 views, and each one tells what it is for', () => {
-  assert.equal(views.length, 22)
-  assert.equal(new Set(views.map((v) => v.id)).size, 22)
+test('each view tells what it is for', () => {
+  assert.ok(views.length >= 23)
+  assert.equal(new Set(views.map((v) => v.id)).size, views.length)
   for (const v of views) {
     assert.match(v.question, /\?$/, v.id)
     assert.ok(v.guide.length > 40 && v.channels.every((c) => c.label), v.id)
@@ -30,11 +30,11 @@ test('there are 22 views, and each one tells what it is for', () => {
 })
 
 test('the data decides which views are ready', () => {
-  assert.equal(ready(all['retail-bank']).length, 22)
-  assert.equal(ready(all['city-hospital']).length, 19)
-  assert.equal(ready(all.airline).length, 17)
-  assert.equal(ready(all.tiny).length, 22)
-  assert.deepEqual(ready(all['small-city']), ['map', 'wordmap', 'periodic'])
+  assert.equal(ready(all['retail-bank']).length, views.length)
+  assert.equal(ready(all['city-hospital']).length, views.length - 3)
+  assert.equal(ready(all.airline).length, views.length - 5)
+  assert.equal(ready(all.tiny).length, views.length)
+  assert.deepEqual(ready(all['small-city']), ['map', 'deep', 'wordmap', 'periodic'])
   for (const s of overview(all['small-city']))
     if (!s.ready) assert.ok(s.missing.length && s.missing.every((m) => m.hint.length > 10), s.view)
   assert.throws(() => draw(all['small-city'], 'territory'), MissingDataError)
@@ -131,7 +131,7 @@ test('each view draws in a very tall box', () => {
 test('each view draws the model of a large company', () => {
   const atlas = createAtlas(large(4))
   assert.equal(atlas.leaves.length, 348)
-  assert.equal(ready(atlas).length, 22)
+  assert.equal(ready(atlas).length, views.length)
   for (const view of ready(atlas)) {
     const svg = toSvg(draw(atlas, view))
     assert.doesNotMatch(svg, /NaN|undefined|Infinity|\[object/, view)

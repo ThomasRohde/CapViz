@@ -336,6 +336,11 @@ export class Context extends Data {
   /** The visible part of the full drawing. It is all of it, unless the view has a `sheet`. */
   readonly window: Box
 
+  /** What the top level is called: a domain, or a part of the opened capability. */
+  get top(): string {
+    return this.atlas.options.focus ? 'part' : 'domain'
+  }
+
   constructor(
     data: Data,
     readonly width: number,
@@ -488,7 +493,9 @@ export class Context extends Data {
   }
 
   find(text: string, nodes: readonly Node[] = []) {
-    this.findings.push({ text, nodes: nodes.map((x) => x.id) })
+    // A group that the atlas made itself stands for the capability above it.
+    const ids = nodes.map((x) => (x.implicit && !this.atlas.find(x.id) ? (x.parent?.id ?? x.id) : x.id))
+    this.findings.push({ text, nodes: [...new Set(ids)] })
   }
   domainLegend() {
     this.legends.push({

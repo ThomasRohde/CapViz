@@ -102,7 +102,7 @@ export const score = defineView({
         const near = Math.min(
           ...[wide[i - 1], wide[i + 1]].filter(Boolean).map((o) => Math.abs((X(o.a) + X(o.b)) / 2 - x)),
         )
-        const all = q.domains.size + ' domains'
+        const all = count(q.domains.size, c.top)
         const text = c.text.width(all, 13.5, 700) + 6 < near ? all : String(q.domains.size)
         return c.label(x, head + moodH + 18, text, 13.5, {
           'text-anchor': 'middle',
@@ -258,7 +258,7 @@ export const score = defineView({
     c.legends.push({
       type: 'items',
       items: [
-        { label: 'Chord: ' + need + ' domains or more at the same time', color: gold },
+        { label: 'Chord: ' + need + ' ' + c.top + 's or more at the same time', color: gold },
         { label: 'Rest', color: c.ink },
       ],
     })
@@ -273,7 +273,9 @@ export const score = defineView({
           top.domains.size +
           ' of ' +
           c.atlas.domains.length +
-          ' domains must play together.',
+          ' ' +
+          c.top +
+          's must play together.',
         [...top.domains],
       )
     }
@@ -303,8 +305,8 @@ export const score = defineView({
       'A music score of ' +
       item.name +
       '. ' +
-      domains.length +
-      ' domains play over ' +
+      count(domains.length, c.top + ' plays', c.top + 's play') +
+      ' over ' +
       count(Math.round(t1 - t0), unit) +
       '.'
   },

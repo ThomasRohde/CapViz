@@ -4,6 +4,8 @@ import { createAtlas, fromTable, parseTable } from '../dist/capviz.js'
 export const file = (name) => readFileSync(new URL('../models/' + name, import.meta.url), 'utf8')
 export const json = (name) => JSON.parse(file(name + '.json'))
 export const names = ['retail-bank', 'city-hospital', 'small-city']
+/** 3,073 capabilities on five levels. Its branches do not all have the same depth. */
+export const universal = () => json('universal-bank')
 export const airline = () => fromTable(parseTable(file('airline.tsv')))
 /** The smallest model that opens all views. */
 export const tiny = {

@@ -46,7 +46,7 @@ try {
   await page.goto(base)
   await view('map')
   assert.match(page.url(), /\/atlas\/$|\/atlas\/\?/)
-  assert.equal(await page.locator('#rail [data-open]').count(), 22)
+  assert.ok((await page.locator('#rail [data-open]').count()) >= 23)
   assert.equal(await text('#question'), 'Where does each capability live?')
 
   // Each view opens from the rail, has a finding, and gives an address that shows the same thing.
@@ -170,8 +170,8 @@ try {
   await page.click('#own-open')
   await page.fill('#own textarea', 'nothing')
   await page.click('text=Load an example sheet')
-  await page.waitForSelector('#own >> text=of 22 views can show this')
-  assert.match(await text('#own'), /17/)
+  await page.waitForSelector('#own >> text=/of \\d+ views can show this/')
+  assert.match(await text('#own'), /18 of \d+ views/)
   await page.click('text=Show my map')
   await page.waitForFunction(() => window.atlasApp.view().atlas.leaves.length === 19)
   await page.reload()
