@@ -103,7 +103,7 @@ export function placeStars(
   rounds: number,
 ): { stars: Placed[]; lines: number[] } {
   const n = stars.length
-  const next = random(seed)
+  const chance = random(seed)
   const cx = sky.reduce((a, p) => a + p[0], 0) / sky.length,
     cy = sky.reduce((a, p) => a + p[1], 0) / sky.length
   let size = 0
@@ -138,6 +138,19 @@ export function placeStars(
     y0 = new Float64Array(n),
     x1 = new Float64Array(n),
     y1 = new Float64Array(n)
+  // The box of each line: most pairs are far from each other, and their boxes tell it at once.
+  const count = lines.length
+  const left = new Float64Array(count),
+    top = new Float64Array(count),
+    right = new Float64Array(count),
+    bottom = new Float64Array(count)
+  const own = range(n).map((i) =>
+    Uint16Array.from(range(count).filter((k) => from[k] === i || to[k] === i)),
+  )
+  const joined = Uint8Array.from(range(count * count), (q) => {
+    const [k, m] = [Math.floor(q / count), q % count]
+    return Number(from[k] === from[m] || from[k] === to[m] || to[k] === from[m] || to[k] === to[m])
+  })
   const set = (i: number, x: number, y: number, s: number) => {
     xs[i] = x
     ys[i] = y
@@ -149,23 +162,27 @@ export function placeStars(
     y0[i] = sy === 0 ? y - height / 2 : sy > 0 ? y + r * sy : y + r * sy - height
     x1[i] = x0[i] + width
     y1[i] = y0[i] + height
+    for (const k of own[i]) {
+      const a = from[k],
+        b = to[k]
+      left[k] = Math.min(xs[a], xs[b])
+      right[k] = Math.max(xs[a], xs[b])
+      top[k] = Math.min(ys[a], ys[b])
+      bottom[k] = Math.max(ys[a], ys[b])
+    }
   }
   /**
    * The start is a tree round the strongest star: each branch gets a part of the full turn, so that no
    * two lines cross.
    */
   const open = () => {
-    const joined: number[][] = range(n).map(() => [])
-    for (const l of lines) {
-      joined[l.a].push(l.b)
-      joined[l.b].push(l.a)
-    }
+    const next = range(n).map((i) => Array.from(own[i], (k) => (from[k] === i ? to[k] : from[k])))
     const depth = new Array<number>(n).fill(-1)
     const below: number[][] = range(n).map(() => [])
     const queue = [0]
     depth[0] = 0
     for (const i of queue)
-      for (const j of joined[i])
+      for (const j of next[i])
         if (depth[j] < 0) {
           depth[j] = depth[i] + 1
           below[i].push(j)
@@ -186,7 +203,7 @@ export function placeStars(
         a = to
       }
     }
-    const first = next() * 2 * Math.PI
+    const first = chance() * 2 * Math.PI
     lay(0, first, first + 2 * Math.PI)
   }
 
@@ -219,14 +236,14 @@ export function placeStars(
   }
   /** A line too close to a star. */
   const passes = (j: number, k: number) => {
+    if (xs[j] < left[k] - 22 || xs[j] > right[k] + 22) return 0
+    if (ys[j] < top[k] - 22 || ys[j] > bottom[k] + 22) return 0
     const ax = xs[from[k]],
       ay = ys[from[k]]
     const dx = xs[to[k]] - ax,
       dy = ys[to[k]] - ay
     const px = xs[j] - ax,
       py = ys[j] - ay
-    if ((px < -22 && px < dx - 22) || (px > 22 && px > dx + 22)) return 0
-    if ((py < -22 && py < dy - 22) || (py > 22 && py > dy + 22)) return 0
     const t = Math.max(0, Math.min(1, (px * dx + py * dy) / (dx * dx + dy * dy || 1)))
     const u = px - t * dx,
       v = py - t * dy
@@ -235,15 +252,15 @@ export function placeStars(
   }
   /** A line through a name. */
   const strikes = (j: number, k: number) => {
-    const ax = xs[from[k]],
-      ay = ys[from[k]],
-      bx = xs[to[k]],
-      by = ys[to[k]]
     const l = x0[j] - 2,
       t = y0[j] - 1,
       r = x1[j] + 2,
       b = y1[j] + 1
-    if ((ax < l && bx < l) || (ax > r && bx > r) || (ay < t && by < t) || (ay > b && by > b)) return 0
+    if (right[k] < l || left[k] > r || bottom[k] < t || top[k] > b) return 0
+    const ax = xs[from[k]],
+      ay = ys[from[k]],
+      bx = xs[to[k]],
+      by = ys[to[k]]
     const dx = bx - ax || 1e-9,
       dy = by - ay || 1e-9
     const u = (l - ax) / dx,
@@ -255,11 +272,14 @@ export function placeStars(
     return hi > lo ? (4 + (hi - lo) * Math.sqrt(dx * dx + dy * dy) * 0.12) * weight[j] : 0
   }
   const cross = (k: number, m: number) => {
+    const meet = joined[k * count + m]
+    if (!meet && (right[k] < left[m] || left[k] > right[m] || bottom[k] < top[m] || top[k] > bottom[m]))
+      return 0
     const a = from[k],
       b = to[k],
       c = from[m],
       d = to[m]
-    if (c === a || c === b || d === a || d === b) {
+    if (meet) {
       // Lines from one star go in different directions.
       const hub = c === a || c === b ? c : d
       const p = a === hub ? b : a,
@@ -279,7 +299,6 @@ export function placeStars(
       py = ys[c],
       qx = xs[d],
       qy = ys[d]
-    if ((ax < px && ax < qx && bx < px && bx < qx) || (ax > px && ax > qx && bx > px && bx > qx)) return 0
     if (turn(ax, ay, bx, by, px, py) * turn(ax, ay, bx, by, qx, qy) >= 0) return 0
     return turn(px, py, qx, qy, ax, ay) * turn(px, py, qx, qy, bx, by) < 0 ? 9 : 0
   }
@@ -320,11 +339,12 @@ export function placeStars(
         dy = ys[b] - ys[a]
       const odd = Math.sqrt(dx * dx + dy * dy) / usual - wish[k]
       e += odd * odd * 1.6
+      for (let m = 0; m < from.length; m++) if (m !== k) e += cross(k, m)
+      if (e > limit) return e
       for (let j = 0; j < n; j++) {
         if (j !== a && j !== b) e += passes(j, k)
         if (j !== i && named[j]) e += strikes(j, k)
       }
-      for (let m = 0; m < from.length; m++) if (m !== k) e += cross(k, m)
     }
     return e
   }
@@ -332,41 +352,45 @@ export function placeStars(
   /** Move and cool down. `hot` is the first heat, and `far` is the first distance of a move. */
   const settle = (turns: number, hot: number, far: number) => {
     const steps = turns * n
+    // The cost of a star stays the same until a star moves.
+    const known = new Float64Array(n).fill(-1)
     for (let t = 0; t < steps; t++) {
       const cool = t / steps
       const heat = hot * (0.012 / hot) ** cool
-      const i = Math.floor(next() * n)
+      const i = Math.floor(chance() * n)
       const x = xs[i],
         y = ys[i],
         s = side[i]
-      const kind = next()
+      const kind = chance()
       if (kind < 0.08 && cool < 0.7 && n > 2) {
         // Two stars change places. This opens a knot that small moves cannot open.
-        const j = (i + 1 + Math.floor(next() * (n - 1))) % n
+        const j = (i + 1 + Math.floor(chance() * (n - 1))) % n
         const u = xs[j],
           v = ys[j],
           r = side[j]
         const before = cost(i) + cost(j)
         set(i, u, v, s)
         set(j, x, y, r)
-        const limit = before - heat * Math.log(next())
+        const limit = before - heat * Math.log(chance())
         const first = cost(i, limit)
         if (first > limit || first + cost(j, limit - first) > limit) {
           set(i, x, y, s)
           set(j, u, v, r)
-        }
+        } else known.fill(-1)
         continue
       }
-      const before = cost(i)
-      if (kind < 0.3 && named[i]) set(i, x, y, Math.floor(next() * sides.length))
+      const before = known[i] < 0 ? (known[i] = cost(i)) : known[i]
+      if (kind < 0.3 && named[i]) set(i, x, y, Math.floor(chance() * sides.length))
       else {
         const move = Math.max(1.5, far * (1 - cool) ** 1.7)
-        const other = kind > 0.85 ? Math.floor(next() * sides.length) : s
-        set(i, x + (next() - 0.5) * 2 * move, y + (next() - 0.5) * 2 * move, other)
+        const other = kind > 0.85 ? Math.floor(chance() * sides.length) : s
+        set(i, x + (chance() - 0.5) * 2 * move, y + (chance() - 0.5) * 2 * move, other)
       }
       // The usual rule: a worse picture stays with a chance that falls with the heat.
-      const limit = before - heat * Math.log(next())
-      if (cost(i, limit) > limit) set(i, x, y, s)
+      const limit = before - heat * Math.log(chance())
+      const after = cost(i, limit)
+      if (after > limit) set(i, x, y, s)
+      else known.fill(-1)[i] = after
     }
   }
   /** Tell if a line still crosses a name, a star or one of the lines `with`. */
@@ -380,12 +404,12 @@ export function placeStars(
   }
   /** The names that touch another name. */
   const touching = () => {
-    let count = 0
+    let names = 0
     for (let i = 0; i < n; i++)
       for (let j = 0; j < i; j++)
         if (named[i] && named[j] && x0[i] < x1[j] && x0[j] < x1[i] && y0[i] < y1[j] && y0[j] < y1[i])
-          count++
-    return count
+          names++
+    return names
   }
   /** Move the full figure to the middle of its part of the sky, as far as it stays inside. */
   const centre = () => {
@@ -428,10 +452,10 @@ export function placeStars(
     // A spare line that crosses something goes away.
     const shown = [...needed]
     for (let k = 0; k < lines.length; k++) if (lines[k].spare && !fault(k, shown)) shown.push(k)
-    const count =
+    const faults =
       needed.filter((k) => fault(k, needed)).length + (lines.length - shown.length) * 0.2 + touching()
-    if (count >= least) continue
-    least = count
+    if (faults >= least) continue
+    least = faults
     centre()
     best = { stars: now(), lines: shown }
   }

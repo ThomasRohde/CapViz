@@ -1,6 +1,6 @@
 import { h, n, path } from '../scene/node.js'
 import type { Attrs, Child, Mark } from '../scene/node.js'
-import { clamp, range } from '../scene/geometry.js'
+import { range } from '../scene/geometry.js'
 
 /** The colours of the board. They are the same in each theme, because the board is a real thing. */
 export const board = {
@@ -67,24 +67,24 @@ const each = (f: Flap, s: Slot) =>
     ? [{ x: s.x, width: s.width }]
     : range(s.cells).map((i) => ({ x: s.x + i * f.step, width: f.width }))
 
-/** The two halves of the flaps. The lower half is darker. */
-export function flaps(
-  f: Flap,
-  s: Slot,
-  y: number,
-  upper: string,
-  lower: string,
-  attrs: Attrs = {},
-): Mark[] {
+/** Empty flaps: two halves, of which the lower one is darker, and the hinge between them. */
+export function flaps(f: Flap, s: Slot, y: number): Mark[] {
   const all = (up: boolean) =>
     each(f, s)
       .map((c) => half(f, c.x, y, c.width, up))
       .join('')
-  return [path(all(true), { fill: upper, ...attrs }), path(all(false), { fill: lower })]
+  return [
+    path(all(true), { fill: board.upper }),
+    path(all(false), { fill: board.lower }),
+    ...hinge(f, s, y),
+  ]
 }
 
-/** The line and the two pins of the hinge, on top of the letters. */
-export function hinges(f: Flap, s: Slot, y: number): Mark[] {
+/**
+ * The line and the two pins of the hinge. They are on the flaps and behind the letters, because a line
+ * through the letters looks as if it deletes the word.
+ */
+function hinge(f: Flap, s: Slot, y: number): Mark[] {
   const m = y + f.height / 2
   const pin = Math.max(1, f.width * 0.1),
     long = Math.max(2, f.height * 0.14)
@@ -92,9 +92,7 @@ export function hinges(f: Flap, s: Slot, y: number): Mark[] {
   return [
     path(cells.map((c) => 'M' + n(c.x) + ' ' + n(m) + 'h' + n(c.width)).join(''), {
       stroke: board.ground,
-      'stroke-width': Math.max(0.5, f.height * 0.032),
-      // On small flaps a full line looks as if it deletes the word.
-      'stroke-opacity': clamp((f.height - 4) / 40, 0.3, 1),
+      'stroke-width': Math.max(0.8, f.height * 0.034),
       fill: 'none',
     }),
     path(
