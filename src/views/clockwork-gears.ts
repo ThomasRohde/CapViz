@@ -31,6 +31,12 @@ export const TIP = 0.057
 /** The area of a gear follows its number of links. `fine` is the number of teeth for a radius of 1. */
 export const teethOf = (links: number, fine: number) =>
   Math.round((fine * Math.sqrt(Math.max(1, links))) / Math.SQRT2)
+/**
+ * In a large model, some have fifty times the links of others. Smaller differences keep all names, and
+ * the smallest gears have one size.
+ */
+export const teethIn = (links: number, fine: number) =>
+  Math.round(fine * 0.6 * (Math.max(5, links) / 2) ** 0.36)
 
 const far = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
@@ -422,6 +428,8 @@ export interface Plan {
   /** The number of each train in the wish. */
   kept: number[]
   balance?: Disc
+  /** The balance wheel and this number of parts have their exact place. */
+  fixed?: number
 }
 
 /** The gears of a chain, one after the other, where there is room. */
@@ -483,13 +491,21 @@ function trainOf(
   return undefined
 }
 
-/** Put a part as near to one end of the frame as it can go. */
-function settle(room: Room, part: Part, unit: number, gap: number): Part | undefined {
+/** Put a part as near to one end of the frame as it can go, or as near to the wheel in the middle. */
+function settle(
+  room: Room,
+  part: Part,
+  unit: number,
+  gap: number,
+  /** The mean place of the parts round the wheel in the middle. The next one goes to the other side. */
+  middle?: Point,
+): Part | undefined {
   const { f } = room
   const wide = f.rx >= f.ry
   const pair = part.gears.length === 2
   const kinds = pair ? 4 : 8
-  const step = Math.max(9, unit * 0.24)
+  // Round the wheel in the middle, the parts move to even distances later, so larger steps are enough.
+  const step = middle ? Math.max(12, unit * 0.32) : Math.max(9, unit * 0.24)
   let best: Part | undefined,
     value = Infinity
   for (let k = 0; k < kinds; k++) {
@@ -501,11 +517,20 @@ function settle(room: Room, part: Part, unit: number, gap: number): Part | undef
       low = Math.max(...discs.map((d) => d.y + d.r))
     for (let x = f.cx - f.rx - left; x <= f.cx + f.rx - right; x += step)
       for (let y = f.cy - f.ry - top; y <= f.cy + f.ry - low; y += step) {
-        const v = wide
-          ? x + right + 0.12 * Math.abs(y + (top + low) / 2 - f.cy)
-          : y + low + 0.12 * Math.abs(x + (left + right) / 2 - f.cx)
+        const px = (x + (left + right) / 2 - f.cx) / f.rx,
+          py = (y + (top + low) / 2 - f.cy) / f.ry
+        const v = middle
+          ? Math.hypot(px, py) + 0.7 * (px * middle[0] + py * middle[1])
+          : wide
+            ? x + right + 0.12 * Math.abs(py * f.ry)
+            : y + low + 0.12 * Math.abs(px * f.rx)
         if (v >= value) continue
-        if (discs.every((d) => room.at(d.x + x, d.y + y) >= d.r + gap + Room.cell * 0.5)) {
+        let free = true
+        for (let i = 0; free && i < discs.length; i++) {
+          const d = discs[i]
+          free = room.at(d.x + x, d.y + y) >= d.r + gap + Room.cell * 0.5
+        }
+        if (free) {
           value = v
           best = placed(sort, x, y, 1)
         }
@@ -522,27 +547,91 @@ interface Wish {
   gap: number
   /** The least radius of the balance wheel. */
   wheel: number
+  /**
+   * The balance wheel is in the middle, with this radius, and the parts are round it. A hand goes from
+   * the wheel to a point of the first part, so this point looks at the middle. The hand has a plate with
+   * some words, which need this space.
+   */
+  middle?: { r: number; hand?: Point; words: number }
 }
 
-function pack(empty: Room, { parts, trains, fine, gap, wheel }: Wish, unit: number): Plan | undefined {
+/** Put the first part beside the wheel in the middle, with the point of the hand on the inner side. */
+function facing(
+  room: Room,
+  part: Part,
+  hub: Disc,
+  [hx, hy]: Point,
+  unit: number,
+  gap: number,
+  words: number,
+) {
+  const wide = room.f.rx >= room.f.ry
+  let best: Part | undefined,
+    value = Infinity
+  // The best places are where the middle has the most space beside it.
+  for (const a of wide ? [0.3, 0, 0.6, Math.PI - 0.3, Math.PI] : [1.2, 1.57, 0.9, -1.2, -1.57]) {
+    const sort = placed(turned(part, a + Math.PI - Math.atan2(hy, hx)), 0, 0, unit)
+    const discs = discsOf(sort, TIP * unit)
+    // The hand needs some space for its words.
+    for (let far = hub.r; far < hub.r + 12 * unit && far < value - 6; far += 4) {
+      const x = hub.x + far * Math.cos(a),
+        y = hub.y + far * Math.sin(a)
+      const clear = discs.every(
+        (d) =>
+          room.at(d.x + x, d.y + y) >= d.r + gap + Room.cell * 0.5 &&
+          Math.hypot(d.x + x - hub.x, d.y + y - hub.y) > d.r + hub.r + words,
+      )
+      if (!clear) continue
+      best = placed(sort, x, y, 1)
+      value = far
+    }
+  }
+  return best
+}
+
+/** The mean place of all gears, from the middle of the frame, in parts of its size. */
+function centreOf(f: Frame, parts: readonly Part[]): Point {
+  let x = 0,
+    y = 0,
+    all = 1e-9
+  for (const { gears } of parts)
+    for (const g of gears) {
+      const v = g.r * g.r
+      x += ((g.x - f.cx) / f.rx) * v
+      y += ((g.y - f.cy) / f.ry) * v
+      all += v
+    }
+  return [x / all, y / all]
+}
+
+function pack(empty: Room, wish: Wish, unit: number): Plan | undefined {
+  const { parts, trains, fine, gap, wheel, middle } = wish
   const room = empty.copy()
+  const { f } = room
   const tip = TIP * unit
-  const least = Math.min(wheel, unit * 1.3)
+  const least = middle ? 0 : Math.min(wheel, unit * 1.3)
   const large = Math.max(
     ...parts.flatMap((p) => discsOf(p, TIP).map((d) => d.r)),
     ...trains.flat().map((t) => t / fine + TIP),
   )
   const reach = Math.max(large * unit + gap + 2 * Room.cell, wheel * 1.35 + gap)
   const out: Part[] = []
+  const hub = middle && { x: f.cx, y: f.cy, r: middle.r }
+  if (hub) room.take([hub], gap * 0.6, reach)
   for (const part of parts) {
-    const best = settle(room, part, unit, gap)
+    const best =
+      hub && middle.hand && !out.length
+        ? facing(room, part, hub, middle.hand, unit, gap, middle.words)
+        : settle(room, part, unit, gap, hub && centreOf(f, out))
     if (!best) return undefined
     out.push(best)
     room.take(discsOf(best, tip), gap * 0.6, reach)
   }
   const plan: Plan = { unit, parts: out, trains: [], kept: [] }
-  if (trains.length && !add(room, plan, trains, 0, fine, gap, least)) return undefined
+  // Without a loop, the first train is the picture. With a large one, a train only fills free space.
+  if (trains.length && !add(room, plan, trains, 0, fine, gap, least) && !hub) return undefined
   trains.forEach((_, i) => i && add(room, plan, trains, i, fine, gap, least))
+  if (hub) return { ...plan, balance: hub, fixed: middle.hand ? 1 : 0 }
   const wide = room.widest()
   if (wide.r - gap < least) return undefined
   return { ...plan, balance: { ...wide, r: Math.min(wide.r - gap, wheel * 1.35) } }
@@ -560,7 +649,7 @@ function add(
 ): boolean {
   const { unit } = plan
   // A very small gear has no room for a name.
-  if (i && (Math.min(...trains[i]) / fine) * unit < 23) return false
+  if ((i || !least) && (Math.min(...trains[i]) / fine) * unit < 23) return false
   const line = trainOf(room, trains[i], fine, unit, gap, i ? 500 : 4000)
   if (!line) return false
   const next = room.copy()
@@ -594,6 +683,7 @@ function spread(room: Room, plan: Plan, gap: number): Plan {
     // First the parts feel all others, and then only the near ones.
     const soft = Math.max(24, 130 * (1 - t / rounds) ** 1.5)
     own.forEach((mine, i) => {
+      if (plan.fixed !== undefined && (i < plan.fixed || i === own.length - 1)) return
       let fx = 0,
         fy = 0
       const push = (dx: number, dy: number, space: number) => {
@@ -641,18 +731,12 @@ function spread(room: Room, plan: Plan, gap: number): Plan {
   return { ...plan, parts, trains, balance: b && { x: b.x + at[i][0], y: b.y + at[i][1], r: b.r } }
 }
 
-/** The largest gears for which all parts have a place. */
-export function planOf(f: Frame, wish: Wish, most: number, least: number): Plan | undefined {
-  const room = Room.of(f)
-  // Gears of this size would fill the space, so there is no need to try larger ones.
-  const need =
-    wish.parts.reduce((s, p) => s + discsOf(p, TIP).reduce((a, d) => a + d.r * d.r * Math.PI, 0), 0) +
-    (wish.trains[0] ?? []).reduce((s, t) => s + (t / wish.fine) ** 2 * Math.PI, 0)
-  let unit = Math.min(most, Math.sqrt((3.7 * f.rx * f.ry * 0.82) / Math.max(0.1, need)))
+/** Smaller gears can leave space for one more train. The best plan covers the most of the plate. */
+function fullest(room: Room, wish: Wish, start: number, least: number): Plan | undefined {
   let best: Plan | undefined,
+    unit = start,
     value = 0,
     tries = 0
-  // Smaller gears can leave space for one more train. The best plan covers the most of the plate.
   while (unit > least && (!best || (unit > best.unit * 0.6 && tries++ < 6))) {
     const plan = pack(room, wish, unit)
     if (plan) {
@@ -671,6 +755,30 @@ export function planOf(f: Frame, wish: Wish, most: number, least: number): Plan 
     }
     unit *= best ? 0.93 : 0.95
   }
+  return best
+}
+
+/** The largest gears for which all parts have a place. */
+export function planOf(f: Frame, wish: Wish, most: number, least: number): Plan | undefined {
+  const room = Room.of(f)
+  // Gears of this size would fill the space, so there is no need to try larger ones.
+  const need =
+    wish.parts.reduce((s, p) => s + discsOf(p, TIP).reduce((a, d) => a + d.r * d.r * Math.PI, 0), 0) +
+    (wish.trains[0] ?? []).reduce((s, t) => s + (t / wish.fine) ** 2 * Math.PI, 0)
+  const plate = 3.7 * f.rx * f.ry
+  let best: Plan | undefined
+  if (wish.middle) {
+    // Half of the steps go away with each try.
+    const start = Math.min(most, Math.sqrt((0.56 * (plate - Math.PI * wish.middle.r ** 2)) / need))
+    let from = 0,
+      to = Math.floor(Math.log(least / start) / Math.log(0.95))
+    while (from <= to) {
+      const k = (from + to) >> 1
+      const plan = pack(room, wish, start * 0.95 ** k)
+      if (plan) [best, to] = [plan, k - 1]
+      else from = k + 1
+    }
+  } else best = fullest(room, wish, Math.min(most, Math.sqrt((plate * 0.82) / Math.max(0.1, need))), least)
   if (!best) return undefined
   // The even spaces can have room for more trains.
   const plan = spread(room, best, wish.gap)
