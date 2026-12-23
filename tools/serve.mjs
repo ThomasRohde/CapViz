@@ -8,6 +8,9 @@ const types = {
   '.js': 'text/javascript',
   '.json': 'application/json',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.mp4': 'video/mp4',
+  '.vtt': 'text/vtt; charset=UTF-8',
   '.svg': 'image/svg+xml',
   '.md': 'text/plain; charset=UTF-8',
   '.txt': 'text/plain; charset=UTF-8',
@@ -38,11 +41,21 @@ const server = createServer(async (req, res) => {
     const file = await readFile(
       fileURLToPath(new URL((pages ? '../.tmp/pages' : '..') + path, import.meta.url)),
     )
-    res.writeHead(200, {
+    const head = {
       'Content-Type': types[extname(path)],
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
-    })
+      'Accept-Ranges': 'bytes',
+    }
+    // A video player asks for a part of the file when the reader moves to another time.
+    const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '')
+    const from = Number(range?.[1])
+    if (range && from < file.length) {
+      const to = Math.min(range[2] ? Number(range[2]) : Infinity, file.length - 1)
+      res.writeHead(206, { ...head, 'Content-Range': `bytes ${from}-${to}/${file.length}` })
+      return res.end(file.subarray(from, to + 1))
+    }
+    res.writeHead(200, head)
     res.end(file)
   } catch {
     res.writeHead(404)

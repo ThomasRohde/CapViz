@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>CapViz film tiles</title>
+  <link rel="stylesheet" href="../fonts/fonts.css" />
+  <style>
+    body {
+      margin: 0;
+    }
+    #tile {
+      width: 1440px;
+      height: 1215px;
+      padding: 60px;
+      box-sizing: border-box;
+    }
+    #tile div {
+      width: 1320px;
+      height: 1095px;
+    }
+  </style>
+  <div id="tile"><div></div></div>
+  <script type="module">
+    import { kit } from '../js/kit.js'
+    const host = document.querySelector('#tile div')
+    window.ids = kit.views.map((v) => v.id)
+    window.show = (id) => {
+      host.textContent = ''
+      const drawn = kit.picture(host, id, 1000)
+      drawn.svg.style.cssText = 'display:block;width:100%;height:100%'
+      document.querySelector('#tile').style.background = drawn.ground
+    }
+    await document.fonts.ready
+    window.ready = true
+  </script>
+</html>
