@@ -600,7 +600,7 @@ CapViz is a set of ES modules without dependencies. What a reader of your page l
 
 | | In your own bundle | From the address on this site |
 |---|---|---|
-| `capviz`, with all 42 views | about 320 KB | 167 files, about 625 KB |
+| `capviz`, with all 42 views | about 320 KB | 155 files, about 570 KB |
 | `capviz/base` with one view | 35 to 50 KB | 31 to 46 files, about 90 to 120 KB |
 
 A tool such as Vite or esbuild makes the bundle. Without one, each file asks for the next ones, so a slow connection waits longer.

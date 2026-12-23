@@ -217,6 +217,7 @@ export const checks = {
     // One of each kind: a map, a slider, a list of capabilities, a drawing that scrolls, a sample that
     // waits for the reader, many controls, a JSON model, and a sheet with many columns.
     const some = 'map fog compass score deep outage forecast ladders'
+    const small = []
     for (const id of ids) {
       let still
       // Without the script, the still picture has the same place as the live view.
@@ -247,7 +248,7 @@ export const checks = {
         )
         return all.sort((a, b) => a - b)[all.length >> 1]
       })
-      assert.ok(letters >= 8, `${id} has text of ${letters.toFixed(1)} pixels on a phone`)
+      if (letters < 8) small.push(`${id} ${letters.toFixed(1)}`)
       if (!deeply) {
         assert.ok(await fits(page), id + ' fits a phone')
         continue
@@ -265,6 +266,7 @@ export const checks = {
       }
       await page.setViewportSize(phone.viewport)
     }
+    assert.deepEqual(small, [], 'half of the texts of a view are smaller than 8 pixels on a phone')
     await page.close()
     console.log(
       `${ids.length} pages draw the live view, and ${some.split(' ').length} of them fit 5 widths and copy their model`,

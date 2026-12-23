@@ -198,7 +198,7 @@ export async function soundtrack(ctx, facts) {
       0.8,
     )
   })
-  // All 22 together.
+  // All views together.
   band.swell(c.wall.at - 1.2, 1.2, 1)
   band.drum(c.wall.at, 29, 1, 1.4)
   groove(c.wall.at, c.end.at, { drums: 1, keys: 1.2 })

@@ -23,7 +23,7 @@
     #layers > div {
       visibility: hidden;
     }
-    #layers svg {
+    #layers > div svg {
       position: absolute;
       overflow: visible;
     }
@@ -45,8 +45,8 @@
       display: block;
       overflow: clip;
       overflow-clip-margin: 6px;
-      padding-bottom: 0.08em;
-      margin-bottom: -0.08em;
+      padding-bottom: 0.16em;
+      margin-bottom: -0.16em;
     }
     .say i {
       display: block;
@@ -99,11 +99,16 @@
       margin-right: 14px;
     }
     #wall {
+      isolation: isolate;
       visibility: hidden;
       transform-origin: 0 0;
     }
-    #wall img {
+    #wall img,
+    #wall div {
       position: absolute;
+      left: 0;
+      top: 0;
+      transform-origin: 0 0;
     }
     #end {
       position: absolute;
@@ -178,6 +183,11 @@
     <div id="type"></div>
     <p id="address"><b>thomasrohde.github.io/CapViz</b> Invented sample data</p>
     <div id="tile"></div>
-    <script type="module" src="social.js"></script>
+    <script type="module">
+      // Two clips have the same page: social.html?shape=square, and social.html?clip=size&shape=square.
+      await import(
+        new URLSearchParams(location.search).get('clip') === 'size' ? './size.js' : './social.js'
+      )
+    </script>
   </body>
 </html>

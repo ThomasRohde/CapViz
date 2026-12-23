@@ -43,8 +43,11 @@ export function build(files) {
   </div>
   <nav class="site" id="site" aria-label="All pages">
 ${parts.map((p) => part({ ...p, to: p.at }, below(p))).join('\n')}
-${part({ name: 'Apps', color: '#087961', ink: '#fff' }, [
+${part({ name: 'Try it', id: 'apps', color: '#087961', ink: '#fff' }, [
   box('atlas/', 'CapViz Atlas'),
+  box('#large', '3,000 capabilities'),
+  box('#drop', 'Open your file'),
+  box('#stop', 'Stop a system'),
   box('workbench/', 'Layout workbench'),
   '<li class="hole" aria-hidden="true"><span>This page</span></li>',
 ])}

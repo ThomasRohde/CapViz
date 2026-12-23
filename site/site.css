@@ -30,6 +30,16 @@
   overflow: visible;
   transform-origin: 0 0;
 }
+/* These views have a landscape of their own. It becomes the ground of the page at its edges. */
+.layers
+  :is([data-scene='iceberg'], [data-scene='constellations'], [data-scene='autumn'], [data-scene='eyes'])
+  > svg {
+  overflow: hidden;
+  mask-image:
+    linear-gradient(90deg, transparent, #000 7%, #000 97%, transparent),
+    linear-gradient(transparent, #000 5%, #000 95%, transparent);
+  mask-composite: intersect;
+}
 .step {
   position: relative;
   height: 190vh;
@@ -277,60 +287,89 @@
 .open {
   font-weight: 650;
 }
+/* Each group has a sign, then its views. tools/site/wall.mjs calculates the place of each tile, so
+   no cell stays empty: `--wide` for six columns and `--narrow` for four. */
 .wall {
   margin: clamp(40px, 5vw, 80px) calc(-1 * var(--gutter)) 0;
+}
+.ask {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-flow: dense;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: minmax(max(276px, 19.4vw), auto);
+}
+.ask > .tiles {
+  display: contents;
+}
+.ask > header {
+  container-type: inline-size;
+  grid-area: var(--wide);
+  padding: 20px 22px;
+  background: var(--ground);
+  color: var(--tile-ink);
+  font-size: 17px;
+  line-height: 1.35;
+}
+.ask h3 {
+  margin: 0 0 12px;
+  font: 700 clamp(38px, 19cqi, 104px) / 0.94 var(--sign);
+  letter-spacing: -0.012em;
 }
 .tile {
   position: relative;
-  aspect-ratio: 1;
-  padding: 22px 24px;
+  grid-area: var(--wide);
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  border: 0;
   overflow: clip;
-  text-align: left;
   background: var(--ground, #edf1f3);
   color: var(--tile-ink, var(--ink));
+  text-decoration: none;
 }
 .tile b {
-  font: 700 clamp(22px, 1.9vw, 32px) / 1.02 var(--sign);
+  padding: 18px 18px 0;
+  font: 700 clamp(20px, 1.6vw, 30px) / 1.04 var(--sign);
   text-wrap: balance;
 }
-.tile.large {
-  grid-column: span 2;
-  grid-row: span 2;
-  padding: 34px 38px;
-}
-.tile.large b {
-  font-size: clamp(34px, 3.4vw, 60px);
+.tile .name {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 5px 18px 10px;
+  font-size: 15px;
+  font-weight: 550;
 }
 .tile .art {
   flex: 1;
-  display: block;
   position: relative;
   min-height: 0;
   transition: scale 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.tile .art svg {
+.tile :is(img, svg) {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
 }
-.tile .name {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 15px;
-  font-weight: 600;
+/* A white picture takes the ground of its group. */
+.tile.white img {
+  mix-blend-mode: multiply;
+}
+.tile .drawn img {
+  visibility: hidden;
+}
+.tile.large b {
+  padding: 28px 30px 0;
+  font-size: clamp(32px, 3vw, 58px);
+}
+.tile.large .name {
+  padding: 8px 30px 14px;
+  font-size: 16px;
 }
 .tile:hover .art,
 .tile:focus-visible .art {
-  scale: 1.05;
+  scale: 1.04;
 }
 .tile:focus-visible {
   z-index: 1;
@@ -345,14 +384,19 @@
   filter: grayscale(1);
   opacity: 0.16;
 }
-/* The script knows how many columns are free in the last row. A full row gives a band of its own. */
-.tile.more {
-  grid-column: span var(--rest-4);
-  aspect-ratio: auto;
-  justify-content: flex-end;
-  background: var(--ink);
+.more {
+  display: flex;
+  align-items: center;
+  min-height: 96px;
+  padding: 20px var(--gutter);
+  margin: 0 calc(-1 * var(--gutter));
+  background: var(--night);
   color: #fff;
+  font: 700 clamp(26px, 2.6vw, 44px) / 1 var(--sign);
   text-decoration: none;
+}
+.more:hover {
+  text-decoration: underline;
 }
 
 /* The clip of the app. Each step has a line that fills while the clip plays. */
@@ -373,18 +417,20 @@
 }
 .clip .round {
   margin-top: 14px;
+}
+:is(.clip, .hours) .round {
   background: var(--ink);
   color: #fff;
 }
-.clip .round svg {
+:is(.clip, .hours) .round svg {
   fill: currentColor;
   stroke: none;
 }
-.clip .round .go,
-.clip .round[data-paused] .pause {
+:is(.clip, .hours) .round .go,
+:is(.clip, .hours) .round[data-paused] .pause {
   display: none;
 }
-.clip .round[data-paused] .go {
+:is(.clip, .hours) .round[data-paused] .go {
   display: block;
 }
 .beats {
@@ -417,6 +463,242 @@
 }
 .beats [aria-current] {
   font-weight: 700;
+}
+
+/* A place for a file of the reader. */
+.drop {
+  margin-top: clamp(40px, 5vw, 80px);
+}
+.slot {
+  padding: clamp(24px, 3vw, 48px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 20px clamp(32px, 6vw, 110px);
+  align-items: center;
+  border: 3px dashed var(--ink);
+  border-radius: 10px;
+}
+.slot h3 {
+  margin: 0;
+  max-width: 9em;
+  font: 700 clamp(34px, 4vw, 68px) / 0.98 var(--sign);
+  letter-spacing: -0.012em;
+}
+.slot > div {
+  display: grid;
+  gap: 18px;
+}
+.slot label {
+  position: relative;
+  cursor: pointer;
+}
+.slot input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.slot label:has(:focus-visible) {
+  outline: 3px solid var(--sun);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--ink);
+}
+#fileNote {
+  padding: 18px 0 14px;
+  scroll-margin-top: 64px;
+  font-weight: 650;
+}
+#fileNote:empty {
+  display: none;
+}
+#fileNote.bad {
+  margin-top: 14px;
+  padding: 14px 18px;
+  background: #fff;
+  border-radius: 6px;
+}
+#fileNote.bad + .result {
+  margin-top: 14px;
+}
+.drop .sheet {
+  height: clamp(340px, 46vw, 72vh);
+}
+.drop .line {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  padding-block: 14px;
+}
+.dropAll {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--sun);
+  pointer-events: none;
+}
+.dropAll p {
+  max-width: 9em;
+  font: 700 clamp(48px, 9vw, 150px) / 0.95 var(--sign);
+  text-align: center;
+}
+
+/* The large model. The map goes to the edges of the window. */
+.atscale {
+  padding: clamp(72px, 9vw, 150px) var(--gutter) clamp(40px, 5vw, 80px);
+  background: var(--night);
+  color: #fff;
+}
+.where {
+  margin: clamp(28px, 4vw, 60px) 0 20px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 48px;
+}
+.where .figure {
+  flex: none;
+  color: #9fd4e4;
+}
+.where .figure {
+  max-width: none;
+}
+.where .figure span {
+  max-width: 9em;
+}
+.stop .figure span {
+  max-width: 4.5em;
+}
+.where ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  align-items: baseline;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+  font-weight: 650;
+}
+/* Not `justify-content`: with it, nobody can scroll back to the first name. */
+.where li:first-child {
+  margin-left: auto;
+}
+.where .link {
+  min-height: 0;
+  padding: 6px 0;
+}
+.where li + li::before {
+  content: '/';
+  margin: 0 10px;
+  opacity: 0.55;
+}
+.deep {
+  position: relative;
+  height: min(76vh, 62vw);
+  margin-inline: calc(20px - var(--gutter));
+}
+.deep :is(.live, img) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.deep img {
+  object-fit: contain;
+  object-position: 50% 0;
+}
+.deep.ready picture {
+  display: none;
+}
+.under {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px 32px;
+  font-size: 16px;
+  color: #cfdde2;
+}
+.tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.finger {
+  display: none;
+}
+@media (pointer: coarse) {
+  .mouse {
+    display: none;
+  }
+  .finger {
+    display: inline;
+  }
+}
+/* site/js/view-find.js makes this field. */
+.seek {
+  position: relative;
+}
+.seek label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-weight: 650;
+}
+.seek input {
+  min-height: 48px;
+  width: min(320px, 50vw);
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+.seek ul {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  bottom: calc(100% + 8px);
+  width: max(100%, min(460px, 88vw));
+  padding: 6px 0;
+  list-style: none;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 10px 40px rgb(0 0 0 / 0.5);
+}
+.seek li:not(:has(button)) {
+  padding: 12px 16px;
+}
+.seek li button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 16px;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.seek li button:is(:hover, :focus-visible) {
+  background: #dbe6e9;
+}
+.seek small {
+  display: block;
+  font-size: 14px;
+  font-weight: 450;
+}
+.hush {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* The industries, as large words. */
@@ -453,6 +735,63 @@
 
 .score {
   background: var(--sun);
+}
+
+/* A failure, hour by hour. */
+.stop {
+  padding: clamp(72px, 9vw, 150px) var(--gutter) clamp(48px, 6vw, 96px);
+  background: #fbeee6;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chips button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  font-size: 16px;
+  font-weight: 550;
+}
+.chips button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+.stop .figure {
+  color: #a8482a;
+}
+.stop .figure output {
+  min-width: 2.5em;
+}
+.hours {
+  flex: 0 1 640px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 16px;
+}
+.hours p {
+  grid-column: 1 / -1;
+  min-height: 3em;
+  display: flex;
+  align-items: flex-end;
+  font-size: 21px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.hours input {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: #a8482a;
+  cursor: pointer;
+}
+#stopSheet {
+  height: min(74vh, 58vw);
 }
 
 /* Three of the games. The first one is the largest. */
@@ -752,13 +1091,17 @@ dialog[open] {
   background: none !important;
 }
 
+@media (max-width: 1240px) {
+  .ask {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(max(276px, 29vw), auto);
+  }
+  .ask > header,
+  .tile {
+    grid-area: var(--narrow);
+  }
+}
 @media (max-width: 1100px) {
-  .wall {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .tile.more {
-    grid-column: span var(--rest-3);
-  }
   .band {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -771,8 +1114,13 @@ dialog[open] {
   }
 }
 @media (max-width: 820px) {
-  .text {
+  .text,
+  .slot {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .drop .sheet {
+    height: 118vw;
+    max-height: 70svh;
   }
   .words,
   .opening .words {
@@ -794,17 +1142,104 @@ dialog[open] {
     bottom: 14px;
     font-size: 15px;
   }
+  .now a {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
   .figure output {
     font-size: 72px;
   }
-  .wall {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* One row for each group. The next tile looks in at the right, so a finger finds the others. */
+  .ask {
+    display: block;
+    background: var(--ground);
   }
-  .tile {
-    padding: 16px;
+  .ask > header {
+    padding: 22px var(--gutter) 14px;
   }
-  .tile.more {
-    grid-column: span var(--rest-2);
+  .ask h3 {
+    margin-bottom: 4px;
+    font-size: 40px;
+  }
+  .ask > .tiles {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .tile,
+  .tile.large {
+    flex: 0 0 min(74vw, 330px);
+    min-height: 330px;
+    scroll-snap-align: start;
+  }
+  .tile b,
+  .tile.large b {
+    padding: 18px 18px 0;
+    font-size: 26px;
+  }
+  .tile .name,
+  .tile.large .name {
+    padding: 5px 18px 10px;
+    font-size: 15px;
+  }
+  .tile .art {
+    flex: none;
+    margin-top: auto;
+    aspect-ratio: 8 / 5;
+  }
+  .tile.shut {
+    order: 1;
+  }
+  .where {
+    flex-direction: column;
+    align-items: stretch;
+    margin-bottom: 4px;
+  }
+  .where ol {
+    min-height: 44px;
+  }
+  .where li:first-child {
+    margin-left: 0;
+  }
+  #stopSheet {
+    height: 200vw;
+    margin-inline: calc(8px - var(--gutter));
+  }
+  .hours {
+    flex: none;
+  }
+  .hours p {
+    min-height: 2.6em;
+    font-size: 18px;
+  }
+  .stop .figure output {
+    min-width: 2.4em;
+  }
+  /* The page must still move under a finger, so the map does not fill the screen. */
+  .deep {
+    height: 66vh;
+    height: 66svh;
+    margin-inline: calc(8px - var(--gutter));
+  }
+  .under {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .seek {
+    flex: 1;
+  }
+  .seek label {
+    display: block;
+  }
+  .seek input {
+    width: 100%;
+  }
+  .tools {
+    align-items: flex-end;
   }
   .beats {
     grid-template-columns: minmax(0, 1fr);
@@ -865,27 +1300,6 @@ dialog[open] {
   }
 }
 @media (max-width: 480px) {
-  /* Two columns, because the pictures are signs here. The viewer shows a view in full. */
-  .tile {
-    aspect-ratio: 3 / 4;
-    padding: 16px 14px;
-    gap: 10px;
-  }
-  .tile b {
-    font-size: 20px;
-  }
-  .tile .name {
-    flex-wrap: wrap;
-    gap: 0 8px;
-    font-size: 14px;
-  }
-  .tile.large {
-    aspect-ratio: 1;
-    padding: 20px;
-  }
-  .tile.large b {
-    font-size: 32px;
-  }
   .band {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -955,12 +1369,7 @@ dialog[open] {
     width: 100%;
     padding-block: 0;
   }
-  /* A picture that the reader did not come near is not drawn. Its question is still useful. */
-  .tile .art:empty,
   .desk {
     display: none;
-  }
-  .tile:has(.art:empty) {
-    aspect-ratio: auto;
   }
 }

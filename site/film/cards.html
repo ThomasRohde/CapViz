@@ -145,13 +145,41 @@
         say: (scene) => scene.findings[0].text.split(':')[0] + '.',
         width: 800,
       },
+      iceberg: {
+        view: 'iceberg',
+        ask: 'What is below\nthe water?',
+        say: (scene) => scene.findings[0].text,
+        width: 820,
+      },
+      eyes: {
+        view: 'eyes',
+        ask: 'Which gaps\nhave no plan?',
+        say: (scene) => scene.findings[0].text.split('. ')[0] + '. Their eyes are in the dark.',
+        width: 820,
+      },
+      circuit: {
+        view: 'circuit',
+        ask: 'Where can AI\nhelp us now?',
+        say: (scene) => scene.findings[0].text,
+        width: 820,
+      },
+      outage: {
+        view: 'outage',
+        ask: 'When will it all\nwork again?',
+        // The failure from the first finding, and the second sentence of the last one.
+        say: ({ findings }) =>
+          findings[0].text.match(/^If (.+?),/)[1] + '. ' + findings.at(-1).text.split('. ')[1],
+        width: 800,
+      },
       github: {
         view: 'territory',
-        ask: 'One model.\n22 maps of\nyour business.',
+        ask: `One model.\n${kit.views.length} maps of\nyour business.`,
         say: 'An open-source TypeScript library for business capability maps. No dependencies.',
         width: 800,
       },
     }
+    // A card needs its view.
+    window.names = Object.keys(cards).filter((name) => kit.view(cards[name].view))
     const name = new URLSearchParams(location.search).get('card') ?? 'territory'
     const card = cards[name]
     document.body.className = name

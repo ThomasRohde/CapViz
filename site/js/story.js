@@ -7,10 +7,11 @@ const rest = () => new Promise((done) => (window.requestIdleCallback ?? setTimeo
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
 export class Story {
-  // make(host, view, params) draws a view in a host element and returns
-  // { svg, box, ground, ink, update(params) }.
-  constructor({ root, make, order, color, opening, chapters }) {
+  // load(view) gets the code of a view, and make(host, view, params) draws it in a host element and
+  // returns { svg, box, ground, ink, update(params) }.
+  constructor({ root, load, make, order, color, opening, chapters }) {
     this.root = root
+    this.load = load
     this.make = make
     this.order = order
     this.color = color
@@ -23,6 +24,7 @@ export class Story {
     this.steps = [...root.querySelectorAll('.step')]
     this.words = this.steps.map((step) => step.querySelector('.words'))
     this.scenes = new Map()
+    this.coming = new Map()
     this.turn = 0
     this.turned = -Infinity
     this.paused = calm.matches
@@ -71,10 +73,22 @@ export class Story {
   }
 
   // Draw a view, and read its outlines a moment later. Between the two, the page can answer the reader.
-  async scene(chapter) {
+  scene(chapter) {
+    // Two turns can ask for the same view while it is on its way.
     const { key } = chapter
-    if (this.scenes.has(key)) return
+    if (!this.coming.has(key)) {
+      const scene = this.bring(chapter)
+      scene.catch(() => this.coming.delete(key))
+      this.coming.set(key, scene)
+    }
+    return this.coming.get(key)
+  }
+
+  async bring(chapter) {
+    const { key } = chapter
+    await this.load(chapter.view)
     const host = document.createElement('div')
+    host.dataset.scene = chapter.view
     this.layers.append(host)
     this.scenes.set(key, this.draw(host, key, chapter))
     this.wake()
@@ -230,7 +244,12 @@ export class Story {
   // The opening shows its next view. The drawing starts only now, so the first seconds stay free.
   async next() {
     if (this.turned > 0) return
-    await this.scene(this.opening[(this.turn + 1) % this.opening.length])
+    try {
+      await this.scene(this.opening[(this.turn + 1) % this.opening.length])
+    } catch {
+      // Without a network, the view of now stays. The next turn tries again.
+      return
+    }
     if (this.turned > 0) return
     this.turned = performance.now()
     this.wake()
