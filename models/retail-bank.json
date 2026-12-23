@@ -24,12 +24,12 @@
  "roots": [
   {
    "id": "customer-market",
-   "name": "Customer and Market",
+   "name": "Customer and market",
    "short": "Customer",
    "children": [
     {
      "id": "market-insight",
-     "name": "Market Insight",
+     "name": "Market insight",
      "short": "Market insight",
      "people": 3.5,
      "process": 3,
@@ -39,14 +39,14 @@
      "partner": 2.4,
      "load": [49,57,61,71,76,79,80,70,63,52,52,53,54,54,48,52,52,55,52,49,52,52,56,50,50,51,53,55,49,52,52,59,62,69,81,85,86,70,60,53,54,56,51,52,49,55,54,51,51,49,56,52],
      "children": [
-      {"id":"market-research","name":"Market Research","short":"Market research","maturity":3,"target":3,"importance":2,"spend":1.2,"lead":34,"assessed":"2026-07-01"},
-      {"id":"competitor-intelligence","name":"Competitor Intelligence","short":"Competitor intelligence","maturity":2.5,"target":3,"importance":2,"spend":0.6,"lead":28,"assessed":"2025-10-01"},
-      {"id":"customer-analytics","name":"Customer Behaviour Analytics","short":"Customer analytics","maturity":2.5,"target":4.5,"importance":5,"spend":4.8,"lead":71,"assessed":"2026-09-01"}
+      {"id":"market-research","name":"Market research","short":"Market research","maturity":3,"target":3,"importance":2,"spend":1.2,"lead":34,"assessed":"2026-07-01"},
+      {"id":"competitor-intelligence","name":"Competitor intelligence","short":"Competitor intelligence","maturity":2.5,"target":3,"importance":2,"spend":0.6,"lead":28,"assessed":"2025-10-01"},
+      {"id":"customer-analytics","name":"Customer behaviour analytics","short":"Customer analytics","maturity":2.5,"target":4.5,"importance":5,"spend":4.8,"lead":71,"assessed":"2026-09-01"}
      ]
     },
     {
      "id": "customer-strategy",
-     "name": "Customer Strategy",
+     "name": "Customer strategy",
      "short": "Customer strategy",
      "people": 3.5,
      "process": 2,
@@ -56,14 +56,14 @@
      "partner": 2.7,
      "load": [46,48,41,45,44,48,46,42,45,44,49,44,43,44,46,49,43,44,43,48,47,43,44,43,49,45,45,43,45,50,48,53,59,77,92,102,106,99,93,76,63,51,47,49,46,47,41,45,47,47,45,41],
      "children": [
-      {"id":"segmentation","name":"Customer Segmentation","short":"Segmentation","maturity":3,"target":4,"importance":4,"spend":1.6,"lead":58,"assessed":"2026-05-01"},
-      {"id":"value-proposition","name":"Customer Value Proposition Management","short":"Value proposition","maturity":2,"target":4,"importance":5,"spend":2.1,"lead":66,"assessed":"2026-01-01"},
-      {"id":"experience-strategy","name":"Customer Experience Strategy","short":"Experience strategy","maturity":2.5,"target":4.5,"importance":5,"spend":2.4,"lead":78,"assessed":"2026-08-01"}
+      {"id":"segmentation","name":"Customer segmentation","short":"Segmentation","maturity":3,"target":4,"importance":4,"spend":1.6,"lead":58,"assessed":"2026-05-01"},
+      {"id":"value-proposition","name":"Customer value proposition management","short":"Value proposition","maturity":2,"target":4,"importance":5,"spend":2.1,"lead":66,"assessed":"2026-01-01"},
+      {"id":"experience-strategy","name":"Customer experience strategy","short":"Experience strategy","maturity":2.5,"target":4.5,"importance":5,"spend":2.4,"lead":78,"assessed":"2026-08-01"}
      ]
     },
     {
      "id": "brand",
-     "name": "Brand and Communication",
+     "name": "Brand and communication",
      "short": "Brand",
      "people": 4,
      "process": 3.5,
@@ -74,21 +74,21 @@
      "decision": "ours",
      "load": [54,59,54,54,52,56,58,54,55,55,67,74,83,85,81,77,64,59,53,55,58,55,55,51,57,56,56,54,52,57,56,57,52,54,57,56,57,51,55,56,59,61,68,88,105,117,103,86,71,62,60,52],
      "children": [
-      {"id":"brand-management","name":"Brand Management","short":"Brand management","maturity":4,"target":4,"importance":3,"spend":3.9,"lead":62,"assessed":"2026-06-01"},
-      {"id":"external-communication","name":"External Communication","short":"Communication","maturity":3.5,"target":3.5,"importance":2,"spend":2.2,"lead":36,"assessed":"2025-08-01"},
-      {"id":"sponsorship","name":"Sponsorship and Community Engagement","short":"Sponsorship","maturity":3,"target":3,"importance":1,"spend":1.9,"lead":30,"assessed":"2025-02-01"}
+      {"id":"brand-management","name":"Brand management","short":"Brand management","maturity":4,"target":4,"importance":3,"spend":3.9,"lead":62,"assessed":"2026-06-01"},
+      {"id":"external-communication","name":"External communication","short":"Communication","maturity":3.5,"target":3.5,"importance":2,"spend":2.2,"lead":36,"assessed":"2025-08-01"},
+      {"id":"sponsorship","name":"Sponsorship and community engagement","short":"Sponsorship","maturity":3,"target":3,"importance":1,"spend":1.9,"lead":30,"assessed":"2025-02-01"}
      ]
     }
    ]
   },
   {
    "id": "product",
-   "name": "Product Management",
+   "name": "Product management",
    "short": "Product",
    "children": [
     {
      "id": "portfolio",
-     "name": "Product Portfolio",
+     "name": "Product portfolio",
      "short": "Portfolio",
      "people": 3.5,
      "process": 2.5,
@@ -98,14 +98,14 @@
      "partner": 2.8,
      "load": [41,41,46,42,44,48,59,72,71,68,56,53,47,42,41,39,45,43,42,39,41,45,42,43,38,43,44,43,42,39,45,46,53,58,72,92,104,110,99,90,75,62,52,42,44,42,45,41,39,42,43,46],
      "children": [
-      {"id":"product-strategy","name":"Product Strategy","short":"Product strategy","maturity":3,"target":4,"importance":5,"spend":1.4,"lead":60,"assessed":"2026-07-01"},
-      {"id":"portfolio-planning","name":"Product Portfolio Planning","short":"Portfolio planning","maturity":2.5,"target":3.5,"importance":3,"spend":1.1,"lead":41,"assessed":"2025-11-01"},
-      {"id":"product-performance","name":"Product Performance Management","short":"Product performance","maturity":2,"target":3.5,"importance":3,"spend":1.3,"lead":33,"assessed":"2025-06-01"}
+      {"id":"product-strategy","name":"Product strategy","short":"Product strategy","maturity":3,"target":4,"importance":5,"spend":1.4,"lead":60,"assessed":"2026-07-01"},
+      {"id":"portfolio-planning","name":"Product portfolio planning","short":"Portfolio planning","maturity":2.5,"target":3.5,"importance":3,"spend":1.1,"lead":41,"assessed":"2025-11-01"},
+      {"id":"product-performance","name":"Product performance management","short":"Product performance","maturity":2,"target":3.5,"importance":3,"spend":1.3,"lead":33,"assessed":"2025-06-01"}
      ]
     },
     {
      "id": "lifecycle",
-     "name": "Product Lifecycle",
+     "name": "Product lifecycle",
      "short": "Lifecycle",
      "people": 3.5,
      "process": 2,
@@ -115,15 +115,15 @@
      "partner": 2.5,
      "load": [61,60,56,62,62,64,64,68,81,90,100,97,96,90,81,73,61,62,61,63,60,57,60,60,64,58,58,59,61,63,57,60,59,66,67,70,81,91,105,103,100,90,82,76,65,62,58,63,62,59,59,57],
      "children": [
-      {"id":"product-design","name":"Product Design","short":"Product design","maturity":2.5,"target":4.5,"importance":5,"spend":5.2,"lead":74,"assessed":"2026-09-01"},
-      {"id":"pricing","name":"Pricing Management","short":"Pricing","maturity":3,"target":4.5,"importance":5,"spend":2.7,"lead":69,"assessed":"2026-10-01"},
-      {"id":"product-launch","name":"Product Launch","short":"Product launch","maturity":2.5,"target":4,"importance":4,"spend":3.1,"lead":55,"assessed":"2026-03-01"},
-      {"id":"product-retirement","name":"Product Retirement","short":"Product retirement","maturity":1.5,"target":3,"importance":2,"spend":0.8,"lead":14,"assessed":"2024-09-01"}
+      {"id":"product-design","name":"Product design","short":"Product design","maturity":2.5,"target":4.5,"importance":5,"spend":5.2,"lead":74,"assessed":"2026-09-01"},
+      {"id":"pricing","name":"Pricing management","short":"Pricing","maturity":3,"target":4.5,"importance":5,"spend":2.7,"lead":69,"assessed":"2026-10-01"},
+      {"id":"product-launch","name":"Product launch","short":"Product launch","maturity":2.5,"target":4,"importance":4,"spend":3.1,"lead":55,"assessed":"2026-03-01"},
+      {"id":"product-retirement","name":"Product retirement","short":"Product retirement","maturity":1.5,"target":3,"importance":2,"spend":0.8,"lead":14,"assessed":"2024-09-01"}
      ]
     },
     {
      "id": "proposition",
-     "name": "Proposition Management",
+     "name": "Proposition management",
      "short": "Propositions",
      "people": 3,
      "process": 2.5,
@@ -133,20 +133,20 @@
      "partner": 2.3,
      "load": [48,44,50,49,50,47,48,58,65,75,72,72,65,58,52,45,49,48,51,47,45,48,48,52,45,47,47,50,51,45,47,46,52,49,46,48,51,63,68,80,84,82,73,57,51,46,51,49,48,46,46,52],
      "children": [
-      {"id":"bundling","name":"Product Bundling","short":"Product bundling","maturity":2,"target":3.5,"importance":3,"spend":1.2,"lead":44,"assessed":"2025-12-01"},
-      {"id":"terms","name":"Product Terms and Conditions Management","short":"Terms and conditions","maturity":3,"target":3.5,"importance":2,"spend":1.5,"lead":26,"assessed":"2025-09-01"}
+      {"id":"bundling","name":"Product bundling","short":"Product bundling","maturity":2,"target":3.5,"importance":3,"spend":1.2,"lead":44,"assessed":"2025-12-01"},
+      {"id":"terms","name":"Product terms and conditions management","short":"Terms and conditions","maturity":3,"target":3.5,"importance":2,"spend":1.5,"lead":26,"assessed":"2025-09-01"}
      ]
     }
    ]
   },
   {
    "id": "sales-service",
-   "name": "Sales and Service",
+   "name": "Sales and service",
    "short": "Sales and service",
    "children": [
     {
      "id": "sales-management",
-     "name": "Sales Management",
+     "name": "Sales management",
      "short": "Sales",
      "people": 4,
      "process": 3,
@@ -156,15 +156,15 @@
      "partner": 2.8,
      "load": [69,80,95,105,100,79,72,72,70,63,59,64,71,71,69,75,90,93,96,87,86,82,73,68,62,70,61,66,62,67,67,70,83,89,99,85,81,74,72,63,59,65,68,67,60,60,68,70,63,58,63,72],
      "children": [
-      {"id":"lead-opportunity","name":"Lead and Opportunity Management","short":"Lead management","maturity":3,"target":4,"importance":4,"spend":3.6,"lead":52,"assessed":"2026-06-01"},
-      {"id":"advice","name":"Financial Advice","short":"Financial advice","maturity":3.5,"target":4.5,"importance":5,"spend":9.4,"lead":88,"assessed":"2026-10-01"},
-      {"id":"sales-execution","name":"Sales Execution","short":"Sales execution","maturity":3.5,"target":4,"importance":4,"spend":6.8,"lead":54,"assessed":"2026-07-01"},
-      {"id":"cross-sell","name":"Cross-Sell and Next-Best-Action","short":"Next best action","maturity":2,"target":4.5,"importance":4,"spend":3.4,"lead":63,"assessed":"2026-08-01"}
+      {"id":"lead-opportunity","name":"Lead and opportunity management","short":"Lead management","maturity":3,"target":4,"importance":4,"spend":3.6,"lead":52,"assessed":"2026-06-01"},
+      {"id":"advice","name":"Financial advice","short":"Financial advice","maturity":3.5,"target":4.5,"importance":5,"spend":9.4,"lead":88,"assessed":"2026-10-01"},
+      {"id":"sales-execution","name":"Sales execution","short":"Sales execution","maturity":3.5,"target":4,"importance":4,"spend":6.8,"lead":54,"assessed":"2026-07-01"},
+      {"id":"cross-sell","name":"Cross-sell and next-best-action","short":"Next best action","maturity":2,"target":4.5,"importance":4,"spend":3.4,"lead":63,"assessed":"2026-08-01"}
      ]
     },
     {
      "id": "onboarding",
-     "name": "Customer Onboarding",
+     "name": "Customer onboarding",
      "short": "Onboarding",
      "people": 3.5,
      "process": 2,
@@ -174,15 +174,15 @@
      "partner": 2.6,
      "load": [82,93,98,103,86,72,61,65,66,60,60,57,68,62,61,59,62,65,61,62,59,64,62,61,63,63,65,70,81,96,107,122,126,126,111,91,78,71,73,59,60,59,67,65,57,60,61,70,59,59,59,66],
      "children": [
-      {"id":"identity","name":"Identity Verification","short":"Identity verification","maturity":3,"target":4.5,"importance":4,"spend":4.1,"lead":47,"assessed":"2026-10-01"},
-      {"id":"kyc","name":"Know Your Customer Assessment","short":"Know your customer","maturity":2,"target":4.5,"importance":5,"spend":11.6,"lead":38,"assessed":"2026-11-01"},
-      {"id":"account-opening","name":"Account and Relationship Opening","short":"Account opening","maturity":2.5,"target":4.5,"importance":5,"spend":5.7,"lead":57,"assessed":"2026-09-01"},
-      {"id":"consent","name":"Consent and Preference Management","short":"Consent","maturity":2,"target":4,"importance":3,"spend":1.8,"lead":29,"assessed":"2026-04-01"}
+      {"id":"identity","name":"Identity verification","short":"Identity verification","maturity":3,"target":4.5,"importance":4,"spend":4.1,"lead":47,"assessed":"2026-10-01"},
+      {"id":"kyc","name":"Know your customer assessment","short":"Know your customer","maturity":2,"target":4.5,"importance":5,"spend":11.6,"lead":38,"assessed":"2026-11-01"},
+      {"id":"account-opening","name":"Account and relationship opening","short":"Account opening","maturity":2.5,"target":4.5,"importance":5,"spend":5.7,"lead":57,"assessed":"2026-09-01"},
+      {"id":"consent","name":"Consent and preference management","short":"Consent","maturity":2,"target":4,"importance":3,"spend":1.8,"lead":29,"assessed":"2026-04-01"}
      ]
     },
     {
      "id": "servicing",
-     "name": "Customer Servicing",
+     "name": "Customer servicing",
      "short": "Servicing",
      "people": 3.5,
      "process": 2.5,
@@ -193,17 +193,17 @@
      "decision": "theirs",
      "load": [116,117,100,95,82,70,67,69,73,67,68,65,73,70,67,69,71,69,67,68,71,70,66,63,64,65,52,56,60,73,67,64,65,71,78,63,66,66,79,68,64,67,76,89,91,105,113,116,96,77,72,74],
      "children": [
-      {"id":"request","name":"Customer Request Management","short":"Customer requests","maturity":3.5,"target":4,"importance":4,"spend":8.9,"lead":59,"assessed":"2026-08-01"},
-      {"id":"complaints","name":"Complaint Management","short":"Complaints","maturity":3,"target":4,"importance":3,"spend":2.6,"lead":42,"assessed":"2026-07-01"},
-      {"id":"retention","name":"Customer Retention","short":"Retention","maturity":2,"target":4,"importance":4,"spend":2.3,"lead":61,"assessed":"2026-02-01"},
-      {"id":"offboarding","name":"Customer Offboarding","short":"Offboarding","maturity":1.5,"target":3,"importance":2,"spend":0.9,"lead":12,"assessed":"2024-11-01"}
+      {"id":"request","name":"Customer request management","short":"Customer requests","maturity":3.5,"target":4,"importance":4,"spend":8.9,"lead":59,"assessed":"2026-08-01"},
+      {"id":"complaints","name":"Complaint management","short":"Complaints","maturity":3,"target":4,"importance":3,"spend":2.6,"lead":42,"assessed":"2026-07-01"},
+      {"id":"retention","name":"Customer retention","short":"Retention","maturity":2,"target":4,"importance":4,"spend":2.3,"lead":61,"assessed":"2026-02-01"},
+      {"id":"offboarding","name":"Customer offboarding","short":"Offboarding","maturity":1.5,"target":3,"importance":2,"spend":0.9,"lead":12,"assessed":"2024-11-01"}
      ]
     }
    ]
   },
   {
    "id": "operations",
-   "name": "Banking Operations",
+   "name": "Banking operations",
    "short": "Operations",
    "children": [
     {
@@ -218,15 +218,15 @@
      "decision": "ours",
      "load": [66,61,62,78,77,64,62,80,72,66,63,66,85,64,65,63,84,68,63,64,73,83,59,64,66,90,63,60,64,82,77,58,62,70,88,64,58,66,88,69,61,60,78,78,68,78,119,137,92,98,115,119],
      "children": [
-      {"id":"payment-initiation","name":"Payment Initiation","short":"Payment initiation","maturity":4,"target":4.5,"importance":4,"spend":6.4,"lead":49,"assessed":"2026-10-01"},
-      {"id":"payment-processing","name":"Payment Processing","short":"Payment processing","maturity":4,"target":4.5,"importance":4,"spend":14.8,"lead":51,"assessed":"2026-11-01"},
-      {"id":"payment-investigation","name":"Payment Investigation","short":"Payment investigation","maturity":2.5,"target":3.5,"importance":2,"spend":3.7,"lead":24,"assessed":"2026-03-01"},
-      {"id":"payment-reconciliation","name":"Payment Reconciliation","short":"Payment reconciliation","maturity":3,"target":4,"importance":2,"spend":3.3,"lead":27,"assessed":"2026-05-01"}
+      {"id":"payment-initiation","name":"Payment initiation","short":"Payment initiation","maturity":4,"target":4.5,"importance":4,"spend":6.4,"lead":49,"assessed":"2026-10-01"},
+      {"id":"payment-processing","name":"Payment processing","short":"Payment processing","maturity":4,"target":4.5,"importance":4,"spend":14.8,"lead":51,"assessed":"2026-11-01"},
+      {"id":"payment-investigation","name":"Payment investigation","short":"Payment investigation","maturity":2.5,"target":3.5,"importance":2,"spend":3.7,"lead":24,"assessed":"2026-03-01"},
+      {"id":"payment-reconciliation","name":"Payment reconciliation","short":"Payment reconciliation","maturity":3,"target":4,"importance":2,"spend":3.3,"lead":27,"assessed":"2026-05-01"}
      ]
     },
     {
      "id": "lending-ops",
-     "name": "Lending Operations",
+     "name": "Lending operations",
      "short": "Lending",
      "people": 3,
      "process": 2,
@@ -237,15 +237,15 @@
      "decision": "theirs",
      "load": [59,59,54,65,63,60,58,61,64,60,66,65,79,83,93,105,112,115,109,105,96,86,73,66,68,67,58,57,60,69,64,67,72,88,99,91,88,82,87,69,62,58,63,67,58,58,57,67,61,58,58,63],
      "children": [
-      {"id":"credit-assessment","name":"Credit Assessment","short":"Credit assessment","maturity":3,"target":4.5,"importance":5,"spend":7.7,"lead":72,"assessed":"2026-10-01"},
-      {"id":"loan-fulfilment","name":"Loan Fulfilment","short":"Loan fulfilment","maturity":2,"target":4,"importance":4,"spend":9.1,"lead":45,"assessed":"2026-08-01"},
-      {"id":"collateral","name":"Collateral Management","short":"Collateral","maturity":2,"target":3.5,"importance":3,"spend":4.4,"lead":31,"assessed":"2026-04-01"},
-      {"id":"collections","name":"Collections and Recoveries","short":"Collections","maturity":3,"target":3.5,"importance":3,"spend":3.8,"lead":37,"assessed":"2026-06-01"}
+      {"id":"credit-assessment","name":"Credit assessment","short":"Credit assessment","maturity":3,"target":4.5,"importance":5,"spend":7.7,"lead":72,"assessed":"2026-10-01"},
+      {"id":"loan-fulfilment","name":"Loan fulfilment","short":"Loan fulfilment","maturity":2,"target":4,"importance":4,"spend":9.1,"lead":45,"assessed":"2026-08-01"},
+      {"id":"collateral","name":"Collateral management","short":"Collateral","maturity":2,"target":3.5,"importance":3,"spend":4.4,"lead":31,"assessed":"2026-04-01"},
+      {"id":"collections","name":"Collections and recoveries","short":"Collections","maturity":3,"target":3.5,"importance":3,"spend":3.8,"lead":37,"assessed":"2026-06-01"}
      ]
     },
     {
      "id": "savings-investments",
-     "name": "Savings and Investments Operations",
+     "name": "Savings and investments operations",
      "short": "Savings and investments",
      "people": 3.5,
      "process": 3.5,
@@ -256,22 +256,22 @@
      "decision": "theirs",
      "load": [56,52,53,58,62,54,53,58,60,72,90,105,95,71,59,54,60,54,57,55,58,58,52,57,56,63,51,54,56,61,58,50,56,57,64,53,51,56,63,58,51,53,59,61,56,50,57,63,70,84,95,92],
      "children": [
-      {"id":"deposit-servicing","name":"Deposit Servicing","short":"Deposit servicing","maturity":3.5,"target":3.5,"importance":2,"spend":4.2,"lead":25,"assessed":"2026-01-01"},
-      {"id":"trade-processing","name":"Investment Trade Processing","short":"Trade processing","maturity":3,"target":3.5,"importance":3,"spend":5.6,"lead":39,"assessed":"2026-03-01"},
-      {"id":"custody","name":"Securities Custody","short":"Custody","maturity":3.5,"target":3.5,"importance":2,"spend":4.9,"lead":30,"assessed":"2025-12-01"},
-      {"id":"corporate-actions","name":"Corporate Actions Processing","short":"Corporate actions","maturity":2,"target":3,"importance":2,"spend":2.7,"lead":18,"assessed":"2025-05-01"}
+      {"id":"deposit-servicing","name":"Deposit servicing","short":"Deposit servicing","maturity":3.5,"target":3.5,"importance":2,"spend":4.2,"lead":25,"assessed":"2026-01-01"},
+      {"id":"trade-processing","name":"Investment trade processing","short":"Trade processing","maturity":3,"target":3.5,"importance":3,"spend":5.6,"lead":39,"assessed":"2026-03-01"},
+      {"id":"custody","name":"Securities custody","short":"Custody","maturity":3.5,"target":3.5,"importance":2,"spend":4.9,"lead":30,"assessed":"2025-12-01"},
+      {"id":"corporate-actions","name":"Corporate actions processing","short":"Corporate actions","maturity":2,"target":3,"importance":2,"spend":2.7,"lead":18,"assessed":"2025-05-01"}
      ]
     }
    ]
   },
   {
    "id": "risk-compliance",
-   "name": "Risk and Compliance",
+   "name": "Risk and compliance",
    "short": "Risk and compliance",
    "children": [
     {
      "id": "risk-types",
-     "name": "Risk Management",
+     "name": "Risk management",
      "short": "Risk",
      "people": 4,
      "process": 3.5,
@@ -282,16 +282,16 @@
      "decision": "ours",
      "load": [61,57,58,62,66,59,58,64,61,63,66,81,93,79,68,60,67,58,59,59,63,65,55,60,60,71,56,56,59,67,65,54,58,61,70,60,62,80,96,83,64,58,64,65,61,55,60,66,61,60,57,67],
      "children": [
-      {"id":"credit-risk-r","name":"Credit Risk Management","short":"Credit risk","maturity":4,"target":4.5,"importance":5,"spend":5.8,"lead":64,"assessed":"2026-11-01"},
-      {"id":"market-risk-r","name":"Market Risk Management","short":"Market risk","maturity":4,"target":4,"importance":3,"spend":3.2,"lead":43,"assessed":"2026-10-01"},
-      {"id":"liquidity-risk-r","name":"Liquidity Risk Management","short":"Liquidity risk","maturity":3.5,"target":4,"importance":3,"spend":1.9,"lead":40,"assessed":"2026-09-01"},
-      {"id":"operational-risk-r","name":"Operational Risk Management","short":"Operational risk","maturity":3,"target":4,"importance":3,"spend":2.4,"lead":35,"assessed":"2026-07-01"},
-      {"id":"model-risk-r","name":"Model Risk Management","short":"Model risk","maturity":2,"target":4,"importance":4,"spend":1.7,"lead":32,"assessed":"2026-06-01"}
+      {"id":"credit-risk-r","name":"Credit risk management","short":"Credit risk","maturity":4,"target":4.5,"importance":5,"spend":5.8,"lead":64,"assessed":"2026-11-01"},
+      {"id":"market-risk-r","name":"Market risk management","short":"Market risk","maturity":4,"target":4,"importance":3,"spend":3.2,"lead":43,"assessed":"2026-10-01"},
+      {"id":"liquidity-risk-r","name":"Liquidity risk management","short":"Liquidity risk","maturity":3.5,"target":4,"importance":3,"spend":1.9,"lead":40,"assessed":"2026-09-01"},
+      {"id":"operational-risk-r","name":"Operational risk management","short":"Operational risk","maturity":3,"target":4,"importance":3,"spend":2.4,"lead":35,"assessed":"2026-07-01"},
+      {"id":"model-risk-r","name":"Model risk management","short":"Model risk","maturity":2,"target":4,"importance":4,"spend":1.7,"lead":32,"assessed":"2026-06-01"}
      ]
     },
     {
      "id": "financial-crime",
-     "name": "Financial Crime Prevention",
+     "name": "Financial crime prevention",
      "short": "Financial crime",
      "people": 3,
      "process": 3,
@@ -302,15 +302,15 @@
      "decision": "theirs",
      "load": [66,72,71,77,72,67,72,76,76,67,69,72,79,73,66,71,77,76,70,67,74,77,74,68,70,78,74,76,74,88,92,97,97,94,96,82,81,74,78,70,71,74,76,83,87,107,120,123,104,87,83,81],
      "children": [
-      {"id":"aml","name":"Anti-Money Laundering","short":"Anti-money laundering","maturity":2.5,"target":4.5,"importance":5,"spend":10.2,"lead":36,"assessed":"2026-11-01"},
-      {"id":"sanctions","name":"Sanctions Compliance","short":"Sanctions","maturity":3.5,"target":4.5,"importance":4,"spend":4.6,"lead":33,"assessed":"2026-11-01"},
-      {"id":"fraud","name":"Fraud Prevention and Detection","short":"Fraud prevention","maturity":3,"target":5,"importance":5,"spend":7.9,"lead":67,"assessed":"2026-11-01"},
-      {"id":"transaction-monitoring","name":"Transaction Monitoring","short":"Transaction monitoring","maturity":2.5,"target":4.5,"importance":4,"spend":8.3,"lead":34,"assessed":"2026-11-01"}
+      {"id":"aml","name":"Anti-money laundering","short":"Anti-money laundering","maturity":2.5,"target":4.5,"importance":5,"spend":10.2,"lead":36,"assessed":"2026-11-01"},
+      {"id":"sanctions","name":"Sanctions compliance","short":"Sanctions","maturity":3.5,"target":4.5,"importance":4,"spend":4.6,"lead":33,"assessed":"2026-11-01"},
+      {"id":"fraud","name":"Fraud prevention and detection","short":"Fraud prevention","maturity":3,"target":5,"importance":5,"spend":7.9,"lead":67,"assessed":"2026-11-01"},
+      {"id":"transaction-monitoring","name":"Transaction monitoring","short":"Transaction monitoring","maturity":2.5,"target":4.5,"importance":4,"spend":8.3,"lead":34,"assessed":"2026-11-01"}
      ]
     },
     {
      "id": "compliance",
-     "name": "Regulatory Compliance",
+     "name": "Regulatory compliance",
      "short": "Compliance",
      "people": 3.5,
      "process": 2.5,
@@ -321,17 +321,17 @@
      "decision": "ours",
      "load": [59,68,72,83,88,86,77,61,58,54,59,56,53,54,54,59,55,57,58,68,79,84,93,94,97,87,75,65,58,61,56,56,52,55,58,55,55,51,57,57,56,54,52,57,56,57,52,53,57,56,57,51],
      "children": [
-      {"id":"reg-change","name":"Regulatory Change Management","short":"Regulatory change","maturity":3,"target":4,"importance":3,"spend":3.1,"lead":30,"assessed":"2026-08-01"},
-      {"id":"conduct","name":"Conduct Risk Management","short":"Conduct risk","maturity":3,"target":3.5,"importance":3,"spend":1.6,"lead":28,"assessed":"2026-05-01"},
-      {"id":"privacy","name":"Data Privacy Compliance","short":"Data privacy","maturity":3,"target":4,"importance":3,"spend":2.2,"lead":31,"assessed":"2026-09-01"},
-      {"id":"compliance-monitoring","name":"Compliance Monitoring and Testing","short":"Compliance testing","maturity":2.5,"target":4,"importance":3,"spend":2.8,"lead":25,"assessed":"2026-07-01"}
+      {"id":"reg-change","name":"Regulatory change management","short":"Regulatory change","maturity":3,"target":4,"importance":3,"spend":3.1,"lead":30,"assessed":"2026-08-01"},
+      {"id":"conduct","name":"Conduct risk management","short":"Conduct risk","maturity":3,"target":3.5,"importance":3,"spend":1.6,"lead":28,"assessed":"2026-05-01"},
+      {"id":"privacy","name":"Data privacy compliance","short":"Data privacy","maturity":3,"target":4,"importance":3,"spend":2.2,"lead":31,"assessed":"2026-09-01"},
+      {"id":"compliance-monitoring","name":"Compliance monitoring and testing","short":"Compliance testing","maturity":2.5,"target":4,"importance":3,"spend":2.8,"lead":25,"assessed":"2026-07-01"}
      ]
     }
    ]
   },
   {
    "id": "finance-treasury",
-   "name": "Finance and Treasury",
+   "name": "Finance and treasury",
    "short": "Finance and treasury",
    "children": [
     {
@@ -346,9 +346,9 @@
      "decision": "ours",
      "load": [101,107,81,79,59,43,46,62,56,39,44,48,71,45,39,47,67,53,39,41,57,67,44,38,47,74,47,41,39,66,57,44,40,48,72,44,44,42,72,47,44,43,56,61,42,45,49,67,44,47,71,107],
      "children": [
-      {"id":"ledger","name":"General Ledger","short":"General ledger","maturity":3.5,"target":4,"importance":2,"spend":5.3,"lead":22,"assessed":"2026-06-01"},
-      {"id":"close","name":"Financial Close","short":"Financial close","maturity":2.5,"target":4,"importance":2,"spend":3.4,"lead":19,"assessed":"2026-08-01"},
-      {"id":"management-accounting","name":"Management Accounting","short":"Management accounting","maturity":3,"target":3.5,"importance":3,"spend":2.6,"lead":33,"assessed":"2026-02-01"}
+      {"id":"ledger","name":"General ledger","short":"General ledger","maturity":3.5,"target":4,"importance":2,"spend":5.3,"lead":22,"assessed":"2026-06-01"},
+      {"id":"close","name":"Financial close","short":"Financial close","maturity":2.5,"target":4,"importance":2,"spend":3.4,"lead":19,"assessed":"2026-08-01"},
+      {"id":"management-accounting","name":"Management accounting","short":"Management accounting","maturity":3,"target":3.5,"importance":3,"spend":2.6,"lead":33,"assessed":"2026-02-01"}
      ]
     },
     {
@@ -363,9 +363,9 @@
      "decision": "theirs",
      "load": [77,103,113,122,90,58,48,59,54,37,39,42,67,54,62,74,82,62,42,39,47,58,45,38,43,61,54,67,73,80,57,46,41,46,58,40,44,43,64,49,65,77,78,63,38,43,47,62,39,37,45,63],
      "children": [
-      {"id":"financial-reporting-r","name":"Financial Reporting","short":"Financial reporting","maturity":3.5,"target":4,"importance":2,"spend":3,"lead":21,"assessed":"2026-07-01"},
-      {"id":"regulatory-reporting","name":"Regulatory Reporting","short":"Regulatory reporting","maturity":2.5,"target":4.5,"importance":3,"spend":6.1,"lead":23,"assessed":"2026-10-01"},
-      {"id":"tax-reporting","name":"Tax Reporting","short":"Tax reporting","maturity":3,"target":3,"importance":1,"spend":1.4,"lead":16,"assessed":"2025-11-01"}
+      {"id":"financial-reporting-r","name":"Financial reporting","short":"Financial reporting","maturity":3.5,"target":4,"importance":2,"spend":3,"lead":21,"assessed":"2026-07-01"},
+      {"id":"regulatory-reporting","name":"Regulatory reporting","short":"Regulatory reporting","maturity":2.5,"target":4.5,"importance":3,"spend":6.1,"lead":23,"assessed":"2026-10-01"},
+      {"id":"tax-reporting","name":"Tax reporting","short":"Tax reporting","maturity":3,"target":3,"importance":1,"spend":1.4,"lead":16,"assessed":"2025-11-01"}
      ]
     },
     {
@@ -380,22 +380,22 @@
      "decision": "ours",
      "load": [57,59,55,66,60,59,57,66,61,54,63,71,93,68,59,59,68,62,52,58,62,69,55,56,73,93,74,56,55,68,64,58,52,60,69,60,56,55,71,58,60,54,63,64,58,59,57,68,56,63,75,94],
      "children": [
-      {"id":"capital","name":"Capital Management","short":"Capital","maturity":4,"target":4.5,"importance":4,"spend":2.3,"lead":53,"assessed":"2026-10-01"},
-      {"id":"funding-r","name":"Funding Management","short":"Funding","maturity":3.5,"target":4,"importance":3,"spend":1.5,"lead":44,"assessed":"2026-08-01"},
-      {"id":"liquidity","name":"Liquidity Management","short":"Liquidity","maturity":3.5,"target":4,"importance":3,"spend":1.8,"lead":41,"assessed":"2026-09-01"},
-      {"id":"alm","name":"Asset and Liability Management","short":"Asset and liability","maturity":3.5,"target":4,"importance":4,"spend":1.9,"lead":50,"assessed":"2026-09-01"}
+      {"id":"capital","name":"Capital management","short":"Capital","maturity":4,"target":4.5,"importance":4,"spend":2.3,"lead":53,"assessed":"2026-10-01"},
+      {"id":"funding-r","name":"Funding management","short":"Funding","maturity":3.5,"target":4,"importance":3,"spend":1.5,"lead":44,"assessed":"2026-08-01"},
+      {"id":"liquidity","name":"Liquidity management","short":"Liquidity","maturity":3.5,"target":4,"importance":3,"spend":1.8,"lead":41,"assessed":"2026-09-01"},
+      {"id":"alm","name":"Asset and liability management","short":"Asset and liability","maturity":3.5,"target":4,"importance":4,"spend":1.9,"lead":50,"assessed":"2026-09-01"}
      ]
     }
    ]
   },
   {
    "id": "technology-data",
-   "name": "Technology and Data",
+   "name": "Technology and data",
    "short": "Technology and data",
    "children": [
     {
      "id": "technology",
-     "name": "Technology Management",
+     "name": "Technology management",
      "short": "Technology",
      "people": 2,
      "process": 3,
@@ -406,15 +406,15 @@
      "decision": "ours",
      "load": [63,70,66,66,64,69,79,86,98,98,98,88,77,69,63,69,67,69,67,74,90,100,106,95,87,78,72,68,62,67,66,69,64,63,67,67,70,64,70,78,93,106,107,104,90,82,70,65,65,66,70,64],
      "children": [
-      {"id":"architecture","name":"Enterprise and Solution Architecture","short":"Architecture","maturity":2.5,"target":4,"importance":4,"spend":3.9,"lead":46,"assessed":"2026-06-01"},
-      {"id":"engineering","name":"Software Engineering","short":"Software engineering","maturity":3,"target":4.5,"importance":5,"spend":21.4,"lead":65,"assessed":"2026-09-01"},
-      {"id":"platforms","name":"Technology Platform Management","short":"Technology platforms","maturity":2.5,"target":4.5,"importance":4,"spend":18.6,"lead":48,"assessed":"2026-08-01"},
-      {"id":"operations-tech","name":"Technology Operations","short":"Technology operations","maturity":3.5,"target":4,"importance":3,"spend":16.2,"lead":35,"assessed":"2026-10-01"}
+      {"id":"architecture","name":"Enterprise and solution architecture","short":"Architecture","maturity":2.5,"target":4,"importance":4,"spend":3.9,"lead":46,"assessed":"2026-06-01"},
+      {"id":"engineering","name":"Software engineering","short":"Software engineering","maturity":3,"target":4.5,"importance":5,"spend":21.4,"lead":65,"assessed":"2026-09-01"},
+      {"id":"platforms","name":"Technology platform management","short":"Technology platforms","maturity":2.5,"target":4.5,"importance":4,"spend":18.6,"lead":48,"assessed":"2026-08-01"},
+      {"id":"operations-tech","name":"Technology operations","short":"Technology operations","maturity":3.5,"target":4,"importance":3,"spend":16.2,"lead":35,"assessed":"2026-10-01"}
      ]
     },
     {
      "id": "data",
-     "name": "Data Management",
+     "name": "Data management",
      "short": "Data",
      "people": 2,
      "process": 2,
@@ -425,15 +425,15 @@
      "decision": "new",
      "load": [88,101,108,107,89,75,66,72,63,59,61,63,73,58,61,61,73,64,57,61,65,74,58,59,61,74,64,57,60,68,69,61,58,63,70,65,60,63,77,77,86,84,89,79,70,64,63,70,58,64,62,72],
      "children": [
-      {"id":"data-governance","name":"Data Governance","short":"Data governance","maturity":2,"target":4,"importance":4,"spend":2.9,"lead":32,"assessed":"2026-07-01"},
-      {"id":"data-quality","name":"Data Quality Management","short":"Data quality","maturity":1.5,"target":4,"importance":4,"spend":3.3,"lead":26,"assessed":"2026-09-01"},
-      {"id":"data-platform","name":"Data Platform Management","short":"Data platform","maturity":2.5,"target":4.5,"importance":5,"spend":9.8,"lead":56,"assessed":"2026-10-01"},
-      {"id":"analytics-ai","name":"Analytics and Artificial Intelligence","short":"Analytics and AI","maturity":2,"target":4.5,"importance":5,"spend":8.6,"lead":73,"assessed":"2026-10-01"}
+      {"id":"data-governance","name":"Data governance","short":"Data governance","maturity":2,"target":4,"importance":4,"spend":2.9,"lead":32,"assessed":"2026-07-01"},
+      {"id":"data-quality","name":"Data quality management","short":"Data quality","maturity":1.5,"target":4,"importance":4,"spend":3.3,"lead":26,"assessed":"2026-09-01"},
+      {"id":"data-platform","name":"Data platform management","short":"Data platform","maturity":2.5,"target":4.5,"importance":5,"spend":9.8,"lead":56,"assessed":"2026-10-01"},
+      {"id":"analytics-ai","name":"Analytics and artificial intelligence","short":"Analytics and AI","maturity":2,"target":4.5,"importance":5,"spend":8.6,"lead":73,"assessed":"2026-10-01"}
      ]
     },
     {
      "id": "security",
-     "name": "Cyber and Information Security",
+     "name": "Cyber and information security",
      "short": "Security",
      "people": 2,
      "process": 3,
@@ -444,17 +444,17 @@
      "decision": "ours",
      "load": [62,63,68,63,64,61,65,67,63,64,61,67,65,64,62,61,67,64,65,61,66,72,76,82,80,83,76,71,65,61,66,65,67,61,62,65,65,66,60,65,67,73,78,84,99,108,116,107,97,87,78,74],
      "children": [
-      {"id":"iam","name":"Identity and Access Management","short":"Identity and access","maturity":3,"target":4.5,"importance":4,"spend":5.1,"lead":33,"assessed":"2026-11-01"},
-      {"id":"security-operations","name":"Security Operations","short":"Security operations","maturity":3.5,"target":4.5,"importance":4,"spend":7.2,"lead":42,"assessed":"2026-11-01"},
-      {"id":"resilience","name":"Technology Resilience","short":"Technology resilience","maturity":2.5,"target":4.5,"importance":5,"spend":6.6,"lead":39,"assessed":"2026-11-01"},
-      {"id":"vulnerability","name":"Vulnerability Management","short":"Vulnerability","maturity":3,"target":4.5,"importance":4,"spend":3.5,"lead":31,"assessed":"2026-11-01"}
+      {"id":"iam","name":"Identity and access management","short":"Identity and access","maturity":3,"target":4.5,"importance":4,"spend":5.1,"lead":33,"assessed":"2026-11-01"},
+      {"id":"security-operations","name":"Security operations","short":"Security operations","maturity":3.5,"target":4.5,"importance":4,"spend":7.2,"lead":42,"assessed":"2026-11-01"},
+      {"id":"resilience","name":"Technology resilience","short":"Technology resilience","maturity":2.5,"target":4.5,"importance":5,"spend":6.6,"lead":39,"assessed":"2026-11-01"},
+      {"id":"vulnerability","name":"Vulnerability management","short":"Vulnerability","maturity":3,"target":4.5,"importance":4,"spend":3.5,"lead":31,"assessed":"2026-11-01"}
      ]
     }
    ]
   },
   {
    "id": "corporate-services",
-   "name": "Corporate Services",
+   "name": "Corporate services",
    "short": "Corporate services",
    "children": [
     {
@@ -468,15 +468,15 @@
      "partner": 3.1,
      "load": [83,89,79,71,59,59,54,51,51,51,56,51,52,49,52,55,51,52,49,54,54,52,51,49,55,52,53,49,51,55,53,53,48,53,53,54,51,48,54,53,55,49,50,55,58,69,78,97,104,100,82,63],
      "children": [
-      {"id":"workforce","name":"Workforce Planning","short":"Workforce planning","maturity":2.5,"target":3.5,"importance":3,"spend":1.3,"lead":27,"assessed":"2025-07-01"},
-      {"id":"talent","name":"Talent Management","short":"Talent","maturity":2.5,"target":4,"importance":4,"spend":2.8,"lead":45,"assessed":"2025-12-01"},
-      {"id":"learning","name":"Learning and Development","short":"Learning","maturity":3,"target":3.5,"importance":3,"spend":3.2,"lead":38,"assessed":"2025-09-01"},
-      {"id":"employee-services","name":"Employee Services","short":"Employee services","maturity":3.5,"target":3.5,"importance":1,"spend":2.4,"lead":17,"assessed":"2025-04-01"}
+      {"id":"workforce","name":"Workforce planning","short":"Workforce planning","maturity":2.5,"target":3.5,"importance":3,"spend":1.3,"lead":27,"assessed":"2025-07-01"},
+      {"id":"talent","name":"Talent management","short":"Talent","maturity":2.5,"target":4,"importance":4,"spend":2.8,"lead":45,"assessed":"2025-12-01"},
+      {"id":"learning","name":"Learning and development","short":"Learning","maturity":3,"target":3.5,"importance":3,"spend":3.2,"lead":38,"assessed":"2025-09-01"},
+      {"id":"employee-services","name":"Employee services","short":"Employee services","maturity":3.5,"target":3.5,"importance":1,"spend":2.4,"lead":17,"assessed":"2025-04-01"}
      ]
     },
     {
      "id": "procurement",
-     "name": "Procurement and Supplier Management",
+     "name": "Procurement and supplier management",
      "short": "Procurement",
      "people": 3,
      "process": 2,
@@ -486,14 +486,14 @@
      "partner": 2.5,
      "load": [41,44,43,47,45,41,44,43,48,43,42,43,44,48,42,43,42,46,46,42,43,42,48,44,44,42,43,48,44,44,40,45,46,44,43,40,47,45,45,42,43,50,53,63,71,90,105,110,104,86,76,62],
      "children": [
-      {"id":"sourcing","name":"Strategic Sourcing","short":"Strategic sourcing","maturity":3,"target":3.5,"importance":2,"spend":1.9,"lead":23,"assessed":"2026-01-01"},
-      {"id":"supplier-risk","name":"Supplier Risk Management","short":"Supplier risk","maturity":2,"target":4,"importance":3,"spend":1.7,"lead":24,"assessed":"2026-08-01"},
-      {"id":"contract-management","name":"Contract Management","short":"Contracts","maturity":2,"target":3.5,"importance":2,"spend":1.6,"lead":18,"assessed":"2025-10-01"}
+      {"id":"sourcing","name":"Strategic sourcing","short":"Strategic sourcing","maturity":3,"target":3.5,"importance":2,"spend":1.9,"lead":23,"assessed":"2026-01-01"},
+      {"id":"supplier-risk","name":"Supplier risk management","short":"Supplier risk","maturity":2,"target":4,"importance":3,"spend":1.7,"lead":24,"assessed":"2026-08-01"},
+      {"id":"contract-management","name":"Contract management","short":"Contracts","maturity":2,"target":3.5,"importance":2,"spend":1.6,"lead":18,"assessed":"2025-10-01"}
      ]
     },
     {
      "id": "facilities",
-     "name": "Facilities and Workplace",
+     "name": "Facilities and workplace",
      "short": "Facilities",
      "people": 3.5,
      "process": 3.5,
@@ -503,9 +503,9 @@
      "partner": 2.8,
      "load": [53,51,51,48,48,53,51,52,46,50,52,51,51,46,51,51,53,48,47,51,51,53,47,49,50,53,55,56,69,79,88,79,67,59,53,55,48,49,48,52,53,48,49,48,53,51,49,49,48,54,50,50],
      "children": [
-      {"id":"workplace","name":"Workplace Management","short":"Workplace","maturity":3.5,"target":3,"importance":1,"spend":7.1,"lead":15,"assessed":"2025-03-01"},
-      {"id":"physical-security","name":"Physical Security","short":"Physical security","maturity":3.5,"target":3.5,"importance":1,"spend":2,"lead":14,"assessed":"2025-01-01"},
-      {"id":"sustainability","name":"Environmental Sustainability","short":"Sustainability","maturity":2,"target":3.5,"importance":3,"spend":1.5,"lead":40,"assessed":"2026-03-01"}
+      {"id":"workplace","name":"Workplace management","short":"Workplace","maturity":3.5,"target":3,"importance":1,"spend":7.1,"lead":15,"assessed":"2025-03-01"},
+      {"id":"physical-security","name":"Physical security","short":"Physical security","maturity":3.5,"target":3.5,"importance":1,"spend":2,"lead":14,"assessed":"2025-01-01"},
+      {"id":"sustainability","name":"Environmental sustainability","short":"Sustainability","maturity":2,"target":3.5,"importance":3,"spend":1.5,"lead":40,"assessed":"2026-03-01"}
      ]
     }
    ]
@@ -913,305 +913,305 @@
   "roots": [
    {
     "id": "customer-market",
-    "name": "Customer and Market",
+    "name": "Customer and market",
     "short": "Customer",
     "children": [
      {
       "id": "market-insight",
-      "name": "Market Insight",
+      "name": "Market insight",
       "short": "Market insight",
       "children": [
-       {"id":"market-research","name":"Market Research","short":"Market research"},
-       {"id":"competitor-intelligence","name":"Competitor Intelligence","short":"Competitor intelligence"},
-       {"id":"customer-analytics","name":"Customer Behaviour Analytics","short":"Customer analytics"}
+       {"id":"market-research","name":"Market research","short":"Market research"},
+       {"id":"competitor-intelligence","name":"Competitor intelligence","short":"Competitor intelligence"},
+       {"id":"customer-analytics","name":"Customer behaviour analytics","short":"Customer analytics"}
       ]
      },
      {
       "id": "customer-strategy",
-      "name": "Customer Strategy",
+      "name": "Customer strategy",
       "short": "Customer strategy",
       "children": [
-       {"id":"segmentation","name":"Customer Segmentation","short":"Segmentation"},
-       {"id":"value-proposition","name":"Customer Value Proposition Management","short":"Value proposition"},
-       {"id":"experience-strategy","name":"Customer Experience Strategy","short":"Experience strategy"}
+       {"id":"segmentation","name":"Customer segmentation","short":"Segmentation"},
+       {"id":"value-proposition","name":"Customer value proposition management","short":"Value proposition"},
+       {"id":"experience-strategy","name":"Customer experience strategy","short":"Experience strategy"}
       ]
      },
      {
       "id": "brand",
-      "name": "Brand and Communication",
+      "name": "Brand and communication",
       "short": "Brand",
       "children": [
-       {"id":"brand-management","name":"Brand Management","short":"Brand management"},
-       {"id":"external-communication","name":"External Communication","short":"Communication"},
-       {"id":"sponsorship","name":"Sponsorship and Community Engagement","short":"Sponsorship"},
-       {"id":"printed-mail","name":"Printed Mail"}
+       {"id":"brand-management","name":"Brand management","short":"Brand management"},
+       {"id":"external-communication","name":"External communication","short":"Communication"},
+       {"id":"sponsorship","name":"Sponsorship and community engagement","short":"Sponsorship"},
+       {"id":"printed-mail","name":"Printed mail"}
       ]
      }
     ]
    },
    {
     "id": "product",
-    "name": "Product Management",
+    "name": "Product management",
     "short": "Product",
     "children": [
      {
       "id": "portfolio",
-      "name": "Product Portfolio",
+      "name": "Product portfolio",
       "short": "Portfolio",
       "children": [
-       {"id":"product-strategy","name":"Product Strategy","short":"Product strategy"},
-       {"id":"portfolio-planning","name":"Product Portfolio Planning","short":"Portfolio planning"},
-       {"id":"product-performance","name":"Product Performance Management","short":"Product performance"}
+       {"id":"product-strategy","name":"Product strategy","short":"Product strategy"},
+       {"id":"portfolio-planning","name":"Product portfolio planning","short":"Portfolio planning"},
+       {"id":"product-performance","name":"Product performance management","short":"Product performance"}
       ]
      },
      {
       "id": "lifecycle",
-      "name": "Product Lifecycle",
+      "name": "Product lifecycle",
       "short": "Lifecycle",
       "children": [
-       {"id":"product-design","name":"Product Design","short":"Product design"},
-       {"id":"pricing","name":"Pricing Management","short":"Pricing"},
-       {"id":"product-launch","name":"Product Launch","short":"Product launch"},
-       {"id":"product-retirement","name":"Product Retirement","short":"Product retirement"}
+       {"id":"product-design","name":"Product design","short":"Product design"},
+       {"id":"pricing","name":"Pricing management","short":"Pricing"},
+       {"id":"product-launch","name":"Product launch","short":"Product launch"},
+       {"id":"product-retirement","name":"Product retirement","short":"Product retirement"}
       ]
      },
      {
       "id": "proposition",
-      "name": "Proposition Management",
+      "name": "Proposition management",
       "short": "Propositions",
       "children": [
-       {"id":"bundling","name":"Product Bundling","short":"Product bundling"},
-       {"id":"terms","name":"Product Terms and Conditions Management","short":"Terms and conditions"}
+       {"id":"bundling","name":"Product bundling","short":"Product bundling"},
+       {"id":"terms","name":"Product terms and conditions management","short":"Terms and conditions"}
       ]
      }
     ]
    },
    {
     "id": "sales-service",
-    "name": "Sales and Service",
+    "name": "Sales and service",
     "short": "Sales and service",
     "children": [
      {
       "id": "sales-management",
-      "name": "Sales Management",
+      "name": "Sales management",
       "short": "Sales",
       "children": [
-       {"id":"lead-opportunity","name":"Lead and Opportunity Management","short":"Lead management"},
-       {"id":"advice","name":"Financial Advice","short":"Financial advice"},
-       {"id":"sales-execution","name":"Sales Execution","short":"Sales execution"}
+       {"id":"lead-opportunity","name":"Lead and opportunity management","short":"Lead management"},
+       {"id":"advice","name":"Financial advice","short":"Financial advice"},
+       {"id":"sales-execution","name":"Sales execution","short":"Sales execution"}
       ]
      },
      {
       "id": "onboarding",
-      "name": "Customer Onboarding",
+      "name": "Customer onboarding",
       "short": "Onboarding",
       "children": [
-       {"id":"identity","name":"Identity Verification","short":"Identity verification"},
-       {"id":"kyc","name":"Know Your Customer Assessment","short":"Know your customer"},
-       {"id":"account-opening","name":"Account and Relationship Opening","short":"Account opening"}
+       {"id":"identity","name":"Identity verification","short":"Identity verification"},
+       {"id":"kyc","name":"Know your customer assessment","short":"Know your customer"},
+       {"id":"account-opening","name":"Account and relationship opening","short":"Account opening"}
       ]
      },
      {
       "id": "servicing",
-      "name": "Customer Servicing",
+      "name": "Customer servicing",
       "short": "Servicing",
       "children": [
-       {"id":"request","name":"Branch and Telephone Service","short":"Branch service"},
-       {"id":"complaints","name":"Complaint Management","short":"Complaints"},
-       {"id":"retention","name":"Customer Retention","short":"Retention"},
-       {"id":"offboarding","name":"Customer Offboarding","short":"Offboarding"}
+       {"id":"request","name":"Branch and telephone service","short":"Branch service"},
+       {"id":"complaints","name":"Complaint management","short":"Complaints"},
+       {"id":"retention","name":"Customer retention","short":"Retention"},
+       {"id":"offboarding","name":"Customer offboarding","short":"Offboarding"}
       ]
      }
     ]
    },
    {
     "id": "operations",
-    "name": "Banking Operations",
+    "name": "Banking operations",
     "short": "Operations",
     "children": [
      {
       "id": "payments",
       "name": "Payments",
       "children": [
-       {"id":"payment-initiation","name":"Payment Initiation","short":"Payment initiation"},
-       {"id":"payment-processing","name":"Payment Processing","short":"Payment processing"},
-       {"id":"payment-investigation","name":"Payment Investigation","short":"Payment investigation"},
-       {"id":"payment-reconciliation","name":"Payment Reconciliation","short":"Payment reconciliation"},
-       {"id":"cheques","name":"Cheque Processing"}
+       {"id":"payment-initiation","name":"Payment initiation","short":"Payment initiation"},
+       {"id":"payment-processing","name":"Payment processing","short":"Payment processing"},
+       {"id":"payment-investigation","name":"Payment investigation","short":"Payment investigation"},
+       {"id":"payment-reconciliation","name":"Payment reconciliation","short":"Payment reconciliation"},
+       {"id":"cheques","name":"Cheque processing"}
       ]
      },
      {
       "id": "lending-ops",
-      "name": "Lending Operations",
+      "name": "Lending operations",
       "short": "Lending",
       "children": [
-       {"id":"credit-assessment","name":"Credit Assessment","short":"Credit assessment"},
-       {"id":"loan-fulfilment","name":"Loan Fulfilment","short":"Loan fulfilment"},
-       {"id":"collateral","name":"Collateral Management","short":"Collateral"},
-       {"id":"collections","name":"Collections and Recoveries","short":"Collections"}
+       {"id":"credit-assessment","name":"Credit assessment","short":"Credit assessment"},
+       {"id":"loan-fulfilment","name":"Loan fulfilment","short":"Loan fulfilment"},
+       {"id":"collateral","name":"Collateral management","short":"Collateral"},
+       {"id":"collections","name":"Collections and recoveries","short":"Collections"}
       ]
      },
      {
       "id": "savings-investments",
-      "name": "Savings and Investments Operations",
+      "name": "Savings and investments operations",
       "short": "Savings and investments",
       "children": [
-       {"id":"deposit-servicing","name":"Deposit Servicing","short":"Deposit servicing"},
-       {"id":"trade-processing","name":"Investment Trade Processing","short":"Trade processing"},
-       {"id":"custody","name":"Securities Custody","short":"Custody"},
-       {"id":"corporate-actions","name":"Corporate Actions Processing","short":"Corporate actions"}
+       {"id":"deposit-servicing","name":"Deposit servicing","short":"Deposit servicing"},
+       {"id":"trade-processing","name":"Investment trade processing","short":"Trade processing"},
+       {"id":"custody","name":"Securities custody","short":"Custody"},
+       {"id":"corporate-actions","name":"Corporate actions processing","short":"Corporate actions"}
       ]
      }
     ]
    },
    {
     "id": "risk-compliance",
-    "name": "Risk and Compliance",
+    "name": "Risk and compliance",
     "short": "Risk and compliance",
     "children": [
      {
       "id": "risk-types",
-      "name": "Risk Management",
+      "name": "Risk management",
       "short": "Risk",
       "children": [
-       {"id":"credit-risk-r","name":"Credit Risk Management","short":"Credit risk"},
-       {"id":"market-risk-r","name":"Market Risk Management","short":"Market risk"},
-       {"id":"liquidity-risk-r","name":"Liquidity Risk Management","short":"Liquidity risk"},
-       {"id":"operational-risk-r","name":"Operational Risk Management","short":"Operational risk"},
-       {"id":"model-risk-r","name":"Model Risk Management","short":"Model risk"}
+       {"id":"credit-risk-r","name":"Credit risk management","short":"Credit risk"},
+       {"id":"market-risk-r","name":"Market risk management","short":"Market risk"},
+       {"id":"liquidity-risk-r","name":"Liquidity risk management","short":"Liquidity risk"},
+       {"id":"operational-risk-r","name":"Operational risk management","short":"Operational risk"},
+       {"id":"model-risk-r","name":"Model risk management","short":"Model risk"}
       ]
      },
      {
       "id": "financial-crime",
-      "name": "Financial Crime Prevention",
+      "name": "Financial crime prevention",
       "short": "Financial crime",
       "children": [
-       {"id":"aml","name":"Anti-Money Laundering","short":"Anti-money laundering"},
-       {"id":"sanctions","name":"Sanctions Compliance","short":"Sanctions"},
-       {"id":"fraud","name":"Card Fraud Prevention"},
-       {"id":"transaction-monitoring","name":"Transaction Monitoring","short":"Transaction monitoring"}
+       {"id":"aml","name":"Anti-money laundering","short":"Anti-money laundering"},
+       {"id":"sanctions","name":"Sanctions compliance","short":"Sanctions"},
+       {"id":"fraud","name":"Card fraud prevention"},
+       {"id":"transaction-monitoring","name":"Transaction monitoring","short":"Transaction monitoring"}
       ]
      },
      {
       "id": "compliance",
-      "name": "Regulatory Compliance",
+      "name": "Regulatory compliance",
       "short": "Compliance",
       "children": [
-       {"id":"reg-change","name":"Regulatory Change Management","short":"Regulatory change"},
-       {"id":"conduct","name":"Conduct Risk Management","short":"Conduct risk"},
-       {"id":"privacy","name":"Data Privacy Compliance","short":"Data privacy"},
-       {"id":"compliance-monitoring","name":"Compliance Monitoring and Testing","short":"Compliance testing"},
-       {"id":"consent","name":"Consent and Preference Management","short":"Consent"}
+       {"id":"reg-change","name":"Regulatory change management","short":"Regulatory change"},
+       {"id":"conduct","name":"Conduct risk management","short":"Conduct risk"},
+       {"id":"privacy","name":"Data privacy compliance","short":"Data privacy"},
+       {"id":"compliance-monitoring","name":"Compliance monitoring and testing","short":"Compliance testing"},
+       {"id":"consent","name":"Consent and preference management","short":"Consent"}
       ]
      }
     ]
    },
    {
     "id": "finance-treasury",
-    "name": "Finance and Treasury",
+    "name": "Finance and treasury",
     "short": "Finance and treasury",
     "children": [
      {
       "id": "accounting",
       "name": "Accounting",
       "children": [
-       {"id":"ledger","name":"General Ledger","short":"General ledger"},
-       {"id":"close","name":"Financial Close","short":"Financial close"},
-       {"id":"management-accounting","name":"Management Accounting","short":"Management accounting"}
+       {"id":"ledger","name":"General ledger","short":"General ledger"},
+       {"id":"close","name":"Financial close","short":"Financial close"},
+       {"id":"management-accounting","name":"Management accounting","short":"Management accounting"}
       ]
      },
      {
       "id": "reporting",
       "name": "Reporting",
       "children": [
-       {"id":"financial-reporting-r","name":"Financial Reporting","short":"Financial reporting"},
-       {"id":"regulatory-reporting","name":"Regulatory Reporting","short":"Regulatory reporting"},
-       {"id":"tax-reporting","name":"Tax Reporting","short":"Tax reporting"}
+       {"id":"financial-reporting-r","name":"Financial reporting","short":"Financial reporting"},
+       {"id":"regulatory-reporting","name":"Regulatory reporting","short":"Regulatory reporting"},
+       {"id":"tax-reporting","name":"Tax reporting","short":"Tax reporting"}
       ]
      },
      {
       "id": "treasury",
       "name": "Treasury",
       "children": [
-       {"id":"capital","name":"Capital Management","short":"Capital"},
-       {"id":"funding-r","name":"Funding Management","short":"Funding"},
-       {"id":"liquidity","name":"Liquidity Management","short":"Liquidity"},
-       {"id":"alm","name":"Asset and Liability Management","short":"Asset and liability"}
+       {"id":"capital","name":"Capital management","short":"Capital"},
+       {"id":"funding-r","name":"Funding management","short":"Funding"},
+       {"id":"liquidity","name":"Liquidity management","short":"Liquidity"},
+       {"id":"alm","name":"Asset and liability management","short":"Asset and liability"}
       ]
      }
     ]
    },
    {
     "id": "technology-data",
-    "name": "Technology and Data",
+    "name": "Technology and data",
     "short": "Technology and data",
     "children": [
      {
       "id": "technology",
-      "name": "Technology Management",
+      "name": "Technology management",
       "short": "Technology",
       "children": [
-       {"id":"architecture","name":"Enterprise and Solution Architecture","short":"Architecture"},
-       {"id":"engineering","name":"Software Engineering","short":"Software engineering"},
-       {"id":"platforms","name":"Technology Platform Management","short":"Technology platforms"},
-       {"id":"operations-tech","name":"Technology Operations","short":"Technology operations"},
-       {"id":"data-quality","name":"Data Quality Management","short":"Data quality"}
+       {"id":"architecture","name":"Enterprise and solution architecture","short":"Architecture"},
+       {"id":"engineering","name":"Software engineering","short":"Software engineering"},
+       {"id":"platforms","name":"Technology platform management","short":"Technology platforms"},
+       {"id":"operations-tech","name":"Technology operations","short":"Technology operations"},
+       {"id":"data-quality","name":"Data quality management","short":"Data quality"}
       ]
      },
      {
       "id": "data",
-      "name": "Data Management",
+      "name": "Data management",
       "short": "Data",
       "children": [
-       {"id":"data-governance","name":"Data Governance","short":"Data governance"},
-       {"id":"data-platform","name":"Data Platform Management","short":"Data platform"}
+       {"id":"data-governance","name":"Data governance","short":"Data governance"},
+       {"id":"data-platform","name":"Data platform management","short":"Data platform"}
       ]
      },
      {
       "id": "security",
-      "name": "Cyber and Information Security",
+      "name": "Cyber and information security",
       "short": "Security",
       "children": [
-       {"id":"iam","name":"Identity and Access Management","short":"Identity and access"},
-       {"id":"security-operations","name":"Security Operations","short":"Security operations"},
-       {"id":"vulnerability","name":"Patch Management"}
+       {"id":"iam","name":"Identity and access management","short":"Identity and access"},
+       {"id":"security-operations","name":"Security operations","short":"Security operations"},
+       {"id":"vulnerability","name":"Patch management"}
       ]
      }
     ]
    },
    {
     "id": "corporate-services",
-    "name": "Corporate Services",
+    "name": "Corporate services",
     "short": "Corporate services",
     "children": [
      {
       "id": "people-corp",
       "name": "People",
       "children": [
-       {"id":"workforce","name":"Workforce Planning","short":"Workforce planning"},
-       {"id":"talent","name":"Talent Management","short":"Talent"},
-       {"id":"learning","name":"Learning and Development","short":"Learning"},
-       {"id":"employee-services","name":"Employee Services","short":"Employee services"}
+       {"id":"workforce","name":"Workforce planning","short":"Workforce planning"},
+       {"id":"talent","name":"Talent management","short":"Talent"},
+       {"id":"learning","name":"Learning and development","short":"Learning"},
+       {"id":"employee-services","name":"Employee services","short":"Employee services"}
       ]
      },
      {
       "id": "procurement",
-      "name": "Procurement and Supplier Management",
+      "name": "Procurement and supplier management",
       "short": "Procurement",
       "children": [
-       {"id":"sourcing","name":"Strategic Sourcing","short":"Strategic sourcing"},
-       {"id":"supplier-risk","name":"Supplier Risk Management","short":"Supplier risk"},
-       {"id":"contract-management","name":"Contract Management","short":"Contracts"}
+       {"id":"sourcing","name":"Strategic sourcing","short":"Strategic sourcing"},
+       {"id":"supplier-risk","name":"Supplier risk management","short":"Supplier risk"},
+       {"id":"contract-management","name":"Contract management","short":"Contracts"}
       ]
      },
      {
       "id": "facilities",
-      "name": "Facilities and Workplace",
+      "name": "Facilities and workplace",
       "short": "Facilities",
       "children": [
-       {"id":"workplace","name":"Workplace Management","short":"Workplace"},
-       {"id":"physical-security","name":"Physical Security","short":"Physical security"},
-       {"id":"sustainability","name":"Environmental Sustainability","short":"Sustainability"}
+       {"id":"workplace","name":"Workplace management","short":"Workplace"},
+       {"id":"physical-security","name":"Physical security","short":"Physical security"},
+       {"id":"sustainability","name":"Environmental sustainability","short":"Sustainability"}
       ]
      }
     ]
