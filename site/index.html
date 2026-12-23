@@ -197,6 +197,47 @@
         <div class="wall" id="wall"></div>
       </section>
 
+      <section class="app" id="app" aria-labelledby="appTitle">
+        <div class="text">
+          <h2 id="appTitle">Paste a sheet. Get seventeen views.</h2>
+          <p>
+            CapViz Atlas is the app on top of the library. Here it reads a sheet of 19 rows from an example
+            airline. Each column opens more views.
+          </p>
+          <p class="actions">
+            <a class="button" href="atlas/">Open the app</a>
+          </p>
+        </div>
+        <figure class="clip">
+          <video
+            id="clip"
+            muted
+            loop
+            playsinline
+            preload="none"
+            poster="media/capviz-app.jpg"
+            width="1920"
+            height="1200"
+            aria-label="The app loads a sheet, moves a border, compares two views and plays a failure"
+          >
+            <source src="media/capviz-app.mp4" type="video/mp4" />
+          </video>
+          <button type="button" id="clipHold" class="round" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path class="pause" d="M7 5h4v14H7zm6 0h4v14h-4z" />
+              <path class="go" d="M7 4v16l13-8z" />
+            </svg>
+          </button>
+          <ol class="beats" id="clipSteps">
+            <li><button type="button" data-at="0">Load 19 rows from a sheet</button></li>
+            <li><button type="button" data-at="3.3">See the views that open</button></li>
+            <li><button type="button" data-at="7.6">Change a cost, and the borders move</button></li>
+            <li><button type="button" data-at="19.2">Select once, see it in two views</button></li>
+            <li><button type="button" data-at="23.9">Stop one capability, see who feels it</button></li>
+          </ol>
+        </figure>
+      </section>
+
       <section class="score" id="score" aria-labelledby="scoreTitle">
         <div class="text">
           <h2 id="scoreTitle">Buying a home sounds like this.</h2>

@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { browser } from '../tools/browser.mjs'
+import { createAtlas, fromTable, overview, parseTable } from '../dist/capviz.js'
 
 const remote = process.env.CAPVIZ_PAGES_URL
 const server = remote
@@ -204,6 +205,39 @@ async function tools(base) {
   console.log(`Wall, viewer, playground, code and posters passed. ${names} views need only names.`)
 }
 
+// The clip of the app, and the numbers in the text beside it.
+async function clip(base) {
+  const table = parseTable(readFileSync('models/airline.tsv', 'utf8'))
+  const atlas = createAtlas(fromTable(table, { name: 'Airline' }))
+  assert.equal(atlas.leaves.length, 19, 'the text says 19 rows')
+  assert.equal(overview(atlas).filter((v) => v.ready).length, 17, 'the title says seventeen views')
+  const page = await tab(base, { viewport: { width: 1280, height: 860 } })
+  await ready(page, base)
+  const film = page.locator('#clip')
+  assert.equal(await film.evaluate((v) => v.networkState), 0, 'the clip waits until it is in sight')
+  await look(page, '.clip')
+  await page.waitForFunction(() => document.querySelector('#clip').currentTime > 0.3)
+  const last = page.locator('#clipSteps button').last()
+  const at = Number(await last.getAttribute('data-at'))
+  await last.click()
+  await page.waitForFunction((t) => document.querySelector('#clip').currentTime >= t, at)
+  assert.ok((await film.evaluate((v) => v.duration)) > at + 4)
+  await page.click('#clipHold')
+  assert.ok(await film.evaluate((v) => v.paused))
+  await page.close()
+
+  // A reader who wants less movement starts the clip.
+  const calm = await tab(base, { viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' })
+  await ready(calm, base)
+  await look(calm, '.clip')
+  await calm.waitForTimeout(400)
+  assert.ok(await calm.locator('#clip').evaluate((v) => v.paused && v.currentTime === 0))
+  await calm.click('#clipHold')
+  await calm.waitForFunction(() => document.querySelector('#clip').currentTime > 0.1)
+  await calm.close()
+  console.log('The clip of the app plays, moves to a step and stops')
+}
+
 async function music(base) {
   const page = await tab(base, { viewport: { width: 1280, height: 860 } })
   await ready(page, base)
@@ -256,6 +290,7 @@ try {
     phone: () => story(base, phone, 'phone'),
     calm: () => story(base, { ...desk, reducedMotion: 'reduce' }, 'reduced motion'),
     tools: () => tools(base),
+    clip: () => clip(base),
     music: () => music(base),
     others: () => others(base),
   }

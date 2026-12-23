@@ -5,6 +5,7 @@ import { hall } from './hall.js'
 import { yours } from './yours.js'
 import { sources } from './sources.js'
 import { listen } from './listen.js'
+import { clip } from './clip.js'
 
 const $ = (s) => document.querySelector(s)
 await document.fonts.ready
@@ -128,6 +129,7 @@ const sections = [
   ['#tale', () => stageGround],
   ['#film', () => ['#0e2430', '#fff']],
   ['#views', () => ['#fff', '#102b35']],
+  ['#app', () => ['#bfe3ea', '#102b35']],
   ['#score', () => ['#ffcf4a', '#102b35']],
   ['#yours', () => ['#087961', '#fff']],
   ['#code', () => ['#fff', '#102b35']],
@@ -163,6 +165,7 @@ for (const id of ['territory', 'transit', 'sealevel', 'periodic']) {
 yours({ kit })
 sources()
 listen({ kit, palette: kit.palette })
+clip()
 
 const movie = $('#movie')
 const play = $('#play')
