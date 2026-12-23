@@ -1,0 +1,215 @@
+import { line, path } from '../scene/node.js'
+import { area, centroid, clamp, dense, draw, flow } from '../scene/geometry.js'
+import type { Point, Polygon } from '../scene/geometry.js'
+import { boxIn } from '../scene/voronoi.js'
+import { divideLand, island } from './land.js'
+import { lower } from './parts.js'
+import { decimal, defineView, list } from './view.js'
+
+export const territory = defineView({
+  id: 'territory',
+  title: 'Territory map',
+  question: 'Where does the money go?',
+  family: 'strategy',
+  guide:
+    'Land area shows the size of the measure. Each country is a domain. Black lines are the borders of domains. White lines are the borders of groups. Point at a small area to see its name.',
+  ground: (t) => (t.dark ? '#0B2733' : '#CFE2E8'),
+  channels: [
+    {
+      key: 'size',
+      label: 'Land area',
+      kind: 'measure',
+      roles: ['cost', 'people', 'importance'],
+      any: true,
+      hint: 'Add an amount, such as cost or the number of people.',
+    },
+  ],
+  draw(c) {
+    const m = c.measure('size')
+    const { domains, groups, leaves } = c.atlas
+    const have = leaves.map((l) => m.of(l)).filter((v): v is number => v !== undefined && v > 0)
+    const small = (have.length ? Math.min(...have) : 1) * 0.4
+    const value = (l: (typeof leaves)[number]) => Math.max(small, m.of(l) ?? 0)
+    const total = leaves.reduce((a, l) => a + (m.of(l) ?? 0), 0)
+    const sideX = Math.min(170, c.width * 0.13),
+      sideY = Math.min(54, c.height * 0.08)
+    const k = Math.min(1, c.height / 700)
+    const { land, coast } = c.keep('land' + m.id, () => {
+      const clip = island(c.width, c.height, sideX, sideY)
+      const straight = divideLand(c, clip, value, 'land')
+      const warp = flow('coast4', 15 * k, k)
+      const bend = (p: Polygon) => dense(p, 5).map(warp)
+      return { land: new Map([...straight].map(([id, p]) => [id, bend(p)])), coast: bend(clip) }
+    })
+    const water = c.theme.dark ? ['#0F303E', '#133848', '#174253'] : ['#C5DCE3', '#BAD5DE', '#ADCDD8']
+    c.add(
+      [64, 42, 22].map((w, i) =>
+        path(draw(coast), {
+          fill: 'none',
+          stroke: water[i],
+          'stroke-width': w * k,
+          'stroke-linejoin': 'round',
+        }),
+      ),
+    )
+    const labels: ReturnType<typeof c.label>[] = []
+    c.add(
+      leaves.map((l) => {
+        const p = land.get(l.id)!
+        const hue = c.color(l)
+        const order = groups.filter((q) => q.domain === l.domain).indexOf(l.group)
+        const fill = c.theme.dark
+          ? c.tint(hue, [0.08, 0.26, 0.42][order % 3])
+          : c.tint(hue, [0.05, 0.28, 0.5][order % 3])
+        const a = area(p)
+        const max = clamp(Math.sqrt(a) / 6, 9.5, 21)
+        let placed = false
+        for (let size = max; size >= 9.5 && !placed; size -= 0.5)
+          for (const width of [170, 120, 85, 60]) {
+            const weight = size > 14 ? 600 : 500
+            const wrapped = c.text.wrap(l.short, size, width, weight)
+            const w = Math.max(...wrapped.map((s) => c.text.width(s, size, weight))) + 6
+            const at = boxIn(p, w, wrapped.length * size * 1.05 + 4)
+            if (!at) continue
+            labels.push(
+              c.block(
+                at[0],
+                at[1],
+                { lines: wrapped, size, leading: size * 1.05 },
+                { fill: c.on(fill), 'font-weight': weight, 'pointer-events': 'none' },
+              ),
+            )
+            placed = true
+            break
+          }
+        const [x, y] = centroid(p)
+        const r = Math.sqrt(a) / 2
+        return c.cap(
+          l,
+          { x: x - r, y: y - r, width: 2 * r, height: 2 * r },
+          {},
+          path(draw(p), { fill, stroke: '#FFFFFF', 'stroke-opacity': 0.5, 'stroke-width': 0.9 }),
+        )
+      }),
+      groups
+        .filter((q) => !q.implicit)
+        .map((q) =>
+          path(draw(land.get(q.id)!), {
+            fill: 'none',
+            stroke: '#FFFFFF',
+            'stroke-width': 2.2,
+            'pointer-events': 'none',
+          }),
+        ),
+      domains.map((d) =>
+        path(draw(land.get(d.id)!), {
+          fill: 'none',
+          stroke: c.theme.dark ? '#081A22' : c.ink,
+          'stroke-width': 2.6,
+          'stroke-linejoin': 'round',
+          'pointer-events': 'none',
+        }),
+      ),
+      labels,
+    )
+    // The names of the countries stand in the sea, beside their coast.
+    const cx = c.width / 2,
+      cy = c.height / 2
+    const near = (p: Point, q: Polygon) =>
+      q.some((z) => Math.abs(z[0] - p[0]) < 1.5 && Math.abs(z[1] - p[1]) < 1.5)
+    const spots: { y: number; side: number }[] = []
+    for (const d of domains) {
+      const mine = land.get(d.id)!
+      const shore = coast.filter((p) => near(p, mine))
+      const share = m.of(d) ?? 0
+      const text = m.text(share)
+      const [mx, my] = centroid(mine)
+      if (!shore.length) {
+        c.add(
+          c.cap(
+            d,
+            { x: mx - 40, y: my - 14, width: 80, height: 28 },
+            { 'data-group': 1 },
+            c.label(mx, my, d.short, 17, { 'text-anchor': 'middle', 'font-weight': 700 }),
+          ),
+        )
+        continue
+      }
+      const angle = Math.atan2(my - cy, mx - cx)
+      const turn = (p: Point) =>
+        Math.abs(
+          Math.atan2(
+            Math.sin(Math.atan2(p[1] - cy, p[0] - cx) - angle),
+            Math.cos(Math.atan2(p[1] - cy, p[0] - cx) - angle),
+          ),
+        )
+      const at = shore.reduce((a, b) => (turn(b) < turn(a) ? b : a))
+      const dx = (at[0] - cx) / (c.width / 2),
+        dy = (at[1] - cy) / (c.height / 2)
+      const side = dx > 0.34 ? 1 : dx < -0.34 ? -1 : 0
+      const long = Math.hypot(dx, dy) || 1
+      const ex = at[0] + (dx / long) * 28,
+        ey = at[1] + (dy / long) * 24
+      const width = side ? sideX * 0.92 : 260
+      const name = c.text.place(d.short, { width, height: 44, max: 17, min: 11, weight: 700, lines: 2 })
+      const w = Math.max(name.width, c.text.width(text, 14))
+      let x = ex + side * 6
+      if (side > 0) x = Math.min(x, c.width - w)
+      if (side < 0) x = Math.max(x, w)
+      const tall = name.height + 17
+      let top = side ? ey - tall / 2 : dy < 0 ? ey - tall : ey + 2
+      for (const s of spots)
+        if (s.side === side && Math.abs(s.y - top) < tall + 4)
+          top = s.y + (top >= s.y ? 1 : -1) * (tall + 4)
+      top = clamp(top, 0, c.height - tall)
+      spots.push({ y: top, side })
+      const anchor = side > 0 ? 'start' : side < 0 ? 'end' : 'middle'
+      c.add(
+        c.cap(
+          d,
+          { x: side > 0 ? x : side < 0 ? x - w : x - w / 2, y: top, width: w, height: tall },
+          { 'data-group': 1 },
+          side !== 0 &&
+            line(at[0] - (dx / long) * 6, at[1] - (dy / long) * 6, ex, top + tall / 2, {
+              stroke: c.ink,
+              'stroke-width': 1.4,
+            }),
+          c.lines(x, top + name.size, name.lines, name.size, name.leading, {
+            'text-anchor': anchor,
+            'font-weight': 700,
+          }),
+          c.label(x, top + name.height + 14, text, 14, { 'text-anchor': anchor }),
+        ),
+      )
+    }
+    const rank = leaves.map((l) => ({ l, v: m.of(l) ?? 0 })).sort((a, b) => b.v - a.v)
+    const top = rank.slice(0, 5)
+    const part = (v: number) => Math.round((v / total) * 100) + '%'
+    c.find(
+      'Five capabilities take ' +
+        part(top.reduce((a, t) => a + t.v, 0)) +
+        ' of the total: ' +
+        list(
+          top.map((t) => t.l.short),
+          5,
+        ) +
+        '.',
+      top.map((t) => t.l),
+    )
+    const big = [...domains].sort((a, b) => (m.of(b) ?? 0) - (m.of(a) ?? 0))[0]
+    c.find(
+      big.name +
+        ' is the largest country, with ' +
+        part(leaves.filter((l) => l.domain === big).reduce((a, l) => a + (m.of(l) ?? 0), 0)) +
+        ' of the land.',
+      [big],
+    )
+    c.legends.push({
+      type: 'items',
+      label:
+        'Land area shows ' + lower(m.label) + '. Total ' + decimal(total) + (m.unit ? ' ' + m.unit : ''),
+      items: [],
+    })
+    c.description = 'A map. Each capability has an area in proportion to its ' + lower(m.label) + '.'
+  },
+})

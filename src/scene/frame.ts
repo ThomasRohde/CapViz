@@ -1,0 +1,278 @@
+import type { Atlas } from '../model/atlas.js'
+import { ModelError } from '../model/types.js'
+import { Context, Data, support } from '../views/view.js'
+import type { Encoding, Finding, Legend, Param, ParamValues, Support, View } from '../views/view.js'
+import type { Box } from './geometry.js'
+import { circle, g, h, line, markup, n, rect } from './node.js'
+import type { Mark } from './node.js'
+import { makeTheme } from './theme.js'
+import type { Theme, ThemeInput } from './theme.js'
+import type { Fonts } from './text.js'
+import { random } from './geometry.js'
+
+export interface DrawOptions {
+  /** The full picture, in CSS pixels. The default is 1440 by 960, or 1440 by 810 without the poster parts. */
+  width?: number
+  height?: number
+  /** `poster` adds the title, the question, the guide and the source. `figure` gives the view alone. */
+  frame?: 'figure' | 'poster'
+  legend?: boolean
+  encode?: Encoding
+  params?: ParamValues
+  theme?: ThemeInput
+  fonts?: Fonts | 'atlas' | 'system'
+  /** A prefix for ids in the SVG. */
+  uid?: string
+}
+
+/** A finished drawing. It is plain data: make SVG from it, or read the places and findings. */
+export interface Scene {
+  view: View
+  width: number
+  height: number
+  ground: string
+  ink: string
+  /** True when the theme is dark. */
+  dark: boolean
+  font: string
+  marks: Mark[]
+  defs: Mark[]
+  /** The place of each capability in the picture. */
+  places: ReadonlyMap<string, Box>
+  findings: Finding[]
+  description: string
+  support: Support
+  params: Param[]
+  /** The value of each parameter after defaults and limits. */
+  values: Record<string, string | number>
+}
+
+export class MissingDataError extends ModelError {
+  constructor(
+    public support: Support,
+    title: string,
+  ) {
+    super('missing-data', title + ' needs more data. ' + support.missing.map((m) => m.hint).join(' '))
+    this.name = 'MissingDataError'
+  }
+}
+
+function values(atlas: Atlas, params: Param[], given: ParamValues): Record<string, string | number> {
+  const out: Record<string, string | number> = {}
+  for (const p of params) {
+    const v = given[p.key]
+    if (p.type === 'range') {
+      const x = v === undefined ? p.default : Number(v)
+      out[p.key] = Number.isFinite(x) ? Math.max(p.min, Math.min(p.max, x)) : p.default
+    } else if (p.type === 'choice')
+      out[p.key] = p.options.some((o) => o.value === v) ? (v as string) : p.default
+    else {
+      const node = typeof v === 'string' ? atlas.find(v) : undefined
+      out[p.key] = node ? node.id : p.default
+    }
+  }
+  return out
+}
+
+interface Row {
+  marks: Mark[]
+  height: number
+}
+
+function legendRow(c: Context, legends: readonly Legend[], x0: number, y0: number, width: number): Row {
+  const marks: Mark[] = []
+  const size = 13
+  let x = x0,
+    y = y0,
+    tall = 24
+  let any = false
+  const text = (tx: number, s: string, weight = 500, fill = c.ink) => {
+    marks.push(c.label(tx, y + 16, s, size, { 'font-weight': weight, fill }))
+    return c.text.width(s, size, weight)
+  }
+  const room = (need: number) => {
+    if (any && x + need > x0 + width) {
+      x = x0
+      y += tall + 4
+      tall = 24
+    }
+    any = true
+  }
+  for (const l of legends) {
+    if (l.type === 'ramp') {
+      const cell = 24
+      const w1 = c.text.width(l.label, size, 600),
+        wf = c.text.width(l.from, size),
+        wt = c.text.width(l.to, size)
+      room(w1 + 10 + wf + 7 + cell * l.colors.length + 7 + wt)
+      x += text(x, l.label, 600) + 10
+      x += text(x, l.from) + 7
+      l.colors.forEach((color, i) =>
+        marks.push(rect(x + i * cell, y + 5, cell - 2, 13, { rx: 2, fill: color })),
+      )
+      x += cell * l.colors.length + 5
+      x += text(x, l.to) + 28
+    } else if (l.type === 'items') {
+      if (l.label) {
+        room(c.text.width(l.label, size, 600))
+        x += text(x, l.label, 600) + 12
+      }
+      for (const it of l.items) {
+        const w = c.text.width(it.label, size)
+        room(18 + w)
+        const s = it.shape ?? 'square'
+        if (s === 'square') marks.push(rect(x, y + 5.5, 12, 12, { rx: 2.5, fill: it.color }))
+        else if (s === 'dot') marks.push(circle(x + 6, y + 11.5, 5.5, { fill: it.color }))
+        else if (s === 'ring')
+          marks.push(circle(x + 6, y + 11.5, 4.6, { fill: 'none', stroke: it.color, 'stroke-width': 2 }))
+        else
+          marks.push(
+            line(x - 1, y + 11.5, x + 13, y + 11.5, {
+              stroke: it.color,
+              'stroke-width': 3,
+              'stroke-linecap': s === 'dash' ? 'butt' : 'round',
+              'stroke-dasharray': s === 'dash' ? '4 3' : null,
+            }),
+          )
+        text(x + 18, it.label)
+        x += 18 + w + 16
+      }
+      x += 14
+    } else {
+      room(l.width + 10 + c.text.width(l.label, size))
+      marks.push(g({ transform: 'translate(' + n(x) + ' ' + n(y) + ')' }, ...l.marks))
+      tall = Math.max(tall, l.height)
+      marks.push(
+        c.label(x + l.width + 8, y + Math.min(l.height, 24) / 2 + 4.5, l.label, size, { fill: c.ink }),
+      )
+      x += l.width + 8 + c.text.width(l.label, size) + 28
+    }
+  }
+  return { marks, height: any ? y - y0 + tall : 0 }
+}
+
+/** Draw one view of a model. This is a pure function: it needs no browser. */
+export function drawView(atlas: Atlas, view: View, options: DrawOptions = {}): Scene {
+  const theme: Theme = makeTheme(options.theme, options.fonts)
+  const s = support(atlas, view, options.encode)
+  if (!s.ready) throw new MissingDataError(s, view.title)
+  const data = new Data(atlas, view, s.encoding)
+  const params = view.params?.(data) ?? []
+  const v = values(atlas, params, options.params ?? {})
+  const poster = options.frame === 'poster'
+  const width = Math.round(options.width ?? 1440)
+  const height = Math.round(options.height ?? (poster ? width / 1.5 : width / (view.aspect ?? 1.75)))
+  if (!(width >= 200 && height >= 150 && width <= 20000 && height <= 20000))
+    throw new RangeError('The size must be from 200 by 150 to 20000 by 20000')
+  const ground = view.ground?.(theme) ?? theme.ground
+  const uid = options.uid ?? 'c' + Math.floor(random(atlas.id + view.id)() * 1e6).toString(36)
+  const make = (w: number, ht: number) => new Context(data, w, ht, theme, ground, v, uid)
+
+  const pad = poster ? Math.round(width * 0.044) : 12
+  const probe = make(width - 2 * pad, height)
+  let top = poster ? 0 : pad
+  const marks: Mark[] = []
+  if (poster) {
+    const big = Math.round(Math.min(46, width * 0.032 + 4))
+    const right = width * 0.36
+    const y = Math.round(width * 0.03)
+    const q = Math.round(big * 0.44)
+    const guide = probe.body.wrap(view.guide, 14.5, right, 400)
+    marks.push(
+      probe.label(pad, y + big * 0.8, view.title, big, {
+        'font-weight': 700,
+        'letter-spacing': '-0.02em',
+        'font-family': theme.fonts.body.family,
+      }),
+      probe.label(pad, y + big * 0.8 + q * 1.75, view.question, q, {
+        'font-family': theme.fonts.body.family,
+      }),
+      probe.lines(width - pad - right, y + 13, guide, 14.5, 20.5, {
+        'font-family': theme.fonts.body.family,
+        'font-weight': 400,
+        fill: probe.quiet,
+      }),
+    )
+    top = Math.max(y + big * 0.8 + q * 1.75 + 14, y + guide.length * 20.5) + 14
+  }
+  const foot = poster ? 30 : 0
+  const draw = (h1: number) => {
+    const c = make(width - 2 * pad, Math.max(120, h1))
+    view.draw(c)
+    return c
+  }
+  // The legend depends on the drawing, so the first pass assumes one row.
+  const space = height - top - foot - (poster ? 10 : pad)
+  const withLegend = options.legend !== false
+  let c = draw(space - (withLegend ? 34 : 0))
+  let row = legendRow(c, withLegend ? c.legends : [], pad, 0, width - 2 * pad)
+  const fits = row.height ? row.height + 10 : 0
+  if (Math.abs(fits - (withLegend ? 34 : 0)) > 0.5) {
+    c = draw(space - fits)
+    row = legendRow(c, withLegend ? c.legends : [], pad, 0, width - 2 * pad)
+  }
+  marks.push(g({ transform: 'translate(' + n(pad) + ' ' + n(top) + ')', class: 'cv-figure' }, ...c.marks))
+  if (row.height)
+    marks.push(
+      g({ transform: 'translate(0 ' + n(top + c.height + 10) + ')', class: 'cv-legend' }, ...row.marks),
+    )
+  if (poster && atlas.source)
+    marks.push(
+      probe.label(pad, height - 16, atlas.source, 12, {
+        fill: probe.quiet,
+        'font-family': theme.fonts.body.family,
+      }),
+    )
+  const places = new Map<string, Box>()
+  for (const [id, b] of c.places) places.set(id, { ...b, x: b.x + pad, y: b.y + top })
+  return {
+    view,
+    width,
+    height,
+    ground,
+    ink: c.ink,
+    dark: theme.dark,
+    font: theme.fonts.label.family,
+    marks,
+    defs: c.defs,
+    places,
+    findings: c.findings,
+    description: c.description || view.question,
+    support: s,
+    params,
+    values: v,
+  }
+}
+
+export interface SvgOptions {
+  /** Add the ground as a rectangle. The default is true. */
+  ground?: boolean
+  /** CSS for the picture, for example `@font-face` rules. */
+  css?: string
+}
+
+/** The root element of a scene. */
+export function sceneMark(scene: Scene, options: SvgOptions = {}): Mark {
+  const { width, height } = scene
+  return h(
+    'svg',
+    {
+      xmlns: 'http://www.w3.org/2000/svg',
+      role: 'img',
+      'aria-label': scene.view.title + '. ' + scene.description,
+      width,
+      height,
+      viewBox: '0 0 ' + width + ' ' + height,
+      'font-family': scene.font,
+      'font-size': 13,
+      'font-weight': 500,
+      fill: scene.ink,
+      class: 'capviz',
+    },
+    options.css && h('style', {}, options.css),
+    scene.defs.length > 0 && h('defs', {}, ...scene.defs),
+    options.ground !== false && rect(0, 0, width, height, { fill: scene.ground, class: 'cv-ground' }),
+    ...scene.marks,
+  )
+}
+export const toSvg = (scene: Scene, options?: SvgOptions) => markup(sceneMark(scene, options))

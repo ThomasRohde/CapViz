@@ -10,9 +10,9 @@ function copy(from, to = from) {
   mkdirSync(dirname(file), { recursive: true })
   copyFileSync(from, file)
 }
-function include(dir, allowed) {
+function include(dir, allowed, to = dir) {
   for (const name of readdirSync(dir, { recursive: true })) {
-    if (allowed.test(name)) copy(join(dir, name))
+    if (allowed.test(name)) copy(join(dir, name), join(to, name))
   }
 }
 
@@ -39,3 +39,7 @@ include('dist', /\.js$/)
 include('data', /\.(json|txt)$/)
 include('research/gallery', /\.(html|css|js|png|svg)$/)
 include('research/results', /\.json$/)
+// The library as browser modules, the sample models and the fonts of the drawings.
+include('dist', /^(capviz|index|core|algorithms|render|model|scene|views|dom)\b.*\.js$/, 'lib')
+include('models', /\.json$/)
+include('fonts', /\.(woff2|css)$|^LICENSE$/)
