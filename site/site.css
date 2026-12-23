@@ -747,6 +747,18 @@ button {
   text-decoration: none;
   color: #8fa9b4;
 }
+.install code {
+  display: block;
+  overflow-x: auto;
+  padding: 14px 18px;
+  background: #edf1f3;
+  font:
+    clamp(12px, 3.4vw, 16px) / 1.5 ui-monospace,
+    'Cascadia Code',
+    Consolas,
+    monospace;
+  white-space: nowrap;
+}
 #codeSheet {
   min-height: 360px;
   background: #edf1f3;
