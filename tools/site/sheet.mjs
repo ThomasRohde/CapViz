@@ -40,14 +40,14 @@ function measures(atlas) {
 
 function lists(atlas) {
   const columns = []
-  const add = (name, role, width, pick = () => true, number = false) => {
+  const add = (name, role, width, pick = () => true, cells = ({ name }) => [name]) => {
     const set = [...atlas.sets.values()].find((s) => s.role === role)
     if (!set) return
     const items = set.items.filter((i) => pick(i, set))
     const read = (leaf) =>
       items
         .filter((i) => i.nodes.includes(leaf))
-        .map((i) => i.name + (number ? ` (${i.nodes.indexOf(leaf) + 1})` : ''))
+        .flatMap((i) => cells(i, leaf))
         .join('; ') || undefined
     columns.push({ name, read, width, type: 'text' })
   }
@@ -60,8 +60,15 @@ function lists(atlas) {
     (i, set) => i.state !== 'none' && (!set.layers?.length || i.layer === set.layers[0]),
   )
   add('Products', 'products', 28)
-  // The journey with times is in the JSON file. In a sheet, each number is the place of a step.
-  add('Journeys', 'journeys', 32, (i) => !i.steps?.some((s) => s.start !== undefined), true)
+  // The journey with times is in the JSON file. In a sheet, each number is the place of a step. It
+  // comes from the steps, because the rows of the sheet have the order of the tree.
+  add(
+    'Journeys',
+    'journeys',
+    32,
+    (i) => !i.steps.some((s) => s.start !== undefined),
+    (i, leaf) => i.steps.flatMap((s, at) => (s.node === leaf ? `${i.name} (${at + 1})` : [])),
+  )
   if (atlas.links.length) {
     const hours = (h) => (h === undefined ? '' : h % 24 === 0 && h ? ` (${h / 24} d)` : ` (${h} h)`)
     const read = (leaf) =>

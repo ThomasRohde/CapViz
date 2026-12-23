@@ -10,6 +10,7 @@ import {
   parseTable,
   toSvg,
   viewOf,
+  views,
 } from '../../dist/capviz.js'
 import { csv, table, xlsx } from './sheet.mjs'
 import { address, data, escape, page, repository } from './shell.mjs'
@@ -48,6 +49,20 @@ function described(model, about = {}) {
   return { ...model, roots: model.roots.map(visit) }
 }
 
+/**
+ * Numbers in a text come from the model, so that they stay correct when the model changes.
+ * `{count}` is the number of capabilities. `{share:claims+technology}` is the part of the yearly
+ * cost that these domains take together.
+ */
+function filled(text, atlas) {
+  const cost = [...atlas.measures.values()].find((m) => m.role === 'cost')
+  const sum = (leaves) => leaves.reduce((n, l) => n + (atlas.value(cost, l) ?? 0), 0)
+  return text.replaceAll('{count}', atlas.leaves.length).replace(/\{share:([^}]+)\}/g, (_, ids) => {
+    const domains = ids.split('+').map((id) => atlas.domains.find((d) => d.id === id))
+    return Math.round((100 * sum(domains.flatMap((d) => d.leaves))) / sum(atlas.leaves)) + '%'
+  })
+}
+
 /** All templates, each with its content, its model and its cover. */
 export async function templates() {
   const list = []
@@ -55,7 +70,14 @@ export async function templates() {
     const content = (await import(new URL(file, folder))).default
     const model = described(JSON.parse(read(`models/${content.id}.json`)), content.about)
     const atlas = createAtlas(model)
-    list.push({ ...content, model, atlas, open: overview(atlas).filter((v) => v.ready).length })
+    list.push({
+      ...content,
+      description: filled(content.description, atlas),
+      typical: filled(content.typical, atlas),
+      model,
+      atlas,
+      open: overview(atlas).filter((v) => v.ready).length,
+    })
   }
   const place = ({ id }) => (order.includes(id) ? order.indexOf(id) : order.length)
   list.sort((a, b) => place(a) - place(b) || a.name.localeCompare(b.name))
@@ -134,9 +156,9 @@ export const fonts = () =>
 
 const count = (n, one, many) => n + ' ' + (n === 1 ? one : many)
 const sizes = ({ atlas }) => {
-  const groups = atlas.groups.every((g) => g.implicit)
-    ? ''
-    : count(atlas.groups.length, 'group', 'groups') + ' and '
+  // A capability that stands directly in its domain has no group with a name.
+  const named = atlas.groups.filter((g) => !g.implicit).length
+  const groups = named ? count(named, 'group', 'groups') + ' and ' : ''
   return `${count(atlas.leaves.length, 'capability', 'capabilities')} in ${groups}${count(atlas.domains.length, 'domain', 'domains')}`
 }
 const heading = (t) => t.industry + ' capability map'
@@ -243,7 +265,7 @@ function one(t, all, files) {
         <div class="files">
           <h3>Other files</h3>
           <ul>
-            <li><a href="${t.id}.json" download>JSON, ${files.size.json}</a><span>The full model. It opens ${t.open === 22 ? 'all 22 views' : t.open + ' views'}, and the sheet opens ${files.open}.</span></li>
+            <li><a href="${t.id}.json" download>JSON, ${files.size.json}</a><span>The full model. It opens ${t.open === views.length ? 'all ' : ''}${t.open} views, and the sheet opens ${files.open}.</span></li>
             <li><a href="${t.id}.csv" download>CSV, ${files.size.csv}</a><span>The same rows as in the Excel file, with commas and decimal points.</span></li>
             <li><a href="${t.id}.svg" download>SVG poster, ${files.size.svg}</a><span>${escape(viewOf(t.cover).title)}, for print at any size.</span></li>
           </ul>
@@ -328,7 +350,7 @@ function downloads(t) {
     'Owner, Systems, Products and Journeys: put a semicolon between two names. In Journeys, a number in brackets is the place of the step.',
     'Needs: the capabilities that this one needs. A number in brackets is the time until it feels a failure: (6 h) is six hours, (2 d) is two days.',
     '',
-    `The full model, with more data than a sheet can hold: ${address}templates/${t.id}/`,
+    `The full model${t.model.measures ? ', with all layers of the systems and the journey with times' : ''}: ${address}templates/${t.id}/`,
     `Licence: MIT, ${repository}`,
   ]
   const poster = scene(t, t.cover, { frame: 'poster', width: 1500, height: 1000, legend: true })
@@ -377,10 +399,11 @@ function index(all) {
   const columns = ['Domain', 'Capability', 'Maturity', 'Cost', 'Owner', 'Needs']
   const rows = [3, 5, 9, 10].map((i) => airline[i])
   const most = Math.max(...all.map((t) => t.atlas.leaves.length))
+  const valued = all.filter((t) => t.model.measures).length
   const main = `<section class="head start">
         <h1>Start from your industry.</h1>
         <div>
-          <p>Each template is a complete capability map: names, descriptions, values, links and systems, up to ${most} capabilities. Take one, change it in Excel, and use it at work.</p>
+          <p>Each template has the names and the descriptions of up to ${most} capabilities. ${valued} of the ${all.length} also have values, links and systems. Take one, change it in Excel, and use it at work.</p>
           <p>The templates are free. We do not ask for your email address. All values are invented.</p>
         </div>
       </section>
@@ -390,7 +413,7 @@ function index(all) {
       <section class="band-row small-start" style="--band: #ffcf4a; --band-ink: #102b35">
         <div>
           <h2>Is your industry not here?</h2>
-          <p>Take the template that is nearest to your work, and change the names. Or start with a small sheet. This one has ${airline.length} rows from an invented airline, and it opens ${opens(read('models/airline.tsv'))} of the 22 views.</p>
+          <p>Take the template that is nearest to your work, and change the names. Or start with a small sheet. This one has ${airline.length} rows from an invented airline, and it opens ${opens(read('models/airline.tsv'))} of the ${views.length} views.</p>
           <p class="actions"><a class="button" href="../models/airline.tsv" download>Download the small sheet</a><a class="button quiet" href="../atlas/">Open the app</a></p>
         </div>
         <div class="scroll" tabindex="0" role="region" aria-label="Some rows of the airline sheet"><table>
@@ -403,7 +426,7 @@ function index(all) {
     text: page({
       path,
       title: 'Capability map templates for each industry: free and editable',
-      description: `Business capability map templates for ${words(all.map((t) => t.industry.toLowerCase()))}. Each one is a complete model for Excel. Free, without sign-up.`,
+      description: `Free capability map templates for ${all.length} industries, such as banking, insurance, retail and hospitals. Change one in Excel and see it in many views.`,
       main,
       ground: '#ffffff',
       styles: ['templates.css'],
