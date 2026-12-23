@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>CapViz cards</title>
+  <link rel="stylesheet" href="../fonts/fonts.css" />
+  <style>
+    body {
+      margin: 0;
+      position: relative;
+      width: 1200px;
+      height: 1500px;
+      overflow: hidden;
+      font: 500 41px/1.25 'DM Sans';
+      letter-spacing: -0.01em;
+    }
+    h1 {
+      position: absolute;
+      left: 60px;
+      top: 54px;
+      margin: 0;
+      font: 700 176px/0.92 'Barlow Semi Condensed';
+      letter-spacing: -0.014em;
+      white-space: pre;
+    }
+    #map {
+      position: absolute;
+      left: 40px;
+      top: 408px;
+      width: 1120px;
+      height: 850px;
+    }
+    #map svg {
+      width: 100%;
+      height: 100%;
+    }
+    #say {
+      position: absolute;
+      left: 60px;
+      right: 60px;
+      top: 1284px;
+      margin: 0;
+      font-weight: 600;
+      text-wrap: balance;
+    }
+    footer {
+      position: absolute;
+      left: 60px;
+      right: 60px;
+      bottom: 40px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 29px;
+    }
+    footer b {
+      margin-right: auto;
+      font-weight: 700;
+    }
+    footer svg {
+      width: 44px;
+      height: 44px;
+    }
+    /* The picture for the settings of the repository. GitHub can cut 40 px from each edge. */
+    .github {
+      width: 1280px;
+      height: 640px;
+    }
+    .github #map {
+      left: 552px;
+      top: 40px;
+      width: 710px;
+      height: 560px;
+    }
+    .github h1 {
+      left: 64px;
+      top: 62px;
+      font-size: 86px;
+    }
+    .github #say {
+      left: 64px;
+      top: 372px;
+      width: 420px;
+      font-size: 29px;
+    }
+    .github footer {
+      left: 64px;
+      bottom: 54px;
+      right: auto;
+      font: 700 36px 'Barlow Semi Condensed';
+    }
+    .github footer span {
+      margin-left: 22px;
+      font: 500 22px 'DM Sans';
+    }
+  </style>
+  <h1></h1>
+  <div id="map"></div>
+  <p id="say"></p>
+  <footer>
+    <svg viewBox="0 0 32 32" aria-hidden="true"></svg>
+    <b>thomasrohde.github.io/CapViz</b>
+    <span>Invented sample data</span>
+  </footer>
+  <script type="module">
+    import { kit } from '../js/kit.js'
+    const $ = (s) => document.querySelector(s)
+    const f = kit.facts
+    const all = f.capabilities
+    const euro = (v) => `€${Math.round(v)} million`
+    const [week, day] = [kit.shock(168), kit.shock(24)]
+    const [fog, today] = [kit.fog(8), kit.fog(0)]
+    const sea = kit.sea(45)
+    const cards = {
+      territory: {
+        view: 'territory',
+        ask: 'Where does\nthe money go?',
+        say: `${euro(f.techSpend)} of ${euro(f.spend)} goes to technology and data. The land shows the yearly spend.`,
+        width: 700,
+      },
+      shockwave: {
+        view: 'shockwave',
+        ask: 'Payments stop.\nWho feels it?',
+        say: `${day.count} capabilities feel it after one day. ${week.count} feel it after one week.`,
+        params: week.params,
+        width: 660,
+      },
+      fog: {
+        view: 'fog',
+        ask: 'How much can\nwe trust?',
+        say: `${today.count} of ${all} scores are still good today. Without new assessments, ${fog.count} are still good after 8 months.`,
+        params: fog.params,
+        width: 760,
+      },
+      sealevel: {
+        view: 'sealevel',
+        ask: 'What still\nsets us apart?',
+        say: `The sea is what each bank can do. ${sea.count} of ${all} capabilities are still islands.`,
+        params: sea.params,
+        width: 700,
+      },
+      github: {
+        view: 'territory',
+        ask: 'One model.\n22 maps of\nyour business.',
+        say: 'An open-source TypeScript library for business capability maps. No dependencies.',
+        width: 800,
+      },
+    }
+    const name = new URLSearchParams(location.search).get('card') ?? 'territory'
+    const card = cards[name]
+    document.body.className = name
+    $('h1').textContent = card.ask
+    $('#say').textContent = card.say
+    if (name === 'github') {
+      $('footer b').textContent = 'CapViz'
+    }
+    $('footer svg').outerHTML = await (await fetch('../web/mark.svg')).text()
+    const host = $('#map')
+    const height = Math.round((card.width * host.offsetHeight) / host.offsetWidth)
+    const drawn = kit.make(host, card.view, card.params ?? {}, { width: card.width, height })
+    document.body.style.background = drawn.ground
+    document.body.style.color = drawn.ink
+    await document.fonts.ready
+    window.ready = true
+  </script>
+</html>
