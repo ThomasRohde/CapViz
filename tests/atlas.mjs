@@ -91,6 +91,17 @@ try {
   assert.match(await text('#notes h2.name'), /Liquidity/)
   assert.equal(await page.getAttribute('#theme', 'aria-pressed'), 'true')
 
+  // The slider of Sea level and the number of levels have their own names in the address.
+  await page.goto(base + 'atlas/?view=sealevel&level=60&levels=2')
+  await view('sealevel')
+  assert.equal(await page.evaluate(() => window.atlasApp.view().scene.values.level), 60)
+  assert.match(await page.evaluate(() => location.search), /[?&]level=60&/)
+  assert.match(await page.evaluate(() => location.search), /[?&]levels=2&/)
+  // A link of version 1.0.
+  await page.goto(base + 'atlas/?view=territory&level=2')
+  await view('territory')
+  assert.match(await page.evaluate(() => location.search), /[?&]levels=2&/)
+
   // Find, with the keyboard only. The model comes late, so the page waits for it first.
   await page.route('**/models/*.json', async (route) => {
     await new Promise((done) => setTimeout(done, 400))

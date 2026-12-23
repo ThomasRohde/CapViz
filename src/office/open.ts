@@ -48,6 +48,12 @@ async function openText(text: string, options: OpenOptions): Promise<Opened> {
   return { model: fromTable(parseTable(t, table), table), kind: 'table' }
 }
 
+/** The first bytes of a picture, a film, a PDF or a program. Text has no zero in it, except in UTF-16. */
+const isBinary = (b: Uint8Array) =>
+  !(b[0] === 0xff && b[1] === 0xfe) &&
+  !(b[0] === 0xfe && b[1] === 0xff) &&
+  (b.subarray(0, 1000).includes(0) || new TextDecoder().decode(b.subarray(0, 5)) === '%PDF-')
+
 /**
  * Read a file as a model. The content tells what it is, and not the name of the file: an Excel workbook, an
  * ArchiMate model, the JSON of CapViz, or text with rows.
@@ -73,5 +79,10 @@ export async function openFile(
     const sheet = options.sheet ?? findSheet(sheets)
     return { model: await fromWorkbook(sheets, { ...options, sheet }), kind: 'workbook', sheet, sheets }
   }
+  if (isBinary(bytes))
+    throw new ModelError(
+      'unknown-file',
+      'CapViz cannot read this kind of file. Give an Excel workbook, an ArchiMate file, JSON, or a text with rows such as CSV',
+    )
   return openText(xmlText(bytes), options)
 }

@@ -475,6 +475,16 @@ test('a file tells itself what it is', async () => {
   assert.equal(opened.sheets.length, 3)
   await assert.rejects(openFile('{"roots": ['), fails('invalid-json'))
   await assert.rejects(openFile(new Uint8Array()), fails('empty-file'))
+  const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]
+  await assert.rejects(openFile(new Uint8Array(png)), fails('unknown-file'))
+  await assert.rejects(openFile(text('%PDF-1.7\n1 0 obj')), fails('unknown-file'))
+  // A table in UTF-16 has zeros in it, and it is text.
+  const wide = new Uint8Array([
+    0xff,
+    0xfe,
+    ...[...'Capability\nFleet'].flatMap((c) => [c.charCodeAt(0), 0]),
+  ])
+  assert.equal(await kind(wide), 'table')
 })
 
 // PowerPoint --------------------------------------------------------------------------------------

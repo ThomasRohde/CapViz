@@ -50,7 +50,7 @@ export const fog = defineView({
       min: 3,
       max: 36,
       step: 1,
-      default: 14,
+      default: 12,
       unit: 'months',
     },
   ],

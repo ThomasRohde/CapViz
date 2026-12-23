@@ -9,7 +9,7 @@ authors:
   - family-names: Rohde
     given-names: Thomas
 version: 1.1.0
-date-released: '2026-12-23'
+date-released: '2026-12-24'
 license: MIT
 repository-code: https://github.com/ThomasRohde/CapViz
 url: https://thomasrohde.github.io/CapViz/
