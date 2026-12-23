@@ -30,7 +30,7 @@ import { division } from './division.js'
 import { eyes } from './eyes.js'
 import { forecast } from './forecast.js'
 import { fortress } from './fortress.js'
-import { halves } from './halves.js'
+import { balance } from './balance.js'
 import { iceberg } from './iceberg.js'
 import { ladders } from './ladders.js'
 import { orchard } from './orchard.js'
@@ -75,7 +75,7 @@ export {
   fortress,
   orchard,
   autumn,
-  halves,
+  balance,
   circuit,
   eyes,
   forecast,
@@ -118,7 +118,7 @@ export const views: readonly View[] = [
   fortress,
   orchard,
   autumn,
-  halves,
+  balance,
   circuit,
   eyes,
   forecast,
