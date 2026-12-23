@@ -13,7 +13,8 @@ const option = (name) => {
   return i < 0 ? undefined : (process.argv[i + 1] ?? '')
 }
 const out = '.tmp/film'
-const POSTER = 74.6
+// All views are in their place, and the lights are not on yet.
+const POSTER = 74.35
 const fps = Number(option('fps') ?? 60)
 const stills = option('stills')
 const only = process.argv.includes('--sound')
@@ -32,13 +33,16 @@ async function ffmpeg(args) {
 // The last scene shows all views together, from one still picture of each.
 async function tiles() {
   const b = await browser()
-  const page = await b.newPage({ viewport: { width: 1440, height: 1215 } })
+  const page = await b.newPage()
   await page.goto(site.url + 'film/tiles.html')
   await page.waitForFunction('window.ready')
+  await page.setViewportSize(await page.evaluate('size'))
+  const lights = {}
   for (const id of await page.evaluate('ids')) {
-    await page.evaluate((id) => show(id), id)
+    lights[id] = await page.evaluate((id) => show(id), id)
     await page.screenshot({ path: `${out}/tiles/${id}.png` })
   }
+  writeFileSync(out + '/tiles/lights.json', JSON.stringify(lights))
   await b.close()
 }
 

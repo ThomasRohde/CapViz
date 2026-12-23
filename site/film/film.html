@@ -25,6 +25,10 @@
     #layers > div {
       visibility: hidden;
     }
+    /* The pane of a view goes from 800 to 1860, and from 60 to 1020. */
+    #layers > .soft {
+      mask: linear-gradient(90deg, #0000 790px, #000 880px, #000 1780px, #0000 1865px);
+    }
     #layers svg {
       position: absolute;
       overflow: visible;
@@ -83,9 +87,21 @@
     }
     #wall img {
       position: absolute;
-      width: 320.5px;
-      height: 270.5px;
-      object-fit: contain;
+      left: 0;
+      top: 0;
+      transform-origin: 0 0;
+    }
+    .say.finale {
+      left: 0;
+      width: 1920px;
+      gap: 58px;
+      align-items: center;
+      text-align: center;
+      font-size: 232px;
+      color: #fff;
+    }
+    .say.finale small {
+      width: auto;
     }
     #end {
       visibility: hidden;
@@ -98,8 +114,8 @@
     /* The last cells of the wall hold the end card, 4.2 times smaller. */
     .home {
       position: absolute;
-      left: calc(1600px - 1920px / 4.2 / 2);
-      top: calc(945px - 1080px / 4.2 / 2);
+      left: var(--left);
+      top: var(--top);
       width: 1920px;
       height: 1080px;
       transform: scale(calc(1 / 4.2));
@@ -109,10 +125,10 @@
       content: '';
       position: absolute;
       z-index: -1;
-      left: calc(960px - 1344px);
-      top: calc(540px - 567px);
-      width: 2688px;
-      height: 1134px;
+      left: calc(960px - var(--field-w) / 2);
+      top: calc(540px - var(--field-h) / 2);
+      width: var(--field-w);
+      height: var(--field-h);
       background: #087961;
     }
     .home p {
