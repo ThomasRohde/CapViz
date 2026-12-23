@@ -31,6 +31,8 @@ export interface Layout {
   pitch: number
   /** True when all chips in a column share one trace, because there are too many for one each. */
   shared: boolean
+  /** The distance from a chip to the open end of its switch. */
+  reach: number
 }
 
 interface Side {
@@ -51,8 +53,6 @@ function divide(parts: readonly { node: Node; leaves: Node[] }[], rows: number):
   return best!
 }
 
-const stub = 15
-
 /**
  * The processor is in the middle. Each chip has its own trace to it. The order of the traces is such that
  * none crosses another one: the inner columns leave first, and the chips near the processor leave first
@@ -69,12 +69,22 @@ export function plan(
 ): Layout {
   const count = sum(parts.map((p) => p.leaves.length))
   const shared = count > 130 || width * height < 520000
+  // In a small space, each part of the board is smaller, so that the chips keep room for their names.
+  const small = width < 1000
+  const stub = small ? 10 : 15
   const core = {
     width: clamp(width * 0.3, 200, 430),
-    height: clamp(height * 0.2, 82, 176),
+    height: clamp(height * (count < 20 ? 0.32 : 0.2), 82, count < 20 ? 260 : 176),
   }
-  const pitch = shared ? 5 : clamp(Math.min(width, height) / 220, 2.8, 3.9)
-  const wayOf = (rows: number) => (shared ? 1 : rows) * pitch + stub + 8
+  const pitch = shared ? (small ? 4 : 5) : clamp(Math.min(width, height) / 220, 2.8, 3.9)
+  /** The free space at the other side of a chip, and between the chips and the processor. */
+  const margin = small ? 5 : 8,
+    room = small ? 10 : 15
+  /** The space between two chips of a column. */
+  const gapOf = (row: number) => Math.min(8.5, row * (small ? 0.2 : 0.24))
+  /** The distance from the corner of the processor to its first pin. */
+  const first = small ? 7 : 12
+  const wayOf = (rows: number) => (shared ? 1 : rows) * pitch + stub + (small ? 4 : 8)
   /** The traces that run from one side of the processor to one side of the board. */
   const lanes = (side: Side, rows: number) => {
     const w = width / Math.max(1, side.columns)
@@ -85,15 +95,18 @@ export function plan(
     const rows = i + 1
     const [a, b] = divide(parts, rows)
     const columns = Math.max(a.columns, b.columns)
-    const free = 58
+    const free = height < 560 ? 46 : 58
     const band = Math.max(
       core.height,
-      (lanes(a, rows) + lanes(b, rows)) * pitch + 24 + (width > 800 ? free : 40),
+      (lanes(a, rows) + lanes(b, rows)) * pitch + (small ? 14 : 24) + (width > 800 ? free : 40),
     )
-    const w = Math.min(190, width / columns - wayOf(rows) - 8),
-      h = Math.min(66, ((height - band - 30) / 2 - title - foot / 2) / rows - 8)
+    const w = Math.min(190, width / columns - wayOf(rows) - margin)
+    const row = ((height - band - 2 * room) / 2 - title - foot / 2) / rows
+    const h = Math.min(66, row - gapOf(row))
+    // Few empty places give a calm board and wide areas.
+    const full = count / (rows * (a.columns + b.columns))
     const size = Math.min(w / 2.35, h, 60)
-    return { rows, a, b, band, score: size < 8 ? size / 100 : names(w, h) + size / 90 }
+    return { rows, a, b, band, score: size < 8 ? size / 100 : names(w, h) + size / 90 + 0.9 * full }
   })
   const { rows, a, b, band } = tries.sort((p, q) => q.score - p.score || p.rows - q.rows)[0]
   const middle = (height - foot) / 2
@@ -112,11 +125,11 @@ export function plan(
     const above = s === 0
     const w = width / Math.max(1, side.columns)
     const way = wayOf(rows)
-    const edge = above ? processor.y - 15 : processor.y + band + 15
+    const edge = above ? processor.y - room : processor.y + band + room
     const high = (above ? edge : height - foot - edge) - title
-    const row = Math.min(high / rows, 118)
-    const chipH = row - Math.min(8.5, row * 0.24)
-    const chipW = Math.min(w - way - 8, 270)
+    const row = Math.min(high / rows, 190)
+    const chipH = row - gapOf(row)
+    const chipW = Math.min(w - way - margin, 380)
     // Columns from the middle to the outside, so that the inner ones get the first traces.
     const columns: { x: number; nodes: Node[]; left: boolean }[] = []
     let k = 0
@@ -143,7 +156,7 @@ export function plan(
       const own = columns.filter((q) => q.left === left).sort((p, q) => (left ? q.x - p.x : p.x - q.x))
       let lane = 0
       for (const q of own) {
-        const pad = Math.max(0, (w - way - 8 - chipW) / 2)
+        const pad = Math.max(0, (w - way - margin - chipW) / 2)
         const x = left ? q.x + pad + way : q.x + w - pad - way - chipW
         const track = (i: number) =>
           left ? x - stub - 2 - (shared ? 0 : i) * pitch : x + chipW + stub + 2 + (shared ? 0 : i) * pitch
@@ -172,7 +185,7 @@ export function plan(
             if (!shared || i === 0) pins.push({ at: [tx, py], way: [0, above ? -1 : 1] })
           } else {
             const at = lane + (shared ? 0 : i)
-            const ly = above ? processor.y + 12 + at * pitch : processor.y + band - 12 - at * pitch
+            const ly = above ? processor.y + first + at * pitch : processor.y + band - first - at * pitch
             const px = left ? processor.x : processor.x + core.width
             const bend = Math.min(20, Math.abs(px - tx) * 0.6)
             start = [
@@ -195,8 +208,8 @@ export function plan(
     }
   })
   // The signs at the left and the right are at the same height, between all traces.
-  const high = processor.y + 12 + Math.max(used.left[0], used.right[0]) * pitch,
-    low = processor.y + band - 12 - Math.max(used.left[1], used.right[1]) * pitch
+  const high = processor.y + first + Math.max(used.left[0], used.right[0]) * pitch,
+    low = processor.y + band - first - Math.max(used.left[1], used.right[1]) * pitch
   const gap = { y: high, height: Math.max(0, low - high) }
   return {
     areas,
@@ -212,5 +225,6 @@ export function plan(
     },
     pitch,
     shared,
+    reach: small ? 9 : 14,
   }
 }
