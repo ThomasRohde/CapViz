@@ -12,7 +12,7 @@ export const contact = defineView({
   question: 'Where are the natural seams in the organisation?',
   family: 'connection',
   guide:
-    'Read down from two capabilities. A dark cell where they meet shows a strong link. Coloured triangles are the domains. The top line shows the link traffic across each cut. A low point is a natural seam.',
+    'Read down from two capabilities. The colour of the cell where they meet shows how strong the link is. Coloured triangles are the domains. The top line shows the link traffic across each cut. A low point is a natural seam.',
   aspect: 1.9,
   channels: [
     {

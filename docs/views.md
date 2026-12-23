@@ -62,7 +62,7 @@ Id: `patchwork`
 
 ### Iris
 
-**How far is each capability from its target?** The full model in one circle. Each spoke is one capability. Solid colour shows the value now. Pale colour shows the gap. The dark edge is the target.
+**How far is each capability from its target?** The full model in one circle. Each spoke is one capability. Solid colour shows the value now. Pale colour shows the gap. The line at the end is the target.
 
 ![Iris](images/iris.webp)
 
@@ -118,7 +118,7 @@ Id: `fog`
 
 ### Territory map
 
-**Where does the money go?** Land area shows the size of the measure. Each country is a domain. Black lines are the borders of domains. White lines are the borders of groups. Point at a small area to see its name.
+**Where does the money go?** Land area shows the size of the measure. Each country is a domain. Thick lines are the borders of domains. Thin lines are the borders of groups. Point at a small area to see its name.
 
 ![Territory map](images/territory.webp)
 
@@ -130,7 +130,7 @@ Id: `territory`
 
 ### Relief
 
-**Where is a lot of money on weak ground?** This is the capability map with a second measure. The height of a block shows one measure and the colour of its roof shows the other. Look for high blocks with pale roofs. In each group, high blocks are at the back.
+**Where is a lot of money on weak ground?** This is the capability map with a second measure. The height of a block shows one measure and the colour of its roof shows the other. Look for high blocks with a roof at the low end of the scale. In each group, high blocks are at the back.
 
 ![Relief](images/relief.webp)
 
@@ -172,7 +172,7 @@ Id: `sealevel`
 
 ### Transit map
 
-**How does value flow through the capabilities?** Each line is a journey. Each station is a capability. A large station is on two journeys or more, so a fault there stops them all. A yellow station is weak.
+**How does value flow through the capabilities?** Each line is a journey. Each station is a capability. A large station with a number is on that many journeys, so a fault there can touch them all. A yellow station is weak.
 
 ![Transit map](images/transit.webp)
 
@@ -187,7 +187,7 @@ Id: `transit`
 
 ### Contact map
 
-**Where are the natural seams in the organisation?** Read down from two capabilities. A dark cell where they meet shows a strong link. Coloured triangles are the domains. The top line shows the link traffic across each cut. A low point is a natural seam.
+**Where are the natural seams in the organisation?** Read down from two capabilities. The colour of the cell where they meet shows how strong the link is. Coloured triangles are the domains. The top line shows the link traffic across each cut. A low point is a natural seam.
 
 ![Contact map](images/contact.webp)
 
@@ -256,7 +256,7 @@ Id: `pulse`
 
 ### Score
 
-**Who plays, and when, in one journey?** This is a music score. Each staff is a domain. Each note is a capability at work. A black bar is a rest. A yellow column is a chord, where many domains must play together.
+**Who plays, and when, in one journey?** This is a music score. Each staff is a domain. Each note is a capability at work. A short thick bar is a rest. A yellow column is a chord, where many domains must play together.
 
 ![Score](images/score.webp)
 

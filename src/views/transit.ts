@@ -1,5 +1,5 @@
 import type { Item } from '../model/types.js'
-import { path, rect } from '../scene/node.js'
+import { circle, path, rect } from '../scene/node.js'
 import { overlap, rounded } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import { metro } from '../scene/metro.js'
@@ -27,7 +27,7 @@ export const transit = defineView({
   question: 'How does value flow through the capabilities?',
   family: 'connection',
   guide:
-    'Each line is a journey. Each station is a capability. A large station is on two journeys or more, so a fault there stops them all. A yellow station is weak.',
+    'Each line is a journey. Each station is a capability. A large station with a number is on that many journeys, so a fault there can touch them all. A yellow station is weak.',
   channels: [
     {
       key: 'journeys',
@@ -144,10 +144,15 @@ export const transit = defineView({
         )
       : 0
     const weak = new Set(scores.filter((s) => s.value <= limit).map((s) => s.node.id))
+    // A capability can stand on lines that do not meet. Each of its stations then shows the same number.
+    const uses = new Map<string, Set<number>>()
+    plan.stops.forEach((s) =>
+      s.lines.forEach((q) => uses.set(s.key, (uses.get(s.key) ?? new Set()).add(q.line))),
+    )
     const boxes: Box[] = []
     const small = plan.stops
-      .map((stop) => ({ stop, hub: stop.lines.length > 1 }))
-      .sort((a, b) => Number(b.hub) - Number(a.hub))
+      .map((stop) => ({ stop, hub: uses.get(stop.key)!.size > 1 }))
+      .sort((a, b) => b.stop.lines.length - a.stop.lines.length || Number(b.hub) - Number(a.hub))
     const marks = small.map(({ stop, hub }) => {
       const node = byId.get(stop.key)!
       const x = X(stop.column)
@@ -193,6 +198,12 @@ export const transit = defineView({
           'stroke-width': hub ? 4.4 : 3.4,
           'data-mark': 1,
         }),
+        hub &&
+          c.label(x, (top + bottom) / 2 + r * 0.42, String(uses.get(stop.key)!.size), r * 1.2, {
+            'text-anchor': 'middle',
+            'font-weight': 700,
+            fill: '#102B35',
+          }),
         c.lines(
           box.way < 0 ? box.x + box.width : box.way > 0 ? box.x : x,
           box.y + fit.size * 0.86,
@@ -244,20 +255,31 @@ export const transit = defineView({
         ],
       })
     c.legends.push({
-      type: 'items',
-      items: [{ label: 'Station on two journeys or more', color: c.ink, shape: 'ring' }],
+      type: 'art',
+      label: 'Station on 2 journeys or more',
+      width: 24,
+      height: 24,
+      marks: [
+        circle(12, 12, 9.5, {
+          fill: c.theme.dark ? '#EAF2F4' : '#FFFFFF',
+          stroke: c.theme.dark ? '#5B6D76' : c.ink,
+          'stroke-width': 3.4,
+        }),
+        c.label(12, 16.2, '2', 12, { 'text-anchor': 'middle', 'font-weight': 700, fill: '#102B35' }),
+      ],
     })
-    const uses = new Map<string, Set<number>>()
-    plan.stops.forEach((s) =>
-      s.lines.forEach((q) => uses.set(s.key, (uses.get(s.key) ?? new Set()).add(q.line))),
-    )
     const hubs = [...uses]
       .filter(([, u]) => u.size > 1)
       .sort((a, b) => b[1].size - a[1].size)
       .map(([k, u]) => ({ node: byId.get(k)!, n: u.size }))
     if (hubs.length)
       c.find(
-        'A fault at ' + hubs[0].node.short + ' stops ' + hubs[0].n + ' of ' + items.length + ' journeys.',
+        hubs[0].node.short +
+          ' is on ' +
+          hubs[0].n +
+          ' of ' +
+          items.length +
+          ' journeys, more than any other.',
         [hubs[0].node],
       )
     const risk = hubs.filter((q) => weak.has(q.node.id))

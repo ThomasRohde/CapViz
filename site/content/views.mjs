@@ -328,7 +328,7 @@ export const pages = {
     lead: 'For the people who own a customer journey. Use it to see which capability they share with other journeys.',
     read: [
       'Each line is a journey. Each station is a capability on its way.',
-      'A large station is on two journeys or more. A fault there stops them all.',
+      'A large station is on two journeys or more, and its number says how many. A fault there can touch them all.',
       'A yellow station is weak.',
     ],
     wide: true,

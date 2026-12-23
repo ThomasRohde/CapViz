@@ -279,6 +279,8 @@ export const compass = defineView({
       .filter((m) => m.of(me) !== undefined)
       .map((m) => m.label + ' ' + m.text(m.of(me)))
     const lines = facts.slice(0, tall > 70 ? 3 : 2).map((f) => c.text.cut(f, 13, half * 2 - 16))
+    // A small card has room for the name, and then for as many facts as fit.
+    while (lines.length && name.height + 22 + lines.length * 17 > tall * 2 - 12) lines.pop()
     const all = name.height + 22 + lines.length * 17
     c.add(
       c.cap(

@@ -67,7 +67,8 @@ export const fog = defineView({
       ),
     )
     const r = map.radius
-    const veil = c.theme.dark ? '#5B6D76' : '#E9EEF0'
+    // Warm, so that nobody takes old data for a low value.
+    const veil = c.theme.dark ? '#5B6D76' : '#E8E1D6'
     const old = leaves.map((l) => {
       const a = age.of(l)
       return a === undefined ? 1 : clamp(((a + plus) / good - 0.357) / 1.071, 0, 1)
@@ -174,7 +175,7 @@ export const fog = defineView({
       items: domains.map((d) => ({ label: d.short, color: c.color(d), shape: 'line' })),
     })
     c.scaleLegend(m)
-    c.legends.push({ type: 'items', items: [{ label: 'Old data', color: veil }] })
+    c.legends.push({ type: 'items', items: [{ label: 'Old data (?)', color: veil }] })
     c.find(
       (plus ? 'In ' + count(plus, 'month') + ', with no new assessments, ' : 'Today, ') +
         clear.length +

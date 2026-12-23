@@ -125,10 +125,48 @@ export const shockwave = defineView({
     const gap = Math.min(0.06, 0.5 / domains.length)
     const step = (2 * Math.PI - domains.length * gap) / leaves.length
     const hit = (l: Node) => l !== start && (time.get(l) ?? Infinity) <= end
+    // A name has room when no name that came earlier is on its place. The first to feel the failure go first.
+    const struckOf = domains.map((d) => d.leaves.filter(hit))
+    const sector = domains.map((d) => d.leaves.length * step)
+    const size = Math.max(9, Math.min(13.5, R / 28))
+    const named = new Set<Node>()
+    // The labels of the rings keep their places at the top.
+    const placed: { t: number; from: number; to: number; half: number }[] = stops.map(([t, label]) => {
+      const y = ringAt(t) + (t === end ? 13 : 11)
+      return { t: -Math.PI / 2, from: y - 9, to: y + 9, half: c.text.width(label, 12, 600) / 2 + 7 }
+    })
+    let turn = -Math.PI / 2 + gap / 2
+    const wish = domains.flatMap((_, di) => {
+      const from = turn
+      turn += sector[di] + gap
+      return struckOf[di].map((l, k) => {
+        const at = ringAt(time.get(l)!)
+        const long = c.text.width(l.short, size, 600) + 10
+        const inward = at > (r0 + r1) / 2
+        return {
+          l,
+          half: size * 0.46,
+          t: from + ((k + 0.5) * sector[di]) / struckOf[di].length,
+          from: inward ? at - long : at,
+          to: inward ? at : at + long,
+        }
+      })
+    })
+    for (const w of wish.sort((p, q) => time.get(p.l)! - time.get(q.l)!)) {
+      if (time.get(w.l)! > now) continue
+      const free = placed.every((p) => {
+        const near = Math.max(w.from, p.from)
+        if (near >= Math.min(w.to, p.to)) return true
+        const turnBy = Math.abs(Math.atan2(Math.sin(w.t - p.t), Math.cos(w.t - p.t)))
+        return Math.max(near, 1) * turnBy >= w.half + p.half
+      })
+      if (!free) continue
+      named.add(w.l)
+      placed.push(w)
+    }
     let a = -Math.PI / 2 + gap / 2
     const rays: Mark[] = [],
       dots: Mark[] = []
-    const size = Math.max(9, Math.min(13.5, R / 28))
     for (const d of domains) {
       const from = a,
         to = a + d.leaves.length * step
@@ -191,7 +229,7 @@ export const shockwave = defineView({
         ),
       )
       // Capabilities that feel the failure share the full sector, so that their names have room.
-      const struck = d.leaves.filter(hit)
+      const struck = struckOf[domains.indexOf(d)]
       d.leaves.forEach((l, i) => {
         const k = struck.indexOf(l)
         const t = k < 0 ? from + (i + 0.5) * step : from + ((k + 0.5) * (to - from)) / struck.length
@@ -209,7 +247,7 @@ export const shockwave = defineView({
             { x: x - 6, y: y - 6, width: 12, height: 12 },
             { opacity: k >= 0 && !lit ? 0.3 : null },
             circle(x, y, k >= 0 ? 5.5 : 3, { fill: k >= 0 ? pale : '#5E7F8F', 'data-mark': 1 }),
-            k >= 0 &&
+            named.has(l) &&
               c.label(0, 0, l.short, size, {
                 x: end1 ? -10 : 10,
                 y: null,

@@ -9,7 +9,7 @@ export const iris = defineView({
   question: 'How far is each capability from its target?',
   family: 'quality',
   guide:
-    'The full model in one circle. Each spoke is one capability. Solid colour shows the value now. Pale colour shows the gap. The dark edge is the target.',
+    'The full model in one circle. Each spoke is one capability. Solid colour shows the value now. Pale colour shows the gap. The line at the end is the target.',
   aspect: 1.5,
   channels: [
     {

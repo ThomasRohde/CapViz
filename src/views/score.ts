@@ -15,7 +15,7 @@ export const score = defineView({
   question: 'Who plays, and when, in one journey?',
   family: 'change',
   guide:
-    'This is a music score. Each staff is a domain. Each note is a capability at work. A black bar is a rest. A yellow column is a chord, where many domains must play together.',
+    'This is a music score. Each staff is a domain. Each note is a capability at work. A short thick bar is a rest. A yellow column is a chord, where many domains must play together.',
   aspect: 1.55,
   channels: [
     {

@@ -124,7 +124,8 @@ export const mobile = defineView({
       const by = y0 + 22 * k
       const B = beam(main.hang, by, X, main.angle, 14 * k)
       wires.push(
-        wire('M' + n(main.hang) + ' ' + n(y0 - 200) + 'V' + n(by), 2),
+        wire('M' + n(main.hang) + ' ' + n(lane ? y0 : y0 - 200) + 'V' + n(by), 2),
+        ...(lane ? [wire('M' + n(main.hang - 26) + ' ' + n(y0) + 'h52', 3.2)] : []),
         wire(B.d, 3.2),
         circle(main.hang, by, 5, { fill: c.ink }),
       )

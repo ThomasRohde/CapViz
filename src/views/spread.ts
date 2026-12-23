@@ -109,21 +109,24 @@ export const spread = defineView({
           const by = new Map<number, Node[]>()
           for (const v of values) by.set(v.value, [...(by.get(v.value) ?? []), v.node])
           for (const [v, nodes] of by) {
-            const gap = Math.min(r * 2.1, 46 / nodes.length)
-            const from = at(v) - ((nodes.length - 1) * gap) / 2
+            // Equal values stand above each other, so that each dot is at its true value.
+            const many = nodes.length
+            const dot = Math.max(2, Math.min(r, (pitch * 0.94) / (2 * many)))
+            const step = many > 1 ? Math.min(dot * 2, (pitch * 0.94 - 2 * dot) / (many - 1)) : 0
             nodes.forEach((l, i) => {
-              const cx = from + i * gap
+              const cx = at(v)
+              const dy = cy + (i - (many - 1) / 2) * step
               marks.push(
                 c.cap(
                   l,
-                  { x: cx - r, y: cy - r, width: 2 * r, height: 2 * r },
+                  { x: cx - dot, y: dy - dot, width: 2 * dot, height: 2 * dot },
                   {},
-                  circle(cx, cy, r, { fill: hue, stroke: c.ground, 'stroke-width': 2 }),
+                  circle(cx, dy, dot, { fill: hue, stroke: c.ground, 'stroke-width': many > 1 ? 1 : 2 }),
                 ),
               )
             })
             if (far && (v === lo || v === hi) && size >= 10) {
-              const off = ((nodes.length - 1) * gap) / 2 + r + 6
+              const off = r + 6
               const room = v === lo ? at(v) - off - (x + nameW + chip + 20) : x + laneW - at(v) - off
               const left = v === lo && room > 60
               const text = nodes.map((l) => l.short).join(', ')
@@ -156,14 +159,15 @@ export const spread = defineView({
     c.scaleLegend(m)
     c.legends.push({ type: 'items', items: [{ label: 'One capability', color: c.quiet, shape: 'dot' }] })
     wide.sort((a, b) => b.range - a.range)
+    const widest = wide.filter((w) => w.range === wide[0].range)
     if (wide.length)
       c.find(
         'The mean hides a wide spread in ' +
           wide.length +
           ' of ' +
           groups.length +
-          ' groups. The widest is ' +
-          list(wide.filter((w) => w.range === wide[0].range).map((w) => w.group.short)) +
+          (widest.length > 1 ? ' groups. The widest are ' : ' groups. The widest is ') +
+          list(widest.map((w) => w.group.short)) +
           ', with ' +
           m.text(wide[0].range) +
           ' between the lowest and the highest.',
