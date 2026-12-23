@@ -15,6 +15,8 @@ const types = {
   '.md': 'text/plain; charset=UTF-8',
   '.txt': 'text/plain; charset=UTF-8',
   '.tsv': 'text/plain; charset=UTF-8',
+  '.csv': 'text/csv; charset=UTF-8',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   '.woff2': 'font/woff2',
 }
 const pages = process.argv.includes('--pages')
