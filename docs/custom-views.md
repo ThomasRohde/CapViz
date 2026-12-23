@@ -74,18 +74,18 @@ A channel tells which data the view needs. CapViz connects it to the model, and 
 | `links` | `c.links` | All links |
 | `baseline` | `c.atlas.baseline` | The earlier version |
 
-Give the `roles` that fit, with the best one first. Without one of these roles, the view stays closed, because a wrong attribute gives a wrong picture. `any: 'unknown'` also accepts an attribute without a role, and `any: true` accepts each attribute of the correct type. `optional: true` means that the view also works without it: then use `c.maybe(key)`. The `hint` tells a reader how to add the data.
+Give the `roles` that fit, with the best one first. `any: true` accepts each attribute of the correct type. `any: 'unknown'` accepts only one that has no role, because an attribute with another role says something else: a cost is not a maturity. `optional: true` means that the view also works without it: then use `c.maybe(key)`. The `hint` tells a reader how to add the data.
 
 ## The tools of `draw`
 
 - `c.width` and `c.height` are the space for the view. Fill it. The legend and the poster parts have their own space.
 - `c.cap(node, box, attributes, ...marks)` holds the marks of one capability. Use it for each capability, because the selection, the keys and the movement need it.
 - `c.label`, `c.lines` and `c.block` write text. `c.text.cut`, `c.text.fit` and `c.text.place` make a name fit in a space, and `c.text.width` measures it.
-- `c.color(node)` is the colour of the domain. `c.scale(part)` and `c.heat(part)` are colours for a value from 0 to 1. `c.on(fill)` is a colour for text on a shape. `c.tint` and `c.shade` make a colour paler or stronger.
+- `c.color(node)` is the colour of the domain. `c.scale(part)` and `c.heat(part)` are colours for a value from 0 to 1. `c.on(fill)` is a colour for text on a shape. `c.tone(color, ground)` is the same colour, made strong enough to read on the ground. `c.tint` and `c.shade` make a colour paler or stronger.
 - `c.atlas` has [the domains, the groups and the capabilities](library.md#the-atlas).
 - `c.find(text, nodes)` adds a finding. Write one short sentence that is true for the data.
 - `c.legends`, `c.domainLegend()` and `c.scaleLegend(measure)` make the legend.
-- `c.keep(key, make)` keeps a slow layout.
+- `c.keep(key, make)` keeps a slow layout. The model, the size, the names and the menus are in the key already. Add each parameter that the layout uses, such as `c.keep('rows ' + hours, …)`.
 - `shapes` has `rect`, `circle`, `path`, `line`, `g` and `h` for any SVG element.
 
 ## Parameters
@@ -121,6 +121,8 @@ const view = defineView({
 - A capability in the picture can stand for hundreds of others. `c.atlas.below(node)` tells how many. So do not write "82 capabilities" in a finding when that is only the visible number. `c.atlas.total` is the number at all levels.
 
 A view can also hold all levels on one sheet, as the [deep map](views.md#deep-map) does. Give it `sheet`, a function that gets the atlas, the width and the height, and gives the box of each capability as a `Map`. The view then draws again at each step of a zoom, and `c.window` is the part that is visible. [The deep map](../src/views/deep.ts) is the example to read.
+
+A channel with `kind: 'links'` can have `whole: true`. Then the view gets the links to and from other parts of the model too, also when the reader has opened only one part.
 
 ## Slow movement
 

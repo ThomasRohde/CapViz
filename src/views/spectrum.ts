@@ -4,8 +4,10 @@ import type { Child, Mark } from '../scene/node.js'
 import { clamp, draw, overlap } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import { borderOf, glow, spectroscope } from './spectrum-light.js'
-import { cluster } from './spectrum-order.js'
-import type { Branch } from './spectrum-order.js'
+import { areaOf, nameMarks, naming } from './spectrum-names.js'
+import type { Names } from './spectrum-names.js'
+import { cluster, kin, pickItems } from './spectrum-order.js'
+import type { Branch, Kin } from './spectrum-order.js'
 import { count, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
 
@@ -21,6 +23,7 @@ export const spectrum = defineView({
   title: 'Spectrum',
   question: 'Who does the same work?',
   family: 'overview',
+  limit: 130,
   guide:
     'Each dark strip is one item, such as a unit or a system. A bright line shows each capability that it has. Strips with many equal lines stand together. The white frame and the brackets show how much they share.',
   aspect: 1.6,
@@ -47,16 +50,16 @@ export const spectrum = defineView({
   ],
   draw(c) {
     const set = c.atlas.sets.get(String(c.param('strips'))) ?? c.set('set')!
-    const items = set.items.filter((i) => i.nodes.length)
-    const { root, share } = c.atlas.memo('spectrum ' + set.id, () => cluster(items))
-    const order = root.items
-    const top = closest(items, share)
-    const plan = layout(c, items.length)
+    const all = set.items.filter((i) => i.nodes.length)
+    const ties = kinOf(c, set)
+    const scene = c.keep('spectrum ' + set.id, () => arrange(c, set.id, all, ties))
+    const { plan, items, order, top, root } = scene
+    const other = top.share < weak ? closer(c, set) : undefined
     c.add(
       spectroscope(c, plan, (l) => top.share > 0 && top.both.has(l)),
-      strips(c, plan, set, items, order, top),
+      strips(c, plan, set, all, items, order, top),
       tree(c, plan, root, order, top),
-      headline(c, plan, items, top),
+      headline(c, plan, items, top, other),
     )
     c.legends.push({
       type: 'items',
@@ -73,14 +76,81 @@ export const spectrum = defineView({
           : []),
       ],
     })
-    findings(c, items, share, top)
+    findings(c, all, ties, items, top, other)
     c.description =
       count(items.length, 'dark strip') +
+      (items.length < all.length ? ' of ' + all.length : '') +
       ' with a bright line for each capability of an item in ' +
       set.label +
       '. Strips with the same lines are beside each other.'
   },
 })
+
+/** Below this part in common, the view tells which other set has more. */
+const weak = 0.2
+
+const kinOf = (c: Context, set: ItemSet): Kin =>
+  c.atlas.memo('spectrum kin ' + set.id, () => kin(set.items.filter((i) => i.nodes.length)))
+
+/** Another set that answers the question better: the one with the most capabilities in two strips or more. */
+interface Other {
+  set: ItemSet
+  names: string
+  share: number
+  both: Node[]
+}
+function closer(c: Context, set: ItemSet): Other | undefined {
+  const found = setsOf(c)
+    .filter((s) => s !== set)
+    .map((s) => {
+      const { best, uses } = kinOf(c, s)
+      return { s, share: Math.max(...best), shared: [...uses.values()].filter((n) => n > 1).length }
+    })
+    .filter((x) => x.share >= weak)
+    .sort((a, b) => b.shared - a.shared)[0]
+  if (!found) return undefined
+  const items = found.s.items.filter((i) => i.nodes.length)
+  const ties = kinOf(c, found.s)
+  const one = ties.best.findIndex((b) => b > found.share - 1e-9)
+  const two = items[ties.with[one]]
+  return {
+    set: found.s,
+    names: list([items[one].name, two.name]),
+    share: found.share,
+    both: items[one].nodes.filter((l) => two.nodes.includes(l)),
+  }
+}
+
+/** The strips to show, their order, and the place of each part. */
+interface Scene {
+  items: readonly Item[]
+  order: readonly number[]
+  root: Branch
+  top: Twins
+  plan: Plan
+}
+function arrange(c: Context, id: string, all: readonly Item[], ties: Kin): Scene {
+  // A strip that is thinner than its name does not help the reader, so a long list shows a part.
+  const least = Math.max(9.4, c.text.floor)
+  const make = (room: number): Scene => {
+    const items = pickItems(all, ties, room)
+    const { root, share } = c.atlas.memo('spectrum ' + id + ' ' + items.length, () => cluster(items))
+    const top = closest(items, share)
+    const uses = items.length === all.length ? ties.uses : kin(items).uses
+    return {
+      items,
+      root,
+      order: root.items,
+      top,
+      plan: layout(c, items.length, items.length < all.length, uses, top.share > 0 ? top.both : new Set()),
+    }
+  }
+  const across = c.height > c.width * 1.1 ? c.width : c.height
+  const first = make(Math.max(2, Math.floor(across / least)))
+  const { row } = first.plan
+  if (row >= least || first.items.length < 3) return first
+  return make(Math.max(2, Math.floor((row * first.items.length - 16) / least)))
+}
 
 /** The items that have the most in common: two items, or all the ones that are equal. */
 interface Twins {
@@ -124,6 +194,8 @@ interface Plan {
   body: number
   row: number
   gap: number
+  /** The names of the capabilities beside the reference strip. */
+  told: Names
   /** The room for the names of the strips and for the tree. */
   names: number
   tree: number
@@ -131,7 +203,14 @@ interface Plan {
   box: (u: number, v: number, du: number, dv: number) => Box
 }
 
-function layout(c: Context, strips: number): Plan {
+function layout(
+  c: Context,
+  strips: number,
+  /** True when there are more strips than the view shows. A line of text tells it. */
+  part: boolean,
+  uses: ReadonlyMap<Node, number>,
+  both: ReadonlySet<Node>,
+): Plan {
   const { leaves, domains } = c.atlas
   const tall = c.height > c.width * 1.1
   const along = tall ? c.height : c.width
@@ -144,16 +223,20 @@ function layout(c: Context, strips: number): Plan {
   const pitch = (u1 - u0 - space * (domains.length - 1)) / leaves.length
   // Two lines of the smallest text fit in the reference strip.
   const thick = Math.max(tall ? 24 : clamp(across * 0.045, 24, 40), 2.4 * c.text.floor)
-  // The names of the capabilities need this much room beside the reference strip.
-  const size = nameSize(c, pitch)
-  const most = Math.max(...leaves.map((l) => c.text.width(l.short, size, 700)))
+  const at = (l: Node) => u0 + l.index * pitch + l.domain.index * space
+  const most = tall ? 126 : Math.max(104, across * 0.19)
+  const told = naming(c, { tall, u0, u1, pitch, at }, uses, both, most - 34)
   // With a small number of capabilities, a name fits in the width of its own line.
-  const level = !tall && pitch > most + 10
-  const long = level ? 40 : clamp(most + 18, 60, tall ? 126 : Math.max(104, across * 0.17))
+  const level = !tall && !told.moved && pitch > told.long + 10
+  // The names of the capabilities need this much room beside the reference strip.
+  const long = level
+    ? 40
+    : clamp(told.long + told.lead + 12, 60, tall || told.moved ? most : Math.max(104, across * 0.17))
   // Two or three strips do not need all the room, so the light gets more of it.
   const head = tall ? clamp(across * 0.19, 110, 150) : clamp(across * (strips > 12 ? 0.27 : 0.32), 110, 330)
-  const row = Math.min((across - head - thick - long - 4) / strips, tall ? 90 : 150)
-  const free = across - thick - long - 4 - row * strips
+  const foot = 4 + (part ? 16 : 0)
+  const row = Math.min((across - head - thick - long - foot) / strips, tall ? 90 : 150)
+  const free = across - thick - long - foot - row * strips
   const start = tall ? head : Math.min(free, across * 0.5)
   const ref = [start, start + thick] as const
   return {
@@ -162,7 +245,8 @@ function layout(c: Context, strips: number): Plan {
     u0,
     u1,
     pitch,
-    at: (l) => u0 + l.index * pitch + l.domain.index * space,
+    at,
+    told,
     ref,
     body: start + thick + long,
     row,
@@ -175,23 +259,23 @@ function layout(c: Context, strips: number): Plan {
   }
 }
 
-/** The size of the names of the capabilities. The host can ask for a larger one. */
-const nameSize = (c: Context, pitch: number) => Math.max(c.text.floor, clamp(pitch * 0.93, 9.5, 13.5))
-
 const block = (b: Box, attrs: Mark['attrs']) => rect(b.x, b.y, b.width, b.height, attrs)
 /** The reference strip with the names, and one strip for each item. */
 function strips(
   c: Context,
   p: Plan,
   set: ItemSet,
+  all: readonly Item[],
   items: readonly Item[],
   order: readonly number[],
   top: Twins,
 ): Child[] {
   const { leaves, domains } = c.atlas
   const has = items.map((i) => new Set(i.nodes))
+  const users = new Map<Node, string[]>(leaves.map((l) => [l, []]))
+  for (const i of all) for (const l of new Set(i.nodes)) users.get(l)?.push(i.name)
   for (const l of leaves) {
-    const own = items.filter((_, i) => has[i].has(l)).map((i) => i.name)
+    const own = users.get(l)!
     c.note(l, own.length === 1 ? 'In one strip' : 'In ' + own.length + ' strips', list(own, 4) || 'none')
   }
   const tallRow = p.row - p.gap
@@ -225,7 +309,15 @@ function strips(
     )
   })
   const [v0, v1] = p.ref
-  const names = nameSome(c, p, leaves, both, has)
+  const names = new Map(
+    p.told.list.map((label) => {
+      const own = label.node.leaves
+      const strong = top.share > 0 && own.some(both)
+      const used = own.some((l) => users.get(l)!.length > 0)
+      return [label.node, nameMarks(c, p, p.told, label, { strong, used })]
+    }),
+  )
+  const edge = Math.min(0.5, p.pitch * 0.12)
   const wide = clamp(p.pitch * 0.42, 1.4, 16)
   const soft = Math.min(p.pitch * 0.92, wide * 2.2)
   return [
@@ -258,10 +350,15 @@ function strips(
             }),
           )
       })
-      const cell = p.box(u + 0.5, v0, p.pitch - 1, v1 - v0)
+      const cell = p.box(u + edge, v0, p.pitch - 2 * edge, v1 - v0)
       return c.cap(l, cell, {}, block(cell, { fill: hue, 'data-mark': 1 }), names.get(l), lines)
     }),
+    // The name of a group stands for all its capabilities.
+    ...[...names]
+      .filter(([node]) => node.children.length)
+      .map(([node, mark]) => c.cap(node, areaOf(p, node), { 'data-group': 1 }, mark)),
     ...domainNames(c, p),
+    items.length < all.length && rest(c, p, items.length, all.length - items.length),
     !p.tall &&
       c.block(
         0,
@@ -283,6 +380,18 @@ function strips(
       ),
     top.share > 0 && frame(p, V(order.findIndex((_, k) => near(k))), tallRow, top.items.length),
   ]
+}
+
+/** The number of strips that have no room in the picture. */
+function rest(c: Context, p: Plan, shown: number, hidden: number): Mark {
+  const v = p.body + shown * p.row + 12
+  const text = 'and ' + count(hidden, 'more strip')
+  const attrs = { 'font-weight': 600, fill: c.quiet, 'text-anchor': p.tall ? 'start' : 'end' }
+  if (!p.tall) return c.label(p.names, v, text, 11.5, attrs)
+  return g(
+    { transform: 'translate(' + n(v) + ' ' + n(p.names + 2) + ') rotate(-90)' },
+    c.label(0, 0, text, 11.5, attrs),
+  )
 }
 
 /** One line round the strips that have the most in common. */
@@ -348,49 +457,6 @@ function stripName(c: Context, p: Plan, item: Item, v: number, strong: boolean):
   return p.tall
     ? g({ transform: 'translate(' + n(v) + ' ' + n(p.names + 2) + ') rotate(-90)' }, ...lines(0, 0))
     : g({}, ...lines(p.names, v))
-}
-
-/** The names of the capabilities. When there is no room for all, the ones in the most strips come first. */
-function nameSome(
-  c: Context,
-  p: Plan,
-  leaves: readonly Node[],
-  both: (l: Node) => boolean,
-  has: readonly ReadonlySet<Node>[],
-) {
-  const size = nameSize(c, p.pitch)
-  const uses = new Map(leaves.map((l) => [l, has.filter((s) => s.has(l)).length]))
-  const need = size * 0.96
-  const taken: number[] = []
-  const out = new Map<Node, Mark>()
-  const v = p.ref[1] + 6
-  const room = p.level ? p.pitch - 6 : p.body - p.ref[1] - 12
-  const rank = [...leaves].sort(
-    (a, b) => Number(both(b)) - Number(both(a)) || uses.get(b)! - uses.get(a)! || a.index - b.index,
-  )
-  for (const l of p.pitch >= need ? leaves : rank) {
-    const u = p.at(l) + p.pitch / 2
-    if (p.pitch < need && (!uses.get(l) || taken.some((t) => Math.abs(t - u) < need))) continue
-    taken.push(u)
-    const weight = both(l) ? 700 : 500
-    const text = c.text.cut(l.short, size, room, weight)
-    const attrs = { 'font-weight': weight, fill: both(l) ? '#FFFFFF' : uses.get(l) ? c.quiet : '#5F717D' }
-    out.set(
-      l,
-      p.tall
-        ? c.label(v, u + size * 0.35, text, size, attrs)
-        : p.level
-          ? c.label(u, v + size, text, size, { ...attrs, 'text-anchor': 'middle' })
-          : c.label(0, 0, text, size, {
-              ...attrs,
-              x: null,
-              y: null,
-              'text-anchor': 'end',
-              transform: 'translate(' + n(u + size * 0.35) + ' ' + n(v) + ') rotate(-90)',
-            }),
-    )
-  }
-  return out
 }
 
 /** The names of the domains, in one size, on the reference strip. */
@@ -539,15 +605,23 @@ function beside(x: number, y: number, width: number, height: number, tall: boole
 }
 
 /** The answer in one large number. */
-function headline(c: Context, p: Plan, items: readonly Item[], top: Twins): Mark {
+function headline(c: Context, p: Plan, items: readonly Item[], top: Twins, other: Other | undefined): Mark {
   const names = list(top.items.map((i) => items[i].name))
   const all = together(items, top)
+  const more = other ? ' In ' + other.set.label + ', two strips share ' + percent(other.share) + '.' : ''
   const words =
-    top.share <= 0
+    (top.share <= 0
       ? 'No two strips have the same capability.'
       : top.share > 0.9999
         ? names + ' have the same ' + count(all, 'capability') + '.'
-        : names + ': ' + top.both.size + ' of their ' + all + ' capabilities are in both.'
+        : names +
+          ': ' +
+          top.both.size +
+          ' of their ' +
+          all +
+          ' capabilities ' +
+          (top.both.size === 1 ? 'is' : 'are') +
+          ' in both.') + more
   const full = p.tall ? p.body - 14 : clamp(c.width * 0.2, 170, 260)
   // The words stay above the last beam of the light.
   const low = (wide: number) => (p.tall ? p.u0 - 6 : borderOf(p, c.width - wide) - 8)
@@ -587,16 +661,25 @@ function headline(c: Context, p: Plan, items: readonly Item[], top: Twins): Mark
 const together = (items: readonly Item[], top: Twins) =>
   new Set(top.items.flatMap((i) => items[i].nodes)).size
 
-function findings(c: Context, items: readonly Item[], share: readonly number[][], top: Twins) {
+const percent = (share: number) => Math.max(share > 0 ? 1 : 0, Math.round(share * 100)) + '%'
+
+function findings(
+  c: Context,
+  all: readonly Item[],
+  { best, uses: counts }: Kin,
+  items: readonly Item[],
+  top: Twins,
+  other: Other | undefined,
+) {
   const names = list(top.items.map((i) => items[i].name))
   const shared = [...top.both]
   // The view needs two strips or more, so the plural is always correct.
-  const all = items.length + ' strips'
+  const strips = all.length + ' strips'
   if (top.share <= 0)
     c.find(
-      items.length === 2
+      all.length === 2
         ? names + ' have no capability in common.'
-        : 'No two of the ' + all + ' have a capability in common.',
+        : 'No two of the ' + strips + ' have a capability in common.',
     )
   else if (top.share > 0.9999)
     c.find(names + ' have the same lines: ' + count(shared.length, 'capability') + '.', shared)
@@ -604,8 +687,8 @@ function findings(c: Context, items: readonly Item[], share: readonly number[][]
     c.find(
       names +
         ' share ' +
-        Math.round(top.share * 100) +
-        '% of their capabilities: ' +
+        percent(top.share) +
+        ' of their capabilities: ' +
         shared.length +
         ' of ' +
         together(items, top) +
@@ -613,10 +696,21 @@ function findings(c: Context, items: readonly Item[], share: readonly number[][]
         ' in both.',
       shared,
     )
-  const equal = items.filter((_, i) => share[i].some((s, j) => j !== i && s > 0.9999))
+  if (other)
+    c.find(
+      'Another set has more in common. In ' +
+        other.set.label +
+        ', ' +
+        other.names +
+        ' share ' +
+        percent(other.share) +
+        '.',
+      other.both,
+    )
+  const equal = all.filter((_, i) => best[i] > 0.9999)
   if (equal.length > top.items.length)
-    c.find(equal.length + ' of the ' + all + ' have the same lines as another strip.')
-  const uses = c.atlas.leaves.map((l) => ({ l, n: items.filter((i) => i.nodes.includes(l)).length }))
+    c.find(equal.length + ' of the ' + strips + ' have the same lines as another strip.')
+  const uses = c.atlas.leaves.map((l) => ({ l, n: counts.get(l) ?? 0 }))
   const most = Math.max(...uses.map((u) => u.n))
   const common = uses.filter((u) => u.n === most).map((u) => u.l)
   const none = uses.filter((u) => !u.n).map((u) => u.l)
@@ -640,20 +734,17 @@ function findings(c: Context, items: readonly Item[], share: readonly number[][]
         ' in ' +
         most +
         ' of the ' +
-        all +
+        strips +
         '. That is the most.',
       common,
     )
-  if (items.length > 2 && top.share > 0) {
-    const best = share.map((row, i) => Math.max(...row.filter((_, j) => j !== i)))
+  if (all.length > 2 && top.share > 0) {
     const alone = best.indexOf(Math.min(...best))
-    const item = items[alone]
+    const item = all[alone]
     c.find(
       item.name +
         (best[alone] > 0
-          ? ' is the most different. It shares at most ' +
-            Math.max(1, Math.round(best[alone] * 100)) +
-            '% with another strip.'
+          ? ' is the most different. It shares at most ' + percent(best[alone]) + ' with another strip.'
           : ' is the most different. It has no capability in common with another strip.'),
       item.nodes,
     )

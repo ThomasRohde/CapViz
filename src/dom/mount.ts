@@ -31,7 +31,10 @@ export interface MountOptions extends DrawOptions {
   view?: ViewId | View
   /** The opened capability. The view shows what is inside. `null` is the full model. */
   focus?: string | null
-  /** `false` hides the line above a large model with the path, the levels and the way back. */
+  /**
+   * The line above the view with the path, the levels and the way back. It is there for a large model and for an
+   * opened capability. `false` hides it, and `true` also shows it above a small model.
+   */
   path?: boolean
   /** The selected capability. It can be at any level, also when only the one above it is visible. */
   selected?: string | null
@@ -356,7 +359,7 @@ export class Mounted {
   /** Find the atlas to draw, and show the path above it when the model is large. */
   private settle() {
     const { full } = this.whole
-    this.path.element.hidden = this.options.path === false || !(this.focused || full.total > 200)
+    this.path.element.hidden = !(this.options.path ?? (this.focused !== null || full.total > 200))
     // A sheet always has all of the model. The focus is only the part that is visible.
     this.atlas = this.level(this.view.sheet ? null : this.focused)
     this.stage.classList.toggle('cv-deep', !!this.view.sheet)

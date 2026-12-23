@@ -98,7 +98,23 @@ export function spread(c: Crown, buds: readonly Bud[], domains: readonly Node[],
     used += share
   }
   const groups = [...new Set(buds.map((b) => b.node.group))].map((q) => q.leaves.map((l) => of.get(l)!))
-  const rounds = buds.length > 160 ? 110 : 320
+  const many = buds.length > 400
+  const rounds = many ? 60 : buds.length > 160 ? 110 : 320
+  /** Two leaves that are too near push each other away. */
+  const push = (i: number, j: number) => {
+    const dx = places[j][0] - places[i][0],
+      dy = places[j][1] - places[i][1]
+    const least = buds[i].room + buds[j].room + gap
+    if (Math.abs(dx) >= least || Math.abs(dy) >= least) return
+    const far = Math.hypot(dx, dy) || 0.01
+    if (far >= least) return
+    const force = ((least - far) / far) * 0.5
+    const share = buds[j].room ** 2 / (buds[i].room ** 2 + buds[j].room ** 2)
+    places[i][0] -= dx * force * share * 1.4
+    places[i][1] -= dy * force * share * 1.4
+    places[j][0] += dx * force * (1 - share) * 1.4
+    places[j][1] += dy * force * (1 - share) * 1.4
+  }
   for (let round = 0; round < rounds; round++) {
     const late = round / rounds
     // The leaves of one group stay together.
@@ -110,21 +126,24 @@ export function spread(c: Crown, buds: readonly Bud[], domains: readonly Node[],
         places[i][1] += (y - places[i][1]) * 0.012 * (1 - late)
       }
     }
-    for (let i = 0; i < buds.length; i++)
-      for (let j = i + 1; j < buds.length; j++) {
-        const dx = places[j][0] - places[i][0],
-          dy = places[j][1] - places[i][1]
-        const least = buds[i].room + buds[j].room + gap
-        if (Math.abs(dx) >= least || Math.abs(dy) >= least) continue
-        const far = Math.hypot(dx, dy) || 0.01
-        if (far >= least) continue
-        const push = ((least - far) / far) * 0.5
-        const share = buds[j].room ** 2 / (buds[i].room ** 2 + buds[j].room ** 2)
-        places[i][0] -= dx * push * share * 1.4
-        places[i][1] -= dy * push * share * 1.4
-        places[j][0] += dx * push * (1 - share) * 1.4
-        places[j][1] += dy * push * (1 - share) * 1.4
+    if (many) {
+      // From left to right. Each leaf looks at the smaller leaves near it, so no pair comes two times.
+      const row = places.map((p, i) => ({ i, x: p[0] })).sort((a, b) => a.x - b.x || a.i - b.i)
+      const at: number[] = []
+      row.forEach(({ i }, k) => (at[i] = k))
+      const look = (i: number, side: 1 | -1) => {
+        const far = 2 * buds[i].room + gap
+        const from = row[at[i]].x
+        for (let k = at[i] + side; row[k] && Math.abs(row[k].x - from) < far; k += side) {
+          const j = row[k].i
+          if (buds[j].room < buds[i].room || (buds[j].room === buds[i].room && side > 0)) push(i, j)
+        }
       }
+      buds.forEach((_, i) => {
+        look(i, 1)
+        look(i, -1)
+      })
+    } else for (let i = 0; i < buds.length; i++) for (let j = i + 1; j < buds.length; j++) push(i, j)
     for (let i = 0; i < buds.length; i++) places[i] = hold(c, places[i], buds[i].room, sector[i])
   }
   return { places: places.map(([x, y]): Point => [c.fork[0] + x, c.fork[1] + y]), sectors }
@@ -359,10 +378,12 @@ export function wood(
     const from = along(branch, u),
       go = heading(branch, u)
     const w = Math.min(width(l.weight) * 0.8, 9)
+    // A twig is never wide against its leaf, so that many small leaves do not become brown.
+    const thin = clamp(l.long * 0.07, 0.5, 1.5)
     joints.push({
       curve: reachFor(l, from, blend(go, toward(from, l.middle), 0.45), 0.36),
       level: 2,
-      width: (t) => Math.max(1.5, w * (1 - 0.78 * t)),
+      width: (t) => Math.max(thin, w * (1 - 0.78 * t)),
     })
   }
   const farthest = (list: readonly Load[], from: Point) =>

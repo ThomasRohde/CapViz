@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   createAtlas,
   outline,
@@ -8,6 +9,7 @@ import {
   MissingDataError,
   overview,
   shapes,
+  support,
   toSvg,
   viewOf,
   views,
@@ -73,7 +75,7 @@ test('the host sets the smallest name, short names, or no names', () => {
     assert.ok(!none.some((t) => t.text === 'Payment processing'), view)
   }
   const short = texts(draw(bank, 'map', { names: 'short' })).map((t) => t.text)
-  assert.ok(short.includes('Next best action') && !short.includes('Customer and Market'))
+  assert.ok(short.includes('Next best action') && !short.includes('Customer and market'))
   const plain = texts(draw(bank, 'map', size)).filter((t) => t.leaf && /[a-z]/.test(t.text))
   assert.ok(plain.filter((t) => t.size > 7.4).length > plain.length * 0.9, 'names on a small map')
 })
@@ -170,9 +172,14 @@ test('each view draws each model that it can show, at each size, in each theme',
 
 test('a drawing is the same each time', () => {
   for (const view of ready(all['city-hospital'])) {
-    const one = toSvg(draw(createAtlas(json('city-hospital')), view))
-    const two = toSvg(draw(createAtlas(json('city-hospital')), view))
-    assert.equal(one, two, view)
+    const atlas = createAtlas(json('city-hospital'))
+    const first = draw(atlas, view)
+    const one = toSvg(first)
+    assert.equal(one, toSvg(draw(createAtlas(json('city-hospital')), view)), view)
+    // A view keeps some of its work for the next drawing. This must not change the picture.
+    const again = draw(atlas, view)
+    assert.equal(one, toSvg(again), view + ', the second time')
+    assert.equal(first.places.size, again.places.size, view)
   }
 })
 
@@ -322,4 +329,19 @@ test('an amount that is 0 everywhere opens no view that shares it out', () => {
 test('links that are not a list give a message', () => {
   const atlas = createAtlas({ name: 'A', roots: [{ id: 'a', name: 'A' }], links: {} })
   assert.match(atlas.issues[0].message, /links must be a list/)
+})
+
+test('the mean of an amount is a mean, and a cost is not a lead', () => {
+  const roots = [
+    {
+      id: 'a',
+      name: 'A',
+      children: [1.2, 0.6, 4.8].map((cost, i) => ({ id: 'a' + i, name: 'A' + i, cost })),
+    },
+    { id: 'b', name: 'B', children: [2, 3].map((cost, i) => ({ id: 'b' + i, name: 'B' + i, cost })) },
+  ]
+  const atlas = createAtlas({ roots })
+  assert.match(toSvg(draw(atlas, 'spread', { width: 900, height: 600 })), />2\.2</)
+  assert.equal(support(atlas, viewOf('sealevel')).ready, false)
+  assert.equal(support(atlas, viewOf('sealevel'), { value: 'cost' }).ready, true)
 })

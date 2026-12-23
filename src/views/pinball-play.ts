@@ -1,13 +1,13 @@
 import type { Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { circle, g, line, n, path, rect } from '../scene/node.js'
-import type { Child, Mark } from '../scene/node.js'
-import { clamp, polar, rounded } from '../scene/geometry.js'
+import type { Attrs, Child, Mark } from '../scene/node.js'
+import { clamp, polar, range, rounded } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import { alive } from './alive.js'
 import { halo } from './parts.js'
 import { amber, ball, cream, deep, night, papers, tableOf, track, wood } from './pinball-parts.js'
-import { doors, hits, inside, joined, settle, spare, tokens } from './pinball-table.js'
+import { boxOf, doors, hits, inside, joined, settle, spare, tokens } from './pinball-table.js'
 import type { Bumper, Field, Run, Team } from './pinball-table.js'
 import { list } from './view.js'
 import type { Context } from './view.js'
@@ -23,9 +23,32 @@ const rowsOf = (run: Run, team: Team): Row[] => {
     if (v.team === team) for (const s of v.stops) rows.set(s.node, [...(rows.get(s.node) ?? []), s.number])
   return [...rows].map(([node, numbers]) => ({ node, numbers }))
 }
-/** The name, and the other steps when the journey comes to the same capability again. */
-const nameOf = (r: Row) =>
-  r.node.short + (r.numbers.length > 1 ? ' (and ' + r.numbers.slice(1).join(', ') + ')' : '')
+/** What the lamps of a name say, for example "2–3" and "5" when the journey comes to it again. */
+function lampsOf({ numbers }: Row) {
+  const runs: [number, number][] = []
+  for (const v of numbers) {
+    const last = runs.at(-1)
+    if (last?.[1] === v - 1) last[1] = v
+    else runs.push([v, v])
+  }
+  const text = runs.map(([a, b]) => (a === b ? String(a) : a + '–' + b))
+  return text.length > 4 ? [...text.slice(0, 3), '…'] : text
+}
+/**
+ * The place and the width of each lamp of a name, from the ring to the outside. The numbers go from left
+ * to right at both sides of a bumper.
+ */
+function lampRow(c: Context, row: Row, bulb: number, number: number, side = 1) {
+  let end = -bulb
+  const texts = lampsOf(row)
+  const lamps = (side < 0 ? texts.reverse() : texts).map((text) => {
+    const width = text.length < 3 ? 2 * bulb : c.text.width(text, number, 700) + bulb * 0.9
+    const from = end + (end > -bulb ? bulb * 0.55 : 0)
+    end = from + width
+    return { text, from, width }
+  })
+  return { lamps, end }
+}
 
 /** The lit lamps stand on a curve at one side of the bumper, one for each name. */
 function arc(ring: number, rows: number, pitch: number) {
@@ -82,6 +105,8 @@ interface Play {
   bulb: number
   /** A small space, where smaller text is necessary. */
   small: boolean
+  /** The size of the numbers in the lamps. */
+  number: number
   /** One line for each part of the path, or one for each pair of bumpers in a long journey. */
   lines: [Point, Point][]
   /** The capabilities that have their mark. */
@@ -100,27 +125,40 @@ function setUp(c: Context, f: Field, run: Run): Play {
   const small = c.width < 1000
   // A short journey has room for large names and bumpers.
   const extra = clamp(Math.sqrt(f.width / (980 * k)), 0.95, 1.2)
-  const size = clamp((16.8 - run.steps * 0.15) * k * extra, small ? 8.4 : 11.5, 19)
-  const pitch = size * 1.42
-  const bulb = size * 0.64
+  const usual = clamp((16.8 - run.steps * 0.15) * k * extra, small ? 8.4 : 11.5, 19)
   const hitsOf = (t: Team) => run.visits.filter((v) => v.team === t).length
   const most = Math.max(...run.teams.map(hitsOf))
   const unit = Math.max(33, Math.min(clamp(84 - run.teams.length * 7, 40, 70), 88 / Math.sqrt(most))) * k
-  const sized = (part: number) =>
+  const text = (size: number) => ({
+    size,
+    pitch: size * 1.42,
+    bulb: size * 0.64,
+    number: Math.max(size * 0.8, small ? 7.4 : 9.6),
+  })
+  const sized = (part: number, { size, pitch, bulb, number }: ReturnType<typeof text>) =>
     run.teams.map((team): Bumper => {
       // The area of a bumper is in proportion to its hits.
       const r = part * unit * Math.sqrt(hitsOf(team))
       const ring = r + 17 * k
       const rows = rowsOf(run, team)
       const { at } = arc(ring, rows.length, pitch)
-      const wide = Math.max(...rows.map((q, i) => at(i)[0] + bulb + 5 + c.text.width(nameOf(q), size, 600)))
-      return { team, r, ring, wide: wide - ring + 8, tall: rows.length * pitch, x: 0, y: 0, side: 1 }
+      const wide = Math.max(
+        ...rows.map(
+          (q, i) => at(i)[0] + lampRow(c, q, bulb, number).end + 5 + c.text.width(q.node.short, size, 600),
+        ),
+      )
+      const tall = rows.length * pitch
+      const inset = tall / 2 > ring ? Math.max(0, ring - at(0)[0] + bulb - 3) : 0
+      return { team, r, ring, wide: wide - ring + 8, tall, inset, x: 0, y: 0, side: 1 }
     })
   // The bumpers and the names may fill about half of the space where the ball plays.
   const need = (list: readonly Bumper[]) =>
     list.reduce((v, b) => v + (2 * b.ring + 12 * k + b.wide) * Math.max(2 * b.ring + 12 * k, b.tall), 0)
   const space = (f.right - f.left) * (f.slingTop - f.gateTop)
-  const start = sized([1, 0.94, 0.88, 0.82].find((q) => need(sized(q)) < space * 0.56) ?? 0.76)
+  // A small table with free space has larger names.
+  const larger = small ? [11, 10.4, 9.8, 9.2].filter((v) => v > usual) : []
+  const type = text(larger.find((v) => need(sized(1, text(v))) < space * 0.5) ?? usual)
+  const start = sized([1, 0.94, 0.88, 0.82].find((q) => need(sized(q, type)) < space * 0.56) ?? 0.76, type)
   const key = [run.item.id, f.width, f.height, ...run.teams.map((t) => t.id)].join('|')
   // The layout can come from an earlier drawing with other colours, so take the teams of this one.
   const bumpers = c
@@ -141,9 +179,7 @@ function setUp(c: Context, f: Field, run: Run): Play {
     points,
     angles,
     lines,
-    size,
-    pitch,
-    bulb,
+    ...type,
     small,
     placed: new Set(),
   }
@@ -157,7 +193,7 @@ const around = (x: number, y: number, r: number): Box => ({
 })
 
 /** A capability gets its mark one time. A second lamp for it, at another unit, only points to it. */
-function lamp({ c, placed }: Play, node: Node, box: Box, ...marks: Mark[]) {
+function lamp({ c, placed }: Play, node: Node, box: Box, ...marks: Child[]) {
   if (placed.has(node)) return g({ 'data-cap': node.id }, ...marks)
   placed.add(node)
   return c.cap(node, box, {}, ...marks)
@@ -180,14 +216,21 @@ function darkBumpers(p: Play, teams: readonly Team[]) {
   const { k } = f
   const quiet = teams.filter((t) => !run.teams.includes(t)).slice(0, 14)
   const r = 17 * k
-  const size = Math.max(p.small ? 7.9 : 11, 12 * k)
+  const size = Math.max(p.small ? 9 : 11, 12 * k)
   const names = quiet.map((t) =>
     c.text.place(t.name, { width: 98 * k, height: 40, max: size, min: size, weight: 600, lines: 2 }),
   )
+  const { points } = p
+  const ends: [Point, Point][] = joined(run)
+    ? doors(f, p.order[0], p.order[p.order.length - 1])
+    : [
+        [points[0], points[1]],
+        [points[points.length - 2], points[points.length - 1]],
+      ]
   const free = spare(
     f,
     p.bumpers,
-    [...p.lines, ...doors(f, p.order[0], p.order[p.order.length - 1])],
+    [...p.lines, ...ends],
     names.map((q) => ({ width: Math.max(q.width, 62 * k), height: 60 * k + q.height + 4 })),
   )
   return quiet.map((t, i) => {
@@ -287,20 +330,31 @@ function joinedLines(p: Play) {
   ]
 }
 
-/** The height of a name that is too long for its bumper: above or below it, where fewer lines pass. */
-function outsideAt(p: Play, { x, y, r }: Bumper, name: string, size: number) {
+/** The place of a name that is too long for its bumper: above or below it, where less hides it. */
+function outsideAt(p: Play, b: Bumper, name: string, size: number) {
   const wide = p.c.text.width(name, size, 700)
-  const gap = r + 9 * p.f.k
-  const [below, above] = [y + gap, y - gap - size].map((top) => {
-    const box = { x: x - wide / 2, y: top, width: wide, height: size }
-    // A thick line hides more, and its number is even wider.
-    const hidden = p.lines.reduce(
-      (v, [a, b], i) => v + inside(a, b, box, 12) * (joined(p.run) ? p.run.ties[i].times : 1),
-      0,
-    )
-    return { base: top + size * 0.85, hidden }
-  })
-  return above.hidden < below.hidden ? above.base : below.base
+  const gap = b.r + 9 * p.f.k
+  const rows = rowsOf(p.run, b.team).length
+  const { at } = arc(b.ring, rows, p.pitch)
+  const lamps = range(rows).map((i): Point => [b.x + b.side * at(i)[0], b.y + at(i)[1]])
+  const places = [0, -b.side * wide * 0.5].flatMap((shift) =>
+    [b.y + gap, b.y - gap - size].map((top) => {
+      const x = b.x + shift
+      const box = { x: x - wide / 2, y: top, width: wide, height: size }
+      const meets = (q: Box, pad: number) =>
+        q.x < box.x + wide + pad && q.x + q.width > box.x - pad && q.y < top + size && q.y + q.height > top
+      // A thick line hides more, and its number is even wider.
+      let hidden = shift ? 1 : 0
+      p.lines.forEach(([from, to], i) => {
+        hidden += inside(from, to, box, 12) * (joined(p.run) ? p.run.ties[i].times : 1)
+      })
+      for (const l of lamps) if (meets(around(...l, p.bulb), 4)) hidden += 60
+      for (const o of p.bumpers)
+        if (o !== b && (meets(boxOf(o), 2) || meets(around(o.x, o.y, o.r), 4))) hidden += 90
+      return { x, base: top + size * 0.85, hidden }
+    }),
+  )
+  return places.reduce((a, b) => (b.hidden < a.hidden ? b : a))
 }
 
 /** The bumper, with its name and three short lines at each hit. */
@@ -314,9 +368,10 @@ function capOf(p: Play, b: Bumper) {
   // Two lines look better than three, also when they are a little smaller.
   const name =
     c.text.fit(team.name, { ...space, min: Math.max(9.5, largest * 0.8), lines: 2 }) ??
-    c.text.place(team.name, { ...space, min: small ? 7.4 : 9.5, lines: 3 })
-  const under = small ? 8.6 : 11
-  const called = c.text.cut(team.name, under, 130 * k, 700)
+    c.text.place(team.name, { ...space, min: small ? 7.8 : 9.5, lines: 3 })
+  const under = small ? 9.6 : 11
+  const called = c.text.cut(team.name, under, Math.max(80, 130 * k), 700)
+  const free = name.cut ? outsideAt(p, b, called, under) : { x, base: y }
   const round = r * 0.9
   const shine = [polar(x, y, round, 3.4), polar(x, y, round, 4.5)].map((q) => q.map(n).join(' '))
   const flash = joined(p.run) ? [] : p.order.flatMap((o, i) => (o === b ? [p.angles[i]] : []))
@@ -338,7 +393,7 @@ function capOf(p: Play, b: Bumper) {
         'stroke-width': Math.max(1.5, r * 0.045),
       }),
       name.cut
-        ? c.label(x, outsideAt(p, b, called, under), called, under, {
+        ? c.label(free.x, free.base, called, under, {
             'font-weight': 700,
             'text-anchor': 'middle',
             ...halo(wood, 4),
@@ -359,9 +414,8 @@ function capOf(p: Play, b: Bumper) {
 
 /** The lit lamps of one bumper, with the number of the step and the name. */
 function steps(p: Play, b: Bumper) {
-  const { c, size, bulb } = p
+  const { c, size, bulb, number } = p
   const { k } = p.f
-  const number = Math.max(size * 0.8, p.small ? 7.2 : 9.6)
   const rows = rowsOf(p.run, b.team)
   const { at } = arc(b.ring, rows.length, p.pitch)
   if (b.team.node)
@@ -372,21 +426,35 @@ function steps(p: Play, b: Bumper) {
     const [dx, dy] = at(i)
     const x = b.x + b.side * dx,
       y = b.y + dy
+    const { lamps, end } = lampRow(c, q, bulb, number, b.side)
+    const long = lamps.length > 1 || lamps[0].width > 2 * bulb
+    const pill = (l: (typeof lamps)[number], more: number, attrs: Attrs) =>
+      long
+        ? rect(
+            (b.side > 0 ? x + l.from : x - l.from - l.width) - more,
+            y - bulb - more,
+            l.width + 2 * more,
+            2 * (bulb + more),
+            { rx: bulb + more, ...attrs },
+          )
+        : circle(x, y, bulb + more, attrs)
     return lamp(
       p,
       q.node,
       around(x, y, bulb),
-      circle(x, y, bulb + 2.6 * k, { fill: b.team.color, 'fill-opacity': 0.45 }),
-      circle(x, y, bulb, {
-        fill: mix(b.team.color, '#FFFFFF', 0.62),
-        'data-mark': p.placed.has(q.node) ? null : 1,
-      }),
-      c.label(x, y + number * 0.35, String(q.numbers[0]), number, {
-        'text-anchor': 'middle',
-        'font-weight': 700,
-        fill: night,
-      }),
-      c.label(x + b.side * (bulb + 6 * k), y + size * 0.34, nameOf(q), size, {
+      lamps.map((l) => [
+        pill(l, 2.6 * k, { fill: b.team.color, 'fill-opacity': 0.45 }),
+        pill(l, 0, {
+          fill: mix(b.team.color, '#FFFFFF', 0.62),
+          'data-mark': p.placed.has(q.node) ? null : 1,
+        }),
+        c.label(x + b.side * (l.from + l.width / 2), y + number * 0.35, l.text, number, {
+          'text-anchor': 'middle',
+          'font-weight': 700,
+          fill: night,
+        }),
+      ]),
+      c.label(x + b.side * (end + 6 * k), y + size * 0.34, q.node.short, size, {
         'text-anchor': b.side > 0 ? 'start' : 'end',
         'font-weight': 600,
         ...halo(wood, 4),
@@ -399,7 +467,7 @@ function steps(p: Play, b: Bumper) {
 function changes(p: Play) {
   const { c, lines, run } = p
   if (!joined(run)) {
-    const r = Math.max(p.small ? 6.6 : 8.6, 12 * p.f.k + 1)
+    const r = Math.max(p.small ? 7.6 : 8.6, 12 * p.f.k + 1)
     return tokens(lines, lines.length, p.bumpers, r).map((at, i) => {
       const [a, b] = lines[i]
       return token(c, at, r, Math.atan2(b[1] - a[1], b[0] - a[0]), String(i + 1), run.back[i])

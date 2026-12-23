@@ -291,6 +291,40 @@ const side = (p: Point, q: Point, r: Point) => (q[0] - p[0]) * (r[1] - p[1]) - (
 export const meet = ([a, b]: Line, [c, d]: Line) =>
   side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0
 
+/** Things by their place, so that a search near a point does not look at all of them. */
+export class Squares<T> {
+  private readonly cells = new Map<number, T[]>()
+  constructor(private readonly size: number) {}
+  private key = (x: number, y: number) => Math.floor(x / this.size) * 4096 + Math.floor(y / this.size)
+  add([x, y]: Point, thing: T) {
+    const key = this.key(x, y)
+    const cell = this.cells.get(key)
+    if (cell) cell.push(thing)
+    else this.cells.set(key, [thing])
+  }
+  /** All that is nearer than one square, and some more. */
+  near([x, y]: Point): T[] {
+    const { size } = this
+    return [-size, 0, size].flatMap((dx) =>
+      [-size, 0, size].flatMap((dy) => this.cells.get(this.key(x + dx, y + dy)) ?? []),
+    )
+  }
+}
+
+/** The box round a line reaches the square round a point. It is a fast test before a slow one. */
+export const close = ([x, y]: Point, [a, b]: Line, far: number) =>
+  Math.min(a[0], b[0]) < x + far &&
+  Math.max(a[0], b[0]) > x - far &&
+  Math.min(a[1], b[1]) < y + far &&
+  Math.max(a[1], b[1]) > y - far
+
+/** True when `p` is on the same side of a closed line as `q`. Only the parts near them are necessary. */
+export const together = (p: Point, q: Point, walls: readonly Line[]) => {
+  let same = true
+  for (const l of walls) if (meet([p, q], l)) same = !same
+  return same
+}
+
 /**
  * The distance of each point in the water to the nearest bank, on a grid, up to `most`. Land is below zero.
  * The banks are closed lines that do not cross, so a row changes from land to water at each of them.

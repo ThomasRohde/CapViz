@@ -490,7 +490,6 @@ import { embedFonts } from 'capviz'
 
 const css = await embedFonts('/fonts/fonts.css')
 const svg = view.svg({ css })
-const png = await view.png({ css, scale: 2 })
 ```
 
 With a wrong address, `embedFonts` stops with an error that has the address. In Vite, do not import the address with `capviz/fonts.css?url`. That works in a build, but in development it gives a script and not the CSS.

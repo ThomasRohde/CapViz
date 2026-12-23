@@ -67,7 +67,7 @@ A picture of 90 capabilities is still a picture. Give the same data as a table b
 
 ## What does a capability map not show?
 
-A capability is what an organisation can do, such as "Payment Processing". The map shows all of them, and one or two facts about each.
+A capability is what an organisation can do, such as "Payment processing". The map shows all of them, and one or two facts about each.
 
 - It is not an organisation chart. It does not show who reports to whom.
 - It is not a process. It does not show the order of the work. A [journey](views.md#score) comes nearest.

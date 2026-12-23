@@ -258,6 +258,7 @@ export function support(atlas: Atlas, view: View, encode: Encoding = {}): Suppor
   const all = [...atlas.measures.values()].filter((m) => m.coverage > 0 && !nothing(m))
   const fits = (m: Measure, ch: Channel) => (ch.types ?? ['number']).includes(m.type)
   for (const v of Object.values(encode)) if (typeof v === 'string') used.add(v)
+  const chosen = all.filter((m) => used.has(m.id))
   for (const ch of view.channels) {
     const wish = encode[ch.key]
     let found: string | string[] | undefined
@@ -275,10 +276,14 @@ export function support(atlas: Atlas, view: View, encode: Encoding = {}): Suppor
       } else {
         for (const role of ch.roles ?? [])
           found ??= all.find((m) => m.role === role && fits(m, ch) && !used.has(m.id))?.id
+        // A measure that the user chose for another channel can serve this one too. Then the view stays open.
+        if (!ch.optional) found ??= chosen.find((m) => fits(m, ch) && ch.roles?.includes(m.role ?? ''))?.id
         if (!found && ch.any)
           found = all
             .filter((m) => fits(m, ch) && !used.has(m.id) && !(ch.any === 'unknown' && m.role))
             .sort((a, b) => b.coverage - a.coverage)[0]?.id
+        if (ch.any && !ch.optional)
+          found ??= chosen.find((m) => fits(m, ch) && !(ch.any === 'unknown' && m.role))?.id
       }
       if (typeof found === 'string') {
         used.add(found)
@@ -500,7 +505,7 @@ export class Context extends Data {
     return mix(this.ground, this.quiet, 0.12)
   }
 
-  /** Keep a slow layout. The key must name each input except the atlas, the view and the size. */
+  /** Keep a slow layout. The key must name each input except the atlas, the view, its data and the size. */
   keep<T>(key: string, make: () => T): T {
     return this.atlas.memo(
       [
@@ -510,6 +515,7 @@ export class Context extends Data {
         this.theme.fonts.label.family,
         this.look.names ?? 'full',
         this.look.minText ?? 0,
+        JSON.stringify(this.encoding),
         key,
       ].join('|'),
       make,

@@ -113,9 +113,12 @@ function legendRow(c: Context, legends: readonly Legend[], x0: number, y0: numbe
     y = y0,
     tall = 24
   let any = false
-  const text = (tx: number, s: string, weight = 500, fill = c.ink) => {
-    marks.push(c.label(tx, y + 16, s, size, { 'font-weight': weight, fill }))
-    return c.text.width(s, size, weight)
+  /** Text that takes more than one line when it is wider than the drawing. It gives the width that it uses. */
+  const text = (tx: number, s: string, weight = 500, base = y + 16) => {
+    const lines = c.text.wrap(s, size, x0 + width - tx, weight)
+    marks.push(c.lines(tx, base, lines, size, 16, { 'font-weight': weight, fill: c.ink }))
+    tall = Math.max(tall, 24 + (lines.length - 1) * 16)
+    return Math.max(...lines.map((v) => c.text.width(v, size, weight)))
   }
   const room = (need: number) => {
     if (any && x + need > x0 + width) {
@@ -145,8 +148,7 @@ function legendRow(c: Context, legends: readonly Legend[], x0: number, y0: numbe
         x += text(x, l.label, 600) + 12
       }
       for (const it of l.items) {
-        const w = c.text.width(it.label, size)
-        room(18 + w)
+        room(18 + c.text.width(it.label, size))
         const s = it.shape ?? 'square'
         if (s === 'square') marks.push(rect(x, y + 5.5, 12, 12, { rx: 2.5, fill: it.color }))
         else if (s === 'dot') marks.push(circle(x + 6, y + 11.5, 5.5, { fill: it.color }))
@@ -161,18 +163,15 @@ function legendRow(c: Context, legends: readonly Legend[], x0: number, y0: numbe
               'stroke-dasharray': s === 'dash' ? '4 3' : null,
             }),
           )
-        text(x + 18, it.label)
-        x += 18 + w + 16
+        x += 18 + text(x + 18, it.label) + 16
       }
       x += 14
     } else {
       room(l.width + 10 + c.text.width(l.label, size))
       marks.push(g({ transform: 'translate(' + n(x) + ' ' + n(y) + ')' }, ...l.marks))
       tall = Math.max(tall, l.height)
-      marks.push(
-        c.label(x + l.width + 8, y + Math.min(l.height, 24) / 2 + 4.5, l.label, size, { fill: c.ink }),
-      )
-      x += l.width + 8 + c.text.width(l.label, size) + 28
+      x += l.width + 8
+      x += text(x, l.label, 500, y + Math.min(l.height, 24) / 2 + 4.5) + 28
     }
   }
   return { marks, height: any ? y - y0 + tall : 0 }
@@ -233,12 +232,32 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
   // The legend depends on the drawing, so the first pass assumes one row.
   const space = height - top - foot - (poster ? 10 : pad)
   const withLegend = options.legend !== false
-  let c = draw(space - (withLegend ? 34 : 0))
-  let row = legendRow(c, withLegend ? c.legends : [], pad, 0, width - 2 * pad)
-  const fits = row.height ? row.height + 10 : 0
-  if (Math.abs(fits - (withLegend ? 34 : 0)) > 0.5) {
-    c = draw(space - fits)
-    row = legendRow(c, withLegend ? c.legends : [], pad, 0, width - 2 * pad)
+  const rowOf = (c: Context) => legendRow(c, withLegend ? c.legends : [], pad, 0, width - 2 * pad)
+  const need = (row: Row) => (row.height ? row.height + 10 : 0)
+  // Most changes keep the legend, so its last height saves one of the two passes. It is kept only when both
+  // passes agree. Then the drawing is the same as without it.
+  const kept = atlas.memo(
+    ['legend', view.id, width, height, theme.fonts.label.family, JSON.stringify(s.encoding), poster].join(
+      '|',
+    ),
+    () => ({ height: NaN }),
+  )
+  let c: Context | undefined, row: Row | undefined
+  if (withLegend && kept.height) {
+    c = draw(space - kept.height)
+    row = rowOf(c)
+    if (need(row) !== kept.height) c = row = undefined
+  }
+  if (!c || !row) {
+    const first = withLegend ? 34 : 0
+    c = draw(space - first)
+    row = rowOf(c)
+    const fits = need(row)
+    if (Math.abs(fits - first) > 0.5) {
+      c = draw(space - fits)
+      row = rowOf(c)
+    }
+    if (withLegend) kept.height = need(row) === fits ? fits : NaN
   }
   // The title is on top, because a sea or a cloud can go past the edge of its view.
   const marks: Mark[] = [

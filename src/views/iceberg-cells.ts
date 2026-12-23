@@ -58,6 +58,13 @@ const limit = (weights: number[], near: readonly Neighbour[][]) =>
  */
 export function split(clip: Polygon, values: readonly number[], start: readonly Point[]): Polygon[] {
   if (values.length < 2) return [clip]
+  // A piece that is too small to have an area stays a point, so that each capability has a place.
+  const point = ([x, y]: Point): Polygon => [
+    [x - 0.5, y + 0.3],
+    [x + 0.5, y + 0.3],
+    [x, y - 0.5],
+  ]
+  if (sizeOf(clip) < 2) return start.map(point)
   const unit = area(clip) / sum(values)
   const goal = values.map((v) => v * unit)
   let sites: Point[] = start.map((p): Point => [...p])
@@ -91,5 +98,5 @@ export function split(clip: Polygon, values: readonly number[], start: readonly 
         : Math.max(...near[i].map(({ j, d }) => weights[j] - d)) + goal[i] / 6
     })
   }
-  return best
+  return sites.map((s, i) => (sizeOf(best[i] ?? []) ? best[i] : point(s)))
 }

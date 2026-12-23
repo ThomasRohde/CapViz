@@ -152,9 +152,10 @@ test('a workbook from another program becomes a model', async () => {
   assert.equal(atlas.sets.get('systems').items.length, 4)
   assert.deepEqual(
     atlas.issues.map((i) => i.code),
-    ['no-result'],
-    'The atlas tells about the formulas without a result',
+    ['no-result', 'sheet-value'],
+    'The atlas tells about the formulas without a result, and about a value that is not a number',
   )
+  assert.match(atlas.issues[1].message, /^Maturity: one value is not a number.* n\/a$/)
   assert.ok(overview(atlas).filter((s) => s.ready).length >= 15)
 })
 
@@ -322,7 +323,7 @@ test('a change in Excel comes back: a new row, a new value and a new link', asyn
   const [head, ...rows] = main.rows
   const row = rows.find((r) => r[0] === 'market-research')
   row[head.indexOf('Maturity (1-5)')] = '5'
-  main.rows.push(['', '', 'Customer and Market', 'Market Insight', 'Trend Watching'])
+  main.rows.push(['', '', 'Customer and market', 'Market insight', 'Trend Watching'])
   sheets.find((s) => s.name === 'Links').rows.push(['', 'Trend Watching', 'market-research', '', '3'])
   const atlas = createAtlas(await fromWorkbook(sheets))
   const own = atlas.nodes.find((n) => n.name === 'Trend Watching')
@@ -558,7 +559,7 @@ test('in Node, a deck has shapes and texts that a person can edit', async () => 
   ])
   const map = xml.get('ppt/slides/slide2.xml')
   const names = all(map, 'cNvPr').map((c) => c.attrs.name)
-  assert.ok(names.includes('Payment Processing'), 'The list of shapes has the names of the capabilities')
+  assert.ok(names.includes('Payment processing'), 'The list of shapes has the names of the capabilities')
   assert.ok(steps.every(([done, total], i) => done <= total && (!i || done >= steps[i - 1][0])))
   // No shape goes over the edge of the picture. PowerPoint does not cut it there.
   const edge = { left: 457200, right: 457200 + 9.3 * 914400, top: 1.36 * 914400, bottom: 6.87 * 914400 }

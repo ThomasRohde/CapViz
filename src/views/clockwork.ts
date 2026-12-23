@@ -1,5 +1,5 @@
 import type { Link, Node } from '../model/types.js'
-import { blob, clamp, draw as outline, range, superellipse } from '../scene/geometry.js'
+import { blob, clamp, draw as outline, mean, range } from '../scene/geometry.js'
 import type { Point } from '../scene/geometry.js'
 import { circle, g, h, path, rect } from '../scene/node.js'
 import type { Attrs, Mark } from '../scene/node.js'
@@ -7,11 +7,11 @@ import { alive } from './alive.js'
 import {
   around,
   balance,
-  follow,
   gold,
   grain,
   metal,
   orange,
+  plateOf,
   screw,
   shape,
   shell,
@@ -25,6 +25,7 @@ import {
   insideFrame,
   planOf,
   ringOf,
+  teethIn,
   teethOf,
   TIP,
   toothed,
@@ -32,50 +33,94 @@ import {
 } from './clockwork-gears.js'
 import type { Disc, Frame, Gear, Part, Plan } from './clockwork-gears.js'
 import { opened } from './clockwork-cut.js'
-import { sizeOf, stepsOf, waiting, waits } from './clockwork-loops.js'
-import type { Loop, Step, Waits } from './clockwork-loops.js'
+import { isLarge, loopCount, waiting, waits } from './clockwork-loops.js'
+import type { Loop, Waiting, Waits } from './clockwork-loops.js'
+import { jewel, rim, rimFor, roundOf } from './clockwork-rim.js'
 import { halo } from './parts.js'
-import { count, defineView, list } from './view.js'
+import { count, decimal, defineView, list } from './view.js'
 import type { Context, Data, Legend } from './view.js'
 
 /** The loops of a model and the cuts that open them, which no size and no theme can change. */
-const loopsOf = (data: Data) =>
-  data.atlas.memo('clockwork', () => {
-    const w = waits(data.atlas.leaves, data.links)
-    return { w, steps: stepsOf(data.atlas.leaves, data.links, w.loops) }
+const loopsOf = (data: Data) => data.atlas.memo('clockwork', () => waits(data.atlas.leaves, data.links))
+/** The capabilities that wait after some cuts. */
+const waitingAt = (data: Data, cuts: number) =>
+  data.atlas.memo('clockwork ' + cuts, () => {
+    const gone = new Set(loopsOf(data).cuts.list.slice(0, cuts))
+    return waiting(
+      data.atlas.leaves,
+      data.links.filter((l) => !gone.has(l)),
+    )
   })
 
 /** The watch after some cuts. */
 interface State {
-  now: Step
-  /** The number of cuts, and the next one. */
+  now: Waiting
+  /** How many wait now. */
+  left: number
+  /** The number of cuts. */
   cuts: number
-  next?: Step
+  /** The next cuts, which go together, and how many can start after them. */
+  next: Link[]
+  start: number
   /** The links that are still there. */
   links: Link[]
   /** The links that would help as much as the next cut. */
   same: ReadonlySet<Link>
 }
 
+/** One loop, or one of the short rings in a loop that is too large for the picture. */
+interface Piece {
+  loop: Loop
+  ring: Node[]
+  large: boolean
+}
 interface Movement {
-  parts: { loop: Loop; nodes: Node[]; part: Part }[]
+  parts: (Piece & { nodes: Node[]; part: Part })[]
   trains: { nodes: Node[]; gears: Gear[] }[]
   plan: Plan
 }
 
+/** The rings that the picture shows, the most important ones first. */
+function piecesOf(c: Context, { loops }: Waits): Piece[] {
+  const small = loops.filter((l) => !isLarge(l))
+  const pieces = small.map((loop): Piece => ({ loop, ring: loop.rings[0], large: false }))
+  const large = loops.filter(isLarge)
+  if (!large.length) return pieces
+  // The number of gears for which a name still fits in the smallest one.
+  const most = clamp((c.width * c.height) / (c.width < 1000 ? 22000 : 25500), 8, 48)
+  let gears = small.reduce((s, l) => s + l.nodes.length, 0)
+  const some: Piece[] = []
+  for (let k = 0; large.some((l) => k < l.rings.length); k++)
+    for (const loop of large) {
+      const ring = loop.rings[k]
+      if (!ring || (some.length && gears + ring.length > most)) continue
+      gears += ring.length
+      some.push({ loop, ring, large: true })
+    }
+  // The small loops stand behind the first rings, because the last ones go when the space is small.
+  return [...some.slice(0, 3), ...pieces, ...some.slice(3)]
+}
+
 /** Make a gear for each capability in a loop, and find a place for all of them. */
-function movement(c: Context, w: Waits, frame: Frame): Movement {
+function movement(c: Context, w: Waits, pieces: readonly Piece[], frame: Frame): Movement {
   const links = new Map<Node, number>()
   for (const l of c.links) for (const x of [l.from, l.to]) links.set(x, (links.get(x) ?? 0) + 1)
+  const large = pieces.some((p) => p.large)
   // A few large gears need smaller teeth, or they look like the gears of a mill.
   const many = w.inside.size + (w.trains[0]?.length ?? 0)
   const fine = many < 7 ? 64 : many < 14 ? 46 : 35
-  const teeth = (x: Node) => teethOf(links.get(x) ?? 1, fine)
-  const made = w.loops.map((loop) => {
-    const part = ringOf(loop.ring.map(teeth), fine)
+  // When each one has very many links, all gears would have hundreds of fine teeth.
+  const all = [...pieces.flatMap((p) => p.ring), ...w.trains.flat()].map((x) => links.get(x) ?? 1)
+  const usual = all.sort((a, b) => a - b)[all.length >> 1]
+  const part = !large && usual > 8 ? 5 / usual : 1
+  const teeth = (x: Node) => (large ? teethIn : teethOf)((links.get(x) ?? 1) * part, fine)
+  const made = pieces.map((piece) => {
+    const { loop, ring } = piece
+    const part = ringOf(ring.map(teeth), fine)
+    const nodes = [...ring]
+    if (piece.large) return { ...piece, nodes, part }
     // A small ring has no space in the middle, so its number stands beside the first link to cut.
     if ((part.hole?.r ?? 0) < 0.3) part.extra = [beside(part, 0.45)]
-    const nodes = [...loop.ring]
     // The other capabilities of the loop touch a gear that they have a link with.
     for (let again = true; again; ) {
       again = false
@@ -93,7 +138,7 @@ function movement(c: Context, w: Waits, frame: Frame): Movement {
         }
       }
     }
-    return { loop, nodes, part }
+    return { ...piece, nodes, part }
   })
   const chains = w.trains.map((t) => t.slice(0, 24))
   const least = Math.min(frame.rx, frame.ry)
@@ -102,15 +147,24 @@ function movement(c: Context, w: Waits, frame: Frame): Movement {
     fine,
     gap: clamp(least * 0.03, 5, 13),
     wheel: least * 0.4,
+    middle: large
+      ? {
+          r: clamp(least * 0.36, 44, 150),
+          hand: handAt(made[0], w),
+          words: c.width < 1000 ? 18 : 30,
+        }
+      : undefined,
   }
   // When the space is small, the smallest loops go to the rim.
-  for (let k = made.length; k >= 0; k = Math.min(k - 1, Math.floor(k * 0.8))) {
+  for (let k = made.length; k >= 0; k = large ? k - 1 : Math.min(k - 1, Math.floor(k * 0.8))) {
     const some = made.slice(0, k)
+    // In a large loop, a name must fit in the smallest gear.
+    const smallest = Math.min(...some.flatMap((m) => m.part.gears.map((x) => x.r)))
     const plan = planOf(
       frame,
       { ...wish, parts: some.map((m) => m.part) },
-      least * (many < 5 ? 0.46 : 0.36),
-      k > 1 ? 17 : 5,
+      least * (large ? 0.3 : many < 5 ? 0.46 : 0.36),
+      large ? (c.width < 1000 ? 18 : 25) / smallest : k > 1 ? 17 : 5,
     )
     if (!plan) continue
     const parts = some.map((m, i) => ({ ...m, part: plan.parts[i] }))
@@ -120,63 +174,13 @@ function movement(c: Context, w: Waits, frame: Frame): Movement {
   return { plan: { unit: least, parts: [], trains: [], kept: [] }, parts: [], trains: [] }
 }
 
-/** The jewels on the rim: the capabilities without a gear, from the top and to the right. */
-function rim(c: Context, now: Step, nodes: Node[], f: Frame, bezel: number, named: boolean, colour: Metal) {
-  if (!nodes.length) return []
-  const by = bezel + (named ? 14 : 11)
-  const edge = superellipse(f.cx, f.cy, f.rx - by, f.ry - by, f.power, 360)
-  const line = follow([...edge.slice(270), ...edge.slice(0, 270)])
-  const pitch = line.all / nodes.length
-  let places = nodes.map((_, i) => (i + 0.5) * pitch)
-  const names = (max: number) =>
-    nodes.map((l, i) => {
-      const { ny } = line.at(places[i])
-      const word = Math.max(...l.short.split(/\s+/).map((x) => c.text.width(x, max)))
-      return c.text.place(l.short, {
-        width: Math.min(80, Math.max(word + 1, Math.abs(ny) > 0.9 ? clamp(pitch - 10, 46, 80) : 62)),
-        height: 38,
-        max,
-        min: 9.5,
-        lines: 3,
-      })
-    })
-  let texts = named ? names(11.5) : []
-  // Each name gets the space that it needs along the rim, and all get the same gap.
-  for (let t = 0; t < 6 && named; t++) {
-    const need = nodes.map((_, i) => {
-      const { nx, ny } = line.at(places[i])
-      return Math.max(15, Math.abs(ny) * texts[i].width + Math.abs(nx) * texts[i].height)
-    })
-    const gap = (line.all - need.reduce((a, b) => a + b, 0)) / nodes.length
-    let s = 0
-    places = need.map((v) => (s += v + gap) - (v + gap) / 2)
-    texts = names(gap < 5 ? 9.5 : gap < 9 ? 10.5 : 11.5)
-  }
-  const size = clamp(pitch * 0.12, 2.2, 6)
-  return nodes.map((l, i) => {
-    const { x, y, nx, ny } = line.at(places[i])
-    const late = now.behind.has(l) || now.inside.has(l)
-    const text = texts[i]
-    const far = text ? 11 + (Math.abs(nx) * text.width) / 2 + (Math.abs(ny) * text.height) / 2 : 0
-    return c.cap(
-      l,
-      { x: x - 8, y: y - 8, width: 16, height: 16 },
-      {},
-      late && [
-        circle(x, y, size + clamp(size * 0.75, 1.6, 4.2), { fill: gold.face }),
-        circle(x, y, size + clamp(size * 0.28, 0.5, 1.5), { fill: colour.rim }),
-      ],
-      circle(x, y, late ? size : size * 0.6, { fill: c.color(l), 'data-mark': 1 }),
-      text &&
-        c.block(
-          // On the left and the right, the lines of a name start at the jewel.
-          Math.abs(nx) > 0.85 ? x + Math.sign(nx) * 11.5 : x + nx * far,
-          y + ny * far,
-          text,
-          { fill: colour.text, 'text-anchor': nx > 0.85 ? 'start' : nx < -0.85 ? 'end' : 'middle' },
-        ),
-    )
-  })
+/** The point of the first ring where the first link to cut is. */
+function handAt({ nodes, part }: { nodes: Node[]; part: Part }, { cuts }: Waits): Point | undefined {
+  const a = part.gears[nodes.indexOf(cuts.list[0]?.from)],
+    b = part.gears[nodes.indexOf(cuts.list[0]?.to)]
+  if (!a || !b) return undefined
+  const t = a.r / (a.r + b.r)
+  return [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t]
 }
 
 export const clockwork = defineView({
@@ -184,9 +188,10 @@ export const clockwork = defineView({
   title: 'Clockwork',
   question: 'Where do we wait for ourselves?',
   family: 'connection',
+  limit: 130,
   most: 700,
   guide:
-    'Gold gears form a loop: each waits for the one before it, so none can start. Cut the link at the hand, and see what can start. The spring wheel counts all that wait. Large gears have many links.',
+    'Gold gears form a loop: each waits for the one before it, so none can start. Cut the link at the hand. The spring counts all that wait. Large gears have many links. A very large loop shows only short rings.',
   channels: [
     {
       key: 'links',
@@ -196,7 +201,7 @@ export const clockwork = defineView({
     },
   ],
   params: (data) => {
-    const most = loopsOf(data).steps.length - 1
+    const most = loopsOf(data).cuts.list.length
     return most
       ? [
           {
@@ -213,8 +218,10 @@ export const clockwork = defineView({
   },
   draw(c) {
     const { leaves } = c.atlas
-    const { w, steps } = loopsOf(c)
-    const state = stateOf(c, steps, w.loops)
+    const w = loopsOf(c)
+    const pieces = piecesOf(c, w)
+    const large = pieces.some((p) => p.large)
+    const state = stateOf(c, w, pieces)
     const { now } = state
     const colour = metal(c.theme.dark)
     const wide = c.width >= c.height
@@ -227,12 +234,15 @@ export const clockwork = defineView({
       ry: (c.height - (wide ? 0 : crown)) / 2,
       power: 4,
     }
-    const less = leaves.length - w.inside.size - (w.trains[0]?.length ?? 0)
-    const pitch = (3.7 * (case_.rx + case_.ry)) / Math.max(1, less)
-    const named = pitch > 44
-    const depth = less < 1 ? [0, 0] : named ? [94, 61] : [22, 22]
-    const inner: Frame = { ...case_, rx: case_.rx - bezel - depth[0], ry: case_.ry - bezel - depth[1] }
-    const { parts, trains, plan } = c.keep('movement', () => movement(c, w, inner))
+    const inPieces = pieces.reduce((s, p) => s + (p.large ? p.ring : p.loop.nodes).length, 0)
+    const less = leaves.length - inPieces - (w.trains[0]?.length ?? 0)
+    const how = rimFor(c, Math.max(0, less), roundOf(case_))
+    const inner: Frame = {
+      ...case_,
+      rx: case_.rx - bezel - how.depth[0],
+      ry: case_.ry - bezel - how.depth[1],
+    }
+    const { parts, trains, plan } = c.keep('movement', () => movement(c, w, pieces, inner))
     const { unit } = plan
     const stuck = (x: Node) => now.inside.has(x) || now.behind.has(x)
     const tip = TIP * unit
@@ -251,13 +261,16 @@ export const clockwork = defineView({
       ...trains.flatMap((t) => discsOf(t, tip)),
       ...(plan.balance ? [plan.balance] : []),
     ]
-    const cut = parts.map(({ nodes, part }) => {
+    const cut = parts.map(({ nodes, part, large }) => {
       const own = discsOf(part, tip)
       // The hub of this loop, and all that belongs to other loops and trains.
-      const others = [...discs.filter((d) => own.every((o) => o.x !== d.x || o.y !== d.y)), hubOf(part)]
+      const others = discs.filter((d) => own.every((o) => o.x !== d.x || o.y !== d.y))
+      if (!large) others.push(hubOf(part))
       return opened(nodes, part, state.links, (x) => !stuck(x), unit, others)
     })
-    const all = [...discs, ...cut.flatMap((o) => discsOf(o, tip))]
+    // The rings of a large loop lie in one opening with the balance wheel, because they are one loop.
+    const ways = parts.flatMap((p) => (p.large && plan.balance ? between(plan.balance, p.part) : []))
+    const all = [...discs, ...cut.flatMap((o) => discsOf(o, tip)), ...ways]
     const wall = clamp(unit * 0.42, 9, 26)
     const [bridge, hole, seat] = c.keep('openings ' + state.cuts, () => [
       ...around(all, inner, 14, [wall + 6]),
@@ -333,59 +346,76 @@ export const clockwork = defineView({
           })
         }),
       )
-    if (plan.balance) c.add(balance(c, plan.balance, colour, sizeOf(now)))
+    if (plan.balance)
+      c.add(balance(c, plan.balance, colour, state.left, large ? inLoops(c, state) : undefined))
     const flags: Mark[] = []
     parts.forEach((p, i) => {
       const { gears, turns } = cut[i]
       const kind = (x: Node) => (now.inside.has(x) ? 'loop' : now.behind.has(x) ? 'behind' : 'free')
       c.add(p.nodes.map((x, k) => wheel(c, x, gears[k], kind(x), tip, turns.get(x))))
-      const { marks, flag } = dial(c, p.loop, p.nodes, p.part, gears, tip, colour, state, discs, inner)
+      const { marks, flag } = p.large
+        ? contacts(c, p, gears, tip, colour, state, discs, inner, plan.balance)
+        : dial(c, p.loop, p.ring, p.nodes, p.part, gears, tip, colour, state, discs, inner)
       c.add(marks)
       flags.push(...flag)
     })
     c.add(flags)
 
-    c.add(
-      rim(
-        c,
-        now,
-        leaves.filter((l) => !geared.has(l)),
-        case_,
-        bezel,
-        named,
-        colour,
-      ),
-    )
+    const rest = leaves.filter((l) => !geared.has(l))
+    c.add(rim(c, how, now, rest, case_, bezel, colour, large))
     for (const l of leaves)
       c.note(
         l,
         'State',
         now.inside.has(l) ? 'Waits in a loop' : now.behind.has(l) ? 'Waits behind a loop' : 'Can start',
       )
-    report(c, w, steps, state, colour)
+    report(c, w, parts, state, colour)
   },
 })
 
-function stateOf(c: Context, steps: readonly Step[], loops: readonly Loop[]): State {
-  const cuts = clamp(Math.round(c.range('cuts')) || 0, 0, steps.length - 1)
-  const gone = new Set(steps.slice(1, cuts + 1).map((s) => s.cut))
+function stateOf(c: Context, { cuts: all }: Waits, pieces: readonly Piece[]): State {
+  const cuts = clamp(Math.round(c.range('cuts')) || 0, 0, all.list.length)
+  const gone = new Set(all.list.slice(0, cuts))
   const links = c.links.filter((l) => !gone.has(l))
-  const next = steps[cuts + 1]
-  const loop = loops.find((l) => next && l.links.includes(next.cut!))
+  const next = all.list.slice(cuts, all.until[cuts])
+  const [left, after] = [all.left[cuts], all.left[cuts + next.length] ?? 0]
   const same = c.keep('same ' + cuts, () => {
-    if (!next || !loop) return []
-    return loop.ring.flatMap((from, i) => {
-      const to = loop.ring[(i + 1) % loop.ring.length]
-      const link = links.find((l) => l.from === from && l.to === to)
-      if (!link || link === next.cut) return []
-      const rest = waiting(
-        c.atlas.leaves,
-        links.filter((l) => l !== link),
-      )
-      return sizeOf(rest) <= sizeOf(next) ? [link] : []
-    })
+    const piece = pieces.find(({ loop }) => loop.links.includes(next[0]))
+    // In a very large model, this search is too slow.
+    if (next.length !== 1 || !piece || c.atlas.leaves.length > 600) return []
+    const rings = pieces.filter((p) => p.loop === piece.loop).map((p) => p.ring)
+    return rings.flatMap((ring) =>
+      ring.flatMap((from, i) => {
+        const to = ring[(i + 1) % ring.length]
+        const link = links.find((l) => l.from === from && l.to === to)
+        if (!link || link === next[0]) return []
+        const rest = waiting(
+          c.atlas.leaves,
+          links.filter((l) => l !== link),
+        )
+        return rest.inside.size + rest.behind.size <= after ? [link] : []
+      }),
+    )
   })
-  return { now: steps[cuts], cuts, next, links, same: new Set(same) }
+  return { now: waitingAt(c, cuts), left, cuts, next, start: left - after, links, same: new Set(same) }
+}
+
+/** How many of those that wait are in a loop. Those that are not wait behind one. */
+function inLoops(c: Context, { now, links }: State) {
+  if (!now.inside.size) return undefined
+  const loops = c.keep('loops ' + links.length, () => loopCount(c.atlas.leaves, links))
+  return decimal(now.inside.size) + ' in ' + (loops === 1 ? 'one loop' : count(loops, 'loop'))
+}
+
+/** Small places on the way from the balance wheel to a ring, so that they lie in one opening. */
+function between(hub: Disc, part: Part): Disc[] {
+  const x = mean(part.gears.map((g) => g.x)) - hub.x,
+    y = mean(part.gears.map((g) => g.y)) - hub.y
+  const far = Math.hypot(x, y)
+  return range(Math.floor(Math.max(0, far - hub.r) / 14)).map((i) => {
+    const t = (hub.r + i * 14) / far
+    return { x: hub.x + x * t, y: hub.y + y * t, r: 12 }
+  })
 }
 
 type Kind = 'loop' | 'behind' | 'free'
@@ -445,10 +475,137 @@ function hubOf(part: Part): Disc {
   return { x: at.x, y: at.y, r }
 }
 
+/** A click makes the next cuts. */
+const clickOf = ({ cuts, next }: State) => ({ 'data-set': 'cuts=' + (cuts + next.length) })
+const wordsOf = ({ cuts, next, start }: State) => [
+  next.length > 1
+    ? 'Cut these ' + next.length + (cuts ? ' next' : ' first')
+    : cuts
+      ? 'Cut next'
+      : 'Cut first',
+  start ? start + ' can start' : '',
+]
+
+/** The point between two gears that touch, or that touched before the cut. */
+function touching(i: number, j: number, before: readonly Gear[], now: readonly Gear[]) {
+  if (i < 0 || j < 0) return undefined
+  const [a, b] = [before[i], before[j]]
+  if (Math.abs(Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r) > 0.5) return undefined
+  const [p, q] = [now[i], now[j]]
+  const all = Math.hypot(q.x - p.x, q.y - p.y)
+  const t = (p.r + (all - p.r - q.r) / 2) / all
+  return { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, turn: Math.atan2(q.y - p.y, q.x - p.x) }
+}
+
+/** The arrows of a short ring in a large loop, and the hand from the balance wheel to the next cut. */
+function contacts(
+  c: Context,
+  { ring, part }: { ring: readonly Node[]; part: Part },
+  gears: readonly Gear[],
+  tip: number,
+  colour: Metal,
+  state: State,
+  discs: readonly Disc[],
+  frame: Frame,
+  hub?: Disc,
+): { marks: Mark[]; flag: Mark[] } {
+  const marks: Mark[] = []
+  const flag: Mark[] = []
+  ring.forEach((from, i) => {
+    const j = (i + 1) % ring.length
+    const p = touching(i, j, part.gears, gears)
+    if (!p) return
+    const link = state.links.find((l) => l.from === from && l.to === ring[j])
+    if (!link) {
+      marks.push(circle(p.x, p.y, 4, { fill: colour.deep, stroke: orange, 'stroke-width': 2 }))
+      return
+    }
+    // A pair has two links at one contact, so each arrow stands a little to its side.
+    const side = ring.length === 2 ? Math.min(gears[i].r, gears[j].r) * 0.36 : 0
+    const x = p.x - Math.sin(p.turn) * side,
+      y = p.y + Math.cos(p.turn) * side
+    const next = state.next.includes(link)
+    const tone = next || state.same.has(link) ? orange : '#FFFFFF'
+    const s = clamp(tip * 2.6, 4, 6.5) * (next ? 1.3 : 1)
+    const arrow = path(pointer(x, y, p.turn, s), {
+      fill: tone,
+      stroke: colour.deep,
+      'stroke-width': 2.6,
+      'stroke-linejoin': 'round',
+      'paint-order': 'stroke',
+    })
+    if (!next || !hub) {
+      marks.push(arrow)
+      return
+    }
+    const click = clickOf(state)
+    const from_ = plateOf(hub, 2)
+    const turn = Math.atan2(p.y - hub.y, p.x - hub.x)
+    const at = { x: hub.x + from_ * Math.cos(turn), y: hub.y + from_ * Math.sin(turn) }
+    const long = Math.hypot(p.x - at.x, p.y - at.y)
+    // The hand has a free way only when no gear lies between the wheel and this link.
+    const free = discs.every((d) => {
+      if (d.x === hub.x && d.y === hub.y) return true
+      // The end of the hand goes between the teeth of its two gears.
+      const own = Math.hypot(p.x - d.x, p.y - d.y) < d.r + tip * 2
+      const end = Math.max(0, long - (own ? d.r * 0.8 : 0))
+      const t = clamp((d.x - at.x) * Math.cos(turn) + (d.y - at.y) * Math.sin(turn), 0, end)
+      return Math.hypot(at.x + t * Math.cos(turn) - d.x, at.y + t * Math.sin(turn) - d.y) > d.r - tip
+    })
+    if (free) {
+      const wide = Math.max(4, hub.r * 0.055)
+      const q = (u: number, v: number): Point => [
+        at.x + u * Math.cos(turn) - v * Math.sin(turn),
+        at.y + u * Math.sin(turn) + v * Math.cos(turn),
+      ]
+      marks.push(
+        g(
+          click,
+          path(
+            outline([
+              q(0, wide * 0.8),
+              q(hub.r * 0.5, wide),
+              q(long, 1.3),
+              q(long, -1.3),
+              q(hub.r * 0.5, -wide),
+              q(0, -wide * 0.8),
+            ]),
+            {
+              fill: orange,
+              stroke: colour.deep,
+              'stroke-width': 1.5,
+              'stroke-linejoin': 'round',
+            },
+          ),
+        ),
+      )
+    }
+    marks.push(g(click, arrow))
+    if (link !== state.next[0]) return
+    // The plate with the words stands beside the hand, or on the other side of the link without a hand.
+    const half = hub.r - from_ + (long - hub.r + from_) * 0.45
+    const some = discs.map((d) => (d.x === hub.x && d.y === hub.y ? { ...d, r: d.r * 0.9 } : d))
+    const roots = free
+      ? [half * 0.7, half, half * 1.3].flatMap((t) =>
+          [-1, 1].map((side) => ({
+            x: at.x + t * Math.cos(turn),
+            y: at.y + t * Math.sin(turn),
+            r: 0,
+            away: turn + (side * Math.PI) / 2,
+          })),
+        )
+      : [{ x: p.x, y: p.y, r: 0, away: turn }]
+    const note = flagAt(c, roots, wordsOf(state), colour, some, frame, free ? 60 : 190)
+    if (note) flag.push(g(click, note))
+  })
+  return { marks, flag }
+}
+
 /** The middle of a loop: the number that still waits in it, the direction, and a hand for each cut. */
 function dial(
   c: Context,
   loop: Loop,
+  ring: readonly Node[],
   nodes: readonly Node[],
   part: Part,
   gears: readonly Gear[],
@@ -464,18 +621,8 @@ function dial(
   const marks: Mark[] = []
   const flag: Mark[] = []
   const left = loop.nodes.filter((x) => state.now.inside.has(x)).length
-  /** The point between two gears that touch, or that touched before the cut. */
-  const touch = (from: Node, to: Node, list: readonly Gear[]) => {
-    const i = nodes.indexOf(from),
-      j = nodes.indexOf(to)
-    if (i < 0 || j < 0) return undefined
-    const [a, b] = [part.gears[i], part.gears[j]]
-    if (Math.abs(Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r) > 0.5) return undefined
-    const [p, q] = [list[i], list[j]]
-    const all = Math.hypot(q.x - p.x, q.y - p.y)
-    const t = (p.r + (all - p.r - q.r) / 2) / all
-    return { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, turn: Math.atan2(q.y - p.y, q.x - p.x) }
-  }
+  const touch = (from: Node, to: Node, list: readonly Gear[]) =>
+    touching(nodes.indexOf(from), nodes.indexOf(to), part.gears, list)
   // An arrow at each contact points to the capability that waits.
   if (!out && at.r > 40 && left) {
     marks.push(
@@ -486,11 +633,11 @@ function dial(
         'stroke-opacity': 0.55,
       }),
     )
-    loop.ring.forEach((from, i) => {
-      const to = loop.ring[(i + 1) % loop.ring.length]
+    ring.forEach((from, i) => {
+      const to = ring[(i + 1) % ring.length]
       const p = touch(from, to, part.gears)
       const link = state.links.find((l) => l.from === from && l.to === to)
-      if (!p || !link || state.next?.cut === link) return
+      if (!p || !link || state.next.includes(link)) return
       const good = state.same.has(link)
       const s = clamp(at.r * 0.055, 4, 8) * (good ? 1.35 : 1)
       const far = Math.hypot(p.x - at.x, p.y - at.y)
@@ -507,7 +654,7 @@ function dial(
   }
   for (const cut of loop.cuts) {
     const gone = !state.links.includes(cut)
-    const first = state.next?.cut === cut
+    const first = state.next.includes(cut)
     const p = touch(cut.from, cut.to, gone ? gears : part.gears)
     if (!p) continue
     if (gone) {
@@ -523,7 +670,7 @@ function dial(
     }
     const tone = first ? orange : later
     // No hand can go through a gear, so a link outside the ring gets a mark on its teeth.
-    const inside = loop.ring.includes(cut.from) && loop.ring.includes(cut.to)
+    const inside = ring.includes(cut.from) && ring.includes(cut.to)
     const hand = inside
       ? handTo(at, p, hub, tip, first ? 0.27 : 0.15, { fill: tone, stroke: colour.deep })
       : circle(p.x, p.y, Math.max(4, tip * 1.8), { fill: tone, stroke: colour.deep, 'stroke-width': 1.5 })
@@ -531,16 +678,14 @@ function dial(
       marks.push(hand)
       continue
     }
-    const click = { 'data-set': 'cuts=' + (state.cuts + 1) }
+    const click = clickOf(state)
     marks.push(g(click, hand))
-    const start = sizeOf(state.now) - sizeOf(state.next!)
-    const words = [state.cuts ? 'Cut next' : 'Cut first', start ? start + ' can start' : '']
+    if (cut !== state.next[0]) continue
     const away = Math.atan2(p.y - at.y, p.x - at.x) + (out ? Math.PI : inside ? 0 : Math.PI)
     const note = flagAt(
       c,
-      out ? { x: at.x, y: at.y, r: hub } : { ...p, r: 0 },
-      away,
-      words,
+      [out ? { x: at.x, y: at.y, r: hub, away } : { x: p.x, y: p.y, r: 0, away }],
+      wordsOf(state),
       colour,
       [...discs.filter((d) => d !== at), ...(out ? [{ x: at.x, y: at.y, r: hub + 2 }] : [])],
       frame,
@@ -602,93 +747,118 @@ function handTo(
   )
 }
 
-/** A small plate that says what a cut gives. In a small space it says less, or lies on some teeth. */
-function flagAt(
-  c: Context,
-  from: Disc,
-  away: number,
-  words: readonly string[],
-  colour: Metal,
-  discs: readonly Disc[],
-  frame: Frame,
-): Mark | undefined {
-  const thin = discs.map((d) => ({ ...d, r: d.r * 0.86 }))
-  return (
-    tag(c, from, away, words, colour, discs, frame) ??
-    tag(c, from, away, words, colour, thin, frame) ??
-    tag(c, from, away, words.slice(0, 1), colour, discs, frame) ??
-    tag(c, from, away, words.slice(0, 1), colour, thin, frame)
-  )
+/** A place from which a small line goes to a plate. */
+interface Root extends Disc {
+  /** The direction in which the search starts. */
+  away: number
 }
 
-/** It looks for a free place near the cut. */
-function tag(
+/**
+ * A small plate that says what a cut gives, at the nearest free place. In a small space it lies on some
+ * teeth, or says less.
+ */
+function flagAt(
   c: Context,
-  from: Disc,
-  away: number,
+  roots: readonly Root[],
   words: readonly string[],
   colour: Metal,
   discs: readonly Disc[],
   frame: Frame,
+  most = 190,
 ): Mark | undefined {
   const size = c.width < 1000 ? 10.5 : 13
-  const lines = words.filter(Boolean)
-  const w = Math.max(...lines.map((l, i) => c.text.width(l, size, i ? 500 : 700))) + 14,
-    h = lines.length * size * 1.16 + 8
+  const thin = discs.map((d) => ({ ...d, r: d.r * 0.86 }))
+  for (const lines of [words.filter(Boolean), words.slice(0, 1)]) {
+    const w = Math.max(...lines.map((l, i) => c.text.width(l, size, i ? 500 : 700))) + 14,
+      h = lines.length * size * 1.16 + 8
+    for (const own of [discs, thin]) {
+      let best: { root: Root; at: Spot } | undefined
+      for (const root of roots) {
+        const at = spotFor(root, w, h, own, frame, best ? best.at.far : most)
+        if (at) best = { root, at }
+      }
+      if (best) return plate(c, best.root, best.at, lines, w, h, size, colour)
+    }
+  }
+  return undefined
+}
+
+interface Spot {
+  x: number
+  y: number
+  far: number
+  turn: number
+}
+/** The nearest free place for a box of this size. */
+function spotFor(
+  from: Root,
+  w: number,
+  h: number,
+  discs: readonly Disc[],
+  frame: Frame,
+  most: number,
+): Spot | undefined {
   const spread = from.r ? Math.PI : 1.1
-  for (let far = from.r + 8; far < 190; far += 5)
+  const free = (x: number, y: number) => {
+    for (const d of discs) {
+      const dx = Math.max(0, Math.abs(d.x - x) - w / 2),
+        dy = Math.max(0, Math.abs(d.y - y) - h / 2)
+      if (dx * dx + dy * dy <= (d.r + 3) ** 2) return false
+    }
+    for (const i of [-w / 2, w / 2])
+      for (const j of [-h / 2, h / 2]) if (!insideFrame(frame, x + i, y + j, 4)) return false
+    return true
+  }
+  /** The line to the plate must not go through a gear. */
+  const clear = (ux: number, uy: number, far: number) => {
+    if (far < 14) return true
+    for (let i = 0; i < 12; i++) {
+      const t = 12 + ((far - 12) * i) / 11
+      const x = from.x + ux * t,
+        y = from.y + uy * t
+      for (const d of discs) if ((x - d.x) ** 2 + (y - d.y) ** 2 <= Math.max(0, d.r - 9) ** 2) return false
+    }
+    return true
+  }
+  for (let far = from.r + 8; far < most; far += 5)
     for (let by = 0; by <= spread; by += 0.12)
-      for (const a of by ? [away + by, away - by] : [away]) {
-        const [ux, uy] = [Math.cos(a), Math.sin(a)]
+      for (const turn of by ? [from.away + by, from.away - by] : [from.away]) {
+        const ux = Math.cos(turn),
+          uy = Math.sin(turn)
         // The distance to the edge of the plate, and then to its middle.
         const half = Math.min(w / 2 / Math.max(1e-6, Math.abs(ux)), h / 2 / Math.max(1e-6, Math.abs(uy)))
         const x = from.x + ux * (far + half),
           y = from.y + uy * (far + half)
-        const free = discs.every((d) => {
-          const dx = Math.max(0, Math.abs(d.x - x) - w / 2),
-            dy = Math.max(0, Math.abs(d.y - y) - h / 2)
-          return Math.hypot(dx, dy) > d.r + 3
-        })
-        const corners = [-1, 1].every((i) =>
-          [-1, 1].every((j) => insideFrame(frame, x + (i * w) / 2, y + (j * h) / 2, 4)),
-        )
-        // The line to the plate must not go through a gear.
-        const clear = range(12).every((i) => {
-          const t = 12 + ((far - 12) * i) / 11
-          return (
-            far < 14 ||
-            discs.every((d) => Math.hypot(from.x + ux * t - d.x, from.y + uy * t - d.y) > d.r - 9)
-          )
-        })
-        if (!free || !corners || !clear) continue
-        const start: Point = [from.x + ux * from.r, from.y + uy * from.r],
-          end: Point = [from.x + ux * (far + 2), from.y + uy * (far + 2)]
-        return g(
-          {},
-          path(outline([start, end], false), {
-            stroke: colour.deep,
-            'stroke-width': 5.6,
-          }),
-          path(outline([start, end], false), {
-            stroke: orange,
-            'stroke-width': 2.8,
-          }),
-          rect(x - w / 2, y - h / 2, w, h, {
-            rx: 4,
-            fill: orange,
-            stroke: colour.deep,
-            'stroke-width': 1.5,
-          }),
-          lines.map((l, i) =>
-            c.label(x, y - h / 2 + 4 + size * (0.9 + 1.16 * i), l, size, {
-              'text-anchor': 'middle',
-              'font-weight': i ? 500 : 700,
-              fill: '#FFFFFF',
-            }),
-          ),
-        )
+        if (free(x, y) && clear(ux, uy, far)) return { x, y, far, turn }
       }
   return undefined
+}
+
+function plate(
+  c: Context,
+  root: Root,
+  { x, y, far, turn }: Spot,
+  lines: readonly string[],
+  w: number,
+  h: number,
+  size: number,
+  colour: Metal,
+): Mark {
+  const at = (t: number): Point => [root.x + Math.cos(turn) * t, root.y + Math.sin(turn) * t]
+  const way = outline([at(root.r), at(far + 2)], false)
+  return g(
+    {},
+    path(way, { stroke: colour.deep, 'stroke-width': 5.6 }),
+    path(way, { stroke: orange, 'stroke-width': 2.8 }),
+    rect(x - w / 2, y - h / 2, w, h, { rx: 4, fill: orange, stroke: colour.deep, 'stroke-width': 1.5 }),
+    lines.map((l, i) =>
+      c.label(x, y - h / 2 + 4 + size * (0.9 + 1.16 * i), l, size, {
+        'text-anchor': 'middle',
+        'font-weight': i ? 500 : 700,
+        fill: '#FFFFFF',
+      }),
+    ),
+  )
 }
 
 /** A small gear for the legend. */
@@ -703,25 +873,23 @@ const token = (label: string, tone: typeof gold): Legend => {
   }
 }
 
-function report(c: Context, { loops, trains }: Waits, steps: readonly Step[], state: State, colour: Metal) {
+function report(c: Context, w: Waits, parts: Movement['parts'], state: State, colour: Metal) {
+  const { loops, trains, cuts: all } = w
   const { leaves } = c.atlas
-  const { now, next, cuts, same } = state
+  const { now, next, cuts, same, left } = state
   const behind = [...now.behind]
+  const large = parts.some((p) => p.large)
   // The same signs after each cut, because a change of the legend would move the gears.
   c.domainLegend()
   if (loops.length) {
     c.legends.push(token('In a loop', gold))
-    if (steps[0].behind.size)
+    if (w.behind.length)
       c.legends.push({
         type: 'art',
         label: 'Behind a loop',
         width: 18,
         height: 24,
-        marks: [
-          circle(9, 12, 8.4, { fill: gold.face }),
-          circle(9, 12, 6, { fill: colour.rim }),
-          circle(9, 12, 4.6, { fill: c.quiet }),
-        ],
+        marks: jewel(9, 12, 4.6, 'behind', c.quiet, colour.rim),
       })
   }
   c.legends.push(token('Can start', steel))
@@ -737,25 +905,34 @@ function report(c: Context, { loops, trains }: Waits, steps: readonly Step[], st
       ],
     })
 
-  const waitNow = sizeOf(now)
-  const part = Math.round((waitNow / leaves.length) * 100)
+  const part = Math.round((left / leaves.length) * 100)
   const pair = (l: Link) => l.from.short + ' to ' + l.to.short
-  const free = (a: Step, b: Step) =>
-    leaves.filter((l) => (a.inside.has(l) || a.behind.has(l)) && !b.inside.has(l) && !b.behind.has(l))
+  const waitsIn = (k: number) => {
+    const w = waitingAt(c, k)
+    return leaves.filter((l) => w.inside.has(l) || w.behind.has(l))
+  }
+  const free = (a: number, b: number) => {
+    const still = new Set(waitsIn(b))
+    return waitsIn(a).filter((l) => !still.has(l))
+  }
   /** What the next cut gives. */
   const ahead = () => {
-    if (!next) return
-    const start = free(now, next)
+    if (!next.length) return
+    const start = free(cuts, cuts + next.length)
+    const ends = [...new Set(next.map((l) => l.to))]
     c.find(
-      (cuts ? 'Next, cut' : 'First, cut') +
-        ' the link from ' +
-        pair(next.cut!) +
+      (cuts ? 'Next, cut ' : 'First, cut ') +
+        (next.length === 1
+          ? 'the link from ' + pair(next[0])
+          : ends.length === 1
+            ? 'the ' + next.length + ' links in the loop that ' + ends[0].short + ' waits for'
+            : count(next.length, 'link')) +
         '. ' +
         (start.length
           ? 'Then ' + count(start.length, 'capability') + ' can start.'
           : 'It opens a loop, but no capability can start before the next cut.') +
         (same.size ? ' A cut at an orange arrow has the same result.' : ''),
-      start.length ? start : [next.cut!.from, next.cut!.to],
+      start.length ? start : [next[0].from, next[0].to],
     )
   }
   if (cuts) {
@@ -763,15 +940,15 @@ function report(c: Context, { loops, trains }: Waits, steps: readonly Step[], st
       'After ' +
         count(cuts, 'cut') +
         ', ' +
-        (waitNow
-          ? count(waitNow, 'capability') + ' still ' + (waitNow === 1 ? 'waits' : 'wait')
+        (left
+          ? count(left, 'capability') + ' still ' + (left === 1 ? 'waits' : 'wait')
           : 'no capability waits') +
         '. Before the cuts, it was ' +
-        sizeOf(steps[0]) +
+        all.left[0] +
         '.',
-      waitNow ? [...now.inside, ...behind] : free(steps[0], now),
+      left ? [...now.inside, ...behind] : free(0, cuts),
     )
-    const start = free(steps[cuts - 1], now)
+    const start = free(cuts - 1, cuts)
     if (start.length && start.length < 40)
       c.find(
         'The last cut lets ' +
@@ -784,15 +961,36 @@ function report(c: Context, { loops, trains }: Waits, steps: readonly Step[], st
     ahead()
   } else if (loops.length) {
     const [first] = loops
+    const rings = parts.filter((p) => p.large && p.loop === first).map((p) => p.ring)
     c.find(
       count(first.nodes.length, 'capability') +
         ' wait for each other in ' +
         (loops.length > 1 ? 'the largest loop' : 'one loop') +
-        ': ' +
-        list([...new Set([...first.ring, ...first.nodes])].map((x) => x.short)) +
-        '.',
+        (rings.length
+          ? '. No ring of gears can show all of them, so the gears show ' +
+            (rings.length === 1 ? 'one short loop' : rings.length + ' short loops') +
+            ' inside it.'
+          : ': ' + list([...new Set([...first.rings[0], ...first.nodes])].map((x) => x.short)) + '.'),
       first.nodes,
     )
+    if (rings.length) {
+      // The ring in which most other capabilities wait too.
+      const links = (ring: readonly Node[]) =>
+        first.links.reduce((s, l) => s + (ring.includes(l.from) || ring.includes(l.to) ? 1 : 0), 0) /
+        ring.length
+      const ring = rings.reduce((a, b) => (links(b) > links(a) ? b : a))
+      c.find(
+        'A short loop with many links goes from ' +
+          ring
+            .map((x) => x.short)
+            .join(', to ')
+            .replace(', to ', ' to ') +
+          ' and back to ' +
+          ring[0].short +
+          '.',
+        ring,
+      )
+    }
     c.find(
       (loops.length > 1 ? 'The model has ' + count(loops.length, 'loop') + '. ' : '') +
         (behind.length
@@ -808,8 +1006,8 @@ function report(c: Context, { loops, trains }: Waits, steps: readonly Step[], st
     )
     ahead()
     c.find(
-      'Cut ' + (steps.length - 1) + ' of ' + count(c.links.length, 'link') + ', and no loop is left.',
-      steps.flatMap(({ cut }) => (cut ? [cut.from, cut.to] : [])),
+      'Cut ' + all.list.length + ' of ' + count(c.links.length, 'link') + ', and no loop is left.',
+      all.list.flatMap((l) => [l.from, l.to]),
     )
   } else {
     const [long] = trains
@@ -828,7 +1026,7 @@ function report(c: Context, { loops, trains }: Waits, steps: readonly Step[], st
   }
   c.description =
     'The inside of a watch. ' +
-    (waitNow
+    (left
       ? count(now.inside.size, 'capability') +
         ' in a loop are gold gears that cannot turn. ' +
         count(behind.length, 'capability') +

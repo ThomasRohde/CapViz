@@ -1,5 +1,5 @@
 import type { Atlas, CapabilityNode, Measure } from 'capviz'
-import { el, get } from './dom.js'
+import { el, get, toast } from './dom.js'
 
 /** The numbers behind the view. A change in a cell changes the view. */
 export class Table {
@@ -149,21 +149,37 @@ export class Table {
     }
     const [lo, hi] = m.domain
     const span = hi - lo
+    // The last value that the view shows.
+    let good = typeof value === 'number' ? String(Math.round(value * 100) / 100) : ''
     const input = el('input', {
       type: 'number',
       'aria-label': name,
       min: m.aggregate === 'sum' ? 0 : lo,
       max: m.aggregate === 'sum' ? undefined : hi,
       step: span <= 10 ? 0.5 : span <= 100 ? 1 : 'any',
-      value: typeof value === 'number' ? Math.round(value * 100) / 100 : '',
+      value: good,
       oninput: () => {
-        if (input.value === '') this.edit(node.id, m.id, null)
-        else if (
+        if (input.value === '' && !input.validity.badInput) {
+          good = ''
+          this.edit(node.id, m.id, null)
+        } else if (
           Number.isFinite(input.valueAsNumber) &&
           !input.validity.rangeOverflow &&
           !input.validity.rangeUnderflow
-        )
+        ) {
+          good = input.value
           this.edit(node.id, m.id, input.valueAsNumber)
+        }
+      },
+      onchange: () => {
+        const { rangeOverflow, rangeUnderflow, badInput } = input.validity
+        if (!rangeOverflow && !rangeUnderflow && !badInput) return
+        input.value = good
+        toast(
+          m.label +
+            (m.aggregate === 'sum' ? ' cannot be below 0' : ' goes from ' + lo + ' to ' + hi) +
+            '. The old value stays',
+        )
       },
       onfocus: () => this.select(node.id),
     })

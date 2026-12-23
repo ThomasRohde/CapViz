@@ -186,6 +186,7 @@ A sheet has one row for each capability. You can paste the rows in [Atlas](https
 | The name and a code | `1`, `1.2` and `1.2.4` in the column `ID` |
 | The name and the level | `Level` with `1`, `2`, `3`, with the rows in the order of the tree |
 
+- Similar names also work, such as Business area, Function, Business capability and L2 capability.
 - Leave a cell empty when it repeats the cell above it.
 - With one column for each level, a row stops at its own level. A capability at L3 has nothing in L4 and L5.
 - An `ID` column keeps the ids, so links and earlier versions still work after a change of a name.
@@ -215,12 +216,25 @@ const model = fromTable(parseTable(sheet), { name: 'Airline' })
 mount('#map', { model, view: 'compass', fonts: 'atlas' })
 ```
 
+### What CapViz says about a table
+
+Both functions take a `note` function in their options. It gets one sentence for each value that CapViz left out and for each choice that it made, such as `Cost: 1,200 is read as 1200`:
+
+```js
+const rows = parseTable(sheet, { note: console.warn })
+const model = fromTable(rows, { note: console.warn })
+```
+
+Atlas shows the same sentences below **How CapViz reads your columns**.
+
 The [example sheet](../models/airline.tsv) has more rows and all these columns.
 
 **Rows as text.** A pasted row and a CSV file hold what you see in the cell, and not the number behind it. So look at these points, or open the workbook:
 
-- Write numbers without a separator for thousands: `1200`, not `1,200`. In rows that you paste, CapViz reads a comma as the decimal sign, so `1,200` becomes 1.2.
-- Write numbers without a currency sign. Put the unit in the name of the column.
+- CapViz finds the decimal sign from the full sheet. `1,200` is 1200, unless other cells use a comma for decimals, such as `3,5`. Atlas tells you how it read such a number.
+- A currency sign and a percent sign go away. Put the unit in `measures`.
+- When most cells of a column are numbers, a cell such as `n/a` becomes empty. Atlas tells you which ones.
+- When a capability is in two rows, the last number stays, and names in Owner, Systems or Needs come together.
 - Give date cells the format `yyyy-mm-dd`.
 - Save a file as **CSV UTF-8**. Then letters such as æ, é and ü stay correct.
 
@@ -327,9 +341,10 @@ A view stays closed when it can only guess. For example, the [mobile](views.md#m
 
 | What you see | Why | What to do |
 |---|---|---|
-| Each capability is a domain | CapViz does not know the name of the column with the domains, such as `Segment` | Give the columns: `fromTable(rows, { levels: ['Segment', 'Capability'] })` |
-| A cost is not there, or its type is `text` | One cell has a text, such as `€ 40`. In a CSV file with commas, `1,200` is also a text | Write the number only |
-| A cost is a thousand times too small | In rows with tabs or semicolons, `1,200` is 1.2 | Write `1200` |
+| Each capability is a domain | CapViz does not know the name of the column with the domains, such as `Pillar` | Give the columns: `fromTable(rows, { levels: ['Pillar', 'Function'] })` |
+| A cost is not there for one capability | The cell has a text, such as `not yet known`. CapViz leaves it empty and [says so](#what-capviz-says-about-a-table) | Write the number. `€ 40`, `1,200`, `2.5m` and `3 - Defined` are numbers too |
+| The type of a cost is `text` | Most cells of the column have no number | Write numbers in more than half of the cells |
+| A cost is a thousand times too small | Another cell in the sheet uses a comma for decimals, such as `3,5`. Then `1,200` is 1.2 | Write `1200` |
 | A view uses the wrong attribute | Two columns have names for the same role | Give the correct one [a role](#attributes) in `measures`, or use [`encode`](library.md#choose-the-data-of-a-view) |
 
 ## Problems in the data

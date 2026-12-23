@@ -1,5 +1,5 @@
 import { fromTable, parseTable } from '../model/table.js'
-import type { TableOptions } from '../model/table.js'
+import type { TableNotes, TableOptions } from '../model/table.js'
 import { ModelError } from '../model/types.js'
 import type { ModelInput } from '../model/types.js'
 import { fromArchimate } from './archimate.js'
@@ -9,7 +9,7 @@ import { xmlText } from './xml.js'
 import { isOldOffice, isZip, readZip } from './zip.js'
 import type { ZipOptions } from './zip.js'
 
-export interface OpenOptions extends TableOptions, ZipOptions {
+export interface OpenOptions extends TableOptions, TableNotes, ZipOptions {
   /** The name of the sheet in a workbook. Without it, CapViz finds the list of capabilities. */
   sheet?: string
 }
@@ -45,7 +45,7 @@ async function openText(text: string, options: OpenOptions): Promise<Opened> {
       : data
     return { model: { ...(name ? { name } : {}), ...model }, kind: 'json' }
   }
-  return { model: fromTable(parseTable(t), table), kind: 'table' }
+  return { model: fromTable(parseTable(t, table), table), kind: 'table' }
 }
 
 /**

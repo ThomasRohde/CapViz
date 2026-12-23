@@ -26,13 +26,26 @@ export const night = {
   wood: '#6B4630',
 } as const
 
-/** Numbers and commands of a path, with a scale and a place. */
+/** The commands and the numbers of each path. A forest draws the same few shapes many times. */
+const known = new Map<string, (string | number)[]>()
+const partsOf = (d: string) => {
+  const parts = d.split(/(-?\d*\.?\d+)/).map((v, i) => (i % 2 ? Number(v) : v))
+  known.set(d, parts)
+  return parts
+}
+
+/** A path with a scale and a place. */
 function shape(x: number, y: number, k: number, d: string) {
-  let odd = false
-  return d.replace(/-?\d*\.?\d+/g, (v) => {
-    odd = !odd
-    return n(Number(v) * k + (odd ? x : y)) + ' '
-  })
+  let odd = false,
+    out = ''
+  for (const v of known.get(d) ?? partsOf(d)) {
+    if (typeof v === 'string') out += v.trim()
+    else {
+      odd = !odd
+      out += n(v * k + (odd ? x : y)) + ' '
+    }
+  }
+  return out
 }
 
 /** An owl that sits on the point `x`, `y`. It is `w` wide and 1.24 times as high. */
@@ -68,13 +81,13 @@ export const breast = (x: number, y: number, w: number) =>
     .join('')
 
 /** Two eyes that look at the reader. The width of the owl gives their size. */
-export function eyes(x: number, y: number, w: number, blink: { time: number; delay: number }): Mark[] {
+export function eyes(x: number, y: number, w: number, blink?: { time: number; delay: number }): Mark[] {
   const r = w * 0.185
   const at = [x - w * 0.225, x + w * 0.225]
   const cy = y - w * 0.76
   return [
     g(
-      alive('blink', blink),
+      blink ? alive('blink', blink) : {},
       at.map((cx) => circle(cx, cy, r, { fill: night.eye })),
       at.map((cx) => circle(cx, cy, r * 0.5, { fill: night.pupil })),
       w > 26 && at.map((cx) => circle(cx + r * 0.2, cy - r * 0.22, r * 0.14, { fill: '#FFFFFF' })),

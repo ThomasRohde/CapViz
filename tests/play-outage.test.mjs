@@ -166,9 +166,9 @@ test('all failures of the bank: three procedures cut the loss from 504 to 328 ho
   assert.equal(year.sum(await year.lossesOf(new Set())), 504)
   assert.equal(year.sum(best.losses), 328)
   assert.deepEqual(names(bank, best.ready), [
-    'Fraud Prevention and Detection',
-    'Know Your Customer Assessment',
-    'Technology Operations',
+    'Fraud prevention and detection',
+    'Know your customer assessment',
+    'Technology operations',
   ])
   const list = await year.ranked(best.ready, 5)
   assert.deepEqual(

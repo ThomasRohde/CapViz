@@ -18,8 +18,8 @@ import type { Box, Point, Polygon } from '../scene/geometry.js'
 import { mix, ramp } from '../scene/color.js'
 import { boxIn } from '../scene/voronoi.js'
 import { alive } from './alive.js'
-import { carriedBy, freeze, holds, stepsBelow } from './iceberg-ice.js'
-import type { Cut, Facet, Ice, Layer } from './iceberg-ice.js'
+import { freeze, holds, mould, stepsBelow, supportOf, suppliersOf } from './iceberg-ice.js'
+import type { Cut, Facet, Ice, Layer, Piece } from './iceberg-ice.js'
 import { lower } from './parts.js'
 import { count, defineView } from './view.js'
 import type { Context, Data } from './view.js'
@@ -33,7 +33,8 @@ function seenBy(data: Data): Node[] {
     if (found.length) return found
   }
   const first = data.set('journeys')?.items.flatMap((i) => i.steps.slice(0, 1).map((s) => s.node)) ?? []
-  if (first.length) return leaves.filter((l) => first.includes(l))
+  const starts = new Set(first)
+  if (first.length) return leaves.filter((l) => starts.has(l))
   const supplies = new Set(data.links.map((l) => l.from))
   const last = leaves.filter((l) => !supplies.has(l))
   return last.length ? last : leaves.slice(0, 1)
@@ -57,10 +58,38 @@ function ruleOf(data: Data) {
     : 'No other capability needs them'
 }
 
+/** The links of the model, and who carries whom. Both take time in a large model. */
+const linksOf = (data: Data) => data.atlas.memo('iceberg links', () => suppliersOf(data.links))
+const carryOf = (data: Data, source: string, seen: readonly Node[]) =>
+  data.atlas.memo('iceberg carry ' + source, () => supportOf(linksOf(data), seen))
+
 /** The work below the water that one capability above the water needs, over any number of links. */
-const supportOf = (data: Data, top: Node, seen: readonly Node[]) => {
+const chainOf = (data: Data, top: Node, seen: readonly Node[]) => {
   const above = new Set(seen)
-  return new Set([...stepsBelow(data.links, [top]).keys()].filter((l) => !above.has(l)))
+  return new Set([...stepsBelow(linksOf(data), [top]).keys()].filter((l) => !above.has(l)))
+}
+
+/**
+ * Make one large piece for each domain, with small pieces in it, when there is no room for the name of
+ * each capability. The smallest pieces are groups when also the capabilities are too small to see.
+ */
+function joined(nodes: readonly Node[], value: (l: Node) => number, by: readonly ((l: Node) => Node)[]) {
+  const [first, ...rest] = by
+  const lists = new Map<Node, Node[]>()
+  for (const l of nodes) {
+    const at = first(l)
+    const old = lists.get(at)
+    if (old) old.push(l)
+    else lists.set(at, [l])
+  }
+  return [...lists].map(
+    ([node, leaves]): Piece => ({
+      node,
+      leaves,
+      value: sum(leaves.map(value)),
+      parts: rest.length ? joined(leaves, value, rest) : undefined,
+    }),
+  )
 }
 
 interface World {
@@ -118,6 +147,7 @@ export const iceberg = defineView({
   title: 'Iceberg',
   question: 'How much work is below what the customer sees?',
   family: 'connection',
+  limit: 130,
   most: 700,
   guide:
     'Each piece of ice is a capability. The customer sees only those above the water. Deeper ice is more links away. The loose block has no path to the customer. Select a piece at the top to see its support.',
@@ -183,18 +213,18 @@ export const iceberg = defineView({
     const who = viewer(c)
     const top = c.atlas.find(String(c.param('top')))
     // With one capability in focus, the pieces that do not support it become pale.
-    const chain = top && supportOf(c, top, seen)
+    const chain = top && chainOf(c, top, seen)
     const pale = (l: Node) => !!chain && l !== top && !chain.has(l)
     // The data that decides what the customer sees. A layout that is kept depends on it.
     const source = [c.encoding.seen, c.encoding.journeys].join(' ')
-    const steps = c.atlas.memo(['iceberg', source].join(' '), () => stepsBelow(c.links, seen))
+    const steps = c.atlas.memo(['iceberg', source].join(' '), () => stepsBelow(linksOf(c), seen))
     const worth = (l: Node) => (size ? Math.max(0, size.of(l) ?? 0) : 1)
     // A capability without an amount gets a small piece of ice, but it does not count in the sums.
     const small = Math.min(...leaves.map(worth).filter((v) => v > 0))
     const value = (l: Node) => Math.max(Number.isFinite(small) ? small * 0.5 : 1, worth(l))
     const layer = (test: (s: number | undefined) => boolean): Layer => {
       const nodes = leaves.filter((l) => test(steps.get(l)))
-      return { nodes, value: sum(nodes.map(value)) }
+      return { nodes, pieces: joined(nodes, value, [(l) => l]), value: sum(nodes.map(value)) }
     }
     const tip = layer((s) => s === 0)
     const levels = [1, 2, 3]
@@ -218,23 +248,45 @@ export const iceberg = defineView({
 
     const be = size ? ' is ' : ' are '
 
-    const key = c.atlas.memo(['iceberg key', source, size?.id].join(' '), () => widest(c, tip.nodes))
+    const carry = carryOf(c, source, tip.nodes)
+    const key = c.atlas.memo(['iceberg key', source, size?.id].join(' '), () => widest(c, carry.above))
 
     const wide = c.width >= 1000
     const column = wide ? clamp(c.width * 0.125, 150, 230) : clamp(c.width * 0.17, 112, 140)
+    const high = clamp(c.width * 0.09, 64, 150)
+    const gap = clamp(c.height * 0.03, 12, 30)
+    const parts = levels.length + (loose.nodes.length ? 1 : 0)
+    const form = c.keep(['form', size?.id, source].join(' '), () =>
+      mould(
+        { left: column + 6, right: c.width - 4, top: gap, bottom: c.height - (wide ? 24 : 14) },
+        tip.value,
+        levels.map((l) => l.value),
+        loose.value,
+        gap,
+        // The words beside the ice need this height, also when almost all ice is on one side of the water.
+        {
+          above: c.height * 0.2,
+          below: parts ? Math.min(c.height * 0.36, Math.max(high * 0.74 + 34, 42 * parts)) : 0,
+        },
+      ),
+    )
+    // With too many small pieces, the domains get the names.
+    const room = (l: Node) => value(l) * form.scale
+    const large = leaves.length > 100 && named(c, leaves, room) < 0.45
+    // The mean area of a piece decides what the small pieces are, and if some of them can have a name.
+    const mean = sum(leaves.map(room)) / leaves.length
+    const tiny = large && mean < 420
+    if (large) {
+      const domain = (l: Node) => (c.atlas.domains.length > 3 ? l.domain : l.group)
+      const inner = (l: Node) => (tiny ? l.group : l)
+      for (const l of [tip, ...levels, loose]) l.pieces = joined(l.nodes, value, [domain, inner])
+    }
     const ice = c.keep(['ice', size?.id, source].join(' '), () =>
       freeze(
-        {
-          left: column + 6,
-          right: c.width - 4,
-          top: clamp(c.height * 0.03, 12, 30),
-          bottom: c.height - (wide ? 24 : 14),
-        },
+        form,
         tip,
         levels,
         loose,
-        value,
-        clamp(c.height * 0.03, 12, 30),
         (node, shape) => {
           // The flow changes a piece a little after this test, so the name must fit with some room.
           const [x, y] = centroid(shape)
@@ -243,7 +295,7 @@ export const iceberg = defineView({
           // The findings speak about one capability, so its name is worth more than the others.
           return node === key?.node ? 30 : 1
         },
-        key?.node,
+        large ? undefined : key?.node,
       ),
     )
     const boat = wide ? 50 : 34
@@ -253,14 +305,32 @@ export const iceberg = defineView({
       ice,
       levels.map((l) => l.key),
     )
-    const facets = (cut: Cut, tones: readonly string[], dry: boolean) =>
-      cut.facets.map((f) =>
-        facet(c, f, ramp(tones, f.light), dry, size && size.text(size.of(f.node)), pale(f.node)),
-      )
+    const cuts = [ice.tip, ...ice.body, ...(ice.loose ? [ice.loose] : [])]
+    const tones = [world.dry, ...levels.map((l) => world.wet[l.key - 1]), world.wet[3]]
+    // What a large piece holds, or what one capability costs.
+    const amount = (f: Facet) => {
+      if (chain && f.facets) {
+        const mine = f.leaves.filter((l) => !pale(l)).length
+        return mine + ' of ' + f.leaves.length
+      }
+      return size ? size.text(sum(f.leaves.map(worth))) : f.facets && String(f.leaves.length)
+    }
+    const names: Names = new Map(
+      cuts.flatMap((cut, k) => cut.facets.map((f) => [f, nameOf(c, f, amount(f), !k, large)])),
+    )
+    const clip = 'tip-' + c.uid
+    if (ice.tip.facets.some((f) => f.open || f.facets?.some((v) => v.open)))
+      c.defs.push({
+        tag: 'clipPath',
+        attrs: { id: clip },
+        children: [path(draw(ice.outlines[0]), {})],
+      })
     c.add(
-      facets(ice.tip, world.dry, true),
-      ice.body.map((b, i) => facets(b, world.wet[levels[i].key - 1], false)),
-      ice.loose && facets(ice.loose, world.wet[3], false),
+      cuts.map((cut, k) =>
+        large
+          ? regions(c, cut, tones[k], !k, names, pale, top ?? key?.node, mean > 1400)
+          : cut.facets.map((f) => facet(c, f, ramp(tones[k], f.light), !k, names.get(f), pale(f.node))),
+      ),
       surface(c, world, ice, boat),
     )
 
@@ -296,7 +366,6 @@ export const iceberg = defineView({
     // The answer is the number below the water, so it is the larger one.
     const above = share(tip.nodes)
     const below = above === 100 && tip.nodes.length < leaves.length ? 'less than 1%' : 100 - above + '%'
-    const high = clamp(c.width * 0.09, 64, 150)
     const numbers =
       top && chain
         ? [
@@ -319,22 +388,28 @@ export const iceberg = defineView({
       c.add(number.draw)
       taken.push(number.box)
     }
-    c.add(outside(c, ice, taken, pale, key?.node))
+    c.add(outside(c, ice, taken, names, pale, key?.node))
     c.domainLegend()
     c.legends.push({
       type: 'items',
-      label: size ? 'Area shows ' + lower(size.label) : 'Each piece of ice has the same area',
+      label:
+        (size ? 'Area shows ' + lower(size.label) : 'Each piece of ice has the same area') +
+        (large ? ', and each small plane is ' + (tiny ? 'a group' : 'a capability') : ''),
       items: [],
     })
-    const carried = c.atlas.memo(['iceberg carried', source].join(' '), () => carriedBy(c.links, tip.nodes))
     for (const l of leaves) {
       const depth = steps.get(l)
       if (depth === 0) {
         c.note(l, 'Seen by ' + who, 'yes')
-        c.note(l, 'Supported by', count(supportOf(c, l, seen).size, 'capability') + ' below the water')
+        const many = carry.below.get(l) ?? 0
+        c.note(
+          l,
+          'Supported by',
+          many + (many === 1 ? ' capability' : ' capabilities') + ' below the water',
+        )
       } else {
         c.note(l, 'Steps from ' + who, depth === undefined ? 'no path' : String(depth))
-        const needs = carried.get(l)?.length ?? 0
+        const needs = carry.above.get(l) ?? 0
         if (needs) c.note(l, 'Supports', needs + ' of ' + tip.nodes.length + ' above the water')
       }
     }
@@ -381,7 +456,8 @@ function giant(c: Context, ice: Ice, value: string, words: string, most: number,
         )
         const tall = big * 0.74 + 8 + lines.length * small * 1.2
         const y = up ? 6 : c.height - 14 - tall
-        if (wide > free(y - 10, y + tall + 10) || (up && tall > ice.water - 20)) continue
+        if (wide > free(y - 10, y + tall + 10)) continue
+        if (up ? tall > ice.water - 20 : y < ice.water + 8) continue
         return {
           box: { x: c.width - wide, y, width: wide, height: tall },
           draw: g(
@@ -407,11 +483,11 @@ interface Key {
   node: Node
   above: number
 }
-function widest(c: Context, tip: readonly Node[]): Key | undefined {
+function widest(c: Context, carried: ReadonlyMap<Node, number>): Key | undefined {
   const size = c.maybe('size')
   const worth = (l: Node) => size?.of(l) ?? 0
-  return [...carriedBy(c.links, tip)]
-    .map(([node, needs]) => ({ node, above: needs.length }))
+  return [...carried]
+    .map(([node, above]) => ({ node, above }))
     .sort((a, b) => b.above - a.above || worth(b.node) - worth(a.node) || a.node.index - b.node.index)[0]
 }
 
@@ -547,8 +623,56 @@ function breaksOf(c: Context, name: string, size: number, weight: number) {
   return found
 }
 
+/** The part of the capabilities whose name fits in a piece of ice of this area. */
+function named(c: Context, leaves: readonly Node[], room: (l: Node) => number) {
+  const size = Math.max(9.5, c.text.floor)
+  const fits = (l: Node) =>
+    breaksOf(c, l.short, size, 600).some(
+      ({ lines, wide }) => (wide + 7) * (lines.length * size * 1.05 + 12) * 1.75 < room(l),
+    )
+  return leaves.filter(fits).length / leaves.length
+}
+
+/** True when the edge of a box is inside a shape. */
+const boxHeld = (p: Polygon, [x, y]: Point, width: number, height: number) =>
+  [-0.5, -0.25, 0, 0.25, 0.5].every((u) =>
+    [-0.5, 0, 0.5].every((v) => holds(p, [x + u * width, y + v * height])),
+  )
+
+/** The same as `boxIn`, also for a shape with a notch between two peaks. */
+function boxInside(p: Polygon, width: number, height: number, tries?: number): Point | undefined {
+  const usual = boxIn(p, width, height, tries)
+  if (!usual || boxHeld(p, usual, width - 6, height - 6)) return usual
+  const ys = p.map((q) => q[1])
+  const top = Math.min(...ys),
+    tall = Math.max(...ys) - top
+  const [cx, cy] = centroid(p)
+  let found: Point | undefined,
+    near = Infinity
+  for (const k of range(24)) {
+    const y = top + ((k + 0.5) / 24) * tall
+    const [x0, x1] = spanAt(p, y)
+    for (const t of range(17)) {
+      const x = x0 + ((x1 - x0) * (t + 0.5)) / 17
+      const far = Math.hypot(x - cx, y - cy)
+      if (far >= near || !boxHeld(p, [x, y], width, height)) continue
+      near = far
+      found = [x, y]
+    }
+  }
+  return found
+}
+
 /** The largest name that fits in a facet, flat or, in a narrow facet, turned. */
-function nameIn(c: Context, name: string, shape: Polygon, max: number, extra: number, least = 0) {
+function nameIn(
+  c: Context,
+  name: string,
+  shape: Polygon,
+  max: number,
+  extra: number,
+  least = 0,
+  find: typeof boxIn = boxIn,
+) {
   const weight = 600
   const min = Math.max(9.5, c.text.floor)
   const room = area(shape)
@@ -560,18 +684,23 @@ function nameIn(c: Context, name: string, shape: Polygon, max: number, extra: nu
         const w = Math.max(least, wide) + 7
         const tall = lines.length * size * 1.05
         if (w * (tall + extra) > room) continue
-        const at = boxIn(turned ? upright : shape, w, tall + 4 + extra, 6)
-        if (at) return { at, lines, size, leading: size * 1.05, tall, turned }
+        const at = find(turned ? upright : shape, w, tall + 4 + extra, 6)
+        if (at) return { at, lines, size, leading: size * 1.05, tall, turned, wide: Math.max(least, wide) }
       }
   }
   return undefined
 }
+
+type Name = ReturnType<typeof nameOf>
+/** The names in the ice. A piece without room has none. */
+type Names = ReadonlyMap<Facet, Name>
 
 /** Names beside the ice, for small pieces at an edge of it. */
 function outside(
   c: Context,
   ice: Ice,
   taken: readonly Box[],
+  names: Names,
   pale: (l: Node) => boolean,
   key?: Node,
 ): Mark[] {
@@ -582,7 +711,6 @@ function outside(
   cuts.forEach((cut, k) => {
     const all = cut.facets.map((f) => f.shape),
       aside = all.map(turned)
-    const names = new Map(cut.facets.map((f) => [f, nameOf(c, f)]))
     /** True when a line goes over a name in this layer. */
     const crosses = (ax: number, ay: number, bx: number, by: number) =>
       cut.facets.some((f) => {
@@ -652,7 +780,7 @@ function outside(
       const fill = k ? '#FFFFFF' : c.ink
       marks.push(
         g(
-          { 'data-cap': f.node.id, ...(pale(f.node) ? { opacity: 0.22 } : {}) },
+          { 'data-cap': f.node.id, ...(f.leaves.every(pale) ? { opacity: 0.22 } : {}) },
           path(draw([[cx, cy], free.from, free.to], false), {
             fill: 'none',
             stroke: fill,
@@ -709,57 +837,68 @@ const touches = (p: Polygon, b: Box) =>
   [0, 0.5, 1].some((t) => [0, 1].some((u) => holds(p, [b.x + b.width * t, b.y + b.height * u])))
 
 /** The name of a facet at its best size, or nothing when the facet is too small. */
-function nameOf(c: Context, f: Facet, amount?: string) {
+function nameOf(c: Context, f: Facet, amount: string | undefined, dry: boolean, large: boolean) {
   const big = clamp(Math.sqrt(area(f.shape)) / 6, 10.5, 20)
+  const find = dry ? boxInside : boxIn
   const long =
-    big > 14 && amount ? nameIn(c, f.node.short, f.shape, big, 26, c.text.width(amount, 12)) : undefined
+    big > (large ? 11 : 14) && amount
+      ? nameIn(c, f.node.short, f.shape, big, 26, c.text.width(amount, 12), find)
+      : undefined
   if (long) return { ...long, amount }
   // The room above the name is for the sign of the domain.
-  const name = nameIn(c, f.node.short, f.shape, big, 8)
+  const name = nameIn(c, f.node.short, f.shape, big, 8, 0, find)
   return name && { ...name, amount: undefined }
 }
 
-/** One piece of ice: flat planes that meet at one point, and that take more or less light. */
-function facet(
-  c: Context,
-  f: Facet,
-  fill: string,
-  dry: boolean,
-  amount: string | undefined,
-  pale: boolean,
-): Mark {
-  const [x, y] = centroid(f.shape)
-  const a = area(f.shape)
-  const r = Math.sqrt(a) / 2
-  const hue = c.color(f.node)
+/** The name of a piece with the sign of its domain, and its amount when there is room. */
+function words(c: Context, f: Facet, name: NonNullable<Name>, fill: string, strong = false): Mark[] {
   const ink = c.on(fill)
-  const name = nameOf(c, f, amount)
-  /** The sign of the domain, in proportion to the name. */
-  const sign = (sx: number, sy: number, size: number) =>
-    rect(sx - size * 0.8, sy - size * 0.25, size * 1.6, Math.max(3.6, size * 0.29), {
-      fill: hue,
-      stroke: '#FFFFFF',
-      'stroke-width': 1,
-      'stroke-opacity': 0.9,
-    })
-  const marks: Mark[] = []
-  if (name) {
-    const [tx, ty] = name.at
-    const mid = ty + (name.amount ? -5 : 3.5)
-    const at: Point = name.turned ? [0, 0] : [tx, mid]
-    const block = c.block(...at, name, { fill: ink, 'font-weight': 600 })
+  const hue = c.color(f.node)
+  const [tx, ty] = name.at
+  const mid = ty + (name.amount ? -5 : 3.5)
+  const at: Point = name.turned ? [0, 0] : [tx, mid]
+  const edge = strong ? { stroke: fill, 'stroke-width': 3.5, 'paint-order': 'stroke' } : {}
+  const block = c.block(...at, name, { fill: ink, 'font-weight': strong ? 700 : 600, ...edge })
+  const marks: Mark[] = [
+    name.turned ? g({ transform: 'translate(' + n(ty) + ' ' + n(-tx) + ') rotate(-90)' }, block) : block,
+  ]
+  // The sign of the domain is in proportion to the name.
+  if (!name.turned)
     marks.push(
-      name.turned ? g({ transform: 'translate(' + n(ty) + ' ' + n(-tx) + ') rotate(-90)' }, block) : block,
+      rect(
+        tx - name.size * 0.8,
+        mid - name.tall / 2 - 3 - name.size * 0.25,
+        name.size * 1.6,
+        Math.max(3.6, name.size * 0.29),
+        { fill: hue, stroke: '#FFFFFF', 'stroke-width': 1, 'stroke-opacity': 0.9 },
+      ),
     )
-    if (!name.turned) marks.push(sign(tx, mid - name.tall / 2 - 3, name.size))
-    if (name.amount)
-      marks.push(
-        c.label(tx, mid + name.tall / 2 + 11, name.amount, 12, { 'text-anchor': 'middle', fill: ink }),
-      )
-  } else if (a > 60) marks.push(circle(x, y, 3.2, { fill: hue, stroke: '#FFFFFF' }))
+  if (name.amount)
+    marks.push(
+      c.label(tx, mid + name.tall / 2 + 11, name.amount, 12, {
+        'text-anchor': 'middle',
+        fill: ink,
+        ...edge,
+      }),
+    )
+  return marks
+}
+
+const boxOf = (shape: Polygon): Box => {
+  const [x, y] = centroid(shape)
+  const r = Math.sqrt(area(shape)) / 2
+  return { x: x - r, y: y - r, width: 2 * r, height: 2 * r }
+}
+
+/** A piece between two peaks ends where the ice ends. */
+const air = (c: Context, f: Facet) => (f.open ? { 'clip-path': 'url(#tip-' + c.uid + ')' } : {})
+
+/** One piece of ice: flat planes that meet at one point, and that take more or less light. */
+function facet(c: Context, f: Facet, fill: string, dry: boolean, name: Name, pale: boolean): Mark {
+  const [x, y] = centroid(f.shape)
   return c.cap(
     f.node,
-    { x: x - r, y: y - r, width: 2 * r, height: 2 * r },
+    boxOf(f.shape),
     pale ? { opacity: 0.22 } : {},
     path(draw(f.shape), {
       fill,
@@ -767,9 +906,143 @@ function facet(
       'stroke-width': dry ? 1 : 1.2,
       'stroke-linejoin': 'round',
       'data-mark': 1,
+      ...air(c, f),
     }),
-    g({ 'pointer-events': 'none' }, planesOf(f, fill, dry), marks),
+    g(
+      { 'pointer-events': 'none', ...air(c, f) },
+      planesOf(f, fill, dry),
+      name
+        ? words(c, f, name, fill)
+        : area(f.shape) > 60 && circle(x, y, 3.2, { fill: c.color(f.node), stroke: '#FFFFFF' }),
+    ),
   )
+}
+
+/**
+ * The ice of a very large model. The name of each domain stands on its part of the layer, and the
+ * capabilities are the small planes in it.
+ */
+function regions(
+  c: Context,
+  cut: Cut,
+  tones: readonly string[],
+  dry: boolean,
+  names: Names,
+  pale: (l: Node) => boolean,
+  key: Node | undefined,
+  detail: boolean,
+): Mark[] {
+  const edge = (fill: string) => (dry ? mix(fill, '#4C8BAA', 0.55) : mix(fill, '#FFFFFF', 0.62))
+  const plane = (f: Facet) => {
+    const fill = ramp(tones, f.light)
+    const attrs = f.leaves.every(pale) ? { opacity: 0.22 } : {}
+    const shape = path(draw(f.shape), {
+      fill,
+      stroke: edge(fill),
+      'stroke-width': 0.6,
+      'stroke-linejoin': 'round',
+      'data-mark': 1,
+      ...air(c, f),
+    })
+    if (f.node.children.length === 0 && !f.node.implicit) return c.cap(f.node, boxOf(f.shape), attrs, shape)
+    // A group can be in more than one layer. Its first place is the one that other views use.
+    const id = f.node.implicit ? f.node.domain.id : f.node.id
+    return c.places.has(id)
+      ? g({ 'data-cap': id, ...attrs }, shape)
+      : c.cap(f.node, boxOf(f.shape), { 'data-group': 1, ...attrs }, shape)
+  }
+  return [
+    ...cut.facets.flatMap((f) => (f.facets ?? []).map(plane)),
+    ...cut.facets.map((f) =>
+      path(draw(f.shape), {
+        fill: 'none',
+        stroke: dry ? '#5F93AC' : mix(ramp(tones, 1), '#FFFFFF', 0.72),
+        'stroke-width': dry ? 1.5 : 1.8,
+        'stroke-linejoin': 'round',
+        'pointer-events': 'none',
+        ...air(c, f),
+      }),
+    ),
+    ...cut.facets.map((f) => {
+      const name = names.get(f)
+      const [x, y] = centroid(f.shape)
+      return g(
+        { 'pointer-events': 'none', ...(f.leaves.every(pale) ? { opacity: 0.3 } : {}) },
+        name && smallNames(c, f, tones, name, pale, key, detail),
+        name
+          ? words(c, f, name, ramp(tones, f.light), true)
+          : area(f.shape) > 60 && circle(x, y, 3.2, { fill: c.color(f.node), stroke: '#FFFFFF' }),
+      )
+    }),
+  ]
+}
+
+/** The names of the largest small planes, where they do not touch the name of their domain. */
+function smallNames(
+  c: Context,
+  f: Facet,
+  tones: readonly string[],
+  own: NonNullable<Name>,
+  pale: (l: Node) => boolean,
+  key: Node | undefined,
+  detail: boolean,
+): Mark[] {
+  const [ow, oh] = [own.wide / 2 + 5, own.tall / 2 + (own.amount ? 18 : 10)]
+  const [ox, oy] = own.turned ? [own.at[1], -own.at[0]] : own.at
+  const taken: Box[] = [
+    own.turned
+      ? { x: ox - oh, y: oy - ow, width: 2 * oh, height: 2 * ow }
+      : { x: ox - ow, y: oy - oh, width: 2 * ow, height: 2 * oh },
+  ]
+  const free = (box: Box) => !taken.some((b) => overlap(box, b, 2))
+  const marks: Mark[] = []
+  // The findings speak about one capability. It has a sign, and its name can stand on other planes.
+  const first = f.facets?.find((v) => v.node === key && !v.leaves.every(pale))
+  if (first) {
+    const size = Math.max(11, c.text.floor)
+    const [x, y] = centroid(first.shape)
+    const w = c.text.width(first.node.short, size, 600)
+    const near = [0, size * 0.5, -size * 0.5].flatMap((dy) => [w / 2 + 8, -w / 2 - 8].map((dx) => [dx, dy]))
+    const over = [1, -1].flatMap((way) =>
+      [0, w / 4, -w / 4, w / 2, -w / 2].map((dx) => [dx, way * (size + 2)]),
+    )
+    const at = [...near, ...over]
+      .map(([dx, dy]): Point => [x + dx, y + dy])
+      .find(
+        ([a, b]) =>
+          boxHeld(f.shape, [a, b], w + 6, size * 1.3) &&
+          free({ x: a - w / 2, y: b - size * 0.6, width: w, height: size * 1.2 }),
+      )
+    if (at) {
+      const fill = ramp(tones, f.light)
+      taken.push({
+        x: Math.min(at[0] - w / 2, x - 5),
+        y: Math.min(at[1] - size * 0.6, y - 5),
+        width: w + 14,
+        height: size * 1.3,
+      })
+      marks.push(
+        circle(x, y, 3.6, { fill: c.color(first.node), stroke: '#FFFFFF' }),
+        c.label(at[0], at[1] + size * 0.35, first.node.short, size, {
+          'text-anchor': 'middle',
+          'font-weight': 600,
+          fill: c.on(fill),
+          stroke: fill,
+          'stroke-width': 3,
+          'paint-order': 'stroke',
+        }),
+      )
+    }
+  }
+  for (const v of (detail && f.facets) || []) {
+    if (v.leaves.every(pale) || v.open || v === first) continue
+    const name = nameIn(c, v.node.short, v.shape, 10.5, 0, 0, boxInside)
+    if (!name || name.turned) continue
+    const [x, y] = name.at
+    const box = { x: x - name.wide / 2, y: y - name.tall / 2, width: name.wide, height: name.tall }
+    if (free(box)) marks.push(c.block(x, y, name, { fill: c.on(ramp(tones, v.light)), 'font-weight': 500 }))
+  }
+  return marks
 }
 
 /** The planes of a piece. Each one is between two main corners and the point where all planes meet. */

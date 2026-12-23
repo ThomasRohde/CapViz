@@ -82,7 +82,7 @@ async function check(name, base) {
     await b.move(x, y)
     assert.match(
       await b.wait(() => document.querySelector('.cv-tip.cv-show')?.textContent),
-      /Pricing Management/,
+      /Pricing management/,
     )
     await b.click(x, y)
     await picked('pricing')
@@ -117,11 +117,83 @@ async function check(name, base) {
     assert.notEqual(menu[1], menu[2])
 
     // A PNG file with the fonts inside it.
+    // Each step is one call, so that a browser that stops says where.
+    await b.run(() => {
+      const script = document.createElement('script')
+      script.type = 'module'
+      script.textContent = "import * as capviz from '/lib/capviz.js'; window.capviz = capviz"
+      document.head.append(script)
+    })
+    await b.wait(() => !!window.capviz)
+    const css = await b.run(
+      async () => (window.css = await window.capviz.embedFonts('/fonts/fonts.css')).length,
+    )
+    assert.ok(css > 50000, name + ' has no font files in the style sheet')
+    if (name === 'safari')
+      console.log(
+        await b.run(async () => {
+          const { toSvg } = window.capviz
+          const { scene } = window.atlasApp.view()
+          const out = [
+            navigator.userAgent,
+            document.visibilityState,
+            devicePixelRatio,
+            scene.width,
+            scene.height,
+          ]
+          const attempt = async (label, svg, options, wait = 0, size = 1) => {
+            try {
+              const canvas = document.createElement('canvas')
+              canvas.width = Math.round(scene.width * size)
+              canvas.height = Math.round(scene.height * size)
+              const pen = canvas.getContext('2d', options)
+              if (svg) {
+                const image = new Image()
+                image.src = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+                await image.decode()
+                if (wait) await new Promise((r) => setTimeout(r, wait))
+                pen.drawImage(image, 0, 0, canvas.width, canvas.height)
+              } else pen.fillRect(10, 10, 50, 50)
+              const blob = await new Promise((r) => canvas.toBlob(r, 'image/png'))
+              let url = ''
+              try {
+                url = String(canvas.toDataURL('image/png').length)
+              } catch (e) {
+                url = String(e)
+              }
+              const seen = new Set(
+                new Uint32Array(pen.getImageData(0, 0, canvas.width, canvas.height).data.buffer),
+              )
+              out.push([label, blob?.size ?? 'null', url, seen.size].join(' '))
+            } catch (e) {
+              out.push(label + ' ' + e)
+            }
+          }
+          await attempt('plain canvas')
+          await attempt('drawing without fonts', toSvg(scene))
+          await attempt('drawing with fonts', toSvg(scene, { css: window.css }))
+          await attempt('with fonts, read often', toSvg(scene, { css: window.css }), {
+            willReadFrequently: true,
+          })
+          await attempt('with fonts, wait', toSvg(scene, { css: window.css }), undefined, 300)
+          await attempt(
+            'with fonts, read often, wait',
+            toSvg(scene, { css: window.css }),
+            { willReadFrequently: true },
+            300,
+          )
+          await attempt('small, with fonts', toSvg(scene, { css: window.css }), undefined, 0, 0.5)
+          return out.join('\n')
+        }),
+      )
+    const file = await b.run(async () => {
+      window.png = await window.capviz.toPng(window.atlasApp.view().scene, { css: window.css, scale: 1 })
+      return window.png.size
+    })
+    assert.ok(file > 10000, name + ' has a PNG file of ' + file + ' bytes')
     const png = await b.run(async () => {
-      const { embedFonts, toPng } = await import('/lib/capviz.js')
-      const css = await embedFonts('/fonts/fonts.css')
       const { scene } = window.atlasApp.view()
-      const image = await createImageBitmap(await toPng(scene, { css, scale: 1 }))
+      const image = await createImageBitmap(window.png)
       const canvas = document.createElement('canvas')
       canvas.width = image.width
       canvas.height = image.height

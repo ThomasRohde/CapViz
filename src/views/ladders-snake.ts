@@ -10,11 +10,15 @@ export class Ground {
   private readonly nx: number
   private readonly ny: number
   private readonly price: Float32Array
+  /** The last trail that used each place. */
+  private readonly seen: Uint16Array
+  private trails = 0
 
   constructor(width: number, height: number) {
     this.nx = Math.ceil(width / this.cell) + 1
     this.ny = Math.ceil(height / this.cell) + 1
     this.price = new Float32Array(this.nx * this.ny)
+    this.seen = new Uint16Array(this.nx * this.ny)
   }
 
   box(b: Box, value: number, grow = 0) {
@@ -30,16 +34,43 @@ export class Ground {
   trail(points: readonly Point[], radius: number, value: number) {
     const s = this.cell,
       r = Math.ceil(radius / s)
-    const seen = new Set<number>()
-    for (const [px, py] of points)
+    const now = ++this.trails
+    for (const [px, py] of points) {
+      const cx = Math.round(px / s),
+        cy = Math.round(py / s)
       for (let dy = -r; dy <= r; dy++)
         for (let dx = -r; dx <= r; dx++) {
-          if (dx * dx + dy * dy > r * r) continue
-          const x = Math.round(px / s) + dx,
-            y = Math.round(py / s) + dy
-          if (x >= 0 && y >= 0 && x < this.nx && y < this.ny) seen.add(y * this.nx + x)
+          const x = cx + dx,
+            y = cy + dy
+          if (dx * dx + dy * dy > r * r || x < 0 || y < 0 || x >= this.nx || y >= this.ny) continue
+          const k = y * this.nx + x
+          if (this.seen[k] === now) continue
+          this.seen[k] = now
+          this.price[k] += value
         }
-    for (const k of seen) this.price[k] += value
+    }
+  }
+
+  /** The sum of the prices in a box, for many questions about the same ground. */
+  sums(): (x: number, y: number, width: number, height: number) => number {
+    const { nx, ny, price, cell } = this
+    const w = nx + 1
+    const total = new Float64Array(w * (ny + 1))
+    for (let y = 0; y < ny; y++) {
+      let row = 0
+      for (let x = 0; x < nx; x++) {
+        row += price[y * nx + x]
+        total[(y + 1) * w + x + 1] = total[y * w + x + 1] + row
+      }
+    }
+    const inside = (v: number, most: number) => Math.max(0, Math.min(most, v))
+    return (x, y, width, height) => {
+      const x0 = inside(Math.floor(x / cell), nx),
+        y0 = inside(Math.floor(y / cell), ny)
+      const x1 = inside(Math.ceil((x + width) / cell) + 1, nx),
+        y1 = inside(Math.ceil((y + height) / cell) + 1, ny)
+      return total[y1 * w + x1] - total[y0 * w + x1] - total[y1 * w + x0] + total[y0 * w + x0]
+    }
   }
 
   /** The price of a place. Outside the board it is high. */
@@ -68,39 +99,55 @@ export function slither(ground: Ground, head: Point, tail: Point, thick: number,
   let best = Infinity,
     kept = [0.3 * step, 1, 0, 0]
   const base = long / step
+  // The search tries some 1000 ways, so the parts that stay the same are ready before it starts.
+  const T = Array.from({ length: count + 1 }, (_, i) => i / count)
+  const still = T.map((t) => {
+    const near = Math.min(1, t / 0.24, (1 - t) / 0.2)
+    return near * near * (3 - 2 * near)
+  })
+  const half = T.map((t) => Math.sin(Math.PI * t))
+  const r = thick * 0.5
   for (const part of [0.52, 0.62, 0.74, 0.88, 1.05])
     for (const size of [0.24, 0.32, 0.4, 0.5]) {
       const waves = Math.max(0.75, base * part * 0.62)
       // A body cannot turn on a radius that is smaller than itself.
       if (size * step * ((2 * Math.PI * waves) / long) ** 2 * thick > 1.05) continue
-      for (let phase = 0; phase < 1; phase += 0.125)
+      for (let phase = 0; phase < 1; phase += 0.125) {
+        const wave = T.map((t, i) => size * step * still[i] * Math.sin(2 * Math.PI * (waves * t + phase)))
         for (const bow of [-1.3, -0.9, -0.5, -0.2, 0.2, 0.5, 0.9, 1.3]) {
           if (Math.abs(bow) > base * 0.34) continue
           let sum = 3.6 * Math.abs(bow) - 14 * size
           let [ax, ay] = head,
-            angle = NaN
-          for (let i = 1; i <= count; i++) {
-            const t = i / count
-            const [x, y] = point(t, size * step, waves, phase, bow * step)
-            const r = thick * 0.5
+            px = 0,
+            py = 0
+          for (let i = 1; i <= count && sum <= best; i++) {
+            const side = wave[i] + bow * step * half[i]
+            const x = head[0] + dx * T[i] - uy * side,
+              y = head[1] + dy * T[i] + ux * side
             sum +=
               ground.at(x, y) +
               0.5 * (ground.at(x + uy * r, y - ux * r) + ground.at(x - uy * r, y + ux * r))
             // A tight turn looks broken.
-            const now = Math.atan2(y - ay, x - ax)
-            const turn = Math.abs(Math.atan2(Math.sin(now - angle), Math.cos(now - angle))) || 0
-            const tight = (turn * 1.7 * thick) / Math.max(1, Math.hypot(x - ax, y - ay))
-            if (tight > 1) sum += 7 * (tight - 1)
+            const qx = x - ax,
+              qy = y - ay
+            if (i > 1) {
+              const long = Math.max(1, Math.sqrt(qx * qx + qy * qy)) / (1.7 * thick)
+              const over = Math.abs(px * qy - py * qx),
+                on = px * qx + py * qy
+              // The angle is never larger than its tangent, so most points need no arc tangent.
+              if (over > long * on) sum += 7 * Math.max(0, Math.atan2(over, on) / long - 1)
+            }
             ax = x
             ay = y
-            angle = now
-            if (sum > best) break
+            px = qx
+            py = qy
           }
           if (sum < best) {
             best = sum
             kept = [size * step, waves, phase, bow * step]
           }
         }
+      }
     }
   // Points at equal distances along the curve.
   const fine = Array.from({ length: 401 }, (_, i) => point(i / 400, kept[0], kept[1], kept[2], kept[3]))

@@ -1,6 +1,9 @@
 import type { Node } from '../model/types.js'
-import { clamp, mean, sum } from '../scene/geometry.js'
-import { settle, skin } from './division-cell.js'
+import { clamp, mean, range, sum } from '../scene/geometry.js'
+import type { Point } from '../scene/geometry.js'
+import { bunch, cableWidth, lay, ringRoom } from './division-cable.js'
+import type { Bunch, Cable } from './division-cable.js'
+import { rescue, settle, skin } from './division-cell.js'
 import type { Body, Cell, World } from './division-cell.js'
 import type { Copy, Split } from './division-split.js'
 import type { Context } from './view.js'
@@ -47,13 +50,18 @@ function inside(
   min: number,
   over: number,
 ): Tag | undefined {
+  // The shortest word does not fit in a very small circle.
+  if (2.1 * r < min * 1.1) return undefined
   // Many sizes are tried for each name, so measure each word only one time.
-  const unit = (text: string) =>
-    c.atlas.memo('unit ' + c.text.face.family + text, () => c.text.width(text, 100, 600) / 100)
-  const words = name.split(/\s+/).map((text) => ({ text, width: unit(text) }))
+  const { words, space, widest } = c.atlas.memo('words ' + c.text.face.family + name, () => {
+    const unit = (text: string) => c.text.width(text, 100, 600) / 100
+    const words = name.split(/\s+/).map((text) => ({ text, width: unit(text) }))
+    return { words, space: unit(' '), widest: Math.max(...words.map((w) => w.width)) }
+  })
+  if (widest * min > 2.1 * r) return undefined
   for (let size = Math.min(max, r * 0.6); size >= min; size -= 0.5)
     for (const wide of [1.5, 1.7, 1.86, 2.1]) {
-      const lines = broken(words, (r * wide) / size, unit(' '))
+      const lines = broken(words, (r * wide) / size, space)
       if (!lines) continue
       const leading = size * 1.04
       const top = (-lines.length * leading) / 2
@@ -69,11 +77,11 @@ function inside(
 }
 
 /** A circle and the room that it needs with its name. A name that must be there can stand below. */
-function sized(c: Context, node: Node, r: number, must: boolean, size: number, calm: boolean) {
+function sized(c: Context, name: string, r: number, must: boolean, size: number, calm: boolean) {
   const least = c.width < 1000 ? 8 : 9.5
-  const tag = inside(c, node.short, r, 18, must ? size - 0.5 : least, calm ? 2 : -1.5)
+  const tag = inside(c, name, r, 18, must ? size - 0.5 : least, calm ? 2 : -1.5)
   if (tag || !must) return { r, tag, room: r, lift: 0 }
-  const lines = c.text.wrap(node.short, size, Math.max(74, 2 * r), 600)
+  const lines = c.text.wrap(name, size, Math.max(74, 2 * r), 600)
   const leading = size * 1.04
   const tall = 2 * r + 3 + lines.length * leading
   // The room is a circle, so the lower corners of each line must be in it.
@@ -94,33 +102,54 @@ export interface Plate {
   step: number
   size: number
   name: number
+  /** The copies in the list. When there is no room for all, the ones with the most links are there. */
+  shown: Copy[]
 }
-export function plateOf(c: Context, s: Split, most: number, tall: boolean, across: number): Plate {
-  const items = s.copies.length
-  if (!items) return { waist: 0, lanes: 0, depth: 0, lane: 0, step: 0, size: 0, name: 0 }
+export function plateOf(
+  c: Context,
+  s: Split,
+  most: number,
+  tall: boolean,
+  along: number,
+  across: number,
+): Plate {
+  const none = { waist: 0, lanes: 0, depth: 0, lane: 0, step: 0, size: 0, name: 0, shown: [] }
+  if (!s.copies.length) return none
+  const wide = (size: number) =>
+    s.copies.reduce((a, x) => Math.max(a, c.text.width(x.node.short, size, 600)), 0)
+  /** The list takes about a third of the space. Its last place tells how many are not in it. */
+  const cut = (room: number) => {
+    const all = s.copies.length <= room
+    const strong = [...s.copies].sort((x, y) => y.ends.length - x.ends.length)
+    return {
+      shown: all ? s.copies : strong.slice(0, room - 1),
+      items: all ? s.copies.length : room,
+      // The part of the longest list of all, so that a wide waist always means more copies.
+      part: Math.min(1, s.copies.length / Math.min(most, room)),
+    }
+  }
   if (tall) {
     // Rows of names over the waist. The threads go up and down between them.
     const size = 11
-    const widest = Math.max(...s.copies.map((x) => c.text.width(x.node.short, size, 600)))
-    const name = Math.min(112, widest)
+    const name = Math.min(112, wide(size))
     const lane = name + 50
-    const lanes = clamp(
-      Math.round((items / most) ** 0.45 * 4),
-      1,
-      Math.min(items, Math.floor((across * 0.84) / lane)),
-    )
-    return { waist: lane * lanes, lanes, depth: Math.ceil(items / lanes), lane, step: 22, size, name }
+    const fit = Math.max(1, Math.floor((across * 0.84) / lane))
+    const { shown, items, part } = cut(fit * Math.max(1, Math.floor((along * 0.36) / 22)))
+    const lanes = clamp(Math.round(part ** 0.45 * 4), 1, Math.min(items, fit))
+    const depth = Math.ceil(items / lanes)
+    return { waist: lane * lanes, lanes, depth, lane, step: 22, size, name, shown }
   }
-  // The same rule for all parts of the model, so that a wide waist always means more copies.
-  const waist =
-    Math.min(across * 0.84, most * 27) * (items / most) ** clamp(0.45 + (across - 420) / 1500, 0.45, 0.72)
-  const depth = Math.ceil((across < 600 ? 11.4 : 13.4) / (waist / items))
+  const nameAt = (size: number) => Math.min(c.width * 0.17, wide(size))
+  const least = across < 600 ? 11.4 : 13.4
+  const columns = Math.max(1, Math.floor((along * 0.36) / (nameAt(9.5) + 44)))
+  const { shown, items, part } = cut(Math.floor((across * 0.84) / least) * columns)
+  const waist = Math.min(across * 0.84, most * 27) * part ** clamp(0.45 + (across - 420) / 1500, 0.45, 0.72)
+  const depth = Math.ceil(least / (waist / items))
   const lanes = Math.ceil(items / depth)
   const lane = waist / lanes
   const size = clamp(lane * 0.7, 9.5, depth > 1 ? 12 : 14)
-  const widest = Math.max(...s.copies.map((x) => c.text.width(x.node.short, size, 600)))
-  const name = Math.min(c.width * 0.17, widest)
-  return { waist, lanes, depth, lane, step: name + 44, size, name }
+  const name = nameAt(size)
+  return { waist, lanes, depth, lane, step: name + 44, size, name, shown }
 }
 
 export interface Layout {
@@ -131,14 +160,35 @@ export interface Layout {
   /** The middle of the waist along `u`. */
   waistAt: number
   copies: Copy[]
+  /** In a cell with many threads, one cable takes their place. */
+  cables: readonly [Cable | undefined, Cable | undefined]
 }
 
 /** The names that must be there. In a small space, fewer names leave room for the circles. */
 const plans = [
-  { ends: true, size: 11.5 },
-  { ends: true, size: 10 },
-  { ends: false, size: 10 },
+  { ends: true, own: true, size: 11.5 },
+  { ends: true, own: true, size: 10 },
+  { ends: false, own: true, size: 10 },
+  { ends: false, own: false, size: 10 },
 ]
+type Bunches = readonly [Bunch | undefined, Bunch | undefined]
+/** The size of the signs at the ends of a cable. */
+export const signSize = (c: Context) => (c.width < 1000 ? 9.5 : 11.5)
+export const signText = (node: Node, links: number) => node.short + '  ' + links
+
+/** The name of a capability. Beside a sign with the name of its group, the first words are not necessary. */
+export function nameOf(node: Node, b: Bunch | undefined) {
+  const first = node.group.short + ' '
+  if (
+    b?.key !== 'group' ||
+    node.group.implicit ||
+    !b.links.has(node.group) ||
+    !node.short.startsWith(first)
+  )
+    return node.short
+  const rest = node.short.slice(first.length)
+  return rest[0].toUpperCase() + rest.slice(1)
+}
 
 /** The free part of the room of the circles in each cell, and what follows from it. */
 interface Sizes {
@@ -161,6 +211,7 @@ function measure(
   across: number,
   weigh: (l: Node) => number,
   filled: readonly number[],
+  bunches: Bunches,
 ): Sizes {
   const waist = waistOf(plate)
   const zone = plate.waist ? clamp(plate.waist * 0.42, across * 0.05, across * 0.17) : 0
@@ -173,14 +224,11 @@ function measure(
   const make = (scale: number, plan: (typeof plans)[number]) => {
     const one = (node: Node, side: 0 | 1, hollow: boolean) => {
       const r = Math.max(2.5, scale * Math.sqrt(weigh(node)))
-      const must = side === 1 || (tied.has(node) && plan.ends)
-      return {
-        node,
-        side,
-        hollow,
-        tied: tied.has(node),
-        ...sized(c, node, r, must, plan.size, !side && !tied.has(node)),
-      }
+      const must = side ? plan.own : tied.has(node) && plan.ends && !bunches[0]
+      const place = sized(c, nameOf(node, bunches[side]), r, must, plan.size, !side && !tied.has(node))
+      // Threads go between the tied ones, so these stand a little farther apart.
+      const way = tied.has(node) && !bunches[side] && r > 8 ? 2.5 : 0
+      return { node, side, hollow, tied: tied.has(node), ...place, room: place.room + way }
     }
     const all = [
       ...c.atlas.leaves.filter((l) => !gone.has(l)).map((l) => one(l, 0, false)),
@@ -191,9 +239,14 @@ function measure(
       const mine = all.filter((b) => b.side === side)
       const core = Math.max(side ? 38 : 42, across * (side ? 0.075 : 0.1))
       const room = zone * (side ? 0.8 : 1)
+      const cable = bunches[side]
+      const signs = cable
+        ? sum([...cable.links].map(([l, n]) => c.text.width(signText(l, n), signSize(c), 600) + 26)) * 32
+        : 0
       const need =
         sum(mine.map((b) => Math.PI * (b.room + gap / 2) ** 2)) / filled[side] +
-        Math.PI * (core + 20) ** 2 +
+        Math.PI * (core + (cable ? ringRoom(across) + 10 : 20)) ** 2 +
+        signs +
         (Math.PI / 2) * room * (plate.waist / 2)
       const r = Math.max(Math.sqrt(need / Math.PI) + 14, across * (side ? 0.2 : 0.3))
       const b = Math.min(Math.max(r, waist / 2 + 24), high)
@@ -204,23 +257,31 @@ function measure(
     const long = 2 * size[0].a + 2 * size[1].a + thickOf(plate) - dip[0] - dip[1]
     return { all, size, dip, long, ok: long <= along - 20 && size.every((x) => x.a <= x.b * 1.6) }
   }
+  /** The largest scale for a plan, or nothing when its names take too much room at any scale. */
   const best = (plan: (typeof plans)[number]) => {
     let lo = 0.5 / Math.sqrt(heaviest),
       hi = (across * 0.12) / Math.sqrt(heaviest)
     if (make(hi, plan).ok) return hi
+    let fits = false
     for (let i = 0; i < 11 && hi - lo > lo * 0.004; i++) {
       const mid = (lo + hi) / 2
-      if (make(mid, plan).ok) lo = mid
+      const { ok } = make(mid, plan)
+      if (ok) lo = mid
       else hi = mid
+      fits ||= ok
     }
-    return lo
+    return fits ? lo : 0
   }
   const middle = Math.sqrt(mean(weights))
+  const last = plans[plans.length - 1]
+  let free: number | undefined
   for (const plan of plans) {
+    if (plan === last) break
     const scale = best(plan)
-    if (scale * middle > 8.5 || plan === plans[plans.length - 1]) return make(scale, plan)
+    // In a large model all circles are small. Then the names stay if the circles lose little by them.
+    if (scale && (scale * middle > 8.5 || scale > 0.6 * (free ??= best(last)))) return make(scale, plan)
   }
-  throw new Error('No plan')
+  return make((free ??= best(last)) || 0.5 / Math.sqrt(heaviest), last)
 }
 
 /** Two cells that fill the space, with a place for each capability. */
@@ -231,12 +292,20 @@ export function layout(
   along: number,
   across: number,
   weigh: (l: Node) => number,
+  tall: boolean,
 ): Layout {
-  const filled = [0.77, 0.54]
+  const bunches: Bunches = [bunch(s, 0), bunch(s, 1)]
+  const filled = [bunches[0] ? 0.72 : 0.77, bunches[1] ? 0.5 : 0.54]
   let found!: Layout
-  // A few large circles need more free room than many small ones. Try again until no two touch.
-  for (let i = 0; i < 6; i++) {
-    found = arrange(s, plate, along, across, measure(c, s, plate, along, across, weigh, filled))
+  // A few large circles need more free room than many small ones. Try again until no two touch. In a very
+  // large model the circles are so small that the first try is good.
+  const { length } = c.atlas.leaves
+  for (let i = 0; i < (length > 1000 ? 1 : length > 300 ? 3 : 6); i++) {
+    const sizes = measure(c, s, plate, along, across, weigh, filled, bunches)
+    found = arrange(c, s, plate, along, across, sizes, bunches, tall)
+    ;((globalThis as any).DBG ??= []).push(
+      filled.map((f) => f.toFixed(2)) + ' clash ' + [0, 1].map((x) => clash(found, x as 0 | 1).toFixed(1)),
+    )
     const bad = ([0, 1] as const).filter((side) => clash(found, side) > 3)
     if (!bad.length) break
     for (const side of bad) filled[side] *= side ? 0.8 : 0.93
@@ -245,19 +314,30 @@ export function layout(
 }
 
 /** The largest number of pixels that two circles, or a circle and a nucleus, have in common. */
-function clash({ bodies, nuclei }: Layout, side: 0 | 1) {
-  const mine = bodies.filter((b) => b.side === side)
+function clash({ bodies, nuclei, cables }: Layout, side: 0 | 1) {
+  const mine = bodies.filter((b) => b.side === side).sort((p, q) => p.u - q.u)
   const core = nuclei[side]
-  return Math.max(
-    0,
-    ...mine.flatMap((p, i) => [
-      core.a + p.room - Math.hypot(p.u - core.u, p.v - core.v),
-      ...mine.slice(i + 1).map((q) => p.room + q.room - Math.hypot(p.u - q.u, p.v - q.v)),
-    ]),
-  )
+  const near = cables[side]?.outer ?? core.a
+  const largest = Math.max(0, ...mine.map((b) => b.room))
+  let most = 0
+  mine.forEach((p, i) => {
+    most = Math.max(most, near + p.room - Math.hypot(p.u - core.u, p.v - core.v))
+    for (let j = i + 1; j < mine.length && mine[j].u - p.u < p.room + largest; j++)
+      most = Math.max(most, p.room + mine[j].room - Math.hypot(p.u - mine[j].u, p.v - mine[j].v))
+  })
+  return most
 }
 
-function arrange(s: Split, plate: Plate, along: number, across: number, sizes: Sizes): Layout {
+function arrange(
+  c: Context,
+  s: Split,
+  plate: Plate,
+  along: number,
+  across: number,
+  sizes: Sizes,
+  bunches: Bunches,
+  tall: boolean,
+): Layout {
   const { all, size, dip, long } = sizes
   const middle = across / 2
   const waist = waistOf(plate)
@@ -268,18 +348,96 @@ function arrange(s: Split, plate: Plate, along: number, across: number, sizes: S
     { u: start + one.a, v: middle, a: one.a, b: one.b },
     { u: start + long - two.a, v: middle, a: two.a, b: two.b },
   ]
-  const nuclei: [Cell, Cell] = [
-    { u: cells[0].u - one.a * 0.16, v: middle, a: one.core, b: one.core },
-    { u: cells[1].u + two.a * 0.22, v: middle, a: two.core, b: two.core },
-  ]
   const p0 = start + 2 * one.a - dip[0],
     p1 = p0 + thick
+  const heads = [p0 - one.room, p1 + two.room]
+  // A cable needs a way in front of its nucleus.
+  const near = ([0, 1] as const).map((side) =>
+    bunches[side] ? size[side].core + ringRoom(across) + 24 : 0,
+  )
+  const nuclei: [Cell, Cell] = [
+    {
+      u: Math.max(
+        cells[0].u - one.a + one.core + 34,
+        Math.min(cells[0].u - one.a * 0.16, heads[0] - near[0]),
+      ),
+      v: middle,
+      a: one.core,
+      b: one.core,
+    },
+    {
+      u: Math.min(
+        cells[1].u + two.a - two.core - 34,
+        Math.max(cells[1].u + two.a * 0.22, heads[1] + near[1]),
+      ),
+      v: middle,
+      a: two.core,
+      b: two.core,
+    },
+  ]
+  const far = skin(cells, waist)
+  const cables = ([0, 1] as const).map((side) => {
+    const own = bunches[side]
+    if (!own) return undefined
+    const rooms = new Map<Node, number>()
+    for (const b of all)
+      if (b.side === side)
+        rooms.set(b.node[own.key], (rooms.get(b.node[own.key]) ?? 0) + (b.room + gap / 2) ** 2)
+    // A sign needs room too.
+    const letters = signSize(c)
+    const signs = new Map(
+      [...own.links].map(([l, links]) => {
+        const half = [c.text.width(signText(l, links), letters, 600) / 2 + 8, letters / 2 + 4.5] as const
+        rooms.set(l, (rooms.get(l) ?? 0) + half[0] * half[1])
+        return [l, tall ? ([half[1], half[0]] as const) : half]
+      }),
+    )
+    const place = {
+      way: side ? (-1 as const) : (1 as const),
+      core: nuclei[side],
+      far,
+      head: heads[side],
+      across,
+    }
+    // The line from a name in the list is not higher than the lane of the name.
+    const links = plate.shown.filter((x) => x.leaves === !side).map((x) => x.ends.length)
+    return lay(place, own, rooms, signs, (plate.lane * 0.92) / Math.max(1, ...links))
+  }) as [Cable | undefined, Cable | undefined]
+  /** A row of round places along the cable, so that no circle lies on it. */
+  const rail = (side: 0 | 1) => {
+    const cable = cables[side]
+    if (!cable) return []
+    const from = cable.head[0],
+      to = nuclei[side].u
+    const b = cableWidth(across) / 2 + 4
+    const count = Math.max(2, Math.ceil(Math.abs(to - from) / b))
+    return range(count).map((i) => ({ u: from + ((to - from) * i) / count, v: middle, a: b * 1.4, b }))
+  }
   const world: World = {
-    far: skin(cells, waist),
+    far,
     gap,
     edge: [p0 - 6, p1 + 6],
     closed: ([0, 1] as const).map((side) => [
-      { ...nuclei[side], a: nuclei[side].a + 18, b: nuclei[side].b + 18 },
+      cables[side]
+        ? { ...nuclei[side], a: cables[side].outer, b: cables[side].outer }
+        : { ...nuclei[side], a: nuclei[side].a + 18, b: nuclei[side].b + 18 },
+      ...(cables[side]?.branches ?? []).map(({ sign }) => ({
+        ...sign,
+        a: sign.a * 1.12,
+        b: sign.b * 1.25,
+      })),
+      // No circle lies on a branch, or between the ring and a sign, where it would not get out again.
+      ...(cables[side]?.branches ?? []).flatMap(({ line, wide }) =>
+        line
+          .filter(([u, v], i) => {
+            const r = Math.hypot(u - nuclei[side].u, v - middle)
+            return (
+              i % 4 === 0 && r > cables[side]!.outer + 4 && Math.abs(v - middle) > cableWidth(across) / 2
+            )
+          })
+          .map(([u, v]) => ({ u, v, a: wide / 2 + 4, b: wide / 2 + 4 })),
+      ),
+      ...rail(side),
       ...(plate.waist
         ? [{ u: side ? p1 : p0, v: middle, a: size[side].room, b: plate.waist / 2 + 6 }]
         : []),
@@ -287,6 +445,24 @@ function arrange(s: Split, plate: Plate, along: number, across: number, sizes: S
   }
 
   const free = all.filter((b) => b.side === 0 && !b.tied)
+  const freeAt = new Map(free.map((b, i) => [b, i]))
+  // Beside a cable, each capability stands in the part of its domain or group.
+  const seats = new Map<object, Point>()
+  for (const side of [0, 1] as const) {
+    const cable = cables[side],
+      key = bunches[side]?.key
+    if (!cable || !key) continue
+    const core = nuclei[side]
+    for (const [node, { from, to, reach }] of cable.sectors) {
+      const mine = all.filter((b) => b.side === side && b.node[key] === node)
+      mine.forEach((b, i) => {
+        const turn = from + (to - from) * (((i + 0.5) * 0.618034) % 1)
+        const [near, end] = reach(turn)
+        const r = Math.sqrt(near * near + (end * end - near * near) * ((i + 0.5) / mine.length))
+        seats.set(b, [core.u + (side ? -1 : 1) * r * Math.cos(turn), core.v - r * Math.sin(turn)])
+      })
+    }
+  }
   const aim = (copies: readonly Copy[]) => {
     const lane = new Map(
       copies.map((x, i) => [
@@ -296,7 +472,9 @@ function arrange(s: Split, plate: Plate, along: number, across: number, sizes: S
     )
     return all.map((b): Pick<Body, 'home' | 'pull'> => {
       const cell = cells[b.side]
-      const f = free.indexOf(b)
+      const seat = seats.get(b)
+      if (seat) return { home: seat, pull: 0.3 }
+      const f = freeAt.get(b) ?? -1
       if (f >= 0) {
         // The free capabilities stand in the order of their domains round the far side.
         const turn = Math.PI * (0.36 + (1.28 * (f + 0.5)) / free.length)
@@ -322,12 +500,15 @@ function arrange(s: Split, plate: Plate, along: number, across: number, sizes: S
   }
   // Start with the order of the domains. Then the places of the ends decide the order in the waist.
   const sorted = (key: (x: Copy) => number) =>
-    [...s.copies].sort((x, y) => Number(x.leaves) - Number(y.leaves) || key(x) - key(y))
+    [...plate.shown].sort((x, y) => Number(x.leaves) - Number(y.leaves) || key(x) - key(y))
   let copies = sorted((x) => x.node.index)
   const bodies = aim(copies).map(
     (w, i): Organelle => ({ ...all[i], ...w, u: w.home[0] + ((i % 5) - 2), v: w.home[1] + ((i % 7) - 3) }),
   )
-  settle(bodies, world, 110)
+  // Many small circles stand well after a few steps, and each step takes longer.
+  const effort = Math.min(1, (140 / bodies.length) ** 0.9)
+  const steps = (n: number) => Math.ceil(n * effort)
+  settle(bodies, world, steps(110))
   const at = new Map(bodies.map((b) => [b.side + b.node.id, b.v]))
   copies = sorted((x) =>
     mean([
@@ -337,11 +518,13 @@ function arrange(s: Split, plate: Plate, along: number, across: number, sizes: S
   )
   aim(copies).forEach((w, i) => Object.assign(bodies[i], w))
   // A wide gap first, so that the circles use all of the cell.
-  settle(bodies, { ...world, gap: 13 }, 220)
+  settle(bodies, { ...world, gap: 13 }, steps(220))
   settle(
     bodies.map((b) => Object.assign(b, { pull: 0 })),
     world,
-    160,
+    steps(160),
   )
-  return { bodies, cells, nuclei, far: world.far, waistAt: (p0 + p1) / 2, copies }
+  for (let i = 0; i < (bodies.length > 1000 ? 0 : 3) && rescue(bodies, world, cells, 3); i++)
+    settle(bodies, world, steps(60))
+  return { bodies, cells, nuclei, far, waistAt: (p0 + p1) / 2, copies, cables }
 }
