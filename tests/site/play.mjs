@@ -31,10 +31,14 @@ export const checks = {
       const text = await frame.locator('body').innerText()
       assert.match(text, /invented/i, id + ' says that its values are invented')
       await page.setViewportSize({ width: 390, height: 844 })
-      await page.waitForTimeout(200)
-      assert.ok(await fits(page), id + ' fits a phone')
       const inside = page.frames().find((f) => f.url().endsWith(`play/${id}.html`))
-      assert.ok(await inside.evaluate(() => document.documentElement.scrollWidth <= innerWidth), id)
+      const narrow = () =>
+        inside.evaluate(() => innerWidth <= 390 && document.documentElement.scrollWidth <= innerWidth)
+      // A game draws itself again after the change of size. A busy computer needs more time for that.
+      for (let i = 0; i < 20 && !((await fits(page)) && (await narrow())); i++)
+        await page.waitForTimeout(100)
+      assert.ok(await fits(page), id + ' fits a phone')
+      assert.ok(await narrow(), id + ' fits its frame on a phone')
       await page.click('.top a[href="../"]')
       assert.equal(page.url(), base + 'play/')
       await page.close()
