@@ -35,6 +35,7 @@ export const sealevel = defineView({
       kind: 'measure',
       roles: ['advantage', 'maturity', 'importance'],
       any: true,
+      not: ['cost', 'people', 'load', 'risk'],
       hint: 'Add your lead over the market for each capability.',
     },
   ],

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   createAtlas,
   outline,
@@ -8,6 +9,7 @@ import {
   MissingDataError,
   overview,
   shapes,
+  support,
   toSvg,
   viewOf,
   views,
@@ -260,4 +262,41 @@ test('the host can choose the attribute for each channel', () => {
       .findings.map((f) => f.text)
       .join(' ')
   assert.notEqual(by('importance'), by('spend'))
+})
+
+test('each choice in the menus of a view gives a picture or says what is missing', () => {
+  for (const file of ['retail-bank', 'insurer', 'university']) {
+    const atlas = createAtlas(JSON.parse(readFileSync('models/' + file + '.json', 'utf8')))
+    for (const view of views)
+      for (const ch of view.channels) {
+        if (!['measure', 'set'].includes(ch.kind) || !support(atlas, view).ready) continue
+        const choices =
+          ch.kind === 'set'
+            ? [...atlas.sets.values()].filter((s) => s.items.length && (ch.accept?.(s) ?? true))
+            : [...atlas.measures.values()].filter(
+                (m) => m.coverage && (ch.types ?? ['number']).includes(m.type),
+              )
+        for (const { id } of choices) {
+          const name = [file, view.id, ch.key, id].join(' ')
+          assert.ok(support(atlas, view, { [ch.key]: id }).ready, name + ' keeps its menus')
+          const svg = toSvg(draw(atlas, view, { width: 900, height: 640, encode: { [ch.key]: id } }))
+          assert.ok(!/NaN|undefined|Infinity/.test(svg), name)
+        }
+      }
+  }
+})
+
+test('the mean of an amount is a mean, and a cost is not a lead', () => {
+  const roots = [
+    {
+      id: 'a',
+      name: 'A',
+      children: [1.2, 0.6, 4.8].map((cost, i) => ({ id: 'a' + i, name: 'A' + i, cost })),
+    },
+    { id: 'b', name: 'B', children: [2, 3].map((cost, i) => ({ id: 'b' + i, name: 'B' + i, cost })) },
+  ]
+  const atlas = createAtlas({ roots })
+  assert.match(toSvg(draw(atlas, 'spread', { width: 900, height: 600 })), />2\.2</)
+  assert.equal(support(atlas, viewOf('sealevel')).ready, false)
+  assert.equal(support(atlas, viewOf('sealevel'), { value: 'cost' }).ready, true)
 })

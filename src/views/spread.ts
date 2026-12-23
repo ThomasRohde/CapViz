@@ -65,7 +65,9 @@ export const spread = defineView({
         const hue = c.color(group)
         const cy = y + pitch / 2
         const values = known(group.leaves, m)
-        const avg = m.of(group) ?? mean(values.map((v) => v.value))
+        // An amount such as cost has a sum for its group. This view always shows the mean.
+        const sums = m.measure.aggregate === 'sum'
+        const avg = (sums ? undefined : m.of(group)) ?? mean(values.map((v) => v.value))
         const lo = Math.min(...values.map((v) => v.value)),
           hi = Math.max(...values.map((v) => v.value))
         const far = values.length > 1 && hi - lo >= span
@@ -74,7 +76,11 @@ export const spread = defineView({
           const same = rows.filter((q) => q.domain === group.domain).length
           c.add(rect(x, y + 2, 6, same * pitch - 4, { rx: 2, fill: hue }))
         }
-        const part = values.length ? m.part(group) : undefined
+        const part = !values.length
+          ? undefined
+          : sums
+            ? Math.max(0, Math.min(1, (avg - m.low) / (m.high - m.low || 1)))
+            : m.part(group)
         const fill = c.scale(part)
         const marks: Mark[] = [
           c.label(

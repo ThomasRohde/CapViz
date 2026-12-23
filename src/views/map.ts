@@ -1,5 +1,5 @@
 import { g, path, rect } from '../scene/node.js'
-import { decimal, defineView, list } from './view.js'
+import { count, decimal, defineView, list } from './view.js'
 import { floorPlan, nameSize, titleSize } from './plan.js'
 import type { Place } from './plan.js'
 
@@ -124,10 +124,10 @@ export const map = defineView({
     const large = [...domains].sort((a, b) => b.leaves.length - a.leaves.length)[0]
     c.find(
       'The model has ' +
-        leaves.length +
-        ' capabilities in ' +
-        domains.length +
-        ' domains. The largest domain is ' +
+        count(leaves.length, 'capability') +
+        ' in ' +
+        count(domains.length, 'domain') +
+        '. The largest domain is ' +
         large.name +
         ', with ' +
         large.leaves.length +

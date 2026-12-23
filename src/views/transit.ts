@@ -62,7 +62,9 @@ export const transit = defineView({
     const names = items.map((i) => i.name)
     const side = Math.min(c.width * 0.16, 34 + Math.max(...names.map((s) => c.text.width(s, 15, 700))))
     const area = c.width - side
-    const plan = c.keep('metro', () => metro(items.map(stations), Math.max(6, Math.floor(area / 74))))
+    const plan = c.keep('metro' + c.set('journeys')?.id, () =>
+      metro(items.map(stations), Math.max(6, Math.floor(area / 74))),
+    )
     const pitch = area / plan.columns
     const high = c.height / items.length
     const thick = Math.min(11, high * 0.11)
