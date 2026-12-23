@@ -8,6 +8,7 @@ import { iris } from './iris.js'
 import { loom } from './loom.js'
 import { map } from './map.js'
 import { mobile } from './mobile.js'
+import { outage } from './outage.js'
 import { patchwork } from './patchwork.js'
 import { periodic } from './periodic.js'
 import { pulse } from './pulse.js'
@@ -35,6 +36,7 @@ export {
   loom,
   map,
   mobile,
+  outage,
   patchwork,
   periodic,
   pulse,
@@ -67,6 +69,7 @@ export const views: readonly View[] = [
   transit,
   contact,
   shockwave,
+  outage,
   bedrock,
   compass,
   pulse,

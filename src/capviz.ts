@@ -14,6 +14,24 @@ export type { AtlasOptions, Hit } from './model/atlas.js'
 export { changesBelow, compare } from './model/compare.js'
 export type { Change, Difference } from './model/compare.js'
 export { measureRoles, setRoles } from './model/roles.js'
+export { rank, simulate } from './model/simulate.js'
+export type {
+  Breach,
+  Cause,
+  Deadlock,
+  Failure,
+  Moment,
+  Outage,
+  OutageEvent,
+  OutageEventKind,
+  RankOptions,
+  Ranked,
+  Saved,
+  SimulateOptions,
+  Simulation,
+  SimulationFinding,
+  Stop,
+} from './model/simulate.js'
 export { detectColumns, fromTable, parseTable, withValues } from './model/table.js'
 export type { Row, TableOptions } from './model/table.js'
 export { ModelError } from './model/types.js'

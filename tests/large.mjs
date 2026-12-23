@@ -147,17 +147,15 @@ try {
     const r = h.stage.getBoundingClientRect()
     const at = [r.x + r.width / 2, r.y + r.height / 3]
     const send = (type, id, x) =>
-      h.stage
-        .querySelector('.cv-sheet')
-        .dispatchEvent(
-          new PointerEvent(type, {
-            pointerId: id,
-            pointerType: 'touch',
-            clientX: x,
-            clientY: at[1],
-            bubbles: true,
-          }),
-        )
+      h.stage.querySelector('.cv-sheet').dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: id,
+          pointerType: 'touch',
+          clientX: x,
+          clientY: at[1],
+          bubbles: true,
+        }),
+      )
     const before = getComputedStyle(h.stage).touchAction
     send('pointerdown', 1, at[0] - 20)
     send('pointerdown', 2, at[0] + 20)

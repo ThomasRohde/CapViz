@@ -153,7 +153,7 @@
         },
         "role": {
           "type": "string",
-          "description": "What the attribute means to a view. CapViz knows these roles: maturity, target, importance, cost, people, advantage, assessed, load, partner, decision, risk, aspect. Other words are permitted."
+          "description": "What the attribute means to a view. CapViz knows these roles: maturity, target, importance, cost, people, advantage, assessed, load, partner, decision, risk, tolerance, restart, aspect. Other words are permitted."
         },
         "unit": {
           "type": "string",

@@ -195,10 +195,13 @@ export class Notes {
           act.ready('compass') &&
           el('button', { type: 'button', onclick: () => act.go('compass', node.id) }, 'See its neighbours'),
         end &&
-          act.ready('shockwave') &&
+          (act.ready('outage') || act.ready('shockwave')) &&
           el(
             'button',
-            { type: 'button', onclick: () => act.go('shockwave', node.id) },
+            {
+              type: 'button',
+              onclick: () => act.go(act.ready('outage') ? 'outage' : 'shockwave', node.id),
+            },
             'What if it stops?',
           ),
       ),

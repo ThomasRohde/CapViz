@@ -136,7 +136,13 @@ function scaleOf(values: number[], role: string | undefined): [number, number] {
   return [-m, m]
 }
 
-const additive = new Set(['cost', 'people'])
+/** How a group gets its value, when it is not the mean. A group works again with its slowest part. */
+const together: Readonly<Record<string, Aggregate>> = {
+  cost: 'sum',
+  people: 'sum',
+  restart: 'max',
+  tolerance: 'min',
+}
 
 const types: readonly string[] = ['number', 'category', 'date', 'series', 'text']
 
@@ -224,7 +230,7 @@ function readAttributes(
       role,
       unit: d.unit ?? '',
       domain: d.domain ?? (numbers.length ? scaleOf(numbers, role) : [0, 1]),
-      aggregate: d.aggregate ?? (role && additive.has(role) ? 'sum' : 'mean'),
+      aggregate: d.aggregate ?? (role && Object.hasOwn(together, role) ? together[role] : 'mean'),
       categories: [
         ...named,
         ...seen.filter((v) => !named.some((n) => n.value === v)).map((v) => ({ value: v, label: v })),

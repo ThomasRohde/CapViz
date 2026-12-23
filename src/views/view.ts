@@ -33,6 +33,8 @@ export interface Channel {
   /** Use any attribute of the correct type when no role fits. */
   any?: boolean
   optional?: boolean
+  /** For links: the view uses those of the full model, also when only a part of it is open. */
+  whole?: boolean
   /** The least number of measures, for the kind `measures`. */
   min?: number
   /** For a set, when the view needs more than capabilities, such as times. */
@@ -286,7 +288,8 @@ export function support(atlas: Atlas, view: View, encode: Encoding = {}): Suppor
         for (const role of ch.roles ?? []) found ??= sets.find((s) => s.role === role)?.id
         if (!found && ch.any) found = sets[0]?.id
       }
-    } else if (ch.kind === 'links') found = atlas.links.length ? 'links' : undefined
+    } else if (ch.kind === 'links')
+      found = (ch.whole ? atlas.full : atlas).links.length ? 'links' : undefined
     else found = atlas.input.baseline ? 'baseline' : undefined
     if (found !== undefined) encoding[ch.key] = found
     else if (!ch.optional) missing.push({ channel: ch.key, label: ch.label, hint: ch.hint })

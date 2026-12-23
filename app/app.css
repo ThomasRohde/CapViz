@@ -1171,14 +1171,20 @@ dialog > .close {
   .head {
     padding: 0 16px 10px;
   }
+  /* The drawing has a height of its own, so that many controls do not take its space. */
   .stages {
+    flex: none;
+  }
+  .stage .cv-stage {
     flex: none;
     height: calc(var(--tall, 74) * 1vw);
     min-height: 300px;
   }
   .stages.two {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 1fr 1fr;
+  }
+  .stages.two .cv-stage {
+    height: calc(var(--tall, 74) * 0.5vw);
   }
   .table {
     margin: 0;
