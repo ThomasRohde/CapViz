@@ -24,6 +24,7 @@ Open [localhost:4186](http://127.0.0.1:4186/) for the Atlas app, and [localhost:
 | `src/model` | The model: the tree, the attributes, the links, the sets and the tables |
 | `src/scene` | Text, colours and shapes. This part needs no browser |
 | `src/views` | One file for each view |
+| `src/office` | Excel, ArchiMate and PowerPoint files, without a dependency |
 | `src/dom` | The live view in a page: `mount`, the keys, the movement and the files |
 | `app` | The Atlas app. It uses only the public functions of the library |
 | `site`, `tools/site` | The website |
@@ -33,12 +34,14 @@ Open [localhost:4186](http://127.0.0.1:4186/) for the Atlas app, and [localhost:
 
 ```sh
 npm test               # The model, the views and the engine. Run this for each change.
-npm run test:browser   # The workbench and the app.
+npm run test:browser   # The workbench, the app and a model with 3,000 capabilities.
 npm run test:pages     # The website and the guides.
 npm run test:package   # The package in an empty project.
 ```
 
-The browser tests need Chromium. Run `npx playwright install chromium` one time, or set `CAPVIZ_BROWSER` to the path of Chrome or Edge. The tests do not run in Safari or Firefox. If you use one of them, tell us what you see.
+The browser tests need Chromium. Run `npx playwright install chromium` one time, or set `CAPVIZ_BROWSER` to the path of Chrome or Edge.
+
+`npm run build && node tests/engines.mjs firefox` tests the library and the app in Firefox. It needs Firefox and `geckodriver`. With `webkit`, it needs the driver of WebKitGTK, which is for Linux only. GitHub runs both for each pull request, so you do not have to.
 
 `npm run test:pages` takes some minutes. After one time, `npm run build:pages && node tests/pages.mjs docs` runs only the tests of the guides.
 
@@ -46,10 +49,10 @@ The browser tests need Chromium. Run `npx playwright install chromium` one time,
 
 ## Add a view
 
-1. Start with the question. A view answers one question, and it must be a different question from [the other 22](docs/views.md).
+1. Start with the question. A view answers one question, and it must be a different question from [the others](docs/views.md).
 2. Make the view in your own page first. [Make a view](docs/custom-views.md) explains all parts, and you do not have to change the library for this.
-3. Try it with 10 capabilities and with 100, at 680 and at 2400 pixels wide, in the light, dark and print themes.
-4. To propose it for the library, put it in `src/views/`, and add it to `src/views/index.ts`. Then run `npm run build` and `node tools/guide.mjs --pictures`. This writes the page about the views and draws its pictures.
+3. Try it with 10 capabilities, with 100 and with [3,000](docs/custom-views.md#a-large-model), at 680 and at 2400 pixels wide, in the light, dark and print themes.
+4. To propose it for the library, put it in `src/views/`, and add it to `src/views/index.ts`. Then run `npm run build` and `node tools/guide.mjs --pictures`. This writes the page about the views and draws its pictures. `node tools/all-views.mjs` draws the picture with all views, and `npm test` shows each text that has an old number of views.
 5. Send a pull request with a picture and the findings that the view writes.
 
 The rules are short. The same input gives the same drawing, so do not use `Math.random` or the date. Colour alone does not carry a meaning. Each finding is true for each model.
@@ -76,15 +79,33 @@ The code uses American spelling for names, such as `color`. The text uses Britis
 
 ## Make a release
 
-This part is for the maintainer.
+This part is for the maintainer. The example is version 1.1.0.
 
-1. Change the version in `package.json`, and the heading **Unreleased** in the changelog. Merge, and add the tag.
-2. Make a clean copy of the tag. Run `npm ci` and `npm pack` there, and put the file in `site/packages/`. pnpm, yarn and bun install from it. Never change or remove an older file: the lock files of other projects have its hash.
-3. Add the hash of the new file to `tests/site/docs.mjs`.
-4. Change the version in each install command. `node tests/pages.mjs docs` stops until all of them have the newest version.
+1. Change the version in `package.json` and in `CITATION.cff`, with its date. In the changelog, change the heading **Unreleased** to the version and the date.
+2. Change the version in each install command, and `version` in `tests/site/docs.mjs`. That test stops until all of them are the same.
+3. Commit. Then make the package file from a clean copy of this commit, so that nothing from your folder comes into it:
+
+   ```sh
+   git clone . ../capviz-release
+   cd ../capviz-release
+   npm ci
+   npm pack
+   ```
+
+   `npm pack` builds the library and writes `capviz-1.1.0.tgz`. Move this file to `site/packages/` in your own copy. pnpm, yarn and bun install from it.
+4. Put the hash of the file into `packages` in `tests/site/docs.mjs`. This command writes it, and `sha512-` comes before it:
+
+   ```sh
+   openssl dgst -sha512 -binary site/packages/capviz-1.1.0.tgz | openssl base64 -A
+   ```
+
+5. Run `npm run build:pages && node tests/pages.mjs docs`, commit and merge.
+6. Add the tag `v1.1.0` to the merged commit immediately. The website already tells people to install it.
+
+Never change or remove an older file in `site/packages/`: the lock files of other projects have its hash.
 
 ## Send it
 
-Make a branch, and open a pull request to `main`. Say what changes for a person who uses CapViz, and how you tested it. Add a line below **Unreleased** in the [changelog](CHANGELOG.md). Your work gets the [MIT licence](LICENSE).
+Make a branch, and open a pull request to `main`. Say what changes for a person who uses CapViz, and how you tested it. Add a line below **Unreleased** at the top of the [changelog](CHANGELOG.md), and add this heading when it is not there. Your work gets the [MIT licence](LICENSE).
 
 Be kind. The [code of conduct](CODE_OF_CONDUCT.md) is short.

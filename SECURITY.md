@@ -21,6 +21,7 @@ The latest version gets the corrections.
 CapViz draws data that can come from other people, so these are important:
 
 - Text in a model, a sheet or a link that runs as HTML or as a script, in a page or in an SVG file.
+- An Excel, ArchiMate, CSV or JSON file that does more than give a model, for example one that uses all the memory of the computer. The readers have limits for this.
 - A file or a link that makes the Atlas app send data to another place.
 - Code in the package or on the website that is not from this repository.
 
@@ -28,4 +29,4 @@ A very large model that makes a page slow is not a security problem. Open an iss
 
 ## What CapViz does with your data
 
-The library sends no data. It reads a file only when you give it an address, for example in `<cap-view src="model.json">`. Atlas keeps your model in the storage of your browser, and nowhere else.
+The library sends no data. It reads a file only when you give it the file or its address, for example in `<cap-view src="model.json">`. Your browser itself opens the Excel and ArchiMate files, and makes the PowerPoint files. Atlas keeps your model in the storage of your browser, and nowhere else.

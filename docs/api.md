@@ -1,12 +1,12 @@
 # Layout engine: API and file formats
 
-This page is about the layout engine of the capability map. For the 22 views, see [the library](library.md) and [the model](model.md).
+This page is about the layout engine of the capability map. For the views, see [the library](library.md) and [the model](model.md).
 
 The engine is a synchronous, dependency-free ESM package for Node or a browser bundler. It does not read the DOM, measure elapsed time, contact an AI service or change the input tree. Browser rendering and timing are separate. Public declarations are built from [the core contracts](../src/core/types.ts).
 
 | Import | Exports |
 |---|---|
-| `capviz` | All of `capviz/engine`, and [the library](library.md) with the 22 views |
+| `capviz` | All of `capviz/engine`, and [the library](library.md) with all views |
 | `capviz/engine` | `layout`, `frames`, `defaults`, `asModel`, `measureText`, `renderSvg`, `LayoutError` and types |
 | `capviz/render` | `renderSvg`, `escapeXml` |
 | `capviz/evaluation` | `validate`, `evaluate`, `geometry`, `assess`, `movement`, `trajectory`, `whitespace` and analysis types |

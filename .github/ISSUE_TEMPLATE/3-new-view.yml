@@ -6,7 +6,7 @@ body:
     id: question
     attributes:
       label: Which question does the view answer?
-      description: One question, in the words of the person who asks it. The 22 views have one each.
+      description: One question, in the words of the person who asks it. Each view of CapViz has a different one.
       placeholder: If this capability stops, who feels it, and how soon?
     validations:
       required: true

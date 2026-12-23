@@ -82,7 +82,7 @@ Compare `.tmp/fulfilment.svg` with `.tmp/stable.svg`. In Flush, the Dispatch gro
 
 Run `npm run examples` for a [complete edit and export example](../examples/integrate.mjs). It saves all three original layouts as SVGs in `.tmp/example/`, then adds Returns handling and writes the updated Flush map, model and coordinates.
 
-To use the engine in another project, run `npm install github:ThomasRohde/CapViz#v1.0.0` in that project. To try a change of your own there, run `npm run test:package` here. It builds and tests a local archive. Then run `npm install /path/to/capviz/artifacts/capviz-1.0.0.tgz` in the other project.
+To use the engine in another project, run `npm install github:ThomasRohde/CapViz#v1.1.0` in that project. To try a change of your own there, run `npm run test:package` here. It builds and tests a local archive. Then run `npm install /path/to/capviz/artifacts/capviz-1.0.0.tgz` in the other project.
 
 ```ts
 import { frames, layout, renderSvg } from 'capviz/engine'

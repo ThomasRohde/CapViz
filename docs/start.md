@@ -1,16 +1,16 @@
 # Make your first map
 
-CapViz takes one list of business capabilities and draws it in 22 views. Each view answers one question. There are three ways to start. Choose the one that fits you.
+CapViz takes one list of business capabilities and draws it in many views. Each view answers one question. There are three ways to start. Choose the one that fits you.
 
-- [I have a sheet, and I write no code](#a-sheet-and-no-code)
+- [I have an Excel file, and I write no code](#a-sheet-and-no-code)
 - [I want one HTML file](#one-html-file)
 - [I build an app with npm](#an-app-with-npm)
 
 ## A sheet and no code
 
-1. Open [Atlas](https://thomasrohde.github.io/CapViz/atlas/) and select **Use your data**.
-2. Go to your sheet in Excel or Google Sheets. Select the rows and the row with the column names. Copy them.
-3. Paste them in Atlas. It tells you how many views your data opens, and what the other views need.
+1. Open [Atlas](https://thomasrohde.github.io/CapViz/atlas/).
+2. Drop your Excel workbook on the page. Atlas also opens an ArchiMate file, CSV and JSON. For Google Sheets, select **Use your data**, and paste the rows with the names of the columns.
+3. Atlas tells you which sheet it reads, how many views your data opens, and what the other views need.
 4. Select **Show my map**.
 
 You have no sheet yet? Copy this one, or start from [a template](https://thomasrohde.github.io/CapViz/templates/).
@@ -28,11 +28,13 @@ Riders	Answer riders	1.5	4	3
 Riders	Take payments	4.5	4.5	2
 ```
 
-This sheet opens 9 of the 22 views. Only the names are necessary, and each column that you add opens more views. Your rows stay in the browser: Atlas does not send them anywhere.
+This sheet opens 11 views. Only the names are necessary, and each column that you add opens more views. Your rows stay in the browser: Atlas does not send them anywhere.
 
-For your slides, select **Export** and then **Picture as PNG**. To continue on another day, or on another computer, export the **Model as JSON** and open that file later.
+For your slides, select **Export** and then **PowerPoint slide** or **PowerPoint deck, all views**. To continue on another day, or on another computer, export the **Model as Excel** and open that file later.
 
-**Next:** [which columns CapViz knows](model.md#a-sheet), and [a picture for PowerPoint](recipes.md#a-picture-for-your-slides).
+The model can be large: 3,000 capabilities in five levels are not a problem. [A large model](atlas.md#a-large-model) shows how to move in it.
+
+**Next:** [which columns CapViz knows](model.md#a-sheet), and [all parts of Atlas](atlas.md).
 
 ## One HTML file
 
@@ -77,20 +79,20 @@ Try it here first. Change a number or a name in the code, and the picture change
 
 The file gets CapViz from this site, so the computer must be online. Your capabilities do not leave the computer. That address always has the newest version. For a page that other people depend on, use [your own copy](recipes.md#your-own-copy-of-the-library).
 
-**Next:** [all options of a view](library.md#a-live-view), and [the 22 views](views.md).
+**Next:** [all options of a view](library.md#a-live-view), and [all views](views.md).
 
 ## An app with npm
 
-CapViz is not on npm yet. This command gets version 1.0.0 from GitHub and builds it. You need Git, and Node.js 22 or newer.
+CapViz is not on npm yet. This command gets version 1.1.0 from GitHub and builds it. You need Git, and Node.js 22 or newer.
 
 ```sh
-npm install github:ThomasRohde/CapViz#v1.0.0
+npm install github:ThomasRohde/CapViz#v1.1.0
 ```
 
 Do you use pnpm, yarn or bun? Then the address on GitHub does not work well. Use the finished package:
 
 ```sh
-pnpm add https://thomasrohde.github.io/CapViz/packages/capviz-1.0.0.tgz
+pnpm add https://thomasrohde.github.io/CapViz/packages/capviz-1.1.0.tgz
 ```
 
 It needs no Git and no build. [Install](library.md#install) tells more.

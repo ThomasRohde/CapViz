@@ -11,6 +11,6 @@
     "node": ">=22"
   },
   "dependencies": {
-    "capviz": "github:ThomasRohde/CapViz#v1.0.0"
+    "capviz": "github:ThomasRohde/CapViz#v1.1.0"
   }
 }
