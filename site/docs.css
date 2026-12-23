@@ -138,6 +138,7 @@
 }
 .seek {
   position: relative;
+  scroll-margin-top: 16px;
 }
 .seek label {
   display: block;
@@ -242,6 +243,9 @@
 .docs .number {
   text-align: right;
 }
+.docs td code {
+  overflow-wrap: normal;
+}
 .docs td:first-child {
   min-width: 7.5em;
 }
@@ -295,12 +299,17 @@
   grid-row: 1 / -1;
 }
 
+/* Rows from a sheet have tabs, so their columns are below each other. */
+.code[data-code='Text'] pre {
+  tab-size: 20;
+}
+
 /* A live example: the code, and the picture that it makes */
 .bench {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
   border-radius: 10px;
-  overflow: hidden;
+  overflow: clip;
   box-shadow: 0 0 0 1px var(--line);
 }
 .bench .code {
@@ -348,11 +357,15 @@
   grid-template-rows: minmax(0, 1fr) auto auto;
   background: var(--sheet, #edf1f3);
 }
+/* A picture beside long code stays in the window, so a change at the end of the code is visible. */
 .sheet {
+  position: sticky;
+  top: 80px;
   align-self: start;
 }
-.sheet {
+.bench.wide .sheet {
   position: relative;
+  top: 0;
 }
 .sheet > svg {
   display: block;

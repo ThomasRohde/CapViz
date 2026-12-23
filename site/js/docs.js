@@ -134,6 +134,8 @@ async function seek() {
   }
   hits.replaceChildren(count, list)
   hits.hidden = false
+  // On a phone, the box is low in the window, and the results would be below it.
+  if (hits.getBoundingClientRect().top > innerHeight * 0.6) form.scrollIntoView({ block: 'start' })
 }
 input.addEventListener('focus', load, { once: true })
 input.addEventListener('input', seek)

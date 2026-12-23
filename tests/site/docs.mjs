@@ -166,6 +166,7 @@ async function phone({ base, tab, ready }) {
   await page.locator('.hits a').first().waitFor()
   const box = await page.locator('.hits').boundingBox()
   assert.ok(box.x >= 0 && box.x + box.width <= 390, 'the results fit')
+  assert.ok(box.y < 500, 'the results are in the window: ' + box.y)
   await page.close()
   console.log('The guides fit on a phone')
 }

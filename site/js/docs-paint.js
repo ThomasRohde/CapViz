@@ -7,9 +7,10 @@ const parts = {
   js: new RegExp(/(\/\/.*|\/\*[\s\S]*?\*\/)/.source + '|' + text, 'g'),
   html: /(<!--[\s\S]*?-->|(?<=^\s*)\/\/.*)|("[^"\n]*"|'[^'\n]*'|`[^`]*`)/gm,
   sh: /((?<=^|\s)#.*)|('[^'\n]*'|"[^"\n]*")/gm,
-  json: /(\/\/.*(?=$))|("(?:[^"\\\n]|\\.)*"(?!\s*:))/gm,
+  // JSON has no comments. The second part finds a key, which keeps the colour of the text.
+  json: /((?!))|"(?:[^"\\\n]|\\.)*"(?=\s*:)|("(?:[^"\\\n]|\\.)*")/g,
 }
-Object.assign(parts, { ts: parts.js, tsx: parts.js, vue: parts.html, svelte: parts.html })
+Object.assign(parts, { ts: parts.js, tsx: parts.js, vue: parts.html, svelte: parts.html, yaml: parts.sh })
 
 /** HTML for the code: `s` holds a comment, `i` holds a string. */
 export function paint(code, language) {
@@ -18,6 +19,7 @@ export function paint(code, language) {
   let html = ''
   let at = 0
   for (const m of code.matchAll(find)) {
+    if (!m[1] && !m[2]) continue
     const kind = m[1] ? 's' : 'i'
     html += `${plain(code.slice(at, m.index))}<${kind}>${plain(m[0])}</${kind}>`
     at = m.index + m[0].length

@@ -19,7 +19,7 @@ export function mount(_, options) {
     update(more) {
       Object.assign(all, more, more?.params ? { params: { ...all.params, ...more.params } } : {})
       view.atlas = all.model instanceof Atlas ? all.model : createAtlas(all.model)
-      view.scene = draw(view.atlas, all.view ?? 'map', { ...all, width: 1000 })
+      view.scene = draw(view.atlas, all.view ?? 'map', { ...all, width: all.minWidth ?? 1000 })
       globalThis.capvizStill.scene = view.scene
       all.onDraw?.(view.scene, view.scene.support)
       return view

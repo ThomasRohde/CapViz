@@ -42,7 +42,8 @@ const bars = defineView({
   },
 })
 
-mount('#map', { model: bank, view: bars, fonts: 'atlas' })
+// The place is narrow. A small minWidth keeps the text large.
+mount('#map', { model: bank, view: bars, fonts: 'atlas', minWidth: 480 })
 ```
 
 Try it: change `c.color(d)` to `c.heat(size.part(d))`, or `15` to a larger number for the text.

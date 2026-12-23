@@ -18,7 +18,7 @@ Short answers to real tasks. Each recipe is complete, so you can copy it and cha
 
 An export from an architecture tool has its own columns. You do not rename them. Tell CapViz which columns make the tree, and what the numbers mean.
 
-```js live
+```js live wide
 import { fromTable, mount, parseTable } from 'capviz'
 
 const file = `Area;Capability name;Q7 now;Q7 goal;Run cost 2026
@@ -77,6 +77,7 @@ A PNG looks the same on each computer. An SVG stays sharp at each size, and Powe
 **With code.** This button saves a PNG that is 3000 pixels wide:
 
 ```html live wide
+<link rel="stylesheet" href="https://thomasrohde.github.io/CapViz/fonts/fonts.css" />
 <button type="button" id="save">Save the picture</button>
 <div id="map"></div>
 
@@ -157,7 +158,7 @@ If a measure has colours from low to high, change `scale`: a list of colours fro
 
 `focus` shows what is below one capability. The groups of that domain then become the domains of the picture.
 
-```js live
+```js live wide
 import { createAtlas, mount } from 'capviz'
 import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
 

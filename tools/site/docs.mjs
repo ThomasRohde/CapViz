@@ -59,6 +59,9 @@ const names = {
   sh: 'Terminal',
   html: 'HTML',
   json: 'JSON',
+  vue: 'Vue',
+  svelte: 'Svelte',
+  yaml: 'YAML',
 }
 
 /** One guide as HTML. A block with the word `live` gets its picture beside the code. */

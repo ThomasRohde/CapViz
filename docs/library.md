@@ -56,7 +56,7 @@ The first argument is an element, or a selector such as `#map`. The view takes t
 | `interactive` | `false` gives a picture without a tooltip, a selection or keys |
 | `motion` | The time of a movement in milliseconds. 0 is no movement. CapViz also obeys the setting for less motion of the computer |
 | `fit` | `width` keeps the shape of the view. `box` also fills the height of the element |
-| `minWidth` | A narrow element shows a smaller picture of a view with this width. The default is 860 |
+| `minWidth` | An element that is narrower gets a picture of this width, made smaller. The default is 860. A small value keeps the text large |
 | `width`, `height` | A fixed size for the drawing. Without them, the element gives the width and the view gives the shape |
 | `frame` | `poster` adds a title, the question, the guide and the source |
 | `legend` | `false` removes the legend |
