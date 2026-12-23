@@ -30,16 +30,44 @@ let thumbs = 0
 
 const theme = () => (state.dark ? 'dark' : 'light')
 const phone = matchMedia('(max-width: 640px)')
-/** How a view is drawn here. On a phone, a map of boxes becomes high, so that its names stay readable. */
+/** The drawing of each view on a phone: its width, its height for each unit of width, and its smallest name. */
+const small: Record<string, [width: number, ratio: number, text: number]> = {
+  map: [360, 3.5, 10.5],
+  redline: [360, 3.5, 10.5],
+  wordmap: [360, 2.6, 0],
+  periodic: [560, 1.8, 8.5],
+  patchwork: [480, 3.2, 8.5],
+  relief: [420, 3, 0],
+  fog: [360, 2.4, 8.5],
+  iris: [360, 1.35, 0],
+  spread: [480, 1.35, 0],
+  garden: [360, 2.5, 0],
+  territory: [480, 1.7, 8.5],
+  mobile: [480, 1.7, 0],
+  sealevel: [480, 1.8, 8.5],
+  transit: [560, 1.35, 8.5],
+  contact: [480, 1.35, 8.5],
+  shockwave: [480, 1.1, 0],
+  bedrock: [480, 1.35, 8.5],
+  compass: [620, 1.2, 0],
+  pulse: [360, 1.35, 0],
+  score: [760, 1.6, 0],
+  loom: [620, 2.2, 0],
+  zipper: [480, 1.35, 0],
+}
+/** These views have a place for each capability, so a larger model needs a higher drawing. */
+const grows = ['map', 'redline', 'wordmap', 'periodic', 'patchwork', 'relief', 'fog']
+/** How a view is drawn here. On a phone, a view becomes high, so that its names stay readable. */
 function look(view: string, two = false) {
-  const boxes = phone.matches && !two && (view === 'map' || view === 'redline')
-  const calm = phone.matches && !two && (view === 'iris' || view === 'territory')
-  const tall = boxes ? Math.max(74, Math.min(420, atlas.leaves.length * 3.3)) : 74
-  get('stages').style.setProperty('--tall', two ? '150' : String(Math.round(tall)))
+  const own = phone.matches && !two ? small[view] : undefined
+  const more = grows.includes(view) ? atlas.leaves.length / 87 : 1
+  const ratio = own ? Math.max(0.8, Math.min(3.5, own[1] * more)) : 0
+  // The drawing has a margin of 10 pixels on each side.
+  get('stages').style.setProperty('--tall', two ? '150' : own ? String(Math.round(ratio * 95)) : '74')
   return {
-    minWidth: boxes ? 360 : calm ? 560 : two ? 680 : 860,
-    minText: boxes ? 10.5 : calm ? 8.5 : 0,
-    names: boxes ? ('short' as const) : ('full' as const),
+    minWidth: own?.[0] ?? (two ? 680 : 860),
+    minText: own?.[2] ?? 0,
+    names: own ? ('short' as const) : ('full' as const),
   }
 }
 const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches
