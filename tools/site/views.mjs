@@ -1,21 +1,43 @@
 // The pages below /views/: the list of all views, and one page for each view.
-import { readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import {
   createAtlas,
   draw,
   families,
   fromTable,
+  overview,
   parseTable,
   toSvg,
   viewOf,
   views,
 } from '../../dist/capviz.js'
-import { bakery, columns, pages } from '../../site/content/views.mjs'
+import { bakery, columns } from '../../site/content/views.mjs'
+import { kinds, sample } from '../../site/js/view-data.js'
 import { figure, sentences } from '../../site/js/view-figure.js'
 import { address, data, escape, page } from './shell.mjs'
+import { missing, textOf } from './view-text.mjs'
 
-const bank = createAtlas(JSON.parse(readFileSync('models/retail-bank.json', 'utf8')))
+/** The sample models, the bank first. Another one takes its place when the bank does not open a view. */
+const files = ['retail-bank', ...readdirSync('models').map((f) => /^(.+)\.json$/.exec(f)?.[1])]
+const atlases = new Map()
+const load = (name) => {
+  if (!atlases.has(name))
+    atlases.set(name, createAtlas(JSON.parse(readFileSync(`models/${name}.json`, 'utf8'))))
+  return atlases.get(name)
+}
+const opens = (model, id) => overview(model).find((s) => s.view === id)?.ready
+const found = new Map()
+/** The name of the sample model for a view, or undefined when no model has its data. */
+export function sampleOf(id) {
+  const view = viewOf(id)
+  if (!found.has(view))
+    found.set(
+      view,
+      files.find((name) => name && opens(load(name), id)),
+    )
+  return found.get(view)
+}
 
 /** Each family has one colour, on the list and on the pages of its views. */
 const bands = {
@@ -25,17 +47,46 @@ const bands = {
   connection: ['#0e2430', '#ffffff'],
   change: ['#fbeee6', '#102b35'],
 }
-const wide = [1280, 700]
-const beside = [960, 800]
-const small = [600, 480]
+/** A new family gets a colour before a person chooses one. */
+const free = ['#f5effc', '#eef7f3', '#fff6dd', '#e8f1ff']
+const bandOf = (family) =>
+  bands[family] ?? [free[Math.max(0, everyFamily().indexOf(family)) % free.length], '#102b35']
+/** The families of the library, and a family that only a view has. */
+const everyFamily = () => [...new Set([...Object.keys(families), ...views.map((v) => v.family)])]
+const sizeOf = (id) => (textOf(id).wide ? [1280, 700] : [960, 800])
 
 /** A built-in view, with the colour of its page behind it. */
-export const onGround = (id, ground = pages[id].ground) =>
+export const onGround = (id, ground = textOf(id).ground) =>
   ground ? { ...viewOf(id), ground: () => ground } : viewOf(id)
 
-/** One drawing of the bank, as it is when the page opens. */
+/** One drawing of the sample, as it is when the page opens. */
 export const scene = (id, [width, height], options = {}) =>
-  draw(bank, onGround(id), { width, height, params: pages[id].params, fonts: 'atlas', ...options })
+  draw(load(sampleOf(id)), onGround(id), {
+    width,
+    height,
+    params: textOf(id).params,
+    fonts: 'atlas',
+    ...options,
+  })
+
+const first = new Map()
+/** The large drawing on the page of a view. More than one page needs it, and some layouts are slow. */
+function opening(id) {
+  const view = viewOf(id)
+  if (!first.has(view)) first.set(view, scene(id, sizeOf(id), { uid: 'l' }))
+  return first.get(view)
+}
+
+/** The drawing for a phone. On its screen, the smallest text gets the same scale as in the live view. */
+function onPhone(id, options) {
+  const { width, height, minText, names } = textOf(id).phone
+  const less = Math.max(1, width / 390)
+  return scene(id, [width, height], {
+    ...(names && { names }),
+    ...(minText && { minText: +(minText * less).toFixed(1) }),
+    ...options,
+  })
+}
 
 /** SVG for the page itself. One decimal is sufficient for a path, and it makes the page lighter. */
 function still(drawn) {
@@ -46,19 +97,20 @@ function still(drawn) {
 
 /** The rows of the bakery, with only the columns that a view needs. */
 export function sheetOf(id) {
-  const keep = ['Domain', 'Capability', ...(pages[id].columns ?? [])]
+  const keep = ['Domain', 'Capability', ...(textOf(id).columns ?? [])]
   const lines = bakery.split('\n').map((l) => l.split('\t'))
   const at = keep.map((name) => lines[0].indexOf(name))
   return lines.map((cells) => at.map((i) => cells[i] ?? ''))
 }
 
-/** The smallest model that opens a view, from the sheet or from JSON. */
+/** The smallest model that opens a view, from the sheet or from JSON. A new view can have none. */
 export function smallest(id) {
-  if (pages[id].model) return JSON.parse(pages[id].model)
+  if (textOf(id).model) return JSON.parse(textOf(id).model)
   const text = sheetOf(id)
     .map((r) => r.join('\t'))
     .join('\n')
-  return fromTable(parseTable(text), { name: 'Bakery' })
+  const model = fromTable(parseTable(text), { name: 'Bakery' })
+  return opens(createAtlas(model), id) ? model : undefined
 }
 
 /** All modules of the library, so that the browser can load them at the same time. */
@@ -91,18 +143,27 @@ const literal = (value) =>
     .replaceAll('"', "'")
 
 /** The address of the app, with the parameters of the page. */
-const query = (id, more = {}) => '?' + new URLSearchParams({ view: id, ...pages[id].params, ...more })
+const query = (id, more = {}) => {
+  const name = sampleOf(id)
+  const model = name && name !== files[0] ? { model: name } : {}
+  return '?' + new URLSearchParams({ view: id, ...model, ...textOf(id).params, ...more })
+}
 
 function code(id) {
-  const { params } = pages[id]
+  const { params } = textOf(id)
   const view = viewOf(id)
+  const name = sampleOf(id)
+  const [npm, web] = name
+    ? [`capviz/models/${name}.json`, `${address}models/${name}.json`]
+    : ['./my-model.json', 'my-model.json']
+  const what = name === files[0] ? 'This is the sample bank.' : name ? 'This is a sample model.' : ''
   const options = (pad) =>
     [
       'model,',
       `view: '${id}',`,
       ...(params ? [`params: ${literal(params)},`] : []),
       `fonts: 'atlas',`,
-      ...(scene(id, small).params.length ? ['controls: true,'] : []),
+      ...(name && opening(id).params.length ? ['controls: true,'] : []),
     ]
       .map((l) => pad + l)
       .join('\n')
@@ -112,8 +173,8 @@ function code(id) {
       `// npm install github:ThomasRohde/CapViz#v1.0.0
 import { mount } from 'capviz'
 import 'capviz/fonts.css'
-// This is the sample bank. Put your own model here.
-import model from 'capviz/models/retail-bank.json' with { type: 'json' }
+//${what && ' ' + what} Put your own model here.
+import model from '${npm}' with { type: 'json' }
 
 mount('#map', {
 ${options('  ')}
@@ -127,8 +188,8 @@ ${options('  ')}
 <script type="module">
   import { mount } from '${address}lib/capviz.js'
 
-  // This is the sample bank. Put the address of your own model here.
-  const file = await fetch('${address}models/retail-bank.json')
+  //${what && ' ' + what} Put the address of your own model here.
+  const file = await fetch('${web}')
   const model = await file.json()
 
   mount('#map', {
@@ -144,7 +205,7 @@ ${options('    ')}
 </script>
 
 <cap-view
-  src="${address}models/retail-bank.json"
+  src="${web}"
   view="${id}"
 ${Object.entries(params ?? {})
   .map(([k, v]) => `  param-${k}="${v}"\n`)
@@ -167,7 +228,12 @@ ${Object.entries(params ?? {})
 
 // One view --------------------------------------------------------------------------------------
 
-const link = (id, up = '../') => `<a href="${up}${id}/">${escape(viewOf(id).title)}</a>`
+/** The small picture of a view. The build draws one when nobody made the file yet. */
+const tile = (id) => {
+  const file = `og/views/${id}-small.webp`
+  return existsSync('site/' + file) ? file : `og/views/${id}-small.svg`
+}
+const picture = (id, up) => `<img src="${up}${tile(id)}" width="480" height="300" alt="" loading="lazy" />`
 
 function sheet(id) {
   const [head, ...rows] = sheetOf(id)
@@ -183,7 +249,7 @@ ${rows.map((r) => `<tr>${r.map((c, i) => cell(c, head[i])).join('')}</tr>`).join
 
 /** What each column holds, and the names that CapViz also knows. */
 function legend(id) {
-  const { columns: own = [], extra = [] } = pages[id]
+  const { columns: own = [], extra = [] } = textOf(id)
   const optional = new Set(extra)
   // A channel that is not necessary makes its column optional.
   const view = viewOf(id)
@@ -199,48 +265,46 @@ ${[...own, ...extra]
 </dl>`
 }
 
-function viewPage(id, i) {
-  const view = viewOf(id)
-  const text = pages[id]
-  const [band, bandInk] = bands[view.family]
-  const size = text.wide ? wide : beside
-  const large = scene(id, size, { uid: 'l' })
-  const narrow = scene(id, text.phone, { uid: 'n' })
-  const less = [600, text.low ? 360 : 480]
-  const own = draw(createAtlas(smallest(id)), onGround(id), {
-    width: less[0],
-    height: less[1],
-    fonts: 'atlas',
-    uid: 's',
-  })
-  const number = figure(large, bank)
-  const before = views[(i + views.length - 1) % views.length]
-  const after = views[(i + 1) % views.length]
+/** What a view needs, for a new view without a sheet or a small model. */
+const channels = (id) => `<dl class="fields">
+${viewOf(id)
+  .channels.map(
+    (c) =>
+      `<div><dt>${escape(c.label)}${c.optional ? ' <small>if you have it</small>' : ''}</dt><dd>${escape(c.hint)}</dd></div>`,
+  )
+  .join('\n')}
+</dl>`
+
+/** The first section: the question, the live view, and the sentences from the data. */
+function hero(id, text) {
+  const large = opening(id)
+  const size = sizeOf(id)
+  const narrow = onPhone(id, { uid: 'n' })
+  const number = figure(large, load(sampleOf(id)))
   const rows = large.params.length + (text.choose ? 1 : 0)
-  const setup = {
-    view: id,
-    params: text.params ?? {},
-    ground: text.ground,
-    large: size,
-    narrow: text.phone,
-    small: less,
-    choose: text.choose,
-    play: text.play,
-    model: text.model ? JSON.parse(text.model) : undefined,
+  const { width, height } = text.phone
+  const vars = {
+    '--large': size.join(' / '),
+    '--narrow': `${width} / ${height}`,
+    '--ratio': (size[0] / size[1]).toFixed(3),
+    '--rows': rows,
+    ...(text.pan && { '--pan': width + 'px' }),
   }
-  const main = `
-<section class="view ${text.wide ? 'over' : 'beside'}" style="--large: ${size.join(' / ')}; --narrow: ${text.phone.join(' / ')}; --ratio: ${(size[0] / size[1]).toFixed(3)}; --rows: ${rows}">
+  const style = Object.entries(vars)
+    .map(([k, v]) => `${k}: ${v}`)
+    .join('; ')
+  return `
+<section class="view ${text.wide ? 'over' : 'beside'}" style="${style}">
   <div class="say">
-    <p class="crumbs"><a href="../">All ${views.length} views</a> <span>${view.title}</span> <button type="button" class="link" data-voice="view/${id}" hidden>Listen</button></p>
-    <h1${view.question.length > 44 ? ' class="long"' : ''}>${escape(view.question)}</h1>
-    <p class="lead">${escape(text.lead)}</p>
+    ${title(id, text)}
     <div class="told">
-${number ? `      <p class="number" id="number"><output>${number.value}</output> <span>${number.text}</span></p>\n` : ''}      <ul class="found" id="found">
+${number ? `      <p class="number" id="number"><output aria-live="off">${number.value}</output> <span>${number.text}</span></p>\n` : ''}      <ul class="found" id="found">
 ${sentences(large)
   .map((f) => `        <li>${escape(f.text)}</li>`)
   .join('\n')}
       </ul>
-      <p class="source">The library writes these sentences. The bank is a sample, and all its values are invented.</p>
+      <p class="source">These sentences come from the data. ${sampleOf(id) === files[0] ? 'The bank' : 'The model'} is a sample, and all its values are invented.</p>
+      <p class="hush" id="news" role="status"></p>
     </div>
     <p class="actions">
       <a class="button" id="app" href="../../atlas/${escape(query(id))}">Open in the app</a>
@@ -248,37 +312,45 @@ ${sentences(large)
     </p>
   </div>
   <div class="live${text.pan ? ' pan' : ''}" id="live">
-    <div class="still large">${still(large)}</div>
-    <div class="still narrow">${still(narrow)}</div>
     ${rows ? '<div class="controls"></div>' : ''}
+    <div class="still"><div class="large">${still(large)}</div><div class="narrow">${still(narrow)}</div></div>
   </div>
-</section>
+</section>`
+}
 
-<section class="band-row read" style="--band: ${band}; --band-ink: ${bandInk}">
-  <div>
-    <h2>How to read it</h2>
-    <ul class="lines">
-${text.read.map((l) => `      <li>${escape(l)}</li>`).join('\n')}
-    </ul>
-  </div>
-  <div>
-    <h2>When to take another view</h2>
-    <ul class="others">
-${text.other
-  .map(
-    ([to, why]) => `      <li>
-        <a href="../${to}/"><img src="../../og/views/${to}-small.jpg" width="480" height="300" alt="" loading="lazy" /><span><b>${viewOf(to).title}</b></span></a>
-        <p>${escape(why)}</p>
-      </li>`,
-  )
-  .join('\n')}
-    </ul>
-  </div>
-</section>
+const title = (id, text) => {
+  const { title, question } = viewOf(id)
+  return `<p class="crumbs"><a href="../">All ${views.length} views</a> <span>${escape(title)}</span> <button type="button" class="link" data-voice="view/${id}" hidden>Listen</button></p>
+    <h1${question.length > 40 ? ' class="long"' : ''}>${escape(question)}</h1>
+    <p class="lead">${escape(text.lead)}</p>`
+}
 
+/** The first section of a view that no sample model opens. */
+const bare = (id, text) => `
+<section class="view bare">
+  <div class="say">
+    ${title(id, text)}
+    <p class="source">The sample models do not have the data for this view yet. Below, you see what your model needs.</p>
+    <p class="actions"><a class="button" href="../../atlas/${escape(query(id))}">Open the app</a></p>
+  </div>
+</section>`
+
+/** The section with the rows or the model that a reader copies. */
+function yours(id, text, own, less) {
+  const start = `<div class="intro">
+    <h2>${text.sheet}</h2>`
+  const end = text.note ? `<p class="note">${text.note}</p>` : ''
+  if (!own)
+    return `
 <section class="band-row yours" id="data">
-  <div class="intro">
-    <h2>${text.sheet}</h2>
+  ${start}
+    <p>Read <a href="../../docs/model/">the guide of the model</a> to add this data to your capabilities.</p>
+  </div>
+  <div class="notes"><div>${channels(id)}${end}</div></div>
+</section>`
+  return `
+<section class="band-row yours" id="data">
+  ${start}
     <p>${
       text.model
         ? 'This small model of a bakery opens the view. Copy it, or change it.'
@@ -300,10 +372,61 @@ ${text.other
     </ol>
     <div>
       ${text.model ? '' : legend(id)}
-      ${text.note ? `<p class="note">${text.note}</p>` : ''}
+      ${end}
     </div>
   </div>
+</section>`
+}
+
+function viewPage(id, i) {
+  const view = viewOf(id)
+  const text = textOf(id)
+  const [band, bandInk] = bandOf(view.family)
+  const size = sizeOf(id)
+  const less = [600, text.low ? 360 : 480]
+  const model = smallest(id)
+  const own =
+    model &&
+    draw(createAtlas(model), onGround(id), { width: less[0], height: less[1], fonts: 'atlas', uid: 's' })
+  const name = sampleOf(id)
+  const large = name && opening(id)
+  const [before, after] = [views[(i + views.length - 1) % views.length], views[(i + 1) % views.length]]
+  const setup = {
+    view: id,
+    sample: name,
+    params: text.params ?? {},
+    ground: text.ground,
+    large: { width: size[0], height: size[1] },
+    narrow: text.phone,
+    small: own && { width: less[0], height: less[1] },
+    choose: text.choose,
+    play: text.play,
+    model: text.model ? JSON.parse(text.model) : undefined,
+  }
+  const main = `${name ? hero(id, text) : bare(id, text)}
+
+<section class="band-row read" style="--band: ${band}; --band-ink: ${bandInk}">
+  <div>
+    <h2>How to read it</h2>
+    <ul class="lines">
+${text.read.map((l) => `      <li>${escape(l)}</li>`).join('\n')}
+    </ul>${text.not ? `\n    <h3>What this view does not show</h3>\n    <p class="not">${escape(text.not)}</p>` : ''}
+  </div>
+  <div>
+    <h2>When to take another view</h2>
+    <ul class="others">
+${text.other
+  .map(
+    ([to, why]) => `      <li>
+        <a href="../${to}/">${picture(to, '../../')}<span><b>${escape(viewOf(to).title)}</b></span></a>
+        <p>${escape(why)}</p>
+      </li>`,
+  )
+  .join('\n')}
+    </ul>
+  </div>
 </section>
+${yours(id, text, own, less)}
 
 <section class="band-row code" id="code">
   <div class="intro">
@@ -330,23 +453,28 @@ ${[
   [after, 'Next'],
 ]
   .map(([v, word]) => {
-    const d = scene(v.id, small)
-    return `  <a href="../${v.id}/" style="background: ${d.ground}; color: ${d.ink}"><span><small>${word}: ${v.title}</small><b>${escape(v.question)}</b></span><img src="../../og/views/${v.id}-small.jpg" width="480" height="300" alt="" loading="lazy" /></a>`
+    const d = sampleOf(v.id) ? opening(v.id) : { ground: '#ffffff', ink: '#102b35' }
+    return `  <a href="../${v.id}/" style="background: ${d.ground}; color: ${d.ink}"><span><small>${word}: ${escape(v.title)}</small><b>${escape(v.question)}</b></span>${picture(v.id, '../../')}</a>`
   })
   .join('\n')}
 </nav>`
+  const card = `og/views/${id}.jpg`
   return page({
     path: `views/${id}/`,
     title: text.title,
     description: text.description,
-    image: `og/views/${id}.jpg`,
-    imageAlt: `${view.title}. ${large.description}`,
-    ground: large.ground,
-    ink: large.ink,
+    // Without its own picture, a link shows the picture of the home page.
+    ...(existsSync('site/' + card) && {
+      image: card,
+      imageAlt: `${view.title}. ${large?.description ?? view.question}`,
+    }),
+    ground: large?.ground,
+    ink: large?.ink,
     styles: ['views.css'],
     scripts: ['js/view-page.js', 'js/voice.js'],
     head: [
-      ...modules().map((f) => `<link rel="modulepreload" href="../../${f}" />`),
+      // The page is complete before the library comes, so its text and fonts go first.
+      ...modules().map((f) => `<link rel="modulepreload" href="../../${f}" fetchpriority="low" />`),
       `<script type="application/json" id="setup">${JSON.stringify(setup).replaceAll('<', '\\u003c')}</script>`,
       data({
         '@context': 'https://schema.org',
@@ -369,54 +497,51 @@ ${[
 
 // The list ---------------------------------------------------------------------------------------
 
-/** The data that a reader can have. The library decides which views it opens. */
-const have = [
-  ['maturity', 'Maturity'],
-  ['target', 'Target'],
-  ['importance', 'Importance'],
-  ['cost', 'Cost'],
-  ['lead', 'Lead over the market'],
-  ['assessed', 'Assessment date'],
-  ['owner', 'Owners'],
-  ['products', 'Products'],
-  ['systems', 'Systems'],
-  ['journeys', 'Journeys'],
-  ['needs', 'Dependencies'],
-  ['projects', 'Projects'],
-  ['aspects', 'People, process, data'],
-  ['times', 'Times of each step'],
-  ['load', 'Load by week'],
-  ['partner', 'Scores of a partner'],
-  ['earlier', 'An earlier version'],
-]
+/** The kinds of data that only a new view has. Without a box for them, no answer can open the view. */
+const newKinds = () => {
+  const all = new Set(kinds.map(([id]) => id))
+  const labels = overview(sample(all)).flatMap((s) => (s.ready ? [] : s.missing.map((m) => m.label)))
+  return [...new Set(labels)].map((label) => ['+' + label, label])
+}
 
 function list() {
-  const item = (v) => `      <li data-view="${v.id}" data-words="${escape(pages[v.id].words)}">
-        <a href="${v.id}/"><img src="../og/views/${v.id}-small.jpg" width="480" height="300" alt="" loading="lazy" /><span><b>${escape(v.question)}</b><small>${v.title}</small></span></a>
+  const item = (v) => {
+    const { find, lead } = textOf(v.id)
+    return `      <li data-view="${v.id}" data-find="${escape(find.join('|'))}" data-text="${escape(lead)}">
+        <a href="${v.id}/">${picture(v.id, '../')}<span><b>${escape(v.question)}</b><small>${escape(v.title)}</small></span></a>
         <p class="needs" hidden></p>
       </li>`
+  }
   const main = `
 <section class="head finder">
   <h1>What do you want to know?</h1>
   <p>Each of the ${views.length} views answers one question about a business. Start with your question, or with the data that you have.</p>
   <form class="find" id="find" role="search" hidden>
-    <label for="word">Find a question</label>
-    <input id="word" type="search" autocomplete="off" placeholder="cost, owner, merger" />
+    <label for="word">Write your question in your own words</label>
+    <input id="word" type="search" autocomplete="off" placeholder="What stops when a system fails?" />
     <details id="have">
       <summary>Start with the data that you have</summary>
       <fieldset>
         <legend>Beside the names, I have:</legend>
-${have.map(([id, name]) => `        <label><input type="checkbox" value="${id}" />${name}</label>`).join('\n')}
+${[...kinds, ...newKinds()]
+  .map(
+    ([id, name]) => `        <label><input type="checkbox" value="${escape(id)}" />${escape(name)}</label>`,
+  )
+  .join('\n')}
       </fieldset>
     </details>
     <div class="answer"><p id="count" role="status" data-all="All ${views.length} views.">All ${views.length} views.</p><button type="button" class="link" id="clear" hidden>Show all views</button></div>
   </form>
 </section>
-${Object.entries(families)
-  .map(([family, name]) => {
-    const [band, ink] = bands[family]
+<section class="band-row family" id="near" hidden>
+    <h2>The nearest views first</h2>
+    <ul></ul>
+  </section>
+${everyFamily()
+  .map((family) => {
+    const [band, ink] = bandOf(family)
     return `<section class="band-row family" style="--band: ${band}; --band-ink: ${ink}">
-    <h2>${name}</h2>
+    <h2>${escape(families[family] ?? family)}</h2>
     <ul>
 ${views
   .filter((v) => v.family === family)
@@ -453,12 +578,42 @@ ${views
   })
 }
 
+/** Tell the person who added a view what its page still needs. The page is there without it. */
+function advise() {
+  const lines = views.flatMap(({ id }) => {
+    const needs = []
+    const texts = missing(id)
+    if (texts.length) needs.push(`texts in site/content/views.mjs: ${texts.join(', ')}`)
+    if (!sampleOf(id)) needs.push('data in one of the models/*.json, for the live view')
+    if (!smallest(id)) needs.push('`columns` or `model` in site/content/views.mjs, for the sheet to copy')
+    const pictures = [`${id}.jpg`, `${id}-small.webp`].filter((f) => !existsSync('site/og/views/' + f))
+    if (pictures.length)
+      needs.push(`${pictures.join(' and ')} in site/og/views/: node tools/site/cards.mjs ${id}`)
+    return needs.length ? [`  ${id}\n${needs.map((n) => '    - ' + n).join('\n')}`] : []
+  })
+  const boxes = newKinds().map(([, label]) => label)
+  if (boxes.length)
+    lines.push(`  /views/ has a box, but no sample in site/js/view-data.js, for: ${boxes.join(', ')}`)
+  if (lines.length) console.warn('These view pages are simple. They still need:\n' + lines.join('\n'))
+}
+
+/** A small drawing for a view without its own picture. */
+const quick = (id) =>
+  sampleOf(id)
+    ? toSvg(scene(id, [480, 300], { legend: false, minText: 9 }))
+    : `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="300"><rect width="480" height="300" fill="#dbe6e9"/></svg>`
+
 export async function build() {
-  const pictures = views.flatMap((v) => [`og/views/${v.id}.jpg`, `og/views/${v.id}-small.jpg`])
+  advise()
+  const cards = views.map((v) => `og/views/${v.id}.jpg`).filter((path) => existsSync('site/' + path))
   return [
     { path: 'views/index.html', text: list() },
     ...views.map((v, i) => ({ path: `views/${v.id}/index.html`, text: viewPage(v.id, i) })),
     { path: 'views.css', from: 'site/views.css' },
-    ...pictures.map((path) => ({ path, from: 'site/' + path })),
+    ...cards.map((path) => ({ path, from: 'site/' + path })),
+    ...views.map(({ id }) => {
+      const path = tile(id)
+      return path.endsWith('.svg') ? { path, text: quick(id) } : { path, from: 'site/' + path }
+    }),
   ]
 }
