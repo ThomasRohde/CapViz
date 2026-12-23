@@ -116,7 +116,9 @@ async function seek() {
   const found = find(await load(), words)
   const count = document.createElement('p')
   count.setAttribute('role', 'status')
-  count.textContent = found.length ? `${found.length} results` : 'Nothing has these words.'
+  count.textContent = found.length
+    ? `${found.length} ${found.length === 1 ? 'result' : 'results'}`
+    : 'Nothing has these words.'
   const list = document.createElement('ul')
   for (const part of found) {
     const a = document.createElement('a')
@@ -161,4 +163,4 @@ addEventListener('keydown', (e) => {
   const all = [input, ...hits.querySelectorAll('a')]
   all[(all.indexOf(e.target) + step + all.length) % all.length].focus()
 })
-document.documentElement.dataset.docs = 'ready'
+document.documentElement.dataset.ready = ''

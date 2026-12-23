@@ -1,0 +1,193 @@
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { createAtlas, overview } from '../../dist/capviz.js'
+
+const repository = 'https://github.com/ThomasRohde/CapViz/blob/main/'
+const guides = [
+  ...['', 'model/', 'library/', 'recipes/', 'custom-views/', 'atlas/', 'questions/'],
+  ...['engine/', 'workbench/', 'api/', 'algorithm/', 'evaluation/'],
+].map((path) => 'docs/' + path)
+
+/** Goes to each live example, and waits until the frame shows its own drawing. */
+async function examples(page) {
+  const benches = page.locator('.bench')
+  const all = await benches.count()
+  for (let i = 0; i < all; i++) {
+    const bench = benches.nth(i)
+    await bench.scrollIntoViewIfNeeded()
+    await bench.and(page.locator('[data-state="ready"]')).waitFor({ state: 'attached' })
+    const where = `${page.url()} example ${i + 1}`
+    assert.equal(await bench.locator('.fault').textContent(), '', where)
+    assert.ok((await bench.frameLocator('iframe').locator('svg text').count()) > 2, where)
+  }
+  return all
+}
+
+async function open({ base, tab, ready }) {
+  const page = await tab(base, { viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' })
+  let live = 0
+  for (const path of guides) {
+    await ready(page, base + path)
+    assert.equal(await page.locator('h1').count(), 1, path)
+    assert.equal(await page.locator('.guides [aria-current="page"]').count(), 1, path + ' in the list')
+    live += await examples(page)
+  }
+  assert.ok(live >= 12, 'live examples: ' + live)
+
+  // The text and the pictures are in the file, so they are there before a script runs.
+  const html = await (await page.request.get(base + 'docs/')).text()
+  assert.match(html, /<h1[^>]*>Make your first map/)
+  assert.equal(html.split('class="bench').length, html.split('class="sheet"><svg').length, 'still pictures')
+  await page.close()
+  console.log(`${guides.length} guides open, and ${live} live examples draw`)
+}
+
+async function change({ base, tab, ready }) {
+  const page = await tab(base, { viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' })
+  await ready(page, base + 'docs/')
+  await examples(page)
+  const bench = page.locator('.bench').first()
+  const code = bench.locator('textarea')
+  const names = bench.frameLocator('iframe:not(.next)').locator('svg')
+  const text = await code.inputValue()
+
+  await code.fill(text.replace('Repair bikes', 'Mend bikes'))
+  await names.filter({ hasText: 'Mend' }).waitFor()
+
+  // A fault gives a message, and the last good picture stays.
+  await code.fill(text.replace("view: 'territory'", "view: 'teritory'"))
+  await page.waitForFunction(() => document.querySelector('.bench .fault').textContent.includes('teritory'))
+  assert.match(await names.textContent(), /Mend/)
+
+  await bench.getByRole('button', { name: 'Undo my changes' }).click()
+  await names.filter({ hasText: 'Repair' }).waitFor()
+  assert.equal(await code.inputValue(), text)
+  assert.equal(await bench.locator('.fault').textContent(), '')
+  await page.close()
+  console.log('A reader can change an example, sees a fault, and can go back')
+}
+
+async function links({ base, tab }) {
+  const page = await tab(base)
+  await page.goto(base + 'docs/')
+  const { broken, files } = await page.evaluate(
+    async ([base, guides, repository]) => {
+      const read = async (url) => {
+        const r = await fetch(url)
+        return { ok: r.ok, page: new DOMParser().parseFromString(await r.text(), 'text/html') }
+      }
+      const pages = new Map()
+      for (const path of guides) pages.set(base + path, await read(base + path))
+      const [broken, files, seen] = [[], new Set(), new Map()]
+      for (const [from, { page }] of pages)
+        for (const a of page.querySelectorAll('a[href], img[src], link[href]')) {
+          const url = new URL(a.getAttribute('href') ?? a.getAttribute('src'), from)
+          const [place, id] = url.href.split('#')
+          if (place.startsWith(repository)) files.add(decodeURI(place.slice(repository.length)))
+          if (!place.startsWith(base)) continue
+          const known = pages.get(place)
+          if (known) {
+            if (id && !known.page.getElementById(decodeURIComponent(id))) broken.push(`${from} ${url.href}`)
+            continue
+          }
+          if (!seen.has(place)) seen.set(place, (await fetch(place)).ok)
+          if (!seen.get(place)) broken.push(`${from} ${url.href}`)
+        }
+      // Each result of the search goes to a heading that exists.
+      const index = await (await fetch(base + 'docs/search.json')).json()
+      for (const [to] of index) {
+        const [place, id] = (base + to).split('#')
+        if (id && !pages.get(place)?.page.getElementById(decodeURIComponent(id)))
+          broken.push('search ' + to)
+      }
+      return { broken, files: [...files] }
+    },
+    [base, guides, repository],
+  )
+  assert.deepEqual(broken, [])
+  assert.ok(files.length > 10)
+  assert.deepEqual(
+    files.filter((path) => !existsSync(path)),
+    [],
+    'each link to a file on GitHub has a file in the repository',
+  )
+  await page.close()
+  console.log('Links, headings and pictures in the guides are correct')
+}
+
+async function search({ base, tab, ready }) {
+  const page = await tab(base, { viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' })
+  await ready(page, base + 'docs/')
+  await page.keyboard.press('/')
+  await page.keyboard.type('maturity')
+  const results = page.locator('.hits a')
+  await results.first().waitFor()
+  assert.ok((await results.count()) >= 3)
+  for (const text of await results.allInnerTexts()) assert.match(text, /maturity/i)
+
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('.hits').isVisible(), false)
+  await page.locator('.seek input').fill('confluence')
+  await results.first().waitFor()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await page.waitForURL(/docs\/recipes\/#/)
+  const heading = page.locator(':target')
+  assert.match(await heading.textContent(), /Confluence/)
+  const { y } = await heading.boundingBox()
+  assert.ok(y >= 0 && y < 450, 'the result is in the window: ' + y)
+  await page.close()
+  console.log('The search finds "maturity" and goes to the heading')
+}
+
+async function phone({ base, tab, ready }) {
+  const page = await tab(base, {
+    ...{ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' },
+  })
+  for (const path of guides) {
+    await ready(page, base + path)
+    const { wide, small } = await page.evaluate(() => {
+      const small = new Set()
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+      while (walk.nextNode()) {
+        const el = walk.currentNode.parentElement
+        if (!walk.currentNode.data.trim() || el.closest('svg, script, style, [hidden]')) continue
+        if (parseFloat(getComputedStyle(el).fontSize) < 14) small.add(el.tagName + ' ' + el.textContent)
+      }
+      return { wide: document.documentElement.scrollWidth, small: [...small] }
+    })
+    assert.equal(wide, 390, path)
+    assert.deepEqual(small, [], path + ' has text below 14 px')
+  }
+  await ready(page, base + 'docs/')
+  await examples(page)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  await page.locator('.seek input').fill('maturity')
+  await page.locator('.hits a').first().waitFor()
+  const box = await page.locator('.hits').boundingBox()
+  assert.ok(box.x >= 0 && box.x + box.width <= 390, 'the results fit')
+  await page.close()
+  console.log('The guides fit on a phone')
+}
+
+async function assistants({ base, tab }) {
+  const page = await tab(base)
+  const read = async (path) => (await page.request.get(base + path)).text()
+  const short = await read('llms.txt')
+  assert.match(short, /^# CapViz\n\n> /)
+  for (const { view } of overview([{ name: 'A' }])) assert.ok(short.includes('`' + view + '`'), view)
+  const full = await read('llms-full.txt')
+  assert.ok(full.length > short.length * 5)
+
+  // Each complete model in the text is a correct model.
+  const models = [...full.matchAll(/```json\n([\s\S]*?)```/g)]
+    .map((m) => m[1])
+    .filter((text) => text.includes('"roots"'))
+    .map((text) => JSON.parse(text))
+  assert.ok(models.length >= 2, 'models: ' + models.length)
+  for (const model of models) assert.deepEqual(createAtlas(model).issues, [], model.name)
+  await page.close()
+  console.log(`llms.txt names each view, and ${models.length} models in the text are correct`)
+}
+
+export const checks = { open, change, links, search, phone, assistants }

@@ -28,7 +28,7 @@ Riders	Answer riders	1.5	4	3
 Riders	Take payments	4.5	4.5	2
 ```
 
-Only the names are necessary. Each column that you add opens more views. Your rows stay in the browser: Atlas does not send them anywhere.
+This sheet opens 9 of the 22 views. Only the names are necessary, and each column that you add opens more views. Your rows stay in the browser: Atlas does not send them anywhere.
 
 For your slides, select **Export** and then **Picture as PNG**. To continue on another day, or on another computer, export the **Model as JSON** and open that file later.
 

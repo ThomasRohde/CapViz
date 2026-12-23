@@ -7,12 +7,19 @@ const root = new URL('../', import.meta.url).href
 const site = 'https://thomasrohde.github.io/CapViz/'
 
 // The frame tells the page about each line of console.log, each fault, its height and its first drawing.
+// The page shows a fault below the picture, so it is not an error of the page itself.
 const watch = `
 const tell = (kind, value) => parent.postMessage({ capviz: frameElement.id, kind, value }, '*')
 const text = (v) => (typeof v === 'string' ? v : JSON.stringify(v) ?? String(v))
 console.log = (...all) => tell('log', all.map(text).join(' '))
-addEventListener('error', (e) => tell('fault', e.message ?? 'A file did not load: ' + (e.target.src ?? '')), true)
-addEventListener('unhandledrejection', (e) => tell('fault', String(e.reason?.message ?? e.reason)))
+addEventListener('error', (e) => {
+  e.preventDefault()
+  tell('fault', e.message ?? 'A file did not load: ' + (e.target.src ?? ''))
+}, true)
+addEventListener('unhandledrejection', (e) => {
+  e.preventDefault()
+  tell('fault', String(e.reason?.message ?? e.reason))
+})
 addEventListener('DOMContentLoaded', () => {
   const size = () => tell('height', Math.ceil(document.body.getBoundingClientRect().height))
   const look = () => {

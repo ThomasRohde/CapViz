@@ -276,7 +276,8 @@ for (const { view, ready } of overview(atlas)) {
   notes.push('', scene.view.title, ...scene.findings.map((f) => '- ' + f.text))
 }
 if (before)
-  for (const c of compare(createAtlas(read(before)), atlas)) notes.unshift(`${c.kind}: ${c.name}`)
+  for (const c of compare(createAtlas(read(before)), atlas))
+    notes.unshift(`${c.kind}: ${c.before ? c.before + ' is now ' : ''}${c.name}`)
 
 writeFileSync('maps/findings.txt', notes.join('\n') + '\n')
 ```
@@ -436,9 +437,9 @@ Rules
    For a journey, the order of the capabilities is the order of the steps.
 ```
 
-Save the reply as `model.json`. Then open it in [Atlas](https://thomasrohde.github.io/CapViz/atlas/) with **Use your data**: it tells you what is wrong, if anything. An assistant that can read web pages gets more details from [llms.txt](https://thomasrohde.github.io/CapViz/llms.txt).
+Save the reply as `model.json`. If there is other text round the JSON, remove it. Then open the file in [Atlas](https://thomasrohde.github.io/CapViz/atlas/) with **Use your data**: it tells you what is wrong, if anything. An assistant that can read web pages gets more details from [llms.txt](https://thomasrohde.github.io/CapViz/llms.txt).
 
-This is a short example of a correct reply, for a small theatre. The person gave no values, so the model has none:
+This is the shape of a correct reply. It is for a small theatre, and a real one is longer. The person gave no values, so the model has none:
 
 ```json
 {
