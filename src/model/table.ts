@@ -39,8 +39,15 @@ export function parseTable(text: string): Row[] {
   )
 }
 
-/** Make rows from a grid of cells. The first line holds the names of the columns. */
-export function toRows(cells: readonly (readonly string[])[], decimalComma = false): Row[] {
+/**
+ * Make rows from a grid of cells. The first line holds the names of the columns. `typeOf` tells the type of a
+ * column when the file knows it.
+ */
+export function toRows(
+  cells: readonly (readonly string[])[],
+  decimalComma = false,
+  typeOf?: (column: string) => string | undefined,
+): Row[] {
   const [head = [], ...lines] = cells
   const names: string[] = []
   for (const [i, n] of head.entries()) {
@@ -49,13 +56,16 @@ export function toRows(cells: readonly (readonly string[])[], decimalComma = fal
     for (let k = 2; names.includes(name); k++) name = base + ' ' + k
     names.push(name)
   }
-  const columns = names.map((n, i) =>
-    values(
-      n,
-      lines.map((r) => r[i] ?? ''),
-      decimalComma,
-    ),
-  )
+  const columns = names.map((n, i) => {
+    const texts = lines.map((r) => r[i] ?? '')
+    const type = typeOf?.(n)
+    if (type === 'series')
+      return texts.map((t) => {
+        const list = t.split(';').map((v) => Number(v))
+        return t && list.every(Number.isFinite) ? list : undefined
+      })
+    return type && type !== 'number' ? texts.map((t) => t || undefined) : values(n, texts, decimalComma)
+  })
   return lines.map((_, y) => Object.fromEntries(names.map((n, x) => [n, columns[x][y]])))
 }
 
@@ -102,6 +112,18 @@ export interface TableOptions {
   outline?: string
   /** True when the ids hold the tree: `1.2` is below `1`. */
   coded?: boolean
+}
+
+/** A column that holds a list, such as the systems of a capability. */
+export interface ListColumn {
+  id: string
+  label: string
+  role?: string
+}
+/** What a file says about its columns, so that nothing has to come from the names. */
+export interface KnownColumns {
+  measures: Readonly<Record<string, MeasureInput>>
+  lists: ReadonlyMap<string, ListColumn>
 }
 
 const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -217,9 +239,14 @@ export function readUnits(rows: readonly Row[]) {
 }
 
 /** Make a model from rows, such as a sheet that a person pasted. All other columns become attributes. */
-export function fromTable(given: readonly Row[], options: TableOptions = {}): ModelInput {
+export function fromTable(
+  given: readonly Row[],
+  options: TableOptions = {},
+  known?: KnownColumns,
+): ModelInput {
   if (!given.length) throw new ModelError('empty-table', 'The table has no rows')
-  const { rows, measures } = readUnits(given)
+  const { rows, measures: units } = readUnits(given)
+  const measures = { ...units, ...known?.measures }
   const about = {
     ...(options.name ? { name: options.name } : {}),
     ...(Object.keys(measures).length ? { measures } : {}),
@@ -285,7 +312,8 @@ export function fromTable(given: readonly Row[], options: TableOptions = {}): Mo
     roots.forEach(walk)
     if (count !== made.length)
       throw new ModelError('parent-loop', 'Some capabilities are their own ancestor')
-    return withLists({ ...about, roots })
+    dropRepeats(roots)
+    return withLists({ ...about, roots }, known)
   }
   const levels = cols.levels ?? []
   if (!levels.length) throw new ModelError('no-levels', 'The table has no column with capability names')
@@ -300,8 +328,13 @@ export function fromTable(given: readonly Row[], options: TableOptions = {}): Mo
     last = cells.slice(0, deepest + 1)
     let list = roots
     let node: Draft | undefined
-    for (const name of last.filter(Boolean)) {
-      node = list.find((n) => n.name === name)
+    const path = last.filter(Boolean)
+    const id = cols.id && r[cols.id] !== undefined ? String(r[cols.id]) : ''
+    for (const [i, name] of path.entries()) {
+      // The latest one, because the rows below a capability come after it.
+      node = list.filter((n) => n.name === name).pop()
+      // Two capabilities with the same name in the same place are different when their ids are different.
+      if (node?.id && id && node.id !== id && i === path.length - 1) node = undefined
       if (!node) {
         node = { id: '', name }
         list.push(node)
@@ -310,10 +343,8 @@ export function fromTable(given: readonly Row[], options: TableOptions = {}): Mo
     }
     const rest = { ...r }
     for (const c of levels) delete rest[c]
-    if (cols.id) {
-      if (rest[cols.id] !== undefined) node!.id = unique(String(rest[cols.id]))
-      delete rest[cols.id]
-    }
+    if (cols.id) delete rest[cols.id]
+    if (id && node!.id !== id) node!.id = unique(id)
     Object.assign(node!, clean(rest))
   }
   const finish = (n: Draft, prefix: string) => {
@@ -322,7 +353,44 @@ export function fromTable(given: readonly Row[], options: TableOptions = {}): Mo
     n.children?.forEach((c) => finish(c, n.id))
   }
   roots.forEach((r) => finish(r, ''))
-  return withLists({ ...about, roots })
+  dropRepeats(roots)
+  return withLists({ ...about, roots }, known)
+}
+
+/**
+ * Remove a column that only repeats the tree: the number of the level, the names of the levels, or the path.
+ * Many lists have such columns for filters. Without this, a view takes `Level` for a maturity.
+ */
+function dropRepeats(roots: readonly Draft[]) {
+  const same = new Map<string, boolean>()
+  const each = (check: (n: Draft, path: readonly string[]) => void) => {
+    const visit = (n: Draft, above: readonly string[]) => {
+      const path = [...above, n.name]
+      check(n, path)
+      n.children?.forEach((c) => visit(c, path))
+    }
+    roots.forEach((r) => visit(r, []))
+  }
+  each((n, path) => {
+    for (const [key, v] of Object.entries(n)) {
+      if (['id', 'name', 'children'].includes(key) || same.get(key) === false) continue
+      const word = plain(key)
+      const at = Number(numbered.exec(word)?.[1])
+      const repeats = at
+        ? String(v) === path[at - 1]
+        : outlineNames.includes(word)
+          ? depthOf(v) === path.length
+          : ['path', 'fullpath', 'fullname'].includes(word) &&
+            plain(String(v)).endsWith(plain(path.join(''))) &&
+            path.length > 0
+      same.set(key, repeats)
+    }
+  })
+  const gone = [...same].filter(([, repeats]) => repeats).map(([key]) => key)
+  if (gone.length)
+    each((n) => {
+      for (const key of gone) delete (n as Record<string, unknown>)[key]
+    })
 }
 
 /** The attributes of a row, without the words that a capability uses for itself. */
@@ -333,7 +401,7 @@ export function clean(row: Row): Row {
   return Object.fromEntries(
     Object.entries(row)
       .filter(([k, v]) => v !== undefined && !['id', 'name', 'children', '__proto__'].includes(k))
-      .map(([k, v]) => [k === about ? 'description' : k, v]),
+      .map(([k, v]) => [k === about ? 'description' : plain(k) === 'shortname' ? 'short' : k, v]),
   )
 }
 
@@ -391,7 +459,7 @@ function entries(cell: unknown, between: RegExp) {
  * names with a semicolon between them. A column such as `Needs` holds other capabilities. A number in
  * brackets is the position in a journey, or the delay of a link.
  */
-export function withLists(model: ModelInput & { roots: Draft[] }): ModelInput {
+export function withLists(model: ModelInput & { roots: Draft[] }, known?: KnownColumns): ModelInput {
   const all: Draft[] = []
   const walk = (n: Draft) => {
     all.push(n)
@@ -404,29 +472,33 @@ export function withLists(model: ModelInput & { roots: Draft[] }): ModelInput {
   const links: LinkInput[] = []
   for (const key of new Set(all.flatMap((n) => Object.keys(n)))) {
     if (['id', 'name', 'short', 'description', 'children'].includes(key)) continue
+    if (known && Object.hasOwn(known.measures, key)) continue
     const own = all.filter((n) => n[key] !== undefined)
-    if (own.some((n) => typeof n[key] !== 'string')) continue
-    const role = setRole(key)
-    const between = separator(
-      own.map((n) => n[key] as string),
-      role,
-    )
-    if (needs.includes(plain(key))) {
+    const list = known?.lists.get(key)
+    if (!list && own.some((n) => typeof n[key] !== 'string')) continue
+    const role = list ? list.role : setRole(key)
+    const between = list
+      ? /;/
+      : separator(
+          own.map((n) => n[key] as string),
+          role,
+        )
+    if (!list && needs.includes(plain(key))) {
       for (const n of own)
         for (const e of entries(n[key], between)) {
           const from = exact.get(e.name) ?? byName.get(plain(e.name)) ?? e.name
           links.push({ from, to: n.id, ...(e.number === undefined ? {} : { delay: e.number * e.hours }) })
         }
     } else {
-      if (!role || guessRole(key, undefined)) continue
+      if (!list && (!role || guessRole(key, undefined))) continue
       const items = new Map<string, { id: string; number: number }[]>()
       own.forEach((n, i) => {
         for (const e of entries(n[key], between))
           items.set(e.name, [...(items.get(e.name) ?? []), { id: n.id, number: e.number ?? i }])
       })
-      sets[slug(key)] = {
-        label: /s$/i.test(key) ? key : key + 's',
-        role,
+      sets[list?.id ?? slug(key)] = {
+        label: list?.label ?? (/s$/i.test(key) ? key : key + 's'),
+        ...(role ? { role } : {}),
         items: [...items].map(([name, steps]) => ({
           id: slug(name),
           name,

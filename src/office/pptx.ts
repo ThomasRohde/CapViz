@@ -1,14 +1,11 @@
-import { Atlas, createAtlas, nice } from '../model/atlas.js'
-import type { AtlasInput } from '../model/types.js'
+import { nice } from '../model/atlas.js'
 import { mix } from '../scene/color.js'
-import { drawView } from '../scene/frame.js'
-import type { DrawOptions, Scene } from '../scene/frame.js'
+import type { Scene } from '../scene/frame.js'
+import type { Box } from '../scene/geometry.js'
 import { systemFonts } from '../scene/text.js'
 import { makeTheme, pick } from '../scene/theme.js'
 import type { Theme, ThemeInput } from '../scene/theme.js'
-import { viewOf, views } from '../views/index.js'
-import { count, families, support } from '../views/view.js'
-import type { View } from '../views/view.js'
+import { count } from '../views/view.js'
 import { toPlainSvg, toShapes } from './picture.js'
 import { inkOf } from './paint.js'
 import { xmlEscape } from './xml.js'
@@ -16,7 +13,7 @@ import { writeZip } from './zip.js'
 import type { ZipFile } from './zip.js'
 
 /** Draw a view with this size, and it fills the place for the picture on a slide. */
-export const slideSize = { width: 940, height: 556 } as const
+export const slideSize = { width: 1000, height: 592 } as const
 
 /** One slide with a view. Each part has a value from the scene when you leave it out. */
 export interface SlideInput {
@@ -35,6 +32,18 @@ export interface SlideInput {
   section?: string
   /** The names of the capabilities by their id, for the list of shapes. */
   names?: ReadonlyMap<string, string>
+  /** A name for this slide, for the links of the other slides. */
+  id?: string
+  /** The places that a person can click in a slide show, to go to another slide. */
+  links?: readonly SlideLink[]
+}
+
+export interface SlideLink {
+  /** The `id` of the other slide. A link to a slide that is not in the file is left out. */
+  to: string
+  label: string
+  /** The place in the drawing. Without it, the label is a small text at the top right of the slide. */
+  box?: Box
 }
 
 export interface Cover {
@@ -76,14 +85,15 @@ const page = { width: 12192000, height: 6858000 }
 const I = (v: number) => Math.round(v * inch)
 /** The places on a slide with a view, in inches. */
 const spots = {
-  label: { x: 0.5, y: 0.36, width: 9.6, height: 0.28 },
+  label: { x: 0.5, y: 0.36, width: 8.6, height: 0.28 },
   title: { x: 0.5, y: 0.62, width: 12.33, height: 0.62 },
   picture: { x: 0.5, y: 1.36, width: 9.3, height: 5.5 },
   findings: { x: 10.05, y: 1.36, width: 2.78, height: 5.5 },
   source: { x: 0.5, y: 6.96, width: 10.5, height: 0.28 },
+  link: { x: 9.33, y: 0.36, width: 3.5, height: 0.28 },
   number: { x: 11.83, y: 6.96, width: 1, height: 0.28 },
 }
-const first = {
+const front = {
   title: { x: 0.8, y: 1.55, width: 5.7, height: 2.35 },
   subtitle: { x: 0.8, y: 4.1, width: 5.7, height: 1.3 },
   note: { x: 0.8, y: 6.7, width: 5.7, height: 0.3 },
@@ -241,7 +251,7 @@ const coverLayout = () =>
       id: 2,
       name: 'Title',
       ph: 'type="ctrTitle"',
-      spot: first.title,
+      spot: front.title,
       body: flush('b'),
       style:
         '<a:lvl1pPr algn="l"><a:defRPr sz="4400" b="1"><a:solidFill><a:schemeClr val="lt1"/></a:solidFill></a:defRPr></a:lvl1pPr>',
@@ -251,7 +261,7 @@ const coverLayout = () =>
         id: 3,
         name: 'Subtitle',
         ph: 'type="subTitle" idx="1"',
-        spot: first.subtitle,
+        spot: front.subtitle,
         body: flush('t'),
         style: level(18, 'lt1', ' algn="l"'),
         text: paragraph('Click to edit the subtitle'),
@@ -260,7 +270,7 @@ const coverLayout = () =>
         id: 4,
         name: 'Source',
         ph: 'type="body" sz="quarter" idx="13"',
-        spot: first.note,
+        spot: front.note,
         body: flush('b'),
         style: level(11, 'lt1', ' algn="l"'),
         text: paragraph('Source of the data'),
@@ -269,7 +279,7 @@ const coverLayout = () =>
         id: 5,
         name: 'Key',
         ph: 'type="body" sz="quarter" idx="14"',
-        spot: first.key,
+        spot: front.key,
         body: flush('b'),
         style: level(11, 'lt1', ' algn="l"'),
         text: paragraph('Key'),
@@ -378,7 +388,7 @@ function fitFindings(texts: readonly string[]) {
 
 /** The capabilities as squares in the colours of the domains, in a place of the first slide. */
 function squares(blocks: NonNullable<Cover['blocks']>, startId: number) {
-  const area = first.blocks
+  const area = front.blocks
   const all = blocks.reduce((a, b) => a + b.count, 0)
   // With thousands of capabilities, one square stands for more than one.
   const each = all <= 400 ? 1 : nice(all / 300)
@@ -471,8 +481,26 @@ async function browserPng(svg: string, width: number, height: number): Promise<U
   }
 }
 
+/** A place to click in a slide show. It is a clear rectangle over the picture, or a small text. */
+function linkXml(link: SlideLink, id: number, rel: string, place: (box: Box) => Spot) {
+  const go = `<a:hlinkClick r:id="${rel}" action="ppaction://hlinksldjump"/>`
+  const start = `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${xmlEscape('Link: ' + link.label)}">${go}</p:cNvPr>`
+  if (link.box)
+    return (
+      start +
+      `<p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${frameXml(place(link.box))}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>` +
+      // PowerPoint ignores a click on a shape with no fill at all.
+      '<a:solidFill><a:schemeClr val="bg1"><a:alpha val="0"/></a:schemeClr></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>'
+    )
+  return (
+    start +
+    `<p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${frameXml(spots.link)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>` +
+    `<p:txBody>${flush('b')}<a:lstStyle/><a:p><a:pPr algn="r"/><a:r><a:rPr lang="en-GB" sz="1200" dirty="0"><a:solidFill><a:schemeClr val="tx2"/></a:solidFill></a:rPr><a:t>${xmlEscape(link.label)}</a:t></a:r></a:p></p:txBody></p:sp>`
+  )
+}
+
 /** Let the page show its progress between two slides. */
-const breathe = () => new Promise<void>((done) => setTimeout(done))
+export const breathe = () => new Promise<void>((done) => setTimeout(done))
 
 async function build(input: readonly (Scene | SlideInput)[], options: PptxOptions): Promise<Uint8Array> {
   const slides = input.map((s): SlideInput => ('scene' in s ? s : { scene: s }))
@@ -523,6 +551,8 @@ async function build(input: readonly (Scene | SlideInput)[], options: PptxOption
     add('ppt/slides/_rels/slide' + n + '.xml.rels', relations(links))
   }
 
+  const first = cover ? 2 : 1
+  const numberOf = new Map(slides.flatMap((s, i): [string, number][] => (s.id ? [[s.id, i + first]] : [])))
   if (cover) register('Start', coverXml(cover), [['slideLayout', '../slideLayouts/slideLayout1.xml']])
   for (const [i, s] of slides.entries()) {
     const { scene } = s
@@ -565,6 +595,18 @@ async function build(input: readonly (Scene | SlideInput)[], options: PptxOption
         '<p:blipFill><a:blip r:embed="rId2"><a:extLst><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="rId3"/></a:ext></a:extLst></a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill>' +
         `<p:spPr>${frameXml(spot)}</p:spPr></p:pic>`
     }
+    const overlay = (s.links ?? []).flatMap((link, j) => {
+      const target = numberOf.get(link.to)
+      if (!target || target === i + first) return []
+      links.push(['slide', 'slide' + target + '.xml'])
+      const place = (b: Box) => ({
+        x: spot.x + b.x * k,
+        y: spot.y + b.y * k,
+        width: b.width * k,
+        height: b.height * k,
+      })
+      return [linkXml(link, 1e6 + j, 'rId' + links.length, place)]
+    })
     const plain = { ph: 'type="body" sz="quarter" idx="11"', id: 5, name: 'Findings' }
     const body =
       holder({ id: 2, name: 'Title', ph: 'type="title"', text: paragraph(title) }) +
@@ -575,6 +617,7 @@ async function build(input: readonly (Scene | SlideInput)[], options: PptxOption
         text: paragraph(s.label ?? view.title),
       }) +
       picture +
+      overlay.join('') +
       (shown.length
         ? holder({ ...plain, text: paragraphs(shown, '', size === 14 ? '' : ` sz="${size * 100}"`) })
         : '') +
@@ -717,67 +760,4 @@ export async function toPptxBytes(
   options: PptxOptions = {},
 ): Promise<Uint8Array> {
   return build(Array.isArray(slides) ? (slides as (Scene | SlideInput)[]) : [slides as Scene], options)
-}
-
-export interface DeckOptions extends Omit<PptxOptions, 'cover'> {
-  /** The views in their order. The default is each view that has all its data. */
-  views?: readonly (string | View)[]
-  /** The first slide, the parts of it that you want to change, or `false` for no first slide. */
-  cover?: false | Partial<Cover>
-  /** Options for one view, such as its parameters or its data. */
-  draw?: (view: View) => DrawOptions | undefined
-}
-
-/** The slides of a model, ready for `toPptx`: one for each view, with the source and the names. */
-export async function deckSlides(
-  model: Atlas | AtlasInput,
-  options: DeckOptions = {},
-): Promise<{ slides: SlideInput[]; cover?: Cover }> {
-  const atlas = model instanceof Atlas ? model : createAtlas(model)
-  const list = options.views
-    ? options.views.map(viewOf)
-    : views.filter((v) => support(atlas, v, options.draw?.(v)?.encode).ready)
-  const theme = makeTheme(options.theme)
-  const names = new Map(atlas.nodes.map((n) => [n.id, n.name]))
-  const slides: SlideInput[] = []
-  for (const [i, v] of list.entries()) {
-    options.onProgress?.(i, 2 * list.length, v.title)
-    await breathe()
-    slides.push({
-      scene: drawView(atlas, v, { ...slideSize, theme: options.theme, ...options.draw?.(v) }),
-      label: v.title + ', ' + atlas.name,
-      source: atlas.source,
-      section: families[v.family],
-      names,
-    })
-  }
-  if (options.cover === false) return { slides }
-  const cover: Cover = {
-    title: atlas.name,
-    subtitle:
-      count(atlas.leaves.length, 'capability') +
-      ' in ' +
-      count(atlas.domains.length, 'domain') +
-      ', seen in ' +
-      count(list.length, 'way'),
-    ...(atlas.source && atlas.source !== atlas.name ? { note: atlas.source } : {}),
-    blocks: atlas.domains.map((d) => ({
-      name: d.name,
-      color: pick(theme.domains, d.index, theme.ink),
-      count: d.leaves.length,
-    })),
-    ...options.cover,
-  }
-  return { slides, cover }
-}
-
-/** Make a PowerPoint file from a model: a first slide, and one slide for each view that has all its data. */
-export async function toDeck(model: Atlas | AtlasInput, options: DeckOptions = {}): Promise<Blob> {
-  const { slides, cover } = await deckSlides(model, options)
-  const { onProgress } = options
-  return toPptx(slides, {
-    ...options,
-    cover,
-    onProgress: onProgress && ((done, total, title) => onProgress(total + done, 2 * total, title)),
-  })
 }

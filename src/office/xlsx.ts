@@ -3,6 +3,7 @@ import type { TableOptions } from '../model/table.js'
 import { guessRole } from '../model/roles.js'
 import { ModelError } from '../model/types.js'
 import type { Issue, ModelInput } from '../model/types.js'
+import { readMeaning, withCompanions } from './companions.js'
 import { childOf, childrenOf, parseXml, prefixed, scanXml, xmlText } from './xml.js'
 import type { XmlNode } from './xml.js'
 import { isOldOffice, isZip, readZip } from './zip.js'
@@ -43,12 +44,13 @@ const richText = (si: XmlNode) =>
       .join(''),
   )
 
-type Format = 'date' | 'time' | 'percent' | undefined
+type Format = 'date' | 'month' | 'time' | 'percent' | undefined
 
 /** What the number format of a cell means. Only the format tells that a number is a date. */
 function formatOf(id: number, code: string | undefined): Format {
   if (code === undefined) {
-    if ((id >= 14 && id <= 17) || id === 22 || (id >= 27 && id <= 36) || (id >= 50 && id <= 58))
+    if (id === 17) return 'month'
+    if ((id >= 14 && id <= 16) || id === 22 || (id >= 27 && id <= 36) || (id >= 50 && id <= 58))
       return 'date'
     if ((id >= 18 && id <= 21) || (id >= 45 && id <= 47)) return 'time'
     return id === 9 || id === 10 ? 'percent' : undefined
@@ -60,6 +62,7 @@ function formatOf(id: number, code: string | undefined): Format {
     .split(';')[0]
     .toLowerCase()
   if (/general/.test(c)) return undefined
+  if (/y/.test(c) && /m/.test(c) && !/d/.test(c)) return 'month'
   if (/[yd]/.test(c) || (/m/.test(c) && !/[hs0#?]/.test(c))) return 'date'
   if (/[hs]/.test(c)) return 'time'
   return c.includes('%') ? 'percent' : undefined
@@ -111,6 +114,7 @@ function readSheet(name: string, xml: string, book: Book): Sheet {
     if (!Number.isFinite(v)) return value
     const format = book.formats[style]
     if (format === 'date') return dateText(v, book.from1904)
+    if (format === 'month') return dateText(v, book.from1904).slice(0, 7)
     if (format === 'time') return timeText(v)
     return format === 'percent' ? numberText(v * 100) + '%' : numberText(v)
   }
@@ -330,7 +334,10 @@ export async function fromWorkbook(
     const texts = body.map((r) => r[x]).filter(Boolean)
     return !/[)\]]$/.test(names[x]) && texts.length > 0 && texts.every((v) => /^-?[\d.]+%$/.test(v))
   }
-  const heading = names.map((n, x) => (n && part(x) ? n + ' (%)' : n))
+  // A workbook from CapViz tells what each column is. In another one, the names of the columns tell it.
+  const meaning = readMeaning(sheets)
+  const key = (x: number) => meaning?.keys.get(names[x])
+  const heading = names.map((n, x) => key(x) ?? (n && part(x) ? n + ' (%)' : n))
   const cells = [heading, ...body].map((r) =>
     used.map((x) => (kinds[x] === 'level' ? oneLine(r[x]) : r[x])),
   )
@@ -345,6 +352,14 @@ export async function fromWorkbook(
     .slice(0, first)
     .map((r) => r.filter(Boolean))
     .find((r) => r.length === 1 && r[0].length <= 80)?.[0]
-  const model = fromTable(toRows(cells), { ...table, name: table.name ?? title })
+  const typeOf = (name: string) =>
+    meaning && Object.hasOwn(meaning.measures, name) ? meaning.measures[name].type : undefined
+  const rows = toRows(cells, false, typeOf)
+  const model = withCompanions(
+    fromTable(rows, { ...table, name: table.name ?? title }, meaning),
+    sheets,
+    sheet.name,
+    meaning,
+  )
   return { ...model, ...(issues.length ? { issues } : {}) }
 }
