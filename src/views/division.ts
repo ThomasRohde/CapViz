@@ -1,14 +1,16 @@
 import type { Node } from '../model/types.js'
 import { circle, g, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
-import { blob, clamp, overlap, polar, random, range, sum } from '../scene/geometry.js'
+import { blob, clamp, draw, overlap, polar, random, range, sum } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import { mix } from '../scene/color.js'
 import { groundOf } from '../scene/theme.js'
 import type { Theme } from '../scene/theme.js'
 import { alive } from './alive.js'
 import { contours } from './division-cell.js'
-import { layout, plateOf } from './division-layout.js'
+import { bezier, bunch } from './division-cable.js'
+import { beside } from './division-names.js'
+import { layout, nameOf, plateOf, signSize, signText } from './division-layout.js'
 import type { Organelle } from './division-layout.js'
 import { firstSplit, splitsOf } from './division-split.js'
 import type { Copy, Split } from './division-split.js'
@@ -62,7 +64,7 @@ export const division = defineView({
   question: 'What must we cut or copy if one part leaves?',
   family: 'connection',
   guide:
-    'One part leaves in its own cell. Both cells need the capabilities in the middle. A full shape is the original, an empty shape is the copy. A thread with a bead is a link to cut.',
+    'One part leaves in its own cell. Both cells need the capabilities in the middle. A full shape is the original, an empty shape is the copy. A thread with a bead is a link to cut. Many links make one cable, with their number.',
   aspect: 1.6,
   ground: slide,
   channels: [
@@ -105,13 +107,13 @@ export const division = defineView({
         label: 'Part that leaves',
         type: 'choice',
         options: splits.map((s) => ({ value: s.value, label: kinds[s.kind] + ': ' + s.name })),
-        default: firstSplit(splits).value,
+        default: firstSplit(splits, data.atlas.leaves.length).value,
       },
     ]
   },
   draw(c) {
     const splits = splitsOf(c)
-    const s = splits.find((x) => x.value === c.param('part')) ?? firstSplit(splits)
+    const s = splits.find((x) => x.value === c.param('part')) ?? firstSplit(splits, c.atlas.leaves.length)
     const cost = c.maybe('size')
     const stain = stainOf(c.theme)
     const { width, height } = c
@@ -120,10 +122,10 @@ export const division = defineView({
     const across = tall ? width : height
     const at = (u: number, v: number): Point => (tall ? [v, u] : [u, v])
     const most = Math.max(...splits.map((x) => x.copies.length))
-    const plate = plateOf(c, s, most, tall, across)
+    const plate = plateOf(c, s, most, tall, tall ? height : width, across)
     const weigh = (l: Node) => Math.max(0, cost ? (cost.of(l) ?? 0) : 1)
-    const { bodies, nuclei, far, waistAt, copies } = c.keep([s.value, cost?.id].join('|'), () =>
-      layout(c, s, plate, tall ? height : width, across, weigh),
+    const { bodies, nuclei, far, waistAt, copies, cables } = c.keep([s.value, cost?.id].join('|'), () =>
+      layout(c, s, plate, tall ? height : width, across, weigh, tall),
     )
     const depth = (x: number, y: number) => -(tall ? far(y, x) : far(x, y))
     const money = (nodes: readonly Node[]) => {
@@ -131,7 +133,8 @@ export const division = defineView({
       const text = cost.text(sum(nodes.map(weigh)))
       return cost.unit ? text : lower(cost.label) + ' ' + text
     }
-    const stay = c.atlas.leaves.filter((l) => !s.own.includes(l))
+    const leaving = new Set(s.own)
+    const stay = c.atlas.leaves.filter((l) => !leaving.has(l))
 
     // Words stand in the open slide round the cells.
     const words: Mark[] = []
@@ -148,7 +151,7 @@ export const division = defineView({
      * A large number and its meaning beside the waist, and a line that shows where to cut. The second
      * text needs more space, so a small picture does not have it.
      */
-    const beside = (value: number, first: string, second: readonly string[], way: 1 | -1) => {
+    const tell = (value: number, first: string, second: readonly string[], way: 1 | -1) => {
       const [mx, my] = at(waistAt, across / 2)
       for (let size = 66; size >= 24; size -= 3) {
         const small = size > 40 ? 15 : 13
@@ -200,8 +203,8 @@ export const division = defineView({
       ...(built.length ? [built.length + ' for ' + s.name] : []),
       ...(rest ? [rest + ' for the rest'] : []),
     ]
-    beside(s.copies.length, s.copies.length === 1 ? 'copy to make' : 'copies to make', sides, -1)
-    beside(s.cuts, s.cuts === 1 ? 'link to cut' : 'links to cut', [], 1)
+    tell(s.copies.length, s.copies.length === 1 ? 'copy to make' : 'copies to make', sides, -1)
+    tell(s.cuts, s.cuts === 1 ? 'link to cut' : 'links to cut', [], 1)
 
     /** The same question for the other parts of the same kind. A click opens one. */
     const others = splits
@@ -256,9 +259,9 @@ export const division = defineView({
     const grains = range(520).flatMap(() => {
       const x = r() * width,
         y = r() * height
-      const hidden = bodies.some((b) => Math.hypot(b.u - (tall ? y : x), b.v - (tall ? x : y)) < b.room)
-      // No grains behind the names in the waist.
       const [u, v] = tall ? [y, x] : [x, y]
+      const hidden = bodies.some((b) => (b.u - u) ** 2 + (b.v - v) ** 2 < b.room * b.room)
+      // No grains behind the names in the waist.
       const list =
         Math.abs(u - waistAt) < (plate.depth * plate.step) / 2 && Math.abs(v - across / 2) < plate.waist / 2
       return depth(x, y) > 13 && !hidden && !list ? ['M' + n(x) + ' ' + n(y) + 'h0'] : []
@@ -290,8 +293,11 @@ export const division = defineView({
     }
     // The pairs stand in rows, with the name between the original and the copy. The left half looks to
     // the cell that stays, and the right half to the cell that leaves.
+    // The last place tells how many copies have no room in the list.
+    const hidden = s.copies.length - copies.length
+    const unnamed: Copy = { node: c.atlas.leaves[0], leaves: false, ends: [] }
     const slot = new Map(
-      copies.map((x, i) => {
+      [...copies, ...(hidden ? [unnamed] : [])].map((x, i) => {
         const [col, row] = [i % plate.depth, Math.floor(i / plate.depth)]
         const u = waistAt + (col - (plate.depth - 1) / 2) * plate.step,
           v = across / 2 + ((row + 0.5) / plate.lanes - 0.5) * plate.waist
@@ -310,12 +316,12 @@ export const division = defineView({
     ])
     const fits = (x: number, y: number) => depth(x, y) > 9
     const threads = c.keep(['threads', s.value, cost?.id].join('|'), () => {
-      const go = (x: Copy, side: 0 | 1, node: Node) => {
+      const xy = (q: Point) => q.map(n).join(' ')
+      /** The way of a thread through the list. `up` is true when its goal is above the name. */
+      const leave = (x: Copy, side: 0 | 1, up: boolean) => {
         const way = side ? 1 : -1
         const { col, at: p } = slot.get(x)!
-        const goal = stones[side].find((q) => q.id === node.id)!
         const start: Point = [p[0] + way * (half + 5), p[1]]
-        const xy = (q: Point) => q.map(n).join(' ')
         const lead = 'M' + xy(start)
         // Other names can stand in the way. Then the thread goes between them before it opens.
         const more = side ? plate.depth - 1 - col : col
@@ -324,35 +330,68 @@ export const division = defineView({
           const lane = p[0] + way * Math.min(plate.lane / 2 - 2, half + 9 + 1.7 * more)
           const turn: Point = [lane, p[1] + way * 9]
           const from: Point = [lane, end]
-          return threadTo(
-            lead + 'Q' + xy([lane, p[1]]) + ' ' + xy(turn) + 'L' + xy(from),
-            from,
-            [0, way],
-            goal,
-            stones[side],
-            fits,
-          )
+          return { lead: lead + 'Q' + xy([lane, p[1]]) + ' ' + xy(turn) + 'L' + xy(from), from }
         }
-        if (!more) return threadTo(lead, start, [way, 0], goal, stones[side], fits)
-        const gap = p[1] + (goal.y > p[1] ? 1 : -1) * (plate.lane / 2)
+        if (!more) return { lead, from: start }
+        const gap = p[1] + (up ? -1 : 1) * (plate.lane / 2)
         const near: Point = [start[0] + way * 12, gap],
           from: Point = [end - way * 12, gap]
         const mid = start[0] + way * 7
-        return threadTo(
-          lead + 'C' + [xy([mid, p[1]]), xy([mid, gap]), xy(near)].join(' ') + 'L' + xy(from),
+        return {
+          lead: lead + 'C' + [xy([mid, p[1]]), xy([mid, gap]), xy(near)].join(' ') + 'L' + xy(from),
           from,
-          [way, 0],
-          goal,
-          stones[side],
-          fits,
-        )
+        }
       }
+      const go = (x: Copy, side: 0 | 1, node: Node) => {
+        const way = side ? 1 : -1
+        const goal = stones[side].find((q) => q.id === node.id)!
+        const { lead, from } = leave(x, side, goal.y <= slot.get(x)!.at[1])
+        return threadTo(lead, from, tall ? [0, way] : [way, 0], goal, stones[side], fits)
+      }
+      /** The start of a cable: one line from each name in the list, as wide as its number of links. */
+      const roots = ([0, 1] as const).flatMap((side) => {
+        const cable = cables[side]
+        if (!cable) return []
+        const mine = copies
+          .filter((x) => x.leaves === (side === 0) && x.ends.length)
+          .map((x) => ({ x, links: x.ends.length }))
+        const total = sum(cable.branches.map((b) => b.links))
+        const left = total - sum(mine.map((m) => m.links))
+        if (left > 0) mine.push({ x: unnamed, links: left })
+        // The lines keep the order of the list, so that they do not cross.
+        if (tall) mine.sort((p, q) => slot.get(p.x)!.at[0] - slot.get(q.x)!.at[0])
+        let v = cable.head[1] - (cable.unit * total) / 2
+        return mine.map(({ x, links }) => {
+          const wide = cable.unit * links
+          const [u, lane] = [cable.head[0], v + wide / 2]
+          v += wide
+          const { lead, from } = leave(x, side, lane <= slot.get(x)!.at[1])
+          const [fu, fv] = tall ? [from[1], from[0]] : from
+          const mid = (fu + u) / 2
+          const curve = [at(mid, fv), at(mid, lane), at(u, lane)]
+          return {
+            side,
+            wide,
+            lead,
+            curve: 'M' + xy(from) + 'C' + curve.map(xy).join(' '),
+            points: bezier(from, curve[0], curve[1], curve[2]),
+          }
+        })
+      })
       return {
         // From the original, one thread for all the links that pass here.
-        whole: copies.map((x) => ({ x, ...go(x, x.leaves ? 1 : 0, x.node) })),
+        whole: copies
+          .filter((x) => !cables[x.leaves ? 1 : 0])
+          .map((x) => ({ x, ...go(x, x.leaves ? 1 : 0, x.node) })),
         // From the copy, one thread for each link that somebody must cut.
-        cuts: copies.flatMap((x) => x.ends.map((e) => go(x, x.leaves ? 0 : 1, e))),
-        copied: copies.filter((x) => s.common.includes(x.node)).map((x) => go(x, 1, x.node)),
+        cuts: copies.flatMap((x) => {
+          const side = x.leaves ? 0 : 1
+          return cables[side] ? [] : x.ends.map((e) => go(x, side, e))
+        }),
+        copied: cables[1]
+          ? []
+          : copies.filter((x) => s.common.includes(x.node)).map((x) => go(x, 1, x.node)),
+        roots,
       }
     })
     const strand = { fill: 'none', stroke: stain.thread, 'stroke-linecap': 'round' } as const
@@ -370,6 +409,29 @@ export const division = defineView({
         'stroke-width': 1.7,
         'stroke-dasharray': '1 5',
       }),
+      cables.map(
+        (cable, side) =>
+          cable &&
+          g(
+            { fill: 'none', stroke: stain.thread, 'stroke-linejoin': 'round' },
+            threads.roots
+              .filter((r) => r.side === side)
+              .map((r) => [
+                path(r.curve, { 'stroke-width': Math.max(0.9, r.wide) }),
+                // Between the names, a line has only the room that they leave.
+                path(r.lead, { 'stroke-width': clamp(r.wide, 0.9, plate.depth > 1 ? 3.5 : 30) }),
+              ]),
+            cable.branches.map((b) =>
+              path(
+                draw(
+                  b.line.map(([u, v]) => at(u, v)),
+                  false,
+                ),
+                { 'stroke-width': b.wide },
+              ),
+            ),
+          ),
+      ),
     )
 
     // The nuclei say what each cell is.
@@ -397,36 +459,38 @@ export const division = defineView({
       const { over: first, size, name, rest, h } = plans.find((x) => x.ok) ?? plans[plans.length - 1]
       const top = y - h / 2
       return [
-        path(
-          [8, 14]
-            .flatMap((far, k) =>
-              range(3).map((i) => {
-                const from = i * 2.1 + k * 0.5 + side
-                return (
-                  'M' +
-                  polar(x, y, a + far, from)
-                    .map(n)
-                    .join(' ') +
-                  'A' +
-                  n(a + far) +
-                  ' ' +
-                  n(a + far) +
-                  ' 0 0 1 ' +
-                  polar(x, y, a + far, from + 1.45 - k * 0.3)
-                    .map(n)
-                    .join(' ')
-                )
-              }),
-            )
-            .join(''),
-          {
-            fill: 'none',
-            stroke: stain.coreEdge,
-            'stroke-width': 2.4,
-            'stroke-linecap': 'round',
-            'stroke-opacity': 0.55,
-          },
-        ),
+        // A cable takes the place of the fine lines round the nucleus.
+        !cables[side] &&
+          path(
+            [8, 14]
+              .flatMap((far, k) =>
+                range(3).map((i) => {
+                  const from = i * 2.1 + k * 0.5 + side
+                  return (
+                    'M' +
+                    polar(x, y, a + far, from)
+                      .map(n)
+                      .join(' ') +
+                    'A' +
+                    n(a + far) +
+                    ' ' +
+                    n(a + far) +
+                    ' 0 0 1 ' +
+                    polar(x, y, a + far, from + 1.45 - k * 0.3)
+                      .map(n)
+                      .join(' ')
+                  )
+                }),
+              )
+              .join(''),
+            {
+              fill: 'none',
+              stroke: stain.coreEdge,
+              'stroke-width': 2.4,
+              'stroke-linecap': 'round',
+              'stroke-opacity': 0.55,
+            },
+          ),
         circle(x, y, a, { fill: stain.core }),
         first &&
           c.label(x, top + size * 0.9, first, size, { 'text-anchor': 'middle', fill: stain.coreInk }),
@@ -445,21 +509,64 @@ export const division = defineView({
       core(1, 'This leaves', s.name, [count(s.own.length, 'capability'), money(s.own)]),
     )
 
+    const bunches = [bunch(s, 0), bunch(s, 1)]
+    const extra = c.keep(['names', s.value, cost?.id].join('|'), () => {
+      const bare = bodies.filter((b) => !b.tag && (b.side || b.tied))
+      const links = new Map(s.copies.map((x) => [x.node, x.ends.length]))
+      bare.sort((p, q) => (links.get(q.node) ?? 0) - (links.get(p.node) ?? 0) || q.r - p.r)
+      const balls = [
+        ...bodies.map((b) => ({ x: dot(b)[0], y: dot(b)[1], r: b.r })),
+        // A cable makes a ring round its nucleus.
+        ...nuclei.map(({ u, v, a }, side) => ({
+          x: at(u, v)[0],
+          y: at(u, v)[1],
+          r: cables[side]?.outer ?? a,
+        })),
+        ...cables.flatMap((cable) =>
+          (cable?.branches ?? []).flatMap((b) =>
+            b.line.map(([u, v]) => ({ x: at(u, v)[0], y: at(u, v)[1], r: b.wide / 2 + 1 })),
+          ),
+        ),
+        ...threads.roots.flatMap((q) => q.points.map(([x, y]) => ({ x, y, r: q.wide / 2 + 3 }))),
+      ]
+      const boxes = [
+        ...bodies.flatMap((b) => {
+          if (!b.tag?.below) return []
+          const w = Math.max(...b.tag.lines.map((l) => c.text.width(l, b.tag!.size, 600)))
+          const [x, y] = dot(b)
+          return { x: x - w / 2, y: y + b.r + 2, width: w, height: b.tag.lines.length * b.tag.leading + 2 }
+        }),
+        ...cables.flatMap((cable) =>
+          (cable?.branches ?? []).map(({ sign: { u, v, a, b } }) => {
+            const [[x, y], [w, h]] = [at(u, v), at(a, b)]
+            return { x: x - w, y: y - h, width: 2 * w, height: 2 * h }
+          }),
+        ),
+        // The list, with some room for the threads that leave it.
+        (([x, y], [w, h]) => ({ x: x - w / 2, y: y - h / 2, width: w, height: h }))(
+          at(waistAt, across / 2),
+          at(plate.depth * plate.step + 24, plate.waist),
+        ),
+      ]
+      return beside(c, bare, (b) => nameOf(b.node, bunches[b.side]), dot, balls, boxes, fits)
+    })
     c.add(
       bodies.map((b) => {
         const hue = c.color(b.node)
         const [x, y] = dot(b)
         const calm = !b.side && !b.tied
         const fill = b.hollow ? stain.body : calm ? mix(hue, stain.body, 0.62) : hue
-        const text =
-          b.tag &&
-          (b.tag.below
-            ? c.lines(x, y + b.r + 3 + b.tag.size * 0.86, b.tag.lines, b.tag.size, b.tag.leading, {
-                'text-anchor': 'middle',
-                'font-weight': 600,
-                ...halo(stain.body, 3),
-              })
-            : c.block(x, y, b.tag, { 'font-weight': 600, fill: b.hollow ? c.ink : c.on(fill) }))
+        const free = extra.get(b)
+        const text = free
+          ? c.block(...free.at, free, { 'font-weight': 600, ...halo(stain.body, 3) })
+          : b.tag &&
+            (b.tag.below
+              ? c.lines(x, y + b.r + 3 + b.tag.size * 0.86, b.tag.lines, b.tag.size, b.tag.leading, {
+                  'text-anchor': 'middle',
+                  'font-weight': 600,
+                  ...halo(stain.body, 3),
+                })
+              : c.block(x, y, b.tag, { 'font-weight': 600, fill: b.hollow ? c.ink : c.on(fill) }))
         const shape = circle(x, y, b.r, {
           fill,
           ...(b.hollow ? { stroke: hue, 'stroke-width': 2, 'stroke-dasharray': '5 3.5' } : {}),
@@ -474,6 +581,35 @@ export const division = defineView({
     c.add(
       threads.cuts.map(({ end: [x, y] }) =>
         circle(x, y, 3.1, { fill: stain.thread, stroke: stain.body, 'stroke-width': 1.3 }),
+      ),
+    )
+
+    // The signs at the ends of a cable: where its links go, and how many.
+    c.add(
+      cables.map((cable) =>
+        cable?.branches.map(({ node, links, sign }) => {
+          const [x, y] = at(sign.u, sign.v)
+          const [a, b] = tall ? [sign.b, sign.a] : [sign.a, sign.b]
+          const size = signSize(c)
+          const box = { x: x - a, y: y - b, width: 2 * a, height: 2 * b }
+          return c.cap(
+            node,
+            box,
+            { 'data-group': 1 },
+            rect(box.x, box.y, box.width, box.height, {
+              rx: b,
+              fill: stain.thread,
+              stroke: stain.body,
+              'stroke-width': 1.4,
+            }),
+            c.label(x, y + size * 0.35, signText(node, links), size, {
+              'text-anchor': 'middle',
+              'font-weight': 600,
+              fill: c.on(stain.thread),
+              'xml:space': 'preserve',
+            }),
+          )
+        }),
       ),
     )
 
@@ -506,6 +642,17 @@ export const division = defineView({
         )
       }),
     )
+    if (hidden) {
+      const [x, y] = slot.get(unnamed)!.at
+      c.add(
+        c.label(x, y + plate.size * 0.35, 'and ' + hidden + ' more', plate.size, {
+          'text-anchor': 'middle',
+          'font-weight': 600,
+          fill: c.quiet,
+          ...halo(stain.body, 3.4),
+        }),
+      )
+    }
     c.add(words)
 
     c.domainLegend()
@@ -543,14 +690,31 @@ export const division = defineView({
         marks: [circle(7, 11.5, 6.5, { fill: mix(c.color(c.atlas.domains[0]), stain.body, 0.62) })],
       },
     )
+    if (cables.some(Boolean))
+      c.legends.push({
+        type: 'art',
+        label: 'Links to cut in one part of the model',
+        width: 40,
+        height: 22,
+        marks: [
+          path('M0 6C8 6 8 11.5 16 11.5', { fill: 'none', stroke: stain.thread, 'stroke-width': 2.6 }),
+          rect(14, 3.5, 26, 16, { rx: 8, fill: stain.thread }),
+          c.label(27, 15.2, '9', 11, {
+            'text-anchor': 'middle',
+            'font-weight': 600,
+            fill: c.on(stain.thread),
+          }),
+        ],
+      })
     if (cost) c.legends.push({ type: 'items', label: 'Area: ' + lower(cost.label), items: [] })
+    const copied = new Map(s.copies.map((x) => [x.node, x]))
+    const cut = new Map<Node, number>()
+    for (const x of s.copies)
+      for (const e of [...x.ends, ...x.ends.map(() => x.node)]) cut.set(e, (cut.get(e) ?? 0) + 1)
     for (const l of c.atlas.leaves) {
-      const copy = s.copies.find((x) => x.node === l)
-      const cuts = s.copies.reduce(
-        (a, x) => a + (x.node === l ? x.ends.length : x.ends.filter((e) => e === l).length),
-        0,
-      )
-      c.note(l, 'If ' + s.name + ' leaves', s.own.includes(l) ? 'It leaves' : 'It stays')
+      const copy = copied.get(l),
+        cuts = cut.get(l)
+      c.note(l, 'If ' + s.name + ' leaves', leaving.has(l) ? 'It leaves' : 'It stays')
       if (copy) c.note(l, 'Needs a copy', copy.leaves ? 'For the rest' : 'For ' + s.name)
       if (cuts) c.note(l, 'Links to cut', String(cuts))
     }
