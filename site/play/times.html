@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Capability Times</title>
+<meta name="claude:search" content="A newspaper that writes itself from a capability model of an invented retail bank. The player edits it: choose the reader, change the lead story, or correct one value, and the paper is set again.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* The British Saturday evening paper: green newsprint, black gothic headlines, late news in one second ink.
+   Black is what the model says. Blue is the pencil of the editor: all that the player can touch or has touched. */
+:root {
+  color-scheme: only light;
+  --paper: #cfe5cd; --light: #e3f1df; --shade: #b4d0b3; --ink: #121813; --soft: #37463a; --blue: #1b33c2;
+  --head: Archivo, 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif;
+  --text: Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif;
+  --small: 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif;
+  --gap: 26px;
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15.5px/1.36 var(--text); }
+h1, h2, h3, p, table, dl, dd, fieldset, figure { margin: 0; padding: 0; border: 0; }
+h1, h2, h3 { font-family: var(--head); text-wrap: balance; }
+button, select { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.paper { max-width: 1320px; margin: 0 auto; padding: 14px 28px 40px; }
+
+/* The top of the paper */
+.top { display: flex; align-items: end; justify-content: space-between; gap: 8px 28px; flex-wrap: wrap; border-bottom: 6px solid var(--ink); padding-bottom: 8px; }
+h1 { font-size: 52px; line-height: .92; font-weight: 900; font-stretch: 112%; letter-spacing: -.035em; }
+.editions { display: flex; align-items: center; gap: 0 4px; font: 500 16px/1 var(--small); }
+.editions legend { float: left; padding: 0 8px 0 0; }
+.editions label { position: relative; display: grid; place-items: center; min-height: 44px; padding: 0 12px; color: var(--blue); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.editions input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.editions span { border-bottom: 2px solid currentColor; padding: 3px 0; }
+.editions label:has(:checked) { background: var(--blue); color: var(--light); }
+.editions label:has(:checked) span { border-color: transparent; }
+.editions label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+.folio { display: flex; justify-content: space-between; gap: 2px 28px; flex-wrap: wrap; align-items: baseline; border-bottom: 1px solid var(--ink); padding: 7px 0 6px; font: 500 15px/1.3 var(--small); }
+.folio strong { font-size: 19px; font-weight: 700; }
+
+/* The column grid: five columns, thin rules between them */
+.front, .inside { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: var(--gap); }
+.front > *, .inside > * { position: relative; padding-top: 12px; }
+.front > * + *::before, .inside > * + *::before { content: ''; position: absolute; left: calc(var(--gap) / -2); top: 12px; bottom: 0; border-left: 1px solid var(--ink); }
+.lead { grid-column: span 3; }
+.inside { border-top: 6px solid var(--ink); margin-top: 18px; }
+.weather { grid-column: span 3; }
+.market { grid-column: span 2; }
+
+/* Stories */
+article { cursor: pointer; }
+article h2 button, .held button.go { text-align: left; font: inherit; letter-spacing: inherit; }
+article h2 button:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.lead h2 { font-size: 52px; line-height: .94; font-weight: 800; font-stretch: 66%; letter-spacing: -.004em; }
+.lead .stand { font: 600 20px/1.25 var(--small); margin: 7px 0 10px; }
+.lead .text { columns: 3; column-gap: var(--gap); column-rule: 1px solid var(--ink); margin-top: 12px; }
+.text p + p { text-indent: 1.1em; }
+.text p { hyphens: auto; }
+.text p.angle { text-indent: 0; margin-top: 7px; }
+.angle b { font: 700 15px/1 var(--small); }
+.side article + article { border-top: 1px solid var(--ink); margin-top: 11px; padding-top: 10px; }
+.side h2 { font-size: 27px; line-height: 1; font-weight: 800; font-stretch: 74%; margin-bottom: 6px; }
+.shown h2 { color: var(--blue); }
+.pencil { color: var(--blue); font: 600 15px/1.2 var(--small); min-height: 44px; display: inline-flex; align-items: center; text-decoration: underline; text-underline-offset: 4px; }
+.ref { color: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 1px; text-underline-offset: 3px; text-align: left; }
+.ref:hover, .ref[aria-current=true] { background: var(--blue); color: var(--light); }
+[draggable=true] { -webkit-user-drag: element; }
+.dragging .lead { outline: 3px dashed var(--blue); outline-offset: 6px; }
+.dragging .lead.over { background: var(--light); }
+#drop { position: fixed; inset: 0 0 auto; z-index: 9; height: 96px; display: none; place-items: center; background: var(--blue); color: var(--light); font: 800 28px/1 var(--head); font-stretch: 84%; }
+.dragging #drop { display: grid; }
+#drop.over { background: #101f7e; }
+
+/* The picture: land in ink tints on a sea of print dots */
+.picture { cursor: default; }
+.land { position: relative; height: 430px; border: 1px solid var(--ink); }
+.land .cv-host { height: 100%; }
+.land .cv-stage { background-image: radial-gradient(circle, #a9cba9 1.25px, transparent 1.5px); background-size: 6px 6px; }
+.land path[stroke='#C5DCE3'], .land path[stroke='#BAD5DE'], .land path[stroke='#ADCDD8'] { stroke: var(--paper); }
+.land .cv-dim .cv-figure [data-cap]:not(.cv-on) { opacity: 1 !important; }
+.land .cv-on:not([data-group]) [data-mark], .land .cv-on:not([data-group]) path { fill: var(--blue); }
+.land .cv-tip { border-radius: 0; }
+.tag { position: absolute; z-index: 2; transform: translate(-50%, -50%); padding: 2px 6px 3px; background: var(--light); color: var(--blue); border: 1.5px solid var(--blue); font: 700 14px/1.05 var(--small); white-space: nowrap; pointer-events: none; }
+figcaption { font: 500 14px/1.3 var(--small); padding: 4px 0; color: var(--soft); }
+
+/* The desk of the editor */
+.slip { border: 2px solid var(--blue); background: var(--light); color: var(--blue); padding: 10px 12px 12px; font: 500 15px/1.3 var(--small); }
+.slip h2, .stop h2 { font-size: 24px; line-height: 1; font-weight: 800; font-stretch: 84%; }
+.slip select { width: 100%; height: 44px; margin-top: 7px; padding: 0 6px; border: 0; border-bottom: 1.5px solid var(--blue); border-radius: 0; background: var(--paper); color: var(--ink); font-weight: 600; font-size: 16px; text-overflow: ellipsis; }
+.step { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; margin: 10px 0 8px; }
+.step button { height: 48px; background: var(--blue); color: var(--light); font: 700 26px/1 var(--head); }
+.step button:hover { background: #101f7e; }
+.step button:disabled { opacity: .3; cursor: default; }
+.step output { text-align: center; color: var(--ink); font: 800 23px/1 var(--head); font-stretch: 78%; }
+.stop { color: var(--blue); border-top: 4px solid var(--blue); border-bottom: 1px solid var(--blue); margin-top: 16px; padding: 8px 0 10px; }
+.stop p { font: 600 16px/1.3 var(--small); margin-top: 6px; }
+.press { width: 100%; min-height: 52px; margin-top: 14px; background: var(--blue); color: var(--light); font: 800 22px/1 var(--head); font-stretch: 84%; }
+.press:hover { background: #101f7e; }
+
+/* Inside pages: weather, market, notices, stories that wait */
+h3 { font-size: 24px; line-height: 1; font-weight: 800; font-stretch: 84%; margin-bottom: 7px; }
+.note { font: 500 14px/1.35 var(--small); color: var(--soft); margin-top: 7px; }
+.weather svg { display: block; width: 100%; height: auto; font: 600 14px var(--small); margin-bottom: 8px; }
+table { width: 100%; border-collapse: collapse; font: 500 16px/1.2 var(--small); font-variant-numeric: tabular-nums; }
+th { text-align: right; font-weight: 600; font-size: 14px; vertical-align: bottom; padding: 0 0 5px 8px; border-bottom: 2px solid var(--ink); }
+td { text-align: right; padding: 0 0 0 8px; border-bottom: 1px solid #8fae90; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+td .ref { display: block; padding: 7px 0; text-decoration: none; }
+td.mark { font-weight: 700; color: var(--paper); padding-right: 7px; background: linear-gradient(var(--ink), var(--ink)) right / 44px 100% no-repeat; }
+.notices { border-top: 4px solid var(--ink); margin-top: 6px; padding-top: 9px; }
+.notices p + p { border-top: 1px solid var(--ink); margin-top: 8px; padding-top: 8px; }
+.notices p { font-size: 15px; }
+.notices b { font: 700 16px/1.2 var(--small); }
+.held { border-top: 6px solid var(--ink); margin-top: 20px; padding-top: 12px; }
+.held > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px var(--gap); }
+.held article { border-top: 1px solid var(--ink); padding-top: 9px; }
+.held h2 { font-size: 21px; line-height: 1.04; font-weight: 700; font-stretch: 76%; }
+.held .pencil { margin-right: 14px; }
+footer { border-top: 1px solid var(--ink); margin-top: 22px; padding-top: 9px; font: 500 14px/1.45 var(--small); color: var(--soft); }
+.rule { border-top: 1px solid var(--ink); padding-top: 9px; font: 500 14px/1.4 var(--small); color: var(--soft); }
+.rule b { color: var(--ink); }
+
+/* The bill outside the shop: the end of a game */
+dialog { border: 0; padding: 0; margin: auto; max-width: min(860px, 100vw); max-height: 100dvh; background: none; color: var(--ink); }
+dialog::backdrop { background: rgba(18, 24, 19, .82); }
+.end { display: grid; grid-template-columns: 340px 1fr; gap: 34px; align-items: center; padding: 24px; }
+.bill { position: relative; min-height: 460px; padding: 18px 20px 22px; background: #eef6ea; text-align: center; border: 7px solid #59645b; overflow: hidden; display: flex; flex-direction: column; }
+.bill::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5; background: repeating-linear-gradient(56deg, transparent 0 46px, #59645b 46px 47.5px), repeating-linear-gradient(-56deg, transparent 0 46px, #59645b 46px 47.5px); }
+.bill p { font: 900 21px/1 var(--head); font-stretch: 100%; letter-spacing: -.02em; border-bottom: 4px solid var(--ink); padding-bottom: 10px; }
+.bill h2 { flex: 1; display: grid; place-content: center; font-size: 52px; line-height: .98; font-weight: 900; font-stretch: 72%; padding: 14px 0; overflow-wrap: anywhere; }
+.bill small { font: 600 15px/1.2 var(--small); border-top: 1px solid var(--ink); padding-top: 9px; }
+.said { background: var(--paper); padding: 24px 26px 14px; }
+.said p { font-size: 20px; line-height: 1.38; margin-bottom: 14px; }
+.said .press { margin: 0 0 6px; }
+.said .pencil { margin-right: 20px; }
+
+@media (max-width: 1099px) {
+  .folio strong { order: -1; width: 100%; }
+  .front { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lead { grid-column: span 2; }
+  .front > .side::before { display: none; }
+  .front > .side, .front > .fifth { border-top: 1px solid var(--ink); margin-top: 14px; }
+  .inside { display: block; }
+  .inside > *::before { display: none; }
+  .market { border-top: 1px solid var(--ink); margin-top: 14px; }
+  .held > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  body { font-size: 17px; }
+  .paper { padding: 10px 16px 32px; }
+  h1 { font-size: 34px; font-stretch: 100%; }
+  .top { padding-bottom: 6px; }
+  .editions { flex-wrap: wrap; width: 100%; justify-content: space-between; }
+  .editions legend { width: 100%; padding: 2px 0 5px; }
+  .folio strong { order: -1; width: 100%; text-wrap: balance; }
+  .land [data-group] text { letter-spacing: -.02em; }
+  .tag { font-size: 12.5px; padding: 1px 4px 2px; }
+  .editions label { padding: 0 9px; }
+  .held > div { display: block; }
+  .front { display: flex; flex-direction: column; }
+  .fifth { display: contents; } .desk { order: 1; margin-top: 16px; } .side { order: 2; } .notices { order: 3; }
+  .front > *::before { display: none; }
+  .lead h2 { font-size: 40px; }
+  .lead .stand { font-size: 18px; }
+  .lead .text { columns: 1; }
+  .side h2 { font-size: 30px; }
+  .land { height: 300px; }
+  .held article, .rule { margin-top: 12px; }
+  .held h2 { font-size: 24px; }
+  .end { grid-template-columns: 1fr; gap: 0; padding: 12px; }
+  .bill { min-height: 330px; } .bill h2 { font-size: 46px; }
+  .said { padding: 18px 18px 10px; } .said p { font-size: 18px; }
+}
+</style>
+</head>
+<body>
+<div class="paper">
+  <header>
+    <div class="top">
+      <h1>The Capability Times</h1>
+      <fieldset class="editions"><legend>Written for the</legend></fieldset>
+    </div>
+    <div class="folio"><span id="date"></span><strong>What is the news about our bank? Change one fact, and see if the headline survives.</strong><span id="number"></span></div>
+  </header>
+  <main class="front">
+    <article class="lead"></article>
+    <div class="side"></div>
+    <div class="fifth"><aside class="desk" aria-label="The desk of the editor">
+      <section class="slip">
+        <h2>Change one fact</h2>
+        <select id="thing" aria-label="What to change"></select>
+        <select id="field" aria-label="Which value"></select>
+        <div class="step"><button id="less" aria-label="Less">&minus;</button><output id="value"></output><button id="more" aria-label="More">+</button></div>
+        <p id="tip"></p>
+      </section>
+      <section class="stop" aria-live="polite"><h2>Stop press</h2><div id="late"></div></section>
+      <button class="press" id="press">Go to press</button>
+      <button class="pencil" id="again">Start again</button>
+    </aside>
+    <section class="notices"><h3>Notices</h3><div id="notices"></div></section></div>
+  </main>
+  <div class="inside">
+    <section class="weather"><h3>Weather</h3><div id="chart"></div><p id="forecast"></p><p class="note">Pressure is the highest weekly load in any group, in per cent. Blue marks show how many programmes start. We assume that the load of one year comes back in the next.</p></section>
+    <section class="market"><h3>Market</h3><table id="market"></table><p class="note">The ten capabilities with the largest spend. The last column is spend divided by lead.</p></section>
+  </div>
+  <section class="held"><h3>True, but not on the front page</h3><div id="held"></div></section>
+  <footer>The bank and its values are invented samples. The model and the map are from CapViz.</footer>
+</div>
+<div id="drop">Drop the story here to make it the lead</div>
+<dialog id="end" aria-label="Your front page">
+  <div class="end">
+    <div class="bill"><p>The Capability Times</p><h2 id="bill"></h2><small id="billnote"></small></div>
+    <div class="said"><p id="sentence"></p><button class="press" id="copy">Copy this sentence</button><button class="pencil" id="back">Back to the desk</button><button class="pencil" id="fresh">Start again</button></div>
+  </div>
+</dialog>
+<script type="module">
+import { createAtlas, compare, mount, views } from '../lib/capviz.js';
+
+// ---- Words: small rules that keep the grammar right for one and for many ----
+const small = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const num = n => small[n] ?? String(n);
+const up = s => s[0].toUpperCase() + s.slice(1);
+const many = (n, one, more = one + 's') => num(n) + ' ' + (n === 1 ? one : more);
+const caps = n => many(n, 'capability', 'capabilities');
+const is = (n, one = 'is', more = 'are') => (n === 1 ? one : more);
+// A list gets one more comma when a name in it has its own “and”.
+const and = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + (a.some(s => / and /.test(s)) ? ', and ' : ' and ') + a.at(-1));
+const tidy = (x, digits = 1) => String(Number(x.toFixed(digits)));
+const euro = x => '€' + tidy(x) + ' million';
+const percent = x => (x < 0.01 ? 'less than 1' : Math.round(x * 100)) + ' per cent';
+const levels = g => (g === 0.5 ? 'half a level' : g % 1 ? num(Math.floor(g)) + ' and a half levels' : many(g, 'level'));
+const quote = s => '‘' + s.replace(/‘([^’]*)’/g, '“$1”') + '’';
+// A name in a text is a mark that the page makes into a button: [[c:kyc|Know your customer]].
+const cap = n => `[[${n.children.length ? 'g' : 'c'}:${n.id}|${n.short}]]`;
+const plan = p => `[[p:${p.id}|${p.name}]]`;
+const system = s => `[[s:${s.id}|${s.name}]]`;
+
+// ---- Time: months as one number, and the weeks of the load year ----
+const month = s => Number(s.slice(0, 4)) * 12 + Number(s.slice(5, 7)) - 1;
+const monthNames = 'January February March April May June July August September October November December'.split(' ');
+const monthName = m => monthNames[m % 12];
+const monthYear = m => monthName(m) + ' ' + Math.floor(m / 12);
+const weeksOf = m => { const i = m % 12; return [Math.floor((i * 52) / 12), Math.floor(((i + 1) * 52) / 12)]; };
+const peak = (group, m) => Math.max(...group.data.load.slice(...weeksOf(m)));
+
+// For each capability: the hours until each other one feels its stop, up to 24 hours.
+function reachOf(atlas) {
+  const out = new Map(atlas.leaves.map(l => [l.id, []]));
+  for (const { from, to, delay } of atlas.links) out.get(from.id)?.push([to.id, delay]);
+  return new Map(atlas.leaves.map(({ id }) => {
+    const time = new Map([[id, 0]]), queue = [id];
+    while (queue.length) {
+      const at = queue.shift();
+      for (const [to, delay] of out.get(at) ?? []) {
+        const t = time.get(at) + delay;
+        if (t <= 24 && t < (time.get(to) ?? 99)) { time.set(to, t); queue.push(to); }
+      }
+    }
+    time.delete(id);
+    return [id, time];
+  }));
+}
+
+// ---- The newsroom: each block looks for one kind of finding and writes it from the numbers ----
+function findNews(atlas, now, stops) {
+  const { leaves, groups, links } = atlas, news = [];
+  const set = key => atlas.sets.get(key).items;
+  const sum = (a, f) => a.reduce((s, x) => s + f(x), 0), mean = (a, f) => sum(a, f) / (a.length || 1);
+  const most = (a, f) => a.reduce((x, y) => (x === undefined || f(y) > f(x) ? y : x), undefined);
+  const gap = l => l.data.target - l.data.maturity, spend = l => l.data.spend, total = sum(leaves, spend);
+  const products = set('products'), systems = set('systems'), programmes = set('programmes');
+  const using = (items, l) => items.filter(i => i.nodes.includes(l));
+  const groupsOf = items => groups.filter(g => items.some(i => i.nodes.some(n => n.group === g)));
+  const into = l => links.filter(k => k.to === l).sort((a, b) => a.delay - b.delay);
+  const add = story => news.push({ subject: '', marks: story.nodes.map(n => [n, n.short]), ...story, text: story.text.filter(Boolean) });
+
+  { // Programmes that start in a month when their groups are above the load limit.
+    const months = [...new Set(programmes.map(p => month(p.data.start)))].filter(m => m > now).sort((a, b) => a - b);
+    const cases = months.map(m => {
+      const start = programmes.filter(p => month(p.data.start) === m), need = groupsOf(start);
+      return { m, start, need, full: need.filter(g => peak(g, m) > 100).sort((a, b) => peak(b, m) - peak(a, m)) };
+    });
+    const { m, start, need, full } = most(cases, c => c.full.length) ?? { full: [] };
+    if (full.length) {
+      const n = full.length, one = start.length === 1, high = x => Math.max(...need.map(g => peak(g, x)));
+      const calm = [...Array(11)].map((_, i) => m + 1 + i).find(x => high(x) <= 100);
+      const hit = p => groupsOf([p]).filter(g => full.includes(g)).length, worst = most(start, hit), hard = start.filter(p => hit(p) === hit(worst));
+      add({
+        kind: 'start', nodes: full, fix: ['p', worst.id, 'start'], size: 40 + 9 * n, marks: full.map(g => [g, `${g.short} ${peak(g, m)}%`]),
+        bill: `${up(many(start.length, 'start'))}, ${many(n, 'full group')}`,
+        head: `${one ? start[0].name + ' starts' : up(num(start.length)) + ' programmes start'} in ${m - now > 11 ? monthYear(m) : monthName(m)}, when ${num(n)} of ${one ? 'its' : 'their'} groups ${is(n)} overloaded`,
+        stand: calm === m + 1 ? 'One month later, none of these groups is above its limit.' : calm ? `The first month without an overload is ${monthYear(calm)}.` : 'No month in the year after that is free of overload.',
+        text: [
+          `The bank plans to start ${and(start.map(plan))} in ${monthYear(m)}. ${one ? 'It needs' : 'Together they need'} ${num(need.length)} of the ${groups.length} groups in the bank. In that month, ${n === need.length ? 'all' : num(n) + ' of the'} ${num(need.length)} ${is(n, 'goes', 'go')} above 100 per cent load.`,
+          `${cap(full[0])} has the highest load, ${peak(full[0], m)} per cent.` + (n > 1 ? ` ${and(full.slice(1).map(g => `${cap(g)} (${peak(g, m)})`))} also ${is(n - 1, 'passes', 'pass')} the limit.` : ''),
+          calm ? `The calendar offers an answer. In ${monthName(calm)}, the highest load in the same groups is ${high(calm)} per cent. A start ${many(calm - m, 'month')} later would miss the ${monthName(m)} peak.` : `A later start does not help. At least one of these groups is overloaded in each month of the year.`,
+          one ? '' : hard.length === 1 ? `${plan(worst)} has the hardest start: ${num(hit(worst))} of its ${num(groupsOf([worst]).length)} groups ${is(hit(worst))} above the limit.`
+            : `${hard.length === start.length ? 'No start is easier than the others: each programme' : `${and(hard.map(plan))} have the hardest starts. Each`} has ${many(hit(worst), 'group')} above the limit.`,
+        ],
+      });
+    }
+  }
+  { // The widest gap between maturity and target, weighed by importance.
+    const weight = l => gap(l) * l.data.importance, ranked = [...leaves].sort((a, b) => weight(b) - weight(a) || spend(b) - spend(a));
+    const l = ranked[0], ties = ranked.slice(1).filter(x => weight(x) === weight(l)), g = gap(l);
+    const dearer = leaves.filter(x => spend(x) > spend(l)).length, uses = using(products, l), plans = using(programmes, l).sort((a, b) => month(a.data.start) - month(b.data.start));
+    if (g > 0) add({
+      kind: 'gap', subject: l.id, nodes: [l, ...ties], fix: ['c', l.id, 'maturity'], size: Math.min(100, weight(l) * 7), marks: [l, ...ties].map(x => [x, `${x.short}: level ${x.data.maturity}`]),
+      bill: `${l.short}: level ${l.data.maturity}`,
+      head: `${l.short} is ${levels(g)} below its target`,
+      ceo: `The bank pays €${tidy(spend(l))}m a year for ${l.short} at level ${l.data.maturity}`,
+      stand: `${l.data.importance === 5 ? 'The bank gives it the highest importance.' : `The bank gives it importance ${l.data.importance} of 5.`} ${dearer ? `Only ${num(dearer)} of ${leaves.length} capabilities ${is(dearer, 'costs', 'cost')} more.` : 'No capability costs more.'}`,
+      text: [
+        `${cap(l)} is at level ${l.data.maturity} of 5, and its target is ${l.data.target}. When the gap is weighed by importance, ${ties.length ? `only ${and(ties.map(cap))} ${is(ties.length)} as far behind` : 'no capability is further behind'}.`,
+        uses.length ? `${up(num(uses.length))} of the ${num(products.length)} products ${is(uses.length, 'needs', 'need')} it: ${and(uses.map(p => p.name))}.` : `None of the ${num(products.length)} products needs it directly.`,
+        plans.length ? `${up(many(plans.length, 'programme'))} ${is(plans.length, 'covers', 'cover')} its group, ${cap(l.group)}. ${plans.length > 1 ? 'The first' : 'That'} is ${plan(plans[0])}, which starts in ${monthYear(month(plans[0].data.start))} and ends in ${monthYear(month(plans[0].data.end))}.` : `No programme covers its group, ${cap(l.group)}.`,
+      ],
+    });
+  }
+  { // The weak capability whose stop reaches the most others in a day.
+    const wide = x => stops.get(x.id).size, l = most(leaves, x => wide(x) * (Math.max(0, gap(x)) + 0.5)), n = wide(l), hit = new Map([...stops.get(l.id)].map(([id, t]) => [atlas.find(id), t]));
+    const soon = Math.min(...hit.values()), first = [...hit.keys()].filter(x => hit.get(x) === soon);
+    const [b, c] = leaves.filter(x => x !== l).sort((x, y) => wide(y) - wide(x)), touched = products.filter(p => p.nodes.some(x => x === l || hit.has(x))).length;
+    if (n) add({
+      kind: 'ripple', subject: l.id, nodes: [l, ...hit.keys()], fix: ['c', l.id, 'maturity'], size: Math.min(100, (n / leaves.length) * 150 + Math.max(0, gap(l)) * 15), marks: [[l, `${l.short} stops`]],
+      bill: `One stop reaches ${n}`,
+      head: `A stop of ${l.short} would reach ${caps(n)} in a day`,
+      stand: gap(l) > 0 ? `It is at level ${l.data.maturity}, ${levels(gap(l))} below its target.` : `It is at level ${l.data.maturity} and meets its target.`,
+      text: [
+        `If ${cap(l)} stops, ${and(first.map(cap))} ${is(first.length, 'feels', 'feel')} it first, after ${many(soon, 'hour')}. After 24 hours the stop has reached ${caps(n)}, ${percent(n / leaves.length)} of the bank.`,
+        `${touched === products.length ? `All ${num(touched)} products need` : `${up(num(touched))} of the ${num(products.length)} products ${is(touched, 'needs', 'need')}`} at least one of the capabilities in its way.`,
+        `Others have a long reach too. A stop of ${cap(b)} would reach ${wide(b)}, and a stop of ${cap(c)} ${wide(c) === wide(b) ? 'the same number' : wide(c)}.`,
+        `The bank spends ${euro(spend(l))} a year on ${l.short}.`,
+      ],
+    });
+  }
+  { // Systems at the end of their support.
+    const old = systems.filter(s => s.state === 'end-of-support'), need = leaves.filter(l => old.some(s => s.nodes.includes(l))), n = old.length;
+    if (n) {
+      const big = most(old, s => s.nodes.length), stands = groups.map(g => ({ g, on: old.filter(s => s.nodes.some(x => x.group === g)) })), double = stands.filter(x => x.on.length > 1);
+      const covers = p => p.nodes.filter(x => need.includes(x)).length, p = most(programmes, covers), aged = systems.filter(s => s.state === 'ageing').length, fine = systems.filter(s => s.state === 'supported').length;
+      add({
+        kind: 'support', nodes: need, fix: ['s', big.id, 'state'], size: Math.min(100, 40 + (need.length / leaves.length) * 200), marks: groupsOf(old).map(g => [g, g.short]),
+        bill: `${up(many(n, 'system'))} out of time`,
+        head: `${up(many(n, 'system'))} ${is(n)} at the end of support, and ${caps(need.length)} ${is(need.length, 'needs', 'need')} ${is(n, 'it', 'them')}`,
+        stand: `The bank spends ${euro(sum(need, spend))} a year on those capabilities.`,
+        text: [
+          `${n === 1 ? 'The system is' : `The ${num(n)} are`} ${and(old.map(system))}. ${n === 1 ? 'It carries' : system(big) + ' carries the most:'} ${caps(big.nodes.length)} in ${and(groupsOf([big]).map(cap))}.`,
+          double.length ? `${and(double.map(x => cap(x.g)))} ${is(double.length, 'stands', 'stand')} on two of them: ${and(double[0].on.map(system))}.` : '',
+          `Of all programmes, ${plan(p)} covers the most of these capabilities, ${num(covers(p))} of ${num(need.length)}. It ends in ${monthYear(month(p.data.end))}, ${many(month(p.data.end) - now, 'month')} from now.`,
+          `Another ${many(aged, 'system')} ${is(aged)} ageing. Of the ${systems.length} systems on the list, ${num(fine)} ${is(fine, 'has', 'have')} full support.`,
+        ],
+      });
+    }
+  }
+  { // Capabilities that are better than their target.
+    const over = leaves.filter(l => gap(l) < 0).sort((a, b) => spend(b) - spend(a)), n = over.length, l = over[0];
+    if (n) {
+      const key = leaves.filter(x => x.data.importance === 5), less = key.filter(x => spend(x) < spend(l)), poor = most(less.filter(x => gap(x) > 0), gap), cost = sum(over, spend);
+      add({
+        kind: 'above', subject: l.id, nodes: over, fix: ['c', l.id, 'maturity'], size: Math.min(95, 45 + cost * 4), marks: over.slice(0, 4).map(x => [x, `${x.short}: €${tidy(spend(x))}m`]),
+        bill: n === 1 ? `Too good: ${l.short}` : `${up(num(n))} that are too good`,
+        head: `${n === 1 ? l.short + ' is' : up(caps(n)) + ' are'} better than the bank needs, for €${tidy(cost)}m a year`,
+        stand: `At the same time, ${leaves.filter(x => gap(x) > 0).length} of ${leaves.length} capabilities are below their target.`,
+        text: [
+          `${cap(l)} is at level ${l.data.maturity}, and its target is ${l.data.target}. The bank gives it importance ${l.data.importance} of 5.` + (n > 1 ? ` ${and(over.slice(1, 5).map(cap))} ${is(n - 1, 'is', 'are')} above target too.` : ''),
+          less.length ? `The ${euro(spend(l))} is more than the bank spends on ${num(less.length)} of its ${num(key.length)} most important capabilities.` : '',
+          poor ? `One of those is ${cap(poor)}. It gets ${euro(spend(poor))} a year and is ${levels(gap(poor))} below its target.` : '',
+        ],
+      });
+    }
+  }
+  { // Assessments that are more than a year old.
+    const age = l => now - month(l.data.assessed), old = leaves.filter(l => age(l) > 12).sort((a, b) => age(b) - age(a)), n = old.length, l = old[0];
+    if (n) {
+      const share = d => old.filter(x => x.domain === d).length, d = most(atlas.domains, share), fresh = leaves.filter(x => age(x) <= 1).length;
+      add({
+        kind: 'old', nodes: old, fix: ['c', l.id, 'assessed'], size: Math.min(100, 30 + n + age(l)), marks: old.slice(0, 4).map(x => [x, `${x.short}: ${age(x)} months`]),
+        bill: `${up(num(age(l)))} months, no check`,
+        head: `The bank has not assessed ${n === 1 ? l.short : caps(n)} for more than a year`,
+        stand: 'This paper prints the values with care.',
+        text: [
+          `${cap(l)} has waited longest: ${age(l)} months.` + (n > 1 ? ` ${and(old.slice(1, 4).map(x => `${cap(x)} (${age(x)})`))} ${is(Math.min(n, 4) - 1, 'follows', 'follow')}.` : ''),
+          n > 1 ? `${cap(d)} has the most old assessments, ${num(share(d))} of its ${num(d.leaves.length)} capabilities.` : '',
+          fresh ? `Other parts of the bank are up to date. In the last month, the bank assessed ${caps(fresh)}.` : '',
+        ],
+      });
+    }
+  }
+  { // A capability that most products need, with a low importance.
+    const uses = l => using(products, l).length, l = most(leaves.filter(x => uses(x) > 2 && x.data.importance < 4), x => uses(x) * (5 - x.data.importance));
+    if (l) {
+      const n = uses(l), all = n === products.length, above = leaves.filter(x => x.data.importance > l.data.importance).length, from = into(l), to = links.filter(k => k.from === l).map(k => k.to);
+      add({
+        kind: 'common', subject: l.id, nodes: [l], fix: ['c', l.id, 'importance'], size: (n / products.length) * 60 + (5 - l.data.importance) * 8,
+        bill: `Every product needs ${l.short}`,
+        head: `${all ? 'Every product needs' : `${up(num(n))} of ${num(products.length)} products need`} ${l.short}, which the bank rates ${l.data.importance} of 5`,
+        stand: `The bank gives a higher importance to ${num(above)} of its ${leaves.length} capabilities.`,
+        text: [
+          `${and(using(products, l).map(p => p.name))} all use ${cap(l)}. It is at level ${l.data.maturity}, and its target is ${l.data.target}.`,
+          from.length ? `${up(caps(from.length))} ${is(from.length, 'supplies', 'supply')} it directly. A stop of ${cap(from[0].from)} reaches it in ${many(from[0].delay, 'hour')}.` : '',
+          to.length ? `In turn, it supplies ${and(to.map(cap))}.` : '',
+        ],
+      });
+    }
+  }
+  { // The group with the most programmes at the same time.
+    const at = (g, m) => programmes.filter(p => month(p.data.start) <= m && m <= month(p.data.end) && p.nodes.some(x => x.group === g));
+    const days = [...Array(36)].map((_, i) => now + i);
+    const busy = groups.map(g => { const n = Math.max(...days.map(m => at(g, m).length)), when = days.filter(m => at(g, m).length === n); return { g, n, when }; }).sort((a, b) => b.n - a.n || b.when.length - a.when.length);
+    const { g, n, when } = busy[0], same = busy.slice(1).filter(x => x.n === n), here = at(g, when[0]), last = most(here, p => month(p.data.start));
+    const spell = w => (w.length > 1 ? `from ${monthYear(w[0])} to ${monthYear(w.at(-1))}` : `in ${monthYear(w[0])}`), three = busy.filter(x => x.n > 2).length, none = busy.filter(x => !x.n).length;
+    if (n > 1) add({
+      kind: 'crowd', subject: g.id, nodes: [g], fix: ['p', last.id, 'start'], size: Math.min(100, n * 20 + when.length), marks: [[g, g.short]],
+      bill: `${up(many(n, 'programme'))}, one group`,
+      head: `${g.short} gets ${many(n, 'programme')} at the same time`,
+      stand: `Its average level is ${tidy(atlas.number('maturity', g))} of 5, and its rating for people is ${g.data.people}.`,
+      text: [
+        `${up(spell(when))}, ${and(here.map(plan))} all change the ${num(g.leaves.length)} capabilities of ${cap(g)}.`,
+        same.length ? `${cap(same[0].g)} also gets ${num(n)}, ${spell(same[0].when)}.` : `Second is ${cap(busy[1].g)}, with ${num(busy[1].n)}.`,
+        `In all, ${num(three)} of ${groups.length} groups ${is(three, 'gets', 'get')} three programmes or more at the same time. ${up(num(none))} ${is(none, 'gets', 'get')} none.`,
+      ],
+    });
+  }
+  { // An important group, far below target, that no programme covers.
+    const free = groups.filter(g => !programmes.some(p => p.nodes.some(x => x.group === g))), need = g => mean(g.leaves, l => Math.max(0, gap(l)) * l.data.importance), g = most(free, need);
+    if (g && need(g) > 0) {
+      const far = mean(g.leaves, gap), rows = [...g.leaves].sort((a, b) => gap(b) * b.data.importance - gap(a) * a.data.importance), key = rows.filter(l => l.data.importance === 5).length, rest = free.filter(x => x !== g);
+      add({
+        kind: 'uncovered', subject: g.id, nodes: [g], fix: ['c', rows[0].id, 'maturity'], size: Math.min(100, 25 + need(g) * 7), marks: [[g, g.short]],
+        bill: `${g.short}: no programme`,
+        head: `${g.short} is ${far >= 1.5 ? 'far ' : ''}below its target, and no programme covers it`,
+        stand: `On average, its ${num(g.leaves.length)} capabilities are ${tidy(far)} levels short.`,
+        text: [
+          rows.slice(0, 3).map(l => `${cap(l)} is at level ${l.data.maturity} and ${gap(l) > 0 ? `must reach ${l.data.target}` : 'meets its target'}.`).join(' '),
+          key ? `The bank gives ${num(key)} of the ${num(rows.length)} the highest importance.` : '',
+          `The bank plans ${many(programmes.length, 'programme')}. ` + (rest.length ? `${up(many(rest.length, 'other group'))} ${is(rest.length, 'is', 'are')} in none of them: ${and(rest.map(cap))}.` : `All ${groups.length - 1} other groups are in at least one.`),
+        ],
+      });
+    }
+  }
+  { // What changed since the model of last year.
+    const changes = compare(atlas.baseline, atlas), of = kind => changes.filter(c => c.kind === kind), node = c => atlas.find(c.id);
+    const gone = of('removed'), fresh = of('added').map(node), moved = of('moved'), named = of('renamed'), high = Math.max(...fresh.map(l => l.data.maturity)), l = most(fresh, gap);
+    if (gone.length && fresh.length) add({
+      kind: 'change', nodes: [...fresh, ...moved.map(node)], fix: ['c', l.id, 'maturity'], size: Math.min(100, 45 + Math.max(0, mean(fresh, gap)) * 8),
+      bill: `${up(num(gone.length))} out, ${num(fresh.length)} in`,
+      head: `${up(caps(gone.length))} ${is(gone.length, 'leaves', 'leave')} the bank’s map and ${num(fresh.length)} ${is(fresh.length, 'arrives', 'arrive')}`,
+      stand: `${fresh.length === 1 ? 'The new one is at' : 'None of the new ones is above'} level ${high}.`,
+      text: [
+        `${and(gone.map(c => c.name))} ${is(gone.length, 'has', 'have')} gone since last year. ${and(fresh.map(cap))} ${is(fresh.length, 'is new and costs', 'are new and cost')} ${euro(sum(fresh, spend))} a year.`,
+        moved.map(c => `${cap(node(c))} moved from ${c.from} to ${c.to}.`).join(' '),
+        named.length ? `${up(caps(named.length))} ${is(named.length, 'has a new name', 'have new names')}. ${named.at(-1).before} is now ${named.at(-1).name}.` : '',
+      ],
+    });
+  }
+  { // Work that many units share, at a low level.
+    const units = set('units'), n = l => using(units, l).length, l = most(leaves.filter(x => n(x) > 2), x => n(x) * (5 - x.data.maturity) * (gap(x) > 0)), lower = leaves.filter(x => x.data.maturity < l.data.maturity).length;
+    const to = links.filter(k => k.from === l).map(k => k.to), level = k => tidy(mean(leaves.filter(x => n(x) === k), x => x.data.maturity));
+    if (gap(l) > 0) add({
+      kind: 'share', subject: l.id, nodes: [l], fix: ['c', l.id, 'maturity'], size: Math.min(100, n(l) * (5 - l.data.maturity) * 6),
+      bill: `${up(num(n(l)))} units, level ${l.data.maturity}`,
+      head: `${up(num(n(l)))} units share ${l.short}, and it is at level ${l.data.maturity}`,
+      stand: lower ? `The bank has ${caps(lower)} at a lower level.` : 'No capability in the bank is at a lower level.',
+      text: [
+        `${and(using(units, l).map(u => u.name))} all have a part in ${cap(l)}. Its target is ${l.data.target}.`,
+        to.length ? `It supplies ${and(to.map(cap))}.` : '',
+        n(l) > 1 ? `Capabilities with ${num(n(l))} units are at level ${level(n(l))} on average. Those with one unit are at ${level(1)}.` : '',
+      ],
+    });
+  }
+  { // Where the money goes, and what lead it buys.
+    const rich = [...leaves].sort((a, b) => spend(b) - spend(a)), k = rich.findIndex((_, i) => sum(rich.slice(0, i + 1), spend) >= total / 4) + 1, top = rich.slice(0, k), rest = rich.slice(k);
+    const point = l => spend(l) / l.data.lead, big = rich.slice(0, 10).filter(l => l.data.lead > 0), dear = most(big, point), cheap = most(big, l => -point(l)), each = l => '€' + Math.round(point(l) * 1000).toLocaleString('en-GB') + ',000';
+    add({
+      kind: 'money', nodes: top, fix: ['c', dear.id, 'spend'], size: Math.min(100, 108 - k * 4), marks: top.map(x => [x, `${x.short} €${tidy(spend(x))}m`]),
+      bill: `${up(num(k))} take a quarter`,
+      head: `${up(num(k))} of ${leaves.length} capabilities take a quarter of the money`,
+      stand: `Their average lead over the market is ${tidy(mean(top, l => l.data.lead), 0)} points. The others have ${tidy(mean(rest, l => l.data.lead), 0)}.`,
+      text: [
+        `${cap(top[0])} is the largest, at ${euro(spend(top[0]))} a year. ${k > 1 ? `${and(top.slice(1).map(cap))} ${is(k - 1, 'follows', 'follow')}. ` : ''}The bank spends ${euro(total)} in all.`,
+        `Among the ten largest, ${cap(dear)} pays most for its lead: ${each(dear)} for each of its ${dear.data.lead} points.`,
+        `${cap(cheap)} pays least. It has a lead of ${cheap.data.lead} points at ${each(cheap)} each.`,
+      ],
+    });
+  }
+  { // The best place against the market, and what it hangs on.
+    const [l, second] = [...leaves].sort((a, b) => b.data.lead - a.data.lead), from = into(l), plans = using(programmes, l).length, spare = using(programmes, second).length;
+    add({
+      kind: 'lead', subject: l.id, nodes: [l, ...from.map(k => k.from)], fix: ['c', l.id, 'lead'], size: l.data.lead * 0.75, marks: [[l, l.short]],
+      bill: `${l.short}: ${l.data.lead} points up`,
+      head: `${l.short} holds the bank’s largest lead, ${l.data.lead} points`,
+      stand: from.length ? `It feels a stop of ${from[0].from.short} in ${many(from[0].delay, 'hour')}.` : 'No other capability supplies it.',
+      text: [
+        `${cap(l)} is at level ${l.data.maturity}` + (gap(l) > 0 ? `, ${levels(gap(l))} below its target. ` : ' and meets its target. ') + (from.length ? `${up(caps(from.length))} ${is(from.length, 'supplies', 'supply')} it directly: ${and(from.map(k => cap(k.from)))}.` : ''),
+        `Second is ${cap(second)}, with ${second.data.lead} points. ` + (spare ? `${up(many(spare, 'programme'))} ${is(spare, 'covers', 'cover')} it.` : 'No programme covers it.'),
+        `${plans ? up(many(plans, 'programme')) : 'No programme'} ${is(plans || 1, 'covers', 'cover')} ${l.short}.`,
+      ],
+    });
+  }
+  { // The customer journey with the weakest steps.
+    const trips = set('journeys').filter(j => !j.data.stages).map(j => ({ j, steps: [...new Set(j.nodes)] })).sort((a, b) => mean(b.steps, gap) - mean(a.steps, gap));
+    const { j, steps } = trips[0], short = steps.filter(l => gap(l) > 0).length, n = steps.length, low = Math.min(...steps.map(l => l.data.maturity)), weak = steps.filter(l => l.data.maturity === low), near = most(steps, l => -gap(l));
+    if (short) add({
+      kind: 'journey', subject: j.id, nodes: steps, fix: ['c', most(steps, l => gap(l) * l.data.importance).id, 'maturity'], size: Math.min(100, (short / n) * 60 + mean(steps, gap) * 15),
+      bill: short === n ? `${j.name}: no step on target` : `${j.name}: ${num(short)} weak steps`,
+      head: short === n ? `Every step of ${quote(j.name)} is below its target` : `${up(num(short))} of the ${num(n)} steps of ${quote(j.name)} ${is(short)} below target`,
+      stand: `The weakest ${is(weak.length, 'step is', 'steps are')} ${and(weak.map(l => l.short))}, at level ${low}.`,
+      text: [
+        `The journey needs ${caps(n)}. On average, they are ${tidy(mean(steps, gap))} levels below target. The bank spends ${euro(sum(steps, spend))} a year on them.`,
+        `${cap(near)} is closest to its target${gap(near) > 0 ? `, ${levels(gap(near))} below` : ''}.`,
+        `The next journey on the list is ${quote(trips[1].j.name)}, at ${tidy(mean(trips[1].steps, gap))} levels below.`,
+      ],
+    });
+  }
+  { // Groups where the partner bank is stronger.
+    const own = g => atlas.number('maturity', g), diff = g => g.data.partner - own(g), ahead = groups.filter(g => diff(g) > 0).sort((a, b) => diff(b) - diff(a)), open = ahead.filter(g => !g.data.decision), odd = ahead.filter(g => g.data.decision === 'ours'), n = ahead.length;
+    if (n) add({
+      kind: 'partner', nodes: ahead, fix: ['g', (open[0] ?? ahead[0]).id, 'decision'], size: Math.min(100, 25 + n * 2 + open.length * 5), marks: ahead.map(g => [g, g.short]),
+      bill: `Partner ahead in ${n}`,
+      head: `The partner bank is stronger in ${num(n)} of ${groups.length} groups`,
+      stand: open.length ? `For ${num(open.length)} of them, the bank has not decided whose way to use.` : 'The bank has a decision for each of them.',
+      text: [
+        `The widest difference is in ${cap(ahead[0])}: ${ahead[0].data.partner} for the partner and ${tidy(own(ahead[0]))} for the bank.`,
+        open.length ? `${is(open.length, 'The open decision is', 'The open decisions are')} ${and(open.map(cap))}.` : '',
+        odd.length ? `In ${and(odd.map(cap))}, the bank keeps its own way, although the partner is stronger.` : 'So far, the bank keeps its own way only where it is the stronger one.',
+      ],
+    });
+  }
+  return news;
+}
+
+// ---- The desk: state, corrections, order of the stories ----
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const original = await (await fetch('../models/retail-bank.json')).json();
+const today = month(original.asOf);
+
+const readers = {
+  ceo: { name: 'chief executive', interest: { start: 1.1, gap: 1, ripple: 0.7, support: 0.7, above: 1.1, old: 0.4, common: 0.8, crowd: 0.9, uncovered: 1.05, change: 0.7, share: 0.7, money: 1.1, lead: 1, journey: 1.1, partner: 1 } },
+  risk: { name: 'risk officer', interest: { start: 0.9, gap: 1.05, ripple: 1.25, support: 1, above: 0.4, old: 1, common: 0.9, crowd: 0.7, uncovered: 0.7, change: 0.5, share: 0.9, money: 0.4, lead: 0.3, journey: 0.8, partner: 0.5 } },
+  arch: { name: 'architect', interest: { start: 0.9, gap: 0.7, ripple: 1, support: 1.2, above: 0.5, old: 0.8, common: 1.1, crowd: 1.05, uncovered: 0.8, change: 1, share: 0.9, money: 0.6, lead: 0.5, journey: 0.6, partner: 0.8 } },
+};
+const step = (label, by, min, max, show) => ({ label, by, min, max, show });
+const choice = (label, options) => ({ label, options, show: v => options.find(o => o[0] === (v ?? ''))[1] });
+const monthly = (label, min, max) => ({ label, monthly: true, by: 1, min, max, show: v => monthYear(month(v)).replace(/([a-z]{3})[a-z]* /i, '$1 ') });
+const fields = {
+  c: {
+    maturity: step('maturity', 0.5, 1, 5, v => 'level ' + v), target: step('target', 0.5, 1, 5, v => 'level ' + v),
+    importance: step('importance', 1, 1, 5, v => v + ' of 5'), spend: step('yearly spend', 1, 0, 60, v => '€' + tidy(v) + 'm'),
+    lead: step('lead over the market', 5, 0, 100, v => v + ' points'), assessed: monthly('last assessment', () => today - 60, () => today),
+  },
+  g: { decision: choice('decision on the partner bank', [['', 'not decided'], ['ours', 'keep ours'], ['theirs', 'use theirs'], ['new', 'build new']]), partner: step('level of the partner bank', 0.5, 1, 5, v => 'level ' + v) },
+  p: { start: monthly('start', () => today + 1, p => month(p.end)), end: monthly('end', p => month(p.start), () => today + 60) },
+  s: { state: choice('support', [['end-of-support', 'support ends'], ['ageing', 'ageing'], ['supported', 'supported'], ['none', 'no system']]) },
+};
+
+const state = { reader: 'ceo', pin: null, thing: null, field: null, shown: null, edits: [], number: 1 };
+let atlas, stops, stories, late, figure;
+
+const find = (model, type, id) => {
+  if (type === 'p') return model.sets.programmes.items.find(x => x.id === id);
+  if (type === 's') return model.sets.systems.items.find(x => x.id === id);
+  const walk = list => { for (const n of list) { const hit = n.id === id ? n : walk(n.children ?? []); if (hit) return hit; } };
+  return walk(model.roots);
+};
+const nameOf = (type, id) => { const x = find(original, type, id); return x.short ?? x.name; };
+const nodesOf = (type, id) => (type === 'p' || type === 's' ? atlas.sets.get(type === 'p' ? 'programmes' : 'systems').items.find(x => x.id === id).nodes : [atlas.find(id)]);
+function corrected(edits) {
+  if (!edits.length) return original;
+  const model = structuredClone(original);
+  for (const { type, id, field, value } of edits) find(model, type, id)[field] = value === '' ? undefined : value;
+  return model;
+}
+const key = s => s.kind + s.subject;
+function order(model, reader = state.reader, pin = state.pin) {
+  const a = createAtlas(model);
+  stops ??= reachOf(a);
+  const list = findNews(a, today, stops).map(s => ({ ...s, value: Math.round(s.size * readers[reader].interest[s.kind]), head: s[reader] ?? s.head })).sort((x, y) => y.value - x.value);
+  list.forEach((s, i) => (s.place = i + 1));
+  const pinned = list.find(s => s.kind === pin);
+  return { atlas: a, list: pinned ? [pinned, ...list.filter(s => s !== pinned)] : list };
+}
+
+// The last paragraph of the lead is for the reader of this edition.
+function angle(story) {
+  const nodes = [...new Set(story.nodes.flatMap(n => n.leaves))], has = items => items.filter(i => i.nodes.some(n => nodes.includes(n))), set = k => atlas.sets.get(k).items;
+  const cost = nodes.reduce((s, n) => s + n.data.spend, 0), whole = atlas.leaves.reduce((s, n) => s + n.data.spend, 0);
+  if (state.reader === 'ceo') {
+    const p = has(set('products')).length, all = num(set('products').length), one = nodes.length === 1;
+    const need = p === set('products').length ? `All ${all} products need` : `${p ? up(num(p)) : 'None'} of the ${all} products ${is(p || 1, 'needs', 'need')}`;
+    return `The ${one ? 'capability' : caps(nodes.length)} in this story ${is(nodes.length, 'costs', 'cost')} ${euro(cost)} a year, ${percent(cost / whole)} of all spend. ${need} ${one ? 'it' : p ? 'at least one of them' : 'any of them'}.`;
+  }
+  if (state.reader === 'risk') {
+    const wide = n => stops.get(n.id).size, top = nodes.reduce((a, b) => (wide(b) > wide(a) ? b : a)), short = n => n.data.target - n.data.maturity, weak = nodes.filter(n => short(n) >= 1).length;
+    const state = nodes.length > 1 ? (weak === nodes.length ? `${weak === 2 ? 'Both' : `All ${num(weak)}`} capabilities are` : `Of these ${caps(nodes.length)}, ${weak ? num(weak) : 'none'} ${is(weak || 1)}`) + ' a full level or more below target.' : `This capability ${short(top) >= 1 ? 'is a full level or more below its target' : short(top) > 0 ? 'is less than a full level below its target' : short(top) < 0 ? 'is above its target' : 'meets its target'}.`;
+    if (story.kind === 'ripple') return state;
+    return state + (wide(top) ? ` ${nodes.length > 1 ? `The one to watch is ${cap(top)}. Its` : 'A'} stop would reach ${many(wide(top), 'other')} in a day.` : ' A stop here would reach no other in the first day.');
+  }
+  const on = has(set('systems')).filter(s => s.state !== 'none'), old = on.filter(s => s.state !== 'supported');
+  return `The ${nodes.length === 1 ? 'capability runs' : caps(nodes.length) + ' run'} on ${many(on.length, 'system')}. ${old.length ? `Of those, ${num(old.length)} ${is(old.length)} ageing or at the end of support` + (old.length < 5 ? `: ${and(old.map(system))}.` : '.') : 'All of those have full support.'}`;
+}
+
+// ---- Setting the paper ----
+// Text with marks becomes text and buttons. All text goes in as text, never as HTML.
+const rich = text => text.split(/(\[\[.+?\]\])/).map(part => {
+  const m = part.match(/^\[\[(\w):(.+?)\|(.+)\]\]$/);
+  if (!m) return part;
+  const b = el('a', { className: 'ref', href: '#slip', draggable: false, textContent: m[3], onclick: e => { e.preventDefault(); e.stopPropagation(); choose(m[1], m[2]); showSlip(); } });
+  b.dataset.thing = m[1] + ':' + m[2];
+  return b;
+});
+const para = text => el('p', {}, ...rich(text));
+function story(s, place) {
+  const lead = place === 'lead';
+  const head = el('h2', {}, el('button', { textContent: s.head, onclick: e => { e.stopPropagation(); show(s); } }));
+  const move = lead ? null : el('button', { className: 'pencil', textContent: 'Lead with this', onclick: e => { e.stopPropagation(); makeLead(s.kind); } });
+  const text = el('div', { className: 'text' }, ...(lead ? s.text : place === 'side' ? [s.text[0], s.stand, ...s.text.slice(1)] : [s.stand]).map(para));
+  if (lead) text.append(el('p', { className: 'angle' }, el('b', { textContent: `For the ${readers[state.reader].name}. ` }), ...rich(angle(s))));
+  const a = lead ? document.querySelector('.lead') : el('article', { draggable: true });
+  a.replaceChildren(head, ...(lead ? [el('p', { className: 'stand', textContent: s.stand }), picture] : []), text, ...(lead ? [] : [move]));
+  if (place === 'held') a.append(el('span', { className: 'note', textContent: 'News value ' + s.value }));
+  a.dataset.kind = s.kind;
+  a.onclick = () => getSelection().isCollapsed && show(s);
+  if (!lead) {
+    a.ondragstart = e => { e.dataTransfer.setData('text/plain', s.kind); e.dataTransfer.effectAllowed = 'move'; setTimeout(() => document.body.classList.add('dragging')); };
+    a.ondragend = () => document.body.classList.remove('dragging', 'over');
+  }
+  return a;
+}
+const land = el('div', { className: 'land' }), caption = el('figcaption'), picture = el('figure', { className: 'picture', onclick: e => e.stopPropagation() }, land, caption);
+const home = document.querySelector('.lead');
+for (const zone of [home, $('drop')]) {
+  zone.ondragover = e => { if (document.body.classList.contains('dragging')) { e.preventDefault(); zone.classList.add('over'); } };
+  zone.ondragleave = () => zone.classList.remove('over');
+  zone.ondrop = e => { e.preventDefault(); zone.classList.remove('over'); document.body.classList.remove('dragging'); makeLead(e.dataTransfer.getData('text/plain')); };
+}
+
+function setPaper(first) {
+  const from = new Map([...document.querySelectorAll('[data-kind]')].map(a => [a.dataset.kind, a.getBoundingClientRect()]));
+  const before = stories, now = order(corrected(state.edits)), changed = atlas && first !== true && state.dirty;
+  atlas = now.atlas; stories = now.list;
+  const front = stories.slice(1, 4);
+  story(stories[0], 'lead');
+  document.querySelector('.side').replaceChildren(...front.map(s => story(s, 'side')));
+  $('held').replaceChildren(...stories.slice(4).map(s => story(s, 'held')), el('p', { className: 'rule' }, el('b', { textContent: 'How the paper chooses. ' }),
+    'Each rule looks for one kind of finding in the model and gives it a size from 0 to 100. Size multiplied by the interest of the reader is the news value, and the highest value leads. The sizes and the interests are our assumptions.'));
+  $('number').textContent = 'Edition ' + state.number;
+  if (first === true) mountLand(); else if (changed) { figure.update({ model: atlas, motion: calm || !state.moves ? 0 : 700 }); figure.transition?.done.then(annotate); }
+  state.dirty = false;
+  show(stories[0], true);
+  copyfit(); weather(); market(); notices();
+  if (!calm && before) for (const a of document.querySelectorAll('[data-kind]')) {
+    const was = from.get(a.dataset.kind), is = a.getBoundingClientRect();
+    if (was && (was.left !== is.left || was.top !== is.top)) a.animate([{ transform: `translate(${was.left - is.left}px, ${was.top - is.top}px)`, opacity: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 480, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    else if (!was || before[0].head !== stories[0].head) a.querySelector('h2').animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 420, easing: 'ease-out' });
+  }
+  return before;
+}
+// Copyfitting, as at a real paper: the shorter stories lose paragraphs from the end until the column fits the lead.
+function copyfit() {
+  const side = document.querySelector('.side'), texts = [...side.querySelectorAll('.text')];
+  texts.forEach(t => [...t.children].forEach(p => (p.hidden = false)));
+  if (innerWidth < 1100) land.style.height = '';
+  [...home.lastElementChild.children].forEach((p, i) => (p.hidden = innerWidth <= 640 && i > 0)); // on a phone, the desk comes sooner
+  if (innerWidth <= 640) return texts.forEach(t => [...t.children].slice(3).forEach(p => (p.hidden = true)));
+  if (innerWidth < 1100) return texts.forEach(t => [...t.children].slice(2).forEach(p => (p.hidden = true)));
+  // The picture takes the height that the text leaves free. It does so once, so that the land stays where it is.
+  const spare = $('notices').getBoundingClientRect().bottom - home.lastElementChild.getBoundingClientRect().bottom;
+  if (!land.style.height) land.style.height = Math.max(400, Math.min(510, land.offsetHeight + spare)) + 'px';
+  const bottom = Math.max(home.lastElementChild.getBoundingClientRect().bottom, $('notices').getBoundingClientRect().bottom) + 6;
+  const last = side.lastElementChild;
+  while (last.getBoundingClientRect().bottom > bottom) {
+    const open = texts.map(t => [...t.children].filter(p => !p.hidden)).sort((a, b) => b.length - a.length)[0];
+    if (open.length < 2) break;
+    open.at(-1).hidden = true;
+  }
+}
+
+// ---- The picture ----
+function mountLand() {
+  const base = views.find(v => v.id === 'territory');
+  figure = mount(land, {
+    model: atlas, view: { ...base, ground: t => t.ground }, fonts: 'atlas', fit: 'box', legend: false, encode: { size: 'spend' }, motion: 0,
+    theme: { base: 'light', ground: '#cfe5cd', surface: '#e3f1df', ink: '#121813', quiet: '#37463a', line: '#8fae90', domains: ['#8bae93', '#7a9f84', '#99b99f', '#81a58a', '#8bae93', '#99b99f', '#7a9f84', '#a2c0a7'] },
+    onSelect: id => id && atlas.find(id)?.children.length === 0 && choose('c', id), onDraw: () => requestAnimationFrame(annotate),
+  });
+}
+let marks = [];
+// Names on the blue land. A name of the library that lies under one of ours goes away.
+function annotate() {
+  land.querySelectorAll('.tag').forEach(t => t.remove());
+  if (!figure?.scene || figure.transition) return;
+  const box = land.getBoundingClientRect(), boxes = [], area = n => n.leaves.map(l => land.querySelector(`[data-cap="${CSS.escape(l.id)}"]`)?.getBoundingClientRect()).filter(Boolean);
+  const cross = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  for (const [node, text] of marks) {
+    const r = area(node), all = { left: Math.min(...r.map(b => b.left)), right: Math.max(...r.map(b => b.right)), top: Math.min(...r.map(b => b.top)), bottom: Math.max(...r.map(b => b.bottom)) };
+    const tag = el('span', { className: 'tag', textContent: text });
+    land.append(tag);
+    const half = tag.offsetWidth / 2 + 3, x = Math.max(half, Math.min(box.width - half, (all.left + all.right) / 2 - box.left)), y = (all.top + all.bottom) / 2 - box.top;
+    // Try the middle first, then a little up and down.
+    const free = [0, -20, 20, -40, 40].some(d => { tag.style.left = x + 'px'; tag.style.top = y + d + 'px'; return !boxes.some(b => cross(b, tag.getBoundingClientRect())); });
+    if (free) boxes.push(tag.getBoundingClientRect()); else tag.remove();
+  }
+  const plain = s => s.replace(/\s/g, ''), own = new Map(atlas.leaves.map(l => [plain(l.short), land.querySelector(`[data-cap="${CSS.escape(l.id)}"]`)]));
+  // On a phone the land is small: keep the names that can be read, and leave the amounts out.
+  const svg = land.querySelector('.cv-new'), scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+  for (const t of svg.querySelectorAll('.cv-figure text')) {
+    const size = parseFloat(t.getAttribute('font-size')) * scale, domain = t.closest('[data-group]'), place = domain ? undefined : own.get(plain(t.textContent));
+    t.style.fontSize = size < 11 ? 11.2 / scale + 'px' : '';
+    t.querySelectorAll('tspan').forEach((line, i) => line.setAttribute('dy', size < 11 ? i * (10.6 / scale - size / scale) : 0));
+    if (!domain) t.style.fill = place?.classList.contains('cv-on') ? '#eef6ea' : '#121813';
+    const r = t.getBoundingClientRect(), q = place?.getBoundingClientRect();
+    const lost = domain ? size < 11 && / million /.test(t.textContent) : size < 8.4 || boxes.some(b => cross(b, r)) || (q && (r.left < q.left - 2 || r.right > q.right + 2));
+    t.style.visibility = lost ? 'hidden' : '';
+  }
+}
+function light(nodes, tags, text) {
+  marks = tags;
+  figure.update({ highlight: nodes.map(n => n.id) });
+  caption.textContent = `The bank as land: area is yearly spend. ${text}`;
+  annotate();
+}
+// Show the capabilities of a story, and put its key value on the correction slip.
+function show(s, quiet) {
+  state.shown = s.kind;
+  for (const a of document.querySelectorAll('[data-kind]')) a.classList.toggle('shown', !quiet && a.dataset.kind === s.kind);
+  const target = document.querySelector(`[data-kind="${s.kind}"]`), n = new Set(s.nodes.flatMap(x => x.leaves)).size;
+  if (innerWidth <= 640 && !quiet && target !== home) target.querySelector('.text').before(picture);
+  light(s.nodes, s.marks, `Blue land is ${quiet || s === stories[0] ? 'the lead story' : quote(s.head)}: ${caps(n)}.`);
+  if (!quiet || !state.thing) choose(...s.fix, true);
+  if (!quiet) picture.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+}
+
+// ---- The correction slip ----
+function choose(type, id, field, keep) {
+  const own = Object.keys(fields[type]);
+  state.thing = [type, id];
+  state.field = field ?? (own.includes(state.field) ? state.field : own[0]);
+  const refs = [...new Set([stories[0].fix.slice(0, 2).join(':'), ...[...home.querySelectorAll('[data-thing]')].map(b => b.dataset.thing), type + ':' + id])];
+  const option = (t, i) => el('option', { value: t + ':' + i, textContent: nameOf(t, i) }), block = (label, items) => el('optgroup', { label }, ...items);
+  $('thing').replaceChildren(
+    block('In the lead story', refs.map(r => option(...r.split(':')))),
+    block('Programmes', original.sets.programmes.items.map(p => option('p', p.id))), block('Systems', original.sets.systems.items.map(s => option('s', s.id))),
+    ...atlas.domains.map(d => block(d.name, d.leaves.map(l => option('c', l.id)))), block('Groups, against the partner bank', atlas.groups.map(g => option('g', g.id))));
+  $('thing').value = type + ':' + id;
+  $('field').replaceChildren(...own.map(f => el('option', { value: f, textContent: fields[type][f].label })));
+  $('field').value = state.field;
+  document.querySelectorAll('.ref').forEach(b => b.setAttribute('aria-current', String(!keep && b.dataset.thing === type + ':' + id)));
+  if (!keep) { const nodes = nodesOf(type, id); light(nodes, [[nodes.length === 1 ? nodes[0] : { leaves: nodes }, nameOf(type, id)]], `Blue land is ${nameOf(type, id)}.`); }
+  slip();
+}
+const showSlip = () => document.querySelector('.slip').scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+const current = () => find(corrected(state.edits), ...state.thing);
+// The value after some steps up or down, or undefined at the end of the scale.
+function after(steps, item = current()) {
+  const f = fields[state.thing[0]][state.field], v = item[state.field];
+  if (f.options) return f.options[f.options.findIndex(o => o[0] === (v ?? '')) + steps]?.[0];
+  const low = typeof f.min === 'function' ? f.min(item) : f.min, high = typeof f.max === 'function' ? f.max(item) : f.max;
+  const from = f.monthly ? month(v) : v, to = Math.max(low, Math.min(high, from + steps * f.by));
+  if (to === from || Math.abs(to - from) <= Math.abs((steps - Math.sign(steps)) * f.by)) return undefined;
+  return f.monthly ? `${Math.floor(to / 12)}-${String((to % 12) + 1).padStart(2, '0')}` : Number(to.toFixed(2));
+}
+const withValue = value => [...state.edits.filter(e => !(e.type === state.thing[0] && e.id === state.thing[1] && e.field === state.field)), { type: state.thing[0], id: state.thing[1], field: state.field, value }];
+let timer;
+function slip() {
+  const f = fields[state.thing[0]][state.field], item = current();
+  $('value').textContent = f.show(item[state.field]);
+  $('less').disabled = after(-1, item) === undefined;
+  $('more').disabled = after(1, item) === undefined;
+  $('tip').textContent = 'The desk checks what this value can do.';
+  clearTimeout(timer);
+  timer = setTimeout(() => { // Look for the nearest value that gives the paper another lead.
+    for (let i = 1; i <= 9; i++) for (const s of [i, -i]) {
+      const v = after(s, item);
+      if (v === undefined || key(order(corrected(withValue(v))).list[0]) === key(stories[0])) continue;
+      $('tip').textContent = `At ${quote(f.show(v))}, the paper gets another lead story.`;
+      return;
+    }
+    $('tip').textContent = 'This value alone does not change the lead story.';
+  }, 600);
+}
+
+// ---- What the editor does ----
+const places = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'], ord = n => places[n] ?? n + 'th';
+function news(...lines) { $('late').replaceChildren(...lines.filter(Boolean).map(t => el('p', { textContent: t }))); }
+function difference(before) {
+  const lines = [], old = before[0], lead = stories[0], same = s => stories.find(x => key(x) === key(s));
+  if (key(old) !== key(lead)) lines.push(`New lead: ${quote(lead.head)}. The old lead ${same(old) ? `falls to ${ord(stories.indexOf(same(old)) + 1)} place` : 'is no longer true and leaves the paper'}.`);
+  else lines.push(old.head !== lead.head ? 'The lead stays, but it has a new headline.' : old.text.join() !== lead.text.join() || old.stand !== lead.stand ? 'The lead stays, with new numbers.' : 'The lead stays.');
+  const other = before.slice(1).filter(s => { const x = same(s); return !x || x.head !== s.head; })[0];
+  if (other) { const x = stories.find(y => y.kind === other.kind); lines.push(x ? (x === lead ? '' : `${quote(other.head)} is now ${quote(x.head)}.`) : `${quote(other.head)} is no longer true.`); }
+  return lines;
+}
+function change(steps) {
+  const item = current(), f = fields[state.thing[0]][state.field], value = after(steps, item);
+  if (value === undefined) return;
+  const was = f.show(item[state.field]);
+  state.edits = withValue(value);
+  state.dirty = true; state.moves = state.field === 'spend'; state.number++;
+  const before = setPaper();
+  slip();
+  news(`${nameOf(...state.thing)}: the ${f.label} is ${quote(f.show(value))}, not ${quote(was)}.`, ...difference(before));
+}
+function makeLead(kind) {
+  const s = stories.find(x => x.kind === kind);
+  if (!s || s === stories[0]) return;
+  state.pin = kind; state.number++; state.thing = null;
+  setPaper();
+  news(`The editor leads with ${quote(s.head)}.`, `The rules give it ${ord(s.place)} place for the ${readers[state.reader].name}.`);
+  home.querySelector('h2 button').focus({ preventScroll: true });
+  if (home.getBoundingClientRect().top < 0) scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' });
+}
+function readFor(reader) {
+  state.reader = reader; state.pin = null; state.number++; state.thing = null;
+  const before = setPaper(), old = stories.find(s => key(s) === key(before[0]));
+  news(`This edition is for the ${readers[reader].name}.`, stories[0] === old ? 'The lead stays.' : `The old lead moves to ${ord(stories.indexOf(old) + 1)} place.`);
+}
+function restart() {
+  if ($('end').open) $('end').close();
+  Object.assign(state, { reader: 'ceo', pin: null, thing: null, edits: [], number: 1, dirty: true, moves: true });
+  document.querySelector('.editions input').checked = true;
+  setPaper();
+  opening();
+  scrollTo({ top: 0 });
+}
+const opening = () => news('What your change does to the paper comes here.', `${matchMedia('(hover: hover)').matches ? 'You can also drag another story to the lead.' : 'You can also lead with another story.'}`);
+function goToPress() {
+  const lead = stories[0], n = state.edits.length, front = model => order(model, state.reader, null).list.slice(0, 4);
+  // What the changes did, apart from what the editor moved by hand.
+  const first = front(original), next = front(corrected(state.edits)), gone = first.filter(s => ![...next, ...stories.slice(0, 4)].some(x => key(x) === key(s)))[0];
+  const effect = !n ? 'I changed nothing: this is the bank as it is.' : gone ? `That took ${quote(gone.head)} off the front page.` : key(first[0]) !== key(next[0]) ? 'That gave the paper another lead story.' : 'That did not move the lead story.';
+  const fixes = state.edits.map(e => { const f = fields[e.type][e.field]; return `the ${f.label} of ${nameOf(e.type, e.id)} from ${quote(f.show(find(original, e.type, e.id)[e.field]))} to ${quote(f.show(e.value))}`; });
+  $('bill').textContent = lead.bill;
+  $('billnote').textContent = `Edition ${state.number}, for the ${readers[state.reader].name}`;
+  $('sentence').textContent = `My front page for the ${readers[state.reader].name} leads with ${quote(lead.head)}. ${lead.stand} ` +
+    (lead.place > 1 ? `The rules gave this story only ${ord(lead.place)} place. ` : '') + (n ? `I changed ${n > 3 ? `${num(n)} values` : and(fixes)}. ` : '') + (n && state.pin && !gone ? '' : effect);
+  $('copy').textContent = 'Copy this sentence';
+  $('end').showModal();
+}
+
+// ---- Weather, market and notices ----
+function weather() {
+  const w = $('chart').clientWidth || 480, h = 284, top = 52, base = 228, now = 48, load = i => Math.max(...atlas.groups.map(g => g.data.load[(now + i) % 52]));
+  const x = i => (i / 51) * w, y = v => base - ((v - 60) / 80) * (base - top), points = [...Array(52)].map((_, i) => `${x(i).toFixed(1)} ${y(load(i)).toFixed(1)}`).join('L');
+  const svg = (tag, a, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in a) e.setAttribute(k, a[k]); if (text) e.textContent = text; return e; };
+  const s = svg('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': 'The highest weekly load in any group for the next twelve months' });
+  const clip = svg('clipPath', { id: 'over' }); clip.append(svg('rect', { x: 0, y: 0, width: w, height: y(100) }));
+  s.append(clip, svg('path', { d: `M0 ${base}L${points}L${w} ${base}Z`, fill: '#b4d0b3' }), svg('path', { d: `M0 ${base}L${points}L${w} ${base}Z`, fill: '#121813', 'clip-path': 'url(#over)' }), svg('path', { d: 'M' + points, fill: 'none', stroke: '#121813', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+  s.append(svg('path', { d: `M0 ${y(100)}H${w}`, stroke: '#121813', 'stroke-dasharray': '2 3' }), svg('path', { d: `M0 ${base}H${w}`, stroke: '#121813', 'stroke-width': 1.5 }));
+  // One name for each time of high pressure: the highest week and its group.
+  const highs = [...Array(52)].map((_, i) => i).filter(i => load(i) > 105 && [-4, -3, -2, -1, 1, 2, 3, 4].every(d => i + d < 0 || i + d > 51 || load(i) > load(i + d) - (d > 0 ? 0.1 : 0))), ends = [-99, -99];
+  for (const i of highs) {
+    const g = atlas.groups.find(q => q.data.load[(now + i) % 52] === load(i)), text = `${g.short} ${load(i)}`, half = text.length * 3.4, at = Math.max(half, Math.min(w - half, x(i))), row = ends.findIndex(e => at - half > e + 6);
+    if (row < 0) continue;
+    ends[row] = at + half;
+    s.append(svg('path', { d: `M${x(i)} ${y(load(i)) - 3}V${row ? 38 : 18}`, stroke: '#121813' }), svg('text', { x: at, y: row ? 34 : 14, 'text-anchor': 'middle' }, text));
+  }
+  const programmes = atlas.sets.get('programmes').items;
+  const starts = m => programmes.filter(p => month(p.data.start) === today + m).length;
+  for (let m = 0; m < 12; m++) {
+    const a = x(m * 4.35 + 0.2), n = starts(m), tight = w < 420 || starts(m - 1) || starts(m + 1);
+    s.append(svg('text', { x: a, y: base + 16, 'font-weight': 500 }, monthName(today + m).slice(0, w < 420 ? 1 : 3)));
+    if (n) s.append(svg('path', { d: `M${a} ${base + 40}l6 -11l6 11z`, fill: '#1b33c2' }), svg('text', { x: a + (m > 9 ? -4 : 16), y: base + 40, fill: '#1b33c2', 'text-anchor': m > 9 ? 'end' : 'start' }, tight ? String(n) : many(n, 'start')));
+  }
+  $('chart').replaceChildren(s);
+  const line = m => { const over = atlas.groups.filter(g => peak(g, m) > 100), g = atlas.groups.reduce((a, b) => (peak(b, m) > peak(a, m) ? b : a)); return over.length ? `${monthName(m)}: high pressure over ${over.length === 1 ? cap(g) : many(over.length, 'group')}, up to ${peak(g, m)} per cent${over.length === 1 ? '' : ` in ${cap(g)}`}.` : `${monthName(m)}: calm. The highest load is ${peak(g, m)} per cent, in ${cap(g)}.`; };
+  $('forecast').replaceChildren(...rich([1, 2, 3].map(i => line(today + i)).join(' ')));
+}
+function market() {
+  const rows = [...atlas.leaves].sort((a, b) => b.data.spend - a.data.spend).slice(0, 10), price = l => l.data.spend / l.data.lead * 1000, most = Math.max(...rows.map(price));
+  $('market').replaceChildren(el('thead', {}, el('tr', {}, ...['Capability', 'Spend, €m', 'Lead, points', '€000 a point'].map(t => el('th', { textContent: t })))),
+    el('tbody', {}, ...rows.map(l => el('tr', {}, el('td', {}, ...rich(cap(l))), el('td', { textContent: l.data.spend.toFixed(1) }), el('td', { textContent: l.data.lead }), el('td', { textContent: l.data.lead ? Math.round(price(l)) : 'no lead', className: price(l) === most ? 'mark' : '' })))));
+}
+function notices() {
+  const plans = atlas.sets.get('programmes').items, by = f => [...plans].sort((a, b) => month(a.data[f]) - month(b.data[f])), soon = by('start').filter(p => month(p.data.start) - today <= 3), ends = by('end'), near = ends.filter(p => month(p.data.end) - today <= 3);
+  const old = atlas.leaves.filter(l => today - month(l.data.assessed) > 12).sort((a, b) => month(a.data.assessed) - month(b.data.assessed)), age = l => today - month(l.data.assessed);
+  const note = (title, text) => el('p', {}, el('b', { textContent: title + ' ' }), ...rich(text));
+  const group = (list, f) => [...new Set(list.map(p => p.data[f]))].map(d => `In ${monthYear(month(d))}: ${and(list.filter(p => p.data[f] === d).map(plan))}.`).join(' ');
+  const next = ends[0], first = by('start')[0];
+  $('notices').replaceChildren(
+    note('Starting.', soon.length ? group(soon, 'start') : `No programme starts in the next three months. The first is ${plan(first)}, in ${monthYear(month(first.data.start))}.`),
+    note('Ending.', near.length ? group(near, 'end') : `No programme ends in the next three months. The first to end is ${plan(next)}, in ${monthYear(month(next.data.end))}.`),
+    note('Assessments wanted.', old.length ? `Age in months: ${old.slice(0, 5).map(l => `${cap(l)} ${age(l)}`).join(', ')}${old.length > 5 ? `, and ${num(old.length - 5)} more over 12` : ''}.` : 'All assessments are from the last 12 months.'));
+}
+
+// ---- Start ----
+for (const [id, r] of Object.entries(readers)) document.querySelector('.editions').append(el('label', {}, el('input', { type: 'radio', name: 'reader', checked: id === 'ceo', onchange: () => readFor(id) }), el('span', { textContent: r.name })));
+$('date').textContent = '1 ' + monthYear(today);
+$('thing').onchange = e => choose(...e.target.value.split(':'));
+$('field').onchange = e => { state.field = e.target.value; slip(); };
+$('less').onclick = () => change(-1);
+$('more').onclick = () => change(1);
+$('press').onclick = goToPress;
+$('again').onclick = $('fresh').onclick = restart;
+$('back').onclick = () => $('end').close();
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('sentence').textContent); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Select the text to copy it'; } };
+setPaper(true);
+opening();
+document.fonts.ready.then(() => { land.style.height = ''; copyfit(); annotate(); });
+let width = innerWidth;
+addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; land.style.height = ''; if (innerWidth > 640) home.querySelector('.text').before(picture); copyfit(); weather(); } });
+</script>
+</body>
+</html>

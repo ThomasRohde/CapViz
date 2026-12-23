@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fifty Million</title>
+<meta name="claude:search" content="Fifty Million is a small game on a retail bank capability map, where the player pours 50 million euro of water onto fields to raise maturity. Weak suppliers make the money run away, and at the end the page compares the plan of the player with a greedy plan.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  :root { color-scheme: light; --ink: #14291c; --soft: #2c4632; --hill: #c3d5a6; --deep: #0b4a58; --sheet: #f6faf0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--hill); color: var(--ink); font: 500 15px/1.4 'DM Sans', 'Segoe UI', Arial, sans-serif; }
+  #world { position: relative; height: 100svh; min-height: 620px; overflow: hidden; display: grid; grid-template: minmax(0, 1fr) auto / 262px minmax(0, 1fr); }
+  #land, #air { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #air { z-index: 3; }
+  #side { position: relative; z-index: 2; grid-row: 1 / 3; padding: 26px 0 22px 28px; display: flex; flex-direction: column; min-height: 0; }
+  #dock { display: contents; }
+  h1 { margin: 0; font-size: 37px; line-height: 1.06; letter-spacing: -.025em; font-weight: 700; text-wrap: balance; }
+  #lead { margin: 12px 0 0; font-size: 16px; }
+  #lake { flex: 1 1 0; min-height: 120px; max-height: 250px; margin: 22px 0 14px; display: grid; place-content: center; text-align: center; color: #fff; text-shadow: 0 0 8px #0b4a58, 0 1px 3px #0b4a58; pointer-events: none; }
+  #left { font-size: 46px; line-height: 1; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  #lake span { font-size: 14px; font-weight: 600; }
+  #lake.dry { color: var(--ink); text-shadow: none; font-weight: 600; }
+  #score { font-size: 16px; margin: 0 0 14px; }
+  #score b { font-size: 26px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; margin-left: 4px; }
+  #buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 15px; border: 0; border-radius: 22px; background: #f6faf0d9; color: var(--ink); cursor: pointer; }
+  button:hover { background: #fff; }
+  button.main { background: #14402f; color: #fff; }
+  button.main:hover { background: #0d3022; }
+  button:disabled { opacity: .55; cursor: default; }
+  button:focus-visible, #split:focus-visible { outline: 3px solid #14402f; outline-offset: 2px; }
+  #split:focus-visible { outline-offset: -3px; }
+  #place { position: relative; min-width: 0; min-height: 0; }
+  #map { position: absolute; z-index: 1; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  /* The library draws the fields and the names. The water comes from the canvas below it. */
+  #map .cv-stage { background: none !important; }
+  #map .cv-stage:focus-visible { box-shadow: inset 0 0 0 3px #14402f; border-radius: 12px; }
+  #map .cv-figure path { stroke: none; }
+  #map .cv-figure [data-mark] { fill: transparent; }
+  #map .cv-figure text { fill: #fff !important; stroke: #0b4a58; stroke-opacity: .8; stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; font-weight: 600; }
+  #map .cv-figure [data-group] { pointer-events: none; }
+  #map .cv-figure [data-group] text { fill: var(--ink) !important; stroke: none; font-weight: 700; }
+  #map .cv-figure [data-group] text:last-child { display: none; }
+  #map .cv-figure [data-group] rect { fill: #d3e1bb; height: 24px; }
+  .name { position: absolute; z-index: 1; transform: translate(-50%, -50%); text-align: center; white-space: pre; pointer-events: none; color: #fff; font: 600 11px/1.04 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif; -webkit-text-stroke: 3px #0b4a58cc; paint-order: stroke; }
+  #map .cv-rings [stroke-width="1.6"] { stroke: #fff; stroke-width: 3px; }
+  #rule { position: relative; z-index: 2; margin: 0; padding: 0 28px 14px 30px; font-size: 13px; line-height: 1.4; color: var(--soft); max-width: 1000px; min-height: 92px; }
+  #rule p { margin: 0; }
+  #key { font-size: 15px; font-weight: 600; color: var(--ink); }
+  #hint { position: absolute; z-index: 4; left: 0; top: 0; width: 264px; padding: 11px 14px 12px; border-radius: 12px; background: var(--sheet); font-size: 14px; line-height: 1.36; pointer-events: none; box-shadow: 0 8px 26px #0d30224d; }
+  #hint b { display: block; font-size: 16px; line-height: 1.2; }
+  #hint p { margin: 4px 0 0; }
+  #hint .lost { color: #8a2f13; font-weight: 600; }
+  #split { position: absolute; z-index: 5; inset: 0; width: 100%; height: 100%; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: ew-resize; touch-action: none; border-radius: 12px; }
+  #split::-webkit-slider-runnable-track { height: 100%; }
+  #split::-webkit-slider-thumb { -webkit-appearance: none; width: 48px; height: 48px; border-radius: 50%; border: 0; margin-top: calc(var(--tall) - 78px); background: #14402f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M19 16l-8 8 8 8M29 16l8 8-8 8' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E"); }
+  #split::-moz-range-thumb { width: 48px; height: 48px; border-radius: 50%; border: 0; background: #14402f; }
+  .tag { position: absolute; z-index: 4; top: 12px; padding: 6px 12px; border-radius: 16px; background: #14402f; color: #fff; font-weight: 600; white-space: nowrap; pointer-events: none; }
+  #live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  [hidden] { display: none !important; }
+  #world.over #lead { font-size: 16.5px; line-height: 1.42; }
+  #world.over #lake { max-height: 150px; }
+  #world.over #left { font-size: 32px; }
+  @media (max-width: 900px) {
+    #world { height: auto; min-height: 0; grid-template: auto calc(100svh - 262px) auto auto / minmax(0, 1fr); }
+    #side { display: contents; }
+    #top, #place, #dock, #rule { grid-column: 1; }
+    #top { position: relative; z-index: 2; padding: 14px 18px 4px; grid-row: 1; }
+    h1 { font-size: 32px; }
+    #lead { margin-top: 6px; font-size: 15px; }
+    #place { grid-row: 2; min-height: 400px; overflow: hidden; }
+    #map { inset: -24px -15%; }
+    #map .cv-figure [data-group] { display: none; }
+    #dock { position: relative; z-index: 2; grid-row: 3; display: grid; grid-template-columns: 140px 1fr; column-gap: 12px; align-items: center; padding: 0 14px 10px; }
+    button { font-size: 14px; padding: 0 9px; }
+    #buttons { gap: 6px; }
+    #hint { width: 236px; padding: 8px 12px 9px; font-size: 13px; }
+    #hint b { font-size: 15px; }
+    #hint p { margin-top: 2px; }
+    #lake, #world.over #lake { grid-row: 1 / 3; height: 116px; min-height: 0; margin: 0; }
+    #left, #world.over #left { font-size: 32px; }
+    #score { margin: 0 0 4px; }
+    #rule { grid-row: 4; padding: 6px 18px 18px; }
+    #world.over #lead { font-size: 15px; }
+    #world.over #lake.dry { display: none; }
+    #world.over #lake.dry ~ * { grid-column: 1 / 3; padding: 0 4px; }
+    .tag { top: 0; }
+  }
+  @media (max-width: 520px) { #map { inset: -24px -21%; } }
+</style>
+</head>
+<body>
+<main id="world">
+  <canvas id="land"></canvas>
+  <div id="side">
+    <div id="top">
+      <h1 id="title">Where does the next euro do the most?</h1>
+      <p id="lead">Hold on a field. Money raises its maturity.</p>
+    </div>
+    <div id="dock">
+      <div id="lake"><div id="left">50.0</div><span>million euro</span></div>
+      <p id="score">Bank maturity <b id="now">2.80</b></p>
+      <div id="buttons">
+        <button id="done" class="main" disabled>Compare now</button>
+        <button id="back" disabled>Take back</button>
+        <button id="copy" hidden>Copy result</button>
+        <button id="again">Start again</button>
+        <button id="sound" aria-pressed="false">Sound off</button>
+      </div>
+    </div>
+  </div>
+  <div id="place">
+    <div id="map"></div>
+    <div id="hint" hidden></div>
+    <input id="split" type="range" min="0" max="1000" value="1000" aria-label="Your plan is on the left, the greedy plan is on the right" hidden>
+    <div class="tag" id="mine" hidden>Your plan</div>
+    <div class="tag" id="theirs" hidden>Greedy plan</div>
+  </div>
+  <div id="rule"><p id="key">Water is maturity: 1 is dry, 5 is full. The white line is the target. A larger field is more important. Cracks lose money.</p><p id="basis"></p></div>
+  <canvas id="air"></canvas>
+  <div id="live" aria-live="polite"></div>
+</main>
+
+<script type="module">
+import { createAtlas, mount } from '../lib/capviz.js';
+
+const $ = (id) => document.getElementById(id);
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// The rule. All of it is an assumption, and the page says so. -----------------------------------
+const BUDGET = 50;   // million euro
+const HALF = 3;      // million euro that close half of the gap to the target
+const STRONG = 4;    // a supplier at this maturity holds nothing back
+const LOSS = 0.3;    // the part of the effect that is lost for each point below STRONG
+
+const atlas = createAtlas(await (await fetch('../models/retail-bank.json')).json());
+const caps = atlas.leaves.map((node) => ({
+  node, id: node.id, name: node.short || node.name, domain: node.domain,
+  start: atlas.number('maturity', node), target: atlas.number('target', node), weight: atlas.number('importance', node),
+  from: [], to: [],
+}));
+const index = new Map(caps.map((c, i) => [c.id, i]));
+for (const l of atlas.links) {
+  const a = index.get(l.from.id), b = index.get(l.to.id);
+  if (a === undefined || b === undefined) continue;
+  caps[b].from.push(a);
+  caps[a].to.push(b);
+}
+const weights = caps.reduce((a, c) => a + c.weight, 0);
+
+/** The state of the bank for one plan. The order of the payments has no effect, only the amounts. */
+function solve(plan) {
+  const now = caps.map((c) => c.start), hold = caps.map(() => 1);
+  const push = caps.map((c, i) => Math.max(0, c.target - c.start) * (1 - 2 ** (-plan[i] / HALF)));
+  for (let turn = 0, moved = 1; turn < 60 && moved > 1e-6; turn++) {
+    moved = 0;
+    caps.forEach((c, i) => {
+      const weakest = Math.min(STRONG, ...c.from.map((s) => now[s]));
+      hold[i] = 1 - LOSS * (STRONG - weakest);
+      const next = c.start + push[i] * hold[i];
+      moved = Math.max(moved, Math.abs(next - now[i]));
+      now[i] = next;
+    });
+  }
+  return {
+    now, hold,
+    score: now.reduce((a, v, i) => a + v * caps[i].weight, 0) / weights,
+    lost: plan.reduce((a, v, i) => a + v * (room(i) ? 1 - hold[i] : 1), 0),   // the money that runs away
+  };
+}
+/** Give each million to the capability where it adds the most at that moment. */
+function greedy() {
+  const plan = caps.map(() => 0);
+  for (let n = 0; n < BUDGET; n++) {
+    let best = -1, at = 0;
+    for (let i = 0; i < caps.length; i++) {
+      plan[i]++;
+      const { score } = solve(plan);
+      plan[i]--;
+      if (score > best + 1e-12) { best = score; at = i; }
+    }
+    plan[at]++;
+  }
+  return plan;
+}
+/** The suppliers that hold a capability back: the weakest ones below STRONG. */
+function weakest(i) {
+  const low = Math.min(STRONG, ...caps[i].from.map((s) => state.now[s]));
+  return low < STRONG - 0.005 ? caps[i].from.filter((s) => state.now[s] < low + 0.005) : [];
+}
+const heldBy = (i) => caps[i].to.filter((t) => room(t) && weakest(t).includes(i));
+const room = (i) => caps[i].target > caps[i].start;
+
+$('basis').textContent = `Assumptions: ${HALF} million euro close half of the gap to the target, and the next ${HALF} million close half of the rest. ` +
+  `For each point that the weakest supplier of a capability is below maturity ${STRONG}, its money loses ${LOSS * 100}% of the effect. ` +
+  'Bank maturity is the mean, weighted by importance. The bank and its values are invented samples.';
+
+// The game --------------------------------------------------------------------------------------
+let geo = null, timer = 0;       // the shape of the land, made by `shape`
+const LAKE = caps.length + 1;    // the number of the lake, after the fields 1 to 87
+let plan = caps.map(() => 0), state = solve(plan), history = [];
+let current = index.get('analytics-ai');
+let pour = null;          // { key, x, y, time } while money flows
+let other = null;         // the greedy plan and its state, after the end
+let rival = null;         // the greedy plan, computed once
+const share = (maturity) => (maturity - 1) / 4;   // the part of a field under water
+const spent = () => plan.reduce((a, b) => a + b, 0);
+const left = () => Math.max(0, BUDGET - spent());
+const shown = caps.map((c) => ({ level: share(c.start), leak: 0, glow: 0 }));
+const lake = { level: 1 };
+
+const map = mount($('map'), {
+  model: atlas, view: 'territory', encode: { size: 'importance' }, theme: 'light', fonts: 'atlas', fit: 'box', minWidth: 300,
+  controls: false, legend: false, frame: 'figure', tooltip: false, motion: 0,
+  onHover(id) { if (id && index.has(id) && !(pour && pour.key)) look(index.get(id)); },
+  onDraw() { later(); },
+});
+function look(i) {
+  current = i;
+  map.hint(caps[i].id);
+  tell();
+}
+const million = (v) => (v > 0.04 && v < 0.95 ? v.toFixed(1) : String(Math.round(v)));
+
+function tell() {
+  const c = caps[current], now = state.now[current], weak = weakest(current), held = heldBy(current).length;
+  const p = (text, name) => { const e = document.createElement('p'); e.textContent = text; if (name) e.className = name; return e; };
+  const title = document.createElement('b');
+  title.textContent = c.name;
+  const lines = [title];
+  lines.push(p(plan[current] > 0.04
+    ? `Maturity ${c.start} → ${now.toFixed(1)}. Target ${c.target}.`
+    : `Maturity ${c.start}. Target ${c.target}.`));
+  if (plan[current] > 0.04) lines.push(p(`You gave ${plan[current].toFixed(1)} million.`));
+  if (!room(current)) lines.push(p('It is at its target. All money runs away here.', 'lost'));
+  else if (weak.length) {
+    lines.push(p(`${Math.round((1 - state.hold[current]) * 100)} cents of each euro run away.`, 'lost'));
+    lines.push(p(`Weakest supplier${weak.length > 1 ? 's' : ''}: ${weak.map((s) => `${caps[s].name}\u00a0(${+state.now[s].toFixed(1)})`).slice(0, 2).join(', ')}.`));
+  } else lines.push(p('Each euro has its full effect.'));
+  if (held) lines.push(p(`It holds back ${held} other${held > 1 ? 's' : ''}.`));
+  $('hint').replaceChildren(...lines);
+  $('hint').hidden = !!other;
+  if (geo && !other) {
+    const box = $('place').getBoundingClientRect(), base = $('world').getBoundingClientRect(), hint = $('hint');
+    const dx = base.left - box.left, dy = base.top - box.top, w = hint.offsetWidth, h = hint.offsetHeight;
+    const own = geo.size[current] + 12, x = geo.middle[current][0] + dx, y = geo.middle[current][1] + dy;
+    // The hint goes where it covers the fewest fields that matter now.
+    const near = [current, ...weak, ...heldBy(current)].map((i) => geo.middle[i]);
+    const spots = [[x + own, y - h / 2], [x - own - w, y - h / 2], [x - w / 2, y - own - h], [x - w / 2, y + own], [x + own, y + own / 2], [x + own, y - h - own / 2]].map(([a, b]) => {
+      const u = clamp(a, 4, box.width - w - 4), v = clamp(b, 4, box.height - h - 4);
+      const cover = near.filter(([p, q], i) => Math.abs(p + dx - u - w / 2) < w / 2 + (i ? 14 : own - 8) && Math.abs(q + dy - v - h / 2) < h / 2 + (i ? 14 : own - 8)).length;
+      return { u, v, cost: cover * 200 + Math.hypot(u - a, v - b) };
+    });
+    const { u, v } = spots.reduce((a, b) => (b.cost < a.cost ? b : a));
+    hint.style.transform = `translate(${u}px, ${v}px)`;
+  }
+}
+function count() {
+  if (other) return;
+  $('left').textContent = left().toFixed(1);
+  $('now').textContent = state.score.toFixed(2);
+  $('done').disabled = $('back').disabled = !history.length;
+}
+function begin(x, y, key) {
+  if (pour || other || left() <= 0) return;
+  history.push(plan.slice());
+  pour = { key, x, y, time: 0 };
+  jet.from = 0;
+  jet.to = calm.matches ? 1 : 0;
+  hush(0.16);
+}
+function end() {
+  if (!pour) return;
+  pour = null;
+  hush(0);
+  const c = caps[current];
+  $('live').textContent = `${c.name}: maturity ${state.now[current].toFixed(1)}. ${left().toFixed(1)} million euro left. Bank maturity ${state.score.toFixed(2)}.`;
+  if (left() < 0.01) setTimeout(finish, calm.matches ? 0 : 900);
+}
+function flow(dt) {
+  if (!pour) return;
+  pour.time += dt;
+  const drop = Math.min(left(), dt * Math.min(4, 1 + pour.time * 1.5));   // the longer the hold, the stronger the jet
+  plan[current] += drop;
+  const before = state;
+  state = solve(plan);
+  caps.forEach((c, i) => {   // a stronger supplier closes the cracks in the fields that stand on it
+    if (i !== current && room(i) && state.hold[i] - before.hold[i] > 0.0004) shown[i].glow = 1;
+  });
+  if (!calm.matches && (pour.wave = (pour.wave ?? 1) + dt) > 0.22) { pour.wave = 0; ripple(pour.x, pour.y); }
+  count();
+  tell();
+  if (left() < 0.005) end();
+}
+function finish() {
+  if (other || !history.length) return;
+  pour = null;
+  hush(0);
+  rival ??= greedy();
+  other = { plan: rival, ...solve(rival) };
+  const start = solve(caps.map(() => 0)).score;
+  const part = Math.round(((state.score - start) / (other.score - start)) * 100);
+  const paid = (p) => p.filter((v) => v > 0.04).length, uses = paid(plan);
+  const most = Math.max(...other.plan), top = caps.filter((_, i) => other.plan[i] === most).map((c) => c.name);
+  const sentence = `You gave ${million(spent())} million to ${uses} ${uses === 1 ? 'capability' : 'capabilities'}, and ${million(state.lost)} million ran away. ` +
+    `The greedy plan gave ${BUDGET} million to ${paid(other.plan)}, and ${million(other.lost)} million ran away. ` +
+    `It gave the most to ${top.join(' and ')}: ${most} million${top.length > 1 ? ' each' : ''}.`;
+  $('title').textContent = part > 100 ? 'You beat the greedy plan' : `You found ${part}% of the gain`;
+  $('lead').textContent = sentence;
+  result = `Fifty million euro on one bank: maturity ${start.toFixed(2)} to ${state.score.toFixed(2)}, and a greedy plan reaches ${other.score.toFixed(2)}. ${sentence}`;
+  $('score').textContent = `Bank maturity was ${start.toFixed(2)}. You reach ${state.score.toFixed(2)}, greedy reaches ${other.score.toFixed(2)}.`;
+  if (left() < 0.05) { $('lake').textContent = 'The lake is empty'; $('lake').className = 'dry'; }
+  $('key').textContent = 'The numbers in the fields are million euro. The light water is new. Move the round handle to see your plan.';
+  $('basis').textContent = 'The greedy plan follows the same rule and gives each million to the field where it adds the most at that moment. No one proved that it is the best plan. The bank and its values are invented samples.';
+  $('live').textContent = $('title').textContent + '. ' + sentence;
+  $('world').classList.add('over');
+  $('done').hidden = $('back').hidden = $('hint').hidden = $('sound').hidden = true;
+  $('split').hidden = $('mine').hidden = $('theirs').hidden = $('copy').hidden = false;
+  map.hint(null);
+  later();   // the lake has a new place
+  sweep = calm.matches ? 1 : 0;
+  slide(calm.matches ? 0 : 1000);
+}
+let result = '', sweep = 1;
+function slide(v) {
+  const wide = $('place').clientWidth, x = splitAt(v);
+  $('split').value = v;
+  $('mine').style.right = clamp(wide - x + 12, 8, wide - 90) + 'px';
+  $('theirs').style.left = clamp(x + 12, 8, wide - 108) + 'px';
+  $('mine').style.opacity = x < 100 ? 0 : 1;
+  $('theirs').style.opacity = x > wide - 120 ? 0 : 1;
+}
+const splitAt = (v) => 24 + (v / 1000) * ($('place').clientWidth - 48);   // the middle of the round handle
+
+$('split').addEventListener('input', () => { sweep = 1; slide(+$('split').value); });
+$('done').addEventListener('click', finish);
+$('back').addEventListener('click', () => { plan = history.pop() ?? plan; state = solve(plan); count(); tell(); });
+$('again').addEventListener('click', () => location.reload());
+$('copy').addEventListener('click', async () => {
+  let done = await navigator.clipboard?.writeText(result).then(() => true, () => false);
+  if (!done) {   // a page in a frame can lack the new clipboard
+    const box = document.body.appendChild(document.createElement('textarea'));
+    box.value = result;
+    box.select();
+    try { done = document.execCommand('copy'); } catch { /* the button says it */ }
+    box.remove();
+  }
+  $('copy').textContent = done ? 'Copied' : 'Copy is blocked';
+});
+
+// Pointer and keys ------------------------------------------------------------------------------
+const spotOf = (e) => { const b = $('world').getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+const fieldAt = (e) => index.get(document.elementsFromPoint(e.clientX, e.clientY).map((x) => x.closest('#map [data-cap]')?.dataset.cap).find((id) => index.has(id)));
+$('map').addEventListener('pointerdown', (e) => {
+  const i = fieldAt(e);
+  if (e.button || i === undefined) return;
+  look(i);
+  begin(...spotOf(e), false);
+});
+addEventListener('pointermove', (e) => {
+  if (!pour || pour.key) return;
+  [pour.x, pour.y] = spotOf(e);
+  const i = fieldAt(e);
+  if (i !== undefined && i !== current) look(i);
+});
+for (const type of ['pointerup', 'pointercancel', 'blur']) addEventListener(type, end);
+// The map must keep its place under the water, so the zoom of the library is off.
+for (const type of ['click', 'dblclick', 'wheel', 'contextmenu'])
+  $('map').addEventListener(type, (e) => { e.stopPropagation(); if (type === 'contextmenu') e.preventDefault(); }, { capture: true, passive: false });
+addEventListener('keydown', (e) => {
+  if (other || e.target.closest?.('button, input')) return;
+  if (e.key === ' ' || e.key === 'Enter') {
+    if (!e.repeat) { map.hint(caps[current].id); begin(...geo.middle[current], true); }
+  } else if (e.key.startsWith('Arrow') && document.activeElement === document.body) {
+    const stage = $('map').querySelector('.cv-stage');
+    stage.focus();
+    stage.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true }));
+    return;
+  } else if (!['+', '-', '='].includes(e.key)) return;
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
+$('map').addEventListener('focusin', () => { if (!other) map.hint(caps[current].id); });
+addEventListener('keyup', (e) => { if ((e.key === ' ' || e.key === 'Enter') && pour?.key) end(); });
+
+// Sound: filtered noise that runs while the money flows ----------------------------------------
+let noise = null;
+function hush(volume) { noise?.gain.gain.setTargetAtTime(volume, noise.audio.currentTime, 0.08); }
+$('sound').addEventListener('click', () => {
+  try {
+    if (noise) { noise.audio.close(); noise = null; }
+    else {
+      const audio = new AudioContext(), buffer = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      const source = new AudioBufferSourceNode(audio, { buffer, loop: true });
+      const filter = new BiquadFilterNode(audio, { type: 'bandpass', frequency: 760, Q: 0.7 }), gain = new GainNode(audio, { gain: 0 });
+      source.connect(filter).connect(gain).connect(audio.destination);
+      source.start();
+      noise = { audio, gain };
+    }
+  } catch { noise = null; }
+  $('sound').textContent = noise ? 'Sound on' : 'Sound off';
+  $('sound').setAttribute('aria-pressed', String(!!noise));
+});
+
+// The shape of the land: for each point the field, the height above the deepest point, and the bank --
+function later() { clearTimeout(timer); timer = setTimeout(shape, geo ? 120 : 0); }
+
+/** The exact distance from each cell to the nearest seed (Felzenszwalb and Huttenlocher). */
+function distance(seed, w, h) {
+  const d = new Float64Array(w * h).map((_, i) => (seed[i] ? 0 : 1e9));
+  const n = Math.max(w, h), f = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+  const pass = (at, step, len) => {
+    for (let q = 0; q < len; q++) f[q] = d[at + q * step];
+    let k = 0;
+    v[0] = 0; z[0] = -1e20; z[1] = 1e20;
+    for (let q = 1; q < len; q++) {
+      let s;
+      while ((s = (f[q] + q * q - f[v[k]] - v[k] * v[k]) / (2 * (q - v[k]))) <= z[k]) k--;
+      v[++k] = q; z[k] = s; z[k + 1] = 1e20;
+    }
+    k = 0;
+    for (let q = 0; q < len; q++) {
+      while (z[k + 1] < q) k++;
+      d[at + q * step] = (q - v[k]) ** 2 + f[v[k]];
+    }
+  };
+  for (let x = 0; x < w; x++) pass(x, w, h);
+  for (let y = 0; y < h; y++) pass(y * w, 1, w);
+  return d.map(Math.sqrt);
+}
+function shape() {
+  const world = $('world').getBoundingClientRect(), W = Math.round(world.width), H = Math.round(world.height);
+  const s = Math.min(1, Math.sqrt(850000 / (W * H))), w = Math.ceil(W * s), h = Math.ceil(H * s);
+  const ctx = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true });
+  // Each field is one shade of red. The library gives the outlines as SVG paths.
+  for (const el of $('map').querySelectorAll('.cv-figure [data-cap]:not([data-group])')) {
+    const mark = el.querySelector('[data-mark]') ?? el.querySelector('path'), m = mark.getScreenCTM();
+    ctx.setTransform(m.a * s, m.b * s, m.c * s, m.d * s, (m.e - world.left) * s, (m.f - world.top) * s);
+    ctx.fillStyle = `rgb(${index.get(el.dataset.cap) + 1},0,0)`;
+    ctx.fill(new Path2D(mark.getAttribute('d')));
+  }
+  const b = $('lake').getBoundingClientRect(), shore = new Path2D();
+  for (let i = 0; i < 90; i++) {
+    const a = (i / 90) * Math.PI * 2, r = 0.5 * (0.93 + 0.05 * Math.sin(a * 3 + 1) + 0.03 * Math.sin(a * 5));
+    const bend = (v) => Math.sign(v) * Math.abs(v) ** 0.78;
+    shore.lineTo(b.left - world.left + b.width * (0.5 + r * bend(Math.cos(a))), b.top - world.top + b.height * (0.5 + r * bend(Math.sin(a))));
+  }
+  ctx.setTransform(s, 0, 0, s, 0, 0);
+  ctx.fillStyle = `rgb(${LAKE},0,0)`;
+  ctx.fill(shore);
+
+  const pixels = ctx.getImageData(0, 0, w, h).data, id = new Uint8Array(w * h);
+  for (let i = 0; i < id.length; i++) id[i] = pixels[i * 4];
+  const group = [0, ...caps.map((c) => 1 + atlas.groups.indexOf(c.node.group)), 99];
+  const domain = [0, ...caps.map((c) => 1 + atlas.domains.indexOf(c.domain)), 99];
+  const edge = (key) => {
+    const seed = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, k = key(id[i]);
+      if (x + 1 < w && key(id[i + 1]) !== k) seed[i] = seed[i + 1] = 1;
+      if (y + 1 < h && key(id[i + w]) !== k) seed[i] = seed[i + w] = 1;
+    }
+    return distance(seed, w, h);
+  };
+  const far = [edge((i) => i), edge((i) => group[i] ?? 0), edge((i) => domain[i] ?? 0)];
+  const wide = W < 640 ? [1.2, 1.9, 3.2] : [1.7, 2.8, 5];
+
+  // The bank has a height below 0. In a field, the share of points that are deeper sets the order of the water,
+  // so a level of 0.5 always covers half of the field.
+  const inside = new Float32Array(w * h), depth = new Float32Array(w * h), out = new Float32Array(w * h * 4);
+  const middle = caps.map(() => [0, 0]), top = new Float32Array(LAKE + 1), bins = Array.from({ length: LAKE + 1 }, () => new Float32Array(1025));
+  const sums = new Float32Array(LAKE + 1);
+  for (let i = 0; i < id.length; i++) {
+    const k = id[i];
+    inside[i] = Math.min(far[0][i] / s - wide[0], far[1][i] / s - wide[1], far[2][i] / s - wide[2]);
+    if (!k || k > LAKE || inside[i] <= 0) continue;
+    const x = (i % w) / s, y = Math.floor(i / w) / s;
+    depth[i] = inside[i] * (1 + 0.22 * Math.sin(x * 0.09 + k) * Math.sin(y * 0.11 + k * 2) + 0.1 * Math.sin(x * 0.21 + y * 0.17));
+    if (depth[i] > top[k]) { top[k] = depth[i]; if (k < LAKE) middle[k - 1] = [x, y]; }
+  }
+  for (let i = 0; i < id.length; i++) if (depth[i] > 0) { const k = id[i]; bins[k][Math.floor((depth[i] / top[k]) * 1023)]++; sums[k]++; }
+  for (const list of bins) for (let i = 1; i < 1025; i++) list[i] += list[i - 1];
+  for (let i = 0; i < id.length; i++) {
+    const k = id[i];
+    let rank = 0;
+    if (depth[i] > 0) {
+      const at = (depth[i] / top[k]) * 1023, low = Math.floor(at);
+      rank = ((bins[k][low - 1] ?? 0) + (bins[k][low] - (bins[k][low - 1] ?? 0)) * (at - low)) / sums[k];
+    }
+    out.set([rank, inside[i], far[2][i] / s, 0], i * 4);
+  }
+  const size = caps.map((_, i) => Math.sqrt(sums[i + 1] / Math.PI) / s);
+  const place = $('place').getBoundingClientRect(), span = [place.top - world.top, place.bottom - world.top];
+  geo = { W, H, w, h, id, out, middle, size, span, lake: [b.left - world.left + b.width * 0.8, b.top - world.top + b.height * 0.36] };
+  $('place').style.setProperty('--tall', $('place').clientHeight + 'px');
+  // Names below 11 px are too small to read. `names` tries them again, and the hint shows all of them.
+  const named = new Map();
+  for (const t of $('map').querySelectorAll('.cv-figure text')) {
+    const small = +t.getAttribute('font-size') < 11;
+    t.style.display = small ? 'none' : '';
+    if (!small) named.set(t.textContent.replace(/\s/g, ''), t.getBoundingClientRect());
+  }
+  names(named, s, world);
+  water.load();
+  if (other) slide(+$('split').value); else look(current);
+}
+/** A second try for the names that the library could not place: they can touch the bank of the field. */
+function names(named, s, world) {
+  for (const old of document.querySelectorAll('.name')) old.remove();
+  const pen = new OffscreenCanvas(1, 1).getContext('2d');
+  pen.font = "600 11px 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif";
+  const plates = [...document.querySelectorAll('#map [data-group] rect')].map((e) => e.getBoundingClientRect());
+  geo.above = caps.map((c, i) => {   // the point above each name, where the amount goes at the end
+    const box = named.get(c.name.replace(/\s/g, ''));
+    if (box) return [box.left - world.left + box.width / 2, box.top - world.top];
+    const [x, y] = geo.middle[i], lines = [''], at = Math.round(y * s) * geo.w + Math.round(x * s);
+    let a = at, b = at;
+    while (geo.id[a] === i + 1) a--;
+    while (geo.id[b] === i + 1) b++;
+    const wide = (Math.min(at - a, b - at) / s) * 2 + (geo.W < 640 ? 3 : 8);
+    for (const word of c.name.split(' ')) {
+      const next = (lines.at(-1) + ' ' + word).trim();
+      if (pen.measureText(next).width <= wide) lines[lines.length - 1] = next; else lines.push(word);
+    }
+    const list = lines.filter(Boolean);
+    if (list.length > 3 || list.length * 11.5 > geo.size[i] * (geo.W < 640 ? 1.8 : 2.1) || list.some((t) => pen.measureText(t).width > wide)) return [x, y + 10];
+    const e = document.createElement('div');
+    e.className = 'name';
+    e.ariaHidden = 'true';
+    e.textContent = list.join('\n');
+    e.style.left = x + 'px';
+    e.style.top = y + 'px';
+    $('world').append(e);
+    const own = e.getBoundingClientRect(), plate = plates.find((q) => own.left < q.right && own.right > q.left && own.top < q.bottom && own.bottom > q.top);
+    if (plate) e.style.top = y + plate.bottom - own.top + 1 + 'px';
+    return [x, y - own.height / 2];
+  });
+}
+new ResizeObserver(later).observe($('world'));
+document.fonts.ready.then(later);
+
+// The water, the clay and the hills ------------------------------------------------------------
+const paint = `#version 300 es
+precision highp float;
+uniform vec2 size; uniform float ratio, time; uniform vec3 split; uniform vec4 ripples[8];
+uniform sampler2D land, ids, data;
+out vec4 color;
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+vec2 hash2(vec2 p) { return vec2(hash(p), hash(p + 17.7)); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+float cloud(vec2 p) { return noise(p) * .55 + noise(p * 2.1 + 9.) * .3 + noise(p * 4.3 + 3.) * .15; }
+// The distance to the nearest crack: zero on the line between two plates of dry clay.
+float crack(vec2 p) {
+  vec2 i = floor(p), f = fract(p); float a = 9., b = 9.;
+  for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) {
+    vec2 g = vec2(x, y); float d = length(g + hash2(i + g) * .9 - f);
+    if (d < a) { b = a; a = d; } else b = min(b, d);
+  }
+  return b - a;
+}
+float swell(vec2 p) {
+  float h = noise(p * .045 + vec2(time * .25, time * .17)) + .5 * noise(p * .11 - vec2(time * .3, -time * .2));
+  for (int i = 0; i < 8; i++) {
+    vec4 r = ripples[i];
+    if (r.w <= 0.) continue;
+    float d = length(p - r.xy) - r.z * 70.;
+    h += r.w * sin(d * .42) * exp(-d * d * .012) * exp(-r.z * 2.2) * 1.5;
+  }
+  return h;
+}
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, size.y * ratio - gl_FragCoord.y) / ratio, uv = p / size;
+  vec4 g = texture(land, uv);
+  int id = int(texture(ids, uv).r * 255. + .5);
+  float grain = hash(floor(p * 1.5)) - .5;
+  vec3 c;
+  if (id == 0) {                                   // hills with old terraces
+    float d = g.b + cloud(p * .006) * 70. - 20., step1 = fract(d / 38.);
+    c = mix(vec3(.745, .82, .63), vec3(.80, .865, .70), cloud(p * .013 + 4.));
+    c += .045 * smoothstep(.1, .0, step1) - .05 * smoothstep(.86, 1., step1);
+    c += grain * .022;
+    c = mix(vec3(.42, .56, .31), c, smoothstep(2., 9., g.b));
+  } else if (g.g < 0.) {                           // a grass bank between two fields
+    vec2 slope = vec2(dFdx(g.g), -dFdy(g.g));
+    c = vec3(.50, .635, .36) + .13 * dot(slope, vec2(-.6, -.8)) * ratio + grain * .06;
+    c += .05 * cloud(p * .09);
+  } else {
+    float row = split.x >= 0. && p.x > split.x ? 2. : 0.;
+    vec4 f = texelFetch(data, ivec2(id, int(row)), 0), m = texelFetch(data, ivec2(id, 1), 0);
+    float level = f.r, first = f.g, goal = f.b, leak = f.a, rank = g.r, soft = max(fwidth(rank), .002);
+    float lap = .012 * sin(time * 1.6 + float(id)) * smoothstep(0., .1, level);
+    float shore = 1. - level + lap * (split.x < 0. ? 1. : 0.);
+    float wet = smoothstep(shore - soft, shore + soft, rank);
+    // dry clay, dark and damp near the water, with cracks where the money runs away
+    vec3 clay = mix(vec3(.80, .765, .69), vec3(.885, .855, .785), cloud(p * .05)) + grain * .03;
+    clay *= 1. - .16 * smoothstep(3., 0., g.g);
+    clay = mix(clay, vec3(.60, .565, .48), .7 * smoothstep(shore - .09, shore, rank));
+    vec2 q = p / 11.; q += .35 * vec2(noise(p * .12), noise(p * .12 + 7.));
+    float open = smoothstep(.03, .75, leak), line = crack(q);
+    float gap = (1. - smoothstep(open * .16, open * .16 + .10, line)) * smoothstep(.0, .12, leak);
+    clay = mix(clay, vec3(.30, .25, .19), gap * (.45 + .5 * open));
+    float d = clamp((rank - shore) / max(level, .05), 0., 1.);
+    vec3 old = mix(vec3(.30, .60, .62), vec3(.055, .36, .44), smoothstep(0., .55, d));
+    vec3 fresh = mix(vec3(.62, .90, .82), vec3(.20, .70, .68), smoothstep(0., .5, d));
+    vec3 blue = mix(old, fresh, first < .999 ? smoothstep(1. - first + .015, 1. - first - .015, rank) : 0.);
+    blue = mix(blue, blue * .72, gap * open * .55 * smoothstep(.45, .0, d));
+    float h = swell(p), e = 1.5;
+    vec3 n = normalize(vec3(h - swell(p + vec2(e, 0)), h - swell(p + vec2(0, e)), .22));
+    float shine = pow(max(0., dot(n, normalize(vec3(-.35, -.5, .8)))), 26.);
+    blue += vec3(.85, .97, .95) * shine * .17 + .10 * (n.x + n.y) ;
+    blue += .22 * smoothstep(soft * 5., 0., abs(rank - shore - soft * 2.));   // foam at the edge
+    c = mix(clay, blue, wet);
+    // the target: a white line
+    if (goal > 0.) {
+      float mark = 1. - smoothstep(soft * .8, soft * 1.9, abs(rank - (1. - goal)));
+      c = mix(c, vec3(1.), mark * .9);
+    }
+    c += m.r * vec3(.16, .22, .18) * (.35 + .65 * smoothstep(16., 0., g.g));
+  }
+  if (split.x >= 0. && abs(p.x - split.x) < 1.6 && p.y > split.y && p.y < split.z) c = vec3(.08, .25, .18);
+  color = vec4(c, 1.);
+}`;
+
+const ripples = [];
+function ripple(x, y) { ripples.unshift({ x, y, age: 0 }); ripples.length = Math.min(ripples.length, 8); }
+
+const water = (() => {
+  const canvas = $('land'), gl = canvas.getContext('webgl2', { antialias: false });
+  /** Without WebGL the library map carries the water as a colour. */
+  const plain = {
+    load() {},
+    draw() {
+      shown.forEach((v, i) => {
+        const mark = $('map').querySelector(`[data-cap="${caps[i].id}"] [data-mark]`);
+        if (mark) mark.style.cssText = `fill:color-mix(in srgb, #0e5c70 ${Math.round(v.level * 100)}%, #e2dac8);stroke:#7fa25c;stroke-width:${1 + v.leak * 4}px`;
+      });
+    },
+  };
+  if (!gl) return plain;
+  const program = gl.createProgram();
+  for (const [type, text] of [[gl.VERTEX_SHADER, '#version 300 es\nin vec2 a; void main() { gl_Position = vec4(a, 0, 1); }'], [gl.FRAGMENT_SHADER, paint]]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, text);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) { console.error(gl.getShaderInfoLog(shader)); return plain; }
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.bindAttribLocation(program, 0, 'a');
+  gl.vertexAttribPointer(gl.getAttribLocation(program, 'a'), 2, gl.FLOAT, false, 0, 0);
+  const at = (name) => gl.getUniformLocation(program, name);
+  const texture = (unit, name, filter) => {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    for (const key of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, key, filter);
+    for (const key of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, key, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(at(name), unit);
+  };
+  texture(0, 'land', gl.LINEAR);
+  texture(1, 'ids', gl.NEAREST);
+  texture(2, 'data', gl.NEAREST);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  const cells = LAKE + 1, data = new Float32Array(cells * 3 * 4);
+  let ratio = 1;
+  return {
+    load() {
+      ratio = Math.min(devicePixelRatio || 1, 1.75);
+      canvas.width = Math.round(geo.W * ratio);
+      canvas.height = Math.round(geo.H * ratio);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, geo.w, geo.h, 0, gl.RGBA, gl.FLOAT, geo.out);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, geo.w, geo.h, 0, gl.RED, gl.UNSIGNED_BYTE, geo.id);
+    },
+    draw(time, split) {
+      const put = (row, i, ...v) => data.set(v, (row * cells + i) * 4);
+      caps.forEach((c, i) => {
+        put(0, i + 1, shown[i].level, share(c.start), share(c.target), room(i) ? shown[i].leak : 0);
+        put(1, i + 1, shown[i].glow, 0, 0, 0);
+        if (other) put(2, i + 1, share(other.now[i]), share(c.start), share(c.target), room(i) ? 1 - other.hold[i] : 0);
+      });
+      for (const row of [0, 2]) put(row, LAKE, lake.level, 1, 0, 0);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, cells, 3, 0, gl.RGBA, gl.FLOAT, data);
+      gl.uniform2f(at('size'), geo.W, geo.H);
+      gl.uniform1f(at('ratio'), ratio);
+      gl.uniform1f(at('time'), time);
+      gl.uniform3f(at('split'), split, ...geo.span);
+      gl.uniform4fv(at('ripples'), Array.from({ length: 8 }, (_, i) => (ripples[i] ? [ripples[i].x, ripples[i].y, ripples[i].age, 1] : [0, 0, 0, 0])).flat());
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+  };
+})();
+
+// The air above the land: the jet, the drops, the money that runs away --------------------------
+const air = $('air').getContext('2d');
+const jet = { from: 1, to: 1, x: 0, y: 0 }, drops = [];
+const curve = ([ax, ay], [bx, by], lift) => {
+  const cx = (ax + bx) / 2, cy = (ay + by) / 2 - lift;
+  return (t) => [(1 - t) ** 2 * ax + 2 * t * (1 - t) * cx + t * t * bx, (1 - t) ** 2 * ay + 2 * t * (1 - t) * cy + t * t * by];
+};
+function trace(way, a, b) {
+  air.beginPath();
+  for (let i = 0; i <= 36; i++) air.lineTo(...way(a + ((b - a) * i) / 36));
+}
+function sky(time, dt, split) {
+  const ratio = Math.min(devicePixelRatio || 1, 2), canvas = $('air');
+  if (canvas.width !== Math.round(geo.W * ratio) || canvas.height !== Math.round(geo.H * ratio)) {
+    canvas.width = Math.round(geo.W * ratio);
+    canvas.height = Math.round(geo.H * ratio);
+  }
+  air.setTransform(ratio, 0, 0, ratio, 0, 0);
+  air.clearRect(0, 0, geo.W, geo.H);
+  air.lineCap = 'round';
+  if (other) return amounts(split);
+  const here = geo.middle[current];
+
+  // Dark lines go to the fields that stand on this one. White lines go to the supplier that holds it back.
+  for (const t of heldBy(current)) {
+    trace(curve(here, geo.middle[t], 18), 0, 1);
+    air.setLineDash([]);
+    air.strokeStyle = '#3d2c1acc'; air.lineWidth = 1.6; air.stroke();
+    air.beginPath(); air.arc(...geo.middle[t], 4, 0, 7); air.fillStyle = '#3d2c1a'; air.fill();
+  }
+  if (room(current)) for (const s of weakest(current)) {
+    const way = curve(here, geo.middle[s], Math.hypot(here[0] - geo.middle[s][0], here[1] - geo.middle[s][1]) * 0.16);
+    const leak = 1 - state.hold[current];
+    trace(way, 0, 1);
+    air.setLineDash([]);
+    air.strokeStyle = '#0b4a58d9'; air.lineWidth = (pour ? 5 + leak * 9 : 5.5); air.stroke();
+    air.setLineDash(pour ? [14, 9] : [2, 8]);
+    air.lineDashOffset = calm.matches ? 0 : -time * (pour ? 190 : 26);
+    air.strokeStyle = pour ? '#a8efe0' : '#ffffff'; air.lineWidth = pour ? 1.5 + leak * 6 : 2.4; air.stroke();
+    air.setLineDash([]);
+    const [x, y] = geo.middle[s];
+    for (const k of [0, 0.5]) {   // it disappears in the ground of the weak supplier
+      const r = calm.matches ? k : 1 - ((time * (pour ? 1.5 : 0.45) + k) % 1);
+      air.beginPath(); air.arc(x, y, 3 + r * 13, 0, 7);
+      air.strokeStyle = `rgba(255,255,255,${1 - r * 0.8})`; air.lineWidth = 2; air.stroke();
+    }
+  }
+
+  // The jet from the lake to the field
+  if (pour) { jet.x = pour.x; jet.y = pour.y; jet.to = Math.min(1, jet.to + dt * 5); }
+  else if (jet.from < 1) { jet.to = 1; jet.from = calm.matches ? 1 : Math.min(1, jet.from + dt * 4.5); }
+  if (jet.from < 1) {
+    const lift = 90 + Math.hypot(jet.x - geo.lake[0], jet.y - geo.lake[1]) * 0.34, power = pour ? Math.min(1, 0.45 + pour.time * 0.3) : 0.6;
+    trace(curve(geo.lake, [jet.x, jet.y], -14), jet.from, jet.to);
+    air.strokeStyle = '#0d302233'; air.lineWidth = 11 * power + 3; air.stroke();
+    const way = curve(geo.lake, [jet.x, jet.y], lift);
+    trace(way, jet.from, jet.to);
+    for (const [ink, wide, dash] of [['#2b98a0b3', 15, []], ['#7fd9d0e6', 9.5, []], ['#ffffffe6', 3.4, [26, 15, 8, 19]]]) {
+      air.setLineDash(dash);
+      air.lineDashOffset = -time * 620;
+      air.strokeStyle = ink; air.lineWidth = wide * power; air.stroke();
+    }
+    air.setLineDash([]);
+    if (pour && jet.to >= 1 && !calm.matches) for (let i = 0; i < 3; i++) {
+      const a = Math.random() * 6.28, v = 40 + Math.random() * 110 * power;
+      drops.push({ x: jet.x, y: jet.y, u: Math.cos(a) * v, v: Math.sin(a) * v * 0.7 - 60, age: 0, r: 1 + Math.random() * 2.4 });
+    }
+  }
+  for (let i = drops.length; i--;) {
+    const d = drops[i];
+    d.age += dt; d.x += d.u * dt; d.y += d.v * dt; d.v += 260 * dt;
+    if (d.age > 0.55) { drops.splice(i, 1); continue; }
+    air.beginPath(); air.arc(d.x, d.y, d.r * (1 - d.age), 0, 7); air.fillStyle = '#eafffb'; air.fill();
+  }
+}
+/** At the end: the money of the two plans, on the two sides of the line. */
+function amounts(split) {
+  for (const [list, a, b] of [[plan, 0, split], [other.plan, split, geo.W]]) {
+    air.save();
+    air.beginPath(); air.rect(a, 0, b - a, geo.H); air.clip();
+    air.textAlign = 'center'; air.textBaseline = 'middle';
+    list.forEach((v, i) => {
+      if (v < 0.25) return;
+      const text = million(v), r = clamp(8 + Math.sqrt(v) * 3, 10, 20), x = geo.above[i][0], up = geo.above[i][1] - r + 1;
+      air.beginPath(); air.arc(x, up, r, 0, 7); air.fillStyle = '#f6faf0'; air.fill();
+      air.font = `700 ${clamp(r * 1.05, 12, 22)}px "DM Sans", sans-serif`; air.fillStyle = '#14291c'; air.fillText(text, x, up + 1);
+    });
+    air.restore();
+  }
+}
+
+// The clock -------------------------------------------------------------------------------------
+let last = performance.now(), clock = 0;
+function frame(stamp) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.12, (stamp - last) / 1000);
+  if (!geo || (!pour && drops.length === 0 && jet.from >= 1 && sweep >= 1 && dt < 0.03)) return;   // about 30 pictures a second at rest
+  last = stamp;
+  if (!calm.matches) clock += dt;
+  flow(dt);
+  const ease = calm.matches ? 1 : 1 - Math.exp(-dt * 7);
+  shown.forEach((v, i) => {
+    v.level += (share(state.now[i]) - v.level) * ease;
+    v.leak += (1 - state.hold[i] - v.leak) * ease;
+    v.glow = Math.max(0, v.glow - dt * 1.6);
+  });
+  lake.level += (left() / BUDGET - lake.level) * ease;
+  for (const r of ripples) r.age += dt;
+  while (ripples.length && ripples[ripples.length - 1].age > 2) ripples.pop();
+  if (other && sweep < 1) {
+    sweep = Math.min(1, sweep + dt / 3);   // the greedy plan comes in and stays, because its largest amounts are on the left
+    slide(500 + 500 * Math.cos(Math.PI * sweep));
+  }
+  const box = $('place').getBoundingClientRect(), base = $('world').getBoundingClientRect();
+  const split = other ? box.left - base.left + splitAt(+$('split').value) : -1;
+  water.draw(clock, split);
+  sky(clock, dt, split);
+}
+count();
+requestAnimationFrame(frame);
+setTimeout(() => { rival ??= greedy(); }, 600);
+</script>
+</body>
+</html>

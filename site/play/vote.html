@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Quiet Vote</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="A playable workshop vote on a sample bank. Eight leaders score twelve capabilities in silence, and the page shows where they split and which three talks to hold.">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+  :root {
+    color-scheme: light;
+    --table: #ee957c; --ink: #26110d; --soft: #5a2a1f; --slab: #f3f3f1; --quiet: #5d5a5a; --hole: #c9432a;
+    --display: 'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif;
+    --name: 210px; --tail: 104px; --move: 620ms;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--table); color: var(--ink); font: 16px/1.45 'DM Sans', system-ui, sans-serif; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  h1, h2, h3, p, ol, ul { margin: 0; padding: 0; }
+  ol, ul { list-style: none; }
+
+  .stage { display: grid; grid-template-columns: minmax(300px, 396px) minmax(0, 940px); justify-content: center; gap: 28px; min-height: 100vh; padding: 24px 26px 26px; align-items: start; }
+  .say { display: flex; flex-direction: column; gap: 16px; min-height: calc(100vh - 50px); }
+  h1 { font: 700 50px/0.98 var(--display); letter-spacing: -0.03em; text-wrap: balance; }
+  .lead { font-size: 18px; line-height: 1.4; max-width: 34ch; }
+  .small { font-size: 13px; line-height: 1.45; color: var(--soft); max-width: 52ch; }
+  .foot { margin-top: auto; display: grid; gap: 8px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .tools button, .tools a { min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; font-size: 15px; color: inherit; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+  .tools :hover { text-decoration-thickness: 2px; }
+  .turn { align-self: start; min-height: 60px; padding: 0 30px; border-radius: 30px; background: var(--ink); color: #fff; font: 700 20px/1 var(--display); box-shadow: 0 5px 0 #7d2c1b; transition: transform .12s, box-shadow .12s; }
+  .turn:hover { transform: translateY(2px); box-shadow: 0 3px 0 #7d2c1b; }
+  .turn:active { transform: translateY(5px); box-shadow: 0 0 0 #7d2c1b; }
+  .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  [hidden] { display: none !important; }
+
+  /* Facts for the capability that is open */
+  .facts h2 { font: 600 15px/1.3 'DM Sans', sans-serif; margin-bottom: 10px; }
+  .facts ul { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; max-width: 350px; }
+  .facts li { font-size: 13px; line-height: 1.25; }
+  .facts b { display: block; font: 700 19px/1.2 var(--display); }
+  .tube { height: 132px; border-radius: 9px; background: #d97a60; box-shadow: inset 0 3px 6px #8a372566; position: relative; overflow: hidden; margin-bottom: 5px; }
+  .tube i { position: absolute; inset: auto 0 0; background: var(--ink); height: calc(var(--v) * 20%); transition: height .35s cubic-bezier(.3,1.3,.5,1); }
+
+  /* The plaster slab */
+  .slab { position: relative; background: var(--slab) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .27 0 0 0 0 .27 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+    border-radius: 18px; padding: 12px 18px 16px; box-shadow: 0 1px 0 #fff inset, 0 7px 0 #c9c3c0, 0 9px 3px #8e3b28, 0 26px 44px #6b221359; }
+  .rail { display: flex; justify-content: space-between; gap: 2px; margin: 0 -6px; }
+  .rail button { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; border-radius: 22px; font: 600 14.5px/1 'Barlow Semi Condensed', sans-serif; }
+  .rail button:disabled { color: inherit; cursor: default; }
+  .rail button:enabled:not([aria-pressed=true]):hover { background: #0000000d; }
+  .rail button[aria-pressed=true] { background: var(--ink); color: #fff; }
+  .scale { display: grid; grid-template-columns: var(--name) repeat(5, 1fr) var(--tail); font: 600 14px/22px 'Barlow Semi Condensed', sans-serif; text-align: center; color: var(--quiet); }
+  .scale :first-child { grid-column: 2; }
+  .board { position: relative; transition: height var(--move) cubic-bezier(.5,0,.2,1); }
+  .row { position: absolute; inset: 0 0 auto; height: var(--h); transition: transform var(--move) cubic-bezier(.5,0,.2,1), height var(--move) cubic-bezier(.5,0,.2,1); }
+  .name { position: absolute; left: 0; top: 0; width: calc(var(--name) - 12px); height: 100%; display: flex; align-items: center; font: 600 17px/1.12 'Barlow Semi Condensed', sans-serif; transition: color .3s; }
+  .verdict { position: absolute; right: 0; top: 0; width: calc(var(--tail) - 14px); height: 100%; display: flex; align-items: center; font: 500 14px/1.1 'Barlow Semi Condensed', sans-serif; color: var(--quiet); opacity: 0; transition: opacity .4s; }
+  .verdict[data-k=camps] { color: #9c2a14; font-weight: 700; }
+  .pits { position: absolute; left: var(--name); right: var(--tail); top: 0; height: 100%; display: grid; grid-template-columns: repeat(5, 1fr); }
+  .pit { position: relative; min-width: 0; height: 100%; }
+  .pit::before { content: ''; position: absolute; inset: 4px 3px; border-radius: 26px; background: #e5e3e0; box-shadow: inset 0 4px 7px #5b3a3247, inset 0 -2px 2px #fff, 0 1px 0 #fff; transition: background .2s; }
+  .pit::after { content: attr(data-s); position: absolute; inset: 0; display: grid; place-items: center; font: 700 44px/1 var(--display); color: #b9b2ae; text-shadow: 0 1px 0 #fff; opacity: 0; }
+  .row.open .pit::after { place-items: end center; padding-bottom: 16px; }
+  .row.open .pit::after { opacity: 1; }
+  .row.open .pit::before { border-radius: 40px; }
+  .row.open .pit.near::before { background: #d3cdc9; }
+  .pit:focus-visible { outline: 0; }
+  .pit:focus-visible::before { outline: 3px solid var(--ink); outline-offset: -1px; }
+  [data-phase=vote] .row:not(.open) .pit, [data-phase=average] .pit { pointer-events: none; }
+  [data-phase=vote] .row:not(.open):not(.done) .pit::before { opacity: .45; }
+  [data-phase=vote] .row:not(.open):not(.done) .name { color: #8b8583; }
+  .row.open .name { font: 700 27px/1.02 var(--display); letter-spacing: -0.02em; }
+  [data-phase=turned] .pit:hover::before { background: #d3cdc9; }
+  [data-phase=turned].settled .verdict { opacity: 1; }
+  .mean { position: absolute; left: 0; top: 0; z-index: 3; width: 46px; height: 46px; margin: -23px; border-radius: 50%; display: grid; place-items: center; font: 700 17px/1 var(--display); background: radial-gradient(circle at 34% 28%, #fff, #cfcac7 58%, #a9a29e); box-shadow: 0 4px 6px #3b1d1566; pointer-events: none; opacity: 0; scale: .3; transition: opacity .3s, scale .45s cubic-bezier(.3,1.6,.5,1); }
+  .mean.on { opacity: 1; scale: 1; }
+  .mean.shake { animation: shake .09s linear infinite alternate; }
+  .mean.on.burst { opacity: 0; scale: 2.1; transition-duration: .25s; }
+
+  .crack { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; clip-path: inset(-40px 0 105% 0); }
+  .settled .crack { clip-path: inset(-40px 0 -10px 0); transition: clip-path 1.1s cubic-bezier(.6,0,.5,1); }
+  .moving .crack { opacity: 0; transition: none; }
+  .crack .rim { fill: #fff; } .crack .deep { fill: #6d1c0d; } .crack .hole { fill: var(--hole); } .crack .hair { fill: none; stroke: #7a3a2c; stroke-width: 1.3; stroke-linejoin: round; }
+
+  /* One vote */
+  .bead { --d: 25px; position: relative; flex: none; display: inline-grid; place-items: center; width: var(--d); height: var(--d); border-radius: 50%; color: var(--t); font: 700 14px/1 'Barlow Semi Condensed', sans-serif; font-style: normal;
+    background: radial-gradient(circle at 33% 25%, #ffffffd9 0 5%, #ffffff52 16%, #fff0 38%), radial-gradient(circle at 50% 40%, var(--c) 52%, color-mix(in oklab, var(--c), #000 42%)); box-shadow: 0 2px 3px #3b1d1580; }
+  .bead.you { font-size: 12.5px; }
+  .bead::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff, #cfcac7 58%, #a19a96); opacity: 0; }
+  .beads .fly { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transition: transform var(--move) cubic-bezier(.5,0,.2,1), opacity .25s; }
+  .beads .bead { position: absolute; left: calc(var(--d) / -2); top: calc(var(--d) / -2); transition: opacity .25s, filter .25s; }
+  .fly.closed .bead::after { opacity: 1; }
+  .fly.off { opacity: 0; }
+  .fly.held { z-index: 4; transition-duration: .16s; }
+  .fly.held .bead { box-shadow: 0 9px 9px #3b1d1566; animation: hang 1.5s ease-in-out infinite alternate; }
+  .fly.drop { transition: transform .42s cubic-bezier(.35,1.55,.5,1), opacity .2s; }
+  .fly.flip .bead { animation: flip .62s var(--wait, 0s) both; }
+  .fly.flip .bead::after { animation: cover .62s var(--wait, 0s) step-end both; }
+  .fly.dim .bead { opacity: .13; filter: saturate(.3); }
+  @keyframes shake { from { transform: translate(-1.5px, 1px); } to { transform: translate(1.5px, -1px); } }
+  @keyframes hang { to { transform: translateY(-4px); } }
+  @keyframes flip { 50% { transform: scaleX(.04); } }
+  @keyframes cover { 0% { opacity: 1; } 50%, 100% { opacity: 0; } }
+
+  /* The agenda */
+  .agenda { display: grid; gap: 13px; }
+  .agenda li { display: grid; grid-template-columns: 62px 1fr; gap: 0 12px; padding-top: 11px; border-top: 2px solid var(--ink); }
+  .agenda .min { font: 700 38px/.9 var(--display); letter-spacing: -.04em; }
+  .agenda .min small { display: block; font: 500 13px/1.6 'DM Sans', sans-serif; letter-spacing: 0; }
+  .agenda h3 { font: 700 19px/1.1 var(--display); letter-spacing: -.01em; }
+  .sides { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0 5px; font-weight: 700; font-size: 15px; }
+  .sides span { display: inline-flex; align-items: center; } .sides .bead { --d: 23px; margin-right: -3px; font-size: 13px; } .sides .bead.you { font-size: 11px; } .sides b { margin-left: 8px; }
+  .agenda p { font-size: 14px; line-height: 1.35; }
+  .first .say .in { animation: rise .5s both 1.7s; } .first .agenda li:nth-child(1) { animation-delay: 1.1s; } .first .agenda li:nth-child(2) { animation-delay: 1.3s; } .first .agenda li:nth-child(3) { animation-delay: 1.5s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  textarea { width: 100%; height: 150px; font: 14px/1.4 'DM Sans', sans-serif; padding: 10px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); }
+  .told h1 { font-size: 35px; }
+  .told .say { gap: 13px; } .told .lead { font-size: 17px; }
+
+  /* The full bank */
+  .full { background: var(--slab); padding: 30px 26px 34px; }
+  .head { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px 48px; align-items: end; }
+  .full > * { max-width: 1346px; margin-inline: auto; }
+  .full h2 { font: 700 34px/1.05 var(--display); letter-spacing: -.025em; text-wrap: balance; }
+  .full .lead { max-width: 60ch; margin-top: 10px; font-size: 17px; }
+  .key { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 14px; font-size: 15px; }
+  .key i { display: inline-block; width: 16px; height: 16px; border-radius: 4px; margin-right: 7px; vertical-align: -2px; box-shadow: 0 0 0 1px #0003 inset; }
+  #map { height: clamp(560px, 100vh - 250px, 900px); margin-top: 14px; }
+  .probe { display: grid; gap: 10px; min-height: 118px; }
+  .probe h3 { font: 700 20px/1.1 var(--display); } .probe p { font-size: 14px; color: var(--quiet); }
+  .strip { display: grid; grid-template-columns: repeat(5, 1fr); }
+  .strip > span { min-height: 54px; margin: 0 3px; border-radius: 26px; background: #e5e3e0; box-shadow: inset 0 4px 7px #5b3a3247, inset 0 -2px 2px #fff; display: flex; flex-wrap: wrap; gap: 1px; justify-content: center; align-content: center; padding: 3px 5px; } .strip .bead { --d: 22px; }
+
+  @media (max-width: 1240px) { .stage { grid-template-columns: 300px minmax(0, 1fr); } .rail button { font-size: 13.5px; gap: 4px; padding: 0 3px; } }
+  @media (max-width: 1100px) { :root { --name: 168px; --tail: 84px; } .stage { grid-template-columns: 290px minmax(0, 1fr); gap: 22px; padding: 20px 18px; } h1 { font-size: 42px; } .rail button { font-size: 0; gap: 0; } .rail button .bead { --d: 28px; } .name { font-size: 16px; } .row.open .name { font-size: 23px; } }
+  @media (max-width: 900px) {
+    :root { --name: 0px; --tail: 0px; }
+    .stage { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; padding: 16px 12px 24px; } .say { display: contents; } .slab { margin: 14px 0; padding: 8px 8px 14px; } .agenda, #you, .foot { order: 1; }
+    h1, .told h1 { font-size: 34px; } .lead { font-size: 16px; margin-top: 8px; max-width: 60ch; }
+    .facts { margin-top: 12px; } .facts h2 { font-size: 14px; margin-bottom: 6px; } .facts ul { max-width: none; } .tube { height: 30px; } .facts b { font-size: 16px; }
+    .turn { margin: 14px 0 0; width: 100%; } .agenda { margin: 14px 0; } .foot { margin-top: 14px; } .agenda p { font-size: 15px; }
+    .rail { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; } .rail button { font-size: 13px; gap: 4px; padding: 0 2px; } .rail button .bead { --d: 22px; } [data-phase=vote] .rail, [data-phase=average] .rail { display: none; }
+    .scale { grid-template-columns: repeat(5, 1fr); } .scale :first-child { grid-column: 1; }
+    .name { height: 24px; width: 74%; font-size: 15px; line-height: 1; } .row.open .name { height: 34px; width: 100%; font-size: 22px; }
+    .verdict { height: 24px; width: auto; } .pits { top: 22px; height: calc(100% - 22px); } .row.open .pits { top: 32px; height: calc(100% - 32px); } .pit::before { inset: 1px 2px 3px; }
+    [data-phase=vote] .row:not(.open) .pits { opacity: 0; } [data-phase=vote] .row:not(.open):not(.done) .name { opacity: 0; }
+    .full { padding: 32px 12px; } .head { grid-template-columns: 1fr; } .full h2 { font-size: 30px; } #map { height: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<main class="stage" data-phase="vote">
+  <section class="say">
+    <div>
+      <h1 id="title">Where do we disagree?</h1>
+      <p class="lead" id="lead" style="margin-top:12px"></p><p id="live" class="unseen" aria-live="polite"></p>
+    </div>
+    <div class="facts" id="facts"><h2></h2><ul></ul></div>
+    <button class="turn" id="turn" hidden>Turn the votes over</button>
+    <ol class="agenda" id="agenda" hidden></ol>
+    <p class="in" id="you" hidden></p>
+    <div class="foot">
+      <textarea id="text" readonly hidden aria-label="The agenda as text"></textarea>
+      <div class="tools">
+        <button id="copy" hidden>Copy agenda</button><a id="all" href="#full" hidden>Full bank</a>
+        <button id="sound" aria-pressed="false">Play sound</button><button id="again">Start again</button>
+      </div>
+      <p class="small" id="rule"></p>
+    </div>
+  </section>
+  <section class="slab" aria-label="The votes">
+    <div class="rail" id="rail" role="group" aria-label="Follow one leader"></div>
+    <div class="scale" aria-hidden="true"><span>1 weak</span><span>2</span><span>3</span><span>4</span><span>5 strong</span></div>
+    <div class="board" id="board"><div id="rows"></div><svg class="crack" id="crack" aria-hidden="true"></svg><div id="means"></div><div class="beads" id="beads" aria-hidden="true"></div></div>
+  </section>
+</main>
+<section class="full" id="full" hidden>
+  <div class="head"><div><h2 id="fullTitle"></h2><p class="lead" id="fullLead"></p><div class="key" id="key"></div></div><div class="probe" id="probe" aria-live="polite"></div></div>
+  <div id="map"></div>
+</section>
+
+<script type="module">
+import { createAtlas, mount } from '../lib/capviz.js';
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const raw = await (await fetch('../models/retail-bank.json')).json();
+const atlas = createAtlas(raw);
+const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+// Twelve capabilities from all eight domains, picked by hand.
+const DECK = ['fraud', 'pricing', 'ledger', 'advice', 'kyc', 'data-platform', 'aml', 'capital', 'payment-processing', 'talent', 'customer-analytics', 'platforms'];
+const caps = new Map(atlas.leaves.map((n) => [n.id, n]));
+
+// ---------- The seven invented roles are the seven units of the model ----------
+const LOOK = { personal: ['P', 'Personal'], business: ['B', 'Business'], 'operations-unit': ['O', 'Operations'], 'risk-unit': ['R', 'Risk'], 'finance-unit': ['F', 'Finance'], 'technology-unit': ['T', 'Technology'], functions: ['G', 'Functions'] };
+const roles = atlas.sets.get('units').items.map((u) => ({
+  id: u.id, name: u.name, color: u.color, letter: LOOK[u.id][0], short: LOOK[u.id][1],
+  runs: new Set(u.nodes.flatMap((n) => (n.leaves?.length ? n.leaves : [n])).map((n) => n.id)),
+}));
+const YOU = { id: 'you', name: 'You', short: 'You', letter: 'You', color: '#1d1514', runs: new Set() };
+const everyone = [...roles, YOU];
+
+// The rule: recorded maturity, plus 1 if the role runs it, minus 1 if the role only depends on it.
+const needs = (role, id) => atlas.links.filter((l) => l.from.id === id && role.runs.has(l.to.id));
+function scoreOf(role, id) {
+  const m = atlas.number('maturity', caps.get(id));
+  const shift = role.runs.has(id) ? 1 : needs(role, id).length ? -1 : 0;
+  return Math.max(1, Math.min(5, shift < 0 ? Math.floor(m + shift) : Math.ceil(m + shift)));
+}
+
+// ---------- What pattern do the votes make? ----------
+const WORD = { camps: 'Two camps', lone: 'One voice apart', spread: 'Wide spread', calm: 'Agreement' };
+function read(id, votes) { // votes: [{ role, s }]
+  const s = votes.map((v) => v.s), n = s.length, low = Math.min(...s), high = Math.max(...s);
+  let sum = 0, cut = null;
+  for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) sum += Math.abs(s[i] - s[j]);
+  for (let a = 1; a <= 3; a++) { // Two groups: at least 2 points apart, with at most one vote between them.
+    const lo = s.filter((x) => x <= a), hi = s.filter((x) => x >= a + 2), mid = n - lo.length - hi.length, small = Math.min(lo.length, hi.length);
+    if (small && mid <= 1 && (!cut || mid < cut.mid || (mid === cut.mid && small > cut.small))) cut = { mid, small, top: Math.max(...lo), bottom: Math.min(...hi), a };
+  }
+  const kind = cut?.small >= 2 ? 'camps' : cut?.small === 1 && !cut.mid ? 'lone' : high - low >= 2 ? 'spread' : 'calm';
+  const split = kind === 'camps' || kind === 'lone';
+  const down = votes.filter((v) => (split ? v.s <= cut.a : v.s === low)), up = votes.filter((v) => (split ? v.s >= cut.a + 2 : v.s === high));
+  const apart = sum / (n * (n - 1) / 2);
+  return { id, kind, votes, up, down, apart, mean: s.reduce((a, b) => a + b) / n, importance: atlas.number('importance', caps.get(id)), heat: apart * atlas.number('importance', caps.get(id)), at: split ? (cut.top + cut.bottom) / 2 : 0, gap: split ? cut.bottom - cut.top : 0 };
+}
+
+// ---------- State ----------
+let mine, now, hover, order, results, follow, round = 0;
+const stage = document.querySelector('.stage'), board = $('board');
+const phase = (p) => (p ? (stage.dataset.phase = p) : stage.dataset.phase);
+const wait = (ms) => { const r = round; return new Promise((ok) => setTimeout(() => r === round && ok(), calmMotion.matches ? 0 : ms)); };
+const nameOf = (id) => caps.get(id).name;
+
+function bead(role) {
+  const b = el('i', 'bead' + (role === YOU ? ' you' : ''), role.letter);
+  b.style.setProperty('--c', role.color);
+  b.style.setProperty('--t', ['#E2662F', '#F2B632', '#9FB4BC'].includes(role.color) ? '#1b0f0c' : '#fff');
+  return b;
+}
+
+const rows = new Map();
+for (const id of DECK) {
+  const row = el('div', 'row'), pits = el('div', 'pits');
+  row.setAttribute('role', 'group'); row.setAttribute('aria-label', nameOf(id));
+  for (let s = 1; s <= 5; s++) { const p = el('button', 'pit'); p.dataset.s = s; p.setAttribute('aria-label', `Score ${s} for ${nameOf(id)}`); pits.append(p); }
+  const verdict = el('span', 'verdict'), mean = el('b', 'mean');
+  row.append(el('span', 'name', nameOf(id)), pits, verdict); $('rows').append(row); $('means').append(mean);
+  const flies = everyone.map((role) => { const f = el('div', 'fly'); f.append(bead(role)); $('beads').append(f); return { role, f }; });
+  rows.set(id, { row, pits: [...pits.children], verdict, mean, flies, y: 0, h: 0 });
+}
+for (const role of everyone) {
+  const b = el('button'); b.append(bead(role), role.short); b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', `Follow ${role.name}`); b.title = role.name;
+  b.onclick = () => { follow = follow === role ? null : role; marks(); };
+  $('rail').append(b);
+}
+function marks() {
+  [...$('rail').children].forEach((b, i) => b.setAttribute('aria-pressed', everyone[i] === follow));
+  for (const r of rows.values()) for (const { role, f } of r.flies) f.classList.toggle('dim', !!follow && role !== follow);
+}
+
+// ---------- Geometry: every row and every bead has one place ----------
+function layout() {
+  const css = getComputedStyle(document.documentElement), narrow = innerWidth <= 900;
+  const W = board.clientWidth, nameW = parseFloat(css.getPropertyValue('--name')), tail = parseFloat(css.getPropertyValue('--tail'));
+  const pitW = (W - nameW - tail) / 5, x = (s) => nameW + (s - 0.5) * pitW;
+  const base = narrow ? 70 : Math.max(46, Math.min(58, (innerHeight - 160) / 12)), voting = phase() === 'vote';
+  let y = 0;
+  order.forEach((id, i) => {
+    const r = rows.get(id), open = voting && i === now, done = voting && i < now;
+    r.h = !voting ? base : open ? (narrow ? 134 : base * 2.6) : narrow ? (done ? 28 : 5) : (base * 9.4) / 11;
+    r.y = y; y += r.h;
+    r.row.classList.toggle('open', open); r.row.classList.toggle('done', done);
+    r.row.style.transform = `translateY(${r.y}px)`; r.row.style.setProperty('--h', r.h + 'px');
+    r.pits.forEach((p) => { p.tabIndex = !voting || open ? 0 : -1; p.classList.toggle('near', open && +p.dataset.s === hover); });
+    const most = narrow ? 3 : 4, d = Math.min(26, (pitW - 6) / most), top = narrow ? (open ? 32 : 22) : 0, mid = r.y + top + (r.h - top) / 2;
+    const put = (f, px, py, k = d / 25) => (f.style.transform = `translate(${px}px, ${py}px) scale(${k})`);
+    const got = results.get(id), avg = got && x(got.mean);
+    r.mean.style.translate = `${avg ?? 0}px ${mid}px`;
+    for (const { role, f } of r.flies) {
+      const k = everyone.indexOf(role);
+      f.classList.toggle('held', open && role === YOU);
+      f.classList.toggle('off', voting && !done && !(open && role === YOU));
+      f.classList.toggle('closed', phase() !== 'turned' && (phase() === 'average' || role !== YOU));
+      if (phase() === 'average') put(f, avg, mid);
+      else if (phase() === 'turned') { // Beads that share a score sit together, in one line or in two.
+        const s = got.votes.find((v) => v.role === role).s, mates = got.votes.filter((v) => v.s === s), n = mates.length, at = mates.findIndex((v) => v.role === role);
+        const first = n <= most ? n : Math.ceil(n / 2), line = at < first ? 0 : 1, len = line ? n - first : first, step = first > most ? (pitW - 6 - d) / (first - 1) : d;
+        put(f, x(s) + ((line ? at - first : at) - (len - 1) / 2) * step, mid + (n <= most ? 0 : (line - 0.5) * d * 0.88));
+      } else if (role === YOU) {
+        if (open) put(f, x(hover), mid - r.h * (narrow ? 0.16 : 0.2), 1.9);
+        else if (done) narrow ? put(f, W - 72, r.y + 14, 0.88) : put(f, x(mine[id]), mid);
+        else put(f, x(3), mid, 0.6);
+      } else put(f, W - (narrow ? 50 : tail - 24) + k * (narrow ? 6 : 9), (narrow ? r.y + 14 : mid) - (done ? 0 : 34), 0.8);
+    }
+  });
+  board.style.height = y + 'px';
+  crack(x, narrow);
+}
+
+/** The slab breaks where two camps stand apart. The gap in points gives the width of the crack. */
+function crack(x, narrow) {
+  const svg = $('crack'); svg.replaceChildren();
+  if (phase() !== 'turned') return;
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5;
+  const path = (cls, d, dx = 0, dy = 0) => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('class', cls); p.setAttribute('d', d); if (dx || dy) p.setAttribute('transform', `translate(${dx} ${dy})`); svg.append(p); };
+  const runs = []; let run = null;
+  order.forEach((id, i) => {
+    const got = results.get(id), r = rows.get(id), y = r.y + (narrow ? 22 : 0), h = r.h - (narrow ? 22 : 0); // On a phone the names lie between the rows, so each row breaks alone.
+    if (narrow) run = null;
+    if (got.kind === 'camps') { if (!run) runs.push((run = [])); run.push({ x: x(got.at), y, h, w: 3 + got.gap * 3.2, top: i === 0 }); } else run = null;
+    if (got.kind === 'lone') { let d = `M${x(got.at)} ${y + 3}`; for (let k = 1; k <= 7; k++) d += `L${x(got.at) + rnd() * 13} ${y + 3 + ((h - 6) * k) / 7}`; path('hair', d); }
+  });
+  for (const list of runs) {
+    const pts = [];
+    list.forEach((c, i) => {
+      if (!i) pts.push([c.x + 8, c.y - (c.top ? 0 : 3), 0.5]);
+      const before = list[i - 1];
+      if (before && Math.abs(before.x - c.x) > 20) for (let k = 1; k <= 5; k++) pts.push([before.x + ((c.x - before.x) * k) / 6 + rnd() * 10, c.y + rnd() * 5, 3.2]);
+      for (let k = 0; k < 6; k++) pts.push([c.x + rnd() * 17, c.y + 5 + ((c.h - 10) * k) / 5 + rnd() * 3, c.w * (0.8 + rnd() * 0.6)]);
+      if (i === list.length - 1) pts.push([c.x - 6, c.y + c.h + 1, 0.4]);
+    });
+    const side = (sign) => pts.map(([px, py, w], i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      return `${(px - (sign * w * (b[1] - a[1])) / l).toFixed(1)} ${(py + (sign * w * (b[0] - a[0])) / l).toFixed(1)}`;
+    });
+    const d = 'M' + side(1).join('L') + 'L' + side(-1).reverse().join('L') + 'Z';
+    path('rim', d, 1.6, 1.6); path('deep', d); path('hole', d, 1.4, 2.6);
+    pts.forEach(([px, py], i) => { if (i % 4 === 2) { const way = rnd() > 0 ? 1 : -1; path('hair', `M${px} ${py}l${way * 15} ${rnd() * 10}l${way * 11} ${8 + rnd() * 8}`); } });
+  }
+}
+
+// ---------- Play ----------
+function start() {
+  round++; mine = {}; now = 0; hover = 3; order = [...DECK]; results = new Map(); follow = null; marks();
+  phase('vote'); stage.classList.remove('settled', 'told', 'first', 'moving');
+  for (const b of $('rail').children) b.disabled = true; $('full').hidden = true;
+  for (const r of rows.values()) { r.mean.className = 'mean'; r.flies.forEach(({ f }) => { f.classList.remove('flip', 'drop'); f.getAnimations().forEach((a) => a.cancel()); }); $('rows').append(r.row); }
+  for (const id of ['turn', 'agenda', 'you', 'copy', 'all', 'text']) $(id).hidden = true;
+  $('facts').hidden = false; $('title').textContent = 'Where do we disagree?';
+  $('rule').textContent = 'You and seven invented roles vote at the same time. Keys 1 to 5 also vote. The bank and its values are invented samples.';
+  ask();
+}
+function ask() {
+  const id = DECK[now], g = caps.get(id).group;
+  $('live').textContent = `${now + 1} of ${DECK.length}: ${nameOf(id)}`;
+  $('lead').textContent = `Eight leaders score in silence. Drop your black bead on 1 to 5: how good is the bank at this? ${now + 1}\u00a0of\u00a0${DECK.length}.`;
+  $('facts').querySelector('h2').textContent = `What you know about ${g.name}`;
+  const list = $('facts').querySelector('ul');
+  if (!list.children.length) for (const k of ['People', 'Process', 'Data', 'Technology', 'Governance']) { const li = el('li'), t = el('div', 'tube'); t.append(el('i')); li.append(t, el('b'), ' ' + k); li.dataset.k = k.toLowerCase(); list.append(li); }
+  for (const li of list.children) { const v = atlas.number(li.dataset.k, g); li.querySelector('i').style.setProperty('--v', v); li.querySelector('b').textContent = v; }
+  layout();
+}
+function drop(s) {
+  if (phase() !== 'vote' || now >= DECK.length) return;
+  const id = DECK[now], r = rows.get(id), keys = r.row.contains(document.activeElement);
+  mine[id] = s; hover = s;
+  r.flies.forEach(({ f }, i) => { f.classList.add('drop'); f.style.transitionDelay = i === 7 ? '0s' : i * 25 + 'ms'; });
+  chime([s], 0);
+  now++;
+  if (now < DECK.length) { ask(); if (keys) rows.get(DECK[now]).pits[s - 1].focus({ preventScroll: true }); return; }
+  layout(); average();
+}
+const count = () => { for (const id of DECK) results.set(id, read(id, everyone.map((role) => ({ role, s: role === YOU ? mine[id] : scoreOf(role, id) })))); };
+async function average() {
+  await wait(650);
+  count(); phase('average');
+  for (const r of rows.values()) r.flies.forEach(({ f }) => { f.classList.remove('drop', 'held'); f.style.transitionDelay = '0s'; });
+  for (const id of DECK) { const m = rows.get(id).mean; m.textContent = results.get(id).mean.toFixed(1); m.classList.add('on'); }
+  const all = [...results.values()].map((r) => r.mean);
+  $('facts').hidden = true; $('turn').hidden = false;
+  $('lead').textContent = `The average does not say. It is one number for each row, from ${Math.min(...all).toFixed(1)} to ${Math.max(...all).toFixed(1)}. A report often stops here. The eight votes are still closed.`;
+  layout(); $('turn').focus({ preventScroll: true });
+}
+async function turnOver() {
+  if (phase() !== 'average') return;
+  phase('turned'); $('turn').hidden = true; $('lead').textContent = 'Every row had eight votes in it.';
+  const old = new Map(); for (const r of rows.values()) for (const { f } of r.flies) old.set(f, f.style.transform);
+  layout();
+  if (innerWidth <= 900) document.querySelector('.slab').scrollIntoView({ behavior: calmMotion.matches ? 'auto' : 'smooth', block: 'start' });
+  DECK.forEach((id, i) => {
+    const r = rows.get(id), delay = 450 + i * 140, now = round;
+    r.mean.classList.add('shake');
+    setTimeout(() => now === round && r.mean.classList.add('burst'), calmMotion.matches ? 0 : delay);
+    chime(results.get(id).votes.map((v) => v.s), delay / 1000 + 0.35);
+    if (calmMotion.matches) return;
+    r.flies.forEach(({ f }, k) => { // Up and out of the pile, then down into the pit.
+      const to = f.style.transform, lift = `translateY(-${26 + (k % 3) * 10}px)`;
+      f.animate([{ transform: old.get(f), easing: 'cubic-bezier(.2,.7,.4,1)' }, { transform: `${lift} ${to} scale(1.35)`, offset: 0.62, easing: 'cubic-bezier(.6,0,.9,.6)' }, { transform: to, offset: 0.86 }, { transform: `translateY(-5px) ${to}`, offset: 0.93 }, { transform: to }], { duration: 780, delay: delay + k * 14, fill: 'backwards' });
+      f.style.setProperty('--wait', delay + k * 14 + 'ms'); f.classList.add('flip');
+    });
+  });
+  await wait(450 + 12 * 140 + 1500);
+  settle();
+}
+/** Sort the rows by heat, open the cracks, and write the agenda. */
+function settle() {
+  order = [...DECK].sort((a, b) => results.get(b).heat - results.get(a).heat);
+  for (const id of DECK) { const r = rows.get(id), got = results.get(id); r.verdict.textContent = WORD[got.kind]; r.verdict.dataset.k = got.kind; }
+  const again = stage.classList.contains('settled'), now = round;
+  stage.classList.toggle('first', !again); stage.classList.add('moving');
+  layout(); agenda();
+  setTimeout(() => { if (now === round) { stage.classList.add('settled'); stage.classList.remove('moving'); } }, calmMotion.matches ? 0 : 640);
+  for (const b of $('rail').children) b.disabled = false;
+  const focus = document.activeElement; $('rows').append(...order.map((id) => rows.get(id).row)); if (focus !== document.activeElement) focus.focus({ preventScroll: true });
+  if ($('full').hidden) fullBank();
+}
+
+// ---------- The agenda ----------
+const list = (names) => (names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1));
+const span = (votes) => { const s = votes.map((v) => v.s), a = Math.min(...s), b = Math.max(...s); return a === b ? String(a) : `${a} to ${b}`; };
+function minutes(top) {
+  const sum = top.reduce((a, r) => a + r.heat, 0) || 1, m = top.map((r) => Math.max(10, Math.round((60 * r.heat) / sum / 5) * 5));
+  m[0] += 60 - m.reduce((a, b) => a + b); return m;
+}
+function talkText(got) {
+  const pick = (side, test) => { const yes = side.filter(test); return (yes.length ? yes : side).slice(0, 2).map((v) => (v.role === YOU ? 'you' : v.role.short)); };
+  const user = got.down.find((v) => needs(v.role, got.id).length), link = user && needs(user.role, got.id)[0];
+  const high = list(pick(got.up, (v) => v.role.runs.has(got.id))), low = list(pick(got.down, (v) => needs(v.role, got.id).length));
+  const who = got.kind === 'spread' ? `First agree what a ${got.up[0].s} means. Then ${high} must compare with ${low}.` : got.kind === 'calm' ? 'A short check is enough.' : `${high[0].toUpperCase() + high.slice(1)} must talk to ${low}.`;
+  const between = got.kind === 'camps' && ![...got.up, ...got.down].some((v) => v.role === YOU) ? ' You stand on the crack.' : '';
+  return who + between + (link ? ` Start with ${link.to.name}: it depends on this.` : '');
+}
+function agenda() {
+  const top = order.slice(0, 3).map((id) => results.get(id)), min = minutes(top), out = $('agenda'), camps = order.filter((id) => results.get(id).kind === 'camps');
+  out.replaceChildren(...top.map((got, i) => {
+    const li = el('li', 'in'), m = el('div', 'min', min[i]), box = el('div'), sides = el('div', 'sides');
+    m.append(el('small', '', 'minutes'));
+    for (const side of got.kind === 'calm' ? [got.votes] : [got.up, got.down]) { const s = el('span'); s.append(...side.map((v) => bead(v.role)), el('b', '', 'say ' + span(side))); sides.append(s); }
+    box.append(el('h3', '', nameOf(got.id)), sides, el('p', '', talkText(got))); li.append(m, box); return li;
+  }));
+  stage.classList.add('told'); $('title').textContent = $('live').textContent = 'Three talks, 60 minutes';
+  const n = camps.length, words = ['None', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+  $('lead').textContent = `${words[n]} of 12 rows ${n === 1 ? 'splits' : 'split'} in two camps. Move a black bead: one vote can change a talk.`;
+  // How far is each role from the player?
+  const far = roles.map((role) => ({ role, d: DECK.reduce((a, id) => a + Math.abs(mine[id] - scoreOf(role, id)), 0) / 12 })).sort((a, b) => a.d - b.d);
+  const same = (d) => list(far.filter((x) => x.d === d).map((x) => x.role.short));
+  const cold = camps.map((id) => results.get(id)).filter((r) => !top.includes(r) && r.importance <= 3)[0];
+  $('you').textContent = `Your votes are nearest to ${same(far[0].d)}, and farthest from ${same(far.at(-1).d)}.` + (cold ? ` Leave ${nameOf(cold.id)}: two camps, but its importance is only ${cold.importance} of 5.` : '');
+  $('rule').textContent = 'Each invented role votes the recorded maturity, plus 1 if it runs the capability, or minus 1 if it only depends on it, from 1 to 5. Half points round up, or down if it only depends. Talks rank by the mean distance between two votes, times importance. These are our assumptions, on an invented sample bank.';
+  for (const id of ['agenda', 'you', 'copy', 'all']) $(id).hidden = false;
+  $('text').value = `Three talks, 60 minutes\n\n` + top.map((got, i) => `${min[i]} min  ${nameOf(got.id)}\n${list(got.up.map((v) => v.role.name))}: ${span(got.up)}. ${list(got.down.map((v) => v.role.name))}: ${span(got.down)}.\n${talkText(got)}`).join('\n\n') + `\n\n${$('you').textContent}\n(Invented sample bank)`;
+}
+
+// ---------- The same rule on all 87 capabilities ----------
+const PAINT = { camps: '#C9432A', lone: '#EE957C', spread: '#F5CDBF', calm: '#FFFFFF' };
+let map;
+function fullBank() {
+  $('full').hidden = false;
+  const all = new Map(atlas.leaves.map((n) => [n.id, read(n.id, roles.map((role) => ({ role, s: scoreOf(role, n.id) })))]));
+  const num = (k, nodes = atlas.leaves) => nodes.filter((n) => all.get(n.id).kind === k).length;
+  const by = atlas.domains.map((d) => ({ d, n: num('camps', d.leaves) })).sort((a, b) => b.n - a.n), none = by.filter((x) => !x.n).map((x) => x.d.name);
+  $('fullTitle').textContent = `The bank breaks in ${by[0].d.name}`;
+  $('fullLead').textContent = `The seven roles vote on all ${atlas.leaves.length} capabilities. In ${by[0].d.name}, ${by[0].n} of ${by[0].d.leaves.length} have two camps: two or more votes on each side, 2 or more points apart, and at most one vote between. ${none.length ? `${list(none)} ${none.length === 1 ? 'has' : 'have'} none. ` : ''}Press a capability to see its votes.`;
+  $('key').replaceChildren(...Object.keys(WORD).map((k) => { const s = el('span'), i = el('i'); i.style.background = PAINT[k]; s.append(i, `${WORD[k]}: ${num(k)}`); return s; }));
+  const copy = structuredClone(raw);
+  copy.measures.pattern = { label: 'Votes', type: 'category', categories: Object.fromEntries(Object.keys(WORD).map((k) => [k, { label: WORD[k], color: PAINT[k] }])) };
+  for (const d of copy.roots) for (const g of d.children) for (const c of g.children) c.pattern = all.get(c.id).kind;
+  const show = (id) => {
+    const got = all.get(id); if (!got) return;
+    const head = el('div'), strip = el('div', 'strip');
+    head.append(el('h3', '', nameOf(id)), el('p', '', `${WORD[got.kind]}. Average ${got.mean.toFixed(1)}${got.votes.some((v) => v.s === Math.round(got.mean)) ? '.' : `, and no role says ${Math.round(got.mean)}.`}`));
+    for (let s = 1; s <= 5; s++) { const pit = el('span'); pit.append(...got.votes.filter((v) => v.s === s).map((v) => bead(v.role))); strip.append(pit); }
+    $('probe').replaceChildren(head, strip);
+  };
+  const options = { model: createAtlas(copy), view: 'map', theme: { base: 'light', ground: '#F3F3F1', ink: '#26110D', domains: Array(8).fill('#6E6461') }, fonts: 'atlas', controls: false, legend: false, frame: 'figure', interactive: true, tooltip: true, encode: { color: 'pattern' }, selected: 'ledger', onSelect: show };
+  // `fit: 'box'` stops at a height of 1.5 times the width, so a narrow screen gets a tall drawing of its own.
+  Object.assign(options, innerWidth <= 560 ? { fit: 'width', width: 366, height: 1560 } : innerWidth <= 900 ? { fit: 'width', width: 860, height: 1000 } : { fit: 'box' });
+  map ? map.update(options) : (map = mount($('map'), options));
+  show('ledger');
+}
+
+// ---------- Sound: one note for each score. The same score is one note, a split is a hard chord. ----------
+let audio = null;
+function chime(scores, after) {
+  if (!audio) return;
+  const t = audio.currentTime + after, note = [147, 208, 262, 370, 523];
+  for (const s of new Set(scores)) {
+    const o = audio.createOscillator(), g = audio.createGain(), much = scores.filter((x) => x === s).length / scores.length;
+    o.type = 'triangle'; o.frequency.value = note[s - 1];
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05 + 0.09 * much, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.8);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.85);
+  }
+}
+
+// ---------- Input ----------
+const slab = document.querySelector('.slab');
+const under = (e) => { const b = rows.get(DECK[now])?.pits; if (!b) return 0; const a = b[0].getBoundingClientRect(), z = b[4].getBoundingClientRect(); return e.clientX < a.left || e.clientX > z.right ? 0 : Math.max(1, Math.min(5, Math.ceil(((e.clientX - a.left) / (z.right - a.left)) * 5))); };
+const aim = (s) => { if (s && s !== hover) { hover = s; layout(); } };
+slab.addEventListener('pointermove', (e) => { if (phase() === 'vote' && e.pointerType === 'mouse') aim(under(e)); });
+slab.addEventListener('focusin', (e) => { if (phase() === 'vote' && e.target.matches('.pit:focus-visible')) aim(+e.target.dataset.s); });
+slab.addEventListener('click', (e) => {
+  const pit = e.target.closest('.pit');
+  if (phase() === 'vote') { const s = pit ? +pit.dataset.s : e.pointerType === 'mouse' && !e.target.closest('.rail') ? under(e) : 0; if (s) drop(s); return; }
+  if (phase() !== 'turned' || !pit || !stage.classList.contains('settled')) return;
+  const id = DECK.find((k) => rows.get(k).row.contains(pit)); mine[id] = +pit.dataset.s;
+  chime([mine[id]], 0); rows.get(id).flies.forEach(({ f }) => f.classList.remove('flip')); count(); settle();
+});
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (phase() === 'vote' && /^[1-5]$/.test(e.key)) return drop(+e.key);
+  if (!/^Arrow(Left|Right)$/.test(e.key)) return;
+  const pit = document.activeElement?.closest?.('.pit'), step = e.key === 'ArrowLeft' ? -1 : 1, set = pit ? [...pit.parentNode.children] : phase() === 'vote' ? rows.get(DECK[now])?.pits : null;
+  if (!set) return;
+  e.preventDefault(); set[Math.max(0, Math.min(4, (pit ? set.indexOf(pit) : hover - 1) + step))].focus();
+});
+$('turn').onclick = turnOver;
+$('again').onclick = () => { start(); scrollTo(0, 0); };
+$('all').onclick = (e) => { e.preventDefault(); $('full').scrollIntoView({ behavior: calmMotion.matches ? 'auto' : 'smooth' }); };
+$('sound').onclick = async () => {
+  try { if (audio) { await audio.close(); audio = null; } else { audio = new AudioContext(); await audio.resume(); chime([1, 5], 0); } } catch { audio = null; }
+  $('sound').textContent = audio ? 'Mute' : 'Play sound'; $('sound').setAttribute('aria-pressed', !!audio);
+};
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('text').value); $('copy').textContent = 'Copied'; setTimeout(() => ($('copy').textContent = 'Copy agenda'), 1600); }
+  catch { $('text').hidden = false; $('text').focus(); $('text').select(); }
+};
+let size = '';
+new ResizeObserver(() => { if (size === (size = innerWidth + 'x' + innerHeight)) return; board.style.setProperty('--move', '0ms'); layout(); requestAnimationFrame(() => board.style.removeProperty('--move')); }).observe(slab.parentElement);
+start();
+document.fonts?.ready.then(() => layout());
+</script>
+</body>
+</html>
