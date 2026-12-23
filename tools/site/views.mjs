@@ -205,7 +205,7 @@ function viewPage(id, i) {
   const [band, bandInk] = bands[view.family]
   const size = text.wide ? wide : beside
   const large = scene(id, size, { uid: 'l' })
-  const narrow = scene(id, text.phone, { uid: 'n' })
+  const narrow = scene(id, text.phone, { uid: 'n', ...text.look })
   const less = [600, text.low ? 360 : 480]
   const own = draw(createAtlas(smallest(id)), onGround(id), {
     width: less[0],
@@ -223,6 +223,7 @@ function viewPage(id, i) {
     ground: text.ground,
     large: size,
     narrow: text.phone,
+    look: text.look,
     small: less,
     choose: text.choose,
     play: text.play,

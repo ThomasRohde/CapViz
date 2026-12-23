@@ -7,7 +7,7 @@ export default {
     'A complete business capability map for a general insurer: 93 capabilities with descriptions, from pricing to claims. Download it for Excel. Free, without sign-up.',
   ground: '#bfe3ea',
   cover: 'iris',
-  views: ['territory', 'iris', 'bedrock', 'shockwave', 'pulse', 'transit'],
+  views: ['map', 'territory', 'iris', 'bedrock', 'shockwave', 'pulse', 'transit'],
   typical:
     'An insurer sells a promise, and keeps it when a claim comes. In this model, claims and technology take 40% of the money, and policies stand on the oldest systems. Prices, reserves and reinsurance use the same facts about risks, so a large storm tests all of them at the same time.',
   questions: [

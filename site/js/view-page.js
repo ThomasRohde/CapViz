@@ -79,12 +79,18 @@ const own = Object.fromEntries([...given].filter(([k]) => !k.startsWith('by-')))
 const [moving, from] = setup.play ?? []
 const plays = moving && !calm.matches && given.get(moving) === null
 
+// A narrow window can also have its own names and its own smallest letter.
+const form = () =>
+  phone.matches
+    ? { ...size(setup.narrow), ...setup.look }
+    : { ...size(setup.large), ...(setup.look && { names: 'full', minText: 0 }) }
+
 handle = mount(stage, {
   atlas,
   view,
   params: { ...setup.params, ...own },
   ...(channel ? { encode: { [channel]: wanted } } : {}),
-  ...size(phone.matches ? setup.narrow : setup.large),
+  ...form(),
   fonts: 'atlas',
   controls: true,
   onDraw: (scene) => scene && tell(scene),
@@ -115,9 +121,7 @@ if (channel) {
   stage.append(row)
 }
 host.replaceChildren(stage)
-phone.addEventListener('change', () =>
-  handle.update({ ...size(phone.matches ? setup.narrow : setup.large), motion: 0 }),
-)
+phone.addEventListener('change', () => handle.update({ ...form(), motion: 0 }))
 
 /** Move the slider from its first value to the value of the page. A touch or a key stops it. */
 function play() {

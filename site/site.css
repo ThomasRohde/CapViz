@@ -606,6 +606,7 @@
 }
 .source .tabs {
   border-color: #31505e;
+  padding-right: 84px;
 }
 .source .tabs button[aria-pressed='true'] {
   color: #fff;
@@ -624,10 +625,15 @@
     monospace;
   tab-size: 2;
 }
+.source-note {
+  margin-top: 10px;
+  font-size: 15px;
+}
 .source .link {
   position: absolute;
   right: 1px;
-  bottom: 0;
+  top: 0;
+  min-height: 56px;
   padding: 10px 20px;
   background: var(--night);
 }

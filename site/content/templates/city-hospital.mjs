@@ -7,7 +7,7 @@ export default {
     'A business capability map for a hospital: 54 capabilities with descriptions, from triage to discharge. Download it for Excel. Free, without sign-up.',
   ground: '#eef7f3',
   cover: 'transit',
-  views: ['territory', 'transit', 'iris', 'score', 'pulse', 'shockwave'],
+  views: ['map', 'territory', 'transit', 'iris', 'score', 'pulse', 'shockwave'],
   typical:
     'A hospital works day and night, and a patient crosses many departments. In this model, clinical care takes more than half of the budget. Beds, theatres and discharge decide how many patients get help, and many capabilities need the same patient record.',
   questions: [

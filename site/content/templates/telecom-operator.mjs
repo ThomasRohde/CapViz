@@ -7,7 +7,7 @@ export default {
   description:
     'A complete capability model for an operator with mobile, broadband and TV. It has 8 domains, 27 groups and 88 capabilities, and you can change all of them.',
   ground: '#e8f1ff',
-  views: ['shockwave', 'transit', 'bedrock', 'pulse', 'territory'],
+  views: ['map', 'shockwave', 'transit', 'bedrock', 'pulse', 'territory'],
   typical:
     'Most of the money goes to a few capabilities that build and run the network. The work that connects the customer to the network, such as orders, fault diagnosis and the record of each cable, is cheap, and many other capabilities need it. New phones in September and the sales in November decide when a large change is possible.',
   questions: [

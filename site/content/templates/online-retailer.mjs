@@ -7,7 +7,7 @@ export default {
     'A complete business capability map for an online shop: 91 capabilities with descriptions, from range and pricing to returns. Download it for Excel. Free, without sign-up.',
   ground: '#fbeee6',
   cover: 'pulse',
-  views: ['territory', 'pulse', 'transit', 'relief', 'iris', 'shockwave'],
+  views: ['map', 'territory', 'pulse', 'transit', 'relief', 'iris', 'shockwave'],
   typical:
     'A customer sees the shop, but most of the money goes to other places. In this model, marketing, the warehouse and delivery take more than half of it. The shop itself is strong. Return inspection and product records are weak, and the load is highest in November and December.',
   questions: [

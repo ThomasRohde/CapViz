@@ -303,7 +303,7 @@ function begin(source, order = null) {
   $('#report').hidden = true; $('#game').hidden = false;
   $('#source').value = source; $('#source').disabled = !!order;
   $('#again').textContent = order ? 'Back to the report' : 'Restart';
-  say(order ? 'You see the better order. The teams follow it alone.' : `Repair takes ${SOURCE_HOURS} hours. Manual work in another room is ready in ${handTimes()}. Click three rooms to send your teams.`);
+  say(order ? 'You see the better order. The teams follow it alone.' : `Lose as few product hours as you can. Repair takes ${SOURCE_HOURS} hours. Click three rooms to keep them open by hand, after ${handTimes()}.`);
   build(); refresh();
   setTimeout(() => betterOrder(source), 400);
 }

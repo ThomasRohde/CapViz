@@ -7,7 +7,7 @@ export default {
     'A complete business capability map for a manufacturer with its own plants: 84 capabilities with descriptions, from design to service. Download it for Excel. Free, without sign-up.',
   ground: '#ffcf4a',
   cover: 'sealevel',
-  views: ['territory', 'sealevel', 'shockwave', 'bedrock', 'fog', 'transit'],
+  views: ['map', 'territory', 'sealevel', 'shockwave', 'bedrock', 'fog', 'transit'],
   typical:
     'Production takes more than a third of the money in this model, and the skill in production and quality is high. The technology that connects design, plant and service is the weak place. Spare parts and repair continue for years after the sale.',
   questions: [

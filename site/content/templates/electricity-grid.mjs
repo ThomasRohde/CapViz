@@ -7,7 +7,7 @@ export default {
   description:
     'A complete capability model for a company that builds and runs a local electricity grid. It has 8 domains, 21 groups and 73 capabilities, from the forecast of the load to the work after a storm.',
   ground: '#fff6dd',
-  views: ['shockwave', 'score', 'iris', 'fog', 'loom'],
+  views: ['map', 'shockwave', 'score', 'iris', 'fog', 'loom'],
   typical:
     'A grid company is often strong where a fault is dangerous: control of the large lines, repair and safety. It knows less about the last streets, where electric cars, heat pumps and solar roofs connect. Storms in winter and construction in summer use the same crews.',
   questions: [

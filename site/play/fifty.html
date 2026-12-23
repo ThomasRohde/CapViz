@@ -96,7 +96,7 @@
   <div id="side">
     <div id="top">
       <h1 id="title">Where does the next euro do the most?</h1>
-      <p id="lead">Hold on a field. Money raises its maturity.</p>
+      <p id="lead">Press and hold a field to pour money in. Spend 50 million where it helps most, then compare your plan with ours.</p>
     </div>
     <div id="dock">
       <div id="lake"><div id="left">50.0</div><span>million euro</span></div>
@@ -234,10 +234,10 @@ function tell() {
     ? `Maturity ${c.start} → ${now.toFixed(1)}. Target ${c.target}.`
     : `Maturity ${c.start}. Target ${c.target}.`));
   if (plan[current] > 0.04) lines.push(p(`You gave ${plan[current].toFixed(1)} million.`));
-  if (!room(current)) lines.push(p('It is at its target. All money runs away here.', 'lost'));
+  if (!room(current)) lines.push(p('It is at its target. All money is lost here.', 'lost'));
   else if (weak.length) {
-    lines.push(p(`${Math.round((1 - state.hold[current]) * 100)} cents of each euro run away.`, 'lost'));
-    lines.push(p(`Weakest supplier${weak.length > 1 ? 's' : ''}: ${weak.map((s) => `${caps[s].name}\u00a0(${+state.now[s].toFixed(1)})`).slice(0, 2).join(', ')}.`));
+    lines.push(p(`${Math.round((1 - state.hold[current]) * 100)} cents of each euro are lost here.`, 'lost'));
+    lines.push(p(`It depends on ${weak.length > 1 ? 'weak capabilities' : 'a weak capability'}: ${weak.map((s) => `${caps[s].name}\u00a0(${+state.now[s].toFixed(1)})`).slice(0, 2).join(', ')}.`));
   } else lines.push(p('Each euro has its full effect.'));
   if (held) lines.push(p(`It holds back ${held} other${held > 1 ? 's' : ''}.`));
   $('hint').replaceChildren(...lines);

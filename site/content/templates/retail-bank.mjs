@@ -7,7 +7,7 @@ export default {
     'A complete business capability map for a retail bank: 87 capabilities with descriptions, from onboarding to risk. Download it for Excel. Free, without sign-up.',
   ground: '#e8f1ff',
   cover: 'territory',
-  views: ['territory', 'iris', 'shockwave', 'transit', 'loom', 'fog'],
+  views: ['map', 'territory', 'iris', 'shockwave', 'transit', 'loom', 'fog'],
   typical:
     'Technology and data take more than a quarter of the money in this model. A payment cannot wait, so other parts of the bank feel a failure in hours. New rules arrive each year, and they often meet the same few groups, such as customer checks and data.',
   questions: [
