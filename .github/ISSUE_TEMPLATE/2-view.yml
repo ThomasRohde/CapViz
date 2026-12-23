@@ -1,0 +1,43 @@
+name: A view looks wrong
+description: Names on top of each other, a strange shape, a missing capability, or a finding that is not true.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This page is public. Do not post confidential data.** Change the names and the numbers first, or make a small model that shows the same problem.
+  - type: input
+    id: view
+    attributes:
+      label: Which view?
+      description: Or give the link from Atlas. A link holds the view and its options, but not your model.
+      placeholder: Territory map
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What looks wrong?
+      description: A picture helps. You can drop it here. Look for confidential names in the picture too.
+    validations:
+      required: true
+  - type: textarea
+    id: model
+    attributes:
+      label: The model, or a small part of it
+      description: As JSON, or as rows from a sheet. If you use one of the sample models, write its name.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: size
+    attributes:
+      label: The width, the theme and the browser
+      placeholder: 1200 pixels, dark, Chrome 143
+  - type: checkboxes
+    id: public
+    attributes:
+      label: Before you send it
+      options:
+        - label: The text, the picture and the model have no confidential data.
+          required: true

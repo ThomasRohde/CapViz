@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A security problem
+    url: https://github.com/ThomasRohde/CapViz/security/policy
+    about: Do not write it in a public issue. This page tells you how to report it in private.
+  - name: How do I do this?
+    url: https://thomasrohde.github.io/CapViz/docs/
+    about: The guides to the library, the model, the views and the app.
