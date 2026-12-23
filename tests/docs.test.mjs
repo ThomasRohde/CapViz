@@ -2,8 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { measureRoles, setRoles, views } from '../dist/capviz.js'
 import { guide } from '../tools/guide.mjs'
 
+const site = 'https://thomasrohde.github.io/CapViz/'
+const roles = [...Object.keys(measureRoles), ...Object.keys(setRoles)]
 const pages = [
   'README.md',
   ...readdirSync('docs')
@@ -21,6 +24,14 @@ const anchors = (text) =>
 
 test('the page about the views agrees with the code', () => {
   assert.equal(read('docs/views.md'), guide(), 'Run node tools/guide.mjs')
+})
+
+test('the README names each view, and the guide to the model each role', () => {
+  const start = read('README.md')
+  for (const v of views)
+    assert.ok(start.includes(`[${v.title}](${site}views/${v.id}/)`), 'README.md: ' + v.title)
+  const model = read('docs/model.md')
+  for (const role of roles) assert.ok(model.includes('`' + role + '`'), 'docs/model.md: ' + role)
 })
 
 test('each link in the guides goes to a file and a heading that exist', () => {
