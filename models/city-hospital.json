@@ -227,7 +227,7 @@
     {
      "id": "surgery",
      "name": "Surgery",
-     "occupancy": [34, 33, 34, 36, 40, 45, 56, 69, 83, 95, 105, 105, 103, 94, 84, 71, 55, 46, 40, 35, 34, 33, 34, 35],
+     "occupancy": [34, 33, 34, 36, 40, 45, 56, 69, 83, 95, 105, 105, 103, 97, 84, 71, 55, 46, 40, 35, 34, 33, 34, 35],
      "children": [
       {
        "id": "pre-operative-assessment",
@@ -243,8 +243,8 @@
       },
       {
        "id": "operating-theatres",
-       "name": "Operating Theatres",
-       "short": "Theatres",
+       "name": "Surgical Operations",
+       "short": "Surgical operations",
        "performance": 74,
        "ambition": 88,
        "priority": 5,
@@ -444,8 +444,8 @@
       },
       {
        "id": "blood-sciences",
-       "name": "Blood Sciences",
-       "short": "Blood sciences",
+       "name": "Blood Testing",
+       "short": "Blood tests",
        "performance": 82,
        "ambition": 88,
        "priority": 4,
@@ -456,7 +456,8 @@
       },
       {
        "id": "microbiology",
-       "name": "Microbiology",
+       "name": "Microbiology Testing",
+       "short": "Microbiology",
        "performance": 76,
        "ambition": 85,
        "priority": 4,
@@ -580,7 +581,8 @@
       },
       {
        "id": "transport",
-       "name": "Transport",
+       "name": "Patient Transport",
+       "short": "Transport",
        "performance": 61,
        "ambition": 75,
        "priority": 2,
@@ -671,8 +673,8 @@
     },
     {
      "id": "patient-experience",
-     "name": "Patient Experience",
-     "short": "Patient experience",
+     "name": "Patient Feedback Handling",
+     "short": "Patient feedback",
      "ambition": 80,
      "priority": 3,
      "budget": 0.6,
@@ -688,8 +690,8 @@
    "children": [
     {
      "id": "rostering",
-     "name": "Rostering",
-     "short": "Rosters",
+     "name": "Staff Rostering",
+     "short": "Rostering",
      "performance": 46,
      "ambition": 85,
      "priority": 5,
@@ -710,6 +712,17 @@
      "risk": "Medium"
     },
     {
+     "id": "payroll",
+     "name": "Payroll",
+     "performance": 79,
+     "ambition": 80,
+     "priority": 1,
+     "budget": 1.1,
+     "staff": 12,
+     "reviewed": "2025-02-05",
+     "risk": "Low"
+    },
+    {
      "id": "clinical-training",
      "name": "Clinical Training",
      "short": "Clinical training",
@@ -723,8 +736,8 @@
     },
     {
      "id": "staff-wellbeing",
-     "name": "Staff Wellbeing",
-     "short": "Wellbeing",
+     "name": "Staff Wellbeing Support",
+     "short": "Staff wellbeing",
      "ambition": 75,
      "priority": 3,
      "budget": 0.7,
@@ -745,7 +758,7 @@
      "children": [
       {
        "id": "electronic-patient-record",
-       "name": "Electronic Patient Record",
+       "name": "Patient Record Management",
        "short": "Patient record",
        "performance": 59,
        "ambition": 90,
@@ -756,9 +769,21 @@
        "risk": "Medium"
       },
       {
+       "id": "enterprise-architecture",
+       "name": "Enterprise Architecture",
+       "short": "Architecture",
+       "performance": 39,
+       "ambition": 75,
+       "priority": 3,
+       "budget": 0.5,
+       "staff": 4,
+       "reviewed": "2025-10-08",
+       "risk": "Medium"
+      },
+      {
        "id": "data-and-analytics",
-       "name": "Data and Analytics",
-       "short": "Analytics",
+       "name": "Data Analysis and Reporting",
+       "short": "Data analysis",
        "performance": 42,
        "ambition": 80,
        "priority": 4,
@@ -812,8 +837,8 @@
       },
       {
        "id": "sterile-services",
-       "name": "Sterile Services",
-       "short": "Sterile services",
+       "name": "Instrument Sterilisation",
+       "short": "Sterilisation",
        "performance": 81,
        "ambition": 88,
        "priority": 4,
@@ -837,6 +862,122 @@
      ]
     }
    ]
+  },
+  {
+   "id": "leadership",
+   "name": "Leadership and Finance",
+   "short": "Leadership",
+   "children": [
+    {
+     "id": "direction",
+     "name": "Direction and Control",
+     "short": "Direction",
+     "children": [
+      {
+       "id": "strategic-planning",
+       "name": "Strategic Planning",
+       "short": "Strategy",
+       "performance": 66,
+       "ambition": 80,
+       "priority": 3,
+       "budget": 0.9,
+       "staff": 6,
+       "reviewed": "2026-02-11",
+       "risk": "Low"
+      },
+      {
+       "id": "change-portfolio",
+       "name": "Change Portfolio Management",
+       "short": "Change portfolio",
+       "performance": 43,
+       "ambition": 75,
+       "priority": 3,
+       "budget": 1.2,
+       "staff": 9,
+       "reviewed": "2025-05-07",
+       "risk": "Medium"
+      },
+      {
+       "id": "hospital-risk",
+       "name": "Hospital Risk Management",
+       "short": "Hospital risk",
+       "performance": 61,
+       "ambition": 80,
+       "priority": 4,
+       "budget": 0.7,
+       "staff": 6,
+       "reviewed": "2026-06-03",
+       "risk": "Medium"
+      },
+      {
+       "id": "legal-claims",
+       "name": "Legal Advice and Claims Handling",
+       "short": "Law and claims",
+       "performance": 68,
+       "ambition": 75,
+       "priority": 2,
+       "budget": 1.3,
+       "staff": 8,
+       "reviewed": "2025-07-02",
+       "risk": "Low"
+      },
+      {
+       "id": "internal-audit",
+       "name": "Internal Audit",
+       "short": "Internal audit",
+       "performance": 72,
+       "ambition": 80,
+       "priority": 2,
+       "budget": 0.6,
+       "staff": 5,
+       "reviewed": "2026-08-19",
+       "risk": "Low"
+      }
+     ]
+    },
+    {
+     "id": "finance",
+     "name": "Finance and Purchasing",
+     "short": "Finance",
+     "children": [
+      {
+       "id": "financial-planning",
+       "name": "Financial Planning and Control",
+       "short": "Financial plan",
+       "performance": 64,
+       "ambition": 80,
+       "priority": 3,
+       "budget": 1.9,
+       "staff": 18,
+       "reviewed": "2026-04-22",
+       "risk": "Medium"
+      },
+      {
+       "id": "treatment-billing",
+       "name": "Treatment Coding and Billing",
+       "short": "Coding and billing",
+       "performance": 57,
+       "ambition": 85,
+       "priority": 3,
+       "budget": 2.1,
+       "staff": 31,
+       "reviewed": "2025-11-12",
+       "risk": "Medium"
+      },
+      {
+       "id": "purchasing",
+       "name": "Purchasing",
+       "performance": 59,
+       "ambition": 75,
+       "priority": 3,
+       "budget": 1.6,
+       "staff": 14,
+       "reviewed": "2025-03-26",
+       "risk": "Medium"
+      }
+     ]
+    }
+   ]
   }
  ],
  "links": [
@@ -850,8 +991,8 @@
   { "from": "electronic-patient-record", "to": "theatre-scheduling", "delay": 3 },
   { "from": "electronic-patient-record", "to": "discharge-planning", "delay": 3 },
   { "from": "electronic-patient-record", "to": "patient-registration", "delay": 0.5 },
-  { "from": "cyber-security", "to": "electronic-patient-record", "delay": 1 },
-  { "from": "cyber-security", "to": "medical-device-integration", "delay": 1 },
+  { "from": "cyber-security", "to": "electronic-patient-record", "delay": 72 },
+  { "from": "cyber-security", "to": "medical-device-integration", "delay": 72 },
   { "from": "medical-device-integration", "to": "resuscitation", "delay": 1 },
   { "from": "medical-device-integration", "to": "anaesthesia", "delay": 1 },
   { "from": "patient-registration", "to": "clinical-triage", "delay": 1 },
@@ -910,7 +1051,32 @@
   { "from": "data-and-analytics", "to": "flow-coordination", "delay": 12 },
   { "from": "data-and-analytics", "to": "waiting-list-management", "delay": 72 },
   { "from": "incident-learning", "to": "clinical-training", "delay": 168 },
-  { "from": "clinical-audit", "to": "incident-learning", "delay": 168 }
+  { "from": "clinical-audit", "to": "incident-learning", "delay": 168 },
+  { "from": "electronic-patient-record", "to": "treatment-billing", "delay": 24 },
+  { "from": "discharge-planning", "to": "treatment-billing", "delay": 48 },
+  { "from": "treatment-billing", "to": "financial-planning", "delay": 168 },
+  { "from": "financial-planning", "to": "purchasing", "delay": 336 },
+  { "from": "financial-planning", "to": "strategic-planning", "delay": 720 },
+  { "from": "strategic-planning", "to": "change-portfolio", "delay": 720 },
+  { "from": "enterprise-architecture", "to": "change-portfolio", "delay": 720 },
+  { "from": "enterprise-architecture", "to": "electronic-patient-record", "delay": 1440 },
+  { "from": "change-portfolio", "to": "electronic-patient-record", "delay": 720 },
+  { "from": "incident-learning", "to": "hospital-risk", "delay": 336 },
+  { "from": "clinical-audit", "to": "hospital-risk", "delay": 336 },
+  { "from": "incident-learning", "to": "legal-claims", "delay": 168 },
+  { "from": "hospital-risk", "to": "internal-audit", "delay": 336 },
+  { "from": "internal-audit", "to": "purchasing", "delay": 720 },
+  { "from": "purchasing", "to": "medicine-supply", "delay": 168 },
+  { "from": "purchasing", "to": "sterile-services", "delay": 168 },
+  { "from": "rostering", "to": "payroll", "delay": 240 },
+  { "from": "payroll", "to": "financial-planning", "delay": 336 },
+  { "from": "point-of-care-testing", "to": "emergency-assessment", "delay": 2 },
+  { "from": "image-acquisition", "to": "interventional-radiology", "delay": 2 },
+  { "from": "rostering", "to": "mental-health-care", "delay": 12 },
+  { "from": "prescribing", "to": "mental-health-care", "delay": 6 },
+  { "from": "safeguarding", "to": "discharge-planning", "delay": 24 },
+  { "from": "patient-experience", "to": "incident-learning", "delay": 168 },
+  { "from": "staff-wellbeing", "to": "rostering", "delay": 336 }
  ],
  "sets": {
   "pathways": {
@@ -1096,7 +1262,21 @@
       "cyber-security",
       "medical-device-integration",
       "facilities-maintenance",
-      "sterile-services"
+      "sterile-services",
+      "payroll",
+      "enterprise-architecture",
+      "strategic-planning",
+      "change-portfolio",
+      "hospital-risk",
+      "legal-claims",
+      "internal-audit",
+      "financial-planning",
+      "treatment-billing",
+      "purchasing",
+      "recovery-care",
+      "interventional-radiology",
+      "infection-prevention",
+      "data-and-analytics"
      ]
     },
     {
@@ -1121,7 +1301,9 @@
       "flow-coordination",
       "rostering",
       "facilities-maintenance",
-      "catering-and-cleaning"
+      "catering-and-cleaning",
+      "point-of-care-testing",
+      "infection-prevention"
      ]
     },
     {
@@ -1135,7 +1317,8 @@
       "patient-registration",
       "rehabilitation",
       "mental-health-care",
-      "transport"
+      "transport",
+      "point-of-care-testing"
      ]
     },
     {
@@ -1157,7 +1340,7 @@
    "label": "Systems",
    "role": "systems",
    "layers": [
-    "Clinical systems",
+    "Applications",
     "Shared services",
     "Infrastructure"
    ],
@@ -1165,7 +1348,7 @@
     {
      "id": "epr",
      "name": "Patient record",
-     "layer": "Clinical systems",
+     "layer": "Applications",
      "state": "Current",
      "capabilities": [
       "electronic-patient-record",
@@ -1183,7 +1366,7 @@
     {
      "id": "pacs",
      "name": "Image archive",
-     "layer": "Clinical systems",
+     "layer": "Applications",
      "state": "End of support",
      "capabilities": [
       "image-acquisition",
@@ -1194,7 +1377,7 @@
     {
      "id": "lims",
      "name": "Laboratory system",
-     "layer": "Clinical systems",
+     "layer": "Applications",
      "state": "Ageing",
      "capabilities": [
       "sample-collection",
@@ -1206,7 +1389,7 @@
     {
      "id": "theatre",
      "name": "Theatre system",
-     "layer": "Clinical systems",
+     "layer": "Applications",
      "state": "Ageing",
      "capabilities": [
       "theatre-scheduling",
@@ -1219,12 +1402,39 @@
     {
      "id": "roster",
      "name": "Roster tool",
-     "layer": "Clinical systems",
+     "layer": "Applications",
      "state": "Current",
      "capabilities": [
       "rostering",
       "recruitment",
       "staff-wellbeing"
+     ]
+    },
+    {
+     "id": "finance-system",
+     "name": "Finance system",
+     "layer": "Applications",
+     "state": "Current",
+     "capabilities": [
+      "financial-planning",
+      "treatment-billing",
+      "purchasing",
+      "payroll"
+     ]
+    },
+    {
+     "id": "case-files",
+     "name": "Case files",
+     "layer": "Applications",
+     "state": "Ageing",
+     "capabilities": [
+      "strategic-planning",
+      "change-portfolio",
+      "enterprise-architecture",
+      "hospital-risk",
+      "legal-claims",
+      "internal-audit",
+      "incident-learning"
      ]
     },
     {
@@ -1252,7 +1462,9 @@
       "prescribing",
       "cyber-security",
       "rostering",
-      "operating-theatres"
+      "operating-theatres",
+      "financial-planning",
+      "purchasing"
      ]
     },
     {
@@ -1264,7 +1476,9 @@
       "data-and-analytics",
       "flow-coordination",
       "waiting-list-management",
-      "clinical-audit"
+      "clinical-audit",
+      "financial-planning",
+      "hospital-risk"
      ]
     },
     {
@@ -1292,7 +1506,10 @@
       "blood-sciences",
       "pathology-reporting",
       "operating-theatres",
-      "facilities-maintenance"
+      "facilities-maintenance",
+      "financial-planning",
+      "treatment-billing",
+      "payroll"
      ]
     },
     {
@@ -1304,7 +1521,10 @@
       "data-and-analytics",
       "outpatient-booking",
       "rostering",
-      "patient-experience"
+      "patient-experience",
+      "strategic-planning",
+      "change-portfolio",
+      "purchasing"
      ]
     }
    ]

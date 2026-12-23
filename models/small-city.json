@@ -10,16 +10,16 @@
     { "name": "Elder Care" },
     { "name": "Housing Support" },
     { "name": "Sport and Leisure" },
-    { "name": "Libraries" }
+    { "name": "Library Services" }
    ]
   },
   {
    "name": "Education",
    "children": [
-    { "name": "Early Years" },
-    { "name": "Primary Schools" },
+    { "name": "Early Childcare" },
+    { "name": "Primary Education" },
     { "name": "Special Needs Support" },
-    { "name": "Adult Learning" }
+    { "name": "Adult Education" }
    ]
   },
   {
@@ -27,17 +27,17 @@
    "children": [
     { "name": "Road Maintenance" },
     { "name": "Street Lighting" },
-    { "name": "Parking" },
-    { "name": "Cycle Routes" },
-    { "name": "Winter Service" }
+    { "name": "Parking Management" },
+    { "name": "Cycle Route Planning" },
+    { "name": "Winter Road Service" }
    ]
   },
   {
    "name": "Planning and Property",
    "children": [
     { "name": "City Planning" },
-    { "name": "Building Permits" },
-    { "name": "Land Register" },
+    { "name": "Building Permit Handling" },
+    { "name": "Land Registration" },
     { "name": "Property Management" }
    ]
   },
@@ -46,21 +46,23 @@
    "children": [
     { "name": "Waste Collection" },
     { "name": "Recycling" },
-    { "name": "Water and Drains" },
-    { "name": "Parks and Green Areas" },
-    { "name": "Climate Plan" }
+    { "name": "Water and Wastewater Operation" },
+    { "name": "Park and Green Area Care" },
+    { "name": "Climate Planning" }
    ]
   },
   {
    "name": "City Hall",
    "children": [
+    { "name": "Council Support" },
     { "name": "Citizen Contact" },
-    { "name": "Elections" },
-    { "name": "Tax and Fees" },
-    { "name": "Budget and Accounts" },
+    { "name": "Election Management" },
+    { "name": "Tax and Fee Collection" },
+    { "name": "Budgeting and Accounting" },
+    { "name": "Internal Audit" },
     { "name": "Procurement" },
-    { "name": "Digital Services" },
-    { "name": "Staff" }
+    { "name": "Digital Service Delivery" },
+    { "name": "Workforce Management" }
    ]
   }
  ]
