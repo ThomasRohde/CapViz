@@ -8,7 +8,7 @@ import { rounded } from '../scene/geometry.js'
 import type { Box } from '../scene/geometry.js'
 import { route } from '../scene/route.js'
 import { floorPlan } from './plan.js'
-import { defineView, list } from './view.js'
+import { count, defineView, list } from './view.js'
 
 export const redline = defineView({
   id: 'redline',
@@ -235,8 +235,8 @@ export const redline = defineView({
     if (!changes.length) c.find('The two versions have the same tree.')
     else
       c.find(
-        changes.length +
-          ' changes: ' +
+        count(changes.length, 'change') +
+          ': ' +
           (['added', 'removed', 'renamed', 'moved'] as const)
             .filter((k) => of(k).length)
             .map(number)
@@ -247,7 +247,7 @@ export const redline = defineView({
     if (of('added').length) c.find('New: ' + list(of('added').map((q) => q.name)) + '.', nodes('added'))
     for (const q of of('moved').slice(0, 2))
       c.find(
-        q.name + ' moved from ' + q.from + ' to ' + q.to + '.',
+        q.name + ' moved from ' + (q.from ?? 'the top level') + ' to ' + (q.to ?? 'the top level') + '.',
         [real(q)].filter((x): x is Node => !!x),
       )
     c.description = 'The capability map with ' + changes.length + ' changes between two versions.'

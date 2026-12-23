@@ -198,10 +198,11 @@ export const territory = defineView({
       )
     }
     const rank = leaves.map((l) => ({ l, v: m.of(l) ?? 0 })).sort((a, b) => b.v - a.v)
-    const top = rank.slice(0, 5)
+    const many = leaves.length >= 15
+    const top = rank.slice(0, many ? 5 : 1)
     const part = (v: number) => Math.round((v / total) * 100) + '%'
     c.find(
-      'Five capabilities take ' +
+      (many ? 'Five capabilities take ' : 'One capability takes ') +
         part(top.reduce((a, t) => a + t.v, 0)) +
         ' of the total: ' +
         list(

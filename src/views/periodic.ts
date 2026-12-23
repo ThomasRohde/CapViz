@@ -1,6 +1,6 @@
 import { rect } from '../scene/node.js'
 import type { Node } from '../model/types.js'
-import { defineView, list } from './view.js'
+import { count, defineView, list } from './view.js'
 import type { Data } from './view.js'
 
 /** A short symbol for each capability, in the way of the chemical elements. */
@@ -238,10 +238,12 @@ export const periodic = defineView({
       c.find(
         item.name +
           ' uses ' +
-          item.nodes.length +
-          ' elements. ' +
-          (shared.length === item.nodes.length ? 'All' : shared.length) +
-          ' of them are also in others.',
+          count(item.nodes.length, 'element') +
+          '. ' +
+          (shared.length === item.nodes.length ? 'All' : shared.length || 'None') +
+          ' of them ' +
+          (shared.length === 1 ? 'is' : 'are') +
+          ' also in others.',
         item.nodes,
       )
       const most = uses.filter((u) => u.n === uses[0].n && u.n > 1)
@@ -259,10 +261,13 @@ export const periodic = defineView({
       const none = uses.filter((u) => !u.n)
       if (none.length)
         c.find(
-          none.length + ' elements are in no item of this set.',
+          count(none.length, 'element') + (none.length === 1 ? ' is' : ' are') + ' in no item of this set.',
           none.map((u) => u.l),
         )
-    } else c.find('The model has ' + leaves.length + ' elements in ' + groups.length + ' columns.')
+    } else
+      c.find(
+        'The model has ' + count(leaves.length, 'element') + ' in ' + count(groups.length, 'column') + '.',
+      )
     c.description = 'A table of ' + leaves.length + ' capability elements in ' + groups.length + ' columns.'
   },
 })

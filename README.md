@@ -8,7 +8,7 @@
 
 A capability map tells you what an organisation does. It does not tell you where the money goes, what stops when a system fails, or if the data is too old to trust. CapViz takes one model and draws it in 22 different ways. Each view answers one question.
 
-CapViz is a TypeScript library for the browser and for Node. It has no dependencies, and it sends no data. The **Atlas** app shows what you can build with it.
+CapViz is a TypeScript library for the browser and for Node. It has no dependencies, and it sends no data. With all views, it is about 83 KB when it is minified and compressed. The **Atlas** app shows what you can build with it.
 
 ## Start
 
@@ -24,8 +24,14 @@ Show a view in a page:
 import { mount } from 'capviz'
 
 const model = [
-  { name: 'Sales', children: [{ name: 'Pricing', cost: 4 }, { name: 'Orders', cost: 9 }] },
-  { name: 'Service', children: [{ name: 'Repairs', cost: 6 }, { name: 'Returns', cost: 2 }] },
+  { name: 'Sales', children: [
+    { name: 'Pricing', cost: 4, maturity: 2 },
+    { name: 'Orders', cost: 9, maturity: 4 },
+  ] },
+  { name: 'Service', children: [
+    { name: 'Repairs', cost: 6, maturity: 3 },
+    { name: 'Returns', cost: 2, maturity: 1 },
+  ] },
 ]
 
 const view = mount('#map', { model, view: 'territory' })

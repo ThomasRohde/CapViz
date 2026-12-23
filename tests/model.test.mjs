@@ -206,3 +206,15 @@ test('the parser reads quotes, commas, decimal commas and parents', () => {
   assert.throws(() => fromTable(parseTable('name,parent\nA,Nobody')), code('unknown-parent'))
   assert.throws(() => fromTable([]), code('empty-table'))
 })
+
+test('an earlier version with one domain stays at the same level', () => {
+  const now = [
+    { id: 'a', name: 'A', children: [{ id: 'x', name: 'X' }] },
+    { id: 'b', name: 'B' },
+  ]
+  const atlas = createAtlas({ roots: now, baseline: [now[0]] })
+  assert.deepEqual(
+    compare(atlas.baseline, atlas).map((d) => [d.kind, d.id]),
+    [['added', 'b']],
+  )
+})

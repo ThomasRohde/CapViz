@@ -211,7 +211,7 @@ export const relief = defineView({
         weak,
       )
       c.find(
-        'The highest pale blocks: ' +
+        (weak.length > 1 ? 'The highest pale blocks: ' : 'The highest pale block: ') +
           list(weak.slice(0, 3).map((l) => l.short + ' (' + m.text(m.of(l)) + ')')) +
           '.',
         weak.slice(0, 3),

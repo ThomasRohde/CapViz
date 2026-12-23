@@ -206,19 +206,23 @@ export const sealevel = defineView({
         dry.length +
         ' of ' +
         leaves.length +
-        ' capabilities stay above the water.',
+        ' capabilities ' +
+        (dry.length === 1 ? 'stays' : 'stay') +
+        ' above the water.',
       dry,
     )
     const high = [...dry].sort((a, b) => m.of(b)! - m.of(a)!)
     if (high.length)
       c.find(
-        'The highest islands are ' + list(high.slice(0, 3).map((l) => l.short)) + '.',
+        (high.length > 1 ? 'The highest islands are ' : 'The highest island is ') +
+          list(high.slice(0, 3).map((l) => l.short)) +
+          '.',
         high.slice(0, 3),
       )
     const next = leaves.filter((l) => (m.of(l) ?? -Infinity) > level && m.of(l)! <= level + step * 2)
     if (next.length)
       c.find(
-        'These go below the water next: ' +
+        (next.length > 1 ? 'These go below the water next: ' : 'This goes below the water next: ') +
           list(next.sort((a, b) => m.of(a)! - m.of(b)!).map((l) => l.short)) +
           '.',
         next,
