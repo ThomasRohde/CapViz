@@ -107,14 +107,22 @@ export function report(atlas) {
 const loaded = new Map()
 /** The atlas of a sample. */
 export async function sample(id) {
+  const s = SAMPLES.find((x) => x.id === id)
   if (!loaded.has(id))
     loaded.set(
       id,
-      fetch('../models/' + SAMPLES.find((s) => s.id === id).file)
-        .then((r) => r.text())
-        .then(read),
+      fetch('../models/' + s.file).then(async (r) => {
+        if (!r.ok) throw new Error(`The page cannot load the model ‘${s.name}’.`)
+        return read(await r.text())
+      }),
     )
-  return loaded.get(id)
+  try {
+    return await loaded.get(id)
+  } catch (e) {
+    // The next try can work.
+    loaded.delete(id)
+    throw e
+  }
 }
 /** What a game gets: the part of the model that it shows, and what the page must say about it. */
 export function chosen(id, full, text = '', part = whole(full)) {
@@ -214,12 +222,12 @@ export async function first(fits = () => '') {
       game = chosen(id, full, text, part || undefined)
     return fits(game.atlas) ? null : game
   }
-  if (SAMPLES.some((s) => s.id === asked)) {
-    const full = await sample(asked)
-    return open(asked, full, '', address.get('part')) ?? chosen(asked, full)
-  }
   let why = ''
   try {
+    if (SAMPLES.some((s) => s.id === asked)) {
+      const full = await sample(asked)
+      return open(asked, full, '', address.get('part')) ?? chosen(asked, full)
+    }
     const full =
       last?.id === 'own'
         ? read(last.text)
@@ -239,7 +247,12 @@ export async function first(fits = () => '') {
     // A model that this game cannot use does not stop the start.
     why = e.message
   }
-  const start = chosen(SAMPLES[0].id, await sample(SAMPLES[0].id))
+  const start = await sample(SAMPLES[0].id)
+    .then((full) => chosen(SAMPLES[0].id, full))
+    .catch((e) => {
+      tell('The page cannot load its model. Check the connection, and open the page again.')
+      throw e
+    })
   if (why) tell(`This game cannot use the model that you chose. ${why} So it shows ‘${start.name}’.`)
   return start
 }
