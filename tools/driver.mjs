@@ -90,7 +90,14 @@ export async function engine(name) {
         if (i === 100) throw error
         await pause(100)
       }
-    session = await call('POST', '/session', { capabilities: { alwaysMatch: wants } })
+    // On a new computer the first start of Safari can take longer than its driver waits. The next one is fast.
+    for (let left = 2; !session; left--)
+      try {
+        session = await call('POST', '/session', { capabilities: { alwaysMatch: wants } })
+      } catch (error) {
+        if (!left || !error.message.includes('session not created')) throw error
+        await pause(1000)
+      }
   } catch (error) {
     end()
     throw error
