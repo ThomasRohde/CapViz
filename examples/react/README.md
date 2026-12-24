@@ -7,7 +7,7 @@ npm install
 npm run dev
 ```
 
-You need Git and Node.js 22 or newer. The first install builds CapViz from GitHub, and that takes about a minute. With pnpm, yarn or bun, first put [the finished package](../../docs/library.md#install) in `package.json`.
+You need Node.js 22 or newer.
 
 | File | What it does |
 |---|---|

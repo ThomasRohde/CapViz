@@ -26,15 +26,13 @@ Without a browser, `draw` and `toSvg` work in Node.js 22 or newer.
 
 ## Is it on npm?
 
-Not yet. With npm, install it from GitHub. Git is necessary:
+Yes, since version 1.1.1, with the name [`@trohde/capviz`](https://www.npmjs.com/package/@trohde/capviz):
 
 ```sh
-npm install github:ThomasRohde/CapViz#v1.1.0
+npm install @trohde/capviz
 ```
 
-The part after `#` is the version. Without it, you get the newest code, and that can change from one day to the next.
-
-pnpm, yarn and bun do not build a package from GitHub without your permission. For them, there is [a finished package on this site](library.md#install). Each version has its own file, and that file never changes.
+pnpm, yarn and bun take the same package. Write the full name: on npm, `capviz` alone is not this library. Before that version, CapViz came from GitHub with the name `capviz`. [Install](library.md#install) tells how to change to the new name.
 
 ## Can I use it at work, and sell a product with it?
 

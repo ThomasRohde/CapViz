@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
-import { createAtlas, families, overview, viewOf, withValues } from 'capviz'
-import type { ModelInput, Scene } from 'capviz'
-import bank from 'capviz/models/retail-bank.json'
+import { createAtlas, families, overview, viewOf, withValues } from '@trohde/capviz'
+import type { ModelInput, Scene } from '@trohde/capviz'
+import bank from '@trohde/capviz/models/retail-bank.json'
 import { CapView } from './CapView'
 import { Panel } from './Panel'
 

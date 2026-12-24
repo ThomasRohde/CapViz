@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { mount } from 'capviz'
-import type { MountOptions, Mounted } from 'capviz'
+import { mount } from '@trohde/capviz'
+import type { MountOptions, Mounted } from '@trohde/capviz'
 
 /** Any CapViz view as a component. The props are the options of `mount`. */
 export function CapView({ className, ...options }: MountOptions & { className?: string }) {

@@ -21,40 +21,23 @@ There are two ways to use CapViz in code. `mount` puts a live view in a page. `d
 
 ## Install
 
-CapViz is not on npm yet. With npm, install it from GitHub. You need Git, and Node.js 22 or newer. npm gets the code and builds it, and that can take a minute.
-
 ```sh
-npm install github:ThomasRohde/CapViz#v1.1.0
+npm install @trohde/capviz
 ```
 
-**With pnpm, yarn or bun,** use the finished package from this site. It needs no Git and no build. It is the same version, and it works with npm too:
+pnpm, yarn and bun take the same package, for example with `pnpm add @trohde/capviz`. It has no dependencies, and it contains the TypeScript types. In Node, use version 22 or newer.
 
-```sh
-pnpm add https://thomasrohde.github.io/CapViz/packages/capviz-1.1.0.tgz
-yarn add https://thomasrohde.github.io/CapViz/packages/capviz-1.1.0.tgz
-bun add https://thomasrohde.github.io/CapViz/packages/capviz-1.1.0.tgz
-```
+**Did you install version 1.0 or 1.1.0?** That package came from GitHub or from this site, and its name was `capviz`. Remove it with `npm uninstall capviz`, install the new one, and write `@trohde/capviz` in place of `capviz` in each import. All else is the same. The old addresses continue to work.
 
-The file of a version never changes, so your lock file stays correct.
-
-The address on GitHub does not work well outside npm, because these tools do not build a package from Git without your permission:
-
-- yarn 1 and bun say that the install is complete, but the folder `dist` is missing. Then your app cannot find `capviz`.
-- yarn 4 stops, because GitHub is not in its `approvedGitRepositories`.
-- pnpm stops with `ERR_PNPM_GIT_DEP_PREPARE_NOT_ALLOWED`. If you must use GitHub with pnpm 10, put these lines in `pnpm-workspace.yaml`. For a newer pnpm, the message shows which lines to add.
-
-```yaml
-onlyBuiltDependencies:
-  - capviz
-```
+**Do you need a change that is not released yet?** `npm install github:ThomasRohde/CapViz` gets the newest code and builds it. That needs Git and about a minute, and it works with npm only.
 
 **Without an install,** a page can import `https://thomasrohde.github.io/CapViz/lib/capviz.js`. That address always has the newest version. For a page that other people depend on, use [your own copy](recipes.md#your-own-copy-of-the-library).
 
 ## A live view
 
 ```js live wide
-import { mount } from 'capviz'
-import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
+import { mount } from '@trohde/capviz'
+import bank from '@trohde/capviz/models/retail-bank.json' with { type: 'json' }
 
 const view = mount('#map', {
   model: bank,
@@ -130,8 +113,8 @@ The first argument is an element, or a selector such as `#map`. The view takes t
 `over` puts your marks on top of a view: a flag, a count or a warning. The function gets [the scene](#a-drawing) and returns a list of marks. They are part of the drawing, so an SVG or a PNG file has them too.
 
 ```js live wide
-import { mount, outline, shapes } from 'capviz'
-import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
+import { mount, outline, shapes } from '@trohde/capviz'
+import bank from '@trohde/capviz/models/retail-bank.json' with { type: 'json' }
 
 // The open points of an audit. The ids are in the model.
 const audit = { 'payment-processing': 4, sanctions: 2, 'data-quality': 7 }
@@ -164,8 +147,8 @@ mount('#map', { model: bank, view: 'map', over: flags, fonts: 'atlas' })
 ## A drawing
 
 ```js live wide
-import { draw, toSvg } from 'capviz'
-import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
+import { draw, toSvg } from '@trohde/capviz'
+import bank from '@trohde/capviz/models/retail-bank.json' with { type: 'json' }
 
 const scene = draw(bank, 'territory', { width: 1000, height: 680, fonts: 'atlas' })
 document.querySelector('#map').innerHTML = toSvg(scene)
@@ -190,7 +173,7 @@ The same input always gives the same drawing. When data is missing, `draw` stops
 ## Which views are ready
 
 ```js
-import { overview } from 'capviz'
+import { overview } from '@trohde/capviz'
 
 for (const { view, ready, missing, coverage } of overview(model))
   console.log(view, ready, coverage, missing.map((m) => m.hint))
@@ -251,7 +234,7 @@ if (hit) view.reveal(hit.id)
 An atlas is a model that is ready to draw. `mount` and `draw` make one when you give them a model. Make it yourself, one time, when you draw many views or ask questions about the data: it keeps its layouts and results.
 
 ```js
-import { createAtlas } from 'capviz'
+import { createAtlas } from '@trohde/capviz'
 
 const atlas = createAtlas(model)
 const top = atlas.with({ level: 2 }) // the first two levels, with combined values
@@ -298,8 +281,8 @@ for (const item of atlas.sets.get('programmes').items)
 `simulate` stops one thing or more, and follows the failure from hour to hour until it ends.
 
 ```js live
-import { createAtlas, mount, simulate } from 'capviz'
-import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
+import { createAtlas, mount, simulate } from '@trohde/capviz'
+import bank from '@trohde/capviz/models/retail-bank.json' with { type: 'json' }
 
 const atlas = createAtlas(bank)
 
@@ -341,7 +324,7 @@ The restart time and the tolerance come from the attributes with the roles [`res
 `rank` lets each capability fail in turn, and puts the worst failure first. So it finds [the single points of failure](recipes.md#find-the-single-points-of-failure).
 
 ```js
-import { rank } from 'capviz'
+import { rank } from '@trohde/capviz'
 
 const [worst] = rank(atlas, { hours: 8, coldStart: 4 }) // { id, name, loss, others, breaches, peak, … }
 const systems = rank(atlas, { of: 'systems', by: 'others' })
@@ -354,7 +337,7 @@ The simulation always uses all levels of the model, also when the atlas shows on
 A view has channels, such as `size` or `color`. CapViz connects each channel to the attribute with the best role. To make your own choice, use `encode`. The key is the channel, and the value is the name of your attribute:
 
 ```js live
-import { mount } from 'capviz'
+import { mount } from '@trohde/capviz'
 
 const model = [
   { name: 'Shop', children: [
@@ -387,8 +370,8 @@ CapViz adds up money and persons. If your attribute is another amount, such as o
 `theme` is `light`, `dark` or `print`, or the parts that you want to change:
 
 ```js live wide
-import { mount } from 'capviz'
-import hospital from 'capviz/models/city-hospital.json' with { type: 'json' }
+import { mount } from '@trohde/capviz'
+import hospital from '@trohde/capviz/models/city-hospital.json' with { type: 'json' }
 
 const theme = {
   base: 'dark',
@@ -414,7 +397,7 @@ In some views the ground is a part of the picture, such as a night sky. [Your br
 `fonts: 'atlas'` uses Barlow Semi Condensed and DM Sans. They show more text in a small space. The files are in the package. Load them one time, with a tool such as Vite that reads CSS:
 
 ```js
-import 'capviz/fonts.css'
+import '@trohde/capviz/fonts.css'
 ```
 
 Without such a tool, use `<link rel="stylesheet" href="…/fonts/fonts.css">`.
@@ -480,26 +463,26 @@ To read a different sheet, use `fromWorkbook(sheets, { sheet: 'Name' })`. The se
 To put the fonts in a file, first copy them to the folder that your server gives out as it is. In Vite and Next.js, that is `public`:
 
 ```sh
-cp -r node_modules/capviz/fonts public/fonts
+cp -r node_modules/@trohde/capviz/fonts public/fonts
 ```
 
 Then `embedFonts` reads them and gives the CSS for the file:
 
 ```js
-import { embedFonts } from 'capviz'
+import { embedFonts } from '@trohde/capviz'
 
 const css = await embedFonts('/fonts/fonts.css')
 const svg = view.svg({ css })
 ```
 
-With a wrong address, `embedFonts` stops with an error that has the address. In Vite, do not import the address with `capviz/fonts.css?url`. That works in a build, but in development it gives a script and not the CSS.
+With a wrong address, `embedFonts` stops with an error that has the address. In Vite, do not import the address with `@trohde/capviz/fonts.css?url`. That works in a build, but in development it gives a script and not the CSS.
 
 ## PowerPoint
 
 `toDeck` makes a deck from a model: a first slide, and one slide for each view that has its data. `toPptx` makes a file from the drawings that you give.
 
 ```js
-import { draw, slideSize, toDeck, toPptx } from 'capviz'
+import { draw, slideSize, toDeck, toPptx } from '@trohde/capviz'
 
 const deck = await toDeck(model) // a Blob with all views
 const short = await toDeck(model, { views: ['map', 'iris', 'territory'] })
@@ -527,7 +510,7 @@ Each slide has a title, the picture with a description, the findings as text, th
 ```js
 import { writeFile } from 'node:fs/promises'
 import sharp from 'sharp'
-import { toDeckBytes } from 'capviz'
+import { toDeckBytes } from '@trohde/capviz'
 
 const png = (svg, width) => sharp(Buffer.from(svg)).resize(width).png().toBuffer()
 await writeFile('capabilities.pptx', await toDeckBytes(model, { png }))
@@ -557,8 +540,8 @@ The attributes are `src`, `view`, `theme`, `fonts`, `fit`, `selected`, `controls
 
 ```tsx
 import { useEffect, useRef } from 'react'
-import { mount } from 'capviz'
-import type { MountOptions, Mounted } from 'capviz'
+import { mount } from '@trohde/capviz'
+import type { MountOptions, Mounted } from '@trohde/capviz'
 
 export function CapView({ className, ...options }: MountOptions & { className?: string }) {
   const element = useRef<HTMLDivElement>(null)
@@ -587,21 +570,21 @@ Keep the same set of props from one render to the next, because React needs a li
 
 | Path | What it has |
 |---|---|
-| `capviz` | Everything on this page, and the layout engine |
-| `capviz/base` | The same without the list of views, and without the files of Excel, ArchiMate and PowerPoint. For [a page with one or two views](#only-the-views-that-you-use) |
-| `capviz/views/iris` | One view, with its id as the name. The [page about the views](views.md) has all ids |
-| `capviz/engine` | The [layout engine](api.md) alone, without types of the browser |
-| `capviz/fonts.css` | The two fonts |
-| `capviz/schema.json` | The JSON schema of a model |
-| `capviz/models/retail-bank.json` | A sample. Also `insurer.json`, `online-retailer.json`, `manufacturer.json`, `telecom-operator.json`, `electricity-grid.json`, `city-hospital.json`, `university.json`, `small-city.json` and `airline.tsv`. The large `universal-bank.json` is only [on this site](https://thomasrohde.github.io/CapViz/models/universal-bank.json) |
-| `capviz/render`, `capviz/evaluation`, `capviz/experiments` | [Tools for the layout engine](api.md) |
+| `@trohde/capviz` | Everything on this page, and the layout engine |
+| `@trohde/capviz/base` | The same without the list of views, and without the files of Excel, ArchiMate and PowerPoint. For [a page with one or two views](#only-the-views-that-you-use) |
+| `@trohde/capviz/views/iris` | One view, with its id as the name. The [page about the views](views.md) has all ids |
+| `@trohde/capviz/engine` | The [layout engine](api.md) alone, without types of the browser |
+| `@trohde/capviz/fonts.css` | The two fonts |
+| `@trohde/capviz/schema.json` | The JSON schema of a model |
+| `@trohde/capviz/models/retail-bank.json` | A sample. Also `insurer.json`, `online-retailer.json`, `manufacturer.json`, `telecom-operator.json`, `electricity-grid.json`, `city-hospital.json`, `university.json`, `small-city.json` and `airline.tsv`. The large `universal-bank.json` is only [on this site](https://thomasrohde.github.io/CapViz/models/universal-bank.json) |
+| `@trohde/capviz/render`, `@trohde/capviz/evaluation`, `@trohde/capviz/experiments` | [Tools for the layout engine](api.md) |
 
 CapViz is a set of ES modules without dependencies. What a reader of your page loads depends on how you use it. These are the sizes after gzip:
 
 | | In your own bundle | From the address on this site |
 |---|---|---|
-| `capviz`, with all 42 views | about 320 KB | 155 files, about 570 KB |
-| `capviz/base` with one view | 35 to 50 KB | 31 to 46 files, about 90 to 120 KB |
+| `@trohde/capviz`, with all 42 views | about 320 KB | 155 files, about 570 KB |
+| `@trohde/capviz/base` with one view | 35 to 50 KB | 31 to 46 files, about 90 to 120 KB |
 
 A tool such as Vite or esbuild makes the bundle. Without one, each file asks for the next ones, so a slow connection waits longer.
 
@@ -612,11 +595,11 @@ The two fonts are up to 128 KB more, and only when you use them. The code for Ex
 With `view: 'iris'`, CapViz must know all views, because the text can change at any time. Does your page show only one or two views? Then import these, and give the view itself in place of its id:
 
 ```js
-import { mount } from 'capviz/base'
-import { iris } from 'capviz/views/iris'
-import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
+import { mount } from '@trohde/capviz/base'
+import { iris } from '@trohde/capviz/views/iris'
+import bank from '@trohde/capviz/models/retail-bank.json' with { type: 'json' }
 
 mount('#map', { model: bank, view: iris })
 ```
 
-`draw`, `mount`, `toSvg`, the themes, the simulation and all else on this page work in the same way. Only `views`, `viewOf`, `overview`, the element `<cap-view>` and the files of Excel, ArchiMate and PowerPoint are in `capviz` alone.
+`draw`, `mount`, `toSvg`, the themes, the simulation and all else on this page work in the same way. Only `views`, `viewOf`, `overview`, the element `<cap-view>` and the files of Excel, ArchiMate and PowerPoint are in `@trohde/capviz` alone.

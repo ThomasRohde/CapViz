@@ -12,10 +12,11 @@ const guides = [
   ...['engine/', 'workbench/', 'api/', 'algorithm/', 'evaluation/'],
 ].map((path) => 'docs/' + path)
 
-// The version that all install commands have. Change it here first, and the test finds each place.
-const version = '1.1.0'
-// The hash of each finished package, as npm writes it in a lock file. A file never changes after the
-// first day: with other bytes, each project that has it in a lock file cannot install.
+// The name on npm. All install commands and all imports in the texts have it.
+const name = '@trohde/capviz'
+// Before npm, the site had a finished package of each version. The hash is what npm writes in a lock
+// file. These files stay as they are: with other bytes, a project that has one in a lock file cannot
+// install. A new version gets no file here.
 const packages = {
   '1.0.0':
     'sha512-8jLdVY9htqVbr7Pv6m+G5Scee+HmW5dQataMzZDqPbZXJu3D/vjOVWT36iYhB3oZC6MjIxVgbr9EeZChkCRK6g==',
@@ -218,10 +219,6 @@ async function install({ base, tab }) {
   const hash = (bytes) => 'sha512-' + createHash('sha512').update(bytes).digest('base64')
   const names = Object.keys(packages).map((version) => `capviz-${version}.tgz`)
   assert.deepEqual(readdirSync('site/packages').sort(), names.sort(), 'each package has its hash here')
-  // The text is ready before the release. From the day of the release, the file must be there.
-  if (JSON.parse(text('package.json')).version === version)
-    assert.ok(packages[version], `Make the package of ${version}. CONTRIBUTING.md tells how`)
-  else console.log(`Not released yet: ${version}. package.json has another version`)
   for (const [version, integrity] of Object.entries(packages)) {
     const path = `site/packages/capviz-${version}.tgz`
     assert.equal(hash(readFileSync(path)), integrity, path + ' has other bytes than before')
@@ -233,25 +230,54 @@ async function install({ base, tab }) {
     assert.ok(tar('-tzf', path).split(/\r?\n/).includes('package/dist/capviz.js'), 'the package is built')
   }
 
-  // Each install command has this version.
+  assert.equal(JSON.parse(text('package.json')).name, name)
   const places = [
     ...['README.md', 'site/index.html', 'site/content/llms.md', 'tools/site/views.mjs'],
     ...files('docs', '.md'),
-    ...files('examples', 'package.json'),
+    ...['.md', '.mjs', '.ts', '.tsx', '.json'].flatMap((end) => files('examples', end)),
+    ...files('site/js/examples', '.js'),
   ]
   const old = []
   let commands = 0
   for (const path of places)
-    for (const [address, git, file] of text(path).matchAll(
-      /ThomasRohde\/CapViz#v([\d.]+\d)|packages\/capviz-([\d.]+\d)\.tgz/g,
-    )) {
-      commands++
-      if ((git ?? file) !== version) old.push(path + ' ' + address)
+    for (const [i, line] of text(path).split('\n').entries()) {
+      if (/#v\d|packages\/capviz-|(from |import |resolve\()'capviz['/]|"capviz": "[^.]/.test(line))
+        old.push(`${path}:${i + 1} ${line.trim()}`)
+      if (line.includes('npm install ' + name)) commands++
     }
-  assert.deepEqual(old, [])
-  assert.ok(commands > 10)
+  assert.deepEqual(old, [], 'the old name, or an install that is not from npm')
+  assert.ok(commands > 7)
   await page.close()
-  console.log(`${names.length} finished packages are complete, and ${commands} addresses have ${version}`)
+  console.log(`${names.length} old packages are complete, and ${commands} install commands have ${name}`)
+}
+
+/** npm shows the README too. There, only a complete address works. */
+async function readme({ base, tab }) {
+  const page = await tab(base)
+  const start = text('README.md')
+  const all = [...start.matchAll(/\]\(([^)\s]+)\)|(?:src|srcset|href)="([^"]+)"/g)].map((m) => m[1] ?? m[2])
+  const own =
+    /^https:\/\/(?:github|raw\.githubusercontent)\.com\/ThomasRohde\/CapViz\/(?:(?:blob|tree)\/)?main\/([^#]+)$/
+  const site = 'https://thomasrohde.github.io/CapViz/'
+  const pages = new Map()
+  for (const link of new Set(all)) {
+    if (link.startsWith('#')) continue
+    assert.match(link, /^https:/, 'README.md has a link that does not work on npm: ' + link)
+    if (own.test(link)) assert.ok(existsSync(own.exec(link)[1]), 'README.md links to ' + link)
+    if (!link.startsWith(site)) continue
+    const [path, id] = link.slice(site.length).split('#')
+    if (!pages.has(path)) {
+      const answer = await page.request.get(base + path)
+      assert.ok(answer.ok(), 'README.md links to ' + link)
+      pages.set(path, await answer.text())
+    }
+    if (id) assert.ok(pages.get(path).includes(` id="${id}"`), 'README.md links to ' + link)
+  }
+  assert.ok(pages.size > 45, 'pages: ' + pages.size)
+  await page.close()
+  console.log(
+    `The README has ${all.length} complete addresses, and ${pages.size} pages of the site are there`,
+  )
 }
 
 /** Numbers and codes that are in the guides by hand, and that the code decides. */
@@ -377,4 +403,16 @@ async function still({ base, tab, ready }) {
   console.log('The guides do not jump, and a still picture has the height of the live one')
 }
 
-export const checks = { install, facts, open, change, faults, still, links, search, phone, assistants }
+export const checks = {
+  install,
+  readme,
+  facts,
+  open,
+  change,
+  faults,
+  still,
+  links,
+  search,
+  phone,
+  assistants,
+}

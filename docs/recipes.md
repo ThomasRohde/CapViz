@@ -45,7 +45,7 @@ Short answers to real tasks. Each recipe is complete, so you can copy it and cha
 ```js
 // deck.mjs
 import { readFile, writeFile } from 'node:fs/promises'
-import { fromWorkbook, toDeckBytes } from 'capviz'
+import { fromWorkbook, toDeckBytes } from '@trohde/capviz'
 
 const model = await fromWorkbook(await readFile('capabilities.xlsx'))
 for (const issue of model.issues ?? []) console.log(issue.message)
@@ -98,7 +98,7 @@ In Node, make one drawing for each domain:
 
 ```js
 import { readFileSync, writeFileSync } from 'node:fs'
-import { createAtlas, draw, toSvg } from 'capviz'
+import { createAtlas, draw, toSvg } from '@trohde/capviz'
 
 const atlas = createAtlas(JSON.parse(readFileSync('model.json', 'utf8')))
 
@@ -113,8 +113,8 @@ for (const domain of atlas.domains)
 `rank` lets each capability fail in turn, and puts the worst failure first. The model needs links with a `delay`. Better results come from a [restart time and a tolerance](model.md#attributes) for each capability.
 
 ```js live wide
-import { createAtlas, mount, rank } from 'capviz'
-import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
+import { createAtlas, mount, rank } from '@trohde/capviz'
+import bank from '@trohde/capviz/models/retail-bank.json' with { type: 'json' }
 
 const atlas = createAtlas(bank)
 
@@ -145,7 +145,7 @@ The result is as good as the links. A supplier that nobody wrote down is not in 
 An export from an architecture tool has its own columns. You do not rename them. Tell CapViz which columns make the tree, and what the numbers mean.
 
 ```js live wide
-import { fromTable, mount, parseTable } from 'capviz'
+import { fromTable, mount, parseTable } from '@trohde/capviz'
 
 const file = `Area;Capability name;Q7 now;Q7 goal;Run cost 2026
 Sales;Win customers;2;4;3,1
@@ -237,8 +237,8 @@ A PNG looks the same on each computer. An SVG stays sharp at each size, and Powe
 The frame `poster` adds the title, the question, the guide and the source. The theme `print` has a white ground and black text. Give the shape of the paper: A3 and A4 are 1.414 times as wide as they are high.
 
 ```js live wide
-import { draw, toSvg } from 'capviz'
-import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
+import { draw, toSvg } from '@trohde/capviz'
+import bank from '@trohde/capviz/models/retail-bank.json' with { type: 'json' }
 
 const scene = draw(bank, 'map', {
   frame: 'poster',
@@ -266,8 +266,8 @@ To fill one sheet of paper, or a PDF file, add this style to the page and print 
 Give the colours that you want to change. CapViz mixes the other tones from them, and it selects dark or light text for each shape. The domains get their colours in the order of the model.
 
 ```js live wide
-import { mount } from 'capviz'
-import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
+import { mount } from '@trohde/capviz'
+import bank from '@trohde/capviz/models/retail-bank.json' with { type: 'json' }
 
 const theme = {
   base: 'light',
@@ -288,8 +288,8 @@ If a measure has colours from low to high, change `scale`: a list of colours fro
 `focus` shows what is below one capability. The groups of that domain then become the domains of the picture.
 
 ```js live wide
-import { createAtlas, mount } from 'capviz'
-import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
+import { createAtlas, mount } from '@trohde/capviz'
+import bank from '@trohde/capviz/models/retail-bank.json' with { type: 'json' }
 
 const atlas = createAtlas(bank)
 const risk = atlas.with({ focus: 'risk-compliance' })
@@ -407,7 +407,7 @@ On a page about one capability, a small map shows where it is. It has no names a
 ```vue
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { mount } from 'capviz'
+import { mount } from '@trohde/capviz'
 
 const props = defineProps({ model: Object, view: String, options: Object })
 const emit = defineEmits(['select'])
@@ -429,7 +429,7 @@ Keep the model in a `shallowRef`. Then Vue does not put a proxy round each capab
 
 ```svelte
 <script>
-  import { mount } from 'capviz'
+  import { mount } from '@trohde/capviz'
 
   let { model, view, options = {}, onselect } = $props()
 
@@ -454,7 +454,7 @@ The same model always gives the same drawing. So you can keep the pictures in Gi
 ```js
 // draw-all.mjs
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { compare, createAtlas, draw, overview, toSvg } from 'capviz'
+import { compare, createAtlas, draw, overview, toSvg } from '@trohde/capviz'
 
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'))
 const [now = 'model.json', before] = process.argv.slice(2)
@@ -489,7 +489,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
-      - run: npm install github:ThomasRohde/CapViz#v1.1.0
+      - run: npm install @trohde/capviz
       - run: git show origin/${{ github.base_ref }}:model.json > old.json
       - run: node draw-all.mjs model.json old.json
       - uses: actions/upload-artifact@v5
@@ -543,7 +543,7 @@ import { writeFileSync } from 'node:fs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      import { mount } from 'capviz'
+      import { mount } from '@trohde/capviz'
       import model from './model.json'
       mount('#map', { model, view: 'territory', controls: true })`,
     resolveDir: '.',
@@ -581,9 +581,9 @@ We tested the pages in a closed frame in Chromium, not in these products. The ta
 The address `https://thomasrohde.github.io/CapViz/lib/capviz.js` always has the newest version, and it depends on another site. For a page that people use at work, put a copy on your own server:
 
 ```sh
-npm install github:ThomasRohde/CapViz#v1.1.0
-cp -r node_modules/capviz/dist my-site/capviz
-cp -r node_modules/capviz/fonts my-site/fonts
+npm install @trohde/capviz
+cp -r node_modules/@trohde/capviz/dist my-site/capviz
+cp -r node_modules/@trohde/capviz/fonts my-site/fonts
 ```
 
 Then change the two addresses in the page:

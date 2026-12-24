@@ -1,4 +1,4 @@
-import { createAtlas, defineView, draw, shapes, toSvg } from 'capviz'
+import { createAtlas, defineView, draw, shapes, toSvg } from '@trohde/capviz'
 
 // A view of your own gets the same data, colours and text tools as the 22.
 const skyline = defineView({

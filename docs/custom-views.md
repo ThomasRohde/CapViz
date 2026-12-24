@@ -5,8 +5,8 @@ A view is an object with a question, the data that it needs, and a function that
 This view shows a bar for each domain.
 
 ```js live
-import { defineView, mount, shapes } from 'capviz'
-import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
+import { defineView, mount, shapes } from '@trohde/capviz'
+import bank from '@trohde/capviz/models/retail-bank.json' with { type: 'json' }
 
 const bars = defineView({
   id: 'bars',
@@ -137,7 +137,7 @@ A channel with `kind: 'links'` can have `whole: true`. Then the view gets the li
 A part of a view can move slowly when nobody touches the view, such as a cloud or a leaf. `alive` gives the attributes for that:
 
 ```js
-import { alive, shapes } from 'capviz'
+import { alive, shapes } from '@trohde/capviz'
 
 // In draw. This circle slowly goes up and down.
 c.add(shapes.circle(200, 120, 14, { fill: c.quiet, ...alive('bob', { time: 8, by: 6 }) }))

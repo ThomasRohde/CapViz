@@ -6,11 +6,11 @@ The engine is a synchronous, dependency-free ESM package for Node or a browser b
 
 | Import | Exports |
 |---|---|
-| `capviz` | All of `capviz/engine`, and [the library](library.md) with all views |
-| `capviz/engine` | `layout`, `frames`, `defaults`, `asModel`, `measureText`, `renderSvg`, `LayoutError` and types |
-| `capviz/render` | `renderSvg`, `escapeXml` |
-| `capviz/evaluation` | `validate`, `evaluate`, `geometry`, `assess`, `movement`, `trajectory`, `whitespace` and analysis types |
-| `capviz/experiments` | `edit`, `steps`, `Dataset`, `Sequence` |
+| `@trohde/capviz` | All of `@trohde/capviz/engine`, and [the library](library.md) with all views |
+| `@trohde/capviz/engine` | `layout`, `frames`, `defaults`, `asModel`, `measureText`, `renderSvg`, `LayoutError` and types |
+| `@trohde/capviz/render` | `renderSvg`, `escapeXml` |
+| `@trohde/capviz/evaluation` | `validate`, `evaluate`, `geometry`, `assess`, `movement`, `trajectory`, `whitespace` and analysis types |
+| `@trohde/capviz/experiments` | `edit`, `steps`, `Dataset`, `Sequence` |
 
 ## Model
 
@@ -109,9 +109,9 @@ const updated = layout(editedModel, { ...savedLayout.options, previous: savedLay
 ## Incremental use
 
 ```ts
-import { layout, frames, renderSvg } from 'capviz/engine'
-import { evaluate, assess } from 'capviz/evaluation'
-import { edit } from 'capviz/experiments'
+import { layout, frames, renderSvg } from '@trohde/capviz/engine'
+import { evaluate, assess } from '@trohde/capviz/evaluation'
+import { edit } from '@trohde/capviz/experiments'
 
 const first = { roots: [{ id: 'ops', name: 'Operations', children: [
   { id: 'monitor', name: 'Monitoring' }

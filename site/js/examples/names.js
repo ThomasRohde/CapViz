@@ -1,4 +1,4 @@
-import { mount } from 'capviz'
+import { mount } from '@trohde/capviz'
 
 // Names are sufficient. Add numbers when you have them.
 const model = {

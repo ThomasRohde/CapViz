@@ -102,8 +102,8 @@ export async function still(code, language) {
       module(
         code
           .replace(/import '[^']*\.css'/g, '')
-          .replace(/from '(capviz|https:[^']*\/capviz\.js)'/g, `from '${library}'`)
-          .replaceAll("'capviz/models/", `'${file('models')}/`)
+          .replace(/from '(@trohde\/capviz|https:[^']*\/capviz\.js)'/g, `from '${library}'`)
+          .replaceAll("'@trohde/capviz/models/", `'${file('models')}/`)
           .replace(
             /fetch\('https:\/\/[^']*\/CapViz\/([^']+)'\)/g,
             (_, path) => `new Response(${JSON.stringify(readFileSync(path, 'utf8'))})`,
