@@ -158,6 +158,22 @@ test('inspect and views tell the shape of a sheet', async () => {
   )
 })
 
+test('views gives the same answer when other copies of the program draw a part', async () => {
+  const bank = readFileSync('models/retail-bank.json', 'utf8')
+  write('bank.json', bank)
+  const alone = JSON.parse((await run(['views', '-', '--json'], { input: bank })).stdout)
+  const shared = JSON.parse((await run(['views', 'bank.json', '--json'])).stdout)
+  assert.ok(alone.ready.length > 30)
+  assert.deepEqual(shared.ready, alone.ready)
+  // A copy gives its own part only.
+  const env = { CAPVIZ_PART: '1/4' }
+  const { part } = JSON.parse((await run(['views', 'bank.json'], { env })).stdout)
+  assert.deepEqual(
+    part,
+    alone.ready.filter((_, i) => i % 4 === 1),
+  )
+})
+
 test('views tells when a view has data, but nothing to say', async () => {
   write(
     'flat.csv',
@@ -420,6 +436,37 @@ test('skill install writes the skills one time, and keeps the changes of a perso
   assert.match(stdout, /territory/)
   assert.match(stdout, /^ {2}node own\/capviz\/scripts\/capviz\.mjs /m)
 })
+
+test(
+  'the next command works in the old command window of Windows',
+  {
+    skip: !program || process.platform !== 'win32',
+  },
+  () => {
+    const env = { ...process.env, PROMPT: '$P$G', MSYSTEM: '', SHELL: '' }
+    const window = (command, cwd) => {
+      const { stdout, stderr, status } = spawnSync(command, {
+        cwd,
+        env,
+        shell: 'cmd.exe',
+        encoding: 'utf8',
+      })
+      assert.equal(status, 0, `${command}: ${stderr}`)
+      return stdout
+    }
+    const other = join(folder, 'a & b')
+    mkdirSync(other)
+    copyFileSync(file, join(other, 'capviz.exe'))
+    for (const [start, cwd] of [
+      ['.\\capviz.exe', folder],
+      [`"${file}"`, work],
+      [`"${join(other, 'capviz.exe')}"`, work],
+    ]) {
+      const next = window(`${start} inspect sample:airline`, cwd).split('Next')[1].trim().split(/\r?\n/)[0]
+      assert.match(window(next.trim(), cwd), /territory/, next)
+    }
+  },
+)
 
 test('the old commands of the engine still work in the package', () => {
   const start = (...args) =>

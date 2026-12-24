@@ -135,6 +135,18 @@ export function inPath(): boolean {
   })
 }
 
+/**
+ * The command for a program with Node.js in it. PowerShell and Bash look in the current folder only with `./`. The
+ * old command window of Windows does not know these signs. Only that window sets PROMPT. Bash sets MSYSTEM or
+ * SHELL, also when a person starts it from there.
+ */
+function command(path: string): string {
+  const { PROMPT, MSYSTEM, SHELL } = process.env
+  if (process.platform !== 'win32' || !PROMPT || MSYSTEM || SHELL) return quote(path)
+  const own = path.replaceAll('/', '\\')
+  return /[^\w.:\\~-]/.test(own) ? `"${own}"` : own
+}
+
 let name: string | undefined
 /** How this program was started, so that an assistant can copy the next command. */
 export function self(): string {
@@ -151,8 +163,8 @@ export function self(): string {
   const near = relative(process.cwd(), file)
   const path = near.startsWith('..') ? at : slashes(near)
   if (!alone()) return (name = 'node ' + quote(path))
-  // A shell does not look for a program in the current folder without these two signs.
-  return (name = inPath() ? 'capviz' : quote(path === at ? at : './' + path))
+  if (inPath()) return (name = 'capviz')
+  return (name = command(path === at ? at : './' + path))
 }
 /** A complete command. */
 export const run = (...words: string[]) => [self(), ...words.map(quote)].join(' ')
