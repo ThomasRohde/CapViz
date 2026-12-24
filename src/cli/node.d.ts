@@ -10,7 +10,7 @@ declare module 'node:fs' {
   export function rmSync(path: string, options: { recursive?: boolean; force?: boolean }): void
   export function readdirSync(path: string): string[]
   export const realpathSync: { (path: string): string; native(path: string): string }
-  export function statSync(path: string): { isDirectory(): boolean }
+  export function statSync(path: string): { isDirectory(): boolean; isFile(): boolean }
 }
 declare module 'node:path' {
   export function basename(path: string, end?: string): string
@@ -21,6 +21,7 @@ declare module 'node:path' {
   export function resolve(...parts: string[]): string
 }
 declare module 'node:os' {
+  export function availableParallelism(): number
   export function homedir(): string
   export function tmpdir(): string
 }
@@ -38,9 +39,18 @@ declare module 'node:child_process' {
     readonly stdio: readonly (Pipe | null)[]
     kill(): void
     on(event: 'error', listener: (error: Error) => void): void
-    on(event: 'exit', listener: (code: number | null) => void): void
+    on(event: 'exit' | 'close', listener: (code: number | null) => void): void
   }
-  export function spawn(file: string, args: readonly string[], options: { stdio: readonly string[] }): Child
+  export function spawn(
+    file: string,
+    args: readonly string[],
+    options: {
+      stdio: readonly string[]
+      env?: Readonly<Record<string, string | undefined>>
+      windowsHide?: boolean
+      timeout?: number
+    },
+  ): Child
   export function spawnSync(
     file: string,
     args: readonly string[],

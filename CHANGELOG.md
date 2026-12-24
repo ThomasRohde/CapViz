@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**The command line**
+
+- `capviz views FILE` is up to two times faster for a model with 60 names or more: copies of the program draw a part of the views at the same time.
+- On Windows, the next commands that the program prints also work in the old command window (`cmd`).
+
 **The website**
 
 - [The home page](https://thomasrohde.github.io/CapViz/#ask) shows three talks with an AI assistant that uses the command line. The commands and their answers are real.
