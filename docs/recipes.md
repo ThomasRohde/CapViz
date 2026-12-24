@@ -17,6 +17,7 @@ Short answers to real tasks. Each recipe is complete, so you can copy it and cha
 - [All views for each commit](#all-views-for-each-commit)
 - [A live view in Confluence, SharePoint or Notion](#a-live-view-in-confluence-sharepoint-or-notion)
 - [Your own copy of the library](#your-own-copy-of-the-library)
+- [Let an AI assistant choose the view with you](#let-an-ai-assistant-choose-the-view-with-you)
 - [Let an AI assistant make your model](#let-an-ai-assistant-make-your-model)
 
 ## From Excel to a PowerPoint deck
@@ -596,6 +597,37 @@ Then change the two addresses in the page:
 ```
 
 No bundler is necessary. The files are ES modules, so the page must come from a web server and not from the disk.
+
+## Let an AI assistant choose the view with you
+
+With 42 views, the difficult part is to choose. The right view depends on your data and on your question. An assistant can read the data, but only you know the question. So there is [a skill](../skills/pick-capability-view/SKILL.md) that makes the assistant ask you first. A skill is a folder with instructions that an assistant reads when it needs them. This one is for Claude Code, Codex, GitHub Copilot, Cursor and other assistants that can use skills.
+
+In the folder of your project, run:
+
+```sh
+npx skills add ThomasRohde/CapViz
+```
+
+[This program](https://www.npmjs.com/package/skills) is not a part of CapViz. It asks which assistants you use, and puts the skill in the correct folder. Without it, copy the folder `skills/pick-capability-view` from [the repository](https://github.com/ThomasRohde/CapViz) to `.claude/skills/` for Claude Code, or to `.agents/skills/` for Codex and Copilot.
+
+Then ask in your own words:
+
+> How can I show the capabilities in `capabilities.xlsx` to our board?
+
+1. **It reads the data.** A small program tells the assistant which columns, links and sets the file has, which views they fill, and what each view would say.
+2. **It asks you.** What must people see or decide? Who looks at the picture, and where? The options come from your own data, such as "Where does the money go? Five capabilities take 65% of it."
+3. **It recommends one view.** You get the reason, what the view does not show, a second choice, and a page with both pictures of your data.
+
+The program runs on your computer and sends no data. But your assistant reads what the program prints: names, sums and findings. Before you use data from work, know the rules of your organisation for AI services.
+
+You can also run the program without an assistant. It is in the folder of the skill, for example:
+
+```sh
+node .agents/skills/pick-capability-view/scripts/shape.mjs capabilities.xlsx --install
+node .agents/skills/pick-capability-view/scripts/shape.mjs capabilities.xlsx --try territory,balance --out choice.html
+```
+
+The first line prints what your data can show. `--install` is only necessary the first time, in a project without CapViz. The second line makes `choice.html`, with the two pictures below each other.
 
 ## Let an AI assistant make your model
 

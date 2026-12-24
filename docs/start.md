@@ -112,4 +112,5 @@ The page needs an element with `id="map"`. The view takes the width of that elem
 
 - To see what is possible, look at [the views](views.md) or open [Atlas](https://thomasrohde.github.io/CapViz/atlas/) with a sample.
 - To know if you can use CapViz at work, read [the questions](questions.md).
+- To let an AI assistant ask you what you want to show, and choose the view, use [the skill](recipes.md#let-an-ai-assistant-choose-the-view-with-you).
 - To let an AI assistant write your model, use [this prompt](recipes.md#let-an-ai-assistant-make-your-model).

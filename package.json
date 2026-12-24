@@ -53,6 +53,7 @@
     "cli",
     "data",
     "examples",
+    "skills",
     "docs/*.md"
   ],
   "type": "module",
