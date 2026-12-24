@@ -1,7 +1,7 @@
 [
   {"id":"outage","name":"Outage night","question":"What do we restore first?","learn":"Repair only Identity and access, and this bank still loses 73 of 75 product hours. Set up manual work first, and it loses fewer than 10."},
   {"id":"strategy","name":"Strategy cards","question":"Can this bank carry the strategy?","learn":"There are 56 sets of three strategies. This bank can carry only one of them."},
-  {"id":"reorg","name":"Reorg studio","question":"Which organization needs the fewest hand-offs?","learn":"Four moves cut 93 hand-offs to 82. But 58 hand-offs stay in each good organization that the page found. A new structure alone does not remove them."},
+  {"id":"reorg","name":"Reorg studio","question":"Which organization needs the fewest hand-offs?","learn":"Four moves cut 93 hand-offs to 82. The best organization that the page found still has 78. A new structure removes only a small part of the hand-offs."},
   {"id":"city","name":"Bank city","question":"Where would you not walk at night?","learn":"Four of the five most dangerous buildings are in Technology and Data. The five tallest towers include only one of the five."},
   {"id":"duel","name":"Head to head","question":"Which capability matters more?","learn":"Twenty-four quick choices give an order, tell how sure it is, and show which disagreement to talk about first."},
   {"id":"vote","name":"The quiet vote","question":"Where do we disagree?","learn":"Seven invented people give Anti-money laundering an average of 2.1 of 5. Not one of them says 2: four say 1, and three say 3 or 4."},

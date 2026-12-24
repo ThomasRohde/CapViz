@@ -128,7 +128,7 @@
     .sheet { padding: 18px 14px; } .sheet header { display: block; } .sheet header p { text-align: left; margin-top: 6px; max-width: none; } .sheet header h2 { font-size: 26px; } .sheet .off { display: none; }
     .sheet .lead { font-size: 16px; } .sheet .bar { display: none; } .sheet .fill { gap: 12px; } .sheet th, .sheet td { padding-right: 8px; }
   }
-  @media (max-width: 520px) { #map { inset: -24px -21%; } .sheet { font-size: 13px; } }
+  @media (max-width: 520px) { #map { inset: -24px -14px; } .sheet { font-size: 13px; } }
   @media print {
     @page { size: A4; margin: 11mm; }
     body { background: none; } #world, .tools, dialog { display: none !important; }
@@ -191,6 +191,7 @@ let shown = [], times = [], geo = null, map = null, timer = 0, sweep = 1, rain =
 const lake = { level: 1 };
 let noise = null;
 
+const big = (s) => s[0].toUpperCase() + s.slice(1);
 const share = (maturity) => (maturity - 1) / 4;   // the part of a field under water
 const room = (i) => caps[i].gap > 0;
 const part = () => budget / R.PARTS;
@@ -267,7 +268,7 @@ function go(next) {
   const quiet = [];
   if (view === 'pour') {
     $('title').textContent = /euro/i.test(land.unit) ? 'Where does the next euro do the most?' : 'Where does more money do the most?';
-    $('lead').textContent = history.length ? 'Drain a field that has too much. Then pour the money on a better one.' : 'Hold on a field. Money raises its maturity.';
+    $('lead').textContent = history.length ? 'Drain a field that has too much. Then pour the money on a better one.' : `Hold on a field. Money raises its ${w.what}.`;
     $('buttons').replaceChildren(
       el('div', { className: 'row' }, el('button', { id: 'done', className: 'main', textContent: 'Compare', onclick: () => finish() }), el('button', { id: 'undo', textContent: 'Undo', onclick: undo }), el('button', { id: 'drain', textContent: 'Drain', title: 'Take money out of a field', ariaPressed: String(drain), onclick: () => swapDrain() })));
     quiet.push(button('Change the rule', openPanel, 'quiet'), button('Choose a model', () => kit.choose(game, R.missing, (g) => { begin(g); $('title').focus({ preventScroll: true }); }), 'quiet'), button('Start again', () => { reset(); $('title').focus({ preventScroll: true }); }, 'quiet'));
@@ -282,7 +283,7 @@ function go(next) {
 function explain() {
   const { lo, hi } = land.scale, links = land.linked && rule.loss > 0, unit = land.scale.unit === '%' ? '%' : '';
   if (view === 'pour') {
-    $('key').textContent = `Water is maturity: ${lo}${unit} is dry, ${hi}${unit} is full. The white line is the target.${land.ranks ? ' A larger field is more important.' : ''}${links ? ' Cracks lose money.' : ''}`;
+    $('key').textContent = `Water is ${w.what}: ${lo}${unit} is dry, ${hi}${unit} is full. The white line is the ${w.aim}.${land.ranks ? ' A larger field is more important.' : ''}${links ? ' Cracks lose money.' : ''}`;
     $('basis').textContent = `Assumptions: ${R.ruleText(land, rule, budget).join(' ')} ${game.note}${touch.matches ? '' : ' Keys: arrows to move, Space to pour, minus to drain.'}`;
   } else if (view === 'best') {
     $('key').textContent = `The numbers in the fields are amounts ${land.unit ? `in ${land.unit}` : 'of money'}. The light water is new. Move the round handle to see your plan.`;
@@ -306,7 +307,7 @@ function count() {
   }
   $('lake').classList.toggle('dry', lake.level < 0.35);
   if (view !== 'pour') return;
-  $('score').replaceChildren(`${['Maturity', place()].filter(Boolean).join(' ')} `, el('b', { textContent: w.mean(state.score) }));
+  $('score').replaceChildren(`${[big(w.what), place()].filter(Boolean).join(' ')} `, el('b', { textContent: w.mean(state.score) }));
   $('done').disabled = spent() < least();
   $('undo').disabled = !history.length;
 }
@@ -327,11 +328,11 @@ function facts(i) {
     lines.push(p(`You gave ${has(i) ? amount(plan[i]) : 'nothing'}. The steady plan gives ${steady.plan[i] ? w.num(steady.plan[i]) : 'nothing'}.`, has(i) && f.times < R.FEW ? 'lost' : ''));
     return lines;
   }
-  if (!c.known) return [p('The model has no maturity for it, so it cannot get money.', 'lost')];
+  if (!c.known) return [p(`The model has no ${w.what} for it, so it cannot get money.`, 'lost')];
   const now = state.now[i], weak = R.weakest(land, rule, state.now, i), held = R.heldBy(land, rule, state.now, i).length, wide = w.level(now) === w.level(c.start) && has(i);
-  lines.push(p(has(i) ? `Maturity ${w.level(c.start)}, now ${w.level(now, wide ? 2 : undefined)}. Target ${w.level(c.target)}.` : `Maturity ${w.level(c.start)}. ${c.aim ? `Target ${w.level(c.target)}.` : ''}`));
+  lines.push(p(`${big(w.what)} ${w.level(c.start)}${has(i) ? `, now ${w.level(now, wide ? 2 : undefined)}` : ''}.${c.aim ? ` ${big(w.aim)} ${w.level(c.target)}.` : ''}`));
   if (has(i)) lines.push(p(`You gave ${w.cash(+amount(plan[i]).replace(/,/g, ''))}.`));
-  if (!room(i)) lines.push(p(c.aim ? 'It is at its target. All money runs away here.' : 'The model has no target for it. All money runs away here.', 'lost'));
+  if (!room(i)) lines.push(p(`${c.aim ? `It is ${now > c.target + 0.005 ? 'above' : 'at'} its ${w.aim}` : `The model has no ${w.aim} for it`}. All money runs away here.`, 'lost'));
   else if (state.hold[i] < 0.995) {
     lines.push(p(`${percent(1 - state.hold[i])} of the money runs away.`, 'lost'));
     lines.push(p(`${rule.mean ? 'Weak' : 'Weakest'} supplier${weak.length > 1 ? 's' : ''}: ${weak.slice(0, 2).map((s) => `${caps[s].name}\u00a0(${w.level(state.now[s])})`).join(', ')}${weak.length > 2 ? ` and ${weak.length - 2} more` : ''}.`));
@@ -386,7 +387,7 @@ function end() {
   count();
   tell();
   const c = caps[current];
-  say(`${c.name}: ${w.cash(plan[current])}, maturity ${w.level(state.now[current])}. ${w.cash(left())} left. Mean maturity ${w.mean(state.score)}.`);
+  say(`${c.name}: ${w.cash(plan[current])}, ${w.what} ${w.level(state.now[current])}. ${w.cash(left())} left. Mean ${w.what} ${w.mean(state.score)}.`);
   if (auto && left() < least()) setTimeout(() => view === 'pour' && auto && !pour && left() < least() && finish(), calm.matches ? 0 : 900);
 }
 function flow(dt) {
@@ -431,7 +432,7 @@ async function finish() {
     p(`You gave ${w.cash(spent())} to ${many(paid(plan), 'capability', 'capabilities')}, and ${lost(state.lost)}.${rest > least() ? ` ${w.cash(rest)} ${w.num(rest) === '1' ? 'is' : 'are'} still in the lake.` : ''}`),
     p(`The best plan that the page found gives money to ${paid(found.plan)}, and ${lost(found.lost)}. It gives the most to ${list(top.slice(0, 3).map((c) => c.name))}${top.length > 3 ? ` and ${top.length - 3} more` : ''}: ${w.cash(most)}${top.length > 1 ? ' each' : ''}.${mine.every((v) => v < least()) ? ` You gave ${top.length > 1 ? 'them' : 'it'} nothing.` : ''}`));
   const [was, yours, best] = w.means(start.score, state.score, found.score);
-  $('score').textContent = `Mean maturity was ${was}. You reach ${yours}, the best plan ${best}.`;
+  $('score').textContent = `The mean ${w.what} was ${was}. You reach ${yours}, the best plan ${best}.`;
   $('buttons').replaceChildren(el('div', { className: 'row' }, button('Try 100 rules', () => storm(), 'main'), button('Change my plan', () => { go('pour'); $('title').focus({ preventScroll: true }); })));
   say(`${$('title').textContent}. ${$('lead').textContent}`);
   $('title').focus({ preventScroll: true });
@@ -507,7 +508,7 @@ function verdict() {
   $('title').textContent = safe > 1 ? `${safe} choices are good in nearly every rule` : safe ? 'One choice is good in nearly every rule' : 'No choice is good in nearly every rule';
   $('lead').replaceChildren(
     p(`${open ? `${many(open, 'other choice depends', 'other choices depend')} on the rule. ` : ''}In the worst rule, your plan reaches ${low(mine)} of the best gain.`),
-    p(same ? 'Your plan is the steady plan: the best mean that the page found.' : `${first && R.average(first) < R.average(steady.shares) - 0.005 ? `The best plan for the first rule reaches ${mean(first)} on average, and ${low(first)} in the worst rule. ` : ''}The steady plan reaches ${mean(steady.shares)}, and ${low(steady.shares)} in the worst.`));
+    p(same ? 'Your plan is the steady plan: the best mean that the page found.' : `${first && R.average(first) < R.average(steady.shares) - 0.005 ? `The plan that is best for your rule reaches ${mean(first)} on average, and ${low(first)} in the worst rule. ` : ''}The steady plan reaches ${mean(steady.shares)}, and ${low(steady.shares)} in the worst.`));
   $('score').textContent = '';
   $('buttons').replaceChildren(el('div', { className: 'row' }, button('Page for the meeting', () => write(), 'main')), el('div', { className: 'row' }, button('Take the steady plan', takeSteady), button('Change my plan', () => { go('pour'); $('title').focus({ preventScroll: true }); })));
   current = hundred.facts.filter((f) => f.why).sort((a, b) => Math.abs(a.times - 50) - Math.abs(b.times - 50))[0]?.i ?? current;
@@ -554,11 +555,11 @@ function openPanel() {
     slider([0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.2, 1.4, 1.6, 2, 2.5, 3, 4].map((k) => near(base * k)), budget, (v) => ['The budget is ', R.words(land, v).cash(v), '.'], (v) => { budget = v; }),
     slider([0.25, 0.33, 0.5, 0.67, 0.83, 1, 1.17, 1.33, 1.67, 2, 2.67, 3.33, 4].map((k) => near(price * k)), rule.half, (v) => ['Half of a gap costs ', words().cash(v), '.'], set('half')),
     land.linked && slider([0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5], rule.loss, (v) => [`For each ${w.step} that a supplier is too weak, `, percent(v), ' of the money runs away.'], set('loss')),
-    land.linked && slider([3, 3.25, 3.5, 3.75, 4, 4.25, 4.5, 4.75, 5], rule.strong, (v) => [`A supplier is strong at ${land.scale.unit === '%' ? '' : 'maturity '}`, w.level(v, w.level(v) === w.level(v + 0.25) || !Number.isInteger(v * 2) ? 2 : undefined), '.'], set('strong')),
+    land.linked && slider([3, 3.25, 3.5, 3.75, 4, 4.25, 4.5, 4.75, 5], rule.strong, (v) => [`A supplier is strong at ${land.scale.unit === '%' ? '' : `${w.what} `}`, w.level(v, w.level(v) === w.level(v + 0.25) || !Number.isInteger(v * 2) ? 2 : undefined), '.'], set('strong')),
     land.linked && land.double && choice('Which supplier counts?', [[0, 'Only the weakest one'], [1, 'The mean of all suppliers']], rule.mean, set('mean')),
-    land.ranks && choice('What is a point of maturity worth?', [[0, 'The same everywhere'], [1, 'More where it is important'], [2, 'Much more where important']], rule.weight, set('weight')),
+    land.ranks && choice(`What is a point of ${w.what} worth?`, [[0, 'The same everywhere'], [1, 'More where it is important'], [2, 'Much more where important']], rule.weight, set('weight')),
     land.priced && choice('What does improvement cost?', [[0, 'The same everywhere'], [0.5, 'More where the cost is high'], [1, 'In line with the yearly cost']], rule.size, set('size')),
-    el('div', { className: 'row' }, button('Done', close, 'main'), button('First rule', () => { rule = { ...R.RULE, half: price }; budget = base; redo(); openPanel(); }))].filter(Boolean));
+    el('div', { className: 'row' }, button('Done', close, 'main'), button('Back to the start rule', () => { rule = { ...R.RULE, half: price }; budget = base; redo(); openPanel(); }))].filter(Boolean));
   function close() { go('pour'); [...$('quiet').children].find((b) => /rule/.test(b.textContent))?.focus(); }
   panel.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
   $('dock').hidden = $('lead').hidden = true;
@@ -590,18 +591,18 @@ function write() {
   const title = `${w.cash(spent())} for ${many(paid, 'capability', 'capabilities')}`;
   const sheet = el('article', { className: `sheet${long ? ' tidy' : ''}` },
     el('header', {}, el('h2', { tabIndex: -1, textContent: title }), el('p', {}, game.sample ? game.name : game.name || 'Your model', el('br'), `Draft, ${kit.today()}`, ...(game.sample ? [el('br'), 'The values are invented samples.'] : []))),
-    el('p', { className: 'lead', textContent: `${was === is ? `This plan does not change the mean maturity of ${was}.` : `This plan raises the mean maturity from ${was} to ${is}.`} It reaches ${percent(mean)} of the best gain as a mean of 100 different rules, and ${percent(low)} in the worst one.` }),
+    el('p', { className: 'lead', textContent: `${was === is ? `This plan does not change the mean ${w.what} of ${was}.` : `This plan raises the mean ${w.what} from ${was} to ${is}.`} It reaches ${percent(mean)} of the best gain as a mean of 100 different rules, and ${percent(low)} in the worst one.` }),
     !full && p(`The plan does not use ${w.num(left())} of the ${w.cash(budget)} in the budget.`),
-    el('div', { className: 'wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ...[['Capability', ''], ['Maturity\u00a0(target)', 'n'], [`This plan${land.unit ? `, ${land.unit}` : ''}`, 'n'], ['Steady plan', 'n'], ['Of 100 rules', 'n'], ['Why, or in which rules', 'off']].map(([t, name]) => el('th', { scope: 'col', textContent: t, className: name })))),
+    el('div', { className: 'wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ...[['Capability', ''], [`${big(w.what)} (${w.aim})`, 'n'], [`This plan${land.unit ? `, ${land.unit}` : ''}`, 'n'], ['Steady plan', 'n'], ['Of 100 rules', 'n'], ['Why, or in which rules', 'off']].map(([t, name]) => el('th', { scope: 'col', textContent: t, className: name })))),
       block(`Good in nearly every rule: ${R.SURE} to 100 of 100 rules give money`, (f) => f.times >= R.SURE), block('Depends on the rule', (f) => f.times < R.SURE && f.times >= R.FEW), block(`Few rules agree: fewer than ${R.FEW} of 100`, (f) => f.times < R.FEW))),
-    rest.length > 0 && el('p', { className: 'small', style: 'margin-top:6px', textContent: `Not in the table: ${rest.length > 8 ? many(rest.length, 'capability', 'capabilities') : list(rest.map((f) => caps[f.i].name))}, with ${w.cash(rest.reduce((a, f) => a + plan[f.i], 0))} in this plan.` }),
+    rest.length > 0 && el('p', { className: 'small', style: 'margin-top:6px', textContent: `Not in the table: ${rest.length > 8 ? many(rest.length, 'capability', 'capabilities') : list(rest.map((f) => caps[f.i].name))}, ${rest.some((f) => plan[f.i] > least()) ? `with ${w.cash(rest.reduce((a, f) => a + plan[f.i], 0))} in this plan` : `with money only in the steady plan`}.` }),
     talk.length > 0 && [el('h3', { textContent: 'Talk about this first' }), el('ul', {}, talk.map((t) => el('li', { textContent: t })))],
     el('h3', { textContent: 'If the budget changes' }),
     el('ul', {}, cut.moves.length > 0 && el('li', { textContent: `With ${w.cash(cut.moves.reduce((a, m) => a - m.amount, 0))} less, take ${R.moveText(land, budget, cut.moves)}.` }), more.moves.length > 0 && el('li', { textContent: `With ${w.cash(more.moves.reduce((a, m) => a + m.amount, 0))} more, give ${R.moveText(land, budget, more.moves)}.` })),
     el('h3', { textContent: 'What this page assumes' }),
     el('p', { className: 'small', textContent: `${R.ruleText(land, rule, budget).join(' ')} ${R.rangeText(land, rule, budget)} ${same ? 'This plan is the steady plan: the' : 'The steady plan is the'} plan with the highest mean gain in all 100 rules that the page found${same ? '' : `. It reaches ${percent(R.average(steady.shares))}, and ${percent(Math.max(0, Math.min(...steady.shares)))} in the worst rule`}. The page searches for good plans, and does not prove that no better plan exists. These rules are simple. Use the numbers to find questions, not as a forecast.${game.sample ? '' : ` ${game.note}`}` }),
     el('div', { className: 'fill' }, el('span', { textContent: 'Decision' }), el('span', { textContent: 'Owner' }), el('span', { textContent: 'Date' })));
-  const amounts = () => [['Capability', 'Domain', 'Maturity', 'Target', 'This plan', 'Steady plan', 'Of 100 rules'], ...caps.map((c, i) => [c.name, c.domain.name, c.known ? +land.own(c.start).toFixed(2) : '', c.aim ? +land.own(c.target).toFixed(2) : '', +plan[i].toFixed(3), +steady.plan[i].toFixed(3), all[i].times])].map((r) => r.join('\t')).join('\n');
+  const amounts = () => [['Capability', 'Domain', big(w.what), big(w.aim), 'This plan', 'Steady plan', 'Of 100 rules'], ...caps.map((c, i) => [c.name, c.domain.name, c.known ? +land.own(c.start).toFixed(2) : '', c.aim ? +land.own(c.target).toFixed(2) : '', +plan[i].toFixed(3), +steady.plan[i].toFixed(3), all[i].times])].map((r) => r.join('\t')).join('\n');
   $('paper').replaceChildren(
     el('div', { className: 'tools row' }, button('Back to the map', () => { $('paper').hidden = true; $('world').hidden = false; go('rules'); scrollTo(0, 0); $('title').focus({ preventScroll: true }); }, 'main'),
       button('Copy the page', async (b) => { b.textContent = await kit.copy(plain(sheet), sheet); }), button('Copy all amounts for a spreadsheet', async (b) => { b.textContent = await kit.copy(amounts()); }), kit.canPrint && button('Print', () => print())), sheet);

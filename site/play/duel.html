@@ -503,7 +503,7 @@ function controls() {
 /** How the page filled a set. */
 function mixRule() {
   const by = [['cost', 'costs most'], ['importance', 'is most important']].find(([k]) => atlas.leaves.filter((c) => values[k](c) !== undefined).length > atlas.leaves.length / 2)?.[1] ?? 'most others need';
-  if (set.rule === 1) return `This set has the capability of each domain that ${by}, and then the next ones. `;
+  if (set.rule === 1) return set.flat ? `This set has the ${set.nodes.length} capabilities that ${by.replace('costs', 'cost').replace('is most', 'are most')}. ` : set.nodes.length < atlas.domains.length ? `The model has ${atlas.domains.length} domains. This set has the capability that ${by} from each of ${set.nodes.length} of them. ` : `This set has the capability of each domain that ${by}, and then the next ones. `;
   return set.domain && set.nodes.length < set.nodes[0].domain.leaves.length ? `This domain has ${set.nodes[0].domain.leaves.length} capabilities. The set has ${set.nodes.length}: ${by === 'most others need' ? 'those that most others need' : by === 'costs most' ? 'those that cost most' : 'the most important ones'}. ` : '';
 }
 
@@ -544,12 +544,13 @@ const circleText = () => {
 };
 function mine(paper) {
   const we = paper ? me || 'The player' : 'You', c = look(), found = modelTalks(now, we), sure = found.filter((t) => t.sure >= SURE && t.proven), used = c ? sure : openPairs(now), first = things[now.order[0]].name, no = c ? contrary(choices, c.v) : 0;
-  const talks = used.slice(0, LINES), weak = !talks.length && found[0];
+  const talks = used.slice(0, LINES), weak = !talks.length && found.find((t) => t.times > 0), none = !choices.some((x) => x[2] !== .5);
+  if (none) return { order: now, talks: [], title: 'No order yet', lead: `${we} made ${many(choices.length, 'choice')}, and ${choices.length === 1 ? 'it was' : 'all were'} ‘Equal’. So the page has no order.`, sure: 'The list shows the things in a random order.' };
     return {
     order: now, talks, weak,
-    title: !c ? `${first} comes first` : talks.length ? `Talk about ${talks[0].title} first` : found.length ? 'No sure disagreement yet' : 'You and the model agree',
+    title: !c ? `${first} comes first` : talks.length ? `Talk about ${talks[0].title} first` : weak ? 'No sure disagreement yet' : 'You and the model agree',
     lead: `${we} made ${many(choices.length, 'choice')}. ` + (!c ? `The probable places of ${first} are ${span(now.range[now.order[0]]).replace(/^places? /, '')}. The model has no value for a comparison.`
-      : `${no ? `${no} of them ${no === 1 ? 'goes' : 'go'} against ${c.what} in the model.` : `None of them goes against ${c.what} in the model.`} ${sure.length > LINES ? `${sure.length} ${noun()} have a clearly different place. Start with these three.` : sure.length ? `${sure.length === 1 ? 'One has' : `${big(['', '', 'two', 'three'][sure.length])} have`} a clearly different place.` : found.length ? 'More choices can make it clear.' : `Each place in ${paper ? 'the' : 'your'} order goes with ${c.what}.`}`),
+      : `${no ? `${no} of them ${no === 1 ? 'goes' : 'go'} against ${c.what} in the model.` : `None of them goes against ${c.what} in the model.`} ${sure.length > LINES ? `${sure.length} ${noun()} have a clearly different place. Start with these three.` : sure.length ? `${sure.length === 1 ? 'One has' : `${big(['', '', 'two', 'three'][sure.length])} have`} a clearly different place.` : weak ? 'More choices can make it clear.' : found.length ? 'Some places are different, because the page did not ask about each pair.' : `Each place in ${paper ? 'the' : 'your'} order goes with ${c.what}.`}`),
     sure: `${Math.round(now.right * 100)}% of the pairs are probably in the right order. A coin gives 50%. ${c ? `${first} is first, and its probable places are ${span(now.range[now.order[0]]).replace(/^places? /, '')}. ` : ''}${circleText()}`.trim(),
   };
 }
@@ -568,8 +569,11 @@ const readChat = () => {
     else bad.push(no || `The page cannot read the code ${c.start}….`);
   }
   const key = (a) => JSON.stringify(a.map(([x, y, r]) => (x < y ? [x, y, r] : [y, x, 1 - r])));
-  const mine = choices.length > 0 && out.find((p) => key(p.choices) === key(choices));
-  if (mine) mine.you = true; else if (choices.length) out.unshift({ name: me || 'You', choices, you: true });
+  // A person who made more choices after the first code still counts one time.
+  const begins = (a, b) => a.length <= b.length && key(a) === key(b.slice(0, a.length));
+  for (let k = out.length - 1; k >= 0; k--) if (out[k].name && out.some((p, j) => j !== k && p.name === out[k].name && begins(out[k].choices, p.choices) && (p.choices.length > out[k].choices.length || j < k))) out.splice(k, 1);
+  const mine = choices.length > 0 && out.find((p) => begins(p.choices, choices) && (p.name === me || p.choices.length > 4));
+  if (mine) Object.assign(mine, { choices, you: true }); else if (choices.length) out.unshift({ name: me || 'You', choices, you: true });
   const names = new Map();
   out.forEach((p, k) => { p.name ||= `Person ${k + 1}`; const n = (names.get(p.name) ?? 0) + 1; names.set(p.name, n); if (n > 1) p.name += ` ${n}`; });
   if (out.length > 30) bad.push(`The page uses the first 30 people, and ${out.length - 30} are not in the order.`);
@@ -728,6 +732,7 @@ function lines() {               // the rows of the page: all, or the first ones
 }
 const lead = () => {
   const names = sheet.order.order.slice(0, 3).map((i) => things[i].name), t = sheet.talks;
+  if (!(view === 'group' ? folk.flatMap((p) => p.choices) : choices).some((x) => x[2] !== .5)) return 'All choices were ‘Equal’, so this page has no order.';
   return `${list(names)} come first. ${t.length ? `Talk about ${t.length === 1 ? 'one thing' : `${t.length === 2 ? 'two' : 'three'} things`}: ${list(t.map((x) => x.title.replace(/\?$/, '')))}.` : view === 'group' ? 'There is no sure split in the group.' : 'There is no sure disagreement with the model.'}`;
 };
 const one = () => ({ capabilities: 'capability', domains: 'domain', groups: 'group' })[noun()];
@@ -736,8 +741,8 @@ function rules() {
   return [
     `The pink bar shows the probable places: at least ${SURE * 100}% of the orders that fit the choices have the ${one()} there.`,
     c && `The green bar shows the places that go with ${c.what} in the model. Equal values share their places.${c.id === 'gap' ? ' The points are on a scale from 1 to 5.' : ''}`,
-    view === 'me' ? c && `The page calls a disagreement sure when ${SURE * 100}% of the orders put the ${one()} outside the green bar, and two or more choices go against the model.` : `The shared order uses the mean of the places, and each person counts the same. Two people split over a ${one()} when the page is ${SPLIT * 100}% sure that their places are ${apart(N)} or more apart. In a test with invented groups, 6 to 9 of 10 such splits were real, so first ask both people if it is true.`,
-    `Method: a Bradley-Terry ranking. It assumes that each player has one order in mind, and slips more often when two ${noun()} are close. In a test with invented players, the true place was in the pink bar in 8 to 10 of 10 cases.`,
+    view === 'me' ? c && `The page calls a disagreement sure when ${SURE * 100}% of the orders put the ${one()} outside the green bar, and two or more choices go against the model.` : `The shared order uses the mean of the places in the orders of all the people, and each person counts the same. Two people split over a ${one()} when the page is ${SPLIT * 100}% sure that their places are ${apart(N)} or more apart. In a test with invented groups, 6 to 9 of 10 such splits were real, so first ask both people if it is true.`,
+    `Method: a Bradley-Terry ranking. It assumes that each player has one order in mind, and slips more often when two ${noun()} are close. In a test with invented players, the true place was in the pink bar in 7 to 9 of 10 cases.`,
     mixRule(), 'The order is an opinion, not a measurement.', game.note,
   ].filter(Boolean).join(' ');
 }

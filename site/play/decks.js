@@ -36,6 +36,8 @@ export function sets(atlas, values) {
     full = (f) => all.filter((c) => f(c) !== undefined).length >= SIZE
   const add = (rule, label, nodes, more = {}) =>
     nodes.length >= LEAST && out.push({ rule, at: 0, label, nodes, ...more })
+  // The library shows the parts of a single domain as domains without parts.
+  const flat = atlas.domains.every((d) => !d.children.length)
   if (all.length > 16) {
     const rows = atlas.domains.map((d) => most(d.leaves, heavy, d.leaves.length)),
       size = Math.max(SIZE, Math.min(16, rows.length)),
@@ -44,8 +46,11 @@ export function sets(atlas, values) {
       mix.push(...most(rows.map((r) => r[k]).filter(Boolean), heavy, size - mix.length))
     add(
       1,
-      `${mix.length} from all domains`,
+      flat || mix.length < rows.length
+        ? `${mix.length} of the ${rows.length} ${flat ? 'capabilities' : 'domains'}`
+        : `${mix.length} from all domains`,
       all.filter((c) => mix.includes(c)),
+      { flat },
     )
     for (const [rule, f, words] of [
       [2, values.cost, 'that cost most'],
@@ -66,7 +71,7 @@ export function sets(atlas, values) {
   }
   if (all.length <= ALL) add(7, `All ${all.length} capabilities`, all)
   const groups = atlas.groups.filter((g) => !g.implicit && g.name !== g.domain?.name)
-  if (atlas.domains.length <= 40) add(5, `The ${atlas.domains.length} domains`, atlas.domains)
+  if (!flat && atlas.domains.length <= 40) add(5, `The ${atlas.domains.length} domains`, atlas.domains)
   if (groups.length <= 40) add(6, `The ${groups.length} groups`, groups)
   if (all.length > MOST || atlas.domains.length > 1)
     atlas.domains.forEach((d, at) => {

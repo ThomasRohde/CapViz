@@ -103,6 +103,9 @@ export function createLand(atlas, { goal = GOAL } = {}) {
     unit: measure(atlas, 'cost')?.unit ?? '',
     total: paid.reduce((a, b) => a + b, 0),
     scale: { lo, hi, unit: scale?.unit ?? '' },
+    // The words of the model: one model says ‘maturity’ and ‘target’, another one says ‘performance’ and ‘ambition’.
+    what: noun(scale, 'maturity'),
+    aim: noun(measure(atlas, 'target'), 'target'),
     own: (v) => lo + ((v - 1) / 4) * (hi - lo),
   }
 }
@@ -570,6 +573,13 @@ export function heldBy(land, rule, now, i) {
 
 const list = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`)
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+/** The name of a measure inside a sentence. A long or strange name does not fit there. */
+function noun(measure, other) {
+  const label = measure?.label ?? ''
+  return /^[\p{L} -]{3,18}$/u.test(label)
+    ? label.replace(/^\p{Lu}(?=\p{Ll})/u, (c) => c.toLowerCase())
+    : other
+}
 /** Money and maturity in the words of the model. */
 export function words(land, budget) {
   const digits = budget >= 1000 ? 0 : budget >= 20 ? 1 : budget >= 2 ? 2 : 3,
@@ -578,9 +588,13 @@ export function words(land, budget) {
     percent = unit === '%' ? '%' : ''
   /** 6 or 6.5 */
   const num = (v) => (+v.toFixed(digits)).toLocaleString('en-GB', { maximumFractionDigits: digits })
-  return {
+  const w = {
     digits,
     num,
+    what: land.what,
+    aim: land.aim,
+    /** ‘maturity 4’, but ‘64%’ */
+    at: (v, d) => `${percent ? '' : `${land.what} `}${w.level(v, d)}`,
     /** 6.5 million euro */
     cash: (v) =>
       land.unit
@@ -607,12 +621,13 @@ export function words(land, budget) {
         ? 'point'
         : `${+((hi - lo) / 4).toFixed(2)} points`,
   }
+  return w
 }
 /** The rule in full sentences. Each one is an assumption. */
 export function ruleText(land, rule, budget) {
   const w = words(land, budget),
     all = [
-      `${w.cash(rule.half)} ${/^1( |$)/.test(w.num(rule.half)) ? 'closes' : 'close'} half of the gap to the target, and the same amount again closes half of the rest.`,
+      `${w.cash(rule.half)} ${/^1( |$)/.test(w.num(rule.half)) ? 'closes' : 'close'} half of the gap to the ${w.aim}, and the same amount again closes half of the rest.`,
     ]
   if (land.priced && rule.size)
     all.push(
@@ -621,15 +636,15 @@ export function ruleText(land, rule, budget) {
   if (land.linked)
     all.push(
       rule.loss
-        ? `For each ${w.step} that ${rule.mean ? 'the suppliers of a capability are, as a mean,' : 'the weakest supplier of a capability is'} below ${land.scale.unit === '%' ? '' : 'maturity '}${w.level(rule.strong)}, its money loses ${Math.round(rule.loss * 100)}% of the effect.`
+        ? `For each ${w.step} that ${rule.mean ? 'the suppliers of a capability are, as a mean,' : 'the weakest supplier of a capability is'} below ${w.at(rule.strong)}, its money loses ${Math.round(rule.loss * 100)}% of the effect.`
         : 'A weak supplier wastes no money.',
     )
   all.push(
     !land.ranks || !rule.weight
-      ? 'In the mean maturity, each capability counts the same.'
+      ? `In the mean ${w.what}, each capability counts the same.`
       : rule.weight === 1
-        ? 'In the mean maturity, a capability counts by its importance.'
-        : 'In the mean maturity, a capability counts by the square of its importance.',
+        ? `In the mean ${w.what}, a capability counts by its importance.`
+        : `In the mean ${w.what}, a capability counts by the square of its importance.`,
   )
   if (!land.targets)
     all.push(`The model has no targets, so the page uses ${w.level(land.goal)} for each capability.`)
@@ -642,7 +657,7 @@ export function rangeText(land, rule, budget) {
     pick = {
       half: `the price of half a gap (${w.num(rule.half * LIMITS.half[0])} to ${w.cash(rule.half * LIMITS.half[1])})`,
       loss: `the loss for each ${w.step} (${LIMITS.loss.map((v) => v * 100).join('% to ')}%)`,
-      strong: `the maturity of a strong supplier (${LIMITS.strong.map((v) => w.level(v)).join(' to ')})`,
+      strong: `the ${w.what} of a strong supplier (${LIMITS.strong.map((v) => w.level(v)).join(' to ')})`,
       weight: 'how much importance counts (not at all, to its square)',
       size: 'the price of a large capability (the same as others, to as much more as its yearly cost)',
       mean: 'the suppliers that count (the weakest, or all)',
@@ -666,12 +681,12 @@ export function whenText(why) {
 export function reasonText(land, rule, budget, now, i, times) {
   const c = land.caps[i],
     w = words(land, budget)
-  if (!c.known) return 'The model has no maturity for it.'
-  if (!c.aim) return 'The model has no target for it.'
-  if (!c.gap) return 'It is at its target.'
+  if (!c.known) return `The model has no ${w.what} for it.`
+  if (!c.aim) return `The model has no ${w.aim} for it.`
+  if (!c.gap) return `It is ${c.start > c.target ? 'above' : 'at'} its ${w.aim}.`
   const held = heldBy(land, rule, now, i).length,
     weak = weakest(land, rule, now, i),
-    gap = c.gap >= 1.5 ? 'Its gap is large' : c.gap < 1 ? 'Its gap is small' : 'It is below its target'
+    gap = c.gap >= 1.5 ? 'Its gap is large' : c.gap < 1 ? 'Its gap is small' : `It is below its ${w.aim}`
   if (times >= FEW)
     return held
       ? `It holds back ${count(held, 'other')}.`

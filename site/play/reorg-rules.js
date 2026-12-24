@@ -20,7 +20,9 @@ const sum = (list) => list.reduce((a, b) => a + b, 0)
 export function missing(atlas) {
   const n = atlas.domains.length,
     groups = atlas.domains.flatMap((d) => d.children)
-  if (n < 2) return 'This game moves groups between departments, and this model has only one domain.'
+  // The library shows the parts of a single domain as domains without parts.
+  if (n < 2 || !groups.length)
+    return 'This game moves groups between departments, and this model has only one domain.'
   if (n > MOST.departments || groups.length > MOST.groups)
     return `This game shows ${MOST.departments} domains and ${MOST.groups} groups at most. This model has ${n} and ${groups.length}. Choose a part of it.`
   if (!atlas.links.length)
@@ -67,7 +69,11 @@ export function createStudio(atlas, { from = 'domains', size = (n) => n.leaves.l
   const links = atlas.links
     .map((l) => [at.get(l.from.id), at.get(l.to.id)])
     .filter(([a, b]) => a !== undefined && b !== undefined && a !== b)
-  const { departments, today } = from === 'units' ? unitsOf(atlas, nodes) : domainsOf(atlas, nodes)
+  const {
+    departments,
+    today,
+    units = null,
+  } = from === 'units' ? unitsOf(atlas, nodes) : domainsOf(atlas, nodes)
   const n = groups.length,
     W = range(n).map(() => new Int32Array(n))
   for (const [a, b] of links) {
@@ -78,6 +84,7 @@ export function createStudio(atlas, { from = 'domains', size = (n) => n.leaves.l
     atlas,
     from,
     groups,
+    units, // with the organization units as departments: { label, absent: names of units that have no group }
     departments,
     today,
     links,
@@ -130,6 +137,12 @@ function unitsOf(atlas, nodes) {
       short: u < 0 ? 'No unit' : set.items[u].short || set.items[u].name,
     })),
     today: best.map((u) => used.indexOf(u)),
+    units: {
+      label: set.label,
+      absent: set.items
+        .filter((item, i) => item.nodes.length && !used.includes(i))
+        .map((item) => item.name),
+    },
   }
 }
 
@@ -378,7 +391,7 @@ export function names(list) {
   return a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`
 }
 const plural = (n, one, many = `${one}s`) => `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`
-/** The hand-offs between each two departments: [{ a, b, count, top: [group, group, links] }], the most first. */
+/** The hand-offs between each two departments: [{ a, b, count, top: [group, group, links], clear }], the most first. */
 export function borders(s, org) {
   const all = new Map()
   for (const [x, y] of s.links) {
@@ -393,8 +406,15 @@ export function borders(s, org) {
   }
   return [...all.values()]
     .map(({ a, b, count, pairs }) => {
-      const [[key, n]] = [...pairs].sort((p, q) => q[1] - p[1])
-      return { a, b, count, pairs: pairs.size, top: [Math.floor(key / 1000), key % 1000, n] }
+      const [[key, n], next] = [...pairs].sort((p, q) => q[1] - p[1])
+      return {
+        a,
+        b,
+        count,
+        pairs: pairs.size,
+        top: [Math.floor(key / 1000), key % 1000, n],
+        clear: !next || next[1] < n, // no other pair of groups has the same number
+      }
     })
     .sort((p, q) => q.count - p.count)
 }
@@ -448,6 +468,12 @@ export function ruleText(s) {
     'A hand-off is one link between two groups in different departments.',
     `A department holds ${plural(s.limit, 'capability', 'capabilities')} at most (today the largest has ${s.largest.toLocaleString('en-GB')}).`,
   ]
+  if (s.units) {
+    const { label: set, absent } = s.units
+    all.push(
+      `The departments come from ‘${set}’. Each group is in the one that has most of its capabilities.${absent.length ? ` No group has its largest part in ${names(absent)}, so ${absent.length > 1 ? 'they are' : 'it is'} not here.` : ''}`,
+    )
+  }
   const few = (ids, most) =>
     names(ids.length > most ? ids.slice(0, most - 1).map(full) : ids.map(full)) +
     (ids.length > most ? ` and ${ids.length - most + 1} other groups` : '')
@@ -474,7 +500,7 @@ export function talks(s, org, line) {
   if (empty.length) {
     const g = empty[0]
     out.push(
-      `Why does ${s.groups[g.i].full} move? ${g.saves < 0 ? `Without this move, the organization has ${plural(-g.saves, 'fewer hand-off')}` : 'This move saves no hand-off'}.`,
+      `Why does ${s.groups[g.i].full} move? When only this group goes back, the number of hand-offs ${g.saves < 0 ? `falls by ${-g.saves}` : 'stays the same'}.`,
     )
   }
   if (same && same.handoffs < now) {
@@ -494,7 +520,7 @@ export function talks(s, org, line) {
   const top = borders(s, org)[0]
   if (top && out.length < 3)
     out.push(
-      `How do ${names([s.departments[top.a].name, s.departments[top.b].name])} work together? ${top.count > 1 ? `They still have ${plural(top.count, 'hand-off')}, the most of all.` : 'They still have a hand-off.'}`,
+      `How do ${names([s.departments[top.a].name, s.departments[top.b].name])} work together? ${top.count > 1 ? `They still have ${plural(top.count, 'hand-off')}. No two departments have more.` : 'They still have a hand-off.'}`,
     )
   return out.slice(0, 3)
 }

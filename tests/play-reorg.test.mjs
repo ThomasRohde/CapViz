@@ -99,7 +99,7 @@ test('the four samples and each part of the large bank start with a legal organi
 test('a model that this game cannot use gets one sentence', () => {
   const links = 'Domain|Capability|Needs'
   assert.match(rules.missing(table('Domain|Capability', ['A|One', 'B|Two'])), /no links/)
-  assert.match(rules.missing(table(links, ['A|One|Two', 'A|Two|'])), /three or more links/)
+  assert.match(rules.missing(table(links, ['A|One|Two', 'A|Two|'])), /only one domain/)
   assert.match(rules.missing(table(links, ['A|One|Two', 'B|Two|'])), /three or more links/)
   const many = Array.from({ length: 16 }, (_, i) => `Domain ${i}|Thing ${i}|Thing ${(i + 1) % 16}`)
   assert.match(rules.missing(table(links, many)), /14 domains and 100 groups at most.*16 and 16/)
@@ -329,7 +329,7 @@ test('the page tells its rules and asks up to three questions', async () => {
   org[treasury] = 0
   assert.match(
     rules.talks(s, org, all)[0],
-    /^Why does Treasury.* move\? Without this move, .* fewer hand-offs?\.$/,
+    /^Why does Treasury.* move\? When only this group goes back, the number of hand-offs falls by \d+\.$/,
   )
   assert.match(
     rules.talks(s, org, all)[1],
@@ -355,6 +355,11 @@ test('the organization units of a model can also be the departments of today', a
     assert.ok(s.departments.length > 1 && s.departments.length <= rules.MOST.departments)
     assert.ok(s.departments.every((d) => s.today.includes(d.i)))
     assert.ok(rules.legal(s, s.today))
+    // The page names the units that have no group.
+    const here = s.departments.map((d) => d.name),
+      absent = set.items.filter((i) => i.nodes.length && !here.includes(i.name)).map((i) => i.name)
+    assert.deepEqual(s.units.absent, absent, name)
+    for (const unit of absent) assert.ok(rules.ruleText(s).join(' ').includes(unit), unit)
     // Each group is in the unit that has the most of its capabilities.
     for (const g of s.groups) {
       const count = (item) => g.node.leaves.filter((c) => item.nodes.includes(c)).length

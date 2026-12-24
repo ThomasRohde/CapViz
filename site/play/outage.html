@@ -1014,7 +1014,7 @@ new ResizeObserver(resized).observe($('#stage')); addEventListener('resize', res
 // ---- Start. The address can choose the night: outage.html#model=hospital&fails=cyber-security&teams=2&view=all ----
 const ask = new URLSearchParams(location.hash.slice(1)), first = normal();
 for (const [k, lo, hi] of [['teams', 1, 6], ['repair', .25, 96], ['length', 1, 96]]) { const v = parseFloat(ask.get(k)); if (v >= lo && v <= hi) first[k] = k === 'teams' ? Math.round(v) : v; }
-const start = await kit.first(a => a.links.length ? '' : 'no links');
+const start = await kit.first(a => a.links.length ? '' : 'This model has no links between capabilities, so a failure stays where it starts. Add a column Needs.');
 text = start.text ?? kit.recall()?.text ?? '';
 if (use(start, first) && use(start, normal())) use(kit.chosen('bank', await load('bank')), normal());
 await document.fonts.ready;
