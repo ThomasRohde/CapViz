@@ -1,4 +1,4 @@
-import type { Atlas, CapabilityNode } from 'capviz'
+import type { Atlas, CapabilityNode } from '@trohde/capviz'
 
 interface Props {
   atlas: Atlas

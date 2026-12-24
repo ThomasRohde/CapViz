@@ -7,7 +7,7 @@ npm install
 npm run report
 ```
 
-You need Git and Node.js 22 or newer. The first install builds CapViz from GitHub, and that takes about a minute. With pnpm, yarn or bun, first put [the finished package](../../docs/library.md#install) in `package.json`. The result is in `report/`. Open `report/report.md`.
+You need Node.js 22 or newer. The result is in `report/`. Open `report/report.md`.
 
 Use your own model, as JSON or as a table from a spreadsheet:
 

@@ -4,9 +4,9 @@
 // capability that is not in the model. So a CI job stops.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { createAtlas, draw, families, fromTable, overview, parseTable, toSvg, viewOf } from 'capviz'
+import { createAtlas, draw, families, fromTable, overview, parseTable, toSvg, viewOf } from '@trohde/capviz'
 
-const sample = new URL(import.meta.resolve('capviz/models/city-hospital.json'))
+const sample = new URL(import.meta.resolve('@trohde/capviz/models/city-hospital.json'))
 const [file = sample, folder = 'report'] = process.argv.slice(2)
 const text = readFileSync(file, 'utf8')
 const atlas = createAtlas(String(file).endsWith('.json') ? JSON.parse(text) : fromTable(parseTable(text)))
@@ -15,7 +15,7 @@ const atlas = createAtlas(String(file).endsWith('.json') ? JSON.parse(text) : fr
 const problems = atlas.issues.filter((issue) => issue.code !== 'missing-id')
 
 // Put the fonts inside each SVG file. Then a file looks the same on each computer.
-const sheet = new URL(import.meta.resolve('capviz/fonts.css'))
+const sheet = new URL(import.meta.resolve('@trohde/capviz/fonts.css'))
 const css = readFileSync(sheet, 'utf8').replace(/url\(['"]?([^'")]+)['"]?\)/g, (_, font) => {
   const data = readFileSync(new URL(font, sheet)).toString('base64')
   return `url(data:font/woff2;base64,${data})`

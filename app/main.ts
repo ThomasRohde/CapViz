@@ -1,5 +1,5 @@
-import { createAtlas, mount, viewOf, views, withValues } from 'capviz'
-import type { Atlas, Channel, Detail, ModelInput, Mounted, Scene, View } from 'capviz'
+import { createAtlas, mount, viewOf, views, withValues } from '@trohde/capviz'
+import type { Atlas, Channel, Detail, ModelInput, Mounted, Scene, View } from '@trohde/capviz'
 import { el, get, light, toast } from './dom.js'
 import { Notes } from './notes.js'
 import { Own } from './own.js'

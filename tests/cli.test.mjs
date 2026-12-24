@@ -5,9 +5,9 @@ import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { read } from '../cli/data.mjs'
 import { geometryId } from '../dist/experiments/hash.js'
-import { layout, renderSvg } from 'capviz'
-import { validate } from 'capviz/evaluation'
-import { steps } from 'capviz/experiments'
+import { layout, renderSvg } from '@trohde/capviz'
+import { validate } from '@trohde/capviz/evaluation'
+import { steps } from '@trohde/capviz/experiments'
 
 mkdirSync('.tmp', { recursive: true })
 const tmp = mkdtempSync('.tmp/capviz-cli-')

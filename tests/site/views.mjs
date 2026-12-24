@@ -484,9 +484,9 @@ export const checks = {
     }
     const here = (s) => s.replaceAll(address, base)
     const npm = here(codes[0])
-      .replace("import 'capviz/fonts.css'\n", '')
-      .replace("'capviz'", `'${base}lib/capviz.js'`)
-      .replace("'capviz/models", `'${base}models`)
+      .replace("import '@trohde/capviz/fonts.css'\n", '')
+      .replace("'@trohde/capviz'", `'${base}lib/capviz.js'`)
+      .replace("'@trohde/capviz/models", `'${base}models`)
     const bodies = [
       `<div id="map"></div><script type="module">${npm}</script>`,
       ...codes.slice(1).map(here),

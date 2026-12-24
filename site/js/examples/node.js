@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs'
-import { createAtlas, draw, overview, toSvg } from 'capviz'
+import { createAtlas, draw, overview, toSvg } from '@trohde/capviz'
 
 // No browser is necessary. Use this in a build, a report or a chat bot.
 const atlas = createAtlas(JSON.parse(readFileSync('retail-bank.json', 'utf8')))

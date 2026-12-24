@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import 'capviz/fonts.css'
+import '@trohde/capviz/fonts.css'
 import './app.css'
 import { App } from './App'
 

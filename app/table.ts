@@ -1,4 +1,4 @@
-import type { Atlas, CapabilityNode, Measure } from 'capviz'
+import type { Atlas, CapabilityNode, Measure } from '@trohde/capviz'
 import { el, get, toast } from './dom.js'
 
 /** The numbers behind the view. A change in a cell changes the view. */

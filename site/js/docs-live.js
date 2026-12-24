@@ -60,7 +60,9 @@ button:not(.cv-play) { min-height: 44px; margin: 8px; padding: 0 18px; border: 0
   color: #fff; font: 650 16px 'DM Sans', sans-serif; cursor: pointer; }
 button:not(.cv-play):disabled { background: #e1e8ea; color: #46606a; cursor: default; }
 `
-const imports = { imports: { capviz: root + 'lib/capviz.js', 'capviz/models/': root + 'models/' } }
+const imports = {
+  imports: { '@trohde/capviz': root + 'lib/capviz.js', '@trohde/capviz/models/': root + 'models/' },
+}
 
 function program(code, language) {
   const head = `<base href="${root}"><style>${style}</style><script>{${watch}}</script>`

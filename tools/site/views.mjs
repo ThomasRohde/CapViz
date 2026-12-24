@@ -160,7 +160,7 @@ function code(id) {
   const view = viewOf(id)
   const name = sampleOf(id)
   const [npm, web] = name
-    ? [`capviz/models/${name}.json`, `${address}models/${name}.json`]
+    ? [`@trohde/capviz/models/${name}.json`, `${address}models/${name}.json`]
     : ['./my-model.json', 'my-model.json']
   const what = name === files[0] ? 'This is the sample bank.' : name ? 'This is a sample model.' : ''
   const options = (pad) =>
@@ -176,9 +176,9 @@ function code(id) {
   return [
     [
       'npm',
-      `// npm install github:ThomasRohde/CapViz#v1.1.0
-import { mount } from 'capviz'
-import 'capviz/fonts.css'
+      `// npm install @trohde/capviz
+import { mount } from '@trohde/capviz'
+import '@trohde/capviz/fonts.css'
 //${what && ' ' + what} Put your own model here.
 import model from '${npm}' with { type: 'json' }
 

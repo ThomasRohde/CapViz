@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { layout, renderSvg } from 'capviz'
-import { evaluate } from 'capviz/evaluation'
+import { layout, renderSvg } from '@trohde/capviz'
+import { evaluate } from '@trohde/capviz/evaluation'
 import { fingerprint, geometryId } from '../dist/experiments/hash.js'
 import { manualReference } from '../dist/experiments/manual.js'
 import { read } from '../cli/data.mjs'

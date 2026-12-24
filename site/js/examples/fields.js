@@ -1,4 +1,4 @@
-import { createAtlas, draw, toSvg } from 'capviz'
+import { createAtlas, draw, toSvg } from '@trohde/capviz'
 
 // Keep the field names that you use today. Say once what each one means.
 const atlas = createAtlas({

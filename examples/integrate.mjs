@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { layout, frames, renderSvg } from 'capviz'
-import { evaluate, assess } from 'capviz/evaluation'
-import { edit } from 'capviz/experiments'
+import { layout, frames, renderSvg } from '@trohde/capviz'
+import { evaluate, assess } from '@trohde/capviz/evaluation'
+import { edit } from '@trohde/capviz/experiments'
 
 const model = JSON.parse(readFileSync(new URL('./fulfilment.json', import.meta.url)))
 // Omit revision to use Flush. Dispatch shares its lower edge with Order management.

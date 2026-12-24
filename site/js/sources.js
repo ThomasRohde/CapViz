@@ -51,7 +51,7 @@ export function sources() {
     const files = `const readFileSync = () => capvizExample.model, writeFileSync = (_, svg) => capvizExample.write(svg);`
     const body = text
       .replace(/import \{[^}]*\} from 'node:fs'/, files)
-      .replaceAll("from 'capviz'", `from '${library}'`)
+      .replaceAll("from '@trohde/capviz'", `from '${library}'`)
       .replaceAll('console.log', 'capvizExample.log')
       .replaceAll("fetch('models/", `fetch('${new URL('../models/', import.meta.url).href}`)
     const url = URL.createObjectURL(new Blob([body], { type: 'text/javascript' }))

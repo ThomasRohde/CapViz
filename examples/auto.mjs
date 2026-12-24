@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { frames, layout, renderSvg } from 'capviz'
-import { evaluate } from 'capviz/evaluation'
+import { frames, layout, renderSvg } from '@trohde/capviz'
+import { evaluate } from '@trohde/capviz/evaluation'
 
 // Same model, two independent fresh decisions. Omit revision to always use Flush.
 const model = JSON.parse(readFileSync(new URL('../data/telecom.json', import.meta.url), 'utf8'))

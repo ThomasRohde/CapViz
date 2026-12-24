@@ -7,8 +7,8 @@ import {
   overview,
   parseTable,
   viewOf,
-} from 'capviz'
-import type { Atlas, ModelInput, Opened, Sheet, TableNotes } from 'capviz'
+} from '@trohde/capviz'
+import type { Atlas, ModelInput, Opened, Sheet, TableNotes } from '@trohde/capviz'
 import { el, get, light, plural } from './dom.js'
 
 /** What each column of a sheet became, and what the reader changed. */

@@ -1,5 +1,5 @@
 // CapViz without a list of its views. A page that shows only one or two views imports these with their own path, such
-// as `capviz/views/iris`, and does not load the others.
+// as `@trohde/capviz/views/iris`, and does not load the others.
 import { Atlas, createAtlas } from './model/atlas.js'
 import type { AtlasInput } from './model/types.js'
 import { Mounted, target } from './dom/mount.js'

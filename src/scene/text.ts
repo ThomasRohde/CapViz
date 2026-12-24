@@ -32,7 +32,7 @@ const arial: Face = {
 /** Fonts that each computer has. This is the default. */
 export const systemFonts: Fonts = { label: arial, body: arial }
 const sans = from(dmSans)
-/** The CapViz look. Load `capviz/fonts.css`, or supply these two fonts yourself. */
+/** The CapViz look. Load `@trohde/capviz/fonts.css`, or supply these two fonts yourself. */
 export const atlasFonts: Fonts = {
   label: {
     family: "'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif",
