@@ -1,5 +1,5 @@
 import { realpathSync } from 'node:fs'
-import { relative } from 'node:path'
+import { join, relative } from 'node:path'
 
 /** What the finished file brings with it. `tools/cli.mjs` makes it. */
 export interface Host {
@@ -107,9 +107,32 @@ export function meant(word: string, list: readonly string[], all = 20): string {
 
 /** An argument that a shell reads as one word. */
 function quote(word: string) {
-  if (/^[\w./:=,@%+-]+$/.test(word)) return word
+  // The short names of Windows have a ~ in them. Only at the start does a shell change it.
+  if (/^[\w./:=,@%+-][\w./:=,@%+~-]*$/.test(word)) return word
   if (process.platform !== 'win32' && /["$`!\\]/.test(word)) return `'${word.replaceAll("'", `'\\''`)}'`
   return `"${word}"`
+}
+
+const slashes = (path: string) => path.replaceAll('\\', '/')
+/** Is this the program with Node.js inside it, and not the file that Node.js starts? */
+export function alone(): boolean {
+  const same = (path: string) => (process.platform === 'win32' ? slashes(path).toLowerCase() : path)
+  return same(host().file) === same(process.execPath)
+}
+/** Can a person start this program with its name only? Its folder, or a folder with a link to it, is in the PATH. */
+export function inPath(): boolean {
+  const windows = process.platform === 'win32'
+  // This form also gives the same letters for a path on Windows, where Users and users are one folder.
+  const real = realpathSync.native
+  const file = real(host().file)
+  const folders = (process.env.PATH ?? process.env.Path ?? '').split(windows ? ';' : ':')
+  return folders.filter(Boolean).some((folder) => {
+    try {
+      return real(join(folder, windows ? 'capviz.exe' : 'capviz')) === file
+    } catch {
+      return false
+    }
+  })
 }
 
 let name: string | undefined
@@ -117,16 +140,19 @@ let name: string | undefined
 export function self(): string {
   if (name) return name
   const { file } = host()
-  const at = file.replaceAll('\\', '/')
-  const started = (process.argv[1] ?? '').replaceAll('\\', '/')
+  const at = slashes(file)
+  const started = slashes(process.argv[1] ?? '')
   if (at.includes('/_npx/')) return (name = 'npx -y @trohde/capviz@latest')
   if (at.includes('/node_modules/')) {
-    const project = realpathSync(process.cwd()).replaceAll('\\', '/')
+    const project = slashes(realpathSync(process.cwd()))
     return (name = at.startsWith(project + '/node_modules/') ? 'npx capviz' : 'capviz')
   }
   if (/\/bin\/capviz$/.test(started)) return (name = 'capviz')
   const near = relative(process.cwd(), file)
-  return (name = 'node ' + quote((near.startsWith('..') ? file : near).replaceAll('\\', '/')))
+  const path = near.startsWith('..') ? at : slashes(near)
+  if (!alone()) return (name = 'node ' + quote(path))
+  // A shell does not look for a program in the current folder without these two signs.
+  return (name = inPath() ? 'capviz' : quote(path === at ? at : './' + path))
 }
 /** A complete command. */
 export const run = (...words: string[]) => [self(), ...words.map(quote)].join(' ')

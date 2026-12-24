@@ -51,7 +51,8 @@ const engines = {
 export const engineNames = Object.keys(engines)
 export const hasEngine = (name) => Boolean(engines[name]?.())
 
-let next = 4500 + (process.pid % 1000)
+// fetch refuses some ports, such as 5060 and 5061: https://fetch.spec.whatwg.org/#port-blocking
+let next = 4500 + (process.pid % 500)
 
 /** Start a browser. `run` calls a function in the page, and waits for its promise. */
 export async function engine(name) {

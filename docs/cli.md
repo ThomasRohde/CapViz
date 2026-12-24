@@ -2,7 +2,7 @@
 
 `capviz` reads a capability model and answers in text: what the data has, what costs the most, what stops when a system fails. It also makes pages, pictures and slides. It is made for AI assistants, and it works well for people and for scripts too.
 
-It is one file. It needs [Node.js](https://nodejs.org) 22 or newer, no other package and no network. It runs on your computer and sends no data.
+It is one file. It needs [Node.js](https://nodejs.org) 22 or newer, no other package and no network. No Node.js? Then get [the program](#a-program-without-node). Both run on your computer and send no data.
 
 ## Start
 
@@ -15,7 +15,7 @@ npx -y @trohde/capviz@latest draw sample:retail-bank --view territory --out bank
 
 The first line tells what the model has. The second line makes a live page that you can open, send and keep.
 
-For daily use, install it with `npm install --global @trohde/capviz`. Then the command is `capviz`.
+For daily use, install it with `npm install --global @trohde/capviz`. Then the command is `capviz`, and it is much faster: `npx` looks for a new version each time, which can take 4 seconds on Windows. CapViz itself needs less than half a second for most questions. The skills use an installed `capviz` when there is one.
 
 No npm? Save [the file](https://thomasrohde.github.io/CapViz/cli/capviz.mjs), and copy it to any place:
 
@@ -23,6 +23,38 @@ No npm? Save [the file](https://thomasrohde.github.io/CapViz/cli/capviz.mjs), an
 curl -O https://thomasrohde.github.io/CapViz/cli/capviz.mjs
 node capviz.mjs inspect capabilities.xlsx
 ```
+
+## A program without Node
+
+For a computer without Node.js, there is a program that has all in it. Get the file for your computer from [the newest release](https://github.com/ThomasRohde/CapViz/releases/latest):
+
+| Computer | File |
+|---|---|
+| Windows | `capviz-windows-x64.zip` |
+| Mac with Apple silicon | `capviz-mac-arm64.tar.gz` |
+| Linux, x64 | `capviz-linux-x64.tar.gz` |
+
+In a terminal on Windows, these lines get the program and start it:
+
+```sh
+curl.exe -LO https://github.com/ThomasRohde/CapViz/releases/latest/download/capviz-windows-x64.zip
+tar -xf capviz-windows-x64.zip
+.\capviz.exe inspect sample:retail-bank
+```
+
+On a Mac, or on Linux with the other name:
+
+```sh
+curl -LO https://github.com/ThomasRohde/CapViz/releases/latest/download/capviz-mac-arm64.tar.gz
+tar -xf capviz-mac-arm64.tar.gz
+./capviz inspect sample:retail-bank
+```
+
+To start it from any folder with the word `capviz`, put its folder in the `PATH`. Then the skills find it too.
+
+- The file to get has about 40 MB, and the program has 100 to 160 MB, because Node.js is in it. It does the same as the npm package, but not the old commands of the layout engine.
+- The program has no signature of a known company. When you get it with a browser, Windows or a Mac can stop it and ask you. The computer of your work can refuse it. Then use `npx`, or ask your IT department.
+- It does not update itself. Get the new file after a new release.
 
 ## Give it to your AI assistant
 
@@ -43,7 +75,7 @@ Then ask in your own words: "Which five capabilities in `capabilities.xlsx` cost
 |---|---|
 | `--to claude` | Only for Claude Code. `--to agents` is for the others, and `--to FOLDER` is for a folder of your own |
 | `--global` | For all your projects |
-| `--with-cli` | Also copies the program, so the assistant needs no npm and no network |
+| `--with-cli` | Also copies the file `capviz.mjs`, so the assistant needs no npm and no network. The [program without Node](#a-program-without-node) does not need it |
 | `--force` | Replaces skills from an older version |
 
 An assistant without skills can use the program too. Tell it: "Run `npx -y @trohde/capviz@latest` and do what it says."

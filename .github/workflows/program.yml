@@ -1,0 +1,76 @@
+name: Program without Node
+
+# The command line as one program for Windows, Mac and Linux. Node.js is in the program, so a person installs
+# nothing. A new GitHub release starts this, and gets the three files. A pull request only makes and tests them.
+on:
+  release:
+    types: [published]
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tools/cli.mjs'
+      - 'tools/program.mjs'
+      - 'tests/command-line.test.mjs'
+      - '.github/workflows/program.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  program:
+    name: ${{ matrix.for }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { for: windows-x64, os: windows-2025, file: capviz.exe }
+          - { for: mac-arm64, os: macos-15, file: capviz }
+          - { for: linux-x64, os: ubuntu-24.04, file: capviz }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The newest Node.js 26 goes into the program.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: node tools/program.mjs
+      - name: Test the program with the tests of the command line
+        run: node --test tests/command-line.test.mjs
+        env:
+          CAPVIZ_PROGRAM: dist/program/${{ matrix.file }}
+      - name: Pack it for Windows
+        if: runner.os == 'Windows'
+        run: 7z a -mx=9 capviz-${{ matrix.for }}.zip ./dist/program/*
+      - name: Pack it
+        if: runner.os != 'Windows'
+        run: tar -czf capviz-${{ matrix.for }}.tar.gz -C dist/program .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: capviz-${{ matrix.for }}
+          path: capviz-${{ matrix.for }}.*
+          if-no-files-found: error
+          retention-days: 7
+
+  files:
+    needs: program
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+      - run: test "$(ls capviz-* | wc -l)" = 3 && sha256sum capviz-*
+      - name: Add the files to the release
+        if: github.event_name == 'release'
+        run: gh release upload "$TAG" capviz-* --clobber --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}

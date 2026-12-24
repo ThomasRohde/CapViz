@@ -63,6 +63,8 @@ The rules are short. The same input gives the same drawing, so do not use `Math.
 
 The help, the check of the options and the table in the guide all come from one list: `src/cli/commands.ts`. After a change of a command, a guide or a skill, run `npm run build && node tools/guide.mjs && npm run build`. The first build gives the guide its table, and the second one puts the guide in the program. `node dist/bin/capviz.mjs` starts it.
 
+`node tools/program.mjs` puts Node.js in it, and makes one program for your computer in `dist/program`. This needs Node.js 26. With `CAPVIZ_PROGRAM=dist/program/capviz`, `node --test tests/command-line.test.mjs` tests that program. GitHub does this on Windows, Mac and Linux.
+
 Assistants pay for each word that they read. Keep an answer short, tell what you left out and how to get it, and end with the next command.
 
 ## Files that you cannot change
@@ -87,13 +89,13 @@ The code uses American spelling for names, such as `color`. The text uses Britis
 
 ## Make a release
 
-This part is for the maintainer. The example is version 1.2.0.
+This part is for the maintainer. The example is version 1.3.0.
 
 1. Change the version in `package.json` and in `CITATION.cff`, with its date. In the changelog, change the heading **Unreleased** to the version and the date.
 2. Commit, and open a pull request. Wait until all its checks are green.
-3. Add the tag `v1.2.0` to the last commit of the pull request, and push it. [A workflow](.github/workflows/publish.yml) tests the package and publishes it as [`@trohde/capviz`](https://www.npmjs.com/package/@trohde/capviz) on npm.
+3. Add the tag `v1.3.0` to the last commit of the pull request, and push it. [A workflow](.github/workflows/publish.yml) tests the package and publishes it as [`@trohde/capviz`](https://www.npmjs.com/package/@trohde/capviz) on npm.
 4. When npm has the version, merge the pull request with a merge commit, so that the tag stays in `main`. The merge publishes the website, so its guides must not be older or newer than the package on npm.
-5. Make a release on GitHub from the tag.
+5. Make a release on GitHub from the tag. [A second workflow](.github/workflows/program.yml) adds the programs for Windows, Mac and Linux to it, in some minutes. Look at the release after that: the links in the guide need these three files.
 
 There is no npm token. npm trusts this repository and the file `publish.yml`, and it refuses each other source. A version on npm can never change. For a fault, publish the next version.
 
