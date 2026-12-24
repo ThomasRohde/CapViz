@@ -157,10 +157,13 @@ export async function pictures(
     return out
   } finally {
     clearTimeout(late)
-    child.kill()
+    // A browser that stops by itself also stops its helpers. After a kill, they can write in the folder again.
+    const slow = setTimeout(() => child.kill(), 2000)
+    send('Browser.close').catch(() => child.kill())
     await gone
+    clearTimeout(slow)
     try {
-      rmSync(profile, { recursive: true, force: true })
+      rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
     } catch {
       // Windows can keep a file of the browser open for a short time. The folder is a temporary one.
     }

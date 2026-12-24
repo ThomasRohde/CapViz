@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Corrected**
+
+- A PNG from the command line leaves no folder of the browser in the temporary folder of your computer.
+
 ## 1.5.0 (2026-12-24)
 
 We gave the command line to new AI assistants in ten rounds, with eight tasks of a manager and nothing else than `capviz --help`. This version has what they missed. One slide about money and maturity went from 26 commands to 12, the text and picture of a failure from 15 to 8, and the last round had no command with an error.
