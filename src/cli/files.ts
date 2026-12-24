@@ -244,7 +244,7 @@ function withRoles(model: ModelInput, atlas: Atlas, input: Input, words: string[
     if (Object.hasOwn(lists, role)) {
       // A column of a sheet already has its new name.
       const set = setOf(atlas, column) ?? setOf(atlas, role)
-      if (set) sets[set.id] = { ...sets[set.id], role }
+      if (set) sets[set.id] = { ...sets[set.id], role, label: column }
       else if (role !== 'needs') throw noColumn(atlas, column, words)
       continue
     }

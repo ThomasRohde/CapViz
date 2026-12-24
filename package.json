@@ -1,6 +1,6 @@
 {
   "name": "@trohde/capviz",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Draw one business capability model in 42 views, and each view answers one question. Reads Excel and ArchiMate, writes PowerPoint, and works with 3,000 capabilities. A TypeScript library without dependencies, for the browser and for Node.",
   "homepage": "https://thomasrohde.github.io/CapViz/",
   "repository": {

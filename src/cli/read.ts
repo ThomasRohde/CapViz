@@ -11,6 +11,14 @@ const tick = (id: string) => '`' + id + '`'
 /** A line at the end of a list that is not complete, with the way to the rest. */
 const rest = (left: number, how: string) => (left > 0 ? [`… and ${number(left)} more. ${how}`] : [])
 
+/** Is this column a level that CapViz did not see? Then each domain has one value, and some domains share it. */
+function isAbove(atlas: Atlas, id: string) {
+  const { domains } = atlas
+  const own = domains.map((d) => new Set(d.leaves.map((l) => atlas.value(id, l))))
+  const all = new Set(own.map(([v]) => v))
+  return own.every((s) => s.size === 1) && all.size > 1 && all.size < domains.length
+}
+
 export async function inspect(input: Input): Promise<Result> {
   const source = await open(input)
   const { atlas, kind, sheet, sheets, notes, words } = source
@@ -45,11 +53,23 @@ export async function inspect(input: Input): Promise<Result> {
     '',
     `${ready.length} of ${all.length} views have their data.`,
   ]
-  const free = columns.filter((c) => c.kind === 'number' && !c.role)
-  if (free.length)
-    text.push(
-      `No role: ${some(free.map((c) => c.label))}. When one is a cost, a maturity or a target, say it with --role.`,
-    )
+  const above = columns.filter((c) => c.kind === 'category' && !c.role && isAbove(atlas, c.id))
+  const free = columns.filter(
+    (c) => ['number', 'category'].includes(c.kind) && !c.role && !above.includes(c),
+  )
+  text.push(
+    ...above.map(
+      (c) =>
+        `Look out: all capabilities of one domain have the same ${line(c.label)}. If it is the level above the domains, ` +
+        'give all levels with --tree, from the top down.',
+    ),
+    ...(free.length
+      ? [
+          `No role: ${some(free.map((c) => c.label))}. If one is a cost, a maturity, an owner or a system, tell it with ` +
+            '--role, such as --role units=Team.',
+        ]
+      : []),
+  )
   return {
     text: text.join('\n'),
     data: {

@@ -426,7 +426,9 @@ export async function convert(input: Input): Promise<Result> {
         ]
       : []),
     ...(source.notes.length
-      ? [`${number(source.notes.length)} faults and choices: ${run('inspect', ...words)}`]
+      ? [
+          `CapViz made ${many(source.notes.length, 'choice')} about the data. To read them: ${run('inspect', ...words)}`,
+        ]
       : []),
   ]
   return { text: text.join('\n'), data: { file, names: atlas.total, lost }, next: [run('inspect', out)] }

@@ -190,6 +190,29 @@ test('the user can tell what a column means', async () => {
   )
 })
 
+test('inspect tells which column it did not understand', async () => {
+  write(
+    'levels.csv',
+    'Pillar,Function,Capability,Run cost,Accountable,Apps used\n' +
+      'Front,Shop,Buy,3,Ann,Till; Web\nFront,Shop,Sell,4,Bo,Till\nFront,Web,Show,5,Bo,Web\nBack,Tax,File,2,Ann,Till\n',
+  )
+  const page = await text('inspect', 'levels.csv')
+  assert.match(page, /^Look out: all capabilities of one domain have the same Pillar\./m)
+  assert.match(page, /^No role: Accountable\./m)
+  assert.match(page, /^- Apps used /m)
+  // A column keeps its own name when the user gives it a role.
+  const words = ['--tree', 'Pillar,Function,Capability', '--role', 'units=Accountable']
+  const better = await text('inspect', 'levels.csv', ...words)
+  assert.match(better, /^Domains: Front and Back\.$/m)
+  assert.match(better, /^- Accountable .+ read as units/m)
+  assert.doesNotMatch(better, /Look out|No role/)
+  await text('convert', 'levels.csv', ...words, '--out', 'levels.json')
+  assert.match(
+    await text('query', 'levels.json', '--by', 'Accountable', '--select', 'cost'),
+    /^Bo \| 2 \| 9$/m,
+  )
+})
+
 test('query filters, sorts, groups and adds up', async () => {
   const { rows, found } = await json(
     'query',
