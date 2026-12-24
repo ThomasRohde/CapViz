@@ -4,7 +4,7 @@
 
 Facts that an assistant often gets wrong:
 
-- CapViz is not on npm. Install it with `npm install github:ThomasRohde/CapViz#v1.1.0`. pnpm, yarn and bun do not build a package from GitHub: with them, add `https://thomasrohde.github.io/CapViz/packages/capviz-1.1.0.tgz`. The package name in an import is `capviz`.
+- The package on npm is `@trohde/capviz`: `npm install @trohde/capviz`, or the same name with pnpm, yarn and bun. An import has this name too, such as `import { mount } from '@trohde/capviz'`. The name `capviz` without `@trohde/` is only for version 1.0 and 1.1.0, from GitHub.
 - Without an install, a page can import `https://thomasrohde.github.io/CapViz/lib/capviz.js`. It is an ES module, so use `<script type="module">`.
 - `mount(element, options)` puts a live view in a page and gives a handle with `update`, `select`, `svg`, `png` and `destroy`. `select` does not call `onSelect`. `draw(model, view, options)` gives a scene without a browser, and `toSvg(scene)` makes the file.
 - The ids of the views are in the list below. No other ids exist.

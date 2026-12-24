@@ -162,7 +162,7 @@ Put the earlier model in `baseline`. The [redline](views.md#redline) then shows 
 The function `compare` gives the same list as data. It takes two atlases:
 
 ```js
-import { compare, createAtlas } from 'capviz'
+import { compare, createAtlas } from '@trohde/capviz'
 
 for (const change of compare(createAtlas(before), createAtlas(after)))
   console.log(change.kind, change.name) // renamed Crew Planning, added Fuel Management
@@ -199,7 +199,7 @@ A sheet has one row for each capability. You can paste the rows in [Atlas](https
 - For a maturity or another grade, CapViz reads `3 - Defined` as 3.
 
 ```js live
-import { fromTable, mount, parseTable } from 'capviz'
+import { fromTable, mount, parseTable } from '@trohde/capviz'
 
 // The separator is a comma, a semicolon or a tab.
 const sheet = `Domain,Capability,Maturity,Target,Cost,Needs
@@ -244,7 +244,7 @@ The [example sheet](../models/airline.tsv) has more rows and all these columns.
 
 ```js
 import { readFileSync } from 'node:fs'
-import { fromWorkbook } from 'capviz'
+import { fromWorkbook } from '@trohde/capviz'
 
 const model = await fromWorkbook(readFileSync('capabilities.xlsx'))
 ```
@@ -258,7 +258,7 @@ const model = await fromWorkbook(readFileSync('capabilities.xlsx'))
 **From CapViz to Excel, and back.** `toWorkbook` writes a model as a workbook. The first sheet has one row for each capability at each level, with its id, its level and its place in the tree. In Excel, the small numbers at the top left show only the upper levels. Change values and names, add rows, save the file and open it in CapViz again. The ids, the links, the sets and the units are still there.
 
 ```js
-import { toWorkbook } from 'capviz'
+import { toWorkbook } from '@trohde/capviz'
 
 const file = await toWorkbook(model) // a Blob for a browser. In Node, use toWorkbookBytes
 ```
@@ -271,7 +271,7 @@ A workbook does not keep the earlier version, the stages of a journey and the co
 
 ```js
 import { readFileSync } from 'node:fs'
-import { fromArchimate } from 'capviz'
+import { fromArchimate } from '@trohde/capviz'
 
 const model = await fromArchimate(readFileSync('architecture.xml'))
 ```
@@ -318,7 +318,7 @@ const richer = withValues(model, { crew: { cost: 9 }, fuel: { cost: 41 } })
 CapViz guesses the meaning of a column from its name. A wrong guess gives a wrong picture, and no error. So look one time at what CapViz read from each new source, most of all from the export of an architecture tool:
 
 ```js
-import { createAtlas, overview } from 'capviz'
+import { createAtlas, overview } from '@trohde/capviz'
 
 const atlas = createAtlas(model)
 

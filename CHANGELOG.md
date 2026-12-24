@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 1.1.1 (2026-12-24)
+
+CapViz is on npm now. The library does the same as version 1.1.0.
+
+- Install it with `npm install @trohde/capviz`, or with pnpm, yarn or bun. Git and a build are not necessary any more.
+- **The name in your imports is new:** `@trohde/capviz` and not `capviz`. This is only for you if you installed CapViz from GitHub or from the site. [How to change](docs/library.md#install). The old addresses continue to work.
+- The command in a terminal is still `capviz`.
+
+On the site:
 
 - The game Capability trumps has its full version, with cards to print for a workshop.
 - The nine games tell you why they cannot use a model, and give correct sentences for unusual models.

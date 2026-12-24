@@ -1,6 +1,6 @@
 # The layout engine and the workbench
 
-The view `map` uses the layout engine of CapViz. You can also use the engine alone, from `capviz/engine`. It keeps leaf capabilities the same size, preserves business reading order, and can reuse a previous layout so readers can find familiar groups after an edit.
+The view `map` uses the layout engine of CapViz. You can also use the engine alone, from `@trohde/capviz/engine`. It keeps leaf capabilities the same size, preserves business reading order, and can reuse a previous layout so readers can find familiar groups after an edit.
 
 **Flush is the default** in the TypeScript library, CLI and workbench. It lines up the bottoms of neighbouring groups and extends group rows to their parent’s edges. Leaves keep their size. The engine is deterministic and has no runtime dependencies. Choose **Auto · Experimental** to let CapViz switch to Adaptive Flush when a wider row improves the map.
 
@@ -82,11 +82,11 @@ Compare `.tmp/fulfilment.svg` with `.tmp/stable.svg`. In Flush, the Dispatch gro
 
 Run `npm run examples` for a [complete edit and export example](../examples/integrate.mjs). It saves all three original layouts as SVGs in `.tmp/example/`, then adds Returns handling and writes the updated Flush map, model and coordinates.
 
-To use the engine in another project, run `npm install github:ThomasRohde/CapViz#v1.1.0` in that project. To try a change of your own there, run `npm run test:package` here. It builds and tests a local archive. Then run `npm install /path/to/capviz/artifacts/capviz-1.0.0.tgz` in the other project.
+To use the engine in another project, run `npm install @trohde/capviz` in that project. To try a change of your own there, run `npm run test:package` here. It builds and tests a local archive. Then run `npm install` in the other project, with the path of the `.tgz` file in `artifacts/`.
 
 ```ts
-import { frames, layout, renderSvg } from 'capviz/engine'
-import { evaluate } from 'capviz/evaluation'
+import { frames, layout, renderSvg } from '@trohde/capviz/engine'
+import { evaluate } from '@trohde/capviz/evaluation'
 
 const model = {
   roots: [

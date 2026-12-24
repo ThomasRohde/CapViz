@@ -83,25 +83,15 @@ The file gets CapViz from this site, so the computer must be online. Your capabi
 
 ## An app with npm
 
-CapViz is not on npm yet. This command gets version 1.1.0 from GitHub and builds it. You need Git, and Node.js 22 or newer.
-
 ```sh
-npm install github:ThomasRohde/CapViz#v1.1.0
+npm install @trohde/capviz
 ```
 
-Do you use pnpm, yarn or bun? Then the address on GitHub does not work well. Use the finished package:
-
-```sh
-pnpm add https://thomasrohde.github.io/CapViz/packages/capviz-1.1.0.tgz
-```
-
-It needs no Git and no build. [Install](library.md#install) tells more.
-
-The package has no dependencies. It contains TypeScript types, and a sample bank that you can use while you build:
+pnpm, yarn and bun take the same package. The package has no dependencies. It contains TypeScript types, and a sample bank that you can use while you build:
 
 ```js live wide
-import { mount } from 'capviz'
-import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
+import { mount } from '@trohde/capviz'
+import bank from '@trohde/capviz/models/retail-bank.json' with { type: 'json' }
 
 // What stops when payments fail? Move the slider, or select a name.
 const view = mount('#map', {
