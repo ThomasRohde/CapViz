@@ -390,7 +390,9 @@
      "state": "supported",
      "capabilities": [
       "1.4",
-      "1.7"
+      "1.7",
+      "1.3",
+      "1.5"
      ]
     },
     {
@@ -402,7 +404,10 @@
       "3.1",
       "4.3",
       "4.5",
-      "4.6"
+      "4.6",
+      "4.4",
+      "4.7",
+      "3.5"
      ]
     },
     {
@@ -438,7 +443,8 @@
       "6.2",
       "6.4",
       "6.5",
-      "6.3"
+      "6.3",
+      "6.7"
      ]
     },
     {
@@ -458,7 +464,8 @@
      "capabilities": [
       "7.1",
       "7.2",
-      "7.6"
+      "7.6",
+      "7.5"
      ]
     },
     {
@@ -490,7 +497,12 @@
      "capabilities": [
       "8.2",
       "8.3",
-      "8.4"
+      "8.4",
+      "8.1",
+      "8.5",
+      "8.6",
+      "8.8",
+      "10.6"
      ]
     },
     {
@@ -517,6 +529,41 @@
      ]
     },
     {
+     "id": "partner",
+     "name": "Partner portal",
+     "layer": "Applications",
+     "state": "supported",
+     "capabilities": [
+      "3.8"
+     ]
+    },
+    {
+     "id": "control",
+     "name": "Control register",
+     "layer": "Applications",
+     "state": "supported",
+     "capabilities": [
+      "9.5",
+      "9.6",
+      "9.7",
+      "12.9",
+      "12.6"
+     ]
+    },
+    {
+     "id": "plan",
+     "name": "Planning suite",
+     "layer": "Applications",
+     "state": "supported",
+     "capabilities": [
+      "12.1",
+      "11.1",
+      "11.9",
+      "12.8",
+      "12.7"
+     ]
+    },
+    {
      "id": "payment",
      "name": "Payment hub",
      "layer": "Shared platforms",
@@ -526,7 +573,9 @@
       "5.2",
       "5.3",
       "5.4",
-      "5.7"
+      "5.7",
+      "5.5",
+      "5.6"
      ]
     },
     {
@@ -577,6 +626,20 @@
      ]
     },
     {
+     "id": "catalogue",
+     "name": "Product catalogue",
+     "layer": "Data stores",
+     "state": "supported",
+     "capabilities": [
+      "2.1",
+      "2.3",
+      "2.4",
+      "2.5",
+      "2.6",
+      "2.7"
+     ]
+    },
+    {
      "id": "warehouse",
      "name": "Data warehouse",
      "layer": "Data stores",
@@ -585,7 +648,10 @@
       "10.4",
       "10.5",
       "1.7",
-      "11.6"
+      "11.6",
+      "1.1",
+      "1.2",
+      "3.7"
      ]
     },
     {
@@ -621,7 +687,8 @@
       "11.7",
       "11.2",
       "11.8",
-      "11.4"
+      "11.4",
+      "8.7"
      ]
     }
    ]
@@ -895,7 +962,7 @@
   }
  },
  "roots": [
-{"id":"1","name":"Customer and Market","short":"Customer","children":[
+{"id":"1","name":"Customer and market","short":"Customer","children":[
  {"id":"1.1","name":"Market insight","load":[76,76,76,76,76,76,90,104,119,89,88,76],"children":[
   {"id":"1.1.1","name":"Market research","people":2.5,"process":4.5,"data":4,"technology":3,"governance":3.5,"ai":40,"seen":25,"tolerance":120,"restart":12,"decision":"ours","children":[
    {"id":"1.1.1.1","name":"Market research analysis","maturity":3,"target":3.5,"importance":2,"spend":0.28,"lead":70,"partner":3,"assessed":"2025-05"},
@@ -1145,7 +1212,7 @@
     {"id":"1.7.4.4.1","name":"Domestic experience measurement measurement","maturity":3,"target":3,"importance":2,"spend":0.81,"lead":39,"partner":3,"assessed":"2026-03"},
     {"id":"1.7.4.4.2","name":"Cross-border experience measurement measurement","maturity":3.5,"target":3.5,"importance":1,"spend":0.34,"lead":62,"partner":3,"assessed":"2026-01"}]},
    {"id":"1.7.4.5","name":"Experience measurement improvement","maturity":3,"target":3,"importance":2,"spend":0.09,"lead":43,"partner":3.5,"assessed":"2024-02"}]}]}]},
-{"id":"2","name":"Product Management","short":"Product","children":[
+{"id":"2","name":"Product management","short":"Product","children":[
  {"id":"2.1","name":"Product strategy","load":[58,58,58,58,58,58,70,73,91,74,75,58],"children":[
   {"id":"2.1.1","name":"Product portfolio","people":3.5,"process":4,"data":2.5,"technology":4,"governance":3,"ai":30,"seen":15,"tolerance":120,"restart":8,"decision":"theirs","children":[
    {"id":"2.1.1.1","name":"Product portfolio design","maturity":3.5,"target":3.5,"importance":2,"spend":0.13,"lead":50,"partner":2.5,"assessed":"2025-10"},
@@ -1418,7 +1485,7 @@
     {"id":"2.7.4.4.1","name":"Retail fee schedules distribution","maturity":2.5,"target":4,"importance":4,"spend":1.03,"lead":45,"partner":3.5,"assessed":"2025-04"},
     {"id":"2.7.4.4.2","name":"Business fee schedules distribution","maturity":3,"target":3.5,"importance":3,"spend":0.2,"lead":23,"partner":2,"assessed":"2025-06"},
     {"id":"2.7.4.4.3","name":"Corporate fee schedules distribution","maturity":3.5,"target":3.5,"importance":4,"spend":0.09,"lead":75,"partner":2,"assessed":"2025-01"}]}]}]}]},
-{"id":"3","name":"Sales and Advice","short":"Sales","children":[
+{"id":"3","name":"Sales and advice","short":"Sales","children":[
  {"id":"3.1","name":"Lead management","load":[83,83,83,83,90,104,129,117,94,83,83,83],"children":[
   {"id":"3.1.1","name":"Lead capture","people":3,"process":2.5,"data":3.5,"technology":3.5,"governance":3.5,"ai":50,"seen":70,"tolerance":48,"restart":12,"decision":"new","children":[
    {"id":"3.1.1.1","name":"Lead capture request intake","children":[
@@ -1645,7 +1712,7 @@
     {"id":"3.8.4.2.1","name":"Domestic embedded finance fulfilment","maturity":2.5,"target":3,"importance":2,"spend":0.93,"lead":53,"partner":2,"assessed":"2025-10"},
     {"id":"3.8.4.2.2","name":"Cross-border embedded finance fulfilment","maturity":1.5,"target":3.5,"importance":3,"spend":0.1,"lead":4,"partner":4,"assessed":"2024-09"}]},
    {"id":"3.8.4.3","name":"Embedded finance quality control","maturity":2.5,"target":3,"importance":2,"spend":0.1,"lead":13,"partner":2,"assessed":"2026-02"}]}]}]},
-{"id":"4","name":"Customer Service","short":"Service","children":[
+{"id":"4","name":"Customer service","short":"Service","children":[
  {"id":"4.1","name":"Onboarding","load":[98,88,88,88,88,88,88,88,106,102,113,102],"children":[
   {"id":"4.1.1","name":"Identity verification","people":3,"process":2,"data":3,"technology":1.5,"governance":3,"ai":85,"seen":95,"tolerance":8,"restart":4,"decision":"new","maturity":2.5,"target":4.5,"importance":5,"spend":0.34,"lead":52,"partner":4,"assessed":"2024-05"},
   {"id":"4.1.2","name":"Know your customer","people":3.5,"process":3,"data":3,"technology":2,"governance":2.5,"ai":45,"seen":85,"tolerance":4,"restart":2,"decision":"new","children":[
@@ -2133,7 +2200,7 @@
    {"id":"5.7.4.4","name":"Intraday liquidity exception handling","maturity":3.5,"target":3.5,"importance":3,"spend":0.31,"lead":51,"partner":4,"assessed":"2025-01"},
    {"id":"5.7.4.5","name":"Intraday liquidity reconciliation","maturity":4,"target":4,"importance":2,"spend":1.76,"lead":55,"partner":3,"assessed":"2026-02"},
    {"id":"5.7.4.6","name":"Intraday liquidity reporting","maturity":4,"target":4,"importance":4,"spend":0.28,"lead":98,"partner":2,"assessed":"2026-04"}]}]}]},
-{"id":"6","name":"Lending Operations","short":"Lending","children":[
+{"id":"6","name":"Lending operations","short":"Lending","children":[
  {"id":"6.1","name":"Credit application","load":[76,88,92,104,94,92,76,76,76,76,76,76],"children":[
   {"id":"6.1.1","name":"Application capture","people":3.5,"process":2.5,"data":3.5,"technology":2,"governance":2.5,"ai":90,"seen":20,"tolerance":8,"restart":2,"decision":"ours","children":[
    {"id":"6.1.1.1","name":"Application capture validation","maturity":2.5,"target":3.5,"importance":2,"spend":0.17,"lead":57,"partner":2.5,"assessed":"2026-10"},
@@ -2375,7 +2442,7 @@
     {"id":"6.7.4.5.1","name":"Digital residual value reporting","maturity":2.5,"target":3,"importance":3,"spend":0.31,"lead":39,"partner":2.5,"assessed":"2026-09"},
     {"id":"6.7.4.5.2","name":"Assisted residual value reporting","maturity":2.5,"target":3.5,"importance":3,"spend":0.15,"lead":16,"partner":2,"assessed":"2025-10"},
     {"id":"6.7.4.5.3","name":"Partner residual value reporting","maturity":2.5,"target":3.5,"importance":3,"spend":1.74,"lead":45,"partner":3.5,"assessed":"2025-06"}]}]}]}]},
-{"id":"7","name":"Markets and Investments","short":"Markets","children":[
+{"id":"7","name":"Markets and investments","short":"Markets","children":[
  {"id":"7.1","name":"Trading","load":[91,91,91,91,108,124,133,119,105,91,91,91],"children":[
   {"id":"7.1.1","name":"Currency trading","people":3.5,"process":4,"data":5,"technology":3.5,"governance":3.5,"ai":35,"seen":30,"tolerance":8,"restart":1,"decision":"ours","children":[
    {"id":"7.1.1.1","name":"Currency trading intake","maturity":3,"target":3,"importance":3,"spend":1.56,"lead":54,"partner":3,"assessed":"2026-02"},
@@ -2619,7 +2686,7 @@
    {"id":"7.7.2.3","name":"Reference data distribution","maturity":4,"target":4,"importance":2,"spend":1.79,"lead":46,"partner":2,"assessed":"2026-09"}]},
   {"id":"7.7.3","name":"Benchmark rates","people":4.5,"process":5,"data":3.5,"technology":4,"governance":4.5,"ai":55,"seen":0,"tolerance":12,"restart":2,"decision":"ours","maturity":4.5,"target":4.5,"importance":3,"spend":1.1,"lead":68,"partner":2.5,"assessed":"2025-05"},
   {"id":"7.7.4","name":"Security master","people":3.5,"process":3.5,"data":2.5,"technology":3.5,"governance":2,"ai":45,"seen":0,"tolerance":12,"restart":2,"decision":"ours","maturity":3,"target":3.5,"importance":3,"spend":0.13,"lead":56,"partner":2,"assessed":"2026-02"}]}]},
-{"id":"8","name":"Risk Management","short":"Risk","children":[
+{"id":"8","name":"Risk management","short":"Risk","children":[
  {"id":"8.1","name":"Risk strategy","load":[93,108,114,102,92,80,80,80,80,80,80,80],"children":[
   {"id":"8.1.1","name":"Risk appetite","people":2.5,"process":2.5,"data":3.5,"technology":3,"governance":3.5,"ai":20,"seen":0,"tolerance":48,"restart":12,"decision":"ours","children":[
    {"id":"8.1.1.1","name":"Risk appetite identification","maturity":3,"target":3,"importance":3,"spend":0.12,"lead":63,"partner":3.5,"assessed":"2024-02"},
@@ -2877,7 +2944,7 @@
    {"id":"8.8.3.3","name":"Financed emissions monitoring","maturity":3,"target":3,"importance":1,"spend":0.19,"lead":52,"partner":3.5,"assessed":"2024-11"},
    {"id":"8.8.3.4","name":"Financed emissions mitigation","maturity":3.5,"target":3.5,"importance":2,"spend":0.29,"lead":77,"partner":2,"assessed":"2024-01"},
    {"id":"8.8.3.5","name":"Financed emissions reporting","maturity":3,"target":3,"importance":1,"spend":0.58,"lead":47,"partner":1.5,"assessed":"2026-05"}]}]}]},
-{"id":"9","name":"Compliance and Financial Crime","short":"Compliance","children":[
+{"id":"9","name":"Compliance and financial crime","short":"Compliance","children":[
  {"id":"9.1","name":"Regulatory change","load":[101,103,87,87,87,87,87,87,87,103,117,129],"children":[
   {"id":"9.1.1","name":"Regulation watch","people":2.5,"process":2.5,"data":2.5,"technology":2,"governance":2.5,"ai":25,"seen":50,"tolerance":48,"restart":12,"decision":"theirs","maturity":2,"target":4,"importance":3,"spend":0.66,"lead":45,"partner":2.5,"assessed":"2026-07"},
   {"id":"9.1.2","name":"Impact assessment","people":2,"process":1.5,"data":2,"technology":2,"governance":2,"ai":25,"seen":0,"tolerance":24,"restart":12,"decision":"new","children":[
@@ -3108,7 +3175,7 @@
     {"id":"9.7.4.5.2","name":"Business whistleblowing mitigation","maturity":2.5,"target":4.5,"importance":5,"spend":0.12,"lead":22,"partner":3,"assessed":"2024-01"},
     {"id":"9.7.4.5.3","name":"Corporate whistleblowing mitigation","maturity":2,"target":4,"importance":5,"spend":0.15,"lead":45,"partner":3,"assessed":"2026-05"}]},
    {"id":"9.7.4.6","name":"Whistleblowing reporting","maturity":2.5,"target":4,"importance":5,"spend":0.12,"lead":65,"partner":3.5,"assessed":"2026-09"}]}]}]},
-{"id":"10","name":"Finance and Treasury","short":"Finance","children":[
+{"id":"10","name":"Finance and treasury","short":"Finance","children":[
  {"id":"10.1","name":"Accounting","load":[102,111,141,116,100,90,90,90,90,90,90,90],"children":[
   {"id":"10.1.1","name":"General ledger","people":3,"process":2.5,"data":3.5,"technology":4.5,"governance":4,"ai":95,"seen":0,"tolerance":72,"restart":24,"decision":"ours","children":[
    {"id":"10.1.1.1","name":"General ledger planning","maturity":3.5,"target":3.5,"importance":3,"spend":1.58,"lead":53,"partner":4,"assessed":"2025-03"},
@@ -3309,7 +3376,7 @@
    {"id":"10.7.4.2","name":"Transfer pricing recording","maturity":4,"target":4,"importance":4,"spend":0.89,"lead":47,"partner":4,"assessed":"2026-02"},
    {"id":"10.7.4.3","name":"Transfer pricing control","maturity":3.5,"target":3.5,"importance":3,"spend":1.29,"lead":55,"partner":3,"assessed":"2024-11"},
    {"id":"10.7.4.4","name":"Transfer pricing disclosure","maturity":4,"target":4,"importance":3,"spend":0.17,"lead":21,"partner":4,"assessed":"2026-05"}]}]}]},
-{"id":"11","name":"Technology and Data","short":"Technology","children":[
+{"id":"11","name":"Technology and data","short":"Technology","children":[
  {"id":"11.1","name":"Enterprise architecture","load":[105,110,92,85,85,85,85,85,85,85,100,119],"children":[
   {"id":"11.1.1","name":"Business architecture","people":1.5,"process":2,"data":2.5,"technology":2.5,"governance":2,"ai":45,"seen":0,"tolerance":2,"restart":2,"decision":"ours","children":[
    {"id":"11.1.1.1","name":"Business architecture architecture","children":[
@@ -3619,7 +3686,7 @@
    {"id":"11.9.4.2","name":"Technology finance lifecycle control","children":[
     {"id":"11.9.4.2.1","name":"Automated technology finance lifecycle control","maturity":3.5,"target":3.5,"importance":3,"spend":0.29,"lead":51,"partner":3.5,"assessed":"2026-06"},
     {"id":"11.9.4.2.2","name":"Manual technology finance lifecycle control","maturity":3.5,"target":3.5,"importance":3,"spend":2.8,"lead":42,"partner":3.5,"assessed":"2025-06"}]}]}]}]},
-{"id":"12","name":"Corporate Services","short":"Corporate","children":[
+{"id":"12","name":"Corporate services","short":"Corporate","children":[
  {"id":"12.1","name":"Strategy and transformation","load":[119,93,91,76,76,76,76,76,76,76,87,107],"children":[
   {"id":"12.1.1","name":"Corporate strategy","people":4,"process":4.5,"data":3,"technology":2.5,"governance":4.5,"ai":25,"seen":0,"tolerance":168,"restart":48,"decision":"new","children":[
    {"id":"12.1.1.1","name":"Corporate strategy policy","maturity":4,"target":4,"importance":1,"spend":0.19,"lead":76,"partner":4,"assessed":"2025-09"},
@@ -4817,7 +4884,7 @@
 {"from":"12.9.3","to":"10.3.4","delay":24}
  ],
  "baseline": {"name": "Last year", "roots": [
-{"id":"1","name":"Customer and Market","children":[
+{"id":"1","name":"Customer and market","children":[
  {"id":"1.1","name":"Market insight","children":[
   {"id":"1.1.1","name":"Market research","children":[
    {"id":"1.1.1.1","name":"Market research analysis"},
@@ -5065,7 +5132,7 @@
     {"id":"1.7.4.4.1","name":"Domestic experience measurement measurement"},
     {"id":"1.7.4.4.2","name":"Cross-border experience measurement measurement"}]},
    {"id":"1.7.4.5","name":"Experience measurement improvement"}]}]}]},
-{"id":"2","name":"Product Management","children":[
+{"id":"2","name":"Product management","children":[
  {"id":"2.1","name":"Product strategy","children":[
   {"id":"2.1.1","name":"Product portfolio","children":[
    {"id":"2.1.1.1","name":"Product portfolio design"},
@@ -5315,7 +5382,7 @@
     {"id":"2.7.4.4.1","name":"Retail fee schedules distribution"},
     {"id":"2.7.4.4.2","name":"Business fee schedules distribution"},
     {"id":"2.7.4.4.3","name":"Corporate fee schedules distribution"}]}]}]}]},
-{"id":"3","name":"Sales and Advice","children":[
+{"id":"3","name":"Sales and advice","children":[
  {"id":"3.1","name":"Lead management","children":[
   {"id":"3.1.1","name":"Lead capture","children":[
    {"id":"3.1.1.1","name":"Lead capture request intake","children":[
@@ -5540,7 +5607,7 @@
     {"id":"3.8.4.2.1","name":"Domestic embedded finance fulfilment"},
     {"id":"3.8.4.2.2","name":"Cross-border embedded finance fulfilment"}]},
    {"id":"3.8.4.3","name":"Embedded finance quality control"}]}]}]},
-{"id":"4","name":"Customer Service","children":[
+{"id":"4","name":"Customer service","children":[
  {"id":"4.1","name":"Onboarding","children":[
   {"id":"4.1.1","name":"Identity verification"},
   {"id":"4.1.2","name":"Know your customer","children":[
@@ -6033,7 +6100,7 @@
    {"id":"9.4.1.4","name":"Fraud detection monitoring"},
    {"id":"9.4.1.5","name":"Fraud detection mitigation"},
    {"id":"9.4.1.6","name":"Fraud detection reporting"}]}]}]},
-{"id":"6","name":"Lending Operations","children":[
+{"id":"6","name":"Lending operations","children":[
  {"id":"6.1","name":"Credit application","children":[
   {"id":"6.1.1","name":"Application capture","children":[
    {"id":"6.1.1.1","name":"Application capture validation"},
@@ -6254,7 +6321,7 @@
     {"id":"6.7.3.5.1","name":"Domestic end of lease reconciliation"},
     {"id":"6.7.3.5.2","name":"Cross-border end of lease reconciliation"}]},
    {"id":"6.7.3.6","name":"End of lease reporting"}]}]}]},
-{"id":"7","name":"Markets and Investments","children":[
+{"id":"7","name":"Markets and investments","children":[
  {"id":"7.1","name":"Trading","children":[
   {"id":"7.1.1","name":"Currency trading","children":[
    {"id":"7.1.1.1","name":"Currency trading intake"},
@@ -6470,7 +6537,7 @@
    {"id":"7.7.2.3","name":"Reference data distribution"}]},
   {"id":"7.7.3","name":"Benchmark rates"},
   {"id":"7.7.4","name":"Security master"}]}]},
-{"id":"8","name":"Risk Management","children":[
+{"id":"8","name":"Risk management","children":[
  {"id":"8.1","name":"Risk strategy","children":[
   {"id":"8.1.1","name":"Risk appetite","children":[
    {"id":"8.1.1.1","name":"Risk appetite identification"},
@@ -6718,7 +6785,7 @@
    {"id":"8.8.3.3","name":"Financed emissions monitoring"},
    {"id":"8.8.3.4","name":"Financed emissions mitigation"},
    {"id":"8.8.3.5","name":"Financed emissions reporting"}]}]}]},
-{"id":"9","name":"Compliance and Financial Crime","children":[
+{"id":"9","name":"Compliance and financial crime","children":[
  {"id":"9.1","name":"Regulatory change","children":[
   {"id":"9.1.1","name":"Regulation watch"},
   {"id":"9.1.2","name":"Impact assessment","children":[
@@ -6922,7 +6989,7 @@
    {"id":"9.7.4.4","name":"Whistleblowing monitoring"},
    {"id":"9.7.4.6","name":"Whistleblowing reporting"},
    {"id":"8.3.4.1","name":"Trading limits identification"}]}]}]},
-{"id":"10","name":"Finance and Treasury","children":[
+{"id":"10","name":"Finance and treasury","children":[
  {"id":"10.1","name":"Accounting","children":[
   {"id":"10.1.1","name":"General ledger","children":[
    {"id":"10.1.1.1","name":"General ledger planning"},
@@ -7110,7 +7177,7 @@
    {"id":"10.7.4.3","name":"Transfer pricing control"},
    {"id":"10.7.4.4","name":"Transfer pricing disclosure"},
    {"id":"10.7.4.4-old","name":"Paper transfer pricing disclosure"}]}]}]},
-{"id":"11","name":"Technology and Data","children":[
+{"id":"11","name":"Technology and data","children":[
  {"id":"11.1","name":"Enterprise architecture","children":[
   {"id":"11.1.1","name":"Business architecture","children":[
    {"id":"11.1.1.1","name":"Business architecture architecture","children":[
@@ -7420,7 +7487,7 @@
    {"id":"11.9.4.2","name":"Technology finance lifecycle control","children":[
     {"id":"11.9.4.2.1","name":"Automated technology finance lifecycle control"},
     {"id":"11.9.4.2.2","name":"Manual technology finance lifecycle control"}]}]}]}]},
-{"id":"12","name":"Corporate Services","children":[
+{"id":"12","name":"Corporate services","children":[
  {"id":"12.1","name":"Strategy and transformation","children":[
   {"id":"12.1.1","name":"Corporate strategy","children":[
    {"id":"12.1.1.1","name":"Corporate strategy policy"},

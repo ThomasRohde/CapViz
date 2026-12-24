@@ -1,0 +1,16 @@
+{
+  "name": "capviz-node-report",
+  "version": "1.0.0",
+  "description": "Make a report of a capability model with CapViz, in Node.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "report": "node report.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "capviz": "github:ThomasRohde/CapViz#v1.1.0"
+  }
+}

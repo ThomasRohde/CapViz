@@ -17,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-Open [the workbench on localhost](http://127.0.0.1:4186/workbench/). If port 4186 is in use, the server takes the next free port and prints the address. Choose one of 26 sample models or use **Import JSON** to open [an example model](../examples/fulfilment.json). Models are processed in the browser.
+Open `http://127.0.0.1:4186/workbench/`. If port 4186 is in use, the server takes the next free port and prints the address. Choose one of 26 sample models or use **Import JSON** to open [an example model](../examples/fulfilment.json). Models are processed in the browser.
 
 - **Map** lets you change the target frame, set a width limit, collapse groups and export SVG or PNG.
 - **Compare** shows two layouts at the same scale. Pan and zoom together, or fit each map independently.
@@ -82,7 +82,7 @@ Compare `.tmp/fulfilment.svg` with `.tmp/stable.svg`. In Flush, the Dispatch gro
 
 Run `npm run examples` for a [complete edit and export example](../examples/integrate.mjs). It saves all three original layouts as SVGs in `.tmp/example/`, then adds Returns handling and writes the updated Flush map, model and coordinates.
 
-To use CapViz in another project, run `npm run test:package` here. It builds and tests a local archive. In the consuming project, run `npm install /path/to/capviz/artifacts/capviz-1.0.0.tgz`.
+To use the engine in another project, run `npm install github:ThomasRohde/CapViz#v1.1.0` in that project. To try a change of your own there, run `npm run test:package` here. It builds and tests a local archive. Then run `npm install /path/to/capviz/artifacts/capviz-1.0.0.tgz` in the other project.
 
 ```ts
 import { frames, layout, renderSvg } from 'capviz/engine'

@@ -1,5 +1,6 @@
+import type { Node } from '../model/types.js'
 import { g, path, rect } from '../scene/node.js'
-import { decimal, defineView, list } from './view.js'
+import { count, decimal, defineView, list } from './view.js'
 import { floorPlan, nameSize, titleSize } from './plan.js'
 import type { Place } from './plan.js'
 
@@ -10,6 +11,9 @@ export const map = defineView({
   family: 'overview',
   guide:
     'Each box is a capability. Boxes sit in a group, and groups sit in a domain. The reading order is the order of the model. Colour can show any measure.',
+  // Each box with a title takes the room of one more.
+  limit: 200,
+  counts: (data) => data.atlas.nodes.length,
   channels: [
     {
       key: 'color',
@@ -70,7 +74,7 @@ export const map = defineView({
         )
       }
       const top = p.depth === 1
-      const bar = c.shade(hue, c.theme.dark ? 0 : 0.25)
+      const bar = c.plate(c.shade(hue, c.theme.dark ? 0 : 0.25))
       const high = top ? titleSize(c, plan, 12, 14, 18) : titleSize(c, plan, 11, 13, 17)
       const name = c.title(node, high, w - 18, 600)
       return c.cap(
@@ -99,7 +103,7 @@ export const map = defineView({
           ),
         c.label(x + 9, y + plan.title / 2 + high * 0.34, name, high, {
           'font-weight': 600,
-          fill: top ? c.on(bar) : c.tone(hue),
+          fill: top ? c.on(bar) : c.tone(hue, c.tint(hue, 0.93)),
         }),
       )
     })
@@ -119,20 +123,25 @@ export const map = defineView({
         })),
       })
     else if (m) c.scaleLegend(m)
-    const { domains, leaves } = c.atlas
-    c.description = 'Nested boxes. ' + domains.length + ' domains and ' + leaves.length + ' capabilities.'
-    const large = [...domains].sort((a, b) => b.leaves.length - a.leaves.length)[0]
+    const { domains, leaves, nodes, total } = c.atlas
+    c.description =
+      'Nested boxes. ' + count(domains.length, c.top) + ' and ' + count(leaves.length, 'capability') + '.'
+    const hidden = nodes.length < total
+    const inside = (d: Node) => (hidden ? c.atlas.size(d) : d.leaves.length)
+    const most = Math.max(...domains.map(inside))
+    const large = domains.filter((d) => inside(d) === most)
     c.find(
-      'The model has ' +
-        leaves.length +
-        ' capabilities in ' +
-        domains.length +
-        ' domains. The largest domain is ' +
-        large.name +
-        ', with ' +
-        large.leaves.length +
-        '.',
-      [large],
+      (c.atlas.options.focus ? c.atlas.name : 'The model') +
+        ' has ' +
+        (hidden
+          ? count(total, 'capability') + ' at all levels. You see ' + decimal(nodes.length) + ' of them.'
+          : count(leaves.length, 'capability') + ' in ' + count(domains.length, c.top) + '.') +
+        (large.length === domains.length
+          ? ''
+          : large.length === 1
+            ? ' The largest ' + c.top + ' is ' + large[0].name + ', with ' + decimal(most) + '.'
+            : ' The largest are ' + list(large.map((d) => d.name)) + ', with ' + decimal(most) + ' each.'),
+      large.length === domains.length ? [] : large,
     )
     if (m && !category) {
       const known = leaves.filter((l) => m.of(l) !== undefined).sort((a, b) => m.of(a)! - m.of(b)!)

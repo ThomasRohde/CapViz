@@ -1,5 +1,5 @@
-import { createAtlas, viewOf, views } from 'capviz'
-import type { Atlas, AtlasInput, Encoding, ModelInput, View } from 'capviz'
+import { viewOf, views } from 'capviz'
+import type { Encoding, ModelInput, View } from 'capviz'
 
 export interface Sample {
   id: string
@@ -8,7 +8,18 @@ export interface Sample {
 }
 export const samples: Sample[] = [
   { id: 'retail-bank', name: 'Retail bank', file: '../models/retail-bank.json' },
+  { id: 'insurer', name: 'Insurer', file: '../models/insurer.json' },
+  { id: 'online-retailer', name: 'Online retailer', file: '../models/online-retailer.json' },
+  { id: 'manufacturer', name: 'Manufacturer', file: '../models/manufacturer.json' },
+  { id: 'telecom-operator', name: 'Telecom operator', file: '../models/telecom-operator.json' },
+  { id: 'electricity-grid', name: 'Electricity grid', file: '../models/electricity-grid.json' },
   { id: 'city-hospital', name: 'City hospital', file: '../models/city-hospital.json' },
+  { id: 'university', name: 'University', file: '../models/university.json' },
+  {
+    id: 'universal-bank',
+    name: 'Universal bank, 3,000 capabilities',
+    file: '../models/universal-bank.json',
+  },
   { id: 'small-city', name: 'Small city, names only', file: '../models/small-city.json' },
 ]
 
@@ -18,7 +29,9 @@ export interface State {
   view: string
   second: string | null
   select: string | null
+  /** The opened capability. */
   focus: string | null
+  /** The number of levels, or null for the best number for the view and its size. */
   level: number | null
   dark: boolean
   params: Record<string, string | number>
@@ -34,14 +47,18 @@ export const known = (id: string | null) => !!id && views.some((v) => v.id === i
 export function readAddress(search = location.search): State {
   const q = new URLSearchParams(search)
   const view = q.get('view')
-  const reserved = ['view', 'model', 'select', 'focus', 'level', 'theme', 'with', 'embed']
+  const shown = known(view) ? view! : 'map'
+  // A link of version 1.0 has the levels in `level`. That is also the slider of Sea level.
+  const old = shown === 'sealevel' ? null : q.get('level')
+  const reserved = ['view', 'model', 'select', 'focus', 'levels', 'theme', 'with', 'embed']
+  if (old) reserved.push('level')
   const state: State = {
     model: q.get('model') ?? samples[0].id,
-    view: known(view) ? view! : 'map',
+    view: shown,
     second: known(q.get('with')) ? q.get('with') : null,
     select: q.get('select'),
     focus: q.get('focus'),
-    level: Number(q.get('level')) || null,
+    level: Number(q.get('levels') ?? old) || null,
     dark: q.has('theme') ? q.get('theme') === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches,
     params: {},
     encode: {},
@@ -63,7 +80,7 @@ export function writeAddress(s: State, params: Readonly<Record<string, string | 
   if (s.second) q.set('with', s.second)
   if (s.select) q.set('select', s.select)
   if (s.focus) q.set('focus', s.focus)
-  if (s.level) q.set('level', String(s.level))
+  if (s.level) q.set('levels', String(s.level))
   for (const [k, v] of Object.entries(s.encode[s.view] ?? {})) q.set('by-' + k, v)
   const follows = viewOf(s.view).follows
   for (const [k, v] of Object.entries(params)) if (k !== follows || v !== s.select) q.set(k, String(v))
@@ -107,14 +124,5 @@ export async function loadModel(id: string): Promise<ModelInput> {
   return model
 }
 export const keepModel = (id: string, model: ModelInput) => loaded.set(id, model)
-
-export function atlasOf(model: AtlasInput, s: Pick<State, 'focus' | 'level'>): Atlas {
-  const full = createAtlas(model)
-  const options = {
-    ...(s.focus && full.find(s.focus)?.children.length ? { focus: s.focus } : {}),
-    ...(s.level ? { level: s.level } : {}),
-  }
-  return Object.keys(options).length ? full.with(options) : full
-}
 
 export const encodingOf = (s: State, view: View): Encoding | undefined => s.encode[view.id]

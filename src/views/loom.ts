@@ -27,7 +27,10 @@ export const loom = defineView({
   guide:
     'Vertical threads are capability groups. Horizontal threads are programmes. Where a programme goes over a group, it changes that group. It goes under the groups that it does not change. A red knot shows three or more programmes at the same time.',
   aspect: 1.6,
+  least: 480,
   ground: (t) => groundOf(t, '#F4F7F8'),
+  // The columns are domains, so the size of the model makes no difference.
+  limit: Infinity,
   channels: [
     {
       key: 'programmes',
@@ -72,6 +75,8 @@ export const loom = defineView({
     const threads = rows.reduce((a, r) => a + r.here.length, 0)
     const gap = Math.min(12, (c.height * 0.12) / rows.length)
     const pit = Math.min(26, (c.height - head - 8 - gap * rows.length) / Math.max(1, threads))
+    // In a low drawing, the names of the threads need more height than there is.
+    if (c.width < 1000 && pit < 6.8) c.enlarge = Math.min(1.6, 6.8 / Math.max(1, pit))
     const size = Math.max(8, Math.min(13.5, pit * 0.92))
     const hot = c.theme.dark ? '#FF6B42' : '#D63A12'
     const bottom = head + 14 + threads * pit + gap * rows.length

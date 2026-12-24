@@ -3,14 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>CapViz: see your business twenty-two ways</title>
+    <title>CapViz: see your business forty-two ways</title>
     <meta
       name="description"
-      content="CapViz is an open-source library for business capability maps. Give it one model. It draws 22 interactive views: the money, the gaps, the risks and the changes."
+      content="CapViz is an open-source library for business capability maps. Give it one model. It draws 42 interactive views: the money, the gaps, the risks and the changes."
     />
     <meta name="theme-color" content="#ffffff" />
     <link rel="canonical" href="https://thomasrohde.github.io/CapViz/" />
     <link rel="icon" href="web/mark.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="web/touch.png" />
     <link
       rel="preload"
       href="fonts/barlow-semi-condensed-700.woff2"
@@ -21,10 +22,10 @@
     <link rel="preload" href="fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="CapViz" />
-    <meta property="og:title" content="See your business twenty-two ways" />
+    <meta property="og:title" content="See your business forty-two ways" />
     <meta
       property="og:description"
-      content="One capability model, 22 interactive views. An open-source library with no runtime dependencies."
+      content="One capability model, 42 interactive views. An open-source library with no runtime dependencies."
     />
     <meta property="og:url" content="https://thomasrohde.github.io/CapViz/" />
     <meta property="og:image" content="https://thomasrohde.github.io/CapViz/preview.png" />
@@ -35,7 +36,9 @@
     <meta property="og:video:type" content="video/mp4" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="stylesheet" href="fonts/fonts.css" />
+    <link rel="stylesheet" href="base.css" />
     <link rel="stylesheet" href="site.css" />
+    <!-- tools/site/home.mjs adds the modules of the first view, and the wall of views. -->
     <script type="module" src="js/main.js"></script>
   </head>
   <body>
@@ -43,12 +46,22 @@
     <header class="bar">
       <a class="brand" href="./"><img src="web/mark.svg" width="30" height="30" alt="" />CapViz</a>
       <nav aria-label="Main">
-        <a href="#views">Views</a>
-        <a href="#film">Film</a>
-        <a href="#yours">Your data</a>
-        <a href="#code">Code</a>
+        <a href="views/">Views</a>
+        <a href="templates/">Templates</a>
+        <a href="play/">Play</a>
+        <a href="docs/">Docs</a>
         <a href="https://github.com/ThomasRohde/CapViz">GitHub</a>
       </nav>
+      <details class="menu">
+        <summary>Menu</summary>
+        <div>
+          <a href="views/">Views</a>
+          <a href="templates/">Templates</a>
+          <a href="play/">Play</a>
+          <a href="docs/">Docs</a>
+          <a href="https://github.com/ThomasRohde/CapViz">GitHub</a>
+        </div>
+      </details>
       <a class="go" href="atlas/">Open the app</a>
     </header>
 
@@ -58,22 +71,23 @@
         <div class="stage" id="stage">
           <div class="layers" id="layers"></div>
           <canvas id="flight" aria-hidden="true"></canvas>
-          <p class="now" id="now" hidden>
-            <button type="button" id="hold" aria-label="Pause the views"></button>
-            <a id="nowLink" href="atlas/"><b id="nowName"></b> <span id="nowAsk"></span></a>
-          </p>
         </div>
 
         <section class="step opening" data-view="hero">
           <div class="words">
-            <h1>See your business twenty&#8209;two ways.</h1>
+            <h1>See your business forty&#8209;two ways.</h1>
             <p>
               CapViz is an open-source library for business capability maps. Give it one model. It shows you
               the money, the gaps, the risks and the changes.
             </p>
             <p class="actions">
               <a class="button" href="atlas/">Open the app</a>
-              <a class="button quiet" href="#film">Watch the film</a>
+              <a class="button quiet" id="watch" href="#film">Watch the film</a>
+              <button type="button" class="button quiet" data-voice="story" hidden>Hear the story</button>
+            </p>
+            <p class="now" id="now" hidden>
+              <button type="button" id="hold" aria-label="Pause the views"></button>
+              <a id="nowLink" href="atlas/"><b id="nowName"></b> <span id="nowAsk"></span></a>
             </p>
           </div>
         </section>
@@ -82,8 +96,9 @@
           <div class="words">
             <h2>What does this bank do?</h2>
             <p>
-              It has <b data-fact="capabilities">87</b> capabilities, in <b data-fact="groups">24</b> groups
-              and <b data-fact="domains">8</b> domains. Most companies have a map like this one.
+              This bank and all its values are invented. It has
+              <b data-fact="capabilities">87</b> capabilities, in <b data-fact="groups">24</b> groups and
+              <b data-fact="domains">8</b> domains. Many companies have a map like this one.
             </p>
             <p>
               Keep your eye on the boxes. The same <span data-fact="capabilities">87</span> stay with you
@@ -96,7 +111,7 @@
           <div class="words">
             <h2>Where does the money go?</h2>
             <p>
-              On the map, all the boxes had one size. Now the land shows the yearly spend. Technology and
+              On the map, every box had the same size. Here, the area is the yearly spend. Technology and
               data takes <b>€<span data-fact="techSpend">107</span> million</b> of €<span data-fact="spend"
                 >388</span
               >
@@ -130,8 +145,9 @@
           <div class="words">
             <h2>How much of this map can we trust?</h2>
             <p>
-              An old score is a guess. Fog covers each capability that nobody assessed in the last year.
-              Scroll, and the months go by without a new assessment.
+              An old score is a guess. Here a score is good for <span data-fact="good">12</span> months, and
+              then fog covers it. In the app, you choose that time. Scroll, and the months go by without a
+              new assessment.
             </p>
             <p class="figure">
               <output id="fogCount">0</output> <span id="fogTime">values are still good today</span>
@@ -153,106 +169,32 @@
         </section>
       </div>
 
-      <section class="film" id="film" aria-labelledby="filmTitle">
-        <div class="text">
-          <h2 id="filmTitle">One model. One film.</h2>
-          <p>
-            Every shape in this film is library output. Every note in the music is a capability in the
-            model.
-          </p>
-        </div>
-        <figure class="screen">
-          <video
-            id="movie"
-            controls
-            playsinline
-            preload="none"
-            poster="media/capviz-film.jpg"
-            width="1920"
-            height="1080"
-          >
-            <source src="media/capviz-film.mp4" type="video/mp4" />
-            <track kind="captions" src="media/capviz-film.vtt" srclang="en" label="English" />
-            <a href="media/capviz-film.mp4">Download the film</a>
-          </video>
-          <button type="button" id="play" class="play" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg>
-            Play the film
-          </button>
-        </figure>
-      </section>
-
       <section class="views" id="views" aria-labelledby="viewsTitle">
         <div class="text">
           <h2 id="viewsTitle">Start with the question.</h2>
           <p>
             Each view answers one question. Tell us what data you have, and see which views are open to you.
-            Names alone are sufficient to start.
+            A list of names is enough to start.
           </p>
           <fieldset class="have" id="have">
             <legend>I have</legend>
+            <label><input type="checkbox" value="names" checked disabled />Names</label>
+            <label><input type="checkbox" value="importance" checked />Importance</label>
+            <label><input type="checkbox" value="maturity" checked />Maturity</label>
+            <label><input type="checkbox" value="cost" checked />Cost</label>
+            <label><input type="checkbox" value="lead" checked />Market lead</label>
+            <label><input type="checkbox" value="links" checked />Links</label>
+            <label><input type="checkbox" value="owners" checked />Owners</label>
+            <label><input type="checkbox" value="products" checked />Products</label>
+            <label><input type="checkbox" value="journeys" checked />Journeys</label>
+            <label><input type="checkbox" value="systems" checked />Systems</label>
+            <label><input type="checkbox" value="dates" checked />Dates and plans</label>
+            <label><input type="checkbox" value="second" checked />A second version</label>
           </fieldset>
-          <p class="open" id="openCount" role="status"></p>
+          <p class="open" id="openCount" role="status">All 42 views are open.</p>
         </div>
         <div class="wall" id="wall"></div>
-      </section>
-
-      <section class="app" id="app" aria-labelledby="appTitle">
-        <div class="text">
-          <h2 id="appTitle">Paste a sheet. Get seventeen views.</h2>
-          <p>
-            CapViz Atlas is the app on top of the library. Here it reads a sheet of 19 rows from an example
-            airline. Each column opens more views.
-          </p>
-          <p class="actions">
-            <a class="button" href="atlas/">Open the app</a>
-          </p>
-        </div>
-        <figure class="clip">
-          <video
-            id="clip"
-            muted
-            loop
-            playsinline
-            preload="none"
-            poster="media/capviz-app.jpg"
-            width="1920"
-            height="1200"
-            aria-label="The app loads a sheet, moves a border, compares two views and plays a failure"
-          >
-            <source src="media/capviz-app.mp4" type="video/mp4" />
-          </video>
-          <div class="deck">
-            <button type="button" id="clipHold" class="round" hidden>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path class="pause" d="M7 5h4v14H7zm6 0h4v14h-4z" />
-                <path class="go" d="M7 4v16l13-8z" />
-              </svg>
-            </button>
-            <ol class="beats" id="clipSteps">
-              <li><button type="button" data-at="0">Load 19 rows from a sheet</button></li>
-              <li><button type="button" data-at="3.3">See the views that open</button></li>
-              <li><button type="button" data-at="7.6">Change a cost, and the borders move</button></li>
-              <li><button type="button" data-at="19.2">Select once, see it in two views</button></li>
-              <li><button type="button" data-at="23.9">Stop one capability, see who feels it</button></li>
-            </ol>
-          </div>
-        </figure>
-      </section>
-
-      <section class="score" id="score" aria-labelledby="scoreTitle">
-        <div class="text">
-          <h2 id="scoreTitle">Buying a home sounds like this.</h2>
-          <p>
-            The Score view writes a customer journey as sheet music. Each staff is a domain, and each note
-            is a capability at work. So we gave each domain an instrument.
-          </p>
-          <button type="button" class="button" id="listen" disabled>Play the journey</button>
-        </div>
-        <div class="paper">
-          <div id="sheet" class="sheet"></div>
-          <ul class="band" id="bandList"></ul>
-        </div>
+        <a class="more" href="atlas/">See all of them move in the app</a>
       </section>
 
       <section class="yours" id="yours" aria-labelledby="yoursTitle">
@@ -280,6 +222,149 @@
         </div>
       </section>
 
+      <section class="app" id="app" aria-labelledby="appTitle">
+        <div class="text">
+          <h2 id="appTitle">Paste a sheet. Get thirty-two views.</h2>
+          <p>
+            CapViz Atlas is the app on top of the library. Here it reads a sheet of 19 rows from an example
+            airline. Each column opens more views. It also opens an Excel workbook or an ArchiMate file, and
+            you can take the result back as a PowerPoint deck.
+          </p>
+          <p class="actions">
+            <a class="button" href="atlas/">Open the app</a>
+          </p>
+        </div>
+        <figure class="clip">
+          <div class="screen">
+            <img src="media/capviz-app.webp" width="1280" height="800" alt="" loading="lazy" />
+            <video
+              id="clip"
+              muted
+              loop
+              playsinline
+              preload="none"
+              width="1920"
+              height="1200"
+              aria-label="The app loads a sheet, moves a border, compares two views and plays a failure"
+            >
+              <source src="media/capviz-app.mp4" type="video/mp4" />
+            </video>
+            <button type="button" id="clipPlay" class="play" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg>
+              Play the clip
+            </button>
+          </div>
+          <div class="deck">
+            <button type="button" id="clipHold" class="round" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path class="pause" d="M7 5h4v14H7zm6 0h4v14h-4z" />
+                <path class="go" d="M7 4v16l13-8z" />
+              </svg>
+            </button>
+            <ol class="beats" id="clipSteps">
+              <li><button type="button" data-at="0">Load 19 rows from a sheet</button></li>
+              <li><button type="button" data-at="3.3">See the views that open</button></li>
+              <li><button type="button" data-at="7.6">Change a cost, and the borders move</button></li>
+              <li><button type="button" data-at="19.2">Select once, see it in two views</button></li>
+              <li><button type="button" data-at="23.9">Stop one capability, see who feels it</button></li>
+            </ol>
+          </div>
+        </figure>
+        <div class="drop" id="drop">
+          <div class="slot">
+            <h3>Open your own file here.</h3>
+            <div>
+              <p>
+                Choose a file, or drop it on this page. It can be Excel, ArchiMate, CSV or JSON, and it
+                stays in your browser.
+              </p>
+              <p class="actions">
+                <label class="button"
+                  >Choose a file<input
+                    type="file"
+                    id="file"
+                    accept=".xlsx,.xlsm,.xml,.archimate,.csv,.tsv,.txt,.json"
+                /></label>
+                <button type="button" class="button quiet" id="fileTry">Try our bank in Excel</button>
+              </p>
+            </div>
+          </div>
+          <p id="fileNote" role="status"></p>
+          <div class="result" id="fileResult" hidden>
+            <div class="tabs" id="fileViews" role="group" aria-label="View of your file"></div>
+            <div class="sheet" id="fileSheet"></div>
+            <p class="line">
+              <button type="button" class="button" id="fileDeck">Save as PowerPoint</button>
+              <a class="button quiet" id="fileApp" href="atlas/">Open it in the app</a>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="atscale" id="large" aria-labelledby="largeTitle">
+        <div class="text">
+          <h2 id="largeTitle">3,000 capabilities on one map.</h2>
+          <p>
+            This invented bank has 3,073 capabilities in five levels. A box shows what is inside when you
+            come near, so you never get more names than you can read. On our test computer with four cores,
+            CapViz reads the model in less than 0.1 seconds.
+          </p>
+          <p class="actions">
+            <button type="button" class="button" id="deepFly" disabled>Fly into one capability</button>
+            <a class="button quiet" href="atlas/?model=universal-bank&amp;view=deep">Open it in the app</a>
+          </p>
+        </div>
+        <div class="where">
+          <p class="figure">
+            <output id="deepCount">3,073</output>
+            <span id="deepSays">capabilities in one model</span>
+          </p>
+          <ol id="deepPath"></ol>
+        </div>
+        <div class="deep" id="deepMap">
+          <picture>
+            <source media="(max-width: 820px)" srcset="media/large-phone.webp" />
+            <img src="media/large.webp" width="1680" height="822" alt="" loading="lazy" />
+          </picture>
+        </div>
+        <div class="under">
+          <div class="tools" id="deepTools" hidden>
+            <button type="button" class="round" id="deepOut" aria-label="Zoom out">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg>
+            </button>
+            <button type="button" class="round" id="deepIn" aria-label="Zoom in">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg>
+            </button>
+          </div>
+          <p>
+            <span class="mouse">Double-click a box to go in, and press Escape to see the full map.</span>
+            <span class="finger">Tap a box two times to go in, or use two fingers.</span>
+            <span id="deepTime"></span>
+          </p>
+        </div>
+      </section>
+
+      <section class="trades" id="templates" aria-labelledby="tradesTitle">
+        <div class="text">
+          <h2 id="tradesTitle">No sheet yet? Take one of ours.</h2>
+          <p>
+            Each template is a complete model of one industry, for Excel or for the app. It is free, and we
+            do not ask for your email address. All values are invented.
+          </p>
+        </div>
+        <ul>
+          <li><a href="templates/retail-bank/">Retail banking</a></li>
+          <li><a href="templates/insurer/">Insurance</a></li>
+          <li><a href="templates/online-retailer/">Online retail</a></li>
+          <li><a href="templates/manufacturer/">Manufacturing</a></li>
+          <li><a href="templates/telecom-operator/">Telecommunications</a></li>
+          <li><a href="templates/electricity-grid/">Energy</a></li>
+          <li><a href="templates/city-hospital/">Hospital</a></li>
+          <li><a href="templates/university/">University</a></li>
+          <li><a href="templates/small-city/">City</a></li>
+        </ul>
+      </section>
+
       <section class="code" id="code" aria-labelledby="codeTitle">
         <div class="text">
           <h2 id="codeTitle">One model in. One call. Any view.</h2>
@@ -287,7 +372,7 @@
             CapViz is written in TypeScript and has no runtime dependencies. Each view is SVG, in a browser
             or in Node. Use the same field names that you use today, and tell CapViz what they mean.
           </p>
-          <p class="install"><code>npm install github:ThomasRohde/CapViz</code></p>
+          <p class="install"><code>npm install github:ThomasRohde/CapViz#v1.1.0</code></p>
         </div>
         <div class="pair">
           <div class="source">
@@ -299,23 +384,115 @@
         </div>
       </section>
 
-      <section class="hall" id="posters" aria-labelledby="postersTitle">
-        <div class="room">
-          <div class="walk">
-            <div class="side floor"></div>
-            <div class="side roof"></div>
-            <div class="side west"></div>
-            <div class="side east"></div>
-            <div class="side far">
-              <h2 id="postersTitle">Good maps belong on a wall.</h2>
-              <p>
-                Each view is vector art. Save one as SVG, print it at any size, and let people argue in
-                front of it.
-              </p>
-              <p class="prints" id="prints"></p>
-            </div>
+      <section class="stop" id="stop" aria-labelledby="stopTitle">
+        <div class="text">
+          <h2 id="stopTitle">Stop a system at nine in the morning.</h2>
+          <p>
+            See at which hour each capability feels it, which ones a buffer saves, and why the repair is not
+            the end. The repair takes eight hours here. The bank and its links are invented.
+          </p>
+          <div class="chips" id="stopWhat" role="group" aria-label="What stops"></div>
+        </div>
+        <div class="where" id="stopRow" hidden>
+          <p class="figure">
+            <output id="stopClock">09:00</output>
+            <span id="stopDay"></span>
+          </p>
+          <div class="hours">
+            <p id="stopTells"></p>
+            <button type="button" id="stopPlay" class="round" data-paused>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path class="pause" d="M7 5h4v14H7zm6 0h4v14h-4z" />
+                <path class="go" d="M7 4v16l13-8z" />
+              </svg>
+            </button>
+            <input type="range" id="stopHour" min="0" max="36" step="0.5" value="0" aria-label="Time" />
           </div>
         </div>
+        <div class="sheet" id="stopSheet"></div>
+      </section>
+
+      <section class="games" id="games" aria-labelledby="gamesTitle">
+        <div class="text">
+          <h2 id="gamesTitle">02:00. Sign-in stops. What do you restore first?</h2>
+          <p>
+            We made nine short games on the same bank. Each one turns the map into a decision that your team
+            can try together. The bank is invented, and each game tells you its rules.
+          </p>
+          <p class="actions"><a class="button" href="play/">See all nine games</a></p>
+        </div>
+        <div class="boards">
+          <a href="play/outage/"
+            ><img
+              src="og/play/outage-800.webp"
+              srcset="og/play/outage-800.webp 800w, og/play/outage.webp 1280w"
+              sizes="(max-width: 820px) 90vw, 60vw"
+              width="1280"
+              height="800"
+              alt=""
+              loading="lazy"
+            />Outage night</a
+          >
+          <a href="play/city/"
+            ><img
+              src="og/play/city-800.webp"
+              srcset="og/play/city-800.webp 800w, og/play/city.webp 1280w"
+              sizes="(max-width: 820px) 45vw, 29vw"
+              width="1280"
+              height="800"
+              alt=""
+              loading="lazy"
+            />Bank city</a
+          >
+          <a href="play/strategy/"
+            ><img
+              src="og/play/strategy-800.webp"
+              srcset="og/play/strategy-800.webp 800w, og/play/strategy.webp 1280w"
+              sizes="(max-width: 820px) 45vw, 29vw"
+              width="1280"
+              height="800"
+              alt=""
+              loading="lazy"
+            />Strategy cards</a
+          >
+        </div>
+      </section>
+
+      <section class="score" id="score" aria-labelledby="scoreTitle">
+        <div class="text">
+          <h2 id="scoreTitle">Buying a home sounds like this.</h2>
+          <p>
+            The Score view writes a customer journey as sheet music. Each staff is a domain, and each note
+            is a capability at work. So we gave each domain an instrument.
+          </p>
+          <button type="button" class="button" id="listen" disabled>Play the journey</button>
+        </div>
+        <div class="paper">
+          <div id="sheet" class="sheet"></div>
+          <ul class="band" id="bandList"></ul>
+        </div>
+      </section>
+
+      <section class="film" id="film" aria-labelledby="filmTitle">
+        <div class="text">
+          <h2 id="filmTitle">One model. One film.</h2>
+          <p>
+            Every shape in this film is library output. Every note in the music is a capability in the
+            model.
+          </p>
+        </div>
+        <figure class="screen">
+          <img src="media/capviz-film.webp" width="1280" height="720" alt="" loading="lazy" />
+          <video id="movie" controls playsinline preload="none" width="1920" height="1080">
+            <source src="media/capviz-film.mp4" type="video/mp4" />
+            <track kind="captions" src="media/capviz-film.vtt" srclang="en" label="English" />
+            <a href="media/capviz-film.mp4">Download the film</a>
+          </video>
+          <button type="button" id="play" class="play" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg>
+            Play the film
+          </button>
+        </figure>
       </section>
 
       <section class="last" aria-labelledby="lastTitle">
@@ -324,6 +501,7 @@
           <a class="button" href="atlas/">Open the app</a>
           <a class="button quiet" href="https://github.com/ThomasRohde/CapViz">Get the code</a>
         </p>
+        <p class="prints" id="prints" hidden>Or print one for the wall. Each file is SVG:</p>
       </section>
     </main>
 
@@ -336,15 +514,22 @@
         <a href="atlas/">CapViz Atlas</a>
         <a href="workbench/">Layout workbench</a>
         <a href="research/gallery/">Research gallery</a>
-        <a href="https://github.com/ThomasRohde/CapViz/tree/main/docs">Documentation</a>
+        <a href="views/">All views</a>
+        <a href="templates/">Templates</a>
+        <a href="play/">Games</a>
+        <a href="docs/">Documentation</a>
         <a href="https://github.com/ThomasRohde/CapViz/issues">Report a problem</a>
       </nav>
     </footer>
+
+    <div class="dropAll" id="dropAll" hidden><p>Drop it. The file stays in this browser.</p></div>
 
     <dialog id="viewer" aria-labelledby="viewerName">
       <div class="viewerBar">
         <h2 id="viewerName"></h2>
         <p id="viewerAsk"></p>
+        <button type="button" class="link" id="viewerVoice" data-voice="view/map" hidden>Listen</button>
+        <a class="link" id="viewerMore" href="views/">About this view</a>
         <a class="button" id="viewerOpen" href="atlas/">Open in the app</a>
         <button type="button" id="viewerPrev" class="round" aria-label="Previous view">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>

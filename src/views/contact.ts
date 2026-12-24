@@ -12,8 +12,11 @@ export const contact = defineView({
   question: 'Where are the natural seams in the organisation?',
   family: 'connection',
   guide:
-    'Read down from two capabilities. A dark cell where they meet shows a strong link. Coloured triangles are the domains. The top line shows the link traffic across each cut. A low point is a natural seam.',
+    'Read down from two capabilities. The colour of the cell where they meet shows how strong the link is. Coloured triangles are the domains. The top line shows the link traffic across each cut. A low point is a natural seam.',
   aspect: 1.9,
+  least: 500,
+  limit: 200,
+  most: 700,
   channels: [
     {
       key: 'links',
@@ -215,7 +218,7 @@ export const contact = defineView({
     const pairs = groups
       .flatMap((a) =>
         groups
-          .filter((b) => b.domain.index > a.domain.index)
+          .filter((b) => b.tone > a.tone)
           .map((b) => {
             let v = 0
             for (const i of a.leaves) for (const j of b.leaves) v += field[i.index][j.index]
@@ -255,7 +258,7 @@ export const contact = defineView({
         0,
         low,
         w,
-        'Strong links across a domain border',
+        'Strong links across a ' + c.top + ' border',
         pairs.map((p, i) => ({
           name: i + 1 + '  ' + p.a.short + ' and ' + p.b.short,
           value: String(p.links),
@@ -295,7 +298,9 @@ export const contact = defineView({
     const top = [...pairs].sort((a, b) => b.links - a.links)[0]
     if (top)
       c.find(
-        'The strongest contact across a domain border is ' +
+        'The strongest contact across a ' +
+          c.top +
+          ' border is ' +
           top.a.short +
           ' and ' +
           top.b.short +

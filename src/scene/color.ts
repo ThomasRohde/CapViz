@@ -54,3 +54,18 @@ export function legible(color: string, ground: string, ink: string, ratio = 4.5)
   for (let t = 0.1; t <= 1 && contrast(c, ground) < ratio; t += 0.1) c = mix(color, ink, t)
   return c
 }
+
+/**
+ * A ground on which text is easy to read. Between two tones, neither a dark nor a light text has enough
+ * contrast. A ground in that range moves to its nearest edge, so an order of tones stays the same.
+ */
+export function carry(ground: string, dark = '#102B35', light = '#FFFFFF', ratio = 4.55) {
+  if (contrast(ground, light) >= ratio || contrast(ground, dark) >= ratio) return ground
+  for (let t = 0.02; t < 0.6; t += 0.02) {
+    const deeper = mix(ground, '#000000', t)
+    if (contrast(deeper, light) >= ratio) return deeper
+    const paler = mix(ground, '#FFFFFF', t)
+    if (contrast(paler, dark) >= ratio) return paler
+  }
+  return ground
+}

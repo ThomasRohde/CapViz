@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reorg studio</title>
-<meta name="claude:search" content="Reorg studio is a game about a reorganization. You pull groups of capabilities from one department into another, and threads show each hand-off that crosses a border. The page looks for the organization with the fewest hand-offs, shows what each more moved group saves, and writes one page for a meeting. It works with a sample or with your own model.">
+<meta name="claude:search" content="Reorg studio is a game about a reorganisation. You pull groups of capabilities from one department into another, and threads show each hand-off that crosses a border. The page looks for the organisation with the fewest hand-offs, shows what each more moved group saves, and writes one page for a meeting. It works with a sample or with your own model.">
 <link rel="stylesheet" href="../fonts/fonts.css">
 <style>
   :root {
@@ -184,7 +184,7 @@
   <div class="ruler" aria-hidden="true"><div class="ticks"></div><div id="scale"></div></div>
   <main>
     <div class="top3" id="top3">
-      <header class="corner ask"><h1 id="title" tabindex="-1">Which organization needs the fewest hand-offs?</h1></header>
+      <header class="corner ask"><h1 id="title" tabindex="-1">Which organisation needs the fewest hand-offs?</h1></header>
       <div class="corner score"><b id="count"></b><div class="unit" id="unit">hand-offs</div><p id="cost"></p></div>
     </div>
     <div class="bar" id="bar">
@@ -274,7 +274,7 @@ async function find() {
   if (wanted) { wanted = false; start(); }
   return line;
 }
-/** An organization of the player can be better than those that the page found. Then it goes in the list. True when it is better. */
+/** An organisation of the player can be better than those that the page found. Then it goes in the list. True when it is better. */
 function record(o) {
   if (!line || !legal(o)) return false;
   const moves = movedGroups(o).length, n = handoffs(o), old = line.filter(e => e.moves <= moves).at(-1);
@@ -583,7 +583,7 @@ function costLine(moved, n) {
   const low = line?.at(-1), same = best(moved);
   if (!moved) {
     const tip = line && R.advice(line, price), some = tip?.moves ? tip : line?.[1];
-    return !line ? 'Today. The page looks for better organizations.' : some ? `Today. The page found ${thousand(some.handoffs)} with ${groups(some.moves, 'moved group')}${low === some ? '' : `, and ${thousand(low.handoffs)} with ${low.moves}`}.` : 'Today. The page found no better organization.';
+    return !line ? 'Today. The page looks for better organisations.' : some ? `Today. The page found ${thousand(some.handoffs)} with ${groups(some.moves, 'moved group')}${low === some ? '' : `, and ${thousand(low.handoffs)} with ${low.moves}`}.` : 'Today. The page found no better organisation.';
   }
   const money = `${big(groups(moved))} ${moved === 1 ? 'moves' : 'move'}${s.cost && moneyMoved(org) > 0 ? `: ${cash(moneyMoved(org))} a year` : ''}.`, many = groups(moved);
   return !line ? money : `${money} ${same.handoffs < n ? `Best found with ${many}: ${thousand(same.handoffs)}.` : same.moves < moved ? `${same.moves ? `Moving ${same.moves}` : 'Today'} ${n > same.handoffs ? 'does more' : 'does the same'}.` : `The page found nothing better with ${many}.`}`;
@@ -683,10 +683,10 @@ function ruleFor(set, text) {
   const i = held.i, on = !set.has(i); letGo(true); if (set === s.free) { if (!s.apart) { s.apart = true; s.free.clear(); set.add(i); } else on ? set.add(i) : set.delete(i); } else on ? set.add(i) : set.delete(i);
   const back = obey(); find(); say(text(i, set.has(i)) + back); tags[i].focus({ preventScroll: true });
 }
-/** After a change of the rules: an organization that breaks them goes back to today. */
+/** After a change of the rules: an organisation that breaks them goes back to today. */
 function obey() {
   past = past.filter(legal); let text = '';
-  if (!legal(org)) { org = TODAY.slice(); past = []; text = ' Your organization breaks this rule, so you start again from today.'; }
+  if (!legal(org)) { org = TODAY.slice(); past = []; text = ' Your organisation breaks this rule, so you start again from today.'; }
   LIMIT = s.limit; mark(); arrange(); score(); return text;
 }
 
@@ -721,16 +721,16 @@ function touchCord(e) {
 
 /* ---------- Show me a better one ---------- */
 function stop() { if (play) { clearTimeout(play.timer); tags.forEach(t => t.classList.remove('held')); play = null; light = null; score(); wake(); } }
-/** The next organization to show: the advice for the price of a move, or the next better one. */
+/** The next organisation to show: the advice for the price of a move, or the next better one. */
 function goal() {
   const n = handoffs(org), moves = movedGroups(org).length, tip = R.advice(line, price), better = line.filter(e => e.handoffs < n);
   return tip.handoffs < n && (tip.moves >= moves || !better.some(e => e.moves <= moves)) ? tip : better.filter(e => e.moves <= moves).at(-1) ?? better[0];
 }
 function start() {
   if (play) { stop(); return say('You stopped the moves. Continue from here, or open the page for the meeting.'); }
-  letGo(true); if (!line) { wanted = true; return say('The page still looks for better organizations. One moment.'); }
+  letGo(true); if (!line) { wanted = true; return say('The page still looks for better organisations. One moment.'); }
   const to = goal();
-  if (!to) return say(`The page found no organization with fewer than ${plural(handoffs(org), 'hand-off')} under these rules.`);
+  if (!to) return say(`The page found no organisation with fewer than ${plural(handoffs(org), 'hand-off')} under these rules.`);
   play = { plan: R.steps(s, org, to.org), k: 0, first: handoffs(org) }; score(); step();
 }
 function step() {
@@ -758,15 +758,15 @@ function rulePanel() {
   stop(); letGo(true);
   const box = $('rule'), units = R.unitSet(game.atlas), before = line?.at(-1), tip = line && R.advice(line, price), first = tip && `Before: ${plural(tip.handoffs, 'hand-off')} with ${groups(tip.moves, 'moved group')}.`;
   const now = el('p', { className: 'now', role: 'status' }), top = Math.max(s.largest + 1, LIMIT, Math.round(s.largest * 2)), big = el('b'), much = el('b'), who = el('small'); let timer = 0, changed = false, back = '';
-  const tell = text => { const t = line && R.advice(line, price), low = line?.at(-1); now.textContent = text || (!line ? 'The page looks for the best organization …' : `${changed && first ? first + ' Now' : 'The advice of the page'}: ${t.moves ? `${plural(t.handoffs, 'hand-off')} with ${groups(t.moves, 'moved group')}` : 'keep the organization of today'}. The fewest that it found: ${thousand(low.handoffs)}, with ${thousand(low.moves)}.${back}`); };
-  const again = () => { changed = true; tell('The page looks for the best organization …'); clearTimeout(timer); timer = setTimeout(async () => { back = obey(); if (await find()) tell(); }, 260); };
+  const tell = text => { const t = line && R.advice(line, price), low = line?.at(-1); now.textContent = text || (!line ? 'The page looks for the best organisation …' : `${changed && first ? first + ' Now' : 'The advice of the page'}: ${t.moves ? `${plural(t.handoffs, 'hand-off')} with ${groups(t.moves, 'moved group')}` : 'keep the organisation of today'}. The fewest that it found: ${thousand(low.handoffs)}, with ${thousand(low.moves)}.${back}`); };
+  const again = () => { changed = true; tell('The page looks for the best organisation …'); clearTimeout(timer); timer = setTimeout(async () => { back = obey(); if (await find()) tell(); }, 260); };
   const names = () => {
     const all = [...s.free].map(i => G[i].full); who.textContent = all.length ? `${words(all.length > 8 ? [...all.slice(0, 7), `${all.length - 7} more`] : all)}. No new neighbour shares a department with ${all.length === 1 ? 'it' : 'one of them'}.` : 'No group is independent now.';
     who.append(' To change this, choose a group on the mat.'); big.textContent = plural(s.limit, 'capability', 'capabilities'); much.textContent = plural(price, 'hand-off');
   };
   const slide = (min, max, value, act) => el('input', { type: 'range', min, max, value, oninput: e => { act(+e.target.value); names(); } });
   box.replaceChildren(
-    el('h2', { id: 'rule-name', textContent: 'The rules of a reorganization' }),
+    el('h2', { id: 'rule-name', textContent: 'The rules of a reorganisation' }),
     units && el('fieldset', {}, el('legend', { textContent: 'The departments of today are' }), el('div', {}, [['domains', 'the domains of the model'], ['units', `the ${/^[A-Z][a-z]/.test(units.label) ? units.label[0].toLowerCase() + units.label.slice(1) : units.label} of the model`]].map(([id, text]) =>
       el('label', { className: 'tick' }, el('input', { type: 'radio', name: 'from', checked: s.name === id, onchange: () => { begin(game, id); box.close(); } }), text))), s.units && el('small', { textContent: R.ruleText(s).find(t => t.startsWith('The departments come from')) })),
     el('label', {}, 'The largest department has ', big, slide(s.largest, top, s.limit, v => { s.limit = v; again(); }), el('small', { textContent: `Today the largest has ${thousand(s.largest)}.` })),
@@ -788,13 +788,13 @@ function picture(o, name) {
   g.rects.forEach((r, d) => { let px = 12.5; do ctx.font = `600 ${px -= .5}px "Barlow Semi Condensed"`; while (px > 8 && ctx.measureText(D[d].short).width > r.w - 14); ctx.fillText(D[d].short, r.x, r.flip ? r.y + r.h / 2 - 10 : r.y - r.h / 2 + 11); });
   [look, light] = kept; canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', name); return canvas;
 }
-/** What each more moved group saves: the best that the page found, and this organization. */
+/** What each more moved group saves: the best that the page found, and this organisation. */
 function chart(n, now) {
   const points = line.slice(), today = handoffs(TODAY), w = 300, h = 178, x0 = 34, x1 = w - 14, y0 = 12, y1 = h - 34, most = Math.max(n, points.at(-1).moves, 1), low = Math.min(now, points.at(-1).handoffs), high = Math.max(today, now);
   const X = v => x0 + (x1 - x0) * v / most, Y = v => y0 + (y1 - y0) * (high - v) / Math.max(1, high - low), svg = (tag, props, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in props) e.setAttribute(k, props[k]); e.append(...kids); return e; };
   let path = `M${X(0)} ${Y(today)}`; points.slice(1).forEach(p => { path += `H${X(p.moves)}V${Y(p.handoffs)}`; }); path += `H${X(most)}`;
   const by = [1, 2, 5, 10, 20].find(k => most / k <= 8) ?? 50;
-  return svg('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': `The fewest hand-offs that the page found: ${points.map(p => `${p.handoffs} with ${p.moves}`).join(', ')} moved groups. This organization: ${now} with ${n}.` },
+  return svg('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': `The fewest hand-offs that the page found: ${points.map(p => `${p.handoffs} with ${p.moves}`).join(', ')} moved groups. This organisation: ${now} with ${n}.` },
     svg('path', { d: `M${x0} ${y0}V${y1}H${x1}`, fill: 'none', stroke: '#14291f', 'stroke-width': 1 }), svg('path', { d: path, fill: 'none', stroke: '#ce3a1e', 'stroke-width': 2.5 }),
     ...points.map(p => svg('circle', { cx: X(p.moves), cy: Y(p.handoffs), r: 3.2, fill: '#ce3a1e' })), svg('circle', { cx: X(n), cy: Y(now), r: 7, fill: 'none', stroke: '#14291f', 'stroke-width': 2.5 }),
     svg('text', { x: x0 - 6, y: Y(today) + 4, 'text-anchor': 'end' }, thousand(today)), Y(low) - Y(today) > 15 ? svg('text', { x: x0 - 6, y: Y(low) + 4, 'text-anchor': 'end' }, thousand(low)) : '',
@@ -806,7 +806,7 @@ async function finish() {
   const rows = plan.flatMap((p, k) => p.moves.map(([i, d], m) => ({ i, d, k, first: m === 0, last: m === p.moves.length - 1, many: p.moves.length, saved: p.saved }))), wide = f => Math.max(0, ...rows.map(r => f(r).length)), flat = wide(r => G[r.i].full) + wide(r => D[TODAY[r.i]].short) + wide(r => D[r.d].short) < 66, most = rows.length <= 16 && flat ? 16 : 13, long = rows.length > 5 || nD > 8, tab = R.table(s, org), changed = tab.filter(r => r.before.size !== r.after.size || r.before.out !== r.after.out), shown = (nD > 9 ? changed : tab).slice(0, 14);
   const p = (text, name = '') => el('p', { className: name, textContent: text }), place = game.place, th = list => el('thead', {}, el('tr', {}, list.map(([t, name]) => el('th', { scope: 'col', textContent: t, className: name ?? '' })))), delta = (x, y) => x === y ? thousand(x) : [`${thousand(x)} `, '\u2192 ', el('b', { textContent: thousand(y) })];
   const title = b < a ? `Move ${groups(n)}, and the ${place} needs ${plural(b, 'hand-off')}, not ${thousand(a)}` : b === a ? `Move ${groups(n)}, and the ${place} keeps its ${plural(a, 'hand-off')}` : `Move ${groups(n)}, and the ${place} gets ${plural(b - a, 'more hand-off')}`;
-  const lead = [`${s.cost && moneyMoved(org) > 0 ? `The ${n === 1 ? 'group that moves costs' : 'groups that move cost'} ${cash(moneyMoved(org))} a year. ` : ''}${kept ? `${kept === b ? 'All' : thousand(kept)} of the ${thousand(b)} ${b === 1 ? 'hand-off is' : kept === 1 ? 'hand-offs is' : 'hand-offs are'} in each organization that the page found. Expect ${kept === 1 ? 'it' : 'them'} to stay, and agree how these groups work together.` : ''}`, same.handoffs < b && same.moves ? ` With ${groups(same.moves)}, the page found ${thousand(same.handoffs)}.` : ''].join('');
+  const lead = [`${s.cost && moneyMoved(org) > 0 ? `The ${n === 1 ? 'group that moves costs' : 'groups that move cost'} ${cash(moneyMoved(org))} a year. ` : ''}${kept ? `${kept === b ? 'All' : thousand(kept)} of the ${thousand(b)} ${b === 1 ? 'hand-off is' : kept === 1 ? 'hand-offs is' : 'hand-offs are'} in each organisation that the page found. Expect ${kept === 1 ? 'it' : 'them'} to stay, and agree how these groups work together.` : ''}`, same.handoffs < b && same.moves ? ` With ${groups(same.moves)}, the page found ${thousand(same.handoffs)}.` : ''].join('');
   const pairs = R.borders(s, org).slice(0, 3), talk = R.talks(s, org, line);
   const sheet = el('article', { className: `sheet${long ? ' long' : ''}${flat ? ' flat' : ''}` },
     el('header', {}, el('h2', { tabIndex: -1, textContent: title }), el('p', {}, game.name || 'Your model', el('br'), `Draft, ${kit.today()}`, ...(game.sample ? [el('br'), 'The values are invented samples.'] : []))),
@@ -820,11 +820,11 @@ async function finish() {
     rows.length > most && p(`Not in the table: ${plural(rows.length - most, 'more move')}. The copy for a spreadsheet has all.`, 'small'),
     el('div', { className: 'two' },
       el('div', {}, el('h3', { textContent: 'The departments' }), shown.length ? el('table', {}, th([['Department'], ['Capabilities', 'n'], ['Links inside', 'n'], ['Hand-offs', 'n']]), el('tbody', {}, shown.map(r => el('tr', {}, el('td', { textContent: r.d.name }), el('td', { className: 'n' }, delta(r.before.size, r.after.size)), el('td', { className: 'n' }, delta(r.before.inside, r.after.inside)), el('td', { className: 'n' }, delta(r.before.out, r.after.out)))))) : '', nD > 9 && changed.length < nD && p(`Not in the table: ${plural(nD - shown.length, 'department')}${changed.length <= 14 ? ' without a change' : ''}.`, 'small'), p('Each hand-off counts in two departments here.', 'small')),
-      el('div', {}, el('h3', { textContent: 'What each moved group saves' }), chart(n, b), p(`Red: the fewest hand-offs that the page found. Circle: this organization.${low.handoffs < b ? ` The lowest is ${thousand(low.handoffs)}, with ${groups(low.moves)}.` : ''}`, 'small'))),
+      el('div', {}, el('h3', { textContent: 'What each moved group saves' }), chart(n, b), p(`Red: the fewest hand-offs that the page found. Circle: this organisation.${low.handoffs < b ? ` The lowest is ${thousand(low.handoffs)}, with ${groups(low.moves)}.` : ''}`, 'small'))),
     pairs.length > 0 && [el('h3', { textContent: 'These departments must still work together' }), el('ul', {}, pairs.map(e => el('li', { textContent: `${words([D[e.a].name, D[e.b].name])}: ${plural(e.count, 'hand-off')}${e.pairs > 1 && e.top[2] > 1 ? `, ${e.clear ? 'the most' : 'for example'} between ${words([G[e.top[0]].name, G[e.top[1]].name])} (${e.top[2]})` : e.pairs === 1 ? `, between ${words([G[e.top[0]].name, G[e.top[1]].name])}` : ''}.` })))],
     talk.length > 0 && [el('h3', { textContent: 'Talk about this first' }), el('ul', {}, talk.map(t => el('li', { textContent: t })))],
     el('h3', { textContent: 'What this page assumes' }),
-    p(`${R.ruleText(s).join(' ')} Each hand-off counts the same. The page searches for good organizations, and does not prove that no better one exists. It does not know people, places, skills or law. Use it to find questions, not to decide.${game.note ? ` ${game.sample ? game.note.replace(/^The \S+ and its values are invented samples\.\s*/, '') : game.note}` : ''}`.trim(), 'small'),
+    p(`${R.ruleText(s).join(' ')} Each hand-off counts the same. The page searches for good organisations, and does not prove that no better one exists. It does not know people, places, skills or law. Use it to find questions, not to decide.${game.note ? ` ${game.sample ? game.note.replace(/^The \S+ and its values are invented samples\.\s*/, '') : game.note}` : ''}`.trim(), 'small'),
     el('div', { className: 'fill' }, ['Decision', 'Owner', 'Date'].map(t => el('span', { textContent: t }))));
   const all = () => [['Group', 'Department today', 'Department after', 'Moved', 'Step', 'Capabilities', s.cost && `Cost a year${s.cost.unit ? `, ${s.cost.unit}` : ''}`, 'Links inside today', 'Links inside after', 'Links'], ...G.map((g, i) => [g.full, D[TODAY[i]].name, D[org[i]].name, org[i] === TODAY[i] ? '' : 'yes', rows.find(r => r.i === i)?.k + 1 || '', g.size, s.cost && g.cost, pull(TODAY, i, TODAY[i]), pull(org, i, org[i]), s.near[i].reduce((x, j) => x + W[i][j], 0)])].map(r => r.filter(x => x !== null).join('\t')).join('\n');
   $('paper').replaceChildren(el('div', { className: 'tools' }, button('Back to the mat', leave, 'main'), button('Copy the page', async e => { e.textContent = await kit.copy(plain(sheet), sheet); }), button('Copy all groups for a spreadsheet', async e => { e.textContent = await kit.copy(all()); }), kit.canPrint && button('Print', () => print())), sheet);

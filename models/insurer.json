@@ -1,0 +1,1442 @@
+{
+ "$schema": "https://thomasrohde.github.io/CapViz/schema/model-v1.json",
+ "id": "insurer",
+ "name": "Insurer",
+ "description": "A non-life insurer for homes, cars and small companies. It has 9 domains, 28 groups and 100 capabilities. The yearly spend is the running cost, without claim payments. All values are invented.",
+ "source": "Insurer. An invented sample. The values are not from a real company.",
+ "asOf": "2026-12-01",
+ "measures": {
+  "maturity": {"label":"Maturity","role":"maturity","domain":[1,5]},
+  "target": {"label":"Target","role":"target","domain":[1,5]},
+  "importance": {"label":"Strategic importance","role":"importance","domain":[1,5]},
+  "spend": {"label":"Yearly spend","role":"cost","unit":"million euro","aggregate":"sum"},
+  "lead": {"label":"Lead over the market","role":"advantage","unit":"points","domain":[0,100]},
+  "assessed": {"label":"Last assessment","role":"assessed"},
+  "ai": {"label":"Work that AI can do","role":"automation","unit":"%","domain":[0,100]},
+  "seen": {"label":"Seen by the customer","role":"visibility","unit":"%","domain":[0,100]},
+  "tolerance": {"label":"Impact tolerance","role":"tolerance","unit":"hours"},
+  "restart": {"label":"Restart time","role":"restart","unit":"hours"},
+  "people": {"label":"People","role":"aspect","domain":[1,5]},
+  "process": {"label":"Process","role":"aspect","domain":[1,5]},
+  "data": {"label":"Data","role":"aspect","domain":[1,5]},
+  "technology": {"label":"Technology","role":"aspect","domain":[1,5]},
+  "governance": {"label":"Governance","role":"aspect","domain":[1,5]},
+  "load": {"label":"Load","role":"load","unit":"%","limit":100,"domain":[0,160],"labels":["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]},
+  "partner": {"label":"Partner insurer","role":"partner","domain":[1,5]},
+  "decision": {"label":"Decision","role":"decision","type":"category","categories":{"ours":"Keep ours","theirs":"Use theirs","new":"Build new"}}
+ },
+ "roots": [
+  {
+   "id": "products",
+   "name": "Products and pricing",
+   "short": "Products",
+   "description": "What the company offers, to whom, and at what price.",
+   "children": [
+    {
+     "id": "market-insight",
+     "name": "Market insight",
+     "short": "Market insight",
+     "description": "Knowledge of customers and competitors.",
+     "people": 3.5,
+     "process": 3,
+     "data": 2.5,
+     "technology": 3,
+     "governance": 3,
+     "partner": 2.6,
+     "load": [45,46,46,47,46,53,53,66,67,67,71,66,54,53,47,46,44,45,47,45,49,51,51,47,45,51,51,46,50,48,53,54,59,67,70,73,79,74,72,62,62,50,49,51,45,48,52,49,48,49,49,52],
+     "children": [
+      {"id":"customer-research","name":"Customer research","short":"Customer research","description":"Finds out what customers need, and why they stay or leave.","maturity":3,"target":4,"importance":4,"spend":1.4,"lead":48,"assessed":"2026-03-01","ai":55,"seen":10,"tolerance":336,"restart":2},
+      {"id":"price-watch","name":"Competitor price tracking","short":"Price tracking","description":"Follows the prices and the cover of other insurers.","maturity":3.5,"target":4,"importance":3,"spend":0.9,"lead":44,"assessed":"2026-06-01","ai":85,"seen":0,"tolerance":168,"restart":1},
+      {"id":"segment-planning","name":"Segment planning","short":"Segments","description":"Selects the customer groups to serve, and sets the plan for each one.","maturity":2.5,"target":3.5,"importance":4,"spend":0.8,"lead":38,"assessed":"2025-09-01","ai":35,"seen":0,"tolerance":720,"restart":1}
+     ]
+    },
+    {
+     "id": "product-design",
+     "name": "Insurance product design",
+     "short": "Product design",
+     "description": "The content of each policy, from idea to last customer.",
+     "people": 4,
+     "process": 3,
+     "data": 3,
+     "technology": 2.5,
+     "governance": 4,
+     "partner": 2.8,
+     "decision": "ours",
+     "load": [56,50,54,50,48,56,49,53,51,48,51,52,55,49,56,57,56,55,60,68,68,74,69,68,59,58,53,57,51,53,55,56,51,54,51,56,65,70,75,74,77,75,74,69,60,60,58,52,53,49,55,50],
+     "children": [
+      {"id":"cover-design","name":"Cover design","short":"Cover design","description":"Defines what a policy protects, with its limits, options and deductibles.","maturity":3.5,"target":4,"importance":5,"spend":2.6,"lead":62,"assessed":"2026-05-01","ai":25,"seen":30,"tolerance":336,"restart":2},
+      {"id":"policy-wording","name":"Policy wording management","short":"Policy wording","description":"Writes the terms of each policy so that a customer and a court read them in the same way.","maturity":3.5,"target":4,"importance":3,"spend":1.7,"lead":40,"assessed":"2026-02-01","ai":45,"seen":85,"tolerance":336,"restart":2},
+      {"id":"product-approval","name":"Product approval","short":"Product approval","description":"Decides if a product is fair, legal and ready to sell.","maturity":4,"target":4,"importance":3,"spend":0.9,"lead":30,"assessed":"2026-09-01","ai":20,"seen":0,"tolerance":336,"restart":1},
+      {"id":"product-withdrawal","name":"Product withdrawal","short":"Product withdrawal","description":"Closes an old product and moves its customers to a current one.","maturity":1.5,"target":3,"importance":3,"spend":0.7,"lead":12,"assessed":"2024-11-01","ai":30,"seen":45,"tolerance":720,"restart":4}
+     ]
+    },
+    {
+     "id": "pricing",
+     "name": "Pricing",
+     "short": "Pricing",
+     "description": "The price of a risk and the price that a customer sees.",
+     "people": 4.5,
+     "process": 3.5,
+     "data": 3.5,
+     "technology": 3,
+     "governance": 3.5,
+     "partner": 2.4,
+     "decision": "ours",
+     "load": [59,61,58,60,63,65,73,76,79,81,76,67,60,61,58,60,58,56,55,55,55,58,58,57,62,62,56,58,59,60,63,64,63,67,77,82,91,92,93,83,79,79,78,84,87,91,82,81,67,65,56,57],
+     "children": [
+      {"id":"technical-pricing","name":"Technical pricing","short":"Technical price","description":"Calculates the price that covers the expected claims and costs of a risk.","maturity":4,"target":4.5,"importance":5,"spend":5.8,"lead":76,"assessed":"2026-10-01","ai":55,"seen":5,"tolerance":72,"restart":4},
+      {"id":"market-pricing","name":"Market price setting","short":"Market price","description":"Sets the price that a customer sees, from the technical price and the market.","maturity":3,"target":4.5,"importance":5,"spend":3.1,"lead":58,"assessed":"2026-10-01","ai":60,"seen":60,"tolerance":24,"restart":2},
+      {"id":"rating-factors","name":"Rating factor research","short":"Rating factors","description":"Tests which facts about a risk predict its claims.","maturity":4,"target":4.5,"importance":4,"spend":2.9,"lead":81,"assessed":"2026-07-01","ai":60,"seen":0,"tolerance":336,"restart":4}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sales",
+   "name": "Sales and distribution",
+   "short": "Sales",
+   "description": "The ways that a customer finds and buys cover.",
+   "children": [
+    {
+     "id": "marketing",
+     "name": "Marketing",
+     "short": "Marketing",
+     "description": "The name of the company and the interest in its products.",
+     "people": 3.5,
+     "process": 3.5,
+     "data": 3,
+     "technology": 3.5,
+     "governance": 3,
+     "partner": 3.1,
+     "load": [65,75,78,86,80,71,65,61,53,57,52,58,60,61,66,73,74,73,71,61,55,56,53,59,59,56,53,53,57,53,55,60,65,78,81,88,88,76,64,62,54,57,53,54,55,59,53,56,52,56,54,63],
+     "children": [
+      {"id":"brand-management","name":"Brand management","short":"Brand","description":"Protects the name and the promise of the company.","maturity":4,"target":4,"importance":3,"spend":5.2,"lead":55,"assessed":"2026-04-01","ai":20,"seen":90,"tolerance":168,"restart":1},
+      {"id":"campaigns","name":"Campaign management","short":"Campaigns","description":"Plans, runs and measures advertising in all channels.","maturity":3.5,"target":4,"importance":3,"spend":9.4,"lead":42,"assessed":"2026-08-01","ai":60,"seen":90,"tolerance":72,"restart":2},
+      {"id":"lead-generation","name":"Lead generation","short":"Leads","description":"Finds people and companies that look for new cover.","maturity":3,"target":4,"importance":3,"spend":6.1,"lead":36,"assessed":"2026-08-01","ai":65,"seen":55,"tolerance":48,"restart":1}
+     ]
+    },
+    {
+     "id": "direct-sales",
+     "name": "Direct sales",
+     "short": "Direct sales",
+     "description": "Sales without a broker: online, by telephone and in person.",
+     "people": 3.5,
+     "process": 3,
+     "data": 3,
+     "technology": 3.5,
+     "governance": 3.5,
+     "partner": 3.2,
+     "decision": "theirs",
+     "load": [100,93,80,72,64,69,63,64,58,65,58,59,59,59,70,70,66,69,76,81,80,75,74,65,62,59,65,63,57,64,62,62,62,59,65,57,63,66,66,68,63,64,65,75,78,87,100,100,100,100,101,98],
+     "children": [
+      {"id":"insurance-advice","name":"Insurance advice","short":"Insurance advice","description":"Helps a customer to select the cover that fits a home, a car or a company.","maturity":3,"target":4,"importance":4,"spend":8.7,"lead":46,"assessed":"2026-01-01","ai":35,"seen":100,"tolerance":24,"restart":1},
+      {"id":"quotation","name":"Quotation","short":"Quotation","description":"Gives a price and the terms for a risk while the customer waits.","maturity":4,"target":4.5,"importance":5,"spend":6.4,"lead":66,"assessed":"2026-09-01","ai":85,"seen":100,"tolerance":4,"restart":1},
+      {"id":"policy-sale","name":"Policy sale","short":"Policy sale","description":"Takes the order, the consent and the payment details of a customer.","maturity":3.5,"target":4.5,"importance":4,"spend":3.9,"lead":52,"assessed":"2026-09-01","ai":80,"seen":100,"tolerance":8,"restart":1},
+      {"id":"customer-retention","name":"Customer retention","short":"Retention","description":"Sees which customers are likely to leave, and gives them a reason to stay.","maturity":2,"target":4,"importance":5,"spend":2.8,"lead":25,"assessed":"2025-12-01","ai":60,"seen":70,"tolerance":72,"restart":4}
+     ]
+    },
+    {
+     "id": "broker-sales",
+     "name": "Broker and agent sales",
+     "short": "Brokers and agents",
+     "description": "Sales through independent brokers and through agents.",
+     "people": 4,
+     "process": 2.5,
+     "data": 2,
+     "technology": 2,
+     "governance": 3,
+     "partner": 3.4,
+     "decision": "theirs",
+     "load": [108,103,93,84,82,70,71,67,65,62,67,66,62,65,70,71,66,63,61,70,68,61,64,66,62,68,61,64,67,61,65,61,63,62,68,66,69,71,65,76,77,84,95,101,96,93,95,105,118,125,123,118],
+     "children": [
+      {"id":"intermediary-onboarding","name":"Intermediary onboarding","short":"Broker onboarding","description":"Checks a new broker or agent, and gives access to products and tools.","maturity":2,"target":3.5,"importance":3,"spend":1.3,"lead":18,"assessed":"2025-03-01","ai":65,"seen":0,"tolerance":120,"restart":4},
+      {"id":"broker-support","name":"Broker support","short":"Broker support","description":"Answers brokers, and helps them to place difficult risks.","maturity":3.5,"target":4,"importance":4,"spend":5.6,"lead":57,"assessed":"2026-02-01","ai":35,"seen":15,"tolerance":24,"restart":1},
+      {"id":"commission","name":"Commission settlement","short":"Commission","description":"Calculates and pays what brokers, agents and partners earn.","maturity":2.5,"target":3.5,"importance":2,"spend":2.2,"lead":20,"assessed":"2025-02-01","ai":85,"seen":0,"tolerance":168,"restart":8}
+     ]
+    },
+    {
+     "id": "partner-sales",
+     "name": "Partner sales",
+     "short": "Partner sales",
+     "description": "Cover that customers buy from another company or through a group.",
+     "people": 3,
+     "process": 2.5,
+     "data": 2,
+     "technology": 2,
+     "governance": 2.5,
+     "partner": 2.2,
+     "decision": "new",
+     "load": [44,49,44,43,43,45,44,46,48,47,43,48,45,47,44,46,45,52,56,62,67,71,74,72,65,60,55,52,49,46,43,45,48,44,48,46,43,46,44,44,43,46,49,53,52,59,69,66,65,63,50,52],
+     "children": [
+      {"id":"embedded-distribution","name":"Embedded distribution","short":"Embedded sales","description":"Sells cover as a part of another purchase, such as a car loan or a journey.","maturity":1.5,"target":4,"importance":5,"spend":1.9,"lead":22,"assessed":"2026-10-01","ai":75,"seen":40,"tolerance":24,"restart":8},
+      {"id":"group-schemes","name":"Group scheme management","short":"Group schemes","description":"Runs agreements for the members of a union, a club or an employer.","maturity":3.5,"target":3.5,"importance":3,"spend":2.4,"lead":50,"assessed":"2025-10-01","ai":30,"seen":45,"tolerance":120,"restart":2}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "underwriting",
+   "name": "Underwriting and reinsurance",
+   "short": "Underwriting",
+   "description": "Which risks the company accepts, and how much of them it keeps.",
+   "children": [
+    {
+     "id": "risk-selection",
+     "name": "Risk selection",
+     "short": "Risk selection",
+     "description": "The decision to accept, limit or refuse a risk.",
+     "people": 4.5,
+     "process": 3.5,
+     "data": 2.5,
+     "technology": 2.5,
+     "governance": 4,
+     "partner": 2.9,
+     "decision": "ours",
+     "load": [99,87,93,89,80,76,66,64,69,66,62,67,61,62,61,60,62,67,61,67,61,63,63,60,61,68,66,59,61,67,60,59,65,63,64,66,59,64,63,64,77,77,93,98,103,103,105,106,101,105,118,103],
+     "children": [
+      {"id":"underwriting-appetite","name":"Underwriting appetite setting","short":"Appetite","description":"Sets which risks the company wants, limits and refuses.","maturity":4,"target":4.5,"importance":5,"spend":1.1,"lead":64,"assessed":"2026-08-01","ai":15,"seen":0,"tolerance":336,"restart":1},
+      {"id":"risk-evaluation","name":"Risk evaluation","short":"Risk evaluation","description":"Judges one risk from the facts that the customer and other sources give.","maturity":3.5,"target":4.5,"importance":5,"spend":7.2,"lead":68,"assessed":"2026-08-01","ai":70,"seen":10,"tolerance":24,"restart":2},
+      {"id":"referral-decision","name":"Referral decision","short":"Referrals","description":"Gives an expert decision on a risk that the standard rules cannot accept.","maturity":3.5,"target":4,"importance":4,"spend":5.4,"lead":60,"assessed":"2026-04-01","ai":35,"seen":10,"tolerance":48,"restart":1},
+      {"id":"property-survey","name":"Property survey","short":"Property survey","description":"Inspects a building or a site before the company accepts the risk.","maturity":2.5,"target":3.5,"importance":3,"spend":3.8,"lead":35,"assessed":"2024-09-01","ai":25,"seen":75,"tolerance":120,"restart":2}
+     ]
+    },
+    {
+     "id": "portfolio-steering",
+     "name": "Portfolio management",
+     "short": "Portfolio",
+     "description": "The balance and the profit of all policies together.",
+     "people": 4,
+     "process": 3,
+     "data": 2,
+     "technology": 2,
+     "governance": 3.5,
+     "partner": 2.6,
+     "load": [44,50,55,58,70,80,82,74,66,58,53,46,48,46,51,48,45,47,48,48,48,49,52,47,54,60,61,60,65,54,54,48,50,51,54,59,65,69,79,76,78,74,65,56,53,46,52,46,47,45,47,48],
+     "children": [
+      {"id":"portfolio-review","name":"Portfolio profit review","short":"Profit review","description":"Finds the parts of the portfolio that lose money, and starts a correction.","maturity":3,"target":4,"importance":4,"spend":1.6,"lead":45,"assessed":"2026-05-01","ai":50,"seen":0,"tolerance":336,"restart":2},
+      {"id":"accumulation-control","name":"Accumulation control","short":"Accumulation","description":"Shows how much cover is in one place, so that one storm cannot hit too much of it.","maturity":2,"target":4.5,"importance":5,"spend":1.2,"lead":30,"assessed":"2025-01-01","ai":65,"seen":0,"tolerance":72,"restart":24},
+      {"id":"loss-prevention","name":"Loss prevention","short":"Loss prevention","description":"Helps customers to stop water, fire and theft before there is a claim.","maturity":2,"target":4,"importance":4,"spend":1.5,"lead":41,"assessed":"2025-08-01","ai":45,"seen":75,"tolerance":168,"restart":2}
+     ]
+    },
+    {
+     "id": "reinsurance",
+     "name": "Reinsurance",
+     "short": "Reinsurance",
+     "description": "The part of the risk that other companies carry.",
+     "people": 4,
+     "process": 3,
+     "data": 2,
+     "technology": 1.5,
+     "governance": 3.5,
+     "partner": 3.5,
+     "decision": "theirs",
+     "load": [88,78,73,75,82,82,80,69,56,49,42,45,46,44,39,41,39,45,41,38,45,40,40,39,39,45,40,39,41,41,46,40,39,38,44,39,38,40,42,48,51,55,61,69,80,97,106,117,123,116,105,100],
+     "children": [
+      {"id":"reinsurance-design","name":"Reinsurance programme design","short":"Programme design","description":"Decides how much risk to keep, and which cover to buy from reinsurers.","maturity":4,"target":4,"importance":4,"spend":0.9,"lead":59,"assessed":"2026-07-01","ai":25,"seen":0,"tolerance":720,"restart":2},
+      {"id":"reinsurance-placement","name":"Reinsurance placement","short":"Placement","description":"Negotiates and signs the cover with a panel of reinsurers.","maturity":3.5,"target":4,"importance":3,"spend":0.8,"lead":47,"assessed":"2025-12-01","ai":20,"seen":0,"tolerance":168,"restart":2},
+      {"id":"reinsurance-recovery","name":"Reinsurance recovery","short":"Reinsurance recovery","description":"Collects from the reinsurers their part of a loss.","maturity":1.5,"target":3.5,"importance":4,"spend":1.1,"lead":15,"assessed":"2024-06-01","ai":60,"seen":0,"tolerance":336,"restart":24}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "policies",
+   "name": "Policy and customer service",
+   "short": "Policies",
+   "description": "The life of a policy, from the first day to the last bill.",
+   "children": [
+    {
+     "id": "policy-administration",
+     "name": "Policy administration",
+     "short": "Policy administration",
+     "description": "The contract and each change to it.",
+     "people": 3,
+     "process": 2.5,
+     "data": 2.5,
+     "technology": 1.5,
+     "governance": 3,
+     "partner": 3.3,
+     "decision": "theirs",
+     "load": [143,129,103,92,74,74,69,63,72,72,65,70,64,73,72,68,64,71,71,67,66,70,70,69,74,78,80,79,72,76,73,67,71,70,70,70,70,63,64,70,65,70,66,78,81,90,97,111,124,137,145,149],
+     "children": [
+      {"id":"policy-issue","name":"Policy issue","short":"Policy issue","description":"Makes the contract and sends it to the customer.","maturity":3,"target":4,"importance":4,"spend":7.9,"lead":34,"assessed":"2026-01-01","ai":85,"seen":60,"tolerance":24,"restart":4},
+      {"id":"policy-change","name":"Mid-term change","short":"Mid-term change","description":"Changes the cover, the address or the car during the year, and the price with it.","maturity":2,"target":4,"importance":4,"spend":9.8,"lead":21,"assessed":"2025-11-01","ai":80,"seen":75,"tolerance":24,"restart":4},
+      {"id":"policy-renewal","name":"Policy renewal","short":"Renewal","description":"Offers the next year of cover, with a new price and new terms.","maturity":2.5,"target":4.5,"importance":5,"spend":6.7,"lead":33,"assessed":"2026-06-01","ai":80,"seen":70,"tolerance":48,"restart":8},
+      {"id":"policy-cancellation","name":"Policy cancellation","short":"Cancellation","description":"Ends a policy on the correct day and settles the last account.","maturity":3,"target":3,"importance":2,"spend":1.8,"lead":26,"assessed":"2025-04-01","ai":85,"seen":60,"tolerance":72,"restart":4}
+     ]
+    },
+    {
+     "id": "premium-billing",
+     "name": "Premium billing and collection",
+     "short": "Billing",
+     "description": "The money that customers owe for their cover.",
+     "people": 3.5,
+     "process": 3.5,
+     "data": 3,
+     "technology": 2.5,
+     "governance": 3.5,
+     "partner": 3.4,
+     "load": [99,108,97,90,78,61,56,62,56,57,62,60,69,76,72,61,57,56,60,57,58,59,61,59,67,76,78,70,68,56,59,56,57,54,55,59,60,66,74,71,67,65,60,59,56,60,61,60,61,62,78,91],
+     "children": [
+      {"id":"premium-invoicing","name":"Premium invoicing","short":"Invoicing","description":"Calculates what a customer owes, and sends the bill.","maturity":3.5,"target":4,"importance":3,"spend":4.1,"lead":30,"assessed":"2026-03-01","ai":90,"seen":70,"tolerance":72,"restart":6},
+      {"id":"premium-collection","name":"Premium collection","short":"Collection","description":"Receives payments and matches them to policies.","maturity":4,"target":4,"importance":3,"spend":3.6,"lead":35,"assessed":"2026-03-01","ai":90,"seen":45,"tolerance":48,"restart":4},
+      {"id":"arrears-follow-up","name":"Arrears follow-up","short":"Arrears","description":"Reminds customers who did not pay, and agrees a plan or ends the cover.","maturity":2.5,"target":3.5,"importance":2,"spend":1.9,"lead":24,"assessed":"2025-05-01","ai":70,"seen":65,"tolerance":168,"restart":4}
+     ]
+    },
+    {
+     "id": "customer-service",
+     "name": "Customer service",
+     "short": "Customer service",
+     "description": "Help for customers between the sale and a claim.",
+     "people": 4,
+     "process": 3,
+     "data": 2,
+     "technology": 2.5,
+     "governance": 3.5,
+     "partner": 2.9,
+     "decision": "ours",
+     "load": [115,109,96,92,84,73,69,73,74,65,70,69,68,71,71,67,72,73,68,66,71,66,74,72,74,70,75,79,83,89,91,97,90,82,78,69,75,75,67,72,78,84,86,90,88,79,76,74,82,100,105,114],
+     "children": [
+      {"id":"enquiry-handling","name":"Enquiry handling","short":"Enquiries","description":"Answers questions about cover, bills and documents in all channels.","maturity":3.5,"target":4,"importance":4,"spend":14.6,"lead":49,"assessed":"2026-07-01","ai":70,"seen":100,"tolerance":4,"restart":1},
+      {"id":"self-service","name":"Customer self-service","short":"Self-service","description":"Lets a customer see and change policies without help.","maturity":2.5,"target":4.5,"importance":5,"spend":4.8,"lead":37,"assessed":"2026-07-01","ai":85,"seen":100,"tolerance":12,"restart":4},
+      {"id":"complaint-resolution","name":"Complaint resolution","short":"Complaints","description":"Decides a complaint fairly, and removes its cause.","maturity":3.5,"target":4,"importance":3,"spend":2.3,"lead":43,"assessed":"2026-04-01","ai":35,"seen":95,"tolerance":120,"restart":1}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "claims",
+   "name": "Claims",
+   "short": "Claims",
+   "description": "The promise of the company: help and money after a loss.",
+   "children": [
+    {
+     "id": "claim-intake",
+     "name": "Claim intake",
+     "short": "Claim intake",
+     "description": "The first hours after a loss.",
+     "people": 4.5,
+     "process": 4,
+     "data": 3,
+     "technology": 3.5,
+     "governance": 4,
+     "partner": 3,
+     "decision": "ours",
+     "load": [99,114,123,115,95,84,79,73,62,67,67,64,66,66,65,68,68,69,62,63,69,63,61,64,69,63,67,76,85,107,128,108,90,73,70,66,70,70,69,81,94,105,121,134,124,104,91,78,72,67,75,89],
+     "children": [
+      {"id":"loss-notification","name":"Loss notification","short":"Loss notification","description":"Receives a new claim at any hour, online, by telephone or from a partner.","maturity":4.5,"target":4.5,"importance":5,"spend":8.8,"lead":78,"assessed":"2026-10-01","ai":65,"seen":100,"tolerance":2,"restart":0.5},
+      {"id":"cover-check","name":"Cover check","short":"Cover check","description":"Confirms that the policy was valid and that it covers the loss.","maturity":4,"target":4.5,"importance":4,"spend":3.2,"lead":62,"assessed":"2026-10-01","ai":85,"seen":20,"tolerance":8,"restart":1},
+      {"id":"claim-triage","name":"Claim triage","short":"Triage","description":"Sorts claims by size and urgency, and sends each one the right way.","maturity":4,"target":4.5,"importance":5,"spend":2.7,"lead":74,"assessed":"2026-10-01","ai":80,"seen":10,"tolerance":4,"restart":0.5},
+      {"id":"emergency-assistance","name":"Emergency assistance","short":"Emergency help","description":"Arranges a tow truck, a plumber or a place to sleep at once.","maturity":4.5,"target":4.5,"importance":4,"spend":6.3,"lead":84,"assessed":"2026-05-01","ai":35,"seen":100,"tolerance":1,"restart":0.25}
+     ]
+    },
+    {
+     "id": "claim-assessment",
+     "name": "Claim assessment",
+     "short": "Claim assessment",
+     "description": "What occurred, what it costs and who must pay.",
+     "people": 4,
+     "process": 3.5,
+     "data": 2.5,
+     "technology": 3,
+     "governance": 3.5,
+     "partner": 2.7,
+     "decision": "ours",
+     "load": [90,94,107,106,115,115,104,95,87,78,72,69,76,73,75,68,67,69,74,72,68,71,75,75,68,74,73,70,76,89,102,108,120,113,98,83,82,70,75,76,88,91,109,118,127,127,128,119,102,95,87,90],
+     "children": [
+      {"id":"damage-assessment","name":"Damage assessment","short":"Damage assessment","description":"Finds the cause and the cost of damage to a car, a building or goods.","maturity":4,"target":4.5,"importance":5,"spend":16.4,"lead":70,"assessed":"2026-09-01","ai":50,"seen":80,"tolerance":24,"restart":2},
+      {"id":"injury-assessment","name":"Injury assessment","short":"Injury assessment","description":"Judges the medical effects of an accident and the support that a person needs.","maturity":3,"target":4,"importance":4,"spend":9.1,"lead":53,"assessed":"2026-02-01","ai":25,"seen":65,"tolerance":72,"restart":2},
+      {"id":"liability-decision","name":"Liability decision","short":"Liability","description":"Decides who is responsible for a loss, and for how much of it.","maturity":3.5,"target":4,"importance":4,"spend":5.7,"lead":56,"assessed":"2026-02-01","ai":40,"seen":35,"tolerance":72,"restart":2},
+      {"id":"claims-fraud","name":"Claims fraud detection","short":"Claims fraud","description":"Finds claims that are false or too high before the company pays them.","maturity":2.5,"target":4.5,"importance":5,"spend":3.4,"lead":39,"assessed":"2026-09-01","ai":75,"seen":0,"tolerance":48,"restart":6}
+     ]
+    },
+    {
+     "id": "claim-settlement",
+     "name": "Claim settlement",
+     "short": "Claim settlement",
+     "description": "The repair, the payment and the money that comes back.",
+     "people": 4,
+     "process": 4,
+     "data": 3,
+     "technology": 3,
+     "governance": 4,
+     "partner": 2.8,
+     "decision": "ours",
+     "load": [83,81,84,86,99,98,107,102,91,91,82,77,69,67,70,72,69,69,63,67,63,72,68,70,62,71,67,71,70,72,75,76,87,95,99,96,86,82,77,74,72,74,78,83,92,106,120,119,120,104,96,92],
+     "children": [
+      {"id":"repair-network","name":"Repair network management","short":"Repair network","description":"Selects garages and builders, and controls their price, quality and speed.","maturity":4.5,"target":4.5,"importance":5,"spend":7.5,"lead":82,"assessed":"2026-08-01","ai":35,"seen":75,"tolerance":24,"restart":2},
+      {"id":"settlement-calculation","name":"Settlement calculation","short":"Settlement","description":"Calculates what the customer gets, with limits, deductibles and wear.","maturity":4,"target":4,"importance":4,"spend":4.9,"lead":61,"assessed":"2026-08-01","ai":75,"seen":45,"tolerance":48,"restart":2},
+      {"id":"claim-payment","name":"Claim payment","short":"Claim payment","description":"Pays the customer, the garage or the other party.","maturity":4,"target":4.5,"importance":4,"spend":2.6,"lead":58,"assessed":"2026-11-01","ai":90,"seen":70,"tolerance":24,"restart":2},
+      {"id":"third-party-recovery","name":"Recovery from third parties","short":"Third-party recovery","description":"Gets money back from the person or the insurer that caused the loss.","maturity":2,"target":4,"importance":3,"spend":2.1,"lead":28,"assessed":"2025-02-01","ai":55,"seen":10,"tolerance":336,"restart":4},
+      {"id":"salvage-sale","name":"Salvage sale","short":"Salvage","description":"Sells a wreck or saved goods after the claim is paid.","maturity":3,"target":3,"importance":1,"spend":0.9,"lead":31,"assessed":"2024-10-01","ai":45,"seen":5,"tolerance":168,"restart":2}
+     ]
+    },
+    {
+     "id": "major-events",
+     "name": "Major event response",
+     "short": "Major events",
+     "description": "The answer to a storm, a flood or a cloudburst.",
+     "people": 3.5,
+     "process": 1.5,
+     "data": 1.5,
+     "technology": 1.5,
+     "governance": 2,
+     "partner": 3.6,
+     "decision": "theirs",
+     "load": [64,80,101,110,101,79,61,46,39,38,36,33,34,32,30,32,38,31,33,37,33,31,35,34,36,34,34,44,65,105,123,99,67,47,34,37,38,35,40,53,71,99,129,135,124,101,70,53,44,39,39,43],
+     "children": [
+      {"id":"event-forecasting","name":"Event forecasting","short":"Event forecast","description":"Warns of a storm or a flood before the claims arrive.","maturity":1,"target":4,"importance":5,"spend":0.6,"lead":19,"assessed":"2025-01-01","ai":75,"seen":10,"tolerance":12,"restart":24},
+      {"id":"surge-capacity","name":"Surge capacity planning","short":"Surge capacity","description":"Finds enough people, garages and telephone lines for ten times the normal number of claims.","maturity":1.5,"target":4.5,"importance":5,"spend":1.4,"lead":23,"assessed":"2024-12-01","ai":30,"seen":15,"tolerance":12,"restart":48},
+      {"id":"event-coordination","name":"Event coordination","short":"Coordination","description":"Leads the work during a large event, and tells customers what comes next.","maturity":2.5,"target":4,"importance":4,"spend":0.9,"lead":40,"assessed":"2025-11-01","ai":25,"seen":60,"tolerance":4,"restart":6}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "risk-actuarial",
+   "name": "Risk, actuarial and compliance",
+   "short": "Risk and actuarial",
+   "description": "The proof that the company can keep its promises and obeys the law.",
+   "children": [
+    {
+     "id": "actuarial",
+     "name": "Actuarial analysis",
+     "short": "Actuarial",
+     "description": "The mathematics of claims in the past and in the future.",
+     "people": 4.5,
+     "process": 3.5,
+     "data": 2.5,
+     "technology": 3,
+     "governance": 4,
+     "partner": 3,
+     "load": [91,102,107,103,86,72,66,64,56,59,62,69,84,89,82,71,60,55,61,60,55,60,60,64,69,88,96,88,72,58,62,60,60,59,60,58,63,71,85,91,87,73,63,62,55,57,61,59,62,63,67,75],
+     "children": [
+      {"id":"claims-reserving","name":"Claims reserving","short":"Reserving","description":"Estimates the money for claims that are open or not yet reported.","maturity":4,"target":4.5,"importance":5,"spend":3.3,"lead":65,"assessed":"2026-10-01","ai":55,"seen":0,"tolerance":168,"restart":6},
+      {"id":"claims-experience","name":"Claims experience analysis","short":"Claims experience","description":"Explains why claims rise or fall, by product, place and season.","maturity":3.5,"target":4,"importance":4,"spend":1.8,"lead":57,"assessed":"2026-06-01","ai":70,"seen":0,"tolerance":336,"restart":4},
+      {"id":"catastrophe-modelling","name":"Catastrophe modelling","short":"Catastrophe model","description":"Estimates the loss from a storm or a flood that has not occurred yet.","maturity":2.5,"target":4.5,"importance":5,"spend":2.2,"lead":36,"assessed":"2025-01-01","ai":50,"seen":0,"tolerance":72,"restart":24}
+     ]
+    },
+    {
+     "id": "solvency",
+     "name": "Risk and solvency",
+     "short": "Solvency",
+     "description": "The capital that the company needs to survive a bad year.",
+     "people": 4,
+     "process": 4,
+     "data": 3,
+     "technology": 3,
+     "governance": 4.5,
+     "partner": 3.4,
+     "load": [71,76,91,100,103,102,87,81,72,64,52,55,51,53,63,70,70,74,72,69,58,56,50,50,48,51,53,47,52,52,51,61,67,72,72,67,64,61,51,54,47,50,47,54,47,53,47,54,48,49,59,59],
+     "children": [
+      {"id":"solvency-calculation","name":"Solvency calculation","short":"Solvency","description":"Calculates the capital that the law asks for, and what the company has.","maturity":4.5,"target":4.5,"importance":5,"spend":3.7,"lead":54,"assessed":"2026-11-01","ai":65,"seen":0,"tolerance":120,"restart":8},
+      {"id":"stress-testing","name":"Stress testing","short":"Stress tests","description":"Tests the balance sheet against a crash, a storm or both.","maturity":3.5,"target":4,"importance":4,"spend":1.3,"lead":46,"assessed":"2026-05-01","ai":50,"seen":0,"tolerance":336,"restart":8},
+      {"id":"operational-risk","name":"Operational risk control","short":"Operational risk","description":"Finds and limits losses from errors, failures and bad processes.","maturity":3,"target":3.5,"importance":3,"spend":1.9,"lead":33,"assessed":"2025-09-01","ai":35,"seen":0,"tolerance":336,"restart":2}
+     ]
+    },
+    {
+     "id": "compliance",
+     "name": "Compliance",
+     "short": "Compliance",
+     "description": "The rules from outside, and the control inside.",
+     "people": 4,
+     "process": 3.5,
+     "data": 3,
+     "technology": 2.5,
+     "governance": 4.5,
+     "partner": 3.3,
+     "decision": "ours",
+     "load": [52,54,51,53,55,52,53,60,70,78,77,76,66,60,55,52,51,56,56,56,56,64,75,76,75,69,63,54,56,54,53,49,55,57,55,59,69,74,76,71,71,58,55,53,55,53,53,52,50,52,53,48],
+     "children": [
+      {"id":"rule-tracking","name":"Regulatory change tracking","short":"Regulatory change","description":"Follows new laws, and tells each part of the company what must change.","maturity":3.5,"target":4,"importance":4,"spend":1.6,"lead":40,"assessed":"2026-08-01","ai":70,"seen":0,"tolerance":336,"restart":1},
+      {"id":"sales-conduct","name":"Sales conduct oversight","short":"Sales conduct","description":"Checks that customers get honest advice and cover that they need.","maturity":3,"target":4,"importance":4,"spend":1.4,"lead":38,"assessed":"2026-01-01","ai":55,"seen":10,"tolerance":168,"restart":2},
+      {"id":"sanctions-screening","name":"Sanctions screening","short":"Sanctions","description":"Stops business with people and companies on a sanctions list.","maturity":4,"target":4,"importance":4,"spend":1.7,"lead":35,"assessed":"2026-09-01","ai":90,"seen":0,"tolerance":4,"restart":1},
+      {"id":"data-protection","name":"Personal data protection","short":"Data protection","description":"Protects health data and other personal data, and answers requests about them.","maturity":3,"target":4.5,"importance":4,"spend":2.3,"lead":32,"assessed":"2026-03-01","ai":40,"seen":25,"tolerance":72,"restart":2}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "finance",
+   "name": "Finance and investment",
+   "short": "Finance",
+   "description": "The books, and the money that waits for claims.",
+   "children": [
+    {
+     "id": "investment",
+     "name": "Investment",
+     "short": "Investment",
+     "description": "The return on premiums and reserves.",
+     "people": 4,
+     "process": 3.5,
+     "data": 3.5,
+     "technology": 3,
+     "governance": 4,
+     "partner": 3.7,
+     "decision": "theirs",
+     "load": [57,51,52,49,52,47,51,53,55,62,64,69,66,58,54,54,53,46,47,47,52,52,60,63,69,68,67,64,59,50,48,51,48,52,50,52,45,50,51,49,53,46,53,49,49,49,50,55,62,69,77,70],
+     "children": [
+      {"id":"asset-allocation","name":"Asset allocation","short":"Asset allocation","description":"Divides the money between bonds, shares, property and cash.","maturity":3.5,"target":4,"importance":4,"spend":1.7,"lead":51,"assessed":"2026-04-01","ai":30,"seen":0,"tolerance":168,"restart":2},
+      {"id":"asset-liability","name":"Asset and liability matching","short":"Asset and liability","description":"Makes sure that money is there on the day when claims must be paid.","maturity":3.5,"target":4,"importance":4,"spend":1.2,"lead":48,"assessed":"2026-04-01","ai":45,"seen":0,"tolerance":72,"restart":4},
+      {"id":"investment-trading","name":"Investment trading","short":"Trading","description":"Buys and sells securities within the limits.","maturity":3,"target":3,"importance":2,"spend":3.9,"lead":27,"assessed":"2025-07-01","ai":60,"seen":0,"tolerance":8,"restart":1}
+     ]
+    },
+    {
+     "id": "financial-control",
+     "name": "Financial control",
+     "short": "Financial control",
+     "description": "One true picture of the money.",
+     "people": 3.5,
+     "process": 3,
+     "data": 2.5,
+     "technology": 2,
+     "governance": 4,
+     "partner": 3.5,
+     "load": [97,113,118,110,98,77,67,62,56,52,58,69,89,90,85,72,59,58,51,54,55,50,55,58,69,85,100,88,71,60,58,57,56,53,51,54,58,67,87,89,82,69,61,54,57,52,54,57,52,61,65,75],
+     "children": [
+      {"id":"financial-planning","name":"Financial planning","short":"Financial plan","description":"Plans premiums, claims and costs for the next years, and explains each difference from the plan.","maturity":3,"target":4,"importance":4,"spend":1.7,"lead":31,"assessed":"2026-06-01","ai":45,"seen":0,"tolerance":336,"restart":4},
+      {"id":"general-ledger","name":"General accounting","short":"Accounting","description":"Keeps the accounts of the company.","maturity":3.5,"target":4,"importance":4,"spend":4.4,"lead":29,"assessed":"2026-02-01","ai":65,"seen":0,"tolerance":72,"restart":4},
+      {"id":"contract-accounting","name":"Insurance contract accounting","short":"Contract accounting","description":"Records premiums, claims and reserves in the way that the accounting standard asks for.","maturity":2.5,"target":4,"importance":4,"spend":6.8,"lead":26,"assessed":"2026-06-01","ai":70,"seen":0,"tolerance":120,"restart":24},
+      {"id":"financial-close","name":"Financial close","short":"Financial close","description":"Closes the month and the year, with numbers that all parts agree on.","maturity":2.5,"target":4,"importance":4,"spend":3.2,"lead":24,"assessed":"2026-02-01","ai":65,"seen":0,"tolerance":72,"restart":12},
+      {"id":"supervisory-reporting","name":"Supervisory reporting","short":"Supervisory reports","description":"Sends correct and complete reports to the supervisor on time.","maturity":3.5,"target":4,"importance":5,"spend":4.6,"lead":34,"assessed":"2026-11-01","ai":65,"seen":0,"tolerance":240,"restart":8},
+      {"id":"premium-tax","name":"Premium tax handling","short":"Premium tax","description":"Calculates and pays the taxes and levies on premiums.","maturity":3.5,"target":3.5,"importance":2,"spend":1.1,"lead":28,"assessed":"2024-08-01","ai":75,"seen":0,"tolerance":240,"restart":4}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "technology",
+   "name": "Data and technology",
+   "short": "Technology",
+   "description": "The data and the systems below all other work.",
+   "children": [
+    {
+     "id": "data",
+     "name": "Risk and customer data",
+     "short": "Data",
+     "description": "The facts that prices, decisions and service use.",
+     "people": 3.5,
+     "process": 2,
+     "data": 2,
+     "technology": 2.5,
+     "governance": 2,
+     "partner": 2.5,
+     "decision": "new",
+     "load": [61,61,63,60,65,63,64,64,72,71,80,79,77,72,74,63,66,59,57,63,64,60,62,63,61,57,62,62,56,58,61,67,70,71,81,79,78,84,76,76,64,62,64,59,61,58,62,58,58,63,57,59],
+     "children": [
+      {"id":"customer-data","name":"Customer data management","short":"Customer data","description":"Keeps one correct record of each customer, across all policies and claims.","maturity":2,"target":4.5,"importance":5,"spend":4.3,"lead":27,"assessed":"2026-05-01","ai":75,"seen":5,"tolerance":24,"restart":12},
+      {"id":"external-data","name":"External data sourcing","short":"External data","description":"Collects data on weather, buildings, vehicles and places from other sources.","maturity":2,"target":4.5,"importance":5,"spend":2.6,"lead":44,"assessed":"2025-10-01","ai":80,"seen":0,"tolerance":48,"restart":8},
+      {"id":"data-quality","name":"Data quality control","short":"Data quality","description":"Finds and corrects data that is wrong, late or missing.","maturity":2,"target":4,"importance":4,"spend":1.9,"lead":22,"assessed":"2025-06-01","ai":75,"seen":0,"tolerance":168,"restart":8},
+      {"id":"predictive-models","name":"Predictive modelling","short":"Predictive models","description":"Builds and controls models that predict claims, fraud and customers who leave.","maturity":3.5,"target":4.5,"importance":5,"spend":4.7,"lead":63,"assessed":"2026-11-01","ai":55,"seen":0,"tolerance":72,"restart":4}
+     ]
+    },
+    {
+     "id": "software",
+     "name": "Software and integration",
+     "short": "Software",
+     "description": "The systems that the company builds and connects.",
+     "people": 3.5,
+     "process": 3,
+     "data": 2.5,
+     "technology": 2.5,
+     "governance": 3,
+     "partner": 3,
+     "load": [72,69,72,71,74,75,80,88,90,91,86,88,83,75,72,74,79,74,73,85,91,92,98,97,98,88,84,83,79,73,77,71,79,75,81,87,93,96,104,101,93,86,86,77,74,72,69,74,72,73,76,74],
+     "children": [
+      {"id":"enterprise-architecture","name":"Enterprise architecture","short":"Architecture","description":"Plans how capabilities, data and systems fit together, and which old system to replace first.","maturity":2.5,"target":4,"importance":4,"spend":1.4,"lead":29,"assessed":"2026-08-01","ai":30,"seen":0,"tolerance":720,"restart":1},
+      {"id":"software-delivery","name":"Software delivery","short":"Software delivery","description":"Builds, tests and releases changes to the systems.","maturity":3,"target":4,"importance":5,"spend":19.7,"lead":42,"assessed":"2026-09-01","ai":60,"seen":0,"tolerance":72,"restart":4},
+      {"id":"partner-connection","name":"Partner integration","short":"Partner integration","description":"Connects brokers, garages and partners through shared interfaces.","maturity":2,"target":4.5,"importance":5,"spend":3.7,"lead":31,"assessed":"2026-09-01","ai":55,"seen":5,"tolerance":12,"restart":8}
+     ]
+    },
+    {
+     "id": "technology-operations",
+     "name": "Technology operations",
+     "short": "Run and defend",
+     "description": "Systems that run, and that are safe.",
+     "people": 3.5,
+     "process": 3.5,
+     "data": 3,
+     "technology": 2.5,
+     "governance": 3.5,
+     "partner": 3.6,
+     "decision": "theirs",
+     "load": [70,79,85,86,81,82,71,66,64,64,62,65,61,59,64,61,62,63,60,66,64,60,67,64,62,63,62,65,75,86,93,84,77,68,63,62,64,61,64,65,75,86,96,96,94,89,74,68,67,66,66,70],
+     "children": [
+      {"id":"platform-operations","name":"IT operations","short":"IT operations","description":"Runs the servers, the networks and the cloud day and night.","maturity":3,"target":4,"importance":4,"spend":24.8,"lead":30,"assessed":"2026-07-01","ai":65,"seen":0,"tolerance":4,"restart":3},
+      {"id":"identity-access","name":"Identity and access management","short":"Access","description":"Gives each person and system the correct access, and takes it back.","maturity":3,"target":4.5,"importance":4,"spend":2.9,"lead":28,"assessed":"2026-06-01","ai":65,"seen":20,"tolerance":4,"restart":2},
+      {"id":"cyber-defence","name":"Cyber defence","short":"Cyber defence","description":"Finds and stops attacks on systems and data.","maturity":3.5,"target":4.5,"importance":5,"spend":5.9,"lead":41,"assessed":"2026-11-01","ai":65,"seen":0,"tolerance":4,"restart":1},
+      {"id":"service-recovery","name":"System recovery","short":"System recovery","description":"Brings critical systems back after a failure, in the agreed time.","maturity":2,"target":4,"importance":5,"spend":2.1,"lead":20,"assessed":"2024-10-01","ai":35,"seen":0,"tolerance":8,"restart":24}
+     ]
+    }
+   ]
+  },
+  {
+   "id": "support",
+   "name": "Management and support",
+   "short": "Support",
+   "description": "The direction, the people, the suppliers and the services behind the work.",
+   "children": [
+    {
+     "id": "direction",
+     "name": "Direction and assurance",
+     "short": "Direction",
+     "description": "The goals of the company, and the proof that it is in control.",
+     "people": 4,
+     "process": 3,
+     "data": 2.5,
+     "technology": 2,
+     "governance": 4,
+     "partner": 2.9,
+     "decision": "ours",
+     "load": [48,52,56,56,68,68,62,62,53,57,55,46,48,48,46,51,50,46,48,48,50,50,52,48,52,51,50,54,54,58,59,65,70,74,80,83,81,85,82,77,68,65,59,64,69,71,70,70,61,59,56,51],
+     "children": [
+      {"id":"strategic-planning","name":"Strategic planning","short":"Strategy","description":"Sets the goals for the next years: which customers, which risks and which countries.","maturity":3.5,"target":4,"importance":5,"spend":1.6,"lead":43,"assessed":"2026-09-01","ai":15,"seen":0,"tolerance":720,"restart":1},
+      {"id":"change-portfolio","name":"Change portfolio management","short":"Change portfolio","description":"Selects the change projects, and follows their order, cost and result.","maturity":2.5,"target":4,"importance":4,"spend":2.4,"lead":26,"assessed":"2026-02-01","ai":35,"seen":0,"tolerance":336,"restart":2},
+      {"id":"legal-advice","name":"Legal advice","short":"Legal advice","description":"Gives advice on contracts and new rules, and leads court cases.","maturity":3.5,"target":3.5,"importance":3,"spend":3.2,"lead":34,"assessed":"2025-10-01","ai":40,"seen":10,"tolerance":120,"restart":1},
+      {"id":"internal-audit","name":"Internal audit","short":"Internal audit","description":"Tests whether the controls work, independently of the managers, and reports to the board.","maturity":4,"target":4,"importance":4,"spend":1.5,"lead":37,"assessed":"2026-10-01","ai":40,"seen":0,"tolerance":720,"restart":1}
+     ]
+    },
+    {
+     "id": "workforce",
+     "name": "Workforce",
+     "short": "Workforce",
+     "description": "The people and what they know.",
+     "people": 3.5,
+     "process": 3,
+     "data": 2.5,
+     "technology": 3,
+     "governance": 3,
+     "partner": 3.1,
+     "load": [58,57,62,67,70,68,66,65,63,57,54,52,52,54,55,51,56,57,56,65,71,68,66,66,56,52,53,55,51,52,47,54,48,48,54,51,56,61,64,69,73,74,77,69,62,62,56,53,51,48,53,50],
+     "children": [
+      {"id":"workforce-planning","name":"Workforce planning","short":"Workforce plan","description":"Plans how many people with which skills the company needs.","maturity":2.5,"target":3.5,"importance":3,"spend":1.2,"lead":26,"assessed":"2025-07-01","ai":50,"seen":0,"tolerance":336,"restart":2},
+      {"id":"recruitment","name":"Recruitment","short":"Recruitment","description":"Finds and hires the right people.","maturity":3,"target":3.5,"importance":3,"spend":2.8,"lead":30,"assessed":"2026-01-01","ai":50,"seen":0,"tolerance":336,"restart":1},
+      {"id":"professional-training","name":"Professional training","short":"Training","description":"Teaches advisers, assessors and underwriters, and keeps their licences valid.","maturity":3.5,"target":4,"importance":4,"spend":3.1,"lead":52,"assessed":"2026-04-01","ai":40,"seen":0,"tolerance":336,"restart":2},
+      {"id":"pay-benefits","name":"Pay and benefits","short":"Pay and benefits","description":"Pays the employees, and manages their contracts, holidays and pensions.","maturity":4,"target":4,"importance":2,"spend":1.9,"lead":22,"assessed":"2025-04-01","ai":75,"seen":0,"tolerance":120,"restart":4}
+     ]
+    },
+    {
+     "id": "purchasing",
+     "name": "Purchasing and shared services",
+     "short": "Shared services",
+     "description": "What the company buys, and the services that all teams use.",
+     "people": 3,
+     "process": 3,
+     "data": 2.5,
+     "technology": 2.5,
+     "governance": 3,
+     "partner": 3.4,
+     "decision": "theirs",
+     "load": [48,45,49,49,48,42,44,51,49,56,57,61,60,62,52,55,49,44,48,47,47,45,47,43,46,43,50,43,45,48,42,49,48,49,42,46,47,47,46,46,53,53,57,67,70,73,72,77,68,59,58,52],
+     "children": [
+      {"id":"supplier-selection","name":"Supplier selection","short":"Supplier selection","description":"Finds suppliers and agrees a contract with them.","maturity":3,"target":3.5,"importance":3,"spend":1.5,"lead":29,"assessed":"2025-06-01","ai":40,"seen":0,"tolerance":336,"restart":1},
+      {"id":"supplier-oversight","name":"Supplier oversight","short":"Supplier oversight","description":"Controls the risk and the quality of work that suppliers do for the company.","maturity":2.5,"target":4,"importance":4,"spend":1.3,"lead":24,"assessed":"2026-03-01","ai":50,"seen":0,"tolerance":168,"restart":2},
+      {"id":"workplace-services","name":"Workplace services","short":"Workplace","description":"Runs the offices, and the tools for work at home.","maturity":3.5,"target":3.5,"importance":1,"spend":11.2,"lead":25,"assessed":"2025-05-01","ai":20,"seen":10,"tolerance":48,"restart":4},
+      {"id":"document-management","name":"Document management","short":"Documents","description":"Makes, reads and keeps letters, photographs and contracts.","maturity":2.5,"target":3.5,"importance":3,"spend":4.2,"lead":23,"assessed":"2025-03-01","ai":85,"seen":40,"tolerance":24,"restart":8}
+     ]
+    }
+   ]
+  }
+ ],
+ "links": [
+  {"from":"identity-access","to":"loss-notification","delay":1},
+  {"from":"identity-access","to":"enquiry-handling","delay":1},
+  {"from":"identity-access","to":"self-service","delay":1},
+  {"from":"identity-access","to":"broker-support","delay":2},
+  {"from":"identity-access","to":"claim-payment","delay":2},
+  {"from":"identity-access","to":"policy-issue","delay":2},
+  {"from":"identity-access","to":"damage-assessment","delay":4},
+  {"from":"identity-access","to":"general-ledger","delay":8},
+  {"from":"platform-operations","to":"quotation","delay":0.5},
+  {"from":"platform-operations","to":"loss-notification","delay":0.5},
+  {"from":"platform-operations","to":"policy-issue","delay":3},
+  {"from":"platform-operations","to":"enquiry-handling","delay":2},
+  {"from":"platform-operations","to":"self-service","delay":0.5},
+  {"from":"platform-operations","to":"claim-payment","delay":6},
+  {"from":"platform-operations","to":"premium-collection","delay":12},
+  {"from":"platform-operations","to":"document-management","delay":4},
+  {"from":"platform-operations","to":"partner-connection","delay":1},
+  {"from":"platform-operations","to":"general-ledger","delay":24},
+  {"from":"platform-operations","to":"customer-data","delay":0.5},
+  {"from":"cyber-defence","to":"identity-access","delay":72},
+  {"from":"cyber-defence","to":"platform-operations","delay":72},
+  {"from":"cyber-defence","to":"data-protection","delay":72},
+  {"from":"service-recovery","to":"platform-operations","delay":168},
+  {"from":"software-delivery","to":"quotation","delay":72},
+  {"from":"software-delivery","to":"self-service","delay":72},
+  {"from":"software-delivery","to":"market-pricing","delay":72},
+  {"from":"software-delivery","to":"partner-connection","delay":48},
+  {"from":"software-delivery","to":"policy-change","delay":96},
+  {"from":"partner-connection","to":"broker-support","delay":2},
+  {"from":"partner-connection","to":"embedded-distribution","delay":1},
+  {"from":"partner-connection","to":"repair-network","delay":4},
+  {"from":"partner-connection","to":"emergency-assistance","delay":2},
+  {"from":"partner-connection","to":"intermediary-onboarding","delay":24},
+  {"from":"partner-connection","to":"external-data","delay":6},
+  {"from":"document-management","to":"policy-issue","delay":4},
+  {"from":"document-management","to":"damage-assessment","delay":8},
+  {"from":"document-management","to":"policy-renewal","delay":24},
+  {"from":"document-management","to":"complaint-resolution","delay":24},
+  {"from":"document-management","to":"injury-assessment","delay":24},
+  {"from":"customer-data","to":"quotation","delay":1},
+  {"from":"customer-data","to":"cover-check","delay":2},
+  {"from":"customer-data","to":"enquiry-handling","delay":2},
+  {"from":"customer-data","to":"policy-renewal","delay":8},
+  {"from":"customer-data","to":"claims-fraud","delay":4},
+  {"from":"customer-data","to":"customer-retention","delay":24},
+  {"from":"customer-data","to":"self-service","delay":2},
+  {"from":"customer-data","to":"sanctions-screening","delay":4},
+  {"from":"customer-data","to":"campaigns","delay":48},
+  {"from":"external-data","to":"risk-evaluation","delay":2},
+  {"from":"external-data","to":"technical-pricing","delay":72},
+  {"from":"external-data","to":"accumulation-control","delay":24},
+  {"from":"external-data","to":"event-forecasting","delay":1},
+  {"from":"external-data","to":"catastrophe-modelling","delay":96},
+  {"from":"external-data","to":"quotation","delay":4},
+  {"from":"data-quality","to":"customer-data","delay":48},
+  {"from":"data-quality","to":"solvency-calculation","delay":72},
+  {"from":"data-quality","to":"claims-reserving","delay":72},
+  {"from":"data-quality","to":"predictive-models","delay":96},
+  {"from":"data-quality","to":"claims-experience","delay":96},
+  {"from":"predictive-models","to":"claims-fraud","delay":12},
+  {"from":"predictive-models","to":"claim-triage","delay":6},
+  {"from":"predictive-models","to":"market-pricing","delay":48},
+  {"from":"predictive-models","to":"customer-retention","delay":48},
+  {"from":"predictive-models","to":"rating-factors","delay":96},
+  {"from":"customer-research","to":"cover-design","delay":120},
+  {"from":"customer-research","to":"segment-planning","delay":120},
+  {"from":"customer-research","to":"campaigns","delay":96},
+  {"from":"price-watch","to":"market-pricing","delay":24},
+  {"from":"segment-planning","to":"campaigns","delay":96},
+  {"from":"segment-planning","to":"underwriting-appetite","delay":144},
+  {"from":"cover-design","to":"policy-wording","delay":48},
+  {"from":"cover-design","to":"technical-pricing","delay":72},
+  {"from":"cover-design","to":"product-approval","delay":72},
+  {"from":"cover-design","to":"risk-evaluation","delay":120},
+  {"from":"policy-wording","to":"policy-issue","delay":24},
+  {"from":"policy-wording","to":"cover-check","delay":48},
+  {"from":"policy-wording","to":"sales-conduct","delay":96},
+  {"from":"product-approval","to":"quotation","delay":72},
+  {"from":"product-approval","to":"embedded-distribution","delay":96},
+  {"from":"product-withdrawal","to":"policy-renewal","delay":96},
+  {"from":"technical-pricing","to":"market-pricing","delay":24},
+  {"from":"technical-pricing","to":"portfolio-review","delay":96},
+  {"from":"technical-pricing","to":"referral-decision","delay":48},
+  {"from":"rating-factors","to":"technical-pricing","delay":96},
+  {"from":"market-pricing","to":"quotation","delay":2},
+  {"from":"market-pricing","to":"policy-renewal","delay":24},
+  {"from":"market-pricing","to":"embedded-distribution","delay":8},
+  {"from":"brand-management","to":"campaigns","delay":48},
+  {"from":"campaigns","to":"lead-generation","delay":24},
+  {"from":"lead-generation","to":"insurance-advice","delay":24},
+  {"from":"lead-generation","to":"quotation","delay":24},
+  {"from":"insurance-advice","to":"quotation","delay":2},
+  {"from":"insurance-advice","to":"sales-conduct","delay":72},
+  {"from":"quotation","to":"policy-sale","delay":2},
+  {"from":"quotation","to":"broker-support","delay":4},
+  {"from":"quotation","to":"group-schemes","delay":24},
+  {"from":"policy-sale","to":"policy-issue","delay":1},
+  {"from":"policy-sale","to":"premium-invoicing","delay":24},
+  {"from":"customer-retention","to":"policy-renewal","delay":48},
+  {"from":"intermediary-onboarding","to":"broker-support","delay":48},
+  {"from":"intermediary-onboarding","to":"commission","delay":72},
+  {"from":"broker-support","to":"policy-renewal","delay":72},
+  {"from":"commission","to":"general-ledger","delay":72},
+  {"from":"commission","to":"broker-support","delay":96},
+  {"from":"embedded-distribution","to":"policy-issue","delay":4},
+  {"from":"embedded-distribution","to":"commission","delay":72},
+  {"from":"group-schemes","to":"policy-renewal","delay":72},
+  {"from":"underwriting-appetite","to":"risk-evaluation","delay":72},
+  {"from":"underwriting-appetite","to":"referral-decision","delay":48},
+  {"from":"risk-evaluation","to":"quotation","delay":1},
+  {"from":"risk-evaluation","to":"referral-decision","delay":4},
+  {"from":"risk-evaluation","to":"policy-renewal","delay":24},
+  {"from":"risk-evaluation","to":"policy-change","delay":8},
+  {"from":"referral-decision","to":"quotation","delay":24},
+  {"from":"referral-decision","to":"broker-support","delay":24},
+  {"from":"property-survey","to":"referral-decision","delay":48},
+  {"from":"property-survey","to":"loss-prevention","delay":96},
+  {"from":"portfolio-review","to":"underwriting-appetite","delay":144},
+  {"from":"portfolio-review","to":"market-pricing","delay":120},
+  {"from":"accumulation-control","to":"underwriting-appetite","delay":72},
+  {"from":"accumulation-control","to":"reinsurance-design","delay":120},
+  {"from":"accumulation-control","to":"surge-capacity","delay":24},
+  {"from":"loss-prevention","to":"claims-experience","delay":168},
+  {"from":"reinsurance-design","to":"reinsurance-placement","delay":96},
+  {"from":"reinsurance-design","to":"solvency-calculation","delay":120},
+  {"from":"reinsurance-placement","to":"reinsurance-recovery","delay":72},
+  {"from":"reinsurance-placement","to":"underwriting-appetite","delay":120},
+  {"from":"reinsurance-recovery","to":"claims-reserving","delay":72},
+  {"from":"reinsurance-recovery","to":"asset-liability","delay":48},
+  {"from":"reinsurance-recovery","to":"general-ledger","delay":48},
+  {"from":"policy-issue","to":"premium-invoicing","delay":8},
+  {"from":"policy-issue","to":"cover-check","delay":24},
+  {"from":"policy-issue","to":"contract-accounting","delay":48},
+  {"from":"policy-change","to":"premium-invoicing","delay":24},
+  {"from":"policy-change","to":"cover-check","delay":4},
+  {"from":"policy-renewal","to":"premium-invoicing","delay":24},
+  {"from":"policy-renewal","to":"policy-issue","delay":24},
+  {"from":"policy-renewal","to":"contract-accounting","delay":72},
+  {"from":"policy-cancellation","to":"cover-check","delay":24},
+  {"from":"premium-invoicing","to":"premium-collection","delay":24},
+  {"from":"premium-invoicing","to":"premium-tax","delay":96},
+  {"from":"premium-collection","to":"arrears-follow-up","delay":72},
+  {"from":"premium-collection","to":"general-ledger","delay":24},
+  {"from":"premium-collection","to":"asset-liability","delay":24},
+  {"from":"premium-collection","to":"cover-check","delay":48},
+  {"from":"arrears-follow-up","to":"policy-cancellation","delay":96},
+  {"from":"enquiry-handling","to":"complaint-resolution","delay":48},
+  {"from":"enquiry-handling","to":"policy-change","delay":4},
+  {"from":"enquiry-handling","to":"customer-retention","delay":72},
+  {"from":"self-service","to":"enquiry-handling","delay":2},
+  {"from":"self-service","to":"loss-notification","delay":1},
+  {"from":"self-service","to":"policy-change","delay":2},
+  {"from":"loss-notification","to":"claim-triage","delay":3},
+  {"from":"loss-notification","to":"cover-check","delay":8},
+  {"from":"loss-notification","to":"emergency-assistance","delay":0.5},
+  {"from":"loss-notification","to":"event-coordination","delay":4},
+  {"from":"cover-check","to":"damage-assessment","delay":12},
+  {"from":"cover-check","to":"settlement-calculation","delay":24},
+  {"from":"cover-check","to":"emergency-assistance","delay":6},
+  {"from":"claim-triage","to":"damage-assessment","delay":12},
+  {"from":"claim-triage","to":"injury-assessment","delay":30},
+  {"from":"claim-triage","to":"claims-fraud","delay":24},
+  {"from":"claim-triage","to":"repair-network","delay":8},
+  {"from":"emergency-assistance","to":"repair-network","delay":12},
+  {"from":"emergency-assistance","to":"event-coordination","delay":6},
+  {"from":"damage-assessment","to":"settlement-calculation","delay":24},
+  {"from":"damage-assessment","to":"liability-decision","delay":24},
+  {"from":"damage-assessment","to":"repair-network","delay":8},
+  {"from":"damage-assessment","to":"salvage-sale","delay":72},
+  {"from":"injury-assessment","to":"settlement-calculation","delay":72},
+  {"from":"injury-assessment","to":"claims-reserving","delay":72},
+  {"from":"liability-decision","to":"settlement-calculation","delay":24},
+  {"from":"liability-decision","to":"third-party-recovery","delay":72},
+  {"from":"claims-fraud","to":"claim-payment","delay":12},
+  {"from":"repair-network","to":"settlement-calculation","delay":24},
+  {"from":"repair-network","to":"damage-assessment","delay":24},
+  {"from":"settlement-calculation","to":"claim-payment","delay":4},
+  {"from":"settlement-calculation","to":"claims-reserving","delay":48},
+  {"from":"settlement-calculation","to":"reinsurance-recovery","delay":72},
+  {"from":"claim-payment","to":"complaint-resolution","delay":72},
+  {"from":"claim-payment","to":"general-ledger","delay":24},
+  {"from":"third-party-recovery","to":"general-ledger","delay":72},
+  {"from":"third-party-recovery","to":"claims-reserving","delay":96},
+  {"from":"salvage-sale","to":"general-ledger","delay":96},
+  {"from":"event-forecasting","to":"surge-capacity","delay":6},
+  {"from":"event-forecasting","to":"event-coordination","delay":4},
+  {"from":"event-forecasting","to":"loss-prevention","delay":12},
+  {"from":"event-forecasting","to":"asset-liability","delay":48},
+  {"from":"surge-capacity","to":"loss-notification","delay":4},
+  {"from":"surge-capacity","to":"emergency-assistance","delay":4},
+  {"from":"surge-capacity","to":"damage-assessment","delay":24},
+  {"from":"surge-capacity","to":"repair-network","delay":24},
+  {"from":"event-coordination","to":"loss-notification","delay":6},
+  {"from":"event-coordination","to":"surge-capacity","delay":12},
+  {"from":"event-coordination","to":"reinsurance-recovery","delay":96},
+  {"from":"claims-reserving","to":"solvency-calculation","delay":48},
+  {"from":"claims-reserving","to":"contract-accounting","delay":48},
+  {"from":"claims-reserving","to":"financial-close","delay":48},
+  {"from":"claims-experience","to":"technical-pricing","delay":96},
+  {"from":"claims-experience","to":"claims-reserving","delay":72},
+  {"from":"claims-experience","to":"cover-design","delay":144},
+  {"from":"catastrophe-modelling","to":"accumulation-control","delay":48},
+  {"from":"catastrophe-modelling","to":"reinsurance-design","delay":96},
+  {"from":"catastrophe-modelling","to":"stress-testing","delay":72},
+  {"from":"solvency-calculation","to":"supervisory-reporting","delay":48},
+  {"from":"stress-testing","to":"asset-allocation","delay":120},
+  {"from":"stress-testing","to":"underwriting-appetite","delay":144},
+  {"from":"operational-risk","to":"stress-testing","delay":120},
+  {"from":"operational-risk","to":"supplier-oversight","delay":96},
+  {"from":"rule-tracking","to":"policy-wording","delay":120},
+  {"from":"rule-tracking","to":"sales-conduct","delay":96},
+  {"from":"rule-tracking","to":"supervisory-reporting","delay":120},
+  {"from":"rule-tracking","to":"product-approval","delay":96},
+  {"from":"sales-conduct","to":"product-approval","delay":120},
+  {"from":"sanctions-screening","to":"policy-issue","delay":4},
+  {"from":"sanctions-screening","to":"claim-payment","delay":2},
+  {"from":"sanctions-screening","to":"intermediary-onboarding","delay":24},
+  {"from":"data-protection","to":"customer-data","delay":48},
+  {"from":"data-protection","to":"injury-assessment","delay":48},
+  {"from":"asset-allocation","to":"investment-trading","delay":24},
+  {"from":"asset-allocation","to":"asset-liability","delay":72},
+  {"from":"asset-liability","to":"claim-payment","delay":48},
+  {"from":"asset-liability","to":"solvency-calculation","delay":72},
+  {"from":"investment-trading","to":"general-ledger","delay":24},
+  {"from":"general-ledger","to":"financial-close","delay":24},
+  {"from":"general-ledger","to":"premium-tax","delay":72},
+  {"from":"contract-accounting","to":"financial-close","delay":24},
+  {"from":"contract-accounting","to":"supervisory-reporting","delay":72},
+  {"from":"financial-close","to":"supervisory-reporting","delay":48},
+  {"from":"financial-close","to":"solvency-calculation","delay":48},
+  {"from":"premium-tax","to":"financial-close","delay":96},
+  {"from":"workforce-planning","to":"recruitment","delay":120},
+  {"from":"workforce-planning","to":"surge-capacity","delay":72},
+  {"from":"workforce-planning","to":"enquiry-handling","delay":96},
+  {"from":"recruitment","to":"professional-training","delay":144},
+  {"from":"professional-training","to":"damage-assessment","delay":144},
+  {"from":"professional-training","to":"insurance-advice","delay":144},
+  {"from":"professional-training","to":"referral-decision","delay":144},
+  {"from":"supplier-selection","to":"repair-network","delay":120},
+  {"from":"supplier-selection","to":"platform-operations","delay":144},
+  {"from":"supplier-oversight","to":"repair-network","delay":96},
+  {"from":"supplier-oversight","to":"platform-operations","delay":120},
+  {"from":"supplier-oversight","to":"emergency-assistance","delay":96},
+  {"from":"workplace-services","to":"enquiry-handling","delay":4},
+  {"from":"workplace-services","to":"damage-assessment","delay":24},
+  {"from":"customer-research","to":"strategic-planning","delay":1440},
+  {"from":"strategic-planning","to":"underwriting-appetite","delay":1440},
+  {"from":"strategic-planning","to":"segment-planning","delay":1440},
+  {"from":"strategic-planning","to":"change-portfolio","delay":720},
+  {"from":"enterprise-architecture","to":"change-portfolio","delay":720},
+  {"from":"enterprise-architecture","to":"software-delivery","delay":720},
+  {"from":"change-portfolio","to":"software-delivery","delay":336},
+  {"from":"claims-reserving","to":"financial-planning","delay":168},
+  {"from":"portfolio-review","to":"financial-planning","delay":168},
+  {"from":"financial-close","to":"financial-planning","delay":120},
+  {"from":"legal-advice","to":"policy-wording","delay":96},
+  {"from":"legal-advice","to":"liability-decision","delay":72},
+  {"from":"legal-advice","to":"third-party-recovery","delay":96},
+  {"from":"legal-advice","to":"supplier-selection","delay":120},
+  {"from":"rule-tracking","to":"legal-advice","delay":168},
+  {"from":"operational-risk","to":"internal-audit","delay":336},
+  {"from":"internal-audit","to":"supervisory-reporting","delay":720},
+  {"from":"platform-operations","to":"pay-benefits","delay":24},
+  {"from":"recruitment","to":"pay-benefits","delay":336},
+  {"from":"pay-benefits","to":"general-ledger","delay":120},
+  {"from":"rating-factors","to":"market-pricing","delay":168}
+ ],
+ "sets": {
+  "products": {
+   "label": "Products",
+   "role": "products",
+   "items": [
+    {"id":"motor","name":"Motor cover","capabilities":["quotation","risk-evaluation","technical-pricing","policy-issue","loss-notification","cover-check","damage-assessment","repair-network","claim-payment","third-party-recovery","external-data"]},
+    {"id":"home","name":"Home cover","capabilities":["quotation","risk-evaluation","technical-pricing","policy-issue","loss-notification","cover-check","damage-assessment","emergency-assistance","repair-network","claim-payment","accumulation-control","event-forecasting","external-data"]},
+    {"id":"travel","name":"Travel cover","capabilities":["embedded-distribution","quotation","policy-issue","loss-notification","cover-check","emergency-assistance","claim-payment","settlement-calculation"]},
+    {"id":"small-company","name":"Small company cover","capabilities":["broker-support","insurance-advice","referral-decision","property-survey","policy-issue","liability-decision","damage-assessment","claim-payment","reinsurance-placement","loss-notification"]},
+    {"id":"accident","name":"Accident cover","capabilities":["group-schemes","insurance-advice","policy-issue","loss-notification","cover-check","injury-assessment","settlement-calculation","claim-payment","data-protection"]}
+   ]
+  },
+  "units": {
+   "label": "Organisation units",
+   "role": "units",
+   "items": [
+    {"id":"private","name":"Private customers","color":"#1F5FA8","capabilities":["market-insight","product-design","market-pricing","marketing","direct-sales","customer-service","policy-issue","policy-change","policy-renewal","policy-cancellation","loss-prevention","self-service","portfolio-review","professional-training","sales-conduct","risk-evaluation"]},
+    {"id":"business","name":"Business customers","color":"#E2662F","capabilities":["customer-research","segment-planning","cover-design","policy-wording","technical-pricing","market-pricing","insurance-advice","quotation","customer-retention","broker-sales","risk-selection","portfolio-review","loss-prevention","policy-issue","policy-change","policy-renewal","policy-cancellation","enquiry-handling","commission","professional-training","liability-decision"]},
+    {"id":"partners","name":"Partner business","color":"#F2B632","capabilities":["partner-sales","campaigns","quotation","market-pricing","policy-issue","policy-change","policy-cancellation","premium-invoicing","enquiry-handling","partner-connection","cover-design","commission"]},
+    {"id":"claims-unit","name":"Claims","color":"#C2185B","capabilities":["claims","complaint-resolution","enquiry-handling","reinsurance-recovery","professional-training","workforce-planning","supplier-selection","supplier-oversight","external-data","document-management","legal-advice"]},
+    {"id":"finance-risk","name":"Finance and risk","color":"#6A4C93","capabilities":["finance","risk-actuarial","reinsurance","premium-billing","accumulation-control","technical-pricing","rating-factors","data-quality","legal-advice"]},
+    {"id":"digital","name":"Digital and data","color":"#0E9C86","capabilities":["technology","self-service","rating-factors","claims-fraud","event-forecasting","data-protection","change-portfolio"]},
+    {"id":"group","name":"Group services","color":"#7F8C3A","capabilities":["support","brand-management","operational-risk","data-protection","rule-tracking","platform-operations","cyber-defence","document-management"]}
+   ]
+  },
+  "systems": {
+   "label": "Technology",
+   "role": "systems",
+   "layers": ["Applications","Shared platforms","Integration","Data stores","Infrastructure"],
+   "items": [
+    {"id":"survey-tool","name":"Survey tool","layer":"Applications","state":"supported","capabilities":["market-insight"]},
+    {"id":"product-catalogue","name":"Product catalogue","layer":"Applications","state":"ageing","capabilities":["product-design"]},
+    {"id":"price-engine","name":"Price engine","layer":"Applications","state":"supported","capabilities":["pricing"]},
+    {"id":"campaign-tool","name":"Campaign tool","layer":"Applications","state":"supported","capabilities":["marketing"]},
+    {"id":"website-app","name":"Website and app","layer":"Applications","state":"supported","capabilities":["direct-sales","self-service"]},
+    {"id":"broker-portal","name":"Partner portal","layer":"Applications","state":"ageing","capabilities":["broker-sales","partner-sales"]},
+    {"id":"underwriter-desk","name":"Underwriter desk","layer":"Applications","state":"ageing","capabilities":["risk-selection","portfolio-steering"]},
+    {"id":"reinsurance-sheets","name":"Spreadsheets","layer":"Applications","state":"none","capabilities":["reinsurance"]},
+    {"id":"policy-screens","name":"Policy screens","layer":"Applications","state":"end","capabilities":["policy-administration","premium-billing"]},
+    {"id":"contact-centre","name":"Contact centre","layer":"Applications","state":"supported","capabilities":["enquiry-handling","complaint-resolution"]},
+    {"id":"claims-suite","name":"Claims suite","layer":"Applications","state":"supported","capabilities":["claim-intake","claim-assessment","claim-settlement"]},
+    {"id":"no-event-tool","name":"No event tool","layer":"Applications","state":"none","capabilities":["major-events"]},
+    {"id":"actuarial-models","name":"Actuarial models","layer":"Applications","state":"supported","capabilities":["actuarial","solvency-calculation","stress-testing"]},
+    {"id":"case-files","name":"Case files","layer":"Applications","state":"ageing","capabilities":["rule-tracking","sales-conduct","data-protection","operational-risk","legal-advice","internal-audit"]},
+    {"id":"screening-service","name":"Screening service","layer":"Applications","state":"supported","capabilities":["sanctions-screening"]},
+    {"id":"investment-system","name":"Trading desk","layer":"Applications","state":"supported","capabilities":["investment"]},
+    {"id":"finance-suite","name":"Finance suite","layer":"Applications","state":"supported","capabilities":["financial-control","supplier-selection","supplier-oversight"]},
+    {"id":"customer-register","name":"Customer register","layer":"Applications","state":"ageing","capabilities":["customer-data"]},
+    {"id":"data-catalogue","name":"Data catalogue","layer":"Applications","state":"supported","capabilities":["external-data","data-quality"]},
+    {"id":"model-workbench","name":"Model workbench","layer":"Applications","state":"supported","capabilities":["predictive-models"]},
+    {"id":"planning-tool","name":"Planning tool","layer":"Applications","state":"supported","capabilities":["enterprise-architecture","strategic-planning","change-portfolio"]},
+    {"id":"build-tools","name":"Build tools","layer":"Applications","state":"supported","capabilities":["software-delivery","partner-connection"]},
+    {"id":"operations-desk","name":"Operations desk","layer":"Applications","state":"supported","capabilities":["platform-operations","service-recovery"]},
+    {"id":"security-centre","name":"Security centre","layer":"Applications","state":"supported","capabilities":["identity-access","cyber-defence"]},
+    {"id":"people-suite","name":"People suite","layer":"Applications","state":"supported","capabilities":["workforce"]},
+    {"id":"letter-scan","name":"Letter and scan service","layer":"Applications","state":"ageing","capabilities":["document-management"]},
+    {"id":"service-desk","name":"Service desk","layer":"Applications","state":"supported","capabilities":["workplace-services"]},
+    {"id":"analytics","name":"Analytics workbench","layer":"Shared platforms","state":"supported","capabilities":["market-insight","pricing","portfolio-steering","actuarial","solvency-calculation","stress-testing","data"]},
+    {"id":"policy-core","name":"Policy core","layer":"Shared platforms","state":"end","capabilities":["product-design","broker-sales","policy-administration","premium-billing"]},
+    {"id":"customer-platform","name":"Customer platform","layer":"Shared platforms","state":"supported","capabilities":["marketing","direct-sales","partner-sales","customer-service","customer-data"]},
+    {"id":"work-queue","name":"Work queue","layer":"Shared platforms","state":"supported","capabilities":["risk-selection","claim-intake","claim-assessment","claim-settlement","major-events","compliance","operational-risk","legal-advice","internal-audit"]},
+    {"id":"documents","name":"Archive","layer":"Shared platforms","state":"ageing","capabilities":["product-design","reinsurance","policy-administration","claim-assessment","document-management"]},
+    {"id":"finance-platform","name":"Finance platform","layer":"Shared platforms","state":"supported","capabilities":["investment","financial-control","supplier-selection","supplier-oversight"]},
+    {"id":"it-platform","name":"IT service platform","layer":"Shared platforms","state":"supported","capabilities":["software","technology-operations"]},
+    {"id":"workplace-platform","name":"Workplace platform","layer":"Shared platforms","state":"supported","capabilities":["strategic-planning","change-portfolio","workforce","workplace-services"]},
+    {"id":"interfaces","name":"Shared interfaces","layer":"Integration","state":"supported","capabilities":["market-insight","product-design","pricing","marketing","direct-sales","partner-sales","customer-service","claim-intake","claim-assessment","claim-settlement","data","software"]},
+    {"id":"nightly-files","name":"Nightly files","layer":"Integration","state":"end","capabilities":["broker-sales","risk-selection","portfolio-steering","reinsurance","policy-administration","premium-billing","actuarial","solvency","compliance","investment","financial-control"]},
+    {"id":"telephone-mail","name":"Telephone and e-mail","layer":"Integration","state":"none","capabilities":["major-events"]},
+    {"id":"service-bus","name":"Service bus","layer":"Integration","state":"ageing","capabilities":["technology-operations","workforce","purchasing","direction"]},
+    {"id":"policy-store","name":"Policy store","layer":"Data stores","state":"end","capabilities":["product-design","broker-sales","risk-selection","policy-administration","premium-billing"]},
+    {"id":"customer-store","name":"Customer store","layer":"Data stores","state":"supported","capabilities":["marketing","direct-sales","partner-sales","customer-service","customer-data"]},
+    {"id":"claims-store","name":"Claims store","layer":"Data stores","state":"supported","capabilities":["claim-intake","claim-assessment","claim-settlement"]},
+    {"id":"no-weather-data","name":"No weather data","layer":"Data stores","state":"none","capabilities":["major-events"]},
+    {"id":"shared-folders","name":"Shared folders","layer":"Data stores","state":"ageing","capabilities":["reinsurance","compliance","operational-risk","direction"]},
+    {"id":"warehouse","name":"Report store","layer":"Data stores","state":"ageing","capabilities":["market-insight","pricing","portfolio-steering","actuarial","solvency-calculation","stress-testing","financial-control","external-data","data-quality","predictive-models"]},
+    {"id":"market-data","name":"Market data store","layer":"Data stores","state":"supported","capabilities":["investment"]},
+    {"id":"service-store","name":"Service store","layer":"Data stores","state":"supported","capabilities":["software","technology-operations","workforce","purchasing"]},
+    {"id":"cloud","name":"Public cloud","layer":"Infrastructure","state":"supported","capabilities":["market-insight","pricing","marketing","direct-sales","partner-sales","customer-service","claim-intake","claim-assessment","claim-settlement","major-events","data","software","workforce","direction"]},
+    {"id":"mainframe","name":"Mainframe","layer":"Infrastructure","state":"end","capabilities":["product-design","broker-sales","policy-administration","premium-billing"]},
+    {"id":"data-centre","name":"Own data centre","layer":"Infrastructure","state":"ageing","capabilities":["risk-selection","portfolio-steering","reinsurance","actuarial","solvency","compliance","investment","financial-control","technology-operations","purchasing"]}
+   ]
+  },
+  "journeys": {
+   "label": "Journeys",
+   "role": "journeys",
+   "items": [
+    {"id":"insure-car","name":"Insure a car","color":"#2B6CB0","capabilities":["lead-generation","quotation","risk-evaluation","policy-sale","policy-issue","premium-invoicing","premium-collection"]},
+    {"id":"report-claim","name":"Report a claim","color":"#E2662F","capabilities":["loss-notification","claim-triage","cover-check","damage-assessment","repair-network","settlement-calculation","claim-payment"]},
+    {"id":"storm-night","name":"Survive a storm","color":"#C2185B","capabilities":["event-forecasting","surge-capacity","loss-notification","emergency-assistance","event-coordination","damage-assessment","reinsurance-recovery"]},
+    {"id":"move-home","name":"Move to a new home","color":"#0E9C86","capabilities":["self-service","enquiry-handling","policy-change","risk-evaluation","policy-issue","customer-retention"]},
+    {"id":"insure-company","name":"Insure a company","color":"#6A4C93","capabilities":["broker-support","insurance-advice","property-survey","referral-decision","policy-issue","premium-invoicing","commission"]},
+    {"id":"close-year","name":"Close the year","color":"#8A6D1D","capabilities":["claims-reserving","contract-accounting","financial-close","solvency-calculation","supervisory-reporting"]},
+    {
+     "id": "water-damage",
+     "name": "Repair a home after a flood",
+     "unit": "day",
+     "stages": [
+      {"name":"The water comes","start":0,"end":5},
+      {"name":"Get help","start":5,"end":10},
+      {"name":"Know the cost","start":10,"end":16},
+      {"name":"Repair","start":16,"end":28},
+      {"name":"Come home","start":28,"end":35}
+     ],
+     "mood": [
+      [0,0.62],
+      [2,0.05],
+      [6,0.45],
+      [9,0.36],
+      [12,0.18],
+      [16,0.55],
+      [20,0.36],
+      [25,0.62],
+      [28.5,0.98],
+      [35,0.84]
+     ],
+     "capabilities": [
+      {"capability":"event-forecasting","start":0,"end":3},
+      {"capability":"event-coordination","start":1,"end":5},
+      {"capability":"loss-notification","start":2.4,"end":5.6},
+      {"capability":"surge-capacity","start":5.1,"end":8},
+      {"capability":"emergency-assistance","start":5.7,"end":10},
+      {"capability":"claim-triage","start":8.1,"end":10.4},
+      {"capability":"cover-check","start":10.1,"end":12.6},
+      {"capability":"damage-assessment","start":10.5,"end":14.7},
+      {"capability":"liability-decision","start":12.7,"end":15},
+      {"capability":"settlement-calculation","start":14.8,"end":18},
+      {"capability":"repair-network","start":15.6,"end":28},
+      {"capability":"claim-payment","start":18.1,"end":21},
+      {"capability":"claim-payment","start":28,"end":31.2},
+      {"capability":"enquiry-handling","start":1,"end":4.6},
+      {"capability":"policy-issue","start":7,"end":9.8},
+      {"capability":"enquiry-handling","start":13.4,"end":17},
+      {"capability":"premium-collection","start":19,"end":22},
+      {"capability":"complaint-resolution","start":23,"end":27},
+      {"capability":"policy-renewal","start":31.4,"end":35},
+      {"capability":"accumulation-control","start":3,"end":6.6},
+      {"capability":"reinsurance-recovery","start":14.6,"end":24},
+      {"capability":"loss-prevention","start":28.6,"end":33},
+      {"capability":"catastrophe-modelling","start":6,"end":10.4},
+      {"capability":"claims-reserving","start":13,"end":17},
+      {"capability":"claims-experience","start":30,"end":35},
+      {"capability":"asset-liability","start":14,"end":17.6},
+      {"capability":"general-ledger","start":28.4,"end":32},
+      {"capability":"platform-operations","start":1.8,"end":5},
+      {"capability":"customer-data","start":5.6,"end":8.8},
+      {"capability":"document-management","start":10.4,"end":14},
+      {"capability":"partner-connection","start":15,"end":18.6},
+      {"capability":"workforce-planning","start":3.4,"end":7},
+      {"capability":"supplier-oversight","start":15.2,"end":22},
+      {"capability":"customer-retention","start":31,"end":35},
+      {"capability":"market-pricing","start":31.6,"end":35}
+     ]
+    }
+   ]
+  },
+  "programmes": {
+   "label": "Change programmes",
+   "role": "programmes",
+   "items": [
+    {"id":"new-core","name":"New policy core","start":"2027-01","end":"2028-09","capabilities":["policy-administration","premium-billing","product-design","financial-control","software"]},
+    {"id":"storm-ready","name":"Storm ready","start":"2027-01","end":"2027-10","capabilities":["major-events","claim-intake","customer-service","portfolio-steering","data"]},
+    {"id":"one-customer","name":"One customer record","start":"2027-01","end":"2028-03","capabilities":["data","customer-service","direct-sales","claim-intake","policy-administration"]},
+    {"id":"partner-interfaces","name":"Open for partners","start":"2027-04","end":"2028-03","capabilities":["partner-sales","broker-sales","software","policy-administration"]},
+    {"id":"fair-price","name":"Fair price at renewal","start":"2027-04","end":"2027-12","capabilities":["pricing","policy-administration","compliance","direct-sales"]},
+    {"id":"fraud-models","name":"Fraud models","start":"2027-07","end":"2028-03","capabilities":["claim-assessment","data","claim-settlement"]},
+    {"id":"mainframe-exit","name":"Mainframe exit","start":"2027-10","end":"2028-12","capabilities":["technology-operations","policy-administration","premium-billing","broker-sales"]},
+    {"id":"climate-risk","name":"Climate risk","start":"2027-07","end":"2028-06","capabilities":["actuarial","reinsurance","portfolio-steering","risk-selection","data"]},
+    {"id":"garage-network","name":"Green repairs","start":"2028-01","end":"2028-09","capabilities":["claim-settlement","purchasing"]}
+   ]
+  }
+ },
+ "baseline": {
+  "name": "Last year",
+  "roots": [
+   {
+    "id": "products",
+    "name": "Products and pricing",
+    "short": "Products",
+    "children": [
+     {
+      "id": "market-insight",
+      "name": "Market insight",
+      "short": "Market insight",
+      "children": [
+       {"id":"customer-research","name":"Customer research","short":"Customer research"},
+       {"id":"price-watch","name":"Competitor price tracking","short":"Price tracking"},
+       {"id":"segment-planning","name":"Segment planning","short":"Segments"}
+      ]
+     },
+     {
+      "id": "product-design",
+      "name": "Insurance product design",
+      "short": "Product design",
+      "children": [
+       {"id":"cover-design","name":"Cover design","short":"Cover design"},
+       {"id":"policy-wording","name":"Policy wording management","short":"Policy wording"},
+       {"id":"product-approval","name":"Product approval","short":"Product approval"},
+       {"id":"product-withdrawal","name":"Product withdrawal","short":"Product withdrawal"}
+      ]
+     },
+     {
+      "id": "pricing",
+      "name": "Pricing",
+      "short": "Pricing",
+      "children": [
+       {"id":"technical-pricing","name":"Technical pricing","short":"Technical price"},
+       {"id":"market-pricing","name":"Market price setting","short":"Market price"},
+       {"id":"rating-factors","name":"Rating factor research","short":"Rating factors"}
+      ]
+     }
+    ]
+   },
+   {
+    "id": "sales",
+    "name": "Sales and distribution",
+    "short": "Sales",
+    "children": [
+     {
+      "id": "marketing",
+      "name": "Marketing",
+      "short": "Marketing",
+      "children": [
+       {"id":"brand-management","name":"Brand management","short":"Brand"},
+       {"id":"campaigns","name":"Campaign management","short":"Campaigns"},
+       {"id":"lead-generation","name":"Lead generation","short":"Leads"},
+       {"id":"customer-retention","name":"Customer retention","short":"Retention"}
+      ]
+     },
+     {
+      "id": "direct-sales",
+      "name": "Direct sales",
+      "short": "Direct sales",
+      "children": [
+       {"id":"insurance-advice","name":"Insurance advice","short":"Insurance advice"},
+       {"id":"quotation","name":"Quotation","short":"Quotation"},
+       {"id":"policy-sale","name":"Policy sale","short":"Policy sale"},
+       {"id":"door-sales","name":"Door-to-door sales"}
+      ]
+     },
+     {
+      "id": "broker-sales",
+      "name": "Broker and agent sales",
+      "short": "Brokers and agents",
+      "children": [
+       {"id":"intermediary-onboarding","name":"Intermediary onboarding","short":"Broker onboarding"},
+       {"id":"broker-support","name":"Broker support","short":"Broker support"},
+       {"id":"commission","name":"Commission settlement","short":"Commission"}
+      ]
+     },
+     {
+      "id": "partner-sales",
+      "name": "Partner sales",
+      "short": "Partner sales",
+      "children": [
+       {"id":"group-schemes","name":"Group scheme management","short":"Group schemes"}
+      ]
+     }
+    ]
+   },
+   {
+    "id": "underwriting",
+    "name": "Underwriting and reinsurance",
+    "short": "Underwriting",
+    "children": [
+     {
+      "id": "risk-selection",
+      "name": "Risk selection",
+      "short": "Risk selection",
+      "children": [
+       {"id":"underwriting-appetite","name":"Underwriting appetite setting","short":"Appetite"},
+       {"id":"risk-evaluation","name":"Risk evaluation","short":"Risk evaluation"},
+       {"id":"referral-decision","name":"Referral decision","short":"Referrals"},
+       {"id":"property-survey","name":"Property survey","short":"Property survey"},
+       {"id":"risk-scorecards","name":"Risk scorecards"}
+      ]
+     },
+     {
+      "id": "portfolio-steering",
+      "name": "Portfolio management",
+      "short": "Portfolio",
+      "children": [
+       {"id":"portfolio-review","name":"Portfolio profit review","short":"Profit review"},
+       {"id":"accumulation-control","name":"Accumulation control","short":"Accumulation"}
+      ]
+     },
+     {
+      "id": "reinsurance",
+      "name": "Reinsurance",
+      "short": "Reinsurance",
+      "children": [
+       {"id":"reinsurance-design","name":"Reinsurance programme design","short":"Programme design"},
+       {"id":"reinsurance-placement","name":"Reinsurance placement","short":"Placement"},
+       {"id":"reinsurance-recovery","name":"Reinsurance recovery","short":"Reinsurance recovery"}
+      ]
+     }
+    ]
+   },
+   {
+    "id": "policies",
+    "name": "Policy and customer service",
+    "short": "Policies",
+    "children": [
+     {
+      "id": "policy-administration",
+      "name": "Policy administration",
+      "short": "Policy administration",
+      "children": [
+       {"id":"policy-issue","name":"Policy issue","short":"Policy issue"},
+       {"id":"policy-change","name":"Mid-term change","short":"Mid-term change"},
+       {"id":"policy-renewal","name":"Policy renewal","short":"Renewal"},
+       {"id":"policy-cancellation","name":"Policy cancellation","short":"Cancellation"}
+      ]
+     },
+     {
+      "id": "premium-billing",
+      "name": "Premium billing and collection",
+      "short": "Billing",
+      "children": [
+       {"id":"premium-invoicing","name":"Premium invoicing","short":"Invoicing"},
+       {"id":"premium-collection","name":"Premium collection","short":"Collection"},
+       {"id":"arrears-follow-up","name":"Arrears follow-up","short":"Arrears"}
+      ]
+     },
+     {
+      "id": "customer-service",
+      "name": "Customer service",
+      "short": "Customer service",
+      "children": [
+       {"id":"enquiry-handling","name":"Enquiry handling","short":"Enquiries"},
+       {"id":"self-service","name":"Customer web page"},
+       {"id":"complaint-resolution","name":"Complaint resolution","short":"Complaints"}
+      ]
+     }
+    ]
+   },
+   {
+    "id": "claims",
+    "name": "Claims",
+    "short": "Claims",
+    "children": [
+     {
+      "id": "claim-intake",
+      "name": "Claim intake",
+      "short": "Claim intake",
+      "children": [
+       {"id":"loss-notification","name":"Loss notification","short":"Loss notification"},
+       {"id":"cover-check","name":"Cover check","short":"Cover check"},
+       {"id":"claim-triage","name":"Claim triage","short":"Triage"},
+       {"id":"emergency-assistance","name":"Emergency assistance","short":"Emergency help"},
+       {"id":"fax-desk","name":"Paper claim forms"}
+      ]
+     },
+     {
+      "id": "claim-assessment",
+      "name": "Claim assessment",
+      "short": "Claim assessment",
+      "children": [
+       {"id":"damage-assessment","name":"Damage assessment","short":"Damage assessment"},
+       {"id":"injury-assessment","name":"Injury assessment","short":"Injury assessment"},
+       {"id":"liability-decision","name":"Liability decision","short":"Liability"}
+      ]
+     },
+     {
+      "id": "claim-settlement",
+      "name": "Claim settlement",
+      "short": "Claim settlement",
+      "children": [
+       {"id":"repair-network","name":"Garage list"},
+       {"id":"settlement-calculation","name":"Settlement calculation","short":"Settlement"},
+       {"id":"claim-payment","name":"Claim payment","short":"Claim payment"},
+       {"id":"third-party-recovery","name":"Recovery from third parties","short":"Third-party recovery"},
+       {"id":"salvage-sale","name":"Salvage sale","short":"Salvage"}
+      ]
+     },
+     {
+      "id": "major-events",
+      "name": "Major event response",
+      "short": "Major events",
+      "children": [
+       {"id":"surge-capacity","name":"Surge capacity planning","short":"Surge capacity"},
+       {"id":"event-coordination","name":"Event coordination","short":"Coordination"}
+      ]
+     }
+    ]
+   },
+   {
+    "id": "risk-actuarial",
+    "name": "Risk, actuarial and compliance",
+    "short": "Risk and actuarial",
+    "children": [
+     {
+      "id": "actuarial",
+      "name": "Actuarial analysis",
+      "short": "Actuarial",
+      "children": [
+       {"id":"claims-reserving","name":"Claims reserving","short":"Reserving"},
+       {"id":"claims-experience","name":"Claims experience analysis","short":"Claims experience"},
+       {"id":"catastrophe-modelling","name":"Catastrophe modelling","short":"Catastrophe model"}
+      ]
+     },
+     {
+      "id": "solvency",
+      "name": "Risk and solvency",
+      "short": "Solvency",
+      "children": [
+       {"id":"solvency-calculation","name":"Solvency calculation","short":"Solvency"},
+       {"id":"stress-testing","name":"Stress testing","short":"Stress tests"},
+       {"id":"operational-risk","name":"Internal control"}
+      ]
+     },
+     {
+      "id": "compliance",
+      "name": "Compliance",
+      "short": "Compliance",
+      "children": [
+       {"id":"rule-tracking","name":"Regulatory change tracking","short":"Regulatory change"},
+       {"id":"sales-conduct","name":"Sales conduct oversight","short":"Sales conduct"},
+       {"id":"data-protection","name":"Personal data protection","short":"Data protection"},
+       {"id":"claims-fraud","name":"Claims fraud detection","short":"Claims fraud"}
+      ]
+     }
+    ]
+   },
+   {
+    "id": "finance",
+    "name": "Finance and investment",
+    "short": "Finance",
+    "children": [
+     {
+      "id": "investment",
+      "name": "Investment",
+      "short": "Investment",
+      "children": [
+       {"id":"asset-allocation","name":"Asset allocation","short":"Asset allocation"},
+       {"id":"asset-liability","name":"Asset and liability matching","short":"Asset and liability"},
+       {"id":"investment-trading","name":"Investment trading","short":"Trading"}
+      ]
+     },
+     {
+      "id": "financial-control",
+      "name": "Financial control",
+      "short": "Financial control",
+      "children": [
+       {"id":"financial-planning","name":"Financial planning","short":"Financial plan"},
+       {"id":"general-ledger","name":"General accounting","short":"Accounting"},
+       {"id":"contract-accounting","name":"Insurance contract accounting","short":"Contract accounting"},
+       {"id":"financial-close","name":"Financial close","short":"Financial close"},
+       {"id":"supervisory-reporting","name":"Supervisory reporting","short":"Supervisory reports"},
+       {"id":"premium-tax","name":"Premium tax handling","short":"Premium tax"},
+       {"id":"sanctions-screening","name":"Sanctions screening","short":"Sanctions"}
+      ]
+     }
+    ]
+   },
+   {
+    "id": "technology",
+    "name": "Data and technology",
+    "short": "Technology",
+    "children": [
+     {
+      "id": "data",
+      "name": "Risk and customer data",
+      "short": "Data",
+      "children": [
+       {"id":"customer-data","name":"Customer data management","short":"Customer data"},
+       {"id":"external-data","name":"External data sourcing","short":"External data"},
+       {"id":"data-quality","name":"Data quality control","short":"Data quality"}
+      ]
+     },
+     {
+      "id": "software",
+      "name": "Software and integration",
+      "short": "Software",
+      "children": [
+       {"id":"software-delivery","name":"Software delivery","short":"Software delivery"},
+       {"id":"partner-connection","name":"Partner integration","short":"Partner integration"}
+      ]
+     },
+     {
+      "id": "technology-operations",
+      "name": "Technology operations",
+      "short": "Run and defend",
+      "children": [
+       {"id":"platform-operations","name":"IT operations","short":"IT operations"},
+       {"id":"identity-access","name":"Identity and access management","short":"Access"},
+       {"id":"cyber-defence","name":"Virus protection"},
+       {"id":"service-recovery","name":"System recovery","short":"System recovery"}
+      ]
+     }
+    ]
+   },
+   {
+    "id": "support",
+    "name": "Management and support",
+    "short": "Support",
+    "children": [
+     {
+      "id": "direction",
+      "name": "Direction and assurance",
+      "short": "Direction",
+      "children": [
+       {"id":"strategic-planning","name":"Strategic planning","short":"Strategy"},
+       {"id":"change-portfolio","name":"Change portfolio management","short":"Change portfolio"},
+       {"id":"legal-advice","name":"Legal advice","short":"Legal advice"},
+       {"id":"internal-audit","name":"Internal audit","short":"Internal audit"}
+      ]
+     },
+     {
+      "id": "workforce",
+      "name": "Workforce",
+      "short": "Workforce",
+      "children": [
+       {"id":"workforce-planning","name":"Workforce planning","short":"Workforce plan"},
+       {"id":"recruitment","name":"Recruitment","short":"Recruitment"},
+       {"id":"professional-training","name":"Professional training","short":"Training"},
+       {"id":"pay-benefits","name":"Pay and benefits","short":"Pay and benefits"}
+      ]
+     },
+     {
+      "id": "purchasing",
+      "name": "Purchasing and shared services",
+      "short": "Shared services",
+      "children": [
+       {"id":"supplier-selection","name":"Supplier selection","short":"Supplier selection"},
+       {"id":"supplier-oversight","name":"Supplier oversight","short":"Supplier oversight"},
+       {"id":"workplace-services","name":"Workplace services","short":"Workplace"},
+       {"id":"document-management","name":"Document management","short":"Documents"}
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

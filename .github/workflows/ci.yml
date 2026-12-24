@@ -9,8 +9,28 @@ on:
 permissions:
   contents: read
 
+# The jobs are separate so that a person knows after some minutes what is wrong. Each one starts with a
+# new computer, and makes its own build.
 jobs:
-  verify:
+  library:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Test the model, the views, the files, the engine and the CLI
+        run: npm test
+      - name: Replay the frozen Auto decisions and drawings
+        run: npm run verify:auto
+      - name: Verify the package in an offline consumer
+        run: npm run test:package
+
+  app:
     # Playwright 1.59.1 has Chromium binaries for Ubuntu 24.04, but not 26.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -22,27 +42,87 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
-      - name: Test the engine, CLI and evaluation tools
-        run: npm test
-      - name: Replay the frozen Auto decisions and drawings
-        run: npm run verify:auto
-      - name: Verify the package in an offline consumer
-        run: npm run test:package
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Exercise the workbench and check the gallery
+      - name: Test the workbench, Atlas and a model with 3,000 capabilities
         run: npm run test:browser
-      - name: Build and test the Pages site under /CapViz/
-        run: npm run test:pages
+
+  site:
+    name: site (${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      # A fault on the home page does not hide the result for the guides.
+      fail-fast: false
+      matrix:
+        # tests/docs.test.mjs stops when a check of tests/pages.mjs is not in this list.
+        include:
+          - part: home
+            checks: links widths desktop phone calm tools clip music frame others large files stop
+          - part: pages
+            checks: views templates play docs
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Build the site under /CapViz/
+        run: npm run build:pages
+      - name: Test the site
+        run: node tests/pages.mjs ${{ matrix.checks }}
       - name: Upload the tested site
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: matrix.part == 'home' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:
           path: .tmp/pages/CapViz
 
+  engines:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Install WebKitGTK. Firefox is already on this computer
+        run: sudo apt-get update && sudo apt-get install -y webkit2gtk-driver xvfb
+      - run: npm ci
+      - id: build
+        run: npm run build
+      - name: Test in Firefox
+        run: node tests/engines.mjs firefox
+      - name: Test in WebKit
+        # A fault in Firefox does not hide the result in WebKit.
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node tests/engines.mjs webkit
+
+  safari:
+    # The deployment does not wait for this job, because a computer with macOS can take long to start.
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - run: sudo safaridriver --enable
+      - run: npm ci
+      - run: npm run build
+      - name: Test in Safari
+        run: node tests/engines.mjs safari
+
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: verify
+    needs: [library, app, site, engines]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

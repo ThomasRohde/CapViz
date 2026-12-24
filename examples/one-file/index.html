@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>My capability map</title>
+    <link rel="stylesheet" href="https://thomasrohde.github.io/CapViz/fonts/fonts.css" />
+    <style>
+      body {
+        margin: 0;
+        padding: 24px clamp(16px, 4vw, 56px);
+        font:
+          17px/1.5 'DM Sans',
+          sans-serif;
+        color: #102b35;
+        background: #fff;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        justify-content: space-between;
+        gap: 12px 32px;
+        margin-bottom: 12px;
+      }
+      h1 {
+        margin: 0;
+        font:
+          700 clamp(30px, 4vw, 46px)/1.05 'Barlow Semi Condensed',
+          sans-serif;
+        text-wrap: balance;
+      }
+      select {
+        font: inherit;
+        min-height: 44px;
+        padding: 0 12px;
+        border: 1px solid #7f9aa6;
+        border-radius: 8px;
+        background: #fff;
+        color: inherit;
+      }
+      #map {
+        border-radius: 14px;
+        overflow: hidden;
+      }
+      ul {
+        padding: 0;
+        margin: 20px 0 0;
+        list-style: none;
+        max-width: 76ch;
+      }
+      li button {
+        font: inherit;
+        text-align: left;
+        min-height: 44px;
+        padding: 8px;
+        margin-left: -8px;
+        border: 0;
+        border-radius: 8px;
+        background: none;
+        color: inherit;
+        cursor: pointer;
+      }
+      li button:is(:hover, :focus-visible) {
+        background: #e4f1f4;
+      }
+      :focus-visible {
+        outline: 3px solid #1f5fa8;
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1 id="question"></h1>
+      <div>
+        <label for="views">View</label>
+        <select id="views"></select>
+      </div>
+    </header>
+    <div id="map"></div>
+    <ul id="findings"></ul>
+
+    <!-- Replace these rows with your own. Copy them from Excel or Google Sheets, with the first row. -->
+    <script id="rows" type="text/plain">
+      Domain	Capability	Maturity	Target	Importance	Cost	Assessed	Owner	Needs
+      Shop	Range planning	2	4	5	3.1	2026-03-10	Commercial	Demand forecast (24 h)
+      Shop	Pricing	3	4.5	5	1.8	2026-10-02	Commercial	Demand forecast (24 h)
+      Shop	Online shop	3.5	4.5	5	9.4	2026-11-12	Digital	Payment (1 h); Product data (4 h)
+      Shop	Product data	2	4	4	2.6	2025-04-20	Digital; Commercial
+      Stock	Demand forecast	2	4	5	2.2	2025-09-01	Supply	Sales reports (24 h)
+      Stock	Purchase	3	3.5	3	3.0	2026-05-14	Supply	Demand forecast (12 h)
+      Stock	Warehouse	3.5	4	4	14.2	2026-08-30	Supply	Purchase (48 h)
+      Stock	Delivery	2.5	4.5	5	18.7	2026-10-21	Supply	Warehouse (4 h); Online shop (2 h)
+      Service	Customer questions	3	4	4	6.3	2026-09-09	Service	Delivery (8 h)
+      Service	Returns	1.5	3.5	4	5.1	2025-02-11	Service; Supply	Warehouse (12 h)
+      Finance	Payment	4	4.5	4	4.0	2026-11-01	Finance
+      Finance	Sales reports	3	3.5	3	1.2	2026-06-18	Finance	Payment (24 h)
+      Finance	Accounts	4	4	2	2.4	2026-07-07	Finance	Payment (24 h)
+    </script>
+
+    <script type="module">
+      import {
+        fromTable,
+        mount,
+        overview,
+        parseTable,
+        viewOf,
+      } from 'https://thomasrohde.github.io/CapViz/lib/capviz.js'
+
+      const get = (id) => document.getElementById(id)
+      const model = fromTable(parseTable(get('rows').textContent.trim()), { name: 'My company' })
+
+      // Offer each view that has sufficient data.
+      for (const { view, ready } of overview(model))
+        if (ready) get('views').add(new Option(viewOf(view).title, view))
+
+      const first = (get('views').value = 'territory')
+
+      const map = mount(get('map'), { model, view: first, fonts: 'atlas', controls: true, onDraw: tell })
+      get('views').addEventListener('change', (e) => map.update({ view: e.target.value }))
+
+      // The question of the view, and what CapViz finds in the data. Point to a sentence to see its capabilities.
+      function tell(scene) {
+        get('question').textContent = viewOf(scene.view).question
+        get('findings').replaceChildren(
+          ...scene.findings.map((finding) => {
+            const item = document.createElement('li')
+            const button = item.appendChild(document.createElement('button'))
+            button.textContent = finding.text
+            for (const type of ['pointerenter', 'focus'])
+              button.addEventListener(type, () => map.update({ highlight: finding.nodes }))
+            for (const type of ['pointerleave', 'blur'])
+              button.addEventListener(type, () => map.update({ highlight: null }))
+            return item
+          }),
+        )
+      }
+    </script>
+  </body>
+</html>

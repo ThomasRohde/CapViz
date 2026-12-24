@@ -46,7 +46,7 @@ function checkPlan(w, r, rule) {
   }
   for (const p of parts) {
     const same = parts.filter((x) => x.start <= p.start + EPS && x.end > p.start + EPS)
-    assert.ok(same.length <= r.crew, 'the whole organization')
+    assert.ok(same.length <= r.crew, 'the whole organisation')
     assert.ok(
       same.filter((x) => x.group === p.group).length <= rules.placesOf(w, p.group, rule),
       'one group',
@@ -147,7 +147,7 @@ test('each plan keeps all rules, and each no has a reason that holds for all pla
 })
 
 test('the shortest time that is possible is right for small tables', () => {
-  // All orders of the steps, one place in the whole organization or two places in one group.
+  // All orders of the steps, one place in the whole organisation or two places in one group.
   const chance = dice(5)
   for (let i = 0; i < 40; i++) {
     const n = 4,

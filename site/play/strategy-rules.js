@@ -10,7 +10,7 @@ export const NORMAL = {
   months: 12,
   /** Capabilities that one group can grow at the same time. */
   together: 2,
-  /** Capabilities that the whole organization can grow at the same time. null: one in eight of all capabilities. */
+  /** Capabilities that the whole organisation can grow at the same time. null: one in eight of all capabilities. */
   crew: null,
   /** A group with more planned load than this, in percent, grows one capability at a time. 0 switches this off. */
   busy: 80,
@@ -100,7 +100,7 @@ export const gapOf = (w, c) => Math.max(0, (w.goal[c] ?? 0) - (w.now[c] ?? Infin
 /** Does this group have too much work for two changes at the same time? */
 export const isBusy = (w, g, rule) => rule.busy > 0 && w.load[g] !== undefined && w.load[g] > rule.busy
 export const placesOf = (w, g, rule) => (isBusy(w, g, rule) ? 1 : rule.together)
-/** Capabilities that the whole organization grows at the same time. */
+/** Capabilities that the whole organisation grows at the same time. */
 export const crewOf = (w, rule) => rule.crew ?? Math.max(NORMAL.together, Math.ceil(w.caps.length / 8))
 /** A level on the scale of the model: '2.5' or '62%'. */
 export function show(w, v) {
@@ -378,7 +378,7 @@ const dice = (seed) => () => (seed = (seed * 48271) % 2147483647) / 2147483647
 const TRIES = 60
 
 /**
- * Can the organization carry these cards?
+ * Can the organisation carry these cards?
  * state: 'yes' (the page has a plan that ends in time), 'no' (no plan can end in time), or 'open' (no plan found, and no proof).
  */
 export function test(w, cards, rule = NORMAL) {

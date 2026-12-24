@@ -959,7 +959,7 @@ const plain = () => rules.same(state.rule, rules.NORMAL, city.parts);
 function openRule() {
   closeDoor(); $('key').hidden = true; const draw = () => { state.result = rules.rank(city, state.rule); legend(); intro(); $('ruler').querySelector('.reset').hidden = plain(); };
   const close = () => { $('ruler').hidden = true; $('key').hidden = false; canvas.focus({ preventScroll: true }); touch(); };
-  const fill = () => $('ruler').replaceChildren(el('h2', { tabIndex: -1, textContent: 'What is dangerous?' }), el('p', { className: 'where', textContent: 'This rule is an assumption. Change it when your organization sees danger in another way.' }), ...ruleBox(draw, true), ...missingParts().map(t => el('p', { className: 'formula', textContent: t })),
+  const fill = () => $('ruler').replaceChildren(el('h2', { tabIndex: -1, textContent: 'What is dangerous?' }), el('p', { className: 'where', textContent: 'This rule is an assumption. Change it when your organisation sees danger in another way.' }), ...ruleBox(draw, true), ...missingParts().map(t => el('p', { className: 'formula', textContent: t })),
     el('div', { className: 'row' }, el('button', { className: 'main', textContent: 'Use this rule', onclick: close }), el('button', { className: 'reset', textContent: 'Normal rule', hidden: plain(), onclick: () => { state.rule = rules.NORMAL; draw(); fill(); $('ruler').querySelector('h2').focus(); say('The rule is normal again.'); } })));
   fill(); $('ruler').hidden = false; $('ruler').querySelector('h2').focus({ preventScroll: true });
 }

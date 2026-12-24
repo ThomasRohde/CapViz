@@ -151,7 +151,7 @@ function money(measure) {
  * All that the reporters need to know about a model. `month` is the month of the paper, and `today` is used when the model has no date.
  * `combined`: each capability stands for many smaller ones. Then a link does not say that all of them stop, so there is no news about a stop.
  */
-export function newsroom(atlas, { place = 'organization', month, today = 24323, combined = false } = {}) {
+export function newsroom(atlas, { place = 'organisation', month, today = 24323, combined = false } = {}) {
   const { leaves, links } = atlas
   const measure = (role, type = 'number') =>
     [...atlas.measures.values()].find((m) => m.role === role && m.type === type)

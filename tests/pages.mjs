@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { browser } from '../tools/browser.mjs'
-import { createAtlas, fromTable, overview, parseTable } from '../dist/capviz.js'
+import { createAtlas, fromTable, overview, parseTable, simulate, views } from '../dist/capviz.js'
+import { checks as docs } from './site/docs.mjs'
+import { checks as play } from './site/play.mjs'
+import { checks as templates } from './site/templates.mjs'
+import { checks as viewPages } from './site/views.mjs'
 
 const remote = process.env.CAPVIZ_PAGES_URL
 const server = remote
@@ -20,7 +24,7 @@ const issues = []
 async function tab(base, options) {
   const page = await b.newPage(options)
   page.setDefaultTimeout(20000)
-  page.on('pageerror', (e) => issues.push(String(e)))
+  page.on('pageerror', (e) => issues.push(String(e.stack)))
   page.on('response', (r) => {
     if (r.status() >= 400) issues.push(r.status() + ' ' + r.url())
   })
@@ -42,7 +46,24 @@ async function look(page, selector, screens = 0) {
     },
     [selector, screens],
   )
+  // The sections below the story wait for the full library.
+  if (!(await page.locator('#tale ' + selector).count()) && selector !== '#tale')
+    await page.waitForSelector('html[data-all]', { state: 'attached' })
   await page.waitForTimeout(150)
+}
+/** How many capabilities feel the failure of the story after some hours, from the links of the model. */
+function after(hours) {
+  const atlas = createAtlas(JSON.parse(readFileSync('models/retail-bank.json', 'utf8')))
+  const time = new Map([['payment-processing', 0]])
+  for (const at of time.keys())
+    for (const { from, to, delay = 1 } of atlas.links) {
+      const h = time.get(at) + delay
+      if (from.id !== at || h >= (time.get(to.id) ?? Infinity)) continue
+      // A shorter way to a capability changes everything after it.
+      time.delete(to.id)
+      time.set(to.id, h)
+    }
+  return [...time.values()].filter((h) => h > 0 && h <= hours).length
 }
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
 
@@ -97,6 +118,23 @@ async function widths(base) {
       )
     })
     assert.ok(!covered, 'tiles overlap at ' + width)
+    const holes = await page.evaluate(() => {
+      const size = (el) => el.offsetWidth * el.offsetHeight
+      return [...document.querySelectorAll('.ask')]
+        .map(
+          (ask) =>
+            size(ask) - [...ask.querySelectorAll('header, .tile')].reduce((n, el) => n + size(el), 0),
+        )
+        .filter((rest) => rest > 9000).length
+    })
+    if (width > 820) assert.equal(holes, 0, 'the wall has no empty place at ' + width)
+    // The words of a tile leave room for its picture.
+    const low = await page.evaluate(() =>
+      [...document.querySelectorAll('.tile[data-view]')]
+        .filter((tile) => tile.querySelector('.art').offsetHeight < tile.offsetHeight * 0.3)
+        .map((tile) => tile.dataset.view),
+    )
+    assert.deepEqual(low, [], 'pictures that are too small at ' + width)
   }
   await page.close()
   console.log('The page fits 13 widths')
@@ -137,6 +175,15 @@ async function story(base, options, name) {
     const end = await number(id)
     assert.ok(up ? end > start : end < start, `${view} changes with the scroll: ${start} to ${end}`)
   }
+  // The first chapter says that the bank is not real, and the count is exact for the time beside it.
+  assert.match(await page.locator('[data-view=map] p').first().textContent(), /all its values are invented/)
+  for (const screens of [0.5, 0.9, 1.1, 1.2, 1.3, 1.4, 1.45]) {
+    await look(page, '[data-view=shockwave]', screens)
+    const text = await page.locator('#shockTime').textContent()
+    const [, n, unit] = / in (\w+) (hour|day|week)/.exec(text) ?? [null, '0', 'hour']
+    const hours = (n === 'one' ? 1 : Number(n)) * { hour: 1, day: 24, week: 168 }[unit]
+    assert.equal(await number('#shockCount'), after(hours), text)
+  }
   // Between two chapters the shapes are on the canvas.
   if (options.reducedMotion !== 'reduce') {
     await look(page, '[data-view=territory]', -0.5)
@@ -156,26 +203,54 @@ async function tools(base) {
 
   // The wall, and the data that each view needs
   await look(page, '#views')
-  assert.equal(await page.locator('.tile[data-view]').count(), 22)
-  assert.match(await page.locator('#openCount').textContent(), /^All 22 /)
+  const all = views.length
+  assert.equal(await page.locator('.tile[data-view]').count(), all)
+  assert.match(await page.locator('#openCount').textContent(), new RegExp(`^All ${all} `))
   for (const box of await page.locator('#have input:not(:disabled)').all()) await box.uncheck()
   const names = Number((await page.locator('#openCount').textContent()).split(' ')[0])
-  assert.ok(names > 0 && names < 22, names + ' views need only names')
+  assert.ok(names > 0 && names < all, names + ' views need only names')
   assert.equal(await page.locator('.tile[data-view]:not(.shut)').count(), names)
   for (const box of await page.locator('#have input:not(:disabled)').all()) await box.check()
+
+  // A large tile becomes a drawing, and the pictures of the other tiles are complete.
+  await page.evaluate(() =>
+    scrollTo({ top: document.querySelector('#wall').offsetTop, behavior: 'instant' }),
+  )
+  await page.waitForSelector('.tile.large .drawn svg [data-cap]')
+  assert.ok((await page.locator('.tile:not(.large) svg').count()) === 0)
+  const lost = await page.evaluate(async () => {
+    const images = [...document.querySelectorAll('.tile img')]
+    const states = await Promise.all(images.map(async (i) => (await fetch(i.src)).status))
+    return images.filter((_, i) => states[i] !== 200).map((i) => i.src)
+  })
+  assert.deepEqual(lost, [])
 
   // The viewer shows each view, and the keyboard moves between them.
   await page.locator('.tile[data-view]').first().click()
   const titles = new Set()
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < all; i++) {
     await page.waitForSelector('#viewerSheet svg [data-cap]')
     titles.add(await page.locator('#viewerName').textContent())
     assert.match(await page.locator('#viewerOpen').getAttribute('href'), /^atlas\/\?view=/)
     await page.locator('#viewerNext').click()
   }
-  assert.equal(titles.size, 22)
+  assert.equal(titles.size, all)
   await page.keyboard.press('Escape')
   assert.ok(await page.locator('#viewer').isHidden())
+
+  // The story, the viewer and the app count the same good scores.
+  await page.locator('.tile[data-view=fog]').click()
+  const more = await page.locator('#viewerOpen').getAttribute('href')
+  await page.keyboard.press('Escape')
+  await look(page, '[data-view=fog]')
+  const good = await page.locator('#fogCount').textContent()
+  const app = await tab(base, { viewport: { width: 1440, height: 900 } })
+  await app.goto(base + more)
+  await app
+    .getByText(new RegExp(`\\b${good} of \\d+ values`))
+    .first()
+    .waitFor()
+  await app.close()
 
   // Your own names
   await look(page, '#yours')
@@ -195,6 +270,14 @@ async function tools(base) {
     await page.waitForSelector('#codeSheet svg')
     assert.match(await page.locator('#source').textContent(), /from 'capviz'/)
   }
+  // The copy button always answers.
+  await page.evaluate(() => (navigator.clipboard.writeText = () => Promise.reject(Error('refused'))))
+  await page.click('#copy')
+  await page.getByText('Selected. Copy it now').waitFor()
+  assert.equal(
+    await page.evaluate(() => String(getSelection()).trim()),
+    (await page.locator('#source').textContent()).trim(),
+  )
   // The posters
   const [poster] = await Promise.all([
     page.waitForEvent('download'),
@@ -210,9 +293,24 @@ async function clip(base) {
   const table = parseTable(readFileSync('models/airline.tsv', 'utf8'))
   const atlas = createAtlas(fromTable(table, { name: 'Airline' }))
   assert.equal(atlas.leaves.length, 19, 'the text says 19 rows')
-  assert.equal(overview(atlas).filter((v) => v.ready).length, 17, 'the title says seventeen views')
+  assert.equal(overview(atlas).filter((v) => v.ready).length, 32, 'site/index.html says thirty-two views')
   const page = await tab(base, { viewport: { width: 1280, height: 860 } })
   await ready(page, base)
+
+  // The keyboard comes to the main buttons before the button that stops the views.
+  const order = await page.evaluate(() =>
+    [...document.querySelectorAll('#tale :is(a[href], button)')].map(
+      (el) => el.id || el.textContent.trim(),
+    ),
+  )
+  assert.deepEqual(order, ['Open the app', 'watch', 'Hear the story', 'hold', 'nowLink'])
+  // The link in the opening shows the full film and starts it.
+  await page.click('#watch')
+  await page.waitForFunction(() => document.querySelector('#movie').currentTime > 0.1)
+  const box = await page.locator('#movie').boundingBox()
+  assert.ok(box.y >= 64 && box.y + box.height <= 860, 'the film is in the window')
+  await page.locator('#movie').evaluate((v) => v.pause())
+
   const film = page.locator('#clip')
   assert.equal(await film.evaluate((v) => v.readyState), 0, 'the clip waits until it is in sight')
   await look(page, '.clip')
@@ -235,7 +333,170 @@ async function clip(base) {
   await calm.click('#clipHold')
   await calm.waitForFunction(() => document.querySelector('#clip').currentTime > 0.1)
   await calm.close()
+
+  // A phone gets the file of 5 MB only after a tap.
+  const size = statSync('site/media/capviz-app.mp4').size / 1e6
+  assert.ok(size > 4 && size < 6, 'site/js/clip.js says 5 MB')
+  const phone = await tab(base, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  const loaded = []
+  phone.on('request', (r) => r.url().endsWith('.mp4') && loaded.push(r.url()))
+  await ready(phone, base)
+  await look(phone, '.clip')
+  await phone.waitForTimeout(400)
+  assert.deepEqual(loaded, [])
+  await phone.tap('#clipPlay')
+  await phone.waitForFunction(() => document.querySelector('#clip').currentTime > 0.1)
+  assert.ok(await phone.locator('#clipPlay').isHidden())
+  await phone.close()
   console.log('The clip of the app plays, moves to a step and stops')
+}
+
+// The map of the large model: it comes late, it goes to one capability, and a search finds a name.
+async function large(base) {
+  const page = await tab(base, { viewport: { width: 1280, height: 860 } })
+  const loaded = []
+  page.on('request', (r) => r.url().endsWith('universal-bank.json') && loaded.push(r.url()))
+  await ready(page, base)
+  assert.deepEqual(loaded, [], 'the large model waits until the reader is near')
+  await look(page, '#large')
+  await page.waitForSelector('#deepFly:not(:disabled)')
+  const { total } = createAtlas(JSON.parse(readFileSync('models/universal-bank.json', 'utf8')))
+  const all = total.toLocaleString('en-GB')
+  assert.ok((await page.locator('#large .text p').first().textContent()).includes(all))
+  assert.ok((await page.locator('#deepSays').textContent()).includes(all))
+  const count = async () => Number(await page.locator('#deepCount').textContent())
+  const steps = () => page.locator('#deepPath li').count()
+  const top = await count()
+  assert.ok(top > 50 && top < 250, top + ' capabilities at the start')
+
+  // The flight goes down four levels, and the reader can stop it.
+  await page.click('#deepFly')
+  await page.waitForFunction(() => document.querySelectorAll('#deepPath li').length === 5)
+  assert.ok((await count()) < 40)
+  await page.waitForFunction(() => document.querySelectorAll('#deepPath li').length === 1)
+  await page.click('#deepFly')
+  await page.waitForTimeout(100)
+  const at = await count()
+  await page.waitForTimeout(1500)
+  assert.equal(await count(), at, 'the flight stops')
+  assert.notEqual(at, top)
+  await page.focus('#deepMap .cv-stage')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction((n) => document.querySelector('#deepCount').textContent === String(n), top)
+
+  await page.fill('#deepTools input', 'incident response')
+  await page.locator('#deepTools li button').first().click()
+  await page.waitForFunction(() => /Cyber security/.test(document.querySelector('#deepPath').textContent))
+  assert.ok((await steps()) >= 3)
+  await page.close()
+
+  // Without movement, each step is one level.
+  const calm = await tab(base, { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+  await ready(calm, base)
+  await look(calm, '#large')
+  await calm.waitForSelector('#deepFly:not(:disabled)')
+  await calm.click('#deepFly')
+  for (const n of [2, 3])
+    await calm.waitForFunction((n) => document.querySelectorAll('#deepPath li').length === n, n)
+  assert.ok(await fits(calm))
+  await calm.close()
+  console.log(`The large map shows ${top} of ${all} capabilities, flies, stops and finds a name`)
+}
+
+// A file of the reader: from the button, from a drop, to a deck, and to the app.
+async function files(base) {
+  const page = await tab(base, { viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' })
+  const office = []
+  page.on('request', (r) => /office\/(?!size)/.test(r.url()) && office.push(r.url()))
+  await ready(page, base)
+  await look(page, '#drop')
+  assert.deepEqual(office, [], 'the code for Office files waits for a file')
+  const note = page.locator('#fileNote')
+  const shown = async (kind) => {
+    await page.waitForFunction(
+      (k) => new RegExp(k).test(document.querySelector('#fileNote').textContent),
+      kind,
+    )
+    return note.textContent()
+  }
+  for (const name of ['harbour.xlsx', 'harbour-exchange.xml', 'harbour.archimate']) {
+    await page.setInputFiles('#file', 'tests/files/' + name)
+    assert.match(await shown(`^${name}.* views are open`), / of \d+ views/)
+    await page.waitForSelector('#fileSheet svg [data-cap]')
+  }
+  await page.setInputFiles('#file', {
+    name: 'photo.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3]),
+  })
+  await shown('^photo.png does not open')
+  assert.ok(await page.locator('#fileNote.bad').isVisible())
+
+  // The file lands on another part of the page.
+  await page.evaluate(() => {
+    const data = new DataTransfer()
+    data.items.add(
+      new File(['Domain,Capability,Cost\nBake,Knead,4\nBake,Rise,2\nSell,Take money,3'], 'bakery.csv'),
+    )
+    const send = (type) =>
+      document
+        .querySelector('.bar')
+        .dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }))
+    send('dragenter')
+    if (document.querySelector('#dropAll').hidden) throw Error('no place for the file')
+    send('drop')
+  })
+  assert.match(await shown('^bakery.csv'), /: 3 capabilities in 2 levels/)
+  assert.ok(await page.locator('#dropAll').isHidden())
+
+  const [deck] = await Promise.all([page.waitForEvent('download'), page.click('#fileDeck')])
+  assert.equal(deck.suggestedFilename(), 'bakery.pptx')
+  const zip = readFileSync(await deck.path()).toString('latin1')
+  const slides = new Set(zip.match(/ppt\/slides\/slide\d+\.xml/g)).size
+  assert.match(await shown('is ready'), new RegExp(`It has ${slides} slides`))
+  await page.click('#fileApp')
+  await page.waitForURL(/atlas.*model=own/)
+  await page.getByText('Knead').first().waitFor()
+  await page.close()
+  console.log('Excel, ArchiMate and CSV files open, and go to PowerPoint and to the app')
+}
+
+// The hours after a failure: the text has the same numbers as the simulation of the library.
+async function stop(base) {
+  const atlas = createAtlas(JSON.parse(readFileSync('models/retail-bank.json', 'utf8')))
+  const page = await tab(base, { viewport: { width: 1280, height: 860 } })
+  await ready(page, base)
+  await look(page, '#stopTitle')
+  await page.waitForSelector('#stopSheet svg')
+  await look(page, '#stopTells', -0.2)
+  const clock = () => page.locator('#stopClock').textContent()
+  await page.waitForFunction(() => document.querySelector('#stopClock').textContent !== '09:00')
+  await page.click('#stopPlay')
+  const at = await clock()
+  await page.waitForTimeout(700)
+  assert.equal(await clock(), at, 'the clock stops')
+  const move = (hour) =>
+    page.locator('#stopHour').evaluate((r, h) => {
+      r.value = h
+      r.dispatchEvent(new Event('input'))
+    }, hour)
+  const tells = () => page.locator('#stopTells').textContent()
+  const buttons = await page.locator('#stopWhat button').all()
+  assert.ok(buttons.length > 2)
+  for (const button of buttons) {
+    await button.click()
+    const id = 'systems/' + (await button.getAttribute('value'))
+    const run = simulate(atlas, { fail: { id, hours: 8 }, coldStart: 4 })
+    const end = Math.max(...run.outages.map((o) => o.stops.at(-1).to))
+    assert.equal(await page.locator('#stopHour').getAttribute('max'), String(end))
+    await move(12)
+    assert.equal(await clock(), '21:00')
+    assert.match(await tells(), new RegExp(`but ${run.at(12).down.length} capabilities`))
+    await move(end)
+    assert.match(await tells(), new RegExp(`^All work again, ${end - 8} hours after`))
+  }
+  await page.close()
+  console.log('Each system stops, and the clock and the count follow the simulation')
 }
 
 async function music(base) {
@@ -250,6 +511,91 @@ async function music(base) {
   await page.waitForFunction((t) => document.querySelector('#listen').textContent === t, text)
   await page.close()
   console.log('The journey plays and stops')
+}
+
+// What all pages share: the bar, the menu, the paper, the voice and the page for a wrong address.
+async function frame(base) {
+  const page = await tab(base, { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
+  const open = () => page.locator('.menu').evaluate((m) => m.open)
+  for (const path of ['', 'views/', 'docs/recipes/']) {
+    await page.goto(base + path)
+    if (!path) await page.waitForSelector('html[data-ready]', { state: 'attached' })
+    const leave = {
+      Escape: () => page.keyboard.press('Escape'),
+      click: () => page.mouse.click(20, 700),
+      Tab: async () => {
+        for (let i = 0; i <= 6 && (await open()); i++) await page.keyboard.press('Tab')
+      },
+    }
+    for (const [name, act] of Object.entries(leave)) {
+      await page.click('.menu summary')
+      assert.ok(await open())
+      await act()
+      assert.ok(!(await open()), `${name} closes the menu of /${path}`)
+      if (name === 'Escape')
+        assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Menu')
+    }
+    await page.setViewportSize({ width: 320, height: 700 })
+    assert.ok(await fits(page), 'the bar fits 320 px')
+    assert.ok((await page.locator('.bar .go').boundingBox()).height <= 44, '"Open the app" is on one line')
+    await page.click('.menu summary')
+    assert.ok((await page.locator('.menu div').boundingBox()).x >= 0, 'the full menu is in the window')
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ media: 'print' })
+    assert.ok(await page.locator('.bar').isHidden())
+    assert.ok(await page.locator('.skip').isHidden())
+    await page.emulateMedia({ media: 'screen' })
+    const icon = await page.locator('link[rel=apple-touch-icon]').evaluate((l) => l.href)
+    assert.equal((await (await page.request.get(icon)).body()).readUInt32BE(16), 180)
+  }
+
+  // A wrong address, at any depth, gets the map of the site.
+  const lost = await b.newPage({ viewport: { width: 390, height: 844 } })
+  for (const [wrong, name] of [
+    ['views/shokwave/', 'Shock wave'],
+    ['nothing/like/this/at/all', null],
+  ]) {
+    assert.equal((await lost.goto(base + wrong)).status(), 404)
+    assert.equal(await lost.locator('meta[name=robots]').getAttribute('content'), 'noindex')
+    if (name) assert.equal(await lost.locator('#near a').textContent(), name)
+    else assert.ok(await lost.locator('#near').isHidden())
+    assert.ok(await fits(lost))
+    const broken = await lost.evaluate(async () => {
+      const local = [...document.links].map((a) => a.href).filter((u) => u.startsWith(location.origin))
+      const files = [...document.querySelectorAll('link[href], script[src], img')]
+      const all = new Set([...local, ...files.map((f) => f.src || f.href)].map((u) => u.split('#')[0]))
+      const states = await Promise.all([...all].map(async (u) => [u, (await fetch(u)).status]))
+      return states.filter(([u, status]) => status !== 200 && u !== location.href)
+    })
+    assert.deepEqual(broken, [])
+    assert.ok((await lost.locator('#site a').count()) > views.length + 20)
+  }
+  await lost.close()
+  await page.close()
+
+  // The voice gives the focus back, and a new recording does not stop because an old one did.
+  const talk = await tab(base, { viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' })
+  await ready(talk, base)
+  await look(talk, '#views')
+  await talk.locator('.tile[data-view=iris]').click()
+  await talk.click('#viewerVoice')
+  await talk.locator('.voiceBar button').press('Enter')
+  assert.equal(await talk.evaluate(() => document.activeElement.id), 'viewerVoice')
+  const both = await talk.evaluate(async () => {
+    const { speak, stop } = await import('./js/voice.js')
+    const first = speak('view/map')
+    await new Promise((done) => setTimeout(done))
+    speak('view/fog')
+    const one = await first
+    await new Promise((done) => setTimeout(done, 600))
+    const { hidden } = document.querySelector('.voiceBar')
+    stop()
+    return [one, hidden]
+  })
+  assert.deepEqual(both, [false, false])
+  await talk.close()
+  console.log('The menu closes, paper is clean, a wrong address helps, and the voice gives the focus back')
 }
 
 async function others(base) {
@@ -291,9 +637,19 @@ try {
     calm: () => story(base, { ...desk, reducedMotion: 'reduce' }, 'reduced motion'),
     tools: () => tools(base),
     clip: () => clip(base),
+    files: () => files(base),
+    large: () => large(base),
+    stop: () => stop(base),
     music: () => music(base),
+    frame: () => frame(base),
     others: () => others(base),
   }
+  // The pages below the home page have their own checks: node tests/pages.mjs docs
+  const parts = { views: viewPages, templates, play, docs }
+  for (const [part, list] of Object.entries(parts))
+    checks[part] = async () => {
+      for (const check of Object.values(list)) await check({ base, tab, ready })
+    }
   // Name one or more checks to run only those: node tests/pages.mjs phone music
   const names = process.argv.slice(2)
   for (const name of names.length ? names : Object.keys(checks)) await checks[name]()

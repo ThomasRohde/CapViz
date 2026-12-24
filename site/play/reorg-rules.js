@@ -1,7 +1,7 @@
 // The rules of Reorg studio, without a page, so that a test can load them.
 //
 //   const s = createStudio(atlas, options)     the departments, the groups that can move, and the links between the groups
-//   s.today, handoffs(s, org)                  an organization is a list: org[group] is the number of its department
+//   s.today, handoffs(s, org)                  an organisation is a list: org[group] is the number of its department
 //   const line = await frontier(s)             the fewest hand-offs that the search finds with 0, 1, 2 … moved groups
 //   steps(s, from, to)                         an order of moves and swaps that keeps every rule at each step
 //
@@ -42,8 +42,8 @@ function unique(nodes, extra) {
 }
 
 /**
- * The model as an organization.
- *   from   'domains', or 'units': the organization units of the model
+ * The model as an organisation.
+ *   from   'domains', or 'units': the organisation units of the model
  *   size   the number of capabilities of a node, when each capability stands for many smaller ones
  *   limit  the largest number of capabilities in a department
  */
@@ -84,7 +84,7 @@ export function createStudio(atlas, { from = 'domains', size = (n) => n.leaves.l
     atlas,
     from,
     groups,
-    units, // with the organization units as departments: { label, absent: names of units that have no group }
+    units, // with the organisation units as departments: { label, absent: names of units that have no group }
     departments,
     today,
     links,
@@ -106,7 +106,7 @@ function domainsOf(atlas, nodes) {
     today: nodes.map((n) => atlas.domains.indexOf(n.domain ?? n)),
   }
 }
-/** The set with the organization units, when it gives most groups a place. */
+/** The set with the organisation units, when it gives most groups a place. */
 export function unitSet(atlas) {
   const set = [...atlas.sets.values()].find(
     (s) => s.role === 'units' && s.items.filter((i) => i.nodes.length).length > 1,
@@ -146,7 +146,7 @@ function unitsOf(atlas, nodes) {
   }
 }
 
-// ---- One organization ----
+// ---- One organisation ----
 
 export const load = (s, org) => {
   const all = s.departments.map(() => 0)
@@ -187,7 +187,7 @@ export const breath = () =>
 /**
  * The fewest hand-offs with 0, 1, 2 … moved groups, as far as the search finds them: [{ moves, handoffs, org }].
  * Each entry has fewer hand-offs than the one before. The search first grows sets of moves, then tries random changes,
- * and at the end tries each exchange of one move for another. `known` are organizations from an earlier search.
+ * and at the end tries each exchange of one move for another. `known` are organisations from an earlier search.
  */
 export async function frontier(s, { wait = breath, turns = 120000, width = 100, known = [] } = {}) {
   const n = s.groups.length,
@@ -258,7 +258,7 @@ export async function frontier(s, { wait = breath, turns = 120000, width = 100, 
       })
     if (!line.length) break
   }
-  // Two: random changes that first also accept worse organizations. The price of a move makes them stay near today.
+  // Two: random changes that first also accept worse organisations. The price of a move makes them stay near today.
   for (const price of [0, 0.4, 0.8, 1.2, 1.7, 2.4]) {
     const org = s.today.slice(),
       weight = load(s, org)
@@ -305,7 +305,7 @@ export async function frontier(s, { wait = breath, turns = 120000, width = 100, 
       keep(org, moves, count)
     }
   }
-  // Three: from each good organization, one more change, or one group back and one change.
+  // Three: from each good organisation, one more change, or one group back and one change.
   const open = best.filter(Boolean)
   while (open.length) {
     const e = open.pop()
@@ -348,7 +348,7 @@ export const advice = (line, price) =>
   line.reduce((a, b) => (b.handoffs + price * b.moves < a.handoffs + price * a.moves - 1e-9 ? b : a))
 
 /**
- * The way from one organization to another, as moves and swaps: [{ moves: [[group, department]…], saved }].
+ * The way from one organisation to another, as moves and swaps: [{ moves: [[group, department]…], saved }].
  * Each step keeps the rules. When only a change of many groups at once can do that, it is one step.
  */
 export function steps(s, from, to) {
@@ -418,7 +418,7 @@ export function borders(s, org) {
     })
     .sort((p, q) => q.count - p.count)
 }
-/** For each moved group: what it saves in this organization, when all other groups stay where they are now. */
+/** For each moved group: what it saves in this organisation, when all other groups stay where they are now. */
 export function worth(s, org) {
   const now = handoffs(s, org)
   return moved(s, org)
@@ -439,7 +439,7 @@ export function worth(s, org) {
     })
     .sort((a, b) => b.saves - a.saves || a.i - b.i)
 }
-/** Two groups that have hand-offs in each of these organizations: [{ a, b, count }], the most first. */
+/** Two groups that have hand-offs in each of these organisations: [{ a, b, count }], the most first. */
 export function always(s, orgs) {
   const all = []
   s.near.forEach((near, a) => {

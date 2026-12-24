@@ -53,11 +53,12 @@
     <svg viewBox="0 0 32 32" aria-hidden="true"></svg>
     CapViz
   </p>
-  <h1>See your<br />business<br />22 ways.</h1>
+  <h1>See your<br />business<br /><span></span> ways.</h1>
   <script type="module">
     import { kit } from '../js/kit.js'
     const mark = await (await fetch('../web/mark.svg')).text()
     document.querySelector('p svg').outerHTML = mark
+    document.querySelector('h1 span').textContent = kit.views.length
     kit.picture(document.querySelector('#map'), 'territory', 860)
     await document.fonts.ready
     window.ready = true

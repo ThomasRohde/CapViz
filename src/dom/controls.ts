@@ -69,15 +69,20 @@ export class Controls {
       const input = document.createElement('input'),
         out = document.createElement('output')
       Object.assign(input, { type: 'range', min: p.min, max: p.max, step: p.step })
-      const text = (v: number) => decimal(v) + (p.unit ? ' ' + p.unit : '')
+      const text = (v: number) =>
+        p.labels?.[Math.round((v - p.min) / p.step)] ?? decimal(v) + (p.unit ? ' ' + p.unit : '')
+      const say = (v: number) => {
+        out.textContent = text(v)
+        if (p.labels) input.setAttribute('aria-valuetext', text(v))
+      }
       input.addEventListener('input', () => {
-        out.textContent = text(input.valueAsNumber)
+        say(input.valueAsNumber)
         this.set(p.key, input.valueAsNumber, true)
       })
       this.update.push((v) => {
         if (document.activeElement !== input || input.valueAsNumber !== v[p.key])
           input.value = String(v[p.key])
-        out.textContent = text(Number(v[p.key]))
+        say(Number(v[p.key]))
       })
       label.append(input, out)
       const button = document.createElement('button')

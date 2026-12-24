@@ -246,3 +246,85 @@ test('an atlas counts the links of a node, and between groups or domains', () =>
     [['a', 'b', 2]],
   )
 })
+
+/** The capabilities with their domain, one measure, and what the reader said. */
+function sheet(text, measure) {
+  const notes = []
+  const note = (m) => notes.push(m)
+  const atlas = createAtlas(fromTable(parseTable(text, { note }), { note }))
+  return {
+    names: atlas.leaves.map((l) => (l.domain === l ? '' : l.domain.name + '/') + l.name),
+    values: measure ? atlas.leaves.map((l) => atlas.number(measure, l)) : [],
+    sets: [...atlas.sets.keys()],
+    notes,
+  }
+}
+
+test('a sheet keeps each capability, also when its columns have other names', () => {
+  const rows = (a, b) =>
+    `${a},${b},Maturity,Owner\nSales,Pricing,3,Ann\nSales,Quotes,2,Bo\nOps,Payroll,4,Ann`
+  for (const [a, b] of [
+    ['Domain', 'Business Capability'],
+    ['Domain', 'Capability name'],
+    ['Domain', 'Function'],
+    ['Business area', 'Capability'],
+    ['L1 Capability', 'L2 Capability'],
+    ['Level 1', 'Level 2'],
+    ['Domain', 'Something else'],
+    ['Område', 'Forretningskapabilitet'],
+  ]) {
+    const { names, values, sets } = sheet(rows(a, b), 'Maturity')
+    assert.deepEqual(names, ['Sales/Pricing', 'Sales/Quotes', 'Ops/Payroll'], a + ', ' + b)
+    assert.deepEqual(values, [3, 2, 4], a + ', ' + b)
+    assert.deepEqual(sets, ['owner'], a + ', ' + b)
+  }
+  assert.deepEqual(
+    sheet('Capability,Domain,Category\nPricing,Sales,Core\nPayroll,Ops,Support').names,
+    ['Sales/Core/Pricing', 'Ops/Support/Payroll'].map((n) => n.replace(/\/.*\//, '/')),
+  )
+})
+
+test('a sheet says how it reads a number, and which values it leaves out', () => {
+  const euro = sheet(
+    'Domain;Capability;Maturity;Cost\nA;One;3,5;1.200\nA;Two;2,5;950\nB;Three;4;2.400,50',
+    'Cost',
+  )
+  assert.deepEqual(euro.values, [1200, 950, 2400.5])
+  assert.match(euro.notes.join(), /1\.200 is read as 1200/)
+  const tabs = sheet('Capability\tCost\nOne\t1,200\nTwo\t950\nThree\t12,400.5', 'Cost')
+  assert.deepEqual(tabs.values, [1200, 950, 12400.5])
+  const gaps = sheet('Capability,Maturity\nOne,n/a\nTwo,2\nThree,4\nFour,3', 'Maturity')
+  assert.deepEqual(gaps.values, [undefined, 2, 4, 3])
+  assert.match(gaps.notes.join(), /Maturity: one value is not a number.*n\/a/)
+  assert.deepEqual(
+    sheet('Capability,Cost\nOne,€5m\nTwo,€500k\nThree,"€1,200k"', 'Cost').values,
+    [5000, 500, 1200],
+  )
+  assert.deepEqual(sheet('Capability,Share\nOne,12%\nTwo,7.5%', 'Share').values, [12, 7.5])
+  // A code is not a number, and a column of words stays a column of words.
+  assert.equal(parseTable('ID,Capability\n1.10,One\n1.1,Two')[0].ID, '1.10')
+  assert.equal(parseTable('Capability,Phase\nOne,1\nTwo,Later\nThree,Never')[0].Phase, '1')
+})
+
+test('a sheet does not lose a row without a word', () => {
+  const twice = sheet(
+    'Domain,Capability,Maturity\nSales,Pricing,3\nOps,Payroll,2\nOps,Payroll,4',
+    'Maturity',
+  )
+  assert.deepEqual(twice.values, [3, 4])
+  assert.match(twice.notes.join(), /Ops \/ Payroll is in more than one row/)
+  const atlas = createAtlas(
+    fromTable(parseTable('Capability,Systems\nPayroll,HR\nPayroll,Bank link\nAudit,HR')),
+  )
+  assert.deepEqual(
+    atlas.sets.get('systems').items.map((i) => [i.name, i.nodes.length]),
+    [
+      ['HR', 2],
+      ['Bank link', 1],
+    ],
+  )
+  const bare = sheet('Sales,Pricing,3\nSales,Quotes,2\nOps,Payroll,4', 'Column 3')
+  assert.deepEqual(bare.names, ['Sales/Pricing', 'Sales/Quotes', 'Ops/Payroll'])
+  assert.deepEqual(bare.values, [3, 2, 4])
+  assert.match(bare.notes.join(), /first row looks like data/)
+})

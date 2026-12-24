@@ -1,4 +1,5 @@
 import type { Atlas } from '../model/atlas.js'
+import type { Node } from '../model/types.js'
 
 export interface Movement {
   readonly animations: readonly Animation[]
@@ -105,13 +106,16 @@ export function movement(
     return undefined
   }
   const down = (id: string, map: ReadonlyMap<string, Shape[]>) => {
-    const boxes = (atlas.find(id)?.leaves ?? []).flatMap(
-      (l) =>
-        map
-          .get(l.id)
-          ?.slice(0, 1)
-          .map((s) => s.box) ?? [],
-    )
+    const boxes: DOMRect[] = []
+    // The next drawing can show any level below this one.
+    const walk = (nodes: readonly Node[]) => {
+      for (const n of nodes) {
+        const s = map.get(n.id)
+        if (s) boxes.push(s[0].box)
+        else walk(n.children)
+      }
+    }
+    walk(atlas.find(id)?.children ?? [])
     if (!boxes.length) return undefined
     const x = Math.min(...boxes.map((b) => b.left)),
       y = Math.min(...boxes.map((b) => b.top))
@@ -124,7 +128,7 @@ export function movement(
   }
   const animations: Animation[] = []
   const total = Math.max(1, atlas.domains.length - 1)
-  const wait = (id: string) => ((atlas.find(id)?.domain.index ?? 0) / total) * 0.26 * duration
+  const wait = (id: string) => ((atlas.find(id)?.tone ?? 0) / total) * 0.26 * duration
   const long = duration * 0.74
   const curve = 'cubic-bezier(.62,.02,.18,1)'
   // A custom property in each keyframe keeps the work in one place. With hundreds of layers on the

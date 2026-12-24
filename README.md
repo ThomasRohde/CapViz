@@ -1,136 +1,150 @@
 # CapViz
 
-**See one capability model in 22 ways.**
+<p align="center">
+  <a href="https://thomasrohde.github.io/CapViz/">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/images/hero-dark-still.webp">
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/hero-light-still.webp">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/images/hero-dark.webp">
+      <img alt="The same 87 capabilities of an invented bank move from a plain map to a territory map, an iceberg, a shock wave and an autumn tree. Each picture answers a question, such as: Where does the money go?" src="docs/images/hero-light.webp" width="100%">
+    </picture>
+  </a>
+</p>
 
-[Open the app](https://thomasrohde.github.io/CapViz/atlas/) · [Website](https://thomasrohde.github.io/CapViz/) · [All views](docs/views.md) · [Library guide](docs/library.md) · [Your data](docs/model.md)
+A capability map shows what an organisation does. CapViz is a TypeScript library that draws one capability model in 42 ways, and each view answers one question: where the money goes, what stops when a system fails, what we can let go.
 
-![The Atlas app shows the territory map of a bank. The area of each capability is its yearly spend, and Payment Processing is selected.](docs/images/atlas.webp)
-
-A capability map tells you what an organisation does. It does not tell you where the money goes, what stops when a system fails, or if the data is too old to trust. CapViz takes one model and draws it in 22 different ways. Each view answers one question.
-
-CapViz is a TypeScript library for the browser and for Node. It has no dependencies, and it sends no data. With all views, it is about 83 KB when it is minified and compressed. The **Atlas** app shows what you can build with it.
-
-## Start
-
-CapViz is not on npm yet. Install it from GitHub. You need Node.js 22 or newer.
+**[Open the app](https://thomasrohde.github.io/CapViz/atlas/)** · [Website](https://thomasrohde.github.io/CapViz/) · [Views](https://thomasrohde.github.io/CapViz/views/) · [Docs](https://thomasrohde.github.io/CapViz/docs/) · [Templates](https://thomasrohde.github.io/CapViz/templates/) · [Examples](#examples)
 
 ```sh
-npm install github:ThomasRohde/CapViz
+npm install github:ThomasRohde/CapViz#v1.1.0
 ```
-
-Show a view in a page:
 
 ```js
 import { mount } from 'capviz'
+import model from 'capviz/models/retail-bank.json'
 
-const model = [
-  { name: 'Sales', children: [
-    { name: 'Pricing', cost: 4, maturity: 2 },
-    { name: 'Orders', cost: 9, maturity: 4 },
-  ] },
-  { name: 'Service', children: [
-    { name: 'Repairs', cost: 6, maturity: 3 },
-    { name: 'Returns', cost: 2, maturity: 1 },
-  ] },
-]
+const view = mount('#map', { model, view: 'territory', onSelect: (id) => console.log(id) })
 
-const view = mount('#map', { model, view: 'territory' })
-
-// Each capability moves to its new place.
-view.update({ view: 'relief' })
+// Later: each capability moves to its new place.
+view.update({ view: 'iceberg' })
 ```
 
-Make a file in Node, without a browser:
+CapViz is not on npm, so npm gets it from GitHub and builds it. That can take a minute, and it needs Git and Node.js 22 or newer. For pnpm, yarn and bun there is [a finished package](docs/library.md#install).
 
-```js
-import { writeFileSync } from 'node:fs'
-import { draw, toSvg } from 'capviz'
+## Try it without an install
 
-const scene = draw(model, 'territory', { frame: 'poster' })
-writeFileSync('territory.svg', toSvg(scene))
+**No code.** Open [Atlas](https://thomasrohde.github.io/CapViz/atlas/), and drop an Excel workbook or an ArchiMate file on the page. You can also paste rows. There is no sign-up, and your data stays in the browser.
 
-for (const finding of scene.findings) console.log(finding.text)
-```
-
-Or write HTML only:
+**One HTML file.** Save this as `map.html`, and open it in a browser:
 
 ```html
-<script type="module">
-  import { defineCapView } from 'capviz'
-  defineCapView()
-</script>
+<!doctype html>
+<meta charset="utf-8" />
+<div id="map"></div>
 
-<cap-view src="model.json" view="iris" controls></cap-view>
+<script type="module">
+  import { mount } from 'https://thomasrohde.github.io/CapViz/lib/capviz.js'
+
+  const model = [
+    { name: 'Sales', children: [
+      { name: 'Pricing', cost: 4, maturity: 2 },
+      { name: 'Orders', cost: 9, maturity: 4 },
+    ] },
+    { name: 'Service', children: [
+      { name: 'Repairs', cost: 6, maturity: 3 },
+      { name: 'Returns', cost: 2, maturity: 1 },
+    ] },
+  ]
+
+  mount('#map', { model, view: 'territory' })
+</script>
 ```
 
-There is also [an example for React](docs/library.md#react).
+<p><img alt="The result is a map with two countries, Sales and Service. Orders is the largest area, because it has the highest cost." src="docs/images/first-map.webp" width="560"></p>
 
-## One model, 22 questions
+## One model, 42 views
 
-![All 22 views of the same bank](docs/images/all-views.webp)
+![All 42 views of the same invented bank](docs/images/all-views.webp)
 
-| | |
+| About | Views |
 |---|---|
-| **What we do and who does it** | [Capability map](docs/views.md#capability-map), [Word map](docs/views.md#word-map), [Periodic table](docs/views.md#periodic-table), [Patchwork](docs/views.md#patchwork) |
-| **How good we are** | [Iris](docs/views.md#iris), [Behind the mean](docs/views.md#behind-the-mean), [Garden](docs/views.md#garden), [Fog](docs/views.md#fog) |
-| **Money and strategy** | [Territory map](docs/views.md#territory-map), [Relief](docs/views.md#relief), [Mobile](docs/views.md#mobile), [Sea level](docs/views.md#sea-level) |
-| **What depends on what** | [Transit map](docs/views.md#transit-map), [Contact map](docs/views.md#contact-map), [Shock wave](docs/views.md#shock-wave), [Bedrock](docs/views.md#bedrock), [Compass](docs/views.md#compass) |
-| **Time and change** | [Pulse](docs/views.md#pulse), [Score](docs/views.md#score), [Loom](docs/views.md#loom), [Redline](docs/views.md#redline), [Zipper](docs/views.md#zipper) |
+| **What we do and who does it** | [Capability map](https://thomasrohde.github.io/CapViz/views/map/) · [Deep map](https://thomasrohde.github.io/CapViz/views/deep/) · [Word map](https://thomasrohde.github.io/CapViz/views/wordmap/) · [Periodic table](https://thomasrohde.github.io/CapViz/views/periodic/) · [Patchwork](https://thomasrohde.github.io/CapViz/views/patchwork/) · [Constellations](https://thomasrohde.github.io/CapViz/views/constellations/) · [Spectrum](https://thomasrohde.github.io/CapViz/views/spectrum/) |
+| **How good we are** | [Iris](https://thomasrohde.github.io/CapViz/views/iris/) · [Behind the mean](https://thomasrohde.github.io/CapViz/views/spread/) · [Garden](https://thomasrohde.github.io/CapViz/views/garden/) · [Fog](https://thomasrohde.github.io/CapViz/views/fog/) · [Snakes and ladders](https://thomasrohde.github.io/CapViz/views/ladders/) · [Circuit board](https://thomasrohde.github.io/CapViz/views/circuit/) |
+| **Money and strategy** | [Territory map](https://thomasrohde.github.io/CapViz/views/territory/) · [Relief](https://thomasrohde.github.io/CapViz/views/relief/) · [Mobile](https://thomasrohde.github.io/CapViz/views/mobile/) · [Sea level](https://thomasrohde.github.io/CapViz/views/sealevel/) · [Receipt](https://thomasrohde.github.io/CapViz/views/receipt/) · [Fortress](https://thomasrohde.github.io/CapViz/views/fortress/) · [Orchard](https://thomasrohde.github.io/CapViz/views/orchard/) · [Autumn](https://thomasrohde.github.io/CapViz/views/autumn/) · [Balance](https://thomasrohde.github.io/CapViz/views/balance/) |
+| **What depends on what** | [Transit map](https://thomasrohde.github.io/CapViz/views/transit/) · [Contact map](https://thomasrohde.github.io/CapViz/views/contact/) · [Shock wave](https://thomasrohde.github.io/CapViz/views/shockwave/) · [Outage](https://thomasrohde.github.io/CapViz/views/outage/) · [Bedrock](https://thomasrohde.github.io/CapViz/views/bedrock/) · [Compass](https://thomasrohde.github.io/CapViz/views/compass/) · [Iceberg](https://thomasrohde.github.io/CapViz/views/iceberg/) · [Clockwork](https://thomasrohde.github.io/CapViz/views/clockwork/) · [Cell division](https://thomasrohde.github.io/CapViz/views/division/) · [Pinball](https://thomasrohde.github.io/CapViz/views/pinball/) |
+| **Time and change** | [Pulse](https://thomasrohde.github.io/CapViz/views/pulse/) · [Score](https://thomasrohde.github.io/CapViz/views/score/) · [Loom](https://thomasrohde.github.io/CapViz/views/loom/) · [Redline](https://thomasrohde.github.io/CapViz/views/redline/) · [Zipper](https://thomasrohde.github.io/CapViz/views/zipper/) · [Eyes in the dark](https://thomasrohde.github.io/CapViz/views/eyes/) · [Forecast](https://thomasrohde.github.io/CapViz/views/forecast/) · [Arrivals](https://thomasrohde.github.io/CapViz/views/arrivals/) · [Round table](https://thomasrohde.github.io/CapViz/views/table/) · [Ascent](https://thomasrohde.github.io/CapViz/views/ascent/) |
 
-A view does more than draw. It also gives you its **findings** in short sentences, such as "Five capabilities take 21% of the total", with the capabilities that each sentence is about.
+[The guide to the views](docs/views.md) has the question of each view and the data that it needs.
+
+## What you can do
+
+| You want to | Use |
+|---|---|
+| Show a model in a page, with a tooltip, a selection, zoom and keys | [`mount`](docs/library.md#a-live-view), or the element [`<cap-view>`](docs/library.md#the-element) |
+| Make an SVG file in Node or in a CI job | [`draw` and `toSvg`](docs/library.md#a-drawing) |
+| Read an Excel workbook, an ArchiMate file, CSV or pasted rows | [`openFile`](docs/library.md#open-a-file) |
+| Make a PowerPoint deck, with shapes that you can edit | [`toDeck`](docs/library.md#powerpoint) |
+| Follow a failure from hour to hour, and find the single points of failure | [`simulate` and `rank`](docs/library.md#simulate-a-failure) |
+| Show 3,000 capabilities in five levels | [Levels, a focus and a zoom that opens a group](docs/library.md#large-models) |
+| Get sentences about the data, such as "19 of 87 capabilities take 51% of the money" | [The findings of each drawing](docs/library.md#a-drawing) |
+| Know which views your data can fill | [`overview`](docs/library.md#which-views-are-ready) |
+| Answer a question that no view answers | [`defineView`](docs/custom-views.md) |
+
+This program in Node makes a deck from a workbook, and tells what a failure does:
+
+```js
+import { readFile, writeFile } from 'node:fs/promises'
+import { fromWorkbook, simulate, toDeckBytes } from 'capviz'
+import bank from 'capviz/models/retail-bank.json' with { type: 'json' }
+
+const model = await fromWorkbook(await readFile('capabilities.xlsx'))
+await writeFile('capabilities.pptx', await toDeckBytes(model))
+
+const result = simulate(bank, { fail: { id: 'payment-processing', hours: 8 } })
+for (const finding of result.findings) console.log(finding.text)
+```
 
 ## Your data
 
-Only the names are necessary. They open three views. Each thing that you add opens more.
+You do not change your data to fit CapViz. Any column or key is an attribute. CapViz knows names such as `Annual cost`, `to_be` or `Owner`, and connects them to the views that can use them. When it cannot know, you tell it. [The model](docs/model.md) explains this, and there is a [JSON schema](schema/model-v1.json).
 
-```js
-import { fromTable, overview, parseTable } from 'capviz'
+Names are sufficient to start: they open four views. A sheet with [19 rows and 11 columns](models/airline.tsv) opens 32. You can also start from one of [nine templates](https://thomasrohde.github.io/CapViz/templates/), from a bank to a small city.
 
-const model = fromTable(parseTable(sheet)) // rows from Excel, Google Sheets or a CSV file
+## What you can expect
 
-for (const { view, ready, missing } of overview(model))
-  console.log(view, ready ? 'is ready' : missing[0].hint)
-```
+- **The same input gives the same picture.** So you can compare two versions in a test or in Git.
+- **You can follow one capability.** When the view changes, each capability moves from its old place to its new one.
+- **No dependencies, no server, no data sent.** A page with one view loads about 35 KB, and all 42 views are about 320 KB ([measured after gzip](docs/library.md#import-paths-and-size)). The code for Excel, ArchiMate and PowerPoint loads only when you use it.
+- **A keyboard is sufficient.** The arrow keys go from one capability to the next, and a screen reader gets the values.
+- **Tested in Chromium, Firefox and Safari**, for each change.
 
-The [example sheet](models/airline.tsv) has 19 rows, and it opens 17 views.
+## Limits
 
-You do not change your data to fit CapViz. Any key on a capability is an attribute. CapViz reads names such as `Annual cost`, `to_be` or `Owner`, and connects them to the views that can use them. When it cannot know, you tell it. See [the model](docs/model.md) and the [JSON schema](schema/model-v1.json).
+- Some views need data that you have to collect, such as the hours until a failure is felt. `overview` tells you which.
+- On a phone, most views are a small picture of the full view. You can zoom in, and the capability map [can fill the screen](docs/recipes.md#a-map-for-a-phone).
+- The findings and the labels of the views are in English.
+- CapViz draws. It does not store your model, and it has no users or permissions.
 
-## What you can rely on
+## Examples
 
-- **The same input gives the same picture.** There is no chance in a drawing, so you can compare two versions in a test or in Git.
-- **It works in a small space.** The tests draw all views from 680 to 2400 pixels wide, in light, dark and print colours.
-- **A keyboard is sufficient.** The arrow keys go from one capability to the next, and a screen reader hears the values.
-- **The files are complete.** An SVG or a PNG can have its fonts inside, so it needs nothing from the internet.
-- **You can add a view.** Your own view gets the same data, colours, text tools, tooltips and movement. See [make a view](docs/custom-views.md).
+| Example | What it shows |
+|---|---|
+| [One HTML file](examples/one-file) | A page for your own rows, without an install |
+| [React](examples/react) | A component, and a panel that changes the selected capability |
+| [A dashboard](examples/dashboard) | Two linked views, findings that highlight, light and dark |
+| [A report in Node](examples/node-report) | An SVG file for each view and a page with the findings, for a CI job |
+| [Atlas](app) | The full app. It has no framework, and it uses only the public functions |
 
-## The Atlas app
+[The recipes](docs/recipes.md) have shorter ones: your brand colours, a poster, Vue and Svelte, SharePoint.
 
-[Open Atlas](https://thomasrohde.github.io/CapViz/atlas/), and select **Use your data**. Your sheet stays in the browser. To run the app on your computer:
+**Hear it and play it.** In Atlas, select **Listen**, and a voice explains the view. [Nine short games](https://thomasrohde.github.io/CapViz/play/) turn the invented bank into a decision. It is 02:00, and sign-in stops. [What do you restore first?](https://thomasrohde.github.io/CapViz/play/outage/)
 
-```sh
-git clone https://github.com/ThomasRohde/CapViz.git
-cd CapViz
-npm ci
-npm run dev
-```
+## Help and work on it
 
-Then open [localhost:4186](http://127.0.0.1:4186/). The app has a tour, a table that you can edit, two views side by side, and files for your slides. It uses only the public functions of the library. Read [how the app works](docs/atlas.md).
+Does a view look wrong, or do you have a question that no view answers? [Tell us](https://github.com/ThomasRohde/CapViz/issues/new/choose). To change the code, read [how to contribute](CONTRIBUTING.md). For a security problem, read [the security page](SECURITY.md). The [changelog](CHANGELOG.md) has all versions.
 
-## The layout engine
+The capability map has [its own layout engine](docs/engine.md), with a [workbench](https://thomasrohde.github.io/CapViz/workbench/), a command line and [a blind study](research/BLIND-REVIEW.md) of its layouts by AI reviewers.
 
-The capability map has its own layout engine, with a [workbench](https://thomasrohde.github.io/CapViz/workbench/), a command line and [a blind study](research/BLIND-REVIEW.md) of its layouts. It can keep the groups in their place after an edit. Read [the guide to the engine](docs/engine.md).
+## Licence
 
-## Work on CapViz
-
-```sh
-npm test               # the model, the views and the engine
-npm run test:package   # the package in an empty project
-npm run test:browser   # the workbench and the app
-npm run test:pages     # the website
-npm run verify:auto    # the frozen layout study
-```
-
-For the browser tests, run `npx playwright install chromium` first, or set `CAPVIZ_BROWSER` to the path of Chrome or Edge.
-
-The code has the [MIT license](LICENSE). The fonts have the [SIL Open Font License](fonts/LICENSE). All data in the sample models is invented.
+The code has the [MIT licence](LICENSE). The fonts have the [SIL Open Font License](fonts/LICENSE). All data in the sample models is invented.

@@ -1,101 +1,96 @@
-// The wall of views, and the viewer that opens when you select one.
-const large = new Set(['territory', 'sealevel'])
+// The wall of views, and the viewer that opens when you select one. tools/site/wall.mjs makes the
+// tiles with their pictures. This script adds the filter, and draws the large tiles from the model.
 const $ = (s) => document.querySelector(s)
+const wide = matchMedia('(min-width: 821px)')
 
-export function wall({ views, picture, open, support, fields }) {
+export function wall({ sketch, open, support }) {
   const root = $('#wall')
-  const tiles = new Map()
-  for (const view of views) {
-    const tile = document.createElement('button')
-    tile.type = 'button'
-    tile.className = 'tile' + (large.has(view.id) ? ' large' : '')
-    const ask = document.createElement('b')
-    ask.textContent = view.question
-    const art = document.createElement('span')
-    art.className = 'art'
-    const name = document.createElement('span')
-    name.className = 'name'
-    const title = document.createElement('span')
-    title.textContent = view.title
-    const needs = document.createElement('span')
-    name.append(title, needs)
-    tile.append(ask, art, name)
-    tile.addEventListener('click', () => open(view.id))
-    root.append(tile)
-    tiles.set(view.id, { tile, art, needs, view })
-  }
-  const more = document.createElement('a')
-  more.className = 'tile more'
-  more.href = 'atlas/'
-  more.innerHTML = '<b>See all of them move in the app.</b>'
-  root.append(more)
+  const tiles = new Map([...root.querySelectorAll('.tile[data-view]')].map((el) => [el.dataset.view, el]))
+  root.addEventListener('click', (e) => {
+    const tile = e.target.closest('.tile[data-view]')
+    // A tile is a link to the page of the view, so a new tab still works.
+    if (!tile || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    open(tile.dataset.view)
+  })
 
-  // Draw a view a short time before its tile comes into sight.
-  const near = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries)
-        if (e.isIntersecting) {
-          near.unobserve(e.target)
-          const { art, tile, view } = tiles.get(e.target.dataset.view)
-          const drawn = picture(art, view.id)
-          tile.style.setProperty('--ground', drawn.ground)
-          tile.style.setProperty('--tile-ink', drawn.ink)
-        }
-    },
-    { rootMargin: '60% 0px' },
-  )
-  for (const [id, { tile }] of tiles) {
-    tile.dataset.view = id
-    near.observe(tile)
+  // The large tiles get a sharp drawing with its slow movements in the place of the picture. A phone
+  // keeps the pictures. One drawing can need a third of a second, so each one waits for its turn, and
+  // all of them wait while the page scrolls.
+  const queue = new Set()
+  const visible = new Set()
+  let moved = 0
+  let waiting = 0
+  addEventListener('scroll', () => (moved = performance.now()), { passive: true })
+  const work = () => {
+    waiting = 0
+    const [tile] = queue
+    if (!tile) return
+    if (wide.matches && performance.now() - moved > 140) {
+      queue.delete(tile)
+      const art = tile.querySelector('.art')
+      sketch(art, tile.dataset.view, getComputedStyle(tile).getPropertyValue('--ground'))
+      art.classList.add('drawn')
+    }
+    wait()
   }
+  const wait = () => (waiting ||= setTimeout(() => (window.requestIdleCallback ?? setTimeout)(work), 90))
+  const seen = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      target.classList.toggle('cv-alive', isIntersecting)
+      if (isIntersecting) visible.add(target)
+      else visible.delete(target)
+    }
+    fill()
+  })
+  // A closed tile keeps its pale picture, and the words about its data can take the room.
+  const fill = () => {
+    queue.clear()
+    for (const tile of visible) if (!tile.matches('.shut') && !tile.querySelector('svg')) queue.add(tile)
+    if (queue.size && wide.matches) wait()
+  }
+  for (const tile of root.querySelectorAll('.tile.large')) seen.observe(tile)
 
   // The data chips. The library itself says which views a model supports.
   const have = $('#have')
-  const chip = (id, label, fixed) => {
-    const l = document.createElement('label')
-    const box = document.createElement('input')
-    box.type = 'checkbox'
-    box.id = 'have-' + id
-    box.checked = true
-    box.disabled = !!fixed
-    box.value = id
-    l.append(box, label)
-    have.append(l)
-    return box
-  }
-  chip('names', 'Names', true)
-  const boxes = fields.map((f) => chip(f.id, f.label))
   const update = () => {
-    const missing = boxes.filter((b) => !b.checked).map((b) => b.value)
+    const missing = [...have.querySelectorAll('input:not(:checked)')].map((b) => b.value)
     const state = support(missing)
     let count = 0
-    for (const [id, { tile, needs }] of tiles) {
+    for (const [id, tile] of tiles) {
       const ready = state.get(id)
       tile.classList.toggle('shut', !ready.ok)
-      needs.textContent = ready.ok ? '' : 'Needs ' + ready.needs
+      tile.querySelector('.name > :last-child').textContent = ready.ok ? '' : 'Needs ' + ready.needs
       count += ready.ok
     }
     $('#openCount').textContent =
       count === tiles.size ? `All ${count} views are open.` : `${count} of ${tiles.size} views are open.`
+    // On a phone, the open views come first in each row.
+    for (const row of root.querySelectorAll('.tiles')) row.scrollTo({ left: 0 })
+    fill()
   }
   have.addEventListener('change', update)
-  update()
+  // The reader can be faster than the library.
+  if (have.querySelector('input:not(:checked)')) update()
+  return [...tiles.keys()]
 }
 
-export function viewer({ views, live, link }) {
+export function viewer({ order, view, live, link }) {
   const dialog = $('#viewer')
   const sheet = $('#viewerSheet')
   let handle
   let i = 0
   const show = (n) => {
-    i = (n + views.length) % views.length
-    const view = views[i]
-    handle = live(sheet, view.id, handle)
+    i = (n + order.length) % order.length
+    const { id, title, question } = view(order[i])
+    handle = live(sheet, id, handle)
     dialog.style.setProperty('--ground', handle.scene.ground)
     dialog.style.setProperty('--tile-ink', handle.scene.ink)
-    $('#viewerName').textContent = view.title
-    $('#viewerAsk').textContent = view.question
-    $('#viewerOpen').href = link(view.id)
+    $('#viewerName').textContent = title
+    $('#viewerAsk').textContent = question
+    $('#viewerOpen').href = link(id)
+    $('#viewerMore').href = `views/${id}/`
+    $('#viewerVoice').dataset.voice = 'view/' + id
   }
   const close = () => dialog.close()
   $('#viewerPrev').addEventListener('click', () => show(i - 1))
@@ -115,6 +110,6 @@ export function viewer({ views, live, link }) {
   return (id) => {
     dialog.showModal()
     document.documentElement.style.overflow = 'hidden'
-    show(views.findIndex((v) => v.id === id))
+    show(order.indexOf(id))
   }
 }

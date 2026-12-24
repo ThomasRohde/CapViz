@@ -171,7 +171,7 @@ const broken =
   /undefined|NaN|Infinity|null|\[object|\bone (?:capabilities|others|steps|links|months|hours|levels|points|programmes|groups|domains) |  | \.|\.\.|\bNo \w+ are\b|\b(?:two|three|four|five|\d\d) (?:capability|group|domain|link|programme|level|month)\b/
 
 /** Reads the stories of one paper. Returns how many sentences it checked. */
-function audit(atlas, { now, place = 'organization' } = {}) {
+function audit(atlas, { now, place = 'organisation' } = {}) {
   const c = rules.newsroom(atlas, { place, month: now }),
     F = facts(atlas, c.now),
     { L } = F,
@@ -1876,7 +1876,7 @@ function family(fresh, gone, moved, named, was, leaf, same) {
 }
 
 /** Reads the special edition: two versions of a model. The versions keep their ids, so a pair is an id in both. */
-function special(before, after, { now, place = 'organization' } = {}) {
+function special(before, after, { now, place = 'organisation' } = {}) {
   const c = rules.newsroom(after, { place, month: now }),
     o = rules.newsroom(before, { place, month: now }),
     d = rules.differences(o, c)

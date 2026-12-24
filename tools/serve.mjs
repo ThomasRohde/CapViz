@@ -9,6 +9,7 @@ const types = {
   '.json': 'application/json',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.mp4': 'video/mp4',
   '.mp3': 'audio/mpeg',
   '.vtt': 'text/vtt; charset=UTF-8',
@@ -16,7 +17,11 @@ const types = {
   '.md': 'text/plain; charset=UTF-8',
   '.txt': 'text/plain; charset=UTF-8',
   '.tsv': 'text/plain; charset=UTF-8',
+  '.csv': 'text/csv; charset=UTF-8',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.xml': 'application/xml',
   '.woff2': 'font/woff2',
+  '.tgz': 'application/gzip',
 }
 const pages = process.argv.includes('--pages')
 const port = Number(process.env.PORT ?? (pages ? 4187 : process.argv[2]) ?? 4186)
@@ -59,8 +64,11 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, head)
     res.end(file)
   } catch {
-    res.writeHead(404)
-    res.end('Not found')
+    // GitHub Pages shows 404.html for each address that does not exist.
+    const file = pages && fileURLToPath(new URL('../.tmp/pages/CapViz/404.html', import.meta.url))
+    const page = file && (await readFile(file).catch(() => null))
+    res.writeHead(404, page ? { 'Content-Type': types['.html'], 'Cache-Control': 'no-store' } : {})
+    res.end(page || 'Not found')
   }
 })
 // When the port is in use, try the next ones, then let the system pick one.

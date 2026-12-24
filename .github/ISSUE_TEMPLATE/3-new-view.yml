@@ -1,0 +1,38 @@
+name: An idea for a new view
+description: Start with a question that no view answers.
+labels: [enhancement]
+body:
+  - type: input
+    id: question
+    attributes:
+      label: Which question does the view answer?
+      description: One question, in the words of the person who asks it. Each view of CapViz has a different one.
+      placeholder: If this capability stops, who feels it, and how soon?
+    validations:
+      required: true
+  - type: textarea
+    id: who
+    attributes:
+      label: Who asks it, and what do they do with the answer?
+      placeholder: The person who plans for failures. They decide what to repair first.
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Which data does it need?
+      description: Think of the data that an organisation really has.
+      placeholder: The links between capabilities, with the hours until a failure is felt.
+    validations:
+      required: true
+  - type: textarea
+    id: picture
+    attributes:
+      label: How can it look?
+      description: Words, a sketch, or a link to a picture that you like. This is optional.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Your part
+      options:
+        - label: I want to make this view, or a part of it.

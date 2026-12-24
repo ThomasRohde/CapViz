@@ -1,181 +1,3 @@
-:root {
-  --ink: #102b35;
-  --night: #0e2430;
-  --quiet: #46606a;
-  --jade: #087961;
-  --deep: #05503f;
-  --sun: #ffcf4a;
-  --line: #ccd8dc;
-  --sign: 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif;
-  --gutter: max(clamp(20px, 5vw, 88px), env(safe-area-inset-left, 0px));
-  color: var(--ink);
-  background: #fff;
-  font:
-    18px/1.5 'DM Sans',
-    'Segoe UI',
-    Arial,
-    sans-serif;
-  scroll-padding-top: 64px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  :root {
-    scroll-behavior: smooth;
-  }
-}
-* {
-  box-sizing: border-box;
-  min-width: 0;
-}
-body {
-  margin: 0;
-  overflow-x: clip;
-}
-h1,
-h2,
-p,
-figure,
-ul,
-fieldset,
-pre {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-h1,
-h2 {
-  font-family: var(--sign);
-  font-weight: 700;
-  line-height: 0.96;
-  letter-spacing: -0.012em;
-  text-wrap: balance;
-}
-h1 {
-  font-size: clamp(50px, 7.2vw, 128px);
-}
-h2 {
-  font-size: clamp(42px, 5.4vw, 92px);
-}
-p {
-  text-wrap: pretty;
-}
-a {
-  color: inherit;
-  text-underline-offset: 4px;
-}
-button,
-textarea {
-  font: inherit;
-  color: inherit;
-}
-button {
-  cursor: pointer;
-}
-[hidden] {
-  display: none !important;
-}
-:focus-visible {
-  outline: 3px solid var(--sun);
-  outline-offset: 3px;
-  box-shadow: 0 0 0 3px var(--ink);
-}
-.skip {
-  position: fixed;
-  z-index: 20;
-  left: 12px;
-  top: -80px;
-  padding: 12px 18px;
-  background: var(--sun);
-  color: var(--ink);
-}
-.skip:focus {
-  top: 12px;
-}
-
-/* Bar */
-.bar {
-  position: fixed;
-  z-index: 10;
-  inset: 0 0 auto;
-  height: 64px;
-  padding-inline: var(--gutter);
-  display: flex;
-  align-items: center;
-  gap: 28px;
-  font-size: 16px;
-  font-weight: 550;
-  color: var(--bar-ink, var(--ink));
-  background: var(--bar, transparent);
-}
-.bar a {
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-}
-.bar nav {
-  display: flex;
-  gap: 26px;
-  margin-inline: auto 0;
-}
-.bar nav a:hover {
-  text-decoration: underline;
-}
-.brand {
-  gap: 10px;
-  font: 700 26px/1 var(--sign);
-}
-.go {
-  padding: 0 18px;
-  border-radius: 6px;
-  background: var(--bar-ink, var(--jade));
-  color: var(--bar, #fff);
-}
-.go:hover {
-  opacity: 0.85;
-}
-.button {
-  display: inline-flex;
-  align-items: center;
-  min-height: 54px;
-  padding: 0 26px;
-  border: 0;
-  border-radius: 6px;
-  background: var(--jade);
-  color: #fff;
-  font-size: 18px;
-  font-weight: 650;
-  text-decoration: none;
-}
-.button:hover {
-  background: var(--deep);
-}
-.button.quiet {
-  background: transparent;
-  color: inherit;
-  box-shadow: inset 0 0 0 2px currentColor;
-}
-.button.quiet:hover {
-  background: rgb(128 128 128 / 0.18);
-}
-.button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-.link {
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
 /* The stage and the story */
 .tale {
   position: relative;
@@ -208,6 +30,16 @@ button {
   overflow: visible;
   transform-origin: 0 0;
 }
+/* These views have a landscape of their own. It becomes the ground of the page at its edges. */
+.layers
+  :is([data-scene='iceberg'], [data-scene='constellations'], [data-scene='autumn'], [data-scene='eyes'])
+  > svg {
+  overflow: hidden;
+  mask-image:
+    linear-gradient(90deg, transparent, #000 7%, #000 97%, transparent),
+    linear-gradient(transparent, #000 5%, #000 95%, transparent);
+  mask-composite: intersect;
+}
 .step {
   position: relative;
   height: 190vh;
@@ -239,8 +71,10 @@ button {
 .words h2 {
   font-size: clamp(42px, 5vw, 88px);
 }
+/* The words of the opening have 42% of the width. The name of the picture is at the right end. */
 .opening .words {
-  width: 42%;
+  width: 100%;
+  padding-right: 58%;
 }
 .words a,
 .words button {
@@ -324,14 +158,17 @@ button {
   grid-row: span 4;
   align-self: start;
 }
-.film,
 .views,
-.app,
-.score,
 .yours,
+.app,
+.trades,
 .code,
+.games,
+.score,
+.film,
 .last {
   padding: clamp(72px, 9vw, 150px) var(--gutter);
+  background: #fff;
 }
 .sheet {
   position: relative;
@@ -340,24 +177,42 @@ button {
 .sheet > svg {
   display: block;
 }
+/* The score is drawn when the reader comes near. Its place is free from the start. */
+#sheet {
+  min-height: max(494px, (100vw - 2 * var(--gutter)) * 0.573);
+}
 
 .film {
   background: var(--night);
   color: #fff;
 }
+/* The picture is behind the video, and the video is empty until it plays. A picture can wait until
+   the reader comes near, but the poster of a video cannot. */
 .screen {
   position: relative;
+}
+.screen img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.screen video {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.film .screen {
   margin-top: clamp(32px, 4vw, 64px);
   aspect-ratio: 16 / 9;
   max-height: 84vh;
   margin-inline: auto;
 }
-.screen video {
-  width: 100%;
+.film video {
   height: 100%;
-  display: block;
   object-fit: contain;
-  background: #0a1c26;
 }
 .play {
   position: absolute;
@@ -432,60 +287,89 @@ button {
 .open {
   font-weight: 650;
 }
+/* Each group has a sign, then its views. tools/site/wall.mjs calculates the place of each tile, so
+   no cell stays empty: `--wide` for six columns and `--narrow` for four. */
 .wall {
   margin: clamp(40px, 5vw, 80px) calc(-1 * var(--gutter)) 0;
+}
+.ask {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-flow: dense;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: minmax(max(276px, 19.4vw), auto);
+}
+.ask > .tiles {
+  display: contents;
+}
+.ask > header {
+  container-type: inline-size;
+  grid-area: var(--wide);
+  padding: 20px 22px;
+  background: var(--ground);
+  color: var(--tile-ink);
+  font-size: 17px;
+  line-height: 1.35;
+}
+.ask h3 {
+  margin: 0 0 12px;
+  font: 700 clamp(38px, 19cqi, 104px) / 0.94 var(--sign);
+  letter-spacing: -0.012em;
 }
 .tile {
   position: relative;
-  aspect-ratio: 1;
-  padding: 22px 24px;
+  grid-area: var(--wide);
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  border: 0;
   overflow: clip;
-  text-align: left;
   background: var(--ground, #edf1f3);
   color: var(--tile-ink, var(--ink));
+  text-decoration: none;
 }
 .tile b {
-  font: 700 clamp(22px, 1.9vw, 32px) / 1.02 var(--sign);
+  padding: 18px 18px 0;
+  font: 700 clamp(20px, 1.6vw, 30px) / 1.04 var(--sign);
   text-wrap: balance;
 }
-.tile.large {
-  grid-column: span 2;
-  grid-row: span 2;
-  padding: 34px 38px;
-}
-.tile.large b {
-  font-size: clamp(34px, 3.4vw, 60px);
+.tile .name {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  padding: 5px 18px 10px;
+  font-size: 15px;
+  font-weight: 550;
 }
 .tile .art {
   flex: 1;
-  display: block;
   position: relative;
   min-height: 0;
   transition: scale 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
-.tile .art svg {
+.tile :is(img, svg) {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
 }
-.tile .name {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 15px;
-  font-weight: 600;
+/* A white picture takes the ground of its group. */
+.tile.white img {
+  mix-blend-mode: multiply;
+}
+.tile .drawn img {
+  visibility: hidden;
+}
+.tile.large b {
+  padding: 28px 30px 0;
+  font-size: clamp(32px, 3vw, 58px);
+}
+.tile.large .name {
+  padding: 8px 30px 14px;
+  font-size: 16px;
 }
 .tile:hover .art,
 .tile:focus-visible .art {
-  scale: 1.05;
+  scale: 1.04;
 }
 .tile:focus-visible {
   z-index: 1;
@@ -500,17 +384,19 @@ button {
   filter: grayscale(1);
   opacity: 0.16;
 }
-.tile.more {
-  background: var(--jade);
+.more {
+  display: flex;
+  align-items: center;
+  min-height: 96px;
+  padding: 20px var(--gutter);
+  margin: 0 calc(-1 * var(--gutter));
+  background: var(--night);
   color: #fff;
+  font: 700 clamp(26px, 2.6vw, 44px) / 1 var(--sign);
   text-decoration: none;
-  justify-content: flex-end;
-  aspect-ratio: auto;
 }
-@media (min-width: 1101px) {
-  .tile.more {
-    display: none;
-  }
+.more:hover {
+  text-decoration: underline;
 }
 
 /* The clip of the app. Each step has a line that fills while the clip plays. */
@@ -523,11 +409,7 @@ button {
   margin: clamp(32px, 4vw, 64px) auto 0;
 }
 .clip video {
-  display: block;
-  width: 100%;
-  height: auto;
   aspect-ratio: 8 / 5;
-  background: #fff;
 }
 .deck {
   display: flex;
@@ -535,18 +417,20 @@ button {
 }
 .clip .round {
   margin-top: 14px;
+}
+:is(.clip, .hours) .round {
   background: var(--ink);
   color: #fff;
 }
-.clip .round svg {
+:is(.clip, .hours) .round svg {
   fill: currentColor;
   stroke: none;
 }
-.clip .round .go,
-.clip .round[data-paused] .pause {
+:is(.clip, .hours) .round .go,
+:is(.clip, .hours) .round[data-paused] .pause {
   display: none;
 }
-.clip .round[data-paused] .go {
+:is(.clip, .hours) .round[data-paused] .go {
   display: block;
 }
 .beats {
@@ -581,8 +465,364 @@ button {
   font-weight: 700;
 }
 
+/* A place for a file of the reader. */
+.drop {
+  margin-top: clamp(40px, 5vw, 80px);
+}
+.slot {
+  padding: clamp(24px, 3vw, 48px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 20px clamp(32px, 6vw, 110px);
+  align-items: center;
+  border: 3px dashed var(--ink);
+  border-radius: 10px;
+}
+.slot h3 {
+  margin: 0;
+  max-width: 9em;
+  font: 700 clamp(34px, 4vw, 68px) / 0.98 var(--sign);
+  letter-spacing: -0.012em;
+}
+.slot > div {
+  display: grid;
+  gap: 18px;
+}
+.slot label {
+  position: relative;
+  cursor: pointer;
+}
+.slot input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.slot label:has(:focus-visible) {
+  outline: 3px solid var(--sun);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--ink);
+}
+#fileNote {
+  padding: 18px 0 14px;
+  scroll-margin-top: 64px;
+  font-weight: 650;
+}
+#fileNote:empty {
+  display: none;
+}
+#fileNote.bad {
+  margin-top: 14px;
+  padding: 14px 18px;
+  background: #fff;
+  border-radius: 6px;
+}
+#fileNote.bad + .result {
+  margin-top: 14px;
+}
+.drop .sheet {
+  height: clamp(340px, 46vw, 72vh);
+}
+.drop .line {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  padding-block: 14px;
+}
+.dropAll {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--sun);
+  pointer-events: none;
+}
+.dropAll p {
+  max-width: 9em;
+  font: 700 clamp(48px, 9vw, 150px) / 0.95 var(--sign);
+  text-align: center;
+}
+
+/* The large model. The map goes to the edges of the window. */
+.atscale {
+  padding: clamp(72px, 9vw, 150px) var(--gutter) clamp(40px, 5vw, 80px);
+  background: var(--night);
+  color: #fff;
+}
+.where {
+  margin: clamp(28px, 4vw, 60px) 0 20px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 48px;
+}
+.where .figure {
+  flex: none;
+  color: #9fd4e4;
+}
+.where .figure {
+  max-width: none;
+}
+.where .figure span {
+  max-width: 9em;
+}
+.stop .figure span {
+  max-width: 4.5em;
+}
+.where ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  align-items: baseline;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+  font-weight: 650;
+}
+/* Not `justify-content`: with it, nobody can scroll back to the first name. */
+.where li:first-child {
+  margin-left: auto;
+}
+.where .link {
+  min-height: 0;
+  padding: 6px 0;
+}
+.where li + li::before {
+  content: '/';
+  margin: 0 10px;
+  opacity: 0.55;
+}
+.deep {
+  position: relative;
+  height: min(76vh, 62vw);
+  margin-inline: calc(20px - var(--gutter));
+}
+.deep :is(.live, img) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.deep img {
+  object-fit: contain;
+  object-position: 50% 0;
+}
+.deep.ready picture {
+  display: none;
+}
+.under {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px 32px;
+  font-size: 16px;
+  color: #cfdde2;
+}
+.tools {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.finger {
+  display: none;
+}
+@media (pointer: coarse) {
+  .mouse {
+    display: none;
+  }
+  .finger {
+    display: inline;
+  }
+}
+/* site/js/view-find.js makes this field. */
+.seek {
+  position: relative;
+}
+.seek label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-weight: 650;
+}
+.seek input {
+  min-height: 48px;
+  width: min(320px, 50vw);
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+.seek ul {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  bottom: calc(100% + 8px);
+  width: max(100%, min(460px, 88vw));
+  padding: 6px 0;
+  list-style: none;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 10px 40px rgb(0 0 0 / 0.5);
+}
+.seek li:not(:has(button)) {
+  padding: 12px 16px;
+}
+.seek li button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 16px;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.seek li button:is(:hover, :focus-visible) {
+  background: #dbe6e9;
+}
+.seek small {
+  display: block;
+  font-size: 14px;
+  font-weight: 450;
+}
+.hush {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The industries, as large words. */
+.trades {
+  background: #fff6dd;
+}
+.trades ul {
+  margin-top: clamp(28px, 4vw, 56px);
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.55em;
+  font: 700 clamp(36px, 6.4vw, 112px) / 1.08 var(--sign);
+  letter-spacing: -0.012em;
+}
+.trades li:nth-child(4n + 2) {
+  color: var(--jade);
+}
+.trades li:nth-child(4n + 3) {
+  color: #a8482a;
+}
+.trades li:nth-child(4n + 4) {
+  color: #5b46a8;
+}
+.trades li a {
+  display: block;
+  text-decoration: none;
+}
+.trades li a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.12em;
+}
+
 .score {
   background: var(--sun);
+}
+
+/* A failure, hour by hour. */
+.stop {
+  padding: clamp(72px, 9vw, 150px) var(--gutter) clamp(48px, 6vw, 96px);
+  background: #fbeee6;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chips button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  font-size: 16px;
+  font-weight: 550;
+}
+.chips button[aria-pressed='true'] {
+  background: var(--ink);
+  color: #fff;
+}
+.stop .figure {
+  color: #a8482a;
+}
+.stop .figure output {
+  min-width: 2.5em;
+}
+.hours {
+  flex: 0 1 640px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 16px;
+}
+.hours p {
+  grid-column: 1 / -1;
+  min-height: 3em;
+  display: flex;
+  align-items: flex-end;
+  font-size: 21px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.hours input {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: #a8482a;
+  cursor: pointer;
+}
+#stopSheet {
+  height: min(74vh, 58vw);
+}
+
+/* Three of the games. The first one is the largest. */
+.games {
+  background: #17302b;
+  color: #fff;
+}
+.boards {
+  margin-top: clamp(32px, 4vw, 64px);
+  display: grid;
+  grid-template: 1fr 1fr / minmax(0, 2.12fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.boards a:first-child {
+  grid-row: span 2;
+}
+.boards a {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font: 700 26px/1.1 var(--sign);
+  text-decoration: none;
+}
+.boards a:hover {
+  text-decoration: underline;
+}
+.boards img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
 }
 .paper {
   margin-top: clamp(32px, 4vw, 64px);
@@ -754,15 +994,14 @@ button {
 }
 .install code {
   display: block;
-  overflow-x: auto;
   padding: 14px 18px;
   background: #edf1f3;
   font:
-    clamp(12px, 3.4vw, 16px) / 1.5 ui-monospace,
+    clamp(14px, 1.3vw, 16px) / 1.5 ui-monospace,
     'Cascadia Code',
     Consolas,
     monospace;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 #codeSheet {
   min-height: 360px;
@@ -796,170 +1035,20 @@ button {
   display: none;
 }
 
-/* The hall of posters */
-.hall {
-  position: relative;
-  height: 420vh;
-  background: #f4f1ec;
-}
-.room {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  height: 100svh;
-  overflow: clip;
-  perspective: 820px;
-  perspective-origin: 50% 47%;
-}
-.walk {
-  --half: 820px;
-  --tall: 1060px;
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform-style: preserve-3d;
-}
-.side {
-  position: absolute;
-  backface-visibility: hidden;
-}
-.floor,
-.roof {
-  width: calc(2 * var(--half));
-  height: calc(var(--depth) + 900px);
-  left: calc(-1 * var(--half));
-  top: 0;
-  transform-origin: 50% 0;
-}
-.floor {
-  background:
-    linear-gradient(90deg, #a8937666, #fff6 50%, #a8937666),
-    repeating-linear-gradient(90deg, #c6b395 0 163px, #bca888 163px 164px);
-  transform: translate3d(0, calc(var(--tall) / 2), calc(-1 * var(--depth))) rotateX(-90deg) scaleY(-1);
-  backface-visibility: visible;
-}
-.roof {
-  background: linear-gradient(90deg, #ece7de 24%, #fff 25% 75%, #ece7de 76%);
-  transform: translate3d(0, calc(var(--tall) / -2), calc(-1 * var(--depth))) rotateX(-90deg) scaleY(-1);
-  backface-visibility: visible;
-}
-.west,
-.east {
-  width: calc(var(--depth) + 900px);
-  height: var(--tall);
-  top: calc(var(--tall) / -2);
-  left: 0;
-  transform-origin: 0 50%;
-  backface-visibility: visible;
-}
-.west {
-  background: linear-gradient(90deg, #e2dcd1, #f6f3ed);
-  transform: translate3d(calc(-1 * var(--half)), 0, calc(-1 * var(--depth))) rotateY(-90deg);
-}
-.east {
-  background: linear-gradient(90deg, #d9d2c5, #ece7de);
-  transform: translate3d(var(--half), 0, calc(-1 * var(--depth))) rotateY(-90deg);
-}
-.far {
-  width: calc(2 * var(--half));
-  height: var(--tall);
-  left: calc(-1 * var(--half));
-  top: calc(var(--tall) / -2);
-  transform: translateZ(calc(-1 * var(--depth)));
-  background: var(--jade);
-  color: #fff;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 30px;
-  padding: 0 220px;
-  text-align: center;
-  font-size: 26px;
-}
-.far h2 {
-  font-size: 128px;
-}
-.prints {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
-}
-.prints .button {
-  background: #fff;
-  color: var(--ink);
-}
-.prints .button:hover {
-  background: var(--sun);
-}
-.poster {
-  position: absolute;
-  width: 1020px;
-  height: 740px;
-  left: -510px;
-  top: -400px;
-  padding: 34px 38px 26px;
-  border: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  text-align: left;
-  background: var(--ground, #fff);
-  color: var(--tile-ink, var(--ink));
-  box-shadow:
-    0 26px 50px -12px rgb(60 44 20 / 0.42),
-    0 2px 6px rgb(60 44 20 / 0.3);
-}
-.poster b {
-  font: 700 58px/1 var(--sign);
-}
-.poster .art {
-  position: relative;
-  flex: 1;
-}
-.poster .art svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.poster.left {
-  transform: translate3d(calc(-1 * var(--half) + 4px), 0, var(--z)) rotateY(90deg);
-}
-.poster.right {
-  transform: translate3d(calc(var(--half) - 4px), 0, var(--z)) rotateY(-90deg);
-}
-
 .last {
-  background: var(--ink);
-  color: #fff;
+  background: #bfe3ea;
   display: grid;
   gap: 40px;
+}
+.prints {
+  font-size: 18px;
+}
+.prints .link {
+  margin-right: 14px;
 }
 .last h2 {
   max-width: 12em;
   font-size: clamp(50px, 8vw, 140px);
-}
-footer {
-  padding: 48px var(--gutter) 56px;
-  background: var(--ink);
-  color: #cfdde2;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: 32px 80px;
-  font-size: 16px;
-}
-footer nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 28px;
-  justify-content: flex-end;
-  align-content: flex-start;
-}
-footer nav a {
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
 }
 
 dialog {
@@ -987,6 +1076,10 @@ dialog[open] {
 .viewerBar h2 {
   font-size: 34px;
 }
+.viewerBar .link {
+  display: inline-flex;
+  align-items: center;
+}
 .viewerBar p {
   flex: 1;
   margin-left: 10px;
@@ -998,13 +1091,17 @@ dialog[open] {
   background: none !important;
 }
 
+@media (max-width: 1240px) {
+  .ask {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(max(276px, 29vw), auto);
+  }
+  .ask > header,
+  .tile {
+    grid-area: var(--narrow);
+  }
+}
 @media (max-width: 1100px) {
-  .wall {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .tile.more {
-    grid-column: span 2;
-  }
   .band {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -1017,18 +1114,13 @@ dialog[open] {
   }
 }
 @media (max-width: 820px) {
-  .bar nav {
-    display: none;
-  }
-  .go {
-    margin-left: auto;
-  }
   .text,
-  footer {
+  .slot {
     grid-template-columns: minmax(0, 1fr);
   }
-  footer nav {
-    justify-content: flex-start;
+  .drop .sheet {
+    height: 118vw;
+    max-height: 70svh;
   }
   .words,
   .opening .words {
@@ -1050,24 +1142,127 @@ dialog[open] {
     bottom: 14px;
     font-size: 15px;
   }
+  .now a {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
   .figure output {
     font-size: 72px;
   }
-  .wall {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* One row for each group. The next tile looks in at the right, so a finger finds the others. */
+  .ask {
+    display: block;
+    background: var(--ground);
   }
-  .tile {
-    padding: 16px;
+  .ask > header {
+    padding: 22px var(--gutter) 14px;
+  }
+  .ask h3 {
+    margin-bottom: 4px;
+    font-size: 40px;
+  }
+  .ask > .tiles {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .tile,
+  .tile.large {
+    flex: 0 0 min(74vw, 330px);
+    min-height: 330px;
+    scroll-snap-align: start;
+  }
+  .tile b,
+  .tile.large b {
+    padding: 18px 18px 0;
+    font-size: 26px;
+  }
+  .tile .name,
+  .tile.large .name {
+    padding: 5px 18px 10px;
+    font-size: 15px;
+  }
+  .tile .art {
+    flex: none;
+    margin-top: auto;
+    aspect-ratio: 8 / 5;
+  }
+  .tile.shut {
+    order: 1;
+  }
+  .where {
+    flex-direction: column;
+    align-items: stretch;
+    margin-bottom: 4px;
+  }
+  .where ol {
+    min-height: 44px;
+  }
+  .where li:first-child {
+    margin-left: 0;
+  }
+  #stopSheet {
+    height: 200vw;
+    margin-inline: calc(8px - var(--gutter));
+  }
+  .hours {
+    flex: none;
+  }
+  .hours p {
+    min-height: 2.6em;
+    font-size: 18px;
+  }
+  .stop .figure output {
+    min-width: 2.4em;
+  }
+  /* The page must still move under a finger, so the map does not fill the screen. */
+  .deep {
+    height: 66vh;
+    height: 66svh;
+    margin-inline: calc(8px - var(--gutter));
+  }
+  .under {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .seek {
+    flex: 1;
+  }
+  .seek label {
+    display: block;
+  }
+  .seek input {
+    width: 100%;
+  }
+  .tools {
+    align-items: flex-end;
   }
   .beats {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
   }
+  .boards {
+    grid-template: auto auto / repeat(2, minmax(0, 1fr));
+  }
+  .boards a:first-child {
+    grid-row: auto;
+    grid-column: 1 / -1;
+  }
   .beats button {
     padding: 14px 0 12px;
   }
+  /* The name and the round buttons, then the question, then the links. */
   .viewerBar {
     flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .viewerBar .link {
+    order: 6;
+    font-size: 16px;
   }
   .viewerBar p {
     order: 5;
@@ -1079,9 +1274,10 @@ dialog[open] {
     font-size: 28px;
   }
   #viewerOpen {
-    order: 6;
+    order: 7;
+    margin-left: auto;
     min-height: 44px;
-    padding: 0 14px;
+    padding: 0 12px;
     font-size: 16px;
   }
 }
@@ -1095,8 +1291,7 @@ dialog[open] {
     font-size: 34px;
   }
   .opening .actions {
-    flex-wrap: nowrap;
-    gap: 10px;
+    gap: 8px 10px;
   }
   .opening .button {
     min-height: 44px;
@@ -1105,20 +1300,6 @@ dialog[open] {
   }
 }
 @media (max-width: 480px) {
-  .wall {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .tile,
-  .tile.large,
-  .tile.more {
-    grid-column: auto;
-    grid-row: auto;
-    aspect-ratio: 5 / 4;
-    padding: 20px;
-  }
-  .tile.large b {
-    font-size: 32px;
-  }
   .band {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1130,61 +1311,65 @@ dialog[open] {
     padding-inline: var(--gutter);
   }
 }
-@media (max-width: 820px) and (prefers-reduced-motion: no-preference) {
-  .room {
-    perspective: 620px;
-  }
-  .walk {
-    --half: 400px;
-    --tall: 1300px;
-  }
-  .far {
-    padding: 0 60px;
-    font-size: 25px;
-  }
-  .far h2 {
-    font-size: 84px;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .hall {
-    height: auto;
-  }
-  .room {
-    position: static;
-    height: auto;
-    perspective: none;
-  }
-  .walk {
-    position: static;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
-    gap: 20px;
-    padding: 60px var(--gutter);
-    transform: none !important;
-  }
-  .side:not(.far) {
-    display: none;
-  }
-  .far,
-  .poster {
-    position: relative;
-    inset: auto;
-    width: auto;
-    height: 440px;
-    transform: none !important;
-  }
-  .far {
-    grid-column: 1 / -1;
-    padding: 40px;
-  }
-  .far h2 {
-    font-size: 64px;
-  }
   *,
   ::before,
   ::after {
     transition: none !important;
     animation: none !important;
+  }
+}
+/* Three stacked buttons leave no room for the map on a phone. The two quiet ones share a row. */
+@media (max-width: 480px) {
+  .opening .actions .button:first-child {
+    flex: 1 0 100%;
+    justify-content: center;
+  }
+  .opening .actions .quiet {
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 0 8px;
+    font-size: 16px;
+    white-space: nowrap;
+  }
+}
+
+/* On paper there is no scroll. The story is one picture, and then the text of its chapters. */
+@media print {
+  main > * {
+    color: var(--ink) !important;
+  }
+  .stage,
+  .words {
+    position: static;
+    height: auto;
+  }
+  .layers,
+  .layers > div {
+    position: static;
+  }
+  .layers > div:not([style*='visible']),
+  .figure,
+  .now,
+  .play,
+  .deck {
+    display: none;
+  }
+  .layers > div > svg {
+    position: static;
+    width: 100% !important;
+    height: auto !important;
+  }
+  .tale .step {
+    height: auto;
+    margin: 0 0 28px;
+    break-inside: avoid;
+  }
+  .step .words {
+    width: 100%;
+    padding-block: 0;
+  }
+  .desk {
+    display: none;
   }
 }

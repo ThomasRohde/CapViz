@@ -81,6 +81,10 @@ export function panel(
 }
 
 export const lower = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s)
+const months =
+  'January,February,March,April,May,June,July,August,September,October,November,December'.split(',')
+/** A month in words, such as "December 2026", from the number of months since year 0. */
+export const month = (v: number) => months[Math.floor(v) % 12] + ' ' + Math.floor(v / 12)
 export const from = (m: Bound, a: number, b: number) => decimal(a) + ' to ' + m.text(b)
 /**
  * The border of the values that need attention. It is `wish` when some values pass it. If none does,

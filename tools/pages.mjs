@@ -1,5 +1,7 @@
-import { copyFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { home } from './site/home.mjs'
+import { pages } from './site/index.mjs'
 
 // Preserve the project prefix during local preview and browser tests.
 const root = '.tmp/pages/CapViz'
@@ -16,14 +18,16 @@ function include(dir, allowed, to = dir) {
 }
 
 // The public page. Its film pipeline in site/film stays out of the site.
-copy('site/index.html', 'index.html')
+copy('site/base.css', 'base.css')
 copy('site/site.css', 'site.css')
+copy('site/pages.css', 'pages.css')
 copy('site/preview.png', 'preview.png')
 include('site/js', /\.js$/, 'js')
 include('site/voice', /^(voice\.json|.*\.mp3)$/, 'voice')
-include('site/media', /\.(mp4|jpg|png|vtt)$/, 'media')
+include('site/media', /\.(mp4|webp|vtt)$/, 'media')
 copy('web/index.html', 'workbench/index.html')
 copy('web/mark.svg')
+copy('web/touch.png')
 copy('web/studio.css')
 copy('web/workbench.css')
 copy('examples/fulfilment.json')
@@ -35,7 +39,22 @@ include('research/results', /\.json$/)
 // The demo app, and beside it the library as browser modules, the sample models and the fonts.
 include('app', /\.(html|css|svg)$/, 'atlas')
 include('dist/atlas', /\.js$/, 'atlas')
-include('dist', /^(capviz|index|core|algorithms|evaluation|render|model|scene|views|dom)\b.*\.js$/, 'lib')
+include(
+  'dist',
+  /^(capviz|base|index|core|algorithms|evaluation|render|model|scene|views|dom|office)\b.*\.js$/,
+  'lib',
+)
 include('schema', /\.json$/)
 include('models', /\.(json|tsv)$/)
 include('fonts', /\.(woff2|css)$|^LICENSE$/)
+// A finished package of each version, for tools that do not build a package from GitHub. The files are
+// in the repository and are not made here: a lock file holds the hash of the file, so it can never change.
+include('site/packages', /^capviz-\d+\.\d+\.\d+\.tgz$/, 'packages')
+writeFileSync(join(root, 'index.html'), home())
+// The pages for each view, the templates, the demos and the guides.
+for (const { path, text, from } of await pages()) {
+  const file = join(root, path)
+  mkdirSync(dirname(file), { recursive: true })
+  if (from) copyFileSync(from, file)
+  else writeFileSync(file, text)
+}

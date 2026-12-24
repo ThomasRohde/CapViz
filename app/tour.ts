@@ -16,6 +16,10 @@ const stops: Stop[] = [
   },
   { view: 'territory', text: 'The same capabilities, with the money. The land area is the cost.' },
   { view: 'mobile', text: 'Does the money follow the strategy? A beam that is not level says no.' },
+  {
+    view: 'iceberg',
+    text: 'The customer sees only the tip. The rest of the work is below the water, and the tip stands on it.',
+  },
   { view: 'iris', text: 'Now the state. Each spoke shows how far a capability is from its target.' },
   { view: 'garden', text: 'What holds a group back? Look for the white petal.' },
   {
@@ -23,11 +27,19 @@ const stops: Stop[] = [
     text: 'But is the data new? Move the time, and the fog comes in.',
     play: { key: 'months', from: 0, to: 12 },
   },
+  {
+    view: 'circuit',
+    text: 'Where can AI start now? The green chips are ready. The orange ones must improve first.',
+  },
   { view: 'transit', text: 'Customers do not see capabilities. They travel through them.' },
   {
     view: 'shockwave',
     text: 'If one capability stops, the failure moves out like a wave.',
     play: { key: 'hours', from: 0, to: 24 },
+  },
+  {
+    view: 'outage',
+    text: 'And this is each hour of it. The strong colour begins where the business can wait no longer.',
   },
   { view: 'bedrock', text: 'Below each group there is technology. The cracks show the end of support.' },
   { view: 'pulse', text: 'Each group has a rhythm. The light columns are the times for a large change.' },
@@ -81,6 +93,7 @@ export class Tour {
   }
 
   close() {
+    if (this.box.contains(document.activeElement)) get('tour-open').focus({ preventScroll: true })
     this.stop()
     this.voice = false
     this.box.hidden = true
@@ -99,7 +112,9 @@ export class Tour {
   private async talk(id: string, rest: number) {
     const at = this.at
     const start = performance.now()
-    if (!(await speak('tour/' + id, { words: false }))) return
+    // A stop without a recording waits for as long as a person needs to read it.
+    if (!(await hasVoice('tour/' + id))) rest = Math.max(rest, 5000)
+    else if (!(await speak('tour/' + id, { words: false }))) return
     if (at !== this.at || !this.voice || id === 'end') return
     const wait = Math.max(1300, rest - (performance.now() - start))
     this.next = window.setTimeout(() => this.voice && at === this.at && this.step(1), wait)

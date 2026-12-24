@@ -2,23 +2,27 @@
 export const BEAT = 0.6
 export const BAR = 2.4
 const bar = (n) => n * BAR
+// The quick views. Four of them answer a question that the voice asks: patchwork,
+// relief, bedrock and redline. `film.js` takes the next free view for one that the
+// library does not have.
 const montage = [
   'wordmap',
   'periodic',
   'patchwork',
-  'garden',
+  'autumn',
   'relief',
-  'mobile',
+  'circuit',
   'transit',
-  'contact',
+  'constellations',
   'bedrock',
-  'compass',
-  'pulse',
-  'loom',
-  'spread',
+  'iceberg',
+  'ladders',
+  'fortress',
+  'clockwork',
   'redline',
-  'zipper',
+  'eyes',
 ]
+export const spare = ['garden', 'mobile', 'contact', 'compass', 'pulse', 'loom', 'spread', 'zipper']
 export const cues = {
   map: { at: 0 },
   territory: { at: bar(4) },
@@ -32,7 +36,8 @@ export const cues = {
     at: bar(25),
     views: montage.map((view, i) => ({ view, at: (i < 5 ? i * 2 : 10 + (i - 5)) * BEAT })),
   },
-  wall: { at: bar(30) },
+  // full: seconds until all pictures are in the frame. lights: when payments shine in each one.
+  wall: { at: bar(30), full: 2.1, lights: 2.4, words: 3.5 },
   end: { at: bar(33) },
 }
 export const LENGTH = bar(36)

@@ -14,6 +14,12 @@ export const SAMPLES = [
   { id: 'bank', file: 'retail-bank.json', name: 'Retail bank', place: 'bank' },
   { id: 'hospital', file: 'city-hospital.json', name: 'City hospital', place: 'hospital' },
   { id: 'airline', file: 'airline.tsv', name: 'Airline', place: 'airline' },
+  { id: 'insurer', file: 'insurer.json', name: 'Insurer', place: 'insurer' },
+  { id: 'retailer', file: 'online-retailer.json', name: 'Online retailer', place: 'retailer' },
+  { id: 'manufacturer', file: 'manufacturer.json', name: 'Manufacturer', place: 'manufacturer' },
+  { id: 'telecom', file: 'telecom-operator.json', name: 'Telecom operator', place: 'telecom operator' },
+  { id: 'grid', file: 'electricity-grid.json', name: 'Electricity grid', place: 'grid operator' },
+  { id: 'university', file: 'university.json', name: 'University', place: 'university' },
   {
     id: 'universal',
     file: 'universal-bank.json',
@@ -120,7 +126,7 @@ export function chosen(id, full, text = '', part = whole(full)) {
   return {
     ...(s ?? { id: 'own' }),
     name: part.focus ? `${atlas.name} (${name})` : name,
-    place: part.focus ? 'domain' : (s?.place ?? 'organization'),
+    place: part.focus ? 'domain' : (s?.place ?? 'organisation'),
     atlas,
     full,
     part,

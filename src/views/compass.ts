@@ -26,6 +26,8 @@ export const compass = defineView({
   aspect: 1.75,
   ground: (t) => groundOf(t, '#F2F5F6'),
   follows: 'capability',
+  // It shows one capability and what it touches, so the size of the model makes no difference.
+  limit: Infinity,
   channels: [
     {
       key: 'links',
@@ -55,6 +57,8 @@ export const compass = defineView({
   ],
   draw(c) {
     const me = c.atlas.find(String(c.param('capability')))?.leaves[0] ?? c.atlas.leaves[0]
+    // The names stand at both sides of the rose, so the width decides.
+    if (c.width < 580) c.enlarge = 580 / c.width
     const cx = c.width / 2,
       cy = c.height / 2
     const big = Math.min(c.width * 0.21, cy - 72)
@@ -262,7 +266,7 @@ export const compass = defineView({
             }),
       )
     }
-    const hue = night ? c.color(me) : c.shade(c.color(me), 0.3)
+    const hue = c.plate(night ? c.color(me) : c.shade(c.color(me), 0.3))
     const ink = c.on(hue)
     const name = c.text.place(me.name, {
       width: half * 2 - 28,
@@ -279,6 +283,8 @@ export const compass = defineView({
       .filter((m) => m.of(me) !== undefined)
       .map((m) => m.label + ' ' + m.text(m.of(me)))
     const lines = facts.slice(0, tall > 70 ? 3 : 2).map((f) => c.text.cut(f, 13, half * 2 - 16))
+    // A small card has room for the name, and then for as many facts as fit.
+    while (lines.length && name.height + 22 + lines.length * 17 > tall * 2 - 12) lines.pop()
     const all = name.height + 22 + lines.length * 17
     c.add(
       c.cap(
