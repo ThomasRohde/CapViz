@@ -355,6 +355,8 @@ const caps = (n) => count(n, 'capability', 'capabilities');
 const cap = (c) => w.caps[c].short;
 const capList = (cs, most = 4) => cs.length > most + 1 ? `${cs.slice(0, most).map(cap).join(', ')} and ${cs.length - most} more` : kit.list(cs.map(cap));
 const level = (v) => R.plainScale(w) ? `level ${R.show(w, v)}` : R.show(w, v);
+/** “the most costly capability, which makes”. With equal costs, the order of the model decides. */
+const costly = (card) => { const n = card.stop.length, tie = R.costTie(w, card.stop); return n === 1 ? `${tie ? 'one of the most costly capabilities' : 'the most costly capability'}, which makes` : `${tie ? `${n} of the` : `the ${n}`} most costly capabilities, which make`; };
 const oneLevel = () => R.plainScale(w) ? 'one step of maturity, for example from 2 to 3' : `a quarter of the scale of this model, from ${R.show(w, 1)} to ${R.show(w, 5)}`;
 const span = (m) => { const x = Math.round(m * 10) / 10; return x >= 12 && x % (x >= 24 ? 6 : 12) === 0 ? count(x / 12, 'year') : count(x, 'month'); };
 const years = () => rule.years === 1 ? 'one year' : `${rule.years % 1 ? num(rule.years) : word(rule.years)} years`;
@@ -532,7 +534,7 @@ function build() {
     tiles.set(t.cap, b); kids.push(b);
   }
   const hiddenGroups = all.length - list.length;
-  kids.push(el('p', { id: 'rest', hidden: !hiddenGroups, textContent: `The map shows the ${count(list.length, groupWord())} that ${phone || list.length === touched(played).length ? 'the cards on the table' : 'your cards'} touch. ${hiddenGroups === 1 ? 'One other is' : `${hiddenGroups} others are`} not on it.` }));
+  kids.push(el('p', { id: 'rest', hidden: !hiddenGroups, textContent: `The map shows the ${list.length === 1 ? groupWord() : count(list.length, groupWord())} that ${phone || list.length === touched(played).length ? 'the cards on the table' : 'your cards'} touch. ${hiddenGroups === 1 ? 'One other is' : `${hiddenGroups} others are`} not on it.` }));
   if (!map?.tiles.length) kids.push(el('p', { style: 'padding:22px;font-size:16px', textContent: 'Put a card on the table. The map then shows what the card needs.' }));
   board.replaceChildren(...kids);
   if (!tiles.has(active)) active = map?.tiles[0]?.cap ?? null;
@@ -649,7 +651,7 @@ function peek(card) {
   $('#peek').hidden = !card; $('#say').classList.toggle('unseen', !!card); if (!card) return;
   const r = R.test(w, [card], rule), stops = card.stop.length, named = card.needs.filter(([c]) => w.now[c] !== undefined).length;
   const need = !named ? '' : r.grow.length ? `It needs ${caps(named)}${r.need.size > named ? ` and ${count(r.need.size - named, 'supplier')}` : ''}. ${r.grow.length} must grow, by ${count(+num(r.work), 'level')} together.` : `It needs ${caps(named)}, and ${named === 1 ? 'it is' : 'all are'} strong enough.`;
-  const stop = !stops ? '' : card.kind === 'cost' ? (stops === 1 ? `It stops change in the most costly capability, which makes ${share(card)} of all cost.` : `It stops change in the ${stops} most costly capabilities. They make ${share(card)} of all cost.`) : `It stops change in ${caps(stops)}.`;
+  const stop = !stops ? '' : card.kind === 'cost' ? `It stops change in ${costly(card)} ${share(card)} of all cost.` : `It stops change in ${caps(stops)}.`;
   $('#peek').replaceChildren(el('b', { textContent: `${lead(card)}: ${card.name}` }), [need, stop].filter(Boolean).join(' '));
 }
 const share = (card) => { const all = w.cost.reduce((s, v) => s + (v > 0 ? v : 0), 0), some = card.stop.reduce((s, c) => s + (w.cost[c] ?? 0), 0); return `${Math.round(some / all * 100)}%`; };
@@ -764,7 +766,10 @@ function reason(r) {
   const low = (x) => span(Math.floor(x * rule.months + EPS)), s = r.slowest, g = s && w.groups[s.group], at = s && r.places[s.group], simple = s && s.all / at;
   if (r.work > capacity() + EPS && !(simple > r.whole.span)) return `This is ${num(r.work)} levels of work, and the ${place()} can do ${num(Math.floor(capacity() * 10) / 10)} in ${years()}.`;
   if (simple > r.limit + EPS) return `${theGroup(g)} has ${num(s.all)} levels of work, and ${R.isBusy(w, s.group, rule) && rule.together > 1 ? 'it is busy, so it grows only one capability at a time' : `it grows ${caps(at)} at the same time`}. This takes at least ${low(simple)}. The plan has ${years()}.`;
-  if (s.span > r.limit + EPS) return `${theGroup(g)} needs at least ${low(s.span)}, because its work must also wait for suppliers, or others wait for it. The plan has ${years()}.`;
+  if (s.span > r.limit + EPS) {
+    const { own, others } = R.orderOf(r, s.group), one = 'a capability grows step by step', two = 'suppliers and the capabilities that need them grow one after the other';
+    return `${theGroup(g)} needs at least ${low(s.span)}${own || others ? `, because ${own && others ? `${one}, and ${two}` : own ? one : two}` : ''}. The plan has ${years()}.`;
+  }
   if (r.chain > r.limit + EPS) return `One capability after another must grow, and the longest chain takes at least ${low(r.chain)}. The plan has ${years()}.`;
   return `All the work together needs at least ${low(r.floor)}. The plan has ${years()}.`;
 }
@@ -853,7 +858,7 @@ function write(r, plan, kept, { range, whole, weak }) {
   const last = plan.span > EPS ? `${kept.length === 1 ? 'It is' : 'The last one is'} ready in ${readyAt(plan.span)}.` : kept.length === 1 ? 'It needs no growth.' : 'They need no growth.';
   const advice = all ? `Keep ${n === 1 ? `the promise ${names(kept)}` : `${both(n)}: ${names(kept)}`}. ${last}` : none ? `${n === 1 ? `Do not promise ${names(drop)}` : `Do not promise any of these: ${names(drop)}`} for ${planEnd()}.${plan.fights.length ? '' : ` ${n === 1 ? 'It' : `The nearest is ${q(plan.cards[0])}. Alone, it`} is ready in ${readyAt(plan.span)}.`}` : `Keep ${names(kept)}. ${last} Drop ${names(drop)}, or move ${drop.length === 1 ? 'it' : 'them'} to a later plan.`;
   const color = (g) => { const by = R.growersOf(w, plan, g.cap); return by.length === 1 ? looks.get(plan.cards[by[0]]).dye : '#6d7072'; };
-  const first = R.firstOf(plan, 5), waits = first.some((g) => g.waits);
+  const all5 = R.firstOf(plan), first = all5.slice(0, 5).sort((a, b) => a.start - b.start || b.waits - a.waits), waits = first.some((g) => g.waits), more = all5.slice(5).some((g) => g.waits);
   const promises = table(['Promise', 'Answer', 'Ready by', { wide: 'Must grow' }, { wide: 'Work alone' }], r.cards.map((card) => {
     const k = plan.cards.indexOf(card), keep = kept.includes(card), one = R.test(w, [card], rule);
     return [dyed(looks.get(card).dye, el('span', {}, el('b', { textContent: card.name }), ` (${lead(card).replace(/^./, (x) => x.toLowerCase())})`)), el('span', { className: keep ? 'keep' : 'drop', textContent: keep ? 'Keep' : 'Drop' }),
@@ -861,7 +866,7 @@ function write(r, plan, kept, { range, whole, weak }) {
   }));
   const steps = first.length > 0 && [el('h4', { textContent: none ? `What must grow first for ${q(plan.cards[0])}` : 'What must grow first' }),
     table(['Capability', { wide: big(groupWord()) }, 'Level', { wide: 'Start' }, 'Ready by', waits ? 'Who waits for it' : { wide: 'For' }], first.map((g) => [dyed(color(g), el('b', { textContent: cap(g.cap) })), w.groups[w.group[g.cap]].short, `${R.show(w, g.from)} to ${R.show(w, g.to)}`, startAt(g.start, false), readyAt(g.end, false), waits ? (g.waits ? `${g.waits} other${g.waits === 1 ? '' : 's'}` : 'No other') : kit.list(R.growersOf(w, plan, g.cap).map((k) => plan.cards[k].name))])),
-    el('p', { className: 'small', style: 'margin-top:5px', textContent: grows > first.length ? `${waits ? 'These hold back the most other capabilities.' : 'No capability in this plan waits for another one. These are the first in the plan.'} In total, ${caps(grows)} must grow by ${num(plan.work)} levels.` : grows === 1 ? 'No other capability must grow.' : `These are all the capabilities that must grow, by ${count(+num(plan.work), 'level')} in total.` })];
+    el('p', { className: 'small', style: 'margin-top:5px', textContent: grows > first.length ? `${waits ? more ? 'These hold back the most other capabilities.' : first.every((g) => g.waits) ? 'Only these hold back other capabilities.' : 'No other capability in this plan holds back another one.' : 'No capability in this plan waits for another one. These are the first in the plan.'} In total, ${caps(grows)} must grow by ${num(plan.work)} levels.` : grows === 1 ? 'No other capability must grow.' : `These are all the capabilities that must grow, by ${count(+num(plan.work), 'level')} in total.` })];
   const depends = [el('h4', { textContent: 'What this answer depends on' })];
   if (range && plan.span > EPS) depends.push(ranges(range, whole, plan, r, none)); else if (!range) depends.push(el('p', { textContent: `No change of the numbers helps ${n === 1 ? 'this promise' : 'these promises'}. ${reason(r)}` })); else depends.push(el('p', { textContent: 'The levels of today. No other assumption changes this answer, because nothing must grow.' }));
   if (!all && !none) depends.push(el('p', { style: 'margin-top:7px', textContent: `Why not all ${word(n)}: ${reason(r)}`.replace('all two', 'both') }));
@@ -870,7 +875,7 @@ function write(r, plan, kept, { range, whole, weak }) {
   const own = r.cards.filter((c) => c.kind === 'own'), auto = r.cards.filter((c) => c.kind !== 'own' && c.kind !== 'cost'), cost = r.cards.find((c) => c.kind === 'cost'), slow = rule.busy && rule.together > 1 && [...plan.floors.keys()].some((g) => R.isBusy(w, g, rule));
   const notes = [`One level is ${oneLevel()}.`,
     auto.length > 0 && (w.targets ? `A promise from the model needs each of its capabilities at the target of the model.` : `The model has no targets, so a promise from the model needs each of its capabilities at ${level(R.AIM)} or higher.`), own.length > 0 && `The levels of ${names(own)} come from the person who wrote ${own.length === 1 ? 'this card' : 'these cards'}.`,
-    cost && `${q(cost)} stops change in ${cost.stop.length === 1 ? 'the most costly capability, which makes' : `the ${cost.stop.length} most costly capabilities, which make`} ${share(cost)} of all cost.`,
+    cost && `${q(cost)} stops change in ${costly(cost)} ${share(cost)} of all cost.`,
     `Assumptions: one level takes ${span(rule.months)}. One ${groupWord()} grows ${caps(rule.together)} at the same time${slow ? `, or one if its planned load is above ${rule.busy}%` : ''}. The whole ${place()} grows ${crew()} at the same time.`,
     w.links && (rule.below ? `Before a capability can grow, each supplier must be at most ${rule.below === 1 ? 'one level' : `${rule.below} levels`} below the new level.` : 'Suppliers do not count.'),
     `A promise that is kept has a plan that ends in time. The plan is one that the page found, and other plans can be as good. The limits in the table come from such plans too.`,
@@ -976,7 +981,7 @@ function openRules() {
   const box = $('#rules'), t = tell(), field = (label, value, more = {}) => { const id = `rule-${fields.length}`, i = el('input', { type: 'number', id, value, step: 'any', inputMode: 'decimal', ...more }); fields.push(i); return [el('label', { htmlFor: id, textContent: label }), i]; }, choice = (label, value, options) => { const id = `rule-${fields.length}`, s = el('select', { id }, options.map(([v, text]) => el('option', { value: v, textContent: text }))); s.value = value; fields.push(s); return [el('label', { htmlFor: id, textContent: label }), s]; }, fields = [], known = {};
   const put1 = (key, pair) => { known[key] = pair[1]; return pair; }, busy = w.load.some((l) => l !== undefined), start = nextQuarter();
   const rows = (r) => [
-    ...put1('months', field(`Months for one level. One level is ${oneLevel()}.`, r.months)), ...put1('together', field(`Capabilities that one ${groupWord()} grows at the same time`, r.together)), ...put1('crew', field(`Capabilities that the whole ${place()} grows at the same time. At the start, this is one in eight.`, R.crewOf(w, r))),
+    ...put1('months', field(`Months for one level. One level is ${oneLevel()}. The plan uses steps of half a level.`, r.months)), ...put1('together', field(`Capabilities that one ${groupWord()} grows at the same time`, r.together)), ...put1('crew', field(`Capabilities that the whole ${place()} grows at the same time. At the start, this is one in eight, and two or more.`, R.crewOf(w, r))),
     ...(busy ? put1('busy', field(`A ${groupWord()} with a planned load above this percentage grows only one at a time. Write 0 to switch this off.`, r.busy)) : []),
     ...(w.links ? put1('below', choice('How far a supplier can be below the capability that it supplies', String(r.below), [['1', 'One level'], ['2', 'Two levels'], ['null', 'Does not count']])) : []),
     ...put1('years', field('Years in the plan', r.years)), ...put1('start', choice('The plan starts in', String(r.start), [...new Set([r.start, ...Array.from({ length: 9 }, (_, i) => start - 3 + i * 3)])].sort((a, b) => a - b).map((i) => [String(i), monthOf(i, false)]))),
@@ -987,7 +992,7 @@ function openRules() {
     if (bad('months', 0.5, 60, 'Months for one level') || bad('together', 1, 50, `One ${groupWord()}`, true) || bad('crew', 1, Math.max(50, w.caps.length), `The whole ${place()}`, true) || busy && bad('busy', 0, 300, 'Planned load') || bad('years', 0.5, 15, 'Years in the plan')) return null;
     return { months: v('months'), together: v('together'), crew: v('crew'), busy: busy ? v('busy') : rule.busy, below: w.links ? (known.below.value === 'null' ? null : +known.below.value) : rule.below, years: Math.round(v('years') * 12) / 12, start: +known.start.value };
   };
-  box.replaceChildren(el('form', { noValidate: true, onsubmit: (e) => { e.preventDefault(); const next = read(); if (!next) return; box.close(); useRules(next); } }, el('h2', { id: 'rules-title', tabIndex: -1, textContent: 'The rules' }), el('p', { textContent: `Each rule is an assumption. Change it to what you know of your ${place() === 'organization' ? 'organization' : place()}, and see if the answer stays the same.` }), grid,
+  box.replaceChildren(el('form', { noValidate: true, onsubmit: (e) => { e.preventDefault(); const next = read(); if (!next) return; box.close(); useRules(next); } }, el('h2', { id: 'rules-title', tabIndex: -1, textContent: 'The rules' }), el('p', { textContent: `Each rule is an assumption. Change it to what you know of your ${place() === 'organisation' ? 'organisation' : place()}, and see if the answer stays the same.` }), grid,
     el('footer', {}, el('button', { className: 'main', textContent: 'Use these rules' }), el('button', { type: 'button', className: 'plain', textContent: 'Rules of the start', onclick: () => { fields.length = 0; grid.replaceChildren(...rows({ ...R.NORMAL, start })); say(t, 'These are the rules of the start. Use them, or change them.'); } }), el('button', { type: 'button', className: 'plain', textContent: 'Cancel', onclick: () => box.close() }), t)));
   box.showModal(); box.scrollTop = 0; $('#rules-title').focus({ preventScroll: true });
 }
@@ -1013,7 +1018,7 @@ $('#open-model').onclick = () => { stopRun(); speak(); hideFacts(); kit.choose(g
 addEventListener('keydown', (e) => { if (e.key === 'Escape') hideFacts(); });
 addEventListener('scroll', hideFacts, { passive: true });
 let resizing = 0;
-addEventListener('resize', () => { cancelAnimationFrame(resizing); resizing = requestAnimationFrame(() => { if (!$('#verdict').hidden) return floorLine(); if (running) return; put(played, null, true); }); });
+addEventListener('resize', () => { cancelAnimationFrame(resizing); resizing = requestAnimationFrame(() => { if (!w) return; if (!$('#verdict').hidden) return floorLine(); if (running) return; put(played, null, true); }); });
 begin(await kit.first(fits));
 document.fonts?.ready.then(() => { if (!running && !$('#table').hidden) put(played, null, true); else if (!$('#verdict').hidden) scene(asked); });
 </script>

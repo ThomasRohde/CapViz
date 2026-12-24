@@ -107,14 +107,22 @@ export function report(atlas) {
 const loaded = new Map()
 /** The atlas of a sample. */
 export async function sample(id) {
+  const s = SAMPLES.find((x) => x.id === id)
   if (!loaded.has(id))
     loaded.set(
       id,
-      fetch('../models/' + SAMPLES.find((s) => s.id === id).file)
-        .then((r) => r.text())
-        .then(read),
+      fetch('../models/' + s.file).then(async (r) => {
+        if (!r.ok) throw new Error(`The page cannot load the model ‘${s.name}’.`)
+        return read(await r.text())
+      }),
     )
-  return loaded.get(id)
+  try {
+    return await loaded.get(id)
+  } catch (e) {
+    // The next try can work.
+    loaded.delete(id)
+    throw e
+  }
 }
 /** What a game gets: the part of the model that it shows, and what the page must say about it. */
 export function chosen(id, full, text = '', part = whole(full)) {
@@ -126,7 +134,7 @@ export function chosen(id, full, text = '', part = whole(full)) {
   return {
     ...(s ?? { id: 'own' }),
     name: part.focus ? `${atlas.name} (${name})` : name,
-    place: part.focus ? 'domain' : (s?.place ?? 'organization'),
+    place: part.focus ? 'domain' : (s?.place ?? 'organisation'),
     atlas,
     full,
     part,
@@ -214,25 +222,54 @@ export async function first(fits = () => '') {
       game = chosen(id, full, text, part || undefined)
     return fits(game.atlas) ? null : game
   }
-  if (SAMPLES.some((s) => s.id === asked)) {
-    const full = await sample(asked)
-    return open(asked, full, '', address.get('part')) ?? chosen(asked, full)
-  }
+  let why = ''
   try {
+    if (SAMPLES.some((s) => s.id === asked)) {
+      const full = await sample(asked)
+      return open(asked, full, '', address.get('part')) ?? chosen(asked, full)
+    }
     const full =
       last?.id === 'own'
         ? read(last.text)
         : SAMPLES.some((s) => s.id === last?.id)
           ? await sample(last.id)
           : null
-    const game =
-      full && (open(last.id, full, last.text, last.part?.focus) ?? open(last.id, full, last.text))
-    if (game) return game
-  } catch {
+    const part = full && open(last.id, full, last.text, last.part?.focus)
+    if (part) return part
+    if (full) {
+      why = fits(chosen(last.id, full, last.text).atlas)
+      if (!why) {
+        tell('This game cannot use the part of the model that you chose, so it shows all of the model.')
+        return chosen(last.id, full, last.text)
+      }
+    }
+  } catch (e) {
     // A model that this game cannot use does not stop the start.
+    why = e.message
   }
-  return chosen(SAMPLES[0].id, await sample(SAMPLES[0].id))
+  const start = await sample(SAMPLES[0].id)
+    .then((full) => chosen(SAMPLES[0].id, full))
+    .catch((e) => {
+      tell('The page cannot load its model. Check the connection, and open the page again.')
+      throw e
+    })
+  if (why) tell(`This game cannot use the model that you chose. ${why} So it shows ‘${start.name}’.`)
+  return start
 }
+/** A sentence at the bottom of the page, until the player closes it. */
+function tell(text) {
+  dress()
+  const box = el(
+    'div',
+    { className: 'kit kit-word', role: 'status' },
+    el('p', { textContent: text }),
+    el('button', { type: 'button', className: 'main', textContent: 'OK', onclick: () => box.remove() }),
+  )
+  document.body.append(box)
+}
+const dress = () =>
+  document.querySelector('#kit-style') ||
+  document.head.append(el('style', { id: 'kit-style', textContent: style }))
 
 /** The part of an address that opens the same model and the same part of it. Empty for an own model, because the page never sends it. */
 export const address = (game) =>
@@ -263,6 +300,8 @@ const style = `
 .kit .tell { flex: 1 1 100%; margin: 4px 0 0; font-size: 15px; font-weight: 600; min-height: 21px; }
 .kit .tell.fault { color: var(--kit-fault, #842712); }
 .kit :focus-visible { outline: 3px solid var(--kit-ink, #102923); outline-offset: 2px; }
+.kit-word { position: fixed; z-index: 90; left: 50%; bottom: 12px; translate: -50%; display: flex; align-items: center; gap: 16px; width: min(640px, calc(100vw - 24px)); padding: 12px 12px 12px 18px; border-radius: 4px; box-shadow: 0 4px 24px rgb(8 14 14 / .45); }
+.kit-word p { flex: 1; margin: 0; font-size: 15px; } .kit-word button { flex: none; }
 @media print { .kit { display: none; } }`
 
 /**
@@ -270,8 +309,7 @@ const style = `
  * Colours come from the page: --kit-paper, --kit-ink, --kit-fault and --kit-scheme.
  */
 export function choose(now, fits, done) {
-  if (!document.querySelector('#kit-style'))
-    document.head.append(el('style', { id: 'kit-style', textContent: style }))
+  dress()
   let id = now.id,
     text = now.text || recall()?.text || draft,
     full = now.full,

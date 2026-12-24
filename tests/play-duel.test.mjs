@@ -127,6 +127,14 @@ test('each person counts the same in the shared order', () => {
     down = rules.fit(n, play(n, [1, 2, 3, 4, 5, 6, 7, 8], 3, 2)),
     two = rules.share([up, up, down])
   assert.ok(two.place[0] < two.place[7], 'two of three put the first thing first')
+  // The order follows the places that the page shows for each person.
+  const three = [up, down, rules.fit(n, play(n, [5, 1, 7, 3, 8, 2, 6, 4], 3, 4))],
+    shared = rules.share(three),
+    mean = (i) => three.reduce((sum, f) => sum + f.place[i], 0)
+  shared.order.slice(1).forEach((c, k) => assert.ok(mean(shared.order[k]) <= mean(c)))
+  shared.range.forEach(([lo, hi], i) =>
+    assert.ok(lo <= shared.place[i] && shared.place[i] <= hi, 'the place is in its own range'),
+  )
   const pair = rules.between([up, down])[0]
   assert.equal(pair.pairs, 28)
   assert.ok(pair.same < 8, 'they agree about few pairs')

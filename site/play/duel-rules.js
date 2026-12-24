@@ -288,7 +288,7 @@ export function circle(choices) {
 
 // ---- Several people ----
 
-/** The shared order: each person counts the same. A thing is first when the mean of its places is the smallest. */
+/** The shared order: each person counts the same. A thing is first when the mean of its places in the orders of the people is the smallest. */
 export function share(fits) {
   const { n } = fits[0],
     size = Math.min(...fits.map((f) => f.size)),
@@ -303,7 +303,25 @@ export function share(fits) {
     ids.sort((a, b) => sum[a] - sum[b])
     for (let p = 0; p < n; p++) places[d * n + ids[p]] = p + 1
   }
-  return { n, ...orderOf(n, places, size) }
+  const many = orderOf(n, places, size),
+    // The page shows the place of each thing for each person. The reader can calculate the mean of these places again.
+    mean = Array.from({ length: n }, (_, i) => fits.reduce((a, f) => a + f.place[i], 0) / fits.length),
+    order = [...ids].sort((a, b) => mean[a] - mean[b] || many.place[a] - many.place[b]),
+    place = Array(n)
+  order.forEach((c, p) => {
+    place[c] = p + 1
+  })
+  let right = 0
+  for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) right += many.above[order[p] * n + order[q]]
+  return {
+    n,
+    ...many,
+    mean,
+    order,
+    place,
+    range: many.range.map(([lo, hi], i) => [Math.min(lo, place[i]), Math.max(hi, place[i])]),
+    right: n > 1 ? right / ((n * (n - 1)) / 2) : 1,
+  }
 }
 /** Two people split over a thing when their places are this far apart: a quarter of all places, and at least two. */
 export const apart = (n) => Math.max(2, Math.ceil(n / 4))

@@ -61,7 +61,7 @@ function second(s, org) {
     moves: org.filter((d, i) => d !== s.today[i]).length,
   }
 }
-/** The fewest hand-offs of all organizations with this number of moves or fewer. It looks at each one. */
+/** The fewest hand-offs of all organisations with this number of moves or fewer. It looks at each one. */
 function exhaustive(s, most) {
   const best = Array(most + 1).fill(Infinity)
   const go = (org, first, moves) => {
@@ -80,7 +80,7 @@ function exhaustive(s, most) {
 }
 const at = (all, moves) => all.filter((e) => e.moves <= moves).at(-1).handoffs
 
-test('the four samples and each part of the large bank start with a legal organization', () => {
+test('the four samples and each part of the large bank start with a legal organisation', () => {
   for (const name of Object.keys(atlases)) {
     assert.equal(rules.missing(atlases[name]), '', name)
     const s = studio(name)
@@ -99,14 +99,14 @@ test('the four samples and each part of the large bank start with a legal organi
 test('a model that this game cannot use gets one sentence', () => {
   const links = 'Domain|Capability|Needs'
   assert.match(rules.missing(table('Domain|Capability', ['A|One', 'B|Two'])), /no links/)
-  assert.match(rules.missing(table(links, ['A|One|Two', 'A|Two|'])), /three or more links/)
+  assert.match(rules.missing(table(links, ['A|One|Two', 'A|Two|'])), /only one domain/)
   assert.match(rules.missing(table(links, ['A|One|Two', 'B|Two|'])), /three or more links/)
   const many = Array.from({ length: 16 }, (_, i) => `Domain ${i}|Thing ${i}|Thing ${(i + 1) % 16}`)
   assert.match(rules.missing(table(links, many)), /14 domains and 100 groups at most.*16 and 16/)
   assert.match(rules.missing(load('small-city.json')), /no links/)
 })
 
-test('a second program counts the same hand-offs and finds the same legal organizations', () => {
+test('a second program counts the same hand-offs and finds the same legal organisations', () => {
   const chance = dice(11)
   for (const name of Object.keys(atlases)) {
     const s = studio(name)
@@ -132,7 +132,7 @@ test('a second program counts the same hand-offs and finds the same legal organi
   }
 })
 
-test('each organization that the page finds is legal, and each one has fewer hand-offs', async () => {
+test('each organisation that the page finds is legal, and each one has fewer hand-offs', async () => {
   for (const name of Object.keys(atlases)) {
     const { s, all } = await line(name)
     assert.equal(all[0].moves, 0)
@@ -147,7 +147,7 @@ test('each organization that the page finds is legal, and each one has fewer han
   }
 })
 
-test('with one and two moved groups, no organization is better than the one that the page finds', async () => {
+test('with one and two moved groups, no organisation is better than the one that the page finds', async () => {
   for (const name of ['bank', 'hospital', 'airline']) {
     const { s, all } = await line(name)
     exhaustive(s, 2).forEach((best, moves) => assert.equal(at(all, moves), best, `${name} ${moves}`))
@@ -156,7 +156,7 @@ test('with one and two moved groups, no organization is better than the one that
   assert.equal(at(all, 1), exhaustive(s, 1)[1])
 })
 
-test('in small models, the page finds the best organization of all', async () => {
+test('in small models, the page finds the best organisation of all', async () => {
   const chance = dice(5)
   let same = 0
   for (let k = 0; k < 30; k++) {
@@ -174,7 +174,7 @@ test('in small models, the page finds the best organization of all', async () =>
   assert.equal(same, 30)
 })
 
-test('the steps to an organization keep each rule', async () => {
+test('the steps to an organisation keep each rule', async () => {
   for (const name of Object.keys(atlases)) {
     const { s, all } = await line(name)
     for (const [a, b] of [...all.map((e) => [all[0], e]), [all.at(-1), all[1]], [all[2], all.at(-1)]]) {
@@ -251,7 +251,7 @@ test('groups that control others are found by name, and similar names are not', 
   )
 })
 
-test('the advice is the organization with the lowest sum of hand-offs and moves', async () => {
+test('the advice is the organisation with the lowest sum of hand-offs and moves', async () => {
   const { all } = await line('bank')
   assert.deepEqual([rules.advice(all, 2).moves, rules.advice(all, 2).handoffs], [4, 82])
   assert.equal(rules.advice(all, 0), all.at(-1))
@@ -329,7 +329,7 @@ test('the page tells its rules and asks up to three questions', async () => {
   org[treasury] = 0
   assert.match(
     rules.talks(s, org, all)[0],
-    /^Why does Treasury.* move\? Without this move, .* fewer hand-offs?\.$/,
+    /^Why does Treasury.* move\? When only this group goes back, the number of hand-offs falls by \d+\.$/,
   )
   assert.match(
     rules.talks(s, org, all)[1],
@@ -347,7 +347,7 @@ test('names with the word and get quotation marks in a list', () => {
   assert.equal(rules.names(['Sales and Service', 'Tax']), '‘Sales and Service’ and ‘Tax’')
 })
 
-test('the organization units of a model can also be the departments of today', async () => {
+test('the organisation units of a model can also be the departments of today', async () => {
   for (const name of ['bank', 'hospital', 'universal']) {
     const set = rules.unitSet(atlases[name]),
       s = studio(name, { from: 'units' })
@@ -355,6 +355,11 @@ test('the organization units of a model can also be the departments of today', a
     assert.ok(s.departments.length > 1 && s.departments.length <= rules.MOST.departments)
     assert.ok(s.departments.every((d) => s.today.includes(d.i)))
     assert.ok(rules.legal(s, s.today))
+    // The page names the units that have no group.
+    const here = s.departments.map((d) => d.name),
+      absent = set.items.filter((i) => i.nodes.length && !here.includes(i.name)).map((i) => i.name)
+    assert.deepEqual(s.units.absent, absent, name)
+    for (const unit of absent) assert.ok(rules.ruleText(s).join(' ').includes(unit), unit)
     // Each group is in the unit that has the most of its capabilities.
     for (const g of s.groups) {
       const count = (item) => g.node.leaves.filter((c) => item.nodes.includes(c)).length

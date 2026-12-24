@@ -48,7 +48,8 @@ test('the shapes of some rows', () => {
     '0003': 'unknown',
     '03': 'unknown',
     '0000': 'unknown',
-    '0033': 'calm',
+    '0033': 'unknown',
+    '00333': 'calm',
   }))
     assert.equal(kind(text), want, text)
 })
