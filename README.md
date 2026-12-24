@@ -62,6 +62,32 @@ pnpm, yarn and bun take the same package. It has no dependencies, and it contain
 
 <p><img alt="The result is a map with two countries, Sales and Service. Orders is the largest area, because it has the highest cost." src="https://raw.githubusercontent.com/ThomasRohde/CapViz/main/docs/images/first-map.webp" width="560"></p>
 
+## Let your AI assistant do the work
+
+CapViz has a command line that is made for assistants, such as Claude Code, Codex and GitHub Copilot. In the folder of your project, teach your assistant one time:
+
+```sh
+npx -y @trohde/capviz@latest skill install
+```
+
+Then ask in your own words: "What happens if payments stop for eight hours?" Your assistant runs the program, and answers with your numbers:
+
+```text
+$ capviz simulate retail-bank.xlsx --fail payment-processing --hours 8
+
+- If Payment processing stops for 8 hours, 10 other capabilities stop too.
+- 4 capabilities are down longer than their tolerance. The first one is Payment processing, after 4 hours.
+- The repair is ready after 8 hours. All capabilities work again after 14 hours.
+…
+- Buffers save 13 capabilities. The closest call is Liquidity risk, with 1 hour left.
+
+$ capviz draw retail-bank.xlsx --view outage --set capability=payment-processing --set hours=8 --out outage.html
+```
+
+The last line makes a live page that you can open and send. With `--out outage.pptx`, you get a slide. When you ask for "a picture for the board", the skill makes your assistant ask first what the board must decide. [See three talks](https://thomasrohde.github.io/CapViz/#ask), or [read the guide](https://thomasrohde.github.io/CapViz/docs/cli/).
+
+The program runs on your computer and sends no data. Your assistant reads what it prints. It works without an assistant too, in a terminal or in a CI job. No Node.js? [Get the program for Windows, Mac or Linux](https://thomasrohde.github.io/CapViz/docs/cli/#a-program-without-node).
+
 ## One model, 42 views
 
 ![All 42 views of the same invented bank](https://raw.githubusercontent.com/ThomasRohde/CapViz/main/docs/images/all-views.webp)

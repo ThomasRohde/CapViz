@@ -73,7 +73,7 @@ function program(code, language) {
         .replaceAll(site, root)
         .replace(/(<script[^>]*>)([\s\S]*?)(<\/script>)/g, (_, a, own, b) => a + guard(own) + b)
     )
-  return `<!doctype html><html lang="en">${head}<link rel="stylesheet" href="fonts/fonts.css">
+  return `<!doctype html><html lang="en">${head}<link rel="stylesheet" href="${root}fonts/fonts.css">
 <script type="importmap">${JSON.stringify(imports)}</script>
 <div id="map"></div><script type="module">${guard(code).replaceAll('</script', '<\\/script')}</script></html>`
 }

@@ -184,10 +184,9 @@
     <p id="address"><b>thomasrohde.github.io/CapViz</b> Invented sample data</p>
     <div id="tile"></div>
     <script type="module">
-      // Two clips have the same page: social.html?shape=square, and social.html?clip=size&shape=square.
-      await import(
-        new URLSearchParams(location.search).get('clip') === 'size' ? './size.js' : './social.js'
-      )
+      // All clips have the same page: social.html?shape=square, and social.html?clip=size&shape=square.
+      const clip = new URLSearchParams(location.search).get('clip')
+      await import(['size', 'talk'].includes(clip) ? `./${clip}.js` : './social.js')
     </script>
   </body>
 </html>

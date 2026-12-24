@@ -1,5 +1,6 @@
 // The code section. Each example is a file. The page shows the file, and then
 // runs it, so the picture beside the code comes from that code.
+import { copies } from './copy.js'
 import { near } from './near.js'
 
 const $ = (s) => document.querySelector(s)
@@ -78,17 +79,6 @@ export function sources() {
     $('#codeTabs').append(b)
     return b
   })
-  const copy = $('#copy')
-  copy.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(code.textContent)
-      copy.textContent = 'Copied'
-    } catch {
-      // The browser refused. The reader can still copy the selected text.
-      getSelection().selectAllChildren(code)
-      copy.textContent = 'Selected. Copy it now'
-    }
-    setTimeout(() => (copy.textContent = 'Copy'), 3000)
-  })
+  copies($('#copy'), code)
   near($('#code'), () => show(0))
 }
