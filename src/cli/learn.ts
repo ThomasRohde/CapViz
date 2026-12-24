@@ -6,7 +6,7 @@ import { common, optionsOf, reading, usage } from './args.js'
 import type { Command, Input, Option } from './args.js'
 import { answers, notes } from './choose.js'
 import { sampleOf, samples, save, sizeOf } from './files.js'
-import { Fail, exits, host, many, meant, plain, run, self } from './kit.js'
+import { Fail, alone, exits, host, inPath, many, meant, plain, run, self } from './kit.js'
 import type { Result } from './kit.js'
 
 /** The short names for the parts of the guides that an assistant needs most. */
@@ -388,6 +388,12 @@ export function skill(input: Input): Result {
   const wrong = names.find((n) => !known.includes(n))
   if (wrong)
     throw new Fail('unknown-skill', `There is no skill ${wrong}.${meant(wrong, known)}`, [run('skill')])
+  if (input.on('with-cli') && alone())
+    throw new Fail(
+      'program-too-large',
+      `This program has Node.js in it, so it is too large for a copy in each project. The skills do not need a copy: they start capviz when its folder is in the PATH.`,
+      [run('skill', ...input.args), run('help', 'cli')],
+    )
   const chosen = names.length ? names : known
   const to = input.text('to') ?? 'all'
   const root = input.on('global') ? homedir() : process.cwd()
@@ -432,6 +438,9 @@ export function skill(input: Input): Result {
         : 'The skills are already there. Nothing changed.',
       ...done.map((d) => `- ${relative(process.cwd(), d) || d}`),
       news ? 'An assistant finds them when it starts again. To use them now, read SKILL.md.' : '',
+      alone() && !inPath()
+        ? `The skills start the command capviz. Put this folder in the PATH, so that an assistant finds it: ${dirname(host().file)}`
+        : '',
     ]
       .filter(Boolean)
       .join('\n'),

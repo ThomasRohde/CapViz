@@ -11,23 +11,26 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, delimiter, join } from 'node:path'
 import { createAtlas, readWorkbook, views } from '../dist/capviz.js'
 import { commands } from '../dist/cli/commands.js'
 import { browser } from '../dist/cli/png.js'
 
-// The tests use a copy of the file in an empty folder, because a person can copy it to any place.
+// The tests use a copy of the file in an empty folder, because a person can copy it to any place. With the path of
+// a program in CAPVIZ_PROGRAM, they test the program that has Node.js in it: see tools/program.mjs.
+const program = process.env.CAPVIZ_PROGRAM
 const folder = mkdtempSync(join(tmpdir(), 'capviz-command-'))
 test.after(() => rmSync(folder, { recursive: true, force: true }))
-const file = join(folder, 'capviz.mjs')
-copyFileSync('dist/bin/capviz.mjs', file)
+const file = join(folder, program ? basename(program) : 'capviz.mjs')
+copyFileSync(program ?? 'dist/bin/capviz.mjs', file)
+const start = program ? [file] : [process.execPath, file]
 const work = join(folder, 'work')
 mkdirSync(work)
 
 /** Start the program. It gives the text, or stops the test when the exit code is not the expected one. */
 function run(args, { code = 0, input, env } = {}) {
   return new Promise((done, no) => {
-    const child = spawn(process.execPath, [file, ...args], {
+    const child = spawn(start[0], [...start.slice(1), ...args], {
       cwd: work,
       env: { ...process.env, ...env },
       windowsHide: true,
@@ -104,7 +107,11 @@ test('a search finds help, and a wrong word finds the correct one', async () => 
     const { stdout, stderr } = await run(args, { code: 2 })
     assert.equal(stdout, '')
     assert.match(stderr, message, args.join(' '))
-    assert.match(stderr, /\nNext\n {2}node \S+capviz\.mjs /, args.join(' '))
+    assert.match(
+      stderr,
+      program ? /\nNext\n {2}\S+capviz(\.exe)? / : /\nNext\n {2}node \S+capviz\.mjs /,
+      args.join(' '),
+    )
   }
 })
 
@@ -392,6 +399,17 @@ test('skill install writes the skills one time, and keeps the changes of a perso
   assert.equal(read('.claude/skills/capviz/SKILL.md'), 'mine')
   await text('skill', 'install', '--force')
   assert.notEqual(read('.claude/skills/capviz/SKILL.md'), 'mine')
+  if (program) {
+    const { stderr } = await run(['skill', 'install', '--with-cli', '--to', 'own'], { code: 2 })
+    assert.match(stderr, /too large for a copy/)
+    assert.ok(!existsSync(join(work, 'own')))
+    assert.match(await text('skill', 'install', '--to', 'own'), /Put this folder in the PATH/)
+    const env = { PATH: folder + delimiter + process.env.PATH }
+    const { stdout } = await run(['skill', 'install', '--to', 'own'], { env })
+    assert.doesNotMatch(stdout, /PATH/)
+    assert.match((await run(['views', 'sample:airline'], { env })).stdout, /^ {2}capviz views /m)
+    return
+  }
   await text('skill', 'install', '--with-cli', '--to', 'own')
   assert.ok(!existsSync(join(work, 'own/pick-capability-view/scripts')))
   const copy = join(work, 'own/capviz/scripts/capviz.mjs')
