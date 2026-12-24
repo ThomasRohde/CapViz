@@ -1,0 +1,35 @@
+name: Something does not work
+description: An error, a wrong result, or a function that does not do what the guide says.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What occurs?
+      description: Tell us what you did, what you expected, and what you got. Copy the full error text.
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: The smallest code that shows it
+      description: Invented data is best. Do not post confidential data, because this page is public.
+      render: js
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it occur?
+      options:
+        - The library in a browser
+        - The library in Node
+        - The Atlas app
+        - The command line or the workbench
+        - The website or the guides
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: The version
+      description: The version of CapViz, and the name and version of the browser or of Node.
+      placeholder: CapViz 1.1.0, Chrome 143 on Windows

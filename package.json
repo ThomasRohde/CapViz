@@ -1,7 +1,7 @@
 {
   "name": "capviz",
-  "version": "1.0.0",
-  "description": "See one capability model in 22 ways. A TypeScript library without dependencies, for the browser and for Node.",
+  "version": "1.1.0",
+  "description": "Draw one business capability model in 42 views, and each view answers one question. Reads Excel and ArchiMate, writes PowerPoint, and works with 3,000 capabilities. A TypeScript library without dependencies, for the browser and for Node.",
   "homepage": "https://thomasrohde.github.io/CapViz/",
   "repository": {
     "type": "git",
@@ -12,23 +12,33 @@
   },
   "keywords": [
     "capability-map",
+    "capability-model",
+    "capability-mapping",
     "business-capabilities",
     "business-architecture",
     "enterprise-architecture",
+    "archimate",
+    "excel",
+    "powerpoint",
+    "resilience",
+    "visualization",
     "data-visualization",
     "svg",
     "diagram",
+    "web-component",
     "typescript"
   ],
   "license": "MIT",
   "private": true,
   "files": [
     "dist/capviz.*",
+    "dist/base.*",
     "dist/index.*",
     "dist/model",
     "dist/scene",
     "dist/views",
     "dist/dom",
+    "dist/office",
     "dist/core",
     "dist/algorithms",
     "dist/evaluation",
@@ -37,6 +47,7 @@
     "fonts",
     "schema",
     "models",
+    "!models/universal-bank.json",
     "cli",
     "data",
     "examples",
@@ -53,6 +64,14 @@
     ".": {
       "types": "./dist/capviz.d.ts",
       "import": "./dist/capviz.js"
+    },
+    "./base": {
+      "types": "./dist/base.d.ts",
+      "import": "./dist/base.js"
+    },
+    "./views/*": {
+      "types": "./dist/views/*.d.ts",
+      "import": "./dist/views/*.js"
     },
     "./engine": {
       "types": "./dist/index.d.ts",
@@ -93,7 +112,8 @@
     "benchmark:r6": "npm run build && node tools/run6.mjs && node tools/run6-plates.mjs",
     "review:r6": "npm run verify:r6 && node tools/score-six.mjs && node tools/score-six.mjs --new",
     "review:r6:render": "npm run verify:r6 && node tools/probe-six.mjs && node tools/blind-six.mjs && node tools/blind-six.mjs --new",
-    "test:browser": "npm run build && node tests/browser.mjs && node tests/atlas.mjs",
+    "test:browser": "npm run build && node tests/browser.mjs && node tests/atlas.mjs && node tests/large.mjs",
+    "test:engines": "npm run build && node tests/engines.mjs",
     "screenshots": "npm run build && node tests/browser.mjs --docs",
     "test:package": "npm run build && node tools/package-check.mjs",
     "examples": "npm run build && node examples/integrate.mjs && node examples/auto.mjs",

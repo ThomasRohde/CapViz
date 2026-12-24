@@ -6,7 +6,7 @@
     <title>CapViz Atlas</title>
     <meta
       name="description"
-      content="One capability model, shown in 22 ways. Try it with a sample, or paste your own sheet."
+      content="See one capability model in 42 ways. Try it with a sample, or open your own Excel workbook or ArchiMate file."
     />
     <link rel="icon" href="mark.svg" />
     <link rel="stylesheet" href="../fonts/fonts.css" />
@@ -33,13 +33,8 @@
       <button type="button" class="solid" id="own-open">Use your data</button>
       <label class="pick" id="depth-box"
         ><span class="hush">Depth</span
-        ><select id="depth">
-          <option value="">All levels</option>
-          <option value="2">Groups</option>
-          <option value="1">Domains</option>
-        </select></label
-      >
-      <button type="button" class="crumb" id="focus-off" hidden></button>
+        ><select id="depth"></select
+      ></label>
       <span class="grow"></span>
       <button type="button" id="find-open">Find <kbd>/</kbd></button>
       <button type="button" id="tour-open">Tour</button>
@@ -73,6 +68,13 @@
       <button type="button" data-file="poster-svg">Poster as SVG</button>
       <button type="button" data-file="poster-png">Poster as PNG</button>
       <hr />
+      <button type="button" data-file="slide">PowerPoint slide</button>
+      <button type="button" data-file="deck">PowerPoint deck, all views</button>
+      <label class="menu-check"
+        ><input type="checkbox" id="share-shapes" /> With shapes that I can edit</label
+      >
+      <hr />
+      <button type="button" data-file="workbook">Model as Excel</button>
       <button type="button" data-file="model">Model as JSON</button>
       <button type="button" data-file="link">Copy the link</button>
     </div>

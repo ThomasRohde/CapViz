@@ -115,23 +115,30 @@ async function perform(b, from, to, write) {
       await wait(0.16)
     }
   }
+  // Scroll the part of the page that moves, until the target is in the middle.
+  const scroll = async (target, seconds) => {
+    await target.evaluate((el) => {
+      let box = el.parentElement
+      while (box.scrollHeight <= box.clientHeight + 1 || getComputedStyle(box).overflowY === 'visible')
+        box = box.parentElement
+      const [a, b] = [el.getBoundingClientRect(), box.getBoundingClientRect()]
+      const middle = box.scrollTop + a.top + a.height / 2 - (b.top + b.height / 2)
+      const from = box.scrollTop
+      const to = Math.min(Math.max(0, middle), box.scrollHeight - box.clientHeight)
+      window.scrollPart = (e) => (box.scrollTop = from + (to - from) * e)
+    })
+    const steps = Math.round(seconds * fps)
+    for (let i = 1; i <= steps; i++) {
+      await page.evaluate((e) => window.scrollPart(e), 0.5 - Math.cos((i / steps) * Math.PI) / 2)
+      await frame()
+    }
+  }
   const mark = (name) => (marks[name] = +(n / fps).toFixed(2))
   const tile = async (view) => {
     await click(page.locator('#wall-open'), 0.8)
     await wait(0.7)
     const target = page.locator('#wall button', { hasText: view }).first()
-    // Scroll the wall until the picture is in the middle.
-    const far = await target.evaluate((el) => {
-      const { top, height } = el.getBoundingClientRect()
-      const wall = document.querySelector('#wall')
-      return Math.min(Math.max(0, top + height / 2 - 400), wall.scrollHeight - wall.clientHeight)
-    })
-    const steps = Math.round(1.1 * fps)
-    for (let i = 1; i <= steps; i++) {
-      const e = 0.5 - Math.cos((i / steps) * Math.PI) / 2
-      await page.evaluate((y) => (document.querySelector('#wall').scrollTop = y), far * e)
-      await frame()
-    }
+    await scroll(target, 1.1)
     await click(target, 0.7)
   }
 
@@ -143,8 +150,12 @@ async function perform(b, from, to, write) {
   await page.waitForSelector('#own .count')
   await wait(0.3)
   mark('open')
-  await wait(1.9)
-  await click(page.getByText('Show my map'), 0.9)
+  await wait(1)
+  // The list of columns is long, so the button is below it.
+  const show = page.getByText('Show my map')
+  await move([940, 560], 0.5)
+  await scroll(show, 0.6)
+  await click(show, 0.7)
   await wait(1.4)
   mark('edit')
   await tile('Territory map')
@@ -167,7 +178,7 @@ async function perform(b, from, to, write) {
   await click(page.locator('#compare'), 0.7)
   await tile('Shock wave')
   await wait(1.2)
-  await click(page.locator('#stage-a .cv-play, #stage-a button').first(), 0.8)
+  await click(page.locator('#stage-a .cv-play').first(), 0.8)
   await move([x + 60, y - 70], 0.6)
   await wait(5.4)
   mark('end')

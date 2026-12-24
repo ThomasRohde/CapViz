@@ -1,41 +1,56 @@
-import { kit } from './kit.js'
-import { Story } from './story.js'
-import { viewer, wall } from './wall.js'
-import { hall } from './hall.js'
-import { yours } from './yours.js'
-import { sources } from './sources.js'
-import { listen } from './listen.js'
+import { bank } from './bank.js'
 import { clip } from './clip.js'
+import { Story } from './story.js'
+import './menu.js'
+import './voice.js'
 
 const $ = (s) => document.querySelector(s)
-await document.fonts.ready
+// The first drawings come together. The fonts must be there, because a view measures its names.
+await Promise.all([
+  document.fonts.ready,
+  ...['territory', 'iris', 'map', 'shockwave', 'fog', 'sealevel'].map(bank.need),
+])
 
 // Facts in the text come from the model, not from this page.
-const { facts } = kit
+const { facts } = bank
 for (const el of document.querySelectorAll('[data-fact]')) {
   const v = facts[el.dataset.fact]
   el.textContent = ['now', 'target'].includes(el.dataset.fact) ? v.toFixed(1) : Math.round(v)
 }
 
-// The opening and the story
+// The opening and the story. The count is exact for the time beside it: up to three days the time
+// goes in hours, and after that in full days.
+const moment = (h) => (h < 72 ? Math.floor(h) : Math.floor(h / 24) * 24)
 const span = (h) =>
-  h < 1
-    ? 'capabilities feel it now'
+  'capabilities feel it ' +
+  (h < 1
+    ? 'now'
     : h < 2
-      ? 'capabilities feel it in one hour'
-      : h < 24
-        ? `capabilities feel it in ${Math.floor(h)} hours`
-        : h < 48
-          ? 'capabilities feel it in one day'
-          : h < 167
-            ? `capabilities feel it in ${Math.floor(h / 24)} days`
-            : 'capabilities feel it in one week'
-const opening = ['territory', 'iris', 'sealevel', 'periodic', 'shockwave', 'fog', 'transit', 'relief']
+      ? 'in one hour'
+      : h < 72
+        ? `in ${h} hours`
+        : h < 168
+          ? `in ${h / 24} days`
+          : 'in one week')
+const opening = [
+  'territory',
+  'iris',
+  'iceberg',
+  'constellations',
+  'sealevel',
+  'autumn',
+  'circuit',
+  'balance',
+  'eyes',
+  'periodic',
+  'shockwave',
+].filter((id) => $(`.tile[data-view=${id}]`))
 const story = new Story({
   root: $('#tale'),
-  order: kit.order,
-  color: kit.color,
-  make: kit.make,
+  order: bank.order,
+  color: bank.color,
+  make: bank.make,
+  load: bank.need,
   opening: opening.map((view) => ({ key: 'open-' + view, view, role: 'opening' })),
   chapters: [
     { key: 'map', view: 'map' },
@@ -44,10 +59,10 @@ const story = new Story({
     {
       key: 'shockwave',
       view: 'shockwave',
-      params: kit.shock(0).params,
+      params: bank.shock(0).params,
       drive(k) {
-        const h = k <= 0.02 ? 0 : 168 ** Math.min(1, (k - 0.02) / 0.86)
-        const state = kit.shock(h)
+        const h = k <= 0.02 ? 0 : moment(168 ** Math.min(1, (k - 0.02) / 0.86))
+        const state = bank.shock(h)
         return {
           id: state.count + span(h),
           params: state.params,
@@ -62,10 +77,10 @@ const story = new Story({
     {
       key: 'fog',
       view: 'fog',
-      params: kit.fog(0).params,
+      params: bank.fog(0).params,
       drive(k) {
         const months = Math.round(Math.min(1, k / 0.88) * 24) / 2
-        const state = kit.fog(months)
+        const state = bank.fog(months)
         return {
           id: months,
           params: state.params,
@@ -82,10 +97,10 @@ const story = new Story({
     {
       key: 'sealevel',
       view: 'sealevel',
-      params: kit.sea(0).params,
+      params: bank.sea(0).params,
       drive(k) {
         const level = Math.round(Math.min(1, k / 0.88) * 65)
-        const state = kit.sea(level)
+        const state = bank.sea(level)
         return {
           id: level,
           params: state.params,
@@ -101,11 +116,11 @@ const now = $('#now')
 const bar = document.querySelector('.bar')
 let stageGround = ['#fff', '#102b35']
 story.onturn = ({ view }) => {
-  const v = kit.view(view)
+  const v = bank.view(view)
   now.hidden = false
   $('#nowName').textContent = v.title
   $('#nowAsk').textContent = v.question
-  $('#nowLink').href = kit.link(view)
+  $('#nowLink').href = bank.link(view)
 }
 story.onstep = (i) => (now.hidden = i !== 0)
 story.onground = (...colors) => {
@@ -124,59 +139,51 @@ hold.addEventListener('click', () => {
 })
 label()
 
-// The bar takes the colours of the section below it.
-const sections = [
-  ['#tale', () => stageGround],
-  ['#film', () => ['#0e2430', '#fff']],
-  ['#views', () => ['#fff', '#102b35']],
-  ['#app', () => ['#bfe3ea', '#102b35']],
-  ['#score', () => ['#ffcf4a', '#102b35']],
-  ['#yours', () => ['#087961', '#fff']],
-  ['#code', () => ['#fff', '#102b35']],
-  ['#posters', () => ['#f4f1ec', '#102b35']],
-  ['.last', () => ['#102b35', '#fff']],
-].map(([s, colors]) => [$(s), colors])
+// The bar takes the colours of the section below it, from the style of that section.
+const colours = [...document.querySelectorAll('main > *')].map((el) => {
+  const { backgroundColor, color } = getComputedStyle(el)
+  return [el, () => (el.id === 'tale' ? stageGround : [backgroundColor, color])]
+})
 const paint = () => {
-  const here = sections.findLast(([el]) => el.getBoundingClientRect().top <= 32) ?? sections[0]
+  const here = colours.findLast(([el]) => el.getBoundingClientRect().top <= 32) ?? colours[0]
   const [ground, ink] = here[1]()
   bar.style.setProperty('--bar', ground)
   bar.style.setProperty('--bar-ink', ink)
 }
 addEventListener('scroll', paint, { passive: true })
 
-const open = viewer({ views: kit.views, live: kit.live, link: kit.link })
-wall({ views: kit.views, picture: kit.picture, open, support: kit.support, fields: kit.fields })
-hall({
-  root: $('#posters'),
-  picture: kit.picture,
-  open,
-  posters: ['territory', 'periodic', 'transit', 'garden', 'loom', 'shockwave', 'mobile', 'sealevel'].map(
-    kit.view,
-  ),
-})
-for (const id of ['territory', 'transit', 'sealevel', 'periodic']) {
-  const b = document.createElement('button')
-  b.type = 'button'
-  b.className = 'button'
-  b.textContent = kit.view(id).title
-  b.addEventListener('click', () => kit.save(kit.poster(id), `capviz-${id}.svg`))
-  $('#prints').append(b)
-}
-yours({ kit })
-sources()
-listen({ kit, palette: kit.palette })
 clip()
+
+// The sections below the story need the full library. It comes when the reader is near one of them.
+const parts = new IntersectionObserver(
+  async (entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return
+    parts.disconnect()
+    const { rest } = await import('./rest.js')
+    rest()
+    document.documentElement.dataset.all = ''
+  },
+  { rootMargin: '150% 0px' },
+)
+for (const section of document.querySelectorAll('main > section')) parts.observe(section)
 
 const movie = $('#movie')
 const play = $('#play')
-play.hidden = false
-movie.controls = false
-play.addEventListener('click', () => {
+const watch = () => {
   movie.controls = true
   movie.play()
-  movie.focus()
-})
+  movie.focus({ preventScroll: true })
+}
+play.hidden = false
+movie.controls = false
+play.addEventListener('click', watch)
 movie.addEventListener('play', () => (play.hidden = true))
+// The film is far below the opening. The link goes there without a long movement, and starts it.
+$('#watch').addEventListener('click', (e) => {
+  e.preventDefault()
+  movie.scrollIntoView({ behavior: 'instant', block: 'center' })
+  watch()
+})
 
 await story.start()
 document.documentElement.dataset.ready = ''

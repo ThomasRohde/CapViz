@@ -13,8 +13,10 @@ const types = {
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
   '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
   '.png': 'image/png',
   '.mp4': 'video/mp4',
+  '.mp3': 'audio/mpeg',
   '.vtt': 'text/vtt; charset=utf-8',
 }
 const base = fileURLToPath(new URL('../../', import.meta.url))

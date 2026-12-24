@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Capability Times</title>
+<meta name="claude:search" content="A newspaper that writes itself from a business capability model: a sample or your own. The player is the editor: choose the reader and the month, change the lead story, correct one value, or compare two versions of the model. The result is one front page to print or to mail, with questions for the meeting.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* The British Saturday evening paper: green newsprint, black gothic headlines, late news in one second ink.
+   Black is what the model says. Blue is the pencil of the editor: all that the player can touch or has touched. */
+:root {
+  color-scheme: only light;
+  --paper: #cfe5cd; --light: #e3f1df; --shade: #b4d0b3; --ink: #121813; --soft: #37463a; --blue: #1b33c2; --deep: #101f7e;
+  --head: Archivo, 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif;
+  --text: Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif;
+  --small: 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif;
+  --gap: 26px;
+  --kit-paper: #e3f1df; --kit-ink: #121813; --kit-fault: #8a1c10; --kit-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { background: var(--paper); -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15.5px/1.36 var(--text); }
+h1, h2, h3, p, table, ul, ol, fieldset, figure { margin: 0; padding: 0; border: 0; }
+h1, h2, h3 { font-family: var(--head); text-wrap: balance; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; border-radius: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+[tabindex='-1']:focus { outline: 0; }
+.paper { max-width: 1320px; margin: 0 auto; padding: 14px 28px 40px; }
+
+/* The top of the paper */
+.top { display: flex; align-items: end; justify-content: space-between; gap: 6px 24px; flex-wrap: wrap; border-bottom: 6px solid var(--ink); padding-bottom: 8px; }
+h1 { font-size: 52px; line-height: .92; font-weight: 900; font-stretch: 112%; letter-spacing: -.035em; }
+.editions { display: flex; align-items: center; font: 500 16px/1 var(--small); }
+.editions legend { float: left; padding: 0 6px 0 0; }
+.editions label { position: relative; display: grid; place-items: center; min-height: 44px; padding: 0 10px; color: var(--blue); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.editions input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.editions span { border-bottom: 2px solid currentColor; padding: 3px 0; }
+.editions label:has(:checked) { background: var(--blue); color: var(--light); }
+.editions label:has(:checked) span { border-color: transparent; }
+.editions label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+.folio { display: grid; grid-template-columns: 1fr auto 1fr; gap: 0 24px; align-items: center; border-bottom: 1px solid var(--ink); font: 500 15px/1.3 var(--small); }
+.folio strong { font-size: 20px; font-weight: 700; text-align: center; text-wrap: balance; }
+.folio > :last-child { justify-self: end; text-align: right; }
+.when { display: flex; align-items: center; min-height: 44px; }
+.when select { height: 44px; padding: 0 4px 0 0; border: 0; background: none; color: var(--blue); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
+.when option { color: var(--ink); background: var(--light); }
+
+/* The column grid: five columns, thin rules between them */
+.front, .inside { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: var(--gap); }
+.front > *, .inside > * { position: relative; padding-top: 12px; }
+.front > * + *::before, .inside > .next::before { content: ''; position: absolute; left: calc(var(--gap) / -2); top: 12px; bottom: 0; border-left: 1px solid var(--ink); }
+.lead { grid-column: span 3; }
+.inside > .column { grid-column: span var(--wide, 5); padding-top: 0; }
+.inside section { border-top: 6px solid var(--ink); margin-top: 18px; padding-top: 11px; }
+.inside > .next::before { top: 27px; }
+
+/* Stories */
+article h2 button { text-align: left; font: inherit; letter-spacing: inherit; }
+article h2 button:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.lead h2 { font-size: 52px; line-height: .94; font-weight: 800; font-stretch: 66%; letter-spacing: -.004em; }
+.lead.long h2 { font-size: 44px; }
+.lead .stand { font: 600 20px/1.25 var(--small); margin: 7px 0 10px; }
+.lead .text { columns: 3; column-gap: var(--gap); column-rule: 1px solid var(--ink); margin-top: 12px; }
+.lead .text.two { columns: 2; }
+.text p + p { text-indent: 1.1em; }
+.text p { hyphens: auto; overflow-wrap: break-word; }
+.text p.angle { text-indent: 0; margin-top: 7px; }
+.angle b { font: 700 15px/1 var(--small); }
+.side article + article { border-top: 1px solid var(--ink); margin-top: 9px; padding-top: 10px; }
+.side h2 { font-size: 27px; line-height: 1; font-weight: 800; font-stretch: 74%; margin-bottom: 6px; overflow-wrap: break-word; }
+.shown h2 { color: var(--blue); }
+.pencil, summary { color: var(--blue); font: 600 15px/1.2 var(--small); min-height: 44px; display: inline-flex; align-items: center; text-decoration: underline; text-underline-offset: 4px; text-align: left; cursor: pointer; }
+summary { list-style: none; } summary::-webkit-details-marker { display: none; }
+.acts { display: flex; flex-wrap: wrap; column-gap: 16px; }
+.why { flex: 0 1 auto; } .why[open] { flex: 1 1 100%; }
+.why > div { background: var(--light); border-left: 4px solid var(--blue); padding: 9px 12px 10px; margin-bottom: 8px; font: 500 15px/1.35 var(--small); }
+.why p + p { margin-top: 5px; }
+.lead .why > div { max-width: 620px; }
+.taste { display: flex; align-items: center; gap: 10px; margin-top: 8px; color: var(--blue); }
+.taste button { flex: 0 0 44px; height: 44px; background: var(--blue); color: var(--light); font: 700 24px/1 var(--head); }
+.taste button:hover, .step button:hover { background: var(--deep); }
+.taste button:disabled, .step button:disabled { background: #94a3c9; cursor: default; }
+.taste output { color: var(--ink); font: 800 19px/1 var(--head); font-stretch: 84%; min-width: 26px; text-align: center; }
+.ref { color: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 1px; text-underline-offset: 3px; text-align: left; display: inline; }
+.ref:hover, .ref[data-on] { background: var(--blue); color: var(--light); }
+.dragging .lead { outline: 3px dashed var(--blue); outline-offset: 6px; }
+.side article[draggable=true] h2, .held article[draggable=true] h2 { cursor: grab; }
+#drop { position: fixed; inset: 0 0 auto; z-index: 9; height: 96px; display: none; place-items: center; background: var(--blue); color: var(--light); font: 800 28px/1 var(--head); font-stretch: 84%; }
+.dragging #drop { display: grid; }
+#drop.over { background: var(--deep); }
+
+/* The picture: land in ink tints on a sea of print dots */
+.land { position: relative; height: 430px; border: 1px solid var(--ink); background: radial-gradient(circle, #a9cba9 1.25px, transparent 1.5px) 0 0 / 6px 6px; overflow: hidden; }
+.land .cv-host, .land svg { height: 100%; }
+.land .cv-ground { fill: none; }
+.land .cv-stage { background: none !important; }
+.land path[stroke='#C5DCE3'], .land path[stroke='#BAD5DE'], .land path[stroke='#ADCDD8'] { stroke: var(--paper); }
+.land .cv-on:not([data-group]) [data-mark], .land .cv-on:not([data-group]) path, .land .hot:not([data-group]) [data-mark], .land .hot:not([data-group]) path { fill: var(--blue); }
+.land .cv-tip { border-radius: 0; background: var(--ink); }
+.tag { position: absolute; z-index: 2; transform: translate(-50%, -50%); padding: 2px 6px 3px; background: var(--light); color: var(--blue); border: 1.5px solid var(--blue); font: 700 14px/1.05 var(--small); white-space: nowrap; pointer-events: none; }
+figcaption { font: 500 14px/1.3 var(--small); padding: 4px 0; color: var(--soft); }
+
+/* The desk of the editor */
+.slip { border: 2px solid var(--blue); background: var(--light); color: var(--blue); padding: 10px 12px 12px; font: 500 15px/1.3 var(--small); }
+.slip h2, .stop h2 { font-size: 24px; line-height: 1; font-weight: 800; font-stretch: 84%; }
+.slip select { width: 100%; height: 44px; margin-top: 7px; padding: 0 6px; border: 0; border-bottom: 1.5px solid var(--blue); border-radius: 0; background: var(--paper); color: var(--ink); font-weight: 600; font-size: 16px; text-overflow: ellipsis; }
+.step { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; margin: 10px 0 8px; }
+.step button { height: 48px; background: var(--blue); color: var(--light); font: 700 26px/1 var(--head); }
+.step output { text-align: center; color: var(--ink); font: 800 21px/1.05 var(--head); font-stretch: 76%; padding: 0 5px; overflow-wrap: anywhere; }
+.slip .pencil { margin: 0 0 -6px; }
+.stop { color: var(--blue); border-top: 4px solid var(--blue); border-bottom: 1px solid var(--blue); margin-top: 14px; padding: 8px 0 10px; }
+.stop p { font: 600 16px/1.3 var(--small); margin-top: 6px; }
+.go { width: 100%; min-height: 52px; margin-top: 14px; padding: 6px 10px; background: var(--blue); color: var(--light); font: 800 22px/1 var(--head); font-stretch: 84%; }
+.go:hover { background: var(--deep); }
+.go:focus-visible { outline-color: var(--ink); }
+
+/* The rules of the newsroom */
+.how { border-top: 1px solid var(--ink); margin-top: 10px; padding-top: 9px; }
+.how h2 { font-size: 19px; line-height: 1; font-weight: 800; font-stretch: 84%; }
+.how .note { margin-top: 5px; }
+
+/* Inside pages: weather, market, league table, notices, stories that wait */
+h3 { font-size: 24px; line-height: 1; font-weight: 800; font-stretch: 84%; margin-bottom: 7px; }
+.note { font: 500 14px/1.35 var(--small); color: var(--soft); margin-top: 7px; }
+.chart { display: block; width: 100%; height: auto; font: 600 14px var(--small); margin-bottom: 8px; }
+table { width: 100%; border-collapse: collapse; font: 500 16px/1.2 var(--small); font-variant-numeric: tabular-nums; }
+th { text-align: right; font-weight: 600; font-size: 14px; vertical-align: bottom; padding: 0 0 5px 8px; border-bottom: 2px solid var(--ink); }
+td { text-align: right; padding: 7px 0 7px 8px; border-bottom: 1px solid #8fae90; overflow-wrap: anywhere; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; overflow-wrap: normal; }
+.differences td, .differences th { text-align: left; }
+.notices > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 0 var(--gap); }
+.notices p { overflow-wrap: break-word; border-top: 1px solid var(--ink); padding: 7px 0 11px; }
+.notices b { font: 700 16px/1.2 var(--small); }
+.held > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 10px var(--gap); }
+.held article { border-top: 1px solid var(--ink); padding-top: 9px; }
+.held h2 { font-size: 21px; line-height: 1.04; font-weight: 700; font-stretch: 76%; margin-bottom: 4px; overflow-wrap: break-word; }
+.gone li { list-style: none; border-top: 1px solid var(--ink); padding: 8px 0; font: 700 19px/1.12 var(--head); font-stretch: 76%; }
+footer { border-top: 1px solid var(--ink); margin-top: 22px; padding-top: 9px; font: 500 14px/1.45 var(--small); color: var(--soft); }
+
+/* The dialog for the special edition */
+dialog.compare { width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 22px 26px 18px; border: 2px solid var(--blue); background: var(--light); color: var(--ink); font: 500 16px/1.4 var(--small); }
+dialog.compare::backdrop { background: rgb(18 24 19 / .72); }
+.compare h2 { font-size: 34px; line-height: 1; font-weight: 800; font-stretch: 76%; margin-bottom: 10px; }
+.compare p { margin: 8px 0; }
+.compare textarea { width: 100%; height: 150px; margin-top: 6px; padding: 9px; border: 1.5px solid var(--blue); border-radius: 0; background: #f2f9ef; font: 13px/1.4 ui-monospace, Consolas, monospace; white-space: pre; }
+.compare .row { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+.compare .row .pencil { min-width: 44px; }
+.compare .go { width: auto; padding: 6px 22px; margin: 0; }
+.compare .tell { min-height: 22px; font-weight: 600; } .fault { color: #8a1c10; }
+.compare ::file-selector-button { min-height: 28px; margin-right: 8px; padding: 0 12px; border: 1.5px solid var(--blue); border-radius: 0; background: none; color: var(--blue); font: 600 15px/1 var(--small); cursor: pointer; }
+.compare input[type=file] { max-width: 100%; min-height: 44px; padding: 8px 0; }
+
+/* The press: the front page as one sheet, and the bill outside the shop */
+#press { min-height: 100vh; background: #84a588; padding: 26px 28px 48px; }
+.hall { display: grid; grid-template-columns: auto 318px; justify-content: center; align-items: start; gap: 40px; }
+.leaf { width: 786px; padding: 34px; background: var(--light); box-shadow: 0 1px 0 #f4faf1 inset, 0 18px 40px rgb(18 30 20 / .32); }
+.after { position: sticky; top: 26px; }
+.after h2 { font-size: 34px; line-height: 1; font-weight: 800; font-stretch: 76%; margin-bottom: 8px; }
+.after > p { font: 500 16px/1.35 var(--small); }
+.after .go { margin-top: 10px; }
+.after .pencil { color: var(--deep); margin-right: 18px; }
+.after [role=status] { font-weight: 700; min-height: 22px; margin-top: 8px; }
+.bill { position: relative; min-height: 330px; margin-top: 14px; padding: 15px 16px 14px; background: #f1f8ee; text-align: center; border: 7px solid #46524a; overflow: hidden; display: flex; flex-direction: column; }
+.bill::after { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .36; background: repeating-linear-gradient(56deg, transparent 0 46px, #59645b 46px 47.5px), repeating-linear-gradient(-56deg, transparent 0 46px, #59645b 46px 47.5px); }
+.bill p { font: 900 18px/1 var(--head); letter-spacing: -.02em; border-bottom: 4px solid var(--ink); padding-bottom: 9px; }
+.bill strong { flex: 1; display: grid; place-content: center; font: 900 46px/.98 var(--head); font-stretch: 72%; padding: 12px 0; overflow-wrap: anywhere; text-wrap: balance; }
+.bill small { font: 600 15px/1.2 var(--small); border-top: 1px solid var(--ink); padding-top: 8px; }
+
+/* The sheet: 190 by 277 mm, so that A4 keeps its margins. --z is the size of the type: small papers get large type. */
+.sheet { --z: 1; display: flex; flex-direction: column; font-size: calc(13.5px * var(--z)); line-height: 1.32; }
+.a4 { width: 718px; height: 1046px; overflow: hidden; }
+.sh-name { font: 900 61.4px/.9 var(--head); font-stretch: 112%; letter-spacing: -.035em; white-space: nowrap; }
+.sh-folio { display: flex; justify-content: space-between; gap: 4px 16px; border-top: 5px solid var(--ink); border-bottom: 1px solid var(--ink); margin-top: 9px; padding: 4px 0; font: 600 14px/1.2 var(--small); }
+.sh-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); column-gap: 21px; }
+.sh-lead { min-height: 0; display: flex; flex-direction: column; padding-top: 9px; }
+.sh-lead h3 { font-size: calc(41px * var(--zh, 1)); line-height: .95; font-weight: 800; font-stretch: 66%; margin: 0; letter-spacing: -.003em; }
+.sh-lead .stand { font: 600 calc(16.5px * var(--z))/1.25 var(--small); margin: 5px 0 7px; }
+.sh-lead .land { flex: 1 1 0; height: auto; min-height: 60px; }
+.sheet .land svg { display: block; width: 100%; }
+.sh-lead .text { columns: 3; column-gap: 18px; column-rule: 1px solid var(--ink); margin-top: 8px; flex: none; }
+.sh-lead .text.two { columns: 2; }
+.sheet .tag { font-size: 13px; padding: 1px 4px 2px; }
+.sheet figcaption { flex: none; font-size: 13px; padding: 2px 0 0; }
+.sh-side { min-height: 0; overflow: hidden; position: relative; padding: 9px 0 0 11px; margin-left: -11px; border-left: 0; }
+.sh-side::before { content: ''; position: absolute; left: 0; top: 11px; bottom: 0; border-left: 1px solid var(--ink); }
+.sheet .text p + p, .sh-side section:not(.sh-also) p + p { text-indent: 1em; }
+.sh-side section + section { border-top: 1px solid var(--ink); margin-top: 7px; padding-top: 7px; }
+.sh-side h4 { margin: 0 0 4px; font: 800 calc(19.5px * var(--z))/1 var(--head); font-stretch: 74%; overflow-wrap: break-word; text-wrap: balance; }
+.sh-also li { list-style: none; font: 700 calc(14px * var(--z))/1.12 var(--head); font-stretch: 80%; padding: 4px 0; border-top: 1px solid #8fae90; }
+.sh-also li:first-of-type { border: 0; }
+.sh-low { flex: none; display: grid; grid-template-columns: repeat(var(--boxes, 2), minmax(0, 1fr)); column-gap: 21px; border-top: 4px solid var(--ink); margin-top: 9px; }
+.sh-low section { padding-top: 6px; position: relative; }
+.sh-low section + section::before { content: ''; position: absolute; left: -11px; top: 8px; bottom: 0; border-left: 1px solid var(--ink); }
+.sheet h5 { margin: 0 0 3px; font: 800 calc(16px * var(--z))/1.05 var(--head); font-stretch: 86%; }
+.sheet .chart { font-size: 13px; margin-bottom: 3px; }
+.sh-low p { margin-top: 2px; } .sh-low b { font: 700 1em/1.2 var(--small); }
+.sheet table { font-size: calc(13.5px * var(--z)); } .sheet th { font-size: 13px; padding-bottom: 2px; } .sheet td { padding: 2px 0 2px 6px; }
+.sheet td:first-child { padding-left: 0; }
+.sh-ask { flex: none; border-top: 4px solid var(--ink); margin-top: 8px; padding-top: 6px; }
+.sh-ask td, .sh-ask th { text-align: left; }
+.sh-ask td:first-child { font: 500 calc(14px * var(--z))/1.2 var(--text); padding: 2px 8px 2px 0; }
+.sh-ask td + td, .sh-ask th + th { width: 18%; }
+.sh-ask input { display: block; width: 100%; height: 21px; padding: 0 4px; border: 0; border-radius: 0; background: rgb(27 51 194 / .08); color: var(--blue); font: 600 14px/1 var(--small); }
+.sh-foot { flex: none; margin-top: 6px; border-top: 1px solid var(--ink); padding-top: 5px; font: 500 13px/1.3 var(--small); }
+.sh-foot p + p { margin-top: 2px; }
+
+@keyframes press { from { transform: rotate(-1080deg) scale(.04); opacity: .3; } 88% { transform: rotate(-3deg) scale(1.02); opacity: 1; } to { transform: none; } }
+.rolling .leaf { animation: press .95s cubic-bezier(.16, .7, .3, 1) both; }
+
+@media (max-width: 1259px) { .editions legend { display: none; } }
+@media (max-width: 1199px) {
+  #press { padding-inline: 12px; }
+  .hall { grid-template-columns: minmax(0, 786px); gap: 18px; }
+  .after { position: static; order: -1; display: grid; grid-template-columns: 1fr 250px; gap: 0 26px; }
+  .after > * { grid-column: 1; } .after .bill { grid-column: 2; grid-row: 1 / span 9; margin: 0; min-height: 230px; } .after .bill strong { font-size: 34px; }
+}
+@media (max-width: 1099px) {
+  h1 { font-size: 46px; }
+  .front { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lead { grid-column: span 2; }
+  .front > .side::before { display: none; }
+  .front > .side, .front > .fifth { border-top: 1px solid var(--ink); margin-top: 14px; }
+  .inside { display: block; }
+  .inside > .next::before { display: none; }
+}
+@media (max-width: 785px) { .leaf { width: 100%; padding: 22px max(12px, calc((100vw - 24px - 718px) / 2)); } }
+@media (max-width: 767px) {
+  .folio { grid-template-columns: 1fr auto; }
+  .folio strong { grid-column: 1 / -1; order: -1; padding-top: 7px; }
+}
+@media (max-width: 640px) {
+  body { font-size: 17px; }
+  .paper { padding: 10px 16px 32px; }
+  h1 { font-size: 34px; font-stretch: 100%; }
+  .top { padding-bottom: 6px; }
+  .folio { gap: 0 10px; } .folio label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .editions { flex-wrap: wrap; width: 100%; justify-content: space-between; }
+  .editions legend { display: block; width: 100%; padding: 2px 0 5px; }
+  .editions label { padding: 0 8px; }
+  .front { display: flex; flex-direction: column; }
+  .fifth { display: contents; } .desk { order: 1; margin-top: 16px; } .side { order: 2; }
+  .front > *::before { display: none; }
+  .lead h2, .lead.long h2 { font-size: 38px; }
+  .lead .stand { font-size: 18px; }
+  .lead .text, .lead .text.two { columns: 1; }
+  .side h2 { font-size: 30px; }
+  .land { height: 300px; }
+  .tag { font-size: 13px; padding: 1px 4px 2px; }
+  .held h2 { font-size: 24px; }
+  .differences td, .differences th { font-size: 15px; padding-left: 5px; }
+  dialog.compare { padding: 16px 16px 12px; }
+  .after { display: block; } .after .bill { margin-top: 14px; } .after .bill strong { font-size: 42px; }
+}
+/* On a narrow screen the sheet is one column. For the printer it becomes A4 again. */
+@media (max-width: 767px) {
+  .sheet:not(.a4) { font-size: 16px; }
+  .sheet:not(.a4) .sh-name { font-size: 8.6vw; font-stretch: 100%; }
+  .sheet:not(.a4) .sh-folio { flex-wrap: wrap; }
+  .sheet:not(.a4) .sh-main, .sheet:not(.a4) .sh-low { display: block; }
+  .sheet:not(.a4) .sh-lead h3 { font-size: 34px; }
+  .sheet:not(.a4) .sh-lead .land { flex: none; height: 270px; }
+  .sheet:not(.a4) .text, .sheet:not(.a4) .text.two { columns: 1; }
+  .sheet:not(.a4) .sh-side { border-top: 1px solid var(--ink); margin: 10px 0 0; padding-left: 0; }
+  .sheet:not(.a4) .sh-side::before, .sheet:not(.a4) .sh-low section + section::before { display: none; }
+  .sheet:not(.a4) .sh-side h4 { font-size: 25px; }
+  .sheet:not(.a4) .sh-also li { font-size: 17px; }
+  .sheet:not(.a4) h5 { font-size: 22px; margin-top: 8px; }
+  .sheet:not(.a4) table { font-size: 15px; }
+  .sheet:not(.a4) .sh-ask tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px 0; border-bottom: 1px solid #8fae90; }
+  .sheet:not(.a4) .sh-ask thead { display: none; }
+  .sheet:not(.a4) .sh-ask td { border: 0; padding: 0; width: auto; } .sheet:not(.a4) .sh-ask td:first-child { grid-column: 1 / -1; font-size: 17px; }
+  .sheet:not(.a4) .sh-ask input { height: 44px; font-size: 16px; }
+  .sheet:not(.a4) .sh-foot { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .rolling .leaf { animation: none; } }
+@media print {
+  @page { margin: 10mm; }
+  html, body, #press { background: none; }
+  .paper, .after, #drop, dialog, .kit { display: none !important; }
+  #press { display: block !important; min-height: 0; padding: 0; }
+  .hall { display: block; }
+  .leaf { width: 718px; padding: 0; background: none; box-shadow: none; animation: none !important; }
+  .sheet { -webkit-print-color-adjust: exact; print-color-adjust: exact; --paper: #fff; --light: #fff; break-inside: avoid; }
+  .sh-ask input { background: none; border-bottom: 1px solid var(--ink); }
+}
+/* Letter paper is 18 mm shorter than A4. */
+@media print and (max-height: 285mm) { .sheet { zoom: .925; } }
+</style>
+</head>
+<body>
+<div class="paper" id="paper">
+  <header>
+    <div class="top">
+      <h1>The Capability Times</h1>
+      <fieldset class="editions"><legend>Written for the</legend></fieldset>
+    </div>
+    <div class="folio"><span class="when" id="when"></span><strong id="strap"></strong><button class="pencil" id="model"></button></div>
+  </header>
+  <main class="front" id="front">
+    <article class="lead" id="lead"></article>
+    <div class="side" id="side"></div>
+    <div class="fifth">
+      <aside class="desk" aria-label="The desk of the editor">
+        <section class="slip" id="slip">
+          <h2>Change one fact</h2>
+          <select id="thing" aria-label="What to change"></select>
+          <select id="field" aria-label="Which value"></select>
+          <div class="step"><button id="less" aria-label="Less">&minus;</button><output id="value"></output><button id="more" aria-label="More">+</button></div>
+          <p id="tip"></p>
+          <button class="pencil" id="undo"></button>
+        </section>
+        <section class="stop"><h2>Stop press</h2><div id="late" aria-live="polite"></div><button class="pencil" id="bring" hidden>Bring my changes back</button></section>
+        <button class="go" id="go">Go to press</button>
+        <button class="pencil" id="special">Compare with an older version</button>
+        <button class="pencil" id="daily" hidden>Back to the daily paper</button>
+        <button class="pencil" id="again">Start again</button>
+        <section class="how"><h2>How the paper chooses</h2><p class="note" id="how"></p></section>
+      </aside>
+    </div>
+  </main>
+  <div class="inside" id="inside"></div>
+  <footer id="foot"></footer>
+</div>
+<div id="drop">Drop the story here to make it the lead</div>
+<section id="press" hidden>
+  <div class="hall">
+    <div class="leaf"><article class="sheet" id="sheet" aria-label="The front page"></article></div>
+    <div class="after">
+      <h2 id="done" tabindex="-1">Your front page</h2>
+      <p id="advice"></p>
+      <button class="go" id="copy">Copy for a mail</button>
+      <button class="go" id="print">Print on one page</button>
+      <button class="pencil" id="back">Back to the desk</button>
+      <p role="status" id="said"></p>
+      <div class="bill"><p>The Capability Times</p><strong id="bill"></strong><small id="billnote"></small></div>
+    </div>
+  </div>
+</section>
+<script type="module">
+import { createAtlas, draw, mount, toSvg, views } from '../lib/capviz.js'
+import * as kit from './kit.js'
+import * as news from './times-rules.js'
+
+const { num, up, many, caps, is, and, quote, plain, tidy } = news
+const { el } = kit
+const $ = (id) => document.getElementById(id)
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+const places = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth']
+const ord = (n) => places[n] ?? n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th')
+const TITLE = 'The Capability Times'
+
+// game: the model. paper: what is on the page now. state: what the editor did.
+let game, paper, land, figure, clock
+const fresh = () => ({ reader: 'ceo', pin: null, month: undefined, thing: null, role: null, edits: [], taste: {}, number: 1, open: new Set(), special: null, shown: null })
+let state = fresh(), saved = null
+const readerName = () => news.readers.find((r) => r.id === state.reader).name
+const today = () => new Date().getFullYear() * 12 + new Date().getMonth()
+
+// ---- The newsroom ----
+
+const room = (atlas) => news.newsroom(atlas, { place: game.place, month: state.month, today: today(), combined: game.combined })
+/** The paper for the model with some corrections. */
+function compose(edits = state.edits, pin = state.pin) {
+  const atlas = edits.length ? createAtlas(news.corrected(game.atlas, edits)) : game.atlas, c = room(atlas), taste = state.taste[state.reader] ?? {}
+  if (!state.special) return { c, list: news.setOrder(news.findNews(c, state.reader, taste), pin) }
+  const o = room(state.special.atlas ?? game.atlas), d = news.differences(o, c)
+  return { c, o, d, list: news.setOrder(news.findChanges(c, o, d, state.reader, taste), pin) }
+}
+const key = (s) => s.kind + s.subject
+
+// ---- Setting the paper ----
+
+/** A text with marks becomes text and buttons. All text goes in as text, never as HTML. */
+const rich = (text) => news.parts(text).map((x) => (typeof x === 'string' ? x : mark(x)))
+/** A name in a text: a link, so that a long name can go over two lines. */
+const mark = ({ type, id, name }) => el('a', { className: 'ref', href: '#slip', draggable: false, textContent: name, onclick: (e) => { e.preventDefault(); e.stopPropagation(); pickUp(type, id) } })
+const para = (text, className = '') => el('p', { className }, rich(text))
+const button = (textContent, onclick, name, className = 'pencil') => { const b = el('button', { textContent, className, onclick }); if (name) b.dataset.key = name; return b }
+
+function story(s, place) {
+  const lead = place === 'lead', a = lead ? $('lead') : el('article', { draggable: true })
+  const head = el('h2', {}, button(s.head, (e) => { e.stopPropagation(); show(s) }, 'h:' + s.kind, ''))
+  const acts = el('div', { className: 'acts' }, !lead && button('Lead with this', (e) => { e.stopPropagation(); makeLead(s.kind) }, 'l:' + s.kind), reason(s))
+  if (lead) {
+    const last = news.angle(paper.c, s, state.reader), text = el('div', { className: 'text' }, s.text.map((t) => para(t)), last && el('p', { className: 'angle' }, el('b', { textContent: `For the ${readerName()}. ` }), rich(last)))
+    text.classList.toggle('two', text.children.length < 3)
+    a.classList.toggle('long', s.head.length > 78)
+    a.replaceChildren(head, ...(s.stand ? [el('p', { className: 'stand' }, rich(s.stand))] : []), picture, text, acts)
+  } else {
+    const [one, ...rest] = s.text
+    a.replaceChildren(head, el('div', { className: 'text' }, (place === 'side' ? [one, s.stand, ...rest] : [s.stand || one]).filter(Boolean).map((t) => para(t))), acts)
+    a.ondragstart = (e) => { e.dataTransfer.setData('text/plain', s.kind); e.dataTransfer.effectAllowed = 'move'; setTimeout(() => document.body.classList.add('dragging')) }
+    a.ondragend = () => document.body.classList.remove('dragging', 'over')
+  }
+  a.dataset.kind = s.kind
+  return a
+}
+/** Why a story has its place: the rule, the size, and the interest of the reader, which the player can change. */
+function reason(s) {
+  const [rule, size] = news.why(s, state.reader), out = el('output', { textContent: tidy(s.interest, 2) })
+  const step = (by) => { const b = button(by > 0 ? '+' : '−', () => care(s.kind, by), (by > 0 ? 'i+' : 'i-') + s.kind, ''); b.ariaLabel = `${by > 0 ? 'More' : 'Less'} interest in this rule`; b.disabled = by > 0 ? s.interest >= 2 : s.interest <= 0; return b }
+  const pinned = state.pin === s.kind && s === paper.list[0] && s.place > 1
+  const box = el('details', { className: 'why', open: state.open.has(s.kind), ontoggle: () => (box.open ? state.open.add(s.kind) : state.open.delete(s.kind)) },
+    el('summary', { textContent: 'Why is this news?' }),
+    el('div', {},
+      el('p', { textContent: rule }), el('p', { textContent: size }),
+      s.kind !== 'same' && el('div', { className: 'taste' }, step(-1), out, step(1), el('span', { textContent: `The interest of the ${readerName()} in this rule. This is our assumption: change it.` })),
+      pinned && el('p', { textContent: `The editor chose this lead. The rules gave it ${ord(s.place)} place.` }),
+      pinned && button('Let the rules choose the lead', () => { state.pin = null; edition(['The rules choose the lead again.']) }, 'unpin')))
+  box.firstChild.dataset.key = 'w:' + s.kind
+  box.onclick = (e) => e.stopPropagation()
+  return box
+}
+
+const ground = el('div', { className: 'land' }), caption = el('figcaption'), picture = el('figure', { className: 'picture' }, ground, caption)
+
+/** Set the page from the state. Returns the paper that was there before. */
+function setPaper(first = false) {
+  const before = paper, held = document.activeElement?.dataset?.key
+  const from = new Map([...document.querySelectorAll('#paper [data-kind]')].map((a) => [a.dataset.kind, a.getBoundingClientRect()]))
+  paper = compose()
+  const { list } = paper, front = list.slice(1, 1 + news.SIDE)
+  story(list[0], 'lead')
+  $('side').replaceChildren(...front.map((s) => story(s, 'side')))
+  $('side').hidden = !front.length
+  folio(); inside(list.slice(1 + news.SIDE))
+  if (first || !figure) mountLand(); else if (state.dirty) { const l = news.landOf(paper.c); land = l; figure.update({ model: createAtlas(l.input), motion: calm ? 0 : 700 }); figure.transition?.done.then(annotate) }
+  state.dirty = false
+  show(list[0], true)
+  copyfit()
+  if (held) document.querySelector(`#paper [data-key="${CSS.escape(held)}"]`)?.focus({ preventScroll: true })
+  if (!calm && !first && before) for (const a of document.querySelectorAll('#paper [data-kind]')) {
+    const was = from.get(a.dataset.kind), now = a.getBoundingClientRect()
+    if (was && (Math.abs(was.left - now.left) > 2 || Math.abs(was.top - now.top) > 2)) a.animate([{ transform: `translate(${was.left - now.left}px, ${was.top - now.top}px)`, opacity: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 480, easing: 'cubic-bezier(.2,.8,.2,1)' })
+    else if (!was || (a.id === 'lead' && before.list[0].head !== list[0].head)) a.querySelector('h2').animate([{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 420, easing: 'ease-out' })
+  }
+  return before
+}
+/** The line under the title: the month, the question and the model. */
+function folio() {
+  const { c } = paper, last = Math.max(...(c.programmes?.timed ?? []).map((p) => p.to), c.start), end = Math.min(c.start + 36, c.load?.kind === 'year' || c.assessed ? Math.max(last, c.start + 12) : last)
+  if (end > c.start) {
+    const pick = $('when').querySelector('select') ?? el('select', { id: 'month', onchange: () => turn(Number(pick.value)) })
+    if (!pick.isConnected) $('when').replaceChildren(el('label', { htmlFor: 'month', textContent: 'The paper of\u00a0' }), pick)
+    const months = Array.from({ length: end - c.start + 1 }, (_, k) => c.start + k)
+    if (pick.dataset.span !== `${c.start}-${end}`) { pick.replaceChildren(...months.map((m) => el('option', { value: m, textContent: news.monthYear(m) }))); pick.dataset.span = `${c.start}-${end}` }
+    pick.value = c.now
+  } else $('when').replaceChildren(news.monthYear(c.now))
+  $('strap').textContent = state.special ? `Special edition: what changed in our ${game.place}?` : `What is the news about our ${game.place} this morning?`
+  const name = game.name.length > 26 ? game.name.slice(0, 25).trimEnd() + '…' : game.name
+  $('model').textContent = `${name}: change the model`
+  $('foot').textContent = `${game.note}${c.now > c.start ? ` The values are from ${news.monthYear(c.start)}: only the calendar moves to ${news.monthYear(c.now)}.` : ''} The model and the map are from CapViz.`
+}
+/** Copyfitting, as at a real paper: the shorter stories lose paragraphs from the end until the column fits the lead. */
+function copyfit() {
+  const texts = [...$('side').querySelectorAll('.text')], wide = innerWidth >= 1100
+  for (const t of texts) for (const p of t.children) p.hidden = false
+  if (!wide) { ground.style.height = ''; for (const t of texts) [...t.children].slice(2).forEach((p) => (p.hidden = true)); return }
+  if (document.querySelector('#front details[open]')) return
+  // The picture takes the height that the text leaves free. It does so once for each model, so that the land stays where it is.
+  const bottom = (e) => e.getBoundingClientRect().bottom, text = $('lead').querySelector('.acts')
+  if (!ground.style.height) ground.style.height = Math.max(400, Math.min(500, ground.offsetHeight + Math.max(bottom($('again')), 990 - scrollY) - bottom(text))) + 'px'
+  const end = Math.max(bottom(text), bottom($('again'))) + 4, last = $('side').lastElementChild
+  while (last && bottom(last) > end) {
+    const open = texts.map((t) => [...t.children].filter((p) => !p.hidden)).sort((a, b) => b.length - a.length)[0]
+    if (open.length < 2) break
+    open.at(-1).hidden = true
+  }
+}
+
+// ---- The picture ----
+
+const theme = { base: 'light', ground: '#cfe5cd', surface: '#e3f1df', ink: '#121813', quiet: '#37463a', line: '#8fae90', domains: ['#8bae93', '#7a9f84', '#99b99f', '#81a58a', '#8bae93', '#99b99f', '#7a9f84', '#a2c0a7'] }
+const territory = { ...views.find((v) => v.id === 'territory'), ground: (t) => t.ground }
+function mountLand() {
+  figure?.destroy?.()
+  land = news.landOf(paper.c)
+  ground.replaceChildren()
+  figure = mount(ground, { model: createAtlas(land.input), view: territory, fonts: 'atlas', fit: 'box', legend: false, zoom: false, rest: 1, encode: { size: 'land' }, motion: 0, theme, tooltip: tip, onSelect: (id) => id && news.thing(paper.c, 'c', id) && pickUp('c', id, true), onDraw: () => requestAnimationFrame(annotate) })
+  ground.setAttribute('aria-label', 'Map of the capabilities')
+}
+/** The card at the pointer. The values come from the paper of now, because the land knows only the areas. */
+function tip(node) {
+  const { c } = paper, n = c.atlas.find(node.id)
+  if (!n) return null
+  if (n.children.length) return el('div', {}, el('b', { textContent: n.name }), el('small', { textContent: land.amount(n) }))
+  const lines = news.fieldsOf(c, 'c').filter((f) => ['maturity', 'target', 'cost'].includes(f.role) && f.get(n) !== undefined).map((f) => `${up(f.label)}: ${f.show(f.get(n))}`)
+  return el('div', {}, el('b', { textContent: n.name }), lines.map((t) => el('small', { textContent: t })))
+}
+let marks = []
+const annotate = () => figure?.scene && !figure.transition && dress(ground, ground.querySelector('.cv-new') ?? ground.querySelector('svg'), paper.c, marks)
+/** Tags on the blue land, and the amount under each domain. A name of the library that lies under a tag goes away. */
+function dress(host, svg, c, tags) {
+  host.querySelectorAll('.tag').forEach((t) => t.remove())
+  if (!svg) return
+  const box = host.getBoundingClientRect(), boxes = [], names = [...svg.querySelectorAll('.cv-figure [data-group] text')].filter((t) => t.textContent.trim()).map((t) => {
+    // On a phone, a long name of a domain can go over the edge of the map. It moves back.
+    t.style.translate = ''
+    const r = t.getBoundingClientRect(), over = Math.max(0, box.left + 5 - r.left) - Math.max(0, r.right - box.right + 5)
+    if (over) t.style.translate = `${over / t.getScreenCTM().a}px`
+    return over ? t.getBoundingClientRect() : r
+  }), at = (n) => svg.querySelector(`[data-cap="${CSS.escape(n.id)}"]:not([data-group])`)
+  const cross = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+  for (const [node, text] of tags) {
+    const r = node.leaves.map((l) => at(l)?.getBoundingClientRect()).filter(Boolean)
+    if (!r.length) continue
+    const all = { left: Math.min(...r.map((b) => b.left)), right: Math.max(...r.map((b) => b.right)), top: Math.min(...r.map((b) => b.top)), bottom: Math.max(...r.map((b) => b.bottom)) }
+    const tag = el('span', { className: 'tag', textContent: text })
+    host.append(tag)
+    const half = tag.offsetWidth / 2 + 3, x = Math.max(half, Math.min(box.width - half, (all.left + all.right) / 2 - box.left)), y = (all.top + all.bottom) / 2 - box.top
+    // Try the middle first, then a little up and down, and last also on the name of a domain.
+    const free = [names, []].some((others) => [0, -20, 20, -40, 40].some((d) => { tag.style.left = x + 'px'; tag.style.top = Math.max(14, Math.min(box.height - 14, y + d)) + 'px'; const at = tag.getBoundingClientRect(); return ![...boxes, ...others].some((b) => cross(b, at)) }))
+    if (free && half * 2 < box.width) boxes.push(tag.getBoundingClientRect()); else tag.remove()
+  }
+  // The amount of each domain in the words of the model
+  for (const d of c.atlas.domains) for (const g of svg.querySelectorAll(`[data-cap="${CSS.escape(d.id)}"][data-group]`)) {
+    const t = [...g.querySelectorAll('text')].at(-1)
+    if (t && !t.dataset.own && /^[\d.,]+\s*$/.test(t.textContent)) { t.textContent = land.amount(d); t.dataset.own = 1 }
+  }
+  const bare = (s) => s.replace(/\s/g, ''), own = new Map(c.leaves.map((l) => [bare(l.short), at(l)]))
+  const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width
+  for (const t of svg.querySelectorAll('.cv-figure text')) {
+    const size = parseFloat(t.getAttribute('font-size')) * scale, domain = t.closest('[data-group]'), place = domain ? undefined : own.get(bare(t.textContent))
+    t.style.fontSize = size < 11 ? 11.2 / scale + 'px' : ''
+    t.querySelectorAll('tspan').forEach((line, i) => line.setAttribute('dy', size < 11 ? i * (10.6 / scale - size / scale) : 0))
+    if (!domain) t.style.fill = place?.matches('.cv-on, .hot') ? '#eef6ea' : '#121813'
+    const r = t.getBoundingClientRect(), q = place?.getBoundingClientRect()
+    const path = place && (place.matches('path') ? place : place.querySelector('path')), b = place && t.getBBox(), inside = (x) => path?.isPointInFill?.(new DOMPoint(x, b.y + b.height / 2)) ?? true
+    const lost = domain ? size < 8.5 && t.dataset.own : size < 8.4 || boxes.some((b) => cross(b, r)) || (q && (r.left < q.left - 2 || r.right > q.right + 2 || !inside(b.x + 1) || !inside(b.x + b.width - 1)))
+    t.style.visibility = lost ? 'hidden' : ''
+  }
+  // The plate behind the name of a domain fits what is still visible on it.
+  for (const plate of svg.querySelectorAll('.cv-figure [data-group] rect')) {
+    const on = [...plate.closest('[data-group]').querySelectorAll('text')].filter((t) => t.style.visibility !== 'hidden' && t.textContent.trim()).map((t) => t.getBBox())
+    if (!on.length) continue
+    const x = Math.min(...on.map((b) => b.x)) - 4, y = Math.min(...on.map((b) => b.y)) - 1
+    for (const [k, v] of Object.entries({ x, y, width: Math.max(...on.map((b) => b.x + b.width)) + 4 - x, height: Math.max(...on.map((b) => b.y + b.height)) + 1 - y })) plate.setAttribute(k, v)
+  }
+}
+function light(nodes, tags, text) {
+  marks = tags
+  figure.update({ highlight: nodes.length ? nodes.flatMap((n) => n.leaves.map((l) => l.id)) : null })
+  caption.textContent = `The ${game.place} as land. ${land.say} ${text}`
+  annotate()
+}
+/** Show the capabilities of a story on the land, and put its key value on the correction slip. */
+function show(s, quiet) {
+  state.shown = s.kind
+  for (const a of document.querySelectorAll('#paper [data-kind]')) a.classList.toggle('shown', !quiet && a.dataset.kind === s.kind)
+  const n = new Set(s.nodes.flatMap((x) => x.leaves)).size
+  light(s.nodes, s.marks, n ? `Blue land is ${quiet || s === paper.list[0] ? 'the lead story' : quote(s.head)}: ${caps(n)}.` : '')
+  if (!quiet || !state.thing) choose(...s.fix.slice(0, 2), s.fix[2])
+  if (!quiet) picture.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' })
+}
+
+// ---- The correction slip ----
+
+const fields = (type) => (paper ? news.fieldsOf(paper.c, type) : [])
+const nameOf = (type, id) => { const x = news.thing(paper.c, type, id); return x?.short || x?.name || id }
+function choose(type, id, role) {
+  if (state.special || !news.thing(paper.c, type, id) || !fields(type).length) type = 'c', id = paper.list[0].nodes[0]?.leaves[0].id ?? paper.c.leaves[0].id
+  const own = fields(type), { c } = paper
+  $('slip').hidden = !!state.special || !own.length
+  if ($('slip').hidden) return
+  state.thing = [type, id]
+  state.role = own.find((f) => f.role === role)?.role ?? own.find((f) => f.role === state.role)?.role ?? own[0].role
+  const option = (t, x) => el('option', { value: t + ':' + x.id, textContent: x.short || x.name }), block = (label, items) => items.length > 0 && el('optgroup', { label }, items)
+  const lead = paper.list[0], near = [[lead.fix[0], lead.fix[1]], ...lead.text.flatMap(news.parts).filter((x) => x.id).map((x) => [x.type, x.id]), [type, id]].filter(([t, i], k, all) => fields(t).length && news.thing(c, t, i) && all.findIndex((y) => y[0] === t && y[1] === i) === k)
+  $('thing').replaceChildren(...[
+    block('In the lead story', near.map(([t, i]) => option(t, news.thing(c, t, i)))),
+    block(up(c.programmes?.many ?? ''), (c.programmes?.all ?? []).map((p) => option('p', p))),
+    block(up(c.systems?.many ?? ''), (c.systems?.items ?? []).map((x) => option('s', x))),
+    ...c.atlas.domains.map((d) => block(d.name, d.leaves.map((l) => option('c', l)))),
+    fields('g').length > 0 && block(`${up(c.area.many)}, compared with the partner`, c.groups.map((g) => option('g', g))),
+  ].filter(Boolean))
+  $('thing').value = type + ':' + id
+  $('field').replaceChildren(...own.map((f) => el('option', { value: f.role, textContent: f.label })))
+  $('field').value = state.role
+  slip()
+}
+/** The player takes one thing in the hand: it goes blue on the land and stands on the slip. */
+function pickUp(type, id, quiet) {
+  const x = news.thing(paper.c, type, id)
+  if (!x) return
+  if (!state.special) choose(type, id)
+  document.querySelectorAll('.ref').forEach((b) => b.toggleAttribute('data-on', b.textContent === (x.short || x.name) || b.textContent === x.name))
+  const nodes = x.nodes ?? [x]
+  light(nodes, [[nodes.length === 1 ? nodes[0] : { leaves: nodes.flatMap((n) => n.leaves) }, x.short || x.name]], `Blue land is ${x.short || x.name}${x.nodes ? `: ${caps(nodes.length)}` : ''}.`)
+  if (!quiet && !state.special) $('slip').scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' })
+}
+const field = () => fields(state.thing[0]).find((f) => f.role === state.role)
+const item = (c = paper.c) => news.thing(c, ...state.thing)
+const isEdit = (e) => e.type === state.thing[0] && e.id === state.thing[1] && e.role === state.role
+const withValue = (f, v) => [...state.edits.filter((e) => !isEdit(e)), { type: state.thing[0], id: state.thing[1], role: f.role, key: f.key, value: f.write ? f.write(v) : v }]
+function slip() {
+  const f = field(), x = item(), v = f.get(x), edit = state.edits.find(isEdit)
+  $('value').textContent = f.show(v)
+  $('less').disabled = f.next(v, -1, x) === undefined
+  $('more').disabled = f.next(v, 1, x) === undefined
+  $('undo').hidden = !edit
+  if (edit) $('undo').textContent = `Put ${f.show(f.get(item(room(game.atlas))))} back`
+  $('tip').textContent = 'The desk checks what this value can do.'
+  clearTimeout(clock)
+  // Look for the nearest value that gives the paper another lead. One paper in each turn, so that the page stays quick.
+  const tries = Array.from({ length: 9 }, (_, i) => [i + 1, -i - 1]).flat().filter((k) => f.next(v, k, x) !== undefined), now = key(paper.list[0]), thing = String(state.thing) + f.role
+  const turn = () => {
+    if (thing !== String(state.thing) + state.role) return
+    const k = tries.shift()
+    if (k === undefined) return void ($('tip').textContent = state.pin ? 'You chose the lead by hand. It stays until you choose another.' : 'No value near this one changes the lead story.')
+    const to = f.next(v, k, x)
+    if (!state.pin && key(compose(withValue(f, to)).list[0]) !== now) return void ($('tip').textContent = `At ${quote(f.show(to))}, the paper gets another lead story.`)
+    clock = setTimeout(turn, 12)
+  }
+  if (state.pin) tries.length = 0
+  clock = setTimeout(turn, 500)
+}
+
+// ---- Stop press: what the last step did ----
+
+function late(...lines) { $('late').replaceChildren(...lines.filter(Boolean).map((t) => el('p', { textContent: plain(t) }))); $('bring').hidden = !saved }
+/** What is different on the front page, in one or two sentences. */
+function difference(before) {
+  const list = paper.list, [old] = before.list, [lead] = list, same = (s) => list.find((x) => key(x) === key(s)) ?? list.find((x) => x.kind === s.kind), lines = []
+  if (key(old) !== key(lead)) lines.push(`New lead: ${quote(lead.head)}. ${same(old) && key(same(old)) === key(old) ? `The old lead goes to ${ord(list.indexOf(same(old)) + 1)} place.` : same(old) ? `${quote(old.head)} is now ${quote(same(old).head)}, in ${ord(list.indexOf(same(old)) + 1)} place.` : `${quote(old.head)} is not in the paper any more.`}`)
+  else lines.push(old.head !== lead.head ? `The lead stays, but with a new headline: ${quote(lead.head)}.` : old.text.join() !== lead.text.join() || old.stand !== lead.stand ? 'The lead stays, with new numbers.' : 'The lead stays.')
+  const other = before.list.slice(1).find((s) => { const x = same(s); return key(s) !== key(lead) && x !== lead && (!x || x.head !== s.head) })
+  if (other) lines.push(same(other) ? `${quote(other.head)} is now ${quote(same(other).head)}.` : `${quote(other.head)} is not in the paper any more.`)
+  return lines
+}
+/** Print the next edition after a step of the editor. */
+function edition(lines = [], tell = true) {
+  state.number++
+  saved = null
+  const before = setPaper()
+  late(...lines, ...(tell ? difference(before) : []))
+}
+function change(k) {
+  const f = field(), x = item(), was = f.get(x), to = f.next(was, k, x)
+  if (to === undefined) return
+  state.edits = withValue(f, to)
+  state.dirty = f.role === 'cost'
+  const name = nameOf(...state.thing)
+  edition([`${name}: the ${f.label} is ${f.show(to)}, not ${f.show(was)}.`])
+  slip()
+}
+function putBack() {
+  const f = field(), name = nameOf(...state.thing)
+  state.edits = state.edits.filter((e) => !isEdit(e))
+  state.dirty = f.role === 'cost'
+  edition([`${name}: the ${f.label} is ${f.show(f.get(item(room(game.atlas))))} again, as in the model.`])
+  slip()
+  $('more').disabled ? $('less').focus() : $('more').focus()
+}
+function care(kind, by) {
+  const s = paper.list.find((x) => x.kind === kind), to = Math.max(0, Math.min(2, Number((s.interest + by * 0.1).toFixed(2)))), was = s.place
+  state.taste[state.reader] = { ...state.taste[state.reader], [kind]: to }
+  edition([], false)
+  const now = paper.list.find((x) => x.kind === kind).place
+  late(`The interest of the ${readerName()} in this rule is ${tidy(to, 2)}, not ${tidy(s.interest, 2)}.`, now === was ? `The rules still give the story ${ord(now)} place.` : `The rules give the story ${ord(now)} place now. Before, it was ${ord(was)}.`)
+}
+function makeLead(kind) {
+  const s = paper.list.find((x) => x.kind === kind)
+  if (!s || s === paper.list[0]) return
+  state.pin = s.place === 1 ? null : kind
+  state.thing = null
+  edition([`The editor leads with ${quote(s.head)}.`, s.place === 1 ? 'The rules choose the same lead.' : `The rules give it ${ord(s.place)} place for the ${readerName()}.`], false)
+  $('lead').querySelector('h2 button').focus({ preventScroll: true })
+  if ($('lead').getBoundingClientRect().top < 0) scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' })
+}
+function readFor(reader) {
+  const [old] = paper.list
+  state.reader = reader; state.pin = null; state.thing = null
+  edition([], false)
+  const at = paper.list.findIndex((s) => s.kind === old.kind)
+  late(`This edition is for the ${readerName()}.`, at === 0 ? 'The lead stays.' : `The old lead goes to ${ord(at + 1)} place.`)
+}
+function turn(month) {
+  state.month = month === room(game.atlas).start ? undefined : month
+  if (month !== paper.c.now) edition([`This is the paper of ${news.monthYear(month)}. The values are from ${news.monthYear(paper.c.start)}: only the calendar moves.`])
+}
+const opening = () => late(state.special ? '' : 'What your change does to the paper comes here.', state.special ? '' : matchMedia('(hover: hover)').matches ? 'You can also drag another story to the lead.' : 'You can also lead with another story.')
+function restart() {
+  const old = state.edits.length || state.pin || Object.keys(state.taste).length || state.special ? state : null
+  state = fresh()
+  state.dirty = true
+  document.querySelector('.editions input').checked = true
+  setPaper()
+  saved = old
+  if (old) late('The paper is again as the model gives it.'); else opening()
+  scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' })
+  $('lead').querySelector('h2 button').focus({ preventScroll: true })
+}
+function bringBack() {
+  state = saved; saved = null; state.dirty = true
+  document.querySelector(`.editions input[value=${state.reader}]`).checked = true
+  setPaper()
+  late('Your changes are back.')
+  $('again').focus()
+}
+
+// ---- Inside the paper ----
+
+const grid = (head, rows) => el('table', {}, el('thead', {}, el('tr', {}, head.map((t) => el('th', { scope: 'col', textContent: t })))), el('tbody', {}, rows.map((r) => el('tr', {}, r.map((x) => el('td', {}, x))))))
+/** The parts of the paper that this model has data for, in pairs of columns. */
+function inside(rest) {
+  const { c, d, o } = paper, parts = [], reporters = Object.keys(state.special ? news.changeReporters : news.reporters).length - (state.special ? 1 : 0)
+  const part = (className, title, wide, ...kids) => parts.push([el('section', { className }, el('h3', { textContent: title }), kids), wide])
+  if (state.special) {
+    const rows = news.changeTable(c, d), most = 40, gone = news.offThePage(c, o, state.reader)
+    if (rows.length) part('differences', 'Every change', gone.length ? 3 : 5, grid(['What', 'Which value', 'Before', 'Now'], rows.slice(0, most).map((r) => r.map((x) => rich(x)))), rows.length > most && el('p', { className: 'note', textContent: `The table shows ${most} of ${rows.length} changes. The copy for a mail has the first 100.` }))
+    if (gone.length) part('gone', 'Off the front page', rows.length ? 2 : 5, el('p', { className: 'note', textContent: `The front page of the older version had ${gone.length === 1 ? 'this headline' : 'these headlines'} for the ${readerName()}. The paper of now does not have ${gone.length === 1 ? 'it' : 'them'}.` }), el('ul', {}, gone.map((t) => el('li', { textContent: t }))))
+  } else {
+    const w = news.weather(c), m = news.market(c), g = news.league(c)
+    if (w) part('weather', 'Weather', 3, chart(w, innerWidth > 1099 ? 720 : Math.min(720, innerWidth - 32)), el('p', {}, rich(w.say.join(' '))), el('p', { className: 'note', textContent: pressure(c, w) }))
+    if (m) part('market', 'Market', 2, grid(m.head, m.rows.map((r) => [rich(news.ref('c', r.l.id, r.l.short)), ...r.cells])), el('p', { className: 'note', textContent: m.note }))
+    const n = news.notices(c)
+    if (n.length) part('notices', 'Notices', 3, el('div', {}, n.map(([title, text]) => el('p', {}, el('b', { textContent: title + '. ' }), rich(text)))))
+    if (g) part('league', 'League table', 2, grid(g.head, g.rows.map((r) => [r.d.name, ...r.cells])), el('p', { className: 'note', textContent: g.note }))
+  }
+  $('how').textContent = `The newsroom has ${reporters} rules${state.special ? ' for changes' : ''}, and ${paper.list.length === reporters ? 'each of them' : num(paper.list.length)} found something. Each rule looks for one kind of finding and gives it a size from 0 to 100. The size multiplied by the interest of the reader is the news value, and the highest value leads. The stories beside the lead come from other rules, and from other parts of the paper if possible. The sizes and the interests are our assumptions: change the interest under ‘Why is this news?’.`
+  const held = rest.length > 0 && el('section', { className: 'held' }, el('h3', { textContent: 'True, but not on the front page' }), el('div', {}, rest.map((s) => story(s, 'held'))))
+  // Two parts beside each other fill five columns. One part alone takes them all.
+  const rows = []
+  for (let k = 0; k < parts.length; k += 2) {
+    const pair = parts.slice(k, k + 2), [a, b] = pair, left = !b ? 5 : a[1] + b[1] === 5 ? a[1] : a[1] >= b[1] ? 3 : 2
+    pair.forEach(([section], i) => { const column = el('div', { className: i ? 'column next' : 'column' }, section); column.style.setProperty('--wide', i ? 5 - left : left); rows.push(column) })
+  }
+  // A few stories fill the shorter of the last two columns. Many stories get their own row.
+  if (held) {
+    const last = rows.slice(-2)
+    if (rest.length <= 9 && parts.length % 2 === 0 && last.length > 1) last[state.special ? 1 : 0].append(held)
+    else { const column = el('div', { className: 'column' }, held); column.style.setProperty('--wide', 5); rows.push(column) }
+  }
+  $('inside').replaceChildren(...rows)
+}
+const pressure = (c, w) => `Pressure is the ${w.label.toLowerCase()} of the ${c.area.one} with the highest value at each moment${w.unit === '%' ? ', in per cent' : ''}.${w.starts.some(Boolean) ? ` A blue mark shows how many ${c.programmes.many} start.` : ''}${w.kind === 'year' ? ' We assume that the load of one year comes back in the next.' : ''}`
+/** The highest load of any group as a line, black where it is above the limit. */
+function chart(w, width, small = false) {
+  const svg = (tag, a, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in a) e.setAttribute(k, a[k]); if (text !== undefined) e.textContent = text; return e }
+  const n = w.n, top = small ? 34 : 50, base = small ? 108 : 226, H = base + (w.starts.some(Boolean) ? (small ? 34 : 46) : 20), values = w.line.map((p) => p.value)
+  const low = Math.max(0, Math.min(...values, w.limit * 0.62) * 0.94), high = Math.max(...values, w.limit) * 1.04
+  const x = (i) => (i / (n - 1)) * width, y = (v) => base - ((v - low) / (high - low)) * (base - top), path = values.map((v, i) => `${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('L')
+  const s = svg('svg', { viewBox: `0 0 ${width} ${H}`, class: 'chart', role: 'img', 'aria-label': `The ${w.label.toLowerCase()} of the ${paper.c.area.one} with the highest value, as a line. ${plain(w.say.join(' '))}` }), id = 'over' + Math.random().toString(36).slice(2, 8)
+  const clip = svg('clipPath', { id }); clip.append(svg('rect', { x: 0, y: 0, width, height: Math.max(0, y(w.limit)) }))
+  s.append(clip, svg('path', { d: `M0 ${base}L${path}L${width} ${base}Z`, fill: '#b4d0b3' }), svg('path', { d: `M0 ${base}L${path}L${width} ${base}Z`, fill: '#121813', 'clip-path': `url(#${id})` }), svg('path', { d: 'M' + path, fill: 'none', stroke: '#121813', 'stroke-width': 2, 'stroke-linejoin': 'round' }))
+  s.append(svg('path', { d: `M0 ${y(w.limit)}H${width}`, stroke: '#121813', 'stroke-dasharray': '2 3' }), svg('path', { d: `M0 ${base}H${width}`, stroke: '#121813', 'stroke-width': 1.5 }))
+  // One name for each time of high pressure: its highest place and the group.
+  const reach = Math.max(1, Math.round(n / 13)), beside = [...Array(reach)].flatMap((_, k) => [k + 1, -k - 1])
+  const ends = [-99, -99], highs = values.map((_, i) => i).filter((i) => values[i] > w.limit && beside.every((k) => values[i + k] === undefined || values[i] > values[i + k] - (k > 0 ? 0.01 : 0)))
+  for (const i of highs) {
+    const text = `${w.line[i].g.short} ${tidy(values[i])}`, half = text.length * (small ? 3.3 : 3.5), at = Math.max(half, Math.min(width - half, x(i))), row = ends.findIndex((e) => at - half > e + 6)
+    if (row < 0 || half * 2 > width) continue
+    ends[row] = at + half
+    s.append(svg('path', { d: `M${x(i)} ${y(values[i]) - 3}V${row ? (small ? 30 : 38) : small ? 15 : 18}`, stroke: '#121813' }), svg('text', { x: at, y: row ? (small ? 27 : 34) : small ? 12 : 14, 'text-anchor': 'middle' }, text))
+  }
+  if (!highs.length) s.append(svg('text', { x: 0, y: y(w.limit) - 5 }, `The limit is ${tidy(w.limit)}`))
+  if (w.kind === 'year') for (let m = 0; m < 12; m++) {
+    const a = x(((m + 0.05) * n) / 12), k = w.starts[m], tight = width < 420 || w.starts[m - 1] || w.starts[m + 1]
+    s.append(svg('text', { x: a, y: base + 16, 'font-weight': 500 }, news.monthName(paper.c.now + m).slice(0, width < 420 ? 1 : 3)))
+    if (k) s.append(svg('path', { d: `M${a} ${H - 4}l5 -10l5 10z`, fill: '#1b33c2' }), svg('text', { x: a + (m > 9 ? -4 : 13), y: H - 4, fill: '#1b33c2', 'text-anchor': m > 9 ? 'end' : 'start' }, tight ? String(k) : many(k, 'start')))
+  } else if (w.kind === 'day') for (let h = 0; h < 24; h += small ? 6 : 3) s.append(svg('text', { x: x(h), y: base + 16, 'font-weight': 500, 'text-anchor': h ? 'middle' : 'start' }, `${String(h).padStart(2, '0')}:00`))
+  else w.labels.slice(0, 12).forEach((t, i, all) => s.append(svg('text', { x: ((i + 0.5) * width) / all.length, y: base + 16, 'font-weight': 500, 'text-anchor': 'middle' }, String(t).slice(0, 8))))
+  return s
+}
+
+// ---- The special edition ----
+
+function compare() {
+  let atlas = null, name = '', warned = false
+  const tell = el('p', { className: 'tell', role: 'status' }), say = (t, fault) => { tell.textContent = t; tell.classList.toggle('fault', !!fault) }
+  const area = el('textarea', { spellcheck: false, ariaLabel: 'The older version as text', oninput: () => { atlas = null; warned = false } })
+  const file = el('input', { type: 'file', accept: '.json,.tsv,.csv,.txt', ariaLabel: 'Open a file', onchange: async () => { if (file.files[0]) { area.value = await file.files[0].text(); reads(file.files[0].name) } } })
+  function reads(from = '') {
+    atlas = null
+    try {
+      const a = kit.take(kit.read(area.value), game.part), { pairs } = news.pairUp(a, game.atlas), n = pairs.length, all = game.atlas.leaves.length
+      if (!n) return say('No capability of this text is in the model of now. Take an older version of the same model.', true)
+      atlas = a; name = a.name || from || 'the text that you pasted'
+      warned = n < all / 2
+      say(`The page read ${caps(a.leaves.length)}. ${n === a.leaves.length ? 'All' : up(num(n))} of them ${is(n)} in the model of now too.${warned ? ' That is less than half. Is this the same model? Press the button again to go on.' : ''}`, warned)
+    } catch (e) { say(e.message, true) }
+  }
+  const go = (special) => { box.close(); state.special = special; state.pin = null; state.open.clear(); state.thing = null; state.number++; saved = null; setPaper(); $('daily').hidden = false; late(`This paper compares ${special.say} with the model of now.`); $('lead').querySelector('h2 button').focus({ preventScroll: true }); scrollTo({ top: 0 }) }
+  const n = state.edits.length
+  const box = el('dialog', { className: 'compare', ariaLabel: 'The special edition', onclose: () => box.remove() },
+    el('form', { onsubmit: (e) => { e.preventDefault(); const first = !atlas; if (first) reads(); if (atlas && !(first && warned)) go({ atlas, name, say: quote(name) }) } },
+      el('h2', { textContent: 'What changed?' }),
+      el('p', { textContent: `The special edition compares two versions of a model. The version of now is ${quote(game.name)}${n ? ` with your ${many(n, 'correction')}` : ''}.` }),
+      n > 0 && el('p', {}, el('button', { type: 'button', className: 'go', textContent: `Show what my ${n === 1 ? 'correction does' : `${num(n)} corrections do`}`, onclick: () => go({ atlas: null, name: 'the model without your corrections', say: 'the model without your corrections' }) })),
+      el('p', {}, el('label', { htmlFor: 'older', textContent: `${n ? 'Or paste' : 'Paste'} an older version: the model as JSON, or the table from your spreadsheet.` })), area,
+      el('div', { className: 'row' }, file, el('button', { type: 'button', className: 'pencil', textContent: 'Put an invented older version here', onclick: () => { area.value = JSON.stringify(news.olderExample(game.atlas), null, 1); reads() } })),
+      tell,
+      el('div', { className: 'row' }, el('button', { className: 'go', textContent: 'Print the special edition' }), el('button', { type: 'button', className: 'pencil', textContent: 'Cancel', onclick: () => box.close() })),
+      el('p', { className: 'note', textContent: 'The page does not send your model.' })))
+  area.id = 'older'
+  document.body.append(box)
+  box.showModal()
+}
+function backToDaily() {
+  Object.assign(state, { special: null, pin: null, thing: null })
+  state.open.clear()
+  $('daily').hidden = true
+  state.number++
+  setPaper()
+  late('This is the daily paper again.', state.edits.length ? `Your ${many(state.edits.length, 'correction')} ${is(state.edits.length)} still in it.` : '')
+  $('special').focus()
+}
+
+// ---- Go to press: the front page on one sheet ----
+
+const flat = (text, tag = 'p') => el(tag, {}, news.parts(text).map((x) => (typeof x === 'string' ? x : x.name)))
+/** All that the front page says, as data for the sheet and for the mail. */
+function pages() {
+  const { c, d, o, list } = paper, front = list.slice(0, 1 + news.SIDE), last = news.angle(c, list[0], state.reader), base = state.edits.length ? room(game.atlas) : c
+  const corrections = state.edits.map((e) => { const f = news.fieldsOf(c, e.type).find((x) => x.role === e.role), at = (r) => f.show(f.get(news.thing(r, e.type, e.id))); return `${nameOf(e.type, e.id)}: the ${f.label} is ${at(c)} in this paper. The model says ${at(base)}.` })
+  const tastes = Object.entries(state.taste[state.reader] ?? {}).length
+  const how = [
+    `The page chose these stories by rules, and wrote them from the values of the model. The rule of the lead: ${list[0].rule} ${news.why(list[0], state.reader)[1]}`,
+    list[0].place > 1 && `The editor chose the lead. The rules gave it ${ord(list[0].place)} place.`,
+    tastes > 0 && `The editor changed the interest of the ${readerName()} in ${many(tastes, 'rule')}.`,
+    'The sizes and the interests are assumptions of the page.',
+  ].filter(Boolean).join(' ')
+  return {
+    c, d, o, front, corrections, how, title: TITLE,
+    folio: [news.monthYear(c.now), state.special ? `Special edition: compared with ${state.special.say}` : game.name, `Edition ${state.number}, for the ${readerName()}`],
+    stories: front.map((s, k) => ({ ...s, text: k || !last ? s.text : [...s.text, last] })),
+    questions: front.map((s) => ({ kind: s.kind, text: news.ask(c, s) })).filter((q, k, all) => all.findIndex((x) => x.text === q.text) === k),
+    more: list.slice(1 + news.SIDE).map((s) => s.head),
+    notices: news.notices(c), weather: state.special ? undefined : news.weather(c), league: state.special ? undefined : news.league(c),
+    rows: d ? news.changeTable(c, d) : [], gone: d ? news.offThePage(c, o, state.reader) : [],
+    note: `${game.note}${c.now > c.start ? ` The values are from ${news.monthYear(c.start)}, and only the calendar moves.` : ''}`,
+  }
+}
+let print // what is on the sheet
+function build(a4 = innerWidth >= 768) {
+  const p = (print = pages()), [lead, ...side] = p.stories, sheet = $('sheet')
+  const answers = new Map([...sheet.querySelectorAll('input')].map((i) => [i.dataset.q, i.value]))
+  sheet.classList.toggle('a4', a4)
+  sheet.style.cssText = ''
+  const place = el('div', { className: 'land' }), text = el('div', { className: 'text' }, lead.text.map((t) => flat(t)))
+  const n = new Set(lead.nodes.flatMap((x) => x.leaves)).size
+  const blank = (q, what) => { const i = el('input', { ariaLabel: `${what === 'who' ? 'Who answers' : 'The date for'}: ${q.text}`, maxLength: 24, value: answers.get(q.text + what) ?? '', oninput: () => (q[what] = i.value.trim()) }); i.dataset.q = q.text + what; q[what] = i.value.trim(); return i }
+  const boxes = []
+  const box = (title, ...kids) => boxes.push(el('section', {}, el('h5', { textContent: title }), kids))
+  if (p.weather) box('Weather', chart(p.weather, 340, true), p.weather.say.slice(0, 2).map((t) => flat(t)))
+  else if (p.league) box('League table', grid(p.league.head, p.league.rows.slice(0, 6).map((r) => [r.d.name, ...r.cells])), p.league.rows.length > 6 && el('p', { textContent: `${up(num(p.league.rows.length - 6))} more domains stand below.` }))
+  if (p.rows.length) box(`Every change${p.rows.length > 7 ? `: the first 7 of ${p.rows.length}` : ''}`, grid(['What', 'Which value', 'Before', 'Now'], p.rows.slice(0, 7).map((r) => r.map(plain))))
+  if (p.gone.length) box('Off the front page', el('p', { textContent: `Only the older version had ${p.gone.length === 1 ? 'this headline' : 'these headlines'}:` }), p.gone.map((t) => el('p', { textContent: t + '.' })))
+  if (!p.d && p.notices.length) box('Notices', p.notices.slice(0, 4).map(([title, t]) => { const q = flat(t); q.prepend(el('b', { textContent: title + '. ' })); return q }))
+  if (p.corrections.length) box('Corrections by the editor', p.corrections.slice(0, 4).map((t) => el('p', { textContent: t })), p.corrections.length > 4 && el('p', { textContent: `And ${num(p.corrections.length - 4)} more.` }))
+  const low = el('div', { className: 'sh-low' }, boxes.slice(0, 3))
+  low.style.setProperty('--boxes', Math.min(3, boxes.length))
+  low.classList.toggle('differences', !!p.d)
+  const also = el('section', { className: 'sh-also' }, el('h4', { textContent: 'Also in the news' }), el('ul', {}, p.more.map((t) => el('li', { textContent: t }))))
+  sheet.replaceChildren(
+    el('h2', { className: 'sh-name', textContent: TITLE }),
+    el('div', { className: 'sh-folio' }, p.folio.map((t) => el('span', { textContent: t }))),
+    el('div', { className: 'sh-main' },
+      el('div', { className: 'sh-lead' }, el('h3', { textContent: lead.head }), lead.stand && el('p', { className: 'stand', textContent: plain(lead.stand) }), place, el('figcaption', { textContent: `The ${game.place} as land. ${land.say}${n ? ` Blue is the lead story: ${caps(n)}.` : ''}` }), text),
+      el('div', { className: 'sh-side' }, side.map((s) => el('section', {}, el('h4', { textContent: s.head }), [s.text[0], s.stand, ...s.text.slice(1)].filter(Boolean).map((t) => flat(t)))), p.more.length > 0 && also)),
+    ...(boxes.length ? [low] : []),
+    el('div', { className: 'sh-ask' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, el('h5', { textContent: 'Questions for the meeting' })), el('th', { scope: 'col', textContent: 'Who answers' }), el('th', { scope: 'col', textContent: 'By' }))), el('tbody', {}, p.questions.map((q) => el('tr', {}, el('td', { textContent: q.text }), el('td', {}, blank(q, 'who')), el('td', {}, blank(q, 'when'))))))),
+    el('div', { className: 'sh-foot' }, el('p', { textContent: p.how }), el('p', { textContent: `${p.note} Printed on ${kit.today()} with ${TITLE}, a game of CapViz.` })))
+  text.classList.toggle('two', lead.text.length < 3)
+  if (a4) fit(sheet, place, text)
+  // The land comes last, when its height is known.
+  // It is drawn for a larger place and then made smaller, so that the names of the domains stay outside the coast.
+  const larger = Math.max(1, 720 / place.clientWidth), picture = draw(createAtlas(land.input), territory, { width: Math.round(place.clientWidth * larger), height: Math.round(place.clientHeight * larger), frame: 'figure', legend: false, encode: { size: 'land' }, theme, fonts: 'atlas' })
+  const svg = new DOMParser().parseFromString(toSvg(picture), 'image/svg+xml').documentElement
+  place.append(document.importNode(svg, true))
+  const hot = new Set(lead.nodes.flatMap((x) => x.leaves.map((l) => l.id)))
+  for (const e of place.querySelectorAll('[data-cap]:not([data-group])')) e.classList.toggle('hot', hot.has(e.dataset.cap))
+  dress(place, place.firstChild, p.c, lead.marks)
+}
+/** Copyfitting on the sheet: the largest type at which all fits. When nothing fits, the paper loses text from the end. */
+function fit(sheet, place, text) {
+  const lead = sheet.querySelector('.sh-lead'), side = sheet.querySelector('.sh-side'), also = sheet.querySelector('.sh-also'), low = sheet.querySelector('.sh-low'), least = 250
+  const over = (e) => e.scrollHeight > e.clientHeight + 1, set = (name, v) => sheet.style.setProperty(name, v)
+  const good = () => !over(lead) && place.clientHeight >= least && !over(sheet), beside = () => !over(side)
+  const items = [...(also?.querySelectorAll('li') ?? [])], show = (k) => { items.forEach((li, i) => (li.hidden = i >= k)); if (also) also.hidden = k < 1 }
+  const heads = sheet.querySelectorAll('.sh-lead h3, .sh-side h4').length
+  show(0)
+  for (const z of [1.45, 1.3, 1.2, 1.1, 1.05, 1]) { set('--z', z); set('--zh', Math.min(1.25, z)); if (good() && beside() && (place.clientHeight < 470 || heads < 3)) break }
+  // First the small parts at the foot get shorter, and then the lead, but never below two paragraphs.
+  const cut = (e) => e && (e.hidden = true), parts = [...(low?.querySelectorAll('section') ?? [])]
+  while (!good() && low?.clientHeight > 158) {
+    const tall = parts.map((s) => [s, s.lastElementChild ? [...s.children].reduce((h, e) => Math.max(h, e.offsetTop + e.offsetHeight), 0) : 0]).sort((a, b) => b[1] - a[1])[0][0], last = [...tall.querySelectorAll('p')].filter((p) => !p.hidden).slice(tall.querySelector('svg, table') ? 0 : 1).at(-1)
+    if (!last) break
+    cut(last)
+  }
+  if (!good()) set('--zh', 0.9)
+  const paragraphs = [...text.children]
+  while (!good() && paragraphs.length > 2) cut(paragraphs.splice(-2, 1)[0])
+  const stories = [...side.querySelectorAll(':scope > section:not(.sh-also)')]
+  while (!beside()) {
+    const open = stories.filter((s) => !s.hidden).map((s) => [...s.querySelectorAll('p')].filter((x) => !x.hidden)).sort((a, b) => b.length - a.length)[0]
+    if (open?.length > 1) cut(open.at(-1))
+    else { const p = stories.toReversed().map((s) => s.querySelector('p')).find((x) => x && !x.hidden); if (p) cut(p); else break }
+  }
+  // A shorter paragraph can fit where a longer one did not. Then the other headlines come, as many as fit.
+  for (const p of stories.flatMap((s) => [...s.querySelectorAll('p')])) if (p.hidden) { p.hidden = false; if (!beside()) p.hidden = true }
+  let k = 0
+  while (k < items.length) { show(k + 1); if (!beside()) { show(k < 2 ? 0 : k); break } k++ }
+}
+function goToPress() {
+  $('paper').hidden = true
+  $('press').hidden = false
+  scrollTo({ top: 0 })
+  $('print').hidden = !kit.canPrint
+  const roll = $('press').classList
+  roll.remove('rolling')
+  build()
+  if (!calm) { void $('sheet').offsetWidth; roll.add('rolling') }
+  const lead = paper.list[0]
+  $('bill').textContent = lead.bill
+  $('billnote').textContent = `${state.special ? 'Special edition' : `Edition ${state.number}`}, for the ${readerName()}`
+  $('advice').textContent = `One page for the ${readerName()}: ${many(print.front.length, 'story', 'stories')} from the model, and ${many(print.questions.length, 'question')} for your meeting. Write who answers each question, and by when.`
+  $('said').textContent = ''
+  $('copy').textContent = 'Copy for a mail'
+  $('done').focus({ preventScroll: true })
+}
+function backToDesk() {
+  $('press').hidden = true
+  $('paper').hidden = false
+  annotate()
+  $('go').focus()
+}
+/** The same page as text, and as simple HTML so that a mail keeps the headlines and the table. */
+function mail() {
+  const p = print, lines = (rows) => rows.map((r) => plain(`${r[0]}: ${r[1]}${r[2] || r[3] ? `, ${r[2]} to ${r[3]}` : ''}`))
+  const boxes = [
+    ['Every change', p.rows.length > 100 ? [...lines(p.rows.slice(0, 100)), `And ${p.rows.length - 100} more.`] : lines(p.rows)],
+    ['Off the front page', p.gone],
+    ['Also in the news', p.d ? [] : p.more.slice(0, 8)],
+    ['Weather', p.weather ? p.weather.say.map(plain) : []],
+    ['Notices', p.d ? [] : p.notices.map(([a, b]) => `${a}. ${plain(b)}`)],
+    ['Corrections by the editor', p.corrections],
+    ['How this paper chose its stories', [p.how, p.note]],
+  ].filter((b) => b[1].length)
+  const text = news.mail({ title: p.title, folio: p.folio.join(' | '), stories: p.stories, questions: p.questions, boxes })
+  const html = el('div', {}, el('h1', { textContent: p.title }), el('p', { textContent: p.folio.join(' | ') }),
+    p.stories.map((s, k) => [el(k ? 'h3' : 'h2', { textContent: s.head }), s.stand && el('p', {}, el('b', { textContent: plain(s.stand) })), s.text.map((t) => flat(t))]),
+    el('h3', { textContent: 'Questions for the meeting' }), grid(['Question', 'Who answers', 'By'], p.questions.map((q) => [q.text, q.who || '', q.when || ''])),
+    boxes.map(([title, list]) => [el('h3', { textContent: title }), title.startsWith('How') ? list.map((t) => el('p', { textContent: t })) : el('ul', {}, list.map((t) => el('li', { textContent: t })))]))
+  return [text, html]
+}
+
+// ---- Start ----
+
+const fits = news.fits
+function begin(next) {
+  game = next
+  state = fresh()
+  saved = null
+  paper = undefined
+  ground.style.height = ''
+  $('daily').hidden = true
+  document.querySelector('.editions input').checked = true
+  setPaper(true)
+  opening()
+}
+for (const { id, name } of news.readers) document.querySelector('.editions').append(el('label', {}, el('input', { type: 'radio', name: 'reader', value: id, checked: id === 'ceo', onchange: () => readFor(id) }), el('span', { textContent: name })))
+for (const zone of [$('lead'), $('drop')]) {
+  zone.ondragover = (e) => { if (document.body.classList.contains('dragging')) { e.preventDefault(); zone.classList.add('over') } }
+  zone.ondragleave = () => zone.classList.remove('over')
+  zone.ondrop = (e) => { e.preventDefault(); zone.classList.remove('over'); document.body.classList.remove('dragging'); makeLead(e.dataTransfer.getData('text/plain')) }
+}
+$('thing').onchange = (e) => { const [t, ...id] = e.target.value.split(':'); pickUp(t, id.join(':'), true) }
+$('field').onchange = (e) => { state.role = e.target.value; slip() }
+$('less').onclick = () => change(-1)
+$('more').onclick = () => change(1)
+$('undo').onclick = putBack
+$('bring').onclick = bringBack
+$('go').onclick = goToPress
+$('special').onclick = compare
+$('daily').onclick = backToDaily
+$('again').onclick = restart
+$('back').onclick = backToDesk
+$('model').onclick = () => kit.choose(game, fits, (next) => { begin(next); late(`This is the paper about ${quote(game.name)}.`); $('lead').querySelector('h2 button').focus({ preventScroll: true }); scrollTo({ top: 0 }) })
+$('copy').onclick = async () => { const [text, html] = mail(), answer = await kit.copy(text, html); $('said').textContent = answer === 'Copied' ? 'The front page is on your clipboard. Paste it in a mail.' : `${answer}. Select the text of the page.` }
+$('print').onclick = () => window.print()
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('press').hidden && !document.querySelector('dialog[open]')) backToDesk() })
+// The printer always gets the front page on one sheet, also from the desk or from a telephone.
+let desk = false
+addEventListener('beforeprint', () => { desk = $('press').hidden; $('press').hidden = false; $('press').classList.remove('rolling'); build(true) })
+addEventListener('afterprint', () => { build(); $('press').hidden = desk })
+
+begin(await kit.first(fits))
+document.fonts.ready.then(() => { ground.style.height = ''; copyfit(); annotate() })
+let width = innerWidth, wait
+addEventListener('resize', () => {
+  if (innerWidth === width) return
+  width = innerWidth
+  clearTimeout(wait)
+  wait = setTimeout(() => { if ($('press').hidden) { ground.style.height = ''; inside(paper.list.slice(1 + news.SIDE)); copyfit(); annotate() } else build() }, 150)
+})
+</script>
+</body>
+</html>

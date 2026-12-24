@@ -1,0 +1,932 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Quiet Vote</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="A silent vote on business capabilities, for one person or a group of up to 24. Each person scores in silence, and then the page turns the votes over and shows where the group splits in two camps. It gives a meeting agenda with three talks, a clock, a second vote after each talk, and one page with all scores. One device goes round the table, or people send short codes, without a server. It takes your own model.">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+  :root {
+    color-scheme: light;
+    --table: #ee957c; --ink: #26110d; --soft: #5a2a1f; --slab: #f3f3f1; --quiet: #5d5a5a; --hole: #c9432a; --gold: #b9821d; --kit-paper: #f3f3f1; --kit-ink: #26110d; --kit-fault: #8d1f0b;
+    --display: 'Bricolage Grotesque', 'DM Sans', system-ui, sans-serif;
+    --name: 210px; --tail: 104px; --move: 620ms;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--table); color: var(--ink); font: 16px/1.45 'DM Sans', system-ui, sans-serif; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  h1, h2, h3, p, ol, ul { margin: 0; padding: 0; }
+  ol, ul { list-style: none; }
+
+  .stage { display: grid; grid-template-columns: minmax(300px, 396px) minmax(0, 940px); justify-content: center; gap: 28px; min-height: 100vh; padding: 24px 26px 26px; align-items: start; }
+  .say { display: flex; flex-direction: column; gap: 16px; min-height: calc(100vh - 50px); }
+  h1 { font: 700 50px/0.98 var(--display); letter-spacing: -0.03em; text-wrap: balance; }
+  .lead { font-size: 18px; line-height: 1.4; max-width: 34ch; }
+  .small { font-size: 13px; line-height: 1.45; color: var(--soft); max-width: 52ch; }
+  #mid, #low { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; justify-items: start; } #mid:empty, #low:empty { display: none; } #low > * { width: 100%; }
+  .foot { margin-top: auto; display: grid; gap: 8px; justify-items: start; } .foot .small { max-width: 58ch; }
+  .link, .tools button { min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; font-size: 15px; color: inherit; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; } .link:hover { text-decoration-thickness: 2px; }
+  h1:focus { outline: 0; }
+  .tools { display: flex; flex-wrap: wrap; gap: 0 18px; }
+  .tools button, .tools a { min-height: 44px; display: inline-flex; align-items: center; font-weight: 600; font-size: 15px; color: inherit; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+  .tools :hover { text-decoration-thickness: 2px; }
+  .turn { align-self: start; min-height: 60px; padding: 0 30px; border-radius: 30px; background: var(--ink); color: #fff; font: 700 20px/1 var(--display); box-shadow: 0 5px 0 #7d2c1b; transition: transform .12s, box-shadow .12s; }
+  .turn:hover { transform: translateY(2px); box-shadow: 0 3px 0 #7d2c1b; }
+  .turn:active { transform: translateY(5px); box-shadow: 0 0 0 #7d2c1b; }
+  .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  [hidden] { display: none !important; }
+
+  /* What the model says about the open capability */
+  .facts h2 { font: 700 21px/1.15 var(--display); letter-spacing: -.01em; margin-bottom: 6px; }
+  .facts p { font-size: 15px; line-height: 1.4; margin-bottom: 5px; max-width: 44ch; }
+  .facts p b { font-weight: 700; }
+
+  /* The plaster slab */
+  .slab { position: relative; background: var(--slab) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .27 0 0 0 0 .27 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");
+    border-radius: 18px; padding: 12px 18px 16px; box-shadow: 0 1px 0 #fff inset, 0 7px 0 #c9c3c0, 0 9px 3px #8e3b28, 0 26px 44px #6b221359; }
+  .rail { display: flex; justify-content: space-between; gap: 2px; margin: 0 -6px; }
+  .rail button { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; border-radius: 22px; font: 600 14.5px/1 'Barlow Semi Condensed', sans-serif; }
+  .rail button:disabled { color: inherit; cursor: default; }
+  .rail button:enabled:not([aria-pressed=true]):hover { background: #0000000d; }
+  .rail button[aria-pressed=true] { background: var(--ink); color: #fff; }
+  .scale { display: grid; grid-template-columns: var(--name) repeat(5, 1fr) var(--tail); font: 600 14px/22px 'Barlow Semi Condensed', sans-serif; text-align: center; color: var(--quiet); }
+  .scale :first-child { grid-column: 2; }
+  .board { position: relative; transition: height var(--move) cubic-bezier(.5,0,.2,1); }
+  .row { position: absolute; inset: 0 0 auto; height: var(--h); transition: transform var(--move) cubic-bezier(.5,0,.2,1), height var(--move) cubic-bezier(.5,0,.2,1); }
+  .name { position: absolute; left: 0; top: 0; width: calc(var(--name) - 12px); height: 100%; display: flex; align-items: center; font: 600 17px/1.12 'Barlow Semi Condensed', sans-serif; transition: color .3s; }
+  .verdict { position: absolute; right: 0; top: 0; width: calc(var(--tail) - 14px); height: 100%; display: flex; align-items: center; font: 500 14px/1.1 'Barlow Semi Condensed', sans-serif; color: var(--quiet); opacity: 0; transition: opacity .4s; }
+  .verdict { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; } .verdict small { font-size: 13px; } .verdict[data-k=camps] b, .verdict[data-k=lone] b { color: #9c2a14; } .verdict b { font-weight: 700; } .verdict.mended b { color: #7a5206; }
+  .pits { position: absolute; left: var(--name); right: var(--tail); top: 0; height: 100%; display: grid; grid-template-columns: repeat(5, 1fr); }
+  .pit { position: relative; min-width: 0; height: 100%; }
+  .pit::before { content: ''; position: absolute; inset: 4px 3px; border-radius: 26px; background: #e5e3e0; box-shadow: inset 0 4px 7px #5b3a3247, inset 0 -2px 2px #fff, 0 1px 0 #fff; transition: background .2s; }
+  .pit::after { content: attr(data-s); position: absolute; inset: 0; display: grid; place-items: center; font: 700 44px/1 var(--display); color: #b9b2ae; text-shadow: 0 1px 0 #fff; opacity: 0; }
+  .row.open .pit::after { place-items: end center; padding-bottom: 16px; }
+  .row.open .pit::after { opacity: 1; }
+  .row.open .pit::before { border-radius: 40px; }
+  .row.open .pit.near::before { background: #d3cdc9; }
+  .pit:focus-visible { outline: 0; }
+  .pit:focus-visible::before { outline: 3px solid var(--ink); outline-offset: -1px; }
+  [data-phase=vote] .row:not(.open) .pit, [data-phase=again] .row:not(.open) .pit, .fixed .pit { pointer-events: none; }
+  [data-phase=vote] .row:not(.open):not(.done) .pit::before { opacity: .45; }
+  [data-phase=vote] .row:not(.open):not(.done) .name { color: #8b8583; }
+  .row.open .name { font: 700 27px/1.02 var(--display); letter-spacing: -0.02em; }
+  [data-phase=turned]:not(.fixed) .pit:hover::before { background: #d3cdc9; }
+  .settled .verdict { opacity: 1; }
+  .one .row:not(.open) .name { color: #8b8583; } .one .row:not(.open) .pit::before { opacity: .45; } .one .row:not(.open) .verdict { opacity: .35; }
+  .mean { position: absolute; left: 0; top: 0; z-index: 3; width: 46px; height: 46px; margin: -23px; border-radius: 50%; display: grid; place-items: center; font: 700 17px/1 var(--display); background: radial-gradient(circle at 34% 28%, #fff, #cfcac7 58%, #a9a29e); box-shadow: 0 4px 6px #3b1d1566; pointer-events: none; opacity: 0; scale: .3; transition: opacity .3s, scale .45s cubic-bezier(.3,1.6,.5,1); }
+  .mean.on { opacity: 1; scale: 1; }
+  .mean.shake { animation: shake .09s linear infinite alternate; }
+  .mean.on.burst { opacity: 0; scale: 2.1; transition-duration: .25s; }
+
+  .crack { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; clip-path: inset(-40px 0 105% 0); }
+  .settled .crack { clip-path: inset(-40px 0 -10px 0); transition: clip-path 1.1s cubic-bezier(.6,0,.5,1); }
+  .moving .crack { opacity: 0; transition: none; }
+  .crack .rim { fill: #fff; } .crack .deep { fill: #6d1c0d; } .crack .hole { fill: var(--hole); } .crack .hair { fill: none; stroke: #7a3a2c; stroke-width: 1.3; stroke-linejoin: round; } .crack .goldrim { fill: #8a5c0c; } .crack .gold { fill: #e2ab3d; } .crack .shine { fill: none; stroke: #fbe3a6; stroke-width: 1.4; stroke-linecap: round; } .crack .goldhair { fill: none; stroke: #c48f27; stroke-width: 2.6; stroke-linejoin: round; }
+
+  /* One vote */
+  .bead { --d: 25px; position: relative; flex: none; display: inline-grid; place-items: center; width: var(--d); height: var(--d); border-radius: 50%; color: var(--t); font: 700 14px/1 'Barlow Semi Condensed', sans-serif; font-style: normal;
+    background: radial-gradient(circle at 33% 25%, #ffffffd9 0 5%, #ffffff52 16%, #fff0 38%), radial-gradient(circle at 50% 40%, var(--c) 52%, color-mix(in oklab, var(--c), #000 42%)); box-shadow: 0 2px 3px #3b1d1580; }
+  .bead.you { font-size: 12.5px; } .bead.two { font-size: 12.5px; }
+  .bead::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 34% 28%, #fff, #cfcac7 58%, #a19a96); opacity: 0; }
+  .beads .fly { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; transition: transform var(--move) cubic-bezier(.5,0,.2,1), opacity .25s; }
+  .beads .bead { position: absolute; left: calc(var(--d) / -2); top: calc(var(--d) / -2); transition: opacity .25s, filter .25s; }
+  .fly.closed .bead::after { opacity: 1; }
+  .fly.off { opacity: 0; }
+  .fly.held { z-index: 4; transition-duration: .16s; }
+  .fly.held .bead { box-shadow: 0 9px 9px #3b1d1566; animation: hang 1.5s ease-in-out infinite alternate; }
+  .fly.drop { transition: transform .42s cubic-bezier(.35,1.55,.5,1), opacity .2s; }
+  .fly.flip .bead { animation: flip .62s var(--wait, 0s) both; }
+  .fly.flip .bead::after { animation: cover .62s var(--wait, 0s) step-end both; }
+  .fly.dim .bead { opacity: .13; filter: saturate(.3); }
+  .fly.old .bead { opacity: .32; } .one .fly.far .bead { opacity: .3; }
+  @keyframes shake { from { transform: translate(-1.5px, 1px); } to { transform: translate(1.5px, -1px); } }
+  @keyframes hang { to { transform: translateY(-4px); } }
+  @keyframes flip { 50% { transform: scaleX(.04); } }
+  @keyframes cover { 0% { opacity: 1; } 50%, 100% { opacity: 0; } }
+
+  /* The agenda */
+  .agenda { display: grid; gap: 12px; }
+  .agenda li { display: grid; grid-template-columns: 62px 1fr; gap: 0 12px; padding-top: 10px; border-top: 2px solid var(--ink); }
+  .agenda .min { font: 700 38px/.9 var(--display); letter-spacing: -.04em; }
+  .agenda .min small { display: block; font: 500 13px/1.6 'DM Sans', sans-serif; letter-spacing: 0; }
+  .agenda h3 { font: 700 19px/1.1 var(--display); letter-spacing: -.01em; overflow-wrap: anywhere; }
+  .sides { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 0 5px; font-weight: 700; font-size: 15px; }
+  .sides span { display: inline-flex; align-items: center; } .sides .bead { --d: 23px; margin-right: -3px; font-size: 12px; } .sides .bead.you { font-size: 11px; } .sides b { margin-left: 8px; }
+  .agenda p { font-size: 14px; line-height: 1.35; }
+  .agenda .hold { min-height: 44px; margin: -4px 0 -9px; font-weight: 600; font-size: 15px; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; } .agenda .hold:hover { text-decoration-thickness: 2px; }
+  .agenda li.held { border-color: var(--gold); }
+  .first .say .in { animation: rise .5s both 1.7s; } .first .agenda li:nth-child(1) { animation-delay: 1.1s; } .first .agenda li:nth-child(2) { animation-delay: 1.3s; } .first .agenda li:nth-child(3) { animation-delay: 1.5s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  .told h1 { font-size: 35px; }
+  .told .say { gap: 13px; } .told .lead { font-size: 17px; }
+  .rules { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; } .rules label { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; white-space: nowrap; } .rules select { min-width: 0; flex: 0 1 auto; border-width: 1px; background: #fff8; }
+
+  /* One talk */
+  .clock { display: flex; align-items: center; gap: 18px; } .clock b { font: 700 74px/.9 var(--display); letter-spacing: -.05em; font-variant-numeric: tabular-nums; min-width: 3.1ch; } .clock.over b { color: #8d1f0b; }
+  .steps { display: grid; gap: 9px; font-size: 17px; line-height: 1.38; } .steps li { display: grid; grid-template-columns: 26px 1fr; } .steps li::before { counter-increment: step; content: counter(step); font: 700 19px/1.25 var(--display); } .steps { counter-reset: step; }
+  .result { padding: 12px 0 0; border-top: 2px solid var(--ink); font-size: 17px; }
+
+  /* Fields */
+  select, input[type=text], textarea { font: inherit; color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 10px; min-height: 44px; padding: 4px 10px; max-width: 100%; }
+  textarea { width: 100%; height: 92px; padding: 9px 10px; font-size: 14px; line-height: 1.4; }
+  .turn.quiet { background: none; color: var(--ink); border: 2px solid var(--ink); box-shadow: none; min-height: 48px; font-size: 17px; padding: 0 20px; } .turn.quiet:hover { background: #26110d14; transform: none; }
+  .turn:disabled { opacity: .45; cursor: default; transform: none; }
+  .row2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+  .code { font: 600 14px/1.45 ui-monospace, Consolas, monospace; background: #fff; border-radius: 10px; padding: 9px 12px; overflow-wrap: anywhere; user-select: all; }
+  .gather { display: grid; gap: 14px; } .gather section { display: grid; gap: 8px; padding-top: 11px; border-top: 2px solid var(--ink); } .gather h2 { font: 700 20px/1.15 var(--display); } .gather p, .gather label { font-size: 15px; } .gather input { width: 210px; }
+  .found { display: grid; gap: 5px; font-size: 15px; } .found .bad { color: #7c1505; font-weight: 600; }
+  .notice { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: center; font-weight: 600; } .notice button { text-decoration: underline; text-underline-offset: 4px; min-height: 44px; }
+
+  dialog.set { width: min(700px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: 18px; background: var(--slab); color: var(--ink); overflow: auto; } dialog.set::backdrop { background: #5a1f10a8; }
+  dialog.set form > div { padding: 22px 26px 10px; display: grid; gap: 14px; } dialog.set h2 { font: 700 34px/1 var(--display); letter-spacing: -.025em; }
+  dialog.set label.field { display: grid; gap: 5px; font-weight: 600; } dialog.set select, dialog.set input[type=text] { width: 100%; font-weight: 400; } dialog.set small { font-size: 13.5px; font-weight: 400; color: var(--quiet); }
+  dialog.set fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; } dialog.set legend { padding: 0; margin-bottom: 5px; font-weight: 600; }
+  dialog.set .way { display: grid; grid-template-columns: 22px 1fr; gap: 0 8px; align-items: center; min-height: 48px; padding: 6px 12px; border-radius: 12px; background: #e5e3e0; cursor: pointer; } dialog.set .way small { grid-column: 2; } dialog.set .way:has(:checked) { background: var(--ink); color: #fff; } dialog.set .way:has(:checked) small { color: #f0dcd6; } dialog.set input[type=radio], dialog.set input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--ink); }
+  dialog.set footer { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 26px 16px; background: var(--slab); border-top: 1px solid #cfc9c5; } dialog.set footer .turn { min-height: 50px; font-size: 18px; box-shadow: none; } dialog.set footer p { flex: 1 1 200px; font-size: 14.5px; font-weight: 600; } dialog.set footer .bad { color: #8d1f0b; }
+  dialog.set .model { font-size: 15px; } dialog.set .link { min-height: 32px; }
+  .caps { max-height: 300px; overflow: auto; columns: 2; column-gap: 20px; border: 2px solid var(--ink); border-radius: 12px; padding: 8px 14px; background: #fff; } .caps h3 { font: 700 15px/1.2 var(--display); margin: 8px 0 2px; break-after: avoid; } .caps label { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14.5px; line-height: 1.2; break-inside: avoid; }
+
+  /* The page to take away */
+  .after { background: #dc7f65; padding: 26px 26px 40px; } .after > div { max-width: 900px; margin: 0 auto; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; margin-bottom: 14px; }
+  .sheet { background: #fff; padding: 32px 36px 26px; font-size: 14px; line-height: 1.4; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .sheet header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 0 0 10px; border-bottom: 3px solid var(--ink); margin-bottom: 11px; } .sheet header h2 { font: 700 30px/1.04 var(--display); letter-spacing: -.025em; text-wrap: balance; } .sheet header p { text-align: right; font-size: 13px; flex: none; max-width: 40%; }
+  .sheet .top { font: 700 18px/1.3 var(--display); margin-bottom: 6px; } .sheet h3 { font: 700 18px/1.2 var(--display); margin: 15px 0 5px; }
+  .sheet table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } .sheet th { text-align: left; font-weight: 500; font-size: 13px; line-height: 1.2; padding: 0 10px 4px 0; vertical-align: bottom; border-bottom: 1px solid var(--ink); } .sheet td { padding: 5px 10px 5px 0; border-bottom: 1px solid #d8d2cf; vertical-align: top; }
+  .sheet .rows td { vertical-align: middle; padding-block: 3px; line-height: 1.2; } .sheet .rows .talk td:first-child { font-weight: 700; } .sheet .c { text-align: center; }
+  .sheet td.pit1 { padding: 2px 2px; width: 9.5%; min-width: 56px; } .sheet .rows th { white-space: nowrap; } .sheet .rows .shape { width: 13%; } .pit1 div { min-height: 21px; border-radius: 11px; background: #eeebe9; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; padding: 1px 3px; } .pit1 .bead { --d: 17px; font-size: 9.5px; box-shadow: none; margin: 0 -1px; } .pit1 .bead.you { font-size: 8px; } .pit1 b { font-size: 13px; }
+  .talks .line { width: 25%; border-left: 1px solid #d8d2cf; padding-left: 10px; } .talks td:first-child { font: 700 21px/1.1 var(--display); white-space: nowrap; width: 62px; } .talks td:first-child small { font: 500 13px/1 'DM Sans', sans-serif; display: block; }
+  .sheet ul { list-style: disc; padding-left: 18px; display: grid; gap: 3px; }
+  .sheet .fill { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 28px 0 11px; } .sheet .fill span { border-top: 1px solid var(--ink); padding-top: 4px; font-size: 13px; }
+  .sheet .small { max-width: none; color: #5f5653; font-size: 13px; line-height: 1.4; }
+
+  @media (max-width: 1240px) { .stage { grid-template-columns: 300px minmax(0, 1fr); } .rail button { font-size: 13.5px; gap: 4px; padding: 0 3px; } }
+  @media (max-width: 1100px) { :root { --name: 168px; --tail: 92px; } .stage { grid-template-columns: 290px minmax(0, 1fr); gap: 22px; padding: 20px 18px; } h1 { font-size: 42px; } .rail:not(.many) button { font-size: 0; gap: 0; } .rail button .bead { --d: 28px; } .name { font-size: 16px; } .row.open .name { font-size: 23px; } .clock b { font-size: 60px; } }
+  @media (max-width: 900px) {
+    :root { --name: 0px; --tail: 0px; }
+    .stage { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; padding: 16px 12px 24px; } .say { display: contents; } .slab { margin: 14px 0; padding: 8px 8px 14px; } #low, .foot { order: 1; }
+    h1, .told h1 { font-size: 34px; } .lead { font-size: 16px; margin-top: 8px; max-width: 60ch; }
+    #mid { margin-top: 10px; } .facts h2 { display: none; } .facts p { font-size: 14px; margin-bottom: 3px; max-width: none; } [data-phase=vote] #mid { gap: 8px; }
+    .turn { width: 100%; } .row2 .turn.quiet, .clock .turn, .foot .turn { width: auto; } .foot { margin-top: 18px; } .agenda p { font-size: 15px; }
+    .rail { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; } .rail button { font-size: 13px !important; gap: 4px !important; padding: 0 2px; justify-content: flex-start; min-width: 0; } .rail button .bead { --d: 22px; } .rail.many { display: flex; flex-wrap: wrap; } .rail.many button { min-width: 44px; justify-content: center; } [data-phase=vote] .rail, [data-phase=pass] .rail, [data-phase=average] .rail, [data-phase=gather] .rail { display: none; }
+    .scale { grid-template-columns: repeat(5, 1fr); } .scale span { overflow: hidden; text-overflow: ellipsis; line-height: 1.1; padding-bottom: 4px; } .scale :first-child { grid-column: 1; }
+    .name { height: 24px; width: 66%; font-size: 15px; line-height: 1; } .row.open .name { height: 34px; width: 100%; font-size: 21px; } .one .row.open .name { width: 66%; }
+    .verdict, .verdict small { flex-direction: row; } .verdict { height: 24px; width: auto; align-items: center; gap: 6px; } .verdict small { display: none; } .pits { top: 22px; height: calc(100% - 22px); } .row.open .pits { top: 32px; height: calc(100% - 32px); } .pit::before { inset: 1px 2px 3px; }
+    [data-phase=vote] .row:not(.open) .pits { opacity: 0; } [data-phase=vote] .row:not(.open):not(.done) .name { opacity: 0; }
+    .after { padding: 20px 10px 30px; } .sheet { padding: 18px 14px; } .sheet header { display: block; } .sheet header p { text-align: left; max-width: none; margin-top: 6px; } .sheet header h2 { font-size: 26px; } .talks .line { display: none; } .sheet .fill { gap: 12px; } .wrap { overflow-x: auto; } .bar .turn { width: auto; font-size: 17px; padding: 0 20px; min-height: 50px; }
+    .sheet .rows { min-width: 560px; } .caps { columns: 1; } dialog.set form > div { padding: 18px 16px 8px; } dialog.set footer { padding: 10px 16px 14px; } dialog.set footer .turn { width: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+  @page { margin: 11mm; }
+  @media print {
+    body { background: #fff; } .stage, .bar { display: none !important; } .after { background: none; padding: 0; } .after > div { max-width: none; }
+    .sheet { padding: 0; font-size: 11.6px; line-height: 1.32; } .sheet header { display: flex; margin-bottom: 8px; padding-bottom: 7px; } .sheet header h2 { font-size: 25px; } .sheet header p { text-align: right; max-width: 40%; margin: 0; } .sheet header p, .sheet th, .sheet .small, .sheet .fill span { font-size: 10.8px; } .sheet .small { line-height: 1.3; } .sheet .top { font-size: 15.5px; margin-bottom: 3px; } .sheet h3 { font-size: 15px; margin: 9px 0 3px; } .sheet td { padding-block: 3.5px; } .talks .line { display: table-cell; } .wrap { overflow: visible; } .sheet .rows { min-width: 0; }
+    .sheet .rows td { padding-block: 1.5px; } .sheet .rows td, .sheet .rows th { padding-right: 5px; } .sheet td.pit1 { width: 9%; min-width: 0; padding-inline: 1.5px; } .pit1 div { min-height: 17px; padding: 0 1px; } .pit1 .bead { --d: 13.5px; font-size: 7.6px; } .pit1 .bead.you { font-size: 6.4px; } .sheet .fill { margin: 21px 0 6px; } .sheet tr, .sheet li, .sheet .fill { break-inside: avoid; }
+    .sheet.dense .rows td { padding-block: 1px; } .sheet.dense .pit1 div { min-height: 16px; } .sheet.dense .pit1 .bead { --d: 13px; font-size: 7.5px; }
+  }
+  @media print { .sheet.tight { font-size: 11px; line-height: 1.28; } .sheet.tight .small { font-size: 10.2px; line-height: 1.24; } .sheet.tight h3 { margin-top: 6px; } .sheet.tight .fill { margin-top: 17px; } .sheet.tight td { padding-block: 2.5px; } .sheet.tight .rows td { padding-block: 1px; } }
+  @media print and (max-height: 285mm) { .sheet { font-size: 11px; line-height: 1.28; } .sheet .small { font-size: 10.2px; line-height: 1.24; } .sheet h3 { margin-top: 6px; } .sheet .fill { margin-top: 17px; } .sheet td { padding-block: 2.5px; } .sheet .rows td { padding-block: 1px; } }
+</style>
+</head>
+<body>
+<main class="stage" data-phase="vote">
+  <div class="notice" id="notice" hidden></div>
+  <section class="say">
+    <div><h1 id="title" tabindex="-1">The quiet vote</h1><p class="lead" id="lead" style="margin-top:12px"></p><p id="live" class="unseen" aria-live="polite"></p></div>
+    <div id="mid"></div>
+    <div id="low"></div>
+    <div class="foot">
+      <button class="turn quiet" id="group" type="button">Vote with your group</button>
+      <div class="tools" id="tools"><button id="sound" type="button" aria-pressed="false">Sound</button></div>
+      <p class="small" id="rule"></p>
+    </div>
+  </section>
+  <section class="slab" aria-label="The votes">
+    <div class="rail" id="rail" role="group" aria-label="Follow one person"></div>
+    <div class="scale" id="ends" aria-hidden="true"></div>
+    <div class="board" id="board"><div id="rows"></div><svg class="crack" id="crack" aria-hidden="true"></svg><div id="means"></div><div class="beads" id="beads" aria-hidden="true"></div></div>
+  </section>
+</main>
+<section class="after" id="page" aria-label="The page to take away" hidden></section>
+
+<script type="module">
+import * as kit from './kit.js';
+import * as codes from './codes.js';
+import { LEAST, MOST, needs, sets } from './decks.js';
+import { PEOPLE, SLIP, between, camp, cast, chance, hollow, invented, letters, minutes, moved, nearer, pack, pairs, rank, read, shorts, steady, unpack } from './vote-rules.js';
+
+const { el, count: many, list } = kit;
+const $ = (id) => document.getElementById(id);
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const stage = document.querySelector('.stage'), board = $('board');
+const big = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const small = (s) => (/^\S?[A-Z]/.test(s.slice(1)) ? s : s.charAt(0).toLowerCase() + s.slice(1));
+const num = (v) => String(+v.toFixed(1));
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const word = (n) => WORDS[n] ?? String(n);
+const tell = (t) => { $('live').textContent = t; };
+const button = (text, onclick, cls = 'turn') => el('button', { type: 'button', className: cls, textContent: text, onclick });
+const link = (text, onclick) => button(text, onclick, 'link');
+
+// ---- What the people vote on ----
+const customers = () => ({ hospital: 'patients', airline: 'passengers' })[game.id] ?? 'customers';
+/** ends are the words for 1 and 5. low and high are the first questions to the people on that side. own: see `invented`. */
+const QUESTIONS = {
+  1: { text: () => 'How good are we at this?', ends: ['weak', 'strong'], role: 'maturity', own: true, by: 'importance', low: () => 'what went wrong when you needed it?', high: () => 'what works well today, and for whom?' },
+  2: { text: () => `How important is this for our ${customers()}?`, ends: ['little', 'vital'], role: 'importance', low: () => `which ${customers()} would not miss it?`, high: () => `which ${customers()} would leave without it?` },
+  3: { text: () => 'How much does it hurt if this stops for a day?', ends: ['little', 'very much'], base: 'importance', low: () => 'how does the work go on for that day?', high: () => 'what stops first, and who feels it?' },
+  4: { text: () => 'Must we spend less or more on this?', ends: ['much less', 'much more'], base: 'importance', by: 'cost', low: () => 'what can we stop, and who notices it?', high: () => 'what do we get for the money that we do not have today?' },
+  5: { text: () => 'How difficult is this to change?', ends: ['easy', 'difficult'], by: 'importance', low: () => 'what did we change here before, and how long did it take?', high: () => 'what makes it difficult: people, data or systems?' },
+  [codes.OWN]: { text: () => (own ? `${big(own)}?` : 'What do we think of this?'), ends: ['low', 'high'], by: 'importance', low: () => 'what did you see that gives a low score?', high: () => 'what did you see that gives a high score?' },
+};
+let game, atlas, need, question = 1, own = '', set, things = [], N = 0;
+const Q = () => QUESTIONS[question];
+const fits = (a) => (a.leaves.length < LEAST ? `A vote needs ${LEAST} or more capabilities. This model has ${a.leaves.length}.` : '');
+const leaves = (node) => (node.leaves?.length ? node.leaves : [node]);
+const five = (role) => (c) => kit.five(atlas, role, c);
+const values = { cost: (c) => kit.value(atlas, 'cost', c), importance: (c) => kit.value(atlas, 'importance', c), gap: (c) => { const a = five('target')(c), b = five('maturity')(c); return a === undefined || b === undefined ? undefined : a - b; } };
+const noun = () => (set.rule === 5 ? 'domains' : set.rule === 6 ? 'groups' : 'capabilities');
+const mean = (node, f) => { const v = leaves(node).map(f).filter((x) => x !== undefined); return v.length ? v.reduce((a, b) => a + b) / v.length : undefined; };
+/** Everything outside a node that needs it directly. */
+const users = (node) => { const inside = new Set(leaves(node)), out = new Set(); for (const c of inside) for (const x of need.get(c) ?? []) if (!inside.has(x)) out.add(x); return [...out]; };
+
+function use(next) {
+  set = next; need = needs(atlas); N = set.nodes.length;
+  const names = set.nodes.map(kit.name), units = kit.group(atlas, 'units'), uses = ['products', 'journeys'].map((r) => kit.group(atlas, r)).find(Boolean);
+  const has = (s, node) => (s ? s.items.filter((x) => x.nodes.some((n) => leaves(n).some((c) => leaves(node).includes(c)))).map((x) => x.name) : []);
+  things = set.nodes.map((node, i) => {
+    const where = node.domain && node.domain !== node ? node.domain.name : '', twin = names.some((x, j) => j !== i && x === names[i]);
+    return { node, name: twin && where ? `${names[i]} (${node.domain.short || where})` : names[i], where, runs: has(units, node), uses: has(uses, node), label: uses?.label, need: users(node).map(kit.name), model: Q().role && mean(node, five(Q().role)) };
+  });
+}
+const short = (a, n = 3) => (a.length > n + 1 ? `${a.slice(0, n).join(', ')} and ${a.length - n} more` : list(a));
+const cut = (s, n) => (s.length > n ? `${s.slice(0, s.lastIndexOf(' ', n))}…` : s);
+const ownSet = (at) => { const nodes = at.map((i) => atlas.leaves[i]).filter(Boolean); return nodes.length < LEAST ? null : { rule: 0, at: 0, label: `${nodes.length} that you chose`, nodes, list: at }; };
+
+// ---- Who votes ----
+// try: you and invented people. round: one device goes round the table. codes: each person on an own device.
+let mode = 'try', folk = [], kind = '', at = 0, open = 0, hover = 3, leads = false, me = '', chat = '', faults = [], guest = null;
+let rows = [], order = [], second = new Map(), talk = null, fresh = [], turnOf = 0, total = 60, by = '', follow = null, asked = null, stop = 0;
+const PAINT = ['#1F5FA8', '#E2662F', '#F2B632', '#A8325A', '#2F7D4F', '#6B55C9', '#9FB4BC', '#0B8A94', '#8C5A2B', '#D05C9B', '#7C8B1F', '#4A5568'];
+/** Dark or light letters on a colour, for enough contrast. */
+const inkOn = (hex) => { const [r, g, b] = [1, 3, 5].map((k) => (parseInt(hex.slice(k, k + 2), 16) / 255) ** 2.2), l = 0.2126 * r + 0.7152 * g + 0.0722 * b; return l > 0.2 ? '#1b0f0c' : '#fff'; };
+const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c ?? '') ? c : null);
+const YOU = () => ({ name: 'You', label: 'You', letter: 'You', color: '#1d1514', you: true, votes: [], runs: new Set() });
+/** Real people get a colour and letters. A person without a name gets a plain bead. */
+function dress(people) {
+  const named = people.filter((p) => p.name), signs = letters(named.map((p) => p.name));
+  named.forEach((p, i) => Object.assign(p, { label: p.name, letter: signs[i], color: PAINT[i % PAINT.length] }));
+  for (const p of people) if (!p.name) Object.assign(p, { label: '', letter: '', color: '#5b4640' });
+  return people;
+}
+function crowd() {
+  const c = cast(atlas, set.nodes, kit.group(atlas, 'units')), names = shorts(c.people.map((p) => p.name)), signs = letters(names);
+  kind = c.kind;
+  folk = [...c.people.map((p, i) => ({ ...p, label: names[i], letter: signs[i], color: hex(p.color) ?? PAINT[i % PAINT.length], invented: true, votes: things.map((t) => invented(p, t.node, base(t), need, Q().own, i)) })), YOU()];
+}
+const base = (t) => mean(t.node, five(Q().role ?? Q().base ?? 'importance')) ?? 3;
+const voted = () => folk.filter((p) => p.votes.length === N);
+/** People in words: “Ada, Ben and you”, or “3 people” when they have no names. */
+function people(ids, most = 4) {
+  const named = ids.filter((i) => folk[i].name).sort((a, b) => !!folk[a].you - !!folk[b].you), rest = ids.length - named.length, more = named.length > most + 1 ? named.length - most : 0;
+  const words = (more ? named.slice(0, most) : named).map((i) => (folk[i].you ? 'you' : folk[i].label));
+  if (more) words.push(`${more} more`);
+  if (rest) words.push(named.length ? `${rest} without a name` : rest === 1 ? 'one person' : `${word(rest)} people`);
+  return list(words);
+}
+const alone = (ids) => ids.length === 1 && !folk[ids[0]].you;
+
+// ---- The board: every row and every bead has one place ----
+let lines = [], built = '';
+function bead(p) {
+  const b = el('i', { className: `bead${p.you ? ' you' : p.letter.length > 1 ? ' two' : ''}`, textContent: p.letter });
+  b.style.setProperty('--c', p.color); b.style.setProperty('--t', inkOn(p.color));
+  return b;
+}
+function build() {
+  built = things.map((t) => t.name).join('\n') + folk.length;
+  const rowsBox = $('rows'), means = $('means'), beads = $('beads');
+  rowsBox.replaceChildren(); means.replaceChildren(); beads.replaceChildren();
+  $('ends').replaceChildren(...[1, 2, 3, 4, 5].map((s) => el('span', { textContent: `${s}${s === 1 ? ` ${Q().ends[0]}` : s === 5 ? ` ${Q().ends[1]}` : ''}` })));
+  lines = things.map((t, i) => {
+    const row = el('div', { className: 'row' }), pits = [1, 2, 3, 4, 5].map((s) => { const p = el('button', { type: 'button', className: 'pit' }); p.dataset.s = s; p.dataset.i = i; p.setAttribute('aria-label', `${s} for ${t.name}`); return p; });
+    row.setAttribute('role', 'group'); row.setAttribute('aria-label', t.name);
+    const verdict = el('span', { className: 'verdict' }), avg = el('b', { className: 'mean' }), name = el('span', { className: 'name', textContent: t.name });
+    row.append(name, el('div', { className: 'pits' }, pits), verdict); rowsBox.append(row); means.append(avg);
+    const flies = folk.map((p) => { const f = el('div', { className: 'fly off' }, bead(p)); beads.append(f); return f; });
+    return { row, name, pits, verdict, avg, flies, y: 0, h: 0 };
+  });
+  drawRail();
+}
+function drawRail() {
+  const named = folk.filter((p) => p.name), wide = named.length <= 8;
+  $('rail').replaceChildren(...named.map((p) => {
+    const b = el('button', { type: 'button', title: p.name, onclick: () => { follow = follow === p ? null : p; marks(); } }, bead(p), wide && cut(p.label, 14));
+    b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', `Follow ${p.name}`); return b;
+  }));
+  $('rail').classList.toggle('many', !wide); marks();
+}
+function marks() {
+  const named = folk.filter((p) => p.name);
+  [...$('rail').children].forEach((b, i) => { b.setAttribute('aria-pressed', named[i] === follow); b.disabled = !['turned', 'talk'].includes(phase()); });
+  for (const l of lines) l.flies.forEach((f, i) => f.classList.toggle('dim', !!follow && folk[i] !== follow));
+}
+const phase = (p) => {
+  if (p) { stage.dataset.phase = p; stage.classList.toggle('one', ['talk', 'again'].includes(p)); stage.classList.toggle('fixed', !(p === 'vote' || p === 'again' || (p === 'turned' && mode === 'try'))); $('page').hidden = !['turned', 'talk', 'again'].includes(p); document.body.dataset.phase = p; }
+  return stage.dataset.phase;
+};
+const now = (i) => second.get(i) ?? rows[i];
+/** The largest beads for so many votes in one pit. */
+function fitBeads(w, h, most) {
+  for (let d = 26; d > 8; d--) { const cols = Math.floor((w - 6) / d); if (cols && 1 + (Math.ceil(most / cols) - 1) * 0.88 <= (h - 8) / d) return { d, cols }; }
+  return { d: 9, cols: Math.max(1, Math.floor((w - 6) / 9)) };
+}
+function layout() {
+  const css = getComputedStyle(document.documentElement), narrow = innerWidth <= 900, p = phase();
+  const W = board.clientWidth, nameW = parseFloat(css.getPropertyValue('--name')), tail = parseFloat(css.getPropertyValue('--tail'));
+  const pitW = (W - nameW - tail) / 5, x = (s) => nameW + (s - 0.5) * pitW, voting = p === 'vote', focus = p === 'talk' || p === 'again';
+  const base = narrow ? 70 : Math.max(46, Math.min(58, (innerHeight - 160) / 12)), openRow = voting ? open : focus ? talk : -1;
+  const shown = (i) => (p === 'again' && i === talk ? folk.map((_, k) => fresh[k] ?? now(i).votes[k]) : (now(i)?.votes ?? []));
+  const crowdIn = (i) => Math.max(1, ...[1, 2, 3, 4, 5].map((s) => shown(i).filter((v) => v === s).length)), most = ['turned', 'talk', 'again'].includes(p) ? Math.max(...things.map((_, i) => crowdIn(i))) : 4;
+  const list = focus ? [talk, ...(narrow ? [] : order.filter((i) => i !== talk))] : p === 'turned' ? order : things.map((_, i) => i);
+  lines.forEach((r, i) => { const gone = !list.includes(i); r.row.hidden = gone; if (gone) r.flies.forEach((f) => f.classList.add('off')); });
+  let y = 0;
+  list.forEach((i) => {
+    const r = lines[i], isOpen = i === openRow, done = voting && i < open;
+    r.h = focus ? (isOpen ? (narrow ? 158 : base * 3) : narrow ? 62 : base * 0.86) : !voting ? base : isOpen ? (narrow ? 134 : base * 2.6) : narrow ? (done ? 28 : 5) : (base * 9.4) / 11;
+    r.y = y; y += r.h;
+    r.row.classList.toggle('open', isOpen); r.row.classList.toggle('done', done);
+    r.row.style.transform = `translateY(${r.y}px)`; r.row.style.setProperty('--h', `${r.h}px`);
+    const live = (voting && isOpen) || (p === 'again' && isOpen) || (p === 'turned' && mode === 'try');
+    r.pits.forEach((q) => { q.tabIndex = live ? 0 : -1; q.classList.toggle('near', isOpen && (voting || p === 'again') && +q.dataset.s === hover); });
+    const top = narrow ? (isOpen ? 32 : 22) : 0, room = r.h - top, mid = r.y + top + room / 2, { d, cols } = isOpen && focus ? fitBeads(pitW, room * 0.62, Math.max(crowdIn(i), 3)) : fitBeads(pitW, narrow ? 48 : room, most), gives = isOpen && focus ? -room * 0.16 : 0;
+    const put = (f, px, py, k = d / 25) => { f.style.transform = `translate(${px}px, ${py}px) scale(${k})`; };
+    const row = rows[i], avg = row?.mean === undefined ? x(3) : x(row.mean);
+    r.avg.style.translate = `${avg}px ${mid}px`;
+    const votes = shown(i), closed = folk.filter((_, k) => (p === 'vote' ? k < at && mode === 'round' : true)).length, step = Math.min(9, (narrow ? 44 : tail - 34) / Math.max(1, closed - 1));
+    let pile = 0;
+    r.flies.forEach((f, k) => {
+      const q = folk[k], mine = voting && k === at, given = q.votes.length === N, waiting = p === 'again' && isOpen && !(k in fresh), hand = p === 'again' && isOpen && k === turnOf;
+      f.classList.toggle('held', (mine && isOpen) || hand);
+      f.classList.toggle('old', waiting && !hand);
+      f.classList.toggle('closed', p === 'average' || (!['turned', 'talk', 'again'].includes(p) && !mine));
+      if (p === 'average') { f.classList.toggle('off', !votes[k]); put(f, avg, mid); }
+      else if (hand) { f.classList.remove('off'); put(f, x(hover), r.y + top + (narrow ? 14 : 6), 1.9); }
+      else if (['turned', 'talk', 'again'].includes(p)) { // Beads that share a score sit together, in lines.
+        const s = votes[k]; f.classList.toggle('off', !s);
+        const mates = votes.map((v, j) => (v === s ? j : -1)).filter((j) => j >= 0), n = mates.length, c = Math.min(cols, n > cols ? Math.ceil(n / Math.ceil(n / cols)) : n), m = mates.indexOf(k), line = Math.floor(m / c), all = Math.ceil(n / c), len = line === all - 1 ? n - c * (all - 1) : c;
+        put(f, x(s || 3) + ((m % c) - (len - 1) / 2) * d, mid + gives + (line - (all - 1) / 2) * d * 0.88);
+      } else if (mine) {
+        f.classList.toggle('off', !isOpen && !(done && q.votes[i]));
+        if (isOpen) put(f, x(hover), mid - r.h * (narrow ? 0.16 : 0.2), 1.9);
+        else if (done) narrow ? put(f, W - 72, r.y + 14, 0.88) : put(f, x(q.votes[i] || 3), mid);
+        else put(f, x(3), mid, 0.6);
+      } else {
+        const lies = mode === 'try' ? (voting ? done : true) : given;
+        f.classList.toggle('off', !lies || (narrow && voting && !done));
+        put(f, W - (narrow ? 50 : tail - 24) + pile * step, (narrow ? r.y + 14 : mid) - (lies ? 0 : 34), 0.8);
+        if (lies) pile++;
+      }
+    });
+  });
+  board.style.height = `${y}px`;
+  crack(x, narrow, list);
+}
+
+/** The slab breaks where two sides stand apart. The gap in points gives the width of the crack. When a second vote closes it, gold fills the crack. */
+function crack(x, narrow, list) {
+  const svg = $('crack'); svg.replaceChildren();
+  if (!['turned', 'talk', 'again'].includes(phase())) return;
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5;
+  const path = (cls, d, dx = 0, dy = 0) => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('class', cls); p.setAttribute('d', d); if (dx || dy) p.setAttribute('transform', `translate(${dx} ${dy})`); svg.append(p); };
+  const runs = []; let run = null;
+  const all = phase() === 'turned' ? list : list.slice(0, 1);
+  all.forEach((i, k) => { // On a phone the names lie between the rows, so each row breaks alone.
+    const after = second.get(i), mended = after && moved(rows[i], after).closed, got = mended || !after ? rows[i] : after, r = lines[i], top = r.row.classList.contains('open') ? 32 : 22, y = r.y + (narrow ? top : 0), h = r.h - (narrow ? top : 0);
+    if (narrow || (run && run.mended !== mended)) run = null;
+    if (got.kind === 'camps') { if (!run) runs.push((run = Object.assign([], { mended }))); run.push({ x: x(got.at), y, h, w: mended ? 4.6 : 3 + got.gap * 3.2, top: k === 0 }); } else run = null;
+    if (got.kind === 'lone') { let d = `M${x(got.at)} ${y + 3}`; for (let j = 1; j <= 7; j++) d += `L${x(got.at) + rnd() * 13} ${y + 3 + ((h - 6) * j) / 7}`; path(mended ? 'goldhair' : 'hair', d); }
+  });
+  for (const list of runs) {
+    const pts = [];
+    list.forEach((c, i) => {
+      if (!i) pts.push([c.x + 8, c.y - (c.top ? 0 : 3), 0.5]);
+      const before = list[i - 1];
+      if (before && Math.abs(before.x - c.x) > 20) for (let k = 1; k <= 5; k++) pts.push([before.x + ((c.x - before.x) * k) / 6 + rnd() * 10, c.y + rnd() * 5, 3.2]);
+      for (let k = 0; k < 6; k++) pts.push([c.x + rnd() * 17, c.y + 5 + ((c.h - 10) * k) / 5 + rnd() * 3, c.w * (0.8 + rnd() * 0.6)]);
+      if (i === list.length - 1) pts.push([c.x - 6, c.y + c.h + 1, 0.4]);
+    });
+    const side = (sign) => pts.map(([px, py, w], i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      return `${(px - (sign * w * (b[1] - a[1])) / l).toFixed(1)} ${(py + (sign * w * (b[0] - a[0])) / l).toFixed(1)}`;
+    });
+    const d = `M${side(1).join('L')}L${side(-1).reverse().join('L')}Z`;
+    if (list.mended) { path('goldrim', d, 1, 1.4); path('gold', d); path('shine', `M${pts.map(([px, py]) => `${(px - 0.8).toFixed(1)} ${py.toFixed(1)}`).join('L')}`); continue; }
+    path('rim', d, 1.6, 1.6); path('deep', d); path('hole', d, 1.4, 2.6);
+    pts.forEach(([px, py], i) => { if (i % 4 === 2) { const way = rnd() > 0 ? 1 : -1; path('hair', `M${px} ${py}l${way * 15} ${rnd() * 10}l${way * 11} ${8 + rnd() * 8}`); } });
+  }
+}
+
+// ---- The words of a row ----
+const NAME = (r) => (r.kind === 'camps' ? (r.n === 2 ? 'Two views' : 'Two camps') : r.kind === 'lone' ? (Math.min(r.low.length, r.high.length) === 1 ? 'One voice apart' : 'Two voices apart') : r.kind === 'spread' ? 'Wide spread' : r.kind === 'calm' ? 'Agreement' : 'Few know it');
+const span = (r, ids) => { const s = ids.map((i) => r.votes[i]), a = Math.min(...s), b = Math.max(...s); return a === b ? String(a) : `${a} to ${b}`; };
+/** The steps of a talk. The smaller side speaks first. With equal sides, the low side does. */
+function guide(i) {
+  const r = rows[i], first = r.high.length < r.low.length ? 'high' : 'low', then = first === 'low' ? 'high' : 'low', mid = r.votes.map((s, k) => (s && !r.low.includes(k) && !r.high.includes(k) ? k : -1)).filter((k) => k >= 0);
+  const who = (ids) => (ids.some((k) => folk[k].name) ? big(people(ids)) : `The ${ids.length === 1 ? 'person who says' : `${word(ids.length)} people who say`} ${span(r, ids)}`), say = (side, verb) => `${who(r[side])} ${verb}: ${Q()[side]()}`;
+  if (r.kind === 'spread') return [`Each person says in one sentence what a 3 means here.`, say('low', 'then give an example').replace('then give', alone(r.low) ? 'gives' : 'give'), `${who(r.high)} ${alone(r.high) ? 'does' : 'do'} the same: ${Q().high()}`];
+  return [say(first, alone(r[first]) ? 'begins' : 'begin'), say(then, alone(r[then]) ? 'answers' : 'answer'), ...(r.kind === 'camps' && mid.length ? [`${who(mid)} ${alone(mid) ? 'stands' : 'stand'} between the camps and ${alone(mid) ? 'speaks' : 'speak'} last.`] : [])];
+}
+const point = (v) => `${num(v)} of 5`;
+/** What the model says about a thing, for the talk. */
+function facts(i) {
+  const t = things[i], out = [];
+  if (t.model !== undefined) out.push(`${small(kit.measure(atlas, Q().role).label)} ${point(t.model)}`);
+  if (t.runs.length) out.push(`${short(t.runs, 2)} ${t.runs.length === 1 ? 'runs' : 'run'} it`);
+  if (t.need.length) out.push(`${many(t.need.length, 'capability needs', 'capabilities need')} it, ${t.need.length > 2 ? `for example ${list(t.need.slice(0, 2))}` : list(t.need)}`);
+  return out.length ? `In the model: ${out.join('. ')}.` : '';
+}
+// ---- What makes a talk urgent ----
+function weights() {
+  const out = [], cost = kit.measure(atlas, 'cost'), imp = kit.measure(atlas, 'importance'), known = (f) => set.nodes.filter((n) => mean(n, f) !== undefined).length >= N * 0.6;
+  if (imp && Q().role !== 'importance' && known(five('importance'))) out.push({ id: 'importance', say: `the ${small(imp.label)}`, v: set.nodes.map((n) => mean(n, five('importance'))) });
+  if (cost && known(values.cost)) out.push({ id: 'cost', say: `the ${small(cost.label)}`, v: set.nodes.map((n) => { const v = leaves(n).map(values.cost).filter((x) => x !== undefined); return v.length ? v.reduce((a, b) => a + b, 0) : undefined; }) });
+  if (atlas.links.length) out.push({ id: 'need', say: 'the number of capabilities that need it', v: things.map((t) => 1 + t.need.length) });
+  return [...out, { id: 'split', say: '', v: undefined }];
+}
+const weight = () => { const all = weights(); return all.find((w) => w.id === (by || Q().by)) ?? all.at(-1); };
+
+// ---- The steps of the game ----
+let timers = 0;
+const wait = (ms) => { const t = timers; return new Promise((ok) => setTimeout(() => t === timers && ok(), calm.matches ? 0 : ms)); };
+const heading = (title, ...lead) => { $('title').textContent = title; $('lead').replaceChildren(...lead.flat().filter(Boolean)); };
+const focusTitle = () => $('title').focus({ preventScroll: true });
+const top = () => scrollTo({ top: 0, behavior: calm.matches ? 'auto' : 'smooth' });
+function clear() {
+  timers++; follow = null; second = new Map(); talk = null; stopClock();
+  stage.classList.remove('settled', 'told', 'first', 'moving');
+  for (const l of lines) { l.avg.className = 'mean'; l.verdict.className = 'verdict'; l.flies.forEach((f) => { f.classList.remove('flip', 'drop'); f.getAnimations().forEach((a) => a.cancel()); }); $('rows').append(l.row); }
+  $('low').replaceChildren(); $('mid').replaceChildren(); $('page').replaceChildren();
+}
+/** The page alone, with invented people. */
+function practice() {
+  mode = 'try'; leads = false; asked = null; crowd(); at = folk.length - 1; open = 0; hover = 3; build(); clear(); phase('vote'); ask(); keep();
+}
+/** The next question, or the next person. */
+function ask(focus) {
+  if (open === N) return check();
+  const t = things[open], who = folk[at], first = open === 0;
+  phase('vote');
+  heading(Q().text(), mode === 'try' ? `You and ${word(folk.length - 1)} invented people vote at the same time, in silence. Drop your black bead on 1 to 5. ` : mode === 'round' ? [who.name ? el('b', { textContent: `${who.name} votes now. ` }) : `Person ${at + 1} of ${folk.length} votes now. `, 'All votes stay closed until the last person has voted. '] : 'Vote in silence. Your votes stay on this device until you give your code to somebody. ', el('b', { textContent: `${open + 1}\u00a0of\u00a0${N}.` }));
+  const say = (label, text) => text && el('p', {}, el('b', { textContent: `${label}: ` }), text);
+  $('mid').replaceChildren(
+    el('div', { className: 'facts' }, el('h2', { textContent: t.name }), ...[t.node.name !== t.name || t.where ? el('p', { textContent: [t.node.name.toLowerCase() !== t.name.toLowerCase() && !t.name.startsWith(t.node.name) ? t.node.name : '', t.where].filter(Boolean).join(', in ') }) : null, t.node.description && el('p', { textContent: cut(t.node.description, 130) }), say(t.label, t.uses.length && short(t.uses)), say('Who runs it', t.runs.length && short(t.runs)), say('What needs it', t.need.length && short(t.need, 2))].filter(Boolean)),
+    el('div', { className: 'row2' }, button('I do not know', () => drop(0), 'turn quiet'), !first && link('Back', back)));
+  if (first && focus) focusTitle();
+  tell(`${open + 1} of ${N}: ${t.name}`);
+  foot(); marks(); layout();
+}
+function drop(s) {
+  if (phase() === 'again') return dropAgain(s);
+  if (phase() !== 'vote') return;
+  const l = lines[open], keys = l.row.contains(document.activeElement);
+  folk[at].votes[open] = s; if (s) hover = s;
+  l.flies.forEach((f, i) => { f.classList.add('drop'); f.style.transitionDelay = i === at ? '0s' : `${i * 25}ms`; });
+  if (s) chime([s], 0);
+  open++;
+  if (open < N) { ask(); if (keys) lines[open].pits[(s || 3) - 1].focus({ preventScroll: true }); keep(); return; }
+  if (mode === 'try') { layout(); average(650); } else check();
+  keep();
+}
+function back() { if (phase() !== 'vote' || !open) return; open--; hover = folk[at].votes[open] || 3; folk[at].votes.length = open; ask(); lines[open].pits[hover - 1].focus({ preventScroll: true }); keep(); }
+/** The last look. After this, nobody can open the votes of this person before the end. */
+function check() {
+  phase('vote'); heading('Close your votes?', `Look at your ${N} votes one more time. After this, nobody can see them before all votes are in.`);
+  const close = button('Close my votes', () => { if (mode === 'round') pass(); else gather(true); keep(); });
+  $('mid').replaceChildren(close, link('Back to the last row', back)); foot(); marks(); layout(); close.focus({ preventScroll: true }); tell('All rows have your vote. Close your votes?');
+}
+/** One person is ready: the device goes to the next one. */
+function pass() {
+  const all = folk.length, last = at === all - 1, who = folk[at], next = folk[at + 1];
+  phase('pass'); clearDrop();
+  heading(last ? 'All votes are in' : next.name ? `Give the device to ${next.name}` : 'Give the device to the next person', last ? `${big(word(all))} people voted on ${N} ${noun()}. Put the device where everybody can see it.` : `${who.name ? `The votes of ${who.name} are closed.` : 'Your votes are closed.'} ${big(word(at + 1))} of ${word(all)} people ${at ? 'have' : 'has'} voted.${who.name ? '' : ' The votes have no names, and the page mixes their order.'}`);
+  $('mid').replaceChildren(button(last ? 'Show the averages' : next.name ? `I am ${next.name}. Start` : 'Start my votes', () => { mix(); if (last) average(0); else { at++; open = 0; hover = 3; build(); ask(true); } keep(); }));
+  $('low').replaceChildren(); foot(); marks(); layout(); focusTitle(); tell($('title').textContent);
+}
+/** Votes without names change places, so that nobody can count back to a person. */
+function mix() { const k = Math.floor(Math.random() * (at + 1)); if (!folk[at].name && !folk[k].name) { const v = folk[at].votes; folk[at].votes = folk[k].votes; folk[k].votes = v; } }
+const clearDrop = () => { for (const l of lines) l.flies.forEach((f) => { f.classList.remove('drop', 'held'); f.style.transitionDelay = '0s'; }); };
+
+const count = () => { rows = things.map((_, i) => read(folk.map((p) => p.votes[i]))); };
+async function average(ms) {
+  await wait(ms);
+  count(); phase('average'); clearDrop();
+  lines.forEach((l, i) => { l.avg.textContent = rows[i].mean === undefined ? '?' : rows[i].mean.toFixed(1); l.avg.classList.add('on'); });
+  const all = rows.map((r) => r.mean).filter((v) => v !== undefined), a = Math.min(...all).toFixed(1), b = Math.max(...all).toFixed(1);
+  heading('The average does not say', `This is one number for each row${all.length ? a === b ? `, and it is always ${a}` : `, from ${a} to ${b}` : ''}. A report often stops here. The ${folk.length <= 12 ? word(folk.length) : folk.length} votes are still closed.`);
+  const turn = button('Turn the votes over', turnOver);
+  $('mid').replaceChildren(turn); $('low').replaceChildren(); foot(); marks(); layout(); tell(`The average does not say. ${$('lead').textContent}`); turn.focus({ preventScroll: true });
+}
+async function turnOver() {
+  if (phase() !== 'average') return;
+  const old = new Map(lines.flatMap((l) => l.flies.map((f) => [f, f.style.transform])));
+  order = things.map((_, i) => i); phase('turned'); $('mid').replaceChildren(); heading('Now you see the votes', `Every row had ${folk.length <= 12 ? word(folk.length) : folk.length} votes in it.`); foot(); $('page').hidden = true;
+  layout();
+  if (innerWidth <= 900) document.querySelector('.slab').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth', block: 'start' });
+  const pace = Math.min(140, 1900 / N), mine = timers;
+  lines.forEach((l, i) => {
+    const delay = 450 + i * pace;
+    l.avg.classList.add('shake');
+    setTimeout(() => mine === timers && l.avg.classList.add('burst'), calm.matches ? 0 : delay);
+    chime(rows[i].votes.filter(Boolean), delay / 1000 + 0.35);
+    if (calm.matches) return;
+    l.flies.forEach((f, k) => { // Up and out of the pile, then down into the pit.
+      const to = f.style.transform, lift = `translateY(-${26 + (k % 3) * 10}px)`, late = delay + Math.min(k, 12) * 14;
+      f.animate([{ transform: old.get(f), easing: 'cubic-bezier(.2,.7,.4,1)' }, { transform: `${lift} ${to} scale(1.35)`, offset: 0.62, easing: 'cubic-bezier(.6,0,.9,.6)' }, { transform: to, offset: 0.86 }, { transform: `translateY(-5px) ${to}`, offset: 0.93 }, { transform: to }], { duration: 780, delay: late, fill: 'backwards' });
+      f.style.setProperty('--wait', `${late}ms`); f.classList.add('flip');
+    });
+  });
+  keep();
+  await wait(450 + N * pace + 1500);
+  settle();
+}
+/** Sort the rows, open the cracks, and write the agenda. */
+function settle(focus = true) {
+  const w = weight(); count(); order = rank(rows, w.v).order;
+  verdicts();
+  const again = stage.classList.contains('settled'), mine = timers;
+  stage.classList.toggle('first', !again); stage.classList.add('moving'); phase('turned');
+  layout(); agenda(focus && !again); paper(); marks(); foot();
+  setTimeout(() => { if (mine === timers) stage.classList.add('settled'), stage.classList.remove('moving'); }, calm.matches ? 0 : 640);
+  const was = document.activeElement; $('rows').append(...order.map((i) => lines[i].row)); if (was !== document.activeElement && was?.isConnected) was.focus({ preventScroll: true });
+  keep();
+}
+function verdicts() {
+  lines.forEach((l, i) => {
+    const after = second.get(i), r = after ?? rows[i], t = things[i], mended = after && moved(rows[i], after).closed;
+    l.verdict.dataset.k = r.kind; l.verdict.classList.toggle('mended', !!mended);
+    l.verdict.replaceChildren(el('b', { textContent: mended ? `Closed${r.kind === 'calm' ? `: ${num(r.middle)}` : ''}` : NAME(r) }), ...(r.unknown && r.kind !== 'unknown' ? [el('small', { textContent: `${r.unknown} ${r.unknown === 1 ? 'does' : 'do'} not know` })] : t.model !== undefined ? [el('small', { textContent: `the model: ${num(t.model)}` })] : []));
+  });
+}
+
+// ---- The agenda ----
+const topRows = () => rank(rows, weight().v).talks.slice(0, 3);
+function plan() { const w = weight(), { talks, heat } = rank(rows, w.v), list = talks.slice(0, 3), m = minutes(list.map((i) => heat[i]), total); return list.map((i, k) => ({ i, min: m[k] })); }
+const blank = () => rows.filter((r) => r.kind === 'unknown').length;
+const headline = (n) => (n ? `${big(['one talk', 'two talks', 'three talks'][n - 1])}, ${total} minutes` : blank() === N ? 'Too few people know this' : 'No talk is necessary');
+const sides = (r) => (r.kind === 'calm' ? [r.low] : [r.high, r.low]);
+function agenda(focus) {
+  const todo = plan(), camps = rows.filter((r) => r.kind === 'camps').length, lone = rows.filter((r) => r.kind === 'lone').length, wide = rows.filter((r) => r.kind === 'spread').length;
+  stage.classList.add('told'); talk = null;
+  const what = [camps && `${camps} ${camps === 1 ? 'row splits' : 'rows split'} in two camps`, lone && `${lone} ${lone === 1 ? 'has' : 'have'} a voice apart`, wide && `${wide} ${wide === 1 ? 'has' : 'have'} a wide spread`].filter(Boolean);
+  heading(headline(todo.length), camps && folk.length === 2 ? `In ${camps} of ${N} rows, the two votes are 2 or more points apart. ` : camps === N ? `All ${N} rows split in two camps. ` : what.length ? `Of ${N} rows, ${list(what)}. ` : blank() === N ? `In all ${N} rows, half of the people or more do not know. ` : `The votes are near each other in all rows${blank() ? ' that enough people know' : ''}. `, blank() > 0 && blank() < N && `In ${blank()} ${blank() === 1 ? 'row' : 'rows'}, half of the people or more do not know. `, mode === 'try' && 'Move a black bead: one vote can change a talk.');
+  $('mid').replaceChildren();
+  $('low').replaceChildren(...[todo.length > 0 && el('ol', { className: 'agenda' }, todo.map(({ i, min }) => {
+    const r = rows[i], after = second.get(i), box = el('div', {}, el('h3', { textContent: things[i].name }), el('div', { className: 'sides' }, sides(r).map((ids) => el('span', {}, ids.slice(0, 8).map((k) => bead(folk[k])), el('b', { textContent: `${ids.length > 8 ? `${ids.length} ` : ''}say ${span(r, ids)}`.replace(/^say/, ids.length === 1 && !folk[ids[0]].you ? 'says' : 'say') })))),
+      el('p', { textContent: after ? after2(i) : guide(i)[0] }), button(after ? 'Open this talk again' : 'Hold this talk', () => hold(i, min), 'hold'));
+    return el('li', { className: `in${after ? ' held' : ''}` }, el('div', { className: 'min' }, min, el('small', { textContent: 'minutes' })), box);
+  })), el('p', { className: 'in', textContent: remark(todo) }),
+  el('div', { className: 'rules in' }, todo.length > 0 && el('label', {}, 'Minutes ', pick([15, 30, 45, 60, 90, 120].map((v) => [v, v]), total, (v) => { total = +v; settle(false); })), todo.length > 0 && weights().length > 1 && el('label', {}, 'Urgent is ', pick(weights().map((w) => [w.id, w.say ? `a large distance, times ${w.say}` : 'a large distance alone']), weight().id, (v) => { by = v; settle(false); })))].filter(Boolean));
+  if (focus) focusTitle(); tell(`${$('title').textContent}. ${todo.map((t) => things[t.i].name).join(', ')}`);
+}
+const pick = (options, value, change) => el('select', { onchange: (e) => change(e.target.value) }, options.map(([v, text]) => el('option', { value: v, textContent: text, selected: v === value })));
+/** One or two sentences that a reader does not see at once in the picture. */
+function remark(todo) {
+  const out = [], empty = rows.map((r, i) => i).filter((i) => rows[i].n > 1 && hollow(rows[i]));
+  if (empty.length) out.push(`Nobody gave the rounded average of ${short(empty.map((i) => things[i].name), 2)}.`);
+  if (mode === 'try') {
+    const you = folk.length - 1, far = pairs(folk.map((p) => p.votes)).filter((p) => p.q === you), same = (d) => list(far.filter((x) => Math.abs(x.far - d) < 1e-9).map((x) => folk[x.p].label));
+    if (far.length && far[0].far !== far.at(-1).far) out.push(`Your votes are nearest to ${same(far.at(-1).far)}, and farthest from ${same(far[0].far)}.`);
+  } else if (!todo.length) out.push(blank() === N ? 'Invite somebody who runs these capabilities, and vote again.' : differ().length ? 'The group and the model do not say the same. See the page below.' : 'Write down the scores, and use the time for something else.');
+  return out.filter(Boolean).join(' ');
+}
+/** Rows with agreement that are far from the value in the model. */
+const differ = () => things.map((t, i) => ({ t, i, r: now(i) })).filter(({ t, r }) => t.model !== undefined && r.kind === 'calm' && Math.abs(r.middle - t.model) >= 1.5);
+
+// ---- One talk, and the vote after it ----
+let clockLeft = 0, ticking = null;
+function stopClock() { clearInterval(ticking); ticking = null; }
+function hold(i, min) {
+  talk = i; clockLeft = min * 60; stopClock(); phase('talk'); follow = null;
+  const t = things[i], face = el('b', { role: 'timer' }), box = el('div', { className: 'clock' }, face), draw = () => { face.textContent = `${Math.floor(clockLeft / 60)}:${String(clockLeft % 60).padStart(2, '0')}`; box.classList.toggle('over', !clockLeft); };
+  const run = button('Start the clock', () => {
+    if (ticking) { stopClock(); run.textContent = 'Start the clock'; return; }
+    if (!clockLeft) clockLeft = 300;
+    const end = Date.now() + clockLeft * 1000; run.textContent = 'Stop the clock'; draw();
+    ticking = setInterval(() => { clockLeft = Math.max(0, Math.round((end - Date.now()) / 1000)); draw(); if (!clockLeft) { stopClock(); run.textContent = 'Five more minutes'; chime([3, 5], 0); tell('The time is over. Vote again.'); } }, 250);
+  }, 'turn quiet');
+  box.append(run); draw();
+  heading(t.name, `${NAME(rows[i])}: ${sides(rows[i]).map((ids) => `${people(ids)} ${ids.length === 1 && !folk[ids[0]].you ? 'says' : 'say'} ${span(rows[i], ids)}`).join(', and ')}.`);
+  $('mid').replaceChildren(box);
+  $('low').replaceChildren(...[el('ol', { className: 'steps' }, [...guide(i), 'All vote again.'].map((s) => el('li', {}, el('span', { textContent: s })))), facts(i) && el('p', { textContent: facts(i) }), el('div', { className: 'row2' }, button('Vote again', again), link('Back to the agenda', () => { stopClock(); settle(false); focusTitle(); }))].filter(Boolean));
+  if (second.has(i)) showResult();
+  foot(); marks(); layout(); focusTitle(); tell(`${t.name}. ${$('lead').textContent}`); if (innerWidth <= 900) top();
+}
+/** All show their fingers at the same moment. One person puts the numbers in. */
+function again() {
+  stopClock(); const i = talk, before = second.get(i); second.delete(i); fresh = [];
+  if (mode === 'try') { nearer(rows[i].votes).forEach((s, k) => { if (!folk[k].you) fresh[k] = s; }); }
+  turnOf = mode === 'try' ? folk.length - 1 : 0; hover = rows[i].votes[turnOf] || 3; phase('again');
+  heading(`${things[i].name}, again`, mode === 'try' ? 'After a talk, each invented person moves one point nearer to the middle vote. Real people do not always do this. Now your vote.' : 'Count to three. Then all people show 1 to 5 fingers at the same moment. Put the numbers here.');
+  $('low').replaceChildren(); drawAgain(() => { fresh = []; if (before) second.set(i, before); const p = plan().find((x) => x.i === i); hold(i, p?.min ?? 10); });
+  marks(); foot(); lines[i].pits[hover - 1].focus({ preventScroll: true }); if (innerWidth <= 900) top();
+}
+function drawAgain(cancel = drawAgain.cancel) {
+  drawAgain.cancel = cancel; const p = folk[turnOf];
+  $('mid').replaceChildren(el('p', { className: 'steps', textContent: mode === 'try' ? 'Drop your black bead.' : p.name ? `${p.name}?` : `Vote ${turnOf + 1} of ${folk.length}?` }), el('div', { className: 'row2' }, button('Does not know', () => drop(0), 'turn quiet'), mode !== 'try' && turnOf > 0 && link('Back', () => { turnOf--; hover = fresh[turnOf] || 3; fresh.length = turnOf; drawAgain(); }), link('Cancel', cancel)));
+  tell($('mid').firstChild.textContent); layout();
+}
+function dropAgain(s) {
+  fresh[turnOf] = s; if (s) chime([s], 0);
+  if (mode !== 'try' && turnOf < folk.length - 1) { turnOf++; hover = rows[talk].votes[turnOf] || 3; drawAgain(); lines[talk].pits[hover - 1].focus({ preventScroll: true }); return; }
+  turnOf = -1; second.set(talk, read([...fresh])); fresh = []; phase('talk'); verdicts();
+  const m = moved(rows[talk], second.get(talk));
+  heading(things[talk].name, `${NAME(rows[talk])} before the talk.`);
+  $('mid').replaceChildren(); $('low').replaceChildren(); showResult(); layout(); paper(); foot(); marks(); focusTitle(); if (innerWidth <= 900) top();
+  if (m.closed) { chime([1, 3, 5], 0.15); if (!calm.matches) $('crack').animate([{ clipPath: 'inset(-40px 0 100% 0)' }, { clipPath: 'inset(-40px 0 -10px 0)' }], { duration: 1100, delay: 350, fill: 'backwards', easing: 'cubic-bezier(.5,0,.3,1)' }); }
+  keep();
+}
+function after2(i) {
+  const a = rows[i], b = second.get(i), m = moved(a, b), all = (r) => span(r, r.votes.map((s, k) => (s ? k : -1)).filter((k) => k >= 0));
+  if (b.kind === 'unknown') return 'After the talk, too few people know it. Ask somebody who does.';
+  const from = `Before the talk, the votes went from ${all(a).replace(' to ', ' to ')}. Now they ${all(b).includes('to') ? `go from ${all(b)}` : `are all ${all(b)}`}.`;
+  if (b.kind === 'calm') return `${from} ${m.closed ? 'The crack is closed.' : 'The people agree.'} Write down ${num(b.middle)}, the middle vote.`;
+  return `${from} ${m.closed ? 'The two sides are not apart now, but the spread is still wide.' : m.nearer ? `${NAME(b)}: nearer, but not together.` : `${NAME(b)}: the talk did not bring them nearer.`} Write down both views, and who decides.`;
+}
+function showResult() {
+  const next = plan().find((p) => !second.has(p.i));
+  const box = el('p', { className: 'result', textContent: after2(talk) });
+  $('low').prepend(box);
+  if (!$('low').querySelector('.steps')) $('low').append(el('div', { className: 'row2' }, next ? button(`Next talk: ${things[next.i].name}`, () => hold(next.i, next.min)) : button('See the page', () => { settle(false); toPage(); }), link('Back to the agenda', () => { settle(false); focusTitle(); }), link('Vote again', again)));
+  tell(box.textContent);
+}
+const toPage = () => { $('page').scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' }); $('page').querySelector('button')?.focus({ preventScroll: true }); };
+
+// ---- Codes: each person on an own device ----
+const deck = () => ({ rule: set.rule, at: set.at, list: set.list, print: codes.printOf(set.nodes, 16) });
+const want = () => ({ game: 'vote', question, ask: own, model: codes.printOf(atlas.leaves), deck: deck() });
+const code = (votes, name, invite = false) => codes.write({ ...want(), invite, name }, (w) => pack(votes, w));
+const mine = () => (asked?.length === N ? asked : null);
+/** Read the codes in the chat. `asked` holds the votes of this device. */
+function readChat() {
+  const out = [], bad = []; guest = null;
+  for (const c of codes.find(chat)) {
+    if (!c.fault && c.game === 'vote' && c.invite) { guest = c; continue; }
+    const no = codes.refuse(c, want(), (q) => QUESTIONS[q]?.text());
+    let votes = null;
+    if (!no) try { votes = c.read((r) => unpack(N, r)); } catch { /* The check was right, so this is a code from another program. */ }
+    if (votes?.every((s) => s <= 5)) out.push({ name: c.name, votes }); else bad.push(no || `The page cannot read the code ${c.start}….`);
+  }
+  const own = mine();
+  if (own && !out.some((p) => p.name === me && p.votes.join() === own.join())) out.unshift({ name: me, votes: [...own] });
+  const names = new Map();
+  for (const p of out) if (p.name) { const n = (names.get(p.name) ?? 0) + 1; names.set(p.name, n); if (n > 1) p.name += ` ${n}`; }
+  if (out.length > PEOPLE) bad.push(`The page uses the first ${PEOPLE} people, and ${out.length - PEOPLE} are not in the vote.`);
+  faults = bad; return dress(out.slice(0, PEOPLE));
+}
+/** Votes are in. The person copies a code. The leader puts all codes together. */
+function gather(done = false) {
+  if (done) { asked = [...folk[at].votes]; }
+  phase('gather'); clearDrop(); folk = readChat(); build(); lines.forEach((l) => l.flies.forEach((f) => f.classList.add('closed')));
+  const own = mine(), shown = el('p', { className: 'code', textContent: own ? code(own, me) : '' }), copied = (b, text) => async () => { const old = b().textContent; b().textContent = await kit.copy(text()); setTimeout(() => { b().textContent = old; }, 2000); };
+  heading(own ? 'Your votes are closed' : 'Collect the votes', leads ? 'Send the invitation to your group. Each person votes on an own device and sends you a code. The page itself sends nothing.' : 'Copy your code and send it to the person who leads the meeting. The page itself sends nothing.');
+  const name = el('input', { type: 'text', value: me, maxLength: 24, autocomplete: 'off', id: 'name', oninput: () => { me = codes.clean(name.value); shown.textContent = code(own, me); keep(); }, onchange: () => { name.value = me; refresh(); } });
+  const area = el('textarea', { value: chat, spellcheck: false, id: 'chat', placeholder: 'Anna: VOTE-…\nBo: VOTE-…', oninput: () => { chat = area.value; refresh(); keep(); } });
+  const found = el('ul', { className: 'found', role: 'status' }), go = button('Show the averages', () => { folk = readChat(); if (folk.length > 1) { build(); average(0); keep(); } });
+  function refresh() {
+    const before = folk.length; folk = readChat(); if (folk.length !== before || built !== things.map((t) => t.name).join('\n') + folk.length) build(); else drawRail();
+    const n = folk.length, nameless = folk.filter((p) => !p.name).length, others = chat.trim();
+    found.replaceChildren(...[n > 0 && el('li', { textContent: `${big(n <= 12 ? word(n) : String(n))} ${n === 1 ? 'person' : 'people'}: ${list([...folk.filter((p) => p.name).map((p) => p.name), ...(nameless ? [`${nameless} without a name`] : [])])}.` }), others && !codes.find(chat).length && el('li', { className: 'bad', textContent: 'There is no code in this text.' }), ...faults.slice(0, 5).map((f) => el('li', { className: 'bad', textContent: f })), faults.length > 5 && el('li', { className: 'bad', textContent: `${faults.length - 5} more codes do not fit.` }),
+      guest && (codes.refuse(guest, want()) ? el('li', {}, 'This is an invitation to another vote. ', link('Open it', () => accept(guest))) : el('li', { textContent: 'This is the invitation to the vote that you see now.' }))].filter(Boolean));
+    go.disabled = n < 2; layout();
+  }
+  let copyInvite, copyCode;
+  copyInvite = button('Copy the invitation', copied(() => copyInvite, invitation), leads && !own ? 'turn' : 'turn quiet'); copyCode = button('Copy your code', copied(() => copyCode, () => code(own, me)), leads ? 'turn quiet' : 'turn');
+  const lead = el('section', {}, el('h2', { textContent: leads ? 'The codes of the group' : 'Do you lead the meeting?' }), el('label', { htmlFor: 'chat', textContent: 'Paste the codes, or the whole chat. The page finds the codes in it.' }), area, found, el('div', { className: 'row2' }, go, link('Try it with five invented people', () => { area.value = chat = rehearse(); refresh(); keep(); })));
+  $('mid').replaceChildren();
+  $('low').replaceChildren(el('div', { className: 'gather' }, ...[
+    leads && el('section', {}, el('h2', { textContent: 'The invitation' }), el('p', { textContent: `It has the question and the ${N} ${noun()}, so that all people vote on the same rows.` }), el('div', { className: 'row2' }, copyInvite, !own && button('Vote on this device', () => { folk = dress([{ name: me, votes: [] }]); at = 0; open = 0; hover = 3; build(); ask(true); }, 'turn quiet'))),
+    own && el('section', {}, el('h2', { textContent: 'Your code' }), el('label', {}, 'Your name, or leave it empty ', name), shown, el('p', { className: 'small', textContent: `A code has your name if you type it, your votes, the number of the question and check numbers. It has no names of capabilities. Each person who has your code can read your votes.${me ? '' : ' Without a name, the page shows them as votes of a person without a name.'}` }), el('div', { className: 'row2' }, copyCode)),
+    lead].filter(Boolean)));
+  refresh(); foot(); marks(); focusTitle(); tell($('title').textContent); keep();
+}
+function invitation() {
+  const here = kit.canPrint && location.protocol.startsWith('http') ? `${location.href.split('#')[0]}#${kit.address(game)}${game.sample ? '&' : ''}play=${code([], '', true)}` : '';
+  return [Q().text(), `Vote on ${N} ${noun()} from 1 (${Q().ends[0]}) to 5 (${Q().ends[1]}). It takes about ${time(1)}.`, here ? `1. Open ${here}` : `1. Open “The quiet vote”, press “Vote with your group”, then “Join with an invitation”, and paste this: ${code([], '', true)}`, ...(game.sample ? [] : [`   Use this model: ${game.name}. I send it to you separately.`]), '2. Vote in silence. Do not talk about it before the meeting.', '3. Copy your code and send it to me. The page itself sends nothing.'].join('\n');
+}
+/** Codes of invented people, so that a leader can try the meeting before it starts. */
+function rehearse() {
+  const c = cast(atlas, set.nodes, kit.group(atlas, 'units')), names = ['Ada', 'Ben', 'Carla', 'David', 'Eva'];
+  return ['Invented example: five people who do not exist.', ...names.map((name, k) => { const p = c.people[k % c.people.length]; return `${name}: ${code(things.map((t) => invented(p, t.node, base(t), need, Q().own, k)), name)}`; })].join('\n');
+}
+const isExample = () => mode === 'try' || (mode === 'codes' && chat.includes('Invented example'));
+/** Take the question and the rows of a code. Returns false when this model does not have them. */
+function followCode(c) {
+  if (c.fault || c.game !== 'vote' || c.model !== codes.printOf(atlas.leaves) || !QUESTIONS[c.question]) return false;
+  const found = c.deck.rule ? sets(atlas, values).find((s) => s.rule === c.deck.rule && s.at === c.deck.at) : ownSet(c.deck.list);
+  if (!found || codes.printOf(found.nodes, 16) !== c.deck.print) return false;
+  question = c.question; if (question === codes.OWN) own = c.ask || own; use(found); return true;
+}
+let invited = null;
+function accept(c) {
+  if (!followCode(c)) { invited = c; notice(); return false; }
+  invited = null; notice(); mode = 'codes'; leads = false; asked = null; chat = ''; at = 0; open = 0; hover = 3; by = ''; folk = dress([{ name: me, votes: [] }]); build(); clear(); ask(true); top(); keep(); return true;
+}
+function notice() {
+  $('notice').hidden = !invited;
+  if (invited) $('notice').replaceChildren('This invitation is for another model, or another part of it. Choose the same one as the person who sent it.', button('Choose the model', pickModel, ''), button('Forget the invitation', () => { invited = null; notice(); }, ''));
+}
+
+// ---- Set up a vote ----
+const time = (n) => { const m = Math.max(1, Math.round((n * N * 6) / 60)); return m === 1 ? 'one minute' : `${word(m)} minutes`; };
+function names(text) {
+  const t = text.trim(); if (/^\d+$/.test(t)) return Array(+t).fill('');
+  const out = t.split(/[,;\n]+/).map((s) => codes.clean(s)).filter(Boolean), seen = new Map();
+  return out.map((s) => { const n = (seen.get(s) ?? 0) + 1; seen.set(s, n); return n > 1 ? `${s} ${n}` : s; });
+}
+let table = '';
+function setUp(start = 'round') {
+  const keepSet = set, keepQ = question, keepOwn = own; let way = start, chosen = new Set(set.nodes.filter((n) => atlas.leaves.includes(n))), choice = `${set.rule} ${set.at}`, q = question;
+  const said = el('p', { role: 'status' }), all = sets(atlas, values), caps = el('div', { className: 'caps', hidden: choice !== '0 0' }), words = el('input', { type: 'text', value: own, maxLength: 80, ariaLabel: 'Your own question', placeholder: 'How ready are we for this next year?', hidden: q !== codes.OWN });
+  const who = el('input', { type: 'text', value: table, id: 'who', autocomplete: 'off', placeholder: 'Ada, Ben, Carla, David', oninput: () => { table = who.value; say(); } }), paste = el('input', { type: 'text', id: 'join', autocomplete: 'off', placeholder: 'VOTE-…', oninput: () => say() });
+  const size = () => (choice === '0 0' ? chosen.size : (all.find((s) => `${s.rule} ${s.at}` === choice)?.nodes.length ?? N)), minutesFor = (n) => { const m = Math.max(1, Math.round((n * size() * 6) / 60)); return `about ${m === 1 ? 'one minute' : `${word(m)} minutes`}`; };
+  const boxWho = el('label', { className: 'field' }, 'The names, with commas. Or only a number, for a vote without names', who), boxJoin = el('label', { className: 'field' }, 'Paste the invitation', paste);
+  const form = el('div', { style: 'display:contents' });
+  function say(bad = '') {
+    boxWho.hidden = way !== 'round'; boxJoin.hidden = way !== 'join'; form.hidden = way === 'join'; form.style.display = way === 'join' ? 'none' : 'contents'; caps.hidden = choice !== '0 0'; words.hidden = q !== codes.OWN;
+    const n = names(who.value).length;
+    said.textContent = bad || (choice === '0 0' && way !== 'join' && (chosen.size < LEAST || chosen.size > MOST) ? `${chosen.size} chosen. A vote needs ${LEAST} to ${MOST}.` : way === 'round' ? (n > 1 ? `${big(n <= 12 ? word(n) : String(n))} people, ${size()} rows: ${minutesFor(n)}.` : 'Write two or more names.') : way === 'codes' ? `${size()} rows: ${minutesFor(1)} for each person.` : way === 'try' ? `${size()} rows: ${minutesFor(1)}.` : '');
+    said.className = bad ? 'bad' : '';
+  }
+  caps.append(...atlas.domains.flatMap((d) => [el('h3', { textContent: d.name }), ...d.leaves.map((c) => el('label', {}, el('input', { type: 'checkbox', checked: chosen.has(c), onchange: (e) => { e.target.checked ? chosen.add(c) : chosen.delete(c); say(); } }), kit.name(c)))]));
+  const wayBox = (id, title, text) => el('label', { className: 'way' }, el('input', { type: 'radio', name: 'way', checked: way === id, onchange: () => { way = id; say(); } }), title, el('small', { textContent: text }));
+  form.append(
+    el('label', { className: 'field' }, 'The question', el('select', { onchange: (e) => { q = +e.target.value; say(); if (q === codes.OWN) words.focus(); } }, [1, 2, 3, 4, 5].map((v) => el('option', { value: v, textContent: `${QUESTIONS[v].text()} 1 is ${QUESTIONS[v].ends[0]}, 5 is ${QUESTIONS[v].ends[1]}.`, selected: v === q })), el('option', { value: codes.OWN, textContent: 'Write your own question', selected: q === codes.OWN }))), words,
+    el('label', { className: 'field' }, 'The rows', el('select', { onchange: (e) => { choice = e.target.value; say(); } }, all.filter((s) => s.nodes.length <= MOST || s.rule === 0).map((s) => el('option', { value: `${s.rule} ${s.at}`, textContent: s.domain ? `${s.label}: ${s.nodes.length}` : s.label, selected: `${s.rule} ${s.at}` === choice })), el('option', { value: '0 0', textContent: 'Choose them one by one', selected: choice === '0 0' }))), caps);
+  const box = el('dialog', { className: 'set', ariaLabel: 'Set up the vote', onclose: () => box.remove() }, el('form', { onsubmit: (e) => { e.preventDefault(); const no = begin(); if (no) say(no); else box.close(); } },
+    el('div', {}, el('h2', { textContent: 'Set up the vote' }),
+      el('fieldset', {}, el('legend', { textContent: 'How do you vote?' }), wayBox('round', 'One device goes round the table', 'Each person votes alone. The votes stay closed until the last person is ready.'), wayBox('codes', 'Each person uses an own device', 'You send an invitation. Each person sends you a short code. No server is necessary.'), wayBox('join', 'Join with an invitation', 'Somebody sent you an invitation as text.'), wayBox('try', 'Try it alone', 'You vote together with invented people.')), boxWho, boxJoin, form,
+        el('p', { className: 'model' }, el('b', { textContent: 'The model: ' }), `${game.name}. `, link('Choose another model', () => { box.close(); pickModel(way === 'join' ? 'round' : way); })), mode !== 'try' && el('p', { className: 'model', textContent: 'Start removes the vote that is on this page now. If you need it, copy its page first.' })),
+    el('footer', {}, el('button', { className: 'turn', textContent: 'Start' }), button('Cancel', () => box.close(), 'link'), said)));
+  function begin() {
+    if (way === 'join') {
+      const c = codes.find(paste.value).find((x) => x.game === 'vote'); if (!c) return 'There is no invitation in this text.'; if (c.fault) return c.fault; if (!c.invite) return 'This is the code of a person. An invitation comes from the person who leads the meeting.';
+      accept(c); return '';
+    }
+    const at2 = names(who.value), text = codes.clean(words.value, 90);
+    if (way === 'round' && at2.length < 2) return 'Write two or more names, or a number.'; if (way === 'round' && at2.length > PEOPLE) return `The page takes ${PEOPLE} people at most.`;
+    if (q === codes.OWN && text.length < 5) return 'Write your question first.';
+    const next = choice === '0 0' ? ownSet(atlas.leaves.map((c, i) => (chosen.has(c) ? i : -1)).filter((i) => i >= 0)) : all.find((s) => `${s.rule} ${s.at}` === choice) ?? keepSet;
+    if (!next || next.nodes.length > MOST) return `Choose ${LEAST} to ${MOST} rows.`;
+    question = q; if (q === codes.OWN) own = text; by = ''; use(next); chat = ''; asked = null; me = '';
+    if (way === 'try') { practice(); focusTitle(); } else if (way === 'round') { mode = 'round'; leads = true; folk = dress(at2.map((name) => ({ name, votes: [] }))); at = 0; open = 0; hover = 3; build(); clear(); ask(true); } else { mode = 'codes'; leads = true; folk = []; build(); clear(); gather(); }
+    invited = null; notice(); top(); keep(); return '';
+  }
+  say(); document.body.append(box); box.showModal();
+}
+function pickModel(then) {
+  kit.choose(game, fits, (next) => { game = next; atlas = game.atlas; by = ''; const c = invited; if (c && followCode(c)) return void accept(c); use(sets(atlas, values)[0]); practice(); notice(); top(); if (then) setUp(then); });
+}
+function foot() {
+  const p = phase(), real = mode !== 'try';
+  $('tools').replaceChildren(...[!real && link('Model', () => pickModel()), link(real ? 'Set up another vote' : 'Question and rows', () => setUp(real ? mode : 'try')), $('sound'), !real && link('Start again', () => { practice(); top(); })].filter(Boolean));
+  $('group').hidden = real || ['average', 'talk', 'again'].includes(p); $('group').className = p === 'turned' ? 'turn' : 'turn quiet';
+  const role = Q().role ?? Q().base ?? 'importance', label = kit.measure(atlas, role)?.label;
+  $('rule').textContent = [
+    mode === 'try' ? `${game.name}. ${kind ? `Each invented person stands for one ${kind === 'unit' ? 'of the units' : kind} in the model.` : 'The invented people do not exist.'} ${label ? `They vote the ${small(label)} in the model, ${Q().own ? 'plus 1 if they run it, or minus 1 if they only depend on it' : 'plus 1 if they run it or depend on it, or minus 1 if not'}. Half points go up, or down with the minus.` : ''}` : `${game.name}. This page sends nothing. The votes stay in this tab.`,
+    game.note].filter(Boolean).join(' ');
+}
+
+// ---- The page to take away ----
+function findings() {
+  const out = [], w = weight(), top3 = topRows(), n = folk.length, s = steady(rows, w.v, 3), name = (i) => things[i].name, other = w.v ? rank(rows).talks.slice(0, 3) : null, gone = differ(), dark = rows.map((r, i) => i).filter((i) => now(i).kind === 'unknown'), empty = rows.map((_, i) => i).filter((i) => rows[i].n > 1 && hollow(rows[i]));
+  if (gone.length) out.push(`The group agrees, but not with the model: ${short(gone.map(({ t, r }) => `${t.name} (the group ${num(r.middle)}, the model ${num(t.model)})`), 3)}. Correct the model, or ask what it counted.`);
+  if (dark.length) out.push(`Half of the people or more do not know ${short(dark.map(name), 3)}. Ask somebody who runs ${dark.length === 1 ? 'it' : 'them'}.`);
+  if (empty.length) out.push(`In ${empty.length === 1 ? 'one row' : `${word(empty.length)} rows`}, nobody gave the rounded average: ${short(empty.map(name), 3)}.`);
+  const p = folk.filter((x) => x.name).length > 2 ? pairs(folk.map((x) => x.votes)).filter((x) => folk[x.p].name && folk[x.q].name) : [], two = (x) => `${folk[x.p].label} and ${folk[x.q].you ? 'you' : folk[x.q].label}`;
+  const lone = (x, y) => Math.abs(x.far - y.far) > 1e-9, far = p.length > 1 && lone(p[0], p[1]) && p[0], near = p.length > 1 && lone(p.at(-1), p.at(-2)) && p.at(-1);
+  if (far) out.push(`${big(two(far))} are farthest apart: ${num(far.far)} ${num(far.far) === '1' ? 'point' : 'points'} in the mean.${near ? ` ${big(two(near))} are nearest: ${near.far ? num(near.far) : 'their votes are the same'}.` : ''}`);
+  if (top3.length) {
+    const lost = top3.filter((i) => !s.sure.includes(i));
+    out.push(!lost.length ? `The list of talks is stable: if one person moves one vote by one point, it stays the same${s.can.length ? ', or gets one more' : ''}.` : `The list of talks is ${lost.length === top3.length ? 'not stable' : 'partly stable'}: if one person moves one vote by one point, ${list(lost.map(name))} can go out${s.can.length ? `, and ${s.can.length > 3 ? `one of ${s.can.length} other rows` : list(s.can.map(name)).replace(/ and (?!.* and )/, ' or ')} can come in` : ''}.`);
+    if (other) { const inn = other.filter((i) => !top3.includes(i)), off = top3.filter((i) => !other.includes(i)); out.push(inn.length ? `Without ${w.say}, ${list(inn.map(name))} ${inn.length === 1 ? 'comes' : 'come'} in for ${list(off.map(name))}.` : `Without ${w.say}, the page gives the same ${top3.length === 1 ? 'talk' : 'talks'}.`); }
+  }
+  return out;
+}
+/** A model can use percent. The page compares on the scale from 1 to 5. */
+const scaled = () => { const m = Q().role && kit.measure(atlas, Q().role); return m && (m.domain[0] !== 1 || m.domain[1] !== 5) && things.some((t) => t.model !== undefined) ? `The model gives ${small(m.label)} from ${num(m.domain[0])} to ${num(m.domain[1])}${m.unit ? ` ${m.unit}` : ''}, and this page puts it on the scale from 1 to 5. ` : ''; };
+function rulesText() {
+  const n = folk.length, w = weight(), c = chance(n), of = (v) => (v < 0.005 ? 'less than 1' : String(Math.round(v * 100)));
+  return `${n === 2 ? 'Two views: the two votes are 2 or more points apart.' : `Two camps: ${word(camp(n))} or more votes on each side, 2 or more points apart, and ${between(n) === 1 ? 'one vote' : `${word(between(n))} votes`} between them at most. A voice apart: fewer votes on one side, and the others near each other. Agreement: 80% of the votes on two scores next to each other.`} ${scaled()}The talks go by the mean distance between two votes${w.say ? `, times ${w.say}` : ''}. The middle vote has as many votes below as above. Votes are opinions, and they change: if ${n === 2 ? 'both' : `all ${n}`} people had the same opinion, and each vote moved up or down by a point in ${Math.round(SLIP * 20)} of 10 cases, this rule would still find ${n === 2 ? 'two views' : 'two camps'} in ${of(c.camps)} of 100 rows${n > 2 ? `, and a wide spread in ${of(c.spread)}` : ''}.${mode === 'try' ? ` ${$('rule').textContent}` : ` ${game.note}`}`;
+}
+function sheetRows() {
+  return order.map((i) => { const r = rows[i], after = second.get(i), use2 = after ?? r; return { i, t: things[i], r, after, score: use2.kind === 'calm' ? num(use2.middle) : '' }; });
+}
+const crowdText = () => (isExample() ? (mode === 'try' ? `${big(word(folk.length - 1))} invented people and you` : `${folk.length} people, some of them invented`) : `${folk.length} people${folk.every((p) => !p.name) ? ', without names' : ''}`);
+function paper() {
+  const todo = plan(), some = folk.length <= 12, model = things.some((t) => t.model !== undefined), rows2 = sheetRows();
+  const pit = (r, s) => { const ids = r.votes.map((v, k) => (v === s ? k : -1)).filter((k) => k >= 0); return el('td', { className: 'pit1' }, el('div', {}, some && folk.some((p) => p.name) ? ids.map((k) => bead(folk[k])) : ids.length ? el('b', { textContent: ids.length }) : '')); };
+  const sheet = el('article', { className: `sheet${N > 16 ? ' dense' : ''}` },
+    el('header', {}, el('h2', { textContent: Q().text() }), el('p', {}, game.name, el('br'), `${crowdText()}, ${kit.today()}`, game.sample && el('br'), game.sample && 'Invented sample data')),
+    el('p', { className: 'top', textContent: todo.length ? `${headline(todo.length)}: ${list(todo.map((p) => things[p.i].name))}.` : blank() === N ? 'Too few people know these capabilities.' : 'No talk is necessary: the votes are near each other.' }),
+    todo.length > 0 && el('table', { className: 'talks' }, todo.map(({ i, min }) => { const g = guide(i), r = rows[i]; return el('tr', {}, el('td', {}, min, el('small', { textContent: 'minutes' })), el('td', {}, el('b', { textContent: `${things[i].name}. ` }), `${NAME(r)}: ${sides(r).map((ids) => `${people(ids)} ${ids.length === 1 && !folk[ids[0]].you ? 'says' : 'say'} ${span(r, ids)}`).join(', ')}. `, el('b', { textContent: `${g.join(' ')} ` }), facts(i), second.has(i) && el('b', { textContent: ` ${after2(i)}` })), el('td', { className: 'line', textContent: second.has(i) ? 'Decision, owner, date' : 'Second vote, decision, owner, date' })); })),
+    el('h3', { textContent: 'All votes' }),
+    el('div', { className: 'wrap' }, el('table', { className: 'rows' }, el('tr', {}, el('th', { textContent: big(noun().replace('capabilities', 'capability').replace(/s$/, '')) }), [1, 2, 3, 4, 5].map((s) => el('th', { className: 'c', textContent: s === 1 || s === 5 ? `${s} ${Q().ends[s === 1 ? 0 : 1]}` : s })), el('th', { className: 'c', textContent: 'Average' }), el('th', { textContent: 'Shape' }), model && el('th', { className: 'c', textContent: 'Model' }), el('th', { className: 'c', textContent: 'Score' })),
+      rows2.map(({ i, t, r, after, score }) => el('tr', { className: todo.some((p) => p.i === i) ? 'talk' : '' }, el('td', { textContent: t.name }), [1, 2, 3, 4, 5].map((s) => pit(after ?? r, s)), el('td', { className: 'c', textContent: r.mean === undefined ? '' : r.mean.toFixed(1) }), el('td', { className: 'shape', textContent: `${NAME(r)}${after ? `, then ${small(NAME(after))}` : ''}${r.unknown && r.kind !== 'unknown' ? `, ${r.unknown} not known` : ''}` }), model && el('td', { className: 'c', textContent: t.model === undefined ? '' : num(t.model) }), el('td', { className: 'c' }, el('b', { textContent: score })))))),
+    el('p', { className: 'small', style: 'margin-top:5px', textContent: `Score: the middle vote of a row with agreement. The other rows need a talk first.${second.size ? ' After a talk, the row shows the second vote, and the average of the first one.' : ''}` }),
+    findings().length > 0 && el('h3', { textContent: 'What else the votes say' }), findings().length > 0 && el('ul', {}, findings().map((f) => el('li', { textContent: f }))),
+    el('div', { className: 'fill' }, ['Who leads the meeting', 'Date of the meeting', 'Next vote on'].map((t) => el('span', { textContent: t }))),
+    el('p', { className: 'small', textContent: rulesText() }));
+  if (sheet.textContent.length > 3600 || N > 14) sheet.classList.add('tight');
+  const flash = (b, old) => { setTimeout(() => { b.textContent = old; }, 2000); };
+  const copy = button('Copy the page', async () => { copy.textContent = await kit.copy(plain(), rich()); flash(copy, 'Copy the page'); }), grid = button('Copy the scores for a spreadsheet', async () => { grid.textContent = await kit.copy(scores().map((r) => r.join('\t')).join('\n')); flash(grid, 'Copy the scores for a spreadsheet'); }, 'turn quiet');
+  $('page').replaceChildren(el('div', {}, el('div', { className: 'bar' }, copy, kit.canPrint && button('Print', () => print(), 'turn quiet'), grid), sheet));
+}
+function scores() {
+  const who = folk.some((p) => p.name) ? folk : [], safe = (s) => String(s).replace(/[\t\n]+/g, ' ').replace(/^(?=[=+@-])/, '’');
+  return [['Domain', 'Capability', 'Score', 'Shape', 'Lowest', 'Highest', 'Average', 'Do not know', ...(things.some((t) => t.model !== undefined) ? ['Model'] : []), ...who.map((p) => p.label || 'No name')], ...things.map((t, i) => { const r = now(i), s = r.votes.filter(Boolean); return [t.where, t.node.name, r.kind === 'calm' ? num(r.middle) : '', NAME(r), s.length ? Math.min(...s) : '', s.length ? Math.max(...s) : '', r.mean === undefined ? '' : r.mean.toFixed(2), r.unknown, ...(things.some((x) => x.model !== undefined) ? [t.model === undefined ? '' : num(t.model)] : []), ...who.map((_, k) => r.votes[k] || '')]; })].map((r) => r.map(safe));
+}
+function asText() {
+  const todo = plan();
+  return { head: [Q().text(), `${game.name}. ${crowdText()}, ${kit.today()}${game.sample ? '. Invented sample data' : ''}`], top: todo.length || blank() === N ? headline(todo.length) : 'No talk is necessary: the votes are near each other.',
+    talks: todo.map(({ i, min }) => [`${min} minutes: ${things[i].name}`, `${NAME(rows[i])}: ${sides(rows[i]).map((ids) => `${people(ids)} ${ids.length === 1 && !folk[ids[0]].you ? 'says' : 'say'} ${span(rows[i], ids)}`).join(', ')}. ${guide(i).join(' ')} ${facts(i)}${second.has(i) ? ` ${after2(i)}` : ' Then all vote again.'}`]),
+    table: scores(), end: [...findings(), rulesText()] };
+}
+const plain = () => { const t = asText(); return [...t.head, '', t.top, '', ...t.talks.flatMap(([a, b]) => [a, b, '']), ...t.table.map((r) => r.join('\t')), '', ...t.end].join('\n'); };
+const rich = () => { const t = asText(); return el('div', {}, el('h2', { textContent: t.head[0] }), el('p', { textContent: t.head[1] }), el('h3', { textContent: t.top }), t.talks.length > 0 && el('ol', {}, t.talks.map(([a, b]) => el('li', {}, el('b', { textContent: a }), el('br'), b))), el('table', {}, t.table.map((r, k) => el('tr', {}, r.map((x) => el(k ? 'td' : 'th', { textContent: x }))))), t.end.map((x) => el('p', { textContent: x }))); };
+
+// ---- Sound: one note for each score. The same score is one note, a split is a hard chord. ----
+let audio = null;
+function chime(scores, after) {
+  if (!audio) return;
+  const t = audio.currentTime + after, note = [147, 208, 262, 370, 523];
+  for (const s of new Set(scores)) {
+    const o = audio.createOscillator(), g = audio.createGain(), much = scores.filter((x) => x === s).length / scores.length;
+    o.type = 'triangle'; o.frequency.value = note[s - 1];
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05 + 0.09 * much, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.8);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.85);
+  }
+}
+
+// ---- A real vote stays when the page loads again in this tab ----
+const KEY = 'capviz-vote';
+function keep() {
+  try {
+    if (mode === 'try') return void sessionStorage.removeItem(KEY);
+    const p = phase();
+    sessionStorage.setItem(KEY, JSON.stringify({ mode, leads, code: code([], '', true), own, me, chat, asked, at, open, total, by, table, phase: ['talk', 'again'].includes(p) ? 'turned' : p, folk: mode === 'round' || p !== 'gather' ? folk.map((q) => ({ name: q.name, votes: q.votes })) : [], second: [...second].map(([i, r]) => [i, r.votes]) }));
+  } catch { /* Without storage, the vote still works, but only until the page closes. */ }
+}
+function restore() {
+  let k; try { k = JSON.parse(sessionStorage.getItem(KEY)); } catch { return false; }
+  const c = k && codes.find(k.code)[0];
+  if (!c || c.fault) return false;
+  own = k.own; if (!followCode(c)) return false;
+  ({ mode, leads, me, chat, asked, at, open, total, by, table } = k); own = k.own; folk = dress(k.folk.map((p) => ({ name: p.name, votes: p.votes })));
+  build(); clear();
+  if (k.phase === 'vote') ask(); else if (k.phase === 'pass') pass(); else if (k.phase === 'gather') gather(); else { count(); if (k.phase === 'average') average(0); else { second = new Map(k.second.map(([i, v]) => [i, read(v)])); settle(); } }
+  tell('The vote from before is back.'); return true;
+}
+
+// ---- Input ----
+const slab = document.querySelector('.slab');
+const openAt = () => (phase() === 'vote' ? open : phase() === 'again' ? talk : -1);
+const under = (e) => { const b = lines[openAt()]?.pits; if (!b) return 0; const a = b[0].getBoundingClientRect(), z = b[4].getBoundingClientRect(); return e.clientX < a.left || e.clientX > z.right || (phase() === 'again' && (e.clientY < a.top || e.clientY > a.bottom)) ? 0 : Math.max(1, Math.min(5, Math.ceil(((e.clientX - a.left) / (z.right - a.left)) * 5))); };
+const aim = (s) => { if (s && s !== hover) { hover = s; layout(); } };
+slab.addEventListener('pointermove', (e) => { if (openAt() >= 0 && e.pointerType === 'mouse') aim(under(e)); });
+slab.addEventListener('focusin', (e) => { if (openAt() >= 0 && e.target.matches('.pit:focus-visible')) aim(+e.target.dataset.s); });
+slab.addEventListener('click', (e) => {
+  const pit = e.target.closest('.pit');
+  if (openAt() >= 0) { const s = pit && +pit.dataset.i === openAt() ? +pit.dataset.s : e.pointerType === 'mouse' && !e.target.closest('.rail') ? under(e) : 0; if (s) drop(s); return; }
+  if (phase() !== 'turned' || mode !== 'try' || !pit || !stage.classList.contains('settled')) return;
+  const i = +pit.dataset.i, you = folk.length - 1; if (folk[you].votes[i] === +pit.dataset.s) return;
+  folk[you].votes[i] = +pit.dataset.s; second.delete(i); chime([+pit.dataset.s], 0); lines[i].flies.forEach((f) => f.classList.remove('flip')); settle(false);
+});
+addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input, textarea, select') || document.querySelector('dialog[open]')) return;
+  if (openAt() >= 0 && /^[0-5]$/.test(e.key) && !e.repeat) return drop(+e.key);
+  if (phase() === 'vote' && e.key === 'Backspace') { e.preventDefault(); return back(); }
+  if (!/^Arrow(Left|Right)$/.test(e.key)) return;
+  const pit = document.activeElement?.closest?.('.pit'), step = e.key === 'ArrowLeft' ? -1 : 1, all = pit ? [...pit.parentNode.children] : lines[openAt()]?.pits;
+  if (!all) return;
+  e.preventDefault(); all[Math.max(0, Math.min(4, (pit ? all.indexOf(pit) : hover - 1) + step))].focus();
+});
+$('group').onclick = () => setUp('round');
+$('sound').onclick = async () => {
+  try { if (audio) { await audio.close(); audio = null; } else { audio = new AudioContext(); await audio.resume(); chime([1, 5], 0); } } catch { audio = null; }
+  $('sound').textContent = audio ? 'Mute' : 'Sound'; $('sound').setAttribute('aria-pressed', !!audio);
+};
+let size = '';
+new ResizeObserver(() => { if (size === (size = `${innerWidth}x${innerWidth <= 900 ? '' : innerHeight}`) || !lines.length) return; board.style.setProperty('--move', '0ms'); layout(); requestAnimationFrame(() => board.style.removeProperty('--move')); }).observe(stage);
+
+game = await kit.first(fits); atlas = game.atlas; use(sets(atlas, values)[0]);
+const sent = codes.find(new URLSearchParams(location.hash.slice(1)).get('play') ?? '').find((c) => c.game === 'vote' && c.invite);
+const same = () => { try { const k = JSON.parse(sessionStorage.getItem(KEY)); return !sent || (k && k.code === code([], '', true)); } catch { return false; } };
+if (sent && !sent.fault) { if (!(followCode(sent) && same() && restore()) && !accept(sent)) practice(); } else if (!restore()) practice();
+document.fonts?.ready.then(() => layout());
+</script>
+</body>
+</html>

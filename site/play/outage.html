@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Outage night</title>
+<meta name="claude:search" content="A playable night in a capability map. One capability fails at 02:00, the failure spreads along the links, and the player sends repair teams to keep the products running. It ends with a one-page continuity plan. A second game asks which three manual procedures to write for all possible failures. It takes your own model.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  :root {
+    --sky: #1d3f39; --wall: #122b26; --slab: #0b1e1a; --wire: #23483f;
+    --lit: #dce9c5; --drained: #a8bfa3; --quiet: #365a4f; --dark: #091613;
+    --alarm: #ef7f62; --alarm-ink: #f7b19d; --alarm-deep: #842712;
+    --hand: #b5dfea; --team: #86cbdd; --light: #f0f6e6; --soft: #b4cbbd; --ink: #102923;
+    --day: #d5e3c6; --paper: #fbfdf3; --steel: #14606f; --line: #c3d2b7;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--slab); color: var(--light); font: 16px/1.4 'DM Sans', system-ui, sans-serif; }
+  body.day { background: var(--day); color: var(--ink); color-scheme: light; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button, select, summary { cursor: pointer; }
+  :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .day :focus-visible, dialog :focus-visible { outline-color: var(--ink); }
+  [hidden] { display: none !important; }
+  h1, h2, h3, legend, .sign { font-family: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif; font-weight: 600; line-height: 1.08; margin: 0; }
+
+  /* The night: sky, building, street, basement */
+  #game { position: relative; background: var(--sky); }
+  #moon { position: absolute; top: 12px; width: 58px; height: 58px; border-radius: 50%; background: radial-gradient(circle at 38% 40%, #e3edcf 0 30%, #cfdfbf 31% 48%, #dfeacb 49%); }
+  #brief { position: absolute; left: 22px; top: 18px; z-index: 2; }
+  h1 { font-size: 42px; outline: 0; }
+  #brief p { margin: 10px 0 0; font-size: 17px; line-height: 1.35; }
+  #say { position: absolute; top: 20px; z-index: 2; margin: 0; font-size: 17px; line-height: 1.3; max-width: 290px; text-wrap: balance; }
+  #source { height: 44px; margin: -8px 0; padding: 0 4px; border: 0; border-bottom: 2px solid var(--alarm); background: transparent; font-weight: 600; max-width: 250px; }
+  #source option, #source optgroup { background: var(--wall); color: var(--light); }
+  #next { position: absolute; right: 22px; top: 16px; z-index: 2; max-width: 236px; } #next li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #next h2 { font-size: 17px; margin-bottom: 4px; }
+  #next ol { list-style: none; margin: 0; padding: 0; font-size: 14px; line-height: 1.45; }
+  #next b { display: inline-block; min-width: 40px; padding-right: 6px; font-weight: 600; color: #ffd9cd; font-variant-numeric: tabular-nums; }
+  #clock { position: absolute; z-index: 2; display: grid; place-content: center; justify-items: center; background: var(--slab); clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%, 0 14px); font: 600 72px/1 'Barlow Semi Condensed', sans-serif; font-variant-numeric: tabular-nums; }
+  #clock small { font: 500 14px/1.1 'Barlow Semi Condensed', sans-serif; color: var(--soft); }
+  #clock:has(small:not(:empty)) { font-size: 62px; }
+  #clock.long { font-size: 52px !important; } .stack #clock.long { font-size: 36px !important; }
+  #stage { position: relative; }
+  #wires { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .floor { position: absolute; font: 500 15px/1.1 'Barlow Semi Condensed', sans-serif; color: var(--soft); display: flex; align-items: center; }
+  .room { position: absolute; border: 0; padding: 4px 6px 7px; border-radius: 2px; text-align: left; overflow: hidden; color: var(--ink);
+    font: 600 14px/1.05 'Barlow Semi Condensed', sans-serif; display: flex; flex-direction: column; justify-content: space-between;
+    background: linear-gradient(to top, transparent var(--level, 100%), var(--drained) var(--level, 100%)), radial-gradient(ellipse 62% 90% at 50% 0, #fbffea, var(--lit)); }
+  .room small { font: 500 12.5px/1.05 'Barlow Semi Condensed', sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .room i { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; display: flex; gap: 2px; }
+  .room i b { flex: 1; background: currentColor; opacity: .1; } .room i b.on { opacity: .7; }
+  .room.falls small { color: var(--alarm-deep); }
+  .room.off { background: var(--dark); color: var(--alarm-ink); box-shadow: inset 0 0 0 1px #7d4435; }
+  .room.hand { background: radial-gradient(ellipse 62% 90% at 50% 0, #ecfbff, var(--hand)); }
+  .room.busy { background: linear-gradient(to right, var(--team) var(--done, 0%), var(--drained) var(--done, 0%)); }
+  .room.busy.off { color: var(--light); box-shadow: inset 0 0 0 2px var(--team); background: linear-gradient(to right, #2f6470 var(--done, 0%), var(--dark) var(--done, 0%)); }
+  .room.near { box-shadow: 0 0 0 3px #fff; }
+  .room.source.off:not(.busy) { box-shadow: inset 0 0 0 2px var(--alarm); }
+  .room em { position: absolute; right: 0; bottom: 4px; text-shadow: none; min-width: 20px; height: 20px; padding: 2px 5px; background: var(--team); color: var(--ink); font: 700 14px/16px 'Barlow Semi Condensed', sans-serif; text-align: center; }
+  .room:hover { filter: brightness(1.08); }
+  /* All failures: the dark part of a room is the damage that its failure does */
+  .year .room { color: var(--light); text-shadow: 0 0 3px #0b1e1a, 0 0 3px #0b1e1a; background: linear-gradient(to top, #a8432a var(--harm, 0%), transparent var(--harm, 0%)), linear-gradient(to top, #6d3020 var(--was, 0%), #21463d var(--was, 0%)); }
+  .year .room small { font-weight: 600; font-size: 14px; } .year .room s { font-weight: 400; }
+  .year .room.hand { box-shadow: inset 0 0 0 3px var(--team); } .year .room.near { box-shadow: 0 0 0 3px #fff; }
+  .pane { position: absolute; border-radius: 1px; background: repeating-linear-gradient(to bottom, #2c4c43 0 1px, var(--quiet) 1px 5px); }
+  .pane:nth-child(3n) { background: linear-gradient(to bottom, #2c4c43 62%, #55806f 62%); }
+  .pane:nth-child(7n) { background: linear-gradient(to bottom, #42695c 20%, #78a08a); }
+  .pane:nth-child(5n) { background: #1c3a33; }
+  .shop { position: absolute; display: flex; flex-direction: column; background: linear-gradient(to left, transparent 10px, #b9cba6 10px 12px, transparent 12px 42px, #b9cba6 42px 44px, transparent 44px) no-repeat 0 100% / 100% 58%, radial-gradient(ellipse 60% 90% at 50% 0, #fffff2, #e6efd0); color: var(--ink); padding: 17px 9px 6px; overflow: hidden; }
+  .shop::before { content: ''; position: absolute; inset: 0 0 auto; height: 11px; background: repeating-linear-gradient(90deg, #6f9a87 0 14px, #e3eccd 14px 28px); }
+  .shop b { font: 600 18px/1.05 'Barlow Semi Condensed', sans-serif; }
+  .shop span { font-size: 13px; line-height: 1.2; font-weight: 500; }
+  .shop.falls span { color: var(--alarm-deep); }
+  .shop.off { color: var(--alarm-ink); background: repeating-linear-gradient(to bottom, var(--dark) 0 6px, #142a24 6px 8px); }
+  .shop.off::before { background: repeating-linear-gradient(90deg, #7d4435 0 14px, #2b2521 14px 28px); }
+  .shop.near { box-shadow: 0 0 0 3px #fff; z-index: 1; }
+  .shop svg { position: absolute; left: 8px; bottom: 0; fill: currentColor; }
+
+  /* Teams and order */
+  #bar { position: sticky; bottom: 0; z-index: 4; display: flex; gap: 10px; align-items: stretch; padding: 10px 20px; background: var(--slab); }
+  .key { min-height: 48px; min-width: 48px; padding: 0 15px; border: 0; border-radius: 4px; background: #2a5147; color: var(--light); font-weight: 600; font-size: 15px; white-space: nowrap; }
+  .key:hover { background: #35645a; }
+  .key.main { background: var(--light); color: var(--ink); min-width: 132px; }
+  .key[aria-pressed=true] { background: var(--team); color: var(--ink); }
+  #teams { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 10px; flex: 2.2 1 0; min-width: 0; max-width: 540px; }
+  .team { min-width: 0; display: flex; gap: 8px; align-items: center; font-size: 14px; line-height: 1.2; }
+  .team svg { flex: none; fill: var(--team); } .team.free svg { fill: var(--light); }
+  .team > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .team span span { display: block; color: var(--soft); font-size: 13px; white-space: nowrap; }
+  .many .team > span { display: flex; gap: 6px; white-space: nowrap; font-size: 13px; line-height: 23px; } .many .team b { overflow: hidden; text-overflow: ellipsis; }
+  .team b { font-weight: 400; }
+  #then { flex: 1.3 1 0; min-width: 0; font-size: 14px; line-height: 1.25; align-self: center; color: var(--soft); }
+  #more { display: flex; gap: 10px; }
+  #fine { margin: 0; padding: 4px 20px 16px; font-size: 13px; line-height: 1.45; color: #dfeada; max-width: 1240px; }
+
+  /* A building that is higher than the window: the clock and the shops stay at the top, the floors go below them */
+  .stack #top { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; align-items: center; padding: 8px 20px; background: var(--slab); }
+  .stack #clock, .stack #say { position: static; max-width: none; } .stack #clock { font-size: 52px; clip-path: none; }
+  .stack #street { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
+  .stack .shop { position: relative; min-height: 74px; }
+  .stack #brief { position: static; padding: 16px 20px 0; min-height: 118px; } .stack #moon { display: none; }
+  .stack #stage { margin-top: 10px; }
+
+  /* The morning: the result, and the plan on one sheet */
+  #report { padding: 26px 28px 30px; max-width: 1296px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); gap: 22px 40px; align-items: start; }
+  #report h2 { font-size: 44px; grid-column: 1 / -1; outline: 0; }
+  #report h3 { font-size: 21px; margin-bottom: 8px; }
+  #report p { margin: 0 0 10px; }
+  #crowds { grid-column: 1 / -1; display: grid; grid-template-columns: max-content 1fr; gap: 9px 18px; align-items: center; margin: 0; font-size: 16px; }
+  #crowds dt { font-weight: 500; } #crowds dd { margin: 0; display: flex; align-items: center; gap: 12px; font: 600 24px/1 'Barlow Semi Condensed', sans-serif; font-variant-numeric: tabular-nums; }
+  #crowds svg { fill: #587869; flex: 0 1 auto; min-width: 0; } #crowds .you { color: var(--alarm-deep); } #crowds .best { color: var(--steel); } #crowds .you svg, #crowds .best svg { fill: currentColor; }
+  .acts { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 20px; }
+  body :is(.day, dialog) .key, .day .key { background: #b4cbae; color: var(--ink); } .day .key:hover, dialog .key:hover { background: #a5bf9f; } .day .key.main, body dialog .key.main { background: var(--ink); color: var(--light); } .day .key[aria-pressed=true] { background: var(--steel); color: #fff; }
+  .orders li { overflow-wrap: anywhere; }
+  .orders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; margin: 18px 0 6px; font-size: 15px; }
+  .orders ol { margin: 0; padding-left: 20px; line-height: 1.42; }
+  .orders li.same { font-weight: 600; }
+  .small { font-size: 13px; line-height: 1.45; }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; } .tools > span { font-weight: 500; }
+
+  .sheet { background: var(--paper); padding: 30px 36px 26px; font-size: 14px; line-height: 1.4; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .sheet header { display: flex; justify-content: space-between; gap: 24px; border-bottom: 3px solid var(--ink); padding-bottom: 10px; margin-bottom: 14px; }
+  #report .sheet header h3 { font-size: 32px; margin: 0; } .sheet header p { margin: 0; text-align: right; font-size: 13px; flex: none; }
+  .sheet .lead { font: 600 21px/1.28 'Barlow Semi Condensed', sans-serif; margin: 0 0 16px; }
+  .sheet h4 { font: 600 17px/1.2 'Barlow Semi Condensed', sans-serif; margin: 18px 0 6px; }
+  .lanes > b { overflow-wrap: anywhere; }
+  .lanes { display: grid; grid-template-columns: fit-content(32%) minmax(0, 1fr) fit-content(30%); gap: 3px 12px; align-items: center; font-size: 13px; }
+  .lane { position: relative; height: 19px; background: #eaf0dd; }
+  .lane.goods { height: 13px; }
+  .lane span { position: absolute; top: 0; bottom: 0; background: #8fc6d5; font: 700 13px/19px 'Barlow Semi Condensed', sans-serif; text-align: center; overflow: hidden; border-right: 1px solid var(--paper); }
+  .lane span.fix { background: var(--steel); color: #fff; } .lane span.shut { background: var(--alarm-deep); border: 0; }
+  .lanes .gap { grid-column: 1 / -1; height: 5px; }
+  .axis { grid-column: 2; display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+  .over { color: var(--alarm-deep); font-weight: 600; }
+  .sheet table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .sheet th { text-align: left; font-weight: 500; font-size: 13px; padding: 0 10px 4px 0; vertical-align: bottom; border-bottom: 1px solid var(--ink); }
+  .sheet td { padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .sheet th:last-child, .sheet td:last-child { text-align: right; padding-right: 0; } .sheet td b { font-weight: 600; }
+  .sheet .fill { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 22px 0 14px; } .sheet .fill span { border-top: 1px solid var(--ink); padding-top: 4px; font-size: 13px; margin-top: 16px; }
+  #report .sheet .small { margin: 0; } #report .sheet .after { margin: 8px 0 0; } #report .sheet .lead { margin-bottom: 18px; }
+  .bar { display: block; height: 11px; background: #8fc6d5; min-width: 1px; } .bar.was { background: #d9a08f; position: relative; } .bar.was i { position: absolute; inset: 0 auto 0 0; background: var(--alarm-deep); }
+  .copyonly { display: none; } @media (min-width: 900px) { .when { white-space: nowrap; } }
+  .link { border: 0; color: inherit; background: none; padding: 6px 0; margin: -6px 0; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; text-align: left; }
+
+  /* Rules and model */
+  dialog { width: min(940px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; background: var(--paper); color: var(--ink); color-scheme: light; overflow: auto; }
+  dialog::backdrop { background: rgb(6 18 15 / .72); }
+  #setup-body { padding: 26px 30px 8px; }
+  dialog h2 { font-size: 32px; margin-bottom: 14px; }
+  dialog fieldset { border: 0; border-top: 1px solid var(--line); margin: 0; padding: 14px 0 18px; min-width: 0; } dialog legend { font-size: 20px; padding: 0 10px 0 0; }
+  dialog p { margin: 0 0 10px; } dialog .hint { font-size: 14px; }
+  .picks { display: flex; flex-wrap: wrap; gap: 8px; } .picks label { display: flex; align-items: center; min-height: 44px; padding: 0 16px 0 12px; gap: 8px; background: #e4ecd6; border-radius: 4px; font-weight: 600; cursor: pointer; } .picks label:has(:checked) { background: var(--ink); color: var(--light); } .picks input { accent-color: var(--team); width: 18px; height: 18px; margin: 0; }
+  .fields .tick { display: flex; align-items: center; gap: 10px; min-height: 44px; align-self: flex-end; } .fields .tick input { width: 20px; height: 20px; margin: 0; accent-color: var(--steel); }
+  .fields { display: flex; flex-wrap: wrap; gap: 12px 26px; } .fields label { font-size: 14px; } .fields input, .fields select { display: block; margin-top: 4px; }
+  dialog input[type=number], dialog select, dialog textarea { min-height: 44px; border: 1px solid #6c8577; border-radius: 4px; background: #fff; padding: 0 10px; } dialog input[type=number] { width: 92px; }
+  dialog textarea { width: 100%; height: 150px; padding: 10px; font: 13px/1.4 ui-monospace, Consolas, monospace; white-space: pre; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 6px 24px; } .grid label { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; line-height: 1.2; } .grid input[type=number] { min-height: 36px; width: 78px; flex: none; }
+  .grid h3 { grid-column: 1 / -1; font-size: 16px; margin-top: 10px; }
+  .where { margin: 14px 0 22px; } .where .part { max-width: 100%; } .where select { max-width: 100%; } .where small { margin-top: 5px; font-size: 13px; }
+  .grid .good { display: flex; align-items: center; gap: 10px; font-size: 14px; } .grid .good label { flex: 1; justify-content: flex-start; min-height: 36px; } .grid .good input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--steel); flex: none; }
+  summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  #trouble { color: var(--alarm-deep); font-weight: 600; margin: 0; flex: 1 1 240px; align-self: center; }
+  #trouble.good { color: var(--steel); }
+  dialog footer { position: sticky; bottom: 0; background: var(--paper); border-top: 1px solid var(--line); padding: 12px 30px; display: flex; flex-wrap: wrap; gap: 10px; }
+
+  @media (max-width: 1180px) and (min-width: 900px) {
+    #bar { flex-wrap: wrap; padding: 6px 20px 10px; } #then { order: -1; flex: 1 0 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #teams { max-width: none; }
+  }
+  @media screen and (max-width: 899px) {
+    h1 { font-size: 32px; }
+    #brief label span { display: none; } #source { padding-left: 0; }
+    .stack #brief { padding: 12px 14px 0; min-height: 0; } #brief p { margin-top: 6px; font-size: 16px; } #next { display: none; }
+    #more { margin: 12px 0; } #more .key { min-height: 44px; flex: 1; }
+    .stack #top { padding: 4px 8px 6px; gap: 4px 12px; } .stack #clock { font-size: 40px; min-height: 48px; } .stack #clock:has(small:not(:empty)) { font-size: 34px; } #clock small { font-size: 13px; }
+    .stack #say { font-size: 14px; line-height: 1.22; min-height: 51px; display: flex; align-items: center; text-wrap: wrap; }
+    .floor { font-size: 13px; }
+    .room { font-size: 13px; padding: 3px 4px 6px; } .room small { font-size: 12px; } .room em { height: 18px; padding: 1px 5px; }
+    .stack .shop { min-height: 73px; padding: 11px 4px 4px; justify-content: space-between; background: radial-gradient(ellipse 60% 90% at 50% 0, #fffff2, #e6efd0); } .stack .shop.off { background: repeating-linear-gradient(to bottom, var(--dark) 0 6px, #142a24 6px 8px); } .shop::before { height: 7px; } .shop b { font-size: 14px; line-height: 1; } .shop span { font-size: 12.5px; line-height: 1.05; } .shop svg { display: none; }
+    #bar { flex-wrap: wrap; padding: 6px 12px 8px; gap: 5px 8px; }
+    #teams { order: -1; flex: 1 0 100%; gap: 2px 6px; max-width: none; } .team { font-size: 13px; gap: 5px; }
+    #then { flex: 1 0 100%; order: -1; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #bar > .key { flex: 1; padding: 0 10px; min-height: 44px; } .key.main { min-width: 120px; } #bar > .key.main { flex: 2; }
+    #report { grid-template-columns: minmax(0, 1fr); padding: 18px 12px; } #report h2 { font-size: 34px; }
+    #crowds { grid-template-columns: minmax(0, 1fr); gap: 4px; } #crowds dd { margin-bottom: 8px; }
+    .acts .key { flex: 1 0 auto; }
+    .sheet { padding: 18px 14px; } .sheet header { display: block; } #report .sheet header h3 { font-size: 27px; } #report .sheet header p { text-align: left; margin-top: 8px; } .sheet .lead { font-size: 19px; }
+    .lanes { gap: 3px 8px; font-size: 12.5px; } .sheet .wide { display: none; } .sheet .fill { gap: 10px; }
+    #setup-body { padding: 18px 14px 6px; } dialog footer { padding: 10px 14px; }
+  }
+  @media (max-height: 720px) and (min-width: 900px) { .stack .shop { min-height: 54px; } .stack .shop svg { display: none; } .stack #clock { font-size: 40px; } .stack #top { gap: 5px 16px; padding-block: 5px; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .room, .shop { transition: box-shadow .2s, color .4s; }
+    .room.jolt, .shop.jolt { animation: jolt .7s ease-out; }
+    .team.free svg { animation: call 1.4s ease-in-out infinite; }
+    @keyframes jolt { 0% { filter: brightness(2.6); } 18% { filter: brightness(.7); } 34% { filter: brightness(2); } 100% { filter: none; } }
+    @keyframes call { 50% { opacity: .35; } }
+  }
+  @media print {
+    @page { size: A4; margin: 13mm; }
+    body.day { background: none; } #report { display: block; padding: 0; } #report > :not(#paper), .tools, #game, dialog { display: none !important; }
+    .sheet { padding: 0; font-size: 12px; line-height: 1.32; } .sheet h4 { margin: 13px 0 4px; font-size: 15px; } .sheet .lead { font-size: 18px; margin-bottom: 11px; } #report .sheet header h3 { font-size: 26px; } .sheet td { padding-block: 3px; } .sheet .small { font-size: 10.5px; } .sheet tr, .lanes { break-inside: avoid; }
+    .dense { font-size: 11px; } .dense td, .dense th { padding-block: 1.5px !important; } .dense h4 { margin-top: 9px !important; } .dense .lanes { gap: 2px 12px; } .dense .fill { margin: 10px 0 8px; } .dense .small { font-size: 9.5px !important; }
+    .packed { line-height: 1.2; } .packed .lead { font-size: 16px; margin-bottom: 8px !important; } .packed td, .packed th { padding-block: .8px !important; } .packed h4 { margin-top: 7px !important; } .packed .fill { margin-top: 2px; } .packed .small { font-size: 9.5px !important; } .packed .lane { height: 16px; } .packed .lane.goods { height: 11px; }
+  }
+</style>
+</head>
+<body>
+<main id="game">
+  <div id="moon"></div>
+  <div id="brief">
+    <h1 tabindex="-1"></h1>
+    <p id="night-line"><label><span>At 02:00, </span><select id="source" aria-label="Capability that fails at 02:00"></select></label> stopped.</p>
+    <p id="year-line" hidden></p>
+  </div>
+  <div id="next"><h2></h2><ol></ol></div>
+  <div id="top">
+    <div id="clock" role="timer"><span></span><small></small></div>
+    <p id="say" role="status"></p>
+    <div id="street"></div>
+  </div>
+  <div id="stage"><svg id="wires" aria-hidden="true"></svg></div>
+  <div id="bar">
+    <button class="key main" id="run">Start the clock</button>
+    <button class="key" id="fast" aria-pressed="false">Fast</button>
+    <div id="teams"></div>
+    <div id="then"></div>
+    <button class="key" id="again">Restart</button>
+    <div id="more"><button class="key" id="all">All failures</button><button class="key" id="rules">Rules</button></div>
+  </div>
+  <p id="fine"></p>
+</main>
+<section id="report" hidden></section>
+<dialog id="setup" aria-labelledby="setup-title"><div id="setup-body"></div>
+  <footer><button class="key main" id="play">Start the night</button><button class="key" id="normal">Normal rules</button><button class="key" id="cancel">Cancel</button><p id="trouble" role="alert"></p></footer>
+</dialog>
+
+<script type="module">
+import * as kit from './kit.js';
+import { STEP, above, advance, assign, begin as newNight, betterOrder, canWork, closed, copy, createWorld, createYear, failures, feels, forecast, handHours, handSource, hoursOf, idle, longest, lossOf, oneChange, play, polish, reachOf, rest, safeOrder, streets, total, usualDelay, value, within, work } from './outage-engine.js';
+
+const $ = s => document.querySelector(s);
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---- Words ----
+const DAY = 24 * STEP, FROM = 2 * STEP;      // the night starts at 02:00
+const clock = t => { const m = Math.floor((FROM + t) * 60 / STEP + 1e-6), d = Math.floor(m / 1440), hm = `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; return d ? `day ${d + 1}, ${hm}` : hm; };
+const short = t => clock(t).replace('day ', 'd').replace(',', '');
+const span = t => { const m = Math.round(t / STEP * 60), h = Math.floor(m / 60); return [h && `${h} h`, m % 60 && `${m % 60} min`].filter(Boolean).join(' ') || '0 h'; };
+const num = h => String(+h.toFixed(2));
+const hours = h => `${num(h)} ${h === 1 ? 'hour' : 'hours'}`;
+const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const word = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six'][n] ?? n;
+const big = s => s.charAt(0).toUpperCase() + s.slice(1);
+const allOf = (n, one, many) => n === 1 ? `the ${one}` : n === 2 ? `both ${many}` : `all ${n} ${many}`;
+const more = h => Math.abs(h) < .01 ? 'the same number of hours as' : `${hours(Math.abs(h))} ${h > 0 ? 'more' : 'less'} than`;
+const { article } = kit;
+const list = a => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return e; };
+const css = (e, text) => { e.style.cssText = text; return e; };
+const svg = (tag, attrs = {}) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+const figure = (x = 0, y = 0) => `M${x + 4} ${y}a2.6 2.6 0 1 1 0 5.2a2.6 2.6 0 0 1 0-5.2ZM${x + 1} ${y + 8.6}q0-2.6 3-2.6t3 2.6v5.4h-1.1v6h-3.8v-6h-1.1Z`;
+const icon = (d, h, w = h * .4, box = '0 0 8 20') => { const s = svg('svg', { width: w, height: h, viewBox: box, 'aria-hidden': true }); s.append(svg('path', { d })); return s; };
+const crowd = (n, perRow) => Array.from({ length: Math.ceil(n - 1e-6) }, (_, i) => figure(i % perRow * 9, Math.floor(i / perRow) * 23)).join('');
+const nice = v => { const p = 10 ** Math.floor(Math.log10(Math.max(v, 1))); return [1, 2, 5, 10].map(k => k * p).find(k => k >= v - 1e-9); };
+
+// ---- The model and the rules ----
+const normal = () => ({ teams: 3, repair: 6, length: 0, crew: false, hand: {}, street: null, goods: null, limits: {} });
+const { read, sample: load } = kit;
+let game, atlas, rule = normal(), world, fails, best, year, text = '';
+const label = c => c.short || c.name;
+let twins = new Set();                       // names that two capabilities have
+const name = i => twins.has(label(world.caps[i])) ? `${label(world.caps[i])} (${label(world.caps[i].domain)})` : label(world.caps[i]);
+const full = i => label(world.caps[i]) === world.caps[i].name ? name(i) : `${name(i)} (${world.caps[i].name})`;
+const handOf = (a, r) => handHours(a).map((h, i) => a.leaves[i].id in r.hand ? r.hand[a.leaves[i].id] : h);
+const worldOf = (a, r) => { const hand = handOf(a, r); return createWorld(a, { ...r, hand, length: r.length || lengthOf(a, { ...r, hand }) }); };
+/** The shortest night that holds two repairs, and in which three failures spread and stop a product, or as many as this model has. */
+function lengthOf(a, r) {
+  const lengths = [16, 24, 48, 96].filter(x => x >= r.repair * 2 || x === 96);
+  let best = [lengths[0], 0];
+  for (const length of lengths) {
+    const spread = failures(createWorld(a, { ...r, length })).filter(f => f.reach.length > 1).length;
+    if (spread > 2) return length;
+    if (spread > best[1]) best = [length, spread];
+  }
+  return best[0];
+}
+function words() {                // what stands on the street, in the words of the model
+  const known = { products: ['product', 'products'], journeys: ['journey', 'journeys'], units: ['unit', 'units'], systems: ['system', 'systems'], programmes: ['programme', 'programmes'] };
+  if (!world.street) return ['critical capability', 'critical capabilities'];
+  if (/ and |[&/,]/i.test(world.street.label)) return known[world.street.role] ?? ['item', 'items'];
+  const many = world.street.label.charAt(0).toLowerCase() + world.street.label.slice(1), one = many.replace(/ies$/, 'y').replace(/(ss|sh|ch|x)es$/, '$1').replace(/([^s])s$/, '$1');
+  return one !== many ? [one, many] : known[world.street.role] ?? ['item', 'items'];
+}
+let one = 'product', many = 'products', any = 'a product', worst = 0;
+function use(next, r) {          // returns a text when the model cannot be played
+  const a = next.atlas, w = worldOf(a, r);
+  if (!w.links.length) return 'This model has no links that can act in the night. Give each capability its suppliers in the column Needs, for example: Booking (1 h).';
+  const f = failures(w);
+  if (!f.length) return 'In this model, no failure stops anything on the street. Choose other items, or a longer night.';
+  game = next; atlas = a; rule = r; world = w; fails = f; best = new Map(); year = createYear(w, f); picked = []; [one, many] = words(); any = article(one); twins = new Set(w.caps.map(label).filter((x, i, all) => all.indexOf(x) !== i));
+  const group = (label, set) => set.length && el('optgroup', { label }, set.map(x => el('option', { value: x.source, textContent: name(x.source) })));
+  const wide = f.filter(x => x.reach.length > 4), two = f.filter(x => x.reach.length > 1), kept = wide.length ? wide : two.length ? two : f;
+  worst = kept[0].source;
+  $('#source').replaceChildren(...[group('The failure spreads', kept), group('The failure stays small', f.filter(x => !kept.includes(x)))].filter(Boolean));
+  return '';
+}
+const title = () => game.name;
+const invented = () => game.note + game.wide;
+/** The best order for the expected night, the safe order, and four nights that are worse than expected. */
+function study(source) {
+  if (!best.has(source)) best.set(source, (async (w, a, r) => {
+    const hand = handOf(a, r), base = { ...r, hand, length: w.end / STEP };
+    const nights = [['The night as expected', {}], ['The repair takes twice as long', { repair: r.repair * 2 }], ['Manual work takes 1.5 times as long', { hand: hand.map(x => x && x * 1.5) }], ['The teams start one hour later', { late: 1 }], ...(r.teams > 1 ? [['One team is missing', { teams: r.teams - 1 }]] : [])]
+      .map(([label, change]) => ({ label, w: createWorld(a, { ...base, ...change }) }));
+    const orders = [];
+    for (const n of nights) orders.push(await betterOrder(n.w, source, { wait: within(4000) }));
+    const safe = await safeOrder(nights.map(n => n.w), source, orders, within(5000)), able = reachOf(w, source).filter(c => canWork(w, c, source));
+    for (const o of [safe, ...orders.slice(1)]) orders.push(await polish(x => value(w, source, x), o, able, within(1500)));
+    for (const n of nights) n.best = [...orders, safe].reduce((x, y) => value(n.w, source, y) < value(n.w, source, x) - 1e-9 ? y : x);
+    return { best: w.crew || nights[0].best.includes(source) ? nights[0].best : [...nights[0].best, source], safe, nights };
+  })(world, atlas, rule));
+  return best.get(source);
+}
+
+// ---- State of the page ----
+let night, future, reach, mode, fast = false, part = 0, last = 0, replay = null, lastReport = null;
+let rooms = new Map(), shops = [], wires = [], risky = new Set(), stack = false;
+let picked = [], losses = [], turn = 0, parked = null, asked = null, lastPlan = 'safe';
+const BUDGET = 3;
+
+function show(day) { document.body.classList.toggle('day', day); $('#report').hidden = !day; $('#game').hidden = day; }
+function begin(source, order = null) {
+  night = newNight(world, source, order || []); parked = null; asked = null;
+  replay = order; mode = order ? 'run' : 'hold'; fast = false; part = 0;
+  reach = reachOf(world, source); risky = new Set(reach);
+  show(false); document.body.classList.remove('year');
+  $('h1').textContent = 'What do we restore first?';
+  $('#night-line').hidden = false; $('#year-line').hidden = true;
+  $('#source').value = source; $('#source').disabled = !!order;
+  $('#again').textContent = order ? 'Back to the plan' : 'Restart'; $('#all').textContent = 'All failures'; $('#fast').hidden = false; $('#run').disabled = false;
+  const start = startTeams();
+  say(order ? 'You see the better order. The teams follow it by themselves.' : `${world.crew ? `A repair team works at the source for ${span(world.repair)}.` : `Repair takes ${span(world.repair)}.`} ${handTimes()}${press()} ${start === 1 ? 'one room to send a team' : `${word(start)} rooms to send your teams`}.`);
+  fine(); build(); refresh();
+  setTimeout(() => study(source), 400);
+}
+const focusTitle = () => $('h1').focus({ preventScroll: true });
+const startTeams = () => Math.min(world.teams, reach.filter(c => canWork(world, c, night.source)).length);
+const handTimes = () => { const t = reach.filter(c => c !== night.source && world.hand[c]).map(c => world.hand[c]); if (reach.length < 2) return 'No other room goes dark. '; if (!t.length) return 'Manual work is not possible in the other rooms. '; const [a, b] = [span(Math.min(...t)), span(Math.max(...t))]; return `Manual work in another room is ready in ${a === b ? a : `${a} to ${b}`}. `; };
+const say = t => { $('#say').textContent = t; };
+const press = () => touch() ? 'Tap' : 'Click', STANDS = 'The clock stands still. Press Run.', RUNS = 'The clock runs.';
+const per = () => Math.max(1, Math.ceil(world.end / STEP / 16));   // hours for one figure
+/** Where the times for manual work come from, for the text below the building and for the sheets. */
+function handRule() {
+  if (Object.keys(rule.hand).length) return 'the time that you gave in Rules';
+  const { known, scaled, partly } = handSource(atlas);
+  return !known ? '1 h 30 min, because the model gives no maturity' : `half of (6 − maturity) hours, rounded up to 15 minutes${scaled ? '. For this, the page puts the maturity on a scale from 1 to 5' : ''}${partly ? '. A capability without a maturity counts as 3' : ''}`;
+}
+const linkRule = () => atlas.links.some(l => l.delay === undefined) ? ` A link without a delay counts as ${span(usualDelay(atlas) * STEP)}.` : '';
+/** When something on the street stops, or what stands there when the model has no products. */
+const goodsRule = state => world.street ? `${big(any)} stops when one of its ${state}.` : `The model has no products or journeys. So the page uses up to five capabilities that need a supplier, ${kit.measure(atlas, 'importance') ? 'the most important first' : 'the ones with the most suppliers first'}. These are the critical capabilities.`;
+const limited = () => world.goods.some(g => g.limit < Infinity);
+const crewRule = () => `${count(world.teams, 'team')} can work${world.teams > 1 ? ', and each team can do each step' : ''}${world.crew ? '. A separate team does the repair' : ''}`;
+function fine() {
+  const g = world.goods.length;
+  $('#fine').textContent = mode === 'year'
+    ? `Each room is one capability. The red part and the number show the hours that ${allOf(g, one, many)} ${g === 1 ? 'loses' : 'lose'} when this room fails, and a team only repairs it. Manual work is possible in a room only when you have a written procedure for it. A procedure does not help when its own room is the source. Assumptions: each failure occurs one time and starts at 02:00. ${big(crewRule())}. The repair takes ${span(world.repair)}, and the count stops at ${clock(world.end)}. For each failure, the page takes the best order for the procedures that you have.${limited() ? ' Limits do not count here.' : ''} ${invented()}`
+    : `Each room is one capability. A dark room does not work. The marks on its lower edge show which ${many} need it. ${innerWidth < 900 ? '' : `One figure at a shop is ${per() > 1 ? `${per()} hours` : 'one hour'} without that ${one}. `}Rules: a room stops when a supplier has been dark for the delay on the link. It starts again when no supplier has been dark for that long. A repaired source works until the end, also when its suppliers are dark. ${goodsRule('rooms is dark')}${linkRule()} The count stops at ${clock(world.end)}. Assumptions: the repair takes ${span(world.repair)}. In any other room, a team starts manual work in ${handRule()}. The room then works until the end. ${big(crewRule())}. Change this in Rules. Keys: arrows move, Enter sends a team, P stops the clock. ${invented()}`;
+}
+
+// ---- The building: floors are domains, rooms are capabilities, a shaft carries the links ----
+function floors() {               // the domains that supply most stand in the basement
+  const supply = new Map(atlas.domains.map(d => [d, 0]));
+  for (const l of atlas.links) for (const a of new Set(l.from.leaves.map(n => n.domain))) for (const b of new Set(l.to.leaves.map(n => n.domain))) if (a !== b && supply.has(a) && supply.has(b)) { supply.set(a, supply.get(a) + 1); supply.set(b, supply.get(b) - 1); }
+  const n = atlas.domains.length, low = [...supply].sort((a, b) => b[1] / b[0].leaves.length - a[1] / a[0].leaves.length).slice(0, n > 5 ? 2 : n > 2 ? 1 : 0).map(e => e[0]);
+  return { high: atlas.domains.filter(d => !low.includes(d)), low: low.reverse() };
+}
+let seat = () => {};
+function build(force = false) {
+  const stage = $('#stage'), W = stage.clientWidth, slim = W < 900, at = new Map(world.caps.map((c, i) => [c.id, i]));
+  const squat = innerHeight < 790;
+  stack = slim || force; document.body.classList.toggle('stack', stack);
+  const g = slim ? { left: 6, label: 0, shaft: 24, slab: 9, quiet: 14, title: 16, street: 0, top: 0 }
+    : { left: 20, label: 132, shaft: 66, slab: stack ? 12 : squat ? 9 : 15, quiet: squat ? 12 : 20, title: 0, street: stack ? 0 : mode === 'year' ? 56 : squat ? 74 : 100, top: stack ? 12 : 134 };
+  const inner = W - g.left * 2 - g.label;
+  const shaftX = slim ? g.left : g.left + g.label + (inner - g.shaft) * .4;
+  stage.querySelectorAll(':scope > :not(svg)').forEach(e => e.remove()); $('#street').replaceChildren();
+  if (stack) $('#top').after(stage); $(slim ? '#brief' : '#bar').append($('#more'));
+  rooms = new Map(); shops = [];
+  const art = $('#wires'); art.replaceChildren();
+  const wall = svg('g'); art.append(wall);
+  const box = (x, y, w, h, fill) => wall.append(svg('rect', { x, y, width: w, height: h, fill }));
+
+  // From the roof to the basement, with the street above the basement.
+  // In a stack, the floors go from the basement up, and the floors at rest go last.
+  const { high: tower, low } = floors(), hot = d => d.leaves.filter(c => risky.has(at.get(c.id))), loud = d => d !== 'street' && hot(d).length > 0;
+  const upward = [...low].reverse().concat([...tower].reverse());
+  const order = stack ? [...upward.filter(loud), ...upward.filter(d => !loud(d))] : [...tower, 'street', ...low];
+  const rowsOf = d => { const n = hot(d).length; return Math.max(1, slim ? Math.ceil(n / Math.max(4, Math.floor((inner - g.shaft) / 92))) : Math.ceil(n && (n * 2.7 + d.leaves.length - n) * 84 / 2.7 / (inner - g.shaft))); };
+  const still = atlas.domains.filter(d => !loud(d)).length, busy = order.filter(loud).reduce((s, d) => s + rowsOf(d), 0);
+  const free = innerHeight - 69 - g.top - g.street - 14 - (busy + still) * g.slab - still * g.quiet;
+  const high = slim ? 50 : stack ? 58 : Math.max(54, Math.min(76, free / busy));
+  let y = g.top;
+  const spots = [];
+  for (const d of order) {
+    if (d === 'street') { spots.push({ street: y }); y += g.street + 14; continue; }
+    const all = d.leaves.map(c => at.get(c.id)), rows = rowsOf(d), h = loud(d) ? high : g.quiet;
+    y += g.title;
+    const top = y;
+    const warm = all.filter(c => risky.has(c)), cold = all.filter(c => !risky.has(c)), share = (a, r) => a.slice(Math.round(a.length * r / rows), Math.round(a.length * (r + 1) / rows));
+    for (let r = 0; r < rows; r++) {
+      const part = rows === 1 ? (slim ? [...warm, ...cold] : all) : [...share(warm, r), ...share(cold, r)];
+      if (slim) row(part, shaftX + g.shaft + 3, W - g.left, y, h, c => risky.has(c) ? (warm.length === 1 ? 3 : 8.5) : 1);
+      else {                     // one row on each side of the shaft
+        const unit = c => risky.has(c) ? 2.7 : 1, sum = a => a.reduce((s, c) => s + unit(c), 0), off = i => Math.abs(sum(part.slice(0, i)) / sum(part) - .4);
+        let cut = part.length > 1 ? 1 : 0;
+        for (let i = 1; i < part.length; i++) if (off(i) < off(cut)) cut = i;
+        row(part.slice(0, cut), g.left + g.label, shaftX - 5, y, h, unit); row(part.slice(cut), shaftX + g.shaft + 5, W - g.left, y, h, unit);
+      }
+      y += h + g.slab;
+    }
+    stage.append(css(el('div', { className: 'floor', textContent: d.short || d.name }), slim ? `left:${shaftX + g.shaft + 3}px;top:${top - g.title}px;height:${g.title - 1}px` : `left:${g.left + 8}px;top:${top}px;width:${g.label - 14}px;height:${y - g.slab - top}px`));
+  }
+  function row(list, x0, x1, y, h, unit) {
+    const gap = 3, one = (x1 - x0 - gap * (list.length - 1)) / list.reduce((s, c) => s + unit(c), 0);
+    let x = x0;
+    for (const c of list) { const w = one * unit(c); spots.push({ c, x, y, w, h, lane: y + h }); x += w + gap; }
+  }
+  const bottom = y, street = stack ? -1e4 : spots.find(s => 'street' in s).street;
+  if (!stack && bottom + $('#bar').offsetHeight > innerHeight + 30) return build(true);
+  stage.style.height = `${bottom}px`;
+
+  // Walls, slabs, shaft, street
+  box(g.left - 5, Math.max(0, g.top - g.slab), W - g.left * 2 + 10, bottom - g.top + g.slab, 'var(--wall)');
+  if (!stack) { box(0, street + g.street, W, bottom, 'var(--slab)'); box(g.left - 5, street + g.street, W - g.left * 2 + 10, bottom, 'var(--wall)'); }
+  for (const ly of new Set(spots.filter(s => s.lane).map(s => s.lane))) box(g.left - 5, ly, W - g.left * 2 + 10, g.slab, 'var(--slab)');
+  box(shaftX, Math.max(0, g.top - 20), g.shaft, bottom - g.top + 20, 'var(--slab)');
+  if (!stack) box(0, street + g.street, W, 8, '#4c7467');
+  const mid = shaftX + g.shaft / 2;
+  $('h1').style.fontSize = ''; const room1 = (stack ? W : mid - 104) - 40, long = $('h1').scrollWidth;
+  $('#brief').style.maxWidth = stack ? '' : `${room1}px`; $('h1').style.whiteSpace = 'nowrap';
+  if (long > room1) $('h1').style.fontSize = `${Math.max(24, Math.floor(parseFloat(getComputedStyle($('h1')).fontSize) * room1 / long))}px`;
+  $('#clock').style.cssText = stack ? '' : `left:${mid - 104}px;top:14px;width:208px;height:106px`;
+  $('#moon').style.left = `${mid + 118}px`; $('#moon').hidden = mode === 'year';
+  seat = () => {                // the line stands between the moon and the list, which gets its text later
+    $('#say').style.left = stack ? '' : `${mid + (mode === 'year' ? 124 : 196)}px`;
+    $('#say').style.maxWidth = stack ? '' : `${Math.max(150, Math.min(300, $('#next').offsetLeft - mid - (mode === 'year' ? 140 : 212)))}px`;
+  };
+  seat();
+
+  // Rooms
+  for (const s of spots) if (s.c !== undefined) {
+    const spot = `left:${s.x}px;top:${s.y}px;width:${s.w}px;height:${s.h}px`;
+    if (!risky.has(s.c)) { stage.append(css(el('div', { className: 'pane', title: `${world.caps[s.c].name}: ${mode === 'year' ? `its failure stops no ${one}` : `the failure does not come here before ${clock(world.end)}`}` }), spot)); continue; }
+    const b = css(el('button', { className: 'room' }, el('span', { textContent: name(s.c) }), el('small'), el('i', {}, world.goods.map(p => el('b', { className: p.needs.includes(s.c) ? 'on' : '' })))), spot);
+    b.dataset.cap = world.caps[s.c].id;
+    b.onclick = () => mode === 'year' ? pick(s.c) : send(s.c);
+    b.onpointerenter = b.onfocus = () => look(s.c); b.onpointerleave = b.onblur = () => look(null);
+    stage.append(b); rooms.set(s.c, { ...s, b, text: b.querySelector('small') });
+    fit(b.firstChild, s.w - (slim ? 8 : 12));
+  }
+  // Shops: some on the left of the shaft, the others on the right
+  const n = world.goods.length, gap = 3, lefts = Math.min(n - 1, Math.round(n * .4)), span1 = shaftX - 5 - g.left - g.label, span2 = W - g.left - shaftX - g.shaft - 5;
+  const wide = Math.min(240, lefts ? (span1 + gap) / lefts - gap : 240, (span2 + gap) / (n - lefts) - gap);
+  world.goods.forEach((p, k) => {
+    const s = el('div', { className: 'shop' }, el('b', { textContent: p.name }), el('span')), w = stack ? 200 : wide;
+    if (!stack) css(s, `left:${k < lefts ? shaftX - 5 - (lefts - k) * (w + gap) + gap : shaftX + g.shaft + 5 + (k - lefts) * (w + gap)}px;top:${street}px;width:${w}px;height:${g.street}px`);
+    const people = svg('svg', { width: Math.min(w - 18, 200), height: stack ? 20 : 30, viewBox: '0 0 144 20', preserveAspectRatio: 'xMinYMax meet', 'aria-hidden': true }), path = people.appendChild(svg('path'));
+    s.append(people);
+    s.onpointerenter = () => p.needs.forEach(c => rooms.get(c)?.b.classList.add('near'));
+    s.onpointerleave = () => rooms.forEach(r => r.b.classList.remove('near'));
+    (stack ? $('#street') : stage).append(s); shops.push({ s, text: s.querySelector('span'), path });
+  });
+  if (slim) shops.forEach(({ s }) => fit(s.firstChild, s.clientWidth - 8));
+  // Wires: down to the slab, along to the shaft, up or down, and along to the next room
+  const under = svg('g', { fill: 'none', stroke: 'var(--wire)', 'stroke-width': 1.4 }), tracks = svg('g', { fill: 'none', stroke: 'var(--alarm)', 'stroke-width': 1.6, opacity: .45 }), live = svg('g', { fill: 'none', 'stroke-linecap': 'round' }), heads = svg('g', { fill: '#ffd9cd' });
+  art.append(under, tracks, live, heads);
+  const keys = [...rooms.keys()];
+  wires = world.links.filter(l => rooms.has(l.a) && rooms.has(l.b)).map((l, i) => {
+    const a = rooms.get(l.a), b = rooms.get(l.b), k = keys.indexOf(l.a);
+    const xa = a.x + a.w * (.2 + .6 * ((i * 7) % 10) / 10), xb = b.x + b.w * (.15 + .7 * ((i * 3) % 10) / 10), off = 2 + (k * 5) % (g.slab - 3), sxx = shaftX + 5 + (k * 13) % (g.shaft - 9);
+    const pts = a.lane === b.lane && (slim || (a.x < shaftX) === (b.x < shaftX)) ? [[xa, a.lane - 2], [xa, a.lane + off], [xb, a.lane + off], [xb, b.lane]]
+      : [[xa, a.lane - 2], [xa, a.lane + off], [sxx, a.lane + off], [sxx, b.lane + off], [xb, b.lane + off], [xb, b.lane]];
+    const d = bend(pts, 4), line = svg('path', { d }), track = svg('path', { d }), head = svg('circle', { r: 4 });
+    under.append(svg('path', { d })); tracks.append(track); live.append(line); heads.append(head);
+    return { ...l, line, track, head, long: line.getTotalLength() };
+  });
+}
+/** Make a name smaller until its longest word fits. Only then can a word break. */
+function fit(e, width) {
+  for (let size = parseFloat(getComputedStyle(e).fontSize); e.scrollWidth > width + 1 && size > 10.5;) { size -= .5; e.style.fontSize = `${size}px`; }
+  if (e.scrollWidth > width + 1) e.style.overflowWrap = 'anywhere';
+}
+function bend(p, r) {
+  let d = `M${p[0]}`;
+  for (let i = 1; i < p.length - 1; i++) {
+    const [a, b, c] = [p[i - 1], p[i], p[i + 1]], cut = (q) => { const L = Math.hypot(q[0] - b[0], q[1] - b[1]) || 1, m = Math.min(r, L / 2) / L; return [b[0] + (q[0] - b[0]) * m, b[1] + (q[1] - b[1]) * m]; };
+    d += `L${cut(a)}Q${b} ${cut(c)}`;
+  }
+  return d + `L${p.at(-1)}`;
+}
+
+// ---- What the player does ----
+const touch = () => !matchMedia('(hover: hover)').matches;
+function send(cap) {
+  if (replay || mode === 'over') return;
+  const job = night.jobs.findIndex(j => j.cap === cap), wait = night.queue.indexOf(cap);
+  if (night.hand[cap]) say(`${name(cap)} works already. Send the team to another room.`);
+  else if (cap === night.source && world.crew) say('A separate team repairs the source. Send your teams to other rooms.');
+  else if (!canWork(world, cap, night.source)) say(`Manual work is not possible in ${name(cap)}. It waits for its suppliers.`);
+  else if (job >= 0 && asked !== cap) { asked = cap; refresh(); look(touch() ? null : cap); say(`A team works in ${name(cap)} until ${clock(night.jobs[job].to)}. ${press()} the room again to take the team away.`); return; }
+  else if (job >= 0) { night.jobs.splice(job, 1); night.order.splice(night.order.lastIndexOf(cap), 1); say(`The team leaves ${name(cap)}. Its work there is lost.`); }
+  else if (wait >= 0) { night.queue.splice(wait, 1); say(`${name(cap)} is not in the order now.`); }
+  else {
+    night.queue.push(cap); assign(night);
+    const now = night.jobs.find(j => j.cap === cap), left = startTeams() - (world.teams - idle(night)), sent = now && `A team goes to ${name(cap)}.`;
+    if (mode === 'hold' && !left) { mode = 'run'; say(`${sent} ${RUNS} ${press()} more rooms to add them to the order.`); }
+    else say(!now ? `${name(cap)} is number ${night.queue.indexOf(cap) + 1} in the order.` : `${sent} It is ready at ${clock(now.to)}.${mode === 'hold' ? ` ${press()} ${left === 1 ? 'one more room' : `${word(left)} more rooms`}.` : ''}`);
+  }
+  asked = null; assign(night);
+  refresh();
+  if (touch()) $('#then').textContent = describe(cap); else look(cap);
+}
+function look(cap) {             // light up the shops that need this room, and say what it is
+  shops.forEach((s, k) => s.s.classList.toggle('near', cap !== null && world.goods[k].needs.includes(cap)));
+  wires.forEach(w => { w.near = cap !== null && (w.a === cap || (w.b === cap && (mode === 'year' || night.down[cap] >= 0 && feels(night, w)))); });
+  if (cap !== null) $('#then').textContent = mode === 'year' ? describeYear(cap) : describe(cap); else if (mode === 'year') drawSum(); else drawOrder();
+  paint();
+}
+function describe(cap) {
+  const n = world.goods.filter(p => p.needs.includes(cap)).length, need = n ? `${n} ${n === 1 ? `${one} needs` : `${many} need`} it.` : `No ${one} needs it directly.`;
+  const w = waitsFor(cap), t = night.hand[cap] ? '' : canWork(world, cap, night.source) ? `A team needs ${span(work(world, cap, night.source))}.` : cap === night.source ? 'A separate team repairs it.' : 'Manual work is not possible.';
+  return `${full(cap)}. ${need} ${t} ${w.length ? `Waits for ${list(w.slice(0, 3).map(name))}.` : ''}`;
+}
+const waitsFor = (cap, n = night) => n.down[cap] < 0 ? [] : [...new Set(world.links.filter(l => l.b === cap && feels(n, l)).map(l => l.a))];
+function stuck(n, byHand) {      // the dark rooms that stay dark when the source works, and also this room by hand
+  const dark = new Set([...n.down.keys()].filter(c => n.down[c] >= 0 && c !== n.source && c !== byHand));
+  for (let size = 0; size !== dark.size;) {
+    size = dark.size;
+    for (const c of dark) if (!world.links.some(l => l.b === c && dark.has(l.a) && feels(n, l))) dark.delete(c);
+  }
+  return dark;
+}
+function circleAt(key, all, n) { // the smallest circle of rooms that wait for each other, from this room
+  const trails = [[key]], seen = new Set();
+  for (const trail of trails) for (const c of waitsFor(trail.at(-1), n)) {
+    if (c === key) return trail;
+    if (all.has(c) && !seen.has(c)) { seen.add(c); trails.push([...trail, c]); }
+  }
+  return null;
+}
+function knot(n, order = []) {               // rooms that stay dark after the repair, because they wait for each other
+  const all = stuck(n), able = [...all].filter(c => world.hand[c]).map(c => [c, stuck(n, c).size]).sort((a, b) => order.includes(b[0]) - order.includes(a[0]) || a[1] - b[1]);   // first a room that is in the order
+  for (const [c, left] of able) { const circle = circleAt(c, all, n); if (circle) return { circle, open: circle.filter(x => world.hand[x]), brings: all.size - 1 - left, others: all.size - 1 }; }
+  for (const c of all) { const circle = circleAt(c, all, n); if (circle) return { circle, open: [], brings: 0, others: all.size - 1 }; }
+  return null;
+}
+
+// ---- Draw: refresh() once for each quarter of an hour, paint() for each frame ----
+function refresh() {
+  if (mode === 'year') return refreshYear();
+  future = forecast(night);
+  const busy = new Map(night.jobs.map(j => [j.cap, j]));
+  for (const [c, r] of rooms) {
+    const off = night.down[c] >= 0, j = busy.get(c), next = future.room.get(c), q = night.queue.indexOf(c), was = r.b.classList.contains('off');
+    r.b.className = `room${off ? ' off' : ''}${j ? ' busy' : ''}${night.hand[c] ? ' hand' : ''}${next && !off ? ' falls' : ''}${c === night.source ? ' source' : ''}`;
+    if (off !== was) r.b.classList.add('jolt');
+    const w = off ? waitsFor(c) : [];
+    r.text.textContent = j ? `${innerWidth < 480 ? '' : 'team '}to ${short(j.to)}` : night.hand[c] ? (c === night.source ? 'repaired' : 'manual work') : off ? (c === night.source ? 'the source' : !w.length ? 'starts again' : w.length > 1 ? `waits for ${w.length} rooms` : w[0] === night.source ? 'waits for source' : `waits: ${name(w[0])}`) : next ? `stops ${short(next)}` : '';
+    if (off && !j && w.length === 1 && r.text.scrollWidth > r.text.clientWidth) r.text.textContent = 'waits for 1 room';
+    if (off && !j && r.text.scrollWidth > r.text.clientWidth) r.text.textContent = 'waits';
+    r.b.querySelectorAll('em').forEach(e => e.remove());
+    if (q >= 0) r.b.append(el('em', { textContent: q + 1 }));
+    r.b.setAttribute('aria-label', `${name(c)}. ${r.text.textContent || 'not at risk'}.${q >= 0 ? ` Number ${q + 1} in the order.` : ''}`);
+  }
+  shops.forEach((s, k) => {
+    const p = world.goods[k], off = closed(night, k), t = future.shop.get(k), h = hoursOf(night.dark[k]), dark = p.needs.filter(c => night.down[c] >= 0).length;
+    if (off !== s.s.classList.contains('off')) s.s.classList.add('jolt');
+    s.s.classList.toggle('off', off); s.s.classList.toggle('falls', !off && t !== undefined);
+    s.text.textContent = off ? (t ? `${stack ? 'Starts' : 'Starts again'} ${short(t)}` : stack ? (h ? `Stopped ${num(h)} h` : 'Stopped') : `Stopped: ${dark} dark ${dark === 1 ? 'room' : 'rooms'}`) : t ? `Stops ${short(t)}` : h ? (stack ? `Works, lost ${num(h)} h` : 'Works again') : 'Works';
+    s.path.setAttribute('d', crowd(h / per(), 16));
+    s.s.setAttribute('aria-label', `${p.name}: ${s.text.textContent}. ${hours(h)} stopped.`);
+  });
+  const soon = [...future.room].filter(([c]) => night.down[c] < 0).sort((a, b) => a[1] - b[1]).slice(0, 4);
+  $('#next h2').textContent = 'Stops next';
+  $('#next ol').replaceChildren(...(soon.length ? soon.map(([c, t]) => el('li', {}, el('b', { textContent: short(t) }), name(c))) : [el('li', { textContent: 'Nothing more will stop.' })]));
+  seat();
+  $('#teams').classList.toggle('many', world.teams > 3);
+  $('#teams').replaceChildren(...Array.from({ length: world.teams }, (_, i) => {
+    const j = night.jobs.find(x => x.team === i);
+    return el('div', { className: j ? 'team' : 'team free' }, icon(figure(), world.teams > 3 ? 20 : innerWidth < 900 ? 28 : 36), j ? el('span', {}, el('b', { textContent: name(j.cap) }), el('span', { textContent: world.teams > 3 ? short(j.to) : `ready ${short(j.to)}` })) : el('span', {}, 'Free team', el('span', { textContent: world.teams > 3 ? '' : `${press()} a room` })));
+  }));
+  if (!$('.room:hover') && !document.activeElement?.matches('.room:focus-visible')) drawOrder();
+  $('#run').textContent = mode === 'hold' ? 'Start the clock' : mode === 'run' ? 'Pause' : 'Run';
+  $('#fast').setAttribute('aria-pressed', fast);
+  paint();
+}
+function drawOrder() {
+  const soon = innerWidth < 900 && [...future.room].filter(([c]) => night.down[c] < 0).sort((a, b) => a[1] - b[1])[0];
+  $('#then').textContent = night.queue.length ? `Then: ${night.queue.map((c, i) => `${i + 1} ${name(c)}`).join(', ')}` : soon ? `Stops next: ${short(soon[1])} ${name(soon[0])}` : idle(night) && mode === 'run' && !fast && !replay && !future.settled ? 'The clock runs slowly while a team is free.' : mode === 'hold' ? `${touch() ? 'Tap' : 'Point at'} a room to see which ${many} need it.` : `${press()} more rooms to add them to the order.`;
+}
+function paint() {
+  const now = night.t + part, yearly = mode === 'year';
+  if (!yearly) {
+    const long = clock(now).startsWith('day');
+    $('#clock span').textContent = clock(now).replace(/^day \d+, /, ''); $('#clock small').textContent = long ? clock(now).split(',')[0].replace('d', 'D') : '';
+    const dawn = Math.max(0, Math.min(1, (now / STEP - 2) / 5));
+    $('#game').style.setProperty('--sky', `color-mix(in oklab, #1d3f39, #3d685c ${dawn * 100}%)`);
+    $('#moon').style.transform = `translateY(${Math.min(140, now / STEP * 26)}px)`;
+  }
+  const level = new Map();
+  for (const w of wires) {
+    const on = !yearly && night.down[w.a] >= 0 && !night.hand[w.b], run = on ? Math.min(1, (now - night.down[w.a]) / w.wait) : 0, due = night.down[w.a] + w.wait, first = yearly ? 0 : future.room.get(w.b);
+    const moving = on && run < 1 && night.down[w.b] < 0 && due < world.end, sharp = moving && due === first;
+    if (moving) level.set(w.b, Math.max(level.get(w.b) || 0, run));
+    w.line.style.display = on && (moving || run === 1) || w.near ? '' : 'none';
+    w.line.setAttribute('stroke-width', w.near ? 2.6 : sharp ? 3.2 : 1.2);
+    w.line.setAttribute('opacity', w.near || sharp ? 1 : moving ? .55 : .3);
+    w.line.setAttribute('stroke', w.near ? '#fff' : 'var(--alarm)');
+    w.line.setAttribute('stroke-dasharray', w.near ? 'none' : `${run * w.long} ${w.long + 9}`);
+    w.head.style.display = w.track.style.display = sharp ? '' : 'none';
+    if (sharp) { const p = w.line.getPointAtLength(run * w.long); w.head.setAttribute('cx', p.x); w.head.setAttribute('cy', p.y); }
+  }
+  if (yearly) return;
+  for (const [c, r] of rooms) r.b.style.setProperty('--level', `${100 - 100 * (level.get(c) || 0)}%`);
+  for (const j of night.jobs) rooms.get(j.cap)?.b.style.setProperty('--done', `${100 * (now - j.from) / (j.to - j.from)}%`);
+}
+
+// ---- Time ----
+function frame(ms) {
+  const dt = Math.min(.1, (ms - last) / 1000); last = ms;
+  if (mode === 'run' && !$('#game').hidden && !$('#setup').open) {
+    const waiting = idle(night) && !night.queue.length && !future.settled && reach.some(c => !night.hand[c] && canWork(world, c, night.source) && !night.jobs.some(j => j.cap === c));
+    const secondsPerHour = (fast ? .7 : replay ? 1.7 : waiting ? 11 : 4.5) * 16 * STEP / world.end;
+    const was = part;
+    part += dt / secondsPerHour * STEP;
+    if (part >= 1) {
+      part = Math.min(part - 1, .99); const had = night.down[night.source] >= 0, busy = night.jobs.map(j => j.cap), were = idle(night);
+      advance(night); refresh();
+      const sent = night.jobs.filter(j => !busy.includes(j.cap));
+      if (had && night.down[night.source] < 0) sourceBack();
+      else if (sent.length) say(sent.map(j => `A team goes to ${name(j.cap)}. It is ready at ${clock(j.to)}.`).join(' '));
+      else if (idle(night) > were && !replay && !future.settled) say(`A team is free. ${press()} a room to send it.`);
+      const quiet = !night.down.some(d => d >= 0) && !future.room.size;
+      if (night.t >= world.end || quiet) { mode = 'over'; part = 0; paint(); const ended = night; setTimeout(() => { if (night === ended && mode === 'over' && !$('#game').hidden) finish(); }, calm ? 200 : 1100); }
+    } else if (!calm) paint(); else if (Math.floor(was * 4) !== Math.floor(part * 4)) $('#clock span').textContent = clock(night.t + part).replace(/^day \d+, /, '');
+  }
+  requestAnimationFrame(frame);
+}
+function sourceBack() {
+  const k = knot(night), started = k && [...night.queue, ...night.jobs.map(j => j.cap)].some(c => k.circle.includes(c));
+  say(k && !started ? `The source works again. But ${list(k.circle.map(name))} wait for each other. ${k.open.length ? `Start manual work in ${k.open.length === k.circle.length ? 'one of them' : name(k.circle[0])}.` : 'Manual work is not possible there.'}` : 'The source works again.');
+}
+
+// ---- The morning: the result of the night, and the plan on one sheet ----
+async function finish() {
+  if (replay) { replay = null; return showReport(lastReport); }
+  const n = rest(copy(night)), source = n.source, w = world, able = reach.filter(c => canWork(world, c, source));
+  say(`The night ends. The page writes the plan.${atlas.leaves.length > 120 ? ' This can take half a minute.' : ''}`);
+  const mine = await polish(o => value(w, source, o), n.order, able, within(3000)), s = await study(source), ahead = value(w, source, mine) < value(w, source, s.best) - 1e-9;
+  if (world !== w || night.source !== source || mode !== 'over') return;
+  lastReport = { source, you: n, order: n.order, ...s, ...(ahead && { best: mine, nights: s.nights.map((x, i) => i ? x : { ...x, best: mine }) }) };
+  showReport(lastReport, 'safe');
+}
+function crowds(rows, note) {     // each figure is a number of hours without one product
+  const slim = innerWidth < 900, perRow = slim ? 25 : 80, most = Math.max(...rows.map(r => r[1])), unit = nice(most / (slim ? 75 : 80)), cols = Math.min(perRow, most / unit);
+  return [el('dl', { id: 'crowds' }, rows.flatMap(([label, h, cls]) => {
+    const n = h / unit, w = Math.max(1, Math.min(perRow, Math.ceil(n))) * 9, lines = Math.max(1, Math.ceil(n / perRow)), s = svg('svg', { viewBox: `0 0 ${w} ${lines * 23 - 3}`, width: w * (slim ? 1.25 : Math.min(1.45, (Math.min(innerWidth, 1296) - 400) / cols / 9)), 'aria-hidden': true });
+    s.append(svg('path', { d: crowd(n, perRow) }));
+    return [el('dt', { textContent: label }), el('dd', { className: cls }, s, num(h))];
+  })), `One figure is ${unit === 1 ? 'one hour' : `${unit} hours`} without one ${one}. ${note}`];
+}
+const today = () => new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const kind = h => h.wide ? { className: h.nocopy ? 'wide nocopy' : 'wide' } : {};
+const table = (heads, rows) => el('table', {}, el('thead', {}, el('tr', {}, heads.map(h => el('th', { ...kind(h), textContent: h.wide ?? h })))), el('tbody', {}, rows.map(r => el('tr', {}, r.map((c, i) => el('td', kind(heads[i]), c))))));
+const fill = () => el('div', { className: 'fill' }, ['Owner', 'Approved by', 'Next test on'].map(t => el('span', { textContent: t })));
+
+/** The plan for one order. The page adds the repair only to orders of its own, never to the order of the player. */
+function planOf(source, given, own) {
+  const order = own || world.crew || given.includes(source) ? given : [...given, source], n = play(world, source, order), lost = total(n), alarm = { ...world, crew: false };
+  const only = play(world, source, [source]), src = name(source), T = world.teams, g = world.goods.length, end = clock(world.end);
+  const steps = [...n.done, ...n.jobs].sort((a, b) => order.indexOf(a.cap) - order.indexOf(b.cap)).map(j => ({ ...j, less: lossOf(j.crew ? alarm : world, source, order.filter(c => c !== j.cap)).hours - lost }));
+  const shut = x => world.goods.filter((_, k) => x.dark[k][world.end - 1]).length, still = k => `${k === g ? `${allOf(g, one, many)} ${g === 1 ? 'is' : 'are'}` : `${k} of the ${g} ${many} ${k === 1 ? 'is' : 'are'}`} still stopped at ${end}.`;
+  // The first sentence: what the teams do at the start, when the repair starts, and the manual work that saves most
+  const start = Math.min(...steps.map(s => s.from)), manual = steps.filter(s => s.cap !== source), fix = steps.find(s => s.cap === source), key = [...manual].sort((a, b) => b.less - a.less)[0];
+  const early = manual.filter(s => s.from === start), wave = early.length ? early : manual.slice(0, 1), later = manual.filter(s => !wave.includes(s)), between = fix && later.some(s => s.from < fix.from), work1 = `manual work in ${list(wave.map(s => name(s.cap)))}`, others = wave.length === 1 ? 'Another team starts' : 'Other teams start';
+  const what = !manual.length ? `${!fix ? 'nobody repairs it' : world.crew ? 'its repair team starts at once' : T === 1 ? 'the team repairs it at once' : 'one team repairs it at once'}. ${own ? 'This order uses no manual work.' : 'The page found no manual work that saves more.'}`
+    : !fix ? `start ${work1}. This order has no repair.`
+    : fix.from > start ? `first start ${work1}. ${between ? `Then do the steps in the order of the table. The repair starts at ${clock(fix.from)}.` : `Start the repair at ${clock(fix.from)}.`}`
+    : early.length ? `${world.crew ? 'its repair team starts' : 'one team repairs it'} at once. ${others} ${work1}.` : `repair it first. Then start ${work1}.`;
+  const keys = manual.filter(s => key.less - s.less < .01), alike = keys.every(s => s.from === keys[0].from), named = later.filter(s => keys.includes(s)).length;
+  const top = key && key.less >= .25 && keys.length < 3 && (named || wave.length > keys.length) && `The most important manual work is in ${list(keys.map(s => name(s.cap)))}${named && alike ? `, from ${clock(key.from)}` : ''}.`;
+  const lead = [`When ${src} stops, ${what}`, top, !between && later.length > (top ? named : 0) && 'Then do the later steps in the table.'].filter(Boolean).join(' ');
+  // Why the repair alone is not enough
+  const inTime = world.repair <= world.end, left = shut(n), alone = shut(only), k = inTime && knot(only, order), prevents = k && !k.circle.some(c => order.includes(c)) && k.circle.every(c => n.down[c] < 0), others2 = k && `${k.brings === k.others ? (k.others === 1 ? 'the other stopped capability' : allOf(k.others, '', 'other stopped capabilities')) : `${k.brings} of the ${k.others} other stopped capabilities`} can start again`;
+  const circle = k && `${list(k.circle.map(name))} need each other, so they stay stopped when ${src} works again. ${prevents ? 'The manual work in this plan prevents this.' : !k.open.length ? 'Manual work is not possible in them, so no team can start them.'
+    : k.brings ? `With manual work in ${name(k.circle[0])}, ${others2}.` : `Manual work in ${name(k.circle[0])} alone starts no other capability.`}`;
+  const direct = world.goods.filter(x => x.needs.includes(source)), self = direct.filter(x => !world.street && x.id === world.caps[source].id), strict = direct.filter(x => x.limit < world.repair), broken = world.goods.filter((x, i) => longest(n.dark[i]) > x.limit && !strict.includes(x));
+  const waits = [left > 0 ? `With this order, ${still(left)}` : alone > 0 && `With the repair alone, ${still(alone)}`, circle,
+    self.length ? `${src} is itself ${article('critical capability')}, so it cannot start again before the repair.` : direct.length && lost > 0 && `${direct.length === g && g > 1 ? `${big(allOf(g, one, many))} need` : `${list(direct.map(x => x.name))} ${direct.length === 1 ? 'needs' : 'need'}`} ${src} directly, so ${direct.length === 1 ? 'it' : 'they'} cannot start again before the repair.`,
+    ...strict.map(x => `The limit of ${span(x.limit)} for ${x.name} is shorter than the repair. Only a faster repair can keep it.`), broken.length && `This order does not keep the limit for ${list(broken.map(x => x.name))}.`].filter(Boolean).join(' ');
+  const repair = fix && (fix.to > world.end ? `The repair is ready after ${end}, so this count does not show its value.` : fix.less < .01 && fix.less > -.01 ? `The repair saves 0 h in this count${left ? '' : `, because manual work alone is enough for the ${g === 1 ? one : many}`}. ${src} itself works again only after the repair.` : fix.from > start && !world.crew ? `The repair starts at ${clock(fix.from)}, because no team is free before that time.` : '');
+  const first = key && key.less >= .25 && `Test this step first: manual work in ${name(key.cap)}. Without it, you lose ${hours(key.less)} more.`;
+  return { source, order, n, lost, steps, lead, waits, first, repair, late: !!fix && fix.from > start && !world.crew };
+}
+function lanes(p) {
+  const pos = (a, b) => `left:${a / world.end * 100}%;width:${(b - a) / world.end * 100}%`, end = j => Math.min(j.to, world.end);
+  const teams = Array.from({ length: world.teams + (world.crew ? 1 : 0) }, (_, i) => p.steps.map((s, k) => ({ ...s, k })).filter(s => s.team === i && s.from < world.end)).filter(t => t.length);
+  const shut = d => { const s = []; for (let i = 0; i < world.end; i++) if (d[i] && !d[i - 1]) { let j = i; while (d[j] && j < world.end) j++; s.push(css(el('span', { className: 'shut' }), pos(i, j))); } return s; };
+  return el('div', { className: 'lanes' },
+    teams.flatMap(t => [el('span', { textContent: t[0].crew ? 'Repair team' : `Team ${t[0].team + 1}` }), el('div', { className: 'lane' }, t.map(s => css(el('span', { className: s.cap === p.source ? 'fix' : '', textContent: s.k + 1 }), pos(s.from, end(s))))), el('span')]),
+    el('div', { className: 'gap' }),
+    world.goods.flatMap((g, k) => [el('b', { textContent: g.name }), el('div', { className: 'lane goods' }, shut(p.n.dark[k])), el('span', { className: longest(p.n.dark[k]) > g.limit ? 'over' : '', textContent: stopOf(p, k) })]),
+    el('div', { className: 'axis' }, [0, 1, 2, 3, 4].map(i => el('span', { className: i % 2 ? 'wide' : '', textContent: world.end > DAY ? `${world.end / STEP * i / 4} h` : clock(world.end * i / 4).replace(/^day \d+, /, '') }))));
+}
+const stopOf = (p, k) => { const g = world.goods[k], most = longest(p.n.dark[k]); return `${num(hoursOf(p.n.dark[k]))} h${g.limit < Infinity ? (most > g.limit ? `, limit ${span(g.limit)} broken` : ', in limit') : limited() ? ', no limit' : ''}`; };
+/** What an order costs over all five nights: the hours, and the hours above the limits. */
+const overall = (r, order) => r.nights.map(n => lossOf(n.w, r.source, order)).reduce((s, l) => ({ hours: s.hours + l.hours, above: s.above + l.above }), { hours: 0, above: 0 });
+function verdictOf(r, plan, order) {
+  const all = word(r.nights.length), mine = overall(r, order), other = overall(r, plan === 'safe' ? r.best : r.safe), extra = lossOf(world, r.source, order).hours - lossOf(world, r.source, r.best).hours;
+  const equal = Math.abs(mine.hours - other.hours) < .01 && Math.abs(mine.above - other.above) < .01;
+  const limits = limited() && Math.abs(mine.above - other.above) > .01 ? ` Over these nights it is ${hours(mine.above)} above your limits, and the ${plan === 'safe' ? 'better' : 'safe'} order is ${hours(other.above)} above them. The page puts the limits first.` : '';
+  if (plan === 'safe') return equal && Math.abs(extra) < .01 ? 'This is the safe order. On the expected night, the page found no better one.' : `This is the safe order. On the expected night it loses ${more(extra)} the better order. Over the ${all} nights together it loses ${more(mine.hours - other.hours)} the better order.${limits}`;
+  return `${plan === 'best' ? 'This order is the best one that the page found for the expected night.' : 'This is your order, without pauses.'} Over the ${all} nights together it loses ${more(mine.hours - other.hours)} the safe order.${limits}`;
+}
+function showReport(r, plan = lastPlan) {
+  lastPlan = plan;
+  const you = total(r.you), better = lossOf(world, r.source, r.best).hours, only = lossOf(world, r.source, [r.source]).hours, none = lossOf({ ...world, crew: false }, r.source, []).hours, smooth = lossOf(world, r.source, r.order).hours;
+  const able = reachOf(world, r.source).filter(c => canWork(world, c, r.source)), change = oneChange(world, r.source, r.order, able);
+  const yours = above(r.you) * 1e4 + you, theirs = value(world, r.source, r.best);
+  const p = planOf(r.source, { safe: r.safe, best: r.best, you: r.order }[plan], plan === 'you'), src = name(r.source), notes = [];
+  if (you - smooth >= .5) notes.push(`Free teams and lost work cost you ${hours(you - smooth)}.`);
+const near = change.order ? lossOf(world, r.source, r.order).above - lossOf(world, r.source, change.order).above : 0;
+  if (change.order && (near > .01 || change.saves >= .5)) {
+    const what = `start ${change.cap === r.source ? 'the repair of' : 'manual work in'} ${name(change.cap)} ${change.first && world.teams > 1 ? 'with the first teams' : change.before !== undefined ? `before ${change.before === r.source ? 'the repair' : name(change.before)}` : change.order.length > 1 ? 'as the last step' : 'first'}`;
+    notes.push(near > .01 ? `One change brings your order nearest to your limits: ${what}. It takes away ${hours(near)} above the limits${change.saves > .01 ? ` and saves ${hours(change.saves)}` : change.saves < -.01 ? `, but it loses ${hours(-change.saves)} more` : ''}.` : `One change helps your order most: ${what}. It saves ${hours(change.saves)}.`);
+  }
+  if (yours <= theirs + 1e-9) notes.push('The search found no better order than yours.');
+  else if (you < better + .01) notes.push(`Your order loses ${you < better - .01 ? 'fewer' : 'the same number of'} hours, but it is longer above your limits. The page puts the limits first.`);
+  const steps = (order, other) => order.length ? el('ol', {}, order.map((c, i) => el('li', { textContent: name(c), className: other[i] === c ? 'same' : '' }))) : el('p', { textContent: 'No room.' });
+  const [people, figures] = crowds([['No repair', none, ''], ['Only the source repaired', only, ''], ['Your night', you, 'you'], ['Better order', better, 'best']], '');
+  const heading = el('h2', { tabIndex: -1, textContent: you ? `Your night: ${num(you)} ${one} ${you === 1 ? 'hour' : 'hours'} lost` : `Your night: no ${one} stopped` });
+  const works = s => s.cap === r.source ? `Repair ${name(s.cap)}` : `Manual work in ${name(s.cap)}`, when = s => `${short(s.from)} to ${short(s.to)}`;
+  const cell = l => `${num(l.hours)} h${l.above > .01 ? `, ${num(l.above)} h above limits` : ''}`;
+  const sheet = el('article', { className: `sheet${p.steps.length > 5 ? ' dense' : ''}${p.steps.length + world.teams + (world.crew ? 1 : 0) + world.goods.length > 17 ? ' packed' : ''}` }, masthead(`Continuity plan: ${src} stops`),
+    el('p', { className: 'lead', textContent: p.lead }),
+    el('div', { className: 'nocopy' }, lanes(p)),
+    el('div', { className: 'copyonly' }, el('h4', { textContent: `Hours without each ${one}` }), table([big(one), 'Stopped'], world.goods.map((g, k) => [g.name, stopOf(p, k)]))),
+    p.steps.length > 0 && [el('h4', { textContent: 'The steps' }),
+      table(['Step', 'Work', { wide: 'Team' }, 'Time', 'Extra loss without this step'], p.steps.map((s, i) => [el('b', { textContent: i + 1 }), works(s), s.crew ? 'Repair' : String(s.team + 1), el('span', { className: 'when', textContent: when(s) }), s.less > .01 ? `+${num(s.less)} h` : s.less < -.01 ? `−${num(-s.less)} h` : '0 h']))],
+    p.waits && [el('h4', { textContent: 'What waits for what' }), el('p', { textContent: p.waits })],
+    el('h4', { textContent: 'What if the night goes wrong?' }),
+    table(['Night', plan === 'you' ? 'Your order' : 'This plan', 'Best order for that night'], r.nights.map(n => [n.label, cell(lossOf(n.w, r.source, p.order)), cell(lossOf(n.w, r.source, n.best))])),
+    el('p', { className: 'after', textContent: [verdictOf(r, plan, p.order), plan === 'safe' && p.steps.some(s => s.less < .01 && s.cap !== r.source) && 'A manual step with 0 h or less helps only when the night goes wrong.', p.repair, p.first].filter(Boolean).join(' ') }),
+    fill(),
+    el('p', { className: 'small' }, el('span', { className: 'nocopy', textContent: `${p.steps.length > 0 ? 'Light blue bars show manual work, and a dark blue bar shows the repair. ' : ''}Red bars show when ${any} is stopped. ` }),
+      `A loss is the hours without each ${one} added together, from 02:00 to ${clock(world.end)}. A capability stops when a supplier has been stopped for the delay on the link. It starts again when no supplier has been stopped for that long. A repaired capability works until the end, also when its suppliers are stopped. ${goodsRule('capabilities is stopped')}${linkRule()} Assumptions: the repair takes ${span(world.repair)}. Each capability in this plan has a written manual procedure and trained people. Manual work is ready in ${handRule()}. The capability then gives its full service until the end. ${big(crewRule())}. The orders come from a search that plays thousands of nights. This is not a proof. Check the links and the times with the owner of each capability before you use this plan. ${invented()}`));
+  const choose = (id, label) => el('button', { className: 'key', textContent: label, ariaPressed: String(id === plan), onclick: () => showReport(r, id) });
+  $('#report').replaceChildren(heading, people,
+    el('div', {},
+      el('div', { className: 'acts' }, el('button', { className: 'key main', textContent: 'All failures', onclick: () => { beginYear(); focusTitle(); } }), el('button', { className: 'key', textContent: 'Play again', onclick: () => { begin(r.source); focusTitle(); } }), el('button', { className: 'key', textContent: 'Watch the better order', onclick: () => { begin(r.source, r.best); focusTitle(); } }), el('button', { className: 'key', textContent: 'Rules', onclick: openRules })),
+      el('p', { textContent: fails.length === 1 ? `This is the only failure that stops ${any} here.` : `This was one failure. ${fails.length} different failures can stop ${any} here. Look at all of them to see which manual work to prepare.` }),
+      [...notes, ...(p.late ? ['In this plan, the repair waits for a free team. If you have a separate repair team, select it in Rules.'] : [])].map(t => el('p', { textContent: t })),
+      el('div', { className: 'orders' }, el('div', {}, el('h3', { textContent: 'Your order' }), steps(r.order, r.best)), el('div', {}, el('h3', { textContent: 'Better order' }), steps(r.best, r.order))),
+      el('p', { className: 'small', textContent: `${r.order.some((c, i) => r.best[i] === c) ? 'Bold steps have the same position in both orders. ' : ''}${figures}` })),
+    el('div', { id: 'paper' },
+      el('div', { className: 'tools' }, el('span', { textContent: 'Plan with' }), choose('safe', 'Safe order'), choose('best', 'Better order'), choose('you', 'Your order'), ...sheetKeys(sheet, 'Copy the plan')), sheet));
+  dayTop(heading, document.body.classList.contains('day'));
+}
+const masthead = text => el('header', {}, el('h3', { textContent: text }), el('p', {}, title(), el('br'), `Draft, ${today()}`, game.sample && [el('br'), 'Invented sample data']));
+function dayTop(heading, stay) { show(true); if (!stay) { scrollTo(0, 0); heading.focus({ preventScroll: true }); } else $('.tools [aria-pressed=true]')?.focus({ preventScroll: true }); }
+function sheetKeys(sheet, label) {
+  const key = el('button', { className: 'key', textContent: label });
+  key.onclick = async () => {
+    const part = sheet.cloneNode(true); part.querySelectorAll('.fill, .nocopy').forEach(e => e.remove()); part.querySelectorAll('.copyonly').forEach(e => e.replaceWith(...e.childNodes)); part.querySelectorAll('header br').forEach(e => e.replaceWith('. '));
+    const plain = [...part.querySelectorAll('h3, h4, p, tr')].map(e => e.matches('tr') ? [...e.children].map(c => c.textContent).join('\t') : e.matches('h4') ? `\n${e.textContent}` : e.textContent).join('\n');
+    const kinds = { 'text/html': new Blob([part.innerHTML], { type: 'text/html' }), 'text/plain': new Blob([plain], { type: 'text/plain' }) };
+    try { await navigator.clipboard.write([new ClipboardItem(kinds)]); key.textContent = 'Copied'; }
+    catch { try { await navigator.clipboard.writeText(plain); key.textContent = 'Copied'; } catch { getSelection().selectAllChildren(sheet); key.textContent = 'Selected: copy it now'; } }
+  };
+  return self === top ? [key, el('button', { className: 'key', textContent: 'Print', onclick: () => print() })] : [key];
+}
+
+// ---- All failures: three procedures, and every night that can come ----
+let zero = [];
+function beginYear() {
+  if (mode !== 'year') parked = $('#report').hidden && night && mode !== 'over' ? (mode === 'run' ? 'pause' : mode) : null;
+  mode = 'year'; risky = new Set([...fails.map(f => f.source), ...fails.flatMap(f => f.reach)]);
+  show(false); document.body.classList.add('year');
+  $('h1').textContent = 'What do we prepare?';
+  $('#night-line').hidden = true; $('#year-line').hidden = false;
+  $('#year-line').textContent = `${count(fails.length, 'failure')} can stop ${any}. Write three procedures.`;
+  $('#game').style.setProperty('--sky', '#1d3f39');
+  $('#fast').hidden = true; $('#again').textContent = 'Clear'; $('#all').textContent = wayBack(); $('#run').disabled = false;
+  say(`${press()} a room to write the procedure for its manual work. The red goes down in each failure where it helps.`);
+  const y = year; setTimeout(() => { if (y === year && mode === 'year') bestThree(y); }, 600);
+  $('#next h2').textContent = 'Worst failures'; $('#next ol').replaceChildren(el('li', { textContent: 'The page calculates them.' }));
+  fine(); build(); refresh();
+}
+/** The best three, one time for each world. The page starts to look for them while the player chooses. */
+const bestThree = y => y.three ??= y.best(BUDGET, { swap: true, within: 12000 });
+const wayBack = () => parked ? 'Back to the night' : lastReport ? 'Back to the plan' : 'Play one night';
+function backToNight() {
+  if (!parked && lastReport) { mode = 'over'; document.body.classList.remove('year'); return showReport(lastReport); }
+  if (!parked || !night) { begin(night?.source ?? worst); return focusTitle(); }
+  mode = parked; parked = null; risky = new Set(reach); document.body.classList.remove('year');
+  $('h1').textContent = 'What do we restore first?'; $('#night-line').hidden = false; $('#year-line').hidden = true;
+  $('#fast').hidden = false; $('#again').textContent = replay ? 'Back to the plan' : 'Restart'; $('#all').textContent = 'All failures';
+  say(mode === 'hold' ? `${press()} rooms to send your teams.` : STANDS);
+  show(false); fine(); build(); refresh(); focusTitle();
+}
+async function pick(cap) {
+  const i = picked.indexOf(cap);
+  if (i >= 0) picked.splice(i, 1);
+  else if (!world.hand[cap]) return say(`Manual work is not possible in ${name(cap)}.`);
+  else if (picked.length === BUDGET) return say(`You have ${word(BUDGET)} procedures. ${press()} one of them again to take it back.`);
+  else picked.push(cap);
+  const was = losses, done = await refreshYear();
+  if (!done) return;
+  const saves = Math.abs(year.sum(was) - year.sum(losses)), helps = losses.filter((v, k) => Math.abs(v - was[k]) > .01).length;
+  say(i >= 0 ? `You take back the procedure for ${name(cap)}.` : saves < .01 ? `The procedure for ${name(cap)} saves nothing now. ${helpsIn(cap) ? 'Other rooms stay dark, or the repair is as fast.' : 'It helps only when another room fails, and no other failure comes here.'}` : `The procedure for ${name(cap)} saves ${hours(saves)}. It helps in ${count(helps, 'failure')}.`);
+  if (touch()) $('#then').textContent = describeYear(cap);
+}
+const helpsIn = cap => fails.filter(f => f.source !== cap && f.reach.includes(cap)).length;
+function describeYear(cap) {
+  const k = fails.findIndex(f => f.source === cap), h = losses[k];
+  return `${full(cap)}. ${k < 0 ? `Its failure stops no ${one}.` : `If it fails, ${fails[k].reach.length > 1 ? `${count(fails[k].reach.length - 1, 'other room')} can go dark` : 'no other room goes dark'}${h === undefined ? '' : `, and you lose ${hours(h)}`}.`} ${helpsIn(cap) ? `${count(helpsIn(cap), 'other failure')} can reach it.` : 'No other failure reaches it.'}`;
+}
+async function refreshYear() {
+  const mine = ++turn, w = world;
+  $('#run').textContent = picked.length === BUDGET ? 'See the result' : 'See the best three';
+  $('#teams').classList.remove('many');
+  const paper = 'M1 1h7l4 4v14h-11zM8 1v4h4z';
+  $('#teams').replaceChildren(...Array.from({ length: BUDGET }, (_, i) => { const c = picked[i]; return el('div', { className: c === undefined ? 'team free' : 'team' }, icon(paper, innerWidth < 900 ? 26 : 32, innerWidth < 900 ? 17 : 21, '0 0 13 20'), el('span', {}, c === undefined ? 'Free procedure' : name(c), el('span', { textContent: c === undefined ? `${press()} a room` : 'written' }))); }));
+  for (const [c, r] of rooms) { const i = picked.indexOf(c); r.b.classList.toggle('hand', i >= 0); r.b.querySelectorAll('em').forEach(e => e.remove()); if (i >= 0) r.b.append(el('em', { textContent: i + 1 })); }
+  if (!zero.length || zero.of !== year) { zero = await year.lossesOf(new Set()); zero.of = year; }
+  const now = await year.lossesOf(new Set(picked));
+  if (mine !== turn || mode !== 'year' || w !== world) return false;
+  losses = now;
+  const most = Math.max(...zero), sum = year.sum(losses);
+  $('#clock span').textContent = num(sum); $('#clock').classList.toggle('long', num(sum).length > 5); $('#clock small').textContent = `${one} hours lost`;
+  for (const [c, r] of rooms) {
+    const k = fails.findIndex(f => f.source === c), h = losses[k], h0 = zero[k];
+    r.b.style.setProperty('--harm', k < 0 ? '0%' : `${h / most * 100}%`); r.b.style.setProperty('--was', k < 0 ? '0%' : `${h0 / most * 100}%`);
+    r.text.replaceChildren(...(k >= 0 && h < h0 - .01 ? [el('s', { textContent: num(h0) }), ' '] : []), `${k < 0 ? 0 : num(h)} h`);
+    r.b.setAttribute('aria-label', `${describeYear(c)}${picked.includes(c) ? ' You have its procedure.' : ''}`); r.b.setAttribute('aria-pressed', picked.includes(c));
+  }
+  const atRisk = world.goods.map(() => 0);
+  for (const f of fails) play(world, f.source, [f.source]).dark.forEach((d, k) => { atRisk[k] += d.some(Boolean); });
+  shops.forEach((s, k) => { s.s.className = 'shop'; s.text.textContent = stack && innerWidth < 900 ? `${atRisk[k]} failures` : `${count(atRisk[k], 'failure')} can stop it`; s.path.setAttribute('d', ''); });
+  $('#next ol').replaceChildren(...losses.map((h, k) => [h, fails[k].source]).sort((a, b) => b[0] - a[0]).slice(0, 4).map(([h, c]) => el('li', {}, el('b', { textContent: num(h) }), name(c))));
+  if (!$('.room:hover') && !document.activeElement?.matches('.room:focus-visible')) drawSum();
+  paint();
+  return true;
+}
+function drawSum() { $('#then').textContent = picked.length && losses.length ? `The repair alone loses ${hours(year.sum(zero))}. With your ${picked.length === 1 ? 'procedure' : `${word(picked.length)} procedures`}: ${num(year.sum(losses))}.` : touch() ? 'Red shows the hours lost. Tap a room to write its procedure.' : 'Red shows the hours lost. Point at a room to see its links.'; }
+async function showYear() {
+  const w = world, y = year, mine = [...picked];
+  $('#run').textContent = 'One moment'; $('#run').disabled = true; say('The page plays all failures with many sets of procedures.');
+  const start = await y.lossesOf(new Set()), search = await bestThree(y), whole = y.sum(await y.lossesOf(new Set(w.caps.keys()))), yours = await y.lossesOf(new Set(mine));
+  if (w !== world || mode !== 'year') return $('#run').disabled = false;
+  const sum0 = y.sum(start), better = y.sum(yours) < y.sum(search.losses) - 1e-9 ? { ready: new Set(mine), losses: yours } : search, sum1 = y.sum(better.losses), mineSum = y.sum(yours);
+  const steps = await y.ranked(better.ready, 5), chosen = steps.slice(0, better.ready.size).map(s => s.cap), own = `Your ${mine.length === 1 ? 'procedure' : `${word(mine.length)} procedures`}`;
+  $('#run').disabled = false;
+  if (w !== world || mode !== 'year') return;
+  const every = Math.min(whole, sum1, ...steps.map(s => y.sum(s.losses))), can = sum0 - every, some = chosen.length > 0, group = chosen.length === 1 ? 'procedure' : `${word(chosen.length)} procedures`;
+  const enough = steps.findIndex(s => (sum0 - y.sum(s.losses)) / can >= .7) + 1, share = enough && Math.round((sum0 - y.sum(steps[enough - 1].losses)) / can * 100);
+  const lead = !chosen.length ? every < sum0 - .01 ? `Three procedures save nothing here. Procedures for all capabilities cut the loss from ${num(sum0)} to ${num(every)} ${one} hours.` : `Manual work saves nothing here. The repair alone is as good in each failure.`
+    : `Write ${chosen.length === 1 ? 'a manual procedure' : 'manual procedures'} for ${list(chosen.map(name))}${chosen.length === BUDGET ? ' first' : ''}. Over the ${fails.length === 1 ? 'one failure' : `${fails.length} failures`} that can stop ${any}, ${chosen.length === 1 ? 'it cuts' : 'they cut'} the loss from ${num(sum0)} to ${num(sum1)} ${one} hours. ${every > sum1 - .01 ? 'More procedures save nothing more.' : `Procedures for all capabilities cut it only to ${num(every)}.`}`;
+  const heading = el('h2', { tabIndex: -1, textContent: !mine.length ? 'Three procedures, and every failure' : mineSum <= sum1 + .01 && mine.length === BUDGET ? `Your three save ${hours(sum0 - mineSum)}. ${search.sure ? 'No other three save more' : 'The page found no better three'}` : `${own} ${mine.length === 1 ? 'saves' : 'save'} ${num(sum0 - mineSum)} of ${num(sum0)} hours` });
+  const [people, figures] = crowds([['Only the source repaired', sum0, ''], ...(mine.length ? [[own, mineSum, 'you']] : []), ...(some ? [[`Best ${group}`, sum1, 'best']] : []), ['Procedures in all rooms', every, '']], '');
+  const table10 = start.map((h, k) => ({ h, now: better.losses[k], c: fails[k].source })).sort((a, b) => b.h - a.h).slice(0, 10), most = table10[0].h;
+  const sheet = el('article', { className: 'sheet' },
+    masthead('Which manual work to prepare'),
+    el('p', { className: 'lead', textContent: lead }),
+    enough > 0 && enough < 4 && share < 99.5 && el('p', { textContent: `${enough === 1 ? 'The first one does' : `The first ${word(enough)} do`} most of the work: ${share}% of all that manual work can save.` }),
+    steps.length > 0 && [el('h4', { textContent: 'Write them in this order' }),
+      table(['Step', 'Procedure for', 'Saves', 'Helps in', 'Loss after this step'], steps.map((s, i) => [el('b', { textContent: i + 1 }), name(s.cap), `${num(s.saves)} h`, count(s.helps, 'failure'), `${num(y.sum(s.losses))} h`]))],
+    el('h4', { textContent: `The ${table10.length === 10 ? 'ten ' : ''}worst failures` }),
+    table(['Failure', { wide: some ? `Dark red: the loss that stays with the ${group}` : 'The loss', nocopy: true }, 'Repair alone', ...(some ? [chosen.length === 1 ? 'With it' : 'With them'] : [])], table10.map(x => [el('button', { className: 'link', textContent: name(x.c), title: 'Play this night', onclick: () => { begin(x.c); focusTitle(); } }), css(el('span', { className: 'bar was' }, css(el('i'), `width:${x.now / x.h * 100}%`)), `width:${x.h / most * 100}%`), `${num(x.h)} h`, ...(some ? [`${num(x.now)} h`] : [])])),
+    fill(),
+    el('p', { className: 'small', textContent: `A loss is the hours without each ${one} added together, from 02:00 to ${clock(world.end)}. A capability stops when a supplier has been stopped for the delay on the link. It starts again when no supplier has been stopped for that long. A repaired capability works until the end, also when its suppliers are stopped. ${goodsRule('capabilities is stopped')}${linkRule()} Assumptions: each failure occurs one time. The repair takes ${span(world.repair)}. Manual work is possible only in a capability with a written procedure and trained people, and is ready there in ${handRule()}. The capability then gives its full service until the end. ${big(crewRule())}. A procedure does not help when its own capability fails first.${limited() ? ' Limits do not count here.' : ''} For up to three procedures, the page tries every order. ${search.sure ? 'It tried every set of three procedures.' : 'It looks for the best three with a search. This is not a proof.'} The numbers for more than three procedures come from a search. ${invented()}` }));
+  $('#report').replaceChildren(heading, people,
+    el('div', {},
+      el('div', { className: 'acts' }, el('button', { className: 'key main', textContent: mine.length ? 'Choose again' : 'Choose three yourself', onclick: () => { picked = []; beginYear(); focusTitle(); } }), el('button', { className: 'key', textContent: wayBack(), onclick: backToNight }), el('button', { className: 'key', textContent: 'Rules', onclick: openRules })),
+      mine.length > 0 && el('p', { textContent: `${own}: ${list(mine.map(name))}.` }),
+      el('p', { textContent: `${press()} a failure in the list to play its night.` }),
+      el('p', { className: 'small', textContent: figures })),
+    el('div', { id: 'paper' }, el('div', { className: 'tools' }, ...sheetKeys(sheet, 'Copy this page')), sheet));
+  dayTop(heading);
+}
+
+// ---- Rules and model ----
+let draft;
+function openRules() {
+  if (mode === 'run') { mode = 'pause'; halt(); refresh(); }
+  draft = { id: game.id, game, atlas, rule: structuredClone(rule), text }; tell('');
+  drawRules(); $('#setup').showModal(); $('#setup').scrollTop = 0;
+}
+/** Take a model in the dialog, or one part of a large model, with the normal rules. */
+const take = (full, part) => { draft.game = kit.chosen(draft.id, full, draft.text, part); draft.atlas = draft.game.atlas; draft.rule = normal(); };
+/** The line at the end of the dialog: a fault in red, or good news. */
+const tell = (t, good = false) => { $('#trouble').textContent = t; $('#trouble').classList.toggle('good', good); };
+function drawRules() {
+  const d = draft, r = d.rule, body = $('#setup-body');
+  const model = [...kit.SAMPLES.map(m => [m.id, m.name]), ['own', 'Your own model']].map(([id, label]) => el('label', {}, el('input', { type: 'radio', name: 'model', checked: d.id === id, onchange: () => choose(id) }), label));
+  const area = el('textarea', { value: d.text, spellcheck: false, ariaLabel: 'Your model as text', placeholder: 'Domain\tCapability\tMaturity\tImportance\tNeeds\tJourneys', oninput: () => { d.text = area.value; d.atlas = null; } });
+  const file = el('input', { type: 'file', accept: '.json,.tsv,.csv,.txt', onchange: async () => { const f = file.files[0]; if (f) { d.text = area.value = await f.text(); readOwn(); } } });
+  const own = d.id === 'own' && el('div', { style: 'margin-top:14px' },
+    el('p', { className: 'hint', textContent: 'Paste a table from a spreadsheet, or a CapViz model as JSON. The columns Domain and Capability are necessary. Needs makes the links: write the supplier and the delay, for example Booking (1 h). Products or Journeys says what must keep running. Maturity gives the time for manual work. The page does not send your model. The text stays in this tab until you close it, so that the other games can use it.' }),
+    area, el('p', { className: 'hint', style: 'margin-top:8px' }, 'Or open a file: ', file),
+    el('div', { className: 'picks' }, el('button', { className: 'key', textContent: 'Read the text', id: 'read', onclick: () => { readOwn(); $('#read').focus(); } }), el('button', { className: 'key', textContent: 'Put an example here', onclick: async () => { d.text = area.value = await (await fetch('../models/airline.tsv')).text(); readOwn(); $('#read').focus(); } })));
+  const automatic = () => d.atlas.leaves.length > 150 ? 'Automatic' : `Automatic (${lengthOf(d.atlas, { ...r, hand: handOf(d.atlas, r) })} hours)`, renew = () => { const o = $('#setup option[value="0"]'); if (o) o.textContent = automatic(); };
+  const parts = [el('h2', { id: 'setup-title', textContent: 'Rules of the night' }), el('fieldset', {}, el('legend', { textContent: 'Model' }), el('div', { className: 'picks' }, model), own)];
+  const part = d.atlas && kit.partField(d.game.full, d.game.part, p => { take(d.game.full, p); tell(''); drawRules(); $('#setup .part select').focus(); });
+  if (part) parts.push(el('div', { className: 'fields where' }, part));
+  if (d.atlas) {
+    const a = d.atlas, sets = streets(a), street = sets.find(s => s.id === r.street) ?? sets[0], items = street?.items.filter(i => i.nodes.length) ?? [], on = new Set(r.goods ?? items.slice(0, 5).map(i => i.id));
+    const field = (label, value, min, max, step, set) => el('label', {}, label, el('input', { type: 'number', value, min, max, step, required: true, name: label.replace(/ \(.*/, ''), oninput: e => { const v = e.target.valueAsNumber; if (v >= min && v <= max) { set(v); renew(); } } }));
+    parts.push(el('fieldset', {}, el('legend', { textContent: 'The night' }), el('div', { className: 'fields' },
+      field('Teams (1 to 6)', r.teams, 1, 6, 1, v => { r.teams = Math.round(v); }),
+      field('Hours to repair the source', r.repair, .25, 96, .25, v => { r.repair = v; }),
+      el('label', { className: 'tick' }, el('input', { type: 'checkbox', checked: r.crew, onchange: e => { r.crew = e.target.checked; } }), 'A separate team repairs the source'),
+      el('label', {}, 'The night lasts', el('select', { onchange: e => { r.length = +e.target.value; } }, [[0, automatic()], [16, '16 hours'], [24, '1 day'], [48, '2 days'], [96, '4 days'], ...([0, 16, 24, 48, 96].includes(r.length) ? [] : [[r.length, `${r.length} hours`]])].map(([v, t]) => el('option', { value: v, textContent: t, selected: r.length === v })))))));
+    if (street) parts.push(el('fieldset', {}, el('legend', { textContent: 'What must keep running' }),
+      sets.length > 1 && el('div', { className: 'fields', style: 'margin-bottom:12px' }, el('label', {}, 'From the model', el('select', { onchange: e => { r.street = e.target.value; r.goods = null; r.limits = {}; drawRules(); } }, sets.map(s => el('option', { value: s.id, textContent: s.label, selected: s === street }))))),
+      el('p', { className: 'hint', textContent: 'Choose up to six. A limit is the longest stop that you accept, in hours. With a limit, the page first looks for an order that keeps it.' }),
+      el('div', { className: 'grid' }, items.map(i => el('div', { className: 'good' }, el('label', {}, el('input', { type: 'checkbox', checked: on.has(i.id), onchange: e => { if (e.target.checked && on.size > 5) { e.target.checked = false; tell('You can choose six. Remove one first.'); return; } tell(''); on[e.target.checked ? 'add' : 'delete'](i.id); r.goods = [...on]; renew(); } }), i.name), el('input', { type: 'number', min: 0, max: 96, step: .25, placeholder: 'none', ariaLabel: `Limit for ${i.name} in hours`, name: `Limit for ${i.name}`, value: r.limits[i.id] ?? '', oninput: e => { const v = e.target.valueAsNumber; if (v >= 0) r.limits[i.id] = v; else delete r.limits[i.id]; } }))))));
+    const h = handOf(a, r), standard = handHours(a);
+    parts.push(el('fieldset', {}, el('legend', { textContent: 'Manual work' }), el('p', { className: 'hint', textContent: 'The hours that a team needs to start manual work in a room. The start value is half of (6 − maturity). Make a field empty when manual work is not possible there.' }),
+      el('details', {}, el('summary', { textContent: `Change the time for ${count(a.leaves.length, 'room')}` }), el('div', { className: 'grid' }, a.domains.flatMap(dom => [el('h3', { textContent: dom.name }), ...dom.leaves.map(c => { const i = a.leaves.indexOf(c); return el('label', {}, c.short || c.name, el('input', { type: 'number', min: .25, max: 96, step: .25, placeholder: 'not possible', name: c.short || c.name, value: h[i] ?? '', oninput: e => { const v = e.target.valueAsNumber; if (v === standard[i]) delete r.hand[c.id]; else if (v > 0) r.hand[c.id] = v; else if (e.target.value === '') r.hand[c.id] = null; renew(); } })); })])))));
+  }
+  body.replaceChildren(...parts);
+}
+function readOwn() {
+  draft.atlas = null; tell('');
+  try {
+    const a = read(draft.text);
+    if (!a.links.length && kit.report(a).lost.length) throw new Error(`The page did not find ${kit.report(a).lost.length === 1 ? 'this supplier' : 'these suppliers'}: ${kit.report(a).lost.slice(0, 4).join('; ')}. Write the name of a capability and the delay in brackets, for example: Booking (1 h).`);
+    if (!a.links.length) throw new Error('This model has no links. Give each capability its suppliers in the column Needs, for example: Booking (1 h).');
+    take(a); drawRules();
+    const { text, lost } = kit.report(a);
+    draft.lost = lost.length > 0; tell(text, !lost.length);
+    return true;
+  } catch (e) { drawRules(); tell(e.message); return false; }
+}
+async function choose(id) {
+  draft.id = id; draft.atlas = null; tell('');
+  if (id === 'own') { drawRules(); if (draft.text) readOwn(); return; }
+  try { const a = await load(id); if (draft.id === id) { take(a); drawRules(); $(`#setup input[type=radio]:checked`)?.focus(); } } catch { tell('The page cannot load this model.'); }
+}
+/** Wrong numbers stay in the dialog, with a text that names the field. */
+function wrongField() {
+  for (const i of $('#setup-body').querySelectorAll('input[type=number]')) {
+    const v = i.valueAsNumber, empty = i.value === '' && !i.validity.badInput;
+    if (empty ? i.required : !(v >= +i.min && v <= +i.max) || (i.max === '6' && v % 1)) { i.closest('details')?.setAttribute('open', ''); i.focus(); return `${i.name}: give ${i.max === '6' ? 'a whole number' : 'a number'} from ${i.min} to ${i.max}.`; }
+  }
+  return draft.rule.goods && !draft.rule.goods.length ? 'Choose at least one item that must keep running.' : '';
+}
+function applyRules() {
+  if (!draft.atlas && (draft.id !== 'own' || !readOwn() || draft.lost)) return;
+  const wrong = wrongField();
+  if (wrong) return tell(wrong);
+  const yearly = mode === 'year', keep = night && draft.atlas === atlas ? night.source : null;
+  let trouble;
+  try { trouble = use(draft.game, draft.rule); } catch (e) { trouble = e.message; }
+  if (trouble) return tell(trouble);
+  kit.remember(draft.id, draft.text, draft.game.part);
+  losses = []; zero = []; parked = null; night = null; lastReport = null; replay = null;
+  $('#setup').close();
+  begin(fails.some(f => f.source === keep) ? keep : worst);
+  if (yearly) { mode = 'hold'; beginYear(); }
+  focusTitle();
+}
+$('#setup').addEventListener('close', () => { text = draft.text; });
+
+// ---- Controls ----
+const toggle = () => { if (mode === 'over' || mode === 'year') return; mode = mode === 'run' ? 'pause' : 'run'; halt(); refresh(); };
+/** The line above the building says if the clock runs. */
+const halt = () => say(mode === 'pause' ? STANDS : replay ? RUNS : `${RUNS} ${press()} rooms to ${idle(night) ? 'send your teams' : 'add them to the order'}.`);
+$('#run').onclick = () => mode === 'year' ? showYear() : toggle();
+$('#fast').onclick = () => { fast = !fast; if (mode !== 'over' && mode !== 'run') { mode = 'run'; halt(); } refresh(); };
+$('#again').onclick = () => { if (mode === 'year') { picked = []; say('You have three free procedures.'); refresh(); } else if (replay) { replay = null; mode = 'over'; showReport(lastReport); } else begin(night.source); };
+$('#all').onclick = () => { if (mode === 'year') backToNight(); else { beginYear(); focusTitle(); } };
+$('#rules').onclick = openRules;
+$('#play').onclick = applyRules;
+$('#normal').onclick = () => { if (draft.atlas) { draft.rule = normal(); drawRules(); } };
+$('#cancel').onclick = () => $('#setup').close();
+$('#source').onchange = e => {      // a night that runs does not stop because of a wrong click
+  const next = +e.target.value;
+  if (mode === 'hold' || !night.t) return begin(next);
+  if (mode === 'run') { mode = 'pause'; refresh(); }
+  $('#source').value = night.source;
+  say(''); $('#say').append('The clock stands still. A new night ends this one. ', el('button', { className: 'link', textContent: `Start a night with ${name(next)}`, onclick: () => { begin(next); focusTitle(); } }));
+};
+addEventListener('keydown', e => {
+  if ($('#game').hidden || $('#setup').open || e.target.matches('select, input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key.toLowerCase() === 'p' || (e.key === ' ' && e.target === document.body)) { e.preventDefault(); toggle(); }
+  const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!way) return;
+  e.preventDefault();
+  const from = [...rooms.values()].find(r => r.b === document.activeElement);
+  if (!from) return (rooms.get(mode === 'year' ? worst : night.source)).b.focus();
+  const mid = r => [r.x + r.w / 2, r.y + r.h / 2], [x, y] = mid(from);
+  let to = null, near = 1e9;
+  for (const r of rooms.values()) { const [a, b] = mid(r), ahead = (a - x) * way[0] + (b - y) * way[1], side = Math.abs((a - x) * way[1]) + Math.abs((b - y) * way[0]); if (ahead > 4 && ahead + side * 3 < near) { near = ahead + side * 3; to = r; } }
+  to?.b.focus();
+});
+let width = 0, height = innerHeight;
+const resized = () => { const w = $('#stage').clientWidth, tall = w >= 900 && Math.abs(innerHeight - height) > 8; if (w && night && (Math.abs(w - width) > 1 || tall)) { width = w; height = innerHeight; build(); refresh(); } };
+new ResizeObserver(resized).observe($('#stage')); addEventListener('resize', resized);
+
+// ---- Start. The address can choose the night: outage.html#model=hospital&fails=cyber-security&teams=2&view=all ----
+const ask = new URLSearchParams(location.hash.slice(1)), first = normal();
+for (const [k, lo, hi] of [['teams', 1, 6], ['repair', .25, 96], ['length', 1, 96]]) { const v = parseFloat(ask.get(k)); if (v >= lo && v <= hi) first[k] = k === 'teams' ? Math.round(v) : v; }
+const start = await kit.first(a => a.links.length ? '' : 'no links');
+text = start.text ?? kit.recall()?.text ?? '';
+if (use(start, first) && use(start, normal())) use(kit.chosen('bank', await load('bank')), normal());
+await document.fonts.ready;
+const wanted = fails.find(f => world.caps[f.source].id === ask.get('fails'));
+begin(wanted?.source ?? worst);
+if (ask.get('view') === 'all') beginYear();
+requestAnimationFrame(t => { last = t; frame(t); });
+</script>
+</body>
+</html>

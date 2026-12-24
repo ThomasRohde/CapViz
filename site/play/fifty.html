@@ -1,0 +1,1147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fifty Million</title>
+<meta name="claude:search" content="Fifty Million is a budget game on a business capability map: hold on a field to pour money, and its maturity rises like water. Weak suppliers make the money run away. The page compares the plan with the best one that it finds, repeats this for 100 different rules, and writes one page for a budget meeting. It works with a sample or with your own model.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  :root { color-scheme: light; --ink: #14291c; --soft: #2c4632; --hill: #c3d5a6; --deep: #0b4a58; --sheet: #f6faf0; --main: #14402f; --lost: #8a2f13; --kit-paper: #f6faf0; --kit-ink: #14402f; --kit-fault: #8a2f13; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--hill); color: var(--ink); font: 500 15px/1.4 'DM Sans', 'Segoe UI', Arial, sans-serif; }
+  #world { position: relative; height: 100svh; min-height: 620px; overflow: hidden; display: grid; grid-template: minmax(0, 1fr) auto / 284px minmax(0, 1fr); }
+  #land, #air { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #air { z-index: 3; }
+  #side { position: relative; z-index: 4; grid-row: 1 / 3; padding: 22px 0 18px 26px; display: flex; flex-direction: column; min-height: 0; }
+  h1 { margin: 0; font-size: 35px; line-height: 1.06; letter-spacing: -.025em; font-weight: 700; text-wrap: balance; }
+  h1:focus, h2:focus { outline: none; }
+  #lead { margin: 10px 0 0; font-size: 16px; }
+  #dock { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  #lake { flex: 1 1 0; min-height: 96px; max-height: 230px; margin: 16px 0 12px; display: grid; place-content: center; text-align: center; color: #fff; text-shadow: 0 0 8px #0b4a58, 0 1px 3px #0b4a58; pointer-events: none; }
+  #left { font-size: 46px; line-height: 1; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  #lake span { font-size: 14px; font-weight: 600; }
+  #score { font-size: 15px; margin: 0 0 10px; }
+  #score b { font-size: 24px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; margin-left: 4px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .row + .row { margin-top: 8px; }
+  button, select { font: inherit; font-weight: 600; min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: #f6faf0d9; color: var(--ink); cursor: pointer; }
+  button:hover { background: #fff; }
+  button.main { background: var(--main); color: #fff; }
+  button.main:hover { background: #0d3022; }
+  button.quiet { background: none; padding: 0 8px; font-size: 14px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  button.quiet:hover { text-decoration-thickness: 2px; }
+  button:disabled { opacity: .55; cursor: default; }
+  button[aria-pressed=true]:not(.quiet) { background: var(--deep); color: #fff; }
+  :focus-visible { outline: 3px solid var(--main); outline-offset: 2px; }
+  #quiet { margin: 6px 0 0 -8px; gap: 0; }
+  #place { position: relative; min-width: 0; min-height: 0; }
+  #map { position: absolute; z-index: 1; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  /* The library draws the fields and the names. The water comes from the canvas below it. */
+  #map .cv-stage { background: none !important; }
+  #map .cv-stage:focus-visible { box-shadow: inset 0 0 0 3px var(--main); border-radius: 12px; }
+  #map .cv-figure path { stroke: none; }
+  #map .cv-figure [data-mark] { fill: transparent; }
+  #map .cv-figure text { fill: #fff !important; stroke: #0b4a58; stroke-opacity: .8; stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; font-weight: 600; }
+  #map .cv-figure [data-group] { pointer-events: none; }
+  #map .cv-figure [data-group] text { fill: var(--ink) !important; stroke: none; font-weight: 700; }
+  #map .cv-figure [data-group] text:last-child:not(:first-child) { display: none; }
+  #map .cv-figure [data-group] rect { fill: #d3e1bb; height: 24px; }
+  .name { position: absolute; z-index: 1; transform: translate(-50%, -50%); text-align: center; white-space: pre; pointer-events: none; color: #fff; font: 600 11px/1.04 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif; -webkit-text-stroke: 3px #0b4a58cc; paint-order: stroke; }
+  #map .cv-rings [stroke-width="1.6"] { stroke: #fff; stroke-width: 3px; }
+  #rule { position: relative; z-index: 2; margin: 0; padding: 0 28px 12px 30px; font-size: 13px; line-height: 1.4; color: var(--soft); max-width: 1040px; height: 114px; overflow: auto; }
+  #rule p { margin: 0; }
+  #key { font-size: 15px; font-weight: 600; color: var(--ink); }
+  #hint { position: absolute; z-index: 5; left: 0; top: 0; width: 264px; padding: 11px 14px 12px; border-radius: 12px; background: var(--sheet); font-size: 14px; line-height: 1.36; pointer-events: none; box-shadow: 0 8px 26px #0d30224d; }
+  #hint b { display: block; font-size: 16px; line-height: 1.2; }
+  #hint p { margin: 4px 0 0; }
+  #hint .lost, .lost { color: var(--lost); font-weight: 600; }
+  #split { position: absolute; z-index: 5; inset: 0; width: 100%; height: 100%; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: ew-resize; touch-action: pan-y; border-radius: 12px; }
+  #split:focus-visible { outline-offset: -3px; }
+  #split::-webkit-slider-runnable-track { height: 100%; }
+  #split::-webkit-slider-thumb { -webkit-appearance: none; width: 48px; height: 48px; border-radius: 50%; border: 0; margin-top: calc(var(--tall) - 78px); background: #14402f url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M19 16l-8 8 8 8M29 16l8 8-8 8' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E"); }
+  #split::-moz-range-thumb { width: 48px; height: 48px; border-radius: 50%; border: 0; background: #14402f; }
+  .tag { position: absolute; z-index: 4; top: 12px; padding: 6px 12px; border-radius: 16px; background: var(--main); color: #fff; font-weight: 600; white-space: nowrap; pointer-events: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  [hidden] { display: none !important; }
+  .over #lead { font-size: 15.5px; line-height: 1.42; }
+  .over #lead p { margin: 0 0 8px; }
+  .over #lake { max-height: 120px; }
+  .over #left { font-size: 34px; }
+
+  /* The rule that the player can change. The map shows the effect at once. */
+  #panel { position: relative; z-index: 6; margin: 0 0 0 -12px; padding: 14px 16px 16px; border-radius: 14px; background: var(--sheet); overflow: auto; box-shadow: 0 8px 26px #0d302233; }
+  #panel h2 { margin: 0 0 2px; font-size: 24px; letter-spacing: -.02em; line-height: 1.1; }
+  #panel p { margin: 0 0 6px; font-size: 13.5px; }
+  #panel label { display: block; padding: 8px 0 0; font-size: 14px; line-height: 1.32; }
+  #panel label b { font-variant-numeric: tabular-nums; }
+  #panel input[type=range] { display: block; width: 100%; height: 30px; margin: 0; accent-color: var(--main); cursor: pointer; }
+  #panel select { display: block; width: 100%; margin-top: 4px; padding: 0 8px; border-radius: 8px; background: #fff; border: 1px solid #14402f99; }
+  #panel .row { margin-top: 12px; }
+  #panel button:not(.main) { background: #dfe9cf; }
+
+  /* The page for the meeting. */
+  #paper { min-height: 100svh; padding: 20px 20px 48px; background: var(--hill); }
+  #paper .tools { max-width: 900px; margin: 0 auto 14px; }
+  .sheet { max-width: 900px; margin: 0 auto; background: #fff; padding: 30px 36px 26px; font-size: 14px; line-height: 1.4; border-radius: 4px; }
+  .sheet header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding: 0 0 10px; border-bottom: 3px solid var(--main); margin-bottom: 12px; }
+  .sheet header h2 { margin: 0; font-size: 31px; line-height: 1.08; letter-spacing: -.02em; text-wrap: balance; } .sheet header p { margin: 0; text-align: right; font-size: 13px; flex: none; max-width: 40%; }
+  .sheet p { margin: 0 0 8px; } .sheet .small { margin: 0; } .sheet .lead { font-size: 17px; line-height: 1.36; font-weight: 600; margin: 0 0 10px; }
+  .sheet h3 { font-size: 18px; margin: 16px 0 4px; line-height: 1.2; } .sheet ul { margin: 0; padding: 0 0 0 18px; } .sheet li { margin: 0 0 4px; }
+  .sheet table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .sheet th { text-align: left; font-weight: 500; font-size: 13px; line-height: 1.2; padding: 0 10px 4px 0; vertical-align: bottom; border-bottom: 1px solid var(--ink); }
+  .sheet td { padding: 3px 10px 3px 0; border-bottom: 1px solid #d5dfc8; vertical-align: top; line-height: 1.3; }
+  .sheet tbody th { font-weight: 700; font-size: 14px; padding-top: 10px; border-bottom: 1px solid #7d9a72; } .sheet tbody:first-of-type th { padding-top: 5px; }
+  .sheet .n { text-align: right; white-space: nowrap; } .sheet thead .n { white-space: normal; min-width: 62px; } .sheet td:first-child { white-space: nowrap; } .sheet.tidy td:first-child { white-space: normal; min-width: 200px; } .sheet td:last-child, .sheet th:last-child { padding-right: 0; }
+  .sheet .bar { display: inline-block; vertical-align: middle; width: 54px; height: 9px; margin-right: 7px; background: #e3ecd6; } .sheet .bar i { display: block; height: 100%; background: #187a80; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .sheet .small { font-size: 12.5px; line-height: 1.42; color: var(--soft); }
+  .sheet .fill { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 20px; margin: 30px 0 12px; } .sheet .fill span { border-top: 1px solid var(--ink); padding-top: 4px; font-size: 13px; }
+
+  @media (min-width: 901px) and (max-width: 1199px) { #rule { height: 148px; } }
+  @media (min-width: 901px) and (max-height: 720px) { h1 { font-size: 30px; } #lead { font-size: 15px; } #lake { margin: 10px 0 8px; } }
+  @media (max-width: 900px) {
+    #world { height: auto; min-height: 0; overflow: clip; grid-template: auto calc(100svh - 296px) auto auto / minmax(0, 1fr); }
+    #side { display: contents; }
+    #top, #place, #dock, #rule, #panel { grid-column: 1; }
+    #top { position: relative; z-index: 4; padding: 12px 18px 4px; grid-row: 1; }
+    h1 { font-size: 29px; }
+    #lead { margin-top: 6px; font-size: 15px; } .over #lead { font-size: 15px; }
+    #place { grid-row: 2; min-height: 330px; overflow: hidden; }
+    #map { inset: -24px -15%; }
+    #map .cv-figure [data-group] { display: none; }
+    #dock { position: relative; z-index: 4; grid-row: 3; display: grid; grid-template-columns: 128px minmax(0, 1fr); column-gap: 12px; align-items: center; padding: 0 14px 6px; }
+    button { font-size: 14px; padding: 0 12px; }
+    .row { gap: 6px; } .row + .row { margin-top: 6px; }
+    #hint { width: 236px; padding: 8px 12px 9px; font-size: 13px; }
+    #hint b { font-size: 15px; }
+    #hint p { margin-top: 2px; }
+    #lake, .over #lake { grid-row: 1 / 3; height: 108px; min-height: 0; margin: 0; }
+    #left, .over #left { font-size: 30px; }
+    #lake span { font-size: 13px; line-height: 1.2; }
+    #score { margin: 0 0 4px; }
+    #buttons { min-width: 0; }
+    #quiet { grid-column: 1 / 3; margin: 2px 0 0 -6px; }
+    #panel { grid-row: 3; margin: 0 10px 10px; }
+    #rule { grid-row: 4; padding: 6px 18px 18px; height: auto; }
+    .tag { top: 0; }
+    #paper { padding: 10px 8px 32px; }
+    .sheet { padding: 18px 14px; } .sheet header { display: block; } .sheet header p { text-align: left; margin-top: 6px; max-width: none; } .sheet header h2 { font-size: 26px; } .sheet .off { display: none; }
+    .sheet .lead { font-size: 16px; } .sheet .bar { display: none; } .sheet .fill { gap: 12px; } .sheet th, .sheet td { padding-right: 8px; }
+  }
+  @media (max-width: 520px) { #map { inset: -24px -21%; } .sheet { font-size: 13px; } }
+  @media print {
+    @page { size: A4; margin: 11mm; }
+    body { background: none; } #world, .tools, dialog { display: none !important; }
+    #paper { padding: 0; background: none; min-height: 0; } .sheet { padding: 0; font-size: 11.5px; line-height: 1.32; max-width: none; } .sheet .off { display: revert; } .sheet .bar { display: inline-block; }
+    .sheet header { display: flex; } .sheet header h2 { font-size: 25px; } .sheet header p { text-align: right; font-size: 11.5px; } .sheet .lead { font-size: 14px; margin-bottom: 7px; } .sheet h3 { margin: 9px 0 2px; font-size: 14px; }
+    .sheet td { padding-block: 1px; } .sheet th { font-size: 11px; } .sheet tbody th { font-size: 12px; padding-top: 6px; } .sheet .small { font-size: 10.3px; line-height: 1.34; } .sheet .fill { margin: 24px 0 0; } .sheet tr { break-inside: avoid; } .sheet.tidy { font-size: 10.6px; } .sheet.tidy td:first-child { min-width: 52mm; } .sheet thead .n { min-width: 13mm; } .sheet.tidy .small { font-size: 9.6px; } .sheet.tidy .bar { width: 34px; } .sheet li { margin: 0 0 2px; }
+  }
+</style>
+</head>
+<body>
+<main id="world">
+  <canvas id="land"></canvas>
+  <div id="side">
+    <div id="top">
+      <h1 id="title" tabindex="-1">Where does the next euro do the most?</h1>
+      <div id="lead"></div>
+    </div>
+    <div id="dock">
+      <div id="lake"><div id="left"></div><span id="unit"></span></div>
+      <p id="score"></p>
+      <div id="buttons"></div>
+      <div id="quiet" class="row"></div>
+    </div>
+    <section id="panel" aria-label="The rule" hidden></section>
+  </div>
+  <div id="place">
+    <div id="map"></div>
+    <div id="hint" hidden></div>
+    <input id="split" type="range" min="0" max="1000" value="1000" aria-label="Your plan is on the left, the best plan that the page found is on the right" hidden>
+    <div class="tag" id="mine" hidden>Your plan</div>
+    <div class="tag" id="theirs" hidden>Best plan found</div>
+  </div>
+  <div id="rule"><p id="key"></p><p id="basis"></p></div>
+  <canvas id="air"></canvas>
+</main>
+<main id="paper" hidden></main>
+<div class="sr" id="live" role="status"></div>
+
+<script type="module">
+import { mount } from '../lib/capviz.js';
+import * as kit from './kit.js';
+import * as R from './fifty-rules.js';
+
+const { el, count: many, list } = kit;
+const $ = (id) => document.getElementById(id);
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 900px)'), touch = matchMedia('(pointer: coarse)');
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const say = (t) => { $('live').textContent = t; };
+const button = (text, act, name = '') => { const b = el('button', { textContent: text, className: name }); b.onclick = () => act(b); return b; };
+
+// What is on the table: the model, the rule and the plan ----------------------------------------
+let game, land, caps, index, LAKE;            // LAKE is the number of the lake, after the numbers of the fields
+let rule, budget, w;                          // w: money and maturity in the words of the model
+let plan, state, start, history;              // start: the state before any money
+let view = 'pour';                            // pour, best, rain, rules
+let current = 0, pour = null, drain = false;  // pour: { key, x, y, time } while money flows
+let found = null, hundred = null, steady = null, auto = true;
+let reach = 0;                                // the mean share of the best gain that the plan of the player has in the 100 rules
+let shown = [], times = [], geo = null, map = null, timer = 0, sweep = 1, rain = null;
+const lake = { level: 1 };
+let noise = null;
+
+const share = (maturity) => (maturity - 1) / 4;   // the part of a field under water
+const room = (i) => caps[i].gap > 0;
+const part = () => budget / R.PARTS;
+const least = () => part() / 20;                  // less money than this is a drop
+const spent = () => plan.reduce((a, b) => a + b, 0);
+const left = () => Math.max(0, budget - spent());
+const has = (i) => plan[i] > least();
+const lakeText = (v) => v.toLocaleString('en-GB', { minimumFractionDigits: w.digits, maximumFractionDigits: w.digits });
+const amount = (v) => (v > least() && v < part() ? w.num(Math.max(v, 10 ** -w.digits)) : w.num(v));
+const place = () => (game.sample || game.part.focus ? `of the ${game.place}` : '');
+const percent = (v) => `${Math.round(v * 100)}%`;
+
+function begin(next) {
+  game = next;
+  land = R.createLand(game.atlas);
+  caps = land.caps;
+  index = new Map(caps.map((c, i) => [c.id, i]));
+  LAKE = caps.length + 1;
+  budget = R.budgetOf(land);
+  rule = { ...R.RULE, half: budget * 0.06 };
+  geo = null;
+  clearTimeout(timer);
+  map?.destroy();
+  $('map').replaceChildren();
+  const size = kit.measure(game.atlas, 'importance');
+  map = mount($('map'), {
+    model: game.atlas, view: 'territory', ...(size && { encode: { size: size.id } }), theme: 'light', fonts: 'atlas', fit: 'box', minWidth: 300,
+    controls: false, legend: false, frame: 'figure', tooltip: false, motion: 0,
+    onHover(id) { if (id && index.has(id) && !(pour && pour.key)) look(index.get(id)); },
+    onDraw() { later(); },
+  });
+  reset();
+}
+/** A new game with the same model and the same rule. */
+function reset() {
+  pour = rain = null;
+  hush(0);
+  plan = caps.map(() => 0);
+  history = [];
+  auto = true;
+  drain = false;
+  hundred = steady = null;
+  retell();
+  shown = caps.map((c) => ({ level: c.known ? share(c.start) : 0, leak: 0, glow: 0, fresh: 0 }));
+  lake.level = 1;
+  // Start at a field that shows the point of the game: much money runs away there, and it holds back others.
+  current = caps.filter((c) => c.gap > 0).map((c) => [c.i, (1 - start.hold[c.i]) * (1 + R.heldBy(land, rule, start.now, c.i).length) * c.gap]).sort((a, b) => b[1] - a[1])[0][0];
+  go('pour');
+}
+/** After a change of the rule or the budget. */
+function retell() {
+  w = R.words(land, budget);
+  start = R.solve(land, rule, caps.map(() => 0));
+  state = R.solve(land, rule, plan);
+  found = null;
+}
+async function ensure() {
+  if (found) return found;
+  const key = [rule, budget, land], b = await R.best(land, rule, budget);
+  return key[0] === rule && key[1] === budget && key[2] === land ? (found = { ...b, ...R.solve(land, rule, b.plan) }) : ensure();
+}
+
+// The text beside the map -----------------------------------------------------------------------
+const p = (text, name = '') => el('p', { textContent: text, className: name });
+function go(next) {
+  view = next;
+  const world = $('world');
+  world.classList.toggle('over', view !== 'pour');
+  $('panel').hidden = true;
+  $('dock').hidden = $('lead').hidden = false;
+  $('map').style.touchAction = view === 'pour' ? 'none' : 'pan-y';
+  for (const id of ['split', 'mine', 'theirs']) $(id).hidden = view !== 'best';
+  $('hint').hidden = true;
+  const quiet = [];
+  if (view === 'pour') {
+    $('title').textContent = /euro/i.test(land.unit) ? 'Where does the next euro do the most?' : 'Where does more money do the most?';
+    $('lead').textContent = history.length ? 'Drain a field that has too much. Then pour the money on a better one.' : 'Hold on a field. Money raises its maturity.';
+    $('buttons').replaceChildren(
+      el('div', { className: 'row' }, el('button', { id: 'done', className: 'main', textContent: 'Compare', onclick: () => finish() }), el('button', { id: 'undo', textContent: 'Undo', onclick: undo }), el('button', { id: 'drain', textContent: 'Drain', title: 'Take money out of a field', ariaPressed: String(drain), onclick: () => swapDrain() })));
+    quiet.push(button('Change the rule', openPanel, 'quiet'), button('Choose a model', () => kit.choose(game, R.missing, (g) => { begin(g); $('title').focus({ preventScroll: true }); }), 'quiet'), button('Start again', () => { reset(); $('title').focus({ preventScroll: true }); }, 'quiet'));
+  } else quiet.push(button('Start again', () => { reset(); $('title').focus({ preventScroll: true }); }, 'quiet'));
+  const sound = button(noise ? 'Sound on' : 'Sound off', turnSound, 'quiet');
+  sound.setAttribute('aria-pressed', String(!!noise));
+  $('quiet').replaceChildren(...quiet, sound);
+  explain();
+  count();
+  later(0);
+}
+function explain() {
+  const { lo, hi } = land.scale, links = land.linked && rule.loss > 0, unit = land.scale.unit === '%' ? '%' : '';
+  if (view === 'pour') {
+    $('key').textContent = `Water is maturity: ${lo}${unit} is dry, ${hi}${unit} is full. The white line is the target.${land.ranks ? ' A larger field is more important.' : ''}${links ? ' Cracks lose money.' : ''}`;
+    $('basis').textContent = `Assumptions: ${R.ruleText(land, rule, budget).join(' ')} ${game.note}${touch.matches ? '' : ' Keys: arrows to move, Space to pour, minus to drain.'}`;
+  } else if (view === 'best') {
+    $('key').textContent = `The numbers in the fields are amounts ${land.unit ? `in ${land.unit}` : 'of money'}. The light water is new. Move the round handle to see your plan.`;
+    $('basis').textContent = `Both plans follow the same rule. The page searched for the best plan in steps of ${w.cash(part())}, but did not prove that no better plan exists. ${game.note}`;
+  } else {
+    $('key').textContent = view === 'rain' ? 'The water and the number show in how many rules a field gets money.' : 'The number: how many of the 100 rules give money here. Dark: you gave money too. Red: few rules agree. Point at a field to see why.';
+    $('basis').textContent = `${R.rangeText(land, rule, budget)} For each rule, the page searched for the best plan. ${game.note}`;
+  }
+}
+function count() {
+  const v = left();
+  if (view === 'rain') {
+    $('left').textContent = String(rain?.at ?? 0);
+    $('unit').textContent = 'of 100 rules';
+  } else if (view === 'rules') {
+    $('left').textContent = percent(reach);
+    $('unit').textContent = 'of the best gain, on average';
+  } else {
+    $('left').textContent = lakeText(v);
+    $('unit').textContent = `${land.unit || 'units of money'}${view === 'best' ? ' left' : ''}`;
+  }
+  $('lake').classList.toggle('dry', lake.level < 0.35);
+  if (view !== 'pour') return;
+  $('score').replaceChildren(`${['Maturity', place()].filter(Boolean).join(' ')} `, el('b', { textContent: w.mean(state.score) }));
+  $('done').disabled = spent() < least();
+  $('undo').disabled = !history.length;
+}
+function look(i) {
+  current = i;
+  if (view === 'best' || view === 'rain') return;
+  map.hint(caps[i].id);
+  tell();
+}
+/** All that the page knows about one field. */
+function facts(i) {
+  const c = caps[i], lines = [];
+  if (view === 'rules') {
+    const f = hundred.facts[i];
+    lines.push(p(f.times ? `${f.times === 100 ? 'All 100' : `${f.times} of 100`} rules give money here${f.low === f.high ? `, mostly ${w.cash(f.low)}` : `, mostly ${w.num(f.low)} to ${w.cash(f.high)}`}.` : 'No rule gives money here.'));
+    if (f.why) lines.push(p(`More often ${R.whenText(f.why)}.`));
+    if (f.times < R.SURE) lines.push(p(R.reasonText(land, rule, budget, start.now, i, f.times)));
+    lines.push(p(`You gave ${has(i) ? amount(plan[i]) : 'nothing'}. The steady plan gives ${steady.plan[i] ? w.num(steady.plan[i]) : 'nothing'}.`, has(i) && f.times < R.FEW ? 'lost' : ''));
+    return lines;
+  }
+  if (!c.known) return [p('The model has no maturity for it, so it cannot get money.', 'lost')];
+  const now = state.now[i], weak = R.weakest(land, rule, state.now, i), held = R.heldBy(land, rule, state.now, i).length, wide = w.level(now) === w.level(c.start) && has(i);
+  lines.push(p(has(i) ? `Maturity ${w.level(c.start)}, now ${w.level(now, wide ? 2 : undefined)}. Target ${w.level(c.target)}.` : `Maturity ${w.level(c.start)}. ${c.aim ? `Target ${w.level(c.target)}.` : ''}`));
+  if (has(i)) lines.push(p(`You gave ${w.cash(+amount(plan[i]).replace(/,/g, ''))}.`));
+  if (!room(i)) lines.push(p(c.aim ? 'It is at its target. All money runs away here.' : 'The model has no target for it. All money runs away here.', 'lost'));
+  else if (state.hold[i] < 0.995) {
+    lines.push(p(`${percent(1 - state.hold[i])} of the money runs away.`, 'lost'));
+    lines.push(p(`${rule.mean ? 'Weak' : 'Weakest'} supplier${weak.length > 1 ? 's' : ''}: ${weak.slice(0, 2).map((s) => `${caps[s].name}\u00a0(${w.level(state.now[s])})`).join(', ')}${weak.length > 2 ? ` and ${weak.length - 2} more` : ''}.`));
+  } else lines.push(p('All the money has its full effect.'));
+  if (held) lines.push(p(`It holds back ${many(held, 'other')}.`));
+  if (hundred) lines.push(p(`${hundred.facts[i].times || 'None'} of 100 rules give money here.`));
+  return lines;
+}
+function tell() {
+  if (!geo || view === 'best' || view === 'rain') return;
+  const hint = $('hint');
+  hint.replaceChildren(el('b', { textContent: caps[current].name }), ...facts(current));
+  hint.hidden = false;
+  const box = $('place').getBoundingClientRect(), base = $('world').getBoundingClientRect();
+  const dx = base.left - box.left, dy = base.top - box.top, wide = hint.offsetWidth, h = hint.offsetHeight;
+  const own = geo.size[current] + 12, x = geo.middle[current][0] + dx, y = geo.middle[current][1] + dy;
+  // The hint goes where it covers the fewest fields that matter now.
+  const near = [current, ...(view === 'pour' ? [...R.weakest(land, rule, state.now, current), ...R.heldBy(land, rule, state.now, current)] : [])].map((i) => geo.middle[i]);
+  const spots = [[x + own, y - h / 2], [x - own - wide, y - h / 2], [x - wide / 2, y - own - h], [x - wide / 2, y + own], [x + own, y + own / 2], [x + own, y - h - own / 2]].map(([a, b]) => {
+    const u = clamp(a, 4, Math.max(4, box.width - wide - 4)), v = clamp(b, 4, Math.max(4, box.height - h - 4));
+    const cover = near.filter(([s, q], i) => Math.abs(s + dx - u - wide / 2) < wide / 2 + (i ? 14 : own - 8) && Math.abs(q + dy - v - h / 2) < h / 2 + (i ? 14 : own - 8)).length;
+    return { u, v, cost: cover * 200 + Math.hypot(u - a, v - b) };
+  });
+  const { u, v } = spots.reduce((a, b) => (b.cost < a.cost ? b : a));
+  hint.style.transform = `translate(${u}px, ${v}px)`;
+}
+
+// Give and take money ---------------------------------------------------------------------------
+function swapDrain(on = !drain) {
+  drain = on;
+  $('drain')?.setAttribute('aria-pressed', String(drain));
+  say(drain ? 'Now a hold takes money out of a field.' : 'Now a hold gives money to a field.');
+}
+function begins(x, y, key, out = drain) {
+  if (pour || view !== 'pour' || (out ? !has(current) : left() < least() / 10)) return;
+  if (!caps[current].known) return tell();
+  history.push(plan.slice());
+  pour = { key, x, y, out, time: 0 };
+  jet.from = 0;
+  jet.to = calm.matches ? 1 : 0;
+  hush(0.16);
+}
+function end() {
+  if (!pour) return;
+  pour = null;
+  hush(0);
+  // A plan has round amounts.
+  const step = part() / 10, others = spent() - plan[current];
+  plan[current] = Math.max(0, Math.min(Math.round(plan[current] / step) * step, budget - others));
+  state = R.solve(land, rule, plan);
+  if (plan.every((v, i) => Math.abs(v - history.at(-1)[i]) < 1e-9)) history.pop();
+  count();
+  tell();
+  const c = caps[current];
+  say(`${c.name}: ${w.cash(plan[current])}, maturity ${w.level(state.now[current])}. ${w.cash(left())} left. Mean maturity ${w.mean(state.score)}.`);
+  if (auto && left() < least()) setTimeout(() => view === 'pour' && auto && !pour && left() < least() && finish(), calm.matches ? 0 : 900);
+}
+function flow(dt) {
+  if (!pour) return;
+  pour.time += dt;
+  const speed = dt * Math.min(4, 1 + pour.time * 1.5) * (budget / 50), drop = pour.out ? -Math.min(plan[current], speed) : Math.min(left(), speed);   // the longer the hold, the stronger the jet
+  plan[current] += drop;
+  const before = state;
+  state = R.solve(land, rule, plan);
+  caps.forEach((c, i) => {   // a stronger supplier closes the cracks in the fields that stand on it
+    if (i !== current && room(i) && state.hold[i] - before.hold[i] > 0.0004) shown[i].glow = 1;
+  });
+  if (!calm.matches && (pour.wave = (pour.wave ?? 1) + dt) > 0.22) { pour.wave = 0; ripple(pour.x, pour.y); }
+  count();
+  tell();
+  if (pour.out ? plan[current] <= 0 : left() < least() / 10) end();
+}
+function undo() {
+  if (!history.length) return;
+  plan = history.pop();
+  state = R.solve(land, rule, plan);
+  count();
+  tell();
+  if (!history.length) $('title').focus({ preventScroll: true });
+  say(`Undone. ${w.cash(left())} left.`);
+}
+
+// Compare with the best plan that the page finds ------------------------------------------------
+async function finish() {
+  if (view !== 'pour' || spent() < least()) return;
+  pour = null;
+  hush(0);
+  auto = false;
+  await ensure();
+  const gain = (state.score - start.score) / (found.score - start.score), paid = (list) => list.filter((v) => v > least()).length;
+  const most = Math.max(...found.plan), top = caps.filter((c) => found.plan[c.i] === most), mine = top.map((c) => plan[c.i]);
+  const rest = left();
+  go('best');
+  $('title').textContent = gain > 1.0005 ? 'You beat the plan of the page' : gain > 0.995 ? 'You found all of the gain' : gain < 0.005 ? 'This plan changes almost nothing' : `You found ${Math.max(1, Math.min(99, Math.round(gain * 100)))}% of the gain`;
+  const lost = (v) => (v < least() ? 'all of it had an effect' : `${w.num(v)} ran away without effect`);
+  $('lead').replaceChildren(
+    p(`You gave ${w.cash(spent())} to ${many(paid(plan), 'capability', 'capabilities')}, and ${lost(state.lost)}.${rest > least() ? ` ${w.cash(rest)} ${w.num(rest) === '1' ? 'is' : 'are'} still in the lake.` : ''}`),
+    p(`The best plan that the page found gives money to ${paid(found.plan)}, and ${lost(found.lost)}. It gives the most to ${list(top.slice(0, 3).map((c) => c.name))}${top.length > 3 ? ` and ${top.length - 3} more` : ''}: ${w.cash(most)}${top.length > 1 ? ' each' : ''}.${mine.every((v) => v < least()) ? ` You gave ${top.length > 1 ? 'them' : 'it'} nothing.` : ''}`));
+  const [was, yours, best] = w.means(start.score, state.score, found.score);
+  $('score').textContent = `Mean maturity was ${was}. You reach ${yours}, the best plan ${best}.`;
+  $('buttons').replaceChildren(el('div', { className: 'row' }, button('Try 100 rules', () => storm(), 'main'), button('Change my plan', () => { go('pour'); $('title').focus({ preventScroll: true }); })));
+  say(`${$('title').textContent}. ${$('lead').textContent}`);
+  $('title').focus({ preventScroll: true });
+  map.hint(null);
+  sweep = calm.matches ? 1 : 0;
+  slide(calm.matches ? 0 : 1000);
+  prepare();
+}
+function slide(v) {
+  const wide = $('place').clientWidth, x = splitAt(v);
+  $('split').value = v;
+  $('mine').style.right = clamp(wide - x + 12, 8, wide - 90) + 'px';
+  $('theirs').style.left = clamp(x + 12, 8, wide - 148) + 'px';
+  $('mine').style.opacity = x < 100 ? 0 : 1;
+  $('theirs').style.opacity = x > wide - 160 ? 0 : 1;
+}
+const splitAt = (v) => 24 + (v / 1000) * ($('place').clientWidth - 48);   // the middle of the round handle
+$('split').addEventListener('input', () => { sweep = 1; slide(+$('split').value); });
+
+// One hundred rules: a rain of money ------------------------------------------------------------
+let job = null;
+/** Find the 100 plans and the steady plan. This starts early, while the player looks at the comparison. */
+function prepare() {
+  if (job && job.rule === rule && job.budget === budget && job.land === land) return job;
+  const own = job = { rule, budget, land, list: [] };
+  own.done = R.hundred(land, rule, budget, { each: (i, plan) => { own.list.push(plan); }, stop: () => job !== own })
+    .then(async (all) => all && { all, calm: await R.steady(own.land, all) });
+  return own;
+}
+async function storm() {
+  times = caps.map(() => 0);
+  rain = { at: 0, wait: 0, list: [], fast: false };
+  go('rain');
+  $('title').textContent = 'The same money, 100 rules';
+  $('lead').replaceChildren(p('Nobody knows the true rule. So the page changes each of its numbers 100 times, and finds the best plan again each time.'));
+  $('score').textContent = '';
+  $('buttons').replaceChildren(el('div', { className: 'row' }, button('Skip the rain', () => { if (rain) rain.fast = true; })));
+  $('title').focus({ preventScroll: true });
+  hush(0.1);
+  const cast = rain, own = prepare();
+  cast.list = own.list;
+  const found = await own.done;
+  if (!found || rain !== cast || job !== own) return;
+  hundred = found.all;
+  steady = found.calm;
+  cast.ready = true;
+}
+function fall(dt) {
+  if (!rain) return;
+  rain.wait -= dt;
+  const quick = rain.fast || calm.matches;
+  while ((rain.wait <= 0 || quick) && rain.at < rain.list.length) {
+    rain.wait = Math.max(rain.wait, -0.1) + 0.055;
+    rain.list[rain.at++].forEach((v, i) => {
+      if (v <= least()) return;
+      times[i]++;
+      if (quick || !geo) return;
+      shown[i].glow = Math.max(shown[i].glow, 0.35);
+      const a = Math.random() * 6.28, r = Math.random() * geo.size[i] * 0.5;
+      drops.push({ rain: true, x: geo.middle[i][0] + Math.cos(a) * r, y: geo.middle[i][1] + Math.sin(a) * r, age: -Math.random() * 0.12 });
+    });
+    count();
+  }
+  if (rain.at >= 100 && rain.ready) { rain = null; hush(0); verdict(); }
+}
+const kinds = () => { const n = (test) => hundred.facts.filter(test).length; return { safe: n((f) => f.times >= R.SURE), open: n((f) => f.times < R.SURE && f.times >= R.FEW) }; };
+function verdict() {
+  times = hundred.facts.map((f) => f.times);
+  const mine = R.shares(land, hundred, plan), first = found && R.shares(land, hundred, found.plan), low = (s) => percent(Math.max(0, Math.min(...s))), mean = (s) => percent(R.average(s));
+  reach = Math.max(0, R.average(mine));
+  go('rules');
+  const { safe, open } = kinds(), same = plan.every((v, i) => Math.abs(v - steady.plan[i]) < least());
+  $('title').textContent = safe > 1 ? `${safe} choices are good in nearly every rule` : safe ? 'One choice is good in nearly every rule' : 'No choice is good in nearly every rule';
+  $('lead').replaceChildren(
+    p(`${open ? `${many(open, 'other choice depends', 'other choices depend')} on the rule. ` : ''}In the worst rule, your plan reaches ${low(mine)} of the best gain.`),
+    p(same ? 'Your plan is the steady plan: the best mean that the page found.' : `${first && R.average(first) < R.average(steady.shares) - 0.005 ? `The best plan for the first rule reaches ${mean(first)} on average, and ${low(first)} in the worst rule. ` : ''}The steady plan reaches ${mean(steady.shares)}, and ${low(steady.shares)} in the worst.`));
+  $('score').textContent = '';
+  $('buttons').replaceChildren(el('div', { className: 'row' }, button('Page for the meeting', () => write(), 'main')), el('div', { className: 'row' }, button('Take the steady plan', takeSteady), button('Change my plan', () => { go('pour'); $('title').focus({ preventScroll: true }); })));
+  current = hundred.facts.filter((f) => f.why).sort((a, b) => Math.abs(a.times - 50) - Math.abs(b.times - 50))[0]?.i ?? current;
+  say(`${$('title').textContent}. ${$('lead').textContent}`);
+  $('title').focus({ preventScroll: true });
+}
+function takeSteady() {
+  history.push(plan.slice());
+  plan = steady.plan.slice();
+  state = R.solve(land, rule, plan);
+  go('pour');
+  $('lead').textContent = `This is the steady plan. It gives money to ${many(plan.filter((v) => v > 0).length, 'capability', 'capabilities')}. Drain a field, or pour on another.`;
+  $('title').focus({ preventScroll: true });
+}
+
+// The rule --------------------------------------------------------------------------------------
+function openPanel() {
+  const panel = $('panel');
+  /** A slider with a sentence that has its value in it. */
+  const slider = (steps, now, words, change) => {
+    const b = el('b'), before = el('span'), after = el('span');
+    const at = steps.reduce((a, v, i) => (Math.abs(v - now) < Math.abs(steps[a] - now) ? i : a), 0);
+    const input = el('input', { type: 'range', min: 0, max: steps.length - 1, step: 1, value: at });
+    const write = () => { const [x, y, z] = words(steps[+input.value]); before.textContent = x; b.textContent = y; after.textContent = z; input.setAttribute('aria-valuetext', x + y + z); };
+    input.oninput = () => { write(); change(steps[+input.value]); redo(); };
+    write();
+    return el('label', {}, before, b, after, input);
+  };
+  const choice = (label, options, now, change) => el('label', {}, label, el('select', { onchange: (e) => { change(+e.target.value); redo(); } }, options.map(([value, textContent]) => el('option', { value, textContent, selected: value === now }))));
+  const redo = () => {
+    if (spent() > budget) { plan = plan.map((v) => (v * budget) / spent()); history = history.filter((h) => h.reduce((a, b) => a + b, 0) <= budget); }
+    hundred = steady = null;
+    retell();
+    explain();
+    count();
+    tell();
+  };
+  const base = R.budgetOf(land), set = (k) => (v) => { rule = { ...rule, [k]: v }; }, price = base * 0.06;
+  const near = (v) => +v.toPrecision(2);
+  const words = () => R.words(land, budget);
+  panel.replaceChildren(...[
+    el('h2', { textContent: 'The rule', tabIndex: -1 }),
+    p('Nobody knows these numbers. Put yours here, and look at the map.'),
+    slider([0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.2, 1.4, 1.6, 2, 2.5, 3, 4].map((k) => near(base * k)), budget, (v) => ['The budget is ', R.words(land, v).cash(v), '.'], (v) => { budget = v; }),
+    slider([0.25, 0.33, 0.5, 0.67, 0.83, 1, 1.17, 1.33, 1.67, 2, 2.67, 3.33, 4].map((k) => near(price * k)), rule.half, (v) => ['Half of a gap costs ', words().cash(v), '.'], set('half')),
+    land.linked && slider([0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5], rule.loss, (v) => [`For each ${w.step} that a supplier is too weak, `, percent(v), ' of the money runs away.'], set('loss')),
+    land.linked && slider([3, 3.25, 3.5, 3.75, 4, 4.25, 4.5, 4.75, 5], rule.strong, (v) => [`A supplier is strong at ${land.scale.unit === '%' ? '' : 'maturity '}`, w.level(v, w.level(v) === w.level(v + 0.25) || !Number.isInteger(v * 2) ? 2 : undefined), '.'], set('strong')),
+    land.linked && land.double && choice('Which supplier counts?', [[0, 'Only the weakest one'], [1, 'The mean of all suppliers']], rule.mean, set('mean')),
+    land.ranks && choice('What is a point of maturity worth?', [[0, 'The same everywhere'], [1, 'More where it is important'], [2, 'Much more where important']], rule.weight, set('weight')),
+    land.priced && choice('What does improvement cost?', [[0, 'The same everywhere'], [0.5, 'More where the cost is high'], [1, 'In line with the yearly cost']], rule.size, set('size')),
+    el('div', { className: 'row' }, button('Done', close, 'main'), button('First rule', () => { rule = { ...R.RULE, half: price }; budget = base; redo(); openPanel(); }))].filter(Boolean));
+  function close() { go('pour'); [...$('quiet').children].find((b) => /rule/.test(b.textContent))?.focus(); }
+  panel.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  $('dock').hidden = $('lead').hidden = true;
+  panel.hidden = false;
+  panel.querySelector('h2').focus({ preventScroll: !narrow.matches });
+}
+
+// One page for the meeting ----------------------------------------------------------------------
+function write() {
+  const { facts: all } = hundred, near = part() / 2, paid = plan.filter(has2).length, mine = R.shares(land, hundred, plan), mean = R.average(mine), low = Math.max(0, Math.min(...mine));
+  const rows = all.filter((f) => plan[f.i] > least() || (steady.plan[f.i] >= near && (f.times >= R.SURE || steady.plan[f.i] >= 2 * part() - 1e-9)));
+  rows.sort((a, b) => plan[b.i] - plan[a.i] || steady.plan[b.i] - steady.plan[a.i] || b.times - a.times);
+  const long = rows.some((f) => caps[f.i].name.length > 27), MOST = long ? 16 : 20, kept = new Set(rows.slice(0, MOST)), rest = rows.slice(MOST);
+  const money = (v, name = '') => el('td', { className: `n ${name}`, textContent: v > least() ? amount(v) : '' });
+  const block = (label, test) => {
+    const own = rows.filter((f) => kept.has(f) && test(f));
+    return own.length ? el('tbody', {}, el('tr', {}, el('th', { colSpan: 6, scope: 'rowgroup', textContent: label })), own.map((f) => {
+      const c = caps[f.i], after = state.now[f.i], when = R.whenText(f.why);
+      return el('tr', {}, el('td', { textContent: c.name }),
+        el('td', { className: 'n', textContent: !c.known ? 'not known' : `${w.level(c.start)}${after - c.start > 0.005 ? ` to ${w.level(after, w.level(after) === w.level(c.start) || w.level(after) === w.level(c.target) ? (land.scale.hi > 10 ? 1 : 2) : undefined)}` : ''} (${c.aim ? w.level(c.target) : 'none'})` }),
+        money(plan[f.i]), money(steady.plan[f.i]),
+        el('td', { className: 'n' }, el('span', { className: 'bar', ariaHidden: 'true' }, el('i', { style: `width:${f.times}%` })), String(f.times)),
+        el('td', { className: 'off', textContent: when ? `More ${when}.` : R.reasonText(land, rule, budget, start.now, f.i, f.times) }));
+    })) : null;
+  };
+  const talk = R.talks(land, hundred, plan, steady.plan), fifth = budget / 5, cut = R.change(land, hundred, plan, -Math.min(fifth, spent() * 0.99)), more = R.change(land, hundred, plan, fifth), full = left() < least();
+  const same = plan.every((v, i) => Math.abs(v - steady.plan[i]) < least());
+  const [was, is] = w.means(start.score, state.score);
+  const title = `${w.cash(spent())} for ${many(paid, 'capability', 'capabilities')}`;
+  const sheet = el('article', { className: `sheet${long ? ' tidy' : ''}` },
+    el('header', {}, el('h2', { tabIndex: -1, textContent: title }), el('p', {}, game.sample ? game.name : game.name || 'Your model', el('br'), `Draft, ${kit.today()}`, ...(game.sample ? [el('br'), 'The values are invented samples.'] : []))),
+    el('p', { className: 'lead', textContent: `${was === is ? `This plan does not change the mean maturity of ${was}.` : `This plan raises the mean maturity from ${was} to ${is}.`} It reaches ${percent(mean)} of the best gain as a mean of 100 different rules, and ${percent(low)} in the worst one.` }),
+    !full && p(`The plan does not use ${w.num(left())} of the ${w.cash(budget)} in the budget.`),
+    el('div', { className: 'wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ...[['Capability', ''], ['Maturity\u00a0(target)', 'n'], [`This plan${land.unit ? `, ${land.unit}` : ''}`, 'n'], ['Steady plan', 'n'], ['Of 100 rules', 'n'], ['Why, or in which rules', 'off']].map(([t, name]) => el('th', { scope: 'col', textContent: t, className: name })))),
+      block(`Good in nearly every rule: ${R.SURE} to 100 of 100 rules give money`, (f) => f.times >= R.SURE), block('Depends on the rule', (f) => f.times < R.SURE && f.times >= R.FEW), block(`Few rules agree: fewer than ${R.FEW} of 100`, (f) => f.times < R.FEW))),
+    rest.length > 0 && el('p', { className: 'small', style: 'margin-top:6px', textContent: `Not in the table: ${rest.length > 8 ? many(rest.length, 'capability', 'capabilities') : list(rest.map((f) => caps[f.i].name))}, with ${w.cash(rest.reduce((a, f) => a + plan[f.i], 0))} in this plan.` }),
+    talk.length > 0 && [el('h3', { textContent: 'Talk about this first' }), el('ul', {}, talk.map((t) => el('li', { textContent: t })))],
+    el('h3', { textContent: 'If the budget changes' }),
+    el('ul', {}, cut.moves.length > 0 && el('li', { textContent: `With ${w.cash(cut.moves.reduce((a, m) => a - m.amount, 0))} less, take ${R.moveText(land, budget, cut.moves)}.` }), more.moves.length > 0 && el('li', { textContent: `With ${w.cash(more.moves.reduce((a, m) => a + m.amount, 0))} more, give ${R.moveText(land, budget, more.moves)}.` })),
+    el('h3', { textContent: 'What this page assumes' }),
+    el('p', { className: 'small', textContent: `${R.ruleText(land, rule, budget).join(' ')} ${R.rangeText(land, rule, budget)} ${same ? 'This plan is the steady plan: the' : 'The steady plan is the'} plan with the highest mean gain in all 100 rules that the page found${same ? '' : `. It reaches ${percent(R.average(steady.shares))}, and ${percent(Math.max(0, Math.min(...steady.shares)))} in the worst rule`}. The page searches for good plans, and does not prove that no better plan exists. These rules are simple. Use the numbers to find questions, not as a forecast.${game.sample ? '' : ` ${game.note}`}` }),
+    el('div', { className: 'fill' }, el('span', { textContent: 'Decision' }), el('span', { textContent: 'Owner' }), el('span', { textContent: 'Date' })));
+  const amounts = () => [['Capability', 'Domain', 'Maturity', 'Target', 'This plan', 'Steady plan', 'Of 100 rules'], ...caps.map((c, i) => [c.name, c.domain.name, c.known ? +land.own(c.start).toFixed(2) : '', c.aim ? +land.own(c.target).toFixed(2) : '', +plan[i].toFixed(3), +steady.plan[i].toFixed(3), all[i].times])].map((r) => r.join('\t')).join('\n');
+  $('paper').replaceChildren(
+    el('div', { className: 'tools row' }, button('Back to the map', () => { $('paper').hidden = true; $('world').hidden = false; go('rules'); scrollTo(0, 0); $('title').focus({ preventScroll: true }); }, 'main'),
+      button('Copy the page', async (b) => { b.textContent = await kit.copy(plain(sheet), sheet); }), button('Copy all amounts for a spreadsheet', async (b) => { b.textContent = await kit.copy(amounts()); }), kit.canPrint && button('Print', () => print())), sheet);
+  $('world').hidden = true;
+  $('paper').hidden = false;
+  scrollTo(0, 0);
+  sheet.querySelector('h2').focus({ preventScroll: true });
+}
+const has2 = (v) => v > least();
+/** The page as plain text. A table becomes lines with tabs. */
+function plain(node) {
+  const out = [];
+  for (const e of node.querySelectorAll('h2, header p, .lead, .sheet > p, h3, li, tr, .fill span')) {
+    if (e.matches('tr')) out.push([...e.children].map((c) => c.textContent).join('\t'));
+    else if (e.matches('.fill span')) out.push(`${e.textContent}: `);
+    else if (e.matches('header p')) out.push([...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(', '), '');
+    else out.push(...(e.matches('h3') ? ['', e.textContent] : e.matches('li') ? [`- ${e.textContent}`] : [e.textContent, '']));
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+// Pointer and keys ------------------------------------------------------------------------------
+const spotOf = (e) => { const b = $('world').getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+const fieldAt = (e) => index.get(document.elementsFromPoint(e.clientX, e.clientY).map((x) => x.closest('#map [data-cap]')?.dataset.cap).find((id) => index.has(id)));
+$('map').addEventListener('pointerdown', (e) => {
+  const i = fieldAt(e);
+  if (e.button || i === undefined) return;
+  look(i);
+  if (view === 'pour') { begins(...spotOf(e), false); if (pour) try { $('map').setPointerCapture(e.pointerId); } catch { /* the pointer is gone */ } }
+});
+addEventListener('pointermove', (e) => {
+  if (!pour || pour.key) return;
+  const i = fieldAt(e);
+  [pour.x, pour.y] = spotOf(e);
+  if (i !== undefined && i !== current) { const { x, y, out } = pour; look(i); if (out && !has(i)) return end(); pour.x = x; pour.y = y; }
+});
+for (const type of ['pointerup', 'pointercancel', 'blur']) addEventListener(type, end);
+// The map must keep its place under the water, so the zoom of the library is off.
+for (const type of ['click', 'dblclick', 'wheel', 'contextmenu'])
+  $('map').addEventListener(type, (e) => { if (type === 'wheel') return e.stopPropagation(); e.stopPropagation(); if (type === 'contextmenu') e.preventDefault(); }, { capture: true, passive: type === 'wheel' });
+addEventListener('keydown', (e) => {
+  if ($('world').hidden || !['pour', 'rules'].includes(view) || document.querySelector('dialog[open]') || e.target.closest?.('button, input, select, textarea, #panel')) return;
+  const minus = ['-', 'Backspace', 'Delete'].includes(e.key);
+  if (e.key === ' ' || e.key === 'Enter' || minus) {
+    if (!e.repeat && view === 'pour') { map.hint(caps[current].id); begins(...geo.middle[current], true, minus || drain); }
+  } else if (e.key.startsWith('Arrow') && !$('map').contains(document.activeElement)) {
+    const stage = $('map').querySelector('.cv-stage');
+    stage.focus();
+    stage.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true }));
+    return;
+  } else if (!['+', '='].includes(e.key)) return;
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
+$('map').addEventListener('focusin', () => { if (view === 'pour' || view === 'rules') { map.hint(caps[current].id); tell(); } });
+addEventListener('keyup', () => { if (pour?.key) end(); });
+
+// Sound: filtered noise that runs while the money flows ----------------------------------------
+function hush(volume) { noise?.gain.gain.setTargetAtTime(volume, noise.audio.currentTime, 0.08); }
+function turnSound(b) {
+  try {
+    if (noise) { noise.audio.close(); noise = null; }
+    else {
+      const audio = new AudioContext(), buffer = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      const source = new AudioBufferSourceNode(audio, { buffer, loop: true });
+      const filter = new BiquadFilterNode(audio, { type: 'bandpass', frequency: 760, Q: 0.7 }), gain = new GainNode(audio, { gain: 0 });
+      source.connect(filter).connect(gain).connect(audio.destination);
+      source.start();
+      noise = { audio, gain };
+    }
+  } catch { noise = null; }
+  b.textContent = noise ? 'Sound on' : 'Sound off';
+  b.setAttribute('aria-pressed', String(!!noise));
+}
+
+// The shape of the land: for each point the field, the height above the deepest point, and the bank --
+function later(wait = geo ? 120 : 0) { clearTimeout(timer); timer = setTimeout(shape, wait); }
+
+/** The exact distance from each cell to the nearest seed (Felzenszwalb and Huttenlocher). */
+function distance(seed, w, h) {
+  const d = new Float64Array(w * h).map((_, i) => (seed[i] ? 0 : 1e9));
+  const n = Math.max(w, h), f = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+  const pass = (at, step, len) => {
+    for (let q = 0; q < len; q++) f[q] = d[at + q * step];
+    let k = 0;
+    v[0] = 0; z[0] = -1e20; z[1] = 1e20;
+    for (let q = 1; q < len; q++) {
+      let s;
+      while ((s = (f[q] + q * q - f[v[k]] - v[k] * v[k]) / (2 * (q - v[k]))) <= z[k]) k--;
+      v[++k] = q; z[k] = s; z[k + 1] = 1e20;
+    }
+    k = 0;
+    for (let q = 0; q < len; q++) {
+      while (z[k + 1] < q) k++;
+      d[at + q * step] = (q - v[k]) ** 2 + f[v[k]];
+    }
+  };
+  for (let x = 0; x < w; x++) pass(x, w, h);
+  for (let y = 0; y < h; y++) pass(y * w, 1, w);
+  return d.map(Math.sqrt);
+}
+function shape() {
+  if ($('world').hidden || !$('map').querySelector('.cv-figure')) return;
+  const world = $('world').getBoundingClientRect(), W = Math.round(world.width), H = Math.round(world.height);
+  const s = Math.min(1, Math.sqrt(850000 / (W * H))), w = Math.ceil(W * s), h = Math.ceil(H * s);
+  const ctx = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true });
+  // Each field is one shade of red. The library gives the outlines as SVG paths.
+  for (const e of $('map').querySelectorAll('.cv-figure [data-cap]:not([data-group])')) {
+    const mark = e.querySelector('[data-mark]') ?? e.querySelector('path'), m = mark.getScreenCTM();
+    ctx.setTransform(m.a * s, m.b * s, m.c * s, m.d * s, (m.e - world.left) * s, (m.f - world.top) * s);
+    const n = index.get(e.dataset.cap) + 1;
+    ctx.fillStyle = `rgb(${n % 256},${n >> 8},0)`;
+    ctx.fill(new Path2D(mark.getAttribute('d')));
+  }
+  const b = $('lake').getBoundingClientRect(), shore = new Path2D();
+  for (let i = 0; i < 90; i++) {
+    const a = (i / 90) * Math.PI * 2, r = 0.5 * (0.93 + 0.05 * Math.sin(a * 3 + 1) + 0.03 * Math.sin(a * 5));
+    const bend = (v) => Math.sign(v) * Math.abs(v) ** 0.78;
+    shore.lineTo(b.left - world.left + b.width * (0.5 + r * bend(Math.cos(a))), b.top - world.top + b.height * (0.5 + r * bend(Math.sin(a))));
+  }
+  ctx.setTransform(s, 0, 0, s, 0, 0);
+  ctx.fillStyle = `rgb(${LAKE % 256},${LAKE >> 8},0)`;
+  ctx.fill(shore);
+
+  const pixels = ctx.getImageData(0, 0, w, h).data, id = new Uint16Array(w * h), bytes = new Uint8Array(w * h * 2);
+  for (let i = 0; i < id.length; i++) {
+    bytes[i * 2] = pixels[i * 4];
+    bytes[i * 2 + 1] = pixels[i * 4 + 1];
+    id[i] = bytes[i * 2] + 256 * bytes[i * 2 + 1];
+  }
+  const { groups, domains } = game.atlas;
+  const group = [0, ...caps.map((c) => 1 + groups.indexOf(c.node.group)), 9999];
+  const domain = [0, ...caps.map((c) => 1 + domains.indexOf(c.domain)), 9999];
+  const edge = (key) => {
+    const seed = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, k = key(id[i]);
+      if (x + 1 < w && key(id[i + 1]) !== k) seed[i] = seed[i + 1] = 1;
+      if (y + 1 < h && key(id[i + w]) !== k) seed[i] = seed[i + w] = 1;
+    }
+    return distance(seed, w, h);
+  };
+  const far = [edge((i) => i), edge((i) => group[i] ?? 0), edge((i) => domain[i] ?? 0)];
+  const wide = W < 640 ? [1.2, 1.9, 3.2] : [1.7, 2.8, 5];
+
+  // The bank has a height below 0. In a field, the share of points that are deeper sets the order of the water,
+  // so a level of 0.5 always covers half of the field.
+  const inside = new Float32Array(w * h), depth = new Float32Array(w * h), out = new Float32Array(w * h * 4);
+  const middle = caps.map(() => [0, 0]), top = new Float32Array(LAKE + 1), bins = Array.from({ length: LAKE + 1 }, () => new Float32Array(1025));
+  const sums = new Float32Array(LAKE + 1);
+  for (let i = 0; i < id.length; i++) {
+    const k = id[i];
+    inside[i] = Math.min(far[0][i] / s - wide[0], far[1][i] / s - wide[1], far[2][i] / s - wide[2]);
+    if (!k || k > LAKE || inside[i] <= 0) continue;
+    const x = (i % w) / s, y = Math.floor(i / w) / s;
+    depth[i] = inside[i] * (1 + 0.22 * Math.sin(x * 0.09 + k) * Math.sin(y * 0.11 + k * 2) + 0.1 * Math.sin(x * 0.21 + y * 0.17));
+    if (depth[i] > top[k]) { top[k] = depth[i]; if (k < LAKE) middle[k - 1] = [x, y]; }
+  }
+  for (let i = 0; i < id.length; i++) if (depth[i] > 0) { const k = id[i]; bins[k][Math.floor((depth[i] / top[k]) * 1023)]++; sums[k]++; }
+  for (const list of bins) for (let i = 1; i < 1025; i++) list[i] += list[i - 1];
+  for (let i = 0; i < id.length; i++) {
+    const k = id[i];
+    let rank = 0;
+    if (depth[i] > 0) {
+      const at = (depth[i] / top[k]) * 1023, low = Math.floor(at);
+      rank = ((bins[k][low - 1] ?? 0) + (bins[k][low] - (bins[k][low - 1] ?? 0)) * (at - low)) / sums[k];
+    }
+    out.set([rank, inside[i], far[2][i] / s, 0], i * 4);
+  }
+  const size = caps.map((_, i) => Math.sqrt(sums[i + 1] / Math.PI) / s);
+  const place = $('place').getBoundingClientRect(), span = [place.top - world.top, place.bottom - world.top];
+  geo = { W, H, w, h, id, bytes, out, middle, size, span, lake: [b.left - world.left + b.width * 0.8, b.top - world.top + b.height * 0.36] };
+  $('place').style.setProperty('--tall', $('place').clientHeight + 'px');
+  // Names below 11 px are too small to read. `names` tries them again, and the hint shows all of them.
+  const named = new Map();
+  for (const t of $('map').querySelectorAll('.cv-figure text')) {
+    const small = +t.getAttribute('font-size') < 11;
+    t.style.display = small ? 'none' : '';
+    if (!small) named.set(t.textContent.replace(/\s/g, ''), t.getBoundingClientRect());
+  }
+  names(named, s, world);
+  water.load();
+  if (view === 'best') slide(+$('split').value);
+  else if (view === 'pour' || !$('hint').hidden) look(current);
+}
+/** A second try for the names that the library could not place: they can touch the bank of the field. */
+function names(named, s, world) {
+  for (const old of document.querySelectorAll('.name')) old.remove();
+  const pen = new OffscreenCanvas(1, 1).getContext('2d');
+  pen.font = "600 11px 'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif";
+  const plates = [...document.querySelectorAll('#map [data-group] rect')].map((e) => e.getBoundingClientRect());
+  geo.above = caps.map((c, i) => {   // the point above each name, where the amount goes at the end
+    const box = named.get(c.label.replace(/\s/g, ''));
+    if (box) return [box.left - world.left + box.width / 2, box.top - world.top];
+    const [x, y] = geo.middle[i], lines = [''], at = Math.round(y * s) * geo.w + Math.round(x * s);
+    let a = at, b = at;
+    while (geo.id[a] === i + 1) a--;
+    while (geo.id[b] === i + 1) b++;
+    const wide = (Math.min(at - a, b - at) / s) * 2 + (geo.W < 640 ? 3 : 8);
+    for (const word of c.label.split(' ')) {
+      const next = (lines.at(-1) + ' ' + word).trim();
+      if (pen.measureText(next).width <= wide) lines[lines.length - 1] = next; else lines.push(word);
+    }
+    const list = lines.filter(Boolean);
+    if (list.length > 3 || list.length * 11.5 > geo.size[i] * (geo.W < 640 ? 1.8 : 2.1) || list.some((t) => pen.measureText(t).width > wide)) return [x, y + 10];
+    const e = document.createElement('div');
+    e.className = 'name';
+    e.ariaHidden = 'true';
+    e.textContent = list.join('\n');
+    e.style.left = x + 'px';
+    e.style.top = y + 'px';
+    $('world').append(e);
+    const own = e.getBoundingClientRect(), plate = plates.find((q) => own.left < q.right && own.right > q.left && own.top < q.bottom && own.bottom > q.top);
+    if (plate) e.style.top = y + plate.bottom - own.top + 1 + 'px';
+    return [x, y - own.height / 2];
+  });
+}
+new ResizeObserver(later).observe($('world'));
+document.fonts.ready.then(() => later());
+
+// The water, the clay and the hills ------------------------------------------------------------
+const paint = `#version 300 es
+precision highp float;
+uniform vec2 size; uniform float ratio, time; uniform vec3 split; uniform vec4 ripples[8];
+uniform sampler2D land, ids, data;
+out vec4 color;
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+vec2 hash2(vec2 p) { return vec2(hash(p), hash(p + 17.7)); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+float cloud(vec2 p) { return noise(p) * .55 + noise(p * 2.1 + 9.) * .3 + noise(p * 4.3 + 3.) * .15; }
+// The distance to the nearest crack: zero on the line between two plates of dry clay.
+float crack(vec2 p) {
+  vec2 i = floor(p), f = fract(p); float a = 9., b = 9.;
+  for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) {
+    vec2 g = vec2(x, y); float d = length(g + hash2(i + g) * .9 - f);
+    if (d < a) { b = a; a = d; } else b = min(b, d);
+  }
+  return b - a;
+}
+float swell(vec2 p) {
+  float h = noise(p * .045 + vec2(time * .25, time * .17)) + .5 * noise(p * .11 - vec2(time * .3, -time * .2));
+  for (int i = 0; i < 8; i++) {
+    vec4 r = ripples[i];
+    if (r.w <= 0.) continue;
+    float d = length(p - r.xy) - r.z * 70.;
+    h += r.w * sin(d * .42) * exp(-d * d * .012) * exp(-r.z * 2.2) * 1.5;
+  }
+  return h;
+}
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, size.y * ratio - gl_FragCoord.y) / ratio, uv = p / size;
+  vec4 g = texture(land, uv);
+  ivec2 two = ivec2(texture(ids, uv).rg * 255. + .5); int id = two.r + 256 * two.g;
+  float grain = hash(floor(p * 1.5)) - .5;
+  vec3 c;
+  if (id == 0) {                                   // hills with old terraces
+    float d = g.b + cloud(p * .006) * 70. - 20., step1 = fract(d / 38.);
+    c = mix(vec3(.745, .82, .63), vec3(.80, .865, .70), cloud(p * .013 + 4.));
+    c += .045 * smoothstep(.1, .0, step1) - .05 * smoothstep(.86, 1., step1);
+    c += grain * .022;
+    c = mix(vec3(.42, .56, .31), c, smoothstep(2., 9., g.b));
+  } else if (g.g < 0.) {                           // a grass bank between two fields
+    vec2 slope = vec2(dFdx(g.g), -dFdy(g.g));
+    c = vec3(.50, .635, .36) + .13 * dot(slope, vec2(-.6, -.8)) * ratio + grain * .06;
+    c += .05 * cloud(p * .09);
+  } else {
+    float row = split.x >= 0. && p.x > split.x ? 2. : 0.;
+    vec4 f = texelFetch(data, ivec2(id, int(row)), 0), m = texelFetch(data, ivec2(id, 1), 0);
+    float level = f.r, first = f.g, goal = f.b, leak = f.a, rank = g.r, soft = max(fwidth(rank), .002);
+    float lap = .012 * sin(time * 1.6 + float(id)) * smoothstep(0., .1, level);
+    float shore = 1. - level + lap * (split.x < 0. ? 1. : 0.);
+    float wet = smoothstep(shore - soft, shore + soft, rank);
+    // dry clay, dark and damp near the water, with cracks where the money runs away
+    vec3 clay = mix(vec3(.80, .765, .69), vec3(.885, .855, .785), cloud(p * .05)) + grain * .03;
+    clay *= 1. - .16 * smoothstep(3., 0., g.g);
+    clay = mix(clay, vec3(.60, .565, .48), .7 * smoothstep(shore - .09, shore, rank));
+    vec2 q = p / 11.; q += .35 * vec2(noise(p * .12), noise(p * .12 + 7.));
+    float open = smoothstep(.03, .75, leak), line = crack(q);
+    float gap = (1. - smoothstep(open * .16, open * .16 + .10, line)) * smoothstep(.0, .12, leak);
+    clay = mix(clay, vec3(.30, .25, .19), gap * (.45 + .5 * open));
+    float d = clamp((rank - shore) / max(level, .05), 0., 1.);
+    vec3 old = mix(vec3(.30, .60, .62), vec3(.055, .36, .44), smoothstep(0., .55, d));
+    vec3 fresh = mix(vec3(.62, .90, .82), vec3(.20, .70, .68), smoothstep(0., .5, d));
+    vec3 blue = mix(old, fresh, first < .999 ? smoothstep(1. - first + .015, 1. - first - .015, rank) : 0.);
+    blue = mix(blue, blue * .72, gap * open * .55 * smoothstep(.45, .0, d));
+    float h = swell(p), e = 1.5;
+    vec3 n = normalize(vec3(h - swell(p + vec2(e, 0)), h - swell(p + vec2(0, e)), .22));
+    float shine = pow(max(0., dot(n, normalize(vec3(-.35, -.5, .8)))), 26.);
+    blue += vec3(.85, .97, .95) * shine * .17 + .10 * (n.x + n.y) ;
+    blue += .22 * smoothstep(soft * 5., 0., abs(rank - shore - soft * 2.));   // foam at the edge
+    c = mix(clay, blue, wet);
+    // the target: a white line
+    if (goal > 0.) {
+      float mark = 1. - smoothstep(soft * .8, soft * 1.9, abs(rank - (1. - goal)));
+      c = mix(c, vec3(1.), mark * .9);
+    }
+    c += m.r * vec3(.16, .22, .18) * (.35 + .65 * smoothstep(16., 0., g.g));
+  }
+  if (split.x >= 0. && abs(p.x - split.x) < 1.6 && p.y > split.y && p.y < split.z) c = vec3(.08, .25, .18);
+  color = vec4(c, 1.);
+}`;
+
+const ripples = [];
+function ripple(x, y) { ripples.unshift({ x, y, age: 0 }); ripples.length = Math.min(ripples.length, 8); }
+
+const water = (() => {
+  const canvas = $('land'), gl = canvas.getContext('webgl2', { antialias: false });
+  /** Without WebGL the library map carries the water as a colour. */
+  const plain = {
+    load() {},
+    draw() {
+      shown.forEach((v, i) => {
+        const mark = $('map').querySelector(`[data-cap="${caps[i].id}"] [data-mark]`);
+        if (mark) mark.style.cssText = `fill:color-mix(in srgb, #0e5c70 ${Math.round(v.level * 100)}%, #e2dac8);stroke:#7fa25c;stroke-width:${1 + v.leak * 4}px`;
+      });
+    },
+  };
+  if (!gl) return plain;
+  const program = gl.createProgram();
+  for (const [type, text] of [[gl.VERTEX_SHADER, '#version 300 es\nin vec2 a; void main() { gl_Position = vec4(a, 0, 1); }'], [gl.FRAGMENT_SHADER, paint]]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, text);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) { console.error(gl.getShaderInfoLog(shader)); return plain; }
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.bindAttribLocation(program, 0, 'a');
+  gl.vertexAttribPointer(gl.getAttribLocation(program, 'a'), 2, gl.FLOAT, false, 0, 0);
+  const at = (name) => gl.getUniformLocation(program, name);
+  const texture = (unit, name, filter) => {
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    for (const key of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, key, filter);
+    for (const key of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, key, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(at(name), unit);
+  };
+  texture(0, 'land', gl.LINEAR);
+  texture(1, 'ids', gl.NEAREST);
+  texture(2, 'data', gl.NEAREST);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  let ratio = 1, cells = 0, data = null;
+  return {
+    load() {
+      if (cells !== LAKE + 1) { cells = LAKE + 1; data = new Float32Array(cells * 3 * 4); }
+      ratio = Math.min(devicePixelRatio || 1, 1.75);
+      canvas.width = Math.round(geo.W * ratio);
+      canvas.height = Math.round(geo.H * ratio);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, geo.w, geo.h, 0, gl.RGBA, gl.FLOAT, geo.out);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, geo.w, geo.h, 0, gl.RG, gl.UNSIGNED_BYTE, geo.bytes);
+    },
+    draw(time, split) {
+      const put = (row, i, ...v) => data.set(v, (row * cells + i) * 4);
+      const rains = view === 'rain' || view === 'rules';
+      caps.forEach((c, i) => {
+        const at = shown[i], from = c.known ? share(c.start) : 0, goal = c.gap || c.aim ? share(c.target) : 0;
+        if (rains) put(0, i + 1, at.level, 1 - at.fresh, 0, 0);
+        else put(0, i + 1, at.level, from, goal, room(i) ? at.leak : 0);
+        put(1, i + 1, at.glow, 0, 0, 0);
+        if (view === 'best') put(2, i + 1, share(found.now[i]), from, goal, room(i) ? 1 - found.hold[i] : 0);
+      });
+      for (const row of [0, 2]) put(row, LAKE, lake.level, 1, 0, 0);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, cells, 3, 0, gl.RGBA, gl.FLOAT, data);
+      gl.uniform2f(at('size'), geo.W, geo.H);
+      gl.uniform1f(at('ratio'), ratio);
+      gl.uniform1f(at('time'), time);
+      gl.uniform3f(at('split'), split, ...geo.span);
+      gl.uniform4fv(at('ripples'), Array.from({ length: 8 }, (_, i) => (ripples[i] ? [ripples[i].x, ripples[i].y, ripples[i].age, 1] : [0, 0, 0, 0])).flat());
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+  };
+})();
+
+// The air above the land: the jet, the drops, the money that runs away --------------------------
+const air = $('air').getContext('2d');
+const jet = { from: 1, to: 1, x: 0, y: 0 }, drops = [];
+const curve = ([ax, ay], [bx, by], lift) => {
+  const cx = (ax + bx) / 2, cy = (ay + by) / 2 - lift;
+  return (t) => [(1 - t) ** 2 * ax + 2 * t * (1 - t) * cx + t * t * bx, (1 - t) ** 2 * ay + 2 * t * (1 - t) * cy + t * t * by];
+};
+function trace(way, a, b) {
+  air.beginPath();
+  for (let i = 0; i <= 36; i++) air.lineTo(...way(a + ((b - a) * i) / 36));
+}
+function sky(time, dt, split) {
+  const ratio = Math.min(devicePixelRatio || 1, 2), canvas = $('air');
+  if (canvas.width !== Math.round(geo.W * ratio) || canvas.height !== Math.round(geo.H * ratio)) {
+    canvas.width = Math.round(geo.W * ratio);
+    canvas.height = Math.round(geo.H * ratio);
+  }
+  air.setTransform(ratio, 0, 0, ratio, 0, 0);
+  air.clearRect(0, 0, geo.W, geo.H);
+  air.lineCap = 'round';
+  if (view === 'best') return amounts(split);
+  if (view === 'rain' || view === 'rules') return counts(dt);
+  const here = geo.middle[current];
+
+  // Dark lines go to the fields that stand on this one. White lines go to the supplier that holds it back.
+  for (const t of R.heldBy(land, rule, state.now, current)) {
+    trace(curve(here, geo.middle[t], 18), 0, 1);
+    air.setLineDash([]);
+    air.strokeStyle = '#3d2c1acc'; air.lineWidth = 1.6; air.stroke();
+    air.beginPath(); air.arc(...geo.middle[t], 4, 0, 7); air.fillStyle = '#3d2c1a'; air.fill();
+  }
+  if (room(current)) for (const s of R.weakest(land, rule, state.now, current)) {
+    const way = curve(here, geo.middle[s], Math.hypot(here[0] - geo.middle[s][0], here[1] - geo.middle[s][1]) * 0.16);
+    const leak = 1 - state.hold[current];
+    trace(way, 0, 1);
+    air.setLineDash([]);
+    air.strokeStyle = '#0b4a58d9'; air.lineWidth = (pour ? 5 + leak * 9 : 5.5); air.stroke();
+    air.setLineDash(pour ? [14, 9] : [2, 8]);
+    air.lineDashOffset = calm.matches ? 0 : -time * (pour ? 190 : 26);
+    air.strokeStyle = pour ? '#a8efe0' : '#ffffff'; air.lineWidth = pour ? 1.5 + leak * 6 : 2.4; air.stroke();
+    air.setLineDash([]);
+    const [x, y] = geo.middle[s];
+    for (const k of [0, 0.5]) {   // it disappears in the ground of the weak supplier
+      const r = calm.matches ? k : 1 - ((time * (pour ? 1.5 : 0.45) + k) % 1);
+      air.beginPath(); air.arc(x, y, 3 + r * 13, 0, 7);
+      air.strokeStyle = `rgba(255,255,255,${1 - r * 0.8})`; air.lineWidth = 2; air.stroke();
+    }
+  }
+
+  // The jet from the lake to the field
+  if (pour) { jet.x = pour.x; jet.y = pour.y; jet.to = Math.min(1, jet.to + dt * 5); }
+  else if (jet.from < 1) { jet.to = 1; jet.from = calm.matches ? 1 : Math.min(1, jet.from + dt * 4.5); }
+  if (jet.from < 1) {
+    const lift = 90 + Math.hypot(jet.x - geo.lake[0], jet.y - geo.lake[1]) * 0.34, power = pour ? Math.min(1, 0.45 + pour.time * 0.3) : 0.6;
+    trace(curve(geo.lake, [jet.x, jet.y], -14), jet.from, jet.to);
+    air.strokeStyle = '#0d302233'; air.lineWidth = 11 * power + 3; air.stroke();
+    const way = curve(geo.lake, [jet.x, jet.y], lift);
+    trace(way, jet.from, jet.to);
+    const back = pour?.out ? 1 : -1;
+    for (const [ink, wide, dash] of [['#2b98a0b3', 15, []], ['#7fd9d0e6', 9.5, []], ['#ffffffe6', 3.4, [26, 15, 8, 19]]]) {
+      air.setLineDash(dash);
+      air.lineDashOffset = back * time * 620;
+      air.strokeStyle = ink; air.lineWidth = wide * power; air.stroke();
+    }
+    air.setLineDash([]);
+    if (pour && jet.to >= 1 && !calm.matches) for (let i = 0; i < 3; i++) {
+      const a = Math.random() * 6.28, v = 40 + Math.random() * 110 * power;
+      drops.push({ x: jet.x, y: jet.y, u: Math.cos(a) * v, v: Math.sin(a) * v * 0.7 - 60, age: 0, r: 1 + Math.random() * 2.4 });
+    }
+  }
+  drip(dt);
+}
+/** At the end: the money of the two plans, on the two sides of the line. */
+function amounts(split) {
+  for (const [list, a, b] of [[plan, 0, split], [found.plan, split, geo.W]]) {
+    air.save();
+    air.beginPath(); air.rect(a, 0, b - a, geo.H); air.clip();
+    air.textAlign = 'center'; air.textBaseline = 'middle';
+    list.forEach((v, i) => {
+      if (v < part() / 4) return;
+      const text = amount(v), r = clamp(8 + Math.sqrt(v / part()) * 3, text.length > 2 ? 13 : 10, 20), x = geo.above[i][0], up = geo.above[i][1] - r + 1;
+      air.beginPath(); air.arc(x, up, r, 0, 7); air.fillStyle = '#f6faf0'; air.fill();
+      air.font = `700 ${clamp(r * 1.05, 12, 22)}px "DM Sans", sans-serif`; air.fillStyle = '#14291c'; air.fillText(text, x, up + 1);
+    });
+    air.restore();
+  }
+}
+
+/** The number of rules that give money to each field. */
+function counts(dt) {
+  drip(dt);
+  const small = geo.W < 640;
+  air.textAlign = 'center'; air.textBaseline = 'middle';
+  times.forEach((v, i) => {
+    const mine = view === 'rules' && has(i), few = mine && v < R.FEW;
+    if (v < R.FEW && !mine) return;
+    const text = String(v), r = small ? 10 : clamp(geo.size[i] * 0.42, 10, 15) + (v === 100 ? 1 : 0), x = geo.above[i][0], up = geo.above[i][1] - r + 1;
+    air.beginPath(); air.arc(x, up, r, 0, 7); air.fillStyle = few ? '#8a2f13' : mine ? '#14402f' : '#f6faf0'; air.fill();
+    if (mine) { air.strokeStyle = '#f6faf0'; air.lineWidth = 1.5; air.stroke(); }
+    air.font = `700 ${clamp(r * (text.length > 2 ? 0.86 : 1.05), text.length > 2 ? 10 : 11, 16)}px "DM Sans", sans-serif`; air.fillStyle = mine ? '#fff' : '#14291c'; air.fillText(text, x, up + 1);
+  });
+}
+/** The drops: from a jet, or from the rain. */
+function drip(dt) {
+  for (let i = drops.length; i--;) {
+    const d = drops[i];
+    d.age += dt;
+    if (d.age > 0.55) { drops.splice(i, 1); continue; }
+    if (d.age < 0) continue;
+    if (d.rain) {
+      const t = d.age / 0.2;
+      air.beginPath();
+      if (t < 1) { const y = d.y - 190 * (1 - t), x = d.x + 40 * (1 - t); air.moveTo(x, y); air.lineTo(x + 5, y - 24); air.strokeStyle = '#eafffbcc'; air.lineWidth = 1.8; }
+      else { air.ellipse(d.x, d.y, (t - 1) * 9, (t - 1) * 6, 0, 0, 7); air.strokeStyle = `rgba(234,255,251,${clamp(1.6 - t * 0.6, 0, 0.9)})`; air.lineWidth = 1.4; }
+      air.stroke();
+      continue;
+    }
+    d.x += d.u * dt; d.y += d.v * dt; d.v += 260 * dt;
+    air.beginPath(); air.arc(d.x, d.y, d.r * (1 - d.age), 0, 7); air.fillStyle = '#eafffb'; air.fill();
+  }
+}
+
+// The clock -------------------------------------------------------------------------------------
+let last = performance.now(), clock = 0;
+function frame(stamp) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.12, (stamp - last) / 1000);
+  if (!geo || $('world').hidden || (!pour && !rain && drops.length === 0 && jet.from >= 1 && sweep >= 1 && dt < 0.03)) return;   // about 30 pictures a second at rest
+  last = stamp;
+  if (!calm.matches) clock += dt;
+  flow(dt);
+  fall(dt);
+  const ease = calm.matches ? 1 : 1 - Math.exp(-dt * 7), rains = view === 'rain' || view === 'rules';
+  shown.forEach((v, i) => {
+    v.level += ((rains ? times[i] / 100 : caps[i].known ? share(state.now[i]) : 0) - v.level) * ease;
+    v.leak += (1 - state.hold[i] - v.leak) * ease;
+    v.fresh += ((rains && times[i] >= R.SURE ? 1 : 0) - v.fresh) * ease;
+    v.glow = Math.max(0, v.glow - dt * 1.6);
+  });
+  const goal = view === 'rain' ? 1 - (rain?.at ?? 0) / 100 : view === 'rules' ? Math.min(1, reach) : left() / budget;
+  if (Math.abs(goal - lake.level) > 0.001) { lake.level += (goal - lake.level) * ease; $('lake').classList.toggle('dry', lake.level < 0.35); }
+  for (const r of ripples) r.age += dt;
+  while (ripples.length && ripples[ripples.length - 1].age > 2) ripples.pop();
+  if (view === 'best' && sweep < 1) {
+    sweep = Math.min(1, sweep + dt / 3);   // the plan of the page comes in and stays, because its largest amounts are on the left
+    slide(500 + 500 * Math.cos(Math.PI * sweep));
+  }
+  const box = $('place').getBoundingClientRect(), base = $('world').getBoundingClientRect();
+  const split = view === 'best' ? box.left - base.left + splitAt(+$('split').value) : -1;
+  water.draw(clock, split);
+  sky(clock, dt, split);
+}
+begin(await kit.first(R.missing));
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

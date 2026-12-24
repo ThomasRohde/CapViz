@@ -1,20 +1,11 @@
-import { mount, viewOf, views, withValues } from 'capviz'
-import type { Atlas, Channel, ModelInput, Mounted, Scene } from 'capviz'
+import { createAtlas, mount, viewOf, views, withValues } from 'capviz'
+import type { Atlas, Channel, Detail, ModelInput, Mounted, Scene, View } from 'capviz'
 import { el, get, light, toast } from './dom.js'
 import { Notes } from './notes.js'
 import { Own } from './own.js'
 import { Rail } from './rail.js'
 import { Code, files } from './share.js'
-import {
-  atlasOf,
-  encodingOf,
-  keepModel,
-  loadModel,
-  mine,
-  readAddress,
-  samples,
-  writeAddress,
-} from './state.js'
+import { encodingOf, keepModel, loadModel, mine, readAddress, samples, writeAddress } from './state.js'
 import { Table } from './table.js'
 import { Tour } from './tour.js'
 
@@ -23,23 +14,75 @@ document.body.classList.toggle('embed', embed)
 
 let state = readAddress()
 let model: ModelInput
+/** All of the model. The view shows the opened part of it, at the level that suits its size. */
 let atlas: Atlas
 let first: Mounted
 let second: Mounted | null = null
 let thumbs = 0
 
+/** The opened part of the model, with all its levels. */
+const part = () => (state.focus ? atlas.with({ focus: state.focus }) : atlas)
+const detail = (): Detail => state.level ?? 'auto'
 const theme = () => (state.dark ? 'dark' : 'light')
 const phone = matchMedia('(max-width: 640px)')
-/** How a view is drawn here. On a phone, a map of boxes becomes high, so that its names stay readable. */
+/** The drawing of each view on a phone: its width, its height for each unit of width, and its smallest name. */
+const small: Record<string, [width: number, ratio: number, text: number]> = {
+  map: [360, 3.5, 10.5],
+  redline: [360, 3.5, 10.5],
+  wordmap: [360, 2.6, 0],
+  periodic: [560, 1.8, 8.5],
+  patchwork: [480, 3.2, 8.5],
+  relief: [420, 3, 0],
+  fog: [360, 2.4, 8.5],
+  iris: [360, 1.35, 0],
+  spread: [480, 1.35, 0],
+  garden: [360, 2.5, 0],
+  territory: [480, 1.7, 8.5],
+  mobile: [480, 1.7, 0],
+  sealevel: [480, 1.8, 8.5],
+  transit: [560, 1.35, 8.5],
+  contact: [480, 1.35, 8.5],
+  shockwave: [480, 1.1, 0],
+  bedrock: [480, 1.35, 8.5],
+  compass: [620, 1.2, 0],
+  pulse: [360, 1.35, 0],
+  score: [760, 1.6, 0],
+  loom: [620, 2.2, 0],
+  zipper: [480, 1.35, 0],
+  deep: [360, 1.6, 0],
+  outage: [400, 1.9, 0],
+  iceberg: [360, 1.95, 0],
+  constellations: [400, 1.9, 0],
+  clockwork: [400, 1.65, 0],
+  division: [400, 2, 0],
+  pinball: [400, 1.65, 0],
+  ladders: [420, 1.9, 0],
+  spectrum: [400, 1.9, 0],
+  receipt: [420, 2.5, 0],
+  fortress: [420, 1.7, 0],
+  orchard: [400, 2, 0],
+  autumn: [400, 2, 0],
+  balance: [380, 1.75, 0],
+  circuit: [400, 2.15, 0],
+  eyes: [400, 2, 0],
+  forecast: [380, 1.8, 0],
+  arrivals: [380, 2.1, 0],
+  table: [420, 2.4, 0],
+  ascent: [380, 1.95, 0],
+}
+/** These views have a place for each capability, so a larger model needs a higher drawing. */
+const grows = ['map', 'redline', 'wordmap', 'periodic', 'patchwork', 'relief', 'fog']
+/** How a view is drawn here. On a phone, a view becomes high, so that its names stay readable. */
 function look(view: string, two = false) {
-  const boxes = phone.matches && !two && (view === 'map' || view === 'redline')
-  const calm = phone.matches && !two && (view === 'iris' || view === 'territory')
-  const tall = boxes ? Math.max(74, Math.min(420, atlas.leaves.length * 3.3)) : 74
-  get('stages').style.setProperty('--tall', two ? '150' : String(Math.round(tall)))
+  const own = phone.matches && !two ? small[view] : undefined
+  const more = grows.includes(view) ? atlas.leaves.length / 87 : 1
+  const ratio = own ? Math.max(0.8, Math.min(3.5, own[1] * more)) : 0
+  // The drawing has a margin of 10 pixels on each side.
+  get('stages').style.setProperty('--tall', two ? '150' : own ? String(Math.round(ratio * 95)) : '74')
   return {
-    minWidth: boxes ? 360 : calm ? 560 : two ? 680 : 860,
-    minText: boxes ? 10.5 : calm ? 8.5 : 0,
-    names: boxes ? ('short' as const) : ('full' as const),
+    minWidth: own?.[0] ?? (two ? 680 : 860),
+    minText: own?.[2] ?? 0,
+    names: own ? ('short' as const) : ('full' as const),
   }
 }
 const quiet = () => matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -55,7 +98,7 @@ const notes = new Notes({
     state.select = id
     go(view)
   },
-  focus: (id) => refocus(id, null),
+  open: (id) => first.open(id),
   ready: (view) => rail.ready.includes(view),
 })
 const table = new Table(edit, (id) => select(id))
@@ -84,7 +127,10 @@ const shared = () => ({
     fonts: 'atlas' as const,
     params: state.params,
     encode: encodingOf(state, first.view),
+    focus: state.focus,
+    detail: detail(),
   },
+  encode: (view: View) => encodingOf(state, view),
   file: samples.find((s) => s.id === state.model)?.file ?? null,
 })
 files(shared)
@@ -144,7 +190,7 @@ function drawn(scene: Scene | null) {
   // During the first drawing the handle is not ready yet.
   queueMicrotask(() => {
     head(scene)
-    notes.show(atlas, scene, state.select)
+    notes.show(atlas, first.atlas, scene, state.select)
   })
 }
 
@@ -157,7 +203,7 @@ function address(push = false) {
 
 function pictures(wait = 700) {
   clearTimeout(thumbs)
-  thumbs = window.setTimeout(() => rail.show(atlas, state.dark, state.view), wait)
+  thumbs = window.setTimeout(() => rail.show(part(), state.dark, state.view), wait)
 }
 
 function start() {
@@ -168,18 +214,43 @@ function start() {
     fonts: 'atlas',
     fit: 'box',
     ...look(state.view),
+    zoom: embed ? true : 'wheel',
     controls: true,
+    focus: state.focus,
+    detail: detail(),
     selected: state.select,
     params: state.params,
     encode: encodingOf(state, viewOf(state.view)),
     onSelect: (id) => select(id, true),
     onHover: (id) => second?.hint(id),
+    onFocus: opened,
+    onDetail: leveled,
     onParams: (params) => {
       state.params = params
       address()
     },
     onDraw: drawn,
   })
+}
+
+/** The user opened a capability, or went back up. The other parts of the page follow. */
+function opened(id: string | null) {
+  // A zoom over the deep map passes many capabilities. They are not steps for the Back button.
+  const step = !first.view.sheet
+  state.focus = id
+  if (first.focus !== id) first.update({ focus: id })
+  if (second && second.focus !== id) second.update({ focus: id })
+  table.show(part(), state.select)
+  levels()
+  pictures()
+  address(step)
+}
+function leveled(to: Detail) {
+  state.level = typeof to === 'number' ? to : null
+  first.update({ detail: to })
+  second?.update({ detail: to })
+  levels()
+  address()
 }
 
 /** Open a view. Each capability moves to its new place. */
@@ -204,10 +275,12 @@ function go(view: string, params: Record<string, string | number> = {}, push = t
 
 function select(id: string | null, fromView = false) {
   state.select = id
-  if (!fromView) first.update({ selected: id })
+  // A capability can be at a level or in a part that is not visible now.
+  if (!fromView && id) first.reveal(id)
+  else if (!fromView) first.select(null)
   second?.select(id)
-  notes.show(atlas, first.scene, id)
-  table.show(atlas, id)
+  notes.show(atlas, first.atlas, first.scene, id)
+  table.show(part(), id)
   address()
 }
 
@@ -216,11 +289,11 @@ function edit(id: string, measure: string, value: unknown) {
   model = withValues(model, { [id]: { [measure]: value } })
   keepModel(state.model, model)
   if (state.model === mine.id) mine.write(model)
-  atlas = atlasOf(model, state)
+  atlas = createAtlas(model)
   const motion = quiet() ? 0 : 450
   first.update({ model: atlas, motion })
   second?.update({ model: atlas, motion })
-  table.show(atlas, state.select)
+  table.show(part(), state.select)
   pictures(1200)
 }
 
@@ -240,7 +313,7 @@ async function change(id: string) {
   state = { ...state, model: id, select: null, focus: null, level: null, params: {}, encode: {} }
   try {
     model = await loadModel(id)
-    atlas = atlasOf(model, state)
+    atlas = createAtlas(model)
   } catch (error) {
     toast(error instanceof Error ? error.message : String(error))
     return
@@ -248,19 +321,10 @@ async function change(id: string) {
   renew()
 }
 
-function refocus(focus: string | null, level: number | null) {
-  state.focus = focus
-  state.level = level
-  state.select = null
-  state.params = {}
-  atlas = atlasOf(model, state)
-  renew()
-}
-
-/** Show a new atlas in all parts of the page. */
+/** Show a new model in all parts of the page. */
 function renew() {
   tour.close()
-  rail.show(atlas, state.dark, state.view)
+  rail.show(part(), state.dark, state.view)
   // A view that cannot show the new model gives way to the map.
   if (!rail.ready.includes(state.view)) state.view = 'map'
   first.update({
@@ -269,24 +333,37 @@ function renew() {
     view: state.view,
     params: {},
     encode: encodingOf(state, viewOf(state.view)),
+    focus: null,
+    detail: 'auto',
     selected: null,
     highlight: null,
   })
-  second?.update({ model: atlas, selected: null })
+  second?.update({ model: atlas, focus: null, detail: 'auto', selected: null })
   if (second) fillSecond()
   rail.mark(state.view)
   fillModels()
   bar()
-  if (table.open) table.toggle(true, atlas, null)
+  if (table.open) table.toggle(true, part(), null)
   address(true)
 }
 
+/** The levels of a small model. A large one has them in the line above the view. */
+function levels() {
+  const list = part().levels
+  get('depth-box').hidden = atlas.total > 200 || list.length < 2
+  const box = get<HTMLSelectElement>('depth')
+  box.replaceChildren(
+    new Option('All levels', ''),
+    ...list
+      .slice(0, -1)
+      .map((n, i) => new Option((i ? 'Levels 1 to ' + (i + 1) : 'Level 1') + ' (' + n + ')', String(i + 1)))
+      .reverse(),
+  )
+  box.value = String(state.level ?? '')
+}
+
 function bar() {
-  get<HTMLSelectElement>('depth').value = String(state.level ?? '')
-  const off = get('focus-off')
-  off.hidden = !state.focus
-  off.textContent = state.focus ? atlas.name + ' ×' : ''
-  off.setAttribute('aria-label', 'Show the full model again')
+  levels()
   get('theme').setAttribute('aria-pressed', String(state.dark))
   get('compare').setAttribute('aria-pressed', String(!!second))
 }
@@ -296,12 +373,11 @@ get<HTMLSelectElement>('model').addEventListener(
   (e) => void change((e.target as HTMLSelectElement).value),
 )
 get<HTMLSelectElement>('depth').addEventListener('change', (e) =>
-  refocus(state.focus, Number((e.target as HTMLSelectElement).value) || null),
+  leveled(Number((e.target as HTMLSelectElement).value) || 'auto'),
 )
-get('focus-off').addEventListener('click', () => refocus(null, state.level))
 get('own-open').addEventListener('click', () => own.show())
 get('tour-open').addEventListener('click', () => (tour.open ? tour.close() : tour.start()))
-get('table-open').addEventListener('click', () => table.toggle(!table.open, atlas, state.select))
+get('table-open').addEventListener('click', () => table.toggle(!table.open, part(), state.select))
 get('theme').addEventListener('click', () => {
   state.dark = !state.dark
   document.documentElement.dataset.theme = theme()
@@ -355,11 +431,16 @@ function compare(view: string | null) {
       fonts: 'atlas',
       fit: 'box',
       ...look(view, true),
+      zoom: 'wheel',
       controls: true,
+      focus: state.focus,
+      detail: detail(),
       selected: state.select,
       encode: encodingOf(state, viewOf(view)),
       onSelect: (id) => select(id),
       onHover: (id) => first.hint(id),
+      onFocus: opened,
+      onDetail: leveled,
       onDraw: (scene) => box.style.setProperty('background', scene?.ground ?? 'transparent'),
     })
     fillSecond()
@@ -374,6 +455,7 @@ get('compare').addEventListener('click', () => {
     territory: 'iris',
     iris: 'relief',
     shockwave: 'transit',
+    outage: 'shockwave',
     compass: 'map',
   }
   const wish = pairs[state.view] ?? 'map'
@@ -387,32 +469,38 @@ light(find)
 function openFind() {
   const list = el('ul', {})
   const run = () => {
-    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean)
-    const hits = atlas.nodes
-      .filter((n) => words.every((w) => (n.name + ' ' + n.short).toLowerCase().includes(w)))
-      .slice(0, 12)
+    const hits = atlas.search(input.value, 60)
+    const many = atlas.levels.length > 2
     list.replaceChildren(
-      ...hits.map((n) =>
+      ...hits.map((hit) =>
         el(
           'li',
           {},
           el(
             'button',
-            { type: 'button', onclick: () => pick(n.id) },
-            n.name,
+            { type: 'button', onclick: () => pick(hit.id) },
+            hit.name,
             el(
               'span',
               {},
-              atlas
-                .path(n)
-                .slice(0, -1)
-                .map((p) => p.short)
-                .join(' / '),
+              [...(many ? ['Level ' + hit.level] : []), hit.path.join(' / ')].filter(Boolean).join(' · '),
             ),
           ),
         ),
       ),
-      ...(hits.length ? [] : [el('li', { class: 'nothing' }, 'No capability has this name')]),
+      ...(hits.length
+        ? []
+        : [
+            el(
+              'li',
+              { class: 'nothing' },
+              input.value.trim()
+                ? 'No capability has this name'
+                : 'Type a part of a name. The search looks at all ' +
+                    atlas.nodes.length.toLocaleString('en-GB') +
+                    ' capabilities.',
+            ),
+          ]),
     )
   }
   const pick = (id: string) => {
@@ -461,29 +549,38 @@ addEventListener('keydown', (e) => {
 
 phone.addEventListener('change', () => first?.update({ ...look(state.view, !!second), motion: 0 }))
 addEventListener('popstate', () => {
-  const next = readAddress()
-  const same = next.model === state.model && next.focus === state.focus && next.level === state.level
-  state = next
+  const before = state.model
+  state = readAddress()
   void (async () => {
-    if (!same) {
+    if (state.model !== before) {
       model = await loadModel(state.model)
-      atlas = atlasOf(model, state)
-      first.update({ model: atlas })
-      rail.show(atlas, state.dark, state.view)
+      atlas = createAtlas(model)
       fillModels()
     }
+    check()
     first.update({
       ...look(state.view, !!second),
+      model: atlas,
       view: state.view,
+      focus: state.focus,
+      detail: detail(),
       params: state.params,
       encode: encodingOf(state, viewOf(state.view)),
       selected: state.select,
       theme: theme(),
     })
-    rail.mark(state.view)
+    second?.update({ model: atlas, focus: state.focus, detail: detail(), selected: state.select })
+    rail.show(part(), state.dark, state.view)
+    table.show(part(), state.select)
     bar()
   })()
 })
+
+/** An old address can name a capability that is not in the model now. */
+function check() {
+  if (state.focus && !atlas.find(state.focus)?.children.length) state.focus = null
+  if (state.select && !atlas.find(state.select)) state.select = null
+}
 
 // Start -------------------------------------------------------------------------------------------
 
@@ -495,13 +592,30 @@ async function open() {
     toast(error instanceof Error ? error.message : String(error))
     return
   }
-  if (state.model === mine.id && !mine.read()) state.model = samples[0].id
-  atlas = atlasOf(model, state)
-  if (state.select && !atlas.find(state.select)) state.select = null
+  // A link can come from a person who looked at data that is only in their own browser.
+  const lost = state.model === mine.id ? !mine.read() : !samples.some((s) => s.id === state.model)
+  if (lost) {
+    const why =
+      state.model === mine.id
+        ? 'This link is for data that is only in the browser of its sender. Ask for the model file, and open it with Use your data.'
+        : 'There is no model with the name ' + state.model + '.'
+    state = {
+      ...state,
+      model: samples[0].id,
+      select: null,
+      focus: null,
+      level: null,
+      params: {},
+      encode: {},
+    }
+    if (!embed) toast(why + ' This is the ' + samples[0].name.toLowerCase() + '.')
+  }
+  atlas = createAtlas(model)
+  check()
   start()
   window.atlasApp = { view: () => first, go, views: views.map((v) => v.id) }
   if (embed) return
-  rail.show(atlas, state.dark, state.view)
+  rail.show(part(), state.dark, state.view)
   fillModels()
   bar()
   if (state.second) compare(state.second)

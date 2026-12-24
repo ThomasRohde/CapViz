@@ -1,8 +1,9 @@
 import { g, h, path } from '../scene/node.js'
 import { clamp, draw } from '../scene/geometry.js'
+import { mix } from '../scene/color.js'
 import { hexagon, hexMap } from '../scene/hex.js'
 import { count, decimal, defineView, list } from './view.js'
-import { lower } from './parts.js'
+import { lower, month } from './parts.js'
 
 export const fog = defineView({
   id: 'fog',
@@ -12,6 +13,7 @@ export const fog = defineView({
   guide:
     'A heat map hides old data. The number is the value at the last assessment. Fog covers a capability that nobody assessed for a long time. Move the time to see the map without new assessments.',
   ground: (t) => (t.dark ? '#1B2A32' : '#C3CFD4'),
+  limit: 130,
   channels: [
     {
       key: 'value',
@@ -48,7 +50,7 @@ export const fog = defineView({
       min: 3,
       max: 36,
       step: 1,
-      default: 14,
+      default: 12,
       unit: 'months',
     },
   ],
@@ -61,13 +63,14 @@ export const fog = defineView({
     const map = c.keep('hex', () =>
       hexMap(
         leaves.map((l) => l.group.index),
-        leaves.map((l) => l.domain.index),
+        leaves.map((l) => l.tone),
         c.width,
         c.height,
       ),
     )
     const r = map.radius
-    const veil = c.theme.dark ? '#5B6D76' : '#E9EEF0'
+    // Warm, so that nobody takes old data for a low value.
+    const veil = c.theme.dark ? '#5B6D76' : '#E8E1D6'
     const old = leaves.map((l) => {
       const a = age.of(l)
       return a === undefined ? 1 : clamp(((a + plus) / good - 0.357) / 1.071, 0, 1)
@@ -81,8 +84,17 @@ export const fog = defineView({
         h('feGaussianBlur', { stdDeviation: (r * 0.15).toFixed(1) }),
       ),
     )
+    // Move a colour a little when it is too near the tone of the text after the fog covers a part of it.
+    const thick = old.map((v) => v * 0.97)
+    const fills = leaves.map((l, i) => c.plate(mix(c.scale(m.part(l)), veil, thick[i])))
+    const under = leaves.map((l, i) => {
+      const plain = c.scale(m.part(l))
+      return thick[i] < 0.6 && fills[i] !== mix(plain, veil, thick[i])
+        ? mix(veil, fills[i], 1 / (1 - thick[i]))
+        : plain
+    })
     const side = (at: readonly number[], a: number, b: number) => at[a] === at[b]
-    const domainOf = leaves.map((l) => l.domain.index)
+    const domainOf = leaves.map((l) => l.tone)
     const edges = domains.map(() => '')
     let border = ''
     leaves.forEach((l, i) => {
@@ -92,11 +104,11 @@ export const fog = defineView({
       map.near[i].forEach((o, k) => {
         if (o >= 0 && side(domainOf, i, o)) return
         border += draw([outer[k], outer[(k + 1) % 6]], false)
-        edges[l.domain.index] += draw([inside[k], inside[(k + 1) % 6]], false)
+        edges[l.tone] += draw([inside[k], inside[(k + 1) % 6]], false)
       })
     })
     c.add(
-      leaves.map((l, i) => path(draw(hexagon(...map.centers[i], r - 1)), { fill: c.scale(m.part(l)) })),
+      leaves.map((l, i) => path(draw(hexagon(...map.centers[i], r - 1)), { fill: under[i] })),
       edges.map((d, i) =>
         path(d, {
           fill: 'none',
@@ -124,8 +136,8 @@ export const fog = defineView({
       }),
       leaves.map((l, i) => {
         const [x, y] = map.centers[i]
-        const bare = c.on(c.scale(m.part(l)))
-        const ink = old[i] < 0.16 ? bare : c.on(old[i] > 0.4 ? veil : c.ground)
+        // The fog lies on the colour, so the text must be readable on both together.
+        const ink = c.on(fills[i])
         const fit = c.text.place(l.short, {
           width: r * 1.46,
           height: r * 0.9,
@@ -174,9 +186,12 @@ export const fog = defineView({
       items: domains.map((d) => ({ label: d.short, color: c.color(d), shape: 'line' })),
     })
     c.scaleLegend(m)
-    c.legends.push({ type: 'items', items: [{ label: 'Old data', color: veil }] })
+    c.legends.push({ type: 'items', items: [{ label: 'Old data (?)', color: veil }] })
     c.find(
-      (plus ? 'In ' + count(plus, 'month') + ', with no new assessments, ' : 'Today, ') +
+      // The date of the model is not always the day on which a person reads it.
+      (plus
+        ? 'After ' + count(plus, 'month') + ' with no new assessments, '
+        : 'In ' + month(c.atlas.today()) + ', ') +
         clear.length +
         ' of ' +
         leaves.length +

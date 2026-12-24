@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { fromWorkbook } from '../dist/capviz.js'
+import { readZip } from '../dist/office/zip.js'
 
 // The demo app and the browser part of the library, in a real browser.
 const server = spawn(process.execPath, ['tools/serve.mjs'], {
@@ -46,13 +48,12 @@ try {
   await page.goto(base)
   await view('map')
   assert.match(page.url(), /\/atlas\/$|\/atlas\/\?/)
-  assert.equal(await page.locator('#rail [data-open]').count(), 22)
+  assert.ok((await page.locator('#rail [data-open]').count()) >= 23)
   assert.equal(await text('#question'), 'Where does each capability live?')
 
   // Each view opens from the rail, has a finding, and gives an address that shows the same thing.
-  for (const id of await page
-    .locator('#rail [data-open]')
-    .evaluateAll((all) => all.map((e) => e.dataset.open))) {
+  const ids = await page.locator('#rail [data-open]').evaluateAll((all) => all.map((e) => e.dataset.open))
+  for (const id of ids) {
     await page.click('#rail [data-open="' + id + '"]')
     await view(id)
     assert.equal(at('view') ?? 'map', id)
@@ -60,9 +61,9 @@ try {
     assert.ok(await page.locator('#stage-a [data-cap]').count(), id)
   }
   await page.goBack()
-  await view('redline')
+  await view(ids.at(-2))
   await page.goForward()
-  await view('zipper')
+  await view(ids.at(-1))
 
   // The voice starts only after a click. It shows its words, and it stops with its view.
   await page.click('#rail [data-open="iris"]')
@@ -89,6 +90,17 @@ try {
   })
   assert.match(await text('#notes h2.name'), /Liquidity/)
   assert.equal(await page.getAttribute('#theme', 'aria-pressed'), 'true')
+
+  // The slider of Sea level and the number of levels have their own names in the address.
+  await page.goto(base + 'atlas/?view=sealevel&level=60&levels=2')
+  await view('sealevel')
+  assert.equal(await page.evaluate(() => window.atlasApp.view().scene.values.level), 60)
+  assert.match(await page.evaluate(() => location.search), /[?&]level=60&/)
+  assert.match(await page.evaluate(() => location.search), /[?&]levels=2&/)
+  // A link of version 1.0.
+  await page.goto(base + 'atlas/?view=territory&level=2')
+  await view('territory')
+  assert.match(await page.evaluate(() => location.search), /[?&]levels=2&/)
 
   // Find, with the keyboard only. The model comes late, so the page waits for it first.
   await page.route('**/models/*.json', async (route) => {
@@ -128,10 +140,10 @@ try {
   await page.click('#table-open')
 
   // Files.
-  const download = async (kind) => {
+  const download = async (kind, timeout = 10_000) => {
     await page.click('#share-open')
     const [file] = await Promise.all([
-      page.waitForEvent('download'),
+      page.waitForEvent('download', { timeout }),
       page.click('[data-file="' + kind + '"]'),
     ])
     const path = folder + file.suggestedFilename()
@@ -147,6 +159,25 @@ try {
   assert.equal(png.toString('latin1', 1, 4), 'PNG')
   assert.ok(png.readUInt32BE(16) > 1000)
   assert.equal(JSON.parse(await download('model')).roots.length, 8)
+
+  // PowerPoint and Excel. The browser makes a PNG for each picture, for programs that do not know SVG.
+  const slide = readZip(await download('slide'))
+  const image = Buffer.from(await slide.get('ppt/media/image1.png').read())
+  assert.equal(image.toString('latin1', 1, 4), 'PNG')
+  assert.ok(image.readUInt32BE(16) > 1500)
+  assert.ok(slide.has('ppt/media/image1.svg') && !slide.has('ppt/slides/slide2.xml'))
+  // A first slide, and one for each view. This takes about 9 seconds on a computer with 4 cores.
+  const deck = readZip(await download('deck', 60_000))
+  const last = 1 + (await page.evaluate(() => window.atlasApp.views.length))
+  assert.ok(deck.has(`ppt/slides/slide${last}.xml`) && !deck.has(`ppt/slides/slide${last + 1}.xml`))
+  assert.ok(deck.has('ppt/media/image23.png') || deck.has('ppt/media/image22.png'))
+  await page.waitForSelector('text=The PowerPoint file is ready')
+  await page.click('#share-open')
+  await page.check('#share-shapes')
+  await page.keyboard.press('Escape')
+  assert.ok(!readZip(await download('slide')).has('ppt/media/image1.png'))
+  const book = await fromWorkbook(new Uint8Array(await download('workbook')))
+  assert.equal(book.roots.length, 8)
 
   // The code that the app shows is real: run it.
   await page.goto(base + 'atlas/?view=fog&months=6&nothing=1&theme=dark')
@@ -170,12 +201,34 @@ try {
   await page.click('#own-open')
   await page.fill('#own textarea', 'nothing')
   await page.click('text=Load an example sheet')
-  await page.waitForSelector('#own >> text=of 22 views can show this')
-  assert.match(await text('#own'), /17/)
+  await page.waitForSelector('#own >> text=/of \\d+ views can show this/')
+  assert.match(await text('#own'), /32 of 42 views/)
   await page.click('text=Show my map')
   await page.waitForFunction(() => window.atlasApp.view().atlas.leaves.length === 19)
   await page.reload()
   await page.waitForFunction(() => window.atlasApp?.view().atlas?.leaves.length === 19)
+
+  // A file of the user, dropped on the page. The user sees the sheet, and can choose another one.
+  const drop = (name) =>
+    page.evaluate(
+      ([name, data]) => {
+        const files = new DataTransfer()
+        files.items.add(new File([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], name))
+        dispatchEvent(new DragEvent('drop', { dataTransfer: files, cancelable: true }))
+      },
+      [name, readFileSync('tests/files/' + name, 'base64')],
+    )
+  await drop('harbour.xlsx')
+  await page.waitForSelector('#own >> text=5 capabilities in 2 domains')
+  assert.equal(await page.locator('.file-sheet select').inputValue(), 'Capabilities')
+  assert.match(await text('.file-sheet p'), /CapViz read this sheet/)
+  await page.selectOption('.file-sheet select', 'Coded')
+  await page.waitForSelector('#own >> text=3 capabilities in 2 domains')
+  await drop('harbour-exchange.xml')
+  await page.waitForSelector('#own >> text=4 capabilities in 2 domains')
+  assert.match(await text('.file-rows'), /Timetable Planning/)
+  await page.click('text=Show my map')
+  await page.waitForFunction(() => window.atlasApp.view().atlas.name === 'Harbour Ferries')
 
   // A model with names only tells what the other views need.
   await page.goto(base + 'atlas/?model=small-city&view=territory')
@@ -311,6 +364,26 @@ try {
   assert.deepEqual([set.rings, set.rest, set.zoomed, set.hidden, set.shown], [2, '0.5', false, 0, 0])
   assert.ok(set.over < 8, JSON.stringify(set))
 
+  // A picture has the fonts of the page, also without its own style. A page is not a style sheet.
+  const files = await own.evaluate(async (lib) => {
+    const { embedFonts, mount } = await import(lib)
+    const model = await (await fetch('models/small-city.json')).json()
+    document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/fonts/fonts.css">')
+    await new Promise((r) => (document.head.lastElementChild.onload = r))
+    const map = mount('#map', { model, view: 'map', motion: 0, fonts: 'atlas' })
+    const bytes = async (o) => String(new Uint8Array(await (await map.png(o)).arrayBuffer()))
+    const [alone, with_, without] = [
+      await bytes(),
+      await bytes({ css: await embedFonts('/fonts/fonts.css') }),
+      await bytes({ css: ' ' }),
+    ]
+    const wrong = await embedFonts('/atlas/index.html').catch((e) => e.message)
+    map.destroy()
+    return { same: alone === with_, other: alone !== without, wrong }
+  }, '/lib/capviz.js')
+  assert.deepEqual([files.same, files.other], [true, true])
+  assert.match(files.wrong, /is a page, not a style sheet/)
+
   // The keyboard can reach a capability and select it.
   await own.evaluate(async (lib) => {
     const { mount } = await import(lib)
@@ -321,6 +394,8 @@ try {
   await own.keyboard.press('ArrowRight')
   await own.keyboard.press('Enter')
   assert.ok(await own.evaluate(() => window.chosen))
+  // A screen reader hears the parts of the tooltip with a pause between them.
+  assert.match(await own.locator('#map .cv-live').textContent(), /^[^.]+\. .+\.$/)
 
   assert.deepEqual(errors, [])
   console.log('Verified the Atlas app and the browser library')

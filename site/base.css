@@ -1,0 +1,363 @@
+/* Until the fonts arrive, the text stands in Arial with the width and the height of the real font.
+   So the lines do not move when the fonts change. */
+@font-face {
+  font-family: 'Text Before';
+  font-weight: 100 450;
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  size-adjust: 103.4%;
+  ascent-override: 95.9%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Text Before';
+  font-weight: 451 1000;
+  src: local('Arial Bold'), local('Liberation Sans Bold'), local('Roboto Bold');
+  size-adjust: 100%;
+  ascent-override: 99.2%;
+  descent-override: 31%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Sign Before';
+  font-weight: 100 1000;
+  src: local('Arial Bold'), local('Liberation Sans Bold'), local('Roboto Bold');
+  size-adjust: 84.1%;
+  ascent-override: 118.8%;
+  descent-override: 23.8%;
+  line-gap-override: 0%;
+}
+:root {
+  --ink: #102b35;
+  --night: #0e2430;
+  --quiet: #46606a;
+  --jade: #087961;
+  --deep: #05503f;
+  --sun: #ffcf4a;
+  --line: #ccd8dc;
+  --sign: 'Barlow Semi Condensed', 'Sign Before', 'Arial Narrow', Arial, sans-serif;
+  --text: 'DM Sans', 'Text Before', 'Segoe UI', Arial, sans-serif;
+  --gutter: max(clamp(20px, 5vw, 88px), env(safe-area-inset-left, 0px));
+  color: var(--ink);
+  background: #fff;
+  font: 18px/1.5 var(--text);
+  scroll-padding-top: 64px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    scroll-behavior: smooth;
+  }
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+body {
+  margin: 0;
+  overflow-x: clip;
+}
+h1,
+h2,
+p,
+figure,
+ul,
+fieldset,
+pre {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+h1,
+h2 {
+  font-family: var(--sign);
+  font-weight: 700;
+  line-height: 0.96;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(50px, 7.2vw, 128px);
+}
+h2 {
+  font-size: clamp(42px, 5.4vw, 92px);
+}
+p {
+  text-wrap: pretty;
+}
+a {
+  color: inherit;
+  text-underline-offset: 4px;
+}
+button,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+/* With only a colour, Safari puts white text on its own white control. So the arrow is ours too.
+   The library styles the controls of a view later, so this rule must be stronger. */
+:root:root body select {
+  appearance: none;
+  padding-right: 34px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(-45deg, transparent 50%, currentColor 50%);
+  background-position:
+    right 18px center,
+    right 13px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+[hidden] {
+  display: none !important;
+}
+:focus-visible {
+  outline: 3px solid var(--sun);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--ink);
+}
+.skip {
+  position: fixed;
+  z-index: 20;
+  left: 12px;
+  top: -80px;
+  padding: 12px 18px;
+  background: var(--sun);
+  color: var(--ink);
+}
+.skip:focus {
+  top: 12px;
+}
+
+/* Bar */
+.bar {
+  position: fixed;
+  z-index: 10;
+  inset: 0 0 auto;
+  height: 64px;
+  padding-inline: var(--gutter);
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  font-size: 16px;
+  font-weight: 550;
+  color: var(--bar-ink, var(--ink));
+  background: var(--bar, transparent);
+}
+.bar a {
+  white-space: nowrap;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.bar nav {
+  display: flex;
+  gap: 26px;
+  margin-inline: auto 0;
+}
+.bar nav a:hover {
+  text-decoration: underline;
+}
+.brand {
+  gap: 10px;
+  font: 700 26px/1 var(--sign);
+}
+.go {
+  padding: 0 18px;
+  border-radius: 6px;
+  background: var(--bar-ink, var(--jade));
+  color: var(--bar, #fff);
+}
+.go:hover {
+  opacity: 0.85;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 54px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--jade);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.button:hover {
+  background: var(--deep);
+}
+.button.quiet {
+  background: transparent;
+  color: inherit;
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.button.quiet:hover {
+  background: rgb(128 128 128 / 0.18);
+}
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.link {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Footer */
+footer {
+  padding: 48px var(--gutter) 56px;
+  background: var(--ink);
+  color: #cfdde2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 32px 80px;
+  font-size: 16px;
+}
+footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  justify-content: flex-end;
+  align-content: flex-start;
+}
+footer nav a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* The menu takes the place of the links in a narrow window. */
+.menu {
+  display: none;
+  position: relative;
+  margin-left: auto;
+}
+.menu summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
+  list-style: none;
+  cursor: pointer;
+}
+.menu summary::-webkit-details-marker {
+  display: none;
+}
+.menu summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 9px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+.menu[open] summary::after {
+  margin-top: 5px;
+  rotate: 225deg;
+}
+.menu div {
+  position: absolute;
+  right: 0;
+  top: 52px;
+  width: 220px;
+  padding: 8px 20px;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 10px 40px rgb(16 43 53 / 0.3);
+}
+.menu div a {
+  display: flex;
+  min-height: 48px;
+}
+@media (max-width: 960px) {
+  .bar {
+    gap: 14px;
+  }
+  .bar nav {
+    display: none;
+  }
+  .menu {
+    display: block;
+  }
+}
+@media (max-width: 820px) {
+  footer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  footer nav {
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 400px) {
+  .bar .go {
+    padding: 0 12px;
+  }
+  /* The list is wider than the room at the left of the button. So it starts at the end of the bar. */
+  .menu {
+    position: static;
+  }
+  .menu div {
+    right: 12px;
+    top: 60px;
+  }
+  .brand {
+    font-size: 22px;
+  }
+}
+@media (max-width: 360px) {
+  .bar {
+    gap: 6px;
+    padding-inline: 12px;
+    font-size: 15px;
+  }
+  .bar .go {
+    flex: none;
+    padding: 0 10px;
+  }
+  .brand {
+    gap: 6px;
+    font-size: 20px;
+  }
+  .brand img {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+/* On paper, a fixed bar comes back on each sheet and covers the text. A browser also leaves out the
+   dark grounds, so light text gets the dark ink. */
+@media print {
+  .bar,
+  .skip,
+  .voiceBar {
+    display: none !important;
+  }
+  body {
+    padding-top: 0;
+  }
+  pre,
+  pre *,
+  .button,
+  footer {
+    color: var(--ink) !important;
+  }
+  .button {
+    box-shadow: inset 0 0 0 1px;
+  }
+}

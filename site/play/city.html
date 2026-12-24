@@ -1,0 +1,1181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bank city at night</title>
+<meta name="claude:search" content="A capability map as an isometric city at night. Each capability is a building, its height is the yearly cost and its lit windows are the maturity. The player is the inspector, opens some doors and marks the five most dangerous buildings. The player can change the rule for danger. The result is a one-page inspection report with a picture of the city. It builds a city from your own model, and a presenter can fly through it.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>
+  :root {
+    --ink: #10302f; --soft: #46625f; --plate: #fbfdfc; --quiet: #e3ecea; --line: #c6d6d3; --danger: #cf3417; --found: #0f6f5a; --sign: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
+    --kit-paper: #fbfdfc; --kit-ink: #10302f; --kit-fault: #a52a10;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0d393d; color: var(--ink); font: 400 16px/1.4 'DM Sans', system-ui, sans-serif; }
+  body { overflow: hidden; }
+  [hidden] { display: none !important; }
+  canvas#city { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
+  canvas.over { cursor: pointer !important; }
+  canvas.drag { cursor: grabbing !important; }
+  canvas#city:focus-visible { box-shadow: inset 0 0 0 4px #fff; }
+  .hud { position: fixed; z-index: 1; }
+  .plate { background: var(--plate); border-radius: 10px; box-shadow: 0 10px 30px rgb(4 28 30 / .32); }
+  h1, h2, h3, button, select, .sign { font-family: var(--sign); }
+  h1, h2, h3 { margin: 0; font-weight: 700; line-height: 1.05; text-wrap: balance; outline: 0; }
+  button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--quiet); color: var(--ink); font-weight: 600; font-size: 17px; line-height: 1.1; cursor: pointer; }
+  button:hover { background: #d2e0dd; }
+  :focus-visible { outline: 3px solid #fff; box-shadow: 0 0 0 6px var(--ink); }
+  .plate :focus-visible, #paper :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: none; }
+  button.main { background: var(--danger); color: #fff; }
+  button.main:hover { background: #b32a10; }
+  button:disabled { background: var(--quiet); color: var(--soft); cursor: default; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .row .main { flex: 1 0 auto; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  /* The title and the tools stand on the water */
+  #head { top: 22px; left: 28px; width: min(400px, calc(100vw - 150px)); pointer-events: none; color: var(--ink); transition: color .7s; }
+  .night #head { color: #fff; }
+  h1 { font-size: 50px; line-height: .98; }
+  #head p { margin: 12px 0 0; max-width: 37ch; font-size: 17px; line-height: 1.35; }
+  .near #head { top: 22px; left: 22px; width: auto; padding: 11px 16px; border-radius: 10px; background: var(--plate); color: var(--ink); }
+  .near h1 { font-size: 20px; line-height: 22px; } .near #head p { display: none; }
+  .tools { top: 22px; right: 22px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: min(480px, calc(100vw - 455px)); }
+  .tools :is(button, select) { background-color: var(--plate); box-shadow: 0 4px 14px rgb(4 28 30 / .28); } .tools select { width: 176px; border: 0; font-size: 17px; padding: 0 10px 0 12px; }
+  .tools button:hover { background: #e6efec; }
+  .tools .sq { width: 44px; padding: 0; font-size: 24px; }
+  #model { max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* The legend */
+  #key { left: 22px; bottom: 106px; width: 306px; max-height: calc(100vh - 322px); overflow: auto; font-size: 14px; }
+  #key summary { min-height: 44px; padding: 11px 16px; font: 600 17px/1.3 var(--sign); cursor: pointer; border-radius: 10px; }
+  #key dl { display: grid; grid-template-columns: 66px 1fr; gap: 4px 8px; margin: 0; padding: 0 16px 10px; line-height: 1.3; }
+  #key dt { font-weight: 700; } #key dd { margin: 0; }
+  #key .rule { margin: 0 16px; padding: 9px 0 3px; border-top: 1px solid var(--line); line-height: 1.35; }
+  #key .small { margin: 0; padding: 0 16px 12px; color: var(--soft); font-size: 13px; line-height: 1.35; }
+  select { min-height: 44px; padding: 0 10px; border: 1px solid #7d9793; border-radius: 8px; background: #fff; color: var(--ink); font-weight: 600; font-size: 16px; }
+  .link { min-height: 32px; min-height: 0; padding: 13px 0; margin: -13px 0; background: none; border-radius: 2px; text-decoration: underline; text-underline-offset: 3px; font: 600 14px/1.3 'DM Sans', sans-serif; } .link:hover { background: none; }
+
+  /* The marks */
+  #bar { left: 22px; right: 22px; bottom: max(18px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+  #slots { display: flex; flex: 1; gap: 8px; min-width: 0; }
+  #slots button { display: flex; flex: 0 1 auto; align-items: center; gap: 9px; min-width: 0; padding: 0 10px 0 7px; text-align: left; font-size: 15px; }
+  #slots i { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px dashed #7d9793; color: var(--soft); font: 700 17px/26px var(--sign); text-align: center; }
+  #slots button:disabled { background: none; padding: 0 4px; } #slots .full i { border: 0; background: var(--danger); color: #fff; line-height: 30px; }
+  #slots span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  #left { flex: none; width: 116px; margin-left: auto; font: 600 15px/1.15 var(--sign); }
+  #left u { display: block; height: 8px; margin-top: 5px; border-radius: 2px; text-decoration: none; background: linear-gradient(90deg, var(--ink) var(--left, 100%), #d3dfdc 0); }
+
+  /* A door, the rule and the caption of the flight */
+  #door, #ruler { left: 22px; bottom: 106px; width: 356px; max-height: calc(100vh - 130px); overflow: auto; padding: 18px 18px 16px; }
+  h2 { font-size: 28px; }
+  .where { margin: 4px 0 12px; color: var(--soft); font-size: 14px; }
+  #door .few { display: none; } /* only where the bar has no place for the number of doors */
+  #door dl { display: grid; grid-template-columns: 92px 1fr; gap: 8px 10px; margin: 0 0 12px; font-size: 15px; line-height: 1.3; }
+  #door dt { color: var(--soft); overflow-wrap: anywhere; } #door dd { margin: 0; }
+  dd s { display: block; width: 150px; height: 10px; margin-top: 4px; text-decoration: none; background: linear-gradient(90deg, var(--ink) var(--v), #d3dfdc 0); -webkit-mask: repeating-linear-gradient(90deg, #000 0 27px, transparent 27px 30.7px); mask: repeating-linear-gradient(90deg, #000 0 27px, transparent 27px 30.7px); }
+  .score { margin: 0 0 14px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 15px; } .score b { display: block; font: 700 24px/1.1 var(--sign); }
+  .three { display: flex; border-radius: 8px; background: var(--quiet); }
+  .three label { flex: 1; min-height: 44px; display: grid; place-content: center; border-radius: 8px; font: 600 15px/1 var(--sign); text-align: center; cursor: pointer; }
+  .three label:hover { background: #d2e0dd; } .three label:has(:checked) { background: var(--ink); color: #fff; } .three label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .three input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .part { display: grid; grid-template-columns: 96px 1fr; align-items: center; margin-bottom: 6px; font-size: 15px; line-height: 1.15; } #ruler .part { grid-template-columns: 1fr; gap: 4px; margin-bottom: 10px; }
+  .formula { margin: 10px 0; font-size: 14px; line-height: 1.35; }
+  #caption { left: 50%; bottom: 26px; translate: -50% 0; width: min(860px, calc(100vw - 32px)); padding: 20px 24px 16px; }
+  #caption h2 { font-size: 34px; } #caption p { margin: 8px 0 14px; font-size: 19px; line-height: 1.35; min-height: 52px; }
+  #caption .row { align-items: center; } #caption .where { margin: 0 0 0 auto; } #caption .main { flex: none; }
+  #hour { top: 22px; left: 28px; color: #fff; pointer-events: none; font: 700 50px/1 var(--sign); font-variant-numeric: tabular-nums; } #hour small { display: block; margin-top: 8px; font: 400 18px/1.3 'DM Sans', sans-serif; max-width: 24ch; }
+
+  /* The result beside the city */
+  #report { right: 22px; top: 22px; max-height: calc(100% - 44px); width: 408px; padding: 22px; overflow: auto; }
+  .report .tools { right: 452px; }
+  .report .tools :is(#model, #tour, #rule, #find), .near .tools #rule { display: none; }
+  .report #head p { display: none; }
+  #report h2 { font-size: 38px; }
+  #report h3 { font-size: 20px; margin: 18px 0 8px; }
+  #report p { margin: 9px 0; font-size: 15px; }
+  #report ol { margin: 12px 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+  #report ol li { border-bottom: 1px solid var(--line); }
+  #report ol button { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 6px 4px; border-radius: 0; background: none; text-align: left; }
+  #report ol button:hover { background: #edf4f2; }
+  #report ol i { width: 28px; height: 28px; border-radius: 50%; background: var(--danger); color: #fff; font: 700 16px/28px var(--sign); text-align: center; } #report ol .ok i { background: var(--found); }
+  #report ol small { display: block; font: 400 13px/1.3 'DM Sans', sans-serif; color: var(--soft); }
+  #report ol em { font: 600 15px/1 var(--sign); }
+  #report details { margin: 8px 0; font-size: 15px; } #report summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  #report .small { font-size: 13px; color: var(--soft); }
+
+  /* The report on paper */
+  #paper { position: fixed; inset: 0; z-index: 5; overflow: auto; background: #cfdedb; padding: 20px 20px 40px; }
+  #paper .acts { max-width: 820px; margin: 0 auto 14px; } #paper .acts button { background: #b5cbc7; } #paper .acts button:hover { background: #a5bfba; } #paper .acts .main { flex: none; background: var(--ink); } #paper .acts .main:hover { background: #1d4a48; }
+  .sheet { max-width: 820px; margin: 0 auto; padding: 34px 40px 28px; background: #fff; font-size: 14px; line-height: 1.4; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sheet > header { position: static; width: auto; display: flex; justify-content: space-between; gap: 24px; align-items: flex-end; padding-bottom: 10px; border-bottom: 3px solid var(--ink); color: var(--ink); pointer-events: auto; }
+  .sheet > header h2 { font-size: 34px; } .sheet > header p { flex: none; max-width: none; margin: 0; font-size: 13px; line-height: 1.35; text-align: right; }
+  .sheet .lead { margin: 12px 0 6px; font: 600 21px/1.25 var(--sign); }
+  .sheet .together { margin: 0; } .sheet .wide { position: relative; }
+  .sheet img { margin-top: 12px; display: block; width: 100%; height: auto; background: #0d393d; }
+  .sheet h3 { font-size: 18px; margin: 16px 0 5px; } .sheet p { margin: 0 0 4px; }
+  .sheet .five { list-style: none; margin: 12px 0 0; padding: 0; }
+  .sheet .five li { display: grid; grid-template-columns: 34px minmax(0, 1fr) 150px; gap: 0 12px; padding: 8px 0 7px; border-bottom: 1px solid var(--line); break-inside: avoid; }
+  .sheet .five i { width: 28px; height: 28px; border-radius: 50%; background: var(--danger); color: #fff; font: 700 17px/28px var(--sign); text-align: center; }
+  .sheet .five h4 { margin: 0; font: 600 17px/1.2 var(--sign); } .sheet .five h4 small { font: 400 13px/1.2 'DM Sans', sans-serif; color: var(--soft); }
+  .sheet .five p { margin: 2px 0 0; font-size: 13px; line-height: 1.35; }
+  .fill { display: grid; align-content: space-between; gap: 20px; padding-top: 16px; } .fill span { border-top: 1px solid var(--ink); padding-top: 2px; font-size: 13px; line-height: 1.2; }
+  .sheet table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.2; }
+  .sheet th { padding: 3px 4px; font-weight: 500; vertical-align: bottom; border-bottom: 1px solid var(--ink); } .sheet td { padding: 3px 4px; text-align: center; border-bottom: 1px solid var(--line); }
+  .sheet :is(th, td):first-child { text-align: left; padding-left: 0; } .sheet td:first-child { white-space: nowrap; max-width: 210px; overflow: hidden; text-overflow: ellipsis; } .sheet .now { background: #e3ecea; }
+  .sheet td b { display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: var(--danger); } .sheet td b.tie { background: none; border: 2px solid var(--danger); }
+  .sheet .small { margin-top: 12px; font-size: 13px; line-height: 1.4; color: var(--soft); }
+
+  @media screen and (max-width: 900px) { #report { left: 0; right: 0; top: 44%; bottom: 0; max-height: none; width: auto; padding: 18px max(16px, calc(50vw - 330px)); border-radius: 14px 14px 0 0; } .report #head, .report .tools { display: none; } }
+  @media (max-width: 1180px) { .report .tools :is(#in, #out) { display: none; } }
+  @media (max-width: 1080px) { #slots span { display: none; } #slots button { flex: none; padding: 0 7px; } }
+  @media screen and (max-width: 760px) {
+    #head { top: 14px; left: 16px; width: calc(100vw - 32px); } h1 { font-size: 34px; } #head p { margin-top: 6px; max-width: none; font-size: 15px; } .near #head { top: 12px; left: 12px; }
+    .tools { top: auto; left: 12px; right: auto; bottom: 88px; width: min(366px, 100vw - 24px); max-width: none; } .tools::before { content: ''; order: 1; width: 134px; } #tour, #sun { order: 1; } #model, #find, #rule { order: 2; } .tools .sq { display: none; } .tools button { padding: 0 9px; font-size: 16px; } #model { max-width: 120px; } .tools select { flex: 1; min-width: 0; font-size: 16px; }
+    #key { left: 12px; bottom: 140px; width: 134px; max-height: calc(100dvh - 160px); } #key summary { padding: 11px 12px; font-size: 16px; } #key[open] { bottom: 88px; width: calc(100vw - 24px); max-width: 366px; } #key[open] { z-index: 3; }
+    #bar { left: 12px; right: 12px; bottom: 12px; padding: 8px; gap: 6px; } #slots { gap: 0; } #slots button { padding: 0; min-width: 40px; justify-content: center; background: none; } #left { display: none; } #door .few { display: inline; }
+    #bar > button { padding: 0 8px; font-size: 16px; } #file { width: 80px; }
+    #door, #ruler { left: 12px; right: 12px; bottom: 80px; width: auto; max-height: 62dvh; padding: 14px; z-index: 2; } #door h2, #ruler h2 { font-size: 23px; } #door dl { gap: 4px 10px; margin-bottom: 8px; font-size: 14px; } .score { margin-bottom: 10px; padding-top: 7px; }
+    #report h2 { font-size: 32px; }
+    #hour { top: 14px; left: 16px; font-size: 34px; } #hour small { font-size: 15px; }
+    #caption { bottom: 12px; padding: 14px; } #caption h2 { font-size: 26px; } #caption p { font-size: 16px; min-height: 66px; margin-bottom: 10px; } #caption .where { display: none; } #caption button { padding: 0 12px; }
+    #paper { padding: 12px 8px 30px; } .sheet { padding: 20px 14px; } .sheet > header { display: block; } .sheet > header p { text-align: left; margin-top: 6px; } .sheet .five li { grid-template-columns: 34px minmax(0, 1fr); } .fill { grid-column: 2; grid-template-columns: 1fr 1fr; padding-top: 26px; } .sheet .wide { overflow-x: auto; }
+  }
+  @media (max-width: 420px) { #slots { justify-content: space-between; } #slots i { width: 26px; height: 26px; line-height: 22px; font-size: 15px; } #slots button { min-width: 26px; } #bar > button { padding: 0 6px; } #file { width: 74px; } #slots .full i { line-height: 26px; } }
+  @media print { body > :not(#paper), #paper .acts { display: none !important; } }
+</style>
+<style id="print" media="print">
+  @page { size: A4; margin: 9mm 11mm; }
+  html, body { height: auto; overflow: visible; background: none; }
+  #paper { position: static; overflow: visible; padding: 0; background: none; }
+  .sheet { max-width: none; margin: 0; padding: 0; font-size: 11.5px; line-height: 1.3; zoom: var(--fit, 1); }
+  .sheet > header { padding-bottom: 5px; border-bottom-width: 2px; } .sheet > header h2 { font-size: 26px; } .sheet > header p { font-size: 10.5px; line-height: 1.25; } .sheet .lead { font-size: 18px; margin: 7px 0 4px; }
+  .sheet img { width: auto; height: var(--pic, 294px); margin: 7px auto 0; }
+  .sheet .five { margin-top: 2px; } .sheet .five li { padding: 5px 0 4px; } .sheet .five h4 { font-size: 15px; } .sheet .five h4 small, .sheet .five p { font-size: 11px; line-height: 1.28; } .sheet .five p { margin-top: 1px; } .fill { gap: 12px; padding-top: 13px; } .fill span { font-size: 10.5px; }
+  .sheet h3 { font-size: 15px; margin: 9px 0 2px; } .sheet table { font-size: 11px; } .sheet :is(th, td) { padding-block: 1.5px; } .sheet td b { width: 9px; height: 9px; } .sheet .small { font-size: 10.5px; line-height: 1.28; margin-top: 7px; }
+</style>
+</head>
+<body class="play">
+<canvas id="city" tabindex="0" role="application" aria-label="Map of the city. Arrow keys move from building to building. Enter opens a door. M marks a building. N changes day and night."></canvas>
+<header id="head" class="hud"><h1 tabindex="-1">Where would you not walk at night?</h1><p></p></header>
+<div class="hud tools"><button id="model" aria-haspopup="dialog"></button><button id="tour">Fly through</button><button id="sun">Day view</button><button id="in" class="sq" aria-label="Zoom in">+</button><button id="out" class="sq" aria-label="Zoom out">−</button><select id="find" aria-label="Go to a building"></select><button id="rule">Rule</button></div>
+<details id="key" class="hud plate"><summary>How to read it</summary><div></div></details>
+<section id="door" class="hud plate" aria-label="Open door" hidden></section>
+<section id="ruler" class="hud plate" aria-label="The rule for danger" hidden></section>
+<div id="bar" class="hud plate"><div id="slots"></div><div id="left"></div><button id="again">Restart</button><button id="file"></button></div>
+<div id="hour" class="hud" hidden></div>
+<section id="report" class="hud plate" aria-label="Result" hidden></section>
+<section id="caption" class="hud plate" aria-label="Flight through the city" hidden></section>
+<main id="paper" hidden></main>
+<p id="say" class="sr" role="status"></p>
+
+<script type="module">
+import * as kit from './kit.js';
+import * as rules from './city-rules.js';
+
+const { el } = kit, { dice, hash, count, list, num, low, big, word } = rules;
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/* ---------- 1. The city of one model ---------- */
+const TOP = 5, BLOCK = 3, STREET = 1.5, EDGE = 1.2, QUAY = .9, FLOOR = .27, CARS = 260;
+let game, city, caps, districts, SX, SY, cols, rows, blocks, parks, trees, standing, cars, flow, version = 0;
+const start = i => EDGE + i * (BLOCK + STREET), road = (i, n) => i === 0 ? EDGE / 2 : i === n ? start(n - 1) + BLOCK + EDGE / 2 : start(i) - STREET / 2;
+const roadX = i => road(i, cols), roadY = j => road(j, rows);
+const LOTS = { 1: [[1.5, 1.45]], 2: [[.8, .8], [2.2, 2.2]], 3: [[.8, .8], [2.2, .8], [.8, 2.2]], 4: [[.8, .8], [2.2, .8], [.8, 2.2], [2.2, 2.2]], 5: [[.52, .8], [1.5, .8], [2.48, .8], [.8, 2.25], [2.2, 2.25]] };
+const FREE = { 1: [], 2: [[2.2, .8], [.8, 2.2]], 3: [[2.2, 2.2]], 4: [], 5: [] };
+const STYLES = [ // one kind of architecture for each domain
+  { roof: 'gable', walls: ['#e3a93f', '#cf5f45', '#5b93ab', '#f1e4cd', '#cc8092'], tile: '#a5452f', pitch: .25, w: .12, h: .15, accent: '#cf5f45' },
+  { roof: 'saw', walls: ['#b9684c', '#c98e6c', '#a8594a'], tile: '#5f7476', pitch: .3, w: .2, h: .15, accent: '#a8594a' },
+  { roof: 'mansard', walls: ['#f3e8d6', '#ead7bd', '#f0dccb'], tile: '#566d80', pitch: .22, w: .1, h: .17, accent: '#3f73a0' },
+  { roof: 'barrel', walls: ['#d5d8cb', '#c3cdc2', '#dccfae'], tile: '#3f8a84', pitch: .27, w: .19, h: .13, accent: '#3f8a84' },
+  { roof: 'crenel', walls: ['#d2c4a6', '#c2b69d', '#dccdb0'], tile: '#8d6a56', pitch: .28, w: .09, h: .17, arch: true, accent: '#9a7a3f' },
+  { roof: 'dome', walls: ['#eee6d4', '#e3dac6', '#f3ecdf'], tile: '#64ab95', pitch: .25, w: .1, h: .17, arch: true, accent: '#4d9a83' },
+  { roof: 'flat', walls: ['#86aeb9', '#9cc0c6', '#789fb0'], tile: '#c3d2d2', pitch: .17, w: .15, h: .19, accent: '#5d8fa3' },
+  { roof: 'hip', walls: ['#d9b27a', '#c99a68', '#e4c998'], tile: '#7d9a56', pitch: .25, w: .13, h: .15, accent: '#7d9a56' },
+];
+const ROOF = { gable: .42, saw: .3, mansard: .34, barrel: .4, crenel: .3, dome: .62, flat: .2, hip: .4 };
+
+/** Build the city of a model: places, buildings, trees, and one car for each link. */
+function raise(next) {
+  game = next; city = rules.readCity(next.atlas); caps = city.caps; version++;
+  const plan = rules.planCity(city); ({ cols, rows, districts } = plan);
+  SX = start(cols - 1) + BLOCK + EDGE; SY = start(rows - 1) + BLOCK + EDGE;
+  [...districts].sort((p, q) => q.tall - p.tall).forEach((d, i) => { d.style = STYLES[[6, 3, 2, 5, 0, 4, 7, 1][i % 8]]; }); // glass towers for the tallest domain
+  blocks = plan.blocks.map(({ i, j, district, caps: here }) => {
+    const lots = LOTS[here.length];
+    here.forEach((b, n) => {
+      const r = dice(hash(b.id) + 1), { style } = district, size = .68 + (b.importance ?? 3) * .11, thin = here.length === 5 && n < 3 ? .76 : .94 + r() * .12;
+      Object.assign(b, { x: start(i) + lots[n][0], y: start(j) + lots[n][1], w: size * thin, d: size / thin, street: lots[n][1] < 1.4 ? j : j + 1, front: lots[n][1] >= 1.4, style, district, wall: style.walls[Math.floor(r() * style.walls.length)], dim: 0, dimAt: 0, dimOn: false });
+      design(b, r);
+    });
+    return { x: start(i), y: start(j), style: district.style, free: FREE[here.length], single: here.length === 1 };
+  });
+  parks = plan.parks.map(p => ({ ...p, x: start(p.i) + BLOCK / 2, y: start(p.j) + BLOCK / 2, kind: p.kind % 4 }));
+  trees = plant(); standing = [...caps, ...trees].sort((p, q) => p.x + p.y - q.x - q.y);
+  cars = []; flow = [];
+  const some = Math.min(1, CARS / Math.max(1, city.links)), dense = city.links < CARS / 3;
+  for (const b of caps) for (const n of b.customers) {
+    n.route = route(b, n.cap); flow.push(n.route);
+    const r = dice(hash(b.id + n.cap.id)), off = r(), k = dense ? Math.max(1, Math.round(n.route.len / 13)) : r() < some ? 1 : 0;
+    for (let c = 0; c < k; c++) cars.push({ owner: b, route: n.route, s: n.route.len * ((c + off) / k % 1), speed: .85 + r() * .3 });
+  }
+  drive(0);
+}
+function plant() { // free places, street corners and parks
+  const all = [], r = dice(7), add = (x, y, s, kind = Math.floor(r() * 3)) => all.push({ tree: true, x, y, s, kind }), few = blocks.length > 40 ? .45 : .85;
+  for (const k of blocks) {
+    for (const [u, v] of k.free) for (let i = 0; i < 6; i++) add(k.x + u + Math.cos(i * 1.05) * .48, k.y + v + Math.sin(i * 1.05) * .48, .8 + r() * .4);
+    if (k.single) for (const [u, v] of [[.4, .4], [.35, 1.5], [.4, 2.6], [2.65, .4], [2.65, 1.5], [1.1, 2.7]]) add(k.x + u, k.y + v, .8 + r() * .4);
+    for (const [u, v] of [[1.5, 2.9], [2.9, 1.5], [.12, 2.9], [2.9, .12], [2.9, 2.9]]) if (r() < few) add(k.x + u, k.y + v, .55 + r() * .25);
+  }
+  for (const p of parks) {
+    if (p.kind === 0) for (let i = 0; i < 46; i++) { const a = r() * 6.28, q = .75 + r() * .72; add(p.x + Math.cos(a) * q, p.y + Math.sin(a) * q, .7 + r() * .7); }
+    if (p.kind === 1) for (let i = 0; i < 9; i++) { add(p.x - 1.4 + i * .35, p.y - 1.42, .7 + r() * .3); if (i % 2) add(p.x - 1.42, p.y - 1.4 + i * .35, .7 + r() * .3); }
+    if (p.kind === 2) for (const [u, v] of [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]]) add(p.x + u, p.y + v, .9 + r() * .3);
+    if (p.kind === 3) for (let i = 0; i < 25; i++) add(p.x - 1.16 + (i % 5) * .58, p.y - 1.16 + Math.floor(i / 5) * .58, .62 + r() * .2, 0);
+  }
+  return all;
+}
+
+/** The lamps in front of the door: one for each building that needs this one. They go along the front, and then around the corner. */
+function lampsOf(b) {
+  const { x0, x1, y0, y1 } = b.parts[0], n = b.customers.length, front = x1 - x0 + .1, side = y1 - y0 + .1, step = Math.min(.17, (front + side) / Math.max(1, n));
+  return Array.from({ length: n }, (_, i) => { const t = (i + .5) * step; return t < front ? [x1 + .05 - t, y1 + .05] : [x1 + .05, y1 + .05 - (t - front)]; });
+}
+// The parts of one building. All random choices are made here once, so that day and night show the same house.
+function design(b, r) {
+  const W = b.w / 2, D = b.d / 2, n = b.floors, split = n >= 8 ? [[0, Math.ceil(n * .34)], [.09, Math.ceil(n * .42)], [.19, n - Math.ceil(n * .34) - Math.ceil(n * .42)]] : [[0, n]];
+  let f = 0;
+  b.parts = split.map(([i, floors]) => { const v = { x0: -W + i, x1: W - i, y0: -D + i, y1: D - i, f0: f, f1: f += floors }; v.z0 = v.f0 * FLOOR + .06; v.z1 = v.f1 * FLOOR + .06; return v; });
+  b.wrap = b.maturity === undefined; b.lit = b.wrap ? 0 : clamp((b.maturity - 1) / (TOP - 1), 0, 1); b.box = null;
+  b.tall = n * FLOOR + .06; b.top = b.tall + (b.wrap ? .12 : ROOF[b.style.roof]); b.flag = b.importance >= TOP; b.seed = Math.floor(r() * 1e9);
+  b.windows = []; b.cracks = []; b.scaffold = 0; b.lamps = lampsOf(b);
+  if (b.wrap) return;
+  for (const v of b.parts) for (const side of 'LR') {
+    const len = side === 'L' ? v.x1 - v.x0 : v.y1 - v.y0, wide = Math.max(2, Math.floor((len - .06) / b.style.pitch)), step = len / wide;
+    for (let q = v.f0; q < v.f1; q++) for (let c = 0; c < wide; c++) if (q || side === 'R' || Math.abs((c + .5) / wide - .5) > .5 / wide + .01) b.windows.push({ v, side, u: step * (c + .5), z: (q - v.f0) * FLOOR + .06, order: r(), warm: r(), state: 'dark' });
+  }
+  const lit = Math.round(b.windows.length * b.lit);
+  [...b.windows].sort((p, q) => p.order - q.order).forEach((w, i) => { w.state = i < lit ? 'lit' : r() < (3.2 - b.maturity) * .34 ? 'board' : 'dark'; });
+  b.cracks = Array.from({ length: Math.max(0, Math.round((3.2 - b.maturity) * 3)) }, (_, i) => {
+    const v = b.parts[Math.floor(r() * b.parts.length)], side = i % 2 ? 'R' : 'L', len = side === 'L' ? v.x1 - v.x0 : v.y1 - v.y0, tall = v.z1 - v.z0;
+    let u = len * (.15 + r() * .7), z = tall; const line = [[u, z]];
+    while (z > tall * .25 && line.length < 9) { u = clamp(u + (r() - .5) * .2, .02, len - .02); z -= .06 + r() * .12; line.push([u, Math.max(0, z)]); }
+    return { v, side, line, patch: r() < .6 ? [u, tall * (.3 + r() * .5), .12 + r() * .14] : null };
+  });
+  b.scaffold = b.maturity <= 1.5 ? 1 : b.maturity <= 2 ? .8 : b.maturity <= 2.5 ? .5 : 0;
+}
+
+/* ---------- 2. Traffic: a car goes from a building to one that needs it ---------- */
+function route(a, b) {
+  const ya = roadY(a.street), yb = roadY(b.street), raw = [[a.x, a.front ? a.y + a.d / 2 + .1 : ya], [a.x, ya]];
+  if (a.street !== b.street) { let k = 0, far = Infinity;
+    for (let i = 0; i <= cols; i++) { const q = roadX(i), d = Math.abs(q - a.x) + Math.abs(q - b.x); if (d < far) [k, far] = [q, d]; }
+    raw.push([k, ya], [k, yb]); }
+  raw.push([b.x, yb], [b.x, b.front ? b.y + b.d / 2 + .1 : yb]);
+  const pts = raw.filter((p, i) => !i || Math.hypot(p[0] - raw[i - 1][0], p[1] - raw[i - 1][1]) > .01), way = pts.slice(1).map((p, i) => [Math.sign(Math.round((p[0] - pts[i][0]) * 100)), Math.sign(Math.round((p[1] - pts[i][1]) * 100))]);
+  const shift = way.map(([x, y]) => [-y * .2, x * .2]); // drive on the right
+  const lane = pts.map(([x, y], i) => { const s = i ? shift[i - 1] : [0, 0], t = shift[i] || [0, 0]; return [x + (s[0] || t[0]), y + (s[1] || t[1])]; });
+  const legs = lane.slice(1).map((p, i) => ({ from: lane[i], to: p, len: Math.hypot(p[0] - lane[i][0], p[1] - lane[i][1]), dir: way[i][0] > 0 ? 0 : way[i][0] < 0 ? 1 : way[i][1] > 0 ? 2 : 3 }));
+  return { lane, legs, len: Math.max(.1, legs.reduce((s, l) => s + l.len, 0)) };
+}
+function drive(dt) {
+  for (const c of cars) {
+    c.s = (c.s + dt * c.speed) % c.route.len; let s = c.s;
+    for (const l of c.route.legs) { if (s <= l.len) { const t = l.len ? s / l.len : 0; c.x = l.from[0] + (l.to[0] - l.from[0]) * t; c.y = l.from[1] + (l.to[1] - l.from[1]) * t; c.dir = l.dir; break; } s -= l.len; }
+  }
+}
+
+/* ---------- 3. Drawing tools. Light comes from the left. ---------- */
+const DUSK = [26, 74, 78], tones = new Map();
+function tone(hex, shade, mode) {
+  const key = hex + shade + (mode === 'day');
+  if (!tones.has(key)) {
+    const c = [1, 3, 5].map((i, k) => { const v = parseInt(hex.slice(i, i + 2), 16) * shade;
+      return Math.round(clamp(mode === 'day' ? v : v * .3 + DUSK[k] * .62 * (.45 + shade * .55), 0, 255)); });
+    tones.set(key, `rgb(${c})`);
+  }
+  return tones.get(key);
+}
+function pen(ctx, U, ox, oy, mode) {
+  const pt = (x, y, z = 0) => [ox + (x - y) * U, oy + (x + y) * U / 2 - z * U];
+  const trace = pts => { ctx.beginPath(); pts.forEach((q, i) => ctx[i ? 'lineTo' : 'moveTo'](...pt(...q))); };
+  const poly = (pts, hex, shade = 1) => { trace(pts); ctx.closePath(); ctx.fillStyle = ctx.strokeStyle = tone(hex, shade, mode); ctx.lineWidth = .8;
+    ctx.fill(); ctx.stroke(); };
+  const line = (pts, color, width) => { trace(pts); ctx.strokeStyle = color; ctx.lineWidth = width * U; ctx.stroke(); };
+  // Inside fn, u goes right along the wall and v goes up. One unit is one map unit.
+  const wall = (side, v, z, fn) => { ctx.save(); const [X, Y] = pt(side === 'L' ? v.x0 : v.x1, v.y1, z);
+    ctx.transform(U, side === 'L' ? U / 2 : -U / 2, 0, -U, X, Y); fn(); ctx.restore(); };
+  const box = (x0, y0, x1, y1, z0, z1, hex, top = hex, topShade = 1.1) => { poly([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], hex, 1);
+    poly([[x1, y1, z0], [x1, y0, z0], [x1, y0, z1], [x1, y1, z1]], hex, .72);
+    poly([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], top, topShade); };
+  const taper = (v, z, h, i, hex) => { const { x0, x1, y0, y1 } = v; // four slopes to a smaller flat top
+    poly([[x0, y0, z], [x1, y0, z], [x1 - i, y0 + i, z + h], [x0 + i, y0 + i, z + h]], hex, .62);
+    poly([[x0, y0, z], [x0, y1, z], [x0 + i, y1 - i, z + h], [x0 + i, y0 + i, z + h]], hex, 1.15);
+    poly([[x0 + i, y0 + i, z + h], [x1 - i, y0 + i, z + h], [x1 - i, y1 - i, z + h], [x0 + i, y1 - i, z + h]], hex, 1.22);
+    poly([[x1, y1, z], [x1, y0, z], [x1 - i, y0 + i, z + h], [x1 - i, y1 - i, z + h]], hex, .7);
+    poly([[x0, y1, z], [x1, y1, z], [x1 - i, y1 - i, z + h], [x0 + i, y1 - i, z + h]], hex, 1); };
+  return { ctx, U, mode, pt, trace, poly, line, wall, box, taper };
+}
+const grow = (v, e) => ({ x0: v.x0 - e, x1: v.x1 + e, y0: v.y0 - e, y1: v.y1 + e });
+const lightOn = (b, mode) => mode === 'night' && b.maturity >= 3;
+
+// Each roof draws itself and gives back a function from (0..1, 0..1) to a place on the roof, for holes and covers.
+const ROOFS = {
+  gable(p, v, b) {
+    const z = v.z1, e = .05, count = v.x1 - v.x0 > .95 ? 2 : 1, w = (v.x1 - v.x0) / count, h = .42; let x0, xm, x1;
+    for (let i = 0; i < count; i++) {
+      x0 = v.x0 + w * i; x1 = x0 + w; xm = x0 + w / 2;
+      p.poly([[x0 - e, v.y0, z], [x0 - e, v.y1 + e, z], [xm, v.y1 + e, z + h], [xm, v.y0, z + h]], b.style.tile, 1.2);
+      p.poly([[x0, v.y1, z], [x1, v.y1, z], [xm, v.y1, z + h]], b.wall, 1);
+      p.poly([[x1 + e, v.y1 + e, z - .02], [x1 + e, v.y0, z - .02], [xm, v.y0, z + h], [xm, v.y1 + e, z + h]], b.style.tile, .82);
+      for (let k = 1; k < 5; k++) { const t = k / 5;
+        p.line([[x1 + e - (w / 2 + e) * t, v.y1 + e, z + h * t], [x1 + e - (w / 2 + e) * t, v.y0, z + h * t]], 'rgb(20 20 20 / .16)', .012); }
+      p.line([[x0 - e, v.y1 + e, z], [xm, v.y1 + e, z + h], [x1 + e, v.y1 + e, z]], tone('#fbf5ea', 1, p.mode), .035);
+      p.wall('L', { x0: x0, y1: v.y1 }, z, () => { p.ctx.fillStyle = lightOn(b, p.mode) ? '#fff3cf' : tone('#3f5254', 1, p.mode); p.ctx.beginPath();
+        p.ctx.arc(w / 2, .15, .055, 0, 7); p.ctx.fill(); });
+    }
+    p.box(xm + .02, v.y0 + .14, xm + .14, v.y0 + .28, z + h * .6, z + h + .16, '#b5654a');
+    return (u, t) => [x1 - w / 2 * t, v.y1 - (v.y1 - v.y0) * u, z + h * t];
+  },
+  saw(p, v, b) {
+    const z = v.z1, n = Math.max(2, Math.round((v.x1 - v.x0) / .34)), w = (v.x1 - v.x0) / n, h = .26, glass = b.maturity >= 2.5;
+    for (let i = 0; i < n; i++) {
+      const a = v.x0 + w * i, c = a + w;
+      p.poly([[a, v.y0, z], [a, v.y1, z], [c, v.y1, z + h], [c, v.y0, z + h]], b.style.tile, 1.25);
+      p.poly([[a, v.y1, z], [c, v.y1, z], [c, v.y1, z + h]], b.wall, 1);
+      p.poly([[c, v.y1, z], [c, v.y0, z], [c, v.y0, z + h], [c, v.y1, z + h]], '#7fa6ab', .8);
+      p.wall('R', { x1: c, y1: v.y1 }, z, () => { for (let k = 0, g = (v.y1 - v.y0) / 5; k < 5; k++) { p.ctx.fillStyle = p.mode === 'night' && glass && k < b.maturity ? '#fff0c2' : tone('#4f7378', 1, p.mode);
+          p.ctx.fillRect(g * k + .025, .05, g - .05, h - .09); } });
+    }
+    p.box(v.x0 + .08, v.y0 + .08, v.x0 + .24, v.y0 + .24, z, z + .62, '#b5654a'); p.box(v.x0 + .06, v.y0 + .06, v.x0 + .26, v.y0 + .26, z + .62, z + .68, '#e8ddcb');
+    return (u, t) => [v.x0 + w * t, v.y0 + (v.y1 - v.y0) * u, z + h * t];
+  },
+  mansard(p, v, b) {
+    const z = v.z1, h = .32, i = .13;
+    p.box(v.x0 - .04, v.y0 - .04, v.x1 + .04, v.y1 + .04, z - .03, z + .02, '#fbf5ea'); p.taper(v, z + .02, h, i, b.style.tile);
+    for (const side of 'LR') p.wall(side, v, z, () => { const len = side === 'L' ? v.x1 - v.x0 : v.y1 - v.y0, n = Math.max(2, Math.floor(len / .3));
+      for (let k = 0; k < n; k++) { const u = len * (k + .5) / n; p.ctx.fillStyle = tone('#fbf5ea', side === 'L' ? 1 : .75, p.mode);
+        p.ctx.fillRect(u - .065, .02, .13, .2);
+        p.ctx.fillStyle = lightOn(b, p.mode) && (k * 7 + b.seed) % 4 < b.maturity - 1 ? '#fff0c2' : tone('#3f5254', 1, p.mode);
+        p.ctx.fillRect(u - .04, .05, .08, .13); } });
+    p.box(v.x0 + .2, v.y0 + .2, v.x0 + .32, v.y0 + .36, z + h, z + h + .16, '#b5654a');
+    return (u, t) => [v.x0 + .2 + (v.x1 - v.x0 - .4) * u, v.y1 - .2 - (v.y1 - v.y0 - .4) * t, z + h + .02];
+  },
+  barrel(p, v, b) {
+    const z = v.z1, r = (v.y1 - v.y0) / 2, ym = (v.y0 + v.y1) / 2, hh = .78, at = a => [ym - Math.cos(a) * r, z + Math.sin(a) * r * hh], n = 10;
+    for (let k = 0; k < n; k++) { const [ya, za] = at(Math.PI * k / n), [yb, zb] = at(Math.PI * (k + 1) / n);
+      p.poly([[v.x0, ya, za], [v.x1, ya, za], [v.x1, yb, zb], [v.x0, yb, zb]], b.style.tile, .72 + .5 * Math.sin(Math.PI * (k + 1) / (n + 1)) + k * .012);
+    }
+    for (let q = 0; q < 5; q++) { const x = v.x0 + (v.x1 - v.x0) * (q + .5) / 5;
+      p.line(Array.from({ length: 9 }, (_, k) => [x, ...at(Math.PI * (k + 2) / 10)]), 'rgb(10 40 40 / .22)', .02); }
+    p.poly(Array.from({ length: 13 }, (_, k) => [v.x1, ...at(Math.PI * k / 12)]), b.wall, .74);
+    p.poly(Array.from({ length: 13 }, (_, k) => { const [y, q] = at(Math.PI * k / 12); return [v.x1, ym + (y - ym) * .62, z + .03 + (q - z) * .62];
+    }), lightOn(b, p.mode) ? '#ffffff' : '#4f7378', lightOn(b, p.mode) ? 3 : .8);
+    return (u, t) => { const [y, q] = at(Math.PI * (.62 + .3 * t)); return [v.x0 + (v.x1 - v.x0) * u, y, q]; };
+  },
+  crenel(p, v, b) {
+    const z = v.z1, q = .1;
+    p.box(v.x0 - .03, v.y0 - .03, v.x1 + .03, v.y1 + .03, z - .02, z + .05, b.wall, '#a79c86', 1);
+    for (let y = v.y0; y < v.y1 - .1; y += .2) p.box(v.x0 - .03, y, v.x0 + .05, y + q, z + .05, z + .14, b.wall);
+    for (let x = v.x0; x < v.x1 - .1; x += .2) p.box(x, v.y0 - .03, x + q, v.y0 + .05, z + .05, z + .14, b.wall);
+    p.box(v.x0 + .22, v.y0 + .16, v.x1 - .3, v.y1 - .34, z, z + .16, b.wall, b.style.tile);
+    for (let x = v.x0 + .02; x < v.x1 - .28; x += .2) p.box(x, v.y1 - .05, x + q, v.y1 + .03, z + .05, z + .14, b.wall);
+    for (let y = v.y0 + .02; y < v.y1 - .28; y += .2) p.box(v.x1 - .05, y, v.x1 + .03, y + q, z + .05, z + .14, b.wall);
+    const t = { x0: v.x1 - .2, x1: v.x1 + .06, y0: v.y1 - .2, y1: v.y1 + .06 }; p.box(t.x0, t.y0, t.x1, t.y1, v.z0, z + .3, b.wall);
+    p.taper(grow(t, .03), z + .3, .3, .158, b.style.tile);
+    for (const s of 'LR') p.wall(s, t, z, () => { p.ctx.fillStyle = lightOn(b, p.mode) ? '#fff0c2' : tone('#33464a', 1, p.mode);
+      p.ctx.fillRect(.09, .08, .08, .13); });
+    return (u, k) => [v.x0 + .25 + (v.x1 - v.x0 - .58) * u, v.y1 - .38 - (v.y1 - v.y0 - .56) * k, z + .16];
+  },
+  dome(p, v, b) {
+    const { ctx, U } = p, z = v.z1, r = Math.min(v.x1 - v.x0, v.y1 - v.y0) * .3, R = r * 1.414 * U;
+    p.box(v.x0 - .05, v.y0 - .05, v.x1 + .05, v.y1 + .05, z - .04, z + .03, '#fbf5ea', '#d8cfbc', 1);
+    const drum = (zz, h, k, hex) => { const [X, Y] = p.pt(0, 0, zz), g = ctx.createLinearGradient(X - R * k, 0, X + R * k, 0);
+      g.addColorStop(0, tone(hex, 1.05, p.mode)); g.addColorStop(.4, tone(hex, .98, p.mode)); g.addColorStop(1, tone(hex, .6, p.mode));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(X, Y, R * k, R * k / 2, 0, 0, Math.PI); ctx.lineTo(X - R * k, Y - h * U);
+      ctx.ellipse(X, Y - h * U, R * k, R * k / 2, 0, Math.PI, 0); ctx.fill(); };
+    drum(z + .03, .17, 1, b.wall);
+    const [X, Y] = p.pt(0, 0, z + .2);
+    for (let k = -3; k <= 3; k++) { const a = Math.PI / 2 + k * .4;
+      ctx.fillStyle = lightOn(b, p.mode) && (k + 3) % 4 < b.maturity - 1 ? '#fff0c2' : tone('#4a5c5c', 1, p.mode);
+      ctx.fillRect(X + Math.cos(a) * R - .025 * U, Y + Math.sin(a) * R / 2 + .02 * U, .05 * U, .11 * U); }
+    const g = ctx.createRadialGradient(X - R * .4, Y - R * .55, R * .1, X, Y - R * .2, R * 1.2); g.addColorStop(0, tone(b.style.tile, 1.4, p.mode));
+    g.addColorStop(.5, tone(b.style.tile, 1, p.mode)); g.addColorStop(1, tone(b.style.tile, .6, p.mode));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(X, Y, R * 1.04, R * .52, 0, 0, Math.PI); ctx.ellipse(X, Y, R * 1.04, R * .98, 0, Math.PI, 0); ctx.fill();
+    ctx.strokeStyle = 'rgb(16 60 52 / .3)'; ctx.lineWidth = .014 * U; for (const k of [-.7, -.3, .1, .5, .85]) { ctx.beginPath();
+      ctx.ellipse(X, Y, R * Math.abs(k), R * .98, 0, k < 0 ? Math.PI : -Math.PI / 2, k < 0 ? Math.PI * 1.5 : 0); ctx.stroke(); }
+    const c = { x0: -.05, x1: .05, y0: -.05, y1: .05 }, tz = z + .2 + r * 1.3; p.box(c.x0, c.y0, c.x1, c.y1, tz, tz + .12, '#f3ecdf');
+    p.taper(grow(c, .02), tz + .12, .14, .068, b.style.tile);
+    return (u, t) => [v.x0 + .06 + .3 * u, v.y1 - .04 - .22 * t, z + .04];
+  },
+  flat(p, v, b) {
+    const z = v.z1, W = v.x1 - v.x0, D = v.y1 - v.y0, r = dice(b.seed);
+    p.box(v.x0 - .02, v.y0 - .02, v.x1 + .02, v.y1 + .02, z, z + .07, '#dfe9e8', '#8fa3a3', .95);
+    p.poly([[v.x0 + .05, v.y0 + .05, z + .07], [v.x1 - .05, v.y0 + .05, z + .07], [v.x1 - .05, v.y1 - .05, z + .07], [v.x0 + .05, v.y1 - .05, z + .07]], '#9fb2b1', .8);
+    p.box(v.x0 + W * .16, v.y0 + D * .14, v.x0 + W * .54, v.y0 + D * .5, z + .05, z + .27, '#c9d6d5');
+    for (let k = 0; k < 3; k++) { const x = v.x0 + W * (.2 + k * .24);
+      p.box(x, v.y1 - D * .32, x + W * .15, v.y1 - D * .14, z + .05, z + .13, '#eef3f2', '#55696b', 1); }
+    if (b.floors >= 8) { const x = v.x0 + W * .32, y = v.y0 + D * .3, h = .7 + r() * .5;
+      p.line([[x, y, z + .27], [x, y, z + .27 + h]], tone('#eef3f2', 1, p.mode), .035);
+      for (const k of [.4, .7]) p.line([[x - .08, y, z + .27 + h * k], [x + .08, y, z + .27 + h * k]], tone('#eef3f2', 1, p.mode), .02); }
+    return (u, t) => [v.x0 + W * (.5 + .4 * u), v.y0 + D * (.15 + .4 * t), z + .08];
+  },
+  hip(p, v, b) {
+    const h = .36, i = Math.min(v.x1 - v.x0, v.y1 - v.y0) / 2 * .86, e = .07, g = grow(v, e), z = v.z1; p.taper(g, z, h, i + e, b.style.tile);
+    for (let k = 1; k < 4; k++) { const q = (i + e) * k / 4, t = z + h * k / 4;
+      p.line([[g.x0 + q, g.y1 - q, t], [g.x1 - q, g.y1 - q, t], [g.x1 - q, g.y0 + q, t]], 'rgb(20 30 10 / .16)', .014); }
+    p.box(v.x0 + .2, v.y0 + .25, v.x0 + .32, v.y0 + .37, z + .1, z + h + .16, '#b5654a');
+    return (u, t) => [v.x0 + .2 + (v.x1 - v.x0 - .4) * u, g.y1 - (i + e) * (.15 + .7 * t), z + h * (.15 + .7 * t)];
+  },
+};
+
+function paintBuilding(p, b, mode) {
+  if (b.wrap) return paintSheet(p, b, mode);
+  const { ctx, U } = p, share = b.lit, base = b.parts[0], day = mode === 'day', last = b.parts[b.parts.length - 1];
+  if (b.crane) { // the mast stands behind the house
+    const x = base.x0 - .02, y = base.y0 - .12, h = b.top + 1, c = tone('#e2b13c', 1, mode), q = .045;
+    p.line([[x - q, y, 0], [x - q, y, h]], c, .025); p.line([[x + q, y, 0], [x + q, y, h]], c, .025);
+    for (let z = 0; z < h - .1; z += .13) p.line([[x - q, y, z], [x + q, y, z + .065], [x - q, y, z + .13]], c, .014);
+  }
+  p.box(base.x0 - .07, base.y0 - .07, base.x1 + .07, base.y1 + .07, 0, .06, '#d9d4c6');
+  for (const v of b.parts) {
+    p.box(v.x0, v.y0, v.x1, v.y1, v.z0, v.z1, b.wall, '#c9c4b6', .95);
+    for (const side of 'LR') p.wall(side, v, v.z0, () => {
+      const len = side === 'L' ? v.x1 - v.x0 : v.y1 - v.y0, tall = v.z1 - v.z0;
+      ctx.beginPath(); ctx.rect(0, 0, len, tall); ctx.clip();
+      const g = ctx.createLinearGradient(0, 0, 0, Math.min(tall, 1.1)); // street light on good houses, damp on bad ones
+      g.addColorStop(0, mode === 'night' ? `rgb(255 236 190 / ${.42 * share * share})` : `rgb(30 40 40 / ${day ? .24 : .4})`);
+      g.addColorStop(1, 'rgb(30 40 40 / 0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, len, tall);
+      ctx.fillStyle = 'rgb(255 255 255 / .16)'; for (let z = FLOOR; z < tall - .01; z += FLOOR) ctx.fillRect(0, z - .012, len, .018);
+      const r = dice(b.seed + (side === 'L' ? 1 : 2)); // dirt
+      for (let k = 0; k < (3.6 - b.maturity) * 6; k++) { const u = r() * len, h = tall * (.15 + r() * .6);
+        const s = ctx.createLinearGradient(0, tall - h, 0, tall); s.addColorStop(0, 'rgb(35 40 35 / 0)'); s.addColorStop(1, 'rgb(35 40 35 / .28)');
+        ctx.fillStyle = s; ctx.fillRect(u, tall - h, .04 + r() * .08, h); }
+      for (const c of b.cracks) if (c.v === v && c.side === side && c.patch) { const [u, z, q] = c.patch;
+        ctx.fillStyle = tone('#a0553d', side === 'L' ? .95 : .7, mode); ctx.beginPath();
+        for (let k = 0; k < 8; k++) ctx.lineTo(u + Math.cos(k * .785) * q * (.7 + r() * .5), z + Math.sin(k * .785) * q * (.6 + r() * .4));
+        ctx.fill(); }
+    });
+  }
+  const { w: ww, h: wh, arch } = b.style, glass = day ? ['#9cc3ca', '#364a4e', '#a5814f'] : ['#ffedb8', '#0f3034', '#4a5a4c'];
+  for (const w of b.windows) p.wall(w.side, w.v, w.v.z0, () => {
+    const dimmer = w.side === 'L' ? 1 : .8, lit = w.state === 'lit' && mode === 'night', x = w.u - ww / 2, y = w.z - .06 + (FLOOR - wh) * .55;
+    if (lit) { ctx.fillStyle = 'rgb(255 232 170 / .2)'; ctx.fillRect(x - .035, y - .035, ww + .07, wh + .07); }
+    else if (day) { ctx.fillStyle = w.state === 'lit' ? `rgb(255 255 255 / ${.75 * dimmer})` : 'rgb(20 25 25 / .3)';
+      ctx.fillRect(x - .014, y - .02, ww + .028, wh + .034); }
+    ctx.fillStyle = lit ? w.warm > .66 ? '#fffbe9' : w.warm > .3 ? '#ffeebd' : '#ffe19c' : w.state === 'board' ? tone('#a5814f', dimmer, mode) : w.state === 'lit' && day ? tone(glass[0], dimmer, 'day') : glass[1];
+    if (arch) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + ww, y); ctx.lineTo(x + ww, y + wh - ww / 2);
+      ctx.arc(x + ww / 2, y + wh - ww / 2, ww / 2, 0, Math.PI); ctx.fill(); } else ctx.fillRect(x, y, ww, wh);
+    if (U > 34) { ctx.strokeStyle = w.state === 'board' ? 'rgb(40 25 10 / .5)' : `rgb(20 45 45 / ${lit ? .35 : .5})`; ctx.lineWidth = .012;
+      ctx.beginPath(); if (w.state === 'board') { for (let k = 1; k < 4; k++) { ctx.moveTo(x, y + wh * k / 4);
+          ctx.lineTo(x + ww, y + wh * k / 4 + .012); } } else { ctx.moveTo(x + ww / 2, y); ctx.lineTo(x + ww / 2, y + wh); ctx.moveTo(x, y + wh * .6);
+        ctx.lineTo(x + ww, y + wh * .6); } ctx.stroke(); }
+  });
+  for (const c of b.cracks) p.wall(c.side, c.v, c.v.z0, () => { ctx.beginPath(); c.line.forEach(([u, z], i) => ctx[i ? 'lineTo' : 'moveTo'](u, z));
+    const [u, z] = c.line[Math.floor(c.line.length / 2)]; ctx.moveTo(u, z); ctx.lineTo(u + .09, z - .08);
+    ctx.strokeStyle = day ? 'rgb(45 25 18 / .85)' : 'rgb(5 24 27 / .9)'; ctx.lineWidth = .02; ctx.stroke(); });
+  p.wall('L', base, base.z0, () => { // the front door
+    const u = (base.x1 - base.x0) / 2, open = mode === 'night' && b.maturity >= 2.5;
+    ctx.fillStyle = tone('#f6efe0', 1, mode); ctx.fillRect(u - .1, 0, .2, .235);
+    ctx.fillStyle = open ? '#fff4d2' : tone(b.maturity <= 2 ? '#7a5b3a' : '#2f4f4c', 1, mode); ctx.fillRect(u - .07, 0, .14, .2);
+    if (b.maturity <= 2) { ctx.strokeStyle = tone('#d8b98a', 1, mode); ctx.lineWidth = .03; ctx.beginPath(); ctx.moveTo(u - .1, .03);
+      ctx.lineTo(u + .1, .18); ctx.moveTo(u - .1, .18); ctx.lineTo(u + .1, .03); ctx.stroke(); }
+  });
+  if (b.style.roof === 'dome') p.wall('L', base, base.z0, () => { const len = base.x1 - base.x0;
+    for (let u = .03; u <= len; u += (len - .06) / 4) { ctx.fillStyle = tone('#fffaf0', 1.05, mode);
+      ctx.fillRect(u - .025, 0, .05, Math.min(base.z1 - base.z0, FLOOR * 2)); } });
+  if (b.style.roof === 'mansard') { const s = grow(base, .12), z = .06 + FLOOR;
+    for (let k = 0, n = 6, q = (base.x1 - base.x0) / n; k < n; k++) p.poly([[base.x0 + q * k, base.y1, z], [base.x0 + q * (k + 1), base.y1, z], [base.x0 + q * (k + 1), s.y1, z - .1], [base.x0 + q * k, s.y1, z - .1]], k % 2 ? '#ffffff' : b.style.accent, 1);
+  }
+  const onRoof = ROOFS[b.style.roof](p, last, b);
+  if (b.maturity <= 2) { // a hole in the roof and a cover
+    const hole = [[.12, .2], [.3, .1], [.52, .22], [.5, .62], [.34, .82], [.14, .6]].map(q => onRoof(...q)); p.poly(hole, '#1d2524', .7);
+    p.line([onRoof(.22, .14), onRoof(.24, .74)], tone('#8a6a45', 1, mode), .02); p.line([onRoof(.4, .14), onRoof(.42, .74)], tone('#8a6a45', 1, mode), .02);
+    p.poly([[.55, .1], [.95, .14], [.92, .8], [.58, .74]].map(q => onRoof(...q)), '#5fa8a6', 1.1);
+  }
+  if (b.scaffold) for (const side of b.maturity <= 2 ? 'RL' : 'L') { // poles, planks and a net in front of the wall
+    const e = .1, v = grow(base, e), len = side === 'L' ? v.x1 - v.x0 : v.y1 - v.y0, tall = Math.max(1, Math.ceil(b.floors * b.scaffold)) * FLOOR + .1, steps = Math.max(3, Math.round(len / .3)), wood = tone('#d5a867', side === 'L' ? 1.05 : .8, mode), pole = tone('#eef0ea', side === 'L' ? .95 : .72, mode);
+    p.wall(side, v, 0, () => {
+      ctx.fillStyle = day ? 'rgb(112 170 160 / .42)' : 'rgb(70 120 116 / .42)'; ctx.fillRect(side === 'L' ? 0 : len * .4, tall * .42, len * .6, tall * .55);
+      ctx.lineWidth = .024; ctx.strokeStyle = pole; ctx.beginPath(); for (let k = 0; k <= steps; k++) { ctx.moveTo(len * k / steps, 0);
+        ctx.lineTo(len * k / steps, tall + .06); }
+      for (let z = FLOOR, k = 0; z < tall; z += FLOOR, k++) { const q = k % steps; ctx.moveTo(len * q / steps, z - FLOOR);
+        ctx.lineTo(len * (q + 1) / steps, z); } ctx.stroke();
+      ctx.fillStyle = wood; for (let z = FLOOR; z <= tall + .01; z += FLOOR) ctx.fillRect(-.03, z - .02, len + .06, .038);
+    });
+  }
+  if (b.crane) { const x = base.x0 - .02, y = base.y0 - .12, h = b.top + 1, c = tone('#e2b13c', 1.05, mode);
+    p.line([[x - .5, y, h], [x + 1.5, y, h]], c, .03); p.line([[x - .5, y, h], [x, y, h + .32], [x + 1.5, y, h]], c, .016);
+    p.line([[x, y, h - .05], [x, y, h + .32]], c, .04); p.box(x - .5, y - .05, x - .3, y + .05, h - .14, h, '#7c8886');
+    p.line([[x + 1.1, y, h], [x + 1.1, y, h - .5]], tone('#22312f', 1, mode), .012);
+    p.box(x + 1, y - .05, x + 1.2, y + .05, h - .6, h - .5, '#b5654a'); }
+  paintLamps(p, b, mode);
+}
+function paintLamps({ ctx, U, pt }, b, mode) {
+  for (const [x, y] of b.lamps) { const [X, Y] = pt(x, y, .13), r = .036 * U;
+    if (mode === 'night') { const g = ctx.createRadialGradient(X, Y, 0, X, Y, r * 4); g.addColorStop(0, 'rgb(255 246 214 / .75)'); g.addColorStop(1, 'rgb(255 246 214 / 0)'); ctx.fillStyle = g; ctx.fillRect(X - r * 4, Y - r * 4, r * 8, r * 8); }
+    else { ctx.fillStyle = 'rgb(20 50 48 / .55)'; ctx.fillRect(X - r * .3, Y, r * .6, .07 * U); }
+    ctx.fillStyle = mode === 'off' ? '#3d5a58' : '#ffffff'; ctx.beginPath(); ctx.arc(X, Y, r, 0, 7); ctx.fill(); if (mode === 'day') { ctx.strokeStyle = '#2f5552'; ctx.lineWidth = r * .4; ctx.stroke(); } }
+}
+/** A building without a value in the model: it stands under a sheet, with a question mark. */
+function paintSheet(p, b, mode) {
+  const v = b.parts[0], z = b.tall, { ctx } = p, hex = '#c3cfcc';
+  p.box(v.x0 - .07, v.y0 - .07, v.x1 + .07, v.y1 + .07, 0, .06, '#d9d4c6');
+  p.box(v.x0, v.y0, v.x1, v.y1, .06, z, hex, hex, 1.08);
+  for (const side of 'LR') p.wall(side, v, .06, () => { const len = side === 'L' ? v.x1 - v.x0 : v.y1 - v.y0, tall = z - .06;
+    ctx.strokeStyle = 'rgb(20 50 48 / .22)'; ctx.lineWidth = .02; ctx.beginPath(); for (let q = 1; q < 4; q++) { ctx.moveTo(len * q / 4, 0); ctx.quadraticCurveTo(len * q / 4 + .06, tall / 2, len * q / 4, tall); } for (let h = .27; h < tall; h += .27) { ctx.moveTo(0, h); ctx.lineTo(len, h - .03); } ctx.stroke();
+    if (side === 'R') return;
+    const s = Math.min(tall * .8, len * .7); ctx.translate(len / 2, tall / 2); ctx.scale(s / 100, -s / 100); ctx.fillStyle = tone('#2f5552', 1, mode); ctx.font = '700 110px "Barlow Semi Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', 0, 6); });
+  paintLamps(p, b, mode);
+}
+
+/* ---------- 4. The ground: water, quay, streets, light and shadow ---------- */
+const chop = Array.from({ length: 460 }, (() => { const r = dice(3); return () => [r() - .3, r() - .3, .3 + r() * 1.1]; })());
+const GROUND = {
+  day: { deep: '#8fc3c2', near: '#b9ddd8', foam: 'rgb(255 255 255 / .55)', wave: 'rgb(255 255 255 / .4)', stone: '#d9d2c0', side: '#a89f8c', road: '#8b9896', walk: '#dfdacb', kerb: '#f4f0e4', grass: '#93b56d', paint: 'rgb(255 255 255 / .8)' },
+  night: { deep: '#0c363b', near: '#195258', foam: 'rgb(170 225 215 / .2)', wave: 'rgb(150 215 210 / .13)', stone: '#37605f', side: '#16393c', road: '#173f43', walk: '#2b5757', kerb: '#457573', grass: '#24574a', paint: 'rgb(200 235 228 / .3)' },
+};
+/** The ground in small steps, so that a large city does not stop the page. */
+function* groundSteps(ctx, W, H, view, mode) {
+  const { U, ox, oy } = view, c = GROUND[mode], p = pen(ctx, U, ox, oy, mode), night = mode === 'night', S = Math.max(SX, SY), mid = p.pt(SX / 2, SY / 2);
+  const flat = (z = 0) => ctx.setTransform(U, U / 2, -U, U / 2, ox, oy - z * U), page = () => ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const slab = (x, y, w, h, r, fill) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill(); };
+  page();
+  const sea = ctx.createRadialGradient(...mid, S * U * .4, ...mid, S * U * 1.35); sea.addColorStop(0, c.near); sea.addColorStop(1, c.deep);
+  ctx.fillStyle = sea; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = c.wave; ctx.lineWidth = Math.max(1, .045 * U); ctx.lineCap = 'round'; ctx.beginPath();
+  for (const [x, y, s] of chop) { const [X, Y] = p.pt(x * S * 2.4, y * S * 2.4); ctx.moveTo(X, Y); ctx.quadraticCurveTo(X + s * U * .5, Y - .1 * U, X + s * U, Y); }
+  ctx.stroke(); ctx.lineCap = 'butt';
+  yield; const isle = [-QUAY, -QUAY, SX + QUAY * 2, SY + QUAY * 2, 1.7];
+  for (const [w, a] of [[1.5, .35], [.7, .8]]) { flat(-.5); ctx.beginPath(); ctx.roundRect(...isle); ctx.strokeStyle = c.foam; ctx.globalAlpha = a; ctx.lineWidth = w; ctx.stroke(); ctx.globalAlpha = 1; }
+  // Two bridges to the mainland, with arches.
+  page();
+  for (const dir of 'xy') { const m = dir === 'x' ? roadY(Math.ceil(rows / 2)) : roadX(Math.ceil(cols / 2)), s = (dir === 'x' ? SX : SY) + QUAY, f = (l, o, z) => dir === 'x' ? [l, m + o, z] : [m + o, l, z];
+    for (let l = s + 2; l < s + 24; l += 2.2) p.box(...(dir === 'x' ? [l, m - .4, l + .35, m + .4] : [m - .4, l, m + .4, l + .35]), -.5, -.05, '#c9c0ac');
+    p.poly([f(s - .3, .55, -.2), f(s + 24, .55, -.2), f(s + 24, .55, 0), f(s - .3, .55, 0)], '#d9d2c0', dir === 'x' ? 1 : .72);
+    p.poly([f(s - .3, -.55, 0), f(s + 24, -.55, 0), f(s + 24, .55, 0), f(s - .3, .55, 0)], night ? '#5d8a86' : '#a3adaa', 1);
+    p.line([f(s - .3, .5, 0), f(s + 24, .5, 0)], c.kerb, .07); p.line([f(s - .3, -.5, 0), f(s + 24, -.5, 0)], c.kerb, .07); }
+  for (let z = -.5; z < -.01; z += Math.max(.02, 1 / U)) { flat(z); slab(...isle, c.side); }
+  yield; const lamps = []; for (let k = 1.4; k < SX; k += 1.5) lamps.push([k, SY + QUAY]); for (let k = 1.4; k < SY; k += 1.5) lamps.push([SX + QUAY, k]);
+  if (night) { // quay lamps, and their light on the water
+    page(); const r = dice(11);
+    for (const [x, y] of lamps) { const [X, Y] = p.pt(x, y, -.5);
+      for (let q = 0; q < 7; q++) { const w = (.1 + r() * .16) * U; ctx.fillStyle = `rgb(255 234 180 / ${.42 * (1 - q / 7)})`; ctx.fillRect(X - w / 2 + (r() - .5) * .14 * U, Y + (.1 + q * .13) * U, w, .045 * U); } }
+  }
+  flat(); slab(...isle, c.stone); ctx.strokeStyle = c.kerb; ctx.lineWidth = .09; ctx.stroke(); slab(0, 0, SX, SY, 1, c.road);
+  if (night) for (const [lx, ly] of lamps) { const x = lx > SX ? SX + QUAY * .7 : lx, y = ly > SY ? SY + QUAY * .7 : ly, g = ctx.createRadialGradient(x, y, 0, x, y, .9);
+    g.addColorStop(0, 'rgb(255 236 186 / .5)'); g.addColorStop(.1, 'rgb(255 236 186 / .26)'); g.addColorStop(1, 'rgb(255 236 186 / 0)'); ctx.fillStyle = g; ctx.fillRect(x - .9, y - .9, 1.8, 1.8); }
+  yield; flat(); ctx.strokeStyle = c.paint; ctx.lineWidth = .045; ctx.setLineDash([.32, .3]); ctx.beginPath();
+  for (let i = 0; i <= cols; i++) { ctx.moveTo(roadX(i), .7); ctx.lineTo(roadX(i), SY - .7); }
+  for (let j = 0; j <= rows; j++) { ctx.moveTo(.7, roadY(j)); ctx.lineTo(SX - .7, roadY(j)); }
+  ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = c.paint;
+  for (let i = 1; i < cols; i++) for (let j = 1; j < rows; j++) for (const s of [-1, 1]) for (let k = -2; k <= 2; k++) { ctx.fillRect(roadX(i) + k * .25 - .06, roadY(j) + s * .86 - .14, .12, .28); ctx.fillRect(roadX(i) + s * .86 - .14, roadY(j) + k * .25 - .06, .28, .12); }
+  const curb = (x, y) => { for (const z of [0, .03, .06]) { flat(z); slab(x - .12, y - .12, BLOCK + .24, BLOCK + .24, .22, z < .05 ? c.side : c.kerb); } };
+  let turn = 0;
+  for (const k of blocks) {
+    if (++turn % 12 === 0) yield; curb(k.x, k.y); slab(k.x - .06, k.y - .06, BLOCK + .12, BLOCK + .12, .18, k.single ? c.grass : c.walk);
+    ctx.fillStyle = tone(k.style.accent, 1, mode); ctx.globalAlpha = night ? .3 : .2; ctx.fill(); ctx.globalAlpha = 1;
+    if (!k.single) { ctx.strokeStyle = 'rgb(40 60 58 / .13)'; ctx.lineWidth = .02; ctx.beginPath(); for (let q = .5; q < BLOCK; q += .5) { ctx.moveTo(k.x + q, k.y); ctx.lineTo(k.x + q, k.y + BLOCK); ctx.moveTo(k.x, k.y + q); ctx.lineTo(k.x + BLOCK, k.y + q); } ctx.stroke(); }
+    else slab(k.x + 1.38, k.y + 1.5, .24, 1.56, 0, c.walk);
+    for (const [u, v] of k.free) { slab(k.x + u - .66, k.y + v - .66, 1.32, 1.32, .25, c.grass); ctx.beginPath(); ctx.arc(k.x + u, k.y + v, .2, 0, 7); ctx.fillStyle = c.kerb; ctx.fill(); }
+  }
+  for (const { x, y, kind } of parks) {
+    if (kind === 0) { flat(.04); slab(x - 1.6, y - 1.6, 3.2, 3.2, 1.6, c.kerb); slab(x - 1.52, y - 1.52, 3.04, 3.04, 1.52, c.grass); slab(x - 1.55, y - .11, 3.1, .22, 0, c.walk); slab(x - .11, y - 1.55, .22, 3.1, 0, c.walk); slab(x - .55, y - .55, 1.1, 1.1, .55, c.kerb); slab(x - .42, y - .42, .84, .84, .42, c.near); continue; }
+    curb(x - 1.5, y - 1.5); slab(x - 1.56, y - 1.56, 3.12, 3.12, .18, kind === 2 ? c.walk : c.grass);
+    if (kind === 1) { ctx.strokeStyle = c.paint; ctx.lineWidth = .05; ctx.strokeRect(x - 1.05, y - .85, 2.2, 1.9); ctx.beginPath(); ctx.moveTo(x + .05, y - .85); ctx.lineTo(x + .05, y + 1.05); ctx.moveTo(x + .4, y + .1); ctx.arc(x + .05, y + .1, .35, 0, 7); ctx.stroke(); ctx.strokeRect(x - 1.05, y - .3, .35, .8); ctx.strokeRect(x + .8, y - .3, .35, .8); }
+    if (kind === 2) { page(); for (let k = 0; k < 9; k++) { const u = x - .95 + (k % 3) * .72, v = y - .95 + Math.floor(k / 3) * .72, hex = ['#cf5f45', '#f3e8d6', '#3f8a84'][(k * 2) % 3]; p.box(u, v, u + .44, v + .44, .06, .24, '#e9e0cc'); p.taper({ x0: u - .05, x1: u + .49, y0: v - .05, y1: v + .49 }, .24, .16, .2, hex); } }
+  }
+  yield; flat(.06); ctx.beginPath(); // one path for all shadows, so that they do not add up
+  for (const o of standing) { const [w, d, h] = o.tree ? [.1, .1, .3 * o.s] : [o.w / 2, o.d / 2, o.tall + .15], dx = h * .62, dy = -h * .16, q = [[-w, d], [-w, -d], [-w + dx, -d + dy], [w + dx, -d + dy], [w + dx, d + dy], [w, d]];
+    q.forEach(([a, b], i) => ctx[i ? 'lineTo' : 'moveTo'](o.x + a, o.y + b)); ctx.closePath(); }
+  ctx.fillStyle = night ? 'rgb(4 26 30 / .42)' : 'rgb(28 58 66 / .34)'; ctx.fill();
+  if (night) { yield; ctx.globalCompositeOperation = 'lighter';
+    for (const b of caps) { if (++turn % 40 === 0) yield; const r = .7 + b.lit * 1.5, x = b.x + .1, y = b.y + b.d / 2 + .1, g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgb(255 224 150 / ${b.lit ** 2 * .62})`); g.addColorStop(1, 'rgb(255 224 150 / 0)'); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+    yield; page(); yield* trails(ctx, p, W, H); ctx.globalCompositeOperation = 'source-over'; }
+  page(); letters(ctx, p, mode);
+}
+/** The light of the traffic, as on a photo with a long exposure: white where it starts, red where it arrives. */
+function* trails(ctx, p, W, H) {
+  ctx.lineCap = ctx.lineJoin = 'round'; let turn = 0;
+  const wide = flow.length > 300 ? [[.24, .4], [.08, .8]] : [[.36, .22], [.2, .3], [.07, .8]], a = clamp(20 / Math.max(1, flow.length), .035, .17);
+  for (const q of flow) {
+    const pts = q.lane.map(t => p.pt(...t)), xs = pts.map(t => t[0]), ys = pts.map(t => t[1]);
+    if (Math.max(...xs) < 0 || Math.min(...xs) > W || Math.max(...ys) < 0 || Math.min(...ys) > H) continue;
+    if (++turn % 16 === 0) yield;
+    const g = ctx.createLinearGradient(...p.pt(...q.lane[0]), ...p.pt(...q.lane.at(-1)));
+    g.addColorStop(0, '#fff0c4'); g.addColorStop(.45, '#e9b98e'); g.addColorStop(1, '#d8573c');
+    for (const [w, k] of wide) { ctx.globalAlpha = a * k; p.line(q.lane, g, w); }
+  }
+  ctx.globalAlpha = 1; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+}
+/** The name of the city in large letters on the quay. */
+function letters(ctx, p, mode) {
+  const text = cityName().toUpperCase(), night = mode === 'night', font = '700 100px "Barlow Semi Condensed", "Arial Narrow", sans-serif'; ctx.font = font;
+  const wide = ctx.measureText(text).width / 100 + text.length * .06, size = Math.min(1.75, (SY - 1) * .92 / wide), y = SY - (SY - wide * size) * .32, X = SX + QUAY - .2;
+  const row = (back, z, fill, alpha = 1, blur = 0) => p.wall('R', { x1: X - back, y1: y }, z, () => { ctx.scale(size / 100, -size / 100); ctx.font = font; ctx.letterSpacing = '6px'; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.globalAlpha = alpha; ctx.fillStyle = fill;
+    if (blur) { ctx.shadowColor = 'rgb(255 226 150 / .9)'; ctx.shadowBlur = blur; } ctx.fillText(text, 0, 0); });
+  p.line([[X - .05, y, .04], [X - .05, y - wide * size, .04]], night ? '#123a3d' : '#8d8571', .1);
+  for (let k = 8; k > 0; k--) row(k * .022, .05, night ? '#8a7a4e' : '#8c2a17');
+  row(0, .05, night ? '#fff6da' : '#dc4a2b', 1, night ? p.U * .4 : 0); ctx.letterSpacing = '0px';
+  if (night) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const [x0, y0] = p.pt(X, y, 0), [x1, y1] = p.pt(X, y - wide * size, 0), g = ctx.createLinearGradient(0, 0, 0, p.U * 1.5);
+    g.addColorStop(0, 'rgb(255 226 150 / .26)'); g.addColorStop(1, 'rgb(255 226 150 / 0)'); ctx.transform(1, (y1 - y0) / (x1 - x0), 0, 1, x0, y0 + p.U * .62); ctx.fillStyle = g; ctx.fillRect(0, 0, x1 - x0, p.U * 1.5); ctx.restore(); }
+}
+
+/* ---------- 5. Pictures that we draw once and keep ---------- */
+const LEVELS = [14, 20, 30, 44, 64, 92, 130, 190], shelf = new Map(); let shelfSize = 0, credit = Infinity, blurry = false, racing = false;
+function keep(key, U, size, paint) { // size: [left, right, up, down] in map units
+  const level = LEVELS.find(l => l >= U * .92) || LEVELS.at(-1), full = key + '|' + level;
+  let hit = shelf.get(full);
+  if (!hit && racing) { const near = LEVELS.indexOf(level); hit = shelf.get(key + '|' + LEVELS[near - 1]) || shelf.get(key + '|' + LEVELS[near + 1]); if (hit) { blurry = true; return hit; } } // while the camera moves, a picture of almost this size is good enough
+  if (!hit) {
+    if (credit <= 0) { blurry = true; for (const l of LEVELS) hit = shelf.get(key + '|' + l) || hit; return hit; } // later: this frame has no time left
+    const t = performance.now(), [l, r, up, down] = size, c = document.createElement('canvas'); c.width = Math.ceil((l + r) * level); c.height = Math.ceil((up + down) * level);
+    paint(pen(c.getContext('2d'), level, l * level, up * level, key.split('|').at(-1)));
+    hit = { c, l, up, w: c.width / level, h: c.height / level, px: c.width * c.height }; shelfSize += hit.px; credit -= performance.now() - t;
+  } else shelf.delete(full);
+  shelf.set(full, hit);
+  for (const [k, v] of shelf) { if (shelfSize < (W < 760 ? 2e7 : 4.4e7)) break; shelf.delete(k); shelfSize -= v.px; }
+  return hit;
+}
+const stamp = (ctx, s, X, Y, U, r = 1) => s && ctx.drawImage(s.c, X - s.l * U, Y - s.up * U * r, s.w * U, s.h * U * r);
+const housePic = (b, mode, U) => keep(b.i + '|' + mode, U, b.box ||= [(b.w + b.d) / 2 + (b.crane ? .7 : .35), (b.w + b.d) / 2 + (b.crane ? 1.3 : .35), (b.w + b.d) / 4 + b.top + (b.floors >= 8 ? 1.5 : b.crane ? 1.5 : .7), (b.w + b.d) / 4 + .35], p => paintBuilding(p, b, mode));
+const treePic = (t, mode, U) => keep('tree' + t.kind + '|' + mode, U, [.4, .4, .75, .15], ({ ctx, U: q, poly, line }) => {
+  line([[0, 0, 0], [0, 0, .25]], tone('#6b5138', 1, mode), .06);
+  if (t.kind === 2) { for (const [z, s] of [[.12, .2], [.28, .16], [.42, .11]]) poly([[-s, s, z], [s, -s, z], [0, 0, z + .26]], '#4f8062', z + .7); return; }
+  const r = dice(t.kind + 5); for (let i = 0; i < 9; i++) { const a = r() * 6.3, k = r() * .13;
+    ctx.fillStyle = tone(t.kind ? '#7fa552' : '#5f9158', .72 + i * .06, mode); ctx.beginPath();
+    ctx.arc(ctx.canvas.width / 2 + (Math.cos(a) * k - i * .006) * q, ctx.canvas.height - (.15 + .36 + Math.sin(a) * k * .8 + i * .008) * q, (.17 - i * .009) * q, 0, 7); ctx.fill(); }
+});
+const carPic = (hex, dir, mode, U) => keep('car' + hex + dir + '|' + mode, U, [.7, .7, .45, .45], p => {
+  const [dx, dy] = [[1, 0], [-1, 0], [0, 1], [0, -1]][dir], l = .15, w = .075, a = dx ? l : w, b = dx ? w : l, { ctx } = p;
+  if (mode === 'night') { const [X, Y] = p.pt(dx * .35, dy * .35), g = ctx.createRadialGradient(X, Y, 0, X, Y, .32 * p.U);
+    g.addColorStop(0, 'rgb(255 246 214 / .6)'); g.addColorStop(1, 'rgb(255 246 214 / 0)'); ctx.save(); ctx.translate(0, Y / 2); ctx.scale(1, .5); ctx.fillStyle = g; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height * 2); ctx.restore(); }
+  p.box(-a, -b, a, b, .03, .1, hex); p.box(-a * .55, -b * .8, a * .5, b * .8, .1, .16, '#cfe0e0', hex);
+  if (mode === 'night') for (const s of [-1, 1]) { const q = .05 * s, dot = (k, color) => { const [X, Y] = p.pt(dx * l * k + (dy ? q : 0), dy * l * k + (dx ? q : 0), .07); ctx.fillStyle = color; ctx.beginPath(); ctx.arc(X, Y, .028 * p.U, 0, 7); ctx.fill(); }; dot(1, '#fffbe6'); dot(-1, '#ff5b3d'); }
+});
+
+/* ---------- 6. The camera, the layers and one frame ---------- */
+const layer = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const canvas = $('city'); let screen = canvas.getContext('2d');
+const lens = document.createElement('canvas').getContext('2d');
+let W = 0, H = 0, R = 1, cam = { a: 0, b: 0, U: 26 }, flight = null, glide = null, night = 0, nightTo = 1, dusk = 2.4, torch = { x: 0, y: 0, on: 0, show: false };
+let clock = 0, born = -99, traffic = true, looks = 0, raf = 0, lastTime = 0, lastInput = 0, wantKey = '', wantSince = 0, layers = {}, world = {}, wave = null, hops = new Map();
+const state = { doors: 0, seen: new Set(), marks: [], open: null, hover: null, phase: 'play', focus: null, rule: rules.NORMAL, result: null, pinned: [] };
+const five = () => state.result.five, over = () => state.phase === 'end' || state.phase === 'fly';
+const shown = () => state.phase !== 'play' || state.seen.has(state.open) ? state.open : null; // without a door left, the customers stay hidden
+const reading = () => !$('paper').hidden;
+
+/** The camera that shows the whole city in a part of the window. */
+function fit(x0, y0, x1, y1, more = 1) {
+  const top = Math.min(...caps.map(b => (b.x + b.y) / 2 - b.top)) - .7, bottom = (SX + SY) / 2 + QUAY + .7, left = -SY - QUAY * 2, right = SX + QUAY * 2;
+  const U = Math.min((x1 - x0) / (right - left), (y1 - y0) / (bottom - top)) * more;
+  return { a: (left + right) / 2 - ((x0 + x1) / 2 - W / 2) / U, b: (top + bottom) / 2 - ((y0 + y1) / 2 - H / 2) / U, U };
+}
+function wide() {
+  const small = W < 760, { phase } = state;
+  if (small) { const c = phase === 'play' ? fit(0, 130, W, H - 130) : fit(0, 50, W, H * (phase === 'end' ? .43 : .6)), U = phase === 'play' ? Math.max(c.U, 13, H * .55 / ((SX + SY) / 2 + 5)) : c.U; return { ...c, U }; }
+  if (phase === 'end' && W <= 900) return fit(0, 60, W, H * .43);
+  if (phase === 'end') return fit(6, 70, W - 440, H, 1.04);
+  if (phase === 'fly' || phase === 'show') return fit(0, 0, W, H - 130, 1.03);
+  return fit(W >= 1000 ? 130 : 0, 16, W + 30, H - 60, 1.02);
+}
+const limits = () => { const { U } = wide(); return [Math.min(U * .85, 60), Math.max(100, U * 1.6)]; };
+const view = (k = R) => ({ U: cam.U * k, ox: (W / 2 - cam.a * cam.U) * k, oy: (H / 2 - cam.b * cam.U) * k });
+const place = (b, z = 0) => { const v = view(1); return [v.ox + (b.x - b.y) * v.U, v.oy + (b.x + b.y) * v.U / 2 - z * v.U]; };
+/** Do some steps of a long painting. The small copy makes the browser paint now, so that the clock counts the real time. */
+const probe = layer(1, 1).getContext('2d');
+function paintSome({ c, steps }, ms = 9) { const t = performance.now(); for (;;) { const { done } = steps.next(); probe.drawImage(c, 0, 0, 1, 1, 0, 0, 1, 1); if (done) return true; if (performance.now() - t > ms) return false; } }
+/** The whole ground in one picture, for a camera that moves. Returns true when it is ready. */
+function prepare(mode) {
+  let g = world[mode]; if (g?.version === version && g.done) return true;
+  if (g?.version !== version) { const w = SX + SY + 14, h = (SX + SY) / 2 + 10, U = Math.min(42, Math.sqrt((W < 760 ? 2.2e6 : 4.4e6) / w / h)), c = layer(Math.round(w * U), Math.round(h * U)), v = { U, ox: (SY + 7) * U, oy: 4 * U };
+    g = world[mode] = { c, ...v, version, steps: groundSteps(c.getContext('2d'), c.width, c.height, v, mode) }; }
+  return g.done = paintSome(g);
+}
+const groundKey = () => [cam.a.toFixed(4), cam.b.toFixed(4), cam.U.toFixed(3), W, H, R, version].join();
+const sharp = (mode, part) => { const l = layers[mode + part]; return l && l.key === wantKey + (part === 'Top' ? '|' + looks : '') ? l.c : null; };
+function layGround(ctx, mode, v, w, h) {
+  const g = [world[mode], world[mode === 'day' ? 'night' : 'day']].find(x => x?.done && x.version === version), k = g && v.U / g.U; ctx.fillStyle = GROUND[mode].deep; ctx.fillRect(0, 0, w, h);
+  if (g) ctx.drawImage(g.c, v.ox - g.ox * k, v.oy - g.oy * k, g.c.width * k, g.c.height * k);
+}
+const times = n => [n < 1 && ['day', 1], n > 0 && ['night', n]].filter(Boolean);
+/** Everything that stands: trees and buildings, from the back to the front. The cars drive below them, because no street is in front of a wall. */
+function standUp(ctx, v, w, h, n) {
+  const { U, ox, oy } = v, modes = times(n), p = pen(ctx, U, ox, oy, n > .5 ? 'night' : 'day'); ctx.lineJoin = 'round';
+  const both = fn => { for (const [mode, a] of modes) { ctx.globalAlpha = a; fn(mode); } ctx.globalAlpha = 1; };
+  for (const o of standing) {
+    const X = ox + (o.x - o.y) * U, Y = oy + (o.x + o.y) * U / 2 - .06 * U, far = o.tree ? 1 : 1.6;
+    if (X < -far * U || X > w + far * U || Y < -U || Y - (o.tree ? 1 : o.top + 1.6) * U > h) continue;
+    const r = risen(o); if (r <= 0) continue;
+    if (o.tree) { both(mode => stamp(ctx, treePic(o, mode, U), X, Y, U * o.s, r)); continue; }
+    both(mode => stamp(ctx, housePic(o, mode, U), X, Y, U, r));
+    if (r < 1) continue;
+    if (o.dim > 0) { ctx.globalAlpha = o.dim; stamp(ctx, housePic(o, 'off', U), X, Y, U); ctx.globalAlpha = 1; }
+    const taped = state.phase === 'play' ? state.marks.includes(o) : state.pinned.includes(o);
+    if (o.flag && !taped) { const z = o.top + .1, f = (u, q) => [o.x + u, o.y - u * .2, z + .42 - q * .2 + Math.sin(o.x * 3 - u * 14) * u * .1];
+      p.line([[o.x, o.y, z - .3], [o.x, o.y, z + .46]], '#f4f1e6', .03);
+      p.trace([f(0, 0), f(.13, 0), f(.26, 0), f(.38, 0), f(.38, 1), f(.26, 1), f(.13, 1), f(0, 1)]); ctx.fillStyle = '#fffdf4'; ctx.fill(); p.line([f(0, .5), f(.2, .5), f(.38, .5)], '#2f8f7c', .06); }
+    if (taped) { const g = .17, s = [[o.x - o.w / 2 - g, o.y + o.d / 2 + g, .22], [o.x + o.w / 2 + g, o.y + o.d / 2 + g, .22], [o.x + o.w / 2 + g, o.y - o.d / 2 - g, .22]];
+      p.line(s, '#fff', .11); ctx.setLineDash([.16 * U, .16 * U]); p.line(s, '#e2401f', .11); ctx.setLineDash([]); }
+  }
+}
+/** At the start the city grows, from the back to the front. */
+const risen = o => { const t = (clock - born - (o.x + o.y) / (SX + SY) * 1.1 - (o.tree ? .35 : 0)) / .5; return t >= 1 ? 1 : t <= 0 ? 0 : 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2; };
+const growing = () => clock - born < 2.1;
+/** One picture of the city: ground, cars, buildings. n: 0 is day, 1 is night. */
+function scene(ctx, v, w, h, n, still = false) {
+  const { U } = v, focus = shown(), modes = times(n), p = pen(ctx, U, v.ox, v.oy, n > .5 ? 'night' : 'day');
+  const lay = (part, fn) => { for (const [mode, a] of modes) { ctx.globalAlpha = a; const c = still && sharp(mode, part); c ? ctx.drawImage(c, still.x || 0, still.y || 0) : fn(mode); } ctx.globalAlpha = 1; };
+  lay('Ground', mode => layGround(ctx, mode, v, w, h));
+  if (focus) { ctx.lineJoin = 'round'; for (const q of focus.customers) { p.line(q.route.lane, 'rgb(255 246 216 / .2)', .26); p.line(q.route.lane, '#fff6d8', .08); } }
+  const b = state.open || state.focus || state.hover;
+  if (b) { const g = .2; p.trace([[b.x - b.w / 2 - g, b.y - b.d / 2 - g, .06], [b.x + b.w / 2 + g, b.y - b.d / 2 - g, .06], [b.x + b.w / 2 + g, b.y + b.d / 2 + g, .06], [b.x - b.w / 2 - g, b.y + b.d / 2 + g, .06]]); ctx.closePath(); ctx.strokeStyle = '#fff'; ctx.lineWidth = .08 * U; ctx.stroke(); }
+  if (!growing()) for (const c of cars) { if (focus && c.owner !== focus || wave && c.owner.dimOn) continue;
+    const X = v.ox + (c.x - c.y) * U, Y = v.oy + (c.x + c.y) * U / 2 - .02 * U; if (X < -U || Y < -U || X > w + U || Y > h + U) continue;
+    for (const [mode, a] of modes) { ctx.globalAlpha = a; stamp(ctx, carPic(c.owner.style.accent, c.dir, mode, U), X, Y, U); } ctx.globalAlpha = 1; }
+  if (still && modes.every(([mode]) => sharp(mode, 'Top'))) lay('Top'); else standUp(ctx, v, w, h, n);
+}
+/** While nothing moves, make sharp layers, a few milliseconds in each frame. Returns true when all are ready. */
+let job = null;
+function settle(now) {
+  if (now - wantSince < 130) { job = null; return false; }
+  const modes = new Set(times(night).map(m => m[0])), shown = blurry; if (torch.show && torch.on) modes.add(night > .5 ? 'day' : 'night');
+  const sheet = (mode, part) => { const l = layers[mode + part] ||= { c: layer(1, 1) }; l.key = ''; l.c.width = canvas.width; l.c.height = canvas.height; return l; }; // a new size also clears the pen of a painting that stopped halfway
+  for (const mode of modes) if (!sharp(mode, 'Ground')) {
+    if (job?.mode !== mode || job.key !== wantKey) { const l = sheet(mode, 'Ground'); job = { mode, key: wantKey, l, c: l.c, steps: groundSteps(l.c.getContext('2d'), canvas.width, canvas.height, view(), mode) }; }
+    if (paintSome(job)) { job.l.key = job.key; job = null; }
+    return false; }
+  if (caps.some(b => b.dim !== (b.dimOn ? 1 : 0)) || growing()) return true;
+  if (shown) return false; // some buildings are not painted yet
+  for (const mode of modes) if (!sharp(mode, 'Top')) { blurry = false; const l = sheet(mode, 'Top'); standUp(l.c.getContext('2d'), view(), canvas.width, canvas.height, mode === 'night' ? 1 : 0); if (!blurry) l.key = wantKey + '|' + looks; blurry = false; return false; }
+  return true;
+}
+/** Without a graphics chip, a window with many pixels is slow. Then the page draws fewer pixels. */
+function lighten(gap, moving) { if (!moving || R <= 1 || gap > 400) { lighten.n = lighten.sum = 0; return; } lighten.n++; lighten.sum += gap; if (lighten.n < 14) return; if (lighten.sum / lighten.n > 36) { R = Math.max(1, R - .5); size(); } lighten.n = lighten.sum = 0; }
+const size = () => { canvas.width = Math.round(W * R); canvas.height = Math.round(H * R); };
+const wake = () => { if (!raf && W) raf = requestAnimationFrame(frame); };
+const touch = () => { lastInput = performance.now(); wake(); };
+/** The look of the buildings changed: a mark, a light. */
+const relook = () => { looks++; wake(); };
+
+function frame(now) {
+  raf = 0; if (reading()) return;
+  const lively = traffic && !still.matches && now - lastInput < 45000 && !document.hidden;
+  let busy = flight || glide || night !== nightTo || fingers.size || growing() || wave && !wave.done || hops.size || torch.on !== +!!torchOn() || caps.some(b => b.dim !== (b.dimOn ? 1 : 0)) || !frame.ready;
+  if (!busy && lively && now - lastTime < 28) return wake(); // only cars move: 30 pictures in a second are enough
+  const gap = now - lastTime, dt = Math.min(.05, gap / 1000), moving = flight || glide || fingers.size || now - wantSince < 130; lastTime = now; racing = !!moving && !growing(); credit = racing ? 5 : 9; frame.ready = false; lighten(gap, moving && !growing());
+  if (!prepare(nightTo === 1 && night === 1 ? 'night' : 'day')) { born = clock; return wake(); } // first the ground
+  if (!prepare('night') || !prepare('day')) busy = true;
+  if (still.matches) clock += 9; else { clock += dt; if (lively && !growing()) drive(dt); }
+  if (flight) { const t = clamp((now - flight.at) / flight.time, 0, 1), e = t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2, { from: f, to } = flight;
+    cam = { a: f.a + (to.a - f.a) * e, b: f.b + (to.b - f.b) * e, U: f.U * (to.U / f.U) ** e * (1 - .22 * Math.sin(Math.PI * t) * flight.arc) }; if (t === 1) flight = null; }
+  else if (glide) { cam.a -= glide.x * dt / cam.U; cam.b -= glide.y * dt / cam.U; glide.x *= .92; glide.y *= .92; hold(); if (Math.hypot(glide.x, glide.y) < 8) glide = null; }
+  if (night !== nightTo && (still.matches || clock - born > 1.2 || born < 0)) { night = still.matches ? nightTo : clamp(night + Math.sign(nightTo - night) * dt / dusk, 0, 1); document.body.classList.toggle('night', night > .45); if (night === nightTo) dusk = 1.1; }
+  if (wave) runWave(now);
+  for (const b of caps) { const t = (now - b.dimAt) / 1000, was = b.dim;
+    b.dim = b.dimOn ? t < 0 ? 0 : still.matches || t > .5 ? 1 : t > .12 && t < .26 ? .25 : .8 : still.matches ? 0 : Math.max(0, b.dim - dt * 3); if (b.dim !== was) looks++; }
+  wantKey = groundKey(); if (wantKey !== frame.key) { frame.key = wantKey; wantSince = now; }
+  const v = view(); screen.setTransform(1, 0, 0, 1, 0, 0); blurry = false;
+  scene(screen, v, canvas.width, canvas.height, night, { x: 0, y: 0 });
+  if (state.focus) [torch.x, torch.y] = place(state.focus, state.focus.top / 2);
+  const reach = W < 760 ? 78 : 118; torch.on = clamp(torch.on + (torchOn() ? dt : -dt) * 4, 0, 1); if (still.matches) torch.on = +!!torchOn();
+  if (torch.on && night === nightTo) { // the torch shows the other time of day: paint and cracks at night, lit windows by day
+    const d = Math.ceil(reach * 2 * R), x = Math.round((torch.x - reach) * R), y = Math.round((torch.y - reach) * R); if (lens.canvas.width !== d) lens.canvas.width = lens.canvas.height = d;
+    lens.globalCompositeOperation = 'source-over'; scene(lens, { U: v.U, ox: v.ox - x, oy: v.oy - y }, d, d, 1 - night, { x: -x, y: -y });
+    const g = lens.createRadialGradient(d / 2, d / 2, d * .3, d / 2, d / 2, d / 2); g.addColorStop(0, '#000'); g.addColorStop(1, 'transparent');
+    lens.globalCompositeOperation = 'destination-in'; lens.fillStyle = g; lens.fillRect(0, 0, d, d); screen.globalAlpha = torch.on; screen.drawImage(lens.canvas, x, y); screen.globalAlpha = 1;
+  }
+  screen.setTransform(R, 0, 0, R, 0, 0); if (!growing()) labels(reach, now);
+  const home = wide(); document.body.classList.toggle('near', state.phase === 'show' || state.phase === 'play' && !flight && (cam.U > home.U * 1.25 || Math.hypot(cam.a - home.a, cam.b - home.b) * cam.U > 110));
+  if (!flight && !fingers.size && !glide) frame.ready = settle(now) && !blurry;
+  busy = flight || glide || night !== nightTo || growing() || wave && !wave.done || hops.size || torch.on !== +!!torchOn() || caps.some(b => b.dim !== (b.dimOn ? 1 : 0)) || !frame.ready && !fingers.size;
+  if (busy || lively) wake();
+}
+const torchOn = () => torch.show && state.phase === 'play' && overCity();
+const overCity = () => { const v = view(1), a = (torch.x - v.ox) / v.U, b = (torch.y - v.oy) / v.U * 2, x = (a + b) / 2, y = (b - a) / 2; return !!state.hover || !!state.focus || x > -4 && y > -4 && x < SX + 1 && y < SY + 1; };
+
+// Signs and pins
+function sign(text, X, Y, { pin = false, bold = false, dark = false, district = false } = {}, taken) { // a street sign above a roof. False when there is no place for it.
+  const ctx = screen, f = bold ? 17 : 14; ctx.font = `600 ${f}px "Barlow Semi Condensed", "Arial Narrow", sans-serif`;
+  if (text.length > 44) text = text.slice(0, 42).trimEnd() + '…';
+  const w = ctx.measureText(text).width + 16, h = f + 11, x = clamp(X - w / 2, 6, Math.max(6, W - w - 6)), y = Math.max(6, Y - h - (pin ? 40 : 8));
+  if (!bold && taken.some(t => x < t[0] + t[2] + 4 && t[0] < x + w + 4 && y < t[1] + t[3] + 3 && t[1] < y + h + 3)) return false;
+  taken.push([x, y, w, h]);
+  ctx.fillStyle = district ? '#1f6f68' : dark ? '#0b2b2e' : '#fbfdfc'; ctx.beginPath(); ctx.roundRect(x, y, w, h, 4);
+  if ((bold || district) && !pin) { ctx.moveTo(X - 6, y + h - 1); ctx.lineTo(X, y + h + 7); ctx.lineTo(X + 6, y + h - 1); } ctx.fill();
+  ctx.fillStyle = dark ? '#dff0ec' : district ? '#fff' : '#10302f'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillText(text, x + 8, y + h / 2 + 1); return true;
+}
+const pinSpot = b => { const [X, Y] = place(b, b.top + .1); return [X, Y > 0 ? Math.max(46, Y) : Y]; };
+function pinAt(b, text, color, now) {
+  let [X, Y] = pinSpot(b); const ctx = screen, hop = hops.get(b);
+  if (hop) { const t = clamp((now - hop.at) / 620, 0, 1), e = t * t * (3 - 2 * t), [x, y] = pinSpot(hop.from); if (t === 1) hops.delete(b); X = x + (X - x) * e; Y = y + (Y - y) * e - Math.sin(Math.PI * t) * 70; }
+  ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X - 9, Y - 17); ctx.lineTo(X + 9, Y - 17); ctx.fill(); ctx.beginPath(); ctx.arc(X, Y - 25, 15, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = '700 18px "Barlow Semi Condensed", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, X, Y - 24);
+}
+const RED = '#d23a1b', GREEN = '#0f6f5a', GREY = '#46625f';
+/** The pins of this moment: marks in the game, and the five after it. */
+function pins() {
+  if (state.phase === 'play') return state.marks.map((b, i) => [b, i + 1, RED]);
+  const wrong = state.phase === 'end' ? state.marks.filter(b => !state.result.has(b)).map(b => [b, '×', GREY]) : [];
+  const equal = state.phase === 'end' ? state.marks.filter(b => state.result.tied.includes(b)).map(b => [b, five().length, GREEN]) : [];
+  return [...wrong, ...equal, ...state.pinned.map(b => [b, five().indexOf(b) + 1, state.phase !== 'fly' && state.marks.includes(b) ? GREEN : RED])];
+}
+/** The name of a building beside its pin, where there is place. */
+function nameAt(b, taken) {
+  const [X, Y] = pinSpot(b); screen.font = '600 14px "Barlow Semi Condensed", "Arial Narrow", sans-serif'; const w = screen.measureText(b.short).width / 2 + 28;
+  return [[0, 0], [w, 28], [-w, 28], [w, 6], [-w, 6], [w, 52], [-w, 52], [0, 72], [0, -28]].some(([dx, dy]) => X + dx > w - 26 && X + dx < W - w + 26 && sign(b.short, X + dx, Y + dy, { pin: true }, taken));
+}
+let panels = [], panelTime = 0;
+function labels(reach, now) {
+  if (now - panelTime > 300) { panelTime = now; panels = [...document.querySelectorAll('.hud:not([hidden])')].map(e => e.getBoundingClientRect()).filter(q => q.width).map(q => [q.x, q.y, q.width, q.height]); }
+  const all = pins(), taken = [...panels, ...all.map(([b]) => pinSpot(b)).map(([X, Y]) => [X - 15, Y - 40, 30, 40])], pinned = b => all.some(p => p[0] === b), hot = state.open || state.focus;
+  const put = (b, o) => { const [X, Y] = pinned(b) ? pinSpot(b) : place(b, b.top + (b.flag ? .55 : .15)); return X > -40 && X < W + 40 && Y > 0 && Y < H && sign(o?.bold ? b.name : b.short, X, Y, { ...o, pin: pinned(b) }, taken); };
+  for (const [b, text, color] of all) pinAt(b, text, color, now);
+  if (state.phase === 'play') for (const b of state.seen) if (!state.marks.includes(b) && b !== hot) { // a small dot: you opened this door before
+    const [X, Y] = place(b, b.top + (b.flag ? .7 : .25)); screen.beginPath(); screen.arc(X, Y, 5, 0, 7); screen.fillStyle = '#10302f'; screen.fill(); screen.strokeStyle = '#fff'; screen.lineWidth = 2.5; screen.stroke(); }
+  if (hot) put(hot, { bold: true }); if (state.hover && state.hover !== hot) put(state.hover, { bold: true });
+  const quiet = state.phase === 'play' && !state.open, home = wide().U;
+  if (quiet && (cam.U < 40 || cam.U < home * 1.2)) for (const d of districts) if (d.name) for (const b of d.signs ||= [...d.caps].sort((p, q) => q.top - p.top).slice(0, 4)) { const [X, Y] = place(b, b.top + (b.flag ? .7 : .3)); if (X > 40 && X < W - 40 && Y > 30 && sign(d.short, X, Y, { district: true }, taken)) break; }
+  if (state.phase === 'end' && !wave) for (const b of state.pinned) if (b !== hot && !hops.size) nameAt(b, taken);
+  if (shown()) for (const n of shown().customers) put(n.cap, { dark: true });
+  else if (cam.U >= 40 && state.phase !== 'end') { const cx = torch.show ? torch.x : W / 2, cy = torch.show ? torch.y : H / 2, far = b => { const [X, Y] = place(b, b.top / 2); return Math.hypot(X - cx, Y - cy); };
+    for (const b of [...caps].sort((p, q) => far(p) - far(q)).slice(0, 60)) if (cam.U >= 52 || far(b) < reach * 1.7) put(b); }
+}
+
+/* ---------- 7. Move, look and touch ---------- */
+const hold = () => { const [lo, hi] = limits(); cam.a = clamp(cam.a, -SY, SX); cam.b = clamp(cam.b, -3, (SX + SY) / 2 + 2); cam.U = clamp(cam.U, lo, hi); };
+function fly(to, time = 1500, arc = 1) { glide = null; wake(); if (still.matches) { cam = to; return; } flight = { from: { ...cam }, to, at: performance.now(), time, arc }; }
+/** Look at one building, beside the open panel. */
+function look(b, U = clamp(cam.U, W < 760 ? 40 : 58, 80), time, arc) {
+  const { phase } = state, small = W < 760, side = small ? 0 : phase === 'end' ? 220 : phase === 'play' ? -190 : 0, up = small ? H * (phase === 'fly' || phase === 'show' ? .14 : .2) : phase === 'fly' ? 90 : 0;
+  fly({ a: b.x - b.y + side / U, b: (b.x + b.y) / 2 - Math.min(b.top, 5) / 2 + up / U, U }, time, arc);
+}
+function zoom(k, x = W / 2, y = H / 2) { flight = null; const [lo, hi] = limits(), U = clamp(cam.U * k, lo, hi), dx = x - W / 2, dy = y - H / 2; cam = { a: cam.a + dx / cam.U - dx / U, b: cam.b + dy / cam.U - dy / U, U }; hold(); touch(); }
+function pick(x, y) {
+  for (let i = standing.length - 1; i >= 0; i--) { const b = standing[i]; if (b.tree) continue;
+    const [X, Y] = place(b), u = (x - X) / cam.U, v = (y - Y) / cam.U, w = b.w / 2 + .05, d = b.d / 2 + .05, h = b.top - .1;
+    if (Math.abs(u) < w + d && inside(u, v, w, d, h)) return b; }
+  return null;
+}
+function inside(u, v, w, d, h) { // the outline of a box on the screen
+  const lower = u < w - d ? (u + 2 * d) / 2 : (2 * w - u) / 2, upper = u < d - w ? -(u + 2 * w) / 2 : (u - 2 * d) / 2; return v < lower && v > upper - h;
+}
+const fingers = new Map(); let press = null;
+canvas.addEventListener('pointerdown', e => { if (state.phase === 'fly') return; touch(); canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, e); flight = glide = null; press = { x: e.clientX, y: e.clientY, moved: false, t: e.timeStamp, vx: 0, vy: 0 }; });
+canvas.addEventListener('pointermove', e => {
+  touch(); const old = fingers.get(e.pointerId);
+  if (old && fingers.size === 2) { const other = [...fingers.values()].find(f => f.pointerId !== e.pointerId), far = f => Math.hypot(f.clientX - other.clientX, f.clientY - other.clientY);
+    zoom(far(e) / Math.max(1, far(old)), (e.clientX + other.clientX) / 2, (e.clientY + other.clientY) / 2); press.moved = true; }
+  else if (old && press) { const dx = e.clientX - old.clientX, dy = e.clientY - old.clientY;
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6) press.moved = true;
+    if (press.moved) { cam.a -= dx / cam.U; cam.b -= dy / cam.U; hold(); const q = Math.max(8, e.timeStamp - old.timeStamp) / 1000; press.vx = press.vx * .5 + dx / q * .5; press.vy = press.vy * .5 + dy / q * .5; press.t = e.timeStamp; canvas.classList.add('drag'); } }
+  if (old) fingers.set(e.pointerId, e);
+  if (e.pointerType !== 'touch' || old) { torch.x = e.clientX; torch.y = e.clientY; torch.show = true; }
+  if (!old) { state.focus = null; const b = state.phase === 'fly' ? null : pick(e.clientX, e.clientY); if (b !== state.hover) { state.hover = b; canvas.classList.toggle('over', !!b); } }
+});
+const lift = e => { fingers.delete(e.pointerId); canvas.classList.remove('drag'); if (!press || fingers.size) return;
+  if (!press.moved && e.type === 'pointerup') { torch.x = e.clientX; torch.y = e.clientY; torch.show = true; const b = pick(e.clientX, e.clientY); state.focus = null; b ? openDoor(b) : closeDoor(); }
+  else if (!still.matches && e.timeStamp - press.t < 60) glide = { x: press.vx, y: press.vy };
+  press = null; touch(); };
+canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
+canvas.addEventListener('pointerleave', () => { torch.show = false; state.hover = null; touch(); });
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (state.phase !== 'fly') zoom(Math.exp(-clamp(e.deltaY, -120, 120) * .0022), e.clientX, e.clientY); }, { passive: false });
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+canvas.addEventListener('keydown', e => {
+  touch(); const way = ARROWS[e.key], here = state.focus || state.open || state.hover;
+  if (way && state.phase !== 'fly') { // go to the next building in this direction
+    e.preventDefault(); const from = here ? place(here) : [W / 2, H / 2]; let best = null, score = Infinity;
+    for (const b of caps) { if (b === here) continue;
+      const [X, Y] = place(b), dx = X - from[0], dy = (Y - from[1]) * 1.6, on = dx * way[0] + dy * way[1], off = Math.abs(dx * way[1]) + Math.abs(dy * way[0]);
+      if (on > 2 && on + off * 2.2 < score) { score = on + off * 2.2; best = b; } }
+    if (!best) return; closeDoor(); goTo(best, false);
+  } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (here) openDoor(here, true); }
+  else if (/^m$/i.test(e.key)) { if (here) mark(here); }
+  else if (/^n$/i.test(e.key)) turnSun(); else if (e.key === '+' || e.key === '=') zoom(1.25); else if (e.key === '-') zoom(.8);
+  else if (e.key === 'Escape') closeDoor();
+});
+/** The keyboard stands at this building. */
+function goTo(b, near) {
+  state.focus = b; state.hover = null; torch.show = true; const [X, Y] = place(b, b.top / 2);
+  if (near || X < 60 || X > W - 60 || Y < 90 || Y > H - 130) look(b, near ? undefined : cam.U, 600, 0); wake();
+  const r = state.marks.includes(b) ? ' You marked it.' : state.seen.has(b) ? ' You opened its door.' : ''; say(`${b.name}, ${where(b)}.${state.phase === 'play' ? r : ''}`);
+}
+document.addEventListener('visibilitychange', touch); addEventListener('keydown', touch);
+$('in').onclick = () => zoom(1.35); $('out').onclick = () => zoom(.74); $('again').onclick = () => begin(false); $('sun').onclick = turnSun;
+$('model').onclick = () => { closeDoor(); kit.choose(game, rules.fits, next => { raise(next); begin(true); $('model').focus({ preventScroll: true }); }); };
+function turnSun() { nightTo = 1 - nightTo; showSun(); say(nightTo ? 'It is night. The lit windows show the maturity.' : 'It is day.'); touch(); }
+function showSun() { $('sun').textContent = nightTo ? 'Day view' : 'Night view'; }
+
+/* ---------- 8. Words ---------- */
+const say = text => { $('say').textContent = ''; $('say').textContent = text; };
+const cityName = () => game.part.focus ? game.atlas.name : game.sample ? `${big(game.place)} city` : /^(capability map|your model)$/i.test(game.name) ? 'Your city' : game.name;
+const where = b => [b.group, b.domain].filter(Boolean).join(', ');
+const { theFive } = rules, buildings = n => count(n, 'building'), only = (role, b) => rules.valueText(city, role, b);
+/** "dangerous: important, weak, and needed by many others" with the parts that the model has. */
+function meaning() { const w = { importance: 'important', weakness: 'weak', reach: 'needed by many others' }, used = city.parts.filter(p => state.rule[p]).map(p => w[p]); return used.length > 2 ? `${used.slice(0, -1).join(', ')}, and ${used.at(-1)}` : used.join(' and '); }
+function bars(text, v) { const e = el('dd', { textContent: text }); if (v !== undefined) { const q = el('s'); q.style.setProperty('--v', `${v / TOP * 100}%`); e.append(q); } return e; }
+
+function legend() {
+  const { height: h, measures: m, crane } = city, rows = [], add = (a, b) => rows.push(el('dt', { textContent: a }), el('dd', { textContent: b })), top = role => `${num(m[role].domain[1])}${m[role].unit === '%' ? '%' : ''}`;
+  if (h.role === 'cost' || h.role === 'people') add('Height', `${low(h.label)}: one floor for ${rules.num(h.step, 3)}${h.unit ? ` ${h.unit}` : ''}`);
+  else if (h.role) add('Height', h.role === 'reach' ? 'how many buildings need it' : low(h.label));
+  add('Windows', `lit for ${rules.label(city, 'maturity')} (${top('maturity')}: all are lit)`);
+  add('Cracks', `low ${rules.label(city, 'maturity')}`);
+  if (m.importance) add('Width', `${rules.label(city, 'importance')}${caps.some(b => b.flag) ? ` (flag: ${top('importance')})` : ''}`);
+  if (city.links) add('Lamps', 'one at the door for each building that needs it');
+  if (crane) add('Crane', crane.by === 'programmes' ? `${num(crane.from)} or more ${low(crane.from === 1 ? rules.single(city.programmes) : city.programmes)}` : `the ${rules.label(city, 'target')} is ${count(crane.from, 'step')} higher, or more`);
+  if (caps.some(b => b.wrap)) add('Sheet', `no ${rules.label(city, 'maturity')} in the model`);
+  const halt = el('button', { className: 'link', textContent: traffic ? 'Stop the traffic' : 'Start the traffic', onclick: () => { traffic = !traffic; halt.textContent = traffic ? 'Stop the traffic' : 'Start the traffic'; touch(); } });
+  $('key').lastElementChild.replaceChildren(el('dl', {}, rows), el('div', { className: 'rule' }, el('span', { textContent: `Danger = ${rules.ruleText(city, state.rule)}. This rule is our assumption. ` }), el('button', { className: 'link', textContent: 'Change the rule', onclick: openRule })),
+    el('p', { className: 'small' }, `${game.note}${game.wide} On the map, the arrow keys move, Enter opens a door, M marks and N changes day and night. `, city.links > 0 && !still.matches && halt));
+}
+function finder() {
+  $('find').replaceChildren(el('option', { value: '', textContent: 'Find a building' }), ...districts.flatMap(d => { const all = [...d.caps].sort((a, b) => a.i - b.i).map(b => el('option', { value: b.i, textContent: b.name })); return d.name ? el('optgroup', { label: d.name }, all) : all; }));
+  $('find').onchange = () => { const b = caps[$('find').value]; $('find').value = ''; if (b) { closeDoor(); canvas.focus({ preventScroll: true }); goTo(b, true); } };
+}
+function intro() {
+  const n = city.marks;
+  document.title = `${cityName()} at night`; $('model').textContent = game.name; $('model').ariaLabel = `Model: ${game.name}. Choose another model`;
+  $('head').querySelector('p').textContent = `Each building is a capability${game.part.focus ? '' : ` of ${game.sample ? kit.article(game.place) : 'your model'}`}. Open up to ${city.doors} doors. Then mark the ${n === 1 ? 'most dangerous one' : `${word(n)} most dangerous`}: ${meaning()}.`;
+}
+
+/* ---------- 9. The rule ---------- */
+/** The parts of the rule with three choices each. `changed` runs after a change. */
+function ruleBox(changed, long = false) {
+  const names = long ? { importance: big(rules.label(city, 'importance')), weakness: `Weakness: ${rules.ruleText({ ...city, parts: ['weakness'] })}`, reach: 'Reach: the building and each one that needs it' } : { importance: 'Importance', weakness: 'Weakness', reach: 'Reach' }, words = ['Leave out', 'Normal', 'Double'];
+  const formula = el('p', { className: 'formula' }), tell = () => { formula.textContent = `Danger = ${rules.ruleText(city, state.rule)}.${city.parts.some(p => state.rule[p] === 2) ? ' Double counts a part two times.' : ''}`; };
+  const parts = city.parts.length > 1 ? city.parts.map(p => el('div', { className: 'part', role: 'radiogroup', ariaLabel: names[p] }, el('span', { textContent: names[p] }), el('div', { className: 'three' }, words.map((w, k) => el('label', {}, el('input', { type: 'radio', name: 'part-' + p, value: k, checked: state.rule[p] === k, onchange: e => {
+    const next = { ...state.rule, [p]: k };
+    if (!city.parts.some(q => next[q])) { e.target.closest('.three').querySelectorAll('input')[state.rule[p]].checked = true; formula.textContent = 'One part must stay in the rule.'; return say('One part must stay in the rule.'); }
+    state.rule = next; tell(); changed(); } }), w))))) : [];
+  tell(); return [...parts, formula];
+}
+const plain = () => rules.same(state.rule, rules.NORMAL, city.parts);
+function openRule() {
+  closeDoor(); $('key').hidden = true; const draw = () => { state.result = rules.rank(city, state.rule); legend(); intro(); $('ruler').querySelector('.reset').hidden = plain(); };
+  const close = () => { $('ruler').hidden = true; $('key').hidden = false; canvas.focus({ preventScroll: true }); touch(); };
+  const fill = () => $('ruler').replaceChildren(el('h2', { tabIndex: -1, textContent: 'What is dangerous?' }), el('p', { className: 'where', textContent: 'This rule is an assumption. Change it when your organization sees danger in another way.' }), ...ruleBox(draw, true), ...missingParts().map(t => el('p', { className: 'formula', textContent: t })),
+    el('div', { className: 'row' }, el('button', { className: 'main', textContent: 'Use this rule', onclick: close }), el('button', { className: 'reset', textContent: 'Normal rule', hidden: plain(), onclick: () => { state.rule = rules.NORMAL; draw(); fill(); $('ruler').querySelector('h2').focus(); say('The rule is normal again.'); } })));
+  fill(); $('ruler').hidden = false; $('ruler').querySelector('h2').focus({ preventScroll: true });
+}
+const missingParts = () => [!city.measures.importance && `This model has no importance${city.few ? ' for most capabilities' : ''}, so importance is not in the rule.`, !city.links && 'This model has no links between capabilities, so the rule cannot count who needs a building.'].filter(Boolean);
+
+/* ---------- 10. The inspection ---------- */
+function darken(items) { for (const b of caps) b.dimOn = false; const now = performance.now(); for (const [b, wait] of items) { b.dimOn = true; b.dimAt = now + wait * 1000; } wake(); }
+const failFor = (b, wait) => darken(b.customers.map((n, i) => [n.cap, wait + i * .16]));
+function begin(anew) { // a new inspection. With a new city, it grows by day and then the sun goes down.
+  clearTimeout(timer); wave = null; hops.clear(); $('hour').hidden = true;
+  Object.assign(state, { doors: city.doors, seen: new Set(), marks: [], open: null, hover: null, focus: null, phase: 'play', pinned: [], rule: anew ? rules.NORMAL : state.rule }); state.result = rules.rank(city, state.rule); darken([]); looks++;
+  $('door').hidden = $('ruler').hidden = $('report').hidden = $('caption').hidden = $('paper').hidden = true; $('bar').hidden = $('key').hidden = document.querySelector('.tools').hidden = false; $('key').open = W >= 1000 && H >= 740;
+  if (anew) { cam = wide(); if (!still.matches) { born = clock; night = 0; dusk = 2.4; } else { born = -99; night = 1; } }
+  nightTo = 1; document.body.className = 'play' + (night > .45 ? ' night' : ''); showSun(); intro(); legend(); finder(); bar(); if (!anew) { fly(wide(), 1200); canvas.focus({ preventScroll: true }); }
+  say(`${cityName()}: ${buildings(caps.length)}. ${$('head').querySelector('p').textContent}`); touch();
+}
+/** Where a building stands among the doors that are open. */
+function among(b) {
+  const v = state.result.value.get(b), all = [...state.seen].filter(o => state.result.value.get(o) !== undefined);
+  if (v === undefined) return 'The model has no value for one part of the rule, so the rule cannot rank it.';
+  const place = 1 + all.filter(o => state.result.value.get(o) > v).length, equal = all.filter(o => state.result.value.get(o) === v).length > 1;
+  return all.length < 2 ? 'Open more doors to compare.' : `${equal ? 'Equal number' : 'Number'} ${place} of the ${all.length} buildings that you opened.`;
+}
+function openDoor(b, byKey = false) {
+  if (state.phase === 'show' || state.phase === 'fly') return; $('ruler').hidden = true;
+  if (state.phase === 'end') { if (wave) stopWave(); state.open = b; failFor(b, .2); relook(); return peek(b); }
+  if (!state.seen.has(b) && state.doors > 0) { state.doors--; state.seen.add(b); }
+  state.open = b; state.hover = null; const known = state.seen.has(b), on = state.marks.includes(b), n = b.customers.length;
+  if (known) failFor(b, .25); else darken([]);
+  const rows = [], add = (k, dd) => rows.push(el('dt', { textContent: k }), dd), m = city.measures, none = 'no value in the model';
+  if (known) {
+    if (m.importance) add('Importance', bars(only('importance', b) || none, b.importance));
+    add(big(low(m.maturity.label)), bars(only('maturity', b) || none, b.maturity));
+    if (city.links) add('Needed by', bars(n ? `${buildings(n)}.${b.customers[0].delay === undefined ? '' : ` If this one stops, ${n === 1 ? 'it' : 'the first'} goes dark after ${rules.span(b.customers[0].delay)}.`}` : 'No other building'));
+    if (m.cost && b.raw.cost !== undefined) add(m.cost.label, bars(only('cost', b)));
+  }
+  const full = state.marks.length >= city.marks, go = el('button', { textContent: on ? 'Remove the mark' : full ? `You used all ${word(city.marks)} marks` : 'Mark as dangerous', className: on ? '' : 'main', disabled: !on && full, onclick: () => mark(b) });
+  const line = el('p', { className: 'where', textContent: where(b) }, el('span', { className: 'few', textContent: `${where(b) ? '. ' : ''}${count(state.doors, 'door')} left.` }));
+  $('door').replaceChildren(el('h2', { textContent: b.name }), line, known ? el('dl', {}, rows) : el('p', { textContent: `You opened all ${city.doors} doors. You can mark this building, but you do not see its numbers.` }),
+    known ? el('p', { className: 'score' }, state.result.value.get(b) === undefined ? '' : el('b', { textContent: `Danger ${rules.formula(city, b, state.rule)}` }), among(b)) : '', el('div', { className: 'row' }, go, el('button', { textContent: 'Close', onclick: () => { closeDoor(); canvas.focus({ preventScroll: true }); } })));
+  $('door').hidden = false; $('door').scrollTop = 0; $('key').hidden = true; bar(); relook();
+  if (byKey) (go.disabled ? go.nextElementSibling : go).focus({ preventScroll: true });
+  say(`${b.name}. ${known ? `${rules.facts(city, b)} ${rules.customersText(city, b, 'building', 'buildings')} ${among(b)}` : 'You do not see its numbers.'} ${count(state.doors, 'door')} left.`);
+  const box = $('door').getBoundingClientRect(), [X, Y] = place(b, b.top / 2); if (X < box.right + 40 && Y > box.top - 40 || X < 30 || X > W - 30 || Y < 30 || Y > H - 110) look(b, cam.U, 700, 0);
+}
+function closeDoor() {
+  if (state.phase === 'show' || state.phase === 'fly') return; const was = state.open; state.open = null; $('door').hidden = true; $('ruler').hidden = true; if (state.phase === 'play') $('key').hidden = false;
+  if (was) { darken([]); relook(); } if (state.phase === 'end') $('report').querySelector('.peek')?.remove();
+}
+function mark(b) {
+  if (state.phase !== 'play') return; const i = state.marks.indexOf(b), all = city.marks;
+  if (i >= 0) state.marks.splice(i, 1); else if (state.marks.length < all) state.marks.push(b); else return say(`You used all ${word(all)} marks. Remove one first.`);
+  bar(); relook(); if (state.open === b) { closeDoor(); (state.marks.length === all ? $('file') : canvas).focus({ preventScroll: true }); }
+  say(i >= 0 ? `${b.name}: mark removed.` : `${b.name}: marked. ${state.marks.length} of ${all}.`);
+}
+function bar() {
+  const n = state.marks.length, all = city.marks;
+  $('slots').replaceChildren(...Array.from({ length: all }, (_, i) => { const b = state.marks[i]; return el('button', { className: b ? 'full' : '', disabled: !b, ariaLabel: b ? `Mark ${i + 1}: ${b.name}` : `Mark ${i + 1}: empty`, onclick: () => { look(b); openDoor(b, true); } }, el('i', { textContent: i + 1 }), b ? el('span', { textContent: b.short }) : ''); }));
+  const f = $('file'); f.textContent = n === all ? 'File the report' : n ? `File with ${count(n, 'mark')}` : `Show ${all === 1 ? 'the answer' : theFive(all)}`; f.className = n === all ? 'main' : '';
+  $('left').replaceChildren(`${count(state.doors, 'door')} left`, el('u')); $('left').style.setProperty('--left', `${state.doors / city.doors * 100}%`);
+}
+
+/* ---------- 11. The result ---------- */
+let timer = 0;
+$('file').onclick = () => {
+  closeDoor(); state.result = rules.rank(city, state.rule); const missed = state.marks.length ? rules.missedOf(state.result, state.marks) : [];
+  state.phase = 'show'; document.body.className = 'show' + (night > .45 ? ' night' : ''); if (!nightTo) turnSun();
+  $('bar').hidden = $('key').hidden = document.querySelector('.tools').hidden = true; $('ruler').hidden = true; torch.show = false; state.hover = state.focus = null; relook(); walk(missed.slice(0, 2).reverse()); // the two worst misses, number one last
+};
+function walk(missed) {
+  clearTimeout(timer); const b = missed[0]; if (!b) return finish();
+  state.open = b; state.pinned = [...state.pinned, b]; darken(b.customers.map((n, i) => [n.cap, 1.7 + i * .16])); relook(); look(b, W < 760 ? 42 : 60, 1900);
+  const next = el('button', { textContent: missed.length > 1 ? 'Next' : 'See the result', className: 'main', onclick: () => walk(missed.slice(1)) });
+  $('door').replaceChildren(el('h2', { textContent: `You missed ${b.name}` }), el('p', { className: 'where', textContent: `Number ${state.result.place.get(b)} of ${state.result.order.length}.${where(b) ? ` ${where(b)}.` : ''}` }), el('p', { textContent: `${rules.facts(city, b)} ${rules.customersText(city, b, 'building', 'buildings')}` }), el('p', { className: 'score' }, el('b', { textContent: `Danger ${rules.formula(city, b, state.rule)}` })), el('div', { className: 'row' }, next));
+  $('door').hidden = false; next.focus({ preventScroll: true }); say($('door').innerText); if (!still.matches) timer = setTimeout(() => walk(missed.slice(1)), 7000);
+}
+function finish() {
+  state.phase = 'end'; state.open = null; state.pinned = [...five()]; $('door').hidden = $('caption').hidden = true; document.querySelector('.tools').hidden = false; document.body.className = 'report' + (night > .45 ? ' night' : ''); darken([]); relook(); fly(wide(), 1800);
+  result(); $('report').hidden = false; $('report').scrollTop = 0; $('report').querySelector('h2').focus({ preventScroll: true });
+  if (!still.matches && five().length && city.links) timer = setTimeout(stopFive, 2300);
+}
+const foundOf = () => five().length - rules.missedOf(state.result, state.marks).length;
+function headline() { const n = five().length; return state.marks.length ? `You found ${foundOf()} of ${n}` : n === 1 ? 'The most dangerous building' : `The ${word(n)} most dangerous`; }
+/** The panel with the five, the reasons, and the rule that the player can change. */
+function result() {
+  const r = state.result, n = r.five.length, wrong = state.marks.filter(b => !r.has(b)), box = $('report');
+  const equal = state.marks.filter(b => r.tied.includes(b)), missed = rules.missedOf(r, state.marks), instead = rules.insteadOf(r, state.marks), row = b => { const ok = state.marks.includes(b); return el('li', { className: ok ? 'ok' : '' }, el('button', { onclick: () => { look(b, W < 760 ? 40 : 56); openDoor(b); } }, el('i', { textContent: r.five.indexOf(b) + 1 || n }), el('span', {}, b.name, el('small', { textContent: `Danger ${rules.formula(city, b, state.rule)}` })), state.marks.length ? el('em', { textContent: ok ? equal.indexOf(b) < instead ? 'Found' : 'Equal' : missed.includes(b) ? 'Missed' : '' }) : '')); };
+  const more = r.tied.length ? el('p', { className: 'small', textContent: `${r.tied.length < 4 ? list(r.tied.map(b => b.short)) : count(r.tied.length, 'more building')} ${r.tied.length === 1 ? 'has' : 'have'} the same danger as number ${n}.${instead ? ' A mark there also counts as found.' : ''}` }) : '';
+  const top = el('div', {}, el('h2', { tabIndex: -1, textContent: headline() }), el('p', { textContent: [rules.homes(r.five).replace('domains', 'districts'), rules.tallest(city, r)].filter(Boolean).join(' ') }), el('ol', {}, [...r.five, ...equal].map(row)), more,
+    wrong.length ? el('details', {}, el('summary', { textContent: wrong.length === 1 ? 'Why not my other mark?' : `Why not my other ${word(wrong.length)} marks?` }), wrong.map(b => el('p', {}, el('b', { textContent: `${b.short}${r.place.has(b) ? `, number ${r.place.get(b)}` : ''}. ` }), rules.whyNot(city, b, r)))) : '');
+  const effect = el('p', { className: 'formula', style: 'font-weight:600' }), old = box.querySelector('.ruled');
+  const buttons = el('div', { className: 'row' }, el('button', { className: 'main', textContent: 'Open the report', onclick: openPaper }), el('button', { textContent: 'Fly through', onclick: takeOff }), city.links && el('button', { textContent: n === 1 ? 'Stop this one' : `Stop ${theFive(n)}`, onclick: stopFive }), el('button', { textContent: 'Play again', onclick: () => begin(false) }), el('button', { textContent: 'Other model', onclick: () => $('model').onclick() }));
+  if (old) { box.replaceChildren(top, buttons, old); return; }
+  const ruled = el('div', { className: 'ruled' }, city.parts.length > 1 ? [el('h3', { textContent: 'Does the rule change the answer?' }), ...ruleBox(() => { const was = state.result; state.result = rules.rank(city, state.rule); movePins(was.five, five()); result(); const same = five().filter(b => was.five.includes(b)).length; effect.textContent = same === five().length ? 'The same buildings, now with this rule.' : `${count(five().length - same, 'building is new', 'buildings are new')}: ${list(five().filter(b => !was.five.includes(b)).map(b => b.short))}.`; }), effect] : missingParts().map(t => el('p', { textContent: t })), el('p', { className: 'small', textContent: `The rule is our assumption. ${game.note}` }));
+  box.replaceChildren(top, buttons, ruled);
+}
+/** The player looks at a building after the game. */
+function peek(b) {
+  $('report').querySelector('.peek')?.remove(); if (five().includes(b) && W >= 760) { say(`${b.name}. ${rules.customersText(city, b, 'building', 'buildings')}`); }
+  const e = el('p', { className: 'peek' }, el('b', { textContent: `${b.name}. ` }), `${rules.facts(city, b)} ${rules.customersText(city, b, 'building', 'buildings')} ${state.result.place.has(b) ? `Number ${state.result.place.get(b)} of ${state.result.order.length}.` : ''}`); $('report').querySelector('h2').after(e); $('report').scrollTop = 0; say(e.textContent);
+}
+/** A pin that leaves the five jumps to the building that comes in. */
+function movePins(before, after) { const gone = before.filter(b => !after.includes(b)), now = performance.now(); if (!still.matches) after.filter(b => !before.includes(b)).forEach((b, i) => gone[i] && hops.set(b, { from: gone[i], at: now + i * 90 })); state.pinned = [...after]; relook(); }
+
+// If the five stop at the same moment, the dark goes through the city with the delays of the links.
+function stopFive() {
+  clearTimeout(timer); if (!['end', 'fly'].includes(state.phase)) return; state.open = null; $('report').querySelector('.peek')?.remove(); flight || state.phase === 'fly' || fly(wide(), 900);
+  const b = rules.blackout(city, five()), last = b.dark.at(-1)?.at ?? 0; if (!nightTo) turnSun();
+  wave = { ...b, last, at: performance.now() + 500, time: still.matches ? 0 : 6500, shown: -1 }; darken(five().map(c => [c, 0])); $('hour').hidden = false; $('head').hidden = true; tellWave(0); touch();
+}
+const waveText = h => city.timed ? `After ${rules.span(h)}` : h ? `After ${count(h, 'link')}` : 'At first';
+function tellWave(h) { const k = wave.by(h), n = five().length; $('hour').replaceChildren(h ? waveText(h) : n === 1 ? 'It stops' : `${big(theFive(n))} stop`, el('small', { textContent: `${k ? k : 'No'} other ${k === 1 ? 'building is' : 'buildings are'} dark.` })); }
+function runWave(now) {
+  if (wave.done) return; const u = wave.time ? clamp((now - wave.at) / wave.time, 0, 1) : 1; let h = u === 1 ? wave.last : Math.expm1(u * Math.log1p(wave.last));
+  if (u < 1) h = !city.timed || h >= 1 && h < 48 ? Math.floor(h) : h < 1 ? Math.floor(h * 6) / 6 : Math.floor(h / 24) * 24;
+  if (h !== wave.shown) { wave.shown = h; tellWave(h); for (const d of wave.dark) if (d.at <= h && !d.cap.dimOn) { d.cap.dimOn = true; d.cap.dimAt = now; } }
+  if (u === 1) { wave.done = true; say($('hour').innerText); if (state.phase === 'end') timer = setTimeout(stopWave, still.matches ? 9000 : 4200); }
+}
+function stopWave() { clearTimeout(timer); wave = null; $('hour').hidden = true; $('head').hidden = false; darken([]); touch(); }
+
+/* ---------- 12. The flight for a presenter ---------- */
+let stops = [], stop = 0, rest = 0, paused = false, before = null;
+$('tour').onclick = takeOff; $('rule').onclick = openRule;
+function planFlight() {
+  const r = state.result, n = r.five.length, h = city.height, name = b => b.name, tallest = ['cost', 'people'].includes(h.role) ? [...caps].filter(b => b.height !== undefined).sort((a, b) => b.height - a.height)[0] : null;
+  const light = [...caps].filter(b => b.maturity !== undefined && b !== tallest).sort((a, b) => b.maturity - a.maturity || b.floors - a.floors)[0], m = rules.label(city, 'maturity'), all = [];
+  all.push({ title: cityName(), text: `${buildings(caps.length)}${districts.length > 1 ? ` in ${count(districts.length, 'district')}` : ''}. Each building is one capability.`, day: true, see: () => fly(wide(), 1600, 0) });
+  if (tallest) all.push({ title: name(tallest), text: `The tallest building. ${h.label}: ${num(tallest.height, 1)}${h.unit ? ` ${h.unit}` : ''}.${tallest.maturity === undefined ? '' : ` Its ${m} is ${only('maturity', tallest)}.`}`, day: true, see: () => look(tallest, near(44), 2400) });
+  if (light) all.push({ title: 'Now it is night', text: `The lit windows show the ${m}. In ${light.short}, ${light.lit === 1 ? 'all windows are lit' : 'most lights are on'}: ${only('maturity', light)}.`, see: () => look(light, near(58), 2400), skip: light.lit < .6 });
+  [...r.five].reverse().forEach((b, i) => { const k = n - i; all.push({ title: `${k === 1 ? 'The most dangerous building' : `Number ${k}`}: ${name(b)}`, text: `${rules.facts(city, b).replace(/, (?=\S+ [\d.]+(%| of )).*$/, '.')} ${rules.customersText(city, b, 'building', 'buildings')}`, see: () => { state.open = b; state.pinned = [...new Set([...state.pinned, b])]; darken(b.customers.map((c, j) => [c.cap, 2 + j * .14])); relook(); look(b, near(58), 2300); } }); });
+  if (city.links && n) all.push({ title: n === 1 ? 'What if it stops?' : `What if ${theFive(n)} stop?`, text: rules.blackoutText(city, r.five, 'buildings'), long: 9, see: () => { fly(wide(), 1800); state.pinned = [...r.five]; stopFive(); } });
+  all.push({ title: n === 1 ? 'Repair this one first' : `Repair these ${word(n)} first`, text: `${list(r.five.map(b => b.short))}.`, end: true, see: () => { state.pinned = [...r.five]; relook(); fly(wide(), 1500, 0); } });
+  return all.filter(q => !q.skip);
+}
+const near = U => W < 760 ? U * .72 : U;
+function takeOff() {
+  if (state.phase === 'play') before = { marks: [...state.marks] }; else before = null;
+  closeDoor(); if (wave) stopWave(); clearTimeout(timer); state.result = rules.rank(city, state.rule); stops = planFlight(); state.phase = 'fly'; state.pinned = []; state.hover = state.focus = null; torch.show = false; hops.clear();
+  $('bar').hidden = $('key').hidden = $('report').hidden = $('ruler').hidden = document.querySelector('.tools').hidden = true; $('head').hidden = true; paused = still.matches; document.body.className = 'fly' + (night > .45 ? ' night' : ''); goStop(0);
+}
+function goStop(k) {
+  if (wave) { wave = null; $('hour').hidden = true; } stop = k; const q = stops[k]; state.open = null; darken([]); clearTimeout(timer);
+  if (!!q.day === !!nightTo) { nightTo = q.day ? 0 : 1; showSun(); }
+  q.see(); relook(); $('head').hidden = true;
+  const box = $('caption'), had = document.activeElement?.dataset?.key, b = (key, text, onclick, o = {}) => { const e = el('button', { textContent: text, onclick, ...o }); e.dataset.key = key; return e; };
+  box.replaceChildren(el('h2', { tabIndex: -1, textContent: q.title }), el('p', { textContent: q.text }), el('div', { className: 'row' }, b('next', q.end ? 'End' : 'Next', () => q.end ? land() : goStop(k + 1), { className: 'main' }), k ? b('back', 'Back', () => goStop(k - 1)) : '', q.end || still.matches ? '' : b('pause', paused ? 'Go on' : 'Pause', e => { paused = !paused; e.currentTarget.textContent = paused ? 'Go on' : 'Pause'; clearTimeout(timer); if (!paused) auto(); }), q.end ? '' : b('stop', 'Stop the flight', land), el('span', { className: 'where', textContent: k === 0 && before ? 'The flight shows the answer.' : `${k + 1} of ${stops.length}` })));
+  box.hidden = false; (box.querySelector(`[data-key="${had || 'next'}"]`) || box.querySelector('h2')).focus({ preventScroll: true }); say(`${q.title}. ${q.text}`); auto(); touch();
+}
+/** The next stop comes by itself, after the time to read this one. */
+function auto() { const q = stops[stop]; clearTimeout(timer); if (paused || q.end) return; const seconds = q.long ?? clamp(2.6 + (q.title.length + q.text.length) / 19, 5, 11); timer = setTimeout(() => { touch(); goStop(stop + 1); }, seconds * 1000); }
+function land() { // back to the game, or to the result
+  clearTimeout(timer); if (wave) stopWave(); $('caption').hidden = true; $('head').hidden = false; document.querySelector('.tools').hidden = false; state.open = null; darken([]); if (!nightTo) turnSun();
+  if (before) { state.phase = 'play'; state.pinned = []; $('bar').hidden = $('key').hidden = false; document.body.className = 'play' + (night > .45 ? ' night' : ''); bar(); relook(); fly(wide(), 1200); canvas.focus({ preventScroll: true }); say('The flight is over. You can go on with your inspection.'); }
+  else { finish(); clearTimeout(timer); }
+}
+addEventListener('keydown', e => { if (state.phase !== 'fly' || document.querySelector('dialog[open]')) return; if (e.key === 'Escape') land(); else if (e.key === 'ArrowRight' && !stops[stop].end) goStop(stop + 1); else if (e.key === 'ArrowLeft' && stop) goStop(stop - 1); });
+
+/* ---------- 13. The report on paper ---------- */
+/** A picture of the city at night with the pins and the names of the five. It works in small steps, so the page does not stop. */
+async function photo(w = 1640, h = 680) {
+  const keepAll = [screen, W, H, R, cam, state.hover, state.focus, state.open, wave], out = layer(w, h);
+  const swap = (...v) => { [screen, W, H, R, cam, state.hover, state.focus, state.open, wave] = v; }, pose = () => { swap(out.getContext('2d'), w / 2, h / 2, 2, cam, null, null, null, null); cam = fit(0, 34, W, H + 34); };
+  for (const b of caps) b.dim = 0;
+  for (let go = true; go;) { pose(); credit = 14; blurry = racing = false; standUp(layer(w, h).getContext('2d'), view(), w, h, 1); go = blurry; swap(...keepAll); if (go) await new Promise(r => setTimeout(r)); }
+  pose(); const at = view(), work = { c: out, steps: groundSteps(out.getContext('2d'), w, h, at, 'night') }; swap(...keepAll); while (!paintSome(work, 14)) await new Promise(r => setTimeout(r));
+  pose(); credit = Infinity; const v = view(), ctx = screen; ctx.setTransform(1, 0, 0, 1, 0, 0); for (const c of cars) stamp(ctx, carPic(c.owner.style.accent, c.dir, 'night', v.U), v.ox + (c.x - c.y) * v.U, v.oy + (c.x + c.y) * v.U / 2 - .02 * v.U, v.U); standUp(ctx, v, w, h, 1);
+  ctx.setTransform(R, 0, 0, R, 0, 0); const taken = five().map(b => pinSpot(b)).map(([X, Y]) => [X - 16, Y - 42, 32, 42]);
+  five().forEach((b, i) => pinAt(b, i + 1, RED, 0)); for (const b of five()) nameAt(b, taken);
+  swap(...keepAll); return out;
+}
+let shot = null;
+async function openPaper() {
+  if (wave) stopWave(); clearTimeout(timer); state.open = null; darken([]); for (const b of caps) b.dim = 0;
+  const r = state.result, all = rules.variants(city, state.rule), title = `Inspection report: ${cityName()}`, invented = game.sample ? 'Invented sample data' : 'Data from your model', p = $('paper');
+  const img = el('img', { width: 1640, height: 680, alt: `${cityName()} at night. The pins show ${list(r.five.map(b => b.short))}.` }), n = r.five.length;
+  const marked = state.marks.length > 0, doors = state.seen.size;
+  const back = () => { p.hidden = true; for (const b of document.querySelectorAll('#paper img')) b.remove(); relook(); touch(); $('report').querySelector('.main').focus({ preventScroll: true }); };
+  const button = (textContent, run, className = '') => { const b = el('button', { textContent, className, onclick: () => run(b) }); return b; };
+  const sheet = el('article', { className: 'sheet' },
+    el('header', {}, el('h2', { tabIndex: -1, textContent: title }), el('p', {}, game.sample ? game.name : count(caps.length, 'capability', 'capabilities'), el('br'), `Draft, ${kit.today()}`, el('br'), invented)),
+    el('p', { className: 'lead', textContent: rules.leadText(r) }), n > 1 && el('p', { className: 'together', textContent: [rules.homes(r.five), rules.costs(city, r.five), rules.blackoutText(city, r.five)].filter(Boolean).join(' ') }), img,
+    el('ol', { className: 'five' }, r.five.map((b, i) => el('li', {}, el('i', { textContent: i + 1 }), el('div', {}, el('h4', {}, b.name, ' ', el('small', { textContent: where(b) })), el('p', { textContent: `${rules.facts(city, b)} ${rules.customersText(city, b)}` }), el('p', { textContent: [`Danger: ${rules.formula(city, b, state.rule)}.`, rules.targetText(city, b, r), rules.works(city, b)].filter(Boolean).join(' ') })), el('div', { className: 'fill' }, el('span', { textContent: b.units.length ? `Owner (${list(b.units.slice(0, 2))})` : 'Owner' }), el('span', { textContent: 'Repaired on' }))))),
+    all.length > 1 && [el('h3', { textContent: `Who is in ${theFive(city.marks)} under another rule?` }), table(all), el('p', { textContent: rules.steady(city, all) })],
+    marked && [el('h3', { textContent: 'The inspection' }), el('p', { textContent: rules.inspectorText(city, r, state.marks, doors) })],
+    el('p', { className: 'small', textContent: `${rules.assumptions(city, r)} ${game.sample ? game.note + game.wide : `The values come from your model.${game.wide}`}` }));
+  const text = () => rules.reportText(city, { title, note: `${invented}.`, date: kit.today(), result: r, rules: all, marks: state.marks, doors });
+  const forCopy = () => { const c = sheet.cloneNode(true); c.querySelector('img').remove(); return c; };
+  const copyPicture = async b => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': shot.then(c => new Promise(f => c.toBlob(f, 'image/png'))) })]); b.textContent = 'Copied'; } catch { b.textContent = 'Right-click the picture to copy it'; } };
+  p.replaceChildren(el('div', { className: 'acts row' }, button('Back to the city', back, 'main'), button('Copy the report', async b => { b.textContent = await kit.copy(text(), forCopy()); }), button('Copy the picture', copyPicture), kit.canPrint && button('Print', () => print())), sheet);
+  p.hidden = false; p.scrollTop = 0; onePage(sheet); sheet.querySelector('h2').focus({ preventScroll: true }); say(`${title}. ${sheet.querySelector('.lead').textContent}`);
+  shot = photo(); img.src = (await shot).toDataURL('image/jpeg', .9);
+}
+/** Make the picture and the text of the printed sheet as large as one page allows. A page of the size Letter is the lowest. */
+function onePage(sheet) {
+  const css = $('print'), set = (name, v) => sheet.style.setProperty(name, v); css.media = 'all'; set('--fit', 1);
+  const room = z => { sheet.style.width = `${710 / z}px`; set('--pic', '0px'); return 972 / z - sheet.getBoundingClientRect().height; };
+  let z = 1; while (z > .6 && room(z) < 200) z -= .02;
+  set('--pic', `${Math.floor(Math.min(290 / z, room(z)))}px`); set('--fit', z.toFixed(2)); css.media = 'print'; sheet.style.width = '';
+}
+/** One line for each capability that is in the five under one rule or more. */
+function table(all) {
+  const by = new Map(); for (const v of all) for (const b of v.result.five) by.set(b, (by.get(b) ?? 0) + 1);
+  const now = all.find(v => v.now).result.five, names = [...by].sort((a, b) => b[1] - a[1] || now.includes(b[0]) - now.includes(a[0]) || a[0].i - b[0].i).map(e => e[0]), show = names.slice(0, 10), rest = names.length - show.length, ties = all.some(v => v.result.tied.some(b => show.includes(b)));
+  const cell = (v, b) => el('td', { className: v.now ? 'now' : '' }, v.result.five.includes(b) ? el('b', { title: 'yes' }) : v.result.tied.includes(b) ? el('b', { className: 'tie', title: 'equal' }) : '', el('span', { className: 'sr', textContent: v.result.five.includes(b) ? 'yes' : v.result.tied.includes(b) ? 'equal' : 'no' }));
+  return el('div', { className: 'wide' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { textContent: 'Capability' }), all.map(v => el('th', { className: v.now ? 'now' : '', textContent: v.label })))), el('tbody', {}, show.map(b => el('tr', {}, el('td', { textContent: b.short }), all.map(v => cell(v, b)))))),
+    el('p', { className: 'small', style: 'margin:4px 0 0', textContent: ['The grey column is the rule of this report.', ties && `A ring shows the same danger as the last of ${theFive(city.marks)}.`, rest && `The table leaves out ${count(rest, 'more capability', 'more capabilities')}.`].filter(Boolean).join(' ') }));
+}
+
+/* ---------- 14. Start: the city grows, and the sun goes down ---------- */
+function measure() {
+  const first = !W; W = innerWidth; H = innerHeight; R = Math.min(2, devicePixelRatio || 1); size(); if (!first && state.phase !== 'fly') { cam = wide(); hold(); } touch();
+}
+addEventListener('resize', measure);
+await Promise.race([Promise.all([document.fonts.load('700 20px "Barlow Semi Condensed"'), document.fonts.load('600 20px "Barlow Semi Condensed"')]), new Promise(r => setTimeout(r, 1200))]).catch(() => {});
+raise(await kit.first(rules.fits)); measure(); begin(true);
+if (new URLSearchParams(location.hash.slice(1)).get('view') === 'flight') takeOff();
+</script>
+</body>
+</html>

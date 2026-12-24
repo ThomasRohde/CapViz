@@ -13,14 +13,12 @@ const option = (name) => {
   return i < 0 ? undefined : (process.argv[i + 1] ?? '')
 }
 const out = '.tmp/film'
-const POSTER = 74.6
+// All views are in their place, and the lights are not on yet.
+const POSTER = 74.35
 const fps = Number(option('fps') ?? 60)
 const stills = option('stills')
-const only = process.argv.includes('--sound')
-  ? 'sound'
-  : process.argv.includes('--picture')
-    ? 'picture'
-    : null
+// --picture and --sound make one half, and --join only puts the halves of the last time together.
+const only = ['sound', 'picture', 'join'].find((part) => process.argv.includes('--' + part))
 mkdirSync(out + '/tiles', { recursive: true })
 const site = await serve()
 
@@ -32,13 +30,16 @@ async function ffmpeg(args) {
 // The last scene shows all views together, from one still picture of each.
 async function tiles() {
   const b = await browser()
-  const page = await b.newPage({ viewport: { width: 1440, height: 1215 } })
+  const page = await b.newPage()
   await page.goto(site.url + 'film/tiles.html')
   await page.waitForFunction('window.ready')
+  await page.setViewportSize(await page.evaluate('size'))
+  const lights = {}
   for (const id of await page.evaluate('ids')) {
-    await page.evaluate((id) => show(id), id)
+    lights[id] = await page.evaluate((id) => show(id), id)
     await page.screenshot({ path: `${out}/tiles/${id}.png` })
   }
+  writeFileSync(out + '/tiles/lights.json', JSON.stringify(lights))
   await b.close()
 }
 
@@ -123,14 +124,18 @@ else if (stills !== undefined) {
   }
   await b.close()
 } else {
-  await tiles()
+  if (only !== 'join' && only !== 'sound') await tiles()
   // The music needs one core, and the pictures use the others.
-  await Promise.all([only !== 'picture' && sound(), only !== 'sound' && pictures()])
-  // --picture and --sound make one half, and the film uses the other half from the last time.
+  await Promise.all([(!only || only === 'sound') && sound(), (!only || only === 'picture') && pictures()])
   if (existsSync(out + '/music.wav') && existsSync(out + '/parts.txt')) {
+    // All pictures fly at the same time, and nobody sees a sharp edge in such a second. So the
+    // wall gets fewer bits, or it takes a third of the file.
+    const { cues } = await import('./cues.js')
+    const wall = [cues.wall.at, cues.wall.at + cues.wall.words].map((t) => Math.round(t * fps))
     const run = await ffmpeg([
       ...['-f', 'concat', '-i', out + '/parts.txt', '-i', out + '/music.wav'],
       ...['-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-profile:v', 'high', '-pix_fmt', 'yuv420p'],
+      ...['-x264-params', `zones=${wall.join()},b=0.5`],
       ...['-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-shortest', out + '/film.mp4'],
     ])
     run.stdin.end()

@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Continuity desk, City Hospital</title>
+    <link rel="stylesheet" href="https://thomasrohde.github.io/CapViz/fonts/fonts.css" />
+    <style>
+      :root {
+        --ground: #f4f1ea;
+        --ink: #16282f;
+        --quiet: #50646c;
+        --line: #d9d4c7;
+        --press: #e6e0d2;
+        --signal: #b23c12;
+        color-scheme: light;
+      }
+      [data-theme='dark'] {
+        --ground: #101d24;
+        --ink: #eaf1f3;
+        --quiet: #a5b8c0;
+        --line: #2a3e48;
+        --press: #1d303a;
+        --signal: #ff8f5c;
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--ground);
+        color: var(--ink);
+        font:
+          16px/1.45 'DM Sans',
+          sans-serif;
+      }
+      main {
+        display: grid;
+        grid-template: minmax(0, 1fr) / 348px minmax(0, 1.12fr) minmax(0, 1fr);
+        height: 100dvh;
+      }
+      h1,
+      h2,
+      .now {
+        font-family: 'Barlow Semi Condensed', sans-serif;
+        text-wrap: balance;
+      }
+      h1 {
+        margin: 0;
+        font-size: 20px;
+        line-height: 1.2;
+      }
+      h2 {
+        margin: 0;
+        font-size: 20px;
+        line-height: 1.2;
+      }
+      main :is(#theme, #color, ol button, ul button) {
+        font: inherit;
+        color: inherit;
+        min-height: 44px;
+        border-radius: 8px;
+      }
+      :focus-visible {
+        outline: 3px solid #2f7fd0;
+        outline-offset: 2px;
+      }
+
+      /* The panel at the left: what stopped, who feels it, and what the data says. */
+      .panel {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        overflow: auto;
+        padding: 20px 24px;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .top p {
+        margin: 0;
+        color: var(--quiet);
+      }
+      #theme {
+        padding: 0 14px;
+        border: 1px solid var(--line);
+        background: none;
+        cursor: pointer;
+      }
+      #theme:hover {
+        background: var(--press);
+      }
+      .now {
+        margin: 28px 0 4px;
+        font-size: 34px;
+        line-height: 1.08;
+        font-weight: 700;
+      }
+      .now b {
+        color: var(--signal);
+        font-weight: inherit;
+      }
+      .since {
+        margin: 0 0 16px;
+        color: var(--quiet);
+      }
+      #about {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 6px 20px;
+        max-width: 440px;
+        margin: 0 0 24px;
+      }
+      #about dt {
+        color: var(--quiet);
+      }
+      #about dd {
+        margin: 0;
+        text-align: right;
+        font-weight: 600;
+      }
+      #felt {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        align-content: start;
+        column-gap: 20px;
+        margin: 12px 0 0;
+        padding: 0;
+        list-style: none;
+        overflow: auto;
+      }
+      #felt button {
+        display: grid;
+        grid-template-columns: 58px 1fr;
+        align-items: center;
+        width: 100%;
+        padding: 6px 8px;
+        line-height: 1.2;
+        text-align: left;
+        background: none;
+        border: 0;
+        cursor: pointer;
+      }
+      #felt span {
+        color: var(--quiet);
+        font-variant-numeric: tabular-nums;
+      }
+      #findings {
+        margin: 8px -8px 24px;
+        padding: 0;
+        list-style: none;
+      }
+      #findings button {
+        width: 100%;
+        padding: 8px;
+        text-align: left;
+        background: none;
+        border: 0;
+        cursor: pointer;
+      }
+      :is(#felt, #findings) button:is(:hover, :focus-visible, [aria-pressed='true']) {
+        background: var(--press);
+      }
+      .panel footer {
+        margin-top: auto;
+        font-size: 14px;
+        color: var(--quiet);
+      }
+
+      .view {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+        min-width: 0;
+        padding: 20px 20px 12px;
+      }
+      .view header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px 16px;
+        min-height: 44px;
+        margin-bottom: 8px;
+      }
+      .view header label {
+        color: var(--quiet);
+      }
+      .view header select {
+        padding: 0 10px;
+        border: 1px solid var(--line);
+        background: var(--ground);
+      }
+      .view > div {
+        flex: 1;
+        min-height: 0;
+      }
+      .wave {
+        color: #eaf1f3;
+        --quiet: #a5b8c0;
+        --line: #ffffff24;
+        --press: #ffffff1a;
+      }
+      .wave #wave {
+        flex: 0 1 auto;
+        height: min(600px, 68dvh);
+      }
+      #wave input[type='range'] {
+        width: clamp(110px, 14vw, 240px);
+      }
+
+      @media (max-width: 1180px) {
+        main {
+          grid-template: auto auto / minmax(0, 1fr);
+          height: auto;
+        }
+        .view > div {
+          flex: none;
+        }
+        #felt {
+          overflow: visible;
+        }
+        .wave #wave {
+          height: auto;
+        }
+        .panel footer {
+          margin-top: 0;
+        }
+      }
+      @media (min-width: 700px) and (max-width: 1180px) {
+        #findings {
+          columns: 2;
+          column-gap: 24px;
+        }
+        #findings li {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="panel" aria-label="What stops">
+        <div class="top">
+          <div>
+            <h1>Continuity desk</h1>
+            <p>City Hospital</p>
+          </div>
+          <button id="theme" type="button"></button>
+        </div>
+        <p class="now" id="now" aria-live="polite"></p>
+        <p class="since" id="since"></p>
+        <dl id="about"></dl>
+        <h2>What the data says</h2>
+        <ul id="findings"></ul>
+        <footer>An example that uses CapViz. The hospital and all its data are invented.</footer>
+      </section>
+
+      <section class="view" aria-labelledby="map-title">
+        <header>
+          <h2 id="map-title">All capabilities</h2>
+          <div>
+            <label for="color">Colour shows</label>
+            <select id="color"></select>
+          </div>
+        </header>
+        <div id="map"></div>
+      </section>
+
+      <section class="view wave" aria-labelledby="wave-title">
+        <header><h2 id="wave-title">Who feels it, and when</h2></header>
+        <div id="wave"></div>
+        <ol id="felt" aria-label="In order of time"></ol>
+      </section>
+    </main>
+
+    <script type="module">
+      // To use a copy on your own server, change this address.
+      import { createAtlas, mount } from 'https://thomasrohde.github.io/CapViz/lib/capviz.js'
+
+      const get = (id) => document.getElementById(id)
+      const file = await fetch('https://thomasrohde.github.io/CapViz/models/city-hospital.json')
+      const model = await file.json()
+      // Colours that a reader expects. The model names the levels only.
+      const risk = {
+        ...model.measures.risk,
+        categories: {
+          Low: { label: 'Low', color: '#8fc1cf' },
+          Medium: { label: 'Medium', color: '#f0b429' },
+          High: { label: 'High', color: '#d4491f' },
+        },
+      }
+      const atlas = createAtlas({ ...model, measures: { ...model.measures, risk } })
+
+      // The state of the page. Each change goes through show().
+      const state = { stopped: 'electronic-patient-record', hours: 4, pinned: null, dark: false }
+      state.dark = matchMedia('(prefers-color-scheme: dark)').matches
+
+      // The hour when each capability feels the failure: the shortest way through the links.
+      function reach(id) {
+        const hours = new Map([[id, 0]])
+        const open = [id]
+        while (open.length) {
+          const from = open.sort((a, b) => hours.get(a) - hours.get(b)).shift()
+          for (const link of atlas.links.filter((l) => l.from.id === from)) {
+            const at = hours.get(from) + (link.delay ?? 1)
+            for (const { id } of link.to.leaves)
+              if (at < (hours.get(id) ?? Infinity)) {
+                hours.set(id, at)
+                open.push(id)
+              }
+          }
+        }
+        hours.delete(id)
+        return [...hours].sort((a, b) => a[1] - b[1])
+      }
+      const theme = () =>
+        state.dark ? { base: 'dark', ground: '#101d24' } : { base: 'light', ground: '#f4f1ea' }
+      const time = (h) =>
+        h < 1 ? h * 60 + ' min' : h < 24 ? +h.toFixed(1) + ' h' : +(h / 24).toFixed(1) + ' d'
+
+      // The two views share the selection, and a pointer in one of them marks the place in the other.
+      const stop = (id) => {
+        if (id && atlas.find(id)) show({ stopped: atlas.find(id).leaves[0].id, pinned: null })
+      }
+      const map = mount(get('map'), {
+        ...{ model: atlas, view: 'map', fit: 'box', fonts: 'atlas', theme: theme(), minWidth: 760 },
+        encode: { color: 'performance' },
+        onSelect: stop,
+        onHover: (id) => wave.hint(id),
+      })
+      const wave = mount(get('wave'), {
+        ...{ model: atlas, view: 'shockwave', fit: 'box', fonts: 'atlas', theme: 'dark', minWidth: 640 },
+        params: { hours: state.hours },
+        selected: state.stopped,
+        controls: true,
+        onSelect: stop,
+        onHover: (id) => map.hint(id),
+        onParams: ({ hours }) => show({ hours }),
+        // The pane gets the ground of the view, so that they are one field.
+        onDraw: (scene) => (get('wave').parentElement.style.background = scene.ground),
+      })
+
+      for (const id of ['performance', 'risk', 'priority', 'budget'])
+        get('color').add(new Option(atlas.measures.get(id).label, id))
+      get('color').addEventListener('change', (e) => {
+        map.update({ encode: { color: e.target.value } })
+        write()
+      })
+      get('theme').addEventListener('click', () => show({ dark: !state.dark }))
+
+      function show(change) {
+        Object.assign(state, change)
+        const { stopped, hours, dark } = state
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        get('theme').textContent = dark ? 'Light' : 'Dark'
+        map.update({ theme: theme(), selected: stopped })
+        wave.update({ selected: stopped })
+        write()
+        mark()
+      }
+
+      // Show the capabilities of a sentence, or those that feel the failure until now.
+      function mark(nodes = state.pinned) {
+        const felt = reach(state.stopped).filter(([, at]) => at <= state.hours)
+        map.update({ highlight: nodes ?? [state.stopped, ...felt.map(([id]) => id)] })
+        wave.update({ highlight: nodes })
+      }
+
+      function row(text, nodes, act) {
+        const item = document.createElement('li')
+        const button = item.appendChild(document.createElement('button'))
+        button.type = 'button'
+        button.append(...text)
+        button.addEventListener('pointerenter', () => mark(nodes))
+        button.addEventListener('pointerleave', () => mark())
+        button.addEventListener('focus', () => mark(nodes))
+        button.addEventListener('blur', () => mark())
+        button.addEventListener('click', () => act(button))
+        return item
+      }
+
+      function write() {
+        const { stopped, hours } = state
+        const felt = reach(stopped).filter(([, at]) => at <= hours)
+        const name = document.createElement('b')
+        name.textContent = atlas.find(stopped).name
+        const count = felt.length === 1 ? '1 capability feels it' : felt.length + ' capabilities feel it'
+        get('now').replaceChildren(name, ' stops. ' + (felt.length ? count : 'Nobody feels it') + '.')
+        get('since').textContent = 'In the first ' + (hours === 1 ? 'hour' : hours + ' hours')
+        get('felt').replaceChildren(
+          ...felt.map(([id, at]) => {
+            const when = document.createElement('span')
+            when.textContent = time(at)
+            return row([when, atlas.find(id).name], [id], () => stop(id))
+          }),
+        )
+        const node = atlas.find(stopped)
+        const value = (id) => atlas.value(id, node)
+        const names = (id) =>
+          atlas.sets
+            .get(id)
+            .items.flatMap((item) => (item.nodes.includes(node) ? item.name : []))
+            .join(', ')
+        const about = {
+          Performance: value('performance') + '%',
+          Ambition: value('ambition') + '%',
+          Risk: value('risk'),
+          'Last review': value('reviewed'),
+          Sites: names('sites'),
+          Projects: names('projects'),
+        }
+        get('about').replaceChildren(
+          ...Object.entries(about).flatMap(([label, text]) => {
+            if (!text) return []
+            const pair = [document.createElement('dt'), document.createElement('dd')]
+            pair[0].textContent = label
+            pair[1].textContent = text
+            return pair
+          }),
+        )
+        // Each view gives its findings: a sentence, and the capabilities that it is about.
+        get('findings').replaceChildren(
+          ...[...wave.scene.findings, ...map.scene.findings]
+            .filter((f) => f.nodes.length)
+            .map((f) =>
+              row([f.text], f.nodes, (button) => {
+                const on = button.getAttribute('aria-pressed') !== 'true'
+                for (const b of get('findings').querySelectorAll('button'))
+                  b.removeAttribute('aria-pressed')
+                if (on) button.setAttribute('aria-pressed', 'true')
+                state.pinned = on ? f.nodes : null
+                mark()
+              }),
+            ),
+        )
+      }
+      show({})
+    </script>
+  </body>
+</html>

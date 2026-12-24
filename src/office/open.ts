@@ -1,0 +1,88 @@
+import { fromTable, parseTable } from '../model/table.js'
+import type { TableNotes, TableOptions } from '../model/table.js'
+import { ModelError } from '../model/types.js'
+import type { ModelInput } from '../model/types.js'
+import { fromArchimate } from './archimate.js'
+import { findSheet, fromWorkbook, readWorkbook } from './xlsx.js'
+import type { Sheet } from './xlsx.js'
+import { xmlText } from './xml.js'
+import { isOldOffice, isZip, readZip } from './zip.js'
+import type { ZipOptions } from './zip.js'
+
+export interface OpenOptions extends TableOptions, TableNotes, ZipOptions {
+  /** The name of the sheet in a workbook. Without it, CapViz finds the list of capabilities. */
+  sheet?: string
+}
+
+/** A model from a file, and what kind of file it was. */
+export interface Opened {
+  model: ModelInput
+  kind: 'workbook' | 'archimate' | 'json' | 'table'
+  /** The sheet that CapViz read. */
+  sheet?: string
+  /** All visible sheets. Give them to `fromWorkbook` to read another one without the file. */
+  sheets?: Sheet[]
+}
+
+/** Read text as a model: JSON, ArchiMate, or rows with the names of the columns in the first row. */
+async function openText(text: string, options: OpenOptions): Promise<Opened> {
+  const { sheet: _, limit, ...table } = options
+  const t = text.replace(/^\uFEFF/, '').trim()
+  if (!t) throw new ModelError('empty-file', 'The file is empty')
+  if (t.startsWith('<'))
+    return { model: await fromArchimate(t, { name: options.name, limit }), kind: 'archimate' }
+  if (/^[[{]/.test(t)) {
+    let data: ModelInput | ModelInput[]
+    try {
+      data = JSON.parse(t) as ModelInput | ModelInput[]
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error)
+      throw new ModelError('invalid-json', 'This starts as JSON, but it is not complete: ' + why)
+    }
+    const { name } = options
+    const model = Array.isArray(data)
+      ? { roots: data as unknown as NonNullable<ModelInput['roots']> }
+      : data
+    return { model: { ...(name ? { name } : {}), ...model }, kind: 'json' }
+  }
+  return { model: fromTable(parseTable(t, table), table), kind: 'table' }
+}
+
+/** The first bytes of a picture, a film, a PDF or a program. Text has no zero in it, except in UTF-16. */
+const isBinary = (b: Uint8Array) =>
+  !(b[0] === 0xff && b[1] === 0xfe) &&
+  !(b[0] === 0xfe && b[1] === 0xff) &&
+  (b.subarray(0, 1000).includes(0) || new TextDecoder().decode(b.subarray(0, 5)) === '%PDF-')
+
+/**
+ * Read a file as a model. The content tells what it is, and not the name of the file: an Excel workbook, an
+ * ArchiMate model, the JSON of CapViz, or text with rows.
+ */
+export async function openFile(
+  file: Blob | ArrayBuffer | Uint8Array | string,
+  options: OpenOptions = {},
+): Promise<Opened> {
+  if (typeof file === 'string') return openText(file, options)
+  const bytes =
+    file instanceof Uint8Array
+      ? file
+      : new Uint8Array(file instanceof ArrayBuffer ? file : await file.arrayBuffer())
+  const zip = isZip(bytes) ? readZip(bytes, options) : undefined
+  // Archi makes a ZIP file when a model has pictures.
+  if (zip?.has('model.xml'))
+    return {
+      model: await fromArchimate(bytes, { name: options.name, limit: options.limit }),
+      kind: 'archimate',
+    }
+  if (zip || isOldOffice(bytes)) {
+    const sheets = await readWorkbook(bytes, options)
+    const sheet = options.sheet ?? findSheet(sheets)
+    return { model: await fromWorkbook(sheets, { ...options, sheet }), kind: 'workbook', sheet, sheets }
+  }
+  if (isBinary(bytes))
+    throw new ModelError(
+      'unknown-file',
+      'CapViz cannot read this kind of file. Give an Excel workbook, an ArchiMate file, JSON, or a text with rows such as CSV',
+    )
+  return openText(xmlText(bytes), options)
+}

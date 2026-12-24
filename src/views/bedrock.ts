@@ -61,6 +61,8 @@ export const bedrock = defineView({
   guide:
     'The groups stand on the surface. The rock below is the technology that carries them. A wide layer carries many groups. Read down to find a weak layer. A cracked layer is at the end of its support.',
   ground: (t) => groundOf(t, '#E6EEF0'),
+  // The columns are domains, so the size of the model makes no difference.
+  limit: Infinity,
   channels: [
     {
       key: 'systems',
