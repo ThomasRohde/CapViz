@@ -784,6 +784,10 @@
   font-weight: 600;
   color: #ffd976;
 }
+.run i {
+  font-style: normal;
+  white-space: nowrap;
+}
 .run b::before {
   content: '$ ';
   color: #8fa9b4;

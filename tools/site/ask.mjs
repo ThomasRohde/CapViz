@@ -22,6 +22,8 @@ function part(answer, keep, command) {
   })
   return at.flatMap((i, n) => (n && i > at[n - 1] + 1 ? ['…', lines[i]] : [lines[i]]))
 }
+/** A line can end between two words of a command, but not after the dash of an option. */
+const command = (run) => escape(run).replace(/(?<= )-\S+/g, '<i>$&</i>')
 const numbers = (text) => text.match(/\d+(?:\.\d+)?/g) ?? []
 
 async function talk({ id, turns, picture }, folder, first) {
@@ -37,7 +39,7 @@ async function talk({ id, turns, picture }, folder, first) {
       const lines = part(stdout.replaceAll(folder + '/', '').replaceAll(folder + '\\', ''), keep, run)
       for (const n of numbers(lines.join(' '))) known.add(n)
       parts.push(
-        `<pre class="run" tabindex="0"><code><b${late(0.6)}>capviz ${escape(run)}</b>` +
+        `<pre class="run" tabindex="0"><code><b${late(0.6)}>capviz ${command(run)}</b>` +
           lines.map((line) => `<span${late(0.09)}>${escape(line)}</span>`).join('') +
           '</code></pre>',
       )

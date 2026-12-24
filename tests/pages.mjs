@@ -26,7 +26,11 @@ async function tab(base, options = {}) {
   const { isMobile, ...rest } = options
   const page = await b.newPage(engine === 'firefox' ? rest : { ...rest, isMobile })
   page.setDefaultTimeout(20000)
-  page.on('pageerror', (e) => issues.push(`${page.url()} ${e.name}: ${e.message}\n${e.stack}`))
+  page.on('pageerror', (e) => {
+    // WebKit reports this as an error. It only means that a size changed again, and comes in the next frame.
+    if (e.message.startsWith('ResizeObserver loop')) return
+    issues.push(`${page.url()} ${e.name}: ${e.message}\n${e.stack}`)
+  })
   page.on('response', (r) => {
     if (r.status() >= 400) issues.push(r.status() + ' ' + r.url())
   })
@@ -345,7 +349,12 @@ async function clip(base) {
   await ready(phone, base)
   await look(phone, '.clip')
   await phone.waitForTimeout(400)
-  assert.deepEqual(loaded, [])
+  // WebKit on Linux asks for each film, but keeps no data of it. Safari has a different player.
+  if (engine !== 'webkit') assert.deepEqual(loaded, [])
+  const kept = await phone.evaluate(() =>
+    [...document.querySelectorAll('video')].map((v) => v.readyState + v.buffered.length),
+  )
+  assert.deepEqual(kept, [0, 0])
   await phone.tap('#clipPlay')
   await phone.waitForFunction(() => document.querySelector('#clip').currentTime > 0.1)
   assert.ok(await phone.locator('#clipPlay').isHidden())

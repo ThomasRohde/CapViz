@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+**The website**
+
+- [The home page](https://thomasrohde.github.io/CapViz/#ask) shows three talks with an AI assistant that uses the command line. The commands and their answers are real.
+- The website is tested in Firefox and WebKit too, for each change. In Safari, a link to a part of the home page now stays at its place.
+
 ## 1.3.0 (2026-12-24)
 
 **The command line as a program that needs no Node.js**

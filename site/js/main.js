@@ -155,11 +155,19 @@ addEventListener('scroll', paint, { passive: true })
 clip()
 
 // The sections below the story need the full library. It comes when the reader is near one of them.
+let coming = false
 const parts = new IntersectionObserver(
   async (entries) => {
-    if (!entries.some((e) => e.isIntersecting)) return
+    if (coming || !entries.some((e) => e.isIntersecting)) return
+    coming = true
+    const { rest } = await import('./rest.js').catch((e) => {
+      // The network stopped, or the reader left the page and can come back. The next section tries again.
+      console.warn(e)
+      return {}
+    })
+    coming = !!rest
+    if (!rest) return
     parts.disconnect()
-    const { rest } = await import('./rest.js')
     rest()
     document.documentElement.dataset.all = ''
   },

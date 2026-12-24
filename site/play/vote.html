@@ -21,7 +21,7 @@
   h1, h2, h3, p, ol, ul { margin: 0; padding: 0; }
   ol, ul { list-style: none; }
 
-  .stage { display: grid; grid-template-columns: minmax(300px, 396px) minmax(0, 940px); justify-content: center; gap: 28px; min-height: 100vh; padding: 24px 26px 26px; align-items: start; }
+  .stage { display: grid; grid-template-columns: minmax(300px, 396px) minmax(0, 940px); justify-content: center; gap: 28px; min-height: 100vh; padding: 24px 26px 26px; align-items: start; overflow-x: clip; }
   .say { display: flex; flex-direction: column; gap: 16px; min-height: calc(100vh - 50px); }
   h1 { font: 700 50px/0.98 var(--display); letter-spacing: -0.03em; text-wrap: balance; }
   .lead { font-size: 18px; line-height: 1.4; max-width: 34ch; }
