@@ -128,6 +128,9 @@ async function ask(input: Input, question: string): Promise<Result> {
       not: all[view.id]?.not,
     }
   })
+  // A view that fits this data comes before one with a doubt, and a view without its data comes last.
+  const cost = (f: (typeof found)[number]) => (f.ready === false ? 2 : f.doubts?.length ? 1 : 0)
+  found.sort((a, b) => cost(a) - cost(b))
   const words = source?.words ?? ['FILE']
   const first = found.find((f) => f.ready !== false)
   return {

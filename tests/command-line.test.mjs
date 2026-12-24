@@ -144,6 +144,8 @@ test('inspect and views tell the shape of a sheet', async () => {
   assert.match(list, /^- sealevel: .+\n.+\n {2}- Doubt: it shows Maturity, .+ about advantage\.$/m)
   assert.match(list, /programmes.+loom, eyes, arrivals/)
   assert.match(await text('views', 'sample:airline', '--ask', 'who owns what'), /^- patchwork: /m)
+  // The airline has no products, so the receipt is not the first view for the cost.
+  assert.match(await text('views', 'sample:airline', '--ask', 'cost'), /^.+\n- territory: [^]+\n- receipt: /)
 })
 
 test('views tells when a view has data, but nothing to say', async () => {
