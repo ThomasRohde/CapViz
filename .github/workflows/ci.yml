@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# A new commit in a pull request stops the tests of the commit before it. On main, each run goes to its end.
+concurrency:
+  group: test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 # The jobs are separate so that a person knows after some minutes what is wrong. Each one starts with a
 # new computer, and makes its own build.
 jobs:
