@@ -1,5 +1,5 @@
 import { realpathSync } from 'node:fs'
-import { basename, dirname, relative } from 'node:path'
+import { join, relative } from 'node:path'
 
 /** What the finished file brings with it. `tools/cli.mjs` makes it. */
 export interface Host {
@@ -107,7 +107,8 @@ export function meant(word: string, list: readonly string[], all = 20): string {
 
 /** An argument that a shell reads as one word. */
 function quote(word: string) {
-  if (/^[\w./:=,@%+-]+$/.test(word)) return word
+  // The short names of Windows have a ~ in them. Only at the start does a shell change it.
+  if (/^[\w./:=,@%+-][\w./:=,@%+~-]*$/.test(word)) return word
   if (process.platform !== 'win32' && /["$`!\\]/.test(word)) return `'${word.replaceAll("'", `'\\''`)}'`
   return `"${word}"`
 }
@@ -118,15 +119,20 @@ export function alone(): boolean {
   const same = (path: string) => (process.platform === 'win32' ? slashes(path).toLowerCase() : path)
   return same(host().file) === same(process.execPath)
 }
-/** Can a person start this program with its name only, because its folder is in the PATH? */
+/** Can a person start this program with its name only? Its folder, or a folder with a link to it, is in the PATH. */
 export function inPath(): boolean {
-  const { file } = host()
   const windows = process.platform === 'win32'
-  const same = (path: string) => slashes(windows ? path.toLowerCase() : path).replace(/\/$/, '')
+  // This form also gives the same letters for a path on Windows, where Users and users are one folder.
+  const real = realpathSync.native
+  const file = real(host().file)
   const folders = (process.env.PATH ?? process.env.Path ?? '').split(windows ? ';' : ':')
-  return (
-    /^capviz(\.exe)?$/.test(basename(file)) && folders.some((f) => f && same(f) === same(dirname(file)))
-  )
+  return folders.filter(Boolean).some((folder) => {
+    try {
+      return real(join(folder, windows ? 'capviz.exe' : 'capviz')) === file
+    } catch {
+      return false
+    }
+  })
 }
 
 let name: string | undefined
