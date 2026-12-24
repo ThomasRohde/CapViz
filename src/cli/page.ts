@@ -8,6 +8,10 @@ export interface Shown {
   view: View
   options: Pick<DrawOptions, 'params' | 'encode' | 'detail'>
   doubts: readonly string[]
+  /** The words of the user for this view, in place of its question. */
+  title?: string
+  /** Sentences of the user for this view. */
+  texts?: readonly string[]
 }
 
 const escape = (text: string) =>
@@ -35,13 +39,15 @@ export function page(
   shown: readonly Shown[],
   options: DrawOptions,
   title?: string,
+  texts: readonly string[] = [],
 ): string {
   const { atlas } = source
   const theme = makeTheme(options.theme)
-  const list = shown.map(({ view, options, doubts }) => ({
+  const list = shown.map(({ view, options, doubts, title, texts = [] }) => ({
     id: view.id,
     title: view.title,
-    question: view.question,
+    question: shown.length > 1 && title !== undefined ? title : view.question,
+    says: shown.length > 1 ? texts : [],
     guide: view.guide,
     doubts,
     options,
@@ -59,9 +65,14 @@ ${host().fonts}
 :root { color-scheme: ${theme.dark ? 'dark' : 'light'}; --ground: ${theme.ground}; --surface: ${theme.surface}; --ink: ${theme.ink}; --quiet: ${theme.quiet}; --line: ${theme.line}; --accent: ${theme.accent}; --alert: ${theme.alert}; }
 * { box-sizing: border-box; }
 body { margin: 0; padding: 28px clamp(16px, 4vw, 56px) 40px; background: var(--ground); color: var(--ink); font: 16px/1.5 'DM Sans', Arial, sans-serif; }
-main, header, footer { max-width: 1500px; margin: auto; }
+/* The picture and its legend stay on one screen. */
+main, header, footer { max-width: clamp(960px, calc((100vh - 270px) * 1.75), 1500px); margin: auto; }
 header p { margin: 0; color: var(--quiet); }
+[hidden] { display: none !important; }
+header .own-text { max-width: 80ch; margin: 0 0 10px; color: var(--ink); }
+header .question { margin: 0 0 14px; font-size: 19px; }
 h1 { margin: 2px 0 14px; font: 700 clamp(28px, 3.6vw, 44px)/1.08 'Barlow Semi Condensed', Arial, sans-serif; text-wrap: balance; }
+h1.own { margin-bottom: 2px; }
 #views { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
 button { font: inherit; color: inherit; text-align: left; cursor: pointer; }
 #views button { min-height: 40px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
@@ -82,9 +93,15 @@ footer { margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--line);
 </head>
 <body>
 <header>
-<p>${escape(name)}</p>
-<h1 id="question" aria-live="polite">${escape(list[0].question)}</h1>
-<nav id="views" aria-label="Questions"${list.length < 2 ? ' hidden' : ''}></nav>
+${
+  title === undefined
+    ? `<p>${escape(name)}</p>
+<h1 id="question" aria-live="polite">${escape(list[0].question)}</h1>`
+    : `<h1 class="own">${escape(title)}</h1>
+<p id="question" class="question"${list.length > 1 ? ' hidden' : ''}>${escape(list[0].question)}</p>`
+}
+${texts.map((t) => `<p class="own-text">${escape(t)}</p>\n`).join('')}<nav id="views" aria-label="Questions"${list.length < 2 ? ' hidden' : ''}></nav>
+<div id="says"></div>
 </header>
 <main>
 <div id="map"></div>
@@ -107,7 +124,7 @@ let current = views.find((v) => '#' + v.id === location.hash) ?? views[0]
 let kept = null
 let said = ''
 const all = (v) => ({ params: {}, encode: {}, detail: 'auto', ...v.options, view: load('views/' + v.id + '.js')[v.id] })
-const map = mount('#map', { model, theme, fonts: 'atlas', controls: true, onDraw: tell, ...all(current) })
+const map = mount('#map', { model, theme, fonts: 'atlas', controls: true, tooltip: 'all', onDraw: tell, ...all(current) })
 
 const buttons = views.map((v) => {
   const button = document.createElement('button')
@@ -124,6 +141,14 @@ const buttons = views.map((v) => {
 })
 function head() {
   get('question').textContent = current.question
+  get('says').replaceChildren(
+    ...current.says.map((text) => {
+      const p = document.createElement('p')
+      p.className = 'own-text'
+      p.textContent = text
+      return p
+    }),
+  )
   get('guide').textContent = current.title + '. ' + current.guide
   get('doubt').hidden = !current.doubts.length
   get('doubt').textContent = 'Look out: ' + current.doubts.join('; ') + '.'

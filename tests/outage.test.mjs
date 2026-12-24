@@ -80,7 +80,7 @@ test('the parameters change what stops, for how long, and who helps', () => {
   }
   assert.deepEqual(
     draw(plain, 'outage').params.map((p) => p.key),
-    ['capability', 'hours', 'now'],
+    ['capability', 'hours', 'start', 'now'],
   )
 })
 

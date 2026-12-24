@@ -121,6 +121,8 @@ The data tells which views are possible. Only the user knows the question. So as
 4. Run `capviz draw FILE --view ID,ID --out choice.html`, and look at the two views with the user's data.
 5. Recommend one view. Give the reason with a fact, what it does not show, and the second choice.
 
+You cannot ask? Then take the question from the request: `capviz views FILE --ask "where do we spend most"`. Draw the first view whose question is the same, and tell the user what you chose and why.
+
 Do not use the names of the views in your question. Nobody knows yet what an iris or a loom is. Do not take `map` because you cannot decide: it answers "Where is it?", and nothing about money, links or time.
 
 `capviz skill pick-capability-view` gives the complete method.

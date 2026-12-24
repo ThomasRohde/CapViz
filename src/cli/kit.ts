@@ -106,7 +106,7 @@ export function meant(word: string, list: readonly string[], all = 20): string {
 }
 
 /** An argument that a shell reads as one word. */
-function quote(word: string) {
+export function quote(word: string) {
   // The short names of Windows have a ~ in them. Only at the start does a shell change it.
   if (/^[\w./:=,@%+-][\w./:=,@%+~-]*$/.test(word)) return word
   if (process.platform !== 'win32' && /["$`!\\]/.test(word)) return `'${word.replaceAll("'", `'\\''`)}'`

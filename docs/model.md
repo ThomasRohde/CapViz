@@ -8,6 +8,7 @@ A model is a tree of capabilities. Only the names are necessary. Each capability
 - [Sets](#sets)
 - [An earlier version](#an-earlier-version)
 - [A sheet](#a-sheet)
+- [A sheet in code](#a-sheet-in-code)
 - [An Excel workbook](#an-excel-workbook)
 - [An ArchiMate file](#an-archimate-file)
 - [Your own column names](#your-own-column-names)
@@ -107,7 +108,7 @@ When a name does not tell the role, or when you want a better label, declare the
 
 ## Links
 
-`from` supplies `to`. If `from` stops, `to` feels it. `delay` is the time in hours until that occurs.
+A link tells that one capability needs another one. In a sheet, write the suppliers in the column `Needs` of the capability that needs them, with the hours until it stops without them: `Crew (2 h); Check-in (1 h)`. In JSON, `from` supplies `to`. If `from` stops, `to` feels it. `delay` is the time in hours until that occurs.
 
 ```json
 { "links": [{ "from": "crew", "to": "boarding", "delay": 2 }] }
@@ -170,7 +171,7 @@ for (const change of compare(createAtlas(before), createAtlas(after)))
 
 ## A sheet
 
-A sheet has one row for each capability. You can paste the rows in [Atlas](https://thomasrohde.github.io/CapViz/atlas/), or [open the workbook](#an-excel-workbook). In code, `parseTable` reads rows of text, and `fromTable` makes a model from them.
+A sheet has one row for each capability. You can paste the rows in [Atlas](https://thomasrohde.github.io/CapViz/atlas/), [open the workbook](#an-excel-workbook), give the file to [the command line](cli.md), or [read it in code](#a-sheet-in-code). Only the names are necessary.
 
 | Domain | Capability | Maturity | Cost | Owner | Systems | Needs |
 |---|---|---|---|---|---|---|
@@ -193,11 +194,24 @@ A sheet has one row for each capability. You can paste the rows in [Atlas](https
 
 **The other columns.**
 
-- Owner, Systems, Products, Journeys and Projects become sets. Put a semicolon between two names. For a journey, a number gives the position: `Book a flight (2)`.
+- Owner, Systems (or Tools), Products, Journeys and Projects become sets. Put a semicolon between two names. For a journey, a number gives the position: `Book a flight (2)`.
 - Needs becomes links. `Aircraft Assignment (6 h)` has a delay of 6 hours. You can also write `2 d` for days. Between two capabilities, a comma also works.
 - When two domains have a capability with the same name, write the domain before it: `Engineering / Planning`. An ID also works. Without them, CapViz takes the nearest one, and tells you.
-- All other columns become attributes. The name of a column can have the unit or the scale: `Cost (million euro)`, `Maturity (1-5)`.
+- All other columns become attributes. The name of a column can have the unit or the scale: `Cost (million euro)`, `Maturity (1-5)`. An amount of money such as `Yearly run (kDKK)` is the cost, when it is the only one. `How good are we?` is the maturity.
 - For a maturity or another grade, CapViz reads `3 - Defined` as 3.
+
+**Rows as text.** A pasted row and a CSV file hold what you see in the cell, and not the number behind it. So look at these points, or open the workbook:
+
+- CapViz finds the decimal sign from the full sheet. `1,200` is 1200, unless other cells use a comma for decimals, such as `3,5`. One `1.900` between numbers such as 4200 and 800 is 1900, and `ca. 7000` is 7000. Atlas and the command line tell you how they read such a number.
+- A currency sign and a percent sign go away. Put the unit in `measures`.
+- When most cells of a column are numbers, a cell such as `n/a` becomes empty. Atlas tells you which ones.
+- When a capability is in two rows, the last number stays, and names in Owner, Systems or Needs come together. So two different capabilities with the same name in the same group become one. CapViz tells you which ones. Give them different names, or an `ID` column.
+- Give date cells the format `yyyy-mm-dd`.
+- Save a file as **CSV UTF-8**. Then letters such as æ, é and ü stay correct.
+
+## A sheet in code
+
+`parseTable` reads rows of text, and `fromTable` makes a model from them.
 
 ```js live
 import { fromTable, mount, parseTable } from '@trohde/capviz'
@@ -229,15 +243,6 @@ const model = fromTable(rows, { note: console.warn })
 Without a `note` function, `fromTable` puts its sentences in `model.issues`. For a workbook, all sentences are there. Atlas shows them below **How CapViz reads your columns**.
 
 The [example sheet](../models/airline.tsv) has more rows and all these columns.
-
-**Rows as text.** A pasted row and a CSV file hold what you see in the cell, and not the number behind it. So look at these points, or open the workbook:
-
-- CapViz finds the decimal sign from the full sheet. `1,200` is 1200, unless other cells use a comma for decimals, such as `3,5`. Atlas tells you how it read such a number.
-- A currency sign and a percent sign go away. Put the unit in `measures`.
-- When most cells of a column are numbers, a cell such as `n/a` becomes empty. Atlas tells you which ones.
-- When a capability is in two rows, the last number stays, and names in Owner, Systems or Needs come together. So two different capabilities with the same name in the same group become one. CapViz tells you which ones. Give them different names, or an `ID` column.
-- Give date cells the format `yyyy-mm-dd`.
-- Save a file as **CSV UTF-8**. Then letters such as æ, é and ü stay correct.
 
 ## An Excel workbook
 

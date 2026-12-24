@@ -12,8 +12,10 @@ export const measureRoles: Readonly<Record<string, readonly string[]>> = {
     'performance',
     'modenhed',
     'reifegrad',
+    'nu',
+    'ist',
   ],
-  target: ['target', 'tobe', 'goal', 'desired', 'ambition', 'future'],
+  target: ['target', 'tobe', 'goal', 'desired', 'ambition', 'future', 'maal', 'ziel', 'soll'],
   importance: [
     'importance',
     'strategic',
@@ -21,6 +23,9 @@ export const measureRoles: Readonly<Record<string, readonly string[]>> = {
     'priority',
     'criticality',
     'businessvalue',
+    'vigtighed',
+    'prioritet',
+    'wichtigkeit',
   ],
   cost: [
     'cost',
@@ -33,9 +38,22 @@ export const measureRoles: Readonly<Record<string, readonly string[]>> = {
     'runcost',
     'omkostning',
     'omkostninger',
+    'udgift',
+    'udgifter',
+    'forbrug',
     'kosten',
+    'ausgaben',
   ],
-  people: ['fte', 'headcount', 'staff', 'people', 'employees'],
+  people: [
+    'fte',
+    'headcount',
+    'staff',
+    'people',
+    'employees',
+    'aarsvaerk',
+    'medarbejdere',
+    'vollzeitstellen',
+  ],
   advantage: ['advantage', 'lead', 'differentiation', 'uniqueness', 'competitiveadvantage'],
   assessed: ['assessed', 'age', 'assessedon', 'lastassessed', 'reviewed', 'lastreview', 'updated'],
   load: ['load', 'demand', 'utilisation', 'utilization', 'workload', 'volume'],
@@ -61,7 +79,18 @@ export const measureRoles: Readonly<Record<string, readonly string[]>> = {
 export const setRoles: Readonly<Record<string, readonly string[]>> = {
   products: ['products', 'services', 'offerings', 'propositions'],
   journeys: ['journeys', 'valuestreams', 'streams', 'processes', 'flows', 'customerjourneys'],
-  systems: ['systems', 'applications', 'apps', 'platforms', 'technology', 'assets'],
+  systems: [
+    'systems',
+    'applications',
+    'apps',
+    'platforms',
+    'technology',
+    'assets',
+    'tools',
+    'software',
+    'systemer',
+    'systeme',
+  ],
   programmes: ['programmes', 'programs', 'projects', 'initiatives', 'changes', 'roadmap', 'epics'],
   units: [
     'units',
@@ -73,10 +102,25 @@ export const setRoles: Readonly<Record<string, readonly string[]>> = {
     'organisationunits',
     'ejer',
     'ejere',
+    'ansvarlig',
+    'ansvarlige',
+    'afdeling',
+    'afdelinger',
+    'verantwortlich',
   ],
 }
 
-const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+/** The letters of a name. The year of a column, such as `Cost 2026`, says nothing about its role. */
+const plain = (s: string) => {
+  const word = s
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/å/g, 'aa')
+    .replace(/æ/g, 'ae')
+    .replace(/ø/g, 'oe')
+    .replace(/[^a-z0-9]/g, '')
+  return word.replace(/(?:19|20)\d\d/, '') || word
+}
 
 export function guessRole(key: string, label: string | undefined, table = measureRoles) {
   const words = [plain(key), plain(label ?? '')].filter(Boolean)

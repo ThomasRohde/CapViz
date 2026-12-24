@@ -35,6 +35,35 @@ export interface Source {
   sheets: string[]
   /** Choices and faults, one sentence each. */
   notes: string[]
+  /** Text of a workbook that is not in the model: the lines above the list, and a sheet with some sentences. */
+  beside: string[]
+}
+
+/** The sentences in a workbook that a person wrote for the reader, such as `Status: draft`. */
+function sentences({ sheets, sheet }: Opened): string[] {
+  const lines = (rows: readonly (readonly string[])[]) => {
+    const list = rows.findIndex((r) => r.filter((v) => v.trim()).length > 1)
+    return {
+      list,
+      texts: (list < 0 ? rows : rows.slice(0, list)).flatMap((r) => r.filter((v) => v.trim())),
+    }
+  }
+  return (sheets ?? []).flatMap((s) => {
+    const { list, texts } = lines(s.rows)
+    // A sheet with rows of its own is another list, and not a note for the reader.
+    if (!texts.length || (s.name !== sheet && (list >= 0 || texts.length > 8))) return []
+    const short = texts.slice(0, 4).map((t) => (t.length > 140 ? t.slice(0, 139) + '…' : t))
+    return [`${s.name === sheet ? 'above the list' : `sheet ${s.name}`}: "${short.join('" "')}"`]
+  })
+}
+
+/** The name that a person wrote above the list. Without it, the name of the file is the name of the model. */
+function heading({ sheets, sheet }: Opened): string | undefined {
+  const rows = sheets?.find((s) => s.name === sheet)?.rows ?? []
+  const top = rows.map((r) => r.filter((v) => v.trim())).find((r) => r.length)
+  const text =
+    top?.length === 1 && rows.some((r) => r.filter((v) => v.trim()).length > 1) ? top[0].trim() : ''
+  return text.length > 3 && text.length <= 60 && !/[:.!?]/.test(text) ? text : undefined
 }
 
 export const samples = () =>
@@ -114,12 +143,20 @@ const lists: Readonly<Record<string, string>> = {
   needs: 'Needs',
 }
 
+/** The role that a word means: `owner` and `owners` are `units`, and `spend` is `cost`. */
+function roleWord(word: string): string | undefined {
+  if (Object.hasOwn(lists, word) || Object.hasOwn(measureRoles, word) || word === 'aspect') return word
+  const p = plain(word)
+  return Object.entries({ ...measureRoles, ...setRoles }).find(
+    ([, names]) => names.includes(p) || names.includes(p + 's'),
+  )?.[0]
+}
+
 /** A role and its column. The order is easy to forget, so the other order works too. */
 function roleOf(text: string): [string, string] {
   const [a, b] = pair(text, 'role')
-  const known = (word: string) =>
-    Object.hasOwn(lists, word) || Object.hasOwn(measureRoles, word) || word === 'aspect'
-  return known(b) && !known(a) ? [b, a] : [a, b]
+  const [first, second] = [roleWord(a), roleWord(b)]
+  return first === undefined && second !== undefined ? [second, a] : [first ?? a, b]
 }
 
 /** Read the file, and give columns with lists the name that CapViz knows. */
@@ -181,7 +218,7 @@ export function measureOf(atlas: Atlas, word: string): Measure | undefined {
   return (
     atlas.measures.get(word) ??
     all.find((m) => plain(m.id) === p || plain(m.label) === p) ??
-    all.find((m) => m.role === word)
+    all.find((m) => m.role && m.role === roleWord(word))
   )
 }
 export function setOf(atlas: Atlas, word: string) {
@@ -190,7 +227,7 @@ export function setOf(atlas: Atlas, word: string) {
   return (
     atlas.sets.get(word) ??
     all.find((s) => plain(s.id) === p || plain(s.label) === p) ??
-    all.find((s) => s.role === word)
+    all.find((s) => s.role && s.role === roleWord(word))
   )
 }
 export const columnsOf = (atlas: Atlas) => [
@@ -204,6 +241,59 @@ const noColumn = (atlas: Atlas, word: string, words: string[]) =>
     [run('inspect', ...words)],
     exits.data,
   )
+
+/** Words that a person uses for the same work. A model often has another one of them. */
+const alike = [
+  'check verify verification assessment screening control identification',
+  'customer client guest patient member consumer',
+  'staff employee people personnel workforce',
+  'buy buying purchase purchasing procurement sourcing',
+  'bill billing invoice invoicing',
+  'sell selling sales',
+  'deliver delivery shipping transport logistics distribution',
+  'stock inventory warehouse',
+  'computer it technology system platform',
+  'complaint dispute claim',
+  'hire hiring recruitment',
+  'money finance financial accounting',
+].map((row) => row.split(' '))
+
+/**
+ * The capabilities that a person can have meant: with all words, with one of them or a word for the same work, or with
+ * nearly the same letters.
+ */
+export function nearest(atlas: Atlas, text: string, most = 5): { id: string; name: string }[] {
+  const all = atlas.search(text, most)
+  if (all.length) return all
+  const words = text.split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2)
+  const hits = new Map<string, { id: string; name: string; score: number }>()
+  for (const w of words) {
+    const others = alike.find((row) => row.includes(w.toLowerCase()))?.filter((x) => x !== w.toLowerCase())
+    const mine = new Map<string, { id: string; name: string; score: number }>()
+    for (const [word, weight] of [[w, 1], ...(others ?? []).map((x) => [x, 0.9])] as [string, number][]) {
+      const found = atlas.search(word, 200)
+      // A word that few names have says more.
+      const rare = weight / Math.sqrt(1 + Math.log2(1 + found.length))
+      found.forEach((h, i) => {
+        // `it` is also a part of `quality`.
+        if (
+          word.length < 4 &&
+          !h.name
+            .toLowerCase()
+            .split(/[^\p{L}\p{N}]+/u)
+            .includes(word)
+        )
+          return
+        const score = 1 + rare + 0.1 / (i + 2)
+        if (score > (mine.get(h.id)?.score ?? 0)) mine.set(h.id, { id: h.id, name: h.name, score })
+      })
+    }
+    for (const [id, h] of mine) hits.set(id, { ...h, score: h.score + (hits.get(id)?.score ?? 0) })
+  }
+  if (hits.size) return [...hits.values()].sort((a, b) => b.score - a.score).slice(0, most)
+  const names = atlas.nodes.flatMap((n) => [n.id, n.name])
+  return near(text, names, most).map((w) => atlas.nodes.find((n) => n.id === w || n.name === w)!)
+}
 
 /** The capability with this id or this name. A name that two capabilities have is an error. */
 export function capability(atlas: Atlas, word: string, words: readonly string[]): CapabilityNode {
@@ -220,18 +310,14 @@ export function capability(atlas: Atlas, word: string, words: readonly string[])
       [],
       exits.data,
     )
-  const close = atlas.search(word, 3)
-  const names = close.length
-    ? close.map((h) => h.id)
-    : near(
-        word,
-        atlas.nodes.map((n) => n.id),
-      )
+  const names = nearest(atlas, word, 10).map((n) =>
+    plain(n.id) === plain(n.name) ? n.id : `${n.id} (${n.name})`,
+  )
   throw new Fail(
     'unknown-capability',
     `No capability has the id or the name ${word}.` +
       (names.length ? ` Did you mean ${listed(names, 'or')}?` : ''),
-    [run('find', ...words, word.split(/[\s-]/)[0])],
+    names.length ? [] : [run('tree', ...words)],
     exits.data,
   )
 }
@@ -311,21 +397,62 @@ function withColumns(model: ModelInput, atlas: Atlas, more: Atlas, notes: string
     notes.push(
       `The file in --values has more than one row for ${some([...new Set(twice)], 5)}. The last value stays`,
     )
-  type Raw = NonNullable<ModelInput['roots']>[number]
+  return {
+    ...model,
+    roots: filled(model, found),
+    measures: { ...more.input.measures, ...model.measures },
+  }
+}
+
+type Raw = NonNullable<ModelInput['roots']>[number]
+/** The tree of a model with more values, by the id of a capability. */
+function filled(model: ModelInput, values: ReadonlyMap<string, Record<string, unknown>>): Raw[] {
   // The nodes come in the order of the tree, and one without an id gets its place as its id.
   const visit = (n: Raw, path: string): Raw => {
     const id = n.id ?? path
     return {
       ...n,
-      ...found.get(String(id)),
-      ...(found.has(String(id)) && { id }),
+      ...values.get(String(id)),
+      ...(values.has(String(id)) && { id }),
       ...(n.children && { children: n.children.map((c, i) => visit(c, `${path}.${i + 1}`)) }),
     }
   }
+  return model.roots!.map((r, i) => visit(r, String(i + 1)))
+}
+
+/**
+ * A model with the gap as a column of its own, for a picture. It is the maturity minus the target, so that the
+ * largest gap is the lowest value, and a scale from red to green has red for it.
+ */
+export function withGap(source: Source): Source {
+  const { atlas } = source
+  const [now, target] = [measureOf(atlas, 'maturity'), measureOf(atlas, 'target')]
+  if (!now || !target || measureOf(atlas, 'gap')) return source
+  const values = new Map<string, Record<string, unknown>>()
+  for (const n of atlas.full.leaves) {
+    const [a, b] = [atlas.number(now, n), atlas.number(target, n)]
+    if (a !== undefined && b !== undefined) values.set(n.id, { gap: Math.round((a - b) * 100) / 100 })
+  }
+  const all = [...values.values()].map((v) => Number(v.gap))
+  const { input, options } = atlas.full
   return {
-    ...model,
-    roots: model.roots!.map((r, i) => visit(r, String(i + 1))),
-    measures: { ...more.input.measures, ...model.measures },
+    ...source,
+    atlas: createAtlas(
+      {
+        ...input,
+        roots: filled(input, values),
+        measures: {
+          ...input.measures,
+          gap: {
+            label: `${now.label} minus ${target.label.toLowerCase()}`,
+            type: 'number',
+            aggregate: 'mean',
+            domain: [Math.floor(Math.min(-1, ...all)), Math.max(0, Math.ceil(Math.max(...all)))],
+          },
+        },
+      },
+      options,
+    ).with(atlas.options),
   }
 }
 
@@ -379,7 +506,8 @@ export async function open(input: Input): Promise<Source> {
       .map(roleOf)
       .flatMap(([role, column]) => (Object.hasOwn(lists, role) ? [[column, lists[role]] as const] : [])),
   )
-  const { model: raw, kind, sheet, sheets, notes } = await read(file, input, columns)
+  const opened = await read(file, input, columns)
+  const { model: raw, kind, sheet, sheets, notes } = opened
   try {
     // The atlas gives the list of capabilities its usual place, also when the file calls it `capabilities`.
     let atlas = createAtlas(raw, { root: true })
@@ -396,6 +524,10 @@ export async function open(input: Input): Promise<Source> {
       change({ ...atlas.input, baseline: createAtlas(old.model).input })
     }
     if (input.text('name')) change({ ...atlas.input, name: input.text('name') })
+    else {
+      const name = heading(opened)
+      if (name && file !== '-') change({ ...atlas.input, name, source: basename(file) })
+    }
     const all = createAtlas(atlas.input)
     const wish = input.text('focus')
     const focus = wish === undefined ? undefined : capability(atlas, wish, words).id
@@ -407,6 +539,7 @@ export async function open(input: Input): Promise<Source> {
       kind,
       sheet,
       sheets: sheets?.map((s) => s.name) ?? [],
+      beside: sentences(opened),
       notes: [...new Set([...notes, ...all.issues.map((i) => i.message)])],
     }
   } catch (error) {

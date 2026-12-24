@@ -25,9 +25,19 @@ export const map = defineView({
       optional: true,
       hint: 'Add a number or a category to the capabilities.',
     },
+    {
+      // Only on request, because a second line in each box makes the names smaller.
+      key: 'list',
+      label: 'Second line',
+      kind: 'set',
+      optional: true,
+      hint: 'Add a list, such as the owners of the capabilities.',
+    },
   ],
   draw(c) {
-    const plan = floorPlan(c, c.width, c.height, { leafHeight: c.has('color') ? 48 : 43, grow: true })
+    const lists = c.set('list')
+    const leafHeight = (c.has('color') ? 48 : 43) + (lists ? 13 : 0)
+    const plan = floorPlan(c, c.width, c.height, { leafHeight, grow: true })
     const s = plan.scale
     const ox = (c.width - plan.width * s) / 2,
       oy = (c.height - plan.height * s) / 2
@@ -35,10 +45,16 @@ export const map = defineView({
     const category = m?.measure.type === 'category' ? m.measure.categories : undefined
     const small = Math.min(13, Math.max(10, 8.5 / s))
     // When the host asks for larger text, the names take the room of the values.
-    const values = !!m && !category && small * s >= c.text.floor
+    const readable = small * s >= c.text.floor
+    const values = !!m && !category && readable
+    const second = readable ? lists : undefined
+    // Long names of owners get smaller letters, but all of them the same.
+    const wide = Math.max(1, ...(second?.items ?? []).map((i) => c.text.width(i.name, small)))
+    const narrow = Math.min(...plan.places.filter((p) => p.leaf).map((p) => p.width)) - 8
+    const tiny = Math.max(small * 0.76, c.text.floor / s, Math.min(small * 0.92, (small * narrow) / wide))
     const room = (p: Place) => ({
       width: p.width - 10,
-      height: p.height - (values ? small + 6 : 6),
+      height: p.height - 6 - (values ? small : 0) - (second ? small * 1.1 : 0),
       min: 10,
       scale: s,
     })
@@ -59,16 +75,24 @@ export const map = defineView({
             : c.scale(m.part(node))
         const shown = values && value !== undefined ? decimal(value as number) : undefined
         const fit = c.name(node, { ...room(p), max: size })
+        const own = second?.items.filter((i) => i.nodes.includes(node)).map((i) => i.name)
+        const below = own?.length ? c.text.cut(own.join(', '), tiny, w - 8) : undefined
+        const extra = (shown ? small : 0) + (below ? small * 1.1 : 0)
         return c.cap(
           node,
           box,
           {},
           rect(x + 0.5, y + 0.5, w - 1, h - 1, { rx: 4, fill, stroke: c.tint(hue, 0.55) }),
-          c.block(x + w / 2, y + h / 2 - (shown ? small / 2 : 0), fit, { fill: c.on(fill) }),
+          c.block(x + w / 2, y + h / 2 - extra / 2, fit, { fill: c.on(fill) }),
           shown &&
-            c.label(x + w / 2, y + h / 2 + fit.height / 2 + small * 0.55, shown, small, {
+            c.label(x + w / 2, y + h / 2 + (fit.height - extra) / 2 + small * 1.05, shown, small, {
               'text-anchor': 'middle',
               'font-weight': 700,
+              fill: c.on(fill),
+            }),
+          below &&
+            c.label(x + w / 2, y + (h + fit.height + extra) / 2 - small * 0.05, below, tiny, {
+              'text-anchor': 'middle',
               fill: c.on(fill),
             }),
         )
@@ -123,6 +147,18 @@ export const map = defineView({
         })),
       })
     else if (m) c.scaleLegend(m)
+    if (second)
+      c.legends.push({
+        type: 'art',
+        label: 'Below each name: ' + second.label.toLowerCase(),
+        width: 26,
+        height: 24,
+        marks: [
+          rect(1, 3, 24, 18, { rx: 3, fill: c.theme.surface, stroke: c.quiet }),
+          rect(5, 7, 16, 3, { fill: c.tint(c.quiet, 0.5) }),
+          rect(7, 14, 12, 2.4, { fill: c.ink }),
+        ],
+      })
     const { domains, leaves, nodes, total } = c.atlas
     c.description =
       'Nested boxes. ' + count(domains.length, c.top) + ' and ' + count(leaves.length, 'capability') + '.'

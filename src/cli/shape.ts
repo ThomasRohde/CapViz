@@ -1,6 +1,7 @@
 import { overview, viewOf } from '../capviz.js'
-import type { Atlas, ItemSet, Scene, Support, View } from '../capviz.js'
-import { listed, many, number, percent, some } from './kit.js'
+import type { Atlas, Measure, ItemSet, Scene, Support, View } from '../capviz.js'
+import type { Source } from './files.js'
+import { line, listed, many, number, percent, plain, run, some } from './kit.js'
 
 /** A description of one attribute, as data and as a sentence. */
 export interface Column {
@@ -38,6 +39,7 @@ export function contents(atlas: Atlas): Column[] {
       const of = m.type === 'date' ? ' months old' : ''
       if (values.length)
         facts.push(low === high ? `always ${number(low)}${of}` : `${number(low)} to ${number(high)}${of}`)
+      if (isScore(m)) facts.push(`on a scale from ${scale(m)}`)
       if (m.aggregate === 'sum') facts.push(`${number(values.reduce((a, b) => a + b, 0))} in total`)
     }
     if (m.type === 'category')
@@ -67,7 +69,7 @@ export function contents(atlas: Atlas): Column[] {
       role: s.role,
       text:
         `${title(s.id, s.label)}: a set with ${many(items, 'item')}, ` +
-        `${s.role ? `read as ${s.role}` : 'no role'}, ` +
+        `${s.role ? `read as ${roleName(s.role)}` : 'no role'}, ` +
         `${many(shared, 'capability', 'capabilities')} in more than one${depth({ set: s.id })}`,
     })
   }
@@ -90,10 +92,75 @@ export function contents(atlas: Atlas): Column[] {
   return out
 }
 
+/** The word for a role that a person uses. `--role` takes it too. */
+const roleName = (role: string) => (role === 'units' ? 'owners' : role)
+
+/** A score has a scale, and its colours go from one end to the other. */
+const isScore = (m: Measure) => ['maturity', 'target', 'importance'].includes(m.role ?? '')
+const scale = (m: Measure) => `${number(m.domain[0])} to ${number(m.domain[1])}`
+
+const counted = new Set(['cost', 'maturity', 'target', 'importance', 'people', 'risk'])
+
+/**
+ * What CapViz took from a sheet, in one to three lines: the meaning of the columns, the values that are missing,
+ * and the cells that it had to read in one of two ways. With these in each answer, nobody has to ask for them first.
+ */
+export function readAs({ atlas, kind, sheet, notes, words, beside }: Source): string[] {
+  if (kind !== 'workbook' && kind !== 'table') return []
+  const { leaves, domains } = atlas
+  const measures = [...atlas.measures.values()].filter((m) => m.coverage > 0)
+  const sets = [...atlas.sets.values()]
+  // A column that has the name of its role needs no explanation.
+  const named = (role: string, name: string) => (plain(name) === plain(role) ? role : `${role} = ${name}`)
+  const known = [
+    ...measures
+      .filter((m) => m.role && m.role !== 'aspect')
+      .map((m) => {
+        const extra = [...(m.unit ? [m.unit] : []), ...(isScore(m) ? [`scale ${scale(m)}`] : [])]
+        return named(m.role!, m.id) + (extra.length ? ` (${extra.join(', ')})` : '')
+      }),
+    ...sets.filter((s) => s.role).map((s) => named(roleName(s.role!), s.label)),
+    ...(atlas.links.length ? [`needs = ${many(atlas.links.length, 'link')}`] : []),
+  ]
+  const free = [...measures, ...sets].filter((c) => !c.role).map((c) => c.label)
+  const gaps = measures
+    .filter((m) => counted.has(m.role ?? '') && m.coverage < 1)
+    .map((m) => {
+      const none = leaves.filter((l) => atlas.value(m, l) === undefined)
+      return none.length < 4
+        ? `${listed(none.map((n) => n.name))} (${m.role})`
+        : `${number(none.length)} of ${number(leaves.length)} (${m.role})`
+    })
+  // A column with some words is a remark, and a remark can change the answer.
+  const remarks = measures
+    .filter((m) => !m.role && m.type === 'category')
+    .flatMap((m) => {
+      const said = leaves.flatMap((l) => {
+        const v = atlas.value(m, l)
+        return v === undefined ? [] : [`${l.name}: ${String(v)}`]
+      })
+      return said.length && said.length <= 4 ? [`${m.label}: ${said.join('; ')}.`] : []
+    })
+  return [
+    `Read: ${many(leaves.length, 'capability', 'capabilities')} in ${many(domains.length, atlas.topLevel)}` +
+      `${sheet ? ` from sheet ${sheet}` : ''}. ${known.length ? `Columns: ${known.join(', ')}` : 'No column has a role'}.` +
+      (free.length ? ` No role: ${some(free, 6)}.` : ''),
+    ...(beside.length ? [`Text in the workbook: ${beside.join('; ')}.`] : []),
+    ...remarks,
+    ...(gaps.length ? [`No value, so not counted: ${gaps.join(', ')}.`] : []),
+    ...(notes.length
+      ? [
+          `Look out: ${notes.slice(0, 3).join('; ')}.` +
+            (notes.length > 3 ? ` ${number(notes.length - 3)} more: ${run('inspect', ...words)}` : ''),
+        ]
+      : []),
+  ].map(line)
+}
+
 // A view can have all its data and still tell the wrong story, or none. These views need two items or more.
 const compares = ['periodic', 'patchwork', 'spectrum', 'transit', 'loom', 'receipt']
 // And these look for capabilities that are in two items.
-const shares = ['periodic', 'patchwork', 'spectrum', 'transit']
+const shares = ['periodic', 'spectrum', 'transit']
 const times = ['shockwave', 'outage']
 
 /** What a person must know before they trust a view that is ready. */
@@ -137,10 +204,13 @@ export function doubts(atlas: Atlas, view: View, { encoding }: Pick<Support, 'en
 
 /** The attributes that a view uses, as pairs of a channel and a label. */
 export const uses = (atlas: Atlas, encoding: Support['encoding']): [string, string][] =>
-  Object.entries(encoding).map(([channel, ids]) => [
-    channel,
-    listed([ids].flat().map((id) => (atlas.measures.get(id) ?? atlas.sets.get(id))?.label ?? id)),
-  ])
+  // The earlier version is a file, and not a column.
+  Object.entries(encoding)
+    .filter(([channel]) => channel !== 'baseline')
+    .map(([channel, ids]) => [
+      channel,
+      listed([ids].flat().map((id) => (atlas.measures.get(id) ?? atlas.sets.get(id))?.label ?? id)),
+    ])
 
 /** The data that a view waits for, by its role. */
 function needs(atlas: Atlas, view: View, missing: Support['missing']): string[] {

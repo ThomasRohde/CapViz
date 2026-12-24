@@ -75,7 +75,12 @@ export const reading: readonly Option[] = [
   },
   { key: 'baseline', value: 'FILE', text: 'An earlier version of the model', also: ['before'] },
   { key: 'name', value: 'TEXT', text: 'The name of the model' },
-  { key: 'focus', value: 'ID', text: 'Only what is inside this capability', also: ['under'] },
+  {
+    key: 'focus',
+    value: 'ID',
+    text: 'Only what is inside this capability, by its ID or its name. It becomes the top, so its parts are level 1. A page then holds nothing of the rest',
+    also: ['under'],
+  },
 ]
 
 export const optionsOf = (c: Command) => [...c.options, ...(c.reads ? reading : []), ...common]
@@ -94,6 +99,11 @@ export function parse(command: Command, words: readonly string[]): Input {
     else {
       const [, key, inside] = /^--?([^=]*)(?:=([^]*))?$/.exec(word)!
       const option = options.find((o) => o.key === key || o.also?.includes(key))
+      // A person who asks `help --role` wants to know about this option.
+      if (!option && command.name === 'help') {
+        args.push(key)
+        continue
+      }
       if (!option)
         throw new Fail(
           'unknown-option',

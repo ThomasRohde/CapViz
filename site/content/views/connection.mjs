@@ -104,6 +104,7 @@ export default {
       ['compass', 'You want the direct neighbours only, with products and systems.'],
     ],
     find: [
+      'what can stop us',
       'ripple effect',
       'failure',
       'system fails',
@@ -202,6 +203,7 @@ export default {
     find: [
       'one capability',
       'dependencies of one capability',
+      'what depends on what',
       'depends on',
       'what does it need',
       'what needs it',
@@ -239,6 +241,7 @@ export default {
       ['clockwork', 'You ask why nothing can start again, and which link to cut.'],
     ],
     find: [
+      'what can stop us',
       'outage',
       'failure',
       'a system goes down',

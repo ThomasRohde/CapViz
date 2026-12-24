@@ -154,6 +154,8 @@ export default {
       ['pulse', 'You ask when the daily work is at its highest.'],
     ],
     find: [
+      'what do we change',
+      'what are we changing',
       'roadmap',
       'programme',
       'project',
@@ -298,6 +300,7 @@ export default {
       ['loom', 'You ask where too many programmes work, not where there is none.'],
     ],
     find: [
+      'what do we not change',
       'nobody works on',
       'gap without a project',
       'gaps without a programme',

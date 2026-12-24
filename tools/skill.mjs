@@ -24,7 +24,9 @@ function data(c) {
   if (c.kind === 'links') return 'links'
   if (c.kind === 'baseline') return 'an earlier version of the model'
   const roles = c.roles?.length ? or(code(c.roles)) : ''
-  if (c.kind === 'set') return 'a set of ' + roles
+  if (c.kind === 'set')
+    return roles ? 'a set of ' + roles : `a list such as the owners, with \`--by ${c.key}=owners\``
+  if (c.kind === 'measure' && !roles) return `a score such as the maturity, with \`--by ${c.key}=maturity\``
   if (c.kind === 'measures') return 'three values or more on one scale, with the role ' + roles
   return roles
 }

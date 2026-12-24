@@ -38,11 +38,11 @@
 - **`table` is better** when you ask who must be in the room for one programme.
 - **`eyes` is better** when you ask which gaps have no programme.
 - **`pulse` is better** when you ask when the daily work is at its highest.
-- **People say.** roadmap, programme, project, projects overlap, project portfolio, portfolio board, PMO, initiatives, epics, transformation, too many projects, projects in the same area, conflict between projects, collision, change fatigue, who else changes this, quarterly plan, PI planning.
+- **People say.** what do we change, what are we changing, roadmap, programme, project, projects overlap, project portfolio, portfolio board, PMO, initiatives, epics, transformation, too many projects, projects in the same area, conflict between projects, collision, change fatigue, who else changes this, quarterly plan, PI planning.
 
 ## `redline`: Redline
 
-**What changed in the model?** Two versions of the model in one drawing. Capabilities without a change are quiet. Changes are loud. Each change has a place on the map, so reviewers can discuss it there.
+**What changed in the model?** Two versions of the model in one drawing. Capabilities without a change are quiet. Changes are loud. Each change has a place on the map, so reviewers can discuss it there. A box with a purple line stays at its place, but has a new value, such as its cost or its owner.
 
 - **For whom.** For the review of a new model version. Use it so that reviewers discuss the changes, not the full map.
 - **Needs.** Earlier version: an earlier version of the model.
@@ -79,7 +79,7 @@
 - **Does not show.** If a programme closes the gap. An owl at a fire has a programme, and it can still be far from its target at the end.
 - **`arrivals` is better** when you ask when each gap closes.
 - **`loom` is better** when you ask where too many programmes work, not where there is none.
-- **People say.** nobody works on, gap without a project, gaps without a programme, not in the plan, in no plan, missing from the roadmap, blind spot, blind spots, uncovered, coverage of the portfolio, forgotten, neglected, overlooked, unfunded, strategy without a project, project without a gap, project portfolio, portfolio board, do the projects close the gaps.
+- **People say.** what do we not change, nobody works on, gap without a project, gaps without a programme, not in the plan, in no plan, missing from the roadmap, blind spot, blind spots, uncovered, coverage of the portfolio, forgotten, neglected, overlooked, unfunded, strategy without a project, project without a gap, project portfolio, portfolio board, do the projects close the gaps.
 
 ## `forecast`: Forecast
 

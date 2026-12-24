@@ -11,7 +11,7 @@ import { mix, readable } from '../scene/color.js'
 import { dark, light, makeTheme } from '../scene/theme.js'
 import type { ViewId } from '../views/index.js'
 import { Data, count, support } from '../views/view.js'
-import type { ParamValues, Support, View } from '../views/view.js'
+import type { Channel, ParamValues, Support, View } from '../views/view.js'
 import { Controls } from './controls.js'
 import { toPng } from './files.js'
 import type { PngOptions } from './files.js'
@@ -52,8 +52,11 @@ export interface MountOptions extends DrawOptions {
   controls?: boolean
   /** `false` gives a picture without a tooltip, a selection or keys. */
   interactive?: boolean
-  /** Show a tooltip, or make your own. A string is shown as text, never as HTML. */
-  tooltip?: boolean | ((node: Capability, atlas: Atlas, view: View) => string | HTMLElement | null)
+  /**
+   * Show a tooltip, or make your own. A string is shown as text, never as HTML. `all` also gives the values that
+   * the view does not show, such as the owner.
+   */
+  tooltip?: boolean | 'all' | ((node: Capability, atlas: Atlas, view: View) => string | HTMLElement | null)
   /** The time of a movement between views in milliseconds. 0 is no movement. */
   motion?: number
   /**
@@ -1113,7 +1116,9 @@ export class Mounted {
     const path = this.atlas.path(node).slice(0, -1)
     if (path.length) box.append(el('small', path.map((p) => p.name).join(' / ')))
     const data = new Data(this.atlas, this.view, this.state.encoding)
-    const rows = [...(this.scene?.notes.get(node.id) ?? []), ...facts(data, node)]
+    const own = [...(this.scene?.notes.get(node.id) ?? []), ...facts(data, node)]
+    const rows =
+      make === 'all' ? [...own, ...others(this.atlas, this.view, node, new Set(own.map(([k]) => k)))] : own
     if (rows.length) {
       const dl = document.createElement('dl')
       for (const [k, v] of rows) dl.append(el('dt', k), el('dd', v))
@@ -1141,10 +1146,16 @@ const spoken = (tip: HTMLElement) => {
 }
 
 /** What the current view knows about one capability, as pairs of a label and a value. */
-export function facts(data: Data, node: Capability): [string, string][] {
+export const facts = (data: Data, node: Capability) => values(data, data.view.channels, node)
+
+function values(
+  data: Data,
+  channels: readonly Pick<Channel, 'key' | 'kind'>[],
+  node: Capability,
+): [string, string][] {
   const rows: [string, string][] = []
   const { atlas } = data
-  for (const ch of data.view.channels) {
+  for (const ch of channels) {
     if (!data.has(ch.key)) continue
     if (ch.kind === 'measure' || ch.kind === 'measures')
       for (const id of [data.encoding[ch.key]].flat()) {
@@ -1176,6 +1187,27 @@ export function facts(data: Data, node: Capability): [string, string][] {
     }
   }
   return rows
+}
+
+/** Values that a view does not show. A model can have many, so only the first ones are here. */
+function others(atlas: Atlas, view: View, node: Capability, shown: ReadonlySet<string>) {
+  const measures = [...atlas.measures.values()].filter((m) => m.type === 'number' || m.type === 'category')
+  const known = ['maturity', 'target', 'importance', 'cost', 'people', 'risk']
+  const ids = [
+    ...measures.filter((m) => known.includes(m.role ?? '')),
+    ...measures.filter((m) => !m.role && m.coverage > 0),
+  ].map((m) => m.id)
+  const sets = [...atlas.sets.values()]
+    .filter((s) => s.role === 'units' || s.role === 'systems')
+    .map((s) => s.id)
+  const channels = [
+    ...sets.map((key) => ({ key, kind: 'set' as const })),
+    { key: ' values', kind: 'measures' as const },
+  ]
+  const encoding = { ...Object.fromEntries(sets.map((id) => [id, id])), ' values': ids }
+  return values(new Data(atlas, view, encoding), channels, node)
+    .filter(([k, v]) => !shown.has(k) && v !== 'no data')
+    .slice(0, 8)
 }
 
 /** The element for a view. A text is a selector of CSS. */

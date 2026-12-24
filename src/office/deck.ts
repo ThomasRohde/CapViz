@@ -23,6 +23,10 @@ export interface DeckOptions extends Omit<PptxOptions, 'cover'> {
    * show with readable names.
    */
   parts?: boolean | ViewId | View
+  /** The headline of the slide for a view. Without it, the headline is the question of the view. */
+  title?: (view: View) => string | undefined
+  /** Your own sentences at the side of the slide for a view, in place of what the data says. */
+  findings?: (view: View) => readonly string[] | undefined
   /** Options for one view, such as its parameters or its data. */
   draw?: (view: View) => DrawOptions | undefined
 }
@@ -75,10 +79,15 @@ export async function deckSlides(
       const box = scene.places.get(d.id)
       return box ? [{ to: 'part ' + d.id, label: d.name, box }] : []
     })
+    const title = options.title?.(v)
+    const findings = options.findings?.(v)
     slides.push({
       scene,
       id: 'view ' + v.id,
-      label: place(v, atlas.name, level),
+      ...(title && { title }),
+      ...(findings && { findings }),
+      // The headline of the caller replaces the question, so the name of the view says nothing there.
+      label: title ? place(v, atlas.name, level).slice(v.title.length + 2) : place(v, atlas.name, level),
       source: atlas.source,
       section: families[v.family],
       names,

@@ -6,13 +6,13 @@
 
 - **For whom.** For an architect who needs one picture that all people share. Show it at the start of a planning meeting, then talk about the boxes.
 - **Needs.** Only names.
-- **Better with.** Colour: `maturity`, `risk` or `importance`.
+- **Better with.** Colour: `maturity`, `risk` or `importance`. Second line: a list such as the owners, with `--by list=owners`.
 - **Columns of a sheet that open it.** Maturity.
 - **Does not show.** The dependencies. Two boxes side by side do not always work together.
 - **`deep` is better** when you have more capabilities than one page can show, or more than three levels.
 - **`spread` is better** when you show only the mean of each group, and you want to know what it hides.
 - **`territory` is better** when you ask about money. Here a large cost and a small cost have the same size.
-- **People say.** heat map, heatmap, capability map, business capability model, BCM, overview of the company, all capabilities in one picture, red amber green, RAG status, risk heat map, maturity heat map, level 1, level 2 and level 3, what do we do, weak capabilities, strong capabilities, reference model.
+- **People say.** heat map, heatmap, capability map, business capability model, BCM, overview of the company, show the board what the company does, structure of the company, all capabilities in one picture, red amber green, RAG status, risk heat map, maturity heat map, level 1, level 2 and level 3, what do we do, weak capabilities, strong capabilities, reference model.
 
 ## `deep`: Deep map
 

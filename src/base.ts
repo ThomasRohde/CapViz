@@ -10,8 +10,8 @@ import type { View } from './views/view.js'
 
 export { Atlas, createAtlas } from './model/atlas.js'
 export type { AtlasOptions, Hit } from './model/atlas.js'
-export { changesBelow, compare } from './model/compare.js'
-export type { Change, Difference } from './model/compare.js'
+export { changesBelow, compare, compareValues } from './model/compare.js'
+export type { Change, Difference, ValueChange, ValueStep } from './model/compare.js'
 export { measureRoles, setRoles } from './model/roles.js'
 export { rank, simulate } from './model/simulate.js'
 export type {

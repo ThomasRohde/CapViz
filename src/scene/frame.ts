@@ -19,6 +19,8 @@ export interface DrawOptions {
   height?: number
   /** `poster` adds the title, the question, the guide and the source. `figure` gives the view alone. */
   frame?: 'figure' | 'poster'
+  /** The title of a poster, in place of the name of the view. */
+  title?: string
   legend?: boolean
   encode?: Encoding
   params?: ParamValues
@@ -185,6 +187,13 @@ function legendRow(c: Context, legends: readonly Legend[], x0: number, y0: numbe
   return { marks, height: any ? y - y0 + tall : 0 }
 }
 
+/** The guide of a view for a picture that does not move. Nobody can select a name on a slide or on paper. */
+export const stillGuide = (guide: string) =>
+  guide
+    .split(/(?<=\.)\s+/)
+    .filter((sentence) => !/^(Select|Point at|Move|Zoom)\b/.test(sentence))
+    .join(' ')
+
 /** Draw one view of a model. This is a pure function: it needs no browser. */
 export function drawView(model: Atlas, view: View, options: DrawOptions = {}): Scene {
   const theme: Theme = makeTheme(options.theme, options.fonts)
@@ -209,13 +218,18 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
   let top = poster ? 0 : pad
   const header: Mark[] = []
   if (poster) {
-    const big = Math.round(Math.min(46, width * 0.032 + 4))
     const right = width * 0.36
+    const large = Math.round(Math.min(46, width * 0.032 + 4))
+    const title = options.title ?? view.title
+    // A long title of the user gets smaller letters before it loses its end.
+    const room = width - 2 * pad - right - 64
+    const wide = probe.body.width(title, large, 700)
+    const big = Math.floor(clamp((large * room) / wide, large * 0.45, large))
     const y = Math.round(width * 0.03)
-    const q = Math.round(big * 0.44)
-    const guide = probe.body.wrap(view.guide, 14.5, right, 400)
+    const q = Math.round(large * 0.44)
+    const guide = probe.body.wrap(stillGuide(view.guide), 14.5, right, 400)
     header.push(
-      probe.label(pad, y + big * 0.8, view.title, big, {
+      probe.label(pad, y + big * 0.8, probe.body.cut(title, big, room, 700), big, {
         'font-weight': 700,
         'letter-spacing': '-0.02em',
         'font-family': theme.fonts.body.family,

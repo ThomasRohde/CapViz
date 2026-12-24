@@ -45,9 +45,18 @@ export const territory = defineView({
       roles: ['cost', 'people'],
       hint: 'Add an amount, such as cost or the number of people.',
     },
+    {
+      // It has no role, so the land has the colours of the domains until somebody asks for this.
+      key: 'color',
+      label: 'Colour of the land',
+      kind: 'measure',
+      optional: true,
+      hint: 'Add a score, such as maturity.',
+    },
   ],
   draw(c) {
     const m = c.measure('size')
+    const tone = c.maybe('color')
     const { domains, groups, leaves } = c.atlas
     const have = leaves.map((l) => m.of(l)).filter((v): v is number => v !== undefined && v > 0)
     const small = (have.length ? Math.min(...have) : 1) * 0.4
@@ -123,9 +132,11 @@ export const territory = defineView({
         const p = land.get(l.id)!
         const hue = c.color(l)
         const order = groups.filter((q) => q.domain === l.domain).indexOf(l.group)
-        const fill = c.theme.dark
-          ? c.tint(hue, [0.08, 0.26, 0.42][order % 3])
-          : c.tint(hue, [0.05, 0.28, 0.5][order % 3])
+        const fill = tone
+          ? c.scale(tone.part(l))
+          : c.theme.dark
+            ? c.tint(hue, [0.08, 0.26, 0.42][order % 3])
+            : c.tint(hue, [0.05, 0.28, 0.5][order % 3])
         const a = area(p)
         const least = Math.max(9.5, c.text.floor)
         const max = clamp(Math.sqrt(a) / 6, least, 21)
@@ -134,6 +145,11 @@ export const territory = defineView({
           for (const width of [170, 120, 85, 60]) {
             const weight = size > 14 ? 600 : 500
             const wrapped = c.text.wrap(l.short, size, width, weight)
+            // Below the name: the amount and the score. A small area has only the name.
+            if (tone && size >= least + 1.5)
+              wrapped.push(
+                decimal(m.of(l) ?? 0) + ' · ' + (tone.of(l) === undefined ? '?' : decimal(tone.of(l)!)),
+              )
             const w = Math.max(...wrapped.map((s) => c.text.width(s, size, weight))) + 6
             const at = boxIn(p, w, wrapped.length * size * 1.05 + 4)
             if (!at) continue
@@ -274,6 +290,21 @@ export const territory = defineView({
     const many = leaves.length >= 15
     const top = rank.slice(0, many ? 5 : 1)
     const part = (v: number) => Math.round((v / total) * 100) + '%'
+    if (tone && leaves.length > 3) {
+      const three = rank.slice(0, 3)
+      c.find(
+        'The three largest areas have ' +
+          part(three.reduce((a, t) => a + t.v, 0)) +
+          ' of ' +
+          lower(m.label) +
+          ': ' +
+          list(
+            three.map(({ l }) => l.short + ' (' + lower(tone.label) + ' ' + tone.text(tone.of(l)) + ')'),
+          ) +
+          '.',
+        three.map((t) => t.l),
+      )
+    }
     c.find(
       (many ? 'Five capabilities take ' : 'One capability takes ') +
         part(top.reduce((a, t) => a + t.v, 0)) +
@@ -296,9 +327,15 @@ export const territory = defineView({
     c.legends.push({
       type: 'items',
       label:
-        'Land area shows ' + lower(m.label) + '. Total ' + decimal(total) + (m.unit ? ' ' + m.unit : ''),
+        'Land area shows ' +
+        lower(m.label) +
+        '. Total ' +
+        decimal(total) +
+        (m.unit ? ' ' + m.unit : '') +
+        (tone ? '. Numbers: ' + lower(m.label) + ' · ' + lower(tone.label) : ''),
       items: [],
     })
+    if (tone) c.scaleLegend(tone)
     c.description = 'A map. Each capability has an area in proportion to its ' + lower(m.label) + '.'
   },
 })
