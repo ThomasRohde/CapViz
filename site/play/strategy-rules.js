@@ -45,8 +45,11 @@ export function createWorld(atlas, aim = AIM) {
     weight = role(atlas, 'importance'),
     cost = role(atlas, 'cost')
   const load = [...atlas.measures.values()].find((m) => m.role === 'load' && m.type === 'series')
-  const groups = atlas.groups.filter((g) => g.leaves.length),
-    groupAt = new Map(groups.map((g, i) => [g.id, i]))
+  // The library shows the capabilities of a single domain as domains without parts. Here they are one domain again.
+  const groups = atlas.domains.every((d) => !d.children.length)
+      ? [{ id: atlas.id, name: atlas.name, short: atlas.name, leaves: caps, implicit: true, data: {} }]
+      : atlas.groups.filter((g) => g.leaves.length),
+    groupAt = new Map(groups.flatMap((g, i) => g.leaves.map((c) => [c.id, i])))
   const suppliers = caps.map(() => [])
   for (const l of atlas.links)
     for (const a of l.from.leaves)
@@ -71,7 +74,7 @@ export function createWorld(atlas, aim = AIM) {
     weight: caps.map((c) => five(weight, weight && atlas.number(weight, c))),
     cost: caps.map((c) => (cost ? atlas.number(cost, c) : undefined)),
     unit: cost?.unit ?? '',
-    group: caps.map((c) => groupAt.get(c.group.id)),
+    group: caps.map((c) => groupAt.get(c.id)),
     suppliers,
     /** The mean planned load of each group in percent, or undefined. */
     load: groups.map((g) => {
@@ -148,7 +151,8 @@ export function createDeck(w) {
   const wide = w.groups.length < 4 ? [] : w.groups
   for (const g of wide.length ? wide : w.groups) {
     const needs = g.leaves.map((n) => at.get(n.id)).filter((c) => gapOf(w, c) > EPS)
-    if (needs.length)
+    // With one domain and one gap, the card for that capability says the same.
+    if (needs.length > (w.groups.length > 1 ? 0 : 1))
       add({
         kind: 'gap',
         key: g.id,
@@ -190,6 +194,9 @@ export function mostCostly(w, part = 0.25) {
   }
   return out
 }
+
+/** Does a capability that is not in this list cost as much as the last one in it? */
+export const costTie = (w, list) => w.cost.some((v, c) => v === w.cost[list.at(-1)] && !list.includes(c))
 
 /**
  * Deal a hand: some cards of each kind, first those that can be carried alone, and then those that share little work with
@@ -502,6 +509,16 @@ export function waiters(r) {
     out.set(c, caps)
   }
   return out
+}
+/**
+ * Why the work of a group takes longer than its places need. own: the steps of one capability follow each other.
+ * others: a step waits for another capability, or another capability waits for it.
+ */
+export function orderOf(r, group) {
+  const mine = r.steps.map((_, i) => i).filter((i) => r.steps[i].group === group),
+    near = mine.flatMap((i) => [...r.steps[i].before, ...r.graph.after[i]].map((n) => [i, n])),
+    same = ([i, n]) => r.steps[i].cap === r.steps[n].cap
+  return { own: near.some(same), others: near.some((x) => !same(x)) }
 }
 /** What must grow first: the capabilities for which most others wait, and then those with the longest growth. */
 export function firstOf(r, count = Infinity) {

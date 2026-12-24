@@ -16,7 +16,8 @@
     --face: Gabarito, 'DM Sans', system-ui, sans-serif;
   }
   * { box-sizing: border-box; margin: 0; }
-  body { background: var(--table); color: var(--on); transition: background-color .5s; font: 16px/1.45 'DM Sans', system-ui, sans-serif; overflow-x: hidden; }
+  body { background: var(--table); color: var(--on); transition: background-color .5s; font: 16px/1.45 'DM Sans', system-ui, sans-serif; }
+  #play { overflow-x: clip; }
   h1, h2, h3, .num, .lead, .score { font-family: var(--face); }
   h1 { font-size: 44px; line-height: 1; font-weight: 800; letter-spacing: -.01em; text-wrap: balance; }
   button, input, select { font: inherit; color: inherit; }
@@ -308,7 +309,7 @@ function begin(next) {
   $('.fan').style.setProperty('--tall', `${230 + 37 * Math.max(deck.values.length, 4)}px`);
   const few = $('.notice'); few.hidden = deck.playable;
   few.textContent = deck.playable ? '' : `${deck.values.length ? `A match needs ${T.LEAST.values} different values, and this model has ${number(deck.values.length)}.` : 'This model has names, but no values.'} So there is no match against the dealer. But you can print the cards with empty lines. In a workshop, the team writes the values, and then you see where people do not agree.`;
-  $('#how').replaceChildren(`The dots show how often you can still use a value. The dealer gives no ties. At least one of your free values wins, and at least one loses. In about half of the rounds, the best bar loses.`, el('span', 'keys', ` The keys 1 to ${deck.values.length} also pick a value.`));
+  $('#how').replaceChildren(`The dots show how often you can still use a value. The dealer gives no ties. At least one of your free values wins, and at least one loses. The best bar can lose.`, el('span', 'keys', ` The keys 1 to ${deck.values.length} also pick a value.`));
   if (deck.playable) start(); else openDeck();
 }
 
@@ -504,9 +505,11 @@ const any = () => { const list = found(), all = list.length ? list : deck.cards;
 function pageSize(text) { let s = $('#page-size'); if (!s) { s = document.createElement('style'); s.id = 'page-size'; document.head.append(s); } s.textContent = `@media print { @page { ${text} } }`; }
 const cell = (text, cls = '') => el('td', cls, text), head = list => el('thead', '', el('tr', '', list.map(([t, cls = '']) => { const h = el('th', cls, t); h.scope = 'col'; return h; })));
 const source = () => el('p', '', game.name || 'Your model', el('br'), kit.today(), game.sample && [el('br'), 'The values are invented samples.']);
+/** How many different cards were on the table. A card can come back later in the match. */
+const played = () => new Set(match.log.flatMap(r => [r.mine, r.other])).size;
 function meeting() {
   const e = T.result(deck, match), n = match.log.length, right = e.right.length, ask = [...e.wrong, ...e.right.filter(r => r.trap), ...e.right].filter((r, i, a) => a.findIndex(x => x.other === r.other) === i).slice(0, 5);
-  const miss = e.more + e.less, lost = e.wrong.length > miss, guess = r => r.won || r.miss ? bet(r) : 'No guess';
+  const miss = new Set(e.wrong.filter(r => r.miss).map(r => r.other)).size, lost = e.wrong.length > e.more + e.less, guess = r => r.won || r.miss ? bet(r) : 'No guess';
   const title = right === n ? `${n} of ${n} right: we know these capabilities` : `${right} of ${n} right${miss ? `: ${miss === 1 ? 'one capability is' : `${number(miss)} capabilities are`} not what we think` : ''}`;
   const sheet = el('article', 'sheet',
     el('header', '', el('h2', '', title), source()),
@@ -517,7 +520,7 @@ function meeting() {
     el('ol', '', ask.map(r => el('li', '', el('b', '', `${r.other.name}. `), T.ask(deck, r)))),
     e.wrong.length > 0 && [el('h3', '', 'When the model is wrong, and we are right'), el('p', '', 'A wrong answer has two possible causes: the player did not know the capability, or the model has an old value. Ask the owner of the capability before you change one of them.')],
     el('h3', '', 'What this page assumes'),
-    el('p', 'small', `This is one match of one player, with ${plural(2 * n, 'card')} from ${deck.cards.length}. It is a start for a talk, and not a test of a person.${lost ? ' ‘No guess’: no card in the deck loses against the value that the player gave.' : ''} ${game.note}`),
+    el('p', 'small', `This is one match of one player, with ${played() === deck.cards.length ? `all ${played()} cards` : `${plural(played(), 'card')} from ${deck.cards.length}`}. It is a start for a talk, and not a test of a person.${lost ? ' ‘No guess’: no card in the deck loses against the value that the player gave.' : ''} ${game.note}`),
     el('div', 'fill', ['What we will find out', 'Who', 'When'].map(t => el('span', '', t))));
   const rows = () => [['Capability', 'Group', 'Value', 'We thought', 'The model says', 'Result', 'Question'], ...[...e.wrong, ...e.right].map(r => [r.other.full, r.other.where, valueOf(r.key).label, guess(r), valueOf(r.key).show(r.other.v[r.key]), r.won ? 'Right' : 'Wrong', T.ask(deck, r)])].map(r => r.join('\t')).join('\n');
   pageSize('size: A4; margin: 13mm;');
@@ -613,7 +616,7 @@ seat.mine.addEventListener('click', e => { const r = e.target.closest('button.ro
 next.onclick = go;
 for (const b of $$('[data-new]')) b.onclick = start;
 for (const b of $$('[data-deck]')) b.onclick = openDeck;
-for (const b of $$('[data-print]')) b.onclick = () => printing($('#end').hidden ? $('#find').value.trim() ? 'Your search' : '' : `The ${2 * match.log.length} cards`);
+for (const b of $$('[data-print]')) b.onclick = () => printing($('#end').hidden ? $('#find').value.trim() ? 'Your search' : '' : `The ${played()} cards`);
 for (const b of $$('[data-model]')) b.onclick = () => kit.choose(game, T.missing, x => { begin(x); $(deck.playable ? '#play h1' : '#deck h1').focus({ preventScroll: true }); });
 $('#to-play').onclick = () => { show(from); $(`#${from} h1`).focus({ preventScroll: true }); };
 $('#meet').onclick = meeting;

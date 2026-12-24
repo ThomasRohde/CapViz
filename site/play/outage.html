@@ -995,7 +995,7 @@ $('#source').onchange = e => {      // a night that runs does not stop because o
   say(''); $('#say').append('The clock stands still. A new night ends this one. ', el('button', { className: 'link', textContent: `Start a night with ${name(next)}`, onclick: () => { begin(next); focusTitle(); } }));
 };
 addEventListener('keydown', e => {
-  if ($('#game').hidden || $('#setup').open || e.target.matches('select, input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!game || $('#game').hidden || $('#setup').open || e.target.matches('select, input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key.toLowerCase() === 'p' || (e.key === ' ' && e.target === document.body)) { e.preventDefault(); toggle(); }
   const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (!way) return;

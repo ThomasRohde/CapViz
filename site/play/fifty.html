@@ -644,7 +644,7 @@ for (const type of ['pointerup', 'pointercancel', 'blur']) addEventListener(type
 for (const type of ['click', 'dblclick', 'wheel', 'contextmenu'])
   $('map').addEventListener(type, (e) => { if (type === 'wheel') return e.stopPropagation(); e.stopPropagation(); if (type === 'contextmenu') e.preventDefault(); }, { capture: true, passive: type === 'wheel' });
 addEventListener('keydown', (e) => {
-  if ($('world').hidden || !['pour', 'rules'].includes(view) || document.querySelector('dialog[open]') || e.target.closest?.('button, input, select, textarea, #panel')) return;
+  if (!game || $('world').hidden || !['pour', 'rules'].includes(view) || document.querySelector('dialog[open]') || e.target.closest?.('button, input, select, textarea, #panel')) return;
   const minus = ['-', 'Backspace', 'Delete'].includes(e.key);
   if (e.key === ' ' || e.key === 'Enter' || minus) {
     if (!e.repeat && view === 'pour') { map.hint(caps[current].id); begins(...geo.middle[current], true, minus || drain); }

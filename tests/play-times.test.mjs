@@ -128,9 +128,7 @@ function facts(atlas, now) {
     const v = F.load.rows.find((x) => x.g === g)?.v
     const k = month % 12,
       n = v.length
-    return Math.max(
-      ...v.filter((_, i) => i >= Math.floor((k * n) / 12) && i < Math.floor(((k + 1) * n) / 12)),
-    )
+    return Math.max(...v.filter((_, i) => Math.floor(((i + 0.5) * 12) / n) === k))
   }
   // Circles: a capability that its own stop comes back to, along any number of links.
   F.circle = (l) => {
@@ -178,7 +176,7 @@ function audit(atlas, { now, place = 'organization' } = {}) {
     F = facts(atlas, c.now),
     { L } = F,
     D = atlas.domains,
-    G = atlas.groups
+    G = atlas.groups.filter((g) => !g.implicit || atlas.groups.every((x) => x.implicit))
   // On a scale from 1 to 5 the paper prints two decimals, and on a wider scale one.
   const near = (a, b, digits = 1) => close(a, b, digits === 2 && F.top !== 5 ? 1 : digits)
   const leaf = (id) => {
@@ -1280,9 +1278,9 @@ function audit(atlas, { now, place = 'organization' } = {}) {
         )
       return [
         [
-          `^${cash}${yr} buys ${at} in (.+), and ${at} in (.+)$`,
+          `^(?:The same cost|${cash}${yr}) buys ${at} in (.+), and ${at} in (.+)$`,
           (m) =>
-            near(money(m[1]), price) &&
+            (m[1] ? near(money(m[1]), price) : !F.role('cost').unit) &&
             F.C(b) === price &&
             near(Number(m[2]), F.M(a), 2) &&
             m[3] === a.short &&
@@ -1763,6 +1761,10 @@ function audit(atlas, { now, place = 'organization' } = {}) {
         (m) =>
           N(m[1]) === atlas.links.filter((k) => nodes.includes(k.to) && !nodes.includes(k.from)).length &&
           N(m[2]) === atlas.links.filter((k) => nodes.includes(k.from) && !nodes.includes(k.to)).length,
+      ],
+      [
+        `^${it} (?:is|are) (\\w+) of the (\\w+) capabilities in the model\\.$`,
+        (m) => some(m[1]) && N(m[2]) === n && N(m[3]) === L.length && D.every((d) => !d.children.length),
       ],
       [
         `^${it} (?:is|are) in (?:the domain (.+)|(\\w+) of the (\\w+) domains)\\.$`,
@@ -2889,6 +2891,32 @@ test('the special edition tells what changed between two versions, and nothing e
     Object.keys(rules.changeReporters).filter((k) => !kinds.has(k)),
     [],
   )
+})
+
+test('a table with one domain gives no news about domains, and the reader can calculate a change in cost', () => {
+  const shop = (cost) =>
+    table(
+      [
+        'Domain|Capability|Maturity|Target|Cost|Systems',
+        `Shop|Buying|2|4|${cost}|Till`,
+        'Shop|Selling|3|4|8|Till',
+        'Shop|Packing|4|4|2|Till',
+        'Shop|Paying|1|4|6|Till',
+        'Shop|Moving|2|3|1|Till',
+        'Shop|Asking|3|3|2.5|Phone',
+        'Shop|Hiring|2|5|1|Phone',
+        'Shop|Planning|4|4|1|Sheet',
+      ].map((r) => r.replaceAll('|', '\t')),
+    )
+  const now = rules.newsroom(shop(4.95)),
+    news = rules.findNews(now)
+  assert.equal(rules.league(now), undefined)
+  assert.ok(news.length > 3)
+  for (const s of news) assert.doesNotMatch([s.head, s.stand, ...s.text].join(' '), /domain|group/)
+  const old = rules.newsroom(shop(3.25)),
+    [change] = rules.findChanges(now, old, rules.differences(old, now)),
+    [was, is] = /was ([\d.]+), and it is now ([\d.]+)/.exec(change.stand).slice(1).map(Number)
+  assert.match(change.head, new RegExp(`costs ${(is - was).toFixed(1)} more`))
 })
 
 test('the notices, the weather, the market and the league table are true too', () => {

@@ -759,7 +759,7 @@ function settle(now) {
 function lighten(gap, moving) { if (!moving || R <= 1 || gap > 400) { lighten.n = lighten.sum = 0; return; } lighten.n++; lighten.sum += gap; if (lighten.n < 14) return; if (lighten.sum / lighten.n > 36) { R = Math.max(1, R - .5); size(); } lighten.n = lighten.sum = 0; }
 const size = () => { canvas.width = Math.round(W * R); canvas.height = Math.round(H * R); };
 const wake = () => { if (!raf && W) raf = requestAnimationFrame(frame); };
-const touch = () => { lastInput = performance.now(); wake(); };
+const touch = () => { if (!city) return; lastInput = performance.now(); wake(); };
 /** The look of the buildings changed: a mark, a light. */
 const relook = () => { looks++; wake(); };
 
@@ -1171,6 +1171,7 @@ function table(all) {
 
 /* ---------- 14. Start: the city grows, and the sun goes down ---------- */
 function measure() {
+  if (!city) return;
   const first = !W; W = innerWidth; H = innerHeight; R = Math.min(2, devicePixelRatio || 1); size(); if (!first && state.phase !== 'fly') { cam = wide(); hold(); } touch();
 }
 addEventListener('resize', measure);

@@ -878,7 +878,7 @@ addEventListener('pointerup', (e) => {
 });
 addEventListener('pointercancel', () => { down = null; });
 addEventListener('keydown', (e) => {
-  if (e.target.matches('select, input, textarea') || e.metaKey || e.ctrlKey || e.altKey || e.repeat || $('#game').hidden || document.querySelector('dialog[open]')) return;
+  if (!N || e.target.matches('select, input, textarea') || e.metaKey || e.ctrlKey || e.altKey || e.repeat || $('#game').hidden || document.querySelector('dialog[open]')) return;
   const k = { ArrowLeft: 0, ArrowRight: 1, ArrowDown: 2 }[e.key];
   if (k !== undefined) { e.preventDefault(); choose(k); }
   if (e.key === 'Backspace') { e.preventDefault(); undo(); }
@@ -895,10 +895,10 @@ $('#sound').onclick = async (e) => {
   e.target.textContent = audio ? 'Mute' : 'Sound'; e.target.setAttribute('aria-pressed', !!audio);
 };
 // The text below the arena can take one more line, and then the tower has less room.
-new ResizeObserver(() => { if (bill.clientHeight && Math.abs(bill.clientHeight - built) > 1) { buildTower(); drawTower(); } }).observe(bill);
+new ResizeObserver(() => { if (N && bill.clientHeight && Math.abs(bill.clientHeight - built) > 1) { buildTower(); drawTower(); } }).observe(bill);
 let size = '';
 addEventListener('resize', () => {
-  if (size === (size = `${innerWidth} ${narrow.matches ? '' : innerHeight}`)) return;
+  if (!N || size === (size = `${innerWidth} ${narrow.matches ? '' : innerHeight}`)) return;
   if ($('#game').hidden) { if (!$('#top').hidden) drawPicture(false); }
   else { buildTower(); drawTower(); }
 });

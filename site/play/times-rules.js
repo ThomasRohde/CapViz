@@ -141,8 +141,9 @@ function money(measure) {
   return {
     unit,
     sign,
-    long: (x) => sign + tidy(x) + (rest ? ` ${rest}` : ''),
-    short: (x) => sign + tidy(x) + (sign && rest === 'million' ? 'm' : rest ? ` ${rest}` : ''),
+    long: (x, digits) => sign + tidy(x, digits) + (rest ? ` ${rest}` : ''),
+    short: (x, digits) =>
+      sign + tidy(x, digits) + (sign && rest === 'million' ? 'm' : rest ? ` ${rest}` : ''),
   }
 }
 
@@ -189,13 +190,17 @@ export function newsroom(atlas, { place = 'organization', month, today = 24323, 
       by.cost && /year|annual|annum/i.test(`${by.cost.label} ${by.cost.id} ${by.cost.unit}`)
         ? ' a year'
         : ''
-  const flat = atlas.groups.every((g) => g.implicit)
+  const flat = atlas.groups.every((g) => g.implicit),
+    // The library shows the capabilities of a single domain as domains without parts. The paper has no news about those.
+    single = atlas.domains.every((d) => !d.children.length)
   const c = {
     atlas,
     place,
     leaves,
     links,
-    groups: atlas.groups,
+    // A capability directly in a domain is in no group. The library puts it in one with the name of the domain.
+    groups: single ? [] : flat ? atlas.groups : atlas.groups.filter((g) => !g.implicit),
+    domains: single ? [] : atlas.domains,
     area: flat ? { one: 'domain', many: 'domains' } : { one: 'group', many: 'groups' },
     by,
     m,
@@ -271,7 +276,7 @@ function loadOf(atlas, c) {
   const ms = [...atlas.measures.values()].find((x) => x.role === 'load' && x.type === 'series')
   if (!ms) return undefined
   const limit = finite(ms.limit) ?? (ms.unit === '%' ? 100 : undefined)
-  const groups = atlas.groups
+  const groups = c.groups
     .map((g) => ({ g, values: atlas.value(ms, g) }))
     .filter(
       (x) =>
@@ -289,7 +294,9 @@ function loadOf(atlas, c) {
           labels.every((l, k) => Number(String(l).split(':')[0]) === (k * 24) / labels.length)
         ? 'day'
         : 'series'
-  const span = (month) => [Math.floor(((month % 12) * n) / 12), Math.floor((((month % 12) + 1) * n) / 12)]
+  // A week belongs to the month that has its middle.
+  const from = (month) => Math.ceil((month * n) / 12 - 0.5),
+    span = (month) => [from(month % 12), from((month % 12) + 1)]
   const peak = (x, month) => Math.max(...x.values.slice(...span(month)))
   /** Where a place in the series is: “in March”, “at 14:00” or “at point 3 of 8”. */
   const when = (k) =>
@@ -351,6 +358,12 @@ const grp = (g) => ref('g', g.id, g.short)
 const plan = (p) => ref('p', p.id, p.name)
 const system = (s) => ref('s', s.id, s.name)
 const inGroup = (item, g) => item.nodes.some((n) => n.group === g)
+/** Up to six names for the map: the groups that these items touch, or the capabilities in a model without groups. */
+const places = (c, items) =>
+  (c.groups.length ? c.groups : c.leaves)
+    .filter((x) => items.some((item) => (c.groups.length ? inGroup(item, x) : item.nodes.includes(x))))
+    .slice(0, 6)
+    .map((x) => [x, x.short])
 const using = (items, l) => items.filter((x) => x.nodes.includes(l))
 /** When some capabilities have no value, the story says so. */
 const missing = (c, list, what) => {
@@ -1016,8 +1029,7 @@ export const reporters = {
         l = old[0]
       if (!n) return
       const share = (d) => old.filter((x) => x.domain === d).length,
-        d = most(c.atlas.domains, share),
-        level = d.leaves.length,
+        d = most(c.domains, share),
         later = c.now > c.start
       return {
         nodes: old,
@@ -1042,9 +1054,9 @@ export const reporters = {
               )}.`
             : 'All other assessments are from the last 12 months.') + missing(c, list, 'assessment date'),
           n > 1 &&
+            c.domains.length > 1 &&
             share(d) > 1 &&
-            c.atlas.domains.length > 1 &&
-            `${up(num(share(d)))} of the ${num(n)} are in ${bare(d.name)}, which has ${caps(level)}.`,
+            `${up(num(share(d)))} of the ${num(n)} are in ${bare(d.name)}, which has ${caps(d.leaves.length)}.`,
         ],
       }
     },
@@ -1071,10 +1083,7 @@ export const reporters = {
         fix: ['s', big.id, 'state'],
         size: 40 + (120 * need.length) / c.leaves.length,
         sum: `40 + 120 × ${need.length} of ${c.leaves.length} capabilities`,
-        marks: c.groups
-          .filter((g) => old.some((s) => inGroup(s, g)))
-          .slice(0, 6)
-          .map((g) => [g, g.short]),
+        marks: places(c, old),
         bill: `${up(many(n, 'system'))} out of time`,
         head: end
           ? `${n === 1 ? `${old[0].name} is` : `${up(many(n, c.systems.one, c.systems.many))} are`} at the end of support, and ${caps(need.length)} ${is(need.length, 'needs', 'need')} ${n === 1 ? 'it' : 'them'}`
@@ -1111,7 +1120,7 @@ export const reporters = {
         [s, next] = sorted
       if (!s || s.nodes.length < 3) return
       const n = s.nodes.length,
-        where = c.atlas.domains.filter((d) => s.nodes.some((x) => x.domain === d)),
+        where = c.domains.filter((d) => s.nodes.some((x) => x.domain === d)),
         touched =
           c.products && c.products.items.filter((p) => p.nodes.some((x) => s.nodes.includes(x))).length,
         paid = s.nodes.every((l) => c.cost(l) !== undefined),
@@ -1122,10 +1131,7 @@ export const reporters = {
         fix: ['s', s.id, 'state'],
         size: 25 + (110 * n) / c.leaves.length + state * 8,
         sum: `25 + 110 × ${n} of ${c.leaves.length} capabilities${state ? ` + ${state * 8} for its state` : ''}`,
-        marks: c.groups
-          .filter((g) => inGroup(s, g))
-          .slice(0, 6)
-          .map((g) => [g, g.short]),
+        marks: places(c, [s]),
         bill: `${n} on one system`,
         head: `${up(caps(n))} run on one ${c.systems.one}: ${s.name}`,
         stand: [
@@ -1135,10 +1141,13 @@ export const reporters = {
               ? ending(s)
                 ? 'It is at the end of its support.'
                 : `It has the mark ${quote(s.state)}.`
-              : `${up(of(where.length, c.atlas.domains.length))} domains ${is(where.length, 'uses', 'use')} it.`,
+              : where.length > 0 &&
+                `${up(of(where.length, c.domains.length))} domains ${is(where.length, 'uses', 'use')} it.`,
         ],
         text: [
-          `${system(s)} carries capabilities in ${some(where.map((d) => d.name))}.` +
+          (where.length
+            ? `${system(s)} carries capabilities in ${some(where.map((d) => d.name))}.`
+            : `${system(s)} carries ${some(s.nodes.map(cap))}.`) +
             (c.by.cost && paid ? ` They cost ${c.cash.long(sum(s.nodes, c.cost))}${c.year}.` : ''),
           c.products &&
             touched > 0 &&
@@ -1273,10 +1282,7 @@ export const reporters = {
         fix: ['p', start[0].id, 'start'],
         size: 30 + 15 * n,
         sum: `30 + 15 × ${many(n, 'start')}`,
-        marks: c.groups
-          .filter((g) => start.some((p) => inGroup(p, g)))
-          .slice(0, 6)
-          .map((g) => [g, g.short]),
+        marks: places(c, start),
         bill: `${up(many(n, 'start'))} in ${monthName(m)}`,
         head:
           n === 1
@@ -1315,8 +1321,8 @@ export const reporters = {
           return { g, n, when: span.filter((m) => at(g, m).length === n) }
         })
         .sort((a, b) => b.n - a.n || b.when.length - a.when.length)
+      if (!busy.length || busy[0].n < 2) return
       const { g, n, when } = busy[0]
-      if (n < 2) return
       const here = at(g, when[0]),
         same = busy.slice(1).filter((x) => x.n === n),
         lots = busy.filter((x) => x.n > 2).length,
@@ -1480,7 +1486,7 @@ export const reporters = {
         sum: `20 + 22 × ${tidy(c.step(x.diff), 2)} levels`,
         marks: [x.high, x.low].map((l) => [l, `${l.short}: ${c.at(c.m(l))}`]),
         bill: `Same price, ${c.far(x.diff)} apart`,
-        head: `${c.cash.short(price)}${c.year} buys ${c.at(c.m(x.high))} in ${x.high.short}, and ${c.at(c.m(x.low))} in ${x.low.short}`,
+        head: `${c.cash.unit ? `${c.cash.short(price)}${c.year}` : 'The same cost'} buys ${c.at(c.m(x.high))} in ${x.high.short}, and ${c.at(c.m(x.low))} in ${x.low.short}`,
         stand: [`The difference is ${c.far(x.diff)}, and the cost is the same.`],
         text: [
           `${cap(x.high)} and ${cap(x.low)} each cost ${c.cash.long(price)}${c.year}.${x.n > 2 ? ` ${up(caps(x.n - 2))} more ${is(x.n - 2, 'has', 'have')} the same cost.` : ''}`,
@@ -1894,7 +1900,7 @@ export const reporters = {
     rule: 'The domain with the most capabilities.',
     interest: [0.4, 0.2, 0.5, 1.05],
     write(c) {
-      const D = [...c.atlas.domains].sort((a, b) => b.leaves.length - a.leaves.length),
+      const D = [...c.domains].sort((a, b) => b.leaves.length - a.leaves.length),
         [d, next] = D
       if (D.length < 2 || d.leaves.length === next.leaves.length) return
       const n = d.leaves.length,
@@ -2262,7 +2268,9 @@ export const changeReporters = {
         ),
         v = list[0],
         all = whole(c) && whole(o)
-      const line = (x) => `${cap(x.l)} (${tidy(x.was)} to ${tidy(x.is)})`
+      const line = (x) => `${cap(x.l)} (${tidy(x.was)} to ${tidy(x.is)})`,
+        // The reader can calculate the difference again. If one decimal gives another number, the paper shows two.
+        fine = Math.abs([v.is, -v.was, -v.by].reduce((a, x) => a + Number(x.toFixed(1)), 0)) > 1e-9 ? 2 : 1
       return {
         subject: v.l.id,
         nodes: list.map((x) => x.l),
@@ -2275,13 +2283,13 @@ export const changeReporters = {
         bill: net ? `${net > 0 ? 'Up' : 'Down'} by ${c.cash.short(Math.abs(net))}` : 'Money moves',
         head:
           n === 1
-            ? `${v.l.short} costs ${c.cash.short(Math.abs(v.by))}${c.year} ${v.by > 0 ? 'more' : 'less'} than before`
+            ? `${v.l.short} costs ${c.cash.short(Math.abs(v.by), fine)}${c.year} ${v.by > 0 ? 'more' : 'less'} than before`
             : net
               ? `${up(caps(n))} have a new cost, and together they cost ${c.cash.short(Math.abs(net))} ${net > 0 ? 'more' : 'less'}`
               : `Money moves between ${caps(n)}, and the total stays the same`,
         stand: [
           n === 1
-            ? `It was ${c.cash.long(v.was)}, and it is now ${c.cash.long(v.is)}.`
+            ? `It was ${c.cash.long(v.was, fine)}, and it is now ${c.cash.long(v.is, fine)}.`
             : `The largest change is in ${v.l.short}: from ${c.cash.long(v.was)} to ${c.cash.long(v.is)}.`,
         ],
         text: [
@@ -3034,8 +3042,10 @@ export function angle(c, story, reader) {
   const l = c.atlas.find(story.subject) ?? (one ? nodes[0] : undefined)
   if (l?.description)
     return `What is ${ref(l.children.length ? 'g' : 'c', l.id, l.short)}? ${l.description.trim().replace(/([^.!?])$/, '$1.')}`
-  const d = c.atlas.domains.filter((x) => nodes.some((y) => y.domain === x))
-  return `${it} ${is(n, 'is', 'are')} in ${d.length === 1 ? `the domain ${d[0].name}` : `${num(d.length)} of the ${num(c.atlas.domains.length)} domains`}.`
+  if (!c.domains.length)
+    return `${it} ${is(n, 'is one', `are ${num(n)}`)} of the ${caps(c.leaves.length)} in the model.`
+  const d = c.domains.filter((x) => nodes.some((y) => y.domain === x))
+  return `${it} ${is(n, 'is', 'are')} in ${d.length === 1 ? `the domain ${d[0].name}` : `${num(d.length)} of the ${num(c.domains.length)} domains`}.`
 }
 
 // ---- The small parts of the paper ----
@@ -3214,7 +3224,7 @@ export function market(c, rows = 10) {
 export function league(c) {
   if (!c.by.maturity) return undefined
   const goal = !!c.by.target,
-    rows = c.atlas.domains
+    rows = c.domains
       .map((d) => {
         const known = d.leaves.filter((l) => c.m(l) !== undefined),
           aimed = d.leaves.filter((l) => c.gap(l) !== undefined)
