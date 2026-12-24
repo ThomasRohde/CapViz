@@ -1,28 +1,33 @@
 import { readFileSync } from 'node:fs'
 import { extname } from 'node:path'
 import {
+  compare as compareTrees,
+  compareValues,
   createAtlas,
   draw as drawScene,
   makeTheme,
+  openFile,
   overview,
   toDeckBytes,
   toPlainSvg,
   toSvg,
   toWorkbookBytes,
   readWorkbook,
+  slideSize,
   themes,
+  views as allViews,
 } from '../capviz.js'
 import type { Atlas, DrawOptions, Encoding, ModelInput, Scene, ThemeInput, View } from '../capviz.js'
 import type { Input } from './args.js'
 import { viewFor } from './choose.js'
-import { capability, columnsOf, measureOf, open, partOf, save, setOf, sizeOf } from './files.js'
+import { capability, columnsOf, measureOf, open, partOf, save, setOf, sizeOf, withGap } from './files.js'
 import type { Source } from './files.js'
-import { Fail, exits, host, line, listed, many, meant, near, number, run } from './kit.js'
+import { Fail, exits, host, line, listed, many, meant, near, number, plain, run, some } from './kit.js'
 import type { Result } from './kit.js'
 import { page } from './page.js'
 import type { Shown } from './page.js'
 import { pictures } from './png.js'
-import { doubts, levelOf, uses } from './shape.js'
+import { doubts, levelOf, readAs, uses } from './shape.js'
 
 /** Pairs such as `hours=12`, from an option that can come more than one time. */
 const pairs = (input: Input, option: string) =>
@@ -34,6 +39,23 @@ const pairs = (input: Input, option: string) =>
       ])
     return [text.slice(0, at).trim(), text.slice(at + 1).trim()]
   })
+
+/** The words of the user for all, and those for one view, such as `--title map="What we do"`. */
+function wordsOf(input: Input, option: string, views: readonly View[]) {
+  const all: string[] = []
+  const own = new Map<string, string[]>()
+  for (const text of input.list(option)) {
+    const [, id, words] = /^([\w-]+)\s*=\s*(.*)$/s.exec(text) ?? []
+    const view = views.find((v) => v.id === id?.toLowerCase())
+    if (view) own.set(view.id, [...(own.get(view.id) ?? []), words])
+    else if (id && allViews.some((v) => v.id === id.toLowerCase()))
+      throw new Fail('wrong-value', `--${option} has words for ${id}, and --view does not have it`, [
+        run('help', 'draw'),
+      ])
+    else all.push(text)
+  }
+  return { all, own }
+}
 
 /** The attribute for each channel that the user chose. */
 function encoding(input: Input, source: Source, views: readonly View[]): Encoding {
@@ -53,8 +75,25 @@ function encoding(input: Input, source: Source, views: readonly View[]): Encodin
         )
       if (word === 'off') return [key, false]
       const one = (w: string) => {
-        const found = measureOf(atlas, w) ?? setOf(atlas, w)
+        const measure = measureOf(atlas, w)
+        const found = measure ?? setOf(atlas, w)
+        if (found && !measure && !channels.some((c) => c.key === key && c.kind === 'set'))
+          throw new Fail(
+            'wrong-type',
+            `${key} needs a column with values, and ${w} is a list of names.` +
+              (views.some((v) => v.id === 'map')
+                ? ` The map writes them below each name with --by list=${w}. The view patchwork shows them with colours.`
+                : ''),
+            [run('help', views[0].id)],
+          )
         if (found) return found.id
+        if (/^gap$/i.test(w))
+          throw new Fail(
+            'unknown-column',
+            'gap needs a maturity and a target, and the model does not have both. If a column holds one, name it with --role',
+            [run('inspect', ...words)],
+            exits.data,
+          )
         throw new Fail(
           'unknown-column',
           `The model has no column ${w}.${meant(w, columnsOf(atlas))}`,
@@ -67,17 +106,22 @@ function encoding(input: Input, source: Source, views: readonly View[]): Encodin
   )
 }
 
+/** Red for a low value and green for a high one, as many managers know it. */
+const traffic: ThemeInput = { scale: ['#C0392B', '#E08E45', '#F2D16B', '#8DBF67', '#2E8B57'] }
+
 function themeOf(input: Input): ThemeInput | undefined {
   const word = input.text('theme')
   if (word === undefined || Object.hasOwn(themes, word)) return word as ThemeInput | undefined
-  if (!word.endsWith('.json'))
+  if (word === 'traffic') return traffic
+  const inline = word.startsWith('{')
+  if (!inline && !word.endsWith('.json'))
     throw new Fail(
       'unknown-theme',
-      `There is no theme ${word}. There is: ${Object.keys(themes).join(', ')}, or a JSON file with your colours.`,
+      `There is no theme ${word}. There is: ${Object.keys(themes).join(', ')}, traffic (red to green), or your colours as JSON.`,
       [run('help', 'library/colours-and-fonts')],
     )
   try {
-    const theme = JSON.parse(readFileSync(word, 'utf8')) as ThemeInput
+    const theme = JSON.parse(inline ? word : readFileSync(word, 'utf8')) as ThemeInput
     makeTheme(theme)
     return theme
   } catch (error) {
@@ -125,7 +169,7 @@ function check(scene: Scene, source: Source, given: readonly (readonly [string, 
 }
 
 /** The settings of a drawing, with the values that they can have. */
-const settings = (scene: Scene) =>
+export const settings = (scene: Scene) =>
   scene.params.map((p) => {
     const can =
       p.type === 'range'
@@ -133,19 +177,46 @@ const settings = (scene: Scene) =>
         : p.type === 'choice'
           ? p.options
               .slice(0, 6)
-              .map((o) => o.value || '""')
+              .map((o) => (o.value ? o.value : `"" (${o.label})`))
               .join(', ') + (p.options.length > 6 ? ' …' : '')
           : 'an id'
     return { key: p.key, value: scene.values[p.key], label: p.label, can }
   })
 
+/** One setting, with the values that it can have. */
+export const settingLine = (s: { key: string; value: unknown; label: string; can: string }) =>
+  `  ${`${s.key}=${s.value}`.padEnd(14)} ${s.label}: ${s.can}`
+
+/** All text in a picture, in its order. */
+const textOf = (scene: Scene) =>
+  toSvg(scene)
+    .replace(/<(title|desc|style)\b[^]*?<\/\1>/g, ' ')
+    .replace(/<[^>]+>|&\w+;/g, ' ')
+
+/** Capabilities whose names have no room. A page shows them at the pointer, but a slide or a PNG does not. */
+function unnamed(scene: Scene): string[] {
+  const text = plain(textOf(scene))
+  const drawn = scene.atlas.leaves.filter((l) => scene.places.has(l.id))
+  const none = drawn.filter((l) => !text.includes(plain(l.name)) && !text.includes(plain(l.short)))
+  // Some views never write all names.
+  if (!none.length || none.length > drawn.length / 3) return []
+  return [`Look out: no room for the name of ${some(none.map((l) => l.name))}. A .html page has all names.`]
+}
+
 interface Drawn extends Shown {
+  texts: readonly string[]
   scene: Scene
   adjusted: string[]
 }
 
 export async function draw(input: Input): Promise<Result> {
-  const source = await open(input)
+  return drawFrom(await open(input), input)
+}
+
+/** Draw a model that is open. `simulate --out` uses it too. */
+export async function drawFrom(opened: Source, input: Input): Promise<Result> {
+  const gap = input.list('by').some((w) => /=\s*gap\s*$/i.test(w))
+  const source = gap ? withGap(opened) : opened
   const { atlas, words } = source
   const out = input.text('out')
   const kind = out === '-' ? 'svg' : out && extname(out).slice(1).toLowerCase()
@@ -175,12 +246,22 @@ export async function draw(input: Input): Promise<Result> {
   if (typeof detail === 'number' && !(detail >= 1))
     throw new Fail('wrong-value', `--level is auto, all or a number from 1, and not ${level}`)
   const theme = themeOf(input)
+  const titles = wordsOf(input, 'title', wanted)
+  const texts = wordsOf(input, 'text', wanted)
+  // A title of the user belongs to one picture. A page and a deck have a place of their own for it.
+  const titleOf = (view: View) =>
+    titles.own.get(view.id)?.[0] ?? (wanted.length === 1 ? titles.all[0] : undefined)
   const look: DrawOptions = {
     theme,
     fonts: 'atlas',
-    width: input.number('width'),
-    height: input.number('height'),
-    frame: input.on('poster') ? 'poster' : 'figure',
+    // The text must be about the picture that the slide gets.
+    width: input.number('width') ?? (kind === 'pptx' ? slideSize.width : undefined),
+    height: input.number('height') ?? (kind === 'pptx' ? slideSize.height : undefined),
+  }
+  const lookOf = (view: View): DrawOptions => {
+    const title = titleOf(view)
+    const poster = input.on('poster') || (title !== undefined && (kind === 'svg' || kind === 'png'))
+    return { ...look, frame: poster ? 'poster' : 'figure', ...(title !== undefined && { title }) }
   }
 
   const missing: { view: string; hints: string[] }[] = []
@@ -203,18 +284,26 @@ export async function draw(input: Input): Promise<Result> {
     const options = { params: mine, encode: own, detail: detail as DrawOptions['detail'] }
     let scene: Scene
     try {
-      scene = drawScene(atlas, view, { ...look, ...options, uid: `v${drawn.length}` })
+      scene = drawScene(atlas, view, { ...lookOf(view), ...options, uid: `v${drawn.length}` })
       const named = scene.params.filter((p) => p.type === 'capability' && mine[p.key] !== undefined)
       for (const p of named) mine[p.key] = capability(atlas.full, mine[p.key], words).id
       if (named.some((p) => mine[p.key] !== params[p.key]))
-        scene = drawScene(atlas, view, { ...look, ...options, uid: `v${drawn.length}` })
+        scene = drawScene(atlas, view, { ...lookOf(view), ...options, uid: `v${drawn.length}` })
     } catch (error) {
       if (error instanceof RangeError)
         throw new Fail('wrong-value', error.message + '. Change --width or --height')
       throw error
     }
     const adjusted = check(scene, source, wanted.length === 1 ? Object.entries(mine) : [])
-    drawn.push({ view, options, scene, adjusted, doubts: doubts(scene.atlas, view, scene.support) })
+    drawn.push({
+      view,
+      options,
+      scene,
+      adjusted,
+      doubts: doubts(scene.atlas, view, scene.support),
+      title: titleOf(view),
+      texts: texts.own.get(view.id) ?? (wanted.length === 1 && kind === 'pptx' ? texts.all : []),
+    })
   }
   if (!drawn.length)
     throw new Fail(
@@ -230,8 +319,15 @@ export async function draw(input: Input): Promise<Result> {
       if (!drawn.some((d) => d.scene.params.some((p) => p.key === key)))
         throw new Fail('unknown-setting', `None of these views has the setting ${key}`)
 
-  const files = await write(input, source, drawn, { look, kind, out, every })
-  const long = drawn.length <= 4
+  const files = await write(input, source, drawn, {
+    look,
+    kind,
+    out,
+    every,
+    title: titles.all[0],
+    texts: texts.all,
+  })
+  const long = drawn.length <= 6
   const text = drawn.flatMap(({ view, scene, doubts, adjusted }) => {
     const used = uses(scene.atlas, scene.support.encoding)
     const set = settings(scene)
@@ -240,18 +336,31 @@ export async function draw(input: Input): Promise<Result> {
       `## ${view.title} (${view.id}): ${view.question}`,
       ...scene.findings.slice(0, long ? 12 : 1).map((f) => '- ' + line(f.text)),
       ...doubts.map((d) => `- Doubt: ${d}.`),
-      ...(long && level ? [`Shows ${level}.`] : []),
+      ...(long && level
+        ? [`Shows ${level}. One of them can be further from the mean: --level all shows each one.`]
+        : []),
       ...(long && used.length ? [`Data (--by): ${used.map(([k, v]) => `${k}=${v}`).join(', ')}.`] : []),
-      ...(long && set.length
+      ...(drawn.length === 1 && set.length ? ['Settings (--set KEY=VALUE):', ...set.map(settingLine)] : []),
+      ...(drawn.length > 1 && long && set.length
         ? [`Settings (--set): ${set.map((s) => `${s.key}=${s.value} (${s.can})`).join(', ')}.`]
         : []),
       ...adjusted.map((a) => `Look out: ${a}.`),
+      ...(kind === 'html' || kind === undefined || !long ? [] : unnamed(scene)),
       '',
     ]
   })
+  if (gap) text.push('gap is the maturity minus the target here: -2 is 2 points below the target.')
+  text.push(...readAs(opened))
+  const several = `Give each ${kind === 'pptx' ? 'slide' : 'picture'} its own: --title ${wanted[0].id}="HEADLINE"`
+  if (wanted.length > 1 && titles.all.length && (kind === 'svg' || kind === 'png'))
+    text.push(`Look out: these pictures do not have the title. ${several}.`)
+  if (titles.all.length > 1)
+    text.push(
+      `Look out: only the first title without a view is used. Not used: ${titles.all.slice(1).join(', ')}.`,
+    )
   if (missing.length)
     text.push(
-      `Not drawn, because ${missing.length === 1 ? 'it needs' : 'they need'} more data: ${missing.map((m) => m.view).join(', ')}.`,
+      `Not drawn, because the data is not there: ${missing.map((m) => (missing.length > 6 ? m.view : `${m.view} (${m.hints.join(' ')})`)).join(', ')}.`,
     )
   if (files.length)
     text.push(
@@ -260,9 +369,27 @@ export async function draw(input: Input): Promise<Result> {
       ),
     )
   else text.push('No file yet. Add --out with a name that ends in .html, .svg, .png or .pptx.')
+  if (kind === 'pptx')
+    text.push(
+      `Each slide has a headline${drawn.some((d) => d.title === undefined) ? ' (without --title, the question of the view)' : ''}, the picture with parts that you can edit, ${drawn.every((d) => d.texts.length) ? 'your sentences' : drawn.some((d) => d.texts.length) ? 'your sentences or the findings' : 'the findings above'} at the side, and speaker notes.` +
+        (drawn.length === 1
+          ? ' To change it: --title "HEADLINE", --text "SENTENCE" (more than one time), --name "NAME OF THE MODEL", --theme traffic (red to green).'
+          : every
+            ? ''
+            : ` There is one slide for each view${titles.all.length ? ', after the cover' : '. With --title "TEXT", there is also a cover'}. ${several} --text ${wanted[0].id}="SENTENCE". The small heading is the name of the model: --name "TEXT".`),
+    )
+  if (input.on('text') && (kind === 'svg' || kind === 'png'))
+    text.push('Look out: --text works for a page and for slides, so this picture does not have it.')
+  if (kind === 'pptx' && drawn.length > 1 && texts.all.length)
+    text.push(
+      titles.all.length || every
+        ? `The cover has: ${texts.all.join(' ')}`
+        : `Look out: a sentence needs its slide, such as --text ${wanted[0].id}="SENTENCE", or a cover with --title. The deck does not have: ${texts.all.join(' ')}`,
+    )
   if (kind === 'html')
-    text.push('The page is live and holds the model. Send it only to people who can see the data.')
-  const [first] = drawn
+    text.push(
+      `The page is one file that works without a network${drawn.length > 1 ? ', with one button for each view' : ''}. A reader can point to a capability for its values and owner, select, zoom and change settings. It holds ${atlas.options.focus === undefined ? 'the complete model' : `all data of ${line(atlas.name)}, and nothing of the rest of the model`}, so send it only to people who can see the data.`,
+    )
   return {
     text: out === '-' ? files[0].text! : text.join('\n'),
     data: {
@@ -280,9 +407,7 @@ export async function draw(input: Input): Promise<Result> {
       files: files.map(({ text: _, ...f }) => f),
     },
     next: files.length
-      ? drawn.length === 1
-        ? [run('help', first.view.id)]
-        : []
+      ? []
       : [
           run(
             'draw',
@@ -307,22 +432,45 @@ async function write(
   input: Input,
   source: Source,
   drawn: readonly Drawn[],
-  { look, kind, out, every }: { look: DrawOptions; kind?: string; out?: string; every: boolean },
+  {
+    look,
+    kind,
+    out,
+    every,
+    title,
+    texts,
+  }: {
+    look: DrawOptions
+    kind?: string
+    out?: string
+    every: boolean
+    title?: string
+    texts: readonly string[]
+  },
 ): Promise<Written[]> {
   if (!out) return []
   const { atlas } = source
-  if (kind === 'html') return [save(out, page(source, drawn, look, input.text('title')), source)]
+  if (kind === 'html')
+    return [
+      save(
+        out,
+        page(source, drawn, look, title ?? (drawn.length === 1 ? drawn[0].title : undefined), texts),
+        source,
+      ),
+    ]
   if (kind === 'pptx') {
     let slides = 0
-    const cover = drawn.length > 1
-    const title = input.text('title')
+    // A list of views gives these slides. A title of the user, or all views, gives a cover too.
+    const cover = drawn.length > 1 && (every || title !== undefined)
+    const of = (view: View) => drawn.find((d) => d.view === view)
     const bytes = await toDeckBytes(atlas, {
       // Without a list, the deck leaves out a view that has no data at the level of a slide.
-      ...(every ? {} : { views: drawn.map((d) => d.view) }),
-      cover: cover && (title ? { title } : {}),
-      ...(drawn.length === 1 && { parts: false }),
+      ...(every ? {} : { views: drawn.map((d) => d.view), parts: false }),
+      cover: cover && { ...(title && { title }), ...(texts.length && { subtitle: texts.join(' ') }) },
+      title: (view) => of(view)?.title,
+      findings: (view) => (of(view)?.texts.length ? of(view)!.texts : undefined),
       theme: look.theme,
-      draw: (view) => drawn.find((d) => d.view === view)?.options,
+      draw: (view) => of(view)?.options,
       onProgress: (_, all) => (slides = all / 2),
     })
     return [{ ...save(out, bytes, source), slides: slides + (cover ? 1 : 0) }]
@@ -373,6 +521,20 @@ function withNeeds(rows: readonly (readonly string[])[], atlas: Atlas): (readonl
   return [full(head, 'Needs'), ...body.map((r) => full(r, cells.get(r[0])?.join('; ') ?? ''))]
 }
 
+/** Read a new workbook again, so that nobody else has to, and tell how a person corrects it. */
+async function checked(bytes: Uint8Array, atlas: Atlas): Promise<string[]> {
+  const again = createAtlas((await openFile(bytes)).model)
+  const equal =
+    again.total === atlas.total &&
+    again.links.length === atlas.links.length &&
+    !compareTrees(atlas, again).length &&
+    !compareValues(atlas, again).some((v) => v.status === 'changed')
+  return [
+    ...(equal ? ['Checked: CapViz reads the same names, values, owners and links from this file.'] : []),
+    `To correct it in Excel, change a cell or add a row, and save.${atlas.links.length ? ' For a new link, the names under From and To are enough, without the ids.' : ''} Then use draw with this file to make the page again.`,
+  ]
+}
+
 /** What a model has, and what this kind of file has no place for. */
 function missingIn(kind: string, model: ModelInput): string[] {
   const items = Object.values(model.sets ?? {}).flatMap((s) => s.items)
@@ -419,7 +581,13 @@ export async function convert(input: Input): Promise<Result> {
   if (out === '-') return { text: String(data).trimEnd(), data: JSON.parse(String(data)) as Result['data'] }
   const file = save(out, data, source)
   const text = [
-    `Wrote ${file.path} (${sizeOf(file.bytes)}): ${many(atlas.total, 'name')} in ${many(atlas.domains.length, atlas.topLevel)}.`,
+    `Wrote ${file.path} (${sizeOf(file.bytes)}): ${many(atlas.leaves.length, 'capability', 'capabilities')} in ${many(atlas.domains.length, atlas.topLevel)}.`,
+    ...(kind === 'xlsx' && atlas.links.length
+      ? [
+          `The sheet Links has the ${many(atlas.links.length, 'link')}. In each row, To needs From, and stops when From is down for the delay. The first sheet has all the rest.`,
+        ]
+      : []),
+    ...(kind === 'xlsx' ? await checked(data as Uint8Array, atlas) : []),
     ...(lost.length
       ? [
           `This kind of file does not keep ${listed(lost)}. JSON keeps all${kind === 'xlsx' || lost.length < 2 ? '' : ', and .xlsx keeps more'}.`,

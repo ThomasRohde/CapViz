@@ -29,6 +29,8 @@ export default {
       'business capability model',
       'BCM',
       'overview of the company',
+      'show the board what the company does',
+      'structure of the company',
       'all capabilities in one picture',
       'red amber green',
       'RAG status',

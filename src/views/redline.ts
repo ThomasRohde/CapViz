@@ -1,6 +1,6 @@
 import { Atlas } from '../model/atlas.js'
-import { changesBelow, compare, ghost, union } from '../model/compare.js'
-import type { Change } from '../model/compare.js'
+import { changesBelow, compare, compareValues, ghost, union } from '../model/compare.js'
+import type { Change, ValueStep } from '../model/compare.js'
 import type { Node } from '../model/types.js'
 import { g, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
@@ -11,13 +11,37 @@ import { floorPlan, nameSize, titleSize } from './plan.js'
 import type { Place } from './plan.js'
 import { count, defineView, list } from './view.js'
 
+/** A small change must stay visible, so a number keeps two decimals. */
+const exact = (v: number) => v.toLocaleString('en-GB', { maximumFractionDigits: 2 })
+
+/** A value on a small line. An empty value has a sign, because a word such as `nothing` needs too much room. */
+const short = (v: unknown) =>
+  v === undefined
+    ? '?'
+    : typeof v === 'number'
+      ? exact(v)
+      : Array.isArray(v)
+        ? v.join(', ')
+        : typeof v === 'object'
+          ? 'other values'
+          : String(v)
+/** One changed value, such as `21.3 to 23.9`. A list that keeps some of its names tells what came and what went. */
+function step({ from, to }: ValueStep) {
+  if (Array.isArray(from) && Array.isArray(to) && from.some((x) => to.includes(x)))
+    return [
+      ...to.filter((x) => !from.includes(x)).map((x) => 'with ' + x),
+      ...from.filter((x) => !to.includes(x)).map((x) => 'without ' + x),
+    ].join(', ')
+  return short(from) + ' to ' + short(to)
+}
+
 export const redline = defineView({
   id: 'redline',
   title: 'Redline',
   question: 'What changed in the model?',
   family: 'change',
   guide:
-    'Two versions of the model in one drawing. Capabilities without a change are quiet. Changes are loud. Each change has a place on the map, so reviewers can discuss it there.',
+    'Two versions of the model in one drawing. Capabilities without a change are quiet. Changes are loud. Each change has a place on the map, so reviewers can discuss it there. A box with a purple line stays at its place, but has a new value, such as its cost or its owner.',
   limit: 200,
   most: 700,
   counts: (data) => data.atlas.nodes.length,
@@ -40,9 +64,15 @@ export const redline = defineView({
         changes: compare(old, atlas),
         both: new Atlas({ roots: union(old, atlas) }),
         below: changesBelow(old, atlas),
+        values: compareValues(old, atlas).filter((v) => v.steps.length),
       }
     })
-    const { changes, both, below } = all
+    const { changes, both, below, values } = all
+    // What is written in the box of a capability with a new value.
+    const news = new Map<string, { label: string; text: string }[]>()
+    for (const v of values)
+      for (const s of v.steps)
+        news.set(s.id, [...(news.get(s.id) ?? []), { label: v.label, text: step(s) }])
     const of = (kind: Change) => changes.filter((q) => q.kind === kind)
     const by = new Map<string, Set<Change>>()
     for (const q of changes) by.set(q.id, (by.get(q.id) ?? new Set()).add(q.kind))
@@ -52,7 +82,7 @@ export const redline = defineView({
     Object.defineProperty(inner, 'atlas', { value: both })
     const plan = floorPlan(inner, c.width, c.height, {
       widths: [100, 112],
-      leafHeight: 46,
+      leafHeight: news.size ? 58 : 46,
       padding: 7,
       gap: 6,
       titleHeight: 25,
@@ -74,7 +104,8 @@ export const redline = defineView({
     const add = night ? '#2FB59D' : '#087961',
       del = night ? '#F07A6A' : '#C2321B',
       move = night ? '#6FA8E8' : '#1F5FA8',
-      name = night ? '#D9A21B' : '#B98500'
+      name = night ? '#D9A21B' : '#B98500',
+      worth = night ? '#B79AF0' : '#6B3FA0'
     const quiet: Mark[] = [],
       loud: Mark[] = []
     const place = new Map<string, Box>()
@@ -207,6 +238,45 @@ export const redline = defineView({
           ],
           loud,
         )
+      } else if (news.has(id)) {
+        const own = news.get(id)!
+        const size = 10.5
+        const most =
+          size * s < c.text.floor ? 0 : Math.min(own.length, Math.max(1, Math.floor((h - 26) / 12.5)))
+        const lines = own.slice(0, most).map((v, i) => {
+          const more = i === most - 1 && own.length > most ? ' +' + (own.length - most) : ''
+          const full = v.label + ' ' + v.text + more
+          return c.text.width(full, size, 600) <= w - 10
+            ? full
+            : c.text.cut(v.text + more, size, w - 10, 600)
+        })
+        const fit = c.name(p.node, {
+          ...room(p),
+          height: h - 8 - lines.length * 12.5,
+          max: normal,
+          weight: 600,
+        })
+        const top = y + (h - fit.height - lines.length * 12.5) / 2
+        wrap(
+          [
+            rect(x + 1, y + 1, w - 2, h - 2, {
+              rx: 4,
+              fill: c.theme.surface,
+              stroke: worth,
+              'stroke-width': 1.6,
+              'data-mark': 1,
+            }),
+            c.block(x + w / 2, top + fit.height / 2, fit, { fill: c.ink, 'font-weight': 600 }),
+            ...lines.map((text, i) =>
+              c.label(x + w / 2, top + fit.height + 10 + i * 12.5, text, size, {
+                'text-anchor': 'middle',
+                'font-weight': 600,
+                fill: c.tone(worth, c.theme.surface),
+              }),
+            ),
+          ],
+          loud,
+        )
       } else wrap([at(c.theme.surface, c.theme.line), text(c.quiet, 500)], quiet)
     }
     // An arrow goes from the old place to the new place, through the gutters.
@@ -275,14 +345,29 @@ export const redline = defineView({
         { label: number('renamed'), color: name },
         { label: number('moved'), color: move },
         ...(deeper.length ? [{ label: 'Changes inside', color: move, shape: 'ring' as const }] : []),
+        ...(news.size
+          ? [
+              {
+                label: count(news.size, 'capability') + ' with a new value',
+                color: worth,
+                shape: 'ring' as const,
+              },
+            ]
+          : []),
       ],
     })
     const real = (q: { id: string }) => atlas.find(q.id)
+    const has = (column: string) => !!(atlas.measures.get(column) ?? atlas.sets.get(column))?.role
     const nodes = (kind: Change) =>
       of(kind)
         .map(real)
         .filter((x): x is Node => !!x)
-    if (!changes.length && !deeper.length) c.find('The two versions have the same tree.')
+    if (!changes.length && !deeper.length)
+      c.find(
+        news.size
+          ? 'No capability is new, gone, renamed or moved.'
+          : 'The two versions have the same tree.',
+      )
     else if (!changes.length) c.find('The two versions are the same at this level.')
     else
       c.find(
@@ -316,6 +401,33 @@ export const redline = defineView({
           '.',
         most.slice(0, 3),
       )
+    }
+    const said = (s: ValueStep) => s.name + ' ' + step(s)
+    // The columns with a role first: they are the ones that the other views use.
+    const rolled = [...values].sort((a, b) => Number(!has(a.column)) - Number(!has(b.column)))
+    for (const v of rolled.slice(0, 5)) {
+      const total =
+        v.before === undefined || v.after === undefined || v.before === v.after
+          ? ''
+          : ', and the ' + v.how + ' goes from ' + exact(v.before) + ' to ' + exact(v.after)
+      c.find(
+        v.label +
+          ': ' +
+          count(v.steps.length, 'change') +
+          total +
+          '. ' +
+          (v.steps.length > 3 ? (v.how ? 'The largest: ' : 'Such as ') : '') +
+          v.steps.slice(0, 3).map(said).join('; ') +
+          '.',
+        v.steps
+          .slice(0, 3)
+          .map((s) => atlas.find(s.id))
+          .filter((x): x is Node => !!x),
+      )
+    }
+    for (const [id, own] of news) {
+      const node = atlas.find(id)
+      if (node) for (const v of own) c.note(node, v.label + ', before and now', v.text)
     }
     c.description = 'The capability map with ' + changes.length + ' changes between two versions.'
   },

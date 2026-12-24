@@ -90,6 +90,8 @@ export async function pictures(
       '--disable-sync',
       '--no-pings',
       '--host-resolver-rules=MAP * ~NOTFOUND',
+      // A proxy finds names itself, so the rule above does not stop it.
+      '--no-proxy-server',
       '--hide-scrollbars',
       // Chromium does not start for the root user with its sandbox. Containers often have only this user.
       ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []),

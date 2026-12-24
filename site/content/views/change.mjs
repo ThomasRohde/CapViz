@@ -154,6 +154,8 @@ export default {
       ['pulse', 'You ask when the daily work is at its highest.'],
     ],
     find: [
+      'what do we change',
+      'what are we changing',
       'roadmap',
       'programme',
       'project',
@@ -177,18 +179,19 @@ export default {
   redline: {
     title: 'Compare two versions of a capability map | CapViz',
     description:
-      'Two versions of a business capability map in one drawing. See what is new, what is gone, what has a new name and what moved, at its place on the map.',
+      'Two versions of a business capability map in one drawing. See what is new, what is gone, what moved and which values changed, at its place on the map.',
     lead: 'For the review of a new model version. Use it so that reviewers discuss the changes, not the full map.',
     read: [
       'A quiet white box has no change.',
       'Green is new. Red is gone. Yellow has a new name.',
       'Blue moved. The arrow comes from its old place.',
+      'A purple ring is a new value: a cost, a score or an owner. The box shows the change.',
     ],
-    not: 'A score or a cost that changed. It compares only the names and the places.',
+    not: 'Why something changed, or if the change is good. It compares only the two versions.',
     wide: true,
     phone: { width: 360, height: 1500, minText: 10.5, names: 'short' },
     sheet: 'Put the earlier version beside the new one.',
-    note: 'One sheet holds one version, so the smallest model is JSON. The same id means the same capability. In code, <code>baseline</code> can be a model from a second sheet.',
+    note: 'One sheet holds one version, so the smallest model is JSON. The same id means the same capability. With two sheets, the command <code>capviz compare OLD NEW --out changes.html</code> makes this picture.',
     model: `{
   "name": "Bakery",
   "roots": [
@@ -298,6 +301,7 @@ export default {
       ['loom', 'You ask where too many programmes work, not where there is none.'],
     ],
     find: [
+      'what do we not change',
       'nobody works on',
       'gap without a project',
       'gaps without a programme',

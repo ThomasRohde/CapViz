@@ -157,7 +157,10 @@ test('a workbook from another program becomes a model', async () => {
     ['no-result', 'sheet-value'],
     'The atlas tells about the formulas without a result, and about a value that is not a number',
   )
-  assert.match(atlas.issues[1].message, /^Maturity: one value is not a number.* n\/a$/)
+  assert.match(
+    atlas.issues[1].message,
+    /^Maturity: one value is not a number.* n\/a \(Harbour Clearance\)$/,
+  )
   assert.ok(overview(atlas).filter((s) => s.ready).length >= 15)
 })
 
@@ -625,6 +628,27 @@ test('in Node, a deck has shapes and texts that a person can edit', async () => 
         name + ' ' + all(shape, 'cNvPr')[0].attrs.name,
       )
     }
+})
+
+test('each slide of a deck can have the words of the user', async () => {
+  const bytes = await toDeckBytes(model('retail-bank.json'), {
+    date: day,
+    views: ['map', 'outage'],
+    parts: false,
+    cover: { title: 'Where we are', subtitle: 'For the board' },
+    title: (view) => (view.id === 'map' ? 'We do 87 things' : undefined),
+    findings: (view) => (view.id === 'map' ? ['Payments is strong'] : undefined),
+  })
+  const { xml } = await parts(bytes)
+  const words = (n) => wordsOf(xml.get(`ppt/slides/slide${n}.xml`))
+  assert.deepEqual(words(1).slice(0, 2), ['Where we are', 'For the board'])
+  assert.ok(words(2).includes('We do 87 things') && words(2).includes('Payments is strong'))
+  assert.ok(!words(2).includes('Where does each capability live?'))
+  assert.ok(words(3).includes('What happens, hour by hour, when this stops?'))
+  // The notes have the words too, and no instructions for a live page.
+  const notes = (n) => wordsOf(xml.get(`ppt/notesSlides/notesSlide${n}.xml`)).join(' ')
+  assert.match(notes(2), /What it says: Payments is strong\./)
+  assert.doesNotMatch(notes(3), /Select a name/)
 })
 
 test('a large model makes a deck by level, with one slide for each domain', async () => {

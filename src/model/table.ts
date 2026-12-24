@@ -83,6 +83,9 @@ export function toRows(
     for (let k = 2; names.includes(name); k++) name = base + ' ' + k
     names.push(name)
   }
+  // The capability of a row stands in the last column of the tree that has a name.
+  const tree = names.flatMap((n, i) => (columnKind(n) === 'level' ? [i] : []))
+  const who = (row: number) => tree.reduce((name, i) => lines[row][i] || name, '')
   const columns = names.map((n, i) => {
     const texts = lines.map((r) => r[i] ?? '')
     const type = typeOf?.(n)
@@ -91,7 +94,7 @@ export function toRows(
         const list = t.split(';').map((v) => Number(v))
         return t && list.every(Number.isFinite) ? list : undefined
       })
-    return type && type !== 'number' ? texts.map((t) => t || undefined) : values(n, texts, mark, note)
+    return type && type !== 'number' ? texts.map((t) => t || undefined) : values(n, texts, mark, note, who)
   })
   return lines.map((_, y) => Object.fromEntries(names.map((n, x) => [n, columns[x][y]])))
 }
@@ -109,17 +112,20 @@ export function markOf(cells: readonly string[], usual: '.' | ',' = '.'): Decima
 
 const money = '(?:[€$£¥]|kr\\.?|eur|usd|gbp|dkk|sek|nok|chf)'
 const around = new RegExp('^(-?)\\s*' + money + '\\s*|\\s*' + money + '$', 'gi')
+/** Words before a number that is not exact, such as `ca. 7000`. */
+const nearly = /^(?:ca\.?|circa|cirka|approx\.?|approximately|about|around|est\.?|~|≈)\s*(?=\S*\d)/i
 const sizes: Record<string, number> = { k: 1e3, m: 1e6, mn: 1e6, mio: 1e6, million: 1e6, bn: 1e9, mia: 1e9 }
 /** A number without its currency and without the spaces between thousands. */
 const bare = (v: string) =>
   v
+    .replace(nearly, '')
     .replace(around, '$1')
     .replace(/(\d)[\s\u00a0\u202f'’](?=\d{3}(?!\d))/g, '$1')
     .replace(/\s*%$/, '')
     .replace(/(\d)\s*(k|mn|mio|million|m|bn|mia)\.?$/i, '$1')
 
 function amount(v: string, mark: Decimal): { value: number; size: number } | undefined {
-  const text = v.replace(around, '$1')
+  const text = v.replace(nearly, '').replace(around, '$1')
   const size = sizes[/\d\s*(k|mn|mio|million|m|bn|mia)\.?$/i.exec(text)?.[1].toLowerCase() ?? ''] ?? 1
   const s = bare(v)
   const read = (group: string, point: string) =>
@@ -136,6 +142,27 @@ const blank =
   /^(n\/?a|n\.a\.|nil|null|tb[acd]|unknown|not (applicable|assessed|known)|\?+|[-–—.]+|#(n\/a|value!|ref!|div\/0!|name\?))$/i
 /** A level with its name, such as `3 - Defined`, `Level 3` or `3/5`. */
 const level = /^(?:level|lvl|l)?\s*(\d(?:[.,]\d+)?)(?:\s*(?:[-–—:=/(]|\s)\s*\S.*)?$/i
+/** A number such as `1.900`, which can be 1.9 or 1900. */
+const unclear = /^-?[1-9]\d{0,2}[.,]\d{3}$/
+
+/**
+ * One `1.900` between numbers such as 4200 and 800 is 1900. When the other numbers have no decimals and are much
+ * nearer to 1900 than to 1.9, the sign stands between the thousands.
+ */
+function thousands(
+  cells: readonly string[],
+  read: readonly ({ value: number; size: number } | undefined)[],
+) {
+  const known = read.flatMap((n, i) => (n && !unclear.test(bare(cells[i])) ? [Math.abs(n.value)] : []))
+  if (known.length < 2 || known.some((v) => v % 1)) return read
+  const middle = known.sort((a, b) => a - b)[known.length >> 1]
+  return read.map((n, i) =>
+    n && unclear.test(bare(cells[i])) && n.value % 1 && middle > Math.abs(n.value) * Math.sqrt(1000)
+      ? { ...n, value: Math.round(n.value * 1000) }
+      : n,
+  )
+}
+
 const graded = ['maturity', 'target', 'importance', 'advantage', 'risk', 'partner']
 
 /**
@@ -147,19 +174,27 @@ export function values(
   cells: readonly string[],
   mark: Decimal = markOf(cells),
   note?: (message: string) => void,
+  /** The capability of each cell, for the notes. */
+  who?: (row: number) => string | undefined,
 ): unknown[] {
+  const at = (i: number) => {
+    const name = who?.(i)
+    return name ? ' (' + name + ')' : ''
+  }
   const keep = cells.map((v) => v || undefined)
   // An id is a name, not a number: 1.10 is not the same as 1.1.
   if (idNames.includes(plain(name)) || parentNames.includes(plain(name)) || rank(name)) return keep
   const grade = graded.includes(guessRole(name, undefined) ?? '')
-  const read = cells.map((v) => {
+  const first = cells.map((v) => {
     if (!v) return undefined
     const found = amount(v, mark)
     const step = found || !grade || blank.test(v) ? undefined : level.exec(v)
     return step ? { value: Number(step[1].replace(',', '.')), size: 1 } : found
   })
+  const read = grade ? first : thousands(cells, first)
   const numbers = read.filter((n) => n !== undefined)
-  const other = cells.filter((v, i) => v && !read[i])
+  const lost = cells.flatMap((v, i) => (v && !read[i] ? [i] : []))
+  const other = lost.map((i) => cells[i])
   const words = other.filter((v) => !blank.test(v))
   if (!numbers.length || numbers.length < 1.5 * words.length) return keep
   if (other.length)
@@ -170,10 +205,15 @@ export function values(
         ', and CapViz leaves ' +
         (other.length === 1 ? 'it' : 'them') +
         ' empty: ' +
-        [...new Set(other)].slice(0, 4).join(', '),
+        (lost.length < 4
+          ? lost.map((i) => cells[i] + at(i)).join(', ')
+          : [...new Set(other)].slice(0, 4).join(', ')),
     )
-  const doubt = cells.findIndex((v) => /^-?[1-9]\d{0,2}[.,]\d{3}$/.test(v))
-  if (doubt >= 0) note?.(name + ': ' + cells[doubt] + ' is read as ' + read[doubt]!.value)
+  // One example of each kind is sufficient.
+  for (const kind of [unclear, nearly]) {
+    const doubt = cells.findIndex((v, i) => read[i] && kind.test(v))
+    if (doubt >= 0) note?.(name + ': ' + cells[doubt] + ' is read as ' + read[doubt]!.value + at(doubt))
+  }
   // Amounts such as 5m and 500k get one size.
   const least = numbers.reduce((a, q) => Math.min(a, q.size), Infinity)
   if (least > 1)
@@ -376,6 +416,43 @@ export function readUnits(rows: readonly Row[]) {
   return { rows: rows.map(rename), measures }
 }
 
+/** Names that are a question. They tell the role, but they do not fit in the text of a picture. */
+const questions: readonly [RegExp, string, string][] = [
+  [/^how (?:good|well|mature|strong|capable)\b.*\b(?:should|must|want|need)\b/i, 'target', 'Target'],
+  [/^how (?:good|well|mature|strong|capable)\b/i, 'maturity', 'Maturity'],
+  [/^how (?:important|critical|strategic|vital)\b/i, 'importance', 'Importance'],
+  [/^how (?:expensive\b|much\b.*\b(?:cost|costs|spend|pay)\b)/i, 'cost', 'Cost'],
+  [/^how many (?:people|persons|employees|staff)\b/i, 'people', 'People'],
+]
+const currency =
+  /^(?:k|t|m|mn|mio\.?|million|millions|thousand|bn|billion)?\s*(?:of\s+)?(?:€|\$|£|¥|euros?|dollars?|pounds?|kroner|kr\.?|eur|usd|gbp|dkk|sek|nok|chf)$/i
+const earned =
+  /revenue|income|sales|turnover|profit|margin|benefit|saving|value|price|omsætning|indtægt|umsatz|ertrag|gewinn/i
+
+/** The roles that a name does not say, but a question or an amount of money does. A role that a column has stays. */
+function roles(rows: readonly Row[], measures: Record<string, MeasureInput>) {
+  const names = [...new Set(rows.flatMap((r) => Object.keys(r)))]
+  const numbers = names.filter((n) => {
+    const cells = rows.map((r) => r[n]).filter((v) => v !== undefined)
+    return cells.length > 0 && cells.every((v) => typeof v === 'number') && columnKind(n) === undefined
+  })
+  const taken = new Set(names.map((n) => measures[n]?.role ?? guessRole(n, undefined)))
+  const add = (name: string, role: string, label?: string) => {
+    if (taken.has(role)) return
+    taken.add(role)
+    measures[name] = { ...measures[name], role, ...(label && { label }) }
+  }
+  for (const name of numbers) {
+    const [, role, label] = questions.find(([words]) => words.test(name)) ?? []
+    if (role) add(name, role, label)
+  }
+  const money = numbers.filter(
+    (n) => !measures[n]?.role && currency.test(measures[n]?.unit?.trim() ?? '') && !earned.test(n),
+  )
+  if (money.length === 1) add(money[0], 'cost')
+  return measures
+}
+
 /** Make a model from rows, such as a sheet that a person pasted. All other columns become attributes. */
 export function fromTable(
   given: readonly Row[],
@@ -384,7 +461,7 @@ export function fromTable(
 ): ModelInput {
   if (!given.length) throw new ModelError('empty-table', 'The table has no rows')
   const { rows, measures: units } = readUnits(given)
-  const measures = { ...units, ...known?.measures }
+  const measures = { ...roles(rows, units), ...known?.measures }
   const about = {
     ...(options.name ? { name: options.name } : {}),
     ...(Object.keys(measures).length ? { measures } : {}),
@@ -740,7 +817,9 @@ export function withLists(
       })
       if (!list && split !== commas) issues.push(...withCommas(key, role, items))
       sets[list?.id ?? slug(key)] = {
-        label: list?.label ?? (/(s|ed|by)$/i.test(key) ? key : key + 's'),
+        // `Owner` becomes `Owners`. A word of another language that stands for more than one keeps its form.
+        label:
+          list?.label ?? (/(s|ed|by)$/i.test(key) || guessRole(key, undefined, setRoles) ? key : key + 's'),
         ...(role ? { role } : {}),
         items: [...items].map(([name, steps]) => ({
           id: slug(name),

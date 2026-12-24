@@ -84,7 +84,9 @@ Your assistant reads what the program prints: names, sums and findings. Before y
 
 ## How it helps an assistant
 
-- **The help has levels.** The first page has 25 lines. `help draw` explains one command, `help iris` one view, and `help model/links` one part of a guide. An assistant reads only what it needs.
+- **One page is enough for most work.** The first page shows the usual commands, the usual views, your own words on a slide, and how to write a new model. New assistants tested it in ten rounds, with work such as "make one slide for the management meeting". The help has more levels for the rest: `help draw` explains one command, `help iris` one view, and `help model/links` one part of a guide.
+- **Each answer tells how it read your columns.** So a wrong role is visible, and an assistant does not need a check before each question.
+- **It knows the words of people.** "Customer check" finds "Know your customer assessment", `owners` finds the column "Responsible", and a sheet can have Danish or German headings.
 - **The answers are short.** A model with 3,000 capabilities gives the same length of answer as a small one. When a list is longer, the program tells how many lines are left and how to get them.
 - **Each answer has a next step.** Below **Next**, there are complete commands to copy.
 - **An error tells how to go on.** `capviz drw` answers with `draw`, and a wrong column answers with the nearest name.
@@ -97,7 +99,7 @@ Your assistant reads what the program prints: names, sums and findings. Before y
 | `inspect FILE` | What the model has, and how each column was read |
 | `tree FILE` | The names with their ids, as a tree |
 | `find FILE WORDS…` | Search for a capability by its name |
-| `show FILE ID…` | All facts about one capability |
+| `show FILE ID…` | All facts about one capability, or a domain with its parts |
 | `query FILE` | Filter, sort and group the capabilities, with sums |
 | `views [FILE]` | The questions that this data answers, with the answers |
 | `draw FILE` | Draw views: a live page, SVG, PNG or PowerPoint slides |
@@ -111,6 +113,34 @@ Your assistant reads what the program prints: names, sums and findings. Before y
 
 `capviz help` and the name of a command gives its options and examples.
 
+## Examples
+
+```sh
+# Where do we spend most, and are we good at it? One slide with your own words
+capviz draw bank.xlsx --view relief --theme traffic --title "42% of the money is on weak ground" --out spend.pptx
+
+# A deck: a cover, and a headline and a sentence for each slide
+capviz draw bank.xlsx --view map,relief,outage --title "Where we are" --title map="We do 87 things" --text map="Payments is strong." --out board.pptx
+
+# The owners below each name, and the gap to the target as the colour
+capviz draw bank.xlsx --view map --by list=owners --by color=gap --theme traffic --out map.html
+
+# Who has the most money in capabilities that are far below the target?
+capviz query bank.xlsx --where "gap>=1.5 and importance>=4" --by owners --sort -cost
+
+# One domain in short: its parts, and its largest gaps
+capviz show bank.xlsx "Risk and compliance"
+
+# What stops when a system fails at nine, with the times of the day and a picture
+capviz simulate bank.xlsx --fail "Customer platform" --hours 8 --at 09:00 --out outage.png
+
+# What changed since last year: names, places, costs, scores and owners
+capviz compare 2025.xlsx 2026.xlsx --out changes.html
+```
+
+- In a picture, `gap` is the maturity minus the target. So a value below 0 is far from the target, and it is red with `--theme traffic`. In `query`, `gap` is the target minus the maturity.
+- Capabilities that need each other are a loop. In `simulate` and `rank`, people start a loop by hand after 4 hours, as in the view of the outage. `--cold-start 8` is a different time, and with `--cold-start never` nobody helps.
+
 ## Choose a view with the user
 
 The data tells which views are possible. Only the user knows the question. So ask before you choose, when the user did not tell it.
@@ -120,6 +150,8 @@ The data tells which views are possible. Only the user knows the question. So as
 3. Read `capviz help ID` for the two nearest views. It tells for whom a view is, what it does not show, and when a different view is better.
 4. Run `capviz draw FILE --view ID,ID --out choice.html`, and look at the two views with the user's data.
 5. Recommend one view. Give the reason with a fact, what it does not show, and the second choice.
+
+You cannot ask? Then take the question from the request: `capviz views FILE --ask "where do we spend most"`. Draw the first view whose question is the same, and tell the user what you chose and why.
 
 Do not use the names of the views in your question. Nobody knows yet what an iris or a loom is. Do not take `map` because you cannot decide: it answers "Where is it?", and nothing about money, links or time.
 

@@ -9,6 +9,7 @@ export default {
       'A large area costs more. Each country is one domain.',
       'Black lines are the borders of domains. White lines are the borders of groups.',
       'Point at a small area, or tap it, to see its name and its cost.',
+      'The colour can show a second value, such as the maturity. Then you see where much money is on weak land.',
     ],
     not: 'What a capability gives back. A large area is not always too expensive.',
     ground: '#bfe3ea',

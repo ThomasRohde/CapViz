@@ -6,6 +6,7 @@
 
 - **For whom.** For a budget meeting. Use it when all people know the total, but not where the money goes.
 - **Needs.** Land area: `cost` or `people`.
+- **Better with.** Colour of the land: a score such as the maturity, with `--by color=maturity`.
 - **How to add it.** Add an amount, such as cost or the number of people.
 - **Columns of a sheet that open it.** Cost.
 - **Does not show.** What a capability gives back. A large area is not always too expensive.

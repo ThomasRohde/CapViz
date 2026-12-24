@@ -19,9 +19,8 @@ const failure = [
   { key: 'until', value: 'HOURS', number: true, text: 'The last hour to look at. The default is 168' },
   {
     key: 'cold-start',
-    value: 'HOURS',
-    number: true,
-    text: 'Somebody starts a loop by hand after this time. Without it, a loop can stay down',
+    value: 'HOURS|never',
+    text: 'Capabilities that need each other are a loop, and people start it by hand after this time. The default is 4',
   },
   { key: 'delay', value: 'HOURS', number: true, text: 'The delay of a link that has none' },
   { key: 'restart', value: 'HOURS|COLUMN', text: 'The time to start again' },
@@ -92,13 +91,13 @@ export const commands: readonly Command[] = [
   {
     name: 'show',
     group: 'Read',
-    summary: 'All facts about one capability',
+    summary: 'All facts about one capability, or a domain with its parts',
     args: ['FILE', 'ID…'],
     reads: true,
     options: [],
     about: [
       'The place in the tree, the values, what it needs, what it supplies, and its owners, systems and products.',
-      'For a group, the values are combined: the sum of a cost, and the mean of a maturity.',
+      'For a domain or a group: one row for each part, the largest gaps to the target, and combined values (the sum of a cost, the mean of a maturity).',
     ],
     examples: [
       ['show bank.json payment-processing', 'With an id'],
@@ -124,13 +123,13 @@ export const commands: readonly Command[] = [
         key: 'where',
         value: 'TEST',
         many: true,
-        text: 'A test such as "maturity<3", "owner=Finance", "name~pay" or "cost=" for no value',
+        text: 'A test such as "maturity<3", "owner=Finance", "name~pay" or "cost=" for no value. Two tests: "gap>=1 and importance>=4"',
         also: ['filter'],
       },
       {
         key: 'sort',
-        value: 'COLUMN',
-        text: 'The order. With - before the name, the highest first',
+        value: 'COLUMN,COLUMN',
+        text: 'The order. With - before the name, the highest first, such as -gap,-importance',
         also: ['order'],
       },
       {
@@ -188,7 +187,7 @@ export const commands: readonly Command[] = [
     about: [
       'Without a file, it lists all questions. With a file, it tells for each view that has its data what the view says,',
       'and a doubt when the data does not fit well. At the end it tells which data opens more views.',
-      'The data does not know the question. Ask the user what the picture must say before you choose: help choose.',
+      'The data does not know the question. When the user did not tell it, and you can ask, ask first: help choose.',
     ],
     examples: [
       ['views', 'All questions'],
@@ -224,8 +223,23 @@ export const commands: readonly Command[] = [
         value: 'N|auto|all',
         text: 'How deep the picture goes. auto keeps the names readable',
       },
-      { key: 'theme', value: 'NAME', text: 'light, dark, print, or a JSON file with your colours' },
-      { key: 'title', value: 'TEXT', text: 'The title of a page or a deck' },
+      {
+        key: 'theme',
+        value: 'NAME',
+        text: 'light, dark, print, traffic (red for low, green for high), or JSON with your colours: \'{"scale": ["#C0392B", "#27AE60"]}\'',
+      },
+      {
+        key: 'title',
+        value: 'TEXT',
+        many: true,
+        text: 'Your title: of the page, the cover of a deck, the one slide or the one picture. For one of more views: --title map="HEADLINE"',
+      },
+      {
+        key: 'text',
+        value: 'SENTENCE',
+        many: true,
+        text: 'Your own sentence: under the title of a page, or at the side of a slide in place of the findings. For one of more views: --text map="SENTENCE"',
+      },
       { key: 'poster', text: 'Add the title, the question and the source to a picture' },
       { key: 'width', value: 'PIXELS', number: true, text: 'The width of a picture. The default is 1440' },
       { key: 'height', value: 'PIXELS', number: true, text: 'The height of a picture' },
@@ -235,6 +249,7 @@ export const commands: readonly Command[] = [
     about: [
       'It prints what each view says about the data, also without --out. So look at the text first, and make the file after that.',
       'The .html page is one file: it has the model, works without a network, and a reader can select, zoom and change settings.',
+      'A slide has a headline, the picture with parts that you can edit, the findings as text, and speaker notes.',
       'A .png needs Chrome, Edge or Chromium on the computer. If you can see pictures, make one and look at it.',
     ],
     examples: [
@@ -291,7 +306,12 @@ export const commands: readonly Command[] = [
         number: true,
         text: 'How long the fault lasts. Without it, it does not end',
       },
-      { key: 'at', value: 'HOUR', number: true, text: 'The hour at which it starts' },
+      {
+        key: 'at',
+        value: 'TIME',
+        text: 'The time of day when it starts, such as 09:00. Then the answer has times, and not hours',
+      },
+      out('Also write the picture, with the same settings: .png, .html, .svg or .pptx'),
       {
         key: 'manual',
         value: 'ID@HOUR',
@@ -304,11 +324,16 @@ export const commands: readonly Command[] = [
     about: [
       'It follows the links from the fault. A delay is a buffer: when the supplier is back in time, nothing stops.',
       'The result is only as good as the delays in the model. The line Doubt tells what is a guess.',
+      'Capabilities that need each other are a loop. People start it by hand after 4 hours. With --cold-start never, it stays down.',
     ],
     examples: [
+      [
+        'simulate bank.json --fail "Payment processing" --hours 8 --at 09:00 --out stop.png',
+        'With times of day, and a picture',
+      ],
       ['simulate bank.json --fail payment-processing --hours 8', 'One capability stops for 8 hours'],
       [
-        'simulate bank.json --fail systems/payment-hub --hours 24 --cold-start 4',
+        'simulate bank.json --fail systems/payment-hub --hours 24 --cold-start 8',
         'A system stops, and people help after 4 hours',
       ],
     ],
@@ -351,14 +376,21 @@ export const commands: readonly Command[] = [
     args: ['BEFORE', 'AFTER'],
     reads: true,
     options: [
+      out('Also write a picture of the changes on the map: .html, .png, .svg or .pptx'),
       { key: 'strict', text: 'Exit with code 1 when something changed' },
       limit('changes of each kind'),
     ],
     about: [
-      'It tells what is added, removed, moved and renamed, and which values changed. The ids connect the versions.',
+      'It tells what is added, removed, moved and renamed, and each new value: cost, maturity, owner and more. The ids connect the versions, or the names when there are no ids.',
       'The options for reading apply to both files.',
     ],
-    examples: [['compare 2025.xlsx 2026.xlsx', 'Two workbooks with an ID column']],
+    examples: [
+      [
+        'compare 2025.xlsx 2026.xlsx --out changes.html',
+        'Two workbooks, with a page that shows the changes',
+      ],
+      ['compare 2025.xlsx 2026.xlsx --strict', 'In a build'],
+    ],
     see: ['redline', 'convert'],
     run: compare,
   },

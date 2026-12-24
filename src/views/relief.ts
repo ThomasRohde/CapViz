@@ -3,7 +3,7 @@ import { g, n, path, rect } from '../scene/node.js'
 import { halo, lower } from './parts.js'
 import { floorPlan, nameSize, titleSize } from './plan.js'
 import type { Place } from './plan.js'
-import { defineView, list } from './view.js'
+import { decimal, defineView, list } from './view.js'
 import { groundOf } from '../scene/theme.js'
 
 export const relief = defineView({
@@ -121,14 +121,20 @@ export const relief = defineView({
         }),
       )
     }
-    const room = (p: Place) => ({
+    const amount = 9
+    const roomWith = (values: boolean) => (p: Place) => ({
       width: p.width - 6,
-      height: p.height - 3,
+      height: p.height - 3 - (values ? amount + 1 : 0),
       min: 8,
       lines: 2,
       leading: 1.02,
       scale: s,
     })
+    // A model with few blocks has room for the two numbers of each one, when all names stay complete.
+    const values =
+      amount * s >= Math.max(10, c.text.floor) &&
+      blocks.every((p) => !c.text.place(p.node.short, { ...roomWith(true)(p), max: 12 }).cut)
+    const room = roomWith(values)
     const normal = nameSize(c, plan, 12, (node) => node.short, room)
     const shadows = [],
       solids = []
@@ -163,6 +169,8 @@ export const relief = defineView({
         ),
       )
       const fit = c.text.place(p.node.short, { ...room(p), max: normal })
+      const both = [v, tone.of(p.node)].map((q) => (q === undefined ? '?' : decimal(q))).join(' · ')
+      const above = values ? (amount + 1) / 2 : 0
       solids.push(
         c.cap(
           p.node,
@@ -180,7 +188,13 @@ export const relief = defineView({
             fill: roof,
             stroke: c.theme.dark ? '#0C1C24' : '#FFFFFF',
           }),
-          c.block(x - dx + w / 2, y - h + q / 2, fit, { fill: c.on(roof) }),
+          c.block(x - dx + w / 2, y - h + q / 2 - above, fit, { fill: c.on(roof) }),
+          values &&
+            c.label(x - dx + w / 2, y - h + q / 2 + fit.height / 2 + amount * 0.42, both, amount, {
+              'text-anchor': 'middle',
+              'font-weight': 700,
+              fill: c.on(roof),
+            }),
         ),
       )
     }
@@ -196,7 +210,12 @@ export const relief = defineView({
     c.scaleLegend(tone)
     c.legends.push({
       type: 'art',
-      label: 'Height shows ' + lower(m.label) + ', to ' + m.text(most),
+      label:
+        'Height shows ' +
+        lower(m.label) +
+        ', to ' +
+        m.text(most) +
+        (values ? '. Numbers: ' + lower(m.label) + ' · ' + lower(tone.label) : ''),
       width: 26,
       height: 24,
       marks: [
@@ -234,6 +253,18 @@ export const relief = defineView({
         weak.slice(0, 3),
       )
     }
+    const top = [...have].sort((a, b) => m.of(b)! - m.of(a)!).slice(0, 3)
+    if (have.length > 6)
+      c.find(
+        'The three highest blocks have ' +
+          Math.round((top.reduce((a, l) => a + m.of(l)!, 0) / total) * 100) +
+          '% of ' +
+          lower(m.label) +
+          ': ' +
+          list(top.map((l) => l.short + ' (' + lower(tone.label) + ' ' + tone.text(tone.of(l)) + ')')) +
+          '.',
+        top,
+      )
     c.description =
       'The capability map with blocks. Height shows ' +
       lower(m.label) +

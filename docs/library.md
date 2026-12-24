@@ -70,7 +70,7 @@ The first argument is an element, or a selector such as `#map`. The view takes t
 | `highlightColor` | A ring in this colour round each capability of `highlight` |
 | `rest` | How much of the other capabilities stays with a `highlight`, from 0 to 1. The default is 0.16 |
 | `controls` | `true` shows form controls for the parameters |
-| `tooltip` | `false`, or a function that gives a text or an element. CapViz never reads a text as HTML |
+| `tooltip` | `all` adds each value and list of the capability, such as its owner. `false` shows none. Or give a function that returns a text or an element. CapViz never reads a text as HTML |
 | `interactive` | `false` gives a picture without a tooltip, a selection or keys |
 | `zoom` | `false` switches off the zoom of the wheel, the keys and the double click. With `wheel`, the wheel zooms without the Ctrl key. Use that when the view fills the window |
 | `alive` | `false` stops the slow movement that some views have when nobody touches them, such as clouds and gears. This movement shows no data. CapViz also stops it when the computer asks for less motion |
@@ -83,6 +83,7 @@ The first argument is an element, or a selector such as `#map`. The view takes t
 | `over` | [Your own marks](#your-own-marks) on top of the view |
 | `width`, `height` | A fixed size for the drawing. Without them, the element gives the width and the view gives the shape |
 | `frame` | `poster` adds a title, the question, the guide and the source |
+| `title` | Your own title for a poster, in place of the name of the view |
 | `legend` | `false` removes the legend |
 | `onSelect`, `onHover` | Get the id, or `null`, after the reader selects or points |
 | `onFocus` | Gets the id after the reader opens a capability, or `null` at the top |
@@ -501,6 +502,7 @@ Each slide has a title, the picture with a description, the findings as text, th
 |---|---|
 | `views` | The views in their order. The default is each view that has all its data |
 | `cover` | The texts of the first slide that you want to change, such as `{ title: 'Our bank' }`, or `false` for no first slide |
+| `title`, `findings` | Your own words for a slide. Each one is a function that gets a view. It returns a headline in place of the question, or a list of sentences in place of the findings. Without a result, the slide stays as it is |
 | `parts` | One more slide for each domain. The default is yes for a model that one map cannot show with readable names |
 | `picture` | `svg` gives a sharp picture. `shapes` gives shapes and texts that you can edit |
 | `theme` | `light`, `dark`, or [your own](#colours-and-fonts) |

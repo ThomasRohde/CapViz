@@ -1,10 +1,12 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join, relative, resolve } from 'node:path'
-import { views as allViews } from '../capviz.js'
+import { createAtlas, draw as drawScene, overview, views as allViews } from '../capviz.js'
+import type { ModelInput, View } from '../capviz.js'
 import { common, optionsOf, reading, usage } from './args.js'
 import type { Command, Input, Option } from './args.js'
 import { answers, notes } from './choose.js'
+import { settingLine, settings } from './draw.js'
 import { sampleOf, samples, save, sizeOf } from './files.js'
 import { Fail, alone, exits, host, inPath, many, meant, plain, run, self } from './kit.js'
 import type { Result } from './kit.js'
@@ -129,37 +131,75 @@ const describe = (c: Command) => ({
 
 /** The first page. An assistant reads it each time, so it is short. */
 export function first(commands: readonly Command[]): Result {
-  const groups = [...new Set(commands.map((c) => c.group))].filter(Boolean)
   const here = readdirSync('.')
     .filter((f) => /\.(xlsx|xlsm|csv|tsv|archimate)$/i.test(f) && !f.startsWith('~$'))
     .slice(0, 5)
   const name = self()
+  const command = (id: string) => commands.find((c) => c.name === id)!
+  const row = (words: string, what: string) => `  ${words.padEnd(45)} ${what}`
+  const other = commands
+    .filter(
+      (c) =>
+        c.group &&
+        !['views', 'draw', 'rank', 'simulate', 'query', 'show', 'compare', 'help'].includes(c.name),
+    )
+    .map((c) => c.name)
   return {
     text: [
       `CapViz ${host().version}: one business capability model, ${allViews.length} views. Each view answers one question.`,
       'It reads Excel, CSV, ArchiMate and JSON. It runs on this computer and sends no data.',
       ...(name === 'capviz' ? [] : [`Below, capviz means: ${name}`]),
       '',
-      'Start',
-      '  capviz inspect FILE               What the model has, and how each column was read',
-      '  capviz views FILE                 The questions that this data answers, with the answers',
-      '  capviz draw FILE --view ID --out map.html    Also .svg, .png and .pptx',
-      '',
-      'Commands',
-      ...groups.map(
-        (g) =>
-          `  ${g.padEnd(8)}${commands
-            .filter((c) => c.group === g)
-            .map((c) => c.name)
-            .join(', ')}`,
+      'A picture, a page or slides',
+      row('capviz draw FILE --view ID --out map.html', 'Or .pptx, .png, .svg. More than one: --view ID,ID'),
+      row(
+        'capviz views FILE --ask "THE QUESTION"',
+        'The views that fit, and what they say. Without --ask: all views',
+      ),
+      '  The usual views:',
+      '    map         The maturity of each one. With --by list=owners, also the owners. Or --by color=gap',
+      '    relief      Money as height and maturity as colour, with both numbers',
+      '    territory   Money as land. With --by color=maturity, also the maturity',
+      '    iris        Maturity and target          patchwork   Who owns what',
+      '    compass     What one of them needs       shockwave   Who feels a failure',
+      '  Your own words on a page or a slide: --title "HEADLINE" --text "SENTENCE". Red for low and green for high:',
+      '  --theme traffic. Without --out, draw prints what the views say, so that you can write the headlines.',
+      '  A deck: --view map,territory,relief,iris,outage --title "COVER" --title map="HEADLINE" --text map="SENTENCE"',
+      'An answer in text',
+      row(
+        'capviz query FILE --where "maturity<=2"',
+        'Or "gap>=1 and systems=CRM". With sums: --by owners --sort -cost',
+      ),
+      row(
+        'capviz show FILE NAME',
+        'One capability, or a domain with its parts and its largest gaps to the target',
+      ),
+      row(
+        'capviz compare OLD NEW --out changes.html',
+        'What is new, gone or moved, each changed value, and a page',
+      ),
+      row('capviz rank FILE', command('rank').summary),
+      row(
+        'capviz simulate FILE --fail NAME --hours 8',
+        'What stops. --at 09:00 gives times, --out x.png a picture',
       ),
       '',
-      'More help, only when you need it',
-      '  capviz help COMMAND     Options and examples of one command',
-      '  capviz help VIEW        One view: when to use it, and what it does not show',
-      '  capviz help topics      The list of short guides',
-      '  capviz help WORDS       Search all help',
+      'This page is enough for most work, and most work needs 3 to 6 commands. Each answer tells how it read the',
+      'columns and what you can change, and an error gives the nearest words. So start with the command that you need,',
+      'and use the words of the person for a NAME or a column. A column has the wrong meaning? Add --role',
+      '"cost=Yearly run". Roles: cost maturity target importance people risk owners systems products needs.',
+      'Only one part of the model? Add --focus NAME.',
       '',
+      'No file yet? Write a CSV like this one. Only Capability is necessary, and other columns are free:',
+      '  Domain,Capability,Owner,Maturity,Target,Importance,Cost,Systems,Needs',
+      '  Sales,Order entry,Sales team,2,4,5,120,CRM; Web shop,Stock control (4 h); Pricing',
+      'Maturity, Target and Importance go from 1 (weak, low) to 5 (excellent, high). Needs has other capabilities, and',
+      'if you know them the hours until this one stops without them. Then, for a page and an Excel file:',
+      '  capviz draw my.csv --view map,compass --by list=owners --out map.html',
+      '  capviz convert my.csv --out my.xlsx',
+      '',
+      `More commands: ${other.join(', ')}`,
+      'More help, only when you need it: capviz help and a command, a view, topics, or words to search',
       'FILE can be - for stdin, or sample:retail-bank to try. Each command has --json.',
       ...(here.length ? [`Files here: ${here.join(', ')}`] : []),
     ].join('\n'),
@@ -269,14 +309,52 @@ function search(words: string, commands: readonly Command[]): Result {
   }
 }
 
+/** The settings of a view. They depend on the data, so these are the ones for the sample. */
+function settingsOf(view: View): string[] {
+  const bank = createAtlas(JSON.parse(sampleOf('retail-bank')) as ModelInput)
+  if (!overview(bank, [view])[0].ready) return []
+  const list = settings(drawScene(bank, view, { width: 1200, height: 800 }))
+  return list.length
+    ? ['', 'Settings for draw --set, with their values for the sample bank:', ...list.map(settingLine)]
+    : []
+}
+
 export function help(input: Input, commands: readonly Command[]): Result {
   const words = input.args.join(' ').replace(/^capviz\s+/, '')
   if (!words) return first(commands)
-  const id = words.toLowerCase()
+  const id = words.toLowerCase().replace(/^views?\/(?=.)/, '')
   const command = commands.find((c) => c.name === id)
   if (command) return about(command)
+  // One option of a command, such as `help draw --focus`.
+  const [owner, wish, ...others] = id.split(' ')
+  const own = others.length ? undefined : commands.find((c) => c.name === owner)
+  const asked = own && optionsOf(own).find((o) => o.key === wish || o.also?.includes(wish))
+  if (asked)
+    return {
+      text: option(asked).trim(),
+      data: { command: owner, option: asked.key, text: asked.text },
+      next: [run('help', owner), ...(reading.includes(asked) ? [run('help', 'files')] : [])],
+    }
   if (id === 'topics') return topicList()
-  const place = Object.hasOwn(topics, id) ? topics[id][0] : id
+  // An option alone, such as `help sort` or `help --focus`.
+  const key = id.replace(/^--/, '')
+  const holders = commands.filter((c) => optionsOf(c).some((o) => o.key === key))
+  if (holders.length && !commands.some((c) => c.name === key) && !allViews.some((v) => v.id === key)) {
+    const found = holders.map((c) => optionsOf(c).find((o) => o.key === key)!)
+    return {
+      text:
+        [...new Set(found.map((o) => option(o).trim()))].join('\n') +
+        `\nFor: ${holders.map((c) => c.name).join(', ')}`,
+      data: { option: key, commands: holders.map((c) => c.name), text: found[0].text },
+      next: [run('help', holders[0].name)],
+    }
+  }
+  // The options for reading are the same for all commands.
+  const place = Object.hasOwn(topics, id)
+    ? topics[id][0]
+    : reading.some((o) => o.key === id)
+      ? topics.files[0]
+      : id
   if (place === 'schema') {
     const text = host().texts['schema/model-v1.json'].trim()
     return { text, data: JSON.parse(text) as Result['data'] }
@@ -297,7 +375,7 @@ export function help(input: Input, commands: readonly Command[]): Result {
     }
   const view = allViews.find((v) => v.id === id || plain(v.title) === plain(words))
   if (view) {
-    const text = notes()[view.id].text
+    const text = [notes()[view.id].text.trimEnd(), ...settingsOf(view)].join('\n')
     return {
       text,
       data: { view: view.id, title: view.title, question: view.question, channels: view.channels, text },

@@ -1,5 +1,6 @@
 import { nice } from '../model/atlas.js'
 import { mix } from '../scene/color.js'
+import { stillGuide } from '../scene/frame.js'
 import type { Scene } from '../scene/frame.js'
 import type { Box } from '../scene/geometry.js'
 import { systemFonts } from '../scene/text.js'
@@ -464,8 +465,10 @@ const guideOf = (scene: Scene, findings: readonly string[]) => {
     return p.label + ': ' + named + (p.type === 'range' && p.unit ? ' ' + p.unit : '')
   })
   return [
-    'How to read it: ' + scene.view.guide,
-    ...(findings.length ? ['What it says: ' + findings.join(' ')] : []),
+    'How to read it: ' + stillGuide(scene.view.guide),
+    ...(findings.length
+      ? ['What it says: ' + findings.map((f) => (/[.!?…]$/.test(f.trim()) ? f : f + '.')).join(' ')]
+      : []),
     ...(set.length ? ['Settings: ' + set.join(', ') + '.'] : []),
   ].join('\n')
 }

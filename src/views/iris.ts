@@ -210,8 +210,10 @@ export const iris = defineView({
           lower(now.label) +
           ' is ' +
           now.text(mean(have)) +
-          '. The mean target is ' +
+          ' and the mean target is ' +
           target.text(mean(goal)) +
+          '. The mean gap is ' +
+          now.text(mean(gaps.map((q) => q.gap))) +
           '.',
       )
     if (hot.size) c.find('Close these gaps first: ' + list([...hot].map((l) => l.short)) + '.', [...hot])

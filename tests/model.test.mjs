@@ -1,6 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { compare, createAtlas, fromTable, ModelError, parseTable, withValues } from '../dist/capviz.js'
+import {
+  compare,
+  compareValues,
+  createAtlas,
+  fromTable,
+  ModelError,
+  parseTable,
+  withValues,
+} from '../dist/capviz.js'
 import { airline, json } from './samples.mjs'
 
 const code = (want) => (e) => e instanceof ModelError && e.code === want
@@ -105,6 +113,12 @@ test('roles come from the names of the attributes, or from the model', () => {
   assert.equal(role('to_be'), 'target')
   assert.equal(role('Current'), 'maturity')
   assert.equal(role('smell'), undefined)
+  // The words of a Danish and of a German sheet, also with a year.
+  assert.equal(role('Nu'), 'maturity')
+  assert.equal(role('Mål'), 'target')
+  assert.equal(role('Udgift 2026'), 'cost')
+  assert.equal(role('Årsværk'), 'people')
+  assert.equal(role('Ziel'), 'target')
   assert.equal(role('smell', { role: 'maturity' }), 'maturity')
 })
 
@@ -183,6 +197,38 @@ test('compare finds each change by the id', () => {
     removed: 2,
   })
   assert.deepEqual(compare(atlas, atlas), [])
+})
+
+test('compareValues finds each number and each list that changed', () => {
+  const at = (cost, maturity, owner, more = {}) =>
+    createAtlas({
+      roots: [
+        {
+          name: 'Shop',
+          children: [
+            { id: 'buy', name: 'Buy', cost, maturity, ...more },
+            { id: 'sell', name: 'Sell', cost: 4, maturity: 3 },
+          ],
+        },
+      ],
+      sets: {
+        units: {
+          items: [
+            { name: 'Ann', capabilities: owner === 'Ann' ? ['buy', 'sell'] : ['sell'] },
+            ...(owner === 'Bo' ? [{ name: 'Bo', capabilities: ['buy'] }] : []),
+          ],
+        },
+      },
+    })
+  const [cost, maturity, owner, ...rest] = compareValues(at(2, 2, 'Ann'), at(5, 4, 'Bo'))
+  assert.deepEqual(rest, [])
+  assert.deepEqual([cost.column, cost.how, cost.before, cost.after], ['cost', 'sum', 6, 9])
+  assert.deepEqual(cost.steps, [{ id: 'buy', name: 'Buy', from: 2, to: 5 }])
+  assert.deepEqual([maturity.how, maturity.before, maturity.after], ['mean', 2.5, 3.5])
+  assert.deepEqual(owner.steps, [{ id: 'buy', name: 'Buy', from: ['Ann'], to: ['Bo'] }])
+  const [risk] = compareValues(at(2, 2, 'Ann'), at(2, 2, 'Ann', { risk: 3 }))
+  assert.deepEqual([risk.column, risk.status], ['risk', 'new'])
+  assert.deepEqual(compareValues(at(2, 2, 'Ann'), at(2, 2, 'Ann')), [])
 })
 
 test('a sheet becomes a model with sets and links', () => {

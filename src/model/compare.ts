@@ -1,5 +1,6 @@
 import type { Atlas } from './atlas.js'
-import type { CapabilityInput, Node } from './types.js'
+import type { CapabilityInput, ItemSet, Measure, Node } from './types.js'
+import { plain } from './words.js'
 
 export type Change = 'added' | 'removed' | 'renamed' | 'moved'
 export interface Difference {
@@ -32,6 +33,106 @@ export function compare(before: Atlas, after: Atlas): Difference[] {
   const now = new Set(after.nodes.map((n) => n.id))
   for (const o of before.nodes)
     if (!now.has(o.id)) out.push({ kind: 'removed', id: o.id, name: o.name, from: o.parent?.name })
+  return out
+}
+
+/** One capability with another value than before. */
+export interface ValueStep {
+  id: string
+  /** The short name. */
+  name: string
+  /** The value in the earlier version, or the names in a list such as the owners. */
+  from?: unknown
+  to?: unknown
+}
+/** An attribute or a list, such as the cost or the owners, that is not the same in two versions. */
+export interface ValueChange {
+  column: string
+  label: string
+  /** `new` and `gone`: only one of the versions has it. */
+  status: 'new' | 'gone' | 'changed'
+  /** What `before` and `after` are. Only a number has them. */
+  how?: 'sum' | 'mean'
+  before?: number
+  after?: number
+  /** Each capability that both versions have, the largest change first. */
+  steps: ValueStep[]
+}
+
+const empty = (v: unknown) =>
+  v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length) ? undefined : v
+const same = (a: unknown, b: unknown) =>
+  typeof a === 'number' && typeof b === 'number'
+    ? Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b))
+    : JSON.stringify(empty(a) ?? null) === JSON.stringify(empty(b) ?? null)
+
+/** The cost, the maturity, the owners and all other values that are not the same in two versions. */
+export function compareValues(before: Atlas, after: Atlas): ValueChange[] {
+  const pairs = after.nodes.flatMap((n): [Node, Node][] => {
+    const o = before.find(n.id)
+    return o && !n.implicit ? [[o, n]] : []
+  })
+  const steps = (read: (o: Node, n: Node) => [unknown, unknown]): ValueStep[] =>
+    pairs
+      .map(([o, n]) => {
+        const [from, to] = read(o, n)
+        return { id: n.id, name: n.short, from: empty(from), to: empty(to) }
+      })
+      .filter((s) => !same(s.from, s.to))
+  // A capability with hidden parts shows the value of these parts.
+  const value = (atlas: Atlas, m: Measure, n: Node) =>
+    n.children.length || !atlas.below(n) ? n.data[m.id] : atlas.value(m, n)
+  const total = (atlas: Atlas, m: Measure) => {
+    const v = atlas.leaves.map((l) => atlas.number(m, l)).filter((x) => x !== undefined)
+    const sum = v.reduce((a, b) => a + b, 0)
+    return v.length ? Math.round((m.aggregate === 'sum' ? sum : sum / v.length) * 100) / 100 : undefined
+  }
+  // A sheet has the label of a column where JSON has its key.
+  const partner = <T extends { id: string; label: string }>(all: ReadonlyMap<string, T>, x: T) =>
+    all.get(x.id) ?? [...all.values()].find((o) => plain(o.label) === plain(x.label))
+  const out: ValueChange[] = []
+  const kept = new Set<string>()
+  for (const m of after.measures.values()) {
+    const was = partner(before.measures, m)
+    const name = { column: m.id, label: m.label }
+    if (!was) {
+      out.push({ ...name, status: 'new', steps: [] })
+      continue
+    }
+    kept.add(was.id)
+    const list = steps((o, n) => [value(before, was, o), value(after, m, n)])
+    if (!list.length) continue
+    const size = (s: ValueStep) => Math.abs(Number(s.to ?? 0) - Number(s.from ?? 0)) || 0
+    const number = m.type === 'number' && was.type === 'number'
+    out.push({
+      ...name,
+      status: 'changed',
+      ...(number && {
+        how: m.aggregate === 'sum' ? 'sum' : 'mean',
+        before: total(before, was),
+        after: total(after, m),
+      }),
+      steps: number ? list.sort((a, b) => size(b) - size(a)) : list,
+    })
+  }
+  const members = (set: ItemSet, n: Node) =>
+    set.items
+      .filter((i) => i.nodes.includes(n))
+      .map((i) => i.name)
+      .sort()
+  for (const s of after.sets.values()) {
+    const was = partner(before.sets, s)
+    const name = { column: s.id, label: s.label }
+    if (!was) {
+      out.push({ ...name, status: 'new', steps: [] })
+      continue
+    }
+    kept.add(was.id)
+    const list = steps((o, n) => [members(was, o), members(s, n)])
+    if (list.length) out.push({ ...name, status: 'changed', steps: list })
+  }
+  for (const x of [...before.measures.values(), ...before.sets.values()])
+    if (!kept.has(x.id)) out.push({ column: x.id, label: x.label, status: 'gone', steps: [] })
   return out
 }
 

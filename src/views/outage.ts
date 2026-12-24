@@ -124,6 +124,12 @@ const short = (h: number) =>
       ? decimal(h) + ' h'
       : decimal(h / 24) + (h === 24 ? ' day' : ' days')
 
+/** An hour after the start as a time of day, such as `17:30`. */
+const clock = (hour: number) => {
+  const minutes = Math.round(hour * 60) % 1440
+  return [Math.floor(minutes / 60), minutes % 60].map((v) => String(v).padStart(2, '0')).join(':')
+}
+
 /** One row: a capability that the reader sees, and all in it that stops. */
 interface Row {
   node: Node
@@ -290,6 +296,16 @@ export const outage = defineView({
           ]
         : []),
       {
+        key: 'start',
+        label: 'Time of day when it stops',
+        type: 'choice' as const,
+        options: [
+          { value: '', label: 'Count the hours' },
+          ...Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: clock(h) })),
+        ],
+        default: '',
+      },
+      {
         key: 'now',
         label: 'Hour that you look at',
         type: 'range',
@@ -313,6 +329,9 @@ export const outage = defineView({
     const end = roundEnd(last)
     const now = c.range('now')
     const live = now < Math.min(end, first.end)
+    // With a time of day, the axis is a clock.
+    const start =
+      c.param('start') === undefined || c.param('start') === '' ? undefined : Number(c.param('start'))
     const { rows: all, outside } = rowsOf(c, s)
     const count = c.atlas.leaves.reduce((a, l) => a + sizeOf(c.atlas, l), 0)
 
@@ -405,12 +424,22 @@ export const outage = defineView({
     // The hours.
     const step = stepOf(end, x1 - x0)
     const stroke = c.theme.line
-    c.add(c.label(x0 - 14, top + headH + 16, 'Hour', 12, { 'text-anchor': 'end', fill: c.quiet }))
-    for (let h = 0; h <= end; h += step) {
-      const day = h > 0 && h % 24 === 0
+    if (start === undefined)
+      c.add(c.label(x0 - 14, top + headH + 16, 'Hour', 12, { 'text-anchor': 'end', fill: c.quiet }))
+    // The lines of a clock stand at midnight, noon and the steps between them.
+    for (let h = start === undefined ? 0 : (step - (start % step)) % step; h <= end; h += step) {
+      const day = start === undefined ? h > 0 && h % 24 === 0 : (h + start) % 24 === 0
+      const name =
+        start === undefined
+          ? day
+            ? short(h)
+            : decimal(h)
+          : day
+            ? 'Day ' + ((h + start) / 24 + 1)
+            : clock(h + start)
       c.add(
         through(h, top + headH, { stroke, 'stroke-width': day ? 1.4 : 0.7 }),
-        c.label(x(h), top + headH + 16, day ? short(h) : decimal(h), 12, {
+        c.label(x(h), top + headH + 16, name, 12, {
           'text-anchor': 'middle',
           'font-weight': day ? 700 : 500,
           fill: c.quiet,
@@ -438,7 +467,8 @@ export const outage = defineView({
       'Repair' +
         (many ? ' of ' + c.text.cut(s.faults[0].name, 12.5, (x1 - x0) * 0.4, 600) : '') +
         ': ' +
-        short(repaired),
+        short(repaired) +
+        (start === undefined ? '' : ', from ' + clock(start) + ' to ' + clock(start + repaired)),
     ]
     if (last > repaired)
       texts.push('After the repair: ' + (last < s.until ? short(last - repaired) : 'no end without help'))
@@ -687,7 +717,7 @@ export const outage = defineView({
     const moment = s.at(hour)
     if (live) {
       const xn = x(now)
-      const chip = 'Hour ' + decimal(now)
+      const chip = start === undefined ? 'Hour ' + decimal(now) : clock(start + now)
       const w = c.text.width(chip, 12.5, 700) + 14
       const xc = clamp(xn - w / 2, x0 - 8, W - w)
       c.add(
@@ -709,8 +739,15 @@ export const outage = defineView({
     const bigSize = clamp(headH * 0.46, 34, 58)
     const under = [
       'of ' + decimal(count) + (down === 1 ? ' is down' : ' are down'),
-      (hour ? (hour < 48 ? 'at hour ' + decimal(hour) : 'after ' + short(hour)) : 'at the start') +
-        (live ? '' : ', the worst time'),
+      (start !== undefined
+        ? 'at ' +
+          clock(start + hour) +
+          (start + hour < 24 ? '' : ' on day ' + (Math.floor((start + hour) / 24) + 1))
+        : hour
+          ? hour < 48
+            ? 'at hour ' + decimal(hour)
+            : 'after ' + short(hour)
+          : 'at the start') + (live ? '' : ', the worst time'),
     ].flatMap((text) => c.text.wrap(text, 13.5, nameW))
     c.add(
       c.label(0, top + bigSize * 0.74, decimal(down), bigSize, {

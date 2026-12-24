@@ -40,7 +40,7 @@
 - **Does not show.** How large the damage is, or if there is another way to do the work. The times are your own estimates.
 - **`outage` is better** when you ask also when it ends, or what stops when a system fails.
 - **`compass` is better** when you want the direct neighbours only, with products and systems.
-- **People say.** ripple effect, failure, system fails, a system goes down, what stops, what breaks, what happens when it is offline, not available, impact analysis, business impact analysis, BIA, business continuity, resilience, incident, cyber attack, risk, operational risk, supplier fails, single point of failure, domino effect, critical processes, how long can we wait.
+- **People say.** what can stop us, ripple effect, failure, system fails, a system goes down, what stops, what breaks, what happens when it is offline, not available, impact analysis, business impact analysis, BIA, business continuity, resilience, incident, cyber attack, risk, operational risk, supplier fails, single point of failure, domino effect, critical processes, how long can we wait.
 
 ## `outage`: Outage
 
@@ -54,7 +54,7 @@
 - **Does not show.** A forecast. The simulation knows only the links, the buffers, the restart times and the tolerances in the model, and it finds the loops in the links. It is only as good as these. A supplier without a link stops nothing here, and a manual procedure that your people have is not in the picture.
 - **`shockwave` is better** when you ask only who feels the failure and how soon, not when it ends.
 - **`clockwork` is better** when you ask why nothing can start again, and which link to cut.
-- **People say.** outage, failure, a system goes down, hour by hour, simulation, simulate, what if, scenario, stress test, rehearsal, how long are we down, how long does it take to recover, when does it work again, recovery, recovery time, restart, buffer, downtime, impact tolerance, RTO, MTPD, DORA, resilience, operational resilience, business continuity, disaster recovery, cyber attack, ransomware, blackout, single point of failure.
+- **People say.** what can stop us, outage, failure, a system goes down, hour by hour, simulation, simulate, what if, scenario, stress test, rehearsal, how long are we down, how long does it take to recover, when does it work again, recovery, recovery time, restart, buffer, downtime, impact tolerance, RTO, MTPD, DORA, resilience, operational resilience, business continuity, disaster recovery, cyber attack, ransomware, blackout, single point of failure.
 
 ## `bedrock`: Bedrock
 
@@ -82,7 +82,7 @@
 - **`table` is better** when a programme changes many capabilities, and you ask who must be in the room.
 - **`shockwave` is better** when you also ask about the neighbours of the neighbours.
 - **`contact` is better** when you want to see all links at the same time.
-- **People say.** one capability, dependencies of one capability, depends on, what does it need, what needs it, upstream and downstream, neighbours, interfaces, integration, who is affected by a change, impact of a change, scope of a change, context diagram, profile of a capability.
+- **People say.** one capability, dependencies of one capability, what depends on what, depends on, what does it need, what needs it, upstream and downstream, neighbours, interfaces, integration, who is affected by a change, impact of a change, scope of a change, context diagram, profile of a capability.
 
 ## `iceberg`: Iceberg
 
