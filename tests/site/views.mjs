@@ -30,6 +30,8 @@ async function paste(page) {
   // Only Chromium lets a test read the clipboard. In the others, the page keeps the text.
   if (engine !== 'chromium')
     return page.addInitScript(() => {
+      // The empty page before the first address has no clipboard.
+      if (!navigator.clipboard) return
       let copied = ''
       navigator.clipboard.writeText = async (text) => void (copied = text)
       navigator.clipboard.readText = async () => copied
