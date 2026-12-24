@@ -6,6 +6,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -587,7 +588,11 @@ test('a PNG needs a browser, and the program says so', async () => {
   const none = { CAPVIZ_BROWSER: join(folder, 'none') }
   assert.match((await run(words, { code: 3, env: none })).stderr, /CAPVIZ_BROWSER/)
   if (!browser()) return
-  await text(...words)
+  // The browser takes its own files away. Windows can keep one of them open for a short time.
+  const own = join(folder, 'temporary')
+  mkdirSync(own)
+  await run(words, { env: { TMPDIR: own } })
+  if (process.platform !== 'win32') assert.deepEqual(readdirSync(own), [])
   const png = readFileSync(join(work, 'map.png'))
   assert.equal(png.subarray(1, 4).toString(), 'PNG')
   assert.equal(png.readUInt32BE(16), 1440)
