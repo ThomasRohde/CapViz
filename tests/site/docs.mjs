@@ -8,7 +8,7 @@ import { createAtlas, overview } from '../../dist/capviz.js'
 
 const repository = 'https://github.com/ThomasRohde/CapViz/blob/main/'
 const guides = [
-  ...['', 'model/', 'library/', 'recipes/', 'custom-views/', 'atlas/', 'questions/'],
+  ...['', 'model/', 'library/', 'cli/', 'recipes/', 'custom-views/', 'atlas/', 'questions/'],
   ...['engine/', 'workbench/', 'api/', 'algorithm/', 'evaluation/'],
 ].map((path) => 'docs/' + path)
 

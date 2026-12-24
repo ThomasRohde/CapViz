@@ -2,7 +2,7 @@
 name: pick-capability-view
 description: Choose how to show a business capability model. Reads the shape of the data, asks the user what the picture must say and who will see it, and recommends one CapViz view with a picture made from their own data. Use when a person has capabilities (a capability map, an Excel or CSV export, an ArchiMate file or CapViz JSON) and asks which view, map, chart or diagram fits, how to visualise them, or what they can show about cost, maturity, gaps, dependencies, outages, owners, products or change. Also use when a person wants a CapViz page, picture or slide and has not chosen the view.
 license: MIT
-compatibility: The program in scripts/ needs Node.js 22 or newer. Without Node.js, use the notes in references/.
+compatibility: The program needs Node.js 22 or newer, and npx gets it from npm the first time. Without Node.js, use the notes in references/.
 ---
 
 # Pick a view for a capability model
@@ -16,18 +16,15 @@ Read the data, ask the user, and then recommend one view. Do not recommend a vie
 Find the file: in the message, or in the project. It can be an Excel workbook, CSV, an ArchiMate file or JSON with `roots`. When there are two or more that fit, ask which one. When the model is only in code, write it to a temporary JSON file.
 
 ```sh
-node scripts/shape.mjs capabilities.xlsx
+npx -y @trohde/capviz@latest inspect capabilities.xlsx
+npx -y @trohde/capviz@latest views capabilities.xlsx
 ```
 
-The folder `scripts/` is beside this file. The program runs on this computer and sends no data. If it does not find CapViz, run it again with `--install`. This gets the package from npm into the folder for temporary files, and does not change the project.
+Below, `capviz` means `npx -y @trohde/capviz@latest`. If there is a file `scripts/capviz.mjs` in this folder or in the folder of the skill `capviz` beside it, use `node` with that file. It is the same program, and it needs no network. The program runs on this computer and sends no data.
 
-The program prints:
+`inspect` prints what the model has: the levels, the attributes, the sets and the links. `views` prints each view that the data fills. **Says** is the first fact that the view tells about this data. **Doubt** is a reason not to use it here. At the end, it tells which data opens more views.
 
-- what the model has: the levels, the attributes, the sets and the links
-- each view that the data fills. **Says** is the first fact that the view tells about this data. **Doubt** is a reason not to use it here
-- which data opens more views.
-
-Then check how CapViz read the file. Are the domains correct? Does each important column have the correct role? A wrong role gives a wrong picture and no error. When a column has no role but looks like a cost or a maturity, tell the user. A clearer column name helps, or a role in the `measures` of a JSON model.
+Then check how CapViz read the file. Are the domains correct? Does each important column have the correct role? A wrong role gives a wrong picture and no error. When a column has no role but looks like a cost or a maturity, tell the user, and give the role yourself: `--role "cost=Annual budget"`. `capviz help files` has the other corrections.
 
 **No file yet?** Go to step 2. Then tell the user which columns the view needs. The notes have this under **How to add it**. In a sheet, the columns Owner, Systems, Products, Journeys and Projects become sets, with a semicolon between two names. The column Needs becomes links, such as `Crew Rostering (6 h)`.
 
@@ -57,7 +54,7 @@ You cannot ask, because no person can answer now? Take the most probable questio
 
 ## 3. Choose
 
-The question decides. Find the two or three nearest views in the list below. Then read their notes, in the file of their part. The notes tell for whom a view is, what it does not show and when a different view is better. **People say** has the words that people use for this question.
+The question decides. Find the two or three nearest views in the list below. Then read their notes: `capviz help ID`, or the file of their part. The notes tell for whom a view is, what it does not show and when a different view is better. **People say** has the words that people use for this question.
 
 Then look at these points, in this order:
 
@@ -73,12 +70,12 @@ Two different questions need two views. Do not put both in one picture. And do n
 ## 4. Look at it with the user's data
 
 ```sh
-node scripts/shape.mjs capabilities.xlsx --try balance,territory
+capviz draw capabilities.xlsx --view balance,territory --out choice.html
 ```
 
-This prints all that the views say, and makes one page with the pictures. Does a sentence answer the question of the user? If not, try the next view. If you can see pictures, look at the page too. Give the user the address of the page. It is in the folder for temporary files. To keep it, add `--out choice.html`.
+This prints all that the views say, and makes one live page with the two views. Does a sentence answer the question of the user? If not, try the next view. If you can see pictures, use `--out choice.png` and look at each one. Give the user the path of the page.
 
-A view can have settings, in the form of a link to Atlas: `--try "territory?by-size=staff,shockwave?capability=payments&hours=12"`. The key `by-` and the name of a channel selects an attribute. The program prints the other settings. For one part of the model, add `--focus` with the id of the capability.
+A view can have settings: `--set capability=payments --set hours=12`. `--by size=staff` selects the column for a part of the picture. The program prints the settings and the parts of each view. For one part of the model, add `--focus` with the id of the capability. Then the page holds only that part.
 
 ## 5. Recommend one view
 
@@ -96,18 +93,17 @@ For example:
 >
 > It does not show if this money is well spent. If the board asks about each domain, use the territory map (`territory`).
 >
-> Both pictures are in /tmp/capviz-skill/airline.html. Do you want the view in your page, or on a slide?
+> Both views are in choice.html. Do you want the view in your page, or on a slide?
 
 The next step can be:
 
 | The user wants | Do this |
 |---|---|
-| A live view in a page | `mount('#map', { model, view: 'balance' })` from `@trohde/capviz` |
-| An SVG file | `toSvg(draw(model, 'balance'))` |
-| A slide | `await toDeckBytes(model, { views: ['balance'] })` in Node, or `toDeck` in a browser |
+| One page to send | `capviz draw FILE --view balance --out balance.html` |
+| A picture | The same with `.svg` or `.png` |
+| A slide | The same with `.pptx` |
+| A live view in their own application | `mount('#map', { model, view: 'balance' })` from `@trohde/capviz`. For all options, read [the text for assistants](https://thomasrohde.github.io/CapViz/llms.txt) |
 | No code | Open [Atlas](https://thomasrohde.github.io/CapViz/atlas/), drop the file on the page and select the view. The data stays in the browser |
-
-`params` and `encode` in the options of `mount` and `draw` do the same as the settings of `--try`. For all other options, read [the text for assistants](https://thomasrohde.github.io/CapViz/llms.txt).
 
 ## When no view fits
 

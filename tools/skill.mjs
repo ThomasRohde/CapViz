@@ -4,9 +4,11 @@ import { pathToFileURL } from 'node:url'
 import { families, views } from '../dist/capviz.js'
 import { pages } from '../site/content/views.mjs'
 
-// `node tools/skill.mjs` writes the parts of the skill that repeat what the library and the website say:
-// the list of questions in SKILL.md, the notes about each view, and the files that lead an assistant to it.
-export const name = 'pick-capability-view'
+// `node tools/skill.mjs` writes the parts of the skills that repeat what the library and the website say:
+// the list of questions in pick-capability-view, the notes about each view, and the files that lead an assistant
+// to each skill.
+export const names = ['capviz', 'pick-capability-view']
+const name = 'pick-capability-view'
 const folder = `skills/${name}`
 const main = `${folder}/SKILL.md`
 const [start, end] = ['<!-- questions -->', '<!-- end of the questions -->']
@@ -15,7 +17,7 @@ const code = (list) => list.map((x) => '`' + x + '`')
 const or = (list) => (list.length < 2 ? list[0] : list.slice(0, -1).join(', ') + ' or ' + list.at(-1))
 /** The end of a sentence that started before it. */
 const inside = (text) => text[0].toLowerCase() + text.slice(1).replace(/\.$/, '')
-const plain = (html) => html.replace(/<[^>]+>/g, '')
+export const plain = (html) => html.replace(/<[^>]+>/g, '')
 
 /** What a channel takes, in the words of the guide to the model. */
 function data(c) {
@@ -27,7 +29,8 @@ function data(c) {
   return roles
 }
 
-function about(view) {
+/** The notes about one view, for the skill and for `capviz help`. */
+export function about(view) {
   const page = pages[view.id] ?? {}
   const [must, can] = [false, true].map((optional) =>
     view.channels.filter((c) => !!c.optional === optional),
@@ -66,7 +69,9 @@ export const questions = () =>
     .join('\n\n')
 
 /** An assistant looks for skills in its own folder. This file leads it to the only copy of the text. */
-function pointer(text) {
+function pointer(name, text) {
+  const folder = `skills/${name}`
+  const main = `${folder}/SKILL.md`
   const head = /^---\n[\s\S]*?\n---\n/
     .exec(text)[0]
     .replace(/\n---\n$/, '\nmetadata:\n  internal: "true"\n---\n')
@@ -89,7 +94,12 @@ export function files() {
       path: `${folder}/references/${id}.md`,
       text: `# ${title}\n\n${familyOf(id).map(about).join('\n\n')}\n`,
     })),
-    ...['.agents', '.claude'].map((f) => ({ path: `${f}/skills/${name}/SKILL.md`, text: pointer(text) })),
+    ...['.agents', '.claude'].flatMap((f) =>
+      names.map((n) => ({
+        path: `${f}/skills/${n}/SKILL.md`,
+        text: pointer(n, n === name ? text : readFileSync(`skills/${n}/SKILL.md`, 'utf8')),
+      })),
+    ),
   ]
 }
 

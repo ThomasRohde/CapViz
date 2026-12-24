@@ -25,11 +25,12 @@ Open [localhost:4186](http://127.0.0.1:4186/) for the Atlas app, and [localhost:
 | `src/scene` | Text, colours and shapes. This part needs no browser |
 | `src/views` | One file for each view |
 | `src/office` | Excel, ArchiMate and PowerPoint files, without a dependency |
+| `src/cli` | The command line. `tools/cli.mjs` makes one file of it, `dist/bin/capviz.mjs`, with the library, the guides and the skills. The folder `cli` is the old command line of the layout engine |
 | `src/dom` | The live view in a page: `mount`, the keys, the movement and the files |
 | `app` | The Atlas app. It uses only the public functions of the library |
 | `site`, `tools/site` | The website |
 | `docs`, `examples`, `models` | The guides, the examples and the sample models |
-| `skills` | [The skill](docs/recipes.md#let-an-ai-assistant-choose-the-view-with-you) that lets an AI assistant choose a view. The files in `.agents` and `.claude` lead to it |
+| `skills` | [The skills](docs/cli.md#give-it-to-your-ai-assistant) for AI assistants. The files in `.agents` and `.claude` lead to them |
 
 ## Test it
 
@@ -53,10 +54,16 @@ The browser tests need Chromium. Run `npx playwright install chromium` one time,
 1. Start with the question. A view answers one question, and it must be a different question from [the others](docs/views.md).
 2. Make the view in your own page first. [Make a view](docs/custom-views.md) explains all parts, and you do not have to change the library for this.
 3. Try it with 10 capabilities, with 100 and with [3,000](docs/custom-views.md#a-large-model), at 680 and at 2400 pixels wide, in the light, dark and print themes.
-4. To propose it for the library, put it in `src/views/`, and add it to `src/views/index.ts`. Then run `npm run build` and `node tools/guide.mjs --pictures`. This writes the page about the views and draws its pictures. `node tools/skill.mjs` adds the view to the notes for AI assistants. `node tools/all-views.mjs` draws the picture with all views, and `npm test` shows each text that has an old number of views.
+4. To propose it for the library, put it in `src/views/`, and add it to `src/views/index.ts`. Then run `npm run build` and `node tools/guide.mjs --pictures`. This writes the page about the views and draws its pictures. `node tools/skill.mjs` adds the view to the notes for AI assistants. Run `npm run build` again, because the command line holds these texts. `node tools/all-views.mjs` draws the picture with all views, and `npm test` shows each text that has an old number of views.
 5. Send a pull request with a picture and the findings that the view writes.
 
 The rules are short. The same input gives the same drawing, so do not use `Math.random` or the date. Colour alone does not carry a meaning. Each finding is true for each model.
+
+## Change the command line
+
+The help, the check of the options and the table in the guide all come from one list: `src/cli/commands.ts`. After a change of a command, a guide or a skill, run `npm run build && node tools/guide.mjs && npm run build`. The first build gives the guide its table, and the second one puts the guide in the program. `node dist/bin/capviz.mjs` starts it.
+
+Assistants pay for each word that they read. Keep an answer short, tell what you left out and how to get it, and end with the next command.
 
 ## Files that you cannot change
 
