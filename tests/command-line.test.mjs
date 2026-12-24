@@ -241,6 +241,27 @@ test('query filters, sorts, groups and adds up', async () => {
   assert.match(await text('query', 'sample:retail-bank', '--by', 'units'), /^Technology \| 22/m)
 })
 
+test('query does not say 0 when the test cannot work', async () => {
+  write(
+    'words.csv',
+    'Domain,Capability,Criticality,Assessed\nShop,Buy,High,2026-06-02\nShop,Sell,Low,2026-07-01\n',
+  )
+  const { stderr } = await run(['query', 'words.csv', '--where', 'importance>=4'], { code: 3 })
+  assert.match(stderr, /Criticality has no numbers.+High and Low/)
+  assert.match(
+    await text('query', 'words.csv', '--where', 'Criticality=Hihg'),
+    /^0 of 2 capabilities\.\nCriticality has: High and Low$/m,
+  )
+  // A month is complete: June is not after June.
+  for (const [test, count] of [
+    ['assessed>2026-06', 1],
+    ['assessed<=2026-06', 1],
+    ['assessed>=2026-06', 2],
+    ['assessed<2026-06', 0],
+  ])
+    assert.equal((await json('query', 'words.csv', '--where', test)).found, count, test)
+})
+
 test('a large model gives short answers', async () => {
   const bank = 'sample:universal-bank'
   await Promise.all(
@@ -315,6 +336,9 @@ test('simulate and rank agree with the library', async () => {
       .map((w) => w.id),
   )
   assert.match(await text('rank', 'sample:retail-bank', '--of', 'systems'), /--fail systems\//)
+  // The airline has delays, and no restart times and no tolerance.
+  assert.match(await text('rank', 'sample:airline'), /Doubt: the model has no restart times.+no tolerance/)
+  assert.doesNotMatch(await text('rank', 'sample:airline', '--restart', '2', '--tolerance', '8'), /Doubt/)
 })
 
 test('draw makes a page, an SVG and slides', async () => {

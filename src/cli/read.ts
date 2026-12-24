@@ -343,8 +343,22 @@ function fieldOf(source: Source, word: string): Field {
   )
 }
 
+/** The values of a column in some words, for a person who asked for a value that is not there. */
+function valuesOf(atlas: Atlas, field: Field): string {
+  const all = atlas.leaves.flatMap((n) => [field.of(n)].flat()).filter((v) => v !== undefined)
+  const numbers = all.filter((v) => typeof v === 'number')
+  if (!all.length) return 'no values'
+  if (numbers.length === all.length)
+    return `${number2(Math.min(...numbers))} to ${number2(Math.max(...numbers))}`
+  return some([...new Set(all.map((v) => line(v)))].sort(), 10)
+}
+
+interface Test {
+  field: Field
+  fits: (node: CapabilityNode) => boolean
+}
 /** A test such as `maturity<3`, `owner=Finance` or `cost!=`. */
-function testOf(source: Source, text: string): (node: CapabilityNode) => boolean {
+function testOf(source: Source, text: string): Test {
   const [, name, sign, wish] = /^(.+?)\s*(<=|>=|!=|=|<|>|~)\s*(.*)$/.exec(text) ?? []
   if (!name)
     throw new Fail(
@@ -361,23 +375,35 @@ function testOf(source: Source, text: string): (node: CapabilityNode) => boolean
         : sign === '~'
           ? plain(String(v)).includes(w)
           : plain(String(v)) === w
-    return (n) => {
+    const fits = (n: CapabilityNode) => {
       const v = field.of(n)
       const yes = !wish ? v === undefined : v !== undefined && [v].flat().some(same)
       return sign === '!=' ? !yes : yes
     }
+    return { field, fits }
   }
   const date = /^\d{4}(-\d\d){0,2}$/.test(wish) && !Number.isInteger(field.of(source.atlas.leaves[0]))
   if (!date && !(wish && Number.isFinite(Number(wish))))
     throw new Fail('wrong-value', `The sign ${sign} needs a number or a date, and not "${wish}"`, [
       run('help', 'query'),
     ])
-  return (n) => {
+  const type = date ? 'string' : 'number'
+  // A column with words such as High and Low would give no capability, and that is not the answer.
+  if (!source.atlas.leaves.some((n) => typeof field.of(n) === type))
+    throw new Fail(
+      'wrong-value',
+      `${field.title} has no ${date ? 'dates' : 'numbers'}, so ${sign} does not work. It has: ${valuesOf(source.atlas, field)}. Use = or ~`,
+      [run('help', 'query')],
+      exits.data,
+    )
+  const fits = (n: CapabilityNode) => {
     const v = field.of(n)
-    if (date ? typeof v !== 'string' : typeof v !== 'number') return false
-    const [a, b] = date ? [v as string, wish] : [v as number, Number(wish)]
+    if (typeof v !== type) return false
+    // The first of June is not after 2026-06, so only the same number of letters counts.
+    const [a, b] = date ? [(v as string).slice(0, wish.length), wish] : [v as number, Number(wish)]
     return sign === '<' ? a < b : sign === '<=' ? a <= b : sign === '>' ? a > b : a >= b
   }
+  return { field, fits }
 }
 
 export async function query(input: Input): Promise<Result> {
@@ -389,7 +415,7 @@ export async function query(input: Input): Promise<Result> {
   }
   const { atlas, words } = source
   const tests = input.list('where').map((w) => testOf(source, w))
-  const found = atlas.leaves.filter((n) => tests.every((t) => t(n)))
+  const found = atlas.leaves.filter((n) => tests.every((t) => t.fits(n)))
   const most = input.number('limit') ?? 25
   const sort = input.text('sort')
   const down = sort?.startsWith('-')
@@ -477,7 +503,7 @@ export async function query(input: Input): Promise<Result> {
               ? `${s.label}: ${number2(s.found)} of ${number2(s.all)} in total (${percent(s.all ? s.found / s.all : 0)})`
               : `${s.label}: ${number2(s.found)} is the mean here, and ${number2(s.all)} of all`,
           )
-        : []),
+        : tests.map((t) => `${t.field.title} has: ${valuesOf(atlas, t.field)}`)),
     ].join('\n'),
     data: {
       found: found.length,

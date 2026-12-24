@@ -60,12 +60,14 @@ const setup = (input: Input): Omit<SimulateOptions, 'fail'> => ({
 })
 
 /** What the model does not say, so that nobody takes a guess for a fact. */
-function guesses(atlas: Atlas): string[] {
+function guesses(atlas: Atlas, input: Input): string[] {
   const links = atlas.full.links
   const untimed = links.filter((l) => l.delay === undefined).length
-  const has = (role: string) => [...atlas.measures.values()].some((m) => m.role === role && m.coverage > 0)
+  // A time from the user is not a guess of CapViz.
+  const has = (role: string) =>
+    input.on(role) || [...atlas.measures.values()].some((m) => m.role === role && m.coverage > 0)
   return [
-    ...(untimed
+    ...(untimed && !input.on('delay')
       ? [`${number(untimed)} of ${many(links.length, 'link')} have no delay, so the hours are a guess`]
       : []),
     ...(has('restart') ? [] : ['the model has no restart times, so each capability starts at once']),
@@ -104,7 +106,7 @@ export async function simulate(input: Input): Promise<Result> {
   const own = new Set(result.faults.flatMap((f) => f.capabilities))
   const others = result.outages.filter((o) => !own.has(o.id))
   const late = new Set(result.breaches.map((b) => b.id))
-  const guess = guesses(atlas)
+  const guess = guesses(atlas, input)
   const text = [
     ...result.faults.map(
       (f) =>
@@ -196,7 +198,7 @@ export async function rank(input: Input): Promise<Result> {
   const all = rankAll(atlas, { ...setup(input), hours, by, ...(set && { of: set.id }) })
   const shown = all.slice(0, input.number('limit') ?? 10)
   const harmless = all.filter((r) => !r.others).length
-  const guess = guesses(atlas)
+  const guess = guesses(atlas, input)
   return {
     text: [
       `Each of ${number(all.length)} ${set ? set.label.toLowerCase() : 'capabilities'} stops for ${h(hours)}. The worst by ${by === 'loss' ? 'loss (hours down times the importance)' : by === 'others' ? 'the number that stops too' : 'the number that is down too long'}:`,
