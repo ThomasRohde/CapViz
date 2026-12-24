@@ -294,7 +294,7 @@ function people(ids, most = 4) {
   const named = ids.filter((i) => folk[i].name).sort((a, b) => !!folk[a].you - !!folk[b].you), rest = ids.length - named.length, more = named.length > most + 1 ? named.length - most : 0;
   const words = (more ? named.slice(0, most) : named).map((i) => (folk[i].you ? 'you' : folk[i].label));
   if (more) words.push(`${more} more`);
-  if (rest) words.push(named.length ? `${rest} without a name` : rest === 1 ? 'one person' : `${word(rest)} people`);
+  if (rest) words.push(named.length ? `${word(rest)} without a name` : rest === 1 ? 'one person' : `${word(rest)} people`);
   return list(words);
 }
 const alone = (ids) => ids.length === 1 && !folk[ids[0]].you;
@@ -699,7 +699,7 @@ function gather(done = false) {
   function refresh() {
     const before = folk.length; folk = readChat(); if (folk.length !== before || built !== things.map((t) => t.name).join('\n') + folk.length) build(); else drawRail();
     const n = folk.length, nameless = folk.filter((p) => !p.name).length, others = chat.trim();
-    found.replaceChildren(...[n > 0 && el('li', { textContent: `${big(n <= 12 ? word(n) : String(n))} ${n === 1 ? 'person' : 'people'}: ${list([...folk.filter((p) => p.name).map((p) => p.name), ...(nameless ? [`${nameless} without a name`] : [])])}.` }), others && !codes.find(chat).length && el('li', { className: 'bad', textContent: 'There is no code in this text.' }), ...faults.slice(0, 5).map((f) => el('li', { className: 'bad', textContent: f })), faults.length > 5 && el('li', { className: 'bad', textContent: `${faults.length - 5} more codes do not fit.` }),
+    found.replaceChildren(...[n > 0 && el('li', { textContent: `${big(n <= 12 ? word(n) : String(n))} ${n === 1 ? 'person' : 'people'}: ${list([...folk.filter((p) => p.name).map((p) => p.name), ...(nameless ? [`${word(nameless)} without a name`] : [])])}.` }), others && !codes.find(chat).length && el('li', { className: 'bad', textContent: 'There is no code in this text.' }), ...faults.slice(0, 5).map((f) => el('li', { className: 'bad', textContent: f })), faults.length > 5 && el('li', { className: 'bad', textContent: `${faults.length - 5} more codes do not fit.` }),
       guest && (codes.refuse(guest, want()) ? el('li', {}, 'This is an invitation to another vote. ', link('Open it', () => accept(guest))) : el('li', { textContent: 'This is the invitation to the vote that you see now.' }))].filter(Boolean));
     go.disabled = n < 2; layout();
   }

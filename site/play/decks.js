@@ -63,7 +63,7 @@ export function sets(atlas, values) {
       add(
         rule,
         f(last) === f(next)
-          ? `${SIZE} of the ${words.replace('that cost most', 'most expensive')}`
+          ? `${SIZE} of ${rule === 8 ? 'those' : 'the'} ${words.replace('that cost most', 'most expensive')}`
           : `The ${SIZE} ${words}`,
         inRow(most(all, f, SIZE)),
       )
