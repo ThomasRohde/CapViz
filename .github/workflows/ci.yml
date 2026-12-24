@@ -60,7 +60,7 @@ jobs:
         # tests/docs.test.mjs stops when a check of tests/pages.mjs is not in this list.
         include:
           - part: home
-            checks: links widths desktop phone calm tools clip music frame others large files stop
+            checks: links widths desktop phone calm tools clip music frame others ask large files stop
           - part: pages
             checks: views templates play docs
     steps:
@@ -73,6 +73,13 @@ jobs:
       - run: npm ci
       - name: Install the browser
         run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Give the computer a sound device
+        # Without one, Firefox and WebKit refuse to play the voice.
+        if: matrix.engine != 'chromium'
+        run: |
+          sudo apt-get install -y pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=out
       - name: Build the site under /CapViz/
         run: npm run build:pages
       - name: Test the site

@@ -167,6 +167,28 @@ const parts = new IntersectionObserver(
 )
 for (const section of document.querySelectorAll('main > section')) parts.observe(section)
 
+/**
+ * Go to a place, and hold it while the sections above it get their pictures and grow. Safari does not
+ * do this by itself. It ends when the reader does something, or when something else moves the page.
+ */
+function stay(el, block) {
+  const off = new AbortController()
+  let last
+  const grow = new ResizeObserver(() => {
+    if (last !== undefined && Math.abs(scrollY - last) > 2) return end()
+    el.scrollIntoView({ behavior: 'instant', block })
+    last = scrollY
+  })
+  const end = () => {
+    grow.disconnect()
+    off.abort()
+  }
+  for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown'])
+    addEventListener(type, end, { passive: true, signal: off.signal })
+  setTimeout(end, 4000)
+  grow.observe($('#main'))
+}
+
 const movie = $('#movie')
 const play = $('#play')
 const watch = () => {
@@ -181,9 +203,13 @@ movie.addEventListener('play', () => (play.hidden = true))
 // The film is far below the opening. The link goes there without a long movement, and starts it.
 $('#watch').addEventListener('click', (e) => {
   e.preventDefault()
-  movie.scrollIntoView({ behavior: 'instant', block: 'center' })
+  stay(movie, 'center')
   watch()
 })
 
 await story.start()
+// A link to a section, such as /#ask. After a reload, the browser knows the place of the reader better.
+const asked = document.getElementById(location.hash.slice(1))
+if (asked?.matches('main > section') && performance.getEntriesByType('navigation')[0]?.type === 'navigate')
+  stay(asked, 'start')
 document.documentElement.dataset.ready = ''

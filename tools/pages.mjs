@@ -1,5 +1,6 @@
 import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { ask } from './site/ask.mjs'
 import { home } from './site/home.mjs'
 import { pages } from './site/index.mjs'
 
@@ -52,7 +53,6 @@ include('fonts', /\.(woff2|css)$|^LICENSE$/)
 // A finished package of each version, for tools that do not build a package from GitHub. The files are
 // in the repository and are not made here: a lock file holds the hash of the file, so it can never change.
 include('site/packages', /^capviz-\d+\.\d+\.\d+\.tgz$/, 'packages')
-writeFileSync(join(root, 'index.html'), home())
 // The pages for each view, the templates, the demos and the guides.
 for (const { path, text, from } of await pages()) {
   const file = join(root, path)
@@ -60,3 +60,8 @@ for (const { path, text, from } of await pages()) {
   if (from) copyFileSync(from, file)
   else writeFileSync(file, text)
 }
+// The home page is last, because the command line answers questions there about the workbook of the bank.
+writeFileSync(
+  join(root, 'index.html'),
+  home(await ask(join(root, 'templates/retail-bank/retail-bank.xlsx'))),
+)

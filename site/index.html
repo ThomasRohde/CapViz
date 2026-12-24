@@ -365,6 +365,40 @@
         </ul>
       </section>
 
+      <section class="helper" id="ask" aria-labelledby="askTitle">
+        <div class="text">
+          <h2 id="askTitle">Or let your AI assistant do the work.</h2>
+          <p>
+            CapViz has a command line that is made for assistants, such as Claude Code. They read your
+            workbook, answer with your numbers and make the picture. When your question is not clear, they
+            ask you first.
+          </p>
+          <div class="chips" id="askWhat" role="group" aria-label="Question"></div>
+        </div>
+        <div class="talks">
+          <div class="script"></div>
+          <div class="sheet" id="askSheet"></div>
+        </div>
+        <p class="small">
+          The commands and their answers are real. We wrote the words of the assistant, and the bank is
+          invented.
+        </p>
+        <div class="teach">
+          <h3>Teach your assistant one time.</h3>
+          <div>
+            <p>In the folder of your project, run this line. Then ask in your own words.</p>
+            <p class="install">
+              <code id="askLine">npx -y @trohde/capviz@latest skill install</code
+              ><button type="button" class="link" id="askCopy">Copy</button>
+            </p>
+            <p>
+              The program runs on your computer and sends no data. Your assistant reads what it prints:
+              names, sums and findings. <a href="docs/cli/">Read how it works</a>
+            </p>
+          </div>
+        </div>
+      </section>
+
       <section class="code" id="code" aria-labelledby="codeTitle">
         <div class="text">
           <h2 id="codeTitle">One model in. One call. Any view.</h2>

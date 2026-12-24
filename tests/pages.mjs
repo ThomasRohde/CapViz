@@ -26,7 +26,7 @@ async function tab(base, options = {}) {
   const { isMobile, ...rest } = options
   const page = await b.newPage(engine === 'firefox' ? rest : { ...rest, isMobile })
   page.setDefaultTimeout(20000)
-  page.on('pageerror', (e) => issues.push(String(e.stack)))
+  page.on('pageerror', (e) => issues.push(`${page.url()} ${e.name}: ${e.message}\n${e.stack}`))
   page.on('response', (r) => {
     if (r.status() >= 400) issues.push(r.status() + ' ' + r.url())
   })
@@ -353,6 +353,39 @@ async function clip(base) {
   console.log('The clip of the app plays, moves to a step and stops')
 }
 
+// The talks with an assistant: each question shows its answer, and then the picture changes.
+async function ask(base) {
+  for (const options of [
+    { viewport: { width: 1280, height: 860 } },
+    { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' },
+  ]) {
+    const page = await tab(base, options)
+    // A link goes to this section, and stays there while the sections above it grow.
+    await ready(page, base + '#ask')
+    await page.waitForSelector('#askSheet svg')
+    await page.waitForTimeout(1000)
+    const { y } = await page.locator('#ask').boundingBox()
+    assert.ok(Math.abs(y - 64) < 80, 'the section is at the top: ' + y)
+    const view = (name) => page.waitForSelector(`#askSheet svg[aria-label^="${name}."]`)
+    for (const [id, name, answer] of [
+      ['stop', 'Outage', '10 other capabilities stop too'],
+      ['board', 'Orchard', 'Wrote board.pptx'],
+      ['cost', 'Territory map', 'engineering | Software engineering | 21.4'],
+    ]) {
+      await page.locator(`#askWhat [value=${id}]`).click()
+      assert.equal(await page.locator('#ask .talk:visible').getAttribute('id'), 'ask-' + id)
+      assert.ok(
+        (await page.locator('#ask .talk:visible .run').allTextContents()).join().includes(answer),
+        id,
+      )
+      await view(name)
+      assert.ok(await fits(page))
+    }
+    await page.close()
+  }
+  console.log('An assistant answers three questions, and each answer changes the picture')
+}
+
 // The map of the large model: it comes late, it goes to one capability, and a search finds a name.
 async function large(base) {
   const page = await tab(base, { viewport: { width: 1280, height: 860 } })
@@ -640,6 +673,7 @@ try {
     tools: () => tools(base),
     clip: () => clip(base),
     files: () => files(base),
+    ask: () => ask(base),
     large: () => large(base),
     stop: () => stop(base),
     music: () => music(base),

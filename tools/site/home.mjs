@@ -23,9 +23,12 @@ function modules() {
   )
 }
 
-export function home(wall = html()) {
+/** `talks` comes from tools/site/ask.mjs. */
+export function home(talks, wall = html()) {
   const links = modules().map((m) => `<link rel="modulepreload" href="${m}" />`)
   return readFileSync('site/index.html', 'utf8')
     .replace(/<!-- tools\/site\/home\.mjs[^>]*-->/, () => links.join('\n    '))
     .replace('<div class="wall" id="wall">', (place) => place + wall)
+    .replace(/<div class="chips" id="askWhat"[^>]*>/, (place) => place + talks.buttons)
+    .replace('<div class="script">', (place) => place + talks.talks)
 }

@@ -438,7 +438,9 @@ export const checks = {
           const clipboardData = new DataTransfer()
           clipboardData.setData('text/plain', plain)
           clipboardData.setData('text/html', `<b style="color: red">${plain}</b>`)
-          const event = new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })
+          const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true })
+          // Firefox makes an event with an empty clipboard from the options.
+          Object.defineProperty(event, 'clipboardData', { value: clipboardData })
           document.activeElement.dispatchEvent(event)
         }, text)
       await paste('1')
