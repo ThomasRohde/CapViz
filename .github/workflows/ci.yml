@@ -47,8 +47,10 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
+      # This computer has Chrome, so it also has all that Chromium needs. With --with-deps, Playwright gets fonts
+      # for Asian languages from the Ubuntu server too. The tests do not use them, and that server can be slow.
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - name: Test the workbench, Atlas and a model with 3,000 capabilities
         run: npm run test:browser
 
@@ -76,8 +78,14 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
+      - name: Choose a fast Ubuntu server
+        if: matrix.engine != 'chromium'
+        # The Ubuntu server of Azure sometimes gives only 25 KB in a second. Then use the main one.
+        run: |
+          curl -sf -m 8 -o /dev/null http://azure.archive.ubuntu.com/ubuntu/dists/noble/main/binary-amd64/Packages.gz ||
+            sudo sed -i 's/azure\.archive/archive/' /etc/apt/apt-mirrors.txt
       - name: Install the browser
-        run: npx playwright install --with-deps ${{ matrix.engine }}
+        run: npx playwright install ${{ matrix.engine != 'chromium' && '--with-deps' || '' }} ${{ matrix.engine }}
       - name: Give the computer a sound device
         # Without one, Firefox and WebKit refuse to play the voice.
         if: matrix.engine != 'chromium'
@@ -114,6 +122,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
+      - name: Choose a fast Ubuntu server
+        # The Ubuntu server of Azure sometimes gives only 25 KB in a second. Then use the main one.
+        run: |
+          curl -sf -m 8 -o /dev/null http://azure.archive.ubuntu.com/ubuntu/dists/noble/main/binary-amd64/Packages.gz ||
+            sudo sed -i 's/azure\.archive/archive/' /etc/apt/apt-mirrors.txt
       - name: Install WebKitGTK. Firefox is already on this computer
         run: sudo apt-get update && sudo apt-get install -y webkit2gtk-driver xvfb
       - run: npm ci
