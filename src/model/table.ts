@@ -443,22 +443,30 @@ export function fromTable(
     const byParent = (name: string, i: number): Draft | undefined => {
       const same = names.get(name)
       if (!same) return undefined
-      const others = same.length > 1 ? same.filter((y) => y !== i) : same
-      if (others.length > 1 && !unclear.has(name)) {
+      // The numbers of the rows go up, so the search can halve the list at each step.
+      let above = 0
+      for (let end = same.length; above < end; ) {
+        const middle = (above + end) >> 1
+        if (same[middle] < i) above = middle + 1
+        else end = middle
+      }
+      const own = same[above] === i
+      const others = same.length - (own ? 1 : 0)
+      if (others > 1 && !unclear.has(name)) {
         unclear.add(name)
         issues.push({
           code: 'ambiguous-name',
           severity: 'warning',
-          id: made[others[0]].id,
+          id: made[same[own && !above ? 1 : 0]].id,
           message:
-            others.length +
+            others +
             ' capabilities have the name ' +
             name +
             ', and it is also the parent of other rows. CapViz uses the last one above each row. To choose, ' +
             'give the capabilities an ID',
         })
       }
-      return made[others.filter((y) => y < i).pop() ?? others[0]]
+      return made[same[above ? above - 1 : own && others ? 1 : 0]]
     }
     const parentOf = (r: Row, i: number): Draft | undefined => {
       if (cols.coded) {
@@ -644,7 +652,7 @@ function commas(text: string): string[] {
   }
   return depth ? text.split(',') : [...parts, text.slice(start)]
 }
-const numberAtEnd = /\s*\(\d[^()]*\)\s*$/
+const numberAtEnd = /\(\d[^()]*\)$/
 
 /**
  * True when a comma is the sign between two names in a column. Without a semicolon, it is when it gives names
@@ -655,7 +663,7 @@ function byComma(cells: readonly string[], role: string | undefined) {
   if (role === 'units' || cells.some((c) => usual.test(c))) return false
   const seen = new Map<string, number>()
   const split = cells.map((c) =>
-    commas(c).map((p) => ({ text: p, key: plain(p.replace(numberAtEnd, '')) })),
+    commas(c).map((p) => ({ text: p.trim(), key: plain(p.trim().replace(numberAtEnd, '')) })),
   )
   for (const parts of split)
     for (const p of new Set(parts.map((q) => q.key))) seen.set(p, (seen.get(p) ?? 0) + 1)

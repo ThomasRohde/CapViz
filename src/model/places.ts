@@ -115,9 +115,8 @@ export class Places {
     if (!a.length || !b.length) return [this.last(from, a), this.last(to, b)]
     let best: [Place, Place] | undefined,
       near = -2
-    // A name that thousands of capabilities have says nothing, so the first ones are sufficient.
-    for (const p of a.slice(0, 200))
-      for (const q of b.slice(0, 200)) {
+    for (const p of a.slice(0, 50))
+      for (const q of b.slice(0, 50)) {
         const level = shared(p, q)
         if (level < near) continue
         near = level
@@ -130,7 +129,8 @@ export class Places {
 
   /** The capability that a text names, as near as possible to another one, which has this id. */
   nearest(text: string, to: string): string | undefined {
-    const found = this.find(text)
+    // A name that a thousand capabilities have says nothing, so the first ones are sufficient.
+    const found = this.find(text).slice(0, 1000)
     if (found.length < 2) return found[0]?.id
     const other = this.ids.get(to)!
     let best = found[0],
