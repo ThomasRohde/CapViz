@@ -612,10 +612,29 @@ export class Atlas {
   /** The opened capability and those above it, from the top. It is empty when there is no focus. */
   get trail(): { id: string; name: string }[] {
     const list: { id: string; name: string }[] = []
-    const single = this.base.roots.length === 1 && !this.options.root ? this.base.roots[0] : undefined
+    const root = this.root?.id
     for (let r = this.raw.get(this.options.focus ?? ''); r; r = r.parent ?? undefined)
-      if (r !== single) list.unshift({ id: r.id, name: r.name })
+      if (r.id !== root) list.unshift({ id: r.id, name: r.name })
     return list
+  }
+
+  /**
+   * The one capability above all others, when the model has a single root. It is not a node: the level below
+   * it is the top level. The option `root` shows it as a domain, and then this is `undefined`.
+   */
+  get root(): { id: string; name: string } | undefined {
+    const [root, ...others] = this.base.roots
+    if (others.length || !root.children.length || this.options.root) return undefined
+    return { id: root.id, name: root.name }
+  }
+
+  /**
+   * What the top level is: domains, or only parts. It has parts inside an opened capability, and also when
+   * nothing in the model is below them. Such a model is a list, or has one domain with its capabilities.
+   */
+  get topLevel(): 'domain' | 'part' {
+    const flat = this.top.every((r) => !r.children.length)
+    return flat || this.options.focus !== undefined ? 'part' : 'domain'
   }
 
   /** The model with all its levels and without a focus. */

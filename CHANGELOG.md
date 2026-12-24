@@ -1,6 +1,22 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 (2026-12-24)
+
+**A sheet keeps your data, or tells you what it did**
+
+- In Needs, a comma between two capabilities gives two links. Before, `Cards, Transfers` was one unknown name. A name that has a comma of its own stays one name.
+- When two domains have a capability with the same name, a name in Needs or Parent goes to the nearest one, and an issue tells you. Before, it went to the last one, without a word. Write `Risk / Reporting` to choose.
+- When two rows with the same names become one capability, CapViz always tells you which ones.
+- Names such as `SAP, Core` in Systems stay one name, and an issue tells you to use a semicolon if they are two. `Search (1), Pay (2)` in Journeys is two steps.
+- The same rules are correct for the links on a second sheet of a workbook.
+
+**Corrected**
+
+- A model with one domain, or a list without domains, has no sentences such as "9 capabilities in 9 domains" any more. `atlas.root` is the domain that is above all, and `atlas.topLevel` tells what the top level is.
+- The Fortress works when one domain has no capabilities below it. Before, it stopped with an error, for example in the hospital after you open Clinical care. In four other views, such a domain has its correct place, colour or letter.
+- In a narrow territory map, the names of the domains do not cover each other.
+- `capviz simulate` and the picture of the outage that it proposes give the same answer. Before, the picture had help for a loop after 4 hours, and the text had no help.
+- `capviz` with `--values` tells which names it leaves out because more than one capability has them, and which rows are there two times.
 
 **The command line**
 

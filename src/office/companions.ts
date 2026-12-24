@@ -1,3 +1,4 @@
+import { Places } from '../model/places.js'
 import type { ListColumn } from '../model/table.js'
 import type { ItemInput, LinkInput, MeasureInput, ModelInput, SetInput, StepInput } from '../model/types.js'
 import { heads, sheetNames } from './book.js'
@@ -76,29 +77,30 @@ export function readMeaning(sheets: readonly Sheet[]): Meaning | undefined {
 }
 
 /** The links on a sheet of their own, with a column `From` and a column `To`. */
-function readLinks(
-  sheets: readonly Sheet[],
-  main: string,
-  find: (id: string, name: string) => string | undefined,
-) {
+function readLinks(sheets: readonly Sheet[], main: string, places: Places) {
   const links: LinkInput[] = []
   for (const s of sheets) {
     if (s.name === main) continue
     const rows = rowsOf(s, ['From', 'To']) ?? rowsOf(s, ['Source', 'Target'])
     if (!rows) continue
+    let good = 0
     const found = rows.map((r): LinkInput => {
-      const end = (side: string, other: string) =>
-        find(r(side + ' ID') || r(other + ' ID'), r(side) || r(other)) ??
-        (r(side + ' ID') || r(side) || r(other))
+      const end = (side: string, other: string) => {
+        const id = r(side + ' ID') || r(other + ' ID'),
+          name = r(side) || r(other)
+        return id && (!name || places.has(id)) ? id : name
+      }
+      const [one, two] = [end('From', 'Source'), end('To', 'Target')]
+      const [from, to] = places.pair(one, two)
+      if (from && to) good++
       const delay = [r('Delay (hours)'), r('Delay')].map(number).find((v) => v !== undefined)
       return {
-        from: end('From', 'Source'),
-        to: end('To', 'Target'),
+        from: from ?? one,
+        to: to ?? two,
         ...filled({ delay, weight: number(r('Weight')), kind: r('Kind') }),
       }
     })
     // A sheet with these words can be about something else. Then its rows do not name capabilities.
-    const good = found.filter((l) => find(l.from, l.from) && find(l.to, l.to)).length
     if (good >= found.length / 2) links.push(...found)
   }
   return links
@@ -112,23 +114,17 @@ export function withCompanions(
   sheets: readonly Sheet[],
   main: string,
   meaning: Meaning | undefined,
+  coded: boolean,
 ): ModelInput {
-  const ids = new Set<string>()
-  const names = new Map<string, string | undefined>()
-  const visit = (nodes: NonNullable<ModelInput['roots']>) => {
-    for (const n of nodes) {
-      ids.add(n.id!)
-      // A name that two capabilities have does not tell which one it is.
-      names.set(n.name, names.has(n.name) ? undefined : n.id)
-      if (n.children) visit(n.children)
-    }
+  // The model has an id for each capability now, from the file or from its name.
+  const places = new Places(model.roots ?? [], coded)
+  const links = [...(model.links ?? []), ...readLinks(sheets, main, places)]
+  const issues = [...(model.issues ?? []), ...places.issues()]
+  const out: ModelInput = {
+    ...model,
+    ...(links.length ? { links } : {}),
+    ...(issues.length ? { issues } : {}),
   }
-  visit(model.roots ?? [])
-  const find = (id: string, name: string) =>
-    ids.has(id) ? id : (names.get(name) ?? (ids.has(name) ? name : undefined))
-
-  const links = [...(model.links ?? []), ...readLinks(sheets, main, find)]
-  const out: ModelInput = { ...model, ...(links.length ? { links } : {}) }
   if (!meaning) return out
 
   const sets: Record<string, SetInput> = { ...model.sets }
@@ -173,7 +169,8 @@ export function withCompanions(
   const steps = new Map<string, { list: string; item: string; steps: StepInput[] }>()
   for (const r of rowsOf(sheetOf(sheets, sheetNames.steps), heads.steps.slice(0, 3)) ?? []) {
     const key = r('List') + '\n' + r('Item')
-    const capability = find(r('Capability ID'), r('Capability')) ?? r('Capability ID')
+    const [id, name] = [r('Capability ID'), r('Capability')]
+    const capability = places.only(id) ?? places.only(name) ?? id
     if (!steps.has(key)) steps.set(key, { list: r('List'), item: r('Item'), steps: [] })
     steps
       .get(key)!

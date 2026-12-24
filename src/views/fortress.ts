@@ -265,7 +265,7 @@ function facing(open: readonly Node[], each: number, weights: readonly number[],
   const score = middle.map((top) =>
     sum(
       open.map((l) => {
-        const at = (l.domain.index + 0.5) * each - 0.5
+        const at = (l.domain.tone + 0.5) * each - 0.5
         const turn = 2 * Math.PI * ((middle[Math.floor(at)] + middle[Math.ceil(at)]) / 2 - top)
         return Math.abs(tall ? Math.cos(turn) : Math.sin(turn))
       }),

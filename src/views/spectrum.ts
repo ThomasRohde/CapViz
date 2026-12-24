@@ -223,7 +223,7 @@ function layout(
   const pitch = (u1 - u0 - space * (domains.length - 1)) / leaves.length
   // Two lines of the smallest text fit in the reference strip.
   const thick = Math.max(tall ? 24 : clamp(across * 0.045, 24, 40), 2.4 * c.text.floor)
-  const at = (l: Node) => u0 + l.index * pitch + l.domain.index * space
+  const at = (l: Node) => u0 + l.index * pitch + l.domain.tone * space
   const most = tall ? 126 : Math.max(104, across * 0.19)
   const told = naming(c, { tall, u0, u1, pitch, at }, uses, both, most - 34)
   // With a small number of capabilities, a name fits in the width of its own line.

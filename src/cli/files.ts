@@ -276,24 +276,40 @@ function withColumns(model: ModelInput, atlas: Atlas, more: Atlas, notes: string
   for (const n of atlas.nodes) byName.set(plain(n.name), byName.has(plain(n.name)) ? null : n)
   const found = new Map<string, Record<string, unknown>>()
   const lost: string[] = []
+  const unclear: string[] = []
+  const twice: string[] = []
   const keys = [...more.measures.keys()]
   for (const n of more.nodes) {
     const own = keys.filter((k) => n.data[k] !== undefined && n.data[k] !== null && n.data[k] !== '')
     if (!own.length) continue
     const to = atlas.find(n.id) ?? byName.get(plain(n.name))
-    if (to) found.set(to.id, Object.fromEntries(own.map((k) => [k, n.data[k]])))
+    if (to) {
+      if (found.has(to.id)) twice.push(n.name)
+      found.set(to.id, { ...found.get(to.id), ...Object.fromEntries(own.map((k) => [k, n.data[k]])) })
+    } else if (to === null) unclear.push(n.name)
     else lost.push(n.name)
   }
   if (!found.size)
     throw new Fail(
       'no-match',
-      'No row of the file in --values has an ID or a name from the model',
+      unclear.length
+        ? 'More than one capability has each name in --values. Add a column with the IDs of the model'
+        : 'No row of the file in --values has an ID or a name from the model',
       [run('help', 'files')],
       exits.data,
     )
   if (lost.length)
     notes.push(
       `${many(lost.length, 'row')} of --values ${lost.length === 1 ? 'is' : 'are'} not in the model: ${some(lost, 5)}`,
+    )
+  if (unclear.length)
+    notes.push(
+      `${many(unclear.length, 'row')} of --values ${unclear.length === 1 ? 'has a name' : 'have names'} that more than one capability has, ` +
+        `so CapViz leaves ${unclear.length === 1 ? 'it' : 'them'} out: ${some(unclear, 5)}. Use the IDs`,
+    )
+  if (twice.length)
+    notes.push(
+      `The file in --values has more than one row for ${some([...new Set(twice)], 5)}. The last value stays`,
     )
   type Raw = NonNullable<ModelInput['roots']>[number]
   // The nodes come in the order of the tree, and one without an id gets its place as its id.

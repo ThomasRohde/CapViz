@@ -135,7 +135,9 @@ export const map = defineView({
         ' has ' +
         (hidden
           ? count(total, 'capability') + ' at all levels. You see ' + decimal(nodes.length) + ' of them.'
-          : count(leaves.length, 'capability') + ' in ' + count(domains.length, c.top) + '.') +
+          : count(leaves.length, 'capability') +
+            (domains.length === leaves.length ? '' : ' in ' + count(domains.length, c.top)) +
+            '.') +
         (large.length === domains.length
           ? ''
           : large.length === 1

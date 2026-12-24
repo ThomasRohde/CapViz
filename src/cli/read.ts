@@ -26,7 +26,7 @@ export async function inspect(input: Input): Promise<Result> {
   const columns = contents(atlas)
   const all = overview(atlas)
   const ready = all.filter((s) => s.ready)
-  const flat = levels.length < 2 && domains.length > 5
+  const flat = levels.length < 2 && domains.length > 5 && !atlas.root
   const what = {
     workbook: 'Excel workbook',
     archimate: 'ArchiMate file',
@@ -35,10 +35,15 @@ export async function inspect(input: Input): Promise<Result> {
   }
   const text = [
     `# ${line(atlas.name)}`,
-    `${what[kind]}${sheet ? `, sheet ${sheet}` : ''}. ${many(atlas.total, 'name')} in ${many(domains.length, 'domain')} ` +
+    `${what[kind]}${sheet ? `, sheet ${sheet}` : ''}. ${many(atlas.total, 'name')} in ${many(domains.length, atlas.topLevel)} ` +
       `and ${many(levels.length, 'level')}. ${number(leaves.length)} are capabilities at the end of a branch.` +
       (levels.length > 1 ? ` Visible with 1, 2 … levels: ${levels.map(number).join(', ')}.` : ''),
-    `Domains: ${some(domains.map((d) => line(d.name)))}.`,
+    `${atlas.topLevel === 'part' ? 'Parts' : 'Domains'}: ${some(domains.map((d) => line(d.name)))}.`,
+    ...(atlas.root
+      ? [
+          `All of them are below ${line(atlas.root.name)}, the one capability at the top. CapViz shows what is inside it.`,
+        ]
+      : []),
     ...(flat
       ? ['Look out: each name is a domain. CapViz found no tree. Give the columns with --tree.']
       : []),

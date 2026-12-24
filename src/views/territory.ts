@@ -1,13 +1,31 @@
 import type { Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { line, path, rect } from '../scene/node.js'
-import { area, centroid, clamp, dense, draw, flow, shared } from '../scene/geometry.js'
-import type { Point, Polygon } from '../scene/geometry.js'
+import { area, centroid, clamp, dense, draw, flow, overlap, shared } from '../scene/geometry.js'
+import type { Box, Point, Polygon } from '../scene/geometry.js'
 import { groundOf } from '../scene/theme.js'
 import { boxIn } from '../scene/voronoi.js'
 import { divideLand, island } from './land.js'
 import { lower } from './parts.js'
 import { decimal, defineView, list } from './view.js'
+
+/** Move boxes that cover each other up and down until they are apart. They stay in the drawing. */
+function apart(boxes: Box[], width: number, height: number) {
+  const gap = 4
+  for (const b of boxes) b.x = clamp(b.x, 2, Math.max(2, width - b.width - 2))
+  for (let moved = true, i = 0; moved && i < 60; i++) {
+    moved = false
+    for (const [k, a] of boxes.entries())
+      for (const b of boxes.slice(k + 1)) {
+        if (!overlap(a, b, gap - 0.1)) continue
+        const [high, low] = a.y <= b.y ? [a, b] : [b, a]
+        const step = (high.y + high.height + gap - low.y) / 2
+        high.y = Math.max(2, high.y - step)
+        low.y = Math.min(height - low.height - 2, low.y + step)
+        moved = true
+      }
+  }
+}
 
 export const territory = defineView({
   id: 'territory',
@@ -93,8 +111,13 @@ export const territory = defineView({
         const w =
           Math.max(c.text.width(d.short, big, 700), c.text.width(text, big - 1.5)) + (narrow ? 10 : 16)
         const [x, y] = boxIn(land.get(d.id)!, w, 38) ?? centroid(land.get(d.id)!)
-        return { d, text, x, y, box: { x: x - w / 2, y: y - 19, width: w, height: 38 } }
+        return { d, text, box: { x: x - w / 2, y: y - 19, width: w, height: 38 } }
       })
+    apart(
+      plates.map((q) => q.box),
+      c.width,
+      c.height,
+    )
     c.add(
       leaves.map((l) => {
         const p = land.get(l.id)!
@@ -158,14 +181,17 @@ export const territory = defineView({
         }),
       ),
       labels,
-      plates.map(({ d, text, x, y, box }) =>
+      plates.map(({ d, text, box }) =>
         c.cap(
           d,
           box,
           { 'data-group': 1 },
           rect(box.x, box.y, box.width, box.height, { rx: 4, fill: c.ground }),
-          c.label(x, y - 3, d.short, big, { 'text-anchor': 'middle', 'font-weight': 700 }),
-          c.label(x, y + 13, text, big - 1.5, { 'text-anchor': 'middle' }),
+          c.label(box.x + box.width / 2, box.y + 16, d.short, big, {
+            'text-anchor': 'middle',
+            'font-weight': 700,
+          }),
+          c.label(box.x + box.width / 2, box.y + 32, text, big - 1.5, { 'text-anchor': 'middle' }),
         ),
       ),
     )

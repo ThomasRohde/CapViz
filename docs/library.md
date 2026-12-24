@@ -252,6 +252,8 @@ const part = atlas.with({ focus: 'payments' }) // only what is below one capabil
 | `degree(node)` | The number of links to and from a node: `{ in, out }`. For a group, the links inside it do not count |
 | `linksBetween('group')`, `linksBetween('domain')` | One entry for each pair with links: `{ from, to, count }`, with the highest count first |
 | `path(node)` | The nodes from the top down to this one |
+| `topLevel` | What the `domains` are: `'domain'`, or `'part'` when nothing in the model is below them or when a capability is open. Use it in your own sentences |
+| `root` | The one capability above the domains, when [the model has a single root](model.md#start-with-names). It is not one of the nodes |
 | `issues` | [Small faults in the data](model.md#problems-in-the-data) |
 
 For a large model:
@@ -266,6 +268,8 @@ For a large model:
 | `size(node)`, `below(node)` | How many capabilities are inside a node, and how many of these are not visible |
 | `visible(id)` | The visible node that stands for any capability of the full model |
 | `search(text, max)` | The capabilities with these words in their name, at all levels: `{ id, name, level, path, node }`. `node` is the visible one |
+
+Each leaf has a `domain` and a `group`. When a capability is directly below its domain, CapViz makes a group for it, with the name of the domain. Then `group.implicit` is `true`. Look at it before you write both names, or you get "Customer, Customer".
 
 The data of a value or a link is often at L2 or L3 only. A view knows this, and does not go deeper than its data.
 

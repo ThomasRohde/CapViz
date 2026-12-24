@@ -132,7 +132,7 @@ export async function deckSlides(
   const cover: Cover = {
     title: atlas.name,
     subtitle: [
-      count(all, 'capability') + ' in ' + count(atlas.domains.length, 'domain'),
+      count(all, 'capability') + ' in ' + count(atlas.domains.length, atlas.topLevel),
       many ? count(depth, 'level') : 'seen in ' + count(list.length, 'way'),
     ].join(many ? ' and ' : ', '),
     ...(atlas.source && atlas.source !== atlas.name ? { note: atlas.source } : {}),
@@ -141,6 +141,7 @@ export async function deckSlides(
       color: pick(theme.domains, d.tone, theme.ink),
       count: size(d),
     })),
+    block: atlas.topLevel,
     ...options.cover,
   }
   return { slides, cover }
