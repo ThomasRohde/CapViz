@@ -138,7 +138,14 @@ export async function engine(name) {
     /** Set the size of the page, not of the window. */
     async size(width, height) {
       await call('POST', at + '/window/rect', { width, height })
-      const [w, h] = await self.run(() => [innerWidth, innerHeight])
+      // The page can tell its old size for a moment. It is right when only the frame of the window is missing.
+      const right = (is, asked) => is <= asked && is > asked - 300
+      let w, h
+      for (let left = 20; left; left--) {
+        ;[w, h] = await self.run(() => [innerWidth, innerHeight])
+        if (right(w, width) && right(h, height)) break
+        await pause(100)
+      }
       await call('POST', at + '/window/rect', { width: 2 * width - w, height: 2 * height - h })
     },
     screenshot: async () => Buffer.from(await call('GET', at + '/screenshot'), 'base64'),
