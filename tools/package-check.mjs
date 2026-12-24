@@ -26,6 +26,7 @@ for (const path of [
   'fonts/fonts.css',
   'schema/model-v1.json',
   'models/retail-bank.json',
+  'skills/pick-capability-view/SKILL.md',
 ]) {
   assert.ok(
     pkg.files.some((f) => f.path === path),
@@ -104,6 +105,13 @@ node(folder, 'main.js')
 node(folder, 'atlas.js')
 node(folder, 'node_modules/@trohde/capviz/examples/integrate.mjs')
 node(folder, 'node_modules/@trohde/capviz/examples/auto.mjs')
+// The skill finds the library that it came with.
+const shape = node(
+  folder,
+  'node_modules/@trohde/capviz/skills/pick-capability-view/scripts/shape.mjs',
+  'node_modules/@trohde/capviz/models/airline.tsv',
+)
+assert.match(shape, /`territory` Where does the money go\?/)
 const sample = (name) => readFileSync(join(folder, '.tmp/example', name), 'utf8')
 assert.equal(JSON.parse(sample('layout.json')).options.revision, 'flush')
 assert.notEqual(sample('flush.svg'), sample('stable.svg'))

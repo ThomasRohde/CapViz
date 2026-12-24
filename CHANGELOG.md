@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Let your AI assistant choose the view with you.** A skill for Claude Code, Codex, GitHub Copilot and others reads the shape of your data, asks you what the picture must say and who will see it, and recommends one of the 42 views with a picture of your own data. Install it with `npx skills add ThomasRohde/CapViz`. [More about the skill](docs/recipes.md#let-an-ai-assistant-choose-the-view-with-you).
+- The package on npm has the skill too, in the folder `skills`.
+
 ## 1.1.1 (2026-12-24)
 
 CapViz is on npm now. The library does the same as version 1.1.0.

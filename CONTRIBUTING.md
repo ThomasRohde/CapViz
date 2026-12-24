@@ -29,6 +29,7 @@ Open [localhost:4186](http://127.0.0.1:4186/) for the Atlas app, and [localhost:
 | `app` | The Atlas app. It uses only the public functions of the library |
 | `site`, `tools/site` | The website |
 | `docs`, `examples`, `models` | The guides, the examples and the sample models |
+| `skills` | [The skill](docs/recipes.md#let-an-ai-assistant-choose-the-view-with-you) that lets an AI assistant choose a view. The files in `.agents` and `.claude` lead to it |
 
 ## Test it
 
@@ -52,7 +53,7 @@ The browser tests need Chromium. Run `npx playwright install chromium` one time,
 1. Start with the question. A view answers one question, and it must be a different question from [the others](docs/views.md).
 2. Make the view in your own page first. [Make a view](docs/custom-views.md) explains all parts, and you do not have to change the library for this.
 3. Try it with 10 capabilities, with 100 and with [3,000](docs/custom-views.md#a-large-model), at 680 and at 2400 pixels wide, in the light, dark and print themes.
-4. To propose it for the library, put it in `src/views/`, and add it to `src/views/index.ts`. Then run `npm run build` and `node tools/guide.mjs --pictures`. This writes the page about the views and draws its pictures. `node tools/all-views.mjs` draws the picture with all views, and `npm test` shows each text that has an old number of views.
+4. To propose it for the library, put it in `src/views/`, and add it to `src/views/index.ts`. Then run `npm run build` and `node tools/guide.mjs --pictures`. This writes the page about the views and draws its pictures. `node tools/skill.mjs` adds the view to the notes for AI assistants. `node tools/all-views.mjs` draws the picture with all views, and `npm test` shows each text that has an old number of views.
 5. Send a pull request with a picture and the findings that the view writes.
 
 The rules are short. The same input gives the same drawing, so do not use `Math.random` or the date. Colour alone does not carry a meaning. Each finding is true for each model.

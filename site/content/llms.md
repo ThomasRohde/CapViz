@@ -10,6 +10,7 @@ Facts that an assistant often gets wrong:
 - The ids of the views are in the list below. No other ids exist.
 - A view asks for a role, such as `maturity` or `cost`, and not for a fixed attribute name. Declare a role in `measures`, or choose an attribute with `encode`.
 - `overview(model)` tells which views a model can show and what the others need.
+- Do not choose a view for a person before you know their question. The skill at https://github.com/ThomasRohde/CapViz/tree/main/skills/pick-capability-view reads the shape of the data, tells what to ask, and has notes for each view: for whom it is, what it does not show, and when a different view is better. To install it: `npx skills add ThomasRohde/CapViz`.
 - CapViz works with 3,000 capabilities in five levels. `mount` and `draw` select the deepest level with readable names (`detail: 'auto'`), and a double click or `view.open(id)` opens a part. `atlas.search(text)` and `view.reveal(id)` find a hidden capability. Do not cut a large model into pieces.
 - `openFile(file)` reads an Excel workbook, ArchiMate, CSV or JSON, and gives `{ model, kind }`. `toWorkbook(model)` writes Excel, and `toDeck(model)` writes PowerPoint. All are asynchronous. In Node, use `fromWorkbook(bytes)`, `toWorkbookBytes(model)` and `toDeckBytes(model)`.
 - `simulate(model, { fail: { id, hours } })` follows a failure over the links hour by hour, and `rank(model, { hours })` puts the worst single points of failure first.

@@ -2,6 +2,8 @@
 
 Each view answers one question. A view gets its data through channels. CapViz connects a channel to the attribute, the set or the list that fits. To make a different choice, use `encode`, for example `{ encode: { size: "people" } }`.
 
+You do not know which one to take? [An AI assistant can ask you](recipes.md#let-an-ai-assistant-choose-the-view-with-you), and choose it with you.
+
 The pictures show an invented bank. This page comes from the code: run `node tools/guide.mjs`.
 
 ## What we do and who does it
