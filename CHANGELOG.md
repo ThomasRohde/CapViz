@@ -18,6 +18,11 @@
 - `capviz simulate` and the picture of the outage that it proposes give the same answer. Before, the picture had help for a loop after 4 hours, and the text had no help.
 - `capviz` with `--values` tells which names it leaves out because more than one capability has them, and which rows are there two times.
 
+**The command line**
+
+- `capviz views FILE` is up to two times faster for a model with 60 names or more: copies of the program draw a part of the views at the same time.
+- On Windows, the next commands that the program prints also work in the old command window (`cmd`).
+
 ## 1.3.0 (2026-12-24)
 
 **The command line as a program that needs no Node.js**
