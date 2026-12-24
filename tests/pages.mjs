@@ -632,8 +632,12 @@ async function frame(base) {
     await new Promise((done) => setTimeout(done))
     speak('view/fog')
     const one = await first
-    await new Promise((done) => setTimeout(done, 600))
-    const { hidden } = document.querySelector('.voiceBar')
+    const pause = (ms) => new Promise((done) => setTimeout(done, ms))
+    const bar = document.querySelector('.voiceBar')
+    // The words come with the sound, and a slow computer needs some time for that. After it, they must stay.
+    for (let i = 0; bar.hidden && i < 100; i++) await pause(100)
+    await pause(600)
+    const { hidden } = bar
     stop()
     return [one, hidden]
   })
