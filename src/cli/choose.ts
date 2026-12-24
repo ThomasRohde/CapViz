@@ -5,6 +5,7 @@ import { open } from './files.js'
 import { Fail, host, line, listed, meant, near, plain, run } from './kit.js'
 import type { Result } from './kit.js'
 import { doubts, uses, waiting } from './shape.js'
+import { partOf, together } from './together.js'
 
 /** What the notes say about one view. `tools/cli.mjs` takes them from the texts of the website. */
 interface Note {
@@ -162,7 +163,12 @@ export async function views(input: Input): Promise<Result> {
   const family = familyOf(input)
   const all = overview(atlas)
   const inFamily = (s: Support) => !family || viewFor(s.view).family === family
-  const ready = all.filter((s) => s.ready && inFamily(s)).map((s) => told(atlas, s))
+  const filled = all.filter((s) => s.ready && inFamily(s))
+  const tell = (s: Support) => told(atlas, s)
+  const part = partOf(filled, tell)
+  if (part) return part
+  // A small model is ready before a second program starts.
+  const ready = atlas.nodes.length < 60 ? filled.map(tell) : await together(input, filled, tell)
   const closed = all.filter((s) => !s.ready && inFamily(s))
   const more = waiting(atlas, closed)
   const text = [
