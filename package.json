@@ -1,6 +1,6 @@
 {
   "name": "@trohde/capviz",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Draw one business capability model in 42 views, and each view answers one question. Reads Excel and ArchiMate, writes PowerPoint, and works with 3,000 capabilities. A TypeScript library without dependencies, for the browser and for Node.",
   "homepage": "https://thomasrohde.github.io/CapViz/",
   "repository": {
@@ -46,6 +46,7 @@
     "dist/evaluation",
     "dist/render",
     "dist/experiments",
+    "dist/bin",
     "fonts",
     "schema",
     "models",
@@ -97,10 +98,10 @@
     "./models/*": "./models/*"
   },
   "bin": {
-    "capviz": "cli/capviz.mjs"
+    "capviz": "dist/bin/capviz.mjs"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && tsc -p tsconfig.app.json",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.app.json && tsc -p tsconfig.cli.json && node tools/cli.mjs",
     "start": "node tools/serve.mjs",
     "build:pages": "npm run build && node tools/pages.mjs",
     "test:pages": "npm run build:pages && node tests/pages.mjs",
@@ -110,12 +111,12 @@
     "verify:freeze": "npm run build && node tools/freeze.mjs --auto",
     "verify:auto": "npm run build && node --import ./tools/first-name.mjs tools/verify-auto.mjs && node tools/auto-study/score.mjs",
     "verify:r6": "npm run verify:freeze && node tools/replay-six.mjs",
-    "capviz": "node cli/capviz.mjs",
+    "capviz": "node dist/bin/capviz.mjs",
     "benchmark": "node cli/capviz.mjs benchmark",
     "benchmark:r6": "npm run build && node tools/run6.mjs && node tools/run6-plates.mjs",
     "review:r6": "npm run verify:r6 && node tools/score-six.mjs && node tools/score-six.mjs --new",
     "review:r6:render": "npm run verify:r6 && node tools/probe-six.mjs && node tools/blind-six.mjs && node tools/blind-six.mjs --new",
-    "test:browser": "npm run build && node tests/browser.mjs && node tests/atlas.mjs && node tests/large.mjs",
+    "test:browser": "npm run build && node tests/browser.mjs && node tests/atlas.mjs && node tests/large.mjs && node tests/command-page.mjs",
     "test:engines": "npm run build && node tests/engines.mjs",
     "screenshots": "npm run build && node tests/browser.mjs --docs",
     "test:package": "npm run build && node tools/package-check.mjs",

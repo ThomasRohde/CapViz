@@ -17,6 +17,7 @@ const guides = [
   { file: 'start', path: 'docs/', name: 'Start', ground: '#bfe3ea', art: ['territory', 'city-hospital'] },
   { file: 'model', name: 'Your data', ground: '#fff6dd', art: ['patchwork', 'retail-bank'] },
   { file: 'library', name: 'The library', ground: '#e8f1ff', art: ['iris', 'retail-bank'] },
+  { file: 'cli', name: 'The command line', ground: '#dcefe6', art: ['balance', 'retail-bank'] },
   { file: 'recipes', name: 'Recipes', ground: '#ffcf4a', art: ['loom', 'retail-bank'], index: true },
   { file: 'custom-views', name: 'Make a view', ground: '#f5effc', art: ['mobile', 'retail-bank'] },
   { file: 'atlas', name: 'The Atlas app', ground: '#eef7f3', art: ['transit', 'retail-bank'] },

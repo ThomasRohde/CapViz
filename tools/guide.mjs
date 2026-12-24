@@ -3,8 +3,10 @@ import { once } from 'node:events'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { createAtlas, draw, families, toSvg, views } from '../dist/capviz.js'
+import { usage } from '../dist/cli/args.js'
+import { commands } from '../dist/cli/commands.js'
 
-// `node tools/guide.mjs` writes docs/views.md. With `--pictures`, it also draws docs/images/.
+// `node tools/guide.mjs` writes docs/views.md and the table in docs/cli.md. With `--pictures`, it also draws docs/images/.
 const kinds = {
   measure: 'a value for each capability',
   measures: 'values on one scale',
@@ -136,7 +138,19 @@ async function pictures() {
   await b.close()
 }
 
+/** The guide to the command line, with the table of all commands. */
+export function commandGuide() {
+  const rows = commands
+    .filter((c) => c.group)
+    .map((c) => `| \`${usage(c).replaceAll('|', '\\|')}\` | ${c.summary} |`)
+  const table = /^\| Command \| What it gives \|\n(\|.*\n)+/m
+  const text = readFileSync('docs/cli.md', 'utf8').replace(/\r\n/g, '\n')
+  if (!table.test(text)) throw new Error('docs/cli.md has no table of the commands')
+  return text.replace(table, () => ['| Command | What it gives |', '|---|---|', ...rows, ''].join('\n'))
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   writeFileSync('docs/views.md', guide())
+  writeFileSync('docs/cli.md', commandGuide())
   if (process.argv.includes('--pictures')) await pictures()
 }

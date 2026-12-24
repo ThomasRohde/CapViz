@@ -32,6 +32,8 @@ copy('web/studio.css')
 copy('web/workbench.css')
 copy('examples/fulfilment.json')
 copy('LICENSE', 'LICENSE.txt')
+// The command line as one file, for people without npm.
+copy('dist/bin/capviz.mjs', 'cli/capviz.mjs')
 include('dist', /\.js$/)
 include('data', /\.(json|txt)$/)
 include('research/gallery', /\.(html|css|js|png|svg)$/)

@@ -669,7 +669,7 @@ export function withLists(model: ModelInput & { roots: Draft[] }, known?: KnownC
           items.set(e.name, [...(items.get(e.name) ?? []), { id: n.id, number: e.number ?? i }])
       })
       sets[list?.id ?? slug(key)] = {
-        label: list?.label ?? (/s$/i.test(key) ? key : key + 's'),
+        label: list?.label ?? (/(s|ed|by)$/i.test(key) ? key : key + 's'),
         ...(role ? { role } : {}),
         items: [...items].map(([name, steps]) => ({
           id: slug(name),

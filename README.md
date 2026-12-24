@@ -88,7 +88,8 @@ pnpm, yarn and bun take the same package. It has no dependencies, and it contain
 | Show 3,000 capabilities in five levels | [Levels, a focus and a zoom that opens a group](https://thomasrohde.github.io/CapViz/docs/library/#large-models) |
 | Get sentences about the data, such as "19 of 87 capabilities take 51% of the money" | [The findings of each drawing](https://thomasrohde.github.io/CapViz/docs/library/#a-drawing) |
 | Know which views your data can fill | [`overview`](https://thomasrohde.github.io/CapViz/docs/library/#which-views-are-ready) |
-| Let your AI assistant ask what you want to show, and choose the view | [The skill for Claude Code, Codex, Copilot and others](https://thomasrohde.github.io/CapViz/docs/recipes/#let-an-ai-assistant-choose-the-view-with-you) |
+| Ask questions, draw and convert from a terminal, without code | [`npx -y @trohde/capviz@latest`](https://thomasrohde.github.io/CapViz/docs/cli/) |
+| Let your AI assistant work with your model, and ask you what the picture must say | [The skills for Claude Code, Codex, Copilot and others](https://thomasrohde.github.io/CapViz/docs/cli/#give-it-to-your-ai-assistant) |
 | Answer a question that no view answers | [`defineView`](https://thomasrohde.github.io/CapViz/docs/custom-views/) |
 
 This program in Node makes a deck from a workbook, and tells what a failure does:

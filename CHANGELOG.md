@@ -1,9 +1,18 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 (2026-12-24)
 
-- **Let your AI assistant choose the view with you.** A skill for Claude Code, Codex, GitHub Copilot and others reads the shape of your data, asks you what the picture must say and who will see it, and recommends one of the 42 views with a picture of your own data. Install it with `npx skills add ThomasRohde/CapViz`. [More about the skill](docs/recipes.md#let-an-ai-assistant-choose-the-view-with-you).
-- The package on npm has the skill too, in the folder `skills`.
+**A command line for AI assistants, people and scripts**
+
+- `npx -y @trohde/capviz@latest` reads an Excel workbook, CSV, an ArchiMate file or JSON, and answers in short text: `inspect`, `tree`, `find`, `show` and `query` for the data, `views` for the questions that it can answer, `simulate`, `rank` and `compare`. [The guide to the command line](docs/cli.md).
+- `draw` makes a live page, an SVG, a PNG or PowerPoint slides from one command. The page is one file, with the model, and works without a network.
+- It is one file without dependencies. It starts in 0.1 seconds, and answers most questions about 3,000 capabilities in less than half a second. No npm? [Get the file](https://thomasrohde.github.io/CapViz/cli/capviz.mjs).
+- The help has levels, so an assistant reads only what it needs: one page of 25 lines, one command, one view, one part of a guide, or a search. The guides, the samples and the notes about each view are in the program.
+- **Two skills** for Claude Code, Codex, GitHub Copilot, Cursor and others: `capviz` to work with a model, and `pick-capability-view` to ask you what the picture must say, before the assistant chooses one of the 42 views. Install both with `npx -y @trohde/capviz@latest skill install`, or with `npx skills add ThomasRohde/CapViz`. [More about the skills](docs/cli.md#give-it-to-your-ai-assistant).
+
+**When you update**
+
+- The command `capviz` was the command of the layout engine before. Its commands `list`, `layout`, `render`, `validate` and `benchmark` work as before, and give a hint on stderr. Without words, `capviz` now shows the new first page.
 
 ## 1.1.1 (2026-12-24)
 

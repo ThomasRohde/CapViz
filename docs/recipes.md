@@ -605,29 +605,29 @@ With 42 views, the difficult part is to choose. The right view depends on your d
 In the folder of your project, run:
 
 ```sh
-npx skills add ThomasRohde/CapViz
+npx -y @trohde/capviz@latest skill install
 ```
 
-[This program](https://www.npmjs.com/package/skills) is not a part of CapViz. It asks which assistants you use, and puts the skill in the correct folder. Without it, copy the folder `skills/pick-capability-view` from [the repository](https://github.com/ThomasRohde/CapViz) to `.claude/skills/` for Claude Code, or to `.agents/skills/` for Codex and Copilot.
+This writes the skill, and [a second one for all other work](cli.md#give-it-to-your-ai-assistant), to `.claude/skills` for Claude Code and to `.agents/skills` for Codex, Copilot, Cursor and others. `npx skills add ThomasRohde/CapViz` does the same with [a program that is not a part of CapViz](https://www.npmjs.com/package/skills). It asks which assistants you use.
 
 Then ask in your own words:
 
 > How can I show the capabilities in `capabilities.xlsx` to our board?
 
-1. **It reads the data.** A small program tells the assistant which columns, links and sets the file has, which views they fill, and what each view would say.
+1. **It reads the data.** [The command line](cli.md) of CapViz tells the assistant which columns, links and sets the file has, which views they fill, and what each view would say.
 2. **It asks you.** What must people see or decide? Who looks at the picture, and where? The options come from your own data, such as "Where does the money go? Five capabilities take 65% of it."
-3. **It recommends one view.** You get the reason, what the view does not show, a second choice, and a page with both pictures of your data.
+3. **It recommends one view.** You get the reason, what the view does not show, a second choice, and a live page with both views of your data.
 
 The program runs on your computer and sends no data. But your assistant reads what the program prints: names, sums and findings. Before you use data from work, know the rules of your organisation for AI services.
 
-You can also run the program without an assistant. It is in the folder of the skill, for example:
+You can do the same without an assistant:
 
 ```sh
-node .agents/skills/pick-capability-view/scripts/shape.mjs capabilities.xlsx --install
-node .agents/skills/pick-capability-view/scripts/shape.mjs capabilities.xlsx --try territory,balance --out choice.html
+npx -y @trohde/capviz@latest views capabilities.xlsx
+npx -y @trohde/capviz@latest draw capabilities.xlsx --view territory,balance --out choice.html
 ```
 
-The first line prints what your data can show. `--install` is only necessary the first time, in a project without CapViz. The second line makes `choice.html`, with the two pictures below each other.
+The first line prints what your data can show. The second line makes `choice.html`, a page with a button for each view.
 
 ## Let an AI assistant make your model
 

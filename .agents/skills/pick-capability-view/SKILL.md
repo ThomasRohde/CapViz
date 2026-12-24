@@ -2,7 +2,7 @@
 name: pick-capability-view
 description: Choose how to show a business capability model. Reads the shape of the data, asks the user what the picture must say and who will see it, and recommends one CapViz view with a picture made from their own data. Use when a person has capabilities (a capability map, an Excel or CSV export, an ArchiMate file or CapViz JSON) and asks which view, map, chart or diagram fits, how to visualise them, or what they can show about cost, maturity, gaps, dependencies, outages, owners, products or change. Also use when a person wants a CapViz page, picture or slide and has not chosen the view.
 license: MIT
-compatibility: The program in scripts/ needs Node.js 22 or newer. Without Node.js, use the notes in references/.
+compatibility: The program needs Node.js 22 or newer, and npx gets it from npm the first time. Without Node.js, use the notes in references/.
 metadata:
   internal: "true"
 ---
