@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The game Capability trumps has its full version, with cards to print for a workshop.
+- The nine games tell you why they cannot use a model, and give correct sentences for unusual models.
+
 ## 1.1.0 (2026-12-24)
 
 Your code for 1.0 continues to work: no function, view or option is gone. [What is different](#when-you-update) is at the end of this part.
