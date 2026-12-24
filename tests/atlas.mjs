@@ -188,7 +188,7 @@ try {
   writeFileSync(
     folder + 'view.mjs',
     code
-      .replace("'capviz'", "'../../dist/capviz.js'")
+      .replace("'@trohde/capviz'", "'../../dist/capviz.js'")
       .replace(/'[^']*\.json'/, "'../../models/retail-bank.json'"),
   )
   const said = execFileSync(process.execPath, ['view.mjs'], { cwd: folder, encoding: 'utf8' })

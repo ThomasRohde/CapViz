@@ -1,0 +1,33 @@
+name: Publish on npm
+
+# A tag such as v1.1.1 starts this. npm knows this repository and the name of this file as a trusted publisher
+# of @trohde/capviz, so there is no token. Do not change the name of the file.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  npm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency: npm
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+      - name: Compare the tag with the version of the package
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Make the package, and test it in an empty project
+        run: npm run test:package
+      - name: Publish the package that was tested
+        run: npm publish ./artifacts/trohde-capviz-*.tgz

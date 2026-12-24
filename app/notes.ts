@@ -1,4 +1,4 @@
-import type { Atlas, CapabilityNode, Finding, Scene } from 'capviz'
+import type { Atlas, CapabilityNode, Finding, Scene } from '@trohde/capviz'
 import { el, get, plural } from './dom.js'
 import { wire } from './voice.js'
 

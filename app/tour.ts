@@ -1,4 +1,4 @@
-import type { Scene } from 'capviz'
+import type { Scene } from '@trohde/capviz'
 import { el, get } from './dom.js'
 import { hasVoice, silence, speak } from './voice.js'
 

@@ -17,7 +17,7 @@ import type { Encoding, Support, View } from './views/view.js'
 // The layout engine of the capability map, with its own exact text measurement.
 export * from './index.js'
 
-// All of `capviz/base`. The functions below take the place of its own ones: they also know a view by its id.
+// All of `@trohde/capviz/base`. The functions below take the place of its own ones: they also know a view by its id.
 export * from './base.js'
 export { defineCapView } from './dom/element.js'
 export { Mounted, mount } from './dom/all.js'

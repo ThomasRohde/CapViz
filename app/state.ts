@@ -1,5 +1,5 @@
-import { viewOf, views } from 'capviz'
-import type { Encoding, ModelInput, View } from 'capviz'
+import { viewOf, views } from '@trohde/capviz'
+import type { Encoding, ModelInput, View } from '@trohde/capviz'
 
 export interface Sample {
   id: string

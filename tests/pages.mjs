@@ -268,7 +268,7 @@ async function tools(base) {
   for (const button of await page.locator('#codeTabs button').all()) {
     await button.click()
     await page.waitForSelector('#codeSheet svg')
-    assert.match(await page.locator('#source').textContent(), /from 'capviz'/)
+    assert.match(await page.locator('#source').textContent(), /from '@trohde\/capviz'/)
   }
   // The copy button always answers.
   await page.evaluate(() => (navigator.clipboard.writeText = () => Promise.reject(Error('refused'))))

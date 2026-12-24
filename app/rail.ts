@@ -1,5 +1,5 @@
-import { draw, families, overview, toSvg, views } from 'capviz'
-import type { Atlas, Support, View } from 'capviz'
+import { draw, families, overview, toSvg, views } from '@trohde/capviz'
+import type { Atlas, Support, View } from '@trohde/capviz'
 import { el, get, plural } from './dom.js'
 
 const idle: (f: () => void) => void =

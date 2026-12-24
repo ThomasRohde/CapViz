@@ -32,4 +32,4 @@ body:
     attributes:
       label: The version
       description: The version of CapViz, and the name and version of the browser or of Node.
-      placeholder: CapViz 1.1.0, Chrome 143 on Windows
+      placeholder: CapViz 1.1.1, Chrome 143 on Windows

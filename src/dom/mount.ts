@@ -158,12 +158,12 @@ export class Mounted {
     this.watch.observe(this.stage)
   }
 
-  /** The view for an id. The entry `capviz/base` does not load the list of views, so it needs the view itself. */
+  /** The view for an id. The entry `@trohde/capviz/base` does not load the list of views, so it needs the view itself. */
   protected find(view: ViewId | View): View {
     if (typeof view !== 'string') return view
     throw new ModelError(
       'unknown-view',
-      `capviz/base does not know the view ${view} by its id. Import the view from capviz/views/${view}, or use capviz`,
+      `@trohde/capviz/base does not know the view ${view} by its id. Import the view from @trohde/capviz/views/${view}, or use @trohde/capviz`,
     )
   }
 

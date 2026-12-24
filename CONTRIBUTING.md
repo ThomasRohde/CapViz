@@ -79,21 +79,17 @@ The code uses American spelling for names, such as `color`. The text uses Britis
 
 ## Make a release
 
-This part is for the maintainer. The example is version 1.1.0.
+This part is for the maintainer. The example is version 1.2.0.
 
 1. Change the version in `package.json` and in `CITATION.cff`, with its date. In the changelog, change the heading **Unreleased** to the version and the date.
-2. Change the version in each install command, and `version` in `tests/site/docs.mjs`. That test stops until all of them are the same.
-3. Commit. Then make the package file:
+2. Commit, and open a pull request. Wait until all its checks are green.
+3. Add the tag `v1.2.0` to the last commit of the pull request, and push it. [A workflow](.github/workflows/publish.yml) tests the package and publishes it as [`@trohde/capviz`](https://www.npmjs.com/package/@trohde/capviz) on npm.
+4. When npm has the version, merge the pull request with a merge commit, so that the tag stays in `main`. The merge publishes the website, so its guides must not be older or newer than the package on npm.
+5. Make a release on GitHub from the tag.
 
-   ```sh
-   node tools/package-file.mjs
-   ```
+There is no npm token. npm trusts this repository and the file `publish.yml`, and it refuses each other source. A version on npm can never change. For a fault, publish the next version.
 
-   It builds the package from a clean copy of this commit, so nothing from your folder comes into it. It puts `capviz-1.1.0.tgz` in `site/packages/` and the hash of the file in `tests/site/docs.mjs`. pnpm, yarn and bun install from this file. Do this step again when `src/`, `models/`, `docs/` or `examples/` change before the release.
-4. Run `npm run build:pages && node tests/pages.mjs docs`, commit and merge.
-5. Add the tag `v1.1.0` to the merged commit immediately. The website already tells people to install it.
-
-Never change or remove an older file in `site/packages/`: the lock files of other projects have its hash.
+Versions 1.0.0 and 1.1.0 are not on npm. They had the name `capviz` and came from GitHub. Never change or remove their files in `site/packages/`: the lock files of other projects have their hashes.
 
 ## Send it
 

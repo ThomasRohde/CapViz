@@ -49,10 +49,10 @@ node(
   resolve('.tmp/npm-cache'),
   archive,
 )
-const consumer = `import {layout, frames, type Model, type Options, type Layout} from 'capviz/engine'
-import {renderSvg} from 'capviz/render'
-import {evaluate} from 'capviz/evaluation'
-import {edit} from 'capviz/experiments'
+const consumer = `import {layout, frames, type Model, type Options, type Layout} from '@trohde/capviz/engine'
+import {renderSvg} from '@trohde/capviz/render'
+import {evaluate} from '@trohde/capviz/evaluation'
+import {edit} from '@trohde/capviz/experiments'
 const model:Model={roots:[{id:'one',name:'First'}]}
 const options:Options={frame:frames.A4}
 const first:Layout=layout(model,options)
@@ -64,10 +64,10 @@ if(evaluate(after,next,first).violations.length||!renderSvg(next).includes('Seco
 `
 writeFileSync(join(folder, 'main.ts'), consumer)
 // The main entry has the engine, all views, and the types of the browser part.
-const atlas = `import {createAtlas, defineCapView, draw, layout, mount, overview, toSvg, views} from 'capviz'
-import type {CapabilityInput, Layout, ModelInput, Mounted, View} from 'capviz'
-import bank from 'capviz/models/retail-bank.json' with {type: 'json'}
-import schema from 'capviz/schema.json' with {type: 'json'}
+const atlas = `import {createAtlas, defineCapView, draw, layout, mount, overview, toSvg, views} from '@trohde/capviz'
+import type {CapabilityInput, Layout, ModelInput, Mounted, View} from '@trohde/capviz'
+import bank from '@trohde/capviz/models/retail-bank.json' with {type: 'json'}
+import schema from '@trohde/capviz/schema.json' with {type: 'json'}
 interface Mine extends CapabilityInput {owner: string}
 const roots: Mine[] = [{name: 'Sales', owner: 'Kim', cost: 4}, {name: 'IT', owner: 'Bo', cost: 2}]
 const model: ModelInput = {roots}
@@ -102,8 +102,8 @@ compile('main.ts')
 compile('atlas.ts', 'DOM', 'DOM.Iterable')
 node(folder, 'main.js')
 node(folder, 'atlas.js')
-node(folder, 'node_modules/capviz/examples/integrate.mjs')
-node(folder, 'node_modules/capviz/examples/auto.mjs')
+node(folder, 'node_modules/@trohde/capviz/examples/integrate.mjs')
+node(folder, 'node_modules/@trohde/capviz/examples/auto.mjs')
 const sample = (name) => readFileSync(join(folder, '.tmp/example', name), 'utf8')
 assert.equal(JSON.parse(sample('layout.json')).options.revision, 'flush')
 assert.notEqual(sample('flush.svg'), sample('stable.svg'))
@@ -113,7 +113,7 @@ assert.equal(JSON.parse(sample('auto-1x1.json')).auto.selected, 'adaptive')
 const edited = JSON.parse(
   node(
     folder,
-    'node_modules/capviz/cli/capviz.mjs',
+    'node_modules/@trohde/capviz/cli/capviz.mjs',
     'validate',
     '.tmp/example/model.json',
     '--layout',
@@ -122,10 +122,10 @@ const edited = JSON.parse(
 )
 assert.ok(edited.ok)
 const result = JSON.parse(
-  node(folder, 'node_modules/capviz/cli/capviz.mjs', 'validate', '--fixture', 'matched-bank'),
+  node(folder, 'node_modules/@trohde/capviz/cli/capviz.mjs', 'validate', '--fixture', 'matched-bank'),
 )
 assert.ok(result.ok)
-const installed = JSON.parse(readFileSync(join(folder, 'node_modules/capviz/package.json')))
+const installed = JSON.parse(readFileSync(join(folder, 'node_modules/@trohde/capviz/package.json')))
 assert.equal(installed.dependencies, undefined)
 assert.equal(installed.license, 'MIT')
 console.log(

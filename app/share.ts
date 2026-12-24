@@ -1,5 +1,5 @@
-import { draw, embedFonts, toDeck, toPng, toSvg, toWorkbook } from 'capviz'
-import type { Atlas, DrawOptions, Encoding, ModelInput, Mounted, View } from 'capviz'
+import { draw, embedFonts, toDeck, toPng, toSvg, toWorkbook } from '@trohde/capviz'
+import type { Atlas, DrawOptions, Encoding, ModelInput, Mounted, View } from '@trohde/capviz'
 import { copy, el, get, light, save, toast } from './dom.js'
 
 export interface Shared {
@@ -117,14 +117,14 @@ export class Code {
       )
       .join('')
     if (kind === 'node')
-      return `import { readFileSync, writeFileSync } from 'node:fs'\nimport { draw, toSvg } from 'capviz'\n\nconst model = JSON.parse(readFileSync('${src}', 'utf8'))\nconst scene = draw(model, '${handle.view.id}', {\n${list.split('\n').slice(1).join('\n')}  frame: 'poster',\n})\n\nwriteFileSync('${handle.view.id}.svg', toSvg(scene))\nconsole.log(scene.findings.map((f) => f.text).join('\\n'))\n`
+      return `import { readFileSync, writeFileSync } from 'node:fs'\nimport { draw, toSvg } from '@trohde/capviz'\n\nconst model = JSON.parse(readFileSync('${src}', 'utf8'))\nconst scene = draw(model, '${handle.view.id}', {\n${list.split('\n').slice(1).join('\n')}  frame: 'poster',\n})\n\nwriteFileSync('${handle.view.id}.svg', toSvg(scene))\nconsole.log(scene.findings.map((f) => f.text).join('\\n'))\n`
     if (kind === 'element') {
       const params = Object.entries(options.params ?? {})
         .map(([k, v]) => `\n  param-${k}="${v}"`)
         .join('')
-      return `<script type="module">\n  import { defineCapView } from 'capviz'\n  defineCapView()\n</script>\n\n<cap-view\n  src="${src}"\n  view="${handle.view.id}"${options.theme === 'dark' ? '\n  theme="dark"' : ''}${params}\n  controls\n></cap-view>\n`
+      return `<script type="module">\n  import { defineCapView } from '@trohde/capviz'\n  defineCapView()\n</script>\n\n<cap-view\n  src="${src}"\n  view="${handle.view.id}"${options.theme === 'dark' ? '\n  theme="dark"' : ''}${params}\n  controls\n></cap-view>\n`
     }
-    return `import { mount } from 'capviz'\nimport model from './${src}' with { type: 'json' }\n\nconst view = mount('#map', {\n  model,\n${list}  controls: true,\n  onSelect: (id) => console.log(id),\n})\n\n// Later: each capability moves to its new place.\nview.update({ view: '${handle.view.id === 'territory' ? 'iris' : 'territory'}' })\n`
+    return `import { mount } from '@trohde/capviz'\nimport model from './${src}' with { type: 'json' }\n\nconst view = mount('#map', {\n  model,\n${list}  controls: true,\n  onSelect: (id) => console.log(id),\n})\n\n// Later: each capability moves to its new place.\nview.update({ view: '${handle.view.id === 'territory' ? 'iris' : 'territory'}' })\n`
   }
 
   private show(kind: string) {

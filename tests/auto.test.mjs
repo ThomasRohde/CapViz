@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { read } from '../cli/data.mjs'
-import { frames, layout, renderSvg } from 'capviz'
-import { validate } from 'capviz/evaluation'
+import { frames, layout, renderSvg } from '@trohde/capviz'
+import { validate } from '@trohde/capviz/evaluation'
 import { measure, compare, choose } from '../tools/auto-study/rule.mjs'
 
 const auto = { revision: 'auto', frame: frames['1:1'] }
