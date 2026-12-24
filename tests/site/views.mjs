@@ -10,7 +10,7 @@ import {
   viewOf,
   views,
 } from '../../dist/capviz.js'
-import { engine } from '../../tools/browser.mjs'
+import { engine } from '../../tools/engine.mjs'
 import { columns, pages } from '../../site/content/views.mjs'
 import { address } from '../../tools/site/shell.mjs'
 import { textOf } from '../../tools/site/view-text.mjs'

@@ -11,7 +11,7 @@ import {
   viewOf,
   views,
 } from '../../dist/capviz.js'
-import { engine } from '../../tools/browser.mjs'
+import { engine } from '../../tools/engine.mjs'
 import { address, escape } from '../../tools/site/shell.mjs'
 
 const desk = { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }
