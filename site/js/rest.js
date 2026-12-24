@@ -1,4 +1,5 @@
 // All that is below the story. It uses the full library, so main.js loads it when the reader is near.
+import { ask } from './ask.js'
 import { files } from './files.js'
 import { kit } from './kit.js'
 import { large } from './large.js'
@@ -19,6 +20,7 @@ export function rest() {
   })
   open = viewer({ order, view: kit.view, live: kit.live, link: kit.link })
   yours({ kit })
+  ask({ live: kit.moving })
   sources()
   listen({ kit, palette: kit.palette })
   files({ save: kit.keep })

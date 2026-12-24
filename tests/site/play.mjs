@@ -35,9 +35,16 @@ export const checks = {
       assert.ok(await fits(page), id + ' fits a phone')
       // A game draws itself again after a new size, and that takes a moment.
       const inside = page.frames().find((f) => f.url().endsWith(`play/${id}.html`))
-      await inside.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, {
-        timeout: 4000,
-      })
+      await inside
+        .waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 8000 })
+        .catch(async () => {
+          const wide = await inside.evaluate(() =>
+            [...document.querySelectorAll('body *')]
+              .filter((el) => el.getBoundingClientRect().right > innerWidth + 0.5)
+              .map((el) => `${el.tagName} ${el.id} ${Math.round(el.getBoundingClientRect().right)}`),
+          )
+          assert.fail(`${id} is too wide for a phone: ${wide.slice(0, 8)}`)
+        })
       // The file is also a page of its own. It names the page with the bar as the right one.
       const right = `https://thomasrohde.github.io/CapViz/play/${id}/`
       const head = await inside.evaluate(() =>

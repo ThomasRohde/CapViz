@@ -45,7 +45,7 @@ The browser tests need Chromium. Run `npx playwright install chromium` one time,
 
 `npm run build && node tests/engines.mjs firefox` tests the library and the app in Firefox. It needs Firefox and `geckodriver`. With `webkit`, it needs the driver of WebKitGTK, which is for Linux only. With `safari`, it needs a Mac. GitHub runs all three for each pull request, so you do not have to.
 
-`npm run test:pages` takes some minutes. After one time, `npm run build:pages && node tests/pages.mjs docs` runs only the tests of the guides.
+`npm run test:pages` takes some minutes. After one time, `npm run build:pages && node tests/pages.mjs docs` runs only the tests of the guides. `CAPVIZ_ENGINE=firefox` or `CAPVIZ_ENGINE=webkit` runs the same tests in that browser, after `npx playwright install firefox webkit`. GitHub does it for each pull request.
 
 `npx prettier --check <files>` checks the format of the code. The guides in `docs/` keep their own format.
 

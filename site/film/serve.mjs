@@ -30,6 +30,8 @@ export async function serve(port = 0) {
       join(base, '.tmp/pages/CapViz', path),
       join(base, '.tmp', path),
     ]
+    // The build fills the gaps in the source of the home page.
+    if (path === '/index.html') places.reverse()
     for (const file of path.includes('..') ? [] : places)
       try {
         const body = await readFile(file)

@@ -64,13 +64,15 @@ export function listen({ kit, palette }) {
   }
   button.addEventListener('click', async () => {
     if (ctx) return stop()
-    ctx = new AudioContext()
-    await ctx.resume()
+    const mine = (ctx = new AudioContext())
+    button.textContent = 'Stop'
+    // Firefox waits here for ever when the computer has no sound. The reader can still stop.
+    await mine.resume()
+    if (ctx !== mine) return
     start = ctx.currentTime + 0.15
     const part = new Part()
     perform(part, score, start, WEEK)
     quiet = part.play(new Orchestra(ctx))
-    button.textContent = 'Stop'
     move()
   })
 }

@@ -20,7 +20,7 @@ CapViz works with 3,000 capabilities in five levels. A branch can stop at any le
 
 ## Which browsers work?
 
-The library and Atlas are tested in Chromium, Firefox, WebKit and Safari on a Mac. Chromium is the base of Chrome and Edge. Nobody tested them on an iPhone or an Android phone yet, only in a small window. This website is tested in Chromium only. If you see a fault in another browser, please [tell us](https://github.com/ThomasRohde/CapViz/issues).
+The library, Atlas and this website are tested in Chromium, Firefox and WebKit. Chromium is the base of Chrome and Edge, and WebKit is the base of Safari. The library and Atlas are also tested in Safari on a Mac. Nobody tested them on an iPhone or an Android phone yet, only in a small window. If you see a fault in another browser, please [tell us](https://github.com/ThomasRohde/CapViz/issues).
 
 Without a browser, `draw` and `toSvg` work in Node.js 22 or newer.
 

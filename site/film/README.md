@@ -14,6 +14,7 @@ First run `npm run build:pages`. You also need `ffmpeg` and Chromium. If the scr
 | `node site/film/social.mjs vertical` | The same clip in 1080 × 1920 |
 | `node site/film/social.mjs loop` | A loop of 6 seconds, as MP4 and GIF |
 | `node site/film/social.mjs size-square size-vertical` | A clip of 20 seconds about a model with 3,073 capabilities, in the same two shapes |
+| `node site/film/social.mjs talk-square talk-vertical` | A clip of 22 seconds about the command line for an AI assistant, in the same two shapes |
 | `node site/film/social.mjs cards` | One picture for each question, and the picture for the repository |
 
 The home page shows a small WebP of the two pictures: `ffmpeg -i site/media/capviz-film.jpg -vf scale=1280:-2 -quality 74 site/media/capviz-film.webp`, and the same for `capviz-app`.
@@ -39,6 +40,6 @@ Rules for a clip:
 - The numbers come from the model through `site/js/kit.js`. Do not type them.
 - One scene says that the data is invented.
 
-`tiles.html`, `cover.html` and `cards.html` are pages for single pictures. `cues.js` has the times of the film, for the picture, the music and the voice. `wall.js` puts all views on one wall, for the film and the clips, and `words.js` has the words of the clips. `size.js` is the clip about a large model.
+`tiles.html`, `cover.html` and `cards.html` are pages for single pictures. `cues.js` has the times of the film, for the picture, the music and the voice. `wall.js` puts all views on one wall, for the film and the clips, and `words.js` has the words of the clips. `size.js` is the clip about a large model, and `talk.js` the clip about an AI assistant.
 
 The library says which views there are. When a view comes or goes, the wall, its number and the cards are correct after the next render. A quick scene of the film without its view shows the next one from `spare` in `cues.js`.
