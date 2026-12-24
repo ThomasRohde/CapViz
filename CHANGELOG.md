@@ -6,6 +6,7 @@
 
 - [The home page](https://thomasrohde.github.io/CapViz/#ask) shows three talks with an AI assistant that uses the command line. The commands and their answers are real.
 - The website is tested in Firefox and WebKit too, for each change. In Safari, a link to a part of the home page now stays at its place.
+- The game "The quiet vote" does not slide sideways any more when a phone turns, and the sound of the home page can stop in Firefox on a computer without a sound device.
 
 ## 1.3.0 (2026-12-24)
 
