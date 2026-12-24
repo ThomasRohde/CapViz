@@ -26,7 +26,7 @@ export function read(votes) {
     count = [0, 0, 0, 0, 0, 0]
   for (const v of people) count[v.s]++
   const base = { votes, n, count, unknown: votes.length - n, low: [], high: [], at: 0, gap: 0, apart: 0 }
-  if (!n || base.unknown * 2 > votes.length || (n === 1 && votes.length > 1))
+  if (!n || base.unknown * 2 >= votes.length || (n === 1 && votes.length > 1))
     return { ...base, kind: 'unknown', mean: undefined, middle: undefined }
   const sorted = people.map((v) => v.s).sort((a, b) => a - b),
     least = sorted[0],
@@ -72,7 +72,7 @@ export function read(votes) {
   }
 }
 /** Nobody gave the score that the average rounds to. */
-export const hollow = (row) => row.n > 1 && !row.count[Math.round(row.mean)]
+export const hollow = (row) => row.kind !== 'unknown' && row.n > 1 && !row.count[Math.round(row.mean)]
 
 /** How often one vote slips by a point, up and down, in the question below. */
 export const SLIP = 0.2
