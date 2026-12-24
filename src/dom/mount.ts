@@ -445,11 +445,15 @@ export class Mounted {
       this.empty(theme.ground, theme.ink)
       return
     }
-    const { width, height, minText, key } = this.measure()
-    this.size = key
-    if (this.stage.clientWidth) this.last = { width }
-    this.pen = { width, height, minText }
-    const scene = this.sketch()
+    let scene = this.fill()
+    // The controls of another view take more room or less, and the picture gets the rest.
+    const { hidden } = this.controls.element
+    this.controls.element.hidden = !this.options.controls
+    const other = !!this.options.controls && this.controls.show(atlas, scene.params, scene.values)
+    if ((other || hidden === !!this.options.controls) && this.measure().key !== this.size) {
+      this.settle()
+      scene = this.fill()
+    }
     const mark = sceneMark(scene, { ground: false })
     const before = this.scene
     const time = motion ?? this.time(1100)
@@ -498,10 +502,18 @@ export class Mounted {
       )
       if (!this.tip.isConnected) this.stage.append(this.tip)
     } else this.stage.removeAttribute('tabindex')
-    this.controls.element.hidden = !this.options.controls
-    if (this.options.controls) this.controls.show(atlas, scene.params, scene.values)
+    if (this.options.controls) this.controls.show(this.atlas, scene.params, scene.values)
     if (!this.transition) this.show()
     this.options.onDraw?.(scene, this.state)
+  }
+
+  /** The drawing for the size that the element has now. */
+  private fill(): Scene {
+    const { width, height, minText, key } = this.measure()
+    this.size = key
+    if (this.stage.clientWidth) this.last = { width }
+    this.pen = { width, height, minText }
+    return this.sketch()
   }
 
   private sketch(): Scene {

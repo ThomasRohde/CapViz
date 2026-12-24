@@ -34,6 +34,7 @@ We gave the command line to new AI assistants in ten rounds, with eight tasks of
 
 - The speaker notes and a poster do not tell people to select a name in a picture that does not move.
 - The browser that makes a PNG cannot use the proxy of your network, so nothing leaves the computer.
+- A live view that fills a box gets its right size at once, also when its controls are higher than those of the view before. The movement between two such views does not stop any more.
 
 ## 1.4.0 (2026-12-24)
 

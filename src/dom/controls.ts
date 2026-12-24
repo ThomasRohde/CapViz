@@ -51,15 +51,18 @@ export class Controls {
     this.frame = requestAnimationFrame(tick)
   }
 
-  show(atlas: Atlas, params: readonly Param[], values: Readonly<Record<string, string | number>>) {
+  /** Show the parameters with their values. True when these are other controls than before. */
+  show(atlas: Atlas, params: readonly Param[], values: Readonly<Record<string, string | number>>): boolean {
     const key = JSON.stringify(params.map((p) => ({ ...p, default: 0 })))
-    if (key !== this.key) {
+    const other = key !== this.key
+    if (other) {
       this.stop()
       this.key = key
       this.update = []
       this.element.replaceChildren(...params.map((p) => this.make(atlas, p)))
     }
     for (const u of this.update) u(values)
+    return other
   }
 
   private make(atlas: Atlas, p: Param) {

@@ -364,6 +364,40 @@ try {
   assert.deepEqual([set.rings, set.rest, set.zoomed, set.hidden, set.shown], [2, '0.5', false, 0, 0])
   assert.ok(set.over < 8, JSON.stringify(set))
 
+  // The controls of another view take other room. The first drawing already has the size that is left, so nothing
+  // draws it again and stops the movement.
+  const room = await own.evaluate(async (lib) => {
+    const { mount } = await import(lib)
+    const model = await (await fetch('models/city-hospital.json')).json()
+    const host = document.querySelector('#map')
+    host.style.cssText = 'width:390px;height:900px'
+    let drawn = 0
+    const options = { model, view: 'outage', fit: 'box', controls: true, minWidth: 390 }
+    const map = mount(host, { ...options, motion: 0, onDraw: () => drawn++ })
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    await wait(200)
+    const out = []
+    for (const view of ['pulse', 'outage']) {
+      const before = drawn
+      map.update({ view, motion: 2000 })
+      const { width, height } = map.scene
+      const stage = host.querySelector('.cv-stage').getBoundingClientRect()
+      await wait(300)
+      const moves = !!host.querySelector('.cv-old')
+      out.push({
+        view,
+        off: Math.abs(height / width - stage.height / stage.width),
+        moves,
+        drawn: drawn - before,
+      })
+    }
+    map.destroy()
+    host.style.cssText = 'width:900px'
+    return out
+  }, '/lib/capviz.js')
+  for (const { view, off, moves, drawn } of room)
+    assert.ok(off < 0.02 && moves && drawn === 1, JSON.stringify({ view, off, moves, drawn }))
+
   // A picture has the fonts of the page, also without its own style. A page is not a style sheet.
   const files = await own.evaluate(async (lib) => {
     const { embedFonts, mount } = await import(lib)
