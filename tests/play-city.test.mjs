@@ -84,6 +84,24 @@ test('the order goes down, and buildings with the same danger share a place', ()
   }
 })
 
+test('a building is called stable only when no other one has the same danger', () => {
+  let shared = 0
+  for (const atlas of Object.values(atlases)) {
+    const city = rules.readCity(atlas),
+      all = rules.variants(city),
+      text = rules.steady(city, all),
+      [firm, more] = text.split(/ stays? in the five under all/),
+      equal = (c) => all.some(({ result: r }) => r.tied.length && r.value.get(c) === r.edge)
+    if (/^All |^The answer/.test(text)) continue
+    for (const c of all.find((v) => v.now).result.five) {
+      const always = all.every(({ result }) => result.has(c))
+      assert.equal(more !== undefined && firm.includes(c.short), always && !equal(c), text)
+      shared += always && equal(c)
+    }
+  }
+  assert.ok(shared > 1, 'the samples have this case')
+})
+
 test('a building at its target is less dangerous, and the others stay as they are', () => {
   const r = rules.rank(bank),
     first = r.five[0],

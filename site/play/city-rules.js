@@ -444,12 +444,12 @@ export function whyNot(city, cap, result) {
   const them = five.length === 1 ? 'The most dangerous one has' : `On average, ${theFive(five.length)} have`
   if (part === 'reach') {
     const n = cap.customers.length
-    return `${n ? `${count(n, 'building')} ${n === 1 ? 'needs' : 'need'} it` : 'No building needs it'}. ${five.length === 1 ? `${average((c) => c.customers.length)} need the most dangerous one` : `On average, ${average((c) => c.customers.length)} need one of ${theFive(five.length)}`}.`
+    return `${n ? `${count(n, 'building')} ${n === 1 ? 'needs' : 'need'} it` : 'No building needs it'}. ${five.length === 1 ? `${average((c) => c.customers.length)} need the most dangerous one` : `On average, ${average((c) => c.customers.length)} need each of ${theFive(five.length)}`}.`
   }
   const m = city.measures[role]
   return `Its ${label(city, role)} is ${valueText(city, role, cap)}. ${them} ${average((c) => c.raw[role])}${m.unit === '%' ? '%' : ''}.`
 }
-/** Which buildings are in the five under each rule, in one or two sentences. */
+/** Which buildings are in the five under each rule, in some short sentences. */
 export function steady(city, rules) {
   if (rules.length < 2) return ''
   const now = rules.find((r) => r.now).result.five,
@@ -464,7 +464,22 @@ export function steady(city, rules) {
     return `The answer does not depend on the rule: ${now.length === 1 ? 'it is' : `${theFive(now.length)} are`} the same under all ${word(n)} rules.`
   if (!always.length)
     return `The answer depends on the rule. None of ${theFive(now.length)} stays under all ${word(n)} rules.`
-  return `${names(always)} ${always.length === 1 ? 'stays' : 'stay'} in ${theFive(city.marks)} under all ${word(n)} rules. ${names(now.filter((c) => !always.includes(c)))} ${now.length - always.length === 1 ? 'depends' : 'depend'} on the rule.`
+  // With equal danger, the order of the model decides who is in. The page must not call that stable.
+  const lucky = always.filter((c) =>
+      rules.some(({ result: r }) => r.tied.length && r.value.get(c) === r.edge),
+    ),
+    firm = always.filter((c) => !lucky.includes(c)),
+    rest = now.filter((c) => !always.includes(c)),
+    where = `in ${theFive(city.marks)} under all ${word(n)} rules`,
+    one = lucky.length === 1
+  return [
+    firm.length && `${names(firm)} ${firm.length === 1 ? 'stays' : 'stay'} ${where}.`,
+    lucky.length &&
+      `${names(lucky)} ${one ? 'is' : 'are'} ${firm.length ? 'there under all rules too' : where}, but under one or more of them, other capabilities have the same danger.`,
+    `${names(rest)} ${rest.length === 1 ? 'depends' : 'depend'} on the rule.`,
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 // ---- The plan of the city ----
