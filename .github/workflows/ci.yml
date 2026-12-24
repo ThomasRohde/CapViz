@@ -48,13 +48,15 @@ jobs:
         run: npm run test:browser
 
   site:
-    name: site (${{ matrix.part }})
+    name: site (${{ matrix.part }}, ${{ matrix.engine }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       # A fault on the home page does not hide the result for the guides.
       fail-fast: false
       matrix:
+        engine: [chromium, firefox, webkit]
+        part: [home, pages]
         # tests/docs.test.mjs stops when a check of tests/pages.mjs is not in this list.
         include:
           - part: home
@@ -69,14 +71,23 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+      - name: Install the browser
+        run: npx playwright install --with-deps ${{ matrix.engine }}
       - name: Build the site under /CapViz/
         run: npm run build:pages
       - name: Test the site
         run: node tests/pages.mjs ${{ matrix.checks }}
+        env:
+          CAPVIZ_ENGINE: ${{ matrix.engine }}
+      - name: Keep a picture of each page with a fault
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: faults-${{ matrix.engine }}-${{ matrix.part }}
+          path: .tmp/faults
+          if-no-files-found: ignore
       - name: Upload the tested site
-        if: matrix.part == 'home' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: matrix.part == 'home' && matrix.engine == 'chromium' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5
         with:
           path: .tmp/pages/CapViz

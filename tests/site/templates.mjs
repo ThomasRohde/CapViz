@@ -11,6 +11,7 @@ import {
   viewOf,
   views,
 } from '../../dist/capviz.js'
+import { engine } from '../../tools/browser.mjs'
 import { address, escape } from '../../tools/site/shell.mjs'
 
 const desk = { viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' }
@@ -264,7 +265,9 @@ export const checks = {
     await ready(page, `${base}templates/${t.id}/`)
     const drawn = page.locator('.ask-map svg')
     assert.equal(await drawn.count(), 0, 'the answers wait for the reader')
-    await page.pdf()
+    // Only Chromium can print in a test. In the others, the page gets the same event.
+    if (engine === 'chromium') await page.pdf()
+    else await page.evaluate(() => dispatchEvent(new Event('beforeprint')))
     assert.equal(await drawn.count(), 3, 'all answers are there before the print')
     await page.emulateMedia({ media: 'print' })
     for (const part of ['.ask-map svg', '.list li', '.typical', '#say'])

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { readFileSync, statSync } from 'node:fs'
-import { browser } from '../tools/browser.mjs'
+import { mkdirSync, readFileSync, statSync } from 'node:fs'
+import { browser, engine } from '../tools/browser.mjs'
 import { createAtlas, fromTable, overview, parseTable, simulate, views } from '../dist/capviz.js'
 import { checks as docs } from './site/docs.mjs'
 import { checks as play } from './site/play.mjs'
@@ -21,8 +21,10 @@ let b
 const issues = []
 
 // A page that reports each error, each missing file and each request to another host.
-async function tab(base, options) {
-  const page = await b.newPage(options)
+async function tab(base, options = {}) {
+  // Playwright cannot make a phone of Firefox. A small window with a touch screen is the nearest.
+  const { isMobile, ...rest } = options
+  const page = await b.newPage(engine === 'firefox' ? rest : { ...rest, isMobile })
   page.setDefaultTimeout(20000)
   page.on('pageerror', (e) => issues.push(String(e.stack)))
   page.on('response', (r) => {
@@ -647,14 +649,37 @@ try {
   // The pages below the home page have their own checks: node tests/pages.mjs docs
   const parts = { views: viewPages, templates, play, docs }
   for (const [part, list] of Object.entries(parts))
-    checks[part] = async () => {
-      for (const check of Object.values(list)) await check({ base, tab, ready })
-    }
-  // Name one or more checks to run only those: node tests/pages.mjs phone music
+    for (const [name, check] of Object.entries(list))
+      checks[part + '.' + name] = () => check({ base, tab, ready })
+  // Name one or more checks to run only those: node tests/pages.mjs phone docs.search
   const names = process.argv.slice(2)
-  for (const name of names.length ? names : Object.keys(checks)) await checks[name]()
-  assert.deepEqual(issues, [])
-  console.log('Site passed at ' + base)
+  const wanted = (name) => !names.length || names.includes(name) || names.includes(name.split('.')[0])
+  for (const name of names)
+    assert.ok(
+      checks[name] ?? parts[name],
+      `There is no check ${name}. There are: ${Object.keys(checks).join(' ')}`,
+    )
+  // A fault in one check does not hide the results of the others. The pictures show the pages at that time.
+  const failed = []
+  for (const name of Object.keys(checks).filter(wanted))
+    try {
+      await checks[name]()
+      assert.deepEqual(issues.splice(0), [])
+    } catch (error) {
+      failed.push(name)
+      console.error(`FAILED ${name} in ${engine}\n`, error)
+      mkdirSync('.tmp/faults', { recursive: true })
+      for (const [i, page] of b
+        .contexts()
+        .flatMap((c) => c.pages())
+        .entries()) {
+        await page.screenshot({ path: `.tmp/faults/${engine}-${name}-${i + 1}.png` }).catch(() => {})
+        await page.context().close()
+      }
+      issues.length = 0
+    }
+  assert.deepEqual(failed, [], 'checks that failed in ' + engine)
+  console.log(`Site passed in ${engine} at ${base}`)
 } finally {
   server?.kill()
   await b?.close()

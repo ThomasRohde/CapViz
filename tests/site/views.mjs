@@ -10,6 +10,7 @@ import {
   viewOf,
   views,
 } from '../../dist/capviz.js'
+import { engine } from '../../tools/browser.mjs'
 import { columns, pages } from '../../site/content/views.mjs'
 import { address } from '../../tools/site/shell.mjs'
 import { textOf } from '../../tools/site/view-text.mjs'
@@ -26,6 +27,13 @@ const tableModel = (rows) => fromTable(parseTable(text(rows)))
 const clipboard = async (page) =>
   (await page.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n')
 async function paste(page) {
+  // Only Chromium lets a test read the clipboard. In the others, the page keeps the text.
+  if (engine !== 'chromium')
+    return page.addInitScript(() => {
+      let copied = ''
+      navigator.clipboard.writeText = async (text) => void (copied = text)
+      navigator.clipboard.readText = async () => copied
+    })
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
 }
 
@@ -460,10 +468,12 @@ export const checks = {
       assert.equal(await page.evaluate(() => document.activeElement.id), 'copyRows')
       await page.keyboard.press('Shift+Tab')
       assert.equal(await here(), '3 2 2')
-      const cdp = await page.context().newCDPSession(page)
-      const { nodes } = await cdp.send('Accessibility.getFullAXTree')
-      const roles = (role) => nodes.filter((n) => !n.ignored && n.role?.value === role).length
-      assert.deepEqual(['grid', 'columnheader', 'gridcell', 'textbox'].map(roles), [1, 3, 36, 0])
+      if (engine === 'chromium') {
+        const cdp = await page.context().newCDPSession(page)
+        const { nodes } = await cdp.send('Accessibility.getFullAXTree')
+        const roles = (role) => nodes.filter((n) => !n.ignored && n.role?.value === role).length
+        assert.deepEqual(['grid', 'columnheader', 'gridcell', 'textbox'].map(roles), [1, 3, 36, 0])
+      }
       await page.close()
     }
     console.log('The sheet is one table with one Tab stop, and a new number moves the borders')
