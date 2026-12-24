@@ -19,6 +19,7 @@ Id: `map`
 | Channel | Shows | Data | Necessary |
 |---|---|---|---|
 | `color` | Colour | a value for each capability with the role `maturity`, `risk`, `importance` | no |
+| `list` | Second line | a set | no |
 
 ### Deep map
 
@@ -208,6 +209,7 @@ Id: `territory`
 | Channel | Shows | Data | Necessary |
 |---|---|---|---|
 | `size` | Land area | a value for each capability with the role `cost`, `people` | yes |
+| `color` | Colour of the land | a value for each capability | no |
 
 ### Relief
 
@@ -389,6 +391,7 @@ Id: `outage`
 - Parameter `capability`: Capability that stops.
 - Parameter `hours`: Time until the repair, from 1 to 48 hours.
 - Parameter `help`: Help for a loop.
+- Parameter `start`: Time of day when it stops.
 - Parameter `now`: Hour that you look at, from 0 to 36 hours.
 
 ### Bedrock
@@ -525,7 +528,7 @@ Id: `loom`
 
 ### Redline
 
-**What changed in the model?** Two versions of the model in one drawing. Capabilities without a change are quiet. Changes are loud. Each change has a place on the map, so reviewers can discuss it there.
+**What changed in the model?** Two versions of the model in one drawing. Capabilities without a change are quiet. Changes are loud. Each change has a place on the map, so reviewers can discuss it there. A box with a purple line stays at its place, but has a new value, such as its cost or its owner.
 
 ![Redline](images/redline.webp)
 

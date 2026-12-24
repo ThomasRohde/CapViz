@@ -205,9 +205,15 @@ async function ask(input: Input, question: string): Promise<Result> {
   const source =
     whole && part ? await open({ ...input, text: (k) => (k === 'focus' ? part.id : input.text(k)) }) : whole
   const support = new Map(source && overview(source.atlas).map((s) => [s.view, s]))
-  const asked = new Set(wordsOf(question).map(stem))
+  // `Risk` in the name of the domain says nothing about the view.
+  const names = new Set(part && wordsOf(part.name).map(stem))
+  const topic = question
+    .split(/\s+/)
+    .filter((w) => !names.size || !wordsOf(w).some((x) => names.has(stem(x))))
+    .join(' ')
+  const asked = new Set(wordsOf(topic).map(stem))
   const roles = rolesIn(asked)
-  const every = answers(question).filter(({ view }) => !family || view.family === family)
+  const every = answers(topic).filter(({ view }) => !family || view.family === family)
   const list = every.slice(0, input.number('limit') ?? 5)
   const isReady = (view: View) => support.get(view.id)?.ready ?? true
   // One view for each part of the question, when no view shows all parts.

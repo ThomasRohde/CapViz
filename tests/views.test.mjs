@@ -191,6 +191,49 @@ test('a title from the data cannot add markup', () => {
   assert.match(svg, /&lt;script&gt;/)
 })
 
+test('a view shows a second value on request: the maturity on the land, and the owners on the map', () => {
+  const atlas = all['retail-bank']
+  const says = (scene) => scene.findings.map((f) => f.text).join(' ')
+  const plain = draw(atlas, 'territory')
+  assert.doesNotMatch(toSvg(plain), />Maturity/)
+  assert.equal(plain.support.encoding.color, undefined, 'The view does not take the maturity by itself')
+  const land = draw(atlas, 'territory', { encode: { color: 'maturity' } })
+  assert.match(toSvg(land), /Maturity/)
+  assert.match(says(land), /The three largest areas have 14% of yearly spend: .+\(maturity \d/)
+  const map = draw(atlas, 'map', { encode: { list: 'units' }, width: 1800, height: 1200 })
+  assert.match(toSvg(map), /Group risk/)
+  assert.doesNotMatch(toSvg(draw(atlas, 'map', { width: 1800, height: 1200 })), /Group risk/)
+})
+
+test('the redline shows the values that changed', () => {
+  const at = (cost, maturity) => ({
+    roots: [
+      {
+        name: 'Shop',
+        children: [
+          { id: 'buy', name: 'Buy', cost, maturity },
+          { id: 'sell', name: 'Sell', cost: 4, maturity: 3 },
+        ],
+      },
+    ],
+  })
+  const scene = draw({ ...at(12, 3), baseline: at(10, 2) }, 'redline')
+  assert.match(toSvg(scene), /1 capability with a new value/)
+  assert.ok(
+    scene.findings.some((f) => /10 to 12/.test(f.text)),
+    scene.findings.map((f) => f.text).join(' '),
+  )
+  assert.equal(scene.support.ready, true)
+})
+
+test('the title of a poster is complete, and a picture has no work for a mouse', () => {
+  const title = 'Half of the money goes to three areas, and the warehouse is weak'
+  const svg = toSvg(draw(all['retail-bank'], 'compass', { frame: 'poster', title }))
+  assert.ok(svg.includes(title))
+  assert.doesNotMatch(svg, /Select a/)
+  assert.match(viewOf('compass').guide, /Select a/)
+})
+
 test('the land of a capability is in proportion to its value', () => {
   const atlas = all['retail-bank']
   const svg = toSvg(draw(atlas, 'territory', { width: 1440, height: 900 }))

@@ -48,7 +48,7 @@
 - **Needs.** Earlier version: an earlier version of the model.
 - **How to add it.** Add the earlier version of the model as its baseline. Keep the ids the same.
 - **In a sheet.** One cell cannot hold this data. Use JSON.
-- **Does not show.** A score or a cost that changed. It compares only the names and the places.
+- **Does not show.** Why something changed, or if the change is good. It compares only the two versions.
 - **`zipper` is better** when you compare two organisations, not two versions of one model.
 - **`loom` is better** when you ask which programmes change the business.
 - **People say.** compare two versions, version, what changed, difference, diff, before and after, since last year, last quarter, new capabilities, removed capabilities, renamed, review of the model, change log, approve the model, model governance.

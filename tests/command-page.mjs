@@ -17,6 +17,58 @@ try {
   })
   assert.equal(status, 0, stderr)
 
+  // The words of a person: one title and sentence for the page, and others for one view.
+  const own = join(folder, 'own.html')
+  const texts = [
+    '--title',
+    'The board',
+    '--title',
+    'iris=We are far away',
+    '--text',
+    'All',
+    '--text',
+    'iris=One',
+  ]
+  const made = spawnSync(
+    process.execPath,
+    ['dist/bin/capviz.mjs', 'draw', 'sample:retail-bank', '--view', 'map,iris', ...texts, '--out', own],
+    { encoding: 'utf8' },
+  )
+  assert.equal(made.status, 0, made.stderr)
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } })
+    await page.goto(pathToFileURL(own).href)
+    await page.waitForSelector('#map svg text')
+    assert.equal(await page.locator('h1').textContent(), 'The board')
+    const sentences = page.locator('.own-text')
+    assert.deepEqual(await sentences.allTextContents(), ['All'])
+    await page.locator('#views button', { hasText: 'We are far away' }).click()
+    assert.deepEqual(await sentences.allTextContents(), ['All', 'One'])
+    await page.close()
+  }
+  // With one view, there is nothing to choose. The values of a capability are one movement away.
+  const one = join(folder, 'one.html')
+  spawnSync(process.execPath, [
+    'dist/bin/capviz.mjs',
+    'draw',
+    'sample:retail-bank',
+    '--view',
+    'map',
+    '--out',
+    one,
+  ])
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 860 } })
+    await page.goto(pathToFileURL(one).href)
+    await page.waitForSelector('#map svg text')
+    assert.equal(await page.locator('#views').isVisible(), false)
+    await page.locator('#map [data-cap="payment-processing"]').first().hover()
+    await page.waitForFunction(() =>
+      /Yearly spend[^]*Maturity|Maturity[^]*Yearly spend/.test(document.body.innerText),
+    )
+    await page.close()
+  }
+
   for (const width of [1280, 390]) {
     const context = await browser.newContext({ viewport: { width, height: 860 }, offline: true })
     const page = await context.newPage()

@@ -97,6 +97,7 @@ export const setRoles: Readonly<Record<string, readonly string[]>> = {
     'organisation',
     'organization',
     'owners',
+    'responsible',
     'teams',
     'departments',
     'organisationunits',

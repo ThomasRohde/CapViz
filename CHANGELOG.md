@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.5.0 (2026-12-24)
+
+We gave the command line to new AI assistants in ten rounds, with eight tasks of a manager and nothing else than `capviz --help`. This version has what they missed. One slide about money and maturity went from 26 commands to 12, the text and picture of a failure from 15 to 8, and the last round had no command with an error.
+
+**The command line**
+
+- **The first page is enough for most work.** It has the usual commands, the usual views, your own words on a slide, and a CSV to copy for a new model.
+- **Your own words on each slide.** `--title map="We do 87 things" --text map="Payments is strong."` is for one slide of a deck or one view of a page. Without `map=`, the words are for the cover or the page. A list of views in `--view` gives exactly these slides.
+- **`compare` has the values too**: each cost, score and owner that changed, with the sum or the mean before and after. `--out changes.html` makes a picture of all changes.
+- **`simulate --out outage.png`** makes the picture of the same failure. `--at 09:00` gives times of the day. `--fail` takes a name, and tells first which capabilities use a system.
+- **`show` gives a domain in short**: its parts with their numbers, the largest gaps to the target, and what no programme works on.
+- `query` sorts by two columns (`--sort -gap,-importance`), takes two tests (`"gap>=1 and importance>=4"`), and shows the columns that you test. `gap` is the target minus the maturity.
+- `draw --by color=gap` shows the gap on a map, and `--by list=owners` writes the owners below the names. `--theme traffic` goes from red to green.
+- `views --ask` understands a question with two parts, such as money and quality, and a question about one domain.
+- `find` knows other words for the same work, and looks for systems and owners too.
+- `convert` to Excel reads the new file again, and tells if it has the same names, values, owners and links.
+
+**When you update**
+
+- In `capviz simulate` and `capviz rank`, people start a loop of capabilities by hand after 4 hours. The view of the outage always did this, and now all answers name the same worst failure. For the answer of before, use `--cold-start never`. The functions `simulate` and `rank` of the library did not change.
+
+**The views and the library**
+
+- The [redline](docs/views.md#redline) shows the values that changed: a purple ring, and the value before and after. The new function [`compareValues`](docs/model.md#an-earlier-version) gives them as data.
+- The [territory map](docs/views.md#territory-map) can show a second value as colour, such as the maturity. The [map](docs/views.md#capability-map) can write a list, such as the owners, below each name.
+- The [relief](docs/views.md#relief) has both numbers on each block. The [iris](docs/views.md#iris) tells the mean gap. The [outage](docs/views.md#outage) can start at an hour of the day.
+- `toDeck` takes your own `title` and `findings` for each slide. `title` works for a poster too. `tooltip: 'all'` shows each value and list of a capability.
+- CapViz knows more headings, also in Danish and German: Nu, Mål, Udgift 2026, Ansvarlig, Ist, Ziel, Verantwortlich.
+- A note about a value that is not a number tells which capability has it.
+
+**Corrected**
+
+- The speaker notes and a poster do not tell people to select a name in a picture that does not move.
+- The browser that makes a PNG cannot use the proxy of your network, so nothing leaves the computer.
+
 ## 1.4.0 (2026-12-24)
 
 **A sheet keeps your data, or tells you what it did**

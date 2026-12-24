@@ -354,6 +354,10 @@ export async function drawFrom(opened: Source, input: Input): Promise<Result> {
   const several = `Give each ${kind === 'pptx' ? 'slide' : 'picture'} its own: --title ${wanted[0].id}="HEADLINE"`
   if (wanted.length > 1 && titles.all.length && (kind === 'svg' || kind === 'png'))
     text.push(`Look out: these pictures do not have the title. ${several}.`)
+  if (titles.all.length > 1)
+    text.push(
+      `Look out: only the first title without a view is used. Not used: ${titles.all.slice(1).join(', ')}.`,
+    )
   if (missing.length)
     text.push(
       `Not drawn, because the data is not there: ${missing.map((m) => (missing.length > 6 ? m.view : `${m.view} (${m.hints.join(' ')})`)).join(', ')}.`,

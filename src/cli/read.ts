@@ -1,3 +1,4 @@
+import { basename } from 'node:path'
 import { overview } from '../capviz.js'
 import type { Atlas, CapabilityNode, Measure } from '../capviz.js'
 import type { Input } from './args.js'
@@ -48,7 +49,9 @@ export async function inspect(input: Input): Promise<Result> {
       ? ['Look out: each name is a domain. CapViz found no tree. Give the columns with --tree.']
       : []),
     ...(sheets.length > 1 ? [`Other sheets: ${listed(sheets.filter((s) => s !== sheet))}.`] : []),
-    ...(atlas.source ? [`Source: ${line(atlas.source)}`] : []),
+    ...(atlas.source && ![atlas.name, words[0], basename(words[0])].includes(atlas.source)
+      ? [`Source: ${line(atlas.source)}`]
+      : []),
     ...(beside.length ? [line(`Text in the workbook: ${beside.join('; ')}.`)] : []),
     '',
     `## What the model has: ${columns.length || 'only names'}`,

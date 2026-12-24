@@ -56,8 +56,10 @@ test('the first page is short, and leads to all other help', async () => {
   const first = await text()
   assert.equal(await text('help'), first)
   assert.equal(await text('--help'), first)
-  assert.ok(first.length < 1400, `${first.length} characters`)
-  assert.ok(first.split('\n').length <= 26)
+  // It has the usual work in full, so that an agent needs no other page. That must stay one screen or two.
+  assert.ok(first.length < 3200, `${first.length} characters`)
+  assert.ok(first.split('\n').length <= 44)
+  assert.ok(Math.max(...first.split('\n').map((l) => l.length)) <= 125)
   for (const c of commands.filter((c) => c.group)) assert.match(first, new RegExp(`\\b${c.name}\\b`))
   const topics = await text('help', 'topics')
   assert.ok(topics.length < 1500, `${topics.length} characters`)
@@ -142,7 +144,7 @@ test('a problem with a file has its own exit code, and says what to do', async (
 
 test('inspect and views tell the shape of a sheet', async () => {
   const page = await text('inspect', 'sample:airline')
-  assert.match(page, /^text with rows\. 24 names in 5 domains and 2 levels\. 19 are capabilities/m)
+  assert.match(page, /^text with rows\. 19 capabilities in 5 domains and 2 levels, so 24 names with/m)
   assert.match(page, /^- Cost: number, 2\.1 to 52\.7, 260\.5 in total, read as cost$/m)
   assert.match(page, /^- Links: 16, 16 with a delay$/m)
   const list = await text('views', 'sample:airline')
@@ -153,8 +155,8 @@ test('inspect and views tell the shape of a sheet', async () => {
   assert.match(await text('views', 'sample:airline', '--ask', 'who owns what'), /^- patchwork: /m)
   // The airline has no products, so the receipt is not the first view for the cost.
   assert.match(
-    await text('views', 'sample:airline', '--ask', 'cost'),
-    /^.+\n- territory: [^]+\n- receipt: /,
+    await text('views', 'sample:airline', '--ask', 'cost', '--limit', '9'),
+    /the nearest first\..+\n- territory: [^]+\n- receipt: /,
   )
 })
 
@@ -232,7 +234,7 @@ test('inspect tells which column it did not understand', async () => {
   const words = ['--tree', 'Pillar,Function,Capability', '--role', 'units=Accountable']
   const better = await text('inspect', 'levels.csv', ...words)
   assert.match(better, /^Domains: Front and Back\.$/m)
-  assert.match(better, /^- Accountable .+ read as units/m)
+  assert.match(better, /^- Accountable .+ read as owners/m)
   assert.doesNotMatch(better, /Look out|No role/)
   await text('convert', 'levels.csv', ...words, '--out', 'levels.json')
   assert.match(
@@ -264,6 +266,154 @@ test('query filters, sorts, groups and adds up', async () => {
   assert.match(await text('query', 'sample:retail-bank', '--by', 'units'), /^Technology \| 22/m)
 })
 
+test('query takes two columns to sort, two tests in one, and the gap to the target', async () => {
+  const bank = 'sample:retail-bank'
+  const { rows, found } = await json(
+    'query',
+    ...[bank, '--where', 'gap>=1.5 and importance>=4', '--sort', '-gap,-importance'],
+  )
+  assert.ok(found > 5)
+  for (const [i, r] of rows.entries()) {
+    assert.ok(r.gap >= 1.5 && r.importance >= 4)
+    const last = rows[i - 1]
+    if (last) assert.ok(last.gap > r.gap || (last.gap === r.gap && last.importance >= r.importance))
+  }
+  // Three ways to ask for no value, and a name with the word `and` stays one name.
+  const none = await Promise.all(
+    ['programmes=', "programmes=''", 'programmes=(none)'].map((w) => json('query', bank, '--where', w)),
+  )
+  assert.ok(none[0].found > 0)
+  assert.deepEqual(new Set(none.map((n) => n.found)).size, 1)
+  assert.equal((await json('query', bank, '--where', 'domain=Risk and compliance')).found, 13)
+  // Two owners of one capability: the groups together are more than the total.
+  assert.match(await text('query', bank, '--by', 'owners'), /capabilities are in more than one group/)
+  write('no-target.csv', 'Domain,Capability,Maturity\nShop,Buy,2\nShop,Sell,4\n')
+  const { stderr } = await run(['query', 'no-target.csv', '--where', 'gap>1'], { code: 3 })
+  assert.match(stderr, /the model has no target.+--role "target=/)
+})
+
+test('show gives a domain in short, and find looks in the lists too', async () => {
+  const bank = 'sample:retail-bank'
+  const page = await text('show', bank, 'Risk and compliance')
+  assert.match(page, /It has 13 capabilities\. The values are combined\./)
+  assert.match(
+    page,
+    /^id \| name \| capabilities \| Maturity \| Target \| gap .+ \| Yearly spend \(million euro\)$/m,
+  )
+  assert.match(page, /^Below the target: 12 of 13, and \d+ by 1 or more\. .+ The largest gaps:$/m)
+  const { parts, below } = await json('show', bank, 'Risk and compliance')
+  assert.equal(
+    parts.reduce((a, p) => a + p.capabilities, 0),
+    13,
+  )
+  assert.ok(below.every((b, i) => !i || below[i - 1].gap >= b.gap))
+  assert.match(
+    await text('find', bank, 'Customer platform'),
+    /is not a capability.+\n- Customer platform, in Technology: 30 capabilities\n[^]+--where "systems=Customer platform"/,
+  )
+  // Other words for the same work: the first name is the correct one.
+  assert.match(await text('find', bank, 'customer check'), /nearest ones:\n- Know your customer assessment/)
+})
+
+test('compare has the values, and makes a picture of all changes', async () => {
+  const head = 'Domain;Capability;Owner;Cost;Maturity\n'
+  write('2025.csv', head + 'Shop;Buy;Ann;12,2;2\nShop;Sell;Bo;4;3\nShop;Ads;Bo;3,1;3\n')
+  write('2026.csv', head + 'Shop;Buy;Ann;10,8;3\nShop;Sell;Ann;4;3\nShop;Help;Bo;5,2;1\n')
+  const page = await text('compare', '2025.csv', '2026.csv', '--out', 'changes.html')
+  assert.match(page, /^3 capabilities before, 3 now/)
+  assert.match(page, /^- Help `help` \(Cost 5\.2, Maturity 1, Owners Bo\)$/m)
+  assert.match(page, /^- Ads `ads` \(Cost 3\.1, Maturity 3, Owners Bo\)$/m)
+  assert.match(page, /^- Cost: 1 change\. The sum goes from 19\.3 to 20\. Buy from 12\.2 to 10\.8$/m)
+  assert.match(page, /^- Owners: 1 change\. Sell from Bo to Ann$/m)
+  assert.match(page, /^Wrote .+changes\.html/m)
+  assert.ok(read('changes.html').includes('redline'))
+})
+
+test('a page and a deck take the words of the user, for all and for one view', async () => {
+  const bank = 'sample:retail-bank'
+  const words = [
+    '--title',
+    'The board',
+    '--title',
+    'map=We do 87 things',
+    '--text',
+    'map=Payments is strong.',
+  ]
+  await text('draw', bank, '--view', 'map,relief', ...words, '--text', 'In short.', '--out', 'own.html')
+  const page = read('own.html')
+  assert.match(page, /<h1 class="own">The board<\/h1>/)
+  for (const own of ['We do 87 things', 'Payments is strong.', '<p class="own-text">In short.</p>'])
+    assert.ok(page.includes(own), own)
+  const deck = await text(
+    'draw',
+    bank,
+    '--view',
+    'map,relief',
+    ...words,
+    '--text',
+    'In short.',
+    '--out',
+    'own.pptx',
+  )
+  assert.match(deck, /own\.pptx \(.+, 3 slides\)/)
+  assert.match(deck, /^The cover has: In short\.$/m)
+  // Without a cover, a sentence for no slide does not go away without a word.
+  const two = await text('draw', bank, '--view', 'map,relief', '--text', 'In short.', '--out', 'two.pptx')
+  assert.match(two, /two\.pptx \(.+, 2 slides\)/)
+  assert.match(two, /The deck does not have: In short\./)
+  const { stderr } = await run(['draw', bank, '--view', 'map', '--title', 'iris=No'], { code: 2 })
+  assert.match(stderr, /--title has words for iris, and --view does not have it/)
+})
+
+test('a picture can have the gap, the owners and red for low', async () => {
+  const bank = 'sample:retail-bank'
+  const words = ['draw', bank, '--view', 'map', '--theme', 'traffic']
+  const gap = await text(...words, '--by', 'color=gap', '--by', 'list=owners', '--out', 'gap.svg')
+  assert.match(gap, /The lowest maturity minus target is -2\.5: /)
+  assert.match(gap, /^gap is the maturity minus the target here/m)
+  assert.match(read('gap.svg'), /Maturity minus target/)
+  assert.match(read('gap.svg'), /Group risk/)
+  const { stderr } = await run(['draw', 'sample:airline', '--view', 'map', '--by', 'color=owners'], {
+    code: 2,
+  })
+  assert.match(stderr, /--by list=owners/)
+})
+
+test('a sheet in Danish needs no roles', async () => {
+  write(
+    'udtræk.csv',
+    'Område;Kapabilitet;Ansvarlig;Nu;Mål;Udgift 2026 (mio);Systemer\n' +
+      'Drift;Lager;Logistik;1,9;4;18,3;ERP\nDrift;Forsyning;Logistik;2,4;4;22,7;ERP\n' +
+      'Salg;Data;Digital;1,2;4;4,4;CRM\nSalg;Butik;Butikker;2,1;3;n/a;CRM\n',
+  )
+  const { rows } = await json(
+    'query',
+    'udtræk.csv',
+    '--where',
+    'gap>1.5',
+    '--by',
+    'owners',
+    '--sort',
+    '-cost',
+  )
+  assert.equal(rows[0].name, 'Logistik')
+  assert.equal(Object.values(rows[0]).includes(41), true)
+  // A note says which capability has the fault.
+  assert.match(await text('inspect', 'udtræk.csv'), /one value is not a number.+n\/a \(Butik\)/)
+})
+
+test('a question in plain words finds the view, also for one domain', async () => {
+  const bank = 'sample:retail-bank'
+  const firstOf = async (question) =>
+    (await json('views', bank, '--ask', question)).views.map((v) => v.view)[0]
+  assert.equal(await firstOf('what do we do'), 'map')
+  assert.equal(await firstOf('what can stop us'), 'shockwave')
+  assert.equal(await firstOf('where do we spend most, and are we good at it?'), 'relief')
+  const part = await text('views', bank, '--ask', 'How far is Risk and compliance from the target?')
+  assert.match(part, /this is about that part alone \(--focus risk-compliance\)/)
+  assert.match(part, /--focus risk-compliance --view iris/)
+})
+
 test('query does not say 0 when the test cannot work', async () => {
   write(
     'words.csv',
@@ -289,17 +439,18 @@ test('a large model gives short answers', async () => {
   const bank = 'sample:universal-bank'
   await Promise.all(
     [
-      [2900, 'inspect', bank],
+      [3100, 'inspect', bank],
       [800, 'tree', bank],
       [4200, 'tree', bank, '--level', '5'],
       [1600, 'find', bank, 'risk'],
       [2600, 'show', bank, '9.4'],
+      [3600, 'show', bank, '9'],
       [2300, 'query', bank, '--sort', '-cost'],
       [9500, 'views', bank],
       [2600, 'views', bank, '--ask', 'where does the money go'],
       [1100, 'draw', bank, '--view', 'iris'],
       [2700, 'simulate', bank, '--fail', '11.4'],
-      [1300, 'rank', bank],
+      [1500, 'rank', bank],
     ].map(async ([most, ...args]) => {
       const { length } = await text(...args)
       assert.ok(length > 200 && length < most, `${args.join(' ')}: ${length} characters`)
@@ -347,18 +498,40 @@ test('compare and inspect can stop a build', async () => {
 
 test('the picture of a failure has the same answer as its text', async () => {
   const words = ['sample:retail-bank', '--fail', 'operations-tech', '--hours', '24']
-  for (const more of [[], ['--cold-start', '4']]) {
-    const answer = await json('simulate', ...words, ...more)
-    const next = answer.next.find((n) => / draw /.test(n))
-    const help = /--set help=(\d*)/.exec(next)[1]
-    assert.equal(help, more[1] ?? '')
+  const picture = join(folder, 'failure.svg')
+  for (const [help, ...more] of [['4'], ['8', '--cold-start', '8'], ['', '--cold-start', 'never']]) {
+    const answer = await json('simulate', ...words, ...more, '--out', picture)
+    assert.deepEqual(
+      answer.files.map((f) => f.path),
+      [picture],
+    )
     const drawn = await text(
       'draw',
       ...['sample:retail-bank', '--view', 'outage', '--set', 'capability=operations-tech'],
-      ...['--set', 'hours=24', '--set', 'help=' + help, '--out', join(folder, 'failure.svg')],
+      ...['--set', 'hours=24', '--set', 'help=' + help],
     )
     assert.ok(drawn.includes(answer.findings[0].text), help)
   }
+  // Two loops never start again without help, and with help all is well after some hours.
+  const never = await text('simulate', ...words, '--cold-start', 'never')
+  assert.match(never, /^Nobody helps the loops here/m)
+  assert.doesNotMatch(never, /All capabilities work again/)
+  assert.match(await text('simulate', ...words), /^People start the loops by hand after 4 h\./m)
+  await run(['simulate', ...words, '--cold-start', 'soon'], { code: 2 })
+  // The time of day is in the sentences, in the rows and in the picture.
+  const morning = await text(
+    'simulate',
+    ...words.slice(0, 3),
+    '--hours',
+    '8',
+    '--at',
+    '09:00',
+    '--out',
+    picture,
+  )
+  assert.match(morning, /^# Technology operations stops at 09:00 for 8 h, until 17:00$/m)
+  assert.match(morning, /The repair is ready at 17:00\./)
+  assert.match(readFileSync(picture, 'utf8'), />10:00</)
 })
 
 test('simulate and rank agree with the library', async () => {
@@ -367,13 +540,16 @@ test('simulate and rank agree with the library', async () => {
   const right = simulate(bank, { fail: { id: 'payment-processing', hours: 8 } })
   const page = await text('simulate', 'sample:retail-bank', '--fail', 'Payment processing', '--hours', '8')
   for (const f of right.findings) assert.ok(page.includes(f.text), f.text)
-  const { worst } = await json('rank', 'sample:retail-bank', '--limit', '5')
-  assert.deepEqual(
-    worst.map((w) => w.id),
-    rank(bank, { hours: 24 })
-      .slice(0, 5)
-      .map((w) => w.id),
-  )
+  // People help a loop after 4 hours, as in the view of the outage. Without help is a choice.
+  for (const [coldStart, ...more] of [[4], [undefined, '--cold-start', 'never']]) {
+    const { worst } = await json('rank', 'sample:retail-bank', '--limit', '5', ...more)
+    assert.deepEqual(
+      worst.map((w) => w.id),
+      rank(bank, { hours: 24, coldStart })
+        .slice(0, 5)
+        .map((w) => w.id),
+    )
+  }
   assert.match(await text('rank', 'sample:retail-bank', '--of', 'systems'), /--fail systems\//)
   // The airline has delays, and no restart times and no tolerance.
   assert.match(await text('rank', 'sample:airline'), /Doubt: the model has no restart times.+no tolerance/)

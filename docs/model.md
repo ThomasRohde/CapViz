@@ -151,7 +151,7 @@ A set is a list of things that use or change capabilities. CapViz knows five rol
 
 ## An earlier version
 
-Put the earlier model in `baseline`. The [redline](views.md#redline) then shows what is new, what is gone, what has a new name and what moved. The same id means the same capability, so give each capability an id.
+Put the earlier model in `baseline`. The [redline](views.md#redline) then shows what is new, what is gone, what has a new name, what moved, and which values changed. The same id means the same capability, so give each capability an id.
 
 ```json
 {
@@ -167,6 +167,13 @@ import { compare, createAtlas } from '@trohde/capviz'
 
 for (const change of compare(createAtlas(before), createAtlas(after)))
   console.log(change.kind, change.name) // renamed Crew Planning, added Fuel Management
+```
+
+`compareValues` takes the same two atlases. It gives each attribute and each list that is not the same, such as the cost or the owners. `before` and `after` are the sum of a cost or the mean of a maturity, and `steps` has each capability with its value before and after:
+
+```js
+for (const { label, before, after, steps } of compareValues(createAtlas(old), createAtlas(now)))
+  console.log(label, before, after, steps.length) // Cost 114.8 118.3 3
 ```
 
 ## A sheet

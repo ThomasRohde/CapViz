@@ -385,12 +385,14 @@ export async function rank(input: Input): Promise<Result> {
       ? `With 8 hours in place of ${number(hours)}, the worst three are the same capabilities.`
       : `With 8 hours in place of ${number(hours)}, the worst three are ${names(brief)}. Use --hours for another time.`)
   // What the worst failure does, so that nobody has to ask for it.
-  const worst = shown.length
-    ? simulateFailure(atlas, {
-        ...setup(input),
-        fail: { id: set ? `${set.id}/${shown[0].id.replace(`${set.id}/`, '')}` : shown[0].id, hours },
-      }).findings.slice(0, 3)
-    : []
+  const failures = shown.slice(0, 3).map(({ id }) =>
+    simulateFailure(atlas, {
+      ...setup(input),
+      fail: { id: set ? `${set.id}/${id.replace(`${set.id}/`, '')}` : id, hours },
+    }),
+  )
+  const worst = failures[0]?.findings.slice(0, 3) ?? []
+  const loops = failures.some((f) => f.deadlocks.length)
   return {
     text: [
       `Each of ${number(all.length)} ${set ? set.label.toLowerCase() : 'capabilities'} stops for ${h(hours)}. The worst by ${by === 'loss' ? 'loss (hours down times the importance)' : by === 'others' ? 'the number that stops too' : 'the number that is down too long'}:`,
@@ -407,9 +409,13 @@ export async function rank(input: Input): Promise<Result> {
       ),
       `${number(harmless)} of ${number(all.length)} stop nothing else.`,
       ...(again ? [again] : []),
-      cold === undefined
-        ? 'Nobody helps a loop here (capabilities that need each other), so it cannot start again.'
-        : `Capabilities that need each other are a loop. People start it by hand after ${h(cold)}: --cold-start HOURS, or never.`,
+      ...(loops
+        ? [
+            cold === undefined
+              ? 'Nobody helps a loop here (capabilities that need each other), so it cannot start again.'
+              : `Capabilities that need each other are a loop. People start it by hand after ${h(cold)}: --cold-start HOURS, or never.`,
+          ]
+        : []),
       ...(worst.length ? ['The first one in words:', ...worst.map((f) => '- ' + line(f.text))] : []),
       ...(guess.length ? [`Doubt: ${guess.join('; ')}.`] : []),
       ...readAs(source),
