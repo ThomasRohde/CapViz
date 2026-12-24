@@ -2,7 +2,7 @@
 name: pick-capability-view
 description: Choose how to show a business capability model. Reads the shape of the data, asks the user what the picture must say and who will see it, and recommends one CapViz view with a picture made from their own data. Use when a person has capabilities (a capability map, an Excel or CSV export, an ArchiMate file or CapViz JSON) and asks which view, map, chart or diagram fits, how to visualise them, or what they can show about cost, maturity, gaps, dependencies, outages, owners, products or change. Also use when a person wants a CapViz page, picture or slide and has not chosen the view.
 license: MIT
-compatibility: The program needs Node.js 22 or newer, and npx gets it from npm the first time. Without Node.js, use the notes in references/.
+compatibility: Needs Node.js 22 or newer, and npx gets the program from npm the first time. Or the program capviz, which needs nothing. Without both, use the notes in references/.
 ---
 
 # Pick a view for a capability model
@@ -20,7 +20,7 @@ npx -y @trohde/capviz@latest inspect capabilities.xlsx
 npx -y @trohde/capviz@latest views capabilities.xlsx
 ```
 
-Below, `capviz` means `npx -y @trohde/capviz@latest`. If there is a file `scripts/capviz.mjs` in this folder or in the folder of the skill `capviz` beside it, use `node` with that file. It is the same program, and it needs no network. The program runs on this computer and sends no data.
+Below, `capviz` means `npx -y @trohde/capviz@latest`. If there is a file `scripts/capviz.mjs` in this folder or in the folder of the skill `capviz` beside it, use `node` with that file. It is the same program, and it needs no network. If `capviz --version` answers with 1.2.0 or higher, use `capviz`. The program runs on this computer and sends no data.
 
 `inspect` prints what the model has: the levels, the attributes, the sets and the links. `views` prints each view that the data fills. **Says** is the first fact that the view tells about this data. **Doubt** is a reason not to use it here. At the end, it tells which data opens more views.
 
@@ -28,7 +28,7 @@ Then check how CapViz read the file. Are the domains correct? Does each importan
 
 **No file yet?** Go to step 2. Then tell the user which columns the view needs. The notes have this under **How to add it**. In a sheet, the columns Owner, Systems, Products, Journeys and Projects become sets, with a semicolon between two names. The column Needs becomes links, such as `Crew Rostering (6 h)`.
 
-**You cannot run the program?** Read the names of the columns, and compare them with **Needs** in the notes.
+**You cannot run the program?** Without Node.js, there is [a complete program for Windows, Mac and Linux](https://github.com/ThomasRohde/CapViz/releases/latest). Ask the user before you get it. If that is not possible, read the names of the columns, and compare them with **Needs** in the notes.
 
 ## 2. Ask the user
 

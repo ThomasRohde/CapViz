@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 (2026-12-24)
+
+**The command line as a program that needs no Node.js**
+
+- [The release on GitHub](https://github.com/ThomasRohde/CapViz/releases/latest) has one program for Windows, one for a Mac with Apple silicon and one for Linux. Get it, open it in a terminal, and use the same commands. [How to start it](docs/cli.md#a-program-without-node).
+- The skills use an installed `capviz` before they get the package from npm.
+
 ## 1.2.0 (2026-12-24)
 
 **A command line for AI assistants, people and scripts**

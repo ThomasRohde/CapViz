@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path'
 import { ModelError } from '../base.js'
 import { parse } from './args.js'
 import { commands } from './commands.js'
-import { Fail, exits, host, listed, near, run, useHost } from './kit.js'
+import { Fail, alone, exits, host, listed, near, run, useHost } from './kit.js'
 import type { Host, Result } from './kit.js'
 import { first, help } from './learn.js'
 
@@ -68,7 +68,7 @@ const engine: Readonly<Record<string, string>> = {
 }
 function runEngine(words: readonly string[]): number {
   const program = resolve(dirname(host().file), '../../cli/capviz.mjs')
-  if (!existsSync(program))
+  if (alone() || !existsSync(program))
     throw new Fail(
       'no-engine',
       `${words[0] ?? 'engine'} is a command of the layout engine, which is only in the npm package. ${engine[words[0]] ?? ''}`.trim(),
