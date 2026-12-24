@@ -419,7 +419,7 @@ export async function convert(input: Input): Promise<Result> {
   if (out === '-') return { text: String(data).trimEnd(), data: JSON.parse(String(data)) as Result['data'] }
   const file = save(out, data, source)
   const text = [
-    `Wrote ${file.path} (${sizeOf(file.bytes)}): ${many(atlas.total, 'name')} in ${many(atlas.domains.length, 'domain')}.`,
+    `Wrote ${file.path} (${sizeOf(file.bytes)}): ${many(atlas.total, 'name')} in ${many(atlas.domains.length, atlas.topLevel)}.`,
     ...(lost.length
       ? [
           `This kind of file does not keep ${listed(lost)}. JSON keeps all${kind === 'xlsx' || lost.length < 2 ? '' : ', and .xlsx keeps more'}.`,

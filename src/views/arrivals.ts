@@ -131,7 +131,7 @@ function timeText(set: ItemSet, time: number | undefined) {
 }
 
 const letterOf = (domain: Node) => {
-  const i = domain.index
+  const i = domain.tone
   return String.fromCharCode(65 + (i % 26)) + (i < 26 ? '' : Math.floor(i / 26) + 1)
 }
 

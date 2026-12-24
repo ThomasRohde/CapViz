@@ -1,6 +1,8 @@
 import { guessRole, setRoles } from './roles.js'
 import { ModelError } from './types.js'
 import type { CapabilityInput, Issue, LinkInput, MeasureInput, ModelInput, SetInput } from './types.js'
+import { Places } from './places.js'
+import { plain } from './words.js'
 
 export type Row = Record<string, unknown>
 
@@ -206,11 +208,6 @@ export interface KnownColumns {
   lists: ReadonlyMap<string, ListColumn>
 }
 
-const plain = (s: string) =>
-  s
-    .normalize('NFC')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]/gu, '')
 const slug = (s: string) =>
   s
     .normalize('NFKD')
@@ -404,6 +401,9 @@ export function fromTable(
     return id
   }
   const issues: Issue[] = []
+  // Without a function that listens, the sentence is in the issues of the atlas.
+  const say =
+    note ?? ((message: string) => void issues.push({ code: 'repeated-row', severity: 'warning', message }))
   /** The id in a row. When another row has it, the capability gets a new one, and the user hears about it. */
   const ownId = (base: string, name: string) => {
     const id = unique(base)
@@ -419,8 +419,9 @@ export function fromTable(
   if (cols.parent || cols.outline || cols.coded) {
     const label = cols.label ?? 'name'
     const nodes = new Map<string, Draft>()
-    const names = new Map<string, Draft>()
-    const made = rows.map((r) => {
+    /** The rows with each name. */
+    const names = new Map<string, number[]>()
+    const made = rows.map((r, i) => {
       const { [label]: name, ...rest } = r
       const code = cols.id && r[cols.id]
       const id =
@@ -430,11 +431,35 @@ export function fromTable(
       if (cols.outline) delete rest[cols.outline]
       const n: Draft = { ...clean(rest), id, name: String(name ?? id) }
       nodes.set(id, n)
-      names.set(n.name, n)
+      const same = names.get(n.name)
+      if (same) same.push(i)
+      else names.set(n.name, [i])
       return n
     })
     const codes = new Map(cols.coded && cols.id ? rows.map((r, i) => [codeOf(r[cols.id!]), made[i]]) : [])
     const open: Draft[] = []
+    const unclear = new Set<string>()
+    /** The parent with this name. When some rows have it, the last one above the row is the most likely one. */
+    const byParent = (name: string, i: number): Draft | undefined => {
+      const same = names.get(name)
+      if (!same) return undefined
+      const others = same.length > 1 ? same.filter((y) => y !== i) : same
+      if (others.length > 1 && !unclear.has(name)) {
+        unclear.add(name)
+        issues.push({
+          code: 'ambiguous-name',
+          severity: 'warning',
+          id: made[others[0]].id,
+          message:
+            others.length +
+            ' capabilities have the name ' +
+            name +
+            ', and it is also the parent of other rows. CapViz uses the last one above each row. To choose, ' +
+            'give the capabilities an ID',
+        })
+      }
+      return made[others.filter((y) => y < i).pop() ?? others[0]]
+    }
     const parentOf = (r: Row, i: number): Draft | undefined => {
       if (cols.coded) {
         for (let c = upper(codeOf(r[cols.id!])); c; c = upper(c)) if (codes.has(c)) return codes.get(c)
@@ -448,7 +473,7 @@ export function fromTable(
       }
       const p = r[cols.parent!]
       if (p === undefined) return undefined
-      const found = nodes.get(String(p)) ?? names.get(String(p))
+      const found = (cols.id && nodes.get(String(p))) ?? byParent(String(p), i) ?? nodes.get(String(p))
       if (found) return found
       throw new ModelError(
         'unknown-parent',
@@ -470,13 +495,15 @@ export function fromTable(
     if (count !== made.length)
       throw new ModelError('parent-loop', 'Some capabilities are their own ancestor')
     dropRepeats(roots)
-    return withLists({ ...about, roots, ...(issues.length ? { issues } : {}) }, known)
+    return withLists({ ...about, roots, ...(issues.length ? { issues } : {}) }, known, !!cols.id)
   }
   const levels = cols.levels ?? []
   if (!levels.length) throw new ModelError('no-levels', 'The table has no column with capability names')
   const paths = pathsOf(rows, levels)
   const filled = new Set<Draft>()
-  const twice = new Map<Draft, string>()
+  /** Capabilities in more than one row: with different values, and without. */
+  const differ = new Map<Draft, string>()
+  const again = new Map<Draft, string>()
   for (const [y, r] of rows.entries()) {
     const path = paths[y]
     if (!path) continue
@@ -500,27 +527,38 @@ export function fromTable(
     if (id && node!.id !== id) node!.id = ownId(id, node!.name)
     const own = Object.entries(clean(rest))
     const before = node as unknown as Row
+    let more = false
     for (const [k, v] of own) {
       const old = before[k]
       const differs = old !== undefined && old !== v
       // A sheet can have one row for each system of a capability. Then the names come together.
-      if (differs && typeof old === 'string' && (needs.includes(plain(k)) || setRole(k)))
+      if (differs && typeof old === 'string' && (needs.includes(plain(k)) || setRole(k))) {
+        more = true
         before[k] = old.split('; ').includes(String(v)) ? old : old + '; ' + String(v)
-      else {
-        if (differs) twice.set(node!, path.join(' / '))
+      } else {
+        if (differs) differ.set(node!, path.join(' / '))
         before[k] = v
       }
     }
-    if (filled.has(node!) && !own.length) twice.set(node!, path.join(' / '))
+    if (filled.has(node!) && !more) again.set(node!, path.join(' / '))
     filled.add(node!)
   }
-  if (twice.size)
-    note?.(
-      [...twice.values()].slice(0, 3).join(', ') +
-        (twice.size > 3 ? ' and ' + (twice.size - 3) + ' more' : '') +
-        (twice.size === 1 ? ' is' : ' are') +
-        ' in more than one row with different values. The last value stays',
+  for (const node of differ.keys()) again.delete(node)
+  const tell = (found: ReadonlyMap<Draft, string>, what: string) => {
+    if (!found.size) return
+    const names = [...found.values()].slice(0, 3).join(', ')
+    const rest = found.size > 3 ? ' and ' + (found.size - 3) + ' more' : ''
+    say(
+      names +
+        rest +
+        (found.size === 1 ? ' is' : ' are') +
+        ' in more than one row' +
+        what +
+        '. Give each capability its own name or its own ID, if these are different capabilities',
     )
+  }
+  tell(differ, ' with different values. The last value stays')
+  tell(again, '. CapViz makes one capability of these rows')
   const finish = (n: Draft, prefix: string) => {
     if (!n.id) n.id = unique(used.has(slug(n.name)) && prefix ? prefix + '-' + slug(n.name) : slug(n.name))
     if (!n.children?.length) delete n.children
@@ -528,7 +566,7 @@ export function fromTable(
   }
   roots.forEach((r) => finish(r, ''))
   dropRepeats(roots)
-  return withLists({ ...about, roots, ...(issues.length ? { issues } : {}) }, known)
+  return withLists({ ...about, roots, ...(issues.length ? { issues } : {}) }, known, !!cols.id)
 }
 
 /**
@@ -590,56 +628,80 @@ const needs = [
 const setRole = (key: string) =>
   [key, key + 's', key + 'es'].map((w) => guessRole(w, undefined, setRoles)).find(Boolean)
 
+const usual = /[;|\n]/
+/** The parts between the commas. A comma in brackets, such as in `Cards (1,5 h)`, is not between two names. */
+function commas(text: string): string[] {
+  const parts: string[] = []
+  let depth = 0,
+    start = 0
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '(') depth++
+    else if (text[i] === ')') depth = Math.max(0, depth - 1)
+    else if (text[i] === ',' && !depth) {
+      parts.push(text.slice(start, i))
+      start = i + 1
+    }
+  }
+  return depth ? text.split(',') : [...parts, text.slice(start)]
+}
+const numberAtEnd = /\s*\(\d[^()]*\)\s*$/
+
 /**
- * The sign between two names in a column. Without a semicolon, a comma counts when it gives names that
- * occur in more than one cell: `SAP, Salesforce` and `SAP` are two systems.
+ * True when a comma is the sign between two names in a column. Without a semicolon, it is when it gives names
+ * that occur in more than one cell: `SAP, Salesforce` and `SAP` are two systems. `Search (1), Pay (2)` are two
+ * steps, because each one has its number.
  */
-function separator(cells: readonly string[], role: string | undefined) {
-  const usual = /[;|\n]/
-  if (role === 'units' || cells.some((c) => usual.test(c))) return usual
+function byComma(cells: readonly string[], role: string | undefined) {
+  if (role === 'units' || cells.some((c) => usual.test(c))) return false
   const seen = new Map<string, number>()
-  for (const c of cells)
-    for (const p of new Set(c.split(',').map(plain))) seen.set(p, (seen.get(p) ?? 0) + 1)
-  return cells.some((c) => c.includes(',') && c.split(',').some((p) => seen.get(plain(p))! > 1))
-    ? /,/
-    : usual
+  const split = cells.map((c) =>
+    commas(c).map((p) => ({ text: p, key: plain(p.replace(numberAtEnd, '')) })),
+  )
+  for (const parts of split)
+    for (const p of new Set(parts.map((q) => q.key))) seen.set(p, (seen.get(p) ?? 0) + 1)
+  return split.some(
+    (parts) =>
+      parts.length > 1 &&
+      (parts.some((p) => p.key && seen.get(p.key)! > 1) || parts.every((p) => numberAtEnd.test(p.text))),
+  )
 }
 
+interface Entry {
+  name: string
+  number?: number
+  hours?: number
+}
 /** One entry of a cell, such as `Core banking` or `Payment initiation (4 h)`. */
-function entries(cell: unknown, between: RegExp) {
-  return String(cell)
-    .split(between)
+function entry(text: string): Entry {
+  const m = /^(.*?)\s*\((\d+(?:[.,]\d+)?)\s*([a-z]*)\)$/i.exec(text)
+  if (!m) return { name: text }
+  const unit = m[3].toLowerCase()
+  const hours = unit.startsWith('d') ? 24 : unit.startsWith('w') ? 168 : unit.startsWith('m') ? 1 / 60 : 1
+  return { name: m[1], number: Number(m[2].replace(',', '.')), hours }
+}
+const parts = (cell: unknown, split: (text: string) => string[] = (t) => t.split(usual)) =>
+  split(String(cell))
     .map((s) => s.trim())
     .filter((s) => s && !blank.test(s))
-    .map((s) => {
-      const m = /^(.*?)\s*\((\d+(?:[.,]\d+)?)\s*([a-z]*)\)$/i.exec(s)
-      if (!m) return { name: s }
-      const unit = m[3].toLowerCase()
-      const hours = unit.startsWith('d')
-        ? 24
-        : unit.startsWith('w')
-          ? 168
-          : unit.startsWith('m')
-            ? 1 / 60
-            : 1
-      return { name: m[1], number: Number(m[2].replace(',', '.')), hours }
-    })
-}
 
 /**
  * Change columns with lists into sets and links. A column such as `Owner`, `Systems` or `Journeys` holds
  * names with a semicolon between them. A column such as `Needs` holds other capabilities. A number in
- * brackets is the position in a journey, or the delay of a link.
+ * brackets is the position in a journey, or the delay of a link. `coded` is true when the file has ids of its own.
  */
-export function withLists(model: ModelInput & { roots: Draft[] }, known?: KnownColumns): ModelInput {
+export function withLists(
+  model: ModelInput & { roots: Draft[] },
+  known?: KnownColumns,
+  coded = true,
+): ModelInput {
   const all: Draft[] = []
   const walk = (n: Draft) => {
     all.push(n)
     n.children?.forEach(walk)
   }
   model.roots.forEach(walk)
-  const byName = new Map(all.flatMap((n) => [[plain(n.id), n.id] as const, [plain(n.name), n.id] as const]))
-  const exact = new Map(all.flatMap((n) => [[n.name, n.id] as const, [n.id, n.id] as const]))
+  const places = new Places(model.roots, coded)
+  const issues: Issue[] = []
   const sets: Record<string, SetInput> = {}
   const links: LinkInput[] = []
   for (const key of new Set(all.flatMap((n) => Object.keys(n)))) {
@@ -649,25 +711,26 @@ export function withLists(model: ModelInput & { roots: Draft[] }, known?: KnownC
     const list = known?.lists.get(key)
     if (!list && own.some((n) => typeof n[key] !== 'string')) continue
     const role = list ? list.role : setRole(key)
-    const between = list
-      ? /;/
-      : separator(
-          own.map((n) => n[key] as string),
-          role,
-        )
+    const cells = own.map((n) => n[key] as string)
     if (!list && needs.includes(plain(key))) {
+      const comma = byComma(cells, role)
       for (const n of own)
-        for (const e of entries(n[key], between)) {
-          const from = exact.get(e.name) ?? byName.get(plain(e.name)) ?? e.name
-          links.push({ from, to: n.id, ...(e.number === undefined ? {} : { delay: e.number * e.hours }) })
-        }
+        for (const text of parts(n[key]))
+          for (const { name, id, number, hours } of suppliers(text, n.id, places, comma))
+            links.push({
+              from: id ?? name,
+              to: n.id,
+              ...(number === undefined ? {} : { delay: number * hours! }),
+            })
     } else {
       if (!list && (!role || guessRole(key, undefined))) continue
+      const split = list ? (t: string) => t.split(';') : byComma(cells, role) ? commas : undefined
       const items = new Map<string, { id: string; number: number }[]>()
       own.forEach((n, i) => {
-        for (const e of entries(n[key], between))
+        for (const e of parts(n[key], split).map(entry))
           items.set(e.name, [...(items.get(e.name) ?? []), { id: n.id, number: e.number ?? i }])
       })
+      if (!list && split !== commas) issues.push(...withCommas(key, role, items))
       sets[list?.id ?? slug(key)] = {
         label: list?.label ?? (/(s|ed|by)$/i.test(key) ? key : key + 's'),
         ...(role ? { role } : {}),
@@ -680,11 +743,66 @@ export function withLists(model: ModelInput & { roots: Draft[] }, known?: KnownC
     }
     for (const n of own) delete (n as Record<string, unknown>)[key]
   }
+  const told = [...(model.issues ?? []), ...places.issues(), ...issues]
   return {
     ...model,
     ...(Object.keys(sets).length ? { sets } : {}),
     ...(links.length ? { links } : {}),
+    ...(told.length ? { issues: told } : {}),
   }
+}
+
+/**
+ * The capabilities that one entry of a column such as `Needs` names. A name can have a comma, and a comma can
+ * also stand between two names. The names in the model tell which one it is.
+ */
+function suppliers(text: string, to: string, places: Places, comma: boolean): (Entry & { id?: string })[] {
+  const look = (part: string) => {
+    const whole = places.nearest(part, to)
+    if (whole) return { name: part, id: whole }
+    const e = entry(part)
+    const id = e.number === undefined ? undefined : places.nearest(e.name, to)
+    return id ? { ...e, id } : undefined
+  }
+  const whole = look(text)
+  if (whole) return [whole]
+  const pieces = text.split(',')
+  const found: (Entry & { id?: string })[] = []
+  for (let i = 0; i < pieces.length; ) {
+    let next: (Entry & { id?: string }) | undefined
+    // The longest name first, so that `Cards, wallets` stays one name. One more comma can be in its delay.
+    let end = Math.min(pieces.length, i + places.commas + 2)
+    for (; end > i; end--) {
+      next = look(pieces.slice(i, end).join(',').trim())
+      if (next) break
+    }
+    if (!next) end = i + 1
+    const rest = pieces[i].trim()
+    if (next) found.push(next)
+    else if (rest && !blank.test(rest)) found.push(entry(rest))
+    i = end
+  }
+  if (found.some((e) => e.id)) return found
+  return comma ? parts(text, commas).map(entry) : [entry(text)]
+}
+
+/** Tell about names with a comma, when they can be two names. */
+function withCommas(key: string, role: string | undefined, items: ReadonlyMap<string, unknown>): Issue[] {
+  const own = new Set([...items.keys()].map(plain))
+  const doubt = [...items.keys()].filter((name) => {
+    const pieces = commas(name)
+    // `Smith, Ann` is one person. `Ann, Bo` is two when another cell has only `Ann`.
+    return pieces.length > 1 && (role !== 'units' || pieces.some((p) => own.has(plain(p))))
+  })
+  if (!doubt.length) return []
+  const more = doubt.length > 1 ? ' and ' + (doubt.length - 1) + ' more like it' : ''
+  return [
+    {
+      code: 'comma-in-name',
+      severity: 'warning',
+      message: `${key}: CapViz reads "${doubt[0]}"${more} as one name. Put a semicolon between two names`,
+    },
+  ]
 }
 
 /** Add columns from another table to a model. The model does not change. */

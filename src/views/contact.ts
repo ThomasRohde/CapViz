@@ -276,7 +276,7 @@ export const contact = defineView({
     })
     c.legends.push({
       type: 'items',
-      items: [{ label: 'Border of a domain on the traffic line', color: c.ink, shape: 'ring' }],
+      items: [{ label: 'Border of a ' + c.top + ' on the traffic line', color: c.ink, shape: 'ring' }],
     })
     if (seams.length > 1) {
       const order = [...seams].sort((a, b) => a.v - b.v)

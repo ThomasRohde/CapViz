@@ -614,10 +614,11 @@ function toModel(source: Source, options: ArchimateOptions): ModelInput {
   // An element says more than a name in a property, so it is first.
   const allSets = { ...sets, ...lists.sets, ...sets }
   const allLinks = [...(lists.links ?? []), ...links]
+  const told = [...issues, ...(lists.issues ?? [])]
   return {
     ...lists,
     ...(Object.keys(allSets).length ? { sets: allSets } : {}),
     ...(allLinks.length ? { links: allLinks } : {}),
-    ...(issues.length ? { issues } : {}),
+    ...(told.length ? { issues: told } : {}),
   }
 }

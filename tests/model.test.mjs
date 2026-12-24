@@ -328,3 +328,158 @@ test('a sheet does not lose a row without a word', () => {
   assert.deepEqual(bare.values, [3, 2, 4])
   assert.match(bare.notes.join(), /first row looks like data/)
 })
+
+const modelOf = (text, options) => fromTable(parseTable(text), options)
+const linksOf = (model) => (model.links ?? []).map((l) => [l.from, l.to, ...(l.delay ? [l.delay] : [])])
+const issuesOf = (model) => createAtlas(model).issues.map((i) => i.code)
+
+test('a comma between two names in Needs gives two links, and a comma in a name does not', () => {
+  const model = modelOf(
+    [
+      'Domain,Capability,Needs',
+      'Pay,"Cards, wallets",',
+      'Pay,Transfers,"Cards, wallets"',
+      'Risk,Fraud,"Cards, wallets, Transfers"',
+      'Risk,Audit,"Transfers (1,5 h), Fraud (2 d)"',
+      'Risk,Law,"Fraud; Audit, Transfers"',
+    ].join('\n'),
+  )
+  assert.deepEqual(linksOf(model), [
+    ['cards-wallets', 'transfers'],
+    ['cards-wallets', 'fraud'],
+    ['transfers', 'fraud'],
+    ['transfers', 'audit', 1.5],
+    ['fraud', 'audit', 48],
+    ['fraud', 'law'],
+    ['audit', 'law'],
+    ['transfers', 'law'],
+  ])
+  assert.deepEqual(issuesOf(model), [])
+  // One name is wrong. The other link stays, and the atlas tells about the wrong one.
+  const wrong = createAtlas(modelOf('Capability,Needs\nCards,\nFraud,"Cards, Transfer"'))
+  assert.equal(wrong.links.length, 1)
+  assert.match(wrong.issues[0].message, /points to Transfer,/)
+  // A cell with very many commas needs little time.
+  const start = performance.now()
+  modelOf('Capability,Needs\n"A, b, c, d, e, f, g, h, i",\nFraud,"' + 'x,'.repeat(50000) + 'y"')
+  assert.ok(performance.now() - start < 2000)
+})
+
+test('a name in Needs that two domains have goes to the nearest one, with an issue', () => {
+  const rows = (needs, id = '') =>
+    [
+      'Domain,Capability,Needs',
+      'Pay,Reporting,',
+      'Pay,Cards,Reporting',
+      'Risk,Reporting,',
+      'Risk,Fraud,Reporting',
+      'Law,Contracts,' + needs,
+    ]
+      .map((r, i) => (id ? (i ? 'X' + i : id) + ',' + r : r))
+      .join('\n')
+  const near = modelOf(rows('Pay / Reporting'))
+  assert.deepEqual(linksOf(near), [
+    ['reporting', 'cards'],
+    ['risk-reporting', 'fraud'],
+    ['reporting', 'contracts'],
+  ])
+  const [issue, ...others] = createAtlas(near).issues
+  assert.equal(others.length, 0)
+  assert.equal(issue.code, 'ambiguous-name')
+  assert.match(
+    issue.message,
+    /^2 capabilities have the name Reporting: Pay \/ Reporting, Risk \/ Reporting\./,
+  )
+  assert.equal(linksOf(modelOf(rows('risk>reporting')))[2][0], 'risk-reporting')
+  assert.equal(linksOf(modelOf(rows('X1', 'ID')))[2][0], 'X1')
+  // A capability does not need itself, so this name is clear.
+  const other = modelOf('Domain,Capability,Needs\nPay,Reporting,\nRisk,Reporting,Reporting')
+  assert.deepEqual(linksOf(other), [['reporting', 'risk-reporting']])
+  assert.deepEqual(issuesOf(other), [])
+  // Names without capital letters are the same as the ids that CapViz makes.
+  const small = modelOf('Domain,Capability,Needs\npay,reporting,\nrisk,reporting,\nrisk,fraud,reporting')
+  assert.deepEqual(linksOf(small), [['risk-reporting', 'fraud']])
+  assert.deepEqual(issuesOf(small), ['ambiguous-name'])
+})
+
+test('two rows with the same name tell that they become one capability', () => {
+  const codes = (text) => issuesOf(modelOf(text))
+  const same = 'Domain,Capability,Cost\nPay,Reporting,5\nPay,Reporting,'
+  assert.deepEqual(codes(same + '3'), ['repeated-row'])
+  assert.match(createAtlas(modelOf(same + '3')).issues[0].message, /different values. The last value stays/)
+  assert.deepEqual(codes(same + '5'), ['repeated-row'])
+  assert.deepEqual(codes('Domain,Capability\nPay,Cards\nPay,Cards'), ['repeated-row'])
+  // The sentence goes to one place only.
+  const notes = []
+  const told = modelOf(same + '3', { note: (m) => notes.push(m) })
+  assert.equal(notes.length, 1)
+  assert.deepEqual(issuesOf(told), [])
+  // One row for each system is a usual form of a sheet, and two IDs are two capabilities.
+  assert.deepEqual(codes('Capability,Systems\nPayroll,HR\nPayroll,Bank link\nAudit,HR'), [])
+  const two = modelOf('ID,Domain,Capability,Cost\na,Pay,Reporting,5\nb,Pay,Reporting,3')
+  assert.equal(createAtlas(two).leaves.length, 2)
+  assert.deepEqual(issuesOf(two), [])
+})
+
+test('a parent with a name that is not clear is the last one above the row', () => {
+  const model = modelOf(
+    'Name,Parent\nPay,\nReporting,Pay\nDaily,Reporting\nRisk,\nReporting,Risk\nWeekly,Reporting',
+  )
+  assert.deepEqual(
+    model.roots.map((d) => [d.name, d.children[0].children.map((c) => c.name)]),
+    [
+      ['Pay', ['Daily']],
+      ['Risk', ['Weekly']],
+    ],
+  )
+  assert.deepEqual(issuesOf(model), ['ambiguous-name'])
+  // A capability can have the name of its parent.
+  const twin = modelOf('Name,Parent\nPay,\nReporting,Pay\nReporting,Reporting')
+  assert.equal(twin.roots[0].children[0].children[0].name, 'Reporting')
+  assert.deepEqual(issuesOf(twin), [])
+})
+
+test('a list of systems with a comma tells how CapViz reads it', () => {
+  const systems = (text) => {
+    const atlas = createAtlas(modelOf(text))
+    const [set] = atlas.sets.values()
+    return [set.items.map((i) => i.name), atlas.issues.map((i) => i.code)]
+  }
+  assert.deepEqual(systems('Capability,Systems\nA,"SAP, Core"\nB,Visa'), [
+    ['SAP, Core', 'Visa'],
+    ['comma-in-name'],
+  ])
+  assert.deepEqual(systems('Capability,Systems\nA,"SAP, Core"\nB,SAP'), [['SAP', 'Core'], []])
+  assert.deepEqual(systems('Capability,Owner\nA,"Smith, Ann"\nB,"Jones, Bo"'), [
+    ['Smith, Ann', 'Jones, Bo'],
+    [],
+  ])
+  assert.deepEqual(systems('Capability,Owner\nA,"Ann, Bo"\nB,Ann')[1], ['comma-in-name'])
+  assert.deepEqual(systems('Capability,Journeys\nA,"Search (1), Pay (3)"\nB,"Search (2), Pay (1)"'), [
+    ['Search', 'Pay'],
+    [],
+  ])
+})
+
+test('a model with one domain does not call its capabilities domains', () => {
+  const flat = {
+    roots: [{ id: 'p', name: 'Pay', children: ['a', 'b', 'c'].map((id) => ({ id, name: id })) }],
+  }
+  const atlas = createAtlas(flat)
+  assert.equal(atlas.topLevel, 'part')
+  assert.deepEqual(atlas.root, { id: 'p', name: 'Pay' })
+  const kept = createAtlas(flat, { root: true })
+  assert.deepEqual([kept.domains.length, kept.leaves.length, kept.root], [1, 3, undefined])
+  assert.equal(kept.topLevel, 'domain')
+  assert.equal(createAtlas(['a', 'b'].map((id) => ({ id, name: id }))).topLevel, 'part')
+  const deep = createAtlas({
+    roots: [
+      { id: 'x', name: 'X', children: flat.roots },
+      ...flat.roots.map((r) => ({ ...r, id: 'y', children: [] })),
+    ],
+  })
+  assert.equal(deep.topLevel, 'domain')
+  // With one level, the domains have hidden capabilities, so they are still domains.
+  assert.equal(deep.with({ level: 1 }).topLevel, 'domain')
+  assert.equal(deep.with({ focus: 'x' }).topLevel, 'part')
+})

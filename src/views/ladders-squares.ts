@@ -88,7 +88,7 @@ export function fold(
     )
     const first = new Set(order.slice(0, list.length - own < 2 ? list.length : own))
     const rest = list.filter((p) => !first.has(p)).map((p) => p.node!)
-    rest.sort((a, b) => a.domain.index - b.domain.index || a.index - b.index)
+    rest.sort((a, b) => a.domain.tone - b.domain.tone || a.index - b.index)
     const value = list[list.length - 1].value
     const size = Math.ceil(rest.length / shared)
     return [

@@ -631,7 +631,7 @@ function ladders(c: Context, plan: Plan, look: Look, part: number): Child[] {
 /** The trunk, the branches and the leaves of a tree. */
 function growth(c: Context, t: Tree, look: Look): Child[] {
   const crown = leaves(t)
-  const green = look.crowns[t.domain.index % 2]
+  const green = look.crowns[t.domain.tone % 2]
   const stem = trunk(t),
     wood = [stem, ...t.fruits.map((f) => branch(t, f))]
   return [
@@ -656,7 +656,7 @@ function growth(c: Context, t: Tree, look: Look): Child[] {
 /** The fruit, the flowers and all names of a tree. */
 function crop(c: Context, t: Tree, look: Look, size: number): Child[] {
   const hue = c.color(t.domain)
-  const green = look.crowns[t.domain.index % 2]
+  const green = look.crowns[t.domain.tone % 2]
   const word = (f: Fruit | Flower, weight: number, leafy: boolean) => {
     if (!f.label) return false
     const { box, lines, size } = f.label

@@ -375,9 +375,9 @@ export class Context extends Data {
   /** The visible part of the full drawing. It is all of it, unless the view has a `sheet`. */
   readonly window: Box
 
-  /** What the top level is called: a domain, or a part of the opened capability. */
+  /** What the top level is called: a domain, or a part of the opened capability or of a list. */
   get top(): string {
-    return this.atlas.options.focus ? 'part' : 'domain'
+    return this.atlas.topLevel
   }
 
   constructor(

@@ -62,9 +62,7 @@ function split(
 export function splitsOf(data: Data): Split[] {
   const key = ['splits', data.encoding.products, data.encoding.units].join('|')
   return data.atlas.memo(key, () => [
-    ...data.atlas.domains.map((d) =>
-      split(data, d.id, d.short, data.atlas.options.focus ? 'part' : 'domain', d.leaves, new Set()),
-    ),
+    ...data.atlas.domains.map((d) => split(data, d.id, d.short, data.atlas.topLevel, d.leaves, new Set())),
     ...(['products', 'units'] as const).flatMap((channel) => {
       const items = (data.set(channel)?.items ?? []).filter((i) => i.nodes.length)
       return items.map((it) =>

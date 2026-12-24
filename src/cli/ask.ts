@@ -145,12 +145,15 @@ export async function simulate(input: Input): Promise<Result> {
       )}.`,
     )
   const [first] = targets
+  const cold = input.number('cold-start')
   const picture = [
     '--view',
     'outage',
     '--set',
     first.item ? `system=${first.id}` : `capability=${first.id}`,
     ...(hours === undefined ? [] : ['--set', `hours=${hours}`]),
+    // The view helps a loop after 4 hours, if nothing else is said. The picture must have the same answer as the text.
+    ...(result.deadlocks.length ? ['--set', `help=${cold ?? ''}`] : []),
   ]
   const { at: _, path: __, ...data } = result
   return {
@@ -163,7 +166,7 @@ export async function simulate(input: Input): Promise<Result> {
       guesses: guess,
     },
     next: [
-      ...(result.deadlocks.some((d) => d.broken === undefined) && input.number('cold-start') === undefined
+      ...(result.deadlocks.some((d) => d.broken === undefined) && cold === undefined
         ? [
             run(
               'simulate',

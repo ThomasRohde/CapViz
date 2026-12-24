@@ -380,7 +380,7 @@ export class Own {
           ? plural(atlas.nodes.length, 'capability', 'capabilities') + ' in ' + deep + ' levels.'
           : plural(atlas.leaves.length, 'capability', 'capabilities') +
               ' in ' +
-              plural(atlas.domains.length, 'domain') +
+              plural(atlas.domains.length, atlas.topLevel) +
               '.',
       ),
       ...this.reading.notes.map((n) => el('p', { class: 'fault' }, n + '.')),

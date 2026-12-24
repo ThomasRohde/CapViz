@@ -329,6 +329,22 @@ test('compare and inspect can stop a build', async () => {
   await run(['inspect', 'fault.json', '--strict'], { code: 1 })
 })
 
+test('the picture of a failure has the same answer as its text', async () => {
+  const words = ['sample:retail-bank', '--fail', 'operations-tech', '--hours', '24']
+  for (const more of [[], ['--cold-start', '4']]) {
+    const answer = await json('simulate', ...words, ...more)
+    const next = answer.next.find((n) => / draw /.test(n))
+    const help = /--set help=(\d*)/.exec(next)[1]
+    assert.equal(help, more[1] ?? '')
+    const drawn = await text(
+      'draw',
+      ...['sample:retail-bank', '--view', 'outage', '--set', 'capability=operations-tech'],
+      ...['--set', 'hours=24', '--set', 'help=' + help, '--out', join(folder, 'failure.svg')],
+    )
+    assert.ok(drawn.includes(answer.findings[0].text), help)
+  }
+})
+
 test('simulate and rank agree with the library', async () => {
   const { simulate, rank } = await import('../dist/capviz.js')
   const bank = JSON.parse(readFileSync('models/retail-bank.json', 'utf8'))

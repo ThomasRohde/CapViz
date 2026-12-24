@@ -369,11 +369,17 @@ export async function fromWorkbook(
     meaning && Object.hasOwn(meaning.measures, name) ? meaning.measures[name].type : undefined
   const say = table.note ?? ((message: string) => note('sheet-value', message))
   const rows = toRows(cells, { typeOf, note: say })
+  let coded = false
+  const columns: TableNotes['columns'] = (names, tree) => {
+    coded = !!tree.id
+    table.columns?.(names, tree)
+  }
   const model = withCompanions(
-    fromTable(rows, { ...table, note: say, name: table.name ?? title }, meaning),
+    fromTable(rows, { ...table, note: say, columns, name: table.name ?? title }, meaning),
     sheets,
     sheet.name,
     meaning,
+    coded,
   )
   const all = [...issues, ...(model.issues ?? [])]
   return { ...model, ...(all.length ? { issues: all } : {}) }

@@ -345,3 +345,60 @@ test('the mean of an amount is a mean, and a cost is not a lead', () => {
   assert.equal(support(atlas, viewOf('sealevel')).ready, false)
   assert.equal(support(atlas, viewOf('sealevel'), { value: 'cost' }).ready, true)
 })
+
+test('a domain without capabilities below it has its place among the domains', () => {
+  // Mental health is a group and a capability here. It is the fifth domain, and the fourteenth capability.
+  const care = createAtlas(json('city-hospital')).with({ focus: 'clinical-care' })
+  assert.ok(care.domains.some((d) => !d.children.length))
+  assert.ok(draw(care, 'fortress', { width: 1200, height: 760 }).places.size >= care.leaves.length)
+  const parts = (id) => ({
+    id,
+    name: id,
+    children: [1, 2, 3, 4].map((n) => ({ id: id + n, name: id + n })),
+  })
+  const atlas = createAtlas({
+    roots: [parts('a'), parts('b'), { id: 'c', name: 'c' }],
+    sets: { units: { items: ['x', 'y'].map((name) => ({ name, capabilities: ['a1', 'b1', 'c'] })) } },
+  })
+  const { places } = draw(atlas, 'spectrum', { width: 1200, height: 760 })
+  const step = (from, to) => places.get(to).x - places.get(from).x
+  assert.ok(Math.abs(step('a4', 'b1') - step('b4', 'c')) < 0.01)
+})
+
+test('a model with one domain has no sentence about its domains', () => {
+  const bank = json('retail-bank')
+  const ids = new Set()
+  const flat = (n) => (n.children ? n.children.flatMap(flat) : [n])
+  const [, one] = bank.roots
+  const children = flat(one)
+  for (const c of children) ids.add(c.id)
+  const atlas = createAtlas({
+    ...bank,
+    baseline: undefined,
+    roots: [{ ...one, children }],
+    links: bank.links.filter((l) => ids.has(l.from) && ids.has(l.to)),
+    sets: {},
+  })
+  for (const { view, ready } of overview(atlas)) {
+    if (!ready) continue
+    const scene = draw(atlas, view, { width: 1200, height: 760 })
+    for (const said of [scene.description, ...scene.findings.map((f) => f.text)])
+      assert.doesNotMatch(said, /domain/, view)
+  }
+})
+
+test('in a narrow territory map, the names of the domains do not cover each other', () => {
+  for (const name of ['retail-bank', 'city-hospital', 'insurer', 'university'])
+    for (const width of [300, 390]) {
+      const scene = draw(createAtlas(json(name)), 'territory', { width, height: 420 })
+      const names = createAtlas(json(name))
+        .domains.map((d) => scene.places.get(d.id))
+        .filter(Boolean)
+      for (const [i, a] of names.entries())
+        for (const b of names.slice(i + 1))
+          assert.ok(
+            a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height,
+            name + ' ' + width,
+          )
+    }
+})

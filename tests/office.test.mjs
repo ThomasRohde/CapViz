@@ -334,6 +334,40 @@ test('a change in Excel comes back: a new row, a new value and a new link', asyn
   assert.ok(atlas.links.some((l) => l.from === own && l.to.id === 'market-research' && l.delay === 3))
 })
 
+test('links on a sheet of their own find a name that two domains have', async () => {
+  const sheets = (links) => [
+    {
+      name: 'Map',
+      rows: [
+        ['Domain', 'Capability'],
+        ['Pay', 'Reporting'],
+        ['Pay', 'Cards'],
+        ['Risk', 'Reporting'],
+        ['Risk', 'Fraud'],
+      ],
+    },
+    { name: 'Links', rows: [['From', 'To'], ...links] },
+  ]
+  const read = async (links) => createAtlas(await fromWorkbook(sheets(links), { sheet: 'Map' }))
+  const near = await read([
+    ['Reporting', 'Fraud'],
+    ['Reporting', 'Cards'],
+  ])
+  assert.deepEqual(
+    near.links.map((l) => [l.from.id, l.to.id]),
+    [
+      ['risk-reporting', 'fraud'],
+      ['reporting', 'cards'],
+    ],
+  )
+  assert.deepEqual(
+    near.issues.map((i) => i.code),
+    ['ambiguous-name'],
+  )
+  const clear = await read([['Pay / Reporting', 'Fraud']])
+  assert.deepEqual([clear.links[0].from.id, clear.issues.length], ['reporting', 0])
+})
+
 test('a workbook with 3,300 capabilities in five levels loads in less than two seconds', async () => {
   const roots = Array.from({ length: 12 }, (_, a) => ({
     id: String(a + 1),

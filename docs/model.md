@@ -40,7 +40,7 @@ You can write a model as JSON, or as an object in your code. If you have a file 
 - `id` is optional, but give one. Links, sets and earlier versions use it. Without an id, CapViz uses the position, such as `2.1.3`, and that changes when you move a capability.
 - `short` is for views with little space.
 - A list of capabilities is also a model, without the object around it. The key `capabilities` is another name for `roots`. The key `tree` holds one capability with all others below it.
-- If the model has one root, CapViz shows its children as the domains.
+- If the model has one root, CapViz shows its children as the domains. To show the root as one domain, use `createAtlas(model, { root: true })`.
 
 CapViz never changes your model, and it never removes a key that it does not know. The [JSON schema](../schema/model-v1.json) has all details. Add this line to a model, and your editor helps you to write it:
 
@@ -194,7 +194,8 @@ A sheet has one row for each capability. You can paste the rows in [Atlas](https
 **The other columns.**
 
 - Owner, Systems, Products, Journeys and Projects become sets. Put a semicolon between two names. For a journey, a number gives the position: `Book a flight (2)`.
-- Needs becomes links. `Aircraft Assignment (6 h)` has a delay of 6 hours. You can also write `2 d` for days.
+- Needs becomes links. `Aircraft Assignment (6 h)` has a delay of 6 hours. You can also write `2 d` for days. Between two capabilities, a comma also works.
+- When two domains have a capability with the same name, write the domain before it: `Engineering / Planning`. An ID also works. Without them, CapViz takes the nearest one, and tells you.
 - All other columns become attributes. The name of a column can have the unit or the scale: `Cost (million euro)`, `Maturity (1-5)`.
 - For a maturity or another grade, CapViz reads `3 - Defined` as 3.
 
@@ -225,7 +226,7 @@ const rows = parseTable(sheet, { note: console.warn })
 const model = fromTable(rows, { note: console.warn })
 ```
 
-For a workbook, the same sentences are in `model.issues`. Atlas shows them below **How CapViz reads your columns**.
+Without a `note` function, `fromTable` puts its sentences in `model.issues`. For a workbook, all sentences are there. Atlas shows them below **How CapViz reads your columns**.
 
 The [example sheet](../models/airline.tsv) has more rows and all these columns.
 
@@ -234,7 +235,7 @@ The [example sheet](../models/airline.tsv) has more rows and all these columns.
 - CapViz finds the decimal sign from the full sheet. `1,200` is 1200, unless other cells use a comma for decimals, such as `3,5`. Atlas tells you how it read such a number.
 - A currency sign and a percent sign go away. Put the unit in `measures`.
 - When most cells of a column are numbers, a cell such as `n/a` becomes empty. Atlas tells you which ones.
-- When a capability is in two rows, the last number stays, and names in Owner, Systems or Needs come together.
+- When a capability is in two rows, the last number stays, and names in Owner, Systems or Needs come together. So two different capabilities with the same name in the same group become one. CapViz tells you which ones. Give them different names, or an `ID` column.
 - Give date cells the format `yyyy-mm-dd`.
 - Save a file as **CSV UTF-8**. Then letters such as æ, é and ü stay correct.
 
@@ -414,6 +415,9 @@ These are in `issues`, and do not stop a drawing:
 | The set … has no items | `invalid-set` | A set needs a list with the name `items` |
 | The links must be a list | `invalid-links` | Write `"links": [ … ]` |
 | Two rows have the ID … | `duplicate-id` | CapViz gives the second row a new id. Correct the column with the ids |
+| … capabilities have the name … | `ambiguous-name` | A column such as Needs or Parent has a name that more than one capability has. The message tells which one CapViz uses. Write the ID. In Needs, you can also write the domain before the name: `Risk / Reporting` |
+| … is in more than one row | `repeated-row` | Two rows have the same names, so they are one capability. If they are two, give them different names or an ID |
+| Systems: CapViz reads "SAP, Visa" as one name | `comma-in-name` | Put a semicolon between two names. If it is one name, all is correct |
 | Cost: 1,200 is read as 1200 | `sheet-value` | Only for a workbook: how CapViz read a value, or why it left it out. Look if it is correct |
 | … formulas have no result in the file | `no-result` | Open the workbook in Excel and save it again |
 | … has more than one parent | `two-parents` | The message tells which one CapViz uses. Remove the other relation in your tool |

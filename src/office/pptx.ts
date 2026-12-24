@@ -50,6 +50,8 @@ export interface Cover {
   note?: string
   /** One entry for each domain. The slide shows each capability as a small square. */
   blocks?: readonly { name: string; color: string; count: number }[]
+  /** What one entry is. The default is `domain`. */
+  block?: string
 }
 
 export interface PptxOptions {
@@ -391,7 +393,7 @@ function fitFindings(texts: readonly string[]) {
 }
 
 /** The capabilities as squares in the colours of the domains, in a place of the first slide. */
-function squares(blocks: NonNullable<Cover['blocks']>, startId: number) {
+function squares(blocks: NonNullable<Cover['blocks']>, kind: string, startId: number) {
   const area = front.blocks
   const all = blocks.reduce((a, b) => a + b.count, 0)
   // With thousands of capabilities, one square stands for more than one.
@@ -431,12 +433,14 @@ function squares(blocks: NonNullable<Cover['blocks']>, startId: number) {
   const key =
     'Each square is ' +
     (each === 1 ? 'one capability' : count(each, 'capability')) +
-    '. Each colour is a domain.'
+    '. Each colour is a ' +
+    kind +
+    '.'
   return { xml: xml.join(''), key }
 }
 
 function coverXml(cover: Cover) {
-  const art = cover.blocks?.length ? squares(cover.blocks, 10) : undefined
+  const art = cover.blocks?.length ? squares(cover.blocks, cover.block ?? 'domain', 10) : undefined
   const text = (id: number, name: string, ph: string, value: string | undefined) =>
     value ? holder({ id, name, ph, text: paragraphs(value.split('\n')) }) : ''
   return (
