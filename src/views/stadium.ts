@@ -5,6 +5,7 @@ import type { Box } from '../scene/geometry.js'
 import { stand } from './stadium-bowl.js'
 import type { Stand } from './stadium-bowl.js'
 import { grass, lookOf, toneOf } from './stadium-field.js'
+import type { Look } from './stadium-field.js'
 import { lineUp } from './stadium-names.js'
 import { modesOf, queue } from './stadium-need.js'
 import type { Mode, Queue, Seat } from './stadium-need.js'
@@ -20,7 +21,7 @@ export const stadium = defineView({
   question: 'Which few of all our capabilities need us first?',
   family: 'quality',
   guide:
-    'Each seat is a capability. The highest need, such as importance times gap, sits next to the field. The field shows the first names. The wall counts the important ones far below target. Empty seats have no known need.',
+    'Each seat is a capability. Need is importance times the gap to the target, or the measure that you choose. The highest need sits next to the field, and the field shows the first names. Empty seats have no data.',
   aspect: 1.6,
   least: 800,
   limit: 6000,
@@ -130,7 +131,7 @@ export const stadium = defineView({
       ),
       plan.pins && pins(c, plan, spots),
       up.marks,
-      corners(c, plan, facts(c, q, first)),
+      corners(c, plan, facts(c, q, first), look),
     )
     for (const s of q.known)
       c.note(
@@ -138,13 +139,7 @@ export const stadium = defineView({
         q.noun.replace(/^./, (l) => l.toUpperCase()),
         q.text(s.need!),
       )
-    c.legends.push({
-      type: 'ramp',
-      label: q.label,
-      colors: [0, 0.25, 0.5, 0.75, 1].map((t) => toneOf(look, t)),
-      from: q.text(0),
-      to: q.text(q.top),
-    })
+    legend(c, q, look)
     report(c, q, first)
     c.description =
       'A stadium from above. Each of the ' +
@@ -154,6 +149,22 @@ export const stadium = defineView({
       '.'
   },
 })
+
+function legend(c: Context, q: Queue, look: Look) {
+  if (!q.known.length) return
+  c.legends.push({
+    type: 'ramp',
+    label: q.label,
+    colors: [0, 0.25, 0.5, 0.75, 1].map((t) => toneOf(look, t)),
+    from: q.text(0),
+    to: q.text(q.top),
+  })
+  if (c.atlas.domains.some((d) => d.children.length) && q.known.some((s) => s.bad))
+    c.legends.push({
+      type: 'items',
+      items: [{ label: 'Count on the wall: ' + q.brief, color: look.plate }],
+    })
+}
 
 export interface Crowd {
   /** The domain of the block. A list without domains has one block without a name. */

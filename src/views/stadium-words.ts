@@ -15,11 +15,11 @@ export function levelOf(c: Context) {
 }
 
 const verb = (n: number, one: string, many: string) => (n === 1 ? one : many)
-const names = (seats: readonly Seat[], max = 3) =>
-  list(
-    seats.map((s) => s.node.short),
-    max,
-  )
+/** Names in a sentence. With an "and" inside a name, all of them get quotes. */
+function names(words: readonly string[], max = 3) {
+  const mixed = words.length > 1 && words.slice(0, max).some((w) => /,| and /.test(w))
+  return list(mixed ? words.map((w) => '“' + w + '”') : [...words], max)
+}
 const nodes = (seats: readonly Seat[]) => seats.map((s) => s.node)
 
 /** The seats that have the same need as this one. */
@@ -31,54 +31,105 @@ function leaders(q: Queue, first: readonly Seat[]) {
   return first.slice(0, whole ?? 3)
 }
 
+/** At most four sentences: where to start, what the first ones have in common, how many, and what is unknown. */
 export function report(c: Context, q: Queue, first: readonly Seat[]) {
-  const level = levelOf(c)
-  const all = q.seats.length
   if (first.length) start(c, q, first)
-  else if (!q.known.length) c.find('The ' + q.noun + ' of the capabilities is not known.')
+  else nothing(c, q)
+  together(c, q, first)
+  const bad = q.known.filter((s) => s.bad)
+  many(c, q, bad)
+  const empty = q.seats.filter((s) => s.need === undefined)
+  const last = empty.length && q.known.length ? absent : cut
+  // The mean of the value says nothing about a cost or a date.
+  if (c.findings.length < 3 && q.mode !== 'cost' && q.mode !== 'assessed') hidden(c, q, bad)
+  if (last === absent) absent(c, q, empty)
+  else if (first.length) cut(c, q, first)
+}
+
+function nothing(c: Context, q: Queue) {
+  const { known, noun } = q
+  if (!known.length)
+    c.find('No capability has a known ' + noun + ', so the first one is not known: ' + lacks(q.seats) + '.')
   else
     c.find(
       'No capability needs us first: the ' +
-        q.noun +
-        (q.known.length === 1
-          ? ' of ' + q.known[0].node.short
-          : ' of all ' + count(q.known.length, 'capability')) +
+        noun +
+        (known.length === 1
+          ? ' of ' + known[0].node.short
+          : ' of all ' + count(known.length, 'capability')) +
+        (known.length < q.seats.length && known.length > 1 ? ' with values' : '') +
         ' is ' +
         q.text(0) +
         '.',
-      nodes(q.known),
+      nodes(known),
     )
-  const bad = q.known.filter((s) => s.bad)
-  const total = count(all, 'capability') + level
-  if (bad.length && all === 1) c.find(bad[0].node.short + ' ' + q.one + '.', nodes(bad))
-  else if (bad.length) {
-    const top = shares(c, bad)
-    const where =
-      bad.length === 1
-        ? ' It is ' + bad[0].node.short + '.'
-        : top.length > 1
-          ? ' ' +
-            decimal(top[0].own.length) +
-            ' of them ' +
-            verb(top[0].own.length, 'is', 'are') +
-            ' in ' +
-            top[0].domain.short +
-            ', and ' +
-            decimal(top[1].own.length) +
-            ' in ' +
-            top[1].domain.short +
-            '.'
-          : c.atlas.domains.length > 1 && top.length
-            ? ' All of them are in ' + top[0].domain.short + '.'
-            : ''
-    const part = bad.length === all && all > 1 ? 'All ' : decimal(bad.length) + ' of '
-    c.find(part + total + ' ' + (bad.length === 1 ? q.one : q.many) + '.' + where, nodes(bad))
-  } else if (q.known.length > 1) c.find('None of the ' + total + ' ' + q.one + '.')
-  // The mean of the value says nothing about a cost or a date.
-  if (q.mode !== 'cost' && q.mode !== 'assessed') hidden(c, q, bad)
-  const empty = q.seats.filter((s) => s.need === undefined)
-  if (empty.length) absent(c, q, empty)
-  else if (first.length) cut(c, q, first)
+}
+
+/** How many pass the border of the rule, and in which domains. */
+function many(c: Context, q: Queue, bad: readonly Seat[]) {
+  const all = q.seats.length
+  const total = count(all, 'capability') + levelOf(c)
+  if (!bad.length) {
+    if (q.known.length > 1 && q.known.length === all) c.find('None of the ' + total + ' ' + q.one + '.')
+    else if (q.known.length > 1)
+      c.find(
+        'None of the ' +
+          count(q.known.length, 'capability') +
+          ' with a known ' +
+          q.noun +
+          ' ' +
+          q.one +
+          '.',
+      )
+    return
+  }
+  if (all === 1) return c.find(bad[0].node.short + ' ' + q.one + '.', nodes(bad))
+  const part = bad.length === all ? 'All ' : decimal(bad.length) + ' of '
+  c.find(part + total + ' ' + (bad.length === 1 ? q.one : q.many) + '.' + whereOf(c, bad), nodes(bad))
+}
+
+/** The one or two domains with the most of them. Domains with the same number have no order, so they get no name. */
+function whereOf(c: Context, bad: readonly Seat[]) {
+  if (bad.length === 1) return ' It is ' + bad[0].node.short + '.'
+  const [a, b, next] = shares(c, bad)
+  if (!a || c.atlas.domains.length === 1) return ''
+  if (!b) return ' All of them are in ' + a.domain.short + '.'
+  const [x, y, z] = [a.own.length, b.own.length, next?.own.length ?? 0]
+  if (x === y) return ''
+  const start = ' ' + decimal(x) + ' of them ' + verb(x, 'is', 'are') + ' in ' + a.domain.short
+  return start + (y > z && y > 1 ? ', and ' + decimal(y) + ' in ' + b.domain.short : '') + '.'
+}
+
+/** Many of the first names can be parts of one capability. Then one owner can start with all of them. */
+function together(c: Context, q: Queue, first: readonly Seat[]) {
+  // Equal ones are on the field because of a rule for equal ones, so their place says nothing.
+  if (first.length < 5 || drawn(q, first)?.own === first.length) return
+  const inside = new Map<Node, Seat[]>()
+  for (const s of first)
+    for (const p of c.atlas.path(s.node).slice(1, -1))
+      if (!p.implicit) inside.set(p, [...(inside.get(p) ?? []), s])
+  const all = q.seats.length
+  const [best] = [...inside]
+    // Three names that stand together by chance say nothing.
+    .filter(([p, own]) => own.length >= 3 && own.length / first.length > (3 * p.leaves.length) / all)
+    .sort((a, b) => b[1].length - a[1].length || a[0].leaves.length - b[0].leaves.length)
+  if (!best) return
+  const [node, own] = best
+  c.find(
+    decimal(own.length) +
+      ' of the ' +
+      count(first.length, 'name') +
+      ' on the field are parts of ' +
+      node.short +
+      ', in ' +
+      node.domain.short +
+      '. It has ' +
+      decimal(node.leaves.length) +
+      ' of the ' +
+      count(all, 'seat') +
+      '.',
+    nodes(own),
+  )
 }
 
 function start(c: Context, q: Queue, first: readonly Seat[]) {
@@ -111,15 +162,17 @@ function start(c: Context, q: Queue, first: readonly Seat[]) {
   const same = equals(q, last).length - lead.filter((s) => s.need === last.need).length
   c.find(
     'Start with ' +
-      names(lead) +
+      names(lead.map((s) => s.node.short)) +
       '. ' +
       (lead.length === 1 ? 'Its ' : 'Their ') +
       q.noun +
       ' is ' +
       list(values) +
-      ', the ' +
-      q.best +
-      ' of all.' +
+      (q.seats.length === 1
+        ? '.'
+        : q.known.length === 1
+          ? ', the only one that is known.'
+          : ', the ' + q.best + ' of all.') +
       (same > 0 ? ' ' + count(same, 'other') + verb(same, ' has', ' have') + ' the same value.' : ''),
     nodes(lead),
   )
@@ -134,56 +187,68 @@ function shares(c: Context, seats: readonly Seat[]) {
     .sort((a, b) => b.own.length - a.own.length)
 }
 
-/** A domain that looks good by its mean, but has many bad ones inside. */
+/**
+ * A domain that looks good by its mean, but has more bad ones than its size explains. A small difference of two
+ * means is not something that a reader can see, so it does not count.
+ */
 function hidden(c: Context, q: Queue, bad: readonly Seat[]) {
   const value = c.measure('value')
   const usual = (list: readonly Node[]) => mean(list.map(value.of).filter((v) => v !== undefined))
   const all = usual(c.atlas.leaves)
-  const high = isHigh(value)
+  const least = (value.high - value.low) * 0.05
   const found = shares(c, bad).find(({ domain, own }) => {
-    const m = usual(domain.leaves)
-    return own.length > 1 && decimal(m) !== decimal(all) && (high ? m < all : m > all)
+    const better = (usual(domain.leaves) - all) * (isHigh(value) ? -1 : 1)
+    return (
+      own.length > 1 && better >= least && own.length / domain.leaves.length > bad.length / q.seats.length
+    )
   })
   if (!found) return
   const { domain, own } = found
   c.find(
-    domain.short +
-      ' looks good: its mean ' +
+    'The mean ' +
       lower(value.label) +
-      ' is ' +
+      ' of ' +
+      domain.short +
+      ' looks good: ' +
       decimal(usual(domain.leaves)) +
-      ', and the mean of all is ' +
+      ', and ' +
       decimal(all) +
-      '. But ' +
+      ' for all. But ' +
       decimal(own.length) +
-      ' of its capabilities ' +
+      ' of its ' +
+      count(domain.leaves.length, 'capability') +
+      ' ' +
       q.many +
       '.',
     nodes(own),
   )
 }
 
-function absent(c: Context, q: Queue, empty: readonly Seat[]) {
+/** "246 have no maturity and 101 no target" */
+function lacks(empty: readonly Seat[]) {
   const gone = new Map<string, number>()
   for (const s of empty) for (const m of s.missing) gone.set(m, (gone.get(m) ?? 0) + 1)
-  const parts = [...gone].sort((a, b) => b[1] - a[1])
-  const top = shares(c, empty)[0]
+  return list(
+    [...gone]
+      .sort((a, b) => b[1] - a[1])
+      .map(([m, n], i) => decimal(n) + (i ? '' : verb(n, ' has', ' have')) + ' no ' + m),
+    4,
+  )
+}
+
+function absent(c: Context, q: Queue, empty: readonly Seat[]) {
+  const why = new Set(empty.flatMap((s) => s.missing))
+  const [top, next] = shares(c, empty)
   c.find(
     count(empty.length, 'seat') +
       verb(empty.length, ' is', ' are') +
       ' empty, because ' +
-      (parts.length === 1
-        ? verb(empty.length, 'it has no ', 'they have no ') + parts[0][0]
-        : 'the ' +
-          q.noun +
-          ' is not known: ' +
-          list(
-            parts.map(([m, n], i) => decimal(n) + (i ? '' : verb(n, ' has', ' have')) + ' no ' + m),
-            4,
-          )) +
+      (why.size === 1
+        ? verb(empty.length, 'it has no ', 'they have no ') + [...why][0]
+        : 'the ' + q.noun + ' is not known: ' + lacks(empty)) +
       '.' +
-      (top && empty.length > 1
-        ? ' ' + top.domain.short + ' has ' + decimal(top.own.length) + ' of them.'
+      (top && empty.length > 1 && top.own.length > (next?.own.length ?? 0) && c.atlas.domains.length > 1
+        ? ' ' + top.domain.short + ' has ' + (next ? decimal(top.own.length) : 'all') + ' of them.'
         : ''),
     nodes(empty),
   )

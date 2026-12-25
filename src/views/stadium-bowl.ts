@@ -258,14 +258,14 @@ export function stand(counts: readonly number[], wish: Wish): Stand {
     })
     return { from, to, seats, rows: share }
   })
-  const wide = Math.min(pitch * 0.84, most * 1.25, tight * 0.92)
+  const wide = Math.min(pitch * 0.88, most * 1.25, tight * 0.92)
   return {
     oval: line,
     blocks,
     rows,
     deep,
     pitch,
-    seat: { width: wide, depth: deep * 0.76 },
+    seat: { width: wide, depth: deep * 0.81 },
     depth,
     aisle: gap,
   }

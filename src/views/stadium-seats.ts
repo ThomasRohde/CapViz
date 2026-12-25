@@ -1,6 +1,6 @@
 import type { Node } from '../model/types.js'
 import { g, n, path } from '../scene/node.js'
-import type { Attrs, Child, Mark } from '../scene/node.js'
+import type { Child, Mark } from '../scene/node.js'
 import { clamp, draw as trace, range } from '../scene/geometry.js'
 import type { Fitted } from '../scene/text.js'
 import type { Arena } from './stadium.js'
@@ -67,7 +67,8 @@ export function place(
     if (!known.has(key)) known.set(key, nameIn(c, s.node, at.turn, width, depth, top))
     const name = known.get(key)
     // The field has the full name, so a seat of the line-up without room shows only its number.
-    if (!name) return c.cap(s.node, box, {}, seat, numberOf(c, q, s, at, number, ink))
+    if (!name)
+      return c.cap(s.node, box, {}, seat, !!number && c.label(at.x, at.y + 7, String(number), 20, ink))
     return c.cap(
       s.node,
       box,
@@ -100,12 +101,6 @@ export function place(
   )
 }
 
-/** A large seat without room for its name: the place in the line-up, or the need. */
-function numberOf(c: Context, q: Queue, s: Seat, at: Place, number: number | undefined, ink: Attrs): Child {
-  if (number) return c.label(at.x, at.y + 7, String(number), 20, ink)
-  return s.need !== undefined && c.label(at.x, at.y + 4.5, q.number(s.need), 13, { ...ink, 'font-weight': 500 })
-}
-
 /** The smallest turn that puts a line of text along one of the sides of a seat, from -45 to 45 degrees. */
 const tilt = (turn: number) => turn - 90 * Math.round(turn / 90)
 
@@ -122,7 +117,7 @@ function nameIn(
   const upright = Math.round(turn / 90) % 2 !== 0
   const [wide, high] = upright ? [width, depth] : [depth, width]
   const room = {
-    width: wide - 4,
+    width: wide - (top ? 8 : 4),
     height: high * 0.88 - top,
     max: clamp(Math.min(width, depth) * 0.18, 10, 18),
     min: 9.5,

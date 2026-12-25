@@ -29,6 +29,9 @@ export interface Look {
   /** Text on the grass. */
   ink: string
   soft: string
+  /** The number of the ones in need, on the wall and in the corner. */
+  plate: string
+  plateInk: string
   /** The seats of the line-up. */
   shirt: string
   number: string
@@ -49,6 +52,8 @@ const looks: Record<string, Look> = {
     post: '#FFFFFF',
     ink: '#FFFFFF',
     soft: '#D5E8DB',
+    plate: '#F2914F',
+    plateInk: '#102B35',
     shirt: '#FFD23F',
     number: '#102B35',
   },
@@ -67,6 +72,8 @@ const looks: Record<string, Look> = {
     post: '#5F7F68',
     ink: '#000000',
     soft: '#2F3E36',
+    plate: '#F2914F',
+    plateInk: '#000000',
     shirt: '#FFD23F',
     number: '#000000',
   },
@@ -85,6 +92,8 @@ const looks: Record<string, Look> = {
     post: '#CFE6DA',
     ink: '#FFFFFF',
     soft: '#BCDCCB',
+    plate: '#F2914F',
+    plateInk: '#0B1920',
     shirt: '#FFFFFF',
     number: '#0B1920',
   },

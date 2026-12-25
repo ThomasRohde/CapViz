@@ -1,4 +1,4 @@
-import { path } from '../scene/node.js'
+import { path, rect } from '../scene/node.js'
 import type { Child, Mark } from '../scene/node.js'
 import { clamp, draw as trace, sum } from '../scene/geometry.js'
 import type { Arena, Crowd } from './stadium.js'
@@ -20,13 +20,14 @@ export function signs(c: Context, plan: Arena, blocks: readonly Crowd[], look: L
     const { from, to } = plan.blocks[i]
     const start = oval.length(out, from)
     const long = (oval.length(out, to) - start + total) % total || total
-    // The number of bad seats has the same form in each block: "24 of 175".
-    const bad = decimal(seats.filter((s) => s.bad).length) + ' of ' + decimal(seats.length)
+    // A block of empty seats has no number, because nobody knows it.
+    const known = seats.some((s) => s.need !== undefined)
+    const bad = known ? decimal(seats.filter((s) => s.bad).length) : ''
     return [{ domain, from, to, middle: start + long / 2, long: long - 12, bad }]
   })
   const most = clamp(ring * 0.5, 10, 16)
   const both = (s: (typeof list)[number], size: number) =>
-    s.long - size * 0.8 - c.text.width(s.bad, size, 500)
+    s.long - size * 1.7 - c.text.width(s.bad, size, 700)
   /** The largest size at which almost all names fit in the room that they have. */
   const fitting = (least: number, room: (s: (typeof list)[number], size: number) => number) => {
     for (let size = most; size >= least; size -= 0.5) {
@@ -58,57 +59,70 @@ export function signs(c: Context, plan: Arena, blocks: readonly Crowd[], look: L
       }),
       // A few letters of a name say nothing.
       (name.length > 5 || c.names(domain).includes(name)) &&
-        words(c, plan, out, middle, name, full && whole ? s.bad : '', size, look.sign),
+        words(c, plan, out, middle, name, full && whole ? s.bad : '', size, look),
     )
   })
 }
 
-/** Words along a line behind the seats, with their middle at `middle`. The first text is strong. */
+/** Words along a line behind the seats, with their middle at `middle`. The number has the colour of the corner. */
 function words(
   c: Context,
   plan: Stand,
   out: number,
   middle: number,
-  strong: string,
-  plain: string,
+  name: string,
+  number: string,
   size: number,
-  fill: string,
+  look: Look,
 ): Mark[] {
   const { oval } = plan
-  const list = [
-    ...strong.split(' ').map((w) => ({ w, weight: 700, gap: size * 0.26 })),
-    ...(plain ? plain.split(' ') : []).map((w) => ({ w, weight: 500, gap: size * 0.26 })),
-  ]
-  if (plain) list[strong.split(' ').length - 1].gap = size * 0.8
-  list[list.length - 1].gap = 0
-  const wide = list.map((q) => c.text.width(q.w, size, q.weight))
+  const list = name.split(' ').map((w) => ({ w, gap: size * 0.26, wide: c.text.width(w, size, 700) }))
+  if (number) {
+    list[list.length - 1].gap = size * 0.7
+    list.push({ w: number, gap: 0, wide: c.text.width(number, size, 700) + size * 0.8 })
+  } else list[list.length - 1].gap = 0
   // Below the field, the words go the other way, so that nobody must read upside down.
   const { turn } = oval.spot(out, oval.at(out, middle))
   const way = turn > 5 && turn < 175 ? -1 : 1
-  let at = middle - (way * (sum(wide) + sum(list.map((q) => q.gap)))) / 2
-  return list.map(({ w, weight, gap }, i) => {
-    const p = oval.spot(out, oval.at(out, at + (way * wide[i]) / 2))
-    at += way * (wide[i] + gap)
-    return c.label(0, size * 0.35, w, size, {
-      transform:
-        'translate(' +
-        p.x.toFixed(1) +
-        ' ' +
-        p.y.toFixed(1) +
-        ') rotate(' +
-        (p.turn + way * 90).toFixed(1) +
-        ')',
-      'text-anchor': 'middle',
-      'font-weight': weight,
-      'fill-opacity': weight < 700 ? 0.8 : null,
-      fill,
-    })
+  let at = middle - (way * sum(list.map((q) => q.wide + q.gap))) / 2
+  return list.flatMap(({ w, gap, wide }, i) => {
+    const p = oval.spot(out, oval.at(out, at + (way * wide) / 2))
+    at += way * (wide + gap)
+    const transform =
+      'translate(' +
+      p.x.toFixed(1) +
+      ' ' +
+      p.y.toFixed(1) +
+      ') rotate(' +
+      (p.turn + way * 90).toFixed(1) +
+      ')'
+    // A zero is not a problem, so it has no plate.
+    const plate = number !== '' && i === list.length - 1 && number !== '0'
+    return [
+      ...(plate
+        ? [
+            rect(-wide / 2, -size * 0.62, wide, size * 1.24, {
+              transform,
+              rx: size * 0.25,
+              fill: look.plate,
+            }),
+          ]
+        : []),
+      c.label(0, size * 0.35, w, size, {
+        transform,
+        'text-anchor': 'middle',
+        'font-weight': 700,
+        fill: plate ? look.plateInk : look.sign,
+      }),
+    ]
   })
 }
 
 interface Fact {
   big: string
   text: string
+  /** The number has the plate of the numbers on the wall. */
+  plate?: boolean
 }
 /** The numbers for the four corners: top left, top right, bottom right and bottom left. */
 export function facts(c: Context, q: Queue, first: readonly Seat[]): (Fact | undefined)[] {
@@ -120,7 +134,13 @@ export function facts(c: Context, q: Queue, first: readonly Seat[]): (Fact | und
       big: decimal(q.seats.length),
       text: (q.seats.length === 1 ? 'capability' : 'capabilities') + levelOf(c),
     },
-    { big: decimal(bad), text: q.brief },
+    q.known.length
+      ? {
+          big: decimal(bad),
+          text: q.brief,
+          plate: bad > 0,
+        }
+      : undefined,
     empty ? { big: decimal(empty), text: 'empty seats: the ' + q.noun + ' is not known' } : undefined,
     same && {
       big: decimal(same.all.length - same.own),
@@ -130,22 +150,23 @@ export function facts(c: Context, q: Queue, first: readonly Seat[]): (Fact | und
 }
 
 /** Text in the four corners outside the round walls. Each line is as long as the wall permits. */
-export function corners(c: Context, plan: Arena, facts: readonly (Fact | undefined)[]): Child[] {
+export function corners(
+  c: Context,
+  plan: Arena,
+  facts: readonly (Fact | undefined)[],
+  look: Look,
+): Child[] {
   const radius = plan.oval.radius + plan.depth + plan.ring
   const size = clamp(radius * 0.13, 16, 36),
     small = clamp(size * 0.38, 9.5, 14)
   /** The length of a line whose far edge is `y` away from the edge of the drawing. */
   const room = (y: number) =>
     y < radius ? radius - Math.sqrt(Math.max(0, (radius + 9) ** 2 - (radius - y) ** 2)) : 0
-  return facts.map((fact, i) => {
-    if (!fact) return false
-    const right = i === 1 || i === 2,
-      low = i > 1
-    const lines: string[] = []
-    const words = fact.text.split(' ')
-    // The lines at the top become shorter from the first to the last one, and at the bottom longer.
+  /** The words in lines. The lines at the top become shorter from the first one, and at the bottom longer. */
+  const inLines = (text: string, low: boolean) => {
+    const words = text.split(' ')
     for (let count = 1; count <= 6; count++) {
-      lines.length = 0
+      const lines: string[] = []
       let k = 0
       for (let j = 0; j < count; j++) {
         const y = low ? small * 0.4 + (count - j) * small * 1.16 : size * 0.95 + (j + 1) * small * 1.16
@@ -154,22 +175,46 @@ export function corners(c: Context, plan: Arena, facts: readonly (Fact | undefin
           line = (line + ' ' + words[k++]).trim()
         lines.push(line)
       }
-      if (k === words.length) break
-      if (count === 6) return false
+      if (k === words.length) return lines
     }
-    const x = right ? c.width - 2 : 2
+    return undefined
+  }
+  return facts.map((fact, i) => {
+    if (!fact) return false
+    const right = i === 1 || i === 2,
+      low = i > 1
+    const lines = inLines(fact.text, low)
+    if (!lines) return false
+    const edge = fact.plate ? size * 0.24 : 0
+    const x = right ? c.width - 2 - edge : 2 + edge
     const tall = lines.length * small * 1.16
-    const base = low ? c.height - tall - small * 0.75 : size * 0.8
-    if (c.text.width(fact.big, size, 700) > room(low ? tall + size : size * 0.85)) return false
+    const base = low ? c.height - tall - small * 0.75 : size * 0.8 + edge * 0.5
+    const wide = c.text.width(fact.big, size, 700)
+    if (wide + 2 * edge > room(low ? tall + size : size * 0.85)) return false
     const attrs = { 'text-anchor': right ? 'end' : null }
     return [
-      c.label(x, base, fact.big, size, { ...attrs, 'font-weight': 700, fill: c.ink }),
-      lines.map((l, j) =>
-        c.label(x, base + small * 0.35 + (j + 1) * small * 1.16, l, small, {
-          ...attrs,
-          'font-weight': 500,
-          fill: c.quiet,
+      fact.plate &&
+        rect(x - (right ? wide : 0) - edge, base - size * 0.8, wide + 2 * edge, size * 0.98, {
+          rx: size * 0.16,
+          fill: look.plate,
         }),
+      c.label(x, base, fact.big, size, {
+        ...attrs,
+        'font-weight': 700,
+        fill: fact.plate ? look.plateInk : c.ink,
+      }),
+      lines.map((l, j) =>
+        c.label(
+          right ? c.width - 2 : 2,
+          base + edge * 0.4 + small * 0.35 + (j + 1) * small * 1.16,
+          l,
+          small,
+          {
+            ...attrs,
+            'font-weight': 500,
+            fill: c.quiet,
+          },
+        ),
       ),
     ]
   })

@@ -46,16 +46,27 @@ function arrange(c: Context, seats: readonly Seat[], box: Box): Plan {
   return plans.reduce((a, b) => (b.score > a.score ? b : a))
 }
 
-/** The place in the tree: as many names of the path as fit, and always the domain. */
+/** The largest size, not far below the best one, at which the most names are whole. */
+function wholeSize(seats: readonly Seat[], size: number, fits: (s: Seat, size: number) => boolean) {
+  const least = Math.max(9.5, size * 0.78)
+  let best = { size, count: -1 }
+  for (let v = size; v >= least; v -= 0.5) {
+    const count = seats.filter((s) => fits(s, v)).length
+    if (count > best.count) best = { size: v, count }
+  }
+  return best.size
+}
+
+/** The place in the tree: all names of the path, or its first two. They tell who must act. */
 function placeOf(c: Context, node: Node, size: number, width: number) {
   const names = c.atlas
     .path(node)
     .slice(0, -1)
     .map((p) => p.short)
   if (!names.length) return ''
-  const last = names[names.length - 1]
-  const tries = [names, names.length > 2 && [names[0], '…', last], names.length > 1 && names.slice(0, 2)]
-  const fits = tries.flatMap((t) => (t ? [t.join(' / ')] : [])).find((t) => c.text.width(t, size) <= width)
+  const fits = [names, names.slice(0, 2)]
+    .map((t) => t.join(' / '))
+    .find((t) => c.text.width(t, size) <= width)
   return fits ?? c.text.cut(names[0], size, width)
 }
 
@@ -71,18 +82,22 @@ export function lineUp(c: Context, look: Look, q: Queue, first: readonly Seat[],
     return { marks: nobody(c, look, q, box), stripes: stripesOf(box, box.y, box.height / 8) }
   const guess = arrange(c, first, box)
   const subOf = (size: number) => clamp(size * 0.76, 9.5, 15)
-  const head = guess.below ? subOf(guess.size) * 1.6 : 0
+  const head = box.height / guess.rows >= 17 ? subOf(guess.size) * 1.6 : 0
   const inner = { ...box, y: box.y + head, height: box.height - head }
   const plan = arrange(c, first, inner)
-  const { size, below, rows, columns } = plan
-  const sub = subOf(size)
-  const high = Math.min(inner.height / rows, size * (below ? 4.2 : 2.6))
+  const { below, rows, columns } = plan
+  const high = Math.min(inner.height / rows, plan.size * (below ? 4.2 : 2.6))
   const top = inner.y + (inner.height - high * rows) / 2
   // In a wide field with few names, a value must not stand far away from its name.
-  const wide = Math.min((inner.width - gutter * (columns - 1)) / columns, size * 31)
+  const wide = Math.min((inner.width - gutter * (columns - 1)) / columns, plan.size * 31)
   const from = inner.x + (inner.width - columns * wide - gutter * (columns - 1)) / 2
   const stripes = stripesOf(box, top, high)
-  const badge = Math.min(high * 0.68, size * 2)
+  const badge = Math.min(high * 0.68, plan.size * 2)
+  const wideOf = (text: string, size: number) => c.text.width(text, size, 700)
+  /** The room for a name between its number and its value. */
+  const between = (s: Seat, size: number) => wide - badge - size * 1.5 - wideOf(q.number(s.need!), size)
+  const size = wholeSize(first, plan.size, (s, v) => wideOf(s.node.name, v) <= between(s, v))
+  const sub = subOf(size)
   const cell = (s: Seat, i: number): Mark => {
     const x = from + Math.floor(i / rows) * (wide + gutter),
       y = top + (i % rows) * high,
@@ -96,23 +111,20 @@ export function lineUp(c: Context, look: Look, q: Queue, first: readonly Seat[],
       facts = q.facts(s.node)
     const left = x + badge + size * 0.7,
       room = right - left
-    const valueWide = c.text.width(value, size, 700),
+    const valueWide = wideOf(value, size),
       factsWide = c.text.width(facts, sub)
     const both = below && facts !== '' && factsWide < room * 0.55
-    const name = c.title(s.node, size, room - valueWide - size * 0.8, 700)
+    const name = c.title(s.node, size, between(s, size), 700)
     const place = below
       ? placeOf(c, s.node, sub, room - (both ? factsWide + sub * 1.4 : 0) - sub * 1.1)
       : ''
-    const nameWide = Math.max(
-      c.text.width(name, size, 700),
-      c.text.width(place, sub) + (place ? sub * 1.1 : 0),
-    )
+    const nameWide = Math.max(wideOf(name, size), c.text.width(place, sub) + (place ? sub * 1.1 : 0))
     const farWide = Math.max(valueWide, both ? factsWide : 0)
     return g(
       { 'data-cap': s.node.id },
       rect(x, y, wide, high, { fill: ground, 'fill-opacity': 0 }),
-      clear(left, nameWide),
-      clear(right - farWide, farWide),
+      // One column has text everywhere, so only small parts of the lines would stay.
+      columns === 1 ? clear(x, wide) : [clear(left, nameWide), clear(right - farWide, farWide)],
       shirt(
         c,
         look,
@@ -174,7 +186,11 @@ function nobody(c: Context, look: Look, q: Queue, box: Box): Child[] {
   const wide = c.text.width(text, size, 700) + 20
   return [
     circle(x, y, r * 0.96, { fill: look.grass[0] }),
-    c.label(x, y + r * 0.36, '0', r, { 'text-anchor': 'middle', 'font-weight': 700, fill: look.ink }),
+    c.label(x, y + r * 0.36, q.known.length ? '0' : '?', r, {
+      'text-anchor': 'middle',
+      'font-weight': 700,
+      fill: look.ink,
+    }),
     rect(x - wide / 2, y + r * 1.35, wide, size * 1.8, { rx: size * 0.9, fill: look.grass[0] }),
     c.label(x, y + r * 1.35 + size * 1.25, text, size, {
       'text-anchor': 'middle',
