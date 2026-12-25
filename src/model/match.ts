@@ -143,7 +143,8 @@ export const pathOf = (s: Spot) => {
   return path
 }
 
-const empty = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)
+export const empty = (v: unknown) =>
+  v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)
 /** Two values that say the same. Spaces at the ends and rounding of a computer do not count. */
 export const sameValue = (a: unknown, b: unknown): boolean => {
   if (empty(a) || empty(b)) return empty(a) && empty(b)
@@ -155,7 +156,7 @@ export const sameValue = (a: unknown, b: unknown): boolean => {
 }
 
 const notValues = new Set(['id', 'name', 'short', 'description', 'children', 'collapsed'])
-const group = <T>(list: readonly T[], key: (x: T) => string) => {
+export const group = <T>(list: readonly T[], key: (x: T) => string) => {
   const out = new Map<string, T[]>()
   for (const x of list) {
     const k = key(x)

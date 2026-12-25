@@ -730,3 +730,85 @@ test('CapViz asks when it is not sure which capability it is, and the answer alw
   )
   assert.deepEqual(sameNames(mine, file), { same: 5, of: 7 })
 })
+
+test('a place, a name, what is inside, and who owns it each tell which capability it is', () => {
+  const node = (name, ...children) => ({ name, ...(children.length && { children }) })
+  const says = (mine, file) =>
+    planUpdate(mine, file).changes.map((c) => [c.kind, c.name, [c.to ?? ''].flat().join(' / ')].join(': '))
+  const mine = withIds({
+    roots: [
+      node('Sales', node('Offers', node('Price list'), node('Discounts'), node('Quotes')), node('Leads')),
+      node('Risk', node('Credit', node('Limits'), node('Scores')), node('Fraud detection')),
+    ],
+  })
+  // The file has one box above all others, or it leaves it out.
+  assert.deepEqual(says(mine, { roots: [node('Our company', ...mine.roots)] }), [])
+  assert.deepEqual(
+    says(withIds({ roots: [node('Our company', ...mine.roots)] }), { roots: mine.roots }),
+    [],
+  )
+  // A group with a new name in another place is still the group, because of what is in it.
+  const bare = ({ id: _, children, ...n }) => ({ ...n, ...(children && { children: children.map(bare) }) })
+  const [sales, risk] = mine.roots.map(bare)
+  assert.deepEqual(
+    says(mine, {
+      roots: [
+        node('Sales', node('Leads')),
+        node('Risk', node('Credit', node('Limits'), node('Scores')), node('Fraud detection'), {
+          ...sales.children[0],
+          name: 'Commercial terms',
+        }),
+      ],
+    }),
+    ['renamed: Offers: Commercial terms', 'moved: Offers: Risk'],
+  )
+  // A new place and almost the same name.
+  assert.deepEqual(
+    says(mine, {
+      roots: [node('Sales', ...sales.children, node('Fraud detections')), node('Risk', risk.children[0])],
+    }),
+    ['renamed: Fraud detection: Fraud detections', 'moved: Fraud detection: Sales'],
+  )
+  // Two have the same name, and the owner tells which one moved.
+  const owned = (roots, who) => ({
+    roots,
+    sets: {
+      owners: {
+        role: 'units',
+        items: Object.entries(who).map(([name, capabilities]) => ({ name, capabilities })),
+      },
+    },
+  })
+  const twins = owned(
+    [
+      { id: 'a', name: 'North', children: [{ id: 'a1', name: 'Reporting' }] },
+      {
+        id: 'b',
+        name: 'South',
+        children: [
+          { id: 'b1', name: 'Reporting' },
+          { id: 'b2', name: 'Audit' },
+        ],
+      },
+      { id: 'c', name: 'West', children: [{ id: 'c1', name: 'Claims' }] },
+    ],
+    { 'Anna Berg': ['a1', 'c1'], 'Omar Haddad': ['b1'], 'Chen Wei': ['b2'] },
+  )
+  const moved = owned(
+    [
+      { id: '1', name: 'North' },
+      { id: '2', name: 'South', children: [{ id: '3', name: 'Audit' }] },
+      {
+        id: '4',
+        name: 'West',
+        children: [
+          { id: '5', name: 'Claims' },
+          { id: '6', name: 'Reporting' },
+        ],
+      },
+    ],
+    { 'Anna Berg': ['5'], 'Omar Haddad': ['6'], 'Chen Wei': ['3'] },
+  )
+  const { pairs } = matchModels(twins, moved)
+  assert.equal(pairs.find((p) => p.theirs === '6').mine, 'b1')
+})

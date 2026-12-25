@@ -1,7 +1,7 @@
 import { nameGroups, nameKey } from './alike.js'
-import { applyEdits } from './edit.js'
+import { applyEdits, withIds } from './edit.js'
 import type { Edit } from './edit.js'
-import { flat, matcher, pathOf, sameValue } from './match.js'
+import { empty, flat, group, matcher, pathOf, sameValue } from './match.js'
 import type { Flat, MatchReason, Matches, PairAnswer, Spot } from './match.js'
 import { guessRole, setRoles } from './roles.js'
 import type {
@@ -184,7 +184,6 @@ const apart = new Set([
   'issues',
   'lastFile',
 ])
-const empty = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)
 const target = (c: string | StepInput) => (typeof c === 'string' ? c : c?.capability)
 const count = (n: number, one: string, many = one + 's') =>
   n.toLocaleString('en-GB') + ' ' + (n === 1 ? one : many)
@@ -636,11 +635,7 @@ class Planner {
     const top = this.match.all.top
     const copy = (t: Spot): CapabilityInput => {
       const id = idOf.get(t)!
-      const out: Record<string, unknown> = { id, name: t.name }
-      for (const [k, v] of Object.entries(t.input)) {
-        const m = this.keys.get(k)
-        if (m !== undefined && !empty(v)) out[m] = v
-      }
+      const out: Record<string, unknown> = { id, name: t.name, ...this.valuesOf(t) }
       if (t.children.length) {
         order[id] = t.children.map((c) => idOf.get(c)!)
         out.children = t.children.map(copy)
@@ -723,8 +718,8 @@ class Planner {
     return change
   }
 
-  /** What a new capability brings with it: its values and its names in the lists. */
-  private values1(t: Spot) {
+  /** The values of a capability of the file, under the attributes of the model. */
+  private valuesOf(t: Spot) {
     const out: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(t.input)) {
       const m = this.keys.get(k)
@@ -774,7 +769,7 @@ class Planner {
       if (m) continue
       const base = old?.byId.get(id)
       const back = this.dropped.has(id)
-      const values = this.values1(t)
+      const values = this.valuesOf(t)
       // Something that the person removed, and that the file changed since then, is a decision.
       const says = base ? this.since(base, t.name, home, values) : []
       const list = mine.byId.get(home)?.children ?? (home === '' ? mine.top.children : [])
@@ -1617,27 +1612,12 @@ class Planner {
   /** A move of the file and a move of the person can put two groups inside each other. That is a conflict. */
   private tangles() {
     if (!this.old) return
-    const moves = new Map(this.changes.filter((c) => c.kind === 'moved').map((c) => [c.id, c] as const))
-    const homes = new Map<string, string>()
-    for (const [id, c] of moves) homes.set(id, (c.edits[0] as { parent: string | null }).parent ?? '')
+    const moves = movesOf(this.changes)
+    const parent = (id: string) => this.mine.byId.get(id)?.parent?.id ?? ''
     for (;;) {
-      let found: PlannedChange | undefined
-      for (const [id, c] of moves) {
-        if (!c.take) continue
-        const seen = new Set([id])
-        for (let p = homes.get(id); p; ) {
-          if (seen.has(p)) {
-            found = c
-            break
-          }
-          seen.add(p)
-          const m = moves.get(p)
-          p = m?.take ? homes.get(p) : (this.mine.byId.get(p)?.parent?.id ?? '')
-        }
-        if (found) break
-      }
+      const found = circle(moves, parent, (c) => c.take)
       if (!found) return
-      Object.assign(found, { by: 'both', take: false, hold: 'conflict' })
+      Object.assign(found.move, { by: 'both', take: false, hold: 'conflict' })
     }
   }
 
@@ -1680,12 +1660,6 @@ class Planner {
       }
     }
   }
-}
-
-const group = <T>(list: readonly T[], of: (x: T) => string) => {
-  const out = new Map<string, T[]>()
-  for (const x of list) out.set(of(x), [...(out.get(of(x)) ?? []), x])
-  return out
 }
 
 const short = (v: unknown) => (empty(v) ? 'empty' : typeof v === 'object' ? 'other values' : String(v))
@@ -1740,6 +1714,30 @@ export function planUpdate(mine: ModelInput, theirs: ModelInput, options: Update
   return new Planner(mine, theirs, options).plan
 }
 
+const movesOf = (changes: readonly PlannedChange[]) =>
+  new Map(changes.filter((c) => c.kind === 'moved').map((c) => [c.id, c]))
+/** The parent that a move or a new capability goes to. */
+const homeOf = (c: PlannedChange) => (c.edits[0] as { parent?: string | null }).parent ?? ''
+
+/** A move that puts a capability inside itself when all the moves in `on` happen together. */
+function circle(
+  moves: ReadonlyMap<string, PlannedChange>,
+  parent: (id: string) => string,
+  on: (c: PlannedChange) => boolean,
+) {
+  for (const move of moves.values()) {
+    if (!on(move)) continue
+    const inside = new Set<string>()
+    for (let p = move.id; p; ) {
+      if (inside.has(p)) return { move, inside }
+      inside.add(p)
+      const m = moves.get(p)
+      p = m && on(m) ? homeOf(m) : parent(p)
+    }
+  }
+  return undefined
+}
+
 const chosen = (plan: UpdatePlan, choice: UpdateChoice) =>
   choice === 'all'
     ? plan.changes.map((c) => c.key)
@@ -1759,42 +1757,25 @@ export function withNeeds(mine: ModelInput, plan: UpdatePlan, choice: UpdateChoi
   }
   for (const k of chosen(plan, choice)) add(k)
   // Two moves can each be possible alone, and put two groups inside each other together. A third one solves it.
+  const moves = movesOf(plan.changes)
+  if (![...moves.values()].some((c) => out.has(c.key))) return out
   const parents = new Map<string, string>()
-  const note = (n: CapabilityInput, parent: string, path: string) => {
-    const id = n.id !== undefined && String(n.id).trim() ? String(n.id) : path
-    parents.set(id, parent)
-    n.children?.forEach((c, i) => note(c, id, path + '.' + (i + 1)))
+  const note = (n: CapabilityInput, parent: string) => {
+    parents.set(String(n.id), parent)
+    n.children?.forEach((c) => note(c, String(n.id)))
   }
-  const moves = plan.changes.filter((c) => c.kind === 'moved')
-  if (![...out].some((k) => byKey.get(k)!.kind === 'moved')) return out
-  const roots = mine.roots ?? mine.capabilities ?? (mine.tree ? [mine.tree] : [])
-  roots.forEach((r, i) => note(r, '', String(i + 1)))
-  const home = (c: PlannedChange) => (c.edits[0] as { parent?: string | null }).parent ?? ''
-  const homeOf = new Map(moves.map((c) => [c.id, c]))
-  for (let again = true; again; ) {
-    again = false
-    const up = (id: string) => {
-      const c = homeOf.get(id)
-      return c && out.has(c.key) ? home(c) : (parents.get(id) ?? '')
-    }
-    for (const c of moves) {
-      if (!out.has(c.key)) continue
-      const seen = new Set<string>()
-      for (let p = c.id; p; p = up(p)) {
-        if (!seen.has(p)) {
-          seen.add(p)
-          continue
-        }
-        const more = [...seen].map((id) => homeOf.get(id)).find((m) => m && !out.has(m.key))
-        if (more) add(more.key)
-        else out.delete(c.key)
-        again = true
-        break
-      }
-      if (again) break
-    }
+  withIds(mine).roots?.forEach((r) => note(r, ''))
+  for (;;) {
+    const found = circle(
+      moves,
+      (id) => parents.get(id) ?? '',
+      (c) => out.has(c.key),
+    )
+    if (!found) return out
+    const more = [...found.inside].map((id) => moves.get(id)).find((m) => m && !out.has(m.key))
+    if (more) add(more.key)
+    else out.delete(found.move.key)
   }
-  return out
 }
 
 /** The edits of a choice, in an order that works. Use it with `applyEdits`, or with an undo of your own. */
@@ -1814,7 +1795,7 @@ export function planEdits(mine: ModelInput, plan: UpdatePlan, choice: UpdateChoi
   const coming = new Map<string, PlannedChange[]>()
   const homes = new Map<string, string>()
   for (const c of [...of('added'), ...of('moved')]) {
-    const to = (c.edits[0] as { parent?: string | null }).parent ?? ''
+    const to = homeOf(c)
     homes.set(c.id, to)
     coming.set(to, [...(coming.get(to) ?? []), c])
   }
