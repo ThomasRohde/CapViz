@@ -56,9 +56,10 @@ export const wordmap = defineView({
     const wide = now && target && gaps.length ? border(gaps, (now.high - now.low) / 2) : Infinity
     const weights = [400, 500, 600, 700]
     const { domains } = c.atlas
-    const count = Math.max(1, Math.min(domains.length, Math.round(c.width / 330)))
     const gutter = 34
-    const w = (c.width - gutter * (count - 1)) / count
+    const widthOf = (count: number) => (c.width - gutter * (count - 1)) / count
+    let count = Math.max(1, Math.min(domains.length, Math.round(c.width / 330)))
+    let w = widthOf(count)
     interface Word {
       node: Node
       x: number
@@ -114,8 +115,6 @@ export const wordmap = defineView({
       }),
     )
     // The largest text that still fits the height.
-    let lo = 0.4,
-      hi = clamp((w - 12) / longest, 1, 2.4)
     const fits = (k: number) => {
       const blocks = setWords(k)
       const cols = columns(
@@ -124,12 +123,25 @@ export const wordmap = defineView({
       )
       return cols.every((col) => col.reduce((a, i) => a + blocks[i].height, 0) <= c.height)
     }
-    for (let i = 0; i < 12; i++) {
-      const m = (lo + hi) / 2
-      if (fits(m)) lo = m
-      else hi = m
+    const largest = () => {
+      let lo = 0.4,
+        hi = clamp((w - 12) / longest, 1, 2.4)
+      for (let i = 0; i < 12; i++) {
+        const m = (lo + hi) / 2
+        if (fits(m)) lo = m
+        else hi = m
+      }
+      return lo
     }
-    const k = lo
+    let k = largest()
+    // When the width is the limit and the page is not full, wider columns can have larger text.
+    const own = { count, w, k }
+    if (count > 1 && k > 0.99 * clamp((w - 12) / longest, 1, 2.4) && fits(k * 1.12)) {
+      count--
+      w = widthOf(count)
+      k = largest()
+      if (k < own.k * 1.08) ({ count, w, k } = own)
+    }
     const blocks = setWords(k)
     const cols = columns(
       blocks.map((b) => b.height),

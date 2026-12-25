@@ -72,7 +72,12 @@ export const patchwork = defineView({
         const rows = Math.ceil(d.leaves.length / per)
         const high = rows * (size + gap) - gap
         const each = d.leaves.reduce((a, l) => a + owners.get(l.id)!.length, 0) / d.leaves.length
-        const note = decimal(each) + (each === 1 ? ' unit each' : ' units each')
+        // When no patch has two units, the mean says less than the number of patches without one.
+        const none = d.leaves.filter((l) => !owners.get(l.id)!.length).length
+        const note =
+          none && d.leaves.every((l) => owners.get(l.id)!.length < 2)
+            ? none + (none === 1 ? ' has' : ' have') + ' no owner'
+            : decimal(each) + (each === 1 ? ' unit each' : ' units each')
         const noted = high > 34 && c.text.width(note, 13) < label
         const name = c.text.place(d.short, {
           width: label - 12,

@@ -64,15 +64,20 @@ export const pulse = defineView({
     )
     const x0 = names,
       x1 = c.width
-    const X = (i: number) => x0 + (i / (steps - 1)) * (x1 - x0)
+    const labels = m.labels ?? []
+    // With a name for each time, the values stand below the names. If not, the line goes from side to side.
+    const half = labels.length === steps ? 0.5 : 0
+    const X = (i: number) => x0 + ((i + half) / (steps - 1 + 2 * half)) * (x1 - x0)
     const head = 28,
       foot = 24
     const tall = c.height - head - foot
-    const pitch = tall / (rows.length + 1.9)
-    const top = head + pitch * 2.4
-    const amp = (pitch * 3.1) / (high - low || 1)
+    // The mean of a domain is one of many quiet lines. They must stay near to their names.
+    const rise = inside === data ? 3.1 : 1.7
+    const dots = inside === data ? 0 : 10
+    const pitch = (tall - dots) / (rows.length + rise - 1.2)
+    const top = head + dots + pitch * (rise - 0.7)
+    const amp = (pitch * rise) / (high - low || 1)
     const size = Math.max(8.5, Math.min(14.5, pitch * 0.56))
-    const labels = m.labels ?? []
     labels.forEach((s, i) => {
       const x = x0 + ((i + 0.5) / labels.length) * (x1 - x0)
       if (c.text.width(s, 14.5, 600) < (x1 - x0) / labels.length + 4 || i % 2 === 0)
@@ -204,8 +209,25 @@ export const pulse = defineView({
         { label: m.label, color: '#FFFFFF', shape: 'line' as const },
       ],
     })
-    const free = quiet.length === 1 && quiet[0][1] - quiet[0][0] === steps - 1
+    // Without a quiet time, the numbers below the lines show the least busy one.
     const least = over.map((r, i) => ({ i, k: r.length })).sort((a, b) => a.k - b.k)[0]
+    if (inside !== data && !quiet.length && Number.isFinite(limit) && (x1 - x0) / steps > 26) {
+      c.add(
+        c.label(x0 - 12, c.height - 6, 'In total', 13, {
+          'text-anchor': 'end',
+          'font-weight': 600,
+          fill: '#FF9C73',
+        }),
+        over.map((r, i) =>
+          c.label(X(i), c.height - 6, String(r.length), 14, {
+            'text-anchor': 'middle',
+            'font-weight': 600,
+            fill: r.length === least.k ? '#FFFFFF' : '#FF9C73',
+          }),
+        ),
+      )
+    }
+    const free = quiet.length === 1 && quiet[0][1] - quiet[0][0] === steps - 1
     if (!free && !quiet.length && Number.isFinite(limit))
       c.find(
         'No ' +
@@ -245,13 +267,32 @@ export const pulse = defineView({
         top.g,
       ])
     }
-    const worst = inside
-      .map((r) => ({ g: r.group as Node, k: r.v.filter((v) => v > limit).length }))
-      .sort((a, b) => b.k - a.k)[0]
-    if (worst?.k)
-      c.find(worst.g.name + ' is above the limit in ' + worst.k + ' of ' + steps + ' ' + name + 's.', [
-        worst.g,
-      ])
+    // Many groups can be above the limit for the same number of times. Then the one with the highest load is first.
+    const often = inside
+      .map((r) => ({
+        g: r.group as Node,
+        k: r.v.filter((v) => v > limit).length,
+        v: Math.max(...r.v),
+      }))
+      .sort((a, b) => b.k - a.k || b.v - a.v)
+    const [worst] = often
+    if (worst?.k) {
+      const same = often.filter((r) => r.k === worst.k)
+      const times = ' above the limit in ' + worst.k + ' of ' + steps + ' ' + name + 's'
+      c.find(
+        same.length === 1
+          ? worst.g.name + ' is' + times + '.'
+          : groupCount(deep, same.length) +
+              ' are' +
+              times +
+              '. The highest ' +
+              lower(m.label) +
+              ' of these is in ' +
+              worst.g.name +
+              '.',
+        same.map((r) => r.g),
+      )
+    }
     c.description = 'Ridge lines of ' + lower(m.label) + ' for ' + groupCount(c.atlas, rows.length) + '.'
   },
 })

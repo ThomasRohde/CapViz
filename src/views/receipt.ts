@@ -71,11 +71,19 @@ const shorten = (lines: readonly Line[], room: number): Line[] => {
  * The least width of a paper at a scale of 1, so that most of its names fit in letters that are only a
  * little smaller. `extra` is the room for the money and the other parts of a line.
  */
-function widthFor(c: Context, lines: readonly Line[], extra: number, low: number, high: number) {
+function widthFor(
+  c: Context,
+  lines: readonly Line[],
+  extra: number,
+  low: number,
+  high: number,
+  /** The part of the names that must fit. */
+  part = 0.85,
+) {
   const wide = lines
     .map((l) => c.text.width(l.name, 11.5) + (l.piece.endsWith('%') ? 22 : 0))
     .sort((a, b) => a - b)
-  return clamp((wide[Math.floor((wide.length - 1) * 0.85)] ?? 0) + extra, low, high)
+  return clamp((wide[Math.floor((wide.length - 1) * part)] ?? 0) + extra, low, high)
 }
 
 export const receipt = defineView({
@@ -146,7 +154,7 @@ export const receipt = defineView({
           paper.narrow,
           paper.wide,
         ),
-        strip: widthFor(c, loose.lines, 74, paper.strip, paper.wide),
+        strip: widthFor(c, loose.lines, 74, paper.strip, paper.wide, 0.99),
       },
     )
     const k = plan.scale
