@@ -25,6 +25,8 @@ export function grid(n, width, height, shape = 4 / 3) {
     h,
     cells,
     mark: { x: width - wide * w, y: height - 2 * h, w: wide * w, h: 2 * h },
+    /** The empty cells of the last row, between the last picture and the mark. */
+    rest: cols * rows - n - 2 * wide,
   }
 }
 

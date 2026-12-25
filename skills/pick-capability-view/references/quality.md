@@ -17,7 +17,7 @@
 
 ## `spread`: Behind the mean
 
-**What does the heat map hide?** A heat map shows one mean for each group. This view shows each capability as a dot. The short vertical line is the mean. A bold name shows a group where the mean hides a wide spread.
+**What does the heat map hide?** Each dot is a capability, and the short vertical line is the mean of its group. A bold name shows a group where the mean hides a wide spread. In a large model, a dot is a mean too, and a pale band goes from the lowest to the highest value inside.
 
 - **For whom.** For a person who must defend a heat map. Look here before you show one colour for a group to management.
 - **Needs.** Value: `maturity`, `risk`, `importance` or `advantage`.
@@ -81,3 +81,32 @@
 - **`orchard` is better** when you compare all improvements, with AI or without it.
 - **`garden` is better** when you ask what makes a group weak: people, process or data.
 - **People say.** AI, artificial intelligence, automation, automate, generative AI, GenAI, machine learning, agents, robot, RPA, AI use cases, AI strategy, AI readiness, ready for AI, where to start with AI, digital transformation, which jobs can a machine do.
+
+## `stadium`: Stadium
+
+**Which few of all our capabilities need us first?** Each seat is a capability. Need is importance times the gap to the target, or the measure that you choose. The highest need sits next to the field, and the field shows the first names. Empty seats have no data.
+
+- **For whom.** For a manager with a very long list and time for ten names. Use it to agree on the few capabilities that come first.
+- **Needs.** Value now: `maturity` or `risk`.
+- **Better with.** Target: `target`. Importance: `importance`. Cost: `cost` or `people`. Last assessment: `assessed`.
+- **How to add it.** Add a value for each capability, such as its maturity.
+- **Columns of a sheet that open it.** Maturity.
+- **Does not show.** Which work gives the most for its cost. A capability can need you first, and still be expensive to improve.
+- **`orchard` is better** when you ask what gives the most for the least effort.
+- **`iris` is better** when you want to see all gaps side by side, not a ranking.
+- **`territory` is better** when you ask where the money is, for all capabilities.
+- **People say.** ranking, rank, top 10, top ten, top 20, short list, priority list, prioritise, most important first, hot spots, where to look first, need attention, critical few, worst first.
+
+## `jigsaw`: Jigsaw
+
+**What does the model not know yet?** The pieces below a name are the capabilities inside it, or its facts when nothing is inside. A hole has something missing. It is a question, not always a fault. Select a tray to see one kind of fact.
+
+- **For whom.** For the owner of the model. Use it before a review, to know who must still give you an answer.
+- **Needs.** Only names.
+- **Better with.** Owner: a set of `units`. Maturity: `maturity`. Target: `target`. Importance: `importance`. Cost: `cost`. Last assessment: `assessed`. Systems: a set of `systems`. Links: links.
+- **Columns of a sheet that open it.** Maturity, Target, Cost, Units.
+- **Does not show.** If a value is correct. It finds an empty cell, but not a wrong number.
+- **`fog` is better** when the scores are there, and you ask if they are too old.
+- **`spread` is better** when the scores are there, and you ask what a mean hides.
+- **`jugglers` is better** when you ask only about owners.
+- **People say.** missing data, missing values, missing information, empty cells, data quality, completeness, complete, incomplete, holes in the data, blank, not assessed, without a score, what do we not know, model quality.

@@ -6,6 +6,8 @@ export interface CapabilityInput {
   /** A shorter name for views with little space. */
   short?: string
   description?: string
+  /** For a capability at the top level: the colour of the domain in all views, for example `#0A3D62`. */
+  color?: unknown
   children?: readonly CapabilityInput[]
   [attribute: string]: unknown
 }
@@ -15,6 +17,22 @@ export type Aggregate = 'mean' | 'sum' | 'max' | 'min'
 
 /** A known word, or any text from a JSON file. CapViz reports a word that it does not know. */
 type Word<T extends string> = T | (string & {})
+
+/** One part of a scale. The last band of a list has no `below`. */
+export interface BandInput {
+  /** The values of this band are lower than this limit. */
+  below?: number
+  label?: string
+  color?: string
+}
+/**
+ * Your own limits for the colours of a measure. With only limits, CapViz takes the colours: `[2, 3.5]` gives red,
+ * amber and green. A value that is exactly on a limit is in the higher band.
+ */
+export type BandsInput =
+  | readonly number[]
+  | readonly BandInput[]
+  | { limits: readonly number[]; high?: Word<'good' | 'bad'> }
 
 /** Optional facts about an attribute. CapViz infers everything that is absent. */
 export interface MeasureInput {
@@ -33,6 +51,10 @@ export interface MeasureInput {
   limit?: number
   /** Names along a series, for example the months. */
   labels?: readonly string[]
+  /** Limits for the colours, for example `[2, 3.5]` for red, amber and green. */
+  bands?: BandsInput
+  /** What a high value means. Without it, a high risk, cost, load or age is bad, and all others are good. */
+  high?: Word<'good' | 'bad'>
   /** Names and colours for the values of a category. */
   categories?: Readonly<Record<string, string | { label?: string; color?: string }>>
 }
@@ -127,12 +149,34 @@ export interface Node {
   leaves: Node[]
   domain: Node
   group: Node
+  /** For a capability at the top level: its own colour as `#RRGGBB`, when the model gives one. */
+  color?: string
   /** True for a group that CapViz adds when a domain holds capabilities directly. */
   implicit: boolean
   data: Readonly<Record<string, unknown>>
 }
 
-export interface Measure extends Omit<MeasureInput, 'categories' | 'domain' | 'type' | 'aggregate'> {
+/** One part of a scale with its own colour. */
+export interface Band {
+  label: string
+  /** True when the model gives the label. Without one, the label is the name of the colour. */
+  named: boolean
+  /** The colour from the model. Without it, a theme gives the colour for the grade. */
+  color?: string
+  /** From 0 for dark red to 5 for green. */
+  grade: number
+  /** The band has the values from this limit. The first band has no such limit. */
+  from?: number
+  /** The band has the values below this limit. The last band has no such limit. */
+  below?: number
+  /** True for the band at the bad end of the scale. */
+  worst: boolean
+}
+
+export interface Measure extends Omit<
+  MeasureInput,
+  'categories' | 'domain' | 'type' | 'aggregate' | 'bands' | 'high'
+> {
   id: string
   label: string
   type: MeasureType
@@ -141,6 +185,8 @@ export interface Measure extends Omit<MeasureInput, 'categories' | 'domain' | 't
   domain: readonly [number, number]
   aggregate: Aggregate
   categories: { value: string; label: string; color?: string }[]
+  /** The bands of the scale from the lowest one, when the model gives limits. */
+  bands?: readonly Band[]
   /** The part of the leaves with a value, from 0 to 1. */
   coverage: number
   /** True when the model declares the measure. */

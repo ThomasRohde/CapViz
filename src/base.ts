@@ -10,10 +10,24 @@ import type { View } from './views/view.js'
 
 export { Atlas, createAtlas } from './model/atlas.js'
 export type { AtlasOptions, Hit } from './model/atlas.js'
+export { checkKey, checkModel } from './model/check.js'
+export type {
+  CheckCase,
+  CheckCode,
+  CheckFinding,
+  CheckFix,
+  CheckLevel,
+  CheckOptions,
+  CheckPlace,
+  CheckStep,
+} from './model/check.js'
 export { changesBelow, compare, compareValues } from './model/compare.js'
 export type { Change, Difference, ValueChange, ValueStep } from './model/compare.js'
 export { applyEdits, withIds } from './model/edit.js'
 export type { Edit } from './model/edit.js'
+export { planOf } from './model/reading.js'
+export { matchModels, sameNames } from './model/match.js'
+export type { MatchOptions, MatchReason, Matches, Pair, PairAnswer } from './model/match.js'
 export type {
   ColumnReading,
   ColumnUse,
@@ -23,6 +37,16 @@ export type {
   SheetReading,
   SheetUse,
 } from './model/reading.js'
+export {
+  atLevel,
+  groupCount,
+  groupShare,
+  groupWords,
+  levelEnd,
+  modelCount,
+  shareOf,
+  shownCount,
+} from './model/count.js'
 export { measureRoles, setRoles } from './model/roles.js'
 export { rank, simulate } from './model/simulate.js'
 export type {
@@ -44,10 +68,26 @@ export type {
 } from './model/simulate.js'
 export { detectColumns, fromTable, parseTable, withValues } from './model/table.js'
 export type { Row, TableNotes, TableOptions } from './model/table.js'
+export { applyPlan, mergeModels, nextBase, planEdits, planUpdate, withNeeds } from './model/update.js'
+export type {
+  ChangeKind,
+  HoldReason,
+  Merged,
+  PlaceName,
+  PlannedChange,
+  PlanQuestion,
+  PlanScope,
+  UpdateChoice,
+  UpdateOptions,
+  UpdatePlan,
+} from './model/update.js'
 export { ModelError } from './model/types.js'
 export type {
   Aggregate,
   AtlasInput,
+  Band,
+  BandInput,
+  BandsInput,
   CapabilityInput,
   Issue,
   Item,
@@ -83,6 +123,7 @@ export { alive } from './views/alive.js'
 export type { Alive, AliveOptions } from './views/alive.js'
 export { Context, defineView, families, support } from './views/view.js'
 export type {
+  Bands,
   Bound,
   Channel,
   Encoding,

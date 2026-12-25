@@ -1,3 +1,4 @@
+import { levelEnd } from '../model/count.js'
 import type { Item, Node } from '../model/types.js'
 import { circle, g, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
@@ -210,6 +211,7 @@ export const constellations = defineView({
   title: 'Constellations',
   question: 'Which capabilities belong together, whatever the organisation chart says?',
   family: 'overview',
+  inner: true,
   limit: 130,
   most: 700,
   guide:
@@ -938,6 +940,7 @@ function tell(c: Context, groups: readonly Cluster[], lone: readonly Node[], tie
     c.find(
       'One group of ' +
         count(wide.nodes.length, 'capability') +
+        levelEnd(c.atlas) +
         ' comes from ' +
         wide.domains +
         ' ' +
@@ -963,12 +966,17 @@ function tell(c: Context, groups: readonly Cluster[], lone: readonly Node[], tie
         : 'All ' + groups.length + ' constellations cross the border of a ' + c.top + '.',
       pure.flatMap((g) => g.nodes),
     )
+  // A tie between two parts of one visible capability is not in the picture, and not in this number.
+  const between = levelEnd(c.atlas) && ' between capabilities' + levelEnd(c.atlas)
   const cross = ties.filter((t) => t.a.domain !== t.b.domain).sort((p, q) => q.weight - p.weight)
   if (cross.length)
     c.find(
       (cross.length === ties.length
-        ? 'Each tie crosses'
-        : Math.round((100 * strength(cross)) / strength(ties)) + '% of all ties, by strength, cross') +
+        ? 'Each tie' + between + ' crosses'
+        : Math.round((100 * strength(cross)) / strength(ties)) +
+          '% of all ties' +
+          between +
+          ', by strength, cross') +
         ' the border between two ' +
         c.top +
         's. The strongest one joins ' +
@@ -984,6 +992,7 @@ function tell(c: Context, groups: readonly Cluster[], lone: readonly Node[], tie
   if (free.length)
     c.find(
       count(free.length, 'capability') +
+        levelEnd(c.atlas) +
         (free.length === 1 ? ' stands' : ' stand') +
         ' alone, with no tie to another one: ' +
         names(free) +
@@ -993,7 +1002,9 @@ function tell(c: Context, groups: readonly Cluster[], lone: readonly Node[], tie
   c.description =
     'A chart of the sky. ' +
     c.atlas.leaves.length +
-    ' capabilities make ' +
+    ' capabilities' +
+    levelEnd(c.atlas) +
+    ' make ' +
     count(groups.length, 'constellation') +
     '.'
 }

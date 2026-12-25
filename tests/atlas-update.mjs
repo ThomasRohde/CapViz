@@ -1,0 +1,382 @@
+import { browser } from '../tools/browser.mjs'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { readFileSync } from 'node:fs'
+import { applyEdits } from '../dist/capviz.js'
+
+// The review of a newer file, in a real browser: "What changed? Take it, and keep my own changes."
+const server = spawn(process.execPath, ['tools/serve.mjs'], {
+  windowsHide: true,
+  env: { ...process.env, PORT: '0' },
+  stdio: ['ignore', 'pipe', 'inherit'],
+})
+let b
+try {
+  const base = String((await once(server.stdout, 'data'))[0])
+    .trim()
+    .split(' ')[1]
+  b = await browser()
+  const errors = []
+  const open = async (options) => {
+    const page = await b.newPage({ viewport: { width: 1440, height: 900 }, ...options })
+    page.setDefaultTimeout(15000)
+    page.on('pageerror', (e) => errors.push(String(e)))
+    await page.goto(base)
+    await page.waitForFunction(() => window.atlasApp?.work && document.querySelector('#stage-a svg'))
+    return page
+  }
+
+  // A month of a bank with 3,073 capabilities. The list of the changes is not from CapViz.
+  const { renamed, rated, removed, moved, added } = JSON.parse(
+    readFileSync('tests/files/bank-december.json', 'utf8'),
+  )
+  const { roots, measures } = JSON.parse(readFileSync('models/universal-bank.json', 'utf8'))
+  const keep = ({ id, name, maturity, spend, children }) => ({
+    ...{ id, name, maturity, spend },
+    ...(children && { children: children.map(keep) }),
+  })
+  const november = {
+    name: 'Bank',
+    measures: { maturity: measures.maturity, spend: measures.spend },
+    roots: roots.map(keep),
+  }
+  const at = new Map()
+  const note = (n, path) => {
+    at.set([...path, n.name].join(' / '), n.id)
+    n.children?.forEach((c) => note(c, [...path, n.name]))
+  }
+  november.roots.forEach((r) => note(r, []))
+  const cut = (path) => [path.slice(0, path.lastIndexOf(' / ')), path.slice(path.lastIndexOf(' / ') + 3)]
+  const december = applyEdits(november, [
+    ...renamed.map(([id, , name]) => ({ do: 'set', id, values: { name } })),
+    ...rated.map(([id, , maturity]) => ({ do: 'set', id, values: { maturity } })),
+    ...removed.map(([id]) => ({ do: 'remove', id })),
+    ...moved.map(([id, , to]) => ({ do: 'move', id, parent: at.get(to), at: 0 })),
+    ...added.map(([id, path]) => ({
+      do: 'add',
+      capability: { id, name: cut(path)[1], maturity: 1, spend: 0.1 },
+      parent: at.get(cut(path)[0]),
+      at: 0,
+    })),
+  ])
+  const json = (name, model) => ({
+    name,
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(model)),
+  })
+  const create = async (page, model) => {
+    const id = await page.evaluate(
+      (m) => window.atlasApp.work.create(m, { origin: { file: 'november.json' } }),
+      model,
+    )
+    await page.goto(new URL('?model=' + id, page.url()).href)
+    await page.waitForFunction((id) => window.atlasApp?.work.id === id, id)
+  }
+  const edit = (page, edits) =>
+    page.evaluate((all) => all.forEach((e) => window.atlasApp.work.edit([e], 'My edit')), edits)
+  const maturity = (page, id) =>
+    page.evaluate((id) => window.atlasApp.work.atlas.full.find(id)?.data.maturity, id)
+  const total = (page) => page.evaluate(() => window.atlasApp.work.atlas.full.total)
+  const text = (page, q) =>
+    page
+      .locator('#update ' + q)
+      .first()
+      .textContent()
+  // On a phone, the list is in front of the map.
+  const review = (page) => page.waitForSelector('#update .up-map svg', { state: 'attached' })
+  const file = async (page, f) => {
+    await page.click('#own-open')
+    await page.setInputFiles('#update input[type=file]', f)
+    await page.waitForSelector('#update .up-way.first')
+  }
+
+  // With a sample, the button opens a model. With an own model, it updates it.
+  const page = await open()
+  assert.equal(await page.locator('#own-open').textContent(), 'Use your data')
+  await create(page, november)
+  assert.equal(await page.locator('#own-open').textContent(), 'Update')
+  await edit(page, [
+    { do: 'set', id: '1.1.1.1', values: { maturity: 5 } },
+    { do: 'set', id: rated[0][0], values: { maturity: 1 } },
+    { do: 'set', id: renamed[0][0], values: { name: 'My own name' } },
+    { do: 'set', id: removed[0][0], values: { maturity: 5 } },
+    { do: 'add', capability: { id: 'mine', name: 'My new one' }, parent: '1.1.1' },
+  ])
+
+  // The file is probably the next version of this model, so that is the first choice.
+  await file(page, json('december.json', december))
+  assert.equal(await page.locator('.up-way.first').getAttribute('data-way'), 'file')
+  assert.match(
+    await text(page, '.up-choose p'),
+    /a newer version of Bank: 3,018 of 3,088 names are the same/,
+  )
+  await page.click('.up-way.first')
+  await review(page)
+
+  // One sentence, and all other places have the same numbers.
+  const lead =
+    '30 new, 14 gone, 39 renamed, 25 moved, 199 changed values and 3 decisions for you in december.json'
+  assert.equal(await text(page, '.up-lead'), lead)
+  assert.equal(await text(page, '#up-take'), 'Take 307 changes')
+  assert.deepEqual(await page.locator('.up-key li').allTextContents(), [
+    '30 new',
+    '14 gone',
+    '39 renamed',
+    '25 moved',
+    '199 changed values',
+    'Changes below',
+  ])
+  const groups = await page.locator('.up-group .up-open').allTextContents()
+  assert.deepEqual(groups, ['New30', 'Gone14', 'Renamed39', 'Moved25', 'Maturity199', 'Your own changes2'])
+  assert.match(await text(page, '[data-total=count]'), /^Capabilities3,0743,090\+16$/)
+
+  // The decisions, with the keys. The first one is about a capability that the file removed.
+  const asks = await page.locator('.up-ask').evaluateAll((all) => all.map((e) => e.innerText))
+  assert.equal(asks.length, 3)
+  assert.match(
+    asks.find((t) => t.startsWith('Domestic')),
+    /You changed it\. Maturity: 4 to 5[\s\S]*It is gone/,
+  )
+  assert.match(
+    asks.find((t) => t.startsWith('Automated')),
+    /In the last file: 3[\s\S]*Your change\s*1[\s\S]*3\.5/,
+  )
+  const order = await page
+    .locator('.up-ask')
+    .evaluateAll((all) => all.map((e) => e.dataset.ask.split('\n')[0]))
+  for (const kind of order) await page.keyboard.press(kind === 'value' ? '2' : '1')
+  assert.equal(await text(page, '.up-decisions h3'), 'All decisions are made')
+  assert.equal(await text(page, '#up-take'), 'Take 308 changes')
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'up-take')
+
+  // A tick is fast, a group opens to its changes, and one change can stay out.
+  const wait = await page.evaluate(async () => {
+    const start = performance.now()
+    document.querySelector('[data-group=renamed] .up-head input').click()
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r)))
+    return performance.now() - start
+  })
+  assert.ok(wait < 400, 'A tick took ' + Math.round(wait) + ' ms')
+  assert.equal(await text(page, '#up-take'), 'Take 269 changes')
+  await page.click('[data-group=renamed] .up-head input')
+  await page.click('[data-group=moved] .up-open')
+  assert.equal(await page.locator('[data-group=moved] li').count(), 25)
+  await page.locator('[data-group=moved] li input').first().click()
+  assert.equal(await text(page, '#up-take'), 'Take 307 changes')
+  await page.click('[data-group="value:maturity"] .up-open')
+  await page.click('[data-group="value:maturity"] .up-more')
+  assert.equal(await page.locator('[data-group="value:maturity"] li').count(), 199)
+
+  // A name goes to its place on the map, and the list stays. A part of the map filters the list.
+  await page.locator('[data-group=moved] li .up-name').nth(1).click()
+  assert.equal(await page.locator('.up-within').count(), 0)
+  await page.evaluate(() => window.atlasApp.update['view'].open('5'))
+  await page.waitForSelector('.up-within')
+  assert.match(await text(page, '.up-within'), /Only the changes in Payments/)
+  assert.ok((await page.locator('[data-group="value:maturity"] li').count()) < 40)
+  await page.click('.up-within button')
+
+  // Take it. The own changes are still here, and each step has a way back.
+  await page.click('#up-take')
+  await page.waitForSelector('#update pre')
+  const mail = await text(page, 'pre')
+  assert.match(
+    mail,
+    /^Bank, update of .+\nFrom: december\.json\n30 new, 14 gone, 39 renamed, 24 moved\. Maturity: 200 changed\./,
+  )
+  assert.match(mail, /\nCapabilities: 3,074 to 3,090\n/)
+  assert.match(mail, /\nNew \(30\)\n- /)
+  await page.keyboard.press('Escape')
+  assert.equal(await total(page), 3090)
+  assert.equal(await maturity(page, '1.1.1.1'), 5)
+  assert.equal(await maturity(page, rated[0][0]), rated[0][2])
+  assert.equal(await maturity(page, rated[1][0]), rated[1][2])
+  assert.equal(await maturity(page, removed[0][0]), 5)
+  const after = await page.evaluate(async (id) => {
+    const { work } = window.atlasApp
+    return {
+      name: work.atlas.full.find(id).name,
+      mine: !!work.atlas.full.find('mine'),
+      before: work.model.baseline.roots.length,
+      nested: 'baseline' in work.model.baseline,
+      versions: (await work.versions()).map((v) => [v.why, v.count]),
+      undo: work.undoes,
+    }
+  }, renamed[0][0])
+  assert.deepEqual(after, {
+    name: 'My own name',
+    mine: true,
+    before: 12,
+    nested: false,
+    versions: [
+      ['update', 3090],
+      ['import', 3088],
+      ['update', 3074],
+      ['import', 3073],
+    ],
+    undo: 'Update from december.json',
+  })
+
+  // The same file again has nothing new, also after the page opens again. A closed review can go on.
+  await page.evaluate(() => window.atlasApp.work.flush())
+  await page.reload()
+  await page.waitForFunction(() => window.atlasApp?.work.card)
+  await file(page, json('december.json', december))
+  await page.click('.up-way.first')
+  await review(page)
+  assert.equal(await text(page, '.up-lead'), 'Nothing new in december.json')
+  assert.equal(await page.locator('#up-take').isDisabled(), true)
+  assert.deepEqual(await page.locator('.up-group .up-open').allTextContents(), ['Your own changes5'])
+  await page.click('.up-close')
+  await page.click('#own-open')
+  assert.equal(await page.locator('.up-way').first().getAttribute('data-way'), 'go-on')
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => window.atlasApp.work.undo())
+  assert.equal(await total(page), 3090)
+  await page.close()
+
+  // A file in another unit, without one domain: two questions, and never a wrong total without a word.
+  const small = await open()
+  await create(small, november)
+  const euro = ({ spend, children, ...n }) => ({
+    ...n,
+    ...(spend !== undefined && { spend: Math.round(spend * 1e6) }),
+    ...(children && { children: children.map(euro) }),
+  })
+  const other = { ...december, roots: december.roots.filter((r) => r.id !== '5').map(euro) }
+  await file(small, json('euro.json', other))
+  await small.click('.up-way.first')
+  await review(small)
+  const spend = async () =>
+    Number((await small.locator('[data-total=spend] td').nth(1).textContent()).replaceAll(',', ''))
+  assert.match(await text(small, '.up-lead'), /2 decisions for you/)
+  assert.ok((await spend()) < 1500)
+  await small.locator('.up-pick', { hasText: 'Divide by 1,000,000' }).click()
+  assert.match(await text(small, '.up-answers'), /Yearly spend is divided by 1,000,000/)
+  await small.waitForFunction(() => /1,44\d/.test(document.querySelector('[data-total=spend]').textContent))
+  await small.locator('.up-pick', { hasText: 'Remove it' }).click()
+  await small.waitForFunction(() => /2,83\d/.test(document.querySelector('[data-total=count]').textContent))
+  await small.click('.up-close')
+
+  // Pasted values: a new name for the column, a name with a mistake, and a name that is not in the model.
+  await small.click('#own-open')
+  await small.click('[data-way=paste]')
+  await small.click('#update .solid')
+  assert.match(await text(small, '.fault'), /There are no rows yet/)
+  await small.fill(
+    '#up-rows',
+    'Capability\tRating\nMarket research analysis\t1.5\nMarket research improvment\t2\nNo such thing\t4',
+  )
+  await small.click('#update .solid')
+  await review(small)
+  assert.equal(await text(small, '.up-lead'), '1 changed value and 1 decision for you in the pasted rows')
+  assert.equal(
+    await small.locator('.up-columns select').evaluate((s) => s.selectedOptions[0].text),
+    'Maturity',
+  )
+  await small.locator('.up-pick').first().click()
+  await small.fill('.up-unknown input', 'market research measurement')
+  await small.locator('.up-hits button').first().click()
+  assert.equal(await text(small, '#up-take'), 'Take 3 changes')
+  await small.click('#up-take')
+  await small.waitForSelector('#update pre')
+  await small.keyboard.press('Escape')
+  assert.equal(await total(small), 3073)
+  assert.deepEqual(
+    [await maturity(small, '1.1.1.1'), await maturity(small, '1.1.1.5'), await maturity(small, '1.1.1.4')],
+    [1.5, 2, 4],
+  )
+
+  // A dropped file with another model is a new model first.
+  const drop = (name, content) =>
+    small.evaluate(
+      ([name, content]) => {
+        const dataTransfer = new DataTransfer()
+        dataTransfer.items.add(new File([content], name))
+        document.body.dispatchEvent(
+          new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }),
+        )
+      },
+      [name, content],
+    )
+  await drop(
+    'city.csv',
+    'Domain,Capability\nStreets,Street lights\nStreets,Snow clearing\nWater,Water supply\n',
+  )
+  await small.waitForSelector('.up-way.first')
+  assert.equal(await small.locator('.up-way.first').getAttribute('data-way'), 'new')
+  await drop('broken.json', '{"roots": [')
+  await small.waitForSelector('#update .fault')
+  assert.match(await text(small, 'h2'), /Atlas cannot read broken\.json/)
+  assert.match(await text(small, '.up-choose'), /Bank is as it was/)
+  await small.keyboard.press('Escape')
+  await small.close()
+
+  // The copy of another person. What it does not have is gone, and the answer tells if the user took it.
+  const phone = await open({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })
+  const both = {
+    name: 'Two',
+    roots: [
+      { id: 'a', name: 'A', children: [{ id: 'b', name: 'B' }] },
+      { id: 'c', name: 'C' },
+      { id: 'e', name: 'E' },
+    ],
+  }
+  await create(phone, both)
+  await edit(phone, [{ do: 'set', id: 'a', values: { name: 'Mine' } }])
+  const theirs = {
+    name: 'Two',
+    roots: [
+      {
+        id: 'a',
+        name: 'Theirs',
+        children: [
+          { id: 'b', name: 'B' },
+          { id: 'd', name: 'D' },
+        ],
+      },
+      { id: 'e', name: 'E' },
+    ],
+  }
+  const merge = () =>
+    phone.evaluate(
+      ([theirs, base]) => {
+        window.answer = 'open'
+        void window.atlasApp.update
+          .review(theirs, { origin: 'Copy of Anna', base })
+          .then((x) => (window.answer = x))
+      },
+      [theirs, both],
+    )
+  await merge()
+  await review(phone)
+  assert.equal(await text(phone, '.up-lead'), '1 new, 1 gone and 1 decision for you in Copy of Anna')
+  assert.match(await text(phone, '.up-picks'), /Your changeMine.*The other copyTheirs/)
+  assert.equal(
+    await phone.evaluate(() => document.querySelector('.up-list').scrollWidth <= innerWidth),
+    true,
+  )
+  await phone.click('.up-swap')
+  assert.equal(await phone.locator('.up-map').isVisible(), true)
+  await phone.click('.up-close')
+  assert.equal(await phone.evaluate(() => window.answer), false)
+  await merge()
+  await review(phone)
+  await phone.click('#up-take')
+  await phone.waitForSelector('#update pre')
+  assert.equal(await phone.evaluate(() => window.answer), true)
+  assert.deepEqual(await phone.evaluate(() => window.atlasApp.work.atlas.full.nodes.map((n) => n.name)), [
+    'Mine',
+    'B',
+    'D',
+    'E',
+  ])
+  assert.equal(await phone.evaluate(() => 'lastFile' in window.atlasApp.work.model), false)
+
+  assert.deepEqual(errors, [])
+  console.log('The review of an update works')
+} finally {
+  await b?.close()
+  server.kill()
+}

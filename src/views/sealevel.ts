@@ -1,10 +1,14 @@
+import { levelEnd, shareOf } from '../model/count.js'
 import { circle, path } from '../scene/node.js'
 import { area, centroid, clamp } from '../scene/geometry.js'
 import { ramp } from '../scene/color.js'
 import { outlines } from '../scene/contour.js'
 import { divideLand } from './land.js'
+import { insideOf } from './inside.js'
 import { halo, lower } from './parts.js'
-import { defineView, list } from './view.js'
+import type { Node } from '../model/types.js'
+import { decimal, defineView, list } from './view.js'
+import type { Context } from './view.js'
 
 const sea = ['#0A3142', '#0C3B4F', '#0F465D', '#13526B', '#185F7A', '#1F6D89', '#2A7D99', '#3A8FAA']
 const land = [
@@ -194,6 +198,15 @@ export const sealevel = defineView({
         )
       }),
     )
+    if (!dry.length)
+      c.add(
+        c.label(c.width / 2, 34, 'Nothing is above the water', 20, {
+          'text-anchor': 'middle',
+          'font-weight': 700,
+          fill: '#FFFFFF',
+          ...halo('#0A2C3B', 3.6),
+        }),
+      )
     c.legends.push({
       type: 'ramp',
       label: m.label,
@@ -205,11 +218,8 @@ export const sealevel = defineView({
       'At a market level of ' +
         m.text(level) +
         ', ' +
-        dry.length +
-        ' of ' +
-        leaves.length +
-        ' capabilities ' +
-        (dry.length === 1 ? 'stays' : 'stay') +
+        shareOf(c.atlas, dry.length) +
+        (dry.length === 1 ? ' stays' : ' stay') +
         ' above the water.',
       dry,
     )
@@ -221,15 +231,56 @@ export const sealevel = defineView({
           '.',
         high.slice(0, 3),
       )
+    tellInside(c, level, dry)
     const next = leaves.filter((l) => (m.of(l) ?? -Infinity) > level && m.of(l)! <= level + step * 2)
-    if (next.length)
+    next.sort((a, b) => m.of(a)! - m.of(b)!)
+    const byHeight = [...dry].sort((a, b) => m.of(a)! - m.of(b)!)
+    const digits = m.high - m.low > 20 ? 0 : 1
+    // A list of many names says little. The height at which half of the islands are gone says more.
+    if (next.length > 6) {
+      const half =
+        10 ** -digits * Math.ceil(m.of(byHeight[Math.ceil(byHeight.length / 2) - 1])! * 10 ** digits)
+      c.find(
+        'If the sea goes up to ' +
+          m.text(half) +
+          ', ' +
+          byHeight.filter((l) => m.of(l)! <= half).length +
+          ' of these islands go below it. The first ones are ' +
+          list(next.slice(0, 2).map((l) => l.short)) +
+          '.',
+        byHeight.filter((l) => m.of(l)! <= half),
+      )
+    } else if (next.length)
       c.find(
         (next.length > 1 ? 'These go below the water next: ' : 'This goes below the water next: ') +
-          list(next.sort((a, b) => m.of(a)! - m.of(b)!).map((l) => l.short)) +
+          list(next.map((l) => l.short)) +
           '.',
         next,
       )
     c.description =
-      'Islands show the capabilities with a ' + lower(m.label) + ' above ' + m.text(level) + '.'
+      'Islands show the capabilities' +
+      levelEnd(c.atlas) +
+      ' with a ' +
+      lower(m.label) +
+      ' above ' +
+      m.text(level) +
+      '.'
   },
 })
+
+/** An island is a mean of its parts. Some parts of a capability under the water are still far above it. */
+function tellInside(c: Context, sea: number, dry: readonly Node[]) {
+  const inside = insideOf(c, 'value')
+  if (!inside) return
+  const m = inside.data.measure('value')
+  const up = new Set(dry)
+  const lost = inside.leaves
+    .filter((l) => !up.has(inside.holder(l)) && (m.of(l) ?? -Infinity) > sea)
+    .sort((a, b) => m.of(b)! - m.of(a)!)
+  if (!lost.length) return
+  c.find(
+    `Inside the capabilities under the water, ${decimal(lost.length)} ${inside.level} ${lost.length === 1 ? 'is' : 'are'} above it. ` +
+      `The highest is ${inside.name(lost[0])}, with ${m.text(m.of(lost[0]))}.`,
+    lost.map(inside.holder),
+  )
+}

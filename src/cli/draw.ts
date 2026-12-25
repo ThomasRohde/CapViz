@@ -14,6 +14,7 @@ import {
   views as allViews,
 } from '../capviz.js'
 import type { Atlas, DrawOptions, Encoding, ModelInput, Scene, View } from '../capviz.js'
+import { modelCount } from '../model/count.js'
 import type { Input } from './args.js'
 import { viewFor } from './choose.js'
 import { capability, columnsOf, measureOf, open, partOf, save, setOf, sizeOf, withGap } from './files.js'
@@ -591,7 +592,7 @@ export async function convert(input: Input): Promise<Result> {
   if (out === '-') return { text: String(data).trimEnd(), data: JSON.parse(String(data)) as Result['data'] }
   const file = save(out, data, source)
   const text = [
-    `Wrote ${file.path} (${sizeOf(file.bytes)}): ${many(atlas.leaves.length, 'capability', 'capabilities')} in ${many(atlas.domains.length, atlas.topLevel)}.`,
+    `Wrote ${file.path} (${sizeOf(file.bytes)}): ${modelCount(atlas)}.`,
     ...(kind === 'xlsx' && atlas.links.length
       ? [
           `The sheet Links has the ${many(atlas.links.length, 'link')}. In each row, To needs From, and stops when From is down for the delay. The first sheet has all the rest.`,

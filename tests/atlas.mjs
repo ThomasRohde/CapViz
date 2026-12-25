@@ -130,9 +130,9 @@ try {
   const width = () => page.evaluate(() => window.atlasApp.view().scene.places.get('pricing').width)
   const before = await width()
   await page.click('#table-open')
-  const cell = page.locator('#table tr[data-id="pricing"] input[aria-label*="spend" i]').first()
-  await cell.fill('60')
-  await cell.press('Tab')
+  await page.click('.ed-row[data-id="pricing"] [data-col="m:spend"]')
+  await page.keyboard.type('60')
+  await page.keyboard.press('Tab')
   await page.waitForFunction(
     (w) => window.atlasApp.view().scene.places.get('pricing').width > w * 1.5,
     before,
@@ -196,14 +196,17 @@ try {
   assert.ok(said.length > 40 && !code.includes('nothing') && code.includes('months: 6'))
   assert.match(readFileSync(folder + 'fog.svg', 'utf8'), /#[0-9A-F]{6}/i)
 
-  // A sheet of the user.
+  // Without a model and a view in the address, the last model of the user opens. This one is the copy of a sample.
   await page.goto(base + 'atlas/?theme=light')
+  await page.waitForFunction(() => window.atlasApp?.work.card)
+  // A sheet of the user.
+  await page.goto(base + 'atlas/?view=map&theme=light')
   await view('map')
   await page.click('#own-open')
   await page.fill('#own textarea', 'nothing')
   await page.click('text=Load an example sheet')
   await page.waitForSelector('#own >> text=/of \\d+ views can show this/')
-  assert.match(await text('#own'), /32 of 42 views/)
+  assert.match(await text('#own'), /39 of 49 views/)
   await page.click('text=Show my map')
   await page.waitForFunction(() => window.atlasApp.view().atlas.leaves.length === 19)
   await page.reload()

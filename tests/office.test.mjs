@@ -676,14 +676,18 @@ test('a large model makes a deck by level, with one slide for each domain', asyn
   assert.ok(wordsOf(xml.get(slides[1])).includes('Capability map, Large. Level 2 of 4'))
   assert.ok(
     wordsOf(xml.get(slides[1])).includes(
-      'The model has 2,360 capabilities at all levels. You see 56 of them.',
+      'The model has 2,360 capabilities on 4 levels. This picture shows 48 capabilities at level 2.',
     ),
   )
   const inside = wordsOf(xml.get(slides[2]))
   assert.ok(inside.includes('What is inside Domain 0?'))
   assert.ok(inside.includes('Capability map, Large. Level 3 of 4'))
   assert.ok(
-    inside.some((t) => t.startsWith('Domain 0 has 294 capabilities at all levels. You see 42 of them.')),
+    inside.some((t) =>
+      t.startsWith(
+        'Domain 0 has 294 capabilities on 3 levels. This picture shows 36 capabilities at level 3.',
+      ),
+    ),
   )
   for (const name of slides) assert.ok(wordsOf(xml.get(name)).length < 150, 'No slide has all the names')
   // The overview goes to each domain, and each domain goes back.

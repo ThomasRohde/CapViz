@@ -119,6 +119,7 @@ export const deep = defineView({
     const k = W / window.width
     const m = c.maybe('color')
     const category = m?.measure.type === 'category' ? m.measure.categories : undefined
+    const colors = category && c.colorsOf(category)
     const part = m && !category ? shares(c, m) : undefined
     const names = atlas.memo(
       'fits ' + c.text.face.family + c.text.floor,
@@ -230,15 +231,15 @@ export const deep = defineView({
         : category
           ? at < 0
             ? c.empty
-            : (category[at].color ?? c.theme.members[at % c.theme.members.length])
-          : c.scale(part!(n))
+            : colors![at]
+          : c.paint(m, n, part!(n))
       const ink = c.on(fill)
       const small = Math.max(8.5, c.text.floor, Math.min(13, 7.5 + w / 40))
       const wide = box.width - Math.min(12, w * 0.1)
       let name = fit(n, wide, box.height - 5)
       // The value, and the number of capabilities inside, stand below the name when there is room.
       const facts = [
-        m && !category && value !== undefined ? decimal(value as number) : '',
+        m && !category && value !== undefined ? m.short(value as number) : '',
         inside ? decimal(atlas.size(n)) + ' inside' : '',
       ].filter(Boolean)
       const line = facts.join('  ·  ')
@@ -305,12 +306,12 @@ export const deep = defineView({
       c.legends.push({
         type: 'items',
         label: m.label,
-        items: category.map((q, i) => ({
-          label: q.label,
-          color: q.color ?? c.theme.members[i % c.theme.members.length],
-        })),
+        items: [
+          ...category.map((q, i) => ({ label: q.label, color: colors![i] })),
+          ...c.noValue((l) => atlas.value(m.measure, l)),
+        ],
       })
-    else if (m && m.measure.aggregate === 'sum')
+    else if (m && m.measure.aggregate === 'sum' && !m.bands)
       c.legends.push({
         type: 'ramp',
         label: m.label,

@@ -1,8 +1,11 @@
+import { shareOf, shownCount } from '../model/count.js'
 import { g, h, path } from '../scene/node.js'
 import { clamp, draw } from '../scene/geometry.js'
 import { mix } from '../scene/color.js'
 import { hexagon, hexMap } from '../scene/hex.js'
 import { count, decimal, defineView, list } from './view.js'
+import type { Context } from './view.js'
+import { At, insideOf } from './inside.js'
 import { lower, month } from './parts.js'
 
 export const fog = defineView({
@@ -86,9 +89,9 @@ export const fog = defineView({
     )
     // Move a colour a little when it is too near the tone of the text after the fog covers a part of it.
     const thick = old.map((v) => v * 0.97)
-    const fills = leaves.map((l, i) => c.plate(mix(c.scale(m.part(l)), veil, thick[i])))
+    const fills = leaves.map((l, i) => c.plate(mix(c.paint(m, l), veil, thick[i])))
     const under = leaves.map((l, i) => {
-      const plain = c.scale(m.part(l))
+      const plain = c.paint(m, l)
       return thick[i] < 0.6 && fills[i] !== mix(plain, veil, thick[i])
         ? mix(veil, fills[i], 1 / (1 - thick[i]))
         : plain
@@ -162,7 +165,7 @@ export const fog = defineView({
           c.label(
             x,
             y - total / 2 + fit.height + num * 0.95,
-            old[i] < 0.6 && value !== undefined ? decimal(value) : '?',
+            old[i] < 0.6 && value !== undefined ? m.short(value) : '?',
             num,
             { 'text-anchor': 'middle', fill: ink },
           ),
@@ -192,10 +195,9 @@ export const fog = defineView({
       (plus
         ? 'After ' + count(plus, 'month') + ' with no new assessments, '
         : 'In ' + month(c.atlas.today()) + ', ') +
-        clear.length +
-        ' of ' +
-        leaves.length +
-        ' values are still good.',
+        (clear.length === 1 ? 'the value of ' : 'the values of ') +
+        shareOf(c.atlas, clear.length) +
+        (clear.length === 1 ? ' is still good.' : ' are still good.'),
       clear,
     )
     const lost = leaves
@@ -203,11 +205,34 @@ export const fog = defineView({
       .sort((a, b) => (age.of(b) ?? 1e9) - (age.of(a) ?? 1e9))
     if (lost.length)
       c.find('Assess these first: ' + list(lost.slice(0, 5).map((l) => l.short)) + '.', lost.slice(0, 5))
+    tellInside(c, plus, good)
     const byDomain = domains
       .map((d) => ({ d, part: d.leaves.filter((l) => clear.includes(l)).length / d.leaves.length }))
       .sort((a, b) => a.part - b.part)
     if (byDomain.length > 1 && byDomain[0].part < 0.6)
       c.find('The ' + lower(m.label) + ' is least certain in ' + byDomain[0].d.name + '.', [byDomain[0].d])
-    c.description = 'A hexagon map. Colour shows ' + lower(m.label) + '. Fog shows old assessments.'
+    c.description =
+      'A hexagon map of ' +
+      shownCount(c.atlas) +
+      '. Colour shows ' +
+      lower(m.label) +
+      '. Fog shows old assessments.'
   },
 })
+
+/** The age of a capability is a mean. Inside it, new and very old values stand side by side. */
+function tellInside(c: Context, plus: number, good: number) {
+  const inside = insideOf(c, 'assessed', 'value')
+  if (!inside) return
+  const age = inside.data.measure('assessed'),
+    m = inside.data.measure('value')
+  const dated = inside.leaves.filter((l) => age.of(l) !== undefined && m.of(l) !== undefined)
+  const still = dated.filter((l) => age.of(l)! + plus <= good)
+  const [oldest] = [...dated].sort((a, b) => age.of(b)! - age.of(a)!)
+  if (!oldest) return
+  c.find(
+    `${At(inside)}, ${decimal(still.length)} of ${count(inside.leaves.length, 'value')} ${still.length === 1 ? 'is' : 'are'} still good. ` +
+      `The oldest is ${inside.name(oldest)}: ${count(Math.round(age.of(oldest)! + plus), 'month')}.`,
+    [inside.holder(oldest)],
+  )
+}

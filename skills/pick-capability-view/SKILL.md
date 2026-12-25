@@ -123,6 +123,8 @@ Say it. A table is better to look up exact values. A line chart is better for on
 - `patchwork` Who does this work, and how many times?
 - `constellations` Which capabilities belong together, whatever the organisation chart says?
 - `spectrum` Who does the same work?
+- `tenants` Which systems do this work, and where do too many do the same?
+- `jugglers` Who carries too much, and what has nobody?
 
 **How good we are** ([notes](references/quality.md))
 
@@ -132,6 +134,8 @@ Say it. A table is better to look up exact values. A line chart is better for on
 - `fog` How much of this map can we trust?
 - `ladders` What can pull us down, and what lifts us up?
 - `circuit` Where can AI help, and are we ready for it?
+- `stadium` Which few of all our capabilities need us first?
+- `jigsaw` What does the model not know yet?
 
 **Money and strategy** ([notes](references/strategy.md))
 
@@ -144,6 +148,7 @@ Say it. A table is better to look up exact values. A line chart is better for on
 - `orchard` Which improvement gives the most for the least effort?
 - `autumn` What can we let go, and what does it save?
 - `balance` How few capabilities take half of the money?
+- `chains` Which goal breaks first, and at which capability?
 
 **What depends on what** ([notes](references/connection.md))
 
@@ -157,6 +162,7 @@ Say it. A table is better to look up exact values. A line chart is better for on
 - `clockwork` Where do we wait for ourselves?
 - `division` What must we cut or copy if one part leaves?
 - `pinball` How many times does the work change hands?
+- `freight` Who needs whom, name by name?
 
 **Time and change** ([notes](references/change.md))
 
@@ -170,5 +176,6 @@ Say it. A table is better to look up exact values. A line chart is better for on
 - `arrivals` When does each capability reach its target?
 - `table` Who must be in the room for this change?
 - `ascent` What must we improve first?
+- `regatta` How do we get from today to the target, step by step?
 
 <!-- end of the questions -->

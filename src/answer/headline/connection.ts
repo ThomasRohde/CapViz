@@ -3,9 +3,9 @@ import type { Simulation } from '../../model/simulate.js'
 import { severity } from '../../model/roles.js'
 import type { Item, Link, Node } from '../../model/types.js'
 import { wave } from '../../scene/wave.js'
-import { waiting, waits } from '../../views/clockwork-loops.js'
+import { loopsOf, waitingAt } from '../../views/clockwork-net.js'
 import { firstSplit, splitsOf } from '../../views/division-split.js'
-import { stepsBelow, supportOf, suppliersOf } from '../../views/iceberg-ice.js'
+import { carryOf, supportFor } from '../../views/iceberg-depth.js'
 import { lower } from '../../views/parts.js'
 import { follow, teamsBy, tiesOf } from '../../views/pinball-table.js'
 import type { Run, Team } from '../../views/pinball-table.js'
@@ -1084,7 +1084,6 @@ const iceberg: Teller = (t) => {
   const under = (hidden?.nodes ?? []).map((id) => atlas.find(id)!)
   const dry = new Set(under)
   const seen = leaves.filter((l) => !dry.has(l))
-  const suppliers = suppliersOf(t.links)
   const rule =
     seenBy && seen.every((l) => (seenBy.part(l) ?? 0) >= 0.5)
       ? `A ${leaf[0]} is out of sight when “${seenBy.label}” is below ${seenBy.text((seenBy.low + seenBy.high) / 2)}, or not known.`
@@ -1106,7 +1105,7 @@ const iceberg: Teller = (t) => {
 
   const top = atlas.find(String(t.setting('top')))
   if (top) {
-    const chain = [...stepsBelow(suppliers, [top]).keys()].filter((l) => dry.has(l))
+    const chain = [...supportFor(t, [top])]
     out.push(
       say(
         chain.length
@@ -1147,7 +1146,7 @@ const iceberg: Teller = (t) => {
       heavy(under).map(row),
     ),
   )
-  const { above } = supportOf(suppliers, seen)
+  const { above } = carryOf(t)
   const { most, all: key } = tops([...above.keys()], (l) => above.get(l)!)
   if (key.length && most > 1 && seen.length > 1) {
     const names = namesOf(atlas, key)
@@ -1219,7 +1218,7 @@ const clockwork: Teller = (t) => {
   const link = dependency(t),
     dependencies = counting(link)
   // The view keeps this result in the atlas, because it takes time.
-  const w = atlas.memo('clockwork', () => waits(leaves, links))
+  const w = loopsOf(t)
   const { loops, cuts, trains } = w
   const note =
     ` ${aDependency}` +
@@ -1277,10 +1276,7 @@ const clockwork: Teller = (t) => {
   const done = Number(t.setting('cuts') ?? 0)
   if (done) {
     const gone = new Set(cuts.list.slice(0, done))
-    const now = waiting(
-      leaves,
-      links.filter((l) => !gone.has(l)),
-    )
+    const now = waitingAt(t, done)
     const left = now.inside.size + now.behind.size
     const still = leaves.filter((l) => now.inside.has(l) || now.behind.has(l))
     out.push(
@@ -1343,10 +1339,7 @@ const clockwork: Teller = (t) => {
     const [first] = cuts.list
     // One capability that can start is no reason for a sentence when many still wait.
     if (together === 1 && free > 1) {
-      const now = waiting(
-        leaves,
-        links.filter((l) => l !== first),
-      )
+      const now = waitingAt(t, 1)
       const start = [...inside, ...w.behind].filter((l) => !now.inside.has(l) && !now.behind.has(l))
       out.push(
         say(

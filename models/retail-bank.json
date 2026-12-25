@@ -910,6 +910,18 @@
     {"id":"pricing-engine","name":"Pricing engine","start":"2027-10","end":"2028-06","capabilities":["portfolio","lifecycle","proposition","sales-management","lending-ops"]},
     {"id":"service-by-chat","name":"Service by chat","start":"2028-01","end":"2028-09","capabilities":["brand","onboarding","servicing"]}
    ]
+  },
+  "goals": {
+   "label": "Goals",
+   "role": "goals",
+   "items": [
+    {"id":"open-in-five-minutes","name":"Open an account in five minutes","capabilities":["identity","kyc","account-opening","consent","iam","data-quality"]},
+    {"id":"loan-in-a-day","name":"Answer a home loan in one day","capabilities":["advice","credit-assessment","collateral","loan-fulfilment","data-quality","pricing"]},
+    {"id":"stop-fraud","name":"Stop fraud before the money leaves","capabilities":["transaction-monitoring","fraud","payment-processing","analytics-ai","security-operations"]},
+    {"id":"always-on","name":"Payments that never stop","capabilities":["payment-initiation","payment-processing","platforms","operations-tech","resilience","supplier-risk"]},
+    {"id":"know-each-customer","name":"Know each customer as one person","capabilities":["customer-analytics","segmentation","experience-strategy","data-governance","data-quality","data-platform","consent"]},
+    {"id":"trusted-numbers","name":"Numbers that the regulator trusts","capabilities":["ledger","close","regulatory-reporting","data-governance","data-quality","compliance-monitoring"]}
+   ]
   }
  },
  "baseline": {

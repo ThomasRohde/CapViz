@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 
-// A model with 3,000 capabilities in Atlas: open, go up, search, zoom, levels and the table.
+// A model with 3,000 capabilities in Atlas: open, go up, search, zoom, levels and the editor.
 const server = spawn(process.execPath, ['tools/serve.mjs'], {
   windowsHide: true,
   env: { ...process.env, PORT: '0' },
@@ -48,20 +48,20 @@ try {
   const focus = (id) => page.waitForFunction((id) => window.atlasApp.view().focus === id, id)
 
   // The first level that fits, and one level more or less.
-  assert.match(await path(), /Levels 1 to 2 of 5\. 102 of 3,073 capabilities/)
+  assert.match(await path(), /90 capabilities at level 2 of 5\. 3,073 on all levels\./)
   await page.click('[aria-label="Show one level less"]')
-  assert.match(await path(), /Level 1 of 5\. 12 of 3,073/)
+  assert.match(await path(), /12 capabilities at level 1 of 5\. 3,073 on all levels\./)
   assert.equal(await at('levels'), '1')
   await still()
   await page.click('[aria-label="Show one level more"]')
   await still()
-  assert.match(await path(), /102 of 3,073/)
+  assert.match(await path(), /90 capabilities at level 2 of 5/)
 
   // Open with a double click, by the button and by the keys. Go up in the path, by the key and by Back.
   await page.mouse.dblclick(...(await spot('5.3')))
   await focus('5.3')
   await still()
-  assert.match(await path(), /Payments[\s/]+Card payments[\s\S]*43 capabilities/)
+  assert.match(await path(), /Payments[\s/]+Card payments[\s\S]*34 capabilities at the lowest level/)
   assert.equal(await at('focus'), '5.3')
   await page.locator('#stage-a .cv-path button', { hasText: 'Payments' }).first().click()
   await focus('5')
@@ -128,11 +128,12 @@ try {
   await still()
   assert.match(await path(), /Compliance and financial crime/)
 
-  // The table makes rows when they come near, and a change goes into the model.
+  // The editor has only the rows that the screen shows.
   await page.evaluate(() => window.atlasApp.view().open(null))
   await still()
   await page.click('#table-open')
-  assert.ok((await page.locator('#table tr[data-id]').count()) < 1200)
+  await page.click('[aria-label="Show all levels"]')
+  assert.ok((await page.locator('#table .ed-row').count()) < 100)
   await page.evaluate(() => window.atlasApp.view().reveal('12.4.1'))
   await page.close()
 
@@ -180,7 +181,7 @@ try {
 
   assert.deepEqual(errors, [])
   console.log(
-    'Atlas shows a model with 3,000 capabilities: levels, path, search, zoom, table and phone pass',
+    'Atlas shows a model with 3,000 capabilities: levels, path, search, zoom, editor and phone pass',
   )
 } finally {
   await b?.close()

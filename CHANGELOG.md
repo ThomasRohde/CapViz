@@ -2,8 +2,38 @@
 
 ## Unreleased
 
+There are now 49 views, and all earlier ones are still here. In a large model, they now say on which level a number is.
+
+**New views**
+
+- [Tenants](docs/views.md#tenants): which systems do this work, and where do too many do the same?
+- [Jugglers](docs/views.md#jugglers): who carries too much, and what has nobody?
+- [Stadium](docs/views.md#stadium): which few of all our capabilities need us first?
+- [Jigsaw](docs/views.md#jigsaw): what does the model not know yet?
+- [Weakest link](docs/views.md#weakest-link): which goal breaks first, and at which capability?
+- [Goods yard](docs/views.md#goods-yard): who needs whom, name by name?
+- [Regatta](docs/views.md#regatta): how do we get from today to the target, step by step?
+
+**The map**
+
+- **A wall map.** For a large model, the [map](docs/views.md#capability-map) uses the full page and does not cut a name. The invented bank with 3,073 capabilities has all five levels on A0, four levels on A1, and three levels on A2 and A3.
+- **Your own limits for red, amber and green.** [`bands`](docs/library.md#limits-for-red-amber-and-green) gives them in the model, in `draw`, in `mount` and in the element. The legend and a sentence use the same limits.
+- **Your own colours.** `color` on a domain is its colour in all views. In a sheet, it is a column with the name Colour.
+- **A legend for a box without a value.**
+
+**The model**
+
+- The new role `goals` for a set of strategic goals. A column with the name Goals or Objectives becomes one.
+- `atlas.overall`, `atlas.wide` and `atlas.crossing`.
+
 **Corrected**
 
+- **An opened part lost its links to other parts, without a word.** [Compass](docs/views.md#compass) counted 4 capabilities that need Identity and access, and left out 38. Compass, [Arrivals](docs/views.md#arrivals) and [Autumn](docs/views.md#autumn) now use all links. Five other views tell how many links they do not show.
+- **A group had a different mean at each level.** Now each capability at the lowest level counts once. A mean in a large model can change a little when you update.
+- **A chain of links went through groups.** A failure then reached too many capabilities at a high level. Now it goes through the links as you wrote them, and a view tells how many parts of a group it reaches.
+- `ended` and `ending` are known states of a system. An unknown word is no longer the same as supported.
+- [Loom](docs/views.md#loom) does not put a programme without a date in each period.
+- One rule for each count: "3,073 capabilities on 5 levels, 2,230 at the lowest level", and "36 of the 90 capabilities at level 2".
 - A PNG from the command line leaves no folder of the browser in the temporary folder of your computer.
 
 ## 1.5.0 (2026-12-24)

@@ -62,42 +62,6 @@
   width: 190px;
 }
 
-/* All models */
-.shelf {
-  width: min(900px, 94vw);
-  max-height: 88vh;
-  padding: 26px 30px 30px;
-  border: 0;
-  border-radius: 14px;
-  background: var(--page);
-  color: var(--page-ink);
-}
-.shelf::backdrop {
-  background: #06121899;
-}
-.shelf-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 10px;
-}
-.shelf-card {
-  display: grid;
-  gap: 3px;
-  padding: 13px 15px;
-  border: 1px solid var(--page-rule);
-  border-radius: 9px;
-  background: none;
-  text-align: left;
-}
-.shelf-card[aria-current] {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-.shelf-card span {
-  color: var(--page-hush);
-  font-size: 13.5px;
-}
-
 /* The editor takes the place of the list of views and the notes. The view stays beside it, or one of the panels. */
 body.editing {
   grid-template: 56px 44px minmax(0, 1fr) / minmax(0, 1.3fr) minmax(0, 1fr);
@@ -105,12 +69,6 @@ body.editing {
 }
 .editing :is(.rail, .notes) {
   display: none;
-}
-.editing .table {
-  grid-area: work;
-  height: auto;
-  margin: 0;
-  border-right: 1px solid var(--page-rule);
 }
 .side-tabs {
   grid-area: tabs;

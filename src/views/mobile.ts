@@ -1,10 +1,11 @@
+import { groupCount, lowestIn } from '../model/count.js'
 import { circle, g, n, path } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { blob, clamp, draw, random, range, shared, sum } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import type { Node } from '../model/types.js'
-import { halo, lower, rowsOf } from './parts.js'
-import { defineView } from './view.js'
+import { halo, known, lower, rowsOf } from './parts.js'
+import { decimal, defineView } from './view.js'
 import { groundOf } from '../scene/theme.js'
 
 const rad = (a: number) => (a * Math.PI) / 180
@@ -90,7 +91,23 @@ export const mobile = defineView({
       weight = c.measure('weight')
     const { domains, groups, leaves } = c.atlas
     const load = (x: Node) => sum(x.leaves.map((l) => size.of(l) ?? 0))
-    const fair = (x: Node) => sum(x.leaves.map((l) => Math.max(0.05, weight.of(l) ?? 0)))
+    // A capability without an importance counts as the mean of its neighbours. Without that, a domain with holes in
+    // its data looks as if it had no strategic value.
+    const typical = (nodes: readonly Node[]) => {
+      const own = known(nodes, weight).map((q) => q.value)
+      return own.length ? sum(own) / own.length : undefined
+    }
+    const usual = new Map(
+      leaves.map((l) => [
+        l,
+        Math.max(
+          0.05,
+          weight.of(l) ?? typical(l.group.leaves) ?? typical(l.domain.leaves) ?? typical(leaves) ?? 0,
+        ),
+      ]),
+    )
+    // A visible capability can stand for many, so each one at the lowest level counts once.
+    const fair = (x: Node) => sum(x.leaves.map((l) => usual.get(l)! * lowestIn(c.atlas, l)))
     const all = load({ leaves } as Node) || 1,
       even = fair({ leaves } as Node)
     const share = domains.map((d) => ({ d, load: load(d) / all, fair: fair(d) / even }))
@@ -129,8 +146,14 @@ export const mobile = defineView({
         17,
         7,
       )
-      const by = y0 + 22 * k
-      const B = beam(main.hang, by, X, main.angle, 14 * k)
+      let by = y0 + 22 * k
+      let B = beam(main.hang, by, X, main.angle, 14 * k)
+      // The high end of a long beam needs room for the name below it.
+      const highest = Math.min(...X.map((x) => B.at(x)[1]))
+      if (highest < y0 + 4) {
+        by += y0 + 4 - highest
+        B = beam(main.hang, by, X, main.angle, 14 * k)
+      }
       wires.push(
         wire('M' + n(main.hang) + ' ' + n(lane ? y0 + 4 : -200) + 'V' + n(by), 2),
         wire(B.d, 3.2),
@@ -221,9 +244,9 @@ export const mobile = defineView({
           const f = plate(Math.max(60, load(group) * unit), group.id)
           const label = c.text.place(group.short, {
             width: many ? cell * 0.43 : Math.max(70, cell * 0.58),
-            height: many ? Math.max(12, tier * 0.36) : 32,
+            height: many ? Math.max(12, tier * 0.42) : 32,
             max: many ? 12 : 14 * Math.min(1.1, Math.max(0.75, k)),
-            min: many ? 7.5 : 9,
+            min: many ? Math.min(9, Math.max(7.5, tier * 0.16)) : 9,
             weight: 600,
             lines: 2,
           })
@@ -306,9 +329,30 @@ export const mobile = defineView({
           ' of the importance.',
         [low1.d],
       )
-    if (!c.findings.length) c.find('The money agrees with the strategy in all domains.')
+    // A beam shows the domains. The groups below it can differ much more.
+    if (groups.length > domains.length) {
+      const [first] = groups
+        .filter((q) => !q.implicit)
+        .map((q) => ({ q, load: load(q) / all, fair: fair(q) / even }))
+        .sort((a, b) => b.load - b.fair - (a.load - a.fair))
+      const exact = (v: number) => decimal(v * 100) + '%'
+      if (first && first.load - first.fair > 0.01 && groups.length > 30)
+        c.find(
+          `Of the groups, ${first.q.short} gets the most above its importance: ${exact(first.load)} of the ${lower(size.label)} for ${exact(first.fair)}.`,
+          [first.q],
+        )
+    }
+    const holes = leaves.filter((l) => weight.of(l) === undefined)
+    if (holes.length > leaves.length * 0.05)
+      c.find(
+        `For ${decimal(holes.length)} of ${decimal(leaves.length)} capabilities, the importance is not known. They count as the mean of their group.`,
+        holes,
+      )
+    if (!c.findings.length) c.find('The money agrees with the strategy in each ' + c.top + '.')
     c.description =
-      'A hanging mobile. A beam turns where ' +
+      'A hanging mobile with a shape for each of ' +
+      groupCount(c.atlas) +
+      '. A beam turns where ' +
       lower(size.label) +
       ' and ' +
       lower(weight.label) +

@@ -1,0 +1,957 @@
+import { applyEdits, createAtlas, light as lightTheme, overview, viewOf, views } from '@trohde/capviz'
+import type { CapabilityNode, Edit, Measure, MeasureInput, ModelInput } from '@trohde/capviz'
+import { el, light, plural, toast } from './dom.js'
+import {
+  capabilities,
+  given,
+  groupsOf,
+  isBlank,
+  keepCalculated,
+  nameKey,
+  put,
+  read,
+  readNumber,
+  short,
+  shows,
+  small,
+  tests,
+  testsOf,
+  usesComma,
+} from './editor-data.js'
+import type { Column, Condition, Sheet } from './editor-data.js'
+import type { Line, Match, Pasted } from './editor-paste.js'
+import { Suggest } from './editor-parts.js'
+
+/** A dialog that goes away when it closes. */
+function dialog(kind: string, label: string, back: () => void) {
+  const box = el('dialog', { class: 'ed-dialog ' + kind, 'aria-label': label })
+  box.addEventListener('close', () => {
+    box.remove()
+    back()
+  })
+  light(box)
+  document.body.append(box)
+  return box
+}
+const field = (label: string, input: HTMLElement, about?: string) =>
+  el('label', { class: 'ed-field' }, el('span', {}, label), input, about && el('small', {}, about))
+
+// What a column opens ------------------------------------------------------------------------------------
+
+/** The words for the roles that the views know. */
+const meanings: Readonly<Record<string, string>> = {
+  maturity: 'Maturity now',
+  target: 'Target maturity',
+  importance: 'Importance for the strategy',
+  cost: 'Cost',
+  people: 'People',
+  advantage: 'Lead over other companies',
+  assessed: 'Date of the last review',
+  load: 'Load over time',
+  partner: 'Maturity of another company',
+  decision: 'Decision, such as ours, theirs or new',
+  risk: 'Risk',
+  tolerance: 'Longest stop that is allowed',
+  restart: 'Time to start again',
+  automation: 'Part that a machine can do',
+  visibility: 'Part that customers see',
+  products: 'Products or services',
+  journeys: 'Journeys or value streams',
+  systems: 'Systems or applications',
+  programmes: 'Projects or programmes',
+  units: 'Owners or organisation units',
+}
+/** The roles that a view uses for a type of column. */
+function rolesFor(type: Column['type']): string[] {
+  const kind = type === 'names' ? 'set' : 'measure'
+  const roles = views.flatMap((v) =>
+    v.channels.flatMap((ch) =>
+      (type === 'names' ? ch.kind === kind : ch.kind === 'measure' || ch.kind === 'measures') &&
+      (type === 'names' || (ch.types ?? ['number']).includes(type as Measure['type']))
+        ? [...(ch.roles ?? [])]
+        : [],
+    ),
+  )
+  return Object.keys(meanings).filter((r) => roles.includes(r))
+}
+const ready = (model: ModelInput) => {
+  const atlas = createAtlas(model)
+  return { atlas, views: overview(atlas).flatMap((s) => (s.ready ? [s.view] : [])) }
+}
+const some: Readonly<Record<string, unknown>> = {
+  number: 3,
+  date: '2026-01-01',
+  category: 'ours',
+  text: 'text',
+}
+/** The views that open when a column of a small model gets its first value. */
+function opens(model: ModelInput, id: string, type: Column['type'], edits: readonly Edit[]) {
+  const { atlas, views: before } = ready(model)
+  const leaf = atlas.leaves[0]
+  const value: Edit =
+    type === 'names'
+      ? { do: 'list', set: id, id: leaf.id, names: ['One'] }
+      : { do: 'set', id: leaf.id, values: { [id]: some[type] } }
+  const after = ready(applyEdits(model, [...edits, value]))
+  const role = type === 'names' ? after.atlas.sets.get(id)?.role : after.atlas.measures.get(id)?.role
+  return { role, list: after.views.filter((v) => !before.includes(v)) }
+}
+const titles = (ids: readonly string[]) => {
+  const names = ids.map((v) => viewOf(v).title)
+  return names.length > 4
+    ? names.slice(0, 3).join(', ') + ' and ' + (names.length - 3) + ' more'
+    : names.join(', ')
+}
+const more = (n: number) => (n === 1 ? '1 more view opens' : n + ' more views open')
+
+// Add a column, or change it -----------------------------------------------------------------------------
+
+type Kind = 'scale' | 'number' | 'amount' | 'category' | 'date' | 'text' | 'names'
+const kinds: readonly [Kind, string, string][] = [
+  ['scale', 'Scale from 1 to 5', 'Maturity, importance'],
+  ['amount', 'Amount', 'Cost, people. Groups show the sum'],
+  ['number', 'Number', 'Hours, percent. Groups show the average'],
+  ['names', 'List of names', 'Owners, systems, journeys'],
+  ['category', 'Category', 'One of some words'],
+  ['date', 'Date', 'The last review'],
+  ['text', 'Text', 'A comment'],
+]
+const typeOf = (k: Kind): Column['type'] => (k === 'scale' || k === 'amount' ? 'number' : k)
+const facts: Readonly<Record<Kind, MeasureInput>> = {
+  scale: { type: 'number', domain: [1, 5] },
+  number: { type: 'number', aggregate: 'mean' },
+  amount: { type: 'number', aggregate: 'sum' },
+  category: { type: 'category' },
+  date: { type: 'date' },
+  text: { type: 'text' },
+  names: {},
+}
+/** Columns that people often add, with the views that they can open. */
+const ideas: readonly [string, Kind][] = [
+  ['Maturity', 'scale'],
+  ['Target', 'scale'],
+  ['Importance', 'scale'],
+  ['Cost', 'amount'],
+  ['Owners', 'names'],
+  ['Systems', 'names'],
+  ['Reviewed', 'date'],
+]
+
+interface ColumnDialog {
+  sheet: Sheet
+  /** Null adds a new column. */
+  column: Column | null
+  all: readonly Column[]
+  save: (edits: Edit[], label: string, key?: string) => void
+  drop?: () => void
+  back: () => void
+}
+export function columnDialog(o: ColumnDialog) {
+  if (o.column) return settings(o, o.column)
+  const model = o.sheet.atlas.input
+  const test = small(o.sheet)
+  const box = dialog('ed-new', 'Add a column', o.back)
+  let kind: Kind = 'scale'
+  let touched = false
+  const taken = new Set([
+    ...['id', 'name', 'short', 'description', 'children', 'collapsed', 'color', 'constructor'],
+    ...o.all.map((c) => c.id),
+    ...Object.keys(model.sets ?? {}),
+  ])
+  const newId = (label: string) => {
+    const base = nameKey(label).replace(/ /g, '-') || 'column'
+    let id = base
+    for (let i = 2; taken.has(id) || id in {}; i++) id = base + '-' + i
+    return id
+  }
+  const edit = (
+    label: string,
+    k = kind,
+    role = meaning.value,
+    unit = units.value.trim(),
+  ): [string, Edit] => {
+    const id = newId(label)
+    return [
+      id,
+      k === 'names'
+        ? { do: 'define', set: id, values: { label, items: [], ...(role ? { role } : {}) } }
+        : {
+            do: 'measure',
+            id,
+            values: {
+              label,
+              ...facts[k],
+              ...(role ? { role } : {}),
+              ...(unit && typeOf(k) === 'number' ? { unit } : {}),
+            },
+          },
+    ]
+  }
+  const says = el('p', { class: 'ed-says', role: 'status' })
+  const name = el('input', {
+    type: 'text',
+    autocomplete: 'off',
+    oninput: () => ((touched = false), tell()),
+  })
+  const units = el('input', { type: 'text', autocomplete: 'off', placeholder: 'EUR m, hours, %' })
+  const unitField = field('Unit', units)
+  const meaning = el('select', { onchange: () => ((touched = true), tell()) })
+  const group = el(
+    'div',
+    { class: 'ed-kinds', role: 'radiogroup', 'aria-label': 'What it holds' },
+    ...kinds.map(([k, label, about]) =>
+      el(
+        'label',
+        {},
+        el('input', {
+          type: 'radio',
+          name: 'ed-kind',
+          value: k,
+          checked: k === kind,
+          onchange: () => {
+            kind = k
+            touched = false
+            roles()
+            tell()
+          },
+        }),
+        el('b', {}, label),
+        el('small', {}, about),
+      ),
+    ),
+  )
+  const roles = () => {
+    unitField.hidden = typeOf(kind) !== 'number' || kind === 'scale'
+    meaning.replaceChildren(
+      new Option('From the name', ''),
+      ...rolesFor(typeOf(kind)).map((r) => new Option(meanings[r], r)),
+      new Option('No special meaning', 'none'),
+    )
+  }
+  const tell = () => {
+    const label = name.value.trim()
+    if (!label) return void (says.textContent = '')
+    if (o.all.some((c) => nameKey(c.label) === nameKey(label)))
+      return void (says.textContent = 'The model has a column with the name ' + label + ' already.')
+    const [id, e] = edit(label)
+    const { role, list } = opens(test, id, typeOf(kind), [e])
+    if (!touched)
+      meaning.options[0].text =
+        role && meanings[role] ? 'From the name: ' + meanings[role] : 'From the name'
+    says.textContent = list.length
+      ? 'With ' + label + ', ' + more(list.length) + ' when it has values: ' + titles(list) + '.'
+      : 'No other view opens with this column.'
+  }
+  const save = () => {
+    const label = name.value.trim().replace(/\s+/g, ' ')
+    if (!label) {
+      name.focus()
+      return void (says.textContent = 'Type a name first.')
+    }
+    if (o.all.some((c) => nameKey(c.label) === nameKey(label))) return tell()
+    const [id, e] = edit(label)
+    box.close()
+    o.save([e], 'Add the column ' + label, (kind === 'names' ? 's:' : 'm:') + id)
+  }
+  const quick = el('div', { class: 'ed-ideas' })
+  roles()
+  box.append(
+    el('h2', {}, 'Add a column'),
+    quick,
+    field('Name', name),
+    el('div', { class: 'ed-field' }, el('span', {}, 'It holds'), group),
+    el('div', { class: 'ed-two' }, field('Meaning for the views', meaning), unitField),
+    says,
+    el(
+      'footer',
+      {},
+      el('button', { type: 'button', onclick: () => box.close() }, 'Cancel'),
+      el('button', { type: 'button', class: 'solid', onclick: save }, 'Add'),
+    ),
+  )
+  name.addEventListener('keydown', (e) => e.key === 'Enter' && save())
+  box.showModal()
+  name.focus()
+  const has = new Set(
+    [...o.sheet.atlas.measures.values(), ...o.sheet.atlas.sets.values()].map((x) => x.role),
+  )
+  for (const [label, k] of isBlank(model) ? [] : ideas) {
+    if (o.all.some((c) => nameKey(c.label) === nameKey(label))) continue
+    const [id, e] = edit(label, k, '', '')
+    const { role, list } = opens(test, id, typeOf(k), [e])
+    if (!list.length || has.has(role)) continue
+    const use = () => {
+      name.value = label
+      kind = k
+      group.querySelector<HTMLInputElement>('[value="' + k + '"]')!.checked = true
+      touched = false
+      roles()
+      tell()
+      name.focus()
+    }
+    quick.append(el('button', { type: 'button', onclick: use }, label, el('small', {}, more(list.length))))
+  }
+}
+
+function settings(o: ColumnDialog, c: Column) {
+  const model = o.sheet.atlas.input
+  const m = c.measure
+  const was: MeasureInput = model.measures?.[c.id] ?? {}
+  const box = dialog('ed-settings', 'Column ' + c.label, o.back)
+  const number = c.type === 'number'
+  const name = el('input', { type: 'text', value: c.label, autocomplete: 'off' })
+  const unit = el('input', {
+    type: 'text',
+    value: was.unit ?? '',
+    placeholder: 'EUR m, hours, %',
+    autocomplete: 'off',
+  })
+  const own = c.kind === 'set' ? model.sets?.[c.id]?.role : was.role
+  const found = c.kind === 'set' ? o.sheet.atlas.sets.get(c.id)?.role : m?.role
+  const meaning = el(
+    'select',
+    {},
+    new Option(
+      !own && found && meanings[found] ? 'From the name: ' + meanings[found] : 'From the name',
+      '',
+    ),
+    ...rolesFor(c.type).map((r) => new Option(meanings[r], r)),
+    new Option('No special meaning', 'none'),
+  )
+  if (own && ![...meaning.options].some((x) => x.value === own))
+    meaning.append(new Option(meanings[own] ?? own, own))
+  meaning.value = own ?? ''
+  const sums = el(
+    'select',
+    {},
+    ...(
+      [
+        ['mean', 'The average'],
+        ['sum', 'The sum'],
+        ['max', 'The highest value'],
+        ['min', 'The lowest value'],
+      ] as const
+    ).map(([v, l]) => new Option(l, v)),
+  )
+  sums.value = m?.aggregate ?? 'mean'
+  const amount = (value: unknown, label: string) =>
+    el('input', {
+      type: 'text',
+      inputmode: 'decimal',
+      value: given(value) ? String(value) : '',
+      'aria-label': label,
+      autocomplete: 'off',
+    })
+  const from = amount(was.domain?.[0], 'Lowest value of the scale')
+  const to = amount(was.domain?.[1], 'Highest value of the scale')
+  // Two limits are the usual case. A file can have other bands, with their own names and colours. They stay until the
+  // user writes two limits here.
+  const limitsNow = was.bands && 'limits' in was.bands ? was.bands.limits : was.bands
+  const bands = (limitsNow ?? []).every((b) => typeof b === 'number')
+    ? ((limitsNow ?? []) as readonly number[])
+    : []
+  const other = !!limitsNow?.length && bands.length !== 2
+  const amber = amount(other ? undefined : bands[0], 'Amber starts at')
+  const top = amount(other ? undefined : bands[1], 'Green starts at')
+  const high = el(
+    'select',
+    { onchange: () => paint() },
+    new Option('A high value is good', 'good'),
+    new Option('A high value is bad', 'bad'),
+  )
+  const usual = () =>
+    ['risk', 'cost', 'assessed', 'load', 'restart'].includes(meaning.value || m?.role || '')
+      ? 'bad'
+      : 'good'
+  const wasHigh = (was.bands && 'high' in was.bands ? was.bands.high : undefined) ?? was.high
+  high.value = wasHigh ?? usual()
+  const last = el('i', {})
+  const below = el('small', {})
+  const paint = () => {
+    const bad = high.value === 'bad'
+    last.className = bad ? 'red' : 'green'
+    top.setAttribute('aria-label', (bad ? 'Red' : 'Green') + ' starts at')
+    below.textContent = other
+      ? 'This column has other limits: ' + (c.measure?.bands ?? []).map((b) => b.label).join(', ')
+      : (bad ? 'Green' : 'Red') + ' is below amber'
+  }
+  meaning.addEventListener('change', () => {
+    if (!wasHigh) high.value = usual()
+    paint()
+  })
+  paint()
+  const says = el('p', { class: 'ed-says', role: 'status' })
+  const filled =
+    c.kind === 'set'
+      ? o.sheet.atlas.leaves.filter((l) => o.sheet.shown(c, l).text).length
+      : Math.round((m?.coverage ?? 0) * o.sheet.atlas.leaves.length)
+  const pair = (a: HTMLInputElement, b: HTMLInputElement): [number, number] | null | undefined => {
+    const [x, y] = [a.value.trim(), b.value.trim()]
+    if (!x && !y) return null
+    const [p, q] = [readNumber(x), readNumber(y)]
+    return p === null || q === null || p >= q ? undefined : [p, q]
+  }
+  const save = () => {
+    const label = name.value.trim().replace(/\s+/g, ' ')
+    const stop = (text: string, at: HTMLElement) => {
+      says.textContent = text
+      at.focus()
+    }
+    if (!label) return stop('A column needs a name.', name)
+    if (o.all.some((x) => x.key !== c.key && nameKey(x.label) === nameKey(label)))
+      return stop('Another column has the name ' + label + '.', name)
+    const values: Record<string, unknown> = {}
+    if (label !== c.label) values.label = label
+    if ((meaning.value || undefined) !== own) values.role = meaning.value || null
+    if (number) {
+      const scale = pair(from, to)
+      if (scale === undefined) return stop('The scale needs two numbers, the lower one first.', from)
+      const limits = pair(amber, top)
+      if (limits === undefined) return stop('The two limits need two numbers, the lower one first.', amber)
+      if (unit.value.trim() !== (was.unit ?? '')) values.unit = unit.value.trim() || null
+      if (sums.value !== m!.aggregate) values.aggregate = sums.value
+      if (JSON.stringify(scale) !== JSON.stringify(was.domain ?? null)) values.domain = scale
+      if (limits ? JSON.stringify(limits) !== JSON.stringify(bands) : bands.length === 2)
+        values.bands = limits
+      if (limits && high.value !== (wasHigh ?? usual()))
+        Object.assign(values, { bands: limits, high: high.value === usual() ? null : high.value })
+    }
+    box.close()
+    if (!Object.keys(values).length) return
+    const what =
+      Object.keys(values).length === 1 && values.label
+        ? 'Rename the column ' + c.label + ' to ' + label
+        : 'Change the column ' + label
+    o.save(
+      [
+        c.kind === 'set'
+          ? { do: 'define', set: c.id, values }
+          : // The type stays, also when the first values change.
+            { do: 'measure', id: c.id, values: { type: c.type, ...values } as MeasureInput },
+      ],
+      what,
+    )
+  }
+  const all = o.sheet.atlas.leaves.length
+  says.textContent =
+    filled.toLocaleString('en-GB') +
+    ' of ' +
+    capabilities(all) +
+    ' at the lowest level ' +
+    (filled === 1 ? 'has' : 'have') +
+    ' a value.'
+  box.append(
+    el('h2', {}, c.label),
+    field('Name', name),
+    field('Meaning for the views', meaning),
+    ...(number
+      ? [
+          el(
+            'div',
+            { class: 'ed-two' },
+            field('Unit', unit),
+            field('A capability above others shows', sums),
+          ),
+          el(
+            'div',
+            { class: 'ed-two' },
+            el(
+              'div',
+              { class: 'ed-field' },
+              el('span', {}, 'Scale'),
+              el('span', { class: 'ed-pair' }, from, 'to', to),
+            ),
+            el(
+              'div',
+              { class: 'ed-field' },
+              el('span', {}, 'Limits for the colours'),
+              el(
+                'span',
+                { class: 'ed-pair' },
+                el('i', { class: 'amber' }),
+                'from',
+                amber,
+                last,
+                'from',
+                top,
+              ),
+              below,
+              high,
+            ),
+          ),
+        ]
+      : []),
+    says,
+    el(
+      'footer',
+      {},
+      o.drop &&
+        el(
+          'button',
+          {
+            type: 'button',
+            class: 'left',
+            onclick: () => {
+              box.close()
+              o.drop!()
+            },
+          },
+          'Remove the column',
+        ),
+      el('button', { type: 'button', onclick: () => box.close() }, 'Cancel'),
+      el('button', { type: 'button', class: 'solid', onclick: save }, 'Done'),
+    ),
+  )
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') save()
+  })
+  box.showModal()
+  name.focus()
+  name.select()
+  // What the model loses without this column.
+  const test = small(o.sheet)
+  const drop: Edit =
+    c.kind === 'set' ? { do: 'define', set: c.id, values: null } : { do: 'measure', id: c.id, values: null }
+  const less = ready(applyEdits(test, [drop])).views
+  const need = ready(test).views.filter((v) => !less.includes(v))
+  says.textContent +=
+    ' ' +
+    (need.length
+      ? (need.length === 1 ? '1 view needs' : need.length + ' views need') + ' this column: ' + titles(need)
+      : 'No view needs this column') +
+    '.'
+}
+
+// A condition on a column ------------------------------------------------------------------------------
+
+export function conditionPanel(
+  sheet: Sheet,
+  columns: readonly Column[],
+  first: Column,
+  done: (q: Condition) => void,
+): HTMLElement {
+  const column = el('select', { 'aria-label': 'Column', onchange: () => fill() })
+  column.append(...columns.map((c) => new Option(c.label, c.key)))
+  column.value = columns.includes(first) ? first.key : columns[0].key
+  const test = el('select', { 'aria-label': 'Condition', onchange: () => (value.hidden = none()) })
+  const value = el('input', { type: 'text', 'aria-label': 'Value', autocomplete: 'off' })
+  const why = el('p', { class: 'ed-says', role: 'alert' })
+  const now = () => columns.find((c) => c.key === column.value)!
+  const none = () => test.value === 'empty' || test.value === 'filled'
+  const fill = () => {
+    test.replaceChildren(...testsOf(now()).map((t) => new Option(tests[t], t)))
+    value.value = ''
+    value.hidden = none()
+  }
+  const suggest = new Suggest(value, () => sheet.known(now()))
+  const run = () => {
+    const t = test.value as Condition['test']
+    if (none()) return done({ column: column.value, test: t })
+    const text = value.value.trim()
+    const c = now()
+    const fits =
+      c.type === 'number' || c.type === 'date' ? read(sheet, { ...c, measure: undefined }, text) : null
+    if (!text || (fits && !fits.ok)) {
+      why.textContent = fits && !fits.ok && text ? fits.why : 'Type a value first'
+      return value.focus()
+    }
+    done({ column: column.value, test: t, value: text })
+  }
+  value.addEventListener('keydown', (e) => {
+    if (!suggest.key(e) && e.key !== 'Enter') return
+    // The focus goes to a button now, and the same key must not press it.
+    e.preventDefault()
+    if (e.key === 'Enter') run()
+  })
+  value.addEventListener('focus', () => suggest.show())
+  fill()
+  return el(
+    'div',
+    { class: 'ed-test' },
+    el(
+      'div',
+      {},
+      column,
+      test,
+      value,
+      el('button', { type: 'button', class: 'solid', onclick: run }, 'Show'),
+    ),
+    why,
+  )
+}
+
+// Paste lines with names --------------------------------------------------------------------------------
+
+interface PasteDialog {
+  sheet: Sheet
+  columns: readonly Column[]
+  pasted: Pasted
+  matches: readonly Match[]
+  place: CapabilityNode
+  set: (edits: Edit[], columns: Column[], label: string, note: string) => void
+  add: (lines: Line[], columns: (Column | null)[]) => void
+  back: () => void
+}
+/** The user sees which pasted names the model has, and where each column goes, before something changes. */
+export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, back }: PasteDialog) {
+  const box = dialog('ed-paste', 'Paste ' + plural(pasted.lines.length, 'row'), back)
+  const map = [...pasted.columns]
+  const one = matches.filter((m) => m.nodes.length === 1).length
+  const twice = matches.filter((m) => m.nodes.length > 1)
+  const none = matches.filter((m) => !m.nodes.length)
+  const picks = columns.filter((c) => c.kind !== 'name' && c.type !== 'series')
+  const comma = usesComma(pasted.lines.flatMap((l) => l.cells))
+  const used = () => map.flatMap((c) => c ?? [])
+  const cells = pasted.columns.length
+  const found = matches.flatMap((m) => (m.nodes.length === 1 ? [{ n: m.nodes[0], line: m.line }] : []))
+  const again = found.length - new Set(found.map((f) => f.n)).size
+  const groups = groupsOf(
+    sheet,
+    found.map((f) => f.n.id),
+  )
+  const values = () => {
+    let bad = 0
+    const kept = new Set<string>()
+    const edits = new Map<string, Edit>()
+    for (const { n, line } of found)
+      pasted.lines[line].cells.forEach((text, k) => {
+        const c = map[k]
+        if (!c || !text) return
+        const to = read(sheet, c, text, comma)
+        if (!to.ok) return void bad++
+        // A name that comes two times gives its last value.
+        const key = n.id + '\n' + c.key
+        if (shows(sheet, c, n, text, to.value)) edits.delete(key)
+        // A group that comes with its parts keeps the value that they give.
+        else if (groups.has(n.id) && sheet.own(c, n) === undefined) kept.add(n.id)
+        else edits.set(key, put(c, n.id, to.value))
+      })
+    const count = new Set([...edits.keys()].map((k) => k.split('\n')[0])).size
+    return { edits: [...edits.values()], bad, kept: kept.size, count }
+  }
+  const says = el('p', { class: 'ed-says', role: 'status' })
+  const go = el('button', { type: 'button', class: 'solid' }, 'Set the values')
+  const extra = el('input', { type: 'checkbox' })
+  const update = () => {
+    const { edits, bad, kept, count } = values()
+    const doubles = new Set(used().map((c) => c.key)).size < used().length
+    says.textContent = doubles
+      ? 'Two columns go to the same place. Change one of them.'
+      : !used().length
+        ? 'Choose where the values go, above the columns.'
+        : (edits.length
+            ? capabilities(count) + (count === 1 ? ' gets' : ' get') + ' new values'
+            : 'All values are in the model already') +
+          (kept ? '. ' + keepCalculated(kept) : '') +
+          (bad
+            ? '. ' +
+              plural(bad, 'cell') +
+              (bad === 1 ? ' does' : ' do') +
+              ' not fit the column, and will not change'
+            : '') +
+          '.'
+    go.disabled = doubles || !edits.length
+    // A value that does not fit is red, so the user finds it.
+    for (const [cell, text, k] of shown) {
+      const c = map[k]
+      const to = c && text ? read(sheet, c, text, comma) : null
+      cell.className = to && !to.ok ? 'bad' : c ? '' : 'out'
+      cell.title = to && !to.ok ? to.why : ''
+    }
+  }
+  const known = one > 0 && cells > 0
+  const shown: [HTMLElement, string, number][] = []
+  const head = cells
+    ? el(
+        'tr',
+        {},
+        el('th', {}, 'In the clipboard'),
+        el('th', {}, 'In the model'),
+        ...map.map((c, k) => {
+          const pick = el('select', {
+            'aria-label': 'Column ' + (k + 2) + ' of the clipboard goes to',
+            onchange: () => {
+              map[k] = picks.find((x) => x.key === pick.value) ?? null
+              update()
+            },
+          })
+          pick.append(new Option('Leave out', ''), ...picks.map((x) => new Option(x.label, x.key)))
+          pick.value = c && picks.includes(c) ? c.key : ''
+          return el('th', {}, pick)
+        }),
+      )
+    : null
+  // The rows with a question come first. The user must see them.
+  const rows = [...twice, ...none, ...matches.filter((m) => m.nodes.length === 1)].slice(0, 200)
+  box.append(
+    el('h2', {}, 'Paste ' + plural(pasted.lines.length, 'row')),
+    el(
+      'p',
+      {},
+      [
+        one && (one === 1 ? '1 name is' : one.toLocaleString('en-GB') + ' names are') + ' in the model',
+        none.length &&
+          (none.length === 1 ? '1 name is' : none.length.toLocaleString('en-GB') + ' names are') +
+            ' not in the model',
+        again &&
+          plural(again, 'row') +
+            (again === 1 ? ' has' : ' have') +
+            ' a name that comes again, and the last one counts',
+        twice.length &&
+          (twice.length === 1 ? '1 name is' : twice.length.toLocaleString('en-GB') + ' names are') +
+            ' there more than one time, so CapViz leaves ' +
+            (twice.length === 1 ? 'it' : 'them') +
+            ' out',
+      ]
+        .filter(Boolean)
+        .join('. ') + '.',
+    ),
+    el(
+      'div',
+      { class: 'ed-rows-of' },
+      el(
+        'table',
+        {},
+        el(
+          'thead',
+          {},
+          head ?? el('tr', {}, el('th', {}, 'In the clipboard'), el('th', {}, 'In the model')),
+        ),
+        el(
+          'tbody',
+          {},
+          ...rows.map((m) =>
+            el(
+              'tr',
+              { class: m.nodes.length === 1 ? '' : 'open' },
+              el('td', {}, m.name),
+              el(
+                'td',
+                {},
+                m.nodes.length === 1
+                  ? sheet.path(m.nodes[0]) || 'Level 1'
+                  : m.nodes.length
+                    ? m.nodes.length + ' with this name'
+                    : 'New',
+              ),
+              ...map.map((_, k) => {
+                const text = pasted.lines[m.line].cells[k] ?? ''
+                const cell = el('td', {}, text)
+                shown.push([cell, text, k])
+                return cell
+              }),
+            ),
+          ),
+        ),
+      ),
+      matches.length > rows.length &&
+        el(
+          'p',
+          { class: 'nothing' },
+          'And ' + plural(matches.length - rows.length, 'more row', 'more rows'),
+        ),
+    ),
+    says,
+    ...(known && none.length
+      ? [
+          el(
+            'label',
+            { class: 'ed-check' },
+            extra,
+            ' Also add the new ' + (none.length === 1 ? 'name' : 'names') + ' below ' + short(place.name),
+          ),
+        ]
+      : []),
+    el(
+      'footer',
+      {},
+      el('button', { type: 'button', onclick: () => box.close() }, 'Cancel'),
+      el(
+        'button',
+        {
+          type: 'button',
+          class: known ? '' : 'solid',
+          onclick: () => {
+            box.close()
+            add([...pasted.lines], map)
+          },
+        },
+        'Add all as new capabilities',
+      ),
+      known && go,
+    ),
+  )
+  go.addEventListener('click', () => {
+    const { edits, bad, count } = values()
+    box.close()
+    const list = used()
+    const label =
+      'Paste ' +
+      (list.length === 1 ? list[0].label : plural(list.length, 'column')) +
+      ' for ' +
+      capabilities(count)
+    set(
+      edits,
+      list,
+      label,
+      capabilities(count) +
+        (count === 1 ? ' has' : ' have') +
+        ' new values' +
+        (bad ? '. ' + plural(bad, 'cell') + ' did not fit' : ''),
+    )
+    if (extra.checked)
+      add(
+        none.map((m) => ({ ...pasted.lines[m.line], level: 1 })),
+        map,
+      )
+  })
+  if (known) update()
+  else if (!cells)
+    says.textContent =
+      'The clipboard has names only. The model has ' + (one === 1 ? 'one' : one) + ' of them already.'
+  box.showModal()
+  if (known && !go.disabled) go.focus()
+}
+
+// The colour of a top capability --------------------------------------------------------------------------
+
+export function swatches(now: string | null, done: (color: string | null) => void): HTMLElement {
+  const own = el('input', {
+    type: 'color',
+    value: now ?? '#2B6CB0',
+    'aria-label': 'Another colour',
+    onchange: () => done(own.value.toUpperCase()),
+  })
+  const names = ['Blue', 'Orange', 'Teal', 'Gold', 'Rose', 'Green', 'Violet', 'Red']
+  return el(
+    'div',
+    { class: 'ed-swatches' },
+    ...lightTheme.domains.map((color, i) =>
+      el('button', {
+        type: 'button',
+        'aria-label': names[i] ?? color,
+        title: names[i],
+        'aria-pressed': String(now?.toUpperCase() === color.toUpperCase()),
+        style: 'background:' + color,
+        onclick: () => done(color),
+      }),
+    ),
+    own,
+    el('button', { type: 'button', class: 'plain', onclick: () => done(null) }, 'As the view selects'),
+  )
+}
+
+// A phone -------------------------------------------------------------------------------------------------
+
+interface PhoneSheet {
+  sheet: () => Sheet
+  /** Null for a new capability. */
+  id: string | null
+  columns: readonly Column[]
+  add: (name: string) => string | null
+  /** Gives a sentence when the text does not fit. */
+  set: (c: Column, id: string, text: string) => string | null
+  below: () => void
+  inside: () => void
+  move: () => void
+  merge: () => void
+  remove: () => void
+}
+export function phoneSheet(o: PhoneSheet) {
+  let { id } = o
+  const box = dialog('ed-sheet', 'Capability', () => {})
+  const node = () => (id === null ? undefined : o.sheet().node(id))
+  const act = (label: string, run: () => void) =>
+    el(
+      'button',
+      {
+        type: 'button',
+        onclick: () => {
+          box.close()
+          run()
+        },
+      },
+      label,
+    )
+  const draw = () => {
+    const n = node()
+    const sheet = o.sheet()
+    const path = n ? sheet.path(n) : ''
+    box.replaceChildren(
+      el('p', { class: 'path', tabindex: '-1', autofocus: true }, n ? path || 'Level 1' : 'New capability'),
+      el(
+        'button',
+        { type: 'button', class: 'close', 'aria-label': 'Close', onclick: () => box.close() },
+        '×',
+      ),
+      el(
+        'div',
+        { class: 'ed-values' },
+        (n ? o.columns : o.columns.slice(0, 1)).map((c) => {
+          const line = (input: HTMLElement) => {
+            const f = field(c.label + (c.unit ? ', ' + c.unit : ''), input)
+            f.classList.add(c.type)
+            return f
+          }
+          const input = el('input', {
+            type: 'text',
+            inputmode: c.type === 'number' ? 'decimal' : undefined,
+            autocomplete: 'off',
+            value: n ? sheet.plain(c, n, true) : '',
+            placeholder: n && c.kind !== 'name' ? sheet.shown(c, n).text : c.kind === 'name' ? 'Name' : '',
+          })
+          const store = () => {
+            const text = input.value
+            if (id === null) {
+              if (!text.trim()) return
+              id = o.add(text.trim())
+              return draw()
+            }
+            const now = node()
+            if (!now || text.trim() === o.sheet().plain(c, now, true).trim()) return
+            const why = o.set(c, id, text)
+            if (why) {
+              toast(why + '. The old value stays')
+              input.value = o.sheet().plain(c, now, true)
+            }
+          }
+          if (c.type === 'category' && n) {
+            const pick = el('select', { onchange: () => o.set(c, n.id, pick.value) })
+            pick.append(new Option('', ''), ...sheet.known(c).map((l) => new Option(l, l)))
+            pick.value = sheet.plain(c, n, true)
+            return line(pick)
+          }
+          if (c.type === 'names') {
+            const suggest = new Suggest(input, () => o.sheet().known(c), { many: true })
+            input.addEventListener('keydown', (e) => suggest.key(e) && e.preventDefault())
+          }
+          input.addEventListener('change', store)
+          input.addEventListener('keydown', (e) => e.key === 'Enter' && !e.defaultPrevented && input.blur())
+          return line(input)
+        }),
+      ),
+      el(
+        'footer',
+        {},
+        ...(n
+          ? [
+              act('Add below', o.below),
+              act('Add inside', o.inside),
+              act('Move to…', o.move),
+              act('Merge into…', o.merge),
+              act('Remove', o.remove),
+            ]
+          : [
+              el(
+                'button',
+                { type: 'button', class: 'solid', onclick: () => box.querySelector('input')?.blur() },
+                'Add',
+              ),
+            ]),
+      ),
+    )
+  }
+  draw()
+  box.showModal()
+  if (id === null) box.querySelector('input')?.focus()
+}

@@ -162,10 +162,10 @@ async function perform(b, from, to, write) {
   await wait(1.6)
   await click(page.locator('#table-open'), 0.8)
   await wait(0.6)
-  await click(page.getByLabel('Cost, Booking'), 0.8)
-  await page.keyboard.press('Control+A')
+  await click(page.getByRole('row', { name: /^Booking/ }).locator('[data-col="m:cost" i]'), 0.8)
   await wait(0.2)
   await type('80')
+  await page.keyboard.press('Enter')
   await wait(1.8)
   await click(page.locator('#table-open'), 0.8)
   await wait(0.7)
@@ -243,7 +243,7 @@ if (look) {
     'ffmpeg',
     [
       ...['-v', 'error', '-y', '-f', 'concat', '-i', out + '/demo/parts.txt'],
-      ...['-c:v', 'libx264', '-preset', 'slow', '-crf', '23', '-profile:v', 'high', '-pix_fmt', 'yuv420p'],
+      ...['-c:v', 'libx264', '-preset', 'slow', '-crf', '25', '-profile:v', 'high', '-pix_fmt', 'yuv420p'],
       ...['-an', '-movflags', '+faststart', 'site/media/capviz-app.mp4'],
     ],
     { stdio: 'inherit' },

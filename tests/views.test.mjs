@@ -36,7 +36,7 @@ test('the data decides which views are ready', () => {
   assert.equal(ready(all['city-hospital']).length, views.length - 3)
   assert.equal(ready(all.airline).length, views.length - 10)
   assert.equal(ready(all.tiny).length, views.length)
-  assert.deepEqual(ready(all['small-city']), ['map', 'deep', 'wordmap', 'periodic'])
+  assert.deepEqual(ready(all['small-city']), ['map', 'deep', 'wordmap', 'periodic', 'jigsaw'])
   for (const s of overview(all['small-city']))
     if (!s.ready) assert.ok(s.missing.length && s.missing.every((m) => m.hint.length > 10), s.view)
   assert.throws(() => draw(all['small-city'], 'territory'), MissingDataError)

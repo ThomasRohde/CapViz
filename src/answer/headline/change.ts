@@ -4,7 +4,7 @@ import { compare, compareValues } from '../../model/compare.js'
 import type { Difference } from '../../model/compare.js'
 import { verdict } from '../../model/roles.js'
 import type { Item, ItemSet, Node, Step } from '../../model/types.js'
-import { plan } from '../../views/ascent-plan.js'
+import { planFor } from '../../views/ascent-parts.js'
 import type { Plan } from '../../views/ascent-plan.js'
 import { readForecast, stormsIn } from '../../views/forecast-air.js'
 import type { Known } from '../../views/forecast-air.js'
@@ -1953,13 +1953,7 @@ const ascent: Teller = (t) => {
     return a === undefined || b === undefined ? 0 : Math.max(0, b - a)
   }
   // The atlas keeps the plan that the picture shows.
-  const p: Plan = atlas.memo(['ascent', now.id, goal.id, importance?.id, least].join('|'), () =>
-    plan(
-      atlas.leaves.filter((l) => gap(l) > 0 && gap(l) >= least - 1e-9),
-      t.links,
-      (l) => gap(l) * (0.25 + (importance?.part(l) ?? 0.5)),
-    ),
-  )
+  const p: Plan = planFor(t, least)
   const nodes = [...p.team.keys()].sort((a, b) => a.index - b.index)
   const points = goal.unit && goal.unit !== '%' ? goal.text(least) : count(least, 'point')
   const low = `${points} or more below ${t.combined ? 'target on average' : 'target'}`

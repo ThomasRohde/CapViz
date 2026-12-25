@@ -106,7 +106,7 @@ export function details({ id, sets, links, baseline }: ModelInput): string[] {
 
 const known = (v: unknown) => v !== undefined && v !== null && v !== ''
 /** An attribute that is a part of the tree, and no value. */
-const fixed = new Set(['id', 'name', 'short', 'description', 'children', 'collapsed'])
+const fixed = new Set(['id', 'name', 'short', 'color', 'description', 'children', 'collapsed'])
 
 /** The tree with an id for each capability, because an id that comes from the place changes with the place. */
 function tree(
@@ -153,9 +153,15 @@ export function share(atlas: Atlas, used?: Used, part?: string): ModelInput {
   const measures = [...full.measures.values()].filter((m) => has(m.id))
   const roots = tree(model.roots ?? [], (c, id) => {
     if (!used) return { ...c, id, children: undefined }
-    const { name, short } = c
+    const { name, short, color } = c
     const values = Object.entries(c).filter(([key, v]) => !fixed.has(key) && has(key) && known(v))
-    return { id, name, ...(known(short) && { short }), ...Object.fromEntries(values) }
+    return {
+      id,
+      name,
+      ...(known(short) && { short }),
+      ...(known(color) && { color }),
+      ...Object.fromEntries(values),
+    }
   })
   const down = (list: readonly CapabilityInput[]): CapabilityInput | undefined => {
     for (const c of list) {
@@ -180,7 +186,7 @@ export function share(atlas: Atlas, used?: Used, part?: string): ModelInput {
     const given = model.measures?.[m.id]
     if (!used && !top) return given ? [[m.id, given]] : []
     const { label, type, role, unit, aggregate } = m
-    const { limit, labels, categories } = given ?? {}
+    const { limit, labels, categories, bands, high } = given ?? {}
     // The scale of a sum depends on the level of a picture, so CapViz must find it there.
     const scaled = !!given?.domain || (type === 'number' && aggregate !== 'sum')
     return [
@@ -195,6 +201,8 @@ export function share(atlas: Atlas, used?: Used, part?: string): ModelInput {
           ...(limit !== undefined && { limit }),
           ...(labels && { labels }),
           ...(categories && { categories }),
+          ...(bands && { bands }),
+          ...(high && { high }),
         },
       ],
     ]
@@ -253,6 +261,9 @@ export function share(atlas: Atlas, used?: Used, part?: string): ModelInput {
   }
   const { id, name, source, asOf } = model
   const day = asOf ?? (used && today(full, used))
+  // A part keeps the numbers of its levels, so `at level 3` stays true.
+  const lost = typeof model.levelsAbove === 'number' ? model.levelsAbove : 0
+  const levelsAbove = lost + (top ? atlas.full.with({ focus: part }).trail.length : 0)
   return {
     // The notes of an import name cells of the file of the sender, so no page has them.
     ...(used
@@ -261,9 +272,11 @@ export function share(atlas: Atlas, used?: Used, part?: string): ModelInput {
           ...(name && { name }),
           ...(source && { source }),
           ...(day && { asOf: day }),
+          ...(lost && { levelsAbove: lost }),
         }
       : Object.fromEntries(Object.entries(model).filter(([key]) => !parts.has(key)))),
     ...(columns.length && { measures: Object.fromEntries(columns) }),
+    ...(top && levelsAbove && { levelsAbove }),
     roots: root ? [{ ...inherited, ...root }] : roots,
     ...(links.length && { links }),
     ...(sets.length && { sets: Object.fromEntries(sets) }),

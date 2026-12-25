@@ -212,7 +212,7 @@ export const checks = {
       // The words of the library that promise too much are not on a page.
       assert.doesNotMatch(
         html,
-        /A fault at [^<]* stops|Replace [^<]* first\.|The best seam|\btoday\b.*<\/span>/,
+        /A fault at [^<]* stops|Replace [^<]* first\.|The best seam|(?<!from )\btoday\b.*<\/span>/,
       )
     }
     await page.close()

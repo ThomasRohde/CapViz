@@ -6,13 +6,17 @@
     <title>CapViz Atlas</title>
     <meta
       name="description"
-      content="See one capability model in 42 ways. Try it with a sample, or open your own Excel workbook or ArchiMate file."
+      content="See one capability model in 49 ways. Try it with a sample, or open your own Excel workbook or ArchiMate file."
     />
     <link rel="icon" href="mark.svg" />
     <link rel="stylesheet" href="../fonts/fonts.css" />
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="work.css" />
     <link rel="stylesheet" href="answers.css" />
+    <link rel="stylesheet" href="editor.css" />
+    <link rel="stylesheet" href="check.css" />
+    <link rel="stylesheet" href="update.css" />
+    <link rel="stylesheet" href="shelf.css" />
     <script type="importmap">
       {
         "imports": {
@@ -59,6 +63,7 @@
       <button type="button" id="share-open" popovertarget="share">Export</button>
       <button type="button" id="more-open" popovertarget="more">More</button>
     </header>
+    <section class="line" id="line" aria-label="Message" hidden></section>
     <main class="plate">
       <div class="head">
         <p class="asked"><b class="title" id="title"></b> <span id="question"></span></p>
@@ -70,7 +75,7 @@
         <section class="stage" id="stage-b" aria-label="Second view" hidden></section>
       </div>
     </main>
-    <section class="table" id="table" aria-label="Editor" hidden></section>
+    <section class="edit" id="table" aria-label="Editor" hidden></section>
     <div class="side-tabs" id="side-tabs" role="tablist" aria-label="Beside the editor" hidden></div>
     <section class="side" id="side" role="tabpanel" hidden></section>
     <aside class="notes" id="notes" aria-label="Notes"></aside>
@@ -113,6 +118,7 @@
     <dialog id="find" class="find" aria-label="Find a capability"></dialog>
     <dialog id="own" class="own" aria-labelledby="own-title"></dialog>
     <dialog id="send" class="send" aria-labelledby="send-title"></dialog>
+    <dialog id="update" class="update" aria-labelledby="update-title"></dialog>
     <dialog id="code" class="code" aria-labelledby="code-title"></dialog>
     <div class="toast" id="toast" role="status"></div>
   </body>

@@ -1,8 +1,9 @@
+import { colorOf } from './bands.js'
 import { guessRole, setRoles } from './roles.js'
 import { ModelError } from './types.js'
 import type { CapabilityInput, Issue, LinkInput, MeasureInput, ModelInput, SetInput } from './types.js'
 import { Places } from './places.js'
-import { plain } from './words.js'
+import { plain, put } from './words.js'
 
 export type Row = Record<string, unknown>
 
@@ -11,10 +12,12 @@ export interface TableNotes {
   note?: (message: string) => void
   /** Gets the names of all columns, and which of them make the tree. */
   columns?: (names: readonly string[], tree: TableOptions) => void
+  /** Gets the id of the capability in each row. A row without a capability has nothing. */
+  placed?: (ids: readonly (string | undefined)[]) => void
 }
 
-/** Read comma, semicolon or tab separated text. The first row holds the names of the columns. */
-export function parseTable(text: string, { note }: TableNotes = {}): Row[] {
+/** The cells of comma, semicolon or tab separated text, with the spaces before and after a value. */
+export function splitText(text: string): { cells: string[][]; sep: string } {
   const src = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
   const head = src.slice(0, src.indexOf('\n') < 0 ? undefined : src.indexOf('\n'))
   const sep = ['\t', ';', ',']
@@ -32,7 +35,7 @@ export function parseTable(text: string, { note }: TableNotes = {}): Row[] {
       else quoted = false
     } else if (c === '"' && !cell) quoted = true
     else if (c === sep || c === '\n') {
-      row.push(cell.trim())
+      row.push(cell)
       cell = ''
       if (c === '\n') {
         rows.push(row)
@@ -40,17 +43,24 @@ export function parseTable(text: string, { note }: TableNotes = {}): Row[] {
       }
     } else cell += c
   }
-  row.push(cell.trim())
+  row.push(cell)
   rows.push(row)
-  const full = rows.filter((r) => r.some(Boolean))
+  return { cells: rows, sep }
+}
+
+/** True when a row has values and not the names of columns: it has a number, or a word that comes again below it. */
+export const looksLikeData = (first: readonly string[], below: readonly (readonly string[])[]) =>
+  !first.some(isHeading) &&
+  first.some((v, i) => v && ((amount(v, '.') && !/^(19|20)\d\d$/.test(v)) || below.some((r) => r[i] === v)))
+
+/** Read comma, semicolon or tab separated text. The first row holds the names of the columns. */
+export function parseTable(text: string, { note }: TableNotes = {}): Row[] {
+  const { cells, sep } = splitText(text)
+  const full = cells.map((r) => r.map((v) => v.trim())).filter((r) => r.some(Boolean))
   const first = full[0] ?? []
   let grid = full
-  if (full.length > 1 && !first.some(known)) {
-    const data = first.some(
-      (v, i) =>
-        v && ((amount(v, '.') && !/^(19|20)\d\d$/.test(v)) || full.slice(1).some((r) => r[i] === v)),
-    )
-    if (data) {
+  if (full.length > 1 && !first.some(isHeading)) {
+    if (looksLikeData(first, full.slice(1))) {
       grid = [first.map(() => ''), ...full]
       note?.('The first row looks like data, so the columns have the names Column 1, Column 2 and so on')
     } else
@@ -113,7 +123,7 @@ export function markOf(cells: readonly string[], usual: '.' | ',' = '.'): Decima
 const money = '(?:[€$£¥]|kr\\.?|eur|usd|gbp|dkk|sek|nok|chf)'
 const around = new RegExp('^(-?)\\s*' + money + '\\s*|\\s*' + money + '$', 'gi')
 /** Words before a number that is not exact, such as `ca. 7000`. */
-const nearly = /^(?:ca\.?|circa|cirka|approx\.?|approximately|about|around|est\.?|~|≈)\s*(?=\S*\d)/i
+export const nearly = /^(?:ca\.?|circa|cirka|approx\.?|approximately|about|around|est\.?|~|≈)\s*(?=\S*\d)/i
 const sizes: Record<string, number> = { k: 1e3, m: 1e6, mn: 1e6, mio: 1e6, million: 1e6, bn: 1e9, mia: 1e9 }
 /** A number without its currency and without the spaces between thousands. */
 const bare = (v: string) =>
@@ -138,10 +148,10 @@ function amount(v: string, mark: Decimal): { value: number; size: number } | und
 }
 
 /** Words that people write in a cell that has no value. */
-const blank =
+export const blank =
   /^(n\/?a|n\.a\.|nil|null|tb[acd]|unknown|not (applicable|assessed|known)|\?+|[-–—.]+|#(n\/a|value!|ref!|div\/0!|name\?))$/i
 /** A level with its name, such as `3 - Defined`, `Level 3` or `3/5`. */
-const level = /^(?:level|lvl|l)?\s*(\d(?:[.,]\d+)?)(?:\s*(?:[-–—:=/(]|\s)\s*\S.*)?$/i
+export const level = /^(?:level|lvl|l)?\s*(\d(?:[.,]\d+)?)(?:\s*(?:[-–—:=/(]|\s)\s*\S.*)?$/i
 /** A number such as `1.900`, which can be 1.9 or 1900. */
 const unclear = /^-?[1-9]\d{0,2}[.,]\d{3}$/
 
@@ -163,7 +173,7 @@ function thousands(
   )
 }
 
-const graded = ['maturity', 'target', 'importance', 'advantage', 'risk', 'partner']
+export const graded = ['maturity', 'target', 'importance', 'advantage', 'risk', 'partner']
 
 /**
  * The values of one column or one property. All of them are text at the start. Most of them must be numbers
@@ -183,7 +193,8 @@ export function values(
   }
   const keep = cells.map((v) => v || undefined)
   // An id is a name, not a number: 1.10 is not the same as 1.1.
-  if (idNames.includes(plain(name)) || parentNames.includes(plain(name)) || rank(name)) return keep
+  // The same is true for a colour such as 112233.
+  if ([...idNames, ...parentNames, ...colourNames].includes(plain(name)) || rank(name)) return keep
   const grade = graded.includes(guessRole(name, undefined) ?? '')
   const first = cells.map((v) => {
     if (!v) return undefined
@@ -246,9 +257,11 @@ export interface ListColumn {
 export interface KnownColumns {
   measures: Readonly<Record<string, MeasureInput>>
   lists: ReadonlyMap<string, ListColumn>
+  /** The columns with other capabilities: those that the row needs, or those that it feeds. */
+  links?: ReadonlyMap<string, 'needs' | 'feeds'>
 }
 
-const slug = (s: string) =>
+export const slug = (s: string) =>
   s
     .normalize('NFKD')
     .replace(/\p{Mark}/gu, '')
@@ -257,9 +270,32 @@ const slug = (s: string) =>
     .replace(/^-|-$/g, '') || 'item'
 
 const idNames = ['id', 'key', 'code', 'ref', 'reference', 'capabilityid', 'capabilitycode', 'capabilityref']
-const parentNames = ['parent', 'parentid', 'parentcode', 'parentcapability', 'parentname']
+const parentNames = [
+  'parent',
+  'parentid',
+  'parentcode',
+  'parentcapability',
+  'parentname',
+  'parentcapabilityid',
+  'overordnet',
+  'übergeordnet',
+]
 const labelNames = ['name', 'capability', 'capabilityname', 'businesscapability', 'title']
-const outlineNames = ['level', 'lvl', 'depth', 'tier', 'capabilitylevel', 'hierarchylevel']
+const outlineNames = [
+  'level',
+  'lvl',
+  'depth',
+  'tier',
+  'capabilitylevel',
+  'hierarchylevel',
+  'levelnumber',
+  'levelno',
+  'outlinelevel',
+  'niveau',
+  'ebene',
+  'nivå',
+]
+const colourNames = ['color', 'colour', 'domaincolor', 'domaincolour', 'colorofdomain', 'colourofdomain']
 const pathNames = ['path', 'fullpath', 'fullname']
 const above =
   /^(business|core|main|top|capability|forretnings?|geschäfts)?(domain|area|category|function|domæne|område|kategori|funktion|domäne|bereich|kategorie)(name|navn)?$/
@@ -276,14 +312,17 @@ function rank(column: string): number {
 }
 /** The number in a name such as `L2`, `Level 2 capability` or `Capability (L2)`. */
 function numbered(column: string): number {
-  const m = /(?:^|[^\p{L}])(?:l|level|lvl|tier|niveau)[\s_-]*(\d)(?!\d)/iu.exec(column)
+  const m = /(?:^|[^\p{L}])(?:l|level|lvl|tier|niveau|ebene|stufe|nivå)[\s_-]*(\d)(?!\d)/iu.exec(column)
   const near =
-    m ?? /^(?:business)?(?:capability)?(?:level|lvl|tier|niveau|l)(\d)(?!\d)/i.exec(plain(column))
+    m ??
+    /^(?:business)?(?:capability)?(?:level|lvl|tier|niveau|ebene|stufe|nivå|l)(\d)(?!\d)/i.exec(
+      plain(column),
+    )
   if (!near) return NaN
   const rest = (m ? column : plain(column)).replace(near[0], ' ')
   return !plain(rest) || rank(rest) ? Number(near[1]) : NaN
 }
-const prose =
+export const prose =
   /^(short|shortname|description|beskrivelse|beschreibung|definition|comments?|notes?|remarks?|title)$/
 /** A column that holds something about a capability, and not a name in the tree. */
 const other = (c: string) => {
@@ -295,7 +334,7 @@ const other = (c: string) => {
     !!setRole(c)
   )
 }
-const known = (c: string) => !!c && (rank(c) > 0 || !Number.isNaN(numbered(c)) || other(c))
+export const isHeading = (c: string) => !!c && (rank(c) > 0 || !Number.isNaN(numbered(c)) || other(c))
 
 /** What a column is for, from its name. Without a result, the column is an attribute. */
 export function columnKind(
@@ -306,17 +345,18 @@ export function columnKind(
   if (idNames.includes(n)) return 'id'
   if (parentNames.includes(n)) return 'parent'
   if (needs.includes(n)) return 'needs'
+  if (setNames.includes(n)) return 'set'
   if (guessRole(name, undefined)) return 'measure'
   return setRole(name) ? 'set' : undefined
 }
 
 /** The number of a level, such as 2, `2`, `L2` or `Level 2`. */
-const depthOf = (v: unknown) =>
+export const depthOf = (v: unknown) =>
   Number(/^(?:level|lvl|tier|l)?\s*(\d)$/i.exec(String(v ?? '').trim())?.[1] ?? NaN)
 
 /** The key of an id in a tree of numbers. In some lists, `1.0` is the parent of `1.1`. */
-const codeOf = (v: unknown) => String(v ?? '').replace(/(\.0+)+$/, '')
-const upper = (code: string) => code.replace(/[.\-/_]?[^.\-/_]+$/, '')
+export const codeOf = (v: unknown) => String(v ?? '').replace(/(\.0+)+$/, '')
+export const upper = (code: string) => code.replace(/[.\-/_]?[^.\-/_]+$/, '')
 
 /** The names of the tree for each row. A sheet often leaves a cell empty when it repeats the cell above it. */
 function pathsOf(rows: readonly Row[], levels: readonly string[]): (string[] | undefined)[] {
@@ -365,8 +405,9 @@ export function detectColumns(rows: readonly Row[]): TableOptions {
       const outline = match(outlineNames)
       if (outline) {
         const depths = rows.map((r) => depthOf(r[outline]))
-        const steps = depths.every((d, i) => d >= depths[0] && (i === 0 || d <= depths[i - 1] + 1))
-        if (steps && new Set(depths).size > 1) return { id, label, outline }
+        const wrong = depths.filter((d, i) => !(d >= depths[0] && (i === 0 || d <= depths[i - 1] + 1)))
+        // Some rows can jump over a level, or have no number.
+        if (wrong.length <= depths.length * 0.05 && new Set(depths).size > 1) return { id, label, outline }
       }
       if (!levels.length) levels = [label]
     }
@@ -429,7 +470,7 @@ export function readUnits(rows: readonly Row[]) {
 }
 
 /** Names that are a question. They tell the role, but they do not fit in the text of a picture. */
-const questions: readonly [RegExp, string, string][] = [
+export const asked: readonly [RegExp, string, string][] = [
   [/^how (?:good|well|mature|strong|capable)\b.*\b(?:should|must|want|need)\b/i, 'target', 'Target'],
   [/^how (?:good|well|mature|strong|capable)\b/i, 'maturity', 'Maturity'],
   [/^how (?:important|critical|strategic|vital)\b/i, 'importance', 'Importance'],
@@ -438,7 +479,7 @@ const questions: readonly [RegExp, string, string][] = [
 ]
 const currency =
   /^(?:k|t|m|mn|mio\.?|million|millions|thousand|bn|billion)?\s*(?:of\s+)?(?:€|\$|£|¥|euros?|dollars?|pounds?|kroner|kr\.?|eur|usd|gbp|dkk|sek|nok|chf)$/i
-const earned =
+export const earned =
   /revenue|income|sales|turnover|profit|margin|benefit|saving|value|price|omsætning|indtægt|umsatz|ertrag|gewinn/i
 
 /** The roles that a name does not say, but a question or an amount of money does. A role that a column has stays. */
@@ -455,7 +496,7 @@ function roles(rows: readonly Row[], measures: Record<string, MeasureInput>) {
     measures[name] = { ...measures[name], role, ...(label && { label }) }
   }
   for (const name of numbers) {
-    const [, role, label] = questions.find(([words]) => words.test(name)) ?? []
+    const [, role, label] = asked.find(([words]) => words.test(name)) ?? []
     if (role) add(name, role, label)
   }
   const money = numbers.filter(
@@ -468,7 +509,7 @@ function roles(rows: readonly Row[], measures: Record<string, MeasureInput>) {
 /** Make a model from rows, such as a sheet that a person pasted. All other columns become attributes. */
 export function fromTable(
   given: readonly Row[],
-  { note, columns, ...options }: TableOptions & TableNotes = {},
+  { note, columns, placed, ...options }: TableOptions & TableNotes = {},
   known?: KnownColumns,
 ): ModelInput {
   if (!given.length) throw new ModelError('empty-table', 'The table has no rows')
@@ -591,18 +632,22 @@ export function fromTable(
     roots.forEach(walk)
     if (count !== made.length)
       throw new ModelError('parent-loop', 'Some capabilities are their own ancestor')
+    placed?.(made.map((n) => n.id))
     dropRepeats(roots)
+    liftColours(roots)
     return withLists({ ...about, roots, ...(issues.length ? { issues } : {}) }, known, !!cols.id)
   }
   const levels = cols.levels ?? []
   if (!levels.length) throw new ModelError('no-levels', 'The table has no column with capability names')
   const paths = pathsOf(rows, levels)
   const filled = new Set<Draft>()
+  const made: (Draft | undefined)[] = []
   /** Capabilities in more than one row: with different values, and without. */
   const differ = new Map<Draft, string>()
   const again = new Map<Draft, string>()
   for (const [y, r] of rows.entries()) {
     const path = paths[y]
+    made.push(undefined)
     if (!path) continue
     let list = roots
     let node: Draft | undefined
@@ -639,6 +684,7 @@ export function fromTable(
     }
     if (filled.has(node!) && !more) again.set(node!, path.join(' / '))
     filled.add(node!)
+    made[y] = node
   }
   for (const node of differ.keys()) again.delete(node)
   const tell = (found: ReadonlyMap<Draft, string>, what: string) => {
@@ -662,7 +708,9 @@ export function fromTable(
     n.children?.forEach((c) => finish(c, n.id))
   }
   roots.forEach((r) => finish(r, ''))
+  placed?.(made.map((n) => n?.id))
   dropRepeats(roots)
+  liftColours(roots)
   return withLists({ ...about, roots, ...(issues.length ? { issues } : {}) }, known, !!cols.id)
 }
 
@@ -700,6 +748,32 @@ function dropRepeats(roots: readonly Draft[]) {
     })
 }
 
+/**
+ * A list with one row for each capability has no row for a domain, so each row repeats the colour of its domain.
+ * When all rows of each domain agree, the colour goes to the domain. Else it is a fact about the capabilities.
+ */
+function liftColours(roots: readonly Draft[]) {
+  const domains = roots.length === 1 ? (roots[0].children ?? []) : roots
+  const inside = (n: Draft): Draft[] =>
+    (n.children ?? []).flatMap((c) => [...(c.color === undefined ? [] : [c]), ...inside(c)])
+  const found = domains.map((d) => ({ d, own: inside(d) }))
+  const agree = found.every(({ d, own }) => {
+    const all = new Set([...(d.color === undefined ? [] : [d]), ...own].map((n) => colorOf(n.color)))
+    return all.size < 2 && !all.has(undefined)
+  })
+  if (!agree || found.every(({ own }) => own.length < 2)) return
+  for (const { d, own } of found) {
+    if (own.length) d.color = own[0].color
+    for (const n of own) delete n.color
+  }
+}
+
+/** The names that a capability uses for a text of its own, such as `Short name`. */
+const ownName = (column: string) => {
+  const p = plain(column)
+  return p === 'shortname' ? 'short' : colourNames.includes(p) ? 'color' : column
+}
+
 /** The attributes of a row, without the words that a capability uses for itself. */
 export function clean(row: Row): Row {
   const about = ['description', 'definition'].flatMap((w) =>
@@ -708,11 +782,11 @@ export function clean(row: Row): Row {
   return Object.fromEntries(
     Object.entries(row)
       .filter(([k, v]) => v !== undefined && !['id', 'name', 'children', '__proto__'].includes(k))
-      .map(([k, v]) => [k === about ? 'description' : plain(k) === 'shortname' ? 'short' : k, v]),
+      .map(([k, v]) => [k === about ? 'description' : ownName(k), v]),
   )
 }
 
-const needs = [
+export const needs = [
   'needs',
   'dependson',
   'dependencies',
@@ -722,12 +796,19 @@ const needs = [
   'suppliedby',
   'inputfrom',
 ]
-const setRole = (key: string) =>
+export const setRole = (key: string) =>
   [key, key + 's', key + 'es'].map((w) => guessRole(w, undefined, setRoles)).find(Boolean)
+
+/** `Owner` becomes `Owners`. A word of another language that stands for more than one keeps its form. */
+export const listLabel = (key: string) =>
+  /(s|ed|by)$/i.test(key) || guessRole(key, undefined, setRoles) ? key : key + 's'
+
+/** The exact names of sets. `Goals` is one, but `Goal` with a number is a target. */
+const setNames = Object.values(setRoles).flat()
 
 const usual = /[;|\n]/
 /** The parts between the commas. A comma in brackets, such as in `Cards (1,5 h)`, is not between two names. */
-function commas(text: string): string[] {
+export function commas(text: string): string[] {
   const parts: string[] = []
   let depth = 0,
     start = 0
@@ -809,30 +890,30 @@ export function withLists(
     if (!list && own.some((n) => typeof n[key] !== 'string')) continue
     const role = list ? list.role : setRole(key)
     const cells = own.map((n) => n[key] as string)
-    if (!list && needs.includes(plain(key))) {
+    const way = known?.links?.get(key) ?? (!list && needs.includes(plain(key)) ? 'needs' : undefined)
+    if (way) {
       const comma = byComma(cells, role)
       for (const n of own)
         for (const text of parts(n[key]))
           for (const { name, id, number, hours } of suppliers(text, n.id, places, comma))
             links.push({
-              from: id ?? name,
-              to: n.id,
+              from: way === 'needs' ? (id ?? name) : n.id,
+              to: way === 'needs' ? n.id : (id ?? name),
               ...(number === undefined ? {} : { delay: number * hours! }),
             })
     } else {
-      if (!list && (!role || guessRole(key, undefined))) continue
+      if (!list && (!role || (guessRole(key, undefined) && !setNames.includes(plain(key))))) continue
       const split = list ? (t: string) => t.split(';') : byComma(cells, role) ? commas : undefined
       const items = new Map<string, { id: string; number: number }[]>()
       own.forEach((n, i) => {
         for (const e of parts(n[key], split).map(entry))
-          items.set(e.name, [...(items.get(e.name) ?? []), { id: n.id, number: e.number ?? i }])
+          put(items, e.name, { id: n.id, number: e.number ?? i })
       })
       if (!list && split !== commas) issues.push(...withCommas(key, role, items))
       sets[list?.id ?? slug(key)] = {
-        // `Owner` becomes `Owners`. A word of another language that stands for more than one keeps its form.
-        label:
-          list?.label ?? (/(s|ed|by)$/i.test(key) || guessRole(key, undefined, setRoles) ? key : key + 's'),
-        ...(role ? { role } : {}),
+        label: list?.label ?? listLabel(key),
+        // An empty role tells that a view must not guess one.
+        ...(role || list?.role === '' ? { role } : {}),
         items: [...items].map(([name, steps]) => ({
           id: slug(name),
           name,

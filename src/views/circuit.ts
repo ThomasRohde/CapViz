@@ -1,3 +1,4 @@
+import { shareOf, shownCount } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { clamp, range } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
@@ -8,6 +9,7 @@ import { groundOf } from '../scene/theme.js'
 import { alive } from './alive.js'
 import { plan } from './circuit-plan.js'
 import type { Area, Chip, Part, Rest } from './circuit-plan.js'
+import { insideOf } from './inside.js'
 import { border, known, lower } from './parts.js'
 import { count, defineView, list } from './view.js'
 import type { Bound, Context } from './view.js'
@@ -247,7 +249,8 @@ export const circuit = defineView({
     tell(c, work, level, high, top, wait)
     c.description =
       'A circuit board. ' +
-      count(p.chips.length, 'capability is a chip', 'capabilities are chips') +
+      shownCount(c.atlas, p.chips.length) +
+      (p.chips.length === 1 ? ' is a chip' : ' are chips') +
       ' round a processor. ' +
       top.length +
       ' of them can start now.'
@@ -820,12 +823,7 @@ function tell(
           ? top.length + ' of them ' + (top.length === 1 ? 'is' : 'are') + ' ready.'
           : 'None of them is ready.'
   c.find(
-    'AI can do ' +
-      share100(work, high) +
-      ' or more of the work in ' +
-      count(all, 'capability') +
-      '. ' +
-      state,
+    'AI can do ' + share100(work, high) + ' or more of the work in ' + shareOf(c.atlas, all) + '. ' + state,
     [...top, ...wait],
   )
   if (top.length) {
@@ -851,13 +849,14 @@ function tell(
       [l],
     )
   }
+  tellInside(c, high, wait)
   // The domain where the largest part of the chips with much work has no power.
   const part = (x: { off: Node[]; on: Node[] }) => x.off.length / (x.off.length + x.on.length)
   const [most] = c.atlas.domains
     .map((d) => ({ d, off: wait.filter((l) => l.domain === d), on: top.filter((l) => l.domain === d) }))
     .filter((x) => x.off.length > 1)
     .sort((a, b) => part(b) - part(a) || b.off.length - a.off.length)
-  if (most && c.atlas.domains.length > 1)
+  if (most && c.atlas.domains.length > 1 && c.findings.length < 4)
     c.find(
       most.on.length
         ? most.d.short +
@@ -872,4 +871,29 @@ function tell(
             ' capabilities where AI can do much is ready.',
       most.off,
     )
+}
+
+/** A chip that must improve first can have parts that are ready now. */
+function tellInside(c: Context, high: number, wait: readonly Node[]) {
+  const inside = insideOf(c, 'automation', 'ready')
+  if (!inside || !wait.length) return
+  const work = inside.data.measure('automation'),
+    level = inside.data.measure('ready'),
+    weight = inside.data.maybe('weight')
+  const held = new Set(wait)
+  const gain = (l: Node) => (work.part(l) ?? 0) * (0.2 + (weight?.part(l) ?? 0.8))
+  const start = inside.leaves
+    .filter((l) => held.has(inside.holder(l)))
+    .filter((l) => (work.of(l) ?? -Infinity) >= high && (level.of(l) ?? -Infinity) >= c.range('border'))
+    .sort((a, b) => gain(b) - gain(a))
+  if (!start.length) return
+  const holders = new Set(start.map(inside.holder))
+  c.find(
+    (wait.length === 1
+      ? 'In the capability that must improve first, a part is ready now: '
+      : `In ${holders.size === wait.length ? 'all ' : holders.size + ' of the '}${wait.length} capabilities that must improve first, a part is ready now, such as `) +
+      inside.name(start[0]) +
+      '.',
+    [...holders],
+  )
 }

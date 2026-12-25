@@ -4,3 +4,10 @@ export const plain = (s: string) =>
     .normalize('NFC')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, '')
+
+/** Add a value to the list of a key. A copy of the list for each value makes a large file slow. */
+export function put<K, V>(map: Map<K, V[]>, key: K, value: V) {
+  const list = map.get(key)
+  if (list) list.push(value)
+  else map.set(key, [value])
+}

@@ -1,4 +1,4 @@
-import type { Link, Node } from '../model/types.js'
+import type { Node } from '../model/types.js'
 
 /** Capabilities that climb together. Most teams have one member. A loop of links makes a larger team. */
 export interface Team {
@@ -9,15 +9,28 @@ export interface Team {
   needs: Set<Team>
 }
 
+/** One capability supplies another one. */
+export interface Rope {
+  from: Node
+  to: Node
+}
+
+/** A team with more members than this has a field of snow with some rows, and not a ledge. */
+const LEDGE = 8
+export const isLarge = (team: Team) => team.members.length > LEDGE
+
 export interface Plan {
   /** The teams of each camp, from the lowest one. */
   camps: Team[][]
+  /** All capabilities on the mountain, and their teams. */
   team: Map<Node, Team>
+  /** Who supplies whom on the mountain. */
+  links: readonly Rope[]
   /** For each capability, the suppliers in the camp just below. They decide where it stands. */
-  ropes: { from: Node; to: Node }[]
+  ropes: Rope[]
   /** One of the longest chains, from the base to the top. */
   route: Node[]
-  /** The other capabilities that wait for this one, directly or not. */
+  /** The other capabilities of the open part that wait for this one, directly or not. */
   after: Map<Node, Set<Node>>
   /** The other capabilities that this one waits for, directly or not. */
   before: Map<Node, Set<Node>>
@@ -52,8 +65,13 @@ function teamsOf(nodes: readonly Node[], suppliers: ReadonlyMap<Node, readonly N
       members.push(y)
       if (y === x) break
     }
-    teams.push({ members: members.sort((a, b) => a.index - b.index), camp: 0, needs: new Set() })
+    teams.push({
+      members: members.sort((a, b) => place.get(a)! - place.get(b)!),
+      camp: 0,
+      needs: new Set(),
+    })
   }
+  const place = new Map(nodes.map((x, i) => [x, i]))
   for (const x of nodes) if (!seen.has(x)) visit(x)
   return teams
 }
@@ -79,15 +97,21 @@ function within(team: Team, from: Node, to: Node, customers: ReadonlyMap<Node, r
  * The order of the work. A capability can only reach its target when its suppliers have reached theirs,
  * so the longest chain below it decides its camp. `value` tells which chain matters most.
  */
-export function plan(nodes: readonly Node[], links: readonly Link[], value: (n: Node) => number): Plan {
+export function plan(
+  nodes: readonly Node[],
+  all: readonly Rope[],
+  value: (n: Node) => number,
+  /** The open part. The others are on the mountain only because something in it waits for them. */
+  mine: ReadonlySet<Node>,
+): Plan {
   const inside = new Set(nodes)
+  const links = all.filter(({ from, to }) => inside.has(from) && inside.has(to))
   const suppliers = new Map<Node, Node[]>(nodes.map((l) => [l, []])),
     customers = new Map<Node, Node[]>(nodes.map((l) => [l, []]))
-  for (const { from, to } of links)
-    if (inside.has(from) && inside.has(to)) {
-      suppliers.get(to)!.push(from)
-      customers.get(from)!.push(to)
-    }
+  for (const { from, to } of links) {
+    suppliers.get(to)!.push(from)
+    customers.get(from)!.push(to)
+  }
   const teams = teamsOf(nodes, suppliers)
   const team = new Map(teams.flatMap((t) => t.members.map((m): [Node, Team] => [m, t])))
   // Tarjan gives the suppliers first, so each camp is known when a team needs it.
@@ -98,7 +122,8 @@ export function plan(nodes: readonly Node[], links: readonly Link[], value: (n: 
   }
   const camps: Team[][] = []
   for (const t of teams) (camps[t.camp - 1] ??= []).push(t)
-  for (const list of camps) list.sort((a, b) => a.members[0].index - b.members[0].index)
+  const place = new Map(nodes.map((x, i) => [x, i]))
+  for (const list of camps) list.sort((a, b) => place.get(a.members[0])! - place.get(b.members[0])!)
 
   const ropes = nodes.flatMap((to) =>
     suppliers
@@ -141,24 +166,25 @@ export function plan(nodes: readonly Node[], links: readonly Link[], value: (n: 
   }
   const route = camps.length ? through(best(camps[camps.length - 1].flatMap((t) => t.members))) : []
 
-  const reach = (ways: ReadonlyMap<Node, readonly Node[]>) =>
+  const reach = (ways: ReadonlyMap<Node, readonly Node[]>, counts: (n: Node) => boolean) =>
     new Map(
       nodes.map((x): [Node, Set<Node>] => {
         const found = new Set<Node>([x])
         for (const y of found) for (const z of ways.get(y)!) found.add(z)
         found.delete(x)
+        for (const y of found) if (!counts(y)) found.delete(y)
         return [x, found]
       }),
     )
   // These take the most time in a large model, and a test of a smallest gap does not need them.
   let after: Map<Node, Set<Node>> | undefined, before: Map<Node, Set<Node>> | undefined
   return {
-    ...{ camps, team, ropes, route, through },
+    ...{ camps, team, links, ropes, route, through },
     get after() {
-      return (after ??= reach(customers))
+      return (after ??= reach(customers, (x) => mine.has(x)))
     },
     get before() {
-      return (before ??= reach(suppliers))
+      return (before ??= reach(suppliers, () => true))
     },
   }
 }

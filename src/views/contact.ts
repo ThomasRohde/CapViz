@@ -1,9 +1,11 @@
-import type { Node } from '../model/types.js'
+import { levelEnd } from '../model/count.js'
+import type { Link, Node } from '../model/types.js'
 import { circle, line, n, path, rect } from '../scene/node.js'
 import { draw } from '../scene/geometry.js'
 import type { Point } from '../scene/geometry.js'
 import { ramp } from '../scene/color.js'
 import { lower, panel } from './parts.js'
+import { realOf } from './real.js'
 import { count, defineView } from './view.js'
 
 export const contact = defineView({
@@ -11,6 +13,7 @@ export const contact = defineView({
   title: 'Contact map',
   question: 'Where are the natural seams in the organisation?',
   family: 'connection',
+  inner: true,
   guide:
     'Read down from two capabilities. The colour of the cell where they meet shows how strong the link is. Coloured triangles are the domains. The top line shows the link traffic across each cut. A low point is a natural seam.',
   aspect: 1.9,
@@ -36,21 +39,32 @@ export const contact = defineView({
     const wide = s * size
     const x0 = (c.width - wide) / 2
     const half = s / 2
+    const { links, home, order } = realOf(c)
     const field = c.keep('contact', () => {
       const M = leaves.map(() => new Float64Array(size))
       const add = (a: number, b: number, v: number) => {
         M[a][b] += v
         if (a !== b) M[b][a] += v
       }
-      for (const l of c.links)
-        add(l.from.index, l.to.index, (l.weight || 1) / (1 + Math.log2(1 + (l.delay ?? 24)) / 4))
-      // Two capabilities that work with the same others are also close.
-      const near = leaves.map((_, i) => [...M[i]].flatMap((v, k) => (v ? [[k, v] as const] : [])))
-      const base = M.map((r) => Float64Array.from(r))
+      const power = (l: Link) => (l.weight || 1) / (1 + Math.log2(1 + (l.delay ?? 24)) / 4)
+      for (const l of c.links) add(l.from.index, l.to.index, power(l))
+      // Two capabilities that work with the same others are also close. In a large model, it must be the same part of
+      // the other one.
+      const works = leaves.map(() => new Map<Node, number>())
+      for (const l of links)
+        for (const [one, other] of [
+          [l.from, l.to],
+          [l.to, l.from],
+        ]) {
+          const own = works[home(one).index]
+          if (home(one) !== home(other)) own.set(other, (own.get(other) ?? 0) + power(l))
+        }
+      const near = works.map((own) => [...own].sort(([a], [b]) => order.get(a)! - order.get(b)!))
       for (let i = 0; i < size; i++)
         for (let j = i + 1; j < size; j++) {
           let common = 0
-          for (const [k, v] of near[i]) common += Math.min(v, base[j][k])
+          for (const [k, v] of near[i])
+            if (home(k) !== leaves[j]) common += Math.min(v, works[j].get(k) ?? 0)
           add(
             i,
             j,
@@ -149,7 +163,13 @@ export const contact = defineView({
       const x = x0 + ((a + b) / 2) * s
       const room = (b - a) * s * 1.75
       const up = i % 2
-      const name = c.text.fit(q.short, { width: room, height: 16, max: 13, min: 8.5, lines: 1 })
+      const name = c.text.fit(q.short, {
+        width: room,
+        height: 16,
+        max: 13,
+        min: c.width < 1000 ? 8.5 : 9.5,
+        lines: 1,
+      })
       if (!name) return
       const y = y0 - 15 - (up ? 16 : 0)
       const edge = Math.max(name.width / 2, Math.min(c.width - name.width / 2, x))
@@ -222,10 +242,10 @@ export const contact = defineView({
           .map((b) => {
             let v = 0
             for (const i of a.leaves) for (const j of b.leaves) v += field[i.index][j.index]
-            const links = c.links.filter(
+            const across = links.filter(
               (l) => (l.from.group === a && l.to.group === b) || (l.from.group === b && l.to.group === a),
             ).length
-            return { a, b, links, v: v / (a.leaves.length * b.leaves.length) ** 0.8 }
+            return { a, b, links: across, v: v / (a.leaves.length * b.leaves.length) ** 0.8 }
           }),
       )
       .filter((p) => p.links > 0)
@@ -283,7 +303,13 @@ export const contact = defineView({
       const best = order[0],
         worst = order[order.length - 1]
       c.find(
-        'The best seam is between ' + best.before.name + ' and ' + best.d.name + '. Few links cross it.',
+        'Of the ' +
+          c.top +
+          's side by side here, the best seam is between ' +
+          best.before.name +
+          ' and ' +
+          best.d.name +
+          '. Few links cross it.',
         [best.before, best.d],
       )
       c.find(
@@ -298,17 +324,19 @@ export const contact = defineView({
     const top = [...pairs].sort((a, b) => b.links - a.links)[0]
     if (top)
       c.find(
-        'The strongest contact across a ' +
-          c.top +
-          ' border is ' +
+        'The strongest contact between two ' +
+          (top.a === top.a.domain || top.a.implicit ? c.top + 's' : 'groups of different ' + c.top + 's') +
+          ' is ' +
           top.a.short +
           ' and ' +
           top.b.short +
           ', with ' +
           count(top.links, 'link') +
           '.',
-        [top.a, top.b],
+        // A domain without groups has one that the atlas made. The domain stands for it.
+        [top.a, top.b].map((x) => (x.implicit ? x.domain : x)),
       )
-    c.description = 'A triangle heat map of the links between ' + size + ' capabilities.'
+    c.description =
+      'A triangle heat map of the links between ' + size + ' capabilities' + levelEnd(c.atlas) + '.'
   },
 })

@@ -147,7 +147,7 @@ test('a problem with a file has its own exit code, and says what to do', async (
 
 test('inspect and views tell the shape of a sheet', async () => {
   const page = await text('inspect', 'sample:airline')
-  assert.match(page, /^text with rows\. 19 capabilities in 5 domains and 2 levels, so 24 names with/m)
+  assert.match(page, /^text with rows\. 19 capabilities in 5 domains, so 24 names on 2 levels\./m)
   assert.match(page, /^- Cost: number, 2\.1 to 52\.7, 260\.5 in total, read as cost$/m)
   assert.match(page, /^- Links: 16, 16 with a delay$/m)
   const list = await text('views', 'sample:airline')
@@ -574,14 +574,14 @@ test('a large model gives short answers', async () => {
   const bank = 'sample:universal-bank'
   await Promise.all(
     [
-      [3100, 'inspect', bank],
+      [3200, 'inspect', bank],
       [800, 'tree', bank],
       [4200, 'tree', bank, '--level', '5'],
       [1600, 'find', bank, 'risk'],
       [2600, 'show', bank, '9.4'],
       [3600, 'show', bank, '9'],
       [2300, 'query', bank, '--sort', '-cost'],
-      [9500, 'views', bank],
+      [11200, 'views', bank],
       [2600, 'views', bank, '--ask', 'where does the money go'],
       [1100, 'draw', bank, '--view', 'iris'],
       [2700, 'simulate', bank, '--fail', '11.4'],

@@ -24,7 +24,39 @@ Select **Use your data**, or drop a file on the page. Atlas opens an Excel workb
 
 The guide to the model explains the columns of [a sheet](model.md#a-sheet), and what CapViz reads from [Excel](model.md#an-excel-workbook) and [ArchiMate](model.md#an-archimate-file).
 
-The data stays in this browser. Atlas keeps the last model that you opened, until you open another one or delete the data of the site. To keep a model, or to move it to another computer, select **Export** and then **Model as Excel** or **Model as JSON**. You can change the workbook in Excel and open it again. The JSON file keeps [some more details](model.md#an-excel-workbook).
+The data stays in this browser. Atlas does not send it to a server.
+
+## Your models
+
+Select the name of the model at the top. This page has all your models, the bin and the samples. A model in the bin stays there for 30 days.
+
+**Start a new model** has three ways: an example of your line of business without the domains that you do not have, a list of names with spaces before the lower levels, or an empty map. Then the editor opens.
+
+Atlas stores each change in this browser. It also keeps versions: one for each day of work, and one before each large change. Select **Edit** and then **Versions** to keep a version with a name, to compare one with your model, to look at it, or to go back to it. A step back to a version has an undo, and the present state stays as a version.
+
+The browser can delete the data of a site, for example when the disk is full. **Download a backup of all models** makes one file with all models and all versions. **Open a file** reads it back, and it never replaces a model that you have.
+
+### One model, two computers
+
+In Chrome and Edge, a model can live in a file. On the page with all models, select ⋯ and then **Keep this model in a file**, and choose a folder of OneDrive, SharePoint or Teams that is on both computers. On the other computer, select **Open a file** and choose the same file. Atlas writes each change to the file, and it looks for the changes of the other computer when you come back to the page and each 4 seconds while you see it. When both sides changed the model, Atlas asks what to use, and keeps both states as versions.
+
+Firefox and Safari cannot write to a file. There, you download the file and open it on the other computer. Atlas knows what the two have in common.
+
+## Your data in other programs
+
+To use a model in another program, select **Export** and then **Model as Excel** or **Model as JSON**. You can change the workbook in Excel and open it again. The JSON file keeps [some more details](model.md#an-excel-workbook).
+
+## A newer file of your model
+
+When your own model is open, select **Update**, or drop the newer file on the page. Atlas shows what changed since the last file before anything happens.
+
+- **The answer first.** One sentence tells how many capabilities are new, gone, renamed and moved, and how many values changed. Beside it, a map shows where.
+- **Your own changes stay.** Atlas keeps the last file with your model, so it knows who changed what. When you and the file changed the same thing, you decide. Press `1` or `2`.
+- **You choose.** Each group and each change has a tick. Open a group to see its changes with their place.
+- **A part of the model.** A file with one domain, with some columns, or with only names and values changes only what it talks about. An empty cell does not remove a value. You can also paste the ratings from a workshop.
+- **No wrong totals.** When a column has another unit than before, Atlas asks. It can divide the values for you.
+
+An open decision stays open: the next update asks it again. Atlas keeps a version from before and one from after the update, and undo brings the model back. At the end, you get a text for a mail.
 
 ## A large model
 

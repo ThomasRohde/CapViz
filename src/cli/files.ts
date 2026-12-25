@@ -1,15 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join, resolve } from 'node:path'
-import {
-  createAtlas,
-  fromTable,
-  fromWorkbook,
-  measureRoles,
-  openFile,
-  parseTable,
-  setRoles,
-  views,
-} from '../capviz.js'
+import { createAtlas, fromWorkbook, measureRoles, openFile, setRoles, views } from '../capviz.js'
 import type {
   Atlas,
   CapabilityNode,
@@ -51,13 +42,15 @@ function sentences({ sheets, sheet }: Opened): string[] {
       texts: (list < 0 ? rows : rows.slice(0, list)).flatMap((r) => r.filter((v) => v.trim())),
     }
   }
-  return (sheets ?? []).flatMap((s) => {
-    const { list, texts } = lines(s.rows)
-    // A sheet with rows of its own is another list, and not a note for the reader.
-    if (!texts.length || (s.name !== sheet && (list >= 0 || texts.length > 8))) return []
-    const short = texts.slice(0, 4).map((t) => (t.length > 140 ? t.slice(0, 139) + '…' : t))
-    return [`${s.name === sheet ? 'above the list' : `sheet ${s.name}`}: "${short.join('" "')}"`]
-  })
+  return (sheets ?? [])
+    .filter((s) => !s.text)
+    .flatMap((s) => {
+      const { list, texts } = lines(s.rows)
+      // A sheet with rows of its own is another list, and not a note for the reader.
+      if (!texts.length || (s.name !== sheet && (list >= 0 || texts.length > 8))) return []
+      const short = texts.slice(0, 4).map((t) => (t.length > 140 ? t.slice(0, 139) + '…' : t))
+      return [`${s.name === sheet ? 'above the list' : `sheet ${s.name}`}: "${short.join('" "')}"`]
+    })
 }
 
 /** The name that a person wrote above the list. Without it, the name of the file is the name of the model. */
@@ -178,17 +171,11 @@ async function read(file: string, input: Input, lists: ReadonlyMap<string, strin
   let opened: Opened
   try {
     opened = await openFile(bytes, { ...table, ...(sheet && { sheet }) })
-    if (lists.size && opened.kind === 'workbook') {
+    if (lists.size && opened.sheets) {
       const known = (cell: string) => lists.get(cell.trim()) ?? cell
-      const sheets = opened.sheets!.map((s) => ({ ...s, rows: s.rows.map((r) => r.map(known)) }))
+      const sheets = opened.sheets.map((s) => ({ ...s, rows: s.rows.map((r) => r.map(known)) }))
       notes.length = 0
       opened = { ...opened, model: await fromWorkbook(sheets, { ...table, sheet: opened.sheet }) }
-    } else if (lists.size && opened.kind === 'table') {
-      notes.length = 0
-      const rows = parseTable(new TextDecoder().decode(bytes), table).map((r) =>
-        Object.fromEntries(Object.entries(r).map(([k, v]) => [lists.get(k) ?? k, v])),
-      )
-      opened = { ...opened, model: fromTable(rows, table) }
     }
   } catch (error) {
     throw explained(error, file)
@@ -508,7 +495,7 @@ export async function open(input: Input): Promise<Source> {
       title: file === '-' ? 'capabilities' : basename(file.replace(/^sample:/, ''), extname(file)),
       kind,
       sheet,
-      sheets: sheets?.map((s) => s.name) ?? [],
+      sheets: sheets?.flatMap((s) => s.name || []) ?? [],
       beside: sentences(opened),
       notes: [...new Set([...notes, ...all.issues.map((i) => i.message)])],
     }
