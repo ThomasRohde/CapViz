@@ -243,7 +243,7 @@ if (look) {
     'ffmpeg',
     [
       ...['-v', 'error', '-y', '-f', 'concat', '-i', out + '/demo/parts.txt'],
-      ...['-c:v', 'libx264', '-preset', 'slow', '-crf', '23', '-profile:v', 'high', '-pix_fmt', 'yuv420p'],
+      ...['-c:v', 'libx264', '-preset', 'slow', '-crf', '25', '-profile:v', 'high', '-pix_fmt', 'yuv420p'],
       ...['-an', '-movflags', '+faststart', 'site/media/capviz-app.mp4'],
     ],
     { stdio: 'inherit' },

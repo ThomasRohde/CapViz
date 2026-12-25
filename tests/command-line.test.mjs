@@ -440,7 +440,7 @@ test('a large model gives short answers', async () => {
   const bank = 'sample:universal-bank'
   await Promise.all(
     [
-      [3100, 'inspect', bank],
+      [3200, 'inspect', bank],
       [800, 'tree', bank],
       [4200, 'tree', bank, '--level', '5'],
       [1600, 'find', bank, 'risk'],

@@ -71,7 +71,10 @@ export function contents(atlas: Atlas): Column[] {
       text:
         `${title(s.id, s.label)}: a set with ${many(items, 'item')}, ` +
         `${s.role ? `read as ${roleName(s.role)}` : 'no role'}, ` +
-        `${many(shared, 'capability', 'capabilities')} in more than one${depth({ set: s.id })}`,
+        (shared
+          ? `${many(shared, 'capability', 'capabilities')} in more than one`
+          : 'no capability in two') +
+        depth({ set: s.id }),
     })
   }
   if (atlas.links.length) {
