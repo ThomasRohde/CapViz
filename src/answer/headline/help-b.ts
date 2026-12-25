@@ -4,15 +4,25 @@ import { lower } from '../../views/parts.js'
 import { decimal } from '../../views/view.js'
 import type { Bound } from '../../views/view.js'
 import type { Teller, Telling } from '../tell.js'
-import type { ProofRow } from '../types.js'
+import type { Headline, ProofRow } from '../types.js'
 import { capital, join, leafNoun, nameOf, one, openedOf, room, rowId, rowName, withShort } from './words.js'
 import type { Noun } from './words.js'
 
 // Helpers for the headlines of the families connection and change.
 
+const mark = '\u0000'
+/** The texts of this view that say less than the best one. */
+const lesser = new Set<string>()
+/** A text that says less, such as one without the names. A better text with short names comes before it. */
+export const less = (text: string) => mark + text
 /** The first text that is short enough, or the shortest one. The best text comes first. */
-export const fit = (...texts: readonly string[]) =>
-  texts.find((s) => s.length <= room) ?? texts.reduce((a, b) => (b.length < a.length ? b : a))
+export function fit(...texts: readonly string[]) {
+  const size = (s: string) => s.replace(mark, '').length
+  const best = texts.find((s) => size(s) <= room) ?? texts.reduce((a, b) => (size(b) < size(a) ? b : a))
+  const text = best.replace(mark, '')
+  if (text !== best) lesser.add(text)
+  return text
+}
 
 /** The words of CapViz that can stand before a name. */
 const small = /^(the |all |both |no )/
@@ -56,6 +66,15 @@ export function valueNote(t: Telling, ...measures: (Bound | undefined)[]) {
 export const meanOf = (t: Telling, m: Bound) =>
   (t.combined && m.measure.aggregate === 'mean' ? 'mean ' : '') + lower(m.label)
 
+/** What a link of the picture is called. Between two groups, all links in one direction are one. */
+export function dependency(t: Telling): Noun {
+  if (!t.combined) return ['dependency', 'dependencies']
+  const [name] = leafNoun(t.atlas)
+  const level = / at level \d+$/.exec(name)?.[0]
+  return level
+    ? ['dependency' + level, 'dependencies' + level]
+    : [name + ' dependency', name + ' dependencies']
+}
 /** `24 groups` or `1 group`. */
 export const counting = (noun: Noun) => (n: number) => `${decimal(n)} ${n === 1 ? noun[0] : noun[1]}`
 /** The same for the others: `5 other groups`. */
@@ -101,11 +120,16 @@ export const ready = (tellers: Readonly<Record<string, Teller>>): Readonly<Recor
     Object.entries(tellers).map(([id, tell]) => [
       id,
       (t: Telling) => {
+        lesser.clear()
+        const good = (h: Headline) => h.text.length <= room && !lesser.has(h.text)
         const full = tell(t)
-        const long = full.some((h) => h.text.length > room)
-        const brief = long ? withShort(() => tell(t)) : full
+        const brief = full.every(good) ? full : withShort(() => tell(t))
         return full
-          .map((h, i) => (h.text.length <= room || brief.length !== full.length ? h : brief[i]))
+          .map((h, i) =>
+            good(h) || brief.length !== full.length || (h.text.length <= room && !good(brief[i]))
+              ? h
+              : brief[i],
+          )
           .filter((h, i) => !i || h.text.length <= room)
           .slice(0, 4)
       },

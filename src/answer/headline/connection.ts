@@ -19,7 +19,9 @@ import {
   combinedNote,
   counting,
   countingOthers,
+  dependency,
   fit,
+  less,
   meanOf,
   percentOf,
   ready,
@@ -53,7 +55,6 @@ const often = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${decimal(
 const total = (list: readonly number[]) => list.reduce((a, b) => a + b, 0)
 /** The head of a column, with the unit. */
 const head = (m: Bound) => m.label + (m.unit ? ` (${m.unit})` : '')
-const dependencies = (n: number) => count(n, 'dependency')
 const aDependency = 'A dependency is a link in the model: one capability needs another one.'
 /** What a link is in a picture of a higher level. */
 const joined = ([one]: readonly [string, string]) =>
@@ -221,8 +222,8 @@ const contact: Teller = (t) => {
       name: `${rowName(atlas, l.to)} needs ${rowName(atlas, l.from)}`,
       values: [rowName(atlas, l.to.domain), rowName(atlas, l.from.domain), l.delay],
     }))
-  // A capability of the picture can stand for others, and then the reader must know what depends on what.
-  const theirs = t.combined ? ` their ${leaf[1]}` : ' them'
+  const link = dependency(t),
+    dependencies = counting(link)
   const note = ` ${aDependency}` + (t.combined ? ` ${joined(leaf)}` : '') + combinedNote(t)
   const seam = (start: string) => {
     const ids = t.scene.findings.find((f) => f.text.startsWith(start))?.nodes ?? []
@@ -239,12 +240,12 @@ const contact: Teller = (t) => {
     out.push(
       say(
         !n
-          ? told(t, `${pair(best)} are easy to split: no dependency joins them`, true)
+          ? told(t, `${pair(best)} are easy to split: no ${link[0]} joins them`, true)
           : only
             ? fit(
                 told(
                   t,
-                  `${pair(best)} are easy to split: only ${dependencies(n)} ${one(n, 'joins', 'join')}${theirs}`,
+                  `${pair(best)} are easy to split: only ${dependencies(n)} ${one(n, 'joins', 'join')} them`,
                   true,
                 ),
                 told(t, `${pair(best)} are easy to split: only ${dependencies(n)}`, true),
@@ -252,7 +253,7 @@ const contact: Teller = (t) => {
             : fit(
                 told(
                   t,
-                  `a good place to split is between ${pair(best)}: ${dependencies(n)} ${one(n, 'joins', 'join')}${theirs}`,
+                  `a good place to split is between ${pair(best)}: ${dependencies(n)} ${one(n, 'joins', 'join')} them`,
                 ),
                 told(t, `a good place to split is between ${pair(best)}: ${dependencies(n)}`),
               ),
@@ -271,9 +272,9 @@ const contact: Teller = (t) => {
         fit(
           told(
             t,
-            `do not split ${pair(worst)} without a plan: ${dependencies(n)} ${one(n, 'joins', 'join')}${theirs}`,
+            `do not split ${pair(worst)} without a plan: ${dependencies(n)} ${one(n, 'joins', 'join')} them`,
           ),
-          told(t, `do not split ${pair(worst)}: ${dependencies(n)} ${one(n, 'joins', 'join')}${theirs}`),
+          told(t, `do not split ${pair(worst)}: ${dependencies(n)} ${one(n, 'joins', 'join')} them`),
           told(t, `do not split ${pair(worst)}: ${dependencies(n)}`),
         ),
         [worst.a, worst.b],
@@ -308,19 +309,9 @@ const contact: Teller = (t) => {
                   `${pair(top)} have ${dependencies(n)} across a ${domain[0]} border, and no pair has more`,
                   true,
                 ),
-                told(
-                  t,
-                  `no pair across a ${domain[0]} border has more dependencies than ${pair(top)}: ${n}`,
-                ),
+                told(t, `no pair across a ${domain[0]} border has more ${link[1]} than ${pair(top)}: ${n}`),
               )
-            : fit(
-                told(
-                  t,
-                  `${pair(top)} have the most dependencies across a ${domain[0]} border: ${n}${t.combined ? ` between${theirs}` : ''}`,
-                  true,
-                ),
-                told(t, `${pair(top)} have the most dependencies across a ${domain[0]} border: ${n}`, true),
-              ),
+            : told(t, `${pair(top)} have the most ${link[1]} across a ${domain[0]} border: ${n}`, true),
           [top.a, top.b],
           `Each row is a dependency between the two. No other pair of ${groupNoun(atlas)[1]} in two ${domain[1]} has more.${note}`,
           columns,
@@ -341,14 +332,13 @@ const contact: Teller = (t) => {
           old.n++
           sums.set(key, old)
         }
-      const what = t.combined ? ` between ${leaf[1]}` : ''
       out.push(
         say(
           told(
             t,
             crossing < links.length
-              ? `${decimal(crossing)} of the ${dependencies(links.length)}${what} ${one(crossing, 'goes', 'go')} from one ${domain[0]} to another`
-              : `${part(crossing, crossing, ['dependency', 'dependencies'])}${what} ${one(crossing, 'goes', 'go')} from one ${domain[0]} to another`,
+              ? `${decimal(crossing)} of the ${dependencies(links.length)} ${one(crossing, 'goes', 'go')} from one ${domain[0]} to another`
+              : `${part(crossing, crossing, link)} ${one(crossing, 'goes', 'go')} from one ${domain[0]} to another`,
           ),
           [],
           `The rows count the dependencies between each pair of ${domain[1]}, in both directions. Their sum is ${decimal(crossing)}, and ${dependencies(links.length - crossing)} ${one(links.length - crossing, 'stays', 'stay')} inside one ${domain[0]}.${note}`,
@@ -387,14 +377,15 @@ const shockwave: Teller = (t) => {
   const open = openedOf(atlas)
   const least = open && !t.combined ? 'at least ' : ''
   // Not each part of a group feels what stops one part of another group.
-  const reaches = t.combined ? 'can reach' : 'reaches'
-  const say2 = (...texts: string[]) => fit(...texts.map((s) => told(t, s)))
+  const stop = (n: number) => (t.combined ? 'can feel it' : one(n, 'stops', 'stop'))
+  const lead = (s: string) => (s.startsWith(less('')) ? less(told(t, s.slice(1))) : told(t, s))
+  const say2 = (...texts: string[]) => fit(...texts.map(lead))
   const how = (rule: string) =>
     `${rule} ${timed ? `The time is the sum of the delays along the fastest way of links from ${name}.` : `The links have no delays, so the picture counts the links on the shortest way from ${name}.`}` +
     (timed && t.links.some((l) => l.delay === undefined)
       ? ' A link without a delay counts as 24 hours.'
       : '') +
-    ` Here, ${name} does not start again. In the view Outage, it does after some hours, so fewer others stop there.` +
+    ` Here, ${name} does not start again. In the view Outage it starts again after some hours, so fewer others stop there.` +
     (open ? ` The count follows only links inside ${nameOf(atlas, open)}.` : '') +
     combinedNote(
       t,
@@ -411,7 +402,7 @@ const shockwave: Teller = (t) => {
   if (!hit.length)
     return [
       say(
-        told(t, `a stop of ${name} reaches no other ${leaf[0]}`),
+        told(t, `if ${name} stays down, no other ${leaf[0]} stops`),
         [from],
         how('No link leads from it to another one.'),
       ),
@@ -429,10 +420,10 @@ const shockwave: Teller = (t) => {
     make(
       list.length
         ? say2(
-            `a long stop of ${name} ${reaches} ${least}${part(list.length, rest, ['other ' + leaf[0], 'other ' + leaf[1]])} ${when}`,
-            `a long stop of ${name} ${reaches} ${least}${others(list.length)} ${when}`,
+            `if ${name} stays down, ${list.length < rest ? least : ''}${part(list.length, rest, ['other ' + leaf[0], 'other ' + leaf[1]])} ${stop(list.length)} ${when}`,
+            `if ${name} stays down, ${least}${others(list.length)} ${stop(list.length)} ${when}`,
           )
-        : say2(`a long stop of ${name} reaches no other ${leaf[0]} ${when}`),
+        : say2(`if ${name} stays down, no other ${leaf[0]} stops ${when}`),
       list,
       list.length
         ? `The rows are the ${capabilities(list.length)} with a time of ${timed ? longTime(now) : count(now, 'link')} or less.`
@@ -445,10 +436,11 @@ const shockwave: Teller = (t) => {
     if (soon.length && later.length > soon.length)
       make(
         say2(
-          `a long stop of ${name} ${reaches} ${least}${capabilities(soon.length)} ${first} and ${later.length} ${second}`,
-          `a stop of ${name} ${reaches} ${least}${capabilities(soon.length)} ${first} and ${later.length} ${second}`,
-          `a long stop of ${name} ${reaches} ${least}${capabilities(later.length)} ${second}`,
-          `a stop of ${name} ${reaches} ${least}${capabilities(later.length)} ${second}`,
+          `if ${name} stays down, ${least}${others(soon.length)} ${stop(soon.length)} ${first} and ${later.length} ${second}`,
+          `if ${name} stays down, ${least}${capabilities(soon.length)} ${stop(soon.length)} ${first} and ${later.length} ${second}`,
+          less(
+            `if ${name} stays down, ${least}${capabilities(later.length)} ${stop(later.length)} ${second}`,
+          ),
         ),
         later,
         `The rows are the ${capabilities(later.length)} with a time of ${timed ? '24 hours' : '4 links'} or less, and ${soon.length} of them ${one(soon.length, 'has', 'have')} ${timed ? '1 hour or less' : '1 link'}.`,
@@ -456,7 +448,7 @@ const shockwave: Teller = (t) => {
     else if (later.length)
       make(
         say2(
-          `a long stop of ${name} ${reaches} ${least}${capabilities(later.length)} ${soon.length ? first : second}`,
+          `if ${name} stays down, ${least}${others(later.length)} ${stop(later.length)} ${soon.length ? first : second}`,
         ),
         later,
         `The rows are the ${capabilities(later.length)} with a time of ${timed ? `${soon.length ? 1 : 24} hours`.replace(/^1 hours/, '1 hour') : `${soon.length ? '1 link' : '4 links'}`} or less.`,
@@ -464,7 +456,7 @@ const shockwave: Teller = (t) => {
     else
       make(
         say2(
-          `a long stop of ${name} ${reaches} ${least}${capabilities(hit.length)} within ${timed ? '1 week' : '6 steps'}${timed ? ', but none on the first day' : ''}`,
+          `if ${name} stays down, ${least}${others(hit.length)} ${stop(hit.length)} within ${timed ? '1 week' : '6 steps'}${timed ? ', but none on the first day' : ''}`,
         ),
         hit,
         `The rows are the ${capabilities(hit.length)} with a time of ${timed ? '168 hours' : '6 links'} or less.`,
@@ -480,7 +472,7 @@ const shockwave: Teller = (t) => {
     out.push(
       say(
         say2(
-          `a long stop of ${name} reaches ${touched.size === domains.length - 1 ? part(touched.size, touched.size, more) : `${touched.size} of the ${domains.length - 1} ${more[1]}`} within ${timed ? '1 day' : '4 steps'}`,
+          `if ${name} stays down, it reaches ${touched.size === domains.length - 1 ? part(touched.size, touched.size, more) : `${touched.size} of the ${domains.length - 1} ${more[1]}`} within ${timed ? '1 day' : '4 steps'}`,
         ),
         firsts,
         how(`Each row is the first capability of another ${domain[0]} that feels it.`),
@@ -495,10 +487,12 @@ const shockwave: Teller = (t) => {
     make(
       quickest.length < 4
         ? say2(
-            `a stop of ${name} reaches ${listed(namesOf(atlas, quickest))} first, ${after}`,
-            `a stop of ${name} reaches ${capabilities(quickest.length)} first, ${after}`,
+            `if ${name} stops, ${listed(namesOf(atlas, quickest))} ${one(quickest.length, 'is', 'are')} the first to stop too, ${after}`,
+            less(
+              `if ${name} stops, ${capabilities(quickest.length)} ${one(quickest.length, 'is', 'are')} the first to stop too, ${after}`,
+            ),
           )
-        : say2(`a stop of ${name} reaches ${capabilities(quickest.length)} first, ${after}`),
+        : say2(`if ${name} stops, ${capabilities(quickest.length)} are the first to stop too, ${after}`),
       quickest,
       `The rows have the shortest time of all.`,
     )
@@ -620,7 +614,7 @@ const outage: Teller = (t) => {
                 `${stop}, ${part(hit.length, rest, ['other capability', 'other capabilities'])} ${one(hit.length, 'stops', 'stop')} too`,
               ),
               upper(`${stop}, ${others(hit.length)} ${one(hit.length, 'stops', 'stop')} too`),
-              `${upper(time)} without ${name} ${one(fault.hours, 'stops', 'stop')} ${others(hit.length)}`,
+              `${upper(time)} without ${name} stops ${others(hit.length)}`,
             ),
         nodes(s.outages),
         how(
@@ -641,8 +635,7 @@ const outage: Teller = (t) => {
           upper(
             `${stop}, ${capabilities(late.size)} ${one(late.size, 'is', 'are')} down longer than ${one(late.size, 'its', 'their')} tolerance`,
           ),
-          `A stop of ${name} for ${time} breaks the tolerance of ${capabilities(late.size)}`,
-          `${upper(time)} without ${name} ${one(fault.hours, 'breaks', 'break')} the tolerance of ${capabilities(late.size)}`,
+          upper(`${stop}, ${capabilities(late.size)} ${one(late.size, 'is', 'are')} down too long`),
         ),
         nodes([...late.values()]),
         how(
@@ -950,7 +943,7 @@ const compass: Teller = (t) => {
             ? text(`${others(east.length)} ${need(east.length)} ${name}, and it needs no other one`)
             : fit(
                 text(`${others(east.length)} ${need(east.length)} ${name}, and it needs ${west.length}`),
-                text(`${decimal(east.length)} others need ${name}, and it needs ${west.length}`),
+                text(`${others(east.length)} ${need(east.length)} ${name}`),
               ),
         nodes,
         how(
@@ -969,7 +962,7 @@ const compass: Teller = (t) => {
             `${others(fast.length)} ${one(fast.length, 'feels', 'feel')} a stop of ${name} directly, within 4 hours`,
           ),
           text(
-            `${count(fast.length, 'other')} ${one(fast.length, 'feels', 'feel')} a stop of ${name} directly, within 4 hours`,
+            `${others(fast.length)} ${one(fast.length, 'feels', 'feel')} a stop of ${name} within 4 hours`,
           ),
         ),
         [me, ...fast.map((l) => l.to)],
@@ -1138,8 +1131,8 @@ const iceberg: Teller = (t) => {
             ? [text(`${need} need ${listed(names)}, which ${viewer} does not see`, !both)]
             : []),
           ...(key.length < 3 ? [text(`${need} need ${listed(names)}`, !both)] : []),
-          text(`${need} need the same ${capabilities(key.length)} behind them`, !both),
-          text(`${need} need the same ${key.length} behind them`, !both),
+          less(text(`${need} need the same ${capabilities(key.length)} behind them`, !both)),
+          less(text(`${need} need the same ${key.length} behind them`, !both)),
         ),
         key,
         `Each row is out of sight, with the number of ${leaf[1]} in sight that need it, directly or through others. ${rule}${note}`,
@@ -1192,6 +1185,8 @@ const clockwork: Teller = (t) => {
   const { leaves } = atlas
   const leaf = leafNoun(atlas),
     capabilities = counting(leaf)
+  const link = dependency(t),
+    dependencies = counting(link)
   // The view keeps this result in the atlas, because it takes time.
   const w = atlas.memo('clockwork', () => waits(leaves, links))
   const { loops, cuts, trains } = w
@@ -1298,8 +1293,7 @@ const clockwork: Teller = (t) => {
     ),
   )
   const n = cuts.list.length
-  const these =
-    n < links.length ? `${n} of ${dependencies(links.length)}` : every(n, ['dependency', 'dependencies'])
+  const these = n < links.length ? `${n} of ${dependencies(links.length)}` : every(n, link)
   out.push(
     say(
       fit(
@@ -1330,9 +1324,11 @@ const clockwork: Teller = (t) => {
               `when ${nameOf(atlas, first.to)} no longer needs ${nameOf(atlas, first.from)}, ${capabilities(free)} can start`,
               false,
             ),
-            text(
-              `when ${nameOf(atlas, first.to)} no longer needs ${nameOf(atlas, first.from)}, ${free} can start`,
-              false,
+            less(
+              text(
+                `when ${nameOf(atlas, first.to)} no longer needs ${nameOf(atlas, first.from)}, ${free} can start`,
+                false,
+              ),
             ),
           ),
           start,
@@ -1363,6 +1359,8 @@ const division: Teller = (t) => {
   const { atlas } = t
   const leaf = leafNoun(atlas),
     capabilities = counting(leaf)
+  const link = dependency(t),
+    dependencies = counting(link)
   const splits = splitsOf(t)
   const s = splits.find((x) => x.value === t.setting('part')) ?? firstSplit(splits, atlas.leaves.length)
   // When all leaves, nothing stays that could need a copy.

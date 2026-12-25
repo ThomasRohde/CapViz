@@ -117,7 +117,7 @@ const territory: Teller = (t) => {
       !split &&
       all.list[4]?.value > all.list[5]?.value && {
         text: () =>
-          `the five largest ${s.among(all.list.length)} ${takes(m, false)} ${share(sum(five.map((x) => x.value)), all.total)} of the ${what}`,
+          `the five ${s.many} with the most ${lower(m.label)} ${takes(m, false)} ${share(sum(five.map((x) => x.value)), all.total)} of it`,
         nodes: five.map((x) => x.node),
         how:
           `The five largest have ${amount(m, sum(five.map((x) => x.value)))}, and the total is ${amount(m, all.total)}.` +
@@ -238,7 +238,7 @@ const relief: Teller = (t) => {
       !divided(now.s, m) &&
       three[2].value > [...list].sort((x, y) => y.value - x.value)[3].value && {
         text: () =>
-          `the three largest ${now.s.among(list.length)} ${takes(m, false)} ${share(sum(three.map((x) => x.value)), total)} of the ${lower(m.label)}`,
+          `the three ${now.s.many} with the most ${lower(m.label)} ${takes(m, false)} ${share(sum(three.map((x) => x.value)), total)} of it`,
         nodes: three.map((x) => x.node),
         how:
           `The three largest have ${amount(m, sum(three.map((x) => x.value)))}, and the total is ${amount(m, total)}.` +
@@ -344,18 +344,8 @@ const sealevel: Teller = (t) => {
       }
     const p = s.part(dry.length, all.length)
     const market = limit(m, level)
-    const lead = m.measure.role === 'advantage' && level > 0
-    const mean = s.combined ? ' on average' : ''
     return {
-      text: [
-        ...(lead
-          ? [
-              () =>
-                `${p.text} ${dry.length === 1 || !dry.length ? 'stays' : 'stay'} ahead${mean} when the market reaches ${market}`,
-            ]
-          : []),
-        () => `${p.text} ${p.have} ${a(s.label(m))} above ${market}`,
-      ],
+      text: () => `${p.text} ${p.have} ${a(s.label(m))} above ${market}`,
       nodes: dry.map((x) => x.node),
       how:
         `The ${s.label(m)} of these is more than ${market}, the level of the market in the picture.` +

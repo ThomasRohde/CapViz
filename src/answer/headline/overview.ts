@@ -515,6 +515,8 @@ const constellations: Teller = (t) => {
         : [
             (name) =>
               `${s.count(wide.length)} from ${from.size} ${parts} work closely together, among them ${name(wide[0])} and ${name(wide[1])}`,
+            (name) =>
+              `${s.count(wide.length)} from ${from.size} ${parts} work together, among them ${name(wide[0])} and ${name(wide[1])}`,
             () =>
               `${s.count(wide.length)} from ${from.size === domains ? every(domains, parts) : `${from.size} of the ${domains} ${parts}`} work closely together`,
           ],

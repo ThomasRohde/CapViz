@@ -20,6 +20,7 @@ import {
   counting,
   countingOthers,
   fit,
+  less,
   meanOf,
   ready,
   rowOf,
@@ -645,9 +646,11 @@ const loom: Teller = (t) => {
                 text(`${list} each have ${programmes(top.most)} in the same ${unit}`, true),
               ]
             : []),
-          text(
-            `${things(top.all.length)} each have ${programmes(top.most)} in the same ${unit}, the most of all`,
-            true,
+          less(
+            text(
+              `${things(top.all.length)} each have ${programmes(top.most)} in the same ${unit}, the most of all`,
+              true,
+            ),
           ),
         ),
         top.all.map((x) => x.c),
@@ -947,6 +950,7 @@ const zipper: Teller = (t) => {
   const things = counting(groups)(rows.length)
   // The label is the name of the other organisation, such as "Partner bank", or only the name of a score.
   const partner = /maturity|score|level|rating|theirs/i.test(theirs.label) ? '' : plain(theirs.label)
+  const them = partner || 'theirs'
   const out: Headline[] = []
   if (decision) {
     const [keep, use, build, left] = [
@@ -982,6 +986,17 @@ const zipper: Teller = (t) => {
                   ? [
                       text(
                         `with ${partner}, we ${join([`keep ours in ${keep} of ${things}`, ...(use ? [`use theirs in ${use}`] : []), ...(build ? [`build new in ${build}`] : [])])}${left ? `, and ${left} ${one(left, 'is', 'are')} open` : ''}`,
+                      ),
+                    ]
+                  : []),
+                ...(partner
+                  ? [
+                      text(
+                        `with ${partner}, ${join([
+                          ...(keep ? [`ours in ${keep}`] : []),
+                          ...(use ? [`theirs in ${use}`] : []),
+                          ...(build ? [`new in ${build}`] : []),
+                        ])} of ${things}${left ? `, and ${left} ${one(left, 'is', 'are')} open` : ''}`,
                       ),
                     ]
                   : []),
@@ -1039,7 +1054,7 @@ const zipper: Teller = (t) => {
         say(
           fit(
             text(
-              `the easiest open decision is ${nameOf(atlas, r.group)}: ours has ${value(ours, r.a)} and theirs ${value(theirs, r.b)}`,
+              `the easiest open decision is ${nameOf(atlas, r.group)}: ours is at ${value(ours, r.a)}, and ${them} at ${value(theirs, r.b)}`,
             ),
             text(`the easiest open decision is ${nameOf(atlas, r.group)}`),
           ),
@@ -1060,16 +1075,18 @@ const zipper: Teller = (t) => {
         better.length === rows.length
           ? text(`ours is the stronger side in ${part(rows.length, rows.length, groups)}`)
           : worse.length === rows.length
-            ? text(`theirs is the stronger side in ${part(rows.length, rows.length, groups)}`)
+            ? text(
+                `${partner || 'theirs'} is the stronger side in ${part(rows.length, rows.length, groups)}`,
+              )
             : better.length && worse.length
               ? fit(
                   text(
-                    `ours is stronger in ${better.length} of ${things}, and theirs in ${worse.length}${equal ? `, with ${equal} equal` : ''}`,
+                    `ours is stronger in ${better.length} of ${things}, and ${them} in ${worse.length}${equal ? `, with ${equal} equal` : ''}`,
                   ),
-                  text(`ours is stronger in ${better.length} of ${things}, and theirs in ${worse.length}`),
+                  text(`ours is stronger in ${better.length} of ${things}, and ${them} in ${worse.length}`),
                 )
               : text(
-                  `${better.length ? 'ours' : 'theirs'} is stronger in ${rows.length - equal} of ${things}, and ${equal === 1 ? 'the other one is' : `the other ${equal} are`} equal`,
+                  `${better.length ? 'ours' : them} is stronger in ${rows.length - equal} of ${things}, and ${equal === 1 ? 'the other one is' : `the other ${equal} are`} equal`,
                 ),
         nodes(rows),
         `Each row is a ${noun} with ${lower(ours.label)} on both sides, the largest difference first. "Theirs" is ${theirs.label}.${note}`,
@@ -1446,14 +1463,14 @@ const forecast: Teller = (t) => {
     if (top.all.length === 1) {
       const [{ s, p, air }] = top.all
       const n = air.programmes.length
-      const base = `the worst case is ${nameOf(atlas, s.node)}${kind === 'time' ? ', ' : ' '}${periods[p].when}`
-      const load = `load at ${Math.round(air.load)}% of the ${limit === undefined ? 'highest one' : 'limit'}`
+      const base = `${nameOf(atlas, s.node)} ${periods[p].when} has the most load${set ? ' and change' : ''} of all`
+      const load = `${Math.round(air.load)}% of the ${limit === undefined ? 'highest load' : 'limit'}`
       out.push(
         say(
           fit(
-            text(`${base}: ${load}${n ? ` and ${n} ${n === 1 ? word : words}` : ''}`),
-            text(`${base}: ${load}`),
-            text(base),
+            text(`${base}: ${load}${n ? ` and ${n} ${n === 1 ? word : words}` : ''}`, true),
+            less(text(`${base}: ${load}`, true)),
+            less(text(base, true)),
           ),
           nodes([s]),
           `${each}${rule}`,
@@ -1601,6 +1618,9 @@ const arrivals: Teller = (t) => {
               `${closing}${rest.length > 1 ? `: ${join(rest)}` : rest.length ? `, and ${rest[0]}` : ''}`,
               x.combined,
             ),
+            ...(rest.length === 1
+              ? [text(`${closing}, and ${rest[0].replace('the other ', '')}`, x.combined)]
+              : []),
             text(closing, x.combined),
           )
         : late.length
@@ -2023,7 +2043,7 @@ const ascent: Teller = (t) => {
           order.map(row),
         ),
       )
-    const start = `${free}${first.length} of the ${capabilities(nodes.length)} ${low} can start now`
+    const start = `${free}${first.length} of the ${capabilities(nodes.length)} that are ${low} can start now`
     out.push(
       say(
         fit(
@@ -2090,15 +2110,13 @@ const ascent: Teller = (t) => {
       (l) => importance.of(l)!,
     ).all
     const able = top.filter((l) => p.team.get(l)!.camp === 1)
-    const large = `${capabilities(top.length)} of the highest importance are ${low}`
-    if (top.length > 2 && able.length * 2 <= top.length)
+    if (top.length > 2 && able.length * 2 <= top.length) {
+      const who = `of the ${decimal(top.length)} most important ${leaf[1]} below target`
       out.push(
         say(
           fit(
-            text(`${large}, and ${able.length ? `only ${able.length}` : 'none'} can start now`, true),
-            text(
-              `${able.length ? `only ${able.length}` : 'none'} of the ${capabilities(top.length)} of the highest importance below target can start now`,
-            ),
+            ...(able.length === 1 ? [text(`${who}, only ${nameOf(atlas, able[0])} can start now`)] : []),
+            less(text(`${able.length ? `only ${able.length}` : 'none'} ${who} can start now`)),
           ),
           top,
           `The rows have the highest ${lower(importance.label)} of those with a gap: ${importance.text(importance.of(top[0]))}. The ones that can start now come first.${rule}`,
@@ -2108,6 +2126,7 @@ const ascent: Teller = (t) => {
             .map((l) => rowOf(atlas, l, p.team.get(l)!.camp, round(gap(l)))),
         ),
       )
+    }
   }
   return out
 }
