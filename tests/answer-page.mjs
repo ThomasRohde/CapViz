@@ -1,6 +1,7 @@
 // The page of a deck in Chromium, as ten people get it: from the disk, without a network, on a computer, on a phone,
 // with the keyboard only, on paper, and in a closed frame such as a page of SharePoint.
 import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -178,21 +179,34 @@ try {
     await close()
   }
 
-  // A closed frame has no address of its own and no storage.
+  // A closed frame has no address of its own, no storage and no network. SharePoint shows a page with these rules.
   {
-    const { page, faults, close } = await open()
-    await page.setContent('<iframe sandbox="allow-scripts" style="width:1100px;height:800px"></iframe>')
-    await page.evaluate((html) => (document.querySelector('iframe').srcdoc = html), deck.html)
+    const policy =
+      "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; " +
+      "img-src data: blob:; font-src data: blob:; connect-src 'none'"
+    const frameOf =
+      '<iframe sandbox="allow-scripts" src="/page" style="width:1100px;height:800px"></iframe>'
+    const server = createServer(({ url }, answer) => {
+      const inside = url === '/page'
+      const type = { 'content-type': 'text/html; charset=utf-8' }
+      answer.writeHead(200, inside ? { ...type, 'content-security-policy': policy } : type)
+      answer.end(inside ? deck.html : url === '/' ? frameOf : '')
+    })
+    await new Promise((done) => server.listen(0, '127.0.0.1', done))
+    const { page, faults, close } = await open(undefined, { offline: false })
+    page.removeAllListeners('request')
+    await page.goto(`http://127.0.0.1:${server.address().port}/`)
     const frame = page.frameLocator('iframe')
     await frame.locator('#answers a').nth(3).click()
     await frame.locator('#map svg text').first().waitFor()
-    await frame.locator('#next').isDisabled()
+    assert.ok(await frame.locator('#next').isDisabled())
     await frame.locator('#before').click()
     assert.equal(await frame.locator('#headline').textContent(), texts[2])
     await frame.locator('#back').click()
     assert.ok(await frame.locator('#answers').isVisible())
     assert.deepEqual(faults, [], 'in a closed frame')
     await close()
+    server.close()
   }
 
   // Without scripts, such as in the preview of a mail program, the headlines are there, and a reason.

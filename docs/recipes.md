@@ -16,6 +16,7 @@ Short answers to real tasks. Each recipe is complete, so you can copy it and cha
 - [React, Vue and Svelte](#react-vue-and-svelte)
 - [All views for each commit](#all-views-for-each-commit)
 - [A live view in Confluence, SharePoint or Notion](#a-live-view-in-confluence-sharepoint-or-notion)
+- [Send it to ten people, and keep the same link next month](#send-it-to-ten-people-and-keep-the-same-link-next-month)
 - [Your own copy of the library](#your-own-copy-of-the-library)
 - [Let an AI assistant choose the view with you](#let-an-ai-assistant-choose-the-view-with-you)
 - [Let an AI assistant make your model](#let-an-ai-assistant-make-your-model)
@@ -576,6 +577,47 @@ The file is about 700 KB plus your model. It asks for nothing from the network, 
 | Confluence Data Center | An administrator can [turn on the HTML macro](https://support.atlassian.com/confluence/kb/how-to-put-an-iframe-into-confluence/). Then paste an `<iframe>` |
 
 We tested the pages in a closed frame in Chromium, not in these products. The table comes from their help pages in December 2026. A web server can also refuse to be in a frame. If the frame stays empty, look at its headers `X-Frame-Options` and `Content-Security-Policy`.
+
+## Send it to ten people, and keep the same link next month
+
+A page to send is one HTML file. First it shows all headlines, and then each headline with its live picture and the rows behind it. It needs no network, and it sends nothing.
+
+**1. Make the page.** In [Atlas](https://thomasrohde.github.io/CapViz/atlas/), open your deck and select **Page to send**. Or use the command line, and keep the deck for next month:
+
+```sh
+npx -y @trohde/capviz@latest deck bank.xlsx --about "Where should we invest?" --out board.html --save deck.json
+```
+
+**2. Read what is in the file.** CapViz tells it when it writes the file, and the last line of the page says it too: `This file has 119 names, the maturity and the yearly spend.` The file has only the data that its pictures show, and not your notes for the speaker. But each person who gets the file can read all of that data, also the values that no headline names.
+
+**3. Put it in a place that shows it as a page.** Many places do not do that. They give an HTML file as a download, because a page from a stranger can have harmful scripts.
+
+| Place | What a reader gets | What to do |
+|---|---|---|
+| A web server in your company | The page | Copy `board.html` to it. This is the simplest way. Ask for a folder that only the correct people can open |
+| SharePoint, library **Site Pages** | The page, [when your site has HTML pages](https://support.microsoft.com/en-us/sharepoint/create-edit-publish-html-pages). This is new: Microsoft planned to have it [everywhere by late December 2026](https://mc.merill.net/message/MC1479517) | In **Site Pages**, select **Create or upload**, **Upload HTML page**. Open the page, and select **Publish** and then **Share**. You need no Copilot licence for this |
+| SharePoint, all other libraries | [A download](https://learn.microsoft.com/sharepointmigration/migration-assessment-scan-browser-file-handling), and not the page | Move the file to **Site Pages** |
+| OneDrive | No page. People report [a download, or the code of the page](https://learn.microsoft.com/en-us/answers/questions/5246420/uploading-html-file-to-share) | Use it only to give the file itself. The reader saves it and opens it in a browser |
+| Teams | The same as above, because Teams keeps the files of a channel in SharePoint and the files of a chat in OneDrive | Put the page in **Site Pages** or on a web server, and send the link in the channel |
+| Confluence | A download, when the file is an attachment. [Data Center does this for your safety](https://support.atlassian.com/confluence/kb/attachments-no-longer-open-in-browser-and-users-are-instead-prompted-to-download-the-files/) | Put the page on a web server and link to it. For the page inside a Confluence page, read [the recipe for a live view](#a-live-view-in-confluence-sharepoint-or-notion) |
+
+Do not change the name to `board.aspx`. This is old advice, and [people report](https://techcommunity.microsoft.com/discussions/sharepoint_general/open-html-files-in-browser---sharepoint-online/130620/replies/130740) that it works on some sites only.
+
+**4. Next month, make the same deck from the new data.** CapViz tells which headlines are different now:
+
+```sh
+npx -y @trohde/capviz@latest deck new.xlsx --from deck.json --out board.html
+```
+
+**5. Keep the link.** Give the new file the same name, and put it in the same place.
+
+- **On a web server,** the link stays. A link to one slide, such as `board.html#relief`, stays too. If readers still see the old page, let the server send the header `Cache-Control: no-cache`.
+- **In SharePoint,** the help page does not say what happens to the link when you upload a page again. In a normal library, [the link stays when you upload the file in the browser](https://learn.microsoft.com/en-us/answers/questions/5407650/replace-a-file-without-breaking-the-sharepoint-lin), and it can change when you copy the file into a folder on your computer. So try it one time before you send the first link.
+- **In all places, this always works:** send the link to a normal page of your team, for example "Our capabilities", and put the link to the page of this month on it. Then you can move the file, and the ten people never need a new link.
+
+**What is different inside SharePoint.** It shows the page in a closed frame. The pictures, the search and the buttons work there. A link to one slide does not. When a reader prints from there, [one tester got one page only](https://espc.tech/learning-hub/blog/sharepoint-html-pages-what-they-can-and-cannot-do/). To give paper to a board, open `board.html` from your computer and print it: each slide gets its own page.
+
+We tested the page in Chromium from the disk, from a web server, and in a closed frame with the rules that this tester found in SharePoint. We did not test it in SharePoint, Teams or Confluence. What we say about them comes from the linked pages, in December 2026.
 
 ## Your own copy of the library
 
