@@ -10,6 +10,17 @@ import type { View } from './views/view.js'
 
 export { Atlas, createAtlas } from './model/atlas.js'
 export type { AtlasOptions, Hit } from './model/atlas.js'
+export { checkKey, checkModel } from './model/check.js'
+export type {
+  CheckCase,
+  CheckCode,
+  CheckFinding,
+  CheckFix,
+  CheckLevel,
+  CheckOptions,
+  CheckPlace,
+  CheckStep,
+} from './model/check.js'
 export { changesBelow, compare, compareValues } from './model/compare.js'
 export type { Change, Difference, ValueChange, ValueStep } from './model/compare.js'
 export { applyEdits, withIds } from './model/edit.js'
