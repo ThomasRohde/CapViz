@@ -114,6 +114,13 @@ export function headingOf(raw: string): Heading {
     out.about = unitOf(units.join(' ')) ?? {}
     if (rest.length && (out.scale || out.when || units.length)) out.base = own
   } else {
+    // The heading above can have the unit: `Cost (EUR m)` over `2025`.
+    const inside = /^(.*?\S)\s*\(([^()]*)\)\s+(\S.*)$/.exec(own)
+    const unit = inside && unitOf(inside[2])
+    if (inside && unit) {
+      const rest = headingOf(inside[1] + ' ' + inside[3])
+      return { ...rest, text, unit: rest.unit ?? inside[2].trim(), about: { ...unit, ...rest.about } }
+    }
     // A unit at the end without brackets needs a currency or a percent sign: `Cost kEUR`, `Cost in EUR m`.
     const words = own.split(' ')
     for (let k = Math.max(1, words.length - 3); k < words.length; k++) {

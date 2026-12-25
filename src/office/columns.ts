@@ -458,7 +458,7 @@ export class Reader {
       key,
       use: 'items',
       ...(role ? { role } : {}),
-      list: { id: slug(key), label: listLabel(key), ...(role ? { role } : {}) },
+      list: { id: slug(key), label: /\d$/.test(key) ? key : listLabel(key), ...(role ? { role } : {}) },
       values,
       says: many(size, 'name') + (role ? ', as ' + (role === 'units' ? 'owners' : role) : ''),
     }

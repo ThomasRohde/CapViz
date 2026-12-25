@@ -325,7 +325,8 @@ export function connect(given: Joining) {
     }
 
     // Items: a row for each item, a row for each pair, or a matrix.
-    const heading = shape.name >= 0 ? table.headings[shape.name].base : ''
+    // `App ID` on a sheet with pairs tells that these are apps.
+    const heading = shape.name >= 0 ? table.headings[shape.name].base.replace(/[\s_-]*(id|code|ref|key|nr|no)\.?$/i, '') : ''
     const crossed = shape.marks.length > 0 && !shape.heads
     const names = crossed ? shape.marks.map((x) => table.headings[x].text) : table.lines.flatMap((l) => l.cells[shape.name] || [])
     const role = side.wish(shape.name)?.role ?? roleOfSheet(sheet) ?? setRole(heading)
@@ -738,7 +739,7 @@ function whySkip(table: Table, main: Table): string {
   if (table.lines.length <= 100) {
     // The cells of the main sheet use the words of such a list.
     const used = new Set(main.lines.flatMap((l) => l.cells).concat(main.names))
-    if ([...words].filter((w) => used.has(w)).length > words.size * 0.4) return 'a list of choices, and not a part of the map'
+    if ([...words].filter((w) => /\p{L}/u.test(w) && used.has(w)).length > words.size * 0.4) return 'a list of choices, and not a part of the map'
   }
   if (table.names.length < 2 || wide < table.lines.length * 0.3) return 'only text, no table'
   return 'no column has the names or the IDs of capabilities, so CapViz cannot connect it'

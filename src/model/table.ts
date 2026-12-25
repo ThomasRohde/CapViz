@@ -862,7 +862,8 @@ export function withLists(
       if (!list && split !== commas) issues.push(...withCommas(key, role, items))
       sets[list?.id ?? slug(key)] = {
         label: list?.label ?? listLabel(key),
-        ...(role ? { role } : {}),
+        // An empty role tells that a view must not guess one.
+        ...(role || list?.role === '' ? { role } : {}),
         items: [...items].map(([name, steps]) => ({
           id: slug(name),
           name,

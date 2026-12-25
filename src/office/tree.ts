@@ -132,6 +132,47 @@ function isCoded(table: Table, x: number) {
   return deep.length > 0 && deep.filter((c) => codes.has(upper(c))).length > deep.length / 2
 }
 
+const levelWord =
+  /^(level|lvl|depth|tier|capabilitylevel|hierarchylevel|levelnumber|levelno|outlinelevel|niveau|ebene|nivå)$/
+
+/**
+ * A column `Level` can be the place in the tree, or a rating from 1 to 5. In a tree, no row jumps over a level. When
+ * only some rows do it, a person must tell which one it is.
+ */
+function levelColumn(
+  table: Table,
+  options: TableOptions,
+  ask: Questions,
+  sheet: string | undefined,
+  plan: NonNullable<ReadingPlan['columns']>[string] | undefined,
+): TableOptions {
+  const label = options.label ?? options.levels?.[0]
+  if (options.parent || options.outline || options.coded || !label || (options.levels?.length ?? 1) > 1) return options
+  const x = table.headings.findIndex((h) => levelWord.test(plain(h.base)))
+  if (x < 0 || (plan && Object.hasOwn(plan, table.names[x]))) return options
+  const depths = table.lines.map((l) => depthOf(l.cells[x])).filter((d) => !Number.isNaN(d))
+  const wrong = depths.filter((d, i) => d < depths[0] || (i > 0 && d > depths[i - 1] + 1)).length
+  const deep = new Set(depths).size
+  if (depths.length < table.lines.length * 0.9 || deep < 2 || wrong > depths.length * 0.25) return options
+  const chosen = ask.add(
+    {
+      id: 'level:use',
+      sheet,
+      column: table.names[x],
+      weight: 'ask',
+      text: `${cut(table.names[x])} can be the level in the map, or a value such as a maturity. ${many(wrong, 'row jumps', 'rows jump')} over a level`,
+      examples: table.lines.slice(0, 4).map((l) => ({ from: cut(l.cells[table.names.indexOf(label)]), to: 'Level ' + l.cells[x] })),
+      count: depths.length,
+      choices: [
+        { id: 'tree', label: 'It is the level in the map', gives: many(deep, 'level') },
+        { id: 'value', label: 'It is a value of each capability', gives: '1 level' },
+      ],
+    },
+    wrong <= Math.max(1, depths.length * 0.1) ? 'tree' : 'value',
+  )
+  return chosen === 'tree' ? { id: options.id, label, outline: table.names[x] } : options
+}
+
 /** The level of each row from how far its name stands to the right. */
 function stepsOf(widths: readonly number[]): number[] {
   const open: number[] = []
@@ -176,6 +217,7 @@ export function treeOf({ table, ask, given, plan }: TreeSource): { tree: Tree; t
     return wanted ? { ...found, id: wanted } : found
   }
   let options = find()
+  options = levelColumn(table, options, ask, sheet, plan)
   const at = (name: string | undefined) => (name === undefined ? -1 : table.names.indexOf(name))
   const nameColumns = () =>
     (options.levels ?? (options.label ? [options.label] : [])).map(at).filter((x) => x >= 0)

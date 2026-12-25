@@ -257,7 +257,8 @@ export class Side {
     const name = found && (found.score > 0 || id < 0) ? found.x : id
     const items: Shape = { ...none, use: 'items', capability: groups, name, id: id === name ? -1 : id }
     if (!groups.length) return { ...items, use: wish ?? 'skip' }
-    if (wish) return { ...items, use: wish }
+    const values: Shape = { ...none, use: 'values', capability: groups, name: -1, id: -1 }
+    if (wish) return wish === 'values' ? values : { ...items, use: wish }
 
     const role = roleOfSheet(table.sheet.name)
     const keys = this.some.flatMap((l) => {
@@ -268,11 +269,10 @@ export class Side {
     const unique = new Set(keys).size >= keys.length * 0.95
     const about = name >= 0 ? table.headings[name].base : ''
     if (!free.length) return { ...none, capability: groups }
-    if (name < 0) return { ...items, use: 'values' }
+    if (name < 0) return values
     if (single && unique && !role && (first < name || personal.test(about) || comment.test(about)))
-      return { ...items, use: 'values' }
-    if (single && !role && first < name && !setRole(about) && !usual.test(about))
-      return { ...items, use: 'values' }
+      return values
+    if (single && !role && first < name && !setRole(about) && !usual.test(about)) return values
     return items
   }
 }
