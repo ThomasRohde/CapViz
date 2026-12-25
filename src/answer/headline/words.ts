@@ -43,9 +43,14 @@ export const leafNoun = (atlas: Atlas): Noun =>
   isCombined(atlas) ? nounAt(atlas, Math.min(atlas.options.level ?? Infinity, atlas.levels.length)) : last
 /** What the largest parts of the picture are called, such as domains. */
 export const topNoun = (atlas: Atlas): Noun => nounAt(atlas, 1)
-/** What the groups of the picture are called. A domain without groups stands for one itself. */
-export const groupNoun = (atlas: Atlas, groups: readonly Node[] = atlas.groups): Noun =>
-  !groups.length || groups.every((g) => g.implicit) ? topNoun(atlas) : nounAt(atlas, 2)
+/**
+ * What the groups of the picture are called. A domain without groups stands for one itself. When capabilities without
+ * a group are together in one row, that row is no group.
+ */
+export function groupNoun(atlas: Atlas, groups: readonly Node[] = atlas.groups): Noun {
+  if (!groups.length || groups.every((g) => g.implicit)) return topNoun(atlas)
+  return groups.some((g) => isRest(g) && g.leaves.length > 1) ? ['part', 'parts'] : nounAt(atlas, 2)
+}
 /** True when each part of the top level is one capability, so that the parts say nothing new. */
 export const flat = (atlas: Atlas) => atlas.domains.every((d) => !d.children.length)
 
@@ -151,7 +156,7 @@ function clear(atlas: Atlas, node: Node, brief: boolean): [name: string, mark: s
   const { parent } = all.find(node.id) ?? node
   const twins = used.get(node.name)!.filter((x) => x.name === node.name && x.id !== node.id)
   if (!twins.length) return [node.name, '']
-  if (!parent && twins.every((x) => x.parent)) return ['the ' + topNoun(all)[0] + ' ' + node.name, '']
+  if (!parent && twins.every((x) => x.parent)) return [node.name, ` (the ${topNoun(all)[0]})`]
   if (!parent || twins.some((x) => x.parent?.name === parent.name)) return [node.name, ` (${node.id})`]
   return [node.name, parent.name === node.name ? ` (part of ${parent.name})` : ` (${parent.name})`]
 }

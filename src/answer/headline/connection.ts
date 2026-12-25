@@ -240,7 +240,10 @@ const contact: Teller = (t) => {
     out.push(
       say(
         !n
-          ? told(t, `${pair(best)} are easy to split: no ${link[0]} joins them`, true)
+          ? fit(
+              told(t, `${pair(best)} are easy to split: no ${link[0]} joins them`, true),
+              told(t, `no ${link[0]} joins ${pair(best)}`),
+            )
           : only
             ? fit(
                 told(
@@ -248,7 +251,11 @@ const contact: Teller = (t) => {
                   `${pair(best)} are easy to split: only ${dependencies(n)} ${one(n, 'joins', 'join')} them`,
                   true,
                 ),
-                told(t, `${pair(best)} are easy to split: only ${dependencies(n)}`, true),
+                told(
+                  t,
+                  `${pair(best)} are easy to split: ${n ? 'only ' + dependencies(n) : 'no ' + link[0]}`,
+                  true,
+                ),
               )
             : fit(
                 told(
@@ -449,6 +456,7 @@ const shockwave: Teller = (t) => {
       make(
         say2(
           `if ${name} stays down, ${least}${others(later.length)} ${stop(later.length)} ${soon.length ? first : second}`,
+          `if ${name} stays down, ${least}${count(later.length, 'other')} ${stop(later.length)} ${soon.length ? first : second}`,
         ),
         later,
         `The rows are the ${capabilities(later.length)} with a time of ${timed ? `${soon.length ? 1 : 24} hours`.replace(/^1 hours/, '1 hour') : `${soon.length ? '1 link' : '4 links'}`} or less.`,
@@ -457,6 +465,8 @@ const shockwave: Teller = (t) => {
       make(
         say2(
           `if ${name} stays down, ${least}${others(hit.length)} ${stop(hit.length)} within ${timed ? '1 week' : '6 steps'}${timed ? ', but none on the first day' : ''}`,
+          `if ${name} stays down, ${least}${others(hit.length)} ${stop(hit.length)} within ${timed ? '1 week' : '6 steps'}`,
+          `if ${name} stays down, ${least}${count(hit.length, 'other')} ${stop(hit.length)} within ${timed ? '1 week' : '6 steps'}`,
         ),
         hit,
         `The rows are the ${capabilities(hit.length)} with a time of ${timed ? '168 hours' : '6 links'} or less.`,

@@ -436,7 +436,9 @@ const patchwork: Teller = (t) => {
           text: () =>
             busy.length === 1
               ? `${q.text} ${q.are} in one item of ${set.label}: ${plain(busy[0].name)}`
-              : `${q.text} ${verb(q)} one of the ${things} only, and none ${and(1)} more`,
+              : one.length === all
+                ? `no ${s.one} ${and(1)} two or more ${things}`
+                : `${q.text} ${verb(q)} only one of the ${things}, and none ${and(1)} more`,
           nodes: one,
           how,
           columns,

@@ -396,11 +396,11 @@ const fog: Teller = (t) => {
         ? all.length === 1
           ? () => `${when}${values} ${be} less than ${months(good)} old`
           : () =>
-              `${when}all ${n} ${values} ${plus ? 'will be' : 'are'} ${mean}less than ${months(good)} old`
+              `${when}${all.length === 2 ? 'both' : 'all ' + n} ${values} ${plus ? 'will be' : 'are'} ${mean}less than ${months(good)} old`
         : old.length === all.length
           ? all.length === 1
             ? () => `${when}${values} ${be} ${ends}`
-            : () => `${when}all ${n} ${values} ${be} ${mean}${ends}`
+            : () => `${when}${all.length === 2 ? 'both' : 'all ' + n} ${values} ${be} ${mean}${ends}`
           : [
               () => `${when}${whole(old.length)} of ${n} ${values} ${be} ${mean}${ends}`,
               () => `${when}${whole(old.length)} of ${n} values ${be} ${mean}${ends}`,
@@ -469,7 +469,7 @@ const ladders: Teller = (t) => {
       neat(order(x)),
     ],
   })
-  const weight = t.maybe('importance')
+  const weight = t.maybe('weight')
   const columns = [
     s.head(level),
     ...(weight ? [s.head(weight)] : []),

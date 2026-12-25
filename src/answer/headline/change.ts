@@ -188,6 +188,7 @@ const pulse: Teller = (t) => {
           ? fit(
               text(`the busiest time is ${times(when)}, when ${who} ${over(peak.most)}`),
               text(`${who} ${over(peak.most)} in ${times(when)}, the busiest time`),
+              text(`${who} ${over(peak.most)} in ${times(when)}`),
             )
           : when.length < 4
             ? fit(
@@ -1424,6 +1425,10 @@ const forecast: Teller = (t) => {
                 text(
                   `the worst ${units[1]} are ${times}: ${share(worst.most)} ${have(worst.most)} ${tooMuch}`,
                 ),
+                text(
+                  `${who} in ${worst.all.length === 2 ? 'both' : 'each'} of the worst ${units[1]}: ${times}`,
+                ),
+                text(`${who} in ${times}`),
               )
             : text(
                 `${who} in ${worst.all.length === periods.length ? every(periods.length, units) : `each of the ${worst.all.length} worst ${units[1]}`}`,
@@ -2020,7 +2025,7 @@ const ascent: Teller = (t) => {
     const together = team.members.length > 1 && key.all.every((l) => p.team.get(l) === team)
     const rest = key.most - (together ? team.members.length - 1 : 0)
     const names = namesOf(atlas, key.all)
-    const it = together ? 'them' : key.all.length > 1 ? 'each of them' : 'it'
+    const it = together ? 'them' : key.all.length > 1 ? 'each' : 'it'
     const who = together
       ? team.members.length < 4
         ? `${listed(namesOf(atlas, team.members))} together`
@@ -2078,7 +2083,7 @@ const ascent: Teller = (t) => {
         text(
           nodes.length === 2
             ? `both ${leaf[1]} ${low} can start now: neither waits for the other`
-            : `all ${capabilities(nodes.length)} ${low} can start now: none waits for another one`,
+            : `all ${capabilities(nodes.length)} ${low} can start now, because none must wait`,
         ),
         nodes,
         `Each row has a gap, and needs no other one with a gap.${rule}`,

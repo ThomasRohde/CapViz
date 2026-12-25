@@ -333,22 +333,29 @@ const starts =
 export function tell(t: Telling, d: Draft): Headline {
   const wordings = typeof d.text === 'function' ? [d.text] : d.text
   const [long, short] = [naming(t, false), naming(t, true)]
-  const open = openedOf(t.atlas)
+  const open = d.whole ? undefined : openedOf(t.atlas)
   const place = open && nameOf(t.atlas.full, open)
-  const before = !d.whole && place ? 'In ' + place + ', ' : ''
+  let before = place ? 'In ' + place + ', ' : ''
   const words = (w: Wording, name: Names) => {
     const s = w(name)
     return before ? before + s : starts.test(s) ? s[0].toUpperCase() + s.slice(1) : s
   }
   // Shorter words are better than a short name, when they are about the same names.
-  const texts = wordings.flatMap((w, i) => [
-    ...wordings
-      .slice(i)
-      .filter((x) => mentions(x) === mentions(w))
-      .map((x) => words(x, long)),
-    words(w, short),
-  ])
-  if (d.brief) texts.push(words(d.brief, long), words(d.brief, short))
+  const make = () => [
+    ...wordings.flatMap((w, i) => [
+      ...wordings
+        .slice(i)
+        .filter((x) => mentions(x) === mentions(w))
+        .map((x) => words(x, long)),
+      words(w, short),
+    ]),
+    ...(d.brief ? [words(d.brief, long), words(d.brief, short)] : []),
+  ]
+  const texts = make()
+  if (open && !texts.some((s) => s.length <= room)) {
+    before = 'In ' + nameOf(t.atlas.full, open, true) + ', '
+    texts.push(...make())
+  }
   const least = [...texts].sort((x, y) => x.length - y.length)[0]
   const text =
     texts.find((s) => s.length <= room) ??
@@ -394,6 +401,6 @@ export const takes = (m: Bound, one: boolean) =>
 export const drafts = (t: Telling, list: readonly (Draft | false | undefined)[]): Headline[] =>
   list
     .flatMap((d) => (d ? [tell(t, d)] : []))
-    // The first one is the answer. Another one with very long names helps nobody.
-    .filter((h, i) => !i || h.text.length <= 1.2 * room)
+    // The first one is the answer. Another one that is too long helps nobody.
+    .filter((h, i) => !i || h.text.length <= room)
     .slice(0, 4)
