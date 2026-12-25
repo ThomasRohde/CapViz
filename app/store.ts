@@ -201,7 +201,8 @@ class Store {
 
 export const store = new Store()
 
-export const newId = (kind: 'm' | 'v') =>
+/** A model, a version, or one write of a file. */
+export const newId = (kind: 'm' | 'v' | 'w') =>
   kind +
   '-' +
   [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(36).padStart(2, '0')).join('')

@@ -475,7 +475,9 @@ try {
       page,
       async ([name, words]) => {
         const h = await (await navigator.storage.getDirectory()).getFileHandle(name)
-        return (await (await h.getFile()).text()).includes(words)
+        // A file that changes while the browser reads it is an error.
+        const text = await (await h.getFile()).text().catch(() => '')
+        return text.includes(words)
       },
       [file, words],
     )
@@ -504,7 +506,7 @@ try {
   await look(page)
   await page.waitForSelector('.two[open]')
   assert.match(await page.locator('.two').innerText(), /You and another person changed this model/)
-  assert.match(await page.locator('.two').innerText(), /Changes: 1 new name/)
+  assert.match(await page.locator('.two').innerText(), /Changes: 1 new name\s+.* is now Mine/)
   await page.click('text=Decide later')
   await page.waitForSelector('#line >> text=You and another person changed this model')
   assert.equal(await state(page), 'Two states')
@@ -526,6 +528,87 @@ try {
   await named(page, 'fraud', 'Theirs')
   const names = await versions(page)
   assert.ok(names.includes('My state, before the file') && names.includes('The state in the file'))
+  // Both write in the same second, and the sync program keeps the file of one side. The other side knows that its
+  // own write is gone. A better merge puts the two together, and it asks only when both changed the same thing.
+  await stays(page, 'Saved in the file')
+  await carry(page, two, file)
+  await look(two)
+  await named(two, 'pricing', await nameOf(page, 'pricing'))
+  await two.evaluate(() => {
+    // A small merge for the names. The real one is in the library.
+    window.atlasApp.work.merge = (base, mine, theirs) => {
+      const conflicts = []
+      const names = new Map()
+      const read = (list, to) => list?.forEach((c) => (to.set(c.id, c.name), read(c.children, to)))
+      const [b, t] = [new Map(), new Map()]
+      read(base.roots, b)
+      read(theirs.roots, t)
+      const mix = (c) => {
+        const theirs = t.get(c.id)
+        if (theirs !== b.get(c.id) && c.name !== b.get(c.id) && c.name !== theirs)
+          conflicts.push({ name: b.get(c.id), mine: c.name, theirs })
+        else if (c.name === b.get(c.id)) names.set(c.id, theirs)
+        const { children, ...rest } = c
+        return {
+          ...rest,
+          name: names.get(c.id) ?? c.name,
+          ...(children && { children: children.map(mix) }),
+        }
+      }
+      return { model: { ...mine, roots: mine.roots.map(mix) }, conflicts }
+    }
+  })
+  await rename(page, 'pricing', 'Race of one')
+  await rename(two, 'fraud', 'Race of two')
+  await inFile(page, 'Race of one')
+  await inFile(two, 'Race of two')
+  await carry(page, two, file)
+  await look(two)
+  await named(two, 'pricing', 'Race of one')
+  assert.equal(await nameOf(two, 'fraud'), 'Race of two', 'the write that lost is still there')
+  await shows(two, 'Atlas put the changes from ' + file + ' into your model: 1 new name')
+  await stays(two, 'Saved in the file')
+  assert.equal(await two.locator('.two').count(), 0)
+  await carry(two, page, file)
+  await look(page)
+  await named(page, 'fraud', 'Race of two')
+  await rename(page, 'pricing', 'Conflict of one')
+  await rename(two, 'pricing', 'Conflict of two')
+  await rename(two, 'fraud', 'No conflict')
+  await inFile(page, 'Conflict of one')
+  await inFile(two, 'No conflict')
+  await carry(page, two, file)
+  await look(two)
+  await two.waitForSelector('.two[open]')
+  assert.match(
+    await two.locator('.two').innerText(),
+    /changed 1 thing\. There, your state stays:\s+Race of one: Conflict of two, and not Conflict of one/,
+  )
+  await two.click('text=Use both together')
+  await inFile(two, 'Conflict of two')
+  await stays(two, 'Saved in the file')
+  assert.equal(await nameOf(two, 'pricing'), 'Conflict of two')
+  assert.equal(await nameOf(two, 'fraud'), 'No conflict')
+  await carry(two, page, file)
+  await look(page)
+  await named(page, 'pricing', 'Conflict of two')
+
+  // The page closes just after the write, before Atlas knows that the file has it. That is not another person.
+  await page.evaluate(() => {
+    const { close } = FileSystemWritableFileStream.prototype
+    FileSystemWritableFileStream.prototype.close = async function () {
+      await close.call(this)
+      await new Promise(() => {})
+    }
+  })
+  await rename(page, 'pricing', 'Just before the end')
+  await inFile(page, 'Just before the end')
+  await page.reload()
+  await ready(page)
+  await rename(page, 'pricing', 'After the end')
+  await inFile(page, 'After the end')
+  assert.equal(await page.locator('.two').count(), 0)
+
   // After a restart, the file is still the home of the model.
   await saved(page)
   await stays(page, 'Saved in the file')

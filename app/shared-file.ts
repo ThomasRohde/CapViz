@@ -5,7 +5,7 @@ import type { Line } from './line.js'
 import { cards, dropVersions, newId, pack, same, store, tooMany, unpack, versionsOf } from './store.js'
 import type { Card, Version } from './store.js'
 import { bytes, stamp } from './time.js'
-import { inWords } from './versions.js'
+import { changes, inWords } from './versions.js'
 import type { Choice, Dispute, Work } from './work.js'
 
 // The file ----------------------------------------------------------------------------------------
@@ -18,10 +18,8 @@ export interface Beside {
   format: number
   /** The id of the model, the same on each computer. */
   id?: string
-  /** The number of writes. */
-  count: number
-  /** The browser that wrote it. It is a random word, and not the name of a person. */
-  writer?: string
+  /** A random word for each write, the newest one last. It tells what a state comes from. */
+  trail: string[]
   saved?: string
   made?: number
   extra?: Record<string, unknown>
@@ -64,6 +62,8 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === 'object' && !Array.isArray(v)
 const textOf = (v: unknown) => (typeof v === 'string' ? v.slice(0, 300) : undefined)
 const numberOf = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+const texts = (v: unknown) =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : undefined
 const whys = ['import', 'update', 'named', 'auto', 'restore']
 
 /** A person or a program can change the file, so Atlas takes only what has the right form. */
@@ -93,8 +93,7 @@ function besideOf(v: unknown): Beside {
   return {
     format: numberOf(b.format) ?? format,
     id: /^m-[a-z0-9]+$/.test(String(b.id)) ? String(b.id) : undefined,
-    count: numberOf(b.count) ?? 0,
-    writer: textOf(b.writer),
+    trail: texts(b.trail) ?? [],
     saved: textOf(b.saved),
     made: numberOf(b.made),
     extra: isObject(b.extra) ? b.extra : undefined,
@@ -108,9 +107,7 @@ function besideOf(v: unknown): Beside {
           at: numberOf(origin.at) ?? 0,
         }
       : undefined,
-    dropped: Array.isArray(b.dropped)
-      ? b.dropped.filter((d): d is string => typeof d === 'string')
-      : undefined,
+    dropped: texts(b.dropped),
     root: b.root === true || undefined,
     versions,
   }
@@ -186,6 +183,19 @@ interface Side {
   model: ModelInput
   extra: Card['extra']
 }
+/** A state that went into the file or came from it, as few bytes, with the word of its write. */
+interface Known {
+  write: string
+  state: unknown
+  /** Another computer has it for sure. A sync program can put its file over all later writes of this one. */
+  other: boolean
+}
+/** Add a state as the first one. The last six stay, and the last one that another computer has. */
+function remember(states: readonly Known[], known: Known) {
+  const all = [known, ...states.filter((k) => k.write !== known.write)]
+  const other = all.findIndex((k) => k.other)
+  return all.filter((_, i) => i < 6 || i === other)
+}
 /** The way from a model to its file. */
 interface Link {
   /** The id of the model. */
@@ -194,16 +204,22 @@ interface Link {
   name: string
   /** Null when the browser cannot write to a file. Then the file is a download. */
   handle: Handle | null
-  count: number
   /** The time and the size of the file after the last look. */
   stamp: string
-  /** The last state that the model and the file both had, as few bytes. Null when nobody knows it. */
-  base: unknown
-  /** The state that Atlas writes now. A page can close before Atlas knows that the file has it. */
-  sent?: unknown
+  /** All writes that the file comes from, the newest one last. */
+  trail: string[]
+  /** Some of these states, the newest one first, and the one that Atlas writes now. */
+  states: Known[]
   /** The versions in the file. */
   versions: string[]
   at: number
+}
+
+const fresh: Pick<Link, 'trail' | 'states' | 'versions' | 'at'> = {
+  trail: [],
+  states: [],
+  versions: [],
+  at: 0,
 }
 
 export type FileState =
@@ -228,6 +244,8 @@ const slug = (s: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-|-$/g, '') || 'model'
 const nameFor = (name: string) => slug(name) + '.capviz.json'
+const capabilities = (m: ModelInput) =>
+  plural(createAtlas(m, { root: true }).full.total, 'capability', 'capabilities')
 /** The user closed the window of the browser without a choice. */
 const closed = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
 const errorName = (error: unknown) => (error instanceof DOMException ? error.name : '')
@@ -283,7 +301,8 @@ export class SharedFiles {
   /** The state on the screen that the file gets now. */
   private at: SharedFiles['clean'] = null
   private readonly bodies = new Map<string, string | ModelInput>()
-  private writer = ''
+  /** How many times one after the other another program used the file. */
+  private busy = 0
   private asking = false
   private passing = false
 
@@ -378,9 +397,12 @@ export class SharedFiles {
       try {
         const state =
           'locks' in navigator ? await navigator.locks.request('capviz-file-' + id, go) : await go()
+        this.busy = 0
         if (id === this.work.id) this.put(state)
       } catch (error) {
-        if (id === this.work.id) this.put(this.reason(error))
+        const state = this.reason(error)
+        if (id === this.work.id) this.put(state)
+        if (state === 'waiting') this.soon(700)
       }
     })
     this.running = next
@@ -391,7 +413,9 @@ export class SharedFiles {
     const name = errorName(error)
     if (name === 'NotFoundError') return 'gone'
     if (name === 'NotAllowedError' || name === 'SecurityError') return 'ask'
-    return name === 'NoModificationAllowedError' ? 'waiting' : 'failed'
+    // Another program, such as a sync program, uses the file at this moment.
+    const busy = name === 'NoModificationAllowedError' || name === 'NotReadableError'
+    return busy && ++this.busy < 6 ? 'waiting' : 'failed'
   }
   private put(state: FileState) {
     const news = state !== this.state
@@ -430,7 +454,7 @@ export class SharedFiles {
       const done = await this.bring(link, mine, theirs, seen)
       if (done === 'again') continue
       if (done === 'write') {
-        const wrote = await this.write(link, handle, seen, theirs?.beside.count ?? link.count)
+        const wrote = await this.write(link, handle, seen)
         if (!wrote) continue
       } else if (done !== 'same') return done
       if (id === work.id) this.clean = this.at
@@ -487,19 +511,14 @@ export class SharedFiles {
   ): Promise<'same' | 'write' | 'two' | 'waiting' | 'again'> {
     const { work } = this
     const id = link.id
-    const read = async (body: unknown) => (await unpack<Side>(body).catch(() => undefined)) ?? null
-    const other = theirs && sideOf(theirs.beside, theirs.model)
-    const sent = other && (await read(link.sent))
-    // The file has what this computer wrote before the page closed. Nobody else changed it.
-    const base = sent && sameSide(other, sent) ? sent : await read(link.base)
+    const base = await this.common(link, theirs)
     const mineNew = !base || !sameSide(mine.side, base)
-    if (!theirs || !other) return mineNew || (await this.owes(id, link)) ? 'write' : 'same'
+    if (!theirs) return mineNew || (await this.owes(id, link)) ? 'write' : 'same'
 
     const { beside } = theirs
-    const learn = async (side: Side) => {
-      const base = await pack(side)
-      Object.assign(link, { stamp: seen, count: beside.count, base, sent: undefined, at: Date.now() })
-      link.versions = beside.versions.map((v) => v.id)
+    const other = sideOf(beside, theirs.model)
+    const learn = async () => {
+      await this.learn(link, theirs, seen)
       await this.keepLink(link)
     }
     const theirsNew = !base || !sameSide(other, base)
@@ -509,7 +528,7 @@ export class SharedFiles {
     }
     await this.intake(id, beside)
     if (!theirsNew || sameSide(mine.side, other)) {
-      await learn(other)
+      await learn()
       const left = !sameSide(mine.side, other) || (await this.owes(id, link))
       return left ? 'write' : 'same'
     }
@@ -526,7 +545,7 @@ export class SharedFiles {
       )
       this.at = this.snap()
       await work.flush()
-      await learn(other)
+      await learn()
       if (words !== 'No changes')
         toast('Another person or computer changed this model: ' + words + '. Atlas took it from ' + file)
       return (await this.owes(id, link)) ? 'write' : 'same'
@@ -543,7 +562,7 @@ export class SharedFiles {
       )
       this.at = this.snap()
       await work.flush()
-      await learn(other)
+      await learn()
       if (words !== 'No changes') toast('Atlas put the changes from ' + file + ' into your model: ' + words)
       return 'write'
     }
@@ -554,13 +573,31 @@ export class SharedFiles {
       base: base?.model ?? null,
       merged,
     }
+    this.put('waiting')
     const choice = await work.settle(dispute, apart(extra).extra ?? {}, apart(other.extra).extra)
     // The next look must read the file again, so the link stays as it was.
     if (choice === 'later') return 'two'
     await work.flush()
     // Now both sides know the state of the file. What stays is a change after it.
-    await learn(other)
+    await learn()
     return choice === 'theirs' && !(await this.owes(id, link)) ? 'same' : 'write'
+  }
+  /** The last state that this model and the file both come from. Null: nobody knows it. */
+  private async common(link: Link, theirs: FileModel | null): Promise<Side | null> {
+    // A program that does not write the trail had the last state.
+    const trail = theirs?.beside.trail.length ? theirs.beside.trail : link.trail.slice(-1)
+    const known = link.states.find((k) => trail.includes(k.write))
+    return (known && (await unpack<Side>(known.state).catch(() => undefined))) ?? null
+  }
+  /** Remember the state in the file. */
+  private async learn(link: Link, { model, beside }: FileModel, stamp: string) {
+    const write = beside.trail.at(-1) ?? newId('w')
+    const other = !link.states.some((k) => k.write === write)
+    const state = await pack(sideOf(beside, model))
+    link.states = remember(link.states, { write, state, other })
+    link.trail = beside.trail.length ? beside.trail : [...link.trail, write]
+    link.versions = beside.versions.map((v) => v.id)
+    Object.assign(link, { stamp, at: Date.now() })
   }
   /** True when the file needs a version that is only here, or has one that the user removed. */
   private async owes(id: string, link: Link) {
@@ -616,11 +653,16 @@ export class SharedFiles {
     }
   }
 
-  /** The text of the file for a model. */
-  private async text(id: string, count: number) {
+  /** The text of the file for a model, and what the link must know after the write. */
+  private async text(id: string, { trail, states }: Pick<Link, 'trail' | 'states'> = fresh) {
     const mine = await this.mine(id)
     if (!mine) throw new Error('Atlas cannot find this model in this browser')
     const { card, side } = mine
+    const write = newId('w')
+    const next = {
+      trail: [...trail, write].slice(-500),
+      states: remember(states, { write, state: await pack(side), other: !states.length }),
+    }
     const versions: Beside['versions'] = []
     for (const { sum: _, ...v } of await versionsOf(id)) {
       let body = this.bodies.get(v.id)
@@ -632,12 +674,10 @@ export class SharedFiles {
       }
       versions.push({ ...v, body })
     }
-    this.writer ||= newId('m').slice(2)
     const beside: Beside = {
       format,
       id,
-      count,
-      writer: this.writer,
+      trail: next.trail,
       saved: new Date().toISOString(),
       made: card.made,
       extra: card.extra,
@@ -647,17 +687,18 @@ export class SharedFiles {
       root: card.root,
       versions,
     }
-    return { text: JSON.stringify({ ...side.model, atlas: beside }), side, versions }
+    const text = JSON.stringify({ ...side.model, atlas: beside })
+    return { text, next: { ...next, versions: versions.map((v) => v.id), at: Date.now() } }
   }
 
   /** Write the file. False: another person wrote it since the last look, so nothing happened. */
-  private async write(link: Link, handle: Handle, seen: string, count: number): Promise<boolean> {
+  private async write(link: Link, handle: Handle, seen: string): Promise<boolean> {
     if (link.id === this.work.id && this.state !== 'waiting') this.put('waiting')
     this.at = this.snap()
-    const { text, side, versions } = await this.text(link.id, count + 1)
+    const { text, next } = await this.text(link.id, link)
     if (stampOf(await handle.getFile()) !== seen) return false
-    const sent = await pack(side)
-    await this.keepLink({ ...link, sent })
+    // The page can close before Atlas knows that the file has this state.
+    await this.keepLink({ ...link, states: next.states })
     let out: FileSystemWritableFileStream
     try {
       out = await handle.createWritable({ keepExistingData: false, mode: 'exclusive' } as object)
@@ -680,13 +721,7 @@ export class SharedFiles {
     const after = await handle.getFile()
     // A sync program can put another file here at the same moment. Then the next look reads it.
     const ours = (await after.text()) === text
-    Object.assign(link, {
-      stamp: ours ? stampOf(after) : '',
-      count: count + 1,
-      base: sent,
-      versions: versions.map((v) => v.id),
-      at: Date.now(),
-    })
+    Object.assign(link, next, { stamp: ours ? stampOf(after) : '' })
     await this.keepLink(link)
     return ours
   }
@@ -731,11 +766,8 @@ export class SharedFiles {
       id,
       name: handle.name,
       handle,
-      count: 0,
       stamp: stampOf(file),
-      base: null,
-      versions: [],
-      at: 0,
+      ...fresh,
     }
     this.loose.delete(id)
     await this.keepLink(link)
@@ -748,7 +780,7 @@ export class SharedFiles {
   async download(id: string) {
     await this.work.flush()
     const old = await this.link(id)
-    const { text, side, versions } = await this.text(id, (old?.count ?? 0) + 1)
+    const { text, next } = await this.text(id, old)
     const card = (await this.mine(id))!.card
     const name = old && !old.handle ? old.name : nameFor(card.name)
     save(name, new Blob([text], { type: 'application/json' }))
@@ -757,11 +789,8 @@ export class SharedFiles {
         id,
         name,
         handle: null,
-        count: (old?.count ?? 0) + 1,
         stamp: '',
-        base: await pack(side),
-        versions: versions.map((v) => v.id),
-        at: Date.now(),
+        ...next,
       })
       if (id === this.work.id) {
         this.name = name
@@ -871,6 +900,12 @@ export class SharedFiles {
     return true
   }
 
+  private async isGone(handle: Handle) {
+    return handle.getFile().then(
+      () => false,
+      (error) => this.reason(error) === 'gone',
+    )
+  }
   private async takeModel(one: FileModel, file: File | null, handle: Handle | null, into?: string) {
     const { model, beside } = one
     const { work } = this
@@ -883,18 +918,17 @@ export class SharedFiles {
         if (l.handle && (await handle.isSameEntry(l.handle).catch(() => false))) [id, had] = [l.id, l]
     if (!id && beside.id) {
       had = await this.link(beside.id)
-      // The same model in another file is a copy, and the two files must not mix.
-      if (!(had?.handle && handle)) id = (await store.get<Card>('cards', beside.id)) && beside.id
+      // The same model in another file is a copy, and the two files must not mix. But a file can also move.
+      const two = had?.handle && handle && !(await this.isGone(had.handle))
+      id = two ? undefined : (await store.get<Card>('cards', beside.id)) && beside.id
+      if (!id) had = undefined
     }
     const link: Link = {
       id: '',
+      ...(had ?? fresh),
       name: file?.name ?? had?.name ?? nameFor(model.name ?? 'model'),
       handle: handle ?? had?.handle ?? null,
-      count: had?.count ?? 0,
       stamp: '',
-      base: had?.base ?? null,
-      versions: had?.versions ?? [],
-      at: had?.at ?? 0,
     }
     if (handle) await handle.requestPermission?.(mode).catch(() => {})
     if (!id) {
@@ -906,7 +940,6 @@ export class SharedFiles {
         const kept = typeof body === 'string' ? await this.checked(body) : body
         if (kept) versions.push([{ ...v, id: here.has(v.id) ? newId('v') : v.id, model: id }, kept])
       }
-      const side = sideOf(beside, model)
       await work.add(
         model,
         {
@@ -919,10 +952,8 @@ export class SharedFiles {
         },
         versions,
       )
-      Object.assign(link, { id, count: beside.count, base: await pack(side) })
-      link.versions = beside.versions.map((v) => v.id)
-      if (handle && file) link.stamp = stampOf(file)
-      link.at = Date.now()
+      link.id = id
+      await this.learn(link, one, handle && file ? stampOf(file) : '')
       this.loose.delete(id)
       await this.keepLink(link)
       await this.page.open(id)
@@ -963,7 +994,7 @@ export class SharedFiles {
       await this.work.settled()
       const list = await cards()
       const models: string[] = []
-      for (const c of list) models.push((await this.text(c.id, 0)).text)
+      for (const c of list) models.push((await this.text(c.id)).text)
       const made = new Date()
       const day = [made.getFullYear(), made.getMonth() + 1, made.getDate()]
         .map((n) => String(n).padStart(2, '0'))
@@ -1132,7 +1163,10 @@ export class SharedFiles {
         alarm: true,
       },
       failed: {
-        text: 'Atlas could not write to ' + file + '. Your model is safe in this browser.',
+        text:
+          'Atlas cannot use ' +
+          file +
+          ' now. Another program can have it open. Your model is safe in this browser.',
         does: [['Try again', () => void this.sync()], stop],
         alarm: true,
       },
@@ -1145,7 +1179,7 @@ export class SharedFiles {
     return this.run(async () => {
       const link = await this.link(this.work.id)
       if (!link?.handle) return
-      await this.keepLink({ ...link, stamp: stampOf(await link.handle.getFile()), base: null })
+      await this.keepLink({ ...link, stamp: stampOf(await link.handle.getFile()), states: [] })
       this.clean = null
       await this.sync()
     })
@@ -1154,8 +1188,21 @@ export class SharedFiles {
   /** Ask which of two states stays. */
   private choose({ file, mine, theirs, base, merged }: Dispute): Promise<Choice> {
     this.asking = true
-    const words = (m: ModelInput) =>
-      base ? 'Changes: ' + inWords(base, m) : m === theirs ? 'The difference: ' + inWords(mine, theirs) : ''
+    const lines = (m: ModelInput) => {
+      if (!base && m === mine) return [el('p', {}, capabilities(m))]
+      const from = base ?? mine
+      const d = changes(from, m)
+      const more = d.lines.length - 4
+      return [
+        el('p', {}, (base ? 'Changes: ' : 'The difference: ') + inWords(from, m, d)),
+        el(
+          'ul',
+          {},
+          ...d.lines.slice(0, 4).map((l) => el('li', {}, l.text)),
+          more > 0 && el('li', {}, 'And ' + more.toLocaleString('en-GB') + ' more'),
+        ),
+      ]
+    }
     return new Promise<Choice>((done) => {
       let choice: Choice = 'later'
       const pick = (c: Choice) => () => {
@@ -1168,7 +1215,7 @@ export class SharedFiles {
           'section',
           {},
           el('h3', {}, title),
-          el('p', {}, words(m) || plural(createAtlas(m).full.total, 'capability', 'capabilities')),
+          lines(m),
           el('button', { type: 'button', onclick: pick(c) }, label),
         )
       const dialog = el(

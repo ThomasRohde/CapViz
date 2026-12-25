@@ -80,7 +80,7 @@ export function difference(before: Atlas, after: Atlas): Difference {
       renamed.length.toLocaleString('en-GB') + (renamed.length === 1 ? ' new name' : ' new names'),
     extra && plural(extra, 'new column'),
     gone && plural(gone, 'column') + ' removed',
-    links && plural(links, 'link'),
+    links && plural(links, 'link') + ' changed',
   ].filter((p): p is string => !!p)
   const lines = [
     ...added.map((d) => ({ id: d.id, text: 'New: ' + d.name })),
@@ -99,10 +99,12 @@ export function difference(before: Atlas, after: Atlas): Difference {
   return { parts, lines }
 }
 
+const bare = ({ baseline: _, ...m }: ModelInput) => m
+/** The same for two models. */
+export const changes = (before: ModelInput, after: ModelInput) =>
+  difference(whole(bare(before)), whole(bare(after)))
 /** The difference as a short text: `12 values, 3 moved`. */
-export function inWords(before: ModelInput, after: ModelInput, d?: Difference) {
-  const bare = ({ baseline: _, ...m }: ModelInput) => m
-  const { parts } = d ?? difference(whole(bare(before)), whole(bare(after)))
+export function inWords(before: ModelInput, after: ModelInput, { parts } = changes(before, after)) {
   if (parts.length) return parts.join(', ')
   return same(bare(before), bare(after)) ? 'No changes' : 'Small changes, such as the order or a text'
 }
