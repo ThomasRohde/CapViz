@@ -16,7 +16,8 @@ export interface Difference {
   lines: { id: string; text: string }[]
 }
 
-const text = (v: unknown): string =>
+/** A value in a sentence. */
+export const inText = (v: unknown): string =>
   v === undefined
     ? 'empty'
     : typeof v === 'number'
@@ -106,7 +107,7 @@ export function difference(before: Atlas, after: Atlas): Difference {
     ...renamed.map((d) => ({ id: d.id, text: d.before + ' is now ' + d.name })),
     ...steps.map((s) => ({
       id: s.id,
-      text: s.name + ', ' + s.label + ': ' + text(s.from) + ' to ' + text(s.to),
+      text: s.name + ', ' + s.label + ': ' + inText(s.from) + ' to ' + inText(s.to),
     })),
   ]
   return { parts, lines }
