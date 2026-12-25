@@ -22,7 +22,7 @@ interface Part {
 interface Reading {
   size: number
   parts: readonly Part[]
-  /** A name without a word such as `in` before it. Alone, it is a search and not a filter. */
+  /** One name without a word such as `in` or `owner` before it. Alone, it is a search and not a filter. */
   bare?: boolean
 }
 type Reader = (i: number) => Reading | undefined
@@ -34,6 +34,7 @@ const tokens = (text: string): { word: string; owns: boolean }[] =>
   [
     ...text
       .replace(/&/g, ' and ')
+      .replace(/\b(eur|usd|dkk|sek|nok|gbp|chf|kr)(?=\d)/gi, '$1 ')
       .replace(/(\d)(m|mn|mio|bn|k)\b/gi, '$1 $2')
       .matchAll(
         /\d{4}-\d\d(?:-\d\d)?(?![\d-])|\d+(?:[.,]\d+)*(?![\p{L}])|(?:\p{L}|\p{M}|\p{N})+(?:['’]\p{L}+)?|<=|>=|[%<>=≥≤,;]/gu,
@@ -62,6 +63,8 @@ const asks = set(
 /** Orders to the program, and not a part of the choice. */
 const orders: readonly RegExp[] = [
   /^\s*(can|could|would|will) you\b/i,
+  // `What capabilities have a low maturity?` asks for a choice, and `What do we spend?` does not.
+  /^\s*what (?=(capabilities|ones)\b)/i,
   /^\s*(how many|what are (?=(the|our|my|all)\b))/i,
   /\b(on|in|onto) (the|my|our|this) (map|picture|view|model|slide|drawing|chart|list)\b/gi,
   /\b(mark|show|highlight|colour|color|list) (them|those|these|it)\b(?! (that|which|of|in|with))/gi,
@@ -289,19 +292,24 @@ function namesIn(atlas: Atlas, word: string): Names | undefined {
   return atlas.memo('filter words ' + word, () => {
     const column = word === 'domain' || word === 'in' ? columnOf(atlas, word) : byRole(atlas, word)
     if (!column) return undefined
+    const groups = atlas.full.nodes.filter((n) => n.children.length)
     const own =
       word === 'domain'
         ? [...new Set(atlas.leaves.flatMap((n) => [n.domain.name, ...(column.also?.(n) ?? [])]))]
         : word === 'in'
-          ? [
-              ...new Set(
-                atlas.full.nodes.filter((n) => n.children.length && n.depth > 1).map((n) => n.name),
-              ),
-            ]
+          ? [...new Set(groups.filter((n) => n.depth > 1).map((n) => n.name))]
           : column.set
             ? column.set.items.filter((i) => i.nodes.length).map((i) => i.name)
             : [...namesOf(atlas, column).values()]
-    const all = own.map((name): Name => ({ name, words: wordsOf(name) })).filter((n) => n.words.length)
+    // The picture shows `Lending`, so a person writes that and not `Lending operations`.
+    const shorts =
+      word === 'domain' || word === 'in'
+        ? groups.filter((n) => n.short !== n.name && own.includes(n.name) && !own.includes(n.short))
+        : []
+    const all = [
+      ...own.map((name): Name => ({ name, words: wordsOf(name) })),
+      ...shorts.map((n): Name => ({ name: n.name, words: wordsOf(n.short) })),
+    ].filter((n) => n.words.length)
     const first = new Map<string, Name[]>()
     const any = new Map<string, Name[]>()
     const add = (map: Map<string, Name[]>, w: string, n: Name) => {
@@ -392,11 +400,20 @@ class Phrase {
   /** One name or more of them, such as `Anna Berg and Chen Wei`. */
   private names(i: number, places: readonly string[]): Reading | undefined {
     const at = this.skip(i, 'the|our|a')
-    // `in the domain Payments` and `in the Payments domain`. A full name is stronger, such as `Technology and data`.
+    // `in the domain Payments` and `in the Payments domain`. A full name is stronger than a part of one, and the
+    // longest name wins: `Technology and data`, `Group risk`, and `the product Card payment`.
     const own = this.thing(at)
-    const tries = [
+    const reach = ({ p, start }: { p: string; start: number }) => {
+      const found = this.nameIn(start, p, false)
+      return found ? start + found.size : 0
+    }
+    const full = [
       ...places.filter((p) => !p.endsWith('?')).map((p) => ({ p, start: at })),
-      ...(own ? [own.role, own.role + '?'].map((p) => ({ p, start: at + own.size })) : []),
+      ...(own ? [{ p: own.role, start: at + own.size }] : []),
+    ]
+    const tries = [
+      ...full.sort((a, b) => reach(b) - reach(a)),
+      ...(own ? [{ p: own.role + '?', start: at + own.size }] : []),
       ...places.filter((p) => p.endsWith('?')).map((p) => ({ p, start: at })),
     ]
     for (const { p, start } of tries) {
@@ -405,16 +422,19 @@ class Phrase {
       if (!first) continue
       const values = [...first.values]
       let end = start + first.size
+      let many = false
       for (;;) {
         const joint = this.is(end, 'and|or|,|, and|, or|and in|or in|and of|or of|as well as')
         const next = joint ? this.nameIn(this.skip(end + joint, 'the'), word, word === 'units') : undefined
         if (!next) break
         values.push(...next.values)
+        many = true
         end = this.skip(end + joint, 'the') + next.size
       }
       const after = this.thing(end)
       if (after && (after.role === word || (word === 'in' && after.role === 'domain'))) end += after.size
-      return { size: end - i, parts: [this.either(first.column, values)] }
+      const bare = start === at && !many
+      return { size: end - i, parts: [this.either(first.column, values)], bare }
     }
     return undefined
   }
@@ -449,6 +469,8 @@ class Phrase {
     for (let size = 5; size > 0; size--) {
       const w = this.words.slice(i, i + size)
       if (w.length < size || quiet.has(w[0]) || quiet.has(w[size - 1])) continue
+      // `plain` takes a sign away, and then `maturity >` is the name of a column.
+      if (w.some((x) => /^[<>=≤≥,;]/.test(x))) continue
       const text = w.join(' ')
       for (const word of [text, text.replace(/s$/, '')]) {
         const p = plain(word)
@@ -468,11 +490,17 @@ class Phrase {
   /** An amount in the unit of the column. `5 million` is 5 for a column in million euro. */
   private amount(i: number, column: Column): { size: number; value: string } | undefined {
     const mean = this.is(i, 'average|the average|mean|the mean')
-    if (mean) return column.kind === 'number' ? { size: mean, value: 'average' } : undefined
-    const n = this.count(i)
+    // `The average of Payments` is not the average of the model.
+    if (mean)
+      return column.kind === 'number' && !this.is(i + mean, 'of')
+        ? { size: mean, value: 'average' }
+        : undefined
+    // `EUR 10 million`
+    const coin = money.has(this.words[i]) ? 1 : 0
+    const n = this.count(i + coin)
     if (n === undefined) return undefined
     const unit = wordsOf(column.unit)
-    let [size, factor, timed] = [1, 1, 0]
+    let [size, factor, timed] = [coin + 1, 1, 0]
     for (; this.words[i + size] !== undefined; size++) {
       const w = this.words[i + size]
       if (Object.hasOwn(scales, w)) factor *= scales[w]
@@ -534,8 +562,16 @@ class Phrase {
         const size = this.is(end, phrases)
         if (size && orderIn(this.atlas, column)) return done(end + size, part(sign, safe(word.value)))
       }
-      if (!orderIn(this.atlas, column) || !this.is(from, 'low|high'))
-        return done(end, part('=', safe(word.value)))
+      const values = [word.value]
+      let last = end
+      for (;;) {
+        const next = this.is(last, 'or') ? this.nameOf(last + 1, column) : undefined
+        if (!next) break
+        values.push(next.value)
+        last += 1 + next.size
+      }
+      if (values.length > 1 || !orderIn(this.atlas, column) || !this.is(from, 'low|high'))
+        return done(last, part('=', values.map(safe).join(' or ')))
     }
     const very = this.is(from, 'very|extremely|too')
     const [low, high] = [
@@ -550,7 +586,17 @@ class Phrase {
       const size = this.is(end, phrases)
       if (size) return { size: end + size - i, parts: [{ column: column.key, sign, value }] }
     }
-    return { size: end - i, parts: [{ column: column.key, sign: '=', value }] }
+    // `maturity 1 or 2`, but not `maturity 1 or 2 or more`
+    const values = [value]
+    for (;;) {
+      const joint = this.is(end, 'or|,')
+      const next = joint ? this.amount(end + joint, column) : undefined
+      if (!next || next.value === 'average') break
+      if (signsAfter.some(([w]) => this.is(end + joint + next.size, w))) break
+      values.push(next.value)
+      end += joint + next.size
+    }
+    return { size: end - i, parts: [{ column: column.key, sign: '=', value: values.join(' or ') }] }
   }
   /** A value of a category that is here, such as `Use theirs`. */
   private nameOf(i: number, column: Column): { size: number; value: string } | undefined {
@@ -922,7 +968,8 @@ class Phrase {
     }
     for (const [phrases, sign] of signsBefore.slice(0, 4)) {
       const size = this.is(i, phrases)
-      if (!size || this.count(i + size) === undefined) continue
+      const coin = size && money.has(this.words[i + size]) ? 1 : 0
+      if (!size || this.count(i + size + coin) === undefined) continue
       for (let k = 1; k < 5; k++) {
         const m = this.measure(this.skip(i + size + k, 'of|in'))
         const n = m && this.amount(i + size, m.column)
@@ -932,6 +979,11 @@ class Phrase {
           parts: [{ column: m.column.key, sign, value: n.value }],
         }
       }
+      // `More than 10 million euro` can only be the cost.
+      const cost = this.column('cost')
+      const n = cost && this.amount(i + size, cost)
+      if (n && this.words.slice(i + size, i + size + n.size).some((w) => money.has(w)))
+        return { size: size + n.size, parts: [{ column: cost.key, sign, value: n.value }] }
     }
     const m = this.measure(i)
     if (!m) return undefined
@@ -985,7 +1037,7 @@ class Phrase {
   /** `of Anna`, `in Payments`, `supported by SAP`, `that SAP supports`, `with fraud in the name` */
   private name: Reader = (i) => {
     const grown = (size: number, found: Reading | undefined): Reading | undefined =>
-      found && { ...found, size: size + found.size }
+      found && { size: size + found.size, parts: found.parts }
     const title = this.is(i, 'with|has|have|called|named')
     if (title) {
       const called = this.is(i, 'called|named') > 0
@@ -1004,7 +1056,7 @@ class Phrase {
     for (const [role, { does }] of Object.entries(verbs)) {
       const found = this.names(i, [role, role + '?'])
       const verb = found ? this.is(i + found.size, does) : 0
-      if (verb) return { ...found!, size: found!.size + verb }
+      if (verb) return { size: found!.size + verb, parts: found!.parts }
     }
     const passive = this.done(i)
     if (passive) {
@@ -1035,7 +1087,10 @@ class Phrase {
   /** `the Payments capabilities`, `the ones to eliminate` */
   private bare: Reader = (i) => {
     const found = this.names(i, looks.bare)
-    if (found) return { ...found, bare: true }
+    if (found) return found
+    // `Anna and Jonas`. A part of one name, such as `Anna` alone, can be anything.
+    const people = namesIn(this.atlas, 'units')?.first.has(this.words[i]) && this.names(i, ['units?'])
+    if (people && !people.bare) return people
     const to = this.is(i, 'to')
     const values = [...this.atlas.measures.values()]
       .filter((m) => m.type === 'category')
@@ -1155,6 +1210,16 @@ function joined(atlas: Atlas, parts: readonly Part[]): Part[] | undefined {
 /** The filter in the words of a person, such as `the weak and important ones of Anna`. */
 export function wordsToFilter(words: string, given: Atlas): Filter | undefined {
   const atlas = given.options.level === undefined ? given : given.with({ level: undefined })
+  // The name of a capability is a search, also when it is `Weak signals` or `High value payments`.
+  const titles = atlas.memo(
+    'filter titles',
+    () => new Set(atlas.full.nodes.flatMap((n) => [key(n.name), key(n.short)])),
+  )
+  if (titles.has(key(words))) return undefined
+  // The reader does not know a minus. `The weak ones and the important ones` are two choices, and not one.
+  if (/(^|[\s<>=])[-−–]\s*\d/.test(words)) return undefined
+  if (/\b(ones|capabilities)\s*,?\s+and\s+(the\s+)?\S+\s+(ones|capabilities)\b/i.test(words))
+    return undefined
   let text = words.normalize('NFC').replace(/[.!?](\s|$)/g, ' , ')
   for (const order of orders) text = text.replace(order, ' ')
   const all = tokens(text)

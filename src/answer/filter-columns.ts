@@ -109,7 +109,7 @@ const facts: Readonly<Record<string, (atlas: Atlas) => Omit<Column, 'key' | 'uni
     one: 'group',
     kind: 'place',
     of: (n) => above(atlas, n).at(-1)?.name,
-    also: (n) => above(atlas, n).flatMap((p) => [p.name, p.id]),
+    also: (n) => above(atlas, n).flatMap((p) => [p.name, p.short, p.id]),
   }),
   parent: () => ({ title: 'Parent', one: 'parent', kind: 'words', of: (n) => n.parent?.name }),
   needs: (atlas) => ({

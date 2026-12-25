@@ -28,7 +28,17 @@ export interface Test {
   help?: string
 }
 
-const signs = /<=|>=|!=|=|<|>|~/
+const signs = /<=|>=|!=|<>|==|=>|=<|=|<|>|~|≤|≥|≠/
+/** Other ways to write a sign. `=>` is not `=` with the value `>3`. */
+const usual: Readonly<Record<string, Sign>> = {
+  '<>': '!=',
+  '==': '=',
+  '=>': '>=',
+  '=<': '<=',
+  '≤': '<=',
+  '≥': '>=',
+  '≠': '!=',
+}
 const joints = /\s+(and|&&|or|\|\|)\s+/gi
 
 // From text to parts -------------------------------------------------------------------------------
@@ -56,7 +66,7 @@ function headOf(atlas: Atlas, text: string): Head | undefined {
   const word = text.slice(0, Math.max(0, at)).trim()
   if (!word) return undefined
   const [sign] = signs.exec(text.slice(at))!
-  return { word, sign: sign as Sign, size: at + sign.length }
+  return { word, sign: usual[sign] ?? (sign as Sign), size: at + sign.length }
 }
 
 /** The places that are between quotation marks. Only a value can start with one. */
@@ -78,11 +88,14 @@ function pieces(atlas: Atlas, text: string): Piece[] {
   let either = false
   for (;;) {
     const head = headOf(atlas, text.slice(from))
-    if (!head)
+    if (!head) {
+      const rest = text.slice(from).trim()
       throw new ModelError(
         'wrong-value',
-        `A filter needs a column, a sign and a value, such as "maturity<3". The signs are = != < <= > >= ~. It is ${text.slice(from).trim()}`,
+        `A filter needs a column, a sign and a value, such as "maturity<3". The signs are = != < <= > >= ~.` +
+          (rest && ` It is ${rest}`),
       )
+    }
     const start = from + head.size
     const cuts = [...text.matchAll(joints)]
       .filter((m) => m.index >= start && !own(m.index))
@@ -210,7 +223,25 @@ function testOf(atlas: Atlas, { word, sign, value }: Piece): Test {
       ...new Set(valuesIn(wish, isName).map((s) => (sign === '~' ? s : (names?.get(key(s)) ?? s)))),
     ]
     const keys = wishes.map((s) => key(s))
-    const numbers = wishes.map((s) => (names ? undefined : numberIn(s, unit)))
+    const numbers = wishes.map((s) => (kind === 'number' ? numberIn(s, unit) : undefined))
+    // A name can be gone next month, but `maturity=High` can never fit a number.
+    const odd = names
+      ? undefined
+      : wishes.find(
+          (s, i) =>
+            numbers[i] === undefined &&
+            !(kind === 'date' && isDay(s)) &&
+            !atlas.leaves.some(
+              (n) => typeof column.of(n) === 'string' && key(String(column.of(n))) === key(s),
+            ),
+        )
+    if (odd !== undefined && sign !== '~')
+      throw new ModelError(
+        'wrong-value',
+        `${column.title} has ${kind === 'date' ? 'dates' : 'numbers'}, and "${odd}" is not one. ` +
+          `It has: ${valuesOf(atlas, column)}`,
+        column.key,
+      )
     const same = (v: unknown) =>
       typeof v === 'number' && numbers.some((x) => x !== undefined)
         ? numbers.some((x) => x !== undefined && near9(x, v))
@@ -226,7 +257,7 @@ function testOf(atlas: Atlas, { word, sign, value }: Piece): Test {
         numbers[i] !== undefined
           ? withUnit(numbers[i], unit)
           : kind === 'date' && isDay(s)
-            ? dateText(s)
+            ? (s.length < 10 && !i ? 'in ' : '') + dateText(s)
             : s,
       ),
     )
@@ -239,7 +270,7 @@ function testOf(atlas: Atlas, { word, sign, value }: Piece): Test {
           : `${not ? 'not ' : ''}in ${shown}`
         : `${one} ${not ? 'not ' : sign === '~' ? 'contains ' : ''}${shown}`,
       (n) => has(n) !== not,
-      lost.length ? { help: absent(column, lost[0], [...names!.values()]) } : {},
+      lost.length ? { help: absent(atlas, column, lost[0], [...names!.values()]) } : {},
     )
   }
 
@@ -300,7 +331,10 @@ function testOf(atlas: Atlas, { word, sign, value }: Piece): Test {
             .join(''),
         column.key,
       )
-    throw new ModelError('wrong-value', `The sign ${sign} needs a number or a date, and not "${text}"`)
+    throw new ModelError(
+      'wrong-value',
+      `The sign ${sign} needs a number or a date${text ? `, and not "${text}"` : ' after it'}`,
+    )
   }
   // A column with words such as High and Low would give no capability, and that is not the answer.
   if (!has(date ? 'string' : 'number') || (date && kind === 'set')) throw no(date ? 'dates' : 'numbers')
@@ -336,8 +370,12 @@ function testOf(atlas: Atlas, { word, sign, value }: Piece): Test {
 /** A capability without an owner has one that nobody wrote down. One without a system has none. */
 const owners = (column: Column) => column.set?.role === 'units'
 
-function absent(column: Column, value: string, names: readonly string[]): string {
+function absent(atlas: Atlas, column: Column, value: string, names: readonly string[]): string {
   const { kind, one } = column
+  if (column.key === 'domain') {
+    const group = namesOf(atlas, columnOf(atlas, 'in')).get(key(value))
+    if (group !== undefined) return `There is no ${one} ${value}. It is a group, so use in=${safe(group)}.`
+  }
   return `${kind === 'place' ? `There is no ${one} ${value}` : `No capability has the ${one} ${value}`}.${meant(value, names)}`
 }
 
@@ -348,6 +386,8 @@ function rankIn(text: string): Rank | undefined {
   const way = /^(highest|top|largest)$/i.test(word) ? 'highest' : 'lowest'
   return { way, ...(count && { count: Number(count) }), ...(percent && { percent: true }) }
 }
+/** The name of a column after a word such as `latest`, so not `the latest last assessment`. */
+export const ranking = ({ kind, one }: Column) => (kind === 'date' ? one.replace(/^last /, '') : one)
 function ranked(
   atlas: Atlas,
   column: Column,
@@ -375,8 +415,8 @@ function ranked(
   return make(
     way + (count === undefined ? '' : ` ${count}${percent ? '%' : ''}`),
     count === undefined
-      ? `the ${word} ${column.one}`
-      : `the ${percent ? `${count}%` : amount(count)} with the ${word} ${column.one}`,
+      ? `the ${word} ${ranking(column)}`
+      : `the ${percent ? `${count}%` : amount(count)} with the ${word} ${ranking(column)}`,
     (n) => size(n) !== undefined,
     { rank, unknown: (n) => size(n) === undefined },
   )
