@@ -162,7 +162,13 @@ export const contact = defineView({
       const x = x0 + ((a + b) / 2) * s
       const room = (b - a) * s * 1.75
       const up = i % 2
-      const name = c.text.fit(q.short, { width: room, height: 16, max: 13, min: 8.5, lines: 1 })
+      const name = c.text.fit(q.short, {
+        width: room,
+        height: 16,
+        max: 13,
+        min: c.width < 1000 ? 8.5 : 9.5,
+        lines: 1,
+      })
       if (!name) return
       const y = y0 - 15 - (up ? 16 : 0)
       const edge = Math.max(name.width / 2, Math.min(c.width - name.width / 2, x))
@@ -320,7 +326,8 @@ export const contact = defineView({
           ', with ' +
           count(top.links, 'link') +
           '.',
-        [top.a, top.b],
+        // A domain without groups has one that the atlas made. The domain stands for it.
+        [top.a, top.b].map((x) => (x.implicit ? x.domain : x)),
       )
     c.description =
       'A triangle heat map of the links between ' + size + ' capabilities' + atLevel(c.atlas) + '.'
