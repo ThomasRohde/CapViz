@@ -1,6 +1,6 @@
 import type { Node } from '../model/types.js'
 import { mean } from '../scene/geometry.js'
-import { allLowest, article, complete, isWhole, missing } from './jigsaw-facts.js'
+import { allLowest, article, canBeRight, complete, isWhole, missing, percent } from './jigsaw-facts.js'
 import type { Fact, Kinds } from './jigsaw-facts.js'
 import { lower } from './parts.js'
 import { count, decimal, list } from './view.js'
@@ -11,7 +11,6 @@ import type { Context } from './view.js'
 const capabilities = (n: number) => count(n, 'capability', 'capabilities')
 /** "1 of 4 has", "3 of 4 have". */
 const have = (n: number) => (n === 1 ? 'has' : 'have')
-const percent = (part: number) => Math.floor(part * 100 + 1e-9) + '%'
 /** Values of the scale from which a capability is important: three quarters of the way up. */
 const important = 0.75
 
@@ -42,15 +41,21 @@ function empty(c: Context, fact: Fact): Node[] {
 
 /** The kind with the most holes. A few capabilities have their names in the sentence. */
 const hole = (fact: Fact, lost: readonly Node[]) =>
-  lost.length > 3
+  (lost.length > 3
     ? 'The largest hole: ' + decimal(lost.length) + ' have no ' + fact.noun
     : (lost.length === 1 ? 'This one has no ' : 'These have no ') +
       fact.noun +
       ': ' +
-      list(lost.map((l) => l.name))
+      list(lost.map((l) => l.name))) +
+  '.' +
+  (canBeRight(fact)
+    ? lost.length > 3
+      ? ' For some of them, that can be right.'
+      : ' That can be right.'
+    : '')
 
-/** One value for a full group fills many holes, so this is the first thing to do. */
-function groups(c: Context, facts: readonly Fact[], weight: (n: Node) => number) {
+/** One owner for a full group gives many facts, so this is the first thing to do. The result is these groups. */
+function groups(c: Context, facts: readonly Fact[], weight: (n: Node) => number): Node[] {
   const size = (list: readonly Node[]) => list.reduce((a, n) => a + n.leaves.length, 0)
   const all = facts
     .filter((f) => f.id !== 'links')
@@ -60,7 +65,7 @@ function groups(c: Context, facts: readonly Fact[], weight: (n: Node) => number)
   const best =
     all.find((q) => q.fact.icon === 'owner' && !q.fact.measure) ??
     all.sort((a, b) => size(b.nodes) - size(a.nodes))[0]
-  if (!best) return
+  if (!best) return []
   const { fact, nodes } = best
   nodes.sort((a, b) => weight(b) * b.leaves.length - weight(a) * a.leaves.length)
   const who = fact.icon === 'owner' && !fact.measure
@@ -69,24 +74,28 @@ function groups(c: Context, facts: readonly Fact[], weight: (n: Node) => number)
     (who ? 'Nobody owns ' : 'No ' + fact.noun + ' at all in ') +
       (nodes.length > 1 ? count(nodes.length, 'group') + ': ' : '') +
       named(nodes) +
-      '. ' +
-      (fact.measure ? 'A value' : 'One ' + fact.noun) +
-      ' for ' +
-      first.name +
-      ' fills ' +
-      count(first.leaves.length, 'hole') +
-      '.',
+      '.' +
+      // The capabilities in a group get its items, but not its values.
+      (fact.measure
+        ? ''
+        : ' One ' +
+          fact.noun +
+          ' for ' +
+          first.name +
+          ' adds ' +
+          count(first.leaves.length, 'missing fact') +
+          '.'),
     shown(c, nodes),
   )
+  return nodes
 }
 
-/** A fact that is missing in one domain much more than in the others. */
-function domain(c: Context, facts: readonly Fact[]) {
-  const domains = c.atlas.domains.map((d) => ({
-    d,
-    inside: c.atlas.full.find(d.id)!.leaves,
-  }))
-  if (domains.length < 2) return
+/** A fact that is missing in one domain much more than in the others. `told` has its own sentence already. */
+function domain(c: Context, facts: readonly Fact[], told: readonly Node[]) {
+  const domains = c.atlas.domains
+    .map((d) => ({ d, inside: c.atlas.full.find(d.id)!.leaves }))
+    .filter(({ d }) => !told.some((n) => n.id === d.id))
+  if (c.atlas.domains.length < 2) return
   const total = allLowest(c).length
   let best: { score: number; d: Node; fact: Fact; lost: Node[]; all: number } | undefined
   for (const fact of facts) {
@@ -107,7 +116,7 @@ function domain(c: Context, facts: readonly Fact[]) {
       ' has no ' +
       fact.noun +
       ' for ' +
-      decimal(lost.length) +
+      (lost.length === all ? 'any' : decimal(lost.length)) +
       ' of its ' +
       capabilities(all) +
       (fact.measure ? ', so a view of ' + fact.noun + ' leaves them out.' : '.'),
@@ -132,22 +141,24 @@ function start(c: Context, facts: readonly Fact[], wanting: readonly Node[]) {
   const holder = c.atlas.visible(first.id)!
   const nouns = holes(first).map((f) => 'no ' + f.noun)
   const which = lower(m.label) + ' ' + decimal(border) + ' or more '
+  const only = facts.length === 1 ? facts[0].noun : undefined
+  const units = c.set('units')
+  const owners = units ? full.sets.get(units.id)!.items.filter((i) => i.nodes.includes(first)) : []
   c.find(
     (open.length === top.length
-      ? 'No capability with ' + which + 'is complete'
+      ? 'No capability with ' + which + (only ? 'has ' + article(only) : 'is complete')
       : decimal(open.length) +
         ' of the ' +
         capabilities(top.length) +
         ' with ' +
         which +
-        (open.length === 1 ? 'is' : 'are') +
-        ' not complete') +
+        (only ? have(open.length) + ' no ' + only : (open.length === 1 ? 'is' : 'are') + ' not complete')) +
       '. Start with ' +
       first.name +
       (holder.id === first.id ? '' : ', in ' + holder.name) +
-      ': it has ' +
-      list(nouns) +
-      '.',
+      (only ? '' : ': it has ' + list(nouns)) +
+      '.' +
+      (owners.length === 1 ? ' Its owner is ' + owners[0].name + '.' : ''),
     shown(c, open),
   )
 }
@@ -203,13 +214,34 @@ function faults(c: Context): boolean {
   return !!single.length
 }
 
-export function say(c: Context, { facts, bare }: Kinds, chosen: Fact | undefined) {
+/** Whole kinds of facts that are not in the model. No hole shows them, so a sentence must do it. */
+function kinds(c: Context, absent: readonly string[]) {
+  if (absent.length)
+    c.find(
+      'No capability has ' +
+        absent
+          .map(article)
+          .join(', ')
+          .replace(/, ([^,]*)$/, ' or $1') +
+        '. The puzzle leaves ' +
+        (absent.length === 1 ? 'this kind of fact' : 'these kinds of facts') +
+        ' out.',
+      c.atlas.domains,
+    )
+}
+
+export function say(c: Context, all: Kinds, chosen: Fact | undefined) {
+  sentences(c, all, chosen)
+  c.findings.splice(4)
+}
+
+function sentences(c: Context, { facts, bare, absent }: Kinds, chosen: Fact | undefined) {
   const only = chosen ?? (facts.length === 1 ? facts[0] : undefined)
   const all = allLowest(c)
   const total = all.length
   const where = isWhole(c) ? '' : ' at the lowest level'
   const part = c.atlas.options.focus === undefined ? 'The model' : 'This part'
-  const kinds = 'all ' + facts.length + ' kinds of facts'
+  const every = (facts.length === 2 ? 'both' : 'all ' + facts.length) + ' kinds of facts'
   const m = c.maybe('importance')
   // A capability without an importance counts as one in the middle.
   const weight = (n: Node) => (m ? (m.part(n) ?? 0.5) + 0.1 : 1)
@@ -229,15 +261,18 @@ export function say(c: Context, { facts, bare }: Kinds, chosen: Fact | undefined
   const wanting = all.filter((l) => !good.has(l))
   if (!wanting.length) {
     c.find(
-      'Nothing is missing: ' +
+      (absent.length && !chosen ? '' : 'Nothing is missing. ') +
         (total === 1
-          ? 'the only capability has '
-          : 'each of the ' + capabilities(total) + where + ' has ') +
-        (only ? 'a value for ' + lower(only.label) : kinds) +
-        '.',
+          ? 'The only capability has '
+          : 'Each of the ' + capabilities(total) + where + ' has ') +
+        (only ? article(only.noun) : every) +
+        (absent.length && !chosen ? ' that the model uses.' : '.'),
       c.atlas.domains,
     )
-    if (!chosen) faults(c)
+    if (!chosen) {
+      kinds(c, absent)
+      faults(c)
+    }
     return
   }
   if (only) {
@@ -253,7 +288,8 @@ export function say(c: Context, { facts, bare }: Kinds, chosen: Fact | undefined
             only.noun +
             '. That is ' +
             percent(wanting.length / total) +
-            '.'
+            '.' +
+            (canBeRight(only) ? ' For some of them, that can be right.' : '')
         : (total === 1
             ? 'The only capability has no '
             : 'None of the ' + capabilities(total) + where + ' has ') +
@@ -261,10 +297,8 @@ export function say(c: Context, { facts, bare }: Kinds, chosen: Fact | undefined
             '.',
       shown(c, wanting),
     )
-    if (good.size) {
-      groups(c, [only], weight)
-      domain(c, [only])
-    }
+    if (!chosen) kinds(c, absent)
+    if (good.size) domain(c, [only], groups(c, [only], weight))
     if (!chosen) faults(c)
     if (only.id !== m?.id) start(c, [only], wanting)
     return
@@ -285,14 +319,14 @@ export function say(c: Context, { facts, bare }: Kinds, chosen: Fact | undefined
       ' ' +
       have(good.size || 1) +
       ' ' +
-      kinds +
+      every +
       '. ' +
-      hole(facts[worst], missing(c, facts[worst])) +
-      '.',
+      hole(facts[worst], missing(c, facts[worst])),
     shown(c, wanting),
   )
-  groups(c, facts, weight)
+  kinds(c, absent)
+  const told = groups(c, facts, weight)
   const bad = faults(c)
-  if (!bad) domain(c, facts)
+  if (!bad) domain(c, facts, told)
   start(c, facts, wanting)
 }

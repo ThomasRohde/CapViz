@@ -4,7 +4,16 @@ import type { Box } from '../scene/geometry.js'
 import { n, path, rect } from '../scene/node.js'
 import { groundOf } from '../scene/theme.js'
 import { exact } from './jigsaw-cut.js'
-import { article, complete, isWhole, kindsOf, lowest, missing } from './jigsaw-facts.js'
+import {
+  article,
+  canBeRight,
+  complete,
+  isWhole,
+  kindsOf,
+  lowest,
+  missing,
+  percent,
+} from './jigsaw-facts.js'
 import type { Fact } from './jigsaw-facts.js'
 import { below, cutOf, drawArea, drawHead, tonesOf } from './jigsaw-pieces.js'
 import type { Small, Tones } from './jigsaw-pieces.js'
@@ -79,7 +88,7 @@ function legends(c: Context, t: Tones, way: Way, only: Fact | undefined, plan: T
   const [there, gone] = only
     ? ['A capability with ' + article(only.noun), 'No ' + only.noun]
     : way === 'facts'
-      ? ['One fact of a capability', 'The model does not know it']
+      ? ['One fact of a capability', 'The model does not have it']
       : ['A capability with all facts', 'One or more facts are missing']
   const add = (label: string, marks: typeof hole) =>
     c.legends.push({ type: 'art', label, width: 24, height: 24, marks })
@@ -108,7 +117,7 @@ export const jigsaw = defineView({
   question: 'What does the model not know yet?',
   family: 'quality',
   guide:
-    'Below a name are the capabilities inside it, or its facts when nothing is inside. A piece with something missing is a hole. The trays count the most important kinds of missing facts. Select a tray to see one kind.',
+    'The pieces below a name are the capabilities inside it, or its facts when nothing is inside. A hole has something missing. It is a question, not always a fault. Select a tray to see one kind of fact.',
   ground: (t) => groundOf(t, '#4E3C31', '#2A211C'),
   limit: 110,
   most: 450,
@@ -202,7 +211,7 @@ export const jigsaw = defineView({
       const known = inside.filter((l) => good.has(l)).length
       return known === inside.length
         ? 'complete'
-        : Math.floor((known / inside.length) * 100) + '%' + (only ? ' known' : ' complete')
+        : percent(known / inside.length) + (!only ? ' complete' : canBeRight(only) ? ' have one' : ' known')
     }
     const by = clamp(c.height * 0.005, 2.5, 5)
     const some = cut.areas[Math.floor(cut.areas.length / 2)].small[0].box

@@ -140,7 +140,14 @@ export interface Kinds {
   others: number
   /** True when the model has names and nothing else. */
   bare: boolean
+  /** The kinds that most views need, and that no capability has. */
+  absent: string[]
 }
+/** A part as a percentage. It is 0 or 100 only when that is exactly true. */
+export const percent = (part: number) =>
+  (part <= 0 ? 0 : part >= 1 ? 100 : Math.min(99, Math.max(1, Math.round(part * 100)))) + '%'
+/** A capability can be right without a link or a system, so nobody can tell if such a hole is a fault. */
+export const canBeRight = (f: Fact) => f.icon === 'links' || f.icon === 'systems'
 
 /**
  * The kinds of facts that the puzzle shows, always in the same order: who, how good, how much, which systems and
@@ -172,11 +179,16 @@ export function kindsOf(data: Data): Kinds {
     .sort((a, b) => rank(a) - rank(b))
   const free = Math.max(0, mostFacts - list.length)
   for (const m of rest.slice(0, free)) list.push(ofMeasure(data, m, icons[m.role ?? ''] ?? 'other'))
+  const labels = [...measures.values()].map((m) => m.label.toLowerCase())
+  const absent = wish
+    .map(([icon, label]) => ({ icon, noun: one(label) }))
+    .filter((w) => !list.some((f) => f.icon === w.icon) && !labels.some((l) => l.includes(w.noun)))
+    .map((w) => w.noun)
   const others = Math.max(0, list.length - mostFacts) + Math.max(0, rest.length - free)
-  if (list.length) return { facts: list.slice(0, mostFacts), others, bare: false }
+  if (list.length) return { facts: list.slice(0, mostFacts), others, bare: false, absent }
   const nothing = { known: new Set<Node>(), text: () => undefined }
   const facts = wish.map(([icon, label]) => ({ id: icon, label, noun: one(label), icon, ...nothing }))
-  return { facts, others: 0, bare: true }
+  return { facts, others: 0, bare: true, absent: [] }
 }
 
 /** The capabilities of the lowest level that miss a fact. */
