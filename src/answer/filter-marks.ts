@@ -293,63 +293,69 @@ function numbers(
   const pills = new Used()
   texts.forEach((t) => used.add(t, 1.5))
   // A number can stand on the corner of a large place, but not on a small dot.
-  for (const { ring } of rings)
-    if (ring.box.width * ring.box.height < 8 * high * high) used.add(ring.box, 0.8)
+  const small = (b: Box) => b.width * b.height < 8 * high * high
+  for (const { ring } of rings) if (small(ring.box)) used.add(ring.box, 0.8)
+  for (const p of scene.places.values()) if (small(p)) used.add(p, 0.8)
   const top = Math.min(scene.figure.y, scene.height - high)
-  return rings
-    .flatMap(({ ring, count }) => (count === undefined ? [] : [{ box: ring.box, count }]))
-    .sort((a, b) => b.count - a.count)
-    .flatMap(({ box, count }) => {
-      const text = String(count)
-      const w = Math.max(high, text.length * size * 0.62 + size * 0.7)
-      const [x, y] = middle(box)
-      const [dx, dy] = [box.width / 2, box.height / 2]
-      const [ox, oy] = [w * 0.42, high * 0.42]
-      const spots = [
-        [x + dx, y - dy],
-        [x - dx, y - dy],
-        [x + dx, y + dy],
-        [x - dx, y + dy],
-        [x + dx + ox, y],
-        [x - dx - ox, y],
-        [x, y - dy - oy],
-        [x, y + dy + oy],
-        [x + dx + ox, y - dy - oy / 2],
-        [x - dx - ox, y - dy - oy / 2],
-        [x + dx + ox, y + dy + oy / 2],
-        [x - dx - ox, y + dy + oy / 2],
-      ].map(([cx, cy]) => ({
-        x: clamp(cx - w / 2, 0, Math.max(0, scene.width - w)),
-        y: clamp(cy - high / 2, top, scene.height - high),
-        width: w,
-        height: high,
-      }))
-      const cost = spots.map((s, i) => used.cost(s) + 3 * pills.cost(s) + i * 0.015 * w * high)
-      const spot = spots[cost.indexOf(Math.min(...cost))]
-      if (pills.cost(spot) > 0.2 * w * high) return []
-      pills.add(spot, 1)
-      return [
-        g(
-          {},
-          rect(spot.x, spot.y, w, high, {
-            rx: high / 2,
-            fill: color,
-            stroke: edge,
-            'stroke-width': 1.4 * k,
-          }),
-          h(
-            'text',
-            {
-              x: spot.x + w / 2,
-              y: spot.y + high / 2 + size * 0.35,
-              'font-size': size,
-              'font-weight': 700,
-              'text-anchor': 'middle',
-              fill: readable(color),
-            },
-            text,
+  return (
+    rings
+      // The line around a small dot already says that there is one.
+      .flatMap(({ ring: { box }, count }) =>
+        count === undefined || (count === 1 && small(box)) ? [] : [{ box, count }],
+      )
+      .sort((a, b) => b.count - a.count)
+      .flatMap(({ box, count }) => {
+        const text = String(count)
+        const w = Math.max(high, text.length * size * 0.62 + size * 0.7)
+        const [x, y] = middle(box)
+        const [dx, dy] = [box.width / 2, box.height / 2]
+        const [ox, oy] = [w * 0.42, high * 0.42]
+        const spots = [
+          [x + dx, y - dy],
+          [x - dx, y - dy],
+          [x + dx, y + dy],
+          [x - dx, y + dy],
+          [x + dx + ox, y],
+          [x - dx - ox, y],
+          [x, y - dy - oy],
+          [x, y + dy + oy],
+          [x + dx + ox, y - dy - oy / 2],
+          [x - dx - ox, y - dy - oy / 2],
+          [x + dx + ox, y + dy + oy / 2],
+          [x - dx - ox, y + dy + oy / 2],
+        ].map(([cx, cy]) => ({
+          x: clamp(cx - w / 2, 0, Math.max(0, scene.width - w)),
+          y: clamp(cy - high / 2, top, scene.height - high),
+          width: w,
+          height: high,
+        }))
+        const cost = spots.map((s, i) => used.cost(s) + 3 * pills.cost(s) + i * 0.015 * w * high)
+        const spot = spots[cost.indexOf(Math.min(...cost))]
+        if (pills.cost(spot) > 0.2 * w * high) return []
+        pills.add(spot, 1)
+        return [
+          g(
+            {},
+            rect(spot.x, spot.y, w, high, {
+              rx: high / 2,
+              fill: color,
+              stroke: edge,
+              'stroke-width': 1.4 * k,
+            }),
+            h(
+              'text',
+              {
+                x: spot.x + w / 2,
+                y: spot.y + high / 2 + size * 0.35,
+                'font-size': size,
+                'font-weight': 700,
+                'text-anchor': 'middle',
+                fill: readable(color),
+              },
+              text,
+            ),
           ),
-        ),
-      ]
-    })
+        ]
+      })
+  )
 }
