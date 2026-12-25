@@ -8,12 +8,17 @@ export interface Panel {
   show(box: HTMLElement): void
   /** A short text beside the label, such as the number of faults. */
   count?(): string | number | null
+  /** The view stays above the panel, because the panel marks capabilities in it. */
+  view?: boolean
+  /** Another panel opened, or the editor closed. */
+  hide?(): void
 }
 
 /** The tabs beside the editor. The first one is the live view, and the others are panels. */
 export class Side {
   private readonly panels: Panel[] = []
   private current = 'view'
+  private last: Panel | undefined
 
   /** `toggle` opens or closes the editor. A panel needs it, so `open` can open both. */
   constructor(private readonly toggle: (on: boolean) => void) {}
@@ -41,7 +46,10 @@ export class Side {
     const panel = this.editing ? this.panels.find((p) => p.id === this.current) : undefined
     get('side-tabs').hidden = !this.editing
     get('side').hidden = !panel
-    document.querySelector<HTMLElement>('.plate')!.hidden = !!panel
+    document.querySelector<HTMLElement>('.plate')!.hidden = !!panel && !panel.view
+    document.body.classList.toggle('both', !!panel?.view)
+    if (this.last !== panel) this.last?.hide?.()
+    this.last = panel
     if (this.editing) this.tabs()
     if (panel) panel.show(get('side'))
   }
