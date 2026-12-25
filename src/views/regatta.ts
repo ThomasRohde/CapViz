@@ -130,7 +130,7 @@ export const regatta = defineView({
       count(season.boats.length, 'boat') +
       ' in ' +
       count(plan.lanes.length, 'lane') +
-      ' sail to the right, each one to the flag at its target.'
+      '. Each boat sails to the right, to the flag at its target.'
   },
 })
 
@@ -306,9 +306,15 @@ function legend({ c, season, sea }: Stage) {
   if (states.has('arrived')) boat('At the target', 'arrived')
   if (season.items.length) art('End of a project', 12, buoy(6, 13, 3.6, sea, c.ink))
   art('Target', 14, flag(3, 20, 20, sea, c.ink))
+  // The signs stay the same when the time goes on, so that the water does not move.
+  if (season.history || season.moments.length > 1)
+    art(
+      season.history ? 'Way since the earlier version' : 'Way since today, when you move the time',
+      34,
+      wake(1, 34, 14, 17, sea),
+    )
   if (season.history) {
     const back = season.boats.some((b) => (b.before ?? -Infinity) > (b.now ?? Infinity))
-    art('Way since the earlier version', 34, wake(1, 34, 14, 17, sea))
     if (back) art('Went back', 26, drift(24, 1, 14, 22, c.theme.alert))
   }
 }

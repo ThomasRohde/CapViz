@@ -18,9 +18,9 @@ const names = (parts: readonly Part[], max = 3) =>
     max,
   )
 /** The way between two values in words. */
-const way = (a: number, b: number) => {
+const way = (a: number, b: number, unit = '') => {
   const digits = digitsFor(a, b)
-  return `from ${write(a, digits)} to ${write(b, digits)}`
+  return `from ${write(a, digits)} to ${write(b, digits)}${unit}`
 }
 /** The visible boats that hold some parts. */
 function holders(season: Season, parts: readonly Part[]): Node[] {
@@ -95,10 +95,12 @@ function ahead(c: Context, season: Season, last: number) {
   const { what, goal } = means(c, season)
   const { fleet, boats } = season
   const when =
-    last === never ? 'After all projects' : `At the end of the last project, in ${season.name(last, true)}`
+    last === never ? 'After all projects' : `By the end of the last project, in ${season.name(last, true)}`
   const { text } = longest(boats, (b) => placeAt(b, never))
+  const { unit } = c.measure('target')
+  const then = way(fleet.now!, placeAt(fleet, never)!, unit === '%' ? unit : '')
   c.find(
-    `${when}, ${what} goes ${way(fleet.now!, placeAt(fleet, never)!)}. The mean target is ${goal}.${text}`,
+    `${when}, ${what} goes ${then}. The mean target is ${goal}.${text}`,
     boats.filter((b) => b.parts.some((p) => p.legs.length)).map((b) => b.node),
   )
 }
@@ -115,8 +117,9 @@ function without(c: Context, season: Season) {
 
 function arrived(c: Context, season: Season) {
   const { what, now } = means(c, season)
+  const past = season.parts.some((p) => p.now !== undefined && p.goal !== undefined && p.now > p.goal)
   c.find(
-    `Each capability with known values is at its target now. T${what.slice(1)} is ${now}.`,
+    `Each capability with known values is at its target now${past ? ', or past it' : ''}. T${what.slice(1)} is ${now}.`,
     season.boats.map((b) => b.node),
   )
 }
@@ -217,13 +220,14 @@ function becalmed(c: Context, season: Season) {
     const parts = season.boats.filter((b) => b.node.domain === d && b.node !== d).flatMap((b) => b.parts)
     return parts.some((p) => p.gap > 0) && covered(parts) === 0
   })
-  if (!calm.length) return
+  // A gap that is the only one has its sentence already.
+  if (!calm.length || season.parts.filter((p) => p.gap > 0 && !p.legs.length).length < 2) return
   const text = list(
     calm.map((d) => d.short),
     calm.length === 4 ? 4 : 3,
   )
   c.find(
-    `No project closes a gap in ${text}. All boats with a gap lie still there.`,
+    `No project closes a gap in ${text}. All boats with a gap stand still there.`,
     calm.flatMap((d) => d.leaves),
   )
 }

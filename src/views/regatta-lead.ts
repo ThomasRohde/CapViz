@@ -46,38 +46,48 @@ export function drawLead({ c, season, plan, sea, step, time, chosen }: Stage): C
   const value = (v: number, px: number) =>
     c.label(px, y + small * 1.2, write(v, digits), small, { 'text-anchor': 'middle', 'font-weight': 700 })
 
-  // The words of the buoys: first the chosen project, and then from the last one back. A buoy without room
-  // has no words.
+  // The words of the buoys: first the chosen project, then the last one, and then the largest steps. A buoy
+  // without room has no words.
   const taken: [number, number][] = []
   const ends = season.items.filter((i) => endOf(i) > time)
-  const groups = together(ends, (i) => bow(endOf(i)), 12).reverse()
-  const mine = groups.filter((m) => m.all.includes(chosen!))
-  const buoys = [...mine, ...groups.filter((m) => !mine.includes(m))].map((m): Child => {
-    const own = chosen && m.all.includes(chosen)
-    const last = own ? chosen : m.all[m.all.length - 1]
+  const groups = together(ends, (i) => bow(endOf(i)), 12)
+  const rank = new Map(
+    groups.map((m, i) => {
+      const step = m.x - (groups[i - 1]?.x ?? x)
+      return [m, m.all.includes(chosen!) ? Infinity : i === groups.length - 1 ? 1e9 : step]
+    }),
+  )
+  const order = [...groups].sort((a, b) => rank.get(b)! - rank.get(a)!)
+  const isOwn = (m: (typeof groups)[number]) => !!chosen && m.all.includes(chosen)
+  const linesOf = (m: (typeof groups)[number]) => {
+    const last = isOwn(m) ? chosen! : m.all[m.all.length - 1]
     const date = season.name(endOf(last))
-    const lines =
-      own || m.all.length === 1
-        ? [last.name, date]
-        : [count(m.all.length, 'project'), (season.name(endOf(m.all[0])) === date ? '' : 'by ') + date]
-    const shown = [lines, lines.slice(1)].find((l) => {
-      const half = Math.max(...l.map((s) => c.text.width(s, small, own ? 700 : 500))) / 2
-      const span: [number, number] = [m.x - half, m.x + half]
-      if (
-        span[0] < x + 5 ||
-        span[1] > end - 6 ||
-        taken.some((t) => span[0] < t[1] + 8 && span[1] > t[0] - 8)
-      )
-        return false
-      taken.push(span)
-      return true
-    })
+    return isOwn(m) || m.all.length === 1
+      ? [last.name, date]
+      : [count(m.all.length, 'project'), (season.name(endOf(m.all[0])) === date ? '' : 'by ') + date]
+  }
+  // The names first. Then the dates take the room that is left.
+  const signs = new Map<(typeof groups)[number], string[]>()
+  for (const from of [0, 1])
+    for (const m of order) {
+      if (signs.has(m)) continue
+      const lines = linesOf(m).slice(from)
+      const half = Math.max(...lines.map((l) => c.text.width(l, small, isOwn(m) ? 700 : 500))) / 2
+      const [a, b] = [m.x - half, m.x + half]
+      if (a < x + 5 || b > end - 6 || taken.some((t) => a < t[1] + 8 && b > t[0] - 8)) continue
+      taken.push([a, b])
+      signs.set(m, lines)
+    }
+  const buoys = order.map((m): Child => {
+    const own = isOwn(m)
+    const last = own ? chosen! : m.all[m.all.length - 1]
+    const lines = signs.get(m)
     const r = clamp(hull * 0.055, 2.6, 6)
     return g(
       last === m.all[0] || own ? { 'data-set': 'project=' + (own ? '' : last.id) } : {},
       buoy(m.x, y, own ? r * 1.5 : r, sea, c.ink),
-      shown && [
-        c.lines(m.x, y - small * (0.4 + shown.length), shown, small, small * 1.1, {
+      lines && [
+        c.lines(m.x, y - small * (0.4 + lines.length), lines, small, small * 1.1, {
           'text-anchor': 'middle',
           'font-weight': own ? 700 : 500,
         }),
