@@ -1,6 +1,7 @@
 import type { Item, Node } from '../model/types.js'
+import { sum } from '../scene/geometry.js'
 import { lower } from './parts.js'
-import { covered, digitsFor, never, placeAt, write } from './regatta-course.js'
+import { covered, digitsFor, endOf, never, placeAt, write } from './regatta-course.js'
 import type { Boat, Part, Season } from './regatta-course.js'
 import type { Stage } from './regatta-plan.js'
 import { count, decimal, list } from './view.js'
@@ -39,16 +40,30 @@ export function tell(stage: Stage) {
     c.find(`No capability has a ${what} and a target, so no boat has a course.`)
     return
   }
+  if (stage.chosen) project(c, season, gaps, stage.chosen)
   if (step > 0) later(stage)
   else if (!gaps.length) arrived(c, season)
   else if (season.last === undefined) without(c, season)
   else ahead(c, season, season.last)
 
   if (season.planned && gaps.length) alone(c, season, gaps)
-  history(c, season)
-  if (step === 0) ended(c, season)
+  if (c.findings.length < 4) history(c, season)
+  if (step === 0 && c.findings.length < 4) ended(c, season)
   if (step === 0 && c.findings.length < 4) becalmed(c, season)
   if (c.findings.length < 4) unknown(c, season)
+}
+
+/** What one project does. */
+function project(c: Context, season: Season, gaps: readonly Part[], item: Item) {
+  const own = gaps.filter((p) => p.legs.some((l) => l.item === item))
+  const part = sum(own.map((p) => p.gap / p.legs.length)) / sum(gaps.map((p) => p.gap))
+  const when = item.end === undefined ? 'has no date' : `ends in ${season.name(item.end, true)}`
+  const share = part < 0.01 ? 'less than 1%' : Math.round(part * 100) + '%'
+  c.find(
+    `${item.name} ${when}. It moves ${count(own.length, 'capability', 'capabilities')}${levelOf(season)} and closes ` +
+      `${share} of the full gap.`,
+    holders(season, own),
+  )
 }
 
 /** The mean of all capabilities, and the mean target. */
@@ -117,7 +132,7 @@ function later({ c, season, step, time }: Stage) {
     `${/^After/.test(label) ? label : 'In ' + label}, ${what} is ${then}${today}. The mean target is ${goal}.`,
   )
 
-  const over = items.filter((i) => (i.end ?? never) <= time).length,
+  const over = items.filter((i) => endOf(i) <= time).length,
     left = items.length - over
   const reached = parts.filter((p) => p.legs.length && p.legs[p.legs.length - 1].to <= time)
   const done = over
@@ -200,7 +215,7 @@ function becalmed(c: Context, season: Season) {
   if (!season.items.length || domains.length < 2) return
   const calm = domains.filter((d) => {
     const parts = season.boats.filter((b) => b.node.domain === d && b.node !== d).flatMap((b) => b.parts)
-    return parts.some((p) => p.gap > 0) && covered({ parts }) === 0
+    return parts.some((p) => p.gap > 0) && covered(parts) === 0
   })
   if (!calm.length) return
   const text = list(
@@ -228,30 +243,33 @@ function unknown(c: Context, season: Season) {
   )
 }
 
-/** What the tooltip adds to the values of the model. */
-export function notes({ c, season, time }: Stage) {
-  for (const boat of season.boats) {
-    const { node, parts, stops, before, now } = boat
-    if (now === undefined) continue
-    const last = stops[stops.length - 1]
-    if (last) {
-      c.note(node, 'Projects', stops.length === 1 ? last.item.name : decimal(stops.length))
-      c.note(
-        node,
-        'Way',
-        way(now, last.place) + (last.time === never ? '' : ' in ' + season.name(last.time)),
-      )
-      if (time > season.today && time < last.time) c.note(node, 'Then', decimal(placeAt(boat, time)!))
-    }
-    const gaps = parts.filter((p) => p.gap > 0)
-    const own = gaps.filter((p) => !p.legs.length).length
-    if (season.planned && own)
-      c.note(
-        node,
-        'No project',
-        parts.length === 1 ? 'for this gap' : `for ${own} of ${count(gaps.length, 'gap')}`,
-      )
-    if (before !== undefined && Math.abs(before - now) > 0.005)
-      c.note(node, 'Earlier version', decimal(before))
+/** What the tooltip adds to the values of the model, except for what changes with the time. */
+function factsOf(season: Season, { stops, now, before, parts }: Boat): [string, string][] {
+  if (now === undefined) return []
+  const out: [string, string][] = []
+  const last = stops[stops.length - 1]
+  if (last) {
+    const when = last.time === never ? '' : ' in ' + season.name(last.time)
+    out.push(['Projects', stops.length === 1 ? last.item.name : decimal(stops.length)])
+    out.push(['Way', way(now, last.place) + when])
   }
+  const gaps = parts.filter((p) => p.gap > 0)
+  const own = gaps.filter((p) => !p.legs.length).length
+  if (season.planned && own)
+    out.push([
+      'No project',
+      parts.length === 1 ? 'for this gap' : `for ${own} of ${count(gaps.length, 'gap')}`,
+    ])
+  if (before !== undefined && Math.abs(before - now) > 0.005) out.push(['Earlier version', decimal(before)])
+  return out
+}
+export function notes({ c, season, time }: Stage) {
+  // A number takes a long time to write, so the texts stay for the next drawing.
+  const facts = c.keep('facts', () => season.boats.map((b) => factsOf(season, b)))
+  season.boats.forEach((boat, i) => {
+    for (const [label, value] of facts[i]) c.note(boat.node, label, value)
+    const last = boat.stops[boat.stops.length - 1]
+    if (last && time > season.today && time < last.time)
+      c.note(boat.node, 'Then', decimal(placeAt(boat, time)!))
+  })
 }

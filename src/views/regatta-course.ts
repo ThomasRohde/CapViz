@@ -42,6 +42,9 @@ export interface Stop {
 /** Some parts that sail together, with their mean values. */
 export interface Crew {
   parts: Part[]
+  /** The parts that a project moves, and the number of parts with a maturity. */
+  moved: Part[]
+  known: number
   now?: number
   goal?: number
   /** The value in the earlier version. */
@@ -67,7 +70,7 @@ export interface Season {
   parts: Part[]
   /** True when the model has projects, also when all of them are over. */
   planned: boolean
-  /** The projects that are not over and change something here. */
+  /** The projects that are not over and change something here, in the order in which they end. */
   items: Item[]
   moments: Moment[]
   /** The end of the last project, or undefined when no project is known. */
@@ -78,12 +81,11 @@ export interface Season {
   name: (time: number, long?: boolean) => string
   /** The date of the model, or the start of the first project. */
   today: number
-  dated: boolean
 }
 
 /** When a project ends. One without an end comes after all others. */
 export const never = 1e9
-const endOf = (item: Item) => item.end ?? never
+export const endOf = (item: Item) => item.end ?? never
 
 /** The part of a leg that is done at a time, from 0 to 1. */
 const done = ({ from, to }: Leg, time: number) =>
@@ -92,18 +94,25 @@ const done = ({ from, to }: Leg, time: number) =>
 /** How far the projects brought a part at a time. They share its gap equally. */
 export const gained = (p: Part, time: number) =>
   p.legs.length ? (p.gap * sum(p.legs.map((l) => done(l, time)))) / p.legs.length : 0
-/** The part of the gap that has a project. */
-const planned = (p: Part) => (p.legs.length ? p.gap : 0)
+
+/** Parts that sail together, with their mean values. */
+const crewOf = (parts: Part[], now: number | undefined, goal: number | undefined): Crew => ({
+  parts,
+  moved: parts.filter((p) => p.legs.length),
+  known: parts.filter((p) => p.now !== undefined).length,
+  now,
+  goal,
+  before: beforeOf(now, parts),
+})
 
 /**
  * The maturity of a boat at a time. It is a mean over its parts, as the model combines maturity, and a
  * project cannot bring a boat past its target.
  */
 export function placeAt(boat: Crew, time: number): number | undefined {
-  const { now, goal, parts } = boat
+  const { now, goal, moved, known } = boat
   if (now === undefined) return undefined
-  const known = parts.filter((p) => p.now !== undefined).length
-  const gain = sum(parts.map((p) => gained(p, time))) / Math.max(1, known)
+  const gain = sum(moved.map((p) => gained(p, time))) / Math.max(1, known)
   return Math.min(now + gain, Math.max(now, goal ?? Infinity))
 }
 
@@ -117,17 +126,18 @@ export function windAt(
 ): { state: State; wind: number } {
   const place = placeAt(boat, time)
   if (place === undefined || boat.goal === undefined) return { state: 'unknown', wind: 0 }
-  const left = sum(boat.parts.map((p) => p.gap - gained(p, time)))
-  const work = sum(boat.parts.map((p) => planned(p) - gained(p, time)))
+  const work = sum(boat.moved.map((p) => p.gap - gained(p, time)))
   if (boat.goal - place <= eps) return { state: 'arrived', wind: 0 }
   if (!known) return { state: 'idle', wind: 0 }
-  return work > eps ? { state: 'wind', wind: clamp(work / left, 0, 1) } : { state: 'calm', wind: 0 }
+  if (work <= eps) return { state: 'calm', wind: 0 }
+  const rest = sum(boat.parts.map((p) => (p.legs.length ? 0 : p.gap)))
+  return { state: 'wind', wind: work / (work + rest) }
 }
 
 /** How much of the gap has a project, from 0 to 1. */
-export function covered(crew: Crew) {
-  const gap = sum(crew.parts.map((p) => p.gap))
-  return gap > eps ? sum(crew.parts.map(planned)) / gap : 1
+export function covered(parts: readonly Part[]) {
+  const gap = sum(parts.map((p) => p.gap))
+  return gap > eps ? sum(parts.map((p) => (p.legs.length ? p.gap : 0))) / gap : 1
 }
 
 /** The value in the earlier version. Only the parts that both versions have say something about progress. */
@@ -138,10 +148,9 @@ function beforeOf(now: number | undefined, parts: readonly Part[]) {
 
 /** All parts with a maturity and a target. */
 function fleetOf(parts: readonly Part[]): Crew {
-  const known = parts.filter((p) => p.now !== undefined && p.goal !== undefined)
-  if (!known.length) return { parts: known }
-  const now = mean(known.map((p) => p.now!))
-  return { parts: known, now, goal: mean(known.map((p) => p.goal!)), before: beforeOf(now, known) }
+  const both = parts.filter((p) => p.now !== undefined && p.goal !== undefined)
+  if (!both.length) return crewOf([], undefined, undefined)
+  return crewOf(both, mean(both.map((p) => p.now!)), mean(both.map((p) => p.goal!)))
 }
 
 /**
@@ -243,13 +252,9 @@ export const readSeason = (data: Data): Season =>
 
     const boats = atlas.leaves.map((node): Boat => {
       const parts = (full.find(node.id) ?? node).leaves.map(partOf)
-      const now = maturity.of(node)
       const boat: Boat = {
+        ...crewOf(parts, maturity.of(node), target.of(node)),
         node,
-        parts,
-        now,
-        goal: target.of(node),
-        before: beforeOf(now, parts),
         importance: importance?.part(node),
         stops: [],
       }
@@ -261,6 +266,7 @@ export const readSeason = (data: Data): Season =>
     })
     const parts = boats.flatMap((b) => b.parts)
     const items = [...new Set(parts.flatMap((p) => p.legs.map((l) => l.item)))]
+    items.sort((a, b) => endOf(a) - endOf(b) || a.index - b.index)
     const fleet = fleetOf(parts)
     return {
       boats,
@@ -274,6 +280,5 @@ export const readSeason = (data: Data): Season =>
       history: parts.some((p) => p.before !== undefined && p.now !== undefined),
       name: calendar(set),
       today,
-      dated: !!set?.dated,
     }
   })

@@ -1,4 +1,4 @@
-import type { Node } from '../model/types.js'
+import type { Item, Node } from '../model/types.js'
 import { clamp, columns, overlap, range, sum } from '../scene/geometry.js'
 import type { Fitted } from '../scene/text.js'
 import { border, ticks } from './parts.js'
@@ -84,6 +84,8 @@ export interface Stage {
   /** The position of the parameter, and its time in months. */
   step: number
   time: number
+  /** The project that the reader chose. The boats that it does not move become pale. */
+  chosen?: Item
 }
 
 /** The space above the first boat of a lane, in rows. Its sail must not go up to a name in the lane above. */

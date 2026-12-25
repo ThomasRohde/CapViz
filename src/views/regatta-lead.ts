@@ -1,16 +1,17 @@
+import { g } from '../scene/node.js'
 import type { Child } from '../scene/node.js'
 import { clamp } from '../scene/geometry.js'
 import { mix } from '../scene/color.js'
 import { alive } from './alive.js'
 import { halo } from './parts.js'
 import { buoy, course, drift, flag, ghost, gull, moved, wake, yacht } from './regatta-art.js'
-import { covered, never, placeAt, windAt, write } from './regatta-course.js'
+import { covered, endOf, never, placeAt, windAt, write } from './regatta-course.js'
 import { together } from './regatta-plan.js'
 import type { Stage } from './regatta-plan.js'
 import { count } from './view.js'
 
 /** One large boat for all capabilities: the mean now, the mean after each project, and the target. */
-export function drawLead({ c, season, plan, sea, step, time }: Stage): Child[] {
+export function drawLead({ c, season, plan, sea, step, time, chosen }: Stage): Child[] {
   const { fleet, moments, digits } = season
   const { alert } = c.theme
   const { now, goal, before } = fleet
@@ -45,38 +46,50 @@ export function drawLead({ c, season, plan, sea, step, time }: Stage): Child[] {
   const value = (v: number, px: number) =>
     c.label(px, y + small * 1.2, write(v, digits), small, { 'text-anchor': 'middle', 'font-weight': 700 })
 
-  // The words of the buoys, from the last one back. A buoy without room has no words.
-  let edge = end - 6
-  const ends = season.items
-    .map((item) => ({ item, time: item.end ?? never }))
-    .sort((a, b) => a.time - b.time)
-  const buoys = together(ends, (e) => bow(e.time), 12)
-    .reverse()
-    .map((m): Child[] => {
-      const last = m.all[m.all.length - 1].time
-      if (last <= time) return []
-      const name = m.all.length > 1 ? count(m.all.length, 'project') : m.all[0].item.name
-      const date = season.name(last)
-      const lines = [name, season.name(m.all[0].time) === date ? date : 'by ' + date]
-      const half = (l: readonly string[]) =>
-        Math.max(...l.map((s, i) => c.text.width(s, small, i ? 500 : 600))) / 2
-      const shown = [lines, lines.slice(1)].find((l) => m.x + half(l) < edge - 8 && m.x - half(l) > x + 5)
-      if (shown) edge = m.x - half(shown)
-      return [
-        buoy(m.x, y, clamp(hull * 0.055, 2.6, 6), sea, c.ink),
-        shown && [
-          c.lines(m.x, y - small * (0.4 + shown.length), shown, small, small * 1.1, {
-            'text-anchor': 'middle',
-          }),
-          value(placeAt(fleet, last)!, m.x),
-        ],
-      ]
+  // The words of the buoys: first the chosen project, and then from the last one back. A buoy without room
+  // has no words.
+  const taken: [number, number][] = []
+  const ends = season.items.filter((i) => endOf(i) > time)
+  const groups = together(ends, (i) => bow(endOf(i)), 12).reverse()
+  const mine = groups.filter((m) => m.all.includes(chosen!))
+  const buoys = [...mine, ...groups.filter((m) => !mine.includes(m))].map((m): Child => {
+    const own = chosen && m.all.includes(chosen)
+    const last = own ? chosen : m.all[m.all.length - 1]
+    const date = season.name(endOf(last))
+    const lines =
+      own || m.all.length === 1
+        ? [last.name, date]
+        : [count(m.all.length, 'project'), (season.name(endOf(m.all[0])) === date ? '' : 'by ') + date]
+    const shown = [lines, lines.slice(1)].find((l) => {
+      const half = Math.max(...l.map((s) => c.text.width(s, small, own ? 700 : 500))) / 2
+      const span: [number, number] = [m.x - half, m.x + half]
+      if (
+        span[0] < x + 5 ||
+        span[1] > end - 6 ||
+        taken.some((t) => span[0] < t[1] + 8 && span[1] > t[0] - 8)
+      )
+        return false
+      taken.push(span)
+      return true
     })
-  const share = Math.round((1 - covered(fleet)) * 100)
+    const r = clamp(hull * 0.055, 2.6, 6)
+    return g(
+      last === m.all[0] || own ? { 'data-set': 'project=' + (own ? '' : last.id) } : {},
+      buoy(m.x, y, own ? r * 1.5 : r, sea, c.ink),
+      shown && [
+        c.lines(m.x, y - small * (0.4 + shown.length), shown, small, small * 1.1, {
+          'text-anchor': 'middle',
+          'font-weight': own ? 700 : 500,
+        }),
+        value(placeAt(fleet, endOf(last))!, m.x),
+      ],
+    )
+  })
+  const share = Math.round((1 - covered(fleet.parts)) * 100)
   const missing = season.planned ? share + '% of the gap has no project' : 'No project is known'
   const wide = c.text.width(missing, small, 700)
   // The last buoy can have words above the course.
-  const free = done > x ? done + c.text.width('Mmm 2028', small, 600) : x + 12
+  const free = Math.max(x, done, ...taken.map((t) => t[1])) + 12
   const middle = (free + end) / 2
   return [
     text,

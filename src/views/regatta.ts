@@ -27,6 +27,7 @@ import { makePlan } from './regatta-plan.js'
 import type { Lane, Row, Stage } from './regatta-plan.js'
 import { notes, tell } from './regatta-tell.js'
 import { count, decimal, defineView } from './view.js'
+import type { Param } from './view.js'
 
 export const regatta = defineView({
   id: 'regatta',
@@ -79,21 +80,28 @@ export const regatta = defineView({
   ],
   params: (data) => {
     if (!data.has('maturity') || !data.has('target')) return []
-    const { moments } = readSeason(data)
-    return moments.length > 1
-      ? [
-          {
-            key: 'month',
-            label: 'Time',
-            type: 'range',
-            min: 0,
-            max: moments.length - 1,
-            step: 1,
-            default: 0,
-            labels: moments.map((m) => m.label),
-          },
-        ]
-      : []
+    const { moments, items } = readSeason(data)
+    const time: Param = {
+      key: 'month',
+      label: 'Time',
+      type: 'range',
+      min: 0,
+      max: moments.length - 1,
+      step: 1,
+      default: 0,
+      labels: moments.map((m) => m.label),
+    }
+    const project: Param = {
+      key: 'project',
+      label: 'Project',
+      type: 'choice',
+      options: [
+        { value: '', label: 'All projects' },
+        ...items.map((i) => ({ value: i.id, label: i.name })),
+      ],
+      default: '',
+    }
+    return [...(moments.length > 1 ? [time] : []), ...(items.length > 1 ? [project] : [])]
   },
   draw(c) {
     const season = readSeason(c)
@@ -107,6 +115,7 @@ export const regatta = defineView({
       sea: seaOf(c.theme),
       step,
       time: season.moments[step]?.time ?? -Infinity,
+      chosen: season.items.find((i) => i.id === c.param('project')),
     }
     c.add(water(stage), scale(stage), drawLead(stage))
     if (plan.finish !== undefined)
@@ -210,7 +219,7 @@ function drawLane(stage: Stage, lane: Lane, index: number): Child[] {
 
 /** One boat with its name, its wake, its buoys and its flag. */
 function drawRow(
-  { c, season, plan, sea, time }: Stage,
+  { c, season, plan, sea, time, chosen }: Stage,
   lane: Lane,
   row: Row,
   ground: string,
@@ -225,13 +234,16 @@ function drawRow(
     fill: c.ink,
     ...halo(ground, 3),
   })
+  // The chosen project does not move this boat.
+  const other = chosen && !boat.stops.some((s) => s.item === chosen)
+  const pale = { opacity: other ? 0.3 : null }
   const place = placeAt(boat, time)
   if (place === undefined || row.x === undefined) {
     const x = row.end + 6
     return c.cap(
       boat.node,
       { x, y: y - hull * 0.3, width: hull, height: hull * 0.35 },
-      {},
+      pale,
       moved(x + hull, y, ...outline(hull, c.quiet, ground)),
       name,
       c.label(x + hull + 6, y, 'no value', small, { fill: c.quiet }),
@@ -252,7 +264,7 @@ function drawRow(
   return c.cap(
     boat.node,
     { x: x - hull, y: y - hull * 0.3, width: hull, height: hull * 0.35 },
-    {},
+    pale,
     wake(from, x, y, hull, sea),
     from < x - hull * 0.9 && ghost(from, y, r * 0.62, c.quiet, ground),
     course(x + 1, end, mid, words, { stroke: c.ink, 'stroke-width': 1.4 }),
@@ -264,11 +276,11 @@ function drawRow(
     }),
     back && drift(before, x, mid, hull, alert),
     row.goal !== undefined && row.flag && flag(row.goal, y, hull, sea, c.ink),
-    ahead.map((b) => buoy(b.x, mid, r, sea, c.ink)),
+    ahead.map((b) => buoy(b.x, mid, b.stops.some((s) => s.item === chosen) ? r * 1.7 : r, sea, c.ink)),
     dates.map((l) =>
       c.label(l.x, y + small * 0.28, l.text, small, {
         'font-weight': 600,
-        fill: c.ink,
+        fill: l.back ? c.tone(alert, ground) : c.ink,
         ...halo(ground, 3),
       }),
     ),

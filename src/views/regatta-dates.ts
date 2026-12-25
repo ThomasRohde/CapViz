@@ -18,7 +18,7 @@ export const timeOf = (b: Buoy) => b.stops[b.stops.length - 1].time
  * course, so a date moves on to the next free water. It goes behind the flag when there is none before it.
  */
 export function datesOf(
-  { c, season, plan, time }: Stage,
+  { c, season, plan, time, chosen }: Stage,
   lane: Lane,
   bows: readonly (number | undefined)[],
 ): Label[][] {
@@ -69,7 +69,11 @@ export function datesOf(
       after = row.goal + (row.flag ? hull * 0.32 : 12) + 5
     const buoys = row.buoys.filter((b) => timeOf(b) > time)
     const last = buoys[buoys.length - 1]
-    // The last date comes first, because it is the answer.
+    const all = buoys.slice(0, -1).map((b, k) => ({ b, to: Math.min(buoys[k + 1].x - 6, before) }))
+    const putDate = ({ b, to }: (typeof all)[number]) => put(b.x + 6, season.name(timeOf(b)), to)
+    const own = all.filter(({ b }) => b.stops.some((s) => s.item === chosen))
+    own.forEach(putDate)
+    // The last date comes before the others, because it is the answer.
     if (last) {
       const text = season.name(timeOf(last))
       if (!put(last.x + 6, text, before)) put(after, text, edge)
@@ -79,9 +83,7 @@ export function datesOf(
       const text = 'back ' + decimal(old! - now!)
       if (!put(row.before + 4, text, before, true)) put(after, text, edge, true)
     }
-    buoys
-      .slice(0, -1)
-      .forEach((b, k) => put(b.x + 6, season.name(timeOf(b)), Math.min(buoys[k + 1].x - 6, before)))
+    all.filter((x) => !own.includes(x)).forEach(putDate)
     return out
   })
 }
