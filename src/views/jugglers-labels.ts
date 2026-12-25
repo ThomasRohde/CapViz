@@ -1,0 +1,252 @@
+import { overlap } from '../scene/geometry.js'
+import type { Box } from '../scene/geometry.js'
+import { circle, g, line, n, path, rect } from '../scene/node.js'
+import type { Mark } from '../scene/node.js'
+import { groupsOf } from './jugglers-load.js'
+import type { Ball, Loads } from './jugglers-load.js'
+import type { Tones } from './jugglers-stage.js'
+import { halo } from './parts.js'
+import { count, decimal } from './view.js'
+import type { Bound, Context } from './view.js'
+
+/** How much text the floor has below each juggler. It depends on the space. */
+export interface Band {
+  height: number
+  name: number
+  small: number
+  /** The most lines for a name. */
+  lines: number
+  /** The second line, the line about weak capabilities, and the number of groups. */
+  other: boolean
+  weak: boolean
+  groups: number
+}
+
+export function bandOf(c: Context, pitch: number, q: Loads, m: Bound | undefined): Band {
+  const tiny = c.width < 1000
+  const name = tiny ? 11 : 14,
+    small = tiny ? 9 : 11
+  const lines = pitch < 74 ? 3 : pitch < 118 ? 2 : 1
+  const wide = pitch > 66
+  const other = wide && !!m && c.height > 330
+  const weak = wide && !!q.rule && c.height > 420
+  const groups = pitch < 84 ? 0 : c.height > 740 ? 5 : c.height > 640 ? 4 : c.height > 560 ? 3 : 0
+  const own = q.all.some((l) => c.text.width(l.item.name, name, 700) > pitch - 8) ? lines : 1
+  const height =
+    name * 1.5 +
+    (own - 1) * name * 1.06 +
+    (Number(other) + Number(weak)) * small * 1.35 +
+    groups * small * 1.32 +
+    (groups ? 6 : 0) +
+    7
+  return { height, name, small, lines: own, other, weak, groups }
+}
+
+/** The groups with their numbers in a few lines. A long name takes two lines, so that it is not cut. */
+function groupLines(
+  c: Context,
+  balls: readonly Ball[],
+  size: number,
+  width: number,
+  most: number,
+): string[] {
+  const all = groupsOf(balls)
+  const single = all.every((q) => q.balls.length === 1)
+  const out: string[] = []
+  let left = all.length
+  for (const q of all) {
+    // The last line is for the groups that have no place.
+    const room = most - out.length - (left > 1 ? 1 : 0)
+    // The number stays on the line of the last word.
+    const lines = c.text
+      .wrap(q.group.short + (single ? '' : '_' + q.balls.length), size, width)
+      .map((s, i, own) => (i < own.length - 1 ? s : s.replace(/_(\d+)$/, ' $1')))
+    if (lines.length > Math.min(2, room)) break
+    out.push(...lines.map((s) => c.text.cut(s, size, width)))
+    left--
+  }
+  if (left) out.push(left === all.length ? count(left, 'group') : 'and ' + count(left, 'other group'))
+  return out
+}
+
+/** The text on the floor below one juggler, or below the light. */
+export function caption(
+  c: Context,
+  t: Tones,
+  b: Band,
+  o: {
+    x: number
+    y: number
+    width: number
+    name: string
+    lines: readonly string[]
+    balls: readonly Ball[]
+    groups: number
+  },
+): Mark[] {
+  const mid = { 'text-anchor': 'middle' }
+  const fit = c.text.place(o.name, {
+    width: o.width,
+    height: b.lines * b.name * 1.08 + 1,
+    max: b.name,
+    min: Math.max(b.small, b.name * 0.76),
+    weight: 700,
+    lines: b.lines,
+    leading: 1.06,
+  })
+  let y = o.y + b.name * 1.5
+  const marks = [
+    c.lines(o.x, y, fit.lines, fit.size, fit.leading, { ...mid, 'font-weight': 700, fill: t.ink }),
+  ]
+  y += (b.lines - 1) * b.name * 1.06 + b.small * 0.15
+  for (const text of o.lines) {
+    y += b.small * 1.35
+    marks.push(c.label(o.x, y, c.text.cut(text, b.small, o.width), b.small, { ...mid, fill: t.quiet }))
+  }
+  if (!o.groups) return marks
+  y += 6
+  for (const text of groupLines(c, o.balls, b.small, o.width, o.groups)) {
+    y += b.small * 1.32
+    marks.push(c.label(o.x, y, text, b.small, { ...mid, fill: t.ink }))
+  }
+  return marks
+}
+
+/** The boxes that a new text must not cover. */
+export class Taken {
+  readonly boxes: Box[] = []
+  add(box: Box) {
+    this.boxes.push(box)
+  }
+  free(box: Box, gap = 3) {
+    return !this.boxes.some((b) => overlap(b, box, gap))
+  }
+}
+
+/** A number above a storm, and its box. */
+export function total(c: Context, x: number, y: number, text: string, size: number, pale: boolean) {
+  const width = c.text.width(text, size, 700)
+  return {
+    box: { x: x - width / 2, y: y - size * 0.8, width, height: size * 0.85 },
+    mark: c.label(x, y, text, size, {
+      'text-anchor': 'middle',
+      'font-weight': 700,
+      ...halo(c.ground, 5),
+      ...(pale ? { fill: c.tint(c.quiet, 0.25) } : {}),
+    }),
+  }
+}
+
+/** The name of the wire. It stands on the wire at the first place without a storm, from the right. */
+export function wireName(
+  c: Context,
+  t: Tones,
+  taken: Taken,
+  y: number,
+  xs: readonly number[],
+  text: string,
+): Mark {
+  const size = c.width < 1000 ? 10 : 13
+  const width = c.text.width(text, size, 600)
+  for (const [dy, dx] of [
+    [-6, 0],
+    [size + 3, 0],
+  ])
+    for (const x of xs) {
+      const left = Math.max(0, Math.min(c.width - width, x + dx - width / 2))
+      const box = { x: left, y: y + dy - size * 0.8, width, height: size }
+      if (!taken.free(box)) continue
+      taken.add(box)
+      return c.label(left, y + dy, text, size, { 'font-weight': 600, fill: c.quiet, ...halo(c.ground, 3) })
+    }
+  // Each place has a storm, so the name gets its own plate.
+  const left = Math.max(0, xs[0] - width / 2)
+  return g(
+    {},
+    rect(left - 5, y - size * 0.75, width + 10, size * 1.5, { rx: 3, fill: c.ground, stroke: t.wire }),
+    c.label(left, y + size * 0.36, text, size, { 'font-weight': 600, fill: c.quiet }),
+  )
+}
+
+/** A line from the wire to the top of a storm. It tells how many times the mean this load is. */
+export function times(
+  c: Context,
+  t: Tones,
+  taken: Taken,
+  o: { x: number; half: number; gap: number; top: number; wire: number; value: number },
+): Mark | undefined {
+  const size = c.width < 1000 ? 11 : 15
+  const lines = [decimal(o.value) + ' times', 'the mean']
+  const width = Math.max(...lines.map((s) => c.text.width(s, size, 700)))
+  const x = o.x + o.half + Math.min(9, o.gap / 2)
+  if (o.wire - o.top < size * 4) return undefined
+  for (const part of [0.3, 0.2, 0.12]) {
+    const y = o.top + (o.wire - o.top) * part + size
+    const box = { x: x + 9, y: y - size, width, height: size * 2.3 }
+    if (box.x + width > c.width || !taken.free(box, 6)) continue
+    taken.add(box)
+    return g(
+      {},
+      path('M' + n(x - 4) + ' ' + n(o.top) + 'H' + n(x) + 'V' + n(o.wire) + 'H' + n(x - 4), {
+        fill: 'none',
+        stroke: t.wire,
+        'stroke-width': 1.5,
+      }),
+      c.lines(x + 9, y, lines, size, size * 1.15, { 'font-weight': 700 }),
+    )
+  }
+  return undefined
+}
+
+/**
+ * All that the chosen owner has, in the free sky: each group with its number, and with the colour of its domain.
+ * `skies` are the free places. The largest one gets the list.
+ */
+export function holdings(
+  c: Context,
+  name: string,
+  balls: readonly Ball[],
+  skies: readonly Box[],
+): Mark | undefined {
+  const size = c.width < 1000 ? 10 : 12.5
+  const step = size * 1.5
+  const groups = groupsOf(balls)
+  const wide = Math.max(...groups.map((q) => c.text.width(q.group.short + ' ' + q.balls.length, size))) + 38
+  const roomOf = (b: Box) => Math.floor(b.width / wide) * Math.floor((b.height - size * 3) / step)
+  const [sky] = [...skies].sort((a, b) => roomOf(b) - roomOf(a))
+  if (!sky || roomOf(sky) < Math.min(3, groups.length)) return undefined
+  const most = Math.floor(sky.width / wide),
+    high = Math.floor((sky.height - size * 3) / step)
+  const cut = groups.length > most * high
+  const shown = cut ? groups.slice(0, most * high - 1) : groups
+  const across = Math.min(most, Math.max(1, Math.ceil(groups.length / Math.min(high, 10))))
+  const rows = Math.ceil((shown.length + Number(cut)) / across)
+  const cell = (i: number) => ({
+    x: sky.x + Math.floor(i / rows) * wide,
+    y: sky.y + size * 3.4 + (i % rows) * step,
+  })
+  const title = name + ' has ' + count(balls.length, 'capability') + ' in ' + count(groups.length, 'group')
+  return g(
+    {},
+    c.label(sky.x, sky.y + size * 1.3, c.text.cut(title, size * 1.3, sky.width, 700), size * 1.3, {
+      'font-weight': 700,
+    }),
+    shown.map((q, i) => {
+      const { x, y } = cell(i)
+      const number = String(q.balls.length)
+      return [
+        circle(x + 4, y - size * 0.34, 4, { fill: c.color(q.group) }),
+        c.label(x + 14, y, q.group.short, size),
+        c.label(x + 14 + c.text.width(q.group.short, size) + 6, y, number, size, { 'font-weight': 700 }),
+      ]
+    }),
+    cut &&
+      c.label(
+        cell(shown.length).x + 14,
+        cell(shown.length).y,
+        'and ' + count(groups.length - shown.length, 'other group'),
+        size,
+        { fill: c.quiet },
+      ),
+  )
+}
