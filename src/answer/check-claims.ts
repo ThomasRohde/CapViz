@@ -618,7 +618,7 @@ export class Judge {
             }),
           )
         },
-        where.klass === 'Kc' && where.level === undefined,
+        (where.klass === 'Kc' && where.level === undefined) || m.id === '~size',
       )
     return decide(metrics.map(one))
   }
@@ -784,13 +784,11 @@ export class Judge {
             if (!(all > 0)) return unsure('The data has no ' + m.noun + '.')
             const upTo = (k: number) => values.slice(0, k).reduce((a, b) => a + b, 0) / all
             const v = upTo(n)
-            const [, more] = nounOfClass[klass]
+            const [one, more] = nounOfClass[klass]
             const text =
-              'The ' +
-              number(n) +
-              ' largest ' +
-              more +
-              ' have ' +
+              (n === 1
+                ? 'The largest ' + one + ' has '
+                : 'The ' + number(n) + ' largest ' + more + ' have ') +
               percentText(v, q.decimals) +
               ' of the ' +
               m.noun +

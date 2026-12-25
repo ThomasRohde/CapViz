@@ -1445,7 +1445,70 @@ const second = [
     () => inBank((n) => n.tolerance <= 4) === 9,
   ],
 ]
-export const later = second.map(([view, text, truth]) => ({
+// Sentences that got a wrong or a careless verdict in some version of the check.
+const again = [
+  ['map', 'Our 87 capabilities have a mean maturity of 2.8 and cost EUR 388m', () => true],
+  [
+    'map',
+    'Technology and data has 14% of the capabilities and 28% of the spend',
+    () => reads(part(12, 87), 14) && reads(bank.part('Technology and data', 'spend') * 100, 28),
+  ],
+  ['map', 'Technology and data has 28% of the capabilities and 14% of the spend', () => false],
+  ['map', 'Risk and compliance has 13 of 24 groups', () => false],
+  [
+    'map',
+    'Customer has the most capabilities',
+    () => first(bank, 'Customer and market', (d) => bank.inside(d).length),
+  ],
+  ['map', 'Only Product retirement has a maturity of 1.5', () => inBank((n) => n.maturity === 1.5) === 1],
+  [
+    'map',
+    'Data is the weakest group',
+    () => first(bank, 'Data management', (g) => -maturityOf(g), bank.groups),
+  ],
+  ['garden', 'People has the highest score, 2.9', open],
+  ['territory', 'Know your customer and Anti-money laundering cost EUR 11.6m and EUR 10.2m', () => true],
+  ['territory', 'Know your customer and Anti-money laundering cost EUR 10.2m and EUR 11.6m', () => false],
+  ['territory', 'Payments accounts for up to 7% of the spend', () => true],
+  [
+    'territory',
+    'Payments accounts for at least 10% of the spend',
+    () => bank.part('Payments', 'spend') >= 0.1,
+  ],
+  ['territory', 'One domain takes 28% of the spend', () => true],
+  [
+    'territory',
+    'Five capabilities take 21% of the total: Software engineering, Employee services, Technology operations, Payment processing and Know your customer',
+    () => false,
+  ],
+  ['territory', 'The weather is bad, and Payments costs EUR 28.2m', open],
+  ['territory', 'Payments costs EUR 28.2m, so we are in trouble', open],
+  ['territory', 'Payments does not cost EUR 28.2m', () => !reads(bank.sum('Payments', 'spend'), 28.2, 1)],
+  ['territory', 'Payments costs EUR 28.2m per month', open],
+  ['territory', 'Payments saves EUR 28.2m', open],
+  ['territory', 'Payments has cost overruns of EUR 28.2m', open],
+  ['territory', 'Payments will cost EUR 28.2m', open],
+  ['territory', 'Payments cost EUR 28.2m last year', open],
+  [
+    'territory',
+    'Payments costs EUR 28.2m less than Risk management',
+    () => reads(bank.sum('Risk management', 'spend') - bank.sum('Payments', 'spend'), 28.2, 1),
+  ],
+  [
+    'iris',
+    'Data governance is two points below target, and so is Data quality',
+    () => gap(bank.one('Data governance')) === 2 && gap(bank.one('Data quality')) === 2,
+  ],
+  ['iris', 'If we do nothing, Payments stays 0.8 points below target', open],
+  ['iris', 'Payments has reached 85% of its target', open],
+  [
+    'iceberg',
+    '30 capabilities have no link to work that the customer sees, and take 20% of the money',
+    () => true,
+  ],
+  ['bedrock', 'Core banking carries 3 of 24 groups', () => inSet('systems', 'Core banking').size === 3],
+]
+export const later = [...second, ...again].map(([view, text, truth]) => ({
   model: 'retail-bank',
   view,
   text,

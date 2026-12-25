@@ -419,6 +419,8 @@ export function agrees(q: Quantity, actual: number, exact = false, most = Infini
         ? v * 0.05
         : Math.max(Math.min(unit / 2, most), rounding(q))
   const e = large * near + near * unit
+  // `Up to 7%` is true for 7.3%, because a person sees 7% in the picture.
+  const loose = q.kind === 'percent' ? half : 0
   switch (q.sign) {
     case '=':
       return Math.abs(actual - v) <= half + e
@@ -431,11 +433,11 @@ export function agrees(q: Quantity, actual: number, exact = false, most = Infini
     case '>':
       return actual > v + e
     case '>=':
-      return actual >= v - e
+      return actual >= v - e - loose
     case '<':
       return actual < v - e
     case '<=':
-      return actual <= v + e
+      return actual <= v + e + loose
   }
 }
 /** 1,360 million is a correct way to write 1,357 million: three digits are enough. */

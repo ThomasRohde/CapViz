@@ -188,9 +188,10 @@ export class Reader {
         const listed = bare(i, stop)
         // `Five capabilities take 21%: A, B and C` says that these are the five.
         if (listed && !made.length && /[:(]/.test(joint) && claims.length) open.push([i, stop])
-        if (names && symbols[i].name && /^(?:, )?(?:and )?$/.test(joint)) open.push(names)
+        const cutList = names && symbols[i].name && /^(?:, )?(?:and )?$/.test(joint)
+        if (cutList) open.push(names!)
         names = listed && !made.length ? [i, stop] : undefined
-        const doubt = cut || (half && symbols[i].name && /and|or/.test(joint))
+        const doubt = cut || cutList || (half && symbols[i].name && /and|or/.test(joint))
         last = { from: claims.length, counting: this.counting }
         claims.push(
           ...(doubt
@@ -286,12 +287,15 @@ export class Reader {
     const lead = this.symbols[a - 1]?.sign
     const strong = part.some((x) => /^(?:[ZCRD]\d|most|least|mostof|all|only|no$|cond)/.test(x.sign))
     const about = part.some((x) => /^[EMTGU]\d/.test(x.sign))
-    const goes =
-      lead === 'brk' &&
-      /^(?:so|therefore|thus|hence|and so)$/i.test(this.written(this.at(this.symbols[a - 1])))
-    if (!strong && (advice || goes)) return []
+    if (!strong && advice) return []
     // `In short, ...` and `Key message: ...` say nothing about the data.
-    if (!strong && !about && (!said || a === start || ![',', 'and', 'but', 'brk'].includes(lead ?? '')))
+    const verb = part.some((x) => /^(?:be|have|take|need|support|goto|go|reach)$/.test(x.sign))
+    if (
+      !strong &&
+      !about &&
+      !(verb && said) &&
+      (!said || a === start || ![',', 'and', 'but', 'brk'].includes(lead ?? ''))
+    )
       return []
     const at = this.at(part[0], part[part.length - 1])
     return [
@@ -405,6 +409,10 @@ export class Reader {
       unit = x.unit ?? {}
     const at = q.at
     if (metric === null) return this.none(at, 'measure for this')
+    // `A and B cost 5 and 6 million`: a number for each name.
+    const next = this.symbols.indexOf(x) + 1
+    const row = this.symbols[next]?.sign === 'and' && /^[NP]\d/.test(this.symbols[next + 1]?.sign ?? '')
+    if (row && m.names(o.group ?? 's').length > 1) return undefined
     const bare = metric === undefined && !m.has('s') && !m.has('v')
     if (bare && this.about && compare(this.about, q, q.digits, unit) !== 'unit') metric = this.about
     const loose = metric === undefined
@@ -840,7 +848,8 @@ export class Reader {
         if (made) return made
       }
       const conditions = this.conditions(m, 'c')
-      if (!conditions?.length) return undefined
+      // `Our 87 capabilities have a mean maturity of 3` is not about each of them.
+      if (!conditions?.length || (k === 'Kc' && m.all('c').some((x) => x.sign === 'mean'))) return undefined
       const scope = m.names('s').length ? m.names('s') : m.names('w')
       if (scope.length > 1) return undefined
       const scopes = scope.length
@@ -860,6 +869,15 @@ export class Reader {
         m.one('lv')?.quantity?.value,
         this.written(at),
       )
+      // `Five capabilities cost 80 million`: each of them, or together?
+      if (
+        kind === 'number' &&
+        !of &&
+        r.count?.verdict === 'false' &&
+        m.all('c').some((x) => x.metric?.sum) &&
+        !m.has('no')
+      )
+        r.count = { verdict: 'unknown', because: r.count.because }
       const out: Claim[] = []
       const single = kind === 'all' && x.sign === 'each'
       const all = kind === 'all' && (single || !/s$/i.test(this.written(this.at(m.one('k') ?? x))))
@@ -1762,18 +1780,25 @@ const conditionText = (m: Metric, q: Quantity, unit: UnitWord) => {
 }
 
 /** The number of capabilities inside a domain, at all levels and at the last one. */
+/** How many capabilities a domain has. A picture of a higher level tells the size on all levels. */
 const sizes = (judge: Judge): Metric[] => {
   const unit = { text: 'capabilities', scale: 1, scaled: false }
-  return [
-    {
-      id: '~size all',
-      noun: 'number of capabilities at all levels',
-      sum: true,
-      unit,
-      of: (_, n) => judge.world.full.size(judge.world.full.find(n.id) ?? n) || undefined,
-    },
-    { id: '~size', noun: 'number of capabilities', sum: true, unit, of: (_, n) => n.leaves.length },
-  ]
+  const { full, combined } = judge.world
+  const all: Metric = {
+    id: '~size all',
+    noun: 'number of capabilities on all levels',
+    sum: true,
+    unit,
+    of: (_, n) => full.size(full.find(n.id) ?? n) || undefined,
+  }
+  const last: Metric = {
+    id: '~size',
+    noun: 'number of capabilities',
+    sum: true,
+    unit,
+    of: (_, n) => n.leaves.length,
+  }
+  return combined ? [all, last] : [last]
 }
 const linksOf = (_judge: Judge, side: 'in' | 'out'): Metric => ({
   id: '~' + side,
