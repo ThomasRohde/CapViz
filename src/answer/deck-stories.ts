@@ -27,6 +27,10 @@ export interface Story extends Purpose {
   slides?: number
   /** Words in a question of a person that lead to this story. */
   words: RegExp
+  /** When one of these views answers the question of a person, this story tells the reasons. */
+  leads: readonly string[]
+  /** CapViz uses this story for a question only. A person does not see it in the list of purposes. */
+  quiet?: boolean
 }
 
 /**
@@ -63,6 +67,7 @@ export const stories: readonly Story[] = [
     title: 'Where should we invest?',
     about: 'For the people who decide about the budget.',
     words: /\b(invest\w*|fund(s|ed|ing)?|budget\w*|spend more|money to|worth)\b/i,
+    leads: ['orchard', 'mobile', 'relief', 'fortress', 'sealevel'],
     steps: [
       { views: ['mobile', 'territory', 'balance'], tells: 'where the money goes now', rank: 2 },
       { views: ['relief', 'spread'], tells: 'what is weak', rank: 3 },
@@ -79,6 +84,7 @@ export const stories: readonly Story[] = [
     about: 'For the people who must lower the cost and not harm the business.',
     words:
       /\b(sav(e|es|ing|ings)|cheap\w*|cut|cuts|reduc\w*|lower|costs?|expensive|double|twice|duplicat\w*)\b/i,
+    leads: ['territory', 'balance', 'autumn', 'receipt', 'spectrum', 'circuit', 'iceberg'],
     steps: [
       { views: ['balance', 'territory'], tells: 'where the money goes', rank: 2 },
       { views: ['mobile', 'relief'], tells: 'what gets too much', rank: 3 },
@@ -98,6 +104,7 @@ export const stories: readonly Story[] = [
     about: 'For the people who keep the business running.',
     words:
       /\b(stops?|stopp\w*|outages?|fail\w*|down|crash\w*|resilien\w*|critical|depend\w*|break\w*|disaster|recover\w*)\b/i,
+    leads: ['outage', 'shockwave', 'clockwork', 'bedrock', 'ladders', 'compass', 'forecast'],
     steps: [
       { views: ['outage', 'shockwave', 'compass'], tells: 'what a failure does', rank: 1, answers: true },
       { views: ['clockwork'], tells: 'what makes a restart slow', rank: 3 },
@@ -112,6 +119,7 @@ export const stories: readonly Story[] = [
     about: 'For the people who follow the progress.',
     words:
       /\b(good|matur\w*|targets?|goals?|gaps?|weak\w*|strong\w*|progress|on track|behind|improv\w*)\b/i,
+    leads: ['iris', 'spread', 'garden', 'fog', 'arrivals', 'wordmap'],
     steps: [
       { views: ['iris', important], tells: 'how far we are from the target', rank: 1, answers: true },
       { views: ['spread'], tells: 'what the mean hides', rank: 4 },
@@ -127,6 +135,7 @@ export const stories: readonly Story[] = [
     title: 'What changed, and what comes next?',
     about: 'For the people who saw the last version.',
     words: /\b(chang\w*|new|since|differen\w*|last (time|month|year|version)|versions?|before|coming)\b/i,
+    leads: ['redline'],
     steps: [
       { views: [changed], tells: 'what is different', rank: 1, answers: true },
       { views: ['iris'], tells: 'how far we are from the target', rank: 3 },
@@ -141,6 +150,7 @@ export const stories: readonly Story[] = [
     title: 'What must we do first?',
     about: 'For the people who plan the work of the next year.',
     words: /\b(first|start|priorit\w*|urgent|order|next|plan|roadmap|begin)\b/i,
+    leads: ['ascent', 'loom', 'eyes', 'pulse', 'table'],
     steps: [
       { views: ['iris', important], tells: 'how far we are from the target', rank: 5 },
       { views: ['ascent'], tells: 'what the others wait for', rank: 1, answers: true },
@@ -157,6 +167,7 @@ export const stories: readonly Story[] = [
     about: 'For the owner of one domain, on five pages.',
     slides: 5,
     words: /\b(domain|department|division|part of)\b/i,
+    leads: [],
     steps: [
       { views: ['map', 'deep'], tells: 'what is inside', rank: 1, answers: true },
       { views: ['iris', important], tells: 'how good it is', rank: 2 },
@@ -170,8 +181,8 @@ export const stories: readonly Story[] = [
     id: 'what',
     title: 'What do we have?',
     about: 'For a new member of the board.',
-    words:
-      /\b(what do we (have|do)|overview|all|everything|who|owners?|owns|products?|explain|about us)\b/i,
+    words: /\b(what do we (have|do)|overview|summary|everything|products?|explain|about us|board|know)\b/i,
+    leads: ['map', 'deep', 'periodic', 'transit'],
     steps: [
       { views: ['map', 'deep'], tells: 'what we do', rank: 1, answers: true },
       { views: ['patchwork', 'spectrum'], tells: 'who does it', rank: 5 },
@@ -180,6 +191,23 @@ export const stories: readonly Story[] = [
       { views: ['iris', important], tells: 'how good we are', rank: 3 },
       { views: ['sealevel', 'fortress'], tells: 'what sets us apart', rank: 4 },
       { views: ['loom', 'eyes'], tells: 'what we change now', rank: 6 },
+    ],
+  },
+  {
+    id: 'organise',
+    title: 'Is the work in the right place?',
+    about: 'For the people who plan the organisation.',
+    quiet: true,
+    words:
+      /\b(who|owns?|owners?|units?|teams?|organi[sz]\w*|reorgani\w*|merge\w*|split\w*|hands?|silos?)\b/i,
+    leads: ['patchwork', 'pinball', 'division', 'contact', 'constellations', 'zipper', 'score'],
+    steps: [
+      { views: ['patchwork', 'spectrum'], tells: 'who does the work', rank: 1, answers: true },
+      { views: ['pinball', 'transit'], tells: 'how the work moves', rank: 2 },
+      { views: ['spectrum'], tells: 'who does the same work', rank: 5 },
+      { views: ['constellations'], tells: 'what belongs together', rank: 3 },
+      { views: ['contact'], tells: 'where the natural borders are', rank: 4 },
+      { views: ['division'], tells: 'what a part takes with it', rank: 6 },
     ],
   },
 ]

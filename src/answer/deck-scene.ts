@@ -4,6 +4,7 @@ import { slideSize } from '../office/size.js'
 import { detailed } from '../scene/detail.js'
 import { drawView } from '../scene/frame.js'
 import type { Scene } from '../scene/frame.js'
+import { random } from '../scene/geometry.js'
 import type { ThemeInput } from '../scene/theme.js'
 import { viewOf } from '../views/index.js'
 import { support } from '../views/view.js'
@@ -109,6 +110,8 @@ export function pictureOf(atlas: Atlas, look: Look, paper: Paper = slideSize): D
       params,
       encode,
       detail,
+      // Two slides with one view can be in one page, so each picture has its own names for its parts.
+      uid: 'd' + Math.floor(random(key)() * 2 ** 32).toString(36),
       ...(found && { over: marksOf(found.ids, part) }),
     })
     drawn = {

@@ -11,7 +11,9 @@ import { listed } from './say.js'
 import type { Asked, DeckSlide, Headline, Look, Purpose, SavedDeck } from './types.js'
 
 /** The reasons to make a deck. Each one has its own order of slides. */
-export const purposes: readonly Purpose[] = stories.map(({ id, title, about }) => ({ id, title, about }))
+export const purposes: readonly Purpose[] = stories
+  .filter((s) => !s.quiet)
+  .map(({ id, title, about }) => ({ id, title, about }))
 
 export interface PlanOptions {
   /** The id of a purpose, or a question in the words of a person. */
@@ -59,21 +61,15 @@ const plain = (s: string) =>
     .trim()
 const viewOfStep = (v: string | Choice) => (typeof v === 'string' ? v : v.view)
 
-/** The story that explains the answer best. The views that answer the question tell it, and the words. */
-function storyFor(asked: Asked): Story | undefined {
+/** The story that explains the answer: that of the first answers, and that of the words of the person. */
+function storyFor({ question, answers }: Asked): Story | undefined {
   let best: Story | undefined
   let most = 0
   for (const story of stories) {
-    const places = story.steps.map((s) => s.views.map(viewOfStep))
-    const fit = asked.answers.reduce((sum, a, i) => {
-      const at = places.map((p) => p.indexOf(a.view)).filter((k) => k >= 0)
-      // A view that is only a second choice in a story says less about the story.
-      return at.length ? sum + 1 / (1 + i) / (1 + Math.min(...at) / 2) : sum
-    }, 0)
-    const words = new Set(
-      [...asked.question.matchAll(new RegExp(story.words, 'gi'))].map(([w]) => plain(w)),
-    )
-    const score = fit + words.size
+    const words = new Set([...question.matchAll(new RegExp(story.words, 'gi'))].map(([w]) => plain(w)))
+    const score = answers
+      .slice(0, 4)
+      .reduce((sum, a, i) => sum + (story.leads.includes(a.view) ? 3 / (1 + i) : 0), words.size)
     if (score > most) [best, most] = [story, score]
   }
   return best
@@ -135,7 +131,7 @@ function wanted(model: Atlas, { about, focus }: PlanOptions) {
       ? ask(text, partOf(model, { view: 'map', focus }), { limit: 8 })
       : { question: '', about: [], answers: [] }
     story = storyFor(asked)
-    if (!story)
+    if (!story && !asked.answers.length)
       throw new ModelError(
         'no-answer',
         `CapViz found no view for the question "${text}". Use other words, or one of these: ` +
@@ -157,16 +153,20 @@ function wanted(model: Atlas, { about, focus }: PlanOptions) {
     const other = asked.together?.filter((v) => v !== wishes[0]?.look.view) ?? []
     for (const view of wishes.length ? other : [])
       parts.push({ rank: 0, wishes: wishes.filter((w) => w.look.view === view) })
+    // No story has this answer in it, such as the parts of a product that leaves. Then the next answers explain it.
+    if (!story)
+      for (const w of wishes.slice(1, 4))
+        parts.push({ rank: parts.length, wishes: [{ ...w, tells: 'more about it' }] })
     // When the question is about one part of the model, the reasons are about this part too.
     focus = wishes[0]?.look.focus ?? focus
   }
-  if (story.id === 'domain') {
+  if (story?.id === 'domain') {
     focus ??= mostUrgent(model).id
     if (title === story.title)
       title = `What must we know about ${partOf(model, { view: 'map', focus }).name}?`
   }
   const part = partOf(model, { view: 'map', focus })
-  for (const step of story.steps)
+  for (const step of story?.steps ?? [])
     parts.push({
       rank: step.rank,
       step,
@@ -185,7 +185,7 @@ function wanted(model: Atlas, { about, focus }: PlanOptions) {
 
 /** What the deck is about, below its title. It names the slides that carry the story, and no number. */
 function subtitleOf(model: Atlas, { story, part, parts }: ReturnType<typeof wanted>) {
-  const name = part === model ? model.name : `${part.name} in ${model.name}`
+  const name = part.name === model.name ? model.name : `${part.name} in ${model.name}`
   const made = parts.filter((p) => p.slide)
   if (made.some((p) => p.direct || p.step?.answers)) {
     const told = [...made].sort((a, b) => a.rank - b.rank).slice(0, 3)
@@ -212,7 +212,8 @@ export function* planDeckSteps(atlas: Atlas, options: PlanOptions): Generator<Pl
   const model = atlas.full
   const plan = wanted(model, { ...options, focus: options.focus ?? atlas.options.focus })
   const { story, parts } = plan
-  const most = Math.max(1, Math.round(options.slides ?? story.slides ?? 6))
+  const wish = options.slides ?? story?.slides ?? 6
+  const most = wish >= 1 ? Math.floor(wish) : 1
   // This looks at the data only, so it is fast. After it, each picture that CapViz draws can be in the deck.
   const good = new Map<Part, Wish[]>(
     parts.map((p) => [p, p.direct ? p.wishes : p.wishes.filter((w) => !faults(model, w).length)]),

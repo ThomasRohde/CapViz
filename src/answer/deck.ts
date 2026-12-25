@@ -1,4 +1,5 @@
 import type { Atlas } from '../model/atlas.js'
+import { ModelError } from '../model/types.js'
 import type { Cover, PptxOptions, SlideInput, TextSlide } from '../office/pptx.js'
 import { slideSize } from '../office/size.js'
 import { stillGuide } from '../scene/frame.js'
@@ -69,11 +70,11 @@ export function refreshDeck(
   atlas: Atlas,
   reviews: readonly SlideReview[] = reviewDeck(deck, atlas),
 ): SavedDeck {
-  const by = new Map(reviews.map((r) => [r.id, r]))
   return {
     ...deck,
-    slides: deck.slides.map((slide) => {
-      const review = by.get(slide.id)
+    slides: deck.slides.map((slide, i) => {
+      // A person can copy a slide, and then two slides have one id. So the place comes first.
+      const review = reviews[i]?.id === slide.id ? reviews[i] : reviews.find((r) => r.id === slide.id)
       if (slide.own || !review?.now || review.now.text === slide.headline) return slide
       const { nth: _, ...rest } = slide
       const at = pictureOf(atlas, slide).headlines.findIndex((h) => h.text === review.now!.text)
@@ -260,15 +261,21 @@ export async function deckScenes(
     reviews[i].state === 'gone' ? [] : [{ slide, review: reviews[i] }],
   )
   const summary = options.summary ?? left.length > 2
+  const ids = new Set<string>([summaryId])
   const views = left.map(({ slide, review }): SlideInput & { title: string; question: string } => {
     const drawn = pictureOf(model, slide, paper)
     const { scene } = drawn
-    const title = slide.own ? slide.headline : (review.now?.text ?? slide.headline)
     const { question } = scene.view
+    const headline = slide.own ? slide.headline : (review.now?.text ?? slide.headline)
+    const title = headline.trim() || question
+    // A link needs an id for one slide only, and a person can copy a slide.
+    let id = slide.id
+    for (let n = 2; ids.has(id); n++) id = `${slide.id}-${n}`
+    ids.add(id)
     const name = slide.focus === undefined ? model.name : `${scene.atlas.name} in ${model.name}`
     return {
       scene,
-      id: slide.id,
+      id,
       title,
       question,
       label: `${question} ${placeOf(scene.atlas, name)}`,
@@ -307,10 +314,17 @@ export async function deckBytes(
   options: AnswerDeckOptions = {},
 ): Promise<Uint8Array> {
   const { onProgress } = options
-  const { cover, slides } = await deckScenes(deck, atlas, {
+  const { cover, slides, gone } = await deckScenes(deck, atlas, {
     ...options,
     onProgress: onProgress && ((done, total, title) => onProgress(done, 2 * total, title)),
   })
+  if (!slides.length)
+    throw new ModelError(
+      'empty-deck',
+      gone.length
+        ? `The model has the data for no slide of this deck. ${gone[0].because}`
+        : 'The deck has no slides',
+    )
   const { toPptxBytes } = await import('../office/pptx.js')
   return toPptxBytes(slides as SlideInput[], {
     ...options,
