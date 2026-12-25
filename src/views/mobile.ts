@@ -1,4 +1,4 @@
-import { groupCount } from '../model/count.js'
+import { groupCount, lowestIn } from '../model/count.js'
 import { circle, g, n, path } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { blob, clamp, draw, random, range, shared, sum } from '../scene/geometry.js'
@@ -106,7 +106,8 @@ export const mobile = defineView({
         ),
       ]),
     )
-    const fair = (x: Node) => sum(x.leaves.map((l) => usual.get(l)!))
+    // A visible capability can stand for many, so each one at the lowest level counts once.
+    const fair = (x: Node) => sum(x.leaves.map((l) => usual.get(l)! * lowestIn(c.atlas, l)))
     const all = load({ leaves } as Node) || 1,
       even = fair({ leaves } as Node)
     const share = domains.map((d) => ({ d, load: load(d) / all, fair: fair(d) / even }))

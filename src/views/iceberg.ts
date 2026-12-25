@@ -1,3 +1,4 @@
+import { levelEnd } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { circle, g, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
@@ -22,7 +23,6 @@ import { carryOf, depthsOf, supportFor, viewer } from './iceberg-depth.js'
 import type { Depths } from './iceberg-depth.js'
 import { freeze, holds, mould } from './iceberg-ice.js'
 import type { Cut, Facet, Ice, Layer, Piece } from './iceberg-ice.js'
-import { atLevel } from './level.js'
 import { lower } from './parts.js'
 import { count, defineView } from './view.js'
 import type { Context, Data } from './view.js'
@@ -374,7 +374,9 @@ export const iceberg = defineView({
       type: 'items',
       label:
         (size ? 'Area shows ' + lower(size.label) : 'Each piece of ice has the same area') +
-        (large ? ', and each small plane is ' + (tiny ? 'a group' : 'a capability') + atLevel(atlas) : '') +
+        (large
+          ? ', and each small plane is ' + (tiny ? 'a group' : 'a capability') + levelEnd(atlas)
+          : '') +
         (hidden ? '. A capability has a piece at each depth where it has parts' : ''),
       items: [],
     })

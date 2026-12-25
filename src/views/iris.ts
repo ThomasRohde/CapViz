@@ -1,6 +1,6 @@
-import { atLevel, levelEnd } from '../model/count.js'
+import { levelEnd } from '../model/count.js'
 import { circle, line, path } from '../scene/node.js'
-import { mean, polar, ring } from '../scene/geometry.js'
+import { polar, ring } from '../scene/geometry.js'
 import { At, insideOf, namesOf } from './inside.js'
 import { halo, known, lower, panel, ticks } from './parts.js'
 import { decimal, defineView, list } from './view.js'
@@ -162,18 +162,19 @@ export const iris = defineView({
       a += gapAngle
     }
     c.add(names)
-    const have = known(leaves, now).map((k) => k.value)
+    // The mean of all capabilities at the lowest level, so it is the same at each level of the picture.
+    const meanNow = c.atlas.overall(now.measure) ?? NaN,
+      meanGoal = c.atlas.overall(target.measure) ?? NaN
     const core = inner - 9
-    const goal = known(leaves, target).map((k) => k.value)
     const ink = c.theme.dark ? c.theme.surface : c.ink
     c.add(
       circle(cx, cy, core, { fill: ink }),
-      c.label(cx, cy + core * 0.09, decimal(mean(have)), core * 0.62, {
+      c.label(cx, cy + core * 0.09, decimal(meanNow), core * 0.62, {
         'text-anchor': 'middle',
         'font-weight': 600,
         fill: '#FFFFFF',
       }),
-      c.label(cx, cy + core * 0.42, 'target ' + decimal(mean(goal)), Math.max(10, core * 0.19), {
+      c.label(cx, cy + core * 0.42, 'target ' + decimal(meanGoal), Math.max(10, core * 0.19), {
         'text-anchor': 'middle',
         fill: '#C9DAE0',
       }),
@@ -208,20 +209,11 @@ export const iris = defineView({
     c.domainLegend()
     const wide = gaps.filter((q) => q.gap > 0)
     const largest = Math.max(0, ...wide.map((q) => q.gap))
+    // Two decimals on a short scale. The reader can then take one mean from the other, and gets the same number.
+    const text = (v: number) => v.toFixed(high - low <= 10 ? 2 : 0)
     if (wide.length)
       c.find(
-        atLevel(
-          c.atlas,
-          'The mean ' +
-            lower(now.label) +
-            ' is ' +
-            now.text(mean(have)) +
-            ' and the mean target is ' +
-            target.text(mean(goal)) +
-            '. The mean gap is ' +
-            now.text(mean(gaps.map((q) => q.gap))) +
-            '.',
-        ),
+        `The mean ${lower(now.label)} is ${text(meanNow)}, and the mean target is ${text(meanGoal)}. The difference is ${text(Math.abs(+text(meanGoal) - +text(meanNow)))}.`,
       )
     if (hot.size) c.find('Close these gaps first: ' + list([...hot].map((l) => l.short)) + '.', [...hot])
     const single = largestInside(c)

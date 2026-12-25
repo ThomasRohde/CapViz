@@ -1,12 +1,12 @@
+import { levelEnd, levelOf, lowestIn } from '../model/count.js'
 import { chainOf } from '../model/chain.js'
 import type { Reach } from '../model/chain.js'
 import type { Node } from '../model/types.js'
 import { circle, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { clamp, polar, sum } from '../scene/geometry.js'
-import { atLevel, levelOf, lowestIn, thousands } from './level.js'
 import { panel } from './parts.js'
-import { count, defineView, list } from './view.js'
+import { decimal, count, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
 
 /** The visible capabilities that feel a failure until some time. The start is one of them, at 0. */
@@ -444,7 +444,7 @@ function numbers(c: Context, s: Shown, w: number) {
   const all = until(s, now)
   const top = c.height - (level ? 240 : 212)
   const first = top + 84 + (level ? 28 : 0)
-  const words = feel(all).replace(' ', atLevel(c.atlas) + ' ')
+  const words = feel(all).replace(' ', levelEnd(c.atlas) + ' ')
   c.add(
     c.label(0, top, String(all), 58, { 'font-weight': 700, 'letter-spacing': '-0.02em' }),
     c.lines(
@@ -466,7 +466,7 @@ function numbers(c: Context, s: Shown, w: number) {
       '',
       stops.map(([t, label]) => ({
         name: 'In ' + label,
-        value: level ? thousands(lowestUntil(s, t)) : String(until(s, t)),
+        value: level ? decimal(lowestUntil(s, t)) : String(until(s, t)),
       })),
       28,
     ).children.slice(1),
@@ -484,7 +484,7 @@ function numbers(c: Context, s: Shown, w: number) {
 /** The findings. A large model also gets the numbers at its lowest level and the part where it starts. */
 function tell(c: Context, s: Shown) {
   const { start, wave, stops, hit } = s
-  const level = atLevel(c.atlas)
+  const level = levelEnd(c.atlas)
   const [[soon, soonName], , [late, lateName]] = stops
   const many = until(s, soon)
   c.find(
@@ -508,13 +508,13 @@ function tell(c: Context, s: Shown) {
     const some = hit.filter((l) => wave.at(l)! <= soon && wave.parts(l, soon) < lowestIn(c.atlas, l)).length
     c.find(
       'At the lowest level, ' +
-        thousands(lowestUntil(s, soon)) +
+        decimal(lowestUntil(s, soon)) +
         ' of ' +
-        thousands(lowest) +
+        decimal(lowest) +
         ' capabilities feel it in ' +
         soonName +
         ' and ' +
-        thousands(lowestUntil(s, late)) +
+        decimal(lowestUntil(s, late)) +
         ' in ' +
         lateName +
         '.' +
@@ -567,7 +567,7 @@ function tell(c: Context, s: Shown) {
       'Outside ' +
         c.atlas.name +
         ', ' +
-        thousands(outside) +
+        decimal(outside) +
         ' ' +
         feel(outside).replace(' ', ' at the lowest level ') +
         ' it in ' +
@@ -604,7 +604,7 @@ function origin(c: Context, { start, hit, wave, stops }: Shown) {
           top.many +
           ' of the ' +
           all.length +
-          atLevel(c.atlas) +
+          levelEnd(c.atlas) +
           ' in ' +
           name +
           '.',

@@ -1,3 +1,4 @@
+import { levelEnd } from '../model/count.js'
 import type { Item, Node } from '../model/types.js'
 import { clamp, range } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
@@ -13,7 +14,6 @@ import type { Place, Zone } from './ladders-squares.js'
 import { Ground, skins, slither, snake } from './ladders-snake.js'
 import type { Skin } from './ladders-snake.js'
 import { alive } from './alive.js'
-import { atLevel } from './level.js'
 import { halo, known, lower } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Bound, Context, Data } from './view.js'
@@ -591,7 +591,7 @@ export const ladders = defineView({
     c.description =
       'A board with ' +
       count(every.length, 'capability', 'capabilities') +
-      atLevel(c.atlas) +
+      levelEnd(c.atlas) +
       ' in the order of ' +
       lower(level.label) +
       ', with ' +
@@ -831,7 +831,7 @@ function tell(
     const [hub] = needed
     if (hub)
       c.find(
-        hub.strong.length + ' stronger capabilities' + atLevel(c.atlas) + ' need ' + say(hub.weak) + '.',
+        hub.strong.length + ' stronger capabilities' + levelEnd(c.atlas) + ' need ' + say(hub.weak) + '.',
         [hub.weak, ...hub.strong],
       )
     // The board can be without snakes, and then there is nothing to say about their low ends.

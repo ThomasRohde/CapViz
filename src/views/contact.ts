@@ -1,9 +1,9 @@
+import { levelEnd } from '../model/count.js'
 import type { Link, Node } from '../model/types.js'
 import { circle, line, n, path, rect } from '../scene/node.js'
 import { draw } from '../scene/geometry.js'
 import type { Point } from '../scene/geometry.js'
 import { ramp } from '../scene/color.js'
-import { atLevel } from './level.js'
 import { lower, panel } from './parts.js'
 import { realOf } from './real.js'
 import { count, defineView } from './view.js'
@@ -303,7 +303,13 @@ export const contact = defineView({
       const best = order[0],
         worst = order[order.length - 1]
       c.find(
-        'The best seam is between ' + best.before.name + ' and ' + best.d.name + '. Few links cross it.',
+        'Of the ' +
+          c.top +
+          's side by side here, the best seam is between ' +
+          best.before.name +
+          ' and ' +
+          best.d.name +
+          '. Few links cross it.',
         [best.before, best.d],
       )
       c.find(
@@ -318,9 +324,9 @@ export const contact = defineView({
     const top = [...pairs].sort((a, b) => b.links - a.links)[0]
     if (top)
       c.find(
-        'The strongest contact across a ' +
-          c.top +
-          ' border is ' +
+        'The strongest contact between two ' +
+          (top.a === top.a.domain || top.a.implicit ? c.top + 's' : 'groups of different ' + c.top + 's') +
+          ' is ' +
           top.a.short +
           ' and ' +
           top.b.short +
@@ -331,6 +337,6 @@ export const contact = defineView({
         [top.a, top.b].map((x) => (x.implicit ? x.domain : x)),
       )
     c.description =
-      'A triangle heat map of the links between ' + size + ' capabilities' + atLevel(c.atlas) + '.'
+      'A triangle heat map of the links between ' + size + ' capabilities' + levelEnd(c.atlas) + '.'
   },
 })

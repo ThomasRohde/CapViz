@@ -5,7 +5,7 @@ import { clamp, columns } from '../scene/geometry.js'
 import type { Node } from '../model/types.js'
 import { At, insideOf } from './inside.js'
 import { border } from './parts.js'
-import { count as counted, defineView, list } from './view.js'
+import { count as counted, defineView, list, lower } from './view.js'
 import type { Context } from './view.js'
 
 export const wordmap = defineView({
@@ -14,7 +14,7 @@ export const wordmap = defineView({
   question: 'Can I read the full model in one minute?',
   family: 'overview',
   guide:
-    'This map has no boxes. Large and heavy words are important to the strategy. Orange words with a dot have a large gap to the target. All words are text, so you can search them and copy them.',
+    'This map has no boxes. A large and heavy word has a high importance, or a high value of the measure that you choose. Orange words with a dot have a large gap to the target. All words are text, so you can search them and copy them.',
   limit: 200,
   channels: [
     {
@@ -242,7 +242,8 @@ export const wordmap = defineView({
           'Start here. ' +
             (top.length ? counted(both.length, 'capability') : shownCount(c.atlas, both.length)) +
             (both.length === 1 ? ' is' : ' are') +
-            ' important and far from the target: ' +
+            (size.measure.role === 'importance' ? ' important' : ' high in ' + lower(size.label)) +
+            ' and far from the target: ' +
             list(both.map((l) => l.short)) +
             '.',
           both,
@@ -274,7 +275,8 @@ function tellInside(c: Context, wide: number) {
       ', ' +
       counted(both.length, 'capability') +
       (both.length === 1 ? ' is' : ' are') +
-      ' important and far from the target. ' +
+      (size.measure.role === 'importance' ? ' important' : ' high in ' + lower(size.label)) +
+      ' and far from the target. ' +
       (both.length === 1 ? 'It is ' : 'The first is ') +
       inside.name(both[0]) +
       '.',

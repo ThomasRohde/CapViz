@@ -1,3 +1,4 @@
+import { levelEnd, lowestIn } from '../model/count.js'
 import type { Atlas } from '../model/atlas.js'
 import { chainOf } from '../model/chain.js'
 import { supportOf } from '../model/support.js'
@@ -6,9 +7,8 @@ import { circle, g, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { polar, range, sum } from '../scene/geometry.js'
 import { hours } from '../scene/wave.js'
-import { atLevel, lowestIn, thousands } from './level.js'
 import { lower } from './parts.js'
-import { count, defineView, list } from './view.js'
+import { decimal, count, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
 import { groundOf } from '../scene/theme.js'
 
@@ -344,7 +344,7 @@ export const compass = defineView({
           : []),
       ],
     })
-    const level = atLevel(c.atlas)
+    const level = levelEnd(c.atlas)
     const away = east.filter((l) => isOut(l.to)).length
     c.find(
       me.name +
@@ -405,7 +405,7 @@ function failure(c: Context, wide: Atlas, me: Node, east: readonly Link[]) {
     ? wide.leaves.filter((l) => !direct.has(l) && soon(l))
     : []
   if (!fast.length) return
-  const level = atLevel(c.atlas)
+  const level = levelEnd(c.atlas)
   /** The name of the part that feels it first, when the picture shows only the capability above it. */
   const name = (l: Node) => {
     const real = wave.first(l)!.node
@@ -420,9 +420,9 @@ function failure(c: Context, wide: Atlas, me: Node, east: readonly Link[]) {
       (others.length ? ' Through others, it reaches ' + others.length + ' more' + level + '.' : '') +
       (level && lowest > all.length
         ? ' At the lowest level, this is ' +
-          thousands(lowest) +
+          decimal(lowest) +
           ' of ' +
-          thousands(sum(wide.leaves.map((l) => lowestIn(wide, l)))) +
+          decimal(sum(wide.leaves.map((l) => lowestIn(wide, l)))) +
           ' capabilities.'
         : ''),
     all,

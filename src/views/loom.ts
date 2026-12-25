@@ -62,14 +62,14 @@ export const loom = defineView({
     const rows = Array.from({ length: slots }, (_, k) => {
       const a = from + k * long,
         b = a + long
-      const here = items.filter(
-        (i) =>
-          i.start === undefined ||
-          i.end === undefined ||
-          (set.dated ? i.start < b && i.end >= a : i.start <= a && i.end >= a),
+      const here = known.filter((i) =>
+        set.dated ? i.start! < b && i.end! >= a : i.start! <= a && i.end! >= a,
       )
       return { name: set.dated ? period(a, long) : (set.periods[a] ?? String(a + 1)), here, k }
     }).filter((r) => r.here.length)
+    // Nobody knows when these programmes come, so they have a row of their own, and no row says "at the same time".
+    const undated = items.filter((i) => !known.includes(i))
+    if (undated.length) rows.push({ name: 'No date', here: undated, k: Infinity })
     const side = Math.min(238, c.width * 0.21)
     const cw = (c.width - side) / cols.length
     const ww = cw * 0.72
@@ -137,7 +137,9 @@ export const loom = defineView({
       )
     })
     // With many programmes, three at the same time are nothing special. Then a knot marks the highest numbers.
-    const crowds = rows.flatMap((r) => cols.map((col) => r.here.filter((i) => touches(i, col)).length))
+    const crowds = rows.flatMap((r) =>
+      r.k === Infinity ? [] : cols.map((col) => r.here.filter((i) => touches(i, col)).length),
+    )
     let knot = 3
     while (dense && crowds.filter((v) => v >= knot).length > crowds.length * 0.15) knot++
     const least = knot === 3 ? 'three' : String(knot)
@@ -148,7 +150,7 @@ export const loom = defineView({
       (set.dated ? item.start >= from + k * long : item.start === from + k * long)
     /** The programmes that start in a period, as far as there is room beside it. */
     const starting = (r: (typeof rows)[number], y: number, h: number): Mark[] => {
-      const fresh = r.here.filter((i) => startsIn(i, r.k) || r === rows[0])
+      const fresh = r.here.filter((i) => startsIn(i, r.k) || r === rows[0] || r.k === Infinity)
       const s = Math.max(9.6, c.text.floor),
         lead = s * 1.16
       const x = c.text.width('Q4 0000', 15, 700) + 10
@@ -176,7 +178,7 @@ export const loom = defineView({
       const hits = cols.map((col) => r.here.filter((i) => touches(i, col)))
       r.here.forEach((item, j) => {
         const cy = y + j * pit + pit / 2
-        const starts = startsIn(item, r.k)
+        const starts = startsIn(item, r.k) || r.k === Infinity
         if (!dense)
           labels.push(
             c.label(
@@ -202,7 +204,7 @@ export const loom = defineView({
             children: [
               rect(X(i) - ww / 2 - cw * 0.1, cy - pit * 0.33, ww + cw * 0.2, pit * 0.66, {
                 rx: pit * 0.33,
-                fill: hits[i].length >= knot ? hot : c.ink,
+                fill: hits[i].length >= knot && r.k !== Infinity ? hot : c.ink,
               }),
             ],
           })
@@ -210,7 +212,7 @@ export const loom = defineView({
       })
       hits.forEach((h1, i) => {
         if (dense && h1.length > 1) {
-          const many = h1.length >= knot
+          const many = h1.length >= knot && r.k !== Infinity
           const s = Math.min(15, Math.max(10, h * 0.5))
           numbers.push(
             c.label(X(i), y + h / 2 + s * 0.35, String(h1.length), s, {
@@ -221,7 +223,7 @@ export const loom = defineView({
             }),
           )
         }
-        if (h1.length < knot) return
+        if (h1.length < knot || r.k === Infinity) return
         busy.push({ col: cols[i], row: r.name, n: h1.length, items: h1 })
         knots.push(
           rect(X(i) - cw / 2 + 0.5, y - 3.5, cw - 1, h + 7, {
@@ -240,7 +242,9 @@ export const loom = defineView({
       type: 'items',
       items: [
         { label: 'The programme changes this group', color: c.ink },
-        { label: (knot === 3 ? 'Three' : least) + ' programmes or more at the same time', color: hot },
+        ...(known.length
+          ? [{ label: (knot === 3 ? 'Three' : least) + ' programmes or more at the same time', color: hot }]
+          : []),
         ...(dense ? [{ label: 'Number: the programmes in this period', color: c.ground }] : []),
       ],
     })
@@ -276,8 +280,14 @@ export const loom = defineView({
           '.',
         who.map(standsFor),
       )
-    } else c.find('No ' + words[0] + ' has three programmes at the same time.')
-    if (many) tellSingle(c, items, rows)
+    } else if (known.length) c.find('No ' + words[0] + ' has three programmes at the same time.')
+    if (undated.length)
+      c.find(
+        known.length
+          ? `${count(undated.length, 'programme')} of ${items.length} ${undated.length === 1 ? 'has' : 'have'} no start or no end, so nobody knows what comes at the same time: ${list(undated.map((i) => i.name))}.`
+          : 'No programme has a start and an end in the model, so nobody knows which ones come at the same time.',
+      )
+    if (many && known.length) tellSingle(c, known, rows)
     const calm = cols.filter((col) => !items.some((i) => touches(i, col)))
     if (calm.length)
       c.find('No programme changes ' + list(calm.map((x) => x.short)) + '.', calm.map(standsFor))

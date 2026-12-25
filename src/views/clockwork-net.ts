@@ -1,9 +1,9 @@
+import { levelOf, levelOfAll } from '../model/count.js'
 import { chainOf } from '../model/chain.js'
 import type { Need } from '../model/chain.js'
 import type { Node } from '../model/types.js'
 import { waiting, waits, without } from './clockwork-loops.js'
 import type { Net, Waiting, Waits } from './clockwork-loops.js'
-import { levelOf, levelOfAll } from './level.js'
 import type { Data } from './view.js'
 
 /**

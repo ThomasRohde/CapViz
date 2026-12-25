@@ -1,10 +1,10 @@
+import { levelEnd } from '../model/count.js'
 import type { Item, Link, Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { circle, g, path, rect } from '../scene/node.js'
 import { clamp, polar, range, ring, sum } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import { groundOf } from '../scene/theme.js'
-import { atLevel } from './level.js'
 import { halo } from './parts.js'
 import { cardsOf, labelsOf, layCards, seatsOf } from './table-cards.js'
 import type { Label, Seat } from './table-cards.js'
@@ -788,7 +788,7 @@ function findings(
     const most = guests.filter((q) => q.feels.length === size).map((q) => q.group.short)
     c.find(
       (outside.length === 1 ? 'One capability' : outside.length + ' capabilities') +
-        atLevel(c.atlas) +
+        levelEnd(c.atlas) +
         ' outside the programme ' +
         (outside.length === 1 ? 'feels' : 'feel') +
         ' the change, in ' +

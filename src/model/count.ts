@@ -55,6 +55,19 @@ export function levelName(atlas: Atlas): string {
 /** The same for the middle of a sentence, when the picture hides a level: "each capability at level 2 has a block". */
 export const levelEnd = (atlas: Atlas): string => (isHigher(atlas) ? ' ' + levelName(atlas) : '')
 
+/** The level of the picture when it hides one, as a number. */
+export const levelOf = (atlas: Atlas): number | undefined =>
+  isHigher(atlas) ? levelsOf(atlas).shown : undefined
+
+/** The level at which some nodes stand, in words. Nodes of different levels have none in common. */
+export function levelOfAll(atlas: Atlas, nodes: readonly Node[]): string {
+  const depths = new Set(nodes.map((n) => atlas.full.find(n.id)?.depth))
+  return depths.size === 1 ? ' at level ' + [...depths][0] : ''
+}
+
+/** The number of capabilities at the lowest level in a visible one. */
+export const lowestIn = (atlas: Atlas, node: Node): number => atlas.full.find(node.id)?.leaves.length ?? 1
+
 /**
  * Start a sentence with the level of the picture, when it hides one: "At level 2, the largest gap is 2." A sentence
  * that starts with a name keeps its first letter.

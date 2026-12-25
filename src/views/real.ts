@@ -1,6 +1,6 @@
+import { levelEnd, levelOfAll } from '../model/count.js'
 import { chainOf } from '../model/chain.js'
 import type { Item, Link, Node } from '../model/types.js'
-import { atLevel, levelOfAll } from './level.js'
 import type { Data } from './view.js'
 
 /**
@@ -47,7 +47,7 @@ export const realOf = (data: Data): Real =>
       home,
       seen: (list) => [...new Set([...list].map(home))],
       nameOf: (x) => x.short + (home(x) === x ? '' : ' in ' + home(x).short),
-      level: hidden ? levelOfAll(atlas, parts) : atLevel(atlas),
+      level: hidden ? levelOfAll(atlas, parts) : levelEnd(atlas),
       get links() {
         return (links ??= hidden ? linksOf(data, order) : atlas.links)
       },

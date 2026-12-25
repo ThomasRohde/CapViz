@@ -1,9 +1,9 @@
+import { levelEnd } from '../model/count.js'
 import type { Item, Link, Node } from '../model/types.js'
 import { circle, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { clamp, range, sum } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
-import { atLevel } from './level.js'
 import { crossings, route } from './table-lines.js'
 import type { Block, Route } from './table-lines.js'
 import { person } from './table-room.js'
@@ -433,7 +433,7 @@ export function drawGuests(c: Context, t: Tones, guests: readonly Guest[], o: Ou
   c.add(lines, marks)
   const total = sum(guests.map((q) => q.feels.length))
   const one = total === 1
-  const level = atLevel(c.atlas)
+  const level = levelEnd(c.atlas)
   const words = level
     ? [
         (one ? 'capability' : 'capabilities') + level + (one ? ' feels' : ' feel'),

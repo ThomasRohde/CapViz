@@ -1,11 +1,13 @@
-import { atLevel, levelEnd } from '../model/count.js'
+import { levelEnd } from '../model/count.js'
 import { mix } from '../scene/color.js'
 import { g, n, path, rect } from '../scene/node.js'
+import { sum } from '../scene/geometry.js'
 import { At, insideOf } from './inside.js'
+import type { Inside } from './inside.js'
 import { halo, lower } from './parts.js'
 import { floorPlan, nameSize, titleSize } from './plan.js'
 import type { Place } from './plan.js'
-import { decimal, defineView, list } from './view.js'
+import { count, decimal, defineView, list } from './view.js'
 import type { Context } from './view.js'
 import { groundOf } from '../scene/theme.js'
 
@@ -230,27 +232,28 @@ export const relief = defineView({
       ],
     })
     const have = leaves.filter((l) => m.of(l) !== undefined && tone.of(l) !== undefined)
+    // The part of the amount is true for all levels, because it comes from the lowest one that has the values.
+    const inside = insideOf(c, 'height', 'color')
+    const money = inside?.data.measure('height') ?? m,
+      quality = inside?.data.measure('color') ?? tone
+    const single = (inside?.leaves ?? leaves).filter(
+      (l) => money.of(l) !== undefined && quality.of(l) !== undefined,
+    )
     // The middle value as the sentence writes it, so that a reader can count again.
-    const middle = [...have].sort((a, b) => tone.of(a)! - tone.of(b)!)[Math.floor(have.length / 2)]
-    const limit = middle ? Number(tone.of(middle)!.toFixed(1)) : 0
+    const middle = [...single].sort((a, b) => quality.of(a)! - quality.of(b)!)[
+      Math.floor(single.length / 2)
+    ]
+    const limit = middle ? Number(quality.of(middle)!.toFixed(1)) : 0
     const weak = have.filter((l) => tone.of(l)! < limit).sort((a, b) => m.of(b)! - m.of(a)!)
     const total = have.reduce((a, l) => a + m.of(l)!, 0)
-    if (weak.length) {
-      const part = Math.round((weak.reduce((a, l) => a + m.of(l)!, 0) / total) * 100)
+    const all = sum(single.map((l) => money.of(l)!)),
+      low = single.filter((l) => quality.of(l)! < limit)
+    if (low.length)
       c.find(
-        atLevel(
-          c.atlas,
-          part +
-            '% of ' +
-            lower(m.label) +
-            ' is where ' +
-            lower(tone.label) +
-            ' is below ' +
-            tone.text(limit) +
-            '.',
-        ),
-        weak,
+        `${Math.round((sum(low.map((l) => money.of(l)!)) / all) * 100)}% of ${lower(m.label)} is in ${inside ? 'the ' : ''}${count(low.length, 'capability')}${inside ? ' ' + inside.level : ''} where ${lower(tone.label)} is below ${tone.text(limit)}.`,
+        inside ? [] : low,
       )
+    if (weak.length) {
       c.find(
         (weak.length > 1 ? 'The highest blocks' : 'The highest block') +
           ' with low ' +
@@ -260,7 +263,7 @@ export const relief = defineView({
           '.',
         weak.slice(0, 3),
       )
-      tellInside(c, limit)
+      tellInside(c, inside, limit)
     }
     const top = [...have].sort((a, b) => m.of(b)! - m.of(a)!).slice(0, 3)
     if (have.length > 6)
@@ -288,8 +291,7 @@ export const relief = defineView({
 })
 
 /** A block is a sum with a mean colour. This names the largest single spend on weak work inside the blocks. */
-function tellInside(c: Context, limit: number) {
-  const inside = insideOf(c, 'height', 'color')
+function tellInside(c: Context, inside: Inside | undefined, limit: number) {
   if (!inside) return
   const m = inside.data.measure('height'),
     tone = inside.data.measure('color')

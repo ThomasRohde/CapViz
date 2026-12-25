@@ -1,3 +1,4 @@
+import { levelEnd } from '../model/count.js'
 import type { Item, Node } from '../model/types.js'
 import { circle, g, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
@@ -10,7 +11,6 @@ import { groupsOf, named, tieSets, tiesOf } from './constellations-ties.js'
 import type { Tie } from './constellations-ties.js'
 import { borders, crosses, netPoint, placeGroups, placeStars, seats } from './constellations-sky.js'
 import type { Line, Net, Placed } from './constellations-sky.js'
-import { atLevel } from './level.js'
 import { halo } from './parts.js'
 import { count, defineView, list } from './view.js'
 import type { Bound, Context, Data } from './view.js'
@@ -940,7 +940,7 @@ function tell(c: Context, groups: readonly Cluster[], lone: readonly Node[], tie
     c.find(
       'One group of ' +
         count(wide.nodes.length, 'capability') +
-        atLevel(c.atlas) +
+        levelEnd(c.atlas) +
         ' comes from ' +
         wide.domains +
         ' ' +
@@ -967,7 +967,7 @@ function tell(c: Context, groups: readonly Cluster[], lone: readonly Node[], tie
       pure.flatMap((g) => g.nodes),
     )
   // A tie between two parts of one visible capability is not in the picture, and not in this number.
-  const between = atLevel(c.atlas) && ' between capabilities' + atLevel(c.atlas)
+  const between = levelEnd(c.atlas) && ' between capabilities' + levelEnd(c.atlas)
   const cross = ties.filter((t) => t.a.domain !== t.b.domain).sort((p, q) => q.weight - p.weight)
   if (cross.length)
     c.find(
@@ -992,7 +992,7 @@ function tell(c: Context, groups: readonly Cluster[], lone: readonly Node[], tie
   if (free.length)
     c.find(
       count(free.length, 'capability') +
-        atLevel(c.atlas) +
+        levelEnd(c.atlas) +
         (free.length === 1 ? ' stands' : ' stand') +
         ' alone, with no tie to another one: ' +
         names(free) +
@@ -1003,7 +1003,7 @@ function tell(c: Context, groups: readonly Cluster[], lone: readonly Node[], tie
     'A chart of the sky. ' +
     c.atlas.leaves.length +
     ' capabilities' +
-    atLevel(c.atlas) +
+    levelEnd(c.atlas) +
     ' make ' +
     count(groups.length, 'constellation') +
     '.'
