@@ -212,6 +212,7 @@ function membersOf(model: ModelInput) {
   return out
 }
 
+const wordOf = (v: unknown) => (typeof v === 'string' ? v.trim() : JSON.stringify(v))
 /** How much two capabilities have the same values, from -0.3 to 0.45. A rare value tells more than a usual one. */
 class Evidence {
   private readonly columns: [mine: string, theirs: string, count: Map<string, number>, all: number][]
@@ -231,7 +232,7 @@ class Evidence {
         if (notValues.has(k) || empty(v)) continue
         const count = own.get(k) ?? new Map<string, number>()
         own.set(k, count)
-        const word = typeof v === 'string' ? v.trim() : JSON.stringify(v)
+        const word = wordOf(v)
         count.set(word, (count.get(word) ?? 0) + 1)
       }
     const byWord = new Map([...own.keys()].map((k) => [plain(k), k]))
@@ -240,6 +241,9 @@ class Evidence {
       const m = own.has(k) ? k : byWord.get(plain(k))
       if (m === undefined || notValues.has(k)) return []
       const count = own.get(m)!
+      // A column in another unit has no value in common, and that says nothing about one capability.
+      const given = theirs.all.flatMap((s) => (empty(s.input[k]) ? [] : [wordOf(s.input[k])]))
+      if (given.filter((v) => count.has(v)).length < given.length * 0.1) return []
       return [[m, k, count, [...count.values()].reduce((a, b) => a + b, 0)]]
     })
     const a = membersOf(mine.model),
@@ -269,7 +273,7 @@ class Evidence {
       const x = m.input[a],
         y = t.input[b]
       if (empty(x) || empty(y)) continue
-      note(sameValue(x, y), count.get(typeof x === 'string' ? x.trim() : JSON.stringify(x)) ?? 1, of)
+      note(sameValue(x, y), count.get(wordOf(x)) ?? 1, of)
     }
     for (const [a, b, count] of this.lists) {
       const x = a.get(m.id),

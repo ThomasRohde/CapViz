@@ -1848,7 +1848,9 @@ export function planEdits(mine: ModelInput, plan: UpdatePlan, choice: UpdateChoi
       }
     }
   for (const c of of('link')) edits.push(...c.edits)
-  for (const c of of('removed')) edits.push(...c.edits)
+  // The deepest first, also when a program sorted the changes in another way.
+  const deep = (c: PlannedChange) => f.byId.get(c.id)?.depth ?? 0
+  for (const c of of('removed').sort((a, b) => deep(b) - deep(a))) edits.push(...c.edits)
   if (sets.size) {
     // The other items must be as they are after all edits until now.
     const now = applyEdits(mine, edits)

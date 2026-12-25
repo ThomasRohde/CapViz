@@ -286,6 +286,9 @@ test('all changes give the file, no change gives the model, and one change is po
       assert.equal(new Set(keys).size, keys.length, about + ': two changes have the same key')
       assert.deepEqual(JSON.parse(JSON.stringify(plan.changes)).length, keys.length)
       same(applyPlan(mine, plan, 'all'), theirs, about)
+      // A program can sort the changes, for example to show them.
+      const sorted = { ...plan, changes: [...plan.changes].reverse() }
+      same(applyPlan(mine, sorted, 'all'), theirs, about + ', in another order')
       assert.deepEqual(applyPlan(mine, plan, []), mine, about)
       const kept = new Set(all(mine).map(({ n }) => n.id))
       for (const { n } of all(applyPlan(mine, plan, 'all'))) kept.delete(n.id)
