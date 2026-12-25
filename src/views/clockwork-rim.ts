@@ -180,7 +180,7 @@ export function rim(
 /** Many jewels without names. Each domain has its part of the rim, with its name and its number. */
 function domains(
   c: Context,
-  { rows, depth }: Rim,
+  { rows: wish, depth }: Rim,
   now: Waiting,
   nodes: readonly Node[],
   f: Frame,
@@ -188,6 +188,7 @@ function domains(
   colour: Metal,
   share: Share,
 ): Mark[] {
+  const rows = Math.max(1, wish)
   const first = 7.5
   const line = edgeOf(f, bezel + first)
   const size = textOf(c)

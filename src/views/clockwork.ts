@@ -229,10 +229,10 @@ export const clockwork = defineView({
       ry: (c.height - (wide ? 0 : crown)) / 2,
       power: 4,
     }
-    const inPieces = pieces.reduce((s, p) => s + (p.large ? p.ring : p.loop.nodes).length, 0)
-    // A gear for a part of a visible capability does not take its place on the rim.
-    const less = jewels.length - (hidden ? 0 : inPieces + (w.trains[0]?.length ?? 0))
-    const how = rimFor(c, Math.max(0, less), roundOf(case_))
+    // A gear takes the place on the rim, but not a gear for a part of a visible capability.
+    const inPieces = new Set(pieces.flatMap((p) => (p.large ? p.ring : p.loop.nodes)))
+    const onRing = (l: Node) => !hidden && (inPieces.has(l) || w.trains[0]?.slice(0, 24).includes(l))
+    const how = rimFor(c, jewels.filter((l) => !onRing(l)).length, roundOf(case_))
     const inner: Frame = {
       ...case_,
       rx: case_.rx - bezel - how.depth[0],
