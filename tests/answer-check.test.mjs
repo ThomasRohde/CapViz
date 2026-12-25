@@ -207,9 +207,11 @@ test('a sentence in a large model takes a few milliseconds', (t) => {
   checkHeadline('The model has 12 domains', scene)
   const times = made(model, 5)
     .map((s) => {
-      const start = performance.now()
+      // The time of this process, because other programs can use the computer at the same moment.
+      const start = process.cpuUsage()
       checkHeadline(s.text, scene)
-      return performance.now() - start
+      const { user, system } = process.cpuUsage(start)
+      return (user + system) / 1000
     })
     .sort((a, b) => a - b)
   const at = (part) => times[Math.floor((times.length - 1) * part)]
