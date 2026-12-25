@@ -60,7 +60,7 @@ export function lost(atlas: Atlas, look: Look, paper: Paper = slideSize): string
       if (typeof id === 'string' && id && !here(id)) return `The capability ${id} is not in the model now.`
     }
     if (look.where !== undefined) filterOf(look.where, partOf(atlas, look))
-    if (!params.length) return undefined
+    // Drawing it is the only sure way to know. The picture stays, so the slide does not draw it again.
     const { scene } = pictureOf(atlas, look, paper)
     for (const [key, value] of params) {
       const p = scene.params.find((q) => q.key === key)
@@ -91,8 +91,25 @@ function foundLine({ ids, of, filter, proof }: Found, atlas: Atlas): Headline {
 const kept = new WeakMap<Atlas, Map<string, Drawn>>()
 const most = 24
 
-/** Draw the picture of a slide. The same slide, model and paper give the same picture again. */
+/**
+ * Draw the picture of a slide. The same slide, model and paper give the same picture again. A fault of one view must
+ * not stop a deck, so it becomes a `ModelError` as well: the plan takes another view, and a review tells the reason.
+ */
 export function pictureOf(atlas: Atlas, look: Look, paper: Paper = slideSize): Drawn {
+  try {
+    return drawnOf(atlas, look, paper)
+  } catch (error) {
+    if (error instanceof ModelError) throw error
+    const fault = new ModelError(
+      'no-picture',
+      `CapViz cannot draw ${viewOf(look.view).title} with this data`,
+    )
+    fault.cause = error
+    throw fault
+  }
+}
+
+function drawnOf(atlas: Atlas, look: Look, paper: Paper): Drawn {
   const { full } = atlas
   const pictures = kept.get(full) ?? new Map<string, Drawn>()
   kept.set(full, pictures)

@@ -40,6 +40,7 @@ interface Wish {
   tells: string
   needs?: readonly string[]
   says?: RegExp
+  only?: (text: string) => boolean
 }
 /** A slide of the plan: the pictures that can fill it, and later the slide. */
 interface Part {
@@ -130,6 +131,16 @@ function faults(atlas: Atlas, { look, needs = [] }: Wish): string[] {
   }
 }
 
+/** The picture, or nothing when CapViz cannot draw it. Then the next view of the step gets its place. */
+function drawnOr(model: Atlas, look: Look): Drawn | undefined {
+  try {
+    return pictureOf(model, look)
+  } catch (error) {
+    if (error instanceof ModelError) return undefined
+    throw error
+  }
+}
+
 /** The slides that a question or a story wants, in the order of the deck. */
 function wanted(model: Atlas, { about, focus }: PlanOptions) {
   const text = about.trim()
@@ -188,6 +199,7 @@ function wanted(model: Atlas, { about, focus }: PlanOptions) {
               tells: v.tells ?? step.tells,
               needs: v.needs,
               says: v.says,
+              only: v.only,
             },
       ),
     })
@@ -247,10 +259,12 @@ export function* planDeckSteps(atlas: Atlas, options: PlanOptions): Generator<Pl
       const { look } = wish
       if (has(look.view)) continue
       yield { slides: inDeck(), of: chosen.size, next: ready(model, look).view.question }
-      const drawn = pictureOf(model, look)
-      const fresh = (h: Headline) => !taken.some((t) => repeats(t, h, drawn.scene.atlas))
+      const drawn = drawnOr(model, look)
+      if (!drawn) continue
+      const fresh = (h: Headline) =>
+        (wish.only?.(h.text) ?? true) && !taken.some((t) => repeats(t, h, drawn.scene.atlas))
       const good = (h: Headline) => fresh(h) && !empty(h)
-      const fits = drawn.headlines.findIndex((h) => wish.says?.test(h.text) && good(h))
+      const fits = drawn.headlines.findIndex((h) => wish.says?.test(h.text) && fresh(h))
       const at = fits < 0 ? drawn.headlines.findIndex(good) : fits
       if (at >= 0) {
         best = { wish, drawn, at }
