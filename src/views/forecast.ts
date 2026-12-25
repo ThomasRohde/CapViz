@@ -1,3 +1,4 @@
+import { groupCount, groupWords, shownCount } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { circle, g, h, path, rect } from '../scene/node.js'
@@ -25,11 +26,11 @@ import type { Context } from './view.js'
 
 const isGroup = (node: Node) => node.implicit || node.children.length > 0
 /** What the places on the map are: groups or capabilities. */
-const nounOf = (stations: readonly Station[]) =>
-  stations.some((s) => isGroup(s.node)) ? 'group' : 'capability'
-const many = { group: 'groups', capability: 'capabilities' }
-/** The noun and its verb, for one and for more. */
-const have = (noun: keyof typeof many): [string, string] => [noun + ' has', many[noun] + ' have']
+const nounOf = (c: Context, stations: readonly Station[]) =>
+  stations.some((s) => isGroup(s.node)) ? groupWords(c.atlas)[0] : 'capability'
+/** How many of the places, with their level when it matters: "3 capabilities at level 2". */
+const placeCount = (c: Context, stations: readonly Station[], value = stations.length) =>
+  stations.some((s) => isGroup(s.node)) ? groupCount(c.atlas, value) : shownCount(c.atlas, value)
 /** A group that CapViz adds to a domain stands for that domain. */
 const placeOf = (node: Node) => (node.implicit ? node.domain : node)
 
@@ -134,7 +135,7 @@ export const forecast = defineView({
     tell(c, known, calendar, worst, now)
     c.description =
       'A weather map of ' +
-      count(known.length, nounOf(known)) +
+      placeCount(c, known) +
       ' for ' +
       periods[now].title +
       '. Low pressure shows a high load, many programmes and a low maturity.'
@@ -356,7 +357,8 @@ function drawTitle(
   const absent = note ? stations.filter((s) => !s.air).length : 0
   const rows = absent
     ? c.text.wrap(
-        count(absent, ...have(nounOf(stations))) +
+        placeCount(c, stations, absent) +
+          (absent === 1 ? ' has' : ' have') +
           ' no load, so ' +
           (absent === 1 ? 'it is' : 'they are') +
           ' not on the map',
@@ -520,7 +522,7 @@ function tell(
       s.map((x) => x.node.short),
       max,
     )
-  const noun = nounOf(known)
+  const noun = nounOf(c, known)
   const nodes = (s: readonly Station[]) => s.map((x) => placeOf(x.node))
   const storms = stormsIn(known, worst)
   if (storms.length) {
@@ -533,7 +535,8 @@ function tell(
           ? list(same.map((p) => periods[p].words))
           : periods[worst].words) +
         ': ' +
-        count(storms.length, ...have(noun)) +
+        placeCount(c, known, storms.length) +
+        (storms.length === 1 ? ' has' : ' have') +
         ' a storm' +
         (same.length > 1 && same.length < 4 ? ' in each.' : '.'),
       nodes(storms),

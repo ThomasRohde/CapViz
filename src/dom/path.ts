@@ -1,4 +1,6 @@
 import type { Atlas } from '../model/atlas.js'
+import { allLevels, isDeep, levelsOf, modelCount, shownCount } from '../model/count.js'
+import { count } from '../views/view.js'
 
 export interface PathState {
   atlas: Atlas
@@ -13,6 +15,22 @@ export interface PathState {
 }
 
 const number = (v: number) => v.toLocaleString('en-GB')
+
+/**
+ * What the reader sees, and how much there is. The words are those of the views: "90 capabilities at level 2 of 5.
+ * 3,073 on all levels."
+ */
+function saying(atlas: Atlas, zoom: number | null): [string, string] {
+  const { shown, last } = levelsOf(atlas)
+  const all = modelCount(atlas)
+  // A sheet has all levels, and the reader sees more of them with each step of the zoom.
+  if (zoom !== null) return [all.replace(/, .*/, ''), '']
+  if (shown === last && !isDeep(atlas)) return [all, '']
+  const rest = isDeep(atlas)
+    ? number(atlas.total) + ' on all levels'
+    : number(allLevels(atlas).leaves.length) + ' at the lowest level'
+  return [shownCount(atlas) + (shown < last ? ' of ' + last : ''), '. ' + rest + '.']
+}
 
 /** Where a reader is in a large model: the opened capabilities, the levels, and the way back. */
 export class Path {
@@ -51,7 +69,7 @@ export class Path {
     element.append(row)
   }
 
-  /** The levels and the number of capabilities, in words. */
+  /** The number of capabilities and their level, in words. */
   get text() {
     return this.says.textContent ?? ''
   }
@@ -65,19 +83,12 @@ export class Path {
     this.inside = inside?.id ?? null
     this.enter.hidden = !inside
     this.enter.textContent = inside ? 'Open ' + inside.name : ''
-    this.enter.title = inside ? number(inside.count) + ' capabilities inside' : ''
-    const count = atlas.nodes.length
-    const first = trail.length + 1,
-      last = trail.length + level
-    this.says.textContent =
-      zoom !== null
-        ? number(atlas.total) + ' capabilities'
-        : (first === last ? 'Level ' + first : 'Levels ' + first + ' to ' + last) +
-          ' of ' +
-          (trail.length + levels.length) +
-          '. ' +
-          (count === atlas.total ? number(count) : number(count) + ' of ' + number(atlas.total)) +
-          ' capabilities'
+    this.enter.title = inside ? count(inside.count, 'capability') + ' inside' : ''
+    const [now, rest] = saying(atlas, zoom)
+    const more = document.createElement('span')
+    more.className = 'cv-rest'
+    more.textContent = rest
+    this.says.replaceChildren(now, more)
     this.less.title = zoom === null ? 'Show one level less' : 'Zoom out'
     this.more.title = zoom === null ? 'Show one level more' : 'Zoom in'
     for (const b of [this.less, this.more]) b.setAttribute('aria-label', b.title)

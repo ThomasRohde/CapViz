@@ -1,3 +1,4 @@
+import { atLevel, levelEnd } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { circle, g, h, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
@@ -10,7 +11,8 @@ import { alive } from './alive.js'
 import { along, leaf, leafArea, ribbon, shaded, soft, spread, sweep, wood } from './autumn-tree.js'
 import type { Bud, Crown, Hung, Joint, Wood } from './autumn-tree.js'
 import { fallenLeaves, landings } from './autumn-ground.js'
-import { halo } from './parts.js'
+import { At, insideOf } from './inside.js'
+import { halo, lower } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
 
@@ -944,9 +946,12 @@ function report(
   const sum3 = size.text(cost(first))
   if (first.length)
     c.find(
-      first.length > 1
-        ? 'The first leaves to fall are ' + names + '. Together they ' + has[1] + ' ' + sum3 + '.'
-        : 'The first leaf to fall is ' + names + '. It ' + has[0] + ' ' + sum3 + '.',
+      atLevel(
+        c.atlas,
+        first.length > 1
+          ? 'The first leaves to fall are ' + names + '. Together they ' + has[1] + ' ' + sum3 + '.'
+          : 'The first leaf to fall is ' + names + '. It ' + has[0] + ' ' + sum3 + '.',
+      ),
       first,
     )
   if (fallen.length) {
@@ -982,19 +987,43 @@ function report(
           ' is on the ground.',
         most.on,
       )
+    warnInside(c, fallen, hold)
   } else c.find('No leaf falls in this wind.')
   const loose = leaves.filter((l) => !fallen.includes(l) && hold.has(l))
   const next = order.filter((l) => loose.includes(l)).slice(0, 3)
   // In a weak wind, the first leaves to fall are still on the tree. The first sentence has their names.
-  if (next.length > 1 && leaves.length > 6 && !first.some((l) => loose.includes(l)))
+  if (
+    c.findings.length < 4 &&
+    next.length > 1 &&
+    leaves.length > 6 &&
+    !first.some((l) => loose.includes(l))
+  )
     c.find('With more wind, the next to fall are ' + list(next.map((l) => l.short)) + '.', next)
   c.description =
     'A tree in autumn. Each of the ' +
     leaves.length +
-    ' leaves is a capability. ' +
+    ' leaves is a capability' +
+    levelEnd(c.atlas) +
+    '. ' +
     count(fallen.length, 'leaf', 'leaves') +
     (fallen.length === 1 ? ' is' : ' are') +
     ' on the ground, with ' +
     size.text(cost(fallen)) +
     '.'
+}
+
+/** A leaf that falls is a mean, and it can take important parts with it. */
+function warnInside(c: Context, fallen: readonly Node[], hold: ReadonlyMap<Node, number>) {
+  const inside = insideOf(c, 'importance')
+  if (!inside) return
+  const importance = inside.data.measure('importance')
+  const down = new Set(fallen)
+  const kept = inside.leaves
+    .filter((l) => down.has(inside.holder(l)) && (importance.part(l) ?? 0) >= 1)
+    .sort((a, b) => hold.get(inside.holder(a))! - hold.get(inside.holder(b))!)
+  if (!kept.length) return
+  c.find(
+    `Look inside before you let go. ${At(inside)}, ${count(kept.length, 'capability')} on the ground ${kept.length === 1 ? 'has' : 'have'} the highest ${lower(importance.label)}, such as ${inside.name(kept[0])}.`,
+    kept.map(inside.holder),
+  )
 }

@@ -1,9 +1,12 @@
+import { shownCount } from '../model/count.js'
 import { circle, h, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { clamp, columns } from '../scene/geometry.js'
 import type { Node } from '../model/types.js'
+import { At, insideOf } from './inside.js'
 import { border } from './parts.js'
 import { count as counted, defineView, list } from './view.js'
+import type { Context } from './view.js'
 
 export const wordmap = defineView({
   id: 'wordmap',
@@ -53,9 +56,10 @@ export const wordmap = defineView({
     const wide = now && target && gaps.length ? border(gaps, (now.high - now.low) / 2) : Infinity
     const weights = [400, 500, 600, 700]
     const { domains } = c.atlas
-    const count = Math.max(1, Math.min(domains.length, Math.round(c.width / 330)))
     const gutter = 34
-    const w = (c.width - gutter * (count - 1)) / count
+    const widthOf = (count: number) => (c.width - gutter * (count - 1)) / count
+    let count = Math.max(1, Math.min(domains.length, Math.round(c.width / 330)))
+    let w = widthOf(count)
     interface Word {
       node: Node
       x: number
@@ -111,8 +115,6 @@ export const wordmap = defineView({
       }),
     )
     // The largest text that still fits the height.
-    let lo = 0.4,
-      hi = clamp((w - 12) / longest, 1, 2.4)
     const fits = (k: number) => {
       const blocks = setWords(k)
       const cols = columns(
@@ -121,12 +123,25 @@ export const wordmap = defineView({
       )
       return cols.every((col) => col.reduce((a, i) => a + blocks[i].height, 0) <= c.height)
     }
-    for (let i = 0; i < 12; i++) {
-      const m = (lo + hi) / 2
-      if (fits(m)) lo = m
-      else hi = m
+    const largest = () => {
+      let lo = 0.4,
+        hi = clamp((w - 12) / longest, 1, 2.4)
+      for (let i = 0; i < 12; i++) {
+        const m = (lo + hi) / 2
+        if (fits(m)) lo = m
+        else hi = m
+      }
+      return lo
     }
-    const k = lo
+    let k = largest()
+    // When the width is the limit and the page is not full, wider columns can have larger text.
+    const own = { count, w, k }
+    if (count > 1 && k > 0.99 * clamp((w - 12) / longest, 1, 2.4) && fits(k * 1.12)) {
+      count--
+      w = widthOf(count)
+      k = largest()
+      if (k < own.k * 1.08) ({ count, w, k } = own)
+    }
     const blocks = setWords(k)
     const cols = columns(
       blocks.map((b) => b.height),
@@ -208,12 +223,13 @@ export const wordmap = defineView({
           },
         ],
       })
-    c.description = 'All names of the model as text, in ' + counted(domains.length, c.top) + '.'
+    c.description =
+      'The names of ' + shownCount(c.atlas) + ' as text, in ' + counted(domains.length, c.top) + '.'
     if (size) {
       const top = c.atlas.leaves.filter((l) => (size.part(l) ?? 0) >= 1)
       if (top.length)
         c.find(
-          counted(top.length, 'capability') +
+          shownCount(c.atlas, top.length) +
             (top.length === 1 ? ' has' : ' have') +
             ' the highest ' +
             size.label.toLowerCase() +
@@ -223,23 +239,45 @@ export const wordmap = defineView({
       const both = far.filter((l) => (size.part(l) ?? 0) >= 0.75)
       if (both.length)
         c.find(
-          'Start here. These are important and far from the target: ' +
+          'Start here. ' +
+            (top.length ? counted(both.length, 'capability') : shownCount(c.atlas, both.length)) +
+            (both.length === 1 ? ' is' : ' are') +
+            ' important and far from the target: ' +
             list(both.map((l) => l.short)) +
             '.',
           both,
         )
+      tellInside(c, wide)
     } else if (far.length)
       c.find(
-        counted(far.length, 'capability') + (far.length === 1 ? ' is' : ' are') + ' far from the target.',
+        shownCount(c.atlas, far.length) + (far.length === 1 ? ' is' : ' are') + ' far from the target.',
         far,
       )
     if (!c.findings.length)
-      c.find(
-        'The model has ' +
-          counted(c.atlas.leaves.length, 'capability') +
-          ' in ' +
-          counted(domains.length, c.top) +
-          '.',
-      )
+      c.find('The model has ' + shownCount(c.atlas) + ' in ' + counted(domains.length, c.top) + '.')
   },
 })
+
+/** Each word is a mean. Most single gaps are in words that look good, so this counts them and names the first. */
+function tellInside(c: Context, wide: number) {
+  const inside = c.has('now') && c.has('target') ? insideOf(c, 'size', 'now', 'target') : undefined
+  if (!inside) return
+  const { data } = inside
+  const size = data.measure('size')
+  const gap = (l: Node) => (data.measure('target').of(l) ?? NaN) - (data.measure('now').of(l) ?? NaN)
+  const both = inside.leaves
+    .filter((l) => gap(l) >= wide && (size.part(l) ?? 0) >= 0.75)
+    .sort((a, b) => size.of(b)! * gap(b) - size.of(a)! * gap(a))
+  if (!both.length) return
+  c.find(
+    At(inside) +
+      ', ' +
+      counted(both.length, 'capability') +
+      (both.length === 1 ? ' is' : ' are') +
+      ' important and far from the target. ' +
+      (both.length === 1 ? 'It is ' : 'The first is ') +
+      inside.name(both[0]) +
+      '.',
+    both.map(inside.holder),
+  )
+}

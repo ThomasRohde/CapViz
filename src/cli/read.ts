@@ -1,12 +1,13 @@
 import { basename } from 'node:path'
 import { overview } from '../capviz.js'
+import { insideText, isDeep, levelName, modelCount, shareOf, shownCount } from '../model/count.js'
 import type { Atlas, CapabilityNode, Measure } from '../capviz.js'
 import type { Input } from './args.js'
 import { capability, columnsOf, measureOf, nearest, open, setOf } from './files.js'
 import type { Source } from './files.js'
 import { Fail, exits, line, listed, many, meant, number, percent, plain, run, some } from './kit.js'
 import type { Result } from './kit.js'
-import { contents, readAs } from './shape.js'
+import { contents, levelOption, readAs } from './shape.js'
 
 const tick = (id: string) => '`' + id + '`'
 /** A line at the end of a list that is not complete, with the way to the rest. */
@@ -36,9 +37,12 @@ export async function inspect(input: Input): Promise<Result> {
   }
   const text = [
     `# ${line(atlas.name)}`,
-    `${what[kind]}${sheet ? `, sheet ${sheet}` : ''}. ${many(leaves.length, 'capability', 'capabilities')} in ${many(domains.length, atlas.topLevel)} ` +
-      `and ${many(levels.length, 'level')}, so ${many(atlas.total, 'name')} with the domains and groups.` +
-      (levels.length > 1 ? ` Visible with 1, 2 … levels: ${levels.map(number).join(', ')}.` : ''),
+    `${what[kind]}${sheet ? `, sheet ${sheet}` : ''}. ${modelCount(atlas)}` +
+      (levels.length > 1 && !isDeep(atlas)
+        ? `, so ${many(atlas.total, 'name')} on ${many(levels.length, 'level')}`
+        : '') +
+      '.' +
+      (levels.length > 1 ? ` Visible at level 1, 2 …: ${levels.map(number).join(', ')}.` : ''),
     `${atlas.topLevel === 'part' ? 'Parts' : 'Domains'}: ${some(domains.map((d) => line(d.name)))}.`,
     ...(atlas.root
       ? [
@@ -170,17 +174,14 @@ export async function find(input: Input): Promise<Result> {
   const close = hits.length || items.length ? [] : nearest(atlas, text, 8)
   const inLists = items
     .slice(0, most)
-    .map(
-      (i) =>
-        `- ${line(i.name)}, in ${line(i.label)}: ${many(i.capabilities, 'capability', 'capabilities')}`,
-    )
+    .map((i) => `- ${line(i.name)}, in ${line(i.label)}: ${shownCount(atlas, i.capabilities)}`)
   return {
     text:
       items.length && !hits.length
         ? [`"${text}" is not a capability. It is in the lists of the model:`, ...inLists].join('\n')
         : hits.length
           ? [
-              `${many(hits.length, 'capability', 'capabilities')} for "${text}".`,
+              `${many(hits.length, 'name')} for "${text}".`,
               ...shown.map(
                 (h) =>
                   `- ${line(h.name)} ${tick(h.id)}, level ${h.level}${h.path.length ? ' in ' + h.path.map(line).join(' > ') : ''}`,
@@ -190,10 +191,10 @@ export async function find(input: Input): Promise<Result> {
             ].join('\n')
           : close.length
             ? [
-                `0 capabilities have all words of "${text}". The nearest ones:`,
+                `0 names have all words of "${text}". The nearest ones:`,
                 ...close.map((n) => `- ${line(n.name)} ${tick(n.id)}`),
               ].join('\n')
-            : `0 capabilities for "${text}". The search looks at names and ids, at all levels.`,
+            : `0 names for "${text}". The search looks at names and ids, at all levels.`,
     data: {
       total: hits.length,
       ...(close.length && { nearest: close.map(({ id, name }) => ({ id, name })) }),
@@ -283,7 +284,7 @@ function elsewhere(atlas: Atlas, node: CapabilityNode): string[] {
       return []
     const domains = [...new Set(others.map((n) => n.domain.name))]
     return [
-      `${line(unit.name)} also owns ${many(others.length, 'capability', 'capabilities')} outside this part: ${some(domains.map(line), 5)}.`,
+      `${line(unit.name)} also owns ${shownCount(atlas, others.length)} outside this part: ${some(domains.map(line), 5)}.`,
     ]
   })
 }
@@ -327,8 +328,13 @@ function brief(source: Source, node: CapabilityNode) {
     parts,
     below: below.slice(0, 8),
     text: [
-      `The parts, with the values of the ${many(leaves.length, 'capability', 'capabilities')} in them:`,
-      ['id', 'name', 'capabilities', ...fields.map((f) => f.title)].join(' | '),
+      `The parts, with the values of the ${shownCount(atlas, leaves.length)} in them:`,
+      [
+        'id',
+        'name',
+        ['capabilities', levelName(atlas)].filter(Boolean).join(' '),
+        ...fields.map((f) => f.title),
+      ].join(' | '),
       ...shown.map((r) => Object.values(r).map(cell).join(' | ')),
       ...rest(parts.length - shown.length, 'Use tree.'),
       ...(below.length
@@ -390,9 +396,7 @@ export async function show(input: Input): Promise<Result> {
     text: [
       `# ${line(node.name)} ${tick(node.id)}`,
       `Level ${node.depth}${path.length ? ' in ' + path.map(line).join(' > ') : ''}.` +
-        (node.children.length
-          ? ` It has ${many(node.leaves.length, 'capability', 'capabilities')}. The values are combined.`
-          : ''),
+        (node.children.length ? ` It has ${insideText(atlas, node)}. The values are combined.` : ''),
       ...(node.description ? [line(node.description)] : []),
       ...(inner?.text ?? []),
       ...(inner ? ['All values:'] : []),
@@ -656,10 +660,10 @@ export async function query(input: Input): Promise<Result> {
     const sum = f.add.aggregate === 'sum'
     return [{ column: f.key, label: f.add.label, how: sum ? 'sum' : 'mean', found: own, all }]
   })
-  const visible = level === undefined || level >= whole.atlas.levels.length ? '' : ` at level ${level}`
   return {
     text: [
-      `${number(found.length)} of ${many(atlas.leaves.length, 'capability', 'capabilities')}${visible}` +
+      shareOf(atlas, found.length) +
+        levelOption(atlas) +
         (by ? `, in ${many(rows.length, 'group')}` : '') +
         '.',
       ...(rows.length

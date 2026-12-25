@@ -1,14 +1,19 @@
+import { groupCount, groupWords, levelName } from '../model/count.js'
 import { severity } from '../model/roles.js'
 import type { Item, Node } from '../model/types.js'
 import { g, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { random, range } from '../scene/geometry.js'
 import type { Point } from '../scene/geometry.js'
-import { count, defineView, list } from './view.js'
+import { standsFor } from './inside.js'
+import { count, decimal, defineView, list } from './view.js'
+import type { Context } from './view.js'
 import { groundOf } from '../scene/theme.js'
 
 interface Strip {
   item?: Item
+  /** The number of systems without a problem, when they stand together as one quiet block. */
+  sound?: number
   from: number
   to: number
   /** For each column, the top and the bottom of the system as parts of the layer. */
@@ -53,13 +58,48 @@ function places(parts: readonly Part[], column: number): Place[] {
   return visit(0, parts.length, true)
 }
 
+/**
+ * A layer with very many systems. The systems with a problem come first, and all of them have the same height. The
+ * others stand together below them as one block, so the height of the weak rock compares one group with the next.
+ */
+function sorted(layer: string, on: readonly Item[][]) {
+  const reach = (it: Item) => on.filter((here) => here.includes(it)).length
+  const weak = on.map((here) =>
+    here
+      .filter((it) => severity(it.state))
+      .sort((a, b) => severity(b.state) - severity(a.state) || reach(b) - reach(a) || a.index - b.index),
+  )
+  const tracks = Math.max(1, ...weak.map((x) => x.length)) + 1.5
+  const out: Strip[] = []
+  const part = (i: number, it: Item): Part => {
+    const k = weak[i].indexOf(it)
+    return [k / tracks, (k + 1) / tracks]
+  }
+  weak.forEach((here, i) => {
+    const sound = on[i].length - here.length
+    out.push({
+      from: i,
+      to: i + 1,
+      parts: [[here.length / tracks, 1]],
+      ...(on[i].length ? { sound } : {}),
+    })
+    for (const item of here) {
+      if (i && weak[i - 1].includes(item)) continue
+      let to = i + 1
+      while (to < weak.length && weak[to].includes(item)) to++
+      out.push({ item, from: i, to, parts: range(to - i).map((q) => part(i + q, item)) })
+    }
+  })
+  return { layer, tracks, out }
+}
+
 export const bedrock = defineView({
   id: 'bedrock',
   title: 'Bedrock',
   question: 'What does each capability stand on?',
   family: 'connection',
   guide:
-    'The groups stand on the surface. The rock below is the technology that carries them. A wide layer carries many groups. Read down to find a weak layer. A cracked layer is at the end of its support.',
+    'The groups stand on the surface. The rock below is the technology that carries them. A wide layer carries many groups. Read down to find a weak layer. A cracked layer is at the end of its support. Many sound layers can be one block.',
   ground: (t) => groundOf(t, '#E6EEF0'),
   // The columns are domains, so the size of the model makes no difference.
   limit: Infinity,
@@ -82,11 +122,15 @@ export const bedrock = defineView({
     const w = (c.width - side) / columns.length
     const X = (i: number) => side + i * w
     const house = Math.min(165, c.height * 0.25)
-    const strips = layers.map((layer) => {
+    // With more systems than this below one group, the names are too small to read.
+    const crowd = (c.height - house) / layers.length / 19
+    const strips = layers.map((layer): { layer: string; tracks: number; out: Strip[] } => {
       const items = set.items.filter((i) => (i.layer ?? set.label) === layer)
       const on = columns.map((col) =>
         items.filter((i) => i.nodes.some((l) => (many ? l.domain : l.group) === col)),
       )
+      const most = Math.max(...on.map((x) => x.length))
+      if (most > crowd) return sorted(layer, on)
       const out: Strip[] = []
       const busy: (Item | undefined)[][] = []
       // Each system keeps one track while it goes under groups that are next to each other.
@@ -168,7 +212,8 @@ export const bedrock = defineView({
       rock[Math.min(rock.length - 1, Math.round((k / Math.max(1, last - 1)) * (rock.length - 1)))]
     const old = night ? '#D9A21B' : '#E8B23A',
       end = '#C63D22',
-      none = night ? '#050E13' : '#102B35'
+      none = night ? '#050E13' : '#102B35',
+      dust = c.tint(c.quiet, night ? 0.88 : 0.86)
     // The groups are buildings on the surface.
     c.add(
       columns.map((col, i) => {
@@ -186,7 +231,7 @@ export const bedrock = defineView({
           lines: 3,
         })
         return c.cap(
-          col,
+          standsFor(col),
           { x: X(i) + 2, y, width: w - 4, height: house },
           { 'data-group': 1 },
           path(
@@ -228,8 +273,10 @@ export const bedrock = defineView({
       c.add(c.block(0, mid, title, { 'text-anchor': 'start', 'font-weight': 700 }))
       for (const s of out) {
         const { item } = s
-        const bad = item ? severity(item.state) : 3
-        const fill = bad === 0 ? tone(k) : bad === 1 ? old : bad === 2 ? end : none
+        // Rock that nobody described is not a problem, so it is quiet.
+        const unknown = !item && s.sound === undefined
+        const bad = item ? severity(item.state) : 0
+        const fill = unknown ? dust : bad === 0 ? tone(k) : bad === 1 ? old : bad === 2 ? end : none
         const joint = { stroke: c.ground, 'stroke-width': 3.2, 'stroke-linejoin': 'round' }
         const marks: Mark[] = [path(band(k, s), { fill, ...joint, 'data-mark': 1 })]
         const next = random((item?.id ?? layer) + s.from)
@@ -261,7 +308,7 @@ export const bedrock = defineView({
               }),
             )
           }
-        } else if (bad === 0 && k > 1 && lo(a + wide / 2) - hi(a + wide / 2) > 50)
+        } else if (item && bad === 0 && k > 1 && lo(a + wide / 2) - hi(a + wide / 2) > 50)
           for (let z = 0; z < Math.round(wide / 25); z++) {
             const px = a + 8 + next() * Math.max(0, wide - 40)
             const py = hi(px) + 10 + next() * (lo(px) - hi(px) - 26)
@@ -293,7 +340,7 @@ export const bedrock = defineView({
             below = edge(k, best.lo, cx),
             cy = (above + below) / 2,
             tall = below - above - 8
-          const text = item?.name ?? 'Not known'
+          const text = item?.name ?? (s.sound === undefined ? 'Not known' : s.sound + ' supported')
           const upright = wide < 74 && tall > wide
           const name = c.text.place(text, {
             width: upright ? tall - 8 : wide - 14,
@@ -304,12 +351,16 @@ export const bedrock = defineView({
             lines: 3,
           })
           const label = [
-            (bad === 2 || (bad === 0 && k > 1)) &&
+            item &&
+              (bad === 2 || (bad === 0 && k > 1)) &&
               rect(-name.width / 2 - 5, -name.height / 2 - 2, name.width + 10, name.height + 4, {
                 rx: 3,
                 fill,
               }),
-            c.block(0, 0, name, { 'font-weight': 600, fill: bad >= 2 ? '#FFFFFF' : c.on(fill) }),
+            c.block(0, 0, name, {
+              'font-weight': item ? 600 : 500,
+              fill: unknown ? c.quiet : bad >= 2 ? '#FFFFFF' : c.on(fill),
+            }),
           ]
           marks.push(
             g(
@@ -329,9 +380,13 @@ export const bedrock = defineView({
         { label: 'Supported', color: rock[1] },
         { label: 'Ageing', color: old },
         { label: 'End of support', color: end },
-        { label: 'No support', color: none },
+        ...(set.items.some((i) => severity(i.state) === 3) ? [{ label: 'No support', color: none }] : []),
+        ...(strips.some((s) => s.out.some((x) => !x.item && x.sound === undefined))
+          ? [{ label: 'Not known', color: dust }]
+          : []),
       ],
     })
+    const words: [string, string] = many ? [c.top, c.top + 's'] : groupWords(c.atlas)
     const worst = [...weak].sort((a, b) => b[1].length - a[1].length)
     if (worst.length) {
       const most = worst.filter((x) => x[1].length === worst[0][1].length).map((x) => x[0])
@@ -340,40 +395,63 @@ export const bedrock = defineView({
           (most.length > 1 ? ' stand on ' : ' stands on ') +
           count(worst[0][1].length, 'layer') +
           ' at the end of support.',
-        most,
+        most.map(standsFor),
       )
       const wide = [...new Set(worst.flatMap((x) => x[1]))]
         .map((it) => ({ it, on: columns.filter((x) => weak.get(x)?.includes(it)) }))
         .sort((a, b) => b.on.length - a.on.length)[0]
       c.find(
-        'Replace ' +
-          wide.it.name +
-          ' first. It carries ' +
-          count(wide.on.length, many ? 'domain' : 'group') +
-          '.',
-        wide.on,
+        'Replace ' + wide.it.name + ' first. It carries ' + count(wide.on.length, ...words) + '.',
+        wide.on.map(standsFor),
       )
     } else c.find('No layer is at the end of its support.')
-    const wide = strips
-      .flatMap((s) => s.out)
-      .filter((s) => s.item)
-      .sort((a, b) => b.to - b.from - (a.to - a.from))[0]
-    if (wide)
+    // A system can stand below groups that are not beside each other.
+    const [wide] = set.items
+      .map((it) => ({
+        it,
+        on: columns.filter((x) => it.nodes.some((l) => (many ? l.domain : l.group) === x)),
+      }))
+      .sort((a, b) => b.on.length - a.on.length)
+    if (wide?.on.length)
       c.find(
         'The widest layer is ' +
-          wide.item!.name +
+          wide.it.name +
           ', under ' +
-          (wide.to - wide.from) +
+          wide.on.length +
           ' of ' +
-          count(columns.length, many ? 'domain' : 'group') +
+          count(columns.length, ...words) +
           '.',
+        wide.on.map(standsFor),
       )
+    if (many) tellUnder(c, set.items)
     c.description =
       'A cross section. ' +
-      columns.length +
-      (many ? ' domains' : ' groups') +
-      ' stand on ' +
+      (many ? count(columns.length, c.top) : groupCount(c.atlas)) +
+      (columns.length === 1 ? ' stands on ' : ' stand on ') +
       count(layers.length, 'layer') +
       ' of technology.'
   },
 })
+
+/** A column is a full domain. This counts the single capabilities on weak rock, and those with no rock at all. */
+function tellUnder(c: Context, items: readonly Item[]) {
+  const { leaves } = c.atlas
+  const on = (state: (s: number) => boolean) => {
+    const own = items.filter((i) => state(severity(i.state)))
+    return leaves.filter((l) => own.some((i) => i.nodes.includes(l)))
+  }
+  const weak = on((s) => s >= 2)
+  const all = new Set(on(() => true))
+  const bare = leaves.length - all.size
+  if (!weak.length && !bare) return
+  const at = levelName(c.atlas)
+  c.find(
+    (weak.length
+      ? `${decimal(weak.length)} of the ${count(leaves.length, 'capability')} ${at} ${weak.length === 1 ? 'stands' : 'stand'} on technology at the end of support.`
+      : '') +
+      (bare
+        ? `${weak.length ? ' ' : ''}For ${decimal(bare)}${weak.length ? '' : ' of the ' + count(leaves.length, 'capability') + ' ' + at}, the technology is not known.`
+        : ''),
+    weak,
+  )
+}

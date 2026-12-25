@@ -1,4 +1,5 @@
 import { Atlas, createAtlas } from '../model/atlas.js'
+import { insideCount } from '../model/count.js'
 import type { AtlasInput, Node as Capability } from '../model/types.js'
 import { bandOf } from '../model/bands.js'
 import { ModelError } from '../model/types.js'
@@ -385,7 +386,7 @@ export class Mounted {
   /** How many capabilities are inside this one, when some of them are not visible. */
   private inside(node: Capability) {
     const hidden = this.view.sheet ? this.closed(node) : node.leaves.some((l) => this.atlas.below(l) > 0)
-    return hidden ? this.atlas.size(node) : 0
+    return hidden ? insideCount(this.atlas, node) : 0
   }
 
   /** True for a box of a sheet that has others inside, but does not show them at this zoom. */

@@ -14,6 +14,7 @@ import type {
   ValueChange,
   ValueStep,
 } from '../capviz.js'
+import { isDeep, shownCount } from '../model/count.js'
 import type { Input } from './args.js'
 import { drawFrom } from './draw.js'
 import { capability, open, setOf } from './files.js'
@@ -369,6 +370,11 @@ export async function rank(input: Input): Promise<Result> {
   const all = rankAll(atlas, { ...setup(input), hours, by, ...(set && { of: set.id }) })
   const shown = all.slice(0, input.number('limit') ?? 10)
   const harmless = all.filter((r) => !r.others).length
+  // A group with links of its own fails as one too.
+  const above = set ? 0 : all.length - atlas.leaves.length
+  const what = set
+    ? `${number(all.length)} ${set.label.toLowerCase()}`
+    : shownCount(atlas) + (above > 0 ? ` and of ${number(above)} above them that supply others` : '')
   const stuck = shown.some((r) => r.deadlock)
   const cold = coldStart(input)
   const guess = guesses(atlas, input)
@@ -395,7 +401,7 @@ export async function rank(input: Input): Promise<Result> {
   const loops = failures.some((f) => f.deadlocks.length)
   return {
     text: [
-      `Each of ${number(all.length)} ${set ? set.label.toLowerCase() : 'capabilities'} stops for ${h(hours)}. The worst by ${by === 'loss' ? 'loss (hours down times the importance)' : by === 'others' ? 'the number that stops too' : 'the number that is down too long'}:`,
+      `Each of ${what} stops for ${h(hours)}. The worst by ${by === 'loss' ? 'loss (hours down times the importance)' : by === 'others' ? 'the number that stops too' : 'the number that is down too long'}:`,
       `id | name | others that stop | down too long | hours down, all together${stuck ? ' | a loop that cannot start' : ''}`,
       ...shown.map((r) =>
         [
@@ -496,8 +502,10 @@ export async function compare(input: Input): Promise<Result> {
     Math.max(1, Math.min(old.atlas.nodes.length, now.atlas.nodes.length))
   return {
     text: [
-      `${many(old.atlas.leaves.length, 'capability', 'capabilities')} before, ${number(now.atlas.leaves.length)} now` +
-        `${old.atlas.total > old.atlas.leaves.length ? ` (${number(old.atlas.total)} and ${number(now.atlas.total)} names with the domains and groups)` : ''}. ` +
+      (isDeep(now.atlas)
+        ? `${many(old.atlas.total, 'capability', 'capabilities')} before, ${number(now.atlas.total)} now, on all levels. `
+        : `${many(old.atlas.leaves.length, 'capability', 'capabilities')} before, ${number(now.atlas.leaves.length)} now` +
+          `${old.atlas.total > old.atlas.leaves.length ? ` (${number(old.atlas.total)} and ${number(now.atlas.total)} names with the domains and groups)` : ''}. `) +
         `${changes.length ? kinds.map((k) => `${number(changes.filter((c) => c.kind === k).length)} ${k}`).join(', ') : `No changes in the tree${values.length ? '' : ' or in the values'}`}.`,
       ...(alike < 0.5
         ? [
