@@ -60,3 +60,6 @@ export function namesOf(inside: Inside, nodes: readonly Node[]): string {
 
 /** The level for the start of a sentence: "At the lowest level". */
 export const At = (inside: Inside) => 'A' + inside.level.slice(1)
+
+/** A domain without groups has a group that nobody made. In the picture, the domain stands for it. */
+export const standsFor = (group: Node): Node => (group.implicit ? group.domain : group)

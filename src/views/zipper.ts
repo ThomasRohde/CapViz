@@ -4,7 +4,7 @@ import type { Verdict } from '../model/roles.js'
 import type { Node } from '../model/types.js'
 import { circle, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
-import { insideOf } from './inside.js'
+import { insideOf, standsFor } from './inside.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context } from './view.js'
 import { groundOf } from '../scene/theme.js'
@@ -86,8 +86,7 @@ export const zipper = defineView({
     const all = c.atlas.groups
       .map((group) => ({
         group,
-        // A domain without groups stands for itself.
-        node: group.implicit ? group.domain : group,
+        node: standsFor(group),
         a: ours.of(group),
         b: theirs.of(group),
         v: say ? verdict(c.atlas.value(say, group)) : ('open' as Verdict),
@@ -377,6 +376,6 @@ function tellChoices(c: Context, { list: all, atlas, name }: ReturnType<typeof c
   if (rows.length > 2 && rows[0].part > rows[1].part)
     c.find(
       `${rows[0].group.short} takes the most from the other side: ${rows[0].own.filter((q) => q.v === 'theirs').length} of ${rows[0].own.length}.`,
-      [rows[0].group.implicit ? rows[0].group.domain : rows[0].group],
+      [standsFor(rows[0].group)],
     )
 }

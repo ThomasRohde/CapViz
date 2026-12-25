@@ -1,7 +1,7 @@
 import { groupShare, groupWords } from '../model/count.js'
 import { circle, g, n, path } from '../scene/node.js'
 import { mean, random } from '../scene/geometry.js'
-import { At, insideOf } from './inside.js'
+import { At, insideOf, standsFor } from './inside.js'
 import { lower, rowsOf } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context } from './view.js'
@@ -124,7 +124,7 @@ export const garden = defineView({
           const low = aspects.filter((_, i) => values[i] === lo)
           const ly = base - 24 * s
           return c.cap(
-            alone ? group.domain : group,
+            standsFor(group),
             { x: cx0 - step / 2, y: y - head, width: step, height: base - y + head + 34 * s },
             { 'data-group': 1 },
             path(
@@ -261,7 +261,7 @@ export const garden = defineView({
           '. The best is ' +
           scores[scores.length - 1].group.short +
           '.',
-        scores.slice(0, 3).map((q) => (q.group.implicit ? q.group.domain : q.group)),
+        scores.slice(0, 3).map((q) => standsFor(q.group)),
       )
     tellInside(c)
     c.description =
