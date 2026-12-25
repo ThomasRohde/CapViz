@@ -1,15 +1,15 @@
 import { mix } from '../scene/color.js'
 import { n, path, rect } from '../scene/node.js'
 import type { Child, Mark } from '../scene/node.js'
-import { range } from '../scene/geometry.js'
+import { clamp, range } from '../scene/geometry.js'
 import type { Box } from '../scene/geometry.js'
 import type { Context } from './view.js'
 
 /** The colours that are not from the data. */
 export interface Tones {
-  /** A window with one tenant, and a window that tenants with the same work share. */
+  /** A window with one tenant, and the lights of a window that two, some or many tenants share. */
   pane: string
-  lit: string
+  lit: [few: string, some: string, many: string]
   paneInk: string
   litInk: string
   /** The closed shutter of a tenant who must leave. */
@@ -26,7 +26,7 @@ export function tones(c: Context): Tones {
   const shutter = c.plate(night ? '#C4572A' : mix(c.theme.alert, '#7A2A05', 0.25))
   return {
     pane: night ? '#152A35' : '#FFFFFF',
-    lit: night ? '#F4CB6C' : '#FFE08C',
+    lit: night ? ['#A98D46', '#E3BB5C', '#FFE48A'] : ['#FFF0BD', '#FFDC7C', '#FFB62A'],
     paneInk: night ? '#DCE8EC' : '#102B35',
     litInk: night ? '#1E1605' : '#102B35',
     shutter,
@@ -35,6 +35,12 @@ export function tones(c: Context): Tones {
     chosenInk: night ? '#0C1C24' : '#FFFFFF',
     cellar: night ? '#04090C' : '#13242B',
   }
+}
+
+/** The yellow of a window: the deeper, the more systems do the same part. `most` is the largest number. */
+export function glow(t: Tones, same: number, most: number) {
+  const at = most > 2 ? (same - 2) / (most - 2) : 0.5
+  return at < 0.5 ? mix(t.lit[0], t.lit[1], at * 2) : mix(t.lit[1], t.lit[2], at * 2 - 1)
 }
 
 /**
@@ -114,17 +120,26 @@ export function outline(kind: number, x: number, ground: number, w: number, eave
  * A roller shutter in front of a window. The lines make it different without its colour. They stop at the
  * name, so that it stays easy to read.
  */
-export function shutter(t: Tones, box: Box, name: { width: number; height: number }, at: number): Child[] {
+export function shutter(
+  t: Tones,
+  box: Box,
+  name: { width: number; height: number; middle: number },
+  at: number,
+): Child[] {
   const { x, y, width, height } = box
   const slats = Math.max(3, Math.round(height / 3.4))
-  const side = Math.max(0, (width - name.width) / 2 - 2.5)
+  // The part to the left of the name and the part to the right. The name can stand in front of another house.
+  const left = clamp(name.middle - name.width / 2 - 2.5 - x, 0, width)
+  const right = clamp(x + width - name.middle - name.width / 2 - 2.5, 0, width)
   const lines = range(slats - 1).map((i) => {
     const line = y + ((i + 1) * height) / slats
     const free = Math.abs(line - at) > name.height * 0.6
     const from = 'M' + n(x) + ' ' + n(line)
-    return free
-      ? from + 'h' + n(width)
-      : from + 'h' + n(side) + 'M' + n(x + width) + ' ' + n(line) + 'h' + n(-side)
+    if (free) return from + 'h' + n(width)
+    return (
+      (left ? from + 'h' + n(left) : '') +
+      (right ? 'M' + n(x + width) + ' ' + n(line) + 'h' + n(-right) : '')
+    )
   })
   return [
     rect(x, y, width, height, { fill: t.shutter }),

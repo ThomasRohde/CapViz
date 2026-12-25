@@ -298,11 +298,11 @@ export function legend(c: Context, t: Tones, homes: Homes, chosen: Tenant | unde
   if (chosen) art('Floor of ' + chosen.name, rect(1, 5, 22, 12, { fill: t.chosen }))
   else if (!thin)
     art('One floor is one system', rect(1, 3, 22, 16, { fill: wall }), rect(3, 5, 18, 12, { fill: t.pane }))
-  if (houses.some((h) => h.flats.some((f) => f.shared)))
+  if (homes.most > 1)
     art(
       'Yellow: systems that support the same part' + (layered ? ' on the same layer' : ''),
       rect(1, 0, 22, 22, { fill: wall }),
-      rect(3, 2, 18, 18, { fill: t.lit }),
+      rect(3, 2, 18, 18, { fill: t.lit[1] }),
       path('M6 8H18M6 14H18', { stroke: t.litInk, 'stroke-width': 1.6 }),
     )
   if (thin)

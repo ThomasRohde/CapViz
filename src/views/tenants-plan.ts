@@ -2,6 +2,7 @@ import type { Node } from '../model/types.js'
 import { clamp, mean, range, sum } from '../scene/geometry.js'
 import type { Fitted } from '../scene/text.js'
 import type { Homes, House, Tenant } from './tenants-homes.js'
+import type { Names } from './tenants-names.js'
 import type { Context } from './view.js'
 
 /** One house in its place. */
@@ -101,6 +102,43 @@ export const roomOf = (width: number) => width - 1 - 2 * sideOf(width) - 2
 /** The names of the shared platforms are bold, so that a reader sees them in all houses. */
 export const weightOf = (t: Tenant) => (t.platform ? 700 : 500)
 
+/** What the name of a tenant on one floor needs. The widths are for letters of one pixel. */
+interface Need {
+  width: number
+  /** The width of the shortest form that is still clear. */
+  least: number
+  /** The houses of the street that this floor goes through: its name has the room of all of them. */
+  from: number
+  to: number
+}
+
+/** The floors of each house of a street, from the ground up. */
+function needsOf(c: Context, names: Names, houses: readonly House[]): Need[][] {
+  // Two neighbours with the same system alone at the same height have one long floor.
+  const alone = houses.map((h) =>
+    h.flats.flatMap((f) =>
+      f.tenants.map((t) => (f.tenants.length > 1 ? undefined : t.item.id + '|' + f.same)),
+    ),
+  )
+  return houses.map((h, j) => {
+    const tenants = h.flats.flatMap((f) => f.tenants)
+    return tenants.map((t, k): Need => {
+      const own = alone[j][k]
+      let from = j
+      let to = j
+      while (own && from > 0 && alone[from - 1][k] === own) from--
+      while (own && to < houses.length - 1 && alone[to + 1][k] === own) to++
+      const weight = weightOf(t)
+      return {
+        width: c.text.width(t.name, 100, weight) / 100,
+        least: names.least(t.name, weight),
+        from,
+        to,
+      }
+    })
+  })
+}
+
 /** What each way to put the houses into rows has in common. */
 interface Task {
   c: Context
@@ -110,27 +148,22 @@ interface Task {
   top: number
   /** The smallest text. */
   least: number
-  /** The width of the names of the tenants in letters of one pixel, for each house. */
-  widths: Map<House, number[]>
+  /** The floors of each house of each street. */
+  needs: Need[][][]
   /** The name of a house in a width and with a largest size. */
   nameOf: (node: Node, width: number, size: number) => Fitted
 }
 
-function taskOf(c: Context, homes: Homes, top: number): Task {
+function taskOf(c: Context, homes: Homes, names: Names, top: number): Task {
   const least = Math.max(smallest, c.text.floor)
-  const names = new Map<string, Fitted>()
+  const fitted = new Map<string, Fitted>()
   return {
     c,
     homes,
     height: c.height - top,
     top,
     least,
-    widths: new Map(
-      homes.houses.map((h) => [
-        h,
-        h.flats.flatMap((f) => f.tenants.map((t) => c.text.width(t.name, 100, weightOf(t)) / 100)),
-      ]),
-    ),
+    needs: homes.streets.map((s) => needsOf(c, names, s.houses)),
     nameOf(node, width, size) {
       const w = Math.floor(width)
       const key = [node.id, w, size].join('|')
@@ -144,8 +177,8 @@ function taskOf(c: Context, homes: Homes, top: number): Task {
           lines: 2,
         }) ??
         c.text.place(c.names(node), { ...room, min: Math.min(size, least), height: size * 3.3, lines: 3 })
-      if (!names.has(key)) names.set(key, make())
-      return names.get(key)!
+      if (!fitted.has(key)) fitted.set(key, make())
+      return fitted.get(key)!
     },
   }
 }
@@ -188,11 +221,23 @@ function formOf(task: Task, pieces: Piece[][]): Form | undefined {
   // Too many rows for this height, also with one floor and one line for each name.
   if (pieces.length * (street + roof + base + 1.6 * name + 2 * lowest) > task.height) return undefined
   const houses = pieces.map((r) => r.flatMap((p) => homes.streets[p.street].houses.slice(p.from, p.to)))
-  const sizes = houses
-    .flatMap((hs, i) => hs.flatMap((h) => task.widths.get(h)!.map((v) => roomOf(wide[i]) / v)))
-    .sort((a, b) => a - b)
-  const short = sizes.filter((v) => v < least)
-  const fitted = houses.map((hs, i) => hs.map((h) => task.nameOf(h.node, wide[i] - 4, name)))
+  const sizes: number[] = []
+  let short = 0
+  pieces.forEach((r, i) =>
+    r.forEach((p) => {
+      for (let j = p.from; j < p.to; j++)
+        for (const need of task.needs[p.street][j]) {
+          const through = Math.min(need.to, p.to - 1) - Math.max(need.from, p.from) + 1
+          const room = roomOf(wide[i] * through)
+          const size = room / need.width
+          sizes.push(size)
+          // A shorter word is a small loss. A cut name is a large one.
+          if (size < least) short += room / need.least >= least ? 0.25 : 0.8 + 5 * (1 - size / least)
+        }
+    }),
+  )
+  sizes.sort((a, b) => a - b)
+  const fitted = houses.map((hs, i) => hs.map((h) => task.nameOf(h.node, wide[i] - 3, name)))
   const bad = fitted.flat().map((f) => (f.cut ? 1.5 : f.lines.some((l) => l.endsWith('-')) ? 0.5 : 0))
   return {
     pieces,
@@ -207,9 +252,7 @@ function formOf(task: Task, pieces: Piece[][]): Form | undefined {
     roof,
     base,
     names: fitted.map((r) => Math.max(...r.map((f) => f.height)) + name * 0.55),
-    harm:
-      mean(bad) +
-      (sizes.length ? (0.8 * short.length + 5 * sum(short.map((v) => 1 - v / least))) / sizes.length : 0),
+    harm: mean(bad) + (sizes.length ? short / sizes.length : 0),
   }
 }
 
@@ -319,8 +362,8 @@ function placed(task: Task, { form, cap, floor, thin, text, spare }: Choice): Pl
  * The best way to put the houses into the space. It tries each number of rows, with and without a break in a
  * street, and takes the one with the most readable names. `lack` tells how much larger the space must be.
  */
-export function planOf(c: Context, homes: Homes, top: number): { plan?: Plan; lack: number } {
-  const task = taskOf(c, homes, top)
+export function planOf(c: Context, homes: Homes, names: Names, top: number): { plan?: Plan; lack: number } {
+  const task = taskOf(c, homes, names, top)
   const sizes = homes.streets.map((s) => s.houses.length)
   const total = sum(sizes)
   const longest = Math.max(...sizes)

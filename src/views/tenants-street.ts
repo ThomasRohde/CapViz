@@ -5,22 +5,27 @@ import type { Child, Mark } from '../scene/node.js'
 import { clamp } from '../scene/geometry.js'
 import type { Box } from '../scene/geometry.js'
 import { alive } from './alive.js'
-import { bars, cellar, outline, shutter } from './tenants-art.js'
+import { bars, cellar, glow, outline, shutter } from './tenants-art.js'
 import type { Tones } from './tenants-art.js'
-import type { Flat, Tenant } from './tenants-homes.js'
+import type { Rooms, Window } from './tenants-floors.js'
+import type { Tenant } from './tenants-homes.js'
+import type { Names } from './tenants-names.js'
 import { large, roomOf, sideOf, smallest, weightOf } from './tenants-plan.js'
 import type { Block, Plan, Plot } from './tenants-plan.js'
 import { count } from './view.js'
 import type { Context } from './view.js'
 
-/** A name for a floor. A long one is a little smaller, and gets an ellipsis only when that does not help. */
-function nameIn(c: Context, p: Plan, name: string, room: number, weight: number) {
+/** A name for a floor. A long one is a little smaller, and only then it gets a shorter form. */
+function nameIn(c: Context, p: Plan, names: Names, name: string, room: number, weight: number) {
   const min = Math.min(p.text, Math.max(smallest, c.text.floor))
-  if (p.floor > large)
-    return c.text.place(name, { width: room, height: p.floor * 0.6, max: p.text, min, weight, lines: 2 })
+  if (p.floor > large) {
+    const two = { width: room, height: p.floor * 0.6, max: p.text, min, weight, lines: 2 }
+    const fit = c.text.fit(name, two)
+    if (fit) return fit
+  }
   const best = Math.floor((p.text * room * 10) / c.text.width(name, p.text, weight)) / 10
   const size = clamp(best, min, p.text)
-  const line = c.text.cut(name, size, room, weight)
+  const line = names.in(name, size, room, weight)
   return { lines: [line], size, leading: size, width: c.text.width(line, size, weight), height: size }
 }
 
@@ -31,51 +36,33 @@ function wallOf(c: Context, node: Node, odd: boolean, quiet: boolean) {
   return odd ? mix(own, c.theme.dark ? c.ground : c.ink, 0.14) : own
 }
 
-/**
- * The flats with a name on each floor, and the thin ones above them. The system that the reader chose always
- * has a name.
- */
-function floorsOf({ house, named }: Plot, chosen: Tenant | undefined): [Flat[], Flat[]] {
-  const { flats } = house
-  const all = flats.flatMap((f) => f.tenants)
-  const kept = new Set(all.slice(0, named))
-  if (chosen && all.includes(chosen) && !kept.has(chosen)) {
-    kept.delete(all[named - 1])
-    kept.add(chosen)
-  }
-  const part = (test: (t: Tenant) => boolean) =>
-    flats.map((f) => ({ ...f, tenants: f.tenants.filter(test) })).filter((f) => f.tenants.length)
-  return [part((t) => kept.has(t)), part((t) => !kept.has(t))]
-}
-
-/** What all floors of one house have in common. */
-interface Walls {
+/** What all houses have in common. */
+export interface Town {
   c: Context
   t: Tones
-  p: Plan
+  plan: Plan
+  names: Names
+  /** The largest number of systems that do the same part. */
+  most: number
+  /** The system that the reader chose. */
+  chosen?: Tenant
+}
+/** What all floors of one house have in common. */
+interface Walls extends Town {
   x: number
   width: number
   wall: string
-  /** The system that the reader chose, and true for a house where it does not live. */
-  chosen?: Tenant
-  quiet: boolean
+  rooms: Rooms
 }
 
 /** The house of one capability: the walls, a window for each flat, and the number of tenants in the roof. */
-export function drawHouse(
-  c: Context,
-  t: Tones,
-  p: Plan,
-  plot: Plot,
-  ground: number,
-  odd: boolean,
-  chosen: Tenant | undefined,
-): Mark {
+export function drawHouse(town: Town, plot: Plot, rooms: Rooms, ground: number, odd: boolean): Mark {
+  const { c, t, plan: p } = town
   const { house, x, named } = plot
   const width = plot.width - 1
-  const quiet = !!chosen && !house.flats.some((f) => f.tenants.includes(chosen))
+  const { quiet } = rooms
   const wall = wallOf(c, house.node, odd, quiet)
-  const walls = { c, t, p, x, width, wall, chosen, quiet }
+  const walls = { ...town, x, width, wall, rooms }
   const eaves = ground - p.base - named * p.floor - (house.floors - named) * p.thin
   const lines = outline(house.node.domain.tone, x, ground, width, eaves, p.roof)
   const light = mix(wall, '#FFFFFF', c.theme.dark ? 0.35 : 0.62)
@@ -88,14 +75,15 @@ export function drawHouse(
     c.label(middle, eaves - p.roof * 0.26, String(house.floors), Math.min(p.roof * 0.62, 22), bold),
   ]
   let low = ground - p.base
-  const [full, thin] = floorsOf(plot, chosen)
-  for (const flat of full) {
-    marks.push(drawFlat(walls, flat, low))
-    low -= flat.tenants.length * p.floor
+  let floor = 0
+  for (const window of rooms.full) {
+    marks.push(drawWindow(walls, window, low, floor))
+    low -= window.tenants.length * p.floor
+    floor += window.tenants.length
   }
-  for (const flat of thin) {
-    marks.push(drawThin(walls, flat, low))
-    low -= flat.tenants.length * p.thin
+  for (const window of rooms.thin) {
+    marks.push(drawThin(walls, window, low))
+    low -= window.tenants.length * p.thin
   }
   const side = sideOf(plot.width)
   const { vacant, parts } = house
@@ -105,12 +93,17 @@ export function drawHouse(
   return c.cap(house.node, box, {}, ...marks, nameOf(c, p, plot, ground, quiet))
 }
 
-/** The colour of a window. After a choice, only the flat of the chosen system stays yellow: who does its work? */
-function paneOf({ c, t, wall, chosen, quiet }: Walls, { tenants, shared }: Flat) {
-  const lit = shared && (!chosen || tenants.includes(chosen))
+/** The colour of a window. After a choice, only the systems that do its work stay yellow. */
+function paneOf({ c, t, wall, most, chosen, rooms }: Walls, { same, lit }: Window) {
   const calm = !!chosen && !lit
-  const pane = quiet ? c.tint(wall, 0.55) : lit ? t.lit : calm ? mix(t.pane, wall, 0.25) : t.pane
-  return { lit, calm, pane }
+  const pane = rooms.quiet
+    ? c.tint(wall, 0.55)
+    : lit
+      ? glow(t, chosen ? 2 : same, chosen ? 2 : most)
+      : calm
+        ? mix(t.pane, wall, 0.25)
+        : t.pane
+  return { calm, pane }
 }
 
 /** A system that a reader can choose with a click. */
@@ -119,66 +112,91 @@ const choice = (t: Tenant, on = false) => ({
 })
 
 /** The thin floors of tenants without room for their names. The colours are the same as on the other floors. */
-function drawThin(walls: Walls, flat: Flat, low: number): Child[] {
-  const { t, p, x, width, quiet } = walls
-  const { calm, pane } = paneOf(walls, flat)
+function drawThin(walls: Walls, window: Window, low: number): Child[] {
+  const { t, plan: p, x, width, rooms } = walls
+  const { calm, pane } = paneOf(walls, window)
   const side = sideOf(width + 1)
-  return flat.tenants.map((tenant, i) => {
-    const last = i === flat.tenants.length - 1
+  return window.tenants.map((tenant, i) => {
+    const last = i === window.tenants.length - 1
     return rect(
       x + side,
       low - (i + 1) * p.thin + (last ? 1.2 : 0),
       width - 2 * side,
       p.thin - (last ? 1.2 : 0),
       {
-        fill: tenant.leaves && !calm && !quiet ? t.shutter : pane,
+        fill: tenant.leaves && !calm && !rooms.quiet ? t.shutter : pane,
         ...choice(tenant),
       },
     )
   })
 }
 
-/** One window with the names of the tenants that share it. `low` is the lower edge of its first floor. */
-function drawFlat(walls: Walls, flat: Flat, low: number): Child[] {
-  const { c, t, p, x, width, wall, chosen, quiet } = walls
-  const { tenants } = flat
-  const { lit, calm, pane } = paneOf(walls, flat)
+/**
+ * One window with the names of the tenants that share it. `low` is the lower edge of its first floor, and
+ * `from` the number of that floor. A window of one tenant can go through two or more houses.
+ */
+function drawWindow(walls: Walls, window: Window, low: number, from: number): Child[] {
+  const { c, t, plan: p, x, width, wall, names, chosen, rooms } = walls
+  const { quiet } = rooms
+  const { tenants, lit } = window
+  const { calm, pane } = paneOf(walls, window)
   const ink = quiet ? c.tint(c.quiet, 0.3) : lit ? t.litInk : t.paneInk
   const side = sideOf(width + 1)
-  const inside = width - 2 * side
+  const long = rooms.long.get(from)
+  const left = long?.left ? x - 1 : x + side
+  const right = long?.right ? x + width : x + width - side
   const height = tenants.length * p.floor
   const inset = tenants.length > 1 ? 1.5 : 0
+  const post = mix(pane, wall, 0.5)
   return [
-    rect(x + side, low - height + 1, inside, height - 2, { fill: pane }),
-    p.floor > large &&
-      bars(x + side, low - height + 1, inside, tenants.length, p.floor, mix(pane, wall, 0.5)),
+    rect(left, low - height + 1, right - left, height - 2, { fill: pane }),
+    p.floor > large && bars(left, low - height + 1, right - left, tenants.length, p.floor, post),
     tenants.map((tenant, i) => {
       const top = low - (i + 1) * p.floor
       const on = tenant === chosen
       const closed = tenant.leaves && !calm && !quiet && !on
       const weight = on ? 700 : weightOf(tenant)
-      const name = nameIn(c, p, tenant.name, roomOf(width + 1) - (closed ? inset : 0), weight)
+      const room = (long?.room ?? roomOf(width + 1)) - (closed ? inset : 0)
+      const name = nameIn(c, p, names, tenant.name, room, weight)
       // On a high floor, the bars of the window are above the name.
       const line = top + p.floor * (p.floor > large ? 0.68 : 0.5)
+      const middle = long?.middle ?? x + width / 2
       const box = {
-        x: x + side + inset,
+        x: left + inset,
         y: top + 1 + inset,
-        width: inside - 2 * inset,
+        width: right - left - 2 * inset,
         height: p.floor - 2 - 2 * inset,
       }
       const text = {
         'text-anchor': 'middle',
         'font-weight': weight,
         fill: on ? t.chosenInk : closed ? c.on(t.shutter) : ink,
+        // The name of a long floor can stand in front of another house. The pointer must find that house.
+        'pointer-events': long ? 'none' : null,
       }
-      const middle = x + width / 2
       return g(
         choice(tenant, on),
-        rect(x, top, width, p.floor, on ? { fill: t.chosen } : { fill: wall, 'fill-opacity': 0 }),
-        closed && shutter(t, box, name, line),
-        name.lines.length > 1
-          ? c.block(middle, line, name, text)
-          : c.label(middle, line + name.size * 0.35, name.lines[0], name.size, text),
+        rect(
+          on ? Math.min(left, x) : x,
+          top,
+          on ? Math.max(right, x + width) - Math.min(left, x) : width,
+          p.floor,
+          {
+            fill: on ? t.chosen : wall,
+            'fill-opacity': on ? null : 0,
+          },
+        ),
+        closed && shutter(t, box, { ...name, middle }, line),
+        // The wall between two houses stops at the name.
+        long?.left &&
+          Math.abs(x - 0.5 - middle) > name.width / 2 + 2 &&
+          rect(x - 1, top + 1, 1, p.floor - 2, {
+            fill: on ? mix(t.chosen, t.chosenInk, 0.35) : closed ? t.slat : post,
+          }),
+        (!long || long.last) &&
+          (name.lines.length > 1
+            ? c.block(middle, line, name, text)
+            : c.label(middle, line + name.size * 0.35, name.lines[0], name.size, text)),
       )
     }),
   ]

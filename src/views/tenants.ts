@@ -1,6 +1,8 @@
 import { groundOf } from '../scene/theme.js'
 import { tones } from './tenants-art.js'
+import { blockOf } from './tenants-floors.js'
 import { homesOf } from './tenants-homes.js'
+import { namesOf } from './tenants-names.js'
 import { planOf, smallest } from './tenants-plan.js'
 import { drawBoard, drawHouse, drawPlot, drawSky, drawStreet } from './tenants-street.js'
 import { findings, legend, notes } from './tenants-words.js'
@@ -58,7 +60,11 @@ export const tenants = defineView({
       count(homes.streets.length, 'street') +
       ' with a house for each capability. Each floor of a house has the name of one system.'
 
-    const { plan, lack } = c.keep('plan', () => planOf(c, homes, 30))
+    const names = namesOf(
+      c,
+      homes.tenants.map((q) => q.name),
+    )
+    const { plan, lack } = c.keep('plan', () => planOf(c, homes, names, 30))
     // The names on the floors must stay readable, so a small drawing gets more room. When the host asks for a
     // size of the names on the screen, more room does not help.
     if (lack > 1 && c.text.floor <= smallest) c.enlarge = Math.min(1.6, lack)
@@ -72,17 +78,20 @@ export const tenants = defineView({
       plots.some((q) => q.named < q.house.floors),
     )
     let house = 0
+    const town = { c, t, plan, names, most: homes.most, chosen }
     c.add(drawSky(c, plan), drawBoard(c, t, homes.tenants.slice(0, 3), chosen, 12.5))
-    for (const { blocks, ground, names } of plan.rows)
-      for (const b of blocks)
+    for (const row of plan.rows)
+      for (const b of row.blocks) {
+        const rooms = blockOf(c, plan, b.plots, chosen)
         c.add(
-          drawStreet(c, plan, b, ground + names),
-          b.plots.map((plot) => {
+          drawStreet(c, plan, b, row.ground + row.names),
+          b.plots.map((plot, i) => {
             const odd = house++ % 2 === 1
             return plot.house.floors
-              ? drawHouse(c, t, plan, plot, ground, odd, chosen)
-              : drawPlot(c, plan, plot, ground, !!chosen)
+              ? drawHouse(town, plot, rooms[i], row.ground, odd)
+              : drawPlot(c, plan, plot, row.ground, !!chosen)
           }),
         )
+      }
   },
 })

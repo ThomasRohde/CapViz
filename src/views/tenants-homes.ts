@@ -29,7 +29,8 @@ export interface Part {
 /** Floors one above the other. The tenants of a flat with two or more names do the same part. */
 export interface Flat {
   tenants: Tenant[]
-  shared: boolean
+  /** The number of systems that support this part. It is 1 for a tenant that does all of its work alone. */
+  same: number
 }
 
 export interface House {
@@ -59,6 +60,8 @@ export interface Homes {
   level: number
   lowest: boolean
   layered: boolean
+  /** The largest number of systems that support one part. */
+  most: number
 }
 
 const mostListed = 160
@@ -85,6 +88,8 @@ function flatsOf(tenants: readonly Tenant[], parts: readonly Part[]): Flat[] {
       .filter((q) => q.length > 1)
       .sort((a, b) => b.length - a.length)
     const flats: Flat[] = []
+    const same = (own: readonly Tenant[]) =>
+      Math.max(1, ...crowds.filter((q) => own.every((t) => q.includes(t))).map((q) => q.length))
     // Each turn takes the largest flat that is left, and its tenants are then no longer free.
     for (;;) {
       const next = crowds
@@ -92,23 +97,31 @@ function flatsOf(tenants: readonly Tenant[], parts: readonly Part[]): Flat[] {
         .reduce<Tenant[]>((a, b) => (b.length > a.length ? b : a), [])
       if (next.length < 2) break
       next.forEach((t) => free.delete(t))
-      flats.push({ tenants: next.sort(byHomes), shared: true })
+      flats.push({ tenants: next.sort(byHomes), same: same(next) })
     }
     // The other flats have one tenant. It can still share a part with a tenant of a larger flat.
-    for (const t of free) flats.push({ tenants: [t], shared: crowds.some((q) => q.includes(t)) })
+    for (const t of free) flats.push({ tenants: [t], same: same([t]) })
     const ground = (f: Flat) => (f.tenants[0].platform ? f.tenants[0].homes : 0)
     out.push(
       ...flats.sort(
         (a, b) =>
           ground(b) - ground(a) ||
           b.tenants.length - a.tenants.length ||
-          Number(b.shared) - Number(a.shared) ||
+          b.same - a.same ||
           byHomes(a.tenants[0], b.tenants[0]),
       ),
     )
   }
   return out
 }
+
+/** The systems that do the same work as this one in a house: the same part, on the same layer. */
+export const matesOf = (house: House, tenant: Tenant) =>
+  new Set(
+    house.parts
+      .filter((p) => p.tenants.includes(tenant))
+      .flatMap((p) => p.tenants.filter((t) => t.layer === tenant.layer)),
+  )
 
 /** The level in the full model of the capabilities in the picture. */
 export const levelOf = (atlas: Atlas) =>
@@ -175,11 +188,13 @@ export function homesOf(atlas: Atlas, set: ItemSet): Homes {
       if (last && last.domain === domain) last.houses.push(h)
       else streets.push({ domain, houses: [h] })
     }
+    const parts = houses.flatMap((h) => h.parts)
     return {
       streets,
       houses,
       tenants: ranks,
-      parts: houses.flatMap((h) => h.parts),
+      parts,
+      most: Math.max(0, ...parts.map((p) => p.same.length)),
       level,
       lowest: deep.leaves.every((l) => !deep.below(l)),
       layered,
