@@ -111,7 +111,16 @@ export function* suggest(atlas: Atlas): Generator<Suggestion> {
     if (!question || !headline?.text || empty.test(headline.text) || said.has(headline.text))
       return undefined
     const params = Object.fromEntries((idea.keep ?? []).map((k) => [k, scene.values[k]]))
-    return { view: view.id, ...(idea.keep && { params }), question, headline }
+    // A capability at a deeper level is not in a picture of a higher one. There, the group round it takes its place.
+    const { level } = scene.atlas.options
+    const deep = level !== undefined && idea.keep?.some((k) => k === view.follows)
+    return {
+      view: view.id,
+      ...(idea.keep && { params }),
+      ...(deep && { detail: level }),
+      question,
+      headline,
+    }
   }
   let count = 0
   for (const second of [false, true])

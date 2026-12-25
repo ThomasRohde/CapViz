@@ -15,6 +15,9 @@ interface Choice {
 let now = { headline: '', own: false }
 /** The headline on the screen, and if a person wrote it. */
 export const current = () => now
+/** The headline that the next picture must have, because a person chose this answer. */
+let promised = ''
+export const promise = (text: string) => void (promised = text)
 
 /** How many other headlines a person can take. */
 const others = 4
@@ -165,6 +168,12 @@ class Heading {
     this.key = key
     this.list = scene ? this.told(scene) : []
     this.cost = performance.now() - start
+    if (promised && scene) {
+      const nth = this.list.findIndex((h) => h.text === promised)
+      // The own words of a person stay.
+      if (nth >= 0 && this.choice.own === undefined) this.choose(nth ? { nth } : null)
+      promised = ''
+    }
     this.draw()
     this.writer?.look()
   }
@@ -335,10 +344,9 @@ class Writer {
   private readonly field: HTMLTextAreaElement
   /** The same words behind the field. It gives the field its height and draws the lines below false parts. */
   private readonly behind = el('div', { class: 'behind', 'aria-hidden': 'true' })
-  private readonly paper: HTMLElement
   private readonly said = el('div', { class: 'said', role: 'status' })
   private readonly takes = el('ul', {})
-  private readonly panel: HTMLElement
+  private readonly sheet: HTMLElement
   private claims: readonly Claim[] = []
   private timer = 0
   private done = false
@@ -355,8 +363,7 @@ class Writer {
       value: act.text,
       oninput: () => this.typed(),
     })
-    this.paper = el('div', { class: 'paper' }, this.behind, this.field)
-    this.panel = el(
+    const panel = el(
       'div',
       { class: 'writer', tabindex: '-1' },
       this.said,
@@ -369,12 +376,18 @@ class Writer {
         el('button', { type: 'button', onclick: () => this.end(false) }, 'Cancel'),
       ),
     )
+    this.sheet = el(
+      'div',
+      { class: 'sheet' },
+      el('div', { class: 'paper' }, this.behind, this.field),
+      panel,
+    )
     box.addEventListener('keydown', this.key)
     box.addEventListener('focusout', this.left)
   }
 
   start() {
-    this.box.append(this.paper, this.panel)
+    this.box.append(this.sheet)
     this.typed()
     this.look()
     this.field.focus()
@@ -412,8 +425,7 @@ class Writer {
     clearTimeout(this.timer)
     this.box.removeEventListener('keydown', this.key)
     this.box.removeEventListener('focusout', this.left)
-    this.paper.remove()
-    this.panel.remove()
+    this.sheet.remove()
     this.act.end(keep ? this.words : undefined)
   }
 
@@ -483,9 +495,12 @@ class Writer {
                     : [take(c.instead, text.slice(0, c.at[0]) + c.instead + text.slice(c.at[1]))],
                 )),
           ]
-        : verdict === 'unknown'
-          ? open.slice(0, 1).map((c) => c.because !== verdicts.unknown && el('p', {}, c.because))
-          : []
+        : verdict === 'true'
+          ? // A word such as `largest` can have two meanings, so a person must see which one is true.
+            [...new Set(claims.map((c) => c.because))].slice(0, 2).map((why) => el('p', {}, why))
+          : verdict === 'unknown'
+            ? open.slice(0, 1).map((c) => c.because !== verdicts.unknown && el('p', {}, c.because))
+            : []
     this.said.hidden = false
     this.said.className = 'said ' + verdict
     this.said.replaceChildren(icon(verdict), el('div', {}, el('b', {}, verdicts[verdict]), ...lines))

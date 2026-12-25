@@ -308,9 +308,12 @@
 }
 
 /* A person writes in the place of the headline */
+.sheet {
+  position: absolute;
+  z-index: 12;
+  inset: 0 0 auto;
+}
 .paper {
-  position: relative;
-  z-index: 13;
   display: grid;
   margin: -3px -8px;
   padding: 3px 8px;
@@ -343,11 +346,8 @@
   pointer-events: none;
 }
 .writer {
-  position: absolute;
-  z-index: 12;
-  top: calc(100% + 4px);
-  left: -8px;
   width: min(620px, 100% + 16px);
+  margin: 9px -8px 0;
   padding: 8px;
   border-radius: 10px;
   outline: 0;
@@ -616,7 +616,7 @@
 }
 
 /* The rows behind a number, and the list of a filter */
-body.with-rows {
+body.with-rows:not(.editing) {
   grid-template-columns: 208px minmax(0, 1fr) clamp(380px, 33vw, 560px);
 }
 .with-rows .notes {
@@ -782,15 +782,41 @@ body.with-rows {
   .bar kbd {
     display: none;
   }
+  .ask-field input {
+    padding-right: 13px;
+  }
   .answer {
     height: 50px;
   }
   /* The list of views gives its place to the rows, so that the picture stays large. */
-  body.with-rows {
+  body.with-rows:not(.editing) {
     grid-template-columns: 0 minmax(0, 1fr) 400px;
   }
   .with-rows .rail {
     visibility: hidden;
+  }
+}
+@media (min-width: 861px) and (max-width: 1240px) {
+  /* The bar has little space, so the field becomes wide while a person writes. */
+  .ask-box {
+    height: 34px;
+  }
+  .ask-field:focus-within {
+    position: absolute;
+    z-index: 15;
+    top: 0;
+    left: 0;
+    width: 400px;
+    border-radius: 7px;
+    background: var(--ground);
+  }
+  .ask-field:focus-within input {
+    padding-right: 34px;
+  }
+  .ask-panel {
+    left: 0;
+    width: 560px;
+    transform: none;
   }
 }
 @media (max-width: 860px) {
@@ -840,7 +866,7 @@ body.with-rows {
   .head {
     position: relative;
     display: flex;
-    flex-wrap: wrap;
+    flex-flow: row wrap;
     gap: 3px 6px;
     padding: 0 16px 8px;
   }
@@ -890,10 +916,11 @@ body.with-rows {
   .paper > * {
     font-size: 20px;
   }
-  .writer {
+  .sheet {
     position: static;
+  }
+  .writer {
     width: auto;
-    margin: 8px -8px 0;
   }
   .filter {
     padding: 0 16px 12px;

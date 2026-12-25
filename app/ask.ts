@@ -1,7 +1,7 @@
 import { viewOf } from '@trohde/capviz'
 import type { Asked, Look } from '@trohde/capviz/answers'
 import { el, get, plural } from './dom.js'
-import { headline } from './headline.js'
+import { headline, promise } from './headline.js'
 import { filtering } from './list.js'
 import type { Stage } from './stage.js'
 import { ideas, load, Thinker } from './think.js'
@@ -93,6 +93,11 @@ class Asking {
     )
     place.append(box)
     this.filter = filtering(stage, place)
+    // In a narrow window, a part of the words would say nothing.
+    new ResizeObserver(() => {
+      const wide = this.input.clientWidth
+      this.input.placeholder = wide > 180 ? 'Ask about your model' : wide > 130 ? 'Ask a question' : 'Ask'
+    }).observe(this.input)
     // The library for the questions starts when a person comes near.
     box.addEventListener('pointerenter', () => this.brain(), { once: true })
     // A press on the panel must not take the focus from the field.
@@ -215,7 +220,13 @@ class Asking {
 
   private open() {
     if (!this.panel.hidden) return
-    this.panel.hidden = false
+    const { panel } = this
+    panel.hidden = false
+    panel.style.marginLeft = ''
+    // The panel is wider than the field, and it stays in the window.
+    const { left, right } = panel.getBoundingClientRect()
+    const off = right > innerWidth - 12 ? innerWidth - 12 - right : Math.max(0, 12 - left)
+    if (off) panel.style.marginLeft = off + 'px'
     this.input.setAttribute('aria-expanded', 'true')
     this.ask()
   }
@@ -465,6 +476,9 @@ class Asking {
     this.close()
     this.input.blur()
     this.opened = look.view
+    // The answer that a person chose stays the headline, also when the picture has marks.
+    const { question } = row.element.dataset
+    if (question) promise(row.element.querySelector('.ask-line')!.textContent!)
     stage.show(look.detail === 'all' ? { ...look, detail: stage.atlas.levels.length } : look)
     if (where) this.filter.open(where)
   }
