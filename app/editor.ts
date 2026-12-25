@@ -67,8 +67,10 @@ interface Cell {
 interface Strip {
   box: HTMLElement
   cells: HTMLElement[]
-  /** What each cell shows now, to leave out a write that changes nothing. */
+  /** What each cell shows now, and how the row is marked, to leave out a write that changes nothing. */
   now: string[]
+  marks: string
+  kind: string
   id: string | null
 }
 
@@ -521,7 +523,14 @@ export class Editor {
         class: 'ed-cell',
       }),
     )
-    return { box: el('div', { class: 'ed-row', role: 'row' }, ...cells), cells, now: [], id: null }
+    return {
+      box: el('div', { class: 'ed-row', role: 'row' }, ...cells),
+      cells,
+      now: [],
+      marks: '',
+      kind: '',
+      id: null,
+    }
   }
 
   private fill(s: Strip, row: Row | null, i: number) {
@@ -545,7 +554,10 @@ export class Editor {
       (row?.dim ? ' dim' : '') +
       (row && this.cut?.ids.has(row.id) ? ' cut' : '') +
       (this.flat ? ' flat' : '')
-    if (box.className !== kind) box.className = kind
+    if (s.kind !== kind) {
+      s.kind = box.className = kind
+      s.marks = ''
+    }
     this.columns.forEach((c, k) => {
       const cell = s.cells[k]
       if (this.cell?.box === cell) return
@@ -553,6 +565,7 @@ export class Editor {
       const whole = c.key + '\n' + sign
       if (s.now[k] === whole) return
       s.now[k] = whole
+      s.marks = ''
       cell.dataset.col = c.key
       cell.className = 'ed-cell ' + c.type
       cell.removeAttribute('title')
@@ -652,15 +665,19 @@ export class Editor {
     const active = this.columns.findIndex((c) => c.key === this.col)
     for (const [id, s] of this.strips) {
       const on = id !== null && this.picked.has(id)
+      const at = id === this.row && !this.top
+      const sign = [on, at && active, on && many && a + '-' + b].join()
+      if (s.marks === sign) continue
+      s.marks = sign
       s.box.setAttribute('aria-selected', String(on))
       s.cells.forEach((cell, k) => {
-        const here = !this.top && id === this.row && k === active
+        const here = at && k === active
         cell.classList.toggle('sel', on && many && k >= a && k <= b)
         cell.classList.toggle('on', here)
         if (here) cell.tabIndex = 0
         else cell.removeAttribute('tabindex')
       })
-      s.box.classList.toggle('at', id === this.row && !this.top)
+      s.box.classList.toggle('at', at)
     }
     ;[...this.head.children].forEach((cell, k) => {
       const here = this.top && k === active
@@ -787,7 +804,7 @@ export class Editor {
     const sheet = this.sheet!
     const n = sheet.node(id)
     if (!n) return
-    if (this.cell) this.finish()
+    this.finish()
     if (!this.places.has(id)) {
       if (this.flat) this.sort(null)
       if (this.hits) this.hits.add(id)
@@ -963,7 +980,7 @@ export class Editor {
 
   private refilter(f: Filter) {
     const sheet = this.sheet!
-    if (this.cell) this.finish()
+    this.finish()
     const had = this.hits
     this.filter = f
     this.shut.clear()
@@ -1433,7 +1450,7 @@ export class Editor {
   private press(e: PointerEvent) {
     const { t, cell, id, col, head } = this.hit(e)
     if (e.button !== 0 || !cell || !col || t === this.cell?.input || t.closest('.ed-why')) return
-    if (this.cell && !this.finish()) return e.preventDefault()
+    this.finish()
     if (t.classList.contains('ed-size')) return this.resize(e, col)
     if (head) {
       this.top = true
@@ -1654,7 +1671,7 @@ export class Editor {
     const { id, col, head, t } = this.hit(e)
     if (t === this.cell?.input || !col) return
     e.preventDefault()
-    if (this.cell && !this.finish()) return
+    this.finish()
     const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined
     if (head) return this.headMenu(this.columns.find((c) => c.key === col)!, at)
     if (id === null) return
@@ -1746,7 +1763,7 @@ export class Editor {
   }
 
   /** Close the cell without a change. */
-  private close(focus = false) {
+  private close(focus = false, quiet = false) {
     const { cell } = this
     if (!cell) return
     this.cell = null
@@ -1770,17 +1787,17 @@ export class Editor {
     }
     const strip = [...this.strips.values()].find((s) => s.cells.includes(cell.box))
     if (strip) strip.now = []
-    // The focus moves before the field goes away, so the page does not lose it.
-    if (focus || had) {
-      this.paint()
+    // The focus moves before the field goes away, so the page does not lose it. After a commit, it goes to the next
+    // cell, and the change draws the grid.
+    if ((focus || had) && !quiet) {
+      if (cell.id === null) this.paint()
       this.focus()
     }
     cell.input.remove()
     cell.box.classList.remove('write')
-    if (this.sheet) {
+    if (this.sheet && !quiet) {
       this.paint()
       this.mark()
-      if (focus || had) this.focus()
     }
   }
 
@@ -1793,7 +1810,7 @@ export class Editor {
     const c = cell.column
     const text = cell.input.value
     if (!n || text.trim() === sheet.plain(c, n, true).trim()) {
-      this.close()
+      this.close(false, true)
       return true
     }
     const to = read(sheet, c, text)
@@ -1801,7 +1818,7 @@ export class Editor {
       this.why(to.why)
       return false
     }
-    this.close()
+    this.close(false, true)
     this.setOne(c, n, to.value)
     return true
   }
@@ -1832,18 +1849,17 @@ export class Editor {
     )
   }
   /** Leave the open cell, for example because the user clicks at another place. A wrong value goes away. */
-  private finish(): boolean {
+  private finish() {
     const { cell } = this
-    if (!cell) return true
-    if (cell.id === null) {
-      this.commitDraft(false)
-      return true
+    if (!cell) return
+    if (cell.id === null) return this.commitDraft(false)
+    if (this.store()) {
+      this.paint()
+      return this.mark()
     }
-    if (this.store()) return true
     const to = read(this.sheet!, cell.column, cell.input.value)
     this.close()
     if (!to.ok) toast(to.why + '. The old value stays')
-    return true
   }
   /** Ctrl and Enter: the same value in all selected rows. */
   private commitAll() {
@@ -1903,7 +1919,7 @@ export class Editor {
     if (n) this.startDraft({ parent: n.id, at: n.children.length })
   }
   private startDraft(d: Draft, text = '') {
-    if (this.cell && !this.finish()) return
+    this.finish()
     if (phone.matches) return this.details(d)
     this.from = this.row
     this.placeDraft(d)
