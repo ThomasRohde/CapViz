@@ -21,6 +21,8 @@ export interface Tones {
   rim: string
   ink: string
   soft: string
+  /** The text in a hole. */
+  gone: string
   /** What is printed on the table below a piece. A reader sees it only in a hole. */
   print: string
   /** The domain colour. It does not depend on the dark table, so it is the same as in other views. */
@@ -33,16 +35,20 @@ export interface Tones {
 
 export function tonesOf(c: Context): Tones {
   const { dark, domains, ink } = c.theme
-  const table = c.ground
+  // On paper, only the holes are dark. A dark table round the puzzle would need much ink.
+  const paper = c.theme.name === 'print'
+  const table = paper ? '#5F5650' : c.ground
+  const light = paper ? '#FFFFFF' : c.ink
   const deep = '#0C1C24'
   return {
     table,
     shade: mix(table, '#000000', 0.42),
-    tray: mix(table, '#000000', 0.22),
-    rim: mix(table, '#000000', 0.45),
+    tray: paper ? mix(c.ground, c.ink, 0.05) : mix(table, '#000000', 0.22),
+    rim: paper ? mix(c.ground, c.ink, 0.35) : mix(table, '#000000', 0.45),
     ink: c.ink,
-    soft: mix(c.ink, table, 0.25),
-    print: mix(table, c.ink, 0.42),
+    soft: mix(c.ink, c.ground, 0.25),
+    gone: mix(light, table, 0.25),
+    print: mix(table, light, 0.42),
     hue: (node) => pick(domains, node.tone, ink),
     paper: (color) => (dark ? mix(color, deep, 0.42) : mix(color, '#FFFFFF', 0.62)),
     cut: (fill) => mix(fill, dark ? '#000000' : deep, dark ? 0.45 : 0.32),
@@ -59,7 +65,8 @@ export interface Cut {
   areas: { name: Piece; small: Piece[] }[]
 }
 
-const nameHeight = (box: Box) => exact(clamp(box.height * 0.36, Math.min(20, box.height * 0.5), 84))
+/** Each name has room for two lines when the area is not very low. */
+const nameHeight = (box: Box) => exact(clamp(box.height * 0.36, Math.min(23, box.height * 0.5), 84))
 /** The space below the name, where the small pieces are. */
 export const below = (box: Box): Box => {
   const y = exact(box.y + nameHeight(box))
@@ -228,7 +235,7 @@ export function drawArea(
     const q = small[i]
     if (q.known) known += p.d
     else holes.push(p.d)
-    if (q.value) texts.push(...words(c, p, q, q.known ? c.on(paper) : t.soft))
+    if (q.value) texts.push(...words(c, p, q, q.known ? c.on(paper) : t.gone))
     else if (q.known) onPieces += signs(middleOf(p), p.box, q.icons, 16)
     else onTable += signs(middleOf(p), p.box, q.icons, 13)
   })

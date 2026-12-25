@@ -15,6 +15,7 @@ import {
   percent,
 } from './jigsaw-facts.js'
 import type { Fact } from './jigsaw-facts.js'
+import { iconPath } from './jigsaw-icons.js'
 import { below, cutOf, drawArea, drawHead, tonesOf } from './jigsaw-pieces.js'
 import type { Small, Tones } from './jigsaw-pieces.js'
 import { grid, puzzleOf } from './jigsaw-plan.js'
@@ -74,7 +75,15 @@ function smallOf(
 /** The size of the small pieces decides if a text has room on them. */
 const wordy = (box: Box) => box.width >= 84 && box.height >= 62
 
-function legends(c: Context, t: Tones, way: Way, only: Fact | undefined, plan: Trays, holes: boolean) {
+function legends(
+  c: Context,
+  t: Tones,
+  way: Way,
+  only: Fact | undefined,
+  plan: Trays,
+  holes: boolean,
+  empty: readonly Fact[],
+) {
   const plain = c.theme.dark ? '#5F7A86' : '#C9D3D6'
   const piece = path(loose(12, 12, 14, 'legend', 0), {
     fill: plain,
@@ -95,12 +104,20 @@ function legends(c: Context, t: Tones, way: Way, only: Fact | undefined, plan: T
   add(there, [piece])
   if (!holes) return
   add(gone, hole)
+  if (empty.length)
+    add('No ' + (empty.length === 1 ? empty[0].noun : 'such fact') + ' in the full group', [
+      rect(1, 1, 22, 22, { rx: 3, fill: t.table, stroke: t.rim }),
+      path(iconPath(empty[0].icon, 12, 12, 7), { fill: t.print, 'fill-rule': 'evenodd' }),
+    ])
   const one = path(loose(12, 12, 13, 'one', 1.3), {
     fill: plain,
     stroke: t.cut(plain),
     'stroke-width': 0.8,
   })
-  add('In a tray: ' + (plan.unit === 1 ? 'one missing fact' : count(plan.unit, 'missing fact')), [one])
+  add(
+    'In a tray: ' + (plan.unit === 1 ? 'one missing fact' : 'up to ' + count(plan.unit, 'missing fact')),
+    [one],
+  )
 }
 
 const optional = (
@@ -118,7 +135,7 @@ export const jigsaw = defineView({
   family: 'quality',
   guide:
     'The pieces below a name are the capabilities inside it, or its facts when nothing is inside. A hole has something missing. It is a question, not always a fault. Select a tray to see one kind of fact.',
-  ground: (t) => groundOf(t, '#4E3C31', '#2A211C'),
+  ground: (t) => groundOf(t, t.name === 'print' ? '#FFFFFF' : '#4E3C31', '#2A211C'),
   limit: 110,
   most: 450,
   channels: [
@@ -183,6 +200,8 @@ export const jigsaw = defineView({
     )
 
     const holes: string[] = []
+    /** The facts that a full group misses. */
+    const empty = new Set<Fact>()
     const areas = puzzle.areas.map(({ node, box: place }, i) => {
       const small = smallOf(c, node, way, facts, good)
       const roomy = cut.areas[i].small.every((p) => only || wordy(p.box))
@@ -190,18 +209,18 @@ export const jigsaw = defineView({
       if (!only && inside.length > 1)
         c.note(node, 'Complete', inside.filter((l) => good.has(l)).length + ' of ' + inside.length)
       kinds.facts.forEach((f) => {
-        const none = inside.filter((l) => !f.known.has(l)).length
-        if (none) c.note(node, 'No ' + f.noun, inside.length > 1 ? String(none) : 'missing')
+        const lacks = inside.filter((l) => !f.known.has(l)).length
+        if (lacks) c.note(node, 'No ' + f.noun, inside.length > 1 ? String(lacks) : 'missing')
       })
+      const none = inside.length > 1 ? facts.filter((f) => !inside.some((l) => f.known.has(l))) : []
+      none.forEach((f) => empty.add(f))
       return drawArea(
         c,
         node,
         place,
         cut.areas[i],
         roomy ? small : small.map((q) => ({ ...q, value: undefined })),
-        inside.length > 1
-          ? facts.filter((f) => !inside.some((l) => f.known.has(l))).map((f) => f.icon)
-          : [],
+        none.map((f) => f.icon),
         t,
         holes,
       )
@@ -237,6 +256,7 @@ export const jigsaw = defineView({
       only,
       trays,
       lost.some((l) => l.length > 0),
+      [...empty],
     )
     say(c, kinds, only)
     c.description =
