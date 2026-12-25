@@ -454,7 +454,7 @@ export class Atlas {
         group: null!,
         implicit: false,
         data: r.input,
-        ...(parent ? {} : { color: colorOf(r.input.color) }),
+        ...(highest(r, this.base.roots.length === 1) ? { color: colorOf(r.input.color) } : {}),
       }
     }
     const visit = (r: Raw, parent: Node | null, depth: number, domain: Node | null, group: Node | null) => {

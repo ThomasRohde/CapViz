@@ -1,3 +1,4 @@
+import { colorOf } from './bands.js'
 import { guessRole, setRoles } from './roles.js'
 import { ModelError } from './types.js'
 import type { CapabilityInput, Issue, LinkInput, MeasureInput, ModelInput, SetInput } from './types.js'
@@ -261,7 +262,7 @@ const idNames = ['id', 'key', 'code', 'ref', 'reference', 'capabilityid', 'capab
 const parentNames = ['parent', 'parentid', 'parentcode', 'parentcapability', 'parentname']
 const labelNames = ['name', 'capability', 'capabilityname', 'businesscapability', 'title']
 const outlineNames = ['level', 'lvl', 'depth', 'tier', 'capabilitylevel', 'hierarchylevel']
-const colourNames = ['color', 'colour']
+const colourNames = ['color', 'colour', 'domaincolor', 'domaincolour', 'colorofdomain', 'colourofdomain']
 const pathNames = ['path', 'fullpath', 'fullname']
 const above =
   /^(business|core|main|top|capability|forretnings?|geschäfts)?(domain|area|category|function|domæne|område|kategori|funktion|domäne|bereich|kategorie)(name|navn)?$/
@@ -582,6 +583,7 @@ export function fromTable(
     if (count !== made.length)
       throw new ModelError('parent-loop', 'Some capabilities are their own ancestor')
     dropRepeats(roots)
+    liftColours(roots)
     return withLists({ ...about, roots, ...(issues.length ? { issues } : {}) }, known, !!cols.id)
   }
   const levels = cols.levels ?? []
@@ -653,6 +655,7 @@ export function fromTable(
   }
   roots.forEach((r) => finish(r, ''))
   dropRepeats(roots)
+  liftColours(roots)
   return withLists({ ...about, roots, ...(issues.length ? { issues } : {}) }, known, !!cols.id)
 }
 
@@ -688,6 +691,26 @@ function dropRepeats(roots: readonly Draft[]) {
     each((n) => {
       for (const key of gone) delete (n as Record<string, unknown>)[key]
     })
+}
+
+/**
+ * A list with one row for each capability has no row for a domain, so each row repeats the colour of its domain.
+ * When all rows of each domain agree, the colour goes to the domain. Else it is a fact about the capabilities.
+ */
+function liftColours(roots: readonly Draft[]) {
+  const domains = roots.length === 1 ? (roots[0].children ?? []) : roots
+  const inside = (n: Draft): Draft[] =>
+    (n.children ?? []).flatMap((c) => [...(c.color === undefined ? [] : [c]), ...inside(c)])
+  const found = domains.map((d) => ({ d, own: inside(d) }))
+  const agree = found.every(({ d, own }) => {
+    const all = new Set([...(d.color === undefined ? [] : [d]), ...own].map((n) => colorOf(n.color)))
+    return all.size < 2 && !all.has(undefined)
+  })
+  if (!agree || found.every(({ own }) => own.length < 2)) return
+  for (const { d, own } of found) {
+    if (own.length) d.color = own[0].color
+    for (const n of own) delete n.color
+  }
 }
 
 /** The names that a capability uses for a text of its own, such as `Short name`. */

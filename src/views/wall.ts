@@ -166,7 +166,9 @@ const f = (v: number) => String(Math.round(v * 100) / 100)
 export function wallFact(c: Context, size: number): string {
   const { nodes, total, trail } = c.atlas
   const wider = (v: number) =>
-    'A page that is ' + (Math.ceil(v * 10) / 10).toFixed(1).replace('.0', '') + ' times as wide and as high '
+    'A page that is ' +
+    (Math.ceil(v * 10) / 10).toFixed(1).replace('.0', '') +
+    ' times as wide and as high '
   if (nodes.length < total) {
     const need = Math.sqrt((total * 960_000) / c.view.paper! / (c.width * c.height))
     const last = trail.length + c.atlas.levels.length

@@ -1181,8 +1181,7 @@ function values(
           // The name of the band is there for a reader who does not see the difference between two colours.
           const band = bands && value !== undefined ? ' (' + bandOf(bands, value).label + ')' : ''
           rows.push([m.label, text(value) + band])
-        }
-        else if (m.type === 'series') {
+        } else if (m.type === 'series') {
           if (Array.isArray(v) && v.length)
             rows.push(['Highest ' + m.label.toLowerCase(), data.bind(m).text(Math.max(...(v as number[])))])
         } else if (v !== undefined)

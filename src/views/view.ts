@@ -651,7 +651,8 @@ export class Context extends Data {
     const bad = known.filter(worst)
     const deeper = known
       .filter((l) => !worst(l))
-     .map((l) => ({ l, ...this.inWorst(m, l) })).filter((q) => q.bad)
+      .map((l) => ({ l, ...this.inWorst(m, l) }))
+      .filter((q) => q.bad)
     const more = deeper.reduce((a, q) => a + q.bad, 0)
     const hidden = atlas.leaves.some((l) => atlas.below(l) > 0)
     const { level = atlas.levels.length } = atlas.options

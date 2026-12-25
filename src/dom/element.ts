@@ -80,7 +80,8 @@ export function defineCapView(name = 'cap-view') {
         for (const [id, bands] of Object.entries(JSON.parse(text) as Record<string, BandsInput>)) {
           const read = readBands(bands, undefined)
           if (typeof read !== 'string') good[id] = bands
-          else this.fail(new ModelError('invalid-bands', 'The attribute `bands` for ' + id + ' ' + read, id))
+          else
+            this.fail(new ModelError('invalid-bands', 'The attribute `bands` for ' + id + ' ' + read, id))
         }
       } catch (error) {
         this.fail(error)
