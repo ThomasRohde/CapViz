@@ -57,7 +57,7 @@ export const stepLimit = (m: Bound, v: number) =>
   withUnit(exact(v), m.unit && m.unit !== '%' ? m.unit : 'points')
 
 /** A part of a total in percent, for a cell of a proof. */
-export const percentOf = (part: number, all: number) => cell((100 * part) / (all || 1))
+export const percentOf = (part: number, all: number) => neat((100 * part) / (all || 1))
 /** A part of a total in percent. A small part is not 0%, and a part that is not all is not 100%. */
 export function share(part: number, all: number) {
   const p = (100 * part) / all
@@ -72,6 +72,11 @@ export function half(part: number, all: number) {
 }
 /** A number for a cell of a proof, without the noise of the computer. */
 export const cell = (v: number | undefined) => (v === undefined ? undefined : Number(v.toPrecision(6)))
+/** A number that CapViz made, such as a mean or a percentage: two decimals are enough to make it again. */
+export const neat = (v: number) => Number(Math.abs(v) < 1 ? v.toPrecision(3) : v.toFixed(2))
+/** The place of a value on its scale, from 0 to 1, as a sum that a spreadsheet can do. */
+export const place = (m: Bound, name = lower(m.label)) =>
+  m.low ? `(${name} - ${exact(m.low)}) / ${exact(m.high - m.low)}` : `${name} / ${exact(m.high)}`
 export const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0)
 export const mean = (list: readonly number[]) => sum(list) / list.length
 /** "a maturity", but "an importance". */

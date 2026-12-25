@@ -167,7 +167,7 @@ const pulse: Teller = (t) => {
         text(`no ${noun} has more work than its limit at any time`),
         [],
         `Each row is a ${noun} with its highest value.${rule}`,
-        [`Highest ${withUnit(load)}`],
+        [`Highest ${lower(withUnit(load))}`],
         [...inside]
           .sort((a, b) => Math.max(...b.v) - Math.max(...a.v))
           .map((r) => rowOf(atlas, r.group, number(Math.max(...r.v)))),
@@ -238,7 +238,7 @@ const pulse: Teller = (t) => {
             ? `The picture shows the longest calm times, and this is ${best.length === 1 ? 'the longest one' : 'one of the longest'}.`
             : 'It is the only calm time in the picture.'
         }${rule}`,
-        [`Number of ${nouns} above the limit`, `Highest ${withUnit(load)}`],
+        [`Number of ${nouns} above the limit`, `Highest ${lower(withUnit(load))}`],
         above
           .map((r, i) => ({
             name: capital(time(i)),
@@ -322,7 +322,7 @@ const pulse: Teller = (t) => {
       ),
       nodes(often),
       `The rows are the ${things(ever)}, with the number of ${unit}s and the highest value.${rule}`,
-      [`Number of ${unit}s above the limit`, `Highest ${withUnit(load)}`],
+      [`Number of ${unit}s above the limit`, `Highest ${lower(withUnit(load))}`],
       often.map((r) => rowOf(atlas, r.group, r.k, number(Math.max(...r.v)))),
     ),
   )
@@ -992,11 +992,11 @@ const zipper: Teller = (t) => {
                 ...(partner
                   ? [
                       text(
-                        `with ${partner}, ${join([
-                          ...(keep ? [`ours in ${keep}`] : []),
-                          ...(use ? [`theirs in ${use}`] : []),
-                          ...(build ? [`new in ${build}`] : []),
-                        ])} of ${things}${left ? `, and ${left} ${one(left, 'is', 'are')} open` : ''}`,
+                        `of ${things}, we ${join([
+                          ...(keep ? [`keep ours in ${keep}`] : []),
+                          ...(use ? [`use ${partner} in ${use}`] : []),
+                          ...(build ? [`build ${build} new`] : []),
+                        ])}${left ? `, and ${left} ${one(left, 'is', 'are')} open` : ''}`,
                       ),
                     ]
                   : []),

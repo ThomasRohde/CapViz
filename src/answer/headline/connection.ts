@@ -258,7 +258,7 @@ const contact: Teller = (t) => {
                 told(t, `a good place to split is between ${pair(best)}: ${dependencies(n)}`),
               ),
         [best.a, best.b],
-        `Each row is a dependency between the two. The picture compares the traffic at each border between two ${domain[1]} that stand side by side, and it is the lowest here.${note}`,
+        `Each row is a dependency between the two. The picture compares each two ${domain[1]} that stand side by side: how closely the ${leaf[1]} near their border are linked. That is the lowest here.${note}`,
         columns,
         rows(best.links),
       ),
@@ -278,7 +278,7 @@ const contact: Teller = (t) => {
           told(t, `do not split ${pair(worst)}: ${dependencies(n)}`),
         ),
         [worst.a, worst.b],
-        `Each row is a dependency between the two. The picture compares the traffic at each border between two ${domain[1]} that stand side by side, and it is the highest here.${note}`,
+        `Each row is a dependency between the two. The picture compares each two ${domain[1]} that stand side by side: how closely the ${leaf[1]} near their border are linked. That is the highest here.${note}`,
         columns,
         rows(worst.links),
       ),
@@ -639,7 +639,7 @@ const outage: Teller = (t) => {
         ),
         nodes([...late.values()]),
         how(
-          `The rows are the ${capabilities(late.size)} that ${one(late.size, 'is', 'are')} down for more hours than ${lower(limit.label)} permits.`,
+          `The rows are the ${capabilities(late.size)} that ${one(late.size, 'is', 'are')} down for more hours than their ${lower(limit.label)} permits.`,
         ),
         ['Hours down in one stop', `${limit.label} (hours)`],
         [...late.values()].map((b) => id(b, b.hours, b.tolerance)),
@@ -824,7 +824,7 @@ const bedrock: Teller = (t) => {
                 ),
               ),
           worst.all,
-          how('Each row has the number of these below it.'),
+          how(`Each row is a ${noun}, with the number of these ${systems} that it stands on.`),
           [`Number of ${systems} at the end of support`, 'Names'],
           columns
             .filter((c) => below(c, ends).length)
@@ -962,7 +962,10 @@ const compass: Teller = (t) => {
             `${others(fast.length)} ${one(fast.length, 'feels', 'feel')} a stop of ${name} directly, within 4 hours`,
           ),
           text(
-            `${others(fast.length)} ${one(fast.length, 'feels', 'feel')} a stop of ${name} within 4 hours`,
+            `${count(fast.length, leaf[0], leaf[1])} ${one(fast.length, 'feels', 'feel')} a stop of ${name} directly, within 4 hours`,
+          ),
+          text(
+            `${count(fast.length, leaf[0], leaf[1])} ${one(fast.length, 'needs', 'need')} ${name} again within 4 hours`,
           ),
         ),
         [me, ...fast.map((l) => l.to)],
@@ -1450,7 +1453,7 @@ const division: Teller = (t) => {
           text(`${name} takes ${size.text(worth(s.own))}, but needs ${size.text(worth(lent))} that stays`),
         ),
         [...s.own, ...lent],
-        `The numbers are sums of ${lower(size.label)}. ${capabilities(s.own.length)} ${one(s.own.length, 'leaves', 'leave')}, and ${lent.length} ${one(lent.length, 'stays', 'stay')} but ${one(lent.length, 'needs', 'need')} a copy.${note}${valueNote(t, size)}`,
+        `The numbers are sums of ${lower(size.label)}. ${capabilities(s.own.length)} ${one(s.own.length, 'leaves', 'leave')}, and ${lent.length} ${one(lent.length, 'stays', 'stay')} but ${one(lent.length, 'needs', 'need')} a copy.${valueNote(t, size)}`,
         ['Leaves or stays', `${size.label} (${size.unit})`],
         [
           ...[...lent]

@@ -12,11 +12,14 @@ import {
   drafts,
   drawn,
   every,
+  exact,
   flat,
   head,
   last,
   limit,
   mean,
+  neat,
+  place,
   same,
   step,
   stepLimit,
@@ -128,7 +131,7 @@ const iris: Teller = (t) => {
           `The mean gap of the ${s.many} in each of the ${parts}. A gap is ${which}.` +
           s.notes(t, now, target),
         columns: ['Mean gap', capital(s.many)],
-        rows: domains.map((x) => ({ node: x.d, values: [cell(x.gap), x.own.length] })),
+        rows: domains.map((x) => ({ node: x.d, values: [neat(x.gap), x.own.length] })),
       },
     all.length > 1 &&
       average > 0 && {
@@ -320,7 +323,7 @@ const garden: Teller = (t) => {
         columns: ['Mean', ...aspects.map(head)],
         rows: [...all]
           .sort((x, y) => x.mean - y.mean)
-          .map((g) => ({ node: g.group, values: [cell(mean(g.values)), ...g.values.map(cell)] })),
+          .map((g) => ({ node: g.group, values: [neat(mean(g.values)), ...g.values.map(cell)] })),
       },
     scales === 1 &&
       all.length > 1 &&
@@ -458,9 +461,25 @@ const ladders: Teller = (t) => {
   const needs = `A dependency is a link in the model: one ${s.one} needs another one. In ${whole(falls.length)} of ${whole(t.links.length)}, the one that is needed has a lower ${label}.`
   const pair = (x: { strong: Node; weak: Node }) => ({
     node: x.strong,
-    values: [cell(level.of(x.strong)), rowName(t.atlas, x.weak), cell(level.of(x.weak))],
+    values: [
+      cell(level.of(x.strong)),
+      ...(weight ? [cell(weight.of(x.strong))] : []),
+      rowName(t.atlas, x.weak),
+      cell(level.of(x.weak)),
+      neat(order(x)),
+    ],
   })
-  const columns = [s.head(level), 'Needs', s.head(level)]
+  const weight = t.maybe('importance')
+  const columns = [
+    s.head(level),
+    ...(weight ? [s.head(weight)] : []),
+    'Needs',
+    `Its ${lower(s.head(level))}`,
+    'Order',
+  ]
+  const order = (x: { strong: Node; weak: Node }) =>
+    ((level.of(x.strong)! - level.of(x.weak)!) / (level.high - level.low || 1)) *
+    (0.2 + (weight?.part(x.strong) ?? 0.8))
   // What the programmes do is a count, so it looks at the last level.
   const deep = last(t, 'level', 'target')
   const target = deep.maybe('target')
@@ -479,7 +498,7 @@ const ladders: Teller = (t) => {
         brief: (name) => `${name(strong)} at ${at(strong)} needs ${name(weak)} at ${at(weak)}`,
         plain: () => `${a(s.one)} with ${a(label)} of ${at(strong)} needs one with only ${at(weak)}`,
         nodes: [strong, weak],
-        how: `${needs} No step down is larger, when the importance counts too.`,
+        how: `${needs} The first row has the highest order${weight ? `: the difference / ${exact(level.high - level.low || 1)} × (0.2 + ${place(weight)})` : ', the largest difference'}.`,
         columns,
         rows: [{ strong, weak }, ...falls.filter((x) => x.strong !== strong || x.weak !== weak)].map(pair),
       },
@@ -641,7 +660,7 @@ const circuit: Teller = (t) => {
         ],
         nodes: best,
         how:
-          `These are ready, and they are the best places to start: much work for AI${weight ? `, and a high ${lower(weight.label)}` : ''}. ${whole(on.length)} ${on.length === 1 ? now.one + ' is' : now.many + ' are'} ready and have much work for AI.` +
+          `These are ready, and they come first${weight ? ` by this order: ${place(work)} × (0.2 + ${place(weight)})` : `, because AI can do the most there`}. ${whole(on.length)} ${on.length === 1 ? now.one + ' is' : now.many + ' are'} ready and have much work for AI.` +
           now.notes(t),
         columns,
         rows: [...best, ...on.map((x) => x.node).filter((n) => !best.includes(n))].map(row),

@@ -45,7 +45,7 @@ export function say(
   return {
     text,
     nodes: [...new Set(nodes.flatMap((n) => (isRest(n) ? n.leaves.map((l) => l.id) : [realOf(n).id])))],
-    proof: { how, columns, rows },
+    proof: { how: how.replace(/\bThe rows are the 1 /g, 'The row is the '), columns, rows },
   }
 }
 

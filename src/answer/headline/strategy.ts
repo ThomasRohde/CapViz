@@ -21,8 +21,11 @@ import {
   half,
   itemsOf,
   last,
+  exact,
   limit,
+  neat,
   none,
+  place,
   same,
   share,
   sum,
@@ -274,11 +277,19 @@ const mobile: Teller = (t) => {
   const [, parts] = tops(t)
   const name2 = (s.known(weight).length < s.leaves.length ? 'known ' : '') + lower(weight.label)
   const how =
-    `The ${what} of each of the ${parts}, divided by the total of ${amount(m, all.total)}. The ${name2} is the sum for all its ${s.many}, divided by the sum for all ${whole(s.leaves.length)}.` +
+    `The ${what} of each of the ${parts}, divided by the total of ${amount(m, all.total)}. The ${name2} is the sum for all its ${s.many}, divided by the sum for all ${whole(s.leaves.length)}, which is ${whole(even)}.` +
     s.notes(t, m)
-  const columns = [`Part of the ${lower(m.label)} (%)`, `Part of the ${name2} (%)`]
+  const columns = [
+    s.head(m),
+    `Sum of the ${name2}`,
+    `Part of the ${lower(m.label)} (%)`,
+    `Part of the ${name2} (%)`,
+  ]
   const rows = (own: typeof list) =>
-    own.map((x) => ({ node: x.d, values: [percentOf(x.load, 1), percentOf(x.fair, 1)] }))
+    own.map((x) => ({
+      node: x.d,
+      values: [cell(x.load * all.total), neat(x.fair * even), percentOf(x.load, 1), percentOf(x.fair, 1)],
+    }))
   const about = (x: (typeof list)[number], own: typeof list): Draft => ({
     text: [
       (name) =>
@@ -592,10 +603,10 @@ const fortress: Teller = (t) => {
       ],
       nodes: [first],
       how:
-        'The picture puts this one first: a high importance and a small lead.'.replace(
-          'lead',
-          lower(brief(lead)),
-        ) + now.s.notes(t),
+        (lead.low < 0 || value.low < 0
+          ? `The picture puts this one first: a high ${lower(value.label)} and a small ${lower(brief(lead))}.`
+          : `This one is the first by this order: ${lower(value.label)} × (${exact(lead.high)} - ${lower(brief(lead))}).`) +
+        now.s.notes(t),
       columns: columns(now),
       rows: rows([
         ...now.open.filter((x) => x.node === first),
@@ -644,7 +655,7 @@ const orchard: Teller = (t) => {
   if (!(value > 0 && effort > 0)) return []
   const picks = told(t, /^Pick /).flatMap((n) => all.filter((x) => x.node === n))
   const part = (list: typeof all, size = share) =>
-    `${size(sum(list.map((x) => x.value)), value)} of the value for ${share(sum(list.map((x) => x.effort)), effort)} of the effort`
+    `${size(sum(list.map((x) => x.value)), value)} of the estimated value for ${share(sum(list.map((x) => x.effort)), effort)} of the effort`
   // The best ones by value for each unit of effort, until they give half of the value.
   const order = [...all].sort((x, y) => y.value / y.effort - x.value / x.effort)
   const few: typeof all = []
@@ -653,7 +664,7 @@ const orchard: Teller = (t) => {
     few.push(order[few.length])
   }
   const how =
-    `The value of an improvement is its gap to the target${weight ? ` times its ${lower(weight.label)}` : ''}, and the effort is the gap${cost ? ` times its ${lower(cost.label)}` : ''}. The total is that of ${whole(all.length)} improvements.` +
+    `CapViz estimates both, and neither is an amount of money. The value of an improvement is its gap to the target${weight ? ` times its ${lower(weight.label)}` : ''}, and the effort is the gap${cost ? ` times its ${lower(cost.label)}` : ''}. Each part is a part of the sum for all ${whole(all.length)} improvements.` +
     s.notes(t)
   const columns = [
     'Gap',
@@ -712,7 +723,7 @@ const orchard: Teller = (t) => {
       !(cost && divided(s, cost)) &&
       far.effort / effort > far.value / value && {
         text: (name) =>
-          `${name(far.node)} needs the most effort, ${share(far.effort, effort)}, and gives ${`only ${share(far.value, value)}`.replace('only less', 'less')} of the value`,
+          `${name(far.node)} needs the most effort by estimate, ${share(far.effort, effort)}, for ${`only ${share(far.value, value)}`.replace('only less', 'less')} of the value`,
         nodes: [far.node],
         how,
         columns,
@@ -741,13 +752,25 @@ const autumn: Teller = (t) => {
   const cost = (nodes: readonly Node[]) => sum(nodes.map((l) => m.of(l) ?? 0))
   const what = amountName(s, m)
   const verb = m.measure.role === 'cost' ? ['costs', 'cost'] : ['has', 'have']
+  const needed = new Map<Node, number>()
+  if (t.has('links')) for (const l of t.links) needed.set(l.from, (needed.get(l.from) ?? 0) + 1)
+  const linked = needed.size > 0
   const reasons = [
-    'its ' + lower(importance.label),
-    ...(lead ? ['its ' + lower(lead.label)] : []),
-    ...(t.links.length && t.has('links') ? [`the ${s.many} that need it`] : []),
+    place(importance),
+    ...(lead ? [place(lead)] : []),
+    ...(linked
+      ? [`the square root of (${s.many} that need it / ${whole(Math.max(1, ...needed.values()))})`]
+      : []),
   ]
-  const how = `Each ${s.one} has a number from 0 to 100, for ${reasons.length > 1 ? `the mean of ${reasons.slice(0, -1).join(', ')} and ${reasons[reasons.length - 1]}` : reasons[0]}. These have the lowest numbers.`
-  const columns = ['Number', s.head(m), s.head(importance), ...(lead ? [s.head(lead)] : [])]
+  const wind = Number(t.setting('wind'))
+  const how = `Each ${s.one} has a number from 0 to 100${reasons.length > 1 ? `, the mean of these, multiplied by 100: ${reasons.join('; ')}` : `: 100 × ${reasons[0]}`}. The ones that matter least have a number below ${whole(wind)}, the wind in the picture.`
+  const columns = [
+    'Number',
+    s.head(m),
+    s.head(importance),
+    ...(lead ? [s.head(lead)] : []),
+    ...(linked ? [`${capital(s.many)} that need it`] : []),
+  ]
   const rows = (nodes: readonly Node[]) =>
     [...nodes].sort(byHold).map((node) => ({
       node,
@@ -756,6 +779,7 @@ const autumn: Teller = (t) => {
         cell(m.of(node)),
         cell(importance.of(node)),
         ...(lead ? [cell(lead.of(node))] : []),
+        ...(linked ? [needed.get(node) ?? 0] : []),
       ],
     }))
   const first =
@@ -835,7 +859,7 @@ const autumn: Teller = (t) => {
         how:
           `${how} For each of the ${parts}, this is their ${what}, divided by all its ${what}.` +
           s.notes(t, m),
-        columns: [s.head(m) + ' of those that matter least', 'All of it', 'Part (%)'],
+        columns: [`${s.head(m)}: those that matter least`, `${s.head(m)}: all`, 'Part (%)'],
         rows: lost.map((x) => ({
           node: x.d,
           values: [cell(cost(x.on)), cell(x.own), percentOf(cost(x.on), x.own)],
