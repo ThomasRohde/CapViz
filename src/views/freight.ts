@@ -6,8 +6,9 @@ import type { Look } from './freight-art.js'
 import { tell } from './freight-findings.js'
 import { arrows, bold, front, pad, planOf } from './freight-plan.js'
 import type { Band, Part, Plan } from './freight-plan.js'
+import { shorten } from './freight-names.js'
 import { degrees, isOut, tiesOf, trainsOf } from './freight-trains.js'
-import type { Direction, Train, Wagon } from './freight-trains.js'
+import type { Direction, Ties, Train, Wagon } from './freight-trains.js'
 import { defineView } from './view.js'
 import type { Context, Data } from './view.js'
 
@@ -148,7 +149,11 @@ function locomotive({ c, p, look, lit }: Yard, train: Train, x: number, y: numbe
   const left = x + nose,
     room = w - nose - back
   const large = size + bold
-  const name = c.title(node, large, room - c.text.width(total, large, 600) - size * 0.4 + 0.01, 700)
+  const free = room - c.text.width(total, large, 600) - size * 0.4 + 0.01
+  const names = c.names(node)
+  const name =
+    names.find((s) => c.text.width(s, large, 700) <= free) ??
+    shorten(c.text, names[names.length - 1], large, free, 700)
   return c.cap(
     node,
     { x, y, width: w, height: h },
@@ -176,7 +181,7 @@ function wagon({ c, p, look, lit }: Yard, w: Wagon, x: number, y: number): Mark 
     // The area for the pointer, and for the ring of a selection. The ring must not cover the name.
     w.node && rect(x, y - size * 0.12, p.wagon, body + size * 0.3, { fill: fill, 'fill-opacity': 0 }),
     rect(x, y, p.wagon, body, { rx: Math.min(3, size * 0.15), fill }),
-    c.label(x + edge, y + body / 2 + size * 0.34, c.text.cut(w.name, size, width, weight), size, {
+    c.label(x + edge, y + body / 2 + size * 0.34, shorten(c.text, w.name, size, width, weight), size, {
       fill: ink,
       'font-weight': on ? 600 : null,
     }),
@@ -185,13 +190,47 @@ function wagon({ c, p, look, lit }: Yard, w: Wagon, x: number, y: number): Mark 
   )
 }
 
+/** A small train that tells who needs whom, the name in full colour, and the sign for a pair. */
+function legend({ c, look, lit }: Yard, direction: Direction, ties: Ties) {
+  const pale = paleOf(look, c.color(lit))
+  const cars = [28, 47].map((x) => rect(x, 7, 17, 10, { rx: 1.5, fill: pale }))
+  if (ties.list.length)
+    c.legends.push({
+      type: 'art',
+      label:
+        direction === 'needs' ? 'The locomotive needs each of its wagons' : 'Each wagon needs its locomotive',
+      width: 66,
+      height: 24,
+      marks: [
+        path(engine(1, 7, 25, 10), { fill: look.engine }),
+        path(glass(1, 7, 10), { fill: look.glass }),
+        ...cars,
+        stroke(wheels(1, 21, 25, 1.7) + wheels(28, 21, 17, 1.7) + wheels(47, 21, 17, 1.7), look.iron, 3.4, {
+          'stroke-linecap': 'round',
+        }),
+      ],
+    })
+  c.legends.push({
+    type: 'items',
+    items: [{ label: lit.short + ', in full colour', color: c.plate(c.color(lit)) }],
+  })
+  if (ties.list.some((t) => t.both))
+    c.legends.push({
+      type: 'art',
+      label: 'Each one needs the other',
+      width: 24,
+      height: 24,
+      marks: [rect(0, 5, 24, 14, { rx: 2, fill: pale }), stroke(arrow(12, 12, 14), c.on(pale), 1.4)],
+    })
+}
+
 export const freight = defineView({
   id: 'freight',
   title: 'Goods yard',
   question: 'Who needs whom, name by name?',
   family: 'connection',
   guide:
-    'Each locomotive is a capability. Its wagons are the capabilities that it needs, in the colour of their domain. The most shared wagon stands first. Select a name to find it in all trains. Two arrows: each one needs the other.',
+    'Each locomotive is a capability. Its wagons are its dependencies, by name, in the colour of their domain. The legend tells who needs whom. A buffer stop divides two trains on one track. Select a name to find it in all trains.',
   aspect: 1.5,
   least: 560,
   ground: (t) => lookOf(t).ground,
@@ -246,6 +285,7 @@ export const freight = defineView({
       p.bands.map((b) => tracks(yard, b)),
       p.bands.map((b) => b.parts.map((q) => partOf(yard, q))),
     )
+    legend(yard, direction, ties)
     if (ties.list.some(({ from, to }) => isOut(from) || isOut(to)))
       c.legends.push({
         type: 'items',

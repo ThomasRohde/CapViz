@@ -176,7 +176,7 @@ export const bold = 0.5
 /** The least height of a wagon, for names of size 1. */
 const low = 1.12
 /** The least distance of two tracks. Large names get more air, because then there is room. */
-const pitchOf = (s: Sizes) => s.size * (1.38 + 0.52 * clamp((s.size - 12) / 12, 0, 1))
+const pitchOf = (s: Sizes) => s.size * (1.35 + 0.55 * clamp((s.size - 12) / 12, 0, 1))
 /** The least free part of a track between two trains, and the empty ends of a wagon, for names of size 1. */
 const air = 1.3
 export const pad = 0.3
@@ -186,7 +186,7 @@ export const arrows = 0.95
 /** The length of the front of a locomotive, for a height of 1. */
 export const front = 0.9
 
-const spaceOf = (s: Sizes) => s.size * 0.3
+const spaceOf = (s: Sizes) => s.size * 0.22
 
 /** Sizes to try, and how good they are: the size of the names, less what is lost of them. */
 interface Try {

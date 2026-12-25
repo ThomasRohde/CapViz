@@ -106,10 +106,9 @@ export function arrow(x: number, y: number, s: number) {
   return one(y - s * 0.15, 1) + one(y + s * 0.15, -1)
 }
 
-/** A buffer stop at the end of a rail: a post with its foot, and the beam that a wagon touches. */
+/** A buffer stop at the end of a rail: a strong post, and the beam that a wagon would touch. */
 export const stop = (x: number, y: number, h: number) =>
-  join('M', x, y, 'V', y - h, 'M', x, y - h * 0.72, 'H', x - h * 0.34) +
-  join('M', x, y - h * 0.62, 'L', x + h * 0.42, y)
+  join('M', x, y, 'V', y - h, 'M', x, y - h * 0.68, 'H', x - h * 0.45)
 
 /** The rail from the end of a sign to the beginning of a track. */
 export const curve = (x0: number, y0: number, x1: number, y1: number) =>
