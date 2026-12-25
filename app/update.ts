@@ -33,6 +33,11 @@ export interface Origin {
   notes?: string[]
   reading?: Reading
   plan?: ReadingPlan
+  /**
+   * For the copy of another person: the last state that both had. The copy is the full model with the same ids,
+   * so what it does not have is gone.
+   */
+  base?: ModelInput
 }
 
 /**
@@ -59,6 +64,8 @@ async function read(data: File | string, plan?: ReadingPlan): Promise<Origin & {
   const notes: string[] = []
   const options = { plan, note: (m: string) => void notes.push(m) } as OpenOptions
   const opened: Opened & { reading?: Reading } = await openFile(data, options)
+  // A model that Atlas cannot draw stops here, with a reason.
+  createAtlas(opened.model)
   return {
     model: opened.model,
     origin: typeof data === 'string' ? pasted : data.name,
@@ -67,6 +74,17 @@ async function read(data: File | string, plan?: ReadingPlan): Promise<Origin & {
     plan,
   }
 }
+
+const button = (label: string, onclick: () => void, props: Record<string, unknown> = {}) =>
+  el('button', { type: 'button', onclick, ...props }, label)
+/** One of some things to do, with a line that tells what happens. */
+const way = (id: string, title: string, about: string, onclick: () => void) =>
+  el(
+    'button',
+    { type: 'button', class: 'up-way', 'data-way': id, onclick },
+    el('strong', {}, title),
+    el('span', {}, about),
+  )
 
 const caps = (n: number) => plural(n, 'capability', 'capabilities')
 const day = (at: number) =>
@@ -141,6 +159,7 @@ interface Session {
   columns: Record<string, string | null>
   /** For a column of the file in another unit, the number that Atlas divides it by. */
   units: Record<string, number>
+  done: (taken: boolean) => void
 }
 
 const most = 60
@@ -199,28 +218,32 @@ export class Update {
   }
 
   private clear() {
+    this.session?.done(false)
     clearTimeout(this.timer)
     this.view?.destroy()
     this.view = null
     this.follow = []
     this.dialog.replaceChildren()
   }
-  private open(small: boolean, ...children: (Node | false | null)[]) {
+  private open(small: boolean, ...children: Parameters<typeof el>[2][]) {
     this.view?.destroy()
     this.view = null
     this.dialog.classList.toggle('small', small)
-    this.dialog.replaceChildren(...children.filter((c) => c instanceof Node))
+    this.dialog.replaceChildren(...el('div', {}, children).childNodes)
     if (!this.dialog.open) this.dialog.showModal()
     this.dialog.scrollTop = 0
     // The element with the focus is gone, and the keys must stay in the dialog.
     this.dialog.focus()
   }
-  private closer() {
-    return el(
-      'button',
-      { type: 'button', class: 'close', 'aria-label': 'Close', onclick: () => this.dialog.close() },
-      '×',
+  /** A small step before or after the review. */
+  private small(title: string, ...children: Parameters<typeof el>[2][]) {
+    const close = button('×', () => this.dialog.close(), { class: 'close', 'aria-label': 'Close' })
+    this.open(
+      true,
+      el('div', { class: 'up-choose' }, el('h2', { id: 'update-title' }, title), children),
+      close,
     )
+    this.dialog.querySelector<HTMLElement>('.up-way, textarea, .solid')?.focus()
   }
 
   // What to do with new data ------------------------------------------------------------------------------
@@ -240,50 +263,36 @@ export class Update {
         if (f) void this.look(f)
       },
     })
-    const way = (id: string, title: string, about: string, f: () => void) =>
-      el(
-        'button',
-        { type: 'button', class: 'up-way', 'data-way': id, onclick: f },
-        el('strong', {}, title),
-        el('span', {}, about),
-      )
-    this.open(
-      true,
-      el(
-        'div',
-        { class: 'up-choose' },
-        el('h2', { id: 'update-title' }, 'Update ' + name),
-        last &&
-          way(
-            'go-on',
-            'Go on with ' + last.origin.origin,
-            'You closed this review before the end. Your decisions are still here.',
-            () => void this.start(last),
-          ),
+    this.small(
+      'Update ' + name,
+      last &&
         way(
-          'file',
-          'Open a newer file of this model',
-          'Atlas shows what changed since the last file. You choose what comes in, and your own changes stay.',
-          () => pick.click(),
+          'go-on',
+          'Go on with ' + last.origin.origin,
+          'You closed this review before the end. Your decisions are still here.',
+          () => void this.start(last),
         ),
-        way(
-          'paste',
-          'Paste values for some capabilities',
-          'For example the ratings from a workshop. Copy the rows in Excel: one column with names, and the columns with values.',
-          () => this.paste(),
-        ),
-        way('new', 'Open a file as a new model', name + ' stays in the list of your models.', () => {
-          this.dialog.close()
-          this.go.own()
-        }),
-        pick,
+      way(
+        'file',
+        'Open a newer file of this model',
+        'Atlas shows what changed since the last file. You choose what comes in, and your own changes stay.',
+        () => pick.click(),
       ),
-      this.closer(),
+      way(
+        'paste',
+        'Paste values for some capabilities',
+        'For example the ratings from a workshop. Copy the rows in Excel: one column with names, and the columns with values.',
+        () => this.paste(),
+      ),
+      way('new', 'Open a file as a new model', name + ' stays in the list of your models.', () => {
+        this.dialog.close()
+        this.go.own()
+      }),
+      pick,
     )
-    this.dialog.querySelector<HTMLElement>('.up-way')?.focus()
   }
 
-  private paste(text = '') {
+  private paste() {
     const fault = el('p', { class: 'fault', role: 'alert' })
     const area = el('textarea', {
       id: 'up-rows',
@@ -291,79 +300,54 @@ export class Update {
       rows: 12,
       placeholder: 'Capability\tMaturity\nCard settlement\t3\nFraud detection\t4\n…',
     })
-    area.value = text
-    const go = async () => {
-      if (!area.value.trim()) {
-        fault.textContent = 'There are no rows yet. Copy them in Excel, and paste them here.'
-        area.focus()
-        return
-      }
+    const compare = async () => {
       try {
-        const { model, ...origin } = await read(area.value, undefined)
-        await this.review(model, origin)
+        if (!area.value.trim())
+          throw new Error('There are no rows yet. Copy them in Excel, and paste them here')
+        const { model, ...origin } = await read(area.value)
+        void this.review(model, origin)
       } catch (error) {
         fault.textContent = why(error)
+        area.focus()
       }
     }
-    this.open(
-      true,
+    this.small(
+      'Paste values',
+      el(
+        'label',
+        { for: 'up-rows' },
+        'The first row has the names of the columns. One column has the names or the IDs of the capabilities.',
+      ),
+      area,
+      fault,
       el(
         'div',
-        { class: 'up-choose' },
-        el('h2', { id: 'update-title' }, 'Paste values'),
-        el(
-          'label',
-          { for: 'up-rows' },
-          'The first row has the names of the columns. One column has the names or the IDs of the capabilities.',
-        ),
-        area,
-        fault,
-        el(
-          'div',
-          { class: 'up-row' },
-          el(
-            'button',
-            { type: 'button', class: 'solid', onclick: () => void go() },
-            'Compare with the model',
-          ),
-          el('button', { type: 'button', onclick: () => void this.choose() }, 'Back'),
-        ),
+        { class: 'up-row' },
+        button('Compare with the model', () => void compare(), { class: 'solid' }),
+        button('Back', () => void this.choose()),
       ),
-      this.closer(),
     )
-    area.focus()
   }
 
   /** A file is here. Its names tell what it probably is. */
   private async look(file: File) {
     const { work } = this
-    this.open(
-      true,
-      el('div', { class: 'up-choose' }, el('h2', { id: 'update-title' }, 'Reading ' + file.name)),
-      this.closer(),
-    )
+    this.small('Reading ' + file.name)
     let found: Awaited<ReturnType<typeof read>>
     try {
       found = await read(file, work.card?.plan)
-      createAtlas(found.model)
     } catch (error) {
-      if (!this.dialog.open) return
-      this.open(
-        true,
-        el(
-          'div',
-          { class: 'up-choose' },
-          el('h2', { id: 'update-title' }, 'Atlas cannot read ' + file.name),
+      if (this.dialog.open)
+        this.small(
+          'Atlas cannot read ' + file.name,
           el('p', { class: 'fault', role: 'alert' }, why(error)),
           el('p', {}, work.name + ' is as it was.'),
           el(
             'div',
             { class: 'up-row' },
-            el('button', { type: 'button', onclick: () => void this.choose() }, 'Choose another file'),
+            button('Choose another file', () => void this.choose()),
           ),
-        ),
-        this.closer(),
-      )
+        )
       return
     }
     // The user closed the dialog while the file was open.
@@ -371,23 +355,14 @@ export class Update {
     const { model, ...origin } = found
     const { same, of } = sameNames(work.model, model)
     const near = same >= of * 0.3
-    const flat = !(model.roots ?? []).some((r) => r.children?.length)
-    const way = (first: boolean, id: string, title: string, about: string, f: () => void) =>
-      el(
-        'button',
-        { type: 'button', class: 'up-way' + (first ? ' first' : ''), 'data-way': id, onclick: f },
-        el('strong', {}, title),
-        el('span', {}, about),
-      )
+    const list = work.atlas.full.levels.length > 1 && !model.roots?.some((r) => r.children?.length)
     const update = way(
-      near,
       'file',
-      flat && near ? 'Take its values into ' + work.name : 'Update ' + work.name + ' with this file',
+      list && near ? 'Take its values into ' + work.name : 'Update ' + work.name + ' with this file',
       'You see each change before anything happens.',
       () => void this.review(model, origin),
     )
     const other = way(
-      !near,
       'new',
       'Open it as a new model',
       work.name + ' stays in the list of your models.',
@@ -400,48 +375,48 @@ export class Update {
         dispatchEvent(new DragEvent('drop', { dataTransfer, cancelable: true }))
       },
     )
-    const counted =
-      number(same) + ' of ' + number(of) + (of === 1 ? ' name is' : ' names are') + ' the same.'
-    this.open(
-      true,
+    const ways = near ? [update, other] : [other, update]
+    ways[0].classList.add('first')
+    const looks = near
+      ? (list ? 'a list of capabilities of ' : 'a newer version of ') + work.name
+      : 'another model, and not like ' + work.name
+    this.small(
+      file.name,
       el(
-        'div',
-        { class: 'up-choose' },
-        el('h2', { id: 'update-title' }, file.name),
-        el(
-          'p',
-          {},
-          (near
-            ? flat && work.atlas.full.levels.length > 1
-              ? 'This looks like a list of capabilities of ' + work.name + ': '
-              : 'This looks like a newer version of ' + work.name + ': '
-            : 'This looks like another model, and not like ' + work.name + ': ') + counted,
-        ),
-        ...(near ? [update, other] : [other, update]),
+        'p',
+        {},
+        'This looks like ' + looks + ': ' + number(same) + ' of ' + number(of),
+        (of === 1 ? ' name is' : ' names are') + ' the same.',
       ),
-      this.closer(),
+      ways,
     )
-    this.dialog.querySelector<HTMLElement>('.up-way')?.focus()
   }
 
   // The review ----------------------------------------------------------------------------------------------
 
-  /** Show what another state of this model would change, and let the user choose. */
-  review(theirs: ModelInput, origin: Origin) {
-    return this.start({
-      model: this.work.id,
-      theirs,
-      origin,
-      answers: [],
-      touched: new Map(),
-      columns: {},
-      units: {},
+  /**
+   * Show what another state of this model would change, and let the user choose. The answer is true when the user
+   * takes it, and false when the user closes the review.
+   */
+  review(theirs: ModelInput, origin: Origin): Promise<boolean> {
+    return new Promise((done) => {
+      void this.start({
+        model: this.work.id,
+        theirs,
+        origin,
+        answers: [],
+        touched: new Map(),
+        columns: {},
+        units: {},
+        done,
+      })
     })
   }
 
   private async start(session: Session) {
     this.session = session
-    this.base = await this.lastFile()
+    const { base } = session.origin
+    this.base = base ? { model: base, name: 'the last state that both had' } : await this.lastFile()
     this.mine = createAtlas(this.work.model, this.work.atlas.options)
     this.rank = new Map(this.mine.full.nodes.map((n, i) => [n.id, i]))
     this.opened.clear()
@@ -480,6 +455,7 @@ export class Update {
       ...(this.base && { base: this.base.model, codes: this.base.codes }),
       pairs: answers,
       columns,
+      ...(this.session!.origin.base && { exact: true, whole: true }),
     })
     const start = this.plan.changes.filter((c) => touched.get(c.key) ?? c.take).map((c) => c.key)
     this.taken = withNeeds(this.work.model, this.plan, start)
@@ -763,7 +739,13 @@ export class Update {
       el('p', {}, el('b', {}, c.name), about ? ', ' + about : ''),
       [place, was].filter(Boolean).join(' · ') || null,
       this.pick(1, 'Your change', yours, () => this.decided(c) && !on(), choose(false)),
-      this.pick(2, 'The file', file, () => this.decided(c) && on(), choose(true)),
+      this.pick(
+        2,
+        this.session!.origin.base ? 'The other copy' : 'The file',
+        file,
+        () => this.decided(c) && on(),
+        choose(true),
+      ),
     )
   }
 
@@ -950,33 +932,26 @@ export class Update {
   }
 
   private fill(rows: HTMLElement, g: Group) {
-    const limit = this.more.get(g.key) ?? most
-    const list = this.bundles(g)
-    const left = list.length - limit
-    rows.replaceChildren(
-      ...(g.about ? [el('p', {}, g.about)] : []),
-      el(
-        'ul',
-        {},
-        ...list.slice(0, limit).map((x) => ('changes' in x ? this.bundle(g, x) : this.row(x, g))),
-      ),
-    )
-    if (left > 0)
-      rows.append(
-        el(
-          'button',
-          {
-            type: 'button',
-            class: 'up-more',
-            onclick: () => {
-              this.more.set(g.key, limit + 200)
-              this.fill(rows, g)
-              rows.querySelectorAll<HTMLElement>('li')[limit]?.querySelector('input')?.focus()
-            },
-          },
-          'Show ' + number(Math.min(left, 200)) + ' more of ' + number(left),
-        ),
-      )
+    const list = this.bundles(g).map((x) => () => ('changes' in x ? this.bundle(g, x) : this.row(x, g)))
+    const box = el('div', {})
+    this.pages(box, 'ul', g.key, list)
+    rows.replaceChildren(...(g.about ? [el('p', {}, g.about)] : []), box)
+  }
+
+  /** The first rows of a long list, and a button for the next ones. */
+  private pages(box: HTMLElement, tag: 'ul' | 'ol', key: string, all: (() => HTMLElement)[]) {
+    const limit = this.more.get(key) ?? most
+    const left = all.length - limit
+    const list = el(tag, {}, ...all.slice(0, limit).map((f) => f()))
+    box.replaceChildren(list)
+    if (left <= 0) return
+    const next = () => {
+      this.more.set(key, limit + 200)
+      this.pages(box, tag, key, all)
+      box.querySelector<HTMLElement>('li:nth-child(' + (limit + 1) + ') :is(input, button)')?.focus()
+    }
+    const label = 'Show ' + number(Math.min(left, 200)) + ' more of ' + number(left)
+    box.append(button(label, next, { class: 'up-more' }))
   }
 
   /** The same new owner on 30 capabilities is one line. */
@@ -996,7 +971,7 @@ export class Update {
       .map((b) => (b.changes.length === 1 ? b.changes[0] : b))
   }
   private bundle(g: Group, b: Bundle) {
-    const rows = el('ul', { hidden: true })
+    const rows = el('div', { class: 'up-inner', hidden: true })
     // The part of the tree that all of them have in common.
     const [first, ...others] = b.changes.map((c) => c.path)
     let common = first.length
@@ -1011,8 +986,8 @@ export class Update {
         onclick: () => {
           rows.hidden = !rows.hidden
           toggle.setAttribute('aria-expanded', String(!rows.hidden))
-          if (!rows.childNodes.length)
-            rows.append(...b.changes.slice(0, 500).map((c) => this.row(c, g, true)))
+          const all = b.changes.map((c) => () => this.row(c, g, true))
+          if (!rows.childNodes.length) this.pages(rows, 'ul', b.key, all)
         },
       },
       caps(b.changes.length),
@@ -1283,17 +1258,10 @@ export class Update {
     const divided = Object.entries(units)
     if (!answers.length && !divided.length) return null
     const change = (f: () => void) =>
-      el(
-        'button',
-        {
-          type: 'button',
-          onclick: () => {
-            f()
-            this.redo()
-          },
-        },
-        'Change',
-      )
+      button('Change', () => {
+        f()
+        this.redo()
+      })
     const names = new Map<string, string>()
     const visit = (n: NonNullable<ModelInput['roots']>[number]) => {
       if (n.id !== undefined) names.set(String(n.id), n.name)
@@ -1347,8 +1315,11 @@ export class Update {
     show()
     this.follow.push(show)
     const pairs = questions.filter((q) => q.kind === 'pair' && !q.others.length)
-    const limit = this.more.get('decisions') ?? 40
-    const all = (label: string, f: () => void) => el('button', { type: 'button', onclick: f }, label)
+    const list = el('div', {})
+    this.pages(list, 'ol', 'decisions', [
+      ...questions.map((q) => () => this.question(q)),
+      ...conflicts.map((c) => () => this.conflict(c)),
+    ])
     return el(
       'section',
       { class: 'up-decisions', 'aria-label': 'Decisions' },
@@ -1368,17 +1339,17 @@ export class Update {
           'div',
           { class: 'up-row' },
           conflicts.length > 3 &&
-            all('Keep all ' + conflicts.length + ' changes of yours', () => {
+            button('Keep all ' + conflicts.length + ' changes of yours', () => {
               this.tick(conflicts, false)
               this.next()
             }),
           conflicts.length > 3 &&
-            all('Take all ' + conflicts.length + ' from the file', () => {
+            button('Take all ' + conflicts.length + ' from the file', () => {
               this.tick(conflicts, true)
               this.next()
             }),
           pairs.length > 3 &&
-            all('All ' + pairs.length + ' pairs are the same', () =>
+            button('All ' + pairs.length + ' pairs are the same', () =>
               this.answer(
                 pairs.map((q) => ({
                   mine: q.kind === 'scale' ? '' : q.mine.id,
@@ -1388,21 +1359,7 @@ export class Update {
               ),
             ),
         ),
-      el(
-        'ol',
-        {},
-        ...[
-          ...questions.map((q) => () => this.question(q)),
-          ...conflicts.map((c) => () => this.conflict(c)),
-        ]
-          .slice(0, limit)
-          .map((f) => f()),
-      ),
-      total > limit &&
-        all('Show ' + number(Math.min(200, total - limit)) + ' more decisions', () => {
-          this.more.set('decisions', limit + 200)
-          this.redo()
-        }),
+      list,
       answered,
     )
   }
@@ -1411,19 +1368,14 @@ export class Update {
   private draw() {
     this.follow = []
     const groups = this.groups()
-    const take = groups.filter((g) => g.part === 'take'),
+    const main = groups.filter((g) => g.part === 'take'),
       rest = groups.filter((g) => g.part === 'rest')
-    const button = el('button', {
-      type: 'button',
-      class: 'solid',
-      id: 'up-take',
-      onclick: () => void this.take(),
-    })
+    const take = button('', () => void this.take(), { class: 'solid', id: 'up-take' })
     const wait = el('p', { class: 'up-wait' })
     const count = () => {
       const n = this.taken.size
-      button.textContent = n ? 'Take ' + plural(n, 'change') : 'Nothing to take'
-      button.disabled = !n || this.busy
+      take.textContent = n ? 'Take ' + plural(n, 'change') : 'Nothing to take'
+      take.disabled = !n || this.busy
       const open = this.open_
       wait.textContent = open
         ? open === 1
@@ -1451,20 +1403,13 @@ export class Update {
           'p',
           { class: 'up-within' },
           place ? 'Only the changes in ' + place + '. ' : 'Only the changes in the open part of the map. ',
-          el(
-            'button',
-            {
-              type: 'button',
-              onclick: () => {
-                this.view?.open(null)
-                this.inside(null)
-              },
-            },
-            'Show all',
-          ),
+          button('Show all', () => {
+            this.view?.open(null)
+            this.inside(null)
+          }),
         ),
-      ...take.map((g) => this.group(g)),
-      !take.length && place !== undefined && el('p', {}, 'The file changes nothing here.'),
+      ...main.map((g) => this.group(g)),
+      !main.length && place !== undefined && el('p', {}, 'The file changes nothing here.'),
       rest.length > 0 && el('h3', {}, 'What stays as it is'),
       ...rest.map((g) => this.group(g)),
     )
@@ -1477,18 +1422,10 @@ export class Update {
         stage,
         el('ul', { class: 'up-key' }),
       )
-      const swap = el(
-        'button',
-        {
-          type: 'button',
-          class: 'up-swap',
-          'aria-pressed': 'false',
-          onclick: () => {
-            const on = this.dialog.classList.toggle('mapped')
-            swap.setAttribute('aria-pressed', String(on))
-          },
-        },
+      const swap = button(
         'Map',
+        () => swap.setAttribute('aria-pressed', String(this.dialog.classList.toggle('mapped'))),
+        { class: 'up-swap', 'aria-pressed': 'false' },
       )
       this.dialog.classList.remove('mapped')
       this.open(
@@ -1498,14 +1435,14 @@ export class Update {
           { class: 'up-bar' },
           el('h2', { id: 'update-title' }, 'Update ' + this.work.name),
           swap,
-          el('div', { class: 'up-do' }, wait, button),
-          el('button', { type: 'button', class: 'up-close', onclick: () => this.dialog.close() }, 'Close'),
+          el('div', { class: 'up-do' }, wait, take),
+          button('Close', () => this.dialog.close(), { class: 'up-close' }),
         ),
         el('div', { class: 'up-body' }, this.list, map),
       )
       this.result(stage)
     } else {
-      this.dialog.querySelector('.up-do')!.replaceChildren(wait, button)
+      this.dialog.querySelector('.up-do')!.replaceChildren(wait, take)
       this.dialog.querySelector('.up-list')!.replaceWith(this.list)
       this.result()
     }
@@ -1689,7 +1626,8 @@ export class Update {
     try {
       const { baseline: _, ...before } = mine
       const next = applyPlan(mine, plan, taken)
-      const list = plan.scope.kind === 'list'
+      // Only a file is a base for the next file. A list has only some values, and a copy is from a person.
+      const list = plan.scope.kind === 'list' || !!this.session!.origin.base
       const short = new Date(now).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
       await work.keep('Before the update of ' + short, 'update', mine)
       let mark = mine.lastFile as LastFile | undefined
@@ -1725,8 +1663,10 @@ export class Update {
           ...(origin.plan && { plan: origin.plan }),
         })
       if (!kept) await work.keep(origin.origin, 'update', work.model, text.split('\n')[2])
+      const { done } = this.session!
       this.session = null
       this.done(text, taken.size)
+      done(true)
     } catch (error) {
       toast('Atlas could not keep the update: ' + why(error))
       this.dialog.close()
@@ -1808,51 +1748,27 @@ export class Update {
   }
 
   private done(text: string, n: number) {
-    this.open(
-      true,
+    this.small(
+      plural(n, 'change') + (n === 1 ? ' is' : ' are') + ' in the model',
+      el(
+        'p',
+        {},
+        'Atlas kept the model as it was before, in the versions. Undo also brings it back. This is a text for your colleagues:',
+      ),
+      el('pre', { tabindex: 0, 'aria-label': 'Summary of the update' }, text),
       el(
         'div',
-        { class: 'up-choose up-done' },
-        el(
-          'h2',
-          { id: 'update-title' },
-          plural(n, 'change') + (n === 1 ? ' is' : ' are') + ' in the model',
-        ),
-        el(
-          'p',
-          {},
-          'Atlas kept the model as it was before, in the versions. Undo also brings it back. This is a text for your colleagues:',
-        ),
-        el('pre', { tabindex: 0, 'aria-label': 'Summary of the update' }, text),
-        el(
-          'div',
-          { class: 'up-row' },
-          el(
-            'button',
-            {
-              type: 'button',
-              class: 'solid',
-              onclick: () => void copy(text, 'The summary is on the clipboard'),
-            },
-            'Copy the text',
-          ),
-          el(
-            'button',
-            {
-              type: 'button',
-              onclick: () => {
-                this.dialog.close()
-                this.go.show()
-              },
-            },
-            'Show the changes on the map',
-          ),
-          el('button', { type: 'button', onclick: () => this.dialog.close() }, 'Close'),
-        ),
+        { class: 'up-row' },
+        button('Copy the text', () => void copy(text, 'The summary is on the clipboard'), {
+          class: 'solid',
+        }),
+        button('Show the changes on the map', () => {
+          this.dialog.close()
+          this.go.show()
+        }),
+        button('Close', () => this.dialog.close()),
       ),
-      this.closer(),
     )
-    this.dialog.querySelector<HTMLElement>('.solid')?.focus()
   }
 }
 

@@ -453,7 +453,7 @@ button.up-name:hover {
   color: var(--page-hush);
   font-style: normal;
 }
-.up-bundle > ul {
+.up-inner {
   padding: 2px 0 6px 27px;
 }
 .up-more {
@@ -475,8 +475,7 @@ button.up-name:hover {
   color: var(--page-hush);
   font-size: 14.5px;
 }
-.up-decisions .up-row,
-.up-decisions > button {
+.up-decisions .up-row {
   margin-top: 10px;
 }
 .up-decisions ol {
@@ -661,7 +660,7 @@ button.up-name:hover {
     visibility: hidden;
   }
   .up-rows,
-  .up-bundle > ul {
+  .up-inner {
     padding-left: 14px;
   }
   .up-choose {
