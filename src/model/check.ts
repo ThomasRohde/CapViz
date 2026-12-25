@@ -125,7 +125,7 @@ export const checkKey = (finding: Pick<CheckFinding, 'key'>, item?: Pick<CheckCa
 const levels: readonly CheckLevel[] = ['wrong', 'missing', 'advice']
 const keyOf = (d: Draft) => d.code + (d.of ? ':' + d.of : '')
 
-function finish(d: Draft, cases: CheckCase[], all: boolean): CheckFinding {
+function finish(d: Draft, cases: CheckCase[]): CheckFinding {
   const count = cases.reduce((a, c) => a + (c.count ?? 1), 0)
   return {
     key: keyOf(d),
@@ -137,7 +137,7 @@ function finish(d: Draft, cases: CheckCase[], all: boolean): CheckFinding {
     ids: [...new Set(cases.flatMap((c) => c.ids))],
     cases,
     fixes: cases.length === 1 ? cases[0].fixes : (d.fixes?.(cases) ?? []).filter((f) => f !== null),
-    ...(all && d.where?.length ? { where: d.where } : {}),
+    ...(d.where && { where: d.where(cases) }),
   }
 }
 
@@ -160,6 +160,6 @@ export function checkModel(model: Atlas | AtlasInput, options: CheckOptions = {}
     const out = (c: CheckCase) => ignore.has(key) || ignore.has(checkKey({ key }, c))
     const cases =
       ignore.size || options.ignored ? d.cases.filter((c) => out(c) === !!options.ignored) : d.cases
-    return cases.length ? [finish(d, cases, cases.length === d.cases.length)] : []
+    return cases.length ? [finish(d, cases)] : []
   })
 }

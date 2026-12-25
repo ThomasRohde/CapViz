@@ -513,7 +513,7 @@ function noValues(look: Look): Draft[] {
           ? ['A view leaves them empty, and the mean of a group does not count them.']
           : []),
       ].join(' '),
-      where: look.places(none),
+      where: look.places,
     }
   })
 }
@@ -594,7 +594,7 @@ function dates(look: Look): Draft[] {
         today +
         (given ? ', the date of the model' : ', the last date in the model') +
         '. The values of these capabilities can be old too.',
-      where: look.places(old.flatMap((n) => (n.children.length ? n.leaves : [n]))),
+      where: look.places,
     },
   ]
 }

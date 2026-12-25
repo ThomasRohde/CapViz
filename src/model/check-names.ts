@@ -344,7 +344,8 @@ const known = written(
 /** How a name uses capital letters. A name of one word, or with its own capitals, has no style. */
 export function styleOf(name: string): Style | null {
   const all = parts(name).filter((w) => letters.test(w))
-  if (!all.length) return null
+  // A product has the capitals that its maker gave it.
+  if (!all.length || brands.test(name)) return null
   const text = all.join('')
   if (isUpper(text))
     return all.length > 1 ? (text.length > 5 ? 'upper' : null) : text.length > 6 ? 'upper' : null

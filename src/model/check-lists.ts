@@ -166,7 +166,7 @@ function noOwner(look: Look, o: Names): Draft {
       : 'The views show the owner of the capability above' +
         (inherit < none.length ? ' for ' + number(inherit) + ' of them, and no owner for the others' : '') +
         '. Is this correct?',
-    where: look.places(none),
+    where: look.places,
     fixes: (c) => {
       const count = (l: readonly CheckCase[]) => l.reduce((a, x) => a + (x.count ?? 1), 0)
       const all = count(c)

@@ -18,7 +18,8 @@ export interface Draft {
   why: string | ((cases: readonly CheckCase[]) => string)
   /** For all cases together. A finding with one case has the fixes of this case. */
   fixes?(cases: readonly CheckCase[]): (CheckFix | null)[]
-  where?: CheckPlace[]
+  /** The part of each domain, for a finding about holes. */
+  where?(cases: readonly CheckCase[]): CheckPlace[]
 }
 
 export const filled = (v: unknown) =>
@@ -172,10 +173,14 @@ export class Look {
     }
     return [...tops].map((node) => ({ node, leaves: node.children.length ? node.leaves : [node] }))
   }
-  /** How many of these leaves each domain has. The domain with the largest part of its leaves is first. */
-  places(leaves: readonly Node[]): CheckPlace[] {
+  /** How many leaves of these cases each domain has. The domain with the largest part of its leaves is first. */
+  readonly places = (cases: readonly CheckCase[]): CheckPlace[] => {
     const count = new Map<Node, number>()
-    for (const l of leaves) count.set(l.domain, (count.get(l.domain) ?? 0) + 1)
+    for (const id of cases.flatMap((c) => c.ids)) {
+      const n = this.node(id)!
+      const own = n.children.length ? n.leaves : [n]
+      for (const l of own) count.set(l.domain, (count.get(l.domain) ?? 0) + 1)
+    }
     return [...count]
       .map(([d, n]) => ({ id: d.id, name: d.name, count: n, of: d.leaves.length }))
       .sort((a, b) => b.count / b.of - a.count / a.of || b.count - a.count)
