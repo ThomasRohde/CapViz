@@ -403,13 +403,25 @@ export function readUnits(rows: readonly Row[]) {
   const renamed = new Map<string, string>()
   for (const name of names) {
     const m = /^(.+?)\s*[([]([^()[\]]+)[)\]]$/.exec(name)
-    if (!m || names.includes(m[1]) || Object.hasOwn(measures, m[1]) || m[1] === '__proto__') continue
+    if (!m) continue
+    // `as-is` and `to-be` are no units, so `Maturity (as-is, 1-5)` is the maturity on a scale from 1 to 5.
+    const parts = m[2].split(/\s*[,;]\s*/)
+    const goal = parts.find((p) => /^(?:to[- ]?be|target|future|desired)$/i.test(p))
+    const own = goal ? `${m[1]} (${goal})` : m[1]
+    if (names.includes(own) || Object.hasOwn(measures, own) || own === '__proto__') continue
     const cells = rows.map((r) => r[name]).filter((v) => v !== undefined)
     if (!cells.length || cells.some((v) => typeof v !== 'number')) continue
-    const scale = /^(\d+)\s*(?:-|–|to|\.\.)\s*(\d+)$/.exec(m[2])
-    const domain = scale && [Number(scale[1]), Number(scale[2])]
-    renamed.set(name, m[1])
-    measures[m[1]] = domain && domain[0] < domain[1] ? { domain } : { unit: m[2] }
+    let domain: [number, number] | undefined
+    const unit = parts.filter((p) => {
+      const scale = /^(\d+)\s*(?:-|–|to|\.\.)\s*(\d+)$/.exec(p)
+      if (scale && Number(scale[1]) < Number(scale[2])) {
+        domain = [Number(scale[1]), Number(scale[2])]
+        return false
+      }
+      return p !== goal && !/^(?:as[- ]?is|current|now|today)$/i.test(p)
+    })
+    renamed.set(name, own)
+    measures[own] = { ...(domain && { domain }), ...(unit.length && { unit: unit.join(', ') }) }
   }
   if (!renamed.size) return { rows, measures }
   const rename = (r: Row) => Object.fromEntries(Object.entries(r).map(([k, v]) => [renamed.get(k) ?? k, v]))

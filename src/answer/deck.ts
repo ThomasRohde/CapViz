@@ -109,7 +109,8 @@ const said = (v: string | number) => (typeof v === 'number' ? number(v) : v)
 
 /** A value with the title of its column in a line of text: `yearly spend 18.6 million euro`, or `load 78%`. */
 function withLabel(title: string, value: string) {
-  const [, label = title, unit = ''] = /^(.*) \((.+)\)$/.exec(title) ?? []
+  // The parentheses can also tell how CapViz made the value, as in `Gap (Target - Maturity)`.
+  const [, label = title, unit = ''] = /^(.*) \(((?!.* - ).+)\)$/.exec(title) ?? []
   // `AI` and `FTE` keep their capital letters.
   const low = /^\p{Lu}\p{Lu}/u.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1)
   return `${low} ${value}${unit && unit !== '%' ? ' ' : ''}${unit}`
@@ -135,6 +136,16 @@ function rowsOf({ columns, rows, more = 0 }: Proof, most: number, all = false) {
 const noProof: Proof = { how: '', columns: [], rows: [] }
 
 /**
+ * How many of these lines have room beside a picture, with the smallest letters. The slide leaves out what has no room,
+ * and then nobody knows that something is missing.
+ */
+function roomFor(lines: readonly string[]) {
+  let room = 20
+  const fits = lines.findIndex((l) => (room -= Math.ceil(l.length / 32) + 0.5) < 0)
+  return fits < 0 ? lines.length : Math.max(1, fits)
+}
+
+/**
  * The sentences at the side: the first names of a filter, or what else the picture says. A headline is true also when a
  * person does not see the picture, so the other headlines come first. A finding can tell about the groups of a higher
  * level as if they were the capabilities, so it stands here only when the picture shows all levels.
@@ -146,8 +157,16 @@ function textsOf(
 ): readonly string[] {
   if (slide.texts) return slide.texts
   if (found) {
-    const { lines, left } = rowsOf(found.proof, 9)
-    return [...lines, ...(left ? [`And ${number(left)} more.`] : [])]
+    // A row tells only what the filter asks for. The notes have all columns.
+    const { filter, proof } = found
+    const columns = proof.columns.slice(0, new Set(filter.conditions.map((c) => c.column)).size)
+    const all = proof.rows.length + (proof.more ?? 0)
+    const { lines } = rowsOf({ ...proof, columns }, 16)
+    const names = proof.rows.map((r) => r.name)
+    // All names are a better answer than the values of some of them.
+    const shown = roomFor(lines) < all && roomFor(names) >= all ? names : lines.slice(0, roomFor(lines))
+    const left = all - shown.length
+    return [...shown, ...(left ? [`And ${number(left)} more.`] : [])]
   }
   const { atlas } = scene
   const as = (text: string, nodes: readonly string[]): Headline => ({

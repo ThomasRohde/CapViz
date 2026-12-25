@@ -100,8 +100,19 @@ export function named(
     const s = words[i]?.stem
     return !!s && !isNeutral(s) && !ideasOf(s).length
   }
+  /** `The Risk team` and `what does Risk own` are about an owner, also when a domain has this name. */
+  const owner = (at: readonly number[]) =>
+    /^(?:teams?|units?|departments?|owns?)$/.test(words[at[at.length - 1] + 1]?.text ?? '') ||
+    /^(?:owned|run) by( the)?$/.test(
+      words
+        .slice(Math.max(0, at[0] - 3), at[0])
+        .map((w) => w.text)
+        .join(' ')
+        .replace(/^.*(?=\b(?:owned|run) by)/, ''),
+    )
   const allowed = (at: readonly number[], full: boolean, entry: Entry) => {
     const [first, last] = [at[0], at[at.length - 1]]
+    if (entry.is.kind === 'item' && entry.is.set.role === 'units' && owner(at)) return true
     if (full) {
       if (!usual(at)) return true
       // `Capacity planning` can be a capability, and it is also a usual expression.
@@ -126,8 +137,9 @@ export function named(
         if (!allowed(at, full, entry)) continue
         // After the first two numbers, the same words have more than one meaning, and the highest level wins.
         const wished = entry.is.kind === 'item' && wish.has(entry.is.set.role ?? '')
+        const owns = wished && entry.is.kind === 'item' && entry.is.set.role === 'units' && owner(at)
         const rank = [
-          at.reduce((a, i) => a + (special(i) ? 1 : 0.4), full ? 0.5 : 0),
+          at.reduce((a, i) => a + (special(i) ? 1 : 0.4), (full ? 0.5 : 0) + (owns ? 1 : 0)),
           wished ? 1 : 0,
           -(entry.is.node?.depth ?? 9),
           at.length / entry.stems.length,

@@ -1,6 +1,6 @@
 // From a question to an answer that a person can show: the correct view, a true headline and a slide.
 // A page that only draws does not need this, so it has its own path: `@trohde/capviz/answers`.
-export { ask, suggest } from './answer/ask.js'
+export { ask, questionIn, suggest } from './answer/ask.js'
 export type { AskOptions } from './answer/ask.js'
 export { checkHeadline } from './answer/check.js'
 export {
