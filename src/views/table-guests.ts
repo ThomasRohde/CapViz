@@ -3,6 +3,7 @@ import { circle, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { clamp, range, sum } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
+import { atLevel } from './level.js'
 import { crossings, route } from './table-lines.js'
 import type { Block, Route } from './table-lines.js'
 import { person } from './table-room.js'
@@ -432,10 +433,16 @@ export function drawGuests(c: Context, t: Tones, guests: readonly Guest[], o: Ou
   c.add(lines, marks)
   const total = sum(guests.map((q) => q.feels.length))
   const one = total === 1
-  const words = [
-    (one ? 'capability feels' : 'capabilities feel') + ' the change',
-    (one ? 'and is' : 'and are') + ' not in the plan',
-  ]
+  const level = atLevel(c.atlas)
+  const words = level
+    ? [
+        (one ? 'capability' : 'capabilities') + level + (one ? ' feels' : ' feel'),
+        'the change and ' + (one ? 'is' : 'are') + ' not in the plan',
+      ]
+    : [
+        (one ? 'capability feels' : 'capabilities feel') + ' the change',
+        (one ? 'and is' : 'and are') + ' not in the plan',
+      ]
   const face = { 'font-family': c.theme.fonts.body.family, 'font-weight': 700, fill: c.tone(alert) }
   const number = String(total)
   const side = tall ? laneOf(share ? new Set(lists[0].map(mainOf)).size : lists[0].length) : 0

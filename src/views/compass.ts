@@ -1,12 +1,14 @@
+import { chainOf } from '../model/chain.js'
 import { severity } from '../model/roles.js'
 import type { Item, Link, Node } from '../model/types.js'
 import { circle, g, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
-import { polar, range } from '../scene/geometry.js'
+import { polar, range, sum } from '../scene/geometry.js'
 import { hours } from '../scene/wave.js'
+import { atLevel, lowestIn, thousands } from './level.js'
 import { lower } from './parts.js'
 import { count, defineView, list } from './view.js'
-import type { Data } from './view.js'
+import type { Context, Data } from './view.js'
 import { groundOf } from '../scene/theme.js'
 
 const busiest = (data: Data) =>
@@ -318,21 +320,20 @@ export const compass = defineView({
         { label: 'What needs it. A wide line is a fast effect', color: c.theme.alert, shape: 'line' },
       ],
     })
+    const level = atLevel(c.atlas)
     c.find(
       me.name +
         ' needs ' +
         count(west.length, 'capability') +
+        level +
         '. ' +
         count(east.length, 'capability') +
+        level +
         (east.length === 1 ? ' needs it.' : ' need it.'),
       [me, ...west.map((l) => l.from), ...east.map((l) => l.to)],
     )
-    const fast = east.filter((l) => l.delay !== undefined && l.delay <= 4)
-    if (fast.length)
-      c.find(
-        'A failure reaches ' + list(fast.map((l) => l.to.short)) + ' in four hours or less.',
-        fast.map((l) => l.to),
-      )
+    busyPart(c, me, east)
+    failure(c, me, east)
     const poor = below.filter((i) => severity(i.state) === 2)
     if (poor.length)
       c.find('It stands on ' + list(poor.map((i) => i.name)) + ', at the end of support.', [me])
@@ -340,3 +341,62 @@ export const compass = defineView({
       me.name + ' at the centre, with ' + count(west.length + east.length, 'link') + ' around it.'
   },
 })
+
+/** The part of a visible capability that most others need. A chain starts in one part, and not in all of them. */
+function busyPart(c: Context, me: Node, east: readonly Link[]) {
+  const { unitsOf, needs, home } = chainOf(c.atlas)
+  const parts = new Map(unitsOf(me).map((x) => [x, new Set<Node>()]))
+  if (parts.size < 2) return
+  for (const { from, to } of needs) {
+    const other = home(to)
+    if (other && other !== me) parts.get(from)?.add(other)
+  }
+  const [part, users] = [...parts].reduce((a, b) => (b[1].size > a[1].size ? b : a))
+  if (users.size < 2) return
+  c.find(
+    users.size === east.length
+      ? 'All of them need its part ' + part.short + '.'
+      : 'Its part that most others need is ' + part.short + ': ' + users.size + ' of ' + east.length + '.',
+    [me, ...users],
+  )
+}
+
+/**
+ * What a failure of this capability reaches in four hours: first those that have a link to it, and then
+ * those that feel it through others.
+ */
+function failure(c: Context, me: Node, east: readonly Link[]) {
+  const { reach } = chainOf(c.atlas)
+  const wave = c.atlas.memo('wave ' + me.id, () => reach(me))
+  const soon = (l: Node) => (wave.at(l) ?? Infinity) <= 4
+  // A supplier can be a group, and one part of it is not enough to stop its customers.
+  const fast = east.filter((l) => l.delay !== undefined && l.delay <= 4 && soon(l.to)).map((l) => l.to)
+  const direct = new Set([me, ...fast])
+  // A model without a delay has steps, and not hours.
+  const others = east.some((l) => l.delay !== undefined)
+    ? c.atlas.leaves.filter((l) => !direct.has(l) && soon(l))
+    : []
+  if (!fast.length) return
+  const level = atLevel(c.atlas)
+  /** The name of the part that feels it first, when the picture shows only the capability above it. */
+  const name = (l: Node) => {
+    const real = wave.first(l)!.node
+    return real.short + (real.id === l.id ? '' : ' in ' + l.short)
+  }
+  const all = [...fast, ...others]
+  const lowest = sum(all.map((l) => wave.parts(l, 4)))
+  c.find(
+    'A failure reaches ' +
+      list(fast.map(name)) +
+      ' in four hours or less.' +
+      (others.length ? ' Through others, it reaches ' + others.length + ' more' + level + '.' : '') +
+      (level && lowest > all.length
+        ? ' At the lowest level, this is ' +
+          thousands(lowest) +
+          ' of ' +
+          thousands(sum(c.atlas.leaves.map((l) => lowestIn(c.atlas, l)))) +
+          ' capabilities.'
+        : ''),
+    all,
+  )
+}

@@ -1,59 +1,7 @@
-import type { Link, Node } from '../model/types.js'
+import type { Node } from '../model/types.js'
 import { area, centroid, clamp, clipHalf, flow, random, range, spanAt, sum } from '../scene/geometry.js'
 import type { Point, Polygon } from '../scene/geometry.js'
 import { split } from './iceberg-cells.js'
-
-/** For each capability, the ones that supply it. */
-export type Suppliers = ReadonlyMap<Node, readonly Node[]>
-export function suppliersOf(links: readonly Link[]): Suppliers {
-  const out = new Map<Node, Node[]>()
-  for (const l of links) {
-    const old = out.get(l.to)
-    if (old) old.push(l.from)
-    else out.set(l.to, [l.from])
-  }
-  return out
-}
-
-/** The number of links from each capability to the nearest one that the customer sees. */
-export function stepsBelow(suppliers: Suppliers, seen: readonly Node[]) {
-  const steps = new Map<Node, number>(seen.map((l) => [l, 0]))
-  let front: Node[] = [...seen]
-  for (let depth = 1; front.length; depth++) {
-    const next: Node[] = []
-    for (const at of front)
-      for (const from of suppliers.get(at) ?? [])
-        if (!steps.has(from)) {
-          steps.set(from, depth)
-          next.push(from)
-        }
-    front = next
-  }
-  return steps
-}
-
-/** Who carries whom, over any number of links. */
-export interface Support {
-  /** For each capability below the water, the number of capabilities above the water that need it. */
-  above: ReadonlyMap<Node, number>
-  /** For each capability above the water, the number of capabilities below the water that it needs. */
-  below: ReadonlyMap<Node, number>
-}
-export function supportOf(suppliers: Suppliers, seen: readonly Node[]): Support {
-  const above = new Map<Node, number>(),
-    below = new Map<Node, number>()
-  const top = new Set(seen)
-  for (const l of seen) {
-    let many = 0
-    for (const node of stepsBelow(suppliers, [l]).keys())
-      if (!top.has(node)) {
-        above.set(node, (above.get(node) ?? 0) + 1)
-        many++
-      }
-    below.set(l, many)
-  }
-  return { above, below }
-}
 
 /** Something with an area in the ice: a capability, or a domain or a group with its capabilities. */
 export interface Piece {
@@ -222,7 +170,7 @@ const upright = (p: Polygon, slant: number) =>
 function best(
   shape: Polygon,
   list: readonly Piece[],
-  named: (node: Node, shape: Polygon) => number,
+  named: (piece: Piece, shape: Polygon) => number,
   lean: number,
   key?: Node,
 ) {
@@ -232,7 +180,7 @@ function best(
   // More attempts take more time. They follow only when a piece is broken, or when the name that is
   // worth the most has no room. Then its piece goes to the edge, where a name can stand in the water.
   const tries = list.length > 40 ? 1 : 3
-  const inside = key && list.find((q) => q.node === key)
+  const inside = key && list.find((q) => q.leaves.includes(key))
   const others = list.filter((q) => q !== inside)
   let done = !inside || list.length > 40
   for (const k of range(5)) {
@@ -242,7 +190,7 @@ function best(
     const pieces = facetsOf(slanted(shape, slant), order, k)
     const place = new Map(order.map((q, i) => [q, upright(pieces[i], slant)]))
     const cells = list.map((q) => place.get(q)!)
-    const worth = list.map((q, i) => named(q.node, cells[i]) || (q === inside && k > 2 ? 20 : 0))
+    const worth = list.map((q, i) => named(q, cells[i]) || (q === inside && k > 2 ? 20 : 0))
     if (inside && worth[list.indexOf(inside)]) done = true
     // The names count, but a piece with a wrong area costs more than a name.
     const score =
@@ -408,7 +356,7 @@ export function freeze(
   body: readonly Layer[],
   loose: Layer,
   /** What a name in this facet is worth, or 0 when it does not fit. The division with the most wins. */
-  named: (node: Node, shape: Polygon) => number,
+  named: (piece: Piece, shape: Polygon) => number,
   /** The capability that must have a name when it is possible. */
   key?: Node,
 ): Ice {

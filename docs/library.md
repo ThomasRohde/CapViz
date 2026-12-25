@@ -246,6 +246,10 @@ This is the invented bank with 3,073 capabilities on 5 levels. Give the size of 
 
 When a level is not on the page, a finding tells how large the page must be. `detail: 'all'` shows all levels on each page, with smaller names.
 
+**A chain goes through the real links.** The combined links are for the picture. The shock wave, the outage and all other views that follow a chain use each link at the level where you wrote it, so a chain cannot jump from one part of a group to another part.
+
+**The shock wave and the outage can give different numbers.** In the shock wave, nobody repairs the fault, so each buffer ends some day. The outage repairs the fault after some hours, and a longer buffer then saves the customer. A tolerance does not change who stops: it shows only who is down too long.
+
 **How fast it is.** We measured the invented bank in Node.js 22, on a computer with 4 cores. CapViz read the model in less than 0.1 seconds. About 30 of the 42 views made their first drawing in less than 0.3 seconds, and all but one in less than 1 second. The slowest one, the outage, took about 2 seconds, because it first tries many failures and selects the worst one.
 
 ## The atlas

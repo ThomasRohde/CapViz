@@ -13,6 +13,7 @@ import type { Place, Zone } from './ladders-squares.js'
 import { Ground, skins, slither, snake } from './ladders-snake.js'
 import type { Skin } from './ladders-snake.js'
 import { alive } from './alive.js'
+import { atLevel } from './level.js'
 import { halo, known, lower } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Bound, Context, Data } from './view.js'
@@ -589,6 +590,7 @@ export const ladders = defineView({
     c.description =
       'A board with ' +
       count(every.length, 'capability', 'capabilities') +
+      atLevel(c.atlas) +
       ' in the order of ' +
       lower(level.label) +
       ', with ' +
@@ -827,10 +829,10 @@ function tell(
     )
     const [hub] = needed
     if (hub)
-      c.find(hub.strong.length + ' stronger capabilities need ' + say(hub.weak) + '.', [
-        hub.weak,
-        ...hub.strong,
-      ])
+      c.find(
+        hub.strong.length + ' stronger capabilities' + atLevel(c.atlas) + ' need ' + say(hub.weak) + '.',
+        [hub.weak, ...hub.strong],
+      )
     // The board can be without snakes, and then there is nothing to say about their low ends.
     const lifted = new Set(climbs.filter((x) => x.work.length).map((x) => x.node))
     const bare = [...new Set(falls.map((x) => x.weak))].filter((x) => !lifted.has(x))

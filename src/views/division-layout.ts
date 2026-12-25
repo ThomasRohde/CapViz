@@ -6,6 +6,7 @@ import type { Bunch, Cable } from './division-cable.js'
 import { rescue, settle, skin } from './division-cell.js'
 import type { Body, Cell, World } from './division-cell.js'
 import type { Copy, Split } from './division-split.js'
+import { realOf } from './real.js'
 import type { Context } from './view.js'
 
 /** How the name of a capability stands in its circle, or below a circle that is too small. */
@@ -220,7 +221,7 @@ function measure(
   const high = across / 2 - 10
   const gone = new Set(s.own)
   const tied = new Set(s.copies.flatMap((x) => [x.node, ...x.ends]))
-  const weights = c.atlas.leaves.map(weigh)
+  const weights = realOf(c).parts.map(weigh)
   const heaviest = Math.max(1e-9, ...weights)
 
   const make = (scale: number, plan: (typeof plans)[number]) => {
@@ -233,7 +234,9 @@ function measure(
       return { node, side, hollow, tied: tied.has(node), ...place, room: place.room + way }
     }
     const all = [
-      ...c.atlas.leaves.filter((l) => !gone.has(l)).map((l) => one(l, 0, false)),
+      ...realOf(c)
+        .parts.filter((l) => !gone.has(l))
+        .map((l) => one(l, 0, false)),
       ...s.own.map((l) => one(l, 1, false)),
       ...s.common.map((l) => one(l, 1, true)),
     ]
@@ -302,7 +305,7 @@ export function layout(
   let found!: Layout
   // A few large circles need more free room than many small ones. Try again until no two touch. In a very
   // large model the circles are so small that the first try is good.
-  const { length } = c.atlas.leaves
+  const { length } = realOf(c).parts
   for (let i = 0; i < (length > 1000 ? 1 : length > 300 ? 3 : 6); i++) {
     const sizes = measure(c, s, plate, along, across, weigh, filled, bunches)
     found = arrange(c, s, plate, along, across, middle, sizes, bunches, tall)
@@ -501,7 +504,7 @@ function arrange(
   // Start with the order of the domains. Then the places of the ends decide the order in the waist.
   const sorted = (key: (x: Copy) => number) =>
     [...plate.shown].sort((x, y) => Number(x.leaves) - Number(y.leaves) || key(x) - key(y))
-  let copies = sorted((x) => x.node.index)
+  let copies = sorted((x) => realOf(c).order.get(x.node)!)
   const bodies = aim(copies).map(
     (w, i): Organelle => ({ ...all[i], ...w, u: w.home[0] + ((i % 5) - 2), v: w.home[1] + ((i % 7) - 3) }),
   )

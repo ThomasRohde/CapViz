@@ -358,7 +358,7 @@ Id: `contact`
 
 ### Shock wave
 
-**If this capability stops, who feels it, and how soon?** The capability that stops is at the centre. The distance from the centre is time. Each name is on the ring where it feels the failure. Select a name to make it stop.
+**If this capability stops, who feels it, and how soon?** The capability in the centre stops. The distance from it is time. Each name is on the ring where it first feels the failure. The full part of its dot feels it there. Select a name to make it stop.
 
 ![Shock wave](images/shockwave.webp)
 
@@ -424,7 +424,7 @@ Id: `compass`
 
 ### Iceberg
 
-**How much work is below what the customer sees?** Each piece of ice is a capability. The customer sees only those above the water. Deeper ice is more links away. The loose block has no path to the customer. Select a piece at the top to see its support.
+**How much work is below what the customer sees?** Each piece of ice is a capability, or its parts at one depth. The customer sees the ice above the water. Deeper ice is more links away. The loose block has no path to the customer. Select a top piece to see its support.
 
 ![Iceberg](images/iceberg.webp)
 
