@@ -4,7 +4,6 @@ import { clamp } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import { path } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
-import { pick } from '../scene/theme.js'
 import { exact, middleOf, saw, tipOf } from './jigsaw-cut.js'
 import type { Blank, Piece } from './jigsaw-cut.js'
 import type { Icon } from './jigsaw-facts.js'
@@ -34,7 +33,7 @@ export interface Tones {
 }
 
 export function tonesOf(c: Context): Tones {
-  const { dark, domains, ink } = c.theme
+  const { dark } = c.theme
   // On paper, only the holes are dark. A dark table round the puzzle would need much ink.
   const paper = c.theme.name === 'print'
   const table = paper ? '#5F5650' : c.ground
@@ -49,7 +48,7 @@ export function tonesOf(c: Context): Tones {
     soft: mix(c.ink, c.ground, 0.25),
     gone: mix(light, table, 0.25),
     print: mix(table, light, 0.42),
-    hue: (node) => pick(domains, node.tone, ink),
+    hue: (node) => c.color(node),
     paper: (color) => (dark ? mix(color, deep, 0.42) : mix(color, '#FFFFFF', 0.62)),
     cut: (fill) => mix(fill, dark ? '#000000' : deep, dark ? 0.45 : 0.32),
     sign: (color) => (dark ? mix(color, '#FFFFFF', 0.25) : color),
