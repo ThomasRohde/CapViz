@@ -208,6 +208,8 @@ export async function deck(input: Input): Promise<Result> {
       'wrong-value',
       'Give --about for a new deck, or --from for a deck that you have, not both',
     )
+  if (from !== undefined && input.on('slides'))
+    throw new Fail('wrong-value', '--slides is for a new deck. A deck from a file keeps its slides')
   const { kind, out } = kindOf(input, 'deck', ['pptx', 'html'])
   const keep = input.text('save')
   if (keep !== undefined && extname(keep).toLowerCase() !== '.json')

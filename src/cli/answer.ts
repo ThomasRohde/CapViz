@@ -1,4 +1,4 @@
-import { ask, questionIn, suggest } from '../answer/ask.js'
+import { ask, questionIn, suggest, topicsOf } from '../answer/ask.js'
 import { pictureOf, partOf as partFor } from '../answer/deck-scene.js'
 import type { Drawn } from '../answer/deck-scene.js'
 import { deckBytes } from '../answer/deck.js'
@@ -181,6 +181,16 @@ const waiting = (asked: Asked, best: Answer) =>
   // A view without its data has a very low score, and this is its score with the data.
   asked.answers.filter((a) => !a.ready && a.score * 1000 > best.score)
 
+/** Is the question about data that the model does not have at all, such as the maturity? */
+const lacks = (question: string, atlas: Atlas) => {
+  const has = new Set<string | undefined>([
+    ...[...atlas.measures.values()].filter((m) => m.coverage > 0).map((m) => m.role),
+    ...[...atlas.sets.values()].map((s) => s.role),
+    ...(atlas.links.length ? ['links'] : []),
+  ])
+  return topicsOf(question, atlas).roles.some((role) => !has.has(role))
+}
+
 export async function answer(input: Input): Promise<Result> {
   const source = await open(input)
   const { atlas, words } = source
@@ -190,11 +200,14 @@ export async function answer(input: Input): Promise<Result> {
   const style = await styleOf(input, kind)
 
   const asked = ask(question, atlas, { limit: 8 })
-  const best = asked.answers.find((a) => a.ready)
+  const nearest = asked.answers.find((a) => a.ready)
+  // Without its data, another view would answer another question.
+  const best = nearest && waiting(asked, nearest).length && lacks(question, atlas) ? undefined : nearest
   const lost = lostName(asked, source)
   if (lost) throw lost
   if (!best) {
     const closed = asked.answers
+      .filter((a) => !a.ready)
       .slice(0, 3)
       .map((a) => `- ${a.view}: ${a.missing.map((m) => m.hint).join(' ')}`)
     if (closed.length)
@@ -222,7 +235,8 @@ export async function answer(input: Input): Promise<Result> {
     id: best.view,
     ...look,
     headline: own ?? first.text,
-    ...(own === undefined ? {} : { own: true }),
+    // Without a sentence that is true, the question is the title.
+    ...(own === undefined && headlines.length ? {} : { own: true }),
     ...(headlines.indexOf(first) > 0 && { nth: headlines.indexOf(first) }),
   }
   const file =
@@ -237,11 +251,8 @@ export async function answer(input: Input): Promise<Result> {
   // The first sentence about a list is the answer again.
   const how = list ? proof.how.replace(/^.*? fits? this filter: .*?\.(?= |$)/, '').trim() : proof.how
   const most = input.number('limit') ?? (list ? 15 : 5)
-  const findings = levelOf(scene) ? [] : scene.findings.slice(1, 3).map((f) => f.text)
   const other = others(first, drawn).map((h) => h.text)
-  const also = (list ? listFacts(found, partFor(atlas, look)) : other.length ? other : findings).map((t) =>
-    line(t).replace(/\.$/, ''),
-  )
+  const also = (list ? listFacts(found, partFor(atlas, look)) : other).map(line)
   const next = asked.answers.filter((a) => a.ready && a !== best).slice(0, 2)
   const closed = waiting(asked, best)
   const more = next.map((a) => ({
@@ -268,7 +279,9 @@ export async function answer(input: Input): Promise<Result> {
       ),
       ...(part ? [`This is about ${line(part.name)} alone, because the question names it.`] : []),
       ...(about.length ? [`In the question: ${about.map((x) => line(x.text)).join('; ')}.`] : []),
-      `Answer: ${line(first.text)}`,
+      headlines.length
+        ? `Answer: ${line(first.text)}`
+        : 'Answer: no clear one. This data has nothing that stands out in this picture.',
       ...(how ? [`Where it comes from: ${line(how)}`] : []),
       ...rowLines(proof, most),
       ...(own === undefined ? [] : truthIn(own, scene, 'your title')),
@@ -288,7 +301,7 @@ export async function answer(input: Input): Promise<Result> {
       ...style.notes.map((n) => `Look out: ${n}`),
       ...(file
         ? [
-            `Wrote ${file.path} (${sizeOf(file.bytes)}) with ${own === undefined ? 'the answer' : 'your title'} as the title. Your own words: --title "HEADLINE"`,
+            `Wrote ${file.path} (${sizeOf(file.bytes)}) with ${own !== undefined ? 'your title' : headlines.length ? 'the answer' : 'the question'} as the title. Your own words: --title "HEADLINE"`,
           ]
         : []),
       ...(file?.holds
