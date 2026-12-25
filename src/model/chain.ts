@@ -74,8 +74,8 @@ export interface Chain {
   /** The units in a visible capability, or the unit that holds it. */
   unitsOf(node: Node): readonly Node[]
   /**
-   * The number of links from each unit to the nearest one of `seen`, along the way of the needs. The units
-   * in `seen` have 0, and a unit without a way to one of them is not in the result.
+   * The number of links from each unit and group to the nearest one of `seen`, along the way of the needs.
+   * Those in `seen` have 0, and one without a way to them is not in the result.
    */
   steps(seen: Iterable<Node>): Map<Node, number>
   /** Let a capability stop with all that is in it, and follow the failure. It never ends. */
@@ -248,7 +248,7 @@ function make(atlas: Atlas): Chain {
     }
     const out = new Map<Node, number>()
     places.forEach((n, i) => {
-      if (isAtom(i) && far[i] >= 0) out.set(n, far[i])
+      if ((isAtom(i) || hubs[i]) && far[i] >= 0) out.set(n, far[i])
     })
     return out
   }
