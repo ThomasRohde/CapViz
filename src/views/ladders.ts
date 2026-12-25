@@ -254,6 +254,7 @@ export const ladders = defineView({
   title: 'Snakes and ladders',
   question: 'What can pull us down, and what lifts us up?',
   family: 'quality',
+  inner: true,
   limit: 130,
   guide:
     'The weakest capability is first. A snake goes from a strong capability down to a weak one that it needs. Thick snakes are worse. A ladder goes up to a target, with a programme if the model has any.',

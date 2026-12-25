@@ -1029,6 +1029,8 @@ export class Mounted {
     const s = this.scene!
     const leaves = [...s.places].filter(([id]) => {
       const node = this.atlas.find(id)
+      // One that is outside the opened part has no node here.
+      if (!node && !this.atlas.visible(id)) return true
       // A closed box of a sheet counts as one capability.
       return !!node && (node.leaves.includes(node) || (!!this.view.sheet && this.closed(node)))
     })
@@ -1061,6 +1063,13 @@ export class Mounted {
 
   private choose(id: string | null) {
     if (id === this.selected) return
+    // A picture can also show a capability outside the opened part. Go to the part where it is.
+    if (id && !this.node(id) && this.whole.full.find(id)) {
+      this.hover(null)
+      this.reveal(id)
+      this.options.onSelect?.(id)
+      return
+    }
     this.selected = id
     this.options.onSelect?.(id)
     const key = this.view.follows
@@ -1077,7 +1086,7 @@ export class Mounted {
       this.show()
       this.options.onHover?.(id)
     }
-    const node = id ? this.node(id) : undefined
+    const node = id ? (this.node(id) ?? this.whole.full.find(id)) : undefined
     if (!node || !this.scene || this.options.tooltip === false) {
       this.tip.classList.remove('cv-show')
       return

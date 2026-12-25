@@ -64,6 +64,7 @@ export const division = defineView({
   title: 'Cell division',
   question: 'What must we cut or copy if one part leaves?',
   family: 'connection',
+  inner: true,
   limit: 130,
   most: 700,
   guide:

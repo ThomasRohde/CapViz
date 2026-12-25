@@ -27,14 +27,17 @@ function holds(data: Data): Map<Node, number> {
   const importance = data.measure('importance')
   const lead = data.maybe('advantage')
   return data.atlas.memo(['autumn', importance.id, lead?.id, data.has('links')].join('|'), () => {
-    const needed = new Map<Node, number>()
-    if (data.has('links')) for (const l of data.links) needed.set(l.from, (needed.get(l.from) ?? 0) + 1)
+    // In an opened part, those outside it that need a capability count too.
+    const needed = new Map<string, number>()
+    if (data.has('links'))
+      for (const { from } of data.atlas.wide.links)
+        if (data.atlas.find(from.id)) needed.set(from.id, (needed.get(from.id) ?? 0) + 1)
     const most = Math.max(1, ...needed.values())
     const out = new Map<Node, number>()
     for (const l of data.atlas.leaves) {
       const own = [importance.part(l), lead?.part(l)].filter((v): v is number => v !== undefined)
       if (!own.length) continue
-      if (needed.size) own.push(Math.sqrt((needed.get(l) ?? 0) / most))
+      if (needed.size) own.push(Math.sqrt((needed.get(l.id) ?? 0) / most))
       out.set(l, Math.round(mean(own) * 100))
     }
     return out
@@ -128,6 +131,7 @@ export const autumn = defineView({
       key: 'links',
       label: 'Links',
       kind: 'links',
+      whole: true,
       optional: true,
       hint: 'Add links between capabilities. A capability that many others need holds better.',
     },

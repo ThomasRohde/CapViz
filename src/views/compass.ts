@@ -1,5 +1,6 @@
+import type { Atlas } from '../model/atlas.js'
 import { chainOf } from '../model/chain.js'
-import { severity } from '../model/roles.js'
+import { supportOf } from '../model/support.js'
 import type { Item, Link, Node } from '../model/types.js'
 import { circle, g, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
@@ -13,9 +14,10 @@ import { groundOf } from '../scene/theme.js'
 
 const busiest = (data: Data) =>
   data.atlas.memo('most links', () => {
-    const uses = new Map<Node, number>()
-    for (const l of data.links) for (const x of [l.from, l.to]) uses.set(x, (uses.get(x) ?? 0) + 1)
-    return data.atlas.leaves.reduce((a, b) => ((uses.get(b) ?? 0) > (uses.get(a) ?? 0) ? b : a))
+    const uses = new Map<string, number>()
+    for (const l of data.atlas.wide.links)
+      for (const x of [l.from.id, l.to.id]) uses.set(x, (uses.get(x) ?? 0) + 1)
+    return data.atlas.leaves.reduce((a, b) => ((uses.get(b.id) ?? 0) > (uses.get(a.id) ?? 0) ? b : a))
   })
 
 export const compass = defineView({
@@ -35,6 +37,7 @@ export const compass = defineView({
       key: 'links',
       label: 'Links',
       kind: 'links',
+      whole: true,
       hint: 'Add links between capabilities: from the one that supplies to the one that receives.',
     },
     {
@@ -58,7 +61,11 @@ export const compass = defineView({
     { key: 'capability', label: 'Capability', type: 'capability', default: busiest(data).id },
   ],
   draw(c) {
-    const me = c.atlas.find(String(c.param('capability')))?.leaves[0] ?? c.atlas.leaves[0]
+    // What is around a capability can also be in another part of the model, so an opened part hides nothing.
+    const { wide } = c.atlas
+    const me = wide.find(String(c.param('capability') ?? c.atlas.leaves[0].id))?.leaves[0] ?? wide.leaves[0]
+    const isOut = (x: Node) => !c.atlas.find(x.id)
+    const own = (x: Node) => c.atlas.find(x.id) ?? x
     // The names stand at both sides of the rose, so the width decides.
     if (c.width < 580) c.enlarge = 580 / c.width
     const cx = c.width / 2,
@@ -92,15 +99,17 @@ export const compass = defineView({
       }),
     )
     const sort = (l: Link[]) => l.sort((a, b) => (a.delay ?? 1e9) - (b.delay ?? 1e9) || b.weight - a.weight)
-    const west = sort(c.links.filter((l) => l.to === me)),
-      east = sort(c.links.filter((l) => l.from === me))
-    const cardW = Math.min(262, c.width * 0.2),
-      cardH = 42,
-      pitch = 50
-    const most = Math.max(1, Math.floor((c.height - 40) / pitch))
+    const west = sort(wide.links.filter((l) => l.to === me)),
+      east = sort(wide.links.filter((l) => l.from === me))
+    const cardW = Math.min(262, c.width * 0.2)
     const half = Math.min(126, big * 0.47),
       tall = Math.min(92, big * 0.36)
     const side = (all: Link[], isWest: boolean) => {
+      // Many neighbours get low cards with a name on one line.
+      const low = all.length > Math.floor((c.height - 40) / 50)
+      const pitch = low ? Math.max(25, Math.min(50, (c.height - 40) / all.length)) : 50,
+        cardH = low ? Math.min(42, pitch - 4) : 42
+      const most = Math.max(1, Math.floor((c.height - 40) / pitch))
       const shown = all.slice(0, all.length > most ? most - 1 : most)
       const rest = all.length - shown.length
       const rows = shown.length + (rest ? 1 : 0)
@@ -115,7 +124,8 @@ export const compass = defineView({
         const node = isWest ? l.from : l.to
         const y = top + i * pitch,
           mid = y + cardH / 2
-        const fast = l.delay === undefined ? 3 : l.delay <= 4 ? 5 : l.delay <= 24 ? 3 : 1.5
+        const fast =
+          (l.delay === undefined ? 3 : l.delay <= 4 ? 5 : l.delay <= 24 ? 3 : 1.5) * (low ? 0.6 : 1)
         const a = isWest ? cardW : cx + half,
           b = isWest ? cx - half : c.width - cardW
         const ya = isWest ? mid : cy,
@@ -126,17 +136,17 @@ export const compass = defineView({
             fill: 'none',
             stroke: isWest ? c.tint(c.quiet, 0.15) : c.theme.alert,
             'stroke-width': fast,
-            'stroke-opacity': 0.85,
+            'stroke-opacity': low ? 0.6 : 0.85,
           }),
         )
         const time = l.delay === undefined ? '' : hours(l.delay)
         const tw = c.text.width(time, 12.5, 700)
         const name = c.text.place(node.short, {
           width: cardW - 46 - tw,
-          height: cardH - 8,
-          max: 14.5,
+          height: cardH - (low ? 4 : 8),
+          max: low ? 13 : 14.5,
           min: 10,
-          lines: 2,
+          lines: cardH < 32 ? 1 : 2,
         })
         const dot = isWest ? x + cardW - 15 : x + 15
         marks.push(
@@ -145,12 +155,14 @@ export const compass = defineView({
             { x, y, width: cardW, height: cardH },
             {},
             rect(x, y, cardW, cardH, {
-              rx: 6,
+              rx: low ? 4 : 6,
               fill: c.theme.surface,
               stroke: c.tint(c.quiet, 0.6),
               'data-mark': 1,
             }),
-            circle(dot, mid, 6, { fill: c.color(node) }),
+            isOut(node)
+              ? circle(dot, mid, 5, { fill: c.theme.surface, stroke: c.quiet, 'stroke-width': 2 })
+              : circle(dot, mid, 6, { fill: c.color(own(node)) }),
             c.block(isWest ? x + cardW - 29 : x + 29, mid, name, {
               'text-anchor': isWest ? 'end' : 'start',
               fill: c.on(c.theme.surface),
@@ -181,14 +193,14 @@ export const compass = defineView({
       R = side(east, false)
     c.add(L.wires, R.wires, L.marks, R.marks)
     // Chips in the north and the south.
-    const chips = (items: Item[], y: number, south: boolean) => {
-      const wide = c.width - 2 * cardW - 60
+    const chips = (items: Item[], y: number, isSouth: boolean) => {
+      const span = c.width - 2 * cardW - 60
       const size = 14
       const rows: { item: Item; w: number }[][] = [[]]
       let used = 0
       for (const item of items) {
-        const w = c.text.width(item.name, size, 600) + (south ? 38 : 24)
-        if (used + w > wide && used) {
+        const w = c.text.width(item.name, size, 600) + (isSouth ? 38 : 24)
+        if (used + w > span && used) {
           rows.push([])
           used = 0
         }
@@ -204,19 +216,25 @@ export const compass = defineView({
         }
       return shown.flatMap((row, r): Mark[] => {
         let x = cx - (row.reduce((a, q) => a + q.w + 8, 0) - 8) / 2
-        const yy = south ? y + r * 38 : y - (shown.length - 1 - r) * 38
+        const yy = isSouth ? y + r * 38 : y - (shown.length - 1 - r) * 38
         return row.map(({ item, w }) => {
-          const bad = severity(item.state)
-          const fill = south ? c.theme.surface : c.ink
+          const bad = isSouth && south ? supportOf(wide, south, item) : undefined
+          const fill = isSouth ? c.theme.surface : c.ink
           const mark = g(
-            { 'data-item': (south ? c.set('south')! : c.set('north')!).id + '/' + item.id },
-            rect(x, yy, w, 31, { rx: south ? 4 : 15.5, fill, stroke: south ? c.tint(c.quiet, 0.6) : null }),
-            south &&
+            { 'data-item': c.set(isSouth ? 'south' : 'north')!.id + '/' + item.id },
+            rect(x, yy, w, 31, {
+              rx: isSouth ? 4 : 15.5,
+              fill,
+              stroke: isSouth ? c.tint(c.quiet, 0.6) : null,
+            }),
+            isSouth &&
               rect(x + 10, yy + 9.5, 12, 12, {
                 rx: 2,
-                fill: ['#5C8C7A', '#D99A00', '#C63D22', night ? '#050E13' : '#102B35'][bad],
+                ...(bad === undefined
+                  ? { fill: 'none', stroke: c.quiet, 'stroke-width': 1.5 }
+                  : { fill: ['#5C8C7A', '#D99A00', '#C63D22', night ? '#050E13' : '#102B35'][bad] }),
               }),
-            c.label(x + (south ? 28 : 12), yy + 20.5, item.name, size, {
+            c.label(x + (isSouth ? 28 : 12), yy + 20.5, item.name, size, {
               'font-weight': 600,
               fill: c.on(fill),
             }),
@@ -226,8 +244,10 @@ export const compass = defineView({
         })
       })
     }
-    const north = c.set('north'),
-      south = c.set('south')
+    // The sets have all their capabilities only in the full model.
+    const setOf = (key: string) => wide.sets.get(c.set(key)?.id ?? '')
+    const north = setOf('north'),
+      south = setOf('south')
     const uses = north?.items.filter((i) => i.nodes.includes(me)) ?? []
     const below = south?.items.filter((i) => i.nodes.includes(me)) ?? []
     const order = south?.layers ?? []
@@ -268,7 +288,7 @@ export const compass = defineView({
             }),
       )
     }
-    const hue = c.plate(night ? c.color(me) : c.shade(c.color(me), 0.3))
+    const hue = c.plate(night ? c.color(own(me)) : c.shade(c.color(own(me)), 0.3))
     const ink = c.on(hue)
     const name = c.text.place(me.name, {
       width: half * 2 - 28,
@@ -313,14 +333,19 @@ export const compass = defineView({
         c.lines(cx, cy - all / 2 + 36 + name.height, lines, 13, 17, { 'text-anchor': 'middle', fill: ink }),
       ),
     )
+    const out = [...new Set([...west.map((l) => l.from), ...east.map((l) => l.to)])].filter(isOut)
     c.legends.push({
       type: 'items',
       items: [
         { label: 'What it needs', color: c.tint(c.quiet, 0.15), shape: 'line' },
         { label: 'What needs it. A wide line is a fast effect', color: c.theme.alert, shape: 'line' },
+        ...(out.length
+          ? [{ label: 'Outside ' + c.atlas.name, color: c.quiet, shape: 'ring' as const }]
+          : []),
       ],
     })
     const level = atLevel(c.atlas)
+    const away = east.filter((l) => isOut(l.to)).length
     c.find(
       me.name +
         ' needs ' +
@@ -329,12 +354,15 @@ export const compass = defineView({
         '. ' +
         count(east.length, 'capability') +
         level +
-        (east.length === 1 ? ' needs it.' : ' need it.'),
+        (east.length === 1 ? ' needs it.' : ' need it.') +
+        (away && !isOut(me)
+          ? ` ${away === east.length ? 'All' : away} of them ${away === 1 ? 'is' : 'are'} outside ${c.atlas.name}.`
+          : ''),
       [me, ...west.map((l) => l.from), ...east.map((l) => l.to)],
     )
-    busyPart(c, me, east)
-    failure(c, me, east)
-    const poor = below.filter((i) => severity(i.state) === 2)
+    busyPart(c, wide, me, east)
+    failure(c, wide, me, east)
+    const poor = below.filter((i) => supportOf(wide, south!, i) === 2)
     if (poor.length)
       c.find('It stands on ' + list(poor.map((i) => i.name)) + ', at the end of support.', [me])
     c.description =
@@ -343,8 +371,8 @@ export const compass = defineView({
 })
 
 /** The part of a visible capability that most others need. A chain starts in one part, and not in all of them. */
-function busyPart(c: Context, me: Node, east: readonly Link[]) {
-  const { unitsOf, needs, home } = chainOf(c.atlas)
+function busyPart(c: Context, wide: Atlas, me: Node, east: readonly Link[]) {
+  const { unitsOf, needs, home } = chainOf(wide)
   const parts = new Map(unitsOf(me).map((x) => [x, new Set<Node>()]))
   if (parts.size < 2) return
   for (const { from, to } of needs) {
@@ -365,16 +393,16 @@ function busyPart(c: Context, me: Node, east: readonly Link[]) {
  * What a failure of this capability reaches in four hours: first those that have a link to it, and then
  * those that feel it through others.
  */
-function failure(c: Context, me: Node, east: readonly Link[]) {
-  const { reach } = chainOf(c.atlas)
-  const wave = c.atlas.memo('wave ' + me.id, () => reach(me))
+function failure(c: Context, wide: Atlas, me: Node, east: readonly Link[]) {
+  const { reach } = chainOf(wide)
+  const wave = wide.memo('wave ' + me.id, () => reach(me))
   const soon = (l: Node) => (wave.at(l) ?? Infinity) <= 4
   // A supplier can be a group, and one part of it is not enough to stop its customers.
   const fast = east.filter((l) => l.delay !== undefined && l.delay <= 4 && soon(l.to)).map((l) => l.to)
   const direct = new Set([me, ...fast])
   // A model without a delay has steps, and not hours.
   const others = east.some((l) => l.delay !== undefined)
-    ? c.atlas.leaves.filter((l) => !direct.has(l) && soon(l))
+    ? wide.leaves.filter((l) => !direct.has(l) && soon(l))
     : []
   if (!fast.length) return
   const level = atLevel(c.atlas)
@@ -394,7 +422,7 @@ function failure(c: Context, me: Node, east: readonly Link[]) {
         ? ' At the lowest level, this is ' +
           thousands(lowest) +
           ' of ' +
-          thousands(sum(c.atlas.leaves.map((l) => lowestIn(c.atlas, l)))) +
+          thousands(sum(wide.leaves.map((l) => lowestIn(wide, l)))) +
           ' capabilities.'
         : ''),
     all,

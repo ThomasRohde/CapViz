@@ -601,6 +601,7 @@ export const table = defineView({
   title: 'Round table',
   question: 'Who must be in the room for this change?',
   family: 'change',
+  inner: true,
   limit: 450,
   most: 700,
   guide:

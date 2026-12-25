@@ -270,6 +270,7 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
       c = make(inner * scale, high * scale)
       view.draw(c)
     }
+    if (view.inner) c.findCrossing()
     return { c, scale, height: high }
   }
   // The legend depends on the drawing, so the first pass assumes one row.

@@ -119,6 +119,8 @@ export interface View {
   params?: (data: Data) => Param[]
   /** The capability parameter that follows a selection. */
   follows?: string
+  /** Its picture has only the links inside an opened part. Then a finding counts those that leave the part. */
+  inner?: boolean
   /** A colour behind the view, when the plain ground does not fit. */
   ground?: (theme: Theme) => string
   /** The width divided by the height that suits the view best. */
@@ -593,6 +595,17 @@ export class Context extends Data {
     // A group that the atlas made itself stands for the capability above it.
     const ids = nodes.map((x) => (x.implicit && !this.atlas.find(x.id) ? (x.parent?.id ?? x.id) : x.id))
     this.findings.push({ text, nodes: [...new Set(ids)] })
+  }
+  /** Say how many links of an opened part the picture does not show, because they leave the part. */
+  findCrossing() {
+    const { atlas } = this
+    const { crossing } = atlas
+    if (!crossing.length) return
+    const more = atlas.links.length ? ' more' : ''
+    const one = crossing.length === 1
+    this.find(
+      `${decimal(crossing.length)}${more} ${one ? 'link goes' : 'links go'} between ${atlas.name} and the rest of the model. This picture does not show ${one ? 'it' : 'them'}.`,
+    )
   }
   domainLegend() {
     this.legends.push({

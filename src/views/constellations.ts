@@ -211,6 +211,7 @@ export const constellations = defineView({
   title: 'Constellations',
   question: 'Which capabilities belong together, whatever the organisation chart says?',
   family: 'overview',
+  inner: true,
   limit: 130,
   most: 700,
   guide:

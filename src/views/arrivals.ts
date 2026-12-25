@@ -57,10 +57,14 @@ function read(data: Data) {
     importance = data.maybe('importance'),
     set = data.set('programmes')!
   const date = set.dated ? today(data) : undefined
-  const rows = new Map<Node, Row>()
+  const rows = new Map<string, Row>()
   const landed: Row[] = []
   const unknown: Node[] = []
-  for (const node of data.atlas.leaves) {
+  // A capability of an opened part can wait for one outside it, so all of the model is here.
+  const { atlas } = data
+  const all = atlas.wide.sets.get(set.id)!.items
+  for (const own of atlas.wide.leaves) {
+    const node = atlas.find(own.id) ?? own
     const a = now.of(node),
       b = goal.of(node)
     if (a === undefined || b === undefined) {
@@ -69,7 +73,7 @@ function read(data: Data) {
     }
     const gap = b - a
     const atTarget = gap <= 1e-9
-    const flights = atTarget ? [] : set.items.filter((i) => i.nodes.includes(node))
+    const flights = atTarget ? [] : all.filter((i) => i.nodes.includes(own)).map((i) => set.items[i.index])
     const last = flights.reduce<Item | undefined>(
       (x, y) => (x && (x.end ?? -Infinity) >= (y.end ?? -Infinity) ? x : y),
       undefined,
@@ -87,13 +91,13 @@ function read(data: Data) {
       status: atTarget ? 'landed' : !last ? 'no flight' : over ? 'late' : 'on time',
     }
     if (atTarget) landed.push(row)
-    else rows.set(node, row)
+    else rows.set(node.id, row)
   }
   // A capability cannot be ready before the ones that it needs. This looks one link back only.
   const holds = new Map<Row, Row[]>()
   if (data.has('links'))
-    for (const l of data.links) {
-      const [first, then] = [rows.get(l.from), rows.get(l.to)]
+    for (const l of atlas.wide.links) {
+      const [first, then] = [rows.get(l.from.id), rows.get(l.to.id)]
       if (first && then?.status === 'on time' && (first.time ?? Infinity) > (then.time ?? Infinity))
         holds.set(first, [...(holds.get(first) ?? []), then])
     }
@@ -108,7 +112,12 @@ function read(data: Data) {
         row.status = 'waits'
         row.waits = first
       }
-  return { rows: [...rows.values()], landed, unknown }
+  const here = (node: Node) => !!atlas.find(node.id)
+  return {
+    rows: [...rows.values()].filter((r) => here(r.node)),
+    landed: landed.filter((r) => here(r.node)),
+    unknown: unknown.filter(here),
+  }
 }
 const readOnce = (data: Data) =>
   data.atlas.memo(
@@ -219,6 +228,7 @@ export const arrivals = defineView({
       key: 'links',
       label: 'Links',
       kind: 'links',
+      whole: true,
       optional: true,
       hint: 'Add links between capabilities, to see which arrival waits for another one.',
     },

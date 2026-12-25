@@ -1,5 +1,5 @@
 import type { Atlas } from '../model/atlas.js'
-import { severity } from '../model/roles.js'
+import { supportOf } from '../model/support.js'
 import type { Item, ItemSet, Node } from '../model/types.js'
 
 /** One system as a tenant. It has a floor in each house where it does work. */
@@ -134,14 +134,14 @@ export function homesOf(atlas: Atlas, set: ItemSet): Homes {
     const layered = layers.size > 1
     const below = set.layers.length
     // A state such as "none" or "manual" says that there is no system, so nobody lives there.
-    const items = set.items.filter((i) => severity(i.state) < 3)
+    const items = set.items.filter((i) => supportOf(atlas, set, i) !== 3)
     const byIndex = new Map(
       items.map((item): [number, Tenant] => [
         item.index,
         {
           item,
           name: item.name,
-          leaves: severity(item.state) === 2,
+          leaves: supportOf(atlas, set, item) === 2,
           homes: item.nodes.length,
           platform: false,
           listed: false,
