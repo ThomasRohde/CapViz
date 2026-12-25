@@ -346,11 +346,19 @@ try {
   await page.waitForFunction(() => window.atlasApp.work.atlas.find('new-one'))
 
   // A large change keeps a version first, and the undo does not need it.
-  await page.evaluate(() => {
-    const { work } = window.atlasApp
-    work.edit([{ do: 'remove', id: work.atlas.domains[0].id }], 'Remove a domain')
-    return work.settled()
-  })
+  // A state that is a version already does not become one more.
+  const number = (await versions(page)).length
+  const cut = () =>
+    page.evaluate(() => {
+      const { work } = window.atlasApp
+      work.edit([{ do: 'remove', id: work.atlas.domains[0].id }], 'Remove a domain')
+      return work.settled()
+    })
+  await cut()
+  assert.equal((await versions(page)).length, number)
+  await page.click('#undo')
+  await rename(page, 'pricing', 'Price list')
+  await cut()
   assert.ok((await versions(page)).includes('Before: Remove a domain'))
 
   // Old automatic versions go. Named ones, and one for each day, week and month, stay.
