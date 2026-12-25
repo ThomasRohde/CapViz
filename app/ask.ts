@@ -36,8 +36,8 @@ class Asking {
   private rows: Row[] = []
   private active = -1
   private turn = 0
-  /** The answers on the screen are for older words. */
-  private late = false
+  /** The question of the answers on the screen. While a person types, it is an older one. */
+  private answered = ''
   /** A person pressed Enter before the answers were ready. */
   private eager = false
   private timer = 0
@@ -242,7 +242,7 @@ class Asking {
 
   private typed() {
     this.eager = false
-    this.late = true
+    this.list.setAttribute('aria-busy', 'true')
     if (this.panel.hidden) return this.open()
     clearTimeout(this.timer)
     this.timer = window.setTimeout(() => this.ask(), 110)
@@ -251,9 +251,10 @@ class Asking {
   /** Ask the words in the field, or ask for ideas. */
   private ask() {
     const question = this.input.value.trim()
-    this.late = !!question
+    this.list.setAttribute('aria-busy', 'true')
     if (question) this.wish(question)
     else {
+      this.answered = ''
       this.start(el('p', {}, 'Questions that your data can answer'))
       this.wait(ideas)
       this.wish()
@@ -317,7 +318,7 @@ class Asking {
   /** The answers to the words of the person. */
   private answers(asked: Asked, list?: Short) {
     const { about, unknown, answers, together } = asked
-    this.late = false
+    this.answered = asked.question
     const words = [...new Set(about.filter((a) => !list || a.kind !== 'data').map((a) => a.text))]
     const nothing = !answers.length && !list
     this.start(
@@ -411,11 +412,12 @@ class Asking {
     }
     this.mark(0, false)
     this.speak()
-    if (this.eager) this.choose(0)
+    if (this.eager && asked.question === this.input.value.trim()) this.choose(0)
   }
 
   /** All ideas or all answers are here. */
   private end() {
+    this.list.removeAttribute('aria-busy')
     for (const e of this.list.querySelectorAll('.soon')) e.remove()
     if (!this.rows.length && !this.input.value.trim())
       this.told.replaceChildren(
@@ -455,8 +457,9 @@ class Asking {
       this.mark((next + rows.length) % rows.length)
     } else if (e.key === 'Enter') {
       e.preventDefault()
+      const words = this.input.value.trim()
       if (this.panel.hidden) return this.open()
-      if (this.late && this.input.value.trim()) {
+      if (words && words !== this.answered) {
         clearTimeout(this.timer)
         this.eager = true
         this.ask()
