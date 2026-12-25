@@ -182,6 +182,7 @@ try {
   // The code that the app shows is real: run it.
   await page.goto(base + 'atlas/?view=fog&months=6&nothing=1&theme=dark')
   await view('fog')
+  await page.click('#more-open')
   await page.click('#code-open')
   await page.click('#code >> text=In Node')
   const code = await text('#code pre')
