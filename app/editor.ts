@@ -352,7 +352,14 @@ export class Editor {
     this.draw()
     if (old && this.stepped && !sheet.blank) {
       const ids = changed(old, sheet)
-      if (ids.length && !ids.includes(this.row ?? '')) this.go(ids[0])
+      if (ids.length && !ids.includes(this.row ?? '')) {
+        const list = tops(sheet, ids).map((n) => n.id)
+        this.go(list[0])
+        if (list.length > 1) this.pick(list, this.col)
+        this.bring()
+        this.paint()
+        this.mark()
+      }
     }
     this.stepped = false
     // The row with the focus can be away now, for example after an undo.
@@ -789,9 +796,12 @@ export class Editor {
     const id = this.row
     if (id === null || id === this.heard) return
     this.telling = window.setTimeout(() => {
-      if (this.row !== id || !this.sheet?.order.has(id)) return
-      this.heard = id
-      this.later.run('select', () => this.heard === id && this.sheet?.order.has(id) && this.select(id))
+      this.later.run('select', () => {
+        // The page has the old selection until this moment, so a change before it does not move the user back.
+        if (this.row !== id || !this.sheet?.order.has(id)) return
+        this.heard = id
+        this.select(id)
+      })
     }, 140)
   }
   /** The selected rows, in their order on the screen. */
@@ -804,6 +814,7 @@ export class Editor {
     const sheet = this.sheet!
     const n = sheet.node(id)
     if (!n) return
+    const had = this.grid.contains(document.activeElement)
     this.finish()
     if (!this.places.has(id)) {
       if (this.flat) this.sort(null)
@@ -818,6 +829,7 @@ export class Editor {
     this.bring(true)
     this.paint()
     this.mark()
+    if (had) this.focus()
   }
   /** For other parts of Atlas: go to a capability and show its row. */
   reveal(id: string) {
@@ -1292,7 +1304,7 @@ export class Editor {
 
   private key(e: KeyboardEvent) {
     if (this.cell && e.target === this.cell.input) return
-    if (!this.sheet) return
+    if (!this.sheet || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return
     const mod = e.ctrlKey || e.metaKey
     const name = this.column.kind === 'name'
     const i = this.places.get(this.row) ?? 0
@@ -2042,13 +2054,11 @@ export class Editor {
     this.after()
   }
   /** Select these rows, for example those that the user pasted. */
-  private pick(ids: readonly string[]) {
+  private pick(ids: readonly string[], col = 'name') {
     const all = ids.filter((id) => this.places.has(id))
-    if (!all.length) return this.focus()
-    this.put(all[0], 'name')
+    if (all.length) this.put(all[0], col)
     for (const id of all) this.picked.add(id)
     this.kept = new Set(all)
-    this.after()
   }
   /** After a move, the rows stay selected and on the screen. */
   private after() {
@@ -2137,7 +2147,6 @@ export class Editor {
         if (!this.change(mergeInto(sheet, ids, into.id), label)) return this.focus()
         toast('Merged ' + called(rest) + ' into ' + into.name)
         this.go(into.id)
-        this.heard = null
         this.tell()
         this.focus()
       },
@@ -2505,13 +2514,15 @@ export class Editor {
         this.copied = null
         if (within(sheet, n.id, ids)) return toast('Select a place outside the rows that you cut')
         this.move(ids, parent, sheet.kids(parent)[at]?.id ?? null)
-        return this.pick(tops(this.sheet!, ids).map((x) => x.id))
+        this.pick(tops(this.sheet!, ids).map((x) => x.id))
+        return this.after()
       }
       if (this.copied && same(this.copied) && this.copied.ids.every((id) => sheet.order.has(id))) {
         const made = copies(sheet, this.copied.ids, parent, at)
         const list = tops(sheet, this.copied.ids)
         this.change(made.edits, 'Paste ' + called(list))
-        return this.pick(made.ids)
+        this.pick(made.ids)
+        return this.after()
       }
       const cells = readCells(text)
       if (cells.length > 1 || cells[0]?.length > 1) return this.pasteRows(text, parent, at)
@@ -2584,6 +2595,7 @@ export class Editor {
     if (ids.length <= 60) for (const id of ids) this.opened.add(id)
     this.pastedNow(p.lines.length, wrong)
     this.pick([ids[0]])
+    this.after()
   }
   private pastedNow(n: number, wrong = 0) {
     this.draft = null

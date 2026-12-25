@@ -678,7 +678,7 @@ async function open() {
   }
   check()
   start()
-  window.atlasApp = { view: () => first, go, views: views.map((v) => v.id), work }
+  window.atlasApp = { view: () => first, go, views: views.map((v) => v.id), work, editor: table }
   if (embed) return
   rail.show(part(), state.dark, state.view)
   bar()
@@ -690,6 +690,6 @@ void open()
 declare global {
   interface Window {
     /** For tests and for a film of the app. It is there when the first view is drawn. */
-    atlasApp?: { view: () => Mounted; go: typeof go; views: readonly string[]; work: Work }
+    atlasApp?: { view: () => Mounted; go: typeof go; views: readonly string[]; work: Work; editor: Editor }
   }
 }
