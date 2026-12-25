@@ -155,8 +155,8 @@ const lines = (text: string) => text.split(/\n+/).flatMap((t) => t.trim() || [])
 
 const say: Record<Exclude<SlideReview['state'], 'same'>, string> = {
   changed: 'New headline',
-  false: 'Not true now',
-  gone: 'No picture now',
+  false: 'Not true',
+  gone: 'No picture',
 }
 
 class Panel {
@@ -180,6 +180,9 @@ class Panel {
     private readonly slides: Slides,
   ) {
     get('stages').closest('main')!.after(this.box)
+    // The slide gets another size with the window, and when a line above it comes or goes.
+    const { headline, texts, notes } = this.parts
+    new ResizeObserver(() => [headline, texts, notes].forEach(fit)).observe(this.parts.sheet)
     slides.on((content) => {
       if (this.shown) this.sync(content)
     })
@@ -325,6 +328,7 @@ class Panel {
       picture: el('div', { class: 'paper-view' }),
       empty: el('p', { class: 'paper-gone', hidden: true }),
       foot: el('p', { class: 'paper-foot' }),
+      sheet: el('article', { class: 'paper', 'aria-label': 'Slide' }),
       check: el('div', { class: 'deck-check', id: 'deck-check', role: 'status' }),
       template: el('p', { class: 'deck-template' }),
       live: el('p', { class: 'hush', role: 'status' }),
@@ -578,6 +582,7 @@ class Panel {
       ),
     )
     templateLine(p.template)
+    put(p.sheet, p.label, p.headline, el('div', { class: 'paper-in' }, p.picture, p.empty, p.texts), p.foot)
     this.box.replaceChildren(
       p.top,
       p.news,
@@ -612,14 +617,7 @@ class Panel {
             button('Open in Atlas', () => this.goto(), 'plain'),
             button('Take out', () => this.take(), 'plain'),
           ),
-          el(
-            'article',
-            { class: 'paper', 'aria-label': 'Slide' },
-            p.label,
-            p.headline,
-            el('div', { class: 'paper-in' }, p.picture, p.empty, p.texts),
-            p.foot,
-          ),
+          p.sheet,
           el(
             'div',
             { class: 'deck-under' },
@@ -678,96 +676,98 @@ class Panel {
     }
   }
 
+  /** The rows of the list, with what they show. A row that is still correct stays, so a click on it is not lost. */
+  private rows = new Map<string, { key: string; row: HTMLElement }>()
   /** The list of the slides, with a small picture of each one. */
   private strip() {
     const { list } = this.parts
     const all = this.slides.slides
-    const old = new Map(
-      [...list.querySelectorAll('img')].map((i) => [i.closest('li')!.dataset.slide, i.getAttribute('src')]),
-    )
     const focus = list.contains(document.activeElement)
       ? (document.activeElement as HTMLElement).dataset.do
       : undefined
-    list.replaceChildren(
-      ...all.map((s, i) => {
-        const state = this.slides.reviews.get(s.id)?.state ?? 'same'
-        const img = el('img', { alt: '', src: old.get(s.id) ?? undefined, draggable: 'false' })
-        void this.slides.shown(s).then(({ scene }) => {
-          if (scene) img.src = pictureOf(scene)
-        })
-        const on = s.id === this.at
-        const item = el(
-          'li',
-          { 'data-slide': s.id, class: on ? 'on' : undefined },
+    const rows = new Map<string, { key: string; row: HTMLElement }>()
+    for (const [i, s] of all.entries()) {
+      const state = this.slides.reviews.get(s.id)?.state ?? 'same'
+      const key = JSON.stringify([i, all.length, s.headline, state, s.id === this.at])
+      const old = this.rows.get(s.id)
+      rows.set(s.id, old?.key === key ? old : { key, row: this.row(s, i, state, old?.row) })
+      const img = rows.get(s.id)!.row.querySelector('img')!
+      void this.slides.shown(s).then(({ scene }) => {
+        const src = scene ? pictureOf(scene) : ''
+        if (src && img.getAttribute('src') !== src) img.src = src
+      })
+    }
+    this.rows = rows
+    const next: Element[] = [...rows.values()].map((r) => r.row)
+    if (this.taken)
+      next.push(
+        list.querySelector('.deck-taken') ??
           el(
-            'button',
-            {
-              type: 'button',
-              class: 'deck-pick',
-              'data-do': 'pick',
-              'aria-current': on && 'true',
-              'aria-label': `Slide ${i + 1}. ${s.headline}${state === 'same' ? '' : '. ' + say[state]}`,
-              title: 'Drag it, or use Alt and the arrow keys, to move the slide',
-              onclick: () => this.pick(s.id),
-              onkeydown: (e: KeyboardEvent) => this.stripKey(e, s.id, i),
-            },
-            el('span', { class: 'deck-number' }, i + 1),
-            el('span', { class: 'shot' }, img),
-            el(
-              'span',
-              { class: 'deck-words' },
-              s.headline || 'No headline',
-              state !== 'same' && el('em', { class: state }, say[state]),
-            ),
+            'li',
+            { class: 'deck-taken' },
+            el('span', {}, 'You took out a slide.'),
+            el('button', { type: 'button', class: 'plain', onclick: () => this.undo() }, 'Undo'),
           ),
-          on &&
-            all.length > 1 &&
-            el(
-              'span',
-              { class: 'deck-move' },
-              el(
-                'button',
-                {
-                  type: 'button',
-                  'data-do': 'up',
-                  'aria-label': 'Move the slide one place earlier',
-                  disabled: i === 0,
-                  onclick: () => this.move(s.id, i - 1),
-                },
-                icon(up),
-              ),
-              el(
-                'button',
-                {
-                  type: 'button',
-                  'data-do': 'down',
-                  'aria-label': 'Move the slide one place later',
-                  disabled: i === all.length - 1,
-                  onclick: () => this.move(s.id, i + 1),
-                },
-                icon(down),
-              ),
-            ),
-        )
-        item.addEventListener('pointerdown', (e) => this.drag(e, item, s.id, i))
-        return item
-      }),
-      ...(this.taken
-        ? [
-            el(
-              'li',
-              { class: 'deck-taken' },
-              el('span', {}, 'You took out a slide.'),
-              el('button', { type: 'button', class: 'plain', onclick: () => this.undo() }, 'Undo'),
-            ),
-          ]
-        : []),
-    )
+      )
+    if (next.length === list.children.length && next.every((e, i) => e === list.children[i])) return
+    list.replaceChildren(...next)
     if (focus)
       (
         list.querySelector<HTMLElement>(`.on [data-do="${focus}"]:not(:disabled)`) ??
         list.querySelector<HTMLElement>('.on .deck-pick')
       )?.focus()
+  }
+  private row(s: DeckSlide, i: number, state: SlideReview['state'], old?: HTMLElement) {
+    const last = this.slides.slides.length - 1
+    const on = s.id === this.at
+    const step = (to: number, name: 'up' | 'down', label: string) =>
+      el(
+        'button',
+        {
+          type: 'button',
+          'data-do': name,
+          'aria-label': label,
+          disabled: to < 0 || to > last,
+          onclick: () => this.move(s.id, to),
+        },
+        icon(name === 'up' ? up : down),
+      )
+    const src = old?.querySelector('img')?.getAttribute('src')
+    const row = el(
+      'li',
+      { 'data-slide': s.id, class: on && 'on' },
+      el(
+        'button',
+        {
+          type: 'button',
+          class: 'deck-pick',
+          'data-do': 'pick',
+          'aria-current': on && 'true',
+          'aria-label': `Slide ${i + 1}. ${s.headline}${state === 'same' ? '' : '. ' + say[state]}`,
+          title: 'Drag it, or use Alt and the arrow keys, to move the slide',
+          onclick: () => this.pick(s.id),
+          onkeydown: (e: KeyboardEvent) => this.stripKey(e, s.id, i),
+        },
+        el('span', { class: 'deck-number' }, i + 1),
+        el('span', { class: 'shot' }, el('img', { alt: '', src, draggable: 'false' })),
+        el(
+          'span',
+          { class: 'deck-words' },
+          state !== 'same' && el('em', { class: state }, say[state]),
+          s.headline || 'No headline',
+        ),
+      ),
+      on &&
+        last > 0 &&
+        el(
+          'span',
+          { class: 'deck-move' },
+          step(i - 1, 'up', 'Move the slide one place earlier'),
+          step(i + 1, 'down', 'Move the slide one place later'),
+        ),
+    )
+    row.addEventListener('pointerdown', (e) => this.drag(e, row, s.id, i))
+    return row
   }
 
   private pick(id: string) {
@@ -803,11 +803,11 @@ class Panel {
     const items = [...this.parts.list.querySelectorAll<HTMLElement>('li[data-slide]')]
     if (items.length < 2) return
     const boxes = items.map((x) => x.getBoundingClientRect())
+    // On a phone the list is a row.
     const wide = boxes[1].left > boxes[0].left + boxes[0].width / 2
-    const [start, size] = wide
-      ? [e.clientX, boxes[1].left - boxes[0].left]
-      : [e.clientY, boxes[1].top - boxes[0].top]
-    const axis = wide ? 'X' : 'Y'
+    const middle = boxes.map((r) => (wide ? r.left + r.width / 2 : r.top + r.height / 2))
+    const size = wide ? boxes[1].left - boxes[0].left : boxes[from].height
+    const start = wide ? e.clientX : e.clientY
     let to = from
     let on = false
     const stop = new AbortController()
@@ -819,10 +819,13 @@ class Panel {
         this.parts.list.classList.add('dragging')
         item.classList.add('held')
       }
-      to = Math.max(0, Math.min(items.length - 1, from + Math.round(way / size)))
+      const here = middle[from] + way
+      to = from
+      while (to < items.length - 1 && here > middle[to + 1]) to++
+      while (to > 0 && to <= from && here < middle[to - 1]) to--
       items.forEach((x, i) => {
         const shift = i === from ? way : i > from && i <= to ? -size : i < from && i >= to ? size : 0
-        x.style.transform = shift ? `translate${axis}(${shift}px)` : ''
+        x.style.transform = shift ? `translate${wide ? 'X' : 'Y'}(${shift}px)` : ''
       })
     }
     const end = (cancel: boolean) => {
@@ -833,8 +836,9 @@ class Panel {
       const eat = (c: Event) => c.stopPropagation()
       addEventListener('click', eat, { capture: true })
       setTimeout(() => removeEventListener('click', eat, { capture: true }))
-      if (cancel || to === from) this.strip()
-      else {
+      for (const x of items) x.style.transform = ''
+      item.classList.remove('held')
+      if (!cancel && to !== from) {
         this.move(id, to)
         this.sync(true)
       }
@@ -849,35 +853,40 @@ class Panel {
     })
   }
 
-  /** What is new in the data, above the slides. */
+  /** The new headlines, above the slides. The list has a mark at each slide that needs a look. */
   private news() {
-    const list = this.slides.news
-    const count = (state: SlideReview['state']) => list.filter((r) => r.state === state).length
-    const [fresh, wrong, gone] = [count('changed'), count('false'), count('gone')]
-    const says = [
-      fresh && `${fresh === 1 ? 'One headline is' : fresh + ' headlines are'} new.`,
-      wrong &&
-        `${wrong === 1 ? 'One slide has a text of yours that is' : wrong + ' slides have a text of yours that is'} not true now.`,
-      gone && `${gone === 1 ? 'One slide has' : gone + ' slides have'} no picture now.`,
-    ].filter(Boolean)
+    const fresh = this.slides.news.filter((r) => r.state === 'changed').length
     const { news } = this.parts
-    news.hidden = !says.length && !this.word
-    news.replaceChildren(
-      ...(says.length
-        ? [
-            el('span', {}, el('b', {}, 'The data changed. '), says.join(' ')),
-            ...(fresh
-              ? [
-                  el(
-                    'button',
-                    { type: 'button', class: 'solid', onclick: () => void this.takeAll() },
-                    fresh === 1 ? 'Take the new headline' : 'Take all new headlines',
-                  ),
-                ]
-              : []),
-          ]
-        : []),
-      ...(this.word ? [el('span', {}, this.word)] : []),
+    news.hidden = !fresh && !this.word
+    put(
+      news,
+      fresh > 0 &&
+        el(
+          'span',
+          {},
+          el('b', {}, 'The data changed. '),
+          fresh === 1 ? 'One slide has a new headline.' : `${fresh} slides have a new headline.`,
+        ),
+      fresh > 0 &&
+        el(
+          'button',
+          { type: 'button', class: 'solid', onclick: () => void this.takeAll() },
+          fresh === 1 ? 'Take the new headline' : 'Take all new headlines',
+        ),
+      this.word && el('span', {}, this.word),
+      this.word &&
+        el(
+          'button',
+          {
+            type: 'button',
+            class: 'plain',
+            onclick: () => {
+              this.word = ''
+              this.news()
+            },
+          },
+          'Close',
+        ),
     )
   }
   private async takeAll() {
@@ -960,13 +969,14 @@ class Panel {
         ...[...(own ? [checked] : []), ...wrongTexts].flatMap((c) =>
           (faults(c).length ? faults(c) : []).map((q) => el('p', {}, el('q', {}, q.text), ' ', q.because)),
         ),
+        own && now && el('p', {}, 'The headline of CapViz: ' + now.text),
         el(
           'div',
           { class: 'deck-act' },
           own &&
             checked.corrected &&
             act('Use: ' + checked.corrected, () => set(checked.corrected!, true), 'solid'),
-          own && now && act('Use the headline of CapViz: ' + now.text, () => void this.takeNew(review)),
+          own && now && act('Use the headline of CapViz', () => void this.takeNew(review)),
           wrongTexts.length > 0 && act('Use the sentences of CapViz', () => this.plainTexts()),
         ),
       )

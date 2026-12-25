@@ -70,7 +70,7 @@ export function show(stage: Stage, slides: Slides) {
     talk,
     button('End the show (Escape)', 'End', () => end()),
   )
-  const said = el('p', { class: 'hush', role: 'status' })
+  const heard = el('p', { class: 'hush', role: 'status' })
   const screen = el(
     'div',
     { class: 'show-screen' },
@@ -92,7 +92,7 @@ export function show(stage: Stage, slides: Slides) {
     screen,
     notes,
     tools,
-    said,
+    heard,
   )
 
   // The pages -------------------------------------------------------------------------------------
@@ -128,6 +128,7 @@ export function show(stage: Stage, slides: Slides) {
   function answersPage() {
     const all = pages.flatMap((p, i) => (p.slide ? [{ p, i }] : []))
     list.style.setProperty('--n', String(all.length))
+    list.style.setProperty('--long', String(Math.max(60, ...all.map(({ p }) => p.shown!.title.length))))
     list.replaceChildren(
       el('p', { class: 'show-label' }, deck.title),
       el('h1', {}, 'The answer on one page'),
@@ -199,21 +200,14 @@ export function show(stage: Stage, slides: Slides) {
     // The first page and the list have no number of a slide, so the count is that of the pages of the show.
     place.textContent = `${at + 1} / ${pages.length}`
     line.style.width = (100 * at) / Math.max(1, pages.length - 1) + '%'
-    notes.replaceChildren(
-      ...(now.slide
-        ? now.shown!.notes.split('\n').map((t) => el('p', {}, t))
-        : [
-            el(
-              'p',
-              {},
-              now.kind === 'cover'
-                ? 'The first page.'
-                : 'Each sentence has its own page. Select one to go there.',
-            ),
-          ]),
-    )
+    // The words of the person come first, and they are larger than the notes of CapViz.
+    const own = now.slide?.notes?.trim() ? now.slide.notes.trim().split('\n').length : 0
+    const said = now.shown?.notes.split('\n') ?? [
+      now.kind === 'cover' ? 'The first page.' : 'Each sentence has its own page. Select one to go there.',
+    ]
+    notes.replaceChildren(...said.map((t, i) => el('p', { class: i < own && 'own' }, t)))
     notes.scrollTop = 0
-    said.textContent = now.shown?.title ?? (now.kind === 'cover' ? deck.title : 'The answer on one page')
+    heard.textContent = now.shown?.title ?? (now.kind === 'cover' ? deck.title : 'The answer on one page')
   }
   /** The last page: tell that there is no next one. */
   function blink() {

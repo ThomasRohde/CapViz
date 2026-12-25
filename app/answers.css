@@ -358,7 +358,7 @@ body.decking {
 }
 .deck-side {
   overflow: auto;
-  padding: 2px 10px 24px 14px;
+  padding: 5px 10px 24px 14px;
   scrollbar-width: thin;
   scrollbar-color: var(--rule) transparent;
 }
@@ -402,7 +402,6 @@ body.decking {
 }
 .deck-words {
   display: -webkit-box;
-  max-height: 72px;
   overflow: hidden;
   font: 600 14px/1.27 var(--narrow);
   -webkit-box-orient: vertical;
@@ -422,10 +421,6 @@ body.decking {
   display: flex;
   gap: 2px;
 }
-.deck-list .on .deck-words {
-  max-height: 54px;
-  -webkit-line-clamp: 3;
-}
 .deck-list .on .deck-pick {
   padding-bottom: 32px;
 }
@@ -443,7 +438,7 @@ body.decking {
 .dragging li {
   transition: transform 0.18s;
 }
-.dragging .held {
+.dragging li.held {
   z-index: 2;
   background: var(--page);
   box-shadow: 0 6px 24px #04151d40;
@@ -487,19 +482,21 @@ body.decking {
 .deck-main {
   container-type: size;
   overflow: auto;
-  padding: 2px 24px 28px 12px;
+  padding: 5px 24px 28px 12px;
 }
 /* The slide has the shape of the file, and all of it is visible with the line below it. */
 .deck-main > * {
-  --w: min(100cqw - 36px, (100cqh - 152px) * 1.7778);
+  --w: min(100cqw - 36px, (100cqh - 158px) * 1.7778);
   --u: calc(max(620px, var(--w)) / 100);
   width: calc(100 * var(--u));
   max-width: 100%;
 }
 .deck-tools {
   display: flex;
+  align-items: center;
   gap: 20px;
   height: 28px;
+  padding-bottom: 6px;
   font-size: 14px;
 }
 .deck-tools .deck-place {
@@ -533,8 +530,8 @@ body.decking {
 .paper .paper-head {
   flex: none;
   width: calc(100% + 16px);
-  margin: 0 -8px calc(1.2 * var(--u));
-  padding: 0 8px;
+  margin: 1px -8px calc(1.2 * var(--u));
+  padding: 1px 8px 2px;
   font-size: max(17px, 2.35 * var(--u));
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -680,7 +677,8 @@ body.decking {
 .send h2 {
   margin: 0 30px 10px 0;
 }
-.send p + p {
+.send p + p,
+.send-says + p {
   margin-top: 10px;
 }
 .send-file {
@@ -852,12 +850,11 @@ body.decking {
   align-items: flex-end;
   justify-content: space-between;
   gap: calc(0.7 * var(--u));
-  height: calc(34 * var(--u));
 }
 .show-blocks span {
   flex: 1;
   max-width: calc(2.4 * var(--u));
-  height: calc(var(--n) * 1.86 * var(--u));
+  height: calc((var(--n) * 1.86 - 0.4) * var(--u));
   background: repeating-linear-gradient(
     to top,
     var(--c) 0 calc(1.5 * var(--u)),
@@ -918,7 +915,8 @@ body.decking {
 }
 .show-list b {
   overflow: hidden;
-  font-size: calc(var(--row) * 0.335);
+  /* All sentences have the same size, and the longest one fits on its line. */
+  font-size: min(var(--row) * 0.335, 172 * var(--u) / var(--long));
   font-weight: 650;
   letter-spacing: -0.015em;
   line-height: 1.25;
@@ -958,6 +956,7 @@ body.decking {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  border-radius: calc(0.5 * var(--u));
 }
 .show-page.alone .show-view {
   grid-column: 1 / -1;
@@ -1057,6 +1056,17 @@ body.decking {
 }
 .show-notes p + p {
   margin-top: 0.4em;
+}
+.show-notes p:not(.own) {
+  color: #9db4bd;
+  font-size: 0.86em;
+}
+.show-notes .own {
+  color: #fff;
+  font-weight: 500;
+}
+.show-notes .own + p:not(.own) {
+  margin-top: 1em;
 }
 
 @media (max-width: 1240px) {
@@ -1237,6 +1247,7 @@ body.decking {
     padding: 12px 0;
   }
   .show-list b {
+    font-size: 18px;
     white-space: normal;
   }
   .show-list small {

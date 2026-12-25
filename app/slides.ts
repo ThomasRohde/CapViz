@@ -63,8 +63,11 @@ export class Slides {
     this.load()
     stage.work.on(({ reason }) => {
       if (reason === 'open') this.load()
-      // Letters of a name come fast after each other, and one look at the end is enough.
-      else this.look(300)
+      else {
+        // Letters of a name come fast after each other, and one look at the end is enough.
+        this.look(300)
+        if (this.deck) this.tell(true)
+      }
     })
   }
 
