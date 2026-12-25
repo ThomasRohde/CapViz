@@ -32,7 +32,7 @@ export function drawLead({ c, season, plan, sea, step, time, chosen }: Stage): C
   const target = 'Target ' + write(goal, digits)
   const right = c.width - c.text.width(target, small, 700) - hull * 0.34 - 12
   const low = Math.min(now, goal, before ?? now),
-    high = Math.max(now, goal, before ?? now)
+    high = Math.max(now, goal, before ?? now, placeAt(fleet, never)!)
   const start = left + hull + 16
   const at = (v: number) =>
     high - low > 1e-9 ? start + ((v - low) / (high - low)) * (right - start) : right
@@ -48,7 +48,8 @@ export function drawLead({ c, season, plan, sea, step, time, chosen }: Stage): C
 
   // The words of the buoys: first the chosen project, then the last one, and then the largest steps. A buoy
   // without room has no words.
-  const taken: [number, number][] = []
+  const taken: [number, number][] = [[end, end + hull * 0.27]]
+  const limit = done > end + 1 ? c.width : end - 6
   const ends = season.items.filter((i) => endOf(i) > time)
   const groups = together(ends, (i) => bow(endOf(i)), 12)
   const rank = new Map(
@@ -74,7 +75,7 @@ export function drawLead({ c, season, plan, sea, step, time, chosen }: Stage): C
       const lines = linesOf(m).slice(from)
       const half = Math.max(...lines.map((l) => c.text.width(l, small, isOwn(m) ? 700 : 500))) / 2
       const [a, b] = [m.x - half, m.x + half]
-      if (a < x + 5 || b > end - 6 || taken.some((t) => a < t[1] + 8 && b > t[0] - 8)) continue
+      if (a < x + 5 || b > limit || taken.some((t) => a < t[1] + 8 && b > t[0] - 8)) continue
       taken.push([a, b])
       signs.set(m, lines)
     }
@@ -99,7 +100,7 @@ export function drawLead({ c, season, plan, sea, step, time, chosen }: Stage): C
   const missing = season.planned ? share + '% of the gap has no project' : 'No project is known'
   const wide = c.text.width(missing, small, 700)
   // The last buoy can have words above the course.
-  const free = Math.max(x, done, ...taken.map((t) => t[1])) + 12
+  const free = Math.max(x, done, ...taken.slice(1).map((t) => t[1])) + 12
   const middle = (free + end) / 2
   return [
     text,
@@ -109,7 +110,11 @@ export function drawLead({ c, season, plan, sea, step, time, chosen }: Stage): C
     ],
     wake(from, x, y, hull, sea),
     from < x - hull && ghost(from, y, 3.4, c.quiet, sea.water),
-    course(x, done, y, [], { stroke: c.ink, 'stroke-width': 2 }),
+    // The course has a hole for the word at the flag, when it goes past it.
+    course(x, done, y, [{ x: end + hull * 0.3 + 8, width: c.text.width(target, small, 700) }], {
+      stroke: c.ink,
+      'stroke-width': 2,
+    }),
     end > done + 4 &&
       course(done + 6, end, y, [], {
         stroke: season.planned ? alert : c.quiet,

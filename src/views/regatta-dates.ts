@@ -85,7 +85,11 @@ export function datesOf(
     }
     const before = row.goal - 5,
       // Behind the flag, and behind the place where the boat was, if it went back.
-      after = Math.max(row.goal + (row.flag ? hull * 0.32 : 12) + 5, (row.before ?? 0) + 5)
+      after = Math.max(
+        row.goal + (row.flag ? hull * 0.32 : 12) + 5,
+        (row.before ?? 0) + 5,
+        (row.buoys[row.buoys.length - 1]?.x ?? 0) + buoyOf(hull) + 3.5,
+      )
     // A date starts a little after its buoy, which is larger on a large drawing.
     const beside = buoyOf(hull) + 3.5
     const buoys = row.buoys.filter((b) => timeOf(b) > time)

@@ -106,14 +106,13 @@ const crewOf = (parts: Part[], now: number | undefined, goal: number | undefined
 })
 
 /**
- * The maturity of a boat at a time. It is a mean over its parts, as the model combines maturity, and a
- * project cannot bring a boat past its target.
+ * The maturity of a boat at a time. It is a mean over its parts, as the model combines maturity. No project
+ * brings a part past its own target. But the mean can pass the mean target, when other parts are above theirs.
  */
 export function placeAt(boat: Crew, time: number): number | undefined {
-  const { now, goal, moved, known } = boat
+  const { now, moved, known } = boat
   if (now === undefined) return undefined
-  const gain = sum(moved.map((p) => gained(p, time))) / Math.max(1, known)
-  return Math.min(now + gain, Math.max(now, goal ?? Infinity))
+  return now + sum(moved.map((p) => gained(p, time))) / Math.max(1, known)
 }
 
 /** `idle` is a boat of a model without projects: nobody knows if it has wind. */
@@ -127,7 +126,7 @@ export function windAt(
   const place = placeAt(boat, time)
   if (place === undefined || boat.goal === undefined) return { state: 'unknown', wind: 0 }
   const work = sum(boat.moved.map((p) => p.gap - gained(p, time)))
-  if (boat.goal - place <= eps) return { state: 'arrived', wind: 0 }
+  if (boat.goal - place <= eps && work <= eps) return { state: 'arrived', wind: 0 }
   if (!known) return { state: 'idle', wind: 0 }
   if (work <= eps) return { state: 'calm', wind: 0 }
   const rest = sum(boat.parts.map((p) => (p.legs.length ? 0 : p.gap)))

@@ -263,7 +263,9 @@ function scaleOf(
     t = c.measure('target')
   const floor = Math.min(m.low, t.low),
     span = Math.max(m.high, t.high) - floor || 1
-  const values = slots.flatMap(({ boat: b }) => [b.now, b.goal, b.before].filter((v) => v !== undefined))
+  const values = slots.flatMap(({ boat: b }) =>
+    [b.now, b.goal, b.before, b.stops[b.stops.length - 1]?.place].filter((v) => v !== undefined),
+  )
   const high = values.length ? Math.max(...values) : floor + span
   const room = o.width - o.right
   let unit = room / (span * 0.35)

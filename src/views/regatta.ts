@@ -300,31 +300,29 @@ function legend({ c, season, sea }: Stage) {
   const boat = (label: string, state: State, wind = 0) =>
     art(label, 24, moved(22, 21, ...yacht(17, state, wind, look)))
   const states = new Set(season.boats.map((b) => windAt(season, b, season.today).state))
-  if (states.has('wind')) boat('Its gap has a project', 'wind', 1)
-  if (states.has('calm')) boat('No project', 'calm')
-  if (states.has('idle')) boat('No project is known', 'idle')
-  const past = season.boats.some((b) => (b.now ?? -Infinity) > (b.goal ?? Infinity))
-  if (states.has('arrived')) boat(past ? 'At the target or past it' : 'At the target', 'arrived')
-  if (season.planned && season.parts.some((p) => p.gap > 0 && !p.legs.length))
+  if (states.has('wind')) boat('With a project', 'wind', 1)
+  // Limp sails and a dashed line say the same, so they are one sign.
+  const calm = states.has('calm')
+  if (calm || (season.planned && season.parts.some((p) => p.gap > 0 && !p.legs.length)))
     art(
-      'Part without a project',
-      28,
-      course(1, 28, 13, [], {
+      'No project',
+      calm ? 42 : 24,
+      calm && moved(20, 21, ...yacht(17, 'calm', 0, look)),
+      course(calm ? 23 : 1, calm ? 42 : 24, calm ? 20.5 : 13, [], {
         stroke: c.theme.alert,
         'stroke-width': 1.8,
         'stroke-dasharray': '1.5 4',
         'stroke-linecap': 'round',
       }),
     )
+  if (states.has('idle')) boat('No project is known', 'idle')
+  const past = season.boats.some((b) => (b.now ?? -Infinity) > (b.goal ?? Infinity))
+  if (states.has('arrived')) boat(past ? 'At the target or past it' : 'At the target', 'arrived')
   if (season.items.length) art('End of a project', 12, buoy(6, 13, 3.6, sea, c.ink))
   art('Target', 14, flag(3, 20, 20, sea, c.ink))
   // The signs stay the same when the time goes on, so that the water does not move.
   if (season.history || season.moments.length > 1)
-    art(
-      season.history ? 'Way since the earlier version' : 'Way since today, at a later time',
-      34,
-      wake(1, 34, 14, 17, sea),
-    )
+    art(season.history ? 'Way since the earlier version' : 'Way since today', 34, wake(1, 34, 14, 17, sea))
   if (season.history) {
     const back = season.boats.some((b) => (b.before ?? -Infinity) > (b.now ?? Infinity))
     if (back) art('Went back', 26, drift(24, 1, 14, 22, c.theme.alert))
