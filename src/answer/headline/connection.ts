@@ -406,12 +406,20 @@ const shockwave: Teller = (t) => {
     out.push(say(text, [from, ...list], how(rule), columns, rows(list)))
 
   if (leaves.length < 2) return []
+  const late = Math.min(...leaves.flatMap((l) => (l === from ? [] : (time.get(l) ?? []))), Infinity)
   if (!hit.length)
     return [
       say(
-        told(t, `if ${name} stays down, no other ${leaf[0]} stops`),
+        told(
+          t,
+          `if ${name} stays down, no other ${leaf[0]} stops${late < Infinity ? ` within ${timed ? longTime(end) : count(end, 'step')}` : ''}`,
+        ),
         [from],
-        how('No link leads from it to another one.'),
+        how(
+          late < Infinity
+            ? `The first other one stops after ${timed ? longTime(late) : count(late, 'step')}.`
+            : 'No link leads from it to another one.',
+        ),
       ),
     ]
   if (now < end) {
@@ -745,12 +753,18 @@ const bedrock: Teller = (t) => {
     noun === 'capability'
       ? ''
       : ` A ${noun} stands on a ${system} that carries one or more of its capabilities.`
-  const how = (rule: string) => rule + stands + combinedNote(t)
+  const how = (rule: string) => rule + stands + doubt + combinedNote(t)
   const itemRow = (i: Item): ProofRow => ({ name: i.name, values: [on.get(i)!.length, i.state] })
   const itemColumns = [`Number of ${nouns}`, 'State']
   const text = (words: string) => told(t, words, true)
   const out: Headline[] = []
   const stated = items.some((i) => i.state)
+  // CapViz does not know each word for a state, and then nobody can say that the support goes on.
+  const strange = items.filter((i) => i.state && !severity(i.state) && !fine.test(i.state))
+  const words = [...new Set(strange.map((i) => plain(i.state!)))]
+  const doubt = strange.length
+    ? ` CapViz does not know the state of ${counting(kind)(strange.length)}: ${listed(words, 6)}.`
+    : ''
   const ends = items.filter((i) => severity(i.state) === 2)
   const old = items.filter((i) => severity(i.state) === 1)
 
@@ -851,19 +865,23 @@ const bedrock: Teller = (t) => {
             ),
         ),
       )
-  } else if (stated) {
+  } else if (stated && (old.length || !strange.length)) {
     const { above, rows, columns: names1 } = group(old, 'that are ageing')
     out.push(
       say(
         old.length
           ? fit(
+              ...(strange.length || items.length < 2
+                ? []
+                : [
+                    told(
+                      t,
+                      `no ${system} is at the end of its support, but ${old.length < items.length ? `${old.length} of ${items.length}` : 'all'} ${one(old.length, 'is', 'are')} ageing, below ${share(above.length)}`,
+                    ),
+                  ]),
               told(
                 t,
-                `no ${system} is at the end of its support, but ${old.length} of ${items.length} ${one(old.length, 'is', 'are')} ageing, below ${share(above.length)}`,
-              ),
-              told(
-                t,
-                `${old.length} of ${allSystems(items.length)} ${one(old.length, 'is', 'are')} ageing, and ${share(above.length)} ${one(above.length, 'stands', 'stand')} on ${one(old.length, 'it', 'them')}`,
+                `${part(old.length, items.length, kind)} ${one(old.length, 'is', 'are')} ageing, and ${share(above.length)} ${one(above.length, 'stands', 'stand')} on ${one(old.length, 'it', 'them')}`,
               ),
             )
           : told(
@@ -1123,7 +1141,7 @@ const iceberg: Teller = (t) => {
         : text(`${viewer} does not see ${under.length} of the ${capabilities(leaves.length)}`),
       under,
       size
-        ? `The sum of the ${under.length} rows is ${size.text(total(under.map(worth)))} of ${size.text(all)}. ${rule}${note}`
+        ? `The sum of the ${under.length > 1 ? under.length + ' rows' : 'one row'} is ${size.text(total(under.map(worth)))} of ${size.text(all)}. ${rule}${note}`
         : `The rows are the ${capabilities(under.length)}. ${rule}${note}`,
       columns,
       heavy(under).map(row),
@@ -1397,15 +1415,15 @@ const division: Teller = (t) => {
       ? say(
           fit(
             text(
-              `if ${name} leaves, ${capabilities(n)} ${one(n, 'needs', 'need')} a copy and ${dependencies(s.cuts)} must be cut`,
+              `if ${name} leaves, ${capabilities(n)} ${one(n, 'needs', 'need')} a copy and ${s.cuts ? dependencies(s.cuts) : 'no ' + link[0]} must be cut`,
               false,
             ),
             text(
-              `without ${name}, ${capabilities(n)} ${one(n, 'needs', 'need')} a copy and ${dependencies(s.cuts)} must be cut`,
+              `without ${name}, ${capabilities(n)} ${one(n, 'needs', 'need')} a copy and ${s.cuts ? dependencies(s.cuts) : 'no ' + link[0]} must be cut`,
               false,
             ),
             text(
-              `${name} can leave only with ${count(n, 'copy', 'copies')} and ${dependencies(s.cuts)} to cut`,
+              `${name} can leave only with ${count(n, 'copy', 'copies')} and ${s.cuts ? dependencies(s.cuts) : 'no ' + link[0]} to cut`,
             ),
           ),
           s.copies.map((x) => x.node),
@@ -1430,7 +1448,7 @@ const division: Teller = (t) => {
       say(
         fit(
           text(
-            `${plain(x.name)} is the easiest ${kind} to separate: ${k ? `${count(k, 'copy', 'copies')} and ${dependencies(x.cuts)} to cut` : 'it needs no copy'}`,
+            `${plain(x.name)} is the easiest ${kind} to separate: ${k ? `${count(k, 'copy', 'copies')} and ${x.cuts ? dependencies(x.cuts) : 'no ' + link[0]} to cut` : 'it needs no copy'}`,
           ),
           text(
             `${plain(x.name)} is the easiest ${kind} to separate, with ${k ? count(k, 'copy', 'copies') : 'no copy'}`,
@@ -1649,6 +1667,9 @@ const pinball: Teller = (t) => {
   }
   return out
 }
+
+/** The words for a system in good order. Another word that CapViz does not know can also be a bad one. */
+const fine = /^(ok|supported|active|strategic|invest|green|live|current|tolerate|good)$/i
 
 /** The headlines of the views of the family `connection`, by the id of the view. */
 export const connection = ready({

@@ -71,7 +71,7 @@ export function half(part: number, all: number) {
   return p >= 0.5 - 1e-9 && p < 0.515 ? 'half' : p >= 0.485 && p < 0.5 ? 'almost half' : share(part, all)
 }
 /** A number for a cell of a proof, without the noise of the computer. */
-export const cell = (v: number | undefined) => (v === undefined ? undefined : Number(v.toPrecision(6)))
+export const cell = (v: number | undefined) => (v === undefined ? undefined : Number(v.toPrecision(12)))
 /** A number that CapViz made, such as a mean or a percentage: two decimals are enough to make it again. */
 export const neat = (v: number) => Number(Math.abs(v) < 1 ? v.toPrecision(3) : v.toFixed(2))
 /** The place of a value on its scale, from 0 to 1, as a sum that a spreadsheet can do. */

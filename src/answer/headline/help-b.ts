@@ -25,7 +25,7 @@ export function fit(...texts: readonly string[]) {
 }
 
 /** The words of CapViz that can stand before a name. */
-const small = /^(the |all |both |no )/
+const small = /^(the|all|both|no|none|neither|one|more|less|only|at|each|in|if|a|an) /
 /**
  * A sentence that is also true without the picture, because it names the opened part first. `words` starts with a
  * small letter, or with a name when `named` is true.

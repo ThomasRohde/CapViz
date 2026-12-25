@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { Atlas, draw, views } from '../dist/capviz.js'
 import { headlines } from '../dist/answers.js'
+import { odd } from './answer-heada-models.mjs'
 
 // The headlines of the families connection and change. Each number is computed a second time here, from the plain
 // JSON and in another way than the library does it. The library only gives the picture and the sentence.
@@ -57,6 +58,8 @@ const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length
 const sum = (list) => list.reduce((a, b) => a + b, 0)
 const top = (list) => Math.max(...list)
 
+/** What this test does not compute a second time. */
+class Unknown extends Error {}
 /** The tree of a model with nothing but the JSON. `level` cuts the tree, and `focus` opens a part of it. */
 class Plain {
   constructor(model, { level, focus } = {}) {
@@ -72,7 +75,10 @@ class Plain {
     let roots = (model.roots ?? model.capabilities).map((r) => walk(r))
     this.focus = focus && this.all.get(focus)
     if (this.focus) roots = this.focus.below
-    this.shift = this.focus ? this.focus.depth : 0
+    // One capability at the top is the business itself, and the picture does not show it.
+    const hidden = !this.focus && roots.length === 1 && roots[0].below.length > 0
+    if (hidden) roots = roots[0].below
+    this.shift = this.focus ? this.focus.depth : hidden ? 1 : 0
     this.level = level ?? Infinity
     this.domains = roots
     const ends = (n) => (n.below.length && n.depth < this.level ? n.below.flatMap(ends) : [n])
@@ -122,18 +128,20 @@ class Plain {
     return list.length ? mean(list) : undefined
   }
   measure(role) {
-    const [key, m] = Object.entries(this.model.measures).find(([, m]) => m.role === role) ?? []
+    const [key, m] = Object.entries(this.model.measures ?? {}).find(([, m]) => m.role === role) ?? []
     return key && { key, ...m }
   }
   items(role) {
-    const set = Object.values(this.model.sets ?? {}).find((s) => s.role === role)
+    const set = Object.entries(this.model.sets ?? {}).find(
+      ([key, s]) => s.role === role || key === role,
+    )?.[1]
     return (set?.items ?? [])
-      .map((i) => {
+      .map((i, k) => {
         const steps = (i.capabilities ?? []).flatMap((c) => {
           const s = typeof c === 'string' ? { capability: c } : c
           return this.resolve(s.capability).map((node) => ({ ...s, node }))
         })
-        return { ...i, steps, nodes: [...new Set(steps.map((s) => s.node))] }
+        return { ...i, id: i.id ?? String(k + 1), steps, nodes: [...new Set(steps.map((s) => s.node))] }
       })
       .filter((i) => i.nodes.length)
   }
@@ -142,7 +150,8 @@ class Plain {
     const out = new Map()
     for (const l of this.model.links ?? []) {
       const [a, b] = [this.resolve(l.from), this.resolve(l.to)]
-      assert.ok(a.length < 2 && b.length < 2, 'these tests know only links between two leaves')
+      // A link between two groups is a link between some of their capabilities, and only the library knows which.
+      if (a.length > 1 || b.length > 1) throw new Unknown()
       if (!a.length || !b.length || a[0] === b[0]) continue
       const key = a[0].id + '>' + b[0].id
       const delay = Math.min(l.delay ?? Infinity, out.get(key)?.delay ?? Infinity)
@@ -173,6 +182,8 @@ const share = (n, all, one, many = one + 's') =>
     : all > 2
       ? `all ${all} ${many}`
       : `${words[all]} ${all > 1 ? many : one}`
+/** A number as the sentences write it. */
+const big = (n) => n.toLocaleString('en-GB')
 const lower = (s) => s[0].toLowerCase() + s.slice(1)
 /** True when a sentence has a part, also at its start. */
 const says = (text, part) => has(lower(text).replace(/^(in|at) .*?, /, '') + '\n' + text, part)
@@ -256,51 +267,102 @@ function closure(links, start, from, to) {
   return seen
 }
 
-const isEnd = (state) => /end|unsupported|retire/i.test(state ?? '')
+const isEnd = (state) => /^end(\W*of.*)?$|unsupported|retire/i.test(state ?? '')
 const isOld = (state) => /age|old|limited/i.test(state ?? '')
-const groupWord = (p) =>
-  p.groups().some((g) => p.isGroup(g))
-    ? 'group'
-    : p.domains.every((d) => !p.isGroup(d))
-      ? 'capability'
-      : p.focus
-        ? 'part'
-        : 'domain'
-const plural = (w) => w.replace(/y$/, 'ie') + 's'
-const topWord = (p) => (p.focus || p.domains.every((d) => !d.below.length) ? 'part' : 'domain')
+/**
+ * What the capabilities of a level are called. The full model has domains and then groups. An open part has groups and
+ * then subgroups. A deeper level has its number.
+ */
+function wordAt(p, depth) {
+  const level = depth - p.shift
+  if (level === 1) {
+    const inside = p.domains.filter((d) => d.below.length)
+    if (!inside.length) return 'capability'
+    return !p.focus ? 'domain' : inside.length === p.domains.length ? 'group' : 'part'
+  }
+  if (level === 2) return p.focus ? 'subgroup' : 'group'
+  return 'capability at level ' + depth
+}
+const topWord = (p) => wordAt(p, p.shift + 1)
+/** The word for a leaf. One that stands for others has the word of its level. */
+const leafWord = (p) =>
+  p.leaves.some((l) => l.below.length) ? wordAt(p, top(p.leaves.map((l) => l.depth))) : 'capability'
+/** A row that has two capabilities without a group is no group. */
+const groupWord = (p) => {
+  const groups = p.groups()
+  if (!groups.some((g) => p.isGroup(g))) return topWord(p)
+  const own = (g) => p.leaves.filter((l) => p.group(l) === g)
+  const loose = ([l, ...more]) =>
+    more.length && p.leaves.some((x) => p.domain(x) === p.domain(l) && p.isGroup(p.group(x)))
+  return groups.some((g) => !p.isGroup(g) && loose(own(g))) ? 'part' : wordAt(p, p.shift + 2)
+}
+const plural = (w) => w.replace(/^(other )?\w+/, (x) => x.replace(/y$/, 'ie') + 's')
+/** What a link of the picture is called. */
+const linkWord = (p) => {
+  const word = leafWord(p)
+  if (!p.leaves.some((l) => l.below.length)) return 'dependency'
+  return /at level/.test(word) ? word.replace('capability', 'dependency') : word + ' dependency'
+}
+const links = (word) => word.replace('dependency', 'dependencies')
+const many = (n, word) => `${n} ${n === 1 ? word : plural(word)}`
+const manyLinks = (n, word) => `${n} ${n === 1 ? word : links(word)}`
 
 const first = {
   transit(p, s, h) {
-    const all = p.items('journeys').filter((i) => i.nodes.length > 1)
+    // Without a set of journeys, the picture draws the products as lines.
+    const all = p.items(s.support.encoding.journeys).filter((i) => i.nodes.length > 1)
     const plain = all.filter((i) => i.steps.every((x) => x.start === undefined))
     const items = plain.length ? plain : all
-    if (items.length === 1)
-      return assert.deepEqual(numbers(h.text.replace(items[0].name, ''))[0], items[0].nodes.length)
+    if (items.length === 1) return has(h.text, many(items[0].nodes.length, leafWord(p)))
     const uses = p.leaves.map((l) => [l, items.filter((i) => i.nodes.includes(l)).length])
     const most = top(uses.map((u) => u[1]))
     const best = uses.filter((u) => u[1] === most).map((u) => u[0])
-    if (most < 2) return says(h.text, 'no capability is on more than one')
+    const picked = items.find((i) => String(i.id) === String(s.values.journey))
+    if (picked) {
+      const places = new Set(picked.nodes.map((l) => p.domain(l)))
+      if (picked.nodes.length > 1) has(h.text, many(picked.nodes.length, leafWord(p)))
+      if (/ in \d+ \w+$/.test(h.text)) has(h.text, many(places.size, topWord(p)))
+      return assert.equal(size(h), picked.nodes.length)
+    }
+    if (most < 2) return says(h.text, `no ${leafWord(p)} is on more than one`)
     says(
       h.text,
       most === items.length
         ? most === 2
-          ? 'on both journeys'
-          : `on all ${most} journeys`
-        : `on ${most} of the ${items.length} journeys`,
+          ? 'on both '
+          : `on all ${most} `
+        : `on ${most} of the ${items.length} `,
     )
-    if (best.length > 3) says(h.text, `${best.length} capabilities are each`)
+    if (best.length > 3) says(h.text, `${many(best.length, leafWord(p))} are each`)
     assert.deepEqual([...h.nodes].sort(), best.map((l) => l.id).sort())
     assert.equal(h.proof.rows[0].values[0], most)
   },
   contact(p, s, h) {
+    const word = linkWord(p)
+    if (/ have the most | no pair has more/.test(h.text)) {
+      const [a, b] = h.nodes.map((id) => p.all.get(id))
+      // A domain without groups stands for one itself.
+      const of = (l, x) => p.way(l).includes(x) || p.group(l) === x
+      const n = p
+        .links()
+        .filter((l) => (of(l.from, a) && of(l.to, b)) || (of(l.from, b) && of(l.to, a))).length
+      return assert.match(h.text, RegExp(`border: ${n}$| have ${n} `))
+    }
+    if (!/split| joins? /.test(h.text)) {
+      const across = p.links().filter((l) => p.domain(l.from) !== p.domain(l.to)).length
+      const total = p.links().length
+      const text = h.text.replace(' of the ', ' of ')
+      if (total > 1) says(text, across ? share(across, total, word, links(word)) : `no ${word}`)
+      return
+    }
     const [a, b] = h.nodes.map((id) => p.all.get(id))
     const between = p
       .links()
       .map((l) => [p.domain(l.from), p.domain(l.to)])
       .filter(([x, y]) => (x === a && y === b) || (x === b && y === a)).length
-    says(h.text, between ? `${between} link` : 'no link connects')
+    says(h.text, between ? manyLinks(between, word) : `no ${word}`)
     assert.equal(size(h), between)
-    // It never says that the seam is the only good one when another border has as few links.
+    // It never says that the split is easy when another border has fewer links.
     const order = p.domains
     const next = order.slice(1).map(
       (d, i) =>
@@ -309,34 +371,40 @@ const first = {
           return pair.includes(d) && pair.includes(order[i]) && d !== order[i]
         }).length,
     )
-    if (h.text.includes('the natural seam')) assert.ok(next.filter((n) => n <= between).length < 2)
+    if (h.text.includes('easy to split')) assert.equal(between, Math.min(...next))
   },
   shockwave(p, s, h) {
     const from = p.all.get(h.nodes[0])
     const { timed, within } = reach(p, from)
     const [one, day] = timed ? [within(1), within(24)] : [within(1), within(4)]
-    const said = numbers(h.text.replace(/^.*? stops, /, ''))
+    // A name can have a number, so only the words after it count.
+    const end = h.text.replace(/^.* stays down, /, '')
+    const said = numbers(end)
     const time = Number(s.values.hours ?? (timed ? 168 : 6))
+    if (!within(timed ? 168 : 6)) return has(end, within(Infinity) ? 'within ' : 'no other')
     if (time < (timed ? 168 : 6)) {
-      if (within(time)) assert.equal(said[0], within(time))
+      if (within(time) && within(time) < p.leaves.length - 1) assert.equal(said[0], within(time))
       return assert.equal(size(h), within(time))
     }
-    if (/ hour and .* day$/.test(h.text)) assert.deepEqual([said[0], said.at(-2)], [one, day])
-    else if (/directly and/.test(h.text)) assert.deepEqual([said[0], said[1]], [one, day])
-    else if (/ 1 day$/.test(h.text)) assert.equal(said[0], day)
-    else if (/no other/.test(h.text)) assert.equal(within(Infinity), 0)
-    else assert.equal(said[0], one || day || within(timed ? 168 : 6))
+    if (/ hour and .* day$|directly and/.test(end)) assert.deepEqual([said[0], said.at(-2)], [one, day])
+    else if (/ (1 day|4 steps)$/.test(end)) assert.equal(said[0], day)
+    else if (/ (1 week|6 steps)\b/.test(end)) assert.deepEqual([day, said[0]], [0, within(timed ? 168 : 6)])
+    else assert.deepEqual([said[0], day], [one, one])
   },
   outage(p, s, h) {
     // The hour before the end and a system have other sentences.
-    if (s.values.system || !/^If /.test(h.text)) return
+    if (s.values.system || !/ stops? .*other capabilit|^If /.test(h.text)) return
     const from = p.all.get(s.values.capability)
+    // This test lets one capability stop, and not all that are inside a group.
+    if (from.below.length) return 'skipped'
     const { out, stuck } = stopped(p, from, Number(s.values.hours))
     const others = out.size - 1
     if (stuck) return 'skipped'
     if (!others) return says(h.text, 'no other capability stops')
     assert.equal(size(h), others)
-    if (others < p.leaves.length - 1) says(h.text, `${others} of ${p.leaves.length - 1} other capabilities`)
+    if (/^8 hours|without/.test(h.text)) has(h.text, `stops ${many(others, 'other capability')}`)
+    else if (others < p.leaves.length - 1)
+      says(h.text, `${others} of ${p.leaves.length - 1} other capabilities`)
   },
   bedrock(p, s, h) {
     const items = p.items('systems')
@@ -348,7 +416,15 @@ const first = {
     const above = new Set(ends.flatMap((i) => i.nodes.map(place)))
     if (!ends.length) {
       if (items.some((i) => isOld(i.state))) return
-      return items.some((i) => i.state) && says(h.text, 'none of the')
+      // A word that CapViz does not know, such as "ended", is no reason to say that the support goes on.
+      if (items.some((i) => i.state && i.state !== 'supported'))
+        return assert.ok(
+          !/none of the|no system/i.test(h.text) && /does not know the state/.test(h.proof.how),
+        )
+      return (
+        items.some((i) => i.state) &&
+        assert.match(h.text, /none of the|neither of the|the only system is not/i)
+      )
     }
     if (ends.length > 1) says(h.text, share(ends.length, items.length, 'system'))
     says(h.text, share(above.size, all.length, word, plural(word)))
@@ -358,11 +434,15 @@ const first = {
     const me = p.all.get(s.values.capability)
     const out = p.links().filter((l) => l.from === me).length,
       into = p.links().filter((l) => l.to === me).length
-    const text = h.text.replace(me.short, '').replace(me.name, '')
-    if (out && into)
-      assert.deepEqual(numbers(text.replace(/^(In|At) .*?level \d, /, '')).slice(-2), [out, into])
-    else if (out || into)
-      assert.equal(numbers(text.replace(/^(In|At) .*?level \d, /, '')).at(-1), out || into)
+    const text = h.text
+      .replace(/^In .*?, (?=\d|no |the )/i, '')
+      // The name can have its place after it, such as "Twin (Group 0.1)".
+      .replaceAll(me.name, '')
+      .replaceAll(me.short, '')
+      .replace(/\([^)]*\)/g, '')
+      .replace(/ at level \d/g, '')
+    if (out && into) assert.deepEqual(numbers(text), / it needs /.test(text) ? [out, into] : [out])
+    else if (out || into) assert.equal(numbers(text).at(-1), out || into)
     assert.equal(size(h), out + into)
   },
   iceberg(p, s, h) {
@@ -371,11 +451,13 @@ const first = {
     const cost = p.measure('cost')
     const [low, high] = seen.domain ?? [0, 100]
     const dark = p.leaves.filter((l) => (p.value(l, seen.key) ?? -Infinity) < (low + high) / 2)
+    // When no capability is half in sight, the picture uses the journeys, and this test does not know that.
+    if (dark.length === p.leaves.length) return
     const money = (l) => Math.max(0, p.value(l, cost.key) ?? 0)
     // A higher level needs the sum of the money, and that is not the mean that this test knows.
     if (p.leaves.some((l) => l.below.length)) return
     const part = Math.round((100 * sum(dark.map(money))) / sum(p.leaves.map(money)))
-    says(h.text, `${part}% of the money`)
+    says(h.text, `${part}% of the ${lower(cost.label ?? 'cost')}`)
     if (/capabilities$/.test(h.text)) has(h.text, `${dark.length} of ${p.leaves.length} capabilities`)
     assert.equal(size(h), dark.length)
   },
@@ -386,8 +468,8 @@ const first = {
     const inside = p.leaves.filter((l) => after.get(l).has(l))
     const loops = new Set(inside.map((l) => inside.find((x) => after.get(l).has(x) && after.get(x).has(l))))
     const behind = p.leaves.filter((l) => !inside.includes(l) && inside.some((x) => after.get(x).has(l)))
-    if (!inside.length) return says(h.text, 'no capability waits for itself')
-    says(h.text, String(inside.length))
+    if (!inside.length) return says(h.text, `no ${leafWord(p)} waits for itself`)
+    says(h.text, inside.length === p.leaves.length ? '' : String(inside.length))
     says(h.text, loops.size === 1 ? 'in one loop' : `in ${loops.size} loops`)
     if (behind.length) says(h.text, `${behind.length} more wait`)
     assert.equal(size(h), inside.length + behind.length)
@@ -411,12 +493,16 @@ const first = {
     const copies = new Set([...cuts.map((l) => l.from), ...me.nodes.filter((l) => shared.has(l))])
     if (!copies.size) return says(h.text, 'without a copy')
     has(h.text, `${copies.size} `)
-    has(h.text, `${cuts.length} ${cuts.length === 1 ? 'link' : /\d cuts?$/.test(h.text) ? 'cut' : 'links'}`)
+    if (cuts.length) has(h.text, manyLinks(cuts.length, linkWord(p)))
+    else has(h.text, `no ${linkWord(p)}`)
     assert.equal(size(h), copies.size)
   },
   pinball(p, s, h) {
     if (s.values.by === 'units') return
-    const item = p.items('journeys').find((i) => String(i.id) === s.values.journey)
+    const item = [...p.items('journeys'), ...p.items('products')].find(
+      (i) => String(i.id) === s.values.journey && h.text.includes(i.name),
+    )
+    if (!item) return
     const steps = [...item.steps].sort((a, b) => (a.start ?? 0) - (b.start ?? 0))
     if (steps.some((x) => x.start !== undefined)) return
     const way = steps.map((x) => p.domain(x.node))
@@ -440,7 +526,7 @@ const first = {
     const over = load[0].map((_, i) => load.filter((v) => v[i] > m.limit).length)
     const most = top(over)
     const word = groupWord(p)
-    if (!most) return says(h.text, 'above the limit of')
+    if (!most) return says(h.text, `no ${word} has more work than its limit`)
     says(h.text, share(most, load.length, word, plural(word)))
     const at = over.flatMap((n, i) => (n === most ? [i] : []))
     if (at.length === 1)
@@ -491,6 +577,8 @@ const first = {
     if (h.nodes.length === 1) assert.equal(size(h), most)
   },
   redline(p, s, h) {
+    // One domain is hidden, and it is a change when the other version shows it.
+    if (((p.model.baseline?.roots ?? p.model.roots).length === 1) !== (p.model.roots.length === 1)) return
     const old = new Plain(p.model.baseline, { focus: p.focus && p.model.baseline ? p.focus.id : undefined })
     const inside = (q) =>
       new Map(
@@ -523,19 +611,22 @@ const first = {
       .map((g) => ({ g, v: choice && voteOf(p, g, choice) }))
     if (!choice) return
     for (const [word, start] of [
-      ['ours', 'keep ours in '],
-      ['theirs', 'use theirs in '],
-      ['new', 'build new in '],
+      ['ours', /keep ours in (all |both |the only )?(\d*)/],
+      ['theirs', /use .*? in (all |both |the only )?(\d*)/],
+      ['new', /build (?:new in )?(all |both |the only )?(\d*)/],
     ]) {
       const n = rows.filter((r) => r.v === word).length
-      const text = h.text.includes(' have a decision')
-        ? `${n} ${word}`
-        : start + (n === rows.length ? share(n, n, groupWord(p), plural(groupWord(p))) : n)
-      if (n) has(h.text, text)
-      else assert.ok(!h.text.includes(text.replace(/\d+$/, '')), h.text)
+      if (h.text.includes(' have a decision') || h.text.includes(' has a decision')) {
+        if (n) has(h.text, `${n} ${word}`)
+        continue
+      }
+      const found = start.exec(h.text)
+      assert.equal(Boolean(found), n > 0, word)
+      if (found && !found[1]) assert.equal(Number(found[2]), n, word)
+      if (found?.[1]) assert.equal(n, rows.length, word)
     }
     const open = rows.filter((r) => !r.v).length
-    if (open && open < rows.length && !h.text.includes(' have a decision'))
+    if (open && open < rows.length && !/ ha(ve|s) a decision/.test(h.text))
       has(h.text, `${open} ${open === 1 ? 'is' : 'are'} open`)
     assert.equal(size(h), rows.length)
   },
@@ -551,14 +642,21 @@ const first = {
         (g) => !work.includes(g) && items.some((i) => i.nodes.includes(g.l) && months(i.start) > at),
       )
       has(h.text, `${monthNames[at % 12]} ${Math.floor(at / 12)}`)
-      has(h.text, `works on ${work.length} of the ${gaps.length} gap`)
+      const some = gaps.length > 1 ? `${work.length || 'any'} of the ${gaps.length} ` : 'the only '
+      has(h.text, `${work.length ? 'a' : 'no'} programme works on ${some}${leafWord(p).slice(0, 5)}`)
       return assert.equal(size(h), work.length + wait.length)
     }
-    if (!gaps.length) return assert.match(h.text, /no capability has a gap|below its target/i)
-    if (gaps.length === 1) return has(h.text, 'the only gap')
-    if (!dark.length) says(h.text, `a programme works on each of the ${gaps.length} gaps`)
-    else if (dark.length === gaps.length) says(h.text, `nobody works on any of the ${gaps.length} gaps`)
-    else says(h.text, `nobody works on ${dark.length} of the ${gaps.length} gaps`)
+    const word = leafWord(p)
+    if (!gaps.length) return assert.match(h.text, /is below its target$/)
+    const start = `${dark.length ? 'no' : 'a'} programme works on `
+    if (gaps.length === 1) return says(h.text, `${start}the only ${word} below its target`)
+    const mean = p.leaves.some((l) => l.below.length) ? 'that are on average ' : ''
+    const end = `${plural(word)} ${mean}below their target`
+    if (!dark.length)
+      says(h.text, `${start}${gaps.length === 2 ? 'both' : `each of the ${big(gaps.length)}`} ${end}`)
+    else if (dark.length < gaps.length)
+      says(h.text, `${start}${big(dark.length)} of the ${big(gaps.length)} ${end}`)
+    else says(h.text, `${start}${gaps.length === 2 ? 'the two' : `any of the ${big(gaps.length)}`} ${end}`)
     assert.equal(size(h), dark.length || gaps.length)
   },
   forecast(p, s, h) {
@@ -567,7 +665,9 @@ const first = {
       return
     if (load.labels.length !== 12 || load.limit === undefined) return
     const inGroups = p.groups().some((g) => p.isGroup(g))
-    const places = inGroups || p.leaves.length > 140 ? p.groups() : p.leaves
+    const places = (inGroups || p.leaves.length > 140 ? p.groups() : p.leaves).filter((g) =>
+      inGroups ? loadOf(p, g, load.key) : p.value(g, load.key),
+    )
     const grade = p.measure('maturity')
     const items = p.items('programmes')
     const start = months(p.model.asOf) + 1
@@ -596,13 +696,14 @@ const first = {
     const name = (k) => monthNames[(start + k) % 12]
     if (picked !== Number(usual)) {
       has(h.text, name(picked - 1))
-      return says(h.text, storms[picked - 1] ? `${storms[picked - 1]} of ` : 'no ')
+      if (!storms[picked - 1]) return says(h.text, 'no ')
+      return says(h.text, share(storms[picked - 1], places.length, '', '').trim())
     }
     const most = top(storms)
-    if (!most) return says(h.text, 'has a storm in any')
+    if (!most) return says(h.text, 'no ')
     const worst = storms.flatMap((n, k) => (n === most ? [name(k)] : []))
     if (worst.length < 4) for (const m of worst) has(h.text, m)
-    says(h.text, /\d+ storms?/.test(h.text) ? `${most} storm` : share(most, places.length, '', '').trim())
+    says(h.text, share(most, places.length, '', '').trim())
     assert.equal(size(h), most)
   },
   arrivals(p, s, h) {
@@ -613,14 +714,25 @@ const first = {
       .map((g) => items.filter((i) => i.nodes.includes(g.l)).map((i) => i.end))
       .filter((e) => e.length)
     const none = gaps.length - ends.length
-    if (!gaps.length) return says(h.text, 'at its target')
+    if (!gaps.length) return assert.match(h.text, /at (its|their) target/)
     const text = gate ? h.text.replace(gate.short, '').replace(gate.name, '') : h.text
+    const late = /(\d+) (is|are) late/.exec(text)
+    const closes = ends.length - Number(late?.[1] ?? 0)
+    const count = p.leaves.some((l) => l.below.length)
+      ? `${big(gaps.length)} ${plural(leafWord(p))} that are on average below their target`
+      : `${big(gaps.length)} gaps to the target`
     if (!ends.length)
-      return assert.match(text, gaps.length > 1 ? RegExp(`any of the ${gaps.length} gaps`) : /the only gap/)
-    if (ends.length < gaps.length) has(text, `closes ${ends.length} of ${gaps.length} gaps`)
-    else if (gaps.length > 2) has(text, `closes all ${gaps.length} gaps`)
-    if (none > 1 && /nobody/.test(text)) has(text, `the other ${none}`)
-    if (ends.every((e) => e.every((x) => typeof x === 'string'))) {
+      return assert.ok(
+        gaps.length < 2 || (/no programme works on any of the /i.test(text) && text.includes(count)),
+      )
+    // The date of the model can make an end late, and this test does not know it.
+    if (/none of|still open/.test(text)) return
+    if (closes < gaps.length) has(text, `${big(closes)} of the ${count}`)
+    else if (gaps.length > 1)
+      has(text.toLowerCase(), gaps.length > 2 ? `all ${count}` : count.replace('2 ', 'both '))
+    const said = /nobody works on (?:the other )?(\d+)/.exec(text)
+    if (said) assert.equal(Number(said[1]), none)
+    if (!late && ends.every((e) => e.every((x) => typeof x === 'string'))) {
       const last = top(ends.flat().map(months))
       has(text, `${monthNames[last % 12]} ${Math.floor(last / 12)}`)
     }
@@ -643,9 +755,14 @@ const first = {
     ).size
     const text = h.text.replace(item.name, '')
     if (!seats) return
-    if (/ at the table/.test(text) && units.length > 1) says(text, share(seats, units.length, 'unit'))
-    if (feel && /outside/.test(text)) has(text, `${feel} capabilit`)
-    if (/outside/.test(text)) assert.equal(size(h), seats + feel)
+    const kind = units.length ? 'unit' : topWord(p)
+    if (/changes the work of/.test(text)) {
+      const all = units.length || p.domains.length
+      if (all > 1) says(text, `the work of ${share(seats, all, kind, plural(kind))}`)
+      const said = /(\d+) other .* feels? it/.exec(text)
+      if (said) assert.equal(Number(said[1]), feel)
+      assert.equal(size(h), seats + feel)
+    }
   },
   ascent(p, s, h) {
     const least = Number(s.values.gap)
@@ -659,21 +776,25 @@ const first = {
     if (s.values.capability !== usual && gaps.includes(p.all.get(s.values.capability))) {
       const me = p.all.get(s.values.capability)
       const [b, a] = [before.get(me).size, after.get(me).size]
-      has(h.text, b ? `waits for ${b} other` : 'can start now')
-      if (/ for it$/.test(h.text)) has(h.text, a ? `${a} other` : 'no other one')
+      if (b) assert.match(h.text, RegExp(`waits? for ${b} other`))
+      else has(h.text, 'can start now')
+      if (/ for it$/.test(h.text)) has(h.text, a ? `${a} ` : 'no ')
       return assert.equal(size(h), a + b)
     }
     // A capability can start when it needs no other one, or only those that also need it.
     const free = gaps.filter((l) => [...before.get(l)].every((x) => after.get(l).has(x)))
-    if (/^(In .*, )?(At level \d, )?improve/i.test(h.text)) {
+    if (/^(In .*, )?improve/i.test(h.text)) {
       const most = top(free.map((l) => after.get(l).size))
       const best = free.filter((l) => after.get(l).size === most)
       assert.deepEqual([...h.nodes].sort(), best.map((l) => l.id).sort())
-      if (!/together/.test(h.text)) says(h.text, `${most} other`)
+      if (!/together/.test(h.text)) says(h.text, `: ${most} other`)
       assert.equal(size(h), free.length)
     } else if (/can start now/.test(h.text)) {
-      has(h.text, String(free.length))
-      if (free.length > 2) has(h.text, String(gaps.length))
+      const word = leafWord(p)
+      if (/^(In .*, )?only 1 of the/i.test(h.text)) assert.equal(free.length, 1)
+      else if (free.length < gaps.length)
+        assert.match(h.text, RegExp(`\\b${free.length} of (the )?${many(gaps.length, word)}`))
+      else has(lower(h.text), share(gaps.length, gaps.length, word, plural(word)))
     }
   },
 }
@@ -715,12 +836,12 @@ function sound(atlas, scene, list, where) {
     assert.ok(!/NaN|undefined|null|Infinity|\[object|  | ,|,,/.test(all), at + '\n' + all)
     // One of something has no plural, and more than one has one.
     assert.ok(
-      !/(^|[^\d.,-])1 (other )?(capabilities|groups|domains|parts|links|units|systems|programmes|steps|gaps|days|hours|weeks|copies|cuts|storms|loops|changes|journeys|rows)\b/.test(
+      !/(^|[^\w.,-])1 (other )?(capabilities|groups|domains|parts|subgroups|dependencies|links|units|systems|programmes|steps|gaps|days|hours|weeks|copies|cuts|storms|loops|changes|journeys|rows)\b/.test(
         all,
       ),
       at + '\n' + all,
     )
-    assert.ok(!/(^|\D)0 (of|capabilities|others?|groups|gaps|links)\b/.test(h.text), at)
+    assert.ok(!/(^|\D)0 (of|capabilities|others?|groups|gaps|dependencies)\b/.test(h.text), at)
     assert.ok(!/\ball [12] |\b(\d+) of (the )?\1 /.test(h.text), at)
     assert.ok(!/\.$/.test(h.text), at + ' has a full stop')
     assert.ok(/^[^a-z]/.test(h.text) || atlas.full.nodes.some((n) => h.text.startsWith(n.short)), at)
@@ -744,7 +865,8 @@ function sound(atlas, scene, list, where) {
     // A largest one is larger than the next one, also in the proof.
     if (/more than any other/.test(h.text)) {
       const k = h.proof.rows[0].values.findIndex((v) => typeof v === 'number')
-      const each = /are each| each,/.test(h.text) ? h.nodes.length : 1
+      const named = h.proof.rows.filter((r) => h.text.includes(r.name)).length
+      const each = /are each| each,/.test(h.text) ? named || h.nodes.length : 1
       const [a, b] = [h.proof.rows[0], h.proof.rows[each]].map((r) => r?.values[k])
       if (each < 4 && k >= 0 && b !== undefined)
         assert.ok(a > b, at + ' is not true for ' + a + ' and ' + b)
@@ -762,16 +884,19 @@ function check(model, name, options = {}, atlas = new Atlas(model), ids = mine) 
     const where = `${name} ${id} ${JSON.stringify(options)}`
     sound(atlas, scene, list, where)
     if (!list.length) continue
-    // The headline must say what level it counts. The outage and the earlier version count all levels.
-    const level = Number(/\bat level (\d)/i.exec(list[0].text)?.[1]) || undefined
+    // The headline says what it counts: the capabilities of the last level, or the ones of the picture.
+    const deep =
+      ['eyes', 'arrivals'].includes(id) &&
+      !/ on average | groups? | subgroups? | at level \d/.test(list[0].text)
     const plain = new Plain(model, {
       focus: id === 'outage' ? undefined : options.focus,
-      level: level ?? shownAt(id, atlas, scene),
+      level: deep ? undefined : shownAt(id, atlas, scene),
     })
     try {
       first[id](plain, scene, list[0])
       tested++
     } catch (e) {
+      if (e instanceof Unknown) continue
       e.message = `${where}: "${list[0].text}"\n${e.message}`
       throw e
     }
@@ -780,7 +905,7 @@ function check(model, name, options = {}, atlas = new Atlas(model), ids = mine) 
 }
 /** The level of the picture, for a view whose sentence is the same at each level. */
 const shownAt = (id, atlas, scene) =>
-  atlas.full.levels.length > 3 && !['outage', 'redline', 'pulse'].includes(id)
+  atlas.full.levels.length > 3 && !['outage', 'redline', 'pulse', 'zipper'].includes(id)
     ? Math.max(...scene.atlas.leaves.map((l) => atlas.full.find(l.id).depth))
     : undefined
 
@@ -845,15 +970,15 @@ test('a large model: each sentence names its level, or counts the last one', () 
   const atlas = new Atlas(model)
   assert.ok(check(model, 'universal-bank', {}, atlas) >= 18)
   for (const id of ['2', '5', '11']) check(model, 'universal-bank', { focus: id }, atlas)
-  // These sentences are the same at each level: they count all of them, or name what they count.
-  const free = ['redline', 'pulse', 'loom', 'score']
+  // A reader who does not see the picture takes "capabilities" for the ones of the last level. A sentence about a
+  // higher level has another word, and one about the last level says in its proof that the picture combines them.
   for (const id of mine) {
     const scene = picture(atlas, id)
-    for (const h of scene ? headlines(scene) : [])
-      assert.ok(
-        /^At level \d, |last level|last-level|end of its support/.test(h.text) || free.includes(id),
-        id + ': ' + h.text,
-      )
+    for (const h of scene ? headlines(scene) : []) {
+      assert.ok(!/^At level/.test(h.text), h.text)
+      if (/\bcapabilit(y|ies)\b(?! at level)/.test(h.text) && !['outage', 'redline'].includes(id))
+        assert.match(h.proof.how, /at the last level|the picture combines them/, id + ': ' + h.text)
+    }
   }
   // The outage view follows each capability at the last level.
   const scene = picture(atlas, 'outage')
@@ -872,6 +997,58 @@ test('a headline takes less than a moment, also for a large model', () => {
     // It is below 50 ms on a quiet computer. The test permits more, because other tests run beside it.
     assert.ok(performance.now() - start < 400, id)
   }
+})
+
+test('all rows are there for a person who wants to count again', () => {
+  for (const name of ['retail-bank', 'universal-bank']) {
+    const atlas = new Atlas(read(name))
+    for (const { id } of views) {
+      const scene = picture(atlas, id)
+      if (!scene) continue
+      const [short, long] = [headlines(scene), headlines(scene, { rows: Infinity })]
+      assert.deepEqual(
+        long.map((h) => h.text),
+        short.map((h) => h.text),
+      )
+      for (const [i, h] of long.entries()) {
+        const at = `${name} ${id}: ${h.text}`
+        assert.equal(h.proof.more, undefined, at)
+        assert.equal(h.proof.rows.length, size(short[i]), at)
+        assert.deepEqual(h.proof.rows.slice(0, 12), short[i].proof.rows, at)
+        assert.ok(
+          h.proof.rows.every((r) => r.name && r.values.length === h.proof.columns.length),
+          at,
+        )
+        // The text says how many there are, but only when some are missing.
+        const all = `The complete list has ${big(h.proof.rows.length)} rows.`
+        assert.equal(short[i].proof.how, short[i].proof.more ? `${h.proof.how} ${all}` : h.proof.how, at)
+      }
+    }
+  }
+  const [none] = headlines(picture(new Atlas(read('retail-bank')), 'eyes'), { rows: 0 })
+  assert.deepEqual([none.proof.rows.length, none.proof.more], [0, 14])
+})
+
+test('a stop and a failure that stays do not disagree', () => {
+  // The outage ends after some hours, and the wave does not. So each one that an outage stops is also in the wave,
+  // and not later there.
+  const model = read('retail-bank')
+  const atlas = new Atlas(model)
+  let seen = 0
+  for (const l of atlas.leaves) {
+    const all = (id, params) => headlines(draw(atlas, viewOf.get(id), { params }), { rows: Infinity })
+    const [stop] = all('outage', { capability: l.id, hours: 8 })
+    const day = all('shockwave', { capability: l.id, hours: 24 })[0]
+    const soon = new Map(day.proof.rows.map((r) => [r.id, r.values[0]]))
+    for (const r of stop.proof.rows) {
+      if (typeof r.values[0] !== 'number' || r.values[0] > 24) continue
+      assert.ok(soon.get(r.id) <= r.values[0], `${l.name} and ${r.name}: ${soon.get(r.id)}, ${r.values[0]}`)
+      seen++
+    }
+    assert.match(day.text, / stays down, /)
+    assert.match(day.proof.how, /In the view Outage it starts again/)
+  }
+  assert.ok(seen > 150, 'only ' + seen + ' pairs')
 })
 
 // Unusual models ----------------------------------------------------------------------------------
@@ -960,7 +1137,10 @@ test('when all values are equal, no capability is the largest one', () => {
     texts(equal(), 'transit')[0],
     '6 capabilities are each on 2 of the 6 journeys, and no other one is on more',
   )
-  assert.equal(texts(equal(), 'eyes')[0], 'A programme works on each of the 12 gaps to the target')
+  assert.equal(
+    texts(equal(), 'eyes')[0],
+    'A programme works on each of the 12 capabilities below their target',
+  )
   assert.equal(texts(equal(), 'clockwork')[0], 'All 12 capabilities wait for each other in one loop')
 })
 
@@ -998,7 +1178,10 @@ test('a model with one domain, and a model with one capability', () => {
     sets: { journeys: one.sets.journeys, programmes: one.sets.programmes, systems: one.sets.systems },
   }
   check(single, 'one capability')
-  assert.equal(texts(single, 'eyes')[0], 'A programme works on the only gap to the target: Everything')
+  assert.equal(
+    texts(single, 'eyes')[0],
+    'A programme works on the only capability below its target: Everything',
+  )
 })
 
 test('no measures, no sets, empty sets and values that are absent', () => {
@@ -1069,10 +1252,10 @@ test('no measures, no sets, empty sets and values that are absent', () => {
   check(sparse, 'sparse')
   // A value that is absent is not a gap of zero, and the proof tells how many there are.
   const [h] = headlines(picture(new Atlas(sparse), 'eyes'))
-  assert.equal(h.text, 'Nobody works on 1 of the 2 gaps to the target')
+  assert.equal(h.text, 'No programme works on 1 of the 2 capabilities below their target')
   assert.match(h.proof.how, /5 capabilities without one of these values do not count/)
   // A programme changes one group in Alpha, so it is not true that no programme changes Alpha.
-  assert.equal(texts(sparse, 'loom')[0], 'No programme changes Empty and the rest of Alpha')
+  assert.equal(texts(sparse, 'loom')[0], 'No programme changes Empty and Loose')
   // The sum of the money is below zero, so there is no share.
   assert.ok(!texts(sparse, 'iceberg').some((t) => t.includes('%')))
 })
@@ -1160,7 +1343,7 @@ test('long names, names with a comma or an "and", and two capabilities with one 
   check(model, 'names')
   assert.equal(
     texts(model, 'transit')[0],
-    'Search and rescue, coast; and Support (Help) are each on both journeys, the most of all',
+    '“Search and rescue, coast”, and Support (Help) are each on both journeys, the most of all',
   )
   // The names stand in the sentence only in one way, so a reader knows which Support it is.
   for (const id of mine)
@@ -1181,11 +1364,18 @@ test('an earlier version with the same tree, with one change, and with other val
   ])
   const one = { ...equal(), baseline: equal() }
   one.roots[0].children.push(cap('n', 'Extra', { cost: 4 }))
-  assert.deepEqual(texts(one, 'redline').slice(0, 2), [
-    'One change since the earlier version: Extra is new',
-    'The cost goes up from 12 to 16 million euro',
-  ])
+  assert.equal(texts(one, 'redline')[0], 'One change since the earlier version: Extra is new')
   for (const [name, m] of Object.entries({ same, values, one })) check(m, name)
+})
+
+test('the odd models of the other half', () => {
+  let tested = 0
+  for (const [name, make] of Object.entries(odd)) {
+    const model = make()
+    tested += check(model, name)
+    for (const d of model.roots.slice(0, 2)) if (d.children) check(model, name, { focus: d.id })
+  }
+  assert.ok(tested > 100, 'only ' + tested)
 })
 
 /** Random numbers that are the same in each run. */

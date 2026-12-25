@@ -275,7 +275,8 @@ const pulse: Teller = (t) => {
     }
   }
   const worst = tops(often, (r) => r.k)
-  const share = `${worst.most} of ${steps} ${unit}s`
+  const share =
+    worst.most === steps ? every(steps, [unit, unit + 's']) : `${worst.most} of ${steps} ${unit}s`
   if (worst.all.length < 4 && often.length > 1)
     out.push(
       say(
@@ -744,7 +745,7 @@ const redline: Teller = (t) => {
   )
   const text = (words: string, named = false) => told(t, words, named)
   const capabilities = counting(['capability', 'capabilities'])
-  const top = topNoun(after)
+  const top = topNoun(after)[0] === 'capability' ? topNoun(before) : topNoun(after)
   const levels = t.combined ? ' The rows are from all levels of the model.' : ''
   const see = (ids: readonly string[]) => [...new Set(ids.flatMap((id) => atlas.visible(id) ?? []))]
   const out: Headline[] = []
@@ -759,7 +760,9 @@ const redline: Teller = (t) => {
       : c.kind === 'moved'
         ? `from ${c.from ?? 'the top level'} to ${c.to ?? 'the top level'}`
         : c.kind === 'removed'
-          ? `was in ${c.from ?? 'the top level'}`
+          ? c.from
+            ? `was in ${c.from}`
+            : 'was at the top level'
           : undefined
   const changeRows = (list: readonly Difference[]): ProofRow[] =>
     list.map((c) => ({
@@ -966,7 +969,9 @@ const zipper: Teller = (t) => {
         ? `we keep ours in ${part(keep, keep, groups)}`
         : use === rows.length
           ? `we use theirs in ${part(use, use, groups)}`
-          : undefined
+          : build === rows.length
+            ? `we build new in ${part(build, build, groups)}`
+            : undefined
     const parts = [
       ...(keep ? [`keep ours in ${keep}`] : []),
       ...(use ? [`use theirs in ${use}`] : []),
@@ -986,7 +991,9 @@ const zipper: Teller = (t) => {
                 ...(partner
                   ? [
                       text(
-                        `with ${partner}, we ${join([`keep ours in ${keep} of ${things}`, ...(use ? [`use theirs in ${use}`] : []), ...(build ? [`build new in ${build}`] : [])])}${left ? `, and ${left} ${one(left, 'is', 'are')} open` : ''}`,
+                        `with ${partner}, we ${join(
+                          parts.map((s, i) => (i ? s : `${s} of ${things}`)),
+                        )}${left ? `, and ${left} ${one(left, 'is', 'are')} open` : ''}`,
                       ),
                     ]
                   : []),
@@ -1005,7 +1012,7 @@ const zipper: Teller = (t) => {
                   `of ${things}, we ${join(parts)}${left ? `, and ${left} ${one(left, 'is', 'are')} open` : ''}`,
                 ),
                 text(
-                  `${done} of ${things} ${one(done, 'has', 'have')} a decision: ${join([
+                  `${part(done, rows.length, groups)} ${one(done, 'has', 'have')} a decision: ${join([
                     ...(keep ? [`${keep} ours`] : []),
                     ...(use ? [`${use} theirs`] : []),
                     ...(build ? [`${build} new`] : []),
@@ -1280,8 +1287,8 @@ const eyes: Teller = (t) => {
       say(
         text(
           dark.length
-            ? `${things(done.length)} at the target ${one(done.length, 'has', 'have')} a ${word}, and ${decimal(dark.length)} below it ${one(dark.length, 'has', 'have')} none`
-            : `${things(done.length)} at the target ${one(done.length, 'has', 'have')} a ${word}, and so has each one below it`,
+            ? `${things(done.length)} at or above target ${one(done.length, 'has', 'have')} a ${word}, and ${decimal(dark.length)} below it ${one(dark.length, 'has', 'have')} none`
+            : `${things(done.length)} at or above target ${one(done.length, 'has', 'have')} a ${word}, and so has each one below it`,
           true,
         ),
         nodes(done),
@@ -1354,6 +1361,9 @@ const forecast: Teller = (t) => {
       : []),
   ]
   const rule =
+    (known.length < stations.length
+      ? ` ${counting(place)(stations.length - known.length)} without a value for the load ${one(stations.length - known.length, 'does', 'do')} not count.`
+      : '') +
     ` CapViz adds the load in percent of the ${limit === undefined ? 'highest load' : 'limit'}${causes.length ? ', ' : ''}${causes.join(', and ')}. A sum above 100 is too much, and the picture shows a storm.` +
     valueNote(t, t.measure('load'), maturity)
   const share = (n: number) => part(n, known.length, place)
@@ -1606,7 +1616,13 @@ const arrivals: Teller = (t) => {
     const ends = closes.flatMap((r) => (r.end === undefined ? [] : [r.end]))
     const by = ends.length === closes.length && ends.length ? ` by ${momentOf(set, Math.max(...ends))}` : ''
     const what =
-      closes.length === n ? (n === 1 ? all : `all ${all.slice(4)}`) : `${decimal(closes.length)} of ${all}`
+      closes.length === n
+        ? n === 1
+          ? all
+          : n === 2
+            ? all.replace('the 2 ', 'both ')
+            : `all ${all.slice(4)}`
+        : `${decimal(closes.length)} of ${all}`
     const rest = [
       ...(late.length ? [`${decimal(late.length)} ${one(late.length, 'is', 'are')} late`] : []),
       ...(nobody
@@ -1658,7 +1674,8 @@ const arrivals: Teller = (t) => {
   const waitRows = (list: readonly Row[]) => list.map((r) => rowOf(atlas, r.node, when(r), waitsFor(r)))
   const waitColumns = ['Its gap closes', 'It waits for']
   const gaps = (n: number) => `${decimal(n)} ${n === 1 ? 'gap' : 'gaps'}`
-  const those = things(closes.length)
+  const those = (n: number) =>
+    n < closes.length ? `${decimal(n)} of the ${things(closes.length)}` : part(n, n, drawn.noun)
   if (cause && held.length) {
     const name = nameOf(atlas, cause.node)
     const later = cause.own.length ? 'which is ready later' : `which no ${word} changes`
@@ -1666,7 +1683,7 @@ const arrivals: Teller = (t) => {
       say(
         fit(
           text(
-            `${held.length} of the ${those} in the plan ${one(held.length, 'waits', 'wait')} for ${name}, ${later}`,
+            `${those(held.length)} in the plan ${one(held.length, 'waits', 'wait')} for ${name}, ${later}`,
             true,
           ),
           text(`${things(held.length)} in the plan ${one(held.length, 'waits', 'wait')} for ${name}`, true),
@@ -1681,7 +1698,7 @@ const arrivals: Teller = (t) => {
     out.push(
       say(
         text(
-          `${waits.length} of the ${those} in the plan ${one(waits.length, 'waits', 'wait')} for one that is ready later or never`,
+          `${those(waits.length)} in the plan ${one(waits.length, 'waits', 'wait')} for one that is ready later or never`,
           true,
         ),
         nodes(waits),
@@ -1708,7 +1725,7 @@ const arrivals: Teller = (t) => {
     out.push(
       say(
         text(
-          `${same.most} of the ${those} in the plan reach their target ${set.dated ? 'in the same month' : 'at the same time'}: ${same.all[0][0]}`,
+          `${those(same.most)} in the plan reach their target ${set.dated ? 'in the same month' : 'at the same time'}: ${same.all[0][0]}`,
           true,
         ),
         nodes(same.all[0][1]),
@@ -2033,7 +2050,7 @@ const ascent: Teller = (t) => {
       : key.all.length < 4
         ? listed(names)
         : undefined
-    if (who)
+    if (who && rest)
       out.push(
         say(
           fit(

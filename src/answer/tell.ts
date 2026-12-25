@@ -49,17 +49,24 @@ export function say(
   }
 }
 
-/** The same headline with the first rows only. Its text says so, because the sentence is about all of them. */
+/** A number that a reader can use again. A mean has no row of decimals. */
+const tidy = (v: ProofRow['values'][number]) =>
+  typeof v === 'number' ? Number(Math.abs(v) < 1 ? v.toPrecision(3) : v.toFixed(3)) : v
+
+/**
+ * The headline that a reader gets: with the first rows only, and with short numbers. When rows are missing, its text
+ * says so, because the sentence is about all of them.
+ */
 export function cut(h: Headline, rows: number): Headline {
   const { how, columns, rows: all } = h.proof
-  if (all.length <= rows) return h
+  const more = all.length - rows
   return {
     ...h,
     proof: {
-      how: `${how} The complete list has ${all.length.toLocaleString('en-GB')} rows.`,
+      how: more > 0 ? `${how} The complete list has ${all.length.toLocaleString('en-GB')} rows.` : how,
       columns,
-      rows: all.slice(0, rows),
-      more: all.length - rows,
+      rows: all.slice(0, rows).map((r) => ({ ...r, values: r.values.map(tidy) })),
+      ...(more > 0 && { more }),
     },
   }
 }
