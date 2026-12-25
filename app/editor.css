@@ -470,9 +470,8 @@
   padding-left: 22px;
   color: var(--page-hush);
 }
-.ed-input::placeholder {
+:is(.ed-input, .ed-find input, .ed-values input)::placeholder {
   color: var(--page-hush);
-  opacity: 0.85;
 }
 
 .ed-start {

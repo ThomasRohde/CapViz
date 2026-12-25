@@ -382,6 +382,8 @@ try {
     assert.equal(await bar.locator('b').textContent(), '40 capabilities')
     const spend = await value('Market research', 'spend')
     await set('Target', 'to', '4')
+    // The keys work in the grid again, with no click.
+    assert.ok(await page.evaluate(() => Boolean(document.activeElement?.closest('.ed-row'))))
     // Groups keep their calculated value, and a row that has the value already is not a change.
     assert.equal(
       await ui.toast(),
