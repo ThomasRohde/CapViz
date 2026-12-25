@@ -366,10 +366,13 @@ export class SharedFiles {
     }
   }
 
-  /** Make the model and its file the same again. Only one tab does this at a time. */
-  sync(id = this.work.id): Promise<void> {
+  /**
+   * Make the model and its file the same again. Only one tab does this at a time. After two changes of one model,
+   * nothing happens until the user wants to choose, and then `ask` is true.
+   */
+  sync(id = this.work.id, ask = false): Promise<void> {
     const next = this.running.then(async () => {
-      const go = () => this.round(id)
+      const go = () => this.round(id, ask)
       try {
         const state =
           'locks' in navigator ? await navigator.locks.request('capviz-file-' + id, go) : await go()
@@ -397,7 +400,7 @@ export class SharedFiles {
     }
   }
 
-  private async round(id: string): Promise<FileState> {
+  private async round(id: string, ask: boolean): Promise<FileState> {
     const { work } = this
     for (let turn = 0; turn < 4; turn++) {
       const link = await this.link(id)
@@ -410,7 +413,7 @@ export class SharedFiles {
       const file = await handle.getFile()
       const seen = stampOf(file)
       const open = id === work.id
-      if (open && this.state === 'two') return 'two'
+      if (open && this.state === 'two' && !ask) return 'two'
       if (open && seen === link.stamp && this.isClean() && work.state === 'saved') return 'same'
       if (open) await work.flush()
       this.at = this.snap()
@@ -1117,7 +1120,7 @@ export class SharedFiles {
           'You and another person changed this model. Atlas does not write to ' +
           file +
           ' before you choose.',
-        does: [['Choose', () => void this.again()]],
+        does: [['Choose', () => void this.sync(work.id, true)]],
         alarm: true,
       },
       failed: {
@@ -1129,11 +1132,6 @@ export class SharedFiles {
     line.tell('file', (mine && texts[this.state]) || null)
   }
 
-  private again() {
-    this.state = 'waiting'
-    this.clean = null
-    return this.sync()
-  }
   /** Write over a file that Atlas cannot read. The user said so. */
   private force() {
     return this.run(async () => {

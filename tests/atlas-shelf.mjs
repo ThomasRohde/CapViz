@@ -61,6 +61,12 @@ try {
   const nameOf = (page, id) => page.evaluate((id) => window.atlasApp.work.atlas.find(id)?.name, id)
   const named = (page, id, name) =>
     page.waitForFunction(([id, name]) => window.atlasApp.work.atlas.find(id)?.name === name, [id, name])
+  /** The same as `waitForFunction`, for a function that needs time. A promise is always true there. */
+  const until = async (page, does, arg) => {
+    for (const end = Date.now() + 10_000; !(await page.evaluate(does, arg)); )
+      if (Date.now() > end) throw new Error('This did not become true: ' + does + JSON.stringify(arg))
+      else await page.waitForTimeout(100)
+  }
   const versions = (page) =>
     page.evaluate(async () => (await window.atlasApp.work.versions()).map((v) => v.name))
   const state = (page) => page.locator('#model-state').innerText()
@@ -465,13 +471,13 @@ try {
   assert.equal(await two.evaluate(() => window.atlasApp.work.id), id, 'the same model on both computers')
   assert.ok((await versions(two)).includes('Board meeting January'))
   const inFile = (page, words) =>
-    page.waitForFunction(
+    until(
+      page,
       async ([name, words]) => {
         const h = await (await navigator.storage.getDirectory()).getFileHandle(name)
         return (await (await h.getFile()).text()).includes(words)
       },
       [file, words],
-      { polling: 200 },
     )
   // One side changes it: the other side takes it.
   await rename(two, 'pricing', 'From the second computer')
@@ -485,7 +491,7 @@ try {
   await inFile(page, 'From computer one')
   await carry(page, two, file)
   await look(two)
-  await two.waitForFunction(async () =>
+  await until(two, async () =>
     (await window.atlasApp.work.versions()).some((v) => v.name === 'From computer one'),
   )
   // Both sides change it: nobody loses work, and the user chooses.
@@ -514,7 +520,7 @@ try {
       )
     ).includes('Mine too'),
   )
-  await page.click('#line >> text=Choose')
+  await page.click('#line button')
   await page.waitForSelector('.two[open]')
   await page.click('text=Use the one in the file')
   await named(page, 'fraud', 'Theirs')
@@ -801,8 +807,20 @@ try {
   console.log(
     'Atlas keeps models, versions, files and backups: two tabs, two computers and a full store pass',
   )
+} catch (error) {
+  // What was on the screens tells more than the line of the error.
+  for (const [i, page] of (b?.contexts() ?? []).flatMap((c) => c.pages()).entries()) {
+    const path = folder + 'fault-' + i + '.png'
+    await page.screenshot({ path }).catch(() => {})
+    const says = () =>
+      ['model-state', 'line', 'toast']
+        .map((id) => document.getElementById(id))
+        .map((e) => (e?.hidden ? '' : e?.innerText))
+        .join(' | ')
+    console.error(path + ': ' + (await page.evaluate(says).catch(String)))
+  }
+  throw error
 } finally {
   await b?.close()
   server.kill()
 }
-void writeFileSync
