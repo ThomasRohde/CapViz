@@ -432,7 +432,7 @@ class CompanyDesign implements Design {
         const n = p.type === 'sldNum' ? number! + start - 1 : undefined
         const text = footText(p.node, n) || footText(p.parent, n)
         const name = p.type === 'sldNum' ? 'Slide number' : 'Footer'
-        return text && holder({ id: 80 + i, name, ph: p.ph, text })
+        return text && holder({ id: 3e6 + i, name, ph: p.ph, text })
       })
       .join('')
   }
@@ -745,7 +745,10 @@ class CompanyDesign implements Design {
 }
 
 const sectionId = '{521415D9-36F7-43E2-AB2F-B90AF26B5E84}'
-/** The children of the main part in the order of the schema, without those about the old slides. */
+/**
+ * The children of the main part in the order of the schema, without those about the old slides. The data that a tool
+ * keeps for one document, such as `custDataLst`, is not a part of the design, and it can have old texts in it.
+ */
 const order = [
   'sldMasterIdLst',
   'notesMasterIdLst',
@@ -753,9 +756,7 @@ const order = [
   'sldIdLst',
   'sldSz',
   'notesSz',
-  'smartTags',
   'embeddedFontLst',
-  'custDataLst',
   'kinsoku',
   'defaultTextStyle',
 ]
