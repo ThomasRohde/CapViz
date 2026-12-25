@@ -1,3 +1,4 @@
+import { atLevel, levelEnd } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { line, path, rect } from '../scene/node.js'
@@ -133,7 +134,7 @@ export const territory = defineView({
         const hue = c.color(l)
         const order = groups.filter((q) => q.domain === l.domain).indexOf(l.group)
         const fill = tone
-          ? c.scale(tone.part(l))
+          ? c.paint(tone, l)
           : c.theme.dark
             ? c.tint(hue, [0.08, 0.26, 0.42][order % 3])
             : c.tint(hue, [0.05, 0.28, 0.5][order % 3])
@@ -148,7 +149,7 @@ export const territory = defineView({
             // Below the name: the amount and the score. A small area has only the name.
             if (tone && size >= least + 1.5)
               wrapped.push(
-                decimal(m.of(l) ?? 0) + ' · ' + (tone.of(l) === undefined ? '?' : decimal(tone.of(l)!)),
+                decimal(m.of(l) ?? 0) + ' · ' + (tone.of(l) === undefined ? '?' : tone.short(tone.of(l)!)),
               )
             const w = Math.max(...wrapped.map((s) => c.text.width(s, size, weight))) + 6
             const at = boxIn(p, w, wrapped.length * size * 1.05 + 4)
@@ -293,27 +294,32 @@ export const territory = defineView({
     if (tone && leaves.length > 3) {
       const three = rank.slice(0, 3)
       c.find(
-        'The three largest areas have ' +
-          part(three.reduce((a, t) => a + t.v, 0)) +
-          ' of ' +
-          lower(m.label) +
-          ': ' +
-          list(
-            three.map(({ l }) => l.short + ' (' + lower(tone.label) + ' ' + tone.text(tone.of(l)) + ')'),
-          ) +
-          '.',
+        atLevel(
+          c.atlas,
+          'The three largest areas have ' +
+            part(three.reduce((a, t) => a + t.v, 0)) +
+            ' of ' +
+            lower(m.label) +
+            ': ' +
+            list(
+              three.map(({ l }) => l.short + ' (' + lower(tone.label) + ' ' + tone.text(tone.of(l)) + ')'),
+            ) +
+            '.',
+        ),
         three.map((t) => t.l),
       )
     }
-    c.find(
+    const most =
       (many ? 'Five capabilities take ' : 'One capability takes ') +
-        part(top.reduce((a, t) => a + t.v, 0)) +
-        ' of the total: ' +
-        list(
-          top.map((t) => t.l.short),
-          5,
-        ) +
-        '.',
+      part(top.reduce((a, t) => a + t.v, 0)) +
+      ' of the total: ' +
+      list(
+        top.map((t) => t.l.short),
+        5,
+      ) +
+      '.'
+    c.find(
+      c.findings.length ? most : atLevel(c.atlas, most),
       top.map((t) => t.l),
     )
     const first = [...domains].sort((a, b) => (m.of(b) ?? 0) - (m.of(a) ?? 0))[0]
@@ -336,6 +342,11 @@ export const territory = defineView({
       items: [],
     })
     if (tone) c.scaleLegend(tone)
-    c.description = 'A map. Each capability has an area in proportion to its ' + lower(m.label) + '.'
+    c.description =
+      'A map. Each capability' +
+      levelEnd(c.atlas) +
+      ' has an area in proportion to its ' +
+      lower(m.label) +
+      '.'
   },
 })

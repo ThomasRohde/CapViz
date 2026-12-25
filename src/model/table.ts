@@ -1,3 +1,4 @@
+import { colorOf } from './bands.js'
 import { guessRole, setRoles } from './roles.js'
 import { ModelError } from './types.js'
 import type { CapabilityInput, Issue, LinkInput, MeasureInput, ModelInput, SetInput } from './types.js'
@@ -192,7 +193,8 @@ export function values(
   }
   const keep = cells.map((v) => v || undefined)
   // An id is a name, not a number: 1.10 is not the same as 1.1.
-  if (idNames.includes(plain(name)) || parentNames.includes(plain(name)) || rank(name)) return keep
+  // The same is true for a colour such as 112233.
+  if ([...idNames, ...parentNames, ...colourNames].includes(plain(name)) || rank(name)) return keep
   const grade = graded.includes(guessRole(name, undefined) ?? '')
   const first = cells.map((v) => {
     if (!v) return undefined
@@ -293,6 +295,7 @@ const outlineNames = [
   'ebene',
   'nivå',
 ]
+const colourNames = ['color', 'colour', 'domaincolor', 'domaincolour', 'colorofdomain', 'colourofdomain']
 const pathNames = ['path', 'fullpath', 'fullname']
 const above =
   /^(business|core|main|top|capability|forretnings?|geschäfts)?(domain|area|category|function|domæne|område|kategori|funktion|domäne|bereich|kategorie)(name|navn)?$/
@@ -342,6 +345,7 @@ export function columnKind(
   if (idNames.includes(n)) return 'id'
   if (parentNames.includes(n)) return 'parent'
   if (needs.includes(n)) return 'needs'
+  if (setNames.includes(n)) return 'set'
   if (guessRole(name, undefined)) return 'measure'
   return setRole(name) ? 'set' : undefined
 }
@@ -618,6 +622,7 @@ export function fromTable(
       throw new ModelError('parent-loop', 'Some capabilities are their own ancestor')
     placed?.(made.map((n) => n.id))
     dropRepeats(roots)
+    liftColours(roots)
     return withLists({ ...about, roots, ...(issues.length ? { issues } : {}) }, known, !!cols.id)
   }
   const levels = cols.levels ?? []
@@ -693,6 +698,7 @@ export function fromTable(
   roots.forEach((r) => finish(r, ''))
   placed?.(made.map((n) => n?.id))
   dropRepeats(roots)
+  liftColours(roots)
   return withLists({ ...about, roots, ...(issues.length ? { issues } : {}) }, known, !!cols.id)
 }
 
@@ -730,6 +736,32 @@ function dropRepeats(roots: readonly Draft[]) {
     })
 }
 
+/**
+ * A list with one row for each capability has no row for a domain, so each row repeats the colour of its domain.
+ * When all rows of each domain agree, the colour goes to the domain. Else it is a fact about the capabilities.
+ */
+function liftColours(roots: readonly Draft[]) {
+  const domains = roots.length === 1 ? (roots[0].children ?? []) : roots
+  const inside = (n: Draft): Draft[] =>
+    (n.children ?? []).flatMap((c) => [...(c.color === undefined ? [] : [c]), ...inside(c)])
+  const found = domains.map((d) => ({ d, own: inside(d) }))
+  const agree = found.every(({ d, own }) => {
+    const all = new Set([...(d.color === undefined ? [] : [d]), ...own].map((n) => colorOf(n.color)))
+    return all.size < 2 && !all.has(undefined)
+  })
+  if (!agree || found.every(({ own }) => own.length < 2)) return
+  for (const { d, own } of found) {
+    if (own.length) d.color = own[0].color
+    for (const n of own) delete n.color
+  }
+}
+
+/** The names that a capability uses for a text of its own, such as `Short name`. */
+const ownName = (column: string) => {
+  const p = plain(column)
+  return p === 'shortname' ? 'short' : colourNames.includes(p) ? 'color' : column
+}
+
 /** The attributes of a row, without the words that a capability uses for itself. */
 export function clean(row: Row): Row {
   const about = ['description', 'definition'].flatMap((w) =>
@@ -738,7 +770,7 @@ export function clean(row: Row): Row {
   return Object.fromEntries(
     Object.entries(row)
       .filter(([k, v]) => v !== undefined && !['id', 'name', 'children', '__proto__'].includes(k))
-      .map(([k, v]) => [k === about ? 'description' : plain(k) === 'shortname' ? 'short' : k, v]),
+      .map(([k, v]) => [k === about ? 'description' : ownName(k), v]),
   )
 }
 
@@ -758,6 +790,9 @@ export const setRole = (key: string) =>
 /** `Owner` becomes `Owners`. A word of another language that stands for more than one keeps its form. */
 export const listLabel = (key: string) =>
   /(s|ed|by)$/i.test(key) || guessRole(key, undefined, setRoles) ? key : key + 's'
+
+/** The exact names of sets. `Goals` is one, but `Goal` with a number is a target. */
+const setNames = Object.values(setRoles).flat()
 
 const usual = /[;|\n]/
 /** The parts between the commas. A comma in brackets, such as in `Cards (1,5 h)`, is not between two names. */
@@ -855,7 +890,7 @@ export function withLists(
               ...(number === undefined ? {} : { delay: number * hours! }),
             })
     } else {
-      if (!list && (!role || guessRole(key, undefined))) continue
+      if (!list && (!role || (guessRole(key, undefined) && !setNames.includes(plain(key))))) continue
       const split = list ? (t: string) => t.split(';') : byComma(cells, role) ? commas : undefined
       const items = new Map<string, { id: string; number: number }[]>()
       own.forEach((n, i) => {

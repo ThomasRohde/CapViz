@@ -1,3 +1,4 @@
+import { colorOf, readBands } from './bands.js'
 import { guessRole, measureRoles, setRoles } from './roles.js'
 import { ModelError } from './types.js'
 import type {
@@ -71,6 +72,8 @@ interface Raw {
   children: Raw[]
   /** The number of capabilities below it, at all levels. */
   inside: number
+  /** The number of capabilities at the lowest level in it. A capability with nothing below it counts itself. */
+  ends: number
 }
 
 function read(roots: readonly CapabilityInput[], issues: Issue[]) {
@@ -91,13 +94,14 @@ function read(roots: readonly CapabilityInput[], issues: Issue[]) {
       })
     }
     if (byId.has(id)) throw new ModelError('duplicate-id', 'Two capabilities have the id ' + id, id)
-    const raw: Raw = { id, name, input, parent, children: [], inside: 0 }
+    const raw: Raw = { id, name, input, parent, children: [], inside: 0, ends: 1 }
     byId.set(id, raw)
     const children = input.children ?? []
     if (!Array.isArray(children))
       throw new ModelError('invalid-children', 'The children of ' + name + ' must be a list', id)
     raw.children = children.map((c, i) => visit(c, raw, path + '.' + (i + 1)))
     raw.inside = raw.children.reduce((a, c) => a + 1 + c.inside, 0)
+    raw.ends = raw.children.reduce((a, c) => a + c.ends, 0) || 1
     return raw
   }
   return { roots: roots.map((r, i) => visit(r, null, String(i + 1))), byId }
@@ -148,7 +152,7 @@ const types: readonly string[] = ['number', 'category', 'date', 'series', 'text'
 
 /** Remove a declaration that CapViz cannot use, and tell which one it is. */
 function checked(id: string, d: MeasureInput, issues: Issue[]) {
-  const { type, aggregate, domain, ...rest } = d
+  const { type, aggregate, domain, bands: _, high, ...rest } = d
   const drop = (key: string, value: unknown) => {
     issues.push({
       code: 'invalid-measure',
@@ -157,6 +161,7 @@ function checked(id: string, d: MeasureInput, issues: Issue[]) {
       message: 'The measure ' + id + ' has an unknown ' + key + ': ' + JSON.stringify(value),
     })
   }
+  if (high !== undefined && high !== 'good' && high !== 'bad') drop('high', high)
   const scale = domain?.length === 2 && domain.every(Number.isFinite) && domain[0] < domain[1]
   if (type !== undefined && !types.includes(type)) drop('type', type)
   if (aggregate !== undefined && !Object.hasOwn(combine, aggregate)) drop('aggregate', aggregate)
@@ -169,7 +174,40 @@ function checked(id: string, d: MeasureInput, issues: Issue[]) {
   }
 }
 
+/** The bands of a measure. A form that CapViz cannot use gives an issue, and the measure keeps its scale. */
+function bandsOf(
+  id: string,
+  d: MeasureInput,
+  type: MeasureType,
+  role: string | undefined,
+  issues: Issue[],
+) {
+  if (d.bands === undefined || d.bands === null) return undefined
+  const tell = (text: string) =>
+    issues.push({
+      code: 'invalid-bands',
+      severity: 'warning',
+      id,
+      message: 'The list `bands` of the measure ' + id + ' ' + text,
+    })
+  if (type !== 'number' && type !== 'date') {
+    tell('has no effect, because the measure is not a number')
+    return undefined
+  }
+  const high = d.high === 'good' || d.high === 'bad' ? d.high : undefined
+  const read = readBands(d.bands, role, high)
+  if (typeof read === 'string') {
+    tell(read)
+    return undefined
+  }
+  read.notes.forEach(tell)
+  return read.bands
+}
+
 const given = (v: unknown) => v !== undefined && v !== null && v !== ''
+
+/** A capability that stands at the top level: a root, or a child of the only root. */
+const highest = (raw: Raw, single: boolean) => !raw.parent || (single && !raw.parent.parent)
 
 interface Attribute {
   measure: Measure
@@ -185,6 +223,7 @@ function readAttributes(
   all: Iterable<Raw>,
   declared: Readonly<Record<string, MeasureInput>>,
   issues: Issue[],
+  single: boolean,
 ) {
   const values = new Map<string, unknown[]>()
   const owners = new Map<string, Set<Raw>>()
@@ -194,7 +233,8 @@ function readAttributes(
   }
   for (const raw of all)
     for (const [key, v] of Object.entries(raw.input)) {
-      if (reserved.has(key) || !given(v)) continue
+      // The colour of a domain is not a fact about it.
+      if (reserved.has(key) || !given(v) || (key === 'color' && highest(raw, single))) continue
       if (!values.has(key)) {
         values.set(key, [])
         owners.set(key, new Set())
@@ -238,16 +278,19 @@ function readAttributes(
       coverage: 0,
       declared: id in declared,
     }
+    const bands = bandsOf(id, declared[id] ?? {}, type, role, issues)
+    if (bands) measure.bands = bands
     result.set(id, { measure, scaled: !!d.domain, own, above })
   }
   return result
 }
 
-const combine: Record<Aggregate, (v: number[]) => number> = {
-  sum: (v) => v.reduce((a, b) => a + b, 0),
-  mean: (v) => v.reduce((a, b) => a + b, 0) / v.length,
-  max: (v) => v.reduce((a, b) => Math.max(a, b)),
-  min: (v) => v.reduce((a, b) => Math.min(a, b)),
+/** One number from many. Each value comes with the number of capabilities that it stands for. */
+const combine: Record<Aggregate, (v: [value: number, stands: number][]) => number> = {
+  sum: (v) => v.reduce((a, [x]) => a + x, 0),
+  mean: (v) => v.reduce((a, [x, w]) => a + x * w, 0) / v.reduce((a, [, w]) => a + w, 0),
+  max: (v) => v.reduce((a, [x]) => Math.max(a, x), -Infinity),
+  min: (v) => v.reduce((a, [x]) => Math.min(a, x), Infinity),
 }
 
 /** What all atlases of one model have in common. */
@@ -277,11 +320,25 @@ function baseOf(input: AtlasInput): Base {
         })
   const { roots, byId } = read(list, issues)
   if (!roots.length) throw new ModelError('empty-model', 'The model has no capabilities')
+  const single = roots.length === 1
+  for (const raw of byId.values())
+    if (given(raw.input.color) && highest(raw, single) && !colorOf(raw.input.color))
+      issues.push({
+        code: 'invalid-color',
+        severity: 'warning',
+        id: raw.id,
+        message:
+          'CapViz does not know the colour ' +
+          JSON.stringify(raw.input.color) +
+          ' of ' +
+          raw.name +
+          '. Write it as #0A3D62',
+      })
   return {
     model: model.roots === list ? model : { ...model, roots: list },
     roots,
     byId,
-    attributes: readAttributes(byId.values(), model.measures ?? {}, issues),
+    attributes: readAttributes(byId.values(), model.measures ?? {}, issues, single),
     issues,
     made: new Map(),
   }
@@ -375,7 +432,7 @@ export class Atlas {
       // A sum of many capabilities is larger than each of them, so it needs a scale of its own.
       if (!whole && !scaled && m.type === 'number' && m.aggregate === 'sum') {
         const sums = this.leaves
-          .map((l) => this.leafValue(m, l))
+          .map((l) => this.joined(m, [this.raw.get(l.id)!]))
           .filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
         if (sums.length) m.domain = scaleOf(sums, m.role)
       }
@@ -401,6 +458,7 @@ export class Atlas {
         group: null!,
         implicit: false,
         data: r.input,
+        ...(highest(r, this.base.roots.length === 1) ? { color: colorOf(r.input.color) } : {}),
       }
     }
     const visit = (r: Raw, parent: Node | null, depth: number, domain: Node | null, group: Node | null) => {
@@ -637,6 +695,25 @@ export class Atlas {
     return flat || this.options.focus !== undefined ? 'part' : 'domain'
   }
 
+  /** The full model at the level of the picture. Without a focus, it is this atlas. */
+  get wide(): Atlas {
+    const { focus, level } = this.options
+    if (focus === undefined) return this
+    const above = this.full.find(focus)?.depth ?? 0
+    return this.with({ focus: undefined, level: level === undefined ? undefined : above + level })
+  }
+
+  /**
+   * The links between the opened part and the rest of the model, at the level of the picture. `links` does not
+   * have them, because one end is not in this atlas. Without a focus, there are none.
+   */
+  get crossing(): readonly Link[] {
+    if (this.options.focus === undefined) return []
+    return this.memo('crossing', () =>
+      this.wide.links.filter((l) => this.byId.has(l.from.id) !== this.byId.has(l.to.id)),
+    )
+  }
+
   /** The model with all its levels and without a focus. */
   get full(): Atlas {
     return this.with({ focus: undefined, level: undefined })
@@ -725,66 +802,88 @@ export class Atlas {
     return id === undefined ? undefined : (this.byId.get(id) ?? this.groups.find((g) => g.id === id))
   }
 
-  /** The value of one leaf. A value on a parent applies to all capabilities below it. */
-  private leafValue(m: Measure, leaf: Node): unknown {
-    const raw = this.raw.get(leaf.id)!
-    const own = raw.input[m.id]
-    if (own !== undefined && own !== null && own !== '') return own
-    if (raw.children.length) {
-      const below: unknown[] = []
-      const walk = (r: Raw) => {
-        const v = r.input[m.id]
-        if (v !== undefined && v !== null && v !== '') below.push(v)
-        else r.children.forEach(walk)
-      }
-      raw.children.forEach(walk)
-      if (below.length) return this.merge(m, below)
+  /**
+   * The values in some capabilities, each with the number of capabilities at the lowest level that it stands for.
+   * They come from all levels of the model, so a group has one value, also when the picture hides its parts.
+   */
+  private behind(m: Measure, raws: readonly Raw[]): [value: unknown, stands: number][] {
+    const found: [unknown, number][] = []
+    let without = 0
+    const walk = (r: Raw) => {
+      if (given(r.input[m.id])) found.push([r.input[m.id], r.ends])
+      else if (r.children.length) r.children.forEach(walk)
+      else without++
     }
-    for (let r = raw.parent, share = 1; r; r = r.parent) {
+    raws.forEach(walk)
+    // A value of a capability above them applies to all that have no value of their own.
+    for (let r = without ? raws[0].parent : null; r; r = r.parent) {
       const v = r.input[m.id]
-      if (v === undefined || v === null || v === '') continue
-      if (m.type === 'number' && m.aggregate === 'sum') {
-        const n = this.byId.get(r.id)?.leaves.length ?? share
-        return typeof v === 'number' ? v / Math.max(1, n) : undefined
-      }
-      return v
+      if (!given(v)) continue
+      const shared = m.type === 'number' && m.aggregate === 'sum'
+      if (!shared) found.push([v, without])
+      else if (typeof v === 'number') found.push([(v * without) / r.ends, without])
+      break
     }
-    return undefined
+    return found
   }
 
-  private merge(m: Measure, values: unknown[]): unknown {
-    if (m.type === 'number') return combine[m.aggregate](values as number[])
-    if (m.type === 'date') return combine.mean(values.map((v) => toMonths(String(v))))
-    if (m.type === 'series') {
-      const lists = values as number[][]
-      const n = Math.max(...lists.map((l) => l.length))
+  private merge(m: Measure, values: [value: unknown, stands: number][]): unknown {
+    const { type, aggregate } = m
+    const numbers = values.filter((v): v is [number, number] => typeof v[0] === 'number')
+    if (type === 'number') return numbers.length ? combine[aggregate](numbers) : undefined
+    if (type === 'date') return combine.mean(values.map(([v, w]) => [toMonths(String(v)), w]))
+    if (type === 'series') {
+      const lists = values as [number[], number][]
+      const n = Math.max(...lists.map(([l]) => l.length))
       return Array.from({ length: n }, (_, i) =>
-        combine[m.aggregate](lists.map((l) => l[i]).filter((v) => typeof v === 'number')),
+        combine[aggregate](
+          lists.flatMap(([l, w]): [number, number][] => (typeof l[i] === 'number' ? [[l[i], w]] : [])),
+        ),
       )
     }
     const count = new Map<string, number>()
-    for (const v of values) count.set(String(v), (count.get(String(v)) ?? 0) + 1)
+    for (const [v, w] of values) count.set(String(v), (count.get(String(v)) ?? 0) + w)
     return [...count].sort((a, b) => b[1] - a[1])[0]?.[0]
   }
 
-  /** The value of any node, combined from its leaves when it has no value of its own. */
+  private joined(m: Measure, raws: readonly Raw[]): unknown {
+    const values = this.behind(m, raws)
+    return values.length === 1 && raws.length === 1
+      ? values[0][0]
+      : values.length
+        ? this.merge(m, values)
+        : undefined
+  }
+
+  /**
+   * The value of any node. Without a value of its own, it is the value of all that is in it: a mean of the
+   * capabilities at the lowest level, or their sum. The levels that the picture hides count too.
+   */
   value(measure: string | Measure, node: Node): unknown {
     const m = typeof measure === 'string' ? this.measures.get(measure) : measure
     if (!m) return undefined
-    return this.memo('v\n' + m.id + '\n' + node.id, () => {
-      const own = node.implicit ? undefined : node.data[m.id]
-      if (own !== undefined && own !== null && own !== '') return own
-      if (node.leaves.length === 1 && node.leaves[0] === node) return this.leafValue(m, node)
-      const values = node.leaves.map((l) => this.leafValue(m, l)).filter((v) => v !== undefined)
-      return values.length ? this.merge(m, values) : undefined
-    })
+    return this.memo('v\n' + m.id + '\n' + node.id, () =>
+      this.joined(
+        m,
+        (node.implicit ? node.leaves : [node]).map((n) => this.raw.get(n.id)!),
+      ),
+    )
+  }
+
+  /** The value of the full model, or of its opened part: one mean or one sum, the same at each level. */
+  overall(measure: string | Measure): number | undefined {
+    const m = typeof measure === 'string' ? this.measures.get(measure) : measure
+    return m && this.memo('overall\n' + m.id, () => this.numeric(m, this.joined(m, this.top)))
   }
 
   /** The same as `value`, but only finite numbers. A date becomes an age in months. */
   number(measure: string | Measure, node: Node): number | undefined {
     const m = typeof measure === 'string' ? this.measures.get(measure) : measure
-    const v = m && this.value(m, node)
-    if (m?.type === 'date' && v !== undefined)
+    return m && this.numeric(m, this.value(m, node))
+  }
+
+  private numeric(m: Measure, v: unknown): number | undefined {
+    if (m.type === 'date' && v !== undefined)
       return Math.max(0, this.today() - (typeof v === 'number' ? v : toMonths(String(v))))
     return typeof v === 'number' && Number.isFinite(v) ? v : undefined
   }

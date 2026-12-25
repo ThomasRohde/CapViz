@@ -1,5 +1,5 @@
 import { Atlas } from '../model/atlas.js'
-import { changesBelow, compare, compareValues, ghost, union } from '../model/compare.js'
+import { compare, compareValues, ghost, union } from '../model/compare.js'
 import type { Change, ValueStep } from '../model/compare.js'
 import type { Node } from '../model/types.js'
 import { g, n, path, rect } from '../scene/node.js'
@@ -7,9 +7,14 @@ import type { Mark } from '../scene/node.js'
 import { rounded } from '../scene/geometry.js'
 import type { Box } from '../scene/geometry.js'
 import { route } from '../scene/route.js'
+import { levelsOf } from '../model/count.js'
+import { placed } from './inside.js'
 import { floorPlan, nameSize, titleSize } from './plan.js'
 import type { Place } from './plan.js'
-import { count, defineView, list } from './view.js'
+import { innerChanges, innerLines, sign } from './redline-inside.js'
+import type { Inner, InnerChanges } from './redline-inside.js'
+import { count, decimal, defineView, list } from './view.js'
+import type { Context } from './view.js'
 
 /** A small change must stay visible, so a number keeps two decimals. */
 const exact = (v: number) => v.toLocaleString('en-GB', { maximumFractionDigits: 2 })
@@ -41,7 +46,7 @@ export const redline = defineView({
   question: 'What changed in the model?',
   family: 'change',
   guide:
-    'Two versions of the model in one drawing. Capabilities without a change are quiet. Changes are loud. Each change has a place on the map, so reviewers can discuss it there. A box with a purple line stays at its place, but has a new value, such as its cost or its owner.',
+    'Two versions of the model in one drawing. Boxes without a change are quiet. Colours and signs show what is new, gone, renamed or moved, also inside a box. A purple line marks a new value, such as a cost or an owner.',
   limit: 200,
   most: 700,
   counts: (data) => data.atlas.nodes.length,
@@ -63,11 +68,15 @@ export const redline = defineView({
         old,
         changes: compare(old, atlas),
         both: new Atlas({ roots: union(old, atlas) }),
-        below: changesBelow(old, atlas),
+        hidden: innerChanges(old, atlas),
         values: compareValues(old, atlas).filter((v) => v.steps.length),
+        inner: compareValues(old.with({ level: undefined }), atlas.with({ level: undefined })).filter(
+          (v) => v.steps.length,
+        ),
       }
     })
-    const { changes, both, below, values } = all
+    const { changes, both, hidden, values, inner } = all
+    const deep = hidden.all > 0
     // What is written in the box of a capability with a new value.
     const news = new Map<string, { label: string; text: string }[]>()
     for (const v of values)
@@ -78,15 +87,16 @@ export const redline = defineView({
     for (const q of changes) by.set(q.id, (by.get(q.id) ?? new Set()).add(q.kind))
     const names = new Map(changes.filter((q) => q.before).map((q) => [q.id, q.before!]))
     // The engine places the tree with both versions.
-    const inner = Object.create(c) as typeof c
-    Object.defineProperty(inner, 'atlas', { value: both })
-    const plan = floorPlan(inner, c.width, c.height, {
-      widths: [100, 112],
-      leafHeight: news.size ? 58 : 46,
+    const joined = Object.create(c) as typeof c
+    Object.defineProperty(joined, 'atlas', { value: both })
+    const plan = floorPlan(joined, c.width, c.height, {
+      // A box that names the changes inside it needs more room.
+      widths: deep ? [118, 130, 142] : [100, 112],
+      leafHeight: deep ? 62 : news.size ? 58 : 46,
       padding: 7,
       gap: 6,
       titleHeight: 25,
-      key: 'redline',
+      key: 'redline' + (deep ? ' deep' : ''),
       grow: true,
     })
     const s = plan.scale
@@ -106,6 +116,7 @@ export const redline = defineView({
       move = night ? '#6FA8E8' : '#1F5FA8',
       name = night ? '#D9A21B' : '#B98500',
       worth = night ? '#B79AF0' : '#6B3FA0'
+    const tones: Record<Change, string> = { added: add, removed: del, moved: move, renamed: name }
     const quiet: Mark[] = [],
       loud: Mark[] = []
     const place = new Map<string, Box>()
@@ -159,10 +170,7 @@ export const redline = defineView({
         continue
       }
       const change = kinds.size > 0 || left
-      // Changes at a level that is not visible. The number says how many there are inside.
-      const inside = left ? 0 : (below.get(id) ?? 0)
-      const small = 10.5,
-        note = inside && small * s >= c.text.floor ? '+' + inside + (w > 96 ? ' inside' : '') : ''
+      const inside = left ? undefined : hidden.by.get(id)
       const at = (fill: string, stroke: string, dash = false) =>
         rect(x + 1, y + 1, w - 2, h - 2, {
           rx: 4,
@@ -186,7 +194,7 @@ export const redline = defineView({
         const fill = night ? '#3A3013' : '#FFF3D1'
         const was = c.text.cut(names.get(id)!, 10.5, w - 10)
         // The old name goes when the host asks for larger text.
-        const old = 10.5 * s >= c.text.floor ? 13 : 0
+        const old = 10.5 * s >= Math.max(7.5, c.text.floor) ? 13 : 0
         const now = c.name(p.node, {
           ...room(p),
           width: w - 8,
@@ -213,28 +221,35 @@ export const redline = defineView({
           loud,
         )
       } else if (inside) {
-        const fit = c.name(p.node, {
-          ...room(p),
-          height: h - 8 - (note ? 13 : 0),
-          max: normal,
-          weight: 600,
-        })
+        const small = Math.max(10, 9.6 / s),
+          leading = small * 1.16
+        const fit = c.name(p.node, { ...room(p), height: h - 9 - leading, max: normal, weight: 700 })
+        const rows = small * s >= c.text.floor ? Math.floor((h - 6 - fit.height) / leading) : 0
+        const r = small * 0.3
+        const indent = small * 0.95
+        const lines = innerLines(c, inside, w - 12 - indent, rows, small)
+        const total = fit.height + lines.length * leading
+        const top = y + (h - total) / 2
+        const wide = Math.max(0, ...lines.map((q) => c.text.width(q.text, small, 600)))
+        const x0 = x + (w - wide - indent) / 2 + indent
         wrap(
           [
             at(c.theme.surface, move),
-            c.block(x + w / 2, y + h / 2 - (note ? 6.5 : 0), fit, { fill: c.ink, 'font-weight': 600 }),
-            !!note &&
-              c.label(
-                x + w / 2,
-                y + h / 2 + fit.height / 2 + 5,
-                note.slice(1).replace('inside', inside === 1 ? 'change' : 'changes'),
-                small,
-                {
-                  'text-anchor': 'middle',
-                  'font-weight': 700,
-                  fill: c.tone(move, c.theme.surface),
-                },
-              ),
+            c.block(x + w / 2, top + fit.height / 2, fit, { fill: c.ink, 'font-weight': 700 }),
+            ...lines.flatMap((q, i): (Mark | false)[] => {
+              const base = top + fit.height + leading * (i + 0.82)
+              const tone = c.tone(q.kind ? tones[q.kind] : c.quiet, c.theme.surface)
+              return [
+                !!q.first && sign(q.kind!, x0 - indent + r, base - small * 0.34, r, tone),
+                q.kind
+                  ? c.label(x0, base, q.text, small, {
+                      'font-weight': 600,
+                      fill: tone,
+                      'text-decoration': q.kind === 'removed' ? 'line-through' : null,
+                    })
+                  : c.label(x + w / 2, base, q.text, small, { 'text-anchor': 'middle', fill: tone }),
+              ]
+            }),
           ],
           loud,
         )
@@ -336,15 +351,26 @@ export const redline = defineView({
       ),
     )
     const number = (kind: Change) => of(kind).length + ' ' + kind
-    const deeper = [...below].sort((a, b) => b[1] - a[1])
+    if (deep)
+      for (const kind of ['added', 'removed', 'renamed', 'moved'] as const)
+        c.legends.push({
+          type: 'art',
+          label: decimal(of(kind).length + hidden.total[kind]) + ' ' + kind,
+          width: 14,
+          height: 24,
+          marks: [sign(kind, 7, 12, 5.5, c.tone(tones[kind]))],
+        })
     c.legends.push({
       type: 'items',
       items: [
-        { label: number('added'), color: add },
-        { label: number('removed'), color: del, shape: 'ring' },
-        { label: number('renamed'), color: name },
-        { label: number('moved'), color: move },
-        ...(deeper.length ? [{ label: 'Changes inside', color: move, shape: 'ring' as const }] : []),
+        ...(deep
+          ? [{ label: 'Changes inside', color: move, shape: 'ring' as const }]
+          : [
+              { label: number('added'), color: add },
+              { label: number('removed'), color: del, shape: 'ring' as const },
+              { label: number('renamed'), color: name },
+              { label: number('moved'), color: move },
+            ]),
         ...(news.size
           ? [
               {
@@ -362,14 +388,13 @@ export const redline = defineView({
       of(kind)
         .map(real)
         .filter((x): x is Node => !!x)
-    if (!changes.length && !deeper.length)
+    if (!changes.length && !deep)
       c.find(
         news.size
           ? 'No capability is new, gone, renamed or moved.'
           : 'The two versions have the same tree.',
       )
-    else if (!changes.length) c.find('The two versions are the same at this level.')
-    else
+    else if (changes.length)
       c.find(
         count(changes.length, 'change') +
           ': ' +
@@ -386,26 +411,13 @@ export const redline = defineView({
         q.name + ' moved from ' + (q.from ?? 'the top level') + ' to ' + (q.to ?? 'the top level') + '.',
         [real(q)].filter((x): x is Node => !!x),
       )
-    if (deeper.length) {
-      const most = deeper.map(([id]) => atlas.find(id)!)
-      c.find(
-        count(
-          deeper.reduce((a, q) => a + q[1], 0),
-          'change',
-        ) +
-          ' more at deeper levels. Most are in ' +
-          list(
-            most.map((x) => x.short),
-            3,
-          ).replace(/ and \d+ more$/, '') +
-          '.',
-        most.slice(0, 3),
-      )
-    }
-    const said = (s: ValueStep) => s.name + ' ' + step(s)
+    if (deep) tellHidden(c, hidden, changes.length)
+    // The names of the capabilities, and not of the means above them.
+    const said = (s: ValueStep) => placed(s.name, atlas.visible(s.id)!, s.id) + ' ' + step(s)
     // The columns with a role first: they are the ones that the other views use.
-    const rolled = [...values].sort((a, b) => Number(!has(a.column)) - Number(!has(b.column)))
-    for (const v of rolled.slice(0, 5)) {
+    const rolled = [...inner].sort((a, b) => Number(!has(a.column)) - Number(!has(b.column)))
+    const few = deep ? 1 : 3
+    for (const v of rolled.slice(0, deep ? 3 : 5)) {
       const total =
         v.before === undefined || v.after === undefined || v.before === v.after
           ? ''
@@ -416,12 +428,12 @@ export const redline = defineView({
           count(v.steps.length, 'change') +
           total +
           '. ' +
-          (v.steps.length > 3 ? (v.how ? 'The largest: ' : 'Such as ') : '') +
-          v.steps.slice(0, 3).map(said).join('; ') +
+          (v.steps.length > few ? (v.how ? 'The largest: ' : 'Such as ') : '') +
+          v.steps.slice(0, few).map(said).join('; ') +
           '.',
         v.steps
           .slice(0, 3)
-          .map((s) => atlas.find(s.id))
+          .map((s) => atlas.visible(s.id))
           .filter((x): x is Node => !!x),
       )
     }
@@ -429,6 +441,39 @@ export const redline = defineView({
       const node = atlas.find(id)
       if (node) for (const v of own) c.note(node, v.label + ', before and now', v.text)
     }
-    c.description = 'The capability map with ' + changes.length + ' changes between two versions.'
+    c.description =
+      'The capability map with ' +
+      count(changes.length + hidden.all, 'change') +
+      ' between two versions' +
+      (deep ? '. A box names the changes inside it.' : '.')
   },
 })
+
+/** What the levels below the picture say: how many changes, where most of them are, and the largest of each kind. */
+function tellHidden(c: Context, hidden: InnerChanges, shown: number) {
+  const { atlas } = c
+  const kinds = (['added', 'removed', 'renamed', 'moved'] as const).filter((k) => hidden.total[k])
+  const nodes = (list: readonly Inner[]) => list.map((q) => q.holder)
+  const most = [...hidden.by].sort((a, b) => b[1].count - a[1].count).map(([id]) => atlas.find(id)!)
+  c.find(
+    `${decimal(hidden.all)} ${shown ? 'more ' : ''}${hidden.all === 1 ? 'change is' : 'changes are'} below level ${levelsOf(atlas).shown}: ` +
+      kinds.map((k) => decimal(hidden.total[k]) + ' ' + k).join(', ') +
+      (most.length > 1
+        ? `. ${list(most.slice(0, 3).map((x) => x.short))} changed most.`
+        : `. All are in ${most[0].short}.`),
+    most.slice(0, 3),
+  )
+  const largest = (kind: Change) => hidden.list.find((q) => q.kind === kind)
+  const place = (q: Inner) => placed(q.name, q.holder, q.id)
+  const inside = (q: Inner) => (q.size > 1 ? `, with ${decimal(q.size - 1)} more inside it` : '')
+  const [added, removed, moved, renamed] = (['added', 'removed', 'moved', 'renamed'] as const).map(largest)
+  if (added) c.find(`The largest new part is ${place(added)}${inside(added)}.`, nodes([added]))
+  if (removed)
+    c.find(`The largest part that is gone is ${place(removed)}${inside(removed)}.`, nodes([removed]))
+  if (moved)
+    c.find(
+      `The largest move is ${moved.name}: from ${moved.from ?? 'the top level'} to ${moved.to ?? 'the top level'}${inside(moved)}.`,
+      nodes([moved]),
+    )
+  if (renamed) c.find(`One new name is ${place(renamed)}. It was ${renamed.was}.`, nodes([renamed]))
+}

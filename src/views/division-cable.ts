@@ -167,8 +167,8 @@ export function lay(
       const cost = Number(near < outer + 5) + 2 * Number(over) + 4 * Number(out)
       return { cost, turn, box, sign: { u, v, a, b } }
     }
-    // The middle of its part is best. A sign that has no room there goes to the side.
-    const tries = [0.5, 0.35, 0.65, 0.2, 0.8, 0.05, 0.95].flatMap((t) =>
+    // The middle of its part is best. A sign that has no room there goes to the side, and then past it.
+    const tries = [0.5, 0.35, 0.65, 0.2, 0.8, 0.05, 0.95, -0.2, 1.2, -0.5, 1.5].flatMap((t) =>
       range(30).map((k) => [from + (to - from) * t, outer + 8 + 4 * k] as const),
     )
     let found = spot(...tries[0])

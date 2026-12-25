@@ -358,6 +358,8 @@ function pagesOf(atlas: Atlas): Page[] {
   const about = [
     ...(some('short') ? [{ key: 'short', name: unique('Short name') }] : []),
     ...(some('description') ? [{ key: 'description', name: unique('Description') }] : []),
+    // The colours of the domains. On other levels, `color` is an attribute like all others.
+    ...(some('color') && !atlas.measures.has('color') ? [{ key: 'color', name: unique('Colour') }] : []),
   ]
   const measures = [...atlas.measures.values()]
     .filter((m) => lines.some((l) => l.input[m.id] !== undefined && l.input[m.id] !== null))

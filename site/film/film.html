@@ -131,6 +131,17 @@
       height: var(--field-h);
       background: #087961;
     }
+    /* A cell without a picture in the last row has the same green. */
+    .home::after {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      right: calc(960px + var(--field-w) / 2);
+      top: 540px;
+      width: var(--rest);
+      height: calc(var(--field-h) / 2);
+      background: #087961;
+    }
     .home p {
       display: none;
     }

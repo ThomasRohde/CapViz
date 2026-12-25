@@ -1,4 +1,4 @@
-# The 42 views
+# The 49 views
 
 Each view answers one question. A view gets its data through channels. CapViz connects a channel to the attribute, the set or the list that fits. To make a different choice, use `encode`, for example `{ encode: { size: "people" } }`.
 
@@ -35,7 +35,7 @@ Id: `deep`
 
 ### Word map
 
-**Can I read the full model in one minute?** This map has no boxes. Large and heavy words are important to the strategy. Orange words with a dot have a large gap to the target. All words are text, so you can search them and copy them.
+**Can I read the full model in one minute?** This map has no boxes. A large and heavy word has a high importance, or a high value of the measure that you choose. Orange words with a dot have a large gap to the target. All words are text, so you can search them and copy them.
 
 ![Word map](images/wordmap.webp)
 
@@ -106,6 +106,39 @@ Id: `spectrum`
 
 - Parameter `strips`: Compare.
 
+### Tenants
+
+**Which systems do this work, and where do too many do the same?** Each house is a capability, and each floor is a system. Systems in one yellow window do the same work. A deeper yellow means more systems. A shutter marks a system that must leave. Select a floor to see its houses.
+
+![Tenants](images/tenants.webp)
+
+Id: `tenants`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `systems` | Systems | a set with the role `systems` | yes |
+| `importance` | Importance | a value for each capability with the role `importance` | no |
+
+- Parameter `system`: System.
+
+### Jugglers
+
+**Who carries too much, and what has nobody?** Each juggler is an owner, and each ball is a capability. The height is the load, and the wire shows the mean. A large ball has a high cost. A solid ball is far below its target. Nobody owns the balls on the floor.
+
+![Jugglers](images/jugglers.webp)
+
+Id: `jugglers`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `units` | Owners | a set with the role `units`, `systems`, `products` | yes |
+| `size` | Size of a ball | a value for each capability with the role `cost`, `people`, `importance` | no |
+| `maturity` | Maturity and target | values on one scale with the role `maturity`, `target` | yes |
+
+- Parameter `load`: Load.
+- Parameter `order`: Order.
+- Parameter `owner`: Organisation units.
+
 ## How good we are
 
 ### Iris
@@ -124,7 +157,7 @@ Id: `iris`
 
 ### Behind the mean
 
-**What does the heat map hide?** A heat map shows one mean for each group. This view shows each capability as a dot. The short vertical line is the mean. A bold name shows a group where the mean hides a wide spread.
+**What does the heat map hide?** Each dot is a capability, and the short vertical line is the mean of its group. A bold name shows a group where the mean hides a wide spread. In a large model, a dot is a mean too, and a pale band goes from the lowest to the highest value inside.
 
 ![Behind the mean](images/spread.webp)
 
@@ -196,6 +229,46 @@ Id: `circuit`
 
 - Parameter `border`: Ready from, from 1 to 5.
 
+### Stadium
+
+**Which few of all our capabilities need us first?** Each seat is a capability. Need is importance times the gap to the target, or the measure that you choose. The highest need sits next to the field, and the field shows the first names. Empty seats have no data.
+
+![Stadium](images/stadium.webp)
+
+Id: `stadium`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `value` | Value now | a value for each capability with the role `maturity`, `risk` | yes |
+| `target` | Target | a value for each capability with the role `target` | no |
+| `importance` | Importance | a value for each capability with the role `importance` | no |
+| `cost` | Cost | a value for each capability with the role `cost`, `people` | no |
+| `assessed` | Last assessment | a value for each capability with the role `assessed` | no |
+
+- Parameter `show`: The first seats have.
+- Parameter `names`: Names on the field, from 5 to 20.
+
+### Jigsaw
+
+**What does the model not know yet?** The pieces below a name are the capabilities inside it, or its facts when nothing is inside. A hole has something missing. It is a question, not always a fault. Select a tray to see one kind of fact.
+
+![Jigsaw](images/jigsaw.webp)
+
+Id: `jigsaw`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `units` | Owner | a set with the role `units` | no |
+| `maturity` | Maturity | a value for each capability with the role `maturity` | no |
+| `target` | Target | a value for each capability with the role `target` | no |
+| `importance` | Importance | a value for each capability with the role `importance` | no |
+| `cost` | Cost | a value for each capability with the role `cost` | no |
+| `assessed` | Last assessment | a value for each capability with the role `assessed` | no |
+| `systems` | Systems | a set with the role `systems` | no |
+| `links` | Links | `links` | no |
+
+- Parameter `fact`: Kind of fact.
+
 ## Money and strategy
 
 ### Territory map
@@ -213,7 +286,7 @@ Id: `territory`
 
 ### Relief
 
-**Where is a lot of money on weak ground?** This is the capability map with a second measure. The height of a block shows one measure and the colour of its roof shows the other. Look for high blocks with a roof at the low end of the scale. In each group, high blocks are at the back.
+**Where is a lot of money on weak ground?** This is the capability map with a second measure. The height of a block shows one measure, and the colour of its roof shows the other. Look for high blocks with a roof at the low end of the scale.
 
 ![Relief](images/relief.webp)
 
@@ -327,6 +400,24 @@ Id: `balance`
 
 - Parameter `left`: Capabilities on the left, from 1 to 87.
 
+### Weakest link
+
+**Which goal breaks first, and at which capability?** A load is a goal, and its links are the capabilities that it needs. The strength of a link is its maturity divided by its target. A goal is as strong as its weakest link. The list starts with the repair that helps most goals.
+
+![Weakest link](images/chains.webp)
+
+Id: `chains`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `goals` | Loads | a set with the role `goals`, `products`, `journeys`, `programmes` | yes |
+| `maturity` | Thickness of the steel | a value for each capability with the role `maturity` | yes |
+| `target` | Full thickness | a value for each capability with the role `target` | no |
+| `importance` | Order of equal links | a value for each capability with the role `importance` | no |
+
+- Parameter `loads`: Loads.
+- Parameter `repairs`: Repairs that are done, from 0 to 5.
+
 ## What depends on what
 
 ### Transit map
@@ -358,7 +449,7 @@ Id: `contact`
 
 ### Shock wave
 
-**If this capability stops, who feels it, and how soon?** The capability that stops is at the centre. The distance from the centre is time. Each name is on the ring where it feels the failure. Select a name to make it stop.
+**If this capability stops, who feels it, and how soon?** The capability in the centre stops. The distance from it is time. Each name is on the ring where it first feels the failure. The full part of its dot feels it there. Select a name to make it stop.
 
 ![Shock wave](images/shockwave.webp)
 
@@ -373,7 +464,7 @@ Id: `shockwave`
 
 ### Outage
 
-**What happens, hour by hour, when this stops?** Time goes from left to right. A bar is the time that a capability is down. The line before a bar is its buffer. It starts at the supplier that stopped it. The strong colour begins where the tolerance ends. An empty bar is a restart. Select a name to make it stop, or play the hours.
+**What happens, hour by hour, when this stops?** A bar is the time that a capability is down. The line before it is its buffer, from the supplier that stopped it. The strong colour begins where the tolerance ends. An empty bar is a restart. Select a name to make it stop.
 
 ![Outage](images/outage.webp)
 
@@ -396,7 +487,7 @@ Id: `outage`
 
 ### Bedrock
 
-**What does each capability stand on?** The groups stand on the surface. The rock below is the technology that carries them. A wide layer carries many groups. Read down to find a weak layer. A cracked layer is at the end of its support.
+**What does each capability stand on?** The groups stand on the surface. The rock below is the technology that carries them. A wide layer carries many groups. Read down to find a weak layer. A cracked layer is at the end of its support. Many sound layers can be one block.
 
 ![Bedrock](images/bedrock.webp)
 
@@ -424,7 +515,7 @@ Id: `compass`
 
 ### Iceberg
 
-**How much work is below what the customer sees?** Each piece of ice is a capability. The customer sees only those above the water. Deeper ice is more links away. The loose block has no path to the customer. Select a piece at the top to see its support.
+**How much work is below what the customer sees?** Each piece of ice is a capability, or its parts at one depth. The customer sees the ice above the water. Deeper ice is more links away. The loose block has no path to the customer. Select a top piece to see its support.
 
 ![Iceberg](images/iceberg.webp)
 
@@ -486,6 +577,22 @@ Id: `pinball`
 - Parameter `journey`: Journey.
 - Parameter `by`: Bumpers.
 
+### Goods yard
+
+**Who needs whom, name by name?** Each locomotive is a capability. Its wagons are its dependencies, by name, in the colour of their domain. The legend tells who needs whom. A buffer stop divides two trains on one track. Select a name to find it in all trains.
+
+![Goods yard](images/freight.webp)
+
+Id: `freight`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `links` | Links | `links` | yes |
+
+- Parameter `direction`: Wagons.
+- Parameter `capability`: Wagon in full colour.
+- Parameter `order`: Trains.
+
 ## Time and change
 
 ### Pulse
@@ -516,7 +623,7 @@ Id: `score`
 
 ### Loom
 
-**Where do our change programmes collide?** Vertical threads are capability groups. Horizontal threads are programmes. Where a programme goes over a group, it changes that group. It goes under the groups that it does not change. A red knot shows three or more programmes at the same time.
+**Where do our change programmes collide?** Vertical threads are capability groups. Horizontal threads are programmes. Where a programme goes over a group, it changes that group. It goes under the groups that it does not change. A red knot shows a collision: many programmes at the same time.
 
 ![Loom](images/loom.webp)
 
@@ -528,7 +635,7 @@ Id: `loom`
 
 ### Redline
 
-**What changed in the model?** Two versions of the model in one drawing. Capabilities without a change are quiet. Changes are loud. Each change has a place on the map, so reviewers can discuss it there. A box with a purple line stays at its place, but has a new value, such as its cost or its owner.
+**What changed in the model?** Two versions of the model in one drawing. Boxes without a change are quiet. Colours and signs show what is new, gone, renamed or moved, also inside a box. A purple line marks a new value, such as a cost or an owner.
 
 ![Redline](images/redline.webp)
 
@@ -540,7 +647,7 @@ Id: `redline`
 
 ### Zipper
 
-**What do we keep when two organisations become one?** Each pair of teeth is one group. The length of a bar shows the value in each organisation. Below the slider, the decision is made and the zipper is closed. Above the slider, the groups are still open.
+**What do we keep when two organisations become one?** Each pair of teeth is one group. The length of a bar shows the value in each organisation. The decision is made where the zipper is closed. In a group with different decisions, the strong part of a bar is the share of that side.
 
 ![Zipper](images/zipper.webp)
 
@@ -639,3 +746,22 @@ Id: `ascent`
 
 - Parameter `gap`: Smallest gap that counts, from 0.5 to 2.5.
 - Parameter `capability`: Route through.
+
+### Regatta
+
+**How do we get from today to the target, step by step?** Each boat is a capability. Its bow is at the maturity now, and its flag is the target. A buoy is the end of a project. We assume that the projects share a gap equally. Limp sails and dashed lines have no project.
+
+![Regatta](images/regatta.webp)
+
+Id: `regatta`
+
+| Channel | Shows | Data | Necessary |
+|---|---|---|---|
+| `maturity` | Maturity | a value for each capability with the role `maturity` | yes |
+| `target` | Target | a value for each capability with the role `target` | yes |
+| `programmes` | Projects | a set with the role `programmes` | no |
+| `baseline` | Earlier version | `baseline` | no |
+| `importance` | Importance | a value for each capability with the role `importance` | no |
+
+- Parameter `month`: Time, from 0 to 21.
+- Parameter `project`: Project.

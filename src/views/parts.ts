@@ -3,6 +3,7 @@ import { line, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { nice } from '../model/atlas.js'
 import { decimal } from './view.js'
+export { lower } from './view.js'
 import type { Bound, Context } from './view.js'
 
 /** Round values for the lines of a scale. */
@@ -80,7 +81,6 @@ export function panel(
   }
 }
 
-export const lower = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s)
 const months =
   'January,February,March,April,May,June,July,August,September,October,November,December'.split(',')
 /** A month in words, such as "December 2026", from the number of months since year 0. */

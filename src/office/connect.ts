@@ -318,7 +318,7 @@ export function connect(given: Joining) {
           ? c.use === 'date'
           : wanted === 'state'
             ? wish?.role !== undefined ||
-              texts.some((v) => severity(v) > 0) ||
+              texts.some((v) => (severity(v) ?? 0) > 0) ||
               /status|state|time/i.test(h.base)
             : wanted === 'color'
               ? texts.length > 0 && texts.every((v) => /^#[0-9a-f]{3,6}$/i.test(v))

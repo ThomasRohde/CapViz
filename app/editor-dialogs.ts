@@ -22,8 +22,6 @@ import type { Column, Condition, Sheet } from './editor-data.js'
 import type { Line, Match, Pasted } from './editor-paste.js'
 import { Suggest } from './editor-parts.js'
 
-type Fact = MeasureInput & { bands?: readonly number[] }
-
 /** A dialog that goes away when it closes. */
 function dialog(kind: string, label: string, back: () => void) {
   const box = el('dialog', { class: 'ed-dialog ' + kind, 'aria-label': label })
@@ -119,7 +117,7 @@ const kinds: readonly [Kind, string, string][] = [
   ['text', 'Text', 'A comment'],
 ]
 const typeOf = (k: Kind): Column['type'] => (k === 'scale' || k === 'amount' ? 'number' : k)
-const facts: Readonly<Record<Kind, Fact>> = {
+const facts: Readonly<Record<Kind, MeasureInput>> = {
   scale: { type: 'number', domain: [1, 5] },
   number: { type: 'number', aggregate: 'mean' },
   amount: { type: 'number', aggregate: 'sum' },
@@ -298,7 +296,7 @@ export function columnDialog(o: ColumnDialog) {
 function settings(o: ColumnDialog, c: Column) {
   const model = o.sheet.atlas.input
   const m = c.measure
-  const was: Fact = model.measures?.[c.id] ?? {}
+  const was: MeasureInput = model.measures?.[c.id] ?? {}
   const box = dialog('ed-settings', 'Column ' + c.label, o.back)
   const number = c.type === 'number'
   const name = el('input', { type: 'text', value: c.label, autocomplete: 'off' })
@@ -346,9 +344,42 @@ function settings(o: ColumnDialog, c: Column) {
     })
   const from = amount(was.domain?.[0], 'Lowest value of the scale')
   const to = amount(was.domain?.[1], 'Highest value of the scale')
-  const bands = Array.isArray(was.bands) && typeof was.bands[0] === 'number' ? was.bands : []
-  const amber = amount(bands[0], 'Amber starts at')
-  const green = amount(bands[1], 'Green starts at')
+  // Two limits are the usual case. A file can have other bands, with their own names and colours. They stay until the
+  // user writes two limits here.
+  const limitsNow = was.bands && 'limits' in was.bands ? was.bands.limits : was.bands
+  const bands = (limitsNow ?? []).every((b) => typeof b === 'number')
+    ? ((limitsNow ?? []) as readonly number[])
+    : []
+  const other = !!limitsNow?.length && bands.length !== 2
+  const amber = amount(other ? undefined : bands[0], 'Amber starts at')
+  const top = amount(other ? undefined : bands[1], 'Green starts at')
+  const high = el(
+    'select',
+    { onchange: () => paint() },
+    new Option('A high value is good', 'good'),
+    new Option('A high value is bad', 'bad'),
+  )
+  const usual = () =>
+    ['risk', 'cost', 'assessed', 'load', 'restart'].includes(meaning.value || m?.role || '')
+      ? 'bad'
+      : 'good'
+  const wasHigh = (was.bands && 'high' in was.bands ? was.bands.high : undefined) ?? was.high
+  high.value = wasHigh ?? usual()
+  const last = el('i', {})
+  const below = el('small', {})
+  const paint = () => {
+    const bad = high.value === 'bad'
+    last.className = bad ? 'red' : 'green'
+    top.setAttribute('aria-label', (bad ? 'Red' : 'Green') + ' starts at')
+    below.textContent = other
+      ? 'This column has other limits: ' + (c.measure?.bands ?? []).map((b) => b.label).join(', ')
+      : (bad ? 'Green' : 'Red') + ' is below amber'
+  }
+  meaning.addEventListener('change', () => {
+    if (!wasHigh) high.value = usual()
+    paint()
+  })
+  paint()
   const says = el('p', { class: 'ed-says', role: 'status' })
   const filled =
     c.kind === 'set'
@@ -375,12 +406,15 @@ function settings(o: ColumnDialog, c: Column) {
     if (number) {
       const scale = pair(from, to)
       if (scale === undefined) return stop('The scale needs two numbers, the lower one first.', from)
-      const limits = pair(amber, green)
-      if (limits === undefined) return stop('Amber and green need two numbers, the lower one first.', amber)
+      const limits = pair(amber, top)
+      if (limits === undefined) return stop('The two limits need two numbers, the lower one first.', amber)
       if (unit.value.trim() !== (was.unit ?? '')) values.unit = unit.value.trim() || null
       if (sums.value !== m!.aggregate) values.aggregate = sums.value
       if (JSON.stringify(scale) !== JSON.stringify(was.domain ?? null)) values.domain = scale
-      if (JSON.stringify(limits) !== JSON.stringify(bands.length ? bands : null)) values.bands = limits
+      if (limits ? JSON.stringify(limits) !== JSON.stringify(bands) : bands.length === 2)
+        values.bands = limits
+      if (limits && high.value !== (wasHigh ?? usual()))
+        Object.assign(values, { bands: limits, high: high.value === usual() ? null : high.value })
     }
     box.close()
     if (!Object.keys(values).length) return
@@ -437,11 +471,12 @@ function settings(o: ColumnDialog, c: Column) {
                 el('i', { class: 'amber' }),
                 'from',
                 amber,
-                el('i', { class: 'green' }),
+                last,
                 'from',
-                green,
+                top,
               ),
-              el('small', {}, 'Red is below amber'),
+              below,
+              high,
             ),
           ),
         ]

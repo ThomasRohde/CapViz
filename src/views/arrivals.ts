@@ -1,3 +1,4 @@
+import { atLevel, levelEnd, shownCount } from '../model/count.js'
 import type { Item, ItemSet, Node } from '../model/types.js'
 import { g, h, line, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
@@ -7,6 +8,7 @@ import { toMonths } from '../model/atlas.js'
 import { alive } from './alive.js'
 import { board, flapOf, flaps, letters, shorten, tall } from './arrivals-flaps.js'
 import type { Flap, Slot } from './arrivals-flaps.js'
+import { At, insideOf } from './inside.js'
 import { lower } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
@@ -55,10 +57,14 @@ function read(data: Data) {
     importance = data.maybe('importance'),
     set = data.set('programmes')!
   const date = set.dated ? today(data) : undefined
-  const rows = new Map<Node, Row>()
+  const rows = new Map<string, Row>()
   const landed: Row[] = []
   const unknown: Node[] = []
-  for (const node of data.atlas.leaves) {
+  // A capability of an opened part can wait for one outside it, so all of the model is here.
+  const { atlas } = data
+  const all = atlas.wide.sets.get(set.id)!.items
+  for (const own of atlas.wide.leaves) {
+    const node = atlas.find(own.id) ?? own
     const a = now.of(node),
       b = goal.of(node)
     if (a === undefined || b === undefined) {
@@ -67,7 +73,7 @@ function read(data: Data) {
     }
     const gap = b - a
     const atTarget = gap <= 1e-9
-    const flights = atTarget ? [] : set.items.filter((i) => i.nodes.includes(node))
+    const flights = atTarget ? [] : all.filter((i) => i.nodes.includes(own)).map((i) => set.items[i.index])
     const last = flights.reduce<Item | undefined>(
       (x, y) => (x && (x.end ?? -Infinity) >= (y.end ?? -Infinity) ? x : y),
       undefined,
@@ -85,13 +91,13 @@ function read(data: Data) {
       status: atTarget ? 'landed' : !last ? 'no flight' : over ? 'late' : 'on time',
     }
     if (atTarget) landed.push(row)
-    else rows.set(node, row)
+    else rows.set(node.id, row)
   }
   // A capability cannot be ready before the ones that it needs. This looks one link back only.
   const holds = new Map<Row, Row[]>()
   if (data.has('links'))
-    for (const l of data.links) {
-      const [first, then] = [rows.get(l.from), rows.get(l.to)]
+    for (const l of atlas.wide.links) {
+      const [first, then] = [rows.get(l.from.id), rows.get(l.to.id)]
       if (first && then?.status === 'on time' && (first.time ?? Infinity) > (then.time ?? Infinity))
         holds.set(first, [...(holds.get(first) ?? []), then])
     }
@@ -106,7 +112,12 @@ function read(data: Data) {
         row.status = 'waits'
         row.waits = first
       }
-  return { rows: [...rows.values()], landed, unknown }
+  const here = (node: Node) => !!atlas.find(node.id)
+  return {
+    rows: [...rows.values()].filter((r) => here(r.node)),
+    landed: landed.filter((r) => here(r.node)),
+    unknown: unknown.filter(here),
+  }
 }
 const readOnce = (data: Data) =>
   data.atlas.memo(
@@ -217,6 +228,7 @@ export const arrivals = defineView({
       key: 'links',
       label: 'Links',
       kind: 'links',
+      whole: true,
       optional: true,
       hint: 'Add links between capabilities, to see which arrival waits for another one.',
     },
@@ -803,15 +815,40 @@ function tell(
   landed: number,
   gate?: Node,
 ) {
-  const find = (text: string, nodes: readonly Node[] = []) =>
-    c.find(gate ? gate.short + ': ' + lower(text) : text, nodes)
+  const find = (text: string, nodes: readonly Node[] = []) => {
+    // The first sentence names the level of the picture.
+    const said = c.findings.length || text.includes(levelEnd(c.atlas)) ? text : atLevel(c.atlas, text)
+    c.find(gate ? gate.short + ': ' + lower(said) : said, nodes)
+  }
   const names = (rows: readonly Row[]) => list(rows.map((r) => r.node.short))
   const nodes = (rows: readonly Row[]) => rows.map((r) => r.node)
+  const late = flying.filter((r) => r.status === 'late')
+  const next = flying.filter((r) => r.status !== 'late' && r.time !== undefined)
+  // On a large board, the reader sees the first page only. So this tells when half of the board has arrived.
+  const inTime = [...next].sort((a, b) => a.time! - b.time!)
+  const long = inTime.length > 24 && insideOf(c, 'value', 'target', 'programmes') !== undefined
+  if (long) {
+    const end = timeText(set, inTime[inTime.length - 1].time)
+    const last = inTime.filter((r) => timeText(set, r.time) === end)
+    find(
+      shownCount(c.atlas, flying.length) +
+        ' have a programme: ' +
+        (late.length ? late.length + (late.length === 1 ? ' is' : ' are') + ' late, ' : '') +
+        'half of the others arrive by ' +
+        timeText(set, inTime[Math.ceil(inTime.length / 2) - 1].time) +
+        ', and the last ' +
+        (last.length === 1 ? 'one, ' + last[0].node.short + ',' : last.length) +
+        ' in ' +
+        end +
+        '.',
+      nodes(flying),
+    )
+  }
   if (grounded.length) {
     const first = grounded[0]
     const one = grounded.length === 1
     find(
-      count(grounded.length, 'capability') +
+      (long ? count(grounded.length, 'other', 'others') : shownCount(c.atlas, grounded.length)) +
         (one ? ' has' : ' have') +
         ' a gap and no programme. ' +
         (one ? 'It is ' : c.has('importance') ? 'The most important gap is ' : 'The largest gap is ') +
@@ -824,6 +861,7 @@ function tell(
       nodes(grounded),
     )
   }
+  const parts = tellInside(c, flying, find)
   const cause = blocker(flying)
   if (cause)
     find(
@@ -839,7 +877,7 @@ function tell(
     slots.set(key, [...(slots.get(key) ?? []), r])
   }
   const [when, most] = [...slots].sort((a, b) => b[1].length - a[1].length)[0] ?? []
-  if (when && most && most.length > 2)
+  if (!parts && when && most && most.length > 2)
     find(
       (most.length === flying.length ? 'All ' : most.length + ' of ') +
         count(flying.length, 'arrival') +
@@ -848,9 +886,9 @@ function tell(
         '.',
       nodes(most),
     )
-  const late = flying.filter((r) => r.status === 'late')
-  const next = flying.filter((r) => r.status !== 'late' && r.time !== undefined)
-  if (late.length)
+  if (long) {
+    // The first sentence has the late ones and the last one.
+  } else if (late.length)
     find(
       count(late.length, 'capability') +
         (late.length === 1 ? ' is' : ' are') +
@@ -884,10 +922,41 @@ function tell(
   if (!open) find('Each capability with data is at its target.')
   c.description =
     'A board of arrivals. ' +
-    count(open, 'capability') +
+    shownCount(c.atlas, open) +
     (open === 1 ? ' has' : ' have') +
     ' a gap to the target, and ' +
     landed +
     (landed === 1 ? ' does' : ' do') +
     ' not.'
+}
+
+/** A programme often changes one part of a capability. Then the other parts do not arrive. */
+function tellInside(
+  c: Context,
+  flying: readonly Row[],
+  find: (text: string, nodes?: readonly Node[]) => void,
+) {
+  const inside = insideOf(c, 'value', 'target', 'programmes')
+  if (!inside || !flying.length) return false
+  const board = new Set(flying.map((r) => r.node))
+  const rows = readOnce(inside.data).rows.filter((r) => board.has(inside.holder(r.node)))
+  const left = rows.filter((r) => !r.last).sort(byWeight)
+  if (!left.length) return false
+  const partial = new Set(left.map((r) => inside.holder(r.node)))
+  const most = [...partial]
+    .map((node) => ({ node, k: left.filter((r) => inside.holder(r.node) === node).length }))
+    .sort((a, b) => b.k - a.k)
+  find(
+    (partial.size === flying.length
+      ? flying.length === 1
+        ? 'The arrival is'
+        : `All ${flying.length} arrivals are`
+      : `${partial.size} of ${count(flying.length, 'arrival')} ${partial.size === 1 ? 'is' : 'are'}`) +
+      ` for a part only. ${At(inside)}, ${decimal(left.length)} of the ${decimal(rows.length)} gaps inside have no programme` +
+      (most.length > 1 && most[0].k > most[1].k
+        ? `. ${most[0].node.short} has the most: ${most[0].k}.`
+        : `, such as ${inside.name(left[0].node)}.`),
+    [...partial],
+  )
+  return true
 }

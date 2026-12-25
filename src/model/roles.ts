@@ -92,6 +92,17 @@ export const setRoles: Readonly<Record<string, readonly string[]>> = {
     'systeme',
   ],
   programmes: ['programmes', 'programs', 'projects', 'initiatives', 'changes', 'roadmap', 'epics'],
+  goals: [
+    'goals',
+    'objectives',
+    'strategicgoals',
+    'strategicobjectives',
+    'strategies',
+    'outcomes',
+    'okrs',
+    'maalsaetninger',
+    'ziele',
+  ],
   units: [
     'units',
     'organisation',
@@ -134,17 +145,55 @@ export function guessRole(key: string, label: string | undefined, table = measur
 
 /** States of a system, from good to bad. The third group includes the TIME words. */
 const states: [number, readonly string[]][] = [
-  [0, ['ok', 'supported', 'active', 'strategic', 'invest', 'green', 'live', 'current', 'tolerate', 'good']],
-  [1, ['old', 'ageing', 'aging', 'amber', 'yellow', 'migrate', 'contain', 'legacy', 'phaseout', 'warning']],
+  [
+    0,
+    [
+      ...['ok', 'supported', 'fullsupport', 'active', 'strategic', 'invest', 'green', 'live', 'current'],
+      ...['tolerate', 'good', 'inproduction', 'production', 'new', 'understoettet', 'aktiv', 'groen'],
+    ],
+  ],
+  [
+    1,
+    [
+      ...[
+        'old',
+        'ageing',
+        'aging',
+        'amber',
+        'yellow',
+        'migrate',
+        'contain',
+        'legacy',
+        'phaseout',
+        'warning',
+      ],
+      ...['ending', 'endingsoon', 'endssoon', 'expiring', 'deprecated', 'extended', 'extendedsupport'],
+      ...['limited', 'limitedsupport', 'phasingout', 'sunsetting', 'udfases', 'gul'],
+    ],
+  ],
   [
     2,
-    ['end', 'endofsupport', 'endoflife', 'eliminate', 'red', 'retire', 'retired', 'unsupported', 'sunset'],
+    [
+      ...['end', 'ended', 'endofsupport', 'endoflife', 'eliminate', 'red', 'retire', 'retired', 'sunset'],
+      ...[
+        'unsupported',
+        'notsupported',
+        'outofsupport',
+        'supportended',
+        'expired',
+        'eol',
+        'eos',
+        'obsolete',
+      ],
+      ...['decommission', 'decommissioned', 'udgaaet', 'udloebet', 'roed'],
+    ],
   ],
   [3, ['none', 'void', 'missing', 'manual', 'nosupport', 'gap']],
 ]
-export function severity(state: string | undefined): number {
+/** Nothing for an empty state, and for a word that is not in the lists. */
+export function severity(state: string | undefined): number | undefined {
   const w = plain(state ?? '')
-  return states.find(([, names]) => names.includes(w))?.[0] ?? 0
+  return states.find(([, names]) => names.includes(w))?.[0]
 }
 
 const verdicts: [Verdict, readonly string[]][] = [

@@ -1,3 +1,4 @@
+import { levelOfAll } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { g, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
@@ -5,60 +6,18 @@ import { mix } from '../scene/color.js'
 import { draw, rounded, sum } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import type { Fitted } from '../scene/text.js'
-import { nice } from '../model/atlas.js'
 import { alive } from './alive.js'
-import { climb, isField, ropeWay, routeWay, waitText } from './ascent-climb.js'
+import { climb, ropeWay, routeWay, waitText } from './ascent-climb.js'
 import type { Climb, Field, Stop, Tent } from './ascent-climb.js'
 import { firs, mountain, shelf, snowField, snowOf } from './ascent-mountain.js'
 import type { Snow } from './ascent-mountain.js'
-import { plan } from './ascent-plan.js'
+import { climbersOf, gapOf, planFor, startOf } from './ascent-parts.js'
+import type { Climbers } from './ascent-parts.js'
+import { isLarge } from './ascent-plan.js'
 import type { Plan, Team } from './ascent-plan.js'
 import { halo, panel } from './parts.js'
 import { count, defineView, list } from './view.js'
-import type { Context, Data } from './view.js'
-
-/** The distance to the target. A capability at its target, or without a value, has none. */
-const gapOf = (data: Data) => {
-  const now = data.measure('maturity'),
-    goal = data.measure('target')
-  return (l: Node) => {
-    const a = now.of(l),
-      b = goal.of(l)
-    return a === undefined || b === undefined ? 0 : Math.max(0, b - a)
-  }
-}
-
-/** The camps for all capabilities with a gap of `least` or more. */
-function planFor(data: Data, least: number): Plan {
-  const { atlas } = data
-  const ids = ['maturity', 'target', 'importance'].map((k) => data.maybe(k)?.id)
-  return atlas.memo(['ascent', ...ids, least].join('|'), () => {
-    const gap = gapOf(data)
-    const importance = data.maybe('importance')
-    const nodes = atlas.leaves.filter((l) => gap(l) > 0 && gap(l) >= least - 1e-9)
-    return plan(nodes, data.links, (l) => gap(l) * (0.25 + (importance?.part(l) ?? 0.5)))
-  })
-}
-
-/** The capabilities on the mountain when the picture opens, and the top of their longest chain. */
-function startOf(data: Data) {
-  const step = stepOf(data)
-  // Small gaps make long chains. The start is the smallest gap that gives a clear picture.
-  const tries = [1, 2, 3, 4].map((k) => k * step)
-  const most = Math.max(...data.atlas.leaves.map(gapOf(data)))
-  const max = Math.max(step, Math.floor(most / step + 1e-9) * step)
-  const least = Math.min(
-    max,
-    tries.find((t) => planFor(data, t).camps.length <= 9) ?? tries[tries.length - 1],
-  )
-  return { step, max, least, top: planFor(data, least).route.at(-1) ?? data.atlas.leaves[0] }
-}
-
-/** The steps for the smallest gap: 0.5 on a scale from 1 to 5, and 5 on a scale to 100. */
-const stepOf = (data: Data) => {
-  const m = data.measure('maturity')
-  return nice((m.high - m.low) / 10)
-}
+import type { Context } from './view.js'
 
 export const ascent = defineView({
   id: 'ascent',
@@ -103,6 +62,7 @@ export const ascent = defineView({
   ],
   params: (data) => {
     const { step, max, least, top } = startOf(data)
+    const { home } = climbersOf(data)
     return [
       {
         key: 'gap',
@@ -113,25 +73,36 @@ export const ascent = defineView({
         step,
         default: least,
       },
-      { key: 'capability', label: 'Route through', type: 'capability', default: top.id },
+      {
+        key: 'capability',
+        label: 'Route through',
+        type: 'capability',
+        default: (home(top) ?? data.atlas.leaves[0]).id,
+      },
     ]
   },
   draw(c) {
     const t = snowOf(c)
     const least = c.range('gap')
     const p = planFor(c, least)
+    const climbers = climbersOf(c)
+    const { home, hidden } = climbers
     // The top of the longest chain is the normal choice. Then the picture shows the full mountain.
-    const normal = startOf(c).top
+    const normal = home(startOf(c).top)
     const wish = c.atlas.find(String(c.param('capability')))?.leaves[0]
-    const other = wish && wish !== normal && wish !== p.route.at(-1) ? wish : undefined
-    const chosen = other && p.team.has(other) ? other : undefined
+    const end = p.route.at(-1)
+    const other = wish && wish !== normal && wish !== (end && home(end)) ? wish : undefined
+    // The visible capability can have more than one tent. The route goes through the one with the most links.
+    const mine = other ? [...p.team.keys()].filter((x) => home(x) === other) : []
+    const tied = (x: Node) => p.before.get(x)!.size + p.after.get(x)!.size
+    const chosen = mine.length ? mine.reduce((a, b) => (tied(b) > tied(a) ? b : a)) : undefined
     const route = chosen ? p.through(chosen) : p.route
-    const near = chosen && new Set([chosen, ...p.before.get(chosen)!, ...p.after.get(chosen)!])
+    const near = chosen && new Set(mine.flatMap((x) => [x, ...p.before.get(x)!, ...p.after.get(x)!]))
     const importance = c.maybe('importance')
     const side = c.width > 900 ? 62 : 50
     const ids = ['maturity', 'target', 'importance'].map((k) => c.maybe(k)?.id)
     // A large team is one step of the route, so its members on the route are not special.
-    const alone = route.filter((l) => l === chosen || !isField(p.team.get(l)!))
+    const alone = route.filter((l) => l === chosen || !isLarge(p.team.get(l)!))
     const q = c.keep([...ids, least, chosen?.id].join('|'), () =>
       climb(c, p, (l) => importance?.part(l) ?? 0.5, side, new Set(alone), route),
     )
@@ -201,17 +172,17 @@ export const ascent = defineView({
     c.add(q.fields.map((f) => snowField(f, q, t, c.theme.alert)))
     c.add(loops(c, p, q))
     // The route goes on from the last tent to the flag on the peak.
-    const end = stops[stops.length - 1]
-    const camp = end && (end.tent?.camp ?? end.field!.team.camp)
+    const last = stops[stops.length - 1]
+    const camp = last && (last.tent?.camp ?? last.field!.team.camp)
     const way = steps.map(([a, b]) => rounded(routeWay(q, a, b), 9))
     // Only a chain that ends in the highest camp reaches the peak.
-    if (end && steps.length && camp === p.camps.length) {
-      const row = end.tent?.row ?? end.field!.low - 1
+    if (last && steps.length && camp === p.camps.length) {
+      const row = last.tent?.row ?? last.field!.low - 1
       const above = q.fields.filter((f) => f.low > row).sort((a, b) => a.low - b.low)
       way.push(
         rounded(
           [
-            ...(end.tent ? [[end.tent.x, end.tent.y - end.tent.height] as Point] : []),
+            ...(last.tent ? [[last.tent.x, last.tent.y - last.tent.height] as Point] : []),
             ...above.flatMap((f): Point[] => [
               [f.way!, f.bottom],
               [f.way!, f.top],
@@ -243,18 +214,17 @@ export const ascent = defineView({
     const badge = (x: Tent) =>
       x.node === route[0] && steps.length ? t.route : x.node === chosen ? c.ink : undefined
     c.add(
-      [...q.tents.values()].map((x) =>
-        c.cap(
-          x.node,
-          { x: x.x - x.width / 2, y: x.y - x.height, width: x.width, height: x.height },
-          { opacity: isNear(x.node) ? null : 0.32 },
+      [...q.tents.values()].map((x) => {
+        const cap = home(x.node)
+        const attrs = { opacity: isNear(x.node) ? null : 0.32 }
+        const marks = [
           x.drop > 0 &&
             line(x.x, x.y, x.x, x.y + x.drop + 2, {
               stroke: t.rope,
               'stroke-width': 1,
               'stroke-opacity': 0.5,
             }),
-          tent(x, c.color(x.node), t),
+          tent(x, cap ? c.color(x.node) : c.empty, t),
           x.name && badge(x) && plate(x, x.name, badge(x)!),
           x.name &&
             c.lines(x.x, x.y + x.drop + 4 + x.name.size * 0.92, x.name.lines, x.name.size, x.name.leading, {
@@ -275,8 +245,10 @@ export const ascent = defineView({
                 fill: c.theme.dark ? mix(c.quiet, c.ink, 0.4) : c.quiet,
               },
             ),
-        ),
-      ),
+        ]
+        const box = { x: x.x - x.width / 2, y: x.y - x.height, width: x.width, height: x.height }
+        return cap ? c.cap(cap, box, attrs, marks) : g(attrs, marks)
+      }),
     )
     c.add(q.fields.map((f) => sign(c, f)))
     if (!p.camps.length)
@@ -286,9 +258,9 @@ export const ascent = defineView({
           'font-weight': 700,
         }),
       )
-    else c.add(story(c, p, least, heights[heights.length - 1].y - 14, other))
+    else c.add(story(c, p, climbers, least, heights[heights.length - 1].y - 14, other, mine))
     const largest = [...q.fields].sort((a, b) => b.team.members.length - a.team.members.length)[0]
-    c.add(first(c, p, chosen, right, largest))
+    c.add(first(c, p, climbers, chosen, right, largest))
     c.domainLegend()
     if (importance)
       c.legends.push({
@@ -320,20 +292,43 @@ export const ascent = defineView({
           : []),
       ],
     })
-    for (const [node, team] of p.team) {
-      c.note(node, 'Camp', String(team.camp))
-      c.note(node, 'Waits for', count(p.before.get(node)!.size, 'other'))
-      c.note(node, 'Wait for it', count(p.after.get(node)!.size, 'other'))
-    }
-    report(c, p, least)
+    if (p.camps.flat().some((x) => x.members.some((l) => !climbers.mine.has(l))))
+      c.legends.push({
+        type: 'art',
+        label: 'Outside ' + c.atlas.name,
+        width: 26,
+        height: 24,
+        marks: tent({ x: 13, y: 20, width: 22, height: 16 }, c.empty, t),
+      })
+    if (hidden) partNotes(c, p, climbers)
+    else
+      for (const [node, team] of p.team) {
+        if (!climbers.mine.has(node)) continue
+        c.note(node, 'Camp', String(team.camp))
+        c.note(node, 'Waits for', count(p.before.get(node)!.size, 'other'))
+        c.note(node, 'Wait for it', count(p.after.get(node)!.size, 'other'))
+      }
+    report(c, p, climbers, least)
   },
 })
+
+/** The tents of a visible capability, for its tooltip. */
+function partNotes(c: Context, p: Plan, { mine, home }: Climbers) {
+  const all = new Map<Node, Node[]>()
+  for (const x of mine) all.set(home(x)!, [...(all.get(home(x)!) ?? []), x])
+  for (const [l, parts] of all) {
+    const tents = parts.filter((x) => p.team.has(x))
+    c.note(l, 'On the mountain', tents.length + ' of ' + count(parts.length, 'part'))
+    if (tents.length)
+      c.note(l, 'Its lowest camp', String(Math.min(...tents.map((x) => p.team.get(x)!.camp))))
+  }
+}
 
 /** A rope from tent to tent for the capabilities that need each other. */
 function loops(c: Context, p: Plan, q: Climb): Mark[] {
   return p.camps
     .flat()
-    .filter((t) => t.members.length > 1 && !isField(t))
+    .filter((t) => t.members.length > 1 && !isLarge(t))
     .flatMap((team) => {
       const tents = team.members.map((m) => q.tents.get(m)!).sort((a, b) => a.row - b.row || a.x - b.x)
       const tie = tents.slice(1).map((b, i) => {
@@ -398,8 +393,9 @@ const sizeText = (c: Context, gap: number) => {
 }
 
 /** How many capabilities are on the mountain. Smaller gaps are not on it, so the picture must say this. */
-const gapText = (c: Context, tents: number, least: number) =>
+const gapText = (c: Context, tents: number, level: string, least: number) =>
   count(tents, 'capability') +
+  level +
   (tents === 1 ? ' has' : ' have') +
   ' a gap of ' +
   sizeText(c, least) +
@@ -408,16 +404,29 @@ const gapText = (c: Context, tents: number, least: number) =>
 const others = (value: number) => count(value, 'other capability', 'other capabilities')
 
 /** What is on the mountain, and the facts of the capability that the reader has chosen. */
-function story(c: Context, p: Plan, least: number, room: number, chosen?: Node): Mark[] {
+function story(
+  c: Context,
+  p: Plan,
+  { mine, level }: Climbers,
+  least: number,
+  room: number,
+  chosen: Node | undefined,
+  /** The tents of the chosen capability. */
+  tents: readonly Node[],
+): Mark[] {
   const size = 13.5
   const width = c.width > 900 ? 260 : 150
   const wrap = (list: readonly string[], weight = 500) =>
     list.flatMap((t) => c.text.wrap(t, size, width, weight))
-  const about = wrap([gapText(c, p.team.size, least)], 600)
+  const about = wrap([gapText(c, [...p.team.keys()].filter((x) => mine.has(x)).length, level, least)], 600)
   const top = c.lines(0, 14, about, size, 17, { 'font-weight': 600, ...halo(c.ground, 3) })
   if (!chosen) return [top]
-  const before = p.before.get(chosen)?.size,
-    after = p.after.get(chosen)?.size
+  const own = new Set(tents)
+  /** How many others the tents of the capability wait for, or have behind them. */
+  const around = (ways: ReadonlyMap<Node, ReadonlySet<Node>>) =>
+    new Set(tents.flatMap((x) => [...ways.get(x)!].filter((y) => !own.has(y)))).size
+  const before = tents.length ? around(p.before) : undefined,
+    after = tents.length ? around(p.after) : undefined
   const long =
     before === undefined || after === undefined
       ? [(gapOf(c)(chosen) ? 'Its gap is smaller' : 'It has no gap') + ', so it is not on the mountain.']
@@ -444,11 +453,11 @@ function story(c: Context, p: Plan, least: number, room: number, chosen?: Node):
 }
 
 /** How many of the others in a team need a capability directly, the most first. */
-function neededIn(c: Context, team: Team) {
+function neededIn(p: Plan, team: Team) {
   const inside = new Set(team.members)
   const count = new Map(team.members.map((l) => [l, 0]))
-  for (const l of c.links)
-    if (l.from !== l.to && inside.has(l.from) && inside.has(l.to)) count.set(l.from, count.get(l.from)! + 1)
+  for (const l of p.links)
+    if (inside.has(l.from) && inside.has(l.to)) count.set(l.from, count.get(l.from)! + 1)
   return [...count].map(([node, value]) => ({ node, value })).sort((a, b) => b.value - a.value)
 }
 
@@ -459,6 +468,7 @@ function neededIn(c: Context, team: Team) {
 function first(
   c: Context,
   p: Plan,
+  { home }: Climbers,
   chosen: Node | undefined,
   right: (y: number) => number,
   field: Field | undefined,
@@ -469,18 +479,19 @@ function first(
     y = 14
   const wait = (node: Node) => p.after.get(node)!.size
   const camp = p.camps[0]?.flatMap((t) => t.members) ?? []
+  const order = new Map([...p.after.keys()].map((x, i) => [x, i]))
   const free = (y: number) => right(y) <= x - 24
   const all = camp
     .filter((node) => wait(node) > 0 && (!chosen || p.before.get(chosen)!.has(node)))
-    .sort((a, b) => wait(b) - wait(a) || a.index - b.index)
+    .sort((a, b) => wait(b) - wait(a) || order.get(a)! - order.get(b)!)
   const rows = all.slice(0, field ? 5 : 9)
   while (rows.length && !free(y + 26 + rows.length * pitch + 30)) rows.pop()
   if (rows.length < Math.min(3, all.length, camp.length)) if (!chosen || !rows.length) return []
-  const start = rows.map((node) => ({ node, name: node.short, value: waitText(p, node) }))
+  const start = rows.map((node) => ({ node: home(node), name: node.short, value: waitText(p, node) }))
   const out = rows.length ? [panel(c, x, y, width, 'Start with these', start, pitch)] : []
   if (!field || chosen) return out
   const top = rows.length ? y + 26 + rows.length * pitch + 22 : y
-  const inside = neededIn(c, field.team).slice(0, 5)
+  const inside = neededIn(p, field.team).slice(0, 5)
   while (inside.length && !free(top + 26 + inside.length * pitch + 30)) inside.pop()
   if (inside.length > 1)
     out.push(
@@ -491,7 +502,7 @@ function first(
         width,
         'Then these in the team',
         inside.map(({ node, value }) => ({
-          node,
+          node: home(node),
           name: node.short,
           value: value + (value === 1 ? ' needs it' : ' need it'),
         })),
@@ -501,15 +512,23 @@ function first(
   return out
 }
 
-function report(c: Context, p: Plan, least: number) {
-  const nodes = [...p.team.keys()]
-  const { leaves } = c.atlas
+function report(c: Context, p: Plan, { mine, home, hidden, level }: Climbers, least: number) {
+  const all = [...p.team.keys()]
+  const nodes = all.filter((x) => mine.has(x))
   if (!nodes.length) {
     c.find('No capability has a gap of ' + sizeText(c, least) + ' or more to its target.')
     c.description = 'A mountain without camps, because no capability has a gap to its target.'
     return
   }
+  /** The visible capabilities for a finding, each one once. */
+  const seen = (list: readonly Node[]) => [...new Set(list.flatMap((x) => home(x) ?? []))]
+  const nameOf = (x: Node) => {
+    const own = home(x)
+    return x.short + (!own ? ' outside ' + c.atlas.name : hidden && own !== x ? ' in ' + own.short : '')
+  }
+  const some = (value: number) => count(value, 'capability') + level
   const first = p.camps[0].flatMap((t) => t.members)
+  const own = first.filter((x) => mine.has(x))
   const steps = p.camps.length
   if (steps > 1) {
     c.find(
@@ -523,18 +542,22 @@ function report(c: Context, p: Plan, least: number) {
             )
           : ', from ' + p.route[0].short + ' to ' + p.route[p.route.length - 1].short) +
         '.',
-      p.route,
+      seen(p.route),
     )
     const key = first.reduce((x, y) => (p.after.get(y)!.size > p.after.get(x)!.size ? y : x))
     c.find(
       (first.length === 1
-        ? 'Only ' + key.short + ' can start now: '
-        : count(first.length, 'capability') + ' can start now. ' + key.short + ' matters most: ') +
+        ? 'Only ' + nameOf(key) + ' can start now: '
+        : (own.length ? some(own.length) : 'No capability in ' + c.atlas.name) +
+          ' can start now. ' +
+          nameOf(key) +
+          ' matters most: ') +
         others(p.after.get(key)!.size) +
         (p.after.get(key)!.size === 1 ? ' waits' : ' wait') +
         ' for it.',
-      [key, ...first.filter((l) => l !== key)],
+      seen([key, ...first.filter((l) => l !== key)]),
     )
+    outsideOf(c, p, nodes, mine)
     const importance = c.maybe('importance')
     if (importance) {
       const most = Math.max(...nodes.map((l) => importance.of(l) ?? -Infinity))
@@ -549,15 +572,15 @@ function report(c: Context, p: Plan, least: number) {
               : free.length
                 ? 'Only ' + free[0].short + ' can start now.'
                 : 'None of them can start now.'),
-          top,
+          seen(top),
         )
     }
   } else
     c.find(
       nodes.length === 1
-        ? 'Only ' + nodes[0].short + ' has a gap of ' + sizeText(c, least) + ' or more.'
-        : 'No capability waits for another one. All ' + nodes.length + ' can start now.',
-      nodes,
+        ? 'Only ' + nameOf(nodes[0]) + ' has a gap of ' + sizeText(c, least) + ' or more.'
+        : 'No capability waits for another one. All ' + nodes.length + level + ' can start now.',
+      seen(nodes),
     )
   const loop = p.camps
     .flat()
@@ -566,23 +589,46 @@ function report(c: Context, p: Plan, least: number) {
   if (loop) {
     c.find(
       loop.members.length +
-        ' capabilities need each other, so they must climb together: ' +
+        ' capabilities' +
+        (level && levelOfAll(c.atlas, loop.members)) +
+        ' need each other, so they must climb together: ' +
         list(loop.members.map((l) => l.short)) +
         '.',
-      loop.members,
+      seen(loop.members),
     )
-    const [{ node, value }] = neededIn(c, loop)
-    if (isField(loop) && value > 2)
-      c.find('In this team, ' + value + ' others need ' + node.short + ' directly.', [node])
+    const [{ node, value }] = neededIn(p, loop)
+    if (isLarge(loop) && value > 2)
+      c.find('In this team, ' + value + ' others need ' + node.short + ' directly.', seen([node]))
   }
   c.description =
     'A mountain with ' +
     count(steps, 'camp') +
     '. ' +
     nodes.length +
-    ' of ' +
-    leaves.length +
-    ' capabilities have a gap to their target. Each one stands one camp above the ones that it needs.'
+    (level ? ' of the ' : ' of ') +
+    mine.size +
+    ' capabilities' +
+    level +
+    ' have a gap to their target. Each one stands one camp above the ones that it needs.'
+}
+
+/** The capabilities outside the open part for which something in it waits. */
+function outsideOf(c: Context, p: Plan, nodes: readonly Node[], mine: ReadonlySet<Node>) {
+  const outside = [...p.team.keys()].filter((x) => !mine.has(x))
+  if (!outside.length) return
+  const wait = nodes.filter((x) => outside.some((y) => p.before.get(x)!.has(y)))
+  c.find(
+    count(wait.length, 'capability') +
+      ' in ' +
+      c.atlas.name +
+      (wait.length === 1 ? ' waits' : ' wait') +
+      ' for ' +
+      count(outside.length, 'capability') +
+      ' outside it: ' +
+      list(outside.map((x) => x.short)) +
+      '.',
+    [...new Set(wait.map((x) => (c.atlas.find(x.id) ? x : c.atlas.visible(x.id)!)))],
+  )
 }
 
 /** A coloured plate behind a name. */

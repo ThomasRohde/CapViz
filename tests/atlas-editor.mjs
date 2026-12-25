@@ -503,8 +503,19 @@ try {
     await page.getByLabel('Amber starts at').fill('2.5')
     await page.getByLabel('Green starts at').fill('3,5')
     await page.locator('.ed-dialog .solid').click()
-    const measure = await page.evaluate(() => window.atlasApp.work.model.measures.maturity)
+    const facts = () => page.evaluate(() => window.atlasApp.work.model.measures.maturity)
+    const measure = await facts()
     assert.deepEqual([measure.label, measure.bands, measure.type], ['Health', [2.5, 3.5], 'number'])
+    // Another direction turns the colours, and the views use it.
+    await action('m:maturity', 'Settings…')
+    await page.locator('.ed-dialog select').filter({ hasText: 'A high value is bad' }).selectOption('bad')
+    assert.equal(await page.getByLabel('Red starts at').inputValue(), '3.5')
+    await page.locator('.ed-dialog .solid').click()
+    assert.deepEqual([(await facts()).bands, (await facts()).high], [[2.5, 3.5], 'bad'])
+    const worst = () =>
+      page.evaluate(() => window.atlasApp.work.atlas.measures.get('maturity').bands.map((b) => b.worst))
+    assert.deepEqual(await worst(), [false, false, true])
+    await undo(/^Change the column Health$/)
     await undo(/^Change the column Health$/)
     assert.equal(await head('m:maturity').textContent(), 'Maturity')
 

@@ -37,6 +37,16 @@ export type {
   SheetReading,
   SheetUse,
 } from './model/reading.js'
+export {
+  atLevel,
+  groupCount,
+  groupShare,
+  groupWords,
+  levelEnd,
+  modelCount,
+  shareOf,
+  shownCount,
+} from './model/count.js'
 export { measureRoles, setRoles } from './model/roles.js'
 export { rank, simulate } from './model/simulate.js'
 export type {
@@ -75,6 +85,9 @@ export { ModelError } from './model/types.js'
 export type {
   Aggregate,
   AtlasInput,
+  Band,
+  BandInput,
+  BandsInput,
   CapabilityInput,
   Issue,
   Item,
@@ -110,6 +123,7 @@ export { alive } from './views/alive.js'
 export type { Alive, AliveOptions } from './views/alive.js'
 export { Context, defineView, families, support } from './views/view.js'
 export type {
+  Bands,
   Bound,
   Channel,
   Encoding,

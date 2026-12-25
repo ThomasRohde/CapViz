@@ -123,7 +123,10 @@ test('the host can choose the level, and a small model keeps all its levels', ()
 
 test('the map tells the size of the full model, also when it shows a part', () => {
   const text = (scene) => scene.findings.map((f) => f.text).join(' ')
-  assert.match(text(draw(bank, 'map')), /has 3,073 capabilities at all levels\. You see 102 of them/)
+  assert.match(
+    text(draw(bank, 'map')),
+    /has 3,073 capabilities on 5 levels\. This picture shows 90 capabilities at level 2\./,
+  )
   assert.match(text(draw(bank, 'map', { focus: '5.3' })), /^Card payments has 34 capabilities in 5 parts/)
   const equal = createAtlas({
     name: 'x',

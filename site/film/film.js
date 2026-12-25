@@ -197,6 +197,7 @@ for (const [k, v] of Object.entries({
   // The green field round it covers all cells without a picture.
   'field-w': plan.mark.w * CLOSE,
   'field-h': plan.mark.h * CLOSE,
+  rest: plan.rest * plan.w * CLOSE,
 }))
   home.style.setProperty('--' + k, v + 'px')
 $('#wall').append(home)

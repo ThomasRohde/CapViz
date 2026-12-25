@@ -1,3 +1,4 @@
+import { atLevel, levelEnd } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { circle, g, h, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
@@ -10,7 +11,8 @@ import { alive } from './alive.js'
 import { along, leaf, leafArea, ribbon, shaded, soft, spread, sweep, wood } from './autumn-tree.js'
 import type { Bud, Crown, Hung, Joint, Wood } from './autumn-tree.js'
 import { fallenLeaves, landings } from './autumn-ground.js'
-import { halo } from './parts.js'
+import { At, insideOf } from './inside.js'
+import { halo, lower } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
 
@@ -25,14 +27,17 @@ function holds(data: Data): Map<Node, number> {
   const importance = data.measure('importance')
   const lead = data.maybe('advantage')
   return data.atlas.memo(['autumn', importance.id, lead?.id, data.has('links')].join('|'), () => {
-    const needed = new Map<Node, number>()
-    if (data.has('links')) for (const l of data.links) needed.set(l.from, (needed.get(l.from) ?? 0) + 1)
+    // In an opened part, those outside it that need a capability count too.
+    const needed = new Map<string, number>()
+    if (data.has('links'))
+      for (const { from } of data.atlas.wide.links)
+        if (data.atlas.find(from.id)) needed.set(from.id, (needed.get(from.id) ?? 0) + 1)
     const most = Math.max(1, ...needed.values())
     const out = new Map<Node, number>()
     for (const l of data.atlas.leaves) {
       const own = [importance.part(l), lead?.part(l)].filter((v): v is number => v !== undefined)
       if (!own.length) continue
-      if (needed.size) own.push(Math.sqrt((needed.get(l) ?? 0) / most))
+      if (needed.size) own.push(Math.sqrt((needed.get(l.id) ?? 0) / most))
       out.set(l, Math.round(mean(own) * 100))
     }
     return out
@@ -126,6 +131,7 @@ export const autumn = defineView({
       key: 'links',
       label: 'Links',
       kind: 'links',
+      whole: true,
       optional: true,
       hint: 'Add links between capabilities. A capability that many others need holds better.',
     },
@@ -944,9 +950,12 @@ function report(
   const sum3 = size.text(cost(first))
   if (first.length)
     c.find(
-      first.length > 1
-        ? 'The first leaves to fall are ' + names + '. Together they ' + has[1] + ' ' + sum3 + '.'
-        : 'The first leaf to fall is ' + names + '. It ' + has[0] + ' ' + sum3 + '.',
+      atLevel(
+        c.atlas,
+        first.length > 1
+          ? 'The first leaves to fall are ' + names + '. Together they ' + has[1] + ' ' + sum3 + '.'
+          : 'The first leaf to fall is ' + names + '. It ' + has[0] + ' ' + sum3 + '.',
+      ),
       first,
     )
   if (fallen.length) {
@@ -982,19 +991,43 @@ function report(
           ' is on the ground.',
         most.on,
       )
+    warnInside(c, fallen, hold)
   } else c.find('No leaf falls in this wind.')
   const loose = leaves.filter((l) => !fallen.includes(l) && hold.has(l))
   const next = order.filter((l) => loose.includes(l)).slice(0, 3)
   // In a weak wind, the first leaves to fall are still on the tree. The first sentence has their names.
-  if (next.length > 1 && leaves.length > 6 && !first.some((l) => loose.includes(l)))
+  if (
+    c.findings.length < 4 &&
+    next.length > 1 &&
+    leaves.length > 6 &&
+    !first.some((l) => loose.includes(l))
+  )
     c.find('With more wind, the next to fall are ' + list(next.map((l) => l.short)) + '.', next)
   c.description =
     'A tree in autumn. Each of the ' +
     leaves.length +
-    ' leaves is a capability. ' +
+    ' leaves is a capability' +
+    levelEnd(c.atlas) +
+    '. ' +
     count(fallen.length, 'leaf', 'leaves') +
     (fallen.length === 1 ? ' is' : ' are') +
     ' on the ground, with ' +
     size.text(cost(fallen)) +
     '.'
+}
+
+/** A leaf that falls is a mean, and it can take important parts with it. */
+function warnInside(c: Context, fallen: readonly Node[], hold: ReadonlyMap<Node, number>) {
+  const inside = insideOf(c, 'importance')
+  if (!inside) return
+  const importance = inside.data.measure('importance')
+  const down = new Set(fallen)
+  const kept = inside.leaves
+    .filter((l) => down.has(inside.holder(l)) && (importance.part(l) ?? 0) >= 1)
+    .sort((a, b) => hold.get(inside.holder(a))! - hold.get(inside.holder(b))!)
+  if (!kept.length) return
+  c.find(
+    `Look inside before you let go. ${At(inside)}, ${count(kept.length, 'capability')} on the ground ${kept.length === 1 ? 'has' : 'have'} the highest ${lower(importance.label)}, such as ${inside.name(kept[0])}.`,
+    kept.map(inside.holder),
+  )
 }

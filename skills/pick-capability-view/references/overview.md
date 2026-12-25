@@ -29,7 +29,7 @@
 
 ## `wordmap`: Word map
 
-**Can I read the full model in one minute?** This map has no boxes. Large and heavy words are important to the strategy. Orange words with a dot have a large gap to the target. All words are text, so you can search them and copy them.
+**Can I read the full model in one minute?** This map has no boxes. A large and heavy word has a high importance, or a high value of the measure that you choose. Orange words with a dot have a large gap to the target. All words are text, so you can search them and copy them.
 
 - **For whom.** For a person who sees the model for the first time. Print it on one page for the first meeting about strategy.
 - **Needs.** Only names.
@@ -92,3 +92,33 @@
 - **`patchwork` is better** when you start from one capability, and you ask who does it.
 - **`receipt` is better** when you ask what the products cost, not what they share.
 - **People say.** overlap, overlap between units, duplicate systems, duplicate applications, duplicate work, double work, same work twice, redundant applications, application rationalisation, consolidate applications, compare units, compare systems, compare products, compare two teams, similar, alike, what do they have in common, shared service, shared services centre, synergy.
+
+## `tenants`: Tenants
+
+**Which systems do this work, and where do too many do the same?** Each house is a capability, and each floor is a system. Systems in one yellow window do the same work. A deeper yellow means more systems. A shutter marks a system that must leave. Select a floor to see its houses.
+
+- **For whom.** For an application portfolio review. Use it to find the work that three systems do, and the work that no system does.
+- **Needs.** Systems: a set of `systems`.
+- **Better with.** Importance: `importance`.
+- **How to add it.** Add a set of systems with the role "systems". Each one lists the capabilities that it supports.
+- **Columns of a sheet that open it.** Systems.
+- **Does not show.** That an overlap is bad. Two systems can serve two countries, or one can be a planned replacement.
+- **`bedrock` is better** when you ask which old technology is below a domain, from applications down to infrastructure.
+- **`patchwork` is better** when you ask which units do the same work, not which systems.
+- **`outage` is better** when you ask what happens when one of them stops.
+- **People say.** application portfolio, application rationalisation, application map, application landscape, application to capability matrix, which systems support, which applications support, overlapping systems, duplicate applications, redundant applications, too many systems, capability without a system, no system, consolidate systems, retire an application, TIME model.
+
+## `jugglers`: Jugglers
+
+**Who carries too much, and what has nobody?** Each juggler is an owner, and each ball is a capability. The height is the load, and the wire shows the mean. A large ball has a high cost. A solid ball is far below its target. Nobody owns the balls on the floor.
+
+- **For whom.** For the person who appoints capability owners. Use it before you give one more capability to a person who has too many.
+- **Needs.** Owners: a set of `units`, `systems` or `products`. Maturity and target: three values or more on one scale, with the role `maturity` or `target`.
+- **Better with.** Size of a ball: `cost`, `people` or `importance`.
+- **How to add it.** Add a set of owners or organisation units, each with the capabilities that it has. Add how good each capability is now, and its target.
+- **Columns of a sheet that open it.** Units.
+- **Does not show.** How many hours a capability needs. One difficult ball can be more work than five easy ones.
+- **`patchwork` is better** when you ask which units share the work of each capability.
+- **`spectrum` is better** when you compare two owners, and you ask how much they share.
+- **`iris` is better** when you ask which gap is the largest, not whose gap it is.
+- **People say.** too much work, overloaded, workload, work per owner, capabilities per owner, capabilities of one person, capability owner, without an owner, no owner, nobody owns, orphan, orphan capabilities, span of control, who has the most.

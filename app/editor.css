@@ -880,6 +880,9 @@
 .ed-pair .green {
   background: #2f8f5b;
 }
+.ed-pair .red {
+  background: #c0392b;
+}
 .ed-kinds {
   display: grid;
   grid-template-columns: 1fr 1fr;

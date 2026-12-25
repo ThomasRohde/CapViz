@@ -1,8 +1,8 @@
 import type { Node } from '../model/types.js'
-import { clamp, range, sum, superellipse } from '../scene/geometry.js'
-import { circle, g } from '../scene/node.js'
+import { clamp, range, ring, sum, superellipse } from '../scene/geometry.js'
+import { circle, g, path } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
-import { follow, gold } from './clockwork-case.js'
+import { follow, gold, steel } from './clockwork-case.js'
 import type { Metal } from './clockwork-case.js'
 import type { Frame } from './clockwork-gears.js'
 import type { Waiting } from './clockwork-loops.js'
@@ -39,9 +39,12 @@ export function jewel(
   state: 'loop' | 'behind' | 'free',
   hue: string,
   back: string,
+  /** The part of the capability that waits. The rest of the ring is steel. */
+  part = 1,
 ): Mark[] {
   const mark = (r: number) => circle(x, y, r, { fill: hue, 'data-mark': 1 })
   if (state === 'free') return [mark(size * 0.6)]
+  if (part < 1) return partly(x, y, size, state, back, part, mark(size * (state === 'loop' ? 0.92 : 1)))
   if (state === 'behind')
     return [
       circle(x, y, size + clamp(size * 0.75, 1.3, 4.2), { fill: gold.face }),
@@ -64,6 +67,36 @@ export function jewel(
   ]
 }
 
+/** The same jewel, when only some parts of the capability wait. The gold starts at the top. */
+function partly(x: number, y: number, size: number, state: string, back: string, part: number, mark: Mark) {
+  const inner = size + clamp(size * 0.28, 0.4, 1.5)
+  const outer = size + clamp(size * 0.75, 1.3, 4.2)
+  const from = -Math.PI / 2
+  const to = from + 2 * Math.PI * part
+  const marks = [
+    path(ring(x, y, inner, outer, to, from + 2 * Math.PI), { fill: steel.face }),
+    path(ring(x, y, inner, outer, from, to), { fill: gold.face }),
+  ]
+  if (state === 'loop') {
+    const teeth = size > 3.4 ? 14 : 10
+    const tooth = clamp(size * 0.42, 0.9, 2.2)
+    for (let i = 0; (i + 0.52) / teeth <= part; i++) {
+      const at = from + (i / teeth) * 2 * Math.PI
+      marks.push(
+        path(ring(x, y, outer - 0.3, outer + tooth, at, at + (0.52 / teeth) * 2 * Math.PI), {
+          fill: gold.face,
+        }),
+      )
+    }
+  }
+  return [circle(x, y, inner, { fill: back }), ...marks, mark]
+}
+
+type Share = (node: Node) => [number, number]
+const partOf = (share: Share, l: Node) => {
+  const [wait, all] = share(l)
+  return all ? wait / all : 1
+}
 const stateOf = (now: Waiting, l: Node) =>
   now.inside.has(l) ? 'loop' : now.behind.has(l) ? 'behind' : 'free'
 
@@ -83,9 +116,11 @@ export function rim(
   colour: Metal,
   /** The loops are too large for the picture, so some of their capabilities are here. */
   large: boolean,
+  /** How many capabilities in a node wait, and of how many. */
+  share: Share,
 ): Mark[] {
   if (!nodes.length) return []
-  if (!how.named) return domains(c, how, now, nodes, f, bezel, colour)
+  if (!how.named) return domains(c, how, now, nodes, f, bezel, colour, share)
   const line = edgeOf(f, bezel + 14)
   const pitch = line.all / nodes.length
   let places = nodes.map((_, i) => (i + 0.5) * pitch)
@@ -122,7 +157,15 @@ export function rim(
       l,
       { x: x - 8, y: y - 8, width: 16, height: 16 },
       {},
-      jewel(x, y, large ? Math.min(size, 5) : size, stateOf(now, l), c.color(l), colour.rim),
+      jewel(
+        x,
+        y,
+        large ? Math.min(size, 5) : size,
+        stateOf(now, l),
+        c.color(l),
+        colour.rim,
+        partOf(share, l),
+      ),
       c.block(
         // On the left and the right, the lines of a name start at the jewel.
         Math.abs(nx) > 0.85 ? x + Math.sign(nx) * 11.5 : x + nx * far,
@@ -137,13 +180,15 @@ export function rim(
 /** Many jewels without names. Each domain has its part of the rim, with its name and its number. */
 function domains(
   c: Context,
-  { rows, depth }: Rim,
+  { rows: wish, depth }: Rim,
   now: Waiting,
   nodes: readonly Node[],
   f: Frame,
   bezel: number,
   colour: Metal,
+  share: Share,
 ): Mark[] {
+  const rows = Math.max(1, wish)
   const first = 7.5
   const line = edgeOf(f, bezel + first)
   const size = textOf(c)
@@ -151,8 +196,8 @@ function domains(
     .map((domain) => ({ domain, list: nodes.filter((l) => l.domain === domain) }))
     .filter((d) => d.list.length)
     .map((d) => {
-      const wait = d.domain.leaves.filter((l) => now.inside.has(l) || now.behind.has(l)).length
-      const much = wait + ' of ' + d.domain.leaves.length + (wait === 1 ? ' waits' : ' wait')
+      const [wait, all] = share(d.domain)
+      const much = wait + ' of ' + all + (wait === 1 ? ' waits' : ' wait')
       return { ...d, texts: [d.domain.short + '  ' + much, d.domain.short, ''] }
     })
   const gap = 16
@@ -192,7 +237,7 @@ function domains(
         l,
         { x: x - 4, y: y - 4, width: 8, height: 8 },
         {},
-        jewel(x, y, r, stateOf(now, l), c.color(l), colour.rim),
+        jewel(x, y, r, stateOf(now, l), c.color(l), colour.rim, partOf(share, l)),
       )
     })
     return g(

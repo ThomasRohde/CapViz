@@ -1,5 +1,7 @@
 import { Atlas, createAtlas } from '../model/atlas.js'
+import { insideCount } from '../model/count.js'
 import type { AtlasInput, Node as Capability } from '../model/types.js'
+import { bandOf } from '../model/bands.js'
 import { ModelError } from '../model/types.js'
 import { MissingDataError, drawView, sceneMark, toSvg } from '../scene/frame.js'
 import type { DrawOptions, Scene, SvgOptions } from '../scene/frame.js'
@@ -384,7 +386,7 @@ export class Mounted {
   /** How many capabilities are inside this one, when some of them are not visible. */
   private inside(node: Capability) {
     const hidden = this.view.sheet ? this.closed(node) : node.leaves.some((l) => this.atlas.below(l) > 0)
-    return hidden ? this.atlas.size(node) : 0
+    return hidden ? insideCount(this.atlas, node) : 0
   }
 
   /** True for a box of a sheet that has others inside, but does not show them at this zoom. */
@@ -1027,6 +1029,8 @@ export class Mounted {
     const s = this.scene!
     const leaves = [...s.places].filter(([id]) => {
       const node = this.atlas.find(id)
+      // One that is outside the opened part has no node here.
+      if (!node && !this.atlas.visible(id)) return true
       // A closed box of a sheet counts as one capability.
       return !!node && (node.leaves.includes(node) || (!!this.view.sheet && this.closed(node)))
     })
@@ -1059,6 +1063,13 @@ export class Mounted {
 
   private choose(id: string | null) {
     if (id === this.selected) return
+    // A picture can also show a capability outside the opened part. Go to the part where it is.
+    if (id && !this.node(id) && this.whole.full.find(id)) {
+      this.hover(null)
+      this.reveal(id)
+      this.options.onSelect?.(id)
+      return
+    }
     this.selected = id
     this.options.onSelect?.(id)
     const key = this.view.follows
@@ -1075,7 +1086,7 @@ export class Mounted {
       this.show()
       this.options.onHover?.(id)
     }
-    const node = id ? this.node(id) : undefined
+    const node = id ? (this.node(id) ?? this.whole.full.find(id)) : undefined
     if (!node || !this.scene || this.options.tooltip === false) {
       this.tip.classList.remove('cv-show')
       return
@@ -1127,7 +1138,7 @@ export class Mounted {
     box.append(el('b', node.name))
     const path = this.atlas.path(node).slice(0, -1)
     if (path.length) box.append(el('small', path.map((p) => p.name).join(' / ')))
-    const data = new Data(this.atlas, this.view, this.state.encoding)
+    const data = new Data(this.atlas, this.view, this.state.encoding, this.options.bands)
     const own = [...(this.scene?.notes.get(node.id) ?? []), ...facts(data, node)]
     const rows =
       make === 'all' ? [...own, ...others(this.atlas, this.view, node, new Set(own.map(([k]) => k)))] : own
@@ -1174,9 +1185,13 @@ function values(
         const m = atlas.measures.get(id)
         if (!m || rows.some((r) => r[0] === m.label)) continue
         const v = atlas.value(m, node)
-        if (m.type === 'number' || m.type === 'date')
-          rows.push([m.label, data.bind(m).text(atlas.number(m, node))])
-        else if (m.type === 'series') {
+        if (m.type === 'number' || m.type === 'date') {
+          const value = atlas.number(m, node)
+          const { bands, text } = data.bind(m)
+          // The name of the band is there for a reader who does not see the difference between two colours.
+          const band = bands && value !== undefined ? ' (' + bandOf(bands, value).label + ')' : ''
+          rows.push([m.label, text(value) + band])
+        } else if (m.type === 'series') {
           if (Array.isArray(v) && v.length)
             rows.push(['Highest ' + m.label.toLowerCase(), data.bind(m).text(Math.max(...(v as number[])))])
         } else if (v !== undefined)
