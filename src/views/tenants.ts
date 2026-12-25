@@ -14,7 +14,7 @@ export const tenants = defineView({
   question: 'Which systems do this work, and where do too many do the same?',
   family: 'overview',
   guide:
-    'Each house is a capability, and each floor is a system that supports it. Systems in one yellow window support the same part. A closed shutter is a system that must leave. Select a floor to see its other houses.',
+    'Each house is a capability, and each floor is a system. Systems in one yellow window do the same work. A deeper yellow means more systems. A shutter marks a system that must leave. Select a floor to see its houses.',
   limit: 110,
   most: 420,
   ground: (t) => groundOf(t, t.name === 'print' ? '#FFFFFF' : '#EAF0F1', '#0B1820'),
@@ -58,7 +58,7 @@ export const tenants = defineView({
     findings(c, homes, chosen)
     c.description =
       count(homes.streets.length, 'street') +
-      ' with a house for each capability. Each floor of a house has the name of one system.'
+      ' with a house for each capability. Each floor of a house is one system.'
 
     const names = namesOf(
       c,

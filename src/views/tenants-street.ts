@@ -219,35 +219,29 @@ const nameOf = (c: Context, p: Plan, plot: Plot, ground: number, quiet: boolean)
     { 'text-anchor': 'middle', 'font-weight': 600, fill: quiet ? c.tint(c.quiet, 0.2) : c.ink },
   )
 
-/** A plot without a house: no known system does this work. */
+/** A plot without a house: no known system does this work. Its sign has the colour of a problem. */
 export function drawPlot(c: Context, p: Plan, plot: Plot, ground: number, faded: boolean): Mark {
   const { house, x, width } = plot
   const w = width - 1
   const middle = x + w / 2
   const size = Math.min(p.text, 15)
-  const text = ['No system', 'Empty', 'None'].find((s) => c.text.width(s, size, 600) < w - 10) ?? '0'
-  const board = { width: Math.min(w - 4, c.text.width(text, size, 600) + 10), height: size * 1.6 }
+  const text = ['No system', 'Empty', 'None'].find((s) => c.text.width(s, size, 700) < w - 10) ?? '0'
+  const board = { width: Math.min(w - 4, c.text.width(text, size, 700) + 12), height: size * 1.7 }
   const y = ground - p.base - size * 1.1 - board.height
-  const line = faded ? c.tint(c.quiet, 0.5) : c.quiet
+  const fill = faded ? c.tint(c.quiet, 0.72) : c.plate(c.theme.alert)
+  const legs = [-0.32, 0.32].map(
+    (at) => 'M' + n(middle + at * board.width) + ' ' + n(ground) + 'V' + n(y + board.height),
+  )
   return c.cap(
     house.node,
     boxOf(plot, ground, p.base + size * 1.1 + board.height),
     {},
-    path('M' + n(middle) + ' ' + n(ground) + 'V' + n(y + board.height), {
-      stroke: line,
-      'stroke-width': 2,
-      fill: 'none',
-    }),
-    rect(middle - board.width / 2, y, board.width, board.height, {
-      rx: 1.5,
-      fill: c.ground,
-      stroke: line,
-      'stroke-width': 1.3,
-    }),
+    path(legs.join(''), { stroke: fill, 'stroke-width': 2, fill: 'none' }),
+    rect(middle - board.width / 2, y, board.width, board.height, { rx: 1.5, fill }),
     c.label(middle, y + board.height / 2 + size * 0.35, text, size, {
       'text-anchor': 'middle',
-      'font-weight': 600,
-      fill: faded ? c.tint(c.quiet, 0.2) : c.ink,
+      'font-weight': 700,
+      fill: faded ? c.quiet : c.on(fill),
     }),
     rect(x, ground - 4, w, 4, { fill: c.tint(c.color(house.node), 0.62), 'data-mark': 1 }),
     nameOf(c, p, plot, ground, faded),

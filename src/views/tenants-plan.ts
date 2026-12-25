@@ -239,7 +239,7 @@ function formOf(task: Task, pieces: Piece[][]): Form | undefined {
     }),
   )
   sizes.sort((a, b) => a - b)
-  const fitted = houses.map((hs, i) => hs.map((h) => task.nameOf(h.node, wide[i] - 3, name)))
+  const fitted = houses.map((hs, i) => hs.map((h) => task.nameOf(h.node, wide[i] - 4, name)))
   const bad = fitted.flat().map((f) => (f.cut ? 4 : f.lines.some((l) => l.endsWith('-')) ? 1 : 0))
   return {
     pieces,

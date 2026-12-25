@@ -24,6 +24,8 @@ interface Say {
   tail: string
   /** Two systems do the same work only when they are on one layer. */
   layer: string
+  /** The part of the model that the reader opened, such as " in Payments". Systems can do more outside it. */
+  inside: string
 }
 function sayOf(c: Context, homes: Homes): Say {
   const { atlas } = c
@@ -45,6 +47,7 @@ function sayOf(c: Context, homes: Homes): Say {
     parts: (n) => words(n, tail),
     tail,
     layer: homes.layered ? ' on one layer' : '',
+    inside,
   }
 }
 
@@ -78,14 +81,11 @@ export function findings(c: Context, homes: Homes, chosen: Tenant | undefined) {
   }
   const all = [
     chosen && lives(chosen, say),
-    // Without parts and layers, the highest house is also the place with the most overlap.
-    (!say.same || homes.layered) && highest(say),
     overlap(say),
-    // The gaps are the other half of the question, but a reader who chose a system asks another one.
-    !chosen && gaps(say),
-    leaving(say),
+    // The other sentences are about the full picture, but a reader who chose a system asks about that one.
+    ...(chosen ? [] : [never(say), gaps(say), leaving(say), highest(say), largest(say)]),
   ]
-  for (const sentence of all) if (sentence) c.find(...sentence)
+  for (const sentence of all.filter((q) => !!q).slice(0, 4)) c.find(...sentence)
 }
 
 /** Where the chosen system lives, and whether others do its work there. */
@@ -93,37 +93,89 @@ function lives(t: Tenant, say: Say): Sentence {
   const { houses, parts } = say.homes
   const at = houses.filter((h) => h.flats.some((f) => f.tenants.includes(t)))
   const own = parts.filter((p) => p.tenants.includes(t))
-  const more = own.filter((p) => p.tenants.some((o) => o !== t && o.layer === t.layer))
-  const other = ' another system' + (say.layer && ' on the same layer') + ' too.'
+  const mates = (p: Part) => p.tenants.filter((o) => o !== t && o.layer === t.layer)
+  const more = own.filter((p) => mates(p).length)
+  const layer = say.layer && ' on the same layer'
+  const where =
+    t.homes < 3
+      ? names(at, say)
+      : (t.homes === houses.length ? 'each' : t.homes) + ' of the ' + say.houses(houses.length)
+  const others = !more.length
+    ? 'No other system' + layer + ' does this work.'
+    : own.length === 1
+      ? list(mates(own[0]).map((o) => o.name)) +
+        ' ' +
+        (mates(own[0]).length === 1 ? 'does' : 'do') +
+        ' the same work.'
+      : some(more.length, own.length, (n) => say.parts(n) + ' in its work') +
+        ' another system' +
+        layer +
+        ' too.'
+  const start = t.leaves ? t.name + ' must leave. It supports ' : t.name + ' supports '
+  return [start + where + '. ' + others, at.map((h) => h.node)]
+}
+
+/** The systems with no work of their own. To stop one of them leaves no gap. */
+function never(say: Say): Sentence | undefined {
+  const { homes, inside } = say
+  const work = new Map<Tenant, Part[]>()
+  for (const p of homes.parts) for (const t of p.tenants) work.set(t, [...(work.get(t) ?? []), p])
+  const alone = (p: Part, t: Tenant) => !p.tenants.some((o) => o !== t && o.layer === t.layer)
+  const all = [...work]
+    .filter(([t, parts]) => !parts.some((p) => alone(p, t)))
+    .sort(([a, x], [b, y]) => y.length - x.length || a.item.index - b.item.index)
+  if (!all.length) return undefined
+  const one = all.length === 1
+  const who = list(all.map(([t]) => t.name))
   return [
-    t.name +
-      ' does work in ' +
-      (t.homes > 2
-        ? t.homes + ' of the ' + say.houses(houses.length)
-        : count(t.homes, 'house') + ': ' + names(at, say)) +
-      '.' +
-      (!more.length
-        ? ' No other system' + (say.layer && ' on its layer') + ' does the same work.'
-        : own.length === 1
-          ? ' This work has' + other
-          : more.length === own.length
-            ? ' All of this work has' + other
-            : ' ' +
-              some(more.length, own.length, say.parts).replace(/ (has|have)$/, ' that it supports $1') +
-              other) +
-      (t.leaves ? ' It must leave.' : ''),
-    at.map((h) => h.node),
+    (one
+      ? who + ' never works alone' + inside
+      : all.length === work.size
+        ? 'No system' + inside + ' works alone'
+        : all.length + ' of the ' + count(work.size, 'system') + inside + ' never work alone') +
+      ': ' +
+      (one ? 'each capability that it supports' : 'each capability that they support') +
+      ' has another system' +
+      (say.layer && ' on the same layer') +
+      ' too.' +
+      (one || all.length === work.size ? '' : ' They are ' + who + '.'),
+    shown(
+      all.flatMap(([, parts]) => parts),
+      say,
+    ),
   ]
 }
 
-/** The highest house, and whether its tenants really do the same work. */
-function highest(say: Say): Sentence {
-  const { houses } = say.homes
+/** The systems that support the most, for a model that has not much else to say. */
+function largest(say: Say): Sentence | undefined {
+  const { tenants, houses } = say.homes
+  const most = tenants[0]?.homes ?? 0
+  const tops = tenants.filter((t) => t.homes === most)
+  if (most < 2 || tops.length > 3 || tenants.length < 2) return undefined
+  const all = most === houses.length
+  return [
+    list(tops.map((t) => t.name)) +
+      (tops.length > 1
+        ? ' support the most capabilities: ' + (all ? 'all ' + most : most + ' each') + '.'
+        : all
+          ? ' supports each of the ' + say.houses(most) + '.'
+          : ' supports ' + most + ' of the ' + say.houses(houses.length) + ', more than any other system.'),
+    houses.filter((h) => h.flats.some((f) => f.tenants.some((t) => tops.includes(t)))).map((h) => h.node),
+  ]
+}
+
+/**
+ * The highest houses, and whether their tenants really do the same work. Without parts and layers, a high
+ * house is the same as a large overlap, so there is no more to say.
+ */
+function highest(say: Say): Sentence | undefined {
+  const { houses, layered } = say.homes
   const most = Math.max(...houses.map((h) => h.floors))
   const tops = ranked(
     houses.filter((h) => h.floors === most),
     say,
   )
+  if ((say.same && !layered) || tops.length > 3 || most < 2) return undefined
   const worst = Math.max(...tops.map((h) => crowd(h.parts)))
   const whole = tops.every((h) => h.parts.length < 2)
   const but =
@@ -137,17 +189,6 @@ function highest(say: Say): Sentence {
           (worst < 2 ? 'two systems' : 'more than ' + worst) +
           say.layer +
           '.'
-  const nodes = tops.map((h) => h.node)
-  if (tops.length === houses.length || tops.length > 3)
-    return [
-      some(tops.length, houses.length, say.houses) +
-        (tops.length === houses.length
-          ? ' ' + count(most, 'system')
-          : ' the most systems: ' + most + ' each') +
-        '.' +
-        but,
-      nodes,
-    ]
   const one = tops.length === 1
   return [
     names(tops, say) +
@@ -156,7 +197,7 @@ function highest(say: Say): Sentence {
       most +
       (one ? '.' : ' each.') +
       but,
-    nodes,
+    tops.map((h) => h.node),
   ]
 }
 
@@ -197,12 +238,19 @@ function gaps(say: Say): Sentence | undefined {
     houses.filter((h) => !h.floors),
     say,
   )
+  const vacant = parts.filter((p) => !p.tenants.length)
   if (empty.length)
     return [
-      some(empty.length, houses.length, say.houses) + ' no known system: ' + names(empty, say) + '.',
+      some(empty.length, houses.length, say.houses) +
+        ' no known system: ' +
+        names(empty, say) +
+        '.' +
+        // A house with one system can still have parts without any.
+        (houses.some((h) => h.floors && h.vacant.length)
+          ? ' ' + some(vacant.length, parts.length, say.parts) + ' none.'
+          : ''),
       empty.map((h) => h.node),
     ]
-  const vacant = parts.filter((p) => !p.tenants.length)
   if (!vacant.length) return undefined
   return [
     some(houses.length, houses.length, say.houses) +
@@ -220,7 +268,6 @@ function leaving(say: Say): Sentence | undefined {
   if (!all.length) return undefined
   const one = all.length === 1
   const who = (one ? all[0].name : all.length + ' systems') + ' must leave. '
-  const layer = say.layer && ' on the same layer'
   const lost = ranked(
     parts.filter((p) =>
       p.tenants.some((t) => t.leaves && !p.tenants.some((o) => o.layer === t.layer && !o.leaves)),
@@ -233,8 +280,8 @@ function leaving(say: Say): Sentence | undefined {
         'Each capability that ' +
         (one ? 'it supports' : 'they support') +
         ' has another system' +
-        layer +
-        ' too.',
+        (say.layer && ' on the same layer') +
+        ' that stays.',
       shown(
         parts.filter((p) => p.tenants.some((t) => t.leaves)),
         say,
@@ -242,11 +289,10 @@ function leaving(say: Say): Sentence | undefined {
     ]
   return [
     who +
-      say.parts(lost.length).replace(/^1 /, 'One ') +
+      'After that, ' +
+      say.parts(lost.length).replace(/^1 /, 'one ') +
       (lost.length === 1 ? ' has' : ' have') +
-      ' no other system' +
-      layer +
-      ': ' +
+      (say.layer ? ' a layer without a system: ' : ' no system: ') +
       names(lost, say) +
       '.',
     shown(lost, say),
