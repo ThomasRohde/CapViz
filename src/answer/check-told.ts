@@ -39,7 +39,7 @@ export interface Told {
 
 const weak = new Set(
   `the a an of in at on to is are be has have with its their it that this and or also too still only just now by for from
-  as so will if when other others there s they them which who`.split(/\s+/),
+  as so will other others there s they them which who`.split(/\s+/),
 )
 /** Words that a sentence can leave out. */
 const plain = new Set('capability together total yearly directly'.split(' '))

@@ -250,7 +250,10 @@ export class Reader {
   }
   /** `28% of the spend for 17% of the importance`: a second number with its own meaning. */
   private second(k: number) {
-    return this.symbols[k].sign === 'for' && /^P/.test(this.symbols[k + 1]?.sign ?? '')
+    const { sign } = this.symbols[k],
+      next = this.symbols[k + 1]?.sign ?? ''
+    // `Payments costs 5 million at a maturity of 2`
+    return (sign === 'for' && /^P/.test(next)) || (sign === 'at' && /^M/.test(next))
   }
 
   /** What no pattern could read. A number or a comparison there is a claim, and CapViz cannot tell if it is true. */
@@ -410,10 +413,12 @@ export class Reader {
     if (who)
       for (const one of metrics) {
         if (o.mean && one.sum) return undefined
-        if (who.list.length > 1) options.push(judge.together(who.list, one, q, unit, written))
-        options.push(
-          judge.each(who.list, (t, label) => judge.value(t, label, one, q, unit, written, guess)),
-        )
+        if (who.list.length > 1 && !m.has('each'))
+          options.push(judge.together(who.list, one, q, unit, written))
+        if (!m.has('sum'))
+          options.push(
+            judge.each(who.list, (t, label) => judge.value(t, label, one, q, unit, written, guess)),
+          )
       }
     // `The mean gap is 1.1` can be about the model, also after a sentence about one part of it.
     if (!who || (!who.said && m.text('s') === undefined && !m.has('own') && metric))
@@ -452,6 +457,7 @@ export class Reader {
             )
           : undefined
         : judge.named(who.list[0], (t, label) => judge.share([t], label, one, q, whole))
+    this.about = one.sum ? one : undefined
     let j = of(whole)
     // `The technology budget` can be that of the domain or that of a group in it.
     if (j?.verdict === 'false') {
@@ -567,7 +573,7 @@ export class Reader {
         `${lead}(?:at |in )?(?<d>below|above) (?:its )?(?:mean )?(?<m>${M})(?: of| be)? (?<n>${N}|${P})(?: pt)?`,
       ) ??
       pick(
-        `${lead}(?:at |on |in )?(?:its )?(?:mean )?(?:(?<m>${M}) )?(?:of |be |at |score )?(?<n>${N}|${P})(?: pt)?(?: (?:of|in) (?<m2>${M}))?`,
+        `${lead}(?:at |on |in )?(?:its )?(?:mean )?(?:(?<m>${M}) )?(?:of |be |at |score )?(?<n>${N}|${P})(?: pt)?(?: (?:of|in|on) (?<m2>${M}))?`,
       )
     if (f) {
       const x = f.one('n')!
@@ -953,7 +959,7 @@ export class Reader {
         (m) => this.value(m, m.one('q')!, world.gap ?? null),
       ],
       [
-        `(?:${s} )?(?:be |go )?from (?<a>${N}) to (?:its )?(?:${T} )?(?:of |at )?(?<b>${N})`,
+        `(?:${s} )?(?:mod )?(?:be |go )?from (?<a>${N}) to (?:its )?(?:${T} )?(?:of |at )?(?<b>${N})`,
         (m) => {
           const now = world.role('maturity'),
             target = world.role('target')
@@ -998,7 +1004,7 @@ export class Reader {
         (m) => this.share(m, m.one('q')!, this.metric(m.one('m')), m.names('w')),
       ],
       [
-        `(?<q>${N})(?: of (?<m>${M}))? (?:goto |be in |be for |in |be with )${s}`,
+        `(?<q>${N})(?: of (?:(?<m>${M})|it))? (?:goto |be in |be for |in |be with )${s}`,
         (m) =>
           m.has('m') || m.one('q')!.quantity!.scale > 1
             ? this.value(m, m.one('q')!, this.metric(m.one('m')), { money: true })
@@ -1007,7 +1013,7 @@ export class Reader {
 
       // The value of a measure
       [
-        `(?:${s} )?(?<v>be |have |with |take |score |goto |M\\d+ be |need )?(?:at |on |in )?(?:(?<own>its) )?(?:A\\d+ )?(?<mean>mean )?(?:total )?(?:(?<m>${M}) )?(?:(?:be|of|at|at mean|be at) )?(?<q>${N}|${P})(?: pt)?(?: each)?(?:(?: of| in)?(?: total)? (?<m2>${M}))?(?: (?:scale|of) (?<top>${N}))?`,
+        `(?:${s} )?(?<v>be |have |with |take |score |goto |M\\d+ be |need )?(?:at |on |in )?(?:(?<own>its) )?(?:A\\d+ )?(?<mean>mean )?(?:total )?(?:(?<m>${M}) )?(?:(?:be|of|at|at mean|be at) )?(?<q>${N}|${P})(?: pt)?(?:(?: of| in)?(?: total)? (?<m2>${M}))?(?: (?:scale|of) (?<top>${N}))?(?<sum> together)?(?<each> each)?`,
         (m) => {
           const v = m.text('v')?.trim()
           const x = m.one('q')!
@@ -1057,9 +1063,9 @@ export class Reader {
           }),
       ],
       [
-        `(?:mean Kc (?:be |have |take |with )?(?:at )?(?:its )?(?:(?<m>${M}) )?(?:of |at |be )?(?<q>${N}|${P})(?: pt)?)|(?:mean (?<m2>${M}) (?:per|of|for) Kc be (?<q2>${N}))`,
+        `(?:mean Kc (?:be |have |take |with )?(?:at )?(?:its )?(?:(?<m>${M}) )?(?:of |at |be )?(?<q>${N}|${P})(?: pt)?)|(?:mean (?<m2>${M}) (?:per|of|for) Kc be (?<q2>${N}))|(?:Kc (?:have )?(?<m3>${M}) (?:be |of )?(?<q3>${N}) mean)`,
         (m) =>
-          this.value(m, (m.one('q') ?? m.one('q2'))!, this.metric(m.one('m') ?? m.one('m2')), {
+          this.value(m, (m.one('q') ?? m.one('q2') ?? m.one('q3'))!, this.metric(m.one('m') ?? m.one('m2') ?? m.one('m3')), {
             mean: true,
             model: true,
           }),
@@ -1067,8 +1073,21 @@ export class Reader {
 
       // The largest and the smallest
       [
-        `${s} be (?<one>one) (?<k>${K}) with (?<z>Z\\d+)(?: mean)? (?<m>${M})`,
+        `${s} be (?:(?<one>one) )?(?<k>${K}) with (?<z>Z\\d+)(?: mean)? (?<m>${M})`,
         superlative,
+      ],
+      // `The weakest domain, Payments, takes 5% of the spend`
+      [`(?<z>Z\\d+)(?: mean)?(?: (?<m>${M}))?(?: (?<k>${K}))? , ${s}`, superlative],
+      [
+        // `Payments has 13 capabilities, more than any other domain`
+        `(?<c>C\\d+|more|less) than (?:any|all)(?: other)? (?<k>${K})`,
+        (m) => {
+          const c = m.one('c')!
+          const metrics = this.about ? [this.about] : this.sized ? sizes(judge) : []
+          if (!metrics.length || !this.subject || (c.about && c.about !== metrics[0].role)) return undefined
+          const direction = c.direction ?? (c.sign === 'more' ? 1 : -1)
+          return [this.claim(this.at(c), judge.top(this.subject, metrics, direction, { klass: m.klass('k') }))]
+        },
       ],
       [
         `(?:${s} )?(?:be |have |with |take |at )?(?<not>not )?(?<one>one )?(?:(?<n>${N}) )?(?:(?<r>R\\d+) )?(?<z>Z\\d+)(?: share of)?(?: mean)?(?: (?<m>${M}))?(?: (?<k>${K}))?${where}(?:${tail})?`,
@@ -1299,6 +1318,15 @@ export class Reader {
 
       // A place, a value in words and a date
       [
+        // `Fraud prevention, in Risk and compliance, has a maturity of 3`
+        `in (?<o>${E})`,
+        (m) => {
+          const other = sole(m.names('o')[0])
+          if (!other || !this.subject) return undefined
+          return [this.claim(this.at(m.one('o')!), judge.each(this.subject, (t, l) => judge.within(t, l, other, false)))]
+        },
+      ],
+      [
         `${s} be (?<not>not )?(?:in|share of) (?<o>${E})`,
         (m) => {
           const who = this.who(m)
@@ -1459,7 +1487,7 @@ export class Reader {
         },
       ],
       [
-        `(?:${s} )?(?:have |with |take )(?:(?<n>${N}) of(?: all)? (?<n2>${N})|(?<p>${P}) of(?: all)?) (?<k>${K})`,
+        `(?:${s} )?(?:have |with |take |for )(?:(?<n>${N}) of(?: all)? (?<n2>${N})|(?<p>${P}) of(?: all)?) (?<k>${K})`,
         (m) => {
           const who = this.who(m)
           if (who?.list.length !== 1) return undefined
