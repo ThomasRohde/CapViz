@@ -170,8 +170,19 @@ export class Reader {
       let done = false
       for (const stop of stops.slice(0, 14).reverse()) {
         this.counting = false
-        const made = this.part(i, stop, i === from && stop === to)
-        if (!made) continue
+        // `8 of the 27 groups with the most money`: the words after `with` say which groups.
+        if (symbols[stop]?.sign === 'with' && /^(?:K|link)/.test(symbols[stop - 1].sign)) continue
+        const loose =
+          !this.sure &&
+          !symbols.slice(i, stop).some((x) => x.name) &&
+          !/^(?:it|its|that)$/.test(symbols[i].sign) &&
+          !/[:(]/.test(joint)
+        const read = this.part(i, stop, i === from && stop === to)
+        if (!read) continue
+        // `Payments feels it most, with 3 capabilities`: only the words before it say what the 3 counts.
+        const made = loose
+          ? read.map((c) => this.open(c, 'CapViz cannot read the words before this part.'))
+          : read
         // `X grows fast with a maturity of 2`: the first half can change what the second half says.
         const cut = open.length > 0 && open[open.length - 1][1] === i && !joint
         const listed = bare(i, stop)
@@ -216,14 +227,14 @@ export class Reader {
       joint = ''
       half = symbols.slice(i, stop).every((x) => /^(?:W|E|K)/.test(x.sign))
       // `The most open one is Payments: importance 5` tells about Payments. So does `Payments grows fast. It costs 5`.
-      const clear = (x: Symbol) =>
-        x.name && /^\p{Lu}/u.test(this.text.slice(x.from)) && x.name.things.length > 0
+      const clear = (x: Symbol | undefined) =>
+        !!x?.name && /^\p{Lu}/u.test(this.text.slice(x.from)) && x.name.things.length > 0
       const named = symbols.slice(i, stop).filter((x) => x.name)
       const near =
         clear(symbols[stop - 1]) && [':', '('].includes(symbols[stop]?.sign) ? symbols[stop - 1] : undefined
       const own =
         near ??
-        (named.length === 1 && (clear(symbols[i]) || (stop < to && named[0].name!.exact))
+        (named.length === 1 && clear(named[0]) && (clear(symbols[i]) || (stop < to && named[0].name!.exact))
           ? named[0]
           : undefined)
       this.subject = own && [own.name!]
@@ -360,7 +371,11 @@ export class Reader {
   /** The metric of a symbol. `undefined` means that the sentence has none, and `null` that the model has none. */
   private metric(x: Symbol | undefined): Metric | null | undefined {
     if (!x) return undefined
-    if (x.sign === 'score') return this.judge.world.implied[0] ?? null
+    // Beside people, process and data, a score is not the maturity.
+    if (x.sign === 'score')
+      return this.judge.world.shown.some((m) => m.role === 'aspect')
+        ? null
+        : (this.judge.world.implied[0] ?? null)
     if (x.sign === 'total') return this.judge.world.money ?? null
     return x.metric ?? null
   }
@@ -740,6 +755,8 @@ export class Reader {
         const one = about === 'gap' ? world.gap : world.role(about)
         return one && [one]
       }
+      // Beside people, process and data, `highest` alone does not say what it compares.
+      if (world.shown.some((q) => q.role === 'aspect')) return undefined
       return world.implied.slice(0, 1)
     }
     /** The number that comes with a superlative: `the weakest domain, at 2.5`. */
@@ -1516,10 +1533,12 @@ export class Reader {
         },
       ],
       [
-        `(?:${s} )?(?:have |with |take |for )(?:(?<n>${N}) of(?: all)? (?<n2>${N})|(?<p>${P}) of(?: all)?) (?<k>${K})`,
+        `(?:${s} )?(?:have |with |(?<take>take )|for )(?:(?<n>${N}) of(?: all)? (?<n2>${N})|(?<p>${P}) of(?: all)?) (?<k>${K})`,
         (m) => {
           const who = this.who(m)
-          if (who?.list.length !== 1) return undefined
+          // A system carries groups, and that is not the same as a domain with groups.
+          if (who?.list.length !== 1 || (m.has('take') && who.list[0].things.some((t) => t.item)))
+            return undefined
           const inside: Condition[] = []
           for (const t of who.list[0].things)
             if (t.node)
@@ -1533,6 +1552,20 @@ export class Reader {
           if (!inside.length) return undefined
           const { kind, x, at } = amountOf(m)
           const of = m.one('n2')
+          // `348 of 3,073 capabilities` counts all levels.
+          if (of?.quantity?.value === world.full.total && x.quantity && kind === 'number')
+            return [
+              this.claim(
+                at,
+                judge.named(who.list[0], (t) =>
+                  judge.size(m.klass('k')!, x.quantity!, t, 'all', this.written(at)),
+                ),
+              ),
+              this.claim(of.quantity.at, {
+                verdict: 'true',
+                because: 'The model has ' + number(world.full.total) + ' capabilities on all levels.',
+              }),
+            ]
           const r = judge.count(
             { kind, q: x.quantity, of: of?.quantity },
             m.klass('k')!,

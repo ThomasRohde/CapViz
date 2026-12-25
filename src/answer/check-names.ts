@@ -119,7 +119,11 @@ export function nameAt(
     if (!run) break
     const suits = (list: readonly Thing[] | undefined) =>
       (list ?? []).filter((x) => [...signs].every((s) => x.name.includes(s) || x.short.includes(s)))
-    const same = suits(index.exact.get(key))
+    const written = plainText(tokens.slice(start, i + 1))
+    const alike = suits(index.exact.get(key))
+    // The product `Current account` is not the capability `Current accounts`.
+    const equal = alike.filter((x) => [x.name, x.short].some((n) => plainText(tokensOf(n)) === written))
+    const same = equal.length ? equal : alike
     if (same.length) {
       // `Technology` can also mean the domain `Technology and data`, but `Data` does not mean `Data quality`.
       const depth = Math.min(...same.map((x) => x.node?.depth ?? 0))
@@ -156,3 +160,8 @@ export function nameAt(
 }
 const startsWith = (name: string, key: string) =>
   (tokensOf(name).filter(isWord).map(keyOf).join(' ') + ' ').startsWith(key + ' ')
+const plainText = (tokens: readonly Token[]) =>
+  tokens
+    .filter(isWord)
+    .map((t) => t.low)
+    .join(' ')
