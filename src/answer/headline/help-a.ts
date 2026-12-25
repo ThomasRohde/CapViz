@@ -416,7 +416,10 @@ function mentions(w: Wording) {
   return n
 }
 /** The opened capability. */
-export const focusOf = (t: Telling) => t.atlas.full.find(t.atlas.options.focus)
+export function focusOf({ atlas: { full, options } }: Telling) {
+  // A model with one capability at the top hides it, but it can be the open one.
+  return full.find(options.focus) ?? full.with({ root: true }).find(options.focus)
+}
 
 /** The head of a column, with the unit. */
 export const head = (m: Bound) => m.label + (m.unit ? ' (' + m.unit + ')' : '')

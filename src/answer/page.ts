@@ -3,7 +3,7 @@ import type { AtlasOptions } from '../model/atlas.js'
 import { ModelError } from '../model/types.js'
 import type { AtlasInput } from '../model/types.js'
 import { slideSize } from '../office/size.js'
-import { drawView } from '../scene/frame.js'
+import { drawView, toSvg } from '../scene/frame.js'
 import type { DrawOptions, Scene } from '../scene/frame.js'
 import { makeTheme } from '../scene/theme.js'
 import type { ThemeInput } from '../scene/theme.js'
@@ -11,13 +11,14 @@ import { viewOf } from '../views/index.js'
 import type { ViewId } from '../views/index.js'
 import type { Encoding, View } from '../views/view.js'
 import { doubts } from './doubts.js'
+import { measureOf } from './filter-columns.js'
 import { filterOf, find } from './filter.js'
 import { headlines } from './headline.js'
 import { pageStyle } from './page-style.js'
 import type { PageData, PageProof, PageSlide } from './reader.js'
-import { holdsOf, share, usedBy } from './share.js'
-import type { Holds } from './share.js'
-import type { DeckSlide, Look, Proof, SavedDeck } from './types.js'
+import { details, holdsOf, share, usedBy } from './share.js'
+import type { Holds, Used } from './share.js'
+import type { DeckSlide, Headline, Look, Proof, SavedDeck } from './types.js'
 
 /**
  * What a page needs to work alone. The command line has it in its own file. For an app in the browser it is the file
@@ -141,7 +142,7 @@ export function compose(
     return drawView(atlas, view, { ...size, params, encode, focus, detail, uid: 'p' })
   }
   const first = shots.map((s) => s.scene ?? draw(given, s))
-  const used = how === 'shown' ? usedBy(first) : undefined
+  let used: Used | undefined = how === 'shown' ? usedBy(first) : undefined
   const focus = shots.map((s) => s.look.focus ?? given.options.focus)
   /** All of the model, or one part of it, and how a page draws a picture from it. */
   const fileOf = (part?: string) => {
@@ -166,22 +167,54 @@ export function compose(
     }
     return { model, options, sight }
   }
-  const all = fileOf()
-  let file = all
-  let sights = shots.map(all.sight)
+  let file = fileOf()
+  let sights = shots.map(file.sight)
+  if (used) {
+    // What the sets and the links tell more, such as the end of a system, is in the file when a picture needs it.
+    const seen = (s: Scene) =>
+      JSON.stringify([toSvg(s), s.findings, [...s.notes], s.values, headlines(s), s.description])
+    const before = sights.map(({ scene }) => seen(scene))
+    const needs = first.map((s) => usedBy([s]))
+    /** Can this picture change without this detail? */
+    const about = (name: string, i: number) => {
+      const [from] = name.split('.')
+      // Only one view has a pattern that starts from the id of the model.
+      if (from === 'id') return shots[i].view.id === 'ladders'
+      if (from === 'links') return needs[i].links
+      return from === 'before' ? needs[i].baseline : needs[i].sets.has(from)
+    }
+    for (const name of details(file.model)) {
+      const old: Used = used
+      used = { ...old, hidden: new Set([...(old.hidden ?? []), name]) }
+      const asked = shots.flatMap((s, i) => (about(name, i) ? [i] : []))
+      if (!asked.length) continue
+      const less = fileOf()
+      const same = asked.every((i) => {
+        const scene = tried(() => less.sight(shots[i], i).scene)
+        return scene && seen(scene) === before[i]
+      })
+      if (!same) used = old
+    }
+    if (used.hidden) file = fileOf()
+  }
+  /** The headlines of each picture, before the file has only a part of the model. */
+  const said = sights.map(({ scene }) => headlines(scene))
 
   const part = cut ? around(given, focus) : undefined
   if (part !== undefined) {
     file = fileOf(part)
-    const told = (s: Scene) => JSON.stringify([s.findings, s.values, headlines(s)])
+    // The words can be different, because a group is the top level of the file. The facts must be the same.
+    const facts = (s: Scene, lines: readonly Headline[]) =>
+      JSON.stringify([
+        s.findings,
+        s.values,
+        lines.map(({ nodes, proof }) => [nodes, proof.rows.map((r) => [r.id, r.values])]),
+      ])
     const parts = shots.map((s, i) => {
-      try {
-        const own = file.sight(s, i)
-        return told(own.scene) === told(sights[i].scene) ? own : undefined
-      } catch (error) {
-        if (!(error instanceof ModelError)) throw error
-        return undefined
-      }
+      const own = tried(() => file.sight(s, i))
+      return own && facts(own.scene, headlines(own.scene)) === facts(sights[i].scene, said[i])
+        ? own
+        : undefined
     })
     const left = shots.filter((_, i) => !parts[i])
     if (left.length) {
@@ -208,10 +241,10 @@ export function compose(
     const { view } = s
     const { look, scene } = sights[i]
     const lines = headlines(scene)
-    const mine = lines.find((h) => bare(h.text) === bare(s.headline))
+    const at = said[i].findIndex((h) => bare(h.text) === bare(s.headline))
+    const mine = lines[at] as Headline | undefined
     const best = mine ?? lines[0]
-    const at = given.with({ focus: focus[i], level: undefined })
-    const found = s.look.where === undefined ? undefined : find(filterOf(s.look.where, at), at)
+    const found = s.look.where === undefined ? undefined : marks(given, used, s.look.where, focus[i])
     return {
       id: s.id,
       view: view.id,
@@ -235,7 +268,8 @@ export function compose(
       }),
     }
   })
-  const holds = holdsOf(file.model, given, part)
+  const lists = slides.flatMap((s) => s.marked?.columns ?? [])
+  const holds = holdsOf(file.model, given, part, lists)
   const kind = words.kind === 'deck' && slides.length === 1 ? 'one' : words.kind
   return {
     data: { ...words, kind, model: file.model, options: file.options, theme, slides, says: holds.says },
@@ -243,6 +277,36 @@ export function compose(
     views: [...new Set(shots.map((s) => s.view))],
     left: [],
   }
+}
+
+/** What a picture needs can be outside the file. Then there is no picture, and that is no fault. */
+function tried<T>(draw: () => T): T | undefined {
+  try {
+    return draw()
+  } catch (error) {
+    if (!(error instanceof ModelError)) throw error
+    return undefined
+  }
+}
+
+/**
+ * What a filter finds in all of the model. The list also names useful columns that nobody asked for, such as the
+ * owner. A file with only the shown data has the columns of the filter and of the pictures in this list.
+ */
+function marks(given: Atlas, used: Used | undefined, where: string, focus: string | undefined) {
+  const at = given.with({ focus, level: undefined })
+  const filter = filterOf(where, at)
+  if (!used) return find(filter, at)
+  const asked = filter.conditions.map((c) => c.column)
+  const words = asked.flatMap((c) => (c === 'gap' ? ['maturity', 'target'] : [c]))
+  const model = share(given, {
+    measures: new Set([...used.measures, ...words.flatMap((w) => measureOf(given, w)?.id ?? [])]),
+    sets: new Set([...used.sets, ...asked.filter((id) => given.sets.has(id))]),
+    links: used.links || asked.some((c) => c === 'needs' || c === 'supplies'),
+    baseline: false,
+    dated: used.dated,
+  })
+  return find(filter, createAtlas(model, at.options))
 }
 
 /** The deepest capability that has all of these inside it. A picture of the full model has no such capability. */

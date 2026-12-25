@@ -13,6 +13,8 @@ export interface Used {
   baseline: boolean
   /** True when a view draws a set on the months of a year. Then the date of the model has a meaning of its own. */
   dated: boolean
+  /** What no picture shows of the sets and links that it uses, such as `systems.state`. See `details`. */
+  hidden?: ReadonlySet<string>
 }
 
 /** What is in a file, for the person who sends it. */
@@ -29,6 +31,10 @@ export interface Holds {
   part?: string
   /** True when the file has the descriptions of the capabilities. */
   descriptions: boolean
+  /** True when the file has ids of the sender, such as `CC-4711`, and not only names and places as ids. */
+  ids: boolean
+  /** The columns that only the lists of marked capabilities have. */
+  marked: readonly string[]
   /** The columns and sets of the model that are not in the file. */
   left: readonly string[]
   /** All of it in one sentence, such as `This file has 3,073 names, the maturity and the cost.` */
@@ -76,6 +82,28 @@ export function usedBy(scenes: readonly Scene[]): Used {
   return used
 }
 
+/** What an item of a set can tell about itself, and a link about its two ends. */
+const itemKeys = ['start', 'end', 'layer', 'state', 'color', 'stages', 'mood', 'unit'] as const
+const linkKeys = ['delay', 'weight', 'kind'] as const
+/**
+ * The names for `Used.hidden` that this model has a value for: `systems.state`, `journeys.steps`, `links.kind`, `id`
+ * for the id of the model, and `before` for all of them in an earlier version. A picture of the systems does not
+ * always show which system stops next year, and then the file must not tell it.
+ */
+export function details({ id, sets, links, baseline }: ModelInput): string[] {
+  const has = (list: readonly object[] | undefined, key: string) =>
+    list?.some((x) => known((x as Record<string, unknown>)[key]))
+  return [
+    ...(id ? ['id'] : []),
+    ...Object.entries(sets ?? {}).flatMap(([id, { items }]) => [
+      ...itemKeys.filter((k) => has(items, k)).map((k) => `${id}.${k}`),
+      ...(items?.some((i) => i.capabilities?.some((c) => typeof c === 'object')) ? [`${id}.steps`] : []),
+    ]),
+    ...linkKeys.filter((k) => has(links, k)).map((k) => 'links.' + k),
+    ...(baseline && details(baseline as ModelInput).length ? ['before'] : []),
+  ]
+}
+
 const known = (v: unknown) => v !== undefined && v !== null && v !== ''
 /** An attribute that is a part of the tree, and no value. */
 const fixed = new Set(['id', 'name', 'short', 'description', 'children', 'collapsed'])
@@ -115,6 +143,13 @@ export function share(atlas: Atlas, used?: Used, part?: string): ModelInput {
   const place = (id: string) => (!top || inside.has(id) ? id : above!.has(id) ? top.id : undefined)
 
   const has = (id: string) => !used || used.measures.has(id)
+  /** The parts of an item or of a link that the file can have. */
+  const only = (from: string, keys: readonly string[], x: object) =>
+    Object.fromEntries(
+      Object.entries(x).filter(
+        ([k, v]) => keys.includes(k) && known(v) && !used?.hidden?.has(`${from}.${k}`),
+      ),
+    )
   const measures = [...full.measures.values()].filter((m) => has(m.id))
   const roots = tree(model.roots ?? [], (c, id) => {
     if (!used) return { ...c, id, children: undefined }
@@ -171,28 +206,19 @@ export function share(atlas: Atlas, used?: Used, part?: string): ModelInput {
         const step = typeof c === 'string' ? { capability: c } : c
         const to = place(step?.capability)
         if (to === undefined) return []
-        const { start, end } = step
-        const more = used ? { ...(known(start) && { start }), ...(known(end) && { end }) } : step
-        return typeof c === 'string' ? [to] : [{ ...more, capability: to }]
+        if (typeof c === 'string' || used?.hidden?.has(id + '.steps')) return [to]
+        return [{ ...(used ? only('', ['start', 'end'], step) : step), capability: to }]
       })
       // An item of another part is not a thing that the reader of this part must know.
       if (top && !steps.length) return []
-      const { id = String(i + 1) } = it
-      if (!used) return [{ ...it, id, capabilities: steps }]
-      const { name, start, end, layer, state, color, stages, mood, unit } = it
-      const all = { start, end, layer, state, color, stages, mood, unit }
-      return [
-        {
-          ...{ id, name },
-          ...Object.fromEntries(Object.entries(all).filter(([, v]) => known(v))),
-          capabilities: steps,
-        },
-      ]
+      const { id: own = String(i + 1), name } = it
+      if (!used) return [{ ...it, id: own, capabilities: steps }]
+      return [{ id: own, name, ...only(id, itemKeys, it), capabilities: steps }]
     })
     if (top && !items.length) return []
     if (!used) return [[id, { ...s, items }]]
     const { label, role, periods } = s
-    const { layers } = full.sets.get(id)!
+    const layers = used.hidden?.has(id + '.layer') ? [] : full.sets.get(id)!.layers
     return [
       [
         id,
@@ -200,7 +226,7 @@ export function share(atlas: Atlas, used?: Used, part?: string): ModelInput {
           ...(label && { label }),
           ...(role && { role }),
           ...(layers.length && { layers }),
-          ...(periods && { periods }),
+          ...(periods && !used.hidden?.has(id + '.start') && { periods }),
           items,
         },
       ],
@@ -209,10 +235,7 @@ export function share(atlas: Atlas, used?: Used, part?: string): ModelInput {
   const links = (used && !used.links ? [] : Array.isArray(model.links) ? model.links : []).flatMap((l) => {
     if (top && !(inside.has(l.from) && inside.has(l.to))) return []
     if (!used) return [l]
-    const { from, to, delay, weight, kind } = l
-    return [
-      { from, to, ...(known(delay) && { delay }), ...(known(weight) && { weight }), ...(kind && { kind }) },
-    ]
+    return [{ from: l.from, to: l.to, ...only('links', linkKeys, l) }]
   })
   let baseline: ModelInput | undefined
   if (model.baseline && (!used || used.baseline)) {
@@ -220,7 +243,12 @@ export function share(atlas: Atlas, used?: Used, part?: string): ModelInput {
     const before = createAtlas(old.input, { root: true })
     // The earlier version can have a column or a set that is gone, with a different name for the same thing.
     const same = used && { ...used, measures: names(before.measures, full.measures, used.measures) }
-    const all = same && { ...same, sets: names(before.sets, full.sets, used.sets), baseline: false }
+    const all = same && {
+      ...same,
+      sets: names(before.sets, full.sets, used.sets),
+      baseline: false,
+      hidden: used.hidden?.has('before') ? new Set(details(old.input)) : undefined,
+    }
     if (part === undefined || before.find(part)) baseline = share(old, all, part)
   }
   const { id, name, source, asOf } = model
@@ -228,7 +256,12 @@ export function share(atlas: Atlas, used?: Used, part?: string): ModelInput {
   return {
     // The notes of an import name cells of the file of the sender, so no page has them.
     ...(used
-      ? { ...(id && { id }), ...(name && { name }), ...(source && { source }), ...(day && { asOf: day }) }
+      ? {
+          ...(id && !used.hidden?.has('id') && { id }),
+          ...(name && { name }),
+          ...(source && { source }),
+          ...(day && { asOf: day }),
+        }
       : Object.fromEntries(Object.entries(model).filter(([key]) => !parts.has(key)))),
     ...(columns.length && { measures: Object.fromEntries(columns) }),
     roots: root ? [{ ...inherited, ...root }] : roots,
@@ -261,38 +294,76 @@ function today(atlas: Atlas, used: Used): string | undefined {
   return all.reduce((a, b) => (toMonths(b) > toMonths(a) ? b : a))
 }
 
+const itemWords = { dates: ['start', 'end'], layers: ['layer'], states: ['state'], moods: ['mood'] }
 /** `Yearly spend` in a sentence is `yearly spend`, and `FTE` stays. */
 const low = (s: string) => (/^\p{Lu}(?=\p{Ll}|\s\p{Ll})/u.test(s) ? s[0].toLowerCase() + s.slice(1) : s)
 
 const count = (list: readonly CapabilityInput[] | undefined): number =>
   (list ?? []).reduce((a, c) => a + 1 + count(c.children), 0)
+/** An id can tell more than the name and the place, such as a cost centre. `payment-processing` tells the name again. */
+const words = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
+const named = (list: readonly CapabilityInput[] | undefined, path = ''): boolean =>
+  (list ?? []).some((c, i) => {
+    const place = path + (i + 1)
+    const name = words(`${c.name} ${c.short ?? ''}`)
+    return (
+      (String(c.id) !== place && [...words(String(c.id))].some((w) => !name.has(w))) ||
+      named(c.children, place + '.')
+    )
+  })
 const described = (list: readonly CapabilityInput[] | undefined): boolean =>
   (list ?? []).some((c) => !!c.description || described(c.children))
 
 /** What is in the model of a file. `atlas` is the complete model. */
-export function holdsOf(model: ModelInput, atlas: Atlas, part?: string): Holds {
+export function holdsOf(
+  model: ModelInput,
+  atlas: Atlas,
+  part?: string,
+  /** The titles of the columns of the lists with marked capabilities. */
+  lists: readonly string[] = [],
+): Holds {
   const full = atlas.full
   const file = createAtlas(model, { root: true })
   // A column that the model declares, but that has no value, is not data.
   const measures = [...file.measures.values()].filter((m) => m.coverage > 0)
   const sets = [...file.sets.values()].filter((s) => s.items.some((i) => i.nodes.length))
-  const there = new Set([...measures, ...sets].map((x) => x.id))
   const old = model.baseline ? createAtlas(model.baseline).input.roots : undefined
   const names = count(model.roots)
   const before = count(old)
   const links = model.links?.length ?? 0
   const name = part === undefined ? undefined : createAtlas(atlas.input, { root: true }).find(part)?.name
-  const columns = [...measures, ...sets].map((x) => 'the ' + low(x.label))
+  /** `the change programmes with dates`, because a date or a state is more than the names of the programmes. */
+  const withMore = (id: string, label: string) => {
+    const has = details({ roots: [], sets: { [id]: model.sets![id] } }).map((x) => x.slice(id.length + 1))
+    const more = Object.entries(itemWords).filter(([, keys]) => keys.some((k) => has.includes(k)))
+    return 'the ' + low(label) + (more.length ? ' with ' + listed(more.map(([word]) => word)) : '')
+  }
+  const columns = [
+    ...measures.map((m) => 'the ' + low(m.label)),
+    ...sets.map((x) => withMore(x.id, x.label)),
+  ]
   // A long list says less than its first names. All of them are in `measures` and `sets`.
   const some = columns.length > 9 ? 6 : columns.length
+  const own = named(model.roots)
   const all = [
-    many(names, 'name') + (name ? ` in ${name}` : ''),
+    many(names, 'name') + (name ? ` in ${name}` : '') + (own ? ` with their ids` : ''),
     ...columns.slice(0, some),
     ...(columns.length > some ? [many(columns.length - some, 'more column')] : []),
     ...(links ? [many(links, 'link')] : []),
     ...(before ? [`an earlier version with ${many(before, 'name')}`] : []),
     ...(described(model.roots) ? ['the descriptions'] : []),
   ]
+  // The rows can repeat a column of the file, a fact about the tree, or the gap between two columns of the file.
+  const labels = new Set([...measures, ...sets].map((x) => x.label))
+  const marked = [...new Set(lists)].filter((title) => {
+    const gap = /^Gap \((.+) - (.+)\)$/.exec(title)?.slice(1)
+    return (
+      ![title, title.replace(/ \([^()]*\)$/, '')].some((x) => labels.has(x)) &&
+      !gap?.every((x) => labels.has(x)) &&
+      !/^(Domain|Part|Group|Parent|Level|Id|Name)$/.test(title)
+    )
+  })
+  const inList = (label: string) => marked.some((m) => m === label || m.startsWith(label + ' ('))
   return {
     names,
     measures: measures.map((m) => m.label),
@@ -301,12 +372,18 @@ export function holdsOf(model: ModelInput, atlas: Atlas, part?: string): Holds {
     before,
     ...(name && { part: name }),
     descriptions: described(model.roots),
+    ids: own,
+    marked,
     left: [
-      ...[...full.measures.values()].filter((m) => m.coverage > 0),
-      ...[...full.sets.values()].filter((s) => s.items.length),
+      ...[...full.measures.values()].filter((m) => m.coverage > 0 && !measures.some((x) => x.id === m.id)),
+      ...[...full.sets.values()].filter((s) => s.items.length && !sets.some((x) => x.id === s.id)),
     ]
-      .filter((x) => !there.has(x.id))
-      .map((x) => x.label),
-    says: `This file has ${listed(all)}.`,
+      .map((x) => x.label)
+      .filter((label) => !inList(label)),
+    says:
+      `This file has ${listed(all)}.` +
+      (marked.length
+        ? ` The list of the marked capabilities also has ${listed(marked.map((m) => 'the ' + low(m)))}.`
+        : ''),
   }
 }
