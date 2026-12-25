@@ -77,6 +77,7 @@ export interface CheckCase {
   ids: string[]
   /** What the case is, when it is not only one capability. */
   name?: string
+  /** One short sentence. It is empty when the title of the finding says it all. */
   note: string
   /** How many capabilities the case stands for, when `ids` has only the one above them. */
   count?: number

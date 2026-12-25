@@ -111,7 +111,8 @@ function texts(look: Look, m: Measure): Draft[] {
       code: 'text-in-numbers',
       of: m.id,
       level: sum ? 'wrong' : 'missing',
-      weight: core.includes(role) ? 88 : 66,
+      // One text in a column without a type takes the full column away from the views.
+      weight: core.includes(role) ? (declared ? 88 : 95) : 66,
       cases: text.map((n) => ({
         key: n.id + ' ' + n.data[m.id],
         ids: [n.id],
@@ -490,7 +491,7 @@ function noValues(look: Look): Draft[] {
       cases: look.short(none).map(({ node, leaves: own }) => ({
         key: node.id,
         ids: [node.id],
-        note: node.children.length ? 'All ' + number(own.length) + ' inside it' : 'No value',
+        note: node.children.length ? 'All ' + number(own.length) + ' inside it' : '',
         count: own.length,
         fixes: [],
       })),

@@ -344,7 +344,8 @@ function nameForms(look: Look): Draft[] {
     if (n.name.length > longest && (n.short === n.name || n.short.length > longest)) {
       // The words in brackets explain the name, so a name without them is a good short name.
       const short = tidy(n.name.replace(/\s*[([][^)\]]*[)\]]/g, ''))
-      const good = short.length >= 4 && short.length <= longest
+      const twin = n.parent?.children.some((o) => o !== n && look.key(o) === nameKey(short))
+      const good = short.length >= 4 && short.length <= longest && !twin
       long.push(
         about(
           n,

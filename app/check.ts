@@ -39,6 +39,15 @@ const rows = 30
 const large = 100
 
 const caps = (n: number) => plural(n, 'capability', 'capabilities')
+/** What a person says when a finding needs no repair. */
+const right = (f: CheckFinding, all: boolean) =>
+  f.code === 'file-notes'
+    ? all
+      ? 'I read these notes'
+      : 'I read this note'
+    : all
+      ? 'All of these are correct'
+      : 'This is correct'
 const listed = (all: readonly string[]) =>
   all.length < 2 ? (all[0] ?? '') : all.slice(0, -1).join(', ') + ' and ' + all.at(-1)
 const shown = (v: unknown) =>
@@ -54,7 +63,7 @@ export class Check implements Panel {
   readonly label = 'Check'
   readonly view = true
 
-  private readonly root = el('div', { class: 'check' })
+  private readonly root = el('div', { class: 'check', role: 'group', 'aria-label': 'Check of the model' })
   /** The model that `found` is about. */
   private atlas: Atlas | null = null
   private found: CheckFinding[] = []
@@ -82,8 +91,8 @@ export class Check implements Panel {
         this.advice = this.showIgnored = false
       }
       if (reason === 'open' || label !== this.done) this.done = null
-      // While a person types, the check waits. For another model, it starts at once.
-      if (act.editing()) this.plan(reason === 'open' ? 0 : 900)
+      // While a person types, the check waits. After an undo and for another model, it starts at once.
+      if (act.editing()) this.plan(reason === 'edit' ? 900 : 0)
     })
   }
 
@@ -96,7 +105,6 @@ export class Check implements Panel {
   show(box: HTMLElement) {
     if (this.root.isConnected) return
     box.replaceChildren(this.root)
-    box.setAttribute('aria-label', 'Check of the model')
     this.draw()
     if (this.stale) this.plan(0)
   }
@@ -245,7 +253,7 @@ export class Check implements Panel {
           'p',
           { class: 'check-done' },
           el('span', {}, 'Done: ' + this.done),
-          this.button('done', 'Undo', () => this.work.undo()),
+          this.button('done', 'Undo', () => this.work.undoes === this.done && this.work.undo()),
         ),
       ...(['wrong', 'missing', 'advice'] as const).flatMap((level) => {
         const own = visible.filter((f) => f.level === level)
@@ -275,7 +283,7 @@ export class Check implements Panel {
     }
   }
 
-  private button(at: string, label: string, click: () => void, kind = 'link') {
+  private button(at: string, label: string, click: () => unknown, kind = 'link') {
     return el('button', { type: 'button', class: kind, 'data-at': at, onclick: click }, label)
   }
 
@@ -381,9 +389,7 @@ export class Check implements Panel {
               get('table').scrollIntoView({ block: 'nearest' })
             },
           ),
-        this.button('right', many ? 'All of these are correct' : 'This is correct', () =>
-          this.ignore([checkKey(f)], true),
-        ),
+        this.button('right', right(f, many), () => this.ignore([checkKey(f)], true)),
       ),
     )
   }
@@ -462,7 +468,7 @@ export class Check implements Panel {
   private path(n: CapabilityNode) {
     return this.atlas!.full.path(n)
       .slice(0, -1)
-      .map((p) => p.short)
+      .map((p) => p.name)
       .join(' / ')
   }
 
@@ -476,7 +482,7 @@ export class Check implements Panel {
     const words = [
       name && el('b', {}, name),
       own && own.parent && el('small', {}, this.path(own)),
-      el('span', {}, c.note),
+      c.note && el('span', {}, c.note),
     ]
     const head = nodes.length
       ? el(
@@ -528,7 +534,7 @@ export class Check implements Panel {
           'div',
           { class: 'check-acts' },
           ...c.fixes.map((x) => this.repair(f, c, x, false)),
-          this.button('right ' + c.key, 'This is correct', () => this.ignore([checkKey(f, c)], true)),
+          this.button('right ' + c.key, right(f, false), () => this.ignore([checkKey(f, c)], true)),
         ),
     )
     return this.marks(row, () => this.ids([c]))
@@ -544,7 +550,7 @@ export class Check implements Panel {
       el(
         'p',
         {},
-        'You marked ' + plural(n, 'case', 'cases') + ' as correct. ',
+        'You marked ' + plural(n, 'case') + ' as correct or read. ',
         this.button('ignored', this.showIgnored ? 'Hide' : 'Show', () => {
           this.showIgnored = !this.showIgnored
           this.draw()

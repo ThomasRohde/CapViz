@@ -74,8 +74,7 @@ try {
   await page.click('[data-panel="check"]')
 
   // One click repairs it, and one click takes the repair back.
-  const target = () =>
-    page.evaluate(() => window.atlasApp.work.atlas.full.find('workplace').data.target)
+  const target = () => page.evaluate(() => window.atlasApp.work.atlas.full.find('workplace').data.target)
   await page.click('.check-fix')
   await page.waitForSelector('.check-done')
   assert.equal(await target(), 3.5)
@@ -104,7 +103,7 @@ try {
   await visit(page, await page.evaluate(() => window.atlasApp.work.id))
   await check(page)
   assert.equal(await count(page), 1)
-  assert.match(await text(page, '.check-ignored'), /You marked 2 cases as correct/)
+  assert.match(await text(page, '.check-ignored'), /You marked 2 cases as correct or read/)
   await page.click('.check-ignored >> text=Show')
   await page.click('.check-ignored >> text=Check it again')
   await page.waitForFunction(() => document.querySelectorAll('.check-title').length === 2)
