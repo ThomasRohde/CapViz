@@ -499,7 +499,7 @@ const receipt: Teller = (t) => {
       rows: lines(loose),
     },
     loose.total <= 1e-9 && {
-      text: () => `all of the ${what} is in the ${n} ${things}`,
+      text: () => `all of the ${what} is in ${slips.length === 1 ? slips[0].title : `the ${n} ${things}`}`,
       how: `Each capability with ${a(what)} is in at least one item of ${set.label}.` + s.notes(t, cost),
       columns,
       rows: slips.map(row),
@@ -574,7 +574,7 @@ const fortress: Teller = (t) => {
         ...(important.length > 1
           ? [
               () =>
-                `${whole(open.length)} of ${whole(important.length)} important ${s.many} ${open.length === 1 ? 'has' : 'have'} ${wall}`,
+                `${open.length < important.length ? `${whole(open.length)} of ${whole(important.length)}` : open.length === 2 ? 'both' : `all ${whole(open.length)}`} important ${s.many} ${open.length === 1 ? 'has' : 'have'} ${wall}`,
             ]
           : []),
         () => p,

@@ -37,14 +37,22 @@ export class Plain {
   constructor(model, { level, focus } = {}) {
     this.model = model
     this.all = new Map()
-    const walk = (n, up) => {
-      const node = { id: n.id, name: n.name, short: n.short ?? n.name, up, raw: n, below: [] }
+    // A capability without an id gets its place in the tree, such as 1.2.
+    const walk = (n, up, place) => {
+      const node = {
+        id: n.id ?? place,
+        name: n.name,
+        short: n.short ?? n.name,
+        up,
+        raw: n,
+        below: [],
+      }
       node.depth = up ? up.depth + 1 : 1
-      this.all.set(n.id, node)
-      node.below = (n.children ?? []).map((c) => walk(c, node))
+      this.all.set(node.id, node)
+      node.below = (n.children ?? []).map((c, i) => walk(c, node, `${place}.${i + 1}`))
       return node
     }
-    let roots = (model.roots ?? model.capabilities).map((r) => walk(r))
+    let roots = (model.roots ?? model.capabilities).map((r, i) => walk(r, undefined, String(i + 1)))
     this.focus = focus && this.all.get(focus)
     if (this.focus) roots = this.focus.below
     // One capability at the top is the business itself, and the picture does not show it.

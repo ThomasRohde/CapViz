@@ -490,6 +490,7 @@ const constellations: Teller = (t) => {
   const found = t.scene.findings.find((f) => f.text.startsWith('One group of'))
   const wide = found?.nodes.flatMap((id) => t.atlas.find(id) ?? []) ?? []
   const from = new Set(wide.map((n) => n.domain))
+  const together = s.part(wide.length, s.leaves.length).text
   const strength = (list: typeof ties) => sum(list.map((x) => x.weight))
   const cross = ties.filter((x) => x.a.domain !== x.b.domain)
   const strong = cross.length ? top(cross, (x) => x.weight) : undefined
@@ -511,8 +512,8 @@ const constellations: Teller = (t) => {
       text: flat(t)
         ? [
             (name) =>
-              `${whole(wide.length)} of ${s.count(s.leaves.length)} work closely together, among them ${name(wide[0])} and ${name(wide[1])}`,
-            () => `${whole(wide.length)} of ${s.count(s.leaves.length)} work closely together`,
+              `${together} work closely together${wide.length > 2 ? `, among them ${name(wide[0])} and ${name(wide[1])}` : ''}`,
+            () => `${together} work closely together`,
           ]
         : [
             (name) =>
@@ -611,14 +612,18 @@ const spectrum: Teller = (t) => {
     const both = shared(twins)
     const all = new Set(twins.flatMap((x) => x.nodes)).size
     const names =
-      twins.length < 4 ? join(twins.map((x) => plain(x.name))) : `${twins.length} of ${n} ${things}`
+      twins.length < 4
+        ? join(twins.map((x) => plain(x.name)))
+        : twins.length < items.length
+          ? `${twins.length} of ${n} ${things}`
+          : `all ${n} ${things}`
     out.push({
       text:
         most.value > 0.9999
           ? both.length === 1
             ? [
                 (name) => `${names} have the same ${s.one}: ${name(both[0])}`,
-                (name) => `${names} have only ${name(both[0])}`,
+                () => `${names} have the same ${s.one}`,
               ]
             : () => `${names} have the same ${s.count(both.length)}`
           : [

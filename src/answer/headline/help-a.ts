@@ -63,7 +63,8 @@ export function share(part: number, all: number) {
   const p = (100 * part) / all
   if (p > 0 && p < 1) return 'less than 1%'
   if (p < 100 - 1e-9 && p >= 99.5) return 'more than 99%'
-  return Math.round(p) + '%'
+  // 39 of 200 is 19.5%, but the computer can have 19.4999. Excel says 20%.
+  return Math.round(p + 1e-9) + '%'
 }
 /** The same, but near the middle a reader wants to read "half". */
 export function half(part: number, all: number) {
