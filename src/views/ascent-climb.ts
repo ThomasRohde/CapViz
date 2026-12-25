@@ -2,16 +2,14 @@ import type { Node } from '../model/types.js'
 import { clamp, mean, range, sum } from '../scene/geometry.js'
 import type { Point } from '../scene/geometry.js'
 import type { Fitted } from '../scene/text.js'
+import { isLarge } from './ascent-plan.js'
 import type { Plan, Team } from './ascent-plan.js'
 import type { Context } from './view.js'
 
-/** A team with more members than this has a field of snow with some rows, and not a ledge. */
-const LEDGE = 8
 /** The space above a field for its sign. */
 const OVER = 15
 /** The least space between two names of a field, when their cells have some space in them already. */
 const CLOSE = -5
-export const isField = (team: Team) => team.members.length > LEDGE
 
 /** One capability on its ledge. `x` and `y` are the middle of the lower edge of the tent. */
 export interface Tent {
@@ -214,15 +212,17 @@ export function climb(
   const { width: w, height: h } = c
   // Each camp is one group of rows, and each large team in it has its own rows above it.
   const groups = plan.camps.flatMap((list, k) => {
-    const loose = list.filter((t) => !isField(t))
-    return [...(loose.length ? [loose] : []), ...list.filter(isField).map((t) => [t])].map((teams) => ({
+    const loose = list.filter((t) => !isLarge(t))
+    return [...(loose.length ? [loose] : []), ...list.filter(isLarge).map((t) => [t])].map((teams) => ({
       camp: k + 1,
       teams,
-      field: isField(teams[0]),
+      field: isLarge(teams[0]),
     }))
   })
   const camps = groups.map(({ teams }) => teams.flatMap((t) => t.members))
   const everyone = camps.flat()
+  /** With a hundred tents, the names need more height and smaller tents. */
+  const full = everyone.length > 90
   const inField = new Set(groups.flatMap((q) => (q.field ? q.teams[0].members : [])))
   const cx = side + (w - side) * 0.5
   const onRoute = new Set(plan.route.filter((n) => !inField.has(n)))
@@ -309,11 +309,12 @@ export function climb(
       const fits = rows < 2 || (between ? step >= need(count[0]) : high >= inside * near)
       return { rows, rise, top, step, pitch, fits }
     }
-    // More rows in a field give more names, for as long as there is height for them.
+    // More rows in a field, or in a camp of a very full mountain, give more names, for as long as there is height
+    // for them.
     if (names === 'some')
       groups.forEach((q, k) => {
-        if (!q.field) return
-        const all = sum(q.teams[0].members.map((n) => cell(n, true).cell))
+        if (!q.field && (!full || (double && !k))) return
+        const all = sum(camps[k].map((n) => cell(n, true).cell))
         while (all > count[k] * width[k] * 0.95) {
           count[k]++
           if (share().fits) width = widths()
@@ -361,6 +362,9 @@ export function climb(
     ...[10.5, 10].flatMap((size) =>
       [1, 0.8, 0.65].map((tents) => ({ size, wide: size * 5.6, tents, names: 'all' as const, lines: 2 })),
     ),
+    ...(full
+      ? [0.65, 0.5].map((tents) => ({ size: 9.6, wide: 52, tents, names: 'all' as const, lines: 2 }))
+      : []),
     // A low picture has the names of the first camp in two rows, and then one line for each name.
     ...[11, 10].map((size) => ({
       ...{ size, wide: size * 6, tents: 0.8, names: 'some' as const, lines: 2 },
@@ -377,8 +381,9 @@ export function climb(
   let s = attempt(styles[0]),
     style = 0
   while (!good(s) && style < styles.length - 1) s = attempt(styles[++style])
-  // The names of a large team need the most space, so the style with the most names is the best one.
-  if (inField.size && styles[style].names === 'some')
+  // The names of a large team need the most space, and so do those of a hundred tents. Then the style with the
+  // most names is the best one.
+  if ((inField.size || full) && styles[style].names === 'some')
     for (const q of styles.slice(style + 1)) {
       const next = attempt(q)
       if (good(next) && next.named > s.named * 1.1) s = next
