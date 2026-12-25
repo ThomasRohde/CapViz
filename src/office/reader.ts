@@ -23,8 +23,6 @@ export interface ReadOptions extends TableOptions, TableNotes {
   sheet?: string
   /** The decisions of a person, such as those of the last month. */
   plan?: ReadingPlan
-  /** Gets what CapViz read and what it did not understand. */
-  reading?: (reading: Reading) => void
   /** The names of the sheets that Excel hides. */
   hidden?: readonly string[]
   /** The sheet comes from text, where each number is a text too. */
@@ -66,7 +64,7 @@ const own = <T>(record: Readonly<Record<string, T>> | undefined, key: string): T
  * where a guess can be wrong.
  */
 export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) {
-  const { sheet: wish, plan = {}, reading: tell, hidden = [], text = false, note, columns: hear, placed: _, ...rest } = options
+  const { sheet: wish, plan = {}, hidden = [], text = false, note, columns: hear, placed: _, ...rest } = options
   const { name, ...given } = rest
   const ask = new Questions(plan.answers)
   const useOf = (s: string): SheetUse | undefined => own(plan.sheets, s)
@@ -288,12 +286,11 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
   for (const q of reading.questions)
     if (q.weight === 'ask' && !q.answered)
       issues.push({
-        code: 'reading',
+        code: /names:twice$/.test(q.id) ? 'ambiguous-name' : 'reading',
         severity: 'warning',
         message: q.text + '. CapViz chose: ' + q.choices.find((c) => c.id === q.chosen)!.label,
       })
   const told = [...issues, ...(model.issues ?? [])]
-  tell?.(reading)
   return { model: { ...model, ...(told.length ? { issues: told } : {}) } as ModelInput, reading, sheet: main.name }
 }
 

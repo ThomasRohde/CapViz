@@ -1,7 +1,20 @@
 import { Places } from '../model/places.js'
-import type { ListColumn } from '../model/table.js'
-import type { ItemInput, LinkInput, MeasureInput, ModelInput, SetInput, StepInput } from '../model/types.js'
+import type { ColumnReading, Reading, ReadingPlan, SheetReading } from '../model/reading.js'
+import { fromTable, toRows } from '../model/table.js'
+import type { ListColumn, TableNotes, TableOptions } from '../model/table.js'
+import type {
+  Issue,
+  ItemInput,
+  LinkInput,
+  MeasureInput,
+  ModelInput,
+  SetInput,
+  StepInput,
+} from '../model/types.js'
 import { heads, sheetNames } from './book.js'
+import { tableOf } from './grid.js'
+import { many } from './questions.js'
+import { describe } from './tell.js'
 import type { Sheet } from './xlsx.js'
 
 /** What the other sheets of a workbook from CapViz say about the columns of the main sheet. */
@@ -109,7 +122,7 @@ function readLinks(sheets: readonly Sheet[], main: string, places: Places) {
 const moment = (s: string) => number(s) ?? (s || undefined)
 
 /** Add what the other sheets say: the links, the details of the lists, and the facts about the model. */
-export function withCompanions(
+function withCompanions(
   model: ModelInput,
   sheets: readonly Sheet[],
   main: string,
@@ -210,5 +223,104 @@ export function withCompanions(
     }),
     ...out,
     ...(Object.keys(sets).length ? { sets } : {}),
+  }
+}
+
+/** What each sheet of a workbook from CapViz is for. */
+const own: Readonly<Record<string, [SheetReading['use'], string]>> = {
+  [sheetNames.items]: ['items', 'the details of the lists'],
+  [sheetNames.steps]: ['items', 'the steps of the items'],
+  [sheetNames.links]: ['links', 'the links between capabilities'],
+  [sheetNames.columns]: ['skip', 'what the columns mean'],
+  [sheetNames.about]: ['skip', 'the facts about the model'],
+}
+
+/** Read a workbook that CapViz made. It tells what all is, so there is nothing to ask. */
+export function readOwn(
+  sheets: readonly Sheet[],
+  meaning: Meaning,
+  { sheet: wish, plan = {}, ...table }: TableOptions & TableNotes & { sheet?: string; plan?: ReadingPlan },
+): { model: ModelInput; reading: Reading; sheet: string } {
+  const main =
+    sheets.find((s) => s.name === (wish ?? sheetNames.main)) ?? sheets.find((s) => !Object.hasOwn(own, s.name))!
+  const found = tableOf(main)!
+  const issues: Issue[] = []
+  const say =
+    table.note ?? ((message: string) => void issues.push({ code: 'sheet-value', severity: 'warning', message }))
+  const wishes = plan.columns && Object.hasOwn(plan.columns, main.name) ? plan.columns[main.name] : {}
+  const columns: ColumnReading[] = []
+  const used: number[] = []
+  found.names.forEach((name, x) => {
+    const key = meaning.keys.get(name)
+    const list = meaning.lists.get(name)
+    const wished = Object.hasOwn(wishes, name) ? wishes[name] : undefined
+    const measure = key === undefined ? undefined : meaning.measures[key]
+    if (wished?.use !== 'skip') used.push(x)
+    if (measure && wished?.role !== undefined) measure.role = wished.role
+    if (measure && wished && ['number', 'category', 'date', 'text'].includes(wished.use) && measure.type !== 'series')
+      measure.type = wished.use
+    const level = /^L(\d)$/.exec(name)?.[1]
+    const role = list?.role ?? measure?.role
+    columns.push({
+      ...describe(found, x, main.name),
+      use:
+        wished?.use ??
+        (list
+          ? 'items'
+          : level
+            ? 'level'
+            : name === 'ID'
+              ? 'id'
+              : ((['number', 'category', 'date', 'text'] as const).find((t) => t === measure?.type) ?? 'text')),
+      ...(level ? { level: Number(level) } : {}),
+      ...(role ? { role } : {}),
+      ...((list?.id ?? key) ? { key: list?.id ?? key } : {}),
+      ...(measure?.unit ? { unit: measure.unit } : {}),
+      says: wished?.use === 'skip' ? 'not in the model' : 'as CapViz wrote it',
+    })
+  })
+  const typeOf = (name: string) => (Object.hasOwn(meaning.measures, name) ? meaning.measures[name].type : undefined)
+  const cells = [
+    used.map((x) => meaning.keys.get(found.names[x]) ?? found.names[x]),
+    ...found.lines.map((l) => used.map((x) => l.cells[x])),
+  ]
+  let coded = false
+  const rows: Record<string, number> = {}
+  const list = fromTable(
+    toRows(cells, { typeOf, note: say }),
+    {
+      ...table,
+      note: say,
+      columns: (names, tree) => {
+        coded = !!tree.id
+        table.columns?.(names, tree)
+      },
+      placed: (ids) =>
+        ids.forEach((id, y) => {
+          if (id !== undefined && id !== '__proto__') rows[id] ??= found.lines[y].row + 1
+        }),
+      name: table.name ?? found.title,
+    },
+    meaning,
+  )
+  const model = withCompanions(list, sheets, main.name, meaning, coded)
+  const all = [...issues, ...(model.issues ?? [])]
+  return {
+    model: { ...model, ...(all.length ? { issues: all } : {}) },
+    sheet: main.name,
+    reading: {
+      sheets: sheets.map((s) => {
+        const [use, says] =
+          s === main
+            ? (['capabilities', many(Object.keys(rows).length, 'capability', 'capabilities')] as const)
+            : Object.hasOwn(own, s.name)
+              ? own[s.name]
+              : (['skip', 'not a sheet of CapViz'] as const)
+        return { name: s.name, use, says, rows: Math.max(0, s.rows.filter((r) => r.some(Boolean)).length - 1) }
+      }),
+      columns,
+      questions: [],
+      rows: { [main.name]: rows },
+    },
   }
 }

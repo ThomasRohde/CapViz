@@ -1,9 +1,11 @@
-import { fromTable, parseTable } from '../model/table.js'
+import type { Reading, ReadingPlan } from '../model/reading.js'
+import { splitText } from '../model/table.js'
 import type { TableNotes, TableOptions } from '../model/table.js'
 import { ModelError } from '../model/types.js'
 import type { ModelInput } from '../model/types.js'
 import { fromArchimate } from './archimate.js'
-import { findSheet, fromWorkbook, readWorkbook } from './xlsx.js'
+import { readSheets } from './reader.js'
+import { openWorkbook } from './xlsx.js'
 import type { Sheet } from './xlsx.js'
 import { xmlText } from './xml.js'
 import { isOldOffice, isZip, readZip } from './zip.js'
@@ -12,6 +14,8 @@ import type { ZipOptions } from './zip.js'
 export interface OpenOptions extends TableOptions, TableNotes, ZipOptions {
   /** The name of the sheet in a workbook. Without it, CapViz finds the list of capabilities. */
   sheet?: string
+  /** What a person decided about an earlier version of the file. `planOf` makes it from a reading. */
+  plan?: ReadingPlan
 }
 
 /** A model from a file, and what kind of file it was. */
@@ -22,11 +26,13 @@ export interface Opened {
   sheet?: string
   /** All visible sheets. Give them to `fromWorkbook` to read another one without the file. */
   sheets?: Sheet[]
+  /** What CapViz read in a workbook or in rows of text, and what it did not understand. */
+  reading?: Reading
 }
 
 /** Read text as a model: JSON, ArchiMate, or rows with the names of the columns in the first row. */
 async function openText(text: string, options: OpenOptions): Promise<Opened> {
-  const { sheet: _, limit, ...table } = options
+  const { sheet: _, limit, plan, ...table } = options
   const t = text.replace(/^\uFEFF/, '').trim()
   if (!t) throw new ModelError('empty-file', 'The file is empty')
   if (t.startsWith('<'))
@@ -45,7 +51,19 @@ async function openText(text: string, options: OpenOptions): Promise<Opened> {
       : data
     return { model: { ...(name ? { name } : {}), ...model }, kind: 'json' }
   }
-  return { model: fromTable(parseTable(t, table), table), kind: 'table' }
+  return { ...readSheets([sheetOf(text.replace(/^\uFEFF?(\s*\n)*/, '').trimEnd())], { ...table, plan, text: true }), sheet: undefined, kind: 'table' }
+}
+
+/** Rows of text as one sheet without a name. The spaces before a name can show its level. */
+function sheetOf(text: string): Sheet {
+  const indents: Record<number, number> = {}
+  const rows = splitText(text).cells.map((cells, y) => {
+    const first = cells.find((c) => c.trim())
+    const indent = first ? first.length - first.trimStart().length : 0
+    if (indent) indents[y] = indent
+    return cells.map((c) => c.trim())
+  })
+  return { name: '', rows, indents }
 }
 
 /** The first bytes of a picture, a film, a PDF or a program. Text has no zero in it, except in UTF-16. */
@@ -74,11 +92,7 @@ export async function openFile(
       model: await fromArchimate(bytes, { name: options.name, limit: options.limit }),
       kind: 'archimate',
     }
-  if (zip || isOldOffice(bytes)) {
-    const sheets = await readWorkbook(bytes, options)
-    const sheet = options.sheet ?? findSheet(sheets)
-    return { model: await fromWorkbook(sheets, { ...options, sheet }), kind: 'workbook', sheet, sheets }
-  }
+  if (zip || isOldOffice(bytes)) return { ...(await openWorkbook(bytes, options)), kind: 'workbook' }
   if (isBinary(bytes))
     throw new ModelError(
       'unknown-file',

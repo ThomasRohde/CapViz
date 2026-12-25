@@ -14,6 +14,7 @@ export { changesBelow, compare, compareValues } from './model/compare.js'
 export type { Change, Difference, ValueChange, ValueStep } from './model/compare.js'
 export { applyEdits, withIds } from './model/edit.js'
 export type { Edit } from './model/edit.js'
+export { planOf } from './model/reading.js'
 export type {
   ColumnReading,
   ColumnUse,
