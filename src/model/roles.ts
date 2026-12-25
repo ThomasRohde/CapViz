@@ -92,6 +92,17 @@ export const setRoles: Readonly<Record<string, readonly string[]>> = {
     'systeme',
   ],
   programmes: ['programmes', 'programs', 'projects', 'initiatives', 'changes', 'roadmap', 'epics'],
+  goals: [
+    'goals',
+    'objectives',
+    'strategicgoals',
+    'strategicobjectives',
+    'strategies',
+    'outcomes',
+    'okrs',
+    'maalsaetninger',
+    'ziele',
+  ],
   units: [
     'units',
     'organisation',

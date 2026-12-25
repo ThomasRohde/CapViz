@@ -884,6 +884,106 @@
     }
    ]
   },
+  "goals": {
+   "label": "Goals",
+   "role": "goals",
+   "items": [
+    {
+     "id": "join-in-minutes",
+     "name": "Become a customer in ten minutes",
+     "capabilities": [
+      "4.1.1",
+      "4.1.2",
+      "4.1.3",
+      "4.1.5",
+      "1.6.2",
+      "11.5.1",
+      "9.3.2"
+     ]
+    },
+    {
+     "id": "home-in-a-day",
+     "name": "Answer a home loan in one day",
+     "capabilities": [
+      "6.1.3",
+      "6.1.4",
+      "6.2.1",
+      "6.3.1",
+      "6.4.1",
+      "6.4.2",
+      "11.6.3",
+      "3.2.1"
+     ]
+    },
+    {
+     "id": "stop-fraud",
+     "name": "Stop fraud before the money leaves",
+     "capabilities": [
+      "9.4.1",
+      "9.2.1",
+      "9.3.3",
+      "5.3.1",
+      "5.2.1",
+      "11.5.2",
+      "11.8.1"
+     ]
+    },
+    {
+     "id": "always-on",
+     "name": "Payments that never stop",
+     "capabilities": [
+      "5.2.1",
+      "5.2.2",
+      "5.3.1",
+      "11.3.4",
+      "11.3.2",
+      "11.4.2",
+      "8.7.3",
+      "8.5.4"
+     ]
+    },
+    {
+     "id": "one-customer",
+     "name": "Know each customer as one person",
+     "capabilities": [
+      "1.6.1",
+      "1.6.4",
+      "1.6.5",
+      "1.7.1",
+      "1.7.3",
+      "11.6.4",
+      "11.6.3",
+      "11.6.1"
+     ]
+    },
+    {
+     "id": "trusted-numbers",
+     "name": "Numbers that the regulator trusts",
+     "capabilities": [
+      "10.1.1",
+      "10.2.3",
+      "10.4.1",
+      "10.4.2",
+      "10.4.3",
+      "11.6.5",
+      "11.6.3",
+      "8.5.2"
+     ]
+    },
+    {
+     "id": "green-bank",
+     "name": "Halve the emissions that we finance",
+     "capabilities": [
+      "8.8.3",
+      "8.8.2",
+      "2.3.6",
+      "12.8.1",
+      "10.3.4",
+      "12.8.3"
+     ]
+    }
+   ]
+  },
   "programmes": {
    "label": "Change programmes",
    "role": "programmes",

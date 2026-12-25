@@ -40,6 +40,13 @@ import { pinball } from './pinball.js'
 import { receipt } from './receipt.js'
 import { spectrum } from './spectrum.js'
 import { table } from './table.js'
+import { tenants } from './tenants.js'
+import { jugglers } from './jugglers.js'
+import { stadium } from './stadium.js'
+import { jigsaw } from './jigsaw.js'
+import { chains } from './chains.js'
+import { freight } from './freight.js'
+import { regatta } from './regatta.js'
 import { ModelError } from '../model/types.js'
 import type { View } from './view.js'
 
@@ -86,6 +93,13 @@ export {
   arrivals,
   table,
   ascent,
+  tenants,
+  jugglers,
+  stadium,
+  jigsaw,
+  chains,
+  freight,
+  regatta,
 }
 /** All built-in views, in the order of the questions that they answer. */
 export const views: readonly View[] = [
@@ -131,6 +145,13 @@ export const views: readonly View[] = [
   arrivals,
   table,
   ascent,
+  tenants,
+  jugglers,
+  stadium,
+  jigsaw,
+  chains,
+  freight,
+  regatta,
 ]
 
 /** The id of a built-in view. An editor suggests the ids, and each other text is also correct. */
@@ -177,6 +198,13 @@ export type ViewId =
   | 'arrivals'
   | 'table'
   | 'ascent'
+  | 'tenants'
+  | 'jugglers'
+  | 'stadium'
+  | 'jigsaw'
+  | 'chains'
+  | 'freight'
+  | 'regatta'
   | (string & {})
 
 /** A built-in view by its id. A view object passes through, so that a host can use its own views. */
