@@ -240,8 +240,9 @@ export class Suggest {
     else if (!this.open) return false
     else if (e.key === 'ArrowDown') this.at = this.at + 1 >= this.items.length ? 0 : this.at + 1
     else if (e.key === 'ArrowUp') this.at = this.at <= 0 ? this.items.length - 1 : this.at - 1
-    else if (e.key === 'Escape') this.hide()
     else {
+      // One Escape leaves the field too.
+      if (e.key === 'Escape') this.hide()
       if ((e.key === 'Enter' || e.key === 'Tab') && this.at >= 0) {
         this.take()
         // With many names, Enter takes the name, and the next Enter is for the cell.

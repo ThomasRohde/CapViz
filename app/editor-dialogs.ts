@@ -864,7 +864,7 @@ export function phoneSheet(o: PhoneSheet) {
     const sheet = o.sheet()
     const path = n ? sheet.path(n) : ''
     box.replaceChildren(
-      el('p', { class: 'path' }, n ? path || 'Level 1' : 'New capability'),
+      el('p', { class: 'path', tabindex: '-1', autofocus: true }, n ? path || 'Level 1' : 'New capability'),
       el(
         'button',
         { type: 'button', class: 'close', 'aria-label': 'Close', onclick: () => box.close() },

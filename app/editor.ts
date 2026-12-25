@@ -169,7 +169,16 @@ export class Editor {
     el('div', { role: 'rowgroup', class: 'ed-top' }, this.head),
     this.body,
   )
-  private readonly box = el('div', { class: 'ed-box' }, this.grid)
+  /** What a person can do in an empty model. */
+  private readonly start = el(
+    'div',
+    { class: 'ed-start', hidden: true },
+    el('p', { class: 'keys' }, 'Enter makes the next capability. Tab puts it one level down.'),
+    el('p', {}, 'Or paste rows of a spreadsheet, or a list. Spaces before a name make the levels:'),
+    el('pre', {}, 'Sales\n    Pipeline\n    Offers\nService'),
+    el('button', { type: 'button', onclick: () => void this.pasteClipboard() }, 'Paste from the clipboard'),
+  )
+  private readonly box = el('div', { class: 'ed-box' }, this.grid, this.start)
   private readonly line = el('div', { class: 'ed-line', hidden: true })
   private readonly status = el('p', { class: 'ed-status', role: 'status' })
   private readonly bulk = el('div', {
@@ -339,7 +348,7 @@ export class Editor {
       this.put(next?.id ?? null, this.col, false, lost)
     }
     this.draw()
-    if (old && this.stepped) {
+    if (old && this.stepped && !sheet.blank) {
       const ids = changed(old, sheet)
       if (ids.length && !ids.includes(this.row ?? '')) this.go(ids[0])
     }
@@ -434,6 +443,7 @@ export class Editor {
     this.draw()
   }
   private draw() {
+    this.start.hidden = !this.sheet!.blank
     this.bars()
     this.headers()
     const template = this.columns
@@ -531,7 +541,7 @@ export class Editor {
     set('aria-setsize', row ? String(row.of) : null)
     const kind =
       'ed-row' +
-      (row ? ' l' + Math.min(3, row.level) : ' draft') +
+      (!row ? ' draft' : this.sheet!.levels > 1 ? ' l' + Math.min(3, row.level) : '') +
       (row?.dim ? ' dim' : '') +
       (row && this.cut?.ids.has(row.id) ? ' cut' : '') +
       (this.flat ? ' flat' : '')
@@ -935,8 +945,7 @@ export class Editor {
     this.bulk.hidden = !many
     this.status.hidden = many
     if (many) this.showBulk(list)
-    if (sheet.blank)
-      this.status.textContent = 'An empty model. Type a name, or paste a list or rows of a spreadsheet'
+    if (sheet.blank) this.status.textContent = 'An empty model'
     else if (this.hits)
       this.status.textContent =
         this.hits.size.toLocaleString('en-GB') + ' of ' + capabilities(sheet.nodes.length)
@@ -1958,6 +1967,7 @@ export class Editor {
     this.from = made?.id ?? null
     if (more) {
       cell.input.value = ''
+      cell.input.placeholder = 'Name'
       this.placeDraft({ parent, at: at + 1 })
       cell.input.focus({ preventScroll: true })
       return
@@ -2436,6 +2446,16 @@ export class Editor {
     }
   }
 
+  private async pasteClipboard() {
+    const text = await navigator.clipboard.readText().catch(() => null)
+    if (text?.trim()) this.pasteNew(text, null, 0)
+    else
+      toast(
+        text === null
+          ? 'The browser did not permit it. Go to the first row, and press ' + ctrl + 'V'
+          : 'The clipboard has no text',
+      )
+  }
   private onPaste(e: ClipboardEvent) {
     // The field of a new name takes a list itself.
     if (e.defaultPrevented || this.cell || !this.sheet || !this.grid.contains(document.activeElement))

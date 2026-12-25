@@ -472,6 +472,27 @@
   opacity: 0.85;
 }
 
+.ed-start {
+  max-width: 460px;
+  padding: 18px 38px;
+  color: var(--page-hush);
+}
+.ed-start p + p {
+  margin-top: 14px;
+}
+.ed-start pre {
+  margin: 8px 0 16px;
+  padding-left: 12px;
+  border-left: 2px solid var(--page-rule);
+  font: inherit;
+}
+.ed-start button {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  background: var(--page-soft);
+  font-weight: 600;
+}
 /* Where dragged rows land */
 .ed-line {
   position: absolute;
@@ -1036,7 +1057,7 @@
     top: 10px;
   }
   .ed-levels,
-  .ed-help,
+  .ed-start .keys,
   .ed-grip {
     display: none;
   }
@@ -1075,6 +1096,7 @@
     border-radius: 16px 16px 0 0;
   }
   .ed-sheet .path {
+    outline: 0;
     margin: 0 34px 12px 0;
     color: var(--page-hush);
   }
