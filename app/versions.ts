@@ -49,6 +49,19 @@ function direct(m: ModelInput) {
 
 const linkKeys = (m: ModelInput) => new Set((m.links ?? []).map((l) => l.from + '\n' + l.to))
 
+/** One line for each branch: the capability at its top, and the number of those below it. */
+function branches(list: readonly { id: string; name: string }[], atlas: Atlas) {
+  const ids = new Set(list.map((d) => d.id))
+  const below = (id: string): number =>
+    (atlas.find(id)?.children ?? []).reduce((a, c) => a + (ids.has(c.id) ? 1 + below(c.id) : 0), 0)
+  return list
+    .filter((d) => !ids.has(atlas.find(d.id)?.parent?.id ?? ''))
+    .map(({ id, name }) => {
+      const n = below(id)
+      return { id, text: name + (n ? ', with ' + n.toLocaleString('en-GB') + ' below it' : '') }
+    })
+}
+
 /** Compare two states. The numbers count capabilities at all levels. */
 export function difference(before: Atlas, after: Atlas): Difference {
   const tree = compare(before, after)
@@ -83,8 +96,8 @@ export function difference(before: Atlas, after: Atlas): Difference {
     links && plural(links, 'link') + ' changed',
   ].filter((p): p is string => !!p)
   const lines = [
-    ...added.map((d) => ({ id: d.id, text: 'New: ' + d.name })),
-    ...removed.map((d) => ({ id: '', text: 'Removed: ' + d.name })),
+    ...branches(added, after).map(({ id, text }) => ({ id, text: 'New: ' + text })),
+    ...branches(removed, before).map(({ text }) => ({ id: '', text: 'Removed: ' + text })),
     ...moved.map((d) => ({
       id: d.id,
       text:
@@ -152,7 +165,7 @@ export class Versions {
     this.line.tell(
       'against',
       v && {
-        text: 'Compared with ' + nameOf(v) + '. The view Redline shows the difference.',
+        text: 'The views compare your model with ' + nameOf(v) + '.',
         does: [
           ['Show the difference', () => this.page.redline()],
           ['Stop comparing', () => void this.work.compareWith(null)],
@@ -299,29 +312,16 @@ export class Versions {
     // While the user writes a name, the list stays.
     if (!box || !place || box.querySelector('.vs-rename')) return
     const now = box.querySelector('.vs-now')!
-    const against = work.against
     now.replaceChildren(
-      ...(against
+      ...(work.model.baseline && !work.against
         ? [
             el(
               'p',
-              { class: 'vs-against' },
-              'The views compare the model with ',
-              el('b', {}, nameOf(against)),
-              '. ',
-              el('button', { type: 'button', onclick: () => this.page.redline() }, 'Show the difference'),
-              el('button', { type: 'button', onclick: () => void this.compare(null) }, 'Stop comparing'),
+              {},
+              'The file of this model has an earlier version in it. The view Redline compares with it.',
             ),
           ]
-        : work.model.baseline
-          ? [
-              el(
-                'p',
-                {},
-                'This model holds an earlier version from its file. The view Redline shows the difference.',
-              ),
-            ]
-          : []),
+        : []),
       !list.length
         ? el(
             'p',
@@ -430,7 +430,7 @@ export class Versions {
       place?.prepend(
         el(
           'p',
-          { class: 'vs-against' },
+          { class: 'vs-gone' },
           'The version ',
           el('b', {}, v.name),
           ' is removed. ',

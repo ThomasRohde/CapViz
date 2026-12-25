@@ -328,13 +328,19 @@ function editor(on: boolean) {
 
 new Versions(work, side, line, {
   look: lookAt,
-  redline: () => go('redline'),
+  redline: () => {
+    // The difference needs the full width.
+    if (side.editing) editor(false)
+    go('redline')
+    scrollTo(0, 0)
+  },
   select: (id) => select(id),
   arrived,
 })
 /** Show an earlier version in all parts of the page, or the model again. The editor closes, because it changes the model. */
 function lookAt(v: Parameters<Looking['look']>[0]) {
   if (v && side.editing) editor(false)
+  if (v) scrollTo(0, 0)
   old = v && work.atlasOf(v.model)
   model = v?.model ?? work.model
   atlas = old ?? work.atlas

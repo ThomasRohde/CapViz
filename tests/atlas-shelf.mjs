@@ -297,7 +297,7 @@ try {
   // The view draws the difference, also after a reload, and the model itself stays clean.
   await page.click('.vs-does >> text=Compare with now')
   await page.waitForFunction(() => window.atlasApp.view().view.id === 'redline')
-  await page.waitForSelector('#line >> text=Compared with “Board meeting January”')
+  await page.waitForSelector('#line >> text=The views compare your model with “Board meeting January”')
   assert.match(
     await page.evaluate(() =>
       window.atlasApp
@@ -313,7 +313,7 @@ try {
   await saved(page)
   await page.reload()
   await ready(page)
-  await page.waitForSelector('#line >> text=Compared with “Board meeting January”')
+  await page.waitForSelector('#line >> text=The views compare your model with “Board meeting January”')
   await page.click('#line >> text=Stop comparing')
   await page.waitForSelector('#line', { state: 'hidden' })
   assert.equal(

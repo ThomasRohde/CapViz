@@ -24,7 +24,7 @@
 .sh-said button,
 .sh-does button,
 .sh-bin button,
-.vs-against button,
+.vs-gone button,
 .vs-does button {
   min-height: 30px;
   padding: 2px 11px;
@@ -38,7 +38,7 @@
 .sh-said button:hover,
 .sh-does button:hover,
 .sh-bin button:hover,
-.vs-against button:hover,
+.vs-gone button:hover,
 .vs-does button:hover {
   background: color-mix(in srgb, var(--page-ink) 18%, transparent);
 }
@@ -620,7 +620,7 @@ body.told.editing {
 .vs-since {
   min-height: 22px;
 }
-.vs-against {
+.vs-gone {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

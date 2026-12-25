@@ -647,14 +647,13 @@ export class Work {
   /** Keep a version by itself, before the model changes. It does not wait, because a model never changes in place. */
   private guard(name: string, at = Date.now(), why: Version['why'] = 'auto') {
     const { model, id } = this
-    const since = this.card?.changed ?? at
     if (this.kept === model) return
     this.kept = model
     this.keeping = this.keeping
       .then(async () => {
         const list = await versionsOf(id)
         // Nothing changed after the last version.
-        if (list[0]?.at >= since && same(await this.body(list[0].id), model)) return
+        if (list[0] && same(await this.body(list[0].id), model)) return
         await this.record(id, name, why, model, undefined, at)
         await dropVersions(tooMany(await versionsOf(id), Date.now()))
         this.tell()
