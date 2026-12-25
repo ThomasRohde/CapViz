@@ -189,7 +189,7 @@ try {
   assert.equal(await text('.show-title h1'), deck.title)
   await page.keyboard.press('ArrowRight')
   assert.deepEqual(
-    await page.locator('.show-list b').allTextContents(),
+    await page.locator('.show-answers b').allTextContents(),
     deck.slides.map((s) => s.headline),
   )
   await page.keyboard.press('ArrowRight')

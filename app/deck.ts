@@ -333,7 +333,7 @@ class Panel {
       picture: el('div', { class: 'paper-view' }),
       empty: el('p', { class: 'paper-gone', hidden: true }),
       foot: el('p', { class: 'paper-foot' }),
-      sheet: el('article', { class: 'paper', 'aria-label': 'Slide' }),
+      sheet: el('article', { class: 'deck-paper', 'aria-label': 'Slide' }),
       check: el('div', { class: 'deck-check', id: 'deck-check', role: 'status' }),
       template: el('p', { class: 'deck-template' }),
       live: el('p', { class: 'hush', role: 'status' }),

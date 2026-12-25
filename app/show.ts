@@ -55,7 +55,7 @@ export function show(stage: Stage, slides: Slides) {
   const texts = el('div', { class: 'show-texts' })
   const picture = el('div', { class: 'show-view' })
   const cover = el('div', { class: 'show-cover on' })
-  const list = el('div', { class: 'show-list' })
+  const list = el('div', { class: 'show-answers' })
   const page = el('div', { class: 'show-page' }, el('header', {}, label, headline), picture, texts)
   const place = el('span', { class: 'show-place' })
   const line = el('i', {})

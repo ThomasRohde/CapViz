@@ -2,6 +2,7 @@
 
 /* The deck, the show and the files. */
 /* The name of the view and the button share a line, so the picture keeps its height. */
+p:has(> #deck-add) .title,
 .ask:has(> #deck-add) .title {
   display: inline;
 }
@@ -304,10 +305,10 @@ body.decking {
   background: none;
   text-overflow: ellipsis;
 }
-:is(.deck-names input, .paper textarea):hover {
+:is(.deck-names input, .deck-paper textarea):hover {
   background: var(--soft);
 }
-:is(.deck-names input, .paper textarea, .deck-notes, .deck-own input, .deck-more input):focus {
+:is(.deck-names input, .deck-paper textarea, .deck-notes, .deck-own input, .deck-more input):focus {
   outline: 2px solid #3d8fd9;
   outline-offset: 0;
   background: var(--page);
@@ -504,7 +505,7 @@ body.decking {
   color: var(--hush);
   font-weight: 600;
 }
-.paper {
+.deck-paper {
   display: flex;
   flex-direction: column;
   height: calc(56.25 * var(--u));
@@ -518,7 +519,7 @@ body.decking {
   color: var(--hush);
   font-size: max(11px, 1.15 * var(--u));
 }
-.paper textarea,
+.deck-paper textarea,
 .deck-notes {
   display: block;
   overflow: hidden;
@@ -527,7 +528,7 @@ body.decking {
   background: none;
   resize: none;
 }
-.paper .paper-head {
+.deck-paper .paper-head {
   flex: none;
   width: calc(100% + 16px);
   margin: 1px -8px calc(1.2 * var(--u));
@@ -551,7 +552,7 @@ body.decking {
   overflow: hidden;
   border-radius: 4px;
 }
-.paper .paper-texts {
+.deck-paper .paper-texts {
   align-self: start;
   width: calc(100% + 12px);
   max-height: 100%;
@@ -794,7 +795,7 @@ body.decking {
   flex: none;
   height: var(--h);
 }
-:is(.show-cover, .show-list, .show-page) {
+:is(.show-cover, .show-answers, .show-page) {
   position: absolute;
   inset: 0;
   width: calc(100 * var(--u));
@@ -806,7 +807,7 @@ body.decking {
     opacity 0.5s,
     visibility 0s 0.5s;
 }
-:is(.show-cover, .show-list, .show-page).on {
+:is(.show-cover, .show-answers, .show-page).on {
   opacity: 1;
   visibility: visible;
   transition: opacity 0.7s 0.15s;
@@ -880,24 +881,24 @@ body.decking {
   left: calc(6 * var(--u));
 }
 
-.show-list {
+.show-answers {
   --row: calc(min(6.4, 42 / var(--n)) * var(--u));
   padding: calc(3.4 * var(--u)) calc(6 * var(--u)) 0;
 }
-.show-list h1 {
+.show-answers h1 {
   font-size: calc(3 * var(--u));
   line-height: 1.15;
 }
-.show-list ol {
+.show-answers ol {
   margin: calc(1.6 * var(--u)) 0 0;
   padding: 0;
   list-style: none;
   counter-reset: n;
 }
-.show-list li + li {
+.show-answers li + li {
   border-top: 1px solid var(--page-rule);
 }
-.show-list button {
+.show-answers button {
   display: grid;
   grid-template-columns: calc(4 * var(--u)) minmax(0, auto);
   align-content: center;
@@ -911,7 +912,7 @@ body.decking {
   text-align: left;
   counter-increment: n;
 }
-.show-list button::before {
+.show-answers button::before {
   content: counter(n);
   grid-row: 1 / 3;
   align-self: center;
@@ -919,7 +920,7 @@ body.decking {
   font-size: calc(var(--row) * 0.38);
   font-weight: 650;
 }
-.show-list b {
+.show-answers b {
   overflow: hidden;
   /* All sentences have the same size, and the longest one fits on its line. */
   font-size: min(var(--row) * 0.335, 172 * var(--u) / var(--long));
@@ -929,18 +930,18 @@ body.decking {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.show-list b:only-child {
+.show-answers b:only-child {
   grid-row: 1 / 3;
   align-self: center;
   font-size: min(var(--row) * 0.44, 172 * var(--u) / var(--long));
 }
-.show-list small {
+.show-answers small {
   color: var(--page-hush);
   font-size: calc(var(--row) * 0.19);
   line-height: 1.35;
 }
 @media (hover: hover) {
-  .show-list button:hover b {
+  .show-answers button:hover b {
     text-decoration: underline;
     text-decoration-thickness: 2px;
     text-underline-offset: 0.2em;
@@ -1185,7 +1186,7 @@ body.decking {
     --u: 3.4px;
     width: 100%;
   }
-  .paper {
+  .deck-paper {
     height: auto;
     padding: 14px;
   }
@@ -1197,10 +1198,10 @@ body.decking {
     height: auto;
     aspect-ratio: 1.69;
   }
-  .paper .paper-texts {
+  .deck-paper .paper-texts {
     font-size: 15px;
   }
-  .paper .paper-head {
+  .deck-paper .paper-head {
     font-size: 20px;
   }
   .deck-under {
@@ -1212,7 +1213,7 @@ body.decking {
 }
 /* A phone in portrait: the texts are large enough to read, and the picture has all of the width. */
 @media (max-aspect-ratio: 1 / 1) {
-  :is(.show-cover, .show-list, .show-page) {
+  :is(.show-cover, .show-answers, .show-page) {
     width: 100%;
     height: 100%;
   }
@@ -1245,31 +1246,31 @@ body.decking {
   .show-note {
     display: none !important;
   }
-  .show-list {
+  .show-answers {
     padding: 28px 20px 80px;
     overflow: auto;
   }
   .show-label {
     font-size: 14px;
   }
-  .show-list h1,
+  .show-answers h1,
   .show-page h1,
   .show-page h1.long {
     font-size: 25px;
   }
-  .show-list button {
+  .show-answers button {
     --row: 50px;
     grid-template-columns: 30px minmax(0, 1fr);
     height: auto;
     padding: 12px 0;
   }
-  .show-list b,
-  .show-list b:only-child {
+  .show-answers b,
+  .show-answers b:only-child {
     grid-row: auto;
     font-size: 18px;
     white-space: normal;
   }
-  .show-list small {
+  .show-answers small {
     font-size: 13px;
   }
   .show-page {
