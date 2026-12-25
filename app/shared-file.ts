@@ -199,6 +199,8 @@ interface Link {
   stamp: string
   /** The last state that the model and the file both had, as few bytes. Null when nobody knows it. */
   base: unknown
+  /** The state that Atlas writes now. A page can close before Atlas knows that the file has it. */
+  sent?: unknown
   /** The versions in the file. */
   versions: string[]
   at: number
@@ -485,14 +487,18 @@ export class SharedFiles {
   ): Promise<'same' | 'write' | 'two' | 'waiting' | 'again'> {
     const { work } = this
     const id = link.id
-    const base = (await unpack<Side>(link.base).catch(() => undefined)) ?? null
+    const read = async (body: unknown) => (await unpack<Side>(body).catch(() => undefined)) ?? null
+    const other = theirs && sideOf(theirs.beside, theirs.model)
+    const sent = other && (await read(link.sent))
+    // The file has what this computer wrote before the page closed. Nobody else changed it.
+    const base = sent && sameSide(other, sent) ? sent : await read(link.base)
     const mineNew = !base || !sameSide(mine.side, base)
-    if (!theirs) return mineNew || (await this.owes(id, link)) ? 'write' : 'same'
+    if (!theirs || !other) return mineNew || (await this.owes(id, link)) ? 'write' : 'same'
 
     const { beside } = theirs
-    const other = sideOf(beside, theirs.model)
     const learn = async (side: Side) => {
-      Object.assign(link, { stamp: seen, count: beside.count, base: await pack(side), at: Date.now() })
+      const base = await pack(side)
+      Object.assign(link, { stamp: seen, count: beside.count, base, sent: undefined, at: Date.now() })
       link.versions = beside.versions.map((v) => v.id)
       await this.keepLink(link)
     }
@@ -650,6 +656,8 @@ export class SharedFiles {
     this.at = this.snap()
     const { text, side, versions } = await this.text(link.id, count + 1)
     if (stampOf(await handle.getFile()) !== seen) return false
+    const sent = await pack(side)
+    await this.keepLink({ ...link, sent })
     let out: FileSystemWritableFileStream
     try {
       out = await handle.createWritable({ keepExistingData: false, mode: 'exclusive' } as object)
@@ -675,7 +683,7 @@ export class SharedFiles {
     Object.assign(link, {
       stamp: ours ? stampOf(after) : '',
       count: count + 1,
-      base: await pack(side),
+      base: sent,
       versions: versions.map((v) => v.id),
       at: Date.now(),
     })
@@ -1169,7 +1177,11 @@ export class SharedFiles {
         el(
           'h2',
           { id: 'two-title' },
-          file ? 'You and another person changed this model' : 'Two tabs changed this model',
+          !file
+            ? 'Two tabs changed this model'
+            : base
+              ? 'You and another person changed this model'
+              : 'Your model and the file are different',
         ),
         el(
           'p',
