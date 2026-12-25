@@ -72,10 +72,19 @@ export interface Condition {
 }
 /** What stands before the capabilities of a count: `17`, `76 of 87`, `all`, `no`, `most` or `28% of`. */
 export interface Amount {
-  kind: 'number' | 'all' | 'no' | 'most' | 'part'
+  kind: 'number' | 'all' | 'nearly' | 'no' | 'most' | 'part'
   q?: Quantity
   of?: Quantity
 }
+
+/** `is below its target` becomes `is not below its target`. */
+export const denied = (says: string) =>
+  says
+    .replace(/^(is|are) /, '$1 not ')
+    .replace(/^has /, 'does not have ')
+    .replace(/^have /, 'do not have ')
+    .replace(/^needs /, 'does not need ')
+    .replace(/^need /, 'do not need ')
 
 const rounded = ' A limit that rounds to this one can give a different number.'
 
@@ -130,7 +139,10 @@ export class Judge {
 
   /** Judge all things that a name can mean. */
   named(named: Named, judge: (t: Thing, label: string) => Judged | undefined): Judged | undefined {
-    const { things, maybe } = named
+    const { maybe } = named
+    // A capability wins from a product or a team with the same name.
+    const caps = named.things.filter((t) => t.node)
+    const things = caps.length ? caps : named.things
     const all = things.slice(0, 12).map((t) => judge(t, this.label(t, named)))
     const sure = all.filter((j) => j !== undefined)
     const good = sure.filter((j) => j.verdict === 'true')
@@ -396,7 +408,7 @@ export class Judge {
                   ? 'The one ' +
                     one +
                     where +
-                    (n ? ' ' + c.says[0] : ' is different: it is not true that it ' + c.says[0])
+                    (n ? ' ' + c.says[0] : ' ' + denied(c.says[0]))
                   : (n === all ? 'All ' + number(all) : number(n) + ' of ' + number(all)) +
                     (' ' + more + where + ' ' + c.says[n === 1 ? 0 : 1])) +
                 '.' +
@@ -407,6 +419,8 @@ export class Judge {
                   ? unsure(text)
                   : no(text, k === 'Ka' ? undefined : number(n) + ' of ' + number(all) + ' ' + more)
               }
+              if (amount.kind === 'nearly')
+                return n < all && n >= 0.9 * all ? yes(text) : n < 0.75 * all && !dark ? no(text) : unsure(text)
               if (amount.kind === 'no') return n ? no(text) : dark ? unsure(text) : yes(text)
               if (amount.kind === 'most')
                 return n * 2 > all ? yes(text) : n * 2 > all - dark ? unsure(text) : no(text)
@@ -534,7 +548,11 @@ export class Judge {
               })
               .sort((a, b) => direction * (b.v - a.v))
             const mine = things.map((ts) => rows.find((r) => ts.some((t) => t.id === r.node.id)))
-            if (mine.some((r) => !r)) return undefined
+            if (mine.some((r) => !r)) {
+              const out = things.find((ts) => ts.every((t) => t.node && t.node.depth > 1))
+              if (where.klass === 'Kd' && out && !where.scope) return no(out[0].short + ' is not a domain.')
+              return undefined
+            }
             if (rows.length < 2) return unsure('There is nothing to compare with.')
             return this.place(rows, mine as Row[], m, direction, where, replace)
           }),
@@ -955,7 +973,7 @@ export class Judge {
                 '.'
           return say(
             r !== negative,
-            label + (r ? ' ' + c.says[0] : ': it is not true that it ' + c.says[0]) + '.' + detail,
+            label + (r ? ' ' + c.says[0] : ' ' + denied(c.says[0])) + '.' + detail,
           )
         }),
       ),

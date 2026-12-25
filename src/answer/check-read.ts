@@ -1,5 +1,5 @@
 import type { Node } from '../model/types.js'
-import { claimOf, decide } from './check-claims.js'
+import { claimOf, decide, denied } from './check-claims.js'
 import type { Amount, Condition, Judge, Judged, Klass } from './check-claims.js'
 import type { Symbol } from './check-grammar.js'
 import { sole } from './check-names.js'
@@ -24,7 +24,7 @@ const list = `${E}(?:(?: , and| and| ,) ${E})*`
 const S = `(?:${K} )?${list}(?: ${K})?`
 /** The subject of a sentence, or a word such as `it`. */
 const s = `(?<s>${S}|it)`
-const amount = `(?:(?<n>${N})(?: of(?: all)?(?: its)? (?<n2>${N}))?|(?<all>all|each)(?: of)?(?: (?<n3>${N}))?|(?<no>no)|(?<most>mostof|most)|(?<p>${P})(?: of(?: all)?)?)`
+const amount = `(?:(?<n>${N})(?: of(?: all)?(?: its)? (?<n2>${N}))?|(?<nearly>nearly)(?: of)?|(?<all>all|each)(?: of)?(?: (?<n3>${N}))?|(?<no>no)|(?<most>mostof|most)|(?<p>${P})(?: of(?: all)?)?)`
 /** `at 2.5`, `with a maturity of 2.5`, after a superlative. */
 const tail = `(?: ,| :|)(?: at| with| of| be)+(?: its)?(?: mean| total)?(?: (?<tm>${M}))?(?: of| be| at)?(?: only)? (?<q>${N}|${P})(?: pt)?(?: of (?<tm2>${M}|total))?`
 const more = `(?: and (?<more>${N})(?: more| Ko| other)?)?`
@@ -463,10 +463,7 @@ export class Reader {
     const flip = (list: Condition[], not: boolean): Condition[] =>
       not
         ? list.map((c) => ({
-            says: [
-              c.says[0].replace(/^(is|has|needs) /, '$1 not '),
-              c.says[1].replace(/^(are|have) /, '$1 not '),
-            ],
+            says: [denied(c.says[0]), denied(c.says[1])],
             test: (p: Place, n: Node) => {
               const r = c.test(p, n)
               return r === undefined ? undefined : !r
@@ -791,8 +788,8 @@ export class Reader {
     const amountOf = (m: Match): { kind: Amount['kind']; x: Symbol; at: [number, number] } => {
       const n = m.one('n') ?? m.one('p')
       if (n) return { kind: m.has('n') ? 'number' : 'part', x: n, at: n.quantity!.at }
-      const x = (m.one('all') ?? m.one('no') ?? m.one('most'))!
-      const kind = m.has('all') ? 'all' : m.has('no') ? 'no' : 'most'
+      const x = (m.one('all') ?? m.one('nearly') ?? m.one('no') ?? m.one('most'))!
+      const kind = m.has('all') ? 'all' : m.has('nearly') ? 'nearly' : m.has('no') ? 'no' : 'most'
       return { kind, x, at: [x.from, (m.one('k') ?? x).to] }
     }
     /** `11 capabilities need it`. */

@@ -31,7 +31,7 @@ export interface Symbol {
 
 /** Words with the same meaning. A phrase wins from a shorter one. */
 const table: Readonly<Record<string, string>> = {
-  '': `the|a|an|our|own|now|today|currently|right now|at the moment|at present|still|only|just|already|also|even|overall|
+  '': `the|a|an|our|own|now|today|currently|right now|at the moment|at present|still|already|also|even|overall|
     actually|really|clearly|in fact|as well|itself|themselves|alone|here|by far|all in all|entire|whole|per year|
     a year|each year|every year|yearly|annually|annual|per annum|of course|a mere|as of today|some of|both|so far|again|
     exactly|very|own|of them all|"|“|”|'|’|‘|'s|’s|-|*|•|#`,
@@ -49,6 +49,9 @@ const table: Readonly<Record<string, string>> = {
   need: `needs|need|depends on|depend on|relies on|rely on|requires|require|is dependent on|are dependent on|
     depends directly on|depend directly on`,
   support: `is needed by|are needed by|supports|support|serves|serve|feeds|feed|supplies|supply`,
+  only: 'only|just',
+  nearly: 'nearly all|almost all|virtually all|practically all|close to all',
+  allbut: 'all but|all except|everything but|everyone but',
   not: "not|isn't|aren't|doesn't|don't|does not|do not|is not|are not",
   no: 'no|none of|not one|not a single|none',
   all: 'all|every|every one of|every single|all of|each of',
@@ -492,5 +495,11 @@ export function symbolsOf(
     push(strong(t) ? 'W' : ',', i, 1)
     i++
   }
-  return { symbols: out, unclear }
+  // `Only 3 domains` and `costs only 5 million` need no symbol, but `only Payments` says something about all others.
+  const kept = out.filter((x, i) => {
+    if (x.sign !== 'only') return true
+    const next = out[i + 1]?.sign ?? ''
+    return /^(?:E|K)/.test(next) && (i === 0 || !/^[a-zA-Z]/.test(out[i - 1].sign) || /^(?:and|but|brk)$/.test(out[i - 1].sign))
+  })
+  return { symbols: kept.map((x, i) => ({ ...x, sign: x.sign.replace(/^([A-Z])\d+$/, '$1' + i) })), unclear }
 }

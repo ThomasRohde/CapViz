@@ -123,7 +123,9 @@ export function nameAt(
     if (same.length) {
       // `Technology` can also mean the domain `Technology and data`, but `Data` does not mean `Data quality`.
       const depth = Math.min(...same.map((x) => x.node?.depth ?? 0))
-      const others = suits(run).filter((x) => x.node && x.node.depth < depth && !same.includes(x))
+      const others = suits(run).filter(
+        (x) => x.node && x.node.depth < depth && [x.name, x.short].some((n) => startsWith(n, key)),
+      )
       found = { things: same, exact: true, maybe: others, length: i - start + 1 }
     } else if (!whole && !link.has(t.stem) && !link.has(tokens[start].stem) && key.length > 2) {
       const begins = (x: Thing) => [x.name, x.short].some((n) => startsWith(n, key))

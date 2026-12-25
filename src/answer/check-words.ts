@@ -267,6 +267,12 @@ export function quantityAt(
       kind = 'times'
     }
   }
+  // `Half a point`, `half a million`
+  if (!made && w === 'half' && tokens[i + 1]?.low === 'a') {
+    made = { value: 0.5, end: i + 2 }
+    decimals = 1
+    word = true
+  }
   if (!made && ['twice', 'double', 'thrice', 'triple'].includes(w)) {
     made = { value: w === 'thrice' || w === 'triple' ? 3 : 2, end: i + 1 }
     kind = 'times'
@@ -401,10 +407,14 @@ export function agrees(q: Quantity, actual: number, exact = false, most = Infini
   const v = q.value
   const unit = (q.kind === 'percent' ? 0.01 : q.scale) * 10 ** -q.decimals
   const large = Math.abs(v) + near
-  // `A quarter` and `twice` are words for a number that is near.
-  const loose =
-    q.kind === 'fraction' ? Math.min(0.02, v * 0.1) : q.kind === 'times' && q.word ? v * 0.05 : 0
-  const half = exact ? 0 : Math.max(Math.min(unit / 2, most), loose, rounding(q))
+  // `A quarter` and `twice` are words for a number that is near. The other numbers round at their last digit.
+  const half = exact
+    ? 0
+    : q.kind === 'fraction'
+      ? Math.min(0.02, v * 0.1)
+      : q.kind === 'times' && !q.decimals
+        ? v * 0.05
+        : Math.max(Math.min(unit / 2, most), rounding(q))
   const e = large * near + near * unit
   switch (q.sign) {
     case '=':
