@@ -3,7 +3,7 @@ import type { ListColumn } from '../model/table.js'
 import { guessRole } from '../model/roles.js'
 import type { ColumnUse, Question } from '../model/reading.js'
 import type { MeasureInput } from '../model/types.js'
-import { plain } from '../model/words.js'
+import { plain, put } from '../model/words.js'
 import { amountOf, isEmpty, markOfTexts, median, splitOf } from './amounts.js'
 import type { Amount, Cell, Mark } from './amounts.js'
 import { cellOf } from './grid.js'
@@ -229,7 +229,7 @@ export class Reader {
     if (!lost.length) return
     const at = (i: number) => (who(i) ? ' (' + who(i) + ')' : '')
     const words = new Map<string, number[]>()
-    for (const i of lost) words.set(cells[i].text, [...(words.get(cells[i].text) ?? []), i])
+    for (const i of lost) put(words, cells[i].text, i)
     for (const [text, rows] of words)
       empty.push({ column: table.names[x], text, count: rows.length, where: who(rows[0]) })
     note(
@@ -1158,10 +1158,7 @@ export function settleRoles(
   const groups = new Map<string, Column[]>()
   for (const c of columns)
     if (c.role && (c.use === 'number' || c.use === 'date' || c.use === 'items'))
-      groups.set(c.role + (c.use === 'items' ? ' ' : ''), [
-        ...(groups.get(c.role + (c.use === 'items' ? ' ' : '')) ?? []),
-        c,
-      ])
+      put(groups, c.role + (c.use === 'items' ? ' ' : ''), c)
   // One amount of money without a role is the cost.
   const spent = columns.filter((c) => c.use === 'number' && c.measure?.aggregate === 'sum')
   const [one] = spent.filter((c) => !c.role && !earned.test(c.name) && !apart.test(c.heading.base))

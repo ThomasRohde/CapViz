@@ -3,7 +3,7 @@ import type { ColumnUse, ReadingPlan } from '../model/reading.js'
 import { blank, codeOf, depthOf, detectColumns, fromTable, upper } from '../model/table.js'
 import type { Row, TableOptions } from '../model/table.js'
 import type { CapabilityInput } from '../model/types.js'
-import { plain } from '../model/words.js'
+import { plain, put } from '../model/words.js'
 import { ident } from './columns.js'
 import { oneLine } from './grid.js'
 import type { Line, Table } from './grid.js'
@@ -600,7 +600,7 @@ function knownParents(
     }
     const same = keys.get(nameKey(text))
     if (same) r.row[up] = same
-    else lost.set(text, [...(lost.get(text) ?? []), r])
+    else put(lost, text, r)
   }
   if (!lost.size) return
   const near = new Map(

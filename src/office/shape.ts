@@ -34,7 +34,8 @@ export interface Shape {
   sure: boolean
 }
 
-const hint = /capabilit|kapabilit|fähigkeit|förmåg|forretningsevne|geschäftsfähig/i
+/** Words for a column with capabilities. */
+export const hint = /capabilit|kapabilit|fähigkeit|förmåg|forretningsevne|geschäftsfähig/i
 const code = /(^|[^\p{L}])(ref|id|code|key|nr|no|number|nummer)\.?($|[^\p{L}])/iu
 const supplier =
   /^(from|source|supplier|provider|upstream|predecessor|fra|von|quelle|kilde|lieferant|leverandør)\b|\b(supplier|provider|source)\)?$/i

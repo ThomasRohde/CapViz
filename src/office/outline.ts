@@ -1,7 +1,7 @@
 import { depthOf } from '../model/table.js'
 import { alike } from '../model/alike.js'
 import type { CapabilityInput } from '../model/types.js'
-import { plain } from '../model/words.js'
+import { plain, put } from '../model/words.js'
 import type { Upper } from './columns.js'
 import { oneLine } from './grid.js'
 import type { Table } from './grid.js'
@@ -35,11 +35,6 @@ export const isAbove = (up: Place, place: Place) => {
 /** `CAP-01` and `cap01` are one code. `1.1`, `1.10` and `11` are three. */
 const codeKey = (text: string) =>
   /^\d+(?:\.\d+)*\.?$/.test(text) ? text.split('.').filter(Boolean).map(Number).join('.') : plain(text)
-const push = <K, V>(map: Map<K, V[]>, key: K, value: V) => {
-  const list = map.get(key)
-  if (list) list.push(value)
-  else map.set(key, [value])
-}
 
 /** The tree of the main sheet. It finds capabilities by a text, and it adds amounts as a view does. */
 export class Outline {
@@ -63,8 +58,8 @@ export class Outline {
         children: [],
       }
       this.places.set(place.id, place)
-      push(this.names, plain(place.name), place)
-      if (tree.coded) push(this.codes, codeKey(place.id), place)
+      put(this.names, plain(place.name), place)
+      if (tree.coded) put(this.codes, codeKey(place.id), place)
       commas = Math.max(commas, place.name.split(',').length - 1)
       place.children = n.children?.map((c) => visit(c, place)) ?? []
       return place
@@ -208,7 +203,7 @@ export class Outline {
     ]
     if (!this.words) {
       this.words = new Map()
-      for (const p of this.places.values()) for (const w of parts(p.name)) push(this.words, w, p)
+      for (const p of this.places.values()) for (const w of parts(p.name)) put(this.words, w, p)
     }
     const near = parts(text)
       .map((w) => this.words!.get(w) ?? [])

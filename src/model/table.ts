@@ -2,7 +2,7 @@ import { guessRole, setRoles } from './roles.js'
 import { ModelError } from './types.js'
 import type { CapabilityInput, Issue, LinkInput, MeasureInput, ModelInput, SetInput } from './types.js'
 import { Places } from './places.js'
-import { plain } from './words.js'
+import { plain, put } from './words.js'
 
 export type Row = Record<string, unknown>
 
@@ -860,7 +860,7 @@ export function withLists(
       const items = new Map<string, { id: string; number: number }[]>()
       own.forEach((n, i) => {
         for (const e of parts(n[key], split).map(entry))
-          items.set(e.name, [...(items.get(e.name) ?? []), { id: n.id, number: e.number ?? i }])
+          put(items, e.name, { id: n.id, number: e.number ?? i })
       })
       if (!list && split !== commas) issues.push(...withCommas(key, role, items))
       sets[list?.id ?? slug(key)] = {

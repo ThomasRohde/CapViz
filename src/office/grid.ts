@@ -29,7 +29,11 @@ export function findHeader({ rows }: Sheet): { row: number; score: number } {
     const full = sizes.filter((n) => n > 1 && n >= cells.length * 0.8).length
     sizes.push(cells.length)
     const kinds = cells.map((c) => (/;|^\S*\d/.test(c) ? undefined : columnKind(c)))
-    const known = kinds.reduce((a, k) => a + (k ? weights[k] : 0), 0)
+    // A wide sheet can have many words that are usual for a column, so each kind counts only some times.
+    const known = (Object.keys(weights) as (keyof typeof weights)[]).reduce(
+      (a, k) => a + weights[k] * Math.min(5, kinds.filter((own) => own === k).length),
+      0,
+    )
     // A title is one cell. A row of data has numbers, and its words are not names of columns.
     const names = cells.filter((c) => !/^[\d.,%-]+$/.test(c) && c.length <= 60).length
     const wide = Math.min(6, cells.length) / 6

@@ -2,6 +2,7 @@ import { listLabel, setRole, slug } from '../model/table.js'
 import type { ColumnReading, ReadingPlan, SheetReading, SheetUse } from '../model/reading.js'
 import { severity } from '../model/roles.js'
 import type { ItemInput, LinkInput, MeasureInput, ModelInput, SetInput, StepInput } from '../model/types.js'
+import { put } from '../model/words.js'
 import { amountOf, isEmpty } from './amounts.js'
 import { Reader, without } from './columns.js'
 import type { Column, Scope, Wish } from './columns.js'
@@ -12,7 +13,7 @@ import type { Numbers, Outline, Place } from './outline.js'
 import { sameKey } from './persons.js'
 import { cut, listed, many, number } from './questions.js'
 import type { Questions } from './questions.js'
-import { noMark, roleOfSheet, Side } from './shape.js'
+import { hint, noMark, roleOfSheet, Side } from './shape.js'
 import type { Named, Shape } from './shape.js'
 import { describe, tellEmpty } from './tell.js'
 import { totalOf } from './tree.js'
@@ -533,7 +534,11 @@ export function connect(given: Joining) {
     })
     if (fits && table.names.length > 1)
       readings.push(read(side, { ...shape, use: 'items', capability: [], marks: [] }))
-    else readings.push({ name: table.sheet.name, use: 'skip', rows, says: whySkip(table, given.table) })
+    else {
+      const says = whySkip(table, given.table)
+      readings.push({ name: table.sheet.name, use: 'skip', rows, says })
+      if (says === strange) unconnected(ask, side)
+    }
   }
 
   // Two sets can have one role. A view uses one of them.
@@ -818,7 +823,7 @@ export function rowsOfOne(
 ) {
   const rows = new Map<string, number[]>()
   ids.forEach((id, y) => {
-    if (id !== undefined) rows.set(id, [...(rows.get(id) ?? []), y])
+    if (id !== undefined) put(rows, id, y)
   })
   const more = [...rows].filter(([, list]) => list.length > 1)
   if (!more.length) return
@@ -928,6 +933,32 @@ function mainRole(
   return lose
 }
 
+/** A sheet with applications or projects that names no capability of the map. The views then miss all of it. */
+function unconnected(ask: Questions, { table }: Side) {
+  const sheet = table.sheet.name
+  const x = table.headings.findIndex((h) => hint.test(h.text))
+  if (x < 0 && !roleOfSheet(sheet)) return
+  const names = x < 0 ? table.names : [...new Set(table.lines.flatMap((l) => l.cells[x] || []))]
+  ask.add(
+    {
+      id: slug(sheet) + '.sheet:open',
+      sheet,
+      ...(x < 0 ? {} : { column: table.names[x] }),
+      weight: 'ask',
+      text:
+        `CapViz cannot connect the sheet ${sheet}. ` +
+        (x < 0
+          ? 'No column has the names or the IDs of capabilities'
+          : `The names in ${cut(table.names[x])} are not in the map`),
+      examples: names.slice(0, 5).map((n) => ({ from: cut(n) })),
+      count: table.lines.length,
+      choices: [{ id: 'skip', label: 'Leave the sheet out' }],
+    },
+    'skip',
+  )
+}
+
+const strange = 'no column has the names or the IDs of capabilities, so CapViz cannot connect it'
 /** Why a sheet is not in the model. */
 function whySkip(table: Table, main: Table): string {
   const words = new Set(table.lines.flatMap((l) => l.cells.filter(Boolean)))
@@ -939,5 +970,5 @@ function whySkip(table: Table, main: Table): string {
       return 'a list of choices, and not a part of the map'
   }
   if (table.names.length < 2 || wide < table.lines.length * 0.3) return 'only text, no table'
-  return 'no column has the names or the IDs of capabilities, so CapViz cannot connect it'
+  return strange
 }
