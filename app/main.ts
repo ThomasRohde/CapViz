@@ -12,6 +12,7 @@ import { Code, files } from './share.js'
 import { encodingOf, readAddress, writeAddress } from './state.js'
 import { Table } from './table.js'
 import { Tour } from './tour.js'
+import { Update } from './update.js'
 import { Work } from './work.js'
 import type { Change } from './work.js'
 
@@ -118,6 +119,10 @@ const shelf = new Shelf(
   (id) => void change(id),
   () => own.show(),
 )
+const update = new Update(work, {
+  own: () => own.show(),
+  show: () => go('redline'),
+})
 const tour = new Tour({
   ready: () => rail.ready,
   go: (view, params) => {
@@ -403,6 +408,7 @@ function levels() {
 function bar() {
   levels()
   get('model-name').textContent = work.name
+  get('own-open').textContent = work.card ? 'Update' : 'Use your data'
   get('model-state').textContent = !work.card
     ? 'Sample'
     : work.state === 'failed' || !store.lasting
@@ -432,7 +438,7 @@ get('more').addEventListener('click', (e) => {
 get<HTMLSelectElement>('depth').addEventListener('change', (e) =>
   leveled(Number((e.target as HTMLSelectElement).value) || 'auto'),
 )
-get('own-open').addEventListener('click', () => own.show())
+get('own-open').addEventListener('click', () => (work.card ? void update.choose() : own.show()))
 get('tour-open').addEventListener('click', () => (tour.open ? tour.close() : tour.start()))
 get('table-open').addEventListener('click', () => editor(!table.open))
 get('theme').addEventListener('click', () => {
@@ -671,7 +677,7 @@ async function open() {
   }
   check()
   start()
-  window.atlasApp = { view: () => first, go, views: views.map((v) => v.id), work }
+  window.atlasApp = { view: () => first, go, views: views.map((v) => v.id), work, update }
   if (embed) return
   rail.show(part(), state.dark, state.view)
   bar()
@@ -683,6 +689,12 @@ void open()
 declare global {
   interface Window {
     /** For tests and for a film of the app. It is there when the first view is drawn. */
-    atlasApp?: { view: () => Mounted; go: typeof go; views: readonly string[]; work: Work }
+    atlasApp?: {
+      view: () => Mounted
+      go: typeof go
+      views: readonly string[]
+      work: Work
+      update: Update
+    }
   }
 }
