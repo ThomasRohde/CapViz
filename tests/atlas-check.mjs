@@ -64,7 +64,7 @@ try {
   await page.click('.check-case')
   assert.equal(new URL(page.url()).searchParams.get('select'), 'workplace')
   await page.click('.check-last button >> text=in the editor')
-  assert.ok(await page.locator('#table [data-id="workplace"].on').isVisible())
+  assert.ok(await page.locator('#table [data-id="workplace"].at').isVisible())
   assert.ok(await sample(page))
 
   // The other tab takes the marks away.

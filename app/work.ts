@@ -2,6 +2,7 @@ import { applyEdits, createAtlas, withIds } from '@trohde/capviz'
 import type { Atlas, Edit, ModelInput } from '@trohde/capviz'
 import { samples } from './samples.js'
 import {
+  page,
   cards,
   dayOf,
   dropVersions,
@@ -105,6 +106,7 @@ const pureName = (s: string) => s.trim().replace(/\s+/g, ' ')
 
 /** What a page keeps in a hurry when it closes. */
 interface Late {
+  by: string
   card: Card
   /** Only when the model has a change that the store does not have. */
   model?: ModelInput
@@ -148,6 +150,8 @@ export class Work {
   private timer = 0
   private writing: Promise<unknown> = Promise.resolve()
   private waiting: 'model' | 'card' | null = null
+  /** The model with last words of this page in the store. */
+  private hasty: string | null = null
   /** The last state that the store and this tab both had. */
   private common: { model: ModelInput; extra: Card['extra'] } | null = null
   /** The last state that is also a version. */
@@ -205,10 +209,9 @@ export class Work {
 
   async open(id: string) {
     await this.flush()
-    let card = (await store.get<Card>('cards', id)) ?? null
-    let model = card ? await store.get<ModelInput>('models', id) : await loadSample(id)
+    const [card, stored] = await this.last(id)
+    const model = card ? stored : await loadSample(id)
     if (!model) throw new Error('Atlas cannot find this model in this browser')
-    if (card) [card, model] = await this.late(card, model)
     const earlier = card?.against ? await this.version(card.against) : null
     // A change of the old model during this time must not go away.
     while (this.waiting) await this.flush()
@@ -439,12 +442,14 @@ export class Work {
     try {
       const other = await store.save(card, [
         ...(model ? [['models', card.id, model] as const] : []),
-        ['models', lateId(card.id), undefined],
+        // Only this page may remove its last words. Another page could still wait for its own ones.
+        ...(this.hasty === card.id ? [['models', lateId(card.id), undefined] as const] : []),
       ])
       if (other) return await this.meet(card, model, other)
+      if (this.hasty === card.id) this.hasty = null
       if (model && this.card === card) this.common = { model, extra }
       if (model) store.tell({ what: 'model', id: card.id, rev: card.rev })
-      if (model && !this.waiting && this.card === card) this.state = 'saved'
+      if (model && this.waiting !== 'model' && this.card === card) this.state = 'saved'
     } catch {
       if (again) {
         // A full browser can have room without the pictures and the oldest automatic versions.
@@ -459,25 +464,45 @@ export class Work {
   /** The page can close now, and then there is no time to look what another tab did. */
   private hurry() {
     if ((this.waiting || this.state === 'later') && this.card) {
-      const late: Late = { card: { ...this.card }, ...(this.state !== 'saved' && { model: this.model }) }
+      const late: Late = {
+        by: page,
+        card: { ...this.card },
+        ...(this.state !== 'saved' && { model: this.model }),
+      }
+      this.hasty = this.id
       store.put([['models', lateId(this.id), late]]).catch(() => {})
     }
     void this.flush()
   }
-  /** Take what a page left when it closed too fast. */
-  private async late(card: Card, model: ModelInput): Promise<[Card, ModelInput]> {
-    const late = await store.get<Late>('models', lateId(card.id)).catch(() => undefined)
-    if (!late) return [card, model]
-    if ((late.card.rev ?? 0) === (card.rev ?? 0)) [card, model] = [late.card, late.model ?? model]
-    else if (late.model && !same(late.model, model))
-      await this.record(card.id, 'Changes from a page that closed', 'update', late.model)
-    const values = [
-      ['models', card.id, model],
-      ['models', lateId(card.id), undefined],
-    ] as const
-    await store.save(card, values).catch(() => {})
-    store.tell({ what: 'model', id: card.id, rev: card.rev })
-    return [card, model]
+  /** The last state of a model of the user, with what a page left when it closed too fast. */
+  private async last(id: string): Promise<[Card | null, ModelInput?]> {
+    for (let turn = 0; ; turn++) {
+      const found = await store.together([
+        ['cards', id],
+        ['models', id],
+        ['models', lateId(id)],
+      ])
+      const [card, model, late] = found as [Card?, ModelInput?, Late?]
+      if (!card || !model || !late || turn > 3) return [card ?? null, model]
+      // The last write of the same page can end after its last words. They are the newer ones. A write of another tab
+      // that has only a new card, such as its last view, does not make them old.
+      const { rev, wrote } = card
+      const own = late.card.wrote?.rev === wrote?.rev || late.by === wrote?.by
+      const next = own ? { ...late.card, rev, wrote } : card
+      const body = (own && late.model) || model
+      const other = await store
+        .save(next, [
+          ['models', id, body],
+          ['models', lateId(id), undefined],
+        ])
+        .catch(() => null)
+      // The page that closes can still write. Then look again.
+      if (other) continue
+      if (!own && late.model && !same(late.model, model))
+        await this.record(id, 'Changes from a page that closed', 'update', late.model)
+      store.tell({ what: 'model', id, rev: next.rev })
+      return [next, body]
+    }
   }
 
   // Other tabs --------------------------------------------------------------------------------------
@@ -500,7 +525,7 @@ export class Work {
   /** Another tab wrote this model after the last look of this tab. */
   private async meet(card: Card, model: ModelInput | null, other: Card): Promise<void> {
     const theirs = await store.get<ModelInput>('models', card.id)
-    card.rev = other.rev
+    Object.assign(card, { rev: other.rev, wrote: other.wrote })
     if (!model && same(theirs, this.model)) {
       // Only the cards are different. The view is a fact of this tab, and all other facts are the newer ones.
       const { last, opened, against } = card
@@ -572,9 +597,9 @@ export class Work {
   take(input: ModelInput, card: Partial<Card>, label: string, save: boolean) {
     if (!this.card) return
     const model = withIds(input)
-    const { extra, plan, origin, dropped, rev } = card
+    const { extra, plan, origin, dropped, rev, wrote } = card
     const about = { extra, ...(plan && { plan }), ...(origin && { origin }), ...(dropped && { dropped }) }
-    Object.assign(this.card, about, rev !== undefined && { rev })
+    Object.assign(this.card, about, rev !== undefined && { rev, wrote })
     if (!same(model, this.model)) {
       const atlas = this.build(model)
       if (Math.abs(atlas.full.total - this.atlas.full.total) >= large.capabilities)

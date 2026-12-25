@@ -65,8 +65,14 @@ try {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(model)),
   })
-  const create = (page, model) =>
-    page.evaluate((m) => window.atlasApp.work.create(m, { origin: { file: 'november.json' } }), model)
+  const create = async (page, model) => {
+    const id = await page.evaluate(
+      (m) => window.atlasApp.work.create(m, { origin: { file: 'november.json' } }),
+      model,
+    )
+    await page.goto(new URL('?model=' + id, page.url()).href)
+    await page.waitForFunction((id) => window.atlasApp?.work.id === id, id)
+  }
   const edit = (page, edits) =>
     page.evaluate((all) => all.forEach((e) => window.atlasApp.work.edit([e], 'My edit')), edits)
   const maturity = (page, id) =>

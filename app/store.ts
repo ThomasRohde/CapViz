@@ -34,6 +34,8 @@ export interface Card {
   gone?: number
   /** The number of writes. A tab does not write over a model that another tab wrote after its last look. */
   rev?: number
+  /** The last write of the model itself: its number, and the page that did it. */
+  wrote?: { rev: number; by: string }
 }
 
 /** A state of a model that Atlas keeps. */
@@ -137,6 +139,13 @@ class Store {
     if (!db) return this.memory.get(table)!.get(id) as T | undefined
     return wait(db.transaction(table).objectStore(table).get(id) as IDBRequest<T | undefined>)
   }
+  /** Some values of one moment: no write of another page comes between them. */
+  async together(places: readonly (readonly [table: Table, id: string])[]): Promise<unknown[]> {
+    const db = await this.open()
+    if (!db) return places.map(([t, id]) => this.memory.get(t)!.get(id))
+    const look = db.transaction([...new Set(places.map(([t]) => t))])
+    return Promise.all(places.map(([t, id]) => wait(look.objectStore(t).get(id))))
+  }
   async all<T>(table: Table): Promise<T[]> {
     const db = await this.open()
     if (!db) return [...this.memory.get(table)!.values()] as T[]
@@ -151,11 +160,11 @@ class Store {
    * nothing happens, and the answer is the card of the other tab.
    */
   async save(card: Card, values: readonly Write[] = []): Promise<Card | null> {
-    const had = await this.write(
-      [['cards', card.id, { ...card, rev: (card.rev ?? 0) + 1 }], ...values],
-      card,
-    )
-    if (!had) card.rev = (card.rev ?? 0) + 1
+    const rev = (card.rev ?? 0) + 1
+    const model = values.some(([t, id, v]) => t === 'models' && id === card.id && v !== undefined)
+    const wrote = model ? { rev, by: page } : card.wrote
+    const had = await this.write([['cards', card.id, { ...card, rev, wrote }], ...values], card)
+    if (!had) Object.assign(card, { rev, wrote })
     return had
   }
 
@@ -215,6 +224,9 @@ export const newId = (kind: 'm' | 'v' | 'w') =>
   kind +
   '-' +
   [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(36).padStart(2, '0')).join('')
+
+/** This page, until it closes. */
+export const page = newId('w')
 
 /** The models of the user, the last changed one first. */
 export async function cards(gone = false): Promise<Card[]> {
