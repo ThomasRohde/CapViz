@@ -115,9 +115,9 @@ export const garden = defineView({
           const cx = cx0 + sway * 0.4
           const name = c.text.place(alone ? c.names(group.domain) : group.short, {
             width: step * (alone ? 1.24 : 1) - 8,
-            height: 32 * s + 6,
+            height: Math.max(32 * s + 6, 25),
             max: (alone ? 17 : 14.5) * Math.min(1.15, s),
-            min: 9,
+            min: 9.5,
             weight: alone ? 700 : 600,
             lines: alone ? 1 : 2,
           })

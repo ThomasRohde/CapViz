@@ -145,8 +145,14 @@ export const mobile = defineView({
         17,
         7,
       )
-      const by = y0 + 22 * k
-      const B = beam(main.hang, by, X, main.angle, 14 * k)
+      let by = y0 + 22 * k
+      let B = beam(main.hang, by, X, main.angle, 14 * k)
+      // The high end of a long beam needs room for the name below it.
+      const highest = Math.min(...X.map((x) => B.at(x)[1]))
+      if (highest < y0 + 4) {
+        by += y0 + 4 - highest
+        B = beam(main.hang, by, X, main.angle, 14 * k)
+      }
       wires.push(
         wire('M' + n(main.hang) + ' ' + n(lane ? y0 + 4 : -200) + 'V' + n(by), 2),
         wire(B.d, 3.2),
