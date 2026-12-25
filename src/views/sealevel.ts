@@ -233,10 +233,27 @@ export const sealevel = defineView({
       )
     tellInside(c, level, dry)
     const next = leaves.filter((l) => (m.of(l) ?? -Infinity) > level && m.of(l)! <= level + step * 2)
-    if (next.length)
+    next.sort((a, b) => m.of(a)! - m.of(b)!)
+    const byHeight = [...dry].sort((a, b) => m.of(a)! - m.of(b)!)
+    const digits = m.high - m.low > 20 ? 0 : 1
+    // A list of many names says little. The height at which half of the islands are gone says more.
+    if (next.length > 6) {
+      const half =
+        10 ** -digits * Math.ceil(m.of(byHeight[Math.ceil(byHeight.length / 2) - 1])! * 10 ** digits)
+      c.find(
+        'If the sea goes up to ' +
+          m.text(half) +
+          ', ' +
+          byHeight.filter((l) => m.of(l)! <= half).length +
+          ' of these islands go below it. The first ones are ' +
+          list(next.slice(0, 2).map((l) => l.short)) +
+          '.',
+        byHeight.filter((l) => m.of(l)! <= half),
+      )
+    } else if (next.length)
       c.find(
         (next.length > 1 ? 'These go below the water next: ' : 'This goes below the water next: ') +
-          list(next.sort((a, b) => m.of(a)! - m.of(b)!).map((l) => l.short)) +
+          list(next.map((l) => l.short)) +
           '.',
         next,
       )
