@@ -9,16 +9,31 @@ export interface Card {
   changed: number
   /** The number of capabilities at all levels. */
   count: number
-  /** Where it comes from: the name of a file, or the name of a sample. */
-  origin?: { file?: string; sample?: string; kind?: string; at: number }
+  /** The number of levels. */
+  levels?: number
+  /** A single capability at the top is a domain of the map. Without this, it is the company, and the map hides it. */
+  root?: boolean
+  /**
+   * Where it comes from: the name of a file, the name of a sample, or the name of another `model`. `kind` tells how:
+   * `list`, `empty`, `copy`, `version`, `backup`, or the kind of the file.
+   */
+  origin?: { file?: string; sample?: string; model?: string; kind?: string; at: number }
   /** How the user wants this file to be read. The next version of the file is read in the same way. */
   plan?: ReadingPlan
   /** The address with the last view, without the `?`. */
   last?: string
+  /** When the user opened it the last time. */
+  opened?: number
   /** Other data that belongs to the model, such as a deck. Plain JSON, one value for each key. */
   extra?: Record<string, unknown>
+  /** The version that the user compares the model with. */
+  against?: string
+  /** The versions that the user removed. A shared file must not bring them back. */
+  dropped?: string[]
   /** When the user put it in the bin. */
   gone?: number
+  /** The number of writes. A tab does not write over a model that another tab wrote after its last look. */
+  rev?: number
 }
 
 /** A state of a model that Atlas keeps. */
@@ -35,23 +50,47 @@ export interface Version {
   count: number
   /** One sentence about what is different from the version before. */
   note?: string
+  /** When the user gave it another name. */
+  edited?: number
+  /** What is different from the version `since`, after Atlas compared the two. */
+  sum?: { since: string; text: string }
+  /** The other data of the model, when two people changed it at the same time. */
+  extra?: Record<string, unknown>
 }
 
-type Table = 'cards' | 'models' | 'versions' | 'bodies'
-const tables: Table[] = ['cards', 'models', 'versions', 'bodies']
+type Table = 'cards' | 'models' | 'versions' | 'bodies' | 'pictures' | 'files'
+type Write = readonly [table: Table, id: string, value: unknown]
+const tables: Table[] = ['cards', 'models', 'versions', 'bodies', 'pictures', 'files']
+
+/** What one tab tells the other ones. */
+export interface News {
+  /** `model`: a model or its card has a new state. `versions`: its versions changed. `file`: its file changed. */
+  what: 'model' | 'versions' | 'file'
+  id: string
+  rev?: number
+}
 
 const wait = <T>(r: IDBRequest<T>) =>
   new Promise<T>((done, fail) => {
     r.onsuccess = () => done(r.result)
     r.onerror = () => fail(r.error ?? new Error('The browser did not store the data'))
   })
+const finished = (change: IDBTransaction) =>
+  new Promise<void>((done, fail) => {
+    change.oncomplete = () => done()
+    change.onabort = change.onerror = () =>
+      fail(change.error ?? new Error('The browser did not store the data'))
+  })
 
 /** A database of this browser, or only the memory of the page when the browser refuses one. */
 class Store {
   private db: Promise<IDBDatabase | null> | null = null
   private readonly memory = new Map<Table, Map<string, unknown>>(tables.map((t) => [t, new Map()]))
+  private readonly channel = 'BroadcastChannel' in window ? new BroadcastChannel('capviz-atlas') : null
   /** False when the data goes away with the page, for example in a private window. */
   lasting = true
+  /** A newer Atlas in another tab changed the database, so this page must load again. */
+  outdated = false
 
   private open() {
     return (this.db ??= new Promise((done) => {
@@ -60,14 +99,21 @@ class Store {
         done(null)
       }
       try {
-        const r = indexedDB.open('capviz-atlas', 1)
+        const r = indexedDB.open('capviz-atlas', 2)
         r.onupgradeneeded = () => {
           for (const t of tables) if (!r.result.objectStoreNames.contains(t)) r.result.createObjectStore(t)
         }
         r.onsuccess = () => {
+          const db = r.result
           // Another tab with a newer Atlas may change the database, so this one lets go.
-          r.result.onversionchange = () => r.result.close()
-          done(r.result)
+          db.onversionchange = () => {
+            db.close()
+            this.outdated = true
+            this.lasting = false
+          }
+          // The browser closes it when the user deletes the data of the site. The next call opens a new one.
+          db.onclose = () => (this.db = null)
+          done(db)
         }
         r.onerror = refuse
         r.onblocked = refuse
@@ -88,25 +134,68 @@ class Store {
     return wait(db.transaction(table).objectStore(table).getAll() as IDBRequest<T[]>)
   }
   /** Write some values together: all of them, or none. `undefined` removes a value. */
-  async put(values: readonly (readonly [table: Table, id: string, value: unknown])[]): Promise<void> {
-    if (!values.length) return
+  async put(values: readonly Write[]): Promise<void> {
+    await this.write(values)
+  }
+  /**
+   * The same as `put` for a model that has the card `card.rev`. When another tab wrote the model after that,
+   * nothing happens, and the answer is the card of the other tab.
+   */
+  async save(card: Card, values: readonly Write[] = []): Promise<Card | null> {
+    const had = await this.write(
+      [['cards', card.id, { ...card, rev: (card.rev ?? 0) + 1 }], ...values],
+      card,
+    )
+    if (!had) card.rev = (card.rev ?? 0) + 1
+    return had
+  }
+
+  private async write(values: readonly Write[], guard?: Card): Promise<Card | null> {
+    if (!values.length) return null
     const db = await this.open()
+    const newer = (had: Card | undefined) => !!guard && !!had && (had.rev ?? 0) !== (guard.rev ?? 0)
     if (!db) {
+      const had = guard && (this.memory.get('cards')!.get(guard.id) as Card | undefined)
+      if (newer(had)) return had!
       for (const [t, id, v] of values)
         if (v === undefined) this.memory.get(t)!.delete(id)
         else this.memory.get(t)!.set(id, v)
-      return
+      return null
     }
-    const names = [...new Set(values.map(([t]) => t))]
-    const change = db.transaction(names, 'readwrite')
-    for (const [t, id, v] of values)
-      if (v === undefined) change.objectStore(t).delete(id)
-      else change.objectStore(t).put(v, id)
-    await new Promise<void>((done, fail) => {
-      change.oncomplete = () => done()
-      change.onabort = change.onerror = () =>
-        fail(change.error ?? new Error('The browser did not store the data'))
-    })
+    const change = db.transaction([...new Set(values.map(([t]) => t))], 'readwrite')
+    const end = finished(change)
+    try {
+      if (guard) {
+        const had = await wait(change.objectStore('cards').get(guard.id) as IDBRequest<Card | undefined>)
+        if (newer(had)) {
+          await end
+          return had!
+        }
+      }
+      for (const [t, id, v] of values)
+        if (v === undefined) change.objectStore(t).delete(id)
+        else change.objectStore(t).put(v, id)
+      // A page that closes has no time to wait for the end.
+      change.commit?.()
+    } catch (error) {
+      end.catch(() => {})
+      try {
+        change.abort()
+      } catch {
+        // It ended by itself.
+      }
+      throw error
+    }
+    await end
+    return null
+  }
+
+  /** Tell the other tabs of this browser. */
+  tell(news: News) {
+    this.channel?.postMessage(news)
+  }
+  hear(f: (news: News) => void) {
+    this.channel?.addEventListener('message', (e: MessageEvent<News>) => f(e.data))
   }
 }
 
@@ -121,6 +210,109 @@ export const newId = (kind: 'm' | 'v') =>
 export async function cards(gone = false): Promise<Card[]> {
   const all = await store.all<Card>('cards')
   return all.filter((c) => !!c.gone === gone).sort((a, b) => b.changed - a.changed)
+}
+
+// Small bodies -------------------------------------------------------------------------------------
+
+const through = async (data: BlobPart, stream: CompressionStream | DecompressionStream) =>
+  new Response(new Blob([data]).stream().pipeThrough(stream))
+
+/** A value as few bytes. An old browser cannot do this, and then the value stays as it is. */
+export async function pack(value: unknown): Promise<unknown> {
+  if (!('CompressionStream' in window)) return value
+  const answer = await through(JSON.stringify(value), new CompressionStream('gzip'))
+  return new Uint8Array(await answer.arrayBuffer())
+}
+export async function unpack<T>(value: unknown): Promise<T | undefined> {
+  if (!(value instanceof Uint8Array)) return value as T | undefined
+  const answer = await through(value as Uint8Array<ArrayBuffer>, new DecompressionStream('gzip'))
+  return (await answer.json()) as T
+}
+
+/** The same content. Two models that share all their parts are the same without a look at the content. */
+export const same = (a: unknown, b: unknown) =>
+  a === b || (JSON.stringify(a) ?? '') === (JSON.stringify(b) ?? '')
+
+// What stays and what goes -------------------------------------------------------------------------
+
+const hour = 3600e3
+/** How long a model stays in the bin. */
+export const binDays = 30
+
+const monthOf = (t: number) => new Date(t).getFullYear() * 12 + new Date(t).getMonth()
+/** The number of a day, in the time of this computer. */
+export const dayOf = (t: number) => {
+  const d = new Date(t)
+  return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / (24 * hour))
+}
+
+/**
+ * The automatic versions that are not necessary any more. The last 12 of one day stay, then one for each day of two
+ * weeks, one for each week of two months, and one for each month. All that a person named or imported stays.
+ */
+export function tooMany(list: readonly Version[], now: number): string[] {
+  const seen = new Map<string, number>()
+  return [...list]
+    .filter((v) => v.why === 'auto' || v.why === 'restore')
+    .sort((a, b) => b.at - a.at)
+    .filter((v) => {
+      const age = now - v.at
+      const [slot, most] =
+        age < 24 * hour
+          ? ['now', 12]
+          : age < 14 * 24 * hour
+            ? ['day ' + dayOf(v.at), 1]
+            : age < 60 * 24 * hour
+              ? ['week ' + Math.floor((dayOf(v.at) + 3) / 7), 1]
+              : ['month ' + monthOf(v.at), 1]
+      const n = (seen.get(slot) ?? 0) + 1
+      seen.set(slot, n)
+      return n > most
+    })
+    .map((v) => v.id)
+}
+
+const remove = (table: Table, ids: readonly string[]): Write[] => ids.map((id) => [table, id, undefined])
+
+export async function versionsOf(model: string): Promise<Version[]> {
+  const all = await store.all<Version>('versions')
+  return all.filter((v) => v.model === model).sort((a, b) => b.at - a.at)
+}
+export const dropVersions = (ids: readonly string[]) =>
+  store.put([...remove('versions', ids), ...remove('bodies', ids)])
+
+/** Remove a model and all that belongs to it. This has no undo. */
+export async function erase(id: string) {
+  const ids = (await versionsOf(id)).map((v) => v.id)
+  await store.put([
+    ...remove('versions', ids),
+    ...remove('bodies', ids),
+    ...remove('cards', [id]),
+    ...remove('models', [id]),
+    ...remove('files', [id]),
+    ...remove('pictures', [id]),
+  ])
+}
+
+/** The models that are in the bin for a long time go. */
+export async function emptyBin(now = Date.now()) {
+  for (const c of await cards(true)) if (now - c.gone! > binDays * 24 * hour) await erase(c.id)
+}
+
+/** Make room when the browser is full: the pictures, and half of the automatic versions, the oldest first. */
+export async function makeRoom() {
+  const all = await store.all<Version>('versions')
+  const auto = all.filter((v) => v.why === 'auto' || v.why === 'restore').sort((a, b) => a.at - b.at)
+  const pictures = await store.all<{ id: string }>('pictures')
+  const old = auto.slice(0, Math.ceil(auto.length / 2)).map((v) => v.id)
+  await store.put([
+    ...remove(
+      'pictures',
+      pictures.map((p) => p.id),
+    ),
+    ...remove('versions', old),
+    ...remove('bodies', old),
+  ])
 }
 
 /** Atlas before version 1.6 kept one model, in another place. Take it over one time. */

@@ -1,17 +1,22 @@
 import { mount, overview, viewOf, views } from '@trohde/capviz'
 import type { Atlas, Channel, Detail, ModelInput, Mounted, Scene, View } from '@trohde/capviz'
 import { el, get, light, toast } from './dom.js'
+import { Line } from './line.js'
 import { Notes } from './notes.js'
 import { Own } from './own.js'
 import { Rail } from './rail.js'
 import { samples } from './samples.js'
+import { SharedFiles } from './shared-file.js'
 import { Shelf } from './shelf.js'
 import { Side } from './side.js'
-import { store } from './store.js'
+import { emptyBin, store } from './store.js'
+import type { Card } from './store.js'
 import { Code, files } from './share.js'
 import { encodingOf, readAddress, writeAddress } from './state.js'
 import { Table } from './table.js'
 import { Tour } from './tour.js'
+import { Versions } from './versions.js'
+import type { Looking } from './versions.js'
 import { Work } from './work.js'
 import type { Change } from './work.js'
 
@@ -27,6 +32,8 @@ let atlas: Atlas
 let first: Mounted
 let second: Mounted | null = null
 let thumbs = 0
+/** An earlier version on the screen, in the place of the model. Nobody can change it. */
+let old: Atlas | null = null
 
 /** The opened part of the model, with all its levels. */
 const part = () => (state.focus ? atlas.with({ focus: state.focus }) : atlas)
@@ -111,13 +118,27 @@ const notes = new Notes({
 })
 const table = new Table(edit, (id) => select(id))
 const own = new Own((data) => {
-  void work.create(data, { origin: { at: Date.now() } }).then(arrived)
+  if (!live.given(data)) create(data, { at: Date.now() }).catch(() => {})
 })
-const shelf = new Shelf(
-  work,
-  (id) => void change(id),
-  () => own.show(),
-)
+const line = new Line()
+const live = new SharedFiles(work, line, {
+  arrived,
+  open: change,
+  // The dialog for all other files takes a file that the user drops.
+  other: (file) => {
+    const dataTransfer = new DataTransfer()
+    dataTransfer.items.add(file)
+    dispatchEvent(new DragEvent('drop', { dataTransfer, cancelable: true }))
+  },
+})
+const shelf = new Shelf(work, live, {
+  open: change,
+  start: async (data, origin) => {
+    await create(data, origin, true)
+    editor(true)
+  },
+  dark: () => state.dark,
+})
 const tour = new Tour({
   ready: () => rail.ready,
   go: (view, params) => {
@@ -142,7 +163,7 @@ const shared = () => ({
     detail: detail(),
   },
   encode: (view: View) => encodingOf(state, view),
-  file: samples.find((s) => s.id === state.model)?.file ?? null,
+  file: old ? null : (samples.find((s) => s.id === state.model)?.file ?? null),
 })
 files(shared)
 const code = new Code(shared)
@@ -208,6 +229,7 @@ function drawn(scene: Scene | null) {
 function address(push = false) {
   if (embed) return
   const url = writeAddress(state, state.params)
+  if (state.model === work.id) work.memo({ last: url.slice(1) })
   if (push) history.pushState(null, '', url)
   else history.replaceState(null, '', url)
 }
@@ -298,9 +320,28 @@ function select(id: string | null, fromView = false) {
 /** The editor, with the view or a panel beside it. */
 const side = new Side(editor)
 function editor(on: boolean) {
+  if (on && old) lookAt(null)
   document.body.classList.toggle('editing', on)
   table.toggle(on, part(), state.select)
   side.refresh()
+}
+
+new Versions(work, side, line, {
+  look: lookAt,
+  redline: () => go('redline'),
+  select: (id) => select(id),
+  arrived,
+})
+/** Show an earlier version in all parts of the page, or the model again. The editor closes, because it changes the model. */
+function lookAt(v: Parameters<Looking['look']>[0]) {
+  if (v && side.editing) editor(false)
+  old = v && work.atlasOf(v.model)
+  model = v?.model ?? work.model
+  atlas = old ?? work.atlas
+  if (!v) line.tell('look', null)
+  check()
+  redraw(quiet() ? 0 : 450)
+  rail.show(part(), state.dark, state.view)
 }
 
 /** Change one value. */
@@ -311,20 +352,15 @@ function edit(id: string, measure: string, value: unknown) {
 
 /** The model changed, or another one opened. All parts of the page follow. */
 work.on(({ reason, before }: Change) => {
+  // The change of another person waits until the user is back from the earlier version.
+  if (old && reason === 'update') return
+  if (old) line.tell('look', null)
+  old = null
   model = work.model
   atlas = work.atlas
   if (reason === 'open') return
   check()
-  // A view that cannot show the model any more gives way to the map.
-  const ready = overview(part(), [first.view], () => encodingOf(state, first.view))[0].ready
-  const motion = quiet() ? 0 : 450
-  const now = { model: atlas, focus: state.focus, selected: state.select, motion }
-  if (ready) first.update(now)
-  else {
-    state.view = 'map'
-    first.update({ ...now, ...look('map', !!second), view: 'map', params: {}, encode: undefined })
-  }
-  second?.update(now)
+  redraw(quiet() ? 0 : 450)
   if (before && before.name !== atlas.name) head(first.scene)
   table.show(part(), state.select)
   side.refresh()
@@ -332,13 +368,28 @@ work.on(({ reason, before }: Change) => {
   pictures(1200)
   address()
 })
+/** Draw the model again, at the same place. */
+function redraw(motion: number) {
+  // A view that cannot show the model any more gives way to the map.
+  const ready = overview(part(), [first.view], () => encodingOf(state, first.view))[0].ready
+  const now = { model: atlas, focus: state.focus, selected: state.select, motion }
+  if (ready) first.update(now)
+  else {
+    state.view = 'map'
+    first.update({ ...now, ...look('map', !!second), view: 'map', params: {}, encode: undefined })
+  }
+  second?.update(now)
+}
 work.watch(() => {
   // The first change of a sample makes a copy of it, with its own address.
-  if (state.model !== work.id) {
+  if (state.model !== work.id && work.adopted) {
     state.model = work.id
     address()
     toast('This is now your own copy of the sample. Atlas keeps your changes')
   }
+  // Another model is only half open now. Its bar comes with its view.
+  if (state.model !== work.id) return
+  check()
   bar()
 })
 
@@ -351,7 +402,22 @@ async function change(id: string) {
     toast(error instanceof Error ? error.message : String(error))
     return
   }
+  // A model of the user opens with the view that it had the last time.
+  if (work.card?.last) state.view = readAddress('?' + work.card.last).view
   arrived()
+}
+
+/** Keep a new model of the user, and show it. */
+async function create(data: ModelInput, origin: NonNullable<Card['origin']>, root?: boolean) {
+  try {
+    await work.create(data, { origin, root })
+  } catch (error) {
+    toast(error instanceof Error ? error.message : String(error))
+    throw error
+  }
+  arrived()
+  // Now there is something to lose, so the browser must keep it.
+  void live.ask()
 }
 
 /** Another model is open. The view starts at its top. */
@@ -409,13 +475,13 @@ function bar() {
       ? 'Not saved'
       : work.state === 'later'
         ? 'Saving'
-        : 'Saved'
+        : (live.says ?? 'Saved')
   for (const [id, what, label] of [
     ['undo', 'Undo', work.undoes],
     ['redo', 'Redo', work.redoes],
   ] as const) {
     const b = get<HTMLButtonElement>(id)
-    b.disabled = !label
+    b.disabled = !label || !!old
     b.title = label ? what + ': ' + label : 'Nothing to ' + what.toLowerCase()
   }
   document.body.classList.toggle('changed', !!(work.undoes ?? work.redoes))
@@ -423,6 +489,7 @@ function bar() {
   get('compare').setAttribute('aria-pressed', String(!!second))
 }
 
+live.watch(bar)
 get('shelf-open').addEventListener('click', () => shelf.show())
 get('undo').addEventListener('click', () => work.undo())
 get('redo').addEventListener('click', () => work.redo())
@@ -603,6 +670,7 @@ addEventListener('keydown', (e) => {
     !t.closest('input, textarea, dialog')
   ) {
     e.preventDefault()
+    if (old) return
     if (key === 'y' || e.shiftKey) work.redo()
     else work.undo()
     return
@@ -652,6 +720,14 @@ function check() {
 
 async function open() {
   document.documentElement.dataset.theme = theme()
+  // Without a model or a view in the address, the user goes on where he was. A link always wins.
+  const plain = new URLSearchParams(location.search)
+  const card = !embed && !plain.has('model') && !plain.has('view') ? await work.latest() : null
+  if (card) {
+    const last = readAddress('?' + (card.last ?? ''))
+    state = { ...last, model: card.id, dark: plain.has('theme') || !card.last ? state.dark : last.dark }
+    document.documentElement.dataset.theme = theme()
+  }
   const wanted = state.model
   const found = await work.find(wanted)
   try {
@@ -677,6 +753,7 @@ async function open() {
   bar()
   if (state.second) compare(state.second)
   address()
+  void emptyBin().catch(() => {})
 }
 void open()
 
