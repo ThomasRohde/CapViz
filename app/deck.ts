@@ -692,9 +692,11 @@ class Panel {
       const old = this.rows.get(s.id)
       rows.set(s.id, old?.key === key ? old : { key, row: this.row(s, i, state, old?.row) })
       const img = rows.get(s.id)!.row.querySelector('img')!
-      void this.slides.shown(s).then(({ scene }) => {
-        const src = scene ? pictureOf(scene) : ''
-        if (src && img.getAttribute('src') !== src) img.src = src
+      void this.slides.soon(s).then((shown) => {
+        if (!shown) return
+        const src = shown.scene ? pictureOf(shown.scene) : null
+        if (!src) img.removeAttribute('src')
+        else if (img.getAttribute('src') !== src) img.src = src
       })
     }
     this.rows = rows

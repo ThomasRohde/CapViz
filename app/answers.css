@@ -895,9 +895,11 @@ body.decking {
 }
 .show-list button {
   display: grid;
-  grid-template-columns: calc(4 * var(--u)) minmax(0, 1fr);
+  grid-template-columns: calc(4 * var(--u)) minmax(0, auto);
   align-content: center;
-  width: 100%;
+  /* A click beside a sentence goes on, like a click on each other page. */
+  width: fit-content;
+  max-width: 100%;
   height: var(--row);
   padding: 0;
   border: 0;
@@ -928,10 +930,12 @@ body.decking {
   font-size: calc(var(--row) * 0.19);
   line-height: 1.35;
 }
-.show-list button:hover b {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.2em;
+@media (hover: hover) {
+  .show-list button:hover b {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.2em;
+  }
 }
 
 .show-page {
@@ -1097,6 +1101,9 @@ body.decking {
   .deck-own {
     flex-direction: column;
   }
+  .deck-own input {
+    flex: none;
+  }
   .deck-making ol {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
@@ -1141,16 +1148,14 @@ body.decking {
   }
   .deck .deck-pick {
     grid-template-columns: 14px minmax(0, 1fr);
+    align-content: start;
     height: 100%;
   }
   .deck-list .deck-words {
     grid-column: 1 / -1;
   }
-  .deck-move {
+  .deck-move .icon {
     transform: rotate(-90deg);
-    transform-origin: 50% 50%;
-    right: 4px;
-    bottom: 4px;
   }
   .deck-taken {
     flex-direction: column;

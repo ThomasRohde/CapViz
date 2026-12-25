@@ -213,6 +213,21 @@ export class Slides {
     }
     return made
   }
+  private line: Promise<unknown> = Promise.resolve()
+  /**
+   * The same for a picture that can wait, such as a small one in the list: one for each moment without other work.
+   * It gives nothing when the model changed in the meantime.
+   */
+  soon(slide: DeckSlide): Promise<Shown | null> {
+    const { atlas } = this.stage
+    const { id: _, ...rest } = slide
+    if (this.drawings.get(atlas)?.has(JSON.stringify([rest, this.theme]))) return this.shown(slide)
+    const turn = this.line
+      .then(() => new Promise<void>((done) => idle(done)))
+      .then(() => (this.stage.atlas === atlas ? this.shown(slide) : null))
+    this.line = turn.catch(() => undefined)
+    return turn
+  }
   private async draw(slide: DeckSlide, atlas: Atlas): Promise<Shown> {
     const { deckScenes, filterOf, find, marksOf } = await answers()
     const one = { version: 1 as const, title: '', slides: [slide] }
