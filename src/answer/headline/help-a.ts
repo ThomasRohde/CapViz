@@ -3,14 +3,27 @@ import type { ItemSet, Node } from '../../model/types.js'
 import { lower } from '../../views/parts.js'
 import { Data } from '../../views/view.js'
 import type { Bound } from '../../views/view.js'
-import { most, say } from '../tell.js'
+import { say } from '../tell.js'
 import type { Telling } from '../tell.js'
 import type { Headline, ProofRow } from '../types.js'
+import {
+  all as allOf,
+  capital,
+  flat as isFlat,
+  isCombined,
+  leafNoun,
+  listed,
+  nameOf,
+  none as noneOf,
+  openedOf,
+  part as partOf,
+  room,
+  rowId,
+  rowName,
+  topNoun,
+} from './words.js'
 
 // Helpers for the headlines of the families overview, quality and strategy.
-
-/** The most letters of a headline, when the names permit it. */
-const room = 90
 
 const few = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
 /** A small number as a word. It reads better as the second number of a sentence. */
@@ -43,6 +56,8 @@ export const step = (m: Bound, v: number) =>
 export const stepLimit = (m: Bound, v: number) =>
   withUnit(exact(v), m.unit && m.unit !== '%' ? m.unit : 'points')
 
+/** A part of a total in percent, for a cell of a proof. */
+export const percentOf = (part: number, all: number) => cell((100 * part) / (all || 1))
 /** A part of a total in percent. A small part is not 0%, and a part that is not all is not 100%. */
 export function share(part: number, all: number) {
   const p = (100 * part) / all
@@ -82,9 +97,9 @@ export class Stock extends Data {
     super(atlas, t.view, t.encoding)
     this.leaves = atlas.leaves
     this.drawn = atlas === t.atlas
-    this.combined = atlas.leaves.some((l) => atlas.below(l) > 0)
+    this.combined = isCombined(atlas)
     this.above = !this.drawn && (atlas.options.level ?? Infinity) < (t.atlas.options.level ?? Infinity)
-    const [one, many] = this.combined ? kind(depthOf(atlas)) : ['capability', 'capabilities']
+    const [one, many] = leafNoun(atlas)
     this.one = one
     this.many = many
   }
@@ -116,18 +131,15 @@ export class Stock extends Data {
   count(n: number) {
     return whole(n) + ' ' + (n === 1 ? this.one : this.many)
   }
-  /** "19 of 87 capabilities", "all 87 capabilities", "none of the 87 capabilities", and the verbs that fit. */
+  /** `19 of 87 capabilities`, `all 87 capabilities`, `none of the 87 capabilities`, and the verbs that fit. */
   part(n: number, all: number, extra = all < this.leaves.length ? ' with a value' : '') {
+    const noun = [this.one, this.many] as const
     const text =
-      n === all
-        ? all === 1
-          ? 'the only ' + this.one
-          : all === 2
-            ? 'both ' + this.many
-            : 'all ' + this.count(all)
-        : n === 0
-          ? 'none of the ' + this.count(all)
-          : whole(n) + ' of ' + (extra ? 'the ' : '') + this.count(all)
+      n === 0
+        ? 'none of the ' + this.count(all)
+        : n < all && extra
+          ? whole(n) + ' of the ' + this.count(all)
+          : partOf(n, all, noun)
     const single = n === 1 || n === 0
     return {
       text: text + extra,
@@ -176,6 +188,10 @@ export class Stock extends Data {
           lower(m.label) +
           ' of some capabilities only at a higher level, and CapViz divides it equally between those inside.',
       )
+    if (this.combined && m.measure.type === 'number')
+      out.push(
+        `The ${lower(m.label)} of a ${this.one} is its own value, or else ${ways[m.measure.aggregate]} of the values inside it.`,
+      )
     const text = out.map((s) => ' ' + s).join('')
     this.told.set(m.id, text)
     return text
@@ -183,41 +199,21 @@ export class Stock extends Data {
   /** What the levels of the model and of the picture do with the numbers. */
   private levels(t: Telling) {
     const out: string[] = []
-    const level = depthOf(this.atlas) - this.atlas.trail.length
-    if (this.combined && this.leaves.some((l) => l.depth < level && !l.children.length))
+    const { level } = this.atlas.options
+    if (this.combined && !openedOf(this.atlas) && !/ \d+$/.test(this.many))
+      out.push(`${capital(this.many)} are level ${level} of the model.`)
+    if (this.combined && this.leaves.some((l) => l.depth < level! && !l.children.length))
       out.push('A branch that ends at a higher level counts with its last capability.')
     if (!this.drawn && !this.above) {
-      const { one, many, leaves } = new Stock(t, t.atlas)
+      const { leaves, one, many } = new Stock(t, t.atlas)
       out.push(
-        'The picture combines them into ' +
-          whole(leaves.length) +
-          ' ' +
-          (leaves.length === 1 ? one : many) +
-          '.',
+        `The picture combines them into ${whole(leaves.length)} ${leaves.length === 1 ? one : many}.`,
       )
     }
     return out
   }
 }
-
-/** The level of the last capabilities of an atlas in the full model, from 1. */
-const depthOf = (atlas: Atlas) =>
-  atlas.trail.length + Math.min(atlas.options.level ?? Infinity, atlas.levels.length)
-/** The word for a capability that has others inside. */
-function kind(level: number): [string, string] {
-  if (level === 1) return ['domain', 'domains']
-  if (level === 2) return ['group', 'groups']
-  return ['capability at level ' + level, 'capabilities at level ' + level]
-}
-/** The word for the parts of the top level, such as "domain". A model with one level has only capabilities. */
-export function tops(t: Data): [string, string] {
-  const { atlas } = t
-  return atlas.domains.every((d) => !d.children.length && !atlas.below(d))
-    ? ['capability', 'capabilities']
-    : kind(atlas.trail.length + 1)
-}
-/** True when each part of the top level is one capability, so that the parts say nothing new. */
-export const flat = (t: Data) => t.atlas.domains.every((d) => !d.children.length)
+const ways = { mean: 'the mean', sum: 'the sum', min: 'the lowest', max: 'the highest' } as const
 
 /** True when some capabilities get their part of an amount from a parent. The model does not say how large it is. */
 export function divided(s: Data, m: Bound) {
@@ -283,18 +279,12 @@ export function clean(low: number, high: number) {
   return high
 }
 
-/** "all 8 domains", but "both domains". */
-export const every = (n: number, things: string) => (n === 2 ? 'both ' : 'all ' + whole(n) + ' ') + things
-/** "none of the 8 domains", but "neither of the 2 domains". */
-export const none = (n: number, things: string) =>
-  (n === 2 ? 'neither' : 'none') + ' of the ' + whole(n) + ' ' + things
-
-/** Names in a sentence. A comma comes before the last "and" when a name has an "and" itself. */
-export function join(names: readonly string[]) {
-  if (names.length < 2) return names[0] ?? ''
-  const own = names.some((n) => / and /.test(n))
-  return names.slice(0, -1).join(', ') + (own ? ', and ' : ' and ') + names[names.length - 1]
-}
+export const every = (n: number, things: string) => allOf(n, [things, things])
+export const none = (n: number, things: string) => noneOf(n, [things, things])
+/** The word for the parts of the top level, such as "domain". A model with one level has only capabilities. */
+export const tops = (t: Data) => topNoun(t.atlas)
+/** True when each part of the top level is one capability, so that the parts say nothing new. */
+export const flat = (t: Data) => isFlat(t.atlas)
 
 /** How a sentence calls a capability. */
 export interface Names {
@@ -302,50 +292,11 @@ export interface Names {
   /** Some names, and how many others there are. */
   list: (nodes: readonly Node[], most?: number) => string
 }
-/** A name that a reader can take for other words of the sentence. */
-const hard = /[,;“”]|^(all|any|both|each|no|none|one|only|others?|some|the)\b|^[\d.%]+$|^\d+%/i
-/**
- * The name of a capability, so that it means one thing only. Two capabilities can have one name, and then the
- * name of the parent makes it clear. A name that is hard to read in a sentence gets quotes.
- */
 function naming(t: Telling, short: boolean): Names {
-  const { full } = t.atlas
-  const used = full.memo('headline names', () => {
-    const count = new Map<string, number>()
-    for (const n of full.nodes)
-      for (const s of new Set([n.name, n.short])) count.set(s, (count.get(s) ?? 0) + 1)
-    return count
+  const name = (n: Node) => nameOf(t.atlas, n, short)
+  return Object.assign(name, {
+    list: (nodes: readonly Node[], most = 3) => listed(nodes.map(name), most),
   })
-  const plain = (s: string) => {
-    const one = s.replace(/\s+/g, ' ').trim()
-    return hard.test(one) ? '“' + one + '”' : one
-  }
-  const name = (n: Node): string => {
-    const real = n.implicit ? n.parent! : n
-    if (short && used.get(real.short) === 1) return plain(real.short)
-    if ((used.get(real.name) ?? 1) < 2) return plain(real.name)
-    const { parent } = full.find(real.id) ?? real
-    const twins = full.nodes.filter((x) => x.name === real.name && x.id !== real.id)
-    if (!parent && !twins.some((x) => !x.parent)) return 'the domain ' + plain(real.name)
-    const mark =
-      !parent || twins.some((x) => x.parent?.name === parent.name)
-        ? real.id
-        : parent.name === real.name
-          ? 'part of ' + parent.name
-          : parent.name
-    return plain(real.name) + ' (' + mark + ')'
-  }
-  const list = (nodes: readonly Node[], most = 3) =>
-    nodes.length <= most
-      ? join(nodes.map(name))
-      : nodes
-          .slice(0, most - 1)
-          .map(name)
-          .join(', ') +
-        ' and ' +
-        (nodes.length - most + 1) +
-        ' others'
-  return Object.assign(name, { list })
 }
 
 /** The words of a headline, for the names that fit. */
@@ -368,7 +319,7 @@ export interface Draft {
 
 // A sentence can start with a name, and a name keeps its first letter.
 const starts =
-  /^(a|across|at|all|both|each|every|four|five|half|in|level|no|none|of|on|one|only|start|the|three|two) /
+  /^(a|across|almost|an|at|all|both|by|each|every|four|five|half|in|less|level|more|neither|no|none|of|on|one|only|start|the|three|two|weighted) /
 
 /**
  * Make a headline. In an opened capability it says so, because a reader who sees only the sentence thinks of the
@@ -377,8 +328,9 @@ const starts =
 export function tell(t: Telling, d: Draft): Headline {
   const wordings = typeof d.text === 'function' ? [d.text] : d.text
   const [long, short] = [naming(t, false), naming(t, true)]
-  const place = !d.whole && t.atlas.options.focus !== undefined && !t.atlas.find(t.atlas.options.focus)
-  const before = place ? 'In ' + long(focusOf(t)!) + ', ' : ''
+  const open = openedOf(t.atlas)
+  const place = open && nameOf(t.atlas.full, open)
+  const before = !d.whole && place ? 'In ' + place + ', ' : ''
   const words = (w: Wording, name: Names) => {
     const s = w(name)
     return before ? before + s : starts.test(s) ? s[0].toUpperCase() + s.slice(1) : s
@@ -396,17 +348,16 @@ export function tell(t: Telling, d: Draft): Headline {
   const text =
     texts.find((s) => s.length <= room) ??
     (d.plain && least.length > 1.3 * room ? words(d.plain, long) : least)
-  const nodes = (d.nodes ?? []).flatMap((n) => {
-    const real = n.implicit ? (n.parent ?? n) : n
-    return t.atlas.find(real.id) ?? t.atlas.visible(real.id) ?? []
-  })
+  // The nodes can be from a deeper level than the picture.
+  const nodes = (d.nodes ?? []).flatMap((n) =>
+    n.implicit ? (t.atlas.groups.find((g) => g.id === n.id) ?? n) : (t.atlas.visible(n.id) ?? []),
+  )
   const rows = (d.rows ?? []).map(({ node, name, values }, i): ProofRow => {
     // The proof only counts these.
-    if (i >= most) return { name: '', values: [] }
-    const real = node?.implicit ? node.parent! : node
-    return real ? { id: real.id, name: long(real), values } : { name: name ?? '', values }
+    if (i >= t.rows) return { name: '', values: [] }
+    return node ? { id: rowId(node), name: rowName(t.atlas, node), values } : { name: name ?? '', values }
   })
-  const how = d.how + (before ? ' Only what is inside ' + long(focusOf(t)!) + ' counts.' : '')
+  const how = d.how + (before ? ' Only what is inside ' + place + ' counts.' : '')
   return say(text, nodes, how, d.columns, rows)
 }
 /** How many names some words have. */
@@ -415,9 +366,6 @@ function mentions(w: Wording) {
   w(Object.assign(() => (n++, ''), { list: (nodes: readonly Node[]) => ((n += nodes.length), '') }))
   return n
 }
-/** The opened capability. */
-export const focusOf = (t: Telling) => t.atlas.full.find(t.atlas.options.focus)
-
 /** The head of a column, with the unit. */
 export const head = (m: Bound) => m.label + (m.unit ? ' (' + m.unit + ')' : '')
 

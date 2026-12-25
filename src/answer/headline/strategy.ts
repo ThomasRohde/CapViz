@@ -29,12 +29,13 @@ import {
   takes,
   top,
   tops,
+  percentOf,
   whole,
   word,
 } from './help-a.js'
 import type { Draft, Names, Stock } from './help-a.js'
+import { capital, plain } from './words.js'
 
-const capital = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
 /** The capabilities of a finding, by its first words. */
 const told = (t: Telling, test: RegExp) =>
   t.scene.findings.find((f) => test.test(f.text))?.nodes.flatMap((id) => t.atlas.find(id) ?? []) ?? []
@@ -43,7 +44,7 @@ interface Amounts {
   list: { node: Node; value: number }[]
   total: number
 }
-const partHead = 'Part of the total'
+const partHead = 'Part of the total (%)'
 
 /** The domain with the most of an amount. */
 function largest(t: Telling, s: Stock, m: Bound, { total }: Amounts): Draft | undefined {
@@ -72,7 +73,7 @@ function largest(t: Telling, s: Stock, m: Bound, { total }: Amounts): Draft | un
       `The ${what} of each of the ${n} ${parts}, divided by the total of ${amount(m, total)}. The largest is ${amount(m, value)}.` +
       s.notes(t, m),
     columns: [s.head(m), partHead],
-    rows: list.map((x) => ({ node: x.d, values: [cell(x.value), share(x.value, total)] })),
+    rows: list.map((x) => ({ node: x.d, values: [cell(x.value), percentOf(x.value, total)] })),
   }
 }
 
@@ -110,7 +111,7 @@ const territory: Teller = (t) => {
           `The largest ${parts} first, until they have half of the total. Together they have ${amount(m, before)} of ${amount(m, all.total)}.` +
           s.notes(t, m),
         columns: [s.head(m), partHead],
-        rows: first.map((x) => ({ node: x.d, values: [cell(x.value), share(x.value, all.total)] })),
+        rows: first.map((x) => ({ node: x.d, values: [cell(x.value), percentOf(x.value, all.total)] })),
       },
     s.leaves.length >= 15 &&
       !split &&
@@ -122,7 +123,7 @@ const territory: Teller = (t) => {
           `The five largest have ${amount(m, sum(five.map((x) => x.value)))}, and the total is ${amount(m, all.total)}.` +
           s.notes(t, m),
         columns: [s.head(m), partHead],
-        rows: five.map((x) => ({ node: x.node, values: [cell(x.value), share(x.value, all.total)] })),
+        rows: five.map((x) => ({ node: x.node, values: [cell(x.value), percentOf(x.value, all.total)] })),
       },
     lead.all.length === 1 &&
       !split &&
@@ -137,7 +138,10 @@ const territory: Teller = (t) => {
           `The ${what} of each ${s.one}, the largest first. The total is ${amount(m, all.total)}.` +
           s.notes(t, m),
         columns: [s.head(m), partHead],
-        rows: all.list.map((x) => ({ node: x.node, values: [cell(x.value), share(x.value, all.total)] })),
+        rows: all.list.map((x) => ({
+          node: x.node,
+          values: [cell(x.value), percentOf(x.value, all.total)],
+        })),
       },
     biggest?.all.length === 1 && {
       text: [
@@ -148,7 +152,7 @@ const territory: Teller = (t) => {
       nodes: [biggest.all[0].node],
       how: `The ${what} of each ${deep.one}, the largest first.` + deep.notes(t, dm),
       columns: [deep.head(dm)],
-      rows: below!.list.slice(0, 12).map((x) => ({ node: x.node, values: [cell(x.value)] })),
+      rows: below!.list.map((x) => ({ node: x.node, values: [cell(x.value)] })),
     },
   ])
 }
@@ -198,7 +202,7 @@ const relief: Teller = (t) => {
       columns: [s.head(m), s.head(tone), partHead],
       rows: weak.map((x) => ({
         node: x.node,
-        values: [cell(x.value), cell(x.score), share(x.value, total)],
+        values: [cell(x.value), cell(x.score), percentOf(x.value, total)],
       })),
     }
   }
@@ -242,7 +246,7 @@ const relief: Teller = (t) => {
         columns: [now.s.head(m), now.s.head(tone), partHead],
         rows: three.map((x) => ({
           node: x.node,
-          values: [cell(x.value), cell(x.score), share(x.value, total)],
+          values: [cell(x.value), cell(x.score), percentOf(x.value, total)],
         })),
       },
   ])
@@ -272,9 +276,9 @@ const mobile: Teller = (t) => {
   const how =
     `The ${what} of each of the ${parts}, divided by the total of ${amount(m, all.total)}. The ${name2} is the sum for all its ${s.many}, divided by the sum for all ${whole(s.leaves.length)}.` +
     s.notes(t, m)
-  const columns = ['Part of ' + lower(m.label), 'Part of ' + name2]
+  const columns = [`Part of the ${lower(m.label)} (%)`, `Part of the ${name2} (%)`]
   const rows = (own: typeof list) =>
-    own.map((x) => ({ node: x.d, values: [share(x.load, 1), share(x.fair, 1)] }))
+    own.map((x) => ({ node: x.d, values: [percentOf(x.load, 1), percentOf(x.fair, 1)] }))
   const about = (x: (typeof list)[number], own: typeof list): Draft => ({
     text: [
       (name) =>
@@ -392,9 +396,7 @@ const sealevel: Teller = (t) => {
       nodes: names,
       how: `The ${s.label(m)} of each ${s.one}, the highest first.` + s.notes(t, m),
       columns: [s.head(m)],
-      rows: all
-        .slice(0, Math.max(12, names.length))
-        .map((x) => ({ node: x.node, values: [cell(x.value)] })),
+      rows: all.map((x) => ({ node: x.node, values: [cell(x.value)] })),
     },
     domains.length > 1 &&
       !flat(t) &&
@@ -437,14 +439,14 @@ const receipt: Teller = (t) => {
   const how = `The model does not say how ${things} share a ${s.one}, so each one pays an equal part.`
   const row = (x: (typeof slips)[number]) => ({
     name: x.title,
-    values: [cell(x.total), share(x.total, total)],
+    values: [cell(x.total), percentOf(x.total, total)],
   })
   const columns = [s.head(cost), partHead]
   const best = top(slips, (x) => x.total)
   const lines = (x: typeof loose) =>
     [...x.lines]
       .sort((p, q) => paid(q) - paid(p))
-      .map((l) => ({ node: l.node, values: [cell(l.amount), share(paid(l), total)] }))
+      .map((l) => ({ node: l.node, values: [cell(l.amount), percentOf(paid(l), total)] }))
   const often = users.size ? top([...users], ([, on]) => on.length) : undefined
   const common = often?.all.map(([l]) => l) ?? []
   return drafts(t, [
@@ -667,8 +669,8 @@ const orchard: Teller = (t) => {
     'Gap',
     ...(weight ? [s.head(weight)] : []),
     ...(cost ? [s.head(cost)] : []),
-    'Part of the value',
-    'Part of the effort',
+    'Part of the value (%)',
+    'Part of the effort (%)',
   ]
   const rows = (list: typeof all) =>
     list.map((x) => ({
@@ -677,8 +679,8 @@ const orchard: Teller = (t) => {
         cell(x.gap),
         ...(weight ? [cell(weight.of(x.node))] : []),
         ...(cost ? [cell(cost.of(x.node))] : []),
-        share(x.value, value),
-        share(x.effort, effort),
+        percentOf(x.value, value),
+        percentOf(x.effort, effort),
       ],
     }))
   const hard = top(all, (x) => x.effort)
@@ -829,7 +831,7 @@ const autumn: Teller = (t) => {
         nodes: first,
         how: how + known + s.notes(t, m),
         columns,
-        rows: rows(order).slice(0, 12),
+        rows: rows(order),
       },
     most?.all.length === 1 &&
       most.all[0].on.length > 1 && {
@@ -843,10 +845,10 @@ const autumn: Teller = (t) => {
         how:
           `${how} For each of the ${parts}, this is their ${what}, divided by all its ${what}.` +
           s.notes(t, m),
-        columns: [s.head(m), 'All of it', 'Part'],
+        columns: [s.head(m) + ' of those that matter least', 'All of it', 'Part (%)'],
         rows: lost.map((x) => ({
           node: x.d,
-          values: [cell(cost(x.on)), cell(x.own), share(cost(x.on), x.own)],
+          values: [cell(cost(x.on)), cell(x.own), percentOf(cost(x.on), x.own)],
         })),
       },
   ])
@@ -883,7 +885,9 @@ const balance: Teller = (t) => {
         `The ${s.many} with the most ${lower(m.label)} first. The first ${whole(n)} have ${amount(m, own)} of ${amount(m, total)}, which is ${share(own, total)}.` +
         s.notes(t, m),
       columns: [s.head(m), partHead],
-      rows: list.slice(0, n).map((x) => ({ node: x.node, values: [cell(x.value), share(x.value, total)] })),
+      rows: list
+        .slice(0, n)
+        .map((x) => ({ node: x.node, values: [cell(x.value), percentOf(x.value, total)] })),
     }
   }
   // At the last level, the least number of capabilities that have half.

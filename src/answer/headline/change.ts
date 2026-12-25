@@ -10,35 +10,48 @@ import { readForecast, stormsIn } from '../../views/forecast-air.js'
 import type { Known } from '../../views/forecast-air.js'
 import { lower, month } from '../../views/parts.js'
 import { count, decimal } from '../../views/view.js'
-import type { Bound } from '../../views/view.js'
+import type { Bound, Data } from '../../views/view.js'
+import { say } from '../tell.js'
 import type { Teller, Telling } from '../tell.js'
 import type { Headline, ProofRow } from '../types.js'
+import { last } from './help-a.js'
 import {
   combinedNote,
-  every,
+  counting,
+  countingOthers,
   fit,
-  groupNoun,
-  itemNoun,
-  listed,
-  nameOf,
-  namesOf,
-  one,
-  openedOf,
-  part,
+  meanOf,
   ready,
   rowOf,
-  say,
   seenAs,
   told,
   tops,
+  valueNote,
 } from './help-b.js'
+import {
+  all as every,
+  capital,
+  groupNoun,
+  isCombined,
+  itemNames,
+  itemNoun,
+  join,
+  leafNoun,
+  listed,
+  nameOf,
+  namesOf,
+  none,
+  one,
+  openedOf,
+  part,
+  plain,
+  rowName,
+  topNoun,
+} from './words.js'
+import type { Noun } from './words.js'
 
-const capabilities = (n: number) => count(n, 'capability')
-/** The level of a capability in the full model. */
-const depthOf = ({ atlas }: Telling, node: Node) =>
-  atlas.full.find(node.implicit ? node.domain.id : node.id)?.depth ?? node.depth
 const withUnit = (m: Bound) => m.label + (m.unit ? ` (${m.unit})` : '')
-const upper = (s: string) => s[0].toUpperCase() + s.slice(1)
+const aDependency = 'A dependency is a link in the model: one capability needs another one.'
 const monthNames = [
   'January',
   'February',
@@ -70,10 +83,12 @@ const pulse: Teller = (t) => {
   const inside = all.length > data.length ? all : data
   if (!inside.length) return []
   const steps = Math.max(2, ...inside.map((r) => r.v.length))
-  const noun = groupNoun(
-    t,
+  const groups = groupNoun(
+    inside === data ? atlas : atlas.with({ level: undefined }),
     inside.map((r) => r.group),
   )
+  const [noun, nouns] = groups
+  const things = counting(groups)
   const unit =
     ({ 52: 'week', 53: 'week', 12: 'month', 4: 'quarter', 24: 'hour' } as Record<number, string>)[steps] ??
     'step'
@@ -92,12 +107,16 @@ const pulse: Teller = (t) => {
   const times = (list: readonly number[]) =>
     list[list.length - 1] - list[0] === list.length - 1
       ? time(list[0], list[list.length - 1])
-      : (calendar ? '' : `${unit}s `) + listed(list.map((i) => (calendar ? monthNames[i] : String(i + 1))))
-  const text = (words: string, named = false) => told(t, words, { named, level: false })
+      : (calendar ? '' : `${unit}s `) +
+        listed(
+          list.map((i) => (calendar ? monthNames[i] : String(i + 1))),
+          6,
+        )
+  const text = (words: string, named = false) => told(t, words, named)
   const without = atlas.groups.length - data.length
-  const note =
-    (inside !== data ? ` The groups are the capabilities at level ${depthOf(t, inside[0].group)}.` : '') +
-    (without ? ` ${count(without, groupNoun(t))} ${one(without, 'has', 'have')} no load in the model.` : '')
+  const note = without
+    ? ` ${counting(groupNoun(atlas))(without)} ${one(without, 'has', 'have')} no ${lower(load.label)} in the model.`
+    : ''
   const number = (v: number | undefined) => (v === undefined ? undefined : Math.round(v * 10) / 10)
   const nodes = (list: readonly { group: Node }[]) =>
     seenAs(
@@ -124,12 +143,12 @@ const pulse: Teller = (t) => {
               ),
             )
           : text(
-              `the highest ${lower(load.label)} is ${load.text(number(highest.most))}, in ${count(highest.all.length, noun)}`,
+              `the highest ${lower(load.label)} is ${load.text(number(highest.most))}, in ${things(highest.all.length)}`,
             ),
         nodes(highest.all),
         `Each row is a ${noun} with its highest value. The model has no limit for ${lower(load.label)}.${note}`,
         [`Highest ${lower(load.label)}${load.unit ? ` (${load.unit})` : ''}`],
-        list.map((r) => rowOf(r.group, number(Math.max(...r.v)))),
+        list.map((r) => rowOf(atlas, r.group, number(Math.max(...r.v)))),
       ),
     ]
   }
@@ -144,13 +163,13 @@ const pulse: Teller = (t) => {
   if (!ever)
     return [
       say(
-        text(`no ${noun} is above the limit of ${load.text(limit)}, at any time`),
+        text(`no ${noun} has more work than its limit at any time`),
         [],
         `Each row is a ${noun} with its highest value.${rule}`,
         [`Highest ${withUnit(load)}`],
         [...inside]
           .sort((a, b) => Math.max(...b.v) - Math.max(...a.v))
-          .map((r) => rowOf(r.group, number(Math.max(...r.v)))),
+          .map((r) => rowOf(atlas, r.group, number(Math.max(...r.v)))),
       ),
     ]
   const peak = tops(
@@ -158,43 +177,37 @@ const pulse: Teller = (t) => {
     (r) => r.k,
   )
   const when = peak.all.map((r) => r.i)
-  const who = part(peak.most, inside.length, noun)
+  const who = part(peak.most, inside.length, groups)
+  const over = (n: number) => `${one(n, 'has', 'have')} more work than ${one(n, 'its', 'their')} limit`
   const busy = above[when[0]]
   if (inside.length > 1)
     out.push(
       say(
         when.length === 1
           ? fit(
-              text(
-                `the busiest time is ${times(when)}, when ${who} ${one(peak.most, 'is', 'are')} above the limit`,
-              ),
-              text(
-                `${who} ${one(peak.most, 'is', 'are')} above the limit in ${times(when)}, the busiest time`,
-              ),
+              text(`the busiest time is ${times(when)}, when ${who} ${over(peak.most)}`),
+              text(`${who} ${over(peak.most)} in ${times(when)}, the busiest time`),
             )
           : when.length < 4
             ? fit(
                 text(
-                  `the busiest times are ${times(when)}, with ${who} above the limit in each`.replace(
-                    / in each$/,
-                    when.length === 2 ? ' in both' : ' in each',
-                  ),
+                  `the busiest times are ${times(when)}: ${who} ${over(peak.most)} in ${when.length === 2 ? 'both' : 'each'}`,
                 ),
-                text(`in ${times(when)}, ${who} ${one(peak.most, 'is', 'are')} above the limit`),
+                text(`in ${times(when)}, ${who} ${over(peak.most)}`),
               )
             : text(
                 peak.most === inside.length
-                  ? `${who} are above the limit at the same time, in ${part(when.length, steps, unit)}`
-                  : `never more than ${who} ${one(peak.most, 'is', 'are')} above the limit at the same time`,
+                  ? `${who} have more work than their limit at the same time, in ${part(when.length, steps, [unit, unit + 's'])}`
+                  : `never more than ${who} ${over(peak.most)} at the same time`,
               ),
         nodes(busy),
         when.length === 1
-          ? `The rows are the ${count(peak.most, noun)} with a value above the limit in ${times(when)}.${rule}`
-          : `The rows are the ${count(peak.most, noun)} with a value above the limit in ${time(when[0])}. ${upper(count(when.length, unit))} have as many.${rule}`,
+          ? `The rows are the ${things(peak.most)} with a value above the limit in ${times(when)}.${rule}`
+          : `The rows are the ${things(peak.most)} with a value above the limit in ${time(when[0])}. ${capital(count(when.length, unit))} have as many.${rule}`,
         [`${load.label} in ${time(when[0])}${load.unit ? ` (${load.unit})` : ''}`],
         [...busy]
           .sort((a, b) => b.v[when[0]] - a.v[when[0]])
-          .map((r) => rowOf(r.group, number(r.v[when[0]]))),
+          .map((r) => rowOf(atlas, r.group, number(r.v[when[0]]))),
       ),
     )
   // The calm times of the picture: the time before and the time after are calm too.
@@ -214,20 +227,20 @@ const pulse: Teller = (t) => {
       say(
         fit(
           text(
-            `no ${noun} is above the limit in ${time(a, b)}, ${best.length === 1 ? 'the best time' : 'a good time'} for a large change`,
+            `no ${noun} has more work than its limit in ${time(a, b)}, ${best.length === 1 ? 'the best time' : 'a good time'} for a large change`,
           ),
-          text(`no ${noun} is above the limit in ${time(a, b)}`),
+          text(`no ${noun} has more work than its limit in ${time(a, b)}`),
         ),
         [],
-        `Each row is one ${unit}, with the highest value of all ${noun}s in it. ${
+        `Each row is one ${unit}, with the highest value of all ${nouns} in it. ${
           runs.length > 1
             ? `The picture shows the longest calm times, and this is ${best.length === 1 ? 'the longest one' : 'one of the longest'}.`
             : 'It is the only calm time in the picture.'
         }${rule}`,
-        [`Number of ${count(2, noun).slice(2)} above the limit`, `Highest ${withUnit(load)}`],
+        [`Number of ${nouns} above the limit`, `Highest ${withUnit(load)}`],
         above
           .map((r, i) => ({
-            name: upper(time(i)),
+            name: capital(time(i)),
             values: [r.length, number(Math.max(...inside.map((x) => x.v[i] ?? -Infinity)))],
           }))
           .slice(a, b + 1),
@@ -245,17 +258,15 @@ const pulse: Teller = (t) => {
         say(
           fit(
             text(
-              `no ${unit} is free: ${times(at)} ${at.length > 1 && !(calendar && at.length < 2) ? 'have' : 'has'} the fewest, with ${count(low, noun)} above the limit`,
+              `no ${unit} is free: ${times(at)} ${at.length > 1 && !(calendar && at.length < 2) ? 'have' : 'has'} the fewest, with ${things(low)} above ${one(low, 'its', 'their')} limit`,
             ),
-            text(
-              `no ${unit} is free: ${count(low, noun)} or more ${one(low, 'is', 'are')} above the limit`,
-            ),
+            text(`in each ${unit}, ${things(low)} or more have more work than their limit`),
           ),
           nodes(above[at[0]]),
           `Each row is one ${unit}, the calmest one first.${rule}`,
-          [`Number of ${count(2, noun).slice(2)} above the limit`],
+          [`Number of ${nouns} above the limit`],
           above
-            .map((r, i) => ({ name: upper(time(i)), values: [r.length] }))
+            .map((r, i) => ({ name: capital(time(i)), values: [r.length] }))
             .sort((a, b) => a.values[0] - b.values[0]),
         ),
       )
@@ -269,11 +280,11 @@ const pulse: Teller = (t) => {
         worst.all.length === 1
           ? fit(
               text(
-                `${nameOf(atlas, worst.all[0].group)} is above the limit in ${share}, more than any other ${noun}`,
+                `${nameOf(atlas, worst.all[0].group)} has more work than its limit in ${share}, more than any other ${noun}`,
                 true,
               ),
               text(
-                `${nameOf(atlas, worst.all[0].group)} is above the limit in ${share}, the most of all`,
+                `${nameOf(atlas, worst.all[0].group)} has more work than its limit in ${share}, the most of all`,
                 true,
               ),
             )
@@ -284,34 +295,34 @@ const pulse: Teller = (t) => {
                     atlas,
                     worst.all.map((r) => r.group),
                   ),
-                )} are each above the limit in ${share}, the most of all`,
+                )} each have more work than their limit in ${share}, the most of all`,
                 true,
               ),
               text(
-                `${count(worst.all.length, noun)} are each above the limit in ${share}, the most of all`,
+                `${things(worst.all.length)} each have more work than their limit in ${share}, the most of all`,
                 true,
               ),
             ),
         nodes(worst.all),
         `Each row is a ${noun}, with the number of ${unit}s in which its value is above the limit.${rule}`,
         [`Number of ${unit}s above the limit`],
-        often.map((r) => rowOf(r.group, r.k)),
+        often.map((r) => rowOf(atlas, r.group, r.k)),
       ),
     )
   out.push(
     say(
       text(
         ever < inside.length
-          ? `${ever} of ${count(inside.length, noun)} ${one(ever, 'is', 'are')} above the limit in one ${unit} or more`
+          ? `${ever} of ${things(inside.length)} ${over(ever)} in one ${unit} or more`
           : inside.length === 1
-            ? `${nameOf(atlas, inside[0].group)} is above the limit in ${share}`
-            : `${every(ever, count(ever, noun))} are above the limit in one ${unit} or more`,
+            ? `${nameOf(atlas, inside[0].group)} has more work than its limit in ${share}`
+            : `${every(ever, groups)} have more work than their limit in one ${unit} or more`,
         inside.length === 1,
       ),
       nodes(often),
-      `The rows are the ${count(ever, noun)}, with the number of ${unit}s and the highest value.${rule}`,
+      `The rows are the ${things(ever)}, with the number of ${unit}s and the highest value.${rule}`,
       [`Number of ${unit}s above the limit`, `Highest ${withUnit(load)}`],
-      often.map((r) => rowOf(r.group, r.k, number(Math.max(...r.v)))),
+      often.map((r) => rowOf(atlas, r.group, r.k, number(Math.max(...r.v)))),
     ),
   )
   return out
@@ -334,13 +345,16 @@ const score: Teller = (t) => {
   const stages = (item.data.stages as Stage[] | undefined) ?? []
   const unit = typeof item.data.unit === 'string' ? item.data.unit : 'step'
   const all = atlas.domains
-  const kind = atlas.topLevel
-  const Kind = upper(kind)
-  const text = (words: string, named = true) => told(t, words, { named, level: false })
-  const row = (s: (typeof notes)[number]) => rowOf(s.node, s.node.domain.name, round(s.start), round(s.end))
+  const top = topNoun(atlas)
+  const [kind, kinds] = top
+  const domains = counting(top)
+  const Kind = capital(kind)
+  const text = (words: string, named = true) => told(t, words, named)
+  const row = (s: (typeof notes)[number]) =>
+    rowOf(atlas, s.node, rowName(atlas, s.node.domain), round(s.start), round(s.end))
   const round = (v: number) => Math.round(v * 100) / 100
   const columns = [Kind, `Start (${unit}s)`, `End (${unit}s)`]
-  const note = combinedNote(t, 'A step at a lower level stands at this level.')
+  const note = combinedNote(t)
   const out: Headline[] = []
 
   // Each part of the time in which the same steps are at work.
@@ -378,7 +392,7 @@ const score: Teller = (t) => {
     const [from, to] = [Math.floor(first.a) + 1, Math.ceil(first.b)]
     const place =
       names.size === 1 && stage
-        ? ` in the stage "${stage}"`
+        ? ` in the stage “${stage}”`
         : found.length === 1
           ? from >= to
             ? ` in ${unit} ${from}`
@@ -388,12 +402,12 @@ const score: Teller = (t) => {
       say(
         fit(
           text(
-            `${item.name} needs ${part(size, all.length, kind)} at the same time${place && ','}${place}`,
+            `${plain(item.name)} needs ${part(size, all.length, top)} at the same time${place && ','}${place}`,
           ),
-          text(`${item.name} needs ${part(size, all.length, kind)} at the same time`),
+          text(`${plain(item.name)} needs ${part(size, all.length, top)} at the same time`),
         ),
         first.on.map((s) => s.node),
-        `The rows are the steps between ${unit} ${round(first.a)} and ${unit} ${round(first.b)}. They are in ${count(size, kind)}.${found.length > 1 ? ` There are ${found.length} such times.` : ''}${note}`,
+        `The rows are the steps between ${unit} ${round(first.a)} and ${unit} ${round(first.b)}. They are in ${domains(size)}.${found.length > 1 ? ` There are ${found.length} such times.` : ''}${note}`,
         columns,
         [...first.on].sort((a, b) => a.node.index - b.node.index).map(row),
       ),
@@ -407,9 +421,9 @@ const score: Teller = (t) => {
   if (own.length === 1)
     shares.push(
       say(
-        text(`${item.name} stays in one ${kind}: ${nameOf(atlas, own[0].d)}`),
+        text(`${plain(item.name)} stays in one ${kind}: ${nameOf(atlas, own[0].d)}`),
         [own[0].d],
-        `Each row is one step of ${item.name}.${note}`,
+        `Each row is one step of ${plain(item.name)}.${note}`,
         columns,
         notes.map(row),
       ),
@@ -428,17 +442,17 @@ const score: Teller = (t) => {
         say(
           most.all.length === 1
             ? fit(
-                text(`${names} does ${steps} of ${item.name}, more than any other ${kind}`),
-                text(`${names} does ${steps} of ${item.name}`),
+                text(`${names} does ${steps} of ${plain(item.name)}, more than any other ${kind}`),
+                text(`${names} does ${steps} of ${plain(item.name)}`),
               )
             : fit(
-                text(`${names} each do ${steps} of ${item.name}, the most of all`),
-                text(`${names} each do ${steps} of ${item.name}`),
+                text(`${names} each do ${steps} of ${plain(item.name)}, the most of all`),
+                text(`${names} each do ${steps} of ${plain(item.name)}`),
               ),
           most.all.map((x) => x.d),
-          `Each row is a ${kind}, with the number of its steps in ${item.name}. Their sum is ${notes.length}.${note}`,
+          `Each row is a ${kind}, with the number of its steps in ${plain(item.name)}. Their sum is ${notes.length}.${note}`,
           ['Steps'],
-          own.map((x) => rowOf(x.d, x.own.length)),
+          own.map((x) => rowOf(atlas, x.d, x.own.length)),
         ),
       )
     }
@@ -449,7 +463,7 @@ const score: Teller = (t) => {
     out.push(
       ...shares,
       say(
-        text(`${item.name} never needs two ${kind}s at the same time`),
+        text(`${plain(item.name)} never needs two ${kinds} at the same time`),
         notes.map((s) => s.node),
         `Each row is one step, in the order of the start.${note}`,
         columns,
@@ -462,11 +476,11 @@ const score: Teller = (t) => {
     out.push(
       say(
         text(
-          `the longest step of ${item.name} is ${nameOf(atlas, long.all[0].node)}: ${decimal(round(long.most))} of ${count(round(t1 - t0), unit)}`,
+          `the longest step of ${plain(item.name)} is ${nameOf(atlas, long.all[0].node)}: ${decimal(round(long.most))} of ${count(round(t1 - t0), unit)}`,
           false,
         ),
         [long.all[0].node],
-        `Each row is one step, the longest one first. ${item.name} goes from ${unit} ${round(t0)} to ${unit} ${round(t1)}.${note}`,
+        `Each row is one step, the longest one first. ${plain(item.name)} goes from ${unit} ${round(t0)} to ${unit} ${round(t1)}.${note}`,
         [...columns, `Time (${unit}s)`],
         [...notes]
           .sort((a, b) => b.end - b.start - (a.end - a.start))
@@ -481,18 +495,18 @@ const score: Teller = (t) => {
           ...(silent.length < 4
             ? [
                 text(
-                  `${listed(namesOf(atlas, silent))} ${one(silent.length, 'has', 'have')} no step in ${item.name}`,
+                  `${listed(namesOf(atlas, silent))} ${one(silent.length, 'has', 'have')} no step in ${plain(item.name)}`,
                 ),
               ]
             : []),
           text(
-            `${silent.length} of ${count(all.length, kind)} ${one(silent.length, 'has', 'have')} no step in ${item.name}`,
+            `${silent.length} of ${domains(all.length)} ${one(silent.length, 'has', 'have')} no step in ${plain(item.name)}`,
           ),
         ),
         silent,
-        `The rows are the ${kind}s without a step in ${item.name}.${note}`,
+        `The rows are the ${kinds} without a step in ${plain(item.name)}.${note}`,
         [],
-        silent.map((d) => rowOf(d)),
+        silent.map((d) => rowOf(atlas, d)),
       ),
     )
   return out
@@ -537,7 +551,9 @@ const loom: Teller = (t) => {
   const slots = timed.length ? Math.floor(last / long + 1e-9) - Math.floor(first / long) + 1 : 1
   const many = atlas.groups.length > 44
   const columns = many ? atlas.domains : atlas.groups
-  const noun = many ? atlas.topLevel : groupNoun(t)
+  const place = many ? topNoun(atlas) : groupNoun(atlas)
+  const [noun, nouns] = place
+  const things = counting(place)
   const touches = (i: Item, c: Node) => i.nodes.some((l) => (many ? l.domain : l.group) === c)
   const runs = (i: Item, a: number, b: number) =>
     i.start === undefined ||
@@ -551,11 +567,11 @@ const loom: Teller = (t) => {
       here: items.filter((i) => runs(i, a, a + long)),
     }
   })
-  const text = (words: string, named = false) => told(t, words, { named, level: false })
-  const word = itemNoun(set, 'programme')
-  const programmes = (n: number) => count(n, word)
+  const text = (s: string, named = false) => told(t, s, named)
+  const [word, words] = itemNoun(set, 'programmes')
+  const programmes = (n: number) => decimal(n) + ' ' + (n === 1 ? word : words)
   const how = (rule: string) =>
-    `${rule} One period of the picture is one ${unit}.${timed.length < items.length ? ` ${count(items.length - timed.length, word)} without a start or an end ${one(items.length - timed.length, 'counts', 'count')} at all times.` : ''}`
+    `${rule} One period of the picture is one ${unit}.${timed.length < items.length ? ` ${programmes(items.length - timed.length)} without a start or an end ${one(items.length - timed.length, 'counts', 'count')} at all times.` : ''}`
   const out: Headline[] = []
   const load = columns
     .map((c) => {
@@ -566,16 +582,17 @@ const loom: Teller = (t) => {
     .filter((x) => x.most > 0)
     .sort((a, b) => b.most - a.most)
   const top = tops(load, (x) => x.most)
-  const names = `${upper(word)}s in it`
+  const names = `${capital(words)} in it`
   const full = load.map((x) =>
     rowOf(
+      atlas,
       x.c,
       x.most,
       x.at.map((p) => p.name).join('; '),
       [...new Set(x.at.flatMap((p) => p.own.map((i) => i.name)))].join('; '),
     ),
   )
-  const heads = [`Most ${word}s in one ${unit}`, upper(unit), names]
+  const heads = [`Most ${words} in one ${unit}`, capital(unit), names]
   if (top.most > 1 && top.all.length === 1) {
     const [x] = top.all
     // A programme can end before another one starts in the same quarter, and then they are not at the same time.
@@ -585,7 +602,7 @@ const loom: Teller = (t) => {
       ),
     )
     const same = together.length ? together : x.at
-    const when = same.length < 3 ? ` in ${listed(same.map((p) => p.name))}` : ''
+    const when = same.length < 3 ? ` in ${itemNames(same)}` : ''
     const name = nameOf(atlas, x.c)
     out.push(
       say(
@@ -620,15 +637,21 @@ const loom: Teller = (t) => {
       say(
         fit(
           ...(top.all.length < 4
-            ? [text(`${programmes(top.most)} change each of ${list} in the same ${unit}`, true)]
+            ? [
+                text(
+                  `${list} each have ${programmes(top.most)} in the same ${unit}, the most of all`,
+                  true,
+                ),
+                text(`${list} each have ${programmes(top.most)} in the same ${unit}`, true),
+              ]
             : []),
           text(
-            `${count(top.all.length, noun)} each have ${programmes(top.most)} in the same ${unit}, the most of all`,
+            `${things(top.all.length)} each have ${programmes(top.most)} in the same ${unit}, the most of all`,
             true,
           ),
         ),
         top.all.map((x) => x.c),
-        how(`Each row is a ${noun}, with the most ${word}s that change it in one ${unit}.`),
+        how(`Each row is a ${noun}, with the most ${words} that change it in one ${unit}.`),
         heads,
         full,
       ),
@@ -636,9 +659,9 @@ const loom: Teller = (t) => {
   } else if (top.most === 1 && items.length > 1)
     out.push(
       say(
-        text(`no two ${word}s change the same ${noun} in the same ${unit}`),
+        text(`no two ${words} change the same ${noun} in the same ${unit}`),
         [],
-        how(`Each row is a ${noun}, with the most ${word}s that change it in one ${unit}.`),
+        how(`Each row is a ${noun}, with the most ${words} that change it in one ${unit}.`),
         heads,
         full,
       ),
@@ -648,12 +671,12 @@ const loom: Teller = (t) => {
     out.push(
       say(
         text(
-          `${part(crowded.length, columns.length, noun)} have three ${word}s or more in the same ${unit}`,
+          `${part(crowded.length, columns.length, place)} have three ${words} or more in the same ${unit}`,
           true,
         ),
         crowded.map((x) => x.c),
         how(
-          `The rows are the ${count(crowded.length, noun)}, with the most ${word}s that change each one in one ${unit}.`,
+          `The rows are the ${things(crowded.length)}, with the most ${words} that change each one in one ${unit}.`,
         ),
         heads,
         full.slice(0, crowded.length),
@@ -661,16 +684,16 @@ const loom: Teller = (t) => {
     )
   const busy = tops(periods, (p) => p.here.length)
   if (busy.most > 1 && busy.all.length < 3 && periods.length > 2) {
-    const when = listed(busy.all.map((p) => p.name))
+    const when = itemNames(busy.all)
     out.push(
       say(
         text(
-          `${when} ${one(busy.all.length, `is the busiest ${unit}`, `are the busiest ${unit}s`)}, with ${part(busy.most, items.length, word)}${busy.all.length > 1 ? ' in each' : ''}`,
+          `${when} ${one(busy.all.length, `is the busiest ${unit}`, `are the busiest ${unit}s`)}, with ${part(busy.most, items.length, [word, words])}${busy.all.length > 1 ? ' in each' : ''}`,
           true,
         ),
         [],
-        how(`Each row is one ${unit}, with the number of ${word}s that run in it.`),
-        [`Number of ${word}s`],
+        how(`Each row is one ${unit}, with the number of ${words} that run in it.`),
+        [`Number of ${words}`],
         periods.map((p) => ({ name: p.name, values: [p.here.length] })),
       ),
     )
@@ -681,18 +704,18 @@ const loom: Teller = (t) => {
       say(
         fit(
           ...(calm.length < 4 ? [text(`no ${word} changes ${listed(namesOf(atlas, calm))}`)] : []),
-          text(`no ${word} changes ${calm.length} of the ${count(columns.length, noun)}`),
+          text(`no ${word} changes ${calm.length} of the ${things(columns.length)}`),
         ),
         calm,
-        `The rows are the ${count(calm.length, noun)} without a ${word}.`,
+        `The rows are the ${things(calm.length)} without a ${word}.`,
         [],
-        calm.map((c) => rowOf(c)),
+        calm.map((c) => rowOf(atlas, c)),
       ),
     )
   return out
 }
 
-const kinds = [
+const changeKinds = [
   ['added', 'new'],
   ['removed', 'gone'],
   ['renamed', 'renamed'],
@@ -715,12 +738,14 @@ const redline: Teller = (t) => {
   const values = atlas.memo('headline values', () =>
     compareValues(before, after).filter((v) => v.steps.length),
   )
-  const text = (words: string, named = false) => told(t, words, { named, level: false })
+  const text = (words: string, named = false) => told(t, words, named)
+  const capabilities = counting(['capability', 'capabilities'])
+  const top = topNoun(after)
   const levels = t.combined ? ' The rows are from all levels of the model.' : ''
   const see = (ids: readonly string[]) => [...new Set(ids.flatMap((id) => atlas.visible(id) ?? []))]
   const out: Headline[] = []
   const changed = new Set(values.flatMap((v) => v.steps.map((s) => s.id)))
-  const parts = kinds.flatMap(([kind, word]) => {
+  const parts = changeKinds.flatMap(([kind, word]) => {
     const n = changes.filter((c) => c.kind === kind).length
     return n ? [`${decimal(n)} ${word}`] : []
   })
@@ -736,7 +761,7 @@ const redline: Teller = (t) => {
     list.map((c) => ({
       id: c.id,
       name: c.name,
-      values: [kinds.find(([k]) => k === c.kind)![1], where(c)],
+      values: [changeKinds.find(([k]) => k === c.kind)![1], where(c)],
     }))
   const columns = ['Change', 'Detail']
   const only = changes.length === 1 ? changes[0] : undefined
@@ -746,16 +771,13 @@ const redline: Teller = (t) => {
         only
           ? fit(
               text(
-                `one change since the earlier version: ${only.name} is ${kinds.find(([k]) => k === only.kind)![1]}`,
+                `one change since the earlier version: ${plain(only.name)} is ${changeKinds.find(([k]) => k === only.kind)![1]}`,
               ),
               text(`one change since the earlier version: ${parts[0]}`),
             )
           : fit(
-              text(
-                `${count(changes.length, 'change')} since the earlier version: ${listed(parts, 4)}`,
-                true,
-              ),
-              text(`${count(changes.length, 'change')}: ${listed(parts, 4)}`, true),
+              text(`${count(changes.length, 'change')} since the earlier version: ${join(parts)}`, true),
+              text(`${count(changes.length, 'change')}: ${join(parts)}`, true),
             ),
         see(changes.map((c) => c.id)),
         `Each row is one change to the tree of capabilities. One capability can have two changes.${levels}${changed.size ? ` ${capabilities(changed.size)} also ${one(changed.size, 'has', 'have')} a new value.` : ''}`,
@@ -842,13 +864,16 @@ const redline: Teller = (t) => {
         say(
           fit(
             text(
-              `${decimal(most)} of the ${count(changes.length, 'change')} are in ${all[0].name}, more than in any other ${after.topLevel}`,
+              `${decimal(most)} of the ${count(changes.length, 'change')} are in ${all[0].node ? nameOf(after, all[0].node) : plain(all[0].name)}, more than in any other ${top[0]}`,
               true,
             ),
-            text(`${decimal(most)} of the ${count(changes.length, 'change')} are in ${all[0].name}`, true),
+            text(
+              `${decimal(most)} of the ${count(changes.length, 'change')} are in ${all[0].node ? nameOf(after, all[0].node) : plain(all[0].name)}`,
+              true,
+            ),
           ),
           see(all[0].list.map((c) => c.id)),
-          `Each row is a ${after.topLevel}, with its number of changes. A capability that is gone counts where it was.${levels}`,
+          `Each row is a ${top[0]}, with its number of changes. A capability that is gone counts where it was.${levels}`,
           ['Changes'],
           [...domains]
             .sort((a, b) => b[1].list.length - a[1].list.length)
@@ -856,12 +881,12 @@ const redline: Teller = (t) => {
         ),
       )
   }
-  for (const [kind, word] of kinds.slice(0, 2)) {
+  for (const [kind, word] of changeKinds.slice(0, 2)) {
     const list = changes.filter((c) => c.kind === kind)
     if (list.length && list.length < 4 && changes.length > 1)
       out.push(
         say(
-          text(`${listed(list.map((c) => c.name))} ${one(list.length, 'is', 'are')} ${word}`, true),
+          text(`${itemNames(list)} ${one(list.length, 'is', 'are')} ${word}`, true),
           see(list.map((c) => c.id)),
           `The rows are the ${capabilities(list.length)} that ${one(list.length, 'is', 'are')} ${word} since the earlier version.${levels}`,
           columns,
@@ -889,18 +914,12 @@ const zipper: Teller = (t) => {
       : [{ group, a, b, v: decision ? verdict(atlas.value(decision, group)) : ('open' as const) }]
   })
   if (!rows.length) return []
-  const noun = groupNoun(
-    t,
+  const groups = groupNoun(
+    atlas,
     rows.map((r) => r.group),
   )
-  const open = openedOf(t)
-  const level = t.combined ? depthOf(t, rows[0].group) : 0
-  const place = [
-    ...(open ? ['In ' + open] : []),
-    ...(level ? [`${open ? 'at' : 'At'} level ${level}`] : []),
-  ]
-  const text = (words: string, named = false) =>
-    place.length ? `${place.join(', ')}, ${words}` : named ? words : upper(words)
+  const [noun, nouns] = groups
+  const text = (words: string, named = false) => told(t, words, named)
   const nodes = (list: readonly { group: Node }[]) =>
     seenAs(
       t,
@@ -910,6 +929,7 @@ const zipper: Teller = (t) => {
   const words = { ours: 'keep ours', theirs: 'use theirs', new: 'build new', open: 'open' }
   const row = (r: (typeof rows)[number]) =>
     rowOf(
+      atlas,
       r.group,
       ...(decision ? [words[r.v]] : []),
       Math.round(r.a * 100) / 100,
@@ -920,9 +940,13 @@ const zipper: Teller = (t) => {
     (noun === 'capability'
       ? ''
       : ` The value of a ${noun} is the mean of its capabilities${decision ? ', and its decision is the one that most of them have' : ''}.`) +
-    (deep ? ' The picture shows one line for each domain, and this counts the level below it.' : '')
+    (deep
+      ? ` The picture shows one line for each ${topNoun(atlas)[0]}, and this counts the ${nouns} inside.`
+      : '')
   const of = (v: 'ours' | 'theirs' | 'new' | 'open') => rows.filter((r) => r.v === v)
-  const things = count(rows.length, noun)
+  const things = counting(groups)(rows.length)
+  // The label is the name of the other organisation, such as "Partner bank", or only the name of a score.
+  const partner = /maturity|score|level|rating|theirs/i.test(theirs.label) ? '' : plain(theirs.label)
   const out: Headline[] = []
   if (decision) {
     const [keep, use, build, left] = [
@@ -934,9 +958,9 @@ const zipper: Teller = (t) => {
     const done = rows.length - left
     const all =
       keep === rows.length
-        ? `we keep ours in ${part(keep, keep, noun)}`
+        ? `we keep ours in ${part(keep, keep, groups)}`
         : use === rows.length
-          ? `we use theirs in ${part(use, use, noun)}`
+          ? `we use theirs in ${part(use, use, groups)}`
           : undefined
     const parts = [
       ...(keep ? [`keep ours in ${keep}`] : []),
@@ -946,15 +970,26 @@ const zipper: Teller = (t) => {
     out.push(
       say(
         !done
-          ? text(`none of the ${things} has a decision`)
+          ? text(
+              rows.length < 2
+                ? `the only ${noun} has no decision`
+                : `${none(rows.length, groups)} has a decision`,
+            )
           : all
             ? text(all)
             : fit(
+                ...(partner
+                  ? [
+                      text(
+                        `with ${partner}, we ${join([`keep ours in ${keep} of ${things}`, ...(use ? [`use theirs in ${use}`] : []), ...(build ? [`build new in ${build}`] : [])])}${left ? `, and ${left} ${one(left, 'is', 'are')} open` : ''}`,
+                      ),
+                    ]
+                  : []),
                 text(
-                  `of ${things}, we ${listed(parts)}${left ? `, and ${left} ${one(left, 'is', 'are')} open` : ''}`,
+                  `of ${things}, we ${join(parts)}${left ? `, and ${left} ${one(left, 'is', 'are')} open` : ''}`,
                 ),
                 text(
-                  `${done} of ${things} ${one(done, 'has', 'have')} a decision: ${listed([
+                  `${done} of ${things} ${one(done, 'has', 'have')} a decision: ${join([
                     ...(keep ? [`${keep} ours`] : []),
                     ...(use ? [`${use} theirs`] : []),
                     ...(build ? [`${build} new`] : []),
@@ -987,11 +1022,11 @@ const zipper: Teller = (t) => {
                 ]
               : []),
             text(
-              `the decision is for the weaker side in ${weak.length} of the ${done} ${count(2, noun).slice(2)} that have one`,
+              `the decision is for the weaker side in ${weak.length} of the ${done} ${nouns} that have one`,
             ),
           ),
           nodes(weak),
-          `The rows are the ${count(weak.length, noun)} for which the other side has the higher ${lower(ours.label)}.${note}`,
+          `The rows are the ${counting(groups)(weak.length)} for which the other side has the higher ${lower(ours.label)}.${note}`,
           columns,
           [...weak].sort((p, q) => Math.abs(q.a - q.b) - Math.abs(p.a - p.b)).map(row),
         ),
@@ -1009,7 +1044,7 @@ const zipper: Teller = (t) => {
             text(`the easiest open decision is ${nameOf(atlas, r.group)}`),
           ),
           nodes([r]),
-          `The rows are the ${count(left, noun)} without a decision, the largest difference first.${note}`,
+          `The rows are the ${counting(groups)(left)} without a decision, the largest difference first.${note}`,
           columns,
           [...of('open')].sort((p, q) => Math.abs(q.a - q.b) - Math.abs(p.a - p.b)).map(row),
         ),
@@ -1023,9 +1058,9 @@ const zipper: Teller = (t) => {
     out.push(
       say(
         better.length === rows.length
-          ? text(`ours is the stronger side in ${part(rows.length, rows.length, noun)}`)
+          ? text(`ours is the stronger side in ${part(rows.length, rows.length, groups)}`)
           : worse.length === rows.length
-            ? text(`theirs is the stronger side in ${part(rows.length, rows.length, noun)}`)
+            ? text(`theirs is the stronger side in ${part(rows.length, rows.length, groups)}`)
             : better.length && worse.length
               ? fit(
                   text(
@@ -1045,7 +1080,7 @@ const zipper: Teller = (t) => {
   else
     out.push(
       say(
-        text(`both sides are equally strong in ${part(rows.length, rows.length, noun)}`),
+        text(`both sides are equally strong in ${part(rows.length, rows.length, groups)}`),
         nodes(rows),
         `Each row is a ${noun} with ${lower(ours.label)} on both sides.${note}`,
         columns,
@@ -1055,56 +1090,119 @@ const zipper: Teller = (t) => {
   return out
 }
 
-/** The gaps to the target, and the ones that no programme changes. */
-const eyes: Teller = (t) => {
-  const { atlas } = t
-  const set = t.set('programmes')!
-  const now = t.measure('maturity'),
-    goal = t.measure('target'),
-    importance = t.maybe('importance')
-  const items = set.items.filter((i) => i.nodes.length)
+/** What the programmes do with the gaps to the target, at one level of the model. */
+function gapsOf(t: Telling, s: Data, [value, target]: readonly [string, string]) {
+  const { atlas } = s
+  const now = s.measure(value),
+    goal = s.measure(target),
+    importance = s.maybe('importance')
+  const items = atlas.sets.get(t.set('programmes')!.id)!.items.filter((i) => i.nodes.length)
+  const works = new Map<Node, Item[]>()
+  for (const i of items) for (const n of i.nodes) works.set(n, [...(works.get(n) ?? []), i])
   const who = atlas.leaves.map((node) => {
     const a = now.of(node),
       b = goal.of(node)
-    const gap = a === undefined || b === undefined ? undefined : Math.max(0, b - a)
+    // The computer makes 4.2 - 4.2 a very small number sometimes.
+    const gap = a === undefined || b === undefined ? undefined : Math.max(0, round9(b - a))
     return {
       node,
-      own: items.filter((i) => i.nodes.includes(node)),
+      own: works.get(node) ?? [],
       gap,
       need: (gap ?? 0) * (importance ? (importance.of(node) ?? 0) : 1),
     }
   })
-  type Who = (typeof who)[number]
-  const word = itemNoun(set, 'programme')
-  const text = (words: string, named = false) => told(t, words, { named })
-  const note = combinedNote(t)
-  const nodes = (list: readonly Who[]) => list.map((w) => w.node)
-  const columns = [withUnit(now), withUnit(goal), ...(importance ? [importance.label] : [])]
-  const row = (w: Who, ...more: ProofRow['values']) =>
-    rowOf(w.node, ...more, now.of(w.node), goal.of(w.node), ...(importance ? [importance.of(w.node)] : []))
-  const heavy = (list: readonly Who[]) =>
+  const heavy = (list: readonly (typeof who)[number][]) =>
     [...list].sort((a, b) => b.need - a.need || a.node.index - b.node.index)
   const gaps = who.filter((w) => w.gap)
-  const known = who.filter((w) => w.gap !== undefined).length
-  if (!known) return []
-  if (!gaps.length)
-    return [
-      say(
-        text(
-          known === who.length
-            ? 'no capability has a gap to its target'
-            : `none of the ${capabilities(known)} with a known gap is below its target`,
-        ),
-        [],
-        `The gap is ${lower(goal.label)} minus ${lower(now.label)}.${note}`,
-        columns,
-        who.filter((w) => w.gap !== undefined).map((w) => row(w)),
+  const known = who.filter((w) => w.gap !== undefined)
+  const noun = leafNoun(atlas),
+    combined = isCombined(atlas)
+  const things = counting(noun)
+  const missing = who.length - known.length
+  const lost = missing
+    ? ` ${things(missing)} without one of these values ${one(missing, 'does', 'do')} not count.`
+    : ''
+  return {
+    ...{ atlas, now, goal, importance, items, who, gaps, known, heavy, noun, things, combined, missing },
+    dark: heavy(gaps.filter((w) => !w.own.length)),
+    /** `below their target`, and for a mean value, that it is one. */
+    below: (n: number) =>
+      `${combined ? `that ${one(n, 'is', 'are')} on average ` : ''}below ${one(n, 'its', 'their')} target`,
+    rule:
+      ` A gap is ${lower(goal.label)} minus ${lower(now.label)}, when it is above 0.${lost}` +
+      (atlas === t.atlas ? valueNote(t, now, goal) : countedBelow(t, noun)),
+    columns: [withUnit(now), withUnit(goal), 'Gap', ...(importance ? [importance.label] : [])],
+    row: (w: (typeof who)[number], ...first: ProofRow['values']) =>
+      rowOf(
+        atlas,
+        w.node,
+        ...first,
+        now.of(w.node),
+        goal.of(w.node),
+        w.gap,
+        ...(importance ? [importance.of(w.node)] : []),
       ),
-    ]
-  const missing = who.length - known
-  const rule = ` A gap is ${lower(goal.label)} above ${lower(now.label)}.${missing ? ` ${capabilities(missing)} without one of these values ${one(missing, 'does', 'do')} not count.` : ''}${note}`
-  const dark = heavy(gaps.filter((w) => !w.own.length))
-  const all = count(gaps.length, 'gap')
+  }
+}
+const round9 = (v: number) => Math.round(v * 1e9) / 1e9
+/** What to say when a sentence counts a deeper level than the picture. */
+const countedBelow = (t: Telling, [, many]: Noun) =>
+  ` This counts the ${many}${/ \d+$/.test(many) ? '' : ' at the last level'}, and the picture combines them into ${counting(leafNoun(t.atlas))(t.atlas.leaves.length)}.`
+
+/** The gaps to the target, and the ones that no programme changes. */
+const eyes: Teller = (t) => {
+  const set = t.set('programmes')!
+  const [word, words] = itemNoun(set, 'programmes')
+  const keys = ['maturity', 'target'] as const
+  const g = gapsOf(t, t, keys)
+  type Who = (typeof g.who)[number]
+  const { atlas, now, goal, importance, items, gaps, known, dark, noun, things } = g
+  const text = (s: string, named = false) => told(t, s, named)
+  const nodes = (list: readonly Who[]) => list.map((w) => w.node)
+  if (!known.length) return []
+  const main = (x: typeof g): Headline => {
+    const { gaps, dark, things, below, rule, columns, row } = x
+    const n = gaps.length
+    const seen = (list: readonly Who[]) => (x === g ? nodes(list) : seenAs(t, nodes(list)))
+    if (!n)
+      return say(
+        x.missing
+          ? text(`none of the ${things(x.known.length)} with both values is below its target`)
+          : text(`no ${x.noun[0]} is below its target`),
+        [],
+        `Each row has both values, and no gap.${rule}`,
+        columns,
+        x.known.map((w) => row(w)),
+      )
+    return say(
+      !dark.length
+        ? n === 1
+          ? text(
+              `a ${word} works on the only ${x.noun[0]} below its target: ${nameOf(x.atlas, gaps[0].node)}`,
+            )
+          : text(`a ${word} works on ${n === 2 ? 'both' : `each of the ${n}`} ${x.noun[1]} ${below(2)}`)
+        : n === 1
+          ? text(
+              `no ${word} works on the only ${x.noun[0]} below its target: ${nameOf(x.atlas, dark[0].node)}`,
+            )
+          : dark.length === n
+            ? text(
+                n === 2
+                  ? `no ${word} works on the two ${x.noun[1]} ${below(2)}`
+                  : `no ${word} works on any of the ${things(n)} ${below(2)}`,
+              )
+            : text(`no ${word} works on ${decimal(dark.length)} of the ${things(n)} ${below(2)}`),
+      seen(dark.length ? dark : gaps),
+      dark.length
+        ? `The rows are the ${things(dark.length)} with a gap that no ${word} changes.${rule}`
+        : `Each row has a gap, and the number of ${words} that change it.${rule}`,
+      dark.length ? columns : [capital(words), ...columns],
+      dark.length ? dark.map((w) => row(w)) : x.heavy(gaps).map((w) => row(w, w.own.length)),
+    )
+  }
+  const s = last(t, 'maturity', 'target')
+  const deep = s.drawn ? undefined : gapsOf(t, s, keys)
+  if (!gaps.length) return deep?.gaps.length ? [main(deep), main(g)] : [main(g)]
   const out: Headline[] = []
 
   const timed = items.filter((i) => i.start !== undefined && i.end !== undefined)
@@ -1112,150 +1210,153 @@ const eyes: Teller = (t) => {
   if (set.dated && timed.length && step > 0) {
     const at = Math.floor(Math.min(...timed.map((i) => i.start!))) + step - 1
     const cold = (i: Item) => i.start !== undefined && i.end !== undefined && i.start >= at + 1
-    const out1 = (i: Item) => i.start !== undefined && i.end !== undefined && !cold(i) && i.end < at
-    const burns = gaps.filter((w) => w.own.some((i) => !cold(i) && !out1(i)))
+    const ended = (i: Item) => i.start !== undefined && i.end !== undefined && !cold(i) && i.end < at
+    const burns = gaps.filter((w) => w.own.some((i) => !cold(i) && !ended(i)))
     const waits = gaps.filter((w) => w.own.some(cold) && !burns.includes(w))
-    const work = heavy(burns)
+    const all = gaps.length === 1 ? `the only ${noun[0]}` : `the ${things(gaps.length)}`
+    const works = `in ${month(at)}, ${burns.length ? 'a' : 'no'} ${word} works on ${gaps.length === 1 ? all : `${burns.length || 'any'} of ${all}`} ${g.below(gaps.length)}`
     out.push(
       say(
         fit(
           text(
-            `in ${month(at)}, a ${word} works on ${burns.length} of the ${all}, and ${waits.length} ${one(waits.length, 'waits', 'wait')} for a later one`,
+            `${works}, and ${waits.length || 'none'} ${one(Math.max(1, waits.length), 'waits', 'wait')} for a later one`,
           ),
-          text(`in ${month(at)}, a ${word} works on ${burns.length} of the ${all}`),
+          text(works),
         ),
-        nodes([...work, ...waits]),
-        `The rows are the gaps with a ${word} that runs in ${month(at)}, and after them the ${waits.length} that only a later one changes.${rule}`,
-        ['State', ...columns],
-        [...work.map((w) => row(w, 'in work')), ...heavy(waits).map((w) => row(w, 'waits'))],
+        nodes([...g.heavy(burns), ...waits]),
+        `The rows have a gap and a ${word} that runs in ${month(at)}. After them come the ${waits.length} that only a later one changes.${g.rule}`,
+        ['State', ...g.columns],
+        [
+          ...g.heavy(burns).map((w) => g.row(w, 'in work')),
+          ...g.heavy(waits).map((w) => g.row(w, 'waits')),
+        ],
       ),
     )
   }
-  out.push(
-    say(
-      !dark.length
-        ? gaps.length === 1
-          ? text(`a ${word} works on the only gap to the target: ${nameOf(atlas, gaps[0].node)}`)
-          : text(`a ${word} works on each of the ${all} to the target`)
-        : gaps.length === 1
-          ? text(`nobody works on the only gap to the target: ${nameOf(atlas, dark[0].node)}`)
-          : dark.length === gaps.length
-            ? text(`nobody works on any of the ${all} to the target`)
-            : text(`nobody works on ${dark.length} of the ${all} to the target`),
-      nodes(dark.length ? dark : gaps),
-      dark.length
-        ? `The rows are the ${count(dark.length, 'gap')} that no ${word} changes.${rule}`
-        : `Each row is a gap, with the number of ${word}s that change it.${rule}`,
-      dark.length ? columns : [`${upper(word)}s`, ...columns],
-      dark.length ? dark.map((w) => row(w)) : heavy(gaps).map((w) => row(w, w.own.length)),
-    ),
-  )
+  if (deep?.gaps.length && !out.length) out.push(main(deep))
+  out.push(main(g))
   if (dark.length > 1) {
     const top = tops(dark, (w) => w.need)
     const kind = importance ? 'most important' : 'largest'
     const [w] = top.all
+    const from = `from ${now.text(now.of(w.node))} to ${goal.text(goal.of(w.node))}`
     if (top.all.length < 4 && top.most > 0)
       out.push(
         say(
           top.all.length === 1
             ? fit(
-                text(
-                  `the ${kind} gap that nobody works on is ${nameOf(atlas, w.node)}: from ${now.text(now.of(w.node))} to ${goal.text(goal.of(w.node))}`,
-                ),
-                text(`the ${kind} gap that nobody works on is ${nameOf(atlas, w.node)}`),
+                text(`the ${kind} gap without a ${word} is ${nameOf(atlas, w.node)}: ${from}`),
+                text(`the ${kind} gap without a ${word} is ${nameOf(atlas, w.node)}`),
               )
-            : text(`the ${kind} gaps that nobody works on are ${listed(namesOf(atlas, nodes(top.all)))}`),
+            : text(`the ${kind} gaps without a ${word} are ${listed(namesOf(atlas, nodes(top.all)))}`),
           nodes(top.all),
-          `The rows are in the order of the gap${importance ? `, multiplied by ${lower(importance.label)}` : ''}.${rule}`,
-          columns,
-          dark.map((x) => row(x)),
+          `The rows are in the order of the gap${importance ? `, multiplied by the ${lower(importance.label)}` : ''}.${g.rule}`,
+          g.columns,
+          dark.map((x) => g.row(x)),
         ),
       )
   }
-  const done = who.filter((w) => w.gap === 0 && w.own.length)
+  const done = g.who.filter((w) => w.gap === 0 && w.own.length)
   if (done.length)
     out.push(
       say(
         text(
-          `${capabilities(done.length)} at the target ${one(done.length, 'has', 'have')} a ${word}, and ${dark.length ? `${count(dark.length, 'gap')} ${one(dark.length, 'has', 'have')} none` : 'each gap has one too'}`,
+          dark.length
+            ? `${things(done.length)} at the target ${one(done.length, 'has', 'have')} a ${word}, and ${decimal(dark.length)} below it ${one(dark.length, 'has', 'have')} none`
+            : `${things(done.length)} at the target ${one(done.length, 'has', 'have')} a ${word}, and so has each one below it`,
           true,
         ),
         nodes(done),
-        `The rows are the ${capabilities(done.length)} at the target that a ${word} changes.${rule}`,
-        [`${upper(word)}s`, ...columns],
-        done.map((w) => row(w, w.own.map((i) => i.name).join('; '))),
+        `The rows are the ${things(done.length)} at the target or above it that a ${word} changes.${g.rule}`,
+        [capital(words), ...g.columns],
+        done.map((w) => g.row(w, w.own.map((i) => i.name).join('; '))),
       ),
     )
+  const top = topNoun(atlas)
   const byDomain = atlas.domains.map((d) => ({ d, own: dark.filter((w) => w.node.domain === d) }))
   const most = tops(byDomain, (x) => x.own.length)
-  if (dark.length > 3 && most.all.length === 1 && byDomain.length > 1)
+  if (dark.length > 3 && most.all.length === 1 && byDomain.length > 1) {
+    const [{ d, own }] = most.all
     out.push(
       say(
-        fit(
-          ...(most.most < dark.length
-            ? [
-                text(
-                  `${most.most} of the ${dark.length} gaps that nobody works on are in ${nameOf(atlas, most.all[0].d)}, the most of all`,
-                  true,
-                ),
-              ]
-            : []),
-          text(
-            `${most.most < dark.length ? `${most.most} of the ${dark.length}` : `all ${dark.length}`} gaps that nobody works on are in ${nameOf(atlas, most.all[0].d)}`,
-            most.most < dark.length,
-          ),
-        ),
-        nodes(most.all[0].own),
-        `Each row is a ${atlas.topLevel}, with the number of gaps that no ${word} changes.${rule}`,
+        own.length < dark.length
+          ? fit(
+              text(
+                `${own.length} of the ${dark.length} gaps without a ${word} are in ${nameOf(atlas, d)}, the most of all`,
+                true,
+              ),
+              text(
+                `${own.length} of the ${dark.length} gaps without a ${word} are in ${nameOf(atlas, d)}`,
+                true,
+              ),
+            )
+          : text(`all ${dark.length} gaps without a ${word} are in ${nameOf(atlas, d)}`),
+        nodes(own),
+        `Each row is a ${top[0]}, with the number of its ${noun[1]} that have a gap and no ${word}.${g.rule}`,
         ['Gaps'],
         byDomain
           .filter((x) => x.own.length)
           .sort((a, b) => b.own.length - a.own.length)
-          .map((x) => rowOf(x.d, x.own.length)),
+          .map((x) => rowOf(atlas, x.d, x.own.length)),
       ),
     )
+  }
   return out
 }
 
 /** Where load, programmes and a low maturity come together. The view measures the pressure. */
 const forecast: Teller = (t) => {
+  const { atlas } = t
   const { calendar, stations } = readForecast(t)
   const { periods, kind } = calendar
   const known = stations.filter((s): s is Known => !!s.air)
   if (!known.length) return []
   const isGroup = known.some((s) => s.node.implicit || s.node.children.length)
-  const noun = isGroup
+  const place = isGroup
     ? groupNoun(
-        t,
+        atlas,
         known.map((s) => s.node),
       )
-    : 'capability'
+    : leafNoun(atlas)
+  const [noun, nouns] = place
+  const things = counting(place)
   const unit = kind === 'time' ? 'period' : kind
+  const units: Noun = [unit, unit + 's']
   const limit = t.measure('load').measure.limit
-  const text = (words: string, named = false) => told(t, words, { named })
+  const text = (words: string, named = false) => told(t, words, named)
   const maturity = t.maybe('maturity')
   const set = t.set('programmes')
+  const [word, words] = itemNoun(set, 'programmes')
+  const causes = [
+    ...(set ? [`5 for each ${word} at that time`] : []),
+    ...(maturity
+      ? [
+          `up to 10 for a low ${lower(maturity.label)}: 10 at ${maturity.text(maturity.low)}, and 0 at ${maturity.text(maturity.high)}`,
+        ]
+      : []),
+  ]
   const rule =
-    ` A storm starts when the load, in percent of the ${limit === undefined ? 'highest load' : 'limit'}, is above 100 together with ${
-      [
-        ...(set ? [`5 for each ${itemNoun(set, 'programme')}`] : []),
-        ...(maturity ? [`up to 10 for a low ${lower(maturity.label)}`] : []),
-      ].join(' and ') || 'nothing else'
-    }.` + combinedNote(t)
-  const share = (n: number) => part(n, known.length, noun)
+    ` CapViz adds the load in percent of the ${limit === undefined ? 'highest load' : 'limit'}${causes.length ? ', ' : ''}${causes.join(', and ')}. A sum above 100 is too much, and the picture shows a storm.` +
+    valueNote(t, t.measure('load'), maturity)
+  const share = (n: number) => part(n, known.length, place)
   const nodes = (list: readonly Known[]) => list.map((s) => s.node)
-  const columns = ['Load (% of the limit)', `${upper(itemNoun(set, 'programme'))}s`, 'Low maturity', 'Sum']
-  if (limit === undefined) columns[0] = 'Load (% of the highest)'
+  const columns = [
+    limit === undefined ? 'Load (% of the highest)' : 'Load (% of the limit)',
+    capital(words),
+    'Points for low maturity',
+    'Sum',
+  ]
   const round = (v: number) => Math.round(v * 10) / 10
   const row = (s: Known, p: number, ...more: ProofRow['values']) => {
     const a = s.air[p]
     return rowOf(
+      atlas,
       s.node,
       ...more,
       round(a.load),
       a.programmes.length,
       round(a.weak),
-      round(1100 - a.pressure),
+      round(a.load + 5 * a.programmes.length + a.weak),
     )
   }
   const strong = (list: readonly Known[], p: number) =>
@@ -1263,26 +1364,21 @@ const forecast: Teller = (t) => {
   const storms = periods.map((_, p) => stormsIn(known, p) as Known[])
   const total = storms.reduce((a, s) => a + s.length, 0)
   const have = (n: number) => one(n, 'has', 'have')
+  const tooMuch = set ? 'too much load and change' : 'too much load'
   const out: Headline[] = []
 
   const picked = Number(t.setting('month') ?? 0) - 1
   const usual = t.scene.params.find((p) => p.key === 'month')?.default
   if (periods[picked] && Number(usual) !== picked + 1) {
     const here = strong(storms[picked], picked)
+    const words = `${periods[picked].when}, ${share(here.length)} ${have(Math.max(1, here.length))} ${tooMuch}`
     out.push(
       say(
         here.length && here.length < 4
-          ? fit(
-              text(
-                `${periods[picked].when}, ${share(here.length)} ${have(here.length)} a storm: ${listed(namesOf(t.atlas, nodes(here)))}`,
-              ),
-              text(`${periods[picked].when}, ${share(here.length)} ${have(here.length)} a storm`),
-            )
-          : text(
-              `${periods[picked].when}, ${share(here.length)} ${have(Math.max(1, here.length))} a storm`,
-            ),
+          ? fit(text(`${words}: ${listed(namesOf(atlas, nodes(here)))}`), text(words))
+          : text(words),
         nodes(here),
-        `${here.length ? `The rows are the ${count(here.length, noun)} with a storm.` : `Each row is a ${noun}.`}${rule}`,
+        `${here.length ? `The rows are the ${things(here.length)} with a sum above 100.` : `Each row is a ${noun}.`}${rule}`,
         columns,
         (here.length ? here : strong(known, picked)).map((s) => row(s, picked)),
       ),
@@ -1294,25 +1390,29 @@ const forecast: Teller = (t) => {
   )
   if (worst.most > 0) {
     const [first] = worst.all
-    const words = listed(worst.all.map((p) => p.words))
     const all = strong(storms[first.i], first.i)
+    const who = `${share(worst.most)} ${have(worst.most)} ${tooMuch}`
+    const times = listed(worst.all.map((p) => p.words))
     out.push(
       say(
         worst.all.length === 1
-          ? fit(
-              text(`${words} is the worst ${unit}, with a storm in ${share(worst.most)}`),
-              text(`the worst ${unit} is ${words}, with ${count(worst.most, 'storm')}`),
-            )
+          ? periods.length === 1
+            ? text(who)
+            : fit(text(`${first.when}, the worst ${unit}, ${who}`), text(`${first.when}, ${who}`))
           : worst.all.length < 4
             ? fit(
-                text(`${words} are the worst ${unit}s, with a storm in ${share(worst.most)} each`),
-                text(`${words} are the worst ${unit}s, with ${count(worst.most, 'storm')} each`),
+                text(
+                  `${times} are the worst ${units[1]}: ${who} in ${worst.all.length === 2 ? 'both' : 'each'}`,
+                ),
+                text(
+                  `the worst ${units[1]} are ${times}: ${share(worst.most)} ${have(worst.most)} ${tooMuch}`,
+                ),
               )
             : text(
-                `${share(worst.most)} ${have(worst.most)} a storm in ${worst.all.length === periods.length ? every(periods.length, count(periods.length, unit)) : `each of the ${worst.all.length} worst ${unit}s`}`,
+                `${who} in ${worst.all.length === periods.length ? every(periods.length, units) : `each of the ${worst.all.length} worst ${units[1]}`}`,
               ),
         nodes(all),
-        `The rows are the ${count(worst.most, noun)} with a storm ${first.when}.${rule}`,
+        `The rows are the ${things(worst.most)} with a sum above 100 ${first.when}.${rule}`,
         columns,
         all.map((s) => row(s, first.i)),
       ),
@@ -1320,7 +1420,11 @@ const forecast: Teller = (t) => {
   } else
     out.push(
       say(
-        text(`no ${noun} has a storm in any of the ${count(periods.length, unit)}`),
+        text(
+          periods.length === 1
+            ? `no ${noun} has ${tooMuch}`
+            : `no ${noun} has ${tooMuch} in any of the ${counting(units)(periods.length)}`,
+        ),
         [],
         `Each row is a ${noun} in its worst ${unit}.${rule}`,
         columns,
@@ -1336,82 +1440,68 @@ const forecast: Teller = (t) => {
   if (total > 1) {
     const list = storms.flatMap((all, p) => all.map((s) => ({ s, p, air: s.air[p] })))
     const top = tops(list, (x) => -x.air.pressure)
+    const cases = [...list].sort((a, b) => a.air.pressure - b.air.pressure)
+    const rows = (all: typeof list) => all.map((x) => row(x.s, x.p, periods[x.p].words))
+    const each = `Each row is a ${noun} in one ${unit} with a sum above 100, the highest one first.`
     if (top.all.length === 1) {
       const [{ s, p, air }] = top.all
       const n = air.programmes.length
-      const base = `the strongest storm is in ${nameOf(t.atlas, s.node)}${kind === 'time' ? ', ' : ' '}${periods[p].when}`
+      const base = `the worst case is ${nameOf(atlas, s.node)}${kind === 'time' ? ', ' : ' '}${periods[p].when}`
       const load = `load at ${Math.round(air.load)}% of the ${limit === undefined ? 'highest one' : 'limit'}`
       out.push(
         say(
           fit(
-            text(`${base}: ${load}${n ? ` and ${count(n, itemNoun(set, 'programme'))}` : ''}`),
+            text(`${base}: ${load}${n ? ` and ${n} ${n === 1 ? word : words}` : ''}`),
+            text(`${base}: ${load}`),
             text(base),
           ),
           nodes([s]),
-          `The rows are the storms, the strongest one first.${rule}`,
-          [upper(unit), ...columns],
-          [...list]
-            .sort((a, b) => a.air.pressure - b.air.pressure)
-            .map((x) => row(x.s, x.p, periods[x.p].words)),
+          `${each}${rule}`,
+          [capital(unit), ...columns],
+          rows(cases),
         ),
       )
     }
-    const own = list.filter((x) => x.air.load < 100)
-    if (own.length && limit !== undefined) {
-      const change = own.some((x) => x.air.programmes.length)
-      const cause = change
-        ? own.some((x) => x.air.weak > 0)
-          ? 'change and low maturity'
-          : 'change'
-        : 'low maturity'
+    const own = cases.filter((x) => x.air.load < 100)
+    if (own.length && limit !== undefined)
       out.push(
         say(
-          fit(
-            text(
-              own.length === total
-                ? `all ${total} storms come with a load below the limit: ${cause} ${cause.includes(' and ') ? 'make' : 'makes'} them`
-                : `${own.length} of the ${total} storms come with a load below the limit: ${cause} ${cause.includes(' and ') ? 'make' : 'makes'} them`,
-              own.length < total,
-            ),
-            text(`${own.length} of the ${total} storms come with a load below the limit`, true),
+          text(
+            own.length === total
+              ? `${every(total, ['case', 'cases'])} of ${tooMuch} come with a load below the limit`
+              : `${own.length} of the ${total} cases of ${tooMuch} ${one(own.length, 'comes', 'come')} with a load below the limit`,
+            own.length < total,
           ),
           nodes([...new Set(own.map((x) => x.s))]),
-          `The rows are the ${count(own.length, 'storm')} with a load below 100% of the limit.${rule}`,
-          [upper(unit), ...columns],
-          [...own]
-            .sort((a, b) => a.air.pressure - b.air.pressure)
-            .map((x) => row(x.s, x.p, periods[x.p].words)),
+          `${each} The load alone is below 100% there.${rule}`,
+          [capital(unit), ...columns],
+          rows(own),
         ),
       )
-    }
   }
   const always = known.filter((s) => s.air.every((a) => a.weather > 1))
   // It says nothing new when the same places have a storm all the time.
   const same = worst.all.length === periods.length && worst.most === always.length
-  if (always.length && periods.length > 1 && !same)
+  if (always.length && periods.length > 1 && !same) {
+    const near = (n: number) =>
+      `${one(n, 'is', 'are')} near ${one(n, 'its', 'their')} limit or above it in ${every(periods.length, units)}`
     out.push(
       say(
         fit(
           ...(always.length < 4
-            ? [
-                text(
-                  `${listed(namesOf(t.atlas, nodes(always)))} ${have(always.length)} rain or a storm in ${every(periods.length, count(periods.length, unit))}`,
-                  true,
-                ),
-              ]
+            ? [text(`${listed(namesOf(atlas, nodes(always)))} ${near(always.length)}`, true)]
             : []),
-          text(
-            `${share(always.length)} ${have(always.length)} rain or a storm in ${every(periods.length, count(periods.length, unit))}`,
-          ),
+          text(`${share(always.length)} ${near(always.length)}`),
         ),
         nodes(always),
-        `The rows are the ${count(always.length, noun)}, with the number of storms. It rains when the same sum is above 85.${rule}`,
-        ['Storms'],
+        `The rows are the ${things(always.length)} with a sum above 85 in each ${unit}, with the number of ${units[1]} in which it is above 100. The picture shows rain above 85.${rule}`,
+        [`${capital(units[1])} with a sum above 100`],
         always
-          .map((s) => rowOf(s.node, s.air.filter((a) => a.weather === 3).length))
+          .map((s) => rowOf(atlas, s.node, s.air.filter((a) => a.weather === 3).length))
           .sort((a, b) => Number(b.values[0]) - Number(a.values[0])),
       ),
     )
+  }
   return out
 }
 
@@ -1419,125 +1509,142 @@ const forecast: Teller = (t) => {
 const arrivals: Teller = (t) => {
   const { atlas } = t
   const set = t.set('programmes')!
-  const now = t.measure('value'),
-    goal = t.measure('target')
+  const [word, words] = itemNoun(set, 'programmes')
   const gate = atlas.domains.find((d) => d.id === t.setting('gate'))
   const { asOf } = atlas.input
   const date =
     set.dated && typeof asOf === 'string' && /^\d{4}-\d{2}/.test(asOf)
       ? Math.floor(toMonths(asOf))
       : undefined
-  const leaves = atlas.leaves.filter((l) => !gate || l.domain === gate)
-  const known = leaves.filter((l) => now.of(l) !== undefined && goal.of(l) !== undefined)
-  const rows = known
-    .filter((l) => goal.of(l)! - now.of(l)! > 1e-9)
-    .map((node) => {
-      const own = set.items.filter((i) => i.nodes.includes(node))
-      const ends = own.map((i) => i.end ?? -Infinity)
-      const end = Math.max(...ends)
-      const status = t.scene.notes.get(node.id)?.find(([label]) => label === 'Status')?.[1] ?? ''
-      return {
-        node,
-        own,
-        end: own.length && Number.isFinite(end) ? end : undefined,
-        waits: status.startsWith('Waits for ') ? status.slice(10) : undefined,
-      }
-    })
+  const read = (s: Data) => {
+    const g = gapsOf(t, s, ['value', 'target'])
+    const here = (n: Node) => !gate || n.domain.id === gate.id
+    const known = g.known.filter((w) => here(w.node))
+    const rows = known
+      .filter((w) => w.gap)
+      .map((w) => {
+        const end = Math.max(...w.own.map((i) => i.end ?? -Infinity))
+        return { ...w, end: w.own.length && Number.isFinite(end) ? end : undefined }
+      })
+    const flying = rows.filter((r) => r.own.length)
+    const late = flying.filter((r) => date !== undefined && r.end !== undefined && Math.floor(r.end) < date)
+    const missing = g.who.filter((w) => here(w.node)).length - known.length
+    const rule =
+      ` A gap is ${lower(g.goal.label)} minus ${lower(g.now.label)}, when it is above 0. It closes when the last ${word} for it ends.${missing ? ` ${g.things(missing)} without a value ${one(missing, 'does', 'do')} not count.` : ''}` +
+      (s.atlas === t.atlas ? valueNote(t, g.now, g.goal) : countedBelow(t, g.noun))
+    return { ...g, known, rows, late, closes: flying.filter((r) => !late.includes(r)), rule, missing }
+  }
+  const drawn = read(t)
+  const { known, rows, closes, late, rule, things } = drawn
   type Row = (typeof rows)[number]
   if (!known.length) return []
-  const word = itemNoun(set, 'programme')
   const place = gate ? nameOf(atlas, gate) : undefined
   const text = (words: string, named = false) =>
-    place ? told(t, `in ${place}, ${words}`) : told(t, words, { named })
-  const note = combinedNote(t)
-  const missing = leaves.length - known.length
-  const rule = ` A gap is ${lower(goal.label)} above ${lower(now.label)}, and it closes when the last ${word} for it ends.${missing ? ` ${capabilities(missing)} without a value ${one(missing, 'does', 'do')} not count.` : ''}${note}`
+    place ? told(t, `in ${place}, ${words}`) : told(t, words, named)
   const nodes = (list: readonly Row[]) => list.map((r) => r.node)
-  if (!rows.length)
-    return [
-      say(
-        text(`each of the ${capabilities(known.length)} is at its target`),
-        [],
-        `No row has a gap.${missing ? ` ${capabilities(missing)} without a value ${one(missing, 'does', 'do')} not count.` : ''}${note}`,
-        [withUnit(now), withUnit(goal)],
-        known.map((l) => rowOf(l, now.of(l), goal.of(l))),
-      ),
-    ]
   const when = (r: Row) => (r.end === undefined ? 'No date' : momentOf(set, r.end))
-  const flying = rows.filter((r) => r.own.length)
-  const late = flying.filter((r) => date !== undefined && r.end !== undefined && Math.floor(r.end) < date)
-  const closes = flying.filter((r) => !late.includes(r))
-  const nobody = rows.length - flying.length
-  const all = count(rows.length, 'gap')
-  const slots = new Map<string, Row[]>()
-  for (const r of [...closes].sort((a, b) => (a.end ?? Infinity) - (b.end ?? Infinity)))
-    slots.set(when(r), [...(slots.get(when(r)) ?? []), r])
-  const slotRows: ProofRow[] = [
-    ...[...slots].map(([name, list]) => ({ name, values: [list.length] })),
-    ...(late.length ? [{ name: `Late: the last ${word} has ended`, values: [late.length] }] : []),
-    ...(nobody ? [{ name: `No ${word}`, values: [nobody] }] : []),
-  ]
-  const ends = closes.flatMap((r) => (r.end === undefined ? [] : [r.end]))
-  const by = ends.length === closes.length && ends.length ? ` by ${momentOf(set, Math.max(...ends))}` : ''
-  const what =
-    closes.length === rows.length
-      ? rows.length === 1
-        ? 'the only gap'
-        : every(rows.length, all)
-      : closes.length
-        ? `${closes.length} of ${all}`
-        : `none of the ${all}`
-  const rest = [
-    ...(late.length ? [`${late.length} ${one(late.length, 'is', 'are')} late`] : []),
-    ...(nobody
-      ? [
-          late.length
-            ? `${nobody} ${one(nobody, 'has', 'have')} no ${word}`
-            : closes.length + nobody === rows.length && closes.length
-              ? `nobody works on the other ${nobody === 1 ? 'one' : nobody}`
-              : 'nobody works on them',
-        ]
-      : []),
-  ]
-  const out: Headline[] = []
-  out.push(
-    say(
+  const slotsOf = (list: readonly Row[]) => {
+    const slots = new Map<string, Row[]>()
+    for (const r of [...list].sort((a, b) => (a.end ?? Infinity) - (b.end ?? Infinity)))
+      slots.set(when(r), [...(slots.get(when(r)) ?? []), r])
+    return slots
+  }
+  const slots = slotsOf(closes)
+  const slotRows = (x: typeof drawn): ProofRow[] => {
+    const nobody = x.rows.length - x.closes.length - x.late.length
+    return [
+      ...[...slotsOf(x.closes)].map(([name, list]) => ({ name, values: [list.length] })),
+      ...(x.late.length ? [{ name: `Late: the last ${word} has ended`, values: [x.late.length] }] : []),
+      ...(nobody ? [{ name: `No ${word}`, values: [nobody] }] : []),
+    ]
+  }
+  const main = (x: typeof drawn): Headline => {
+    const { rows, closes, late } = x
+    const n = rows.length
+    const seen = (list: readonly Row[]) => (x === drawn ? nodes(list) : seenAs(t, nodes(list)))
+    if (!n)
+      return say(
+        x.known.length === 1
+          ? text(`the only ${x.noun[0]}${x.missing ? ' with both values' : ''} is at its target`)
+          : text(
+              `${every(x.known.length, x.noun)}${x.missing ? ' with both values' : ''} are at their target or above it`,
+            ),
+        [],
+        `Each row has both values, and no gap.${x.rule}`,
+        x.columns,
+        x.known.map((w) => x.row(w)),
+      )
+    const nobody = n - closes.length - late.length
+    // A mean of a group is no gap that a person can close, so the sentence is about the groups.
+    const all = x.combined
+      ? `the ${x.things(n)} ${x.below(n)}`
+      : n === 1
+        ? 'the only gap to the target'
+        : `the ${decimal(n)} gaps to the target`
+    const ends = closes.flatMap((r) => (r.end === undefined ? [] : [r.end]))
+    const by = ends.length === closes.length && ends.length ? ` by ${momentOf(set, Math.max(...ends))}` : ''
+    const what =
+      closes.length === n ? (n === 1 ? all : `all ${all.slice(4)}`) : `${decimal(closes.length)} of ${all}`
+    const rest = [
+      ...(late.length ? [`${decimal(late.length)} ${one(late.length, 'is', 'are')} late`] : []),
+      ...(nobody
+        ? [`nobody works on ${late.length || !closes.length ? '' : 'the other '}${decimal(nobody)}`]
+        : []),
+    ]
+    const closing = x.combined
+      ? `${what} ${one(closes.length, 'reaches', 'reach')} it${by}`
+      : `the plan closes ${what}${by}`
+    return say(
       closes.length
         ? fit(
             text(
-              `the plan closes ${what}${by}${rest.length ? `, and ${listed(rest)}`.replace(', and', rest.length > 1 ? ':' : ', and') : ''}`,
+              `${closing}${rest.length > 1 ? `: ${join(rest)}` : rest.length ? `, and ${rest[0]}` : ''}`,
+              x.combined,
             ),
-            text(`the plan closes ${what}${by}`),
+            text(closing, x.combined),
           )
         : late.length
-          ? text(`the plan closes ${what}: ${listed(rest)}`)
-          : text(
-              `no ${word} works on ${rows.length === 1 ? 'the only gap' : `any of the ${all}`} to the target`,
-            ),
-      nodes(closes.length ? closes : rows),
-      `Each row is a time, with the number of gaps that close then. The sum is ${rows.length}.${rule}`,
+          ? text(
+              n === 1
+                ? `the only gap to the target is still open, and its last ${word} has ended`
+                : `the plan closes none of ${all}: ${join(rest)}`,
+            )
+          : text(`no ${word} works on ${n === 1 ? '' : 'any of '}${all}`),
+      seen(closes.length ? closes : rows),
+      `Each row is a time, with the number of gaps that close then. The sum is ${decimal(n)}.${x.rule}`,
       ['Gaps'],
-      slotRows,
-    ),
-  )
-  const waits = closes.filter((r) => r.waits)
-  const cause = rows.find((r) => t.scene.notes.get(r.node.id)?.some(([label]) => label === 'Wait for it'))
-  const held = cause ? waits.filter((r) => r.waits === cause.node.short) : []
-  const waitRows = (list: readonly Row[]) => list.map((r) => rowOf(r.node, when(r), r.waits))
-  const waitColumns = ['Arrives', 'Waits for']
+      slotRows(x),
+    )
+  }
+  const s = last(t, 'value', 'target')
+  const deep = s.drawn ? undefined : read(s)
+  if (!rows.length) return deep?.rows.length ? [main(deep), main(drawn)] : [main(drawn)]
+  const out: Headline[] = deep?.rows.length ? [main(deep), main(drawn)] : [main(drawn)]
+
+  const noteOf = (n: Node, label: string) =>
+    t.scene.notes.get(n.id)?.find(([key]) => key === label)?.[1] ?? ''
+  const waitsFor = (r: Row) => {
+    const status = noteOf(r.node, 'Status')
+    return status.startsWith('Waits for ') ? status.slice(10) : undefined
+  }
+  const waits = closes.filter((r) => waitsFor(r))
+  const cause = rows.find((r) => noteOf(r.node, 'Wait for it'))
+  const held = cause ? waits.filter((r) => waitsFor(r) === cause.node.short) : []
+  const waitRows = (list: readonly Row[]) => list.map((r) => rowOf(atlas, r.node, when(r), waitsFor(r)))
+  const waitColumns = ['Its gap closes', 'It waits for']
+  const gaps = (n: number) => `${decimal(n)} ${n === 1 ? 'gap' : 'gaps'}`
+  const those = things(closes.length)
   if (cause && held.length) {
     const name = nameOf(atlas, cause.node)
+    const later = cause.own.length ? 'which is ready later' : `which no ${word} changes`
     out.push(
       say(
         fit(
           text(
-            `${held.length} of the ${closes.length} wait for ${name}, ${cause.own.length ? 'which comes later' : `which no ${word} changes`}`.replace(
-              ' wait for',
-              ' arrivals wait for',
-            ),
+            `${held.length} of the ${those} in the plan ${one(held.length, 'waits', 'wait')} for ${name}, ${later}`,
             true,
           ),
-          text(`${count(held.length, 'arrival')} wait for ${name}`, true),
+          text(`${things(held.length)} in the plan ${one(held.length, 'waits', 'wait')} for ${name}`, true),
         ),
         [cause.node, ...nodes(held)],
         `The rows need ${name}, and reach their target before it does. This looks one link back only.${rule}`,
@@ -1548,14 +1655,12 @@ const arrivals: Teller = (t) => {
   } else if (waits.length)
     out.push(
       say(
-        fit(
-          text(
-            `${waits.length} of the ${count(closes.length, 'arrival')} ${one(waits.length, 'waits', 'wait')} for a capability that comes later or never`,
-            true,
-          ),
+        text(
+          `${waits.length} of the ${those} in the plan ${one(waits.length, 'waits', 'wait')} for one that is ready later or never`,
+          true,
         ),
         nodes(waits),
-        `Each row needs a capability that reaches its target later, or that no ${word} changes. This looks one link back only.${rule}`,
+        `Each row needs one that reaches its target later, or that no ${word} changes. This looks one link back only.${rule}`,
         waitColumns,
         waitRows(waits),
       ),
@@ -1564,13 +1669,13 @@ const arrivals: Teller = (t) => {
     out.push(
       say(
         text(
-          `${count(late.length, 'gap')} ${one(late.length, 'is', 'are')} still open after the last ${word} for ${one(late.length, 'it', 'them')} has ended`,
+          `${gaps(late.length)} ${one(late.length, 'is', 'are')} still open after the last ${word} for ${one(late.length, 'it', 'them')} has ended`,
           true,
         ),
         nodes(late),
         `The rows had their last ${word} before ${month(date!)}, the date of the model.${rule}`,
         [`Last ${word} ended`],
-        late.map((r) => rowOf(r.node, when(r))),
+        late.map((r) => rowOf(atlas, r.node, when(r))),
       ),
     )
   const same = tops([...slots], ([, list]) => list.length)
@@ -1578,45 +1683,45 @@ const arrivals: Teller = (t) => {
     out.push(
       say(
         text(
-          `${same.most} of the ${count(closes.length, 'arrival')} come ${set.dated ? 'in the same month' : 'at the same time'}: ${same.all[0][0]}`,
+          `${same.most} of the ${those} in the plan reach their target ${set.dated ? 'in the same month' : 'at the same time'}: ${same.all[0][0]}`,
           true,
         ),
         nodes(same.all[0][1]),
         `Each row is a time, with the number of gaps that close then.${rule}`,
         ['Gaps'],
-        slotRows.slice(0, slots.size),
+        slotRows(drawn).slice(0, slots.size),
       ),
     )
   const [next] = [...slots]
-  if (next && slots.size > 1 && next[0] !== 'No date')
+  if (next && slots.size > 1 && next[0] !== 'No date') {
+    const n = next[1].length
     out.push(
       say(
         fit(
-          ...(next[1].length < 4
+          ...(n < 4
             ? [
                 text(
-                  `the next ${one(next[1].length, 'arrival is', 'arrivals are')} ${listed(namesOf(atlas, nodes(next[1])))} in ${next[0]}`,
+                  `the next to reach ${one(n, 'its', 'their')} target ${one(n, 'is', 'are')} ${listed(namesOf(atlas, nodes(next[1])))}, in ${next[0]}`,
                 ),
               ]
             : []),
-          text(`the next arrivals come in ${next[0]}: ${next[1].length} of the ${closes.length}`),
+          text(
+            n === 1
+              ? `the next ${drawn.noun[0]} reaches its target in ${next[0]}`
+              : `the next ${things(n)} reach their target in ${next[0]}`,
+          ),
         ),
         nodes(next[1]),
         `The rows are the gaps that close first.${rule}`,
-        [withUnit(now), withUnit(goal), upper(word)],
-        next[1].map((r) =>
-          rowOf(
-            r.node,
-            now.of(r.node),
-            goal.of(r.node),
-            r.own
-              .filter((i) => i.end === r.end)
-              .map((i) => i.name)
-              .join('; '),
-          ),
-        ),
+        [...drawn.columns, capital(words)],
+        next[1].map((r) => {
+          const row = drawn.row(r)
+          const ends = r.own.filter((i) => i.end === r.end).map((i) => i.name)
+          return { ...row, values: [...row.values, ends.join('; ')] }
+        }),
       ),
     )
+  }
   return out
 }
 
@@ -1627,69 +1732,75 @@ const table: Teller = (t) => {
   const items = set.items.filter((i) => i.nodes.length)
   const item = items.find((i) => i.id === t.setting('programme')) ?? items[0]
   if (!item) return []
+  const leaf = leafNoun(atlas),
+    capabilities = counting(leaf),
+    others = countingOthers(leaf)
   const units = t.set('units')
   const all = units?.items.filter((i) => i.nodes.length) ?? []
   const owners = (l: Node) => all.filter((u) => u.nodes.includes(l))
   const inside = new Set(item.nodes)
-  const linked = t.has('links')
-  const outside = linked
+  const outside = t.has('links')
     ? [...new Set(t.links.filter((l) => inside.has(l.from) && !inside.has(l.to)).map((l) => l.to))].sort(
         (a, b) => a.index - b.index,
       )
     : []
-  const text = (words: string, named = true) => told(t, words, { named })
+  const name = plain(item.name)
+  const text = (words: string, named = true) => told(t, words, named)
+  const open = openedOf(atlas)
   const note =
-    combinedNote(t, 'A link there stands for all links between two capabilities at this level.') +
-    (openedOf(t) ? ` It counts only what is inside ${openedOf(t)}.` : '')
-  const feel = `${outside.length} ${one(outside.length, 'capability', 'capabilities')} outside ${one(outside.length, 'feels', 'feel')} it`
+    (outside.length ? ' Another one feels it when it needs one of these, one link away.' : '') +
+    combinedNote(t) +
+    (open ? ` This counts only what is inside ${nameOf(atlas.full, open)}.` : '')
+  const feel = `${others(outside.length)} ${one(outside.length, 'feels', 'feel')} it`
   const out: Headline[] = []
-  const seats = units
-    ? all
-        .map((u) => ({
-          name: u.name,
-          id: undefined as string | undefined,
+  const top = topNoun(atlas)
+  const seats = (
+    units
+      ? all.map((u) => ({
+          row: (...values: ProofRow['values']): ProofRow => ({ name: u.name, values }),
           own: item.nodes.filter((l) => u.nodes.includes(l)),
         }))
-        .filter((s) => s.own.length)
-    : atlas.domains
-        .map((d) => ({ name: nameOf(atlas, d), id: d.id, own: item.nodes.filter((l) => l.domain === d) }))
-        .filter((s) => s.own.length)
-  const kind = units ? itemNoun(units, 'unit') : atlas.topLevel
+      : atlas.domains.map((d) => ({
+          row: (...values: ProofRow['values']) => rowOf(atlas, d, ...values),
+          own: item.nodes.filter((l) => l.domain === d),
+        }))
+  ).filter((s) => s.own.length)
+  const kind = units ? itemNoun(units, 'units') : top
   const of = units ? all.length : atlas.domains.length
-  const seatRows: ProofRow[] = [...seats]
-    .sort((a, b) => b.own.length - a.own.length)
-    .map((s) => ({ ...(s.id && { id: s.id }), name: s.name, values: ['at the table', s.own.length] }))
   const nobody = units ? item.nodes.filter((l) => !owners(l).length) : []
-  const at = `${item.name} needs ${of > 1 ? part(seats.length, of, kind) : `one ${kind}`} at the table`
-  if (seats.length)
+  const changes = `${name} changes the work of ${of > 1 ? part(seats.length, of, kind) : `the only ${kind[0]}`}`
+  // In a list without domains, the parts say nothing about who does the work.
+  if (seats.length && kind[0] !== 'capability')
+    out.push(
+      say(
+        fit(...(outside.length ? [text(`${changes}, and ${feel}`)] : []), text(changes)),
+        [...item.nodes, ...outside],
+        `The first ${count(seats.length, 'row')} ${one(seats.length, 'is the', 'are the')} ${one(seats.length, kind[0], kind[1])} ${units ? `that ${one(seats.length, 'owns', 'own')}` : 'with'} what ${name} changes.${outside.length ? ` The other rows are the ${capabilities(outside.length)} that ${one(outside.length, 'feels', 'feel')} it.` : ''}${note}`,
+        ['Role', capital(leaf[1]) + ' in the change'],
+        [
+          ...[...seats]
+            .sort((a, b) => b.own.length - a.own.length)
+            .map((s) => s.row('changes', s.own.length)),
+          ...outside.map((l) => rowOf(atlas, l, 'feels it', undefined)),
+        ],
+      ),
+    )
+  else
     out.push(
       say(
         fit(
           ...(outside.length
-            ? [
-                text(`${at}, and ${feel}`),
-                text(`${item.name} needs ${count(seats.length, kind)}, and ${feel}`),
-              ]
+            ? [text(`${name} changes ${capabilities(item.nodes.length)}, and ${feel}`)]
             : []),
-          text(at),
+          text(`${name} changes ${capabilities(item.nodes.length)}`),
         ),
         [...item.nodes, ...outside],
-        `The first ${count(seats.length, 'row')} ${one(seats.length, 'is the', 'are the')} ${kind}${one(seats.length, '', 's')} that ${units ? 'own' : 'have'}${one(seats.length, 's', '').replace('haves', 'has')} what ${item.name} changes.${outside.length ? ` The other rows are the ${capabilities(outside.length)} that need one of these ${item.nodes.length}, one link away.` : ''}${note}`.replace(
-          ' haves ',
-          ' has ',
-        ),
-        ['Role', 'Capabilities in the change'],
-        [...seatRows, ...outside.map((l) => rowOf(l, 'feels it'))],
-      ),
-    )
-  else if (outside.length)
-    out.push(
-      say(
-        text(`${item.name} changes ${capabilities(item.nodes.length)}, and ${feel}`),
-        [...item.nodes, ...outside],
-        `The rows need one of the ${item.nodes.length}, one link away.${note}`,
-        [],
-        outside.map((l) => rowOf(l)),
+        `The first ${count(item.nodes.length, 'row')} ${one(item.nodes.length, 'is', 'are')} what ${name} changes.${outside.length ? ` The other rows are the ${capabilities(outside.length)} that ${one(outside.length, 'feels', 'feel')} it.` : ''}${note}`,
+        ['Role'],
+        [
+          ...item.nodes.map((l) => rowOf(atlas, l, 'changes')),
+          ...outside.map((l) => rowOf(atlas, l, 'feels it')),
+        ],
       ),
     )
   const late = all
@@ -1697,50 +1808,43 @@ const table: Teller = (t) => {
     .map((u) => ({ u, feels: outside.filter((l) => u.nodes.includes(l)) }))
     .filter((x) => x.feels.length)
     .sort((a, b) => b.feels.length - a.feels.length)
-  if (late.length) {
-    const [first] = late
+  if (late.length)
     out.push(
       say(
-        late.length === 1
-          ? fit(
-              text(
-                `${first.u.name} has no place at the table, but ${item.name} touches ${first.feels.length} of its capabilities`,
-              ),
-              text(`${first.u.name} feels ${item.name}, but has no place at the table`),
-            )
-          : fit(
-              ...(late.length < 4
-                ? [
-                    text(
-                      `${listed(late.map((x) => x.u.name))} feel ${item.name}, but have no place at the table`,
-                    ),
-                  ]
-                : []),
-              text(`${count(late.length, kind)} feel ${item.name}, but have no place at the table`),
-            ),
+        fit(
+          ...(late.length < 4
+            ? [
+                text(
+                  `${itemNames(late.map((x) => x.u))} ${one(late.length, 'feels', 'feel')} ${name}, but ${one(late.length, 'owns', 'own')} nothing in it`,
+                ),
+              ]
+            : []),
+          text(
+            `${counting(kind)(late.length)} ${one(late.length, 'feels', 'feel')} ${name}, but ${one(late.length, 'owns', 'own')} nothing in it`,
+          ),
+        ),
         [...new Set(late.flatMap((x) => x.feels))],
-        `Each row is a ${kind} that owns nothing in the change, with its capabilities that feel it.${note}`,
-        ['Capabilities that feel it', 'Names'],
+        `Each row is a ${kind[0]} that owns nothing in the change, with its ${leaf[1]} that feel it.${note}`,
+        [capital(leaf[1]) + ' that feel it', 'Names'],
         late.map((x) => ({
           name: x.u.name,
-          values: [x.feels.length, x.feels.map((l) => l.name).join('; ')],
+          values: [x.feels.length, x.feels.map((l) => rowName(atlas, l)).join('; ')],
         })),
       ),
     )
-  }
   const joint = item.nodes.filter((l) => owners(l).length > 1)
   if (joint.length)
     out.push(
       say(
         text(
-          `${part(joint.length, item.nodes.length, 'capability')} in ${item.name} ${one(joint.length, 'has', 'have')} more than one owner`,
-          !!(joint.length < item.nodes.length || item.nodes.length < 2),
+          `${part(joint.length, item.nodes.length, leaf)} in ${name} ${one(joint.length, 'has', 'have')} more than one owner`,
         ),
         joint,
-        `The rows are the ${capabilities(joint.length)} that more than one ${kind} owns.${note}`,
+        `The rows are the ${capabilities(joint.length)} that more than one ${kind[0]} owns.${note}`,
         ['Owners'],
         joint.map((l) =>
           rowOf(
+            atlas,
             l,
             owners(l)
               .map((u) => u.name)
@@ -1752,40 +1856,42 @@ const table: Teller = (t) => {
   if (nobody.length)
     out.push(
       say(
-        nobody.length === item.nodes.length && nobody.length > 1
-          ? text(`nobody owns any of the ${capabilities(nobody.length)} in ${item.name}`, false)
-          : text(
-              `nobody owns ${nobody.length} of the ${capabilities(item.nodes.length)} in ${item.name}`,
-              false,
-            ),
+        text(
+          nobody.length === item.nodes.length
+            ? `nobody owns ${nobody.length === 1 ? `the only ${leaf[0]}` : nobody.length === 2 ? `the two ${leaf[1]}` : `any of the ${capabilities(nobody.length)}`} in ${name}`
+            : `nobody owns ${nobody.length} of the ${capabilities(item.nodes.length)} in ${name}`,
+          false,
+        ),
         nobody,
-        `The rows are in no ${kind} of the model.${note}`,
+        `The rows are in no ${kind[0]} of the model.${note}`,
         [],
-        nobody.map((l) => rowOf(l)),
+        nobody.map((l) => rowOf(atlas, l)),
       ),
     )
   const groups = atlas.groups
     .map((g) => ({ g, own: outside.filter((l) => l.group === g) }))
     .filter((x) => x.own.length)
   const most = tops(groups, (x) => x.own.length)
-  if (groups.length > 2 && most.all.length < 3 && most.most > 1)
+  if (groups.length > 2 && most.all.length < 3 && most.most > 1) {
+    const names = listed(
+      namesOf(
+        atlas,
+        most.all.map((x) => x.g),
+      ),
+    )
     out.push(
       say(
         text(
-          `outside ${item.name}, ${listed(
-            namesOf(
-              atlas,
-              most.all.map((x) => x.g),
-            ),
-          )} ${one(most.all.length, 'feels', 'feel')} it most, with ${capabilities(most.most)}${most.all.length > 1 ? ' each' : ''}`,
+          `outside ${name}, ${names} ${one(most.all.length, 'feels', 'feel')} it most, with ${capabilities(most.most)}${most.all.length > 1 ? ' each' : ''}`,
           false,
         ),
         most.all.flatMap((x) => x.own),
-        `Each row is a ${groupNoun(t)}, with the number of its capabilities that need one in the change.${note}`,
-        ['Capabilities that feel it'],
-        [...groups].sort((a, b) => b.own.length - a.own.length).map((x) => rowOf(x.g, x.own.length)),
+        `Each row is a ${groupNoun(atlas)[0]}, with the number of its ${leaf[1]} that feel the change.${note}`,
+        [capital(leaf[1]) + ' that feel it'],
+        [...groups].sort((a, b) => b.own.length - a.own.length).map((x) => rowOf(atlas, x.g, x.own.length)),
       ),
     )
+  }
   return out
 }
 
@@ -1795,6 +1901,9 @@ const ascent: Teller = (t) => {
   const now = t.measure('maturity'),
     goal = t.measure('target'),
     importance = t.maybe('importance')
+  const leaf = leafNoun(atlas),
+    capabilities = counting(leaf),
+    others = countingOthers(leaf)
   const least = Number(t.setting('gap'))
   const gap = (l: Node) => {
     const a = now.of(l),
@@ -1810,42 +1919,43 @@ const ascent: Teller = (t) => {
     ),
   )
   const nodes = [...p.team.keys()].sort((a, b) => a.index - b.index)
-  const size = `${goal.unit === '%' ? count(least, 'point') : goal.text(least)} or more`
-  const text = (words: string, named = false) => told(t, words, { named })
-  const rule = ` Only a gap of ${size} counts, from ${lower(now.label)} to ${lower(goal.label)}. A capability waits for each one that it needs, directly or through others.${combinedNote(t)}`
+  const points = goal.unit && goal.unit !== '%' ? goal.text(least) : count(least, 'point')
+  const low = `${points} or more below ${t.combined ? 'target on average' : 'target'}`
+  const text = (words: string, named = false) => told(t, words, named)
+  const rule = ` Only a gap of ${points} or more counts, from ${lower(now.label)} to ${lower(goal.label)}. A ${leaf[0]} waits for each one with such a gap that it needs, directly or through others.${valueNote(t, now, goal)}`
   const round = (v: number) => Math.round(v * 100) / 100
   const wait = (n: number) => one(n, 'waits', 'wait')
-  const more = (n: number) => count(n, 'other')
   if (!nodes.length)
     return atlas.leaves.some((l) => now.of(l) !== undefined && goal.of(l) !== undefined)
       ? [
           say(
-            text(`no capability has a gap of ${size} to its target`),
+            text(`no ${leaf[0]} is ${low}`),
             [],
-            `The gap is ${lower(goal.label)} minus ${lower(now.label)}.${combinedNote(t)}`,
+            `The gap is ${lower(goal.label)} minus ${lower(now.label)}. The rows have a smaller gap.${valueNote(t, now, goal)}`,
             ['Gap'],
             atlas.leaves
               .filter((l) => gap(l) > 0)
               .sort((a, b) => gap(b) - gap(a))
-              .map((l) => rowOf(l, round(gap(l)))),
+              .map((l) => rowOf(atlas, l, round(gap(l)))),
           ),
         ]
       : []
   if (nodes.length === 1)
     return [
       say(
-        text(`only ${nameOf(atlas, nodes[0])} has a gap of ${size} to its target`),
+        text(`only ${nameOf(atlas, nodes[0])} is ${low}`),
         nodes,
         `The row is the only one.${rule}`,
         ['Gap'],
-        [rowOf(nodes[0], round(gap(nodes[0])))],
+        [rowOf(atlas, nodes[0], round(gap(nodes[0])))],
       ),
     ]
   const first = p.camps[0].flatMap((x) => x.members)
   const steps = p.camps.length
   const after = (l: Node) => p.after.get(l)!.size
   const columns = ['Others that wait for it', 'Gap', ...(importance ? [importance.label] : [])]
-  const row = (l: Node) => rowOf(l, after(l), round(gap(l)), ...(importance ? [importance.of(l)] : []))
+  const row = (l: Node) =>
+    rowOf(atlas, l, after(l), round(gap(l)), ...(importance ? [importance.of(l)] : []))
   const order = [...first].sort((a, b) => after(b) - after(a))
   const free = first.length * 4 <= nodes.length ? 'only ' : ''
   const out: Headline[] = []
@@ -1859,21 +1969,22 @@ const ascent: Teller = (t) => {
     String(t.setting('capability')) !== String(usual)
   ) {
     const [b, a] = [p.before.get(wish)!, p.after.get(wish)!]
+    const start = `${nameOf(atlas, wish)} ${b.size ? `must wait for ${others(b.size)}` : 'can start now'}`
     out.push(
       say(
         fit(
           text(
-            `${nameOf(atlas, wish)} ${b.size ? `waits for ${more(b.size)}` : 'can start now'}, and ${a.size ? `${more(a.size)} ${wait(a.size)}` : 'no other one waits'} for it`,
+            `${start}, and ${a.size ? `${decimal(a.size)} ${b.size ? '' : `other ${one(a.size, leaf[0], leaf[1])} `}${wait(a.size)}` : 'no other one waits'} for it`,
             true,
           ),
-          text(`${nameOf(atlas, wish)} ${b.size ? `waits for ${more(b.size)}` : 'can start now'}`, true),
+          text(start, true),
         ),
         [wish, ...b, ...a],
-        `The rows are the ${more(b.size)} that ${nameOf(atlas, wish)} needs, and the ${more(a.size)} that need it.${rule}`,
+        `The rows are the ${others(b.size)} that ${nameOf(atlas, wish)} needs, and the ${others(a.size)} that need it.${rule}`,
         ['Direction', 'Gap'],
         [
-          ...[...b].map((l) => rowOf(l, 'must come first', round(gap(l)))),
-          ...[...a].map((l) => rowOf(l, 'waits for it', round(gap(l)))),
+          ...[...b].map((l) => rowOf(atlas, l, 'must come first', round(gap(l)))),
+          ...[...a].map((l) => rowOf(atlas, l, 'waits for it', round(gap(l)))),
         ],
       ),
     )
@@ -1887,64 +1998,58 @@ const ascent: Teller = (t) => {
     const team = p.team.get(key.all[0])!
     // A loop at the start is one step, so its members come together and wait for each other.
     const together = team.members.length > 1 && key.all.every((l) => p.team.get(l) === team)
-    const others = key.most - (together ? team.members.length - 1 : 0)
+    const rest = key.most - (together ? team.members.length - 1 : 0)
     const names = namesOf(atlas, key.all)
-    const waits = `${more(others)} with a gap of ${size} ${wait(others)} for ${together ? 'them' : key.all.length > 1 ? 'each' : 'it'}`
-    const brief = `${more(others)} ${wait(others)} for ${together ? 'them' : key.all.length > 1 ? 'each' : 'it'}`
+    const it = together ? 'them' : key.all.length > 1 ? 'each of them' : 'it'
     const who = together
       ? team.members.length < 4
         ? `${listed(namesOf(atlas, team.members))} together`
         : `${capabilities(team.members.length)} together`
       : key.all.length < 4
-        ? names.length > 1
-          ? listed(names).replace(/( and )(?=[^,;]*$)/, ' or ')
-          : names[0]
+        ? listed(names)
         : undefined
     if (who)
       out.push(
         say(
           fit(
-            text(`improve ${who} first: ${waits}`),
-            text(`improve ${who} first: ${brief}`),
-            text(`improve ${key.all.length} capabilities first: ${brief}`),
+            text(`improve ${who} first: ${others(rest)} ${low} ${wait(rest)} for ${it}`),
+            text(`improve ${who} first: ${others(rest)} below target ${wait(rest)} for ${it}`),
+            text(`improve ${who} first: ${count(rest, 'other')} below target ${wait(rest)} for ${it}`),
+            text(`improve ${who} first: ${count(rest, 'other')} ${wait(rest)} for ${it}`),
           ),
           key.all,
-          `The rows can start now, because they wait for no other capability${together ? ' outside their loop' : ''}.${rule}`,
+          `The rows can start now, because they wait for no other ${leaf[0]}${together ? ' outside their loop' : ''}.${rule}`,
           columns,
           order.map(row),
         ),
       )
+    const start = `${free}${first.length} of the ${capabilities(nodes.length)} ${low} can start now`
     out.push(
       say(
         fit(
-          text(
-            `${free}${first.length} of the ${capabilities(nodes.length)} with a gap of ${size} can start now, and ${nodes.length - first.length} must wait`,
-            !free,
-          ),
-          text(
-            `${free}${first.length} of ${capabilities(nodes.length)} with a gap of ${size} can start now`,
-            !free,
-          ),
+          text(`${start}, and ${nodes.length - first.length} must wait`, !free),
+          text(start, !free),
+          text(`${free}${first.length} of ${capabilities(nodes.length)} below target can start now`, !free),
         ),
         first,
-        `The rows are the ${capabilities(first.length)} that ${wait(first.length)} for no other one${first.length > p.camps[0].length ? ' outside their loop' : ''}.${rule}`,
+        `The rows are the ${capabilities(first.length)} that ${wait(first.length)} for no other one${first.length > p.camps[0].length ? ' outside their loop' : ''}. The other ${nodes.length - first.length} must wait.${rule}`,
         columns,
         order.map(row),
       ),
     )
-    const [low, high] = [p.route[0], p.route[p.route.length - 1]]
+    const [low1, high] = [p.route[0], p.route[p.route.length - 1]]
     out.push(
       say(
         fit(
           text(
-            `the longest way to the target has ${steps} steps, from ${nameOf(atlas, low)} to ${nameOf(atlas, high)}`,
+            `the longest way to the target has ${steps} steps, from ${nameOf(atlas, low1)} to ${nameOf(atlas, high)}`,
           ),
           text(`the longest way to the target has ${steps} steps`),
         ),
         p.route,
         `The rows are one of the longest ways. The step before must be ready first.${rule}`,
         ['Step', 'Gap'],
-        p.route.map((l) => rowOf(l, p.team.get(l)!.camp, round(gap(l)))),
+        p.route.map((l) => rowOf(atlas, l, p.team.get(l)!.camp, round(gap(l)))),
       ),
     )
   } else if (!loops.length)
@@ -1952,8 +2057,8 @@ const ascent: Teller = (t) => {
       say(
         text(
           nodes.length === 2
-            ? `both capabilities with a gap of ${size} can start now: neither waits for the other`
-            : `all ${capabilities(nodes.length)} with a gap of ${size} can start now: none waits for another one`,
+            ? `both ${leaf[1]} ${low} can start now: neither waits for the other`
+            : `all ${capabilities(nodes.length)} ${low} can start now: none waits for another one`,
         ),
         nodes,
         `Each row has a gap, and needs no other one with a gap.${rule}`,
@@ -1967,7 +2072,7 @@ const ascent: Teller = (t) => {
       say(
         fit(
           text(
-            `${part(members.length, nodes.length, 'capability')} with a gap of ${size} need each other, so they must improve together`,
+            `${part(members.length, nodes.length, leaf)} ${low} need each other, so they must improve together`,
             members.length < nodes.length,
           ),
           text(`${capabilities(members.length)} need each other, so they must improve together`, true),
@@ -1975,7 +2080,7 @@ const ascent: Teller = (t) => {
         members,
         `Each row needs all others in the list, directly or through others.${loops.length > 1 ? ` There ${one(loops.length - 1, 'is', 'are')} ${loops.length - 1} more of these teams, not larger than this one.` : ''}${rule}`,
         ['Gap'],
-        members.map((l) => rowOf(l, round(gap(l)))),
+        members.map((l) => rowOf(atlas, l, round(gap(l)))),
       ),
     )
   }
@@ -1984,23 +2089,23 @@ const ascent: Teller = (t) => {
       nodes.filter((l) => importance.of(l) !== undefined),
       (l) => importance.of(l)!,
     ).all
-    const ready = top.filter((l) => p.team.get(l)!.camp === 1)
-    const large = `${capabilities(top.length)} of the highest importance have a gap of ${size}`
-    if (top.length > 2 && ready.length * 2 <= top.length)
+    const able = top.filter((l) => p.team.get(l)!.camp === 1)
+    const large = `${capabilities(top.length)} of the highest importance are ${low}`
+    if (top.length > 2 && able.length * 2 <= top.length)
       out.push(
         say(
           fit(
-            ...(ready.length === 1
-              ? [text(`${large}, and only ${nameOf(atlas, ready[0])} can start now`, true)]
-              : []),
-            text(`${large}, and ${ready.length ? `only ${ready.length}` : 'none'} can start now`, true),
+            text(`${large}, and ${able.length ? `only ${able.length}` : 'none'} can start now`, true),
+            text(
+              `${able.length ? `only ${able.length}` : 'none'} of the ${capabilities(top.length)} of the highest importance below target can start now`,
+            ),
           ),
           top,
-          `The rows have the highest ${lower(importance.label)}: ${importance.text(importance.of(top[0]))}. The ones that can start now come first.${rule}`,
+          `The rows have the highest ${lower(importance.label)} of those with a gap: ${importance.text(importance.of(top[0]))}. The ones that can start now come first.${rule}`,
           ['Step', 'Gap'],
           [...top]
             .sort((a, b) => p.team.get(a)!.camp - p.team.get(b)!.camp)
-            .map((l) => rowOf(l, p.team.get(l)!.camp, round(gap(l)))),
+            .map((l) => rowOf(atlas, l, p.team.get(l)!.camp, round(gap(l)))),
         ),
       )
   }

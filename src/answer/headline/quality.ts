@@ -18,18 +18,17 @@ import {
   limit,
   mean,
   same,
-  share,
   step,
   stepLimit,
   sum,
   top,
   tops,
+  percentOf,
   whole,
   word,
 } from './help-a.js'
 import type { Draft, Names, Stock } from './help-a.js'
-
-const capital = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
+import { capital, groupNoun, join, rowName } from './words.js'
 
 /** The capabilities with both values, and the gap between them. */
 const gapsOf = (s: Stock, now: Bound, target: Bound, nodes = s.leaves) =>
@@ -181,10 +180,8 @@ const spread: Teller = (t) => {
     const most = top(groups, (x) => x.range)
     const all = s.atlas.groups.length
     const [one, many] = named(s)
-    const words = s.many.split(' at ')[1]
-    const on = words ? `at ${words}, ` : ''
     const how =
-      `For each of the ${many}, the highest ${s.label(m)} minus the lowest one. It is wide from ${stepLimit(m, wide)}, which is 36% of the scale.` +
+      `For each of the ${many}, the highest ${s.label(m)} of its ${s.many} minus the lowest one. A difference is large from ${stepLimit(m, wide)}, which is 36% of the scale.` +
       s.notes(t, m)
     const columns = ['Lowest', 'Highest', 'Difference']
     const rows = (far.length ? far : groups).map((x) => ({
@@ -200,19 +197,12 @@ const spread: Teller = (t) => {
             all === 1
               ? (name) =>
                   `the ${label} in ${name(x.group)} goes from ${amount(m, x.low.value)} to ${amount(m, x.high.value)}`
-              : names.length < 3
+              : s.combined
                 ? [
-                    (name) =>
-                      `${on}the mean hides a wide spread of ${label} in ${p}, up to ${step(m, most.value)} in ${name.list(names)}`,
-                    () =>
-                      `${on}the mean hides a wide spread of ${label} in ${p}, up to ${step(m, most.value)}`,
-                    () => `${on}the mean hides a wide spread in ${p}, up to ${step(m, most.value)}`,
+                    () => `the ${label} of ${s.many} differs by up to ${step(m, most.value)} inside ${p}`,
+                    () => `${s.many} differ in ${label} by up to ${step(m, most.value)} inside ${p}`,
                   ]
-                : [
-                    () =>
-                      `${on}the mean hides a wide spread of ${label} in ${p}, up to ${step(m, most.value)}`,
-                    () => `${on}the mean hides a wide spread in ${p}, up to ${step(m, most.value)}`,
-                  ],
+                : () => `the mean ${label} hides large differences in ${p}, up to ${step(m, most.value)}`,
           nodes: far.map((x) => x.group),
           how,
           columns,
@@ -222,8 +212,8 @@ const spread: Teller = (t) => {
           text: most.value
             ? [
                 () =>
-                  `${on}no ${one} hides a wide spread: the ${label} differs by ${step(m, most.value)} at most`,
-                () => `${on}no ${one} hides a wide spread: ${step(m, most.value)} at most`,
+                  `no ${one} has large differences inside: the ${label} differs by ${step(m, most.value)} at most`,
+                () => `no ${one} has large differences inside: ${step(m, most.value)} at most`,
               ]
             : () => `in each ${one}, all ${s.many} have the same ${label}`,
           how,
@@ -253,11 +243,8 @@ const spread: Teller = (t) => {
   return drafts(t, [...tellOf(s, m), ...(s.drawn ? [] : tellOf(now, now.measure('value')).slice(0, 1))])
 }
 
-/** The word for the groups of an atlas. A domain without groups stands for one itself. */
-function named(s: Stock): [string, string] {
-  const { groups } = s.atlas
-  return groups.every((g) => g.implicit) ? tops(s) : ['group', 'groups']
-}
+/** The word for the groups of an atlas. */
+const named = (s: Stock) => groupNoun(s.atlas)
 
 const garden: Teller = (t) => {
   const aspects = t.measures('aspects').slice(0, 9)
@@ -292,15 +279,13 @@ const garden: Teller = (t) => {
       all.length === 1
         ? ''
         : ` in ${most.value === all.length ? every(all.length, many) : `${whole(most.value)} of ${whole(all.length)} ${many}`}${lost ? ' with all scores' : ''}`
-    const verb = names.length === 1 ? 'has' : 'have'
     const on = all.filter((g) => g.low[most.all[0].i])
     return {
       text: [
         (name) =>
-          (names.length === 1
-            ? names[0]
-            : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]) +
-          ` ${verb} the lowest score of ${aspects.length} aspects${where || ' in ' + name(all[0].group)}${names.length > 1 && most.value < all.length ? ' each' : ''}`,
+          names.length === 1
+            ? `${join(names)} is the weakest of ${aspects.length} aspects${where || ' in ' + name(all[0].group)}`
+            : `${join(names)} have the lowest score of ${aspects.length} aspects${where || ' in ' + name(all[0].group)}${most.value < all.length ? ' each' : ''}`,
       ],
       nodes: names.length === 1 ? on.map((g) => g.group) : [],
       how:
@@ -434,8 +419,8 @@ const fog: Teller = (t) => {
         how:
           `For each of the ${parts}, the values that are less than ${months(good)} old, divided by all its values.` +
           s.notes(t, m),
-        columns: [`Less than ${months(good)} old`, 'All values', 'Part'],
-        rows: domains.map((x) => ({ node: x.d, values: [x.fresh, x.own, share(x.fresh, x.own)] })),
+        columns: [`Less than ${months(good)} old`, 'All values', 'Part (%)'],
+        rows: domains.map((x) => ({ node: x.d, values: [x.fresh, x.own, percentOf(x.fresh, x.own)] })),
       },
     first &&
       all.length > 1 &&
@@ -470,10 +455,10 @@ const ladders: Teller = (t) => {
   const [strong, weak] = nodes(/ is strong at /)
   const [hub, ...high] = nodes(/ stronger capabilities need /)
   const [lifted] = nodes(/^The longest ladder takes /)
-  const needs = `A link says that one ${s.one} needs another one. ${whole(falls.length)} of ${whole(t.links.length)} links go to one with a lower ${label}.`
+  const needs = `A dependency is a link in the model: one ${s.one} needs another one. In ${whole(falls.length)} of ${whole(t.links.length)}, the one that is needed has a lower ${label}.`
   const pair = (x: { strong: Node; weak: Node }) => ({
     node: x.strong,
-    values: [cell(level.of(x.strong)), x.weak.name, cell(level.of(x.weak))],
+    values: [cell(level.of(x.strong)), rowName(t.atlas, x.weak), cell(level.of(x.weak))],
   })
   const columns = [s.head(level), 'Needs', s.head(level)]
   // What the programmes do is a count, so it looks at the last level.
@@ -539,7 +524,7 @@ const ladders: Teller = (t) => {
               work
                 .get(x.node)!
                 .map((i) => i.name)
-                .join(', '),
+                .join('; '),
             ],
           })),
       },
