@@ -34,20 +34,21 @@ export function insideOf(c: Context, ...channels: string[]): Inside | undefined 
   const depth = Math.max(0, ...depths)
   if (depth <= level) return undefined
   const atlas = c.atlas.with({ level: depth })
-  const holder = (node: Node) => c.atlas.visible(node.id)!
   return {
     atlas,
     data: new Data(atlas, c.view, c.encoding),
     leaves: atlas.leaves,
     // A small model has no name for its lowest level.
     level: levelName(atlas) || 'at level ' + levelsOf(atlas).shown,
-    holder,
-    name: (node) => {
-      const at = holder(node)
-      if (at.id === node.id) return node.short
-      return `${node.short} (${[...new Set([at.domain.short, at.short])].join(' / ')})`
-    },
+    holder: (node) => c.atlas.visible(node.id)!,
+    name: (node) => placed(node.short, c.atlas.visible(node.id)!, node.id),
   }
+}
+
+/** A name with its place in the picture: "Terminal service (Payments / Merchant acquiring)". */
+export function placed(name: string, holder: Node, id: string): string {
+  if (holder.id === id) return name
+  return `${name} (${[...new Set([holder.domain.short, holder.short])].join(' / ')})`
 }
 
 /** Some capabilities in a sentence. Each name has its place, so more than two are only a number and one name. */
