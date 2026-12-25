@@ -513,10 +513,10 @@ try {
   await carry(two, page, file)
   await look(page)
   await page.waitForSelector('.two[open]')
-  assert.match(await page.locator('.two').innerText(), /You and another person changed this model/)
+  assert.match(await page.locator('.two').innerText(), /This model changed here and in the file/)
   assert.match(await page.locator('.two').innerText(), /Changes: 1 new name\s+.* is now Mine/)
   await page.click('text=Decide later')
-  await page.waitForSelector('#line >> text=You and another person changed this model')
+  await page.waitForSelector('#line >> text=This model changed here and in')
   assert.equal(await state(page), 'Two states')
   // Atlas does not write to the file before the user chooses.
   await rename(page, 'pricing', 'Mine too')

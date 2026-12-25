@@ -951,7 +951,7 @@ export class SharedFiles {
         ['Load again', () => location.reload()],
       ],
       two: [
-        `You and another person changed this model. Atlas does not write to ${file} before you choose.`,
+        `This model changed here and in ${file}. Atlas does not write to the file before you choose.`,
         ['Choose', () => void this.sync(work.id, true)],
       ],
       failed: [
@@ -1019,14 +1019,10 @@ export class SharedFiles {
           !file
             ? 'Two tabs changed this model'
             : base
-              ? 'You and another person changed this model'
+              ? 'This model changed here and in the file'
               : 'Your model and the file are different',
         ),
-        el(
-          'p',
-          {},
-          'Atlas keeps both states as versions, so nothing is lost. Which one do you want to use now?',
-        ),
+        el('p', {}, 'Atlas keeps both states as versions. Which one do you want to use now?'),
         merged.model &&
           el(
             'section',
