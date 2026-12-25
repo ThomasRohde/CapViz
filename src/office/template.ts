@@ -289,6 +289,12 @@ export class Template {
     const root = (await file.relations('')).find((r) => r.type === 'officeDocument')
     if (!root?.part || !/presentationml|ms-powerpoint/.test(file.typeOf(root.part).type))
       throw notPowerPoint()
+    const links = await file.relations(root.part)
+    if (/macroEnabled/i.test(file.typeOf(root.part).type) || links.some((r) => r.type === 'vbaProject'))
+      throw new ModelError(
+        'macro-template',
+        'The template has macros. In PowerPoint, save it as .potx or .pptx, which have no macros, and give that file',
+      )
     const presentation = await file.xml(root.part)
     if (presentation.name !== 'presentation') throw notPowerPoint()
     if (root.full.startsWith('http://purl.oclc.org') || presentation.attrs.conformance === 'strict')
@@ -395,10 +401,10 @@ export class Template {
     }
   }
 
-  /** The place where the master has its content. */
-  private body(layout: Layout): Spot | undefined {
+  /** The place where the master has its content, or its title. */
+  private body(layout: Layout, type: 'body' | 'title' = 'body'): Spot | undefined {
     const { places } = shapesOf(layout.master.xml, this.page, layout.master.theme, layout.tones, true)
-    return places.find((p) => p.type === 'body')?.spot
+    return places.find((p) => p.type === type)?.spot
   }
 
   /** The colour behind a place: the ground, or the last shape that covers the place. */
@@ -406,9 +412,35 @@ export class Template {
     let ground = layout.ground
     for (const m of layout.marks)
       // A photo behind a part of a text is enough to make it hard to read.
-      if (m.fill && shared(m.spot, spot) > (m.fill.photo ? 0.2 : 0.85) * areaOf(spot))
+      if (m.fill && shared(m.spot, spot) > (m.fill.photo ? 0.2 : 0.6) * areaOf(spot))
         ground = { ...m.fill, color: mix(ground.color, m.fill.color, m.fill.alpha ?? 1) }
     return ground
+  }
+
+  /**
+   * The part of a place where a long text can stand. A logo or a line of the company can be inside the place of the
+   * title: a short title does not touch it, and a title of two lines does. Without such a part, there is no result.
+   */
+  clear(layout: Layout, spot: Spot): Spot | undefined {
+    const near = layout.marks.filter((m) => {
+      const inside = shared(m.spot, spot)
+      // What is behind the whole text is its ground, and a frame around it is not in the way.
+      return (
+        inside > 0 && inside < 0.6 * areaOf(spot) && !(m.fill && areaOf(m.spot) > 0.3 * areaOf(this.page))
+      )
+    })
+    if (!near.length) return undefined
+    const gap = 0.05 * this.scale
+    const free = largest(
+      spot,
+      near.map(({ spot: s }) => ({
+        x: s.x - gap,
+        y: s.y - gap,
+        width: s.width + 2 * gap,
+        height: s.height + 2 * gap,
+      })),
+    )
+    return free && free.height > 0.3 * this.scale && free.width > 0.4 * spot.width ? free : undefined
   }
 
   /** A text colour of the theme that is easy to read on a ground. */
@@ -542,7 +574,9 @@ export class Template {
     const titled = layout.places.find(isTitle)
     // The left edge of the letters of the title, and not of its frame.
     const inset = titled ? this.writing(layout, titled).inset : 0.1
-    const guides = [...(title ? [title] : []), ...usual]
+    // On a page without a title, its place on the master is free too.
+    const above = title ?? this.body(layout, 'title')
+    const guides = [...(above ? [above] : []), ...usual]
     const feet = layout.places
       .filter((p) => (footers.has(p.type) || p === sub || p === foot) && p.spot)
       .map((p) => p.spot!)
@@ -555,15 +589,15 @@ export class Template {
     const covers = (m: Mark) =>
       shared(m.spot, page) > 0.9 * areaOf(page) || inner.some((s) => shared(m.spot, s) > 0.8 * areaOf(s))
     const behind = layout.ground.photo || layout.marks.some((m) => m.fill?.photo && covers(m))
-    let top = guides.length ? Math.max(least, frame.y) : least,
+    let start = guides.length ? Math.max(least, frame.y) : least,
       base = page.height - 0.35 * scale
     // A photo can have a logo or a band in it. Only the places of the company are safe there.
     const safe = around([...usual, ...(main ? [main] : [])].concat(usual.length || main ? [] : [page]))
     if (behind && safe.height > 0.45 * page.height) {
-      top = Math.max(top, safe.y)
+      start = Math.max(start, safe.y)
       base = Math.min(base, bottom(safe))
     }
-    const region = { x: left, y: top, width: end - left, height: base - top }
+    const region = { x: left, y: start, width: end - left, height: base - start }
     const wide = (s: Spot, by = gap): Spot => ({
       x: s.x - by,
       y: s.y - by,

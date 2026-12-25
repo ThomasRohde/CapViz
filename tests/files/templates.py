@@ -54,7 +54,15 @@ class File:
         out = io.BytesIO()
         deck.save(out)
         with zipfile.ZipFile(out) as z:
-            self.parts = {n: z.read(n) for n in z.namelist()}
+            # The small picture of the first slide is of no use here.
+            self.parts = {n: z.read(n) for n in z.namelist() if "thumbnail" not in n and "printerSettings" not in n}
+        for source in ("", "ppt/presentation.xml"):
+            root = self.rels(source)
+            for r in list(root):
+                if "thumbnail" in r.get("Target") or "printerSettings" in r.get("Target"):
+                    root.remove(r)
+            folder, _, leaf = source.rpartition("/")
+            self.put(f"{folder}/_rels/{leaf}.rels" if source else "_rels/.rels", root)
 
     def xml(self, name):
         return etree.fromstring(self.parts[name])
@@ -93,14 +101,14 @@ class File:
 
     def rels(self, source):
         folder, _, leaf = source.rpartition("/")
-        return self.xml(f"{folder}/_rels/{leaf}.rels")
+        return self.xml(f"{folder}/_rels/{leaf}.rels" if source else "_rels/.rels")
 
     def save(self, path):
         with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
             for name, data in self.parts.items():
                 info = zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0))
                 info.compress_type = zipfile.ZIP_DEFLATED
-                z.writestr(info, data)
+                z.writestr(info, data, compresslevel=9)
 
 
 def widescreen(deck):
@@ -289,6 +297,10 @@ def left():
             if old is not None:
                 sp.find("p:spPr", NS).remove(old)
         file.put(LAYOUT(n), layout)
+    first = file.xml(LAYOUT(1))
+    first.set("showMasterSp", "0")
+    first.find("p:cSld", NS).insert(0, etree.fromstring(f'<p:bg {SPACES}><p:bgPr>{tone("accent1")}<a:effectLst/></p:bgPr></p:bg>'))
+    file.put(LAYOUT(1), first)
     return file
 
 
@@ -402,7 +414,7 @@ def company():
             layout.set("userDrawn", "1")
             layout.find("p:cSld", NS).set("name", "1_Headline & kicker – free")
             for idx, name, spot, said in (
-                (13, "Kicker", (0.5, 1.25, 12.33, 0.4), "Click to add a kicker"),
+                (13, "Kicker", (0.5, 1.3, 12.33, 0.4), "Click to add a kicker"),
                 (14, "Source", (0.5, 6.3, 12.33, 0.35), "Source:"),
             ):
                 tree(layout).append(etree.fromstring(
@@ -424,7 +436,14 @@ def company():
         f'<p:graphicFrame {SPACES}><p:nvGraphicFramePr><p:cNvPr id="95" name="Object" hidden="1"/><p:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></p:cNvGraphicFramePr><p:nvPr userDrawn="1"/></p:nvGraphicFramePr><p:xfrm><a:off x="1588" y="1588"/><a:ext cx="1588" cy="1588"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/presentationml/2006/ole"><p:oleObj name="Slide" r:id="{ole}" imgW="1588" imgH="1588" progId="TCLayout.ActiveDocument.1"><p:embed/><p:pic><p:nvPicPr><p:cNvPr id="0" name=""/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="{emf}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="1588" y="1588"/><a:ext cx="1588" cy="1588"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:oleObj></a:graphicData></a:graphic></p:graphicFrame>'))
     file.put(LAYOUT(2), layout)
     # The address of the brand site is a link to the outside, and one link goes to an old slide.
-    file.link(LAYOUT(3), "hyperlink", "https://brand.example/slides", outside=True)
+    web = file.link(LAYOUT(3), "hyperlink", "https://brand.example/slides", outside=True)
+    jump = file.link(LAYOUT(3), "slide", "../slides/slide2.xml")
+    layout = file.xml(LAYOUT(3))
+    for n, rel, action in ((96, web, ""), (97, jump, ' action="ppaction://hlinksldjump"')):
+        sp = box(n, "Button", 0.5, 6.3, 0.5, 0.2, tone("accent2"))
+        etree.SubElement(sp.find("p:nvSpPr/p:cNvPr", NS), f"{{{A}}}hlinkClick", {f"{{{R}}}id": rel} | ({"action": action[9:-1]} if action else {}))
+        tree(layout).append(sp)
+    file.put(LAYOUT(3), layout)
 
     # Two more masters with the same layouts, as after a copy of slides from other files.
     listing = file.xml(main).find("p:sldMasterIdLst", NS)
@@ -525,7 +544,7 @@ def company():
 
 
 if __name__ == "__main__":
-    folder = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parent)
+    folder = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parent / "templates")
     for make, name in ((plain, "plain.pptx"), (logo, "logo.potx"), (night, "night.pptx"), (left, "left.pptx"),
                        (low, "low.pptx"), (one, "one.pptx"), (company, "company.potx")):
         make().save(folder / name)
