@@ -6,8 +6,10 @@ import type { Bound, Data } from './view.js'
 /** One capability in the hands of one owner, or on the floor. */
 export interface Ball {
   node: Node
-  /** The area of the ball: its money, or 1 when the model has no size. */
+  /** Its money, or 1 when the model has no size. */
   size: number
+  /** The area of the ball: its size, but never so small beside the largest one that nobody can see it. */
+  area: number
   /** Far below its target. It is undefined when the model does not know. */
   weak: boolean | undefined
   /** How many owners have it. */
@@ -93,12 +95,15 @@ export function loadsOf(data: Data, measure: Bound | undefined): Loads {
       const owners = new Map<Node, number>()
       for (const i of set.items) for (const l of i.nodes) owners.set(l, (owners.get(l) ?? 0) + 1)
       const weak = weakness(data)
+      const sizeOf = (l: Node) => (measure ? Math.max(0, measure.of(l) ?? 0) : 1)
+      const least = Math.max(1e-9, ...data.atlas.leaves.map(sizeOf)) * 0.005
       const balls = new Map(
         data.atlas.leaves.map((node): [Node, Ball] => [
           node,
           {
             node,
-            size: measure ? Math.max(0, measure.of(node) ?? 0) : 1,
+            size: sizeOf(node),
+            area: Math.max(least, sizeOf(node)),
             weak: weak.of(node),
             owners: owners.get(node) ?? 0,
           },

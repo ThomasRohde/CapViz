@@ -5,6 +5,7 @@ import type { Mark } from '../scene/node.js'
 import { groupsOf } from './jugglers-load.js'
 import type { Ball, Loads, Part } from './jugglers-load.js'
 import type { Tones } from './jugglers-stage.js'
+import { amount } from './jugglers-report.js'
 import { halo } from './parts.js'
 import { count, decimal } from './view.js'
 import type { Bound, Context } from './view.js'
@@ -22,16 +23,29 @@ export interface Band {
   groups: number
 }
 
+/** The room for the name of an owner. */
+const nameBox = (width: number, name: number, small: number, lines: number) => ({
+  width,
+  height: lines * name * 1.08 + 1,
+  max: name,
+  min: Math.max(small, name * 0.76),
+  weight: 700,
+  lines,
+  leading: 1.06,
+})
+
 export function bandOf(c: Context, pitch: number, q: Loads, m: Bound | undefined): Band {
   const tiny = c.width < 1000
   const name = tiny ? 11 : 14,
     small = tiny ? 9 : 11
-  const lines = pitch < 74 ? 3 : pitch < 118 ? 2 : 1
   const wide = pitch > 66
   const other = wide && !!m && c.height > 330
   const weak = wide && !!q.rule && c.height > 420
   const groups = pitch < 84 ? 0 : c.height > 740 ? 5 : c.height > 640 ? 4 : c.height > 560 ? 3 : 0
-  const own = q.all.some((l) => c.text.width(l.item.name, name, 700) > pitch - 8) ? lines : 1
+  // As many lines as the longest name needs, because two names with the same start must not look equal.
+  const fits = (k: number) =>
+    q.all.every((l) => c.text.fit(l.item.name, nameBox(pitch - (tiny ? 3 : 7), name, small, k)))
+  const own = [1, 2, 3].find(fits) ?? 3
   const height =
     name * 1.5 +
     (own - 1) * name * 1.06 +
@@ -88,15 +102,7 @@ export function caption(
   },
 ): Mark[] {
   const mid = { 'text-anchor': 'middle' }
-  const fit = c.text.place(o.name, {
-    width: o.width,
-    height: b.lines * b.name * 1.08 + 1,
-    max: b.name,
-    min: Math.max(b.small, b.name * 0.76),
-    weight: 700,
-    lines: b.lines,
-    leading: 1.06,
-  })
+  const fit = c.text.place(o.name, nameBox(o.width, b.name, b.small, b.lines))
   let y = o.y + b.name * 1.5
   const marks = [
     c.lines(o.x, y, fit.lines, fit.size, fit.leading, { ...mid, 'font-weight': 700, fill: t.ink }),
@@ -274,7 +280,7 @@ export function holdings(
     x: sky.x + Math.floor(i / rows) * wide,
     y: sky.y + size * 3.4 + (i % rows) * step,
   })
-  const load = m ? m.text(sum(o.balls.map((b) => b.size))) : count(o.balls.length, 'capability')
+  const load = m ? amount(m, sum(o.balls.map((b) => b.size))) : count(o.balls.length, 'capability')
   const title = o.name + ' has ' + load + ' in ' + count(groups.length, 'group')
   return g(
     {},

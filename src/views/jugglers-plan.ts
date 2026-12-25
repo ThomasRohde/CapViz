@@ -68,13 +68,17 @@ export function planOf(q: Loads, w: Wish): Plan {
   if (w.byName) shown.sort((a, b) => a.item.name.localeCompare(b.item.name, 'en'))
 
   const largest = Math.max(...shown.map((l) => loadOf(l, sized)), 1e-9)
-  const biggest = Math.max(1e-9, ...[...shown.flatMap((l) => l.balls), ...free].map((b) => b.size))
-  // A ball without a size still takes some room.
-  const areaOf = (balls: readonly Ball[]) =>
-    Math.PI * sum(balls.map((b) => Math.max(b.size, biggest * 0.002)))
+  const biggest = Math.max(1e-9, ...[...shown.flatMap((l) => l.balls), ...free].map((b) => b.area))
+  const areaOf = (balls: readonly Ball[]) => Math.PI * sum(balls.map((b) => b.area))
   const heapArea = areaOf(free)
   /** The most area for a height of one. The fullest storm decides the scale for all. */
-  const fullest = Math.max(...shown.map((l) => areaOf(l.balls) / Math.max(1e-9, loadOf(l, sized))))
+  const fullest = Math.max(
+    1e-9,
+    // One ball alone always has its place.
+    ...shown
+      .filter((l) => l.balls.length > 1)
+      .map((l) => areaOf(l.balls) / Math.max(1e-9, loadOf(l, sized))),
+  )
 
   /** The sizes when this part of the stage is for the balls on the floor. */
   const attempt = (part: number) => {
@@ -109,8 +113,8 @@ export function planOf(q: Loads, w: Wish): Plan {
     const over = Math.max(
       ...shown.map((l) => {
         const storm = storms.get(l)!
-        // One arc is the least, also for a very small load.
-        const high = Math.max((room * loadOf(l, sized)) / largest, 3 * scale * Math.sqrt(storm.largest))
+        // One ball is the least, also for a very small load.
+        const high = Math.max((room * loadOf(l, sized)) / largest, 2.1 * scale * Math.sqrt(storm.largest))
         return storm.least(scale) / high
       }),
     )

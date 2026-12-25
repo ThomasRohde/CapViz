@@ -33,6 +33,9 @@ const have = (k: number) => (k === 1 ? ' has ' : ' have ')
 /** The measure can be added up only when a group gets its value from a sum. */
 export const adds = (m: Bound | undefined) => m?.measure.aggregate === 'sum'
 
+/** A sum in words. Without a unit, the reader must know what the number is. */
+export const amount = (m: Bound, v: number) => m.text(v) + (m.unit ? '' : ' (' + lower(m.label) + ')')
+
 /** One word for what the measure is. */
 const thing = (m: Bound) =>
   m.measure.role === 'cost' ? 'money' : m.measure.role === 'people' ? 'people' : lower(m.label)
@@ -59,8 +62,26 @@ export function report(
   const whole = sized ? sum(c.atlas.leaves.map((l) => Math.max(0, m!.of(l) ?? 0))) : every
   const part = (l: Load) =>
     sized
-      ? decimal(l.size) + ' of ' + m!.text(whole)
-      : decimal(l.balls.length) + ' of ' + count(every, 'capability') + level
+      ? decimal(l.size) + ' of ' + amount(m!, whole)
+      : l.balls.length < every
+        ? decimal(l.balls.length) + ' of ' + count(every, 'capability') + level
+        : every === 1
+          ? 'the only capability'
+          : 'all ' + count(every, 'capability') + level
+  /** Where these capabilities are: all of the groups when there are three or fewer, or the largest ones. */
+  const places = (balls: readonly Ball[], by: boolean) => {
+    const groups = groupsOf(balls, by)
+    // A capability without a group is its own group.
+    if (balls.length < 2 && groups[0].group.short === balls[0].node.short) return ''
+    if (!by && groups.length > 3 && groups[0].load < 2) return ' They are in ' + groups.length + ' groups.'
+    const start = balls.length === 1 ? 'It is in ' : 'They are in '
+    return groups.length === 1
+      ? ' ' + start + groups[0].group.short + '.'
+      : ' ' +
+          (groups.length < 4 ? start : by ? 'The largest parts are in ' : 'The most are in ') +
+          list(groups.slice(0, 3).map((x) => x.group.short + ' (' + decimal(x.load) + ')')) +
+          '.'
+  }
   const against = (v: number) => {
     const k = Math.round((v / mean) * 10) / 10
     return k === 1 ? ', near the mean load' : ', ' + decimal(k) + ' times the mean load'
@@ -68,16 +89,13 @@ export function report(
 
   if (o.chosen) {
     const l = o.chosen
-    const groups = groupsOf(l.balls, sized)
     found.push([
       l.item.name +
         ' has ' +
         part(l) +
         (q.all.length > 1 ? against(loadOf(l, sized)) : '') +
-        '. ' +
-        (groups.length === 1 ? 'All of it is in ' : 'The most are in ') +
-        list(groups.slice(0, 3).map((x) => x.group.short + ' (' + decimal(x.load) + ')')) +
-        '.',
+        '.' +
+        places(l.balls, sized),
       nodes(l.balls),
     ])
   }
@@ -87,25 +105,11 @@ export function report(
   if (o.chosen && names[0] === o.chosen.item.name) {
     // The sentence above says it.
   } else if (q.all.length === 1)
-    found.push([
-      names[0] +
-        ' is the only ' +
-        word +
-        ' and has ' +
-        (every === 1
-          ? 'the only capability'
-          : top[0].balls.length === every
-            ? 'all ' + count(every, 'capability') + level
-            : part(top[0])) +
-        '.',
-      nodes(top[0].balls),
-    ])
+    found.push([names[0] + ' is the only ' + word + ' and has ' + part(top[0]) + '.', nodes(top[0].balls)])
   else if (top.length === q.all.length)
     found.push([
       (top.length === 2 ? 'Both ' + many(word) : 'All ' + count(top.length, word)) +
-        ' have the same load: ' +
-        part(top[0]) +
-        ' each.',
+        (every === 1 ? ' have the only capability.' : ' have the same load: ' + part(top[0]) + ' each.'),
       nodes(top.flatMap((l) => l.balls)),
     ])
   else
@@ -138,15 +142,13 @@ export function report(
               ' whole groups: ' +
               list([...new Set(groups.map((x) => x.group.short))], 4) +
               '.'
-          : ' The most are in ' +
-            list(groups.slice(0, 3).map((x) => x.group.short + ' (' + x.balls.length + ')')) +
-            '.'
+          : places(q.free, false)
     found.push([
       nobody +
         (q.free.length < 4
           ? list(q.free.map((b) => b.node.short))
           : count(q.free.length, 'capability') + level) +
-        (money ? ', with ' + m!.text(money) : '') +
+        (money ? ', with ' + amount(m!, money) : '') +
         '.' +
         where,
       nodes(q.free),
@@ -184,7 +186,7 @@ export function report(
         decimal(o.others.length) +
         ' have ' +
         range +
-        (sized ? ' ' + m!.unit : '') +
+        (sized && m!.unit ? ' ' + m!.unit.trim() : '') +
         ' each.',
       nodes(o.others.flatMap((l) => l.balls)),
     ])
@@ -261,7 +263,7 @@ export function report(
   }
   if (q.free.length && shared.length)
     found.push([
-      count(shared.length, 'capability') +
+      (shared.length === 1 ? 'One capability' : count(shared.length, 'capability')) +
         have(shared.length) +
         'more than one ' +
         word +

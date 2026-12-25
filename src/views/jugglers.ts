@@ -323,7 +323,7 @@ function nobody(
   band: Band,
   m: Bound | undefined,
   ball: ReturnType<typeof painter>,
-  sized: boolean,
+  wish: boolean,
 ): Mark[] {
   const e = p.empty!
   const size = c.width < 1000 ? 11 : 13
@@ -332,8 +332,10 @@ function nobody(
   const mid = { 'text-anchor': 'middle' }
   // Some capabilities have their own names here. With more of them, their groups are a shorter list.
   const own = q.free.length <= 8
-  // The number has the same unit as the numbers above the jugglers.
-  const load = sized ? sum(q.free.map((b) => b.size)) : q.free.length
+  // The number has the same unit as the numbers above the jugglers, when the data has it.
+  const money = sum(q.free.map((b) => b.size))
+  const sized = wish && money > 0
+  const load = sized ? money : q.free.length
   const what = 'without ' + an(word)
   const unit = sized ? m!.unit.trim() : ''
   const rows = own

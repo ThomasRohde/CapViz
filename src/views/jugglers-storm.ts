@@ -17,7 +17,7 @@ export interface Placed {
 
 /** A ball that is too small to see gets this radius. */
 const smallest = 1.15
-export const radiusOf = (size: number, scale: number) => Math.max(smallest, scale * Math.sqrt(size))
+export const radiusOf = (area: number, scale: number) => Math.max(smallest, scale * Math.sqrt(area))
 
 /** How far an arc falls from its middle to its sides. There, its slope is one to one. */
 export const fall = (x: number, width: number) => (x * x) / width
@@ -58,13 +58,13 @@ export class Storm {
 
   /** The size of the largest ball. */
   get largest() {
-    return this.line[0].size
+    return this.line[0].area
   }
 
   /** The balls of each arc. When the next one does not fit, a ball that is a little smaller can take its place. */
   private rows(scale: number, air: number): Ball[][] {
     const { line, width } = this
-    const wide = line.map((b) => 2 * radiusOf(b.size, scale) * air)
+    const wide = line.map((b) => 2 * radiusOf(b.area, scale) * air)
     const done = new Uint8Array(line.length)
     const rows: Ball[][] = []
     for (let from = 0; from < line.length; from++) {
@@ -109,7 +109,7 @@ export class Storm {
       const row = rows[k].sort((a, b) => this.place.get(a)! - this.place.get(b)!)
       order.push(...row)
       let full = 0
-      for (let i = from; i < to; i++) full += 2 * (r[i] = radiusOf(order[i].size, scale))
+      for (let i = from; i < to; i++) full += 2 * (r[i] = radiusOf(order[i].area, scale))
       const wide = (width - full) / row.length
       // The last arc can have few balls. They stay together in the middle.
       const gap = to < count ? wide : Math.min(wide, (full / row.length) * (air - 0.88))
@@ -146,8 +146,8 @@ export class Storm {
   /** The balls with an exact height. One ball is the least, so a very small load can be higher than its value. */
   at(scale: number, high: number): Placed[] {
     let lo = 1.05,
-      hi = 2.6
-    for (let i = 0; i < 9; i++) {
+      hi = 12
+    for (let i = 0; i < 12; i++) {
       const air = (lo + hi) / 2
       if (this.pack(scale, air).stack.high <= high) lo = air
       else hi = air
@@ -178,12 +178,12 @@ export function heap(balls: readonly Ball[], half: number, scale: number): Place
   const list = bySize(balls)
     .map((ball, i) => ({ ball, key: i / balls.length + next() * 0.7 }))
     .sort((a, b) => a.key - b.key)
-  const bin = Math.max(4, 2.06 * Math.max(...balls.map((b) => radiusOf(b.size, scale))))
+  const bin = Math.max(4, 2.06 * Math.max(...balls.map((b) => radiusOf(b.area, scale))))
   const bins = new Map<number, Placed[]>()
   const out: Placed[] = []
   const tries = 56
   for (const { ball } of list) {
-    const r = radiusOf(ball.size, scale)
+    const r = radiusOf(ball.area, scale)
     const wide = Math.max(1, half - r)
     let best: Placed | undefined,
       cost = Infinity
