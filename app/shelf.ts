@@ -264,7 +264,12 @@ export class Shelf {
     if (o.kind === 'example' && o.sample) return 'Names from the example ' + o.sample
     if (o.sample) return 'From the sample ' + o.sample
     if (o.file) return 'From ' + o.file
-    return o.kind === 'list' ? 'From a list' : o.kind === 'empty' ? 'Started empty' : ''
+    const others: Record<string, string> = {
+      list: 'From a list',
+      empty: 'Started empty',
+      paste: 'From pasted rows',
+    }
+    return others[o.kind ?? ''] ?? ''
   }
 
   private async opens(id: string) {

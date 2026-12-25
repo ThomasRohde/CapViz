@@ -1,38 +1,26 @@
-import {
-  applyPlan,
-  createAtlas,
-  mount,
-  nextBase,
-  openFile,
-  planUpdate,
-  sameNames,
-  withNeeds,
-} from '@trohde/capviz'
+import { applyPlan, createAtlas, mount, nextBase, planUpdate, sameNames, withNeeds } from '@trohde/capviz'
 import type {
   Atlas,
   ModelInput,
   Mounted,
-  OpenOptions,
-  Opened,
   PairAnswer,
   PlannedChange,
   PlanQuestion,
-  Reading,
-  ReadingPlan,
+  Question,
   UpdatePlan,
 } from '@trohde/capviz'
-import { copy, el, get, plural, toast } from './dom.js'
+import { ask, swap } from './asks.js'
+import { copy, el, get, painted, plural, toast } from './dom.js'
 import { samples } from './samples.js'
+import { Source, pasted, topQuestion, why } from './source.js'
 import type { Work } from './work.js'
 
 /** Where a newer state of the model comes from. */
 export interface Origin {
   /** The name of the file, or `Pasted rows`. */
   origin: string
-  /** What the reader said about the file. */
-  notes?: string[]
-  reading?: Reading
-  plan?: ReadingPlan
+  /** What CapViz read. With it, the user can answer its questions during the review. */
+  source?: Source
   /**
    * For the copy of another person: the last state that both had. The copy is the full model with the same ids,
    * so what it does not have is gone.
@@ -57,22 +45,6 @@ interface Base {
   name: string
   at?: number
   codes?: Record<string, string>
-}
-
-/** What a file gives. The questions of the reader come with it, when the reader has some. */
-async function read(data: File | string, plan?: ReadingPlan): Promise<Origin & { model: ModelInput }> {
-  const notes: string[] = []
-  const options = { plan, note: (m: string) => void notes.push(m) } as OpenOptions
-  const opened: Opened & { reading?: Reading } = await openFile(data, options)
-  // A model that Atlas cannot draw stops here, with a reason.
-  createAtlas(opened.model)
-  return {
-    model: opened.model,
-    origin: typeof data === 'string' ? pasted : data.name,
-    notes,
-    reading: opened.reading,
-    plan,
-  }
 }
 
 const button = (label: string, onclick: () => void, props: Record<string, unknown> = {}) =>
@@ -163,7 +135,6 @@ interface Session {
 }
 
 const most = 60
-const pasted = 'Pasted rows'
 
 /** Brings a newer file into the model: what changed, what needs a decision, and what comes in. */
 export class Update {
@@ -191,8 +162,10 @@ export class Update {
   constructor(
     private readonly work: Work,
     private readonly go: {
-      /** Open the dialog for a new model. */
-      own: () => void
+      /** Open the dialog for a new model, with a file or without one. */
+      own: (file?: File) => void
+      /** Open a file that the user chose. It can also be a file of Atlas. */
+      take: (file: File) => void
       /** Show the changes in the view Redline. */
       show: () => void
     },
@@ -200,21 +173,6 @@ export class Update {
     this.dialog.tabIndex = -1
     this.dialog.addEventListener('close', () => this.clear())
     this.dialog.addEventListener('keydown', (e) => this.key(e))
-    // The user has a model, so a dropped file is probably the next version of it.
-    for (const type of ['dragover', 'drop'] as const)
-      addEventListener(
-        type,
-        (e) => {
-          if (!work.card || get<HTMLDialogElement>('own').open || this.busy) return
-          if (type === 'dragover' && !e.dataTransfer?.types.includes('Files')) return
-          const file = e.dataTransfer?.files[0]
-          if (type === 'drop' && !file) return
-          e.preventDefault()
-          e.stopImmediatePropagation()
-          if (file) void this.choose(file)
-        },
-        { capture: true },
-      )
   }
 
   private clear() {
@@ -249,8 +207,7 @@ export class Update {
   // What to do with new data ------------------------------------------------------------------------------
 
   /** Ask what new data is: a newer file, values for this model, or another model. */
-  async choose(file?: File) {
-    if (file) return this.look(file)
+  choose() {
     const { name } = this.work
     const last = this.session?.model === this.work.id ? this.session : null
     const pick = el('input', {
@@ -260,7 +217,7 @@ export class Update {
       onchange: () => {
         const f = pick.files?.[0]
         pick.value = ''
-        if (f) void this.look(f)
+        if (f) this.go.take(f)
       },
     })
     this.small(
@@ -304,8 +261,8 @@ export class Update {
       try {
         if (!area.value.trim())
           throw new Error('There are no rows yet. Copy them in Excel, and paste them here')
-        const { model, ...origin } = await read(area.value)
-        void this.review(model, origin)
+        const source = await Source.open(area.value)
+        void this.review(source.model, { origin: source.file, source })
       } catch (error) {
         fault.textContent = why(error)
         area.focus()
@@ -324,35 +281,43 @@ export class Update {
         'div',
         { class: 'up-row' },
         button('Compare with the model', () => void compare(), { class: 'solid' }),
-        button('Back', () => void this.choose()),
+        button('Back', () => this.choose()),
+      ),
+    )
+  }
+
+  /** Say why a file did not open. */
+  fail(name: string, error: unknown) {
+    this.small(
+      'Atlas cannot read ' + name,
+      el('p', { class: 'fault', role: 'alert' }, why(error)),
+      el('p', {}, this.work.name + ' is as it was.'),
+      el(
+        'div',
+        { class: 'up-row' },
+        button('Choose another file', () => this.choose()),
       ),
     )
   }
 
   /** A file is here. Its names tell what it probably is. */
-  private async look(file: File) {
+  async take(file: File) {
+    if (this.busy) return
     const { work } = this
-    this.small('Reading ' + file.name)
-    let found: Awaited<ReturnType<typeof read>>
+    this.small('Atlas reads ' + file.name)
+    await painted()
+    let source: Source
     try {
-      found = await read(file, work.card?.plan)
+      // The user already decided how to read the last file.
+      source = await Source.open(file, work.card?.plan)
     } catch (error) {
-      if (this.dialog.open)
-        this.small(
-          'Atlas cannot read ' + file.name,
-          el('p', { class: 'fault', role: 'alert' }, why(error)),
-          el('p', {}, work.name + ' is as it was.'),
-          el(
-            'div',
-            { class: 'up-row' },
-            button('Choose another file', () => void this.choose()),
-          ),
-        )
+      if (this.dialog.open) this.fail(file.name, error)
       return
     }
     // The user closed the dialog while the file was open.
     if (!this.dialog.open) return
-    const { model, ...origin } = found
+    const { model } = source
+    const origin = { origin: source.file, source }
     const { same, of } = sameNames(work.model, model)
     const near = same >= of * 0.3
     const list = work.atlas.full.levels.length > 1 && !model.roots?.some((r) => r.children?.length)
@@ -368,11 +333,7 @@ export class Update {
       work.name + ' stays in the list of your models.',
       () => {
         this.dialog.close()
-        this.go.own()
-        // The dialog for a new model takes a file that the user drops, and it has one now.
-        const dataTransfer = new DataTransfer()
-        dataTransfer.items.add(file)
-        dispatchEvent(new DragEvent('drop', { dataTransfer, cancelable: true }))
+        this.go.own(file)
       },
     )
     const ways = near ? [update, other] : [other, update]
@@ -1187,25 +1148,54 @@ export class Update {
           }),
         ),
       )
-    const notes = [...(origin.notes ?? []), ...(plan.file.issues ?? []).map((i) => i.message)]
-    const asked = (origin.reading?.questions ?? []).filter((q) => q.weight === 'ask')
-    const doubts = asked.map(
-      (q) => q.text + ' Atlas took: ' + (q.choices.find((c) => c.id === q.chosen)?.label ?? q.chosen) + '.',
-    )
-    if (notes.length || doubts.length)
+    const { source } = origin
+    const choose = (q: Question, choice: string) => void this.reread(q, choice)
+    // The user already decided if the capability at the top is a domain.
+    const asks = source?.asks.filter((q) => q.id !== topQuestion) ?? []
+    if (source && asks.length)
+      parts.push(
+        el(
+          'section',
+          { class: 'up-reading', 'aria-label': 'New questions about the file' },
+          el('h3', {}, plural(asks.length, 'new question') + ' about reading the file'),
+          el('p', {}, 'The most probable answer is chosen. With another answer, Atlas compares again.'),
+          ...asks.map((q) => ask(source, q, choose)),
+        ),
+      )
+    const tells = source?.tells ?? []
+    const notes = source?.alsoDid ?? (plan.file.issues ?? []).map((i) => i.message)
+    if (notes.length + tells.length)
       parts.push(
         el(
           'details',
-          { open: doubts.length > 0 },
-          el('summary', {}, plural(notes.length + doubts.length, 'note') + ' about reading the file'),
-          el(
-            'ul',
-            {},
-            ...[...doubts, ...notes.map((n) => n.replace(/\.?$/, '.'))].map((n) => el('li', {}, n)),
-          ),
+          { class: 'up-reading' },
+          el('summary', {}, plural(notes.length + tells.length, 'note') + ' about reading the file'),
+          ...tells.map((q) => ask(source!, q, choose)),
+          notes.length > 0 && el('ul', {}, ...notes.map((n) => el('li', {}, n.replace(/\.?$/, '.')))),
         ),
       )
     return parts
+  }
+
+  /** Read the file again with another answer, and compare again. The ticks and the decisions of the user stay. */
+  private async reread(q: Question, choice: string) {
+    const { session } = this
+    this.list.setAttribute('aria-busy', 'true')
+    await painted()
+    try {
+      await session!.origin.source!.answer(q, choice)
+    } catch (error) {
+      toast('Atlas cannot read the file in this way. ' + why(error))
+    }
+    if (session !== this.session || !this.dialog.open) return
+    session!.theirs = session!.origin.source!.model
+    swap(
+      () => this.list,
+      () => {
+        this.think()
+        this.draw()
+      },
+    )
   }
 
   /** Names of a list that are not in the model. The user can say which capability each one is. */
@@ -1370,7 +1360,7 @@ export class Update {
     const groups = this.groups()
     const main = groups.filter((g) => g.part === 'take'),
       rest = groups.filter((g) => g.part === 'rest')
-    const take = button('', () => void this.take(), { class: 'solid', id: 'up-take' })
+    const take = button('', () => void this.accept(), { class: 'solid', id: 'up-take' })
     const wait = el('p', { class: 'up-wait' })
     const count = () => {
       const n = this.taken.size
@@ -1618,7 +1608,7 @@ export class Update {
 
   // Take it -------------------------------------------------------------------------------------------------------
 
-  private async take() {
+  private async accept() {
     if (this.busy) return
     const { work, plan } = this
     const { origin } = this.session!
@@ -1665,7 +1655,7 @@ export class Update {
       if (!list)
         work.note({
           origin: { file: origin.origin, kind: 'update', at: now },
-          ...(origin.plan && { plan: origin.plan }),
+          ...(origin.source?.about.plan && { plan: origin.source.about.plan }),
         })
       if (!kept) await work.keep(origin.origin, 'update', work.model, text.split('\n')[2])
       const { done } = this.session!
@@ -1797,8 +1787,3 @@ const bare = ({ baseline: _, lastFile: __, ...model }: ModelInput): ModelInput =
 const says = (text: string, c: PlannedChange) => [text, ...(c.says ?? [])].join('. ')
 const step = (from: Node | null, to: Node) =>
   el('span', { class: 'up-step' }, from, el('i', { class: 'up-to', role: 'img', 'aria-label': 'to' }), to)
-
-function why(error: unknown) {
-  const text = error instanceof Error ? error.message : String(error)
-  return text.replace(/\.?$/, '.')
-}
