@@ -3,7 +3,7 @@ import type { ColumnReading, ReadingPlan, SheetReading, SheetUse } from '../mode
 import { severity } from '../model/roles.js'
 import type { ItemInput, LinkInput, MeasureInput, ModelInput, SetInput, StepInput } from '../model/types.js'
 import { amountOf, isEmpty } from './amounts.js'
-import { Reader } from './columns.js'
+import { Reader, without } from './columns.js'
 import type { Column, Scope, Wish } from './columns.js'
 import { cellOf, tableOf } from './grid.js'
 import type { Line, Table } from './grid.js'
@@ -716,7 +716,7 @@ function mainRole({ ask, main }: Joining, prefix: string, sheet: string, c: Colu
       column: c.name,
       weight: 'ask',
       text: `Two sheets have the ${c.role}: ${cut(same.name)} on ${main}, and ${cut(c.name)} on ${sheet}`,
-      examples: [{ from: same.name }, { from: c.name }],
+      examples: [{ from: same.name, where: main }, { from: c.name, where: sheet }],
       count: 2,
       choices: [
         { id: 'main', label: `The views use ${cut(same.name)} on ${main}`, gives: many(count(same), 'value') },
@@ -726,9 +726,7 @@ function mainRole({ ask, main }: Joining, prefix: string, sheet: string, c: Colu
     'main',
   )
   const lose = chosen === 'main' ? c : same
-  lose.says = lose.says.replace(', as ' + lose.role, '')
-  delete lose.role
-  lose.measure = { ...lose.measure, role: '' }
+  without(lose)
   return lose
 }
 

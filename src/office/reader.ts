@@ -84,6 +84,7 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
   // Sheets with the same columns are parts of one list, or versions of it.
   const parts: Table[] = []
   const versions: string[] = []
+  const unread: string[] = []
   const firstOf = (t: Table) => {
     const x = Math.max(0, t.names.findIndex((n) => /^(id|ref|code|key|reference|capability ?id)$/i.test(n)))
     return new Set(t.lines.map((l) => (x || l.cells[0] ? l.cells[x] : l.cells.filter(Boolean).slice(0, 3).join('\n'))))
@@ -135,7 +136,7 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
       'all',
     )
     if (chosen === 'all') join(table, parts)
-    else parts.length = 0
+    else unread.push(...parts.splice(0).map((p) => p.sheet.name))
   }
 
   const issues: Issue[] = []
@@ -159,7 +160,7 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
   const sum = (values: Numbers) => outline.sum(values)()
   const test = testOf(totals, table, outline)
   let words: Map<string, number> | undefined
-  const others = sheets.filter((s) => s !== main && !parts.some((p) => p.sheet === s) && !versions.includes(s.name))
+  const others = sheets.filter((s) => s !== main && !parts.some((p) => p.sheet === s) && ![...versions, ...unread].includes(s.name))
   const lookups = lookupWords(others)
   const readTotal = (text: string) => amountOf({ text, typed: !/^-?\d+(\.\d+)?$/.test(text) })?.value
   const scope: Scope = {
@@ -221,6 +222,7 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
   tellRows({ ask, table, totals, outline, columns, test, readTotal, rowCount, say })
   tellEmpty(ask, scope.empty, main.name)
 
+  const rowsOn = (n: string) => sheets.find((s) => s.name === n)!.rows.filter((r) => r.some(Boolean)).length
   const readingsOfSheets = new Map<string, SheetReading>()
   const depth = tree.levels.length
   const all = tree.levels.reduce((a, n) => a + n, 0)
@@ -241,9 +243,11 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
     readingsOfSheets.set(v, {
       name: v,
       use: 'skip',
-      rows: sheets.find((s) => s.name === v)!.rows.filter((r) => r.some(Boolean)).length,
+      rows: rowsOn(v),
       says: `the same capabilities as on ${main.name}, so CapViz reads only one of the two`,
     })
+  for (const u of unread)
+    readingsOfSheets.set(u, { name: u, use: 'skip', rows: rowsOn(u), says: `not read. ${main.name} has the same columns` })
   const joined = connect({
     model,
     sheets: others,

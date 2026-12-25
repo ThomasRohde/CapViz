@@ -24,13 +24,16 @@ export class Questions {
 
   constructor(private readonly answers: Readonly<Record<string, string>> = {}) {}
 
-  /** Add a question, and give the choice that counts. `guess` is the most probable one. */
-  add(question: Omit<Question, 'chosen' | 'answered'>, guess: string): string {
+  /**
+   * Add a question, and give the choice that counts. `guess` is the most probable one. It is `sure` when the plan
+   * gives the answer in another way, such as with the role of a column.
+   */
+  add(question: Omit<Question, 'chosen' | 'answered'>, guess: string, sure = false): string {
     let id = question.id
     for (let k = 2; this.list.some((q) => q.id === id); k++) id = question.id + '-' + k
     const wish = Object.hasOwn(this.answers, id) ? this.answers[id] : undefined
-    const answered = question.choices.length > 1 && question.choices.some((c) => c.id === wish)
-    const chosen = answered ? wish! : guess
+    const answered = question.choices.length > 1 && (sure || question.choices.some((c) => c.id === wish))
+    const chosen = answered && !sure ? wish! : guess
     this.list.push({ ...question, id, chosen, ...(answered ? { answered } : {}) })
     return chosen
   }

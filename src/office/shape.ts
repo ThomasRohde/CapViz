@@ -237,7 +237,7 @@ export class Side {
     // The columns that name one capability, such as its ID and its name, or its path.
     const groups: number[][] = given('capability').length ? [] : best === undefined ? [] : [[best]]
     for (const x of given('capability').length ? given('capability') : both) {
-      if (x === best && groups.length) continue
+      if (x === best && !this.wish(x)) continue
       const group = groups.find((g) => this.related(g[0], x))
       if (group) group.push(x)
       else if (this.wish(x) || hint.test(table.headings[x].text)) groups.push([x])

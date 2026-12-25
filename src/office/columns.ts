@@ -25,6 +25,8 @@ export interface Column {
   key: string
   use: ColumnUse
   role?: string
+  /** What the heading means, when a person took the role away. */
+  meant?: string
   measure?: MeasureInput
   list?: ListColumn
   /** One value for each line of the table. */
@@ -244,9 +246,16 @@ export class Reader {
     const h = table.headings[x]
     const cells = this.cells(x)
     const filled = cells.filter((c) => c.text && !isEmpty(c.text))
-    const base = { name: table.names[x], heading: h, x, key: '', values: [] as unknown[] }
-    const skip = (says: string): Column => ({ ...base, use: 'skip', says })
     const { role: found, label } = roleOf(h)
+    const base = {
+      name: table.names[x],
+      heading: h,
+      x,
+      key: '',
+      values: [] as unknown[],
+      ...(wish?.role === '' && found ? { meant: found } : {}),
+    }
+    const skip = (says: string): Column => ({ ...base, use: 'skip', says })
     const role = wish?.role === undefined ? found : wish.role || undefined
     if (wish?.use === 'skip') return skip('not in the model')
     if (!filled.length && !wish) return skip('no values')
@@ -320,15 +329,16 @@ export class Reader {
       measure.type = 'text'
       says = why
     }
-    if (wish === 'category' || wish === 'text') {
-      use = wish
-      measure.type = wish
-      if (wish === 'text') says = 'a text that the views do not use'
-    } else if (comment.test(h.base) || ident.test(h.base)) quiet('a text that the views do not use')
+    if (comment.test(h.base) || ident.test(h.base)) quiet('a text that the views do not use')
     else if (distinct.size === 1 && rows >= 8 && filled.length >= rows * 0.9)
       quiet(`the same in all rows (${cut([...distinct][0], 30)}), so the views do not use it`)
     else if (rows >= 100 && filled.length < rows * 0.05)
       quiet(`only ${many(filled.length, 'row has', 'rows have')} a value, so the views do not use it`)
+    if ((wish === 'category' || wish === 'text') && use !== wish) {
+      use = wish
+      measure.type = wish
+      says = wish === 'text' ? 'a text that the views do not use' : many(distinct.size, 'word')
+    }
     // Without this, the names in the column become a list.
     if (!measure.type && setRole(key) && !guessRole(key, undefined)) measure.type = use
     if (measure.type === 'text' && guessRole(key, undefined)) measure.role = ''
@@ -355,9 +365,9 @@ export class Reader {
     const { ask, note, who } = this.scope
     const h = base.heading
     const guess = setRole(h.text) ?? (personal.test(h.base) ? 'units' : undefined)
-    const role = wish?.role === undefined ? guess : wish.role || undefined
+    const role = wish?.role === undefined ? guess : wish.role
     const key = this.keyOf(x, false)
-    const people = role === 'units'
+    const people = guess === 'units' || role === 'units'
     const texts = cells.map((c) => c.text)
     const names = namesIn(texts, people)
     const where = (i: number) => who(i)
@@ -458,7 +468,7 @@ export class Reader {
       key,
       use: 'items',
       ...(role ? { role } : {}),
-      list: { id: slug(key), label: /\d$/.test(key) ? key : listLabel(key), ...(role ? { role } : {}) },
+      list: { id: slug(key), label: /\d$/.test(key) ? key : listLabel(key), ...(role === undefined ? {} : { role }) },
       values,
       says: many(size, 'name') + (role ? ', as ' + (role === 'units' ? 'owners' : role) : ''),
     }
@@ -775,7 +785,7 @@ export class Reader {
     if (after.size && !word) read = read.map((a) => (a?.word ? undefined : a))
     const good = count(read)
     const money = !!h.about.currency || read.some((a) => a?.currency)
-    const sum = money || role === 'cost' || role === 'people'
+    const sum = money || adding(role) || adding(base.meant)
     if (!good) return undefined
     const mostly = good >= 1.5 * (filled - good)
     if (!forced && !mostly && !(sum && good >= filled * 0.3)) return undefined
@@ -932,7 +942,7 @@ export class Reader {
       ...(label ? { label } : {}),
       ...(text ? { unit: text } : {}),
       ...(h.scale ? { domain: h.scale } : {}),
-      ...(money && role !== 'cost' ? { aggregate: 'sum' } : {}),
+      ...(sum && !adding(role) ? { aggregate: 'sum' } : {}),
     }
     return this.measured(
       base,
@@ -1098,6 +1108,9 @@ export class Reader {
   }
 }
 
+/** A view adds a cost and a number of persons. Of the other numbers, it takes the mean. */
+const adding = (role: string | undefined) => role === 'cost' || role === 'people'
+
 const span = (list: readonly number[]) => {
   if (!list.length) return 'nothing'
   const [low, high] = list.reduce(([a, b], v) => [Math.min(a, v), Math.max(b, v)], [Infinity, -Infinity])
@@ -1107,7 +1120,7 @@ const span = (list: readonly number[]) => {
 /** The mean or the sum of a column, for a choice between two columns. */
 const result = (c: Column, scope: Scope) => {
   const values = c.values as Numbers
-  if (c.role === 'cost' || c.role === 'people')
+  if (adding(c.role ?? c.meant))
     return 'Total ' + number(scope.total(values)) + (c.measure?.unit ? ' ' + c.measure.unit : '')
   const known = values.filter((v) => typeof v === 'number')
   return known.length ? 'Average ' + number(known.reduce((a, v) => a + v, 0) / known.length) : ''
@@ -1137,13 +1150,10 @@ export function settleRoles(
   }
   for (const [name, group] of groups) {
     const role = name.trim()
+    group.push(...columns.filter((c) => c.meant === role && c.use === group[0].use && group.some((o) => plan[o.name]?.role)))
     if (group.length < 2 || role === 'aspect') continue
     // The plan gives a role to one of them.
     const told = group.filter((c) => plan[c.name]?.role)
-    if (told.length && told.length < group.length) {
-      for (const c of group) if (!told.includes(c)) without(c)
-      continue
-    }
     const year = (c: Column) => Number(/\b(?:19|20)\d\d\b/.exec(c.heading.base)?.[0] ?? 0)
     const exact = (c: Column) => plain(c.heading.base.replace(/\b(?:19|20)\d\d\b/, '')) === role
     const now = (c: Column) => (role === 'maturity' && c.heading.when === 'now' ? 1 : 0)
@@ -1169,17 +1179,18 @@ export function settleRoles(
           return { id: slug(c.key), label: 'The views use ' + cut(c.name), ...(gives ? { gives } : {}) }
         }),
       },
-      slug(best.key),
+      slug((told[0] ?? best).key),
+      told.length > 0,
     )
     for (const c of group) if (slug(c.key) !== chosen) without(c)
   }
 }
 
 /** The column stays in the model, but a view does not take it for this role. */
-function without(c: Column) {
+export function without(c: Column) {
   c.says = c.says.replace(', as ' + (c.role === 'units' ? 'owners' : c.role), '')
-  delete c.role
   if (c.list) c.list = { id: c.list.id, label: c.list.label, role: '' }
-  else c.measure = { ...c.measure, role: '' }
+  else c.measure = { ...c.measure, ...(adding(c.role) ? { aggregate: 'sum' } : {}), role: '' }
+  delete c.role
 }
 

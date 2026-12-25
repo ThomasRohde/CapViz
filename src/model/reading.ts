@@ -110,19 +110,38 @@ export interface ReadingPlan {
   answers?: Record<string, string>
 }
 
-/** Write out all decisions of a reading. With them, the next version of the file is read in the same way. */
+/**
+ * Write out all decisions of a reading. With them, the next version of the file is read in the same way. What a
+ * question decides is only in the answers, so that a person can change the answer later.
+ */
 export function planOf(reading: Reading): ReadingPlan {
   const own = <T>(): Record<string, T> => Object.create(null) as Record<string, T>
+  const open = reading.questions.filter((q) => q.choices.length > 1)
+  const kind = (q: Question) => q.id.slice(q.id.lastIndexOf('.') + 1)
   const sheets = own<SheetUse>()
-  for (const s of reading.sheets) if (!s.hidden) sheets[s.name] = s.use
+  const free = new Set(open.filter((q) => kind(q).startsWith('sheets:')).flatMap((q) => q.examples.map((e) => e.from)))
+  for (const s of reading.sheets) if (!s.hidden && !free.has(s.name)) sheets[s.name] = s.use
   const columns: NonNullable<ReadingPlan['columns']> = own()
-  for (const { sheet, name, use, level, role } of reading.columns)
-    (columns[sheet] ??= own())[name] = {
+  for (const { sheet, name, use, level, role } of reading.columns) {
+    const mine = (q: Question) => (q.sheet ?? '') === sheet
+    const other = open.some(
+      (q) =>
+        mine(q) &&
+        ((q.column === name && (kind(q) === 'level:use' || q.choices.some((c) => c.id === 'words'))) ||
+          (kind(q) === 'links:direction' && (use === 'from' || use === 'to'))),
+    )
+    if (other) continue
+    const asked = open.some(
+      (q) => kind(q).startsWith('role:') && q.examples.some((e) => e.from === name && (e.where ?? q.sheet ?? '') === sheet),
+    )
+    const roles = ['number', 'category', 'date', 'items'].includes(use) && !asked
+    ;(columns[sheet] ??= own())[name] = {
       use,
       ...(level ? { level } : {}),
-      ...(['number', 'category', 'date', 'items'].includes(use) ? { role: role ?? '' } : {}),
+      ...(roles ? { role: role ?? '' } : {}),
     }
+  }
   const answers = own<string>()
-  for (const q of reading.questions) if (q.choices.length > 1) answers[q.id] = q.chosen
+  for (const q of open) answers[q.id] = q.chosen
   return { sheets: { ...sheets }, columns: { ...columns }, answers: { ...answers } }
 }
