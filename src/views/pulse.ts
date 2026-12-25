@@ -3,6 +3,7 @@ import type { Atlas } from '../model/atlas.js'
 import type { Node } from '../model/types.js'
 import { circle, n, path, rect } from '../scene/node.js'
 import type { Point } from '../scene/geometry.js'
+import { standsFor } from './inside.js'
 import { halo, lower } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 
@@ -121,7 +122,7 @@ export const pulse = defineView({
         else close()
       close()
       return c.cap(
-        group,
+        standsFor(group),
         { x: 0, y: base - pitch, width: c.width, height: pitch },
         { 'data-group': 1 },
         path('M' + n(x0) + ' ' + n(base + 4) + 'L' + curve + 'L' + end + ' ' + n(base + 4) + 'Z', {

@@ -198,6 +198,15 @@ export const sealevel = defineView({
         )
       }),
     )
+    if (!dry.length)
+      c.add(
+        c.label(c.width / 2, 34, 'Nothing is above the water', 20, {
+          'text-anchor': 'middle',
+          'font-weight': 700,
+          fill: '#FFFFFF',
+          ...halo('#0A2C3B', 3.6),
+        }),
+      )
     c.legends.push({
       type: 'ramp',
       label: m.label,

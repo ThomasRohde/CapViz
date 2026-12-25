@@ -15,7 +15,7 @@ export const spread = defineView({
   family: 'quality',
   least: 480,
   guide:
-    'A heat map shows one mean for each group. This view shows each capability as a dot. The short vertical line is the mean. A bold name shows a group where the mean hides a wide spread. In a large model, a pale band goes from the lowest to the highest value inside.',
+    'Each dot is a capability, and the short vertical line is the mean of its group. A bold name shows a group where the mean hides a wide spread. In a large model, a pale band goes from the lowest to the highest value inside.',
   limit: 600,
   channels: [
     {
@@ -150,7 +150,7 @@ export const spread = defineView({
               const room = v === lo ? at(v) - off - (x + nameW + chip + 20) : x + laneW - at(v) - off
               const left = v === lo && room > 60
               const text = nodes.map((l) => l.short).join(', ')
-              const s = size * 0.9
+              const s = Math.max(9.6, size * 0.9)
               if (v === lo ? left : room > 60)
                 marks.push(
                   c.label(

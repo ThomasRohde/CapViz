@@ -202,7 +202,7 @@ export const outage = defineView({
   question: 'What happens, hour by hour, when this stops?',
   family: 'connection',
   guide:
-    'Time goes from left to right. A bar is the time that a capability is down. The line before a bar is its buffer. It starts at the supplier that stopped it. The strong colour begins where the tolerance ends. An empty bar is a restart. Select a name to make it stop, or play the hours.',
+    'A bar is the time that a capability is down. The line before it is its buffer, from the supplier that stopped it. The strong colour begins where the tolerance ends. An empty bar is a restart. Select a name to make it stop.',
   aspect: 1.6,
   follows: 'capability',
   // It selects the most important rows itself.
@@ -440,11 +440,13 @@ export const outage = defineView({
             : clock(h + start)
       c.add(
         through(h, top + headH, { stroke, 'stroke-width': day ? 1.4 : 0.7 }),
-        c.label(x(h), top + headH + 16, name, 12, {
-          'text-anchor': 'middle',
-          'font-weight': day ? 700 : 500,
-          fill: c.quiet,
-        }),
+        // The hour that the reader looks at has its own sign at this place.
+        !(live && Math.abs(x(h) - x(now)) < 24) &&
+          c.label(x(h), top + headH + 16, name, 12, {
+            'text-anchor': 'middle',
+            'font-weight': day ? 700 : 500,
+            fill: c.quiet,
+          }),
       )
     }
 

@@ -15,7 +15,7 @@ export const relief = defineView({
   question: 'Where is a lot of money on weak ground?',
   family: 'strategy',
   guide:
-    'This is the capability map with a second measure. The height of a block shows one measure and the colour of its roof shows the other. Look for high blocks with a roof at the low end of the scale. In each group, high blocks are at the back.',
+    'This is the capability map with a second measure. The height of a block shows one measure, and the colour of its roof shows the other. Look for high blocks with a roof at the low end of the scale.',
   ground: (t) => groundOf(t, '#D9E3E7'),
   limit: 130,
   most: 700,
@@ -272,6 +272,8 @@ export const relief = defineView({
           '.',
         top,
       )
+    if (!c.findings.length && top.length)
+      c.find('The highest block is ' + top[0].short + ', with ' + m.text(m.of(top[0])) + '.', [top[0]])
     c.description =
       'A map with a block for each capability' +
       levelEnd(c.atlas) +
