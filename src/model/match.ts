@@ -432,7 +432,8 @@ export class Matcher {
 
   private reasons(m: Spot, t: Spot) {
     const out: string[] = []
-    if (m.key === t.key) out.push('The name is the same')
+    const names = m.key === t.key ? 1 : alike(m.name, t.name)
+    if (names > 0.6) out.push(names === 1 ? 'The names are the same' : 'The names are almost the same')
     if (this.ids !== 'none' && this.ids !== 'name' && m.code === t.code)
       out.push('Both have the ID ' + t.id)
     if (t.parent && this.from.get(t.parent) === m.parent && !this.list) out.push('Both have the same place')
@@ -738,15 +739,19 @@ export class Matcher {
 /** The matcher of a model and a file. With the last file, what the person changed does not make it harder. */
 export function matcher(mine: Flat, theirs: Flat, options: MatchOptions) {
   const { base, codes, pairs, exact } = options
-  if (exact)
+  if (exact) {
+    const same = mine.all.flatMap((m) =>
+      theirs.byId.has(m.id) ? [{ mine: m.id, theirs: m.id, same: true }] : [],
+    )
+    const old = base && flat(base)
     return {
-      all: new Matcher(
-        mine,
-        theirs,
-        mine.all.flatMap((m) => (theirs.byId.has(m.id) ? [{ mine: m.id, theirs: m.id, same: true }] : [])),
+      all: new Matcher(mine, theirs, same),
+      dropped: theirs.all.flatMap((t) =>
+        old?.byId.has(t.id) && !mine.byId.has(t.id) ? [{ base: t.id, theirs: t.id }] : [],
       ),
-      dropped: [],
+      old,
     }
+  }
   if (!base) return { all: new Matcher(mine, theirs, pairs).run(), dropped: [] }
   const old = flat(base, codes)
   const answers = (pairs ?? []).filter((a) => old.byId.has(a.mine))
@@ -764,8 +769,7 @@ export function matcher(mine: Flat, theirs: Flat, options: MatchOptions) {
       closed.add(t)
     }
   }
-  const all = new Matcher(mine, theirs, pairs, seeds, closed).run()
-  return { all, dropped, old, first }
+  return { all: new Matcher(mine, theirs, pairs, seeds, closed).run(), dropped, old }
 }
 
 /**

@@ -157,6 +157,11 @@ export interface UpdateOptions {
   pairs?: readonly PairAnswer[]
   /** The ids are the same in both, for example in two versions from Atlas. Then only the ids count. */
   exact?: boolean
+  /**
+   * The file is a full state of the model, such as a version from Atlas or the copy of a colleague. What it does
+   * not have is gone. Without this, a column, a set or an empty cell that the file does not have stays.
+   */
+  whole?: boolean
   /** For a column of the file, the attribute of the model that it goes to. `null` leaves the column out. */
   columns?: Readonly<Record<string, string | null>>
 }
@@ -246,7 +251,8 @@ function placeIn(list: readonly string[], order: readonly string[], id: string) 
 class Planner {
   readonly mine: Flat
   readonly theirs: Flat
-  readonly old?: Flat
+  /** The last file. A list of values from another source has nothing to do with it. */
+  private old?: Flat
   readonly changes: PlannedChange[] = []
   readonly questions: PlanQuestion[] = []
   readonly notes: string[] = []
@@ -284,6 +290,7 @@ class Planner {
     this.name()
     this.ask()
     this.scoped()
+    if (this.scope.kind === 'list') this.old = undefined
     this.columned()
     const { file, order } = this.translate()
     this.structure()
@@ -372,6 +379,10 @@ class Planner {
     const gone = mine.all.filter((m) => !to.has(m))
     const says: string[] = []
     let kind: PlanScope['kind'] = 'all'
+    if (this.options.whole) {
+      this.scope = { kind, count, matched, outside: 0, says, unknown: [] }
+      return
+    }
     if (all.list) kind = 'list'
     else {
       // The file can leave out a level, for example with only the domain beside each capability.
@@ -396,17 +407,18 @@ class Planner {
     if (kind === 'list') {
       for (const m of gone) this.outside.add(m)
       says.push(
-        'This file is a list with ' +
-          capabilities(count) +
-          ', and not a full tree. Atlas takes only the values',
+        all.list
+          ? 'This file is a list of ' + capabilities(count) + ' without levels, so only the values come in'
+          : 'This file leaves out some levels, so only the values come in',
       )
       if (gone.length) says.push(stay(gone.length))
     } else {
       const total = all.top.mine === mine.top ? mine.all.length : mine.all.length - 1
       const domains = all.top.mine.children
-      const whole = (m: Spot): boolean => !to.has(m) && m.children.every(whole)
-      const away = domains.filter(whole)
-      const here = domains.filter((d) => !whole(d))
+      // Some of its capabilities can be in the file, because they moved to another place.
+      const hits = (m: Spot): number => m.children.reduce((a, c) => a + (to.has(c) ? 1 : 0) + hits(c), 0)
+      const away = domains.filter((d) => !to.has(d) && hits(d) <= d.inside * 0.3)
+      const here = domains.filter((d) => to.has(d))
       // A file can start at a lower level, for example with one group. It says nothing about the rest.
       const starts = all.top.theirs.children.flatMap((t) => this.from.get(t) ?? [])
       const lower = starts.filter((m) => m.parent !== all.top.mine && !to.has(m.parent!))
@@ -429,11 +441,11 @@ class Planner {
       if (!lower.length && away.length && (away.length >= domains.length / 2 || cut)) {
         kind = 'part'
         const mark = (m: Spot) => {
-          this.outside.add(m)
+          if (!to.has(m)) this.outside.add(m)
           m.children.forEach(mark)
         }
         away.forEach(mark)
-        const names = here.map((d) => d.name)
+        const names = here.map((d) => to.get(d)!.name)
         says.push(
           (names.length > 4 ? 'This file has ' + names.length : 'This file has only ' + listed(names)) +
             (names.length > 4 ? ' of the ' + domains.length + ' top capabilities' : '') +
@@ -474,9 +486,7 @@ class Planner {
     }
     const unknown =
       kind === 'list'
-        ? theirs.all
-            .filter((t) => !this.from.has(t) && !this.dropped.has(this.idOf.get(t)!) && !t.children.length)
-            .map((t) => this.where(t))
+        ? theirs.all.filter((t) => !this.from.has(t) && !t.children.length).map((t) => this.where(t))
         : []
     this.scope = { kind, count, matched, outside: this.outside.size, says, unknown }
   }
@@ -591,8 +601,9 @@ class Planner {
       this.columns.push({ kind: 'set', file: id, mine: to, label: setLabel(to, ours[to] ?? s), new: !same })
     }
 
+    if (options.whole) for (const k of own.keys()) if (!used.has(k)) this.keys.set(k, k)
     // What the file does not have stays.
-    if (this.scope.kind === 'list') return
+    if (this.scope.kind === 'list' || options.whole) return
     const lost = [...own].filter(([k, n]) => n > 0 && !used.has(k))
     if (lost.length)
       this.notes.push(
@@ -691,13 +702,15 @@ class Planner {
     const why: HoldReason | undefined =
       by === 'you'
         ? 'yours'
-        : hold === 'outside' || hold === 'empty'
+        : hold === 'outside' || (hold === 'empty' && !this.options.whole)
           ? hold
           : by === 'both'
             ? 'conflict'
             : ask
               ? 'question'
-              : hold
+              : hold === 'empty'
+                ? undefined
+                : hold
     const change: PlannedChange = {
       ...c,
       needs: [...new Set(c.needs ?? [])],
@@ -934,7 +947,7 @@ class Planner {
             edits: sorted(m.id, list, file),
             by,
           },
-          old ? undefined : 'unknown',
+          old || this.options.whole ? undefined : 'unknown',
         )
       }
   }
@@ -986,6 +999,19 @@ class Planner {
           if (known?.new) needs = [change.key]
         }
       }
+      if (own && !declared && this.options.whole)
+        this.push({
+          key: key('attribute', col),
+          kind: 'attribute',
+          id: col,
+          name: label,
+          path: [],
+          column: col,
+          label,
+          from: own,
+          edits: [{ do: 'measure', id: col, values: null }],
+          by: this.by(own, undefined, old?.model.measures?.[col]),
+        })
       const changes: PlannedChange[] = []
       const factors: number[] = []
       let both = 0
@@ -1023,7 +1049,12 @@ class Planner {
       // A file in euros after a file in millions gives a wrong total that nobody sees.
       factors.sort((a, b) => a - b)
       const middle = factors[factors.length >> 1]
-      if (factors.length >= 5 && factors.length > both * 0.8 && (middle >= 50 || middle <= 0.02)) {
+      if (
+        !this.options.whole &&
+        factors.length >= 5 &&
+        factors.length > both * 0.8 &&
+        (middle >= 50 || middle <= 0.02)
+      ) {
         const ask = key('scale', col)
         const mine = changes.filter((c) => c.take)
         for (const c of mine) Object.assign(c, { take: false, hold: 'question', ask })
@@ -1050,6 +1081,21 @@ class Planner {
 
   private sets(file: ModelInput) {
     const ours = this.mine.model.sets ?? {}
+    if (this.options.whole)
+      for (const [id, own] of Object.entries(ours))
+        if (!file.sets?.[id])
+          this.push({
+            key: key('set', id),
+            kind: 'set',
+            id,
+            name: setLabel(id, own),
+            path: [],
+            column: id,
+            label: setLabel(id, own),
+            from: own.items?.length ?? 0,
+            edits: [{ do: 'define', set: id, values: null }],
+            by: this.old && !this.old.model.sets?.[id] ? 'you' : 'file',
+          })
     for (const [id, theirs] of Object.entries(file.sets ?? {})) {
       const own = ours[id]
       const base = this.old?.model.sets?.[id]
@@ -1170,12 +1216,19 @@ class Planner {
       next = namesOn(theirs),
       last = base && namesOn(base)
     let written = 0
+    let example = ''
     for (const [m, t] of this.to) {
       if (!t.parent || !m.parent) continue
       const a = canon(now.get(m.id)),
         b = canon(next.get(m.id))
       if (same(a, b)) {
-        if ((now.get(m.id) ?? []).join('\n') !== (next.get(m.id) ?? []).join('\n') && !alias.size) written++
+        const x = now.get(m.id) ?? [],
+          y = next.get(m.id) ?? []
+        const other = y.find((n) => !x.includes(n) && !alias.has(n))
+        if (other !== undefined) {
+          written++
+          example ||= other + ' for ' + (x.find((n) => word(n) === word(other)) ?? word(other))
+        }
         continue
       }
       const c = last && canon(last.get(m.id))
@@ -1207,9 +1260,11 @@ class Planner {
     if (written)
       this.notes.push(
         label +
-          ': the file writes names in another way on ' +
+          ': on ' +
           capabilities(written) +
-          '. Atlas knows that they are the same',
+          ' the file writes a name in another way, such as ' +
+          example +
+          '. This is not a change',
       )
   }
 
@@ -1339,6 +1394,11 @@ class Planner {
             from: Object.fromEntries(Object.keys(blank).map((f) => [f, o[f]])),
             says: Object.keys(blank).map((f) => labelOf(f) + ' is empty in the file'),
             edits: [{ do: 'item', set: id, item: itemKey(o), values: blank }],
+            by: this.by(
+              Object.fromEntries(Object.keys(blank).map((f) => [f, o[f]])),
+              {},
+              last && Object.fromEntries(Object.keys(blank).map((f) => [f, last[f]])),
+            ),
           },
           'empty',
         )
@@ -1400,8 +1460,8 @@ class Planner {
   // Links and the rest ------------------------------------------------------------------------------------
 
   private links(file: ModelInput) {
-    const theirs = file.links
-    if (!theirs?.length) return
+    const theirs = file.links ?? []
+    if (!theirs.length && !this.options.whole) return
     const own = this.mine.model.links ?? []
     const at = (l: LinkInput) => key(l.from, l.to)
     const now = new Map(own.map((l) => [at(l), l])),
@@ -1469,9 +1529,11 @@ class Planner {
 
   private about() {
     if (this.scope.kind === 'list') return
-    const { model } = this.theirs
+    const model = this.options.whole
+      ? { ...Object.fromEntries(Object.keys(this.mine.model).map((k) => [k, null])), ...this.theirs.model }
+      : this.theirs.model
     for (const [k, v] of Object.entries(model)) {
-      if (apart.has(k) || empty(v)) continue
+      if (apart.has(k) || (empty(v) && !this.options.whole)) continue
       const now = this.mine.model[k]
       if (sameValue(now, v)) continue
       this.push(
@@ -1486,7 +1548,13 @@ class Planner {
           edits: [{ do: 'about', values: { [k]: v } }],
           by: this.by(now, v, this.old?.model[k]),
         },
-        !this.old && !empty(now) ? 'unknown' : this.scope.kind === 'part' ? 'outside' : undefined,
+        this.options.whole
+          ? undefined
+          : !this.old && !empty(now)
+            ? 'unknown'
+            : this.scope.kind === 'part'
+              ? 'outside'
+              : undefined,
       )
     }
   }
@@ -1529,15 +1597,14 @@ class Planner {
     for (const m of this.mine.all) {
       if (!go.has(m.id) || (m.parent && go.has(m.parent.id))) continue
       const inside: string[] = []
-      let whole = true
       const visit = (s: Spot) => {
         if (go.has(s.id)) inside.push(go.get(s.id)!.key)
-        else whole = false
         s.children.forEach(visit)
       }
       visit(m)
+      if (this.options.whole) break
       const large = m.parent === this.match.all.top.mine ? 10 : Math.max(10, total * 0.05)
-      if (!whole || inside.length < large) continue
+      if (inside.length < large || inside.length < m.inside * 0.7) continue
       const ask = key('gone', m.id)
       for (const k of inside) Object.assign(byKey.get(k)!, { take: false, hold: 'question', ask })
       this.questions.push({

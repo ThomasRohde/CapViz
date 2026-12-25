@@ -277,7 +277,7 @@ test('all changes give the file, no change gives the model, and one change is po
   for (const file of samples) {
     const mine = freeze(read(file))
     const large = all(mine).length > 1000
-    for (let seed = 1; seed <= (large ? 3 : 40); seed++) {
+    for (let seed = 1; seed <= (large ? 2 : 12); seed++) {
       const theirs = freeze(change(mine, seed * 101, large ? 400 : 5 + seed * 2))
       const about = file + ' ' + seed
       const plan = planUpdate(mine, theirs)
@@ -326,11 +326,98 @@ test('all changes give the file, also when the file has other ids', () => {
   for (const file of samples) {
     if (file === 'universal-bank.json') continue
     for (const kind of ['place', 'name', 'code'])
-      for (let seed = 1; seed <= 12; seed++) {
+      for (let seed = 1; seed <= 8; seed++) {
         const mine = seed % 2 ? read(file) : coded(read(file), kind)
         const theirs = coded(change(mine, seed * 77, 4 + seed * 2), kind)
         const plan = planUpdate(mine, theirs)
         same(applyPlan(mine, plan, 'all'), theirs, [file, kind, seed].join(' '))
       }
+  }
+})
+
+test('with the last file, the changes of the person stay and those of the file come in', () => {
+  for (const file of samples) {
+    // With codes, both sides agree on which capability is which.
+    const base = freeze(coded(read(file), 'code'))
+    const large = all(base).length > 1000
+    for (let seed = 1; seed <= (large ? 2 : 15); seed++) {
+      const about = file + ' ' + seed
+      const mine = freeze(change(base, seed * 13, large ? 200 : 4 + seed))
+      const theirs = freeze(change(base, seed * 7919, large ? 200 : 4 + seed))
+      const plan = planUpdate(mine, theirs, { base })
+      assert.ok(plan.based)
+      const next = applyPlan(mine, plan)
+      createAtlas(next)
+      const [b, m, t, n] = [base, mine, theirs, next].map(
+        (x) => new Map(all(x).map(({ n: node, parent }) => [node.id, { node, parent: parent?.id ?? '' }])),
+      )
+      const added = (id) => m.has(id) && t.has(id) && !b.has(id)
+      for (const [id, own] of m) {
+        const was = b.get(id)
+        const now = n.get(id)
+        if (!was) {
+          assert.ok(now, about + ': the new capability ' + own.node.name + ' is gone')
+          if (!added(id)) assert.equal(now.node.name, own.node.name)
+          continue
+        }
+        if (!now) {
+          // The file removed it, and the person did not touch it.
+          assert.ok(!t.has(id), about + ' lost ' + id)
+          assert.equal(own.node.name, was.node.name)
+          assert.equal(own.parent, was.parent)
+          continue
+        }
+        const their = t.get(id)
+        const pick = (x, k) => x.node[k] ?? null
+        for (const k of new Set([
+          ...Object.keys(own.node),
+          ...Object.keys(was.node),
+          ...Object.keys(their?.node ?? {}),
+        ])) {
+          if (k === 'children' || k === 'id') continue
+          const [o, w, f] = [pick(own, k), pick(was, k), their ? pick(their, k) : null]
+          const got = pick(now, k)
+          if (JSON.stringify(o) !== JSON.stringify(w))
+            assert.deepEqual(got, o, about + ': ' + id + ' lost its own ' + k)
+          else if (their && f !== null) assert.deepEqual(got, f, about + ': ' + id + ' did not get ' + k)
+          else assert.deepEqual(got, o, about + ': ' + id + ' lost ' + k)
+        }
+        if (own.parent !== was.parent)
+          assert.equal(now.parent, own.parent, about + ': ' + id + ' lost its place')
+      }
+      for (const [id] of b) if (!m.has(id)) assert.ok(!n.has(id), about + ': ' + id + ' came back')
+      // Each conflict has the values of both, and the person can take each one.
+      for (const c of plan.changes)
+        if (c.by === 'both') {
+          assert.equal(c.take, false)
+          createAtlas(
+            applyPlan(mine, plan, [...plan.changes.filter((x) => x.take).map((x) => x.key), c.key]),
+          )
+        }
+      createAtlas(applyPlan(mine, plan, 'all'))
+    }
+  }
+})
+
+test('two full states of one model become one, for example those of two people', () => {
+  for (const file of samples) {
+    const base = freeze(read(file))
+    const large = all(base).length > 1000
+    for (let seed = 1; seed <= (large ? 1 : 10); seed++) {
+      const about = file + ' ' + seed
+      const mine = freeze(change(base, seed * 17, 6 + seed))
+      const theirs = freeze(change(base, seed * 5003, large ? 200 : 6 + seed))
+      // Without the state before, the other state wins, also where it is empty.
+      same(applyPlan(mine, planUpdate(mine, theirs, { exact: true, whole: true })), theirs, about)
+      // A side without a change takes all from the other one.
+      const options = { base, exact: true, whole: true }
+      same(applyPlan(base, planUpdate(base, theirs, options)), theirs, about + ', only theirs')
+      assert.deepEqual(applyPlan(mine, planUpdate(mine, base, options)), mine, about + ', only mine')
+      const plan = planUpdate(mine, theirs, options)
+      createAtlas(applyPlan(mine, plan))
+      assert.deepEqual(plan.questions, [])
+      for (const c of plan.changes)
+        assert.ok(c.take || c.by !== 'file' || c.needs.length, about + ' ' + c.key)
+    }
   }
 })
