@@ -4,7 +4,8 @@ import type { ArchimateOptions } from './office/archimate.js'
 import type { WorkbookOutput } from './office/book.js'
 import type { DeckOptions } from './office/deck.js'
 import type { OpenOptions, Opened } from './office/open.js'
-import type { PptxOptions, SlideInput } from './office/pptx.js'
+import type { TemplateLook } from './office/company.js'
+import type { PptxOptions, SlideInput, TextSlide } from './office/pptx.js'
 import type { Sheet, WorkbookOptions } from './office/xlsx.js'
 import type { ZipOptions } from './office/zip.js'
 import { drawView } from './scene/frame.js'
@@ -26,7 +27,8 @@ export type { ArchimateOptions } from './office/archimate.js'
 export type { WorkbookOutput } from './office/book.js'
 export type { DeckOptions } from './office/deck.js'
 export type { OpenOptions, Opened } from './office/open.js'
-export type { Cover, PptxOptions, SlideInput, SlideLink } from './office/pptx.js'
+export type { TemplateLook } from './office/company.js'
+export type { Cover, PptxOptions, SlideInput, SlideLink, TextSlide } from './office/pptx.js'
 export type { Sheet, WorkbookOptions } from './office/xlsx.js'
 export type { ZipOptions } from './office/zip.js'
 export { viewOf, views } from './views/index.js'
@@ -111,7 +113,7 @@ export async function fromArchimate(
  * person can change. Draw with `slideSize`, so that the picture fills its place.
  */
 export async function toPptx(
-  slides: Scene | SlideInput | readonly (Scene | SlideInput)[],
+  slides: Scene | SlideInput | TextSlide | readonly (Scene | SlideInput | TextSlide)[],
   options?: PptxOptions,
 ): Promise<Blob> {
   return (await import('./office/pptx.js')).toPptx(slides, options)
@@ -119,10 +121,18 @@ export async function toPptx(
 
 /** The same as `toPptx`, but the result is bytes. Use it in Node to write a file. */
 export async function toPptxBytes(
-  slides: Scene | SlideInput | readonly (Scene | SlideInput)[],
+  slides: Scene | SlideInput | TextSlide | readonly (Scene | SlideInput | TextSlide)[],
   options?: PptxOptions,
 ): Promise<Uint8Array> {
   return (await import('./office/pptx.js')).toPptxBytes(slides, options)
+}
+
+/**
+ * Read the PowerPoint template of a company (.pptx or .potx), and get the theme and the size for the drawings.
+ * Draw with them, and give the same template to `toPptx`. `toDeck` does this itself.
+ */
+export async function templateLook(template: Uint8Array): Promise<TemplateLook> {
+  return (await import('./office/company.js')).templateLook(template)
 }
 
 /**

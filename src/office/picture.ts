@@ -218,6 +218,8 @@ export interface NativeOptions {
   names: ReadonlyMap<string, string>
   title: string
   description: string
+  /** `false` leaves out the rectangle behind the drawing, when the slide has the same colour. */
+  ground?: boolean
 }
 
 const colorXml = (i: Ink) =>
@@ -458,6 +460,6 @@ export function toShapes(scene: Scene, o: NativeOptions): { xml: string; next: n
     form: { type: 'rect', ...frame, r: 0 },
     fill: inkOf(scene.ground),
   }
-  const all = group([ground, ...paint(scene)], o.title, o.description)
+  const all = group([...(o.ground === false ? [] : [ground]), ...paint(scene)], o.title, o.description)
   return { xml: all?.[0] ?? '', next: id }
 }

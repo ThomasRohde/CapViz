@@ -8,6 +8,7 @@ import { viewOf, views } from '../views/index.js'
 import type { ViewId } from '../views/index.js'
 import { count, families, support } from '../views/view.js'
 import type { View } from '../views/view.js'
+import { templateLook } from './company.js'
 import { breathe, pptxType, toPptxBytes } from './pptx.js'
 import type { Cover, PptxOptions, SlideInput, SlideLink } from './pptx.js'
 import { slideSize } from './size.js'
@@ -31,27 +32,34 @@ export interface DeckOptions extends Omit<PptxOptions, 'cover'> {
   draw?: (view: View) => DrawOptions | undefined
 }
 
-/** The atlas that a view shows on a slide, at the level that has readable names there. */
-const fitted = (atlas: Atlas, view: View, options?: DrawOptions) =>
-  detailed(atlas, view, slideSize.width, slideSize.height, options?.detail, options?.encode)
 const levelOf = (atlas: Atlas) => Math.min(atlas.options.level ?? Infinity, atlas.levels.length)
 
-/** The slides of a model, ready for `toPptx`: one for each view, with the source, the names and the links. */
+/**
+ * The slides of a model, ready for `toPptx`: one for each view, with the source, the names and the links. With
+ * a template, the drawings have its colours, its fonts and the size of its slides.
+ */
 export async function deckSlides(
   model: Atlas | AtlasInput,
   options: DeckOptions = {},
 ): Promise<{ slides: SlideInput[]; cover?: Cover }> {
   const atlas = model instanceof Atlas ? model : createAtlas(model)
-  const theme = makeTheme(options.theme)
+  // The pictures have the colours and the size of the template. A theme of the caller is stronger.
+  const look = options.template && (await templateLook(options.template))
+  const given = options.theme ?? look?.theme
+  const theme = makeTheme(given)
+  const size = look?.picture ?? slideSize
+  /** The atlas that a view shows on a slide, at the level that has readable names there. */
+  const fitted = (a: Atlas, view: View, o?: DrawOptions) =>
+    detailed(a, view, size.width, size.height, o?.detail, o?.encode)
   const names = new Map(atlas.nodes.map((n) => [n.id, n.name]))
   const depth = atlas.levels.length
   const at = new Map<View, Atlas>()
   const list = (options.views?.map(viewOf) ?? views).filter((v) => {
-    const given = options.draw?.(v)
-    const shows = fitted(atlas, v, given)
+    const own = options.draw?.(v)
+    const shows = fitted(atlas, v, own)
     at.set(v, shows)
     // A view that the caller asks for by name gives its own error when it has no data.
-    return options.views || support(shows, v, given?.encode).ready
+    return options.views || support(shows, v, own?.encode).ready
   })
   const plan = viewOf('map')
   const partView =
@@ -64,8 +72,7 @@ export async function deckSlides(
     options.onProgress?.(done++, 2 * total, title)
     await breathe()
   }
-  const draw = (a: Atlas, v: View) =>
-    drawView(a, v, { ...slideSize, theme: options.theme, ...options.draw?.(v) })
+  const draw = (a: Atlas, v: View) => drawView(a, v, { ...size, theme: given, ...options.draw?.(v) })
   const place = (v: View, name: string, level: number) =>
     v.title + ', ' + name + (level < depth ? '. Level ' + level + ' of ' + depth : '')
 
@@ -136,8 +143,8 @@ export async function deckSlides(
   if (options.cover === false) return { slides }
 
   const many = parts.length > 0
-  const size = (d: Node) => (many ? atlas.size(d) + 1 : d.leaves.length)
-  const all = atlas.domains.reduce((sum, d) => sum + size(d), 0)
+  const countOf = (d: Node) => (many ? atlas.size(d) + 1 : d.leaves.length)
+  const all = atlas.domains.reduce((sum, d) => sum + countOf(d), 0)
   const cover: Cover = {
     title: atlas.name,
     subtitle: [
@@ -148,7 +155,7 @@ export async function deckSlides(
     blocks: atlas.domains.map((d) => ({
       name: d.name,
       color: pick(theme.domains, d.tone, theme.ink),
-      count: size(d),
+      count: countOf(d),
     })),
     block: atlas.topLevel,
     ...options.cover,
