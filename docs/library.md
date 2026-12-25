@@ -228,6 +228,10 @@ if (hit) view.reveal(hit.id)
 
 `draw` has the same options `focus` and `detail`. With `detail: 'all'`, a view draws each capability of the last level. The names are then very small, so use it for a poster or for a search in the text. Some views stop at a level that they can draw in a short time. The recipe [a model with 3,000 capabilities](recipes.md#a-model-with-3000-capabilities) has a search box.
 
+**A chain goes through the real links.** The combined links are for the picture. The shock wave, the outage and all other views that follow a chain use each link at the level where you wrote it, so a chain cannot jump from one part of a group to another part.
+
+**The shock wave and the outage can give different numbers.** In the shock wave, nobody repairs the fault, so each buffer ends some day. The outage repairs the fault after some hours, and a longer buffer then saves the customer. A tolerance does not change who stops: it shows only who is down too long.
+
 **How fast it is.** We measured the invented bank in Node.js 22, on a computer with 4 cores. CapViz read the model in less than 0.1 seconds. About 30 of the 42 views made their first drawing in less than 0.3 seconds, and all but one in less than 1 second. The slowest one, the outage, took about 2 seconds, because it first tries many failures and selects the worst one.
 
 ## The atlas
