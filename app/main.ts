@@ -1,6 +1,7 @@
 import { mount, overview, viewOf, views } from '@trohde/capviz'
 import type { Atlas, Channel, Detail, ModelInput, Mounted, Scene, View } from '@trohde/capviz'
 import { el, get, light, toast } from './dom.js'
+import { Editor } from './editor.js'
 import { Notes } from './notes.js'
 import { Own } from './own.js'
 import { Rail } from './rail.js'
@@ -10,7 +11,6 @@ import { Side } from './side.js'
 import { store } from './store.js'
 import { Code, files } from './share.js'
 import { encodingOf, readAddress, writeAddress } from './state.js'
-import { Table } from './table.js'
 import { Tour } from './tour.js'
 import { Work } from './work.js'
 import type { Change } from './work.js'
@@ -109,7 +109,9 @@ const notes = new Notes({
   open: (id) => first.open(id),
   ready: (view) => rail.ready.includes(view),
 })
-const table = new Table(edit, (id) => select(id))
+const table = new Editor(work, (id) => select(id))
+/** The grid paints first, so that a large view does not stop the keys. Without the editor, the view draws at once. */
+const soon = (name: string, job: () => void) => (table.open ? table.later.run(name, job) : job())
 const own = new Own((data) => {
   void work.create(data, { origin: { at: Date.now() } }).then(arrived)
 })
@@ -214,7 +216,8 @@ function address(push = false) {
 
 function pictures(wait = 700) {
   clearTimeout(thumbs)
-  thumbs = window.setTimeout(() => rail.show(part(), state.dark, state.view), wait)
+  // The editor covers the list of views. The pictures come when it closes.
+  thumbs = window.setTimeout(() => table.open || rail.show(part(), state.dark, state.view), wait)
 }
 
 function start() {
@@ -251,7 +254,7 @@ function opened(id: string | null) {
   state.focus = id
   if (first.focus !== id) first.update({ focus: id })
   if (second && second.focus !== id) second.update({ focus: id })
-  table.show(part(), state.select)
+  table.show(state.select)
   levels()
   pictures()
   address(step)
@@ -291,22 +294,21 @@ function select(id: string | null, fromView = false) {
   else if (!fromView) first.select(null)
   second?.select(id)
   notes.show(atlas, first.atlas, first.scene, id)
-  table.show(part(), id)
+  table.show(id)
   address()
 }
 
+/** Beside the editor, the view of a large model does not move. Each picture of a movement would hold up the keys. */
+const pace = () => (quiet() || atlas.full.total > 500 ? 0 : 450)
 /** The editor, with the view or a panel beside it. */
 const side = new Side(editor)
 function editor(on: boolean) {
   document.body.classList.toggle('editing', on)
-  table.toggle(on, part(), state.select)
+  const was = table.open
+  table.toggle(on, state.select)
+  first.update({ motion: on ? pace() : undefined })
   side.refresh()
-}
-
-/** Change one value. */
-function edit(id: string, measure: string, value: unknown) {
-  const label = 'Change ' + (atlas.measures.get(measure)?.label ?? measure)
-  work.edit([{ do: 'set', id, values: { [measure]: value } }], label, id + '\n' + measure)
+  if (was && !on) pictures(100)
 }
 
 /** The model changed, or another one opened. All parts of the page follow. */
@@ -315,9 +317,15 @@ work.on(({ reason, before }: Change) => {
   atlas = work.atlas
   if (reason === 'open') return
   check()
+  table.show(state.select)
+  soon('draw', () => redraw(before))
+  address()
+})
+/** The view, the panel and the lists after a change of the model. */
+function redraw(before: Atlas | null) {
   // A view that cannot show the model any more gives way to the map.
   const ready = overview(part(), [first.view], () => encodingOf(state, first.view))[0].ready
-  const motion = quiet() ? 0 : 450
+  const motion = pace()
   const now = { model: atlas, focus: state.focus, selected: state.select, motion }
   if (ready) first.update(now)
   else {
@@ -326,12 +334,11 @@ work.on(({ reason, before }: Change) => {
   }
   second?.update(now)
   if (before && before.name !== atlas.name) head(first.scene)
-  table.show(part(), state.select)
   side.refresh()
   levels()
   pictures(1200)
   address()
-})
+}
 work.watch(() => {
   // The first change of a sample makes a copy of it, with its own address.
   if (state.model !== work.id) {
@@ -637,7 +644,7 @@ addEventListener('popstate', () => {
     })
     second?.update({ model: atlas, focus: state.focus, detail: detail(), selected: state.select })
     rail.show(part(), state.dark, state.view)
-    table.show(part(), state.select)
+    table.show(state.select)
     bar()
   })()
 })
@@ -671,7 +678,7 @@ async function open() {
   }
   check()
   start()
-  window.atlasApp = { view: () => first, go, views: views.map((v) => v.id), work }
+  window.atlasApp = { view: () => first, go, views: views.map((v) => v.id), work, editor: table }
   if (embed) return
   rail.show(part(), state.dark, state.view)
   bar()
@@ -683,6 +690,6 @@ void open()
 declare global {
   interface Window {
     /** For tests and for a film of the app. It is there when the first view is drawn. */
-    atlasApp?: { view: () => Mounted; go: typeof go; views: readonly string[]; work: Work }
+    atlasApp?: { view: () => Mounted; go: typeof go; views: readonly string[]; work: Work; editor: Editor }
   }
 }
