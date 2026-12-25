@@ -402,7 +402,7 @@ export function usesComma(cells: readonly string[]): boolean | undefined {
 const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 const two = (v: string | number) => String(v).padStart(2, '0')
 /** A date as text that sorts: `2026-12` or `2026-12-25`. The day comes first in `25/12/2026`. */
-export function readDate(text: string): string | null {
+function readDate(text: string): string | null {
   const t = text.trim()
   let y = '',
     m = 0,
@@ -420,7 +420,7 @@ export function readDate(text: string): string | null {
 }
 
 /** Names with a semicolon between them. A comma separates them only when each part is a known name. */
-export function readNames(text: string, known: readonly string[] = []): string[] {
+function readNames(text: string, known: readonly string[] = []): string[] {
   let parts = text.split(/[;\n]/)
   if (parts.length === 1 && text.includes(',')) {
     const have = new Set(known.map((k) => k.toLowerCase()))

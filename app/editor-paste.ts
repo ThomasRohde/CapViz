@@ -140,7 +140,7 @@ export function readLines(text: string, all: readonly Column[], next: readonly C
 }
 
 /** Lines as capabilities with children. */
-export function treeOf(lines: readonly Line[]): (CapabilityInput & { line: number })[] {
+function treeOf(lines: readonly Line[]): (CapabilityInput & { line: number })[] {
   type Draft = CapabilityInput & { line: number; children?: Draft[] }
   const roots: Draft[] = []
   const stack: Draft[] = []
