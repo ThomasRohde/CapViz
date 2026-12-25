@@ -19,9 +19,12 @@ import type {
   Opened,
   SetInput,
 } from '../capviz.js'
+import { columnsOf, measureOf, roleWord, setOf } from '../answer/filter-columns.js'
 import type { Input } from './args.js'
 import { reading } from './args.js'
 import { Fail, exits, host, listed, many, meant, near, plain, run, some } from './kit.js'
+
+export { columnsOf, measureOf, setOf }
 
 /** A model from a file, and what a person must know about how it was read. */
 export interface Source {
@@ -143,15 +146,6 @@ const lists: Readonly<Record<string, string>> = {
   needs: 'Needs',
 }
 
-/** The role that a word means: `owner` and `owners` are `units`, and `spend` is `cost`. */
-function roleWord(word: string): string | undefined {
-  if (Object.hasOwn(lists, word) || Object.hasOwn(measureRoles, word) || word === 'aspect') return word
-  const p = plain(word)
-  return Object.entries({ ...measureRoles, ...setRoles }).find(
-    ([, names]) => names.includes(p) || names.includes(p + 's'),
-  )?.[0]
-}
-
 /** A role and its column. The order is easy to forget, so the other order works too. */
 function roleOf(text: string): [string, string] {
   const [a, b] = pair(text, 'role')
@@ -210,30 +204,6 @@ function explained(error: unknown, file: string): unknown {
   return new Fail(code, message, [...next, run('help', 'errors')], exits.data)
 }
 
-/** The attribute with this name, label or role. */
-export function measureOf(atlas: Atlas, word: string): Measure | undefined {
-  const all = [...atlas.measures.values()]
-  // CapViz takes the unit out of a name such as `Cost (million euro)`.
-  const p = plain(word.replace(/\s*[([][^()[\]]+[)\]]$/, ''))
-  return (
-    atlas.measures.get(word) ??
-    all.find((m) => plain(m.id) === p || plain(m.label) === p) ??
-    all.find((m) => m.role && m.role === roleWord(word))
-  )
-}
-export function setOf(atlas: Atlas, word: string) {
-  const all = [...atlas.sets.values()]
-  const p = plain(word)
-  return (
-    atlas.sets.get(word) ??
-    all.find((s) => plain(s.id) === p || plain(s.label) === p) ??
-    all.find((s) => s.role && s.role === roleWord(word))
-  )
-}
-export const columnsOf = (atlas: Atlas) => [
-  ...[...atlas.measures.values()].map((m) => m.label),
-  ...[...atlas.sets.values()].map((s) => s.label),
-]
 const noColumn = (atlas: Atlas, word: string, words: string[]) =>
   new Fail(
     'unknown-column',
