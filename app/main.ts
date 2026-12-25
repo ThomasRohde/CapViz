@@ -1,18 +1,26 @@
-import { createAtlas, mount, viewOf, views, withValues } from '@trohde/capviz'
+import { mount, overview, viewOf, views } from '@trohde/capviz'
 import type { Atlas, Channel, Detail, ModelInput, Mounted, Scene, View } from '@trohde/capviz'
 import { el, get, light, toast } from './dom.js'
 import { Notes } from './notes.js'
 import { Own } from './own.js'
 import { Rail } from './rail.js'
+import { samples } from './samples.js'
+import { Shelf } from './shelf.js'
+import { Side } from './side.js'
+import { store } from './store.js'
 import { Code, files } from './share.js'
-import { encodingOf, keepModel, loadModel, mine, readAddress, samples, writeAddress } from './state.js'
+import { encodingOf, readAddress, writeAddress } from './state.js'
 import { Table } from './table.js'
 import { Tour } from './tour.js'
+import { Work } from './work.js'
+import type { Change } from './work.js'
 
 const embed = new URLSearchParams(location.search).get('embed') === '1'
 document.body.classList.toggle('embed', embed)
 
 let state = readAddress()
+/** The model with all that happens to it: the edits, the undo and the store. Only `work` changes the model. */
+const work = new Work()
 let model: ModelInput
 /** All of the model. The view shows the opened part of it, at the level that suits its size. */
 let atlas: Atlas
@@ -103,10 +111,13 @@ const notes = new Notes({
 })
 const table = new Table(edit, (id) => select(id))
 const own = new Own((data) => {
-  mine.write(data)
-  keepModel(mine.id, data)
-  void change(mine.id)
+  void work.create(data, { origin: { at: Date.now() } }).then(arrived)
 })
+const shelf = new Shelf(
+  work,
+  (id) => void change(id),
+  () => own.show(),
+)
 const tour = new Tour({
   ready: () => rail.ready,
   go: (view, params) => {
@@ -284,40 +295,68 @@ function select(id: string | null, fromView = false) {
   address()
 }
 
-/** Change one value. The model stays plain data, so the edit is only a new model. */
-function edit(id: string, measure: string, value: unknown) {
-  model = withValues(model, { [id]: { [measure]: value } })
-  keepModel(state.model, model)
-  if (state.model === mine.id) mine.write(model)
-  atlas = createAtlas(model)
-  const motion = quiet() ? 0 : 450
-  first.update({ model: atlas, motion })
-  second?.update({ model: atlas, motion })
-  table.show(part(), state.select)
-  pictures(1200)
+/** The editor, with the view or a panel beside it. */
+const side = new Side(editor)
+function editor(on: boolean) {
+  document.body.classList.toggle('editing', on)
+  table.toggle(on, part(), state.select)
+  side.refresh()
 }
+
+/** Change one value. */
+function edit(id: string, measure: string, value: unknown) {
+  const label = 'Change ' + (atlas.measures.get(measure)?.label ?? measure)
+  work.edit([{ do: 'set', id, values: { [measure]: value } }], label, id + '\n' + measure)
+}
+
+/** The model changed, or another one opened. All parts of the page follow. */
+work.on(({ reason, before }: Change) => {
+  model = work.model
+  atlas = work.atlas
+  if (reason === 'open') return
+  check()
+  // A view that cannot show the model any more gives way to the map.
+  const ready = overview(part(), [first.view], () => encodingOf(state, first.view))[0].ready
+  const motion = quiet() ? 0 : 450
+  const now = { model: atlas, focus: state.focus, selected: state.select, motion }
+  if (ready) first.update(now)
+  else {
+    state.view = 'map'
+    first.update({ ...now, ...look('map', !!second), view: 'map', params: {}, encode: undefined })
+  }
+  second?.update(now)
+  if (before && before.name !== atlas.name) head(first.scene)
+  table.show(part(), state.select)
+  side.refresh()
+  levels()
+  pictures(1200)
+  address()
+})
+work.watch(() => {
+  // The first change of a sample makes a copy of it, with its own address.
+  if (state.model !== work.id) {
+    state.model = work.id
+    address()
+    toast('This is now your own copy of the sample. Atlas keeps your changes')
+  }
+  bar()
+})
 
 // The bar -----------------------------------------------------------------------------------------
 
-function fillModels() {
-  const box = get<HTMLSelectElement>('model')
-  const own = mine.read()
-  box.replaceChildren(
-    ...samples.map((s) => new Option(s.name, s.id)),
-    ...(own ? [new Option('Your data: ' + (own.name ?? 'My model'), mine.id)] : []),
-  )
-  box.value = state.model
-}
-
 async function change(id: string) {
-  state = { ...state, model: id, select: null, focus: null, level: null, params: {}, encode: {} }
   try {
-    model = await loadModel(id)
-    atlas = createAtlas(model)
+    await work.open(id)
   } catch (error) {
     toast(error instanceof Error ? error.message : String(error))
     return
   }
+  arrived()
+}
+
+/** Another model is open. The view starts at its top. */
+function arrived() {
+  state = { ...state, model: work.id, select: null, focus: null, level: null, params: {}, encode: {} }
   renew()
 }
 
@@ -341,9 +380,8 @@ function renew() {
   second?.update({ model: atlas, focus: null, detail: 'auto', selected: null })
   if (second) fillSecond()
   rail.mark(state.view)
-  fillModels()
   bar()
-  if (table.open) table.toggle(true, part(), null)
+  if (table.open) editor(true)
   address(true)
 }
 
@@ -364,20 +402,39 @@ function levels() {
 
 function bar() {
   levels()
+  get('model-name').textContent = work.name
+  get('model-state').textContent = !work.card
+    ? 'Sample'
+    : work.state === 'failed' || !store.lasting
+      ? 'Not saved'
+      : work.state === 'later'
+        ? 'Saving'
+        : 'Saved'
+  for (const [id, what, label] of [
+    ['undo', 'Undo', work.undoes],
+    ['redo', 'Redo', work.redoes],
+  ] as const) {
+    const b = get<HTMLButtonElement>(id)
+    b.disabled = !label
+    b.title = label ? what + ': ' + label : 'Nothing to ' + what.toLowerCase()
+  }
+  document.body.classList.toggle('changed', !!(work.undoes ?? work.redoes))
   get('theme').setAttribute('aria-pressed', String(state.dark))
   get('compare').setAttribute('aria-pressed', String(!!second))
 }
 
-get<HTMLSelectElement>('model').addEventListener(
-  'change',
-  (e) => void change((e.target as HTMLSelectElement).value),
-)
+get('shelf-open').addEventListener('click', () => shelf.show())
+get('undo').addEventListener('click', () => work.undo())
+get('redo').addEventListener('click', () => work.redo())
+get('more').addEventListener('click', (e) => {
+  if ((e.target as HTMLElement).closest('button')) get('more').hidePopover()
+})
 get<HTMLSelectElement>('depth').addEventListener('change', (e) =>
   leveled(Number((e.target as HTMLSelectElement).value) || 'auto'),
 )
 get('own-open').addEventListener('click', () => own.show())
 get('tour-open').addEventListener('click', () => (tour.open ? tour.close() : tour.start()))
-get('table-open').addEventListener('click', () => table.toggle(!table.open, part(), state.select))
+get('table-open').addEventListener('click', () => editor(!table.open))
 get('theme').addEventListener('click', () => {
   state.dark = !state.dark
   document.documentElement.dataset.theme = theme()
@@ -537,6 +594,19 @@ get('find-open').addEventListener('click', openFind)
 
 addEventListener('keydown', (e) => {
   const t = e.target as HTMLElement
+  // In a field, the browser has its own undo for the letters.
+  const key = e.key.toLowerCase()
+  if (
+    (e.ctrlKey || e.metaKey) &&
+    !e.altKey &&
+    (key === 'z' || key === 'y') &&
+    !t.closest('input, textarea, dialog')
+  ) {
+    e.preventDefault()
+    if (key === 'y' || e.shiftKey) work.redo()
+    else work.undo()
+    return
+  }
   if (e.ctrlKey || e.metaKey || e.altKey || t.closest('input, select, textarea, dialog')) return
   if (e.key === '/') openFind()
   else if (e.key === ']' || e.key === '[') {
@@ -552,11 +622,7 @@ addEventListener('popstate', () => {
   const before = state.model
   state = readAddress()
   void (async () => {
-    if (state.model !== before) {
-      model = await loadModel(state.model)
-      atlas = createAtlas(model)
-      fillModels()
-    }
+    if (state.model !== before) await work.open((await work.find(state.model)) ?? samples[0].id)
     check()
     first.update({
       ...look(state.view, !!second),
@@ -586,37 +652,28 @@ function check() {
 
 async function open() {
   document.documentElement.dataset.theme = theme()
+  const wanted = state.model
+  const found = await work.find(wanted)
   try {
-    model = await loadModel(state.model)
+    await work.open(found ?? samples[0].id)
   } catch (error) {
     toast(error instanceof Error ? error.message : String(error))
     return
   }
-  // A link can come from a person who looked at data that is only in their own browser.
-  const lost = state.model === mine.id ? !mine.read() : !samples.some((s) => s.id === state.model)
-  if (lost) {
-    const why =
-      state.model === mine.id
-        ? 'This link is for data that is only in the browser of its sender. Ask for the model file, and open it with Use your data.'
-        : 'There is no model with the name ' + state.model + '.'
-    state = {
-      ...state,
-      model: samples[0].id,
-      select: null,
-      focus: null,
-      level: null,
-      params: {},
-      encode: {},
-    }
+  state.model = work.id
+  if (!found) {
+    // A link can come from a person who looked at data that is only in their own browser.
+    const why = /^(own|m-.*)$/.test(wanted)
+      ? 'This link is for data that is only in the browser of its sender. Ask for the model file, and open it with Use your data.'
+      : 'There is no model with the name ' + wanted + '.'
+    state = { ...state, select: null, focus: null, level: null, params: {}, encode: {} }
     if (!embed) toast(why + ' This is the ' + samples[0].name.toLowerCase() + '.')
   }
-  atlas = createAtlas(model)
   check()
   start()
-  window.atlasApp = { view: () => first, go, views: views.map((v) => v.id) }
+  window.atlasApp = { view: () => first, go, views: views.map((v) => v.id), work }
   if (embed) return
   rail.show(part(), state.dark, state.view)
-  fillModels()
   bar()
   if (state.second) compare(state.second)
   address()
@@ -626,6 +683,6 @@ void open()
 declare global {
   interface Window {
     /** For tests and for a film of the app. It is there when the first view is drawn. */
-    atlasApp?: { view: () => Mounted; go: typeof go; views: readonly string[] }
+    atlasApp?: { view: () => Mounted; go: typeof go; views: readonly string[]; work: Work }
   }
 }

@@ -12,6 +12,17 @@ export { Atlas, createAtlas } from './model/atlas.js'
 export type { AtlasOptions, Hit } from './model/atlas.js'
 export { changesBelow, compare, compareValues } from './model/compare.js'
 export type { Change, Difference, ValueChange, ValueStep } from './model/compare.js'
+export { applyEdits, withIds } from './model/edit.js'
+export type { Edit } from './model/edit.js'
+export type {
+  ColumnReading,
+  ColumnUse,
+  Question,
+  Reading,
+  ReadingPlan,
+  SheetReading,
+  SheetUse,
+} from './model/reading.js'
 export { measureRoles, setRoles } from './model/roles.js'
 export { rank, simulate } from './model/simulate.js'
 export type {
