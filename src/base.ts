@@ -46,10 +46,11 @@ export type {
 } from './model/simulate.js'
 export { detectColumns, fromTable, parseTable, withValues } from './model/table.js'
 export type { Row, TableNotes, TableOptions } from './model/table.js'
-export { applyPlan, nextBase, planEdits, planUpdate, withNeeds } from './model/update.js'
+export { applyPlan, mergeModels, nextBase, planEdits, planUpdate, withNeeds } from './model/update.js'
 export type {
   ChangeKind,
   HoldReason,
+  Merged,
   PlaceName,
   PlannedChange,
   PlanQuestion,

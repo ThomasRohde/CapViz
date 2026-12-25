@@ -1841,6 +1841,25 @@ export function applyPlan(
   return applyEdits(mine, planEdits(mine, plan, choice))
 }
 
+/** Two states of one model that became one. */
+export interface Merged {
+  /** All changes of both sides. Where both changed the same thing, it has the state of `mine`. */
+  model: ModelInput
+  /** What both sides changed in a different way. An empty list means that nobody must decide. */
+  conflicts: PlannedChange[]
+  /** The full plan, for a review of the conflicts. */
+  plan: UpdatePlan
+}
+
+/**
+ * Merge two states of one model that both come from `base`, for example those of two people. All three have the
+ * same ids, and each one is the full model. So what a side does not have any more is gone.
+ */
+export function mergeModels(base: ModelInput, mine: ModelInput, theirs: ModelInput): Merged {
+  const plan = planUpdate(mine, theirs, { base, exact: true, whole: true })
+  return { model: applyPlan(mine, plan), conflicts: plan.changes.filter((c) => c.by === 'both'), plan }
+}
+
 /**
  * The base for the next update: what the files say until now, with the ids of the model. A part of the model that
  * this file does not talk about stays as it was in the last one. A question without an answer changes nothing, so
