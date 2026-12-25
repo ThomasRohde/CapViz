@@ -1,169 +1,24 @@
 import { createAtlas, withIds } from '@trohde/capviz'
 import type { ModelInput, ReadingPlan } from '@trohde/capviz'
 import { el, plural, save, toast } from './dom.js'
-import type { Line } from './line.js'
+import {
+  backupName,
+  FileError,
+  format,
+  isObject,
+  modelOf,
+  readModel,
+  readText,
+  toBytes,
+  toText,
+} from './file-format.js'
+import type { Beside, FileModel, Found } from './file-format.js'
+import type { Line, Told } from './line.js'
 import { cards, dropVersions, newId, pack, same, store, tooMany, unpack, versionsOf } from './store.js'
 import type { Card, Version } from './store.js'
 import { bytes, stamp } from './time.js'
 import { changes, inWords } from './versions.js'
 import type { Choice, Dispute, Work } from './work.js'
-
-// The file ----------------------------------------------------------------------------------------
-
-/**
- * A file of Atlas is a normal CapViz model, so each program that reads one can open it. What only Atlas needs is
- * under the key `atlas`.
- */
-export interface Beside {
-  format: number
-  /** The id of the model, the same on each computer. */
-  id?: string
-  /** A random word for each write, the newest one last. It tells what a state comes from. */
-  trail: string[]
-  saved?: string
-  made?: number
-  extra?: Record<string, unknown>
-  plan?: ReadingPlan
-  origin?: Card['origin']
-  dropped?: string[]
-  root?: boolean
-  versions: (Version & { body: string | ModelInput })[]
-}
-export interface FileModel {
-  model: ModelInput
-  beside: Beside
-}
-type Found =
-  | { kind: 'model'; one: FileModel }
-  | { kind: 'backup'; made: number; all: FileModel[]; bad: string[] }
-  | { kind: 'other' }
-
-const format = 1
-const backupName = 'capviz-atlas-backup'
-
-/** A reason why Atlas cannot use a file. The text is for the user. */
-export class FileError extends Error {
-  constructor(
-    public why: 'broken' | 'newer',
-    message: string,
-  ) {
-    super(message)
-  }
-}
-
-function toText(bytes: Uint8Array) {
-  let s = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(s)
-}
-const toBytes = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
-
-const isObject = (v: unknown): v is Record<string, unknown> =>
-  !!v && typeof v === 'object' && !Array.isArray(v)
-const textOf = (v: unknown) => (typeof v === 'string' ? v.slice(0, 300) : undefined)
-const numberOf = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
-const texts = (v: unknown) =>
-  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : undefined
-const whys = ['import', 'update', 'named', 'auto', 'restore']
-
-/** A person or a program can change the file, so Atlas takes only what has the right form. */
-function besideOf(v: unknown): Beside {
-  const b = isObject(v) ? v : {}
-  const origin = isObject(b.origin) ? b.origin : null
-  const versions = (Array.isArray(b.versions) ? b.versions : []).flatMap(
-    (x: unknown): Beside['versions'] => {
-      if (!isObject(x) || !/^v-[a-z0-9]+$/.test(String(x.id)) || !numberOf(x.at)) return []
-      if (typeof x.body !== 'string' && !isObject(x.body)) return []
-      return [
-        {
-          id: String(x.id),
-          model: '',
-          at: numberOf(x.at)!,
-          name: textOf(x.name) ?? 'Version',
-          why: (whys.includes(String(x.why)) ? x.why : 'named') as Version['why'],
-          count: numberOf(x.count) ?? 0,
-          note: textOf(x.note),
-          edited: numberOf(x.edited),
-          ...(isObject(x.extra) && { extra: x.extra }),
-          body: x.body as string | ModelInput,
-        },
-      ]
-    },
-  )
-  return {
-    format: numberOf(b.format) ?? format,
-    id: /^m-[a-z0-9]+$/.test(String(b.id)) ? String(b.id) : undefined,
-    trail: texts(b.trail) ?? [],
-    saved: textOf(b.saved),
-    made: numberOf(b.made),
-    extra: isObject(b.extra) ? b.extra : undefined,
-    plan: isObject(b.plan) ? (b.plan as unknown as ReadingPlan) : undefined,
-    origin: origin
-      ? {
-          file: textOf(origin.file),
-          sample: textOf(origin.sample),
-          model: textOf(origin.model),
-          kind: textOf(origin.kind),
-          at: numberOf(origin.at) ?? 0,
-        }
-      : undefined,
-    dropped: texts(b.dropped),
-    root: b.root === true || undefined,
-    versions,
-  }
-}
-
-const newer = () =>
-  new FileError(
-    'newer',
-    'A newer version of Atlas made this file. Load this page again to get the newest Atlas',
-  )
-
-/** One model with what stands beside it. It throws when CapViz cannot use the model. */
-function modelOf(data: Record<string, unknown>): FileModel {
-  const { atlas, ...rest } = data
-  if (isObject(atlas) && (numberOf(atlas.format) ?? format) > format) throw newer()
-  const model = withIds(rest as ModelInput)
-  createAtlas(model)
-  return { model, beside: besideOf(atlas) }
-}
-
-/** Read the text of a file: a model of Atlas, a backup, or something else that Atlas reads in another way. */
-export function readText(text: string, name = ''): Found {
-  const t = text.replace(/^\uFEFF/, '').trim()
-  if (!t) throw new FileError('broken', 'The file is empty')
-  if (!t.startsWith('{')) return { kind: 'other' }
-  const ours = /\.capviz\.json$/i.test(name) || t.includes('"atlas"') || t.includes(backupName)
-  let data: unknown
-  try {
-    data = JSON.parse(t)
-  } catch {
-    if (!ours) return { kind: 'other' }
-    throw new FileError('broken', 'The file is not complete, so Atlas cannot read it')
-  }
-  if (!isObject(data)) return { kind: 'other' }
-  if (data.format === backupName) {
-    if ((numberOf(data.version) ?? 1) > format) throw newer()
-    const all: FileModel[] = []
-    const bad: string[] = []
-    for (const m of Array.isArray(data.models) ? data.models : [])
-      try {
-        if (!isObject(m)) throw new Error()
-        all.push(modelOf(m))
-      } catch {
-        bad.push((isObject(m) && textOf(m.name)) || 'A model without a name')
-      }
-    if (!all.length && !bad.length) throw new FileError('broken', 'There is no model in this backup')
-    return { kind: 'backup', made: Date.parse(String(data.made)) || 0, all, bad }
-  }
-  if (!isObject(data.atlas)) return { kind: 'other' }
-  try {
-    return { kind: 'model', one: modelOf(data) }
-  } catch (error) {
-    if (error instanceof FileError) throw error
-    throw new FileError('broken', 'Atlas cannot use the model in this file')
-  }
-}
 
 // The way to the file -----------------------------------------------------------------------------
 
@@ -303,6 +158,8 @@ export class SharedFiles {
   private readonly bodies = new Map<string, string | ModelInput>()
   /** How many times one after the other another program used the file. */
   private busy = 0
+  /** The disk with the file has no room. */
+  private full = false
   private asking = false
   private passing = false
 
@@ -411,6 +268,7 @@ export class SharedFiles {
   private reason(error: unknown): FileState {
     if (error instanceof FileError) return error.why
     const name = errorName(error)
+    this.full = name === 'QuotaExceededError'
     if (name === 'NotFoundError') return 'gone'
     if (name === 'NotAllowedError' || name === 'SecurityError') return 'ask'
     // Another program, such as a sync program, uses the file at this moment.
@@ -446,11 +304,7 @@ export class SharedFiles {
       const mine = await this.mine(id)
       if (!mine) return 'none'
       let theirs: FileModel | null = null
-      if (seen !== link.stamp) {
-        const found = readText(await file.text(), file.name)
-        if (found.kind === 'backup') throw new FileError('broken', 'The file is a backup of all models')
-        theirs = found.kind === 'model' ? found.one : this.plain(await file.text())
-      }
+      if (seen !== link.stamp) theirs = readModel(await file.text(), file.name)
       const done = await this.bring(link, mine, theirs, seen)
       if (done === 'again') continue
       if (done === 'write') {
@@ -461,16 +315,6 @@ export class SharedFiles {
       return 'same'
     }
     return 'waiting'
-  }
-
-  /** A model without the data of Atlas, for example from another program. */
-  private plain(text: string): FileModel {
-    try {
-      return modelOf(JSON.parse(text) as Record<string, unknown>)
-    } catch (error) {
-      if (error instanceof FileError) throw error
-      throw new FileError('broken', 'There is no capability model in this file')
-    }
   }
 
   private isClean() {
@@ -900,6 +744,17 @@ export class SharedFiles {
     return true
   }
 
+  /** Keep a model from a file with its versions. A version that another model has here gets a new id. */
+  private async add({ model, beside }: FileModel, id: string, about: Partial<Card>) {
+    const here = new Set((await store.all<Version>('versions')).map((v) => v.id))
+    const versions: [Version, unknown][] = []
+    for (const { body, ...v } of beside.versions) {
+      const kept = typeof body === 'string' ? await this.checked(body) : body
+      if (kept) versions.push([{ ...v, id: here.has(v.id) ? newId('v') : v.id, model: id }, kept])
+    }
+    const { extra, plan, root, made = Date.now(), origin = about.origin } = beside
+    await this.work.add(model, { extra, plan, root, made, ...about, origin, id }, versions)
+  }
   private async isGone(handle: Handle) {
     return handle.getFile().then(
       () => false,
@@ -934,24 +789,8 @@ export class SharedFiles {
     if (!id) {
       const taken = beside.id && (await store.get<Card>('cards', beside.id))
       id = !beside.id || taken ? newId('m') : beside.id
-      const here = new Set((await store.all<Version>('versions')).map((v) => v.id))
-      const versions: [Version, unknown][] = []
-      for (const { body, ...v } of beside.versions) {
-        const kept = typeof body === 'string' ? await this.checked(body) : body
-        if (kept) versions.push([{ ...v, id: here.has(v.id) ? newId('v') : v.id, model: id }, kept])
-      }
-      await work.add(
-        model,
-        {
-          id,
-          extra: beside.extra,
-          plan: beside.plan,
-          root: beside.root,
-          made: beside.made ?? Date.now(),
-          origin: beside.origin ?? { file: link.name, kind: 'atlas', at: Date.now() },
-        },
-        versions,
-      )
+      const origin = { file: link.name, kind: 'atlas', at: Date.now() }
+      await this.add(one, id, { origin, ...(model.name && { name: model.name }) })
       link.id = id
       await this.learn(link, one, handle && file ? stampOf(file) : '')
       this.loose.delete(id)
@@ -960,7 +799,7 @@ export class SharedFiles {
       toast(
         handle
           ? 'This model lives in ' + link.name + '. Atlas writes each change to it'
-          : 'Atlas opened the model with its ' + plural(versions.length, 'version'),
+          : 'Atlas opened the model with its ' + plural(beside.versions.length, 'version'),
       )
       return
     }
@@ -1028,26 +867,8 @@ export class SharedFiles {
         continue
       }
       const id = beside.id && !had ? beside.id : newId('m')
-      const versions: [Version, unknown][] = []
-      for (const { body, ...v } of beside.versions) {
-        const kept = typeof body === 'string' ? await this.checked(body) : body
-        const there = !!had || !!(await store.get('versions', v.id))
-        if (kept) versions.push([{ ...v, id: there ? newId('v') : v.id, model: id }, kept])
-      }
       const name = (model.name ?? 'My model') + (had ? ', backup of ' + stamp(made || Date.now()) : '')
-      await this.work.add(
-        { ...model, name },
-        {
-          id,
-          name,
-          extra: beside.extra,
-          plan: beside.plan,
-          made: beside.made,
-          root: beside.root,
-          origin: beside.origin,
-        },
-        versions,
-      )
+      await this.add({ model: { ...model, name }, beside }, id, { name })
       if (had) copies.push(name)
       else came++
       last = id
@@ -1090,88 +911,59 @@ export class SharedFiles {
   // What the user must know -------------------------------------------------------------------------
 
   private tellLine() {
-    const { work, line } = this
-    const mine = !!work.card
-    const failed = mine && (work.state === 'failed' || (!store.lasting && !!work.undoes))
+    const { work, line, name: file } = this
+    const failed = !!work.card && (work.state === 'failed' || (!store.lasting && !!work.undoes))
     const copy = ['Save it as a file', () => void this.run(() => this.download(work.id))] as const
+    const again = ['Try again', () => void work.retry()] as const
     line.tell(
       'store',
-      !failed
-        ? null
-        : store.outdated
-          ? {
-              text: 'A newer Atlas is open in another tab, so this tab cannot store your changes any more. Save the model as a file, and load the page again.',
-              does: [copy],
-              alarm: true,
-            }
-          : !store.lasting
-            ? {
-                text: 'This browser does not let Atlas store data, for example because the window is private. Your changes go away with this page.',
-                does: [copy],
-                alarm: true,
-              }
-            : {
-                text: 'The browser did not store your last change. It has no room for more data.',
-                does: [copy, ['Try again', () => void work.retry()]],
-                alarm: true,
-              },
+      failed
+        ? {
+            text: store.lasting
+              ? 'The browser did not store your last change. It has no room for more data.'
+              : store.refused + ' Your changes go away with this page.',
+            does: store.lasting ? [copy, again] : [copy],
+            alarm: true,
+          }
+        : null,
     )
-    const file = this.name
+    const look = (label: string) => [label, () => void this.sync()] as const
     const stop = ['Stop using the file', () => void this.letGo(work.id)] as const
-    const texts: Partial<Record<FileState, Parameters<Line['tell']>[1]>> = {
-      ask: {
-        text:
-          'This model lives in ' +
-          file +
-          '. The browser needs your permission to use the file again. Your changes are safe in this browser.',
-        does: [['Connect the file', () => void this.connect()]],
-      },
-      gone: {
-        text:
-          'Atlas does not find ' +
-          file +
-          '. It has a new place or a new name. Your model is safe in this browser.',
-        does: [['Find the file', () => void this.find()], stop],
-        alarm: true,
-      },
-      broken: {
-        text:
-          'Atlas cannot read ' +
-          file +
-          '. A sync program can still write it. Atlas does not write to it, and your model is safe in this browser.',
-        does: [
-          ['Look again', () => void this.sync()],
-          ['Write my model to the file', () => void this.force()],
-          stop,
-        ],
-        alarm: true,
-      },
-      newer: {
-        text:
-          'A newer version of Atlas wrote ' +
-          file +
-          '. Load this page again to get the newest Atlas. Until then, your changes stay in this browser.',
-        does: [['Load again', () => location.reload()]],
-        alarm: true,
-      },
-      two: {
-        text:
-          'You and another person changed this model. Atlas does not write to ' +
-          file +
-          ' before you choose.',
-        does: [['Choose', () => void this.sync(work.id, true)]],
-        alarm: true,
-      },
-      failed: {
-        text:
-          'Atlas cannot use ' +
-          file +
-          ' now. Another program can have it open. Your model is safe in this browser.',
-        does: [['Try again', () => void this.sync()], stop],
-        alarm: true,
-      },
+    const safe = ' Your model is safe in this browser.'
+    const texts: Partial<Record<FileState, readonly [text: string, ...does: Told['does']]>> = {
+      ask: [
+        `This model lives in ${file}. The browser needs your permission to use the file again. Your changes are safe in this browser.`,
+        ['Connect the file', () => void this.connect()],
+      ],
+      gone: [
+        `Atlas does not find ${file}. It has a new place or a new name.` + safe,
+        ['Find the file', () => void this.find()],
+        stop,
+      ],
+      broken: [
+        `Atlas cannot read ${file}. A sync program can still write it. Atlas does not write to it.` + safe,
+        look('Look again'),
+        ['Write my model to the file', () => void this.force()],
+        stop,
+      ],
+      newer: [
+        `A newer version of Atlas wrote ${file}. Load this page again to get the newest Atlas. Until then, your changes stay in this browser.`,
+        ['Load again', () => location.reload()],
+      ],
+      two: [
+        `You and another person changed this model. Atlas does not write to ${file} before you choose.`,
+        ['Choose', () => void this.sync(work.id, true)],
+      ],
+      failed: [
+        (this.full
+          ? `Atlas could not write to ${file}. The disk has no more room.`
+          : `Atlas cannot use ${file} now. Another program can have it open.`) + safe,
+        look('Try again'),
+        stop,
+      ],
     }
-    line.tell('file', (mine && texts[this.state]) || null)
+    const [text, ...does] = (work.card && texts[this.state]) || ['']
+    line.tell('file', text ? { text, does, alarm: this.state !== 'ask' } : null)
   }
 
   /** Write over a file that Atlas cannot read. The user said so. */

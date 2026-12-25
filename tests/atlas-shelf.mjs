@@ -813,7 +813,7 @@ try {
   assert.equal(await state(secret), 'Not saved')
   await download(secret, () => secret.click('text=Save it as a file'))
   await shelf(secret)
-  assert.match(await secret.locator('.sh-safe').innerText(), /Your models go away/)
+  assert.match(await secret.locator('.sh-safe').innerText(), /What you see here goes away with this page/)
   await private_.close()
 
   const full = await open(await computer(), '?view=map')

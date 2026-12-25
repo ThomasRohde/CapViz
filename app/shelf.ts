@@ -510,80 +510,63 @@ export class Shelf {
     const box = this.dialog.querySelector('.sh-safe')
     if (!box) return
     const { promised, used, backup } = await files.safety()
-    if (!box.isConnected) return
-    if (!mine.length) return
+    if (!box.isConnected || !mine.length) return
     const live = mine.filter((c) => this.links.get(c.id)?.live).length
-    const here = mine.length - live
-    const says = !store.lasting
-      ? 'This browser does not let Atlas store data, for example because the window is private. Your models go away when you close the page. Download a backup first.'
-      : promised
-        ? 'Your models are in this browser, on this computer. The browser promised to keep them until you delete them.'
-        : 'Your models are in this browser, on this computer. The browser did not promise to keep them: it can delete them when the disk is full, or when you do not come back for some time.'
-    box.replaceChildren(
+    const act = (key: string, label: string, run: () => Promise<string>) =>
+      el(
+        'button',
+        {
+          type: 'button',
+          'data-key': key,
+          onclick: async () => {
+            const says = await run()
+            if (says) this.say(says)
+            await this.safe()
+          },
+        },
+        label,
+      )
+    const parts = el(
+      'div',
+      {},
       el('h3', {}, 'Are your models safe?'),
-      el('p', {}, says),
-      ...(live
-        ? [
-            el(
-              'p',
-              {},
-              (live === 1 ? 'One model lives' : live + ' models live') +
-                ' in a file too. Another computer can open the same file.',
-            ),
-          ]
-        : []),
-      ...(here && files.live
-        ? [
-            el(
-              'p',
-              {},
-              'To use a model on another computer or with a colleague, select ⋯ and then Keep this model in a file. Choose a folder of OneDrive, SharePoint or Teams that is on both computers.',
-            ),
-          ]
-        : []),
-      ...(!files.live
-        ? [
-            el(
-              'p',
-              {},
-              'This browser cannot write to a file by itself. To use a model on another computer, select ⋯ and download its file, and open the file there with Atlas. Chrome and Edge can keep a model in a file and write each change to it.',
-            ),
-          ]
-        : []),
+      el(
+        'p',
+        {},
+        !store.lasting
+          ? store.refused + ' What you see here goes away with this page. Download a backup first.'
+          : 'Your models are in this browser, on this computer. ' +
+              (promised
+                ? 'The browser promised to keep them until you delete them.'
+                : 'The browser did not promise to keep them: it can delete them when the disk is full, or when you do not come back for some time.'),
+      ),
+      live > 0 &&
+        el(
+          'p',
+          {},
+          (live === 1 ? 'One model lives' : live + ' models live') +
+            ' in a file too. Another computer can open the same file.',
+        ),
+      (!files.live || live < mine.length) &&
+        el(
+          'p',
+          {},
+          files.live
+            ? 'To use a model on another computer or with a colleague, select ⋯ and then Keep this model in a file. Choose a folder of OneDrive, SharePoint or Teams that is on both computers.'
+            : 'This browser cannot write to a file by itself. To use a model on another computer, select ⋯ and download its file, and open the file there with Atlas. Chrome and Edge can keep a model in a file and write each change to it.',
+        ),
       el(
         'p',
         { class: 'sh-does' },
-        el(
-          'button',
-          {
-            type: 'button',
-            'data-key': 'backup',
-            onclick: async () => {
-              if (await files.backup())
-                this.say('The backup is in your downloads. Open it with Open a file.')
-              await this.safe()
-            },
-          },
-          'Download a backup of all models',
+        act('backup', 'Download a backup of all models', async () =>
+          (await files.backup()) ? 'The backup is in your downloads. Open it with Open a file.' : '',
         ),
         store.lasting &&
           !promised &&
-          el(
-            'button',
-            {
-              type: 'button',
-              'data-key': 'promise',
-              onclick: async () => {
-                const yes = await files.ask()
-                this.say(
-                  yes
-                    ? 'The browser promised to keep your models.'
-                    : 'The browser said no. It often says yes later, when you use Atlas more or install it. Until then, keep a backup.',
-                )
-                await this.safe()
-              },
-            },
-            'Ask the browser to keep them',
+          act('promise', 'Ask the browser to keep them', async () =>
+            (await files.ask())
+              ? 'The browser promised to keep your models.'
+              : 'The browser said no. It often says yes later, when you use Atlas more or install it. Until then, keep a backup.',
           ),
         el(
           'small',
@@ -593,6 +576,7 @@ export class Shelf {
         ),
       ),
     )
+    box.replaceChildren(parts)
   }
 
   private async bin() {

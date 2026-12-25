@@ -91,6 +91,12 @@ class Store {
   lasting = true
   /** A newer Atlas in another tab changed the database, so this page must load again. */
   outdated = false
+  /** Why the data goes away with the page. */
+  get refused() {
+    return this.outdated
+      ? 'A newer Atlas uses the data in this browser, so this page cannot store data. Load the page again to get the newest Atlas.'
+      : 'This browser does not let Atlas store data, for example because the window is private.'
+  }
 
   private open() {
     return (this.db ??= new Promise((done) => {
@@ -115,7 +121,10 @@ class Store {
           db.onclose = () => (this.db = null)
           done(db)
         }
-        r.onerror = refuse
+        r.onerror = () => {
+          this.outdated = r.error?.name === 'VersionError'
+          refuse()
+        }
         r.onblocked = refuse
       } catch {
         refuse()
