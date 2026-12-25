@@ -16,11 +16,15 @@ export function roomFor(view: View, width: number, height: number) {
   return (view.limit ?? 200) * room
 }
 
-/** The deepest level that a view can draw in a short time. */
+/** The last level that a view of links can draw. Below it, the model does not say what needs what. */
+export const lastLevel = (atlas: Atlas, view: View) =>
+  view.channels.some((ch) => ch.kind === 'links' && !ch.optional) ? atlas.lastLinked : atlas.levels.length
+
+/** The deepest level that a view can draw: in a short time, and with links that are in the model. */
 export function reach(atlas: Atlas, view: View): number {
   const { levels } = atlas
   const { most = Infinity } = view
-  let level = levels.length
+  let level = lastLevel(atlas, view)
   while (level > 1 && levels[level - 1] > most) level--
   return level
 }
@@ -56,18 +60,20 @@ export function detailed(
     if (level > last) return atlas.with({ level: last })
     return atlas.with({ level: detail === 'all' ? undefined : level })
   }
+  const end = lastLevel(atlas, view)
   // A host that chose a level itself knows what it wants.
-  if (atlas.options.level !== undefined) return atlas
+  if (atlas.options.level !== undefined)
+    return atlas.options.level > end ? atlas.with({ level: end }) : atlas
   const room = roomFor(view, width, height)
   const { levels } = atlas
   const leaves = levels[levels.length - 1]
   // A model that is not large keeps all its levels, also when its data stands higher.
   const small = atlas.full.total <= 200
-  if (small && leaves <= room && view.counts === undefined) return atlas
+  if (small && leaves <= room && view.counts === undefined && end === levels.length) return atlas
   return atlas.memo(['detail', view.id, room, JSON.stringify(encode ?? {})].join('|'), () => {
     const all = support(atlas, view, encode)
     if (!all.ready) return atlas
-    const last = small ? levels.length : Math.min(levels.length, deepest(atlas, view, all.encoding))
+    const last = small ? end : Math.min(end, deepest(atlas, view, all.encoding))
     for (let level = last; level > 1; level--) {
       if (view.counts !== 'groups' && typeof view.counts !== 'function' && levels[level - 1] > room)
         continue
@@ -89,4 +95,19 @@ export function detailed(
     }
     return atlas
   })
+}
+
+/** Why a picture of links has fewer levels than the reader asked for. */
+export function stoppedAt(
+  asked: Atlas,
+  drawn: Atlas,
+  view: View,
+  detail: Detail = 'auto',
+): string | undefined {
+  const wish = detail === 'all' ? asked.levels.length : detail === 'auto' ? asked.options.level : detail
+  const end = lastLevel(asked, view)
+  if (wish === undefined || Math.min(wish, asked.levels.length) <= end || drawn.options.level !== end)
+    return undefined
+  const above = asked.trail.length + (asked.root ? 1 : 0)
+  return `The model gives its links at level ${above + end}, so this picture stops there.`
 }

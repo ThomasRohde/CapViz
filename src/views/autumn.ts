@@ -28,10 +28,13 @@ function holds(data: Data): Map<Node, number> {
   const lead = data.maybe('advantage')
   return data.atlas.memo(['autumn', importance.id, lead?.id, data.has('links')].join('|'), () => {
     // In an opened part, those outside it that need a capability count too.
+    const { atlas } = data
     const needed = new Map<string, number>()
     if (data.has('links'))
-      for (const { from } of data.atlas.wide.links)
-        if (data.atlas.find(from.id)) needed.set(from.id, (needed.get(from.id) ?? 0) + 1)
+      for (const n of atlas.wide.leaves) {
+        const { out } = atlas.wide.degree(n)
+        if (out && atlas.find(n.id)) needed.set(n.id, out)
+      }
     const most = Math.max(1, ...needed.values())
     const out = new Map<Node, number>()
     for (const l of data.atlas.leaves) {

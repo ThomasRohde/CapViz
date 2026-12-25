@@ -38,7 +38,7 @@ export interface Channel {
    */
   any?: boolean | 'unknown'
   optional?: boolean
-  /** For links: the view uses those of the full model, also when only a part of it is open. */
+  /** For links and sets: the view uses those of the full model, also when only a part of it is open. */
   whole?: boolean
   /** The least number of measures, for the kind `measures`. */
   min?: number
@@ -77,7 +77,10 @@ export type ParamValues = Readonly<Record<string, string | number | undefined>>
 export interface Missing {
   channel: string
   label: string
+  /** What to add, or why the data that is there says nothing here. */
   hint: string
+  /** True when the model has this data, but not for the opened part or for this level. */
+  elsewhere?: boolean
 }
 
 /** What a view can and cannot show for one model. */
@@ -286,6 +289,30 @@ function sameScale(measures: readonly Measure[]): string[] {
   return [...sets.values()].sort((a, b) => b.length - a.length)[0] ?? []
 }
 
+/** What each kind of set does, for a part of the model where it does nothing. */
+const absent: Readonly<Record<string, string>> = {
+  programmes: 'No programme works in',
+  journeys: 'No journey goes through',
+  products: 'No product uses',
+  units: 'No owner or unit is given for',
+  systems: 'No system supports',
+  goals: 'No goal needs',
+}
+
+/** Why data that is in the model says nothing about the opened part, or about this level. */
+function reason(atlas: Atlas, ch: Channel, id: string): string {
+  const { name, options } = atlas
+  if (ch.kind === 'links')
+    return options.level !== undefined && atlas.with({ level: undefined }).links.length
+      ? 'Each link is inside one capability at this level. Choose a deeper level.'
+      : `No capability in ${name} needs another one in it.`
+  if (ch.kind !== 'set')
+    return `No capability in ${name} has a value for ${atlas.measures.get(id)?.label ?? id}.`
+  const set = atlas.sets.get(id)
+  if (set?.items.some((i) => i.nodes.length)) return `${set.label}: ${name} has too few for this picture.`
+  return (absent[set?.role ?? ''] ?? `Nothing in the list ${set?.label ?? id} is about`) + ` ${name}.`
+}
+
 /** Bind each channel of a view, and tell which data is missing. */
 export function support(atlas: Atlas, view: View, encode: Encoding = {}): Support {
   const encoding: Record<string, string | string[]> = {}
@@ -343,7 +370,7 @@ export function support(atlas: Atlas, view: View, encode: Encoding = {}): Suppor
       if (found && !ch.optional)
         coverage = Math.min(coverage, ...ids.map((id) => atlas.measures.get(id)!.coverage))
     } else if (ch.kind === 'set') {
-      const sets = [...atlas.sets.values()].filter(
+      const sets = [...(ch.whole ? atlas.full : atlas).sets.values()].filter(
         (s) => s.items.some((i) => i.nodes.length) && (ch.accept?.(s) ?? true),
       )
       if (typeof wish === 'string') {
@@ -359,6 +386,15 @@ export function support(atlas: Atlas, view: View, encode: Encoding = {}): Suppor
     else found = atlas.input.baseline ? 'baseline' : undefined
     if (found !== undefined) encoding[ch.key] = found
     else if (!ch.optional) missing.push({ channel: ch.key, label: ch.label, hint: ch.hint })
+  }
+  if (missing.length && atlas !== atlas.full) {
+    const full = support(atlas.full, view, encode).encoding
+    for (const m of missing) {
+      const id = full[m.channel]
+      if (id === undefined) continue
+      m.elsewhere = true
+      m.hint = reason(atlas, view.channels.find((ch) => ch.key === m.channel)!, [id].flat()[0])
+    }
   }
   return {
     view: view.id,
@@ -620,6 +656,17 @@ export class Context extends Data {
     this.find(
       `${decimal(crossing.length)}${more} ${one ? 'link goes' : 'links go'} between ${atlas.name} and the rest of the model. This picture does not show ${one ? 'it' : 'them'}.`,
     )
+  }
+  /** Tell why a picture of links stops at a level, and which links of large groups it does not have. */
+  findBroad(stopped?: string) {
+    const { length } = this.atlas.broad
+    if (stopped) this.find(stopped)
+    if (length)
+      this.find(
+        length === 1
+          ? '1 link is between large groups. The model does not say which of their parts it is about, so it is not here.'
+          : `${decimal(length)} links are between large groups. The model does not say which of their parts they are about, so they are not here.`,
+      )
   }
   domainLegend() {
     this.legends.push({
