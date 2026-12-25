@@ -354,13 +354,13 @@ export function legend(c: Context, t: Tones, homes: Homes, chosen: Tenant | unde
   else
     art(
       'One floor is one system' +
-        (seen.long ? ', also through many houses' : seen.thin ? ' (thin: no room for its name)' : ''),
+        (seen.long ? ', also through many houses' : '') +
+        (seen.thin ? ' (thin: no room for a name)' : ''),
       seen.long ? 42 : 24,
       rect(1, 3, seen.long ? 40 : 22, 16, { fill: wall }),
-      seen.thin
-        ? [3, 9, 13].map((y, i) => rect(3, i ? y : 5, 18, 2.6, { fill: t.pane }))
-        : rect(3, 5, seen.long ? 36 : 18, 12, { fill: t.pane }),
-      seen.long && path('M15 5V17M27 5V17', { stroke: wall, 'stroke-width': 1 }),
+      seen.thin && [4.4, 7.4].map((y) => rect(3, y, seen.long ? 36 : 18, 2, { fill: t.pane })),
+      rect(3, seen.thin ? 10.4 : 5, seen.long ? 36 : 18, seen.thin ? 7 : 12, { fill: t.pane }),
+      seen.long && path('M15 3V19M27 3V19', { stroke: wall, 'stroke-width': 1 }),
     )
   // With one part in each house, the part is the capability.
   const part = homes.parts.length === houses.length ? 'capability' : 'part'

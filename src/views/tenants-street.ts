@@ -225,7 +225,9 @@ export function drawPlot(c: Context, p: Plan, plot: Plot, ground: number, faded:
   const w = width - 1
   const middle = x + w / 2
   const size = Math.min(p.text, 15)
-  const text = ['No system', 'Empty', 'None'].find((s) => c.text.width(s, size, 700) < w - 10) ?? '0'
+  // All signs have the same words, so the narrowest plot decides.
+  const narrow = Math.min(...p.rows.flatMap((r) => r.blocks.map((b) => b.plots[0].width))) - 1
+  const text = ['No system', 'Empty', 'None'].find((s) => c.text.width(s, size, 700) < narrow - 8) ?? '0'
   const board = { width: Math.min(w - 4, c.text.width(text, size, 700) + 12), height: size * 1.7 }
   const y = ground - p.base - size * 1.1 - board.height
   const fill = faded ? c.tint(c.quiet, 0.72) : c.plate(c.theme.alert)
