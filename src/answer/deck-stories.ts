@@ -19,6 +19,8 @@ export interface Choice {
   tells?: string
   /** The channels of the view that must have data here, also when the view can draw without them. */
   needs?: readonly string[]
+  /** The headline that fits this story best. When the picture does not have one, its first new headline is used. */
+  says?: RegExp
   set?: (atlas: Atlas) => Partial<Look>
 }
 export interface Story extends Purpose {
@@ -55,6 +57,8 @@ const changed: Choice = {
 
 /** With names only, these two views show the names. A step about the target or the products needs more. */
 const important: Choice = { view: 'wordmap', needs: ['size', 'now', 'target'] }
+/** After the date of the plan, the names of the gaps are the news, and not their number. */
+const open: Choice = { view: 'eyes', says: /most important gap/ }
 const parts: Choice = { view: 'periodic', needs: ['products'], tells: 'what the products use' }
 
 /**
@@ -108,9 +112,9 @@ export const stories: readonly Story[] = [
     steps: [
       { views: ['outage', 'shockwave', 'compass'], tells: 'what a failure does', rank: 1, answers: true },
       { views: ['clockwork'], tells: 'what makes a restart slow', rank: 3 },
-      { views: ['ladders'], tells: 'which weak part carries a strong one', rank: 4 },
-      { views: ['forecast', 'pulse'], tells: 'which months are difficult', rank: 5 },
       { views: ['bedrock'], tells: 'which systems carry the work', rank: 2 },
+      { views: ['ladders'], tells: 'which weak part carries a strong one', rank: 4 },
+      { views: ['pulse', 'forecast'], tells: 'when the work is most difficult', rank: 5 },
     ],
   },
   {
@@ -124,8 +128,8 @@ export const stories: readonly Story[] = [
       { views: ['iris', important], tells: 'how far we are from the target', rank: 1, answers: true },
       { views: ['spread'], tells: 'what the mean hides', rank: 4 },
       { views: ['garden', 'ladders'], tells: 'what holds us back', rank: 3 },
-      { views: ['eyes'], tells: 'which gaps have no plan', rank: 5 },
       { views: ['arrivals'], tells: 'when we arrive', rank: 2, answers: true },
+      { views: [open], tells: 'which gaps have no plan', rank: 5 },
       { views: ['ascent', 'orchard'], tells: 'what comes first', rank: 6 },
       { views: ['fog'], tells: 'how sure we are', rank: 7 },
     ],
@@ -138,11 +142,11 @@ export const stories: readonly Story[] = [
     leads: ['redline'],
     steps: [
       { views: [changed], tells: 'what is different', rank: 1, answers: true },
-      { views: ['iris'], tells: 'how far we are from the target', rank: 3 },
-      { views: ['loom'], tells: 'where the programmes overlap', rank: 2 },
-      { views: ['forecast', 'pulse'], tells: 'which months are difficult', rank: 4 },
-      { views: ['arrivals'], tells: 'when we arrive', rank: 5 },
-      { views: ['eyes', 'ascent'], tells: 'what is still open', rank: 6 },
+      { views: ['iris'], tells: 'how far we are from the target', rank: 6 },
+      { views: ['arrivals'], tells: 'when we arrive', rank: 2 },
+      { views: ['loom'], tells: 'where the programmes overlap', rank: 3 },
+      { views: ['forecast', 'pulse'], tells: 'which months are difficult', rank: 5 },
+      { views: [open, 'ascent'], tells: 'what is still open', rank: 4 },
     ],
   },
   {
@@ -154,7 +158,12 @@ export const stories: readonly Story[] = [
     steps: [
       { views: ['iris', important], tells: 'how far we are from the target', rank: 5 },
       { views: ['ascent'], tells: 'what the others wait for', rank: 1, answers: true },
-      { views: ['orchard'], tells: 'what gives the most for the least effort', rank: 2, answers: true },
+      {
+        views: [{ view: 'orchard', says: /improvements give/ }],
+        tells: 'what gives the most for the least effort',
+        rank: 2,
+        answers: true,
+      },
       { views: ['eyes', 'arrivals'], tells: 'which gaps have no plan', rank: 3 },
       { views: ['loom'], tells: 'where the programmes overlap', rank: 4 },
       { views: ['pulse', 'forecast'], tells: 'when there is time for a change', rank: 6 },
@@ -169,7 +178,7 @@ export const stories: readonly Story[] = [
     words: /\b(domain|department|division|part of)\b/i,
     leads: [],
     steps: [
-      { views: ['map', 'deep'], tells: 'what is inside', rank: 1, answers: true },
+      { views: [{ view: 'map', says: /lowest/ }, 'deep'], tells: 'what is inside', rank: 1, answers: true },
       { views: ['iris', important], tells: 'how good it is', rank: 2 },
       { views: ['relief', 'territory', 'balance'], tells: 'where its money goes', rank: 3 },
       { views: ['outage', 'shockwave', 'compass'], tells: 'what a failure does', rank: 4 },
@@ -185,11 +194,15 @@ export const stories: readonly Story[] = [
     leads: ['map', 'deep', 'periodic', 'transit'],
     steps: [
       { views: ['map', 'deep'], tells: 'what we do', rank: 1, answers: true },
-      { views: ['patchwork', 'spectrum'], tells: 'who does it', rank: 5 },
+      {
+        views: [{ view: 'patchwork', says: /most capabilities/ }, 'spectrum'],
+        tells: 'who does it',
+        rank: 5,
+      },
       { views: ['transit', parts], tells: 'how the work flows', rank: 7 },
       { views: ['territory', 'balance'], tells: 'where the money goes', rank: 2 },
       { views: ['iris', important], tells: 'how good we are', rank: 3 },
-      { views: ['sealevel', 'fortress'], tells: 'what sets us apart', rank: 4 },
+      { views: [{ view: 'sealevel', says: /highest/ }, 'fortress'], tells: 'what sets us apart', rank: 4 },
       { views: ['loom', 'eyes'], tells: 'what we change now', rank: 6 },
     ],
   },

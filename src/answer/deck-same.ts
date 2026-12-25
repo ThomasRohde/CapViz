@@ -103,7 +103,10 @@ export function likeness(a: Pattern, b: Pattern): number {
 /** The numbers that say something. How large the model is stands in many sentences, and it is not their news. */
 function news(p: Pattern, atlas: Atlas) {
   const { domains, groups, leaves, full } = atlas
-  const sizes = [domains, groups, leaves, full.domains, full.groups, full.leaves].map((l) => l.length)
+  // A picture of one part can stand at a high level, and its headline counts the last level of this part.
+  const part = atlas.options.focus ? full.find(atlas.options.focus) : undefined
+  const lists = [domains, groups, leaves, full.domains, full.groups, full.leaves, part?.leaves ?? []]
+  const sizes = lists.map((l) => l.length)
   const known = new Set([...sizes, atlas.total, full.total].map(String))
   const plain = p.numbers.map((s) => s.replaceAll(',', ''))
   const left = plain.filter((s) => !known.has(s))
@@ -118,13 +121,16 @@ export function repeats(a: Headline, b: Headline, atlas: Atlas): boolean {
   if (a.text === b.text) return true
   const [p, q] = [patternOf(a.text, atlas), patternOf(b.text, atlas)]
   const [m, n] = [news(p, atlas), news(q, atlas)]
-  // Two sentences with one set of numbers are one fact, also when the sentences tell the size of the model only.
-  if (m.all.size > 1 && m.all.size === n.all.size && [...m.all].every((x) => n.all.has(x))) return true
+  // `The plan closes 24 of 64 gaps, and nobody works on the other 40` also says `Nobody works on 40 of the 64 gaps`.
+  const [few, many] = m.all.size < n.all.size ? [m.all, n.all] : [n.all, m.all]
+  if (few.size > 1 && [...few].every((x) => many.has(x))) return true
   const shared = [...m.own].filter((x) => n.own.has(x))
   if (!shared.length) return false
   if (shared.length > 1 && shared.length === Math.min(m.own.size, n.own.size)) return true
+  // `76 of 87 are below the target` and `The plan closes 62 of 76 gaps` share a total only. With a name it is one fact.
   const nodes = new Set(a.nodes)
-  const subject = b.nodes.some((id) => nodes.has(id)) || p.names.some((s) => q.names.includes(s))
+  const alone = shared.length === Math.min(m.own.size, n.own.size)
+  const subject = p.names.some((s) => q.names.includes(s)) || (alone && b.nodes.some((id) => nodes.has(id)))
   // A small whole number is the same by accident. `28%` or `2.5` with the same name is not.
   return subject && shared.some((x) => x.replace(/\D/g, '').length > 1)
 }

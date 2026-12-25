@@ -39,6 +39,7 @@ interface Wish {
   look: Look
   tells: string
   needs?: readonly string[]
+  says?: RegExp
 }
 /** A slide of the plan: the pictures that can fill it, and later the slide. */
 interface Part {
@@ -101,8 +102,17 @@ function saved(look: Look, { scene }: Drawn): Look {
 }
 
 /** A headline that says that there is nothing to see. Another picture is better, when the story has one. */
-const empty = (h: Headline) =>
-  /^(None of|No (group|layer|system)\b)|\b(the same at this level|has no loop)\b/.test(h.text)
+const nothing = new RegExp(
+  [
+    /(^|, )(none of|no) (the \d+ )?(capability|important|two|group|layer|systems?)\b(?!.*, but )/,
+    /\b(no other capability stops|the same at this level|has no loop|makes? no loop)\b/,
+    /\b(a programme works on|sees) each of\b/,
+  ]
+    .map((r) => r.source)
+    .join('|'),
+  'i',
+)
+const empty = (h: Headline) => nothing.test(h.text)
 
 /** Why a person cannot trust a picture, or cannot have it. An empty list is a good picture. */
 function faults(atlas: Atlas, { look, needs = [] }: Wish): string[] {
@@ -177,6 +187,7 @@ function wanted(model: Atlas, { about, focus }: PlanOptions) {
               look: { view: v.view, focus, ...v.set?.(part) },
               tells: v.tells ?? step.tells,
               needs: v.needs,
+              says: v.says,
             },
       ),
     })
@@ -215,14 +226,14 @@ export function* planDeckSteps(atlas: Atlas, options: PlanOptions): Generator<Pl
   const wish = options.slides ?? story?.slides ?? 6
   const most = wish >= 1 ? Math.floor(wish) : 1
   // This looks at the data only, so it is fast. After it, each picture that CapViz draws can be in the deck.
-  const good = new Map<Part, Wish[]>(
+  const usable = new Map<Part, Wish[]>(
     parts.map((p) => [p, p.direct ? p.wishes : p.wishes.filter((w) => !faults(model, w).length)]),
   )
   const taken: Headline[] = []
   const inDeck = () => parts.flatMap((p) => p.slide ?? [])
   const has = (view: string) => inDeck().some((s) => s.view === view)
   for (;;) {
-    const open = parts.filter((p) => !p.out && good.get(p)!.length).sort((a, b) => a.rank - b.rank)
+    const open = parts.filter((p) => !p.out && usable.get(p)!.length).sort((a, b) => a.rank - b.rank)
     const chosen = new Set(open.slice(0, most))
     // The slides come in the order of the story, so the second one of two with the same news takes other words.
     const next = parts.find((p) => chosen.has(p) && !p.slide)
@@ -232,13 +243,15 @@ export function* planDeckSteps(atlas: Atlas, options: PlanOptions): Generator<Pl
     const told = parts.some(
       (p) => p.direct && next.step?.views.some((v) => viewOfStep(v) === p.slide?.view),
     )
-    for (const wish of told ? [] : good.get(next)!) {
+    for (const wish of told ? [] : usable.get(next)!) {
       const { look } = wish
       if (has(look.view)) continue
       yield { slides: inDeck(), of: chosen.size, next: ready(model, look).view.question }
       const drawn = pictureOf(model, look)
       const fresh = (h: Headline) => !taken.some((t) => repeats(t, h, drawn.scene.atlas))
-      const at = drawn.headlines.findIndex((h) => fresh(h) && !empty(h))
+      const good = (h: Headline) => fresh(h) && !empty(h)
+      const fits = drawn.headlines.findIndex((h) => wish.says?.test(h.text) && good(h))
+      const at = fits < 0 ? drawn.headlines.findIndex(good) : fits
       if (at >= 0) {
         best = { wish, drawn, at }
         break
