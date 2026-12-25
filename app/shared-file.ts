@@ -135,7 +135,6 @@ export interface Safety {
   /** True: the browser promised to keep the data. */
   promised: boolean
   used?: number
-  room?: number
   /** The time of the last backup. */
   backup?: number
 }
@@ -209,9 +208,6 @@ export class SharedFiles {
       failed: 'Not in the file yet',
     }
     return texts[this.state] ?? null
-  }
-  get file() {
-    return this.name
   }
 
   private soon(ms: number) {
@@ -292,8 +288,7 @@ export class SharedFiles {
       if (id === work.id) this.name = link.name
       const { handle } = link
       if (!handle) return 'copy'
-      if ((await handle.queryPermission?.(mode)) === 'prompt') return 'ask'
-      if ((await handle.queryPermission?.(mode)) === 'denied') return 'ask'
+      if (((await handle.queryPermission?.(mode)) ?? 'granted') !== 'granted') return 'ask'
       const file = await handle.getFile()
       const seen = stampOf(file)
       const open = id === work.id
@@ -908,7 +903,7 @@ export class SharedFiles {
     const promised = await navigator.storage?.persisted?.().catch(() => false)
     const size = await navigator.storage?.estimate?.().catch(() => undefined)
     const last = await store.get<{ at: number }>('files', 'backup').catch(() => undefined)
-    return { promised: !!promised, used: size?.usage, room: size?.quota, backup: last?.at }
+    return { promised: !!promised, used: size?.usage, backup: last?.at }
   }
 
   // What the user must know -------------------------------------------------------------------------

@@ -708,15 +708,16 @@ export class Shelf {
 
   // Keys --------------------------------------------------------------------------------------------
 
-  /** Only one model is a stop for the Tab key. The arrow keys go to the others. */
+  /** One of the own models and one sample are a stop for the Tab key. The arrow keys go to the others. */
   private place(now?: HTMLElement) {
-    const all = this.openers()
-    const at = now ?? all.find((b) => b.hasAttribute('aria-current')) ?? all[0]
-    for (const b of all) {
-      const on = b === at
-      b.tabIndex = on ? 0 : -1
-      const more = b.parentElement?.querySelector<HTMLElement>('.sh-more')
-      if (more) more.tabIndex = on ? 0 : -1
+    for (const row of this.dialog.querySelectorAll('.sh-row')) {
+      const all = [...row.querySelectorAll<HTMLElement>('.sh-open')]
+      const at = all.find((b) => b === now) ?? all.find((b) => b.hasAttribute('aria-current')) ?? all[0]
+      for (const b of all) {
+        b.tabIndex = b === at ? 0 : -1
+        const more = b.parentElement?.querySelector<HTMLElement>('.sh-more')
+        if (more) more.tabIndex = b.tabIndex
+      }
     }
   }
   private openers() {

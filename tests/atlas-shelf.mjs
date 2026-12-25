@@ -205,7 +205,7 @@ try {
   await saved(page)
 
   // 2. The page with all models ---------------------------------------------------------------------
-  // The keyboard goes from model to model. The Tab key has one stop for all of them.
+  // The keyboard goes from model to model. The Tab key has one stop for the own models, and one for the samples.
   await shelf(page)
   assert.equal(await page.locator('.sh-mine .sh-card').count(), 4)
   assert.match(
@@ -222,7 +222,8 @@ try {
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('Home')
   assert.equal(await focus(), 'Harbour')
-  assert.equal(await page.locator('.sh-card [tabindex="0"]').count(), 2)
+  assert.equal(await page.locator('.sh-mine .sh-card [tabindex="0"]').count(), 2)
+  assert.equal(await page.locator('.small .sh-card [tabindex="0"]').count(), 1)
 
   // Rename, copy, the bin, its undo, and the bin after a reload.
   await menu(page, 'Nordic Cover', 'Rename')
