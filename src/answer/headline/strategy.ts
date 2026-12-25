@@ -180,10 +180,10 @@ const relief: Teller = (t) => {
     const weak = list.filter((x) => x.score < middle - 1e-9).sort((x, y) => y.value - x.value)
     const line = clean(Math.max(-Infinity, ...weak.map((x) => x.score)), middle)
     const known = s.known(m).length === list.length
-    return { s, m, tone, list, total, line, weak, known }
+    return { s, m, tone, list, total, line, middle, weak, known }
   }
   type Read = NonNullable<ReturnType<typeof read>>
-  const about = ({ s, m, tone, total, line, weak, list, known }: Read): Draft | undefined => {
+  const about = ({ s, m, tone, total, line, middle, weak, list, known }: Read): Draft | undefined => {
     if (!weak.length) return undefined
     const part = sum(weak.map((x) => x.value))
     const label = s.label(tone)
@@ -200,7 +200,8 @@ const relief: Teller = (t) => {
           ],
       nodes: weak.map((x) => x.node),
       how:
-        `${capital(s.part(weak.length, list.length).text)} ${weak.length === 1 ? 'has' : 'have'} ${a(label)} below ${limit(tone, line)}, the value in the middle. They have ${amount(m, part)} of ${amount(m, total)}.` +
+        `${capital(s.part(weak.length, list.length).text)} ${weak.length === 1 ? 'has' : 'have'} ${a(label)} below ${limit(tone, line)}. They have ${amount(m, part)} of ${amount(m, total)}.` +
+        ` The border of the picture is ${limit(tone, middle)}: with all ${whole(list.length)} in order from low to high, it is the ${label} of number ${whole(Math.floor(list.length / 2) + 1)}.` +
         s.notes(t, m, tone),
       columns: [s.head(m), s.head(tone), partHead],
       rows: weak.map((x) => ({

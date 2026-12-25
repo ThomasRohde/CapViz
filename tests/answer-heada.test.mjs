@@ -202,7 +202,7 @@ const first = {
       }),
     )
     const most = top(pairs.map((x) => x.both / x.all))
-    if (!most) return assert.match(h.text, /\bno\b/)
+    if (!most) return assert.match(h.text, /\bno\b/i)
     const best = pairs.filter((x) => Math.abs(x.both / x.all - most) < 1e-9)
     if (/ the same /.test(h.text)) return assert.equal(most, 1)
     const said = best.find((x) => h.text.includes(x.a.name) && h.text.includes(x.b.name))
@@ -355,6 +355,10 @@ const first = {
     )
     has(h.text, percent(sum(weak.map((x) => x[0])), total))
     assert.equal(size(h), weak.length)
+    // The proof says which number of the sorted list is the border.
+    const [, border, place] = /The border of the picture is ([\d.,]+).* number ([\d,]+)\./.exec(h.proof.how)
+    near(numbers(border)[0], order[numbers(place)[0] - 1])
+    assert.equal(numbers(place)[0], Math.floor(order.length / 2) + 1)
   },
   mobile(p, s, h) {
     const [m, weight] = [using(p, s, 'size'), using(p, s, 'weight')]
