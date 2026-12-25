@@ -117,28 +117,25 @@ function park(lengths: readonly number[], s: Sizes, longest: boolean): Slot[][] 
 }
 
 /**
- * The place where the second trains begin. The locomotives stand below each other where the trains permit it,
- * so this is the place that the most tracks have free. On the other tracks, the train stands as near as it can.
+ * The place where the second trains begin. The locomotives stand below each other where the trains permit it.
+ * So this place is free on the most tracks, and it is as near to the middle as it can be. On the other tracks,
+ * the train stands as near to this place as it can.
  */
 function secondOf(rows: readonly Slot[][], s: Sizes): (row: Slot[]) => number {
-  const spans = new Map(
-    rows
-      .filter((row) => row.length > 1)
-      .map((row) => [
-        row,
-        [lengthOf(s, row[0]) + s.size * air, s.width - s.sign - s.fan - lengthOf(s, row[1])] as const,
-      ]),
-  )
-  const all = [...spans.values()]
-  let best = 0,
+  const track = s.width - s.sign - s.fan
+  const span = (row: Slot[]) => [lengthOf(s, row[0]) + s.size * air, track - lengthOf(s, row[1])] as const
+  const all = rows.filter((row) => row.length > 1).map(span)
+  let best = track / 2,
     most = 0
   for (const [, x] of all) {
-    const free = all.filter(([a, b]) => a <= x + 0.1 && x <= b + 0.1).length
-    if (free > most || (free === most && x < best)) [best, most] = [x, free]
+    const free = all.filter(([a, b]) => a <= x + 0.1 && x <= b + 0.1)
+    if (free.length <= most) continue
+    most = free.length
+    best = clamp(track / 2, Math.min(x, Math.max(...free.map(([a]) => a))), x)
   }
   return (row) => {
-    const [a, b] = spans.get(row)!
-    return clamp(best, a, Math.max(a, b))
+    const [a, b] = span(row)
+    return clamp(best, Math.min(a, b), b)
   }
 }
 
@@ -323,7 +320,8 @@ function settle(
   // Higher wagons need longer locomotives, because the front of a locomotive keeps its form.
   const wish = clamp((pitch / size - 1.5) * 0.55, 0, 0.8) * size
   const rest = tracks.flat().map((row) => {
-    const free = s.width - s.sign - s.fan - sum(row.map((q) => lengthOf(s, q))) - (row.length - 1) * size
+    const free =
+      s.width - s.sign - s.fan - sum(row.map((q) => lengthOf(s, q))) - (row.length - 1) * size * air
     return free / Math.max(1, row.filter((q) => !q.from).length)
   })
   const more = clamp(Math.min(...rest), 0, wish * front)
