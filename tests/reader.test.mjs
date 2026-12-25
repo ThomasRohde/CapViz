@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { createAtlas, fromWorkbook, openFile, planOf } from '../dist/capviz.js'
+import { createAtlas, fromWorkbook, openFile, planOf, toWorkbookBytes } from '../dist/capviz.js'
 
 const file = async (name) => new Uint8Array(await readFile(new URL('./files/' + name, import.meta.url)))
 const truth = JSON.parse(await readFile(new URL('./files/bank-truth.json', import.meta.url), 'utf8'))
@@ -885,6 +885,61 @@ test('each plan of a reading gives the same model again', async () => {
       first.reading.questions.map((q) => q.id),
     )
   }
+})
+
+test('two rows with one ID, and an error of Excel', async () => {
+  const { model, asked } = await read(
+    sheet(
+      'Map',
+      [
+        ['ID', 'Level 1', 'Level 2', 'Cost'],
+        ['1', 'Payments', null, null],
+        ['1.1', null, 'Cards', 2],
+        ['1.1', null, 'Transfers', 3],
+        ['1.2', null, 'Fraud', null],
+      ],
+      { errors: [{ row: 4, column: 3, text: '#REF!' }] },
+    ),
+  )
+  assert.equal(new Set(flat(model).map((n) => n.id)).size, 4)
+  assert.deepEqual(asked['id:twice'].examples, [{ from: 'Transfers', to: flat(model)[2].id }])
+  assert.deepEqual(asked['cells:error'].examples, [{ from: '#REF!', where: 'Row 5' }])
+})
+
+test('a first row that can be a capability is a question', async () => {
+  const { model, reading } = await openFile('Payments\nLending\nRisk\n')
+  assert.deepEqual([model.roots.length, asks(reading)], [3, ['rows:heading']])
+})
+
+test('a sheet with applications that names no capability of the map is a question', async () => {
+  const { reading } = await read([
+    map,
+    sheet('Applications', [
+      ['Application', 'Supports'],
+      ['CoreX', 'Customs'],
+      ['LoanY', 'Harvest'],
+    ]),
+  ])
+  assert.equal(reading.sheets[1].use, 'skip')
+  assert.deepEqual(asks(reading), ['applications.sheet:open'])
+})
+
+test('a workbook from CapViz has a reading without questions, and a plan can change its columns', async () => {
+  const model = JSON.parse(await readFile(new URL('../models/retail-bank.json', import.meta.url), 'utf8'))
+  const bytes = await toWorkbookBytes(model)
+  const first = await openFile(bytes)
+  assert.deepEqual(first.reading.questions, [])
+  assert.equal(first.reading.sheets[0].use, 'capabilities')
+  assert.deepEqual(
+    [...createAtlas(first.model).measures.values()].map((m) => [m.id, m.type, m.role, m.unit]),
+    [...createAtlas(model).measures.values()].map((m) => [m.id, m.type, m.role, m.unit]),
+  )
+  const again = await openFile(bytes, { plan: planOf(first.reading) })
+  assert.deepEqual(again.model, first.model)
+  const column = first.reading.columns.find((c) => c.role === 'maturity')
+  const plan = { columns: { [column.sheet]: { [column.name]: { use: 'skip' } } } }
+  const less = await openFile(bytes, { plan })
+  assert.equal(createAtlas(less.model).measures.has(column.key), false)
 })
 
 test('a hidden sheet is named, and a plan opens it', async () => {

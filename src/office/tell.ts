@@ -1,4 +1,5 @@
 import type { ColumnReading } from '../model/reading.js'
+import type { Issue } from '../model/types.js'
 import { isEmpty } from './amounts.js'
 import type { Column, Scope } from './columns.js'
 import type { Table } from './grid.js'
@@ -155,12 +156,10 @@ export function tellRows({
         sheet,
         weight: 'tell',
         text: `Excel hides ${many(own.length, 'row')} of ${number(rowCount)}, for example with a filter. They are in the map`,
-        examples: own
-          .slice(0, 5)
-          .map((l) => ({
-            from: cut(l.cells.filter(Boolean).slice(0, 3).join(' | ')),
-            where: 'Row ' + (l.row + 1),
-          })),
+        examples: own.slice(0, 5).map((l) => ({
+          from: cut(l.cells.filter(Boolean).slice(0, 3).join(' | ')),
+          where: 'Row ' + (l.row + 1),
+        })),
         count: own.length,
         choices: [{ id: 'read', label: 'Read the hidden rows too' }],
       },
@@ -179,6 +178,25 @@ export function tellRows({
       },
       'skip',
     )
+}
+
+/** Two rows with one ID and two names. A sheet that names this ID means only one of them. */
+export function tellIds(ask: Questions, issues: readonly Issue[], outline: Outline, sheet: string) {
+  const again = issues.filter((i) => i.code === 'duplicate-id' && i.id)
+  if (!again.length) return
+  const names = again.map((i) => cut(outline.places.get(i.id!)?.name ?? i.id!, 40))
+  ask.add(
+    {
+      id: 'id:twice',
+      sheet: sheet || undefined,
+      weight: 'ask',
+      text: `${many(again.length, 'row has', 'rows have')} an ID that an earlier row has: ${listed(names, 3)}. CapViz gives ${again.length === 1 ? 'it' : 'them'} a new ID`,
+      examples: again.slice(0, 5).map((i, k) => ({ from: names[k], to: i.id! })),
+      count: again.length,
+      choices: [{ id: 'new', label: 'Use the new IDs. To correct them, open the file in Excel' }],
+    },
+    'new',
+  )
 }
 
 /** One question about all cells that have a word where a number or a date stands. */

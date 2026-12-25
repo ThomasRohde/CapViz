@@ -179,7 +179,7 @@ export class Reader {
   }
 
   private cells(x: number): Cell[] {
-    return this.scope.table.lines.map((l) => cellOf(this.scope.table, l, x))
+    return this.scope.table.lines.map((l) => cellOf(l, x))
   }
 
   /** The sign before the decimals in all texts of the sheet. */
@@ -189,8 +189,7 @@ export class Reader {
       const texts: string[] = []
       for (const l of table.lines)
         for (let x = 0; x < l.cells.length; x++)
-          if (/^\D{0,5}\d[\d.,]*\D{0,5}$/.test(l.cells[x]) && cellOf(table, l, x).typed)
-            texts.push(l.cells[x])
+          if (/^\D{0,5}\d[\d.,]*\D{0,5}$/.test(l.cells[x]) && cellOf(l, x).typed) texts.push(l.cells[x])
       this.mark = markOfTexts(texts) ?? null
     }
     return this.mark ?? undefined

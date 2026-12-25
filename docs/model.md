@@ -212,8 +212,8 @@ A sheet has one row for each capability. You can paste the rows in [Atlas](https
 - CapViz finds the decimal sign from the full sheet. `1,200` is 1200, unless other cells use a comma for decimals, such as `3,5`. One `1.900` between numbers such as 4200 and 800 is 1900, and `ca. 7000` is 7000. Atlas and the command line tell you how they read such a number.
 - A currency sign and a percent sign go away. Put the unit in `measures`.
 - When most cells of a column are numbers, a cell such as `n/a` becomes empty. Atlas tells you which ones.
-- When a capability is in two rows, the last number stays, and names in Owner, Systems or Needs come together. So two different capabilities with the same name in the same group become one. CapViz tells you which ones. Give them different names, or an `ID` column.
-- Give date cells the format `yyyy-mm-dd`.
+- When a capability is in two rows, names in Owner, Systems or Needs come together, and `fromTable` keeps the last number. `openFile` and `fromWorkbook` add two different amounts, and [the reading](#the-reading-and-its-questions) asks if this is correct. So two different capabilities with the same name in the same group become one. CapViz tells you which ones. Give them different names, or an `ID` column.
+- Give date cells the format `yyyy-mm-dd`. `openFile` also reads `23/09/2025`, `Sep 2025` and `Q3 2025`.
 - Save a file as **CSV UTF-8**. Then letters such as æ, é and ü stay correct.
 
 ## A sheet in code
@@ -263,12 +263,68 @@ const model = await fromWorkbook(readFileSync('capabilities.xlsx'))
 ```
 
 - CapViz takes the visible sheet that looks most like a list of capabilities. For another one, give `{ sheet: 'Name' }`.
-- A title above the list, a merged cell, an empty row and a row with a total are not a problem.
+- A title above the list, a merged cell, an empty row, headings in two rows and a row with a total are not a problem. CapViz compares each total with its rows, and tells you when they do not agree.
+- Spaces or an indent before the names, the groups at the left side of Excel, or a number in the name such as `1.2 Cards` can also give the levels.
+- One column can have an amount in more than one form. In a column with the heading `Run cost (EUR m)`, the cells `0.28`, `€ 0.28m` and `280,000` are the same amount.
+- `Berg, Anna`, `anna berg` and `A. Berg` are the owner Anna Berg, when the file has no other person with that name.
+- `Low`, `Medium` and `High` become 1, 2 and 3, so that a view can compare them. The words stay in the measure.
+- A column with the same word in all rows, and a column with comments, stay in the model as text. The views do not use them.
 - CapViz reads the results of formulas, and not the formulas. When a file has no results, open it in Excel and save it again.
-- A second sheet with the columns `From` and `To` becomes links. A column `Delay (hours)` is optional.
 - Macros do not run. An old `.xls` file, an `.xlsb` file and a file with a password do not open. Save them as `.xlsx`.
 
-**From CapViz to Excel, and back.** `toWorkbook` writes a model as a workbook. The first sheet has one row for each capability at each level, with its id, its level and its place in the tree. In Excel, the small numbers at the top left show only the upper levels. Change values and names, add rows, save the file and open it in CapViz again. The ids, the links, the sets and the units are still there.
+### The other sheets
+
+CapViz also reads the other visible sheets, and connects them with the map. The headings are free. A column whose cells are names or IDs of capabilities is the connection, with a comma or a semicolon between two of them.
+
+| What is on the sheet | What it becomes |
+|---|---|
+| One row for each application, project or team, and a column with its capabilities | A [set](#sets). The other columns become its start, its end, its state, and attributes of each item |
+| One row for each pair of an application and a capability | A set. A second sheet with only the applications gives their names and details |
+| A matrix with an `x` where a row and a column meet | A set, or links when both sides are capabilities |
+| Two columns with capabilities, such as `From` and `To`, or `Capability` and `Depends on` | [Links](#links). A column with hours or days is the delay |
+| One row for each capability, with more values | More attributes |
+| A list of choices, or only text | Nothing. The reading tells that CapViz skips the sheet |
+
+Two sheets with the same columns are parts of one list, or two versions of it. CapViz compares the capabilities to find out which, and asks. It does not read a sheet that Excel hides, but the reading has its name.
+
+### The reading and its questions
+
+`openFile` also gives a `reading`: what CapViz understood in a workbook, a CSV file or pasted rows, and what it did not understand.
+
+```js
+import { readFileSync } from 'node:fs'
+import { openFile, planOf } from '@trohde/capviz'
+
+const { model, reading } = await openFile(readFileSync('november.xlsx'))
+
+for (const sheet of reading.sheets) console.log(sheet.name, sheet.use, sheet.says)
+for (const column of reading.columns) console.log(column.name, column.use, column.role, column.says)
+for (const question of reading.questions) console.log(question.text, question.chosen)
+```
+
+- A question with the `weight` `ask` is about a guess that can give a wrong number or a wrong name. It has examples, the number of cells, and the choices. `gives` tells what a choice does, such as `Total 1,457.68 EUR m`. `chosen` is the choice that the model has now.
+- A question with the `weight` `tell` is only good to know. A tidy file has no questions.
+- `reading.rows` has the row of each capability in the sheet, so that you can show where a number comes from.
+
+**Decide it one time.** A plan has the decisions of a person. It is plain JSON, and it can have only one decision or all of them. `planOf(reading)` writes out all of them. With this plan, CapViz reads the file of the next month in the same way:
+
+```js
+const plan = {
+  ...planOf(reading),
+  answers: { ...planOf(reading).answers, 'run-cost:size': 'as-is' },
+}
+const december = await openFile(readFileSync('december.xlsx'), { plan })
+```
+
+| Part of the plan | Example |
+|---|---|
+| `sheets`: what a sheet is for | `{ "Archive": "skip", "Tools": "items" }` with `capabilities`, `items`, `links`, `values` or `skip` |
+| `columns`: what the columns of a sheet are for | `{ "Model": { "Score": { "use": "number", "role": "maturity" } } }` |
+| `answers`: the choice for a question | `{ "run-cost:size": "same" }` |
+
+Pasted rows and a CSV file have one sheet, and its name is an empty text. To read a file again after each decision, give `sheets` from the result to `fromWorkbook`, with the `plan`. That is fast, because the file is open already. Its option `reading` is a function that gets the reading. Only for a hidden sheet, open the file again.
+
+**From CapViz to Excel, and back.** `toWorkbook` writes a model as a workbook. The first sheet has one row for each capability at each level, with its id, its level and its place in the tree. In Excel, the small numbers at the top left show only the upper levels. Change values and names, add rows, save the file and open it in CapViz again. The ids, the links, the sets and the units are still there, and CapViz asks nothing.
 
 ```js
 import { toWorkbook } from '@trohde/capviz'
@@ -328,7 +384,7 @@ const richer = withValues(model, { crew: { cost: 9 }, fuel: { cost: 41 } })
 
 ## Check what CapViz read
 
-CapViz guesses the meaning of a column from its name. A wrong guess gives a wrong picture, and no error. So look one time at what CapViz read from each new source, most of all from the export of an architecture tool:
+CapViz guesses the meaning of a column from its name and its values. A wrong guess gives a wrong picture, and no error. For a file, [the reading](#the-reading-and-its-questions) has all guesses and questions. For each other source, look one time at the model, most of all after the export of an architecture tool:
 
 ```js
 import { createAtlas, overview } from '@trohde/capviz'
@@ -398,7 +454,7 @@ When a file does not open:
 | This file is an old Excel file (.xls), or it has a password | `old-workbook` | Save it as `.xlsx`, without a password |
 | CapViz does not read a binary workbook (.xlsb) | `binary-workbook` | Save it as `.xlsx` |
 | This is not an Excel workbook | `not-a-workbook` | The name ends in `.xlsx`, but the file is another kind. `openFile` finds the kind itself |
-| The workbook has no visible sheet with the name … | `unknown-sheet` | A hidden sheet does not count. `readWorkbook` gives the names |
+| The workbook has no visible sheet with the name … | `unknown-sheet` | A hidden sheet does not count. `readWorkbook` gives the names. A [plan](#the-reading-and-its-questions) can open a hidden sheet |
 | The file has a password | `locked-zip` | Save a copy without a password |
 | This XML file is not an ArchiMate model | `not-archimate` | Export the exchange file format from your tool |
 | This ArchiMate model has no capabilities and no business functions | `no-capabilities` | Give the types that you want: `{ types: ['BusinessProcess'] }` |
@@ -431,6 +487,7 @@ These are in `issues`, and do not stop a drawing:
 | … is in more than one row | `repeated-row` | Two rows have the same names, so they are one capability. If they are two, give them different names or an ID |
 | Systems: CapViz reads "SAP, Visa" as one name | `comma-in-name` | Put a semicolon between two names. If it is one name, all is correct |
 | Cost: 1,200 is read as 1200 | `sheet-value` | Only for a workbook: how CapViz read a value, or why it left it out. Look if it is correct |
+| 48 names in Owner look like 12 names in other forms. CapViz chose: … | `reading` | A [question of the reading](#the-reading-and-its-questions) without an answer. Look if the choice is correct, or give the answer in a plan |
 | … formulas have no result in the file | `no-result` | Open the workbook in Excel and save it again |
 | … has more than one parent | `two-parents` | The message tells which one CapViz uses. Remove the other relation in your tool |
 | … and … contain each other | `parent-loop` | The message tells which one CapViz uses as the parent |

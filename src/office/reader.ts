@@ -13,7 +13,7 @@ import type { Table } from './grid.js'
 import { Outline, repeatsTree, testOf } from './outline.js'
 import type { Numbers } from './outline.js'
 import { cut, listed, many, Questions } from './questions.js'
-import { describe, finish, tellEmpty, tellRows } from './tell.js'
+import { describe, finish, tellEmpty, tellIds, tellRows } from './tell.js'
 import { treeOf } from './tree.js'
 import type { Tree } from './tree.js'
 import type { Sheet } from './xlsx.js'
@@ -249,6 +249,7 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
     known,
   )
   tellRows({ ask, table, totals, outline, columns, test, readTotal, rowCount, say })
+  tellIds(ask, model.issues ?? [], outline, main.name)
   tellEmpty(ask, scope.empty, main.name)
 
   const rowsOn = (n: string) => sheets.find((s) => s.name === n)!.rows.filter((r) => r.some(Boolean)).length

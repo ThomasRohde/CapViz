@@ -35,13 +35,17 @@ interface Part {
   other?: string[]
 }
 
-/** The names of one column, and what is not sure about them. */
+/** The names in the cells of one column. */
 export interface Names {
   parts: (Part | undefined)[]
   /** Cells with two names that a sign such as `/` or `&` divides. */
   two: number[]
   /** Cells with a comma that can stand between two names, or inside one name. */
   comma: number[]
+}
+
+/** The names that mean the same. */
+export interface Forms {
   /** For each other form of a name, the usual form. */
   forms: Map<string, string>
   /** Only capital letters and spaces differ, in all of the forms. */
@@ -125,16 +129,13 @@ export function namesIn(cells: readonly string[], people: boolean): Names {
     return memory.get(c)
   })
   const where = (doubt: Part['doubt']) => parts.flatMap((p, i) => (p?.doubt === doubt ? [i] : []))
-  return { parts, two: where('two'), comma: where('comma'), forms: new Map(), simple: true, unclear: [] }
+  return { parts, two: where('two'), comma: where('comma') }
 }
 
 /** Find the names that mean the same, and give each of them its most usual form. */
-export function formsOf(
-  names: Iterable<string>,
-  people: boolean,
-): Pick<Names, 'forms' | 'simple' | 'unclear'> {
+export function formsOf(names: Iterable<string>, people: boolean): Forms {
   const forms = new Map<string, string>()
-  const unclear: Names['unclear'] = []
+  const unclear: Forms['unclear'] = []
   let simple = true
   const all = [...names]
   const own = new Set(all)

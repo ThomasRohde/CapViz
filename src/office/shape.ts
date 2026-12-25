@@ -79,7 +79,7 @@ export class Side {
 
   /** The capabilities in one cell. */
   names(line: Line, x: number): Named[] {
-    const { text, typed } = cellOf(this.table, line, x)
+    const { text, typed } = cellOf(line, x)
     if (!text || isEmpty(text)) return []
     const found = this.outline.tokens(text)
     // Excel makes the number 1.1 of the ID 1.10, so this cell can mean both of them.

@@ -258,6 +258,7 @@ export function readOwn(
     const wished = Object.hasOwn(wishes, name) ? wishes[name] : undefined
     const measure = key === undefined ? undefined : meaning.measures[key]
     if (wished?.use !== 'skip') used.push(x)
+    else if (key !== undefined) delete meaning.measures[key]
     if (measure && wished?.role !== undefined) measure.role = wished.role
     if (
       measure &&

@@ -1,11 +1,11 @@
 import { listLabel, setRole, slug } from '../model/table.js'
-import type { ColumnReading, ReadingPlan, SheetReading, SheetUse } from '../model/reading.js'
+import type { ColumnReading, ReadingPlan, SheetReading } from '../model/reading.js'
 import { severity } from '../model/roles.js'
 import type { ItemInput, LinkInput, MeasureInput, ModelInput, SetInput, StepInput } from '../model/types.js'
 import { put } from '../model/words.js'
 import { amountOf, isEmpty } from './amounts.js'
 import { Reader, without } from './columns.js'
-import type { Column, Scope, Wish } from './columns.js'
+import type { Column, Scope } from './columns.js'
 import { cellOf, tableOf } from './grid.js'
 import type { Line, Table } from './grid.js'
 import { isAbove, pathOf } from './outline.js'
@@ -288,7 +288,7 @@ export function connect(given: Joining) {
             : (properties.find(([, words]) => words.test(h.base))?.[0] ?? '')
       if (isLink && wanted === 'delay' && !props.has('delay') && wish?.use !== 'skip') {
         const read = table.lines.map((l) => {
-          const cell = cellOf(table, l, x)
+          const cell = cellOf(l, x)
           const a = cell.text && !isEmpty(cell.text) ? amountOf(cell, '.') : undefined
           const own = a && !a.word && !a.currency && !a.percent && !a.size
           if (!own && cell.text && !isEmpty(cell.text))

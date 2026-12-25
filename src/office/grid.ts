@@ -75,7 +75,7 @@ export interface Table {
 
 const canonical = (text: string) => String(Number(text)) === text
 /** A cell with what the file says about it. */
-export function cellOf(table: Table, line: Line, x: number): Cell {
+export function cellOf(line: Line, x: number): Cell {
   const text = line.cells[x]
   if (!text) return { text: '', typed: false }
   const typed =
