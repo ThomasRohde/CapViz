@@ -14,11 +14,21 @@ export interface Paint {
   value?: string
 }
 
+/** The size of a value, for a name with the size 1, and the least gap between the two. */
+const digits = { size: 0.88, gap: 0.5 }
+
+/** The room that a value needs beside its name. Very long numbers get no room of their own. */
+function tailOf(c: Context, paint: (node: Node) => Paint) {
+  const wide = c.atlas.leaves.map((l) => c.text.width(paint(l).value ?? '', 100, 700) / 100)
+  const most = Math.max(...wide) * digits.size
+  return most && most < 3 ? Math.round((most + digits.gap) * 100) / 100 : 0
+}
+
 /** The heights of the names are good for each size of the drawing, so they stay with the model. */
-const cardsOf = (c: Context) =>
+const cardsOf = (c: Context, tail: number) =>
   c.atlas.memo(
-    ['wall', c.text.face.family, c.names(c.atlas.domains[0]).length].join('|'),
-    () => new Cards(c.text, (n) => c.names(n)[0]),
+    ['wall', c.text.face.family, c.names(c.atlas.domains[0]).length, tail].join('|'),
+    () => new Cards(c.text, (n) => c.names(n)[0], tail),
   )
 
 /**
@@ -33,7 +43,9 @@ export function isWall(c: Context) {
 
 /** A map for a wall: each capability with its full name, in lists. */
 export function drawWall(c: Context, paint: (node: Node) => Paint): Wall {
-  const wall = c.keep('wall', () => new WallPlan(cardsOf(c), c.atlas.domains, c.width, c.height).solve())
+  const wall = c.keep('wall', () =>
+    new WallPlan(cardsOf(c, tailOf(c, paint)), c.atlas.domains, c.width, c.height).solve(),
+  )
   for (const p of wall.pieces) c.add(piece(c, wall, p, paint))
   return wall
 }
@@ -66,7 +78,7 @@ function piece(c: Context, wall: Wall, p: Piece, paint: (node: Node) => Paint): 
     const { fill, value } = paint(node)
     const ink = c.on(fill)
     const last = c.text.width(lines[lines.length - 1], size, weights.leaf)
-    const small = size * 0.88
+    const small = size * digits.size
     const wide = value ? c.text.width(value, small, 700) : 0
     const side = em.side * size
     const base = y + (h + (lines.length - 1) * size * em.line) / 2 + size * 0.35
@@ -77,7 +89,7 @@ function piece(c: Context, wall: Wall, p: Piece, paint: (node: Node) => Paint): 
       rect(x, y, w, h, { rx: size * 0.22, fill, stroke: c.tint(hue, 0.55), 'stroke-width': size * 0.06 }),
       write(x + side, y, h, size, em.line, ink, weights.leaf),
       !!value &&
-        last + wide + size * 0.5 < w - 2 * side &&
+        last + wide + size * digits.gap <= w - 2 * side + 0.01 &&
         c.label(x + w - side, base, value, small, { 'text-anchor': 'end', 'font-weight': 700, fill: ink }),
     )
   }
@@ -152,27 +164,21 @@ const f = (v: number) => String(Math.round(v * 100) / 100)
 
 /** What a larger page can show, in one sentence. It is empty when each name is here and large enough. */
 export function wallFact(c: Context, size: number): string {
-  const { nodes, total, full, trail } = c.atlas
-  const times = (v: number) => (Math.ceil(v * 10) / 10).toFixed(1).replace('.0', '') + ' times'
+  const { nodes, total, trail } = c.atlas
+  const wider = (v: number) =>
+    'A page that is ' + (Math.ceil(v * 10) / 10).toFixed(1).replace('.0', '') + ' times as wide and as high '
   if (nodes.length < total) {
     const need = Math.sqrt((total * 960_000) / c.view.paper! / (c.width * c.height))
-    const last = full.levels.length
-    return need > 1
-      ? 'All levels down to level ' +
-          Math.max(last, trail.length + c.atlas.levels.length) +
-          ' fit with readable names on a page that is ' +
-          times(need) +
-          ' as wide and as high.'
-      : ''
+    const last = trail.length + c.atlas.levels.length
+    return need > 1 ? wider(need) + 'has room for all levels, down to level ' + last + '.' : ''
   }
   return size < readable * 0.8
-    ? 'The lowest names are only ' +
-        size.toFixed(1) +
-        ' pixels high on this page. On a page that is ' +
-        times(readable / size) +
-        ' as wide and as high, they have ' +
+    ? wider(readable / size) +
+        'gives the lowest names ' +
         readable +
-        ' pixels.'
+        ' pixels. Here they have only ' +
+        size.toFixed(1) +
+        '.'
     : ''
 }
 /** The height of a name that is easy to read from near: 6 points on paper. */

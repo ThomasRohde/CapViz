@@ -46,13 +46,17 @@ export class Names {
     return words
   }
 
-  /** The widest word of a name. */
-  longest(name: string) {
-    return this.read(name).reduce((most, w) => Math.max(most, w.width), 0)
+  /** The widest word of a name. The last word can have a `tail`. */
+  longest(name: string, tail = 0) {
+    const words = this.read(name)
+    return words.reduce((most, w, i) => Math.max(most, w.width + (i < words.length - 1 ? 0 : tail)), 0)
   }
 
-  /** The number of lines in a column of this width. With `out`, it also writes the lines. */
-  lines(name: string, room: number, out?: string[]): number {
+  /**
+   * The number of lines in a column of this width. With `out`, it also writes the lines. The last line leaves room
+   * for a `tail`, which is the width of a value.
+   */
+  lines(name: string, room: number, out?: string[], tail = 0): number {
     let count = 0,
       used = 0,
       line = ''
@@ -62,9 +66,12 @@ export class Names {
       used = 0
       line = ''
     }
-    for (const w of this.read(name)) {
+    const words = this.read(name)
+    for (const [i, w] of words.entries()) {
+      // The last word goes to the next line when the value has no room beside it here, but has room there.
+      const last = tail && i === words.length - 1 && w.width + tail <= room ? tail : 0
       const next = used ? used + (w.close ? 0 : this.space) + w.width : w.width
-      if (next <= room) {
+      if (next + last <= room) {
         if (out) line = used && !w.close ? line + ' ' + w.text : line + w.text
         used = next
         continue

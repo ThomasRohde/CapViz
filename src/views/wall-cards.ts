@@ -48,8 +48,13 @@ export const em = {
   /** Between two groups in a stack, and above and below all groups of a domain. */
   groups: 0.9,
   inside: 0.95,
-  /** The most room that a box gets when its column has room left. */
+  /** The most room that a box gets when its column has room left: at first, after the gaps, and at the end. */
   stretch: 0.45,
+  loose: 1.3,
+  high: 4,
+  /** The most room that a gap between two cards gets then, and the most when nothing else can take the room. */
+  apart: 0.5,
+  widest: 1.6,
 } as const
 
 /** The weights of the names. */
@@ -66,6 +71,24 @@ interface Card {
   height: number
 }
 
+/** How much room each of some boxes and each of some gaps gets, and what is left. The size of the text is 1. */
+function share(free: number, boxes: number, gaps: number) {
+  const got = [0, 0]
+  let left = Math.max(0, free)
+  const give = (i: number, count: number, most: number) => {
+    if (!count) return
+    const each = Math.min(most - got[i], left / count)
+    got[i] += each
+    left -= each * count
+  }
+  give(0, boxes, em.stretch)
+  give(1, gaps, em.apart)
+  give(0, boxes, em.loose)
+  give(1, gaps, em.widest)
+  give(0, boxes, em.high)
+  return [...got, left]
+}
+
 export const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0)
 const stack = (list: readonly number[], gap: number) => sum(list) + gap * Math.max(0, list.length - 1)
 
@@ -79,20 +102,22 @@ export class Cards {
   constructor(
     text: TextTools,
     readonly nameOf: (node: Node) => string,
+    /** The room for a value beside the lowest names. */
+    private readonly tail = 0,
   ) {
     this.strong = new Names(text, weights.card)
     this.title = new Names(text, weights.title)
     this.leaf = new Names(text, weights.leaf)
   }
 
-  /** The width of a column in which no word of these capabilities breaks. */
+  /** The width of a column in which no word of these capabilities breaks, and each value has room. */
   least(leaves: readonly Node[]) {
-    const words = leaves.map((l) => this.leaf.longest(this.nameOf(l)))
+    const words = leaves.map((l) => this.leaf.longest(this.nameOf(l), this.tail))
     return Math.max(...words) + 2 * (em.card + em.side) + em.step
   }
 
   private row(node: Node, room: number, out?: string[]) {
-    return this.leaf.lines(this.nameOf(node), room - 2 * em.side, out) * em.line + 2 * em.pad
+    return this.leaf.lines(this.nameOf(node), room - 2 * em.side, out, this.tail) * em.line + 2 * em.pad
   }
   private headOf(node: Node, room: number, out?: string[]) {
     return this.title.lines(this.nameOf(node), room - em.side, out) * em.line + 0.28
@@ -125,6 +150,18 @@ export class Cards {
     }
     ends.push(card.parts.length)
     return card.parts.length ? ends.length : Infinity
+  }
+  /** The ends of the columns of a card, when all its columns have almost the same height. */
+  private ends(card: Card, columns: number, high: number) {
+    let low = card.height / columns
+    for (let i = 0; i < 12; i++) {
+      const middle = (low + high) / 2
+      if (this.span(card, middle) <= columns) high = middle
+      else low = middle
+    }
+    const ends: number[] = []
+    this.span(card, high, ends)
+    return ends
   }
   /** The columns that some cards need. A card that is too high takes some columns alone. */
   private need(cards: readonly Card[], high: number, out?: Card[][]) {
@@ -200,10 +237,8 @@ export class Cards {
       const own = { ...box, x, width: plan.column }
       const count = wide(list)
       if (count > 1) {
-        const ends: number[] = []
-        this.span(list[0], high, ends)
         own.width = count * (plan.column + gutter) - gutter
-        this.write(list[0], ends, own, plan.column, 0, size, pieces)
+        this.write(list[0], this.ends(list[0], count, high), own, plan.column, 0, size, pieces)
       } else this.column(list, own, size, pieces)
       x += own.width + gutter
     }
@@ -244,28 +279,30 @@ export class Cards {
     return out
   }
 
-  /** One column of cards. The free room goes to the boxes of the names, and then to the ends of the lists. */
+  /**
+   * One column of cards. The free room goes to the boxes of the names and to the gaps between the cards, a little
+   * to each in turn, so that no list ends far above the next card.
+   */
   private column(cards: readonly Card[], box: Box, size: number, pieces: Piece[]) {
     const all = stack(
       cards.map((q) => q.height),
       em.cards,
     )
-    const free = Math.max(0, box.height / size - all)
     const leaves = sum(cards.map((q) => q.node.leaves.length))
-    const more = Math.min(em.stretch, free / leaves)
+    const [more, wider, left] = share(box.height / size - all, leaves, cards.length - 1)
+    // What is still free goes below the lists, or stays below a column of single boxes.
     const long = cards.filter((q) => q.parts.length).length
-    const rest = Math.max(0, free - more * leaves) / (long || 1)
-    // A column without lists has more room between its boxes.
-    const gap = em.cards + (long ? 0 : Math.min(0.5, rest / cards.length))
+    const rest = left / (long || 1)
     let { y } = box
     for (const q of cards) {
       const high = q.height + more * q.node.leaves.length + (q.parts.length ? rest : 0)
-      this.write(q, [q.parts.length], { ...box, y, height: high * size }, box.width, more, size, pieces)
-      y += (high + gap) * size
+      const own = { ...box, y, height: high * size }
+      this.write(q, [q.parts.length], own, box.width, more, size, pieces)
+      y += (high + em.cards + wider) * size
     }
   }
 
-  /** A card with its name and its list, in one or more columns. */
+  /** A card with its name and its list, in one or more columns. Each box of the list gets some `more` room. */
   private write(
     card: Card,
     ends: readonly number[],
@@ -287,6 +324,11 @@ export class Cards {
     let from = 0
     ends.forEach((to, k) => {
       let y = box.y + card.head * size
+      if (ends.length > 1) {
+        const all = card.head + stack(card.parts.slice(from, to), em.gap) + em.bottom
+        const leaves = sum(node.children.slice(from, to).map((n) => n.leaves.length))
+        more = share(box.height / size - all, leaves, 0)[0]
+      }
       const x = box.x + k * (column + em.gutter * size) + em.card * size
       for (const n of node.children.slice(from, to))
         y = this.list(n, x, y, column - 2 * em.card * size, more, size, pieces) + em.gap * size
