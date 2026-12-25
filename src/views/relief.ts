@@ -142,7 +142,7 @@ export const relief = defineView({
       const v = m.of(p.node)
       const h = up(v ?? 0),
         dx = h * lean
-      const roof = c.scale(tone.part(p.node))
+      const roof = c.paint(tone, p.node)
       const { x, y, width: w, height: q } = p
       const shade = (t: number) => mix(roof, dark, t)
       shadows.push(
@@ -169,7 +169,9 @@ export const relief = defineView({
         ),
       )
       const fit = c.text.place(p.node.short, { ...room(p), max: normal })
-      const both = [v, tone.of(p.node)].map((q) => (q === undefined ? '?' : decimal(q))).join(' · ')
+      const both = [m, tone]
+        .map((q) => (q.of(p.node) === undefined ? '?' : q.short(q.of(p.node)!)))
+        .join(' · ')
       const above = values ? (amount + 1) / 2 : 0
       solids.push(
         c.cap(

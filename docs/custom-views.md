@@ -82,7 +82,7 @@ Give the `roles` that fit, with the best one first. `any: true` accepts each att
 - `c.width` and `c.height` are the space for the view. Fill it. The legend and the poster parts have their own space.
 - `c.cap(node, box, attributes, ...marks)` holds the marks of one capability. Use it for each capability, because the selection, the keys and the movement need it.
 - `c.label`, `c.lines` and `c.block` write text. `c.text.cut`, `c.text.fit` and `c.text.place` make a name fit in a space, and `c.text.width` measures it.
-- `c.color(node)` is the colour of the domain. `c.scale(part)` and `c.heat(part)` are colours for a value from 0 to 1. `c.on(fill)` is a colour for text on a shape. `c.tone(color, ground)` is the same colour, made strong enough to read on the ground. `c.tint` and `c.shade` make a colour paler or stronger.
+- `c.color(node)` is the colour of the domain. `c.scale(part)` and `c.heat(part)` are colours for a value from 0 to 1. `c.paint(m, node)` is the colour of a capability for a measure, also when the measure has [limits of its own](library.md#limits-for-red-amber-and-green). `c.on(fill)` is a colour for text on a shape. `c.tone(color, ground)` is the same colour, made strong enough to read on the ground. `c.tint` and `c.shade` make a colour paler or stronger.
 - `c.atlas` has [the domains, the groups and the capabilities](library.md#the-atlas).
 - `c.find(text, nodes)` adds a finding. Write one short sentence that is true for the data.
 - `c.legends`, `c.domainLegend()` and `c.scaleLegend(measure)` make the legend.

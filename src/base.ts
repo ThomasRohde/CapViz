@@ -37,6 +37,9 @@ export { ModelError } from './model/types.js'
 export type {
   Aggregate,
   AtlasInput,
+  Band,
+  BandInput,
+  BandsInput,
   CapabilityInput,
   Issue,
   Item,
@@ -72,6 +75,7 @@ export { alive } from './views/alive.js'
 export type { Alive, AliveOptions } from './views/alive.js'
 export { Context, defineView, families, support } from './views/view.js'
 export type {
+  Bands,
   Bound,
   Channel,
   Encoding,

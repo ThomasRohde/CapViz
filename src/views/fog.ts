@@ -86,9 +86,9 @@ export const fog = defineView({
     )
     // Move a colour a little when it is too near the tone of the text after the fog covers a part of it.
     const thick = old.map((v) => v * 0.97)
-    const fills = leaves.map((l, i) => c.plate(mix(c.scale(m.part(l)), veil, thick[i])))
+    const fills = leaves.map((l, i) => c.plate(mix(c.paint(m, l), veil, thick[i])))
     const under = leaves.map((l, i) => {
-      const plain = c.scale(m.part(l))
+      const plain = c.paint(m, l)
       return thick[i] < 0.6 && fills[i] !== mix(plain, veil, thick[i])
         ? mix(veil, fills[i], 1 / (1 - thick[i]))
         : plain
@@ -162,7 +162,7 @@ export const fog = defineView({
           c.label(
             x,
             y - total / 2 + fit.height + num * 0.95,
-            old[i] < 0.6 && value !== undefined ? decimal(value) : '?',
+            old[i] < 0.6 && value !== undefined ? m.short(value) : '?',
             num,
             { 'text-anchor': 'middle', fill: ink },
           ),

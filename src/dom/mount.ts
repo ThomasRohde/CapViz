@@ -1,5 +1,6 @@
 import { Atlas, createAtlas } from '../model/atlas.js'
 import type { AtlasInput, Node as Capability } from '../model/types.js'
+import { bandOf } from '../model/bands.js'
 import { ModelError } from '../model/types.js'
 import { MissingDataError, drawView, sceneMark, toSvg } from '../scene/frame.js'
 import type { DrawOptions, Scene, SvgOptions } from '../scene/frame.js'
@@ -1127,7 +1128,7 @@ export class Mounted {
     box.append(el('b', node.name))
     const path = this.atlas.path(node).slice(0, -1)
     if (path.length) box.append(el('small', path.map((p) => p.name).join(' / ')))
-    const data = new Data(this.atlas, this.view, this.state.encoding)
+    const data = new Data(this.atlas, this.view, this.state.encoding, this.options.bands)
     const own = [...(this.scene?.notes.get(node.id) ?? []), ...facts(data, node)]
     const rows =
       make === 'all' ? [...own, ...others(this.atlas, this.view, node, new Set(own.map(([k]) => k)))] : own
@@ -1174,9 +1175,13 @@ function values(
         const m = atlas.measures.get(id)
         if (!m || rows.some((r) => r[0] === m.label)) continue
         const v = atlas.value(m, node)
-        if (m.type === 'number' || m.type === 'date')
-          rows.push([m.label, data.bind(m).text(atlas.number(m, node))])
-        else if (m.type === 'series') {
+        if (m.type === 'number' || m.type === 'date') {
+          const value = atlas.number(m, node)
+          const { bands, text } = data.bind(m)
+          // The name of the band is there for a reader who does not see the difference between two colours.
+          const band = bands && value !== undefined ? ' (' + bandOf(bands, value).label + ')' : ''
+          rows.push([m.label, text(value) + band])
+        } else if (m.type === 'series') {
           if (Array.isArray(v) && v.length)
             rows.push(['Highest ' + m.label.toLowerCase(), data.bind(m).text(Math.max(...(v as number[])))])
         } else if (v !== undefined)

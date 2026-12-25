@@ -402,7 +402,8 @@ export const ladders = defineView({
     const squares = board.columns * board.rows
     const part = (v: number) => (v - level.low) / (level.high - level.low || 1)
     const zoneAt = range(squares).map((i) => bands.find((z) => i >= z.from && i < z.to)!)
-    const paint = (v: number) => c.tint(c.scale(0.02 + 0.66 * part(v)), c.theme.dark ? 0.3 : 0.26)
+    const paint = (v: number) =>
+      c.tint(c.level(level, v, 0.02 + 0.66 * part(v)), c.theme.dark ? 0.3 : level.bands ? 0 : 0.26)
 
     // The squares, with one tone for each level and a light change from square to square.
     const fills = range(squares).map((i) => {
@@ -413,7 +414,7 @@ export const ladders = defineView({
       return i >= size
         ? c.tint(fill, (row + k) % 2 ? 0.62 : 0.72)
         : (row + k) % 2
-          ? c.tint(fill, 0.16)
+          ? c.plate(c.tint(fill, 0.16))
           : fill
     })
     const gap = 1.6
@@ -473,8 +474,8 @@ export const ladders = defineView({
         // The sign of the level says the same as the value of its first square.
         const said = strong && !(sign && zoneAt[i].value === value)
         // In a narrow square, the value is more important than the number of the square.
-        const own = said && 15 + c.text.width(decimal(value), 12.5, 700) <= room
-        const text = own ? decimal(value) : ''
+        const own = said && 15 + c.text.width(level.short(value), 12.5, 700) <= room
+        const text = own ? level.short(value) : ''
         const w = own ? c.text.width(text, 12.5, 700) : 0
         const counted = full + (own ? w + 6 : 0) <= room
         const long = counted || others ? full : 9
@@ -554,13 +555,15 @@ export const ladders = defineView({
           (k) => skin[k % skin.length],
         ),
       )
-    c.legends.push({
-      type: 'ramp',
-      label: level.label,
-      colors: [0, 0.25, 0.5, 0.75, 1].map((t) => paint(level.low + t * (level.high - level.low))),
-      from: decimal(level.low),
-      to: level.text(level.high),
-    })
+    if (level.bands) c.bandLegend(level)
+    else
+      c.legends.push({
+        type: 'ramp',
+        label: level.label,
+        colors: [0, 0.25, 0.5, 0.75, 1].map((t) => paint(level.low + t * (level.high - level.low))),
+        from: decimal(level.low),
+        to: level.text(level.high),
+      })
     c.domainLegend()
     if (!side) {
       const art = (label: string, marks: Mark[]) =>
@@ -574,6 +577,7 @@ export const ladders = defineView({
     }
 
     tell(c, level, all, falls, planned, needed)
+    c.findWorst(level)
     if (lost.length)
       c.find(
         count(lost.length, 'capability has', 'capabilities have') +
@@ -664,8 +668,8 @@ function flag(c: Context, square: Box, covered: Covered, h: number): Mark | unde
 /** A sign at the first square of a level: the name of the measure when it has room. */
 function tab(c: Context, square: Box, head: number, level: Bound, value: number) {
   const size = clamp(head - 4.5, 8, 11.5)
-  const full = level.label + ' ' + decimal(value)
-  const text = c.text.width(full, size, 700) + 10 <= square.width - 42 ? full : decimal(value)
+  const full = level.label + ' ' + level.short(value)
+  const text = c.text.width(full, size, 700) + 10 <= square.width - 42 ? full : level.short(value)
   const width = c.text.width(text, size, 700) + 10,
     height = size + 4.5
   const box = {
@@ -732,7 +736,7 @@ function lists(
     const middle = y + pitch / 2
     row(
       f.strong,
-      decimal(level.of(f.strong)!) + ' to ' + decimal(level.of(f.weak)!),
+      level.short(level.of(f.strong)!) + ' to ' + level.short(level.of(f.weak)!),
       'needs ' + f.weak.short,
       snake(little(x, middle), 7.5, skin(k), c.ground, 'small' + k),
     )
@@ -745,7 +749,7 @@ function lists(
       top: Point = [x + 21, y + pitch / 2 - 15]
     row(
       q.node,
-      decimal(level.of(q.node)!) + ' to ' + decimal(q.to),
+      level.short(level.of(q.node)!) + ' to ' + decimal(q.to),
       q.work.length
         ? list(
             q.work.map((w) => w.name),
@@ -848,7 +852,7 @@ function tell(
       (x.work.length ? 'The longest ladder takes ' : 'The largest gap is ') +
         x.node.short +
         (x.work.length ? ' from ' : ', from ') +
-        decimal(level.of(x.node)!) +
+        level.short(level.of(x.node)!) +
         ' to ' +
         level.text(x.to) +
         '.',

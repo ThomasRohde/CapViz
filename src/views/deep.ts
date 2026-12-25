@@ -231,14 +231,14 @@ export const deep = defineView({
           ? at < 0
             ? c.empty
             : (category[at].color ?? c.theme.members[at % c.theme.members.length])
-          : c.scale(part!(n))
+          : c.paint(m, n, part!(n))
       const ink = c.on(fill)
       const small = Math.max(8.5, c.text.floor, Math.min(13, 7.5 + w / 40))
       const wide = box.width - Math.min(12, w * 0.1)
       let name = fit(n, wide, box.height - 5)
       // The value, and the number of capabilities inside, stand below the name when there is room.
       const facts = [
-        m && !category && value !== undefined ? decimal(value as number) : '',
+        m && !category && value !== undefined ? m.short(value as number) : '',
         inside ? decimal(atlas.size(n)) + ' inside' : '',
       ].filter(Boolean)
       const line = facts.join('  ·  ')
@@ -310,7 +310,7 @@ export const deep = defineView({
           color: q.color ?? c.theme.members[i % c.theme.members.length],
         })),
       })
-    else if (m && m.measure.aggregate === 'sum')
+    else if (m && m.measure.aggregate === 'sum' && !m.bands)
       c.legends.push({
         type: 'ramp',
         label: m.label,

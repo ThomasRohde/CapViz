@@ -133,7 +133,7 @@ export const territory = defineView({
         const hue = c.color(l)
         const order = groups.filter((q) => q.domain === l.domain).indexOf(l.group)
         const fill = tone
-          ? c.scale(tone.part(l))
+          ? c.paint(tone, l)
           : c.theme.dark
             ? c.tint(hue, [0.08, 0.26, 0.42][order % 3])
             : c.tint(hue, [0.05, 0.28, 0.5][order % 3])
@@ -148,7 +148,7 @@ export const territory = defineView({
             // Below the name: the amount and the score. A small area has only the name.
             if (tone && size >= least + 1.5)
               wrapped.push(
-                decimal(m.of(l) ?? 0) + ' · ' + (tone.of(l) === undefined ? '?' : decimal(tone.of(l)!)),
+                decimal(m.of(l) ?? 0) + ' · ' + (tone.of(l) === undefined ? '?' : tone.short(tone.of(l)!)),
               )
             const w = Math.max(...wrapped.map((s) => c.text.width(s, size, weight))) + 6
             const at = boxIn(p, w, wrapped.length * size * 1.05 + 4)

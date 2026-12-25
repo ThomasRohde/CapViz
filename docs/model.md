@@ -40,6 +40,7 @@ You can write a model as JSON, or as an object in your code. If you have a file 
 - The tree can have any depth. Many organisations have five levels, L1 to L5. One branch can stop at L3 and the next one at L5. [Large models](library.md#large-models) tells what a view shows then.
 - `id` is optional, but give one. Links, sets and earlier versions use it. Without an id, CapViz uses the position, such as `2.1.3`, and that changes when you move a capability.
 - `short` is for views with little space.
+- `color` on a domain is its colour in all views, such as `"color": "#0A3D62"`. A common name, such as `teal`, also works. On a lower level, `color` is an attribute.
 - A list of capabilities is also a model, without the object around it. The key `capabilities` is another name for `roots`. The key `tree` holds one capability with all others below it.
 - If the model has one root, CapViz shows its children as the domains. To show the root as one domain, use `createAtlas(model, { root: true })`.
 
@@ -99,6 +100,32 @@ When a name does not tell the role, or when you want a better label, declare the
 ```
 
 `domain` is the scale, from the lowest value to the highest value. `aggregate` tells how a group gets its value: `mean`, `sum`, `max` or `min`.
+
+**Limits for red, amber and green.** `bands` gives a measure your own limits:
+
+```json
+{ "measures": { "maturity": { "bands": [2, 3.5] } } }
+```
+
+A maturity below 2 is red, below 3.5 is amber, and all others are green. A value that is exactly on a limit is in the higher band. For a risk, a cost, a load, a restart time and the age of an assessment, a high value is red. `"high": "bad"` or `"high": "good"` next to `bands` turns the direction. You can give one to five limits.
+
+For your own names and colours, write each band. The last one has no `below`:
+
+```json
+{
+  "measures": {
+    "maturity": {
+      "bands": [
+        { "below": 2, "label": "Weak", "color": "#C8372D" },
+        { "below": 3.5, "label": "On the way", "color": "#E9A23B" },
+        { "label": "Good", "color": "#2E8B57" }
+      ]
+    }
+  }
+}
+```
+
+The bands are for the numbers that you see. A group with a sum, such as a cost, shows the band of the sum. [Limits for one drawing](library.md#limits-for-red-amber-and-green) do not change the model.
 
 **Values on groups.** A group gets the mean of its capabilities. For `cost` and `people` it gets the sum. For `restart` it gets the longest time, and for `tolerance` the shortest. The opposite also works: put a value on a group, and each capability below it gets that level, or an equal part of that sum.
 
@@ -424,6 +451,8 @@ These are in `issues`, and do not stop a drawing:
 | … has no id. CapViz uses … | `missing-id` | Give an id when you use links, sets or an earlier version |
 | … points to …, which is not in the model | `unknown-capability` | A link or a set has an id that does not exist. CapViz leaves it out |
 | The measure … has an unknown … | `invalid-measure` | Correct the `type`, the `aggregate` or the `domain` in `measures` |
+| The list `bands` of the measure … | `invalid-bands` | The message tells what is wrong. The limits must be numbers that go up |
+| CapViz does not know the colour … | `invalid-color` | Write the colour of the domain as `#0A3D62` |
 | The set … has no items | `invalid-set` | A set needs a list with the name `items` |
 | The links must be a list | `invalid-links` | Write `"links": [ … ]` |
 | Two rows have the ID … | `duplicate-id` | CapViz gives the second row a new id. Correct the column with the ids |
