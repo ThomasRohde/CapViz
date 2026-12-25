@@ -832,6 +832,10 @@ body.decking {
   font-size: calc(5 * var(--u));
   line-height: 1.06;
 }
+.show-title h1.long {
+  font-size: calc(3.3 * var(--u));
+  line-height: 1.12;
+}
 .show-title p {
   margin-top: calc(1.8 * var(--u));
   color: #c9d8de;
@@ -924,6 +928,11 @@ body.decking {
   line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.show-list b:only-child {
+  grid-row: 1 / 3;
+  align-self: center;
+  font-size: min(var(--row) * 0.44, 172 * var(--u) / var(--long));
 }
 .show-list small {
   color: var(--page-hush);
@@ -1221,6 +1230,9 @@ body.decking {
   .show-title h1 {
     font-size: 40px;
   }
+  .show-title h1.long {
+    font-size: 29px;
+  }
   .show-title p {
     font-size: 18px;
   }
@@ -1234,7 +1246,7 @@ body.decking {
     display: none !important;
   }
   .show-list {
-    padding: 28px 20px 0;
+    padding: 28px 20px 80px;
     overflow: auto;
   }
   .show-label {
@@ -1251,7 +1263,9 @@ body.decking {
     height: auto;
     padding: 12px 0;
   }
-  .show-list b {
+  .show-list b,
+  .show-list b:only-child {
+    grid-row: auto;
     font-size: 18px;
     white-space: normal;
   }

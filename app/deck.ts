@@ -29,13 +29,18 @@ export function decks(stage: Stage) {
   sending(stage)
 }
 
-/** Pictures of the slides as an address, one for each drawing. */
-const pictures = new WeakMap<Scene, string>()
+/** Pictures of the slides as an address, one for each drawing. Only the last ones stay in the memory. */
+const pictures = new Map<Scene, string>()
 function pictureOf(scene: Scene) {
   let url = pictures.get(scene)
   if (!url) {
     url = URL.createObjectURL(new Blob([toSvg(scene)], { type: 'image/svg+xml' }))
     pictures.set(scene, url)
+    if (pictures.size > 100) {
+      const [old, address] = pictures.entries().next().value!
+      URL.revokeObjectURL(address)
+      pictures.delete(old)
+    }
   }
   return url
 }
@@ -487,9 +492,14 @@ class Panel {
       const unknown = title === about ? (ask(about, atlas).unknown ?? []) : []
       if (unknown.length)
         this.word = `CapViz does not know ${unknown.map((w) => `“${w}”`).join(' and ')}, and no name in the model has it. So the deck is not about it.`
+      // What the model lacks is for the person who makes the deck, and not for its first page.
+      const [subtitle, lack] = (step.value.subtitle ?? '').split(
+        '. The model cannot answer this question yet. ',
+      )
+      if (lack) this.word = 'The model cannot answer this question yet. ' + lack
       this.plan = null
       this.at = step.value.slides[0].id
-      this.slides.set(step.value, 'Make a deck')
+      this.slides.set({ ...step.value, subtitle }, 'Make a deck')
       this.box.querySelector<HTMLElement>('[aria-current]')?.focus()
     } catch (error) {
       if (turn !== this.planned) return

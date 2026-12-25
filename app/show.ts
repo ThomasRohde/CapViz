@@ -103,7 +103,8 @@ export function show(stage: Stage, slides: Slides) {
       el(
         'div',
         { class: 'show-title' },
-        el('h1', {}, c.title),
+        // A long title takes smaller letters.
+        el('h1', { class: c.title.length > 48 && 'long' }, c.title),
         c.subtitle && el('p', {}, c.subtitle),
         el('small', { class: 'show-wait' }),
       ),
@@ -149,7 +150,8 @@ export function show(stage: Stage, slides: Slides) {
                 },
               },
               el('b', {}, p.shown!.title),
-              el('small', {}, p.shown!.scene!.view.question),
+              // With many slides, the questions would be too small to read from a chair.
+              all.length > 10 ? '' : el('small', {}, p.shown!.scene!.view.question),
             ),
           ),
         ),
@@ -344,7 +346,7 @@ export function show(stage: Stage, slides: Slides) {
       end()
       return toast('The model has the data for no slide of this deck')
     }
-    pages = [{ kind: 'cover' }, { kind: 'list' }, ...made]
+    pages = [{ kind: 'cover' }, ...(made.length > 1 ? [{ kind: 'list' as const }] : []), ...made]
     ready = true
     answersPage()
     go(at)

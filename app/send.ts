@@ -14,7 +14,11 @@ const fileName = (s: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 80) || 'capviz'
-const whole = (e: unknown) => (e instanceof Error ? e.message : String(e))
+/** What went wrong, for a person. CapViz writes its own faults for people, and those have a code. */
+const whole = (e: unknown) => {
+  const text = e instanceof Error ? e.message : String(e)
+  return (e as { code?: unknown }).code ? text : 'Atlas could not make the file. ' + text
+}
 
 // The template of the company -----------------------------------------------------------------------
 
@@ -200,7 +204,7 @@ const saveSlides = (name: string, bytes: Uint8Array) =>
 
 async function screenDeck(stage: Stage): Promise<{ slide: DeckSlide; deck: SavedDeck }> {
   const slide = await slideNow(stage)
-  if (!slide) throw new Error('This view needs more data')
+  if (!slide) throw Object.assign(new Error('This view needs more data'), { code: 'no-picture' })
   return { slide, deck: { version: 1, title: slide.headline, slides: [slide] } }
 }
 
