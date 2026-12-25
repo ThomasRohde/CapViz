@@ -14,13 +14,16 @@ export {
   reviewDeckSteps,
 } from './answer/deck.js'
 export type { AnswerDeckOptions, DeckScenes, PlanOptions, PlanProgress } from './answer/deck.js'
+export { foundLine } from './answer/deck-scene.js'
 export { doubts } from './answer/doubts.js'
 export { headlines } from './answer/headline.js'
 export type { HeadlineOptions } from './answer/headline.js'
 export { filterOf, find, hidden, marksOf, wordsToFilter } from './answer/filter.js'
 export { dateText, deckPage } from './answer/page.js'
 export type { Page, PageKit, PageOptions } from './answer/page.js'
+export { rowsBytes, rowsText } from './answer/rows.js'
 export type { Holds } from './answer/share.js'
+export { allRows } from './answer/tell.js'
 export type {
   Answer,
   Asked,

@@ -28,7 +28,10 @@ export interface HeadlineOptions {
  */
 export function headlines(scene: Scene, { rows = usualRows }: HeadlineOptions = {}): Headline[] {
   const tell = tellers[scene.view.id]
-  if (tell) return tell(new Telling(scene, rows)).map((h) => cut(h, rows))
+  if (tell)
+    return tell(new Telling(scene, rows)).map((h, i) =>
+      cut(h, rows, () => headlines(scene, { rows: Infinity })[i].proof.rows),
+    )
   const nodes = (ids: readonly string[]) => ids.flatMap((id) => scene.atlas.find(id) ?? [])
   return scene.findings.map((f) => say(f.text.replace(/\.$/, ''), nodes(f.nodes), 'The view tells this.'))
 }

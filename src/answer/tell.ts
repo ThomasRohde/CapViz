@@ -2,7 +2,7 @@ import type { Scene } from '../scene/frame.js'
 import { Data } from '../views/view.js'
 import type { Node } from '../model/types.js'
 import { isRest, realOf } from './headline/words.js'
-import type { Headline, ProofRow } from './types.js'
+import type { Headline, Proof, ProofRow } from './types.js'
 
 /** The rows of a proof, when nobody asks for more. */
 export const usualRows = 12
@@ -53,20 +53,26 @@ export function say(
 const tidy = (v: ProofRow['values'][number]) =>
   typeof v === 'number' ? Number(Math.abs(v) < 1 ? v.toPrecision(3) : v.toFixed(3)) : v
 
+const complete = new WeakMap<Proof, () => readonly ProofRow[]>()
+/** All rows of a proof, also those that its `more` only counts. It needs the proof itself, and not a copy. */
+export const allRows = (proof: Proof): readonly ProofRow[] => complete.get(proof)?.() ?? proof.rows
+
 /**
  * The headline that a reader gets: with the first rows only, and with short numbers. When rows are missing, its text
- * says so, because the sentence is about all of them.
+ * says so, because the sentence is about all of them. `every` makes the complete list, for a person who asks for it.
  */
-export function cut(h: Headline, rows: number): Headline {
+export function cut(h: Headline, rows: number, every: () => readonly ProofRow[]): Headline {
   const { how, columns, rows: all } = h.proof
   const more = all.length - rows
+  const proof: Proof = {
+    how: more > 0 ? `${how} The complete list has ${all.length.toLocaleString('en-GB')} rows.` : how,
+    columns,
+    rows: all.slice(0, rows).map((r) => ({ ...r, values: r.values.map(tidy) })),
+    ...(more > 0 && { more }),
+  }
+  if (more > 0) complete.set(proof, every)
   return {
     ...h,
-    proof: {
-      how: more > 0 ? `${how} The complete list has ${all.length.toLocaleString('en-GB')} rows.` : how,
-      columns,
-      rows: all.slice(0, rows).map((r) => ({ ...r, values: r.values.map(tidy) })),
-      ...(more > 0 && { more }),
-    },
+    proof,
   }
 }
