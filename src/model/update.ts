@@ -446,8 +446,11 @@ class Planner {
         away.forEach(mark)
         const names = here.map((d) => to.get(d)!.name)
         says.push(
-          (names.length > 4 ? 'This file has ' + names.length : 'This file has only ' + listed(names)) +
-            (names.length > 4 ? ' of the ' + domains.length + ' top capabilities' : '') +
+          (!names.length
+            ? 'This file has none of the top capabilities of the model'
+            : names.length > 4
+              ? 'This file has ' + names.length + ' of the ' + domains.length + ' top capabilities'
+              : 'This file has only ' + listed(names)) +
             '. ' +
             (away.length === 1
               ? away[0].name + ' stays as it is'

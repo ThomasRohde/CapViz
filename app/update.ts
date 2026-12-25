@@ -1099,8 +1099,8 @@ export class Update {
     const origin = file === pasted ? 'the pasted rows' : file
     const counts = tally(changes.filter((c) => c.take))
     if (this.open_) counts.push(plural(this.open_, 'decision') + ' for you')
-    if (!counts.length)
-      return (scope.matched ? 'Nothing new in ' : 'No capability of this model is in ') + origin
+    if (!scope.matched) return 'No capability of this model is in ' + origin
+    if (!counts.length) return 'Nothing new in ' + origin
     const last = counts.pop()!
     return (counts.length ? counts.join(', ') + ' and ' : '') + last + ' in ' + origin
   }
@@ -1497,7 +1497,7 @@ export class Update {
     const model: ModelInput = { ...next, baseline: bare(this.work.model) }
     this.signs()
     const atlas = createAtlas(model, this.work.atlas.options.root ? { root: true } : {})
-    this.sums(atlas)
+    this.sums(atlas, next)
     const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
     if (stage)
       this.view = mount(stage, {
@@ -1545,10 +1545,15 @@ export class Update {
   private before?: { atlas: Atlas; totals: Map<string, Total> }
   private now: Total[] = []
 
-  private sums(atlas: Atlas) {
+  private sums(atlas: Atlas, next: ModelInput) {
     if (this.before?.atlas !== this.mine)
       this.before = { atlas: this.mine, totals: new Map(this.totals(this.mine).map((t) => [t.key, t])) }
     this.now = this.totals(atlas).map((t) => ({ ...t, before: this.before!.totals.get(t.key)?.after }))
+    // One capability above all others is the name of the model, and not one of its capabilities. When that
+    // changes, only a count of all of them agrees with the list.
+    const [a, b] = [this.work.model, next].map((m) => m.roots ?? [])
+    if ((a.length === 1) !== (b.length === 1))
+      Object.assign(this.now[0], { before: sizeOf(a), after: sizeOf(b) })
     const line = (t: Total) => {
       const { before, after } = t
       if (after === undefined && before === undefined) return null
@@ -1772,6 +1777,8 @@ export class Update {
   }
 }
 
+const sizeOf = (nodes: NonNullable<ModelInput['roots']>): number =>
+  nodes.reduce((n, x) => n + 1 + sizeOf(x.children ?? []), 0)
 /** The file, with some columns in the unit of the model. */
 function inUnits(model: ModelInput, units: Record<string, number>): ModelInput {
   const all = Object.entries(units)

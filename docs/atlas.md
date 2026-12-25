@@ -26,6 +26,18 @@ The guide to the model explains the columns of [a sheet](model.md#a-sheet), and 
 
 The data stays in this browser. Atlas keeps the last model that you opened, until you open another one or delete the data of the site. To keep a model, or to move it to another computer, select **Export** and then **Model as Excel** or **Model as JSON**. You can change the workbook in Excel and open it again. The JSON file keeps [some more details](model.md#an-excel-workbook).
 
+## A newer file of your model
+
+When your own model is open, select **Update**, or drop the newer file on the page. Atlas shows what changed since the last file before anything happens.
+
+- **The answer first.** One sentence tells how many capabilities are new, gone, renamed and moved, and how many values changed. Beside it, a map shows where.
+- **Your own changes stay.** Atlas keeps the last file with your model, so it knows who changed what. When you and the file changed the same thing, you decide. Press `1` or `2`.
+- **You choose.** Each group and each change has a tick. Open a group to see its changes with their place.
+- **A part of the model.** A file with one domain, with some columns, or with only names and values changes only what it talks about. An empty cell does not remove a value. You can also paste the ratings from a workshop.
+- **No wrong totals.** When a column has another unit than before, Atlas asks. It can divide the values for you.
+
+An open decision stays open: the next update asks it again. Atlas keeps a version from before and one from after the update, and undo brings the model back. At the end, you get a text for a mail.
+
 ## A large model
 
 Choose the sample **Universal bank** to try this. It is invented, and it has 3,073 capabilities in five levels.
