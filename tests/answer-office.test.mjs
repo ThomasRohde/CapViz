@@ -405,7 +405,7 @@ test('the drawings have the colours and the font of the company, and a person ca
     low: ['#1B4965', '#CA6702'],
     company: ['#00395D', '#0089C4', '#F26B38'],
   }
-  const fonts = { logo: 'Calibri', night: 'Segoe UI', low: 'Verdana', company: 'Nordlys Sans' }
+  const fonts = { logo: 'Calibri', night: 'Segoe UI', low: 'Verdana', company: 'Example Sans' }
   for (const name of templates.keys()) {
     const { theme } = (await deck(name)).look
     assert.equal(theme.dark, name === 'night', name)
@@ -425,7 +425,7 @@ test('the drawings have the colours and the font of the company, and a person ca
     text: 'Title and Content',
   })
   assert.equal(notes.length, 2)
-  assert.match(notes[0], /Nordlys Sans/)
+  assert.match(notes[0], /Example Sans/)
   assert.match(notes[1], /sensitivity label/)
   assert.match((await deck('one')).look.notes[0], /No layout of the template has a title/)
 })
@@ -452,7 +452,7 @@ test('the file keeps what belongs to the company, and not what belongs to the ol
   assert.equal(words(number), '1')
   const view = all(xml.get(slidesOf(file)[2]), 'sp').map((s) => [nameOf(s), words(s)])
   const said = new Map(view)
-  assert.equal(said.get('Footer'), 'Nordlys Energy. Internal')
+  assert.equal(said.get('Footer'), 'Example Company. Internal')
   assert.equal(said.get('Label'), 'Relief')
   assert.equal(said.get('Source'), bank.source)
 })

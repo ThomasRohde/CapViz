@@ -375,7 +375,7 @@ def company():
     file = File(deck)
     blue = dict(dk1="0A1F33", lt1="FFFFFF", dk2="00395D", lt2="EDF2F6", accent1="00395D", accent2="0089C4",
                 accent3="F26B38", accent4="6A994E", accent5="A23B72", accent6="F2C14E")
-    scheme(file, blue, "Nordlys Sans Display", "Nordlys Sans")
+    scheme(file, blue, "Example Sans Display", "Example Sans")
     main = "ppt/presentation.xml"
     file.parts["ppt/media/logo.emf"] = b"\x01\0\0\0" + b"\0" * 84
     file.ending("emf", "image/x-emf")
@@ -423,7 +423,7 @@ def company():
             body = footer.find("p:txBody", NS)
             for p in body.findall("a:p", NS):
                 body.remove(p)
-            body.append(etree.fromstring(f'<a:p xmlns:a="{A}"><a:r><a:rPr lang="en-GB"/><a:t>Nordlys Energy. Internal</a:t></a:r></a:p>'))
+            body.append(etree.fromstring(f'<a:p xmlns:a="{A}"><a:r><a:rPr lang="en-GB"/><a:t>Example Company. Internal</a:t></a:r></a:p>'))
         file.put(LAYOUT(n), layout)
 
     # The first slide is dark, with its texts at the left and its own logo.
@@ -528,7 +528,7 @@ def company():
     more = {
         "notesMasterIdLst": f'<p:notesMasterIdLst {SPACES}><p:notesMasterId r:id="{pages}"/></p:notesMasterIdLst>',
         "handoutMasterIdLst": f'<p:handoutMasterIdLst {SPACES}><p:handoutMasterId r:id="{hand}"/></p:handoutMasterIdLst>',
-        "embeddedFontLst": f'<p:embeddedFontLst {SPACES}><p:embeddedFont><p:font typeface="Nordlys Sans"/><p:regular r:id="{font}"/></p:embeddedFont></p:embeddedFontLst>',
+        "embeddedFontLst": f'<p:embeddedFontLst {SPACES}><p:embeddedFont><p:font typeface="Example Sans"/><p:regular r:id="{font}"/></p:embeddedFont></p:embeddedFontLst>',
         "custShowLst": f'<p:custShowLst {SPACES}><p:custShow name="SECRET show" id="0"><p:sldLst><p:sld r:id="{next(s.get(f"{{{R}}}id") for s in root.iter(f"{{{P}}}sldId"))}"/></p:sldLst></p:custShow></p:custShowLst>',
         "custDataLst": f'<p:custDataLst {SPACES}><p:custData r:id="{data}"/><p:tags r:id="{tag}"/></p:custDataLst>',
         "modifyVerifier": f'<p:modifyVerifier {SPACES} cryptProviderType="rsaAES" cryptAlgorithmClass="hash" cryptAlgorithmType="typeAny" cryptAlgorithmSid="14" spinCount="100000" saltData="c2FsdA==" hashData="aGFzaA=="/>',
