@@ -183,7 +183,10 @@ export class Sheet {
   private round(c: Column) {
     let is = this.rounds.get(c.id)
     if (is === undefined)
-      this.rounds.set(c.id, (is = this.nodes.every((n) => n.data[c.id] === undefined || Number.isInteger(n.data[c.id]))))
+      this.rounds.set(
+        c.id,
+        (is = this.nodes.every((n) => n.data[c.id] === undefined || Number.isInteger(n.data[c.id]))),
+      )
     return is
   }
   private readonly rounds = new Map<string, boolean>()
@@ -817,26 +820,27 @@ export function copies(
   return { edits: [...adds, ...edits], ids: made }
 }
 
-/** The capabilities that are not the same as in an earlier model: new, moved, renamed or with another value. */
-export function changedSince(before: Sheet, now: Sheet): Set<string> {
-  const out = new Set<string>()
-  const sets = Object.keys({ ...before.atlas.input.sets, ...now.atlas.input.sets }).filter(
+/** The capabilities that are new, moved or not the same as before, for example after an undo. */
+export function changed(before: Sheet, now: Sheet): string[] {
+  const sets = Object.keys(now.atlas.input.sets ?? {}).filter(
     (s) => before.atlas.input.sets?.[s] !== now.atlas.input.sets?.[s],
   )
-  for (const n of now.nodes) {
+  const parent = (n: CapabilityNode) => n.parent?.id ?? null
+  const same = (a: CapabilityNode, b: CapabilityNode) =>
+    a.data === b.data ||
+    Object.keys({ ...a.data, ...b.data }).every((k) => k === 'children' || a.data[k] === b.data[k])
+  const other = now.nodes.filter((n) => {
     const o = before.node(n.id)
-    if (!o || (o.parent?.id ?? null) !== (n.parent?.id ?? null)) {
-      out.add(n.id)
-      continue
-    }
-    if (o.data !== n.data) {
-      const keys = Object.keys({ ...o.data, ...n.data }).filter((k) => k !== 'children')
-      if (
-        keys.some((k) => o.data[k] !== n.data[k] && JSON.stringify(o.data[k]) !== JSON.stringify(n.data[k]))
-      )
-        out.add(n.id)
-    }
-    if (sets.some((s) => before.names(s, n.id).join('\n') !== now.names(s, n.id).join('\n'))) out.add(n.id)
-  }
-  return out
+    return (
+      !o ||
+      parent(o) !== parent(n) ||
+      !same(o, n) ||
+      sets.some((s) => before.names(s, n.id).join('\n') !== now.names(s, n.id).join('\n'))
+    )
+  })
+  // Only the order of some neighbours is another one.
+  const list = other.length
+    ? other
+    : now.nodes.filter((n) => before.kids(parent(n))[now.kids(parent(n)).indexOf(n)]?.id !== n.id)
+  return list.map((n) => n.id)
 }

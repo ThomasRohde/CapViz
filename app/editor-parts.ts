@@ -22,6 +22,8 @@ export interface Item {
   /** A line above this one. */
   line?: boolean
   on?: boolean
+  /** The menu stays open, so the user can change more than one. */
+  stay?: boolean
 }
 
 /** A box in front of the page that closes with Escape or a click beside it. */
@@ -64,9 +66,10 @@ export function menu(
           'aria-checked': i.on === undefined ? undefined : String(i.on),
           'aria-disabled': i.off ? 'true' : undefined,
           tabindex: '-1',
-          onclick: () => {
+          onclick: (e: Event) => {
             if (i.off) return
-            close()
+            if (!i.stay) close()
+            else (e.currentTarget as HTMLElement).setAttribute('aria-checked', String((i.on = !i.on)))
             i.run?.()
           },
         },

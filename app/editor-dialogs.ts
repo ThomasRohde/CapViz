@@ -332,9 +332,7 @@ function settings(o: ColumnDialog, c: Column) {
     'select',
     {},
     new Option(
-      !own && found && meanings[found]
-        ? 'From the name: ' + meanings[found]
-        : 'From the name',
+      !own && found && meanings[found] ? 'From the name: ' + meanings[found] : 'From the name',
       '',
     ),
     ...rolesFor(c.type).map((r) => new Option(meanings[r], r)),
@@ -418,13 +416,14 @@ function settings(o: ColumnDialog, c: Column) {
       what,
     )
   }
+  const all = o.sheet.atlas.leaves.length
   const text = [
-    capabilities(filled) +
+    filled.toLocaleString('en-GB') +
+      ' of ' +
+      capabilities(all) +
       ' at the lowest level ' +
       (filled === 1 ? 'has' : 'have') +
-      ' a value, of ' +
-      o.sheet.atlas.leaves.length.toLocaleString('en-GB') +
-      '.',
+      ' a value.',
   ]
   says.textContent = text[0]
   box.append(
@@ -634,7 +633,12 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
         : (edits.length
             ? capabilities(count) + (count === 1 ? ' gets' : ' get') + ' new values'
             : 'All values are in the model already') +
-          (bad ? '. ' + plural(bad, 'cell') + ' did not fit the column, and will not change' : '') +
+          (bad
+            ? '. ' +
+              plural(bad, 'cell') +
+              (bad === 1 ? ' does' : ' do') +
+              ' not fit the column, and will not change'
+            : '') +
           '.'
     go.disabled = doubles || !edits.length
     // A value that does not fit is red, so the user finds it.
@@ -866,43 +870,52 @@ export function phoneSheet(o: PhoneSheet) {
         { type: 'button', class: 'close', 'aria-label': 'Close', onclick: () => box.close() },
         '×',
       ),
-      ...(n ? o.columns : o.columns.slice(0, 1)).map((c) => {
-        const input = el('input', {
-          type: 'text',
-          inputmode: c.type === 'number' ? 'decimal' : undefined,
-          autocomplete: 'off',
-          value: n ? sheet.plain(c, n, true) : '',
-          placeholder: n && c.kind !== 'name' ? sheet.shown(c, n).text : c.kind === 'name' ? 'Name' : '',
-        })
-        const store = () => {
-          const text = input.value
-          if (id === null) {
-            if (!text.trim()) return
-            id = o.add(text.trim())
-            return draw()
+      el(
+        'div',
+        { class: 'ed-values' },
+        (n ? o.columns : o.columns.slice(0, 1)).map((c) => {
+          const line = (input: HTMLElement) => {
+            const f = field(c.label + (c.unit ? ', ' + c.unit : ''), input)
+            f.classList.add(c.type)
+            return f
           }
-          const now = node()
-          if (!now || text.trim() === o.sheet().plain(c, now, true).trim()) return
-          const why = o.set(c, id, text)
-          if (why) {
-            toast(why + '. The old value stays')
-            input.value = o.sheet().plain(c, now, true)
+          const input = el('input', {
+            type: 'text',
+            inputmode: c.type === 'number' ? 'decimal' : undefined,
+            autocomplete: 'off',
+            value: n ? sheet.plain(c, n, true) : '',
+            placeholder: n && c.kind !== 'name' ? sheet.shown(c, n).text : c.kind === 'name' ? 'Name' : '',
+          })
+          const store = () => {
+            const text = input.value
+            if (id === null) {
+              if (!text.trim()) return
+              id = o.add(text.trim())
+              return draw()
+            }
+            const now = node()
+            if (!now || text.trim() === o.sheet().plain(c, now, true).trim()) return
+            const why = o.set(c, id, text)
+            if (why) {
+              toast(why + '. The old value stays')
+              input.value = o.sheet().plain(c, now, true)
+            }
           }
-        }
-        if (c.type === 'category' && n) {
-          const pick = el('select', { onchange: () => o.set(c, n.id, pick.value) })
-          pick.append(new Option('', ''), ...sheet.known(c).map((l) => new Option(l, l)))
-          pick.value = sheet.plain(c, n, true)
-          return field(c.label, pick)
-        }
-        if (c.type === 'names') {
-          const suggest = new Suggest(input, () => o.sheet().known(c), { many: true })
-          input.addEventListener('keydown', (e) => suggest.key(e) && e.preventDefault())
-        }
-        input.addEventListener('change', store)
-        input.addEventListener('keydown', (e) => e.key === 'Enter' && !e.defaultPrevented && input.blur())
-        return field(c.label + (c.unit ? ', ' + c.unit : ''), input)
-      }),
+          if (c.type === 'category' && n) {
+            const pick = el('select', { onchange: () => o.set(c, n.id, pick.value) })
+            pick.append(new Option('', ''), ...sheet.known(c).map((l) => new Option(l, l)))
+            pick.value = sheet.plain(c, n, true)
+            return line(pick)
+          }
+          if (c.type === 'names') {
+            const suggest = new Suggest(input, () => o.sheet().known(c), { many: true })
+            input.addEventListener('keydown', (e) => suggest.key(e) && e.preventDefault())
+          }
+          input.addEventListener('change', store)
+          input.addEventListener('keydown', (e) => e.key === 'Enter' && !e.defaultPrevented && input.blur())
+          return line(input)
+        }),
+      ),
       el(
         'footer',
         {},

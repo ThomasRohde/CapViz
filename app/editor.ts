@@ -3,7 +3,7 @@ import { copy as copyText, el, get, plural, toast } from './dom.js'
 import {
   called,
   capabilities,
-  changedSince,
+  changed,
   columnsOf,
   copies,
   filters,
@@ -136,8 +136,9 @@ export class Editor {
   /** The selection of the page that the grid knows. */
   private heard: string | null = null
   private telling = 0
-  private first: Sheet | null = null
-  private firstName = 'you opened it'
+  /** The last change was an undo or a redo, so the grid shows what came back. */
+  private stepped = false
+  private typing = 0
 
   // The parts of the page
   private readonly find = el('input', {
@@ -145,7 +146,11 @@ export class Editor {
     'aria-label': 'Filter by name',
     placeholder: 'Filter by name',
     autocomplete: 'off',
-    oninput: () => this.refilter({ ...this.filter, text: this.find.value }),
+    // The letter paints first, and then the rows follow.
+    oninput: () => {
+      clearTimeout(this.typing)
+      this.typing = window.setTimeout(() => this.found(), 50)
+    },
     onkeydown: (e: KeyboardEvent) => this.findKey(e),
   })
   private readonly levels = el('div', { class: 'ed-levels', role: 'group', 'aria-label': 'Levels to show' })
@@ -216,7 +221,7 @@ export class Editor {
     )
     work.on(({ reason, label }) => {
       if (reason === 'open') this.reset()
-      else if ((reason === 'undo' || reason === 'redo') && this.open)
+      else if (this.open && (this.stepped = reason === 'undo' || reason === 'redo'))
         toast((reason === 'undo' ? 'Undone: ' : 'Done again: ') + label)
     })
     let frame = 0
@@ -253,6 +258,8 @@ export class Editor {
     this.show(selected)
     // The keyboard goes into the grid when the user opens the editor.
     if (!was && !phone.matches) this.focus()
+    // On a phone, the list is below the view.
+    if (!was && phone.matches) this.root.scrollIntoView()
   }
 
   /** Another model is open. Nothing of the old one stays. */
@@ -261,8 +268,6 @@ export class Editor {
     Object.assign(this, {
       sheet: null,
       seen: null,
-      first: null,
-      firstName: 'you opened it',
       filter: noFilter,
       hits: null,
       order: null,
@@ -304,7 +309,6 @@ export class Editor {
     const had = this.grid.contains(document.activeElement)
     this.seen = this.work.atlas
     this.sheet = sheet
-    this.first ??= sheet
     this.later.pause = sheet.nodes.length > 500 ? 220 : 0
     if (old) {
       // A new capability is there for the user, also when a filter would not find it.
@@ -316,7 +320,6 @@ export class Editor {
           }
     } else {
       for (const id of openTo(sheet, firstLevels(sheet))) this.opened.add(id)
-      if (this.work.card) void this.lastVersion()
     }
     for (const s of [this.opened, this.picked, this.kept])
       for (const id of s) if (!sheet.order.has(id)) s.delete(id)
@@ -325,13 +328,22 @@ export class Editor {
     if (sheet.blank && !this.draft) this.draft = { parent: null, at: 0 }
     const at = this.places.get(this.row) ?? 0
     const lost = this.row !== null && !sheet.order.has(this.row)
+    // The first row on the screen that did not change its place holds the others, so a move does not move the list.
+    const still = this.lines
+      .slice(Math.ceil(this.box.scrollTop / this.height))
+      .find((r) => r && sheet.order.has(r.id) && !this.picked.has(r.id))
     this.arrange()
-    this.build()
+    this.build(still?.id)
     if (lost || (this.row === null && !this.draft)) {
       const next = this.lines[Math.min(at, this.lines.length - 1)] ?? this.lines[0]
       this.put(next?.id ?? null, this.col, false, lost)
     }
-    this.fresh()
+    this.draw()
+    if (old && this.stepped) {
+      const ids = changed(old, sheet)
+      if (ids.length && !ids.includes(this.row ?? '')) this.go(ids[0])
+    }
+    this.stepped = false
     // The row with the focus can be away now, for example after an undo.
     if (had && !this.cell) this.focus()
   }
@@ -370,22 +382,12 @@ export class Editor {
     if (this.work.card) this.work.extra.set('columns', this.prefs)
   }
 
-  private async lastVersion() {
-    const { id } = this.work
-    const [last] = await this.work.versions().catch(() => [])
-    const model = last && (await this.work.body(last.id).catch(() => undefined))
-    if (!model || this.work.id !== id || !this.sheet) return
-    const { createAtlas } = await import('@trohde/capviz')
-    this.first = new Sheet(createAtlas(model))
-    this.firstName = 'the version “' + short(last.name, 30) + '”'
-  }
-
   /** The rows, from the tree, the filter and the order. */
-  private build() {
+  private build(still = this.row) {
     const sheet = this.sheet!
     const h = this.height
-    const keep = this.places.has(this.row) ? this.row : null
-    const before = keep !== null ? this.places.get(keep)! * h - this.box.scrollTop : 0
+    const was = this.places.get(still)
+    const before = was === undefined ? -1 : was * h - this.box.scrollTop
     const rows: (Row | null)[] = rowsOf(sheet, {
       open: this.opened,
       hits: this.hits,
@@ -399,8 +401,8 @@ export class Editor {
     rows.forEach((r, i) => this.places.set(r?.id ?? null, i))
     this.body.style.height = rows.length * h + 'px'
     this.grid.setAttribute('aria-rowcount', String(rows.length + 1))
-    // The row of the user keeps its place on the screen when others come or go above it.
-    const now = keep !== null ? this.places.get(keep) : undefined
+    // One row keeps its place on the screen when others come or go above it.
+    const now = this.places.get(still)
     if (now !== undefined && before >= 0 && before < this.box.clientHeight) {
       const to = now * h - before
       if (Math.abs(to - this.box.scrollTop) > 0.5) this.box.scrollTop = to
@@ -428,6 +430,10 @@ export class Editor {
   private fresh() {
     if (!this.sheet) return
     this.arrange()
+    this.build()
+    this.draw()
+  }
+  private draw() {
     this.bars()
     this.headers()
     const template = this.columns
@@ -440,7 +446,6 @@ export class Editor {
       this.grid.style.setProperty('--cols', template)
     this.grid.style.minWidth = this.columns.reduce((a, c) => a + this.width(c), 0) + 'px'
     this.grid.setAttribute('aria-colcount', String(this.columns.length))
-    this.build()
     this.paint()
     this.mark()
   }
@@ -452,7 +457,9 @@ export class Editor {
     // A list without a tree also has the path beside the name.
     if (c.kind === 'name') {
       const all = this.box.clientWidth || 720
-      return Math.round(this.flat ? Math.max(260, all * 0.58) : Math.max(200, Math.min(widths.name, all * 0.44)))
+      return Math.round(
+        this.flat ? Math.max(260, all * 0.58) : Math.max(200, Math.min(widths.name, all * 0.44)),
+      )
     }
     return widths[c.type]
   }
@@ -584,7 +591,7 @@ export class Editor {
       ]
     }
     const s = sheet.shown(c, n)
-    const sign = [s.text, s.own, s.more, s.from].join('\t') + (c.type === 'category' ? '' : '')
+    const sign = [s.text, s.own, s.more, s.from].join('\t')
     return [
       sign + (s.own && n.children.length ? sheet.why(c, n, s) : ''),
       (cell) => {
@@ -672,7 +679,7 @@ export class Editor {
   }
 
   /** Scroll until the active cell is on the screen. */
-  private reveal(middle = false) {
+  private bring(middle = false) {
     const { box } = this
     const i = this.places.get(this.row)
     if (i !== undefined && !this.top) {
@@ -725,7 +732,7 @@ export class Editor {
   /** Select and draw it, with the focus on the active cell. */
   private to(row: string | null, col = this.col, more = false) {
     this.put(row, col, more)
-    this.reveal()
+    this.bring()
     this.paint()
     this.mark()
     this.focus()
@@ -781,17 +788,27 @@ export class Editor {
       this.build()
     }
     this.put(id, this.col, false, false)
-    this.reveal(true)
+    this.bring(true)
     this.paint()
     this.mark()
   }
-  /** For other parts of Atlas, such as the checks: show only these capabilities. */
-  only(ids: Iterable<string>, label: string) {
+  /** For other parts of Atlas: go to a capability and show its row. */
+  reveal(id: string) {
     this.show(this.heard)
-    this.sort(null)
+    if (!this.sheet?.order.has(id)) return
+    this.go(id)
+    this.tell()
+    if (!phone.matches) this.focus()
+  }
+  /** For other parts of Atlas, such as the checks: show only these capabilities. The title says what they are. */
+  only(ids: Iterable<string>, title: string) {
+    this.show(this.heard)
+    if (!this.sheet) return
+    if (this.order) this.sort(null)
     this.find.value = ''
-    this.refilter({ text: '', conditions: [], only: { ids: new Set(ids), label } })
-    this.to(this.lines.find((r) => r && !r.dim)?.id ?? this.row, this.col)
+    this.refilter({ ...noFilter, only: { ids: new Set(ids), label: title } })
+    const first = this.lines.find((r) => r && !r.dim)
+    if (first) this.reveal(first.id)
   }
 
   // The bars -----------------------------------------------------------------------------------------
@@ -895,7 +912,7 @@ export class Editor {
     // The active row can be inside a closed one now. Then the one above it takes its place.
     this.climb()
     this.fresh()
-    this.reveal()
+    this.bring()
     this.paint()
   }
   private climb() {
@@ -954,7 +971,7 @@ export class Editor {
       this.box.scrollTop = 0
     }
     this.fresh()
-    this.reveal()
+    this.bring()
     this.paint()
   }
   private stamp: unknown = null
@@ -985,7 +1002,7 @@ export class Editor {
     if (!this.places.has(this.row) || order) this.put(this.lines[0]?.id ?? null, this.col, false, false)
     if (order) this.box.scrollTop = 0
     this.fresh()
-    this.reveal(true)
+    this.bring(true)
     this.paint()
     if (focus) this.focus()
   }
@@ -1015,21 +1032,22 @@ export class Editor {
       () => (column ? this.focus() : get('ed-filter').focus()),
     )
   }
+  private found() {
+    clearTimeout(this.typing)
+    if (this.sheet && this.find.value !== this.filter.text)
+      this.refilter({ ...this.filter, text: this.find.value })
+  }
   private findKey(e: KeyboardEvent) {
     if (e.key === 'Escape' && this.find.value) {
       this.find.value = ''
-      this.refilter({ ...this.filter, text: '' })
+      this.found()
     } else if (e.key === 'Enter' || e.key === 'ArrowDown') {
+      this.found()
       const at = this.lines.find((r) => r && !r.dim)
       if (at) this.to(at.id, 'name')
     } else return
     e.preventDefault()
     e.stopPropagation()
-  }
-  private changed() {
-    const ids = changedSince(this.first!, this.sheet!)
-    if (!ids.size) return toast('Nothing changed since ' + this.firstName)
-    this.refilter({ ...this.filter, only: { ids, label: 'Changed since ' + this.firstName } })
   }
 
   // Menus --------------------------------------------------------------------------------------------
@@ -1039,9 +1057,8 @@ export class Editor {
     menu(
       'Filter',
       [
-        { label: 'A column with a value…', run: () => this.condition() },
+        { label: 'A condition on a column…', run: () => this.condition() },
         ...(c ? [{ label: c.label + ' has no value', run: () => this.condition(c, 'empty') }] : []),
-        { label: 'Changed since ' + this.firstName, run: () => this.changed() },
         ...(this.hits
           ? [
               {
@@ -1096,6 +1113,7 @@ export class Editor {
               label: c.label,
               line: i === 0,
               on: phone.matches ? c.key === this.beside : !this.prefs.hidden.includes(c.key),
+              stay: !phone.matches,
               run: () => {
                 if (phone.matches) {
                   this.beside = c.key
@@ -1116,7 +1134,7 @@ export class Editor {
     this.fresh()
     if (!on) {
       this.put(this.row, c.key, false, false)
-      this.reveal()
+      this.bring()
       this.paint()
       this.mark()
     }
@@ -1133,7 +1151,7 @@ export class Editor {
       this.prefs.order = keys
       this.keepPrefs()
       this.fresh()
-      this.reveal()
+      this.bring()
       this.focus()
     }
     const items: Item[] = [
@@ -1265,7 +1283,7 @@ export class Editor {
       const c = this.columns[Math.max(0, Math.min(this.columns.length - 1, to))]
       if (this.top) {
         this.col = c.key
-        this.reveal()
+        this.bring()
         this.marks()
         this.focus()
       } else this.to(this.row, c.key, e.shiftKey)
@@ -1441,7 +1459,7 @@ export class Editor {
       this.paint()
       this.mark()
       this.focus()
-      this.reveal()
+      this.bring()
     }
     if (name) this.drag(e, id, kept)
     else this.sweep(e)
@@ -1507,7 +1525,13 @@ export class Editor {
       // pointer to the side changes the level that the row has now.
       const most = before ? before.level + 1 : 1
       const least = Math.min(most, after ? after.level : 1)
-      const level = Math.max(least, Math.min(most, (this.sheet!.node(id)?.depth ?? 1) + Math.round((last.clientX - down.clientX) / step)))
+      const level = Math.max(
+        least,
+        Math.min(
+          most,
+          (this.sheet!.node(id)?.depth ?? 1) + Math.round((last.clientX - down.clientX) / step),
+        ),
+      )
       let parent: CapabilityNode | null = before?.node ?? null
       while (parent && parent.depth >= level) parent = parent.parent
       // The next one of the same parent stands behind the line.
@@ -1641,7 +1665,7 @@ export class Editor {
     const n = this.node
     if (this.row !== null && !n) return
     if (c.type === 'series') return toast(c.label + ' is a row of values. The grid cannot change it')
-    this.reveal()
+    this.bring()
     this.paint()
     const box = this.at()
     if (!box) return
@@ -1769,8 +1793,16 @@ export class Editor {
       return false
     }
     this.close()
-    this.change([...keepType(sheet, [c]), put(c, n.id, to.value)], this.label(c, [n], to.value))
+    this.setOne(c, n, to.value)
     return true
+  }
+  private setOne(c: Column, n: CapabilityNode, value: unknown) {
+    const edits = [...keepType(this.sheet!, [c]), put(c, n.id, value)]
+    // The views show the short name, and it belongs to the old name.
+    const old = c.kind === 'name' && typeof n.data.short === 'string' ? n.data.short : ''
+    if (old) edits.push({ do: 'set', id: n.id, values: { short: null } })
+    if (this.change(edits, this.label(c, [n], value)) && old)
+      toast('The short name “' + short(old) + '” went away with the old name')
   }
   private why(text: string) {
     const { cell } = this
@@ -1883,7 +1915,7 @@ export class Editor {
     this.kept.clear()
     this.picked.clear()
     this.span = [0, 0]
-    this.reveal()
+    this.bring()
     this.paint()
     this.mark()
   }
@@ -1983,9 +2015,18 @@ export class Editor {
     this.change(edits, 'Move ' + called(list) + (step < 0 ? ' up' : ' down'))
     this.after()
   }
+  /** Select these rows, for example those that the user pasted. */
+  private pick(ids: readonly string[]) {
+    const all = ids.filter((id) => this.places.has(id))
+    if (!all.length) return this.focus()
+    this.put(all[0], 'name')
+    for (const id of all) this.picked.add(id)
+    this.kept = new Set(all)
+    this.after()
+  }
   /** After a move, the rows stay selected and on the screen. */
   private after() {
-    this.reveal()
+    this.bring()
     this.paint()
     this.mark()
     this.focus()
@@ -2087,8 +2128,7 @@ export class Editor {
     const label = 'Remove ' + called(list) + (inside ? ' with ' + capabilities(inside) + ' inside' : '')
     this.safe(gone, label)
     if (next) this.put(next, this.col)
-    if (this.change(edits, label))
-      toast(label.replace('Remove', 'Removed') + '. Undo brings back all of it')
+    if (this.change(edits, label)) toast(label.replace('Remove', 'Removed') + '. Undo brings it back')
     if (this.sheet!.blank) {
       this.placeDraft({ parent: null, at: 0 })
       this.write('')
@@ -2142,12 +2182,13 @@ export class Editor {
   private setAll(c: Column, value: unknown, how: 'to' | 'plus' | 'minus' | 'add' | 'take' = 'to') {
     const sheet = this.sheet!
     const ids = new Set(this.chosen())
-    const nodes = c.kind === 'set' && how !== 'to' ? targets(sheet, ids, c) : targets(sheet, ids, c)
+    const nodes = targets(sheet, ids, c)
     const limits = limitsOf(c, sheet.atlas.input)
     const edits: Edit[] = []
     const done: CapabilityNode[] = []
     let empty = 0,
-      outside = 0
+      outside = 0,
+      same = 0
     for (const n of nodes) {
       const own = sheet.own(c, n)
       let next = value
@@ -2171,12 +2212,20 @@ export class Editor {
                 ...(value as string[]).filter((x) => !now.some((y) => y.toLowerCase() === x.toLowerCase())),
               ]
             : now.filter((x) => !names.includes(x.toLowerCase()))
-        if ((next as string[]).length === now.length) continue
+      }
+      if (String(next ?? '') === String(own ?? '')) {
+        same++
+        continue
       }
       edits.push(put(c, n.id, next))
       done.push(n)
     }
     const skipped = [
+      same &&
+        capabilities(same) +
+          (same === 1 ? ' has' : ' have') +
+          (value === null ? ' no value' : ' it') +
+          ' already',
       empty &&
         capabilities(empty) +
           (empty === 1 ? ' has' : ' have') +
@@ -2189,10 +2238,7 @@ export class Editor {
           (ids.size - nodes.length === 1 ? ' keeps its' : ' keep their') +
           ' calculated value',
     ].filter(Boolean)
-    if (!edits.length)
-      return toast(
-        skipped.length ? 'Nothing changed: ' + skipped.join(', ') : 'They have this value already',
-      )
+    if (!edits.length) return toast('Nothing changed. ' + skipped.join(', '))
     const names = Array.isArray(value) ? value.join('; ') : String(value)
     const label =
       how === 'plus'
@@ -2267,7 +2313,6 @@ export class Editor {
       el(
         'span',
         { class: 'ed-set' },
-        el('span', {}, 'Set'),
         column,
         how,
         value,
@@ -2393,7 +2438,8 @@ export class Editor {
 
   private onPaste(e: ClipboardEvent) {
     // The field of a new name takes a list itself.
-    if (e.defaultPrevented || this.cell || !this.sheet || !this.grid.contains(document.activeElement)) return
+    if (e.defaultPrevented || this.cell || !this.sheet || !this.grid.contains(document.activeElement))
+      return
     const text = e.clipboardData?.getData('text/plain') ?? ''
     e.preventDefault()
     if (text.trim()) this.paste(text)
@@ -2422,14 +2468,14 @@ export class Editor {
         this.cut = null
         this.copied = null
         if (within(sheet, n.id, ids)) return toast('Select a place outside the rows that you cut')
-        return this.move(ids, parent, sheet.kids(parent)[at]?.id ?? null)
+        this.move(ids, parent, sheet.kids(parent)[at]?.id ?? null)
+        return this.pick(tops(this.sheet!, ids).map((x) => x.id))
       }
       if (this.copied && same(this.copied) && this.copied.ids.every((id) => sheet.order.has(id))) {
         const made = copies(sheet, this.copied.ids, parent, at)
         const list = tops(sheet, this.copied.ids)
         this.change(made.edits, 'Paste ' + called(list))
-        if (made.ids[0] && this.places.has(made.ids[0])) this.put(made.ids[0], 'name')
-        return this.after()
+        return this.pick(made.ids)
       }
       const cells = readCells(text)
       if (cells.length > 1 || cells[0]?.length > 1) return this.pasteRows(text, parent, at)
@@ -2497,10 +2543,11 @@ export class Editor {
     )
     const roots = edits.flatMap((e) => (e.do === 'add' ? [e.capability] : []))
     if (!this.addNew(roots, parent, at, 'Paste ' + capabilities(p.lines.length), values)) return
-    this.pastedNow(p.lines.length, wrong)
     if (parent) this.opened.add(parent)
-    if (this.places.has(ids[0])) this.put(ids[0], 'name')
-    this.after()
+    // A short list shows all of it.
+    if (ids.length <= 60) for (const id of ids) this.opened.add(id)
+    this.pastedNow(p.lines.length, wrong)
+    this.pick([ids[0]])
   }
   private pastedNow(n: number, wrong = 0) {
     this.draft = null
@@ -2601,7 +2648,7 @@ export class Editor {
         if (!this.change(edits, label)) return
         if (!key) return
         this.put(this.row, key, false, false)
-        this.reveal()
+        this.bring()
         this.paint()
         this.mark()
         this.focus()
@@ -2656,7 +2703,7 @@ export class Editor {
         const to = read(this.sheet!, c, text)
         if (!to.ok) return to.why
         const node = this.sheet!.node(id)!
-        this.change([...keepType(this.sheet!, [c]), put(c, id, to.value)], this.label(c, [node], to.value))
+        this.setOne(c, node, to.value)
         return null
       },
       below: () => {

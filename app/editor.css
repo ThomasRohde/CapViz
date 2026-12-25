@@ -401,6 +401,7 @@
   z-index: 4;
   overflow: visible;
   box-shadow: none;
+  color: transparent;
 }
 .write > :not(.ed-input, .ed-why, .ed-grip, .ed-twist) {
   visibility: hidden;
@@ -422,6 +423,7 @@
   text-align: inherit;
   user-select: text;
   -webkit-user-select: text;
+  color: var(--page-ink);
 }
 .name .ed-input {
   left: calc(30px + var(--level, 0) * 16px);
@@ -1098,5 +1100,14 @@
   }
   .ed-two {
     grid-template-columns: 1fr;
+  }
+  .ed-sheet .ed-values {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+    gap: 0 12px;
+  }
+  .ed-values :is(.name, .text, .names) {
+    grid-column: 1 / -1;
   }
 }
