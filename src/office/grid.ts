@@ -21,16 +21,20 @@ const weights = { level: 4, parent: 3, id: 1, needs: 2, measure: 2, set: 2 }
 export function findHeader({ rows }: Sheet): { row: number; score: number } {
   let best = { row: -1, score: -1 }
   const limit = Math.min(rows.length, 60)
+  const sizes: number[] = []
   for (let y = 0; y < limit; y++) {
     const cells = rows[y].map(oneLine).filter(Boolean)
     if (!cells.length) continue
-    const kinds = cells.map(columnKind)
+    // The names stand above the data. A row with as many cells above it is probably a part of the data.
+    const full = sizes.filter((n) => n > 1 && n >= cells.length * 0.8).length
+    sizes.push(cells.length)
+    const kinds = cells.map((c) => (/;|^\S*\d/.test(c) ? undefined : columnKind(c)))
     const known = kinds.reduce((a, k) => a + (k ? weights[k] : 0), 0)
     // A title is one cell. A row of data has numbers, and its words are not names of columns.
     const names = cells.filter((c) => !/^[\d.,%-]+$/.test(c) && c.length <= 60).length
     const wide = Math.min(6, cells.length) / 6
     const below = rows.slice(y + 1, y + 6).some((r) => r.some(Boolean)) ? 1 : 0
-    const score = below * ((kinds.includes('level') ? 10 : 0) + known + (names / cells.length) * wide)
+    const score = below * ((kinds.includes('level') ? 10 : 0) + known + (names / cells.length) * wide) - Math.min(6, full * 2)
     if (score > best.score + 1e-9) best = { row: y, score }
   }
   return best

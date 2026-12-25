@@ -198,7 +198,6 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
     readings.push(about(x) as ColumnReading)
   })
   settleRoles(columns, scope, wishes as Record<string, Wish> | undefined)
-  finish(readings, columns)
 
   // The model.
   const measures: Record<string, MeasureInput> = {}
@@ -254,16 +253,18 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
     ask,
     say,
     outline,
-    coded: tree.coded,
-    main: table,
-    mainColumns: columns,
-    lookups,
+    columns,
+    main: main.name,
+    table,
+    words: scope.words,
+    choices: scope.choices,
   })
+  finish(readings, columns)
   model = joined.model
   for (const s of joined.sheets) readingsOfSheets.set(s.name, s)
   readings.push(...joined.columns)
 
-  const places: Reading['rows'] = {}
+  const places: Reading['rows'] = { ...joined.rows }
   table.lines.forEach((l, i) => {
     const id = tree.ids[i]
     if (id !== undefined && id !== '__proto__') (places[l.sheet.name] ??= {})[id] ??= l.row + 1

@@ -103,7 +103,9 @@ export class Outline {
       const coded = this.places.get(code) ?? this.codes.get(codeKey(code))?.[0]
       if (!coded || !this.tree.coded) continue
       const others = this.names.get(plain(name))
-      return !others || others.includes(coded) ? [coded] : []
+      if (others) return others.includes(coded) ? [coded] : []
+      // `3 - Defined` is a grade, and not capability 3. A longer code such as `1.2` is clear, also with a new name.
+      return /[.\p{L}]/u.test(code) || alike(name, coded.name) > 0.7 ? [coded] : []
     }
     return this.below(text)
   }
@@ -171,6 +173,20 @@ export class Outline {
       else out.push({ text, places: [] })
     }
     return out
+  }
+
+  /** Of all pairs that two names can mean, the one that is the nearest in the tree. */
+  nearest(from: readonly Place[], to: readonly Place[]): [Place[], Place[]] {
+    let best: [Place[], Place[]] = [[], []]
+    let depth = -1
+    for (const a of from.slice(0, 50))
+      for (const b of to.slice(0, 50)) {
+        if (isAbove(a, b) || isAbove(b, a)) continue
+        let up = a.parent
+        while (up && !isAbove(up, b)) up = up.parent
+        if ((up?.depth ?? 0) > depth) [best, depth] = [[[a], [b]], up?.depth ?? 0]
+      }
+    return best
   }
 
   /** The capability with nearly the same name, when only one has it. */

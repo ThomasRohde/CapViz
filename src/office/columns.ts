@@ -75,9 +75,9 @@ export interface Upper {
   examples: Question['examples']
 }
 
-const ident =
+export const ident =
   /(^|[^\p{L}])(cent(?:re|er)|kostenstelle|omkostningssted|account|konto|phone|telefon|zip|postcode|post code|code|nummer|nr|no|id)\.?$/iu
-const comment =
+export const comment =
   /(comments?|remarks?|notes?|kommentar(?:er|e)?|bemærkning(?:er)?|bemerkung(?:en)?|notiz(?:en)?|rationale|reason|explanation|evidence|begrundelse|begründung|url|link|e-?mail|source|kilde|quelle)$/i
 const apart =
   /(^|[^\p{L}])(gap|delta|diff|difference|variance|trend|weight|rank|savings?|reduction|afvigelse|abweichung|lücke)([^\p{L}]|$)|\bper\s/iu
@@ -91,7 +91,7 @@ const about = [
   'formål',
 ]
 const shorts = ['short', 'shortname', 'kurzname', 'kortnavn', 'abbreviation']
-const feeds = [
+export const feeds = [
   'feeds',
   'supplies',
   'suppliesto',
@@ -102,7 +102,7 @@ const feeds = [
   'downstream',
   'consumers',
 ]
-const needed = [
+export const needed = [
   ...needs,
   'upstream',
   'suppliers',
@@ -114,7 +114,7 @@ const needed = [
   'abhängigvon',
 ]
 /** Words for one person in the name of a column, also when a role stands before it: `Risk owner`. */
-const personal =
+export const personal =
   /(^|[\s_-])(owners?|leads?|managers?|responsible|sponsors?|stewards?|contacts?|heads?|smes?|ejere?|leder|ansvarlige?|verantwortlicher?|leiter|eigentümer|inhaber|accountable)$|^owned by$/i
 const dated =
   /date|dato|datum|review|start|end\b|ends|until|since|assessed|updated|frist|deadline|go-?live|expir|retire|stand\b|slut|beginn|ende\b/i
@@ -820,6 +820,7 @@ export class Reader {
 
     // `1,200` can be 1200 or 1.2. Clear numbers in the same column tell which one it is.
     const double = read.flatMap((a, i) => (a?.other !== undefined ? [i] : []))
+    let told = -1
     if (double.length) {
       const clear = values.filter((v, i) => v && read[i]!.other === undefined).map((v) => Math.log10(Math.abs(v!)))
       const middle = clear.length ? median(clear) : undefined
@@ -857,9 +858,7 @@ export class Reader {
         )
       }
       values = guess === 'thousands' ? thousands : decimals
-      note(
-        `${this.scope.table.names[x]}: ${cells[i].text} is read as ${values[i]}${who(i) ? ' (' + who(i) + ')' : ''}`,
-      )
+      told = i
     }
 
     // Two currencies have no sum.
@@ -914,6 +913,10 @@ export class Reader {
     if (sum) values = this.levels(x, key, values, unit(' '))
     this.lost(x, cells, read, 'number')
     values = values.map((v) => (v === undefined ? undefined : round(v)))
+    if (values[told] !== undefined)
+      note(
+        `${this.scope.table.names[x]}: ${cells[told].text} is read as ${values[told]}${who(told) ? ' (' + who(told) + ')' : ''}`,
+      )
     const final = values.filter((v) => v !== undefined)
     const same = final.length === cells.length && final.length >= 8 && new Set(final).size === 1
     if (same && !role && !forced && !sum)

@@ -1,4 +1,3 @@
-import { slug } from '../model/table.js'
 import type { ColumnReading } from '../model/reading.js'
 import { isEmpty } from './amounts.js'
 import type { Column, Scope } from './columns.js'
@@ -168,7 +167,7 @@ export function tellRows({
 }
 
 /** One question about all cells that have a word where a number or a date stands. */
-export function tellEmpty(ask: Questions, empty: Scope['empty'], sheet: string) {
+export function tellEmpty(ask: Questions, empty: Scope['empty'], sheet: string, prefix = '') {
   if (!empty.length) return
   const words = new Map<string, number>()
   for (const e of empty) words.set(e.text, (words.get(e.text) ?? 0) + e.count)
@@ -178,7 +177,7 @@ export function tellEmpty(ask: Questions, empty: Scope['empty'], sheet: string) 
   const first = strange.length ? strange : empty
   ask.add(
     {
-      id: (sheet && ask.list.some((q) => q.id === 'cells:empty') ? slug(sheet) + '.' : '') + 'cells:empty',
+      id: prefix + 'cells:empty',
       sheet: sheet || undefined,
       ...(columns.length === 1 ? { column: columns[0] } : {}),
       weight: strange.length ? 'ask' : 'tell',
