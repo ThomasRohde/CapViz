@@ -186,3 +186,20 @@ test('goals, assessments and principles of an ArchiMate file become sets', async
     ['policies', 'Buy before build', 'Pricing'],
   ])
 })
+
+test('the map can show the gap to the target', () => {
+  const rows = 'Domain,Capability,Maturity,Target\nX,A,2,4\nX,B,3,3\nY,C,4,3.5\nY,D,,3'
+  const model = createAtlas(fromTable(parseTable(rows)))
+  assert.equal(map(model).values.shows, 'value')
+  const scene = draw(model, 'map', { params: { shows: 'gap' } })
+  assert.deepEqual(says(scene).slice(1), [
+    'The largest gap to the target is 2: A.',
+    '2 of 3 capabilities are at the target or above it.',
+  ])
+  const shown = texts(scene)
+  for (const text of ['Gap to the target', '2', '0', '-0.5', 'No value (1)'])
+    assert.ok(shown.includes(text), text)
+  // A cost has no target, so the map does not offer the choice.
+  const cost = fromTable(parseTable('Capability,Cost,Target\nA,2,4\nB,3,4'))
+  assert.ok(!('shows' in map(cost).values))
+})

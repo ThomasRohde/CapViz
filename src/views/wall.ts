@@ -42,6 +42,7 @@ const cardsOf = (c: Context, paint: (node: Node) => Paint, marks: Marks) =>
       c.names(c.atlas.domains[0]).length,
       c.encoding.color,
       c.param('marks'),
+      c.param('shows'),
     ].join('|'),
     () => new Cards(c.text, (n) => c.names(n)[0], tailOf(c, paint, marks)),
   )
@@ -58,7 +59,7 @@ export function isWall(c: Context) {
 
 /** A map for a wall: each capability with its full name, in lists. */
 export function drawWall(c: Context, paint: (node: Node) => Paint, marks: Marks): Wall {
-  const wall = c.keep('wall ' + c.param('marks'), () =>
+  const wall = c.keep(['wall', c.param('marks'), c.param('shows')].join(' '), () =>
     new WallPlan(cardsOf(c, paint, marks), c.atlas.domains, c.width, c.height).solve(),
   )
   for (const p of wall.pieces) c.add(piece(c, wall, p, paint, marks))

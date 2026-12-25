@@ -20,6 +20,7 @@ There are now 49 views, and all earlier ones are still here. In a large model, t
 - **A wall map.** For a large model, the [map](docs/views.md#capability-map) uses the full page and does not cut a name. The invented bank with 3,073 capabilities has all five levels on A0, four levels on A1, and three levels on A2 and A3.
 - **Your own limits for red, amber and green.** [`bands`](docs/library.md#limits-for-red-amber-and-green) gives them in the model, in `draw`, in `mount` and in the element. The legend and a sentence use the same limits.
 - **Your own colours.** `color` on a domain is its colour in all views. In a sheet, it is a column with the name Colour.
+- **The gap to the target as a colour.** When the model has a maturity and a target, the map has the choice "Colour shows". A dark box is far from its target.
 - **A legend for a box without a value.**
 
 **The model**

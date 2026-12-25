@@ -1,7 +1,9 @@
-import type { ItemSet, Node } from '../model/types.js'
+import { atLevel, levelEnd, shareOf } from '../model/count.js'
+import type { ItemSet, Measure, Node } from '../model/types.js'
+import { clamp } from '../scene/geometry.js'
 import { g, path, rect } from '../scene/node.js'
 import { count, decimal, defineView, list } from './view.js'
-import type { Bound, Context } from './view.js'
+import type { Bound, Context, Data, Param } from './view.js'
 import type { Paint } from './wall.js'
 import { floorPlan, nameSize, titleSize } from './plan.js'
 import type { Place } from './plan.js'
@@ -39,10 +41,12 @@ export const map = defineView({
       hint: 'Add a list, such as the owners of the capabilities.',
     },
   ],
-  params: markParam,
+  params: (data) => [...gapParam(data), ...markParam(data)],
   draw(c) {
     const marks = new Marks(c)
-    const m = c.maybe('color')
+    const value = c.maybe('color')
+    const gap = c.param('shows') === 'gap' ? gapOf(c, value!) : undefined
+    const m = gap ?? value
     const category = m?.measure.type === 'category' ? m.measure.categories : undefined
     const colors = category && c.colorsOf(category)
     /** The colour of a box, and its value as a short text. */
@@ -50,7 +54,10 @@ export const map = defineView({
       if (!m) return { fill: c.theme.surface }
       const value = category ? c.atlas.value(m.measure, node) : m.of(node)
       if (!category)
-        return { fill: c.paint(m, node), value: value === undefined ? undefined : m.short(value as number) }
+        return {
+          fill: gap ? c.heat(gap.part(node)) : c.paint(m, node),
+          value: value === undefined ? undefined : m.short(value as number),
+        }
       const at = category.findIndex((k) => k.value === String(value))
       return {
         fill: at < 0 ? c.empty : colors![at],
@@ -69,7 +76,7 @@ export const map = defineView({
           ...c.noValue((l) => c.atlas.value(m.measure, l)),
         ],
       })
-    else if (m) c.scaleLegend(m)
+    else if (m) c.scaleLegend(m, !!gap)
     if (second)
       c.legends.push({
         type: 'art',
@@ -119,7 +126,8 @@ export const map = defineView({
     marks.tell()
     const fact = wall && wallFact(c, size)
     if (fact) c.find(fact)
-    if (m && !category) {
+    if (gap) findGaps(c, gap)
+    else if (m && !category) {
       // With limits, the bad end of the scale is the interesting one, and that can be the high end.
       const high = m.bands?.at(-1)?.worst && m.bands.length > 1
       const known = leaves.flatMap((l) => m.of(l) ?? []).sort((a, b) => (high ? b - a : a - b))
@@ -140,6 +148,83 @@ export const map = defineView({
     }
   },
 })
+
+/** The target of the measure that gives the colour, when that measure is what a capability is now. */
+function targetOf(data: Data): Measure | undefined {
+  const now = data.maybe('color')?.measure
+  if (now?.role !== 'maturity' || now.type !== 'number') return undefined
+  return [...data.atlas.measures.values()].find(
+    (t) => t.role === 'target' && t.type === 'number' && t.coverage,
+  )
+}
+/** The choice between the value of today and its distance to the target. */
+function gapParam(data: Data): Param[] {
+  if (!targetOf(data)) return []
+  return [
+    {
+      key: 'shows',
+      label: 'Colour shows',
+      type: 'choice',
+      options: [
+        { value: 'value', label: data.maybe('color')!.label },
+        { value: 'gap', label: 'Gap to the target' },
+      ],
+      default: 'value',
+    },
+  ]
+}
+/**
+ * The gap of each capability, bound as if it were a measure of the model. A high gap is a problem. It has one
+ * decimal, so that a box with a 0 also counts as a capability at its target.
+ */
+function gapOf(c: Context, now: Bound): Bound {
+  const target = c.bind(targetOf(c)!)
+  const of = (node: Node) => {
+    const [a, b] = [now.of(node), target.of(node)]
+    return a === undefined || b === undefined ? undefined : Math.round((b - a) * 10) / 10
+  }
+  const high = Math.max(0, ...c.atlas.leaves.map((l) => of(l) ?? 0)) || 1
+  return {
+    ...now,
+    id: 'gap',
+    label: 'Gap to the target',
+    unit: '',
+    low: 0,
+    high,
+    bands: undefined,
+    of,
+    part: (node) => {
+      const v = of(node)
+      return v === undefined ? undefined : clamp(v / high, 0, 1)
+    },
+    text: (v) => (v === undefined ? 'no data' : decimal(v)),
+    short: decimal,
+  }
+}
+/** The largest gaps, and how many capabilities have none. */
+function findGaps(c: Context, gap: Bound) {
+  const known = c.atlas.leaves.filter((l) => gap.of(l) !== undefined)
+  if (!known.length) return
+  const sorted = [...known].sort((a, b) => gap.of(b)! - gap.of(a)!)
+  const most = gap.of(sorted[0])!
+  const there = sorted.filter((l) => gap.of(l) === most)
+  if (most > 0)
+    c.find(
+      atLevel(
+        c.atlas,
+        `The largest gap to the target is ${gap.text(most)}: ${list(there.map((l) => l.short))}.`,
+      ),
+      there,
+    )
+  const done = known.filter((l) => gap.of(l)! <= 0)
+  if (done.length || most > 0)
+    c.find(
+      `${done.length ? shareOf(c.atlas, done.length, known.length) : 'No capability' + levelEnd(c.atlas)} ${done.length > 1 ? 'are' : 'is'} at the target or above it.`,
+      done,
+    )
+  for (const l of c.atlas.nodes)
+    if (gap.of(l) !== undefined) c.note(l, 'Gap to the target', gap.text(gap.of(l)))
+}
 
 /** The normal map: nested boxes. It gives the list that stands below the names. */
 function drawBoxes(
