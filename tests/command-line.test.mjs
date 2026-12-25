@@ -16,6 +16,7 @@ import { basename, delimiter, join } from 'node:path'
 import { createAtlas, readWorkbook, views } from '../dist/capviz.js'
 import { commands } from '../dist/cli/commands.js'
 import { browser } from '../dist/cli/png.js'
+import { fitList } from '../dist/office/measure.js'
 
 // The tests use a copy of the file in an empty folder, because a person can copy it to any place. With the path of
 // a program in CAPVIZ_PROGRAM, they test the program that has Node.js in it: see tools/program.mjs.
@@ -806,4 +807,12 @@ test('the old commands of the engine still work in the package', () => {
   assert.equal(JSON.parse(old.stdout).length, 26)
   assert.match(old.stderr, /layout engine/)
   assert.equal(start('engine', 'validate', '--fixture', 'matched-bank').status, 0)
+})
+
+test('a slide without room for all names still tells how many are missing', () => {
+  const names = Array.from({ length: 9 }, (_, i) => `Capability ${i + 1}: maturity 2, owner Anna Berg`)
+  const { shown } = fitList([...names, 'And 1,995 more.'], { width: 2.5, height: 2 }, [14, 12])
+  const last = shown[shown.length - 1]
+  assert.ok(shown.length > 1 && shown.length < 10)
+  assert.equal(last, `And ${(1995 + 9 - (shown.length - 1)).toLocaleString('en-GB')} more.`)
 })

@@ -168,6 +168,12 @@ export function fitList(
   for (;;) {
     for (const size of sizes) if (tall(shown, size) <= room) return { size, shown }
     if (shown.length < 2) return { size: sizes[sizes.length - 1], shown }
-    shown.pop()
+    // The last sentence can tell how many names are not here. It stays, and counts also the name that goes away now.
+    const rest = /^And ([\d,]+) more\.$/.exec(shown[shown.length - 1])
+    if (!rest) shown.pop()
+    else {
+      const left = Number(rest[1].replaceAll(',', '')) + 1
+      shown.splice(-2, 2, `And ${left.toLocaleString('en-GB')} more.`)
+    }
   }
 }
