@@ -4,8 +4,11 @@ import { area, centroid, clamp } from '../scene/geometry.js'
 import { ramp } from '../scene/color.js'
 import { outlines } from '../scene/contour.js'
 import { divideLand } from './land.js'
+import { insideOf } from './inside.js'
 import { halo, lower } from './parts.js'
-import { defineView, list } from './view.js'
+import type { Node } from '../model/types.js'
+import { decimal, defineView, list } from './view.js'
+import type { Context } from './view.js'
 
 const sea = ['#0A3142', '#0C3B4F', '#0F465D', '#13526B', '#185F7A', '#1F6D89', '#2A7D99', '#3A8FAA']
 const land = [
@@ -219,6 +222,7 @@ export const sealevel = defineView({
           '.',
         high.slice(0, 3),
       )
+    tellInside(c, level, dry)
     const next = leaves.filter((l) => (m.of(l) ?? -Infinity) > level && m.of(l)! <= level + step * 2)
     if (next.length)
       c.find(
@@ -237,3 +241,20 @@ export const sealevel = defineView({
       '.'
   },
 })
+
+/** An island is a mean of its parts. Some parts of a capability under the water are still far above it. */
+function tellInside(c: Context, sea: number, dry: readonly Node[]) {
+  const inside = insideOf(c, 'value')
+  if (!inside) return
+  const m = inside.data.measure('value')
+  const up = new Set(dry)
+  const lost = inside.leaves
+    .filter((l) => !up.has(inside.holder(l)) && (m.of(l) ?? -Infinity) > sea)
+    .sort((a, b) => m.of(b)! - m.of(a)!)
+  if (!lost.length) return
+  c.find(
+    `Inside the capabilities under the water, ${decimal(lost.length)} ${inside.level} ${lost.length === 1 ? 'is' : 'are'} above it. ` +
+      `The highest is ${inside.name(lost[0])}, with ${m.text(m.of(lost[0]))}.`,
+    lost.map(inside.holder),
+  )
+}

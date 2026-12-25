@@ -4,6 +4,8 @@ import { clamp, draw } from '../scene/geometry.js'
 import { mix } from '../scene/color.js'
 import { hexagon, hexMap } from '../scene/hex.js'
 import { count, decimal, defineView, list } from './view.js'
+import type { Context } from './view.js'
+import { At, insideOf } from './inside.js'
 import { lower, month } from './parts.js'
 
 export const fog = defineView({
@@ -203,6 +205,7 @@ export const fog = defineView({
       .sort((a, b) => (age.of(b) ?? 1e9) - (age.of(a) ?? 1e9))
     if (lost.length)
       c.find('Assess these first: ' + list(lost.slice(0, 5).map((l) => l.short)) + '.', lost.slice(0, 5))
+    tellInside(c, plus, good)
     const byDomain = domains
       .map((d) => ({ d, part: d.leaves.filter((l) => clear.includes(l)).length / d.leaves.length }))
       .sort((a, b) => a.part - b.part)
@@ -216,3 +219,20 @@ export const fog = defineView({
       '. Fog shows old assessments.'
   },
 })
+
+/** The age of a capability is a mean. Inside it, new and very old values stand side by side. */
+function tellInside(c: Context, plus: number, good: number) {
+  const inside = insideOf(c, 'assessed', 'value')
+  if (!inside) return
+  const age = inside.data.measure('assessed'),
+    m = inside.data.measure('value')
+  const dated = inside.leaves.filter((l) => age.of(l) !== undefined && m.of(l) !== undefined)
+  const still = dated.filter((l) => age.of(l)! + plus <= good)
+  const [oldest] = [...dated].sort((a, b) => age.of(b)! - age.of(a)!)
+  if (!oldest) return
+  c.find(
+    `${At(inside)}, ${decimal(still.length)} of ${count(inside.leaves.length, 'value')} ${still.length === 1 ? 'is' : 'are'} still good. ` +
+      `The oldest is ${inside.name(oldest)}: ${count(Math.round(age.of(oldest)! + plus), 'month')}.`,
+    [inside.holder(oldest)],
+  )
+}

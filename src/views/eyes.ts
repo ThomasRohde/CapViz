@@ -13,6 +13,7 @@ import { makeClearing } from './eyes-fires.js'
 import type { Fire, Seat, Sign } from './eyes-fires.js'
 import { branchEnd, plantForest, sizeText } from './eyes-forest.js'
 import type { Forest, Who } from './eyes-forest.js'
+import { At, insideOf } from './inside.js'
 import { halo } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
@@ -761,6 +762,7 @@ function tell(c: Context, { items, dark, calm, lit, waits, now }: Story) {
       order.map((w) => w.node),
     )
   else c.find('A programme works on each capability' + levelEnd(c.atlas) + ' with a gap.')
+  tellInside(c)
   const done = lit.filter((w) => w.gap === 0)
   if (done.length && order.length)
     c.find(
@@ -795,4 +797,23 @@ function tell(c: Context, { items, dark, calm, lit, waits, now }: Story) {
         ' not known, because a value is missing.',
       unknown.map((w) => w.node),
     )
+}
+
+/** A programme for one part of a capability gives light to all of it, so most gaps in the dark are inside. */
+function tellInside(c: Context) {
+  const inside = insideOf(c, 'maturity', 'target', 'programmes')
+  if (!inside) return
+  const open = readWho(inside.data).filter((w) => w.gap)
+  const dark = open.filter((w) => !w.fires.length).sort((a, b) => b.need - a.need)
+  if (!dark.length) return
+  c.find(
+    At(inside) +
+      ', ' +
+      (dark.length === 1
+        ? 'one gap has no programme: '
+        : `${decimal(dark.length)} of ${decimal(open.length)} gaps have no programme. The most important is `) +
+      inside.name(dark[0].node) +
+      '.',
+    [inside.holder(dark[0].node)],
+  )
 }

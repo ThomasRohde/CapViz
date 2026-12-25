@@ -8,6 +8,7 @@ import { toMonths } from '../model/atlas.js'
 import { alive } from './alive.js'
 import { board, flapOf, flaps, letters, shorten, tall } from './arrivals-flaps.js'
 import type { Flap, Slot } from './arrivals-flaps.js'
+import { At, insideOf } from './inside.js'
 import { lower } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
@@ -828,6 +829,7 @@ function tell(
       nodes(grounded),
     )
   }
+  const parts = tellInside(c, flying, find)
   const cause = blocker(flying)
   if (cause)
     find(
@@ -843,7 +845,7 @@ function tell(
     slots.set(key, [...(slots.get(key) ?? []), r])
   }
   const [when, most] = [...slots].sort((a, b) => b[1].length - a[1].length)[0] ?? []
-  if (when && most && most.length > 2)
+  if (!parts && when && most && most.length > 2)
     find(
       (most.length === flying.length ? 'All ' : most.length + ' of ') +
         count(flying.length, 'arrival') +
@@ -894,4 +896,31 @@ function tell(
     landed +
     (landed === 1 ? ' does' : ' do') +
     ' not.'
+}
+
+/** A programme often changes one part of a capability. Then the other parts do not arrive. */
+function tellInside(
+  c: Context,
+  flying: readonly Row[],
+  find: (text: string, nodes?: readonly Node[]) => void,
+) {
+  const inside = insideOf(c, 'value', 'target', 'programmes')
+  if (!inside || !flying.length) return false
+  const board = new Set(flying.map((r) => r.node))
+  const rows = readOnce(inside.data).rows.filter((r) => board.has(inside.holder(r.node)))
+  const left = rows.filter((r) => !r.last).sort(byWeight)
+  if (!left.length) return false
+  const partial = new Set(left.map((r) => inside.holder(r.node)))
+  find(
+    (partial.size === flying.length
+      ? flying.length === 1
+        ? 'The arrival is'
+        : `All ${flying.length} arrivals are`
+      : `${partial.size} of ${count(flying.length, 'arrival')} ${partial.size === 1 ? 'is' : 'are'}`) +
+      ` for a part only. ${At(inside)}, ${decimal(left.length)} of the ${decimal(rows.length)} gaps inside have no programme, such as ` +
+      inside.name(left[0].node) +
+      '.',
+    [...partial],
+  )
+  return true
 }

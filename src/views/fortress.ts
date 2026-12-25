@@ -29,6 +29,7 @@ import type { Line, Plan } from './fortress-plan.js'
 import { attacks, brief, cuts, facts, names, outside } from './fortress-names.js'
 import type { Field, Look, Section, Slot, Taken } from './fortress-names.js'
 import type { Fitted } from '../scene/text.js'
+import { At, insideOf } from './inside.js'
 import { halo, lower } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Bound, Context, Data } from './view.js'
@@ -864,6 +865,7 @@ function report({ c, open, strong }: Field) {
       thin ? [thin] : [],
     )
   }
+  tellInside(c, open)
   if (strong.length)
     c.find(
       'Of the important capabilities, ' +
@@ -876,7 +878,8 @@ function report({ c, open, strong }: Field) {
   const spare = c.atlas.leaves
     .filter((l) => (value.part(l) ?? 1) <= 0.5 && wall(l) > 0.6)
     .sort((a, b) => wall(b) - wall(a))[0]
-  if (spare) c.find(spare.short + ' has a thick wall for a small store: ' + facts(c, spare) + '.', [spare])
+  if (spare && c.findings.length < 4)
+    c.find(spare.short + ' has a thick wall for a small store: ' + facts(c, spare) + '.', [spare])
   // What the tooltip says first: how far each important wall is from the limit.
   const unit = lead.unit === '%' ? '%' : lead.unit ? ' ' + lead.unit : ''
   for (const l of important(c)) {
@@ -898,4 +901,22 @@ function report({ c, open, strong }: Field) {
     count(open.length, 'arrow') +
     (open.length === 1 ? ' shows' : ' show') +
     ' where a wall is too thin for its importance.'
+}
+
+/** A wall is a mean of its parts. This counts the thin parts, and those in a wall that looks safe. */
+function tellInside(c: Context, open: readonly Node[]) {
+  const inside = insideOf(c, 'wall', 'importance')
+  if (!inside) return
+  const thin = breaches(inside.data, c.range('limit'))
+  if (!thin.length) return
+  const shown = new Set(open)
+  const safe = thin.filter((l) => !shown.has(inside.holder(l)))
+  const { text } = inside.data.measure('importance')
+  c.find(
+    `${At(inside)}, ${count(thin.length, 'breach', 'breaches')} ${thin.length === 1 ? 'has' : 'have'} an importance of ${text(floorOf(inside.data))} or more. ` +
+      (safe.length
+        ? `${decimal(safe.length)} ${safe.length === 1 ? 'is' : 'are'} in a wall that looks safe, such as ${inside.name(safe[0])}.`
+        : `The most open one is ${inside.name(thin[0])}.`),
+    (safe.length ? safe : thin).map(inside.holder),
+  )
 }

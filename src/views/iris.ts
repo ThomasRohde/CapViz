@@ -1,8 +1,11 @@
 import { atLevel, levelEnd } from '../model/count.js'
 import { circle, line, path } from '../scene/node.js'
 import { mean, polar, ring } from '../scene/geometry.js'
+import { At, insideOf, namesOf } from './inside.js'
 import { halo, known, lower, panel, ticks } from './parts.js'
 import { decimal, defineView, list } from './view.js'
+import type { Node } from '../model/types.js'
+import type { Context } from './view.js'
 
 export const iris = defineView({
   id: 'iris',
@@ -221,6 +224,8 @@ export const iris = defineView({
         ),
       )
     if (hot.size) c.find('Close these gaps first: ' + list([...hot].map((l) => l.short)) + '.', [...hot])
+    const single = largestInside(c)
+    if (single) c.find(single.text, single.nodes)
     const done = gaps.filter((q) => q.gap <= 0)
     if (done.length)
       c.find(
@@ -229,10 +234,11 @@ export const iris = defineView({
           n +
           ' capabilities ' +
           (done.length === 1 ? 'is' : 'are') +
-          ' at the target now.',
+          ' at the target now.' +
+          (single ? ' ' + single.done : ''),
         done.map((q) => q.l),
       )
-    if (largest)
+    if (largest && !single)
       c.find(
         'The largest gap is ' +
           now.text(largest) +
@@ -247,3 +253,36 @@ export const iris = defineView({
       '. The solid part is the value now, and the pale part is the gap to the target.'
   },
 })
+
+/** A spoke is a mean. This names the largest gap that the means hide. */
+function largestInside(c: Context) {
+  const inside = insideOf(c, 'now', 'target')
+  if (!inside) return undefined
+  const now = inside.data.measure('now'),
+    target = inside.data.measure('target')
+  const weight = inside.data.maybe('weight')
+  const gaps = inside.leaves.flatMap((node) => {
+    const a = now.of(node),
+      b = target.of(node)
+    return a === undefined || b === undefined ? [] : [{ node, gap: b - a }]
+  })
+  const largest = Math.max(0, ...gaps.map((q) => q.gap))
+  if (!largest) return undefined
+  const heavy = (l: Node) => weight?.of(l) ?? 0
+  const most = gaps
+    .filter((q) => q.gap > largest - 1e-9)
+    .map((q) => q.node)
+    .sort((a, b) => heavy(b) - heavy(a))
+  return {
+    text:
+      'The largest gap ' +
+      inside.level +
+      ' is ' +
+      now.text(largest) +
+      ', in ' +
+      namesOf(inside, most) +
+      '.',
+    nodes: most.map(inside.holder),
+    done: `${At(inside)}, it is ${decimal(gaps.filter((q) => q.gap <= 0).length)} of ${decimal(gaps.length)}.`,
+  }
+}

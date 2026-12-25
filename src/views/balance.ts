@@ -11,6 +11,7 @@ import { areaFor, arrange, clearance, pile } from './balance-pile.js'
 import type { Outline, Stone, Taste, Weight } from './balance-pile.js'
 import { beam, hanger, hookOf, stand, tones, turnOf } from './balance-scale.js'
 import type { Rig, Tones } from './balance-scale.js'
+import { At, insideOf } from './inside.js'
 import { known, lower } from './parts.js'
 import { count, decimal, defineView } from './view.js'
 import type { Bound, Context, Data } from './view.js'
@@ -445,6 +446,7 @@ function report(
         : ' The beam is nearest to level with ' + decimal(level) + ' on the left.'),
     names(left),
   )
+  tellInside(c, word)
   const domains = c.atlas.domains.map((d) => ({ d, mine: left.filter((x) => x.node.domain === d) }))
   const [first] = [...domains].sort((a, b) => b.mine.length - a.mine.length)
   if (left.length > 3 && first.mine.length > 2 && domains.length > 2)
@@ -486,4 +488,19 @@ function report(
         (lost.length === 1 ? 'it.' : 'them.'),
       lost,
     )
+}
+
+/** A large capability is a sum. At the lowest level, far fewer can hold half of the money. */
+function tellInside(c: Context, word: string) {
+  const inside = insideOf(c, 'size')
+  if (!inside) return
+  const m = inside.data.measure('size')
+  const all = weightsOf(inside.data, m)
+  if (all.length < 3) return
+  const half = levelAt(all)
+  c.find(
+    `${At(inside)}, ${decimal(half)} of ${decimal(all.length)} capabilities (${percent(half / all.length)}) take half of the ${word}. ` +
+      `The largest is ${inside.name(all[0].node)}, with ${m.text(all[0].value)}.`,
+    all.slice(0, half).map((x) => inside.holder(x.node)),
+  )
 }

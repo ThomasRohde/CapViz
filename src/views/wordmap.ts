@@ -3,8 +3,10 @@ import { circle, h, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { clamp, columns } from '../scene/geometry.js'
 import type { Node } from '../model/types.js'
+import { At, insideOf } from './inside.js'
 import { border } from './parts.js'
 import { count as counted, defineView, list } from './view.js'
+import type { Context } from './view.js'
 
 export const wordmap = defineView({
   id: 'wordmap',
@@ -233,6 +235,7 @@ export const wordmap = defineView({
             '.',
           both,
         )
+      tellInside(c, wide)
     } else if (far.length)
       c.find(
         shownCount(c.atlas, far.length) + (far.length === 1 ? ' is' : ' are') + ' far from the target.',
@@ -242,3 +245,27 @@ export const wordmap = defineView({
       c.find('The model has ' + shownCount(c.atlas) + ' in ' + counted(domains.length, c.top) + '.')
   },
 })
+
+/** Each word is a mean. Most single gaps are in words that look good, so this counts them and names the first. */
+function tellInside(c: Context, wide: number) {
+  const inside = c.has('now') && c.has('target') ? insideOf(c, 'size', 'now', 'target') : undefined
+  if (!inside) return
+  const { data } = inside
+  const size = data.measure('size')
+  const gap = (l: Node) => (data.measure('target').of(l) ?? NaN) - (data.measure('now').of(l) ?? NaN)
+  const both = inside.leaves
+    .filter((l) => gap(l) >= wide && (size.part(l) ?? 0) >= 0.75)
+    .sort((a, b) => size.of(b)! * gap(b) - size.of(a)! * gap(a))
+  if (!both.length) return
+  c.find(
+    At(inside) +
+      ', ' +
+      counted(both.length, 'capability') +
+      (both.length === 1 ? ' is' : ' are') +
+      ' important and far from the target. ' +
+      (both.length === 1 ? 'It is ' : 'The first is ') +
+      inside.name(both[0]) +
+      '.',
+    both.map(inside.holder),
+  )
+}
