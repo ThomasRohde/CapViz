@@ -69,6 +69,9 @@ const orders: readonly RegExp[] = [
   /\b(the|a) list of\b/gi,
   /\bi('d| would) like( to (see|have|get))?\b/gi,
 ]
+/** `Which capabilities does Anna own` asks for the same list as `capabilities that Anna own`. */
+const turned =
+  /^\s*(?:which|what)(?: (?:of (?:the|our|my) )?(?:capabilit(?:y|ies)|ones|things?))? (?:does|do|did) /i
 const counts: Readonly<Record<string, number>> = Object.fromEntries(
   'one two three four five six seven eight nine ten eleven twelve fifteen twenty thirty forty fifty hundred'
     .split(' ')
@@ -1157,6 +1160,7 @@ export function wordsToFilter(words: string, given: Atlas): Filter | undefined {
   const atlas = given.options.level === undefined ? given : given.with({ level: undefined })
   let text = words.normalize('NFC').replace(/[.!?](\s|$)/g, ' , ')
   for (const order of orders) text = text.replace(order, ' ')
+  text = text.replace(turned, 'capabilities that ')
   const all = tokens(text)
   while (all.length && /^[,;]$|^please$|^and$/.test(all[0].word)) all.shift()
   if (!all.length || all.length > 60 || asks.has(all[0].word)) return undefined
