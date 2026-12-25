@@ -3,23 +3,27 @@ import type { Cover, PptxOptions, SlideInput, TextSlide } from '../office/pptx.j
 import { slideSize } from '../office/size.js'
 import { stillGuide } from '../scene/frame.js'
 import { makeTheme, pick } from '../scene/theme.js'
-import { count } from '../views/view.js'
+import type { Param } from '../views/view.js'
 import { checkHeadline } from './check.js'
 import { difference, repeats, successor } from './deck-same.js'
 import { lost, partOf, pictureOf } from './deck-scene.js'
 import type { Drawn, Paper } from './deck-scene.js'
 import { number } from './say.js'
-import type { DeckSlide, Proof, SavedDeck, SlideReview } from './types.js'
+import type { DeckSlide, Headline, Proof, SavedDeck, SlideReview } from './types.js'
 
 export { planDeck, planDeckSteps, purposes } from './deck-plan.js'
 export type { PlanOptions, PlanProgress } from './deck-plan.js'
 
 /** Look at a deck again after the data changed, one slide after the other. */
-export function* reviewDeckSteps(deck: SavedDeck, atlas: Atlas): Generator<SlideReview, SlideReview[]> {
+export function* reviewDeckSteps(
+  deck: SavedDeck,
+  atlas: Atlas,
+  paper: Paper = slideSize,
+): Generator<SlideReview, SlideReview[]> {
   const out: SlideReview[] = []
   const taken = new Set<string>()
   for (const slide of deck.slides) {
-    const review = reviewOf(slide, atlas, taken)
+    const review = reviewOf(slide, atlas, paper, taken)
     taken.add(slide.own ? slide.headline : (review.now?.text ?? slide.headline))
     out.push(review)
     yield review
@@ -27,12 +31,12 @@ export function* reviewDeckSteps(deck: SavedDeck, atlas: Atlas): Generator<Slide
   return out
 }
 
-function reviewOf(slide: DeckSlide, atlas: Atlas, taken: ReadonlySet<string>): SlideReview {
+function reviewOf(slide: DeckSlide, atlas: Atlas, paper: Paper, taken: ReadonlySet<string>): SlideReview {
   const { id, headline: text } = slide
   const nothing = { text, verdict: 'unknown', claims: [] } as const
-  const gone = lost(atlas, slide)
+  const gone = lost(atlas, slide, paper)
   if (gone) return { id, state: 'gone', checked: nothing, because: gone }
-  const { scene, headlines } = pictureOf(atlas, slide)
+  const { scene, headlines } = pictureOf(atlas, slide, paper)
   const checked = checkHeadline(text, scene)
   const free = headlines.filter((h) => !taken.has(h.text))
   const now = successor(text, free, scene.atlas, slide.nth) ?? free[0] ?? headlines[0]
@@ -93,12 +97,20 @@ export interface DeckScenes {
 }
 
 /** The size and the colours of the drawings. A template of a company changes both, and only here. */
-function paperOf(options: AnswerDeckOptions): Paper {
+async function paperOf(options: AnswerDeckOptions): Promise<Paper> {
   return { ...slideSize, theme: options.theme }
 }
 
 const sentence = (s: string) => (/[.!?…]$/.test(s.trim()) ? s.trim() : s.trim() + '.')
 const said = (v: string | number) => (typeof v === 'number' ? number(v) : v)
+
+/** A value with the title of its column in a line of text: `yearly spend 18.6 million euro`, or `load 78%`. */
+function withLabel(title: string, value: string) {
+  const [, label = title, unit = ''] = /^(.*) \((.+)\)$/.exec(title) ?? []
+  // `AI` and `FTE` keep their capital letters.
+  const low = /^\p{Lu}\p{Lu}/u.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1)
+  return `${low} ${value}${unit && unit !== '%' ? ' ' : ''}${unit}`
+}
 
 /** The most important rows of a proof, each one on its own line. */
 function rowsOf({ columns, rows, more = 0 }: Proof, most: number, all = false) {
@@ -109,7 +121,7 @@ function rowsOf({ columns, rows, more = 0 }: Proof, most: number, all = false) {
   const lines = rows.slice(0, most).map((r) => {
     const values = news.flatMap((i) => {
       const v = r.values[i]
-      return v === undefined || v === '' ? [] : [`${columns[i].toLowerCase()} ${said(v)}`]
+      return v === undefined || v === '' ? [] : [withLabel(columns[i], said(v))]
     })
     return r.name + (values.length ? ': ' + values.join(', ') : '')
   })
@@ -117,7 +129,13 @@ function rowsOf({ columns, rows, more = 0 }: Proof, most: number, all = false) {
   return { lines, left }
 }
 
-/** The sentences at the side: the first names of a filter, or the findings that the headline does not say. */
+const noProof: Proof = { how: '', columns: [], rows: [] }
+
+/**
+ * The sentences at the side: the first names of a filter, or what else the picture says. A headline is true also when a
+ * person does not see the picture, so the other headlines come first. A finding can tell about the groups of a higher
+ * level as if they were the capabilities, so it stands here only when the picture shows all levels.
+ */
 function textsOf(
   slide: DeckSlide,
   headline: string,
@@ -126,55 +144,66 @@ function textsOf(
   if (slide.texts) return slide.texts
   if (found) {
     const { lines, left } = rowsOf(found.proof, 9)
-    return [
-      ...lines,
-      ...(left ? [`And ${number(left)} more.`] : []),
-      ...(found.unknown ? [`${count(found.unknown, 'capability')} without a value.`] : []),
-    ]
+    return [...lines, ...(left ? [`And ${number(left)} more.`] : [])]
   }
-  const own = headlines.find((h) => h.text === headline) ?? { text: headline, nodes: [], proof: noProof }
-  return scene.findings
-    .filter(
-      (f) =>
-        !repeats(own, { text: f.text.replace(/\.$/, ''), nodes: f.nodes, proof: noProof }, scene.atlas),
+  const { atlas } = scene
+  const as = (text: string, nodes: readonly string[]): Headline => ({
+    text: text.replace(/\.$/, ''),
+    nodes,
+    proof: noProof,
+  })
+  const shown: Headline[] = [headlines.find((h) => h.text === headline) ?? as(headline, [])]
+  const add = (list: readonly Headline[], most: number) => {
+    for (const h of list)
+      if (h.text && shown.length <= most && !shown.some((s) => repeats(s, h, atlas))) shown.push(h)
+  }
+  add(headlines, 3)
+  if (isWhole(atlas))
+    add(
+      scene.findings.map((f) => as(stillGuide(f.text), f.nodes)),
+      2,
     )
-    .map((f) => stillGuide(f.text))
-    .filter(Boolean)
+  return shown.slice(1).map((h) => sentence(h.text))
 }
-const noProof: Proof = { how: '', columns: [], rows: [] }
+/** True when each capability of the model has its own place in the picture. */
+const isWhole = (atlas: Atlas) => !atlas.leaves.some((l) => atlas.below(l))
 
+/** What the speaker can say: the words of the person first, then where the number comes from, then the picture. */
 function notesOf(slide: DeckSlide, headline: string, drawn: Drawn, review?: SlideReview): string {
   const { scene, headlines } = drawn
   const { atlas, view } = scene
-  const proof = headlines.find((h) => h.text === headline)?.proof
+  // A person can say it in other words. Then the proof is that of the nearest sentence, and the notes give this sentence.
+  const own = headlines.find((h) => h.text === headline)
+  const from = own ?? review?.now
   const out: string[] = []
   if (slide.notes?.trim()) out.push(slide.notes.trim())
   if (review?.state === 'false') out.push(`Check the text of this slide: ${review.because}`)
-  if (proof?.how) {
-    const { lines, left } = rowsOf(proof, 6, true)
-    out.push(
-      `Where the number comes from: ${sentence(proof.how)}`,
-      ...lines,
-      ...(left ? [`And ${number(left)} more.`] : []),
-    )
+  if (from?.proof.how) {
+    if (!own) out.push(`The data says: ${sentence(from.text)}`)
+    const { lines, left } = rowsOf(from.proof, 6, true)
+    out.push(`Where the number comes from: ${sentence(from.proof.how)}`, ...lines)
+    if (left) out.push(`And ${number(left)} more.`)
   }
-  if (atlas.leaves.some((l) => atlas.below(l)))
+  const { level } = atlas.options
+  if (level !== undefined && !/\bshows level \d/.test(from?.proof.how ?? ''))
     out.push(
-      `The picture shows level ${atlas.levels.length > (atlas.options.level ?? 0) ? atlas.options.level : atlas.levels.length} of ${atlas.levels.length}. A capability in it also stands for all that is inside it.`,
+      `The picture shows level ${level} of ${atlas.levels.length}. A capability in it also stands for all that is inside it.`,
     )
   out.push(`How to read the picture: ${stillGuide(view.guide)}`)
   const set = scene.params.flatMap((p) => {
-    const v = scene.values[p.key]
-    const label =
-      p.type === 'choice'
-        ? p.options.find((o) => o.value === v)?.label
-        : p.type === 'capability'
-          ? atlas.find(String(v))?.name
-          : `${p.labels?.[Number(v) - p.min] ?? v}${p.unit ? ' ' + p.unit : ''}`
-    return label ? [`${p.label}: ${label}`] : []
+    const text = settingText(p, scene.values[p.key], atlas)
+    return text ? [`${p.label}: ${text}`] : []
   })
   if (set.length) out.push(`Settings: ${set.join(', ')}.`)
   return out.join('\n')
+}
+
+/** The value of a setting in words. */
+function settingText(p: Param, value: string | number, atlas: Atlas) {
+  if (p.type === 'choice') return p.options.find((o) => o.value === value)?.label
+  if (p.type === 'capability') return atlas.find(String(value))?.name
+  const label = p.labels?.[Math.round((Number(value) - p.min) / p.step)]
+  return label ?? value + (p.unit === '%' ? '%' : p.unit ? ' ' + p.unit : '')
 }
 
 /** The level of a picture that does not show all levels, such as `Level 2 of 5`. */
@@ -184,8 +213,8 @@ function placeOf(atlas: Atlas, name: string) {
   return name + (level !== undefined && level < depth ? `. Level ${level} of ${depth}` : '')
 }
 
-function coverOf(deck: SavedDeck, atlas: Atlas, options: AnswerDeckOptions): Cover {
-  const theme = makeTheme(options.theme)
+function coverOf(deck: SavedDeck, atlas: Atlas, paper: Paper): Cover {
+  const theme = makeTheme(paper.theme)
   const focus = deck.slides[0]?.focus
   const one = focus !== undefined && deck.slides.every((s) => s.focus === focus) && !lostPart(atlas, focus)
   const part = one ? partOf(atlas, { view: 'map', focus }) : atlas.full
@@ -216,11 +245,11 @@ export async function deckScenes(
   atlas: Atlas,
   options: AnswerDeckOptions = {},
 ): Promise<DeckScenes> {
-  const paper = paperOf(options)
+  const paper = await paperOf(options)
   const model = atlas.full
   const names = new Map(model.nodes.map((n) => [n.id, n.name]))
   const reviews: SlideReview[] = []
-  const steps = reviewDeckSteps(deck, model)
+  const steps = reviewDeckSteps(deck, model, paper)
   for (const slide of deck.slides) {
     options.onProgress?.(reviews.length, deck.slides.length, slide.headline)
     await breathe()
@@ -262,7 +291,7 @@ export async function deckScenes(
       'Each sentence has its own slide after this one. In a slide show, select a sentence to go to its slide.',
   }
   return {
-    ...(options.cover !== false && { cover: coverOf(deck, model, options) }),
+    ...(options.cover !== false && { cover: coverOf(deck, model, paper) }),
     slides: [
       ...(summary && views.length ? [first] : []),
       ...views.map(({ question: _, ...slide }) => slide),

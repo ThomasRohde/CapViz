@@ -80,7 +80,7 @@ export const stories: readonly Story[] = [
     words:
       /\b(sav(e|es|ing|ings)|cheap\w*|cut|cuts|reduc\w*|lower|costs?|expensive|double|twice|duplicat\w*)\b/i,
     steps: [
-      { views: ['territory', 'balance'], tells: 'where the money goes', rank: 2 },
+      { views: ['balance', 'territory'], tells: 'where the money goes', rank: 2 },
       { views: ['mobile', 'relief'], tells: 'what gets too much', rank: 3 },
       {
         views: ['iceberg', { view: 'receipt', tells: 'what the products cost' }],

@@ -106,7 +106,7 @@ function saved(look: Look, { scene }: Drawn): Look {
 
 /** A headline that says that there is nothing to see. Another picture is better, when the story has one. */
 const empty = (h: Headline) =>
-  /^No (group|layer|month|system)\b|\b(the same at this level|has no loop)\b/.test(h.text)
+  /^(None of|No (group|layer|system)\b)|\b(the same at this level|has no loop)\b/.test(h.text)
 
 /** Why a person cannot trust a picture, or cannot have it. An empty list is a good picture. */
 function faults(atlas: Atlas, { look, needs = [] }: Wish): string[] {

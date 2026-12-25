@@ -33,37 +33,34 @@ export const partOf = (atlas: Atlas, look: Look) =>
   look.focus === undefined ? atlas.full : atlas.full.with({ focus: look.focus })
 
 /** Can this view show the model at the size of a slide? It does not draw, so it is fast. */
-export function ready(atlas: Atlas, look: Look): { view: View; shows: Atlas; support: Support } {
+export function ready(
+  atlas: Atlas,
+  look: Look,
+  paper: Paper = slideSize,
+): { view: View; shows: Atlas; support: Support } {
   const view = viewOf(look.view)
-  const shows = detailed(
-    partOf(atlas, look),
-    view,
-    slideSize.width,
-    slideSize.height,
-    look.detail,
-    look.encode,
-  )
+  const shows = detailed(partOf(atlas, look), view, paper.width, paper.height, look.detail, look.encode)
   return { view, shows, support: support(shows, view, look.encode) }
 }
 
 /** Why a slide has no picture now, in one sentence. Without a reason, it can be drawn. */
-export function lost(atlas: Atlas, look: Look): string | undefined {
+export function lost(atlas: Atlas, look: Look, paper: Paper = slideSize): string | undefined {
   const here = (id: string) => atlas.full.find(id) !== undefined
   if (look.focus !== undefined && !here(look.focus) && atlas.full.root?.id !== look.focus)
     return `The part ${look.focus} is not in the model now.`
   try {
-    const { view, shows, support: s } = ready(atlas, look)
+    const { view, shows, support: s } = ready(atlas, look, paper)
     if (!s.ready)
       return `The model has no data for this picture now. ${s.missing.map((m) => m.hint).join(' ')}`
     const params = Object.entries(look.params ?? {})
-    // A name for a setting is short in a picture, but it is long to find out. So look at the capabilities first.
+    // A view takes another capability when this one is not there. That is a different answer, so it is not good.
     if (view.follows !== undefined) {
       const id = look.params?.[view.follows]
       if (typeof id === 'string' && id && !here(id)) return `The capability ${id} is not in the model now.`
     }
-    if (look.where !== undefined) filterOf(look.where, shows)
+    if (look.where !== undefined) filterOf(look.where, partOf(atlas, look))
     if (!params.length) return undefined
-    const { scene } = pictureOf(atlas, look)
+    const { scene } = pictureOf(atlas, look, paper)
     for (const [key, value] of params) {
       const p = scene.params.find((q) => q.key === key)
       if (!p) return `The setting ${key} is not in this picture now.`
@@ -80,11 +77,9 @@ export function lost(atlas: Atlas, look: Look): string | undefined {
 }
 
 /** What a filter finds, as a headline. A filter that finds nothing is also an answer. */
-function foundLine(found: Found, atlas: Atlas): Headline {
-  const { ids, of, filter, proof } = found
-  const all = many(of, 'capability', 'capabilities')
+function foundLine({ ids, of, filter, proof }: Found, atlas: Atlas): Headline {
   return {
-    text: `${ids.length ? number(ids.length) : 'None'} of ${all} ${ids.length === 1 ? 'has' : 'have'} this: ${filter.says}`,
+    text: `${ids.length ? number(ids.length) : 'None'} of ${many(of, 'capability', 'capabilities')} ${ids.length > 1 ? 'fit' : 'fits'}: ${filter.says}`,
     nodes: [...new Set(ids.flatMap((id) => atlas.visible(id)?.id ?? []))],
     proof,
   }

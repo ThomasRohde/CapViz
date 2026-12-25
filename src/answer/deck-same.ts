@@ -1,4 +1,5 @@
 import type { Atlas } from '../model/atlas.js'
+import { listed } from './say.js'
 import type { Headline } from './types.js'
 
 /** A sentence without its names and numbers, and what was in their places. */
@@ -9,6 +10,8 @@ export interface Pattern {
   numbers: readonly string[]
   /** The names and the numbers in their order. */
   slots: readonly string[]
+  /** The single names of each entry of `names`. */
+  parts: ReadonlyMap<string, readonly string[]>
 }
 
 const name = '\u0001'
@@ -50,6 +53,7 @@ export function patternOf(text: string, atlas: Atlas): Pattern {
   const names: string[] = []
   const numbers: string[] = []
   const slots: string[] = []
+  const single = new Map<string, readonly string[]>()
   let k = 0
   const parts = rest.matchAll(
     new RegExp(
@@ -60,7 +64,9 @@ export function patternOf(text: string, atlas: Atlas): Pattern {
   const words: string[] = []
   for (const [part] of parts) {
     if (part.startsWith(name)) {
+      const from = k
       const s = part.replaceAll(name, () => found[k++])
+      single.set(s, found.slice(from, k))
       names.push(s)
       slots.push(s)
       words.push(name)
@@ -71,8 +77,11 @@ export function patternOf(text: string, atlas: Atlas): Pattern {
       words.push(amount)
     } else words.push(part.toLowerCase())
   }
-  return { words, names, numbers, slots }
+  return { words, names, numbers, slots, parts: single }
 }
+
+/** From this likeness, two sentences say the same kind of thing. */
+const alike = 0.5
 
 /** How much two sentences have the same words in the same order, from 0 to 1. */
 export function likeness(a: Pattern, b: Pattern): number {
@@ -131,7 +140,7 @@ export function successor(
   if (same) return same
   const was = patternOf(old, atlas)
   let best: Headline | undefined
-  let most = 0.5
+  let most = alike
   list.forEach((h, i) => {
     const score = likeness(was, patternOf(h.text, atlas)) + (i === at ? 0.1 : 0)
     if (score > most) [best, most] = [h, score]
@@ -139,22 +148,29 @@ export function successor(
   return best
 }
 
-/** Values side by side. A value can be a list of names, and then a comma or `and` does not show where it ends. */
-const beside = (list: readonly string[]) =>
-  list.some((s) => / and |, /.test(s)) ? list.join('; ') : list.join(', ').replace(/, ([^,]*)$/, ' and $1')
-
-/** What is different between two forms of one headline, in one sentence with the old and the new number. */
+/** What is different between two forms of one headline, in a sentence with the old and the new number. */
 export function difference(old: string, now: string, atlas: Atlas): string {
   const [a, b] = [patternOf(old, atlas), patternOf(now, atlas)]
-  if (likeness(a, b) < 0.5) return 'The data does not say this now, so this slide has a new headline.'
-  let [was, is] = [a.slots, b.slots]
+  if (likeness(a, b) < alike) return 'The data does not say this now, so this slide has a new headline.'
   // The same sentence with other values: compare each place. In another sentence, compare all values.
-  if (a.words.join(' ') === b.words.join(' ')) {
-    const other = was.map((s, i) => s !== is[i])
-    ;[was, is] = [was.filter((_, i) => other[i]), is.filter((_, i) => other[i])]
-  } else [was, is] = [was.filter((s) => !is.includes(s)), is.filter((s) => !was.includes(s))]
-  if (was.length && is.length) return `It was ${beside(was)}, and now it is ${beside(is)}.`
-  if (is.length) return `${beside(is)} ${is.length > 1 ? 'are' : 'is'} new in it.`
-  if (was.length) return `${beside(was)} ${was.length > 1 ? 'are' : 'is'} not in it now.`
-  return 'The words are new, and the values are the same.'
+  const same = a.words.join(' ') === b.words.join(' ')
+  const other = (p: Pattern, q: Pattern) =>
+    p.slots.filter((s, i) => (same ? s !== q.slots[i] : !q.slots.includes(s)))
+  const [was, is] = [other(a, b), other(b, a)]
+  const lists = [was, is].some((l) => l.some((s) => (a.parts.get(s) ?? b.parts.get(s) ?? []).length > 1))
+  const values = (l: readonly string[]) => (lists ? l.filter((s) => /^[-−]?\d/.test(s)) : l)
+  const out: string[] = []
+  const [from, to] = [values(was), values(is)]
+  if (from.length && to.length) out.push(`It was ${listed(from)}, and now it is ${listed(to)}.`)
+  if (lists || !out.length) {
+    // Of a list of names, only those that come and go are news.
+    const names = (p: Pattern) => [...p.parts.values()].flat()
+    const [left, right] = [names(a), names(b)]
+    const verb = (l: readonly string[]) => (l.length > 1 ? 'are' : 'is')
+    const come = right.filter((s) => !left.includes(s))
+    const go = left.filter((s) => !right.includes(s))
+    if (come.length) out.push(`${listed(come)} ${verb(come)} new in it.`)
+    if (go.length) out.push(`${listed(go)} ${verb(go)} not in it now.`)
+  }
+  return out.join(' ') || 'The values are the same, in other words or in another order.'
 }
