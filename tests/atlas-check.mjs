@@ -186,7 +186,13 @@ try {
     /1 thing makes a picture wrong/.test(document.querySelector('.check-state')?.textContent),
   )
   // A large change keeps the model before it.
-  assert.equal(await versions(), before + 1)
+  await page.waitForFunction(async (n) => (await window.atlasApp.work.versions()).length === n, before + 1)
+  const kept = await page.evaluate(async () => {
+    const [last] = await window.atlasApp.work.versions()
+    const visit = (l) => l.reduce((a, c) => a + (c.spend ?? 0) + visit(c.children ?? []), 0)
+    return visit((await window.atlasApp.work.body(last.id)).roots)
+  })
+  assert.ok(kept > 1e6)
   // The domains filter a long list, and a long list shows a part of itself.
   await page.click('.check-title:has-text("no owner")')
   const cases = page.locator('.check-cases > li')

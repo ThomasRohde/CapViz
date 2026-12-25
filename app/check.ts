@@ -8,7 +8,7 @@ import type {
   CheckLevel,
   CheckStep,
 } from '@trohde/capviz'
-import { el, get, plural } from './dom.js'
+import { el, get, plural, toast } from './dom.js'
 import type { Panel } from './side.js'
 import type { Work } from './work.js'
 
@@ -35,7 +35,7 @@ const heads: Record<CheckLevel, string> = {
 /** A reader must see first what matters. The other advice waits behind a button. */
 const first = 5
 const rows = 30
-/** A change of this size gets a version of the model first. */
+/** A change of this size keeps the model before it as a version. */
 const large = 100
 
 const caps = (n: number) => plural(n, 'capability', 'capabilities')
@@ -159,10 +159,17 @@ export class Check implements Panel {
     // A large change takes a moment, so the page paints first that it has heard the user.
     this.root.classList.add('busy')
     await new Promise((ready) => setTimeout(ready, 20))
-    // The version is an extra. When the browser refuses it, the undo is still there.
-    if (fix.edits.length >= large) await this.work.keep('Before: ' + label, 'auto').catch(() => null)
+    const before = this.work.model
     this.done = label
-    this.work.edit(fix.edits, label)
+    try {
+      this.work.edit(fix.edits, label)
+      // The version is an extra. When the browser refuses it, the undo is still there.
+      if (fix.edits.length >= large)
+        void this.work.keep('Before: ' + label, 'auto', before).catch(() => null)
+    } catch {
+      this.done = null
+      toast('Atlas cannot make this change. The model is as it was')
+    }
     this.item = null
     this.plan(0)
   }
@@ -384,7 +391,7 @@ export class Check implements Panel {
               (all.length > 1 ? 'these ' + all.length.toLocaleString('en-GB') : 'it') +
               ' in the editor',
             () => {
-              this.act.only(all, f.title)
+              this.act.only(all, 'Check: ' + f.title)
               // On a small screen, the editor is below the check.
               get('table').scrollIntoView({ block: 'nearest' })
             },
