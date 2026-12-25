@@ -277,12 +277,19 @@ export function read(data: PageData, load: Load): void {
     )
   }
 
-  /** A reader can change the picture. Then the sentence of the sender is about another one. */
-  function change(on: boolean) {
+  /**
+   * A reader can change the picture: its settings, its level, or the opened part. A selection can do it too, because
+   * some views are about the selected capability. Then the sentence of the sender is about another picture.
+   */
+  function compare(scene: Scene | null) {
+    const { params, focus, detail } = now!.look
+    const on =
+      (map?.focus ?? focus) !== focus ||
+      (scene?.atlas.options.level ?? 'all') !== detail ||
+      Object.entries(scene?.values ?? {}).some(([k, v]) => params[k] !== v)
     if (on === different) return
     different = on
-    const box = get('changed')
-    box.replaceChildren(
+    get('changed').replaceChildren(
       ...(on
         ? [
             kind === 'views'
@@ -295,8 +302,8 @@ export function read(data: PageData, load: Load): void {
           ]
         : []),
     )
+    // Here the sentence is a question, and it stays correct. The rows are about the first picture.
     if (kind === 'views') get('proof').hidden = on || !now?.proof
-    tell(map?.scene ?? null)
   }
 
   function card(id: string | null) {
@@ -420,11 +427,11 @@ export function read(data: PageData, load: Load): void {
         model: whole,
         controls: true,
         tooltip: 'all',
-        onDraw: (scene) => now && tell(scene),
+        onDraw: (scene) => {
+          compare(scene)
+          tell(scene)
+        },
         onSelect: card,
-        onFocus: () => change(true),
-        onDetail: () => change(true),
-        onParams: (p) => change(Object.entries(p).some(([k, v]) => now!.look.params[k] !== v)),
       })
       tell(map.scene)
     } else map.update(look)
@@ -520,8 +527,10 @@ export function read(data: PageData, load: Load): void {
       e.preventDefault()
     }
     if (kind !== 'deck') return
-    if (e.key === 'ArrowRight') step(1)
-    else if (e.key === 'ArrowLeft' && now) step(-1)
+    // In the picture, these keys go from one capability to the next one, also when it does not listen yet.
+    const map = (e.target as Element).closest?.('.cv-stage')
+    if (e.key === 'ArrowRight' && !map) step(1)
+    else if (e.key === 'ArrowLeft' && now && !map) step(-1)
     else if (e.key === 'Escape' && now) go(null)
     else return
     e.preventDefault()

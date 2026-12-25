@@ -1,0 +1,253 @@
+// The page of a deck in Chromium, as ten people get it: from the disk, without a network, on a computer, on a phone,
+// with the keyboard only, on paper, and in a closed frame such as a page of SharePoint.
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { createAtlas, draw } from '../dist/capviz.js'
+import { deckPage, headlines } from '../dist/answers.js'
+import { browser as start } from '../tools/browser.mjs'
+
+const json = (path) => JSON.parse(readFileSync(path, 'utf8'))
+const kit = json('dist/page-kit.json')
+const folder = mkdtempSync(join(tmpdir(), 'capviz-answer-'))
+const browser = await start()
+
+/** A deck with the best headline of each view, in a file. */
+function made(name, model, views, options = {}) {
+  const atlas = createAtlas(json(`models/${model}.json`))
+  const slides = views.map((view, i) => ({
+    id: `s${i + 1}`,
+    view,
+    headline: headlines(draw(atlas, view, { width: 1000, height: 592 }))[0].text,
+    notes: 'For the speaker',
+  }))
+  const deck = { version: 1, title: 'Where should we invest first?', subtitle: 'For the board', slides }
+  const file = join(folder, name + '.html')
+  const { html } = deckPage(kit, atlas, deck, options)
+  writeFileSync(file, html)
+  return { url: pathToFileURL(file).href, slides, html, atlas }
+}
+/** A page that tells each fault: an error, a message of the browser, and a wish for a file. */
+async function open(url, options = {}) {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 860 },
+    offline: true,
+    ...options,
+  })
+  const page = await context.newPage()
+  page.setDefaultTimeout(10_000)
+  const faults = []
+  page.on('pageerror', (e) => faults.push(String(e)))
+  page.on('console', (m) => ['error', 'warning'].includes(m.type()) && faults.push(m.text()))
+  page.on(
+    'request',
+    (r) => /^(file|data|blob|about):/.test(r.url()) || faults.push('It asks for ' + r.url()),
+  )
+  if (url) await page.goto(url)
+  return { page, faults, close: () => context.close() }
+}
+const picture = (page) => page.waitForSelector('#map svg:not(.cv-old) text')
+const wide = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
+
+try {
+  const views = ['territory', 'iris', 'outage', 'map']
+  const deck = made('deck', 'retail-bank', views)
+  const texts = deck.slides.map((s) => s.headline)
+
+  for (const phone of [false, true]) {
+    const size = phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : {}
+    const { page, faults, close } = await open(deck.url, size)
+    // First the answer on one page.
+    assert.equal(await page.locator('h1').textContent(), 'Where should we invest first?')
+    assert.deepEqual(await page.locator('#answers .say').allTextContents(), texts)
+    assert.equal(await page.locator('#one').isVisible(), false)
+    assert.ok(await page.getByText('Data of 1 December 2026').isVisible())
+    await page.waitForFunction(() => document.querySelectorAll('#answers img').length === 4)
+    assert.ok(await wide(page), 'The list fits')
+
+    // A headline opens its picture, with the sentences and the proof.
+    await page.locator('#answers a').nth(1).click()
+    await picture(page)
+    const title = page.locator('#headline')
+    assert.equal(await title.textContent(), texts[1])
+    assert.equal(await page.title(), texts[1] + ' · Where should we invest first?')
+    assert.ok(await page.getByText('Where this number comes from').isVisible())
+    assert.ok((await page.locator('#guide').textContent()).length > 40)
+    assert.ok(await wide(page), 'The picture fits')
+    assert.equal(await page.locator('#where').textContent(), '2 of 4')
+
+    // The buttons go on and back, and so does the browser.
+    await page.locator('#next').click()
+    assert.equal(await title.textContent(), texts[2])
+    assert.equal(new URL(page.url()).hash, '#s3')
+    await page.goBack()
+    assert.equal(await title.textContent(), texts[1])
+    await page.locator('#after button').click()
+    assert.equal(await title.textContent(), texts[2])
+
+    // The sentence is about the first picture. A reader who changes the hours gets a note, and the way back.
+    const said = page.locator('#findings')
+    const before = await said.textContent()
+    assert.equal(await page.locator('#changed button').count(), 0)
+    await page.locator('#map input[type=range]').first().fill('24')
+    await page.waitForFunction(() => /24 hours/.test(document.querySelector('#findings').textContent))
+    assert.match(await page.locator('#changed').textContent(), /You changed the picture/)
+    await page.locator('#changed button').click()
+    assert.equal(await said.textContent(), before)
+    assert.equal(await page.locator('#changed button').count(), 0)
+
+    // Find a capability by its name: it is selected, and its values are there as text.
+    await page.locator('#find').fill('payment proc')
+    await page.keyboard.press('Enter')
+    const card = page.locator('#card')
+    assert.match(await card.textContent(), /Payment processing/)
+    const { tolerance } = deck.atlas.find('payment-processing').data
+    assert.ok((await card.textContent()).includes(`Impact tolerance${tolerance} hours`))
+    // This view is about the selected capability, so the picture is a new one, and the page says so.
+    assert.match(await page.locator('#changed').textContent(), /You changed the picture/)
+    await card.getByRole('button', { name: 'Close' }).click()
+    assert.equal(await card.isVisible(), false)
+    await page.locator('#back').click()
+    assert.equal(await page.locator('#answers').isVisible(), true)
+    assert.deepEqual(faults, [], phone ? 'on a phone' : 'on a computer')
+    await close()
+  }
+
+  // With the keyboard only.
+  {
+    const { page, faults, close } = await open(deck.url + '#s4')
+    await picture(page)
+    const title = page.locator('#headline')
+    assert.equal(await title.textContent(), texts[3], 'A link opens its slide')
+    assert.ok(await page.locator('#next').isDisabled())
+    await page.keyboard.press('ArrowLeft')
+    assert.equal(await title.textContent(), texts[2])
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'headline')
+    await page.keyboard.press('ArrowRight')
+    // In the picture, the arrow keys go from one capability to the next one, and not to another slide.
+    await page.locator('#map .cv-stage').focus()
+    await page.keyboard.press('ArrowLeft')
+    assert.equal(await title.textContent(), texts[3], 'Also while the picture moves')
+    await page.waitForFunction(() => !document.querySelector('#map .cv-old'))
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Enter')
+    assert.equal(await title.textContent(), texts[3])
+    assert.ok((await page.locator('#card h2').textContent()).length > 3)
+    await page.keyboard.press('Escape')
+    assert.equal(await page.locator('#card').isVisible(), false)
+    await page.keyboard.press('/')
+    await page.keyboard.type('zzz')
+    assert.match(await page.locator('#hits').textContent(), /No capability has this name/)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    assert.ok(await page.locator('#answers').isVisible(), 'Escape goes back to all answers')
+    await page.keyboard.press('ArrowRight')
+    assert.equal(await title.textContent(), texts[0])
+    // Each control has a name, and the headings have an order.
+    const bad = await page.evaluate(() =>
+      [...document.querySelectorAll('button, input, select, [role=application]')]
+        .filter((e) => e.checkVisibility())
+        .filter((e) => !(e.textContent.trim() || e.getAttribute('aria-label') || e.labels?.length))
+        .map((e) => e.outerHTML.slice(0, 80)),
+    )
+    assert.deepEqual(bad, [])
+    assert.deepEqual(faults, [])
+    await close()
+  }
+
+  // One slide on each page of paper, after a page with all headlines, also from a dark page.
+  for (const theme of ['light', 'dark']) {
+    const { url } = theme === 'light' ? deck : made('dark', 'retail-bank', views, { theme })
+    const { page, faults, close } = await open(url)
+    for (const paper of ['A4', 'Letter']) {
+      const bytes = await page.pdf({ format: paper, landscape: true, printBackground: true })
+      const pages = bytes.toString('latin1').match(/\/Type\s*\/Page\b/g).length
+      assert.equal(pages, views.length + 1, `${paper}, ${theme}`)
+    }
+    assert.equal(await page.locator('#paper section').count(), 0, 'The paper goes away again')
+    assert.deepEqual(faults, [])
+    await close()
+  }
+
+  // A closed frame has no address of its own and no storage.
+  {
+    const { page, faults, close } = await open()
+    await page.setContent('<iframe sandbox="allow-scripts" style="width:1100px;height:800px"></iframe>')
+    await page.evaluate((html) => (document.querySelector('iframe').srcdoc = html), deck.html)
+    const frame = page.frameLocator('iframe')
+    await frame.locator('#answers a').nth(3).click()
+    await frame.locator('#map svg text').first().waitFor()
+    await frame.locator('#next').isDisabled()
+    await frame.locator('#before').click()
+    assert.equal(await frame.locator('#headline').textContent(), texts[2])
+    await frame.locator('#back').click()
+    assert.ok(await frame.locator('#answers').isVisible())
+    assert.deepEqual(faults, [], 'in a closed frame')
+    await close()
+  }
+
+  // Without scripts, such as in the preview of a mail program, the headlines are there, and a reason.
+  {
+    const { page, close } = await open(deck.url, { javaScriptEnabled: false })
+    assert.deepEqual(await page.locator('#answers .say').allTextContents(), texts)
+    assert.ok(await page.getByText('The pictures need JavaScript').isVisible())
+    await close()
+  }
+
+  // One slide has no list. Its headline is the title of the page.
+  {
+    const { url, slides } = made('one', 'retail-bank', ['iris'])
+    const { page, faults, close } = await open(url)
+    await picture(page)
+    assert.equal(await page.locator('h1').textContent(), slides[0].headline)
+    assert.equal(await page.locator('#answers').count(), 0)
+    assert.deepEqual(faults, [])
+    await close()
+  }
+
+  // A large model: 3,073 capabilities and 6 slides.
+  {
+    const large = ['territory', 'iris', 'relief', 'outage', 'map', 'patchwork']
+    const { url, slides, html } = made('large', 'universal-bank', large)
+    const { page, faults, close } = await open()
+    const begin = Date.now()
+    await page.goto(url)
+    await page.waitForFunction(() => document.body.classList.contains('live'))
+    const list = Date.now() - begin
+    const click = Date.now()
+    await page.locator('#answers a').nth(4).click()
+    await picture(page)
+    const first = Date.now() - click
+    assert.ok(list < 2000 && first < 2000, `${list} ms for the list, and ${first} ms for a picture`)
+    // The picture shows a high level. The name of a capability deep inside opens the part where it is.
+    await page.locator('#find').fill('card fraud')
+    const name = (await page.locator('#hits li').first().textContent()).slice(0, 12)
+    await page.keyboard.press('Enter')
+    await page.waitForFunction((n) => document.querySelector('#card').textContent.includes(n), name)
+    assert.match(await page.locator('#changed').textContent(), /You changed the picture/)
+    await page.locator('#changed button').click()
+    // Open a part from the card, as a person on a phone does.
+    await page.locator('#find').fill('Payments')
+    await page.keyboard.press('Enter')
+    await page.locator('#card').getByRole('button', { name: 'Open this part' }).click()
+    await page.waitForFunction(() => /Payments/.test(document.querySelector('#map .cv-path').textContent))
+    await page.locator('#next').click()
+    assert.equal(await page.locator('#headline').textContent(), slides[5].headline)
+    assert.deepEqual(faults, [])
+    await close()
+    const size = (html.length / 1e6).toFixed(1)
+    console.log(
+      `A deck of 6 slides from 3,073 capabilities: ${size} MB, ready in ${list} ms, a picture in ${first} ms.`,
+    )
+  }
+  console.log(
+    'The page of a deck works on a computer, on a phone, on paper, with keys only and in a closed frame.',
+  )
+} finally {
+  await browser.close()
+  rmSync(folder, { recursive: true, force: true })
+}
