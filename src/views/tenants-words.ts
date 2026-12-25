@@ -353,9 +353,9 @@ export function legend(c: Context, t: Tones, homes: Homes, chosen: Tenant | unde
   if (chosen) art('Floor of ' + chosen.name, 24, rect(1, 5, 22, 12, { fill: t.chosen }))
   else
     art(
+      // One short sentence, because a second row of the legend takes the room of the names.
       'One floor is one system' +
-        (seen.long ? ', also through many houses' : '') +
-        (seen.thin ? ' (thin: no room for a name)' : ''),
+        (seen.thin ? ' (thin: no room for a name)' : seen.long ? ', also through many houses' : ''),
       seen.long ? 42 : 24,
       rect(1, 3, seen.long ? 40 : 22, 16, { fill: wall }),
       seen.thin && [4.4, 7.4].map((y) => rect(3, y, seen.long ? 36 : 18, 2, { fill: t.pane })),
@@ -409,7 +409,7 @@ export function legend(c: Context, t: Tones, homes: Homes, chosen: Tenant | unde
     )
   if (houses.some((h) => h.floors && h.vacant.length))
     art(
-      'Dark window at the base: a part with no system',
+      'Dark window: a part with no system',
       24,
       rect(1, 7, 22, 9, { fill: wall }),
       rect(4, 9, 6, 5, { fill: t.cellar }),
