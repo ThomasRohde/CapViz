@@ -63,6 +63,8 @@ export interface Table {
   title?: string
   /** False when the sheet has no row with names. */
   named: boolean
+  /** True when no word in the row with the names is usual for a column, so it can also be data. */
+  unsure: boolean
   /** Rows that are not data: notes below the list, and the names of the columns again. */
   left: { row: number; text: string }[]
 }
@@ -156,8 +158,8 @@ function namesOf(sheet: Sheet, found: number) {
   return { first, last, width, names }
 }
 
-/** Read a sheet as a table. Without a `row` for the names, CapViz finds it. */
-export function tableOf(sheet: Sheet, text = false): Table | undefined {
+/** Read a sheet as a table. `data` is true when a person tells that the first row has no names of columns. */
+export function tableOf(sheet: Sheet, text = false, data = false): Table | undefined {
   let found = findHeader(sheet).row
   if (found < 0) {
     // One row can be all that there is.
@@ -167,9 +169,8 @@ export function tableOf(sheet: Sheet, text = false): Table | undefined {
   const full = sheet.rows.findIndex((r) => r.some(Boolean))
   const cellsBelow = (y: number) => sheet.rows.slice(y + 1, y + 2000).filter((r) => r.some(Boolean))
   // Rows without names: the first row looks like the ones below it.
-  const named =
-    sheet.rows[found].some((c) => isHeading(oneLine(c))) ||
-    !looksLikeData(sheet.rows[full], cellsBelow(full))
+  const known = sheet.rows[found].some((c) => isHeading(oneLine(c)))
+  const named = !data && (known || !looksLikeData(sheet.rows[full], cellsBelow(full)))
   if (!named) found = full
   const heads = named ? namesOf(sheet, found) : undefined
   const first = heads?.first ?? found
@@ -244,6 +245,7 @@ export function tableOf(sheet: Sheet, text = false): Table | undefined {
     lines: rows.map(({ row, cells }) => ({ sheet, row, at, cells: at.map((x) => cells[x] ?? '') })),
     ...(title ? { title } : {}),
     named,
+    unsure: named && !known,
     left,
   }
 }

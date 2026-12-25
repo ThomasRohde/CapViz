@@ -200,7 +200,7 @@ export function connect(given: Joining) {
     if (isValues) {
       for (const c of [...given.columns.map((o) => o.key), 'id', 'name', 'children']) if (c) reader.keep(c)
       const found = free.map((x) => reader.read(x, side.wish(x)))
-      twice(given, prefix, table, ids, found)
+      rowsOfOne(given, prefix, table, ids, found, total)
       const others = [...given.columns, ...known]
       for (const c of found) {
         const loser = mainRole(given, prefix, sheet, c, others)
@@ -668,40 +668,72 @@ function direction({ ask }: Joining, prefix: string, side: Side, shape: Shape, p
   )
 }
 
-/** More rows for one capability on a sheet with values. The model has one value for each. */
-function twice({ ask, outline }: Joining, prefix: string, table: Table, ids: (string | undefined)[], columns: readonly Column[]) {
+/**
+ * One capability in more than one row, with other values in each. The model has one value for each capability, so the
+ * amounts are added, or one row counts.
+ */
+export function rowsOfOne(
+  { ask, outline }: Pick<Joining, 'ask' | 'outline'>,
+  prefix: string,
+  table: Table,
+  ids: readonly (string | undefined)[],
+  columns: readonly Column[],
+  total: (values: Numbers) => number,
+) {
   const rows = new Map<string, number[]>()
-  ids.forEach((id, y) => id !== undefined && rows.set(id, [...(rows.get(id) ?? []), y]))
+  ids.forEach((id, y) => {
+    if (id !== undefined) rows.set(id, [...(rows.get(id) ?? []), y])
+  })
   const more = [...rows].filter(([, list]) => list.length > 1)
-  const sums = columns.filter((c) => c.use === 'number' && (c.role === 'cost' || c.role === 'people' || c.measure?.aggregate === 'sum'))
   if (!more.length) return
-  const sheet = table.sheet.name
+  const values = (c: Column, list: readonly number[]) => new Set(list.flatMap((y) => c.values[y] ?? []))
+  const other = columns.filter((c) => !c.list && c.use !== 'skip' && c.use !== 'needs' && c.use !== 'feeds')
+  const numbers = other.filter((c) => c.use !== 'text' && more.some(([, list]) => values(c, list).size > 1))
+  if (!numbers.length) return
+  const sums = numbers.filter((c) => c.use === 'number' && (/^(cost|people)$/.test(c.role ?? '') || c.measure?.aggregate === 'sum'))
+  const found = more.filter(([, list]) => numbers.some((c) => values(c, list).size > 1))
+  const sheet = table.sheet.name || undefined
+  /** The values of a column with one choice. All rows of a capability get the same value. */
+  const settled = (c: Column, choice: string) => {
+    const out = [...c.values]
+    for (const [, list] of more) {
+      const filled = list.filter((y) => c.values[y] !== undefined)
+      if (filled.length < 2) continue
+      const value =
+        choice === 'sum' && sums.includes(c)
+          ? Number(filled.reduce((a, y) => a + (c.values[y] as number), 0).toPrecision(12))
+          : c.values[choice === 'first' ? filled[0] : filled.at(-1)!]
+      for (const y of list) out[y] = value
+    }
+    return out
+  }
+  const gives = (choice: string) =>
+    sums[0] ? { gives: `Total ${number(total(settled(sums[0], choice) as Numbers))} in ${cut(sums[0].name)}` } : {}
   const chosen = ask.add(
     {
       id: prefix + 'rows:twice',
       sheet,
       weight: 'ask',
-      text: `${many(more.length, 'capability has', 'capabilities have')} more than one row on ${sheet}`,
-      examples: more.slice(0, 5).map(([id, list]) => ({ from: outline.places.get(id)!.name, where: 'Rows ' + listed(list.map((y) => String(table.lines[y].row + 1))) })),
-      count: more.length,
+      text: `${many(found.length, 'capability has', 'capabilities have')} more than one row${sheet ? ' on ' + sheet : ''}, with other values in ${listed(numbers.map((c) => cut(c.name)), 3)}`,
+      examples: found.slice(0, 5).map(([id, list]) => ({
+        from: outline.places.get(id)!.name,
+        where: 'Rows ' + listed(list.map((y) => String(table.lines[y].row + 1))),
+      })),
+      count: found.length,
       choices: [
-        ...(sums.length ? [{ id: 'sum', label: `Add the amounts in ${listed(sums.map((c) => cut(c.name)))}, and use the last row for the rest` }] : []),
-        { id: 'last', label: 'Use the last row' },
-        { id: 'first', label: 'Use the first row' },
+        ...(sums.length
+          ? [{ id: 'sum', label: `Add the amounts in ${listed(sums.map((c) => cut(c.name)), 3)}. For the rest, use the last row`, ...gives('sum') }]
+          : []),
+        { id: 'last', label: 'Use the last row', ...gives('last') },
+        { id: 'first', label: 'Use the first row', ...gives('first') },
       ],
     },
     sums.length ? 'sum' : 'last',
   )
-  for (const c of columns)
-    for (const [, list] of more) {
-      const filled = list.filter((y) => c.values[y] !== undefined)
-      if (filled.length < 2 || c.list) continue
-      const add = chosen === 'sum' && sums.includes(c)
-      const value = add
-        ? Number(filled.reduce((a, y) => a + (c.values[y] as number), 0).toPrecision(12))
-        : c.values[chosen === 'first' ? filled[0] : filled.at(-1)!]
-      for (const y of list) c.values[y] = value
-    }
+  for (const c of other) {
+    c.values = settled(c, chosen)
+    if (sums.includes(c)) c.says = c.says.replace(/total -?[\d.,]*\d/, 'total ' + number(total(c.values as Numbers)))
+  }
 }
 
 /** A sheet and the main sheet can both have the maturity. A view uses one of them. */

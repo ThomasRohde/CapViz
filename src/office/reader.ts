@@ -7,12 +7,12 @@ import { plain } from '../model/words.js'
 import { amountOf } from './amounts.js'
 import { Reader, settleRoles } from './columns.js'
 import type { Column, Scope, Wish } from './columns.js'
-import { connect, lookupWords } from './connect.js'
+import { connect, lookupWords, rowsOfOne } from './connect.js'
 import { findHeader, tableOf } from './grid.js'
 import type { Table } from './grid.js'
 import { Outline, repeatsTree, testOf } from './outline.js'
 import type { Numbers } from './outline.js'
-import { listed, many, Questions } from './questions.js'
+import { cut, listed, many, Questions } from './questions.js'
 import { describe, finish, tellEmpty, tellRows } from './tell.js'
 import { treeOf } from './tree.js'
 import type { Tree } from './tree.js'
@@ -80,6 +80,27 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
       'empty-table',
       text ? 'The table has no rows' : 'The workbook has no sheet with rows',
     )
+
+  if (table.unsure) {
+    const words = table.names.map((n) => cut(n, 30))
+    const alone = table.names.length === 1
+    const chosen = ask.add(
+      {
+        id: 'rows:heading',
+        sheet: main.name || undefined,
+        weight: 'ask',
+        text: `The first row can have the names of the columns, or a capability: ${listed(words)}`,
+        examples: words.slice(0, 5).map((from) => ({ from })),
+        count: 1,
+        choices: [
+          { id: 'names', label: 'It has the names of the columns' },
+          { id: 'data', label: 'It is a row of the list' },
+        ],
+      },
+      alone ? 'data' : 'names',
+    )
+    if (chosen === 'data') table = tableOf(main, text, true)!
+  }
 
   // Sheets with the same columns are parts of one list, or versions of it.
   const parts: Table[] = []
@@ -150,7 +171,7 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
         (main.empty === 1 ? ' formula has' : ' formulas have') +
         ' no result in the file. Open the workbook in Excel and save it again',
     })
-  if (!table.named)
+  if (!table.named && !ask.list.some((q) => q.id === 'rows:heading'))
     say('The first row looks like data, so the columns have the names Column 1, Column 2 and so on')
 
   const wishes = own(plan.columns, main.name)
@@ -196,6 +217,7 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
     columns.push(column)
     readings.push(about(x) as ColumnReading)
   })
+  rowsOfOne({ ask, outline }, '', table, tree.ids, columns, sum)
   settleRoles(columns, scope, wishes as Record<string, Wish> | undefined)
 
   // The model.

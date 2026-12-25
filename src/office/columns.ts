@@ -342,7 +342,9 @@ export class Reader {
     // Without this, the names in the column become a list.
     if (!measure.type && setRole(key) && !guessRole(key, undefined)) measure.type = use
     if (measure.type === 'text' && guessRole(key, undefined)) measure.role = ''
-    const own = use === 'category' ? role : undefined
+    const own = use === 'category' && !adding(role) ? role : undefined
+    // The name can give a role that the values do not have, such as the cost for `Cost type`.
+    if (use === 'category' && own !== guessRole(key, undefined)) measure.role = own ?? ''
     return {
       ...base,
       key,
@@ -416,7 +418,6 @@ export class Reader {
     if (forms.size) {
       const after = before - forms.size
       const rows = names.parts.flatMap((p, i) => (p?.names.some((n) => forms.has(bare(n))) ? [i] : []))
-      const what = listLabel(key).toLowerCase()
       const chosen = ask.add(
         {
           id: this.id(key, 'same'),
@@ -429,9 +430,9 @@ export class Reader {
             {
               id: 'one',
               label: 'Read the forms of a name as one name',
-              gives: many(after, 'name') + ' in ' + what,
+              gives: many(after, 'name'),
             },
-            { id: 'keep', label: 'Keep each form', gives: many(before, 'name') + ' in ' + what },
+            { id: 'keep', label: 'Keep each form', gives: many(before, 'name') },
           ],
         },
         'one',
@@ -557,12 +558,16 @@ export class Reader {
     const values = moments.map((m) => m && ((last && m.end) || m.start))
     this.lost(x, cells, values, 'date')
     const sorted = values.filter((v) => v !== undefined).sort()
+    const measure: MeasureInput = {
+      ...(setRole(key) || !sorted.length ? { type: 'date' } : {}),
+      ...(role !== guessRole(key, undefined) ? { role: role ?? '' } : {}),
+    }
     return {
       ...base,
       key,
       use: 'date',
       ...(role ? { role } : {}),
-      ...(setRole(key) || !sorted.length ? { measure: { type: 'date' } } : {}),
+      ...(Object.keys(measure).length ? { measure } : {}),
       values,
       says: sorted.length ? `dates from ${sorted[0]} to ${sorted.at(-1)}` : 'no dates in ' + table.names[x],
     }
@@ -643,8 +648,10 @@ export class Reader {
     }
     // One 44 in a scale from 1 to 5 makes all other values look low.
     const inside = numbers.filter((v) => v >= 1 && v <= 5).length
-    const scale =
-      h.scale ?? (!percent && inside >= numbers.length * 0.95 && inside > 10 ? [1, 5] : undefined)
+    const five =
+      (inside >= numbers.length * 0.95 && inside > 10) ||
+      (inside >= numbers.length * 0.7 && inside > 2 && numbers.every((v) => v <= 5 || v > 10))
+    const scale = h.scale ?? (!percent && five ? [1, 5] : undefined)
     if (scale && !percent) {
       const [low, high] = [h.scale ? scale[0] : Math.min(0, scale[0]), scale[1]]
       const out = values.flatMap((v, i) => (v !== undefined && (v < low || v > high) ? [i] : []))
@@ -814,7 +821,7 @@ export class Reader {
       h.unit ??
       (percent > good / 2
         ? '%'
-        : [words, currency].filter(Boolean).join(' ') || (word && word !== role ? word : undefined))
+        : [words, currency].filter(Boolean).join(' ') || (word && word !== role && word !== h.base.toLowerCase() ? word : undefined))
     const unit = (before = '') => (text ? before + text : '')
 
     /** The larger or the smaller number of a text with two meanings. */

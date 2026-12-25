@@ -4,6 +4,7 @@ import { blank, codeOf, depthOf, detectColumns, fromTable, upper } from '../mode
 import type { Row, TableOptions } from '../model/table.js'
 import type { CapabilityInput } from '../model/types.js'
 import { plain } from '../model/words.js'
+import { ident } from './columns.js'
 import { oneLine } from './grid.js'
 import type { Line, Table } from './grid.js'
 import { cut, listed, many } from './questions.js'
@@ -214,16 +215,21 @@ export function treeOf({ table, ask, given, plan }: TreeSource): { tree: Tree; t
       : rows
     const found = { ...detectColumns(seen), ...given }
     const wanted = plan && table.names.find((n) => Object.hasOwn(plan, n) && plan[n].use === 'id')
-    return wanted ? { ...found, id: wanted } : found
+    if (wanted) return { ...found, id: wanted }
+    // `Nr.` is an ID when it has the place in the tree, such as 1.2. The number of a row changes each month.
+    const number = table.headings.findIndex(
+      (h, x) => ident.test(h.base) && !hidden.has(table.names[x]) && isCoded(table, x),
+    )
+    return found.id || number < 0 ? found : { ...found, id: table.names[number] }
   }
   let options = find()
-  options = levelColumn(table, options, ask, sheet, plan)
   const at = (name: string | undefined) => (name === undefined ? -1 : table.names.indexOf(name))
   const nameColumns = () =>
     (options.levels ?? (options.label ? [options.label] : [])).map(at).filter((x) => x >= 0)
   const before = table.lines.length
   const totals = takeTotals(table, nameColumns(), at(options.id))
   if (totals.length && before !== table.lines.length && !own && table.lines.length) options = find()
+  options = levelColumn(table, options, ask, sheet, plan)
 
   const uses: Tree['uses'] = new Map()
   const columns = nameColumns()
