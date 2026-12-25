@@ -1,6 +1,6 @@
 import { createAtlas, withIds } from '@trohde/capviz'
 import type { ModelInput, ReadingPlan } from '@trohde/capviz'
-import { el, plural, save, toast } from './dom.js'
+import { el, plural, save } from './dom.js'
 import {
   backupName,
   FileError,
@@ -16,7 +16,7 @@ import type { Beside, FileModel, Found } from './file-format.js'
 import type { Line, Told } from './line.js'
 import { cards, dropVersions, newId, pack, same, store, tooMany, unpack, versionsOf } from './store.js'
 import type { Card, Version } from './store.js'
-import { bytes, stamp } from './time.js'
+import { stamp } from './time.js'
 import { changes, inWords } from './versions.js'
 import type { Choice, Dispute, Work } from './work.js'
 
@@ -122,12 +122,12 @@ const sameSide = (a: Side, b: Side) => same(a.model, b.model) && same(a.extra ??
 
 /** What the rest of the page does for this part. */
 export interface FilePage {
-  /** Another model is open. */
-  arrived(): void
   /** Open a model of this browser. */
   open(id: string): Promise<void>
   /** Read a file that is not of Atlas, such as a workbook. */
   other(file: File): void
+  /** Say one sentence at a place that the user sees now. */
+  say(text: string): void
 }
 
 /** How the browser keeps the data. */
@@ -391,7 +391,9 @@ export class SharedFiles {
       await work.flush()
       await learn()
       if (words !== 'No changes')
-        toast('Another person or computer changed this model: ' + words + '. Atlas took it from ' + file)
+        this.page.say(
+          'Another person or computer changed this model: ' + words + '. Atlas took it from ' + file,
+        )
       return (await this.owes(id, link)) ? 'write' : 'same'
     }
     // Both sides changed.
@@ -407,7 +409,8 @@ export class SharedFiles {
       this.at = this.snap()
       await work.flush()
       await learn()
-      if (words !== 'No changes') toast('Atlas put the changes from ' + file + ' into your model: ' + words)
+      if (words !== 'No changes')
+        this.page.say('Atlas put the changes from ' + file + ' into your model: ' + words)
       return 'write'
     }
     const dispute: Dispute = {
@@ -577,7 +580,7 @@ export class SharedFiles {
     try {
       return await does()
     } catch (error) {
-      if (!closed(error)) toast(error instanceof Error ? error.message : String(error))
+      if (!closed(error)) this.page.say(error instanceof Error ? error.message : String(error))
       return undefined
     }
   }
@@ -617,7 +620,7 @@ export class SharedFiles {
     await this.keepLink(link)
     if (id === this.work.id) this.clean = null
     await this.sync(id)
-    toast('This model now lives in ' + handle.name + '. Atlas writes each change to it')
+    this.page.say('This model now lives in ' + handle.name + '. Atlas writes each change to it')
   }
 
   /** The file as a download. The same file opens again on another computer. */
@@ -641,7 +644,9 @@ export class SharedFiles {
         this.put('copy')
       }
     }
-    toast('The file ' + name + ' has the model and its versions. Open it with Atlas on another computer')
+    this.page.say(
+      'The file ' + name + ' has the model and its versions. Open it with Atlas on another computer',
+    )
     return true
   }
 
@@ -662,9 +667,9 @@ export class SharedFiles {
       if (!link?.handle) return
       const answer = (await link.handle.requestPermission?.(mode)) ?? 'granted'
       if (answer !== 'granted')
-        return toast('The browser did not get your permission. Your changes stay in this browser')
+        return this.page.say('The browser did not get your permission. Your changes stay in this browser')
       await this.sync()
-      if (this.state === 'same') toast('The model and ' + link.name + ' are the same again')
+      if (this.state === 'same') this.page.say('The model and ' + link.name + ' are the same again')
     })
   }
 
@@ -796,7 +801,7 @@ export class SharedFiles {
       this.loose.delete(id)
       await this.keepLink(link)
       await this.page.open(id)
-      toast(
+      this.page.say(
         handle
           ? 'This model lives in ' + link.name + '. Atlas writes each change to it'
           : 'Atlas opened the model with its ' + plural(beside.versions.length, 'version'),
@@ -820,7 +825,8 @@ export class SharedFiles {
     if (!mine) return
     const before = mine.side.model
     const answer = await this.bring(link, mine, one, '')
-    if (answer === 'same' && same(before, work.model)) toast('This file and your model are the same')
+    if (answer === 'same' && same(before, work.model))
+      this.page.say('This file and your model are the same')
     this.put('copy')
   }
 
@@ -842,7 +848,11 @@ export class SharedFiles {
       const text = JSON.stringify(head).slice(0, -1) + ',"models":[' + models.join(',') + ']}'
       save(backupName + '-' + day + '.json', new Blob([text], { type: 'application/json' }))
       await store.put([['files', 'backup', { at: Date.now() }]])
-      toast('The backup has ' + plural(list.length, 'model') + ' with all versions, ' + bytes(text.length))
+      this.page.say(
+        'The backup has ' +
+          plural(list.length, 'model') +
+          ' with all versions. It is in your downloads, and Open a file reads it back',
+      )
       return true
     })
   }
@@ -853,7 +863,6 @@ export class SharedFiles {
     let came = 0,
       equal = 0
     const copies: string[] = []
-    let last = ''
     for (const { model, beside } of all) {
       const had = beside.id ? await store.get<Card>('cards', beside.id) : undefined
       const stored = had && (await store.get<ModelInput>('models', had.id))
@@ -862,7 +871,6 @@ export class SharedFiles {
         if (had.gone) {
           await this.work.bin(had.id, false)
           came++
-          last = had.id
         } else equal++
         continue
       }
@@ -871,7 +879,6 @@ export class SharedFiles {
       await this.add({ model: { ...model, name }, beside }, id, { name })
       if (had) copies.push(name)
       else came++
-      last = id
     }
     const says = [
       came && plural(came, 'model') + ' came back',
@@ -884,13 +891,9 @@ export class SharedFiles {
           ' beside yours',
       bad.length && 'Atlas cannot read ' + bad.slice(0, 3).join(', '),
     ].filter(Boolean)
-    this.said = says.join('. ') + '.'
     for (const f of this.watchers) f()
-    toast(says.join('. '))
-    return void last
+    this.page.say(says.join('. '))
   }
-  /** What the last backup brought. */
-  said = ''
 
   /** Ask the browser to keep the data. Some browsers ask the user, so this comes after a step of the user. */
   async ask(): Promise<boolean> {

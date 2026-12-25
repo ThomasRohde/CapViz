@@ -272,17 +272,17 @@ export class Shelf {
     if (id !== this.work.id) await this.act.open(id)
   }
   private file() {
-    const before = this.work.id
-    void this.files.open()?.then(() => {
-      // A model of Atlas opens by itself. Another file goes to its own dialog.
-      if (this.work.id !== before || get<HTMLDialogElement>('own').open) this.dialog.close()
-      else if (this.files.said) this.say(this.files.said)
-      this.files.said = ''
-    })
+    void this.files.open()
+  }
+  close() {
+    this.dialog.close()
+  }
+  get shown() {
+    return this.dialog.open
   }
 
-  /** Say what happened, with a way back. */
-  private say(text: string, back?: () => Promise<void>) {
+  /** Say what happened, with a way back. A message of the page itself is behind this dialog. */
+  say(text: string, back?: () => Promise<void>) {
     this.said.replaceChildren(
       text,
       ...(back
@@ -512,15 +512,14 @@ export class Shelf {
     const { promised, used, backup } = await files.safety()
     if (!box.isConnected || !mine.length) return
     const live = mine.filter((c) => this.links.get(c.id)?.live).length
-    const act = (key: string, label: string, run: () => Promise<string>) =>
+    const act = (key: string, label: string, run: () => Promise<unknown>) =>
       el(
         'button',
         {
           type: 'button',
           'data-key': key,
           onclick: async () => {
-            const says = await run()
-            if (says) this.say(says)
+            await run()
             await this.safe()
           },
         },
@@ -558,15 +557,15 @@ export class Shelf {
       el(
         'p',
         { class: 'sh-does' },
-        act('backup', 'Download a backup of all models', async () =>
-          (await files.backup()) ? 'The backup is in your downloads. Open it with Open a file.' : '',
-        ),
+        act('backup', 'Download a backup of all models', () => files.backup()),
         store.lasting &&
           !promised &&
           act('promise', 'Ask the browser to keep them', async () =>
-            (await files.ask())
-              ? 'The browser promised to keep your models.'
-              : 'The browser said no. It often says yes later, when you use Atlas more or install it. Until then, keep a backup.',
+            this.say(
+              (await files.ask())
+                ? 'The browser promised to keep your models.'
+                : 'The browser said no. It often says yes later, when you use Atlas more. Until then, keep a backup.',
+            ),
           ),
         el(
           'small',

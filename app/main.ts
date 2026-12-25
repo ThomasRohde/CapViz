@@ -122,10 +122,14 @@ const own = new Own((data) => {
 })
 const line = new Line()
 const live = new SharedFiles(work, line, {
-  arrived,
-  open: change,
+  open: (id) => {
+    shelf.close()
+    return change(id)
+  },
+  say: (text) => (shelf.shown ? shelf.say(text + '.') : toast(text)),
   // The dialog for all other files takes a file that the user drops.
   other: (file) => {
+    shelf.close()
     const dataTransfer = new DataTransfer()
     dataTransfer.items.add(file)
     dispatchEvent(new DragEvent('drop', { dataTransfer, cancelable: true }))

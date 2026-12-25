@@ -2,7 +2,7 @@ import { browser } from '../tools/browser.mjs'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { createAtlas } from '../dist/capviz.js'
 
 // The home of the models: the page with all models, a new model, the versions, the file and the backup.
@@ -738,7 +738,9 @@ try {
       ([name, text]) => {
         const files = new DataTransfer()
         files.items.add(new File([text], name))
-        dispatchEvent(new DragEvent('drop', { dataTransfer: files, cancelable: true }))
+        document.body.dispatchEvent(
+          new DragEvent('drop', { dataTransfer: files, cancelable: true, bubbles: true }),
+        )
       },
       [name, text],
     )
@@ -796,6 +798,20 @@ try {
   await shows(home, 'Atlas cannot read Twins, A model without a name')
   assert.match(await saysOf(home), /^1 model came back/)
   assert.equal(await count(), all + 2)
+  // The page with all models is above the page, so it says the same itself.
+  await home.evaluate(() => {
+    window.showOpenFilePicker = async () => [
+      {
+        getFile: async () => new File(['{"name":"Half","ro'], 'half.capviz.json'),
+        name: 'half.capviz.json',
+      },
+    ]
+  })
+  assert.equal(await home.locator('#own[open]').count(), 0)
+  await shelf(home)
+  await home.click('.sh-head >> text=Open a file')
+  await home.waitForSelector('.sh-said >> text=The file is not complete')
+  await home.keyboard.press('Escape')
   // A normal model still goes to the dialog for all files.
   await drop(home, 'names.json', '{"name":"Names","roots":[{"name":"A"},{"name":"B"}]}')
   await home.waitForSelector('#own[open] >> text=2 capabilities')
