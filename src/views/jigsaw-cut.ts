@@ -12,8 +12,18 @@ export interface Blank {
   rank: number
 }
 
-/** A line has two points. A knob has ten: the first point, and three curves with three points each. */
+/**
+ * A line has two points. A knob has ten: the first point, and three curves with three points each. A small knob
+ * has six: a line to its neck, one curve, and a line. Nobody sees the difference, and the file is much smaller.
+ */
 type Edge = Point[]
+/** The place where a knob is farthest from its line, or undefined for a line. */
+export function tipOf(e: Edge): Point | undefined {
+  if (e.length < 3) return undefined
+  if (e.length > 6) return e[4]
+  const [, a, b, c, d] = e
+  return [0, 1].map((i) => (a[i] + d[i] + 3 * (b[i] + c[i])) / 8) as Point
+}
 interface Sides {
   top: Edge[]
   right: Edge[]
@@ -53,6 +63,17 @@ function edge(
   const [lean, lift, twist] = [vary(0.03), vary(0.02), vary(0.04)]
   const u = (k: number) => mid + (k + lean) * size
   const v = (k: number) => way * (k + lift) * size
+  if (size < 18) {
+    const bend = way * vary(0.05) * size
+    return [
+      at(lo, 0),
+      at(u(-1.05 * neck), bend),
+      at(u(-4.7 * neck - twist), v(3.7 * neck)),
+      at(u(4.7 * neck - twist), v(3.7 * neck)),
+      at(u(1.05 * neck), bend),
+      at(hi, 0),
+    ]
+  }
   return [
     at(lo, 0),
     at(lo + 0.2 * long, way * vary(0.05) * size),
@@ -146,23 +167,39 @@ export function saw(blanks: readonly Blank[], seed: string): Piece[] {
   })
 }
 
-/** One decimal is enough on a screen, and it keeps a file with a thousand pieces small. */
-const short = (v: number) => String(Math.round(v * 10) / 10)
-const pair = (p: Point) => short(p[0]) + ' ' + short(p[1])
-
-/** The edges of a piece as an SVG path. */
-const outline = (edges: readonly Edge[]) =>
-  'M' +
-  pair(edges[0][0]) +
-  edges.map((e) => (e.length > 2 ? 'C' : 'L') + e.slice(1).map(pair).join(' ')).join('') +
-  'Z'
+/**
+ * The edges of a piece as an SVG path. One decimal is enough on a screen. Each point is relative to the end of the
+ * curve before it, so its numbers are short: a picture can have some thousand pieces.
+ */
+function outline(edges: readonly Edge[]) {
+  // The numbers are tenths of a pixel, so that the small errors do not add up along the outline.
+  const tenth = ([x, y]: Point): Point => [Math.round(x * 10), Math.round(y * 10)]
+  const short = (v: number) => String(v / 10).replace(/^(-?)0\./, '$1.')
+  let at = tenth(edges[0][0])
+  let d = 'M' + short(at[0]) + ' ' + short(at[1])
+  const add = (command: string, points: readonly Point[]) => {
+    const to = points.map(tenth)
+    const numbers = to.flatMap(([x, y]) => [short(x - at[0]), short(y - at[1])])
+    d += command + numbers.reduce((a, v) => a + (v[0] === '-' ? '' : ' ') + v).trim()
+    at = to[to.length - 1]
+  }
+  for (const e of edges) {
+    if (e.length === 2) add('l', e.slice(1))
+    else if (e.length === 6) {
+      add('l', [e[1]])
+      add('c', e.slice(2, 5))
+      add('l', [e[5]])
+    } else for (let i = 1; i < e.length; i += 3) add('c', e.slice(i, i + 3))
+  }
+  return d + 'z'
+}
 /** Move each point of a piece, for example to turn it. */
 export const moved = (p: Piece, to: (q: Point) => Point) => outline(p.edges.map((e) => e.map(to)))
 
 /** The middle of a piece, away from the knobs that come into it from above and from below. */
 export function middleOf(p: Piece): Point {
   const { x, y, width, height } = p.box
-  const near = p.edges.flatMap((e) => (e.length > 2 ? [e[4]] : []))
+  const near = p.edges.map(tipOf).filter((q) => q !== undefined)
   const inside = near.filter(
     (q) => Math.abs(q[0] - x - width / 2) < width * 0.2 && q[1] > y && q[1] < y + height,
   )

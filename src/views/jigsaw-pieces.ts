@@ -5,7 +5,7 @@ import type { Box, Point } from '../scene/geometry.js'
 import { path } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { pick } from '../scene/theme.js'
-import { exact, middleOf, saw } from './jigsaw-cut.js'
+import { exact, middleOf, saw, tipOf } from './jigsaw-cut.js'
 import type { Blank, Piece } from './jigsaw-cut.js'
 import type { Icon } from './jigsaw-facts.js'
 import { iconPath } from './jigsaw-icons.js'
@@ -93,8 +93,9 @@ function inside(p: Piece): Box {
   const { x, y, width, height } = p.box
   let [x0, y0, x1, y1] = [x, y, x + width, y + height]
   for (const e of p.edges) {
-    if (e.length < 3) continue
-    const [a, top, b] = [e[0], e[4], e[9]]
+    const top = tipOf(e)
+    if (!top) continue
+    const [a, b] = [e[0], e[e.length - 1]]
     // An edge at the left or at the right has the same `x` at both ends.
     if (Math.abs(a[0] - b[0]) < 0.01) {
       if (a[0] < x + width / 2) x0 = Math.max(x0, top[0])
