@@ -83,6 +83,11 @@ export interface Asked {
   where?: string
   /** What CapViz found in the question: one part of the model, one capability, one system, a time. */
   about: readonly { kind: 'part' | 'capability' | 'item' | 'hours' | 'data'; text: string; id?: string }[]
+  /**
+   * The words that CapViz does not know, and that no name in the model has, such as `data centre`. The answers are not
+   * about them, so tell it to the person.
+   */
+  unknown?: readonly string[]
   /** The best one first. A view without its data comes last. */
   answers: readonly Answer[]
   /** The views that answer together, when no single view shows all parts of the question. */

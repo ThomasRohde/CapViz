@@ -1,9 +1,22 @@
 import type { Atlas } from '../model/atlas.js'
-import { support } from '../views/view.js'
-import type { Family } from '../views/view.js'
-import { views } from '../views/index.js'
+import type { ItemSet, Measure, Node } from '../model/types.js'
+import { detailed, reach } from '../scene/detail.js'
+import type { Detail } from '../scene/detail.js'
+import { viewOf, views } from '../views/index.js'
+import type { ViewId } from '../views/index.js'
+import { Data, support } from '../views/view.js'
+import type { Channel, Encoding, Family, Support, View } from '../views/view.js'
+import { ideasIn, isKnown, isNeutral, read, scores, split, stem } from './ask-words.js'
+import type { Word } from './ask-words.js'
+import { countIn, hoursIn, levelIn, monthIn, named, namesOf } from './ask-names.js'
+import type { Match } from './ask-names.js'
 import { doubts } from './doubts.js'
-import type { Asked, Suggestion } from './types.js'
+import { filterOf, find, wordsToFilter } from './filter.js'
+import { many } from './say.js'
+import type { Answer, Asked } from './types.js'
+import { words as notes } from './words.js'
+
+export { suggest } from './suggest.js'
 
 export interface AskOptions {
   /** The most answers. The default is 5. */
@@ -11,29 +24,519 @@ export interface AskOptions {
   family?: Family
 }
 
-/** Find the views that answer a question in the words of a person. Without a model, it looks at the words only. */
-export function ask(question: string, atlas?: Atlas, options: AskOptions = {}): Asked {
-  // For now: a simple comparison of words.
-  const words = question.toLowerCase().split(/[^\p{L}\p{N}]+/u)
-  const answers = views
-    .filter((v) => !options.family || v.family === options.family)
-    .map((v) => {
-      const s = atlas && support(atlas, v)
-      const own = `${v.question} ${v.title}`.toLowerCase().split(/[^\p{L}\p{N}]+/u)
-      return {
-        view: v.id,
-        question: v.question,
-        family: v.family,
-        score: words.filter((w) => w.length > 3 && own.includes(w)).length,
-        ready: s?.ready ?? true,
-        missing: s?.missing ?? [],
-        doubts: s?.ready ? doubts(atlas!, v, s) : [],
-      }
-    })
-    .filter((a) => a.score > 0)
-    .sort((a, b) => Number(b.ready) - Number(a.ready) || b.score - a.score)
-  return { question, about: [], answers: answers.slice(0, options.limit ?? 5) }
+/** The data that a question is about, by its role. A question often has two parts, such as money and quality. */
+const parts: Readonly<Record<string, readonly string[]>> = {
+  cost: ['money'],
+  maturity: ['good', 'weak'],
+  target: ['goal'],
+  importance: ['matter'],
+  units: ['who'],
+  systems: ['system'],
+  people: ['staff'],
+  links: ['need'],
+}
+/** The other roles that a question can ask for. They choose the data of a view, but they are no part of their own. */
+const more: Readonly<Record<string, readonly string[]>> = {
+  advantage: ['rival'],
+  risk: ['trouble'],
+  products: ['product'],
+  journeys: ['journey'],
+  programmes: ['project'],
+}
+const rolesOf = (ideas: ReadonlySet<string>, table: typeof parts) =>
+  Object.entries(table).flatMap(([role, list]) => (list.some((i) => ideas.has(i)) ? [role] : []))
+
+/** What a view shows only on request: the map writes the owners, and the territory map shows the maturity. */
+const onRequest: readonly { view: string; role: string; channel: string }[] = [
+  { view: 'map', role: 'units', channel: 'list' },
+  { view: 'territory', role: 'maturity', channel: 'color' },
+]
+const asks = (view: View, role: string) => onRequest.some((r) => r.view === view.id && r.role === role)
+/** Does the view show this part of a question? */
+const covers = (view: View, role: string) =>
+  view.channels.some((c) => (role === 'links' ? c.kind === 'links' : c.roles?.[0] === role)) ||
+  asks(view, role)
+
+/** The idea that an item brings to a question. */
+const ideaOf: Readonly<Record<string, string>> = {
+  units: 'who',
+  systems: 'system',
+  products: 'product',
+  journeys: 'journey',
+  programmes: 'project',
+}
+/** The views for a name alone, such as `Payment hub`, the best one first. */
+const alone: Readonly<Record<string, readonly ViewId[]>> = {
+  part: ['map', 'iris', 'territory'],
+  capability: ['compass', 'shockwave', 'outage'],
+  systems: ['outage', 'bedrock'],
+  products: ['periodic', 'receipt'],
+  journeys: ['transit', 'score', 'pinball'],
+  programmes: ['table', 'loom'],
+  units: ['patchwork', 'spectrum'],
+}
+const nameOf = ({ is }: Match) => (is.kind === 'item' ? is.item.name : is.node.name)
+const kindOf = ({ is }: Match) => (is.kind === 'item' ? (is.set.role ?? '') : is.kind)
+
+/** All that CapViz understands of a question, before it looks at one view. */
+interface Understood {
+  ideas: Set<string>
+  /** The roles of the data that the question is about. */
+  roles: string[]
+  names: Match[]
+  /** The columns of the data that the question names. */
+  columns: (Measure | ItemSet)[]
+  hours?: { hours: number; text: string }
+  /** The time of day when something begins, from 0 to 23. */
+  clock?: number
+  month?: { name: string; year?: string }
+  level?: Detail
+  count?: number
+  /** The thing that the question is about, when no name in the model has it. */
+  missing?: string
 }
 
-/** Questions that this model can answer now, each with its answer. The most useful ones come first. */
-export function* suggest(_atlas: Atlas): Generator<Suggestion> {}
+/** The columns that a question names with their own label, such as `Regulatory flag`. */
+function columnsIn(words: readonly Word[], atlas: Atlas): (Measure | ItemSet)[] {
+  const text = ` ${words.map((w) => w.stem || '-').join(' ')} `
+  const list = [...[...atlas.measures.values()].filter((m) => m.coverage > 0), ...atlas.sets.values()]
+  return list.filter((c) =>
+    [c.label, c.id].some((name) => {
+      const own = split(name).map(stem).join(' ')
+      return own.length > 2 && text.includes(` ${own} `)
+    }),
+  )
+}
+
+function understand(question: string, atlas: Atlas | undefined) {
+  const index = atlas && namesOf(atlas)
+  const words = read(question, index?.by, index?.words)
+  const ideas = ideasIn(words)
+  // A question about a failure, a sale or a need is about one thing, so a usual word can be its name.
+  const subject = ['fail', 'need', 'part', 'meet'].some((i) => ideas.has(i))
+  const names = atlas ? named(words, atlas, ideas, subject) : []
+  // `Risk` in the name of a domain says nothing about the view.
+  const taken = new Set(names.flatMap((n) => n.at))
+  const topic = words.filter((_, i) => !taken.has(i))
+  const own = ideasIn(topic)
+  for (const n of names) if (n.is.kind === 'item') own.add(ideaOf[n.is.set.role ?? ''] ?? 'item')
+  if (names.some((n) => n.is.kind !== 'item')) own.add('one')
+  // A named product or journey is a way through the organisation.
+  if (own.has('item') || names.some((n) => ['products', 'journeys'].includes(kindOf(n)))) own.add('thing')
+  const hours = hoursIn(question)
+  const month = monthIn(question)
+  if (hours) own.add('hours')
+  if (month) own.add('time')
+  const [, hour, , half] = /\bat (\d{1,2})(:00| ?o'?clock| ?(am|pm))\b/i.exec(question) ?? []
+  const clock =
+    hour === undefined ? undefined : (Number(hour) % (half ? 12 : 24)) + (/pm/i.test(half ?? '') ? 12 : 0)
+  const u: Understood = {
+    ideas: own,
+    // Skills and systems as a reason are the parts of one quality, and not two kinds of data.
+    roles: own.has('aspects') ? [] : rolesOf(own, parts),
+    names,
+    columns: atlas ? columnsIn(topic, atlas) : [],
+    hours,
+    clock,
+    month,
+    level: levelIn(question),
+    count: countIn(question),
+  }
+  return { words, topic, u }
+}
+
+/** The ideas in a question, such as `fail` or `money`, and the roles of the data that it is about. */
+export function topicsOf(question: string, atlas?: Atlas): { ideas: ReadonlySet<string>; roles: string[] } {
+  const { ideas, roles } = understand(question, atlas).u
+  return { ideas, roles }
+}
+
+/** The data that the question chooses for a view, when it is not the data that the view takes itself. */
+function encodingOf(view: View, u: Understood, atlas: Atlas): Record<string, string> {
+  const base = support(atlas, view).encoding
+  const out: Record<string, string> = {}
+  const wish = new Set([...u.roles, ...rolesOf(u.ideas, more)])
+  const measures = [...atlas.measures.values()].filter((m) => m.coverage > 0)
+  // The column that the person names comes before a column that only has the role.
+  const asked = new Set([
+    ...u.columns,
+    ...[...measures, ...atlas.sets.values()].filter((c) => c.role !== undefined && wish.has(c.role)),
+  ])
+  const bound = new Set(Object.values(base).flat())
+  const fits = (c: Channel) =>
+    [...asked].filter((x) => {
+      if (bound.has(x.id)) return false
+      const set = atlas.sets.get(x.id) === x
+      if (set !== (c.kind === 'set')) return false
+      if (set && c.accept && !c.accept(x as ItemSet)) return false
+      if (!set && !(c.types ?? ['number']).includes((x as Measure).type)) return false
+      return c.roles ? c.roles.includes(x.role ?? '') || c.any === true : u.columns.includes(x)
+    })
+  for (const c of view.channels) {
+    if (c.kind !== 'measure' && c.kind !== 'set') continue
+    const now = base[c.key]
+    const used = [...asked].some((x) => x.id === now)
+    // `Better than the market` is about the lead, and not about the maturity.
+    if (used || (c.roles && wish.has(c.roles[0]))) continue
+    const [best] = fits(c)
+    if (best) {
+      out[c.key] = best.id
+      bound.add(best.id)
+    }
+  }
+  for (const r of onRequest) {
+    if (r.view !== view.id || !u.roles.includes(r.role) || out[r.channel]) continue
+    const id = [...measures, ...atlas.sets.values()].find((x) => x.role === r.role)?.id
+    if (id !== undefined) out[r.channel] = id
+  }
+  // An item of another set, such as a product in the view of a journey.
+  for (const { is } of u.names)
+    if (is.kind === 'item')
+      for (const c of view.channels)
+        if (c.kind === 'set' && c.roles?.includes(is.set.role ?? '') && base[c.key] !== is.set.id)
+          if (!u.names.some((n) => n.is.kind === 'item' && n.is.set.id === base[c.key]))
+            if (c.accept?.(is.set) ?? true) out[c.key] = is.set.id
+  return out
+}
+
+/** The settings of one view for a question, and what a person must know about them. */
+interface Setting {
+  encode?: Encoding
+  params?: Record<string, string | number>
+  focus?: string
+  detail?: Detail
+  support: Support
+  notes: string[]
+}
+
+function settingOf(view: View, u: Understood, atlas: Atlas): Setting {
+  const encode = encodingOf(view, u, atlas)
+  let ready = support(atlas, view, encode)
+  if (!ready.ready && Object.keys(encode).length) {
+    // The choice of the person closes the view, so the view keeps its own data.
+    for (const k of Object.keys(encode)) delete encode[k]
+    ready = support(atlas, view)
+  }
+  const out: Setting = { support: ready, notes: [] }
+  if (Object.keys(encode).length) out.encode = encode
+  if (!ready.ready) return out
+  if (u.level !== undefined) out.detail = u.level
+  const params: Record<string, string | number> = {}
+  const node = u.names.find((n) => n.is.kind !== 'item')?.is.node
+  const range = (key: string, value: number, low: number, high: number) => {
+    params[key] = Math.max(low, Math.min(high, value))
+    if (value < low)
+      out.notes.push(`it shows ${many(low, 'hour')} at least, and the question is about less`)
+    if (value > high)
+      out.notes.push(
+        `it shows ${many(high, 'hour')} at most, and the question is about ${many(value, 'hour')}`,
+      )
+  }
+  if (view.id === 'outage' || view.id === 'shockwave') {
+    // These two look for the worst failure to find their own settings, and that is slow. So this does not ask them.
+    const set = atlas.sets.get(String(ready.encoding.systems))
+    const item = u.names.flatMap(({ is }) =>
+      is.kind === 'item' && is.set.id === set?.id ? [is.item] : [],
+    )[0]
+    if (view.id === 'outage' && item) params.system = `${set!.id}/${item.id}`
+    const timed = atlas.links.some((l) => l.delay !== undefined)
+    if (u.hours && view.id === 'outage') range('hours', u.hours.hours, 1, 48)
+    else if (u.hours && timed) range('hours', u.hours.hours, 0, 168)
+    if (view.id === 'outage' && u.clock !== undefined && u.ideas.has('fail')) params.start = String(u.clock)
+  }
+  if (node && view.follows && !params.system) {
+    params[view.follows] = node.id
+    if (out.detail === undefined) out.detail = depthFor(view, node, atlas, out)
+  }
+  const [first] = u.names
+  if (view.follows && !node && !params.system) {
+    // Without this, the person sees what happens when another thing stops, and does not know it.
+    if (first) out.notes.push(`it starts from one capability, and ${nameOf(first)} is not a capability`)
+    else if (u.missing)
+      out.notes.push(`no name in the model has "${u.missing}", so it starts from another capability`)
+  }
+  const wide = u.ideas.has('fail') || (u.ideas.has('need') && view.channels.some((c) => c.kind === 'links'))
+  const given = u.names.length || u.month || u.count || u.hours || u.roles.length
+  if (view.params && !view.follows && given) {
+    const drawn = detailed(atlas, view, size.width, size.height, out.detail, out.encode)
+    const s = support(drawn, view, out.encode)
+    if (s.ready) choose(view, u, new Data(drawn, view, s.encoding), params)
+  }
+  if (Object.keys(params).length) out.params = params
+  const inQuestion = u.names.filter((n) => n.is.kind === 'part')
+  if (view.id === 'division') {
+    // Only a complete domain can leave, so a smaller part shows its domain.
+    if (node && node.depth > 1) {
+      params.part = node.domain.id
+      out.params = params
+      out.notes.push(`it shows all of ${node.domain.name}, and ${node.name} is a part of it`)
+    }
+  } else if (inQuestion.length === 1 && !wide && !Object.values(params).includes(node!.id)) {
+    const { id } = inQuestion[0].is.node!
+    const inside = support(atlas.with({ focus: id }), view, out.encode)
+    if (inside.ready) {
+      out.focus = id
+      out.support = inside
+    }
+  }
+  return out
+}
+
+const size = { width: 1200, height: 800 }
+
+/**
+ * The level of a picture about one capability. A picture at a higher level is about the group round it, and at a
+ * deeper level some views show only the first capability of a group. Both would be another answer.
+ */
+function depthFor(view: View, node: Node, atlas: Atlas, out: Setting): Detail | undefined {
+  const drawn = detailed(atlas, view, size.width, size.height, undefined, out.encode)
+  const there = drawn.find(node.id)
+  // The outage stops a full group, but it cannot stop a part of one box.
+  if (there && (!there.children.length || view.id === 'outage')) return undefined
+  const last = reach(atlas, view)
+  if (node.depth > last) out.notes.push(`it shows ${node.name} together with the group round it`)
+  return Math.min(node.depth, last)
+}
+
+/** Find the options that the question names. */
+function choose(view: View, u: Understood, data: Data, params: Record<string, string | number>) {
+  for (const p of view.params!(data)) {
+    if (p.type === 'choice') {
+      const values = new Set(p.options.map((o) => o.value))
+      for (const { is } of u.names) {
+        const ids =
+          is.kind !== 'item'
+            ? [is.node.id]
+            : Object.entries(data.encoding).flatMap(([key, id]) =>
+                id === is.set.id ? [is.item.id, `${key}:${is.item.id}`, `${id}/${is.item.id}`] : [],
+              )
+        const found = ids.find((id) => values.has(id))
+        if (found !== undefined) {
+          params[p.key] = found
+          break
+        }
+      }
+      if (view.id === 'pinball' && p.key === 'by' && u.roles.includes('units')) params.by = 'units'
+      if (view.id === 'arrivals' && p.key === 'order' && u.roles.includes('importance'))
+        params.order = 'weight'
+    } else if (p.type === 'range') {
+      if (u.month && p.labels) {
+        const wish = u.month.name + (u.month.year ? ' ' + u.month.year : '')
+        const at = p.labels.findIndex((l) => l.startsWith(wish))
+        if (at >= 0) params[p.key] = p.min + at * p.step
+      }
+      if (view.id === 'balance' && p.key === 'left' && u.count) params.left = Math.min(p.max, u.count)
+    }
+  }
+}
+
+interface Ranked {
+  view: View
+  score: number
+  /** The score without the other parts of the question. */
+  alone: number
+}
+
+/** The views that fit the words, the best one first. */
+function ranked(
+  question: string,
+  topic: readonly Word[],
+  u: Understood,
+  listed: boolean,
+  family?: Family,
+): Ranked[] {
+  const fit = scores(topic, u.ideas)
+  const found = new Map(fit.map((x) => [x.view, x.score]))
+  // A list has its place on the map, also when its words are about no view.
+  if (listed) found.set('map', (found.get('map') ?? 0) + 2)
+  const best = Math.max(0, ...found.values())
+  const unknown = topic.filter((w) => w.stem && !w.known && !isNeutral(w.stem)).length
+  const known = topic.filter((w) => w.stem && isKnown(w.stem)).length
+  // One usual word between words that CapViz does not know is not enough, as in `What is the share price?` Then there
+  // are few answers, or none.
+  const clear = listed || fit.some((x) => x.clear)
+  let most = Infinity
+  const short = split(question).length <= 3
+  if (!clear && u.names.length && !short && !u.names.some((n) => n.full)) return []
+  if (!u.names.length && (!clear || (unknown && unknown >= known && best < 3))) {
+    if (best < (clear ? 1.5 : 2.5) || unknown > known) return []
+    most = 2
+  }
+  // `Payment hub` alone is also a question. `Payment hub sandwich` is not one.
+  for (const n of u.names)
+    if (best || n.full || short)
+      (alone[kindOf(n)] ?? []).forEach((id, i) =>
+        found.set(id, (found.get(id) ?? 0) + (best ? 1 : 6) - i * 0.5),
+      )
+  const { roles } = u
+  return views
+    .filter((v) => found.has(v.id) && (!family || v.family === family))
+    .map((view) => {
+      const own = found.get(view.id)!
+      // A view that shows one half of the question comes after a view that shows both.
+      // A part that needs an option counts a little less.
+      const shown = roles.reduce((a, r) => a + (asks(view, r) ? 0.7 : covers(view, r) ? 1 : 0), 0)
+      const score = roles.length > 1 ? (own + 2 * shown) * (0.3 + 0.7 * (shown / roles.length)) : own
+      return { view, score, alone: own }
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, most)
+}
+
+/** One view for each part of the question, when no view shows all parts. */
+function togetherFor(every: readonly Ranked[], roles: readonly string[], limit: number): Ranked[] {
+  if (roles.length < 2 || every.slice(0, limit).some(({ view }) => roles.every((r) => covers(view, r))))
+    return []
+  const out: Ranked[] = []
+  let open = [...roles]
+  while (open.length) {
+    const best = every
+      .filter((x) => !out.includes(x))
+      .map((x) => ({ x, new: open.filter((r) => covers(x.view, r)).length }))
+      .sort((a, b) => b.new - a.new || b.x.alone - a.x.alone)[0]
+    if (!best?.new) break
+    out.push(best.x)
+    open = open.filter((r) => !covers(best.x.view, r))
+  }
+  return out.length > 1 ? out : []
+}
+
+/** Find the views that answer a question in the words of a person. Without a model, it looks at the words only. */
+export function ask(question: string, atlas?: Atlas, options: AskOptions = {}): Asked {
+  const limit = options.limit ?? 5
+  const { words, topic, u } = understand(question, atlas)
+  const unknown = atlas ? strange(words, u) : []
+  if (!u.names.length) u.missing = unknown.find((x) => about(question, x))
+  // The filter tells which capabilities a question like `only the weak ones of Anna` wants.
+  const filter = atlas && !u.ideas.has('fail') ? wordsToFilter(question, atlas) : undefined
+  const every = ranked(question, topic, u, !!filter, options.family)
+  const isReady = (view: View) => !atlas || support(atlas, view).ready
+  const together = togetherFor(
+    every.filter((x) => isReady(x.view)),
+    u.roles,
+    limit,
+  )
+  const best = every[0]?.score ?? 0
+  // Views that fit much less than the best one are noise.
+  const rest = every.filter((x) => !together.includes(x) && x.score >= best * 0.2)
+  const mark = atlas && !filter ? markOf(u, atlas) : undefined
+  const used = new Set<string>()
+  const answers = [...together, ...rest].slice(0, limit + 4).map((x): Answer => {
+    const { view } = x
+    const base = { view: view.id, question: view.question, family: view.family }
+    const not = notes[view.id]?.not
+    const first = together.indexOf(x)
+    const score = first < 0 ? x.score : best * 2 + together.length - first
+    if (!atlas) return { ...base, score, ready: true, missing: [], doubts: [], ...(not && { not }) }
+    const { support: s, notes: own, ...look } = settingOf(view, u, atlas)
+    for (const id of Object.values(s.encoding).flat()) used.add(id)
+    const where = filter?.text ?? (look.focus || look.params || u.ideas.has('fail') ? undefined : mark)
+    const reasons = s.ready ? [...doubtsOf(view, s, look.encode, look.focus, atlas), ...own] : []
+    return {
+      ...base,
+      ...look,
+      ...(s.ready && where && { where }),
+      // A view with a doubt comes behind a view that fits as well. A view without its data comes last.
+      score: score * (s.ready ? (reasons.length ? 0.5 : 1) : 0.001),
+      ready: s.ready,
+      missing: s.missing,
+      doubts: reasons,
+      ...(not && { not }),
+    }
+  })
+  answers.sort((a, b) => b.score - a.score)
+  return {
+    question,
+    ...(filter && { where: filter.text }),
+    about: aboutOf(
+      answers.length ? u : { ...u, names: u.names.filter((n) => n.full) },
+      answers,
+      used,
+      atlas,
+    ),
+    ...(unknown.length && { unknown }),
+    answers: answers.slice(0, Math.max(limit, together.length)),
+    ...(together.length && { together: together.map((x) => x.view.id) }),
+  }
+}
+
+/** The doubts of a view, without those about data that the person asked for. */
+function doubtsOf(view: View, s: Support, encode: Encoding = {}, focus: string | undefined, atlas: Atlas) {
+  const part = focus === undefined ? atlas : atlas.with({ focus })
+  const all = part.memo(`doubts ${view.id} ${JSON.stringify(s.encoding)}`, () => doubts(part, view, s))
+  const chosen = Object.values(encode).map(
+    (id) => (atlas.measures.get(String(id)) ?? atlas.sets.get(String(id)))?.label,
+  )
+  return all.filter((d) => !chosen.some((label) => d.startsWith(`it shows ${label}, and its question`)))
+}
+
+/** A filter that marks the one thing that the question names, for a view that cannot start from it. */
+function markOf(u: Understood, atlas: Atlas): string | undefined {
+  const [one, ...others] = u.names
+  if (!one || others.length) return undefined
+  const { is } = one
+  // A list can have two spellings of one person, and a filter then needs both.
+  const quoted = (name: string) => (/,|\b(?:and|or)\b/i.test(name) ? `"${name}"` : name)
+  const names = [...new Set([nameOf(one), ...one.spellings].map(quoted))]
+  const text = is.kind === 'item' ? `${is.set.id}=${names.join(' or ')}` : `id=${is.node.id}`
+  try {
+    return find(filterOf(text, atlas), atlas).ids.length ? text : undefined
+  } catch {
+    // Some names have signs that a filter cannot read. Then there is no mark.
+    return undefined
+  }
+}
+
+/** Is the question about this expression, as in `if SAP stops` or `without the data centre`? */
+const about = (question: string, expression: string) =>
+  new RegExp(
+    `\\b(?:if|when|without|lose|losing|loses|does|around) (?:\\p{L}+ ){0,2}${expression.replace(/[^\p{L}\p{N} ]/gu, '.')}`,
+    'iu',
+  ).test(question)
+
+/** The words that say nothing to CapViz, and are in no name. Words side by side are one expression. */
+function strange(words: readonly Word[], u: Understood): string[] {
+  const named = new Set(u.names.flatMap((n) => n.at))
+  const out: string[] = []
+  words.forEach((w, i) => {
+    const plain = !w.stem || w.known || isNeutral(w.stem) || named.has(i) || /^\d|^.{1,2}$/.test(w.text)
+    if (plain || w.text === u.month?.name.toLowerCase()) return
+    // The word before it belongs to it, as in `data centre`.
+    const before = words[i - 1]
+    const joined = before && before.stem && !named.has(i - 1) && !isNeutral(before.stem) && !u.month
+    const own = joined ? `${before.raw} ${w.raw}` : w.raw
+    if (joined && out.at(-1)?.endsWith(before.raw)) out[out.length - 1] += ' ' + w.raw
+    else out.push(own)
+  })
+  return out
+}
+
+/** What CapViz found in the question, for a person who wants to check it. */
+function aboutOf(
+  u: Understood,
+  answers: readonly Answer[],
+  used: ReadonlySet<string>,
+  atlas: Atlas | undefined,
+): Asked['about'] {
+  const columns = new Map(u.columns.filter((c) => used.has(c.id)).map((c) => [c.id, c.label]))
+  for (const { encode } of answers)
+    for (const id of Object.values(encode ?? {}).flat()) {
+      const c = atlas?.measures.get(String(id)) ?? atlas?.sets.get(String(id))
+      if (c) columns.set(c.id, c.label)
+    }
+  // The name of an item tells its list already.
+  for (const { is } of u.names) if (is.kind === 'item') columns.delete(is.set.id)
+  const time = u.month && [u.month.name, u.month.year].filter(Boolean).join(' ')
+  const level = u.level === 'all' ? 'All levels' : u.level && `Down to level ${u.level}`
+  return [
+    ...u.names.map(({ is, text }) => ({
+      kind: is.kind,
+      text,
+      id: is.kind === 'item' ? `${is.set.id}/${is.item.id}` : is.node.id,
+    })),
+    ...(u.hours && u.ideas.has('fail') ? [{ kind: 'hours' as const, text: u.hours.text }] : []),
+    ...(time ? [{ kind: 'hours' as const, text: time }] : []),
+    ...(level ? [{ kind: 'data' as const, text: level }] : []),
+    ...[...columns].map(([id, text]) => ({ kind: 'data' as const, text, id })),
+  ]
+}
