@@ -1,6 +1,6 @@
 import type { Node } from '../model/types.js'
-import { path } from '../scene/node.js'
-import type { Child, Mark } from '../scene/node.js'
+import { g, n, path } from '../scene/node.js'
+import type { Attrs, Child, Mark } from '../scene/node.js'
 import { clamp, draw as trace, range } from '../scene/geometry.js'
 import type { Fitted } from '../scene/text.js'
 import type { Arena } from './stadium.js'
@@ -62,20 +62,22 @@ export function place(
   const ink = { 'text-anchor': 'middle', 'font-weight': 700, fill: number ? look.number : c.on(fill) }
   if (depth >= 46 && plan.seat.width >= 46) {
     const top = number ? 14 : 0
-    const known = c.keep('names in seats', () => new Map<string, Fitted>())
+    const known = c.keep('names in seats', () => new Map<string, Fitted | undefined>())
     const key = s.node.id + (number ? ' with a number' : '') + ' at ' + box.x + ' ' + box.y
-    const name = known.get(key) ?? nameIn(c, s.node, at.turn, width, depth, top)
-    known.set(key, name)
-    // The field has the full name, so a seat of the line-up shows only its number when the name is too long.
-    if (number && name.cut)
-      return c.cap(s.node, box, {}, seat, c.label(at.x, at.y + 7, String(number), 20, ink))
+    if (!known.has(key)) known.set(key, nameIn(c, s.node, at.turn, width, depth, top))
+    const name = known.get(key)
+    // The field has the full name, so a seat of the line-up without room shows only its number.
+    if (!name) return c.cap(s.node, box, {}, seat, numberOf(c, q, s, at, number, ink))
     return c.cap(
       s.node,
       box,
       {},
       seat,
-      !!number && c.label(at.x, at.y - name.height / 2 + 5, String(number), 14, ink),
-      c.block(at.x, at.y + top / 2 + (number ? 1 : 0), name, { ...ink, 'font-weight': 600 }),
+      g(
+        { transform: 'rotate(' + tilt(at.turn).toFixed(1) + ' ' + n(at.x) + ' ' + n(at.y) + ')' },
+        !!number && c.label(at.x, at.y - name.height / 2 + 5, String(number), 14, ink),
+        c.block(at.x, at.y + top / 2 + (number ? 1 : 0), name, { ...ink, 'font-weight': 600 }),
+      ),
     )
   }
   const word = number
@@ -98,32 +100,41 @@ export function place(
   )
 }
 
-/** A name that stands upright in a seat that is turned. Of all boxes that fit there, it takes the best one. */
-function nameIn(c: Context, node: Node, turn: number, width: number, depth: number, top: number): Fitted {
-  const t = (turn * Math.PI) / 180
-  const a = Math.max(1e-6, Math.abs(Math.cos(t))),
-    b = Math.max(1e-6, Math.abs(Math.sin(t)))
-  const boxes = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9].map((part) => {
-    const height = part * Math.min(width, depth)
-    // Each corner of the box must stay inside both pairs of sides.
-    return { width: Math.min((depth - height * b) / a, (width - height * a) / b) - 5, height: height - top }
-  })
-  const look = { max: clamp(Math.min(width, depth) * 0.18, 10, 18), min: 9.5, weight: 600 }
-  const names = c.names(node)
-  let best: Fitted | undefined
-  for (const box of boxes) {
-    if (box.height < look.min || box.width < 12) continue
-    for (const name of names) {
-      const fit = c.text.fit(name, { ...look, ...box })
-      if (fit && (!best || fit.size > best.size)) best = fit
-      if (fit) break
-    }
+/** A large seat without room for its name: the place in the line-up, or the need. */
+function numberOf(c: Context, q: Queue, s: Seat, at: Place, number: number | undefined, ink: Attrs): Child {
+  if (number) return c.label(at.x, at.y + 7, String(number), 20, ink)
+  return s.need !== undefined && c.label(at.x, at.y + 4.5, q.number(s.need), 13, { ...ink, 'font-weight': 500 })
+}
+
+/** The smallest turn that puts a line of text along one of the sides of a seat, from -45 to 45 degrees. */
+const tilt = (turn: number) => turn - 90 * Math.round(turn / 90)
+
+/** A name inside a seat, along its sides. A few letters of a name say nothing, so it is whole or absent. */
+function nameIn(
+  c: Context,
+  node: Node,
+  turn: number,
+  width: number,
+  depth: number,
+  top: number,
+): Fitted | undefined {
+  // Beside the field, the width of a seat goes from the top to the bottom.
+  const upright = Math.round(turn / 90) % 2 !== 0
+  const [wide, high] = upright ? [width, depth] : [depth, width]
+  const room = {
+    width: wide - 4,
+    height: high * 0.88 - top,
+    max: clamp(Math.min(width, depth) * 0.18, 10, 18),
+    min: 9.5,
+    weight: 600,
   }
-  if (best) return best
-  const [box] = boxes
-    .filter((q) => q.height >= look.min)
-    .sort((p, q) => q.width * q.height - p.width * p.height)
-  return c.text.place(names[names.length - 1], { ...look, ...box })
+  const names = c.names(node)
+  const fit = c.text.fit(names, room)
+  if (fit) return fit
+  return [...names]
+    .reverse()
+    .map((name) => c.text.place(name, room))
+    .find((f) => !f.cut)
 }
 
 /**
