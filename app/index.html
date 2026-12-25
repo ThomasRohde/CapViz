@@ -78,20 +78,31 @@
     <section class="tour" id="tour" aria-label="Tour" hidden></section>
 
     <div id="share" popover class="menu">
-      <button type="button" data-file="svg">Picture as SVG</button>
-      <button type="button" data-file="png">Picture as PNG</button>
-      <button type="button" data-file="poster-svg">Poster as SVG</button>
-      <button type="button" data-file="poster-png">Poster as PNG</button>
-      <hr />
+      <button type="button" data-file="copy">Copy the picture</button>
+      <button type="button" data-file="page">Page to send</button>
       <button type="button" data-file="slide">PowerPoint slide</button>
-      <button type="button" data-file="deck">PowerPoint deck, all views</button>
-      <label class="menu-check"
-        ><input type="checkbox" id="share-shapes" /> With shapes that I can edit</label
-      >
+      <div class="menu-more">
+        <p id="share-template"></p>
+        <label class="menu-check"
+          ><input type="checkbox" id="share-shapes" /> With shapes that I can edit</label
+        >
+      </div>
       <hr />
-      <button type="button" data-file="workbook">Model as Excel</button>
-      <button type="button" data-file="model">Model as JSON</button>
+      <div class="menu-pair">
+        <span>Picture as</span><button type="button" data-file="png">PNG</button
+        ><button type="button" data-file="svg">SVG</button>
+      </div>
+      <div class="menu-pair">
+        <span>Poster as</span><button type="button" data-file="poster-png">PNG</button
+        ><button type="button" data-file="poster-svg">SVG</button>
+      </div>
+      <div class="menu-pair">
+        <span>Model as</span><button type="button" data-file="workbook">Excel</button
+        ><button type="button" data-file="model">JSON</button>
+      </div>
+      <hr />
       <button type="button" data-file="link">Copy the link</button>
+      <button type="button" class="menu-small" data-file="deck">PowerPoint with all views</button>
     </div>
     <div id="more" popover class="menu">
       <button type="button" id="tour-open">Tour</button>
@@ -101,6 +112,7 @@
     <dialog id="shelf" class="shelf" aria-labelledby="shelf-title"></dialog>
     <dialog id="find" class="find" aria-label="Find a capability"></dialog>
     <dialog id="own" class="own" aria-labelledby="own-title"></dialog>
+    <dialog id="send" class="send" aria-labelledby="send-title"></dialog>
     <dialog id="code" class="code" aria-labelledby="code-title"></dialog>
     <div class="toast" id="toast" role="status"></div>
   </body>

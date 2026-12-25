@@ -23,6 +23,11 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return e
 }
 
+/** Give an element new children. The rules are the same as for `el`. */
+export function put(box: HTMLElement, ...children: Child[]) {
+  box.replaceChildren(...el('div', {}, ...children).childNodes)
+}
+
 export function get<T extends HTMLElement = HTMLElement>(id: string): T {
   return document.getElementById(id) as T
 }
