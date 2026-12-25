@@ -130,9 +130,9 @@ try {
   const width = () => page.evaluate(() => window.atlasApp.view().scene.places.get('pricing').width)
   const before = await width()
   await page.click('#table-open')
-  const cell = page.locator('#table tr[data-id="pricing"] input[aria-label*="spend" i]').first()
-  await cell.fill('60')
-  await cell.press('Tab')
+  await page.click('.ed-row[data-id="pricing"] [data-col="m:spend"]')
+  await page.keyboard.type('60')
+  await page.keyboard.press('Tab')
   await page.waitForFunction(
     (w) => window.atlasApp.view().scene.places.get('pricing').width > w * 1.5,
     before,

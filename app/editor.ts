@@ -502,8 +502,11 @@ export class Editor {
     for (const [id, s] of this.strips)
       if (!want.has(id) || s.cells.length !== this.columns.length) {
         this.strips.delete(id)
-        if (s.cells.length === this.columns.length && this.pool.length < 80) this.pool.push(s)
-        else s.box.remove()
+        if (s.cells.length === this.columns.length && this.pool.length < 80) {
+          this.pool.push(s)
+          s.box.className = s.kind = ''
+          s.box.removeAttribute('data-id')
+        } else s.box.remove()
       }
     this.pool = this.pool.filter((s) => s.cells.length === this.columns.length || (s.box.remove(), false))
     for (const id of want) {
@@ -870,7 +873,11 @@ export class Editor {
             type: 'button',
             'aria-label': last ? 'Show all levels' : l === 1 ? 'Show level 1' : 'Show levels 1 to ' + l,
             'aria-pressed': String(now === l || (last && now === n)),
-            onclick: () => this.showLevels(last ? n : l),
+            onclick: (e: MouseEvent) => {
+              this.showLevels(last ? n : l)
+              // After a click, the keys work in the grid. A person who pressed Enter here stays here.
+              if (e.detail) this.focus()
+            },
           },
           last ? 'All' : l,
         )
@@ -1051,7 +1058,6 @@ export class Editor {
         conditions: [...this.filter.conditions, { column: column.key, test }],
       })
     const list = this.all.filter((c) => c.kind !== 'name')
-    if (!list.length) return toast('This model has names only. Add a column first')
     const close = panel(
       'Show only some rows',
       conditionPanel(

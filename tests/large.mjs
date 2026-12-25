@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 
-// A model with 3,000 capabilities in Atlas: open, go up, search, zoom, levels and the table.
+// A model with 3,000 capabilities in Atlas: open, go up, search, zoom, levels and the editor.
 const server = spawn(process.execPath, ['tools/serve.mjs'], {
   windowsHide: true,
   env: { ...process.env, PORT: '0' },
@@ -128,11 +128,12 @@ try {
   await still()
   assert.match(await path(), /Compliance and financial crime/)
 
-  // The table makes rows when they come near, and a change goes into the model.
+  // The editor has only the rows that the screen shows.
   await page.evaluate(() => window.atlasApp.view().open(null))
   await still()
   await page.click('#table-open')
-  assert.ok((await page.locator('#table tr[data-id]').count()) < 1200)
+  await page.click('[aria-label="Show all levels"]')
+  assert.ok((await page.locator('#table .ed-row').count()) < 100)
   await page.evaluate(() => window.atlasApp.view().reveal('12.4.1'))
   await page.close()
 
@@ -180,7 +181,7 @@ try {
 
   assert.deepEqual(errors, [])
   console.log(
-    'Atlas shows a model with 3,000 capabilities: levels, path, search, zoom, table and phone pass',
+    'Atlas shows a model with 3,000 capabilities: levels, path, search, zoom, editor and phone pass',
   )
 } finally {
   await b?.close()

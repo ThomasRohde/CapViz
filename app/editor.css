@@ -382,6 +382,9 @@
   width: 8px;
   cursor: col-resize;
 }
+.ed-cell:last-child .ed-size {
+  right: 0;
+}
 .ed-size:hover {
   background: linear-gradient(90deg, transparent 3px, var(--focus) 3px 5px, transparent 5px);
 }
