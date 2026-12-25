@@ -181,6 +181,8 @@ export const isKnown = (chains: readonly Chain[]) =>
 
 /** The most steps that the list has room for. */
 const mostRepairs = 5
+/** The chains that the list of repairs is about, when there are many. Most drawings have room for them. */
+const nearChains = 8
 /** The most chains in the picture. */
 export const mostChains = 12
 
@@ -194,7 +196,7 @@ export function repairsOf(yard: Yard): Repair[] {
   const out: Repair[] = []
   while (out.length < mostRepairs) {
     const chains = hang(yard, done)
-    const near = new Set(chains.slice(0, mostChains).flatMap((k) => k.weak.map((w) => w.id)))
+    const near = new Set(chains.slice(0, nearChains).flatMap((k) => k.weak.map((w) => w.id)))
     const better = new Map<string, { part: Part; count: number }>()
     for (const { weak } of chains)
       for (const part of weak) {

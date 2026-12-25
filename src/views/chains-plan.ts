@@ -49,7 +49,7 @@ export interface Plan {
   sling: number
 }
 
-const beamHigh = 34
+const beamHigh = 46
 /** The parts of a link, for a full thickness of 1: half of the opening, and half of the link. */
 const shape = { half: 0.74, out: 1.74 }
 /** The hook below the last link, as a part of the length of a link. */

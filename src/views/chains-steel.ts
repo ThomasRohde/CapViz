@@ -1,6 +1,7 @@
 import { mix } from '../scene/color.js'
 import { circle, g, n, path, rect } from '../scene/node.js'
 import type { Attrs, Mark } from '../scene/node.js'
+import { halo } from './parts.js'
 import type { Context } from './view.js'
 
 /** The three tones of one metal. */
@@ -17,7 +18,8 @@ export interface Tones {
   fresh: Metal
   /** What is missing between the steel and the target. */
   pale: string
-  paleEdge: string
+  /** A link without a value. */
+  doubt: string
   /** Beams, hooks and ropes, which have no data. */
   iron: Metal
   crate: Metal
@@ -41,7 +43,7 @@ export function tonesOf(c: Context): Tones {
     rust: metal(night ? '#E0763C' : '#C2571A', 0.42, 0.4),
     fresh: metal(night ? '#2FAE8E' : '#168A6E', 0.45, 0.42),
     pale: mix(ground, night ? '#7FA3B3' : '#5E8496', night ? 0.24 : 0.2),
-    paleEdge: mix(ground, night ? '#7FA3B3' : '#5E8496', night ? 0.42 : 0.42),
+    doubt: mix(ground, night ? '#A9C4D0' : '#3F6374', 0.8),
     iron: metal(night ? '#3E6071' : '#2C4350', 0.22, 0.45),
     crate: metal(night ? '#2A6C8C' : '#1F5C7C', 0.16, 0.3),
     sea: mix(ground, night ? '#2F6076' : '#7FB0C4', night ? 0.42 : 0.34),
@@ -180,8 +182,35 @@ export interface Look {
 export function missing(l: Link, look: Pick<Look, 'front' | 'full'>, t: Tones, known: boolean): Mark {
   const attrs = known
     ? { fill: t.pale }
-    : { fill: 'none', stroke: t.paleEdge, 'stroke-width': 1.4, 'stroke-dasharray': '4 4' }
+    : { fill: 'none', stroke: t.doubt, 'stroke-width': 1.6, 'stroke-dasharray': '5 4' }
   return (look.front ? front : side)(l, look.full, attrs)
+}
+
+/** A crack across the steel: a part inside is weaker than the link looks. */
+export function crack({ x, top, bottom, half }: Link, look: Look, color: string, edge: string): Mark {
+  const { thick } = look
+  const from = look.front ? x + half - 1 : x - thick / 2 - 1
+  const mid = (top + bottom) / 2
+  const step = (thick + 2) / 4
+  const tooth = Math.max(2, thick * 0.17)
+  const d = 'M' + [0, 1, 2, 3, 4].map((i) => at(from + i * step, mid + (i % 2 ? tooth : -tooth))).join('L')
+  const line = { fill: 'none', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }
+  return g(
+    {},
+    path(d, { ...line, stroke: edge, 'stroke-width': 5 }),
+    path(d, { ...line, stroke: color, 'stroke-width': 2.4 }),
+  )
+}
+
+/** The question mark in a link without a value, so that nobody takes the gap for a break. */
+export function doubt(c: Context, { x, top, bottom }: Link, thick: number): Mark {
+  const size = Math.max(12, Math.min(20, thick * 0.85))
+  return c.label(x, (top + bottom) / 2 + size * 0.36, '?', size, {
+    'text-anchor': 'middle',
+    'font-weight': 700,
+    fill: c.quiet,
+    ...halo(c.ground, 4),
+  })
 }
 
 /** One link of steel in three tones. The light comes from the left. */

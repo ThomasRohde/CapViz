@@ -32,7 +32,11 @@ interface Sentence {
   parts: readonly Part[]
 }
 const nameOf = (p: Part) => p.own.name
-const names = (parts: readonly Part[]) => list(parts.map(nameOf), 3)
+/** Names in a sentence. With an "and" inside a name, all of them get quotes. */
+const names = (parts: readonly Part[]) => {
+  const all = parts.map(nameOf)
+  return list(all.length > 1 && all.slice(0, 3).some((n) => /,| and /.test(n)) ? all.map(quote) : all, 3)
+}
 
 /** "the maturity is 2, and the target is 4" */
 function values(c: Context, value: number, target: number | undefined) {
@@ -90,7 +94,8 @@ function answer(c: Context, { chains, steps, noun }: Story): Sentence {
         ' breaks first' +
         (weak.length > 1
           ? '. ' + names(weak) + ' are equally weak: ' + percent(floor) + '.'
-          : ', at ' + nameOf(part) + ': ' + values(c, part.value!, part.target) + '.'),
+          : ', at ' + nameOf(part) + ': ' + values(c, part.value!, part.target) + '.') +
+        almost(known, floor),
       parts: weak,
     }
   if (weak.length === 1)
@@ -121,6 +126,14 @@ function answer(c: Context, { chains, steps, noun }: Story): Sentence {
       ' of its full strength.',
     parts: weak,
   }
+}
+
+/** The next chain, when its strength is nearly the same. The values are not exact, so it can also be the first. */
+function almost(known: readonly Chain[], floor: number) {
+  const next = known.find((k) => !same(k.strength!, floor))
+  return next && next.strength! - floor < 0.03 && !isWhole(next.strength!)
+    ? ' ' + quote(next.item.name) + ' is almost as weak: ' + percent(next.strength!) + '.'
+    : ''
 }
 
 /** What the next repair changes: the new weakest links tell how much it helps. */
@@ -163,7 +176,14 @@ function effect({ yard, chains, repairs, steps, noun }: Story): Sentence | undef
   const then = later.get(helped[0].item)!
   const name = quote(helped[0].item.name)
   if (isWhole(then.strength!))
-    return { text: 'Repair ' + nameOf(part) + ', and ' + name + ' holds.', parts: [part] }
+    return {
+      text:
+        'Repair ' +
+        nameOf(part) +
+        ', and ' +
+        (isKnown([then]) ? name + ' holds.' : name + ' has no other link that is known to be weak.'),
+      parts: [part],
+    }
   const [second] = then.weak
   const close = then.strength! - part.strength! < 0.05
   return {
@@ -276,7 +296,9 @@ function together({ chains, repairs, steps, noun }: Story): Sentence | undefined
       count(left.length, steps ? 'other repair' : 'repair') +
       ' in the list ' +
       (isWhole(last.floor)
-        ? 'give ' + (chains.length > 1 ? 'each ' : 'the ') + noun + ' all of its strength.'
+        ? isKnown(chains)
+          ? 'give ' + (chains.length > 1 ? 'each ' : 'the ') + noun + ' all of its strength.'
+          : 'give each link with a value all of its strength.'
         : 'lift the lowest strength from ' + now + ' to ' + then + '.'),
     parts: left.map((r) => r.part),
   }

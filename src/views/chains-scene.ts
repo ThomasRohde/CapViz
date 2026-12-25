@@ -69,37 +69,65 @@ export function backdrop(c: Context, p: Plan, t: Tones): Child[] {
   ]
 }
 
-/** The beam at the top, with one trolley for each chain. */
-export function beamOf(c: Context, p: Plan, d: Deck, t: Tones, words: { first?: string; last?: string }) {
+/** The words on a beam. The first ones stand on a painted part above the chains that break first. */
+export interface Signs {
+  /** The words for the first chains, the longest ones first, and the number of the chains that break first. */
+  first?: { texts: string[]; chains: number }
+  /** The words for the last chain. */
+  last?: string
+  /** The words for the chains that have no room. */
+  more?: string
+}
+
+/** The beam at the top, with one trolley for each chain. The words have the part above the trolleys. */
+export function beamOf(c: Context, p: Plan, d: Deck, t: Tones, signs: Signs) {
   const { x, y, width, height } = d.beam
-  const lip = 5
+  const lip = 5,
+    sign = 22
   const marks: Child[] = [
     rect(x, y, width, height, { fill: t.iron.base }),
     rect(x, y, width, lip, { fill: t.iron.light }),
     rect(x, y + height - lip, width, lip, { fill: t.iron.light }),
     rect(x, y + lip, width, 3, { fill: t.iron.dark }),
   ]
-  for (const { x: at, y: top } of d.hung) {
-    const w = Math.max(14, p.thick * 1.15)
+  const w = Math.max(14, p.thick * 1.15)
+  const top = y + lip + sign
+  for (const { x: at, y: link } of d.hung)
     marks.push(
-      rect(at - w * 1.35, y + 9, w * 2.7, height + 3, { rx: 4, fill: t.iron.dark }),
-      ...[-1, 1].map((k) => circle(at + k * w * 0.78, y + height - lip - 6, 5, { fill: t.iron.light })),
+      rect(at - w * 1.35, top, w * 2.7, y + height + 12 - top, { rx: 4, fill: t.iron.dark }),
+      ...[-1, 1].map((k) => circle(at + k * w * 0.78, y + height - lip - 5, 5, { fill: t.iron.light })),
       // The last part of the trolley goes through the first link.
-      side({ x: at, top: y + height + p.thick * 0.4, bottom: top, half: p.half }, p.thick, {
+      side({ x: at, top: y + height + p.thick * 0.4, bottom: link, half: p.half }, p.thick, {
         fill: t.iron.dark,
       }),
     )
+  const size = 14,
+    base = y + lip + sign / 2 + size * 0.36
+  const wideOf = (s: string) => c.text.width(s, size, 700)
+  const bold = { 'font-weight': 700 }
+  const from = d.hung[0].x - w * 1.35
+  const dim = { ...bold, fill: c.on(t.iron.base) }
+  // The words of the last chain start at its trolley, and the ones for more chains stand at the right end.
+  const lastAt = d.hung[d.hung.length - 1].x - w * 1.35
+  const word = signs.more ?? signs.last
+  const end = word === undefined ? width - 8 : signs.more ? width - 10 - wideOf(word) - 16 : lastAt - 16
+  if (signs.more) marks.push(c.label(width - 10, base, signs.more, size, { ...dim, 'text-anchor': 'end' }))
+  else if (word && d.hung.length > 1) marks.push(c.label(lastAt, base, word, size, dim))
+  if (signs.first && !signs.first.chains) marks.push(c.label(from, base, signs.first.texts[0], size, dim))
+  else if (signs.first) {
+    const last = d.hung[Math.min(signs.first.chains, d.hung.length) - 1]
+    const across = last.x + w * 1.35 - from
+    const { texts } = signs.first
+    const text = texts.find((s) => wideOf(s) + 20 <= Math.min(Math.max(across, p.step), end - from))
+    if (text) {
+      // The painted part goes over all chains that break first, and it has room for its words.
+      const long = Math.min(Math.max(across, wideOf(text) + 20), end - from)
+      marks.push(
+        rect(from, y + lip, long, sign, { fill: t.rust.base }),
+        c.label(from + 10, base, text, size, { ...bold, fill: c.on(t.rust.base) }),
+      )
+    }
   }
-  // The words stand on the right of a trolley, where the beam is free.
-  const beside = Math.max(14, p.thick * 1.15) * 1.35 + 10
-  const say = (h: Hung, s: string, room: number) =>
-    c.label(h.x + beside, y + height / 2 + 5.5, c.text.cut(s, 15, room, 700), 15, {
-      'font-weight': 700,
-      fill: c.on(t.iron.base),
-    })
-  const last = d.hung[d.hung.length - 1]
-  if (words.first) marks.push(say(d.hung[0], words.first, p.step - 2 * beside))
-  if (words.last) marks.push(say(last, words.last, width - last.x - beside - 8))
   return marks
 }
 
