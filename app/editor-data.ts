@@ -290,6 +290,52 @@ export class Sheet {
   }
 }
 
+/**
+ * A small model with the same attributes, sets and links. A view asks only if they are there, so the answer is the
+ * same as for the full model, but it comes at once.
+ */
+export function small(sheet: Sheet): ModelInput {
+  const { atlas } = sheet
+  const { sets, links, baseline, ...rest } = atlas.input
+  const keep = new Set<string>()
+  for (const m of atlas.measures.values()) {
+    const list = atlas.nodes.filter((n) => given(n.data[m.id]))
+    if (m.type === 'number') list.sort((a, b) => Number(a.data[m.id]) - Number(b.data[m.id]))
+    for (const n of [list[0], list.at(-1)]) if (n) keep.add(n.id)
+  }
+  const few = (links ?? []).filter((l) => sheet.node(l.from) && sheet.node(l.to)).slice(0, 5)
+  for (const l of few) keep.add(l.from).add(l.to)
+  type Items = NonNullable<SetInput['items']>
+  const steps = (x: Items[number]) =>
+    (x.capabilities ?? []).filter((c) => sheet.node(typeof c === 'string' ? c : c.capability))
+  // Some views need the times of the steps, so the items that have them come first.
+  const timed = (x: Items[number]) => steps(x).filter((c) => typeof c !== 'string' && c.end !== undefined)
+  const some = Object.entries(sets ?? {}).map(([id, s]) => {
+    const items = (Array.isArray(s.items) ? s.items : [])
+      .filter((x) => steps(x).length)
+      .sort((a, b) => timed(b).length - timed(a).length)
+      .slice(0, 3)
+      .map((x) => ({ ...x, capabilities: (timed(x).length ? timed(x) : steps(x)).slice(0, 3) }))
+    for (const c of items.flatMap((x) => x.capabilities)) keep.add(typeof c === 'string' ? c : c.capability)
+    return [id, { ...s, items }]
+  })
+  if (!keep.size) keep.add(atlas.leaves[0].id)
+  const types = [...atlas.measures.values()].map((m) => [
+    m.id,
+    { ...rest.measures?.[m.id], type: m.type, domain: m.domain, unit: m.unit, aggregate: m.aggregate },
+  ])
+  return {
+    ...rest,
+    capabilities: undefined,
+    tree: undefined,
+    roots: [...keep].map((id) => ({ ...sheet.node(id)!.data, id, name: id, children: undefined })),
+    measures: Object.fromEntries(types) as ModelInput['measures'],
+    sets: Object.fromEntries(some) as ModelInput['sets'],
+    links: few,
+    ...(baseline ? { baseline: { name: 'Before', roots: [{ id: 'one', name: 'One' }] } } : {}),
+  }
+}
+
 const day = (v: number) => {
   const months = Math.round(v)
   return Math.floor(months / 12) + '-' + String((months % 12) + 1).padStart(2, '0')

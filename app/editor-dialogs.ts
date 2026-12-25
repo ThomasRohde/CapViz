@@ -10,6 +10,7 @@ import {
   read,
   readNumber,
   short,
+  small,
   tests,
   testsOf,
   usesComma,
@@ -82,10 +83,10 @@ const some: Readonly<Record<string, unknown>> = {
   category: 'ours',
   text: 'text',
 }
-/** The views that open when a column gets its first value, from a test with one value. */
+/** The views that open when a column of a small model gets its first value. */
 function opens(model: ModelInput, id: string, type: Column['type'], edits: readonly Edit[]) {
-  const before = ready(model).views
-  const leaf = createAtlas(model).full.leaves[0]
+  const { atlas, views: before } = ready(model)
+  const leaf = atlas.leaves[0]
   const value: Edit =
     type === 'names'
       ? { do: 'list', set: id, id: leaf.id, names: ['One'] }
@@ -147,10 +148,10 @@ interface ColumnDialog {
 export function columnDialog(o: ColumnDialog) {
   if (o.column) return settings(o, o.column)
   const model = o.sheet.atlas.input
+  const test = small(o.sheet)
   const box = dialog('ed-new', 'Add a column', o.back)
   let kind: Kind = 'scale'
   let touched = false
-  let timer = 0
   const taken = new Set([
     ...['id', 'name', 'short', 'description', 'children', 'collapsed', 'color', 'constructor'],
     ...o.all.map((c) => c.id),
@@ -189,11 +190,11 @@ export function columnDialog(o: ColumnDialog) {
   const name = el('input', {
     type: 'text',
     autocomplete: 'off',
-    oninput: () => ((touched = false), later()),
+    oninput: () => ((touched = false), tell()),
   })
   const units = el('input', { type: 'text', autocomplete: 'off', placeholder: 'EUR m, hours, %' })
   const unitField = field('Unit', units)
-  const meaning = el('select', { onchange: () => ((touched = true), later()) })
+  const meaning = el('select', { onchange: () => ((touched = true), tell()) })
   const group = el(
     'div',
     { class: 'ed-kinds', role: 'radiogroup', 'aria-label': 'What it holds' },
@@ -210,7 +211,7 @@ export function columnDialog(o: ColumnDialog) {
             kind = k
             touched = false
             roles()
-            later()
+            tell()
           },
         }),
         el('b', {}, label),
@@ -232,17 +233,13 @@ export function columnDialog(o: ColumnDialog) {
     if (o.all.some((c) => nameKey(c.label) === nameKey(label)))
       return void (says.textContent = 'The model has a column with the name ' + label + ' already.')
     const [id, e] = edit(label)
-    const { role, list } = opens(model, id, typeOf(kind), [e])
+    const { role, list } = opens(test, id, typeOf(kind), [e])
     if (!touched)
       meaning.options[0].text =
         role && meanings[role] ? 'From the name: ' + meanings[role] : 'From the name'
     says.textContent = list.length
       ? 'With ' + label + ', ' + more(list.length) + ' when it has values: ' + titles(list) + '.'
       : 'No other view opens with this column.'
-  }
-  const later = () => {
-    clearTimeout(timer)
-    timer = window.setTimeout(tell, 160)
   }
   const save = () => {
     const label = name.value.trim().replace(/\s+/g, ' ')
@@ -274,43 +271,25 @@ export function columnDialog(o: ColumnDialog) {
   name.addEventListener('keydown', (e) => e.key === 'Enter' && save())
   box.showModal()
   name.focus()
-  // The ideas come one after the other, so a large model does not stop the dialog.
-  const roleNow = new Set(
-    o.sheet.atlas.measures.size ? [...o.sheet.atlas.measures.values()].map((m) => m.role) : [],
+  const has = new Set(
+    [...o.sheet.atlas.measures.values(), ...o.sheet.atlas.sets.values()].map((x) => x.role),
   )
-  for (const s of o.sheet.atlas.sets.values()) roleNow.add(s.role)
-  const wait = isBlank(model) ? [] : [...ideas]
-  const step = () => {
-    const next = wait.shift()
-    if (!next || !box.isConnected) return
-    const [label, k] = next
+  for (const [label, k] of isBlank(model) ? [] : ideas) {
+    if (o.all.some((c) => nameKey(c.label) === nameKey(label))) continue
     const [id, e] = edit(label, k, '', '')
-    if (!o.all.some((c) => nameKey(c.label) === nameKey(label))) {
-      const { role, list } = opens(model, id, typeOf(k), [e])
-      if (list.length && !roleNow.has(role))
-        quick.append(
-          el(
-            'button',
-            {
-              type: 'button',
-              onclick: () => {
-                name.value = label
-                kind = k
-                group.querySelector<HTMLInputElement>('[value="' + k + '"]')!.checked = true
-                touched = false
-                roles()
-                tell()
-                name.focus()
-              },
-            },
-            label,
-            el('small', {}, more(list.length)),
-          ),
-        )
+    const { role, list } = opens(test, id, typeOf(k), [e])
+    if (!list.length || has.has(role)) continue
+    const use = () => {
+      name.value = label
+      kind = k
+      group.querySelector<HTMLInputElement>('[value="' + k + '"]')!.checked = true
+      touched = false
+      roles()
+      tell()
+      name.focus()
     }
-    setTimeout(step, 30)
+    quick.append(el('button', { type: 'button', onclick: use }, label, el('small', {}, more(list.length))))
   }
-  setTimeout(step, 60)
 }
 
 function settings(o: ColumnDialog, c: Column) {
@@ -417,15 +396,13 @@ function settings(o: ColumnDialog, c: Column) {
     )
   }
   const all = o.sheet.atlas.leaves.length
-  const text = [
+  says.textContent =
     filled.toLocaleString('en-GB') +
-      ' of ' +
-      capabilities(all) +
-      ' at the lowest level ' +
-      (filled === 1 ? 'has' : 'have') +
-      ' a value.',
-  ]
-  says.textContent = text[0]
+    ' of ' +
+    capabilities(all) +
+    ' at the lowest level ' +
+    (filled === 1 ? 'has' : 'have') +
+    ' a value.'
   box.append(
     el('h2', {}, c.label),
     field('Name', name),
@@ -494,26 +471,17 @@ function settings(o: ColumnDialog, c: Column) {
   name.focus()
   name.select()
   // What the model loses without this column.
-  setTimeout(() => {
-    const now = ready(model).views
-    const less = ready(
-      applyEdits(model, [
-        c.kind === 'set'
-          ? { do: 'define', set: c.id, values: null }
-          : { do: 'measure', id: c.id, values: null },
-      ]),
-    ).views
-    const need = now.filter((v) => !less.includes(v))
-    text.push(
-      need.length
-        ? (need.length === 1 ? '1 view needs' : need.length + ' views need') +
-            ' this column: ' +
-            titles(need) +
-            '.'
-        : 'No view needs this column.',
-    )
-    if (says.textContent === text[0]) says.textContent = text.join(' ')
-  }, 60)
+  const test = small(o.sheet)
+  const drop: Edit =
+    c.kind === 'set' ? { do: 'define', set: c.id, values: null } : { do: 'measure', id: c.id, values: null }
+  const less = ready(applyEdits(test, [drop])).views
+  const need = ready(test).views.filter((v) => !less.includes(v))
+  says.textContent +=
+    ' ' +
+    (need.length
+      ? (need.length === 1 ? '1 view needs' : need.length + ' views need') + ' this column: ' + titles(need)
+      : 'No view needs this column') +
+    '.'
 }
 
 // A condition on a column ------------------------------------------------------------------------------
