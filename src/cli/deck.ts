@@ -179,10 +179,14 @@ async function make(
   kind: string,
 ): Promise<{ data: string | Uint8Array; about: string[] }> {
   if (kind === 'html') {
-    const { html, holds } = deckPage(host(), atlas, deck, { theme })
+    const { html, holds, left } = deckPage(host(), atlas, deck, { theme })
     return {
       data: html,
-      about: [holds.says, 'The page works without a network. Send it only to people who can see the data.'],
+      about: [
+        ...left.map((l) => `Look out: the page does not have ${l.id}. ${l.because}`),
+        holds.says,
+        'The page works without a network. Send it only to people who can see the data.',
+      ],
     }
   }
   return {
@@ -233,7 +237,7 @@ export async function deck(input: Input): Promise<Result> {
     const { data, about } = await make(made, atlas, style, kind)
     const file = save(out, data, source)
     files.push(file)
-    done.push(`Wrote ${file.path} (${sizeOf(file.bytes)}). ${about.join(' ')}`)
+    done.push(`Wrote ${file.path} (${sizeOf(file.bytes)}).`, ...about)
   }
   if (keep !== undefined) {
     const file = save(

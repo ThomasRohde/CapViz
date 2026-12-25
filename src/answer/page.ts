@@ -148,7 +148,7 @@ export function compose(
     const model = share(given, used, part)
     const { focus: open, root } = given.options
     const options: AtlasOptions = part
-      ? { focus: part }
+      ? { focus: part, root: true }
       : { ...(root && { root }), ...(open && { focus: open }) }
     const atlas = createAtlas(model, options)
     const sight = (s: Shot, i: number) => {

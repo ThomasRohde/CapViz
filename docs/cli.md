@@ -1,6 +1,6 @@
 # The command line
 
-`capviz` reads a capability model and answers in text: what the data has, what costs the most, what stops when a system fails. It also makes pages, pictures and slides. It is made for AI assistants, and it works well for people and for scripts too.
+`capviz` reads a capability model and answers in text: what the data has, what costs the most, what stops when a system fails. It also makes pages, pictures and a complete deck. It is made for AI assistants, and it works well for people and for scripts too.
 
 It is one file. It needs [Node.js](https://nodejs.org) 22 or newer, no other package and no network. No Node.js? Then get [the program](#a-program-without-node). Both run on your computer and send no data.
 
@@ -9,11 +9,11 @@ It is one file. It needs [Node.js](https://nodejs.org) 22 or newer, no other pac
 Try it with an invented bank. You do not install anything:
 
 ```sh
-npx -y @trohde/capviz@latest inspect sample:retail-bank
-npx -y @trohde/capviz@latest draw sample:retail-bank --view territory --out bank.html
+npx -y @trohde/capviz@latest answer sample:retail-bank "Where do we spend a lot on weak work?" --out bank.html
+npx -y @trohde/capviz@latest deck sample:retail-bank --about "Where should we invest?" --out board.pptx
 ```
 
-The first line tells what the model has. The second line makes a live page that you can open, send and keep.
+The first line answers a question in text, and makes a live page that you can open, send and keep. The second line makes a complete deck.
 
 For daily use, install it with `npm install --global @trohde/capviz`. Then the command is `capviz`, and it is much faster: `npx` looks for a new version each time, which can take 4 seconds on Windows. CapViz itself needs less than half a second for most questions. The skills use an installed `capviz` when there is one.
 
@@ -66,7 +66,7 @@ npx -y @trohde/capviz@latest skill install
 
 This writes two skills to `.claude/skills` and `.agents/skills`. There, Claude Code, Codex, GitHub Copilot, Cursor and others find them. A skill is a folder with instructions that an assistant reads when it needs them.
 
-- `capviz` tells how to ask, draw, simulate, compare and convert.
+- `capviz` tells how to answer a question, make a deck, draw, simulate, compare and convert.
 - `pick-capability-view` makes the assistant [ask you what the picture must say](recipes.md#let-an-ai-assistant-choose-the-view-with-you), before it chooses a view.
 
 Then ask in your own words: "Which five capabilities in `capabilities.xlsx` cost the most, and are they good enough?"
@@ -85,6 +85,8 @@ Your assistant reads what the program prints: names, sums and findings. Before y
 ## How it helps an assistant
 
 - **One page is enough for most work.** The first page shows the usual commands, the usual views, your own words on a slide, and how to write a new model. New assistants tested it in ten rounds, with work such as "make one slide for the management meeting". The help has more levels for the rest: `help draw` explains one command, `help iris` one view, and `help model/links` one part of a guide.
+- **A question and a deck are one command each.** `answer` and `deck` print each headline with the rows behind it, so an assistant does not need to look at the pictures before it can tell what they say.
+- **It checks what an assistant writes.** A headline with a wrong number gets a line **Look out** with the correct one.
 - **Each answer tells how it read your columns.** So a wrong role is visible, and an assistant does not need a check before each question.
 - **It knows the words of people.** "Customer check" finds "Know your customer assessment", `owners` finds the column "Responsible", and a sheet can have Danish or German headings.
 - **The answers are short.** A model with 3,000 capabilities gives the same length of answer as a small one. When a list is longer, the program tells how many lines are left and how to get them.
@@ -102,7 +104,9 @@ Your assistant reads what the program prints: names, sums and findings. Before y
 | `show FILE ID…` | All facts about one capability, or a domain with its parts |
 | `query FILE` | Filter, sort and group the capabilities, with sums |
 | `views [FILE]` | The questions that this data answers, with the answers |
-| `draw FILE` | Draw views: a live page, SVG, PNG or PowerPoint slides |
+| `answer FILE [QUESTION…]` | A question in your words: the answer, its rows and the picture |
+| `deck [FILE] [QUESTION…]` | A complete deck for one question, with true headlines |
+| `draw FILE` | Draw views that you choose: a live page, SVG, PNG or slides |
 | `convert FILE` | Write the model as JSON, Excel or CSV |
 | `simulate FILE` | What stops, hour by hour, when something fails |
 | `rank FILE` | The single points of failure, the worst first |
@@ -113,13 +117,62 @@ Your assistant reads what the program prints: names, sums and findings. Before y
 
 `capviz help` and the name of a command gives its options and examples.
 
+## Ask a question
+
+```sh
+capviz answer bank.xlsx "Where do we spend a lot on weak work?"
+capviz answer bank.xlsx "What stops if the payment hub fails at 9 am for 6 hours?" --out outage.png
+capviz answer bank.xlsx "Which important capabilities of Group risk are weak?" --out risk.pptx
+```
+
+`answer` takes the best view for your words, and prints:
+
+- **Answer**: one sentence that is true for the complete model. It is the title of the file that `--out` makes.
+- **Where it comes from**, and the most important rows with their values.
+- **The data also says**: other facts of the same picture, or the sum of the money in a list.
+- **Doubt**: a reason to be careful, such as a cost that is known for a part only.
+- Two other views, for a person who wanted a different picture.
+
+A question that chooses capabilities gives the list, and the picture marks them. A name in the question can be a capability, a system, an owner, a product or a project. When the model does not have the name, `answer` says so, and does not answer about something else. Without a question, it gives questions that this data can answer.
+
+## Make a deck
+
+```sh
+# Plan and make the deck, and keep it for next month
+capviz deck bank.xlsx --about "Where should we invest?" --out board.pptx --save deck.json
+
+# Your own words for the cover and for one slide, on the template of your company
+capviz deck bank.xlsx --about "Where should we invest?" --title "Three choices for 2027" --headline relief="42% of our money is on weak ground" --template company.pptx --out board.pptx
+
+# The same deck with new data. It tells what changed in each headline
+capviz deck new.xlsx --from deck.json --out board.pptx
+```
+
+`deck` chooses the views, puts them in an order that tells a story, and writes the cover, the answer on one page, one slide for each view and the notes for the speaker. For each slide, it prints the headline, its proof and the id of the view. With `--out board.html`, it makes a page to send.
+
+- `--about` takes any question, or one of the usual reasons: `invest`, `save`, `stop`, `target`, `changed`, `first`, `domain` and `what`. `capviz deck` alone tells what each one is about.
+- `--slides 4` makes it shorter, and `--focus Payments` makes it about one part.
+- In a template, the slides get its layouts, colours, fonts and logo. `draw --out deck.pptx` takes `--template` too.
+- With `--from`, the headlines of CapViz are those of the new data. Your own headlines stay, and CapViz tells which ones are not true now.
+
+## Your own headlines
+
+`--title` and `--text` of `draw`, `--title` of `answer`, and `--headline` and `--text` of `deck` take your words. CapViz compares them with the data:
+
+```text
+Look out: your headline is not true: "Technology and data takes 38% of the yearly spend". Technology and data has
+28% of the yearly spend. Correct: "Technology and data takes 28% of the yearly spend"
+```
+
+CapViz makes the file also when a headline is not true, because it is your headline. **Not checked** means that a sentence has a number, and CapViz does not understand the sentence. Then compare it with the text yourself.
+
 ## Examples
 
 ```sh
 # Where do we spend most, and are we good at it? One slide with your own words
 capviz draw bank.xlsx --view relief --theme traffic --title "42% of the money is on weak ground" --out spend.pptx
 
-# A deck: a cover, and a headline and a sentence for each slide
+# A deck from views that you choose, with a headline and a sentence for each slide
 capviz draw bank.xlsx --view map,relief,outage --title "Where we are" --title map="We do 87 things" --text map="Payments is strong." --out board.pptx
 
 # The owners below each name, and the gap to the target as the colour
@@ -151,7 +204,7 @@ The data tells which views are possible. Only the user knows the question. So as
 4. Run `capviz draw FILE --view ID,ID --out choice.html`, and look at the two views with the user's data.
 5. Recommend one view. Give the reason with a fact, what it does not show, and the second choice.
 
-You cannot ask? Then take the question from the request: `capviz views FILE --ask "where do we spend most"`. Draw the first view whose question is the same, and tell the user what you chose and why.
+You cannot ask? Then take the question from the request: `capviz answer FILE "where do we spend most"`. It chooses the view, and names two others. Tell the user what you chose and why.
 
 Do not use the names of the views in your question. Nobody knows yet what an iris or a loom is. Do not take `map` because you cannot decide: it answers "Where is it?", and nothing about money, links or time.
 
