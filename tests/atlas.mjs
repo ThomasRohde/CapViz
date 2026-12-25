@@ -196,8 +196,11 @@ try {
   assert.ok(said.length > 40 && !code.includes('nothing') && code.includes('months: 6'))
   assert.match(readFileSync(folder + 'fog.svg', 'utf8'), /#[0-9A-F]{6}/i)
 
-  // A sheet of the user.
+  // Without a model and a view in the address, the last model of the user opens. This one is the copy of a sample.
   await page.goto(base + 'atlas/?theme=light')
+  await page.waitForFunction(() => window.atlasApp?.work.card)
+  // A sheet of the user.
+  await page.goto(base + 'atlas/?view=map&theme=light')
   await view('map')
   await page.click('#own-open')
   await page.fill('#own textarea', 'nothing')
