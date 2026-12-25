@@ -1,0 +1,363 @@
+// A page that a person sends to ten others: what is in the file, what is not, and that it tells the same as before.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createAtlas, draw, overview, toSvg, viewOf } from '../dist/capviz.js'
+import { dateText, deckPage, find, filterOf, headlines } from '../dist/answers.js'
+
+const json = (path) => JSON.parse(readFileSync(path, 'utf8'))
+const kit = json('dist/page-kit.json')
+const bank = json('models/retail-bank.json')
+const slide = (view, more = {}) => ({ id: view, view, headline: `About ${view}`, ...more })
+const deck = (...slides) => ({ version: 1, title: 'Our plan', slides })
+/** The data in a page, as its own script gets it. */
+const inside = ({ html }) => JSON.parse(/^load\('answer\/reader\.js'\)\.read\((.*), load\)$/m.exec(html)[1])
+const walk = (list, see) => list.forEach((c) => (see(c), walk(c.children ?? [], see)))
+const names = (list) => {
+  const all = []
+  walk(list, (c) => all.push(c.name))
+  return all
+}
+
+test('the headlines are in the file as text, in their order, and the notes of the speaker are not', () => {
+  const page = deckPage(
+    kit,
+    bank,
+    deck(
+      slide('map', { headline: 'We do <b>87</b> things & more', notes: 'Say this in a low voice' }),
+      slide('iris', { headline: 'Six gaps are large', texts: ['Look at the red ones'], own: true }),
+    ),
+  )
+  const said = [...page.html.matchAll(/<span class="say">(.*?)<\/span>/g)].map((m) => m[1])
+  assert.deepEqual(said, ['We do &lt;b&gt;87&lt;/b&gt; things &amp; more', 'Six gaps are large'])
+  assert.match(page.html, /<h1>Our plan<\/h1>/)
+  assert.match(page.html, /Data of 1 December 2026/)
+  assert.ok(!page.html.includes('low voice'))
+  assert.deepEqual(inside(page).slides[1].texts, ['Look at the red ones'])
+  assert.deepEqual(page.left, [])
+  // The page cannot ask for a file, also when a part of it wants to.
+  assert.match(page.html, /Content-Security-Policy" content="default-src 'none'/)
+  assert.doesNotMatch(page.html.replace(/xmlns|www\.w3\.org/g, ''), /(src|href)="https?:/)
+})
+
+test('each picture from the file is the same as the picture of the sender', () => {
+  const { asOf: _, ...undated } = structuredClone(bank)
+  // Without a date of the model, an age counts from the latest date in any column, also in one that is not there.
+  walk(undated.roots.slice(0, 1), (c) => (c.reviewed = '2027-03-01'))
+  for (const model of [bank, undated]) {
+    const file = model === bank ? 'the bank' : 'the bank without a date'
+    const atlas = createAtlas(model)
+    const ready = overview(atlas)
+      .filter((s) => s.ready)
+      .map((s) => s.view)
+      .filter((v) => model === bank || ['fog', 'garden', 'autumn', 'arrivals', 'forecast'].includes(v))
+    assert.ok(ready.length > (model === bank ? 40 : 4))
+    const size = { width: 1000, height: 592, uid: 'x' }
+    // Alone, a view gets only its own columns. That is the hard case.
+    for (const view of ready) {
+      const { model: small, options, slides } = inside(deckPage(kit, atlas, deck(slide(view))))
+      const again = draw(createAtlas(small, options), viewOf(view), { ...size, ...slides[0].look })
+      assert.equal(toSvg(again), toSvg(draw(atlas, view, size)), `${file}, ${view}`)
+    }
+  }
+})
+
+test('a column that no slide uses is not in the file, and what is in it has a name', () => {
+  const secret = (id, more) => ({
+    id,
+    name: 'Capability ' + id,
+    maturity: 2,
+    cost: 7,
+    salary: 'SECRET-value',
+    description: 'SECRET-description',
+    ...more,
+  })
+  const model = {
+    name: 'A shop',
+    asOf: '2026-11',
+    description: 'SECRET-model',
+    owner: 'SECRET-key',
+    issues: [{ code: 'x', message: 'SECRET-issue', severity: 'warning' }],
+    measures: {
+      maturity: { label: 'Maturity', role: 'maturity', description: 'SECRET-about', domain: [1, 5] },
+      cost: { label: 'Run cost', role: 'cost' },
+      salary: { label: 'SECRET-label' },
+    },
+    roots: [
+      { id: 'a', name: 'Sell', children: [secret('a1'), secret('a2', { maturity: 4 })] },
+      { id: 'b', name: 'Buy', children: [secret('b1'), secret('b2', { short: 'B2' })] },
+    ],
+    links: [{ from: 'a1', to: 'b1', delay: 2, contract: 'SECRET-link' }],
+    sets: {
+      units: {
+        label: 'Teams',
+        note: 'SECRET-set',
+        items: [{ name: 'Ann', capabilities: ['a1', 'b1'], phone: 'SECRET-item' }],
+      },
+      systems: { items: [{ name: 'SECRET-system', capabilities: ['a1'] }] },
+    },
+    baseline: { roots: [{ id: 'a', name: 'SECRET-old', children: [secret('a1')] }] },
+  }
+  const of = (options, ...slides) => deckPage(kit, model, deck(...slides), options)
+  const small = of({}, slide('map'), slide('territory'))
+  assert.doesNotMatch(small.html, /SECRET/)
+  assert.deepEqual(small.holds.measures, ['Maturity', 'Run cost'])
+  assert.deepEqual(small.holds.sets, [])
+  assert.equal(small.holds.names, 6)
+  assert.deepEqual(small.holds.left, ['SECRET-label', 'Teams', 'Systems'])
+  assert.equal(small.holds.says, 'This file has 6 names, the maturity and the run cost.')
+  assert.ok(small.html.includes(small.holds.says))
+
+  // A set comes with its names, and with nothing else about them.
+  const owners = of({}, slide('patchwork'))
+  assert.doesNotMatch(owners.html, /SECRET/)
+  assert.deepEqual(owners.holds.sets, ['Teams'])
+  assert.deepEqual(inside(owners).model.sets.units.items, [
+    { id: '1', name: 'Ann', capabilities: ['a1', 'b1'] },
+  ])
+  // The names of an earlier version are there when a slide shows them, and its other columns are not.
+  const changes = of({}, slide('redline'))
+  assert.equal(changes.holds.before, 2)
+  assert.deepEqual(
+    [...new Set(changes.html.match(/SECRET[\w-]*/g))],
+    ['SECRET-old'],
+    'Only the old name is in the picture',
+  )
+
+  // With `all`, the sender wants all of it. Only the notes of the import are for the sender alone.
+  const all = of({ share: 'all' }, slide('map'))
+  for (const word of ['value', 'description', 'label', 'link', 'item', 'system', 'old'])
+    assert.ok(all.html.includes('SECRET-' + word), word)
+  assert.ok(!all.html.includes('SECRET-issue'))
+  assert.deepEqual(all.holds.left, [])
+  assert.match(all.holds.says, /the descriptions/)
+})
+
+test('a deck about one part has nothing of the rest of the model', () => {
+  const focus = 'operations-domain'
+  const atlas = createAtlas(bank)
+  const part = atlas.domains.find((d) => d.children.length > 1)
+  const own = new Set()
+  walk([part.data], (c) => own.add(c.name))
+  const rest = names(bank.roots).filter((n) => ![...own].some((o) => o.includes(n)))
+  assert.ok(rest.length > 60, focus)
+  const page = deckPage(
+    kit,
+    bank,
+    deck(...['map', 'iris', 'territory', 'patchwork'].map((v) => slide(v, { focus: part.id }))),
+  )
+  const { model } = inside(page)
+  assert.deepEqual(names(model.roots), [...own])
+  assert.equal(page.holds.names, own.size)
+  assert.equal(page.holds.part, part.name)
+  for (const name of rest) assert.ok(!page.html.includes(`"${name}"`), name)
+  // A group inside the part does not open the rest, and a slide of the full model does.
+  const group = part.children[0].id
+  const two = deckPage(
+    kit,
+    bank,
+    deck(slide('map', { focus: part.id }), slide('iris', { id: 'x', focus: group })),
+  )
+  assert.equal(two.holds.names, own.size)
+  const wide = deckPage(kit, bank, deck(slide('map', { focus: part.id }), slide('iris')))
+  assert.equal(wide.holds.names, names(bank.roots).length)
+})
+
+test('a picture that needs the rest of the model is not in a page about one part', () => {
+  const model = {
+    roots: [
+      { id: 'a', name: 'A', children: ['a1', 'a2', 'a3'].map((id) => ({ id, name: id, maturity: 3 })) },
+      {
+        id: 'b',
+        name: 'B',
+        children: ['b1', 'b2'].map((id) => ({ id, name: 'Other ' + id, maturity: 3 })),
+      },
+    ],
+    // a1 stops a2 only through another domain.
+    links: [
+      { from: 'a1', to: 'b1', delay: 1 },
+      { from: 'b1', to: 'a2', delay: 1 },
+      { from: 'a2', to: 'a3', delay: 1 },
+    ],
+  }
+  const slides = [
+    slide('map', { focus: 'a' }),
+    slide('outage', { focus: 'a', params: { capability: 'a1' } }),
+  ]
+  const page = deckPage(kit, model, deck(...slides))
+  assert.deepEqual(
+    page.left.map((l) => l.id),
+    ['outage'],
+  )
+  assert.match(page.left[0].because, /needs the rest of the model/)
+  assert.ok(!page.html.includes('Other b1'))
+  assert.equal(page.holds.links, 0, 'The links went with the slide')
+  assert.throws(() => deckPage(kit, model, deck(slides[1])), /needs the rest of the model/)
+  const all = deckPage(kit, model, { ...deck(...slides) }, { share: 'all' })
+  assert.deepEqual(all.left, [])
+  assert.ok(all.html.includes('Other b1'))
+})
+
+test('a value and an owner from above the part stay, and have the same result', () => {
+  const model = {
+    roots: [
+      {
+        id: 'a',
+        name: 'A',
+        maturity: 2,
+        children: [
+          { id: 'g', name: 'G', children: ['x', 'y', 'z'].map((id) => ({ id, name: id })) },
+          { id: 'h', name: 'H', children: [{ id: 'q', name: 'Hidden one', maturity: 5 }] },
+        ],
+      },
+    ],
+    sets: {
+      units: {
+        items: [
+          { name: 'Ann', capabilities: ['a'] },
+          { name: 'Bo', capabilities: ['q', 'y'] },
+        ],
+      },
+    },
+  }
+  const slides = ['map', 'patchwork'].map((v) => slide(v, { focus: 'g' }))
+  const page = deckPage(kit, model, deck(...slides))
+  assert.ok(!page.html.includes('Hidden one'))
+  const file = inside(page)
+  const [before, after] = [createAtlas(model, { focus: 'g' }), createAtlas(file.model, file.options)].map(
+    (atlas) => [
+      atlas.leaves.map((l) => atlas.value('maturity', l)),
+      atlas.sets.get('units').items.map((i) => [i.name, i.nodes.map((n) => n.name)]),
+    ],
+  )
+  assert.deepEqual(after, before)
+  assert.deepEqual(before[0], [2, 2, 2])
+})
+
+test('the count of names, columns and links is what a person finds in the file', () => {
+  const model = json('models/insurer.json')
+  const page = deckPage(kit, model, deck(...['map', 'spread', 'shockwave', 'redline'].map((v) => slide(v))))
+  const file = inside(page).model
+  assert.equal(page.holds.names, names(file.roots).length)
+  assert.equal(page.holds.names, names(model.roots).length)
+  assert.equal(page.holds.links, file.links.length)
+  assert.equal(page.holds.before, names(file.baseline.roots).length)
+  // No key on a capability that the page does not declare.
+  const keys = new Set()
+  walk(file.roots, (c) => Object.keys(c).forEach((k) => keys.add(k)))
+  walk(file.baseline.roots, (c) => Object.keys(c).forEach((k) => keys.add(k)))
+  for (const key of ['id', 'name', 'short', 'children']) keys.delete(key)
+  for (const key of keys) assert.ok(file.measures[key], key)
+  const labels = Object.values(file.measures).map((m) => m.label)
+  assert.deepEqual([...page.holds.measures].sort(), labels.sort())
+})
+
+test('the sentence, the picture and the rows are at one level', () => {
+  const model = json('models/universal-bank.json')
+  const atlas = createAtlas(model)
+  const views = ['territory', 'iris', 'relief', 'outage', 'map', 'patchwork']
+  const slides = views.map((view) => {
+    const scene = draw(atlas, view, { width: 1000, height: 592 })
+    return { ...slide(view), headline: headlines(scene)[0].text, level: scene.atlas.options.level }
+  })
+  const start = performance.now()
+  const page = deckPage(kit, atlas, deck(...slides))
+  const time = performance.now() - start
+  const { slides: made } = inside(page)
+  made.forEach((s, i) => {
+    assert.equal(s.look.detail, slides[i].level ?? 'all', s.view)
+    // The headline has a proof of its own, so the page does not need a different sentence.
+    assert.ok(s.proof && s.proof.text === undefined, s.view)
+  })
+  assert.equal(page.holds.names, 3073)
+  assert.ok(page.html.length < 1.4e6, `${page.html.length} letters`)
+  assert.ok(time < 4000, `${Math.round(time)} ms`)
+  // The words of a person have no rows. Then the page names the sentence that the rows are about.
+  const own = inside(deckPage(kit, atlas, deck(slide('iris', { headline: 'Act now', own: true }))))
+    .slides[0]
+  assert.equal(own.proof.text, slides[1].headline)
+})
+
+test('new data can lack a slide, and the page tells which one', () => {
+  const small = {
+    name: 'B',
+    roots: [{ id: 'a', name: 'A', children: [{ id: 'x', name: 'X', maturity: 2 }] }],
+  }
+  const page = deckPage(
+    kit,
+    small,
+    deck(
+      slide('map'),
+      slide('territory'),
+      slide('iris', { focus: 'gone' }),
+      slide('spread', { encode: { value: 'risk' } }),
+      slide('nothing'),
+    ),
+  )
+  assert.deepEqual(
+    page.left.map((l) => l.id),
+    ['territory', 'iris', 'spread', 'nothing'],
+  )
+  for (const { because } of page.left) assert.ok(because.length > 20, because)
+  // One slide needs no list of headlines.
+  assert.equal(inside(page).kind, 'one')
+  assert.match(page.html, /<h1 id="headline">About map<\/h1>/)
+  assert.throws(() => deckPage(kit, small, deck(slide('territory'))), /has the data for no slide/)
+  assert.throws(() => deckPage(kit, small, deck()), /has no slides/)
+})
+
+test('odd names stay text', () => {
+  const evil = '</script><script>alert(1)</script><!-- "&\u2028'
+  const model = {
+    name: evil,
+    source: evil,
+    roots: [
+      { name: evil, children: [{ name: evil }, { name: evil, short: evil }, { id: 7, name: 'Tier 1' }] },
+    ],
+    sets: { units: { label: evil, items: [{ name: evil, capabilities: ['1.1', '7'] }] } },
+  }
+  const plan = { ...deck(slide('map', { id: evil, headline: evil }), slide('patchwork')), title: evil }
+  const page = deckPage(kit, model, plan, { date: evil })
+  assert.equal(page.html.match(/<\/script/g).length, 1)
+  assert.equal(page.html.match(/<script/g).length, 1)
+  assert.ok(!page.html.includes('<!--'))
+  assert.equal(inside(page).slides[0].headline, evil.trim())
+  // Two slides with one id, or without an id, have an address of their own.
+  const same = deckPage(kit, bank, deck(slide('map'), slide('map'), slide('iris', { id: '' })))
+  assert.equal(new Set(inside(same).slides.map((s) => s.id)).size, 3)
+})
+
+test('a filter marks what it finds, also when its column is not in the file', () => {
+  const where = 'maturity<2.5 and importance>=4'
+  const page = deckPage(kit, bank, deck(slide('territory', { where })))
+  const atlas = createAtlas(bank)
+  const found = find(filterOf(where, atlas), atlas)
+  const { marked } = inside(page).slides[0]
+  assert.deepEqual(marked.ids, [...found.ids])
+  assert.equal(marked.of, found.of)
+  assert.deepEqual(page.holds.measures, ['Yearly spend'])
+})
+
+test('the date is in words', () => {
+  assert.equal(dateText('2026-12-01'), '1 December 2026')
+  assert.equal(dateText('2026-02'), 'February 2026')
+  assert.equal(dateText('last spring'), 'last spring')
+  assert.match(
+    deckPage(kit, bank, deck(slide('map')), { date: '2027-01-31' }).html,
+    /Data of 31 January 2027/,
+  )
+})
+
+test('the kit of the app has the library of this version, as text', () => {
+  const code = Object.values(kit.modules).join(',\n')
+  const load = new Function(`return (${kit.open})({\n${code}\n})`)()
+  const { draw: other, toSvg: svg } = load('base.js')
+  const { iris } = load('views/iris.js')
+  assert.equal(svg(other(bank, iris, { uid: 'a' })), toSvg(draw(bank, 'iris', { uid: 'a' })))
+  assert.equal(kit.version, json('package.json').version)
+  assert.equal(typeof load('answer/reader.js').read, 'function')
+  // A page has only the modules of its views.
+  const { html } = deckPage(kit, bank, deck(slide('iris')))
+  assert.ok(html.includes('"views/iris.js"(exports') && !html.includes('"views/map.js"(exports'))
+  assert.ok(!html.includes('"office/pptx.js"(exports'))
+})

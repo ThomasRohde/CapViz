@@ -68,7 +68,6 @@ function restName(node: Node, name: (n: Node) => string) {
 }
 /** The words of CapViz that can stand before a name. */
 const small = /^(the (rest of|only)|all|both|no) /
-const isRest = (node: Node) => node.implicit && node.leaves.length < node.domain.leaves.length
 
 /** How many capabilities at the same level have a name, so that one name does not stand for two of them. */
 const twice = (atlas: Atlas) =>

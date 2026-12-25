@@ -107,7 +107,7 @@
     "capviz": "dist/bin/capviz.mjs"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && tsc -p tsconfig.app.json && tsc -p tsconfig.cli.json && node tools/cli.mjs",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.app.json && tsc -p tsconfig.cli.json && node tools/cli.mjs && node tools/page-kit.mjs",
     "start": "node tools/serve.mjs",
     "build:pages": "npm run build && node tools/pages.mjs",
     "test:pages": "npm run build:pages && node tests/pages.mjs",

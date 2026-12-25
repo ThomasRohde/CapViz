@@ -388,7 +388,8 @@ export async function drawFrom(opened: Source, input: Input): Promise<Result> {
     )
   if (kind === 'html')
     text.push(
-      `The page is one file that works without a network${drawn.length > 1 ? ', with one button for each view' : ''}. A reader can point to a capability for its values and owner, select, zoom and change settings. It holds ${atlas.options.focus === undefined ? 'the complete model' : `all data of ${line(atlas.name)}, and nothing of the rest of the model`}, so send it only to people who can see the data.`,
+      `The page is one file that works without a network${drawn.length > 1 ? ', with one button for each view' : ''}. A reader can point to a capability for its values and owner, select, zoom and change settings. Send it only to people who can see the data.`,
+      files[0].holds!,
     )
   return {
     text: out === '-' ? files[0].text! : text.join('\n'),
@@ -425,6 +426,8 @@ interface Written {
   path: string
   bytes: number
   slides?: number
+  /** What is in a page, and what is not. */
+  holds?: string
   text?: string
 }
 
@@ -450,14 +453,12 @@ async function write(
 ): Promise<Written[]> {
   if (!out) return []
   const { atlas } = source
-  if (kind === 'html')
-    return [
-      save(
-        out,
-        page(source, drawn, look, title ?? (drawn.length === 1 ? drawn[0].title : undefined), texts),
-        source,
-      ),
-    ]
+  if (kind === 'html') {
+    const name = title ?? (drawn.length === 1 ? drawn[0].title : undefined)
+    const { html, holds, left } = page(source, drawn, look, name, texts)
+    const none = left.map((l) => `Look out: the page does not have ${l.id}. ${l.because}`)
+    return [{ ...save(out, html, source), holds: [holds.says, ...none].join('\n') }]
+  }
   if (kind === 'pptx') {
     let slides = 0
     // A list of views gives these slides. A title of the user, or all views, gives a cover too.
