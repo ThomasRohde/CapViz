@@ -101,6 +101,8 @@ export interface DeckSlide extends Look {
   headline: string
   /** True when a person wrote the headline. CapViz checks it, and does not change it. */
   own?: boolean
+  /** Which headline of the view it is, from 0. With new data, it helps CapViz to find the same one again. */
+  nth?: number
   /** The sentences beside the picture. Without them, the findings of the view. */
   texts?: readonly string[]
   /** What the speaker says. It comes before the notes of CapViz. */
@@ -121,6 +123,8 @@ export interface SlideReview {
   /** The headline that the data gives now. */
   now?: Headline
   checked: Checked
+  /** The own sentences beside the picture, checked in the same way. */
+  texts?: readonly Checked[]
   /** One sentence about the difference. */
   because?: string
 }

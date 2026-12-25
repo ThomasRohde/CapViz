@@ -1,0 +1,128 @@
+import type { Atlas } from '../model/atlas.js'
+import { ModelError } from '../model/types.js'
+import { slideSize } from '../office/size.js'
+import { detailed } from '../scene/detail.js'
+import { drawView } from '../scene/frame.js'
+import type { Scene } from '../scene/frame.js'
+import { random } from '../scene/geometry.js'
+import type { ThemeInput } from '../scene/theme.js'
+import { viewOf } from '../views/index.js'
+import { support } from '../views/view.js'
+import type { Support, View } from '../views/view.js'
+import { filterOf, find, marksOf } from './filter.js'
+import { headlines } from './headline.js'
+import { many, number } from './say.js'
+import type { Found, Headline, Look } from './types.js'
+
+/** How the drawings look: the size of the place on the slide, and the colours. */
+export interface Paper {
+  width: number
+  height: number
+  theme?: ThemeInput
+}
+/** A picture with all that a slide needs from it. */
+export interface Drawn {
+  scene: Scene
+  /** The answers of the picture, the best one first. */
+  headlines: readonly Headline[]
+  /** What the filter of the slide finds. */
+  found?: Found
+}
+
+/** The part of the model that a picture is about, with all its levels. */
+export const partOf = (atlas: Atlas, look: Look) =>
+  look.focus === undefined ? atlas.full : atlas.full.with({ focus: look.focus })
+
+/** Can this view show the model at the size of a slide? It does not draw, so it is fast. */
+export function ready(
+  atlas: Atlas,
+  look: Look,
+  paper: Paper = slideSize,
+): { view: View; shows: Atlas; support: Support } {
+  const view = viewOf(look.view)
+  const shows = detailed(partOf(atlas, look), view, paper.width, paper.height, look.detail, look.encode)
+  return { view, shows, support: support(shows, view, look.encode) }
+}
+
+/** Why a slide has no picture now, in one sentence. Without a reason, it can be drawn. */
+export function lost(atlas: Atlas, look: Look, paper: Paper = slideSize): string | undefined {
+  const here = (id: string) => atlas.full.find(id) !== undefined
+  if (look.focus !== undefined && !here(look.focus) && atlas.full.root?.id !== look.focus)
+    return `The part ${look.focus} is not in the model now.`
+  try {
+    const { view, shows, support: s } = ready(atlas, look, paper)
+    if (!s.ready)
+      return `The model has no data for this picture now. ${s.missing.map((m) => m.hint).join(' ')}`
+    const params = Object.entries(look.params ?? {})
+    // A view takes another capability when this one is not there. That is a different answer, so it is not good.
+    if (view.follows !== undefined) {
+      const id = look.params?.[view.follows]
+      if (typeof id === 'string' && id && !here(id)) return `The capability ${id} is not in the model now.`
+    }
+    if (look.where !== undefined) filterOf(look.where, partOf(atlas, look))
+    if (!params.length) return undefined
+    const { scene } = pictureOf(atlas, look, paper)
+    for (const [key, value] of params) {
+      const p = scene.params.find((q) => q.key === key)
+      if (!p) return `The setting ${key} is not in this picture now.`
+      if (value === '' || p.type === 'range') continue
+      if (p.type === 'capability' ? !here(String(value)) : !p.options.some((o) => o.value === value))
+        return `The setting ${p.label} has no ${value} now.`
+    }
+    return undefined
+  } catch (error) {
+    if (error instanceof ModelError)
+      return /[.!?]$/.test(error.message) ? error.message : error.message + '.'
+    throw error
+  }
+}
+
+/** What a filter finds, as a headline. A filter that finds nothing is also an answer. */
+function foundLine({ ids, of, filter, proof }: Found, atlas: Atlas): Headline {
+  return {
+    text: `${ids.length ? number(ids.length) : 'None'} of ${many(of, 'capability', 'capabilities')} ${ids.length > 1 ? 'fit' : 'fits'}: ${filter.says}`,
+    nodes: [...new Set(ids.flatMap((id) => atlas.visible(id)?.id ?? []))],
+    proof,
+  }
+}
+
+// The app and the file need the same picture some times: for the plan, the review, the preview and the slides. A
+// picture of a large model takes long, so the last ones stay here for as long as the model lives.
+const kept = new WeakMap<Atlas, Map<string, Drawn>>()
+const most = 24
+
+/** Draw the picture of a slide. The same slide, model and paper give the same picture again. */
+export function pictureOf(atlas: Atlas, look: Look, paper: Paper = slideSize): Drawn {
+  const { full } = atlas
+  const pictures = kept.get(full) ?? new Map<string, Drawn>()
+  kept.set(full, pictures)
+  const { view, params, encode, focus, detail, where } = look
+  const { width, height, theme } = paper
+  const key = JSON.stringify([view, params, encode, focus, detail, where, width, height, theme])
+  let drawn = pictures.get(key)
+  if (!drawn) {
+    const part = partOf(full, look)
+    const found = where === undefined ? undefined : find(filterOf(where, part), part)
+    const scene = drawView(part, viewOf(view), {
+      width,
+      height,
+      theme,
+      params,
+      encode,
+      detail,
+      // Two slides with one view can be in one page, so each picture has its own names for its parts.
+      uid: 'd' + Math.floor(random(key)() * 2 ** 32).toString(36),
+      ...(found && { over: marksOf(found.ids, part) }),
+    })
+    drawn = {
+      scene,
+      headlines: found?.of ? [foundLine(found, scene.atlas), ...headlines(scene)] : headlines(scene),
+      found: found?.of ? found : undefined,
+    }
+  }
+  // The newest one is the last one, so the first one goes when there are too many.
+  pictures.delete(key)
+  pictures.set(key, drawn)
+  if (pictures.size > most) pictures.delete(pictures.keys().next().value!)
+  return drawn
+}

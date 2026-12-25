@@ -1,0 +1,182 @@
+import type { Atlas } from '../model/atlas.js'
+import { listed } from './say.js'
+import type { Headline } from './types.js'
+
+/** A sentence without its names and numbers, and what was in their places. */
+export interface Pattern {
+  words: readonly string[]
+  /** Each one has the text of the sentence. A list such as `A, B and C` is one name. */
+  names: readonly string[]
+  numbers: readonly string[]
+  /** The names and the numbers in their order. */
+  slots: readonly string[]
+  /** The single names of each entry of `names`. */
+  parts: ReadonlyMap<string, readonly string[]>
+}
+
+const name = '\u0001'
+const amount = '\u0002'
+const letter = /[\p{L}\p{N}]/u
+
+/** All names that a sentence can have: the capabilities, and the items of the lists. The first letter finds them. */
+const namesOf = (atlas: Atlas) =>
+  atlas.full.memo('deck names', () => {
+    const all = new Set<string>()
+    const add = (a: Atlas) => {
+      for (const n of a.nodes) for (const s of [n.name, n.short]) all.add(s)
+      for (const set of a.sets.values()) for (const i of set.items) if (i.name) all.add(i.name)
+    }
+    add(atlas.full)
+    if (atlas.full.baseline) add(atlas.full.baseline.full)
+    const by = new Map<string, string[]>()
+    // A long name goes first, because `Data quality` also has the name `Data` in it.
+    for (const s of [...all].filter(Boolean).sort((a, b) => b.length - a.length))
+      by.set(s[0], [...(by.get(s[0]) ?? []), s])
+    return by
+  })
+
+/** Take the names and the numbers out of a sentence. A digit in a name such as `Tier 1` is not a number. */
+export function patternOf(text: string, atlas: Atlas): Pattern {
+  const by = namesOf(atlas)
+  const found: string[] = []
+  let rest = ''
+  for (let i = 0; i < text.length; ) {
+    const free = i === 0 || !letter.test(text[i - 1])
+    const hit =
+      free && by.get(text[i])?.find((s) => text.startsWith(s, i) && !letter.test(text[i + s.length] ?? ''))
+    if (hit) {
+      found.push(hit)
+      rest += name
+      i += hit.length
+    } else rest += text[i++]
+  }
+  const names: string[] = []
+  const numbers: string[] = []
+  const slots: string[] = []
+  const single = new Map<string, readonly string[]>()
+  let k = 0
+  const parts = rest.matchAll(
+    new RegExp(
+      `${name}(?:(?:, | and | or )${name})*(?: and \\d+ more)?|[-−]?\\d[\\d,]*(?:\\.\\d+)?(?:/\\d+)?%?|[\\p{L}']+`,
+      'gu',
+    ),
+  )
+  const words: string[] = []
+  for (const [part] of parts) {
+    if (part.startsWith(name)) {
+      const from = k
+      const s = part.replaceAll(name, () => found[k++])
+      single.set(s, found.slice(from, k))
+      names.push(s)
+      slots.push(s)
+      words.push(name)
+    } else if (/\d/.test(part)) {
+      const s = part.replace(/,$/, '')
+      numbers.push(s)
+      slots.push(s)
+      words.push(amount)
+    } else words.push(part.toLowerCase())
+  }
+  return { words, names, numbers, slots, parts: single }
+}
+
+/** From this likeness, two sentences say the same kind of thing. */
+const alike = 0.5
+
+/** How much two sentences have the same words in the same order, from 0 to 1. */
+export function likeness(a: Pattern, b: Pattern): number {
+  const pairs = (p: Pattern) => p.words.map((w, i) => (p.words[i - 1] ?? '') + ' ' + w)
+  const left = pairs(a)
+  const right = pairs(b)
+  if (!left.length || !right.length) return 0
+  const rest = [...right]
+  let same = 0
+  for (const w of left) {
+    const i = rest.indexOf(w)
+    if (i < 0) continue
+    same++
+    rest.splice(i, 1)
+  }
+  return (2 * same) / (left.length + right.length)
+}
+
+/** The numbers that say something. How large the model is stands in many sentences, and it is not their news. */
+function news(p: Pattern, atlas: Atlas) {
+  const { domains, groups, leaves, full } = atlas
+  // A picture of one part can stand at a high level, and its headline counts the last level of this part.
+  const part = atlas.options.focus ? full.find(atlas.options.focus) : undefined
+  const lists = [domains, groups, leaves, full.domains, full.groups, full.leaves, part?.leaves ?? []]
+  const sizes = lists.map((l) => l.length)
+  const known = new Set([...sizes, atlas.total, full.total].map(String))
+  const plain = p.numbers.map((s) => s.replaceAll(',', ''))
+  const left = plain.filter((s) => !known.has(s))
+  return { all: new Set(plain), own: new Set(left.length ? left : plain) }
+}
+
+/**
+ * True when a second slide with this headline says what the first one says: the same sentence, the same numbers, or
+ * the same number about the same capability. `28% of the spend goes to Technology` is one fact in all its forms.
+ */
+export function repeats(a: Headline, b: Headline, atlas: Atlas): boolean {
+  if (a.text === b.text) return true
+  const [p, q] = [patternOf(a.text, atlas), patternOf(b.text, atlas)]
+  const [m, n] = [news(p, atlas), news(q, atlas)]
+  // `The plan closes 24 of 64 gaps, and nobody works on the other 40` also says `Nobody works on 40 of the 64 gaps`.
+  const [few, many] = m.all.size < n.all.size ? [m.all, n.all] : [n.all, m.all]
+  if (few.size > 1 && [...few].every((x) => many.has(x))) return true
+  const shared = [...m.own].filter((x) => n.own.has(x))
+  if (!shared.length) return false
+  if (shared.length > 1 && shared.length === Math.min(m.own.size, n.own.size)) return true
+  // `76 of 87 are below the target` and `The plan closes 62 of 76 gaps` share a total only. With a name it is one fact.
+  const nodes = new Set(a.nodes)
+  const alone = shared.length === Math.min(m.own.size, n.own.size)
+  const subject = p.names.some((s) => q.names.includes(s)) || (alone && b.nodes.some((id) => nodes.has(id)))
+  // A small whole number is the same by accident. `28%` or `2.5` with the same name is not.
+  return subject && shared.some((x) => x.replace(/\D/g, '').length > 1)
+}
+
+/** The new headline that says the same kind of thing as an old one, or nothing. `at` is its place in the old list. */
+export function successor(
+  old: string,
+  list: readonly Headline[],
+  atlas: Atlas,
+  at?: number,
+): Headline | undefined {
+  const same = list.find((h) => h.text === old)
+  if (same) return same
+  const was = patternOf(old, atlas)
+  let best: Headline | undefined
+  let most = alike
+  list.forEach((h, i) => {
+    const score = likeness(was, patternOf(h.text, atlas)) + (i === at ? 0.1 : 0)
+    if (score > most) [best, most] = [h, score]
+  })
+  return best
+}
+
+/** What is different between two forms of one headline, in a sentence with the old and the new number. */
+export function difference(old: string, now: string, atlas: Atlas): string {
+  const [a, b] = [patternOf(old, atlas), patternOf(now, atlas)]
+  if (likeness(a, b) < alike) return 'The data does not say this now, so this slide has a new headline.'
+  // The same sentence with other values: compare each place. In another sentence, compare all values.
+  const same = a.words.join(' ') === b.words.join(' ')
+  const other = (p: Pattern, q: Pattern) =>
+    p.slots.filter((s, i) => (same ? s !== q.slots[i] : !q.slots.includes(s)))
+  const [was, is] = [other(a, b), other(b, a)]
+  const lists = [was, is].some((l) => l.some((s) => (a.parts.get(s) ?? b.parts.get(s) ?? []).length > 1))
+  const values = (l: readonly string[]) => (lists ? l.filter((s) => /^[-−]?\d/.test(s)) : l)
+  const out: string[] = []
+  const [from, to] = [values(was), values(is)]
+  if (from.length && to.length) out.push(`It was ${listed(from)}, and now it is ${listed(to)}.`)
+  if (lists || !out.length) {
+    // Of a list of names, only those that come and go are news.
+    const names = (p: Pattern) => [...p.parts.values()].flat()
+    const [left, right] = [names(a), names(b)]
+    const verb = (l: readonly string[]) => (l.length > 1 ? 'are' : 'is')
+    const come = right.filter((s) => !left.includes(s))
+    const go = left.filter((s) => !right.includes(s))
+    if (come.length) out.push(`${listed(come)} ${verb(come)} new in it.`)
+    if (go.length) out.push(`${listed(go)} ${verb(go)} not in it now.`)
+  }
+  return out.join(' ') || 'The values are the same, in other words or in another order.'
+}
