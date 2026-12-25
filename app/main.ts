@@ -1,5 +1,7 @@
 import { mount, overview, viewOf, views } from '@trohde/capviz'
 import type { Atlas, Channel, Detail, ModelInput, Mounted, Scene, View } from '@trohde/capviz'
+import { questions } from './ask.js'
+import { decks } from './deck.js'
 import { el, get, light, toast } from './dom.js'
 import { Notes } from './notes.js'
 import { Own } from './own.js'
@@ -7,6 +9,8 @@ import { Rail } from './rail.js'
 import { samples } from './samples.js'
 import { Shelf } from './shelf.js'
 import { Side } from './side.js'
+import { answers } from './stage.js'
+import type { Stage } from './stage.js'
 import { store } from './store.js'
 import { Code, files } from './share.js'
 import { encodingOf, readAddress, writeAddress } from './state.js'
@@ -27,6 +31,9 @@ let atlas: Atlas
 let first: Mounted
 let second: Mounted | null = null
 let thumbs = 0
+/** The filter whose capabilities have a mark in the view, such as `maturity<3`. */
+let where = new URLSearchParams(location.search).get('where')
+const hearers: (() => void)[] = []
 
 /** The opened part of the model, with all its levels. */
 const part = () => (state.focus ? atlas.with({ focus: state.focus }) : atlas)
@@ -202,12 +209,13 @@ function drawn(scene: Scene | null) {
   queueMicrotask(() => {
     head(scene)
     notes.show(atlas, first.atlas, scene, state.select)
+    for (const f of hearers) f()
   })
 }
 
 function address(push = false) {
   if (embed) return
-  const url = writeAddress(state, state.params)
+  const url = writeAddress(state, state.params) + (where ? '&where=' + encodeURIComponent(where) : '')
   if (push) history.pushState(null, '', url)
   else history.replaceState(null, '', url)
 }
@@ -318,6 +326,7 @@ work.on(({ reason, before }: Change) => {
   // A view that cannot show the model any more gives way to the map.
   const ready = overview(part(), [first.view], () => encodingOf(state, first.view))[0].ready
   const motion = quiet() ? 0 : 450
+  void mark()
   const now = { model: atlas, focus: state.focus, selected: state.select, motion }
   if (ready) first.update(now)
   else {
@@ -357,6 +366,8 @@ async function change(id: string) {
 /** Another model is open. The view starts at its top. */
 function arrived() {
   state = { ...state, model: work.id, select: null, focus: null, level: null, params: {}, encode: {} }
+  where = null
+  void mark()
   renew()
 }
 
@@ -621,6 +632,7 @@ phone.addEventListener('change', () => first?.update({ ...look(state.view, !!sec
 addEventListener('popstate', () => {
   const before = state.model
   state = readAddress()
+  where = new URLSearchParams(location.search).get('where')
   void (async () => {
     if (state.model !== before) await work.open((await work.find(state.model)) ?? samples[0].id)
     check()
@@ -639,6 +651,7 @@ addEventListener('popstate', () => {
     rail.show(part(), state.dark, state.view)
     table.show(part(), state.select)
     bar()
+    void mark()
   })()
 })
 
@@ -646,6 +659,82 @@ addEventListener('popstate', () => {
 function check() {
   if (state.focus && !atlas.find(state.focus)?.children.length) state.focus = null
   if (state.select && !atlas.find(state.select)) state.select = null
+}
+
+// The question, the headline and the deck -----------------------------------------------------------
+
+/** Draw the marks of the filter, or take them away. */
+async function mark() {
+  let over: Parameters<Mounted['update']>[0]['over']
+  if (where)
+    try {
+      const { filterOf, find, marksOf } = await answers()
+      if (where) over = marksOf(find(filterOf(where, atlas), atlas).ids, atlas)
+    } catch (error) {
+      where = null
+      toast(error instanceof Error ? error.message : String(error))
+    }
+  first?.update({ over, motion: 0 })
+}
+
+const stage: Stage = {
+  work,
+  get atlas() {
+    return atlas
+  },
+  get scene() {
+    return first?.scene ?? null
+  },
+  get dark() {
+    return state.dark
+  },
+  get ready() {
+    return rail.ready
+  },
+  get look() {
+    const encode = encodingOf(state, viewOf(state.view))
+    return {
+      view: state.view,
+      ...(Object.keys(state.params).length && { params: { ...state.params } }),
+      ...(encode && Object.keys(encode).length && { encode: { ...encode } }),
+      ...(state.focus && { focus: state.focus }),
+      ...(state.level && { detail: state.level }),
+      ...(where && { where }),
+    }
+  },
+  show(wish) {
+    state.view = wish.view
+    state.params = { ...wish.params }
+    state.encode[wish.view] = { ...(wish.encode as Record<string, string>) }
+    state.focus = wish.focus ?? null
+    state.level = typeof wish.detail === 'number' ? wish.detail : null
+    const marks = wish.where ?? null
+    first.update({
+      ...look(wish.view, !!second),
+      view: wish.view,
+      params: state.params,
+      encode: encodingOf(state, viewOf(wish.view)),
+      focus: state.focus,
+      detail: detail(),
+      selected: state.select,
+      highlight: null,
+    })
+    if (marks !== where) {
+      where = marks
+      void mark()
+    }
+    rail.mark(wish.view)
+    levels()
+    address(true)
+  },
+  mark(text) {
+    where = text
+    void mark()
+    address(true)
+  },
+  highlight: (ids) => first.update({ highlight: ids }),
+  select: (id) => select(id),
+  on: (f) => void hearers.push(f),
 }
 
 // Start -------------------------------------------------------------------------------------------
@@ -671,10 +760,13 @@ async function open() {
   }
   check()
   start()
-  window.atlasApp = { view: () => first, go, views: views.map((v) => v.id), work }
+  if (where) void mark()
+  window.atlasApp = { view: () => first, go, views: views.map((v) => v.id), work, stage }
   if (embed) return
   rail.show(part(), state.dark, state.view)
   bar()
+  questions(stage)
+  decks(stage)
   if (state.second) compare(state.second)
   address()
 }
@@ -683,6 +775,6 @@ void open()
 declare global {
   interface Window {
     /** For tests and for a film of the app. It is there when the first view is drawn. */
-    atlasApp?: { view: () => Mounted; go: typeof go; views: readonly string[]; work: Work }
+    atlasApp?: { view: () => Mounted; go: typeof go; views: readonly string[]; work: Work; stage: Stage }
   }
 }

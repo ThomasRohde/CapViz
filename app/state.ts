@@ -26,7 +26,7 @@ export function readAddress(search = location.search): State {
   const shown = known(view) ? view! : 'map'
   // A link of version 1.0 has the levels in `level`. That is also the slider of Sea level.
   const old = shown === 'sealevel' ? null : q.get('level')
-  const reserved = ['view', 'model', 'select', 'focus', 'levels', 'theme', 'with', 'embed']
+  const reserved = ['view', 'model', 'select', 'focus', 'levels', 'theme', 'with', 'embed', 'where']
   if (old) reserved.push('level')
   const state: State = {
     model: q.get('model') ?? samples[0].id,
