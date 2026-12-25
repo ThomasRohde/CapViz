@@ -3,7 +3,7 @@ import type { ItemSet, Node } from '../../model/types.js'
 import { lower } from '../../views/parts.js'
 import { Data } from '../../views/view.js'
 import type { Bound } from '../../views/view.js'
-import { most, say } from '../tell.js'
+import { say } from '../tell.js'
 import type { Telling } from '../tell.js'
 import type { Headline, ProofRow } from '../types.js'
 
@@ -400,9 +400,7 @@ export function tell(t: Telling, d: Draft): Headline {
     const real = n.implicit ? (n.parent ?? n) : n
     return t.atlas.find(real.id) ?? t.atlas.visible(real.id) ?? []
   })
-  const rows = (d.rows ?? []).map(({ node, name, values }, i): ProofRow => {
-    // The proof only counts these.
-    if (i >= most) return { name: '', values: [] }
+  const rows = (d.rows ?? []).map(({ node, name, values }): ProofRow => {
     const real = node?.implicit ? node.parent! : node
     return real ? { id: real.id, name: long(real), values } : { name: name ?? '', values }
   })

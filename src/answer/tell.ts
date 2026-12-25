@@ -1,7 +1,7 @@
 import type { Scene } from '../scene/frame.js'
 import { Data } from '../views/view.js'
 import type { Node } from '../model/types.js'
-import type { Headline, ProofRow } from './types.js'
+import type { Headline, Proof, ProofRow } from './types.js'
 
 /** What a headline can use: the data of the picture with its channels, its settings and its findings. */
 export class Telling extends Data {
@@ -29,6 +29,10 @@ export type Teller = (t: Telling) => readonly Headline[]
 /** The most rows of a proof. */
 export const most = 12
 
+const complete = new WeakMap<Proof, readonly ProofRow[]>()
+/** All rows of a proof, also those that its `more` only counts. It needs the proof itself, and not a copy. */
+export const allRows = (proof: Proof): readonly ProofRow[] => complete.get(proof) ?? proof.rows
+
 /** Make a headline. `rows` can be long: the proof keeps the first ones and counts the others. */
 export function say(
   text: string,
@@ -38,9 +42,11 @@ export function say(
   rows: readonly ProofRow[] = [],
 ): Headline {
   const more = Math.max(0, rows.length - most)
+  const proof: Proof = { how, columns, rows: rows.slice(0, most), ...(more && { more }) }
+  if (more) complete.set(proof, rows)
   return {
     text,
     nodes: [...new Set(nodes.map((n) => (n.implicit ? (n.parent?.id ?? n.id) : n.id)))],
-    proof: { how, columns, rows: rows.slice(0, most), ...(more && { more }) },
+    proof,
   }
 }
