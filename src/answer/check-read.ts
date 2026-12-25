@@ -571,7 +571,8 @@ export class Reader {
         /[<>]/.test(q.sign) && q.kind === 'number'
           ? [shifted(-step * 0.999), shifted(step * 0.999)]
           : undefined
-      return { says: ['has a ' + words, 'have a ' + words], test: test(q), near }
+      const a = /^[aeiou]/i.test(words) ? 'an ' : 'a '
+      return { says: ['has ' + a + words, 'have ' + a + words], test: test(q), near }
     }
     // A gap of some points: `more than one point below target`.
     f =

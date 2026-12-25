@@ -170,7 +170,7 @@ export class World {
         measure: m,
         ...(m.aggregate !== 'sum' && { scale: m.domain }),
         // Each atlas has its own measure, because a scale depends on the level.
-        of: (a, node) => a.number(m.id, node),
+        of: kept((a, node) => a.number(m.id, node)),
       }
       this.metrics.push(metric)
       if (used.has(m.id)) this.shown.push(metric)
@@ -185,7 +185,7 @@ export class World {
         sum: false,
         unit: now.unit,
         ...(now.scale && { scale: now.scale }),
-        of: (a, node) => this.mean(a, node.leaves, (l) => minus(target.of(a, l), now.of(a, l))),
+        of: kept((a, node) => this.mean(a, node.leaves, (l) => minus(target.of(a, l), now.of(a, l)))),
       }
       this.metrics.push(gap)
     }
@@ -259,6 +259,14 @@ export class World {
 
   /** Other levels of a large model. A sentence that is true there is not false, but it is not about this picture. */
   get others(): Place[] {
+    return (this.far ??= this.levels())
+  }
+  private far?: Place[]
+  /** Make the levels and their totals at the first sentence. Then the next ones are fast, while a person types. */
+  prepare() {
+    for (const p of [...this.places, ...this.others]) for (const m of this.metrics) this.total(p, m)
+  }
+  private levels(): Place[] {
     // A model of this size always has a picture with all its levels.
     if (this.full.total <= 200) return []
     const { levels, options } = this.atlas
@@ -275,6 +283,18 @@ export class World {
         },
       ]
     })
+  }
+}
+/** A count asks for the same thousands of values again while a person types, so each one stays here. */
+function kept(of: Metric['of']): Metric['of'] {
+  const all = new WeakMap<Atlas, Map<Node, number | undefined>>()
+  return (atlas, node) => {
+    let map = all.get(atlas)
+    if (!map) all.set(atlas, (map = new Map()))
+    if (map.has(node)) return map.get(node)
+    const v = of(atlas, node)
+    map.set(node, v)
+    return v
   }
 }
 export const minus = (a: number | undefined, b: number | undefined) =>

@@ -28,6 +28,7 @@ function deskOf(scene: Scene): Desk {
   let desk = desks.get(scene)
   if (!desk) {
     const world = worldOf(scene)
+    world.prepare()
     desk = { judge: new Judge(world), words: vocabularyOf(world), told: toldOf(scene) }
     desks.set(scene, desk)
   }

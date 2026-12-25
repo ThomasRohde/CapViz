@@ -459,7 +459,11 @@ export class Judge {
               const q = amount.q!
               if (amount.kind === 'part') {
                 const ok = agrees(q, n / all) || (dark > 0 && agrees(q, n / (all - dark)))
-                return say(ok, text, percentText(n / all, q.decimals))
+                return say(
+                  ok,
+                  text,
+                  / in | out of /.test(written) ? undefined : percentText(n / all, q.decimals),
+                )
               }
               // The form of the verb changes between one and two, so then the new sentence is not certain.
               const verb = (n === 1) === (q.value === 1)
