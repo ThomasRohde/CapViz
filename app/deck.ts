@@ -24,7 +24,9 @@ export function decks(stage: Stage) {
   const slides = new Slides(stage)
   const panel = new Panel(stage, slides)
   const add = addButton(stage, slides, panel)
-  get('title').after(add)
+  // The button stands with the other buttons of the headline. Without them, it follows the name of the view.
+  const beside = document.getElementById('headline-change') ?? get('title')
+  beside.after(add)
   barButton(slides, panel)
   sending(stage)
 }
@@ -60,10 +62,9 @@ export function addButton(stage: Stage, slides: Slides, panel: Panel): HTMLButto
     if (now === at) return
     at = now
     button.classList.toggle('in', at >= 0)
-    button.replaceChildren(
-      icon(at < 0 ? plus : done),
-      at < 0 ? 'Add to deck' : `Slide ${at + 1} of the deck`,
-    )
+    // The second text is the shorter one, so that the headline beside it never needs one more line.
+    button.replaceChildren(icon(at < 0 ? plus : done), at < 0 ? 'Add to deck' : `Slide ${at + 1}`)
+    button.title = at < 0 ? 'Put this picture in the deck' : `Open slide ${at + 1} of the deck`
   }
   stage.on(renew)
   slides.on(renew)

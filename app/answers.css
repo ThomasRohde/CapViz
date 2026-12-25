@@ -21,6 +21,21 @@ p:has(> #deck-add) .title,
   vertical-align: middle;
   white-space: nowrap;
 }
+.acts > #deck-add {
+  gap: 3px;
+  height: 24px;
+  margin: 0;
+  padding: 0 9px 0 5px;
+  font: 600 13px/24px var(--narrow);
+}
+@media (max-width: 860px) {
+  .acts > #deck-add {
+    height: 32px;
+    padding: 0 12px 0 8px;
+    font-size: 14.5px;
+    line-height: 32px;
+  }
+}
 #deck-add:hover:not(:disabled) {
   background: color-mix(in srgb, var(--ink) 13%, transparent);
 }
