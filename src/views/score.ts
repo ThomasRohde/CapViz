@@ -71,13 +71,19 @@ export const score = defineView({
     const side = Math.min(154, c.width * 0.13)
     const x0 = side,
       x1 = c.width
-    const X = (t: number) => x0 + ((t - t0) / (t1 - t0 || 1)) * (x1 - x0 - 8)
+    let start = x0
+    const X = (t: number) => start + ((t - t0) / (t1 - t0 || 1)) * (x1 - start - 8)
     const head = stages.length ? 26 : 8
     const moodH = mood.length > 1 ? Math.min(58, c.height * 0.08) : 0
     const chordH = 24
     const y0 = head + moodH + chordH + 24
-    const pitch = Math.min(110, (c.height - y0 + 26) / domains.length)
-    const sp = Math.min(10.5, pitch * 0.118)
+    // A journey with few domains has large staves, so that the music fills the sheet.
+    const full = (c.height - y0 + 26) / domains.length
+    const pitch =
+      full > 150 ? Math.min(260, (c.height - y0 - 10) / (domains.length - 0.35)) : Math.min(110, full)
+    const sp = full > 150 ? Math.min(22, pitch * 0.09) : Math.min(10.5, pitch * 0.118)
+    // The head of a large note needs room after the first bar.
+    if (full > 150) start += sp * 0.6
     const yEnd = y0 + (domains.length - 1) * pitch + 4 * sp
     // Times when many domains play at the same time.
     const need = Math.max(3, Math.round(domains.length * 0.62))
@@ -163,7 +169,7 @@ export const score = defineView({
       const name = c.text.place(d.short, {
         width: side - 24,
         height: pitch * 0.7,
-        max: 16,
+        max: full > 150 ? 19 : 16,
         min: 10,
         weight: 700,
         lines: 3,
@@ -188,7 +194,7 @@ export const score = defineView({
       // A note goes on the line of its group, or on the nearest free line.
       const groups = [...new Set(mine.map((s) => s.node.group))]
       const lanes = [0, 1, 2, 3, 4].map(() => -Infinity)
-      const size = clamp(sp * 1.42, 8.2, 13)
+      const size = clamp(sp * 1.42, 8.2, full > 150 ? 17 : 13)
       const placed = mine.map((s) => {
         const xa = X(s.start),
           w = Math.max(18, X(s.end) - xa - 3)

@@ -1,8 +1,9 @@
 import { levelEnd, shownCount } from '../model/count.js'
 import { rect } from '../scene/node.js'
-import type { Node } from '../model/types.js'
+import type { Item, Node } from '../model/types.js'
+import { At, insideOf } from './inside.js'
 import { count, defineView, list } from './view.js'
-import type { Data } from './view.js'
+import type { Context, Data } from './view.js'
 
 /** A short symbol for each capability, in the way of the chemical elements. */
 export function symbols(leaves: readonly Node[]) {
@@ -104,7 +105,11 @@ export const periodic = defineView({
       const size = Math.min(cell, high * 1.35)
       if (size > Math.min(best.cell, best.high * 1.35)) best = { cell, high, rows }
     }
-    const { cell, high, rows } = best
+    const { cell, rows } = best
+    // When the width sets the size, the cells become taller, and the names in them larger.
+    const units = rows.reduce((a, r) => a + Math.max(...r.map(deep)), 0)
+    const free = (c.height - rows.length * (headDomain + headGroup + 12)) / units
+    const high = free > best.high * 1.15 ? Math.min(free, cell * 1.22) : best.high
     // The numbers go when they are too small, or when one of them does not fit beside its symbol.
     const big = Math.min(36, high * 0.38, cell * 0.3)
     const digits = Math.min(11.5, high * 0.19)
@@ -116,6 +121,11 @@ export const periodic = defineView({
       )
     const tall = rows.map((r) => Math.max(...r.map(deep)) * high + headDomain + headGroup)
     const spare = Math.max(0, (c.height - tall.reduce((a, b) => a + b, 0)) / rows.length)
+    // One size for the names of the domains, in which the longest one fits its columns when that is possible.
+    const large = Math.max(
+      11,
+      Math.min(16, ...domains.map((d, i) => (cols[i].length * cell - 3) / c.text.width(d.short, 1, 700))),
+    )
     let y0 = 0
     rows.forEach((row, ri) => {
       const base = y0 + tall[ri]
@@ -130,7 +140,7 @@ export const periodic = defineView({
             d,
             { x, y: top - headDomain, width: w, height: base - top + headDomain },
             { 'data-group': 1 },
-            c.label(x + 1, top - 5, c.text.cut(d.short, 16, w, 700), 16, {
+            c.label(x + 1, top - 5, c.text.cut(d.short, large, w, 700), large, {
               'font-weight': 700,
               fill: c.tone(hue),
             }),
@@ -168,13 +178,13 @@ export const periodic = defineView({
                 ? c.shade(hue, c.theme.dark ? 0 : 0.42)
                 : c.tint(hue, 0.88)
             const ink = c.on(fill)
-            const nameSize = Math.min(15, high * 0.2)
+            const nameSize = Math.min(15, high * 0.2, high > cell ? cell * 0.2 : 15)
             const name = c.text.place(l.short, {
               width: cell - 11,
               height: high - big * 1.25 - 5,
               max: nameSize,
               min: Math.min(nameSize, 8.5),
-              lines: 2,
+              lines: high > cell ? 3 : 2,
             })
             c.add(
               c.cap(
@@ -270,6 +280,7 @@ export const periodic = defineView({
             '.',
           most.map((u) => u.l),
         )
+      tellInside(c, item)
       const none = uses.filter((u) => !u.n)
       if (none.length)
         c.find(
@@ -285,3 +296,19 @@ export const periodic = defineView({
       '.'
   },
 })
+
+/** Two products can use the same element here, and different parts of it. */
+function tellInside(c: Context, item: Item) {
+  const inside = insideOf(c, 'products')
+  const items = inside?.data.set('products')!.items ?? []
+  const own = items.find((i) => i.id === item.id)
+  if (!inside || !own) return
+  const shared = own.nodes.filter((l) => items.some((i) => i !== own && i.nodes.includes(l)))
+  c.find(
+    `${At(inside)}, ${item.name} uses ${count(own.nodes.length, 'capability')}, and ` +
+      (shared.length
+        ? `${shared.length} ${shared.length === 1 ? 'is' : 'are'} also in others: ${list(shared.map((l) => l.short))}.`
+        : 'no other one uses the same.'),
+    own.nodes.map(inside.holder),
+  )
+}
