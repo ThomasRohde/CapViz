@@ -1,0 +1,286 @@
+import type { Atlas } from '../model/atlas.js'
+import { ModelError } from '../model/types.js'
+import { ask } from './ask.js'
+import { repeats } from './deck-same.js'
+import { partOf, pictureOf, ready } from './deck-scene.js'
+import type { Drawn } from './deck-scene.js'
+import { mostUrgent, stories } from './deck-stories.js'
+import type { Choice, Step, Story } from './deck-stories.js'
+import { doubts } from './doubts.js'
+import { listed } from './say.js'
+import type { Asked, DeckSlide, Headline, Look, Purpose, SavedDeck } from './types.js'
+
+/** The reasons to make a deck. Each one has its own order of slides. */
+export const purposes: readonly Purpose[] = stories.map(({ id, title, about }) => ({ id, title, about }))
+
+export interface PlanOptions {
+  /** The id of a purpose, or a question in the words of a person. */
+  about: string
+  /** The most slides with a view. The default is 6. */
+  slides?: number
+  /** Only one part of the model. */
+  focus?: string
+}
+
+/** How far a plan is, before it draws the next picture. */
+export interface PlanProgress {
+  /** The slides that are ready. */
+  slides: readonly DeckSlide[]
+  /** How many slides the deck will have, as far as CapViz knows now. */
+  of: number
+  /** The question of the picture that comes next. */
+  next: string
+}
+
+/** A picture that a slide can have, and what it tells. */
+interface Wish {
+  look: Look
+  tells: string
+  needs?: readonly string[]
+}
+/** A slide of the plan: the pictures that can fill it, and later the slide. */
+interface Part {
+  /** 0 for the answer to a question. */
+  rank: number
+  wishes: Wish[]
+  step?: Step
+  /** The slide answers the question of a person. A doubt does not remove it: the notes tell the doubt. */
+  direct?: boolean
+  slide?: DeckSlide
+  tells?: string
+  /** No picture of this part can add something to the deck. */
+  out?: boolean
+}
+
+const plain = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+const viewOfStep = (v: string | Choice) => (typeof v === 'string' ? v : v.view)
+
+/** The story that explains the answer best. The views that answer the question tell it, and the words. */
+function storyFor(asked: Asked): Story | undefined {
+  let best: Story | undefined
+  let most = 0
+  for (const story of stories) {
+    const places = story.steps.map((s) => s.views.map(viewOfStep))
+    const fit = asked.answers.reduce((sum, a, i) => {
+      const at = places.map((p) => p.indexOf(a.view)).filter((k) => k >= 0)
+      // A view that is only a second choice in a story says less about the story.
+      return at.length ? sum + 1 / (1 + i) / (1 + Math.min(...at) / 2) : sum
+    }, 0)
+    const words = new Set(
+      [...asked.question.matchAll(new RegExp(story.words, 'gi'))].map(([w]) => plain(w)),
+    )
+    const score = fit + words.size
+    if (score > most) [best, most] = [story, score]
+  }
+  return best
+}
+
+/** What a person wrote, as the title of a deck. */
+function titleOf(question: string) {
+  const text = question.replace(/\s+/g, ' ')
+  const asks =
+    /^(what|where|which|who|whose|when|why|how|if|is|are|do|does|did|can|could|should|will|must|have|has)\b/i.test(
+      text,
+    )
+  return text.charAt(0).toUpperCase() + text.slice(1) + (asks && !/[.!?…]$/.test(text) ? '?' : '')
+}
+
+/** Keep the parts of a look that have a value, and the settings that the picture really has. */
+function saved(look: Look, { scene }: Drawn): Look {
+  const params = Object.fromEntries(
+    Object.keys(look.params ?? {}).flatMap((k) => (k in scene.values ? [[k, scene.values[k]]] : [])),
+  )
+  return {
+    view: look.view,
+    ...(Object.keys(params).length && { params }),
+    ...(look.encode && { encode: look.encode }),
+    ...(look.focus !== undefined && { focus: look.focus }),
+    ...(look.detail !== undefined && { detail: look.detail }),
+    ...(look.where !== undefined && { where: look.where }),
+  }
+}
+
+/** A headline that says that there is nothing to see. Another picture is better, when the story has one. */
+const empty = (h: Headline) =>
+  /^No (group|layer|month|system)\b|\b(the same at this level|has no loop)\b/.test(h.text)
+
+/** Why a person cannot trust a picture, or cannot have it. An empty list is a good picture. */
+function faults(atlas: Atlas, { look, needs = [] }: Wish): string[] {
+  try {
+    const { shows, view, support } = ready(atlas, look)
+    if (!support.ready) return support.missing.map((m) => m.hint)
+    const without = view.channels.filter(
+      (c) => needs.includes(c.key) && support.encoding[c.key] === undefined,
+    )
+    if (without.length) return without.map((c) => c.hint)
+    return doubts(shows, view, support).map((d) => d.charAt(0).toUpperCase() + d.slice(1) + '.')
+  } catch (error) {
+    if (error instanceof ModelError) return [error.message]
+    throw error
+  }
+}
+
+/** The slides that a question or a story wants, in the order of the deck. */
+function wanted(model: Atlas, { about, focus }: PlanOptions) {
+  const text = about.trim()
+  const parts: Part[] = []
+  let story = stories.find((s) => s.id === text.toLowerCase() || plain(s.title) === plain(text))
+  let title = story?.title ?? titleOf(text)
+  if (!story) {
+    const asked: Asked = text
+      ? ask(text, partOf(model, { view: 'map', focus }), { limit: 8 })
+      : { question: '', about: [], answers: [] }
+    story = storyFor(asked)
+    if (!story)
+      throw new ModelError(
+        'no-answer',
+        `CapViz found no view for the question "${text}". Use other words, or one of these: ` +
+          purposes.map((p) => `${p.id} (${p.title})`).join(', '),
+      )
+    const wishes = asked.answers
+      .filter((a) => a.ready)
+      .map(({ view, params, encode, detail, ...a }, i): Wish => {
+        const where = a.where ?? (i ? undefined : asked.where)
+        return {
+          look: { view, params, encode, detail, where, focus: a.focus ?? focus },
+          tells: 'the answer',
+        }
+      })
+    // The first answers are nearly as good as each other, so one without a doubt is the best.
+    const safe = wishes.slice(0, 3).findIndex((w) => !faults(model, w).length)
+    if (safe > 0) wishes.unshift(...wishes.splice(safe, 1))
+    if (wishes.length) parts.push({ rank: 0, wishes, direct: true })
+    const other = asked.together?.filter((v) => v !== wishes[0]?.look.view) ?? []
+    for (const view of wishes.length ? other : [])
+      parts.push({ rank: 0, wishes: wishes.filter((w) => w.look.view === view) })
+    // When the question is about one part of the model, the reasons are about this part too.
+    focus = wishes[0]?.look.focus ?? focus
+  }
+  if (story.id === 'domain') {
+    focus ??= mostUrgent(model).id
+    if (title === story.title)
+      title = `What must we know about ${partOf(model, { view: 'map', focus }).name}?`
+  }
+  const part = partOf(model, { view: 'map', focus })
+  for (const step of story.steps)
+    parts.push({
+      rank: step.rank,
+      step,
+      wishes: step.views.map((v) =>
+        typeof v === 'string'
+          ? { look: { view: v, focus }, tells: step.tells }
+          : {
+              look: { view: v.view, focus, ...v.set?.(part) },
+              tells: v.tells ?? step.tells,
+              needs: v.needs,
+            },
+      ),
+    })
+  return { story, title, part, parts }
+}
+
+/** What the deck is about, below its title. It names the slides that carry the story, and no number. */
+function subtitleOf(model: Atlas, { story, part, parts }: ReturnType<typeof wanted>) {
+  const name = part === model ? model.name : `${part.name} in ${model.name}`
+  const made = parts.filter((p) => p.slide)
+  if (made.some((p) => p.direct || p.step?.answers)) {
+    const told = [...made].sort((a, b) => a.rank - b.rank).slice(0, 3)
+    const cost = [...model.measures.values()].some((m) => m.role === 'cost')
+    const tells = made
+      .filter((p) => told.includes(p))
+      .map((p) => (cost ? p.tells! : p.tells!.replace(/money goes/, 'people work')))
+    return `${name}: ${listed([...new Set(tells)])}`
+  }
+  // A deck that does not answer its question must say so, and tell what the model needs.
+  const reasons = parts
+    .filter((p) => p.step?.answers)
+    .flatMap((p) => p.wishes.map((w) => faults(model, w)))
+    .filter((f) => f.length)
+    .sort((a, b) => a.length - b.length)[0]
+  return [`${name}. The model cannot answer this question yet.`, ...(reasons ?? [])].join(' ')
+}
+
+/**
+ * Make a deck, and stop before each picture, so that a page can show the progress and stay alive:
+ * `for (let s = steps.next(); !s.done; s = steps.next()) await show(s.value)`. The last value is the deck.
+ */
+export function* planDeckSteps(atlas: Atlas, options: PlanOptions): Generator<PlanProgress, SavedDeck> {
+  const model = atlas.full
+  const plan = wanted(model, { ...options, focus: options.focus ?? atlas.options.focus })
+  const { story, parts } = plan
+  const most = Math.max(1, Math.round(options.slides ?? story.slides ?? 6))
+  // This looks at the data only, so it is fast. After it, each picture that CapViz draws can be in the deck.
+  const good = new Map<Part, Wish[]>(
+    parts.map((p) => [p, p.direct ? p.wishes : p.wishes.filter((w) => !faults(model, w).length)]),
+  )
+  const taken: Headline[] = []
+  const inDeck = () => parts.flatMap((p) => p.slide ?? [])
+  const has = (view: string) => inDeck().some((s) => s.view === view)
+  for (;;) {
+    const open = parts.filter((p) => !p.out && good.get(p)!.length).sort((a, b) => a.rank - b.rank)
+    const chosen = new Set(open.slice(0, most))
+    // The slides come in the order of the story, so the second one of two with the same news takes other words.
+    const next = parts.find((p) => chosen.has(p) && !p.slide)
+    if (!next) break
+    let best: { wish: Wish; drawn: Drawn; at: number } | undefined
+    // The answer to the question is one of these pictures, so the story has told this step.
+    const told = parts.some(
+      (p) => p.direct && next.step?.views.some((v) => viewOfStep(v) === p.slide?.view),
+    )
+    for (const wish of told ? [] : good.get(next)!) {
+      const { look } = wish
+      if (has(look.view)) continue
+      yield { slides: inDeck(), of: chosen.size, next: ready(model, look).view.question }
+      const drawn = pictureOf(model, look)
+      const fresh = (h: Headline) => !taken.some((t) => repeats(t, h, drawn.scene.atlas))
+      const at = drawn.headlines.findIndex((h) => fresh(h) && !empty(h))
+      if (at >= 0) {
+        best = { wish, drawn, at }
+        break
+      }
+      const quiet = drawn.headlines.findIndex(fresh)
+      // "Nothing changed" is an answer when the deck asks what changed.
+      if (quiet >= 0 && (next.direct || next.step?.answers)) best ??= { wish, drawn, at: quiet }
+    }
+    if (!best) {
+      next.out = true
+      continue
+    }
+    const { wish, drawn, at } = best
+    const care = next.direct ? faults(model, wish) : []
+    const headline = drawn.headlines[at]
+    taken.push(headline)
+    next.tells = wish.tells
+    next.slide = {
+      id: wish.look.view,
+      ...saved(wish.look, drawn),
+      headline: headline.text,
+      ...(at && { nth: at }),
+      ...(care.length && { notes: `Look at this picture with care. ${care.join(' ')}` }),
+    }
+  }
+  const slides = inDeck()
+  if (!slides.length) {
+    const look: Look = { view: 'map', focus: plan.part.options.focus }
+    yield { slides, of: 1, next: ready(model, look).view.question }
+    const drawn = pictureOf(model, look)
+    slides.push({
+      id: 'map',
+      ...saved(look, drawn),
+      headline: drawn.headlines[0]?.text ?? drawn.scene.view.question,
+    })
+  }
+  return { version: 1, title: plan.title, subtitle: subtitleOf(model, plan), slides }
+}
+
+/** Make a deck: the views that answer the question in a good order, each with a true headline. */
+export function planDeck(atlas: Atlas, options: PlanOptions): SavedDeck {
+  const steps = planDeckSteps(atlas, options)
+  let step = steps.next()
+  while (!step.done) step = steps.next()
+  return step.value
+}
