@@ -1,4 +1,4 @@
-import { path, rect } from '../scene/node.js'
+import { line, path, rect } from '../scene/node.js'
 import type { Child, Mark } from '../scene/node.js'
 import { clamp, draw as trace, sum } from '../scene/geometry.js'
 import type { Arena, Crowd } from './stadium.js'
@@ -101,11 +101,8 @@ function words(
     return [
       ...(plate
         ? [
-            rect(-wide / 2, -size * 0.62, wide, size * 1.24, {
-              transform,
-              rx: size * 0.25,
-              fill: look.plate,
-            }),
+            // A line with a width, because a filled shape would stand for the domain when the view changes.
+            line(-wide / 2, 0, wide / 2, 0, { transform, stroke: look.plate, 'stroke-width': size * 1.24 }),
           ]
         : []),
       c.label(0, size * 0.35, w, size, {

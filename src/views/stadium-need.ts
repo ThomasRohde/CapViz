@@ -186,7 +186,8 @@ function ruleOf(data: Data, mode: Mode): Rule {
     bad: (node) => (importance?.of(node) ?? 0) >= much && (gap(node) ?? 0) > step + 1e-9,
     one: weight ? 'has ' + weight + 'is ' + far : 'is ' + far,
     many: weight ? 'have ' + weight + 'are ' + far : 'are ' + far,
-    brief: (weight ? 'important and ' : '') + far.replace(/ the /, ' '),
+    // The number stays with its word at the end of a line.
+    brief: (weight ? 'important and ' : '') + far.replace(/ the /, ' ').replace(/ point/, '\u00A0point'),
   }
 }
 
@@ -269,6 +270,6 @@ function ages(data: Data, m: Bound): Rule {
     bad: (node) => Math.round(m.of(node) ?? 0) > 12,
     one: 'has an assessment older than 12 months',
     many: 'have an assessment older than 12 months',
-    brief: 'with an assessment older than 12 months',
+    brief: 'with an assessment older than 12\u00A0months',
   }
 }
