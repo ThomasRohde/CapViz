@@ -177,6 +177,41 @@ function levelColumn(
   return chosen === 'tree' ? { id: options.id, label, outline: table.names[x] } : options
 }
 
+/** The paths in the cells with the names, when most of them have the same sign between two names. */
+function pathsIn(
+  table: Table,
+  x: number,
+  ask: Questions,
+  sheet: string | undefined,
+): string[][] | undefined {
+  const cells = table.lines.map((l) => l.cells[x])
+  const sign = [/\s+\/\s+/, /\s*[>›»→\\|]\s*/].find(
+    (s) => cells.filter((c) => s.test(c)).length > cells.length * 0.6,
+  )
+  if (!sign) return undefined
+  const paths = cells.map((c) => c.split(sign).filter(Boolean))
+  // The first names of a path come back in other rows.
+  if (new Set(paths.map((p) => p[0])).size > paths.length * 0.7 || paths.some((p) => p.length > 12))
+    return undefined
+  const chosen = ask.add(
+    {
+      id: 'name:path',
+      sheet,
+      column: table.names[x],
+      weight: 'tell',
+      text: `The names have the levels above them, such as "${cut(cells.find((c) => sign.test(c))!)}"`,
+      examples: cells.slice(0, 3).map((c, i) => ({ from: cut(c), to: paths[i].at(-1) })),
+      count: cells.length,
+      choices: [
+        { id: 'levels', label: 'Use each part as a level' },
+        { id: 'name', label: 'Read all of it as one name' },
+      ],
+    },
+    'levels',
+  )
+  return chosen === 'levels' ? paths : undefined
+}
+
 /** The level of each row from how far its name stands to the right. */
 function stepsOf(widths: readonly number[]): number[] {
   const open: number[] = []
@@ -341,6 +376,15 @@ export function treeOf({ table, ask, given, plan }: TreeSource): { tree: Tree; t
       break
     }
   }
+  /** The names of a path in one cell: `Payments / Cards`. */
+  let path: string[][] | undefined
+  if (flat && !codes && !steps) {
+    path = pathsIn(table, columns[0], ask, sheet)
+    if (path) {
+      const deep = path.reduce((a, p) => Math.max(a, p.length), 0)
+      options = { id: options.id, levels: Array.from({ length: deep }, (_, i) => 'Path ' + (i + 1)) }
+    }
+  }
   if (options.levels && columns.length > 1) sameNames(table, columns, id, ask, sheet)
 
   // The rows for the tree.
@@ -351,6 +395,7 @@ export function treeOf({ table, ask, given, plan }: TreeSource): { tree: Tree; t
   table.lines.forEach(({ cells }, line) => {
     const row: Row = {}
     for (const x of columns) row[table.names[x]] = cells[x] || undefined
+    if (path) options.levels!.forEach((n, i) => (row[n] = path[line][i]))
     if (id >= 0) row[options.id!] = cells[id] || undefined
     if (codes) row[options.id!] = codes[line]
     if (parent >= 0) row[options.parent!] = cells[parent] || undefined

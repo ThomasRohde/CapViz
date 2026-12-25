@@ -55,6 +55,16 @@ export interface Forms {
 }
 
 const usual = /[;|\n]/
+/** Words for no person, in a column with owners. */
+export const nobody =
+  /^(vacant|unassigned|not assigned|nobody|none|no owner|open|ledig|ingen|niemand|keiner|offen|vakant)$/i
+/** `Oracle, Inc.` is one name. */
+const withCompany = (parts: string[], next: string) => {
+  if (parts.length && /^\s*(inc|ltd|llc|gmbh|ag|a\/s|plc|corp|co|bv|sa)\.?\s*$/i.test(next))
+    parts[parts.length - 1] += ',' + next
+  else parts.push(next)
+  return parts
+}
 const trimmed = (list: readonly string[]) =>
   list.map((s) => s.replace(/\s+/g, ' ').trim()).filter((s) => s && !isEmpty(s))
 
@@ -89,7 +99,7 @@ export function namesIn(cells: readonly string[], people: boolean): Names {
       return parts.some(again) || parts.every((p) => atEnd.test(p))
     })
   const read = (name: string): Part => {
-    const parts = trimmed(commas(name))
+    const parts = trimmed(commas(name).reduce<string[]>(withCompany, []))
     if (parts.length > 1) {
       if (!people) {
         if (comma || parts.every(again)) return { names: parts }

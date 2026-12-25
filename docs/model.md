@@ -196,6 +196,7 @@ A sheet has one row for each capability. You can paste the rows in [Atlas](https
 
 - Similar names also work, such as Business area, Function, Business capability and L2 capability.
 - Leave a cell empty when it repeats the cell above it.
+- A name can also have the levels above it, such as `Payments / Cards` in all rows. `openFile` and `fromWorkbook` read each part as a level.
 - With one column for each level, a row stops at its own level. A capability at L3 has nothing in L4 and L5.
 - An `ID` column keeps the ids, so links and earlier versions still work after a change of a name.
 

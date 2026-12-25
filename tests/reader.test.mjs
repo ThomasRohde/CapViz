@@ -955,3 +955,55 @@ test('a hidden sheet is named, and a plan opens it', async () => {
   const open = await openFile(await file('hidden.xlsx'), { plan: { sheets: { Applications: 'items' } } })
   assert.equal(open.model.sets.applications.items.length, 2)
 })
+
+test('a column of paths, two words for the highest step, and a word for no person', async () => {
+  const table = [
+    ['Capability', 'Criticality', 'Owner', 'Last review'],
+    ['Payments / Cards', 'Very high', 'Ada Holm', 45900],
+    ['Payments / Transfers', 'Critical', 'Vacant', 45910],
+    ['Lending / Mortgages', 'Low', 'Bo Lind', 45700],
+    ['Lending / Car loans', 'High', 'Ada Holm', 45600],
+  ]
+  const { model, reading } = await read([sheet('Map', table)])
+  assert.deepEqual(paths(model), [
+    'Payments',
+    'Payments / Cards',
+    'Payments / Transfers',
+    'Lending',
+    'Lending / Mortgages',
+    'Lending / Car loans',
+  ])
+  const [cards, transfers, loans] = leaves(model)
+  assert.ok(transfers.Criticality > cards.Criticality && cards.Criticality > loans.Criticality)
+  assert.equal(cards['Last review'], '2025-08-31')
+  assert.deepEqual(
+    names(Object.values(model.sets)[0]).map(([n]) => n),
+    ['Ada Holm', 'Bo Lind'],
+  )
+  assert.deepEqual(asks(reading), [])
+  const ids = reading.questions.map((q) => q.id)
+  assert.ok(ids.includes('name:path') && ids.includes('owner:nobody'), ids.join())
+  const kept = await read([sheet('Map', table)], {
+    plan: { answers: { 'name:path': 'name', 'owner:nobody': 'keep' } },
+  })
+  assert.equal(leaves(kept.model).length, 4)
+  assert.equal(Object.values(kept.model.sets)[0].items.length, 3)
+})
+
+test('a column in millions with only large values, a total beside its parts, and a name with a comma', async () => {
+  const { model, reading } = await read([
+    sheet('Map', [
+      ['Domain', 'Capability', 'Opex (EUR m)', 'Total cost (EUR m)', 'Systems'],
+      ['Payments', 'Cards', 1, 280000, 'SAP, Visa Debit'],
+      ['Payments', 'Transfers', 2, 310000, 'SAP'],
+      ['Lending', 'Mortgages', 1, 1200000, 'Oracle, Inc.'],
+      ['Lending', 'Car loans', 3, 90000, 'SAP, Visa Debit'],
+    ]),
+  ])
+  near(sum(leaves(model), 'Total cost'), 1.88, 'cost')
+  assert.deepEqual(asks(reading), ['total-cost:size', 'role:cost'])
+  assert.deepEqual(
+    names(model.sets.systems).map(([n]) => n),
+    ['SAP', 'Visa Debit', 'Oracle, Inc.'],
+  )
+})

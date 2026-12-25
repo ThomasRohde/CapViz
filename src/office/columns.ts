@@ -10,7 +10,7 @@ import { cellOf } from './grid.js'
 import type { Table } from './grid.js'
 import { momentOf } from './moments.js'
 import type { Moment, Order } from './moments.js'
-import { arePeople, formsOf, namesIn } from './persons.js'
+import { arePeople, formsOf, namesIn, nobody } from './persons.js'
 import { cut, listed, many, number, topic } from './questions.js'
 import type { Questions } from './questions.js'
 import type { Heading } from './units.js'
@@ -369,9 +369,30 @@ export class Reader {
     const role = wish?.role === undefined ? guess : wish.role
     const key = this.keyOf(x, false)
     const people = guess === 'units' || role === 'units'
-    const texts = cells.map((c) => c.text)
-    const names = namesIn(texts, people)
+    let texts = cells.map((c) => c.text)
     const where = (i: number) => who(i)
+    const free = people ? texts.flatMap((t, i) => (t && nobody.test(t.trim()) ? [i] : [])) : []
+    if (free.length) {
+      const chosen = ask.add(
+        {
+          id: this.id(key, 'nobody'),
+          ...this.about(x),
+          weight: 'tell',
+          text: `${many(free.length, 'cell', 'cells')} in ${cut(key)} ${free.length === 1 ? 'has' : 'have'} a word for no person, such as "${cut(texts[free[0]])}"`,
+          examples: free
+            .slice(0, 5)
+            .map((i) => ({ from: texts[i], to: 'empty', ...(where(i) ? { where: where(i) } : {}) })),
+          count: free.length,
+          choices: [
+            { id: 'empty', label: 'Leave these cells empty' },
+            { id: 'keep', label: 'Read the word as a name' },
+          ],
+        },
+        'empty',
+      )
+      if (chosen === 'empty') texts = texts.map((t) => (t && nobody.test(t.trim()) ? '' : t))
+    }
+    const names = namesIn(texts, people)
     for (const [kind, rows] of [
       ['two', names.two],
       ['comma', names.comma],
@@ -491,7 +512,9 @@ export class Reader {
     const h = base.heading
     if (!forced && role && graded.includes(role)) return undefined
     let some = 0
-    for (const c of cells) if (c.text && momentOf(c.text)) some++
+    // Below `Last review`, 2025 is a year, and 45900 is a day that Excel did not write as a date.
+    const time = dated.test(h.base)
+    for (const c of cells) if (c.text && momentOf(c.text, 'day', time)) some++
     if (forced ? !some && !dated.test(h.base) : some < filled * 0.5 || !some) return undefined
     const read = (order: Order) => cells.map((c) => (c.text ? momentOf(c.text, order, true) : undefined))
     const key = this.keyOf(x, false)
@@ -697,7 +720,12 @@ export class Reader {
     { label, ...base }: Omit<Column, 'use' | 'says'> & { label?: string },
   ): Column | undefined {
     const { ask, choices } = this.scope
-    const found = cells.map((c) => (c.text && !isEmpty(c.text) ? rankOf(c.text) : undefined))
+    const ranked = cells.map((c) => (c.text && !isEmpty(c.text) ? rankOf(c.text) : undefined))
+    const critical = (i: number) => /^[ck]riti[ck]/.test(plain(cells[i].text))
+    // `Critical` is the same as `Very high`, unless the column has both words.
+    const both =
+      ranked.some((r, i) => r === 3 && critical(i)) && ranked.some((r, i) => r === 3 && !critical(i))
+    const found = ranked.map((r, i) => (both && r === 3 && critical(i) ? 4 : r))
     const known = found.filter((v) => v !== undefined)
     if (!known.length || known.length < filled * 0.9) return undefined
     const own = new Set(known)
@@ -1009,6 +1037,36 @@ export class Reader {
           : `. ${good} of ${rows} ${verb(good, 'agrees', 'agree')}`
       return { gives: 'Total ' + number(total(list)) + unit + test }
     }
+    // In a column in millions, no capability costs ten billion. Then the heading is wrong for all of the values.
+    const middle = places.length && !sized.length ? median(places.map((i) => Math.abs(values[i]!))) : 0
+    if (!found && sum && size !== undefined && size > 1 && middle * size >= 1e10) {
+      const [i] = places
+      const less = values.map((v) => (v === undefined ? undefined : round(v / size)))
+      const chosen = ask.add(
+        {
+          id: this.id(key, 'size'),
+          ...this.about(x),
+          weight: 'ask',
+          text: `The values in ${cut(key)} are very large for an amount in${unit}, such as ${cells[i].text}`,
+          examples: places.slice(0, 5).map((k) => example(k, less[k]!)),
+          count: places.length,
+          choices: [
+            {
+              id: 'same',
+              label: `The heading is wrong: ${cells[i].text} is ${number(less[i]!)}${unit}`,
+              ...gives(less),
+            },
+            {
+              id: 'as-is',
+              label: `Read the number as it is: ${cells[i].text} is ${number(values[i]!)}${unit}`,
+              ...gives(values),
+            },
+          ],
+        },
+        'same',
+      )
+      return chosen === 'same' ? less : [...values]
+    }
     if (!found) {
       if (
         sized.length &&
@@ -1148,6 +1206,9 @@ const result = (c: Column, scope: Scope) => {
   return known.length ? 'Average ' + number(known.reduce((a, v) => a + v, 0) / known.length) : ''
 }
 
+/** `Total cost` stands beside its parts, such as `Opex`. */
+const whole = /\btotal\b|gesamt|samlet/i
+
 /** Two columns can have one role, such as two costs. A view can use one of them, so the person chooses. */
 export function settleRoles(
   columns: readonly Column[],
@@ -1185,6 +1246,7 @@ export function settleRoles(
         now(b) - now(a) ||
         Number(exact(b)) - Number(exact(a)) ||
         year(b) - year(a) ||
+        Number(whole.test(b.name)) - Number(whole.test(a.name)) ||
         Math.sign(Math.round((count(b.values) - count(a.values)) / Math.max(20, a.values.length / 10))) ||
         a.x - b.x,
     )[0]
