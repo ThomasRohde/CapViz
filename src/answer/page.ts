@@ -359,7 +359,7 @@ ${slides
   )
   .join('\n')}
 </ol>
-<p class="hint script">Select an answer to see its picture and where its numbers come from. The keys ← and → go from one answer to the next one.</p>
+<p class="hint script">Select an answer to see its picture and where its numbers come from. <span class="keys">The keys ← and → go from one answer to the next one.</span></p>
 <noscript><p class="hint">The pictures need JavaScript, and it is off here. Save the file, and open it in a browser.</p></noscript>
 </section>
 `
@@ -368,6 +368,7 @@ ${slides
     kind === 'deck'
       ? `<nav id="bar" aria-label="Answers">
 <button type="button" id="back"><span aria-hidden="true">☰</span> All answers</button>
+<p id="of">${escape(title ?? '')}</p>
 <p id="where"></p>
 <button type="button" id="before" aria-label="The answer before">←</button>
 <button type="button" id="next" aria-label="The next answer">→</button>
@@ -396,7 +397,7 @@ ${list}<article id="one"${kind === 'deck' ? ' hidden' : ''}>
 ${bar}<div id="says"></div>
 <p id="marked" class="marked" hidden></p>
 <div id="tools">
-<div id="find-box"><label for="find">Find a capability</label><input id="find" type="search" placeholder="Name" role="combobox" autocomplete="off" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" spellcheck="false" /><ul id="hits" role="listbox" aria-label="Capabilities" hidden></ul></div>
+<div id="find-box"><label for="find">Find a capability</label><input id="find" type="search" placeholder="Name of a capability" role="combobox" autocomplete="off" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" spellcheck="false" /><ul id="hits" role="listbox" aria-label="Capabilities" hidden></ul></div>
 <div id="changed" role="status"></div>
 <div id="zoom" role="group" aria-label="Zoom"><span>Zoom</span><button type="button" data-zoom="0.667" aria-label="Smaller">−</button><button type="button" data-zoom="1.5" aria-label="Larger">+</button><button type="button" data-zoom="0">Whole picture</button></div>
 </div>

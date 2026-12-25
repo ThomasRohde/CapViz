@@ -40,10 +40,13 @@ h1.own { margin-bottom: 2px; }
 #answers img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .hint { margin: 14px 0 0; font-size: 15px; }
 body:not(.live) .script { display: none; }
+@media (hover: none) { .keys { display: none; } }
 
 /* One answer. */
 #bar { display: flex; align-items: center; gap: 8px; margin: -8px 0 16px; }
-#bar p { margin: 0 6px 0 auto; color: var(--quiet); font-variant-numeric: tabular-nums; }
+#bar p { margin: 0 6px; color: var(--quiet); }
+#of { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#bar #where { white-space: nowrap; font-variant-numeric: tabular-nums; }
 #bar #before, #bar #next { width: 48px; padding: 0; text-align: center; font-size: 20px; }
 .deck #headline { margin: 0 0 12px; font: 700 clamp(25px, 2.9vw, 38px)/1.12 var(--title); text-wrap: balance; }
 .marked { padding-left: 12px; border-left: 4px solid var(--accent); }
@@ -86,6 +89,7 @@ thead th { color: var(--quiet); font-size: 14px; vertical-align: bottom; }
 tbody th button { padding: 0; border: 0; background: none; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 tbody th button:hover { box-shadow: none; text-decoration-color: currentColor; }
 .number { text-align: right; font-variant-numeric: tabular-nums; }
+td.number { white-space: nowrap; }
 .more { font-size: 15px; }
 #after { margin-top: 26px; }
 .then { display: block; width: 100%; padding: 14px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); font: 600 20px/1.25 var(--title); }
@@ -111,32 +115,40 @@ footer p { margin: 0 0 4px; }
   #find::placeholder { color: var(--quiet); }
   #hits { left: 0; right: 0; width: auto; }
   #zoom { margin-left: 0; }
+  #of { visibility: hidden; }
+  /* The names stay when a person moves a wide table to the side. A shadow shows that there is more: the first layer
+     moves with the table and covers the shadow at its end. */
+  .rows { background: linear-gradient(to left, var(--ground) 40%, transparent) right / 40px 100% no-repeat local, linear-gradient(to left, color-mix(in srgb, var(--ink) 22%, transparent), transparent) right / 14px 100% no-repeat scroll; }
+  .rows th, .rows td { padding-right: 10px; }
+  .rows tr > :first-child { position: sticky; left: 0; max-width: 38vw; background: var(--ground); }
 }
 
-/* On paper, each answer has a page of its own. */
-#paper { display: none; }
+/* On paper, each answer has a page of its own. The page measures its sheets on the screen before it prints them. */
+#paper { display: none; --ink: #000; --quiet: #404040; --line: #c4c4c4; --accent: ${theme.dark ? '#087961' : theme.accent}; font-size: 10.5pt; line-height: 1.35; }
+#paper.measure { display: block; position: absolute; visibility: hidden; width: 257mm; }
+.sheet { position: relative; break-after: page; break-inside: avoid; min-height: 184mm; padding-bottom: 7mm; }
+.sheet:last-child { break-after: auto; }
+.sheet h1 { font-size: 30pt; margin: 2mm 0 4mm; }
+.sheet h2 { font: 700 21pt/1.12 var(--title); margin: 0 0 4mm; }
+.sheet h3 { font: 600 12pt/1.2 var(--title); margin: 4mm 0 1mm; }
+.sheet.cover .sub { font-size: 14pt; color: var(--quiet); }
+.sheet.cover ol { counter-reset: line; margin-top: 8mm; }
+.sheet.cover li { counter-increment: line; display: grid; grid-template-columns: 11mm 1fr; padding: 3.2mm 0; border-top: 1px solid var(--line); font: 600 15pt/1.2 var(--title); break-inside: avoid; }
+.sheet.cover li::before { content: counter(line); color: var(--accent); }
+/* The width of the picture is the same on A4 and on Letter, and so its height is too. */
+.parts { display: grid; grid-template-columns: 172mm minmax(0, 1fr); gap: 7mm; align-items: start; }
+.image svg { display: block; width: 100%; height: auto; }
+.side p { margin: 0 0 2mm; }
+.side h3 { margin-top: 5mm; }
+.sheet .how, .sheet .more { margin: 0 0 1mm; font-size: 9pt; color: var(--quiet); }
+.sheet table { font-size: 9pt; margin: 0 0 1mm; }
+.sheet th, .sheet td { padding: .7mm 5mm .7mm 0; }
+.sheet thead th { font-size: 8.5pt; }
+.foot { position: absolute; bottom: 0; left: 0; right: 0; display: flex; justify-content: space-between; margin: 0; font-size: 8.5pt; color: var(--quiet); }
 @page { size: landscape; margin: 11mm; }
 @media print {
   :root { color-scheme: light; }
   body { padding: 0; background: #fff; color: #000; }
   body.live > :not(#paper) { display: none !important; }
-  #paper { display: block; --ink: #000; --quiet: #404040; --line: #c4c4c4; --accent: ${theme.dark ? '#087961' : theme.accent}; font-size: 10.5pt; line-height: 1.35; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .sheet { position: relative; break-after: page; break-inside: avoid; min-height: 184mm; padding-bottom: 7mm; }
-  .sheet:last-child { break-after: auto; }
-  .sheet h1 { font-size: 30pt; margin: 2mm 0 4mm; }
-  .sheet h2 { font: 700 21pt/1.12 var(--title); margin: 0 0 4mm; }
-  .sheet h3 { font: 600 12pt/1.2 var(--title); margin: 4mm 0 1mm; }
-  .sheet.cover .sub { font-size: 14pt; color: var(--quiet); }
-  .sheet.cover ol { counter-reset: line; margin-top: 8mm; }
-  .sheet.cover li { counter-increment: line; display: grid; grid-template-columns: 11mm 1fr; padding: 3.2mm 0; border-top: 1px solid var(--line); font: 600 15pt/1.2 var(--title); break-inside: avoid; }
-  .sheet.cover li::before { content: counter(line); color: var(--accent); }
-  .parts { display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 7mm; align-items: start; }
-  .image svg { display: block; width: 100%; height: auto; }
-  .side p { margin: 0 0 2mm; }
-  .side h3 { margin-top: 5mm; }
-  .sheet .how, .sheet .more { margin: 0 0 1mm; font-size: 9pt; color: var(--quiet); }
-  .sheet table { font-size: 9pt; margin: 0 0 1mm; }
-  .sheet th, .sheet td { padding: .7mm 5mm .7mm 0; }
-  .sheet thead th { font-size: 8.5pt; }
-  .foot { position: absolute; bottom: 0; left: 0; right: 0; display: flex; justify-content: space-between; margin: 0; font-size: 8.5pt; color: var(--quiet); }
+  #paper { display: block; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }`
