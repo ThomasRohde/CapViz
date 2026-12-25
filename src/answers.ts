@@ -20,7 +20,6 @@ export { filterOf, find, hidden, marksOf, wordsToFilter } from './answer/filter.
 export { dateText, deckPage } from './answer/page.js'
 export type { Page, PageKit, PageOptions } from './answer/page.js'
 export type { Holds } from './answer/share.js'
-export { filterOf, find, marksOf, wordsToFilter } from './answer/filter.js'
 export type {
   Answer,
   Asked,
