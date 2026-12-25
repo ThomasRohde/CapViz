@@ -3,7 +3,7 @@ import { chainOf } from '../model/chain.js'
 import type { Node } from '../model/types.js'
 import { isLarge, plan } from './ascent-plan.js'
 import type { Plan } from './ascent-plan.js'
-import { atLevel, levelOfAll } from './level.js'
+import { realOf } from './real.js'
 import type { Data } from './view.js'
 
 /**
@@ -27,16 +27,15 @@ export interface Climbers {
 export const climbersOf = (data: Data): Climbers =>
   data.atlas.memo('ascent climbers', () => {
     const { atlas } = data
-    const { piecesOf, units, home } = chainOf(atlas)
-    const own = atlas.leaves.flatMap(piecesOf)
-    const mine = new Set(own)
-    const hidden = own.some((x) => !atlas.find(x.id))
+    const { units, home } = chainOf(atlas)
+    const real = realOf(data)
+    const mine = new Set(real.parts)
     return {
-      all: [...own, ...units.filter((x) => !home(x))],
+      all: [...real.parts, ...units.filter((x) => !home(x))],
       mine,
-      home: (x) => (mine.has(x) ? (hidden ? home(x) : x) : undefined),
-      hidden,
-      level: hidden ? levelOfAll(atlas, own) : atLevel(atlas),
+      home: (x) => (mine.has(x) ? real.home(x) : undefined),
+      hidden: real.hidden,
+      level: real.level,
     }
   })
 

@@ -147,8 +147,8 @@ export const iceberg = defineView({
   params: (data) => {
     // A list with more names than this is too long to use.
     const size = data.maybe('size')
-    const { seen, home } = depthsOf(data)
-    const tops = joined(seen, (l) => size?.of(l) ?? 0, [home])
+    const { dry, home } = depthsOf(data)
+    const tops = joined(dry, (l) => size?.of(l) ?? 0, [home])
       .sort((a, b) => b.value - a.value)
       .slice(0, 40)
       .map((q) => q.node)
@@ -176,7 +176,7 @@ export const iceberg = defineView({
     const who = viewer(c)
     const top = atlas.find(String(c.param('top')))
     // With one capability in focus, the pieces that do not support it become pale.
-    const own = new Set(depth.seen.filter((l) => home(l) === top))
+    const own = new Set(depth.dry.filter((l) => home(l) === top))
     const chain = top && supportFor(c, [...own])
     const pale = (l: Node) => !!chain && !own.has(l) && !chain.has(l)
     // The data that decides what the customer sees. A layout that is kept depends on it.
@@ -504,14 +504,11 @@ interface Reading {
 }
 
 function findings(c: Context, { depth, loose, key, what, who, below, percent, top, chain }: Reading) {
-  const { parts, home, seen: tip, steps, level } = depth
+  const { parts, home, dry: tip, steps, level, nameOf, seen: shown } = depth
   const size = c.maybe('size')
   const seen = new Set(tip)
   const under = parts.filter((l) => !seen.has(l))
   const some = (value: number) => count(value, 'capability') + level
-  /** The visible capabilities for a finding, each one once. */
-  const shown = (nodes: Iterable<Node>) => [...new Set([...nodes].map(home))]
-  const nameOf = (l: Node) => l.short + (home(l) === l ? '' : ' in ' + home(l).short)
   if (top && chain)
     c.find(
       chain.size

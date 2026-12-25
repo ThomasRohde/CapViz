@@ -1,6 +1,7 @@
 import { chainOf } from '../model/chain.js'
 import type { Node } from '../model/types.js'
-import { atLevel, levelOfAll } from './level.js'
+import { realOf } from './real.js'
+import type { Real } from './real.js'
 import type { Data } from './view.js'
 
 /**
@@ -8,16 +9,9 @@ import type { Data } from './view.js'
  * because a way through different parts of a group is no way. When the reader sees a higher level, a visible
  * capability has a piece of ice at each depth at which it has parts.
  */
-export interface Depths {
-  parts: readonly Node[]
-  /** The visible capability for a part: the part itself, or the one above it. */
-  home: (x: Node) => Node
-  /** True when the parts are below the level that the reader sees. */
-  hidden: boolean
-  /** The words after a count of parts, such as ` at level 3`. */
-  level: string
+export interface Depths extends Pick<Real, 'parts' | 'home' | 'hidden' | 'level' | 'nameOf' | 'seen'> {
   /** The parts that the customer sees, and the rule that decides it. */
-  seen: readonly Node[]
+  dry: readonly Node[]
   rule: string
   /** The number of links to the nearest part that the customer sees. */
   steps: ReadonlyMap<Node, number>
@@ -26,27 +20,24 @@ export interface Depths {
 export const depthsOf = (data: Data): Depths =>
   data.atlas.memo(['iceberg', data.encoding.seen, data.encoding.journeys].join(' '), () => {
     const { atlas } = data
-    const { piecesOf, home, units, stepsTo } = chainOf(atlas)
-    const parts = atlas.leaves.flatMap(piecesOf)
-    const mine = new Set(parts)
-    const hidden = parts.some((x) => !atlas.find(x.id))
+    const { home, units, stepsTo } = chainOf(atlas)
+    const real = realOf(data)
+    const { parts } = real
     // An open part of the model can also have its way to the customer outside it.
     const outside = units.filter((x) => !home(x))
     const { test, rule } = ruleOf(data, parts)
     const found = [...parts, ...outside].filter(test)
-    const seen = found.filter((x) => mine.has(x))
+    const dry = found.filter((x) => real.order.has(x))
     // There is always some ice above the water.
-    if (!seen.length) {
-      seen.push(parts[0])
+    if (!dry.length) {
+      dry.push(parts[0])
       found.push(parts[0])
     }
     const at = stepsTo(found)
     return {
-      parts,
-      home: (x) => (hidden ? (home(x) ?? x) : x),
-      hidden,
-      level: hidden ? levelOfAll(atlas, parts) : atLevel(atlas),
-      seen,
+      ...{ parts, home: real.home, hidden: real.hidden, level: real.level },
+      ...{ nameOf: real.nameOf, seen: real.seen },
+      dry,
       rule,
       steps: new Map(parts.flatMap((x) => (at(x) === undefined ? [] : [[x, at(x)!] as const]))),
     }
@@ -87,8 +78,8 @@ export function viewer(data: Data) {
 
 /** The parts below the water that some parts above the water need, over any number of links. */
 export function supportFor(data: Data, tops: readonly Node[]): Set<Node> {
-  const { parts, seen } = depthsOf(data)
-  const above = new Set(seen)
+  const { parts, dry } = depthsOf(data)
+  const above = new Set(dry)
   const at = chainOf(data.atlas).stepsTo(tops)
   return new Set(parts.filter((x) => !above.has(x) && at(x) !== undefined))
 }
@@ -102,10 +93,10 @@ export interface Support {
 }
 export const carryOf = (data: Data): Support =>
   data.atlas.memo(['iceberg carry', data.encoding.seen, data.encoding.journeys].join(' '), () => {
-    const { seen } = depthsOf(data)
+    const { dry } = depthsOf(data)
     const above = new Map<Node, number>(),
       below = new Map<Node, number>()
-    for (const top of seen) {
+    for (const top of dry) {
       const all = supportFor(data, [top])
       below.set(top, all.size)
       for (const x of all) above.set(x, (above.get(x) ?? 0) + 1)
