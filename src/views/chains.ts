@@ -125,11 +125,16 @@ export const chains = defineView({
     c.add(backdrop(c, p, t))
     const size = sizeOf(c, p)
     const signs = signsOf(chains, p.more, noun)
+    // The chains that break first can go on below the next beam.
+    let rest = signs.first?.chains ?? 0
     p.decks.forEach((d, i) => {
       const last = i === p.decks.length - 1
+      const texts = i ? [rest === 1 ? 'Breaks first too' : 'Break first too'] : (signs.first?.texts ?? [])
+      const first = signs.first && (!i || rest > 0) ? { texts, chains: rest } : undefined
+      rest -= d.hung.length
       c.add(
         beamOf(c, p, d, t, {
-          first: i ? undefined : signs.first,
+          first,
           last: last ? signs.last : undefined,
           more: last ? signs.more : undefined,
         }),
@@ -159,19 +164,27 @@ function signsOf(chains: readonly Chain[], hidden: number, noun: string): Signs 
   const floor = floorOf(chains)
   const more = hidden ? 'and ' + tally(hidden, 'more ' + noun) : undefined
   if (isWhole(floor))
-    return isKnown(chains)
-      ? { first: { texts: [chains.length > 1 ? 'All hold' : 'It holds'], chains: 0 }, more }
-      : { more }
+    return isKnown(chains) ? { first: { texts: ['Each ' + noun + ' holds'], chains: 0 }, more } : { more }
   const first = chains.filter((k) => same(k.strength ?? Infinity, floor))
   const all = first.length === chains.length
   const known = chains[chains.length - 1].strength !== undefined
   const last = all ? undefined : known ? 'Breaks last' : 'Not known'
-  if (first.length === 1) return { first: { texts: ['Breaks first'], chains: 1 }, last, more }
+  if (first.length === 1)
+    return {
+      first: { texts: [chains.length > 1 ? 'Breaks first' : 'The weakest link'], chains: 1 },
+      last,
+      more,
+    }
   const [link] = first[0].weak.filter((w) => first.every((k) => k.weak.some((v) => v.id === w.id)))
   const who = all ? 'All ' + tally(chains.length, noun) : first.length + ' of ' + tally(chains.length, noun)
   const start = who + ' break first'
   const texts = link
-    ? [start + ', at the same link: ' + link.own.name, start + ', at the same link', 'Same weakest link']
+    ? [
+        start + ', at the same link: ' + link.own.name,
+        start + ', at the same link',
+        'Break first, at the same link',
+        'Same link',
+      ]
     : [all ? who + ' are equally weak' : start, all ? 'Equally weak' : 'Break first']
   return { first: { texts, chains: first.length }, last, more }
 }
@@ -397,14 +410,16 @@ function boardOf(
   noun: string,
 ): Board {
   const floor = floorOf(chains)
+  if (chains.every((k) => k.strength === undefined))
+    return { title: 'No repair to show', notes: ['No link has a known value'], steps: [] }
   if (!repairs.length)
     return isWhole(floor)
       ? {
           title: 'Nothing to repair',
-          note: isKnown(chains) ? 'Each link has its full strength' : 'No link with a value is weak',
+          notes: [isKnown(chains) ? 'Each link has its full strength' : 'No link with a value is weak'],
           steps: [],
         }
-      : { title: 'No repair to show', note: '', steps: [] }
+      : { title: 'No repair to show', notes: [''], steps: [] }
   const one = yard.items.length === 1
   const last = repairs[repairs.length - 1]
   // Nobody can say that a chain with an unknown link is strong.
@@ -413,19 +428,20 @@ function boardOf(
       ? 'its full strength'
       : 'no weak link that is known'
     : percent(last.floor)
-  const now = (one ? 'The ' : 'Weakest ') + noun
+  const who = (one ? 'The ' : 'Weakest ') + noun
   // In a narrow drawing, the first cell also has the result.
   const wide = c.width >= (repairs.length + 2) * 190
   const [a, b] = [percent(floor), percent(last.floor)]
+  const now = ' now: ' + a
+  const all = steps === repairs.length
   return {
-    title: 'Repair these first',
-    note:
-      now +
-      (wide
-        ? (steps ? ' after ' + steps : ' now') + ': ' + percent(floor)
+    title: all ? 'These repairs are done' : 'Repair these first',
+    notes:
+      wide || all
+        ? [who + now, 'Now ' + a]
         : a === b
-          ? ' stays at ' + a
-          : ': from ' + a + ' to ' + b),
+          ? [who + ' stays at ' + a, 'Stays at ' + a]
+          : [who + ': from ' + a + ' to ' + b, who + ': ' + a + ' to ' + b, 'From ' + a + ' to ' + b],
     steps: repairs.map((repair, i) => ({
       repair,
       done: i < steps,

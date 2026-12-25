@@ -221,7 +221,8 @@ export function loadOf(c: Context, h: Hung, name: { set: string; size: number },
 /** What the list on the wall of the quay says. */
 export interface Board {
   title: string
-  note: string
+  /** The words below the title, the longest ones first. */
+  notes: string[]
   steps: { repair: Repair; done: boolean; text: string }[]
   end?: { title: string; note: string }
 }
@@ -237,14 +238,16 @@ export function quayOf(c: Context, p: Plan, t: Tones, board: Board): Child[] {
     c.label(at, top + 14, c.text.cut(title, 14, room, 700), 14, { 'font-weight': 700, fill: ink }),
     c.label(at, top + 32, c.text.cut(note, 12.5, room), 12.5, { fill: soft }),
   ]
-  const cells: Child[] = [pair(place(0).x, place(0).y, w - 18, board.title, board.note)]
+  const note =
+    board.notes.find((s) => c.text.width(s, 12.5) <= w - 18) ?? board.notes[board.notes.length - 1]
+  const cells: Child[] = [pair(place(0).x, place(0).y, w - 18, board.title, note)]
   board.steps.forEach(({ repair, done, text }, i) => {
     const b = place(i + 1)
     const r = 11
     cells.push(
       g(
         { 'data-set': 'repairs=' + (done ? i : i + 1) },
-        rect(b.x - 6, b.y - 4, w - 8, h - 6, {
+        rect(b.x - 6, b.y - 4, w - 14, h - 6, {
           rx: 4,
           fill: done ? mix(t.quay, t.fresh.base, 0.4) : t.quay,
         }),
