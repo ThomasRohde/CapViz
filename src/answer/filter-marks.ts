@@ -62,6 +62,8 @@ interface Ring {
   draw: (color: string, width: number) => Mark
   /** True for a name on the paper: the outer line is not necessary, and it would hide other names. */
   bare?: boolean
+  /** The box is around a circle. */
+  round?: boolean
 }
 
 /** A box with a small space on each side, but not more than half of the space to its neighbour. */
@@ -87,6 +89,41 @@ function roomy(b: Box, places: readonly Box[], wide: number): Box {
   return { x: b.x - x0, y: b.y - y0, width: b.width + x0 + x1, height: b.height + y0 + y1 }
 }
 
+const over = (a: Box, b: Box) => shared(a, b) > 0
+const grown = (b: Box, by: number): Box => ({
+  x: b.x - by,
+  y: b.y - by,
+  width: b.width + 2 * by,
+  height: b.height + 2 * by,
+})
+const within = (a: Box, b: Box) =>
+  a.x >= b.x && a.y >= b.y && a.x + a.width <= b.x + b.width && a.y + a.height <= b.y + b.height
+
+/** A box that does not cut its own words. The second line of a name can stand below the place of a capability. */
+function whole(b: Box, place: Box, texts: readonly Box[], places: readonly Box[]): Box {
+  const bottom = b.y + b.height
+  let end = bottom
+  for (const t of texts) {
+    const cut = t.y > b.y && t.y < bottom && t.y + t.height > end
+    if (!cut || t.x < b.x - 2 || t.x + t.width > b.x + b.width + 2) continue
+    // Words in the place of a neighbour are the name of that neighbour.
+    const half = (t.width * t.height) / 2
+    if (places.some((p) => p !== place && shared(p, t) > half && !within(place, p))) continue
+    end = Math.min(t.y + t.height, bottom + t.height)
+  }
+  return end > bottom ? { ...b, height: end - b.y } : b
+}
+
+/** Whether the outer line of a ring stands on some words. */
+function hides({ box, round }: Ring, t: Box, wide: number): boolean {
+  if (!over(t, grown(box, wide * 0.3))) return false
+  if (!round) return !within(t, grown(box, -wide))
+  const [x, y] = middle(box)
+  const [dx, dy] = [Math.max(0, t.x - x, x - t.x - t.width), Math.max(0, t.y - y, y - t.y - t.height)]
+  const far = Math.hypot(Math.max(x - t.x, t.x + t.width - x), Math.max(y - t.y, t.y + t.height - y))
+  return Math.hypot(dx, dy) < box.width / 2 + wide * 0.3 && far > box.width / 2 - wide
+}
+
 const boxRing = (box: Box, wide: number, bare = false): Ring => ({
   box,
   bare,
@@ -109,17 +146,24 @@ function circleRing(form: Form, places: readonly Box[], wide: number): Ring {
   const r = Math.max(form.box.width / 2 + wide * 0.8, Math.min(2.4 * wide, near / 2))
   return {
     box: { x: x - r, y: y - r, width: 2 * r, height: 2 * r },
+    round: true,
     draw: (stroke, width) => circle(x, y, r, { fill: 'none', stroke, 'stroke-width': width }),
   }
 }
-function ringOf(form: Form, place: Box | undefined, places: readonly Box[], wide: number): Ring {
+function ringOf(
+  form: Form,
+  place: Box | undefined,
+  places: readonly Box[],
+  texts: readonly Box[],
+  wide: number,
+): Ring {
   const { mark, transform, scale, box, area } = form
   // A small dot before a name, or a line through a wide row, is not the place that a person looks at.
   if (place && area < 0.2 * place.width * place.height) {
     const [small, large] = [Math.min(place.width, place.height), Math.max(place.width, place.height)]
     return large < 12 * wide && large < 1.6 * small
       ? circleRing(form, places, wide)
-      : boxRing(roomy(place, places, wide), wide)
+      : boxRing(whole(roomy(place, places, wide), place, texts, places), wide)
   }
   if (mark.tag === 'circle') return circleRing(form, places, wide)
   if (mark.tag === 'rect' && !/rotate|matrix/.test(transform))
@@ -200,27 +244,24 @@ export function marksOf(ids: readonly string[], _atlas: Atlas): (scene: Scene) =
         if (text && place) {
           const box = { x: place.x - wide, y: text.y, width: place.width + 2 * wide, height: text.height }
           rings.push({ ring: boxRing(box, wide, true), ...count })
-        } else if (place) rings.push({ ring: boxRing(roomy(place, places, wide), wide), ...count })
+        } else if (place)
+          rings.push({
+            ring: boxRing(whole(roomy(place, places, wide), place, texts, places), wide),
+            ...count,
+          })
         continue
       }
-      const first = ringOf(all[0], place, places, wide)
+      const first = ringOf(all[0], place, places, texts, wide)
       rings.push({ ring: first, ...count })
       const done = [first.box]
       for (const form of all.slice(1)) {
-        // The same row on another receipt has the same space around its shape and its words.
+        // The same row on another receipt has the same space around its shape and its words. Another kind of thing,
+        // such as a crate for a fruit, has a different size, and then only the shape is certain.
         const [a, b] = [all[0].row, form.row]
-        const again = place && {
-          x: place.x + b.x - a.x,
-          y: place.y + b.y - a.y,
-          width: place.width + b.width - a.width,
-          height: place.height + b.height - a.height,
-        }
-        const ring = ringOf(
-          form,
-          again && again.width > 0 && again.height > 0 ? again : undefined,
-          places,
-          wide,
-        )
+        const same = Math.abs(a.width - b.width) < 0.1 * a.width && Math.abs(a.height - b.height) < 2
+        const again =
+          place && same ? { ...place, x: place.x + b.x - a.x, y: place.y + b.y - a.y } : undefined
+        const ring = ringOf(form, again, places, texts, wide)
         const [x, y] = middle(ring.box)
         // Two shapes at one place are one thing with two parts.
         if (done.some((d) => x > d.x && x < d.x + d.width && y > d.y && y < d.y + d.height)) continue
@@ -228,9 +269,11 @@ export function marksOf(ids: readonly string[], _atlas: Atlas): (scene: Scene) =
         rings.push({ ring })
       }
     }
-    // All outer lines come first, so that none of them hides the line of a neighbour.
+    // An outer line must not hide a part of a word, so it is thin there. All of them come first, so that none hides
+    // the line of a neighbour.
+    const outer = (ring: Ring) => wide * (texts.some((t) => hides(ring, t, wide)) ? 1.4 : 2)
     return [
-      ...rings.filter(({ ring }) => !ring.bare).map(({ ring }) => ring.draw(edge, wide * 2)),
+      ...rings.filter(({ ring }) => !ring.bare).map(({ ring }) => ring.draw(edge, outer(ring))),
       ...rings.map(({ ring }) => ring.draw(color, wide)),
       ...numbers(scene, rings, texts, { color, edge, k }),
     ]
