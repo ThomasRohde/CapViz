@@ -482,6 +482,16 @@ export function read(sheet: Sheet, c: Column, text: string, comma?: boolean): Pa
   return { ok: true, value: c.kind === 'name' ? t.replace(/\s+/g, ' ') : t }
 }
 
+/**
+ * True when a cell shows this value already. A calculated value that comes back from a spreadsheet must not become an
+ * own value of the group, because then it stays when a value below it changes.
+ */
+export function shows(sheet: Sheet, c: Column, n: CapabilityNode, text: string, value: unknown) {
+  if (sheet.plain(c, n).trim() === text.trim()) return true
+  const now = sheet.shown(c, n)
+  const cents = (v: unknown) => Math.round(Number(v) * 100)
+  return c.type === 'number' && !now.own && now.value !== undefined && cents(now.value) === cents(value)
+}
 /** The edits that give one cell a new value. */
 export function put(c: Column, id: string, value: unknown): Edit {
   return c.kind === 'set'
@@ -821,19 +831,26 @@ export function removeAll(
   return { edits, gone, list }
 }
 
+/** Those that have another one of these inside. */
+export function groupsOf(sheet: Sheet, ids: Iterable<string>): Set<string> {
+  const groups = new Set<string>()
+  for (const id of ids)
+    for (let p = sheet.node(id)?.parent; p && !groups.has(p.id); p = p.parent) groups.add(p.id)
+  return groups
+}
 /**
  * Which of the selected capabilities get a value. A capability above others gets one only when it has its own value,
  * or when nothing inside it is selected. Its combined value comes from those below.
  */
 export function targets(sheet: Sheet, ids: ReadonlySet<string>, c: Column): CapabilityNode[] {
-  const holds = new Set<string>()
-  for (const id of ids)
-    for (let p = sheet.node(id)?.parent; p && !holds.has(p.id); p = p.parent) holds.add(p.id)
+  const groups = groupsOf(sheet, ids)
   return [...ids]
     .flatMap((id) => sheet.node(id) ?? [])
-    .filter((n) => !holds.has(n.id) || (c.kind !== 'set' && sheet.own(c, n) !== undefined))
+    .filter((n) => !groups.has(n.id) || (c.kind !== 'set' && sheet.own(c, n) !== undefined))
     .sort((a, b) => sheet.order.get(a.id)! - sheet.order.get(b.id)!)
 }
+export const keepCalculated = (n: number) =>
+  capabilities(n) + (n === 1 ? ' keeps its' : ' keep their') + ' calculated value'
 
 /** The copies of some capabilities, with all inside them, and the edits that put their names in the sets again. */
 export function copies(

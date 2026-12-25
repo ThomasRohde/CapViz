@@ -4,12 +4,15 @@ import { el, light, plural, toast } from './dom.js'
 import {
   capabilities,
   given,
+  groupsOf,
   isBlank,
+  keepCalculated,
   nameKey,
   put,
   read,
   readNumber,
   short,
+  shows,
   small,
   tests,
   testsOf,
@@ -565,34 +568,37 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
   const comma = usesComma(pasted.lines.flatMap((l) => l.cells))
   const used = () => map.flatMap((c) => c ?? [])
   const cells = pasted.columns.length
+  const found = matches.flatMap((m) => (m.nodes.length === 1 ? [{ n: m.nodes[0], line: m.line }] : []))
+  const again = found.length - new Set(found.map((f) => f.n)).size
+  const groups = groupsOf(
+    sheet,
+    found.map((f) => f.n.id),
+  )
   const values = () => {
-    let n = 0
     let bad = 0
-    const edits: Edit[] = []
-    const seen = new Set<string>()
-    for (const m of matches) {
-      if (m.nodes.length !== 1) continue
-      pasted.lines[m.line].cells.forEach((text, k) => {
+    const kept = new Set<string>()
+    const edits = new Map<string, Edit>()
+    for (const { n, line } of found)
+      pasted.lines[line].cells.forEach((text, k) => {
         const c = map[k]
         if (!c || !text) return
         const to = read(sheet, c, text, comma)
-        const id = m.nodes[0].id
         if (!to.ok) return void bad++
-        n++
-        if (sheet.plain(c, m.nodes[0], true).trim() !== text.trim()) {
-          // A name that comes two times gives its last value.
-          seen.add(id)
-          edits.push(put(c, id, to.value))
-        }
+        // A name that comes two times gives its last value.
+        const key = n.id + '\n' + c.key
+        if (shows(sheet, c, n, text, to.value)) edits.delete(key)
+        // A group that comes with its parts keeps the value that they give.
+        else if (groups.has(n.id) && sheet.own(c, n) === undefined) kept.add(n.id)
+        else edits.set(key, put(c, n.id, to.value))
       })
-    }
-    return { edits, bad, n, count: seen.size }
+    const count = new Set([...edits.keys()].map((k) => k.split('\n')[0])).size
+    return { edits: [...edits.values()], bad, kept: kept.size, count }
   }
   const says = el('p', { class: 'ed-says', role: 'status' })
   const go = el('button', { type: 'button', class: 'solid' }, 'Set the values')
   const extra = el('input', { type: 'checkbox' })
   const update = () => {
-    const { edits, bad, count } = values()
+    const { edits, bad, kept, count } = values()
     const doubles = new Set(used().map((c) => c.key)).size < used().length
     says.textContent = doubles
       ? 'Two columns go to the same place. Change one of them.'
@@ -601,6 +607,7 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
         : (edits.length
             ? capabilities(count) + (count === 1 ? ' gets' : ' get') + ' new values'
             : 'All values are in the model already') +
+          (kept ? '. ' + keepCalculated(kept) : '') +
           (bad
             ? '. ' +
               plural(bad, 'cell') +
@@ -651,6 +658,10 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
         none.length &&
           (none.length === 1 ? '1 name is' : none.length.toLocaleString('en-GB') + ' names are') +
             ' not in the model',
+        again &&
+          plural(again, 'row') +
+            (again === 1 ? ' has' : ' have') +
+            ' a name that comes again, and the last one counts',
         twice.length &&
           (twice.length === 1 ? '1 name is' : twice.length.toLocaleString('en-GB') + ' names are') +
             ' there more than one time, so CapViz leaves ' +

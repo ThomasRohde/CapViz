@@ -311,7 +311,26 @@ try {
     await cell('Product strategy').click()
     await keys('Control+v')
     assert.equal(await total(), 123)
-    await undo(/^Paste Customer strategy$/)
+    await undo(/^Paste Customer strategy with 3 capabilities inside$/)
+
+    // All rows go to a spreadsheet and back. One value changed there, and only this one changes here: a calculated
+    // value of a group does not become its own value.
+    await cell('Customer and market').click()
+    await keys('Control+a', 'Control+c')
+    const sheet = (await ui.clipboard()).split('\n').map((l) => l.split('\t'))
+    assert.equal(sheet.length, 119)
+    sheet.find((r) => r[0] === 'Market research')[1] = '5'
+    sheet.find((r) => r[0] === 'Market insight')[1] = '3.5'
+    await clip(sheet.map((r) => r.slice(0, 8).join('\t')).join('\r\n'))
+    await keys('Escape', 'Control+v')
+    assert.match(
+      await page.locator('.ed-paste .ed-says').textContent(),
+      /^1 capability gets new values. 1 capability keeps its calculated value\.$/,
+    )
+    await keys('Enter')
+    assert.equal(await value('Market research', 'maturity'), 5)
+    assert.equal(await value('Market insight', 'maturity'), undefined)
+    await undo(/^Paste 7 columns for 1 capability$/)
 
     // Names with values find their capabilities, and the user sees which ones are new.
     await clip(

@@ -8,8 +8,10 @@ import {
   copies,
   filters,
   firstLevels,
+  groupsOf,
   hitsOf,
   indent,
+  keepCalculated,
   keepType,
   limitsOf,
   mergeInto,
@@ -26,6 +28,7 @@ import {
   Sheet,
   shift,
   short,
+  shows,
   sorted,
   targets,
   tests,
@@ -933,7 +936,16 @@ export class Editor {
       text,
       el(
         'button',
-        { type: 'button', class: 'close', 'aria-label': 'Remove the filter: ' + text, onclick: off },
+        {
+          type: 'button',
+          class: 'close',
+          'aria-label': 'Remove the filter: ' + text,
+          onclick: () => {
+            off()
+            // This button is away now.
+            this.focus()
+          },
+        },
         '×',
       ),
     )
@@ -1067,6 +1079,7 @@ export class Editor {
         (q) => {
           close()
           this.refilter({ ...this.filter, conditions: [...this.filter.conditions, q] })
+          this.focus()
         },
       ),
       (column
@@ -2165,8 +2178,7 @@ export class Editor {
     const { edits, gone, list } = removeAll(sheet, ids)
     if (!list.length) return
     const next = this.beyond(ids)
-    const inside = gone - list.length
-    const label = 'Remove ' + called(list) + (inside ? ' with ' + capabilities(inside) + ' inside' : '')
+    const label = 'Remove ' + this.withAll(list)
     this.safe(gone, label)
     if (next) this.put(next, this.col)
     if (this.change(edits, label)) toast(label.replace('Remove', 'Removed') + '. Undo brings it back')
@@ -2174,6 +2186,11 @@ export class Editor {
       this.placeDraft({ parent: null, at: 0 })
       this.write('')
     } else this.after()
+  }
+
+  private withAll(list: readonly CapabilityNode[]) {
+    const inside = list.reduce((a, n) => a + this.sheet!.inside(n), 0)
+    return called(list) + (inside ? ' with ' + capabilities(inside) + ' inside' : '')
   }
 
   /** Empty the selected cells. */
@@ -2274,10 +2291,7 @@ export class Editor {
           (empty === 1 ? 'its' : 'their') +
           ' own',
       outside && capabilities(outside) + ' would go outside ' + limits![0] + ' to ' + limits![1],
-      ids.size > nodes.length &&
-        capabilities(ids.size - nodes.length) +
-          (ids.size - nodes.length === 1 ? ' keeps its' : ' keep their') +
-          ' calculated value',
+      ids.size > nodes.length && keepCalculated(ids.size - nodes.length),
     ].filter(Boolean)
     if (!edits.length) return toast('Nothing changed. ' + skipped.join(', '))
     const names = Array.isArray(value) ? value.join('; ') : String(value)
@@ -2296,8 +2310,8 @@ export class Editor {
       toast(
         c.label + ' of ' + called(done) + ' changed' + (skipped.length ? '. ' + skipped.join(', ') : ''),
       )
-    this.paint()
-    this.mark()
+    // The keys work in the grid again, also when a button of the bar did this.
+    this.after()
   }
 
   // The bar for the selected rows ----------------------------------------------------------------------
@@ -2526,7 +2540,7 @@ export class Editor {
       if (this.copied && same(this.copied) && this.copied.ids.every((id) => sheet.order.has(id))) {
         const made = copies(sheet, this.copied.ids, parent, at)
         const list = tops(sheet, this.copied.ids)
-        this.change(made.edits, 'Paste ' + called(list))
+        this.change(made.edits, 'Paste ' + this.withAll(list))
         this.pick(made.ids)
         return this.after()
       }
@@ -2643,6 +2657,8 @@ export class Editor {
     const edits: Edit[] = []
     const used = new Set<Column>()
     const nodes = new Set<CapabilityNode>()
+    const groups = groupsOf(sheet, rows)
+    const kept = new Set<string>()
     let wrong = 0
     let why = ''
     let last: unknown
@@ -2652,7 +2668,6 @@ export class Editor {
         const row = block[i % block.length]
         const text = row[k % row.length]
         if (text === undefined) return
-        // The same text back in a cell with a calculated value does not make it an own value.
         if (sheet.plain(c, n).trim() === text.trim()) return
         const to = read(sheet, c, text, comma)
         if (!to.ok) {
@@ -2660,7 +2675,10 @@ export class Editor {
           why ||= to.why
           return
         }
-        if (to.value === null && sheet.own(c, n) === undefined) return
+        const own = sheet.own(c, n) !== undefined
+        if (to.value === null ? !own : shows(sheet, c, n, text, to.value)) return
+        // A group that comes with its parts keeps the value that they give.
+        if (!own && groups.has(id)) return void kept.add(id)
         edits.push(put(c, id, to.value))
         used.add(c)
         nodes.add(n)
@@ -2670,6 +2688,7 @@ export class Editor {
     const lost = fill ? 0 : block.length - rows.length
     const say = [
       wrong && plural(wrong, 'cell') + ' did not change: ' + why,
+      kept.size && keepCalculated(kept.size),
       lost && plural(lost, 'row') + ' had no place',
     ].filter(Boolean)
     if (!edits.length) return void (say.length && toast(say.join('. ')))
