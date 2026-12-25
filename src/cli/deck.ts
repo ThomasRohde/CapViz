@@ -2,11 +2,13 @@ import { readFileSync } from 'node:fs'
 import { extname } from 'node:path'
 import { pictureOf } from '../answer/deck-scene.js'
 import type { Drawn } from '../answer/deck-scene.js'
+import { ask, questionIn } from '../answer/ask.js'
 import { deckBytes, planDeck, purposes, refreshDeck, reviewDeckSteps } from '../answer/deck.js'
 import { deckPage } from '../answer/page.js'
 import type { DeckSlide, Headline, SavedDeck, SlideReview } from '../answer/types.js'
 import { views as allViews } from '../capviz.js'
 import type { Atlas } from '../capviz.js'
+import { lostName } from './answer.js'
 import type { Input } from './args.js'
 import { kindOf } from './draw.js'
 import { open, save, sizeOf } from './files.js'
@@ -30,13 +32,16 @@ function reasons(words: readonly string[]): Result {
   }
 }
 
+/** The file of `--save`. The line below the title has the name of the model, and new data can have another name. */
+type DeckFile = SavedDeck & { model?: string }
+
 /** A deck from an earlier `--save`. */
-function saved(path: string): SavedDeck {
+function saved(path: string, name: string): SavedDeck {
   const wrong = (why: string) =>
     new Fail('wrong-deck', `${path} is not a deck of CapViz: ${why}. Make one with --save`, [], exits.data)
-  let deck: SavedDeck
+  let deck: DeckFile
   try {
-    deck = JSON.parse(readFileSync(path, 'utf8')) as SavedDeck
+    deck = JSON.parse(readFileSync(path, 'utf8')) as DeckFile
   } catch (error) {
     throw wrong((error as Error).message)
   }
@@ -45,9 +50,11 @@ function saved(path: string): SavedDeck {
     if (!allViews.some((v) => v.id === s?.view)) throw wrong(`slide ${i + 1} has no view that exists`)
     if (typeof s.headline !== 'string') throw wrong(`slide ${i + 1} has no headline`)
   }
+  const { version, subtitle, model } = deck
   return {
-    ...deck,
+    version,
     title: String(deck.title ?? ''),
+    ...(subtitle && { subtitle: model ? subtitle.replace(model, () => name) : subtitle }),
     slides: deck.slides.map((s) => ({ ...s, id: s.id || s.view })),
   }
 }
@@ -189,7 +196,7 @@ async function make(
 export async function deck(input: Input): Promise<Result> {
   const [file, ...rest] = input.args
   const from = input.text('from')
-  const about = input.text('about') ?? (rest.join(' ').trim() || undefined)
+  const about = questionIn(input.text('about') ?? rest.join(' ')) || undefined
   if (file === undefined) return reasons([])
   if (about === undefined && from === undefined) return reasons([file])
   if (about !== undefined && from !== undefined)
@@ -205,7 +212,9 @@ export async function deck(input: Input): Promise<Result> {
   const { atlas, words } = source
   const style = await styleOf(input, kind)
   const { focus } = atlas.options
-  const old = from === undefined ? undefined : saved(from)
+  const lost = about === undefined ? undefined : lostName(ask(about, atlas), source)
+  if (lost) throw lost
+  const old = from === undefined ? undefined : saved(from, atlas.full.name)
   const plan: SavedDeck = old
     ? { ...old, slides: old.slides.map((s) => ({ ...s, ...(focus !== undefined && { focus }) })) }
     : planDeck(atlas, { about: about!, slides: input.number('slides'), focus })
@@ -227,7 +236,11 @@ export async function deck(input: Input): Promise<Result> {
     done.push(`Wrote ${file.path} (${sizeOf(file.bytes)}). ${about.join(' ')}`)
   }
   if (keep !== undefined) {
-    const file = save(keep, JSON.stringify(made, null, 2) + '\n', source)
+    const file = save(
+      keep,
+      JSON.stringify({ ...made, model: atlas.full.name } satisfies DeckFile, null, 2) + '\n',
+      source,
+    )
     files.push(file)
     done.push(
       `Wrote ${file.path}. With new data: ${run('deck', 'NEWFILE', '--from', keep, '--out', out ?? 'board.pptx')}`,
@@ -261,7 +274,7 @@ export async function deck(input: Input): Promise<Result> {
       ...shown.flatMap((s) => slideLines(s, s.review.state === 'gone' ? 0 : ++at)),
       ...style.notes.map((n) => `Look out: ${n}`),
       ...done,
-      `To change it, add: --headline ${first.slide.id}="YOUR WORDS" (CapViz checks them), --title "COVER", --slides N, --theme traffic, --template company.pptx.`,
+      `To change it, add: --headline ${first.slide.id}="YOUR WORDS" (CapViz checks them), --title "COVER", --name "THE ORGANISATION", --slides N, --theme traffic, --template company.pptx.`,
     ].join('\n'),
     data: {
       title: made.title,

@@ -1,18 +1,18 @@
-import { ask, suggest } from '../answer/ask.js'
+import { ask, questionIn, suggest } from '../answer/ask.js'
 import { pictureOf, partOf as partFor } from '../answer/deck-scene.js'
 import type { Drawn } from '../answer/deck-scene.js'
 import { deckBytes } from '../answer/deck.js'
 import { repeats } from '../answer/deck-same.js'
 import { marksOf } from '../answer/filter.js'
 import { deckPage } from '../answer/page.js'
-import type { Answer, Asked, DeckSlide, Headline, Look, Proof, SavedDeck } from '../answer/types.js'
+import type { Answer, Asked, DeckSlide, Found, Headline, Look, Proof, SavedDeck } from '../answer/types.js'
 import { draw, toSvg } from '../capviz.js'
 import type { Atlas } from '../capviz.js'
 import type { Input } from './args.js'
 import { kindOf, settings } from './draw.js'
 import { open, save, sizeOf } from './files.js'
 import type { Source } from './files.js'
-import { Fail, exits, host, line, listed, number, run } from './kit.js'
+import { Fail, exits, host, line, listed, near, number, run, some } from './kit.js'
 import type { Result } from './kit.js'
 import { pictures } from './png.js'
 import { levelOf, readAs } from './shape.js'
@@ -124,6 +124,58 @@ function questions({ atlas, words }: Source, what: string): Result {
   }
 }
 
+/** A label inside a sentence. `AI` and `FTE` keep their capital letters. */
+const low = (label: string) =>
+  /^\p{Lu}\p{Lu}/u.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1)
+
+/** The sum of an amount, and where most of them are. A list has these facts in place of those of the picture. */
+function listFacts({ ids }: Found, part: Atlas): string[] {
+  const nodes = ids.flatMap((id) => part.find(id) ?? [])
+  if (nodes.length < 2) return []
+  const facts = [...part.measures.values()]
+    .filter((m) => (m.role === 'cost' || m.role === 'people') && m.aggregate === 'sum')
+    .flatMap((m) => {
+      const values = nodes.flatMap((n) => part.number(m, n) ?? [])
+      const all = part.leaves.reduce((sum, n) => sum + (part.number(m, n) ?? 0), 0)
+      const own = values.reduce((a, b) => a + b, 0)
+      if (!(all > 0) || own < 0 || !values.length) return []
+      const share = (own / all) * 100
+      const says = share > 0 && share < 1 ? 'less than 1%' : `${Math.round(share)}%`
+      const without = nodes.length - values.length
+      return [
+        `Together they have ${number(own)}${m.unit ? ' ' + m.unit : ''} of ${low(m.label)}, ${says} of the total` +
+          (without ? `. ${number(without)} of them ${without === 1 ? 'has' : 'have'} no value` : ''),
+      ]
+    })
+  const by = part.domains.map((d) => ({ d, n: nodes.filter((x) => x.domain === d).length }))
+  const most = Math.max(...by.map((x) => x.n))
+  const top = by.filter((x) => x.n === most)
+  return part.domains.length > 1 && top.length === 1 && most > 1
+    ? [...facts, `${top[0].d.name} has the most of them: ${number(most)} of ${number(nodes.length)}`]
+    : facts
+}
+
+/** The sentences about a thing that is not in the model. An answer about another thing would be wrong. */
+export function lostName(asked: Asked, source: Source): Fail | undefined {
+  const name = asked.answers
+    .find((a) => a.ready)
+    ?.doubts.map((d) => /^no name in the model has "(.+)"/.exec(d)?.[1])
+    .find(Boolean)
+  if (name === undefined) return undefined
+  const { atlas, words } = source
+  const items = [...atlas.sets.values()].flatMap((s) => (s.role === 'systems' ? s.items : []))
+  const all = [...atlas.nodes, ...items].map((n) => n.name)
+  const close = near(name, all)
+  return new Fail(
+    'no-name',
+    `The model has no name "${name}", so CapViz cannot answer this question.` +
+      (close.length ? ` Did you mean ${listed(close, 'or')}?` : '') +
+      (items.length ? ` The systems in the model: ${some(items.map((i) => i.name))}.` : ''),
+    [run('find', ...words, name)],
+    exits.data,
+  )
+}
+
 /** The views that fit the words better than the answer, but have no data. */
 const waiting = (asked: Asked, best: Answer) =>
   // A view without its data has a very low score, and this is its score with the data.
@@ -132,15 +184,19 @@ const waiting = (asked: Asked, best: Answer) =>
 export async function answer(input: Input): Promise<Result> {
   const source = await open(input)
   const { atlas, words } = source
-  const question = input.args.slice(1).join(' ').trim()
+  const question = questionIn(input.args.slice(1).join(' '))
   if (!question) return questions(source, 'Give a question between quotation marks. This data can answer:')
   const { kind, out } = kindOf(input, 'answer')
   const style = await styleOf(input, kind)
 
   const asked = ask(question, atlas, { limit: 8 })
   const best = asked.answers.find((a) => a.ready)
+  const lost = lostName(asked, source)
+  if (lost) throw lost
   if (!best) {
-    const closed = asked.answers.map((a) => `- ${a.view}: ${a.missing.map((m) => m.hint).join(' ')}`)
+    const closed = asked.answers
+      .slice(0, 3)
+      .map((a) => `- ${a.view}: ${a.missing.map((m) => m.hint).join(' ')}`)
     if (closed.length)
       throw new Fail(
         'missing-data',
@@ -181,8 +237,11 @@ export async function answer(input: Input): Promise<Result> {
   // The first sentence about a list is the answer again.
   const how = list ? proof.how.replace(/^.*? fits? this filter: .*?\.(?= |$)/, '').trim() : proof.how
   const most = input.number('limit') ?? (list ? 15 : 5)
-  const also = others(first, drawn)
-  const findings = also.length || levelOf(scene) ? [] : scene.findings.slice(1, 3).map((f) => f.text)
+  const findings = levelOf(scene) ? [] : scene.findings.slice(1, 3).map((f) => f.text)
+  const other = others(first, drawn).map((h) => h.text)
+  const also = (list ? listFacts(found, partFor(atlas, look)) : other.length ? other : findings).map((t) =>
+    line(t).replace(/\.$/, ''),
+  )
   const next = asked.answers.filter((a) => a.ready && a !== best).slice(0, 2)
   const closed = waiting(asked, best)
   const more = next.map((a) => ({
@@ -213,16 +272,11 @@ export async function answer(input: Input): Promise<Result> {
       ...(how ? [`Where it comes from: ${line(how)}`] : []),
       ...rowLines(proof, most),
       ...(own === undefined ? [] : truthIn(own, scene, 'your title')),
-      ...(also.length || findings.length
-        ? [
-            'The data also says:',
-            ...[...also.map((h) => h.text), ...findings].map((t) => `- ${line(t).replace(/\.$/, '')}`),
-          ]
-        : []),
+      ...(also.length ? ['The data also says:', ...also.map((t) => `- ${t}`)] : []),
       ...best.doubts.map((d) => `Doubt: ${d}.`),
       `Picture: ${best.view} (${best.question})${levelOf(scene) ? ` at ${levelOf(scene)}` : ''}.` +
-        (best.not ? ` It does not show: ${best.not}` : ''),
-      ...(asked.together
+        (best.not ? ` It does not show: ${/^.*?[.!?](?= |$)/.exec(best.not)?.[0] ?? best.not}` : ''),
+      ...(asked.together && !list
         ? [`No view shows all parts of the question. Together, ${listed(asked.together)} do.`]
         : []),
       ...(more.length
@@ -248,7 +302,7 @@ export async function answer(input: Input): Promise<Result> {
       headline: own ?? first.text,
       ...(own !== undefined && { data: first.text }),
       proof: { ...proof, rows: proof.rows.slice(0, input.number('limit') ?? proof.rows.length) },
-      also: also.map((h) => h.text),
+      also,
       doubts: best.doubts,
       ...(asked.about.length && { about: asked.about }),
       ...(asked.unknown && { unknown: asked.unknown }),

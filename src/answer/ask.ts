@@ -16,6 +16,7 @@ import { many } from './say.js'
 import type { Answer, Asked } from './types.js'
 import { words as notes } from './words.js'
 
+export { questionIn } from './ask-order.js'
 export { suggest } from './suggest.js'
 
 export interface AskOptions {
