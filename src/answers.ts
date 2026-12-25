@@ -7,6 +7,9 @@ export { deckBytes, planDeck, purposes, reviewDeck } from './answer/deck.js'
 export type { AnswerDeckOptions, PlanOptions } from './answer/deck.js'
 export { doubts } from './answer/doubts.js'
 export { headlines } from './answer/headline.js'
+export { dateText, deckPage } from './answer/page.js'
+export type { Page, PageKit, PageOptions } from './answer/page.js'
+export type { Holds } from './answer/share.js'
 export { filterOf, find, marksOf, wordsToFilter } from './answer/filter.js'
 export type {
   Answer,
