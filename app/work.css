@@ -106,12 +106,6 @@ body.editing {
 .editing :is(.rail, .notes) {
   display: none;
 }
-.editing .table {
-  grid-area: work;
-  height: auto;
-  margin: 0;
-  border-right: 1px solid var(--page-rule);
-}
 .side-tabs {
   grid-area: tabs;
   display: flex;

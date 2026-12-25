@@ -1,0 +1,2709 @@
+import type { CapabilityInput, CapabilityNode, Edit } from '@trohde/capviz'
+import { copy as copyText, el, get, plural, toast } from './dom.js'
+import {
+  called,
+  capabilities,
+  changedSince,
+  columnsOf,
+  copies,
+  filters,
+  firstLevels,
+  hitsOf,
+  indent,
+  keepType,
+  limitsOf,
+  mergeInto,
+  moveTo,
+  nameColumn,
+  noFilter,
+  openTo,
+  outdent,
+  put,
+  read,
+  readNumber,
+  removeAll,
+  rowsOf,
+  Sheet,
+  shift,
+  short,
+  sorted,
+  targets,
+  tests,
+  tops,
+  usesComma,
+  within,
+  wordsOf,
+} from './editor-data.js'
+import type { Column, Condition, Filter, Order, Row } from './editor-data.js'
+import { columnDialog, conditionPanel, pasteDialog, phoneSheet, swatches } from './editor-dialogs.js'
+import { Later } from './editor-later.js'
+import { addLines, matchLines, readCells, readLines, readSheet, writeCells } from './editor-paste.js'
+import type { Pasted } from './editor-paste.js'
+import { ask, marked, menu, panel, Suggest } from './editor-parts.js'
+import type { Item } from './editor-parts.js'
+import type { Work } from './work.js'
+
+/** What the user chose for the columns. It belongs to the model, but it is not a part of it. */
+interface Prefs {
+  order: string[]
+  hidden: string[]
+  widths: Record<string, number>
+}
+/** A new capability that has no name yet. It is only in the grid. */
+interface Draft {
+  parent: string | null
+  at: number
+}
+interface Cell {
+  id: string | null
+  column: Column
+  input: HTMLInputElement
+  box: HTMLElement
+  suggest?: Suggest
+  /** The user started to write at once, so the arrows leave the cell. */
+  quick: boolean
+}
+/** The elements of one row. */
+interface Strip {
+  box: HTMLElement
+  cells: HTMLElement[]
+  /** What each cell shows now, to leave out a write that changes nothing. */
+  now: string[]
+  id: string | null
+}
+
+const widths: Record<Column['type'], number> = {
+  name: 320,
+  number: 88,
+  category: 118,
+  date: 104,
+  text: 220,
+  series: 104,
+  names: 190,
+}
+const mac = /Mac|iP(hone|ad)/.test(navigator.platform)
+const ctrl = mac ? '⌘' : 'Ctrl+'
+const phone = matchMedia('(max-width: 640px)')
+const add = (a: number, b: number) => Math.round((a + b) * 1e9) / 1e9
+const firstName = 'Type the name of your first capability'
+/** From this number of capabilities, Atlas keeps a version before it changes them together. */
+const large = 100
+
+/**
+ * The editor of a capability model: one grid with the tree at the left and the columns beside it. It draws only the
+ * rows on the screen. Each change goes through `work`, so it has an undo.
+ */
+export class Editor {
+  readonly later = new Later(get('table'))
+  private readonly root = get('table')
+  private sheet: Sheet | null = null
+  private seen: unknown = null
+
+  private all: Column[] = []
+  private columns: Column[] = [nameColumn]
+  private prefs: Prefs = { order: [], hidden: ['f:short', 'f:description'], widths: {} }
+  /** The value column on a phone. */
+  private beside = ''
+
+  private readonly opened = new Set<string>()
+  private filter: Filter = noFilter
+  /** What the filter found at the time when the user set it. A row does not go away while the user works on it. */
+  private hits: Set<string> | null = null
+  private readonly shut = new Set<string>()
+  private readonly wide = new Set<string>()
+  private order: Order | null = null
+  private flat: string[] | null = null
+  private lines: (Row | null)[] = []
+  private readonly places = new Map<string | null, number>()
+
+  /** The active cell. A row of `null` is the new capability without a name, or nothing. */
+  private row: string | null = null
+  private col = 'name'
+  private top = false
+  private anchor: { row: string | null; col: string } = { row: null, col: 'name' }
+  private readonly picked = new Set<string>()
+  private kept = new Set<string>()
+  private span: [number, number] = [0, 0]
+  private whole = false
+
+  private draft: Draft | null = null
+  /** The row that gets the focus again when the user leaves the new one. */
+  private from: string | null = null
+  private cell: Cell | null = null
+  private cut: { ids: Set<string>; text: string } | null = null
+  private copied: { ids: string[]; text: string } | null = null
+  private leave = false
+  /** The selection of the page that the grid knows. */
+  private heard: string | null = null
+  private telling = 0
+  private first: Sheet | null = null
+  private firstName = 'you opened it'
+
+  // The parts of the page
+  private readonly find = el('input', {
+    type: 'search',
+    'aria-label': 'Filter by name',
+    placeholder: 'Filter by name',
+    autocomplete: 'off',
+    oninput: () => this.refilter({ ...this.filter, text: this.find.value }),
+    onkeydown: (e: KeyboardEvent) => this.findKey(e),
+  })
+  private readonly levels = el('div', { class: 'ed-levels', role: 'group', 'aria-label': 'Levels to show' })
+  private readonly chips = el('div', { class: 'ed-chips', hidden: true })
+  private readonly head = el('div', { class: 'ed-head', role: 'row', 'aria-rowindex': 1 })
+  private readonly body = el('div', { class: 'ed-rows', role: 'rowgroup' })
+  private readonly grid = el(
+    'div',
+    {
+      class: 'ed-grid',
+      role: 'treegrid',
+      'aria-label': 'Capabilities',
+      'aria-multiselectable': 'true',
+      'aria-describedby': 'ed-help',
+    },
+    el('div', { role: 'rowgroup', class: 'ed-top' }, this.head),
+    this.body,
+  )
+  private readonly box = el('div', { class: 'ed-box' }, this.grid)
+  private readonly line = el('div', { class: 'ed-line', hidden: true })
+  private readonly status = el('p', { class: 'ed-status', role: 'status' })
+  private readonly bulk = el('div', {
+    class: 'ed-bulk',
+    role: 'group',
+    'aria-label': 'Selected capabilities',
+    hidden: true,
+  })
+  private readonly foot = el('div', { class: 'ed-foot' }, this.status, this.bulk)
+  private readonly strips = new Map<string | null, Strip>()
+  private pool: Strip[] = []
+
+  constructor(
+    private readonly work: Work,
+    private readonly select: (id: string) => void,
+  ) {
+    this.root.append(
+      el(
+        'div',
+        { class: 'ed-bar' },
+        el('label', { class: 'ed-find' }, this.find),
+        el(
+          'button',
+          { type: 'button', id: 'ed-filter', 'aria-haspopup': 'menu', onclick: () => this.filterMenu() },
+          'Filter',
+        ),
+        this.levels,
+        el('span', { class: 'grow' }),
+        el(
+          'button',
+          { type: 'button', id: 'ed-add', 'aria-haspopup': 'menu', onclick: () => this.addMenu() },
+          'Add',
+        ),
+        el(
+          'button',
+          { type: 'button', id: 'ed-columns', 'aria-haspopup': 'menu', onclick: () => this.columnsMenu() },
+          'Columns',
+        ),
+      ),
+      this.chips,
+      this.box,
+      this.foot,
+      el(
+        'p',
+        { id: 'ed-help', class: 'hush' },
+        'Arrow keys move. Type to write. In the name column, Enter adds a capability, and Tab changes its level. ' +
+          'Shift and F10 opens the menu. Press Escape and then Tab to leave the grid.',
+      ),
+    )
+    work.on(({ reason, label }) => {
+      if (reason === 'open') this.reset()
+      else if ((reason === 'undo' || reason === 'redo') && this.open)
+        toast((reason === 'undo' ? 'Undone: ' : 'Done again: ') + label)
+    })
+    let frame = 0
+    this.box.addEventListener('scroll', () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => this.paint())
+    })
+    new ResizeObserver(() => this.open && this.sheet && this.paint()).observe(this.box)
+    phone.addEventListener('change', () => this.open && this.fresh())
+    this.grid.addEventListener('keydown', (e) => this.key(e))
+    this.grid.addEventListener('pointerdown', (e) => this.press(e))
+    this.grid.addEventListener('dblclick', (e) => this.twice(e))
+    this.grid.addEventListener('contextmenu', (e) => this.context(e))
+    this.grid.addEventListener('click', (e) => this.tap(e))
+    // A key can also open the menu, or leave the cell of a quote.
+    this.root.addEventListener('copy', (e) => this.onCopy(e, false))
+    this.root.addEventListener('cut', (e) => this.onCopy(e, true))
+    this.root.addEventListener('paste', (e) => this.onPaste(e))
+    this.makeBulk()
+  }
+
+  // Open and refresh ---------------------------------------------------------------------------------
+
+  get open() {
+    return !this.root.hidden
+  }
+
+  toggle(on: boolean, selected: string | null) {
+    if (!on) this.finish()
+    const was = this.open
+    this.root.hidden = !on
+    get('table-open').setAttribute('aria-pressed', String(on))
+    if (!on) return
+    this.show(selected)
+    // The keyboard goes into the grid when the user opens the editor.
+    if (!was && !phone.matches) this.focus()
+  }
+
+  /** Another model is open. Nothing of the old one stays. */
+  private reset() {
+    this.close()
+    Object.assign(this, {
+      sheet: null,
+      seen: null,
+      first: null,
+      firstName: 'you opened it',
+      filter: noFilter,
+      hits: null,
+      order: null,
+      flat: null,
+      row: null,
+      col: 'name',
+      top: false,
+      whole: false,
+      span: [0, 0],
+      draft: null,
+      cut: null,
+      copied: null,
+      heard: null,
+      beside: '',
+    })
+    this.find.value = ''
+    for (const s of [this.opened, this.shut, this.wide, this.picked, this.kept]) s.clear()
+    const saved = this.work.extra.get<Prefs>('columns')
+    this.prefs = {
+      order: [...(saved?.order ?? [])],
+      hidden: [...(saved?.hidden ?? ['f:short', 'f:description'])],
+      widths: { ...saved?.widths },
+    }
+    this.box.scrollTo(0, 0)
+  }
+
+  /** The model or the selection of the page changed. */
+  show(selected: string | null) {
+    if (!this.open) return
+    if (this.seen !== this.work.atlas) this.refresh()
+    if (selected === this.heard) return
+    this.heard = selected
+    if (selected && selected !== this.row) this.go(selected)
+  }
+
+  private refresh() {
+    const old = this.sheet
+    const sheet = new Sheet(this.work.atlas)
+    const had = this.grid.contains(document.activeElement)
+    this.seen = this.work.atlas
+    this.sheet = sheet
+    this.first ??= sheet
+    this.later.pause = sheet.nodes.length > 500 ? 220 : 0
+    if (old) {
+      // A new capability is there for the user, also when a filter would not find it.
+      if (this.hits || this.flat)
+        for (const n of sheet.nodes)
+          if (!old.order.has(n.id)) {
+            this.hits?.add(n.id)
+            this.flat?.push(n.id)
+          }
+    } else {
+      for (const id of openTo(sheet, firstLevels(sheet))) this.opened.add(id)
+      if (this.work.card) void this.lastVersion()
+    }
+    for (const s of [this.opened, this.picked, this.kept])
+      for (const id of s) if (!sheet.order.has(id)) s.delete(id)
+    if (this.hits) this.hits = new Set([...this.hits].filter((id) => sheet.order.has(id)))
+    if (this.flat) this.flat = this.flat.filter((id) => sheet.order.has(id))
+    if (sheet.blank && !this.draft) this.draft = { parent: null, at: 0 }
+    const at = this.places.get(this.row) ?? 0
+    const lost = this.row !== null && !sheet.order.has(this.row)
+    this.arrange()
+    this.build()
+    if (lost || (this.row === null && !this.draft)) {
+      const next = this.lines[Math.min(at, this.lines.length - 1)] ?? this.lines[0]
+      this.put(next?.id ?? null, this.col, false, lost)
+    }
+    this.fresh()
+    // The row with the focus can be away now, for example after an undo.
+    if (had && !this.cell) this.focus()
+  }
+
+  /** The names and the places of the columns. A new column comes at the end, and the others keep their places. */
+  private arrange() {
+    const all = columnsOf(this.sheet!.atlas)
+    const keys = new Set(all.map((c) => c.key))
+    const order = this.prefs.order.filter((k) => keys.has(k))
+    const known = new Set(order)
+    const more = all.filter((c) => !known.has(c.key)).map((c) => c.key)
+    // The texts about a capability stay behind the values.
+    if (order.length) {
+      const end = order.findIndex((k) => k.startsWith('f:'))
+      order.splice(end < 0 ? order.length : end, 0, ...more)
+    } else order.push(...more)
+    this.prefs.order = order
+    const by = new Map(all.map((c) => [c.key, c]))
+    this.all = order.map((k) => by.get(k)!)
+    if (!this.all.length || this.all[0].kind !== 'name')
+      this.all = [nameColumn, ...this.all.filter((c) => c.kind !== 'name')]
+    const hidden = new Set(this.prefs.hidden)
+    let shown = this.all.filter((c) => c.kind === 'name' || !hidden.has(c.key))
+    if (phone.matches) {
+      const one =
+        shown.find((c) => c.key === this.beside) ?? shown.find((c) => c.type === 'number') ?? shown[1]
+      this.beside = one?.key ?? ''
+      shown = one && one.kind !== 'name' ? [shown[0], one] : [shown[0]]
+    }
+    this.columns = shown
+    if (!shown.some((c) => c.key === this.col)) this.col = 'name'
+    this.span = [Math.min(this.span[0], shown.length - 1), Math.min(this.span[1], shown.length - 1)]
+  }
+  private keepPrefs() {
+    // A sample has no place for this. It gets one with its first change.
+    if (this.work.card) this.work.extra.set('columns', this.prefs)
+  }
+
+  private async lastVersion() {
+    const { id } = this.work
+    const [last] = await this.work.versions().catch(() => [])
+    const model = last && (await this.work.body(last.id).catch(() => undefined))
+    if (!model || this.work.id !== id || !this.sheet) return
+    const { createAtlas } = await import('@trohde/capviz')
+    this.first = new Sheet(createAtlas(model))
+    this.firstName = 'the version “' + short(last.name, 30) + '”'
+  }
+
+  /** The rows, from the tree, the filter and the order. */
+  private build() {
+    const sheet = this.sheet!
+    const h = this.height
+    const keep = this.places.has(this.row) ? this.row : null
+    const before = keep !== null ? this.places.get(keep)! * h - this.box.scrollTop : 0
+    const rows: (Row | null)[] = rowsOf(sheet, {
+      open: this.opened,
+      hits: this.hits,
+      shut: this.shut,
+      wide: this.wide,
+      flat: this.flat,
+    })
+    if (this.draft) rows.splice(this.draftPlace(rows as Row[]), 0, null)
+    this.lines = rows
+    this.places.clear()
+    rows.forEach((r, i) => this.places.set(r?.id ?? null, i))
+    this.body.style.height = rows.length * h + 'px'
+    this.grid.setAttribute('aria-rowcount', String(rows.length + 1))
+    // The row of the user keeps its place on the screen when others come or go above it.
+    const now = keep !== null ? this.places.get(keep) : undefined
+    if (now !== undefined && before >= 0 && before < this.box.clientHeight) {
+      const to = now * h - before
+      if (Math.abs(to - this.box.scrollTop) > 0.5) this.box.scrollTop = to
+    }
+  }
+  private draftPlace(rows: readonly Row[]) {
+    const { parent, at } = this.draft!
+    if (this.flat) return Math.max(0, rows.findIndex((r) => r.id === this.from) + 1)
+    const list = this.sheet!.kids(parent)
+    for (let i = at - 1; i >= 0; i--) {
+      const start = rows.findIndex((r) => r.id === list[i]?.id)
+      if (start < 0) continue
+      let end = start + 1
+      while (end < rows.length && rows[end].level > rows[start].level) end++
+      return end
+    }
+    return parent === null ? 0 : rows.findIndex((r) => r.id === parent) + 1
+  }
+  private get draftLevel() {
+    const p = this.draft?.parent
+    return this.flat ? 1 : p ? this.sheet!.node(p)!.depth + 1 : 1
+  }
+
+  /** Draw all again: another model, other columns or another width. */
+  private fresh() {
+    if (!this.sheet) return
+    this.arrange()
+    this.bars()
+    this.headers()
+    const template = this.columns
+      .map((c) => {
+        const w = this.width(c)
+        return c.kind === 'name' ? `minmax(${w}px, 1fr)` : w + 'px'
+      })
+      .join(' ')
+    if (this.grid.style.getPropertyValue('--cols') !== template)
+      this.grid.style.setProperty('--cols', template)
+    this.grid.style.minWidth = this.columns.reduce((a, c) => a + this.width(c), 0) + 'px'
+    this.grid.setAttribute('aria-colcount', String(this.columns.length))
+    this.build()
+    this.paint()
+    this.mark()
+  }
+  private width(c: Column) {
+    if (phone.matches) return c.kind === 'name' ? 180 : 96
+    const own = this.prefs.widths[c.key]
+    if (own) return own
+    // On a small screen, the name leaves space for two or three values.
+    // A list without a tree also has the path beside the name.
+    if (c.kind === 'name') {
+      const all = this.box.clientWidth || 720
+      return Math.round(this.flat ? Math.max(260, all * 0.58) : Math.max(200, Math.min(widths.name, all * 0.44)))
+    }
+    return widths[c.type]
+  }
+  private get height() {
+    return phone.matches ? 46 : 30
+  }
+
+  // Paint --------------------------------------------------------------------------------------------
+
+  private paint() {
+    if (!this.sheet || !this.open) return
+    const h = this.height
+    const { scrollTop, clientHeight } = this.box
+    const first = Math.max(0, Math.floor(scrollTop / h) - 5)
+    const last = Math.min(this.lines.length - 1, Math.ceil((scrollTop + clientHeight) / h) + 5)
+    const want = new Set<string | null>()
+    for (let i = first; i <= last; i++) want.add(this.lines[i]?.id ?? null)
+    // The active row stays in the page when it is not on the screen, so the focus stays too.
+    if (this.places.has(this.row)) want.add(this.row)
+    if (this.draft) want.add(null)
+    for (const [id, s] of this.strips)
+      if (!want.has(id) || s.cells.length !== this.columns.length) {
+        this.strips.delete(id)
+        if (s.cells.length === this.columns.length && this.pool.length < 80) this.pool.push(s)
+        else s.box.remove()
+      }
+    this.pool = this.pool.filter((s) => s.cells.length === this.columns.length || (s.box.remove(), false))
+    for (const id of want) {
+      const i = this.places.get(id)!
+      let s = this.strips.get(id)
+      if (!s) {
+        s = this.pool.pop() ?? this.strip()
+        s.id = id
+        this.strips.set(id, s)
+        s.box.hidden = false
+        if (!s.box.isConnected) this.body.append(s.box)
+      }
+      this.fill(s, this.lines[i], i)
+    }
+    for (const s of this.pool) s.box.hidden = true
+    this.marks()
+  }
+
+  private strip(): Strip {
+    const cells = this.columns.map((c, i) =>
+      el('div', {
+        role: c.kind === 'name' ? 'rowheader' : 'gridcell',
+        'aria-colindex': i + 1,
+        class: 'ed-cell',
+      }),
+    )
+    return { box: el('div', { class: 'ed-row', role: 'row' }, ...cells), cells, now: [], id: null }
+  }
+
+  private fill(s: Strip, row: Row | null, i: number) {
+    const { box } = s
+    const top = i * this.height + 'px'
+    if (box.style.top !== top) box.style.top = top
+    const set = (name: string, value: string | null) => {
+      if (box.getAttribute(name) === value) return
+      if (value === null) box.removeAttribute(name)
+      else box.setAttribute(name, value)
+    }
+    set('aria-rowindex', String(i + 2))
+    set('data-id', row?.id ?? null)
+    set('aria-level', String(row?.level ?? this.draftLevel))
+    set('aria-expanded', row?.kids ? String(row.open) : null)
+    set('aria-posinset', row ? String(row.pos) : null)
+    set('aria-setsize', row ? String(row.of) : null)
+    const kind =
+      'ed-row' +
+      (row ? ' l' + Math.min(3, row.level) : ' draft') +
+      (row?.dim ? ' dim' : '') +
+      (row && this.cut?.ids.has(row.id) ? ' cut' : '') +
+      (this.flat ? ' flat' : '')
+    if (box.className !== kind) box.className = kind
+    this.columns.forEach((c, k) => {
+      const cell = s.cells[k]
+      if (this.cell?.box === cell) return
+      const [sign, make] = row ? this.content(c, row) : this.invite(c)
+      const whole = c.key + '\n' + sign
+      if (s.now[k] === whole) return
+      s.now[k] = whole
+      cell.dataset.col = c.key
+      cell.className = 'ed-cell ' + c.type
+      cell.removeAttribute('title')
+      if (c.type === 'series') cell.setAttribute('aria-readonly', 'true')
+      else cell.removeAttribute('aria-readonly')
+      cell.replaceChildren(...make(cell))
+    })
+  }
+
+  /** The first row of an empty model. */
+  private invite(c: Column): [string, () => (Node | string)[]] {
+    if (c.kind !== 'name' || !this.sheet!.blank) return ['', () => []]
+    return ['first', () => [el('span', { class: 'ed-invite' }, firstName)]]
+  }
+  /** A sign that is the same for the same content, and the content itself. */
+  private content(c: Column, row: Row): [string, (cell: HTMLElement) => (Node | string)[]] {
+    const sheet = this.sheet!
+    const n = row.node
+    if (c.kind === 'name') {
+      const words = this.hits && !row.dim ? wordsOf(this.filter.text) : []
+      const path = this.flat ? sheet.path(n) : ''
+      const inside = row.kids && !row.open ? sheet.inside(n) : 0
+      const color = typeof n.data.color === 'string' ? n.data.color : ''
+      const sign = [n.name, row.level, row.kids, row.open, words.join(' '), path, inside, color].join('\t')
+      return [
+        sign,
+        (cell) => {
+          cell.style.setProperty('--level', String(row.level - 1))
+          cell.title = path ? path + ' / ' + n.name : n.name
+          const chip = color && el('i', { class: 'ed-chip', 'aria-hidden': 'true' })
+          if (chip) chip.style.background = color
+          return [
+            el('span', { class: 'ed-grip', 'aria-hidden': 'true' }),
+            el('span', {
+              class: 'ed-twist' + (row.kids ? (row.open ? ' on' : ' off') : ''),
+              'aria-hidden': 'true',
+            }),
+            ...(chip ? [chip] : []),
+            el('span', { class: 'ed-name' }, ...marked(n.name, words)),
+            ...(path ? [el('small', {}, path)] : []),
+            ...(inside
+              ? [el('small', { title: capabilities(inside) + ' inside' }, inside.toLocaleString('en-GB'))]
+              : []),
+          ]
+        },
+      ]
+    }
+    const s = sheet.shown(c, n)
+    const sign = [s.text, s.own, s.more, s.from].join('\t') + (c.type === 'category' ? '' : '')
+    return [
+      sign + (s.own && n.children.length ? sheet.why(c, n, s) : ''),
+      (cell) => {
+        if (!s.text) return []
+        cell.title = sheet.why(c, n, s) + (s.more ? '. From other levels: ' + s.more : '')
+        cell.classList.toggle('calc', !s.own)
+        // An own value of a group hides the values below it, so it has a mark.
+        if (s.own && c.kind === 'measure' && cell.title !== s.text) cell.classList.add('over')
+        if (c.type === 'series') return [line(s.value as number[])]
+        if (c.type === 'category') {
+          const color = c.measure!.categories.find((x) => x.label === s.text)?.color
+          const dot = color && el('i', { class: 'ed-chip', 'aria-hidden': 'true' })
+          if (dot) dot.style.background = color
+          return dot ? [dot, s.text] : [s.text]
+        }
+        return s.more ? [s.text, el('span', { class: 'ed-more' }, '; ' + s.more)] : [s.text]
+      },
+    ]
+  }
+
+  private headers() {
+    this.head.replaceChildren(
+      ...this.columns.map((c, i) => {
+        const on = this.order?.column === c.key
+        const cell = el(
+          'div',
+          {
+            role: 'columnheader',
+            'aria-colindex': i + 1,
+            'aria-sort': on ? (this.order!.down ? 'descending' : 'ascending') : undefined,
+            'aria-haspopup': 'menu',
+            class: 'ed-cell ' + c.type + (on ? (this.order!.down ? ' down' : ' up') : ''),
+            'data-col': c.key,
+            title: c.label + (c.unit ? ', ' + c.unit : ''),
+          },
+          el('span', {}, c.label, c.unit && el('small', {}, ' ' + c.unit)),
+          !phone.matches && el('i', { class: 'ed-size', 'aria-hidden': 'true' }),
+        )
+        return cell
+      }),
+    )
+  }
+
+  /** The selection, without other work. */
+  private marks() {
+    const [a, b] = this.span
+    const many = this.picked.size > 1 || a !== b || this.whole
+    const active = this.columns.findIndex((c) => c.key === this.col)
+    for (const [id, s] of this.strips) {
+      const on = id !== null && this.picked.has(id)
+      s.box.setAttribute('aria-selected', String(on))
+      s.cells.forEach((cell, k) => {
+        const here = !this.top && id === this.row && k === active
+        cell.classList.toggle('sel', on && many && k >= a && k <= b)
+        cell.classList.toggle('on', here)
+        if (here) cell.tabIndex = 0
+        else cell.removeAttribute('tabindex')
+      })
+      s.box.classList.toggle('at', id === this.row && !this.top)
+    }
+    ;[...this.head.children].forEach((cell, k) => {
+      const here = this.top && k === active
+      cell.classList.toggle('on', here)
+      if (here) (cell as HTMLElement).tabIndex = 0
+      else cell.removeAttribute('tabindex')
+    })
+  }
+
+  private at() {
+    const k = this.columns.findIndex((c) => c.key === this.col)
+    return this.top
+      ? (this.head.children[k] as HTMLElement | undefined)
+      : this.strips.get(this.row)?.cells[k]
+  }
+  /** Put the focus on the active cell. */
+  focus() {
+    if (this.cell) this.cell.input.focus({ preventScroll: true })
+    else this.at()?.focus({ preventScroll: true })
+  }
+  private get column() {
+    return this.columns.find((c) => c.key === this.col) ?? this.columns[0]
+  }
+  private get node() {
+    return this.row === null ? undefined : this.sheet?.node(this.row)
+  }
+
+  /** Scroll until the active cell is on the screen. */
+  private reveal(middle = false) {
+    const { box } = this
+    const i = this.places.get(this.row)
+    if (i !== undefined && !this.top) {
+      const h = this.height
+      const space = box.clientHeight - this.head.offsetHeight
+      const y = i * h
+      if (y < box.scrollTop || y + h > box.scrollTop + space)
+        box.scrollTop = middle ? y - space / 2 + h / 2 : y < box.scrollTop ? y : y + h - space
+    }
+    const k = this.columns.findIndex((c) => c.key === this.col)
+    if (k > 0) {
+      const heads = this.head.children as unknown as HTMLElement[]
+      const side = heads[0].offsetWidth
+      const x = heads[k].offsetLeft
+      const w = heads[k].offsetWidth
+      if (x - side < box.scrollLeft) box.scrollLeft = x - side
+      else if (x + w > box.scrollLeft + box.clientWidth) box.scrollLeft = x + w - box.clientWidth
+    }
+  }
+
+  // Selection ----------------------------------------------------------------------------------------
+
+  /** Make a cell active. `more` makes the block from the first cell to this one. */
+  private put(row: string | null, col: string, more = false, tell = true) {
+    this.row = row
+    this.col = col
+    this.top = false
+    const k = this.columns.findIndex((c) => c.key === col)
+    if (!more || this.anchor.row === null || !this.places.has(this.anchor.row)) {
+      this.anchor = { row, col }
+      this.kept.clear()
+      this.whole = false
+    }
+    this.picked.clear()
+    for (const id of this.kept) this.picked.add(id)
+    const from = this.places.get(this.anchor.row),
+      to = this.places.get(row)
+    if (from !== undefined && to !== undefined)
+      for (let i = Math.min(from, to); i <= Math.max(from, to); i++) {
+        const id = this.lines[i]?.id
+        if (id) this.picked.add(id)
+      }
+    const a = Math.max(
+      0,
+      this.columns.findIndex((c) => c.key === this.anchor.col),
+    )
+    this.span = this.whole ? [0, this.columns.length - 1] : [Math.min(a, k), Math.max(a, k)]
+    if (tell) this.tell()
+  }
+  /** Select and draw it, with the focus on the active cell. */
+  private to(row: string | null, col = this.col, more = false) {
+    this.put(row, col, more)
+    this.reveal()
+    this.paint()
+    this.mark()
+    this.focus()
+  }
+  /** Add one row to the selection, or take it out. */
+  private also(id: string, col: string) {
+    const all = new Set(this.picked)
+    if (all.has(id) && all.size > 1) all.delete(id)
+    else all.add(id)
+    this.row = all.has(id) ? id : ([...all].at(-1) ?? id)
+    this.col = col
+    this.top = false
+    this.anchor = { row: this.row, col }
+    this.kept = all
+    this.picked.clear()
+    for (const x of all) this.picked.add(x)
+    const k = this.columns.findIndex((c) => c.key === col)
+    this.span = this.whole ? [0, this.columns.length - 1] : [k, k]
+    this.tell()
+    this.paint()
+    this.mark()
+    this.focus()
+  }
+  /** The view shows the active capability after a short time, so a held arrow key does not draw each one. */
+  private tell() {
+    clearTimeout(this.telling)
+    const id = this.row
+    if (id === null || id === this.heard) return
+    this.telling = window.setTimeout(() => {
+      if (this.row !== id || !this.sheet?.order.has(id)) return
+      this.heard = id
+      this.later.run('select', () => this.heard === id && this.sheet?.order.has(id) && this.select(id))
+    }, 140)
+  }
+  /** The selected rows, in their order on the screen. */
+  private chosen(): string[] {
+    return this.lines.flatMap((r) => (r && this.picked.has(r.id) ? [r.id] : []))
+  }
+
+  /** Go to a capability that the user selected at another place. */
+  private go(id: string) {
+    const sheet = this.sheet!
+    const n = sheet.node(id)
+    if (!n) return
+    if (this.cell) this.finish()
+    if (!this.places.has(id)) {
+      if (this.flat) this.sort(null)
+      if (this.hits) this.hits.add(id)
+      for (let p = n.parent; p; p = p.parent) {
+        this.opened.add(p.id)
+        this.shut.delete(p.id)
+      }
+      this.build()
+    }
+    this.put(id, this.col, false, false)
+    this.reveal(true)
+    this.paint()
+    this.mark()
+  }
+  /** For other parts of Atlas, such as the checks: show only these capabilities. */
+  only(ids: Iterable<string>, label: string) {
+    this.show(this.heard)
+    this.sort(null)
+    this.find.value = ''
+    this.refilter({ text: '', conditions: [], only: { ids: new Set(ids), label } })
+    this.to(this.lines.find((r) => r && !r.dim)?.id ?? this.row, this.col)
+  }
+
+  // The bars -----------------------------------------------------------------------------------------
+
+  private bars() {
+    const sheet = this.sheet!
+    const n = sheet.levels
+    // The buttons for the levels. A list of one level has none.
+    const deep = Math.min(n, 6)
+    const now = this.hits || this.flat ? -1 : this.level()
+    this.levels.hidden = n < 2 || !!this.flat
+    this.levels.replaceChildren(
+      el('span', { 'aria-hidden': 'true' }, 'Levels'),
+      ...Array.from({ length: deep }, (_, i) => {
+        const l = i + 1
+        const last = l === deep
+        return el(
+          'button',
+          {
+            type: 'button',
+            'aria-label': last ? 'Show all levels' : l === 1 ? 'Show level 1' : 'Show levels 1 to ' + l,
+            'aria-pressed': String(now === l || (last && now === n)),
+            onclick: () => this.showLevels(last ? n : l),
+          },
+          last ? 'All' : l,
+        )
+      }),
+    )
+    const count = filters(this.filter) && this.hits ? this.hits.size : 0
+    const chips: (HTMLElement | false)[] = this.filter.conditions.map((q, i) => {
+      const c = this.all.find((x) => x.key === q.column)
+      const words = (c?.label ?? '') + ' ' + tests[q.test] + (q.value ? ' ' + q.value : '')
+      return this.chip(words, () =>
+        this.refilter({ ...this.filter, conditions: this.filter.conditions.filter((_, k) => k !== i) }),
+      )
+    })
+    if (this.filter.only)
+      chips.push(this.chip(this.filter.only.label, () => this.refilter({ ...this.filter, only: null })))
+    if (this.order) {
+      const c = this.all.find((x) => x.key === this.order!.column)
+      chips.push(
+        el(
+          'span',
+          { class: 'ed-tag' },
+          'Lowest level, sorted by ' +
+            (c?.label ?? '') +
+            ', ' +
+            sortWords(c, this.order.down).toLowerCase(),
+          el(
+            'button',
+            { type: 'button', class: 'link', onclick: () => this.sort(null, true) },
+            'Back to the tree',
+          ),
+        ),
+      )
+    }
+    if ((this.hits || this.flat) && this.old())
+      chips.push(
+        el(
+          'span',
+          { class: 'ed-tag' },
+          'You changed rows in this list',
+          el('button', { type: 'button', class: 'link', onclick: () => this.again() }, 'Filter again'),
+        ),
+      )
+    this.chips.hidden = !chips.length
+    this.chips.replaceChildren(...chips.filter((c): c is HTMLElement => !!c))
+    this.root.classList.toggle('found', !!this.hits)
+    this.find.parentElement!.dataset.count = this.filter.text.trim() ? count.toLocaleString('en-GB') : ''
+    get('ed-filter').classList.toggle('used', !!(this.filter.conditions.length || this.filter.only))
+  }
+  private chip(text: string, off: () => void) {
+    return el(
+      'span',
+      { class: 'ed-tag' },
+      text,
+      el(
+        'button',
+        { type: 'button', class: 'close', 'aria-label': 'Remove the filter: ' + text, onclick: off },
+        '×',
+      ),
+    )
+  }
+  private level() {
+    const sheet = this.sheet!
+    for (let l = 1; l <= sheet.levels; l++)
+      if (sheet.nodes.every((n) => !n.children.length || this.opened.has(n.id) === n.depth < l)) return l
+    return -1
+  }
+  private showLevels(l: number) {
+    const sheet = this.sheet!
+    this.shut.clear()
+    this.wide.clear()
+    this.opened.clear()
+    for (const id of openTo(sheet, l)) this.opened.add(id)
+    if (filters(this.filter)) {
+      this.find.value = ''
+      this.filter = noFilter
+      this.hits = null
+    }
+    // The active row can be inside a closed one now. Then the one above it takes its place.
+    this.climb()
+    this.fresh()
+    this.reveal()
+    this.paint()
+  }
+  private climb() {
+    let n = this.node
+    while (n?.parent && !this.shows(n)) n = n.parent
+    if (n && n.id !== this.row) this.put(n.id, this.col)
+  }
+  private shows(n: CapabilityNode) {
+    for (let p = n.parent; p; p = p.parent) if (!this.opened.has(p.id)) return false
+    return true
+  }
+
+  /** Write the number of rows, and what the user can do with the selected ones. */
+  private mark() {
+    const sheet = this.sheet
+    if (!sheet) return
+    this.marks()
+    const list = this.chosen()
+    const many = list.length > 1
+    this.bulk.hidden = !many
+    this.status.hidden = many
+    if (many) this.showBulk(list)
+    if (sheet.blank)
+      this.status.textContent = 'An empty model. Type a name, or paste a list or rows of a spreadsheet'
+    else if (this.hits)
+      this.status.textContent =
+        this.hits.size.toLocaleString('en-GB') + ' of ' + capabilities(sheet.nodes.length)
+    else {
+      const leaves = sheet.atlas.leaves.length
+      this.status.textContent =
+        capabilities(sheet.nodes.length) +
+        ' on ' +
+        plural(sheet.levels, 'level') +
+        (sheet.levels > 1 ? ', ' + leaves.toLocaleString('en-GB') + ' at the lowest level' : '')
+    }
+  }
+
+  // Filter and sort ----------------------------------------------------------------------------------
+
+  private refilter(f: Filter) {
+    const sheet = this.sheet!
+    if (this.cell) this.finish()
+    const had = this.hits
+    this.filter = f
+    this.shut.clear()
+    this.wide.clear()
+    this.hits = filters(f) ? hitsOf(sheet, f, this.all) : null
+    if (this.order) this.flat = sorted(sheet, this.orderColumn!, this.order.down, this.hits)
+    // After a filter, the row of the user is open in the tree.
+    if (had && !this.hits) for (let p = this.node?.parent; p; p = p.parent) this.opened.add(p.id)
+    this.stamp = this.work.atlas
+    this.build()
+    if (!this.places.has(this.row)) {
+      const first = this.lines.find((r) => r && !r.dim) ?? this.lines[0]
+      if (first) this.put(first.id, this.col, false, false)
+      this.box.scrollTop = 0
+    }
+    this.fresh()
+    this.reveal()
+    this.paint()
+  }
+  private stamp: unknown = null
+  /** True when the model changed after the filter or the sort, so that the list can be another one now. */
+  private old() {
+    if (this.stamp === this.work.atlas || !this.sheet) return false
+    const hits = filters(this.filter) ? hitsOf(this.sheet, this.filter, this.all) : null
+    if (hits && this.hits && (hits.size !== this.hits.size || [...hits].some((id) => !this.hits!.has(id))))
+      return true
+    if (!this.order || !this.flat) return false
+    const next = sorted(this.sheet, this.orderColumn!, this.order.down, hits)
+    return next.some((id, i) => id !== this.flat![i])
+  }
+  private again() {
+    this.refilter(this.filter)
+    this.focus()
+  }
+  private get orderColumn() {
+    return this.all.find((c) => c.key === this.order?.column)
+  }
+  private sort(order: Order | null, focus = false) {
+    const was = this.order
+    this.order = order
+    this.flat = order ? sorted(this.sheet!, this.orderColumn!, order.down, this.hits) : null
+    this.stamp = this.work.atlas
+    if (was && !order) for (let p = this.node?.parent; p; p = p.parent) this.opened.add(p.id)
+    this.build()
+    if (!this.places.has(this.row) || order) this.put(this.lines[0]?.id ?? null, this.col, false, false)
+    if (order) this.box.scrollTop = 0
+    this.fresh()
+    this.reveal(true)
+    this.paint()
+    if (focus) this.focus()
+  }
+  private condition(column?: Column, test?: Condition['test']) {
+    if (column && test)
+      return this.refilter({
+        ...this.filter,
+        conditions: [...this.filter.conditions, { column: column.key, test }],
+      })
+    const list = this.all.filter((c) => c.kind !== 'name')
+    if (!list.length) return toast('This model has names only. Add a column first')
+    const close = panel(
+      'Show only some rows',
+      conditionPanel(
+        this.sheet!,
+        list,
+        column ?? (this.column.kind === 'name' ? list[0] : this.column),
+        (q) => {
+          close()
+          this.refilter({ ...this.filter, conditions: [...this.filter.conditions, q] })
+        },
+      ),
+      (column
+        ? this.head.querySelector('[data-col="' + CSS.escape(column.key) + '"]')!
+        : get('ed-filter')
+      ).getBoundingClientRect(),
+      () => (column ? this.focus() : get('ed-filter').focus()),
+    )
+  }
+  private findKey(e: KeyboardEvent) {
+    if (e.key === 'Escape' && this.find.value) {
+      this.find.value = ''
+      this.refilter({ ...this.filter, text: '' })
+    } else if (e.key === 'Enter' || e.key === 'ArrowDown') {
+      const at = this.lines.find((r) => r && !r.dim)
+      if (at) this.to(at.id, 'name')
+    } else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+  private changed() {
+    const ids = changedSince(this.first!, this.sheet!)
+    if (!ids.size) return toast('Nothing changed since ' + this.firstName)
+    this.refilter({ ...this.filter, only: { ids, label: 'Changed since ' + this.firstName } })
+  }
+
+  // Menus --------------------------------------------------------------------------------------------
+
+  private filterMenu() {
+    const c = this.column.kind === 'name' ? null : this.column
+    menu(
+      'Filter',
+      [
+        { label: 'A column with a value…', run: () => this.condition() },
+        ...(c ? [{ label: c.label + ' has no value', run: () => this.condition(c, 'empty') }] : []),
+        { label: 'Changed since ' + this.firstName, run: () => this.changed() },
+        ...(this.hits
+          ? [
+              {
+                label: 'Show all rows',
+                line: true,
+                run: () => {
+                  this.find.value = ''
+                  this.refilter(noFilter)
+                },
+              },
+            ]
+          : []),
+      ],
+      get('ed-filter').getBoundingClientRect(),
+      () => get('ed-filter').focus(),
+    )
+  }
+  private addMenu() {
+    const n = this.node
+    menu(
+      'Add',
+      [
+        ...(n
+          ? [
+              { label: 'Capability below ' + short(n.name, 24), hint: 'Enter', run: () => this.addBelow() },
+              {
+                label: 'Capability inside ' + short(n.name, 24),
+                hint: ctrl + 'Enter',
+                run: () => this.addInside(),
+              },
+            ]
+          : []),
+        {
+          label: 'Capability at level 1',
+          run: () => this.startDraft({ parent: null, at: this.sheet!.kids(null).length }),
+        },
+        { label: 'Column…', line: true, run: () => this.columnForm(null) },
+      ],
+      get('ed-add').getBoundingClientRect(),
+      () => this.focus(),
+    )
+  }
+  private columnsMenu() {
+    menu(
+      'Columns',
+      [
+        { label: 'Add a column…', run: () => this.columnForm(null) },
+        ...this.all
+          .filter((c) => c.kind !== 'name')
+          .map(
+            (c, i): Item => ({
+              label: c.label,
+              line: i === 0,
+              on: phone.matches ? c.key === this.beside : !this.prefs.hidden.includes(c.key),
+              run: () => {
+                if (phone.matches) {
+                  this.beside = c.key
+                  this.prefs.hidden = this.prefs.hidden.filter((k) => k !== c.key)
+                  this.fresh()
+                } else this.hide(c, !this.prefs.hidden.includes(c.key))
+              },
+            }),
+          ),
+      ],
+      get('ed-columns').getBoundingClientRect(),
+      () => get('ed-columns').focus(),
+    )
+  }
+  private hide(c: Column, on: boolean) {
+    this.prefs.hidden = on ? [...this.prefs.hidden, c.key] : this.prefs.hidden.filter((k) => k !== c.key)
+    this.keepPrefs()
+    this.fresh()
+    if (!on) {
+      this.put(this.row, c.key, false, false)
+      this.reveal()
+      this.paint()
+      this.mark()
+    }
+  }
+
+  private headMenu(c: Column, at?: { x: number; y: number }) {
+    const on = this.order?.column === c.key
+    const place = this.all.indexOf(c)
+    const head = this.head.querySelector('[data-col="' + CSS.escape(c.key) + '"]')!
+    const swap = (step: number) => {
+      const keys = this.all.map((x) => x.key)
+      keys.splice(place, 1)
+      keys.splice(place + step, 0, c.key)
+      this.prefs.order = keys
+      this.keepPrefs()
+      this.fresh()
+      this.reveal()
+      this.focus()
+    }
+    const items: Item[] = [
+      {
+        label: sortWords(c, false),
+        on: on ? !this.order!.down : undefined,
+        run: () => this.sort({ column: c.key, down: false }, true),
+      },
+      {
+        label: sortWords(c, true),
+        on: on ? this.order!.down : undefined,
+        run: () => this.sort({ column: c.key, down: true }, true),
+      },
+      ...(this.order ? [{ label: 'Back to the tree', run: () => this.sort(null, true) }] : []),
+      ...(c.kind === 'name'
+        ? []
+        : [
+            { label: 'Show only rows without a value', line: true, run: () => this.condition(c, 'empty') },
+            { label: 'Show only some values…', run: () => this.condition(c) },
+            ...(c.kind === 'field'
+              ? []
+              : [{ label: 'Settings…', line: true, run: () => this.columnForm(c) }]),
+            { label: 'Move left', off: place <= 1, run: () => swap(-1), line: c.kind === 'field' },
+            { label: 'Move right', off: place === this.all.length - 1, run: () => swap(1) },
+          ]),
+      { label: 'Fit the width', line: c.kind === 'name', run: () => this.fit(c) },
+      ...(c.kind === 'name' ? [] : [{ label: 'Hide', run: () => this.hide(c, true) }]),
+      ...(c.kind === 'name' || c.kind === 'field'
+        ? []
+        : [{ label: 'Remove the column', line: true, run: () => this.dropColumn(c) }]),
+    ]
+    menu('Column ' + c.label, items, at ?? head.getBoundingClientRect(), () => this.focus())
+  }
+  private fit(c: Column) {
+    const cells = [...this.grid.querySelectorAll<HTMLElement>('[data-col="' + CSS.escape(c.key) + '"]')]
+    const was = this.prefs.widths[c.key]
+    // Each cell is as wide as its content for one moment.
+    this.grid.classList.add('measure')
+    const w = Math.max(...cells.map((x) => x.scrollWidth))
+    this.grid.classList.remove('measure')
+    this.prefs.widths[c.key] = Math.max(64, Math.min(560, w + 6))
+    if (was !== this.prefs.widths[c.key]) this.keepPrefs()
+    this.fresh()
+  }
+
+  private rowMenu(at: DOMRect | { x: number; y: number }, name = this.column.kind === 'name') {
+    const n = this.node
+    if (!n) return
+    const list = this.chosen()
+    const many = list.length > 1
+    const c = this.column
+    const top = this.work.atlas.full.domains.some((d) => d.id === n.id)
+    const values = !name && c.type !== 'series'
+    menu(
+      many ? capabilities(list.length) : n.name,
+      [
+        ...(values
+          ? [
+              { label: 'Change the value', hint: 'F2', run: () => this.write() },
+              {
+                label: many ? 'Clear the values' : 'Clear the value',
+                hint: 'Delete',
+                run: () => this.clear(),
+              },
+              ...(many
+                ? [{ label: 'Copy the first value down', hint: ctrl + 'D', run: () => this.down() }]
+                : []),
+            ]
+          : []),
+        {
+          label: 'Add below',
+          hint: values ? undefined : 'Enter',
+          line: values,
+          run: () => this.addBelow(),
+        },
+        { label: 'Add inside', hint: ctrl + 'Enter', off: !!this.flat, run: () => this.addInside() },
+        {
+          label: 'Rename',
+          hint: values ? undefined : 'F2',
+          off: many,
+          run: () => this.write(undefined, 'name'),
+        },
+        ...(top ? [{ label: 'Colour…', off: many, run: () => this.colour(n) }] : []),
+        { label: 'Move to…', line: true, run: () => this.askMove() },
+        { label: 'Merge into…', run: () => this.askMerge() },
+        { label: 'Copy', line: true, hint: ctrl + 'C', run: () => void this.copyRows() },
+        { label: 'Cut', hint: ctrl + 'X', off: values, run: () => void this.copyRows(true) },
+        { label: 'Remove', hint: values ? undefined : 'Delete', line: true, run: () => this.remove() },
+      ],
+      at,
+      () => this.focus(),
+    )
+  }
+  /** The colour of a top capability, for the views. */
+  private colour(n: CapabilityNode) {
+    const now = typeof n.data.color === 'string' ? n.data.color : null
+    const close = panel(
+      'Colour of ' + n.name,
+      swatches(now, (color) => {
+        close()
+        this.change(
+          [{ do: 'set', id: n.id, values: { color } }],
+          (color ? 'Set the colour of ' : 'Clear the colour of ') + short(n.name),
+        )
+      }),
+      this.at()!.getBoundingClientRect(),
+      () => this.focus(),
+    )
+  }
+
+  // Keys ---------------------------------------------------------------------------------------------
+
+  private key(e: KeyboardEvent) {
+    if (this.cell && e.target === this.cell.input) return
+    if (!this.sheet) return
+    const mod = e.ctrlKey || e.metaKey
+    const name = this.column.kind === 'name'
+    const i = this.places.get(this.row) ?? 0
+    const k = this.columns.findIndex((c) => c.key === this.col)
+    const page = Math.max(1, Math.floor((this.box.clientHeight - this.head.offsetHeight) / this.height) - 1)
+    const leave = this.leave
+    this.leave = false
+    const row = (to: number) => {
+      if (to < 0 && !e.shiftKey) return this.up()
+      const next = this.lines[Math.max(0, Math.min(this.lines.length - 1, to))]
+      if (next !== undefined) this.to(next?.id ?? null, this.col, e.shiftKey)
+    }
+    const column = (to: number) => {
+      const c = this.columns[Math.max(0, Math.min(this.columns.length - 1, to))]
+      if (this.top) {
+        this.col = c.key
+        this.reveal()
+        this.marks()
+        this.focus()
+      } else this.to(this.row, c.key, e.shiftKey)
+    }
+    const at = this.lines[i]
+    const done = () => {
+      e.preventDefault()
+      // The page has its own keys, such as `/` and `[`.
+      e.stopPropagation()
+    }
+    if (this.top) {
+      if (e.key === 'ArrowDown' && !e.altKey) this.to(this.lines[0]?.id ?? null)
+      else if (e.key === 'ArrowLeft') column(k - 1)
+      else if (e.key === 'ArrowRight') column(k + 1)
+      else if (e.key === 'Home') column(0)
+      else if (e.key === 'End') column(this.columns.length - 1)
+      else if (['Enter', ' ', 'ArrowDown', 'ContextMenu', 'F10'].includes(e.key)) this.headMenu(this.column)
+      else return
+      return done()
+    }
+    if (e.altKey && !mod && (e.key === 'ArrowUp' || e.key === 'ArrowDown'))
+      this.shift(e.key === 'ArrowUp' ? -1 : 1)
+    else if (e.altKey && e.key !== 'Enter') return
+    else if (e.key === 'ArrowDown') row(mod ? this.lines.length - 1 : i + 1)
+    else if (e.key === 'ArrowUp') row(mod ? 0 : i - 1)
+    else if (e.key === 'PageDown') row(i + page)
+    else if (e.key === 'PageUp') row(Math.max(0, i - page))
+    else if (e.key === 'Home') {
+      if (mod) this.to(this.lines[0]?.id ?? null, 'name', e.shiftKey)
+      else column(0)
+    } else if (e.key === 'End') {
+      if (mod) this.to(this.lines.at(-1)?.id ?? null, this.columns.at(-1)!.key, e.shiftKey)
+      else column(this.columns.length - 1)
+    } else if (e.key === 'ArrowRight') {
+      if (name && at?.kids && !at.open && !e.shiftKey) this.turn(at, true)
+      else column(mod ? this.columns.length - 1 : k + 1)
+    } else if (e.key === 'ArrowLeft') {
+      if (name && !e.shiftKey) {
+        if (at?.kids && at.open) this.turn(at, false)
+        else if (at && !this.flat && at.node.parent) this.to(at.node.parent.id)
+      } else column(mod ? 0 : k - 1)
+    } else if (e.key === 'Tab') {
+      if (leave) return
+      if (name) this.indent(e.shiftKey ? -1 : 1)
+      else {
+        const next = k + (e.shiftKey ? -1 : 1)
+        if (next >= this.columns.length) return
+        this.to(this.row, this.columns[next].key)
+      }
+    } else if (e.key === 'Enter') {
+      if (!name && !mod) this.write()
+      else if (mod) this.addInside()
+      else this.addBelow()
+    } else if (e.key === 'F2') this.write()
+    else if (e.key === 'Delete') name ? this.remove() : this.clear()
+    else if (e.key === 'Backspace') {
+      if (!name) this.clear()
+      else if (mod) this.remove()
+    } else if (e.key === ' ' && (e.shiftKey || mod)) {
+      if (mod && this.row !== null) this.also(this.row, this.col)
+      else this.wholeRows()
+    } else if (e.key === ' ' && name && at?.kids) this.turn(at, !at.open)
+    else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))
+      this.rowMenu(this.at()!.getBoundingClientRect())
+    else if (mod && e.key.toLowerCase() === 'a') this.everything()
+    else if (mod && e.key.toLowerCase() === 'f') {
+      this.find.focus()
+      this.find.select()
+    } else if (mod && e.key.toLowerCase() === 'd') this.down()
+    else if (e.key === 'Escape') {
+      if (this.cut) {
+        this.cut = null
+        this.paint()
+      } else if (this.picked.size > 1 || this.whole || this.span[0] !== this.span[1]) this.to(this.row)
+      else this.leave = true
+    } else if (!mod && (e.key.length === 1 || e.key === 'Dead' || e.key === 'Process')) {
+      // The field gets the focus before the browser writes the letter, so an accent and a Chinese name work too.
+      this.write('')
+      e.stopPropagation()
+      return
+    } else return
+    done()
+  }
+  private up() {
+    this.top = true
+    this.picked.clear()
+    this.mark()
+    this.focus()
+  }
+  private everything() {
+    const last = [...this.lines].reverse().find((r) => r)
+    const first = this.lines.find((r) => r)
+    if (!first || !last) return
+    this.anchor = { row: first.id, col: 'name' }
+    const row = this.row
+    this.put(last.id, this.columns.at(-1)!.key, true, false)
+    this.row = row
+    this.col = 'name'
+    this.anchor = { row, col: 'name' }
+    this.kept = new Set(this.picked)
+    this.whole = true
+    this.span = [0, this.columns.length - 1]
+    this.paint()
+    this.mark()
+    this.focus()
+  }
+  private wholeRows() {
+    this.whole = true
+    this.span = [0, this.columns.length - 1]
+    this.mark()
+  }
+  /** Open or close a row. */
+  private turn(r: Row, on: boolean) {
+    if (this.hits) {
+      if (on) {
+        if (this.shut.has(r.id)) this.shut.delete(r.id)
+        else this.wide.add(r.id)
+      } else {
+        this.shut.add(r.id)
+        this.wide.delete(r.id)
+      }
+    } else if (on) this.opened.add(r.id)
+    else this.opened.delete(r.id)
+    // A closed row takes the place of the active one inside it.
+    if (!on && this.row && this.row !== r.id && within(this.sheet!, this.row, new Set([r.id])))
+      this.put(r.id, this.col)
+    this.fresh()
+  }
+
+  // Mouse --------------------------------------------------------------------------------------------
+
+  private hit(e: Event) {
+    const t = e.target as HTMLElement
+    const cell = t.closest<HTMLElement>('.ed-cell')
+    const strip = t.closest<HTMLElement>('.ed-row')
+    return { t, cell, id: strip?.dataset.id ?? null, col: cell?.dataset.col, head: !!t.closest('.ed-head') }
+  }
+  private press(e: PointerEvent) {
+    const { t, cell, id, col, head } = this.hit(e)
+    if (e.button !== 0 || !cell || !col || t === this.cell?.input || t.closest('.ed-why')) return
+    if (this.cell && !this.finish()) return e.preventDefault()
+    if (t.classList.contains('ed-size')) return this.resize(e, col)
+    if (head) {
+      this.top = true
+      this.col = col
+      this.marks()
+      return
+    }
+    if (id === null) return
+    const r = this.lines[this.places.get(id)!]!
+    if (t.classList.contains('ed-twist') && r.kids) {
+      e.preventDefault()
+      return this.turn(r, !r.open)
+    }
+    if (e.pointerType === 'touch') return
+    e.preventDefault()
+    const grip = t.classList.contains('ed-grip')
+    const name = col === 'name'
+    if (e.ctrlKey || e.metaKey) {
+      this.whole ||= grip
+      return this.also(id, col)
+    }
+    if (e.shiftKey) {
+      this.whole ||= grip
+      return this.to(id, col, true)
+    }
+    // A selected row stays selected until the button goes up, because the user can drag all of them.
+    const kept = name && this.picked.has(id) && this.picked.size > 1
+    if (!kept) {
+      this.put(id, col)
+      if (grip) this.whole = true
+      this.span = this.whole ? [0, this.columns.length - 1] : this.span
+      this.paint()
+      this.mark()
+      this.focus()
+      this.reveal()
+    }
+    if (name) this.drag(e, id, kept)
+    else this.sweep(e)
+  }
+  /** Select a block of values with the mouse. */
+  private sweep(down: PointerEvent) {
+    const stop = new AbortController()
+    const move = (e: PointerEvent) => {
+      const { id, col } = this.hit({
+        target: document.elementFromPoint(e.clientX, e.clientY) ?? this.box,
+      } as unknown as Event)
+      this.edge(e)
+      if (id === null || !col || (id === this.row && col === this.col)) return
+      this.put(id, col, true)
+      this.paint()
+      this.mark()
+      this.focus()
+    }
+    addEventListener('pointermove', (e) => e.pointerId === down.pointerId && move(e), {
+      signal: stop.signal,
+    })
+    addEventListener('pointerup', () => stop.abort(), { signal: stop.signal })
+    addEventListener('pointercancel', () => stop.abort(), { signal: stop.signal })
+  }
+  /** Scroll when the pointer is at the end of the rows. */
+  private edge(e: PointerEvent) {
+    const r = this.box.getBoundingClientRect()
+    const top = r.top + this.head.offsetHeight
+    const step =
+      e.clientY < top + 24
+        ? e.clientY - top - 24
+        : e.clientY > r.bottom - 24
+          ? e.clientY - r.bottom + 24
+          : 0
+    if (step) this.box.scrollTop += Math.max(-24, Math.min(24, step / 2))
+  }
+
+  /** Drag rows to another place. A line shows where they land, and its start shows the level. */
+  private drag(down: PointerEvent, id: string, kept: boolean) {
+    const stop = new AbortController()
+    const { signal } = stop
+    const ids = () => new Set(kept ? this.picked : [id])
+    let place: { parent: string | null; before: string | null } | null = null
+    let going = false
+    let last = down
+    let timer = 0
+    const end = () => {
+      stop.abort()
+      clearInterval(timer)
+      this.line.hidden = true
+      this.root.classList.remove('drags')
+    }
+    const look = () => {
+      this.edge(last)
+      const all = ids()
+      const r = this.body.getBoundingClientRect()
+      const h = this.height
+      const gap = Math.max(0, Math.min(this.lines.length, Math.round((last.clientY - r.top) / h)))
+      const step = 16
+      const before = this.lines[gap - 1],
+        after = this.lines[gap]
+      // Between two rows, the level can be from that of the lower one to one more than the upper one. A move of the
+      // pointer to the side changes the level that the row has now.
+      const most = before ? before.level + 1 : 1
+      const least = Math.min(most, after ? after.level : 1)
+      const level = Math.max(least, Math.min(most, (this.sheet!.node(id)?.depth ?? 1) + Math.round((last.clientX - down.clientX) / step)))
+      let parent: CapabilityNode | null = before?.node ?? null
+      while (parent && parent.depth >= level) parent = parent.parent
+      // The next one of the same parent stands behind the line.
+      const list = this.sheet!.kids(parent?.id ?? null)
+      let prev: CapabilityNode | null = before?.node ?? null
+      while (prev && prev !== parent && prev.parent !== parent) prev = prev.parent
+      const next = prev && prev !== parent ? list[list.indexOf(prev) + 1] : list[0]
+      const bad = within(this.sheet!, parent?.id ?? null, all)
+      place = bad ? null : { parent: parent?.id ?? null, before: next?.id ?? null }
+      this.line.hidden = false
+      this.line.classList.toggle('bad', bad)
+      this.line.style.top = gap * h + 'px'
+      this.line.style.left = 38 + (level - 1) * step + 'px'
+      this.line.dataset.say = bad
+        ? 'Not inside itself'
+        : parent
+          ? 'In ' + short(parent.name, 40)
+          : 'At level 1'
+    }
+    addEventListener(
+      'pointermove',
+      (e) => {
+        last = e
+        if (!going) {
+          if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 6) return
+          if (this.flat) {
+            end()
+            return toast('Go back to the tree to move capabilities')
+          }
+          going = true
+          this.root.classList.add('drags')
+          if (!this.line.isConnected) this.body.append(this.line)
+          timer = window.setInterval(look, 60)
+        }
+        look()
+      },
+      { signal },
+    )
+    addEventListener(
+      'pointerup',
+      () => {
+        end()
+        if (!going) {
+          if (kept) this.to(id, 'name')
+          return
+        }
+        if (place) this.move(ids(), place.parent, place.before)
+      },
+      { signal },
+    )
+    addEventListener('pointercancel', end, { signal })
+    addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key !== 'Escape') return
+        e.preventDefault()
+        e.stopPropagation()
+        end()
+      },
+      { signal, capture: true },
+    )
+  }
+  private resize(down: PointerEvent, key: string) {
+    down.preventDefault()
+    const c = this.columns.find((x) => x.key === key)!
+    const cell = this.head.querySelector<HTMLElement>('[data-col="' + CSS.escape(key) + '"]')!
+    const was = cell.offsetWidth
+    const stop = new AbortController()
+    let moved = false
+    addEventListener(
+      'pointermove',
+      (e) => {
+        moved = true
+        this.prefs.widths[c.key] = Math.max(56, Math.min(900, Math.round(was + e.clientX - down.clientX)))
+        this.fresh()
+      },
+      { signal: stop.signal },
+    )
+    const end = () => {
+      stop.abort()
+      if (moved) this.keepPrefs()
+    }
+    addEventListener('pointerup', end, { signal: stop.signal })
+    addEventListener('pointercancel', end, { signal: stop.signal })
+  }
+  private twice(e: MouseEvent) {
+    const { t, id, col, head } = this.hit(e)
+    if (t.classList.contains('ed-size') && col) return this.fit(this.columns.find((c) => c.key === col)!)
+    if (head || id === null || t.classList.contains('ed-twist') || this.cell) return
+    this.write()
+  }
+  private tap(e: MouseEvent) {
+    const { t, id, col, head } = this.hit(e)
+    if (!col || t.classList.contains('ed-size')) return
+    if (head) return this.headMenu(this.columns.find((c) => c.key === col)!)
+    if (phone.matches && id !== null && !t.classList.contains('ed-twist')) {
+      this.put(id, col)
+      this.mark()
+      this.details()
+    } else if (
+      (e as PointerEvent).pointerType === 'touch' &&
+      id !== null &&
+      !t.classList.contains('ed-twist')
+    ) {
+      // With a finger, the second touch opens the cell.
+      if (this.row === id && this.col === col && !this.top) this.write()
+      else this.to(id, col)
+    }
+  }
+  private context(e: MouseEvent) {
+    const { id, col, head, t } = this.hit(e)
+    if (t === this.cell?.input || !col) return
+    e.preventDefault()
+    if (this.cell && !this.finish()) return
+    const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined
+    if (head) return this.headMenu(this.columns.find((c) => c.key === col)!, at)
+    if (id === null) return
+    if (!this.picked.has(id)) this.to(id, col)
+    else if (col !== this.col && this.picked.size === 1) this.to(id, col)
+    this.rowMenu(at ?? this.at()!.getBoundingClientRect(), col === 'name')
+  }
+
+  // Write in a cell ----------------------------------------------------------------------------------
+
+  /** Open the active cell. With a text, the user already writes, and the old value goes away. */
+  private write(text?: string, col = this.col) {
+    if (this.row === null && !this.draft) return
+    if (col !== this.col) this.to(this.row, col)
+    if (phone.matches && this.row !== null) return this.details()
+    const c = this.column
+    const n = this.node
+    if (this.row !== null && !n) return
+    if (c.type === 'series') return toast(c.label + ' is a row of values. The grid cannot change it')
+    this.reveal()
+    this.paint()
+    const box = this.at()
+    if (!box) return
+    const quick = text !== undefined
+    const input = el('input', {
+      type: 'text',
+      class: 'ed-input',
+      inputmode: c.type === 'number' ? 'decimal' : undefined,
+      autocomplete: 'off',
+      spellcheck: c.type === 'text' ? 'true' : 'false',
+      'aria-label': n ? c.label + ', ' + n.name : 'Name of the new capability',
+      placeholder: n ? undefined : this.sheet!.blank ? firstName : 'Name',
+      value: quick || !n ? (text ?? '') : this.sheet!.plain(c, n, true),
+    })
+    const suggest =
+      c.type === 'names' || c.type === 'category'
+        ? new Suggest(input, () => this.sheet!.known(c), {
+            many: c.type === 'names',
+            closed: c.type === 'category',
+            done: () => this.commit(0, 0),
+          })
+        : undefined
+    this.cell = { id: this.row, column: c, input, box, suggest, quick }
+    box.classList.add('write')
+    box.append(input)
+    input.addEventListener('keydown', (e) => this.cellKey(e))
+    input.addEventListener('input', () => this.fine())
+    input.addEventListener('blur', () => {
+      // Another window has the focus now, and the user comes back to this cell.
+      if (document.activeElement === input || this.cell?.input !== input) return
+      this.finish()
+      if (document.activeElement === document.body) this.focus()
+    })
+    input.addEventListener('paste', (e) => this.pasteName(e))
+    input.focus({ preventScroll: true })
+    if (!quick) input.select()
+    // A list that is short helps at once.
+    if (c.type === 'category' && !quick) suggest?.show(true)
+  }
+  private fine() {
+    this.cell?.input.removeAttribute('aria-invalid')
+    this.root.querySelector('.ed-why')?.remove()
+  }
+  private cellKey(e: KeyboardEvent) {
+    const { cell } = this
+    if (!cell || e.isComposing) return
+    const mod = e.ctrlKey || e.metaKey
+    if (cell.suggest?.key(e)) {
+      e.preventDefault()
+      e.stopPropagation()
+      return
+    }
+    const across = cell.quick && (cell.column.type === 'number' || cell.column.type === 'date')
+    if (e.key === 'Escape') this.close(true)
+    else if (e.key === 'Enter' && cell.id === null) this.commitDraft(true)
+    else if (e.key === 'Tab' && cell.id === null) this.draftLevelBy(e.shiftKey ? -1 : 1)
+    else if (e.key === 'Enter') {
+      if (mod && this.picked.size > 1) this.commitAll()
+      else if (cell.column.kind === 'name') this.commit(0, 0)
+      else this.commit(e.shiftKey ? -1 : 1, 0)
+    } else if (e.key === 'Tab') this.commit(0, e.shiftKey ? -1 : 1)
+    else if (e.key === 'ArrowDown' && !mod && !e.altKey && cell.id !== null) this.commit(1, 0)
+    else if (e.key === 'ArrowUp' && !mod && !e.altKey && cell.id !== null) this.commit(-1, 0)
+    else if (across && e.key === 'ArrowLeft') this.commit(0, -1)
+    else if (across && e.key === 'ArrowRight') this.commit(0, 1)
+    else return
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  /** Close the cell without a change. */
+  private close(focus = false) {
+    const { cell } = this
+    if (!cell) return
+    this.cell = null
+    const had = document.activeElement === cell.input
+    cell.suggest?.hide()
+    this.root.querySelector('.ed-why')?.remove()
+    if (cell.id === null) {
+      // The first row of an empty model stays.
+      if (!this.sheet?.blank) {
+        this.draft = null
+        this.row =
+          this.from !== null && this.sheet?.order.has(this.from)
+            ? this.from
+            : (this.lines.find((r) => r)?.id ?? null)
+        this.col = 'name'
+        this.anchor = { row: this.row, col: 'name' }
+        this.picked.clear()
+        if (this.row) this.picked.add(this.row)
+      }
+      if (this.sheet) this.build()
+    }
+    const strip = [...this.strips.values()].find((s) => s.cells.includes(cell.box))
+    if (strip) strip.now = []
+    // The focus moves before the field goes away, so the page does not lose it.
+    if (focus || had) {
+      this.paint()
+      this.focus()
+    }
+    cell.input.remove()
+    cell.box.classList.remove('write')
+    if (this.sheet) {
+      this.paint()
+      this.mark()
+      if (focus || had) this.focus()
+    }
+  }
+
+  /** The value of the open cell goes into the model. False when it is not correct. */
+  private store(): boolean {
+    const { cell } = this
+    if (!cell || cell.id === null) return true
+    const sheet = this.sheet!
+    const n = sheet.node(cell.id)
+    const c = cell.column
+    const text = cell.input.value
+    if (!n || text.trim() === sheet.plain(c, n, true).trim()) {
+      this.close()
+      return true
+    }
+    const to = read(sheet, c, text)
+    if (!to.ok) {
+      this.why(to.why)
+      return false
+    }
+    this.close()
+    this.change([...keepType(sheet, [c]), put(c, n.id, to.value)], this.label(c, [n], to.value))
+    return true
+  }
+  private why(text: string) {
+    const { cell } = this
+    if (!cell) return
+    cell.input.setAttribute('aria-invalid', 'true')
+    this.root.querySelector('.ed-why')?.remove()
+    cell.box.append(el('p', { class: 'ed-why', role: 'alert' }, text))
+  }
+  /** Store the cell and go on. A wrong value stays in the cell with a sentence below it. */
+  private commit(rows: number, columns: number) {
+    const { cell } = this
+    if (!cell || !this.store()) return
+    const i = Math.max(0, Math.min(this.lines.length - 1, (this.places.get(this.row) ?? 0) + rows))
+    const k = this.columns.findIndex((c) => c.key === this.col) + columns
+    this.to(
+      this.lines[i]?.id ?? this.row,
+      this.columns[Math.max(0, Math.min(this.columns.length - 1, k))].key,
+    )
+  }
+  /** Leave the open cell, for example because the user clicks at another place. A wrong value goes away. */
+  private finish(): boolean {
+    const { cell } = this
+    if (!cell) return true
+    if (cell.id === null) {
+      this.commitDraft(false)
+      return true
+    }
+    if (this.store()) return true
+    const to = read(this.sheet!, cell.column, cell.input.value)
+    this.close()
+    if (!to.ok) toast(to.why + '. The old value stays')
+    return true
+  }
+  /** Ctrl and Enter: the same value in all selected rows. */
+  private commitAll() {
+    const { cell } = this
+    if (!cell) return
+    const to = read(this.sheet!, cell.column, cell.input.value)
+    if (!to.ok) return this.why(to.why)
+    this.close(true)
+    this.setAll(cell.column, to.value)
+  }
+
+  private label(c: Column, nodes: readonly CapabilityNode[], value: unknown) {
+    const who = called(nodes)
+    if (c.kind === 'name') return 'Rename ' + who + ' to ' + short(String(value))
+    if (value === null || (Array.isArray(value) && !value.length)) return 'Clear ' + c.label + ' of ' + who
+    const text = Array.isArray(value)
+      ? value.join('; ')
+      : (c.measure?.categories.find((x) => x.value === value)?.label ?? String(value))
+    return 'Set ' + c.label + ' of ' + who + ' to ' + short(text)
+  }
+
+  /** Each change of the model goes through here. */
+  private change(edits: readonly Edit[], label: string): boolean {
+    if (!edits.length) return false
+    try {
+      this.work.edit(edits, label)
+      this.save()
+      return true
+    } catch (error) {
+      toast(error instanceof Error ? error.message : String(error))
+      return false
+    }
+  }
+  private save() {
+    // The first change of a sample gives it a place for the columns.
+    if (this.work.card && !this.work.extra.get('columns') && Object.keys(this.prefs.widths).length)
+      this.keepPrefs()
+  }
+  /** Before a large change, Atlas keeps the model as it is. */
+  private safe(count: number, label: string) {
+    if (count >= large) void this.work.keep('Before: ' + label, 'auto')
+  }
+
+  // A new capability ---------------------------------------------------------------------------------
+
+  private addBelow() {
+    const n = this.node
+    if (!n) return this.startDraft({ parent: null, at: 0 })
+    const r = this.lines[this.places.get(n.id)!]
+    // Below an open capability is its first place inside.
+    if (r?.open) return this.startDraft({ parent: n.id, at: 0 })
+    const parent = n.parent?.id ?? null
+    this.startDraft({ parent, at: this.sheet!.kids(parent).indexOf(n) + 1 })
+  }
+  private addInside() {
+    const n = this.node
+    if (n) this.startDraft({ parent: n.id, at: n.children.length })
+  }
+  private startDraft(d: Draft, text = '') {
+    if (this.cell && !this.finish()) return
+    if (phone.matches) return this.details(d)
+    this.from = this.row
+    this.placeDraft(d)
+    this.write(text)
+  }
+  private placeDraft(d: Draft) {
+    this.draft = d
+    if (d.parent !== null) {
+      this.opened.add(d.parent)
+      if (this.hits) this.wide.add(d.parent)
+    }
+    this.build()
+    this.row = null
+    this.col = 'name'
+    this.top = false
+    this.whole = false
+    this.anchor = { row: null, col: 'name' }
+    this.kept.clear()
+    this.picked.clear()
+    this.span = [0, 0]
+    this.reveal()
+    this.paint()
+    this.mark()
+  }
+  /** Tab in a new row: one level down or up. The text stays. */
+  private draftLevelBy(step: 1 | -1) {
+    const d = this.draft
+    if (!d || this.flat) return
+    const sheet = this.sheet!
+    let next: Draft | null = null
+    if (step > 0) {
+      const above = sheet.blank ? undefined : sheet.kids(d.parent)[d.at - 1]
+      if (above) next = { parent: above.id, at: above.children.length }
+    } else if (d.parent !== null) {
+      const p = sheet.node(d.parent)!
+      next = { parent: p.parent?.id ?? null, at: sheet.kids(p.parent?.id ?? null).indexOf(p) + 1 }
+    }
+    if (!next) return toast(step > 0 ? 'No capability above it on this level' : 'This is the top level')
+    this.placeDraft(next)
+    const strip = this.strips.get(null)
+    const cell = this.cell
+    if (strip && cell) {
+      strip.cells[0].style.setProperty('--level', String(this.draftLevel - 1))
+      cell.input.focus({ preventScroll: true })
+    }
+  }
+  /** Give the new capability its name. With `more`, the next new row comes at once. */
+  private commitDraft(more: boolean) {
+    const { cell, draft } = this
+    if (!cell || !draft) return
+    const name = cell.input.value.trim().replace(/\s+/g, ' ')
+    if (!name) {
+      if (more || !this.sheet!.blank) this.close(more)
+      else this.close()
+      return
+    }
+    const { parent, at } = this.sheet!.blank ? { parent: null, at: 0 } : draft
+    this.from = null
+    if (!this.addNew([{ name }], parent, at, 'Add ' + short(name))) return
+    const made = this.sheet!.kids(parent)[at]
+    this.from = made?.id ?? null
+    if (more) {
+      cell.input.value = ''
+      this.placeDraft({ parent, at: at + 1 })
+      cell.input.focus({ preventScroll: true })
+      return
+    }
+    // The focus is at another place already, so it stays there.
+    this.close()
+  }
+  /** Put new capabilities at a place. In an empty model, they come in the place of the first empty row. */
+  private addNew(
+    list: readonly CapabilityInput[],
+    parent: string | null,
+    at: number,
+    label: string,
+    more: Edit[] = [],
+  ) {
+    const blank = this.sheet!.blank ? this.sheet!.nodes[0] : null
+    return this.change(
+      [
+        ...list.map((capability, i): Edit => ({ do: 'add', capability, parent, at: at + i })),
+        ...(blank ? [{ do: 'remove', id: blank.id } as const] : []),
+        ...more,
+      ],
+      label,
+    )
+  }
+
+  // Change many --------------------------------------------------------------------------------------
+
+  private indent(step: 1 | -1) {
+    if (this.flat) return toast('Go back to the tree to change the level')
+    const ids = this.chosen()
+    const sheet = this.sheet!
+    const list = tops(sheet, ids)
+    if (step > 0) {
+      const { edits, into } = indent(sheet, ids)
+      if (!into) return toast('No capability above it on this level')
+      this.opened.add(into.id)
+      this.change(edits, 'Move ' + called(list) + ' into ' + short(into.name))
+    } else {
+      const edits = outdent(sheet, ids)
+      if (!edits.length) return toast('This is the top level')
+      const up = list.find((n) => n.parent)!.parent!.parent
+      this.change(edits, 'Move ' + called(list) + (up ? ' into ' + short(up.name) : ' to level 1'))
+    }
+    this.after()
+  }
+  private shift(step: 1 | -1) {
+    if (this.flat) return toast('Go back to the tree to move capabilities')
+    const ids = this.chosen()
+    const edits = shift(this.sheet!, ids, step)
+    if (!edits.length) return
+    const list = tops(this.sheet!, ids)
+    const parent = (edits[0] as { parent?: string | null }).parent
+    if (parent) this.opened.add(parent)
+    this.change(edits, 'Move ' + called(list) + (step < 0 ? ' up' : ' down'))
+    this.after()
+  }
+  /** After a move, the rows stay selected and on the screen. */
+  private after() {
+    this.reveal()
+    this.paint()
+    this.mark()
+    this.focus()
+  }
+  private move(ids: ReadonlySet<string>, parent: string | null, before: string | null = null) {
+    const sheet = this.sheet!
+    const edits = moveTo(sheet, ids, parent, before)
+    if (!edits.length) return this.focus()
+    const list = tops(sheet, ids)
+    const same = list.every((n) => (n.parent?.id ?? null) === parent)
+    const to = parent === null ? 'level 1' : short(sheet.node(parent)!.name)
+    const label = 'Move ' + called(list) + (same ? ' in ' : ' to ') + to
+    if (parent) this.opened.add(parent)
+    this.safe(edits.length, label)
+    this.change(edits, label)
+    this.after()
+  }
+  private askMove() {
+    const sheet = this.sheet!
+    const ids = new Set(this.chosen())
+    const list = tops(sheet, ids)
+    if (!list.length) return
+    ask({
+      title: 'Move ' + called(list) + ' to',
+      note: list.some((n) => n.children.length) ? 'All that is inside goes along.' : undefined,
+      sheet,
+      not: (n) => within(sheet, n.id, ids) || list.every((x) => x.parent === n),
+      top: list.every((n) => !n.parent) ? undefined : 'Level 1',
+      first: sheet.kids(null),
+      back: () => this.focus(),
+      done: (id) => {
+        const next = this.beyond(ids)
+        const edits = moveTo(sheet, ids, id)
+        const label =
+          'Move ' + called(list) + ' to ' + (id === null ? 'level 1' : short(sheet.node(id)!.name))
+        this.safe(edits.length, label)
+        if (this.change(edits, label))
+          toast('Moved ' + called(list) + ' to ' + (id === null ? 'level 1' : sheet.node(id)!.name))
+        // The user stays in this part of the list, for the next one.
+        if (next && this.places.has(next)) this.put(next, this.col)
+        this.after()
+      },
+    })
+  }
+  /** The first row after these that does not go with them, or the one before them. */
+  private beyond(ids: ReadonlySet<string>) {
+    const sheet = this.sheet!
+    const stays = (r: Row | null) => !!r && !within(sheet, r.id, ids)
+    const i = this.lines.findIndex((r) => r && ids.has(r.id))
+    return (
+      (this.lines.slice(i).find(stays) ?? this.lines.slice(0, Math.max(0, i)).reverse().find(stays))?.id ??
+      null
+    )
+  }
+  private askMerge() {
+    const sheet = this.sheet!
+    const ids = new Set(this.chosen())
+    const list = [...ids].flatMap((id) => sheet.node(id) ?? [])
+    if (!list.length || sheet.nodes.length < 2) return toast('The model has no other capability')
+    const sums = [...sheet.atlas.measures.values()].filter(
+      (m) => m.type === 'number' && m.aggregate === 'sum' && m.coverage,
+    )
+    ask({
+      title: list.length > 1 ? 'Which one stays?' : 'Merge ' + called(list) + ' into',
+      note:
+        'The one that you choose keeps its name and its values. It gets what is inside the other' +
+        (list.length > 2 ? 's' : '') +
+        ', and the links and the names in the lists.' +
+        (sums.length ? ' ' + sums.map((m) => m.label).join(' and ') + ' becomes the sum.' : ''),
+      sheet,
+      not: (n) => (list.length === 1 && n === list[0]) || within(sheet, n.parent?.id ?? null, ids),
+      first:
+        list.length > 1
+          ? list
+          : (list[0].parent?.children ?? sheet.kids(null)).filter((n) => n !== list[0]),
+      back: () => this.focus(),
+      done: (id) => {
+        const rest = list.filter((n) => n.id !== id)
+        const into = sheet.node(id!)!
+        const label = 'Merge ' + called(rest) + ' into ' + short(into.name)
+        this.safe(rest.length, label)
+        if (!this.change(mergeInto(sheet, ids, into.id), label)) return this.focus()
+        toast('Merged ' + called(rest) + ' into ' + into.name)
+        this.go(into.id)
+        this.heard = null
+        this.tell()
+        this.focus()
+      },
+    })
+  }
+  private remove() {
+    const sheet = this.sheet!
+    if (sheet.blank) return
+    const ids = new Set(this.chosen())
+    const { edits, gone, list } = removeAll(sheet, ids)
+    if (!list.length) return
+    const next = this.beyond(ids)
+    const inside = gone - list.length
+    const label = 'Remove ' + called(list) + (inside ? ' with ' + capabilities(inside) + ' inside' : '')
+    this.safe(gone, label)
+    if (next) this.put(next, this.col)
+    if (this.change(edits, label))
+      toast(label.replace('Remove', 'Removed') + '. Undo brings back all of it')
+    if (this.sheet!.blank) {
+      this.placeDraft({ parent: null, at: 0 })
+      this.write('')
+    } else this.after()
+  }
+
+  /** Empty the selected cells. */
+  private clear() {
+    const sheet = this.sheet!
+    const ids = this.chosen()
+    const [a, b] = this.span
+    const columns = this.columns.slice(a, b + 1).filter((c) => c.kind !== 'name' && c.type !== 'series')
+    const edits: Edit[] = []
+    const nodes = new Set<CapabilityNode>()
+    for (const id of ids) {
+      const n = sheet.node(id)!
+      for (const c of columns)
+        if (sheet.own(c, n) !== undefined) {
+          edits.push(put(c, id, null))
+          nodes.add(n)
+        }
+    }
+    if (!edits.length) return
+    const what = columns.length === 1 ? columns[0].label : plural(edits.length, 'value')
+    const label = 'Clear ' + what + ' of ' + called([...nodes])
+    this.safe(edits.length, label)
+    this.change([...keepType(sheet, columns), ...edits], label)
+    this.after()
+  }
+  /** The value of the first selected row also for the others. */
+  private down() {
+    const sheet = this.sheet!
+    const [first, ...rest] = this.chosen()
+    if (!rest.length) return
+    const n = sheet.node(first)!
+    const [a, b] = this.span
+    const columns = this.columns.slice(a, b + 1).filter((c) => c.kind !== 'name' && c.type !== 'series')
+    const edits = columns.flatMap((c) =>
+      targets(sheet, new Set(rest), c).map((x) => put(c, x.id, sheet.own(c, n) ?? null)),
+    )
+    const what = columns.length === 1 ? columns[0].label : plural(columns.length, 'column')
+    if (!columns.length) return
+    this.change(
+      [...keepType(sheet, columns), ...edits],
+      'Copy ' + what + ' of ' + short(n.name) + ' to ' + capabilities(rest.length),
+    )
+    this.after()
+  }
+
+  /** One value for all selected capabilities. */
+  private setAll(c: Column, value: unknown, how: 'to' | 'plus' | 'minus' | 'add' | 'take' = 'to') {
+    const sheet = this.sheet!
+    const ids = new Set(this.chosen())
+    const nodes = c.kind === 'set' && how !== 'to' ? targets(sheet, ids, c) : targets(sheet, ids, c)
+    const limits = limitsOf(c, sheet.atlas.input)
+    const edits: Edit[] = []
+    const done: CapabilityNode[] = []
+    let empty = 0,
+      outside = 0
+    for (const n of nodes) {
+      const own = sheet.own(c, n)
+      let next = value
+      if (how === 'plus' || how === 'minus') {
+        if (typeof own !== 'number') {
+          empty++
+          continue
+        }
+        next = add(own, how === 'plus' ? Number(value) : -Number(value))
+        if (limits && (Number(next) < limits[0] || Number(next) > limits[1])) {
+          outside++
+          continue
+        }
+      } else if (how === 'add' || how === 'take') {
+        const now = (own as string[] | undefined) ?? []
+        const names = (value as string[]).map((x) => x.toLowerCase())
+        next =
+          how === 'add'
+            ? [
+                ...now,
+                ...(value as string[]).filter((x) => !now.some((y) => y.toLowerCase() === x.toLowerCase())),
+              ]
+            : now.filter((x) => !names.includes(x.toLowerCase()))
+        if ((next as string[]).length === now.length) continue
+      }
+      edits.push(put(c, n.id, next))
+      done.push(n)
+    }
+    const skipped = [
+      empty &&
+        capabilities(empty) +
+          (empty === 1 ? ' has' : ' have') +
+          ' no value of ' +
+          (empty === 1 ? 'its' : 'their') +
+          ' own',
+      outside && capabilities(outside) + ' would go outside ' + limits![0] + ' to ' + limits![1],
+      ids.size > nodes.length &&
+        capabilities(ids.size - nodes.length) +
+          (ids.size - nodes.length === 1 ? ' keeps its' : ' keep their') +
+          ' calculated value',
+    ].filter(Boolean)
+    if (!edits.length)
+      return toast(
+        skipped.length ? 'Nothing changed: ' + skipped.join(', ') : 'They have this value already',
+      )
+    const names = Array.isArray(value) ? value.join('; ') : String(value)
+    const label =
+      how === 'plus'
+        ? 'Add ' + names + ' to ' + c.label + ' of ' + called(done)
+        : how === 'minus'
+          ? 'Take ' + names + ' from ' + c.label + ' of ' + called(done)
+          : how === 'add'
+            ? 'Add ' + short(names) + ' to ' + c.label + ' of ' + called(done)
+            : how === 'take'
+              ? 'Remove ' + short(names) + ' from ' + c.label + ' of ' + called(done)
+              : this.label(c, done, value)
+    this.safe(edits.length, label)
+    if (this.change([...keepType(sheet, [c]), ...edits], label))
+      toast(
+        c.label + ' of ' + called(done) + ' changed' + (skipped.length ? '. ' + skipped.join(', ') : ''),
+      )
+    this.paint()
+    this.mark()
+  }
+
+  // The bar for the selected rows ----------------------------------------------------------------------
+
+  private readonly much = {
+    count: el('b', {}),
+    column: el('select', { 'aria-label': 'Column to change' }),
+    how: el('select', { 'aria-label': 'How to change it' }),
+    value: el('input', { type: 'text', 'aria-label': 'New value', autocomplete: 'off' }),
+  }
+  private makeBulk() {
+    const { count, column, how, value } = this.much
+    const run = () => {
+      const c = this.all.find((x) => x.key === column.value)
+      if (!c || !this.sheet) return
+      const way = how.value as 'to' | 'plus' | 'minus' | 'add' | 'take' | 'none'
+      if (way === 'none') return this.setAll(c, null)
+      const text = value.value.trim()
+      if (!text) {
+        value.focus()
+        return toast('Type a value first')
+      }
+      const number = way === 'plus' || way === 'minus' ? readNumber(text) : null
+      if ((way === 'plus' || way === 'minus') && number === null)
+        return toast('“' + short(text, 24) + '” is not a number')
+      const to = number === null ? read(this.sheet, c, text) : { ok: true as const, value: number }
+      if (!to.ok) {
+        value.focus()
+        return toast(to.why)
+      }
+      this.setAll(c, to.value, way)
+    }
+    const suggest = new Suggest(
+      value,
+      () => {
+        const c = this.all.find((x) => x.key === column.value)
+        return c && (c.type === 'names' || c.type === 'category') ? this.sheet!.known(c) : []
+      },
+      { many: false },
+    )
+    value.addEventListener('keydown', (e) => {
+      if (suggest.key(e)) e.preventDefault()
+      else if (e.key === 'Enter') run()
+      else if (e.key === 'Escape') this.to(this.row)
+      else return
+      e.preventDefault()
+      e.stopPropagation()
+    })
+    value.addEventListener('focus', () => suggest.show())
+    column.addEventListener('change', () => this.ways())
+    how.addEventListener('change', () => (value.hidden = how.value === 'none'))
+    this.bulk.append(
+      count,
+      el(
+        'span',
+        { class: 'ed-set' },
+        el('span', {}, 'Set'),
+        column,
+        how,
+        value,
+        el('button', { type: 'button', class: 'solid', onclick: run }, 'Set'),
+      ),
+      el('button', { type: 'button', onclick: () => this.askMove() }, 'Move to…'),
+      el('button', { type: 'button', onclick: () => this.askMerge() }, 'Merge…'),
+      el('button', { type: 'button', onclick: () => this.remove() }, 'Remove'),
+      el(
+        'button',
+        {
+          type: 'button',
+          class: 'close',
+          'aria-label': 'Select one row only',
+          onclick: () => this.to(this.row),
+        },
+        '×',
+      ),
+    )
+  }
+  private showBulk(ids: readonly string[]) {
+    const { count, column } = this.much
+    count.textContent = capabilities(ids.length)
+    const list = this.all.filter((c) => c.kind !== 'name' && c.type !== 'series')
+    const sign = list.map((c) => c.key + c.label).join('\n')
+    this.bulk.classList.toggle('bare', !list.length)
+    if (column.dataset.sign !== sign) {
+      const was = column.value
+      column.dataset.sign = sign
+      column.replaceChildren(...list.map((c) => new Option(c.label, c.key)))
+      column.value = list.some((c) => c.key === was) ? was : (list[0]?.key ?? '')
+      this.ways()
+    }
+    // The column of the active cell is the one that the user looks at.
+    if (
+      this.col !== 'name' &&
+      column.value !== this.col &&
+      list.some((c) => c.key === this.col) &&
+      !this.bulk.contains(document.activeElement)
+    ) {
+      column.value = this.col
+      this.ways()
+    }
+  }
+  private ways() {
+    const { column, how, value } = this.much
+    const c = this.all.find((x) => x.key === column.value)
+    const list: [string, string][] =
+      c?.type === 'names'
+        ? [
+            ['add', 'add'],
+            ['to', 'to only'],
+            ['take', 'without'],
+            ['none', 'to no value'],
+          ]
+        : c?.type === 'number'
+          ? [
+              ['to', 'to'],
+              ['plus', '+'],
+              ['minus', '−'],
+              ['none', 'to no value'],
+            ]
+          : [
+              ['to', 'to'],
+              ['none', 'to no value'],
+            ]
+    how.replaceChildren(...list.map(([v, l]) => new Option(l, v)))
+    value.hidden = false
+    value.value = ''
+    value.placeholder = c?.type === 'names' ? 'Name' : c?.type === 'date' ? '2026-12' : 'Value'
+  }
+
+  // Copy and paste -----------------------------------------------------------------------------------
+
+  private block() {
+    const sheet = this.sheet!
+    const [a, b] = this.span
+    const columns = this.columns.slice(a, b + 1)
+    return this.chosen().map((id) => {
+      const n = sheet.node(id)!
+      return columns.map((c) => ({ text: sheet.plain(c, n), number: c.type === 'number' }))
+    })
+  }
+  private onCopy(e: ClipboardEvent, cut: boolean) {
+    if (!this.grid.contains(document.activeElement) || this.cell || !this.sheet || this.sheet.blank) return
+    const rows = this.block()
+    if (!rows.length) return
+    e.preventDefault()
+    const { text, html } = writeCells(rows)
+    e.clipboardData?.setData('text/plain', text)
+    e.clipboardData?.setData('text/html', html)
+    this.copiedNow(text, cut)
+  }
+  private copiedNow(text: string, cut: boolean) {
+    const ids = this.chosen()
+    const rows = this.span[0] === 0
+    this.copied = rows ? { ids, text } : null
+    this.cut = rows && cut ? { ids: new Set(ids), text } : null
+    if (cut && !rows) this.clear()
+    this.paint()
+    toast(
+      cut && rows
+        ? capabilities(ids.length) + ' cut. Select a place, and paste'
+        : (cut ? 'Cut: ' : 'Copied: ') + plural(ids.length, 'row'),
+    )
+  }
+  /** The menu has no event with a clipboard, so it asks the browser. */
+  private async copyRows(cut = false) {
+    if (this.column.kind === 'name') this.wholeRows()
+    const { text, html } = writeCells(this.block())
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'text/plain': new Blob([text], { type: 'text/plain' }),
+          'text/html': new Blob([html], { type: 'text/html' }),
+        }),
+      ])
+      this.copiedNow(text, cut)
+    } catch {
+      await copyText(text, 'Copied: ' + plural(this.picked.size, 'row'))
+    }
+  }
+
+  private onPaste(e: ClipboardEvent) {
+    // The field of a new name takes a list itself.
+    if (e.defaultPrevented || this.cell || !this.sheet || !this.grid.contains(document.activeElement)) return
+    const text = e.clipboardData?.getData('text/plain') ?? ''
+    e.preventDefault()
+    if (text.trim()) this.paste(text)
+  }
+  /** A list in the field of a name makes capabilities, not one long name. */
+  private pasteName(e: ClipboardEvent) {
+    const { cell } = this
+    const text = e.clipboardData?.getData('text/plain') ?? ''
+    if (!cell || cell.id !== null || !/[\n\t]/.test(text.trim())) return
+    e.preventDefault()
+    const { parent, at } = this.sheet!.blank ? { parent: null, at: 0 } : this.draft!
+    this.close(true)
+    this.pasteNew(text, parent, at)
+  }
+
+  private paste(text: string) {
+    const sheet = this.sheet!
+    const n = this.node
+    if (sheet.blank || !n) return this.pasteNew(text, null, 0)
+    const parent = n.parent?.id ?? null
+    const at = sheet.kids(parent).indexOf(n) + 1
+    const same = (x: { text: string } | null) => x !== null && x.text === text.replace(/\r\n?/g, '\n')
+    if (this.column.kind === 'name' || this.whole) {
+      if (this.cut && same(this.cut)) {
+        const { ids } = this.cut
+        this.cut = null
+        this.copied = null
+        if (within(sheet, n.id, ids)) return toast('Select a place outside the rows that you cut')
+        return this.move(ids, parent, sheet.kids(parent)[at]?.id ?? null)
+      }
+      if (this.copied && same(this.copied) && this.copied.ids.every((id) => sheet.order.has(id))) {
+        const made = copies(sheet, this.copied.ids, parent, at)
+        const list = tops(sheet, this.copied.ids)
+        this.change(made.edits, 'Paste ' + called(list))
+        if (made.ids[0] && this.places.has(made.ids[0])) this.put(made.ids[0], 'name')
+        return this.after()
+      }
+      const cells = readCells(text)
+      if (cells.length > 1 || cells[0]?.length > 1) return this.pasteRows(text, parent, at)
+    }
+    this.pasteCells(readCells(text))
+  }
+
+  /** Lines with names: values for the capabilities that exist, or new ones. */
+  private pasteRows(text: string, parent: string | null, at: number) {
+    const sheet = this.sheet!
+    const k = this.columns.findIndex((c) => c.key === 'name')
+    const pasted = readLines(text, this.all, this.columns.slice(k + 1))
+    const matches = matchLines(sheet, pasted.lines)
+    const known = matches.filter((m) => m.nodes.length).length
+    const values = pasted.lines.some((l) => l.cells.some(Boolean))
+    // Only new names: no question is necessary.
+    if (!known && !values) return this.pasteNew(text, parent, at)
+    pasteDialog({
+      sheet,
+      columns: this.all,
+      pasted,
+      matches,
+      place: this.node!,
+      back: () => this.focus(),
+      add: (lines, columns) => this.addPasted({ ...pasted, lines, columns }, parent, at),
+      set: (edits, columns, label, note) => {
+        this.safe(edits.length, label)
+        if (this.change([...keepType(sheet, columns), ...edits], label)) toast(note)
+        this.after()
+      },
+    })
+  }
+  private pasteNew(text: string, parent: string | null, at: number) {
+    const model = this.sheet!.blank ? readSheet(text) : null
+    if (model?.roots) {
+      const { roots, measures = {}, sets = {}, links = [] } = model
+      const more: Edit[] = [
+        ...Object.entries(measures).map(([id, values]): Edit => ({ do: 'measure', id, values })),
+        ...Object.entries(sets).map(([set, values]): Edit => ({ do: 'define', set, values })),
+        ...links.map(({ from, to, ...values }): Edit => ({ do: 'link', from, to, values })),
+      ]
+      const count = (l: readonly CapabilityInput[]): number =>
+        l.reduce((a, c) => a + 1 + count(c.children ?? []), 0)
+      const n = count(roots)
+      if (this.addNew(roots, null, 0, 'Paste ' + capabilities(n), more)) this.pastedNow(n)
+      return
+    }
+    this.addPasted(readLines(text, this.all, this.columns.slice(1)), parent, at)
+  }
+  private addPasted(p: Pasted, parent: string | null, at: number) {
+    const sheet = this.sheet!
+    if (!p.lines.length) return toast('The clipboard has no names')
+    const { edits, ids } = addLines(sheet, p.lines, parent, at)
+    const comma = usesComma(p.lines.flatMap((l) => l.cells))
+    const values: Edit[] = []
+    let wrong = 0
+    p.lines.forEach((l, i) =>
+      l.cells.forEach((text, k) => {
+        const c = p.columns[k]
+        if (!c || !text) return
+        const to = read(sheet, c, text, comma)
+        if (to.ok) values.push(put(c, ids[i], to.value))
+        else wrong++
+      }),
+    )
+    const roots = edits.flatMap((e) => (e.do === 'add' ? [e.capability] : []))
+    if (!this.addNew(roots, parent, at, 'Paste ' + capabilities(p.lines.length), values)) return
+    this.pastedNow(p.lines.length, wrong)
+    if (parent) this.opened.add(parent)
+    if (this.places.has(ids[0])) this.put(ids[0], 'name')
+    this.after()
+  }
+  private pastedNow(n: number, wrong = 0) {
+    this.draft = null
+    this.cell = null
+    const sheet = this.sheet!
+    if (sheet.nodes.length === n) for (const id of openTo(sheet, firstLevels(sheet))) this.opened.add(id)
+    this.build()
+    this.put(this.lines[0]?.id ?? null, 'name')
+    this.fresh()
+    this.focus()
+    toast(
+      'Added ' +
+        capabilities(n) +
+        (wrong
+          ? '. ' +
+            plural(wrong, 'value') +
+            ' did not fit the column, and ' +
+            (wrong === 1 ? 'is' : 'are') +
+            ' not in the model'
+          : ''),
+    )
+  }
+
+  /** A block of cells from the active cell to the right and down. One value fills all selected cells. */
+  private pasteCells(block: string[][]) {
+    const sheet = this.sheet!
+    if (!block.length) return
+    const ids = this.chosen()
+    const [a, b] = this.span
+    const one = block.length === 1 && block[0].length === 1
+    const start = Math.min(...ids.map((id) => this.places.get(id)!))
+    const fill = ids.length > 1 && ids.length % block.length === 0
+    const rows = fill
+      ? ids
+      : this.lines.slice(start, start + block.length).flatMap((r) => (r ? [r.id] : []))
+    const width = one || (b > a && (b - a + 1) % block[0].length === 0) ? b - a + 1 : block[0].length
+    const columns = this.columns.slice(a, a + width)
+    const comma = usesComma(block.flat())
+    const edits: Edit[] = []
+    const used = new Set<Column>()
+    const nodes = new Set<CapabilityNode>()
+    let wrong = 0
+    let why = ''
+    let last: unknown
+    rows.forEach((id, i) => {
+      const n = sheet.node(id)!
+      columns.forEach((c, k) => {
+        const row = block[i % block.length]
+        const text = row[k % row.length]
+        if (text === undefined) return
+        // The same text back in a cell with a calculated value does not make it an own value.
+        if (sheet.plain(c, n).trim() === text.trim()) return
+        const to = read(sheet, c, text, comma)
+        if (!to.ok) {
+          wrong++
+          why ||= to.why
+          return
+        }
+        if (to.value === null && sheet.own(c, n) === undefined) return
+        edits.push(put(c, id, to.value))
+        used.add(c)
+        nodes.add(n)
+        last = to.value
+      })
+    })
+    const lost = fill ? 0 : block.length - rows.length
+    const say = [
+      wrong && plural(wrong, 'cell') + ' did not change: ' + why,
+      lost && plural(lost, 'row') + ' had no place',
+    ].filter(Boolean)
+    if (!edits.length) return void (say.length && toast(say.join('. ')))
+    const c = [...used][0]
+    const label =
+      edits.length === 1 || (one && used.size === 1)
+        ? this.label(c, [...nodes], last)
+        : 'Paste ' +
+          (used.size === 1 ? c.label : plural(edits.length, 'value')) +
+          ' for ' +
+          called([...nodes])
+    this.safe(edits.length, label)
+    this.change([...keepType(sheet, used), ...edits], label)
+    // The pasted block is selected, so the user sees where the values went.
+    this.anchor = { row: rows[0], col: columns[0].key }
+    this.put(rows.at(-1)!, columns.at(-1)!.key, true, false)
+    if (say.length) toast(say.join('. '))
+    this.after()
+  }
+
+  // Columns ------------------------------------------------------------------------------------------
+
+  private columnForm(c: Column | null) {
+    columnDialog({
+      sheet: this.sheet!,
+      column: c,
+      all: this.all,
+      back: () => this.focus(),
+      save: (edits, label, key) => {
+        if (!this.change(edits, label)) return
+        if (!key) return
+        this.put(this.row, key, false, false)
+        this.reveal()
+        this.paint()
+        this.mark()
+        this.focus()
+      },
+      drop: c ? () => this.dropColumn(c) : undefined,
+    })
+  }
+  private dropColumn(c: Column) {
+    const sheet = this.sheet!
+    const n = sheet.nodes.filter((x) => sheet.own(c, x) !== undefined).length
+    const label = 'Remove the column ' + c.label
+    this.safe(n, label)
+    const i = this.columns.findIndex((x) => x.key === c.key)
+    this.put(this.row, this.columns[Math.max(0, i - 1)].key, false, false)
+    if (
+      this.change(
+        [
+          c.kind === 'set'
+            ? { do: 'define', set: c.id, values: null }
+            : { do: 'measure', id: c.id, values: null },
+        ],
+        label,
+      )
+    )
+      toast('Removed ' + c.label + (n ? ' with ' + plural(n, 'value') : '') + '. Undo brings it back')
+    this.after()
+  }
+
+  // A phone ------------------------------------------------------------------------------------------
+
+  /** All values of one capability in a sheet at the bottom. */
+  private details(draft?: Draft) {
+    const sheet = this.sheet!
+    const n = draft ? undefined : this.node
+    if (!draft && !n) return
+    phoneSheet({
+      sheet: () => this.sheet!,
+      id: n?.id ?? null,
+      columns: this.all.filter((c) => c.type !== 'series'),
+      add: (name) => {
+        const { parent, at } = sheet.blank ? { parent: null, at: 0 } : draft!
+        if (!this.addNew([{ name }], parent, at, 'Add ' + short(name))) return null
+        this.draft = null
+        const id = this.sheet!.kids(parent)[at].id
+        if (parent) this.opened.add(parent)
+        this.build()
+        this.put(id, 'name')
+        this.fresh()
+        return id
+      },
+      set: (c, id, text) => {
+        const to = read(this.sheet!, c, text)
+        if (!to.ok) return to.why
+        const node = this.sheet!.node(id)!
+        this.change([...keepType(this.sheet!, [c]), put(c, id, to.value)], this.label(c, [node], to.value))
+        return null
+      },
+      below: () => {
+        const p = this.node?.parent?.id ?? null
+        this.details({ parent: p, at: this.sheet!.kids(p).indexOf(this.node!) + 1 })
+      },
+      inside: () => this.details({ parent: this.row, at: this.node!.children.length }),
+      move: () => this.askMove(),
+      merge: () => this.askMerge(),
+      remove: () => this.remove(),
+    })
+  }
+}
+
+const sortWords = (c: Column | undefined, down: boolean) =>
+  c?.type === 'number'
+    ? down
+      ? 'Highest first'
+      : 'Lowest first'
+    : c?.type === 'date'
+      ? down
+        ? 'Newest first'
+        : 'Oldest first'
+      : down
+        ? 'Z to A'
+        : 'A to Z'
+
+/** A row of values as a small line. */
+function line(values: readonly number[]) {
+  const ns = 'http://www.w3.org/2000/svg'
+  const svg = document.createElementNS(ns, 'svg')
+  const path = document.createElementNS(ns, 'path')
+  const lo = Math.min(...values),
+    hi = Math.max(...values)
+  const at = (v: number, i: number) =>
+    ((i / Math.max(1, values.length - 1)) * 76 + 2).toFixed(1) +
+    ' ' +
+    (hi > lo ? 16 - ((v - lo) / (hi - lo)) * 14 : 9).toFixed(1)
+  path.setAttribute('d', 'M' + values.map(at).join('L'))
+  svg.setAttribute('viewBox', '0 0 80 18')
+  svg.setAttribute('aria-hidden', 'true')
+  svg.append(path)
+  const box = el(
+    'span',
+    { class: 'ed-spark' },
+    el('span', { class: 'hush' }, values.length + ' values from ' + lo + ' to ' + hi),
+  )
+  box.append(svg)
+  return box
+}
