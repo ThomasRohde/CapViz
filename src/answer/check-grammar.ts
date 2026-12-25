@@ -499,7 +499,13 @@ export function symbolsOf(
   const kept = out.filter((x, i) => {
     if (x.sign !== 'only') return true
     const next = out[i + 1]?.sign ?? ''
-    return /^(?:E|K)/.test(next) && (i === 0 || !/^[a-zA-Z]/.test(out[i - 1].sign) || /^(?:and|but|brk)$/.test(out[i - 1].sign))
+    return (
+      /^(?:E|K)/.test(next) &&
+      (i === 0 || !/^[a-zA-Z]/.test(out[i - 1].sign) || /^(?:and|but|brk)$/.test(out[i - 1].sign))
+    )
   })
-  return { symbols: kept.map((x, i) => ({ ...x, sign: x.sign.replace(/^([A-Z])\d+$/, '$1' + i) })), unclear }
+  return {
+    symbols: kept.map((x, i) => ({ ...x, sign: x.sign.replace(/^([A-Z])\d+$/, '$1' + i) })),
+    unclear,
+  }
 }

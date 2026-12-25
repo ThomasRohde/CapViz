@@ -426,6 +426,24 @@ def company():
             body.append(etree.fromstring(f'<a:p xmlns:a="{A}"><a:r><a:rPr lang="en-GB"/><a:t>Nordlys Energy. Internal</a:t></a:r></a:p>'))
         file.put(LAYOUT(n), layout)
 
+    # The first slide is dark, with its texts at the left and its own logo.
+    first = file.xml(LAYOUT(1))
+    first.set("showMasterSp", "0")
+    first.find("p:cSld", NS).insert(0, etree.fromstring(f'<p:bg {SPACES}><p:bgPr>{tone("accent1")}<a:effectLst/></p:bgPr></p:bg>'))
+    for kind, spot, size, anchor in (("ctrTitle", (0.9, 2, 10.5, 1.5), 4000, "b"), ("subTitle", (0.9, 3.7, 9.5, 1.5), 2000, "t")):
+        sp = holder(first, [kind])
+        place(sp, *spot)
+        body = sp.find("p:txBody", NS)
+        body.find("a:bodyPr", NS).set("anchor", anchor)
+        style = body.find("a:lstStyle", NS)
+        for old in list(style):
+            style.remove(old)
+        style.append(etree.fromstring(f'<a:lvl1pPr xmlns:a="{A}" marL="0" indent="0" algn="l"><a:buNone/><a:defRPr sz="{size}">{tone("bg1")}</a:defRPr></a:lvl1pPr>'))
+    file.parts["ppt/media/logo-2.png"] = picture(120, 50, "0089C4")
+    rel = file.link(LAYOUT(1), "image", "../media/logo-2.png")
+    tree(first).append(image(90, "Logo", rel, 0.9, 0.7, 1.68, 0.7))
+    file.put(LAYOUT(1), first)
+
     # A layout with an embedded object of a tool, as think-cell makes it. Only its parts matter here.
     file.parts["ppt/embeddings/oleObject1.bin"] = b"object"
     file.ending("bin", "application/vnd.openxmlformats-officedocument.oleObject")
@@ -468,7 +486,7 @@ def company():
             after += 1
             top += 1
             new = file.xml(LAYOUT(n))
-            for frame in list(tree(new).findall("p:graphicFrame", NS)):
+            for frame in [*tree(new).findall("p:graphicFrame", NS), *tree(new).findall("p:pic", NS)]:
                 tree(new).remove(frame)
             new.find("p:cSld", NS).set("name", f"{m - 1}_" + new.find("p:cSld", NS).get("name"))
             file.put(LAYOUT(after), new, MAIN + "slideLayout+xml")

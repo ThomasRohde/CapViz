@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
   checkHeadline,
@@ -11,7 +12,7 @@ import {
   refreshDeck,
   reviewDeck,
 } from '../dist/answers.js'
-import { createAtlas, draw, slideSize, toPptxBytes, viewOf } from '../dist/capviz.js'
+import { createAtlas, draw, toSvg, slideSize, toPptxBytes, viewOf } from '../dist/capviz.js'
 import { difference, patternOf, repeats, successor } from '../dist/answer/deck-same.js'
 import { readZip } from '../dist/office/zip.js'
 import { json } from './samples.mjs'
@@ -374,6 +375,21 @@ test('the file has one slide for each picture, and the notes', async () => {
   assert.equal((page.match(/hlinksldjump/g) ?? []).length >= deck.slides.length, true)
 })
 
+test('a deck goes into the template of a company', async () => {
+  const template = new Uint8Array(readFileSync(new URL('files/templates/company.potx', import.meta.url)))
+  const deck = planDeck(bank, { about: 'invest' })
+  const { cover, slides } = await deckScenes(deck, bank, { template })
+  assert.equal(cover.title, 'Where should we invest?')
+  const scenes = slides.flatMap((s) => s.scene ?? [])
+  assert.equal(cover.blocks[0].color.toUpperCase(), '#00395D')
+  assert.ok(toSvg(scenes[0]).toUpperCase().includes('#0089C4'))
+  // The picture is as wide and as high as its place in the template, and not as the one of CapViz.
+  assert.notEqual(scenes[0].height, slideSize.height)
+  const zip = readZip(await deckBytes(deck, bank, { template }))
+  assert.equal([...zip.keys()].filter((n) => /^ppt\/slides\/[^/]+$/.test(n)).length, 8)
+  assert.ok(zip.has('ppt/media/logo-1.PNG'))
+})
+
 test('two sentences with one fact are the same news', () => {
   const headline = (text, nodes = []) => ({ text, nodes, proof: { how: '', columns: [], rows: [] } })
   const same = (a, b, x, y) => repeats(headline(a, x), headline(b, y), bank)
@@ -410,6 +426,24 @@ test('a new headline finds its old one, and tells the difference', () => {
   assert.equal(
     difference('Start with Tier 1 and Data', 'Start with Tier 1 and Data and risk, group 7', atlas),
     'Data and risk, group 7 is new in it. Data is not in it now.',
+  )
+  // A small number can be a word, and a word is also a number.
+  assert.equal(
+    difference(
+      '76 of 87 are below 4, and four are 2.5 below',
+      '65 of 87 are below 4, and two are 2.5 below',
+      atlas,
+    ),
+    'It was 76 and four, and now it is 65 and two.',
+  )
+  // Two sentences about different things have no numbers to compare, so the old one stands there completely.
+  assert.equal(
+    difference(
+      'Improve Tier 1 first: 55 others wait for it',
+      'Improve 14 capabilities together first: 15 others wait for them',
+      atlas,
+    ),
+    'The data says it in another way now. Before, it was: Improve Tier 1 first: 55 others wait for it.',
   )
   const list = ['The mean is 3', 'Data takes 12% of the money', 'Tier 1 takes 40% of the money'].map(
     (text) => ({

@@ -379,13 +379,19 @@ class CompanyDesign implements Design {
     const w = t.writing(layout, spot ? { ...place, spot } : place)
     const look: Print = { font: w.font, bold: w.bold, caps: w.caps }
     const of = (size: number, part = 1) => (part === 1 ? size : Math.max(8, Math.round(size * part)))
-    const size = sizeFor(sizesFrom(w.size, Math.min(w.size, Math.max(9, w.size * 0.4))), (s) => {
-      const counts = lines.map((l) => linesOf(l.text, of(s, l.part), w.width * 0.98, look))
+    const counts = (s: number) => lines.map((l) => linesOf(l.text, of(s, l.part), w.width * 0.98, look))
+    const sizes = sizesFrom(w.size, Math.min(w.size, Math.max(9, w.size * 0.4)))
+    const fits = (s: number) => {
+      const used = counts(s)
       // The company says that one line of the usual size fits here.
-      if (lines.length === 1 && counts[0] === 1 && s === w.size) return true
-      const high = lines.reduce((sum, l, i) => sum + counts[i] * of(s, l.part) * w.leading, 0)
+      if (lines.length === 1 && used[0] === 1 && s === w.size) return true
+      const high = lines.reduce((sum, l, i) => sum + used[i] * of(s, l.part) * w.leading, 0)
       return high + (lines.length - 1) * w.before * (s / w.size) <= w.height * 1.01
-    })
+    }
+    // One word alone on the second line looks bad, so a text that is a little smaller is better.
+    const size =
+      sizes.find((s) => s >= w.size * 0.8 && lines.length === 1 && counts(s)[0] === 1 && fits(s)) ??
+      sizeFor(sizes, fits)
     const color = this.colorFor(layout, place)
     return holder({
       id,

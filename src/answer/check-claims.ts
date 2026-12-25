@@ -405,10 +405,7 @@ export class Judge {
               if (!all) return unsure('The picture has no ' + more + where + '.')
               const text =
                 (all === 1
-                  ? 'The one ' +
-                    one +
-                    where +
-                    (n ? ' ' + c.says[0] : ' ' + denied(c.says[0]))
+                  ? 'The one ' + one + where + (n ? ' ' + c.says[0] : ' ' + denied(c.says[0]))
                   : (n === all ? 'All ' + number(all) : number(n) + ' of ' + number(all)) +
                     (' ' + more + where + ' ' + c.says[n === 1 ? 0 : 1])) +
                 '.' +
@@ -420,7 +417,11 @@ export class Judge {
                   : no(text, k === 'Ka' ? undefined : number(n) + ' of ' + number(all) + ' ' + more)
               }
               if (amount.kind === 'nearly')
-                return n < all && n >= 0.9 * all ? yes(text) : n < 0.75 * all && !dark ? no(text) : unsure(text)
+                return n < all && n >= 0.9 * all
+                  ? yes(text)
+                  : n < 0.75 * all && !dark
+                    ? no(text)
+                    : unsure(text)
               if (amount.kind === 'no') return n ? no(text) : dark ? unsure(text) : yes(text)
               if (amount.kind === 'most')
                 return n * 2 > all ? yes(text) : n * 2 > all - dark ? unsure(text) : no(text)
@@ -971,10 +972,7 @@ export class Judge {
                 ' is ' +
                 textOf(extra!, v) +
                 '.'
-          return say(
-            r !== negative,
-            label + (r ? ' ' + c.says[0] : ' ' + denied(c.says[0])) + '.' + detail,
-          )
+          return say(r !== negative, label + (r ? ' ' + c.says[0] : ' ' + denied(c.says[0])) + '.' + detail)
         }),
       ),
     )
