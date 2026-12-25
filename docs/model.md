@@ -66,24 +66,24 @@ CapViz finds the type of each attribute: a number, a category, a date, a series 
 
 A view asks for a **role**, not for a name. CapViz finds the role from the name of the attribute. Large letters, spaces and hyphens make no difference.
 
-| Role         | What it means                                                         | Names that CapViz knows                                                  |
-| ------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `maturity`   | How good it is now                                                    | maturity, now, current, as-is, score, rating, level, health, performance |
-| `target`     | How good it must be                                                   | target, to-be, goal, desired, ambition, future                           |
-| `importance` | How much it matters to the strategy                                   | importance, strategic, priority, criticality, business value             |
-| `cost`       | Money                                                                 | cost, spend, budget, opex, investment, TCO                               |
-| `people`     | Persons                                                               | FTE, headcount, staff, employees                                         |
-| `advantage`  | The lead over the market                                              | advantage, lead, differentiation, uniqueness                             |
-| `assessed`   | The date of the last assessment                                       | assessed, reviewed, updated                                              |
-| `load`       | The work in each period, as a series                                  | load, demand, utilisation, workload, volume                              |
-| `partner`    | The same measure for another organisation                             | partner, peer, benchmark, theirs                                         |
-| `decision`   | Keep ours, use theirs or build new                                    | decision, disposition, choice, verdict                                   |
-| `risk`       | A level of risk                                                       | risk, exposure, threat                                                   |
-| `tolerance`  | How long it can be down                                               | impact tolerance, tolerance, RTO, MTPD, maximum downtime                 |
-| `restart`    | How long it needs to start again                                      | restart time, recovery time, RTA                                         |
-| `automation` | The part of the work that AI can do, from 0 to 100                    | automation, AI, AI potential, automatable                                |
-| `visibility` | How much a customer sees of it, from 0 to 100                         | visibility, customer facing, customer contact, front stage               |
-| `aspect`     | One part of the maturity, such as people or data. Give at least three | None. Declare it in `measures`                                           |
+| Role | What it means | Names that CapViz knows |
+|---|---|---|
+| `maturity` | How good it is now | maturity, now, current, as-is, score, rating, level, health, performance |
+| `target` | How good it must be | target, to-be, goal, desired, ambition, future |
+| `importance` | How much it matters to the strategy | importance, strategic, priority, criticality, business value |
+| `cost` | Money | cost, spend, budget, opex, investment, TCO |
+| `people` | Persons | FTE, headcount, staff, employees |
+| `advantage` | The lead over the market | advantage, lead, differentiation, uniqueness |
+| `assessed` | The date of the last assessment | assessed, reviewed, updated |
+| `load` | The work in each period, as a series | load, demand, utilisation, workload, volume |
+| `partner` | The same measure for another organisation | partner, peer, benchmark, theirs |
+| `decision` | Keep ours, use theirs or build new | decision, disposition, choice, verdict |
+| `risk` | A level of risk | risk, exposure, threat |
+| `tolerance` | How long it can be down | impact tolerance, tolerance, RTO, MTPD, maximum downtime |
+| `restart` | How long it needs to start again | restart time, recovery time, RTA |
+| `automation` | The part of the work that AI can do, from 0 to 100 | automation, AI, AI potential, automatable |
+| `visibility` | How much a customer sees of it, from 0 to 100 | visibility, customer facing, customer contact, front stage |
+| `aspect` | One part of the maturity, such as people or data. Give at least three | None. Declare it in `measures` |
 
 A longer name also works when it starts or ends with one of these words, such as `Annual run cost` or `Rating 2026`.
 
@@ -159,24 +159,12 @@ A set is a list of things that use or change capabilities. CapViz knows five rol
       "role": "systems",
       "layers": ["Applications", "Platforms", "Infrastructure"],
       "items": [
-        {
-          "id": "roster",
-          "name": "Roster tool",
-          "layer": "Applications",
-          "state": "end",
-          "capabilities": ["crew"]
-        }
+        { "id": "roster", "name": "Roster tool", "layer": "Applications", "state": "end", "capabilities": ["crew"] }
       ]
     },
     "programmes": {
       "items": [
-        {
-          "id": "cloud",
-          "name": "Cloud move",
-          "start": "2027-01",
-          "end": "2027-09",
-          "capabilities": ["operations"]
-        }
+        { "id": "cloud", "name": "Cloud move", "start": "2027-01", "end": "2027-09", "capabilities": ["operations"] }
       ]
     }
   }
@@ -194,10 +182,7 @@ Put the earlier model in `baseline`. The [redline](views.md#redline) then shows 
 
 ```json
 {
-  "roots": [
-    { "id": "crew", "name": "Crew Planning" },
-    { "id": "fuel", "name": "Fuel Management" }
-  ],
+  "roots": [{ "id": "crew", "name": "Crew Planning" }, { "id": "fuel", "name": "Fuel Management" }],
   "baseline": { "roots": [{ "id": "crew", "name": "Crew Rostering" }] }
 }
 ```
@@ -207,7 +192,8 @@ The function `compare` gives the same list as data. It takes two atlases:
 ```js
 import { compare, createAtlas } from '@trohde/capviz'
 
-for (const change of compare(createAtlas(before), createAtlas(after))) console.log(change.kind, change.name) // renamed Crew Planning, added Fuel Management
+for (const change of compare(createAtlas(before), createAtlas(after)))
+  console.log(change.kind, change.name) // renamed Crew Planning, added Fuel Management
 ```
 
 `compareValues` takes the same two atlases. It gives each attribute and each list that is not the same, such as the cost or the owners. `before` and `after` are the sum of a cost or the mean of a maturity, and `steps` has each capability with its value before and after:
@@ -221,19 +207,19 @@ for (const { label, before, after, steps } of compareValues(createAtlas(old), cr
 
 A sheet has one row for each capability. You can paste the rows in [Atlas](https://thomasrohde.github.io/CapViz/atlas/), [open the workbook](#an-excel-workbook), give the file to [the command line](cli.md), or [read it in code](#a-sheet-in-code). Only the names are necessary.
 
-| Domain     | Capability      | Maturity | Cost | Owner               | Systems     | Needs                     |
-| ---------- | --------------- | -------- | ---- | ------------------- | ----------- | ------------------------- |
-| Operations | Crew Rostering  | 2.5      | 8.8  | Operations          | Roster tool | Aircraft Assignment (6 h) |
-| Operations | Fuel Management | 3        | 41   | Operations; Finance | Fuel desk   |                           |
+| Domain | Capability | Maturity | Cost | Owner | Systems | Needs |
+|---|---|---|---|---|---|---|
+| Operations | Crew Rostering | 2.5 | 8.8 | Operations | Roster tool | Aircraft Assignment (6 h) |
+| Operations | Fuel Management | 3 | 41 | Operations; Finance | Fuel desk | |
 
 **The tree.** CapViz knows four ways to write it. One of them is sufficient:
 
-| Columns                   | Example                                                                   |
-| ------------------------- | ------------------------------------------------------------------------- |
+| Columns | Example |
+|---|---|
 | One column for each level | `L1` to `L5`, or `Level 1`, `Level 2`, or `Domain`, `Group`, `Capability` |
-| The name and the parent   | `ID`, `Name`, `Parent`. The parent is an ID or a name                     |
-| The name and a code       | `1`, `1.2` and `1.2.4` in the column `ID`                                 |
-| The name and the level    | `Level` with `1`, `2`, `3`, with the rows in the order of the tree        |
+| The name and the parent | `ID`, `Name`, `Parent`. The parent is an ID or a name |
+| The name and a code | `1`, `1.2` and `1.2.4` in the column `ID` |
+| The name and the level | `Level` with `1`, `2`, `3`, with the rows in the order of the tree |
 
 - Similar names also work, such as Business area, Function, Business capability and L2 capability.
 - Leave a cell empty when it repeats the cell above it.
@@ -330,16 +316,16 @@ import { fromArchimate } from '@trohde/capviz'
 const model = await fromArchimate(readFileSync('architecture.xml'))
 ```
 
-| In ArchiMate                                            | In CapViz                                                                |
-| ------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Capability                                              | A capability. When the file has none, CapViz uses the business functions |
-| Composition, aggregation                                | The tree                                                                 |
-| Serving, flow or triggering between two capabilities    | A link. The property `Delay` of the relation gives its hours             |
-| Application component or service, system software, node | Systems, in layers                                                       |
-| Business actor, business role                           | Units                                                                    |
-| Product, work package                                   | Products, programmes                                                     |
-| Value stream with its stages                            | A journey                                                                |
-| Property                                                | An attribute, in the same way as a column of a sheet                     |
+| In ArchiMate | In CapViz |
+|---|---|
+| Capability | A capability. When the file has none, CapViz uses the business functions |
+| Composition, aggregation | The tree |
+| Serving, flow or triggering between two capabilities | A link. The property `Delay` of the relation gives its hours |
+| Application component or service, system software, node | Systems, in layers |
+| Business actor, business role | Units |
+| Product, work package | Products, programmes |
+| Value stream with its stages | A journey |
+| Property | An attribute, in the same way as a column of a sheet |
 
 A file without a tree still gives a map. CapViz then uses the boxes in a diagram, or the folders.
 
@@ -377,10 +363,7 @@ import { createAtlas, overview } from '@trohde/capviz'
 const atlas = createAtlas(model)
 
 // The tree. Are these your domains, and is this the correct number of capabilities?
-console.log(
-  atlas.domains.map((d) => d.name),
-  atlas.leaves.length,
-)
+console.log(atlas.domains.map((d) => d.name), atlas.leaves.length)
 
 // Each attribute, its type, and the role that CapViz gave it.
 for (const m of atlas.measures.values()) console.log(m.label, m.type, m.role)
@@ -396,13 +379,13 @@ In [Atlas](https://thomasrohde.github.io/CapViz/atlas/), the legend and the box 
 
 A view stays closed when it can only guess. For example, the [mobile](views.md#mobile) needs an attribute with the role `importance`, and does not take the maturity in its place. With `encode`, you can still choose.
 
-| What you see                           | Why                                                                                                                 | What to do                                                                                                        |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Each capability is a domain            | CapViz does not know the name of the column with the domains, such as `Pillar`                                      | Give the columns: `fromTable(rows, { levels: ['Pillar', 'Function'] })`                                           |
-| A cost is not there for one capability | The cell has a text, such as `not yet known`. CapViz leaves it empty and [says so](#what-capviz-says-about-a-table) | Write the number. `€ 40`, `1,200`, `2.5m` and `3 - Defined` are numbers too                                       |
-| The type of a cost is `text`           | Most cells of the column have no number                                                                             | Write numbers in more than half of the cells                                                                      |
-| A cost is a thousand times too small   | Another cell in the sheet uses a comma for decimals, such as `3,5`. Then `1,200` is 1.2                             | Write `1200`                                                                                                      |
-| A view uses the wrong attribute        | Two columns have names for the same role                                                                            | Give the correct one [a role](#attributes) in `measures`, or use [`encode`](library.md#choose-the-data-of-a-view) |
+| What you see | Why | What to do |
+|---|---|---|
+| Each capability is a domain | CapViz does not know the name of the column with the domains, such as `Pillar` | Give the columns: `fromTable(rows, { levels: ['Pillar', 'Function'] })` |
+| A cost is not there for one capability | The cell has a text, such as `not yet known`. CapViz leaves it empty and [says so](#what-capviz-says-about-a-table) | Write the number. `€ 40`, `1,200`, `2.5m` and `3 - Defined` are numbers too |
+| The type of a cost is `text` | Most cells of the column have no number | Write numbers in more than half of the cells |
+| A cost is a thousand times too small | Another cell in the sheet uses a comma for decimals, such as `3,5`. Then `1,200` is 1.2 | Write `1200` |
+| A view uses the wrong attribute | Two columns have names for the same role | Give the correct one [a role](#attributes) in `measures`, or use [`encode`](library.md#choose-the-data-of-a-view) |
 
 ## Problems in the data
 
@@ -414,72 +397,72 @@ When a view needs more data, `draw` stops with a `MissingDataError`. `mount` sho
 
 The dots stand for a name or an id from your model.
 
-| Message                                            | Code                 | What to do                                                                                                     |
-| -------------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Two capabilities have the id …                     | `duplicate-id`       | Give one of them another id. An id is unique in the full model, not only in its domain                         |
-| The capability at … has no name                    | `missing-name`       | The place `2.1.3` is the third child of the first child of the second domain. Give it a `name`                 |
-| Expected a capability at …                         | `invalid-capability` | A list of children holds a text or an empty value. Each child is an object                                     |
-| The children of … must be a list                   | `invalid-children`   | Write `"children": [ … ]`                                                                                      |
-| The model has no `roots`, `capabilities` or `tree` | `invalid-model`      | Put your list in `roots`, or give the list alone                                                               |
-| The model has no capabilities                      | `empty-model`        | The list is empty                                                                                              |
-| No capability has the id …                         | `unknown-focus`      | The `focus` is an id, not a name                                                                               |
-| The table has no rows                              | `empty-table`        | The text needs a line with the names of the columns, and lines below it                                        |
-| The table has no column with capability names      | `no-levels`          | Tell which columns make the tree, with `levels`                                                                |
-| … has the parent …, which is not in the table      | `unknown-parent`     | Add the parent as a row, or make the cell empty for a domain                                                   |
-| Some capabilities are their own ancestor           | `parent-loop`        | A is below B, and B is below A. Correct the column with the parents                                            |
-| No view has the id …                               | `unknown-view`       | The message has all ids. [The views](views.md) explains them                                                   |
-| The model has no attribute with the name …         | `unknown-measure`    | The name in `encode` is different from the name in your data. Large and small letters count                    |
-| … cannot use … for …                               | `wrong-type`         | The view needs a number, for example, and the attribute is a text. One cell with a text is sufficient for that |
-| The model has no set with the name …               | `unknown-set`        | Use the name that the set has in `sets`                                                                        |
-| … needs more data                                  | `missing-data`       | The message tells what to add                                                                                  |
-| Give a model to `mount`                            | `missing-model`      | The option `model` is empty, for example because the file is not there yet                                     |
-| No element fits …                                  | `missing-element`    | The page has no element for this selector at this time. Put the script after the element                       |
+| Message | Code | What to do |
+|---|---|---|
+| Two capabilities have the id … | `duplicate-id` | Give one of them another id. An id is unique in the full model, not only in its domain |
+| The capability at … has no name | `missing-name` | The place `2.1.3` is the third child of the first child of the second domain. Give it a `name` |
+| Expected a capability at … | `invalid-capability` | A list of children holds a text or an empty value. Each child is an object |
+| The children of … must be a list | `invalid-children` | Write `"children": [ … ]` |
+| The model has no `roots`, `capabilities` or `tree` | `invalid-model` | Put your list in `roots`, or give the list alone |
+| The model has no capabilities | `empty-model` | The list is empty |
+| No capability has the id … | `unknown-focus` | The `focus` is an id, not a name |
+| The table has no rows | `empty-table` | The text needs a line with the names of the columns, and lines below it |
+| The table has no column with capability names | `no-levels` | Tell which columns make the tree, with `levels` |
+| … has the parent …, which is not in the table | `unknown-parent` | Add the parent as a row, or make the cell empty for a domain |
+| Some capabilities are their own ancestor | `parent-loop` | A is below B, and B is below A. Correct the column with the parents |
+| No view has the id … | `unknown-view` | The message has all ids. [The views](views.md) explains them |
+| The model has no attribute with the name … | `unknown-measure` | The name in `encode` is different from the name in your data. Large and small letters count |
+| … cannot use … for … | `wrong-type` | The view needs a number, for example, and the attribute is a text. One cell with a text is sufficient for that |
+| The model has no set with the name … | `unknown-set` | Use the name that the set has in `sets` |
+| … needs more data | `missing-data` | The message tells what to add |
+| Give a model to `mount` | `missing-model` | The option `model` is empty, for example because the file is not there yet |
+| No element fits … | `missing-element` | The page has no element for this selector at this time. Put the script after the element |
 
 When a file does not open:
 
-| Message                                                            | Code              | What to do                                                                                                             |
-| ------------------------------------------------------------------ | ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| This file is an old Excel file (.xls), or it has a password        | `old-workbook`    | Save it as `.xlsx`, without a password                                                                                 |
-| CapViz does not read a binary workbook (.xlsb)                     | `binary-workbook` | Save it as `.xlsx`                                                                                                     |
-| This is not an Excel workbook                                      | `not-a-workbook`  | The name ends in `.xlsx`, but the file is another kind. `openFile` finds the kind itself                               |
-| The workbook has no visible sheet with the name …                  | `unknown-sheet`   | A hidden sheet does not count. `readWorkbook` gives the names                                                          |
-| The file has a password                                            | `locked-zip`      | Save a copy without a password                                                                                         |
-| This XML file is not an ArchiMate model                            | `not-archimate`   | Export the exchange file format from your tool                                                                         |
-| This ArchiMate model has no capabilities and no business functions | `no-capabilities` | Give the types that you want: `{ types: ['BusinessProcess'] }`                                                         |
-| The XML is not correct                                             | `invalid-xml`     | The message tells what is wrong. The file is often not complete                                                        |
-| This starts as JSON, but it is not complete                        | `invalid-json`    | The message tells the place                                                                                            |
-| CapViz cannot read this kind of file                               | `unknown-file`    | This is a picture, a PDF or another program. Give one of [the files that CapViz reads](library.md#open-a-file)         |
-| The file is empty                                                  | `empty-file`      | Look if the program that wrote the file was ready                                                                      |
-| The file is too large. The sheet … has too many cells              | `too-large`       | Remove the sheets, columns or pictures that are not necessary                                                          |
-| The file is damaged                                                | `broken-zip`      | Open it in the program that made it, and save it again. This also helps for `not-a-zip`, `split-zip` and `unknown-zip` |
+| Message | Code | What to do |
+|---|---|---|
+| This file is an old Excel file (.xls), or it has a password | `old-workbook` | Save it as `.xlsx`, without a password |
+| CapViz does not read a binary workbook (.xlsb) | `binary-workbook` | Save it as `.xlsx` |
+| This is not an Excel workbook | `not-a-workbook` | The name ends in `.xlsx`, but the file is another kind. `openFile` finds the kind itself |
+| The workbook has no visible sheet with the name … | `unknown-sheet` | A hidden sheet does not count. `readWorkbook` gives the names |
+| The file has a password | `locked-zip` | Save a copy without a password |
+| This XML file is not an ArchiMate model | `not-archimate` | Export the exchange file format from your tool |
+| This ArchiMate model has no capabilities and no business functions | `no-capabilities` | Give the types that you want: `{ types: ['BusinessProcess'] }` |
+| The XML is not correct | `invalid-xml` | The message tells what is wrong. The file is often not complete |
+| This starts as JSON, but it is not complete | `invalid-json` | The message tells the place |
+| CapViz cannot read this kind of file | `unknown-file` | This is a picture, a PDF or another program. Give one of [the files that CapViz reads](library.md#open-a-file) |
+| The file is empty | `empty-file` | Look if the program that wrote the file was ready |
+| The file is too large. The sheet … has too many cells | `too-large` | Remove the sheets, columns or pictures that are not necessary |
+| The file is damaged | `broken-zip` | Open it in the program that made it, and save it again. This also helps for `not-a-zip`, `split-zip` and `unknown-zip` |
 
 From [`simulate` and `rank`](library.md#simulate-a-failure):
 
-| Message                                      | Code              | What to do                                          |
-| -------------------------------------------- | ----------------- | --------------------------------------------------- |
-| Tell `simulate` what stops                   | `missing-failure` | Give the id of a capability or of an item in `fail` |
-| … must be a number of hours, 0 or more       | `invalid-time`    | Correct `hours`, `at`, `until` or `delay`           |
-| The failure goes round a loop too many times | `too-many-events` | Give an earlier end with `until`                    |
+| Message | Code | What to do |
+|---|---|---|
+| Tell `simulate` what stops | `missing-failure` | Give the id of a capability or of an item in `fail` |
+| … must be a number of hours, 0 or more | `invalid-time` | Correct `hours`, `at`, `until` or `delay` |
+| The failure goes round a loop too many times | `too-many-events` | Give an earlier end with `until` |
 
 These are in `issues`, and do not stop a drawing:
 
-| Message                                                          | Code                 | What to do                                                                                                                                                                                                        |
-| ---------------------------------------------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| … has no id. CapViz uses …                                       | `missing-id`         | Give an id when you use links, sets or an earlier version                                                                                                                                                         |
-| … points to …, which is not in the model                         | `unknown-capability` | A link or a set has an id that does not exist. CapViz leaves it out                                                                                                                                               |
-| The measure … has an unknown …                                   | `invalid-measure`    | Correct the `type`, the `aggregate` or the `domain` in `measures`                                                                                                                                                 |
-| The list `bands` of the measure …                                | `invalid-bands`      | The message tells what is wrong. The limits must be numbers that go up                                                                                                                                            |
-| CapViz does not know the colour …                                | `invalid-color`      | Write the colour of the domain as `#0A3D62`                                                                                                                                                                       |
-| The set … has no items                                           | `invalid-set`        | A set needs a list with the name `items`                                                                                                                                                                          |
-| The links must be a list                                         | `invalid-links`      | Write `"links": [ … ]`                                                                                                                                                                                            |
-| Two rows have the ID …                                           | `duplicate-id`       | CapViz gives the second row a new id. Correct the column with the ids                                                                                                                                             |
-| … capabilities have the name …                                   | `ambiguous-name`     | A column such as Needs or Parent has a name that more than one capability has. The message tells which one CapViz uses. Write the ID. In Needs, you can also write the domain before the name: `Risk / Reporting` |
-| … is in more than one row                                        | `repeated-row`       | Two rows have the same names, so they are one capability. If they are two, give them different names or an ID                                                                                                     |
-| Systems: CapViz reads "SAP, Visa" as one name                    | `comma-in-name`      | Put a semicolon between two names. If it is one name, all is correct                                                                                                                                              |
-| Cost: 1,200 is read as 1200                                      | `sheet-value`        | Only for a workbook: how CapViz read a value, or why it left it out. Look if it is correct                                                                                                                        |
-| … formulas have no result in the file                            | `no-result`          | Open the workbook in Excel and save it again                                                                                                                                                                      |
-| … has more than one parent                                       | `two-parents`        | The message tells which one CapViz uses. Remove the other relation in your tool                                                                                                                                   |
-| … and … contain each other                                       | `parent-loop`        | The message tells which one CapViz uses as the parent                                                                                                                                                             |
-| … got a parent from a view                                       | `tree-from-view`     | The tree comes from the boxes in a diagram. `tree-from-folder` is the same, with folders                                                                                                                          |
-| The file has no capabilities. CapViz uses its business functions | `functions`          | Look if these are the correct elements                                                                                                                                                                            |
-| … has no name                                                    | `no-name`            | Give the element a name in your tool                                                                                                                                                                              |
+| Message | Code | What to do |
+|---|---|---|
+| … has no id. CapViz uses … | `missing-id` | Give an id when you use links, sets or an earlier version |
+| … points to …, which is not in the model | `unknown-capability` | A link or a set has an id that does not exist. CapViz leaves it out |
+| The measure … has an unknown … | `invalid-measure` | Correct the `type`, the `aggregate` or the `domain` in `measures` |
+| The list `bands` of the measure … | `invalid-bands` | The message tells what is wrong. The limits must be numbers that go up |
+| CapViz does not know the colour … | `invalid-color` | Write the colour of the domain as `#0A3D62` |
+| The set … has no items | `invalid-set` | A set needs a list with the name `items` |
+| The links must be a list | `invalid-links` | Write `"links": [ … ]` |
+| Two rows have the ID … | `duplicate-id` | CapViz gives the second row a new id. Correct the column with the ids |
+| … capabilities have the name … | `ambiguous-name` | A column such as Needs or Parent has a name that more than one capability has. The message tells which one CapViz uses. Write the ID. In Needs, you can also write the domain before the name: `Risk / Reporting` |
+| … is in more than one row | `repeated-row` | Two rows have the same names, so they are one capability. If they are two, give them different names or an ID |
+| Systems: CapViz reads "SAP, Visa" as one name | `comma-in-name` | Put a semicolon between two names. If it is one name, all is correct |
+| Cost: 1,200 is read as 1200 | `sheet-value` | Only for a workbook: how CapViz read a value, or why it left it out. Look if it is correct |
+| … formulas have no result in the file | `no-result` | Open the workbook in Excel and save it again |
+| … has more than one parent | `two-parents` | The message tells which one CapViz uses. Remove the other relation in your tool |
+| … and … contain each other | `parent-loop` | The message tells which one CapViz uses as the parent |
+| … got a parent from a view | `tree-from-view` | The tree comes from the boxes in a diagram. `tree-from-folder` is the same, with folders |
+| The file has no capabilities. CapViz uses its business functions | `functions` | Look if these are the correct elements |
+| … has no name | `no-name` | Give the element a name in your tool |

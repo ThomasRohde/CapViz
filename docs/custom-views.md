@@ -24,12 +24,7 @@ const bars = defineView({
     const step = Math.min(56, c.height / domains.length)
 
     domains.forEach((d, i) => {
-      const box = {
-        x: 160,
-        y: i * step,
-        width: ((size.of(d) ?? 0) / most) * (c.width - 260),
-        height: step - 8,
-      }
+      const box = { x: 160, y: i * step, width: ((size.of(d) ?? 0) / most) * (c.width - 260), height: step - 8 }
       c.add(
         c.cap(
           d,
@@ -53,18 +48,18 @@ mount('#map', { model: bank, view: bars, fonts: 'atlas', minWidth: 480 })
 
 Try it: change `c.color(d)` to `c.heat(size.part(d))`, or `15` to a larger number for the text.
 
-| Fact                      | What it does                                                                                                      |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `id`, `title`             | The names for code and for people                                                                                 |
-| `question`                | The one question that the view answers                                                                            |
-| `family`                  | `overview`, `quality`, `strategy`, `connection` or `change`. Atlas uses it to put the views in groups             |
-| `guide`                   | How to read the view. A poster shows it                                                                           |
-| `channels`                | [The data that the view needs](#the-channels)                                                                     |
-| `aspect`                  | Optional: the width divided by the height that suits the view best                                                |
-| `ground`                  | Optional: a function that gets the theme and gives the colour behind the view                                     |
-| `least`                   | Optional: the least size for a clear drawing. A smaller one is [made larger, and shown smaller](#a-small-drawing) |
-| `limit`, `counts`, `most` | Optional: [how much the view can show](#a-large-model)                                                            |
-| `draw`                    | The function that draws                                                                                           |
+| Fact | What it does |
+|---|---|
+| `id`, `title` | The names for code and for people |
+| `question` | The one question that the view answers |
+| `family` | `overview`, `quality`, `strategy`, `connection` or `change`. Atlas uses it to put the views in groups |
+| `guide` | How to read the view. A poster shows it |
+| `channels` | [The data that the view needs](#the-channels) |
+| `aspect` | Optional: the width divided by the height that suits the view best |
+| `ground` | Optional: a function that gets the theme and gives the colour behind the view |
+| `least` | Optional: the least size for a clear drawing. A smaller one is [made larger, and shown smaller](#a-small-drawing) |
+| `limit`, `counts`, `most` | Optional: [how much the view can show](#a-large-model) |
+| `draw` | The function that draws |
 
 To add your view to the list of built-in views, give both: `overview(model, [...views, bars])`.
 
@@ -72,13 +67,13 @@ To add your view to the list of built-in views, give both: `overview(model, [...
 
 A channel tells which data the view needs. CapViz connects it to the model, and the host can change this with `encode`.
 
-| `kind`     | In `draw`          | Data                                                                                                                     |
-| ---------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `measure`  | `c.measure(key)`   | One attribute. `of(node)` gives the number, `part(node)` gives it from 0 to 1, and `text(value)` writes it with its unit |
-| `measures` | `c.measures(key)`  | Some attributes on one scale                                                                                             |
-| `set`      | `c.set(key)`       | A set, with its items and their capabilities                                                                             |
-| `links`    | `c.links`          | All links                                                                                                                |
-| `baseline` | `c.atlas.baseline` | The earlier version                                                                                                      |
+| `kind` | In `draw` | Data |
+|---|---|---|
+| `measure` | `c.measure(key)` | One attribute. `of(node)` gives the number, `part(node)` gives it from 0 to 1, and `text(value)` writes it with its unit |
+| `measures` | `c.measures(key)` | Some attributes on one scale |
+| `set` | `c.set(key)` | A set, with its items and their capabilities |
+| `links` | `c.links` | All links |
+| `baseline` | `c.atlas.baseline` | The earlier version |
 
 Give the `roles` that fit, with the best one first. `any: true` accepts each attribute of the correct type. `any: 'unknown'` accepts only one that has no role, because an attribute with another role says something else: a cost is not a maturity. `optional: true` means that the view also works without it: then use `c.maybe(key)`. The `hint` tells a reader how to add the data.
 
@@ -148,14 +143,14 @@ import { alive, shapes } from '@trohde/capviz'
 c.add(shapes.circle(200, 120, 14, { fill: c.quiet, ...alive('bob', { time: 8, by: 6 }) }))
 ```
 
-| Kind               | What it does                                              |
-| ------------------ | --------------------------------------------------------- |
-| `spin`, `back`     | Turns round the middle, or the other way                  |
-| `sway`             | Moves from side to side on its lower edge, as a tree does |
-| `bob`, `drift`     | Goes up and down, or to one side and back                 |
-| `twinkle`, `blink` | Becomes pale and strong again, or closes for a moment     |
-| `fall`             | Falls, and starts again at the top                        |
-| `run`              | Moves the dashes along a line                             |
+| Kind | What it does |
+|---|---|
+| `spin`, `back` | Turns round the middle, or the other way |
+| `sway` | Moves from side to side on its lower edge, as a tree does |
+| `bob`, `drift` | Goes up and down, or to one side and back |
+| `twinkle`, `blink` | Becomes pale and strong again, or closes for a moment |
+| `fall` | Falls, and starts again at the top |
+| `run` | Moves the dashes along a line |
 
 `time` is in seconds, `delay` starts a part later, `by` is the distance in pixels or degrees, and `origin` is the fixed point of a turn. Do not show data with this movement: a file, a print and a reader who asks for less motion do not have it. Put `alive` on a part without a `transform`, because the movement between two views uses that.
 
