@@ -10,7 +10,7 @@ The pictures show an invented bank. This page comes from the code: run `node too
 
 ### Capability map
 
-**Where does each capability live?** Each box is a capability. Boxes sit in a group, and groups sit in a domain. The reading order is the order of the model. Colour can show any measure.
+**Where does each capability live?** Each box is a capability. Boxes sit in a group, and groups sit in a domain. The reading order is the order of the model. Colour can show any measure. Signs show the pain points, risks and projects of a capability.
 
 ![Capability map](images/map.webp)
 
@@ -20,6 +20,8 @@ Id: `map`
 |---|---|---|---|
 | `color` | Colour | a value for each capability with the role `maturity`, `risk`, `importance` | no |
 | `list` | Second line | a set | no |
+
+- Parameter `marks`: Marks.
 
 ### Deep map
 

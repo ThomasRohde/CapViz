@@ -102,8 +102,8 @@ export class Cards {
   constructor(
     text: TextTools,
     readonly nameOf: (node: Node) => string,
-    /** The room for a value beside the lowest names. */
-    private readonly tail = 0,
+    /** The room for a value and for marks beside a lowest name. */
+    private readonly tail: (node: Node) => number = () => 0,
   ) {
     this.strong = new Names(text, weights.card)
     this.title = new Names(text, weights.title)
@@ -112,12 +112,14 @@ export class Cards {
 
   /** The width of a column in which no word of these capabilities breaks, and each value has room. */
   least(leaves: readonly Node[]) {
-    const words = leaves.map((l) => this.leaf.longest(this.nameOf(l), this.tail))
+    const words = leaves.map((l) => this.leaf.longest(this.nameOf(l), this.tail(l)))
     return Math.max(...words) + 2 * (em.card + em.side) + em.step
   }
 
   private row(node: Node, room: number, out?: string[]) {
-    return this.leaf.lines(this.nameOf(node), room - 2 * em.side, out, this.tail) * em.line + 2 * em.pad
+    return (
+      this.leaf.lines(this.nameOf(node), room - 2 * em.side, out, this.tail(node)) * em.line + 2 * em.pad
+    )
   }
   private headOf(node: Node, room: number, out?: string[]) {
     return this.title.lines(this.nameOf(node), room - em.side, out) * em.line + 0.28

@@ -6,6 +6,7 @@ import type { Paint } from './wall.js'
 import { floorPlan, nameSize, titleSize } from './plan.js'
 import type { Place } from './plan.js'
 import { drawWall, isWall, wallFact } from './wall.js'
+import { Marks, markParam } from './marks.js'
 
 export const map = defineView({
   id: 'map',
@@ -13,7 +14,7 @@ export const map = defineView({
   question: 'Where does each capability live?',
   family: 'overview',
   guide:
-    'Each box is a capability. Boxes sit in a group, and groups sit in a domain. The reading order is the order of the model. Colour can show any measure.',
+    'Each box is a capability. Boxes sit in a group, and groups sit in a domain. The reading order is the order of the model. Colour can show any measure. Signs show the pain points, risks and projects of a capability.',
   // Each box with a title takes the room of one more.
   limit: 200,
   paper: 385,
@@ -38,7 +39,9 @@ export const map = defineView({
       hint: 'Add a list, such as the owners of the capabilities.',
     },
   ],
+  params: markParam,
   draw(c) {
+    const marks = new Marks(c)
     const m = c.maybe('color')
     const category = m?.measure.type === 'category' ? m.measure.categories : undefined
     const colors = category && c.colorsOf(category)
@@ -54,8 +57,8 @@ export const map = defineView({
       }
     }
     const wall = isWall(c)
-    const second = wall ? undefined : drawBoxes(c, paint, m, !!category)
-    const size = wall ? drawWall(c, paint).size : 0
+    const second = wall ? undefined : drawBoxes(c, paint, m, !!category, marks)
+    const size = wall ? drawWall(c, paint, marks).size : 0
 
     if (m && category)
       c.legends.push({
@@ -79,6 +82,7 @@ export const map = defineView({
           rect(7, 14, 12, 2.4, { fill: c.ink }),
         ],
       })
+    marks.explain()
     const { domains, leaves, nodes, total, levels } = c.atlas
     c.description =
       'Nested boxes. ' + count(domains.length, c.top) + ' and ' + count(leaves.length, 'capability') + '.'
@@ -112,6 +116,7 @@ export const map = defineView({
             : ' The largest are ' + list(large.map((d) => d.name)) + ', with ' + decimal(most) + ' each.'),
       large.length === domains.length ? [] : large,
     )
+    marks.tell()
     const fact = wall && wallFact(c, size)
     if (fact) c.find(fact)
     if (m && !category) {
@@ -142,9 +147,10 @@ function drawBoxes(
   paint: (node: Node) => Paint,
   m: Bound | undefined,
   category: boolean,
+  marks: Marks,
 ): ItemSet | undefined {
   const lists = c.set('list')
-  const leafHeight = (c.has('color') ? 48 : 43) + (lists ? 13 : 0)
+  const leafHeight = (c.has('color') ? 48 : 43) + (lists ? 13 : 0) + (marks.any ? 17 : 0)
   const plan = floorPlan(c, c.width, c.height, { leafHeight, grow: true })
   const s = plan.scale
   const ox = (c.width - plan.width * s) / 2,
@@ -160,12 +166,13 @@ function drawBoxes(
   const tiny = Math.max(small * 0.76, c.text.floor / s, Math.min(small * 0.92, (small * narrow) / wide))
   const room = (p: Place) => ({
     width: p.width - 10,
-    height: p.height - 6 - (values ? small : 0) - (second ? small * 1.1 : 0),
+    height:
+      p.height - 6 - (values ? small : 0) - (second ? small * 1.1 : 0) - (marks.any ? small * 1.4 : 0),
     min: 10,
     scale: s,
   })
   const size = nameSize(c, plan, 12, (node) => c.names(node), room)
-  const marks = plan.places.map((p) => {
+  const boxes = plan.places.map((p) => {
     const { node, x, y, width: w, height: h } = p
     const hue = c.color(node)
     const box = { x: ox + x * s, y: oy + y * s, width: w * s, height: h * s }
@@ -175,24 +182,27 @@ function drawBoxes(
       const fit = c.name(node, { ...room(p), max: size })
       const own = second?.items.filter((i) => i.nodes.includes(node)).map((i) => i.name)
       const below = own?.length ? c.text.cut(own.join(', '), tiny, w - 8) : undefined
+      const signs = marks.row(node, x + w / 2, y + h - small * 0.95, small * 0.9, w - 6)
+      const middle = y + (h - (signs ? small * 1.35 : 0)) / 2
       const extra = (shown ? small : 0) + (below ? small * 1.1 : 0)
       return c.cap(
         node,
         box,
         {},
         rect(x + 0.5, y + 0.5, w - 1, h - 1, { rx: 4, fill, stroke: c.tint(hue, 0.55) }),
-        c.block(x + w / 2, y + h / 2 - extra / 2, fit, { fill: c.on(fill) }),
+        c.block(x + w / 2, middle - extra / 2, fit, { fill: c.on(fill) }),
         shown &&
-          c.label(x + w / 2, y + h / 2 + (fit.height - extra) / 2 + small * 1.05, shown, small, {
+          c.label(x + w / 2, middle + (fit.height - extra) / 2 + small * 1.05, shown, small, {
             'text-anchor': 'middle',
             'font-weight': 700,
             fill: c.on(fill),
           }),
         below &&
-          c.label(x + w / 2, y + (h + fit.height + extra) / 2 - small * 0.05, below, tiny, {
+          c.label(x + w / 2, middle + (fit.height + extra) / 2 - small * 0.05, below, tiny, {
             'text-anchor': 'middle',
             fill: c.on(fill),
           }),
+        signs,
       )
     }
     const top = p.depth === 1
@@ -232,7 +242,7 @@ function drawBoxes(
   c.add(
     g(
       { transform: 'translate(' + ox.toFixed(2) + ' ' + oy.toFixed(2) + ') scale(' + s.toFixed(4) + ')' },
-      ...marks,
+      ...boxes,
     ),
   )
   return second

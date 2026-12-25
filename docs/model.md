@@ -147,7 +147,7 @@ The [contact map](views.md#contact-map), the [shock wave](views.md#shock-wave) a
 
 ## Sets
 
-A set is a list of things that use or change capabilities. CapViz knows six roles: `products`, `journeys`, `systems`, `programmes`, `units` and `goals`. A unit is a part of the organisation, such as an owner or a team. A goal is a strategic goal, with the capabilities that it needs. You can also add sets of your own, and use them in [a view of your own](custom-views.md).
+A set is a list of things that use or change capabilities. CapViz knows nine roles: `products`, `journeys`, `systems`, `programmes`, `units`, `goals`, `issues`, `risks` and `policies`. A unit is a part of the organisation, such as an owner or a team. A goal is a strategic goal, with the capabilities that it needs. An issue is a pain point. The [map](views.md#capability-map) shows the last three as signs on the boxes. You can also add sets of your own, and use them in [a view of your own](custom-views.md).
 
 ```json
 {
@@ -228,7 +228,8 @@ A sheet has one row for each capability. You can paste the rows in [Atlas](https
 
 **The other columns.**
 
-- Owner, Systems (or Tools), Products, Journeys, Projects and Goals become sets. Put a semicolon between two names. For a journey, a number gives the position: `Book a flight (2)`.
+- Owner, Systems (or Tools), Products, Journeys, Projects, Goals, Pain points, Risks and Policies become sets. Put a semicolon between two names: `Late data; High cost`. For a journey, a number gives the position: `Book a flight (2)`.
+- A different column also becomes a set, when a cell has more than one name and a name comes back in another cell: `Denmark; Sweden`. A column such as Comment stays a text.
 - Needs becomes links. `Aircraft Assignment (6 h)` has a delay of 6 hours. You can also write `2 d` for days. Between two capabilities, a comma also works.
 - When two domains have a capability with the same name, write the domain before it: `Engineering / Planning`. An ID also works. Without them, CapViz takes the nearest one, and tells you.
 - All other columns become attributes. The name of a column can have the unit or the scale: `Cost (million euro)`, `Maturity (1-5)`. An amount of money such as `Yearly run (kDKK)` is the cost, when it is the only one. `How good are we?` is the maturity.
@@ -324,6 +325,9 @@ const model = await fromArchimate(readFileSync('architecture.xml'))
 | Application component or service, system software, node | Systems, in layers |
 | Business actor, business role | Units |
 | Product, work package | Products, programmes |
+| Goal, outcome | Goals |
+| Assessment | Issues, which are the pain points |
+| Principle, requirement, constraint | Policies |
 | Value stream with its stages | A journey |
 | Property | An attribute, in the same way as a column of a sheet |
 

@@ -786,6 +786,26 @@ function byComma(cells: readonly string[], role: string | undefined) {
   )
 }
 
+const grade =
+  /^(very |extremely )?(high|medium|moderate|low|critical|red|amber|yellow|green|yes|no|høj|mellem|lav|ja|nej|hoch|mittel|niedrig|nein)$/i
+/** A column such as `Risks` can hold a grade for each capability, and not a list of names. */
+const onlyGrades = (role: string | undefined, cells: readonly string[]) =>
+  ['issues', 'risks', 'policies'].includes(role ?? '') && cells.every((c) => blank.test(c) || grade.test(c))
+
+/**
+ * True for a list of names in a column that CapViz does not know, such as `Countries`. A cell has more than one
+ * name, and a name comes back in another cell. A text for a reader has no such names.
+ */
+function namesComeBack(key: string, cells: readonly string[]): boolean {
+  if (prose.test(plain(key)) || !cells.some((c) => usual.test(c.trim()))) return false
+  const seen = new Map<string, number>()
+  for (const cell of cells)
+    for (const name of new Set(parts(cell).map(plain))) seen.set(name, (seen.get(name) ?? 0) + 1)
+  return (
+    [...seen.values()].some((n) => n > 1) && cells.every((c) => parts(c).every((name) => name.length <= 60))
+  )
+}
+
 interface Entry {
   name: string
   number?: number
@@ -843,7 +863,8 @@ export function withLists(
               ...(number === undefined ? {} : { delay: number * hours! }),
             })
     } else {
-      if (!list && (!role || (guessRole(key, undefined) && !setNames.includes(plain(key))))) continue
+      const clear = !!role && (setNames.includes(plain(key)) || !guessRole(key, undefined))
+      if (!list && (clear ? onlyGrades(role, cells) : !namesComeBack(key, cells))) continue
       const split = list ? (t: string) => t.split(';') : byComma(cells, role) ? commas : undefined
       const items = new Map<string, { id: string; number: number }[]>()
       own.forEach((n, i) => {
@@ -854,7 +875,8 @@ export function withLists(
       sets[list?.id ?? slug(key)] = {
         // `Owner` becomes `Owners`. A word of another language that stands for more than one keeps its form.
         label:
-          list?.label ?? (/(s|ed|by)$/i.test(key) || guessRole(key, undefined, setRoles) ? key : key + 's'),
+          list?.label ??
+          (!role || /(s|ed|by)$/i.test(key) || guessRole(key, undefined, setRoles) ? key : key + 's'),
         ...(role ? { role } : {}),
         items: [...items].map(([name, steps]) => ({
           id: slug(name),

@@ -16,6 +16,7 @@ There are now 49 views, and all earlier ones are still here. In a large model, t
 
 **The map**
 
+- **Pain points, risks, projects, policies and goals on the map.** Give your sheet a column with one of these names. Each kind has its own sign with a count. Choose one kind, and each thing gets a number, with its name in the legend. The map also tells which capability has the most, and where a pain point or a risk has no project.
 - **A wall map.** For a large model, the [map](docs/views.md#capability-map) uses the full page and does not cut a name. The invented bank with 3,073 capabilities has all five levels on A0, four levels on A1, and three levels on A2 and A3.
 - **Your own limits for red, amber and green.** [`bands`](docs/library.md#limits-for-red-amber-and-green) gives them in the model, in `draw`, in `mount` and in the element. The legend and a sentence use the same limits.
 - **Your own colours.** `color` on a domain is its colour in all views. In a sheet, it is a column with the name Colour.
@@ -23,7 +24,8 @@ There are now 49 views, and all earlier ones are still here. In a large model, t
 
 **The model**
 
-- The new role `goals` for a set of strategic goals. A column with the name Goals or Objectives becomes one.
+- The new roles `goals`, `issues` (pain points), `risks` and `policies` for sets. A column with such a name becomes one, and so do the goals, assessments, principles and requirements of an ArchiMate file.
+- A column with lists of names, such as `Denmark; Sweden`, becomes a set, also when CapViz does not know its name.
 - `atlas.overall`, `atlas.wide` and `atlas.crossing`.
 
 **Corrected**
