@@ -136,9 +136,13 @@ export interface Purpose {
 
 /** A part of a filter, such as `maturity<3`. */
 export interface Condition {
-  /** The id of a measure or a set, or `gap`, `name`, `id`, `level` or `domain`. */
+  /**
+   * The id of a measure or a set, or `gap`, `name`, `id`, `level`, `domain`, `in` (inside a group on any level),
+   * `parent`, `needs` or `supplies`.
+   */
   column: string
   sign: '=' | '!=' | '<' | '<=' | '>' | '>=' | '~'
+  /** One value, names with `or` between them, `highest 10` for a rank, or an empty text for no value. */
   value: string | number
   /** In words, such as `maturity below 3`. */
   says: string
@@ -160,4 +164,6 @@ export interface Found {
   /** How many capabilities CapViz looked at, and how many of them have no value for a condition. */
   of: number
   unknown: number
+  /** When nothing fits because a name is not in the data: `There is no domain Paymnts. Did you mean Payments?` */
+  help?: string
 }

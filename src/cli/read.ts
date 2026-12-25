@@ -1,10 +1,14 @@
 import { basename } from 'node:path'
-import { overview } from '../capviz.js'
+import { columnOf, month, valuesOf } from '../answer/filter-columns.js'
+import { choose, testsOf } from '../answer/filter-read.js'
+import type { Test } from '../answer/filter-read.js'
+import { tieText, urgent } from '../answer/filter.js'
+import { ModelError, overview } from '../capviz.js'
 import type { Atlas, CapabilityNode, Measure } from '../capviz.js'
 import type { Input } from './args.js'
-import { capability, columnsOf, measureOf, nearest, open, setOf } from './files.js'
+import { capability, measureOf, nearest, open } from './files.js'
 import type { Source } from './files.js'
-import { Fail, exits, line, listed, many, meant, number, percent, plain, run, some } from './kit.js'
+import { Fail, exits, line, listed, many, number, percent, plain, run, some } from './kit.js'
 import type { Result } from './kit.js'
 import { contents, readAs } from './shape.js'
 
@@ -216,9 +220,6 @@ export const insert = (words: readonly string[], ...more: string[]) => [
   ...more,
   ...words.slice(1),
 ]
-
-/** Months since the year 0 as a date, for the mean of some dates. */
-const month = (v: number) => `${Math.floor(v / 12)}-${String((Math.floor(v) % 12) + 1).padStart(2, '0')}`
 
 /** A value as a person reads it, without its unit. */
 function valueOf(atlas: Atlas, m: Measure, node: CapabilityNode): unknown {
@@ -442,127 +443,48 @@ interface Field {
   of: (node: CapabilityNode) => unknown
 }
 
-/** One column of a query: a fact about the tree, an attribute, a set or the gap to the target. */
-function fieldOf(source: Source, word: string): Field {
-  const { atlas, words } = source
-  const facts: Record<string, Field['of']> = {
-    id: (n) => n.id,
-    name: (n) => n.name,
-    level: (n) => n.depth,
-    domain: (n) => n.domain.name,
-    parent: (n) => n.parent?.name,
-    needs: (n) => atlas.links.filter((l) => l.to === n).length,
-    supplies: (n) => atlas.links.filter((l) => l.from === n).length,
-  }
-  if (Object.hasOwn(facts, word)) return { key: word, title: word, of: facts[word] }
-  const m = measureOf(atlas, word)
-  if (m)
-    return {
-      key: m.id,
-      title: m.label + (m.unit ? ` (${m.unit})` : ''),
-      ...(m.type === 'number' && { add: m }),
-      of: (n) => valueOf(atlas, m, n),
-    }
-  const s = setOf(atlas, word)
-  if (s)
-    return {
-      key: s.id,
-      title: s.label,
-      of: (n) => {
-        const items = s.items.filter((i) => i.nodes.includes(n)).map((i) => i.name)
-        return items.length ? items : undefined
-      },
-    }
-  const [now, target] = [measureOf(atlas, 'maturity'), measureOf(atlas, 'target')]
-  if (/^(gap|target\s*-\s*maturity)$/i.test(word)) {
-    if (!now || !target)
-      throw new Fail(
-        'unknown-column',
-        `gap is the target minus the maturity, and the model has no ${now ? 'target' : 'maturity'}. If a column holds it, name it with --role "${now ? 'target' : 'maturity'}=NAME OF THE COLUMN"`,
-        [run('inspect', ...words)],
-        exits.data,
-      )
-    return {
-      key: 'gap',
-      title: `gap (${target.label} - ${now.label})`,
-      add: { label: 'Gap', aggregate: 'mean' },
-      of: (n) => {
-        const [a, b] = [atlas.number(now, n), atlas.number(target, n)]
-        return a === undefined || b === undefined ? undefined : Math.round((b - a) * 100) / 100
-      },
-    }
-  }
-  throw new Fail(
-    'unknown-column',
-    `There is no column ${word}.${meant(word, [...Object.keys(facts), 'gap', ...columnsOf(atlas)], 40)}`,
-    [run('inspect', ...words)],
-    exits.data,
-  )
-}
-
-/** The values of a column in some words, for a person who asked for a value that is not there. */
-function valuesOf(atlas: Atlas, field: Field): string {
-  const all = atlas.leaves.flatMap((n) => [field.of(n)].flat()).filter((v) => v !== undefined)
-  const numbers = all.filter((v) => typeof v === 'number')
-  if (!all.length) return 'no values'
-  if (numbers.length === all.length)
-    return `${number2(Math.min(...numbers))} to ${number2(Math.max(...numbers))}`
-  return some([...new Set(all.map((v) => line(v)))].sort(), 10)
-}
-
-interface Test {
-  field: Field
-  fits: (node: CapabilityNode) => boolean
-}
-/** A test such as `maturity<3`, `owner=Finance` or `cost!=`. */
-function testOf(source: Source, text: string): Test {
-  const [, name, sign, said] = /^(.+?)\s*(<=|>=|!=|=|<|>|~)\s*(.*)$/.exec(text) ?? []
-  // `owner='Finance'` and `owner=''` are the same as without the quotes, and `(none)` is how an answer writes no value.
-  const wish = said?.replace(/^(['"])(.*)\1$/, '$2').replace(/^\(none\)$/, '')
-  if (!name)
-    throw new Fail(
-      'wrong-value',
-      `--where needs a column, a sign and a value, such as "maturity<3". The signs are = != < <= > >= ~. It is ${text}`,
-      [run('help', 'query')],
-    )
-  const field = fieldOf(source, name)
-  const w = plain(wish)
-  if (sign === '=' || sign === '!=' || sign === '~') {
-    const same = (v: unknown) =>
-      typeof v === 'number' && wish.trim() !== '' && Number.isFinite(Number(wish))
-        ? v === Number(wish)
-        : sign === '~'
-          ? plain(String(v)).includes(w)
-          : plain(String(v)) === w
-    const fits = (n: CapabilityNode) => {
-      const v = field.of(n)
-      const yes = !wish ? v === undefined : v !== undefined && [v].flat().some(same)
-      return sign === '!=' ? !yes : yes
-    }
-    return { field, fits }
-  }
-  const date = /^\d{4}(-\d\d){0,2}$/.test(wish) && !Number.isInteger(field.of(source.atlas.leaves[0]))
-  if (!date && !(wish && Number.isFinite(Number(wish))))
-    throw new Fail('wrong-value', `The sign ${sign} needs a number or a date, and not "${wish}"`, [
-      run('help', 'query'),
-    ])
-  const type = date ? 'string' : 'number'
-  // A column with words such as High and Low would give no capability, and that is not the answer.
-  if (!source.atlas.leaves.some((n) => typeof field.of(n) === type))
-    throw new Fail(
-      'wrong-value',
-      `${field.title} has no ${date ? 'dates' : 'numbers'}, so ${sign} does not work. It has: ${valuesOf(source.atlas, field)}. Use = or ~`,
-      [run('help', 'query')],
+/** An error of the filter, with the commands that help. */
+function failed(error: unknown, words: readonly string[]): unknown {
+  if (!(error instanceof ModelError)) return error
+  const { code, message, id } = error
+  const role = `If a column holds it, name it with --role "${id}=NAME OF THE COLUMN"`
+  if (code === 'unknown-column' || code === 'no-gap')
+    return new Fail(
+      'unknown-column',
+      code === 'no-gap' ? `${message}. ${role}` : message,
+      [run('inspect', ...words)],
       exits.data,
     )
-  const fits = (n: CapabilityNode) => {
-    const v = field.of(n)
-    if (typeof v !== type) return false
-    // The first of June is not after 2026-06, so only the same number of letters counts.
-    const [a, b] = date ? [(v as string).slice(0, wish.length), wish] : [v as number, Number(wish)]
-    return sign === '<' ? a < b : sign === '<=' ? a <= b : sign === '>' ? a > b : a >= b
+  if (code === 'wrong-value')
+    return new Fail(code, message.replace(/^A filter needs/, '--where needs'), [run('help', 'query')])
+  if (code === 'wrong-column') return new Fail('wrong-value', message, [run('help', 'query')], exits.data)
+  return error
+}
+
+/** One column of a query: a fact about the tree, an attribute, a set or the gap to the target. */
+function fieldOf({ atlas, words }: Source, word: string): Field {
+  try {
+    const { key, title, of, measure, set } = columnOf(atlas, word)
+    if (measure)
+      return {
+        key,
+        title,
+        ...(measure.type === 'number' && { add: measure }),
+        of: (n) => valueOf(atlas, measure, n),
+      }
+    if (key !== 'gap') return { key, title: set ? title : key, of }
+    return {
+      key,
+      title: title.replace('Gap', 'gap'),
+      add: { label: 'Gap', aggregate: 'mean' },
+      of: (n) => {
+        const v = of(n)
+        return typeof v === 'number' ? Math.round(v * 100) / 100 : v
+      },
+    }
+  } catch (error) {
+    throw failed(error, words)
   }
-  return { field, fits }
 }
 
 export async function query(input: Input): Promise<Result> {
@@ -573,15 +495,13 @@ export async function query(input: Input): Promise<Result> {
     atlas: level === undefined ? whole.atlas : whole.atlas.with({ ...whole.atlas.options, level }),
   }
   const { atlas, words } = source
-  const tests = input
-    .list('where')
-    .flatMap((w) => {
-      // `gap>=1 and importance>=4` is two tests. A name can have the word too, such as `units=Risk and control`.
-      const parts = w.split(/\s+(?:and|&&)\s+/i)
-      return parts.every((p) => /[<>=~]/.test(p)) ? parts : [w]
-    })
-    .map((w) => testOf(source, w))
-  const found = atlas.leaves.filter((n) => tests.every((t) => t.fits(n)))
+  let tests: Test[]
+  try {
+    tests = input.list('where').flatMap((w) => testsOf(atlas, w))
+  } catch (error) {
+    throw failed(error, words)
+  }
+  const { nodes: found, ties } = choose(atlas, tests, urgent(atlas, tests))
   // A list that is a little longer than the limit is complete, so that nobody asks for the last rows.
   const usualLimit = (rows: number) => input.number('limit') ?? (rows <= 40 ? 40 : 25)
   const sorts = input.list('sort').map((w) => ({ down: w.startsWith('-'), wish: w.replace(/^-/, '') }))
@@ -592,7 +512,7 @@ export async function query(input: Input): Promise<Result> {
   // A row shows what it was chosen and sorted by.
   const same = (a: string, b: string) => fieldOf(source, a).key === fieldOf(source, b).key
   if (!wanted.length && !by)
-    for (const w of [...tests.map((t) => t.field.key), ...sorts.map((s) => s.wish)])
+    for (const w of [...tests.map((t) => t.column.key), ...sorts.map((s) => s.wish)])
       if (!['id', 'name'].includes(w) && !names.some((n) => same(n, w))) names.push(w)
   // Rows of a group have no other values, so the sort needs its column there.
   if (by)
@@ -666,6 +586,7 @@ export async function query(input: Input): Promise<Result> {
         ? [heads.join(' | '), ...shown.map((r) => Object.values(r).slice(0, width).map(cell).join(' | '))]
         : []),
       ...rest(rows.length - shown.length, 'Use --limit.'),
+      ...ties.map(tieText),
       ...(shared
         ? [
             `${many(shared, 'capability is', 'capabilities are')} in more than one group, and count in each of them. So the groups together are more than the total below.`,
@@ -677,7 +598,10 @@ export async function query(input: Input): Promise<Result> {
               ? `${s.label}: ${number2(s.found)} of ${number2(s.all)} in total (${percent(s.all ? s.found / s.all : 0)})`
               : `${s.label}: ${number2(s.found)} is the mean here, and ${number2(s.all)} of all ${number(atlas.leaves.length)}${atlas.options.focus === undefined ? '' : ` in ${line(atlas.name)}`}`,
           )
-        : tests.map((t) => `${t.field.title} has: ${valuesOf(atlas, t.field)}`)),
+        : [
+            ...tests.map((t) => `${fieldOf(source, t.column.key).title} has: ${valuesOf(atlas, t.column)}`),
+            ...tests.flatMap((t) => t.help ?? []),
+          ]),
       ...readAs(whole),
     ].join('\n'),
     data: {
