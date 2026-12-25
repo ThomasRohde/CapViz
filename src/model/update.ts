@@ -776,9 +776,7 @@ class Planner {
       const back = this.dropped.has(id)
       const values = this.values1(t)
       // Something that the person removed, and that the file changed since then, is a decision.
-      const changed =
-        !!base &&
-        (base.name !== t.name || Object.entries(values).some(([k, v]) => !sameValue(v, base.input[k])))
+      const says = base ? this.since(base, t.name, home, values) : []
       const list = mine.byId.get(home)?.children ?? (home === '' ? mine.top.children : [])
       this.push(
         {
@@ -788,7 +786,7 @@ class Planner {
           name: t.name,
           path: pathTo(home),
           to: pathTo(home),
-          ...(back && { was: base?.name }),
+          ...(says.length && { says }),
           edits: [
             {
               do: 'add',
@@ -806,7 +804,7 @@ class Planner {
             }),
           ],
           needs: mine.byId.has(home) || home === '' ? [] : [key('added', home)],
-          by: back ? (changed ? 'both' : 'you') : this.dropped.has(home) ? 'both' : 'file',
+          by: back ? (says.length ? 'both' : 'you') : this.dropped.has(home) ? 'both' : 'file',
         },
         undefined,
       )
@@ -830,19 +828,9 @@ class Planner {
       for (const m of [...mine.all].reverse()) {
         if (to.has(m) || stay.has(m)) continue
         const base = old?.byId.get(m.id)
-        const touched =
-          !!base &&
-          (base.name !== m.name ||
-            (base.parent?.id ?? '') !== (m.parent?.id ?? '') ||
-            Object.keys({ ...base.input, ...m.input }).some(
-              (k) => !tree.has(k) && !sameValue(base.input[k], m.input[k]),
-            ))
-        // The person put something in this group, so the group is not only the business of the file.
-        const guests =
-          !!old &&
-          m.children.some(
-            (c) => !old.byId.has(c.id) || (to.has(c) && old.byId.get(c.id)!.parent?.id !== m.id),
-          )
+        const says = base
+          ? this.since(base, m.name, m.parent!.id, { ...blank(base.input), ...m.input }, true)
+          : []
         this.push(
           {
             key: key('removed', m.id),
@@ -850,9 +838,10 @@ class Planner {
             id: m.id,
             name: m.name,
             path: pathOf(m),
+            ...(says.length && { says }),
             edits: [{ do: 'remove', id: m.id }],
             needs: m.children.map((c) => key(to.has(c) ? 'moved' : 'removed', c.id)),
-            by: old ? (base ? (touched || guests ? 'both' : 'file') : 'you') : 'file',
+            by: old ? (base ? (says.length ? 'both' : 'file') : 'you') : 'file',
           },
           this.outside.has(m) ? 'outside' : undefined,
         )
@@ -951,6 +940,46 @@ class Planner {
         )
       }
   }
+
+  /** What is different from the last file on one capability, as short sentences. `own` is for the model itself. */
+  private since(base: Spot, name: string, home: string, values: Record<string, unknown>, own = false) {
+    const { mine, old, to } = this
+    const out = base.name === name ? [] : ['Name: ' + base.name + ' to ' + name]
+    if ((base.parent?.id ?? '') !== home) out.push('It has another place')
+    for (const [k, v] of Object.entries(values))
+      if (!tree.has(k) && !sameValue(base.input[k], v))
+        out.push(labelOf(k, mine.model.measures?.[k]) + ': ' + short(base.input[k]) + ' to ' + short(v))
+    if (!own) return out
+    // The person put something in this group, or gave it an owner or a link.
+    const guests = mine.byId
+      .get(base.id)!
+      .children.filter(
+        (c) => !old!.byId.has(c.id) || (to.has(c) && old!.byId.get(c.id)!.parent!.id !== base.id),
+      )
+    if (guests.length) out.push('Now with ' + listed(guests.map((c) => c.name)) + ' in it')
+    const had = this.ties[1].get(base.id)
+    const more = [...(this.ties[0].get(base.id) ?? [])].filter(([k]) => !had?.has(k))
+    if (more.length) out.push('Now with ' + listed(more.map(([, text]) => text)))
+    return out
+  }
+  /** The things of all sets and the links on each capability, now and in the last file. */
+  private get ties() {
+    return (this.tied ??= [this.mine, this.old!].map((f) => {
+      const out = new Map<string, Map<string, string>>()
+      const add = (id: string, k: string, text: string) =>
+        out.set(id, (out.get(id) ?? new Map()).set(k, text))
+      for (const [id, s] of Object.entries(f.model.sets ?? {}))
+        for (const it of s.items ?? [])
+          for (const c of it.capabilities ?? [])
+            add(target(c), key(id, itemKey(it)), String(it.name ?? it.id) + ' in ' + setLabel(id, s))
+      for (const l of f.model.links ?? []) {
+        add(l.from, key(l.from, l.to), 'a link to ' + f.byId.get(l.to)?.name)
+        add(l.to, key(l.from, l.to), 'a link from ' + f.byId.get(l.from)?.name)
+      }
+      return out
+    }))
+  }
+  private tied?: Map<string, Map<string, string>>[]
 
   private values() {
     const { mine, old, to } = this
@@ -1056,7 +1085,8 @@ class Planner {
         (middle >= 50 || middle <= 0.02)
       ) {
         const ask = key('scale', col)
-        const mine = changes.filter((c) => c.take)
+        // Also those that the person changed: a value in another unit is no conflict of its own.
+        const mine = changes.filter((c) => c.hold !== 'empty')
         for (const c of mine) Object.assign(c, { take: false, hold: 'question', ask })
         if (mine.length)
           this.questions.push({
@@ -1635,14 +1665,15 @@ const group = <T>(list: readonly T[], of: (x: T) => string) => {
   return out
 }
 
+const short = (v: unknown) => (empty(v) ? 'empty' : typeof v === 'object' ? 'other values' : String(v))
 /** Short sentences about new values of a thing. */
 const said = (before: Record<string, unknown>, values: Record<string, unknown>) =>
-  Object.keys(values).map((f) => {
-    const word = (v: unknown) => (empty(v) ? 'nothing' : typeof v === 'object' ? 'other values' : String(v))
-    return typeof values[f] === 'object'
+  Object.keys(values).map((f) =>
+    typeof values[f] === 'object'
       ? labelOf(f) + ' has other values'
-      : labelOf(f) + ': ' + word(before[f]) + ' to ' + word(values[f])
-  })
+      : labelOf(f) + ': ' + short(before[f]) + ' to ' + short(values[f]),
+  )
+const blank = (o: object) => Object.fromEntries(Object.keys(o).map((k) => [k, undefined]))
 
 /** The order of the steps counts only when they have an order. */
 function sameSteps(a: ItemInput['capabilities'], b: ItemInput['capabilities'], role: string | undefined) {
@@ -1861,17 +1892,30 @@ export function mergeModels(base: ModelInput, mine: ModelInput, theirs: ModelInp
 }
 
 /**
- * The base for the next update: what the files say until now, with the ids of the model. A part of the model that
- * this file does not talk about stays as it was in the last one. A question without an answer changes nothing, so
- * the next plan asks it again.
+ * The base for the next update: what the files say until now, with the ids of the model. `choices` is what the
+ * person decided: the key of a change, and true to take it. A conflict or a question without a decision changes
+ * nothing, so the next plan asks it again. A part of the model that this file does not talk about stays as it was
+ * in the last one, and so does a value with an empty cell in the file.
  */
-export function nextBase(mine: ModelInput, plan: UpdatePlan, base: ModelInput = mine): ModelInput {
+export function nextBase(
+  base: ModelInput,
+  plan: UpdatePlan,
+  choices: ReadonlyMap<string, boolean> = new Map(),
+): ModelInput {
   if (plan.scope.kind === 'list') return base
-  const open = new Set(
-    plan.questions.flatMap((q) => (q.kind === 'pair' ? [q.mine.id] : q.kind === 'gone' ? q.changes : [])),
-  )
+  const open = new Set<string>()
+  for (const q of plan.questions) if (q.kind === 'pair') open.add(q.mine.id)
+  for (const c of plan.changes)
+    if ((c.hold === 'conflict' || c.hold === 'question') && !choices.has(c.key))
+      open.add(c.kind === 'added' || c.kind === 'removed' ? c.id : c.key)
   const next = planUpdate(base, plan.file, { exact: true })
-  const said = next.changes.filter((c) => c.hold !== 'outside' && !open.has(c.id) && !open.has(c.key))
+  const said = next.changes.filter(
+    (c) =>
+      c.hold !== 'outside' &&
+      !open.has(c.id) &&
+      !open.has(c.key) &&
+      (c.hold !== 'empty' || choices.get(c.key)),
+  )
   return applyPlan(
     base,
     next,

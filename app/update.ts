@@ -101,6 +101,21 @@ interface Group {
   column?: string
   changes: PlannedChange[]
 }
+/** How many changes of each kind, such as `30 new` and `186 changed values`. */
+function tally(changes: readonly PlannedChange[]) {
+  const n = (...kinds: string[]) => changes.filter((c) => kinds.includes(c.kind)).length
+  const values = n('value', 'list')
+  const other = changes.length - values - n('added', 'removed', 'renamed', 'moved')
+  return [
+    n('added') && number(n('added')) + ' new',
+    n('removed') && number(n('removed')) + ' gone',
+    n('renamed') && number(n('renamed')) + ' renamed',
+    n('moved') && number(n('moved')) + ' moved',
+    values && plural(values, 'changed value'),
+    other && plural(other, 'other change'),
+  ].filter((x) => typeof x === 'string')
+}
+
 /** Rows with the same change, such as one owner in place of another. */
 interface Bundle {
   key: string
@@ -144,6 +159,8 @@ export class Update {
   private view: Mounted | null = null
   private timer = 0
   private busy = false
+  /** The map goes to a capability of the list, and it does not filter the list. */
+  private finding = false
   /** The controls that follow a tick, without a new drawing of the list. */
   private follow: (() => void)[] = []
   private list!: HTMLElement
@@ -158,6 +175,7 @@ export class Update {
       show: () => void
     },
   ) {
+    this.dialog.tabIndex = -1
     this.dialog.addEventListener('close', () => this.clear())
     this.dialog.addEventListener('keydown', (e) => this.key(e))
     // The user has a model, so a dropped file is probably the next version of it.
@@ -191,6 +209,8 @@ export class Update {
     this.dialog.replaceChildren(...children.filter((c) => c instanceof Node))
     if (!this.dialog.open) this.dialog.showModal()
     this.dialog.scrollTop = 0
+    // The element with the focus is gone, and the keys must stay in the dialog.
+    this.dialog.focus()
   }
   private closer() {
     return el(
@@ -709,6 +729,7 @@ export class Update {
       c.was === undefined
         ? null
         : 'In the last file: ' + (c.kind === 'moved' ? path(c.was) : none(c.was) ? 'empty' : word(c.was))
+    const about = c.label ?? (c.kind === 'moved' ? 'its place' : c.kind === 'renamed' ? 'its name' : '')
     const on = () => this.taken.has(c.key)
     const choose = (take: boolean) => () => {
       this.tick([c], take)
@@ -716,7 +737,7 @@ export class Update {
     }
     return this.asking(
       c,
-      el('p', {}, el('b', {}, c.name), c.label ? ', ' + c.label : ''),
+      el('p', {}, el('b', {}, c.name), about ? ', ' + about : ''),
       [place, was].filter(Boolean).join(' · ') || null,
       this.pick(1, 'Your change', yours, () => this.decided(c) && !on(), choose(false)),
       this.pick(2, 'The file', file, () => this.decided(c) && on(), choose(true)),
@@ -727,12 +748,9 @@ export class Update {
   private sides(c: PlannedChange): [Node | string, Node | string] {
     switch (c.kind) {
       case 'added':
-        return ['You removed it', 'It is still in ' + path(c.to)]
+        return ['You removed it', says('It changed', c) + '. It is in ' + path(c.to)]
       case 'removed':
-        return [
-          this.base && c.by === 'you' ? 'You added it' : 'You changed it, or something in it',
-          'It is gone',
-        ]
+        return [says('You changed it', c), 'It is gone']
       case 'moved':
         return [path(c.from), path(c.to)]
       case 'item':
@@ -763,7 +781,16 @@ export class Update {
     ) => {
       if (changes.length) out.push({ key, label, part, changes, ...more })
     }
-    const own = list.filter((c) => c.by !== 'you' && c.hold !== 'empty' && c.hold !== 'outside')
+    // What waits for a decision is with the decisions. A question about many changes also has them here.
+    const pairs = new Set(this.plan.questions.flatMap((q) => (q.kind === 'pair' ? [q.key] : [])))
+    const own = list.filter(
+      (c) =>
+        c.by !== 'you' &&
+        c.hold !== 'empty' &&
+        c.hold !== 'outside' &&
+        c.hold !== 'conflict' &&
+        !(c.hold === 'question' && pairs.has(c.ask!)),
+    )
     const of = (kind: PlannedChange['kind'], column?: string) =>
       own.filter((c) => c.kind === kind && (column === undefined || c.column === column))
     add('added', 'New', 'take', of('added'))
@@ -771,7 +798,11 @@ export class Update {
     add('renamed', 'Renamed', 'take', of('renamed'))
     add('moved', 'Moved', 'take', of('moved'))
     const seen = new Set<string>()
-    for (const q of columns.filter((x) => x.kind === 'attribute')) {
+    const isNumber = (k: string) => this.mine.measures.get(k)?.type === 'number'
+    const sorted = columns
+      .filter((x) => x.kind === 'attribute')
+      .sort((a, b) => Number(isNumber(b.mine)) - Number(isNumber(a.mine)))
+    for (const q of sorted) {
       if (seen.has(q.mine)) continue
       seen.add(q.mine)
       add('value\n' + q.mine, q.label + (q.new ? ', a new column' : ''), 'take', of('value', q.mine), {
@@ -816,7 +847,7 @@ export class Update {
       list.filter((c) => c.by === 'you'),
       {
         about:
-          'Only you changed these since the last file, so they stay. Tick the box to go back to the file.',
+          'Here your model is different from the last file, and the file did not change. So your model stays as it is. Tick the box to go back to the file.',
       },
     )
     return out
@@ -980,8 +1011,7 @@ export class Update {
 
   private row(c: PlannedChange, g: Group, short = false) {
     const real = this.rank.has(c.id) || c.kind === 'added'
-    const name = c.kind === 'item' || c.kind === 'set' || c.kind === 'link' ? c.name : c.name
-    const label = g.key === 'yours' && c.label ? c.name + ', ' + c.label : name
+    const label = g.key === 'yours' && c.label ? c.name + ', ' + c.label : c.name
     const about = c.path.length ? c.path.join(' / ') : null
     const what = short ? null : this.what(c, g)
     return el(
@@ -1013,9 +1043,9 @@ export class Update {
     const yours = g.key === 'yours'
     switch (c.kind) {
       case 'added':
-        return yours ? el('span', { class: 'up-step' }, 'You removed it') : null
+        return yours ? el('span', { class: 'up-step' }, 'Not in your model') : null
       case 'removed':
-        return yours ? el('span', { class: 'up-step' }, 'You added it') : null
+        return yours ? el('span', { class: 'up-step' }, 'Only in your model') : null
       case 'renamed':
         return step(null, el('span', {}, c.to as string))
       case 'moved': {
@@ -1064,20 +1094,16 @@ export class Update {
 
   // The page ---------------------------------------------------------------------------------------------------
 
-  /** One sentence with the numbers of the file. */
+  /** The answer in one sentence: what the file brings. */
   private says() {
     const { changes, scope } = this.plan
     const { origin } = this.session!.origin
-    const file = changes.filter((c) => c.by !== 'you' && c.hold !== 'empty' && c.hold !== 'outside')
-    const on = new Set(file.filter((c) => this.rank.has(c.id) || c.kind === 'added').map((c) => c.id))
-    if (!file.length)
-      return (
-        origin +
-        (scope.matched
-          ? ' has nothing new for the ' + caps(scope.matched) + ' that it has.'
-          : ' has no capability of this model.')
-      )
-    return origin + ' has ' + plural(file.length, 'change') + (on.size ? ' in ' + caps(on.size) : '') + '.'
+    const counts = tally(changes.filter((c) => c.take))
+    if (this.open_) counts.push(plural(this.open_, 'decision') + ' for you')
+    if (!counts.length)
+      return (scope.matched ? 'Nothing new in ' : 'No capability of this model is in ') + origin
+    const last = counts.pop()!
+    return (counts.length ? counts.join(', ') + ' and ' : '') + last + ' in ' + origin
   }
 
   private intro() {
@@ -1359,18 +1385,20 @@ export class Update {
       const open = this.open_
       wait.textContent = open
         ? open === 1
-          ? 'One decision is open. That part stays as it is.'
-          : number(open) + ' decisions are open. Those parts stay as they are.'
+          ? '1 open decision. That part stays as it is.'
+          : number(open) + ' open decisions. Those parts stay as they are.'
         : ''
     }
     count()
     this.follow.push(count)
+    const lead = el('p', { class: 'up-lead' }, this.says())
+    this.follow.push(() => (lead.textContent = this.says()))
     const lines = this.intro()
     const place = this.within === null ? undefined : (this.mine.full.find(this.within)?.name ?? null)
     this.list = el(
       'div',
       { class: 'up-list' },
-      el('p', { class: 'up-lead' }, this.says()),
+      lead,
       ...lines.map((s) => el('p', {}, s)),
       ...this.about(),
       this.decisions(),
@@ -1405,6 +1433,7 @@ export class Update {
         { class: 'up-map', 'aria-label': 'Where it changes' },
         el('p', { class: 'up-place' }, 'Where it changes. Double-click a part to see only its changes.'),
         stage,
+        el('ul', { class: 'up-key' }),
       )
       const swap = el(
         'button',
@@ -1440,11 +1469,29 @@ export class Update {
     }
   }
 
+  /** The signs of the map, with the number of changes that come in at all levels. */
+  private signs() {
+    const inside = this.within === null ? null : this.under(this.within)
+    const list = this.plan.changes.filter((c) => this.taken.has(c.key) && (inside?.has(c.id) ?? true))
+    const n = (...kinds: string[]) => number(list.filter((c) => kinds.includes(c.kind)).length)
+    this.dialog.querySelector('.up-key')?.replaceChildren(
+      ...[
+        ['added', n('added') + ' new'],
+        ['removed', n('removed') + ' gone'],
+        ['renamed', n('renamed') + ' renamed'],
+        ['moved', n('moved') + ' moved'],
+        ['value', n('value', 'list') + ' changed values'],
+        ['inside', 'Changes below'],
+      ].map(([kind, text]) => el('li', { 'data-sign': kind }, text)),
+    )
+  }
+
   /** The user opened a part of the map. The list shows only the changes in it. */
   private inside(id: string | null) {
-    if (this.within === id) return
+    if (this.finding || this.within === id) return
     this.within = id
     this.draw()
+    this.list.querySelector('.up-within')?.scrollIntoView({ block: 'start' })
   }
 
   /** Show a capability on the map. One that goes, or that stays out, is not there. */
@@ -1457,16 +1504,19 @@ export class Update {
       return undefined
     }
     const id = atlas.find(c.id) ? c.id : up(c.id)
+    // The list stays as it is, because the user is in it.
+    this.finding = true
     if (id) this.view.reveal(id)
+    this.finding = false
     this.dialog.classList.add('mapped')
     this.dialog.querySelector('.up-swap')?.setAttribute('aria-pressed', 'true')
   }
 
   /** Make the model that the choice gives, and show it on the map with its totals. */
   private result(stage?: HTMLElement) {
-    const { baseline: _, lastFile: __, ...before } = this.work.model
     const next = applyPlan(this.work.model, this.plan, this.taken)
-    const model: ModelInput = { ...next, baseline: before }
+    const model: ModelInput = { ...next, baseline: bare(this.work.model) }
+    this.signs()
     const atlas = createAtlas(model, this.work.atlas.options.root ? { root: true } : {})
     this.sums(atlas)
     const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
@@ -1476,6 +1526,7 @@ export class Update {
         view: 'redline',
         theme,
         fonts: 'atlas',
+        legend: false,
         fit: 'box',
         minWidth: 620,
         zoom: 'wheel',
@@ -1569,7 +1620,7 @@ export class Update {
                   ),
                   el('td', {}, l.before === undefined ? '' : number(l.before)),
                   el('td', {}, l.after === undefined ? '' : number(l.after)),
-                  el('td', {}, l.change || 'the same'),
+                  el('td', { class: !l.change && 'same' }, l.change || 'the same'),
                 ),
               ]
             : []
@@ -1600,9 +1651,9 @@ export class Update {
       let kept = false
       if (!list) {
         // The file itself, without the changes of the user, is the base for the next update.
-        const base = nextBase(mine, plan, this.base?.model)
-        const { baseline: __, lastFile: ___, ...file } = base
-        const own = planUpdate(file, next, { exact: true, whole: true }).changes.length > 0
+        const base = nextBase(this.base?.model ?? mine, plan, this.session!.touched)
+        const file = bare(base)
+        const own = JSON.stringify(file) !== JSON.stringify(bare(next))
         const v = await work.keep(
           own ? origin.origin + ', as it came' : origin.origin,
           'import',
@@ -1760,6 +1811,9 @@ export class Update {
   }
 }
 
+/** The model without what Atlas keeps in it. */
+const bare = ({ baseline: _, lastFile: __, ...model }: ModelInput): ModelInput => model
+const says = (text: string, c: PlannedChange) => [text, ...(c.says ?? [])].join('. ')
 const step = (from: Node | null, to: Node) =>
   el('span', { class: 'up-step' }, from, el('i', { class: 'up-to', role: 'img', 'aria-label': 'to' }), to)
 

@@ -313,8 +313,9 @@ test('all changes give the file, no change gives the model, and one change is po
       }
       // The same file again has nothing new.
       const done = applyPlan(mine, plan, 'all')
+      const choices = new Map(keys.map((k) => [k, true]))
       assert.deepEqual(
-        planUpdate(done, theirs, { base: nextBase(mine, plan), codes: plan.codes }).changes,
+        planUpdate(done, theirs, { base: nextBase(mine, plan, choices), codes: plan.codes }).changes,
         [],
         about,
       )
