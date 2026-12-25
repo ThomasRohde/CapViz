@@ -1,3 +1,4 @@
+import { levelEnd, shownCount } from '../model/count.js'
 import type { Item, ItemSet, Node } from '../model/types.js'
 import { g, n, path, rect } from '../scene/node.js'
 import type { Child, Mark } from '../scene/node.js'
@@ -80,8 +81,10 @@ export const spectrum = defineView({
     c.description =
       count(items.length, 'dark strip') +
       (items.length < all.length ? ' of ' + all.length : '') +
-      ' with a bright line for each capability of an item in ' +
+      ' for the items in ' +
       set.label +
+      '. Each bright line is a capability' +
+      levelEnd(c.atlas) +
       '. Strips with the same lines are beside each other.'
   },
 })
@@ -678,17 +681,19 @@ function findings(
   if (top.share <= 0)
     c.find(
       all.length === 2
-        ? names + ' have no capability in common.'
-        : 'No two of the ' + strips + ' have a capability in common.',
+        ? names + ' have no capability' + levelEnd(c.atlas) + ' in common.'
+        : 'No two of the ' + strips + ' have a capability' + levelEnd(c.atlas) + ' in common.',
     )
   else if (top.share > 0.9999)
-    c.find(names + ' have the same lines: ' + count(shared.length, 'capability') + '.', shared)
+    c.find(names + ' have the same lines: ' + shownCount(c.atlas, shared.length) + '.', shared)
   else
     c.find(
       names +
         ' share ' +
         percent(top.share) +
-        ' of their capabilities: ' +
+        ' of their capabilities' +
+        levelEnd(c.atlas) +
+        ': ' +
         shared.length +
         ' of ' +
         together(items, top) +

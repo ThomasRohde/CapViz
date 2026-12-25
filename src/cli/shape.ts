@@ -1,5 +1,6 @@
 import { overview, viewOf } from '../capviz.js'
 import type { Atlas, Measure, ItemSet, Scene, Support, View } from '../capviz.js'
+import { isDeep, levelsOf, modelCount, shownCount } from '../model/count.js'
 import type { Source } from './files.js'
 import { line, listed, many, number, percent, plain, run, some } from './kit.js'
 
@@ -107,7 +108,7 @@ const counted = new Set(['cost', 'maturity', 'target', 'importance', 'people', '
  */
 export function readAs({ atlas, kind, sheet, notes, words, beside }: Source): string[] {
   if (kind !== 'workbook' && kind !== 'table') return []
-  const { leaves, domains } = atlas
+  const { leaves } = atlas
   const measures = [...atlas.measures.values()].filter((m) => m.coverage > 0)
   const sets = [...atlas.sets.values()]
   // A column that has the name of its role needs no explanation.
@@ -142,8 +143,8 @@ export function readAs({ atlas, kind, sheet, notes, words, beside }: Source): st
       return said.length && said.length <= 4 ? [`${m.label}: ${said.join('; ')}.`] : []
     })
   return [
-    `Read: ${many(leaves.length, 'capability', 'capabilities')} in ${many(domains.length, atlas.topLevel)}` +
-      `${sheet ? ` from sheet ${sheet}` : ''}. ${known.length ? `Columns: ${known.join(', ')}` : 'No column has a role'}.` +
+    `Read: ${modelCount(atlas)}` +
+      `${sheet ? `${isDeep(atlas) ? ',' : ''} from sheet ${sheet}` : ''}. ${known.length ? `Columns: ${known.join(', ')}` : 'No column has a role'}.` +
       (free.length ? ` No role: ${some(free, 6)}.` : ''),
     ...(beside.length ? [`Text in the workbook: ${beside.join('; ')}.`] : []),
     ...remarks,
@@ -240,7 +241,12 @@ export function waiting(atlas: Atlas, all: readonly Support[] = overview(atlas))
 /** How much of a large model a drawing shows, in words. Without it, the drawing shows all. */
 export function levelOf({ atlas }: Scene): string | undefined {
   const level = Math.min(atlas.options.level ?? Infinity, atlas.levels.length)
-  const { leaves, levels } = atlas
-  if (level >= levels.length) return undefined
-  return `level ${level} of ${levels.length}: ${number(leaves.length)} of ${number(levels[levels.length - 1])} capabilities, with the values below them combined`
+  if (level >= atlas.levels.length) return undefined
+  return `${shownCount(atlas)} of ${levelsOf(atlas).last}${levelOption(atlas)}, with the values below them combined`
+}
+
+/** The parts of a focus are level 1 for `--level`, and the texts have the level in the model. So tell both. */
+export function levelOption({ options }: Atlas): string {
+  const { focus, level } = options
+  return focus === undefined || level === undefined ? '' : ` (--level ${level})`
 }

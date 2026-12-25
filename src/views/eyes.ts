@@ -1,3 +1,4 @@
+import { levelEnd, shownCount } from '../model/count.js'
 import type { Item, ItemSet, Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { circle, g, h, n, path, rect } from '../scene/node.js'
@@ -257,7 +258,9 @@ export const eyes = defineView({
       count(dark.length, 'pair') +
       ' of eyes in the dark ' +
       (dark.length === 1 ? 'shows a gap' : 'show gaps') +
-      ' without a programme.'
+      ' without a programme. Each pair is a capability' +
+      levelEnd(c.atlas) +
+      '.'
   },
 })
 
@@ -745,17 +748,19 @@ function tell(c: Context, { items, dark, calm, lit, waits, now }: Story) {
     )
   }
   if (order.length === 1)
-    c.find('No programme works on ' + order[0].node.short + ', which has a gap.', [order[0].node])
+    c.find(
+      '1 capability' + levelEnd(c.atlas) + ' has a gap and no programme: ' + order[0].node.short + '.',
+      [order[0].node],
+    )
   else if (order.length)
     c.find(
-      'No programme works on ' +
-        decimal(order.length) +
-        ' capabilities with a gap. The largest eyes: ' +
+      shownCount(c.atlas, order.length) +
+        ' have a gap and no programme. The largest eyes: ' +
         names(order.slice(0, 2)) +
         '.',
       order.map((w) => w.node),
     )
-  else c.find('A programme works on each capability with a gap.')
+  else c.find('A programme works on each capability' + levelEnd(c.atlas) + ' with a gap.')
   const done = lit.filter((w) => w.gap === 0)
   if (done.length && order.length)
     c.find(

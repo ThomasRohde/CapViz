@@ -1,3 +1,4 @@
+import { groupCount, groupWords } from '../model/count.js'
 import type { Item, Node } from '../model/types.js'
 import { line, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
@@ -196,6 +197,7 @@ export const loom = defineView({
       ],
     })
     busy.sort((a, b) => b.n - a.n)
+    const words: [string, string] = many ? [c.top, c.top + 's'] : groupWords(c.atlas)
     if (busy.length) {
       const top = busy.filter((b) => b.n === busy[0].n)
       c.find(
@@ -214,7 +216,8 @@ export const loom = defineView({
       )
       const who = [...new Set(busy.map((b) => b.col))]
       c.find(
-        count(who.length, many ? 'domain has' : 'group has', many ? 'domains have' : 'groups have') +
+        count(who.length, ...words) +
+          (who.length === 1 ? ' has' : ' have') +
           ' three programmes or more at the same time: ' +
           list(
             who.map((x) => x.short),
@@ -223,15 +226,14 @@ export const loom = defineView({
           '.',
         who,
       )
-    } else c.find('No group has three programmes at the same time.')
+    } else c.find('No ' + words[0] + ' has three programmes at the same time.')
     const calm = cols.filter((col) => !items.some((i) => touches(i, col)))
     if (calm.length) c.find('No programme changes ' + list(calm.map((x) => x.short)) + '.', calm)
     c.description =
       'A woven chart of ' +
       count(items.length, 'programme') +
       ' and ' +
-      cols.length +
-      (many ? ' domains' : ' groups') +
+      (many ? count(cols.length, ...words) : groupCount(c.atlas)) +
       ' over ' +
       count(rows.length, 'period') +
       '.'

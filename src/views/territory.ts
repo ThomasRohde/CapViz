@@ -1,3 +1,4 @@
+import { atLevel, levelEnd } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { line, path, rect } from '../scene/node.js'
@@ -293,27 +294,32 @@ export const territory = defineView({
     if (tone && leaves.length > 3) {
       const three = rank.slice(0, 3)
       c.find(
-        'The three largest areas have ' +
-          part(three.reduce((a, t) => a + t.v, 0)) +
-          ' of ' +
-          lower(m.label) +
-          ': ' +
-          list(
-            three.map(({ l }) => l.short + ' (' + lower(tone.label) + ' ' + tone.text(tone.of(l)) + ')'),
-          ) +
-          '.',
+        atLevel(
+          c.atlas,
+          'The three largest areas have ' +
+            part(three.reduce((a, t) => a + t.v, 0)) +
+            ' of ' +
+            lower(m.label) +
+            ': ' +
+            list(
+              three.map(({ l }) => l.short + ' (' + lower(tone.label) + ' ' + tone.text(tone.of(l)) + ')'),
+            ) +
+            '.',
+        ),
         three.map((t) => t.l),
       )
     }
-    c.find(
+    const most =
       (many ? 'Five capabilities take ' : 'One capability takes ') +
-        part(top.reduce((a, t) => a + t.v, 0)) +
-        ' of the total: ' +
-        list(
-          top.map((t) => t.l.short),
-          5,
-        ) +
-        '.',
+      part(top.reduce((a, t) => a + t.v, 0)) +
+      ' of the total: ' +
+      list(
+        top.map((t) => t.l.short),
+        5,
+      ) +
+      '.'
+    c.find(
+      c.findings.length ? most : atLevel(c.atlas, most),
       top.map((t) => t.l),
     )
     const first = [...domains].sort((a, b) => (m.of(b) ?? 0) - (m.of(a) ?? 0))[0]
@@ -336,6 +342,11 @@ export const territory = defineView({
       items: [],
     })
     if (tone) c.scaleLegend(tone)
-    c.description = 'A map. Each capability has an area in proportion to its ' + lower(m.label) + '.'
+    c.description =
+      'A map. Each capability' +
+      levelEnd(c.atlas) +
+      ' has an area in proportion to its ' +
+      lower(m.label) +
+      '.'
   },
 })

@@ -1,3 +1,4 @@
+import { shareOf, shownCount } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { clamp, range } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
@@ -247,7 +248,8 @@ export const circuit = defineView({
     tell(c, work, level, high, top, wait)
     c.description =
       'A circuit board. ' +
-      count(p.chips.length, 'capability is a chip', 'capabilities are chips') +
+      shownCount(c.atlas, p.chips.length) +
+      (p.chips.length === 1 ? ' is a chip' : ' are chips') +
       ' round a processor. ' +
       top.length +
       ' of them can start now.'
@@ -820,12 +822,7 @@ function tell(
           ? top.length + ' of them ' + (top.length === 1 ? 'is' : 'are') + ' ready.'
           : 'None of them is ready.'
   c.find(
-    'AI can do ' +
-      share100(work, high) +
-      ' or more of the work in ' +
-      count(all, 'capability') +
-      '. ' +
-      state,
+    'AI can do ' + share100(work, high) + ' or more of the work in ' + shareOf(c.atlas, all) + '. ' + state,
     [...top, ...wait],
   )
   if (top.length) {

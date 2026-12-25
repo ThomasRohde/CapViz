@@ -1,3 +1,4 @@
+import { atLevel, levelEnd } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { circle, g, h, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
@@ -944,9 +945,12 @@ function report(
   const sum3 = size.text(cost(first))
   if (first.length)
     c.find(
-      first.length > 1
-        ? 'The first leaves to fall are ' + names + '. Together they ' + has[1] + ' ' + sum3 + '.'
-        : 'The first leaf to fall is ' + names + '. It ' + has[0] + ' ' + sum3 + '.',
+      atLevel(
+        c.atlas,
+        first.length > 1
+          ? 'The first leaves to fall are ' + names + '. Together they ' + has[1] + ' ' + sum3 + '.'
+          : 'The first leaf to fall is ' + names + '. It ' + has[0] + ' ' + sum3 + '.',
+      ),
       first,
     )
   if (fallen.length) {
@@ -991,7 +995,9 @@ function report(
   c.description =
     'A tree in autumn. Each of the ' +
     leaves.length +
-    ' leaves is a capability. ' +
+    ' leaves is a capability' +
+    levelEnd(c.atlas) +
+    '. ' +
     count(fallen.length, 'leaf', 'leaves') +
     (fallen.length === 1 ? ' is' : ' are') +
     ' on the ground, with ' +

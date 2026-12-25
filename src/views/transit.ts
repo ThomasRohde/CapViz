@@ -1,3 +1,4 @@
+import { atLevel, levelEnd } from '../model/count.js'
 import type { Item } from '../model/types.js'
 import { circle, path, rect } from '../scene/node.js'
 import { overlap, rounded } from '../scene/geometry.js'
@@ -279,15 +280,20 @@ export const transit = defineView({
       .filter(([, u]) => u.size > 1)
       .sort((a, b) => b[1].size - a[1].size)
       .map(([k, u]) => ({ node: byId.get(k)!, n: u.size }))
-    if (hubs.length)
+    const most = hubs.filter((q) => q.n === hubs[0].n).map((q) => q.node)
+    if (most.length)
       c.find(
-        hubs[0].node.short +
-          ' is on ' +
-          hubs[0].n +
-          ' of ' +
-          items.length +
-          ' journeys, more than any other.',
-        [hubs[0].node],
+        atLevel(
+          c.atlas,
+          list(most.map((x) => x.short)) +
+            (most.length === 1 ? ' is on ' : ' are each on ') +
+            hubs[0].n +
+            ' of ' +
+            items.length +
+            ' journeys. That is the most.',
+          true,
+        ),
+        most,
       )
     const risk = hubs.filter((q) => weak.has(q.node.id))
     if (risk.length)
@@ -295,7 +301,7 @@ export const transit = defineView({
         'Weak and on more than one journey: ' + list(risk.map((q) => q.node.short)) + '.',
         risk.map((q) => q.node),
       )
-    if (!hubs.length) c.find('No capability is on more than one journey.')
+    if (!hubs.length) c.find('No capability' + levelEnd(c.atlas) + ' is on more than one journey.')
     if (picked >= 0) {
       const nodes = stations(items[picked]).map((id) => byId.get(id)!)
       const bad = nodes.filter((l) => weak.has(l.id))
@@ -308,6 +314,12 @@ export const transit = defineView({
       )
     }
     c.description =
-      'A transit map with ' + count(items.length, 'journey') + ' and ' + count(uses.size, 'station') + '.'
+      'A transit map with ' +
+      count(items.length, 'journey') +
+      ' and ' +
+      count(uses.size, 'station') +
+      '. Each station is a capability' +
+      levelEnd(c.atlas) +
+      '.'
   },
 })

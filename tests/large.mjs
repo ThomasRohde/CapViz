@@ -48,20 +48,20 @@ try {
   const focus = (id) => page.waitForFunction((id) => window.atlasApp.view().focus === id, id)
 
   // The first level that fits, and one level more or less.
-  assert.match(await path(), /Levels 1 to 2 of 5\. 102 of 3,073 capabilities/)
+  assert.match(await path(), /90 capabilities at level 2 of 5\. 3,073 on all levels\./)
   await page.click('[aria-label="Show one level less"]')
-  assert.match(await path(), /Level 1 of 5\. 12 of 3,073/)
+  assert.match(await path(), /12 capabilities at level 1 of 5\. 3,073 on all levels\./)
   assert.equal(await at('levels'), '1')
   await still()
   await page.click('[aria-label="Show one level more"]')
   await still()
-  assert.match(await path(), /102 of 3,073/)
+  assert.match(await path(), /90 capabilities at level 2 of 5/)
 
   // Open with a double click, by the button and by the keys. Go up in the path, by the key and by Back.
   await page.mouse.dblclick(...(await spot('5.3')))
   await focus('5.3')
   await still()
-  assert.match(await path(), /Payments[\s/]+Card payments[\s\S]*43 capabilities/)
+  assert.match(await path(), /Payments[\s/]+Card payments[\s\S]*34 capabilities at the lowest level/)
   assert.equal(await at('focus'), '5.3')
   await page.locator('#stage-a .cv-path button', { hasText: 'Payments' }).first().click()
   await focus('5')

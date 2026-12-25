@@ -1,3 +1,4 @@
+import { allLevels, levelEnd, levelName } from '../model/count.js'
 import { hasLoop, rank, simulate } from '../model/simulate.js'
 import type { Outage, Simulation } from '../model/simulate.js'
 import type { Atlas } from '../model/atlas.js'
@@ -738,7 +739,10 @@ export const outage = defineView({
     const down = moment.down.length
     const bigSize = clamp(headH * 0.46, 34, 58)
     const under = [
-      'of ' + decimal(count) + (down === 1 ? ' is down' : ' are down'),
+      'of ' +
+        decimal(count) +
+        levelName(allLevels(c.atlas)).replace(/^(?=.)/, ' ') +
+        (down === 1 ? ' is down' : ' are down'),
       (start !== undefined
         ? 'at ' +
           clock(start + hour) +
@@ -797,12 +801,16 @@ export const outage = defineView({
         c.find(
           (place ? 'It is number ' + (place + 1) + ' of ' : 'It is the worst of ') +
             decimal(first.list.length) +
-            ' failures of the same length.',
+            ' failures of the same length' +
+            levelEnd(c.atlas) +
+            '.',
           nodesOf([source]),
         )
     })
     c.description =
-      'Bars on a line of time. Each bar is the time that one capability is down after ' +
+      'Bars on a line of time. Each bar is the time that one capability' +
+      levelEnd(c.atlas) +
+      ' is down after ' +
       s.faults[0].name +
       ' stops for ' +
       short(repaired) +

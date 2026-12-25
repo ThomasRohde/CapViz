@@ -1,3 +1,4 @@
+import { atLevel, levelEnd, shownCount } from '../model/count.js'
 import type { Item, ItemSet, Node } from '../model/types.js'
 import { g, h, line, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
@@ -803,15 +804,18 @@ function tell(
   landed: number,
   gate?: Node,
 ) {
-  const find = (text: string, nodes: readonly Node[] = []) =>
-    c.find(gate ? gate.short + ': ' + lower(text) : text, nodes)
+  const find = (text: string, nodes: readonly Node[] = []) => {
+    // The first sentence names the level of the picture.
+    const said = c.findings.length || text.includes(levelEnd(c.atlas)) ? text : atLevel(c.atlas, text)
+    c.find(gate ? gate.short + ': ' + lower(said) : said, nodes)
+  }
   const names = (rows: readonly Row[]) => list(rows.map((r) => r.node.short))
   const nodes = (rows: readonly Row[]) => rows.map((r) => r.node)
   if (grounded.length) {
     const first = grounded[0]
     const one = grounded.length === 1
     find(
-      count(grounded.length, 'capability') +
+      shownCount(c.atlas, grounded.length) +
         (one ? ' has' : ' have') +
         ' a gap and no programme. ' +
         (one ? 'It is ' : c.has('importance') ? 'The most important gap is ' : 'The largest gap is ') +
@@ -884,7 +888,7 @@ function tell(
   if (!open) find('Each capability with data is at its target.')
   c.description =
     'A board of arrivals. ' +
-    count(open, 'capability') +
+    shownCount(c.atlas, open) +
     (open === 1 ? ' has' : ' have') +
     ' a gap to the target, and ' +
     landed +

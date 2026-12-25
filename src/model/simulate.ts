@@ -1,4 +1,5 @@
 import { Atlas, createAtlas } from './atlas.js'
+import { allLevels, levelName } from './count.js'
 import { compile, fold, knots, run, toHours, toMinutes } from './outage.js'
 import type { Edge, Net, Run, Span, Stopped } from './outage.js'
 import { ModelError } from './types.js'
@@ -683,6 +684,8 @@ function findingsOf(s: Simulation, atlas: Atlas): SimulationFinding[] {
   }
   const own = new Set(s.faults.flatMap((f) => f.capabilities))
   const hit = outages.filter((o) => !own.has(o.id))
+  // The simulation uses the lowest level. In a deep model, the first sentence says so.
+  const level = levelName(allLevels(atlas)).replace(/^(?=.)/, ' ')
   const [first] = s.faults
   const what =
     s.faults.length === 1
@@ -693,7 +696,7 @@ function findingsOf(s: Simulation, atlas: Atlas): SimulationFinding[] {
       : 'If these ' + s.faults.length + ' things stop'
   find(
     hit.length
-      ? what + ', ' + others(hit.length) + (hit.length === 1 ? ' stops too.' : ' stop too.')
+      ? what + ', ' + others(hit.length) + level + (hit.length === 1 ? ' stops too.' : ' stop too.')
       : what + ', no other capability stops.',
     outages.map((o) => o.id),
   )

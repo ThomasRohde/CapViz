@@ -1,3 +1,4 @@
+import { levelEnd, shareOf } from '../model/count.js'
 import { circle, path } from '../scene/node.js'
 import { area, centroid, clamp } from '../scene/geometry.js'
 import { ramp } from '../scene/color.js'
@@ -205,11 +206,8 @@ export const sealevel = defineView({
       'At a market level of ' +
         m.text(level) +
         ', ' +
-        dry.length +
-        ' of ' +
-        leaves.length +
-        ' capabilities ' +
-        (dry.length === 1 ? 'stays' : 'stay') +
+        shareOf(c.atlas, dry.length) +
+        (dry.length === 1 ? ' stays' : ' stay') +
         ' above the water.',
       dry,
     )
@@ -230,6 +228,12 @@ export const sealevel = defineView({
         next,
       )
     c.description =
-      'Islands show the capabilities with a ' + lower(m.label) + ' above ' + m.text(level) + '.'
+      'Islands show the capabilities' +
+      levelEnd(c.atlas) +
+      ' with a ' +
+      lower(m.label) +
+      ' above ' +
+      m.text(level) +
+      '.'
   },
 })

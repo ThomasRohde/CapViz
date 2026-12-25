@@ -1,3 +1,4 @@
+import { atLevel, levelEnd, shownCount } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { circle, g, path, rect } from '../scene/node.js'
 import type { Child, Mark } from '../scene/node.js'
@@ -819,17 +820,20 @@ function report({ c, open, strong }: Field) {
   const wall = (l: Node) => strength(lead, l) ?? 0
   if (open.length) {
     c.find(
-      'A rival can break in at ' +
-        count(open.length, 'place') +
-        ', where important work has a ' +
-        lower(brief(lead)) +
-        ' below ' +
-        lead.text(c.range('limit')) +
-        (open.length > 1 ? '. The most open one is ' : '. It is ') +
-        open[0].short +
-        ': ' +
-        facts(c, open[0]) +
-        '.',
+      atLevel(
+        c.atlas,
+        'A rival can break in at ' +
+          count(open.length, 'place') +
+          ', where important work has a ' +
+          lower(brief(lead)) +
+          ' below ' +
+          lead.text(c.range('limit')) +
+          (open.length > 1 ? '. The most open one is ' : '. It is ') +
+          open[0].short +
+          ': ' +
+          facts(c, open[0]) +
+          '.',
+      ),
       open,
     )
     const by = c.atlas.domains
@@ -851,7 +855,9 @@ function report({ c, open, strong }: Field) {
       .filter((l) => lead.of(l) !== undefined)
       .sort((a, b) => wall(a) - wall(b))[0]
     c.find(
-      'No important capability has a wall below ' +
+      'No important capability' +
+        levelEnd(c.atlas) +
+        ' has a wall below ' +
         lead.text(c.range('limit')) +
         '.' +
         (thin ? ' The thinnest one is ' + thin.short + ': ' + facts(c, thin) + '.' : ''),
@@ -887,7 +893,7 @@ function report({ c, open, strong }: Field) {
     'The plan of a star fort. The walls show the ' +
     lower(lead.label) +
     ' of ' +
-    count(c.atlas.leaves.length, 'capability') +
+    shownCount(c.atlas) +
     '. ' +
     count(open.length, 'arrow') +
     (open.length === 1 ? ' shows' : ' show') +

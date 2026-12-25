@@ -1,3 +1,4 @@
+import { atLevel, levelEnd } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { circle, g, h, line, n, path, rect } from '../scene/node.js'
 import type { Child, Mark } from '../scene/node.js'
@@ -988,25 +989,30 @@ function report(c: Context, fruits: readonly Fruit[], picks: readonly Fruit[]) {
     c.top +
     ', with ' +
     count(fruits.length, 'fruit', 'fruits') +
-    '. The height is the effort and the size is the value of an improvement.'
+    '. Each fruit is a capability' +
+    levelEnd(c.atlas) +
+    '. Its height is the effort and its size is the value of an improvement.'
   for (const f of fruits) {
     const { given, taken } = shares([f], fruits, 1)
     c.note(f.node, 'Value', given + '% of all value')
     c.note(f.node, 'Effort', taken + '% of all effort')
   }
   if (!picks.length) {
-    c.find('No capability has a gap to its target.')
+    c.find('No capability' + levelEnd(c.atlas) + ' has a gap to its target.')
     return
   }
   const { given, taken } = shares(picks, fruits)
   c.find(
-    (picks.length === 1 ? 'Pick ' : 'Pick these first: ') +
-      list(picks.map((f) => f.node.short)) +
-      (picks.length === 1 ? ' first. It gives ' : '. They give ') +
-      given +
-      '% of the value for ' +
-      taken +
-      '% of the effort.',
+    atLevel(
+      c.atlas,
+      (picks.length === 1 ? 'Pick ' : 'Pick these first: ') +
+        list(picks.map((f) => f.node.short)) +
+        (picks.length === 1 ? ' first. It gives ' : '. They give ') +
+        given +
+        '% of the value for ' +
+        taken +
+        '% of the effort.',
+    ),
     picks.map((f) => f.node),
   )
   // The best ones by value for each unit of effort, until they give half of the value.

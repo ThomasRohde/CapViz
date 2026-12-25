@@ -1,3 +1,4 @@
+import { atLevel, levelEnd } from '../model/count.js'
 import { circle, line, path } from '../scene/node.js'
 import { mean, polar, ring } from '../scene/geometry.js'
 import { halo, known, lower, panel, ticks } from './parts.js'
@@ -206,15 +207,18 @@ export const iris = defineView({
     const largest = Math.max(0, ...wide.map((q) => q.gap))
     if (wide.length)
       c.find(
-        'The mean ' +
-          lower(now.label) +
-          ' is ' +
-          now.text(mean(have)) +
-          ' and the mean target is ' +
-          target.text(mean(goal)) +
-          '. The mean gap is ' +
-          now.text(mean(gaps.map((q) => q.gap))) +
-          '.',
+        atLevel(
+          c.atlas,
+          'The mean ' +
+            lower(now.label) +
+            ' is ' +
+            now.text(mean(have)) +
+            ' and the mean target is ' +
+            target.text(mean(goal)) +
+            '. The mean gap is ' +
+            now.text(mean(gaps.map((q) => q.gap))) +
+            '.',
+        ),
       )
     if (hot.size) c.find('Close these gaps first: ' + list([...hot].map((l) => l.short)) + '.', [...hot])
     const done = gaps.filter((q) => q.gap <= 0)
@@ -238,6 +242,8 @@ export const iris = defineView({
         wide.filter((q) => q.gap === largest).map((q) => q.l),
       )
     c.description =
-      'A radial chart. Each spoke is a capability. The solid part is the value now, and the pale part is the gap to the target.'
+      'A radial chart. Each spoke is a capability' +
+      levelEnd(c.atlas) +
+      '. The solid part is the value now, and the pale part is the gap to the target.'
   },
 })

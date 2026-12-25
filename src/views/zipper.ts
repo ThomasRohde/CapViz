@@ -1,3 +1,4 @@
+import { groupShare, groupWords } from '../model/count.js'
 import { verdict } from '../model/roles.js'
 import type { Verdict } from '../model/roles.js'
 import type { Node } from '../model/types.js'
@@ -210,11 +211,9 @@ export const zipper = defineView({
     })
     const of = (v: Verdict) => rows.filter((r) => r.v === v)
     c.find(
-      rows.length -
-        open +
-        ' of ' +
-        rows.length +
-        ' groups have a decision: ' +
+      groupShare(c.atlas, rows.length - open) +
+        (rows.length - open === 1 ? ' has' : ' have') +
+        ' a decision: ' +
         of('ours').length +
         ' ours, ' +
         of('theirs').length +
@@ -245,6 +244,9 @@ export const zipper = defineView({
         'Look again at ' + list(odd.map((x) => x.short)) + '. The decision is for the weaker side.',
         odd,
       )
-    c.description = 'Two organisations side by side. A zipper joins the groups that have a decision.'
+    c.description =
+      'Two organisations side by side. A zipper joins the ' +
+      groupWords(c.atlas)[1] +
+      ' that have a decision.'
   },
 })

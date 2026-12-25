@@ -1,7 +1,8 @@
+import { shareOf, shownCount } from '../model/count.js'
 import { path, rect } from '../scene/node.js'
 import { clamp, draw } from '../scene/geometry.js'
 import type { Point } from '../scene/geometry.js'
-import { decimal, defineView, list } from './view.js'
+import { count, decimal, defineView, list } from './view.js'
 import { groundOf } from '../scene/theme.js'
 import type { Node } from '../model/types.js'
 import { rowsOf } from './parts.js'
@@ -160,21 +161,28 @@ export const patchwork = defineView({
     const top = many.filter((m) => m.n === many[0].n && m.n > 1)
     if (top.length)
       c.find(
-        many[0].n + ' units do the same work here: ' + list(top.map((m) => m.l.short)) + '.',
+        many[0].n +
+          ' units do the same work in ' +
+          shownCount(c.atlas, top.length) +
+          ': ' +
+          list(top.map((m) => m.l.short)) +
+          '.',
         top.map((m) => m.l),
       )
     const one = many.filter((m) => m.n === 1)
     c.find(
-      one.length + ' of ' + leaves.length + ' capabilities have one owner.',
+      (top.length ? one.length + ' of ' + leaves.length + ' capabilities' : shareOf(c.atlas, one.length)) +
+        (one.length === 1 ? ' has' : ' have') +
+        ' one owner.',
       one.map((m) => m.l),
     )
     const none = many.filter((m) => !m.n)
     if (none.length)
       c.find(
-        none.length + ' capabilities have no owner.',
+        count(none.length, 'capability') + (none.length === 1 ? ' has' : ' have') + ' no owner.',
         none.map((m) => m.l),
       )
     c.description =
-      'A quilt of ' + leaves.length + ' patches. Colours show the units that do each capability.'
+      'A quilt with a patch for each of ' + shownCount(c.atlas) + '. Colours show the units that do it.'
   },
 })

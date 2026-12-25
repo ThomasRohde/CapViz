@@ -1,3 +1,4 @@
+import { levelEnd, shownCount } from '../model/count.js'
 import { rect } from '../scene/node.js'
 import type { Node } from '../model/types.js'
 import { count, defineView, list } from './view.js'
@@ -249,6 +250,7 @@ export const periodic = defineView({
         item.name +
           ' uses ' +
           count(item.nodes.length, 'element') +
+          levelEnd(c.atlas) +
           '. ' +
           (shared.length === item.nodes.length ? 'All' : shared.length || 'None') +
           ' of them ' +
@@ -274,10 +276,12 @@ export const periodic = defineView({
           count(none.length, 'element') + (none.length === 1 ? ' is' : ' are') + ' in no item of this set.',
           none.map((u) => u.l),
         )
-    } else
-      c.find(
-        'The model has ' + count(leaves.length, 'element') + ' in ' + count(groups.length, 'column') + '.',
-      )
-    c.description = 'A table of ' + leaves.length + ' capability elements in ' + groups.length + ' columns.'
+    } else c.find('The table has ' + shownCount(c.atlas) + ' in ' + count(groups.length, 'column') + '.')
+    c.description =
+      'A table with one element for each of ' +
+      shownCount(c.atlas) +
+      ', in ' +
+      count(groups.length, 'column') +
+      '.'
   },
 })

@@ -1,3 +1,4 @@
+import { groupCount, groupWords } from '../model/count.js'
 import { severity } from '../model/roles.js'
 import type { Item, Node } from '../model/types.js'
 import { g, n, path, rect } from '../scene/node.js'
@@ -332,6 +333,7 @@ export const bedrock = defineView({
         { label: 'No support', color: none },
       ],
     })
+    const words: [string, string] = many ? [c.top, c.top + 's'] : groupWords(c.atlas)
     const worst = [...weak].sort((a, b) => b[1].length - a[1].length)
     if (worst.length) {
       const most = worst.filter((x) => x[1].length === worst[0][1].length).map((x) => x[0])
@@ -346,11 +348,7 @@ export const bedrock = defineView({
         .map((it) => ({ it, on: columns.filter((x) => weak.get(x)?.includes(it)) }))
         .sort((a, b) => b.on.length - a.on.length)[0]
       c.find(
-        'Replace ' +
-          wide.it.name +
-          ' first. It carries ' +
-          count(wide.on.length, many ? 'domain' : 'group') +
-          '.',
+        'Replace ' + wide.it.name + ' first. It carries ' + count(wide.on.length, ...words) + '.',
         wide.on,
       )
     } else c.find('No layer is at the end of its support.')
@@ -365,14 +363,13 @@ export const bedrock = defineView({
           ', under ' +
           (wide.to - wide.from) +
           ' of ' +
-          count(columns.length, many ? 'domain' : 'group') +
+          count(columns.length, ...words) +
           '.',
       )
     c.description =
       'A cross section. ' +
-      columns.length +
-      (many ? ' domains' : ' groups') +
-      ' stand on ' +
+      (many ? count(columns.length, c.top) : groupCount(c.atlas)) +
+      (columns.length === 1 ? ' stands on ' : ' stand on ') +
       count(layers.length, 'layer') +
       ' of technology.'
   },

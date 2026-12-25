@@ -210,7 +210,7 @@ You do not have to write code for this. `mount` does four things:
 
 1. **It selects the level.** The view goes as deep as the names stay readable in this size. A larger element shows more. This is `detail: 'auto'`. A model with up to 200 capabilities keeps all its levels in most views.
 2. **It opens a part.** A double click, or Enter two times, opens a capability. The view shows what is inside, again at the best level.
-3. **It shows the path.** Above a model with more than 200 capabilities, a line tells where the reader is, which levels are visible and how many capabilities there are. The buttons + and − show one level more or less.
+3. **It shows the path.** Above a model with more than 200 capabilities, a line tells where the reader is, how many capabilities the picture shows, at which level, and how many the model has. The buttons + and − show one level more or less.
 4. **It finds hidden names.** `reveal(id)` goes to any capability of the full model.
 
 One view, the [deep map](views.md#deep-map), holds all levels on one sheet. More names come when the reader zooms in.

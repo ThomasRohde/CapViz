@@ -1,3 +1,4 @@
+import { shownCount } from '../model/count.js'
 import { circle, h, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { clamp, columns } from '../scene/geometry.js'
@@ -208,12 +209,13 @@ export const wordmap = defineView({
           },
         ],
       })
-    c.description = 'All names of the model as text, in ' + counted(domains.length, c.top) + '.'
+    c.description =
+      'The names of ' + shownCount(c.atlas) + ' as text, in ' + counted(domains.length, c.top) + '.'
     if (size) {
       const top = c.atlas.leaves.filter((l) => (size.part(l) ?? 0) >= 1)
       if (top.length)
         c.find(
-          counted(top.length, 'capability') +
+          shownCount(c.atlas, top.length) +
             (top.length === 1 ? ' has' : ' have') +
             ' the highest ' +
             size.label.toLowerCase() +
@@ -223,23 +225,20 @@ export const wordmap = defineView({
       const both = far.filter((l) => (size.part(l) ?? 0) >= 0.75)
       if (both.length)
         c.find(
-          'Start here. These are important and far from the target: ' +
+          'Start here. ' +
+            (top.length ? counted(both.length, 'capability') : shownCount(c.atlas, both.length)) +
+            (both.length === 1 ? ' is' : ' are') +
+            ' important and far from the target: ' +
             list(both.map((l) => l.short)) +
             '.',
           both,
         )
     } else if (far.length)
       c.find(
-        counted(far.length, 'capability') + (far.length === 1 ? ' is' : ' are') + ' far from the target.',
+        shownCount(c.atlas, far.length) + (far.length === 1 ? ' is' : ' are') + ' far from the target.',
         far,
       )
     if (!c.findings.length)
-      c.find(
-        'The model has ' +
-          counted(c.atlas.leaves.length, 'capability') +
-          ' in ' +
-          counted(domains.length, c.top) +
-          '.',
-      )
+      c.find('The model has ' + shownCount(c.atlas) + ' in ' + counted(domains.length, c.top) + '.')
   },
 })

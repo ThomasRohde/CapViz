@@ -1,3 +1,4 @@
+import { shareOf, shownCount } from '../model/count.js'
 import { g, h, path } from '../scene/node.js'
 import { clamp, draw } from '../scene/geometry.js'
 import { mix } from '../scene/color.js'
@@ -192,10 +193,9 @@ export const fog = defineView({
       (plus
         ? 'After ' + count(plus, 'month') + ' with no new assessments, '
         : 'In ' + month(c.atlas.today()) + ', ') +
-        clear.length +
-        ' of ' +
-        leaves.length +
-        ' values are still good.',
+        (clear.length === 1 ? 'the value of ' : 'the values of ') +
+        shareOf(c.atlas, clear.length) +
+        (clear.length === 1 ? ' is still good.' : ' are still good.'),
       clear,
     )
     const lost = leaves
@@ -208,6 +208,11 @@ export const fog = defineView({
       .sort((a, b) => a.part - b.part)
     if (byDomain.length > 1 && byDomain[0].part < 0.6)
       c.find('The ' + lower(m.label) + ' is least certain in ' + byDomain[0].d.name + '.', [byDomain[0].d])
-    c.description = 'A hexagon map. Colour shows ' + lower(m.label) + '. Fog shows old assessments.'
+    c.description =
+      'A hexagon map of ' +
+      shownCount(c.atlas) +
+      '. Colour shows ' +
+      lower(m.label) +
+      '. Fog shows old assessments.'
   },
 })

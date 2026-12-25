@@ -1,3 +1,4 @@
+import { allLevels, groupCount, groupWords } from '../model/count.js'
 import type { Atlas } from '../model/atlas.js'
 import type { Node } from '../model/types.js'
 import { circle, n, path, rect } from '../scene/node.js'
@@ -45,8 +46,10 @@ export const pulse = defineView({
       })
     const data = loads(c.atlas)
     // The mean of a domain hides a busy group in it. The times come from the groups themselves.
-    const all = c.atlas.options.level ? loads(c.atlas.with({ level: undefined })) : data
+    const full = allLevels(c.atlas)
+    const all = full === c.atlas ? data : loads(full)
     const inside = all.length > data.length ? all : data
+    const deep = inside === all ? full : c.atlas
     const many = data.length > 48
     const rows = many ? data.slice(0, 48) : data
     const steps = Math.max(2, ...rows.map((r) => r.v.length))
@@ -212,7 +215,7 @@ export const pulse = defineView({
           ' ' +
           (least.i + 1) +
           ', with ' +
-          count(least.k, 'group') +
+          groupCount(deep, least.k) +
           ' above the limit.',
       )
     if (quiet.length && !free)
@@ -225,14 +228,15 @@ export const pulse = defineView({
           ' ' +
           (peak.i + 1) +
           '. ' +
-          count(peak.r.length, 'group') +
+          groupCount(deep, peak.r.length) +
           (peak.r.length === 1 ? ' is' : ' are') +
           ' above the limit: ' +
           list(peak.r.map((r) => r.group.short)) +
           '.',
         peak.r.map((r) => r.group),
       )
-    else if (Number.isFinite(limit)) c.find('No group is above the limit, at any time.')
+    else if (Number.isFinite(limit))
+      c.find('No ' + groupWords(deep)[0] + ' is above the limit, at any time.')
     else {
       const top = rows
         .map((r) => ({ g: r.group as Node, v: Math.max(...r.v) }))
@@ -248,6 +252,6 @@ export const pulse = defineView({
       c.find(worst.g.name + ' is above the limit in ' + worst.k + ' of ' + steps + ' ' + name + 's.', [
         worst.g,
       ])
-    c.description = 'Ridge lines of ' + lower(m.label) + ' for ' + rows.length + ' groups.'
+    c.description = 'Ridge lines of ' + lower(m.label) + ' for ' + groupCount(c.atlas, rows.length) + '.'
   },
 })

@@ -1,3 +1,4 @@
+import { levelEnd, shownCount } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { circle, g, line, n, path, rect } from '../scene/node.js'
@@ -481,9 +482,11 @@ export const receipt = defineView({
     c.domainLegend()
     findings(c, cost, { slips: all, loose, users, parts: some }, share)
     c.description =
-      'Till receipts. Each one lists the capabilities of one of the ' +
+      'Till receipts for the ' +
       lower(set.label) +
-      ' and what they cost.' +
+      '. Each line is a capability' +
+      levelEnd(c.atlas) +
+      ' and its cost.' +
       (loose.lines.length ? ' A long strip lists the capabilities that are not on any receipt.' : '')
   },
 })
@@ -532,14 +535,14 @@ function findings(
         ' of the ' +
         what +
         ' is not on any receipt: ' +
-        count(many, 'capability') +
+        shownCount(c.atlas, many) +
         (loose.lines.some((l) => l.piece) ? ', or a part of ' + (many === 1 ? 'it' : 'them') + ',' : '') +
         ' with ' +
         cost.text(loose.total) +
         '.',
       nodes(loose),
     )
-  else c.find('Each capability is on a receipt.', c.atlas.leaves)
+  else c.find('Each capability' + levelEnd(c.atlas) + ' is on a receipt.', c.atlas.leaves)
   const [first] = slips
   c.find(
     (slips.length > 1 ? 'The largest receipt is ' : 'The only receipt is ') +

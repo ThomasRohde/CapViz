@@ -1,3 +1,4 @@
+import { groupCount, groupShare, groupWords, levelEnd } from '../model/count.js'
 import { circle, line, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { mean } from '../scene/geometry.js'
@@ -171,18 +172,29 @@ export const spread = defineView({
     if (wide.length)
       c.find(
         'The mean hides a wide spread in ' +
-          wide.length +
-          ' of ' +
-          groups.length +
-          (widest.length > 1 ? ' groups. The widest are ' : ' groups. The widest is ') +
+          groupShare(c.atlas, wide.length) +
+          (widest.length > 1 ? '. The widest are ' : '. The widest is ') +
           list(widest.map((w) => w.group.short)) +
           ', with ' +
           m.text(wide[0].range) +
           ' between the lowest and the highest.',
         wide.map((w) => w.group),
       )
-    else c.find('No group hides a wide spread. The means of ' + lower(m.label) + ' are safe to use.')
+    else
+      c.find(
+        'No ' +
+          groupWords(c.atlas)[0] +
+          ' hides a wide spread. The means of ' +
+          lower(m.label) +
+          ' are safe to use.',
+      )
     c.description =
-      'A dot plot of ' + lower(m.label) + '. One row for each of ' + groups.length + ' groups.'
+      'A dot plot of ' +
+      lower(m.label) +
+      '. One row for each of ' +
+      groupCount(c.atlas) +
+      ', and one dot for each capability' +
+      levelEnd(c.atlas) +
+      '.'
   },
 })

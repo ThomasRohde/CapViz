@@ -1,3 +1,4 @@
+import { atLevel, levelEnd } from '../model/count.js'
 import { mix } from '../scene/color.js'
 import { g, n, path, rect } from '../scene/node.js'
 import { halo, lower } from './parts.js'
@@ -233,14 +234,17 @@ export const relief = defineView({
     if (weak.length) {
       const part = Math.round((weak.reduce((a, l) => a + m.of(l)!, 0) / total) * 100)
       c.find(
-        part +
-          '% of ' +
-          lower(m.label) +
-          ' is where ' +
-          lower(tone.label) +
-          ' is below ' +
-          tone.text(tone.of(middle)) +
-          '.',
+        atLevel(
+          c.atlas,
+          part +
+            '% of ' +
+            lower(m.label) +
+            ' is where ' +
+            lower(tone.label) +
+            ' is below ' +
+            tone.text(tone.of(middle)) +
+            '.',
+        ),
         weak,
       )
       c.find(
@@ -266,7 +270,9 @@ export const relief = defineView({
         top,
       )
     c.description =
-      'The capability map with blocks. Height shows ' +
+      'A map with a block for each capability' +
+      levelEnd(c.atlas) +
+      '. Height shows ' +
       lower(m.label) +
       ' and colour shows ' +
       lower(tone.label) +

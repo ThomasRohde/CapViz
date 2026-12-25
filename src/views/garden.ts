@@ -1,7 +1,8 @@
+import { groupShare, groupWords } from '../model/count.js'
 import { circle, g, n, path } from '../scene/node.js'
 import { mean, random } from '../scene/geometry.js'
 import { lower, rowsOf } from './parts.js'
-import { decimal, defineView, list } from './view.js'
+import { count, decimal, defineView, list } from './view.js'
 
 const petal = (long: number, wide: number) =>
   'M0 0C' +
@@ -227,7 +228,7 @@ export const garden = defineView({
     c.legends.push({ type: 'items', items: [{ label: 'Weakest aspect', color: '#FFFFFF' }] })
     const order = [...weakest].sort((a, b) => b[1] - a[1])
     if (order.length)
-      c.find(order[0][0] + ' is the weakest aspect in ' + order[0][1] + ' of ' + groups.length + ' groups.')
+      c.find(order[0][0] + ' is the weakest aspect in ' + groupShare(c.atlas, order[0][1]) + '.')
     scores.sort((a, b) => a.mean - b.mean)
     if (scores.length > 2)
       c.find(
@@ -239,8 +240,10 @@ export const garden = defineView({
         scores.slice(0, 3).map((q) => q.group),
       )
     c.description =
-      groups.length +
-      ' flowers. Each flower shows a group in ' +
+      count(groups.length, 'flower') +
+      '. Each flower shows a ' +
+      groupWords(c.atlas)[0] +
+      ' in ' +
       k +
       ' aspects: ' +
       aspects.map((a) => lower(a.label)).join(', ') +

@@ -145,7 +145,7 @@ test('a problem with a file has its own exit code, and says what to do', async (
 
 test('inspect and views tell the shape of a sheet', async () => {
   const page = await text('inspect', 'sample:airline')
-  assert.match(page, /^text with rows\. 19 capabilities in 5 domains and 2 levels, so 24 names with/m)
+  assert.match(page, /^text with rows\. 19 capabilities in 5 domains, so 24 names on 2 levels\./m)
   assert.match(page, /^- Cost: number, 2\.1 to 52\.7, 260\.5 in total, read as cost$/m)
   assert.match(page, /^- Links: 16, 16 with a delay$/m)
   const list = await text('views', 'sample:airline')

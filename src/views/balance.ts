@@ -1,3 +1,4 @@
+import { levelEnd, shareOf, shownCount } from '../model/count.js'
 import type { Node } from '../model/types.js'
 import { mix } from '../scene/color.js'
 import { clamp, sum } from '../scene/geometry.js'
@@ -217,7 +218,7 @@ export const balance = defineView({
     report(c, m, list, left, right)
     c.description =
       'A balance with two pans. The left pan has the ' +
-      count(left.length, 'capability') +
+      shownCount(c.atlas, left.length) +
       ' with the most ' +
       wordOf(m) +
       ', and the right pan has the other ' +
@@ -425,7 +426,7 @@ function report(
   right: readonly Weight[],
 ) {
   if (!list.length) {
-    c.find('No capability has a value for ' + lower(m.label) + '.')
+    c.find('No capability' + levelEnd(c.atlas) + ' has a value for ' + lower(m.label) + '.')
     return
   }
   const all = totalOf(list)
@@ -433,9 +434,7 @@ function report(
   const names = (x: readonly Weight[]) => x.map((q) => q.node)
   const level = levelAt(list)
   c.find(
-    decimal(left.length) +
-      ' of ' +
-      count(list.length, 'capability') +
+    shareOf(c.atlas, left.length, list.length) +
       (left.length === 1 ? ' takes ' : ' take ') +
       percent(totalOf(left) / all) +
       ' of the ' +

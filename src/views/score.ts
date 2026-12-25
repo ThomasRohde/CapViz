@@ -1,3 +1,4 @@
+import { levelEnd } from '../model/count.js'
 import type { Item, Node, Step } from '../model/types.js'
 import { clamp } from '../scene/geometry.js'
 import { h, line, path, rect } from '../scene/node.js'
@@ -305,6 +306,8 @@ export const score = defineView({
     c.description =
       'A music score of ' +
       item.name +
+      '. Each note is a capability' +
+      levelEnd(c.atlas) +
       '. ' +
       count(domains.length, c.top + ' plays', c.top + 's play') +
       ' over ' +
