@@ -46,7 +46,7 @@ export const light: Theme = {
   members: ['#1F5FA8', '#E36C37', '#F2B632', '#A8325A', '#2F7D4F', '#6B55C9', '#9FB4BC', '#5A4632'],
   scale: ['#E4F0F4', '#B5D4DF', '#7DB2C6', '#3F87A3', '#1C5B78', '#0B3247'],
   heat: ['#FBE9DC', '#F3B287', '#DD7332', '#A64611', '#6B2A08'],
-  grades: ['#7A160F', '#B3261E', '#DE7331', '#EFAA3C', '#F7DF86', '#B7E2BC'],
+  grades: ['#7A160F', '#B3261E', '#DE7331', '#EFAA3C', '#F7DF86', '#A6DDB0'],
   fonts: systemFonts,
 }
 

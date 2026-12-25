@@ -162,7 +162,7 @@ export const fog = defineView({
           c.label(
             x,
             y - total / 2 + fit.height + num * 0.95,
-            old[i] < 0.6 && value !== undefined ? decimal(value) : '?',
+            old[i] < 0.6 && value !== undefined ? m.short(value) : '?',
             num,
             { 'text-anchor': 'middle', fill: ink },
           ),

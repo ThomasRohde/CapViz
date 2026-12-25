@@ -238,7 +238,7 @@ export const deep = defineView({
       let name = fit(n, wide, box.height - 5)
       // The value, and the number of capabilities inside, stand below the name when there is room.
       const facts = [
-        m && !category && value !== undefined ? decimal(value as number) : '',
+        m && !category && value !== undefined ? m.short(value as number) : '',
         inside ? decimal(atlas.size(n)) + ' inside' : '',
       ].filter(Boolean)
       const line = facts.join('  ·  ')

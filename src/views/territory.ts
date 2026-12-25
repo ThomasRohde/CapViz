@@ -148,7 +148,7 @@ export const territory = defineView({
             // Below the name: the amount and the score. A small area has only the name.
             if (tone && size >= least + 1.5)
               wrapped.push(
-                decimal(m.of(l) ?? 0) + ' · ' + (tone.of(l) === undefined ? '?' : decimal(tone.of(l)!)),
+                decimal(m.of(l) ?? 0) + ' · ' + (tone.of(l) === undefined ? '?' : tone.short(tone.of(l)!)),
               )
             const w = Math.max(...wrapped.map((s) => c.text.width(s, size, weight))) + 6
             const at = boxIn(p, w, wrapped.length * size * 1.05 + 4)

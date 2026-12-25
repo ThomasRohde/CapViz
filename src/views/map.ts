@@ -46,7 +46,7 @@ export const map = defineView({
       if (!m) return { fill: c.theme.surface }
       const value = category ? c.atlas.value(m.measure, node) : m.of(node)
       if (!category)
-        return { fill: c.paint(m, node), value: value === undefined ? undefined : decimal(value as number) }
+        return { fill: c.paint(m, node), value: value === undefined ? undefined : m.short(value as number) }
       const at = category.findIndex((k) => k.value === String(value))
       return {
         fill: at < 0 ? c.empty : (category[at].color ?? c.theme.members[at % c.theme.members.length]),

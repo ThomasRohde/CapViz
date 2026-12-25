@@ -169,7 +169,9 @@ export const relief = defineView({
         ),
       )
       const fit = c.text.place(p.node.short, { ...room(p), max: normal })
-      const both = [v, tone.of(p.node)].map((q) => (q === undefined ? '?' : decimal(q))).join(' · ')
+      const both = [m, tone]
+        .map((q) => (q.of(p.node) === undefined ? '?' : q.short(q.of(p.node)!)))
+        .join(' · ')
       const above = values ? (amount + 1) / 2 : 0
       solids.push(
         c.cap(

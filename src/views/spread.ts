@@ -55,6 +55,19 @@ export const spread = defineView({
           line(at(v), head - 6, at(v), c.height, { stroke: c.theme.line }),
           c.label(at(v), 13, decimal(v), 14, { 'text-anchor': 'middle', 'font-weight': 600 }),
         )
+      // The bands stand on the axis, so that the reader sees how far each dot is from a limit.
+      for (const b of m.bands ?? []) {
+        const from = at(Math.max(m.low, Math.min(m.high, b.from ?? m.low)))
+        const to = at(Math.max(m.low, Math.min(m.high, b.below ?? m.high)))
+        const { below } = b
+        c.add(
+          to - from > 1 &&
+            rect(from, head - 8, to - from, 5, { fill: c.level(m, b.from ?? b.below! - 1e-9) }),
+          below !== undefined &&
+            below < m.high &&
+            line(to, head - 8, to, c.height, { stroke: c.quiet, 'stroke-dasharray': '2 4' }),
+        )
+      }
       c.add(
         c.label(x + nameW + chip / 2 + 14, 13, 'Mean', 14, { 'text-anchor': 'middle', 'font-weight': 600 }),
       )
@@ -98,7 +111,7 @@ export const spread = defineView({
           c.label(
             x + nameW + 14 + chip / 2,
             cy + size * 0.33,
-            values.length ? decimal(avg) : '–',
+            values.length ? m.short(avg) : '–',
             size * 0.94,
             {
               'text-anchor': 'middle',

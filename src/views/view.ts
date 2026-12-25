@@ -168,6 +168,8 @@ export interface Bound {
   /** The value as a part of the scale, from 0 to 1. */
   part: (node: Node) => number | undefined
   text: (value: number | undefined) => string
+  /** The number without its unit. With bands, it has the digits that show on which side of a limit it is. */
+  short: (value: number) => string
   /** The bands of the scale, from the host or from the model. */
   bands?: readonly Band[]
 }
@@ -179,6 +181,18 @@ export const decimal = (v: number) => {
   const a = Math.abs(v)
   const r = a >= 100 ? Math.round(v) : Math.round(v * 10) / 10
   return r.toLocaleString('en-GB', { maximumFractionDigits: 1 })
+}
+
+/** A number with one decimal, or with more when it would else read as a value of another band: 1.96, not 2. */
+function apart(v: number, bands: readonly Band[]) {
+  const band = bandOf(bands, v)
+  const text = decimal(v)
+  for (let digits = Math.abs(v) >= 100 ? 0 : 1; digits < 6; digits++) {
+    const r = Number(v.toFixed(digits))
+    if (bandOf(bands, r) === band)
+      return digits < 2 ? text : r.toLocaleString('en-GB', { maximumFractionDigits: digits })
+  }
+  return text
 }
 
 /** The data of a view after its channels are bound. */
@@ -231,9 +245,12 @@ export class Data {
     const read = own && readBands(own, measure.role)
     if (typeof read === 'string')
       throw new ModelError('invalid-bands', 'The option `bands` for ' + measure.id + ' ' + read, measure.id)
+    const bands = read ? read.bands : measure.bands
+    const short = bands ? (v: number) => apart(v, bands) : decimal
     return {
       id: measure.id,
-      bands: read ? read.bands : measure.bands,
+      bands,
+      short,
       label: measure.label,
       unit,
       low,
@@ -249,13 +266,13 @@ export class Data {
             : 1
       },
       text: (v) =>
-        v === undefined ? 'no data' : decimal(v) + (unit ? (unit === '%' ? '' : ' ') + unit : ''),
+        v === undefined ? 'no data' : short(v) + (unit ? (unit === '%' ? '' : ' ') + unit : ''),
     }
   }
 }
 
 /** Facts about the work, which say nothing about how good it is. */
-const apart = new Set(['automation', 'visibility'])
+const separate = new Set(['automation', 'visibility'])
 
 /** Different measures can stand side by side only on one scale, so take the largest set that has one. */
 function sameScale(measures: readonly Measure[]): string[] {
@@ -318,7 +335,7 @@ export function support(atlas: Atlas, view: View, encode: Encoding = {}): Suppor
         : ch.roles?.length && all.some((m) => ch.roles!.includes(m.role ?? '') && fits(m, ch))
           ? all.filter((m) => ch.roles!.includes(m.role ?? '') && fits(m, ch)).map((m) => m.id)
           : ch.any
-            ? sameScale(all.filter((m) => fits(m, ch) && !apart.has(m.role ?? '')))
+            ? sameScale(all.filter((m) => fits(m, ch) && !separate.has(m.role ?? '')))
             : []
       if (ids.length >= (ch.min ?? 1)) found = ids
       if (found && !ch.optional)
@@ -536,9 +553,7 @@ export class Context extends Data {
    * scale. A view can give its own `part` of the scale, for example to compare sums at one level.
    */
   paint(m: Bound, node: Node, part = m.part(node)): string {
-    if (!m.bands) return this.scale(part)
-    this.tellInside(m, node)
-    return this.level(m, m.of(node), part)
+    return m.bands ? this.level(m, m.of(node), part) : this.scale(part)
   }
   /** The same for a value that has no capability, such as a line of a scale. */
   level(m: Bound, value: number | undefined, part?: number): string {
@@ -587,7 +602,10 @@ export class Context extends Data {
   }
   /** The legend for the colours of a measure. For bands, it also has a finding about the worst one. */
   scaleLegend(m: Bound, heat = false) {
-    if (m.bands && !heat) return this.bandLegend(m, m.bands)
+    if (m.bands && !heat) {
+      this.bandLegend(m)
+      return this.findWorst(m)
+    }
     this.legends.push({
       type: 'ramp',
       label: m.label,
@@ -599,8 +617,15 @@ export class Context extends Data {
 
   // Bands ---------------------------------------------------------------------------------------
 
-  private bandLegend(m: Bound, bands: readonly Band[]) {
-    const { leaves } = this.atlas
+  /** The bands of a measure with their limits, and with the number of visible capabilities in each one. */
+  bandLegend(m: Bound) {
+    const { bands = [] } = m
+    const { leaves, nodes } = this.atlas
+    // A mean hides the bad ones, so the tooltip tells how many there are inside.
+    for (const node of nodes) {
+      const { bad, all } = this.inWorst(m, node)
+      if (bad) this.note(node, 'Inside', decimal(bad) + ' of ' + decimal(all) + ' ' + are(bad, bands))
+    }
     const values = leaves.map((l) => m.of(l))
     const none = values.filter((v) => v === undefined).length
     this.legends.push({
@@ -620,7 +645,6 @@ export class Context extends Data {
         ...(none ? [{ label: 'No value (' + decimal(none) + ')', color: this.empty }] : []),
       ],
     })
-    this.findWorst(m, bands)
   }
 
   /** The lowest capabilities below a visible one, with their values. */
@@ -636,51 +660,63 @@ export class Context extends Data {
     const bad = values.filter((v) => bandOf(m.bands!, v).worst).length
     return { bad, all: values.length }
   }
-  /** A mean hides the bad ones, so the tooltip tells how many there are inside. */
-  private tellInside(m: Bound, node: Node) {
-    const label = 'Inside'
-    if (this.notes.get(node.id)?.some(([key]) => key === label)) return
-    const { bad, all } = this.inWorst(m, node)
-    if (bad) this.note(node, label, decimal(bad) + ' of ' + decimal(all) + ' ' + are(bad, m.bands!))
-  }
-  private findWorst(m: Bound, bands: readonly Band[]) {
+  /** How many are in the worst band: of those in the picture, and of all at the lowest level inside them. */
+  findWorst(m: Bound) {
     const { atlas } = this
+    const { bands } = m
     const known = atlas.leaves.filter((l) => m.of(l) !== undefined)
-    if (!known.length) return
-    const worst = (l: Node) => bandOf(bands, m.of(l)!).worst
-    const bad = known.filter(worst)
-    const deeper = known
-      .filter((l) => !worst(l))
-      .map((l) => ({ l, ...this.inWorst(m, l) }))
-      .filter((q) => q.bad)
-    const more = deeper.reduce((a, q) => a + q.bad, 0)
+    if (!bands || !known.length) return
+    const worst = bands.find((b) => b.worst)!
+    const bad = known.filter((l) => bandOf(bands, m.of(l)!) === worst)
     const hidden = atlas.leaves.some((l) => atlas.below(l) > 0)
     const { level = atlas.levels.length } = atlas.options
-    const where = hidden ? ' at level ' + (atlas.trail.length + level) : ''
-    const all = count(known.length, 'capability') + where
+    const text =
+      (bad.length ? decimal(bad.length) : 'None') +
+      ' of ' +
+      count(known.length, 'capability') +
+      (hidden
+        ? ' at level ' + (atlas.trail.length + level)
+        : atlas.levels.length > 3
+          ? ' at the lowest level'
+          : '') +
+      ' ' +
+      are(bad.length || 1, bands) +
+      ' (' +
+      lower(m.label) +
+      ' ' +
+      limitText(worst, m) +
+      ').'
+    if (!hidden) return this.find(text, bad)
+    const parts = known
+      .map((l) => ({ l, ...this.inWorst(m, l) }))
+      // A visible capability with nothing inside is at the lowest level itself.
+      .map((q) => (q.all ? q : { l: q.l, bad: bad.includes(q.l) ? 1 : 0, all: 1 }))
+      .sort((p, q) => q.bad - p.bad)
+    const [most, next] = parts
+    const sum = (of: 'bad' | 'all') => parts.reduce((a, q) => a + q[of], 0)
+    const inside = sum('bad')
     this.find(
-      (bad.length ? decimal(bad.length) + ' of ' + all : 'None of ' + all) +
+      text +
+        ' At the lowest level, ' +
+        (inside ? decimal(inside) : 'none') +
+        ' of ' +
+        decimal(sum('all')) +
         ' ' +
-        are(bad.length || 1, bands) +
-        '.' +
-        (more
-          ? ' Inside ' +
-            (bad.length ? 'the others' : 'them') +
-            ', ' +
-            decimal(more) +
-            (bad.length ? ' more ' : ' ') +
-            are(more, bands) +
-            ' at the lowest level.'
+        (inside === 1 || !inside ? 'is.' : 'are.') +
+        (most.bad > 1 && most.bad > (next?.bad ?? 0)
+          ? ' ' + most.l.short + ' has the most, with ' + decimal(most.bad) + '.'
           : ''),
       bad.length
         ? bad
-        : deeper
-            .sort((a, b) => b.bad - a.bad)
+        : parts
+            .filter((q) => q.bad)
             .slice(0, 3)
             .map((q) => q.l),
     )
   }
 }
+
+export const lower = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s)
 
 /** The limits of a band in words: "below 2", "2 to 3.5" or "3.5 and more". */
 function limitText(band: Band, m: Bound) {
