@@ -61,7 +61,7 @@ async function read(data: File | string, plan?: ReadingPlan): Promise<Origin & {
   const opened: Opened & { reading?: Reading } = await openFile(data, options)
   return {
     model: opened.model,
-    origin: typeof data === 'string' ? 'Pasted rows' : data.name,
+    origin: typeof data === 'string' ? pasted : data.name,
     notes,
     reading: opened.reading,
     plan,
@@ -139,9 +139,12 @@ interface Session {
   answers: PairAnswer[]
   touched: Map<string, boolean>
   columns: Record<string, string | null>
+  /** For a column of the file in another unit, the number that Atlas divides it by. */
+  units: Record<string, number>
 }
 
 const most = 60
+const pasted = 'Pasted rows'
 
 /** Brings a newer file into the model: what changed, what needs a decision, and what comes in. */
 export class Update {
@@ -432,6 +435,7 @@ export class Update {
       answers: [],
       touched: new Map(),
       columns: {},
+      units: {},
     })
   }
 
@@ -471,8 +475,8 @@ export class Update {
 
   /** Make the plan again, for example after an answer. The ticks of the user stay. */
   private think() {
-    const { theirs, answers, touched, columns } = this.session!
-    this.plan = planUpdate(this.work.model, theirs, {
+    const { theirs, answers, touched, columns, units } = this.session!
+    this.plan = planUpdate(this.work.model, inUnits(theirs, units), {
       ...(this.base && { base: this.base.model, codes: this.base.codes }),
       pairs: answers,
       columns,
@@ -597,7 +601,7 @@ export class Update {
   private asking(q: PlanQuestion | PlannedChange, title: Node, about: string | null, ...picks: Node[]) {
     const box = el(
       'li',
-      { class: 'up-ask', 'data-ask': q.key },
+      { class: q.kind === 'pair' || 'changes' in q ? 'up-ask up-question' : 'up-ask', 'data-ask': q.key },
       el('div', { class: 'up-asked' }, title, about && el('small', {}, about)),
       el('div', { class: 'up-picks' }, ...picks),
     )
@@ -685,10 +689,15 @@ export class Update {
           ' is not in the file' + (q.count > 1 ? ', with all that is in it.' : '.'),
         ),
         [place(q.mine), caps(q.count)].filter(Boolean).join(' · '),
-        this.pick(1, 'Keep it', 'It is only not in this file', off, choose(false)),
+        this.pick(1, 'Keep it', 'The file has only a part of the model', off, choose(false)),
         this.pick(2, 'Remove it', caps(q.count) + ' go', on, choose(true)),
       )
     const large = q.factor > 1
+    const file = this.plan.columns.find((c) => c.kind === 'attribute' && c.mine === q.column)!.file
+    // 1,000 and 1,000,000 are units. 137 is not.
+    const unit = 10 ** Math.round(Math.log10(q.factor))
+    const isUnit = Math.abs(q.factor / unit - 1) < 0.05
+    const n = q.changes.length
     const times = number(large ? q.factor : 1 / q.factor, 0)
     const one = changes.find((c) => !none(c.from)) ?? changes[0]
     return this.asking(
@@ -705,17 +714,31 @@ export class Update {
         word(one.from) +
         ' and ' +
         word(one.to),
+      ...(isUnit
+        ? [
+            this.pick(
+              1,
+              (large ? 'Divide by ' : 'Multiply by ') + times,
+              'Then Atlas compares the values again',
+              () => false,
+              () => {
+                this.session!.units[file] = unit
+                this.redo()
+              },
+            ),
+          ]
+        : []),
       this.pick(
-        1,
-        'Keep the values of the model',
-        plural(q.changes.length, 'value') + ' stay',
+        isUnit ? 2 : 1,
+        'Leave the values out',
+        caps(n) + (n === 1 ? ' stays as it is' : ' stay as they are'),
         off,
         choose(false),
       ),
       this.pick(
-        2,
-        'Take the values of the file',
-        plural(q.changes.length, 'value') + ' change',
+        isUnit ? 3 : 2,
+        'Take them as they are',
+        plural(n, 'value') + (n === 1 ? ' comes in' : ' come in'),
         on,
         choose(true),
       ),
@@ -1097,7 +1120,8 @@ export class Update {
   /** The answer in one sentence: what the file brings. */
   private says() {
     const { changes, scope } = this.plan
-    const { origin } = this.session!.origin
+    const { origin: file } = this.session!.origin
+    const origin = file === pasted ? 'the pasted rows' : file
     const counts = tally(changes.filter((c) => c.take))
     if (this.open_) counts.push(plural(this.open_, 'decision') + ' for you')
     if (!counts.length)
@@ -1217,7 +1241,12 @@ export class Update {
       'section',
       { class: 'up-unknown' },
       el('h3', {}, plural(unknown.length, 'name') + ' not in the model'),
-      el('p', {}, 'Atlas leaves these out. Type a part of a name to find the capability that it is.'),
+      el(
+        'p',
+        {},
+        (unknown.length === 1 ? 'Atlas leaves it out.' : 'Atlas leaves them out.') +
+          ' Type a part of a name to find the capability that it is.',
+      ),
       el(
         'ul',
         {},
@@ -1250,8 +1279,21 @@ export class Update {
 
   /** What the user decided about pairs, so that a wrong click is easy to correct. */
   private answered() {
-    const { answers, theirs } = this.session!
-    if (!answers.length) return null
+    const { answers, theirs, units } = this.session!
+    const divided = Object.entries(units)
+    if (!answers.length && !divided.length) return null
+    const change = (f: () => void) =>
+      el(
+        'button',
+        {
+          type: 'button',
+          onclick: () => {
+            f()
+            this.redo()
+          },
+        },
+        'Change',
+      )
     const names = new Map<string, string>()
     const visit = (n: NonNullable<ModelInput['roots']>[number]) => {
       if (n.id !== undefined) names.set(String(n.id), n.name)
@@ -1263,6 +1305,16 @@ export class Update {
     return el(
       'ul',
       { class: 'up-answers' },
+      ...divided.map(([k, by]) =>
+        el(
+          'li',
+          {},
+          el('b', {}, this.plan.columns.find((c) => c.file === k)?.label ?? k),
+          by > 1 ? ' is divided by ' + number(by) : ' is multiplied by ' + number(1 / by),
+          '. ',
+          change(() => delete units[k]),
+        ),
+      ),
       ...[...done].map(([id, a]) =>
         el(
           'li',
@@ -1271,17 +1323,7 @@ export class Update {
           a.same
             ? ' is ' + (this.mine.full.find(a.mine)?.name ?? a.mine) + '. '
             : ' is not ' + (this.mine.full.find(a.mine)?.name ?? a.mine) + '. ',
-          el(
-            'button',
-            {
-              type: 'button',
-              onclick: () => {
-                this.session!.answers = answers.filter((x) => x.theirs !== id)
-                this.redo()
-              },
-            },
-            'Change',
-          ),
+          change(() => (this.session!.answers = answers.filter((x) => x.theirs !== id))),
         ),
       ),
     )
@@ -1573,10 +1615,13 @@ export class Update {
     const line = (t: Total) => {
       const { before, after } = t
       if (after === undefined && before === undefined) return null
-      const d = (after ?? 0) - (before ?? 0)
-      const small = Math.abs(d) < 0.005
-      const change = small ? '' : (d > 0 ? '+' : '−') + number(Math.abs(d))
-      return { before, after, change }
+      // The difference of the numbers that the user sees.
+      const round = (v = 0) => Math.round(v * 100) / 100
+      const d = round(after) - round(before)
+      const change = Math.abs(d) < 0.005 ? '' : (d > 0 ? '+' : '−') + number(Math.abs(d))
+      const same = Math.abs((after ?? 0) - (before ?? 0)) < 1e-9
+      const about = change || (same ? 'the same' : 'almost the same')
+      return { before, after, change, about }
     }
     for (const box of this.dialog.querySelectorAll<HTMLElement>('[data-sum]')) {
       const t = this.now.find((x) => x.key === box.dataset.sum)
@@ -1620,7 +1665,7 @@ export class Update {
                   ),
                   el('td', {}, l.before === undefined ? '' : number(l.before)),
                   el('td', {}, l.after === undefined ? '' : number(l.after)),
-                  el('td', { class: !l.change && 'same' }, l.change || 'the same'),
+                  el('td', { class: !l.change && 'same' }, l.about),
                 ),
               ]
             : []
@@ -1811,6 +1856,19 @@ export class Update {
   }
 }
 
+/** The file, with some columns in the unit of the model. */
+function inUnits(model: ModelInput, units: Record<string, number>): ModelInput {
+  const all = Object.entries(units)
+  if (!all.length) return model
+  type Node = NonNullable<ModelInput['roots']>[number]
+  const change = (n: Node): Node => {
+    const next: Record<string, unknown> = { ...n }
+    for (const [k, by] of all) if (typeof n[k] === 'number') next[k] = n[k] / by
+    if (n.children) next.children = n.children.map(change)
+    return next as unknown as Node
+  }
+  return { ...model, roots: (model.roots ?? []).map(change) }
+}
 /** The model without what Atlas keeps in it. */
 const bare = ({ baseline: _, lastFile: __, ...model }: ModelInput): ModelInput => model
 const says = (text: string, c: PlannedChange) => [text, ...(c.says ?? [])].join('. ')

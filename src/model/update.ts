@@ -408,7 +408,7 @@ class Planner {
       for (const m of gone) this.outside.add(m)
       says.push(
         all.list
-          ? 'This file is a list of ' + capabilities(count) + ' without levels, so only the values come in'
+          ? 'This is a list of ' + capabilities(count) + ' without levels, so only the values come in'
           : 'This file leaves out some levels, so only the values come in',
       )
       if (gone.length) says.push(stay(gone.length))
@@ -1088,6 +1088,29 @@ class Planner {
         // Also those that the person changed: a value in another unit is no conflict of its own.
         const mine = changes.filter((c) => c.hold !== 'empty')
         for (const c of mine) Object.assign(c, { take: false, hold: 'question', ask })
+        // A new capability comes without its value until the person decides.
+        for (const c of this.changes.filter((x) => x.kind === 'added')) {
+          const add = c.edits[0] as Edit & { do: 'add' }
+          const { [col]: to, ...rest } = add.capability
+          if (typeof to !== 'number') continue
+          c.edits = [{ ...add, capability: rest as unknown as CapabilityInput }, ...c.edits.slice(1)]
+          mine.push(
+            this.push({
+              key: key('value', c.id, col),
+              kind: 'value',
+              id: c.id,
+              name: c.name,
+              path: c.path,
+              column: col,
+              label,
+              to,
+              edits: [{ do: 'set', id: c.id, values: { [col]: to } }],
+              needs: [c.key, ...needs],
+              by: c.by,
+              ask,
+            }),
+          )
+        }
         if (mine.length)
           this.questions.push({
             key: ask,

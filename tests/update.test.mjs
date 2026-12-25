@@ -7,6 +7,7 @@ import {
   createAtlas,
   fromTable,
   matchModels,
+  mergeModels,
   nextBase,
   parseTable,
   planUpdate,
@@ -421,4 +422,311 @@ test('two full states of one model become one, for example those of two people',
         assert.ok(c.take || c.by !== 'file' || c.needs.length, about + ' ' + c.key)
     }
   }
+})
+
+// One month of a bank with 3,073 capabilities. The list of what really changed is not from CapViz.
+const december = JSON.parse(readFileSync('tests/files/bank-december.json', 'utf8'))
+const bank = freeze(
+  (() => {
+    const { roots, links, measures, sets } = read('universal-bank.json')
+    const people = ['Anna Berg', 'Jonas Holm', 'Priya Nair', 'Lucas Meyer', 'Sofia Rossi', 'Omar Haddad']
+    const owned = new Map(people.map((p) => [p, []]))
+    const keep = ({ id, name, maturity, target, importance, spend, children }) => ({
+      ...{ id, name, maturity, target, importance, spend },
+      ...(children && { children: children.map(keep) }),
+    })
+    const groups = roots.flatMap((r) => r.children)
+    groups.forEach((g, i) => {
+      const who = g.id === december.owner[0] ? 'Nora Lindqvist' : people[i % people.length]
+      walk({ roots: [g] }, (n) => owned.set(who, [...(owned.get(who) ?? []), n.id]))
+    })
+    const items = [...owned].map(([name, capabilities]) => ({ name, capabilities }))
+    return {
+      name: 'Bank',
+      measures: Object.fromEntries(
+        ['maturity', 'target', 'importance', 'spend'].map((k) => [k, measures[k]]),
+      ),
+      sets: { owners: { label: 'Owner', role: 'units', items }, systems: sets.systems },
+      roots: roots.map(keep),
+      links,
+    }
+  })(),
+)
+/** The same bank one month later. */
+const later = (model) => {
+  const at = new Map(all(model).map(({ n, path }) => [path.join(' / '), n.id]))
+  const cut = (path) => [path.slice(0, path.lastIndexOf(' / ')), path.slice(path.lastIndexOf(' / ') + 3)]
+  const under = all({ roots: [find(model, december.owner[0])] })
+  let next = applyEdits(model, [
+    ...december.renamed.map(([id, , name]) => ({ do: 'set', id, values: { name } })),
+    ...december.rated.map(([id, , maturity]) => ({ do: 'set', id, values: { maturity } })),
+    ...december.removed.map(([id]) => ({ do: 'remove', id })),
+    ...december.moved.map(([id, , to]) => ({ do: 'move', id, parent: at.get(to), at: 0 })),
+  ])
+  next = applyEdits(next, [
+    ...december.added.map(([id, path]) => ({
+      do: 'add',
+      capability: { id, name: cut(path)[1], maturity: 1, target: 3, importance: 4, spend: 0.1 },
+      parent: at.get(cut(path)[0]),
+      at: 0,
+    })),
+    ...under
+      .filter(({ n }) => find(next, n.id))
+      .map(({ n }) => ({ do: 'list', set: 'owners', id: n.id, names: [december.owner[2]] })),
+  ])
+  return next
+}
+const bankLater = freeze(later(bank))
+/** What a plan says, with the ids of the test. */
+const facts = (plan, id = (x) => x) => {
+  const of = (kind, f) =>
+    plan.changes
+      .filter((c) => c.kind === kind)
+      .map(f)
+      .sort()
+  return {
+    added: of('added', (c) => [...c.path, c.name].join(' / ')),
+    removed: of('removed', (c) => id(c.id)),
+    renamed: of('renamed', (c) => id(c.id) + ': ' + c.from + ' > ' + c.to),
+    moved: of('moved', (c) => id(c.id) + ': ' + c.to.join(' / ')),
+    value: of('value', (c) => id(c.id) + ' ' + c.label + ': ' + c.from + ' > ' + c.to),
+    list: of('list', (c) => c.from + ' > ' + c.to),
+    all: plan.changes.length,
+    questions: plan.questions.length,
+  }
+}
+const truth = {
+  added: december.added.map(([, path]) => path).sort(),
+  removed: december.removed.map(([id]) => id).sort(),
+  renamed: december.renamed.map(([id, from, to]) => id + ': ' + from + ' > ' + to).sort(),
+  moved: december.moved.map(([id, , to]) => id + ': ' + to).sort(),
+  value: december.rated.map(([id, from, to]) => id + ' Maturity: ' + from + ' > ' + to).sort(),
+  list: Array(33).fill('Nora Lindqvist > Anna Berg'),
+  all: 30 + 15 + 40 + 25 + 200 + 33,
+  questions: 0,
+}
+
+test('the December file of a bank has the known changes and no others', () => {
+  const start = performance.now()
+  const plan = planUpdate(bank, bankLater)
+  const time = performance.now() - start
+  assert.deepEqual(facts(plan), truth)
+  assert.equal(all(applyPlan(bank, plan)).length, 3088)
+  assert.ok(time < 3000, 'It took ' + Math.round(time) + ' ms')
+  assert.deepEqual(facts(planUpdate(bank, bankLater, { base: bank })), truth)
+})
+
+test('the changes are the same when a new row gives other numbers, and when the file has no ids', () => {
+  const ids = (model) => all(model).map(({ n }) => n.id)
+  const back = (coded, model) => new Map(ids(coded).map((id, i) => [id, ids(model)[i]]))
+  for (const kind of ['place', 'code', 'name']) {
+    const mine = coded(bank, kind)
+    const map = back(mine, bank)
+    const plan = planUpdate(mine, coded(bankLater, kind))
+    assert.deepEqual(
+      facts(plan, (id) => map.get(id)),
+      truth,
+      kind,
+    )
+  }
+  // Without ids, a new name gives a new id. The lists and the links need ids, so they are not here.
+  const bare = ({ name, roots }) => {
+    const strip = ({ id: _, children, ...n }) => ({
+      ...n,
+      ...(children && { children: children.map(strip) }),
+    })
+    return withIds({ name, measures: bank.measures, roots: roots.map(strip) })
+  }
+  const mine = bare(bank)
+  const map = back(mine, bank)
+  const plan = planUpdate(mine, bare(bankLater))
+  assert.deepEqual(
+    facts(plan, (id) => map.get(id)),
+    { ...truth, list: [], all: truth.all - 33 },
+  )
+})
+
+test('a file about a part of the model changes only that part', () => {
+  const [first] = bankLater.roots.filter((r) => r.id === '5')
+  const parts = {
+    domain: { roots: [first] },
+    group: { roots: [first.children[1]] },
+    levels: {
+      roots: bankLater.roots.map((r) => ({ ...r, children: r.children.map(({ children: _, ...g }) => g) })),
+    },
+    column: {
+      roots: bankLater.roots.map(function bare({ id, name, maturity, children }) {
+        return { id, name, maturity, ...(children && { children: children.map(bare) }) }
+      }),
+    },
+    list: { roots: december.rated.map(([id, , maturity]) => ({ name: find(bank, id).name, maturity })) },
+    codes: {
+      roots: december.rated.map(([id, , maturity]) => ({
+        id,
+        name: find(bank, id).name,
+        Rating: maturity,
+      })),
+    },
+  }
+  const plans = Object.fromEntries(
+    Object.entries(parts).map(([k, m]) => [k, planUpdate(bank, m, { base: bank })]),
+  )
+  const count = (k) => all(applyPlan(bank, plans[k])).length
+  // The three that went from this domain, and nothing in the other eleven.
+  assert.equal(plans.domain.scope.kind, 'part')
+  assert.deepEqual(plans.domain.scope.says, [
+    'This file has only Payments. The other 11 domains stay as they are',
+  ])
+  assert.equal(count('domain'), 3070)
+  assert.ok(plans.domain.changes.every((c) => !c.take || c.path[0] === 'Payments' || c.kind === 'moved'))
+  assert.equal(count('group'), 3073)
+  assert.equal(count('levels'), 3073)
+  // A column that is not in the file stays, and a note says so.
+  assert.equal(count('column'), 3088)
+  assert.ok(plans.column.notes.some((s) => s.startsWith('The file has no column for Target')))
+  assert.ok(plans.column.changes.every((c) => c.kind !== 'value' || c.column === 'maturity'))
+  for (const k of ['list', 'codes']) {
+    assert.equal(plans[k].scope.kind, 'list')
+    assert.deepEqual(facts(plans[k]).value, truth.value, k)
+    assert.equal(count(k), 3073)
+  }
+  assert.ok(plans.codes.columns.some((c) => c.file === 'Rating' && c.mine === 'maturity'))
+})
+
+test('two people change one model, and only what both changed needs a decision', () => {
+  const [value, own] = december.rated
+  const mine = applyEdits(bank, [
+    { do: 'set', id: value[0], values: { maturity: 1.25 } },
+    { do: 'set', id: '1.1.1.1', values: { maturity: 4.5 } },
+    { do: 'set', id: december.removed[0][0], values: { spend: 9 } },
+    { do: 'link', from: december.removed[1][0], to: '1.1.1.1' },
+    { do: 'add', capability: { id: 'mine', name: 'Mine' }, parent: '1.1.1' },
+  ])
+  const { model, conflicts, plan } = mergeModels(bank, mine, bankLater)
+  assert.deepEqual(
+    conflicts.map((c) => [c.kind, c.id, c.from, c.to, c.was, c.says]),
+    [
+      [
+        'removed',
+        december.removed[1][0],
+        undefined,
+        undefined,
+        undefined,
+        ['Now with a link to Market research analysis'],
+      ],
+      ['removed', december.removed[0][0], undefined, undefined, undefined, ['Yearly spend: 0.27 to 9']],
+      ['value', value[0], 1.25, value[2], value[1], undefined],
+    ],
+  )
+  assert.equal(find(model, value[0]).maturity, 1.25)
+  assert.equal(find(model, own[0]).maturity, own[2])
+  assert.equal(find(model, '1.1.1.1').maturity, 4.5)
+  assert.ok(find(model, 'mine'))
+  assert.equal(all(model).length, 3088 + 1 + 2)
+  assert.ok(plan.changes.every((c) => c.by !== 'you' || !c.take))
+  // The other side gets the same model, and a merge with no change on one side takes the other side.
+  same(mergeModels(bankLater, bankLater, model).model, model, 'the other side')
+  assert.deepEqual(mergeModels(bank, mine, bank).model, mine)
+  assert.deepEqual(mergeModels(bank, mine, mine).conflicts, [])
+})
+
+test('the next update asks what was open, and does not call an empty cell a change of the person', () => {
+  const base = {
+    roots: [
+      { id: 'a', name: 'A', x: 1, y: 1 },
+      { id: 'b', name: 'B', x: 2, y: 2 },
+      { id: 'c', name: 'C', x: 3 },
+    ],
+  }
+  const mine = applyEdits(base, [{ do: 'set', id: 'a', values: { x: 5 } }])
+  const file = {
+    roots: [
+      { id: 'a', name: 'A', x: 6 },
+      { id: 'b', name: 'B', x: 9, y: 2 },
+      { id: 'c', name: 'C', x: 3 },
+    ],
+  }
+  const plan = planUpdate(mine, file, { base })
+  assert.deepEqual(
+    plan.changes.map((c) => [c.key.replaceAll('\n', ' '), c.hold]),
+    [
+      ['value a x', 'conflict'],
+      ['value b x', undefined],
+      ['value a y', 'empty'],
+    ],
+  )
+  const next = applyPlan(mine, plan)
+  const again = planUpdate(next, file, { base: nextBase(base, plan) })
+  assert.deepEqual(
+    again.changes.map((c) => [c.key.replaceAll('\n', ' '), c.hold]),
+    [
+      ['value a x', 'conflict'],
+      ['value a y', 'empty'],
+    ],
+  )
+  // After a decision, it is a change of the person, and it stays without a question.
+  const done = planUpdate(next, file, { base: nextBase(base, plan, new Map([['value\na\nx', false]])) })
+  assert.deepEqual(done.changes.find((c) => c.column === 'x').hold, 'yours')
+})
+
+test('a column in another unit is one question, and no new capability brings a wrong number', () => {
+  const euro = ({ spend, children, ...n }) => ({
+    ...n,
+    ...(spend !== undefined && { spend: spend * 1e6 }),
+    ...(children && { children: children.map(euro) }),
+  })
+  const plan = planUpdate(bank, { ...bankLater, roots: bankLater.roots.map(euro) }, { base: bank })
+  const [ask] = plan.questions
+  assert.equal(ask.kind, 'scale')
+  assert.equal(Math.round(ask.factor), 1e6)
+  const total = (m) => all(m).reduce((a, { n }) => a + (n.spend ?? 0), 0)
+  assert.ok(total(applyPlan(bank, plan)) < 1500)
+  assert.ok(
+    total(
+      applyPlan(bank, plan, [...plan.changes.filter((c) => c.take).map((c) => c.key), ...ask.changes]),
+    ) > 1e9,
+  )
+})
+
+test('CapViz asks when it is not sure which capability it is, and the answer always wins', () => {
+  const group = (name, ...children) => ({ name, children: children.map((c) => ({ name: c })) })
+  const mine = withIds({
+    roots: [
+      group('Sales', 'Reporting', 'Price list'),
+      group('Risk', 'Reporting', 'Credit check'),
+      group('Old', 'Audit'),
+    ],
+  })
+  const file = {
+    roots: [
+      group('Sales', 'Reporting'),
+      group('Risk', 'Credit check'),
+      group('Tax', 'Reporting', 'Prices list'),
+    ],
+  }
+  const plan = planUpdate(mine, file)
+  const pairs = plan.questions.filter((q) => q.kind === 'pair')
+  assert.ok(pairs.length)
+  assert.ok(plan.changes.every((c) => !pairs.some((q) => q.key === c.ask) || !c.take))
+  const q = pairs[0]
+  for (const same of [true, false]) {
+    const { pairs: found } = matchModels(mine, file, {
+      pairs: [{ mine: q.mine.id, theirs: q.theirs.id, same }],
+    })
+    const got = found.find((p) => p.theirs === q.theirs.id)
+    if (same) assert.deepEqual([got.mine, got.how, got.ask], [q.mine.id, 'you', undefined])
+    else assert.notEqual(got?.mine, q.mine.id)
+  }
+  // The same name in two places is two capabilities, also without ids.
+  const twins = planUpdate(mine, {
+    roots: mine.roots.map(({ id: _, ...r }) => ({
+      ...r,
+      name: r.name === 'Risk' ? 'Risk and control' : r.name,
+    })),
+  })
+  assert.deepEqual(
+    twins.changes.map((c) => [c.kind, c.from, c.to]),
+    [['renamed', 'Risk', 'Risk and control']],
+  )
+  assert.deepEqual(sameNames(mine, file), { same: 5, of: 7 })
 })

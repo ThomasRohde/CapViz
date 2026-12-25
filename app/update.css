@@ -529,6 +529,20 @@ button.up-name:hover {
 .up-pick kbd {
   margin-right: 7px;
 }
+/* In a question, the answer comes first, and then what it does. */
+.up-question .up-pick small {
+  color: inherit;
+  font-size: 15.5px;
+  font-weight: 600;
+}
+.up-question .up-pick span {
+  color: var(--page-hush);
+  font-size: 14px;
+  font-weight: 500;
+}
+.up-question .up-pick[aria-pressed='true'] span {
+  color: inherit;
+}
 .up-pick[aria-pressed='true'] {
   background: var(--page-ink);
   color: var(--page);
