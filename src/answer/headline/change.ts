@@ -1045,7 +1045,7 @@ const zipper: Teller = (t) => {
                 ]
               : []),
             text(
-              `the decision is for the weaker side in ${weak.length} of the ${done} ${nouns} that have one`,
+              `the decision is for the weaker side in ${weak.length < done ? `${weak.length} of the ${done}` : done === 2 ? 'both' : `all ${done}`} ${nouns} that have one`,
             ),
           ),
           nodes(weak),

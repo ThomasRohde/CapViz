@@ -1287,11 +1287,11 @@ const clockwork: Teller = (t) => {
       say(
         left
           ? text(
-              `without the first ${dependencies(done)}, ${left} of ${capabilities(leaves.length)} still ${wait(left)} for a loop, and now it is ${all}`,
+              `without the first ${done > 1 ? dependencies(done) : link[0]}, ${left} of ${capabilities(leaves.length)} still ${wait(left)} for a loop, and now it is ${all}`,
               false,
             )
           : text(
-              `without the first ${dependencies(done)}, no ${leaf[0]} waits for a loop, and now it is ${all}`,
+              `without the first ${done > 1 ? dependencies(done) : link[0]}, no ${leaf[0]} waits for a loop, and now it is ${all}`,
               false,
             ),
         left ? still : [...gone].flatMap((l) => [l.from, l.to]),
