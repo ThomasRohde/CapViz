@@ -34,21 +34,29 @@ export interface TemplateLook {
 interface Places {
   picture: Spot
   findings: Spot
-  /** One line below the picture, and its part at the right for a link. */
+  /** One line below the picture. */
   source: Spot
+  /** The place of the last link. The others stand above it. */
   link: Spot
 }
-function placesIn(room: Spot, scale: number, findings: boolean, foot: boolean): Places {
+/**
+ * The parts of the free room. `foot` keeps one line at the bottom for the label and the source. The links stand at the
+ * right of this line or, beside a picture, below the sentences, so that the picture keeps its size.
+ */
+function placesIn(room: Spot, scale: number, findings: boolean, foot: boolean, links = 0): Places {
   const line = 0.24 * scale
   const gap = 0.25 * scale
-  const height = room.height - (foot ? line + 0.08 * scale : 0)
+  const width = room.width
+  const beside = findings && width / (room.height - (foot ? 1.33 * line : 0)) >= 1.15
+  const lines = Math.max(foot ? 1 : 0, beside ? 0 : links)
+  const height = room.height - (lines ? lines * line + 0.08 * scale : 0)
   const y = room.y + room.height - line
-  const source = { x: room.x, y, width: room.width * 0.68, height: line }
-  const link = { x: room.x + room.width * 0.7, y, width: room.width * 0.3, height: line }
+  const source = { x: room.x, y, width: links ? width * 0.68 : width, height: line }
+  const link = { x: room.x + width * 0.7, y, width: width * 0.3, height: line }
   const picture = { ...room, height }
   if (!findings) return { picture, findings: { ...room, width: 0, height: 0 }, source, link }
   // On a narrow slide, the sentences go below the picture.
-  if (room.width / height < 1.15) {
+  if (!beside) {
     const low = Math.max(1.1 * scale, height * 0.24)
     const top = height - low - 0.12 * scale
     return {
@@ -58,14 +66,24 @@ function placesIn(room: Spot, scale: number, findings: boolean, foot: boolean): 
       link,
     }
   }
-  const aside = Math.min(3.1 * scale, Math.max(1.9 * scale, room.width * 0.23))
+  const aside = Math.min(3.1 * scale, Math.max(1.9 * scale, width * 0.23))
+  const x = room.x + width - aside
+  const used = Math.max(foot ? 1 : 0, links)
   return {
-    picture: { ...picture, width: room.width - aside - gap },
-    findings: { x: room.x + room.width - aside, y: room.y, width: aside, height },
-    source,
-    link,
+    picture: { ...picture, width: width - aside - gap },
+    findings: { x, y: room.y, width: aside, height: room.height - (used ? used * line + 0.08 * scale : 0) },
+    source: { ...source, width: links ? width - aside - gap : width },
+    link: { x, y, width: aside, height: line },
   }
 }
+
+/** Without a place for a title, the title takes the top of the free room. */
+const titleHeight = 0.55
+const belowTitle = (room: Spot, scale: number): Spot => ({
+  ...room,
+  y: room.y + (titleHeight + 0.1) * scale,
+  height: room.height - (titleHeight + 0.1) * scale,
+})
 
 interface Choice {
   view: Layout
@@ -187,9 +205,15 @@ function choose(t: Template): Choice {
 
 // The look of a drawing ---------------------------------------------------------------------------
 
+/** The place of the picture on a slide with sentences. */
+function pictureIn(t: Template, c: Choice) {
+  const room = titleOf(t, c.view) ? c.room : belowTitle(c.room, t.scale)
+  return placesIn(room, t.scale, true, needsLine(t, c.view)).picture
+}
+
 /** The ground of the picture: the slide itself, or a white card where a drawing does not suit the slide. */
 function groundFor(t: Template, c: Choice) {
-  const { picture } = placesIn(c.room, t.scale, true, needsLine(t, c.view))
+  const picture = pictureIn(t, c)
   const ground = t.groundAt(c.view, picture)
   const paper = calm(ground)
   return { color: paper ? ground.color : '#FFFFFF', shaded: paper && !ground.plain }
@@ -219,13 +243,10 @@ const units = 1000 / 9.3
 export async function templateLook(bytes: Uint8Array): Promise<TemplateLook> {
   const t = await Template.open(bytes)
   const c = choose(t)
-  const { picture } = placesIn(c.room, t.scale, true, needsLine(t, c.view))
+  const picture = pictureIn(t, c)
   const size = (v: number, least: number) => Math.max(least, Math.round((v / t.scale) * units))
   const { major, minor } = c.view.master.theme
   const notes: string[] = []
-  const links = await t.file.relations(t.main)
-  if (links.some((r) => r.type === 'vbaProject'))
-    notes.push('The template has macros. The new presentation does not have them.')
   const strange = [...new Set([minor, major])].filter((f) => widthOf(f) === undefined)
   if (strange.length)
     notes.push(
@@ -351,23 +372,32 @@ class CompanyDesign implements Design {
     id: number,
     name: string,
     lines: readonly { text: string; part?: number }[],
-  ) {
+    /** Another place than the one of the layout. */
+    spot?: Spot,
+  ): string {
     const { t } = this
-    const w = t.writing(layout, place)
+    const w = t.writing(layout, spot ? { ...place, spot } : place)
     const look: Print = { font: w.font, bold: w.bold, caps: w.caps }
     const of = (size: number, part = 1) => (part === 1 ? size : Math.max(8, Math.round(size * part)))
-    const size = sizeFor(sizesFrom(w.size, Math.min(w.size, Math.max(9, w.size * 0.4))), (s) => {
-      const counts = lines.map((l) => linesOf(l.text, of(s, l.part), w.width * 0.98, look))
+    const counts = (s: number) => lines.map((l) => linesOf(l.text, of(s, l.part), w.width * 0.98, look))
+    const sizes = sizesFrom(w.size, Math.min(w.size, Math.max(9, w.size * 0.4)))
+    const fits = (s: number) => {
+      const used = counts(s)
       // The company says that one line of the usual size fits here.
-      if (lines.length === 1 && counts[0] === 1 && s === w.size) return true
-      const high = lines.reduce((sum, l, i) => sum + counts[i] * of(s, l.part) * w.leading, 0)
+      if (lines.length === 1 && used[0] === 1 && s === w.size) return true
+      const high = lines.reduce((sum, l, i) => sum + used[i] * of(s, l.part) * w.leading, 0)
       return high + (lines.length - 1) * w.before * (s / w.size) <= w.height * 1.01
-    })
+    }
+    // One word alone on the second line looks bad, so a text that is a little smaller is better.
+    const size =
+      sizes.find((s) => s >= w.size * 0.8 && lines.length === 1 && counts(s)[0] === 1 && fits(s)) ??
+      sizeFor(sizes, fits)
     const color = this.colorFor(layout, place)
     return holder({
       id,
       name,
       ph: place.ph,
+      ...(spot && { spot }),
       body: shrink,
       text: lines
         .map((l) =>
@@ -394,10 +424,16 @@ class CompanyDesign implements Design {
 
   private title(layout: Layout, text: string, room: Spot) {
     const place = titleOf(this.t, layout)
-    if (place) return { xml: this.filled(layout, place, 2, 'Title', [{ text }]), room }
-    // No place for a title: it takes the top of the free room.
+    if (place) {
+      const w = this.t.writing(layout, place)
+      const look = { font: w.font, bold: w.bold, caps: w.caps }
+      const free = w.vertical ? undefined : this.t.clear(layout, place.spot!)
+      // A short title does not come near a logo or a line, so it stays where the company wants it.
+      const short = !free || linesOf(text, w.size, Math.min(w.width, free.width * 72) * 0.95, look) === 1
+      return { xml: this.filled(layout, place, 2, 'Title', [{ text }], short ? undefined : free), room }
+    }
     const { scale } = this.t
-    const height = 0.55 * scale
+    const height = titleHeight * scale
     const font = layout.master.theme.major
     const size = sizeFor(
       sizesFrom(Math.round(26 * scale), 10),
@@ -418,13 +454,16 @@ class CompanyDesign implements Design {
           `<a:solidFill>${xml}</a:solidFill><a:latin typeface="+mj-lt"/>`,
         ),
       }),
-      room: { ...room, y: room.y + height + 0.1 * scale, height: room.height - height - 0.1 * scale },
+      room: belowTitle(room, scale),
     }
   }
 
   /** The number and the footer, where the layout has a place for them. */
   private feet(layout: Layout, number: number | undefined) {
-    const start = Number(this.t.presentation.attrs.firstSlideNum ?? 1)
+    const { firstSlideNum, showSpecialPlsOnTitleSld } = this.t.presentation.attrs
+    const start = Number(firstSlideNum ?? 1)
+    // The company can say that its first slide has no footer.
+    if (number === undefined && /^(0|false)$/.test(showSpecialPlsOnTitleSld ?? '')) return ''
     return layout.places
       .map((p, i) => {
         if (layout.off.has(p.type) || !p.spot || (p.type !== 'sldNum' && p.type !== 'ftr')) return ''
@@ -432,7 +471,7 @@ class CompanyDesign implements Design {
         const n = p.type === 'sldNum' ? number! + start - 1 : undefined
         const text = footText(p.node, n) || footText(p.parent, n)
         const name = p.type === 'sldNum' ? 'Slide number' : 'Footer'
-        return text && holder({ id: 80 + i, name, ph: p.ph, text })
+        return text && holder({ id: 3e6 + i, name, ph: p.ph, text })
       })
       .join('')
   }
@@ -488,7 +527,7 @@ class CompanyDesign implements Design {
     const { sub, foot } = t.lines(layout, titleOf(t, layout)?.spot)
     let xml = ''
     const rest: string[] = []
-    if (label && sub) xml += this.filled(layout, sub, 4, 'Label', [{ text: label }])
+    if (label && sub) xml += this.filled(layout, sub, 7, 'Label', [{ text: label }])
     else if (label) rest.push(label)
     if (source && foot) xml += this.filled(layout, foot, 6, 'Source', [{ text: source }])
     else if (source) rest.push(source)
@@ -511,7 +550,8 @@ class CompanyDesign implements Design {
     const layout = choice.cover ?? choice.view
     const head = titleOf(t, layout)
     // Without a layout for a first slide, the texts stand a little above the middle.
-    const free = head ? choice.room : { ...choice.room, y: choice.room.y + choice.room.height * 0.3 }
+    const { y, height } = choice.room
+    const free = head ? choice.room : { ...choice.room, y: y + height * 0.3, height: height * 0.7 }
     const { xml, room } = this.title(layout, cover.title.replaceAll('\n', ' '), free)
     const said = [
       ...(cover.subtitle?.split('\n') ?? []).map((text) => ({ text })),
@@ -537,8 +577,7 @@ class CompanyDesign implements Design {
     const { scale } = t
     const layout = choice.view
     const { xml, room } = this.title(layout, p.title, choice.room)
-    const at = placesIn(room, scale, p.findings.length > 0, needsLine(t, layout) || p.links.length > 0)
-    const line = p.links.length ? at.source : { ...at.source, width: room.width }
+    const at = placesIn(room, scale, p.findings.length > 0, needsLine(t, layout), p.links.length)
     const sizes = [16, 15, 14, 13, 12].map((s) => Math.max(9, Math.round(s * scale * 2) / 2))
     const { size, shown } = fitList(p.findings, at.findings, sizes, layout.master.theme.minor)
     const beside = { id: 5, name: 'Findings', spot: at.findings, size, lines: shown, before: 9 * scale }
@@ -546,7 +585,7 @@ class CompanyDesign implements Design {
       this.note(layout, {
         id: 2e6 + i,
         name: 'Link: ' + l.label,
-        spot: at.link,
+        spot: { ...at.link, y: at.link.y - (p.links.length - 1 - i) * at.link.height },
         size: Math.max(8, Math.round(11 * scale)),
         lines: [l.label],
         align: 'r',
@@ -558,7 +597,7 @@ class CompanyDesign implements Design {
       xml +
         p.picture(at.picture) +
         (shown.length ? this.note(layout, beside) : '') +
-        this.small(layout, line, p.label, p.source).xml +
+        this.small(layout, at.source, p.label, p.source).xml +
         p.links.map(link).join('') +
         this.feet(layout, p.number),
     )
@@ -572,7 +611,7 @@ class CompanyDesign implements Design {
     const free = layout === this.choice.view ? this.choice.room : t.room(layout, own?.spot)
     const { xml, room } = this.title(layout, p.title, free)
     const at = placesIn(room, scale, false, true)
-    const small = this.small(layout, { ...at.source, width: room.width }, p.label, p.source)
+    const small = this.small(layout, at.source, p.label, p.source)
     const place = bodyOf(t, layout)
     const w = place && t.writing(layout, place)
     const look = { font: w?.font ?? layout.master.theme.minor, caps: w?.caps ?? false }
@@ -745,7 +784,10 @@ class CompanyDesign implements Design {
 }
 
 const sectionId = '{521415D9-36F7-43E2-AB2F-B90AF26B5E84}'
-/** The children of the main part in the order of the schema, without those about the old slides. */
+/**
+ * The children of the main part in the order of the schema, without those about the old slides. The data that a tool
+ * keeps for one document, such as `custDataLst`, is not a part of the design, and it can have old texts in it.
+ */
 const order = [
   'sldMasterIdLst',
   'notesMasterIdLst',
@@ -753,9 +795,7 @@ const order = [
   'sldIdLst',
   'sldSz',
   'notesSz',
-  'smartTags',
   'embeddedFontLst',
-  'custDataLst',
   'kinsoku',
   'defaultTextStyle',
 ]

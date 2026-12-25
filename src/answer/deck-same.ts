@@ -8,11 +8,14 @@ export interface Pattern {
   /** Each one has the text of the sentence. A list such as `A, B and C` is one name. */
   names: readonly string[]
   numbers: readonly string[]
-  /** The names and the numbers in their order. */
+  /** The names and the numbers in their order, with the small numbers that are words. */
   slots: readonly string[]
   /** The single names of each entry of `names`. */
   parts: ReadonlyMap<string, readonly string[]>
 }
+
+/** `Four are 2.5 points below` has a number too. `One` is often not a number, so it is not here. */
+const spelled = /^(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)$/i
 
 const name = '\u0001'
 const amount = '\u0002'
@@ -74,6 +77,9 @@ export function patternOf(text: string, atlas: Atlas): Pattern {
       const s = part.replace(/,$/, '')
       numbers.push(s)
       slots.push(s)
+      words.push(amount)
+    } else if (spelled.test(part)) {
+      slots.push(part.toLowerCase())
       words.push(amount)
     } else words.push(part.toLowerCase())
   }
@@ -154,21 +160,28 @@ export function successor(
   return best
 }
 
+const isNumber = (s: string) => /^[-−]?\d/.test(s) || spelled.test(s)
 /** What is different between two forms of one headline, in a sentence with the old and the new number. */
 export function difference(old: string, now: string, atlas: Atlas): string {
   const [a, b] = [patternOf(old, atlas), patternOf(now, atlas)]
-  if (likeness(a, b) < alike) return 'The data does not say this now, so this slide has a new headline.'
+  const near = likeness(a, b)
+  if (near < alike) return 'The data does not say this now, so this slide has a new headline.'
   // The same sentence with other values: compare each place. In another sentence, compare all values.
   const same = a.words.join(' ') === b.words.join(' ')
+  // `3.8 and 2.2` next to `61 and 2.7` is no comparison when the two sentences are about different things.
+  if (!same && (near < 0.8 || a.numbers.length !== b.numbers.length))
+    return `The data says it in another way now. Before, it was: ${old}.`
   const other = (p: Pattern, q: Pattern) =>
     p.slots.filter((s, i) => (same ? s !== q.slots[i] : !q.slots.includes(s)))
   const [was, is] = [other(a, b), other(b, a)]
   const lists = [was, is].some((l) => l.some((s) => (a.parts.get(s) ?? b.parts.get(s) ?? []).length > 1))
-  const values = (l: readonly string[]) => (lists ? l.filter((s) => /^[-−]?\d/.test(s)) : l)
+  // In another sentence, a name and a number that come together say nothing. The numbers go first, and then the names.
+  const apart = lists || (!same && [was, is].every((l) => l.some(isNumber)))
+  const values = (l: readonly string[]) => (apart ? l.filter(isNumber) : l)
   const out: string[] = []
   const [from, to] = [values(was), values(is)]
   if (from.length && to.length) out.push(`It was ${listed(from)}, and now it is ${listed(to)}.`)
-  if (lists || !out.length) {
+  if (apart || !out.length) {
     // Of a list of names, only those that come and go are news.
     const names = (p: Pattern) => [...p.parts.values()].flat()
     const [left, right] = [names(a), names(b)]

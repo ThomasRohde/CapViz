@@ -413,8 +413,8 @@ function fitPoints(points: TextPage['points'], width: number, height: number) {
   const single = (s: number) =>
     points.every((p) => linesOf(p.text, s, width, { font: 'Arial', bold: true }) === 1)
   const size =
-    [24, 22, 20].find((s) => single(s) && fits(s)) ??
-    sizeFor([24, 22, 20, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8], fits)
+    [24, 22, 20, 19, 18].find((s) => single(s) && fits(s)) ??
+    sizeFor([24, 22, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8], fits)
   // A few short sentences stay together at the top, and do not float over the slide.
   const pad = Math.max(0, Math.min(size * 0.85, (height - sum(size)) / (2 * Math.max(1, points.length))))
   return { size, small: smaller(size), rows: tall(size).map((h) => h + 2 * pad) }

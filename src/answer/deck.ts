@@ -98,8 +98,10 @@ export interface DeckScenes {
 }
 
 /** The size and the colours of the drawings. A template of a company changes both, and only here. */
-async function paperOf(options: AnswerDeckOptions): Promise<Paper> {
-  return { ...slideSize, theme: options.theme }
+async function paperOf({ template, theme }: AnswerDeckOptions): Promise<Paper> {
+  if (!template) return { ...slideSize, theme }
+  const look = await (await import('../office/company.js')).templateLook(template)
+  return { ...look.picture, theme: look.theme }
 }
 
 const sentence = (s: string) => (/[.!?…]$/.test(s.trim()) ? s.trim() : s.trim() + '.')

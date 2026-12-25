@@ -1,6 +1,7 @@
 // The page of a deck in Chromium, as ten people get it: from the disk, without a network, on a computer, on a phone,
 // with the keyboard only, on paper, and in a closed frame such as a page of SharePoint.
 import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -65,6 +66,8 @@ try {
     assert.equal(await page.locator('#one').isVisible(), false)
     assert.ok(await page.getByText('Data of 1 December 2026').isVisible())
     await page.waitForFunction(() => document.querySelectorAll('#answers img').length === 4)
+    // A phone has no arrow keys.
+    assert.equal(await page.locator('.keys').isVisible(), !phone)
     assert.ok(await wide(page), 'The list fits')
 
     // A headline opens its picture, with the sentences and the proof.
@@ -77,6 +80,7 @@ try {
     assert.ok((await page.locator('#guide').textContent()).length > 40)
     assert.ok(await wide(page), 'The picture fits')
     assert.equal(await page.locator('#where').textContent(), '2 of 4')
+    assert.equal(await page.locator('#of').isVisible(), !phone, 'The title of the deck')
 
     // The buttons go on and back, and so does the browser.
     await page.locator('#next').click()
@@ -160,41 +164,56 @@ try {
   }
 
   // One slide on each page of paper, after a page with all headlines, also from a dark page.
+  // Some of these have a table with long names and many columns, which must not go to a page of its own.
+  const long = ['relief', 'garden', 'fortress', 'eyes', 'orchard', 'mobile', 'receipt']
   for (const theme of ['light', 'dark']) {
-    const { url } = theme === 'light' ? deck : made('dark', 'retail-bank', views, { theme })
+    const { url } = made('paper ' + theme, 'retail-bank', long, { theme })
     const { page, faults, close } = await open(url)
     for (const paper of ['A4', 'Letter']) {
       const bytes = await page.pdf({ format: paper, landscape: true, printBackground: true })
       const pages = bytes.toString('latin1').match(/\/Type\s*\/Page\b/g).length
-      assert.equal(pages, views.length + 1, `${paper}, ${theme}`)
+      assert.equal(pages, long.length + 1, `${paper}, ${theme}`)
     }
     assert.equal(await page.locator('#paper section').count(), 0, 'The paper goes away again')
     assert.deepEqual(faults, [])
     await close()
   }
 
-  // A closed frame has no address of its own and no storage.
+  // A closed frame has no address of its own, no storage and no network. SharePoint shows a page with these rules.
   {
-    const { page, faults, close } = await open()
-    await page.setContent('<iframe sandbox="allow-scripts" style="width:1100px;height:800px"></iframe>')
-    await page.evaluate((html) => (document.querySelector('iframe').srcdoc = html), deck.html)
+    const policy =
+      "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; " +
+      "img-src data: blob:; font-src data: blob:; connect-src 'none'"
+    const frameOf =
+      '<iframe sandbox="allow-scripts" src="/page" style="width:1100px;height:800px"></iframe>'
+    const server = createServer(({ url }, answer) => {
+      const inside = url === '/page'
+      const type = { 'content-type': 'text/html; charset=utf-8' }
+      answer.writeHead(200, inside ? { ...type, 'content-security-policy': policy } : type)
+      answer.end(inside ? deck.html : url === '/' ? frameOf : '')
+    })
+    await new Promise((done) => server.listen(0, '127.0.0.1', done))
+    const { page, faults, close } = await open(undefined, { offline: false })
+    page.removeAllListeners('request')
+    await page.goto(`http://127.0.0.1:${server.address().port}/`)
     const frame = page.frameLocator('iframe')
     await frame.locator('#answers a').nth(3).click()
     await frame.locator('#map svg text').first().waitFor()
-    await frame.locator('#next').isDisabled()
+    assert.ok(await frame.locator('#next').isDisabled())
     await frame.locator('#before').click()
     assert.equal(await frame.locator('#headline').textContent(), texts[2])
     await frame.locator('#back').click()
     assert.ok(await frame.locator('#answers').isVisible())
     assert.deepEqual(faults, [], 'in a closed frame')
     await close()
+    server.close()
   }
 
   // Without scripts, such as in the preview of a mail program, the headlines are there, and a reason.
   {
     const { page, close } = await open(deck.url, { javaScriptEnabled: false })
     assert.deepEqual(await page.locator('#answers .say').allTextContents(), texts)
-    assert.ok(await page.getByText('The pictures need JavaScript').isVisible())
+    assert.ok(await page.locator('noscript p').isVisible())
     await close()
   }
 
@@ -212,20 +231,27 @@ try {
   // A large model: 3,073 capabilities and 6 slides.
   {
     const large = ['territory', 'iris', 'relief', 'outage', 'map', 'patchwork']
-    const { url, slides, html } = made('large', 'universal-bank', large)
+    const { url, slides, html, atlas } = made('large', 'universal-bank', large)
     const { page, faults, close } = await open()
     const begin = Date.now()
     await page.goto(url)
     await page.waitForFunction(() => document.body.classList.contains('live'))
     const list = Date.now() - begin
-    const click = Date.now()
-    await page.locator('#answers a').nth(4).click()
-    await picture(page)
-    const first = Date.now() - click
+    // From the click to the picture. The browser measures it, because Playwright waits before it clicks.
+    const first = await page.evaluate(async () => {
+      const start = performance.now()
+      document.querySelectorAll('#answers a')[4].click()
+      while (!document.querySelector('#map svg text')) await new Promise(requestAnimationFrame)
+      return Math.round(performance.now() - start)
+    })
     assert.ok(list < 2000 && first < 2000, `${list} ms for the list, and ${first} ms for a picture`)
     // The picture shows a high level. The name of a capability deep inside opens the part where it is.
-    await page.locator('#find').fill('card fraud')
-    const name = (await page.locator('#hits li').first().textContent()).slice(0, 12)
+    const { full } = atlas
+    const deep = full.nodes.find(
+      (n) => n.depth === 5 && full.nodes.filter((o) => o.name === n.name).length === 1,
+    )
+    const { name } = deep
+    await page.locator('#find').fill(name)
     await page.keyboard.press('Enter')
     await page.waitForFunction((n) => document.querySelector('#card').textContent.includes(n), name)
     assert.match(await page.locator('#changed').textContent(), /You changed the picture/)

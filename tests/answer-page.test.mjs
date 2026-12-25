@@ -105,7 +105,7 @@ test('a column that no slide uses is not in the file, and what is in it has a na
   assert.deepEqual(small.holds.sets, [])
   assert.equal(small.holds.names, 6)
   assert.deepEqual(small.holds.left, ['SECRET-label', 'Teams', 'Systems'])
-  assert.equal(small.holds.says, 'This file has 6 names, the maturity and the run cost.')
+  assert.equal(small.holds.says, 'This file has 6 names with their ids, the maturity and the run cost.')
   assert.ok(small.html.includes(small.holds.says))
 
   // A set comes with its names, and with nothing else about them.
@@ -131,6 +131,68 @@ test('a column that no slide uses is not in the file, and what is in it has a na
   assert.ok(!all.html.includes('SECRET-issue'))
   assert.deepEqual(all.holds.left, [])
   assert.match(all.holds.says, /the descriptions/)
+})
+
+test('what no picture shows is in no page, wherever the sender had it', () => {
+  const model = structuredClone(bank)
+  const [first] = createAtlas(bank).leaves
+  // One secret in each place that a model has. Its name says where it was.
+  const put = (roots, old) =>
+    walk(roots, (c) => {
+      c.description = `SECRET-${old}description`
+      c.salaries = `SECRET-${old}value ${c.name.length}`
+      c.reorganise = { note: `SECRET-${old}object` }
+    })
+  put(model.roots, '')
+  Object.assign(model, { id: 'SECRET-model-id', description: 'SECRET-model', leak: 'SECRET-attribute' })
+  model.issues = [{ code: 'SECRET-code', message: 'SECRET-issue', severity: 'warning', id: 'SECRET-place' }]
+  model.measures.salaries = { label: 'SECRET-label', description: 'SECRET-about' }
+  for (const m of Object.values(model.measures)) m.description = 'SECRET-measure'
+  for (const s of Object.values(model.sets)) {
+    s.note = 'SECRET-set'
+    for (const i of s.items) Object.assign(i, { phone: 'SECRET-phone', description: 'SECRET-item' })
+  }
+  model.sets.people = {
+    label: 'SECRET-people',
+    items: [{ name: 'SECRET-person', capabilities: [first.id] }],
+  }
+  for (const l of model.links) l.contract = 'SECRET-contract'
+  put(model.baseline.roots, 'old-')
+  model.baseline.measures = { ...model.baseline.measures, salaries: { label: 'SECRET-old-label' } }
+  const atlas = createAtlas(model)
+  let seen = 0
+  for (const { view, ready } of overview(atlas)) {
+    if (!ready) continue
+    // This picture is about each value that is not the same as before, so it needs all of them.
+    if (view === 'redline') continue
+    const { html, holds } = deckPage(kit, atlas, deck(slide(view)))
+    const found = new Set(html.match(/SECRET[\w-]*/g))
+    // The pattern of one picture starts from the id of the model.
+    if (view === 'ladders') found.delete('SECRET-model-id')
+    assert.deepEqual([...found], [], view)
+    assert.ok(holds.left.includes('SECRET-label') && holds.left.includes('SECRET-people'), view)
+    seen++
+  }
+  assert.ok(seen > 38, `${seen} views`)
+})
+
+test('the end of a system is in the file only when a picture shows it', () => {
+  const model = structuredClone(bank)
+  const { items } = model.sets.systems
+  items.forEach((i, k) => Object.assign(i, { state: k % 3 ? 'invest' : 'retire', end: 'SECRET-end' }))
+  const systems = (view, more) =>
+    inside(deckPage(kit, model, deck(slide(view, more)))).model.sets?.systems?.items ?? []
+  // This picture has layers and states.
+  const deep = systems('bedrock')
+  assert.equal(deep.length, items.length)
+  assert.ok(deep.every((i) => i.state && i.layer && !i.end))
+  const says = (view) => deckPage(kit, model, deck(slide(view))).holds.says
+  assert.match(says('bedrock'), /the technology with layers and states\.$/)
+  assert.match(says('loom'), /the change programmes with dates/)
+  // This one has only the names of the systems.
+  const names = systems('patchwork', { encode: { units: 'systems' } })
+  assert.equal(names.length, items.length)
+  assert.deepEqual([...new Set(names.flatMap(Object.keys))].sort(), ['capabilities', 'id', 'name'])
 })
 
 test('a deck about one part has nothing of the rest of the model', () => {
@@ -333,9 +395,45 @@ test('a filter marks what it finds, also when its column is not in the file', ()
   const atlas = createAtlas(bank)
   const found = find(filterOf(where, atlas), atlas)
   const { marked } = inside(page).slides[0]
-  assert.deepEqual(marked.ids, [...found.ids])
+  assert.deepEqual([...marked.ids].sort(), [...found.ids].sort())
   assert.equal(marked.of, found.of)
   assert.deepEqual(page.holds.measures, ['Yearly spend'])
+  // The sender sees that the list of the marked ones has two more columns, and it has nothing else. In the app the
+  // same list also names the owner, and no slide shows an owner.
+  assert.ok(found.proof.columns.includes('Organisation units'))
+  assert.deepEqual(marked.columns, ['Maturity', 'Strategic importance', 'Domain'])
+  assert.deepEqual(page.holds.marked, ['Maturity', 'Strategic importance'])
+  assert.ok(!page.holds.left.includes('Maturity') && page.holds.left.includes('Organisation units'))
+  assert.match(
+    page.holds.says,
+    /The list of the marked capabilities also has the maturity and the strategic/,
+  )
+  const { units } = bank.sets
+  for (const { id } of units.items) assert.ok(!page.html.includes(`"${id}"`), id)
+  // The columns of a filter on a gap or on an owner.
+  const gap = deckPage(
+    kit,
+    bank,
+    deck(slide('territory', { where: 'gap>=2 and owner=' + bank.sets.units.items[0].name })),
+  )
+  assert.deepEqual(gap.holds.marked, ['Gap (Target - Maturity)', 'Organisation units'])
+  const all = deckPage(kit, bank, deck(slide('territory', { where })), { share: 'all' })
+  assert.deepEqual(all.holds.marked, [])
+})
+
+test('the sentence about the file says when the ids tell more than the names', () => {
+  const says = (id) =>
+    deckPage(
+      kit,
+      { roots: [{ name: 'Sell', children: [{ id, name: 'Take an order', maturity: 2 }] }] },
+      deck(slide('map')),
+      {},
+    ).holds
+  assert.equal(says('take-order').ids, false)
+  assert.equal(says(undefined).ids, false)
+  const own = says('CC-4711')
+  assert.equal(own.ids, true)
+  assert.match(own.says, /^This file has 2 names with their ids/)
 })
 
 test('the date is in words', () => {

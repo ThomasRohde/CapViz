@@ -21,6 +21,8 @@ export interface Choice {
   needs?: readonly string[]
   /** The headline that fits this story best. When the picture does not have one, its first new headline is used. */
   says?: RegExp
+  /** The slide has a use here only with such a headline. */
+  only?: (text: string) => boolean
   set?: (atlas: Atlas) => Partial<Look>
 }
 export interface Story extends Purpose {
@@ -59,11 +61,32 @@ const changed: Choice = {
 const important: Choice = { view: 'wordmap', needs: ['size', 'now', 'target'] }
 /** After the date of the plan, the names of the gaps are the news, and not their number. */
 const open: Choice = { view: 'eyes', says: /most important gap/ }
+/**
+ * Who does the same work is a way to save money when it is a part of the model that a person can see. Five of 405
+ * capabilities with two owners are no reason for a slide.
+ */
+const same = (text: string) => {
+  const [, few, all] = /^([\d,]+) of ([\d,]+) .* are in two\b/.exec(text) ?? []
+  const [, part] = /\bshare (\d+)% of their\b/.exec(text) ?? []
+  const count = (s: string | undefined) => Number(s?.replace(/,/g, ''))
+  return (part ? count(part) / 100 : count(few) / count(all)) >= 0.1
+}
+const twice: Choice[] = [
+  { view: 'patchwork', only: same },
+  { view: 'spectrum', only: same },
+]
+/** The links that make a circle are the news for a person who must act, and not only the circle. */
+const loops: Choice = {
+  view: 'clockwork',
+  says: /\bcut them\b/,
+  only: (text) => /\bcut\b|\bwait for each other\b/i.test(text),
+}
 const parts: Choice = { view: 'periodic', needs: ['products'], tells: 'what the products use' }
 
 /**
  * The reasons to make a deck. Each story goes from what we have now to the problem, its reason, what it does to us,
- * and what to do. A step must add a new thing, so that a person can tell the story with the headlines only.
+ * and what to do. A step must add a new thing, so that a person can tell the story with the headlines only. The last
+ * slide stays on the screen while the board talks, so it has the step that people can take.
  */
 export const stories: readonly Story[] = [
   {
@@ -97,7 +120,7 @@ export const stories: readonly Story[] = [
         tells: 'what nobody outside sees',
         rank: 6,
       },
-      { views: ['patchwork', 'spectrum'], tells: 'who does the work', rank: 4 },
+      { views: twice, tells: 'who does the same work', rank: 4 },
       { views: ['circuit'], tells: 'where AI can do the work', rank: 5 },
       { views: ['autumn'], tells: 'what we can let go', rank: 1, answers: true },
     ],
@@ -111,10 +134,10 @@ export const stories: readonly Story[] = [
     leads: ['outage', 'shockwave', 'clockwork', 'bedrock', 'ladders', 'compass', 'forecast'],
     steps: [
       { views: ['outage', 'shockwave', 'compass'], tells: 'what a failure does', rank: 1, answers: true },
-      { views: ['clockwork'], tells: 'what makes a restart slow', rank: 3 },
       { views: ['bedrock'], tells: 'which systems carry the work', rank: 2 },
       { views: ['ladders'], tells: 'which weak part carries a strong one', rank: 4 },
       { views: ['pulse', 'forecast'], tells: 'when the work is most difficult', rank: 5 },
+      { views: [loops], tells: 'what makes a restart slow', rank: 3 },
     ],
   },
   {
@@ -127,11 +150,11 @@ export const stories: readonly Story[] = [
     steps: [
       { views: ['iris', important], tells: 'how far we are from the target', rank: 1, answers: true },
       { views: ['spread'], tells: 'what the mean hides', rank: 4 },
+      { views: ['fog'], tells: 'how sure we are', rank: 7 },
       { views: ['garden', 'ladders'], tells: 'what holds us back', rank: 3 },
       { views: ['arrivals'], tells: 'when we arrive', rank: 2, answers: true },
       { views: [open], tells: 'which gaps have no plan', rank: 5 },
       { views: ['ascent', 'orchard'], tells: 'what comes first', rank: 6 },
-      { views: ['fog'], tells: 'how sure we are', rank: 7 },
     ],
   },
   {
@@ -157,17 +180,21 @@ export const stories: readonly Story[] = [
     leads: ['ascent', 'loom', 'eyes', 'pulse', 'table'],
     steps: [
       { views: ['iris', important], tells: 'how far we are from the target', rank: 5 },
-      { views: ['ascent'], tells: 'what the others wait for', rank: 1, answers: true },
+      { views: ['eyes', 'arrivals'], tells: 'which gaps have no plan', rank: 3 },
+      { views: ['loom'], tells: 'where the programmes overlap', rank: 4 },
+      {
+        views: [{ view: 'pulse', says: /\bgood time\b|\bNo \w+ is free\b/ }, 'forecast'],
+        tells: 'when there is time for a change',
+        rank: 6,
+      },
+      { views: ['table'], tells: 'who must be in the room', rank: 7 },
       {
         views: [{ view: 'orchard', says: /improvements give/ }],
         tells: 'what gives the most for the least effort',
         rank: 2,
         answers: true,
       },
-      { views: ['eyes', 'arrivals'], tells: 'which gaps have no plan', rank: 3 },
-      { views: ['loom'], tells: 'where the programmes overlap', rank: 4 },
-      { views: ['pulse', 'forecast'], tells: 'when there is time for a change', rank: 6 },
-      { views: ['table', 'patchwork'], tells: 'who must be in the room', rank: 7 },
+      { views: ['ascent'], tells: 'what the others wait for', rank: 1, answers: true },
     ],
   },
   {

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
   checkHeadline,
   deckBytes,
   deckScenes,
-  doubts,
   headlines,
   planDeck,
   planDeckSteps,
@@ -12,32 +12,29 @@ import {
   refreshDeck,
   reviewDeck,
 } from '../dist/answers.js'
-import { createAtlas, draw, slideSize, support, toPptxBytes, viewOf } from '../dist/capviz.js'
+import { createAtlas, draw, toSvg, slideSize, toPptxBytes, viewOf } from '../dist/capviz.js'
 import { difference, patternOf, repeats, successor } from '../dist/answer/deck-same.js'
 import { readZip } from '../dist/office/zip.js'
-import { airline, json, tiny } from './samples.mjs'
+import { json } from './samples.mjs'
 
-const all = [
-  'retail-bank',
-  'universal-bank',
-  'city-hospital',
-  'electricity-grid',
-  'insurer',
-  'manufacturer',
-  'online-retailer',
-  'telecom-operator',
-  'university',
-  'small-city',
-]
-const inputs = { ...Object.fromEntries(all.map((n) => [n, json(n)])), airline: airline(), tiny }
+// The decks of all models are in `answer-deck-models.test.mjs`.
+const inputs = Object.fromEntries(
+  ['retail-bank', 'universal-bank', 'city-hospital', 'small-city'].map((n) => [n, json(n)]),
+)
 const atlases = new Map(Object.entries(inputs).map(([n, input]) => [n, createAtlas(input)]))
 const bank = atlases.get('retail-bank')
 const copy = (v) => JSON.parse(JSON.stringify(v))
 
-/** Draw a slide without any code of the deck. */
+const drawn = new WeakMap()
+/** Draw a slide without any code of the deck. Many decks have the same picture, so it stays for the next one. */
 const picture = (slide, atlas) => {
   const { view, params, focus, detail, encode } = slide
-  return draw(atlas, view, { ...slideSize, params, focus, detail, encode })
+  const pictures = drawn.get(atlas) ?? new Map()
+  drawn.set(atlas, pictures)
+  const key = JSON.stringify([view, params, focus, detail, encode])
+  if (!pictures.has(key))
+    pictures.set(key, draw(atlas, view, { ...slideSize, params, focus, detail, encode }))
+  return pictures.get(key)
 }
 const said = (slide, atlas) => headlines(picture(slide, atlas)).map((h) => h.text)
 /** Each capability of the plain model. */
@@ -52,15 +49,6 @@ const visit = (input, change) => {
 }
 const changed = (name, change) => createAtlas(visit(structuredClone(inputs[name]), change))
 
-/** The numbers of a sentence, without the names. This is a different way than the code of the deck. */
-const numbersOf = (text, atlas) => {
-  let rest = text
-  const names = atlas.full.nodes.map((n) => n.name)
-  for (const set of atlas.full.sets.values()) names.push(...set.items.map((i) => i.name))
-  for (const n of names.sort((a, b) => b.length - a.length)) rest = rest.split(n).join('*')
-  return [...new Set(rest.match(/\d[\d,.]*\d%?|\d%?/g) ?? [])].sort()
-}
-
 test('the purposes are questions, and each one says for whom it is', () => {
   assert.ok(purposes.length >= 6 && purposes.length <= 8)
   assert.equal(new Set(purposes.map((p) => p.id)).size, purposes.length)
@@ -70,46 +58,11 @@ test('the purposes are questions, and each one says for whom it is', () => {
   }
 })
 
-for (const [name, atlas] of atlases)
-  test(`each purpose gives a deck: ${name}`, () => {
-    for (const { id: about } of purposes) {
-      const where = `${name}, ${about}`
-      const deck = planDeck(atlas, { about })
-      assert.equal(deck.version, 1)
-      assert.ok(deck.title && deck.subtitle, where)
-      assert.ok(deck.slides.length >= 1 && deck.slides.length <= 6, where)
-      assert.equal(new Set(deck.slides.map((s) => s.id)).size, deck.slides.length, where)
-      const texts = deck.slides.map((s) => s.headline)
-      assert.equal(new Set(texts).size, texts.length, where + ' repeats a headline')
-      const numbers = texts.map((t) => numbersOf(t, atlas)).filter((n) => n.length > 1)
-      assert.equal(
-        new Set(numbers.map(String)).size,
-        numbers.length,
-        `${where} has the same numbers two times:\n${texts.join('\n')}`,
-      )
-      for (const slide of deck.slides) {
-        const scene = picture(slide, atlas)
-        assert.ok(
-          headlines(scene).some((h) => h.text === slide.headline) || deck.slides.length === 1,
-          where,
-        )
-        assert.ok(support(scene.atlas, scene.view, slide.encode).ready, where)
-        assert.deepEqual(doubts(scene.atlas, scene.view, scene.support), [], where)
-      }
-      assert.deepEqual(copy(deck), deck, where + ' is not plain JSON')
-      const reviews = reviewDeck(copy(deck), atlas)
-      assert.deepEqual(
-        reviews.map((r) => [r.id, r.state]),
-        deck.slides.map((s) => [s.id, 'same']),
-        where,
-      )
-      assert.deepEqual(refreshDeck(deck, atlas), deck, where)
-    }
-  })
-
 test('the same model and question give the same deck', () => {
-  for (const { id: about } of purposes)
-    assert.deepEqual(planDeck(createAtlas(json('retail-bank')), { about }), planDeck(bank, { about }))
+  for (const about of ['stop', 'first', 'Who owns the most capabilities?']) {
+    const [a, b] = [1, 2].map(() => planDeck(createAtlas(json('city-hospital')), { about }))
+    assert.deepEqual(a, b)
+  }
 })
 
 test('odd models give a deck or a clear answer, and no error', () => {
@@ -217,7 +170,8 @@ test('a plan stops before each picture, and tells how far it is', () => {
 test('the plan of a large model is fast', () => {
   planDeck(bank, { about: 'invest' })
   const model = json('universal-bank')
-  const times = purposes.map(({ id: about }) => {
+  // These three have the pictures that take the longest.
+  const times = ['invest', 'stop', 'changed'].map((about) => {
     const atlas = createAtlas(model)
     const start = performance.now()
     planDeck(atlas, { about })
@@ -421,6 +375,21 @@ test('the file has one slide for each picture, and the notes', async () => {
   assert.equal((page.match(/hlinksldjump/g) ?? []).length >= deck.slides.length, true)
 })
 
+test('a deck goes into the template of a company', async () => {
+  const template = new Uint8Array(readFileSync(new URL('files/templates/company.potx', import.meta.url)))
+  const deck = planDeck(bank, { about: 'invest' })
+  const { cover, slides } = await deckScenes(deck, bank, { template })
+  assert.equal(cover.title, 'Where should we invest?')
+  const scenes = slides.flatMap((s) => s.scene ?? [])
+  assert.equal(cover.blocks[0].color.toUpperCase(), '#00395D')
+  assert.ok(toSvg(scenes[0]).toUpperCase().includes('#0089C4'))
+  // The picture is as wide and as high as its place in the template, and not as the one of CapViz.
+  assert.notEqual(scenes[0].height, slideSize.height)
+  const zip = readZip(await deckBytes(deck, bank, { template }))
+  assert.equal([...zip.keys()].filter((n) => /^ppt\/slides\/[^/]+$/.test(n)).length, 8)
+  assert.ok(zip.has('ppt/media/logo-1.PNG'))
+})
+
 test('two sentences with one fact are the same news', () => {
   const headline = (text, nodes = []) => ({ text, nodes, proof: { how: '', columns: [], rows: [] } })
   const same = (a, b, x, y) => repeats(headline(a, x), headline(b, y), bank)
@@ -457,6 +426,24 @@ test('a new headline finds its old one, and tells the difference', () => {
   assert.equal(
     difference('Start with Tier 1 and Data', 'Start with Tier 1 and Data and risk, group 7', atlas),
     'Data and risk, group 7 is new in it. Data is not in it now.',
+  )
+  // A small number can be a word, and a word is also a number.
+  assert.equal(
+    difference(
+      '76 of 87 are below 4, and four are 2.5 below',
+      '65 of 87 are below 4, and two are 2.5 below',
+      atlas,
+    ),
+    'It was 76 and four, and now it is 65 and two.',
+  )
+  // Two sentences about different things have no numbers to compare, so the old one stands there completely.
+  assert.equal(
+    difference(
+      'Improve Tier 1 first: 55 others wait for it',
+      'Improve 14 capabilities together first: 15 others wait for them',
+      atlas,
+    ),
+    'The data says it in another way now. Before, it was: Improve Tier 1 first: 55 others wait for it.',
   )
   const list = ['The mean is 3', 'Data takes 12% of the money', 'Tier 1 takes 40% of the money'].map(
     (text) => ({

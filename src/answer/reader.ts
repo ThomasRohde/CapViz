@@ -103,6 +103,9 @@ const small: Readonly<Record<string, readonly [width: number, ratio: number, tex
   ascent: [380, 1.95, 0],
 }
 
+/** The height of a slide on paper for a width of 1: 185 mm of A4 for the 257 mm of Letter, so that it fits on both. */
+const pageRatio = 185 / 257
+
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 /** An element with its text or its parts. A name from the model is always text, and never HTML. */
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -129,13 +132,14 @@ const cell = (v: string | number | undefined | null) =>
       ? '–'
       : v
 
+const andMore = (rest: number) => `And ${many(rest, 'more row', 'more rows')}.`
 /** The rows behind a sentence. `open` makes a button of a name that is in the picture. */
 function table(proof: PageProof, most = Infinity, open?: (id: string) => void): HTMLElement[] {
   const rows = proof.rows.slice(0, most)
   if (!rows.length) return []
   // A percentage or an amount with its unit is a text, and it stands to the right like a number.
   const right = proof.columns.map((_, i) =>
-    rows.every((r) => /^([-−–]?[\d.,]+( ?%)?|)$/.test(String(r.values[i] ?? ''))),
+    rows.every((r) => /^((less than )?[-−–]?[\d.,]+( ?%)?|)$/.test(String(r.values[i] ?? ''))),
   )
   const kind = (i: number) => (right[i] ? { class: 'number' } : {})
   const rest = (proof.more ?? 0) + proof.rows.length - rows.length
@@ -166,7 +170,7 @@ function table(proof: PageProof, most = Infinity, open?: (id: string) => void): 
         ),
       ),
     ),
-    ...(rest ? [el('p', { class: 'more' }, `And ${many(rest, 'more row', 'more rows')}.`)] : []),
+    ...(rest ? [el('p', { class: 'more' }, andMore(rest))] : []),
   ]
 }
 
@@ -638,10 +642,11 @@ export function read(data: PageData, load: Load): void {
         el('span', {}, String(i)),
       )
     const one = kind !== 'deck'
+    const name = whole.name === data.title ? undefined : whole.name
     const cover = el(
       'section',
       { class: 'sheet cover' },
-      ...(data.date ? [el('p', { class: 'over' }, `Data of ${data.date}`)] : []),
+      el('p', { class: 'over' }, [name, data.date && `Data of ${data.date}`].filter(Boolean).join(' · ')),
       el('h1', {}, data.title ?? whole.name),
       ...(data.subtitle ? [el('p', { class: 'sub' }, data.subtitle)] : []),
       el('ol', {}, ...slides.map((s) => el('li', {}, s.headline))),
@@ -687,6 +692,20 @@ export function read(data: PageData, load: Load): void {
       )
     })
     paper.replaceChildren(...(one ? [] : [cover]), ...sheets)
+    // A slide has one page. A row that does not fit goes away, and the line below the rows counts it.
+    paper.className = 'measure'
+    sheets.forEach((sheet, i) => {
+      const rows = [...sheet.querySelectorAll('tbody tr')]
+      const { proof } = slides[i]
+      while (rows.length > 1 && sheet.offsetHeight > sheet.parentElement!.offsetWidth * pageRatio) {
+        rows.pop()!.remove()
+        const rest = (proof!.more ?? 0) + proof!.rows.length - rows.length
+        const line = sheet.querySelector('.more') ?? el('p', { class: 'more' })
+        line.textContent = andMore(rest)
+        sheet.querySelector('table')!.after(line)
+      }
+    })
+    paper.className = ''
   })
   addEventListener('afterprint', () => paper.replaceChildren())
 
@@ -700,12 +719,15 @@ export function read(data: PageData, load: Load): void {
     const places = [...document.querySelectorAll<HTMLElement>('#answers .small')]
     const queue = [...slides]
     const step = () => {
+      // The large picture of an open slide comes first.
+      if (now) return void setTimeout(step, 400)
       const s = queue.shift()
       if (!s) return
       const scene = picture(s, { width: 700, height: 420, names: 'none', legend: false })
       const image = el('img', { alt: '', src: 'data:image/svg+xml,' + encodeURIComponent(toSvg(scene)) })
       places[slides.indexOf(s)].append(image)
-      setTimeout(step, 20)
+      // Between two pictures, the page has time for a click.
+      setTimeout(step, 50)
     }
     setTimeout(step, 60)
   }
