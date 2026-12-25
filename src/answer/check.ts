@@ -28,6 +28,7 @@ function deskOf(scene: Scene): Desk {
   let desk = desks.get(scene)
   if (!desk) {
     const world = worldOf(scene)
+    world.prepare()
     desk = { judge: new Judge(world), words: vocabularyOf(world), told: toldOf(scene) }
     desks.set(scene, desk)
   }
@@ -62,8 +63,18 @@ function claimsOf(text: string, desk: Desk): Claim[] {
   const tokens = tokensOf(text)
   if (!tokens.length || tokens[tokens.length - 1].low === '?') return []
   const parts = sentences(tokens)
-  const told = parts.map((s) => sameWords(desk.told, text, s))
-  if (told.every(Boolean)) return told.flatMap((c) => c!)
+  const written = (s: readonly Token[] | undefined) => s && text.slice(s[0].from, s[s.length - 1].to)
+  const told = parts.map((s, i) => sameWords(desk.told, text, s, written(parts[i - 1])))
+  // A finding of a large picture is about its groups. As a sentence about capabilities, it can be false.
+  const { combined } = desk.judge.world
+  if (told.every(Boolean)) {
+    const mine = told.flatMap((c) => c!)
+    const bad =
+      combined &&
+      verdictOf(mine) === 'true' &&
+      read(text, tokens, desk).find((c) => c.verdict === 'false' || /Write the level/.test(c.because))
+    return bad ? [{ ...bad, verdict: 'unknown', instead: undefined }] : mine
+  }
   const claims = read(text, tokens, desk)
   return parts.flatMap((s, i) => {
     const same = told[i]

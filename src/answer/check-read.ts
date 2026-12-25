@@ -24,7 +24,7 @@ const list = `${E}(?:(?: , and| and| ,) ${E})*`
 const S = `(?:${K} )?${list}(?: ${K})?`
 /** The subject of a sentence, or a word such as `it`. */
 const s = `(?<s>${S}|it)`
-const amount = `(?:(?<n>${N})(?: of(?: all)?(?: its)? (?<n2>${N}))?|(?<nearly>nearly)(?: of)?|(?<all>all|each)(?: of)?(?: (?<n3>${N}))?|(?<no>no)|(?<most>mostof|most)|(?<p>${P})(?: of(?: all)?)?)`
+const amount = `(?:(?<n>${N})(?: of(?: all)?(?: its)? (?<n2>${N}))?|(?<nearly>nearly)(?: of)?|(?<notall>notall)(?: of)?|(?<all>all|each)(?: of)?(?: (?<n3>${N}))?|(?<no>no)|(?<most>mostof|most)|(?<p>${P})(?: of(?: all)?)?)`
 /** `at 2.5`, `with a maturity of 2.5`, after a superlative. */
 const tail = `(?: ,| :|)(?: at| with| of| be)+(?: its)?(?: mean| total)?(?: (?<tm>${M}))?(?: of| be| at)?(?: only)? (?<q>${N}|${P})(?: pt)?(?: of (?<tm2>${M}|total))?`
 const more = `(?: and (?<more>${N})(?: more| Ko| other)?)?`
@@ -84,6 +84,8 @@ export class Reader {
   private about: Metric | undefined
   /** True after `The model has 8 domains`. Then `and 24 groups` is about the model too. */
   private sized = false
+  /** The dates that a pattern has read. */
+  private readonly dates = new Set<Symbol>()
   /** True when the part is a complete sentence. */
   private whole = false
   private readonly line: string
@@ -150,6 +152,10 @@ export class Reader {
     let half = false
     let last: { from: number; counting: boolean } | undefined
     let joint = ''
+    // The names of a list whose end nobody has read: `A, B and C are in 5 products`.
+    let names: [number, number] | undefined
+    const bare = (a: number, b: number) =>
+      symbols.slice(a, b).every((x) => x.name || /^(?:K|and$|,$)/.test(x.sign))
     while (i < to) {
       if (ends.has(symbols[i].sign)) {
         if (!['and', ',', 'or'].includes(symbols[i].sign)) half = false
@@ -164,12 +170,40 @@ export class Reader {
       let done = false
       for (const stop of stops.slice(0, 14).reverse()) {
         this.counting = false
-        const made = this.part(i, stop, i === from && stop === to)
-        if (!made) continue
-        const doubt = half && symbols[i].name && /and|or/.test(joint)
+        // `8 of the 27 groups with the most money`: the words after `with` say which groups.
+        if (symbols[stop]?.sign === 'with' && /^(?:K|link)/.test(symbols[stop - 1].sign)) continue
+        const loose =
+          !this.sure &&
+          !symbols.slice(i, stop).some((x) => x.name) &&
+          !/^(?:it|its|that)$/.test(symbols[i].sign) &&
+          !/[:(]/.test(joint)
+        const read = this.part(i, stop, i === from && stop === to)
+        if (!read) continue
+        // `Payments feels it most, with 3 capabilities`: only the words before it say what the 3 counts.
+        const made = loose
+          ? read.map((c) => this.open(c, 'CapViz cannot read the words before this part.'))
+          : read
+        // `X grows fast with a maturity of 2`: the first half can change what the second half says.
+        const cut = open.length > 0 && open[open.length - 1][1] === i && !joint
+        const listed = bare(i, stop)
+        // `Five capabilities take 21%: A, B and C` says that these are the five.
+        if (listed && !made.length && /[:(]/.test(joint) && claims.length) open.push([i, stop])
+        const cutList = names && symbols[i].name && /^(?:, )?(?:and )?$/.test(joint)
+        if (cutList) open.push(names!)
+        names = listed && !made.length ? [i, stop] : undefined
+        const doubt = cut || cutList || (half && symbols[i].name && /and|or/.test(joint))
         last = { from: claims.length, counting: this.counting }
         claims.push(
-          ...(doubt ? made.map((c) => this.open(c, 'CapViz does not know all names in this part.')) : made),
+          ...(doubt
+            ? made.map((c) =>
+                this.open(
+                  c,
+                  cut
+                    ? 'CapViz cannot read the complete sentence.'
+                    : 'CapViz does not know all names in this part.',
+                ),
+              )
+            : made),
         )
         known += stop - i
         i = stop
@@ -194,14 +228,14 @@ export class Reader {
       joint = ''
       half = symbols.slice(i, stop).every((x) => /^(?:W|E|K)/.test(x.sign))
       // `The most open one is Payments: importance 5` tells about Payments. So does `Payments grows fast. It costs 5`.
-      const clear = (x: Symbol) =>
-        x.name && /^\p{Lu}/u.test(this.text.slice(x.from)) && x.name.things.length > 0
+      const clear = (x: Symbol | undefined) =>
+        !!x?.name && /^\p{Lu}/u.test(this.text.slice(x.from)) && x.name.things.length > 0
       const named = symbols.slice(i, stop).filter((x) => x.name)
       const near =
         clear(symbols[stop - 1]) && [':', '('].includes(symbols[stop]?.sign) ? symbols[stop - 1] : undefined
       const own =
         near ??
-        (named.length === 1 && (clear(symbols[i]) || (stop < to && named[0].name!.exact))
+        (named.length === 1 && clear(named[0]) && (clear(symbols[i]) || (stop < to && named[0].name!.exact))
           ? named[0]
           : undefined)
       this.subject = own && [own.name!]
@@ -212,7 +246,7 @@ export class Reader {
     }
     if (question) return { claims: [], known }
     const signs = symbols.slice(from, to).map((x) => x.sign)
-    const time = symbols.slice(from, to).find((x) => /^D\d/.test(x.sign))
+    const time = symbols.slice(from, to).find((x) => /^D\d/.test(x.sign) && !this.dates.has(x))
     const cond = open.some(([a, b]) => symbols.slice(a, b).some((x) => x.sign === 'cond'))
     const why = time
       ? 'CapViz has only the data of this model, and cannot check ' + this.written(this.at(time)) + '.'
@@ -228,7 +262,10 @@ export class Reader {
   }
   /** `28% of the spend for 17% of the importance`: a second number with its own meaning. */
   private second(k: number) {
-    return this.symbols[k].sign === 'for' && /^P/.test(this.symbols[k + 1]?.sign ?? '')
+    const { sign } = this.symbols[k],
+      next = this.symbols[k + 1]?.sign ?? ''
+    // `Payments costs 5 million at a maturity of 2`
+    return (sign === 'for' && /^P/.test(next)) || (sign === 'at' && /^M/.test(next))
   }
 
   /** What no pattern could read. A number or a comparison there is a claim, and CapViz cannot tell if it is true. */
@@ -248,16 +285,18 @@ export class Reader {
     const advice =
       part.some((x) => x.sign === 'mod') || orders.has(this.written(this.at(part[0])).toLowerCase())
     const lead = this.symbols[a - 1]?.sign
-    const strong = part.some((x) => /^(?:[ZCRD]\d|most|least|mostof|all|no$|cond)/.test(x.sign))
+    const strong = part.some((x) => /^(?:[ZCRD]\d|most|least|mostof|all|only|no$|cond)/.test(x.sign))
     const about = part.some((x) => /^[EMTGU]\d/.test(x.sign))
-    const goes =
-      lead === 'brk' &&
-      /^(?:so|therefore|thus|hence|and so)$/i.test(this.written(this.at(this.symbols[a - 1])))
-    if (!strong && (advice || goes)) return []
+    if (!strong && advice) return []
     // `In short, ...` and `Key message: ...` say nothing about the data.
-    if (!strong && !about && (!said || a === start || ![',', 'and', 'but', 'brk'].includes(lead ?? '')))
+    const verb = part.some((x) => /^(?:be|have|take|need|support|goto|go|reach)$/.test(x.sign))
+    if (
+      !strong &&
+      !about &&
+      !(verb && said) &&
+      (!said || a === start || ![',', 'and', 'but', 'brk'].includes(lead ?? ''))
+    )
       return []
-    if (part.every((x) => x.name || x.sign.startsWith('K'))) return []
     const at = this.at(part[0], part[part.length - 1])
     return [
       this.claim(at, {
@@ -336,7 +375,11 @@ export class Reader {
   /** The metric of a symbol. `undefined` means that the sentence has none, and `null` that the model has none. */
   private metric(x: Symbol | undefined): Metric | null | undefined {
     if (!x) return undefined
-    if (x.sign === 'score') return this.judge.world.implied[0] ?? null
+    // Beside people, process and data, a score is not the maturity.
+    if (x.sign === 'score')
+      return this.judge.world.shown.some((m) => m.role === 'aspect')
+        ? null
+        : (this.judge.world.implied[0] ?? null)
     if (x.sign === 'total') return this.judge.world.money ?? null
     return x.metric ?? null
   }
@@ -366,6 +409,10 @@ export class Reader {
       unit = x.unit ?? {}
     const at = q.at
     if (metric === null) return this.none(at, 'measure for this')
+    // `A and B cost 5 and 6 million`: a number for each name.
+    const next = this.symbols.indexOf(x) + 1
+    const row = this.symbols[next]?.sign === 'and' && /^[NP]\d/.test(this.symbols[next + 1]?.sign ?? '')
+    if (row && m.names(o.group ?? 's').length > 1) return undefined
     const bare = metric === undefined && !m.has('s') && !m.has('v')
     if (bare && this.about && compare(this.about, q, q.digits, unit) !== 'unit') metric = this.about
     const loose = metric === undefined
@@ -389,10 +436,12 @@ export class Reader {
     if (who)
       for (const one of metrics) {
         if (o.mean && one.sum) return undefined
-        if (who.list.length > 1) options.push(judge.together(who.list, one, q, unit, written))
-        options.push(
-          judge.each(who.list, (t, label) => judge.value(t, label, one, q, unit, written, guess)),
-        )
+        if (who.list.length > 1 && !m.has('each'))
+          options.push(judge.together(who.list, one, q, unit, written))
+        if (!m.has('sum'))
+          options.push(
+            judge.each(who.list, (t, label) => judge.value(t, label, one, q, unit, written, guess)),
+          )
       }
     // `The mean gap is 1.1` can be about the model, also after a sentence about one part of it.
     if (!who || (!who.said && m.text('s') === undefined && !m.has('own') && metric))
@@ -431,6 +480,7 @@ export class Reader {
             )
           : undefined
         : judge.named(who.list[0], (t, label) => judge.share([t], label, one, q, whole))
+    this.about = one.sum ? one : undefined
     let j = of(whole)
     // `The technology budget` can be that of the domain or that of a group in it.
     if (j?.verdict === 'false') {
@@ -445,7 +495,39 @@ export class Reader {
   /** The tests that `are below maturity 2` or `need Payments` can mean. */
   private conditions(m: Match, group: string): Condition[] | undefined {
     const part = m.all(group)
-    if (!part.length) return undefined
+    return part.length ? (this.condition(part) ?? this.both(part)) : undefined
+  }
+  /** `have a maturity below 3 and an importance of 4 or more`: a capability must have both. */
+  private both(part: readonly Symbol[]): Condition[] | undefined {
+    const pieces: Symbol[][] = [[]]
+    for (const x of part)
+      if (x.sign === 'and' || x.sign === ',') {
+        if (pieces[pieces.length - 1].length) pieces.push([])
+      } else pieces[pieces.length - 1].push(x)
+    if (pieces.length < 2 || pieces.length > 3) return undefined
+    const verb = /^(?:be|have|with)$/
+    const lead = pieces[0].find((x) => verb.test(x.sign))
+    let all: Condition[] | undefined
+    for (const piece of pieces) {
+      if (!piece.some((x) => /^[MTGQU]\d/.test(x.sign))) return undefined
+      const own = piece.some((x) => verb.test(x.sign)) || !lead ? piece : [lead, ...piece]
+      const list = this.condition(own)
+      if (!list?.length) return undefined
+      const one = (a: Condition, b: Condition): Condition => ({
+        says: [0, 1].map(
+          (i) => a.says[i] + ' and ' + b.says[i].replace(a.says[i].split(' ')[0] + ' ', ''),
+        ) as [string, string],
+        test: (p, n) => {
+          const x = a.test(p, n),
+            y = b.test(p, n)
+          return x === false || y === false ? false : x === undefined || y === undefined ? undefined : true
+        },
+      })
+      all = all ? all.flatMap((a) => list.map((b) => one(a, b))) : list
+    }
+    return all
+  }
+  private condition(part: readonly Symbol[]): Condition[] | undefined {
     const { judge } = this
     const { world } = judge
     const text = part.map((x) => x.sign).join(' ')
@@ -472,6 +554,8 @@ export class Reader {
           }))
         : list
     const lead = '(?:that )?(?:be |have |with )?(?<not>not )?'
+    const kind = pick(`${lead}(?:at )?(?<c>Q\\d+)`)
+    if (kind) return flip([judge.category(kind.one('c')!.kind!)], kind.has('not'))
     let f = pick(`${lead}(?:at |on )?(?<d>below|above|at|on|reach|lag|beat) (?:its |the )?${T}`)
     if (f) {
       const d = f.text('d')!
@@ -495,7 +579,8 @@ export class Reader {
         /[<>]/.test(q.sign) && q.kind === 'number'
           ? [shifted(-step * 0.999), shifted(step * 0.999)]
           : undefined
-      return { says: ['has a ' + words, 'have a ' + words], test: test(q), near }
+      const a = /^[aeiou]/i.test(words) ? 'an ' : 'a '
+      return { says: ['has ' + a + words, 'have ' + a + words], test: test(q), near }
     }
     // A gap of some points: `more than one point below target`.
     f =
@@ -512,7 +597,7 @@ export class Reader {
         `${lead}(?:at |in )?(?<d>below|above) (?:its )?(?:mean )?(?<m>${M})(?: of| be)? (?<n>${N}|${P})(?: pt)?`,
       ) ??
       pick(
-        `${lead}(?:at |on |in )?(?:its )?(?:mean )?(?:(?<m>${M}) )?(?:of |be |at |score )?(?<n>${N}|${P})(?: pt)?(?: (?:of|in) (?<m2>${M}))?`,
+        `${lead}(?:at |on |in )?(?:its )?(?:mean )?(?:(?<m>${M}) )?(?:of |be |at |score )?(?<n>${N}|${P})(?: pt)?(?: (?:of|in|on) (?<m2>${M}))?`,
       )
     if (f) {
       const x = f.one('n')!
@@ -588,8 +673,12 @@ export class Reader {
     if (f) {
       const set = f.one('u')!.set!
       const without = f.has('no') || f.has('not') || part[0].sign === 'cond'
-      const q = f.one('n')?.quantity
-      if (without && q) return undefined
+      let q = f.one('n')?.quantity
+      if (without && q) {
+        // `None of the 5 products`
+        if (!agrees(q, world.full.sets.get(set)?.items.length ?? 0, true)) return undefined
+        q = undefined
+      }
       const noun = this.written(this.at(f.one('u')!)).toLowerCase()
       const words = without ? 'no ' + noun : q ? this.written(q.at) + ' ' + noun : 'one or more of ' + noun
       return [
@@ -675,6 +764,8 @@ export class Reader {
         const one = about === 'gap' ? world.gap : world.role(about)
         return one && [one]
       }
+      // Beside people, process and data, `highest` alone does not say what it compares.
+      if (world.shown.some((q) => q.role === 'aspect')) return undefined
       return world.implied.slice(0, 1)
     }
     /** The number that comes with a superlative: `the weakest domain, at 2.5`. */
@@ -757,7 +848,8 @@ export class Reader {
         if (made) return made
       }
       const conditions = this.conditions(m, 'c')
-      if (!conditions?.length) return undefined
+      // `Our 87 capabilities have a mean maturity of 3` is not about each of them.
+      if (!conditions?.length || (k === 'Kc' && m.all('c').some((x) => x.sign === 'mean'))) return undefined
       const scope = m.names('s').length ? m.names('s') : m.names('w')
       if (scope.length > 1) return undefined
       const scopes = scope.length
@@ -777,6 +869,15 @@ export class Reader {
         m.one('lv')?.quantity?.value,
         this.written(at),
       )
+      // `Five capabilities cost 80 million`: each of them, or together?
+      if (
+        kind === 'number' &&
+        !of &&
+        r.count?.verdict === 'false' &&
+        m.all('c').some((x) => x.metric?.sum) &&
+        !m.has('no')
+      )
+        r.count = { verdict: 'unknown', because: r.count.because }
       const out: Claim[] = []
       const single = kind === 'all' && x.sign === 'each'
       const all = kind === 'all' && (single || !/s$/i.test(this.written(this.at(m.one('k') ?? x))))
@@ -788,8 +889,8 @@ export class Reader {
     const amountOf = (m: Match): { kind: Amount['kind']; x: Symbol; at: [number, number] } => {
       const n = m.one('n') ?? m.one('p')
       if (n) return { kind: m.has('n') ? 'number' : 'part', x: n, at: n.quantity!.at }
-      const x = (m.one('all') ?? m.one('nearly') ?? m.one('no') ?? m.one('most'))!
-      const kind = m.has('all') ? 'all' : m.has('nearly') ? 'nearly' : m.has('no') ? 'no' : 'most'
+      const x = (m.one('all') ?? m.one('notall') ?? m.one('nearly') ?? m.one('no') ?? m.one('most'))!
+      const kind = (['all', 'notall', 'nearly', 'no'] as const).find((k) => m.has(k)) ?? 'most'
       return { kind, x, at: [x.from, (m.one('k') ?? x).to] }
     }
     /** `11 capabilities need it`. */
@@ -864,11 +965,19 @@ export class Reader {
 
       // The gap to the target
       [
-        `(?:${s} )?(?:be |have |with )?(?:mean )?(?<q>${N})(?: pt)?(?<d> below| from| above) (?:its )?${T}(?: on mean| mean)?`,
-        (m) =>
-          world.gap
-            ? this.value(m, m.one('q')!, world.gap, { negate: m.text('d') === ' above' })
-            : this.none(m.one('q')!.quantity!.at, 'target'),
+        // `Our capabilities are 1.1 points below target` is about their mean.
+        `(?:mean ,? ?)?(?:${s} |(?<all>all Kc|Kc|we|(?<mm>M\\d+)) )?(?:be |have |with )?(?:mean )?(?<q>${N})(?: pt)?(?<d> below| from| above) (?:its )?${T}(?: on mean| mean)?`,
+        (m) => {
+          if (m.has('mm') && m.one('mm')!.metric?.role !== 'maturity') return undefined
+          // `All capabilities are 2 points below` is about each of them.
+          if (m.text('all') === 'all Kc') return undefined
+          return world.gap
+            ? this.value(m, m.one('q')!, world.gap, {
+                negate: m.text('d') === ' above',
+                model: m.has('all'),
+              })
+            : this.none(m.one('q')!.quantity!.at, 'target')
+        },
       ],
       [
         `(?:${s} )?(?:be )?(?:below|lag|(?<d>above|beat)) (?:its )?${T} by (?:mean )?(?<q>${N})(?: pt)?`,
@@ -886,7 +995,7 @@ export class Reader {
         (m) => this.value(m, m.one('q')!, world.gap ?? null),
       ],
       [
-        `(?:${s} )?(?:be |go )?from (?<a>${N}) to (?:its )?(?:${T} )?(?:of |at )?(?<b>${N})`,
+        `(?:${s} )?(?:mod )?(?:be |go )?from (?<a>${N}) to (?:its )?(?:${T} )?(?:of |at )?(?<b>${N})`,
         (m) => {
           const now = world.role('maturity'),
             target = world.role('target')
@@ -931,7 +1040,7 @@ export class Reader {
         (m) => this.share(m, m.one('q')!, this.metric(m.one('m')), m.names('w')),
       ],
       [
-        `(?<q>${N})(?: of (?<m>${M}))? (?:goto |be in |be for |in |be with )${s}`,
+        `(?<q>${N})(?: of (?:(?<m>${M})|it))? (?:goto |be in |be for |in |be with )${s}`,
         (m) =>
           m.has('m') || m.one('q')!.quantity!.scale > 1
             ? this.value(m, m.one('q')!, this.metric(m.one('m')), { money: true })
@@ -940,13 +1049,14 @@ export class Reader {
 
       // The value of a measure
       [
-        `(?:${s} )?(?<v>be |have |with |take |score |goto |M\\d+ be |need )?(?:at |on |in )?(?:(?<own>its) )?(?:A\\d+ )?(?<mean>mean )?(?:total )?(?:(?<m>${M}) )?(?:(?:be|of|at|at mean|be at) )?(?<q>${N}|${P})(?: pt)?(?: each)?(?:(?: of| in)?(?: total)? (?<m2>${M}))?(?: (?:scale|of) (?<top>${N}))?`,
+        `(?:${s} )?(?<v>be |have |with |take |score |goto |M\\d+ be |need )?(?:at |on |in )?(?:(?<own>its) )?(?:A\\d+ )?(?<mean>mean )?(?:total )?(?:(?<m>${M}) )?(?:(?:be|of|at|at mean|be at) )?(?<q>${N}|${P})(?: pt)?(?:(?: of| in)?(?: total)? (?<m2>${M}))?(?: (?:scale|of) (?<top>${N}))?(?<sum> together)?(?<each> each)?`,
         (m) => {
           const v = m.text('v')?.trim()
           const x = m.one('q')!
           const second = m.one('m2')
           const metric = this.metric(m.one('m') ?? second)
-          if (m.has('m') && second) return undefined
+          // `A staff of 890 people` has two words for one measure.
+          if (m.has('m') && second && this.metric(second) !== metric) return undefined
           const top = m.one('top')?.quantity
           if (top && (top.value !== (metric ?? world.implied[0])?.scale?.[1] || x.sign.startsWith('P')))
             return undefined
@@ -981,7 +1091,7 @@ export class Reader {
           }),
       ],
       [
-        `(?:we (?:have |be |take )?(?:at )?|(?:in|across|for) we ,? ?|mean ,? ?)(?:A\\d+ )?(?<mean>mean )?(?:total )?(?:(?<m>${M}) )?(?:be |of |at )?(?<q>${N}|${P})(?: pt)?(?: (?:of|in) (?<m2>${M}))?`,
+        `(?:we (?:have |be |take )?(?:at )?|(?:in|across|for) we ,? ?|mean ,? ?)(?:A\\d+ )?(?<mean>mean )?(?:total )?(?:(?<m>${M}) )?(?:be |of |at )?(?<q>${N}|${P})(?: pt)?(?: (?:of |in )?(?<m2>${M}))?`,
         (m) =>
           this.value(m, m.one('q')!, this.metric(m.one('m') ?? m.one('m2')), {
             mean: m.has('mean') && !m.has('m2'),
@@ -989,15 +1099,36 @@ export class Reader {
           }),
       ],
       [
-        `(?:mean Kc (?:be |have |take |with )?(?:at )?(?:its )?(?:(?<m>${M}) )?(?:of |at |be )?(?<q>${N}|${P})(?: pt)?)|(?:mean (?<m2>${M}) (?:per|of|for) Kc be (?<q2>${N}))`,
+        `(?:mean Kc (?:be |have |take |with )?(?:at )?(?:its )?(?:(?<m>${M}) )?(?:of |at |be )?(?<q>${N}|${P})(?: pt)?)|(?:mean (?<m2>${M}) (?:per|of|for) Kc be (?<q2>${N}))|(?:Kc (?:have )?(?<m3>${M}) (?:be |of )?(?<q3>${N}) mean)`,
         (m) =>
-          this.value(m, (m.one('q') ?? m.one('q2'))!, this.metric(m.one('m') ?? m.one('m2')), {
-            mean: true,
-            model: true,
-          }),
+          this.value(
+            m,
+            (m.one('q') ?? m.one('q2') ?? m.one('q3'))!,
+            this.metric(m.one('m') ?? m.one('m2') ?? m.one('m3')),
+            {
+              mean: true,
+              model: true,
+            },
+          ),
       ],
 
       // The largest and the smallest
+      [`${s} be (?:(?<one>one) )?(?<k>${K}) with (?<z>Z\\d+)(?: mean)? (?<m>${M})`, superlative],
+      // `The weakest domain, Payments, takes 5% of the spend`
+      [`(?<z>Z\\d+)(?: mean)?(?: (?<m>${M}))?(?: (?<k>${K}))? , ${s}`, superlative],
+      [
+        // `Payments has 13 capabilities, more than any other domain`
+        `(?<c>C\\d+|more|less) than (?:any|all)(?: other)? (?<k>${K})`,
+        (m) => {
+          const c = m.one('c')!
+          const metrics = this.about ? [this.about] : this.sized ? sizes(judge) : []
+          if (!metrics.length || !this.subject || (c.about && c.about !== metrics[0].role)) return undefined
+          const direction = c.direction ?? (c.sign === 'more' ? 1 : -1)
+          return [
+            this.claim(this.at(c), judge.top(this.subject, metrics, direction, { klass: m.klass('k') })),
+          ]
+        },
+      ],
       [
         `(?:${s} )?(?:be |have |with |take |at )?(?<not>not )?(?<one>one )?(?:(?<n>${N}) )?(?:(?<r>R\\d+) )?(?<z>Z\\d+)(?: share of)?(?: mean)?(?: (?<m>${M}))?(?: (?<k>${K}))?${where}(?:${tail})?`,
         superlative,
@@ -1110,6 +1241,16 @@ export class Reader {
 
       // Two capabilities
       [
+        // `Payments costs 5 million, more than Lending`
+        `(?<c>C\\d+|more|less) than (?<o>${list})`,
+        (m) => {
+          const c = m.one('c')!
+          const metric = this.about
+          if (!metric || !this.subject || (c.about && c.about !== metric.role)) return undefined
+          return pair(m, [metric], { direction: c.direction ?? (c.sign === 'more' ? 1 : -1) }, this.at(c))
+        },
+      ],
+      [
         `${s} (?:be |have )?(?<not>not )?(?<c>C\\d+)(?: mean)?(?: (?<m>${M}))? than (?<o>${list})(?<sum> together)?`,
         (m) => {
           const c = m.one('c')!
@@ -1215,6 +1356,80 @@ export class Reader {
         },
       ],
 
+      // A place, a value in words and a date
+      [
+        // `Fraud prevention, in Risk and compliance, has a maturity of 3`
+        `in (?<o>${E})`,
+        (m) => {
+          const other = sole(m.names('o')[0])
+          if (!other || !this.subject) return undefined
+          return [
+            this.claim(
+              this.at(m.one('o')!),
+              judge.each(this.subject, (t, l) => judge.within(t, l, other, false)),
+            ),
+          ]
+        },
+      ],
+      [
+        `${s} be (?<not>not )?(?:in|share of) (?<o>${E})`,
+        (m) => {
+          const who = this.who(m)
+          const other = sole(m.names('o')[0])
+          if (!who || !other) return undefined
+          const at = this.at(m.one('o')!)
+          return [
+            this.claim(
+              at,
+              judge.each(who.list, (t, l) => judge.within(t, l, other, m.has('not'))),
+            ),
+          ]
+        },
+      ],
+      [
+        `${s} (?:be |have |with )?(?:at )?(?<not>not )?(?<c>Q\\d+)`,
+        (m) => {
+          const who = this.who(m)
+          const c = m.one('c')!
+          if (!who) return undefined
+          const list = [judge.category(c.kind!)]
+          return [
+            this.claim(
+              this.at(c),
+              judge.each(who.list, (t, l) => judge.holds(t, l, list, m.has('not'))),
+            ),
+          ]
+        },
+      ],
+      [
+        `${s} (?<v>V\\d+)(?: (?:in|on|at))? (?<d>D\\d+)`,
+        (m) => {
+          const who = this.who(m)
+          const d = m.one('d')!
+          const { measure } = m.one('v')!.kind!
+          if (!who || !d.date) return undefined
+          this.dates.add(d)
+          return [
+            this.claim(
+              this.at(d),
+              judge.each(who.list, (t, l) => judge.dated(t, l, measure, d.date!)),
+            ),
+          ]
+        },
+      ],
+      [
+        `(?:(?:we|there) (?:have |be )?)?(?<q>${N}) link(?: in total| total)?`,
+        (m) =>
+          m.found[0].startsWith('we') || m.found[0].startsWith('there')
+            ? [
+                this.claim(
+                  m.one('q')!.quantity!.at,
+                  judge.links(m.one('q')!.quantity!, this.written(m.one('q')!.quantity!.at)),
+                ),
+              ]
+            : undefined,
+      ],
+
       // Dependencies and sets
       [
         `(?:${s} )?(?<side>need|support) (?:(?<n>${N})|(?<no>no))(?: other)? (?<k>Kc|Ko)`,
@@ -1255,13 +1470,13 @@ export class Reader {
         `${s} (?:have |take |need |with |be on |be in |on |in )(?:(?<n>${N})(?: of(?: all)? (?<n2>${N}))?|(?<all>all)(?: (?<n3>${N}))?|(?<no>no)) (?<u>U\\d+)`,
         (m) => {
           const who = this.who(m)
-          if (!who || who.list.length !== 1) return undefined
+          if (!who) return undefined
           const u = m.one('u')!
           const { kind, x, at } = amountOf(m)
           const noun = this.written(this.at(u))
           const total = m.one('n2') ?? m.one('n3')
           const whole = world.full.sets.get(u.set!)?.items.filter((i) => i.nodes.length).length ?? 0
-          const count = judge.named(who.list[0], (t, label) =>
+          const count = judge.each(who.list, (t, label) =>
             judge.across((p) => {
               const leaves = t.item ? undefined : world.leaves(p, t)
               const c = leaves && this.items(p, u.set!, leaves)
@@ -1297,7 +1512,7 @@ export class Reader {
         counted,
       ],
       [
-        `(?:(?:in )?(?:${s}|(?<we>we)) (?:, )?|(?<v0>there be) )?(?<v>be |have |with )?(?:total of )?(?<q>${N})(?: other)?(?: (?<lv>L\\d+))? (?<k>${K})(?: at (?<lv2>L\\d+))?(?: total)?(?: (?:in|on|across|of|and) (?<q2>${N}) (?:(?<k2>${K})|(?<deep>levels)))?`,
+        `(?:(?:in )?(?:${s}|(?<we>we)) (?:, )?|(?<v0>there be) )?(?<v>be |have |with |(?<take>take ))?(?:total of )?(?<q>${N})(?: other)?(?: (?<lv>L\\d+))? (?<k>${K})(?: at (?<lv2>L\\d+)| (?:on|at|in) (?<end>last|deep))?(?<each> each)?(?: total)?(?: (?:in|on|across|of|and) (?<q2>${N}) (?:(?<k2>${K})|(?<deep>levels)))?`,
         (m) => {
           const k = m.klass('k')!
           if (k === 'Ko') return undefined
@@ -1306,13 +1521,16 @@ export class Reader {
           const alone = !m.has('v') && !m.has('v0') && !m.has('q2') && !this.whole && !this.sized
           if (alone) return undefined
           this.sized = true
-          if (who && who.list.length !== 1) return undefined
+          if (who && (who.list.length !== 1) !== m.has('each')) return undefined
+          // Only a product or a team uses capabilities.
+          if (m.has('take') && !who?.list.every((n) => n.things.every((t) => t.item))) return undefined
           const x = m.one('q')!
-          const level = (m.one('lv') ?? m.one('lv2'))?.quantity?.value
-          const size = (klass: Klass, y: Symbol, l?: number) => {
+          const end = m.text('end')
+          const level =
+            end === 'last' ? 'last' : end ? 'all' : (m.one('lv') ?? m.one('lv2'))?.quantity?.value
+          const size = (klass: Klass, y: Symbol, l?: number | 'last' | 'all') => {
             const written = this.written(y.quantity!.at)
-            const own =
-              who && judge.named(who.list[0], (t) => judge.size(klass, y.quantity!, t, l, written))
+            const own = who && judge.each(who.list, (t) => judge.size(klass, y.quantity!, t, l, written))
             const all =
               !who || !who.said ? judge.size(klass, y.quantity!, undefined, l, written) : undefined
             return this.claim(y.quantity!.at, decide([own, all]))
@@ -1334,10 +1552,12 @@ export class Reader {
         },
       ],
       [
-        `(?:${s} )?(?:have |with |take )(?:(?<n>${N}) of(?: all)? (?<n2>${N})|(?<p>${P}) of(?: all)?) (?<k>${K})`,
+        `(?:${s} )?(?:have |with |(?<take>take )|for )(?:(?<n>${N}) of(?: all)? (?<n2>${N})|(?<p>${P}) of(?: all)?) (?<k>${K})`,
         (m) => {
           const who = this.who(m)
-          if (who?.list.length !== 1) return undefined
+          // A system carries groups, and that is not the same as a domain with groups.
+          if (who?.list.length !== 1 || (m.has('take') && who.list[0].things.some((t) => t.item)))
+            return undefined
           const inside: Condition[] = []
           for (const t of who.list[0].things)
             if (t.node)
@@ -1351,6 +1571,20 @@ export class Reader {
           if (!inside.length) return undefined
           const { kind, x, at } = amountOf(m)
           const of = m.one('n2')
+          // `348 of 3,073 capabilities` counts all levels.
+          if (of?.quantity?.value === world.full.total && x.quantity && kind === 'number')
+            return [
+              this.claim(
+                at,
+                judge.named(who.list[0], (t) =>
+                  judge.size(m.klass('k')!, x.quantity!, t, 'all', this.written(at)),
+                ),
+              ),
+              this.claim(of.quantity.at, {
+                verdict: 'true',
+                because: 'The model has ' + number(world.full.total) + ' capabilities on all levels.',
+              }),
+            ]
           const r = judge.count(
             { kind, q: x.quantity, of: of?.quantity },
             m.klass('k')!,
@@ -1370,7 +1604,7 @@ export class Reader {
           const metric = this.metric(m.one('m'))
           const c = this.conditions(m, 'c')
           const x = m.one('q')!
-          if (!metric || !c) return undefined
+          if (!metric || !c || /^K[gda]$/.test(m.klass('k') ?? '')) return undefined
           const who = m.has('s') ? this.who(m) : undefined
           if (who && (who.list.length !== 1 || !sole(who.list[0]))) return undefined
           return [
@@ -1387,7 +1621,7 @@ export class Reader {
           const metric = this.metric(m.one('m'))
           const c = this.conditions(m, 'c')
           const x = m.one('q')!
-          if (!metric || !c) return undefined
+          if (!metric || !c || m.klass('k') !== 'Kc') return undefined
           return [
             this.claim(
               x.quantity?.at ?? this.at(x),
@@ -1458,7 +1692,7 @@ export class Reader {
     const t = m.names('s')[0]?.things[0]
     if (!t?.node) return undefined
     const { world } = this.judge
-    const node = world.places.map((p) => world.node(p, t)).find(Boolean)
+    const node = world.full.find(t.id)
     if (!node?.children.length) return 'Kc'
     return node.depth === 1 ? 'Kd' : 'Kg'
   }
@@ -1546,18 +1780,25 @@ const conditionText = (m: Metric, q: Quantity, unit: UnitWord) => {
 }
 
 /** The number of capabilities inside a domain, at all levels and at the last one. */
+/** How many capabilities a domain has. A picture of a higher level tells the size on all levels. */
 const sizes = (judge: Judge): Metric[] => {
   const unit = { text: 'capabilities', scale: 1, scaled: false }
-  return [
-    {
-      id: '~size all',
-      noun: 'number of capabilities at all levels',
-      sum: true,
-      unit,
-      of: (_, n) => judge.world.full.size(judge.world.full.find(n.id) ?? n) || undefined,
-    },
-    { id: '~size', noun: 'number of capabilities', sum: true, unit, of: (_, n) => n.leaves.length },
-  ]
+  const { full, combined } = judge.world
+  const all: Metric = {
+    id: '~size all',
+    noun: 'number of capabilities on all levels',
+    sum: true,
+    unit,
+    of: (_, n) => full.size(full.find(n.id) ?? n) || undefined,
+  }
+  const last: Metric = {
+    id: '~size',
+    noun: 'number of capabilities',
+    sum: true,
+    unit,
+    of: (_, n) => n.leaves.length,
+  }
+  return combined ? [all, last] : [last]
 }
 const linksOf = (_judge: Judge, side: 'in' | 'out'): Metric => ({
   id: '~' + side,

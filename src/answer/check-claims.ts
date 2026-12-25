@@ -1,7 +1,7 @@
-import type { Node } from '../model/types.js'
+import type { Measure, Node } from '../model/types.js'
 import { sole } from './check-names.js'
 import type { Named, Thing } from './check-names.js'
-import { agrees } from './check-words.js'
+import { agrees, small } from './check-words.js'
 import type { Quantity } from './check-words.js'
 import { compare, nounOf, rewrite, textOf } from './check-world.js'
 import type { Metric, Place, UnitWord, World } from './check-world.js'
@@ -43,6 +43,13 @@ function every(list: readonly (Judged | undefined)[]): Judged | undefined {
   return yes([...new Set(all.map((j) => j.because))].slice(0, 3).join(' '))
 }
 
+const months =
+  'January February March April May June July August September October November December'.split(' ')
+/** `2024-09-01` as `1 September 2024`. */
+const dateText = (v: string) => {
+  const [y, m, d] = v.split('-').map(Number)
+  return (d ? d + ' ' : '') + (months[m - 1] ? months[m - 1] + ' ' : '') + y
+}
 const led = (lead: string, text: string) =>
   lead ? lead + text.replace(/^(?:The|No|All|Each|One|Two) /, (w) => w.toLowerCase()) : text
 const percentText = (v: number, decimals = 0) => {
@@ -72,7 +79,7 @@ export interface Condition {
 }
 /** What stands before the capabilities of a count: `17`, `76 of 87`, `all`, `no`, `most` or `28% of`. */
 export interface Amount {
-  kind: 'number' | 'all' | 'nearly' | 'no' | 'most' | 'part'
+  kind: 'number' | 'all' | 'notall' | 'nearly' | 'no' | 'most' | 'part'
   q?: Quantity
   of?: Quantity
 }
@@ -92,9 +99,31 @@ const rounded = ' A limit that rounds to this one can give a different number.'
 export class Judge {
   constructor(readonly world: World) {}
 
-  /** Judge a reading at each level that the sentence can be about. */
-  across(judge: (p: Place) => Judged | undefined): Judged | undefined {
+  /**
+   * Judge a sentence that counts or compares capabilities. In a picture of a higher level, a group stands for its
+   * capabilities. Then `All capabilities are below target` can be true for the 90 groups and false for the 2,230
+   * capabilities, and a reader without the picture thinks of the capabilities.
+   */
+  private lowest(judge: (p: Place) => Judged | undefined): Judged | undefined {
+    const [picture] = this.world.places
+    const last = this.world.places.find((p) => p.kind === 'last')!
+    const j = judge(last)
+    const other = judge(picture)
+    if (!j) return other && unsure(led(picture.lead, other.because))
+    if (j.verdict !== 'false') return { ...j, because: led(last.lead, j.because) }
+    if (other?.verdict === 'true')
+      return unsure(
+        led(last.lead, j.because) +
+          ' ' +
+          led(picture.lead, other.because) +
+          ' Write the level that you mean.',
+      )
+    return { ...j, because: led(last.lead, j.because) }
+  }
+  /** Judge a reading at each level that the sentence can be about. `caps` is for a sentence about capabilities. */
+  across(judge: (p: Place) => Judged | undefined, caps = false): Judged | undefined {
     const { places } = this.world
+    if (caps && this.world.combined) return this.lowest(judge)
     const seen: { p: Place; j: Judged }[] = []
     for (const p of places) {
       const j = judge(p)
@@ -264,7 +293,7 @@ export class Judge {
         other ? 'The ' + other.noun + ' is ' + other.text + '. ' + text : text,
         rewrite(m, q, v, written),
       )
-    })
+    }, !m.sum || mean)
   }
 
   /** `Technology and data takes 28% of the spend`. `within` is the whole, when it is not the model. */
@@ -405,10 +434,7 @@ export class Judge {
               if (!all) return unsure('The picture has no ' + more + where + '.')
               const text =
                 (all === 1
-                  ? 'The one ' +
-                    one +
-                    where +
-                    (n ? ' ' + c.says[0] : ' ' + denied(c.says[0]))
+                  ? 'The one ' + one + where + (n ? ' ' + c.says[0] : ' ' + denied(c.says[0]))
                   : (n === all ? 'All ' + number(all) : number(n) + ' of ' + number(all)) +
                     (' ' + more + where + ' ' + c.says[n === 1 ? 0 : 1])) +
                 '.' +
@@ -419,15 +445,25 @@ export class Judge {
                   ? unsure(text)
                   : no(text, k === 'Ka' ? undefined : number(n) + ' of ' + number(all) + ' ' + more)
               }
+              if (amount.kind === 'notall')
+                return n + dark < all ? yes(text) : dark ? unsure(text) : no(text)
               if (amount.kind === 'nearly')
-                return n < all && n >= 0.9 * all ? yes(text) : n < 0.75 * all && !dark ? no(text) : unsure(text)
+                return n < all && n >= 0.9 * all
+                  ? yes(text)
+                  : n < 0.75 * all && !dark
+                    ? no(text)
+                    : unsure(text)
               if (amount.kind === 'no') return n ? no(text) : dark ? unsure(text) : yes(text)
               if (amount.kind === 'most')
                 return n * 2 > all ? yes(text) : n * 2 > all - dark ? unsure(text) : no(text)
               const q = amount.q!
               if (amount.kind === 'part') {
                 const ok = agrees(q, n / all) || (dark > 0 && agrees(q, n / (all - dark)))
-                return say(ok, text, percentText(n / all, q.decimals))
+                return say(
+                  ok,
+                  text,
+                  / in | out of /.test(written) ? undefined : percentText(n / all, q.decimals),
+                )
               }
               // The form of the verb changes between one and two, so then the new sentence is not certain.
               const verb = (n === 1) === (q.value === 1)
@@ -435,7 +471,8 @@ export class Judge {
             },
           })
         }
-    if (!amount.of) return { count: decide(options.map((o) => this.across(o.count))) }
+    const caps = (k === 'Kc' || k === 'Ko') && level === undefined
+    if (!amount.of) return { count: decide(options.map((o) => this.across(o.count, caps))) }
     // The second number tells the level: `of 87`.
     const wanted = amount.of.value
     const { places, others } = this.world
@@ -460,7 +497,7 @@ export class Judge {
       options[0].whole(p).length ? [{ p, n: options[0].whole(p)[0] }] : [],
     )
     if (!totals.length) return {}
-    const first = decide(options.map((o) => this.across(o.count)))
+    const first = decide(options.map((o) => this.across(o.count, caps)))
     const text = totals
       .slice(0, 2)
       .map((t) => led(t.p.lead, 'The number of ' + more + ' is ' + number(t.n) + '.'))
@@ -471,12 +508,15 @@ export class Judge {
     }
   }
 
-  /** `The model has 87 capabilities in 8 domains`, `Payments has 4 capabilities`. */
+  /**
+   * `The model has 87 capabilities in 8 domains`, `Payments has 4 capabilities`. A capability above the last level is a
+   * capability too, so a count of all levels is a different number. Then the sentence must say which one it is.
+   */
   size(
     k: Klass,
     q: Quantity,
     scope: Thing | undefined,
-    level: number | undefined,
+    level: number | 'last' | 'all' | undefined,
     written: string,
   ): Judged | undefined {
     const [one, more] = nounOfClass[k]
@@ -485,14 +525,30 @@ export class Judge {
     const add = (lead: string, n: number, level = '') => {
       if (n > 0 && !totals.some((t) => t.n === n)) totals.push({ lead, n, level })
     }
-    for (const p of w.places) for (const list of this.lists(p, k, scope, level)) add(p.lead, list.length)
-    if ((k === 'Kc' || k === 'Ko') && level === undefined && !scope?.item) {
+    const caps = k === 'Kc' || k === 'Ko'
+    if (level === 'last' || level === 'all') {
+      if (!caps) return undefined
+      if (level === 'last')
+        for (const list of this.lists(w.places.find((p) => p.kind === 'last') ?? w.places[0], k, scope))
+          add('', list.length, ' on the last level')
+    } else
+      for (const p of w.places)
+        if (!(caps && w.combined && p.kind === 'picture' && level === undefined))
+          for (const list of this.lists(p, k, scope, level)) add(p.lead, list.length)
+    const deep: typeof totals = []
+    if (caps && typeof level !== 'number' && level !== 'last' && !scope?.item) {
       const node = scope && w.full.find(scope.id)
-      const every = scope ? (node ? w.full.size(node) : 0) : w.full.total
-      add('', every, ' at all levels')
+      const n = scope ? (node ? w.full.size(node) : 0) : w.full.total
+      if (n > 0 && !totals.some((t) => t.n === n)) deep.push({ lead: '', n, level: ' on all levels' })
       if (!scope && w.atlas.options.focus !== undefined)
-        add('Inside ' + w.atlas.name + ', ', w.atlas.total, ' at all levels')
+        deep.push({ lead: 'Inside ' + w.atlas.name + ', ', n: w.atlas.total, level: ' on all levels' })
     }
+    // A picture of a higher level tells the size of the complete model itself.
+    if (level === 'all' || w.combined) totals.push(...deep.splice(0))
+    if (caps && w.combined && level === undefined)
+      for (const list of this.lists(w.places[0], k, scope))
+        if (!totals.some((t) => t.n === list.length))
+          deep.push({ lead: w.places[0].lead, n: list.length, level: '' })
     if (!totals.length) return undefined
     const who = scope ? scope.short : 'the model'
     const text = (t: (typeof totals)[number]) => {
@@ -501,6 +557,8 @@ export class Judge {
     }
     const good = totals.find((t) => agrees(q, t.n, true))
     if (good) return yes(text(good))
+    const open = deep.find((t) => agrees(q, t.n, true))
+    if (open) return unsure(text(totals[0]) + ' ' + text(open) + ' Write which one you mean.')
     const last = totals.length === 1 && (totals[0].n === 1) === (q.value === 1)
     return no(totals.slice(0, 3).map(text).join(' '), last ? styled(q, totals[0].n, written) : undefined)
   }
@@ -533,31 +591,35 @@ export class Judge {
       return this.named(list.find((n) => !n.things.length)!, () => undefined)
     if (things.some((t) => t.every((x) => x.item))) return undefined
     const one = (m: Metric) =>
-      this.across((p) => {
-        const sets = where.klass
-          ? this.lists(p, where.klass, where.scope, where.level)
-          : where.scope
-            ? this.lists(p, this.isLeaf(p, things[0][0]) ? 'Kc' : 'Kg', where.scope)
-            : this.peers(p, things[0][0])
-        return decide(
-          sets.map((nodes) => {
-            const rows = nodes
-              .flatMap((node) => {
-                const v = m.of(p.atlas, node)
-                return v === undefined ? [] : [{ node, v }]
-              })
-              .sort((a, b) => direction * (b.v - a.v))
-            const mine = things.map((ts) => rows.find((r) => ts.some((t) => t.id === r.node.id)))
-            if (mine.some((r) => !r)) {
-              const out = things.find((ts) => ts.every((t) => t.node && t.node.depth > 1))
-              if (where.klass === 'Kd' && out && !where.scope) return no(out[0].short + ' is not a domain.')
-              return undefined
-            }
-            if (rows.length < 2) return unsure('There is nothing to compare with.')
-            return this.place(rows, mine as Row[], m, direction, where, replace)
-          }),
-        )
-      })
+      this.across(
+        (p) => {
+          const sets = where.klass
+            ? this.lists(p, where.klass, where.scope, where.level)
+            : where.scope
+              ? this.lists(p, this.isLeaf(p, things[0][0]) ? 'Kc' : 'Kg', where.scope)
+              : this.peers(p, things[0][0])
+          return decide(
+            sets.map((nodes) => {
+              const rows = nodes
+                .flatMap((node) => {
+                  const v = m.of(p.atlas, node)
+                  return v === undefined ? [] : [{ node, v }]
+                })
+                .sort((a, b) => direction * (b.v - a.v))
+              const mine = things.map((ts) => rows.find((r) => ts.some((t) => t.id === r.node.id)))
+              if (mine.some((r) => !r)) {
+                const out = things.find((ts) => ts.every((t) => t.node && t.node.depth > 1))
+                if (where.klass === 'Kd' && out && !where.scope)
+                  return no(out[0].short + ' is not a domain.')
+                return undefined
+              }
+              if (rows.length < 2) return unsure('There is nothing to compare with.')
+              return this.place(rows, mine as Row[], m, direction, where, replace)
+            }),
+          )
+        },
+        (where.klass === 'Kc' && where.level === undefined) || m.id === '~size',
+      )
     return decide(metrics.map(one))
   }
   isLeaf(p: Place, t: Thing) {
@@ -675,33 +737,35 @@ export class Judge {
     where: { klass?: Klass; scope?: Thing; level?: number },
     written: string,
   ) {
-    return this.across((p) =>
-      decide(
-        this.lists(p, where.klass ?? 'Kc', where.scope, where.level).map((nodes) => {
-          const values = nodes.flatMap((n) => m.of(p.atlas, n) ?? [])
-          if (!values.length) return unsure('The data has no ' + m.noun + '.')
-          const v =
-            direction > 0
-              ? values.reduce((a, b) => Math.max(a, b))
-              : values.reduce((a, b) => Math.min(a, b))
-          const owners = nodes.filter((n) => m.of(p.atlas, n) === v).map((n) => n.short)
-          const text =
-            'The ' +
-            (direction > 0 ? 'highest ' : 'lowest ') +
-            nounOf(m, this.world.combined) +
-            ' is ' +
-            textOf(m, v, q.decimals) +
-            ': ' +
-            names(owners) +
-            '.'
-          const c = compare(m, q, v, unit)
-          return c === 'yes'
-            ? yes(text)
-            : c === 'unknown'
-              ? unsure(text)
-              : no(text, rewrite(m, q, v, written))
-        }),
-      ),
+    return this.across(
+      (p) =>
+        decide(
+          this.lists(p, where.klass ?? 'Kc', where.scope, where.level).map((nodes) => {
+            const values = nodes.flatMap((n) => m.of(p.atlas, n) ?? [])
+            if (!values.length) return unsure('The data has no ' + m.noun + '.')
+            const v =
+              direction > 0
+                ? values.reduce((a, b) => Math.max(a, b))
+                : values.reduce((a, b) => Math.min(a, b))
+            const owners = nodes.filter((n) => m.of(p.atlas, n) === v).map((n) => n.short)
+            const text =
+              'The ' +
+              (direction > 0 ? 'highest ' : 'lowest ') +
+              nounOf(m, this.world.combined) +
+              ' is ' +
+              textOf(m, v, q.decimals) +
+              ': ' +
+              names(owners) +
+              '.'
+            const c = compare(m, q, v, unit)
+            return c === 'yes'
+              ? yes(text)
+              : c === 'unknown'
+                ? unsure(text)
+                : no(text, rewrite(m, q, v, written))
+          }),
+        ),
+      (where.klass ?? 'Kc') === 'Kc' && where.level === undefined,
     )
   }
 
@@ -709,39 +773,39 @@ export class Judge {
   concentration(n: number, m: Metric, q: Quantity, of: number | undefined, klass: Klass, scope?: Thing) {
     const w = this.world
     if (!m.sum) return unsure('CapViz cannot add up the ' + m.noun + '.')
-    return this.across((p) =>
-      decide(
-        this.lists(p, klass, scope).map((nodes) => {
-          if (!Number.isInteger(n) || n < 1 || n > nodes.length) return undefined
-          if (of !== undefined && of !== nodes.length) return undefined
-          const values = nodes.map((x) => Math.max(0, m.of(p.atlas, x) ?? 0)).sort((a, b) => b - a)
-          const all = values.reduce((a, b) => a + b, 0)
-          if (!(all > 0)) return unsure('The data has no ' + m.noun + '.')
-          const upTo = (k: number) => values.slice(0, k).reduce((a, b) => a + b, 0) / all
-          const v = upTo(n)
-          const [, more] = nounOfClass[klass]
-          const text =
-            'The ' +
-            number(n) +
-            ' largest ' +
-            more +
-            ' have ' +
-            percentText(v, q.decimals) +
-            ' of the ' +
-            m.noun +
-            '.'
-          if (q.kind === 'fraction' && q.sign === '=') {
-            // Half of the money: the least number that reaches it, or a part that rounds to it.
-            const least = values.findIndex((_, i) => upTo(i + 1) >= q.value - 1e-9) + 1
-            if (least === n || Math.abs(v - q.value) <= 0.01) return yes(text)
-            return no(
-              text + ' ' + number(least) + ' have ' + percentText(upTo(least)) + '.',
-              percentText(v),
-            )
-          }
-          return say(agrees(q, v), text, percentText(v, q.decimals))
-        }),
-      ),
+    return this.across(
+      (p) =>
+        decide(
+          this.lists(p, klass, scope).map((nodes) => {
+            if (!Number.isInteger(n) || n < 1 || n > nodes.length) return undefined
+            if (of !== undefined && of !== nodes.length) return undefined
+            const values = nodes.map((x) => Math.max(0, m.of(p.atlas, x) ?? 0)).sort((a, b) => b - a)
+            const all = values.reduce((a, b) => a + b, 0)
+            if (!(all > 0)) return unsure('The data has no ' + m.noun + '.')
+            const upTo = (k: number) => values.slice(0, k).reduce((a, b) => a + b, 0) / all
+            const v = upTo(n)
+            const [one, more] = nounOfClass[klass]
+            const text =
+              (n === 1
+                ? 'The largest ' + one + ' has '
+                : 'The ' + number(n) + ' largest ' + more + ' have ') +
+              percentText(v, q.decimals) +
+              ' of the ' +
+              m.noun +
+              '.'
+            if (q.kind === 'fraction' && q.sign === '=') {
+              // Half of the money: the least number that reaches it, or a part that rounds to it.
+              const least = values.findIndex((_, i) => upTo(i + 1) >= q.value - 1e-9) + 1
+              if (least === n || Math.abs(v - q.value) <= 0.01) return yes(text)
+              return no(
+                text + ' ' + number(least) + ' have ' + percentText(upTo(least)) + '.',
+                percentText(v),
+              )
+            }
+            return say(agrees(q, v), text, percentText(v, q.decimals))
+          }),
+        ),
+      klass === 'Kc',
     )
   }
 
@@ -790,7 +854,7 @@ export class Judge {
         '.'
       if (agrees(q, v)) return yes(text)
       return tests.includes(undefined) ? unsure(text) : no(text, percentText(v, q.decimals))
-    })
+    }, true)
   }
 
   // Two capabilities
@@ -905,8 +969,7 @@ export class Judge {
       const q = amount.q!
       if (agrees(q, n, true)) return yes(text(n))
       if (agrees(q, l.far.size, true))
-        return yes(text(l.far.size, ', directly or through others') + ' ' + text(n, ' directly'))
-      if (agrees(q, l.links, true)) return yes(text(n) + ' There are ' + number(l.links) + ' links.')
+        return unsure(text(n, ' directly') + more + ' Write which one you mean.')
       return no(
         text(n) + more,
         (n === 1) === (q.value === 1) && !this.isGroup(t) && l.far.size === n
@@ -926,8 +989,56 @@ export class Judge {
       const direct = other.some((n) => l.direct.has(n)),
         far = other.some((n) => l.far.has(n))
       const how = direct ? ' needs ' : far ? ' needs, through others, ' : ' does not need '
-      return say((negative ? !far : far) || (negative && !direct && false), a.short + how + b.short + '.')
+      const text = a.short + how + b.short + '.'
+      return far && !direct ? unsure(text) : say(direct !== negative, text)
     })
+  }
+
+  /** `Payroll has a high risk`. Only a capability of the last level has such a value: a group has a mix. */
+  category(kind: { measure: Measure; value: string; label: string }): Condition {
+    const { measure, label } = kind
+    const words = small(measure.label) + ' ' + label
+    return {
+      says: ['has the ' + words, 'have the ' + words],
+      test: (p, node) => {
+        if (node.children.length || this.world.full.find(node.id)?.children.length) return undefined
+        const v = p.atlas.value(measure, node)
+        return v === undefined ? undefined : String(v).toLowerCase() === kind.value.toLowerCase()
+      },
+    }
+  }
+  /** `Payments was last assessed in September 2024`. The date in a sentence can have no day, or only a year. */
+  dated(t: Thing, label: string, measure: Measure, date: string): Judged | undefined {
+    const node = this.world.full.find(t.id)
+    if (!node || t.item) return undefined
+    const v = node.children.length ? undefined : this.world.full.value(measure, node)
+    if (typeof v !== 'string') return unsure('The data has no date for ' + label + '.')
+    const text = 'The ' + small(measure.label) + ' of ' + label + ' is from ' + dateText(v) + '.'
+    return v.length < date.length && date.startsWith(v) ? unsure(text) : say(v.startsWith(date), text)
+  }
+  /** `Fraud prevention is in Risk and compliance`. */
+  within(t: Thing, label: string, other: Thing, negative: boolean): Judged | undefined {
+    const { full } = this.world
+    const node = t.node && full.find(t.id)
+    const own = other.item
+      ? full.sets.get(other.set!.id)?.items.find((i) => i.id === other.item!.id)?.nodes
+      : full.find(other.id)?.leaves
+    if (!node || !own || t.id === other.id) return undefined
+    const n = node.leaves.filter((l) => own.includes(l)).length
+    if (n && n < node.leaves.length)
+      return unsure('Only a part of ' + label + ' is in ' + other.short + '.')
+    const home = node.parent ? ' It is in ' + node.parent.short + '.' : ''
+    return say(!!n !== negative, label + (n ? ' is in ' : ' is not in ') + other.short + '.' + home)
+  }
+  /** `The model has 164 links`. */
+  links(q: Quantity, written: string): Judged {
+    const n = this.world.full.links.length
+    if (!n) return unsure('The data has no links between capabilities.')
+    return say(
+      agrees(q, n, true),
+      'The model has ' + number(n) + (n === 1 ? ' link.' : ' links.'),
+      styled(q, n, written),
+    )
   }
 
   /** The two sides of a target. */
@@ -971,10 +1082,7 @@ export class Judge {
                 ' is ' +
                 textOf(extra!, v) +
                 '.'
-          return say(
-            r !== negative,
-            label + (r ? ' ' + c.says[0] : ' ' + denied(c.says[0])) + '.' + detail,
-          )
+          return say(r !== negative, label + (r ? ' ' + c.says[0] : ' ' + denied(c.says[0])) + '.' + detail)
         }),
       ),
     )

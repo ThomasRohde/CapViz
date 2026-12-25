@@ -3,7 +3,7 @@ import type { Node } from '../model/types.js'
 import { maybeColumn } from './filter-columns.js'
 import type { Column } from './filter-columns.js'
 import { sizeIn } from './filter-order.js'
-import { choose, dateText, filterFrom, testsIn, testsOf, withUnit } from './filter-read.js'
+import { choose, dateText, filterFrom, testsIn, testsOf, withUnit, ranking } from './filter-read.js'
 import type { Test, Tie } from './filter-read.js'
 import { listed, many, number } from './say.js'
 import type { Filter, Found } from './types.js'
@@ -36,7 +36,7 @@ function urgency(atlas: Atlas, tests: readonly Test[]): Key[] {
           {
             column,
             way: rank.way === 'highest' ? -1 : 1,
-            says: `the ${column.kind === 'date' ? (rank.way === 'highest' ? 'latest' : 'earliest') : rank.way} ${column.one}`,
+            says: `the ${column.kind === 'date' ? (rank.way === 'highest' ? 'latest' : 'earliest') : rank.way} ${ranking(column)}`,
           },
         ]
       : [],
