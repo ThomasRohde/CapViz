@@ -4,10 +4,20 @@ import { clamp, sum } from '../scene/geometry.js'
 import { nice } from '../model/atlas.js'
 import { groundOf } from '../scene/theme.js'
 import { namesOf, painter } from './jugglers-balls.js'
-import { bandOf, caption, holdings, Taken, times, total, wireName } from './jugglers-labels.js'
-import type { Band } from './jugglers-labels.js'
+import {
+  bandOf,
+  caption,
+  groupRow,
+  holdings,
+  rulerBox,
+  Taken,
+  times,
+  total,
+  wireName,
+} from './jugglers-labels.js'
+import type { Band, Ruler } from './jugglers-labels.js'
 import { groupsOf, loadsOf } from './jugglers-load.js'
-import type { Ball, Loads } from './jugglers-load.js'
+import type { Ball, Loads, Rule } from './jugglers-load.js'
 import { loadOf, planOf } from './jugglers-plan.js'
 import type { Plan } from './jugglers-plan.js'
 import { adds, an, levelOf, report, wordOf } from './jugglers-report.js'
@@ -23,7 +33,7 @@ export const jugglers = defineView({
   question: 'Who carries too much, and what has nobody?',
   family: 'overview',
   guide:
-    'Each juggler is an owner, and each ball is a capability. The wire shows the mean load. A large ball has a high cost, and a solid ball is far below its target. Nobody owns the balls on the floor.',
+    'Each juggler is an owner, and each ball is a capability. The height is the load, and the wire shows the mean. A large ball has a high cost. A solid ball is far below its target. Nobody owns the balls on the floor.',
   aspect: 1.6,
   limit: 6000,
   most: 6000,
@@ -125,6 +135,17 @@ export const jugglers = defineView({
     if (head) c.add(lamps(p.others.length ? [...xs, p.crowd] : xs, c.width, p.empty?.x, t))
     if (q.all.length > 1) c.add(wire(p.start + 3, p.end - 4, level, t))
 
+    const [most] = [...p.places].sort((a, b) => b.high - a.high)
+    const ruler: Ruler | undefined =
+      q.all.length > 1 && loadOf(most.load, sized) > 1.5 * mean
+        ? {
+            x: most.x + p.width / 2 + Math.min(9, (p.pitch - p.width) / 2),
+            top: p.base - most.high,
+            base: p.base,
+            mean: mean * p.unit,
+            value: loadOf(most.load, sized) / mean,
+          }
+        : undefined
     const taken = new Taken()
     const above: Mark[] = []
     const ball = painter(c, !!q.rule)
@@ -139,7 +160,7 @@ export const jugglers = defineView({
         y: p.base,
         side: p.pitch / 2 - 2,
         number: number.box,
-        hands: handsOf(p, x),
+        others: [...handsOf(p, x), ...(ruler && x === most.x ? [rulerBox(ruler)] : [])],
       })
       if (!pale) names.boxes.forEach((b) => taken.add(b))
       above.push(number.mark, ...(pale ? [] : names.beside))
@@ -156,7 +177,7 @@ export const jugglers = defineView({
             y: floor,
             width: p.pitch - (small ? 3 : 7),
             name: load.item.name,
-            lines: linesOf(band, load.balls, m, sized),
+            lines: linesOf(band, q.rule, load.balls, m, sized),
             balls: load.balls,
             groups: band.groups,
           }),
@@ -164,27 +185,27 @@ export const jugglers = defineView({
       )
     }
     if (p.others.length) c.add(crowd(c, t, p, band, sized, m))
-    if (p.empty) c.add(nobody(c, t, p, q, band, m, ball))
+    if (p.empty) c.add(nobody(c, t, p, q, band, m, ball, sized && !!m))
     if (q.all.length > 1) {
-      const text = 'Mean ' + (sized ? m!.text(mean) : decimal(mean))
+      const text = 'Mean load ' + (sized ? m!.text(mean) : decimal(mean))
       const between = xs.map((x) => x + p.pitch / 2)
       const spots = [...xs, ...between].sort((a, b) => b - a).slice(1)
+      if (ruler) taken.add(rulerBox(ruler))
       above.push(wireName(c, t, taken, level, p.others.length ? [p.crowd, ...spots] : spots, text))
-      const [most] = [...p.places].sort((a, b) => b.high - a.high)
-      if (loadOf(most.load, sized) > 1.5 * mean) {
-        const mark = times(c, t, taken, {
-          x: most.x,
-          half: p.width / 2,
-          gap: p.pitch - p.width,
-          top: p.base - most.high,
-          wire: level,
-          value: loadOf(most.load, sized) / mean,
-        })
-        if (mark) above.push(mark)
-      }
+      const mark = ruler && times(c, t, taken, ruler)
+      if (mark) above.push(mark)
     }
-    if (chosen) {
-      const list = holdings(c, chosen.load.item.name, chosen.load.balls, skiesOf(p, taken, head + 14))
+    // The free sky tells what the largest load is made of, or the load of the owner that the reader chose.
+    const alone = ruler && p.places.filter((x) => x.high > most.high - 1e-9).length === 1
+    const told = chosen ?? (alone ? most : undefined)
+    if (told) {
+      const list = holdings(c, {
+        name: told.load.item.name,
+        balls: told.load.balls,
+        skies: skiesOf(p, taken, head + 14),
+        m: sized ? m : undefined,
+        least: chosen ? 1 : 4,
+      })
       if (list) above.push(list)
     }
     c.add(above)
@@ -229,8 +250,14 @@ const handsOf = (p: Plan, x: number) =>
     height: p.body * 0.2,
   }))
 
-/** What the floor tells below a name: the load that is not the height, and the weak capabilities. */
-function linesOf(band: Band, balls: readonly Ball[], m: Bound | undefined, sized: boolean) {
+/** What the floor tells below a name: the load that is not the height, and the number of solid balls. */
+function linesOf(
+  band: Band,
+  rule: Rule | undefined,
+  balls: readonly Ball[],
+  m: Bound | undefined,
+  sized: boolean,
+) {
   const lines: string[] = []
   if (band.other && m && adds(m))
     lines.push(
@@ -238,7 +265,8 @@ function linesOf(band: Band, balls: readonly Ball[], m: Bound | undefined, sized
         ? count(balls.length, 'capability')
         : (m.unit ? '' : m.label + ' ') + m.text(sum(balls.map((b) => b.size))),
     )
-  if (band.weak) lines.push(decimal(balls.filter((b) => b.weak).length) + ' weak')
+  const weak = balls.filter((b) => b.weak).length
+  if (band.weak && rule) lines.push(decimal(weak) + ' ' + (weak === 1 ? rule.one : rule.many))
   return lines
 }
 
@@ -284,6 +312,7 @@ function nobody(
   band: Band,
   m: Bound | undefined,
   ball: ReturnType<typeof painter>,
+  sized: boolean,
 ): Mark[] {
   const e = p.empty!
   const size = c.width < 1000 ? 11 : 13
@@ -292,9 +321,12 @@ function nobody(
   const mid = { 'text-anchor': 'middle' }
   // Some capabilities have their own names here. With more of them, their groups are a shorter list.
   const own = q.free.length <= 8
+  // The number has the same unit as the numbers above the jugglers.
+  const load = sized ? sum(q.free.map((b) => b.size)) : q.free.length
+  const what = (sized && m!.unit ? m!.unit.trim() + ' ' : '') + 'without ' + an(word)
   const rows = own
-    ? q.free.map((b) => ({ name: b.node.short, number: '' }))
-    : groupsOf(q.free).map((x) => ({ name: x.group.short, number: ' ' + x.balls.length }))
+    ? q.free.map((b) => ({ name: b.node.short, number: '', part: undefined }))
+    : groupsOf(q.free, sized).map((x) => ({ name: x.group.short, number: ' ' + decimal(x.load), part: x }))
   const big = clamp(e.width * 0.24, 26, 56)
   /** The width of the light at a height. */
   const wide = (y: number) => 16 + (e.width * 0.96 - 16) * (y / p.floor) - 10
@@ -312,18 +344,22 @@ function nobody(
   let y = topOf(k)
   const marks = [
     ...e.balls.map((b) => ball(b, e.x, p.floor, names.inside.get(b))),
-    c.label(e.x, y, decimal(q.free.length), big, {
+    c.label(e.x, y, decimal(load), big, {
       ...mid,
       'font-weight': 700,
       'letter-spacing': '-0.02em',
     }),
-    c.label(e.x, (y += step * 1.1), 'without ' + an(word), size, { ...mid, 'font-weight': 700 }),
+    c.label(e.x, (y += step * 1.1), what, size, { ...mid, 'font-weight': 700 }),
   ]
   y += size * 0.6
   for (const r of rows.slice(0, k)) {
     y += step
-    const text = c.text.cut(r.name, size, wide(y) - c.text.width(r.number, size)) + r.number
-    marks.push(c.label(e.x, y, text, size, mid))
+    const text = c.text.cut(r.name, size, wide(y) - c.text.width(r.number, size, 700))
+    marks.push(
+      r.part
+        ? groupRow(c, r.part, { x: e.x, y, size, text, load: r.number.trim(), middle: true })
+        : c.label(e.x, y, text, size, mid),
+    )
   }
   const rest = rows.length - k
   if (k && rest)
@@ -336,10 +372,10 @@ function nobody(
   marks.push(
     ...caption(c, t, band, {
       x: e.x,
-      y: p.floor + Math.min(10, e.width * 0.04),
+      y: p.floor,
       width: e.width - 10,
       name: word === 'owner' ? 'Nobody' : 'No ' + word,
-      lines: linesOf(band, q.free, m, false),
+      lines: linesOf(band, q.rule, q.free, m, sized),
       balls: q.free,
       groups: 0,
     }),
@@ -353,8 +389,9 @@ function legend(c: Context, q: Loads, m: Bound | undefined, scale: number) {
   const art = (label: string, ...marks: Mark[]) =>
     c.legends.push({ type: 'art', label, width: 16, height: 24, marks })
   if (q.rule) {
-    art('Weak: ' + q.rule, circle(8, 11.5, 6, { fill: ink }))
-    art('Not weak', circle(8, 11.5, 5, { fill: c.tint(ink, 0.7), stroke: ink, 'stroke-width': 2 }))
+    const { many, text, not } = q.rule
+    art(many[0].toUpperCase() + many.slice(1) + ': ' + text, circle(8, 11.5, 6, { fill: ink }))
+    art(not, circle(8, 11.5, 5, { fill: c.tint(ink, 0.7), stroke: ink, 'stroke-width': 2 }))
     if ([...q.free, ...q.all.flatMap((l) => l.balls)].some((b) => b.weak === undefined))
       art('Not known', circle(8, 11.5, 6, { fill: c.tint(ink, 0.55) }))
   }

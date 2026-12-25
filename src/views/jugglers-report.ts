@@ -63,12 +63,12 @@ export function report(
       : decimal(l.balls.length) + ' of ' + count(every, 'capability') + level
   const against = (v: number) => {
     const k = Math.round((v / mean) * 10) / 10
-    return k === 1 ? ', near the mean' : ', ' + decimal(k) + ' times the mean'
+    return k === 1 ? ', near the mean load' : ', ' + decimal(k) + ' times the mean load'
   }
 
   if (o.chosen) {
     const l = o.chosen
-    const groups = groupsOf(l.balls)
+    const groups = groupsOf(l.balls, sized)
     found.push([
       l.item.name +
         ' has ' +
@@ -76,7 +76,7 @@ export function report(
         (q.all.length > 1 ? against(loadOf(l, sized)) : '') +
         '. ' +
         (groups.length === 1 ? 'All of it is in ' : 'The most are in ') +
-        list(groups.slice(0, 3).map((x) => x.group.short + ' (' + x.balls.length + ')')) +
+        list(groups.slice(0, 3).map((x) => x.group.short + ' (' + decimal(x.load) + ')')) +
         '.',
       nodes(l.balls),
     ])
@@ -103,7 +103,9 @@ export function report(
   else if (top.length === q.all.length)
     found.push([
       (top.length === 2 ? 'Both ' + many(word) : 'All ' + count(top.length, word)) +
-        ' have the same load: ' + part(top[0]) + ' each.',
+        ' have the same load: ' +
+        part(top[0]) +
+        ' each.',
       nodes(top.flatMap((l) => l.balls)),
     ])
   else
@@ -156,13 +158,17 @@ export function report(
         '.' +
         (shared.length
           ? ' ' +
-            decimal(shared.length) +
-            ' of ' +
-            decimal(every) +
-            have(shared.length) +
+            (shared.length === every
+              ? every === 1
+                ? 'It'
+                : 'All of them'
+              : decimal(shared.length) + ' of ' + count(every, 'capability')) +
+            (shared.length === every && every > 1 ? ' have ' : have(shared.length)) +
             'more than one, and ' +
             (shared.length === 1 ? 'counts' : 'count') +
-            ' for each of them.'
+            ' for each ' +
+            word +
+            '.'
           : ''),
       nodes(shared),
     ])
@@ -207,6 +213,7 @@ export function report(
           have(few.length) +
           Math.round((100 * got) / money) +
           '% of the ' +
+          (c.atlas.leaves.every((l) => m.of(l) !== undefined) ? '' : 'known ') +
           thing(m) +
           ': ' +
           list(
@@ -219,24 +226,37 @@ export function report(
   }
 
   if (q.rule && q.all.length > 1) {
-    const share = (l: Load) => l.balls.filter((b) => b.weak).length / l.balls.length
-    const [worst] = q.all.filter((l) => l.balls.length > 4).sort((a, b) => share(b) - share(a))
-    const weak = worst?.balls.filter((b) => b.weak) ?? []
-    const mine = c.atlas.leaves.length
-    const usual =
-      [...new Set([...q.all.flatMap((l) => l.balls), ...q.free])].filter((b) => b.weak).length / mine
-    if (weak.length && share(worst) > usual * 1.15)
+    // Only the capabilities with known values count, because a hole in the data is not a small gap.
+    const partOf = (balls: readonly Ball[]) => {
+      const known = balls.filter((b) => b.weak !== undefined)
+      const weak = known.filter((b) => b.weak)
+      return { known, weak, share: known.length ? weak.length / known.length : 0 }
+    }
+    const usual = partOf([...new Set([...q.all.flatMap((l) => l.balls), ...q.free])])
+    const [worst] = q.all
+      .map((l) => ({ l, ...partOf(l.balls) }))
+      .filter((x) => x.known.length > 4)
+      .sort((a, b) => b.share - a.share)
+    const percent = (v: number) => Math.round(100 * v) + '%'
+    const { one, many: more, text } = q.rule
+    if (worst && worst.weak.length > 1 && worst.share > usual.share * 1.15)
       found.push([
-        'The load of ' +
-          worst.item.name +
-          ' has the largest weak part: ' +
-          weak.length +
+        percent(worst.share) +
+          ' of the capabilities of ' +
+          worst.l.item.name +
+          ' have a ' +
+          (one === more ? text : one) +
+          ' (' +
+          worst.weak.length +
           ' of ' +
-          count(worst.balls.length, 'capability') +
-          ', and the part of all is ' +
-          Math.round(usual * 100) +
-          '%.',
-        nodes(weak),
+          decimal(worst.known.length) +
+          (worst.known.length < worst.l.balls.length ? ' with known values' : '') +
+          '). No other ' +
+          word +
+          ' has a larger part. For all capabilities, it is ' +
+          percent(usual.share) +
+          '.',
+        nodes(worst.weak),
       ])
   }
   if (q.free.length && shared.length)
@@ -247,7 +267,9 @@ export function report(
         word +
         '. ' +
         (shared.length === 1 ? 'It counts' : 'They count') +
-        ' for each of them.',
+        ' for each ' +
+        word +
+        '.',
       nodes(shared),
     ])
   for (const [text, about] of found.slice(0, 4)) c.find(text, about)

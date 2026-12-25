@@ -28,8 +28,22 @@ export interface Loads {
   free: Ball[]
   /** Owners in the set without a capability in this part of the model. */
   idle: Item[]
-  /** How the view decides that a capability is weak, in words. */
-  rule: string | undefined
+  /** How the view decides that a capability is weak. */
+  rule: Rule | undefined
+}
+
+/**
+ * The words for what a solid ball is. They stand below the name of a person, so they are about the
+ * capabilities: "large gap", and never "weak".
+ */
+export interface Rule {
+  /** One of them and many of them. */
+  one: string
+  many: string
+  /** What the words mean. */
+  text: string
+  /** The words for a ball that is a ring. */
+  not: string
 }
 
 /**
@@ -44,7 +58,12 @@ export function weakness(data: Data): { rule: Loads['rule']; of: (l: Node) => bo
   const step = (now.high - now.low) / 4
   if (goal)
     return {
-      rule: decimal(step) + now.unit + ' or more below its target',
+      rule: {
+        one: 'large gap',
+        many: 'large gaps',
+        text: decimal(step) + now.unit + ' or more below its target',
+        not: 'Small or no gap',
+      },
       of: (l) => {
         const a = now.of(l),
           b = goal.of(l)
@@ -52,7 +71,12 @@ export function weakness(data: Data): { rule: Loads['rule']; of: (l: Node) => bo
       },
     }
   return {
-    rule: now.label.toLowerCase() + ' of ' + decimal(now.low + step) + now.unit + ' or less',
+    rule: {
+      one: 'low',
+      many: 'low',
+      text: now.label.toLowerCase() + ' of ' + decimal(now.low + step) + now.unit + ' or less',
+      not: 'Not low',
+    },
     of: (l) => {
       const a = now.of(l)
       return a === undefined ? undefined : a <= now.low + step + 1e-9
@@ -97,8 +121,14 @@ export function loadsOf(data: Data, measure: Bound | undefined): Loads {
   )
 }
 
-/** The groups that these capabilities come from, the largest number first. */
-export function groupsOf(balls: readonly Ball[]): { group: Node; balls: Ball[] }[] {
+/** The groups that these capabilities come from, the largest load first. */
+export interface Part {
+  group: Node
+  balls: Ball[]
+  /** The number of capabilities, or the sum of their sizes. */
+  load: number
+}
+export function groupsOf(balls: readonly Ball[], sized = false): Part[] {
   const by = new Map<Node, Ball[]>()
   for (const b of balls) {
     const list = by.get(b.node.group)
@@ -106,6 +136,10 @@ export function groupsOf(balls: readonly Ball[]): { group: Node; balls: Ball[] }
     else by.set(b.node.group, [b])
   }
   return [...by]
-    .map(([group, list]) => ({ group, balls: list }))
-    .sort((a, b) => b.balls.length - a.balls.length || a.group.index - b.group.index)
+    .map(([group, list]) => ({
+      group,
+      balls: list,
+      load: sized ? sum(list.map((b) => b.size)) : list.length,
+    }))
+    .sort((a, b) => b.load - a.load || a.group.index - b.group.index)
 }

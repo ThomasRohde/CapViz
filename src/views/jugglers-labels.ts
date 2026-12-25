@@ -1,9 +1,9 @@
-import { overlap } from '../scene/geometry.js'
+import { overlap, range, sum } from '../scene/geometry.js'
 import type { Box } from '../scene/geometry.js'
-import { circle, g, line, n, path, rect } from '../scene/node.js'
+import { circle, g, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { groupsOf } from './jugglers-load.js'
-import type { Ball, Loads } from './jugglers-load.js'
+import type { Ball, Loads, Part } from './jugglers-load.js'
 import type { Tones } from './jugglers-stage.js'
 import { halo } from './parts.js'
 import { count, decimal } from './view.js'
@@ -16,7 +16,7 @@ export interface Band {
   small: number
   /** The most lines for a name. */
   lines: number
-  /** The second line, the line about weak capabilities, and the number of groups. */
+  /** The second line, the line about solid balls, and the number of groups. */
   other: boolean
   weak: boolean
   groups: number
@@ -101,7 +101,7 @@ export function caption(
   y += (b.lines - 1) * b.name * 1.06 + b.small * 0.15
   for (const text of o.lines) {
     y += b.small * 1.35
-    marks.push(c.label(o.x, y, c.text.cut(text, b.small, o.width), b.small, { ...mid, fill: t.quiet }))
+    marks.push(c.label(o.x, y, c.text.cut(text, b.small, o.width), b.small, { ...mid, fill: t.ink }))
   }
   if (!o.groups) return marks
   y += 6
@@ -168,53 +168,98 @@ export function wireName(
   )
 }
 
-/** A line from the wire to the top of a storm. It tells how many times the mean this load is. */
-export function times(
-  c: Context,
-  t: Tones,
-  taken: Taken,
-  o: { x: number; half: number; gap: number; top: number; wire: number; value: number },
-): Mark | undefined {
+/** The place of the ruler beside the highest storm. */
+export interface Ruler {
+  x: number
+  /** The top of the storm and the lower edge of its lowest arc, from where all heights count. */
+  top: number
+  base: number
+  /** The height of the mean, and how many times it fits in this load. */
+  mean: number
+  value: number
+}
+export const rulerBox = (o: Ruler): Box => ({ x: o.x - 4, y: o.top, width: 6, height: o.base - o.top })
+
+/** A ruler from the hands to the top of a storm, with a mark for each time the mean. */
+export function times(c: Context, t: Tones, taken: Taken, o: Ruler): Mark | undefined {
   const size = c.width < 1000 ? 11 : 15
-  const lines = [decimal(o.value) + ' times', 'the mean']
+  const lines = [decimal(o.value) + ' times', 'the mean load']
   const width = Math.max(...lines.map((s) => c.text.width(s, size, 700)))
-  const x = o.x + o.half + Math.min(9, o.gap / 2)
-  if (o.wire - o.top < size * 4) return undefined
-  for (const part of [0.3, 0.2, 0.12]) {
-    const y = o.top + (o.wire - o.top) * part + size
-    const box = { x: x + 9, y: y - size, width, height: size * 2.3 }
-    if (box.x + width > c.width || !taken.free(box, 6)) continue
+  const free = o.base - o.mean - o.top
+  if (free < size * 3) return undefined
+  const marks = o.mean < 7 ? [] : range(Math.floor(o.value)).map((i) => o.base - (i + 1) * o.mean)
+  for (const part of [0, 0.12, 0.2, 0.3, 0.45]) {
+    const y = o.top + free * part + size
+    const box = { x: o.x + 9, y: y - size, width, height: size * 2.3 }
+    if (box.x + width > c.width || !taken.free(box, 4)) continue
     taken.add(box)
     return g(
       {},
-      path('M' + n(x - 4) + ' ' + n(o.top) + 'H' + n(x) + 'V' + n(o.wire) + 'H' + n(x - 4), {
-        fill: 'none',
-        stroke: t.wire,
-        'stroke-width': 1.5,
-      }),
-      c.lines(x + 9, y, lines, size, size * 1.15, { 'font-weight': 700 }),
+      path(
+        'M' +
+          n(o.x - 4) +
+          ' ' +
+          n(o.top) +
+          'H' +
+          n(o.x) +
+          'V' +
+          n(o.base) +
+          'h-4' +
+          marks.map((v) => 'M' + n(o.x) + ' ' + n(v) + 'h-4').join(''),
+        { fill: 'none', stroke: t.wire, 'stroke-width': 1.5 },
+      ),
+      c.lines(o.x + 9, y, lines, size, size * 1.15, { 'font-weight': 700, ...halo(c.ground, 4) }),
     )
   }
   return undefined
 }
 
+/** One group in a list, with its load. Its balls light up below the pointer. */
+export function groupRow(
+  c: Context,
+  q: Part,
+  o: { x: number; y: number; size: number; text: string; load: string; middle?: boolean },
+): Mark {
+  const { x, y, size, text, load } = o
+  const wide = c.text.width(text, size) + size * 0.45
+  const long = wide + c.text.width(load, size, 700)
+  const from = o.middle ? x - long / 2 : x + 14
+  const box = {
+    x: o.middle ? from : x,
+    y: y - size,
+    width: o.middle ? long : long + 14,
+    height: size * 1.4,
+  }
+  return c.cap(
+    q.group,
+    box,
+    { 'data-group': 1 },
+    !o.middle && circle(x + 4, y - size * 0.34, 4, { fill: c.color(q.group), 'data-mark': 1 }),
+    c.label(from, y, text, size),
+    c.label(from + wide, y, load, size, { 'font-weight': 700 }),
+  )
+}
+
 /**
- * All that the chosen owner has, in the free sky: each group with its number, and with the colour of its domain.
+ * All that one owner has, in the free sky: each group with its load, and with the colour of its domain.
  * `skies` are the free places. The largest one gets the list.
  */
 export function holdings(
   c: Context,
-  name: string,
-  balls: readonly Ball[],
-  skies: readonly Box[],
+  o: { name: string; balls: readonly Ball[]; skies: readonly Box[]; m?: Bound; least: number },
 ): Mark | undefined {
+  const { m } = o
   const size = c.width < 1000 ? 10 : 12.5
   const step = size * 1.5
-  const groups = groupsOf(balls)
-  const wide = Math.max(...groups.map((q) => c.text.width(q.group.short + ' ' + q.balls.length, size))) + 38
+  const groups = groupsOf(o.balls, !!m)
+  const wide =
+    Math.max(
+      ...groups.map((q) => c.text.width(q.group.short, size) + c.text.width(decimal(q.load), size, 700)),
+    ) + 42
   const roomOf = (b: Box) => Math.floor(b.width / wide) * Math.floor((b.height - size * 3) / step)
-  const [sky] = [...skies].sort((a, b) => roomOf(b) - roomOf(a))
-  if (!sky || roomOf(sky) < Math.min(3, groups.length)) return undefined
+  const [sky] = [...o.skies].sort((a, b) => roomOf(b) - roomOf(a))
+  if (groups.length < o.least || !sky || roomOf(sky) < Math.min(o.least + 2, groups.length))
+    return undefined
   const most = Math.floor(sky.width / wide),
     high = Math.floor((sky.height - size * 3) / step)
   const cut = groups.length > most * high
@@ -225,21 +270,14 @@ export function holdings(
     x: sky.x + Math.floor(i / rows) * wide,
     y: sky.y + size * 3.4 + (i % rows) * step,
   })
-  const title = name + ' has ' + count(balls.length, 'capability') + ' in ' + count(groups.length, 'group')
+  const load = m ? m.text(sum(o.balls.map((b) => b.size))) : count(o.balls.length, 'capability')
+  const title = o.name + ' has ' + load + ' in ' + count(groups.length, 'group')
   return g(
     {},
     c.label(sky.x, sky.y + size * 1.3, c.text.cut(title, size * 1.3, sky.width, 700), size * 1.3, {
       'font-weight': 700,
     }),
-    shown.map((q, i) => {
-      const { x, y } = cell(i)
-      const number = String(q.balls.length)
-      return [
-        circle(x + 4, y - size * 0.34, 4, { fill: c.color(q.group) }),
-        c.label(x + 14, y, q.group.short, size),
-        c.label(x + 14 + c.text.width(q.group.short, size) + 6, y, number, size, { 'font-weight': 700 }),
-      ]
-    }),
+    shown.map((q, i) => groupRow(c, q, { ...cell(i), size, text: q.group.short, load: decimal(q.load) })),
     cut &&
       c.label(
         cell(shown.length).x + 14,

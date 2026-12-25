@@ -93,12 +93,13 @@ export interface Names {
 
 /**
  * The largest balls choose first. A name that does not fit in its ball stands beside it, where the storm has air.
- * `number` is the box of the number above the storm, and `side` is the distance to the next storm.
+ * `number` is the box of the number above the storm, `others` are the hands and the ruler, and `side` is the
+ * distance to the next storm.
  */
 export function namesOf(
   c: Context,
   balls: readonly Placed[],
-  o: { x: number; y: number; side: number; number?: Box; hands?: readonly Box[] },
+  o: { x: number; y: number; side: number; number?: Box; others?: readonly Box[] },
 ): Names {
   const names: Names = { inside: new Map(), beside: [], boxes: [] }
   const small = c.width < 1000
@@ -116,7 +117,7 @@ export function namesOf(
     !near.some((b, i) => i !== own && overlap(b, box, 3.5)) &&
     !names.boxes.some((b) => overlap(b, box, 2)) &&
     !overlap(o.number!, box, 2) &&
-    !o.hands?.some((b) => overlap(b, box, 2))
+    !o.others?.some((b) => overlap(b, box, 2))
   const beside = (b: Placed, own: number, size: number) => {
     const { short } = b.ball.node
     const lines = c.text.wrap(short, size, Math.max(size * 5.4, 2 * b.r + 20))
