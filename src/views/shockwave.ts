@@ -1,19 +1,28 @@
+import { chainOf } from '../model/chain.js'
+import type { Reach } from '../model/chain.js'
 import type { Node } from '../model/types.js'
-import { circle, line, path, rect } from '../scene/node.js'
+import { circle, line, n, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
-import { polar } from '../scene/geometry.js'
-import { wave } from '../scene/wave.js'
+import { clamp, polar, sum } from '../scene/geometry.js'
+import { atLevel, levelOf, lowestIn, thousands } from './level.js'
 import { panel } from './parts.js'
 import { count, defineView, list } from './view.js'
-import type { Data } from './view.js'
+import type { Context, Data } from './view.js'
+
+/** The visible capabilities that feel a failure until some time. The start is one of them, at 0. */
+const felt = (data: Data, reach: Reach, until: number) =>
+  data.atlas.leaves.filter((l) => (reach.at(l) ?? Infinity) <= until)
 
 const reachOf = (data: Data) => {
-  const timed = data.links.some((l) => l.delay !== undefined)
+  const { timed, suppliers, reach } = chainOf(data.atlas)
   const best = data.atlas.memo('widest wave', () => {
     let most = -1,
       node = data.atlas.leaves[0]
-    for (const l of data.atlas.leaves) {
-      const near = [...wave(data.links, l, timed).time.values()].filter((t) => t <= (timed ? 4 : 2)).length
+    // A link can stand at a group. Then only the full group stops the customers, and not one of its parts.
+    const groups = data.atlas.nodes.filter((n) => n.children.length && suppliers.has(n))
+    const starts = [...data.atlas.leaves, ...groups]
+    for (const l of starts) {
+      const near = felt(data, reach(l), timed ? 4 : 2).length
       if (near > most) {
         most = near
         node = l
@@ -37,7 +46,9 @@ interface Name {
   l: Node
   time: number
   boxes: (Turned & { end: boolean })[]
-  mark: (end: boolean) => Mark
+  /** The place of the name with the number of its parts that feel the failure, when only some do. */
+  wide: (end: boolean) => Turned | undefined
+  mark: (end: boolean, all: boolean) => Mark
 }
 /** True when two turned boxes touch. */
 function crosses(a: Turned, b: Turned) {
@@ -53,6 +64,26 @@ function crosses(a: Turned, b: Turned) {
   return true
 }
 
+/** A dot of which only a part is full, from the top and to the right, as on a clock. */
+function pie(x: number, y: number, r: number, part: number, hue: string): Mark[] {
+  const [ex, ey] = polar(x, y, r - 1, part * 2 * Math.PI - Math.PI / 2)
+  const wedge =
+    'M' +
+    [x, y].map(n).join(' ') +
+    'V' +
+    n(y - r + 1) +
+    'A' +
+    [r - 1, r - 1, 0, part > 0.5 ? 1 : 0, 1, ex, ey].map(n).join(' ') +
+    'Z'
+  return [
+    circle(x, y, r, { fill: hue, 'data-mark': 1 }),
+    circle(x, y, r - 1, { fill: hollow }),
+    path(wedge, { fill: hue }),
+  ]
+}
+const hollow = '#12303E'
+const hint = '#A9CBD8'
+
 const longTime = (h: number) =>
   h && h % 168 === 0 ? count(h / 168, 'week') : h && h % 24 === 0 ? count(h / 24, 'day') : count(h, 'hour')
 
@@ -64,7 +95,7 @@ export const shockwave = defineView({
   question: 'If this capability stops, who feels it, and how soon?',
   family: 'connection',
   guide:
-    'The capability that stops is at the centre. The distance from the centre is time. Each name is on the ring where it feels the failure. Select a name to make it stop.',
+    'The capability in the centre stops. The distance from it is time. Each name is on the ring where it first feels the failure. The full part of its dot feels it there. Select a name to make it stop.',
   aspect: 1.5,
   ground: (t) => (t.dark ? '#0A1A22' : '#0E2430'),
   follows: 'capability',
@@ -106,13 +137,17 @@ export const shockwave = defineView({
     ]
   },
   draw(c) {
-    const { timed } = reachOf(c)
+    const { timed, suppliers, reach } = chainOf(c.atlas)
     const { leaves, domains } = c.atlas
     const found = c.atlas.find(String(c.param('capability')))
-    const start = found?.leaves[0] ?? leaves[0]
+    const start = found && suppliers.has(found) ? found : (found?.leaves[0] ?? leaves[0])
+    const own = new Set(start.leaves)
     const now = c.range('hours')
     const end = timed ? 168 : 6
-    const { time } = wave(c.links, start, timed)
+    const wave = c.atlas.memo('wave ' + start.id, () => reach(start))
+    const time = new Map(
+      leaves.flatMap((l) => (wave.at(l) === undefined ? [] : [[l, wave.at(l)!] as const])),
+    )
     const cx = c.width / 2,
       cy = c.height / 2
     const R = Math.min(cy, cx) - 30
@@ -136,6 +171,9 @@ export const shockwave = defineView({
           [4, '4 steps'],
           [6, '6 steps'],
         ]
+    /** How many parts of a capability feel it when the wave is at the end of its ring. */
+    const partsOf = (l: Node, now = end) =>
+      wave.parts(l, Math.min(now, stops.find(([t]) => t >= time.get(l)!)?.[0] ?? end))
     const shades = ['#33728F', '#275C75', '#1E495E', '#17384A']
     c.add(
       [...stops]
@@ -154,7 +192,7 @@ export const shockwave = defineView({
         }),
       )
     const gap = Math.min(0.06, 0.5 / domains.length)
-    const hit = (l: Node) => l !== start && (time.get(l) ?? Infinity) <= end
+    const hit = (l: Node) => !own.has(l) && (time.get(l) ?? Infinity) <= end
     // Domains with many names get more of the circle.
     const share = domains.map((d) => d.leaves.length + 3 * d.leaves.filter(hit).length)
     const top = 0.2
@@ -227,7 +265,7 @@ export const shockwave = defineView({
       const struck = d.leaves.filter(hit)
       d.leaves.forEach((l, i) => {
         const k = struck.indexOf(l)
-        const at = l === start ? 0 : k < 0 ? R - 13 : ringAt(time.get(l)!)
+        const at = own.has(l) ? 0 : k < 0 ? R - 13 : ringAt(time.get(l)!)
         let t = k < 0 ? from + (i + 0.5) * step : from + ((k + 0.5) * (to - from)) / struck.length
         // The names of the rings stand at the top, so no dot goes there.
         if (k >= 0 && Math.sin(t) < 0 && Math.abs(at * Math.cos(t)) < 36)
@@ -238,41 +276,53 @@ export const shockwave = defineView({
           inward = at > (r0 + r1) / 2
         const angle = (t * 180) / Math.PI
         const end1 = left !== inward
-        if (l === start) return
+        if (own.has(l)) return
+        const radius = k >= 0 ? (crowd ? 4 : 5.5) : 3
+        const all = lowestIn(c.atlas, l)
+        const some = lit ? partsOf(l, now) : all
         dots.push(
           c.cap(
             l,
             { x: x - 6, y: y - 6, width: 12, height: 12 },
             { opacity: k >= 0 && !lit ? 0.3 : null },
-            circle(x, y, k >= 0 ? (crowd ? 4 : 5.5) : 3, {
-              fill: k >= 0 ? pale : '#5E7F8F',
-              'data-mark': 1,
-            }),
+            some < all
+              ? pie(
+                  x,
+                  y,
+                  clamp((at * (to - from)) / struck.length / 2, 3.6, radius + 1.5),
+                  some / all,
+                  pale,
+                )
+              : circle(x, y, radius, { fill: k >= 0 ? pale : '#5E7F8F', 'data-mark': 1 }),
           ),
         )
         if (k < 0) return
-        const width = c.text.width(l.short, size, 600)
         const turn = left ? t + Math.PI : t
-        // The name can stand on both sides of its dot.
-        const boxes = [end1, !end1]
-          .filter((end) => (left === end ? at + 14 + width < R - 18 : at - 14 - width > core))
-          .map((end) => {
-            const middle = (end ? -1 : 1) * (10 + width / 2)
-            return {
+        const more = some < all ? '  ' + some + ' of ' + all : ''
+        /** The place of the name on one side of its dot, when it does not leave its ring. */
+        const boxAt = (end: boolean, more: string) => {
+          const width = c.text.width(l.short, size, 600) + (more ? c.text.width(more, size, 500) : 0)
+          if (left === end ? at + 14 + width >= R - 18 : at - 14 - width <= core) return []
+          const middle = (end ? -1 : 1) * (10 + width / 2)
+          return [
+            {
               x: x + middle * Math.cos(turn),
               y: y + middle * Math.sin(turn),
               turn,
               width: width + 6,
               height: size * 1.02,
               end,
-            }
-          })
+            },
+          ]
+        }
         names.push({
           l,
           time: time.get(l)!,
-          boxes,
-          mark: (end) =>
-            c.label(0, 0, l.short, size, {
+          // The name can stand on both sides of its dot.
+          boxes: [end1, !end1].flatMap((end) => boxAt(end, '')),
+          wide: (end) => (more ? boxAt(end, more)[0] : undefined),
+          mark: (end, all) => ({
+            ...c.label(0, 0, l.short, size, {
               x: end ? -10 : 10,
               y: null,
               transform:
@@ -287,6 +337,17 @@ export const shockwave = defineView({
               'text-anchor': end ? 'end' : 'start',
               'font-weight': 600,
             }),
+            children: all
+              ? [
+                  l.short,
+                  {
+                    tag: 'tspan',
+                    attrs: { dx: 6, 'font-weight': 500, fill: hint },
+                    children: [more.trim()],
+                  },
+                ]
+              : [l.short],
+          }),
         })
         spots.push({ x, y, turn, width: crowd ? 6 : 9, height: crowd ? 6 : 9 })
       })
@@ -302,12 +363,19 @@ export const shockwave = defineView({
     }))
     // The first ones to feel it get their names first. A name with no room is in the tooltip only.
     const taken: Turned[] = [...pills, ...spots]
-    const kept: { l: Node; box: Turned; mark: Mark }[] = []
-    for (const q of names.sort((p, q) => p.time - q.time || p.l.index - q.l.index)) {
-      const box = q.boxes.find((b) => !taken.some((o) => crosses(o, b)))
+    const kept: { name: Name; box: Turned & { end: boolean }; all?: boolean }[] = []
+    for (const name of names.sort((p, q) => p.time - q.time || p.l.index - q.l.index)) {
+      const box = name.boxes.find((b) => !taken.some((o) => crosses(o, b)))
       if (!box) continue
       taken.push(box)
-      if (q.time <= now) kept.push({ l: q.l, box, mark: q.mark(box.end) })
+      if (name.time <= now) kept.push({ name, box })
+    }
+    // When all names have their place, a name that still has room tells how much of it feels the failure.
+    for (const q of kept) {
+      const wide = q.name.wide(q.box.end)
+      if (!wide || taken.some((o) => o !== q.box && crosses(o, wide))) continue
+      taken.push(wide)
+      q.all = true
     }
     const name = c.text.place(start.short, {
       width: core * 1.7,
@@ -324,8 +392,8 @@ export const shockwave = defineView({
       ]),
       dots,
       // A name comes when the failure reaches its capability.
-      kept.map(({ l, box, mark }) =>
-        c.cap(l, { x: box.x - 6, y: box.y - 6, width: 12, height: 12 }, {}, mark),
+      kept.map(({ name: { l, mark }, box, all }) =>
+        c.cap(l, { x: box.x - 6, y: box.y - 6, width: 12, height: 12 }, {}, mark(box.end, !!all)),
       ),
       c.cap(
         start,
@@ -335,64 +403,211 @@ export const shockwave = defineView({
         c.block(cx, cy, name, { 'font-weight': 700, fill: '#1B120D' }),
       ),
     )
-    const total = (t: number) => leaves.filter((l) => hit(l) && time.get(l)! <= t).length
-    const side = cx - R - 40
-    if (side > 170) {
-      const w = Math.min(230, side)
-      const top = c.height - 212
-      const big = String(total(now))
-      c.add(
-        c.label(0, top, big, 58, { 'font-weight': 700, 'letter-spacing': '-0.02em' }),
-        c.lines(
-          0,
-          top + 22,
-          c.text.wrap(feel(total(now)) + ' it in ' + (timed ? longTime(now) : count(now, 'step')), 15, w),
-          15,
-          19,
-        ),
-        panel(
-          c,
-          0,
-          top + 58,
-          w,
-          '',
-          stops.map(([t, label]) => ({ name: 'In ' + label, value: String(total(t)) })),
-          28,
-        ).children.slice(1),
-        line(0, top + 84 + 4 * 28, w, top + 84 + 4 * 28, { stroke: c.tint(c.quiet, 0.72) }),
-      )
-    }
-    c.find(
-      'If ' +
-        start.short +
-        ' stops, ' +
-        total(stops[0][0]) +
-        ' ' +
-        feel(total(stops[0][0])) +
-        ' it in ' +
-        stops[0][1] +
-        ' and ' +
-        total(stops[2][0]) +
-        ' in ' +
-        stops[2][1] +
-        '.',
-      [start],
-    )
-    const first = leaves.filter(hit).sort((x, y) => time.get(x)! - time.get(y)!)
-    if (first.length)
-      c.find(
-        'The first to feel it: ' +
-          list(
-            first.slice(0, 4).map((l) => l.short),
-            4,
-          ) +
-          '.',
-        first.slice(0, 4),
-      )
-    else c.find('No other capability depends on ' + start.short + '.', [start])
+    const w = Math.min(230, cx - R - 40)
+    if (w > 170) numbers(c, { start, wave, stops, hit: leaves.filter(hit), now, timed }, w)
+    tell(c, { start, wave, stops, hit: leaves.filter(hit), now, timed })
+    if (leaves.some((l) => hit(l) && partsOf(l) < lowestIn(c.atlas, l)))
+      c.legends.push({
+        type: 'art',
+        label: 'Only this part of it feels the failure at this ring',
+        width: 16,
+        height: 24,
+        marks: pie(8, 12, 7, 0.3, '#DCE9EE'),
+      })
     c.description =
       'Rings of time. Each capability is on the ring that shows when it feels a failure of ' +
       start.name +
       '.'
   },
 })
+
+/** What the picture shows, for the words beside it and below it. */
+interface Shown {
+  start: Node
+  wave: Reach
+  /** The visible capabilities that feel it before the last ring. */
+  hit: readonly Node[]
+  /** The rings: a time and its name. */
+  stops: readonly (readonly [number, string])[]
+  now: number
+  timed: boolean
+}
+const until = (s: Shown, t: number) => s.hit.filter((l) => s.wave.at(l)! <= t).length
+/** The same at the lowest level. */
+const lowestUntil = (s: Shown, t: number) => sum(s.hit.map((l) => s.wave.parts(l, t)))
+
+/** The numbers at the left side. A large model has them at the lowest level too, as in the outage. */
+function numbers(c: Context, s: Shown, w: number) {
+  const { stops, now, timed } = s
+  const { quiet } = c
+  const level = levelOf(c.atlas)
+  const all = until(s, now)
+  const top = c.height - (level ? 240 : 212)
+  const first = top + 84 + (level ? 28 : 0)
+  const words = feel(all).replace(' ', atLevel(c.atlas) + ' ')
+  c.add(
+    c.label(0, top, String(all), 58, { 'font-weight': 700, 'letter-spacing': '-0.02em' }),
+    c.lines(
+      0,
+      top + 22,
+      c.text.wrap(words + ' it in ' + (timed ? longTime(now) : count(now, 'step')), 15, w),
+      15,
+      19,
+    ),
+    !!level && [
+      c.label(w - 82, first - 8, 'Level ' + level, 12.5, { 'text-anchor': 'end', fill: quiet }),
+      c.label(w, first - 8, 'Lowest level', 12.5, { 'text-anchor': 'end', fill: quiet }),
+    ],
+    panel(
+      c,
+      0,
+      first - 26,
+      w,
+      '',
+      stops.map(([t, label]) => ({
+        name: 'In ' + label,
+        value: level ? thousands(lowestUntil(s, t)) : String(until(s, t)),
+      })),
+      28,
+    ).children.slice(1),
+    !!level &&
+      stops.map(([t], i) =>
+        c.label(w - 82, first + i * 28 + 19, String(until(s, t)), 14, {
+          'text-anchor': 'end',
+          'font-weight': 700,
+        }),
+      ),
+    line(0, first + 4 * 28, w, first + 4 * 28, { stroke: c.tint(quiet, 0.72) }),
+  )
+}
+
+/** The findings. A large model also gets the numbers at its lowest level and the part where it starts. */
+function tell(c: Context, s: Shown) {
+  const { start, wave, stops, hit } = s
+  const level = atLevel(c.atlas)
+  const [[soon, soonName], , [late, lateName]] = stops
+  const many = until(s, soon)
+  c.find(
+    'If ' +
+      start.short +
+      ' stops, ' +
+      many +
+      ' ' +
+      feel(many).replace(' ', level + ' ') +
+      ' it in ' +
+      soonName +
+      ' and ' +
+      until(s, late) +
+      ' in ' +
+      lateName +
+      '.',
+    [start],
+  )
+  if (level && hit.length) {
+    const lowest = sum(c.atlas.leaves.map((l) => lowestIn(c.atlas, l)))
+    const some = hit.filter((l) => wave.at(l)! <= soon && wave.parts(l, soon) < lowestIn(c.atlas, l)).length
+    c.find(
+      'At the lowest level, ' +
+        thousands(lowestUntil(s, soon)) +
+        ' of ' +
+        thousands(lowest) +
+        ' capabilities feel it in ' +
+        soonName +
+        ' and ' +
+        thousands(lowestUntil(s, late)) +
+        ' in ' +
+        lateName +
+        '.' +
+        (some
+          ? ' In ' +
+            soonName +
+            ', ' +
+            (some === many ? 'none' : many - some) +
+            ' of the ' +
+            many +
+            level +
+            ' feels it in all its parts.'
+          : ''),
+      hit,
+    )
+    origin(c, s)
+  }
+  const first = [...hit].sort((x, y) => wave.at(x)! - wave.at(y)!).slice(0, 4)
+  /** The name of the real capability that feels it first, when the picture shows only the one above it. */
+  const name = (l: Node) => {
+    const real = wave.first(l)!.node
+    return real.short + (real.id === l.id ? '' : ' in ' + l.short)
+  }
+  if (first.length) c.find('The first to feel it: ' + list(first.map(name), 4) + '.', first)
+  else if (!wave.total()) c.find('No other capability depends on ' + start.short + '.', [start])
+  const [last, lastName] = stops[stops.length - 1]
+  if (!first.length && wave.total()) {
+    const own = new Set(start.leaves)
+    const [later] = c.atlas.leaves
+      .filter((l) => !own.has(l) && wave.at(l) !== undefined)
+      .sort((x, y) => wave.at(x)! - wave.at(y)!)
+    const wait = later && (s.timed ? longTime(wave.at(later)!) : count(wave.at(later)!, 'step'))
+    c.find(
+      later
+        ? 'No other capability feels it in ' +
+            lastName +
+            '. The first one is ' +
+            name(later) +
+            ', after ' +
+            wait +
+            '.'
+        : 'No capability in ' + c.atlas.name + ' feels it.',
+      later ? [start, later] : [start],
+    )
+  }
+  // A failure does not stop at the edge of the part that is open.
+  const outside = c.atlas.options.focus ? wave.total(last) - lowestUntil(s, last) : 0
+  if (outside)
+    c.find(
+      'Outside ' +
+        c.atlas.name +
+        ', ' +
+        thousands(outside) +
+        ' ' +
+        feel(outside).replace(' ', ' at the lowest level ') +
+        ' it in ' +
+        lastName +
+        '.',
+      [start],
+    )
+}
+
+/** The part of the start that does the most harm on its own. */
+function origin(c: Context, { start, hit, wave, stops }: Shown) {
+  const { unitsOf, reach } = chainOf(c.atlas)
+  const [time, name] = stops.find(([t]) => hit.some((l) => wave.at(l)! <= t)) ?? stops[stops.length - 1]
+  const all = hit.filter((l) => wave.at(l)! <= time)
+  const parts = unitsOf(start).map((node) => {
+    const alone = reach(node)
+    return { node, many: all.filter((l) => (alone.at(l) ?? Infinity) <= time).length }
+  })
+  if (parts.length < 2) return
+  const top = parts.reduce((a, b) => (b.many > a.many ? b : a))
+  if (!top.many) return
+  c.find(
+    top.many === all.length
+      ? 'It starts in ' +
+          top.node.short +
+          '. The other parts of ' +
+          start.short +
+          ' add no capability in ' +
+          name +
+          '.'
+      : 'The part that matters most is ' +
+          top.node.short +
+          '. Alone, it reaches ' +
+          top.many +
+          ' of the ' +
+          all.length +
+          atLevel(c.atlas) +
+          ' in ' +
+          name +
+          '.',
+    [start],
+  )
+}
