@@ -69,20 +69,15 @@ export const tenants = defineView({
     // size of the names on the screen, more room does not help.
     if (lack > 1 && c.text.floor <= smallest) c.enlarge = Math.min(1.6, lack)
     if (!plan) return
-    const plots = plan.rows.flatMap((r) => r.blocks.flatMap((b) => b.plots))
-    legend(
-      c,
-      t,
-      homes,
-      chosen,
-      plots.some((q) => q.named < q.house.floors),
-    )
     let house = 0
     const town = { c, t, plan, names, most: homes.most, chosen }
+    const seen = { thin: false, long: false }
     c.add(drawSky(c, plan), drawBoard(c, t, homes.tenants.slice(0, 3), chosen, 12.5))
     for (const row of plan.rows)
       for (const b of row.blocks) {
         const rooms = blockOf(c, plan, b.plots, chosen)
+        seen.thin ||= rooms.some((q) => q.thin.length)
+        seen.long ||= rooms.some((q) => q.long.size)
         c.add(
           drawStreet(c, plan, b, row.ground + row.names),
           b.plots.map((plot, i) => {
@@ -93,5 +88,6 @@ export const tenants = defineView({
           }),
         )
       }
+    legend(c, t, homes, chosen, seen)
   },
 })

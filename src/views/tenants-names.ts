@@ -5,12 +5,15 @@ const least = 3
 const letters = /^\p{L}{5,}$/u
 const vowel = /[aeiouyæøåäöü]$/iu
 
-/** The next shorter form of a word, or undefined. It ends at a consonant, as people do it: "Vect.", "Cust." */
-function shorter(word: string, now: number): number | undefined {
+/**
+ * The next shorter form of a word, or undefined. It ends at a consonant, as people do it: "Vect.", "Cust."
+ * Only when this is not enough, it can end at each letter.
+ */
+function shorter(word: string, now: number, each: boolean): number | undefined {
   if (!letters.test(word)) return undefined
   // The point needs room too, so the first step takes two letters or more.
   for (let k = Math.min(now - 1, word.length - 2); k >= least; k--)
-    if (!vowel.test(word.slice(0, k))) return k
+    if (each || !vowel.test(word.slice(0, k))) return k
   return undefined
 }
 
@@ -55,16 +58,20 @@ export function namesOf(c: Context, all: readonly string[]): Names {
     const words = wordsOf(name)
     const size = words.map((w) => w.length)
     const out = [name]
-    for (;;) {
+    for (let each = false; ; ) {
       let next: { i: number; to: number } | undefined
       // The longest word is the first to become shorter. Of two equal ones, a word that many names have is
       // easier to know again.
       for (const [i, w] of words.entries()) {
-        const to = shorter(w, size[i])
+        const to = shorter(w, size[i], each)
         const more = next ? size[i] - size[next.i] || common.get(w)! - common.get(words[next.i])! : 1
         if (to !== undefined && more > 0) next = { i, to }
       }
-      if (!next) break
+      if (!next && each) break
+      if (!next) {
+        each = true
+        continue
+      }
       size[next.i] = next.to
       const form = words.map((w, i) => (size[i] < w.length ? w.slice(0, size[i]) + '.' : w))
       if (clear(name, form)) out.push(form.join(' '))

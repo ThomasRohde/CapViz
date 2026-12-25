@@ -232,13 +232,15 @@ function formOf(task: Task, pieces: Piece[][]): Form | undefined {
           const size = room / need.width
           sizes.push(size)
           // A shorter word is a small loss. A cut name is a large one.
-          if (size < least) short += room / need.least >= least ? 0.25 : 0.8 + 5 * (1 - size / least)
+          if (size < least)
+            short +=
+              room / need.least >= least ? 0.2 + 2 * (1 - size / least) : 0.8 + 5 * (1 - size / least)
         }
     }),
   )
   sizes.sort((a, b) => a - b)
   const fitted = houses.map((hs, i) => hs.map((h) => task.nameOf(h.node, wide[i] - 3, name)))
-  const bad = fitted.flat().map((f) => (f.cut ? 1.5 : f.lines.some((l) => l.endsWith('-')) ? 0.5 : 0))
+  const bad = fitted.flat().map((f) => (f.cut ? 4 : f.lines.some((l) => l.endsWith('-')) ? 1 : 0))
   return {
     pieces,
     wide,
@@ -305,7 +307,7 @@ function choicesOf(task: Task, form: Form): Choice[] {
     const flat = mean(wide) / (form.roof + form.base + (all / homes.houses.length) * floor)
     const score =
       2 * Math.min(1, text / 12) +
-      Math.min(1, form.name / 12) -
+      1.5 * Math.min(1, form.name / 12) -
       form.harm -
       (1.8 * sum(over.map((h) => h.floors - cap))) / all -
       // The highest houses are the answer, so their names go last.

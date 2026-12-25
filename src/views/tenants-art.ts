@@ -26,7 +26,7 @@ export function tones(c: Context): Tones {
   const shutter = c.plate(night ? '#C4572A' : mix(c.theme.alert, '#7A2A05', 0.25))
   return {
     pane: night ? '#152A35' : '#FFFFFF',
-    lit: night ? ['#A98D46', '#E3BB5C', '#FFE48A'] : ['#FFF0BD', '#FFDC7C', '#FFB62A'],
+    lit: night ? ['#A98D46', '#E3BB5C', '#FFE48A'] : ['#FFF3CB', '#FFDF87', '#FFC02E'],
     paneInk: night ? '#DCE8EC' : '#102B35',
     litInk: night ? '#1E1605' : '#102B35',
     shutter,

@@ -1,8 +1,10 @@
 import type { Node } from '../model/types.js'
 import { path, rect } from '../scene/node.js'
+import type { Child, Mark } from '../scene/node.js'
 import { range } from '../scene/geometry.js'
-import { levelOf } from './tenants-homes.js'
+import { levelOf, matesOf } from './tenants-homes.js'
 import type { Homes, House, Part, Tenant } from './tenants-homes.js'
+import { glow } from './tenants-art.js'
 import type { Tones } from './tenants-art.js'
 import { lower } from './parts.js'
 import { count, list } from './view.js'
@@ -289,41 +291,68 @@ function noteParts(c: Context, h: House, layered: boolean) {
   if (h.vacant.length) c.note(h.node, 'Parts without a system', h.vacant.length + ' of ' + h.parts.length)
 }
 
+/** What the legend says about the picture. */
+export interface Seen {
+  /** Some floors are thin, and some go through two or more houses. */
+  thin: boolean
+  long: boolean
+}
+
 /** The legend has only what is in the picture. */
-export function legend(c: Context, t: Tones, homes: Homes, chosen: Tenant | undefined, thin: boolean) {
-  const { houses, layered } = homes
+export function legend(c: Context, t: Tones, homes: Homes, chosen: Tenant | undefined, seen: Seen) {
+  const { houses, layered, most } = homes
   const wall = c.tint(c.quiet, 0.25)
-  const art = (label: string, ...marks: ReturnType<typeof rect>[]) =>
-    c.legends.push({ type: 'art', label, width: 24, height: 22, marks })
-  if (chosen) art('Floor of ' + chosen.name, rect(1, 5, 22, 12, { fill: t.chosen }))
-  else if (!thin)
-    art('One floor is one system', rect(1, 3, 22, 16, { fill: wall }), rect(3, 5, 18, 12, { fill: t.pane }))
-  if (homes.most > 1)
+  const art = (label: string, width: number, ...marks: Child[]) =>
+    c.legends.push({ type: 'art', label, width, height: 22, marks: marks.flat() as Mark[] })
+  if (chosen) art('Floor of ' + chosen.name, 24, rect(1, 5, 22, 12, { fill: t.chosen }))
+  else
     art(
-      'Yellow: systems that support the same part' + (layered ? ' on the same layer' : ''),
-      rect(1, 0, 22, 22, { fill: wall }),
-      rect(3, 2, 18, 18, { fill: t.lit[1] }),
-      path('M6 8H18M6 14H18', { stroke: t.litInk, 'stroke-width': 1.6 }),
+      'One floor is one system' +
+        (seen.long ? ', also through many houses' : seen.thin ? ' (thin: no room for its name)' : ''),
+      seen.long ? 42 : 24,
+      rect(1, 3, seen.long ? 40 : 22, 16, { fill: wall }),
+      seen.thin
+        ? [3, 9, 13].map((y, i) => rect(3, i ? y : 5, 18, 2.6, { fill: t.pane }))
+        : rect(3, 5, seen.long ? 36 : 18, 12, { fill: t.pane }),
+      seen.long && path('M15 5V17M27 5V17', { stroke: wall, 'stroke-width': 1 }),
     )
-  if (thin)
+  // With one part in each house, the part is the capability.
+  const part = homes.parts.length === houses.length ? 'capability' : 'part'
+  const steps = [...new Set([2, Math.round((most + 2) / 2), most])]
+  if (chosen && houses.some((h) => matesOf(h, chosen).size > 1))
     art(
-      'Thin floor: a system without room for its name',
+      'Yellow: does the same work' + (layered ? ', on the same layer' : ''),
+      24,
       rect(1, 3, 22, 16, { fill: wall }),
-      rect(3, 5, 18, 2.6, { fill: t.pane }),
-      rect(3, 9, 18, 2.6, { fill: t.pane }),
-      rect(3, 13, 18, 2.6, { fill: t.pane }),
+      rect(3, 5, 18, 12, { fill: glow(t, 2, 2) }),
+    )
+  else if (!chosen && most > 1)
+    art(
+      'systems support the same ' + part + (layered ? ' on the same layer' : ''),
+      steps.length * 20 + 2,
+      steps.map((k, i) => [
+        rect(1 + i * 20, 3, 19, 16, { fill: wall }),
+        rect(2.5 + i * 20, 4.5, 16, 13, { fill: glow(t, k, most) }),
+        c.label(10.5 + i * 20, 15.3, String(k), 12, {
+          'text-anchor': 'middle',
+          'font-weight': 700,
+          fill: t.litInk,
+        }),
+      ]),
     )
   // The words of the model say why the system must leave.
-  // After a choice, only the tenants in the same window as the chosen system have their shutters.
-  const seen = houses.flatMap((h) =>
-    h.flats
-      .filter((f) => !chosen || f.tenants.includes(chosen))
-      .flatMap((f) => f.tenants.filter((q) => q.leaves && q !== chosen)),
-  )
-  const states = [...new Set(seen.flatMap((q) => q.item.state ?? []))]
+  // After a choice, only the systems that do the same work have their shutters.
+  const leaving = houses.flatMap((h) => {
+    const near = chosen && matesOf(h, chosen)
+    return h.flats.flatMap((f) =>
+      f.tenants.filter((q) => q.leaves && q !== chosen && (!near || near.has(q))),
+    )
+  })
+  const states = [...new Set(leaving.flatMap((q) => q.item.state ?? []))]
   if (states.length)
     art(
-      'Closed shutter: must leave (' + list(states.map(lower)) + ')',
+      'Shutter: must leave (' + list(states.map(lower)) + ')',
+      24,
       rect(1, 4, 22, 14, { fill: t.shutter }),
       path(
         range(3)
@@ -334,7 +363,8 @@ export function legend(c: Context, t: Tones, homes: Homes, chosen: Tenant | unde
     )
   if (houses.some((h) => h.floors && h.vacant.length))
     art(
-      'Small window at the base: a part with no system',
+      'Dark window at the base: a part with no system',
+      24,
       rect(1, 7, 22, 9, { fill: wall }),
       rect(4, 9, 6, 5, { fill: t.cellar }),
       rect(14, 9, 6, 5, { fill: t.cellar }),
