@@ -73,7 +73,7 @@ export const transit = defineView({
     const high = c.height / items.length
     // Two lines need room between them for the names of both.
     if (c.width < 1000 && high < 62) c.enlarge = Math.min(1.5, 62 / high)
-    const thick = Math.min(11, high * 0.11)
+    const thick = Math.min(high > 140 && pitch > 110 ? 15 : 11, high * 0.11)
     const picked = items.findIndex((i) => i.id === c.param('journey'))
     const X = (col: number) => side + (col + 0.5) * pitch
     const Y = (row: number) => (row + 0.56) * high
@@ -168,7 +168,8 @@ export const transit = defineView({
       const top = Y(stop.row) + Math.min(...ports) * (thick + 1.5),
         bottom = Y(stop.row) + Math.max(...ports) * (thick + 1.5)
       const r = hub ? thick * 1.15 : thick * 0.8
-      const max = Math.min(hub ? 15.5 : 14, pitch * 0.17 + 3)
+      const roomy = thick > 11 ? 2 : 0
+      const max = Math.min((hub ? 15.5 : 14) + roomy, pitch * 0.17 + 3)
       const fit = c.text.place(node.short, {
         width: Math.min(150, pitch - 6),
         height: high * 0.42,
@@ -301,6 +302,17 @@ export const transit = defineView({
         'Weak and on more than one journey: ' + list(risk.map((q) => q.node.short)) + '.',
         risk.map((q) => q.node),
       )
+    const alone = plan.stops.filter((s) => weak.has(s.key) && uses.get(s.key)!.size === 1)
+    if (alone.length && picked < 0) {
+      const own = [...new Set(alone.map((s) => s.key))].map((id) => byId.get(id)!)
+      c.find(
+        (own.length === 1 ? 'The weak station is ' : 'Weak stations on one journey: ') +
+          list(own.map((l) => l.short)) +
+          (own.length === 1 ? ', on ' + items[alone[0].lines[0].line].name : '') +
+          '.',
+        own,
+      )
+    }
     if (!hubs.length) c.find('No capability' + levelEnd(c.atlas) + ' is on more than one journey.')
     if (picked >= 0) {
       const nodes = stations(items[picked]).map((id) => byId.get(id)!)
