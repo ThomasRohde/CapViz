@@ -1,6 +1,8 @@
+import { answer } from './answer.js'
 import type { Command } from './args.js'
 import { compare, rank, simulate } from './ask.js'
 import { views } from './choose.js'
+import { deck } from './deck.js'
 import { convert, draw } from './draw.js'
 import { help, sample, skill } from './learn.js'
 import { find, inspect, query, show, tree } from './read.js'
@@ -13,6 +15,17 @@ const limit = (what: string) => ({
   also: ['top', 'max', 'n'],
 })
 const out = (text: string) => ({ key: 'out', value: 'FILE', text, also: ['output', 'o'] })
+
+const theme = {
+  key: 'theme',
+  value: 'NAME',
+  text: 'light, dark, print, traffic (red for low, green for high), or JSON with your colours: \'{"scale": ["#C0392B", "#27AE60"]}\'',
+}
+const template = {
+  key: 'template',
+  value: 'FILE',
+  text: 'For .pptx: a presentation of your company. The slides get its layouts, colours, fonts and logo',
+}
 
 /** The options of a failure, for `simulate` and `rank`. */
 const failure = [
@@ -198,9 +211,97 @@ export const commands: readonly Command[] = [
     run: views,
   },
   {
+    name: 'answer',
+    group: 'Ask',
+    summary: 'A question in your words: the answer, its rows and the picture',
+    args: ['FILE', '[QUESTION…]'],
+    reads: true,
+    options: [
+      out(
+        'Also make the file: .pptx (one slide), .html (a live page), .png or .svg. The answer is its title',
+      ),
+      {
+        key: 'title',
+        value: 'TEXT',
+        text: 'Your own headline. CapViz tells when the data says something else',
+      },
+      theme,
+      template,
+      limit('rows'),
+      { key: 'width', value: 'PIXELS', number: true, text: 'The width of a picture. The default is 1440' },
+      { key: 'height', value: 'PIXELS', number: true, text: 'The height of a picture' },
+    ],
+    about: [
+      'It takes the best of all views and gives its headline, where the number comes from, the most important rows, what else the data says, and each doubt.',
+      'A question that chooses capabilities, such as "Which important capabilities are weak?", gives the list, and the picture marks them.',
+      'Each number in the answer comes from the data. So use the headline as it is, or give your own to --title.',
+      'Without a question, it gives questions that this data can answer.',
+    ],
+    examples: [
+      [
+        'answer bank.xlsx "Where do we spend a lot on weak work?" --out answer.pptx',
+        'A slide with the answer',
+      ],
+      [
+        'answer bank.xlsx "What stops if Payments fails for 8 hours?"',
+        'A name and a time go into the picture',
+      ],
+      ['answer bank.xlsx "Which capabilities of Anna Berg are below 3?"', 'A list'],
+    ],
+    see: ['deck', 'views', 'query'],
+    run: answer,
+  },
+  {
+    name: 'deck',
+    group: 'Make',
+    summary: 'A complete deck for one question, with true headlines',
+    args: ['[FILE]', '[QUESTION…]'],
+    reads: true,
+    options: [
+      {
+        key: 'about',
+        value: 'QUESTION',
+        text: 'What the people want to know. Without it, a list of usual reasons',
+        also: ['ask', 'question'],
+      },
+      out('.pptx has slides that you can edit, .html is a page to send'),
+      { key: 'slides', value: 'N', number: true, text: 'The most slides with a picture' },
+      { key: 'title', value: 'TEXT', text: 'The title of the cover' },
+      {
+        key: 'headline',
+        value: 'VIEW=TEXT',
+        many: true,
+        text: 'Your own headline for a slide. CapViz checks it',
+      },
+      { key: 'text', value: 'VIEW=SENTENCE', many: true, text: 'Your own sentence beside a picture' },
+      theme,
+      template,
+      { key: 'save', value: 'FILE.json', text: 'Keep the deck, to make it again with new data' },
+      {
+        key: 'from',
+        value: 'FILE.json',
+        text: 'Make this deck again. It tells what changed in each headline',
+      },
+    ],
+    about: [
+      'One command is enough. It chooses the views, puts them in an order that tells a story, and writes the cover, the answer on one page, the slides and the notes.',
+      'For each slide it prints the headline and its proof, so you know what the deck says and do not need to look at each picture.',
+    ],
+    examples: [
+      ['deck bank.xlsx --about "Where should we invest?" --out board.pptx', 'A deck for the board'],
+      [
+        'deck bank.xlsx --about save --focus Payments --headline relief="Our weak work costs too much" --out board.pptx',
+        'About one domain, with your words',
+      ],
+      ['deck new.xlsx --from deck.json --out board.pptx', 'The deck of last month, with new data'],
+    ],
+    see: ['answer', 'draw'],
+    run: deck,
+  },
+  {
     name: 'draw',
     group: 'Make',
-    summary: 'Draw views: a live page, SVG, PNG or PowerPoint slides',
+    summary: 'Draw views that you choose: a live page, SVG, PNG or slides',
     args: ['FILE'],
     reads: true,
     options: [
@@ -223,11 +324,8 @@ export const commands: readonly Command[] = [
         value: 'N|auto|all',
         text: 'How deep the picture goes. auto keeps the names readable',
       },
-      {
-        key: 'theme',
-        value: 'NAME',
-        text: 'light, dark, print, traffic (red for low, green for high), or JSON with your colours: \'{"scale": ["#C0392B", "#27AE60"]}\'',
-      },
+      theme,
+      template,
       {
         key: 'title',
         value: 'TEXT',

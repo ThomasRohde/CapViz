@@ -1,11 +1,9 @@
-import { readFileSync } from 'node:fs'
 import { extname } from 'node:path'
 import {
   compare as compareTrees,
   compareValues,
   createAtlas,
   draw as drawScene,
-  makeTheme,
   openFile,
   overview,
   toDeckBytes,
@@ -13,11 +11,9 @@ import {
   toSvg,
   toWorkbookBytes,
   readWorkbook,
-  slideSize,
-  themes,
   views as allViews,
 } from '../capviz.js'
-import type { Atlas, DrawOptions, Encoding, ModelInput, Scene, ThemeInput, View } from '../capviz.js'
+import type { Atlas, DrawOptions, Encoding, ModelInput, Scene, View } from '../capviz.js'
 import type { Input } from './args.js'
 import { viewFor } from './choose.js'
 import { capability, columnsOf, measureOf, open, partOf, save, setOf, sizeOf, withGap } from './files.js'
@@ -28,6 +24,8 @@ import { page } from './page.js'
 import type { Shown } from './page.js'
 import { pictures } from './png.js'
 import { doubts, levelOf, readAs, uses } from './shape.js'
+import { styleOf } from './style.js'
+import { checkedByAll, truthIn } from './truth.js'
 
 /** Pairs such as `hours=12`, from an option that can come more than one time. */
 const pairs = (input: Input, option: string) =>
@@ -106,29 +104,6 @@ function encoding(input: Input, source: Source, views: readonly View[]): Encodin
   )
 }
 
-/** Red for a low value and green for a high one, as many managers know it. */
-const traffic: ThemeInput = { scale: ['#C0392B', '#E08E45', '#F2D16B', '#8DBF67', '#2E8B57'] }
-
-function themeOf(input: Input): ThemeInput | undefined {
-  const word = input.text('theme')
-  if (word === undefined || Object.hasOwn(themes, word)) return word as ThemeInput | undefined
-  if (word === 'traffic') return traffic
-  const inline = word.startsWith('{')
-  if (!inline && !word.endsWith('.json'))
-    throw new Fail(
-      'unknown-theme',
-      `There is no theme ${word}. There is: ${Object.keys(themes).join(', ')}, traffic (red to green), or your colours as JSON.`,
-      [run('help', 'library/colours-and-fonts')],
-    )
-  try {
-    const theme = JSON.parse(inline ? word : readFileSync(word, 'utf8')) as ThemeInput
-    makeTheme(theme)
-    return theme
-  } catch (error) {
-    throw new Fail('unknown-theme', `The theme ${word} is not correct: ${(error as Error).message}`)
-  }
-}
-
 /** A setting that the view does not have, or a value that it did not take. Without this, nobody would see it. */
 function check(scene: Scene, source: Source, given: readonly (readonly [string, string])[]) {
   const help = [run('help', scene.view.id)]
@@ -203,6 +178,31 @@ function unnamed(scene: Scene): string[] {
   return [`Look out: no room for the name of ${some(none.map((l) => l.name))}. A .html page has all names.`]
 }
 
+/** The file that `--out` names, and its kind. */
+export function kindOf(
+  input: Input,
+  command: string,
+  kinds: readonly string[] = ['svg', 'png', 'html', 'pptx'],
+) {
+  const out = input.text('out')
+  const kind = out === '-' ? 'svg' : out && extname(out).slice(1).toLowerCase()
+  if (kind !== undefined && !kinds.includes(kind))
+    throw new Fail(
+      'unknown-kind',
+      kinds.length < 4
+        ? `--out ends in ${listed(
+            kinds.map((k) => '.' + k),
+            'or',
+          )}, and not in ${out}`
+        : `--out ends in .html (a live page), .svg, .png or .pptx (slides), and not in ${out}` +
+            (['pdf', 'jpg', 'jpeg', 'webp'].includes(kind)
+              ? '. Make a .png, or print the .html page.'
+              : ''),
+      [run('help', command)],
+    )
+  return { out, kind }
+}
+
 interface Drawn extends Shown {
   texts: readonly string[]
   scene: Scene
@@ -218,15 +218,7 @@ export async function drawFrom(opened: Source, input: Input): Promise<Result> {
   const gap = input.list('by').some((w) => /=\s*gap\s*$/i.test(w))
   const source = gap ? withGap(opened) : opened
   const { atlas, words } = source
-  const out = input.text('out')
-  const kind = out === '-' ? 'svg' : out && extname(out).slice(1).toLowerCase()
-  if (kind !== undefined && !['svg', 'png', 'html', 'pptx'].includes(kind))
-    throw new Fail(
-      'unknown-kind',
-      `--out ends in .html (a live page), .svg, .png or .pptx (slides), and not in ${out}` +
-        (['pdf', 'jpg', 'jpeg', 'webp'].includes(kind) ? '. Make a .png, or print the .html page.' : ''),
-      [run('help', 'draw')],
-    )
+  const { out, kind } = kindOf(input, 'draw')
   const wish = input.list('view')
   if (!wish.length && kind !== 'pptx')
     throw new Fail('missing-view', 'Give --view with the id of a view, or some ids with commas', [
@@ -245,7 +237,8 @@ export async function drawFrom(opened: Source, input: Input): Promise<Result> {
   const detail = level === undefined || level === 'auto' ? 'auto' : level === 'all' ? 'all' : Number(level)
   if (typeof detail === 'number' && !(detail >= 1))
     throw new Fail('wrong-value', `--level is auto, all or a number from 1, and not ${level}`)
-  const theme = themeOf(input)
+  const style = await styleOf(input, kind)
+  const { theme } = style
   const titles = wordsOf(input, 'title', wanted)
   const texts = wordsOf(input, 'text', wanted)
   // A title of the user belongs to one picture. A page and a deck have a place of their own for it.
@@ -255,8 +248,8 @@ export async function drawFrom(opened: Source, input: Input): Promise<Result> {
     theme,
     fonts: 'atlas',
     // The text must be about the picture that the slide gets.
-    width: input.number('width') ?? (kind === 'pptx' ? slideSize.width : undefined),
-    height: input.number('height') ?? (kind === 'pptx' ? slideSize.height : undefined),
+    width: input.number('width') ?? (kind === 'pptx' ? style.width : undefined),
+    height: input.number('height') ?? (kind === 'pptx' ? style.height : undefined),
   }
   const lookOf = (view: View): DrawOptions => {
     const title = titleOf(view)
@@ -321,6 +314,7 @@ export async function drawFrom(opened: Source, input: Input): Promise<Result> {
 
   const files = await write(input, source, drawn, {
     look,
+    template: style.template,
     kind,
     out,
     every,
@@ -328,7 +322,7 @@ export async function drawFrom(opened: Source, input: Input): Promise<Result> {
     texts: texts.all,
   })
   const long = drawn.length <= 6
-  const text = drawn.flatMap(({ view, scene, doubts, adjusted }) => {
+  const text = drawn.flatMap(({ view, scene, doubts, adjusted, title, texts }) => {
     const used = uses(scene.atlas, scene.support.encoding)
     const set = settings(scene)
     const level = levelOf(scene)
@@ -345,12 +339,24 @@ export async function drawFrom(opened: Source, input: Input): Promise<Result> {
         ? [`Settings (--set): ${set.map((s) => `${s.key}=${s.value} (${s.can})`).join(', ')}.`]
         : []),
       ...adjusted.map((a) => `Look out: ${a}.`),
+      ...(title === undefined ? [] : truthIn(title, scene, `the title of ${view.id}`)),
+      ...texts.flatMap((t) => truthIn(t, scene, `the sentence of ${view.id}`)),
       ...(kind === 'html' || kind === undefined || !long ? [] : unnamed(scene)),
       '',
     ]
   })
   if (gap) text.push('gap is the maturity minus the target here: -2 is 2 points below the target.')
   text.push(...readAs(opened))
+  // The title of a page or a cover, and its sentences, stand above all pictures.
+  const scenes = drawn.map((d) => d.scene)
+  const shared = [
+    ...(wanted.length > 1 ? titles.all.slice(0, 1).map((t) => [t, 'the title'] as const) : []),
+    ...(drawn.some((d) => d.texts.length) && wanted.length === 1 ? [] : texts.all).map(
+      (t) => [t, 'a sentence'] as const,
+    ),
+  ]
+  text.push(...shared.flatMap(([t, where]) => checkedByAll(t, scenes, where)))
+  text.push(...style.notes.map((n) => `Look out: ${n}`))
   const several = `Give each ${kind === 'pptx' ? 'slide' : 'picture'} its own: --title ${wanted[0].id}="HEADLINE"`
   if (wanted.length > 1 && titles.all.length && (kind === 'svg' || kind === 'png'))
     text.push(`Look out: these pictures do not have the title. ${several}.`)
@@ -437,6 +443,7 @@ async function write(
   drawn: readonly Drawn[],
   {
     look,
+    template,
     kind,
     out,
     every,
@@ -444,6 +451,7 @@ async function write(
     texts,
   }: {
     look: DrawOptions
+    template?: Uint8Array
     kind?: string
     out?: string
     every: boolean
@@ -471,6 +479,7 @@ async function write(
       title: (view) => of(view)?.title,
       findings: (view) => (of(view)?.texts.length ? of(view)!.texts : undefined),
       theme: look.theme,
+      template,
       draw: (view) => of(view)?.options,
       onProgress: (_, all) => (slides = all / 2),
     })

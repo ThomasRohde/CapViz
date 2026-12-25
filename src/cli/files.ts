@@ -84,7 +84,7 @@ export function sampleOf(id: string): string {
   return host().texts[path]
 }
 
-function bytesOf(file: string): Uint8Array {
+export function bytesOf(file: string): Uint8Array {
   const [, sample] = /^sample:(.*)$/.exec(file) ?? []
   if (sample !== undefined) return new TextEncoder().encode(sampleOf(sample))
   if (file === '-') return readFileSync(0)
