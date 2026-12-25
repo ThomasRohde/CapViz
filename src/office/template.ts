@@ -15,6 +15,8 @@ export interface Ground {
   /** False for a photo, a pattern or a gradient. There, a colour is only a guess. */
   plain: boolean
   photo: boolean
+  /** How much of the part below it can be seen, from 1 for nothing to 0 for all. */
+  alpha?: number
 }
 
 /** A placeholder of a layout. */
@@ -120,11 +122,13 @@ function fillIn(node: XmlNode | undefined, tones: Tones, own?: string): Ground |
     if (f.name === 'noFill') return 'none'
     if (f.name === 'solidFill') {
       const c = colorIn(f, tones, own)
-      return c && c.alpha > 0.1 ? { color: c.color, plain: c.alpha > 0.95, photo: false } : 'none'
+      return c && c.alpha > 0.1
+        ? { color: c.color, plain: c.alpha > 0.95, photo: false, alpha: c.alpha }
+        : 'none'
     }
     if (f.name === 'gradFill') {
       const c = gradientIn(f, tones, own)
-      return { color: c?.color ?? own ?? '#FFFFFF', plain: false, photo: false }
+      return { color: c?.color ?? own ?? '#FFFFFF', plain: false, photo: false, alpha: c?.alpha ?? 1 }
     }
     if (f.name === 'pattFill') {
       const c = colorIn(childOf(f, 'bgClr'), tones, own)
@@ -243,7 +247,9 @@ export interface Writing {
   known: boolean
   bold: boolean
   caps: boolean
-  color?: string
+  color: string
+  /** True when each new text has this colour. Some programs give it only to the text of the layout itself. */
+  tinted: boolean
   /** The room for the text, in points. */
   width: number
   height: number
@@ -401,10 +407,7 @@ export class Template {
     for (const m of layout.marks)
       // A photo behind a part of a text is enough to make it hard to read.
       if (m.fill && shared(m.spot, spot) > (m.fill.photo ? 0.2 : 0.85) * areaOf(spot))
-        ground =
-          m.fill.plain || !ground.plain
-            ? m.fill
-            : { ...m.fill, color: mix(ground.color, m.fill.color, 0.5) }
+        ground = { ...m.fill, color: mix(ground.color, m.fill.color, m.fill.alpha ?? 1) }
     return ground
   }
 
@@ -455,8 +458,13 @@ export class Template {
       : face.startsWith('+mn')
         ? minor
         : face || (title ? major : minor)
+    // LibreOffice writes the format in the text of the layout, and not in its styles.
+    const line = childOf(bodies[0], 'p')
+    const sample = [childOf(childOf(line, 'r'), 'rPr'), childOf(line, 'endParaRPr')]
+    const colorOf = (n: XmlNode) => colorIn(childOf(n, 'solidFill'), tones)?.color
     const given = first(looks, (n) => n.attrs.sz)
-    const size = Number(given ?? 1800) / 100
+    const size = Number(given ?? first(sample, (n) => n.attrs.sz) ?? 1800) / 100
+    const color = first(looks, colorOf)
     const space = (name: string) =>
       first(levels, (n) => {
         const s = childOf(n, name)
@@ -479,7 +487,8 @@ export class Template {
       known: given !== undefined,
       bold: /^(1|true)$/.test(first(looks, (n) => n.attrs.b) ?? '0'),
       caps: first(looks, (n) => n.attrs.cap) === 'all',
-      color: first(looks, (n) => colorIn(childOf(n, 'solidFill'), tones)?.color),
+      color: color ?? first(sample, colorOf) ?? tones.scheme[tones.map.tx1 ?? 'dk1'] ?? '#000000',
+      tinted: color !== undefined,
       width: vertical ? height : width,
       height: vertical ? width : height,
       leading: leading < 0 ? -leading * 1.2 : leading / size,

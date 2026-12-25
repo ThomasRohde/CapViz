@@ -167,7 +167,7 @@ function choose(t: Template): Choice {
     if (!title) return 0
     const { color } = t.writing(l, title)
     const ground = t.groundAt(l, title.spot!)
-    const clear = ground.photo || !color || contrast(color, ground.color) >= 2 ? 1 : 0.6
+    const clear = ground.photo || contrast(color, ground.color) >= 2 ? 1 : 0.6
     const kind =
       l.type === 'title'
         ? 4
@@ -260,6 +260,7 @@ async function labelled(t: Template) {
 /** The text of a footer in a layout, with the number of this slide in place of its field. */
 function footText(node: XmlNode | undefined, number: number | undefined): string {
   let any = false
+  let said = ''
   const text = childrenOf(childOf(node, 'txBody'), 'p')
     .map((p) => {
       const inside = p.children
@@ -272,13 +273,15 @@ function footText(node: XmlNode | undefined, number: number | undefined): string
           }
           if ((c.name !== 'r' && c.name !== 'fld') || !words) return ''
           any ||= number === undefined && words.trim() !== ''
+          said += words
           return run(words)
         })
         .join('')
       return `<a:p>${inside || '<a:endParaRPr lang="en-GB"/>'}</a:p>`
     })
     .join('')
-  if (any) return text
+  // Some programs write what the place is for, such as `<footer>`.
+  if (any && !/^\s*(<.*>|footer|footer text)\s*$/i.test(said)) return text
   return number === undefined
     ? ''
     : `<a:p><a:fld id="${fieldId}" type="slidenum"><a:rPr lang="en-GB" dirty="0"/><a:t>${number}</a:t></a:fld><a:endParaRPr lang="en-GB"/></a:p>`
@@ -382,11 +385,11 @@ class CompanyDesign implements Design {
   /** A colour for a text that nobody can read, for example white text for a photo that is not there. */
   private colorFor(layout: Layout, place: Place) {
     const { t } = this
-    const { color } = t.writing(layout, place)
+    const { color, tinted } = t.writing(layout, place)
     const ground = t.groundAt(layout, place.spot!)
-    return !color || ground.photo || contrast(color, ground.color) >= 2
-      ? ''
-      : `<a:solidFill>${t.inkOn(layout, ground).xml}</a:solidFill>`
+    if (!ground.photo && contrast(color, ground.color) < 2)
+      return `<a:solidFill>${t.inkOn(layout, ground).xml}</a:solidFill>`
+    return tinted ? '' : `<a:solidFill><a:srgbClr val="${color.slice(1)}"/></a:solidFill>`
   }
 
   private title(layout: Layout, text: string, room: Spot) {
@@ -603,7 +606,7 @@ class CompanyDesign implements Design {
       const fits = (s: number) => tall(s) + gaps * 0.4 * s <= high
       // A sentence on one line reads faster, so a size that is a little smaller can be better.
       const single = (s: number) =>
-        p.points.every((q, i) => linesOf(q.text + after(i), s, wide, { ...look, bold }) === 1)
+        p.points.every((q, i) => linesOf(q.text + after(i), s, wide * 0.95, { ...look, bold }) === 1)
       const sizes = sizesFrom(largest, 7)
       const size =
         sizes.find((s) => s >= Math.max(largest * 0.82, 14 * scale) && single(s) && fits(s)) ??
