@@ -180,6 +180,7 @@ export const jugglers = defineView({
             lines: linesOf(band, q.rule, load.balls, m, sized),
             balls: load.balls,
             groups: band.groups,
+            sized: sized && !!m,
           }),
         ),
       )
@@ -191,7 +192,17 @@ export const jugglers = defineView({
       const between = xs.map((x) => x + p.pitch / 2)
       const spots = [...xs, ...between].sort((a, b) => b - a).slice(1)
       if (ruler) taken.add(rulerBox(ruler))
-      above.push(wireName(c, t, taken, level, p.others.length ? [p.crowd, ...spots] : spots, text))
+      above.push(
+        wireName(
+          c,
+          t,
+          taken,
+          level,
+          p.others.length ? [p.crowd, ...spots] : spots,
+          text,
+          p.empty ? p.crowd + p.pitch / 2 : c.width,
+        ),
+      )
       const mark = ruler && times(c, t, taken, ruler)
       if (mark) above.push(mark)
     }
@@ -323,7 +334,8 @@ function nobody(
   const own = q.free.length <= 8
   // The number has the same unit as the numbers above the jugglers.
   const load = sized ? sum(q.free.map((b) => b.size)) : q.free.length
-  const what = (sized && m!.unit ? m!.unit.trim() + ' ' : '') + 'without ' + an(word)
+  const what = 'without ' + an(word)
+  const unit = sized ? m!.unit.trim() : ''
   const rows = own
     ? q.free.map((b) => ({ name: b.node.short, number: '', part: undefined }))
     : groupsOf(q.free, sized).map((x) => ({ name: x.group.short, number: ' ' + decimal(x.load), part: x }))
@@ -332,7 +344,7 @@ function nobody(
   const wide = (y: number) => 16 + (e.width * 0.96 - 16) * (y / p.floor) - 10
   /** The height of the number when this many rows are below it. The text stands on the heap. */
   const topOf = (k: number) => {
-    const lines = k + Number(k > 0 && k < rows.length)
+    const lines = k + Number(k > 0 && k < rows.length) + Number(!!unit)
     return p.floor - e.high - 14 - (lines + 1) * step - (lines ? size : 0) - big * 0.1
   }
   // With less room, the list is shorter.
@@ -349,8 +361,10 @@ function nobody(
       'font-weight': 700,
       'letter-spacing': '-0.02em',
     }),
-    c.label(e.x, (y += step * 1.1), what, size, { ...mid, 'font-weight': 700 }),
   ]
+  y += step * 0.1
+  for (const text of [unit, what].filter(Boolean))
+    marks.push(c.label(e.x, (y += step), text, size, { ...mid, 'font-weight': 700 }))
   y += size * 0.6
   for (const r of rows.slice(0, k)) {
     y += step

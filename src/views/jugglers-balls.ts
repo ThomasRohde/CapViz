@@ -105,16 +105,19 @@ export function namesOf(
   const small = c.width < 1000
   const around = balls.length <= 60 && !small && !!o.number
   if (!around && !balls.some((b) => b.r > 15)) return names
-  const near = balls.map((b) => ({
-    x: o.x + b.x - b.r,
-    y: o.y + b.y - b.r,
-    width: 2 * b.r,
-    height: 2 * b.r,
-  }))
+  /** The room between a name and the edge of a ball. */
+  const gap = (box: Box, b: Placed) => {
+    const x = o.x + b.x,
+      y = o.y + b.y
+    const dx = Math.max(box.x - x, 0, x - box.x - box.width),
+      dy = Math.max(box.y - y, 0, y - box.y - box.height)
+    return Math.hypot(dx, dy) - b.r
+  }
   const free = (box: Box, own: number) =>
     box.x >= o.x - o.side &&
     box.x + box.width <= o.x + o.side &&
-    !near.some((b, i) => i !== own && overlap(b, box, 3.5)) &&
+    // A name is clearly nearer to its own ball than to each other one.
+    !balls.some((b, i) => i !== own && gap(box, b) < 6.5) &&
     !names.boxes.some((b) => overlap(b, box, 2)) &&
     !overlap(o.number!, box, 2) &&
     !o.others?.some((b) => overlap(b, box, 2))
@@ -134,7 +137,13 @@ export function namesOf(
       if (!free(box, own)) continue
       names.boxes.push(box)
       const at = { lines, size, leading: size * 1.02 }
-      names.beside.push(c.block(box.x + width / 2, box.y + height / 2, at, halo(c.ground, 2.5)))
+      names.beside.push(
+        c.block(box.x + width / 2, box.y + height / 2, at, {
+          ...halo(c.ground, 2.5),
+          // The colour of its ball is one more tie.
+          fill: c.tone(c.color(b.ball.node)),
+        }),
+      )
       return true
     }
     return false

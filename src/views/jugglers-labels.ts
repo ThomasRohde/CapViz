@@ -49,9 +49,10 @@ function groupLines(
   size: number,
   width: number,
   most: number,
+  sized: boolean,
 ): string[] {
-  const all = groupsOf(balls)
-  const single = all.every((q) => q.balls.length === 1)
+  const all = groupsOf(balls, sized)
+  const single = !sized && all.every((q) => q.balls.length === 1)
   const out: string[] = []
   let left = all.length
   for (const q of all) {
@@ -59,8 +60,8 @@ function groupLines(
     const room = most - out.length - (left > 1 ? 1 : 0)
     // The number stays on the line of the last word.
     const lines = c.text
-      .wrap(q.group.short + (single ? '' : '_' + q.balls.length), size, width)
-      .map((s, i, own) => (i < own.length - 1 ? s : s.replace(/_(\d+)$/, ' $1')))
+      .wrap(q.group.short + (single ? '' : '_' + decimal(q.load)), size, width)
+      .map((s, i, own) => (i < own.length - 1 ? s : s.replace(/_(\S+)$/, ' $1')))
     if (lines.length > Math.min(2, room)) break
     out.push(...lines.map((s) => c.text.cut(s, size, width)))
     left--
@@ -82,6 +83,8 @@ export function caption(
     lines: readonly string[]
     balls: readonly Ball[]
     groups: number
+    /** The numbers of the groups are sizes. */
+    sized?: boolean
   },
 ): Mark[] {
   const mid = { 'text-anchor': 'middle' }
@@ -105,7 +108,7 @@ export function caption(
   }
   if (!o.groups) return marks
   y += 6
-  for (const text of groupLines(c, o.balls, b.small, o.width, o.groups)) {
+  for (const text of groupLines(c, o.balls, b.small, o.width, o.groups, !!o.sized)) {
     y += b.small * 1.32
     marks.push(c.label(o.x, y, text, b.small, { ...mid, fill: t.ink }))
   }
@@ -137,7 +140,7 @@ export function total(c: Context, x: number, y: number, text: string, size: numb
   }
 }
 
-/** The name of the wire. It stands on the wire at the first place without a storm, from the right. */
+/** The name of the wire. It stands on the wire at the first place without a storm, from the right end. */
 export function wireName(
   c: Context,
   t: Tones,
@@ -145,6 +148,7 @@ export function wireName(
   y: number,
   xs: readonly number[],
   text: string,
+  end: number,
 ): Mark {
   const size = c.width < 1000 ? 10 : 13
   const width = c.text.width(text, size, 600)
@@ -153,7 +157,7 @@ export function wireName(
     [size + 3, 0],
   ])
     for (const x of xs) {
-      const left = Math.max(0, Math.min(c.width - width, x + dx - width / 2))
+      const left = Math.max(0, Math.min(end - width, x + dx - width / 2))
       const box = { x: left, y: y + dy - size * 0.8, width, height: size }
       if (!taken.free(box)) continue
       taken.add(box)
