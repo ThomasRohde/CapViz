@@ -51,7 +51,7 @@ export const em = {
   /** The most room that a box gets when its column has room left: at first, after the gaps, and at the end. */
   stretch: 0.45,
   loose: 1.3,
-  high: 4,
+  high: 6,
   /** The most room that a gap between two cards gets then, and the most when nothing else can take the room. */
   apart: 0.5,
   widest: 1.6,
