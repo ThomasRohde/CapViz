@@ -53,6 +53,8 @@ export class Slides {
   deck: SavedDeck | null = null
   /** What the data says about each slide now, by the id of the slide. */
   readonly reviews = new Map<string, SlideReview>()
+  /** The model that each review is about. After a change, a review is old until its turn comes. */
+  private readonly models = new Map<string, Atlas>()
   private past: Step[] = []
   private readonly hearers = new Set<(content: boolean) => void>()
   private turn = 0
@@ -174,6 +176,28 @@ export class Slides {
     })
   }
 
+  /** True when the review of a slide is about the model as it is now. */
+  isFresh(id: string) {
+    return this.models.get(id) === this.stage.atlas
+  }
+
+  /**
+   * The deck with the new headlines of CapViz. It looks at each slide first, because the person can ask for it before
+   * all reviews are ready. It gives nothing when the deck or the model changed in the meantime.
+   */
+  async renewed(): Promise<SavedDeck | null> {
+    const { refreshDeck, reviewDeckSteps } = await answers()
+    const { deck } = this
+    const { atlas } = this.stage
+    if (!deck) return null
+    const reviews: SlideReview[] = []
+    for (const review of reviewDeckSteps(deck, atlas, { ...slideSize, theme: this.theme })) {
+      reviews.push(review)
+      await painted()
+    }
+    return deck === this.deck && atlas === this.stage.atlas ? refreshDeck(deck, atlas, reviews) : null
+  }
+
   /** Look at each slide again: one slide for each moment without other work, so the page never stops. */
   private look(wait: number) {
     const turn = ++this.turn
@@ -189,8 +213,10 @@ export class Slides {
           const step = steps.next()
           if (step.done) return
           const old = JSON.stringify(this.reviews.get(step.value.id))
+          const late = !this.isFresh(step.value.id)
           this.reviews.set(step.value.id, step.value)
-          if (JSON.stringify(step.value) !== old) this.tell(false)
+          this.models.set(step.value.id, stage.atlas)
+          if (late || JSON.stringify(step.value) !== old) this.tell(false)
           idle(next)
         }
         idle(next)

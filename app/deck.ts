@@ -892,12 +892,8 @@ class Panel {
     )
   }
   private async takeAll() {
-    const { refreshDeck } = await answers()
-    const { deck, slides, reviews } = this.slides
-    if (!deck) return
-    const known = slides.flatMap((s) => reviews.get(s.id) ?? [])
-    const next = refreshDeck(deck, this.stage.atlas, known.length === slides.length ? known : undefined)
-    this.slides.set(next, 'Take all new headlines')
+    const next = await this.slides.renewed()
+    if (next) this.slides.set(next, 'Take all new headlines')
   }
   /** Change the open slide to the headline that the data gives now. */
   private async takeNew(review: SlideReview) {
@@ -922,7 +918,8 @@ class Panel {
     const act = (text: string, f: () => void, kind = '') =>
       el('button', { type: 'button', class: kind, onclick: f }, text)
     // The review comes some moments after the last letter.
-    if (!review || (review.state !== 'gone' && review.checked.text !== slide.headline)) {
+    const old = review && review.state !== 'gone' && review.checked.text !== slide.headline
+    if (!review || old || !this.slides.isFresh(slide.id)) {
       check.className = 'deck-check'
       put(check, el('p', { class: 'hush-text' }, 'Atlas compares the headline with the data.'))
       return
