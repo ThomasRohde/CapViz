@@ -224,7 +224,7 @@ const signs: Readonly<Record<string, string>> = {
 
 /** Words that say nothing about the view. A question that has only these and unknown words gets no answer. */
 const empty = `happen company companies organisation bank firm group area part place thing number new two three four five
-  many much more less several all every whole list give want know find work people's would right wrong able
+  many much lot lots more less several all every whole list give want know find work people's would right wrong able
   model name currently really actually today run make take come put look other different say said think go going see
   understand conclude call bring keep hold move live provide set help play hear ask try allow feel seem become touch
   question answer real possible sure clear full simple recent present day time moment again together often

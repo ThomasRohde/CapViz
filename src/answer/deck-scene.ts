@@ -82,8 +82,14 @@ export function foundLine({ ids, of, filter, proof }: Found, atlas: Atlas): Head
   const { focus } = atlas.options
   // Without the name of the opened part, the number is not true for the complete model.
   const place = focus === undefined ? undefined : atlas.full.find(focus)?.name
+  // The name of the part stands at the beginning, so the condition with the same name says nothing new.
+  const rest = filter.conditions.filter(
+    (c) => !(c.sign === '=' && ['domain', 'in'].includes(c.column) && c.value === place),
+  )
+  const says =
+    rest.length && rest.length < filter.conditions.length ? rest.map((c) => c.says).join(', ') : filter.says
   return {
-    text: `${place === undefined ? '' : `In ${place}, `}${ids.length ? number(ids.length) : place === undefined ? 'None' : 'none'} of ${many(of, 'capability', 'capabilities')} ${ids.length > 1 ? 'fit' : 'fits'}: ${filter.says}`,
+    text: `${place === undefined ? '' : `In ${place}, `}${ids.length ? number(ids.length) : place === undefined ? 'None' : 'none'} of ${many(of, 'capability', 'capabilities')} ${ids.length > 1 ? 'fit' : 'fits'}: ${says}`,
     nodes: [...new Set(ids.flatMap((id) => atlas.visible(id)?.id ?? []))],
     proof,
   }

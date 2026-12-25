@@ -161,6 +161,9 @@
 .ask-row.locked .ask-line {
   font-weight: 500;
 }
+.ask-row.locked .ask-shot {
+  background: none;
+}
 .ask-row.soon {
   cursor: default;
 }
@@ -870,6 +873,7 @@ body.with-rows {
   #reads-open {
     order: 2;
     height: 32px;
+    margin-right: auto;
   }
   .folded .reads {
     top: 100%;

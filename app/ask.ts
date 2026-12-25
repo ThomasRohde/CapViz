@@ -391,7 +391,7 @@ class Asking {
             el(
               'span',
               { class: 'doubt' },
-              'This view needs more data: ' + a.missing.map((m) => m.label.toLowerCase()).join(', ') + '.',
+              'Your model does not have this data. ' + a.missing.map((m) => m.hint).join(' '),
             ),
         ),
       )

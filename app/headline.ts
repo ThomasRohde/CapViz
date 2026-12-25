@@ -379,6 +379,8 @@ class Writer {
     this.look()
     this.field.focus()
     this.field.select()
+    // The first check of a picture reads all its names, so it comes before the first letter.
+    setTimeout(() => !this.done && this.act.check(this.act.text), 60)
   }
 
   /** The picture is another one, so the headlines are too. */
