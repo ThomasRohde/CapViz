@@ -4,10 +4,10 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { views } from '../dist/capviz.js'
 
 // The pages that a program makes count the views themselves. These texts are written by hand.
-const told = 42
+const told = 49
 // The numbers of earlier versions. No text can still have one of them.
-const before = [22]
-const words = { 22: 'twenty two', 42: 'forty two' }
+const before = [22, 42]
+const words = { 22: 'twenty two', 42: 'forty two', 49: 'forty nine' }
 const files = [
   'README.md',
   'CHANGELOG.md',
@@ -38,7 +38,7 @@ function places(numbers) {
   const some = numbers.join('|')
   const said = numbers.map((n) => words[n].replace(' ', '(?:-|&#8209;| )')).join('|')
   const says = new RegExp(
-    `(?<!Node\\.js |node-version: '?|>=|[\\d.])\\b(?:${some})\\b(?! or newer| of \\d|[.,]\\d)|${said}`,
+    `(?<!Node\\.js |node-version: '?|>=|[\\d.])\\b(?:${some})\\b(?! or newer| of \\d|%|[.,]\\d)|${said}`,
     'i',
   )
   return files.flatMap((file) =>

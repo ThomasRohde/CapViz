@@ -44,7 +44,7 @@
 
 ## `outage`: Outage
 
-**What happens, hour by hour, when this stops?** Time goes from left to right. A bar is the time that a capability is down. The line before a bar is its buffer. It starts at the supplier that stopped it. The strong colour begins where the tolerance ends. An empty bar is a restart. Select a name to make it stop, or play the hours.
+**What happens, hour by hour, when this stops?** A bar is the time that a capability is down. The line before it is its buffer, from the supplier that stopped it. The strong colour begins where the tolerance ends. An empty bar is a restart. Select a name to make it stop.
 
 - **For whom.** For continuity planning, and for a rehearsal of a failure. Use it to see when the others stop, and why some come back long after the repair.
 - **Needs.** Links with a delay: links.
@@ -58,7 +58,7 @@
 
 ## `bedrock`: Bedrock
 
-**What does each capability stand on?** The groups stand on the surface. The rock below is the technology that carries them. A wide layer carries many groups. Read down to find a weak layer. A cracked layer is at the end of its support.
+**What does each capability stand on?** The groups stand on the surface. The rock below is the technology that carries them. A wide layer carries many groups. Read down to find a weak layer. A cracked layer is at the end of its support. Many sound layers can be one block.
 
 - **For whom.** For an application portfolio review. Use it to show the business what stands on an old system.
 - **Needs.** Technology: a set of `systems`.
@@ -138,3 +138,17 @@
 - **`transit` is better** when you want to see all journeys together, and what they share.
 - **`score` is better** when you know the times, and you ask who works at the same moment.
 - **People say.** handover, handovers, handoff, hand-off, handover between teams, handovers between teams, change of hands, how many teams touch this, passed from team to team, back and forth, ping pong, too many steps, too many people involved, waste in a process, lean, process improvement, process efficiency, journey between departments, silo.
+
+## `freight`: Goods yard
+
+**Who needs whom, name by name?** Each locomotive is a capability. Its wagons are its dependencies, by name, in the colour of their domain. The legend tells who needs whom. A buffer stop divides two trains on one track. Select a name to find it in all trains.
+
+- **For whom.** For the person who must know each dependency by name, before a change or a separation.
+- **Needs.** Links: links.
+- **How to add it.** Add links between capabilities: from the one that supplies to the one that receives.
+- **Columns of a sheet that open it.** Needs.
+- **Does not show.** How strong a dependency is, or how fast a failure goes through it.
+- **`compass` is better** when you ask about one capability only.
+- **`contact` is better** when you ask where many links cross a border.
+- **`shockwave` is better** when you ask what stops, and when.
+- **People say.** dependency list, all dependencies, dependencies by name, list of dependencies, dependency matrix, who depends on whom, who needs whom, needs the most others, most needed, upstream and downstream, interfaces between capabilities.

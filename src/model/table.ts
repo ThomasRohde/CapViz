@@ -309,6 +309,7 @@ export function columnKind(
   if (idNames.includes(n)) return 'id'
   if (parentNames.includes(n)) return 'parent'
   if (needs.includes(n)) return 'needs'
+  if (setNames.includes(n)) return 'set'
   if (guessRole(name, undefined)) return 'measure'
   return setRole(name) ? 'set' : undefined
 }
@@ -744,6 +745,9 @@ const needs = [
 const setRole = (key: string) =>
   [key, key + 's', key + 'es'].map((w) => guessRole(w, undefined, setRoles)).find(Boolean)
 
+/** The exact names of sets. `Goals` is one, but `Goal` with a number is a target. */
+const setNames = Object.values(setRoles).flat()
+
 const usual = /[;|\n]/
 /** The parts between the commas. A comma in brackets, such as in `Cards (1,5 h)`, is not between two names. */
 function commas(text: string): string[] {
@@ -839,7 +843,7 @@ export function withLists(
               ...(number === undefined ? {} : { delay: number * hours! }),
             })
     } else {
-      if (!list && (!role || guessRole(key, undefined))) continue
+      if (!list && (!role || (guessRole(key, undefined) && !setNames.includes(plain(key))))) continue
       const split = list ? (t: string) => t.split(';') : byComma(cells, role) ? commas : undefined
       const items = new Map<string, { id: string; number: number }[]>()
       own.forEach((n, i) => {

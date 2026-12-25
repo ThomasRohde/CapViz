@@ -42,6 +42,23 @@ const worse = new Set(['risk', 'cost', 'assessed', 'load', 'restart'])
 
 /** The names of the colours that CapViz uses when bands have only limits, from bad to good. */
 export const grades = ['Dark red', 'Red', 'Orange', 'Amber', 'Yellow', 'Green'] as const
+/** The words for a grade in a cell, such as `Amber`. They are English, Danish and German. */
+const gradeWords: readonly (readonly string[])[] = [
+  ['dark red', 'mørkerød', 'dunkelrot'],
+  ['red', 'rød', 'rot'],
+  ['orange'],
+  ['amber', 'yellow', 'gul', 'gelb'],
+  [],
+  ['green', 'grøn', 'grün'],
+]
+/** The places in `grades` for some names. Nothing when these names are not the colours of a traffic light. */
+export function gradesOf(names: readonly string[]): (number | undefined)[] | undefined {
+  const found = names.map((name) => {
+    const at = gradeWords.findIndex((words) => words.includes(name.trim().toLowerCase()))
+    return at < 0 ? undefined : at
+  })
+  return found.filter((at) => at !== undefined).length > 1 ? found : undefined
+}
 /** The grades for each number of bands. */
 const steps: readonly (readonly number[])[] = [
   [],

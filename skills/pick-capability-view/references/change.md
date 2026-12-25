@@ -28,7 +28,7 @@
 
 ## `loom`: Loom
 
-**Where do our change programmes collide?** Vertical threads are capability groups. Horizontal threads are programmes. Where a programme goes over a group, it changes that group. It goes under the groups that it does not change. A red knot shows three or more programmes at the same time.
+**Where do our change programmes collide?** Vertical threads are capability groups. Horizontal threads are programmes. Where a programme goes over a group, it changes that group. It goes under the groups that it does not change. A red knot shows a collision: many programmes at the same time.
 
 - **For whom.** For the portfolio board. Use it before you approve the next programme, to see who already works in the same groups.
 - **Needs.** Programmes: a set of `programmes`.
@@ -42,7 +42,7 @@
 
 ## `redline`: Redline
 
-**What changed in the model?** Two versions of the model in one drawing. Capabilities without a change are quiet. Changes are loud. Each change has a place on the map, so reviewers can discuss it there. A box with a purple line stays at its place, but has a new value, such as its cost or its owner.
+**What changed in the model?** Two versions of the model in one drawing. Boxes without a change are quiet. Colours and signs show what is new, gone, renamed or moved, also inside a box. A purple line marks a new value, such as a cost or an owner.
 
 - **For whom.** For the review of a new model version. Use it so that reviewers discuss the changes, not the full map.
 - **Needs.** Earlier version: an earlier version of the model.
@@ -55,7 +55,7 @@
 
 ## `zipper`: Zipper
 
-**What do we keep when two organisations become one?** Each pair of teeth is one group. The length of a bar shows the value in each organisation. Below the slider, the decision is made and the zipper is closed. Above the slider, the groups are still open.
+**What do we keep when two organisations become one?** Each pair of teeth is one group. The length of a bar shows the value in each organisation. The decision is made where the zipper is closed. In a group with different decisions, the strong part of a bar is the share of that side.
 
 - **For whom.** For the integration team after a merger. Use it each week to see which decisions are made, and which ones are still open.
 - **Needs.** Ours: `maturity`. Theirs: `partner`.
@@ -136,3 +136,18 @@
 - **`orchard` is better** when you are free to choose the order, and you ask what gives the most.
 - **`clockwork` is better** when capabilities wait for each other in a loop, and no order works.
 - **People say.** what comes first, what to improve first, what to do first, what must we improve first, where to start, what can start now, order of the work, sequence, sequencing, prerequisite, prerequisites, foundation, critical path, longest chain, transformation plan, transformation roadmap, transition architecture, long-term plan, plan for some years, step by step.
+
+## `regatta`: Regatta
+
+**How do we get from today to the target, step by step?** Each boat is a capability. Its bow is at the maturity now, and its flag is the target. A buoy is the end of a project. We assume that the projects share a gap equally. Limp sails and dashed lines have no project.
+
+- **For whom.** For the owner of a roadmap. Use it to ask if the projects are sufficient to reach the target, and when.
+- **Needs.** Maturity: `maturity`. Target: `target`.
+- **Better with.** Projects: a set of `programmes`. Earlier version: an earlier version of the model. Importance: `importance`.
+- **How to add it.** Add the maturity of each capability. Add a target for each capability, on the same scale as the maturity.
+- **Columns of a sheet that open it.** Maturity, Target, Projects.
+- **Does not show.** A forecast. The model does not know how much a project improves a capability, so each project of a capability closes an equal part of its gap.
+- **`arrivals` is better** when you ask on which date each capability is ready.
+- **`ascent` is better** when you ask what must come before what.
+- **`loom` is better** when you ask which area gets too much change at the same time.
+- **People say.** progress, transition states, transition architecture, plateau, state in 2027, state in 2028, from as-is to to-be, step by step, gap without a project, no project, are the projects sufficient, maturity over time, improvement plan, transformation progress.

@@ -127,7 +127,7 @@ For your own names and colours, write each band. The last one has no `below`:
 
 The bands are for the numbers that you see. A group with a sum, such as a cost, shows the band of the sum. [Limits for one drawing](library.md#limits-for-red-amber-and-green) do not change the model.
 
-**Values on groups.** A group gets the mean of its capabilities. For `cost` and `people` it gets the sum. For `restart` it gets the longest time, and for `tolerance` the shortest. The opposite also works: put a value on a group, and each capability below it gets that level, or an equal part of that sum.
+**Values on groups.** A group gets the mean of its capabilities. Each capability at the lowest level counts once, so the mean is the same at each level of a picture. For `cost` and `people` it gets the sum. For `restart` it gets the longest time, and for `tolerance` the shortest. The opposite also works: put a value on a group, and each capability below it gets that level, or an equal part of that sum.
 
 **Times.** The values of `tolerance` and `restart` are in hours. For another unit, write it in `measures`: `"unit": "minutes"`, `"days"` or `"weeks"`.
 
@@ -147,7 +147,7 @@ The [contact map](views.md#contact-map), the [shock wave](views.md#shock-wave) a
 
 ## Sets
 
-A set is a list of things that use or change capabilities. CapViz knows five roles: `products`, `journeys`, `systems`, `programmes` and `units`. A unit is a part of the organisation, such as an owner or a team. You can also add sets of your own, and use them in [a view of your own](custom-views.md).
+A set is a list of things that use or change capabilities. CapViz knows six roles: `products`, `journeys`, `systems`, `programmes`, `units` and `goals`. A unit is a part of the organisation, such as an owner or a team. A goal is a strategic goal, with the capabilities that it needs. You can also add sets of your own, and use them in [a view of your own](custom-views.md).
 
 ```json
 {
@@ -172,7 +172,7 @@ A set is a list of things that use or change capabilities. CapViz knows five rol
 ```
 
 - For a journey, the order of the capabilities is the order of the steps. To get a [score](views.md#score), give each step a time: `{ "capability": "booking", "start": 2, "end": 5 }`. `stages` and `mood` are optional.
-- For a system, `state` tells how long it has support: `supported`, `ageing`, `end` or `none`. CapViz also reads other words, such as invest, migrate and eliminate.
+- For a system, `state` tells how long it has support: `supported`, `ageing`, `end` or `none`. CapViz also reads other words, such as ending, ended, invest, migrate and eliminate. A date in `end` also counts, when the model has a date. With an empty state or a word that CapViz does not know, a view says that nobody knows.
 - For a programme, `start` and `end` are dates or numbers on one time axis.
 - `color` gives an item its own colour.
 
@@ -228,7 +228,7 @@ A sheet has one row for each capability. You can paste the rows in [Atlas](https
 
 **The other columns.**
 
-- Owner, Systems (or Tools), Products, Journeys and Projects become sets. Put a semicolon between two names. For a journey, a number gives the position: `Book a flight (2)`.
+- Owner, Systems (or Tools), Products, Journeys, Projects and Goals become sets. Put a semicolon between two names. For a journey, a number gives the position: `Book a flight (2)`.
 - Needs becomes links. `Aircraft Assignment (6 h)` has a delay of 6 hours. You can also write `2 d` for days. Between two capabilities, a comma also works.
 - When two domains have a capability with the same name, write the domain before it: `Engineering / Planning`. An ID also works. Without them, CapViz takes the nearest one, and tells you.
 - All other columns become attributes. The name of a column can have the unit or the scale: `Cost (million euro)`, `Maturity (1-5)`. An amount of money such as `Yearly run (kDKK)` is the cost, when it is the only one. `How good are we?` is the maturity.

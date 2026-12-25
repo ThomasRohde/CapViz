@@ -41,6 +41,7 @@ export const map = defineView({
   draw(c) {
     const m = c.maybe('color')
     const category = m?.measure.type === 'category' ? m.measure.categories : undefined
+    const colors = category && c.colorsOf(category)
     /** The colour of a box, and its value as a short text. */
     const paint = (node: Node) => {
       if (!m) return { fill: c.theme.surface }
@@ -49,7 +50,7 @@ export const map = defineView({
         return { fill: c.paint(m, node), value: value === undefined ? undefined : m.short(value as number) }
       const at = category.findIndex((k) => k.value === String(value))
       return {
-        fill: at < 0 ? c.empty : (category[at].color ?? c.theme.members[at % c.theme.members.length]),
+        fill: at < 0 ? c.empty : colors![at],
       }
     }
     const wall = isWall(c)
@@ -60,10 +61,10 @@ export const map = defineView({
       c.legends.push({
         type: 'items',
         label: m.label,
-        items: category.map((k, i) => ({
-          label: k.label,
-          color: k.color ?? c.theme.members[i % c.theme.members.length],
-        })),
+        items: [
+          ...category.map((k, i) => ({ label: k.label, color: colors![i] })),
+          ...c.noValue((l) => c.atlas.value(m.measure, l)),
+        ],
       })
     else if (m) c.scaleLegend(m)
     if (second)

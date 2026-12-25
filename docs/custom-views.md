@@ -145,7 +145,7 @@ Use them in the first finding and in the description. The other sentences can be
 
 A view can also hold all levels on one sheet, as the [deep map](views.md#deep-map) does. Give it `sheet`, a function that gets the atlas, the width and the height, and gives the box of each capability as a `Map`. The view then draws again at each step of a zoom, and `c.window` is the part that is visible. [The deep map](../src/views/deep.ts) is the example to read.
 
-A channel with `kind: 'links'` can have `whole: true`. Then the view gets the links to and from other parts of the model too, also when the reader has opened only one part.
+A channel with `kind: 'links'` can have `whole: true`. Then the view gets the links to and from other parts of the model too, also when the reader has opened only one part. When your picture has only the links inside that part, give the view `inner: true`. Then a finding tells how many links it does not show.
 
 ## Slow movement
 

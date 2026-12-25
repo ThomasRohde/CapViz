@@ -250,7 +250,7 @@ When a level is not on the page, a finding tells how large the page must be. `de
 
 **The shock wave and the outage can give different numbers.** In the shock wave, nobody repairs the fault, so each buffer ends some day. The outage repairs the fault after some hours, and a longer buffer then saves the customer. A tolerance does not change who stops: it shows only who is down too long.
 
-**How fast it is.** We measured the invented bank in Node.js 22, on a computer with 4 cores. CapViz read the model in less than 0.1 seconds. About 30 of the 42 views made their first drawing in less than 0.3 seconds, and all but one in less than 1 second. The slowest one, the outage, took about 2 seconds, because it first tries many failures and selects the worst one.
+**How fast it is.** We measured the invented bank in Node.js 22, on a computer with 4 cores. CapViz read the model in less than 0.1 seconds. 47 of the 49 views made their first drawing in less than 0.3 seconds. The slowest one, the cell division, took about half a second.
 
 ## The atlas
 
@@ -271,6 +271,7 @@ const part = atlas.with({ focus: 'payments' }) // only what is below one capabil
 | `value('maturity', node)` | The value of an attribute. For a group, it combines the capabilities |
 | `number('maturity', node)` | The same, but only a number. A date becomes an age in months |
 | `measures`, `sets` | Maps of your attributes and sets, by name |
+| `overall('maturity')` | One mean, or one sum, of all that the atlas has. It is the same at each level |
 | `links` | All links between leaves |
 | `degree(node)` | The number of links to and from a node: `{ in, out }`. For a group, the links inside it do not count |
 | `linksBetween('group')`, `linksBetween('domain')` | One entry for each pair with links: `{ from, to, count }`, with the highest count first |
@@ -286,6 +287,8 @@ For a large model:
 | `with({ focus, level })` | A part of the model, or its first levels. The same options give the same atlas again |
 | `fit(limit)` | The deepest level that has no more than `limit` capabilities |
 | `full` | The full model, with all levels |
+| `wide` | The full model at the level of the opened part |
+| `crossing` | The links between the opened part and the rest of the model. `links` has only the links inside it |
 | `levels` | How many capabilities you see with one level, with two levels, and so on: `[12, 90, 405, 1630, 2230]` |
 | `total` | The number of capabilities at all levels |
 | `size(node)`, `below(node)` | How many capabilities are inside a node, and how many of these are not visible |
@@ -647,8 +650,8 @@ CapViz is a set of ES modules without dependencies. What a reader of your page l
 
 | | In your own bundle | From the address on this site |
 |---|---|---|
-| `@trohde/capviz`, with all 42 views | about 320 KB | 155 files, about 570 KB |
-| `@trohde/capviz/base` with one view | 35 to 50 KB | 31 to 46 files, about 90 to 120 KB |
+| `@trohde/capviz`, with all 49 views | about 400 KB | 224 files, about 780 KB |
+| `@trohde/capviz/base` with one view | 40 to 60 KB | 35 to 54 files, about 105 to 150 KB |
 
 A tool such as Vite or esbuild makes the bundle. Without one, each file asks for the next ones, so a slow connection waits longer.
 

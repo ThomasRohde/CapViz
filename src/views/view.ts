@@ -1,5 +1,5 @@
 import { Atlas } from '../model/atlas.js'
-import { bandOf, readBands } from '../model/bands.js'
+import { bandOf, gradesOf, readBands } from '../model/bands.js'
 import { ModelError } from '../model/types.js'
 import type { Band, BandsInput, ItemSet, Item, Link, Measure, MeasureType, Node } from '../model/types.js'
 import { carry, legible, mix, ramp, readable } from '../scene/color.js'
@@ -565,6 +565,20 @@ export class Context extends Data {
   private shadeOf(band: Band) {
     return band.color ?? this.theme.grades[band.grade]
   }
+  /** The colour of each value of a category. `Red`, `Amber` and `Green` have the colour of their name. */
+  colorsOf(categories: Measure['categories']): string[] {
+    const { grades, members } = this.theme
+    const lights = gradesOf(categories.map((k) => k.label))
+    return categories.map((k, i) => {
+      const at = lights?.[i]
+      return k.color ?? (at === undefined ? members[i % members.length] : grades[at])
+    })
+  }
+  /** The entry of a legend for the capabilities without a value. It is empty when all of them have one. */
+  noValue(of: (node: Node) => unknown): LegendItem[] {
+    const none = this.atlas.leaves.filter((l) => of(l) === undefined).length
+    return none ? [{ label: 'No value (' + decimal(none) + ')', color: this.empty }] : []
+  }
   /** The colour of a capability without a value. */
   get empty() {
     return mix(this.ground, this.quiet, 0.12)
@@ -626,6 +640,8 @@ export class Context extends Data {
       from: decimal(m.low),
       to: m.text(m.high),
     })
+    const none = this.noValue(m.of)
+    if (none.length) this.legends.push({ type: 'items', items: none })
   }
 
   // Bands ---------------------------------------------------------------------------------------
@@ -640,7 +656,6 @@ export class Context extends Data {
       if (bad) this.note(node, 'Inside', decimal(bad) + ' of ' + decimal(all) + ' ' + are(bad, bands))
     }
     const values = leaves.map((l) => m.of(l))
-    const none = values.filter((v) => v === undefined).length
     this.legends.push({
       type: 'items',
       label: m.label,
@@ -655,7 +670,7 @@ export class Context extends Data {
             ')',
           color: this.plate(this.shadeOf(b)),
         })),
-        ...(none ? [{ label: 'No value (' + decimal(none) + ')', color: this.empty }] : []),
+        ...this.noValue(m.of),
       ],
     })
   }

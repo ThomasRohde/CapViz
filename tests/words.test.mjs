@@ -92,7 +92,6 @@ const counts = {
   circuit: / in \d+ of the 90 capabilities at level 2\./,
   eyes: /^\d+ capabilities at level 2 have a gap and no programme\./,
   fog: /, the values of \d+ of the 90 capabilities at level 2 are still good\.$/,
-  iris: /^At level 2, the mean maturity is /,
   patchwork: / capabilit(y|ies) at level 2/,
   sealevel: /, \d+ of the 90 capabilities at level 2 stay above the water\.$/,
 }

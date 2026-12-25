@@ -17,7 +17,7 @@
 
 ## `relief`: Relief
 
-**Where is a lot of money on weak ground?** This is the capability map with a second measure. The height of a block shows one measure and the colour of its roof shows the other. Look for high blocks with a roof at the low end of the scale. In each group, high blocks are at the back.
+**Where is a lot of money on weak ground?** This is the capability map with a second measure. The height of a block shows one measure, and the colour of its roof shows the other. Look for high blocks with a roof at the low end of the scale.
 
 - **For whom.** For a portfolio review with the finance team. Use it to find the capabilities that cost much and have a low score.
 - **Needs.** Height: `cost` or `people`. Roof colour: `maturity` or `risk`.
@@ -121,3 +121,18 @@
 - **`territory` is better** when you want to see the cost of each domain and each group.
 - **`autumn` is better** when you must save money, and you ask where to start the talk.
 - **People say.** 80/20, Pareto, Pareto analysis, ABC analysis, half of the money, half of the budget, largest costs, biggest costs, most expensive, top ten costs, cost drivers, concentration, spend analysis, long tail, few capabilities, where to look first, budget, IT spend.
+
+## `chains`: Weakest link
+
+**Which goal breaks first, and at which capability?** A load is a goal, and its links are the capabilities that it needs. The strength of a link is its maturity divided by its target. A goal is as strong as its weakest link. The list starts with the repair that helps most goals.
+
+- **For whom.** For a strategy review. Use it to show which goal is not safe, and which one capability is the reason.
+- **Needs.** Loads: a set of `goals`, `products`, `journeys` or `programmes`. Thickness of the steel: `maturity`.
+- **Better with.** Full thickness: `target`. Order of equal links: `importance`.
+- **How to add it.** Add a set of goals, and give each goal the capabilities that it needs. Add a maturity for each capability, for example from 1 to 5.
+- **Columns of a sheet that open it.** Goals, Maturity, Target.
+- **Does not show.** The chance that a goal succeeds. A strong chain can still fail for a reason that is not in the model.
+- **`fortress` is better** when you ask where a competitor can attack you.
+- **`iris` is better** when you ask about all gaps, not about the ones that stop a goal.
+- **`shockwave` is better** when you ask what stops when one capability fails today.
+- **People say.** strategic goals, strategic objectives, objective, OKR, goals at risk, strategy to capability, strategy execution, which capabilities support the strategy, weakest link, bottleneck, what stops us, what holds back the strategy, critical path to the goal, balanced scorecard.

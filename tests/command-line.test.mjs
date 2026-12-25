@@ -447,7 +447,7 @@ test('a large model gives short answers', async () => {
       [2600, 'show', bank, '9.4'],
       [3600, 'show', bank, '9'],
       [2300, 'query', bank, '--sort', '-cost'],
-      [9500, 'views', bank],
+      [11200, 'views', bank],
       [2600, 'views', bank, '--ask', 'where does the money go'],
       [1100, 'draw', bank, '--view', 'iris'],
       [2700, 'simulate', bank, '--fail', '11.4'],

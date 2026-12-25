@@ -351,3 +351,34 @@ test('a sheet gives the colours of the domains, and a workbook keeps them', asyn
     ['#0A3D62', undefined],
   )
 })
+
+test('a category with the names of a traffic light has their colours, and a hole has its own entry', () => {
+  const work = (status) => ({
+    roots: [
+      {
+        id: 'd',
+        name: 'Sell',
+        children: status.map((s, i) => ({ id: 'w' + i, name: 'Work ' + i, ...(s ? { status: s } : {}) })),
+      },
+    ],
+  })
+  /** The colour of the first box with each value, from the drawing. */
+  const colours = (status, view = 'map') => {
+    const svg = toSvg(draw(work(status), view, { width: 900, height: 400, encode: { color: 'status' } }))
+    const box = (i) =>
+      svg
+        .split(`data-cap="w${i}"`)[1]
+        .match(/<rect[^>]* fill="(#\w+)"/)[1]
+        .toUpperCase()
+    return { svg, ...Object.fromEntries(status.map((s, i) => [s, box(i)]).reverse()) }
+  }
+  for (const view of ['map', 'deep']) {
+    const seen = colours(['Red', 'Amber', 'Green', undefined, 'Red', 'Green'], view)
+    assert.deepEqual([seen.Red, seen.Amber, seen.Green], ['#B3261E', '#EFAA3C', '#A6DDB0'], view)
+    assert.match(seen.svg, /No value \(1\)/, view)
+  }
+  const danish = colours(['Rød', 'Gul', 'Grøn', 'Rød', 'Gul', 'Grøn'])
+  assert.deepEqual([danish.Rød, danish.Gul, danish.Grøn], ['#B3261E', '#EFAA3C', '#A6DDB0'])
+  // One word that is also a colour says nothing about the others.
+  assert.notEqual(colours(['Red', 'Blue', 'Red', 'Blue', 'Pink', 'Pink']).Red, '#B3261E')
+})
