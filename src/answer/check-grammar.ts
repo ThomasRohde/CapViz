@@ -330,7 +330,9 @@ function timeAt(
   if (/^[1-9]\d?$/.test(t.low)) {
     const m = months.findIndex((name) => name === tokens[i + 1]?.low)
     const y = year(tokens[i + 2])
-    return m >= 0 && y ? { length: 3, now: false, date: `${y}-${two(m + 1)}-${two(Number(t.low))}` } : undefined
+    return m >= 0 && y
+      ? { length: 3, now: false, date: `${y}-${two(m + 1)}-${two(Number(t.low))}` }
+      : undefined
   }
   if (month >= 0 && (t.low !== 'may' || year(tokens[i + 1]))) {
     const y = year(tokens[i + 1])
@@ -542,7 +544,13 @@ export function symbolsOf(
   const kept = out.filter((x, i) => {
     if (x.sign !== 'only') return true
     const next = out[i + 1]?.sign ?? ''
-    return /^(?:E|K)/.test(next) && (i === 0 || !/^[a-zA-Z]/.test(out[i - 1].sign) || /^(?:and|but|brk)$/.test(out[i - 1].sign))
+    return (
+      /^(?:E|K)/.test(next) &&
+      (i === 0 || !/^[a-zA-Z]/.test(out[i - 1].sign) || /^(?:and|but|brk)$/.test(out[i - 1].sign))
+    )
   })
-  return { symbols: kept.map((x, i) => ({ ...x, sign: x.sign.replace(/^([A-Z])\d+$/, '$1' + i) })), unclear }
+  return {
+    symbols: kept.map((x, i) => ({ ...x, sign: x.sign.replace(/^([A-Z])\d+$/, '$1' + i) })),
+    unclear,
+  }
 }

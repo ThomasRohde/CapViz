@@ -85,11 +85,14 @@ export function compare(
   if (q.currency && unit.currency && !sameMoney(q.currency, unit.currency)) return 'unit'
   if (q.scale > 1) {
     if (fits(q, v * unit.scale)) return 'yes'
+    if (!m.scale && agrees(q, v * unit.scale)) return 'unknown'
     // The data has 52 and no unit. Then `52 million` can be correct, or not.
     if (!unit.scaled && fits({ ...q, value: q.digits, scale: 1 }, v)) return m.sum ? 'unknown' : 'no'
     return fits({ ...q, value: q.digits, scale: 1 }, v) ? 'unit' : 'no'
   }
   if (fits(q, v)) return q.currency && unit.scaled ? 'unit' : 'yes'
+  // `1 million` for 1.2 is a rounded number, and it hides a lot.
+  if (!m.scale && !q.currency && agrees(q, v)) return 'unknown'
   return yes(unit.scaled && q.value >= 1000 && fits(q, v * unit.scale))
 }
 

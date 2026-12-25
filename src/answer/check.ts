@@ -64,7 +64,16 @@ function claimsOf(text: string, desk: Desk): Claim[] {
   const parts = sentences(tokens)
   const written = (s: readonly Token[] | undefined) => s && text.slice(s[0].from, s[s.length - 1].to)
   const told = parts.map((s, i) => sameWords(desk.told, text, s, written(parts[i - 1])))
-  if (told.every(Boolean)) return told.flatMap((c) => c!)
+  // A finding of a large picture is about its groups. As a sentence about capabilities, it can be false.
+  const { combined } = desk.judge.world
+  if (told.every(Boolean)) {
+    const mine = told.flatMap((c) => c!)
+    const bad =
+      combined &&
+      verdictOf(mine) === 'true' &&
+      read(text, tokens, desk).find((c) => c.verdict === 'false' || /Write the level/.test(c.because))
+    return bad ? [{ ...bad, verdict: 'unknown', instead: undefined }] : mine
+  }
   const claims = read(text, tokens, desk)
   return parts.flatMap((s, i) => {
     const same = told[i]

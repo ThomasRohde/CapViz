@@ -30,7 +30,12 @@ export function made(model, seed, rounds = 6) {
   const domains = model.roots.filter(clear)
   const inside = (d) => p.leavesOf(d)
   const cash = (n) => sum(inside(n).map((x) => x[cost] ?? 0))
-  const level = (n) => mean(inside(n).map((x) => x[now]).filter((x) => typeof x === 'number'))
+  const level = (n) =>
+    mean(
+      inside(n)
+        .map((x) => x[now])
+        .filter((x) => typeof x === 'number'),
+    )
   const all = p.list
   const whole = sum(all.map((x) => x[cost] ?? 0))
   const out = []
@@ -47,7 +52,9 @@ export function made(model, seed, rounds = 6) {
       e = pick(domains)
     for (const v of new Set([a[now], a[goal], b[now], Number((a[goal] - a[now]).toFixed(1))]))
       add('value', `${a.name} has a ${label(now)} of ${v}${percent}`, scored(a[now], v))
-    for (const v of new Set([a[goal] - a[now], a[now], a[goal], b[goal] - b[now]].map((x) => Number(x.toFixed(1)))))
+    for (const v of new Set(
+      [a[goal] - a[now], a[now], a[goal], b[goal] - b[now]].map((x) => Number(x.toFixed(1))),
+    ))
       if (v > 0) add('gap', `${a.name} is ${v} points below target`, scored(a[goal] - a[now], v))
     add('side', `${a.name} is below its target`, a[now] < a[goal])
     add('side', `${a.name} is above its target`, a[now] > a[goal])
@@ -57,7 +64,8 @@ export function made(model, seed, rounds = 6) {
       if (v > 1 && v !== p.sizeOf(d)) add('size', `${d.name} has ${v} capabilities`, v === n)
     const shares = [cash(d) / whole, cash(e) / whole, n / all.length, a[cost] / cash(p.domainNode(a))]
     for (const v of new Set(shares.map((x) => Math.round(x * 100))))
-      if (v > 0) add('share', `${d.name} takes ${v}% of the ${label(cost)}`, said((cash(d) / whole) * 100, v))
+      if (v > 0)
+        add('share', `${d.name} takes ${v}% of the ${label(cost)}`, said((cash(d) / whole) * 100, v))
     for (const v of new Set([a[cost], b[cost], Math.round((a[cost] / whole) * 100)]))
       if (v > 0) add('cost', `${a.name} costs ${text(v)} ${unit}`, said(a[cost], v))
     for (const v of new Set([cash(d), cash(e), cash(d) / n].map((x) => Number(x.toFixed(1)))))
@@ -69,7 +77,11 @@ export function made(model, seed, rounds = 6) {
       add('more', `${a.name} is weaker than ${b.name}`, a[now] < b[now])
       const both = Number((a[cost] + b[cost]).toFixed(1))
       add('both', `${a.name} and ${b.name} cost ${text(both)} ${unit} together`, true)
-      add('both', `${a.name} and ${b.name} cost ${text(a[cost])} ${unit} together`, said(a[cost] + b[cost], a[cost]))
+      add(
+        'both',
+        `${a.name} and ${b.name} cost ${text(a[cost])} ${unit} together`,
+        said(a[cost] + b[cost], a[cost]),
+      )
     }
     if (d !== e) {
       const r = cash(d) / cash(e)
@@ -89,10 +101,22 @@ export function made(model, seed, rounds = 6) {
       if (v > 1) {
         add('count', `${v} of ${total} capabilities have a ${label(now)} below ${x}${percent}`, v === low)
         add('count', `${v} capabilities have a ${label(now)} of ${x}${percent}`, v === same)
-        add('count', `${v} capabilities have a ${label(now)} below ${x}${percent} and a ${label(weight)} of 4 or more`, v === high)
+        add(
+          'count',
+          `${v} capabilities have a ${label(now)} below ${x}${percent} and a ${label(weight)} of 4 or more`,
+          v === high,
+        )
       }
-    add('part', `${Math.round((low / total) * 100)}% of the capabilities have a ${label(now)} below ${x}${percent}`, true)
-    add('part', `${low}% of the capabilities have a ${label(now)} below ${x}${percent}`, said((low / total) * 100, low))
+    add(
+      'part',
+      `${Math.round((low / total) * 100)}% of the capabilities have a ${label(now)} below ${x}${percent}`,
+      true,
+    )
+    add(
+      'part',
+      `${low}% of the capabilities have a ${label(now)} below ${x}${percent}`,
+      said((low / total) * 100, low),
+    )
     const under = inside(d).filter((y) => y[now] < y[goal]).length
     add('in', `${under} of the ${n} capabilities in ${d.name} are below target`, true)
     add('in', `${under + 1} of the ${n} capabilities in ${d.name} are below target`, false)
@@ -104,7 +128,15 @@ export function made(model, seed, rounds = 6) {
       ['lowest', -1],
     ]) {
       const best = (list, of, it) => list.every((y) => y === it || sign * (of(it) - of(y)) > 1e-9)
-      add('top', `${a.name} has the ${word} ${label(now)} of all capabilities`, best(all.filter((y) => typeof y[now] === 'number'), (y) => y[now], a))
+      add(
+        'top',
+        `${a.name} has the ${word} ${label(now)} of all capabilities`,
+        best(
+          all.filter((y) => typeof y[now] === 'number'),
+          (y) => y[now],
+          a,
+        ),
+      )
       add('top', `${d.name} has the ${word} mean ${label(now)} of all domains`, best(model.roots, level, d))
       add('top', `${d.name} has the ${word} ${label(cost)} of all domains`, best(model.roots, cash, d))
     }
@@ -117,7 +149,9 @@ export function made(model, seed, rounds = 6) {
       add('needs', `${a.name} needs ${feeds} other capabilities directly`, false)
     }
   }
-  const averages = [now, goal].map((k) => Number(mean(all.map((y) => y[k]).filter((y) => typeof y === 'number')).toFixed(1)))
+  const averages = [now, goal].map((k) =>
+    Number(mean(all.map((y) => y[k]).filter((y) => typeof y === 'number')).toFixed(1)),
+  )
   add('mean', `The mean ${label(now)} is ${averages[0]}${percent}`, true)
   add('mean', `The mean ${label(now)} is ${averages[1]}${percent}`, scored(averages[0], averages[1]))
   add('mean', `The mean ${label(goal)} is ${averages[0]}${percent}`, scored(averages[0], averages[1]))

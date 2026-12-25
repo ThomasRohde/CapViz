@@ -1065,17 +1065,19 @@ export class Reader {
       [
         `(?:mean Kc (?:be |have |take |with )?(?:at )?(?:its )?(?:(?<m>${M}) )?(?:of |at |be )?(?<q>${N}|${P})(?: pt)?)|(?:mean (?<m2>${M}) (?:per|of|for) Kc be (?<q2>${N}))|(?:Kc (?:have )?(?<m3>${M}) (?:be |of )?(?<q3>${N}) mean)`,
         (m) =>
-          this.value(m, (m.one('q') ?? m.one('q2') ?? m.one('q3'))!, this.metric(m.one('m') ?? m.one('m2') ?? m.one('m3')), {
-            mean: true,
-            model: true,
-          }),
+          this.value(
+            m,
+            (m.one('q') ?? m.one('q2') ?? m.one('q3'))!,
+            this.metric(m.one('m') ?? m.one('m2') ?? m.one('m3')),
+            {
+              mean: true,
+              model: true,
+            },
+          ),
       ],
 
       // The largest and the smallest
-      [
-        `${s} be (?:(?<one>one) )?(?<k>${K}) with (?<z>Z\\d+)(?: mean)? (?<m>${M})`,
-        superlative,
-      ],
+      [`${s} be (?:(?<one>one) )?(?<k>${K}) with (?<z>Z\\d+)(?: mean)? (?<m>${M})`, superlative],
       // `The weakest domain, Payments, takes 5% of the spend`
       [`(?<z>Z\\d+)(?: mean)?(?: (?<m>${M}))?(?: (?<k>${K}))? , ${s}`, superlative],
       [
@@ -1086,7 +1088,9 @@ export class Reader {
           const metrics = this.about ? [this.about] : this.sized ? sizes(judge) : []
           if (!metrics.length || !this.subject || (c.about && c.about !== metrics[0].role)) return undefined
           const direction = c.direction ?? (c.sign === 'more' ? 1 : -1)
-          return [this.claim(this.at(c), judge.top(this.subject, metrics, direction, { klass: m.klass('k') }))]
+          return [
+            this.claim(this.at(c), judge.top(this.subject, metrics, direction, { klass: m.klass('k') })),
+          ]
         },
       ],
       [
@@ -1323,7 +1327,12 @@ export class Reader {
         (m) => {
           const other = sole(m.names('o')[0])
           if (!other || !this.subject) return undefined
-          return [this.claim(this.at(m.one('o')!), judge.each(this.subject, (t, l) => judge.within(t, l, other, false)))]
+          return [
+            this.claim(
+              this.at(m.one('o')!),
+              judge.each(this.subject, (t, l) => judge.within(t, l, other, false)),
+            ),
+          ]
         },
       ],
       [
@@ -1333,7 +1342,12 @@ export class Reader {
           const other = sole(m.names('o')[0])
           if (!who || !other) return undefined
           const at = this.at(m.one('o')!)
-          return [this.claim(at, judge.each(who.list, (t, l) => judge.within(t, l, other, m.has('not'))))]
+          return [
+            this.claim(
+              at,
+              judge.each(who.list, (t, l) => judge.within(t, l, other, m.has('not'))),
+            ),
+          ]
         },
       ],
       [
@@ -1343,7 +1357,12 @@ export class Reader {
           const c = m.one('c')!
           if (!who) return undefined
           const list = [judge.category(c.kind!)]
-          return [this.claim(this.at(c), judge.each(who.list, (t, l) => judge.holds(t, l, list, m.has('not'))))]
+          return [
+            this.claim(
+              this.at(c),
+              judge.each(who.list, (t, l) => judge.holds(t, l, list, m.has('not'))),
+            ),
+          ]
         },
       ],
       [
@@ -1354,14 +1373,24 @@ export class Reader {
           const { measure } = m.one('v')!.kind!
           if (!who || !d.date) return undefined
           this.dates.add(d)
-          return [this.claim(this.at(d), judge.each(who.list, (t, l) => judge.dated(t, l, measure, d.date!)))]
+          return [
+            this.claim(
+              this.at(d),
+              judge.each(who.list, (t, l) => judge.dated(t, l, measure, d.date!)),
+            ),
+          ]
         },
       ],
       [
         `(?:(?:we|there) (?:have |be )?)?(?<q>${N}) link(?: in total| total)?`,
         (m) =>
           m.found[0].startsWith('we') || m.found[0].startsWith('there')
-            ? [this.claim(m.one('q')!.quantity!.at, judge.links(m.one('q')!.quantity!, this.written(m.one('q')!.quantity!.at)))]
+            ? [
+                this.claim(
+                  m.one('q')!.quantity!.at,
+                  judge.links(m.one('q')!.quantity!, this.written(m.one('q')!.quantity!.at)),
+                ),
+              ]
             : undefined,
       ],
 
@@ -1523,7 +1552,7 @@ export class Reader {
           const metric = this.metric(m.one('m'))
           const c = this.conditions(m, 'c')
           const x = m.one('q')!
-          if (!metric || !c) return undefined
+          if (!metric || !c || /^K[gda]$/.test(m.klass('k') ?? '')) return undefined
           const who = m.has('s') ? this.who(m) : undefined
           if (who && (who.list.length !== 1 || !sole(who.list[0]))) return undefined
           return [
@@ -1540,7 +1569,7 @@ export class Reader {
           const metric = this.metric(m.one('m'))
           const c = this.conditions(m, 'c')
           const x = m.one('q')!
-          if (!metric || !c) return undefined
+          if (!metric || !c || m.klass('k') !== 'Kc') return undefined
           return [
             this.claim(
               x.quantity?.at ?? this.at(x),
@@ -1611,7 +1640,7 @@ export class Reader {
     const t = m.names('s')[0]?.things[0]
     if (!t?.node) return undefined
     const { world } = this.judge
-    const node = world.places.map((p) => world.node(p, t)).find(Boolean)
+    const node = world.full.find(t.id)
     if (!node?.children.length) return 'Kc'
     return node.depth === 1 ? 'Kd' : 'Kg'
   }

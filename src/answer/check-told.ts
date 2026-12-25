@@ -142,11 +142,16 @@ export function toldOf(scene: Scene): Told {
  * The view rounds its numbers, so a number that is almost the same stays open.
  */
 function same(a: Quantity, b: Quantity): 'yes' | 'no' | 'open' {
-  if (a.kind === 'times' || b.kind === 'times') return a.kind === b.kind && a.value === b.value ? 'yes' : 'open'
-  if ((a.kind === 'number') !== (b.kind === 'number') || (a.currency && b.currency && a.currency !== b.currency))
+  if (a.kind === 'times' || b.kind === 'times')
+    return a.kind === b.kind && a.value === b.value ? 'yes' : 'open'
+  if (
+    (a.kind === 'number') !== (b.kind === 'number') ||
+    (a.currency && b.currency && a.currency !== b.currency)
+  )
     return 'open'
   const count = a.kind === 'number' && a.scale === 1 && !a.decimals && !b.decimals
-  if (b.sign !== '=') return a.sign === b.sign && agrees({ ...a, sign: '=' }, b.value, count) ? 'yes' : 'open'
+  if (b.sign !== '=')
+    return a.sign === b.sign && agrees({ ...a, sign: '=' }, b.value, count) ? 'yes' : 'open'
   if (!agrees(a, b.value, count)) return 'no'
   // `The lowest maturity is 1` is not a round way to say 1.5.
   const short = a.kind === 'number' && a.scale === 1 && a.decimals < b.decimals && Math.abs(b.value) <= 10
@@ -189,7 +194,9 @@ export function sameWords(
         because: 'The picture says the same.' + level,
       },
     ]
-  const other = bad.some((b, i) => b && (l.amounts[i].given || same(mine.amounts[i].q, l.amounts[i].q) === 'open'))
+  const other = bad.some(
+    (b, i) => b && (l.amounts[i].given || same(mine.amounts[i].q, l.amounts[i].q) === 'open'),
+  )
   return mine.amounts.map(({ q }, i) => {
     const claim = { text: text.slice(...q.at), at: q.at }
     if (other)
@@ -263,7 +270,11 @@ export function otherWords(
     const wrong = pairs.filter((x) => !x.hit)
     // `Eleven capabilities` is not another number for the 87 in `11 of 87 capabilities`.
     const fair = mine.amounts.length === l.amounts.length
-    if (wrong.some((x) => !fair || x.like.length > 1 || x.like[0].given || same(x.a.q, x.like[0].q) === 'open')) {
+    if (
+      wrong.some(
+        (x) => !fair || x.like.length > 1 || x.like[0].given || same(x.a.q, x.like[0].q) === 'open',
+      )
+    ) {
       doubt ??= l
       continue
     }
