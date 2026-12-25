@@ -26,6 +26,8 @@ const roots = (...names) => ({
   roots: names.map((n, i) => (typeof n === 'string' ? { id: 'c' + i, name: n } : { id: 'c' + i, ...n })),
 })
 
+const own = ({ children: _, ...values }) => JSON.stringify(values)
+
 /** Apply each fix, for all and for one case. What the fix repairs is gone, and nothing else is wrong after it. */
 function repair(model, key, where = '') {
   const found = find(model, key)
@@ -34,8 +36,22 @@ function repair(model, key, where = '') {
       .filter((f) => f.level === 'wrong')
       .map((f) => f.key),
   )
+  const facts = (m) =>
+    new Map(createAtlas(m).nodes.map((n) => [n.id, JSON.stringify([n.parent?.id, own(n.data)])]))
+  const before = facts(model)
   const after = (fix) => {
     const next = applyEdits(model, fix.edits)
+    // Only what the edits name can be another one than before.
+    const named = new Set(fix.edits.flatMap((e) => [e.id, e.into, e.do === 'move' ? e.id : null]))
+    const now = facts(next)
+    for (const [id, fact] of before)
+      if (!named.has(id) && now.get(id) !== fact)
+        assert.ok(
+          named.has(JSON.parse(fact)[0]) &&
+            now.has(id) &&
+            JSON.parse(now.get(id))[1] === JSON.parse(fact)[1],
+          `${where} ${key}: "${fix.label}" changes ${id} too`,
+        )
     for (const f of checkModel(next))
       if (f.level === 'wrong')
         assert.ok(wrong.has(f.key), `${where} ${key}: "${fix.label}" makes ${f.title}`)
@@ -58,19 +74,21 @@ function repair(model, key, where = '') {
 }
 
 test('the samples have no fault, and each advice about them is true', () => {
+  const old = 'date-old:assessed'
   const expected = {
-    airline: ['many-owners:owner', 'no-date'],
-    'city-hospital': ['link-both', 'date-old:reviewed'],
-    'electricity-grid': ['target-below:target', 'link-both', 'date-old:assessed'],
-    insurer: ['link-both', 'date-old:assessed'],
-    manufacturer: ['link-both', 'date-old:assessed'],
-    'online-retailer': ['date-old:assessed'],
-    'retail-bank': ['target-below:target', 'link-both', 'date-old:assessed'],
-    'small-city': ['names-only'],
-    'telecom-operator': ['target-below:target', 'link-both', 'date-old:assessed'],
+    airline: ['many-owners:owner'],
+    'city-hospital': ['date-old:reviewed'],
+    'electricity-grid': [old],
+    insurer: [old],
+    manufacturer: [old],
+    'online-retailer': [old],
+    // The target of Workplace management is 0.5 below today. A difference of 0.1 says nothing.
+    'retail-bank': ['target-below:target', old],
+    'small-city': [],
+    'telecom-operator': [old],
     // Mobile bank and Data warehouse are capabilities here, and also systems.
-    'universal-bank': ['not-a-capability', 'date-old:assessed', 'long-name'],
-    university: ['target-below:target', 'link-both', 'date-old:assessed'],
+    'universal-bank': ['not-a-capability', old, 'long-name'],
+    university: [old],
   }
   for (const [name, model] of samples) {
     assert.deepEqual(codes(model), expected[name], name)
@@ -189,25 +207,10 @@ const faults = {
       count: 3,
       maturity,
     },
-  'text between dates': ({ date, ends }) =>
-    date && {
-      edits: [
-        set(ends(date)[0].id, { [date.id]: '28/02/2026' }),
-        set(ends(date)[1].id, { [date.id]: 'Mar 2025' }),
-        set(ends(date)[2].id, { [date.id]: 'Q3 2025' }),
-      ],
-      code: 'text-in-dates',
-      count: 3,
-    },
   'a parent with another sum': ({ cost, domain, atlas }) =>
     cost && {
       edits: [set(domain.id, { [cost.id]: atlas.value(cost, domain) * 2 })],
       code: 'sum-differs',
-    },
-  'a parent with a score that nothing inside it has': ({ maturity, domain }) =>
-    maturity && {
-      edits: [set(domain.id, { [maturity.id]: maturity.domain[1] })],
-      code: 'parent-outside',
     },
   'no value for some': ({ cost, ends }) =>
     cost && {
@@ -232,21 +235,6 @@ const faults = {
       ],
       code: 'date-future',
       count: 2,
-    },
-  'the same score for all': ({ maturity, leaves, atlas }) =>
-    maturity && {
-      edits: atlas.nodes.map((n) => set(n.id, { [maturity.id]: leaves.includes(n) ? 3 : null })),
-      code: 'same-value',
-    },
-  'words in place of numbers': ({ maturity, leaves }) =>
-    maturity && {
-      edits: [
-        { do: 'measure', id: maturity.id, values: null },
-        ...leaves.map((n, i) => set(n.id, { importance: ['Low', 'Medium', 'High'][i % 3] })),
-        { do: 'measure', id: 'importance', values: null },
-        ...leaves.map((n, i) => set(n.id, { importance: ['Low', 'Medium', 'High'][i % 3] })),
-      ],
-      code: 'words-for-numbers',
     },
   'owners with holes, with two owners and with two names': ({ leaves }) => ({
     edits: [
@@ -301,17 +289,11 @@ const faults = {
           { from: a.id, to: 'gone' },
           { from: 'lost', to: 'gone' },
           { from: b.name, to: a.id, delay: 4 },
-          { from: a.id, to: a.id },
-          { from: a.parent.id, to: a.id },
-          { from: b.id, to: c.id, delay: 2 },
-          { from: b.id, to: c.id, delay: 2 },
           { from: c.id, to: d.id },
-          { from: d.id, to: c.id },
         ],
       },
       code: 'link-to-nothing',
       count: 3,
-      also: ['link-inside', 'link-twice', 'link-both'],
     }
   },
 }
@@ -347,8 +329,7 @@ for (const [what, fault] of Object.entries(faults))
       const next = given.model ?? applyEdits(model, given.edits)
       const found = repair(next, given.code, name)
       if (!given.more) assert.equal(found.count, given.count ?? found.count, name + ': ' + found.title)
-      if (!given.count && !given.more && !/same-value|words/.test(given.code))
-        assert.equal(found.cases.length, 1, name + ': ' + found.title)
+      if (!given.count && !given.more) assert.equal(found.cases.length, 1, name + ': ' + found.title)
       for (const also of given.also ?? []) repair(next, also, name)
       // A sentence for a person, with its number.
       for (const f of checkModel(next)) {
@@ -368,10 +349,13 @@ for (const [what, fault] of Object.entries(faults))
 // Models that are not usual ---------------------------------------------------------------------------
 
 test('a model with one capability, one domain, or only names has no list of faults', () => {
-  assert.deepEqual(codes(roots('Pricing')), ['names-only'])
-  assert.deepEqual(codes(roots('Pricing', 'Claims')), ['names-only'])
+  assert.deepEqual(codes(roots('Pricing')), [])
+  assert.deepEqual(codes(roots('Pricing', 'Claims')), [])
   const one = roots({ name: 'Sales', children: [{ name: 'Pricing' }, { name: 'Order taking' }] })
-  assert.deepEqual(codes(one), ['names-only'])
+  assert.deepEqual(codes(one), [])
+  // A list has no level that helps a reader. That is one sentence, and not one for each capability.
+  const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
+  assert.deepEqual(codes(roots(...letters.map((x) => x + 'aaaa work'))), ['no-levels'])
 })
 
 test('all names the same is one finding for each kind, and not one for each capability', () => {
@@ -381,18 +365,13 @@ test('all names the same is one finding for each kind, and not one for each capa
   assert.equal(list[0].cases.length, 1)
 })
 
-test('no owner at all is one advice, and not a fault of each capability', () => {
+test('a model without owners has no holes in its owners', () => {
   for (const [name, model] of samples) {
-    const { sets, ...rest } = model
-    const bare = rest.roots.map(function strip({ owner, children, ...c }) {
-      return children ? { ...c, children: children.map(strip) } : c
-    })
-    const list = checkModel({ ...rest, roots: bare })
-    assert.ok(!list.some((f) => f.code === 'no-owner'), name)
-    if (name === 'small-city') continue
-    const found = list.find((f) => f.code === 'no-owners')
-    assert.equal(found?.level, 'advice', name)
-    assert.ok(found.cases.length <= 1, name)
+    const { sets: _, ...rest } = model
+    const strip = ({ owner: __, children, ...c }) =>
+      children ? { ...c, children: children.map(strip) } : c
+    const list = checkModel({ ...rest, roots: rest.roots.map(strip) })
+    assert.ok(!list.some((f) => /owner/.test(f.code)), name)
   }
 })
 
@@ -423,7 +402,7 @@ test('names that look the same are not always one capability', () => {
   ]
   for (const names of pairs) {
     const list = checkModel(roots(...names, 'Zebra grooming', 'Tent rental', 'Cheese tasting'))
-    const bad = list.filter((f) => /name|spelling/.test(f.code) && f.code !== 'names-only')
+    const bad = list.filter((f) => /name|spelling/.test(f.code))
     assert.deepEqual(
       bad.map((f) => f.title + ': ' + f.cases.map((c) => c.name)),
       [],
@@ -497,6 +476,63 @@ test('a cost in euros between costs in millions: the total before and after is i
       ),
     }).some((k) => k.startsWith('far')),
   )
+})
+
+/** The invented bank with 3,073 capabilities, as a tired person keeps it in Excel. */
+function untidy() {
+  let i = 0
+  const owners = ['Anna Berg', 'Jonas Holm', 'Priya Nair', 'Lucas Meyer']
+  const visit = (n, owner) => {
+    const at = i++
+    const [first, last] = owner.split(' ')
+    const said = [owner, owner, last + ', ' + first, owner.toLowerCase(), first[0] + '. ' + last][at % 5]
+    return {
+      id: n.id,
+      name: n.name + (at % 17 ? '' : '  '),
+      ...(at % 23 && { owner: said }),
+      ...(n.children
+        ? { children: n.children.map((c, k) => visit(c, n.children.length > 6 ? owners[k % 4] : owner)) }
+        : {
+            maturity: at % 29 ? n.maturity : at % 2 ? null : 'TBD',
+            cost: at % 11 ? n.spend : n.spend * 1e6,
+          }),
+    }
+  }
+  const bank = samples.find(([n]) => n === 'universal-bank')[1]
+  return {
+    name: 'Untidy bank',
+    measures: { cost: { label: 'Run cost', unit: 'EUR m' }, maturity: { type: 'number' } },
+    roots: bank.roots.map((r) => visit(r, owners[0])),
+  }
+}
+
+test('an untidy model of 3,073 capabilities: few findings, true numbers, and the fixes repair it', () => {
+  let model = untidy()
+  const total = (m) => createAtlas(m).leaves.reduce((a, l) => a + (l.data.cost ?? 0), 0)
+  const list = checkModel(model)
+  assert.deepEqual(
+    list.map((f) => f.key),
+    [
+      'far-value:cost',
+      'owner-names:owner',
+      'no-owner:owner',
+      'text-in-numbers:maturity',
+      'no-value:maturity',
+      'spaces',
+      'long-name',
+    ],
+  )
+  const bank = createAtlas(samples.find(([n]) => n === 'universal-bank')[1])
+  const right = bank.leaves.reduce((a, l) => a + l.data.spend, 0)
+  assert.match(
+    list[0].why,
+    new RegExp('and ' + right.toLocaleString('en-GB', { maximumFractionDigits: 2 })),
+  )
+  for (const key of ['far-value', 'owner-names', 'no-owner', 'text-in-numbers', 'spaces'])
+    model = applyEdits(model, find(model, key).fixes[0].edits)
+  assert.ok(Math.abs(total(model) - right) < 0.01)
+  assert.deepEqual(codes(model), ['no-value:maturity', 'long-name'])
+  assert.equal(new Set(createAtlas(model).leaves.map((l) => l.data.owner)).size, 4)
 })
 
 // The options -------------------------------------------------------------------------------------------

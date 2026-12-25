@@ -134,20 +134,32 @@ export interface NameForm {
   /** A word such as `of`, or a comma, permits another order of the words. */
   free: boolean
 }
-/** `forms` keeps the words of a model, because it has each word many times. */
-export function formOf(name: string, forms = new Map<string, string>()): NameForm {
-  const form = (w: string) => {
-    let f = forms.get(w)
-    if (f === undefined) forms.set(w, (f = plainWord(w)))
+/** Add a value to the list of a key. */
+export function put<K, V>(map: Map<K, V[]>, key: K, value: V) {
+  const list = map.get(key)
+  if (list) list.push(value)
+  else map.set(key, [value])
+}
+
+/** The forms of the names of one model. It keeps each one, because a model has the same words many times. */
+export class Forms {
+  private readonly words = new Map<string, string>()
+  private readonly names = new Map<string, NameForm>()
+
+  word(w: string) {
+    let f = this.words.get(w)
+    if (f === undefined) this.words.set(w, (f = plainWord(w)))
     return f
   }
-  const raw = nameKey(name.replace(numbering, '')).split(' ').filter(Boolean)
-  const words = raw.filter((w) => !small.has(w)).map(form)
-  return {
-    words,
-    raw,
-    key: [...words].sort().join(' '),
-    free: name.includes(',') || raw.some((w) => small.has(w)),
+  of(name: string): NameForm {
+    let f = this.names.get(name)
+    if (!f) {
+      const raw = nameKey(name.replace(numbering, '')).split(' ').filter(Boolean)
+      const words = raw.filter((w) => !small.has(w)).map((w) => this.word(w))
+      const free = name.includes(',') || words.length < raw.length
+      this.names.set(name, (f = { words, raw, key: [...words].sort().join(' '), free }))
+    }
+    return f
   }
 }
 
@@ -192,9 +204,7 @@ export function slips(words: Iterable<string>): [string, string][] {
   for (const w of all)
     for (let i = 0; i <= w.length; i++) {
       const key = i === w.length ? w : w.slice(0, i) + w.slice(i + 1)
-      const list = less.get(key)
-      if (!list) less.set(key, [w])
-      else if (list.at(-1) !== w) list.push(w)
+      if (less.get(key)?.at(-1) !== w) put(less, key, w)
     }
   const seen = new Set<string>()
   const out: [string, string][] = []
@@ -220,17 +230,15 @@ export interface Likeness {
  * Groups of names that are not the same, but that are probably one thing: another form, another order of the
  * words, another word for the same, or a typing error. `count` is how many times each name is there.
  */
-export function likeNames(count: ReadonlyMap<string, number>): Likeness[] {
-  // Two names with the same key are the same name, so one of them is sufficient.
-  const first = new Map<string, string>()
+export function likeNames(count: ReadonlyMap<string, number>, all = new Forms()): Likeness[] {
+  // Two names with the same words are the same name, so one of them is sufficient.
+  const taken = new Set<string>()
   const forms = new Map<string, NameForm>()
-  const known = new Map<string, string>()
   for (const name of count.keys()) {
-    const key = nameKey(name)
-    if (!key || first.has(key)) continue
-    const form = formOf(name, known)
-    if (!form.words.length) continue
-    first.set(key, name)
+    const form = all.of(name)
+    const key = form.raw.join(' ')
+    if (!form.words.length || taken.has(key)) continue
+    taken.add(key)
     forms.set(name, form)
   }
   const usual = new Map<string, number>()
@@ -253,38 +261,22 @@ export function likeNames(count: ReadonlyMap<string, number>): Likeness[] {
     for (const [name, f] of forms) {
       const key = keyOf(f)
       if (!key) continue
-      const list = by.get(key)
-      if (!list) by.set(key, [name])
-      else {
-        for (const o of list) if (free || sameOrder(forms.get(o)!, f)) join(o, name, how)
-        list.push(name)
-      }
+      for (const o of by.get(key) ?? []) if (free || sameOrder(forms.get(o)!, f)) join(o, name, how)
+      put(by, key, name)
     }
     return by
   }
   const byKey = each((f) => f.key, 'form')
   // `Back office` and `Backoffice`.
   each((f) => (f.words.join('').length > 5 ? f.words.join('') : null), 'form', true)
-  const synonym = (w: string) => other[w] ?? w
-  each((f) => (f.words.some((w) => w in other) ? null : f.key), 'word')
-  const meant = new Map<string, string[]>()
-  for (const [name, f] of forms) {
-    const key = f.words.map(synonym).join(' ')
-    meant.set(key, [...(meant.get(key) ?? []), name])
-  }
-  for (const list of meant.values()) for (const n of list.slice(1)) join(list[0], n, 'word')
+  each((f) => f.words.map((w) => other[w] ?? w).join(' '), 'word', true)
 
   // A typing error is in one word, and all other words are the same. Each word is there as it is written and in its
   // one form: `proramme` is near `programme`, but not near `program`.
   const words = new Map<string, string[]>()
-  for (const [name, f] of forms)
-    for (const w of new Set([...f.words, ...f.raw])) {
-      const list = words.get(w)
-      if (list) list.push(name)
-      else words.set(w, [name])
-    }
-  const one = (w: string) => known.get(w) ?? w
+  for (const [name, f] of forms) for (const w of new Set([...f.words, ...f.raw])) put(words, w, name)
   for (const [a, b] of slips(words.keys())) {
+    const one = (w: string) => all.word(w)
     if (one(a) === one(b)) continue
     const [rare, often] = words.get(a)!.length <= words.get(b)!.length ? [a, b] : [b, a]
     if (words.get(rare)!.length > 2) continue
@@ -300,7 +292,7 @@ export function likeNames(count: ReadonlyMap<string, number>): Likeness[] {
   const groups = new Map<string, string[]>()
   for (const name of forms.keys()) {
     const t = top(name)
-    if (t !== name || why.has(name)) groups.set(t, [...(groups.get(t) ?? []), name])
+    if (t !== name || why.has(name)) put(groups, t, name)
   }
   /** A name with a typing error has a word that is nowhere else. */
   const rank = (n: string) => Math.min(...forms.get(n)!.raw.map((w) => (w in longer ? 0 : usual.get(w)!)))
@@ -342,6 +334,8 @@ export type Style = 'sentence' | 'title' | 'upper' | 'lower'
 const letters = /\p{L}/u
 const isUpper = (w: string) => letters.test(w) && w === w.toUpperCase() && w !== w.toLowerCase()
 const starts = (w: string) => isUpper(w[0] ?? '')
+/** These stay small in a name with a capital in each word, as in `Check-out`. */
+const quiet = new Set([...small, 'in', 'to', 'on', 'or', 'out', 'up', 'off', 'by', 'with', 'from'])
 const parts = (name: string) => name.split(/([^\p{L}\p{N}'’]+)/u)
 const known = written(
   'IT HR AI API ATM CRM ERP KYC AML ESG IAM SIM VAT EU UK US B2B B2C PR IP TV GDPR SAP ID',
@@ -355,7 +349,7 @@ export function styleOf(name: string): Style | null {
   if (isUpper(text))
     return all.length > 1 ? (text.length > 5 ? 'upper' : null) : text.length > 6 ? 'upper' : null
   if (!starts(all[0])) return text === text.toLowerCase() && !/^\p{Ll}\p{Lu}/u.test(name) ? 'lower' : null
-  const rest = all.slice(1).filter((w) => !small.has(w.toLowerCase()) && !isUpper(w) && w.length > 2)
+  const rest = all.slice(1).filter((w) => !quiet.has(w.toLowerCase()) && !isUpper(w) && w.length > 2)
   if (!rest.length) return null
   if (rest.every((w) => w === w.toLowerCase())) return 'sentence'
   return rest.every(starts) ? 'title' : null
@@ -388,7 +382,7 @@ export function restyle(name: string, to: 'sentence' | 'title', proper: Readonly
       if (isUpper(w) && w.length > 1 && (shout ? known.has(w) || !/[AEIOUYÆØÅÄÖÜ]/.test(w) : w.length < 6))
         return w
       if (!shout && /\p{Ll}\p{Lu}/u.test(w)) return w
-      const up = first || (to === 'title' && !small.has(low) && !['in', 'to', 'on', 'or'].includes(low))
+      const up = first || (to === 'title' && !quiet.has(low))
       return up ? w[0].toUpperCase() + low.slice(1) : low
     })
     .join('')
@@ -405,22 +399,13 @@ const work =
 const project = /^(?:Project|Programme|Program|Projekt)\s+(\p{Lu}.*|\d.*)$/u
 const changing =
   /^(?:migration|roll-?out|implementation|introduction|replacement) (?:of|to)\b|\b(?:phase|wave|release) \d+$|\b(?:poc|proof of concept|go-live)$/i
-/** Only words that are always a verb. `Conduct risk`, `Issue management` and `Update service` are not steps. */
-const verbs =
-  written(`approve create send receive enter submit delete verify validate calculate prepare collect notify
-  assign confirm investigate negotiate identify define determine perform execute provide ensure obtain manage develop
-  deliver maintain establish evaluate assess analyse analyze resolve reconcile configure implement`)
-
 /** What a name probably is, when it is not a capability. Most names give no answer, and that is good. */
-export function notCapability(name: string): 'system' | 'unit' | 'project' | 'step' | null {
+export function notCapability(name: string): 'system' | 'department' | 'project' | null {
   if (brands.test(name)) return 'system'
-  if (unit.test(name)) return 'unit'
+  if (unit.test(name)) return 'department'
   const after = project.exec(name)?.[1]
   if (after && !work.test(after) && !activity.test(after)) return 'project'
-  if (changing.test(name) || /\b20[2-4]\d\b/.test(name)) return 'project'
-  const [first, second] = nameKey(name).split(' ')
-  // A verb and then the thing that it is done to.
-  if (second && verbs.has(first)) return 'step'
+  if (changing.test(name)) return 'project'
   return null
 }
 

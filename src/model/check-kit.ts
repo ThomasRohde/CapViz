@@ -1,7 +1,9 @@
+import { nameKey } from './alike.js'
 import type { Atlas } from './atlas.js'
+import { Forms } from './check-names.js'
 import type { CheckCase, CheckCode, CheckFix, CheckLevel, CheckPlace, CheckStep } from './check.js'
 import type { Edit } from './edit.js'
-import type { Measure, ModelInput, Node } from './types.js'
+import type { Measure, ModelInput, Node, StepInput } from './types.js'
 
 /** One kind of fault, with all its cases. The words come later, because a person can take cases out. */
 export interface Draft {
@@ -12,8 +14,9 @@ export interface Draft {
   /** What a person must see first in its level. */
   weight: number
   cases: CheckCase[]
-  title(cases: readonly CheckCase[], count: number): string
+  title(count: number, cases: readonly CheckCase[]): string
   why: string | ((cases: readonly CheckCase[]) => string)
+  /** For all cases together. A finding with one case has the fixes of this case. */
   fixes?(cases: readonly CheckCase[]): (CheckFix | null)[]
   where?: CheckPlace[]
 }
@@ -21,15 +24,19 @@ export interface Draft {
 export const filled = (v: unknown) =>
   v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length)
 export const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+/** The capability that an item of a set names. */
+export const target = (c: string | StepInput) => (typeof c === 'string' ? c : c?.capability)
 
 const usual = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 })
 const tiny = new Intl.NumberFormat('en-GB', { maximumSignificantDigits: 3 })
 /** A number as a person writes it. A small one keeps the digits that tell something. */
 export const number = (v: number) => (Math.abs(v) >= 1 || v === 0 ? usual : tiny).format(v)
+/** `1 name has` or `3 names have`. */
 export const many = (n: number, one: string, more = one + 's') => number(n) + ' ' + (n === 1 ? one : more)
 export const caps = (n: number) => many(n, 'capability', 'capabilities')
-/** The verb that goes with a count. */
 export const verb = (n: number, one: string, more: string) => (n === 1 ? one : more)
+/** `all 14`, or `9 of them`. */
+export const share = (n: number, all: number) => (n === all ? 'all ' + number(n) : number(n) + ' of them')
 
 /** A name with a comma needs quotes in a list. */
 const quoted = (s: string) => (s.includes(',') || s !== s.trim() ? '"' + s + '"' : s)
@@ -40,24 +47,9 @@ export function listed(names: readonly string[], most = 4) {
   return shown.length < 2 ? (shown[0] ?? '') : shown.slice(0, -1).join(', ') + ' and ' + shown.at(-1)
 }
 
-/** Put the fixes of the cases together, one after the other. */
-export function together(
-  label: string,
-  cases: readonly CheckCase[],
-  pick = (c: CheckCase) => c.fixes[0] as CheckFix | undefined,
-): CheckFix | null {
-  const own = cases.map(pick).filter((f) => f !== undefined)
-  if (!own.length) return null
-  const steps = own.flatMap((f) => f.steps ?? [])
-  return {
-    label,
-    edits: own.flatMap((f) => f.edits),
-    cases: own.length,
-    ...(steps.length && { steps }),
-  }
-}
+export const step = (n: Node, from: unknown, to?: unknown) => ({ id: n.id, name: n.name, from, to })
 
-/** One new value for one capability, with what it was. */
+/** One new value for one or more capabilities, with what it was. */
 export const change = (
   label: string,
   steps: readonly (CheckStep & { id: string })[],
@@ -69,6 +61,25 @@ export const change = (
   steps: [...steps],
 })
 
+/** One fix for two or more cases: the fixes of the cases, one after the other. */
+export function together(
+  label: string,
+  cases: readonly CheckCase[],
+  pick = (c: CheckCase) => c.fixes[0] as CheckFix | undefined,
+): CheckFix | null {
+  const own = cases.map(pick).filter((f) => f !== undefined)
+  if (own.length < 2) return null
+  const steps = own.flatMap((f) => f.steps ?? [])
+  return {
+    label,
+    edits: own.flatMap((f) => f.edits),
+    cases: own.length,
+    ...(steps.length && { steps }),
+  }
+}
+/** The fix that only writes values, and does not make one capability of two. */
+export const writes = (c: CheckCase) => c.fixes.find((f) => f.edits.every((e) => e.do === 'set'))
+
 /** The model with the facts that many checks need. */
 export class Look {
   readonly atlas: Atlas
@@ -77,6 +88,7 @@ export class Look {
   readonly leaves: readonly Node[]
   readonly numbers: Measure[]
   readonly sums: Measure[]
+  readonly forms = new Forms()
   private readonly deeper = new Map<string, Set<Node>>()
   private readonly keys = new Map<Node, string>()
 
@@ -95,6 +107,16 @@ export class Look {
   node(id: string) {
     return this.atlas.find(id)
   }
+  /** The key of the name of a capability. */
+  key(n: Node) {
+    let k = this.keys.get(n)
+    if (k === undefined) this.keys.set(n, (k = nameKey(n.name)))
+    return k
+  }
+  /** The capability of a case that is about one. */
+  first(c: CheckCase) {
+    return this.atlas.find(c.ids[0])!
+  }
   /** The capability has a value of its own. */
   own(n: Node, key: string) {
     return filled(n.data[key])
@@ -110,23 +132,17 @@ export class Look {
     }
     return set.has(n)
   }
-  /** The last capabilities with a value: nothing below them has one. */
+  /** The last capabilities with a number: nothing below them has one. */
   ends(key: string) {
-    return this.nodes.filter((n) => this.own(n, key) && !this.below(n, key))
+    return this.nodes.filter((n) => isNumber(n.data[key]) && !this.below(n, key))
   }
-  /** Keep a slow text of a capability. */
-  keyOf(n: Node, make: (n: Node) => string) {
-    let k = this.keys.get(n)
-    if (k === undefined) this.keys.set(n, (k = make(n)))
-    return k
+  /** The words for a count of leaves. */
+  get lowest() {
+    return this.atlas.levels.length > 1 ? ' at the lowest level' : ''
   }
   /** `in Payments`, or `at the top level`. */
   place(n: Node) {
     return n.parent ? 'in ' + n.parent.name : 'at the top level'
-  }
-  inside(n: Node, above: Node) {
-    for (let p = n.parent; p; p = p.parent) if (p === above) return true
-    return false
   }
   /** Leave out what is inside another capability of the list. */
   apart(list: readonly Node[]) {
@@ -140,7 +156,7 @@ export class Look {
    * The same leaves with as few names as possible: a capability stands for its leaves when all of them are in the
    * list.
    */
-  short(leaves: readonly Node[]): { node: Node; leaves: Node[] }[] {
+  short(leaves: readonly Node[]): { node: Node; leaves: readonly Node[] }[] {
     const all = new Set(leaves)
     const full = new Map<Node, boolean>()
     const whole = (n: Node): boolean => {
@@ -148,18 +164,15 @@ export class Look {
       if (v === undefined) full.set(n, (v = n.children.length ? n.children.every(whole) : all.has(n)))
       return v
     }
-    const out: { node: Node; leaves: Node[] }[] = []
-    const seen = new Set<Node>()
+    const tops = new Set<Node>()
     for (const l of leaves) {
       let top = l
       while (top.parent && whole(top.parent)) top = top.parent
-      if (seen.has(top)) continue
-      seen.add(top)
-      out.push({ node: top, leaves: top.children.length ? top.leaves : [top] })
+      tops.add(top)
     }
-    return out
+    return [...tops].map((node) => ({ node, leaves: node.children.length ? node.leaves : [node] }))
   }
-  /** How many of these leaves each domain has, the most first. */
+  /** How many of these leaves each domain has. The domain with the largest part of its leaves is first. */
   places(leaves: readonly Node[]): CheckPlace[] {
     const count = new Map<Node, number>()
     for (const l of leaves) count.set(l.domain, (count.get(l.domain) ?? 0) + 1)

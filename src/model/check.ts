@@ -2,6 +2,7 @@ import { Atlas, createAtlas } from './atlas.js'
 import { dataChecks } from './check-data.js'
 import { Look } from './check-kit.js'
 import type { Draft } from './check-kit.js'
+import { listChecks } from './check-lists.js'
 import { treeChecks } from './check-tree.js'
 import type { Edit } from './edit.js'
 import type { AtlasInput } from './types.js'
@@ -15,53 +16,39 @@ export type CheckLevel = 'wrong' | 'missing' | 'advice'
 export type CheckCode =
   // A picture or a number is not true
   | 'far-value'
-  | 'sum-differs'
   | 'owner-names'
+  | 'sum-differs'
   | 'same-name-here'
   | 'copy'
   | 'outside-scale'
-  | 'many-owners'
-  | 'unreadable'
   | 'link-to-nothing'
   | 'item-to-nothing'
-  | 'link-inside'
-  | 'link-twice'
   | 'date-future'
   | 'list-names'
   // A fact is not there
   | 'no-owner'
   | 'no-value'
-  | 'no-target'
-  | 'no-system'
   | 'text-in-numbers'
-  | 'text-in-dates'
-  | 'words-for-numbers'
   | 'empty-item'
   | 'empty-name'
   // Advice
   | 'same-name'
   | 'almost-same-name'
-  | 'spelling'
-  | 'not-a-capability'
-  | 'same-as-parent'
-  | 'only-child'
-  | 'uneven-depth'
-  | 'uneven-size'
-  | 'no-levels'
   | 'outlier'
-  | 'parent-outside'
+  | 'no-levels'
+  | 'not-a-capability'
+  | 'many-owners'
+  | 'same-as-parent'
+  | 'uneven-depth'
+  | 'spelling'
+  | 'only-child'
   | 'target-below'
-  | 'same-value'
-  | 'owner-above'
-  | 'no-owners'
-  | 'names-only'
-  | 'link-both'
+  | 'uneven-size'
   | 'date-old'
-  | 'no-date'
-  | 'long-name'
+  | 'number-in-name'
   | 'capitals'
   | 'spaces'
-  | 'number-in-name'
+  | 'long-name'
   | 'file-notes'
 
 /** What a fix changes, for a person who wants to see it first. An absent `to` means that the value goes away. */
@@ -136,22 +123,20 @@ export const checkKey = (finding: Pick<CheckFinding, 'key'>, item?: Pick<CheckCa
   item ? finding.key + '\n' + item.key : finding.key
 
 const levels: readonly CheckLevel[] = ['wrong', 'missing', 'advice']
-const size = (cases: readonly CheckCase[]) => cases.reduce((a, c) => a + (c.count ?? 1), 0)
+const keyOf = (d: Draft) => d.code + (d.of ? ':' + d.of : '')
 
 function finish(d: Draft, cases: CheckCase[], all: boolean): CheckFinding {
-  const count = size(cases)
-  // A finding with one case has the fixes of this case.
-  const fixes = (d.fixes?.(cases) ?? []).filter((f) => f !== null)
+  const count = cases.reduce((a, c) => a + (c.count ?? 1), 0)
   return {
-    key: d.code + (d.of ? ':' + d.of : ''),
+    key: keyOf(d),
     code: d.code,
     level: d.level,
-    title: d.title(cases, count),
+    title: d.title(count, cases),
     why: typeof d.why === 'string' ? d.why : d.why(cases),
     count,
     ids: [...new Set(cases.flatMap((c) => c.ids))],
     cases,
-    fixes: fixes.length || cases.length !== 1 ? fixes : cases[0].fixes,
+    fixes: cases.length === 1 ? cases[0].fixes : (d.fixes?.(cases) ?? []).filter((f) => f !== null),
     ...(all && d.where?.length ? { where: d.where } : {}),
   }
 }
@@ -165,13 +150,13 @@ export function checkModel(model: Atlas | AtlasInput, options: CheckOptions = {}
   const atlas = (model instanceof Atlas ? model : createAtlas(model)).full
   const drafts = atlas.memo('check', () => {
     const look = new Look(atlas)
-    return [...dataChecks(look), ...treeChecks(look)]
+    return [...dataChecks(look), ...listChecks(look), ...treeChecks(look)]
       .filter((d) => d.cases.length)
       .sort((a, b) => levels.indexOf(a.level) - levels.indexOf(b.level) || b.weight - a.weight)
   })
   const ignore = new Set(options.ignore)
   return drafts.flatMap((d) => {
-    const key = d.code + (d.of ? ':' + d.of : '')
+    const key = keyOf(d)
     const out = (c: CheckCase) => ignore.has(key) || ignore.has(checkKey({ key }, c))
     const cases =
       ignore.size || options.ignored ? d.cases.filter((c) => out(c) === !!options.ignored) : d.cases
