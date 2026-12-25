@@ -311,7 +311,10 @@ function rank(column: string): number {
 function numbered(column: string): number {
   const m = /(?:^|[^\p{L}])(?:l|level|lvl|tier|niveau|ebene|stufe|nivå)[\s_-]*(\d)(?!\d)/iu.exec(column)
   const near =
-    m ?? /^(?:business)?(?:capability)?(?:level|lvl|tier|niveau|ebene|stufe|nivå|l)(\d)(?!\d)/i.exec(plain(column))
+    m ??
+    /^(?:business)?(?:capability)?(?:level|lvl|tier|niveau|ebene|stufe|nivå|l)(\d)(?!\d)/i.exec(
+      plain(column),
+    )
   if (!near) return NaN
   const rest = (m ? column : plain(column)).replace(near[0], ' ')
   return !plain(rest) || rank(rest) ? Number(near[1]) : NaN

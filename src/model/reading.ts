@@ -119,7 +119,9 @@ export function planOf(reading: Reading): ReadingPlan {
   const open = reading.questions.filter((q) => q.choices.length > 1)
   const kind = (q: Question) => q.id.slice(q.id.lastIndexOf('.') + 1)
   const sheets = own<SheetUse>()
-  const free = new Set(open.filter((q) => kind(q).startsWith('sheets:')).flatMap((q) => q.examples.map((e) => e.from)))
+  const free = new Set(
+    open.filter((q) => kind(q).startsWith('sheets:')).flatMap((q) => q.examples.map((e) => e.from)),
+  )
   for (const s of reading.sheets) if (!s.hidden && !free.has(s.name)) sheets[s.name] = s.use
   const columns: NonNullable<ReadingPlan['columns']> = own()
   for (const { sheet, name, use, level, role } of reading.columns) {
@@ -132,7 +134,9 @@ export function planOf(reading: Reading): ReadingPlan {
     )
     if (other) continue
     const asked = open.some(
-      (q) => kind(q).startsWith('role:') && q.examples.some((e) => e.from === name && (e.where ?? q.sheet ?? '') === sheet),
+      (q) =>
+        kind(q).startsWith('role:') &&
+        q.examples.some((e) => e.from === name && (e.where ?? q.sheet ?? '') === sheet),
     )
     const roles = ['number', 'category', 'date', 'items'].includes(use) && !asked
     ;(columns[sheet] ??= own())[name] = {

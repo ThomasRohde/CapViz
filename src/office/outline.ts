@@ -55,7 +55,13 @@ export class Outline {
   constructor(readonly tree: Tree) {
     let commas = 0
     const visit = (n: CapabilityInput, parent: Place | undefined): Place => {
-      const place: Place = { id: n.id!, name: n.name, depth: (parent?.depth ?? 0) + 1, parent, children: [] }
+      const place: Place = {
+        id: n.id!,
+        name: n.name,
+        depth: (parent?.depth ?? 0) + 1,
+        parent,
+        children: [],
+      }
       this.places.set(place.id, place)
       push(this.names, plain(place.name), place)
       if (tree.coded) push(this.codes, codeKey(place.id), place)
@@ -144,7 +150,7 @@ export class Outline {
       const pieces = text.split(',')
       let found = false
       const here: typeof out = []
-      for (let i = 0; i < pieces.length;) {
+      for (let i = 0; i < pieces.length; ) {
         let end = Math.min(pieces.length, i + this.commas + 1)
         let next: readonly Place[] = []
         // The longest name first, so that `Cards, wallets` stays one name.
@@ -265,13 +271,15 @@ export class Outline {
         inner.add(p.id)
         const total = p.children.reduce((a, c) => a + sum(c), 0)
         if (Math.abs(total - mine) <= Math.max(0.02, Math.abs(mine) * 0.005)) same++
-        else if (examples.length < 5) examples.push({ from: number(mine), to: number(total), where: p.name })
+        else if (examples.length < 5)
+          examples.push({ from: number(mine), to: number(total), where: p.name })
       }
       return below || mine !== undefined
     }
     this.roots.forEach((r) => visit(r, false))
     if (!inner.size) return undefined
-    const without = (out: ReadonlySet<string>) => values.map((v, i) => (out.has(ids[i] ?? '') ? undefined : v))
+    const without = (out: ReadonlySet<string>) =>
+      values.map((v, i) => (out.has(ids[i] ?? '') ? undefined : v))
     return { count: inner.size, same, lowest: without(inner), highest: without(hidden), examples }
   }
 }
@@ -317,7 +325,9 @@ export function repeatsTree(table: Table, x: number, outline: Outline): boolean 
   const word = plain(table.headings[x].base)
   const level = /^(?:l|level|lvl|tier|niveau|ebene|stufe)(\d)/.exec(word)
   const kind =
-    /^(level|lvl|depth|tier|capabilitylevel|hierarchylevel|levelnumber|levelno|niveau|ebene|nivå)$/.test(word)
+    /^(level|lvl|depth|tier|capabilitylevel|hierarchylevel|levelnumber|levelno|niveau|ebene|nivå)$/.test(
+      word,
+    )
       ? 'level'
       : /^(path|fullpath|fullname)$/.test(word)
         ? 'path'

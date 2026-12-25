@@ -51,15 +51,22 @@ export interface Joining {
 export function lookupWords(sheets: readonly Sheet[]): ReadonlySet<string> {
   const out = new Set<string>()
   for (const { rows } of sheets)
-    if (rows.length <= 60) for (const row of rows) for (const c of row) if (c && c.length < 40) out.add(c.trim())
+    if (rows.length <= 60)
+      for (const row of rows) for (const c of row) if (c && c.length < 40) out.add(c.trim())
   return out
 }
 
 /** What a column of an item or of a link is for: `End of support` is the end, and `TIME` is the state. */
 const properties: readonly [string, RegExp][] = [
-  ['end', /^(end|finish|until|retire|expir|sunset|slut|ende\b|bis\b|udløb)|\bend(s| date| of)?\b|end of|go-?live/i],
+  [
+    'end',
+    /^(end|finish|until|retire|expir|sunset|slut|ende\b|bis\b|udløb)|\bend(s| date| of)?\b|end of|go-?live/i,
+  ],
   ['start', /^(start|begin|from|since|introduced|live|beginn|fra\b|von\b)|\bstart\b/i],
-  ['state', /^(time|state|status|life ?cycle|disposition|lebenszyklus|livscyklus)\b|\b(status|state|life ?cycle)$/i],
+  [
+    'state',
+    /^(time|state|status|life ?cycle|disposition|lebenszyklus|livscyklus)\b|\b(status|state|life ?cycle)$/i,
+  ],
   ['layer', /^(layer|tier|lag|schicht|ebene)$/i],
   ['color', /^(colou?r|farve|farbe)$/i],
 ]
@@ -86,11 +93,21 @@ export function connect(given: Joining) {
   collect(model.roots)
 
   const groups: Group[] = Object.entries(model.sets ?? {}).map(([id, set]) => {
-    const items = set.items.map((i): Made => ({
-      item: { ...i, name: i.name },
-      on: new Map(i.capabilities?.map((c) => (typeof c === 'string' ? [c, {}] : [c.capability, { ...c }]))),
-    }))
-    return { id, label: set.label ?? id, role: set.role, items, by: new Map(items.map((i) => [sameKey(i.item.name), i])) }
+    const items = set.items.map(
+      (i): Made => ({
+        item: { ...i, name: i.name },
+        on: new Map(
+          i.capabilities?.map((c) => (typeof c === 'string' ? [c, {}] : [c.capability, { ...c }])),
+        ),
+      }),
+    )
+    return {
+      id,
+      label: set.label ?? id,
+      role: set.role,
+      items,
+      by: new Map(items.map((i) => [sameKey(i.item.name), i])),
+    }
   })
   const before = groups.length
   /** The columns of the sheets with values that are in the model now. */
@@ -129,13 +146,19 @@ export function connect(given: Joining) {
     const { table } = side
     const sheet = table.sheet.name
     const prefix = slug(sheet) + '.'
-    const uses = new Map<number, { use: ColumnReading['use']; says: string; role?: string; key?: string; unit?: string }>()
+    const uses = new Map<
+      number,
+      { use: ColumnReading['use']; says: string; role?: string; key?: string; unit?: string }
+    >()
     const use = (xs: readonly number[], what: ColumnReading['use'], says: string) =>
       xs.forEach((x) => uses.set(x, { use: what, says }))
     takeTotals(table, shape.name < 0 ? 0 : shape.name)
     const done = (says: string, more: Partial<SheetReading> = {}): SheetReading => {
       table.names.forEach((_, x) =>
-        columns.push({ ...describe(table, x, sheet), ...(uses.get(x) ?? { use: 'skip', says: 'not in the model' }) }),
+        columns.push({
+          ...describe(table, x, sheet),
+          ...(uses.get(x) ?? { use: 'skip', says: 'not in the model' }),
+        }),
       )
       return { name: sheet, use: shape.use, rows: table.lines.length, says, ...more }
     }
@@ -144,7 +167,11 @@ export function connect(given: Joining) {
     const from = shape.use === 'links' && shape.from.length ? resolve(side, [shape.from]) : undefined
     const on = resolve(side, shape.capability)
     if (from) use(shape.from, 'from', 'the capability that supplies')
-    use(shape.capability.flat(), from ? 'to' : 'capability', from ? 'the capability that needs it' : 'the capabilities of each row')
+    use(
+      shape.capability.flat(),
+      from ? 'to' : 'capability',
+      from ? 'the capability that needs it' : 'the capabilities of each row',
+    )
     use(shape.marks, 'mark', shape.heads ? 'one capability' : 'one item')
     settle(given, prefix, table, [...(from ?? []), ...on], from && ((y) => [from[y], on[y]]))
     const placed = on.map((list) => [...new Set(list.flatMap((n) => n.places))])
@@ -176,7 +203,9 @@ export function connect(given: Joining) {
       ask,
       note: (message) => say(sheet + ', ' + message),
       prefix,
-      who: (y) => (shape.name >= 0 ? table.lines[y].cells[shape.name] : placed[y]?.[0]?.name) || 'Row ' + (table.lines[y].row + 1),
+      who: (y) =>
+        (shape.name >= 0 ? table.lines[y].cells[shape.name] : placed[y]?.[0]?.name) ||
+        'Row ' + (table.lines[y].row + 1),
       total,
       agree: () => ({ good: 0, all: 0 }),
       ...(isValues ? { upper: (values: Numbers) => outline.upper(values, ids) } : {}),
@@ -228,8 +257,13 @@ export function connect(given: Joining) {
       }
       known.push(...found)
       tellEmpty(ask, empty, sheet, prefix)
-      ids.forEach((id, y) => id !== undefined && id !== '__proto__' && ((rows[sheet] ??= {})[id] ??= table.lines[y].row + 1))
-      return done(`${many(found.filter((c) => c.use !== 'skip').length, 'more column')} for ${many(new Set(ids.filter(Boolean)).size, 'capability', 'capabilities')}`)
+      ids.forEach(
+        (id, y) =>
+          id !== undefined && id !== '__proto__' && ((rows[sheet] ??= {})[id] ??= table.lines[y].row + 1),
+      )
+      return done(
+        `${many(found.filter((c) => c.use !== 'skip').length, 'more column')} for ${many(new Set(ids.filter(Boolean)).size, 'capability', 'capabilities')}`,
+      )
     }
 
     // Each other column is a part of an item or of a link: its start, its end, its state, or a value of its own.
@@ -256,13 +290,19 @@ export function connect(given: Joining) {
           const cell = cellOf(table, l, x)
           const a = cell.text && !isEmpty(cell.text) ? amountOf(cell, '.') : undefined
           const own = a && !a.word && !a.currency && !a.percent && !a.size
-          if (!own && cell.text && !isEmpty(cell.text)) empty.push({ column: table.names[x], text: cell.text, count: 1 })
+          if (!own && cell.text && !isEmpty(cell.text))
+            empty.push({ column: table.names[x], text: cell.text, count: 1 })
           return own ? Number((a.value * (a.hours ?? h.about.hours ?? 1)).toPrecision(12)) : undefined
         })
         if (read.some((v) => v !== undefined)) {
           props.add('delay')
           parts.push({ key: 'delay', values: read })
-          uses.set(x, { use: 'number', role: 'delay', key: 'delay', says: 'the hours until the customer stops' })
+          uses.set(x, {
+            use: 'number',
+            role: 'delay',
+            key: 'delay',
+            says: 'the hours until the customer stops',
+          })
           continue
         }
       }
@@ -276,7 +316,9 @@ export function connect(given: Joining) {
         wanted === 'start' || wanted === 'end'
           ? c.use === 'date'
           : wanted === 'state'
-            ? wish?.role !== undefined || texts.some((v) => severity(v) > 0) || /status|state|time/i.test(h.base)
+            ? wish?.role !== undefined ||
+              texts.some((v) => severity(v) > 0) ||
+              /status|state|time/i.test(h.base)
             : wanted === 'color'
               ? texts.length > 0 && texts.every((v) => /^#[0-9a-f]{3,6}$/i.test(v))
               : ['layer', 'weight', 'kind'].includes(wanted)
@@ -284,13 +326,22 @@ export function connect(given: Joining) {
       if (own) props.add(own)
       // The unit has no other place in an item, so it stays in the name.
       const key = own || (c.measure?.unit ? table.names[x] : c.key)
-      parts.push({ key, values: own === 'state' || own === 'kind' ? c.values.map((v) => v && String(v)) : c.values })
+      parts.push({
+        key,
+        values: own === 'state' || own === 'kind' ? c.values.map((v) => v && String(v)) : c.values,
+      })
       if (c.role && !['cost', 'people'].includes(c.role)) {
         c.says = c.says.replace(', as ' + c.role, '')
         delete c.role
       }
       tell(c, { key, ...(own ? { role: own } : {}) })
-      const says = { start: 'the start', end: 'the end', state: 'the state', layer: 'the layer', color: 'the colour' }[own]
+      const says = {
+        start: 'the start',
+        end: 'the end',
+        state: 'the state',
+        layer: 'the layer',
+        color: 'the colour',
+      }[own]
       if (says) uses.get(x)!.says += ', as ' + says
     }
     tellEmpty(ask, empty, sheet, prefix)
@@ -303,7 +354,9 @@ export function connect(given: Joining) {
         links.push({
           from: one.id,
           to: two.id,
-          ...Object.fromEntries(parts.flatMap((p) => (p.values[y] === undefined ? [] : [[p.key, p.values[y]]]))),
+          ...Object.fromEntries(
+            parts.flatMap((p) => (p.values[y] === undefined ? [] : [[p.key, p.values[y]]])),
+          ),
           ...more,
         })
       }
@@ -326,11 +379,19 @@ export function connect(given: Joining) {
 
     // Items: a row for each item, a row for each pair, or a matrix.
     // `App ID` on a sheet with pairs tells that these are apps.
-    const heading = shape.name >= 0 ? table.headings[shape.name].base.replace(/[\s_-]*(id|code|ref|key|nr|no)\.?$/i, '') : ''
+    const heading =
+      shape.name >= 0
+        ? table.headings[shape.name].base.replace(/[\s_-]*(id|code|ref|key|nr|no)\.?$/i, '')
+        : ''
     const crossed = shape.marks.length > 0 && !shape.heads
-    const names = crossed ? shape.marks.map((x) => table.headings[x].text) : table.lines.flatMap((l) => l.cells[shape.name] || [])
+    const names = crossed
+      ? shape.marks.map((x) => table.headings[x].text)
+      : table.lines.flatMap((l) => l.cells[shape.name] || [])
     const role = side.wish(shape.name)?.role ?? roleOfSheet(sheet) ?? setRole(heading)
-    const label = (setRole(sheet) && !/map|matrix/i.test(sheet)) || crossed || !setRole(heading) ? sheet : listLabel(heading)
+    const label =
+      (setRole(sheet) && !/map|matrix/i.test(sheet)) || crossed || !setRole(heading)
+        ? sheet
+        : listLabel(heading)
     const codes = shape.id >= 0 ? table.lines.flatMap((l) => l.cells[shape.id] || []) : []
     const group = groupFor([...names, ...codes], label, role || undefined)
     const mine = new Set<Made>()
@@ -370,7 +431,10 @@ export function connect(given: Joining) {
             id: prefix + 'items:same',
             sheet,
             weight: 'tell',
-            text: `${many(new Set(again).size, 'name')} on ${sheet} ${new Set(again).size === 1 ? 'has' : 'have'} more than one row with other values: ${listed([...new Set(again)].map((n) => cut(n, 40)), 3)}. CapViz keeps each row as an item`,
+            text: `${many(new Set(again).size, 'name')} on ${sheet} ${new Set(again).size === 1 ? 'has' : 'have'} more than one row with other values: ${listed(
+              [...new Set(again)].map((n) => cut(n, 40)),
+              3,
+            )}. CapViz keeps each row as an item`,
             examples: [...new Set(again)].slice(0, 5).map((n) => ({ from: n })),
             count: again.length,
             choices: [{ id: 'keep', label: 'Keep each row as an item' }],
@@ -400,7 +464,8 @@ export function connect(given: Joining) {
         if (shape.heads)
           for (const x of shape.marks) {
             const head = outline.find(table.headings[x].text)
-            if (isMarked(table.lines[y], x)) for (const p of head.slice(0, 1)) made.on.set(p.id, markOf(table.lines[y], x))
+            if (isMarked(table.lines[y], x))
+              for (const p of head.slice(0, 1)) made.on.set(p.id, markOf(table.lines[y], x))
           }
       })
     }
@@ -417,7 +482,12 @@ export function connect(given: Joining) {
         },
         'skip',
       )
-    if (shape.name >= 0) uses.set(shape.name, { use: 'name', says: 'the name of each item', ...(group.role ? { role: group.role } : {}) })
+    if (shape.name >= 0)
+      uses.set(shape.name, {
+        use: 'name',
+        says: 'the name of each item',
+        ...(group.role ? { role: group.role } : {}),
+      })
     if (shape.id >= 0) uses.set(shape.id, { use: 'id', says: 'the ID of each item' })
     const touched = new Set([...mine].flatMap((m) => [...m.on.keys()]))
     const alone = [...mine].filter((m) => !m.on.size).length
@@ -435,7 +505,12 @@ export function connect(given: Joining) {
     const table = wish === 'skip' ? undefined : tableOf(sheet)
     const count = table?.lines.length ?? sheet.rows.filter((r) => r.some(Boolean)).length
     if (!table?.lines.length) {
-      readings.push({ name: sheet.name, use: 'skip', rows: count, says: wish === 'skip' ? 'not in the model' : 'no table' })
+      readings.push({
+        name: sheet.name,
+        use: 'skip',
+        rows: count,
+        says: wish === 'skip' ? 'not in the model' : 'no table',
+      })
       continue
     }
     const side = new Side(table, outline, own(plan.columns, sheet.name))
@@ -447,14 +522,17 @@ export function connect(given: Joining) {
   for (const side of later) {
     const { table } = side
     const shape = side.shape('items')
-    const names = [shape.name, shape.id].flatMap((x) => (x < 0 ? [] : table.lines.flatMap((l) => l.cells[x] || [])))
+    const names = [shape.name, shape.id].flatMap((x) =>
+      x < 0 ? [] : table.lines.flatMap((l) => l.cells[x] || []),
+    )
     const keys = new Set(names.map(sameKey))
     const rows = table.lines.length
     const fits = groups.some((g) => {
       const same = [...keys].filter((k) => g.by.has(k)).length
       return same > 1 && same >= Math.min(g.items.length, rows) * 0.5
     })
-    if (fits && table.names.length > 1) readings.push(read(side, { ...shape, use: 'items', capability: [], marks: [] }))
+    if (fits && table.names.length > 1)
+      readings.push(read(side, { ...shape, use: 'items', capability: [], marks: [] }))
     else readings.push({ name: table.sheet.name, use: 'skip', rows, says: whySkip(table, given.table) })
   }
 
@@ -471,7 +549,11 @@ export function connect(given: Joining) {
         text: `${many(same.length, 'list')} can be the ${role}: ${listed(same.map((g) => g.label))}`,
         examples: same.map((g) => ({ from: g.label })),
         count: same.length,
-        choices: same.map((g) => ({ id: g.id, label: 'The views use ' + g.label, gives: many(g.items.length, 'item') })),
+        choices: same.map((g) => ({
+          id: g.id,
+          label: 'The views use ' + g.label,
+          gives: many(g.items.length, 'item'),
+        })),
       },
       best.id,
     )
@@ -480,7 +562,10 @@ export function connect(given: Joining) {
   const sets = Object.fromEntries(
     groups.map((g): [string, SetInput] => {
       const about = own(model.sets, g.id)
-      return [g.id, { ...about, label: g.label, ...(g.role === undefined ? {} : { role: g.role }), items: itemsOf(g) }]
+      return [
+        g.id,
+        { ...about, label: g.label, ...(g.role === undefined ? {} : { role: g.role }), items: itemsOf(g) },
+      ]
     }),
   )
   return {
@@ -499,7 +584,9 @@ export function connect(given: Joining) {
 const own = <T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined =>
   record && Object.hasOwn(record, key) ? record[key] : undefined
 
-const namesOf = (c: Column) => [...new Set(c.values.flatMap((v) => (v === undefined ? [] : String(v).split('; '))))]
+const namesOf = (c: Column) => [
+  ...new Set(c.values.flatMap((v) => (v === undefined ? [] : String(v).split('; ')))),
+]
 
 const isMarked = (line: Line, x: number) => {
   const text = line.cells[x]
@@ -528,7 +615,10 @@ function itemsOf(group: Group): ItemInput[] {
 function takeTotals(table: Table, name: number) {
   table.lines = table.lines.filter((l) => {
     const text = l.cells[name] || l.cells.find(Boolean) || ''
-    return totalOf(text) !== '' || l.cells.filter(Boolean).length > 1 + l.cells.filter((c) => /\d/.test(c)).length
+    return (
+      totalOf(text) !== '' ||
+      l.cells.filter(Boolean).length > 1 + l.cells.filter((c) => /\d/.test(c)).length
+    )
   })
 }
 
@@ -544,7 +634,9 @@ function resolve(side: Side, groups: readonly number[][]): Named[][] {
       const all = [...new Set(clear.flatMap((n) => n[0].places))]
       const good = all.filter((p) => clear.every((n) => n[0].places.some((q) => isAbove(q, p))))
       const deep = good.reduce((a, p) => Math.max(a, p.depth), 0)
-      return [{ text: clear.map((n) => n[0].text).join(' / '), places: good.filter((p) => p.depth === deep) }]
+      return [
+        { text: clear.map((n) => n[0].text).join(' / '), places: good.filter((p) => p.depth === deep) },
+      ]
     }),
   )
 }
@@ -562,17 +654,33 @@ function settle(
   const lost = all.filter((n) => !n.places.length)
   if (lost.length) {
     const texts = [...new Set(lost.map((n) => n.text))]
-    const near = new Map(texts.slice(0, 200).flatMap((t) => (outline.nearly(t) ? [[t, outline.nearly(t)!] as const] : [])))
+    const near = new Map(
+      texts.slice(0, 200).flatMap((t) => (outline.nearly(t) ? [[t, outline.nearly(t)!] as const] : [])),
+    )
     const chosen = ask.add(
       {
         id: prefix + 'names:unknown',
         sheet,
         weight: 'ask',
-        text: `${many(texts.length, 'name')} on ${sheet} ${texts.length === 1 ? 'is' : 'are'} not in the map: ${listed(texts.map((t) => cut(t, 40)), 3)}`,
-        examples: [...texts].sort((a, b) => Number(near.has(b)) - Number(near.has(a))).slice(0, 6).map((from) => ({ from, ...(near.has(from) ? { to: near.get(from)!.name } : {}) })),
+        text: `${many(texts.length, 'name')} on ${sheet} ${texts.length === 1 ? 'is' : 'are'} not in the map: ${listed(
+          texts.map((t) => cut(t, 40)),
+          3,
+        )}`,
+        examples: [...texts]
+          .sort((a, b) => Number(near.has(b)) - Number(near.has(a)))
+          .slice(0, 6)
+          .map((from) => ({ from, ...(near.has(from) ? { to: near.get(from)!.name } : {}) })),
         count: lost.length,
         choices: [
-          ...(near.size ? [{ id: 'near', label: 'Use the capability with nearly the same name', gives: `${number(near.size)} of ${many(texts.length, 'name')}` }] : []),
+          ...(near.size
+            ? [
+                {
+                  id: 'near',
+                  label: 'Use the capability with nearly the same name',
+                  gives: `${number(near.size)} of ${many(texts.length, 'name')}`,
+                },
+              ]
+            : []),
           { id: 'skip', label: 'Leave them out' },
         ],
       },
@@ -622,11 +730,18 @@ function settle(
       id: prefix + 'names:twice',
       sheet,
       weight: 'ask',
-      text: `${many(names.length, 'name')} on ${sheet} ${names.length === 1 ? 'fits' : 'fit'} more than one capability: ${listed(names.map((t) => cut(t, 40)), 3)}`,
-      examples: open.slice(0, 5).map((n) => ({ from: n.text, to: n.places.slice(0, 2).map(path).join(' or ') })),
+      text: `${many(names.length, 'name')} on ${sheet} ${names.length === 1 ? 'fits' : 'fit'} more than one capability: ${listed(
+        names.map((t) => cut(t, 40)),
+        3,
+      )}`,
+      examples: open
+        .slice(0, 5)
+        .map((n) => ({ from: n.text, to: n.places.slice(0, 2).map(path).join(' or ') })),
       count: open.length,
       choices: [
-        ...(pair ? [{ id: 'near', label: 'Use the capability that is the nearest to the other side of the link' }] : []),
+        ...(pair
+          ? [{ id: 'near', label: 'Use the capability that is the nearest to the other side of the link' }]
+          : []),
         { id: 'skip', label: 'Leave them out' },
         { id: 'all', label: 'Use each of them' },
       ],
@@ -636,19 +751,30 @@ function settle(
   if (chosen === 'near' && pair)
     rows.slice(0, rows.length / 2).forEach((_, y) => {
       const [from, to] = pair(y)
-      if (from.length === 1 && to.length === 1) [from[0].places, to[0].places] = outline.nearest(from[0].places, to[0].places)
+      if (from.length === 1 && to.length === 1)
+        [from[0].places, to[0].places] = outline.nearest(from[0].places, to[0].places)
     })
   if (chosen !== 'all') for (const n of open) if (n.places.length > 1) n.places = []
 }
 
 /** Which side of a link supplies, when the headings do not tell it. */
-function direction({ ask }: Joining, prefix: string, side: Side, shape: Shape, placed: readonly Place[][], from: Named[][] | undefined) {
+function direction(
+  { ask }: Joining,
+  prefix: string,
+  side: Side,
+  shape: Shape,
+  placed: readonly Place[][],
+  from: Named[][] | undefined,
+) {
   const { table } = side
   const one = from ? cut(table.names[shape.from[0]]) : 'a column'
   const two = from ? cut(table.names[shape.capability[0][0]]) : 'its row'
   const y = placed.findIndex((p, i) => p.length && (!from || from[i].some((n) => n.places.length)))
   const x = shape.marks.find((m) => y >= 0 && isMarked(table.lines[y], m))
-  const [a, b] = [from ? from[y]?.[0]?.places[0]?.name : x === undefined ? undefined : table.headings[x].text, placed[y]?.[0]?.name]
+  const [a, b] = [
+    from ? from[y]?.[0]?.places[0]?.name : x === undefined ? undefined : table.headings[x].text,
+    placed[y]?.[0]?.name,
+  ]
   return (
     ask.add(
       {
@@ -659,8 +785,18 @@ function direction({ ask }: Joining, prefix: string, side: Side, shape: Shape, p
         examples: a && b ? [{ from: a, to: b }] : [],
         count: table.lines.length,
         choices: [
-          { id: 'first', label: `The capability in ${one} supplies the one in ${two}` + (a && b ? `: ${b} stops when ${a} stops` : '') },
-          { id: 'second', label: `The capability in ${two} supplies the one in ${one}` + (a && b ? `: ${a} stops when ${b} stops` : '') },
+          {
+            id: 'first',
+            label:
+              `The capability in ${one} supplies the one in ${two}` +
+              (a && b ? `: ${b} stops when ${a} stops` : ''),
+          },
+          {
+            id: 'second',
+            label:
+              `The capability in ${two} supplies the one in ${one}` +
+              (a && b ? `: ${a} stops when ${b} stops` : ''),
+          },
         ],
       },
       'first',
@@ -690,7 +826,9 @@ export function rowsOfOne(
   const other = columns.filter((c) => !c.list && c.use !== 'skip' && c.use !== 'needs' && c.use !== 'feeds')
   const numbers = other.filter((c) => c.use !== 'text' && more.some(([, list]) => values(c, list).size > 1))
   if (!numbers.length) return
-  const sums = numbers.filter((c) => c.use === 'number' && (/^(cost|people)$/.test(c.role ?? '') || c.measure?.aggregate === 'sum'))
+  const sums = numbers.filter(
+    (c) => c.use === 'number' && (/^(cost|people)$/.test(c.role ?? '') || c.measure?.aggregate === 'sum'),
+  )
   const found = more.filter(([, list]) => numbers.some((c) => values(c, list).size > 1))
   const sheet = table.sheet.name || undefined
   /** The values of a column with one choice. All rows of a capability get the same value. */
@@ -708,13 +846,18 @@ export function rowsOfOne(
     return out
   }
   const gives = (choice: string) =>
-    sums[0] ? { gives: `Total ${number(total(settled(sums[0], choice) as Numbers))} in ${cut(sums[0].name)}` } : {}
+    sums[0]
+      ? { gives: `Total ${number(total(settled(sums[0], choice) as Numbers))} in ${cut(sums[0].name)}` }
+      : {}
   const chosen = ask.add(
     {
       id: prefix + 'rows:twice',
       sheet,
       weight: 'ask',
-      text: `${many(found.length, 'capability has', 'capabilities have')} more than one row${sheet ? ' on ' + sheet : ''}, with other values in ${listed(numbers.map((c) => cut(c.name)), 3)}`,
+      text: `${many(found.length, 'capability has', 'capabilities have')} more than one row${sheet ? ' on ' + sheet : ''}, with other values in ${listed(
+        numbers.map((c) => cut(c.name)),
+        3,
+      )}`,
       examples: found.slice(0, 5).map(([id, list]) => ({
         from: outline.places.get(id)!.name,
         where: 'Rows ' + listed(list.map((y) => String(table.lines[y].row + 1))),
@@ -722,7 +865,16 @@ export function rowsOfOne(
       count: found.length,
       choices: [
         ...(sums.length
-          ? [{ id: 'sum', label: `Add the amounts in ${listed(sums.map((c) => cut(c.name)), 3)}. For the rest, use the last row`, ...gives('sum') }]
+          ? [
+              {
+                id: 'sum',
+                label: `Add the amounts in ${listed(
+                  sums.map((c) => cut(c.name)),
+                  3,
+                )}. For the rest, use the last row`,
+                ...gives('sum'),
+              },
+            ]
           : []),
         { id: 'last', label: 'Use the last row', ...gives('last') },
         { id: 'first', label: 'Use the first row', ...gives('first') },
@@ -732,12 +884,19 @@ export function rowsOfOne(
   )
   for (const c of other) {
     c.values = settled(c, chosen)
-    if (sums.includes(c)) c.says = c.says.replace(/total -?[\d.,]*\d/, 'total ' + number(total(c.values as Numbers)))
+    if (sums.includes(c))
+      c.says = c.says.replace(/total -?[\d.,]*\d/, 'total ' + number(total(c.values as Numbers)))
   }
 }
 
 /** A sheet and the main sheet can both have the maturity. A view uses one of them. */
-function mainRole({ ask, main }: Joining, prefix: string, sheet: string, c: Column, others: readonly Column[]) {
+function mainRole(
+  { ask, main }: Joining,
+  prefix: string,
+  sheet: string,
+  c: Column,
+  others: readonly Column[],
+) {
   const same = c.role && (c.use === 'number' || c.use === 'date') && others.find((o) => o.role === c.role)
   if (!same) return undefined
   const count = (o: Column) => o.values.filter((v) => v !== undefined).length
@@ -748,10 +907,17 @@ function mainRole({ ask, main }: Joining, prefix: string, sheet: string, c: Colu
       column: c.name,
       weight: 'ask',
       text: `Two sheets have the ${c.role}: ${cut(same.name)} on ${main}, and ${cut(c.name)} on ${sheet}`,
-      examples: [{ from: same.name, where: main }, { from: c.name, where: sheet }],
+      examples: [
+        { from: same.name, where: main },
+        { from: c.name, where: sheet },
+      ],
       count: 2,
       choices: [
-        { id: 'main', label: `The views use ${cut(same.name)} on ${main}`, gives: many(count(same), 'value') },
+        {
+          id: 'main',
+          label: `The views use ${cut(same.name)} on ${main}`,
+          gives: many(count(same), 'value'),
+        },
         { id: 'other', label: `The views use ${cut(c.name)} on ${sheet}`, gives: many(count(c), 'value') },
       ],
     },
@@ -769,7 +935,8 @@ function whySkip(table: Table, main: Table): string {
   if (table.lines.length <= 100) {
     // The cells of the main sheet use the words of such a list.
     const used = new Set(main.lines.flatMap((l) => l.cells).concat(main.names))
-    if ([...words].filter((w) => /\p{L}/u.test(w) && used.has(w)).length > words.size * 0.4) return 'a list of choices, and not a part of the map'
+    if ([...words].filter((w) => /\p{L}/u.test(w) && used.has(w)).length > words.size * 0.4)
+      return 'a list of choices, and not a part of the map'
   }
   if (table.names.length < 2 || wide < table.lines.length * 0.3) return 'only text, no table'
   return 'no column has the names or the IDs of capabilities, so CapViz cannot connect it'

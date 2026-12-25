@@ -34,7 +34,9 @@ export function findHeader({ rows }: Sheet): { row: number; score: number } {
     const names = cells.filter((c) => !/^[\d.,%-]+$/.test(c) && c.length <= 60).length
     const wide = Math.min(6, cells.length) / 6
     const below = rows.slice(y + 1, y + 6).some((r) => r.some(Boolean)) ? 1 : 0
-    const score = below * ((kinds.includes('level') ? 10 : 0) + known + (names / cells.length) * wide) - Math.min(6, full * 2)
+    const score =
+      below * ((kinds.includes('level') ? 10 : 0) + known + (names / cells.length) * wide) -
+      Math.min(6, full * 2)
     if (score > best.score + 1e-9) best = { row: y, score }
   }
   return best
@@ -54,8 +56,6 @@ export interface Line {
 /** A sheet as a table: names of columns, and rows below them. */
 export interface Table {
   sheet: Sheet
-  /** True when all of it is text, such as a CSV file. */
-  text: boolean
   /** The names of the columns, as they are in the file. Each name occurs one time. */
   names: string[]
   headings: Heading[]
@@ -75,7 +75,7 @@ export function cellOf(table: Table, line: Line, x: number): Cell {
   const text = line.cells[x]
   if (!text) return { text: '', typed: false }
   const typed =
-    table.text ||
+    !!line.sheet.text ||
     !!line.sheet.texts?.[line.row]?.includes(line.at[x]) ||
     !canonical(text.replace(/%$/, ''))
   return { text, typed }
@@ -159,7 +159,7 @@ function namesOf(sheet: Sheet, found: number) {
 }
 
 /** Read a sheet as a table. `data` is true when a person tells that the first row has no names of columns. */
-export function tableOf(sheet: Sheet, text = false, data = false): Table | undefined {
+export function tableOf(sheet: Sheet, data = false): Table | undefined {
   let found = findHeader(sheet).row
   if (found < 0) {
     // One row can be all that there is.
@@ -239,7 +239,6 @@ export function tableOf(sheet: Sheet, text = false, data = false): Table | undef
     .find((r) => r.length === 1 && r[0].length <= 80)?.[0]
   return {
     sheet,
-    text,
     names,
     headings: at.map((x, i) => headingOf(raw[x] || names[i])),
     lines: rows.map(({ row, cells }) => ({ sheet, row, at, cells: at.map((x) => cells[x] ?? '') })),

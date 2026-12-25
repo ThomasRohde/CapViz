@@ -25,8 +25,6 @@ export interface ReadOptions extends TableOptions, TableNotes {
   plan?: ReadingPlan
   /** The names of the sheets that Excel hides. */
   hidden?: readonly string[]
-  /** The sheet comes from text, where each number is a text too. */
-  text?: boolean
 }
 
 /** The name of the sheet that looks most like a list of capabilities. */
@@ -64,7 +62,7 @@ const own = <T>(record: Readonly<Record<string, T>> | undefined, key: string): T
  * where a guess can be wrong.
  */
 export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) {
-  const { sheet: wish, plan = {}, hidden = [], text = false, note, columns: hear, placed: _, ...rest } = options
+  const { sheet: wish, plan = {}, hidden = [], note, columns: hear, placed: _, ...rest } = options
   const { name, ...given } = rest
   const ask = new Questions(plan.answers)
   const useOf = (s: string): SheetUse | undefined => own(plan.sheets, s)
@@ -74,11 +72,11 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
   let main =
     sheets.find((s) => s.name === (wish ?? sheets.find((t) => useOf(t.name) === 'capabilities')?.name)) ??
     sheets.find((s) => s.name === findSheet(open.length ? open : sheets))
-  let table = main && tableOf(main, text)
+  let table = main && tableOf(main)
   if (!main || !table || !table.lines.length)
     throw new ModelError(
       'empty-table',
-      text ? 'The table has no rows' : 'The workbook has no sheet with rows',
+      sheets[0]?.text ? 'The table has no rows' : 'The workbook has no sheet with rows',
     )
 
   if (table.unsure) {
@@ -99,7 +97,7 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
       },
       alone ? 'data' : 'names',
     )
-    if (chosen === 'data') table = tableOf(main, text, true)!
+    if (chosen === 'data') table = tableOf(main, true)!
   }
 
   // Sheets with the same columns are parts of one list, or versions of it.
@@ -107,16 +105,22 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
   const versions: string[] = []
   const unread: string[] = []
   const firstOf = (t: Table) => {
-    const x = Math.max(0, t.names.findIndex((n) => /^(id|ref|code|key|reference|capability ?id)$/i.test(n)))
-    return new Set(t.lines.map((l) => (x || l.cells[0] ? l.cells[x] : l.cells.filter(Boolean).slice(0, 3).join('\n'))))
+    const x = Math.max(
+      0,
+      t.names.findIndex((n) => /^(id|ref|code|key|reference|capability ?id)$/i.test(n)),
+    )
+    return new Set(
+      t.lines.map((l) => (x || l.cells[0] ? l.cells[x] : l.cells.filter(Boolean).slice(0, 3).join('\n'))),
+    )
   }
   for (const s of sheets) {
     if (s === main || (useOf(s.name) !== undefined && useOf(s.name) !== 'capabilities')) continue
-    const other = tableOf(s, text)
+    const other = tableOf(s)
     if (!other?.lines.length || (!sameColumns(table, other) && useOf(s.name) !== 'capabilities')) continue
     const [mine, theirs] = [firstOf(table), firstOf(other)]
     const both = [...theirs].filter((k) => mine.has(k)).length
-    if (both > Math.min(mine.size, theirs.size) * 0.5 && useOf(s.name) !== 'capabilities') versions.push(s.name)
+    if (both > Math.min(mine.size, theirs.size) * 0.5 && useOf(s.name) !== 'capabilities')
+      versions.push(s.name)
     else parts.push(other)
   }
   if (versions.length && !wish) {
@@ -136,7 +140,7 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
     if (next && next !== main) {
       versions.splice(versions.indexOf(next.name), 1, main.name)
       main = next
-      table = tableOf(next, text)!
+      table = tableOf(next)!
     }
   }
   if (parts.length) {
@@ -161,7 +165,8 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
   }
 
   const issues: Issue[] = []
-  const say = note ?? ((message: string) => void issues.push({ code: 'sheet-value', severity: 'warning', message }))
+  const say =
+    note ?? ((message: string) => void issues.push({ code: 'sheet-value', severity: 'warning', message }))
   if (main.empty)
     issues.push({
       code: 'no-result',
@@ -181,7 +186,9 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
   const sum = (values: Numbers) => outline.sum(values)()
   const test = testOf(totals, table, outline)
   let words: Map<string, number> | undefined
-  const others = sheets.filter((s) => s !== main && !parts.some((p) => p.sheet === s) && ![...versions, ...unread].includes(s.name))
+  const others = sheets.filter(
+    (s) => s !== main && !parts.some((p) => p.sheet === s) && ![...versions, ...unread].includes(s.name),
+  )
   const lookups = lookupWords(others)
   const readTotal = (text: string) => amountOf({ text, typed: !/^-?\d+(\.\d+)?$/.test(text) })?.value
   const scope: Scope = {
@@ -269,7 +276,12 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
       says: `the same capabilities as on ${main.name}, so CapViz reads only one of the two`,
     })
   for (const u of unread)
-    readingsOfSheets.set(u, { name: u, use: 'skip', rows: rowsOn(u), says: `not read. ${main.name} has the same columns` })
+    readingsOfSheets.set(u, {
+      name: u,
+      use: 'skip',
+      rows: rowsOn(u),
+      says: `not read. ${main.name} has the same columns`,
+    })
   const joined = connect({
     model,
     sheets: others,
@@ -296,13 +308,15 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
   const reading: Reading = {
     sheets: [
       ...sheets.flatMap((s) => readingsOfSheets.get(s.name) ?? []),
-      ...hidden.map((n): SheetReading => ({
-        name: n,
-        use: 'skip',
-        rows: 0,
-        hidden: true,
-        says: 'hidden in Excel, so CapViz does not read it',
-      })),
+      ...hidden.map(
+        (n): SheetReading => ({
+          name: n,
+          use: 'skip',
+          rows: 0,
+          hidden: true,
+          says: 'hidden in Excel, so CapViz does not read it',
+        }),
+      ),
     ],
     columns: readings,
     questions: ask.sorted(),
@@ -317,7 +331,11 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
         message: q.text + '. CapViz chose: ' + q.choices.find((c) => c.id === q.chosen)!.label,
       })
   const told = [...issues, ...(model.issues ?? [])]
-  return { model: { ...model, ...(told.length ? { issues: told } : {}) } as ModelInput, reading, sheet: main.name }
+  return {
+    model: { ...model, ...(told.length ? { issues: told } : {}) } as ModelInput,
+    reading,
+    sheet: main.name,
+  }
 }
 
 /** Add the rows of other sheets to a table. Their columns can have another order. */
@@ -332,7 +350,8 @@ function join(table: Table, parts: readonly Table[]) {
   // The sheet is the first level when its columns start at the second one: `Level 2`, `Level 3`.
   const upper = /^(?:l|level|lvl|niveau|ebene)\s*(\d)/i
   const first = table.names.flatMap((n) => upper.exec(n)?.[1] ?? []).sort()[0]
-  const above = first !== undefined && Number(first) > 1 ? table.names[0].replace(/^.*$/, 'Level 1') : undefined
+  const above =
+    first !== undefined && Number(first) > 1 ? table.names[0].replace(/^.*$/, 'Level 1') : undefined
   const lines = [table, ...parts].flatMap((p) => {
     const order = table.names.map((n) => p.names.findIndex((m) => plain(m) === plain(n)))
     return p.lines.map((l) => ({
@@ -376,4 +395,3 @@ const treeSays = (use: string, level: number | undefined, tree: Tree) =>
           : tree.levels.length > 1
             ? 'the name of each capability'
             : 'the name of each capability, without levels'
-

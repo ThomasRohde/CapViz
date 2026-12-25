@@ -469,7 +469,11 @@ export class Reader {
       key,
       use: 'items',
       ...(role ? { role } : {}),
-      list: { id: slug(key), label: /\d$/.test(key) ? key : listLabel(key), ...(role === undefined ? {} : { role }) },
+      list: {
+        id: slug(key),
+        label: /\d$/.test(key) ? key : listLabel(key),
+        ...(role === undefined ? {} : { role }),
+      },
       values,
       says: many(size, 'name') + (role ? ', as ' + (role === 'units' ? 'owners' : role) : ''),
     }
@@ -821,7 +825,8 @@ export class Reader {
       h.unit ??
       (percent > good / 2
         ? '%'
-        : [words, currency].filter(Boolean).join(' ') || (word && word !== role && word !== h.base.toLowerCase() ? word : undefined))
+        : [words, currency].filter(Boolean).join(' ') ||
+          (word && word !== role && word !== h.base.toLowerCase() ? word : undefined))
     const unit = (before = '') => (text ? before + text : '')
 
     /** The larger or the smaller number of a text with two meanings. */
@@ -839,11 +844,14 @@ export class Reader {
     const double = read.flatMap((a, i) => (a?.other !== undefined ? [i] : []))
     let told = -1
     if (double.length) {
-      const clear = values.filter((v, i) => v && read[i]!.other === undefined).map((v) => Math.log10(Math.abs(v!)))
+      const clear = values
+        .filter((v, i) => v && read[i]!.other === undefined)
+        .map((v) => Math.log10(Math.abs(v!)))
       const middle = clear.length ? median(clear) : undefined
       const [thousands, decimals] = [change(true), change(false)]
       const [i] = double
-      const far = (v: number) => (middle === undefined ? 0 : Math.abs(Math.log10(Math.abs(v) || 1) - middle))
+      const far = (v: number) =>
+        middle === undefined ? 0 : Math.abs(Math.log10(Math.abs(v) || 1) - middle)
       const [large, small] = [far(thousands[i]!), far(decimals[i]!)]
       const marked = own ?? this.markOfSheet()
       let guess = (marked ? Math.abs(read[i]!.value) > Math.abs(read[i]!.other!) : large <= small)
@@ -867,8 +875,16 @@ export class Reader {
             })),
             count: double.length,
             choices: [
-              { id: 'thousands', label: 'The sign stands between the thousands: ' + say(thousands), ...adds(thousands) },
-              { id: 'decimals', label: 'The sign stands before the decimals: ' + say(decimals), ...adds(decimals) },
+              {
+                id: 'thousands',
+                label: 'The sign stands between the thousands: ' + say(thousands),
+                ...adds(thousands),
+              },
+              {
+                id: 'decimals',
+                label: 'The sign stands before the decimals: ' + say(decimals),
+                ...adds(decimals),
+              },
             ],
           },
           guess,
@@ -1157,7 +1173,11 @@ export function settleRoles(
   }
   for (const [name, group] of groups) {
     const role = name.trim()
-    group.push(...columns.filter((c) => c.meant === role && c.use === group[0].use && group.some((o) => plan[o.name]?.role)))
+    group.push(
+      ...columns.filter(
+        (c) => c.meant === role && c.use === group[0].use && group.some((o) => plan[o.name]?.role),
+      ),
+    )
     if (group.length < 2 || role === 'aspect') continue
     // The plan gives a role to one of them.
     const told = group.filter((c) => plan[c.name]?.role)
@@ -1200,4 +1220,3 @@ export function without(c: Column) {
   else c.measure = { ...c.measure, ...(adding(c.role) ? { aggregate: 'sum' } : {}), role: '' }
   delete c.role
 }
-

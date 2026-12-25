@@ -18,7 +18,8 @@ const flat = (model) => {
   return out
 }
 const leaves = (model) => flat(model).filter((n) => !n.children?.length)
-const keyOf = (model, role) => Object.keys(model.measures ?? {}).find((k) => model.measures[k].role === role)
+const keyOf = (model, role) =>
+  Object.keys(model.measures ?? {}).find((k) => model.measures[k].role === role)
 const sum = (list, key) => list.reduce((a, n) => a + (n[key] ?? 0), 0)
 const paths = (model) => {
   const out = []
@@ -58,12 +59,844 @@ test('the untidy workbook of a bank reads as it is: capabilities, levels, cost a
     const all = flat(model)
     assert.equal(all.length, want.capabilities)
     assert.equal(leaves(model).length, want.leaves)
-    if (want.levels) assert.deepEqual([1, 2, 3, 4, 5].map((d) => all.filter((n) => n.depth === d).length), want.levels)
+    if (want.levels)
+      assert.deepEqual(
+        [1, 2, 3, 4, 5].map((d) => all.filter((n) => n.depth === d).length),
+        want.levels,
+      )
     near(sum(leaves(model), 'Run cost 2026'), want.cost, name)
     for (const [top, cost] of Object.entries(want.cost_by_l1 ?? {}))
-      near(sum(leaves(model).filter((n) => n.top === top), 'Run cost 2026'), cost, top)
+      near(
+        sum(
+          leaves(model).filter((n) => n.top === top),
+          'Run cost 2026',
+        ),
+        cost,
+        top,
+      )
     assert.ok(all.every((n) => n.name === n.name.trim() && !/^total/i.test(n.name)))
     const owners = Object.values(model.sets).find((s) => s.role === 'units')
     assert.deepEqual(owners.items.map((i) => i.name).sort(), Object.keys(want.by_owner))
   }
+})
+
+test('the applications, projects and links on the other sheets connect, and the rest is skipped aloud', () => {
+  const { model, reading } = november
+  assert.deepEqual(
+    reading.sheets.map((s) => [s.name, s.use]),
+    [
+      ['Read me', 'skip'],
+      ['Capability model', 'capabilities'],
+      ['Applications', 'items'],
+      ['Projects', 'items'],
+      ['Dependencies', 'links'],
+      ['Lists', 'skip'],
+    ],
+  )
+  assert.equal(reading.sheets[2].says, '140 applications, on 273 capabilities')
+  assert.equal(reading.sheets[5].says, 'a list of choices, and not a part of the map')
+  const { applications, projects } = model.sets
+  assert.deepEqual([applications.role, projects.role], ['systems', 'programmes'])
+  assert.equal(applications.items.length, truth.applications.count)
+  const [name, count] = truth.applications.widest
+  const widest = applications.items.find((i) => i.name === name)
+  assert.equal(widest.capabilities.length, count)
+  assert.deepEqual(
+    [widest.Vendor, widest['Yearly cost (EUR m)'], widest.state, widest.end],
+    ['In-house', 1.79, 'Eliminate', '2028-07-28'],
+  )
+  // One half of the rows has IDs with a comma, and the other half has names with a semicolon.
+  const used = new Set(applications.items.flatMap((i) => i.capabilities))
+  const level3 = flat(model).filter((n) => n.depth === 3)
+  assert.equal(level3.length, truth.applications.level3)
+  assert.equal(level3.filter((n) => !used.has(n.id)).length, truth.applications.level3_without)
+  assert.equal(projects.items.length, truth.projects.count)
+  near(sum(projects.items, 'Budget (EUR m)'), truth.projects.budget)
+  assert.ok(projects.items.every((p) => p.start < p.end))
+  assert.equal(model.links.length, 845)
+  assert.ok(model.links.every((l) => l.delay >= 0))
+  const atlas = createAtlas(model)
+  assert.equal(atlas.issues.filter((i) => i.severity === 'error').length, 0)
+})
+
+test('CapViz asks about the owners and the size of the cost, and tells what the other choice gives', () => {
+  const { reading } = november
+  assert.deepEqual(asks(reading), ['capability-owner:same', 'run-cost:size'])
+  assert.ok(reading.questions.length <= 10)
+  const [owner, cost] = reading.questions
+  assert.match(owner.text, /^48 names in Capability owner look like 12 names/)
+  assert.ok(owner.examples.some((e) => e.from === 'Clarke, Emma' && e.to === 'Emma Clarke'))
+  assert.match(cost.text, /^216 values in Run cost 2026 are about a million times larger than the others/)
+  assert.match(cost.choices.find((c) => c.id === cost.chosen).gives, /^Total 1,457\.68 EUR m\. All 11 rows/)
+  assert.match(
+    cost.choices.find((c) => c.id === 'as-is').gives,
+    /^Total 131,551,326\.13 EUR m\. 0 of 11 rows/,
+  )
+  const by = Object.fromEntries(reading.columns.map((c) => [c.sheet + '|' + c.name, c]))
+  assert.equal(by['Capability model|Maturity (as-is, 1-5)'].role, 'maturity')
+  assert.equal(by['Capability model|Maturity (to-be)'].role, 'target')
+  assert.equal(by['Capability model|Strategic importance'].use, 'number')
+  assert.equal(by['Capability model|Last reviewed'].use, 'date')
+  assert.equal(by['Capability model|Comments'].use, 'text')
+  // All rows have the same status, so it is no category for a view.
+  assert.equal(by['Capability model|Status'].use, 'text')
+  assert.equal(createAtlas(november.model).measures.get('Status').type, 'text')
+  assert.equal(reading.rows['Capability model']['1.1.1'], 7)
+})
+
+test('maturity, importance and dates of the bank are numbers and dates', () => {
+  const all = leaves(november.model)
+  assert.ok(all.every((n) => n.Maturity === undefined || (n.Maturity >= 1 && n.Maturity <= 5)))
+  assert.ok(all.filter((n) => n.Maturity === undefined).length < 230)
+  const levels = new Set(all.flatMap((n) => n['Strategic importance'] ?? []))
+  assert.deepEqual([...levels].sort(), [1, 2, 3, 4])
+  assert.ok(
+    all.every((n) => n['Last reviewed'] === undefined || /^\d{4}-\d\d(-\d\d)?$/.test(n['Last reviewed'])),
+  )
+})
+
+const bare = ({ issues: _, ...model }) => model
+
+test('a plan with all defaults gives the same model, and the plan of November reads December', async () => {
+  const bytes = await file('bank-november.xlsx')
+  const plan = JSON.parse(JSON.stringify(planOf(november.reading)))
+  const again = await openFile(bytes, { plan })
+  assert.deepEqual(bare(again.model), bare(november.model))
+  assert.ok(again.reading.questions.every((q) => q.answered || q.choices.length === 1))
+  assert.equal((again.model.issues ?? []).filter((i) => i.code === 'reading').length, 0)
+  const next = await openFile(await file('bank-december.xlsx'), { plan })
+  near(sum(leaves(next.model), 'Run cost 2026'), truth.december.cost)
+  assert.deepEqual(asks(next.reading), asks(december.reading))
+})
+
+test('a person can change what a sheet, a column and a question mean', async () => {
+  const plan = {
+    sheets: { Projects: 'skip' },
+    columns: {
+      'Capability model': { Comments: { use: 'skip' }, 'Maturity (to-be)': { use: 'number', role: '' } },
+    },
+    answers: {
+      'run-cost:size': 'as-is',
+      'capability-owner:same': 'keep',
+      'strategic-importance:order': 'words',
+    },
+  }
+  // The sheets are enough to read the file again.
+  const { model, reading } = await read(november.sheets, { plan })
+  assert.equal(model.sets.projects, undefined)
+  assert.ok(sum(leaves(model), 'Run cost 2026') > 1e8)
+  assert.equal(Object.values(model.sets).find((s) => s.role === 'units').items.length, 48)
+  assert.ok(leaves(model).some((n) => n['Strategic importance'] === 'Very high'))
+  assert.ok(flat(model).every((n) => n.Comments === undefined))
+  assert.equal(createAtlas(model).measures.get('Maturity (to-be)').role, '')
+  assert.ok(reading.questions.find((q) => q.id === 'run-cost:size').answered)
+})
+
+test('the workbook of November opens in less than 1.5 seconds', async () => {
+  const bytes = await file('bank-november.xlsx')
+  // Other programs can keep the computer busy, so the best of three counts.
+  let best = Infinity
+  for (let i = 0; i < 3; i++) {
+    const start = performance.now()
+    await openFile(bytes)
+    best = Math.min(best, performance.now() - start)
+  }
+  assert.ok(best < 1500, 'it takes ' + Math.round(best) + ' ms')
+})
+
+// Small tables, each with one thing that goes wrong in real files.
+
+const tidy = [
+  ['ID', 'Level 1', 'Level 2', 'Maturity', 'Cost (EUR m)', 'Owner'],
+  ['1', 'Payments', null, null, null, null],
+  ['1.1', null, 'Cards', 2, 1.5, 'Ann Lee'],
+  ['1.2', null, 'Transfers', 3, 2, 'Bo Kim'],
+  ['2', 'Lending', null, null, null, null],
+  ['2.1', null, 'Mortgages', 4, 5.25, 'Ann Lee'],
+  ['2.2', null, 'Leasing', 1, 1, 'Bo Kim'],
+  ['3', 'Risk', null, null, null, null],
+  ['3.1', null, 'Credit risk', 3, 2, 'Cy Fox'],
+  ['3.2', null, 'Fraud', 2, 1, 'Cy Fox'],
+]
+const map = sheet('Capabilities', tidy)
+
+test('a tidy file gives no question', async () => {
+  const { model, reading } = await read(map)
+  assert.deepEqual(reading.questions, [])
+  assert.equal(model.issues, undefined)
+  assert.equal(flat(model).length, 9)
+})
+
+test('headings in two rows, with merged cells', async () => {
+  const { model, asked } = await read(
+    sheet(
+      'Map',
+      [
+        ['Domain', 'Capability', 'Maturity', null, 'Cost (EUR m)', null],
+        [null, null, 'Now', 'Target', '2025', '2026'],
+        ['Payments', 'Cards', 2, 4, 1.5, 1.7],
+        [null, 'Transfers', 3, 4, 2.5, 2.2],
+        ['Lending', 'Mortgages', 1, 3, 4, 4.5],
+      ],
+      {
+        merges: [
+          { top: 0, left: 2, bottom: 0, right: 3 },
+          { top: 0, left: 4, bottom: 0, right: 5 },
+        ],
+      },
+    ),
+  )
+  const atlas = createAtlas(model)
+  assert.equal(atlas.measures.get('Maturity').role, 'maturity')
+  assert.equal(atlas.measures.get('Maturity (Target)').role, 'target')
+  assert.deepEqual(
+    [atlas.measures.get('Cost 2026').role, atlas.measures.get('Cost 2026').unit],
+    ['cost', 'EUR m'],
+  )
+  // The other year stays an amount, but a view does not take it for the cost.
+  assert.deepEqual(
+    [atlas.measures.get('Cost 2025').role, atlas.measures.get('Cost 2025').aggregate],
+    ['', 'sum'],
+  )
+  assert.equal(asked['role:cost'].choices[0].gives, 'Total 8 EUR m')
+})
+
+test('merged cells of a level, and a level only in the first row of a block', async () => {
+  const rows = [
+    ['Level 1', 'Level 2', 'Cost', 'Owner'],
+    ['Payments', 'Cards', 2, 'Ann Lee'],
+    [null, 'Transfers', 3, null],
+    ['Lending', 'Mortgages', 5, 'Bo Kim'],
+    [null, 'Leasing', 1, null],
+  ]
+  const want = [
+    'Payments',
+    'Payments / Cards',
+    'Payments / Transfers',
+    'Lending',
+    'Lending / Mortgages',
+    'Lending / Leasing',
+  ]
+  const merges = [
+    { top: 1, left: 0, bottom: 2, right: 0 },
+    { top: 1, left: 3, bottom: 2, right: 3 },
+  ]
+  const merged = await read(sheet('Map', rows, { merges }))
+  assert.deepEqual(paths(merged.model), want)
+  assert.deepEqual(merged.model.sets.owner.items[0].capabilities, ['cards', 'transfers'])
+  const plain = await read(sheet('Map', rows))
+  assert.deepEqual(paths(plain.model), want)
+  // Without the merged cell, nobody knows who owns Transfers.
+  assert.deepEqual(plain.model.sets.owner.items[0].capabilities, ['cards'])
+})
+
+test('spaces before the names, and a pivot table with subtotals', async () => {
+  const text = await openFile(
+    'Capability,Maturity\nPayments,\n  Cards,2\n    Issuing,3\n    Disputes,1\n  Transfers,4\nLending,\n  Mortgages,3\n',
+  )
+  assert.deepEqual(paths(text.model).slice(0, 5), [
+    'Payments',
+    'Payments / Cards',
+    'Payments / Cards / Issuing',
+    'Payments / Cards / Disputes',
+    'Payments / Transfers',
+  ])
+  assert.deepEqual([text.kind, text.reading.questions.map((q) => q.id)], ['table', ['tree:indents']])
+  const pivot = await read(
+    sheet(
+      'Sheet1',
+      [
+        ['Row Labels', 'Sum of Cost'],
+        ['Payments', 5],
+        ['Cards', 2],
+        ['Transfers', 3],
+        ['Lending', 6],
+        ['Mortgages', 5],
+        ['Leasing', 1],
+        ['Grand Total', 11],
+      ],
+      { indents: { 2: 2, 3: 2, 5: 2, 6: 2 } },
+    ),
+  )
+  assert.equal(flat(pivot.model).length, 6)
+  assert.equal(sum(flat(pivot.model), 'Cost'), 11)
+  assert.match(pivot.asked['rows:total'].text, /same totals/)
+  const blocks = await read(
+    sheet('Sheet1', [
+      ['Domain', 'Capability', 'Sum of Cost'],
+      ['Payments', 'Cards', 2],
+      [null, 'Transfers', 3],
+      ['Payments Total', null, 5],
+      ['Lending', 'Mortgages', 5],
+      ['Lending Total', null, 6],
+      ['Grand Total', null, 10],
+    ]),
+  )
+  assert.equal(flat(blocks.model).length, 5)
+  // A total that does not agree with its rows is a question.
+  assert.equal(blocks.asked['rows:total'].weight, 'ask')
+  assert.deepEqual(blocks.asked['rows:total'].examples[0], {
+    from: 'Lending Total: 6',
+    to: '5 from the rows',
+    where: 'Row 6',
+  })
+})
+
+test('a number in the name, a column with the level, and IDs that Excel changed', async () => {
+  const coded = await read(
+    sheet('Model', [
+      ['Capability', 'Cost'],
+      ['1 Payments', null],
+      ['1.1 Cards', 2],
+      ['1.2 Transfers', 3],
+      ['2 Lending', null],
+      ['2.1 Mortgages', 5],
+    ]),
+  )
+  assert.deepEqual(
+    flat(coded.model)
+      .map((n) => [n.id, n.name])
+      .slice(0, 2),
+    [
+      ['1', 'Payments'],
+      ['1.1', 'Cards'],
+    ],
+  )
+  const level = await read(
+    sheet('Map', [
+      ['Level', 'Capability', 'Cost'],
+      [1, 'Payments', null],
+      [2, 'Cards', null],
+      [3, 'Issuing', 1],
+      [3, 'Disputes', 1],
+      [2, 'Transfers', 3],
+      [1, 'Lending', null],
+      [3, 'Mortgages', 5],
+    ]),
+  )
+  assert.deepEqual(paths(level.model).at(-1), 'Lending / Mortgages')
+  assert.deepEqual(asks(level.reading), ['level:use', 'level:step'])
+  const rating = await read(
+    level.reading &&
+      sheet('Map', [
+        ['Capability', 'Rating'],
+        ['Cards', 3],
+        ['Transfers', 2],
+        ['Mortgages', 5],
+        ['Fraud', 1],
+        ['Audit', 3],
+        ['Tax', 2],
+      ]),
+  )
+  assert.equal(rating.model.roots.length, 6)
+  assert.deepEqual(
+    rating.reading.questions.map((q) => q.id),
+    ['tree:flat'],
+  )
+  const lost = await read(
+    sheet('Map', [
+      ['ID', 'Capability', 'Cost'],
+      [1, 'Payments', null],
+      ...Array.from({ length: 11 }, (_, i) => [Number('1.' + (i + 1)), 'Part ' + 'abcdefghijk'[i], 1]),
+      [2, 'Lending', null],
+      [2.1, 'Mortgages', 4],
+    ]),
+  )
+  assert.deepEqual(
+    flat(lost.model)
+      .slice(9, 12)
+      .map((n) => n.id),
+    ['1.9', '1.10', '1.11'],
+  )
+  assert.equal(lost.asked['id:zero'].count, 1)
+})
+
+test('percent, thousands in German and Danish, and currency signs', async () => {
+  const percent = await read(
+    sheet('Map', [
+      ['Domain', 'Capability', 'Automation'],
+      ['Payments', 'Cards', '45%'],
+      ['Payments', 'Transfers', 0.3],
+      ['Lending', 'Mortgages', '60 %'],
+      ['Lending', 'Leasing', '10%'],
+    ]),
+  )
+  assert.deepEqual(
+    leaves(percent.model).map((n) => n.Automation),
+    [45, 30, 60, 10],
+  )
+  assert.deepEqual(asks(percent.reading), ['automation:percent'])
+  const german = await openFile(
+    'Nr.;Domäne;Fähigkeit;Verantwortlicher;Kosten (EUR);Reifegrad Ist;Reifegrad Soll;Bedeutung\n1;Zahlungen;;;;;;\n1.1;;Karten;Müller, Eva;1.200.000,50;2,5;4;Hoch\n1.2;;Überweisung;Eva Müller;850.000;3;4;Mittel\n2;Kredit;;;;;;\n2.1;;Hypothek;Jan Koch;1.500;4;5;Niedrig\n;Summe;;;2.051.500,50;;;\n',
+  )
+  assert.deepEqual(
+    leaves(german.model).map((n) => [n.id, n.Kosten, n['Reifegrad Ist']]),
+    [
+      ['1.1', 1200000.5, 2.5],
+      ['1.2', 850000, 3],
+      ['2.1', 1500, 4],
+    ],
+  )
+  assert.equal(german.model.sets.verantwortlicher.items[0].name, 'Eva Müller')
+  assert.equal(createAtlas(german.model).measures.get('Bedeutung').role, 'importance')
+  const danish = await openFile(
+    'Niveau 1;Niveau 2;Omkostninger (DKK);Modenhed;Ansvarlig\nBetaling;Kort;1.200;2;Jens Møller\nBetaling;Overførsel;950;3;Mette Holm\nUdlån;Boliglån;12.500;4;Jens Møller\n',
+  )
+  assert.deepEqual(
+    leaves(danish.model).map((n) => n.Omkostninger),
+    [1200, 950, 12500],
+  )
+  // Nothing in the file tells what 1,200 is.
+  const unsure = await openFile(
+    'Domain,Capability,Cost\nPay,Cards,"1,200"\nPay,Transfers,"2,350"\nLend,Mortgages,"3,100"\n',
+  )
+  assert.deepEqual(asks(unsure.reading), ['cost:thousands'])
+  const signs = await read(
+    sheet('Map', [
+      ['Domain', 'Capability', 'Run cost'],
+      ['Pay', 'Cards', '€ 1.2m'],
+      ['Pay', 'Transfers', '€ 800k'],
+      ['Lend', 'Mortgages', '$ 2m'],
+      ['Lend', 'Leasing', '€ 3m'],
+    ]),
+  )
+  assert.deepEqual(
+    leaves(signs.model).map((n) => n['Run cost']),
+    [1200, 800, undefined, 3000],
+  )
+  assert.equal(signs.model.measures['Run cost'].unit, 'thousand EUR')
+  assert.deepEqual(asks(signs.reading), ['run-cost:currency'])
+})
+
+test('kEUR beside EUR, in two columns and in one', async () => {
+  const two = await read(
+    sheet('Map', [
+      ['Domain', 'Capability', 'Cost 2025 (EUR)', 'Cost 2026 (kEUR)'],
+      ['Pay', 'Cards', 1200000, 1300],
+      ['Pay', 'Transfers', 800000, 900],
+      ['Lend', 'Mortgages', 2500000, 2400],
+    ]),
+  )
+  assert.deepEqual(asks(two.reading), ['role:cost'])
+  assert.equal(two.asked['role:cost'].choices[1].gives, 'Total 4,600 kEUR')
+  const one = await read(
+    sheet('Map', [
+      ['Domain', 'Capability', 'Cost'],
+      ['Pay', 'Cards', '1200 kEUR'],
+      ['Pay', 'Transfers', '800 kEUR'],
+      ['Lend', 'Mortgages', '2500000 EUR'],
+      ['Lend', 'Leasing', '900 kEUR'],
+    ]),
+  )
+  assert.deepEqual(
+    leaves(one.model).map((n) => n.Cost),
+    [1200000, 800000, 2500000, 900000],
+  )
+})
+
+test('a value that is not on the scale, a value between two grades, and one amount in another size', async () => {
+  const { model, asked, reading } = await read(
+    sheet('Map', [
+      ['Domain', 'Capability', 'Cost (EUR m)', 'Maturity'],
+      ['Pay', 'Cards', 0.28, 2],
+      ['Pay', 'Transfers', 0.4, 44],
+      ['Lend', 'Mortgages', 'approx 0.3', 3],
+      ['Lend', 'Leasing', '0.1-0.2', '2-3'],
+      ['Risk', 'Fraud', null, 'soon'],
+      ['Risk', 'Audit', 280000, 4],
+      ['Risk', 'Tax', 0.2, 3],
+    ]),
+  )
+  assert.deepEqual(
+    leaves(model).map((n) => n.Maturity),
+    [2, undefined, 3, 2.5, undefined, 4, 3],
+  )
+  assert.deepEqual(
+    leaves(model).map((n) => n.Cost),
+    [0.28, 0.4, 0.3, undefined, undefined, 0.28, 0.2],
+  )
+  assert.deepEqual(asks(reading), ['cost:size', 'maturity:between', 'maturity:outside', 'cells:empty'])
+  assert.equal(asked['cells:empty'].count, 2)
+})
+
+test('duplicate headings, empty rows, a note below the list and a hidden sheet', async () => {
+  const twice = await read(
+    sheet('Map', [
+      ['Domain', 'Capability', 'Owner', 'Owner', 'Maturity', 'Maturity'],
+      ['Pay', 'Cards', 'Ann Lee', 'Bo Kim', 2, 3],
+      ['Pay', 'Transfers', 'Ann Lee', 'Cy Fox', 3, 5],
+    ]),
+  )
+  assert.deepEqual(asks(twice.reading), ['role:units', 'role:maturity'])
+  const atlas = createAtlas(twice.model)
+  assert.deepEqual(
+    [...atlas.sets.values()].map((s) => s.role),
+    ['units', ''],
+  )
+  const other = await read(
+    twice.reading &&
+      sheet('Map', [
+        ['Domain', 'Capability', 'Owner', 'Owner'],
+        ['Pay', 'Cards', 'Ann Lee', 'Bo Kim'],
+        ['Pay', 'Transfers', 'Ann Lee', 'Cy Fox'],
+      ]),
+    {
+      plan: { answers: { 'role:units': 'owner-2' } },
+    },
+  )
+  assert.deepEqual(
+    [...createAtlas(other.model).sets.values()].map((s) => s.role),
+    ['', 'units'],
+  )
+  const gaps = await read(
+    sheet('Map', [
+      [],
+      ['Domain', 'Capability', 'Cost'],
+      [],
+      ['Pay', 'Cards', 2],
+      [],
+      [null, 'Transfers', 3],
+      [],
+      ['Lend', 'Mortgages', 5],
+      [],
+      ['Note: draft'],
+    ]),
+  )
+  assert.equal(flat(gaps.model).length, 5)
+  assert.deepEqual(gaps.asked['rows:notes'].examples, [{ from: 'Note: draft', where: 'Row 10' }])
+})
+
+test('the forms of a name, and two owners in one cell', async () => {
+  const last = await read(
+    sheet('Map', [
+      ['Domain', 'Capability', 'Owner'],
+      ['Pay', 'Cards', 'Berg, Anna'],
+      ['Pay', 'Transfers', 'Holm, Jonas'],
+      ['Lend', 'Mortgages', 'Berg, Anna'],
+      ['Lend', 'Leasing', 'Nair, Priya'],
+    ]),
+  )
+  assert.deepEqual(
+    last.model.sets.owner.items.map((i) => i.name),
+    ['Berg, Anna', 'Holm, Jonas', 'Nair, Priya'],
+  )
+  assert.deepEqual(last.reading.questions, [])
+  const two = await read(
+    sheet('Map', [
+      ['Domain', 'Capability', 'Owner'],
+      ['Pay', 'Cards', 'Anna Berg / Jonas Holm'],
+      ['Pay', 'Transfers', 'Jonas Holm'],
+      ['Lend', 'Mortgages', 'Anna Berg & Priya Nair'],
+      ['Lend', 'Leasing', 'Sales & Marketing'],
+      ['Lend', 'Loans', 'Priya Nair'],
+    ]),
+  )
+  assert.deepEqual(
+    two.model.sets.owner.items.map((i) => i.name),
+    ['Anna Berg', 'Jonas Holm', 'Priya Nair', 'Sales & Marketing'],
+  )
+  assert.deepEqual(asks(two.reading), ['owner:two'])
+  // A. Berg can be Anna or Adam, so CapViz does not choose.
+  const unclear = await read(
+    sheet('Map', [
+      ['Domain', 'Capability', 'Owner'],
+      ['Pay', 'Cards', 'Anna Berg'],
+      ['Pay', 'Transfers', 'Adam Berg'],
+      ['Lend', 'Mortgages', 'A. Berg'],
+    ]),
+  )
+  assert.equal(unclear.model.sets.owner.items.length, 3)
+  assert.deepEqual(
+    unclear.asked['owner:who-a-berg'].choices.map((c) => c.id),
+    ['own', 'anna-berg', 'adam-berg'],
+  )
+})
+
+test('one capability in more rows: the amounts are added, and CapViz asks', async () => {
+  const rows = [
+    ['Domain', 'Capability', 'Application', 'Cost', 'Maturity'],
+    ['Pay', 'Cards', 'CoreX', 5, 3],
+    ['Pay', 'Cards', 'LoanY', 3, 3],
+    ['Pay', 'Transfers', 'CoreX', 2, 4],
+  ]
+  const { model, asked } = await read(sheet('Export', rows))
+  assert.deepEqual(
+    leaves(model).map((n) => n.Cost),
+    [8, 2],
+  )
+  assert.deepEqual(
+    asked['rows:twice'].choices.map((c) => c.gives),
+    ['Total 10 in Cost', 'Total 5 in Cost', 'Total 7 in Cost'],
+  )
+  // The same amount in each row is one amount.
+  rows[2][3] = 5
+  const same = await read(sheet('Export', rows))
+  assert.deepEqual([leaves(same.model)[0].Cost, same.reading.questions.length], [5, 0])
+})
+
+test('an amount on an upper level that is not the sum of the values below', async () => {
+  const { model, asked } = await read(
+    sheet('Map', [
+      ['L1', 'L2', 'Cost'],
+      ['Pay', null, 20],
+      [null, 'Cards', 12],
+      [null, 'Transfers', 5],
+      ['Lend', null, 7],
+      [null, 'Mortgages', null],
+    ]),
+  )
+  assert.equal(sum(flat(model), 'Cost'), 24)
+  assert.deepEqual(
+    asked['cost:levels'].choices.map((c) => c.gives),
+    ['Total 24', 'Total 27'],
+  )
+})
+
+const names = (set) => set.items.map((i) => [i.name, i.capabilities.map((c) => c.capability ?? c)])
+
+test('a matrix with marks, with the capabilities at the top or at the side', async () => {
+  const want = [
+    ['CoreX', ['1.1', '1.2']],
+    ['LoanY', ['2.1']],
+    ['Guard', ['1.1', '3.2']],
+  ]
+  const top = await read([
+    map,
+    sheet('App matrix', [
+      ['Application', 'Vendor', 'Cards', 'Transfers', 'Mortgages', 'Fraud'],
+      ['CoreX', 'Acme', 'x', 'x', null, null],
+      ['LoanY', 'Bolt', null, null, 'X', '-'],
+      ['Guard', 'Acme', 'x', null, null, '✓'],
+    ]),
+  ])
+  assert.deepEqual(names(top.model.sets.applications), want)
+  assert.equal(top.model.sets.applications.items[0].Vendor, 'Acme')
+  const side = await read([
+    map,
+    sheet('Systems', [
+      ['Capability', 'CoreX', 'LoanY', 'Guard'],
+      ['Cards', 'x', null, 'x'],
+      ['Transfers', 'x', null, null],
+      ['Mortgages', null, 'x', null],
+      ['Fraud', null, null, 'x'],
+      ['Crypto custody', null, 'x', null],
+    ]),
+  ])
+  assert.deepEqual(names(side.model.sets.systems), want)
+  assert.match(
+    side.asked['systems.names:unknown'].text,
+    /^1 name on Systems is not in the map: Crypto custody/,
+  )
+})
+
+test('one row for each pair, with the names of the applications on another sheet', async () => {
+  const { model, reading } = await read([
+    map,
+    sheet('App list', [
+      ['App ID', 'Name', 'Vendor', 'Lifecycle', 'Cost (kEUR)'],
+      ['A1', 'CoreX', 'Acme', 'Retire', 300],
+      ['A2', 'LoanY', 'Bolt', 'Live', 120],
+      ['A3', 'Alone', 'Bolt', 'Live', 10],
+    ]),
+    sheet('App to capability', [
+      ['App ID', 'Capability ID', 'Use'],
+      ['A1', 1.1, 'High'],
+      ['A1', 1.2, 'Low'],
+      ['A2', 2.1, 'High'],
+      ['A2', 2.2, 'High'],
+    ]),
+  ])
+  const [set] = Object.values(model.sets).filter((s) => s.role === 'systems')
+  assert.deepEqual(names(set), [
+    ['CoreX', ['1.1', '1.2']],
+    ['LoanY', ['2.1', '2.2']],
+    ['Alone', []],
+  ])
+  assert.deepEqual([set.items[0].state, set.items[0]['Cost (kEUR)']], ['Retire', 300])
+  // The use differs for each pair, so it is a part of the pair.
+  assert.deepEqual(set.items[0].capabilities[1], { Use: 'Low', capability: '1.2' })
+  assert.match(reading.sheets[1].says, /1 of them has no capability$/)
+})
+
+test('links with other headings, in a matrix, and with names that are not clear', async () => {
+  const pairs = (model) => (model.links ?? []).map((l) => [l.from, l.to, ...(l.delay ? [l.delay] : [])])
+  const needs = await read([
+    map,
+    sheet('Deps', [
+      ['Capability', 'Depends on', 'Delay'],
+      ['Cards', 'Fraud; Credit risk', '4 h'],
+      ['Mortgages', '3.1', '2 days'],
+    ]),
+  ])
+  assert.deepEqual(pairs(needs.model), [
+    ['3.2', '1.1', 4],
+    ['3.1', '1.1', 4],
+    ['3.1', '2.1', 48],
+  ])
+  assert.deepEqual(needs.reading.questions, [])
+  const sides = [
+    map,
+    sheet('Interfaces', [
+      ['Capability A', 'Capability B'],
+      ['Cards', 'Fraud'],
+      ['Transfers', 'Fraud'],
+    ]),
+  ]
+  const open = await read(sides)
+  assert.deepEqual(asks(open.reading), ['interfaces.links:direction'])
+  assert.deepEqual(pairs(open.model)[0], ['1.1', '3.2'])
+  const turned = await read(sides, {
+    plan: { ...planOf(open.reading), answers: { 'interfaces.links:direction': 'second' } },
+  })
+  assert.deepEqual(pairs(turned.model)[0], ['3.2', '1.1'])
+  const matrix = await read([
+    map,
+    sheet('DSM', [
+      [null, 'Cards', 'Transfers', 'Mortgages', 'Fraud'],
+      ['Cards', null, 'x', null, 'x'],
+      ['Transfers', null, null, null, 'x'],
+      ['Mortgages', null, null, null, null],
+      ['Fraud', null, null, null, null],
+    ]),
+  ])
+  assert.deepEqual(pairs(matrix.model), [
+    ['1.2', '1.1'],
+    ['3.2', '1.1'],
+    ['3.2', '1.2'],
+  ])
+  assert.deepEqual(asks(matrix.reading), ['dsm.links:direction'])
+})
+
+test('a sheet with more values for the capabilities, and a second maturity', async () => {
+  const { model, reading, asked } = await read([
+    map,
+    sheet('Workshop', [
+      ['Ref', 'Capability', 'Maturity', 'FTE', 'Regulated'],
+      ['1.1', 'Cards', '3 - Defined', 12, 'Yes'],
+      ['1.2', 'Transfers', '2 - Repeatable', 5, 'No'],
+      ['2.1', 'Mortgages', 5, 3.5, 'Yes'],
+    ]),
+  ])
+  assert.equal(reading.sheets[1].use, 'values')
+  const cards = flat(model).find((n) => n.id === '1.1')
+  assert.deepEqual([cards.Maturity, cards['Maturity 2'], cards.FTE, cards.Regulated], [2, 3, 12, 'Yes'])
+  assert.equal(asked['workshop.role:maturity'].chosen, 'main')
+  assert.equal(createAtlas(model).measures.get('Maturity 2').role, '')
+  assert.equal(reading.rows.Workshop['1.2'], 3)
+})
+
+test('numbers that look like IDs do not connect a sheet, and an ID without its zero is a question', async () => {
+  const budget = await read([
+    map,
+    sheet('Budget', [
+      ['Department', 'Budget (EUR m)', 'Rank'],
+      ['Operations', 1.1, 1],
+      ['Technology', 2.1, 2],
+      ['Legal', 1.2, 3],
+    ]),
+  ])
+  assert.equal(budget.reading.sheets[1].use, 'skip')
+  assert.match(budget.reading.sheets[1].says, /cannot connect it$/)
+  assert.deepEqual(budget.reading.questions, [])
+  const ten = sheet('Map', [
+    ['ID', 'Capability'],
+    ['1', 'Payments'],
+    ...Array.from({ length: 11 }, (_, i) => ['1.' + (i + 1), 'Part ' + 'abcdefghijk'[i]]),
+  ])
+  const lost = await read([
+    ten,
+    sheet('Applications', [
+      ['Application', 'Capability ID'],
+      ['CoreX', 1.1],
+      ['LoanY', 1.2],
+      ['Zed', 1.3],
+    ]),
+  ])
+  assert.deepEqual(names(lost.model.sets.applications)[0], ['CoreX', []])
+  assert.deepEqual(asks(lost.reading), ['applications.names:twice'])
+})
+
+test('two versions of a list, and a list in parts', async () => {
+  const old = sheet(
+    'Capabilities 2025',
+    tidy.map((r, y) => (y ? [...r.slice(0, 4), r[4] && r[4] * 2, r[5]] : r)),
+  )
+  const both = await read([map, old])
+  near(sum(flat(both.model), 'Cost'), 12.75)
+  assert.deepEqual(asks(both.reading), ['sheets:versions'])
+  const other = await read([map, old], {
+    plan: { ...planOf(both.reading), answers: { 'sheets:versions': 'capabilities-2025' } },
+  })
+  near(sum(flat(other.model), 'Cost'), 25.5)
+  const part = (name, rows) => sheet(name, [['Level 2', 'Level 3', 'Cost'], ...rows])
+  const parts = await read([
+    part('Payments', [
+      ['Cards', 'Issuing', 2],
+      ['Transfers', 'Domestic', 1],
+    ]),
+    part('Lending', [['Mortgages', 'Advice', 2]]),
+  ])
+  assert.deepEqual(paths(parts.model).at(-1), 'Lending / Mortgages / Advice')
+  assert.deepEqual(asks(parts.reading), ['sheets:parts'])
+})
+
+test('each plan of a reading gives the same model again', async () => {
+  // The tables above are all small, so one more way to read each of them costs nothing.
+  for (const sheets of [
+    [
+      map,
+      sheet('Links', [
+        ['From', 'To'],
+        ['Cards', 'Fraud'],
+        ['Transfer', 'Fraud'],
+      ]),
+    ],
+    [
+      map,
+      sheet('RACI', [
+        ['Capability', 'Finance', 'IT', 'Legal'],
+        ['1.1', 'A', 'R', 'C'],
+        ['1.2', 'R', 'A', null],
+      ]),
+    ],
+    [
+      map,
+      sheet('Costs', [
+        ['Capability', 'Cost type', 'Amount (EUR)'],
+        ['Cards', 'Licence', 100],
+        ['Cards', 'People', 250],
+        ['Fraud', 'People', 70],
+      ]),
+    ],
+    [
+      map,
+      sheet('Projects', [
+        ['Project', 'Start', 'Finish', 'Changes'],
+        ['Alpha', '2026-01', '2026-09', 'Cards, Transfer'],
+        ['Beta', 'Q2 2026', 'Q1 2027', 'Mortgages; Crypto custody'],
+      ]),
+    ],
+  ]) {
+    const first = await read(sheets)
+    const again = await read(sheets, { plan: JSON.parse(JSON.stringify(planOf(first.reading))) })
+    assert.deepEqual(bare(again.model), bare(first.model))
+    assert.deepEqual(
+      again.reading.questions.map((q) => q.id),
+      first.reading.questions.map((q) => q.id),
+    )
+  }
+})
+
+test('a hidden sheet is named, and a plan opens it', async () => {
+  const hidden = await openFile(await file('hidden.xlsx'))
+  assert.deepEqual(
+    hidden.reading.sheets.map((s) => [s.name, s.use, !!s.hidden]),
+    [
+      ['Map', 'capabilities', false],
+      ['Applications', 'skip', true],
+    ],
+  )
+  assert.equal(hidden.model.sets, undefined)
+  const open = await openFile(await file('hidden.xlsx'), { plan: { sheets: { Applications: 'items' } } })
+  assert.equal(open.model.sets.applications.items.length, 2)
 })

@@ -148,7 +148,8 @@ function levelColumn(
   plan: NonNullable<ReadingPlan['columns']>[string] | undefined,
 ): TableOptions {
   const label = options.label ?? options.levels?.[0]
-  if (options.parent || options.outline || options.coded || !label || (options.levels?.length ?? 1) > 1) return options
+  if (options.parent || options.outline || options.coded || !label || (options.levels?.length ?? 1) > 1)
+    return options
   const x = table.headings.findIndex((h) => levelWord.test(plain(h.base)))
   if (x < 0 || (plan && Object.hasOwn(plan, table.names[x]))) return options
   const depths = table.lines.map((l) => depthOf(l.cells[x])).filter((d) => !Number.isNaN(d))
@@ -162,7 +163,9 @@ function levelColumn(
       column: table.names[x],
       weight: 'ask',
       text: `${cut(table.names[x])} can be the level in the map, or a value such as a maturity. ${many(wrong, 'row jumps', 'rows jump')} over a level`,
-      examples: table.lines.slice(0, 4).map((l) => ({ from: cut(l.cells[table.names.indexOf(label)]), to: 'Level ' + l.cells[x] })),
+      examples: table.lines
+        .slice(0, 4)
+        .map((l) => ({ from: cut(l.cells[table.names.indexOf(label)]), to: 'Level ' + l.cells[x] })),
       count: depths.length,
       choices: [
         { id: 'tree', label: 'It is the level in the map', gives: many(deep, 'level') },

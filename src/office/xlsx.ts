@@ -15,6 +15,8 @@ export interface Sheet {
   name: string
   /** The rows from the top. A date is `YYYY-MM-DD`, a part of 100 has a `%`, and a decimal has a point. */
   rows: string[][]
+  /** True for a CSV file or rows that a person pasted, where a number is a text too. */
+  text?: boolean
   /** The merged areas. All numbers start at 0, and the last row and column are included. */
   merges?: { top: number; left: number; bottom: number; right: number }[]
   /** The number of formulas without a result. Excel writes the results when a person saves the file. */

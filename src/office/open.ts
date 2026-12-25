@@ -24,7 +24,10 @@ export interface Opened {
   kind: 'workbook' | 'archimate' | 'json' | 'table'
   /** The sheet that CapViz read. */
   sheet?: string
-  /** All visible sheets. Give them to `fromWorkbook` to read another one without the file. */
+  /**
+   * All visible sheets, or the rows of a text as one sheet without a name. Give them to `fromWorkbook` with a plan
+   * to read them in another way, without the file.
+   */
   sheets?: Sheet[]
   /** What CapViz read in a workbook or in rows of text, and what it did not understand. */
   reading?: Reading
@@ -51,7 +54,9 @@ async function openText(text: string, options: OpenOptions): Promise<Opened> {
       : data
     return { model: { ...(name ? { name } : {}), ...model }, kind: 'json' }
   }
-  return { ...readSheets([sheetOf(text.replace(/^\uFEFF?(\s*\n)*/, '').trimEnd())], { ...table, plan, text: true }), sheet: undefined, kind: 'table' }
+  const sheets = [sheetOf(text.replace(/^\uFEFF?(\s*\n)*/, '').trimEnd())]
+  const { model, reading } = readSheets(sheets, { ...table, plan })
+  return { model, reading, sheets, kind: 'table' }
 }
 
 /** Rows of text as one sheet without a name. The spaces before a name can show its level. */
@@ -63,7 +68,7 @@ function sheetOf(text: string): Sheet {
     if (indent) indents[y] = indent
     return cells.map((c) => c.trim())
   })
-  return { name: '', rows, indents }
+  return { name: '', rows, indents, text: true }
 }
 
 /** The first bytes of a picture, a film, a PDF or a program. Text has no zero in it, except in UTF-16. */

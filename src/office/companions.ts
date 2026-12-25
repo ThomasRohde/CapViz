@@ -242,11 +242,13 @@ export function readOwn(
   { sheet: wish, plan = {}, ...table }: TableOptions & TableNotes & { sheet?: string; plan?: ReadingPlan },
 ): { model: ModelInput; reading: Reading; sheet: string } {
   const main =
-    sheets.find((s) => s.name === (wish ?? sheetNames.main)) ?? sheets.find((s) => !Object.hasOwn(own, s.name))!
+    sheets.find((s) => s.name === (wish ?? sheetNames.main)) ??
+    sheets.find((s) => !Object.hasOwn(own, s.name))!
   const found = tableOf(main)!
   const issues: Issue[] = []
   const say =
-    table.note ?? ((message: string) => void issues.push({ code: 'sheet-value', severity: 'warning', message }))
+    table.note ??
+    ((message: string) => void issues.push({ code: 'sheet-value', severity: 'warning', message }))
   const wishes = plan.columns && Object.hasOwn(plan.columns, main.name) ? plan.columns[main.name] : {}
   const columns: ColumnReading[] = []
   const used: number[] = []
@@ -257,7 +259,12 @@ export function readOwn(
     const measure = key === undefined ? undefined : meaning.measures[key]
     if (wished?.use !== 'skip') used.push(x)
     if (measure && wished?.role !== undefined) measure.role = wished.role
-    if (measure && wished && ['number', 'category', 'date', 'text'].includes(wished.use) && measure.type !== 'series')
+    if (
+      measure &&
+      wished &&
+      ['number', 'category', 'date', 'text'].includes(wished.use) &&
+      measure.type !== 'series'
+    )
       measure.type = wished.use
     const level = /^L(\d)$/.exec(name)?.[1]
     const role = list?.role ?? measure?.role
@@ -271,7 +278,8 @@ export function readOwn(
             ? 'level'
             : name === 'ID'
               ? 'id'
-              : ((['number', 'category', 'date', 'text'] as const).find((t) => t === measure?.type) ?? 'text')),
+              : ((['number', 'category', 'date', 'text'] as const).find((t) => t === measure?.type) ??
+                'text')),
       ...(level ? { level: Number(level) } : {}),
       ...(role ? { role } : {}),
       ...((list?.id ?? key) ? { key: list?.id ?? key } : {}),
@@ -279,7 +287,8 @@ export function readOwn(
       says: wished?.use === 'skip' ? 'not in the model' : 'as CapViz wrote it',
     })
   })
-  const typeOf = (name: string) => (Object.hasOwn(meaning.measures, name) ? meaning.measures[name].type : undefined)
+  const typeOf = (name: string) =>
+    Object.hasOwn(meaning.measures, name) ? meaning.measures[name].type : undefined
   const cells = [
     used.map((x) => meaning.keys.get(found.names[x]) ?? found.names[x]),
     ...found.lines.map((l) => used.map((x) => l.cells[x])),
@@ -316,7 +325,12 @@ export function readOwn(
             : Object.hasOwn(own, s.name)
               ? own[s.name]
               : (['skip', 'not a sheet of CapViz'] as const)
-        return { name: s.name, use, says, rows: Math.max(0, s.rows.filter((r) => r.some(Boolean)).length - 1) }
+        return {
+          name: s.name,
+          use,
+          says,
+          rows: Math.max(0, s.rows.filter((r) => r.some(Boolean)).length - 1),
+        }
       }),
       columns,
       questions: [],

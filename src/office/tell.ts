@@ -101,7 +101,10 @@ export function tellRows({
   )
   if (nameless.length) {
     const lost = sums
-      .map((c) => ({ c, v: nameless.reduce((a, { i }) => a + ((c.values[i] as number | undefined) ?? 0), 0) }))
+      .map((c) => ({
+        c,
+        v: nameless.reduce((a, { i }) => a + ((c.values[i] as number | undefined) ?? 0), 0),
+      }))
       .filter(({ v }) => v)
     ask.add(
       {
@@ -112,7 +115,11 @@ export function tellRows({
           `${many(nameless.length, 'row has', 'rows have')} no name, and ${nameless.length === 1 ? 'is' : 'are'} not in the map` +
           (lost.length ? `. ${lost.map(({ c, v }) => `${cut(c.key)} loses ${number(v)}`).join(', ')}` : ''),
         examples: nameless.slice(0, 5).map(({ l }) => ({
-          from: l.cells.filter(Boolean).slice(0, 4).map((c) => cut(c, 30)).join(' | '),
+          from: l.cells
+            .filter(Boolean)
+            .slice(0, 4)
+            .map((c) => cut(c, 30))
+            .join(' | '),
           where: 'Row ' + (l.row + 1),
         })),
         count: nameless.length,
@@ -120,7 +127,10 @@ export function tellRows({
       },
       'skip',
     )
-    if (lost.length) say(`${many(nameless.length, 'row has', 'rows have')} no name. CapViz leaves ${nameless.length === 1 ? 'it' : 'them'} out: row ${listed(nameless.map(({ l }) => String(l.row + 1)))}`)
+    if (lost.length)
+      say(
+        `${many(nameless.length, 'row has', 'rows have')} no name. CapViz leaves ${nameless.length === 1 ? 'it' : 'them'} out: row ${listed(nameless.map(({ l }) => String(l.row + 1)))}`,
+      )
   }
   const errors = table.sheet.errors ?? []
   if (errors.length)
@@ -145,7 +155,12 @@ export function tellRows({
         sheet,
         weight: 'tell',
         text: `Excel hides ${many(own.length, 'row')} of ${number(rowCount)}, for example with a filter. They are in the map`,
-        examples: own.slice(0, 5).map((l) => ({ from: cut(l.cells.filter(Boolean).slice(0, 3).join(' | ')), where: 'Row ' + (l.row + 1) })),
+        examples: own
+          .slice(0, 5)
+          .map((l) => ({
+            from: cut(l.cells.filter(Boolean).slice(0, 3).join(' | ')),
+            where: 'Row ' + (l.row + 1),
+          })),
         count: own.length,
         choices: [{ id: 'read', label: 'Read the hidden rows too' }],
       },
@@ -182,7 +197,10 @@ export function tellEmpty(ask: Questions, empty: Scope['empty'], sheet: string, 
       ...(columns.length === 1 ? { column: columns[0] } : {}),
       weight: strange.length ? 'ask' : 'tell',
       text: `${many(count, 'cell has', 'cells have')} a word where a value stands, such as ${listed([...new Set(first.map((e) => cut(e.text, 30)))], 3)}`,
-      examples: [...first].sort((a, b) => b.count - a.count).slice(0, 6).map((e) => ({ from: cut(e.text), to: 'empty', where: e.column })),
+      examples: [...first]
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 6)
+        .map((e) => ({ from: cut(e.text), to: 'empty', where: e.column })),
       count,
       choices: [{ id: 'empty', label: 'Leave these cells empty' }],
     },

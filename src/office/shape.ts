@@ -48,7 +48,10 @@ const around =
   /\b(mapping|matrix|map|list|liste|overview|inventory|portfolio|register|details?|data|sheet|by|per|to|vs|and|x|\d+|\p{L}*capabilit\p{L}*)\b/giu
 /** The role of the items on a sheet, from its name: `Application mapping` has applications. */
 export const roleOfSheet = (name: string) => {
-  const word = name.replace(/[^\p{L}\d]+/gu, ' ').replace(around, ' ').trim()
+  const word = name
+    .replace(/[^\p{L}\d]+/gu, ' ')
+    .replace(around, ' ')
+    .trim()
   return word ? setRole(word) : undefined
 }
 const usual = /^(name|title|titel|navn|bezeichnung|benævnelse|label)$|(name|navn)$/i
@@ -156,6 +159,15 @@ export class Side {
     return list.sort((a, b) => b.score - a.score)[0]
   }
 
+  /** True when each code has one name. */
+  private oneFor(id: number, name: number) {
+    const names = new Map<string, Set<string>>()
+    for (const { cells } of this.some)
+      if (cells[id] && cells[name])
+        names.set(cells[id], (names.get(cells[id]) ?? new Set()).add(cells[name]))
+    return [...names.values()].filter((n) => n.size > 1).length <= names.size * 0.1
+  }
+
   shape(wish: SheetUse | undefined): Shape {
     const { table, outline } = this
     const all = table.names.map((_, x) => x)
@@ -203,7 +215,8 @@ export class Side {
     )[0]?.[0]
     if (!marks.length && best !== undefined && !wish) {
       const crossed = free.filter((x) => !fits.has(x) && short(x, true))
-      if (crossed.length > 2 || (crossed.length > 1 && crossed.length + fits.size === all.length)) marks = crossed
+      if (crossed.length > 2 || (crossed.length > 1 && crossed.length + fits.size === all.length))
+        marks = crossed
     }
     free = free.filter((x) => !marks.includes(x) && !fits.has(x))
 
@@ -215,10 +228,13 @@ export class Side {
     if (linked && !from.length && !to.length && !marks.length && both.length > 1) {
       const ways = both.map((x) => ({ x, way: this.way(x) }))
       const told = ways.find((w) => w.way)
-      const other = told && ways.find((w) => w.x !== told.x && w.way !== told.way && !this.related(w.x, told.x))
+      const other =
+        told && ways.find((w) => w.x !== told.x && w.way !== told.way && !this.related(w.x, told.x))
       if (told && other) {
         const mine = ways.filter((w) => w.way === told.way && (w.x === told.x || this.related(w.x, told.x)))
-        const theirs = ways.filter((w) => !mine.includes(w) && (w.x === other.x || this.related(w.x, other.x)))
+        const theirs = ways.filter(
+          (w) => !mine.includes(w) && (w.x === other.x || this.related(w.x, other.x)),
+        )
         const sides = [mine.map((w) => w.x), theirs.map((w) => w.x)]
         ;[from, to] = told.way === 'from' ? sides : sides.reverse()
         // More columns about the capability itself: the sheet has values, and one of them is what it needs.
@@ -247,14 +263,15 @@ export class Side {
       const rows = this.nameColumn(free, all.length)?.x ?? free[0] ?? -1
       if (headed && groups.length)
         return { ...none, use: 'links', capability: groups.slice(0, 1), marks, heads: true, sure: false }
-      if (headed) return { ...none, use: 'items', marks, heads: true, name: none.name < 0 ? rows : none.name }
+      if (headed)
+        return { ...none, use: 'items', marks, heads: true, name: none.name < 0 ? rows : none.name }
       if (groups.length) return { ...none, use: 'items', marks, capability: groups.slice(0, 1) }
     }
     const first = groups[0]?.[0] ?? all.length
     const found = none.name < 0 ? this.nameColumn(free, first) : { x: none.name, score: 9 }
     const ids = free.filter((x) => ident.test(table.headings[x].base) && this.texts(x).filled > 0)
     const id = none.id < 0 ? (ids[0] ?? -1) : none.id
-    const name = found && (found.score > 0 || id < 0) ? found.x : id
+    const name = found && (id < 0 || (found.score > 0 && this.oneFor(id, found.x))) ? found.x : id
     const items: Shape = { ...none, use: 'items', capability: groups, name, id: id === name ? -1 : id }
     if (!groups.length) return { ...items, use: wish ?? 'skip' }
     const values: Shape = { ...none, use: 'values', capability: groups, name: -1, id: -1 }
@@ -276,4 +293,3 @@ export class Side {
     return items
   }
 }
-
