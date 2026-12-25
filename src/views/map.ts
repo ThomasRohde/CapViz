@@ -114,17 +114,22 @@ export const map = defineView({
     const fact = wall && wallFact(c, size)
     if (fact) c.find(fact)
     if (m && !category) {
-      const known = leaves.filter((l) => m.of(l) !== undefined).sort((a, b) => m.of(a)! - m.of(b)!)
-      if (known.length > 3 && m.of(known[0]) !== m.of(known[known.length - 1]))
+      // With limits, the bad end of the scale is the interesting one, and that can be the high end.
+      const high = m.bands?.at(-1)?.worst && m.bands.length > 1
+      const known = leaves.flatMap((l) => m.of(l) ?? []).sort((a, b) => (high ? b - a : a - b))
+      const [end] = known
+      const there = leaves.filter((l) => m.of(l) === end)
+      if (known.length > 3 && end !== known[known.length - 1])
         c.find(
-          'The lowest ' +
+          'The ' +
+            (high ? 'highest ' : 'lowest ') +
             m.label.toLowerCase() +
             ' is ' +
-            m.text(m.of(known[0])) +
+            m.text(end) +
             ': ' +
-            list(known.filter((l) => m.of(l) === m.of(known[0])).map((l) => l.short)) +
+            list(there.map((l) => l.short)) +
             '.',
-          known.filter((l) => m.of(l) === m.of(known[0])),
+          there,
         )
     }
   },

@@ -211,6 +211,9 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
   const atlas = detailed(part, view, width, height, options.detail, options.encode)
   const s = support(atlas, view, options.encode)
   if (!s.ready) throw new MissingDataError(s, view.title)
+  for (const [id, bands] of Object.entries(options.bands ?? {}))
+    if (bands && !atlas.measures.has(id))
+      throw new ModelError('unknown-measure', 'The model has no attribute with the name ' + id, id)
   const data = new Data(atlas, view, s.encoding, options.bands)
   const params = view.params?.(data) ?? []
   const v = values(atlas, params, options.params ?? {})

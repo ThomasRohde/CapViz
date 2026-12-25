@@ -1,3 +1,4 @@
+import { Atlas, createAtlas } from '../model/atlas.js'
 import { readBands } from '../model/bands.js'
 import { ModelError } from '../model/types.js'
 import type { AtlasInput, BandsInput } from '../model/types.js'
@@ -19,6 +20,7 @@ export function defineCapView(name = 'cap-view') {
     private data: MountOptions['model']
     private more: MountOptions = {}
     private turn = 0
+    private atlas: Atlas | undefined
 
     connectedCallback() {
       this.style.display ||= 'block'
@@ -79,9 +81,11 @@ export function defineCapView(name = 'cap-view') {
       try {
         for (const [id, bands] of Object.entries(JSON.parse(text) as Record<string, BandsInput>)) {
           const read = readBands(bands, undefined)
-          if (typeof read !== 'string') good[id] = bands
-          else
-            this.fail(new ModelError('invalid-bands', 'The attribute `bands` for ' + id + ' ' + read, id))
+          const tell = (code: string, text: string) =>
+            this.fail(new ModelError(code, 'The attribute `bands` for ' + id + ' ' + text, id))
+          if (typeof read === 'string') tell('invalid-bands', read)
+          else if (!this.atlas?.measures.has(id)) tell('unknown-measure', 'has no measure in the model')
+          else good[id] = bands
         }
       } catch (error) {
         this.fail(error)
@@ -92,7 +96,8 @@ export function defineCapView(name = 'cap-view') {
       this.dispatchEvent(new CustomEvent('caperror', { detail: error, bubbles: true }))
     }
     private start() {
-      const options = { ...this.read(), model: this.data }
+      this.atlas = this.data && !(this.data instanceof Atlas) ? createAtlas(this.data) : this.data
+      const options = { ...this.read(), model: this.atlas }
       if (this.handle) this.handle.update(options)
       else this.handle = new Mounted(this, { ...options, selected: this.getAttribute('selected') })
     }
