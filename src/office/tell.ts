@@ -1,3 +1,13 @@
+import { slug } from '../model/table.js'
+import type { ColumnReading } from '../model/reading.js'
+import { isEmpty } from './amounts.js'
+import type { Column, Scope } from './columns.js'
+import type { Table } from './grid.js'
+import type { Numbers, Outline, testOf } from './outline.js'
+import { cut, listed, many, number } from './questions.js'
+import type { Questions } from './questions.js'
+import type { Total } from './tree.js'
+
 /** The facts about a column that do not depend on its use. */
 export function describe(table: Table, x: number, sheet: string): Omit<ColumnReading, 'use' | 'says'> {
   const examples = new Set<string>()
@@ -34,7 +44,7 @@ export function finish(readings: ColumnReading[], columns: readonly Column[]) {
 }
 
 /** What happened with rows that are not capabilities. */
-function tellRows({
+export function tellRows({
   ask,
   table,
   totals,
@@ -111,7 +121,7 @@ function tellRows({
       },
       'skip',
     )
-    if (lost.length) say(`${many(nameless.length, 'row has', 'rows have')} no name. CapViz leaves ${nameless.length === 1 ? 'it' : 'them'} out: ${rowsText(nameless.map(({ l }) => l.row))}`)
+    if (lost.length) say(`${many(nameless.length, 'row has', 'rows have')} no name. CapViz leaves ${nameless.length === 1 ? 'it' : 'them'} out: row ${listed(nameless.map(({ l }) => String(l.row + 1)))}`)
   }
   const errors = table.sheet.errors ?? []
   if (errors.length)

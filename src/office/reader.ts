@@ -1,18 +1,21 @@
-import { depthOf, fromTable, slug } from '../model/table.js'
+import { fromTable, slug } from '../model/table.js'
 import type { KnownColumns, Row, TableNotes, TableOptions } from '../model/table.js'
 import type { ColumnReading, Reading, ReadingPlan, SheetReading, SheetUse } from '../model/reading.js'
 import { ModelError } from '../model/types.js'
-import type { CapabilityInput, Issue, MeasureInput, ModelInput } from '../model/types.js'
+import type { Issue, MeasureInput, ModelInput } from '../model/types.js'
 import { plain } from '../model/words.js'
-import { amountOf, isEmpty } from './amounts.js'
+import { amountOf } from './amounts.js'
 import { Reader, settleRoles } from './columns.js'
-import type { Column, Scope, Upper, Wish } from './columns.js'
+import type { Column, Scope, Wish } from './columns.js'
 import { connect, lookupWords } from './connect.js'
 import { findHeader, tableOf } from './grid.js'
 import type { Table } from './grid.js'
-import { cut, listed, many, number, Questions } from './questions.js'
+import { Outline, repeatsTree, testOf } from './outline.js'
+import type { Numbers } from './outline.js'
+import { listed, many, Questions } from './questions.js'
+import { describe, finish, tellEmpty, tellRows } from './tell.js'
 import { treeOf } from './tree.js'
-import type { Total, Tree } from './tree.js'
+import type { Tree } from './tree.js'
 import type { Sheet } from './xlsx.js'
 
 export interface ReadOptions extends TableOptions, TableNotes {
@@ -27,8 +30,6 @@ export interface ReadOptions extends TableOptions, TableNotes {
   /** The sheet comes from text, where each number is a text too. */
   text?: boolean
 }
-
-type Numbers = readonly (number | undefined)[]
 
 /** The name of the sheet that looks most like a list of capabilities. */
 export function findSheet(sheets: readonly Sheet[]): string | undefined {
@@ -157,7 +158,8 @@ export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) 
   const rowCount = table.lines.length
   const { tree, totals } = treeOf({ table, ask, given, plan: wishes })
   const outline = new Outline(tree)
-  const { sum, test } = { sum: (values: Numbers) => outline.sum(values)(), test: testOf(totals, table, outline) }
+  const sum = (values: Numbers) => outline.sum(values)()
+  const test = testOf(totals, table, outline)
   let words: Map<string, number> | undefined
   const others = sheets.filter((s) => s !== main && !parts.some((p) => p.sheet === s) && !versions.includes(s.name))
   const lookups = lookupWords(others)
