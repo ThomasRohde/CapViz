@@ -229,14 +229,14 @@ export class Shelf {
   private card(c: Card) {
     const size =
       plural(c.count, 'capability', 'capabilities') + (c.levels ? ' on ' + plural(c.levels, 'level') : '')
-    const changed = 'Changed ' + when(c.changed)
+    const changed = (c.id === this.work.id ? 'Open now. ' : '') + 'Changed ' + when(c.changed)
     const from = this.from(c)
     return el(
       'div',
       { class: 'sh-card', role: 'listitem', 'data-card': c.id },
       this.opener(c.id, c.name, size + ', ' + changed),
       el('span', {}, size),
-      el('span', {}, changed + (c.id === this.work.id ? '. On the screen now' : '')),
+      el('span', {}, changed),
       from && el('span', {}, from),
       el(
         'button',

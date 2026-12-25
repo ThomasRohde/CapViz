@@ -215,7 +215,7 @@ body.told.editing {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
 }
 .sh-shot img:not([src]) {
   visibility: hidden;
@@ -243,10 +243,12 @@ body.told.editing {
 }
 .sh-more {
   position: absolute;
-  top: auto;
+  top: 0;
   right: 0;
   width: 32px;
   height: 28px;
+  /* Beside the name. The picture above it has this part of the width. */
+  margin-top: calc(100% / 1.6 + 8px);
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -283,16 +285,16 @@ body.told.editing {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 8px 10px;
 }
 .sh-safe .sh-does {
+  max-width: none;
   margin-top: 12px;
 }
 .sh-does button {
   color: var(--page-ink);
 }
 .sh-does small {
-  margin-left: 6px;
   font-size: 14.5px;
 }
 .sh-bin:empty {
@@ -389,7 +391,7 @@ body.told.editing {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
 }
 .sh-art img:not([src]) {
   visibility: hidden;
@@ -783,7 +785,7 @@ body.told.editing {
     padding: 12px 16px 10px;
   }
   .sh-head h2 {
-    flex: 1;
+    flex: 1 1 calc(100% - 60px);
     order: -3;
     margin: 0;
     font-size: 25px;
@@ -796,10 +798,6 @@ body.told.editing {
   }
   .sh-head button:not(.close, .sh-back) {
     flex: 1;
-  }
-  .sh-head .sh-back {
-    order: 3;
-    flex: none;
   }
   .sh-find {
     flex: 1 0 100%;

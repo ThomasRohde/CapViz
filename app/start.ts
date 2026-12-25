@@ -254,7 +254,7 @@ export class Start {
         : []),
       ...(way === 'empty'
         ? [
-            el('p', {}, 'The editor opens with one domain. Add the capabilities there, one by one.'),
+            el('p', {}, 'The editor opens with one domain. Add the capabilities there.'),
             field('Name of the first domain', this.domain),
           ]
         : []),
