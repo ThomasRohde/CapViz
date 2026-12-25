@@ -53,19 +53,24 @@ export function tell(c: Context, ties: Ties, lit: Node, hub: Node) {
   const all = 'the ' + count(leaves.length, 'capability') + at
 
   /** Too many are at the top, so the sentence is about the number. */
-  const many = (verb: string, t: Top) =>
+  const many = (verb: string, verbs: string, t: Top) => {
+    const what = others(t.value)
     c.find(
-      'No capability ' +
-        verb +
-        ' more than ' +
-        others(t.value) +
-        '. ' +
-        t.nodes.length +
-        ' have this number, for example ' +
-        names(t.nodes.slice(0, 3)) +
-        '.',
+      t.nodes.length === leaves.length
+        ? 'Each of ' + all + ' ' + verb + ' ' + what + '.'
+        : t.nodes.length +
+            ' capabilities ' +
+            verbs +
+            ' ' +
+            what +
+            ' each, for example ' +
+            names(t.nodes.slice(0, 3)) +
+            '. No capability ' +
+            verb +
+            ' more.',
       t.nodes,
     )
+  }
 
   if (lit !== hub)
     c.find(
@@ -94,29 +99,41 @@ export function tell(c: Context, ties: Ties, lit: Node, hub: Node) {
     return
   }
   const first = top(leaves, needed)
-  if (first.nodes.length === 1) {
+  const [only, second] = ties.list
+  if (!second) {
+    const [from, to] = [only.from, only.to]
+    c.find(
+      'There is only one dependency here: ' + to.short + ' needs ' + from.short + '.',
+      [from, to].filter((x): x is Node => !isOut(x)),
+    )
+  } else if (first.nodes.length === 1) {
     const [node] = first.nodes
     const next = top(
       leaves.filter((l) => l !== node),
       needed,
     )
     const who = atlas.options.focus === undefined ? first.value + ' of ' + all : others(first.value)
-    const then = next.value
-      ? ' Next ' +
-        (next.nodes.length === 1 ? 'is ' : 'are ') +
-        names(next.nodes) +
-        ' with ' +
-        next.value +
-        '.'
-      : ''
-    c.find(who + ' ' + need(first.value) + ' ' + node.short + '.' + then, [node, ...next.nodes])
-  } else if (first.nodes.length > 3) many('is needed by', first)
+    const then = !next.value
+      ? ''
+      : next.nodes.length > 3
+        ? ' No other is needed by more than ' + next.value + '.'
+        : ' Next ' +
+          (next.nodes.length === 1 ? 'is ' : 'are ') +
+          names(next.nodes) +
+          ' with ' +
+          next.value +
+          '.'
+    c.find(
+      who + ' ' + need(first.value) + ' ' + node.short + '.' + then,
+      next.nodes.length > 3 ? [node] : [node, ...next.nodes],
+    )
+  } else if (first.nodes.length > 3) many('is needed by', 'are needed by', first)
   else if (first.nodes.length)
     c.find(names(first.nodes) + ' are needed the most: by ' + others(first.value) + ' each.', first.nodes)
 
   const most = top(leaves, needs)
-  if (most.nodes.length > 3) many('needs', most)
-  else if (most.nodes.length) {
+  if (second && most.nodes.length > 3) many('needs', 'need', most)
+  else if (second && most.nodes.length) {
     const one = most.nodes.length === 1
     c.find(
       names(most.nodes) +
@@ -152,7 +169,7 @@ export function tell(c: Context, ties: Ties, lit: Node, hub: Node) {
         '.',
       pairs.flat(),
     )
-  else c.find('No two capabilities need each other.')
+  else if (second) c.find('No two capabilities need each other.')
 
   const alone = leaves.filter((l) => !needs(l) && !needed(l))
   if (foreign.length) {

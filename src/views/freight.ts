@@ -117,8 +117,7 @@ function partOf(yard: Yard, q: Part): Child[] {
     r = wheelOf(p)
   let round = q.from ? '' : wheels(q.x, rail, p.engine, r)
   for (let i = 0; i < cars; i++) round += wheels(at(i), rail, p.wagon, r)
-  const frame =
-    'M' + n(x0 - p.gap) + ' ' + n(q.y + body + size * 0.04) + 'h' + n(cars * step)
+  const frame = 'M' + n(x0 - p.gap) + ' ' + n(q.y + body + size * 0.04) + 'h' + n(cars * step)
   const marks: Child[] = [
     stroke(round, look.iron, r * 2, { 'stroke-linecap': 'round' }),
     ...(cars ? [stroke(frame, look.iron, Math.max(1, size * 0.1))] : []),
@@ -198,7 +197,9 @@ function legend({ c, look, lit }: Yard, direction: Direction, ties: Ties) {
     c.legends.push({
       type: 'art',
       label:
-        direction === 'needs' ? 'The locomotive needs each of its wagons' : 'Each wagon needs its locomotive',
+        direction === 'needs'
+          ? 'The locomotive needs each of its wagons'
+          : 'Each wagon needs its locomotive',
       width: 66,
       height: 24,
       marks: [
