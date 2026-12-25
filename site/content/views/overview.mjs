@@ -304,13 +304,13 @@ export default {
     read: [
       'Each house is a capability. Each floor is one system in it.',
       'Systems in one yellow window do the same work. A deeper yellow means more systems.',
-      'A shutter marks a system that must leave. A house without windows has no system.',
+      'A shutter marks a system that must leave. A plot without a house has no system.',
     ],
     not: 'That an overlap is bad. Two systems can serve two countries, or one can be a planned replacement.',
     phone: { width: 480, height: 1100, names: 'short' },
     columns: ['Systems'],
     sheet: 'One cell can hold more than one system.',
-    note: 'Select a floor to see all the houses of one system. The list at the side has the systems by name.',
+    note: 'Select a floor to see all the houses of one system. The menu “System” has each system by name.',
     other: [
       [
         'bedrock',
@@ -351,6 +351,7 @@ export default {
     not: 'How many hours a capability needs. One difficult ball can be more work than five easy ones.',
     phone: { width: 420, height: 1000, names: 'short' },
     columns: ['Units', 'Maturity', 'Target'],
+    optional: ['Maturity', 'Target'],
     extra: ['Cost'],
     sheet: 'Write the owner beside each capability. Leave the cell empty when nobody owns it.',
     note: 'The columns Maturity and Target are not necessary. With them, a solid ball shows a large gap.',

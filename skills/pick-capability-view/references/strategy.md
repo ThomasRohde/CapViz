@@ -130,7 +130,7 @@
 - **Needs.** Loads: a set of `goals`, `products`, `journeys` or `programmes`. Thickness of the steel: `maturity`.
 - **Better with.** Full thickness: `target`. Order of equal links: `importance`.
 - **How to add it.** Add a set of goals, and give each goal the capabilities that it needs. Add a maturity for each capability, for example from 1 to 5.
-- **Columns of a sheet that open it.** Goals, Maturity, Target.
+- **Columns of a sheet that open it.** Goals, Maturity.
 - **Does not show.** The chance that a goal succeeds. A strong chain can still fail for a reason that is not in the model.
 - **`fortress` is better** when you ask where a competitor can attack you.
 - **`iris` is better** when you ask about all gaps, not about the ones that stop a goal.

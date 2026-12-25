@@ -33,7 +33,7 @@ export const stadium = defineView({
       label: 'Value now',
       kind: 'measure',
       roles: ['maturity', 'risk'],
-      any: true,
+      any: 'unknown',
       hint: 'Add a value for each capability, such as its maturity.',
     },
     {

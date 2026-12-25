@@ -145,7 +145,7 @@
 - **Needs.** Maturity: `maturity`. Target: `target`.
 - **Better with.** Projects: a set of `programmes`. Earlier version: an earlier version of the model. Importance: `importance`.
 - **How to add it.** Add the maturity of each capability. Add a target for each capability, on the same scale as the maturity.
-- **Columns of a sheet that open it.** Maturity, Target, Projects.
+- **Columns of a sheet that open it.** Maturity, Target.
 - **Does not show.** A forecast. The model does not know how much a project improves a capability, so each project of a capability closes an equal part of its gap.
 - **`arrivals` is better** when you ask on which date each capability is ready.
 - **`ascent` is better** when you ask what must come before what.

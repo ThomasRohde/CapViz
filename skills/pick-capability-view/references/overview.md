@@ -116,7 +116,7 @@
 - **Needs.** Owners: a set of `units`, `systems` or `products`. Maturity and target: three values or more on one scale, with the role `maturity` or `target`.
 - **Better with.** Size of a ball: `cost`, `people` or `importance`.
 - **How to add it.** Add a set of owners or organisation units, each with the capabilities that it has. Add how good each capability is now, and its target.
-- **Columns of a sheet that open it.** Units, Maturity, Target.
+- **Columns of a sheet that open it.** Units.
 - **Does not show.** How many hours a capability needs. One difficult ball can be more work than five easy ones.
 - **`patchwork` is better** when you ask which units share the work of each capability.
 - **`spectrum` is better** when you compare two owners, and you ask how much they share.

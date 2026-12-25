@@ -540,6 +540,7 @@ export default {
     play: ['month', 0],
     phone: { width: 480, height: 1200, names: 'short' },
     columns: ['Maturity', 'Target', 'Projects'],
+    optional: ['Projects'],
     extra: ['Importance'],
     sheet: 'Write the projects beside each capability that they change.',
     note: 'A sheet has no dates for the projects. Add them in a <a href="../../docs/model/#sets">JSON model</a>, and the slider shows months.',

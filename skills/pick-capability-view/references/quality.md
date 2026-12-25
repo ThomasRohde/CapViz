@@ -90,7 +90,7 @@
 - **Needs.** Value now: `maturity` or `risk`.
 - **Better with.** Target: `target`. Importance: `importance`. Cost: `cost` or `people`. Last assessment: `assessed`.
 - **How to add it.** Add a value for each capability, such as its maturity.
-- **Columns of a sheet that open it.** Maturity, Target, Importance.
+- **Columns of a sheet that open it.** Maturity.
 - **Does not show.** Which work gives the most for its cost. A capability can need you first, and still be expensive to improve.
 - **`orchard` is better** when you ask what gives the most for the least effort.
 - **`iris` is better** when you want to see all gaps side by side, not a ranking.

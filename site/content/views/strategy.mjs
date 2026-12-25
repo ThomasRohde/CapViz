@@ -397,6 +397,7 @@ export default {
     not: 'The chance that a goal succeeds. A strong chain can still fail for a reason that is not in the model.',
     phone: { width: 420, height: 1000, names: 'short' },
     columns: ['Goals', 'Maturity', 'Target'],
+    optional: ['Target'],
     extra: ['Importance'],
     sheet: 'Write the goals beside each capability that they need.',
     note: 'Without goals, products or journeys are the loads.',

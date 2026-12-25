@@ -253,6 +253,7 @@ export default {
     not: 'Which work gives the most for its cost. A capability can need you first, and still be expensive to improve.',
     phone: { width: 420, height: 900, names: 'short' },
     columns: ['Maturity', 'Target', 'Importance'],
+    optional: ['Target', 'Importance'],
     sheet: 'One number is sufficient. The target and the importance make the order better.',
     note: 'You can also rank by the gap only, by cost, or by the age of the last assessment.',
     other: [
