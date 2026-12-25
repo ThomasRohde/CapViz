@@ -9,10 +9,11 @@ export interface Part {
   /** The first wagon and the one after the last. */
   from: number
   to: number
-  /** The locomotive looks to the right and stands at the right end of the track. */
-  right: boolean
   x: number
   y: number
+  /** The end of the track. It has a buffer stop when a second train stands behind it. */
+  end: number
+  stop: boolean
   /** For a part without a locomotive: the top of the track with the locomotive. */
   head?: number
 }
@@ -73,7 +74,6 @@ interface Slot {
   i: number
   from: number
   to: number
-  right: boolean
 }
 const lengthOf = (s: Sizes, q: Slot) => (q.from ? s.indent : s.engine) + (q.to - q.from) * (s.wagon + s.gap)
 
@@ -87,9 +87,9 @@ const fewest = (lengths: readonly number[], s: Sizes) =>
   )
 
 /**
- * Put the trains on tracks. A track holds two trains at most: one that looks to the left, and one that looks
- * to the right. With `longest`, the longest train that is left shares its track with the shortest one. No
- * other choice of pairs needs fewer tracks.
+ * Put the trains on tracks. A track holds two trains at most, with a buffer stop between them. With `longest`,
+ * the longest train that is left shares its track with the shortest one. No other choice of pairs needs fewer
+ * tracks.
  */
 function park(lengths: readonly number[], s: Sizes, longest: boolean): Slot[][] {
   const rows: Slot[][] = []
@@ -102,18 +102,44 @@ function park(lengths: readonly number[], s: Sizes, longest: boolean): Slot[][] 
     let row: Slot[] = []
     for (let from = 0, to = 0; to < lengths[i] || !row.length; from = to) {
       to = Math.min(lengths[i], from + (from ? next : first))
-      row = [{ i, from, to, right: false }]
+      row = [{ i, from, to }]
       rows.push(row)
     }
     const j = longest ? last : i + 1
     if (j <= i || j > last) continue
-    const other: Slot = { i: j, from: 0, to: lengths[j], right: true }
+    const other: Slot = { i: j, from: 0, to: lengths[j] }
     if (lengthOf(s, row[0]) + s.size * air + lengthOf(s, other) > track + 1e-6) continue
     row.push(other)
     if (longest) last--
     else i++
   }
   return rows
+}
+
+/**
+ * The place where the second trains begin. The locomotives stand below each other where the trains permit it,
+ * so this is the place that the most tracks have free. On the other tracks, the train stands as near as it can.
+ */
+function secondOf(rows: readonly Slot[][], s: Sizes): (row: Slot[]) => number {
+  const spans = new Map(
+    rows
+      .filter((row) => row.length > 1)
+      .map((row) => [
+        row,
+        [lengthOf(s, row[0]) + s.size * air, s.width - s.sign - s.fan - lengthOf(s, row[1])] as const,
+      ]),
+  )
+  const all = [...spans.values()]
+  let best = 0,
+    most = 0
+  for (const [, x] of all) {
+    const free = all.filter(([a, b]) => a <= x + 0.1 && x <= b + 0.1).length
+    if (free > most || (free === most && x < best)) [best, most] = [x, free]
+  }
+  return (row) => {
+    const [a, b] = spans.get(row)!
+    return clamp(best, a, Math.max(a, b))
+  }
 }
 
 /** The width of a name of size 1. */
@@ -303,6 +329,7 @@ function settle(
   const more = clamp(Math.min(...rest), 0, wish * front)
   const body = size * low + more / front
   s = { ...s, engine: s.engine + more }
+  const second = secondOf(tracks.flat(), s)
   const bands: Band[] = []
   cols.forEach((list, col) => {
     const left = high - rowsOf(list) * pitch
@@ -313,16 +340,18 @@ function settle(
       const { domain, trains } = groups[i]
       const heads = new Map<number, number>()
       const parts = tracks[i].flatMap((row, r) =>
-        row.map((q): Part => {
+        row.map((q, k): Part => {
           const top = y + r * pitch
+          const start = x + s.sign + s.fan
           if (!q.from) heads.set(q.i, top)
           return {
             train: trains[q.i],
             from: q.from,
             to: q.to,
-            right: q.right,
-            x: q.right ? x + s.width - lengthOf(s, q) : x + s.sign + s.fan,
+            x: k ? start + second(row) : start,
             y: top,
+            end: k || row.length < 2 ? x + s.width : start + second(row) - size * 0.3,
+            stop: !k && row.length > 1,
             head: q.from ? heads.get(q.i) : undefined,
           }
         }),

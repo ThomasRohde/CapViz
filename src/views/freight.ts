@@ -1,7 +1,7 @@
 import type { Node } from '../model/types.js'
 import { g, n, path, rect } from '../scene/node.js'
-import type { Mark } from '../scene/node.js'
-import { arrow, curve, engine, glass, link, lookOf, paleOf, stroke, wheels } from './freight-art.js'
+import type { Child, Mark } from '../scene/node.js'
+import { arrow, curve, engine, glass, link, lookOf, paleOf, stop, stroke, wheels } from './freight-art.js'
 import type { Look } from './freight-art.js'
 import { tell } from './freight-findings.js'
 import { arrows, bold, front, pad, planOf } from './freight-plan.js'
@@ -37,10 +37,11 @@ function tracks({ c, p, look }: Yard, b: Band): Mark[] {
   const middle = top + height / 2
   let rails = '',
     fan = ''
-  for (let i = 0; i < b.rows; i++) {
-    const y = railOf(p, b.y + i * p.pitch)
-    rails += 'M' + n(x0 + p.fan) + ' ' + n(y) + 'H' + n(x1)
-    fan += curve(x0, middle, x0 + p.fan, y)
+  for (const { x, y: row, end } of b.parts) {
+    const y = railOf(p, row)
+    const first = x < x0 + p.fan + 1
+    rails += 'M' + n(first ? x : x - size * 0.4) + ' ' + n(y) + 'H' + n(end)
+    if (first) fan += curve(x0, middle, x, y)
   }
   const thin = Math.max(1, size * 0.085)
   const marks = [
@@ -102,35 +103,35 @@ const railOf = (p: Plan, y: number) => y + p.body + p.size * 0.12 + wheelOf(p) *
 const wheelOf = (p: Plan) => Math.min((p.pitch - p.body) * 0.42, p.size * 0.3)
 
 /** The part of a train that stands on one track. */
-function partOf(yard: Yard, q: Part): Mark[] {
+function partOf(yard: Yard, q: Part): Child[] {
   const { c, p, look } = yard
   const { size, body } = p
   const step = p.wagon + p.gap
   const cars = q.to - q.from
   const head = q.from ? p.indent : p.engine
-  const x0 = q.right ? q.x : q.x + head + p.gap
+  const x0 = q.x + head + p.gap
   /** The place of a wagon. The first one is always next to its locomotive. */
-  const at = (i: number) => x0 + (q.right ? cars - 1 - i : i) * step
-  const own = q.right ? q.x + cars * step : q.x
+  const at = (i: number) => x0 + i * step
   const rail = railOf(p, q.y),
     r = wheelOf(p)
-  let round = q.from ? '' : wheels(own, rail, p.engine, r)
+  let round = q.from ? '' : wheels(q.x, rail, p.engine, r)
   for (let i = 0; i < cars; i++) round += wheels(at(i), rail, p.wagon, r)
   const frame =
-    'M' + n(q.right ? x0 : x0 - p.gap) + ' ' + n(q.y + body + size * 0.04) + 'h' + n(cars * step)
-  const marks: Mark[] = [
+    'M' + n(x0 - p.gap) + ' ' + n(q.y + body + size * 0.04) + 'h' + n(cars * step)
+  const marks: Child[] = [
     stroke(round, look.iron, r * 2, { 'stroke-linecap': 'round' }),
     ...(cars ? [stroke(frame, look.iron, Math.max(1, size * 0.1))] : []),
+    q.stop && stroke(stop(q.end - size * 0.42, rail, body * 0.92), look.iron, Math.max(1.4, size * 0.17)),
     ...q.train.wagons.slice(q.from, q.to).map((w, i) => wagon(yard, w, at(i), q.y)),
   ]
   if (q.head !== undefined) {
     const d = link(q.x + size * 1.1, q.head + body, q.y + body * 0.5, x0, size * 0.6)
     return [stroke(d, look.engine, Math.max(2, size * 0.24)), ...marks]
   }
-  return [...marks, locomotive(yard, q.train, own, q.y, q.right)]
+  return [...marks, locomotive(yard, q.train, q.x, q.y)]
 }
 
-function locomotive({ c, p, look, lit }: Yard, train: Train, x: number, y: number, right: boolean): Mark {
+function locomotive({ c, p, look, lit }: Yard, train: Train, x: number, y: number): Mark {
   const { size, engine: w } = p
   const { node } = train
   const fill = node === lit ? c.plate(c.color(node)) : look.engine
@@ -144,7 +145,7 @@ function locomotive({ c, p, look, lit }: Yard, train: Train, x: number, y: numbe
   // The window is in front of the name, and the number of wagons is behind it.
   const nose = h * front + size * 0.35,
     back = size * 0.5
-  const left = x + (right ? back : nose),
+  const left = x + nose,
     room = w - nose - back
   const large = size + bold
   const name = c.title(node, large, room - c.text.width(total, large, 600) - size * 0.4 + 0.01, 700)
@@ -152,9 +153,9 @@ function locomotive({ c, p, look, lit }: Yard, train: Train, x: number, y: numbe
     node,
     { x, y, width: w, height: h },
     {},
-    path(engine(x, y, w, h, right), { fill, 'data-mark': 1 }),
-    path(glass(x, y, w, h, right), { fill: look.glass }),
-    rect(x + (right ? 0 : h * 0.12), y + h - size * 0.13, w - h * 0.12, size * 0.15, {
+    path(engine(x, y, w, h), { fill, 'data-mark': 1 }),
+    path(glass(x, y, h), { fill: look.glass }),
+    rect(x + h * 0.12, y + h - size * 0.13, w - h * 0.12, size * 0.15, {
       fill: c.color(node),
     }),
     c.label(left, base, name, large, { 'font-weight': 700, fill: ink }),

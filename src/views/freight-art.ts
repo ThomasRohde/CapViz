@@ -73,9 +73,9 @@ const join = (...parts: (string | number)[]) =>
 export const stroke = (d: string, color: string, width: number, attrs: Attrs = {}) =>
   path(d, { fill: 'none', stroke: color, 'stroke-width': width, ...attrs })
 
-/** The body of a locomotive from the side, with its slope in front. It looks to the left, or to the right. */
-export function engine(x: number, y: number, w: number, h: number, right: boolean) {
-  const X = (v: number) => (right ? x + w - v : x + v)
+/** The body of a locomotive from the side, with its slope in front. */
+export function engine(x: number, y: number, w: number, h: number) {
+  const X = (v: number) => x + v
   const r = h * 0.12
   return join(
     ...['M', X(h * 0.62), y, 'L', X(w - r), y, 'Q', X(w), y, X(w), y + r, 'L', X(w), y + h],
@@ -84,8 +84,8 @@ export function engine(x: number, y: number, w: number, h: number, right: boolea
   )
 }
 /** The window behind the slope. */
-export function glass(x: number, y: number, w: number, h: number, right: boolean) {
-  const X = (v: number) => (right ? x + w - v : x + v)
+export function glass(x: number, y: number, h: number) {
+  const X = (v: number) => x + v
   const a = y + h * 0.19,
     b = y + h * 0.54
   return join('M', X(h * 0.55), a, 'L', X(h * 0.9), a, 'L', X(h * 0.9), b, 'L', X(h * 0.29), b, 'Z')
@@ -105,6 +105,11 @@ export function arrow(x: number, y: number, s: number) {
     join('M', x - a * k, y1, 'H', x + a * k, 'M', x + (a - b) * k, y1 - b * k, 'L', x + a * k, y1)
   return one(y - s * 0.15, 1) + one(y + s * 0.15, -1)
 }
+
+/** A buffer stop at the end of a rail: a post with its foot, and the beam that a wagon touches. */
+export const stop = (x: number, y: number, h: number) =>
+  join('M', x, y, 'V', y - h, 'M', x, y - h * 0.72, 'H', x - h * 0.34) +
+  join('M', x, y - h * 0.62, 'L', x + h * 0.42, y)
 
 /** The rail from the end of a sign to the beginning of a track. */
 export const curve = (x0: number, y0: number, x1: number, y1: number) =>
