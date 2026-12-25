@@ -1,0 +1,354 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { performance } from 'node:perf_hooks'
+import test from 'node:test'
+import { filterOf, find, wordsToFilter } from '../dist/answers.js'
+import { Atlas } from '../dist/capviz.js'
+import { random } from './answer-check-changes.mjs'
+import {
+  filters,
+  inside,
+  models as phrased,
+  open,
+  others,
+  rowsOf,
+  searches,
+} from './answer-filter-phrases.mjs'
+
+// The expected capabilities are always computed again from the plain JSON.
+
+const universal = JSON.parse(
+  readFileSync(new URL('../models/universal-bank.json', import.meta.url), 'utf8'),
+)
+/** Importance and maturity in words, and capabilities without a value. */
+const words = {
+  id: 'words',
+  name: 'Values in words',
+  measures: {
+    maturity: { label: 'Maturity', role: 'maturity', domain: [1, 5] },
+    importance: { label: 'Strategic importance', type: 'category', role: 'importance' },
+    health: { label: 'Health', type: 'category' },
+    cost: { label: 'Cost', role: 'cost', unit: 'million euro', aggregate: 'sum' },
+  },
+  sets: {
+    units: {
+      label: 'Owners',
+      role: 'units',
+      items: [
+        { id: 'o1', name: 'Berg, Anna', capabilities: ['w1', 'w2'] },
+        { id: 'o2', name: 'Research and development', capabilities: ['w3'] },
+      ],
+    },
+  },
+  roots: [
+    {
+      id: 'w',
+      name: 'Work',
+      children: [
+        { id: 'w1', name: 'One', maturity: 2, importance: 'High', health: 'Red', cost: 3 },
+        { id: 'w2', name: 'Two', maturity: 1.5, importance: 'Very high', health: 'Amber', cost: 3 },
+        { id: 'w3', name: 'Three', maturity: 4, importance: 'Low', health: 'Green', cost: 3 },
+        { id: 'w4', name: 'Four', importance: 'High', health: 'Green' },
+        { id: 'w5', name: 'Five', maturity: 2.5, importance: 'TBD', cost: 1 },
+        { id: 'w6', name: 'Six', maturity: 2, importance: 'Medium', cost: 0 },
+      ],
+    },
+  ],
+}
+const models = { ...phrased, universal, words }
+const atlases = Object.fromEntries(Object.entries(models).map(([k, m]) => [k, new Atlas(m)]))
+const rows = Object.fromEntries(Object.entries(models).map(([k, m]) => [k, rowsOf(m)]))
+
+const sorted = (ids) => [...ids].sort()
+const wanted = (model, fits) => sorted(rows[model].filter((r) => fits(r, rows[model])).map((r) => r.id))
+const found = (model, filter) => sorted(find(filter, atlases[model]).ids)
+
+test('words of a person give the capabilities that they mean', (t) => {
+  assert.ok(filters.length >= 80)
+  const wrong = []
+  for (const [model, text, fits] of filters) {
+    const filter = wordsToFilter(text, atlases[model])
+    if (!filter) wrong.push(`${text}: no filter`)
+    else if (String(found(model, filter)) !== String(wanted(model, fits)))
+      wrong.push(`${text}: ${filter.text}`)
+    // The text of the filter goes into a link or a command, and must find the same again.
+    else if (filterOf(filter.text, atlases[model]).text !== filter.text)
+      wrong.push(`${filter.text} changes`)
+  }
+  t.diagnostic(`${filters.length} phrases`)
+  assert.deepEqual(wrong, [])
+})
+
+test('a question, one name, or a phrase with an unknown word gives no filter', (t) => {
+  assert.ok(others.length >= 30)
+  const wrong = [...others, ...searches, ...open].flatMap(([model, text]) => {
+    const filter = wordsToFilter(text, atlases[model])
+    return filter ? [`${text}: ${filter.text}`] : []
+  })
+  t.diagnostic(
+    `${others.length} other phrases, ${searches.length} names, ${open.length} that are too difficult`,
+  )
+  assert.deepEqual(wrong, [])
+})
+
+const owner = (name) => (r) => r.in.units.includes(name)
+const expressions = [
+  ['bank', 'maturity<3', (r) => r.maturity < 3, 'maturity below 3'],
+  ['bank', 'maturity<=2', (r) => r.maturity <= 2, 'maturity 2 or less'],
+  ['bank', 'maturity=2', (r) => r.maturity === 2, 'maturity 2'],
+  ['bank', 'maturity==2', (r) => r.maturity === 2, 'maturity 2'],
+  ['bank', 'maturity=>3', (r) => r.maturity >= 3, 'maturity 3 or more'],
+  ['bank', 'maturity<>3', (r) => r.maturity !== 3, 'maturity not 3'],
+  ['bank', 'maturity≤2', (r) => r.maturity <= 2, 'maturity 2 or less'],
+  ['bank', 'maturity=2 or 3', (r) => [2, 3].includes(r.maturity), 'maturity 2 or 3'],
+  ['bank', 'maturity=2 or maturity=3', (r) => [2, 3].includes(r.maturity)],
+  ['bank', 'Maturity < 3 AND Strategic importance >= 4', (r) => r.maturity < 3 && r.importance >= 4],
+  ['bank', 'maturity<3 && importance>=4', (r) => r.maturity < 3 && r.importance >= 4],
+  ['bank', 'yearly spend (million euro)>5', (r) => r.spend > 5, 'yearly spend above 5 million euro'],
+  ['bank', 'cost>1.5 million euro', (r) => r.spend > 1.5],
+  ['bank', 'spend=1,5', (r) => r.spend === 1.5],
+  ['bank', 'gap>=2', (r) => r.target - r.maturity >= 2, 'gap 2 or more'],
+  ['bank', 'target-maturity>1', (r) => r.target - r.maturity > 1],
+  ['bank', 'name~PAYMENT', (r) => /payment/i.test(r.name), 'name contains PAYMENT'],
+  ['bank', 'id=payment-processing', (r) => r.id === 'payment-processing'],
+  ['bank', 'level=3', (r) => r.path.length === 3],
+  ['bank', 'domain=Risk and compliance', (r) => inside(r, 'Risk and compliance'), 'in Risk and compliance'],
+  [
+    'bank',
+    'domain=risk AND compliance and maturity<3',
+    (r) => inside(r, 'Risk and compliance') && r.maturity < 3,
+  ],
+  ['bank', 'domain!=Risk and compliance', (r) => !inside(r, 'Risk and compliance')],
+  ['bank', 'in=Payments or Lending', (r) => inside(r, 'Payments') || inside(r, 'Lending')],
+  ['bank', 'parent=Payments', (r) => r.path.at(-2).name === 'Payments'],
+  ['bank', 'units=Group risk, Group finance', (r) => owner('Group risk')(r) || owner('Group finance')(r)],
+  ['bank', 'owner=group risk', owner('Group risk')],
+  ['bank', 'units~group', (r) => r.in.units.some((u) => /group/i.test(u))],
+  ['bank', 'programmes=', (r) => !r.in.programmes.length, 'no change programme'],
+  ['bank', 'programmes=(none)', (r) => !r.in.programmes.length],
+  ['bank', "programmes!=''", (r) => r.in.programmes.length > 0],
+  ['bank', 'needs>3', (r) => phrased.bank.links.filter((l) => l.to === r.id).length > 3],
+  ['bank', 'supplies=0', (r) => !phrased.bank.links.some((l) => l.from === r.id)],
+  ['bank', 'assessed<2026', (r) => r.assessed < '2026', 'last assessment before 2026'],
+  ['bank', 'assessed=2025', (r) => r.assessed.startsWith('2025'), 'last assessment in 2025'],
+  [
+    'bank',
+    'assessed>2025-06',
+    (r) => r.assessed.slice(0, 7) > '2025-06',
+    'last assessment after June 2025',
+  ],
+  ['hospital', 'risk>=medium', (r) => r.risk !== 'Low', 'risk Medium or higher'],
+  ['hospital', 'risk>=High', (r) => r.risk === 'High', 'risk High'],
+  ['hospital', 'risk<High', (r) => r.risk !== 'High'],
+  ['hospital', 'performance<50%', (r) => r.performance < 50, 'performance below 50%'],
+  [
+    'words',
+    'importance>=High',
+    (r) => ['w1', 'w2', 'w4'].includes(r.id),
+    'strategic importance High or higher',
+  ],
+  ['words', 'importance<=Medium', (r) => ['w3', 'w6'].includes(r.id)],
+  ['words', 'importance=TBD', (r) => r.id === 'w5'],
+  ['words', 'health<Green', (r) => ['w1', 'w2'].includes(r.id)],
+  ['words', 'owners=Berg, Anna', (r) => ['w1', 'w2'].includes(r.id), 'owner Berg, Anna'],
+  ['words', 'owners=Berg, Anna or Research and development', (r) => ['w1', 'w2', 'w3'].includes(r.id)],
+  ['words', 'owners=Research and development and maturity>3', (r) => r.id === 'w3'],
+  ['words', 'maturity=', (r) => r.id === 'w4'],
+  ['words', 'maturity!=2', (r) => !['w1', 'w6'].includes(r.id)],
+]
+
+test('an expression gives the capabilities that fit, and its own text gives the same', () => {
+  for (const [model, text, fits, says] of expressions) {
+    const filter = filterOf(text, atlases[model])
+    assert.deepEqual(found(model, filter), wanted(model, fits), text)
+    if (says) assert.equal(filter.says, says)
+    assert.deepEqual(filterOf(filter.text, atlases[model]), filter, text)
+  }
+})
+
+test('900 made filters in three models are the same as a filter of the plain JSON', () => {
+  const next = random(11)
+  const pick = (list) => list[Math.floor(next() * list.length)]
+  const compare = {
+    '<': (a, b) => a < b,
+    '<=': (a, b) => a <= b,
+    '>': (a, b) => a > b,
+    '>=': (a, b) => a >= b,
+    '=': (a, b) => a === b,
+    '!=': (a, b) => a !== b,
+  }
+  for (const model of ['bank', 'hospital', 'universal']) {
+    const input = models[model]
+    // A score of a group belongs to each capability in it that has no own score.
+    const all = rows[model].map((r) => Object.assign({}, ...r.path, r))
+    const measures = Object.keys(input.measures).filter((m) => all.some((r) => typeof r[m] === 'number'))
+    const part = () => {
+      if (next() < 0.35) {
+        const set = pick(Object.keys(input.sets))
+        const name = pick(input.sets[set].items).name
+        const not = next() < 0.3
+        const quote = /,|\b(and|or)\b/.test(name) ? '"' : ''
+        return {
+          text: `${set}${not ? '!=' : '='}${quote}${name}${quote}`,
+          fits: (r) => r.in[set].includes(name) !== not,
+        }
+      }
+      const m = pick(measures)
+      const sign = pick(Object.keys(compare))
+      const value = pick(all.filter((r) => typeof r[m] === 'number'))[m]
+      return {
+        text: `${m}${sign}${value}`,
+        fits: (r) => (typeof r[m] === 'number' ? compare[sign](r[m], value) : sign === '!='),
+      }
+    }
+    for (let i = 0; i < 300; i++) {
+      const parts = Array.from({ length: 1 + Math.floor(next() * 3) }, part)
+      const text = parts.map((p) => p.text).join(' and ')
+      assert.deepEqual(
+        found(model, filterOf(text, atlases[model])),
+        sorted(all.filter((r) => parts.every((p) => p.fits(r))).map((r) => r.id)),
+        `${model}: ${text}`,
+      )
+    }
+  }
+})
+
+test('the highest and the lowest ones, with a word about a tie', () => {
+  const at = atlases.bank
+  const spend = find(filterOf('spend=highest 10', at), at)
+  const costs = rows.bank.map((r) => r.spend).sort((a, b) => b - a)
+  const costOf = (id) => rows.bank.find((r) => r.id === id).spend
+  assert.deepEqual(spend.ids.map(costOf), costs.slice(0, 10))
+  // A rank looks at what the other conditions find.
+  const own = find(filterOf('maturity=lowest 3 and units=Group risk', at), at)
+  const lowest = rows.bank
+    .filter(owner('Group risk'))
+    .map((r) => r.maturity)
+    .sort((a, b) => a - b)
+  assert.equal(own.filter.says, 'organisation unit Group risk, and of these the 3 with the lowest maturity')
+  assert.deepEqual(
+    sorted(own.ids.map((id) => rows.bank.find((r) => r.id === id).maturity)),
+    lowest.slice(0, 3),
+  )
+  // Three capabilities cost 3, and the list has two of them.
+  const tie = find(filterOf('cost=highest 2', atlases.words), atlases.words)
+  assert.equal(tie.ids.length, 2)
+  assert.match(
+    tie.proof.how,
+    /One more has the same cost as the last one of these, 3 million euro, and is not in/,
+  )
+  assert.deepEqual(sorted(find(filterOf('cost=highest', atlases.words), atlases.words).ids), [
+    'w1',
+    'w2',
+    'w3',
+  ])
+  assert.equal(find(filterOf('spend=highest 10%', at), at).ids.length, 9)
+})
+
+test('important and weak read an order of words, and an absent value is not low', () => {
+  const at = atlases.words
+  const both = find(wordsToFilter('weak and important', at), at)
+  assert.equal(both.filter.text, 'maturity<3 and importance>=High')
+  assert.deepEqual(sorted(both.ids), ['w1', 'w2'])
+  // Four has no maturity and Five has the importance TBD. Each one fits the other condition.
+  assert.equal(both.unknown, 2)
+  assert.match(both.proof.how, /2 capabilities have no value for maturity or strategic importance/)
+  assert.match(both.proof.how, /All of them fit the other conditions, so they can belong to the list too/)
+  assert.deepEqual(found('words', wordsToFilter('the important ones', at)), ['w1', 'w2', 'w4'])
+  assert.equal(wordsToFilter('very important', at).text, 'importance>=Very high')
+})
+
+test('the list shows the reason for each row, and the most urgent one first', () => {
+  const at = atlases.people
+  const list = find(wordsToFilter('Only the weak and important ones of Anna', at), at)
+  assert.equal(list.of, 87)
+  // Each tenth capability of this model has no owner.
+  assert.equal(list.unknown, 8)
+  assert.deepEqual(list.proof.columns.slice(0, 3), ['Maturity', 'Strategic importance', 'Owners'])
+  const gaps = list.ids.map((id) => {
+    const r = rows.people.find((x) => x.id === id)
+    return r.target - r.maturity
+  })
+  assert.deepEqual(
+    gaps,
+    [...gaps].sort((a, b) => b - a),
+  )
+  assert.match(list.proof.how, /The list starts with the largest gap to the target/)
+  for (const [i, row] of list.proof.rows.entries()) {
+    const r = rows.people.find((x) => x.id === row.id)
+    assert.equal(row.id, list.ids[i])
+    assert.equal(row.name, r.name)
+    assert.deepEqual(row.values.slice(0, 3), [r.maturity, r.importance, 'Anna Berg'])
+    assert.equal(row.values[list.proof.columns.indexOf('Domain')], r.path[0].name)
+  }
+  // A picture of the groups does not change the answer.
+  const groups = at.with({ level: 1 })
+  assert.deepEqual(
+    find(filterOf('maturity<3', groups), groups).ids,
+    find(filterOf('maturity<3', at), at).ids,
+  )
+  assert.deepEqual(wordsToFilter('weak and important', groups), wordsToFilter('weak and important', at))
+})
+
+test('a wrong filter gives an error with help, and an absent name does not', () => {
+  const errors = [
+    ['bank', 'maturty<3', 'unknown-column', /no column maturty\. Did you mean Maturity\?/],
+    [
+      'bank',
+      'maturity=High',
+      'wrong-value',
+      /Maturity has numbers, and "High" is not one\. It has: 1\.5 to 4/,
+    ],
+    ['bank', 'needs=Payment processing', 'wrong-value', /has numbers, and "Payment processing" is not one/],
+    ['bank', 'maturity<abc', 'wrong-value', /needs a number or a date, and not "abc"/],
+    ['bank', 'maturity<', 'wrong-value', /needs a number or a date after it/],
+    ['bank', 'spend=highest abc', 'wrong-value', /"highest abc" is not one/],
+    ['bank', 'assessed=soon', 'wrong-value', /has dates, and "soon" is not one/],
+    ['bank', 'maturity', 'wrong-value', /needs a column, a sign and a value, such as "maturity<3"/],
+    ['bank', '', 'wrong-value', /The signs are = != < <= > >= ~\.$/],
+    ['bank', 'spend>5 or maturity<2', 'wrong-value', /The word "or" works for the values of one column/],
+    ['bank', 'name>3', 'wrong-column', /Name has no numbers.*Use = or ~$/],
+    ['hospital', 'risk>=4', 'wrong-column', /Risk has no numbers.*Use a word, such as risk>=High$/],
+    ['hospital', 'risk>=Huge', 'wrong-value', /Risk has no value Huge\. Its order is Low, Medium, High\./],
+    ['tricky', 'risk>=High', 'unknown-column', /no column risk/],
+  ]
+  for (const [model, text, code, message] of errors)
+    assert.throws(
+      () => filterOf(text, atlases[model]),
+      (e) => e.name === 'ModelError' && e.code === code && message.test(e.message),
+      text,
+    )
+  const helps = [
+    ['units=Group risks', 'No capability has the organisation unit Group risks. Did you mean Group risk?'],
+    ['domain=Payments', 'There is no domain Payments. It is a group, so use in=Payments.'],
+    ['in=Paymnts', /^There is no group Paymnts\. Did you mean Payments/],
+  ]
+  for (const [text, help] of helps) {
+    const none = find(filterOf(text, atlases.bank), atlases.bank)
+    assert.deepEqual(none.ids, [])
+    if (typeof help === 'string') assert.equal(none.help, help)
+    else assert.match(none.help, help)
+  }
+})
+
+test('a filter of the universal bank takes less than 50 ms', (t) => {
+  const at = new Atlas(universal)
+  const first = performance.now()
+  find(wordsToFilter('weak and important', at), at)
+  t.diagnostic(`the first one ${(performance.now() - first).toFixed(0)} ms`)
+  const times = [
+    'weak and important',
+    'the 10 most expensive',
+    'maturity below 2',
+    'important, on Mobile bank',
+  ]
+    .flatMap((x) => [x, x, x])
+    .map((text) => {
+      const start = performance.now()
+      find(wordsToFilter(text, at), at)
+      return performance.now() - start
+    })
+    .sort((a, b) => a - b)
+  t.diagnostic(`then ${times[6].toFixed(1)} ms, at most ${times.at(-1).toFixed(1)} ms`)
+  assert.ok(times[6] < 50)
+})
