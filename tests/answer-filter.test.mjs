@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { performance } from 'node:perf_hooks'
 import test from 'node:test'
-import { filterOf, find, wordsToFilter } from '../dist/answers.js'
-import { Atlas } from '../dist/capviz.js'
+import { filterOf, find, hidden, marksOf, wordsToFilter } from '../dist/answers.js'
+import { Atlas, draw, toPptxBytes, toSvg, views } from '../dist/capviz.js'
+import { readZip } from '../dist/office/zip.js'
 import { random } from './answer-check-changes.mjs'
 import {
   filters,
@@ -351,4 +352,88 @@ test('a filter of the universal bank takes less than 50 ms', (t) => {
     .sort((a, b) => a - b)
   t.diagnostic(`then ${times[6].toFixed(1)} ms, at most ${times.at(-1).toFixed(1)} ms`)
   assert.ok(times[6] < 50)
+})
+
+/** The capabilities that a picture has a shape or a name for. */
+const shownIn = (scene) =>
+  new Set([...toSvg(scene).matchAll(/data-cap="([^"]*)"/g)].map(([, id]) => id.replaceAll('&amp;', '&')))
+const numbersOf = (marks) => {
+  const out = []
+  const visit = (m) => {
+    if (m.tag === 'text') out.push(Number(m.children[0]))
+    m.children.filter((c) => typeof c !== 'string').forEach(visit)
+  }
+  marks.forEach(visit)
+  return out
+}
+
+test('marks in all views: each capability has a line or is counted as hidden', () => {
+  for (const [model, text] of [
+    ['bank', 'maturity<3 and importance>=4'],
+    ['universal', 'spend=highest 12'],
+  ]) {
+    const at = atlases[model]
+    const { ids } = find(filterOf(text, at), at)
+    for (const view of views.values?.() ?? views) {
+      const scene = draw(at, view.id, { width: 1440, height: 900 })
+      const shown = shownIn(scene)
+      for (const id of scene.places.keys()) shown.add(id)
+      const paths = new Map(rows[model].map((r) => [r.id, r.path.map((p) => p.id)]))
+      const open = new Set([...shown].flatMap((id) => (paths.get(id) ?? []).slice(0, -1)))
+      // The nearest thing in the picture that stands for a capability. An open group does not stand for it.
+      const holder = ids.map((id) => paths.get(id).findLast((p) => shown.has(p)))
+      const absent = holder.filter((h, i) => h === undefined || (h !== ids[i] && open.has(h)))
+      const name = `${model}, ${view.id}`
+      assert.equal(hidden(ids, scene), absent.length, name)
+      const marks = marksOf(ids, at)(scene)
+      const there = holder.filter((h, i) => h !== undefined && (h === ids[i] || !open.has(h)))
+      const lines = marks.filter((m) => m.tag !== 'g' && ['#D6006C', '#FF5CAD'].includes(m.attrs.stroke))
+      assert.ok(lines.length >= new Set(there).size, name + ' has too few lines')
+      assert.equal(marks.length === 0, there.length === 0, name)
+      // A number tells how many capabilities are inside, so together they are not more than all.
+      const inside = numbersOf(marks)
+      const closed = there.filter((h) => !ids.includes(h))
+      assert.ok(inside.reduce((a, b) => a + b, 0) <= closed.length, name)
+      assert.ok(!/NaN|undefined|Infinity/.test(JSON.stringify(marks) ?? ''), name)
+      for (const { tag, attrs } of lines)
+        if (tag === 'rect') {
+          assert.ok(attrs.x > -8 && attrs.x + attrs.width < scene.width + 8, name)
+          assert.ok(attrs.y > -8 && attrs.y + attrs.height < scene.height + 8, name)
+        }
+    }
+  }
+})
+
+test('a mark is on the place of its capability, and nothing has a mark when nothing fits', () => {
+  const at = atlases.bank
+  const scene = draw(at, 'map', { width: 1440, height: 900 })
+  for (const id of ['payment-processing', 'value-proposition']) {
+    const line = marksOf([id], at)(scene).at(-1)
+    const [p, a] = [scene.places.get(id), line.attrs]
+    assert.ok(a.x <= p.x + 2 && a.y <= p.y + 2)
+    assert.ok(a.x + a.width >= p.x + p.width - 2 && a.y + a.height >= p.y + p.height - 2)
+    assert.ok(a.width < p.width + 12 && a.height < p.height + 12)
+  }
+  assert.deepEqual(marksOf([], at)(scene), [])
+  assert.equal(hidden([], scene), 0)
+  assert.equal(hidden(['no-such-capability'], scene), 1)
+  // A crate of the orchard is not a second fruit. Each line is on the number of the crate.
+  const orchard = draw(at, 'orchard', { width: 1440, height: 900 })
+  assert.ok(marksOf(['experience-strategy'], at)(orchard).every((m) => m.tag === 'circle'))
+})
+
+test('the marks are in the picture, and they stay shapes in PowerPoint', async () => {
+  const at = atlases.bank
+  const { ids } = find(filterOf('maturity<3 and importance>=4', at), at)
+  const plain = draw(at, 'map', { width: 1280, height: 720 })
+  const marked = draw(at, 'map', { width: 1280, height: 720, over: marksOf(ids, at) })
+  const count = (text) => text.split(/#?D6006C/i).length - 1
+  assert.equal(count(toSvg(plain)), 0)
+  assert.equal(count(toSvg(marked)), ids.length)
+  const slide = new TextDecoder().decode(
+    await readZip(await toPptxBytes(marked, { picture: 'shapes' }))
+      .get('ppt/slides/slide1.xml')
+      .read(),
+  )
+  assert.equal(count(slide), ids.length)
 })
