@@ -44,6 +44,24 @@ export interface SlideLink {
   box?: Box
 }
 
+/** A slide with sentences and no picture, such as the answer on one page. */
+export interface TextSlide {
+  title: string
+  /** The small line above the title. */
+  label?: string
+  points: readonly {
+    text: string
+    /** A smaller line below it. */
+    more?: string
+    /** The `id` of the slide that tells more. In a slide show, a click on the sentence goes there. */
+    to?: string
+  }[]
+  source?: string
+  notes?: string
+  section?: string
+  id?: string
+}
+
 export interface Cover {
   title: string
   subtitle?: string

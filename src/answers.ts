@@ -1,0 +1,29 @@
+// From a question to an answer that a person can show: the correct view, a true headline and a slide.
+// A page that only draws does not need this, so it has its own path: `@trohde/capviz/answers`.
+export { ask, suggest } from './answer/ask.js'
+export type { AskOptions } from './answer/ask.js'
+export { checkHeadline } from './answer/check.js'
+export { deckBytes, planDeck, purposes, reviewDeck } from './answer/deck.js'
+export type { AnswerDeckOptions, PlanOptions } from './answer/deck.js'
+export { doubts } from './answer/doubts.js'
+export { headlines } from './answer/headline.js'
+export { filterOf, find, marksOf, wordsToFilter } from './answer/filter.js'
+export type {
+  Answer,
+  Asked,
+  Checked,
+  Claim,
+  Condition,
+  DeckSlide,
+  Filter,
+  Found,
+  Headline,
+  Look,
+  Proof,
+  ProofRow,
+  Purpose,
+  SavedDeck,
+  SlideReview,
+  Suggestion,
+  Verdict,
+} from './answer/types.js'

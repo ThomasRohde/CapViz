@@ -1,0 +1,163 @@
+import type { Detail } from '../scene/detail.js'
+import type { Encoding, Family, Missing } from '../views/view.js'
+
+/** Where a number comes from: how CapViz made it, and the rows that it used. */
+export interface Proof {
+  /** One or two sentences, such as `The yearly spend of Technology and data, divided by the total.` */
+  how: string
+  /** The names of the columns after the name of the row, with the unit. */
+  columns: readonly string[]
+  /** The most important rows first. A long list ends after some rows, and `more` counts the others. */
+  rows: readonly ProofRow[]
+  more?: number
+}
+export interface ProofRow {
+  /** The capability, when the row is one. */
+  id?: string
+  name: string
+  values: readonly (string | number | undefined)[]
+}
+
+/** The answer of a view in one sentence, with its proof. It has the same numbers as the picture. */
+export interface Headline {
+  /** At most 90 letters, when the names permit it. It has no full stop at the end. */
+  text: string
+  /** The visible capabilities that it is about. */
+  nodes: readonly string[]
+  proof: Proof
+}
+
+/** `true`: the data says the same. `false`: the data says something else. `unknown`: CapViz cannot tell. */
+export type Verdict = 'true' | 'false' | 'unknown'
+
+/** One thing that a sentence says, such as a number, or that something is the largest. */
+export interface Claim {
+  /** The part of the sentence. */
+  text: string
+  /** The place of this part in the sentence: the first letter, and the one after the last. */
+  at: readonly [number, number]
+  verdict: Verdict
+  /** What the data says, in one sentence. It is for the writer of the headline. */
+  because: string
+  /** The words that make this part true, when CapViz knows them. */
+  instead?: string
+}
+export interface Checked {
+  text: string
+  /** `false` when one claim is false. `true` when all are true. A sentence without a claim is `unknown`. */
+  verdict: Verdict
+  claims: readonly Claim[]
+  /** The sentence with the correct words, when all false claims have them. */
+  corrected?: string
+}
+
+/** What a picture needs besides its view. It is plain JSON. */
+export interface Look {
+  view: string
+  params?: Readonly<Record<string, string | number>>
+  encode?: Encoding
+  focus?: string
+  detail?: Detail
+  /** Mark the capabilities that a filter finds, such as `maturity<3 and owners=Anna Berg`. */
+  where?: string
+}
+
+/** One view that can answer a question. */
+export interface Answer extends Look {
+  /** The question of the view. */
+  question: string
+  family: Family
+  /** How well it fits. Only the order has a meaning. */
+  score: number
+  ready: boolean
+  /** The data that the view waits for. */
+  missing: readonly Missing[]
+  /** Reasons to look at the picture with care. */
+  doubts: readonly string[]
+  /** What this view does not show. */
+  not?: string
+}
+export interface Asked {
+  question: string
+  /** The filter in the question, such as `maturity<3 and importance>=4`, for a question that wants a list. */
+  where?: string
+  /** What CapViz found in the question: one part of the model, one capability, one system, a time. */
+  about: readonly { kind: 'part' | 'capability' | 'item' | 'hours' | 'data'; text: string; id?: string }[]
+  /** The best one first. A view without its data comes last. */
+  answers: readonly Answer[]
+  /** The views that answer together, when no single view shows all parts of the question. */
+  together?: readonly string[]
+}
+
+/** A question that the data of this model can answer, for a person who does not know what to ask. */
+export interface Suggestion extends Look {
+  question: string
+  headline: Headline
+}
+
+/** One slide of a deck. It is plain JSON, so an app can keep it, and draw it again with new data. */
+export interface DeckSlide extends Look {
+  id: string
+  headline: string
+  /** True when a person wrote the headline. CapViz checks it, and does not change it. */
+  own?: boolean
+  /** The sentences beside the picture. Without them, the findings of the view. */
+  texts?: readonly string[]
+  /** What the speaker says. It comes before the notes of CapViz. */
+  notes?: string
+}
+export interface SavedDeck {
+  version: 1
+  title: string
+  subtitle?: string
+  slides: readonly DeckSlide[]
+}
+
+/** A slide after a look at the data as it is now. */
+export interface SlideReview {
+  id: string
+  /** `same`, `changed`: CapViz has a new headline, `false`: the headline of a person is not true now, `gone`: no data. */
+  state: 'same' | 'changed' | 'false' | 'gone'
+  /** The headline that the data gives now. */
+  now?: Headline
+  checked: Checked
+  /** One sentence about the difference. */
+  because?: string
+}
+
+/** A reason to make a deck, such as `Where should we invest?` */
+export interface Purpose {
+  id: string
+  /** The question of the people who will see the deck. */
+  title: string
+  /** For whom it is, in one short sentence. */
+  about: string
+}
+
+/** A part of a filter, such as `maturity<3`. */
+export interface Condition {
+  /** The id of a measure or a set, or `gap`, `name`, `id`, `level` or `domain`. */
+  column: string
+  sign: '=' | '!=' | '<' | '<=' | '>' | '>=' | '~'
+  value: string | number
+  /** In words, such as `maturity below 3`. */
+  says: string
+}
+/** A choice of capabilities. */
+export interface Filter {
+  /** The filter as text. The same text gives the same filter, also with new data. */
+  text: string
+  /** All conditions in words, such as `maturity below 3, importance 4 or more, owner Anna Berg`. */
+  says: string
+  conditions: readonly Condition[]
+}
+/** What a filter finds. It always looks at the last level of the model or of the opened part. */
+export interface Found {
+  filter: Filter
+  /** One row for each capability, the most urgent one first, and one column for each condition. */
+  proof: Proof
+  ids: readonly string[]
+  /** How many capabilities CapViz looked at, and how many of them have no value for a condition. */
+  of: number
+  unknown: number
+}

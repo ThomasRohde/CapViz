@@ -1,5 +1,8 @@
 import { realpathSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { listed, number } from '../answer/say.js'
+
+export { listed, many, number, percent } from '../answer/say.js'
 
 /** What the finished file brings with it. `tools/cli.mjs` makes it. */
 export interface Host {
@@ -44,14 +47,6 @@ export interface Result {
   exit?: number
 }
 
-export const number = (v: number) =>
-  v.toLocaleString('en-GB', { maximumFractionDigits: Math.abs(v) < 1 ? 2 : 1 })
-export const percent = (part: number) => Math.round(part * 100) + '%'
-export const many = (n: number, one: string, more = one + 's') => `${number(n)} ${n === 1 ? one : more}`
-export const listed = (names: readonly string[], word = 'and') =>
-  names.length < 2
-    ? (names[0] ?? '')
-    : names.slice(0, -1).join(', ') + ` ${word} ` + names[names.length - 1]
 const short = (text: string) => (text.length > 100 ? text.slice(0, 99) + '…' : text)
 /** The first names of a long list. */
 export const some = (names: readonly string[], most = 12) =>
