@@ -18,56 +18,14 @@ import type { Box, Point, Polygon } from '../scene/geometry.js'
 import { mix, ramp } from '../scene/color.js'
 import { boxIn } from '../scene/voronoi.js'
 import { alive } from './alive.js'
-import { freeze, holds, mould, stepsBelow, supportOf, suppliersOf } from './iceberg-ice.js'
+import { carryOf, depthsOf, supportFor, viewer } from './iceberg-depth.js'
+import type { Depths } from './iceberg-depth.js'
+import { freeze, holds, mould } from './iceberg-ice.js'
 import type { Cut, Facet, Ice, Layer, Piece } from './iceberg-ice.js'
+import { atLevel } from './level.js'
 import { lower } from './parts.js'
 import { count, defineView } from './view.js'
 import type { Context, Data } from './view.js'
-
-/** The capabilities that the customer sees, by the best data that the model has. */
-function seenBy(data: Data): Node[] {
-  const { leaves } = data.atlas
-  const seen = data.maybe('seen')
-  if (seen) {
-    const found = leaves.filter((l) => (seen.part(l) ?? 0) >= 0.5)
-    if (found.length) return found
-  }
-  const first = data.set('journeys')?.items.flatMap((i) => i.steps.slice(0, 1).map((s) => s.node)) ?? []
-  const starts = new Set(first)
-  if (first.length) return leaves.filter((l) => starts.has(l))
-  const supplies = new Set(data.links.map((l) => l.from))
-  const last = leaves.filter((l) => !supplies.has(l))
-  return last.length ? last : leaves.slice(0, 1)
-}
-
-/**
- * The person who looks at the ice, in the words of the model. A measure with the label "Seen by the
- * patient" gives "the patient".
- */
-function viewer(data: Data) {
-  const word = /\bby (?:the |an? |our )?(\w+)$/i.exec(data.maybe('seen')?.label ?? '')?.[1]
-  return 'the ' + (word?.toLowerCase() ?? 'customer')
-}
-
-/** The rule that decides what the customer sees, for the reader. */
-function ruleOf(data: Data) {
-  const seen = data.maybe('seen')
-  if (seen && data.atlas.leaves.some((l) => (seen.part(l) ?? 0) >= 0.5)) return 'Visibility of 50% or more'
-  return data.set('journeys')?.items.some((i) => i.steps.length)
-    ? 'The first step of each journey'
-    : 'No other capability needs them'
-}
-
-/** The links of the model, and who carries whom. Both take time in a large model. */
-const linksOf = (data: Data) => data.atlas.memo('iceberg links', () => suppliersOf(data.links))
-const carryOf = (data: Data, source: string, seen: readonly Node[]) =>
-  data.atlas.memo('iceberg carry ' + source, () => supportOf(linksOf(data), seen))
-
-/** The work below the water that one capability above the water needs, over any number of links. */
-const chainOf = (data: Data, top: Node, seen: readonly Node[]) => {
-  const above = new Set(seen)
-  return new Set([...stepsBelow(linksOf(data), [top]).keys()].filter((l) => !above.has(l)))
-}
 
 /**
  * Make one large piece for each domain, with small pieces in it, when there is no room for the name of
@@ -150,7 +108,7 @@ export const iceberg = defineView({
   limit: 130,
   most: 700,
   guide:
-    'Each piece of ice is a capability. The customer sees only those above the water. Deeper ice is more links away. The loose block has no path to the customer. Select a piece at the top to see its support.',
+    'Each piece of ice is a capability, or its parts at one depth. The customer sees the ice above the water. Deeper ice is more links away. The loose block has no path to the customer. Select a top piece to see its support.',
   aspect: 1.6,
   follows: 'top',
   ground: (t) => (t.dark ? night : day).sky[0],
@@ -189,7 +147,11 @@ export const iceberg = defineView({
   params: (data) => {
     // A list with more names than this is too long to use.
     const size = data.maybe('size')
-    const tops = [...seenBy(data)].sort((a, b) => (size?.of(b) ?? 0) - (size?.of(a) ?? 0)).slice(0, 40)
+    const { seen, home } = depthsOf(data)
+    const tops = joined(seen, (l) => size?.of(l) ?? 0, [home])
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 40)
+      .map((q) => q.node)
     return [
       {
         key: 'top',
@@ -207,24 +169,25 @@ export const iceberg = defineView({
   },
   draw(c) {
     const world = c.theme.dark ? night : day
-    const { leaves } = c.atlas
+    const { atlas } = c
     const size = c.maybe('size')
-    const seen = seenBy(c)
+    const depth = depthsOf(c)
+    const { parts, home, hidden, steps } = depth
     const who = viewer(c)
-    const top = c.atlas.find(String(c.param('top')))
+    const top = atlas.find(String(c.param('top')))
     // With one capability in focus, the pieces that do not support it become pale.
-    const chain = top && chainOf(c, top, seen)
-    const pale = (l: Node) => !!chain && l !== top && !chain.has(l)
+    const own = new Set(depth.seen.filter((l) => home(l) === top))
+    const chain = top && supportFor(c, [...own])
+    const pale = (l: Node) => !!chain && !own.has(l) && !chain.has(l)
     // The data that decides what the customer sees. A layout that is kept depends on it.
     const source = [c.encoding.seen, c.encoding.journeys].join(' ')
-    const steps = c.atlas.memo(['iceberg', source].join(' '), () => stepsBelow(linksOf(c), seen))
     const worth = (l: Node) => (size ? Math.max(0, size.of(l) ?? 0) : 1)
     // A capability without an amount gets a small piece of ice, but it does not count in the sums.
-    const small = Math.min(...leaves.map(worth).filter((v) => v > 0))
+    const small = Math.min(...parts.map(worth).filter((v) => v > 0))
     const value = (l: Node) => Math.max(Number.isFinite(small) ? small * 0.5 : 1, worth(l))
     const layer = (test: (s: number | undefined) => boolean): Layer => {
-      const nodes = leaves.filter((l) => test(steps.get(l)))
-      return { nodes, pieces: joined(nodes, value, [(l) => l]), value: sum(nodes.map(value)) }
+      const nodes = parts.filter((l) => test(steps.get(l)))
+      return { nodes, pieces: joined(nodes, value, [home]), value: sum(nodes.map(value)) }
     }
     const tip = layer((s) => s === 0)
     const levels = [1, 2, 3]
@@ -232,7 +195,7 @@ export const iceberg = defineView({
       .filter((l) => l.nodes.length)
     const loose = layer((s) => s === undefined)
 
-    const total = sum(leaves.map(worth)) || 1
+    const total = sum(parts.map(worth)) || 1
     const share = (nodes: readonly Node[]) => Math.round((sum(nodes.map(worth)) / total) * 100)
     const percent = (nodes: readonly Node[]) =>
       share(nodes) === 0 && nodes.some((l) => worth(l) > 0) ? 'less than 1%' : share(nodes) + '%'
@@ -248,14 +211,14 @@ export const iceberg = defineView({
 
     const be = size ? ' is ' : ' are '
 
-    const carry = carryOf(c, source, tip.nodes)
-    const key = c.atlas.memo(['iceberg key', source, size?.id].join(' '), () => widest(c, carry.above))
+    const carry = carryOf(c)
+    const key = atlas.memo(['iceberg key', source, size?.id].join(' '), () => widest(c, carry.above))
 
     const wide = c.width >= 1000
     const column = wide ? clamp(c.width * 0.125, 150, 230) : clamp(c.width * 0.17, 112, 140)
     const high = clamp(c.width * 0.09, 64, 150)
     const gap = clamp(c.height * 0.03, 12, 30)
-    const parts = levels.length + (loose.nodes.length ? 1 : 0)
+    const below = levels.length + (loose.nodes.length ? 1 : 0)
     const form = c.keep(['form', size?.id, source].join(' '), () =>
       mould(
         { left: column + 6, right: c.width - 4, top: gap, bottom: c.height - (wide ? 24 : 14) },
@@ -266,19 +229,19 @@ export const iceberg = defineView({
         // The words beside the ice need this height, also when almost all ice is on one side of the water.
         {
           above: c.height * 0.2,
-          below: parts ? Math.min(c.height * 0.36, Math.max(high * 0.74 + 34, 42 * parts)) : 0,
+          below: below ? Math.min(c.height * 0.36, Math.max(high * 0.74 + 34, 42 * below)) : 0,
         },
       ),
     )
     // With too many small pieces, the domains get the names.
-    const room = (l: Node) => value(l) * form.scale
-    const large = leaves.length > 100 && named(c, leaves, room) < 0.45
+    const pieces = [tip, ...levels, loose].flatMap((l) => l.pieces)
+    const large = pieces.length > 100 && named(c, pieces, form.scale) < 0.45
     // The mean area of a piece decides what the small pieces are, and if some of them can have a name.
-    const mean = sum(leaves.map(room)) / leaves.length
+    const mean = (sum(pieces.map((q) => q.value)) * form.scale) / pieces.length
     const tiny = large && mean < 420
     if (large) {
-      const domain = (l: Node) => (c.atlas.domains.length > 3 ? l.domain : l.group)
-      const inner = (l: Node) => (tiny ? l.group : l)
+      const domain = (l: Node) => (atlas.domains.length > 3 ? l.domain : l.group)
+      const inner = (l: Node) => (tiny ? l.group : home(l))
       for (const l of [tip, ...levels, loose]) l.pieces = joined(l.nodes, value, [domain, inner])
     }
     const ice = c.keep(['ice', size?.id, source].join(' '), () =>
@@ -287,13 +250,13 @@ export const iceberg = defineView({
         tip,
         levels,
         loose,
-        (node, shape) => {
+        ({ node, leaves }, shape) => {
           // The flow changes a piece a little after this test, so the name must fit with some room.
           const [x, y] = centroid(shape)
           const less = shape.map(([a, b]): Point => [x + (a - x) * 0.93, y + (b - y) * 0.93])
           if (!nameIn(c, node.short, less, 9.5, 8)) return 0
           // The findings speak about one capability, so its name is worth more than the others.
-          return node === key?.node ? 30 : 1
+          return key && leaves.includes(key.node) ? 30 : 1
         },
         large ? undefined : key?.node,
       ),
@@ -309,11 +272,15 @@ export const iceberg = defineView({
     const tones = [world.dry, ...levels.map((l) => world.wet[l.key - 1]), world.wet[3]]
     // What a large piece holds, or what one capability costs.
     const amount = (f: Facet) => {
-      if (chain && f.facets) {
+      if (chain && (f.facets || hidden)) {
         const mine = f.leaves.filter((l) => !pale(l)).length
         return mine + ' of ' + f.leaves.length
       }
-      return size ? size.text(sum(f.leaves.map(worth))) : f.facets && String(f.leaves.length)
+      return size
+        ? size.text(sum(f.leaves.map(worth)))
+        : f.facets || hidden
+          ? String(f.leaves.length)
+          : undefined
     }
     const names: Names = new Map(
       cuts.flatMap((cut, k) => cut.facets.map((f) => [f, nameOf(c, f, amount(f), !k, large)])),
@@ -329,7 +296,9 @@ export const iceberg = defineView({
       cuts.map((cut, k) =>
         large
           ? regions(c, cut, tones[k], !k, names, pale, top ?? key?.node, mean > 1400)
-          : cut.facets.map((f) => facet(c, f, ramp(tones[k], f.light), !k, names.get(f), pale(f.node))),
+          : cut.facets.map((f) =>
+              facet(c, f, ramp(tones[k], f.light), !k, names.get(f), f.leaves.every(pale)),
+            ),
       ),
       surface(c, world, ice, boat),
     )
@@ -337,7 +306,7 @@ export const iceberg = defineView({
     // At the left: what each depth holds.
     const many = (nodes: readonly Node[]) => {
       const all = count(nodes.length, 'capability', 'capabilities')
-      return chain ? nodes.filter((l) => l === top || chain.has(l)).length + ' of ' + all : all
+      return chain ? nodes.filter((l) => !pale(l)).length + ' of ' + all : all
     }
     const labels = [
       ...ice.body.map((b, i) => ({ ...b, name: depths[levels[i].key], nodes: levels[i].nodes })),
@@ -357,8 +326,9 @@ export const iceberg = defineView({
     if (c.width < 1000 && crowd > 1) c.enlarge = Math.min(1.7, crowd)
     const over = ice.water - boat * 1.35 - 10
     const words = (rows: string[]) => sideLabel(c, 0, 'What ' + who + ' sees', rows, column)
-    const long = words([many(tip.nodes), ruleOf(c)])
-    const sky = long.height < over ? long : words([many(tip.nodes)])
+    const seen = many(tip.nodes) + depth.level
+    const long = words([seen, depth.rule])
+    const sky = long.height < over ? long : words([seen])
     sky.y = Math.max(0, over - sky.height)
     c.add(
       sky.draw(c.ink),
@@ -368,11 +338,18 @@ export const iceberg = defineView({
 
     // The answer is the number below the water, so it is the larger one.
     const above = share(tip.nodes)
-    const below = above === 100 && tip.nodes.length < leaves.length ? 'less than 1%' : 100 - above + '%'
+    const under = above === 100 && tip.nodes.length < parts.length ? 'less than 1%' : 100 - above + '%'
     const numbers =
       top && chain
         ? [
-            giant(c, ice, percent([top]), 'of ' + what + ': ' + top.short, high * 0.6, true),
+            giant(
+              c,
+              ice,
+              percent([...own]),
+              'of ' + what + ': ' + top.short + (hidden ? ', above the water' : ''),
+              high * 0.6,
+              true,
+            ),
             giant(
               c,
               ice,
@@ -384,7 +361,7 @@ export const iceberg = defineView({
           ]
         : [
             giant(c, ice, percent(tip.nodes), 'of ' + what + be + 'above the water', high * 0.6, true),
-            giant(c, ice, below, 'of ' + what + be + 'below the water', high, false),
+            giant(c, ice, under, 'of ' + what + be + 'below the water', high, false),
           ]
     for (const number of numbers) {
       if (!number) continue
@@ -397,26 +374,24 @@ export const iceberg = defineView({
       type: 'items',
       label:
         (size ? 'Area shows ' + lower(size.label) : 'Each piece of ice has the same area') +
-        (large ? ', and each small plane is ' + (tiny ? 'a group' : 'a capability') : ''),
+        (large ? ', and each small plane is ' + (tiny ? 'a group' : 'a capability') + atLevel(atlas) : '') +
+        (hidden ? '. A capability has a piece at each depth where it has parts' : ''),
       items: [],
     })
-    for (const l of leaves) {
-      const depth = steps.get(l)
-      if (depth === 0) {
-        c.note(l, 'Seen by ' + who, 'yes')
-        const many = carry.below.get(l) ?? 0
-        c.note(
-          l,
-          'Supported by',
-          many + (many === 1 ? ' capability' : ' capabilities') + ' below the water',
-        )
-      } else {
-        c.note(l, 'Steps from ' + who, depth === undefined ? 'no path' : String(depth))
-        const needs = carry.above.get(l) ?? 0
-        if (needs) c.note(l, 'Supports', needs + ' of ' + tip.nodes.length + ' above the water')
+    if (hidden) partNotes(c, depth, who)
+    else
+      for (const l of parts) {
+        const far = steps.get(l)
+        if (far === 0) {
+          c.note(l, 'Seen by ' + who, 'yes')
+          c.note(l, 'Supported by', count(carry.below.get(l) ?? 0, 'capability') + ' below the water')
+        } else {
+          c.note(l, 'Steps from ' + who, far === undefined ? 'no path' : String(far))
+          const needs = carry.above.get(l) ?? 0
+          if (needs) c.note(l, 'Supports', needs + ' of ' + tip.nodes.length + ' above the water')
+        }
       }
-    }
-    findings(c, { tip: tip.nodes, loose: loose.nodes, steps, key, what, who, below, percent, top, chain })
+    findings(c, { depth, loose: loose.nodes, key, what, who, below: under, percent, top, chain })
     c.description =
       'An iceberg. ' +
       above +
@@ -426,13 +401,34 @@ export const iceberg = defineView({
       'above the water, where ' +
       who +
       (size ? ' sees it.' : ' sees them.') +
-      (tip.nodes.length < leaves.length
+      (tip.nodes.length < parts.length
         ? ' The rest is in ' +
           count(levels.length + (loose.nodes.length ? 1 : 0), 'layer') +
           ' below the water.'
         : '')
   },
 })
+
+/** How the parts of a visible capability are, for its tooltip. */
+function partNotes(c: Context, { parts, home, steps }: Depths, who: string) {
+  const all = new Map<Node, Node[]>()
+  for (const x of parts) all.set(home(x), [...(all.get(home(x)) ?? []), x])
+  for (const [l, own] of all) {
+    const of = (test: (steps: number | undefined) => boolean) =>
+      own.filter((x) => test(steps.get(x))).length + ' of ' + count(own.length, 'part')
+    c.note(
+      l,
+      'Seen by ' + who,
+      of((s) => s === 0),
+    )
+    if (own.some((x) => !steps.has(x)))
+      c.note(
+        l,
+        'No path to ' + who,
+        of((s) => s === undefined),
+      )
+  }
+}
 
 /** A large number at the right side with some words below it, as large as the free space permits. */
 function giant(c: Context, ice: Ice, value: string, words: string, most: number, up: boolean) {
@@ -495,9 +491,8 @@ function widest(c: Context, carried: ReadonlyMap<Node, number>): Key | undefined
 }
 
 interface Reading {
-  tip: readonly Node[]
+  depth: Depths
   loose: readonly Node[]
-  steps: ReadonlyMap<Node, number>
   key: Key | undefined
   what: string
   who: string
@@ -508,17 +503,21 @@ interface Reading {
   chain: ReadonlySet<Node> | undefined
 }
 
-function findings(c: Context, { tip, loose, steps, key, what, who, below, percent, top, chain }: Reading) {
-  const { leaves } = c.atlas
+function findings(c: Context, { depth, loose, key, what, who, below, percent, top, chain }: Reading) {
+  const { parts, home, seen: tip, steps, level } = depth
   const size = c.maybe('size')
   const seen = new Set(tip)
-  const under = leaves.filter((l) => !seen.has(l))
+  const under = parts.filter((l) => !seen.has(l))
+  const some = (value: number) => count(value, 'capability') + level
+  /** The visible capabilities for a finding, each one once. */
+  const shown = (nodes: Iterable<Node>) => [...new Set([...nodes].map(home))]
+  const nameOf = (l: Node) => l.short + (home(l) === l ? '' : ' in ' + home(l).short)
   if (top && chain)
     c.find(
       chain.size
         ? top.short +
             ' needs ' +
-            count(chain.size, 'capability') +
+            some(chain.size) +
             ' below the water, directly or through others.' +
             (size
               ? (chain.size === 1 ? ' It takes ' : ' They take ') +
@@ -528,52 +527,52 @@ function findings(c: Context, { tip, loose, steps, key, what, who, below, percen
                 '.'
               : '')
         : top.short + ' needs nothing below the water.',
-      [top, ...chain],
+      [...new Set([top, ...shown(chain)])],
     )
-  if (!under.length) c.find('The work is visible: ' + who + ' sees each capability.', tip)
+  if (!under.length) c.find('The work is visible: ' + who + ' sees each capability.', shown(tip))
   else {
-    const many = under.length + ' of ' + count(leaves.length, 'capability', 'capabilities')
+    const many = under.length + (level ? ' of the ' : ' of ') + some(parts.length)
     c.find(
       size
         ? below + ' of ' + what + ' is in work that ' + who + ' does not see: ' + many + '.'
         : who[0].toUpperCase() + who.slice(1) + ' does not see ' + many + ': ' + below + '.',
-      under,
+      shown(under),
     )
   }
   const worth = (l: Node) => (size ? (size.of(l) ?? 0) : 1)
   const hidden = key?.node
   if (key && key.above > 1)
     c.find(
-      hidden!.short +
+      nameOf(key.node) +
         ' is below the water, but ' +
         (key.above < tip.length ? key.above + ' of the ' : tip.length > 2 ? 'all ' : 'the ') +
         tip.length +
         ' capabilities above the water need it, directly or through others.',
-      [key.node],
+      [home(key.node)],
     )
   const large = [...under].sort((a, b) => worth(b) - worth(a))[0]
   if (!chain && size && large && large !== hidden && worth(large) > 0) {
-    const depth = steps.get(large)
+    const far = steps.get(large)
     c.find(
       'The largest amount below the water is ' +
-        large.short +
+        nameOf(large) +
         ': ' +
         size.text(size.of(large)) +
         ', ' +
-        (depth ? count(depth, 'step') + ' from ' + who : 'with no path to ' + who) +
+        (far ? count(far, 'step') + ' from ' + who : 'with no path to ' + who) +
         '.',
-      [large],
+      [home(large)],
     )
   }
   const part = (start: string) => (size ? ' ' + start + percent(loose) + ' of ' + what + '.' : '')
   if (loose.length)
     c.find(
       loose.length === 1
-        ? loose[0].short + ' has no path to ' + who + '.' + part('It takes ')
-        : loose.length + ' capabilities have no path to ' + who + '.' + part('They take '),
-      loose,
+        ? nameOf(loose[0]) + ' has no path to ' + who + '.' + part('It takes ')
+        : some(loose.length) + ' have no path to ' + who + '.' + part('They take '),
+      shown(loose),
     )
-  else if (under.length) c.find('Each capability below the water has a path to ' + who + '.', under)
+  else if (under.length) c.find('Each capability below the water has a path to ' + who + '.', shown(under))
 }
 
 /** Some lines at the left side: a name and its numbers. */
@@ -626,14 +625,15 @@ function breaksOf(c: Context, name: string, size: number, weight: number) {
   return found
 }
 
-/** The part of the capabilities whose name fits in a piece of ice of this area. */
-function named(c: Context, leaves: readonly Node[], room: (l: Node) => number) {
+/** The part of the capabilities whose name fits in one of their pieces. */
+function named(c: Context, pieces: readonly Piece[], scale: number) {
   const size = Math.max(9.5, c.text.floor)
-  const fits = (l: Node) =>
-    breaksOf(c, l.short, size, 600).some(
-      ({ lines, wide }) => (wide + 7) * (lines.length * size * 1.05 + 12) * 1.75 < room(l),
+  const fits = ({ node, value }: Piece) =>
+    breaksOf(c, node.short, size, 600).some(
+      ({ lines, wide }) => (wide + 7) * (lines.length * size * 1.05 + 12) * 1.75 < value * scale,
     )
-  return leaves.filter(fits).length / leaves.length
+  const nodesOf = (list: readonly Piece[]) => new Set(list.map((q) => q.node)).size
+  return nodesOf(pieces.filter(fits)) / nodesOf(pieces)
 }
 
 /** True when the edge of a box is inside a shape. */
@@ -698,6 +698,9 @@ type Name = ReturnType<typeof nameOf>
 /** The names in the ice. A piece without room has none. */
 type Names = ReadonlyMap<Facet, Name>
 
+/** True when a piece is the capability of the findings, or has it in it. */
+const holdsKey = (f: Facet, key: Node) => f.node === key || f.leaves.includes(key)
+
 /** Names beside the ice, for small pieces at an edge of it. */
 function outside(
   c: Context,
@@ -728,7 +731,8 @@ function outside(
         })
       })
     // The capability in the findings chooses its place first.
-    const first = (f: Facet) => (f.node === key ? 0 : 1)
+    const own = (f: Facet) => !!key && holdsKey(f, key)
+    const first = (f: Facet) => (own(f) ? 0 : 1)
     for (const f of [...cut.facets].sort((a, b) => first(a) - first(b))) {
       if (names.get(f)) continue
       const [cx, cy] = centroid(f.shape)
@@ -748,7 +752,7 @@ function outside(
         ].filter((v) => !!v)
       })
       // One shard can stand between the capability of the findings and the water. Its line goes over it.
-      if (f.node === key)
+      if (own(f))
         for (const y of [0.5, 0.3, 0.7, 0.1, 0.9, 1.2, -0.2].map((t) => y0 + (y1 - y0) * t)) {
           const full = edgeAt(all, y)
           const side = full[1] - cx < cx - full[0] ? 1 : -1
@@ -899,6 +903,7 @@ const air = (c: Context, f: Facet) => (f.open ? { 'clip-path': 'url(#tip-' + c.u
 /** One piece of ice: flat planes that meet at one point, and that take more or less light. */
 function facet(c: Context, f: Facet, fill: string, dry: boolean, name: Name, pale: boolean): Mark {
   const [x, y] = centroid(f.shape)
+  // A capability can have a piece at more than one depth. Its first place is the one that other views use.
   return c.cap(
     f.node,
     boxOf(f.shape),
@@ -1000,7 +1005,7 @@ function smallNames(
   const free = (box: Box) => !taken.some((b) => overlap(box, b, 2))
   const marks: Mark[] = []
   // The findings speak about one capability. It has a sign, and its name can stand on other planes.
-  const first = f.facets?.find((v) => v.node === key && !v.leaves.every(pale))
+  const first = f.facets?.find((v) => key && holdsKey(v, key) && !v.leaves.every(pale))
   if (first) {
     const size = Math.max(11, c.text.floor)
     const [x, y] = centroid(first.shape)

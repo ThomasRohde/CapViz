@@ -73,11 +73,18 @@ export interface Chain {
   home(unit: Node): Node | undefined
   /** The units in a visible capability, or the unit that holds it. */
   unitsOf(node: Node): readonly Node[]
+  /** The units in a visible capability, or the capability itself when a link stands at it or above it. */
+  piecesOf(node: Node): readonly Node[]
   /**
    * The number of links from each unit and group to the nearest one of `seen`, along the way of the needs.
    * Those in `seen` have 0, and one without a way to them is not in the result.
    */
   steps(seen: Iterable<Node>): Map<Node, number>
+  /**
+   * The same for each capability, also for one that is only a part of a unit. When one part of a unit is in
+   * `seen`, the other parts are not: their way goes through the customers of the unit.
+   */
+  stepsTo(seen: Iterable<Node>): (node: Node) => number | undefined
   /** Let a capability stop with all that is in it, and follow the failure. It never ends. */
   reach(start: Node | readonly Node[], by?: 'time' | 'steps'): Reach
 }
@@ -253,6 +260,41 @@ function make(atlas: Atlas): Chain {
     return out
   }
 
+  const unitsOf = (node: Node): readonly Node[] => {
+    const i = tree.at.get(node.id)
+    if (i !== undefined) return places.slice(i, end[i]).filter((_, k) => isAtom(i + k))
+    for (let n = full.find(node.id)?.parent; n; n = n.parent) {
+      const j = tree.at.get(n.id)
+      if (j !== undefined) return [places[j]]
+    }
+    return []
+  }
+  const outOf = once(() => {
+    const out: Need[][] = places.map(() => [])
+    for (const l of needs) out[number.get(l.from)!].push(l)
+    return out
+  })
+  const stepsTo = (seen: Iterable<Node>) => {
+    const own = new Set(seen)
+    const near = steps([...own].flatMap(unitsOf))
+    /** The way of a unit or a group through its customers. */
+    const beyond = (x: Node): number => {
+      let least = Infinity
+      for (const l of outOf()[number.get(x)!])
+        least = Math.min(least, l.part ? beyond(l.to) : (near.get(l.to) ?? Infinity) + 1)
+      return least
+    }
+    return (node: Node) => {
+      if (own.has(node)) return 0
+      const units = unitsOf(node)
+      const inside = tree.at.has(node.id)
+      const least = inside
+        ? Math.min(...units.map((x) => near.get(x) ?? Infinity))
+        : Math.min(...units.map(beyond))
+      return least === Infinity ? undefined : least
+    }
+  }
+
   const failures = once(() =>
     failure(
       // For a failure, each visible capability must be able to stop on its own.
@@ -279,16 +321,13 @@ function make(atlas: Atlas): Chain {
       })
     },
     home: (unit) => homes.get(unit),
-    unitsOf(node) {
-      const i = tree.at.get(node.id)
-      if (i !== undefined) return places.slice(i, end[i]).filter((_, k) => isAtom(i + k))
-      for (let n = full.find(node.id)?.parent; n; n = n.parent) {
-        const j = tree.at.get(n.id)
-        if (j !== undefined) return [places[j]]
-      }
-      return []
+    unitsOf,
+    piecesOf(node) {
+      const units = unitsOf(node)
+      return units.length && units.every((x) => homes.get(x) === node) ? units : [node]
     },
     steps,
+    stepsTo,
     reach: (start, by = 'time') =>
       failures()(Array.isArray(start) ? (start as Node[]) : [start as Node], by === 'time'),
   }
