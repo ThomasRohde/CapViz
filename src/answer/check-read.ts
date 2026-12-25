@@ -248,7 +248,7 @@ export class Reader {
     const advice =
       part.some((x) => x.sign === 'mod') || orders.has(this.written(this.at(part[0])).toLowerCase())
     const lead = this.symbols[a - 1]?.sign
-    const strong = part.some((x) => /^(?:[ZCRD]\d|most|least|mostof|all|no$|cond)/.test(x.sign))
+    const strong = part.some((x) => /^(?:[ZCRD]\d|most|least|mostof|all|only|no$|cond)/.test(x.sign))
     const about = part.some((x) => /^[EMTGU]\d/.test(x.sign))
     const goes =
       lead === 'brk' &&

@@ -62,7 +62,8 @@ function claimsOf(text: string, desk: Desk): Claim[] {
   const tokens = tokensOf(text)
   if (!tokens.length || tokens[tokens.length - 1].low === '?') return []
   const parts = sentences(tokens)
-  const told = parts.map((s) => sameWords(desk.told, text, s))
+  const written = (s: readonly Token[] | undefined) => s && text.slice(s[0].from, s[s.length - 1].to)
+  const told = parts.map((s, i) => sameWords(desk.told, text, s, written(parts[i - 1])))
   if (told.every(Boolean)) return told.flatMap((c) => c!)
   const claims = read(text, tokens, desk)
   return parts.flatMap((s, i) => {

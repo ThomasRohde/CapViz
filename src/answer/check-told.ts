@@ -26,6 +26,8 @@ interface Line {
   words: string[]
   strong: Set<string>
   amounts: Amount[]
+  /** The sentence before it in the same finding, such as `Not yet: Payments.` Alone, the second one says nothing. */
+  after?: string
 }
 export interface Told {
   lines: Line[]
@@ -115,8 +117,12 @@ export function toldOf(scene: Scene): Told {
     if (seen.has(text)) continue
     seen.add(text)
     const tokens = tokensOf(text)
-    for (const s of sentences(tokens))
-      lines.push(lineOf(text.slice(s[0].from, s[s.length - 1].to), s, settings))
+    let after: string | undefined
+    for (const s of sentences(tokens)) {
+      const line = lineOf(text.slice(s[0].from, s[s.length - 1].to), s, settings)
+      lines.push({ ...line, ...(after !== undefined && { after }) })
+      after = line.text
+    }
     // `7 capabilities wait for each other: A, B and 5 more` is also true without the names.
     const colon = tokens.findIndex((t) => t.low === ':')
     if (colon > 2 && sentences(tokens).length === 1)
@@ -131,28 +137,37 @@ export function toldOf(scene: Scene): Told {
   return told
 }
 
-const same = (a: Quantity, b: Quantity) =>
-  a.kind === b.kind ||
-  (a.kind !== 'times' && b.kind !== 'times' && (a.kind === 'number') === (b.kind === 'number'))
-    ? a.sign === b.sign || (a.sign === '~' && b.sign === '=')
-      ? agrees(
-          { ...a, sign: a.sign === '~' ? '~' : '=' },
-          b.value,
-          a.kind === 'number' && a.scale === 1 && !a.decimals && !b.decimals,
-        )
-      : false
-    : false
+/**
+ * Compare a number of a person with the one in a sentence of the view. `no` is only for a number of the same kind.
+ * The view rounds its numbers, so a number that is almost the same stays open.
+ */
+function same(a: Quantity, b: Quantity): 'yes' | 'no' | 'open' {
+  if (a.kind === 'times' || b.kind === 'times') return a.kind === b.kind && a.value === b.value ? 'yes' : 'open'
+  if ((a.kind === 'number') !== (b.kind === 'number') || (a.currency && b.currency && a.currency !== b.currency))
+    return 'open'
+  const count = a.kind === 'number' && a.scale === 1 && !a.decimals && !b.decimals
+  if (b.sign !== '=') return a.sign === b.sign && agrees({ ...a, sign: '=' }, b.value, count) ? 'yes' : 'open'
+  if (!agrees(a, b.value, count)) return 'no'
+  // `The lowest maturity is 1` is not a round way to say 1.5.
+  const short = a.kind === 'number' && a.scale === 1 && a.decimals < b.decimals && Math.abs(b.value) <= 10
+  return short && !agrees(a, b.value, count, 0.05) ? 'no' : 'yes'
+}
 
 const quoted = (l: Line) => 'The picture says: “' + l.text + '”'
 
 /** The words of a sentence that the view tells in the same way, or nothing. `start` is the place of the sentence. */
-export function sameWords(told: Told, text: string, tokens: readonly Token[]): Claim[] | undefined {
+export function sameWords(
+  told: Told,
+  text: string,
+  tokens: readonly Token[],
+  before = '',
+): Claim[] | undefined {
   const mine = lineOf(text, tokens, new Set())
-  const lines = told.byForm.get(mine.form)
-  if (!lines) return undefined
+  const lines = told.byForm.get(mine.form)?.filter((l) => l.after === undefined || l.after === before)
+  if (!lines?.length) return undefined
   const span: [number, number] = [tokens[0].from, tokens[tokens.length - 1].to]
   const rated = lines
-    .map((l) => ({ l, bad: l.amounts.map((a, i) => !same(mine.amounts[i].q, a.q)) }))
+    .map((l) => ({ l, bad: l.amounts.map((a, i) => same(mine.amounts[i].q, a.q) !== 'yes') }))
     .sort((a, b) => a.bad.filter(Boolean).length - b.bad.filter(Boolean).length)
   const { l, bad } = rated[0]
   const { atlas } = told.scene
@@ -174,7 +189,7 @@ export function sameWords(told: Told, text: string, tokens: readonly Token[]): C
         because: 'The picture says the same.' + level,
       },
     ]
-  const other = bad.some((b, i) => b && l.amounts[i].given)
+  const other = bad.some((b, i) => b && (l.amounts[i].given || same(mine.amounts[i].q, l.amounts[i].q) === 'open'))
   return mine.amounts.map(({ q }, i) => {
     const claim = { text: text.slice(...q.at), at: q.at }
     if (other)
@@ -228,15 +243,16 @@ export function otherWords(
   }
   let doubt: Line | undefined
   for (const l of [...told.lines, ...notes]) {
+    if (l.after !== undefined) continue
     if ([...mine.strong].some((w) => !l.strong.has(w))) continue
     // A word that the sentence leaves out can be a condition, such as `then`.
     const out = [...l.strong].filter((w) => !mine.strong.has(w))
     if (out.length > l.strong.size / 2) continue
     const complete = out.every((w) => plain.has(w))
-    if (named.length > 1 && !ordered(mine.words, l.words)) continue
+    if (!ordered(mine.words, l.words)) continue
     const pairs = mine.amounts.map((a) => {
       const like = l.amounts.filter((b) => b.noun === a.noun)
-      return { a, like, hit: like.find((b) => same(a.q, b.q)) }
+      return { a, like, hit: like.find((b) => same(a.q, b.q) === 'yes') }
     })
     const settled = l.amounts.every((b) => !b.given || pairs.some((x) => x.hit === b))
     if (pairs.some((x) => !x.like.length)) continue
@@ -245,7 +261,9 @@ export function otherWords(
       continue
     }
     const wrong = pairs.filter((x) => !x.hit)
-    if (wrong.some((x) => x.like.length > 1 || x.like[0].given)) {
+    // `Eleven capabilities` is not another number for the 87 in `11 of 87 capabilities`.
+    const fair = mine.amounts.length === l.amounts.length
+    if (wrong.some((x) => !fair || x.like.length > 1 || x.like[0].given || same(x.a.q, x.like[0].q) === 'open')) {
       doubt ??= l
       continue
     }
@@ -270,7 +288,7 @@ export function otherWords(
     }))
   return undefined
 }
-/** With two names, the order of the words must be the same. Without this, two names could change their places. */
+/** The order of the words must be the same. Without this, `A needs 11` and `11 need A` are one sentence. */
 function ordered(a: readonly string[], b: readonly string[]) {
   let k = 0
   for (const w of a) {
