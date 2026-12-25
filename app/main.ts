@@ -304,24 +304,6 @@ function editor(on: boolean) {
   side.refresh()
 }
 
-/** What is wrong in the model, with the view above it. */
-const checks = new Check(work, {
-  select: (id) => select(id),
-  top: () => state.focus && first.open(null),
-  mark: (ids) => {
-    first.update({ highlight: ids })
-    second?.update({ highlight: ids })
-  },
-  // The editor of the next version has a list of its own for these: `table.only(ids, title)`.
-  only: (ids, title) => {
-    select(ids[0])
-    toast(title + '. This is the first one')
-  },
-  counted: () => side.tabs(),
-  editing: () => side.editing,
-})
-side.add(checks)
-
 /** Change one value. */
 function edit(id: string, measure: string, value: unknown) {
   const label = 'Change ' + (atlas.measures.get(measure)?.label ?? measure)
@@ -463,6 +445,26 @@ get('theme').addEventListener('click', () => {
   address()
   pictures(200)
 })
+
+// The check of the model --------------------------------------------------------------------------
+
+/** What is wrong in the model, with the view above it. */
+const checks = new Check(work, {
+  select: (id) => select(id),
+  top: () => state.focus && first.open(null),
+  mark: (ids) => {
+    first.update({ highlight: ids })
+    second?.update({ highlight: ids })
+  },
+  // The editor of the next version has a list of its own for these: `table.only(ids, title)`.
+  only: (ids, title) => {
+    select(ids[0])
+    toast(title + '. This is the first one')
+  },
+  counted: () => side.tabs(),
+  editing: () => side.editing,
+})
+side.add(checks)
 
 // Two views side by side --------------------------------------------------------------------------
 
