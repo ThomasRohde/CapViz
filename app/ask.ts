@@ -1,4 +1,478 @@
+import { viewOf } from '@trohde/capviz'
+import type { Asked, Look } from '@trohde/capviz/answers'
+import { el, get, plural } from './dom.js'
+import { headline } from './headline.js'
+import { filtering } from './list.js'
 import type { Stage } from './stage.js'
+import { ideas, load, Thinker } from './think.js'
+import type { Message, Reply, Short } from './think.js'
+
+/** One line below the question field. */
+interface Row {
+  look: Look
+  /** Open the list too. */
+  where?: string
+  element: HTMLElement
+}
+
+const picture = () => el('span', { class: 'ask-shot' })
+const looks = ({ view, params, encode, focus, detail, where }: Look): Look => ({
+  view,
+  ...(params && { params }),
+  ...(encode && { encode }),
+  ...(focus && { focus }),
+  ...(detail !== undefined && { detail }),
+  ...(where && { where }),
+})
+
+/** The question field in the bar. A person asks in own words, and gets the views that answer, with their answers. */
+class Asking {
+  private readonly input: HTMLInputElement
+  private readonly list = el('ul', { id: 'ask-list', role: 'listbox', 'aria-label': 'Answers' })
+  private readonly told = el('div', { class: 'ask-told' })
+  private readonly live = el('p', { class: 'hush', role: 'status' })
+  private readonly panel: HTMLElement
+  private readonly filter
+  private rows: Row[] = []
+  private active = -1
+  private turn = 0
+  /** The answers on the screen are for older words. */
+  private late = false
+  /** A person pressed Enter before the answers were ready. */
+  private eager = false
+  private timer = 0
+  private send: ((m: Message) => void) | null = null
+  private sent: unknown
+  private links: string[] = []
+  /** The picture that the last answer opened. The question goes when another one comes. */
+  private opened = ''
+
+  constructor(
+    private readonly stage: Stage,
+    place: HTMLElement,
+  ) {
+    this.input = el('input', {
+      id: 'ask',
+      type: 'text',
+      role: 'combobox',
+      autocomplete: 'off',
+      enterkeyhint: 'go',
+      placeholder: 'Ask about your model',
+      'aria-label': 'Ask about your model',
+      'aria-expanded': 'false',
+      'aria-controls': 'ask-list',
+      'aria-autocomplete': 'list',
+      oninput: () => this.typed(),
+      onfocus: () => this.open(),
+      onclick: () => this.open(),
+      onkeydown: (e: KeyboardEvent) => this.key(e),
+    })
+    const wipe = el(
+      'button',
+      {
+        type: 'button',
+        class: 'wipe',
+        'aria-label': 'Clear the question',
+        onclick: () => {
+          this.input.value = ''
+          this.input.focus()
+          this.open()
+        },
+      },
+      '×',
+    )
+    this.panel = el('div', { class: 'ask-panel', id: 'ask-panel', hidden: true }, this.told, this.list)
+    const box = el(
+      'div',
+      { class: 'ask-box' },
+      el('div', { class: 'ask-field' }, this.input, wipe, el('kbd', { 'aria-hidden': 'true' }, '?')),
+      this.panel,
+      this.live,
+    )
+    place.append(box)
+    this.filter = filtering(stage, place)
+    // The library for the questions starts when a person comes near.
+    box.addEventListener('pointerenter', () => this.brain(), { once: true })
+    // A press on the panel must not take the focus from the field.
+    this.panel.addEventListener('pointerdown', (e) => e.preventDefault())
+    this.panel.addEventListener('mousedown', (e) => e.preventDefault())
+    this.list.addEventListener('click', (e) => {
+      const at = this.rows.findIndex((r) => r.element.contains(e.target as Node))
+      if (at >= 0) this.choose(at)
+    })
+    this.list.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return
+      const at = this.rows.findIndex((r) => r.element.contains(e.target as Node))
+      if (at >= 0 && at !== this.active) this.mark(at, false)
+    })
+    document.addEventListener('pointerdown', (e) => {
+      if (!box.contains(e.target as Node)) this.close()
+    })
+    box.addEventListener('focusout', (e) => {
+      if (!box.contains(e.relatedTarget as Node | null)) this.close()
+    })
+    addEventListener('keydown', (e) => {
+      if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey) return
+      if ((e.target as HTMLElement).closest('input, select, textarea, dialog')) return
+      e.preventDefault()
+      this.input.focus()
+      this.input.select()
+    })
+    stage.on(() => {
+      if (this.opened && this.opened !== this.stage.look.view) {
+        this.opened = ''
+        if (document.activeElement !== this.input) this.input.value = ''
+      }
+    })
+    // On a phone, the bar is too narrow for a question. The field gets a line of its own.
+    const bar = document.querySelector('.bar')!
+    const home = el('span', { hidden: true })
+    place.before(home)
+    const small = matchMedia('(max-width: 860px)')
+    const move = () => (small.matches ? bar.after(place) : home.after(place))
+    small.addEventListener('change', move)
+    move()
+  }
+
+  // The worker ------------------------------------------------------------------------------------
+
+  /** The worker finds the answers and draws them, so that the page stays quick with a large model. */
+  private brain() {
+    if (this.send) return
+    const waiting: Message[] = []
+    /** Some browsers and some pages do not permit a worker. Then the page does the work in idle moments. */
+    const here = async () => {
+      const queue: Message[] = [...waiting]
+      this.send = (m) => void queue.push(m)
+      const [base, library] = await load()
+      const thinker = new Thinker(base, library, (r) => this.hear(r))
+      this.send = (m) => thinker.hear(m)
+      for (const m of queue) thinker.hear(m)
+    }
+    try {
+      const worker = new Worker(new URL('./think.js', import.meta.url), { type: 'module' })
+      let alive = false
+      worker.onmessage = ({ data }: MessageEvent<Reply>) => {
+        alive = true
+        this.hear(data)
+      }
+      worker.onerror = (e) => {
+        if (alive) return
+        e.preventDefault()
+        worker.terminate()
+        void here()
+      }
+      this.send = (m) => {
+        if (!alive) waiting.push(m)
+        worker.postMessage(m)
+      }
+    } catch {
+      void here()
+    }
+  }
+
+  private wish(question?: string) {
+    this.brain()
+    const { atlas, work, scene, dark } = this.stage
+    if (this.sent !== atlas) {
+      this.sent = atlas
+      this.send!({ model: work.model })
+    }
+    // The same size as the picture on the screen gives the same level, and so the same numbers.
+    const wide = scene && !matchMedia('(max-width: 860px)').matches
+    const size = wide ? { width: scene.width, height: scene.height } : { width: 1000, height: 592 }
+    this.send!({ turn: ++this.turn, question, size, dark })
+  }
+
+  private hear(reply: Reply) {
+    if (reply.turn !== this.turn) return
+    if (reply.kind === 'asked') this.answers(reply.asked, reply.list)
+    else if (reply.kind === 'idea') this.idea(reply.at, reply)
+    else if (reply.kind === 'done') this.end()
+    else {
+      const row = this.places.get(reply.at)
+      if (!row) return
+      if (reply.kind === 'headline') {
+        const line = row.querySelector('.ask-line')!
+        line.classList.remove('wait')
+        line.textContent = reply.text || (row.dataset.question ?? '')
+        this.speak()
+      } else {
+        const url = URL.createObjectURL(new Blob([reply.svg], { type: 'image/svg+xml' }))
+        this.links.push(url)
+        const shot = row.querySelector<HTMLElement>('.ask-shot')!
+        shot.style.background = reply.ground
+        shot.replaceChildren(el('img', { src: url, alt: '' }))
+      }
+    }
+  }
+  /** The row for each answer or idea of the worker. */
+  private places = new Map<number, HTMLElement>()
+
+  // The panel ---------------------------------------------------------------------------------------
+
+  private open() {
+    if (!this.panel.hidden) return
+    this.panel.hidden = false
+    this.input.setAttribute('aria-expanded', 'true')
+    this.ask()
+  }
+  private close() {
+    if (this.panel.hidden) return
+    this.panel.hidden = true
+    this.eager = false
+    clearTimeout(this.timer)
+    this.turn++
+    this.input.setAttribute('aria-expanded', 'false')
+    this.input.removeAttribute('aria-activedescendant')
+  }
+
+  private typed() {
+    this.eager = false
+    this.late = true
+    if (this.panel.hidden) return this.open()
+    clearTimeout(this.timer)
+    this.timer = window.setTimeout(() => this.ask(), 110)
+  }
+
+  /** Ask the words in the field, or ask for ideas. */
+  private ask() {
+    const question = this.input.value.trim()
+    this.late = !!question
+    if (question) this.wish(question)
+    else {
+      this.start(el('p', {}, 'Questions that your data can answer'))
+      this.wait(ideas)
+      this.wish()
+    }
+  }
+
+  /** Begin with an empty list. */
+  private start(...told: (HTMLElement | false | undefined)[]) {
+    for (const url of this.links) URL.revokeObjectURL(url)
+    this.links = []
+    this.rows = []
+    this.places.clear()
+    this.active = -1
+    this.input.removeAttribute('aria-activedescendant')
+    this.list.replaceChildren()
+    this.told.replaceChildren(...told.filter((t) => t !== false && t !== undefined))
+    this.panel.scrollTop = 0
+  }
+
+  /** Empty lines keep the place of the ideas that come. */
+  private wait(count: number) {
+    for (let i = 0; i < count; i++)
+      this.list.append(
+        el(
+          'li',
+          { class: 'ask-row soon', role: 'presentation' },
+          picture(),
+          el(
+            'span',
+            { class: 'ask-words' },
+            el('b', { class: 'ask-line wait' }),
+            el('span', { class: 'wait' }),
+          ),
+        ),
+      )
+  }
+
+  private add(row: Row, instead?: Element | null) {
+    row.element.id = 'ask-' + this.rows.length
+    this.rows.push(row)
+    if (instead) instead.replaceWith(row.element)
+    else this.list.append(row.element)
+  }
+
+  private idea(at: number, { idea }: Extract<Reply, { kind: 'idea' }>) {
+    const element = el(
+      'li',
+      { class: 'ask-row', role: 'option', 'aria-selected': 'false' },
+      picture(),
+      el(
+        'span',
+        { class: 'ask-words' },
+        el('b', { class: 'ask-line' }, idea.question),
+        el('span', {}, idea.headline.text),
+      ),
+    )
+    this.places.set(at, element)
+    this.add({ look: looks(idea), element }, this.list.querySelector('.soon'))
+  }
+
+  /** The answers to the words of the person. */
+  private answers(asked: Asked, list?: Short) {
+    const { about, unknown, answers, together } = asked
+    this.late = false
+    const words = [...new Set(about.filter((a) => !list || a.kind !== 'data').map((a) => a.text))]
+    const nothing = !answers.length && !list
+    this.start(
+      words.length > 0 &&
+        el('p', {}, 'About ', ...words.flatMap((w, i) => [i > 0 && ', ', el('b', {}, w)])),
+      !!unknown?.length &&
+        el(
+          'p',
+          {},
+          'CapViz does not know ',
+          ...unknown.flatMap((w, i) => [
+            i > 0 && (i === unknown.length - 1 ? ' and ' : ', '),
+            el('b', {}, w),
+          ]),
+          nothing ? '.' : ', so the answers are not about ' + (unknown.length > 1 ? 'them.' : 'it.'),
+        ),
+      nothing &&
+        el(
+          'p',
+          {},
+          'No view answers this question. Try other words, or one of these questions that your data can answer.',
+        ),
+      !!together?.length &&
+        el(
+          'p',
+          {},
+          `No single view shows all of this. The first ${together.length === 2 ? 'two' : 'three'} answer it together.`,
+        ),
+    )
+    if (nothing) {
+      this.eager = false
+      this.wait(ideas)
+      this.wish()
+      return
+    }
+    const map = list && answers.findIndex((a) => a.ready && a.where === asked.where)
+    if (list) {
+      const look = answers[map!] ?? { ...this.stage.look, where: asked.where }
+      const count = plural(list.count, 'capability', 'capabilities')
+      this.add({
+        look: looks(look),
+        where: asked.where,
+        element: el(
+          'li',
+          { class: 'ask-row found', role: 'option', 'aria-selected': 'false' },
+          el(
+            'span',
+            { class: 'ask-shot ask-count', 'aria-hidden': 'true' },
+            list.count.toLocaleString('en-GB'),
+          ),
+          el(
+            'span',
+            { class: 'ask-words' },
+            el('b', { class: 'ask-line' }, `${count}: ${list.filter.says}`),
+            el(
+              'span',
+              {},
+              list.help ?? `The list, and their marks in ${viewOf(look.view).title.toLowerCase()}`,
+            ),
+          ),
+        ),
+      })
+    }
+    for (const [at, a] of answers.entries()) {
+      // The first line opens this view with the marks and the list.
+      if (at === map) continue
+      const { title } = viewOf(a.view)
+      const element = el(
+        'li',
+        {
+          class: 'ask-row' + (a.ready ? '' : ' locked'),
+          role: 'option',
+          'aria-selected': 'false',
+          'data-view': a.view,
+          'data-question': a.question,
+        },
+        picture(),
+        el(
+          'span',
+          { class: 'ask-words' },
+          el('b', { class: 'ask-line' + (a.ready ? ' wait' : '') }, !a.ready && a.question),
+          el('span', {}, a.ready ? `${title}: ${a.question}` : title),
+          a.doubts.length > 0 && el('span', { class: 'doubt' }, 'Take care: ' + a.doubts.join('; ') + '.'),
+          !a.ready &&
+            el(
+              'span',
+              { class: 'doubt' },
+              'This view needs more data: ' + a.missing.map((m) => m.label.toLowerCase()).join(', ') + '.',
+            ),
+        ),
+      )
+      this.places.set(at, element)
+      this.add({ look: looks(a), element })
+    }
+    this.mark(0, false)
+    this.speak()
+    if (this.eager) this.choose(0)
+  }
+
+  /** All ideas or all answers are here. */
+  private end() {
+    for (const e of this.list.querySelectorAll('.soon')) e.remove()
+    if (!this.rows.length && !this.input.value.trim())
+      this.told.replaceChildren(
+        el(
+          'p',
+          {},
+          'This model has names only. Add a column, such as maturity or cost, and CapViz can answer questions about it.',
+        ),
+      )
+  }
+
+  private speak() {
+    const first = this.rows[0]?.element.querySelector('.ask-words')
+    this.live.textContent = this.input.value.trim()
+      ? `${plural(this.rows.length, 'answer')}. ${first?.firstElementChild?.textContent ?? ''}`
+      : ''
+  }
+
+  private mark(at: number, scroll = true) {
+    this.rows[this.active]?.element.setAttribute('aria-selected', 'false')
+    this.active = at
+    const row = this.rows[at]?.element
+    if (!row) return this.input.removeAttribute('aria-activedescendant')
+    row.setAttribute('aria-selected', 'true')
+    this.input.setAttribute('aria-activedescendant', row.id)
+    if (scroll) row.scrollIntoView({ block: 'nearest' })
+  }
+
+  private key(e: KeyboardEvent) {
+    if (e.isComposing) return
+    const { rows } = this
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      if (this.panel.hidden) return this.open()
+      if (!rows.length) return
+      const next = this.active + (e.key === 'ArrowDown' ? 1 : -1)
+      this.mark((next + rows.length) % rows.length)
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      if (this.panel.hidden) return this.open()
+      if (this.late && this.input.value.trim()) {
+        clearTimeout(this.timer)
+        this.eager = true
+        this.ask()
+      } else if (this.active >= 0) this.choose(this.active)
+    } else if (e.key === 'Escape') {
+      if (!this.panel.hidden) this.close()
+      else if (this.input.value) this.input.value = ''
+      else this.input.blur()
+    }
+  }
+
+  private choose(at: number) {
+    const row = this.rows[at]
+    if (!row) return
+    const { look, where } = row
+    const { stage } = this
+    this.close()
+    this.input.blur()
+    this.opened = look.view
+    stage.show(look.detail === 'all' ? { ...look, detail: stage.atlas.levels.length } : look)
+    if (where) this.filter.open(where)
+  }
+}
 
 /** The question field in the bar, the headline above the view, and the list of a filter. */
-export function questions(_stage: Stage) {}
+export function questions(stage: Stage) {
+  headline(stage)
+  new Asking(stage, get('ask-place'))
+}

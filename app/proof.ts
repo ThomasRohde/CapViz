@@ -1,0 +1,255 @@
+import type { Proof, ProofRow } from '@trohde/capviz/answers'
+import { copy, el, plural, save, toast } from './dom.js'
+import { answers } from './stage.js'
+import type { Stage } from './stage.js'
+
+/** What stands in the panel with the rows. */
+export interface Sheet {
+  /** `proof`: where the number of the headline comes from. `list`: what the filter finds. */
+  kind: 'proof' | 'list'
+  title: string
+  /** The sentences above the rows. */
+  lead: readonly string[]
+  proof: Proof
+  /** Lines for the second sheet of the Excel file, such as the headline and the source of the data. */
+  about: readonly (readonly [string, string])[]
+  /** The name of the Excel file. */
+  file: string
+}
+
+/** The height of a row. A long list only draws the rows that a person can see. */
+const high = 34
+const spare = 12
+
+/** The sign that this computer writes before the decimals. Excel wants the same one. */
+const decimal = (1.5).toLocaleString().includes(',') ? ',' : '.'
+const value = (v: string | number | undefined | null) =>
+  typeof v === 'number' ? v.toLocaleString('en-GB', { maximumFractionDigits: 2 }) : (v ?? '')
+
+/** The rows behind a sentence or a filter, at the right of the picture. On a phone, they are below it. */
+export class Rows {
+  private readonly box = el('section', { class: 'rows', id: 'rows', hidden: true })
+  private sheet: Sheet | null = null
+  private list: readonly ProofRow[] = []
+  private selected: string | null = null
+  private readonly body = el('tbody')
+  private readonly scroll = el('div', { class: 'rows-scroll' })
+  private first = -1
+  private after: (() => void)[] = []
+  /** The element that had the focus before the panel opened. */
+  private from: HTMLElement | null = null
+
+  constructor(private readonly stage: Stage) {
+    document.querySelector('.plate')!.after(this.box)
+    this.scroll.addEventListener('scroll', () => this.draw(), { passive: true })
+    new ResizeObserver(() => this.draw()).observe(this.scroll)
+    this.box.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.close()
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') this.step(e)
+    })
+  }
+
+  get kind() {
+    return this.sheet?.kind ?? null
+  }
+  /** Hear when the panel closes. */
+  closed(f: () => void) {
+    this.after.push(f)
+  }
+
+  /** Show rows. With the same kind of rows as before, the panel keeps its place and the focus stays. */
+  async show(sheet: Sheet) {
+    const { allRows } = await answers()
+    const same = this.sheet?.kind === sheet.kind
+    if (!this.sheet) this.from = document.activeElement as HTMLElement | null
+    this.sheet = sheet
+    this.list = allRows(sheet.proof)
+    const top = same ? this.scroll.scrollTop : 0
+    this.fill(sheet)
+    this.box.hidden = false
+    document.body.classList.add('with-rows')
+    this.first = -1
+    this.scroll.scrollTop = top
+    this.draw()
+    if (same) return
+    // On a phone, the panel is below the picture, so the page goes there.
+    if (matchMedia('(max-width: 860px)').matches) this.box.scrollIntoView({ block: 'start' })
+    this.box.querySelector<HTMLElement>('h2')!.focus({ preventScroll: true })
+  }
+
+  close() {
+    if (!this.sheet) return
+    this.sheet = null
+    this.box.hidden = true
+    document.body.classList.remove('with-rows')
+    for (const f of this.after) f()
+    if (this.from?.isConnected) this.from.focus({ preventScroll: true })
+  }
+
+  private fill({ title, lead, proof }: Sheet) {
+    const { list } = this
+    // A column with numbers only stands at the right, as in Excel.
+    const numbers = proof.columns.map((_, i) =>
+      list.every((r) => r.values[i] === undefined || /^[^\p{L}]*$/u.test(String(r.values[i] ?? ''))),
+    )
+    const wide = ['var(--name)', ...numbers.map((n) => (n ? '88px' : '150px'))]
+    this.scroll.replaceChildren(
+      el(
+        'table',
+        { 'aria-rowcount': String(list.length + 1) },
+        el('colgroup', {}, ...wide.map((w) => el('col', { style: 'width:' + w }))),
+        el(
+          'thead',
+          {},
+          el(
+            'tr',
+            { 'aria-rowindex': '1' },
+            el('th', { scope: 'col' }, 'Name'),
+            ...proof.columns.map((c, i) =>
+              el('th', { scope: 'col', class: numbers[i] ? 'n' : undefined, title: c }, c),
+            ),
+          ),
+        ),
+        this.body,
+      ),
+    )
+    this.numbers = numbers
+    this.box.setAttribute('aria-label', title)
+    this.box.replaceChildren(
+      el(
+        'div',
+        { class: 'rows-head' },
+        el('h2', { tabindex: '-1' }, title),
+        el(
+          'button',
+          { type: 'button', class: 'close', 'aria-label': 'Close', onclick: () => this.close() },
+          '×',
+        ),
+      ),
+      el('div', { class: 'rows-lead' }, ...lead.map((t) => el('p', {}, t))),
+      el(
+        'div',
+        { class: 'rows-files', hidden: !list.length },
+        el('button', { type: 'button', onclick: () => void this.copy() }, 'Copy the rows'),
+        el('button', { type: 'button', onclick: () => void this.save() }, 'Save as Excel'),
+        el('span', {}, plural(list.length, 'row')),
+      ),
+      this.scroll,
+    )
+    this.scroll.hidden = !list.length
+  }
+  private numbers: boolean[] = []
+
+  private row(r: ProofRow, i: number) {
+    const on = !!r.id && r.id === this.selected
+    const tr = el(
+      'tr',
+      { 'data-row': String(i), 'aria-rowindex': String(i + 2), class: on ? 'on' : undefined },
+      el(
+        'th',
+        { scope: 'row', title: r.name },
+        r.id
+          ? el('button', { type: 'button', 'data-id': r.id, 'aria-pressed': String(on) }, r.name)
+          : r.name,
+      ),
+      ...this.numbers.map((n, x) => {
+        const text = value(r.values[x])
+        return el('td', { class: n ? 'n' : undefined, title: n ? undefined : text }, text)
+      }),
+    )
+    if (r.id) tr.addEventListener('click', () => this.pick(r.id!))
+    return tr
+  }
+
+  /** Draw the rows that a person can see, and some more on both sides. */
+  private draw() {
+    if (!this.sheet) return
+    const { list, scroll } = this
+    const all = list.length <= 80
+    const from = all ? 0 : Math.max(0, Math.floor(scroll.scrollTop / high) - spare)
+    const seen = Math.ceil((scroll.clientHeight || 600) / high) + 2 * spare
+    const to = all ? list.length : Math.min(list.length, from + seen)
+    // Some rows of the spare ones can go before the panel must draw again.
+    if (this.first >= 0 && Math.abs(from - this.first) < spare / 2 && this.body.childElementCount >= seen)
+      return
+    this.first = from
+    const space = (rows: number) =>
+      rows > 0 &&
+      el(
+        'tr',
+        { 'aria-hidden': 'true' },
+        el('td', { colspan: String(this.numbers.length + 1), style: `height:${rows * high}px;padding:0` }),
+      )
+    const active = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-row]')
+      ?.dataset.row
+    const parts = [
+      space(from),
+      ...list.slice(from, to).map((r, i) => this.row(r, from + i)),
+      space(list.length - to),
+    ]
+    this.body.replaceChildren(...parts.filter((p) => p !== false))
+    if (active !== undefined) this.at(Number(active))?.focus({ preventScroll: true })
+  }
+
+  private at(i: number) {
+    return this.body.querySelector<HTMLElement>(`[data-row="${i}"] button`)
+  }
+  private step(e: KeyboardEvent) {
+    const row = (e.target as HTMLElement).closest<HTMLElement>('[data-row]')
+    const next = row ? Number(row.dataset.row) + (e.key === 'ArrowDown' ? 1 : -1) : 0
+    if (next < 0 || next >= this.list.length) return
+    e.preventDefault()
+    const { scroll } = this
+    const head = 40
+    if (next * high < scroll.scrollTop) scroll.scrollTop = next * high
+    else if ((next + 1) * high + head > scroll.scrollTop + scroll.clientHeight)
+      scroll.scrollTop = (next + 1) * high + head - scroll.clientHeight
+    this.first = -1
+    this.draw()
+    this.at(next)?.focus({ preventScroll: true })
+  }
+
+  private pick(id: string) {
+    this.selected = this.selected === id ? null : id
+    for (const b of this.body.querySelectorAll<HTMLElement>('[data-id]')) {
+      const on = b.dataset.id === this.selected
+      b.setAttribute('aria-pressed', String(on))
+      b.closest('tr')!.classList.toggle('on', on)
+    }
+    this.stage.select(this.selected)
+  }
+
+  private async copy() {
+    const { rowsText } = await answers()
+    await copy(
+      rowsText(this.sheet!.proof, decimal),
+      plural(this.list.length, 'row') + ' copied. Paste them in Excel',
+    )
+  }
+  private async save() {
+    const { rowsBytes } = await answers()
+    const { proof, about, file } = this.sheet!
+    const bytes = await rowsBytes(proof, about)
+    save(
+      file.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-') + '.xlsx',
+      new Blob([bytes as BlobPart], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }),
+    )
+    toast('The Excel file is ready')
+  }
+}
+
+/** Where the data comes from, for a person who asks who said this and when. */
+export function sourceOf({ atlas }: Stage): [string, string][] {
+  const { source, asOf } = atlas.input
+  return [
+    ['Model', atlas.name],
+    ...(source ? [['Source', source] as [string, string]] : []),
+    ...(asOf ? [['Date of the data', String(asOf)] as [string, string]] : []),
+  ]
+}
+
+let panel: Rows | undefined
+/** The only panel with rows. The headline and the filter use the same one. */
+export const rows = (stage: Stage) => (panel ??= new Rows(stage))

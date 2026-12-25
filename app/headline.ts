@@ -1,0 +1,461 @@
+import type { Scene } from '@trohde/capviz'
+import type { Checked, Claim, Headline } from '@trohde/capviz/answers'
+import { el, get } from './dom.js'
+import { rows, sourceOf } from './proof.js'
+import { answers } from './stage.js'
+import type { Stage } from './stage.js'
+
+type Library = Awaited<ReturnType<typeof answers>>
+/** What a person chose for one picture: another headline of CapViz, or own words. */
+interface Choice {
+  nth?: number
+  own?: string
+}
+
+let now = { headline: '', own: false }
+/** The headline on the screen, and if a person wrote it. */
+export const current = () => now
+
+/** How many other headlines a person can take. */
+const others = 4
+const store = 'capviz-headlines'
+/** On a phone, the page scrolls and a headline can be as high as it needs. */
+const narrow = matchMedia('(max-width: 860px)')
+/** The sizes of a headline, the largest one first. The first one that fits its place is good. */
+const sizes = [30, 28, 26, 24, 22, 21, 20, 19, 18, 17, 16]
+
+function icon(verdict: Checked['verdict']) {
+  return el('i', { class: 'check ' + verdict, 'aria-hidden': 'true' })
+}
+const verdicts = {
+  true: 'The data says the same.',
+  false: 'The data says something else.',
+  unknown: 'CapViz cannot check this.',
+}
+
+/** The answer above the picture. A person can take another one, write an own one, and see where it comes from. */
+class Heading {
+  private library!: Library
+  private readonly box = get('answer')
+  private readonly text = el('span', { id: 'headline', title: 'Change this headline' })
+  private readonly mark = el('button', { type: 'button', class: 'mark', hidden: true })
+  private readonly why = el(
+    'button',
+    {
+      type: 'button',
+      id: 'headline-rows',
+      title: 'Where does this number come from?',
+      'aria-pressed': 'false',
+    },
+    'See the rows',
+  )
+  private readonly change = el(
+    'button',
+    { type: 'button', id: 'headline-change', title: 'Take another headline, or write your own' },
+    'Change',
+  )
+  private readonly line = el(
+    'h1',
+    { class: 'headline' },
+    this.text,
+    ' ',
+    el('span', { class: 'acts' }, this.mark, this.why, this.change),
+  )
+  private scene: Scene | null = null
+  private list: readonly Headline[] = []
+  private key = ''
+  /** The choices of a person in this session, for each model and each picture. */
+  private readonly choices: Record<string, Record<string, Choice>> = JSON.parse(
+    sessionStorage.getItem(store) ?? '{}',
+  )
+  private model = ''
+  private cost = 0
+  private timer = 0
+  private writer: Writer | null = null
+  private readonly rows
+
+  constructor(private readonly stage: Stage) {
+    this.rows = rows(stage)
+    this.model = stage.work.id
+    // The first change of a sample makes a copy with another id. The headlines go with it.
+    stage.work.on(({ reason }) => {
+      if (reason === 'open') this.model = stage.work.id
+    })
+    stage.work.watch(() => {
+      if (this.model === stage.work.id) return
+      this.choices[stage.work.id] = { ...this.choices[this.model] }
+      this.model = stage.work.id
+    })
+    this.why.addEventListener('click', () =>
+      this.rows.kind === 'proof' ? this.rows.close() : this.prove(),
+    )
+    this.change.addEventListener('click', () => this.write())
+    this.text.addEventListener('click', () => getSelection()?.isCollapsed !== false && this.write())
+    this.mark.addEventListener('click', () => this.write())
+    this.rows.closed(() => {
+      this.why.setAttribute('aria-pressed', 'false')
+      this.stage.highlight(null)
+    })
+    this.box.replaceChildren(this.line)
+    stage.on(() => this.hear())
+    void answers().then((library) => {
+      this.library = library
+      this.show()
+      let width = 0
+      new ResizeObserver(() => {
+        if (width === this.box.clientWidth) return
+        width = this.box.clientWidth
+        this.fit()
+      }).observe(this.box)
+      void document.fonts?.ready.then(() => this.fit())
+    })
+  }
+
+  /** A slider draws many times. With a large model, the sentence waits for the end of the movement. */
+  private hear() {
+    clearTimeout(this.timer)
+    if (!this.library || this.stage.scene === this.scene) return
+    if (this.cost < 12) this.show()
+    else this.timer = window.setTimeout(() => this.show(), 90)
+  }
+
+  private get choice(): Choice {
+    return this.choices[this.model]?.[this.key] ?? {}
+  }
+  private choose(choice: Choice | null) {
+    const own = (this.choices[this.model] ??= {})
+    if (choice) own[this.key] = choice
+    else delete own[this.key]
+    try {
+      sessionStorage.setItem(store, JSON.stringify(this.choices))
+    } catch {
+      // Without the store of the browser, the headline stays until the page closes.
+    }
+  }
+
+  private show() {
+    const { scene, look } = this.stage
+    const start = performance.now()
+    this.scene = scene
+    const key = scene
+      ? JSON.stringify([look.view, look.focus, look.detail, scene.values, scene.support.encoding])
+      : ''
+    if (key !== this.key) this.writer?.end(true)
+    this.key = key
+    this.list = scene ? this.library.headlines(scene) : []
+    this.cost = performance.now() - start
+    this.draw()
+    this.writer?.look()
+  }
+
+  /** Write the headline of this picture. */
+  private draw() {
+    const { scene, list, choice } = this
+    const told = list[choice.nth ?? 0] ?? list[0]
+    const own = choice.own !== undefined && !!scene
+    const text = !scene
+      ? 'This view needs more data'
+      : own
+        ? choice.own!
+        : (told?.text ?? scene.view.question)
+    now = { headline: scene ? text : '', own }
+    const checked = own ? this.library.checkHeadline(text, scene) : undefined
+    this.text.replaceChildren(...(checked ? marked(text, checked.claims) : [text]))
+    this.mark.hidden = !checked
+    if (checked) {
+      const because = checked.claims.find((c) => c.verdict === checked.verdict)?.because
+      const words = [verdicts[checked.verdict], checked.verdict === 'false' && because ? because : '']
+      this.mark.replaceChildren(icon(checked.verdict))
+      this.mark.title = words.join(' ').trim()
+      this.mark.setAttribute('aria-label', 'Your own headline. ' + this.mark.title)
+    }
+    this.why.hidden = !told
+    this.change.hidden = !scene
+    this.fit()
+    if (this.rows.kind === 'proof') {
+      if (told) this.prove()
+      else this.rows.close()
+    }
+  }
+
+  /** Give the headline the largest letters that fit. The place has one height, so that the picture stays. */
+  fit() {
+    const { box } = this
+    if (narrow.matches) {
+      box.style.fontSize = ''
+      return
+    }
+    for (const size of sizes) {
+      box.style.fontSize = size + 'px'
+      if (this.line.offsetHeight <= box.clientHeight + 1) break
+    }
+  }
+
+  private prove() {
+    const { list, choice, stage } = this
+    const told = list[choice.nth ?? 0] ?? list[0]
+    if (!told || !this.scene) return
+    const text = this.text.textContent!
+    const own = choice.own !== undefined
+    // CapViz has no rows for the words of a person. It tells what it found, and shows its own headline.
+    const claims = own ? this.library.checkHeadline(text, this.scene).claims.map((c) => c.because) : []
+    const lead = own
+      ? [
+          ...(claims.length ? claims : [verdicts.unknown]),
+          `The rows are for the headline of CapViz: ${told.text}.`,
+        ]
+      : []
+    this.why.setAttribute('aria-pressed', 'true')
+    stage.highlight(told.nodes.length ? [...told.nodes] : null)
+    const source = sourceOf(stage)
+    void this.rows.show({
+      kind: 'proof',
+      title: 'Where this comes from',
+      lead: [
+        ...lead,
+        told.proof.how,
+        source
+          .slice(1)
+          .map(([k, v]) => `${k}: ${v}`)
+          .join(' '),
+      ],
+      proof: told.proof,
+      about: [['Headline', told.text], ['View', this.scene.view.title], ...source],
+      file: stage.atlas.name + ' ' + this.scene.view.title,
+    })
+  }
+
+  /** Change the headline in its place. */
+  private write() {
+    if (this.writer || !this.scene) return
+    this.writer = new Writer(this.box, {
+      text: this.text.textContent!,
+      list: () => this.list.slice(0, others + 1).map((h) => h.text),
+      check: (text) => this.library.checkHeadline(text, this.scene!),
+      end: (text) => {
+        this.writer = null
+        this.box.classList.remove('writing')
+        this.line.hidden = false
+        if (text !== undefined) {
+          const nth = this.list.findIndex((h) => h.text === text)
+          this.choose(nth === 0 || !text ? null : nth > 0 ? { nth } : { own: text })
+          this.draw()
+        }
+      },
+    })
+    this.line.hidden = true
+    this.box.classList.add('writing')
+    this.writer.start()
+  }
+}
+
+/** The words of a sentence, with a line below each part that the data does not support. */
+function marked(text: string, claims: readonly Claim[]): (string | HTMLElement)[] {
+  const out: (string | HTMLElement)[] = []
+  let at = 0
+  for (const c of [...claims].filter((x) => x.verdict === 'false').sort((a, b) => a.at[0] - b.at[0])) {
+    if (c.at[0] < at) continue
+    out.push(text.slice(at, c.at[0]), el('mark', {}, text.slice(...c.at)))
+    at = c.at[1]
+  }
+  return [...out, text.slice(at)]
+}
+
+interface WriterActions {
+  text: string
+  /** The headlines that a person can take. */
+  list(): string[]
+  check(text: string): Checked
+  /** Without a text, the headline stays as it was. */
+  end(text?: string): void
+}
+
+/** The field in the place of the headline, and the small panel below it. */
+class Writer {
+  private readonly field: HTMLTextAreaElement
+  /** The same words behind the field. It gives the field its height and draws the lines below false parts. */
+  private readonly behind = el('div', { class: 'behind', 'aria-hidden': 'true' })
+  private readonly paper: HTMLElement
+  private readonly said = el('div', { class: 'said', role: 'status' })
+  private readonly takes = el('ul', {})
+  private readonly panel: HTMLElement
+  private claims: readonly Claim[] = []
+  private timer = 0
+  private done = false
+
+  constructor(
+    private readonly box: HTMLElement,
+    private readonly act: WriterActions,
+  ) {
+    this.field = el('textarea', {
+      rows: '1',
+      id: 'headline-field',
+      'aria-label': 'Your headline',
+      spellcheck: 'true',
+      value: act.text,
+      oninput: () => this.typed(),
+    })
+    this.paper = el('div', { class: 'paper' }, this.behind, this.field)
+    this.panel = el(
+      'div',
+      { class: 'writer', tabindex: '-1' },
+      this.said,
+      el('p', { class: 'writer-head' }, 'What the data says'),
+      this.takes,
+      el(
+        'div',
+        { class: 'writer-end' },
+        el('button', { type: 'button', class: 'solid', onclick: () => this.end(true) }, 'Done'),
+        el('button', { type: 'button', onclick: () => this.end(false) }, 'Cancel'),
+      ),
+    )
+    box.addEventListener('keydown', this.key)
+    box.addEventListener('focusout', this.left)
+  }
+
+  start() {
+    this.box.append(this.paper, this.panel)
+    this.typed()
+    this.look()
+    this.field.focus()
+    this.field.select()
+  }
+
+  /** The picture is another one, so the headlines are too. */
+  look() {
+    this.takes.replaceChildren(
+      ...this.act
+        .list()
+        .map((text) =>
+          el(
+            'li',
+            {},
+            el(
+              'button',
+              {
+                type: 'button',
+                'aria-pressed': String(text === this.field.value),
+                onclick: () => this.take(text),
+              },
+              text,
+            ),
+          ),
+        ),
+    )
+    this.judge()
+  }
+
+  /** Close the field. With `keep`, the words in it are the headline. */
+  end(keep: boolean) {
+    if (this.done) return
+    this.done = true
+    clearTimeout(this.timer)
+    this.box.removeEventListener('keydown', this.key)
+    this.box.removeEventListener('focusout', this.left)
+    this.paper.remove()
+    this.panel.remove()
+    this.act.end(keep ? this.words : undefined)
+  }
+
+  private get words() {
+    return this.field.value.replace(/\s+/g, ' ').trim()
+  }
+
+  private take(text: string) {
+    this.field.value = text
+    this.end(true)
+    document.getElementById('headline-change')?.focus({ preventScroll: true })
+  }
+
+  private typed() {
+    const { value } = this.field
+    // The marks before the new letters are still correct.
+    const old = this.behind.textContent!
+    let same = 0
+    while (same < value.length && value[same] === old[same]) same++
+    this.claims = this.claims.filter((c) => c.at[1] <= same)
+    this.paint()
+    clearTimeout(this.timer)
+    this.timer = window.setTimeout(() => this.judge(), 160)
+  }
+
+  private paint() {
+    const { value } = this.field
+    this.behind.replaceChildren(...marked(value, this.claims), '\u200b')
+  }
+
+  private judge() {
+    const text = this.field.value
+    const list = this.act.list()
+    for (const b of this.takes.querySelectorAll('button'))
+      b.setAttribute('aria-pressed', String(b.textContent === text))
+    if (!text.trim() || list.includes(text)) {
+      this.claims = []
+      this.paint()
+      this.said.hidden = true
+      return
+    }
+    const checked = this.act.check(text)
+    const { claims, verdict, corrected } = checked
+    this.claims = claims
+    this.paint()
+    const wrong = claims.filter((c) => c.verdict === 'false')
+    const open = claims.filter((c) => c.verdict === 'unknown')
+    const put = (words: string) => {
+      this.field.value = words
+      this.typed()
+      this.judge()
+      this.field.focus()
+    }
+    const lines =
+      verdict === 'false'
+        ? wrong.map((c) =>
+            el(
+              'p',
+              {},
+              c.because,
+              c.instead !== undefined &&
+                el(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'instead',
+                    onclick: () =>
+                      put(
+                        wrong.length === 1 && corrected
+                          ? corrected
+                          : text.slice(0, c.at[0]) + c.instead + text.slice(c.at[1]),
+                      ),
+                  },
+                  'Write “' + c.instead + '”',
+                ),
+            ),
+          )
+        : verdict === 'unknown'
+          ? open.slice(0, 1).map((c) => c.because !== verdicts.unknown && el('p', {}, c.because))
+          : []
+    this.said.hidden = false
+    this.said.className = 'said ' + verdict
+    this.said.replaceChildren(icon(verdict), el('div', {}, el('b', {}, verdicts[verdict]), ...lines))
+  }
+
+  private readonly key = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation()
+      this.end(false)
+    } else if (e.key === 'Enter' && e.target === this.field && !e.isComposing) this.end(true)
+    else return
+    e.preventDefault()
+    document.getElementById('headline-change')?.focus({ preventScroll: true })
+  }
+  /** A person who goes on with the picture keeps the words. */
+  private readonly left = (e: FocusEvent) => {
+    if (e.relatedTarget instanceof Node && this.box.contains(e.relatedTarget)) return
+    // A click on a place without a focus, such as the panel itself, is not the end.
+    setTimeout(() => {
+      if (!this.box.contains(document.activeElement) && document.hasFocus()) this.end(true)
+    })
+  }
+}
+
+export const headline = (stage: Stage) => void new Heading(stage)

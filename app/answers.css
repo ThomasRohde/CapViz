@@ -1,1 +1,846 @@
-/* The question, the headline, the list and the deck. */
+/* The question, the headline, the proof and the filter. The deck is in the second half of this file. */
+
+/* The question field in the bar */
+#ask-place {
+  gap: 4px;
+  justify-content: center;
+}
+.ask-box {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  max-width: 460px;
+}
+.ask-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.ask-field input {
+  width: 100%;
+  height: 34px;
+  padding: 0 38px 0 13px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--soft);
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+.ask-field input::placeholder {
+  color: var(--hush);
+  opacity: 1;
+}
+.ask-field input:hover {
+  background: color-mix(in srgb, var(--ink) 11%, transparent);
+}
+.ask-field kbd {
+  position: absolute;
+  right: 8px;
+  pointer-events: none;
+}
+.bar .ask-field .wipe,
+.ask-field .wipe {
+  position: absolute;
+  right: 3px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: 19px;
+  font-weight: 400;
+  line-height: 1;
+}
+.ask-field input:placeholder-shown ~ .wipe,
+.ask-field input:not(:placeholder-shown) ~ kbd {
+  display: none;
+}
+#filter-open {
+  flex: none;
+}
+.ask-panel {
+  --hush: var(--page-hush);
+  position: absolute;
+  z-index: 14;
+  top: calc(100% + 7px);
+  left: 50%;
+  width: min(660px, calc(100vw - 32px));
+  max-height: calc(100vh - 80px);
+  overflow: auto;
+  padding: 6px;
+  border-radius: 11px;
+  background: var(--page);
+  color: var(--page-ink);
+  box-shadow:
+    0 1px 2px #04151d40,
+    0 18px 60px #04151d59;
+  transform: translateX(-50%);
+  scrollbar-width: thin;
+}
+.ask-told {
+  color: var(--page-hush);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.ask-told p {
+  padding: 7px 10px 6px;
+}
+.ask-told p + p {
+  padding-top: 0;
+}
+.ask-told b {
+  color: var(--page-ink);
+  font-weight: 600;
+}
+.ask-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  padding: 7px 12px 7px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.ask-row[aria-selected='true'] {
+  background: var(--page-soft);
+}
+.ask-shot {
+  display: grid;
+  place-items: center;
+  height: 72px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--page-soft);
+  box-shadow: 0 0 0 1px var(--page-rule);
+}
+.ask-shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ask-count {
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.ask-words {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ask-line {
+  font-size: 15.5px;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.008em;
+}
+.ask-words span {
+  color: var(--page-hush);
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.ask-words .doubt {
+  color: var(--page-ink);
+  font-weight: 500;
+}
+.ask-words .wait {
+  height: 14px;
+  margin: 3px 0;
+  border-radius: 4px;
+  background: var(--page-soft);
+}
+.ask-words b.wait {
+  width: 82%;
+}
+.ask-words span.wait {
+  width: 58%;
+}
+.ask-row.locked .ask-line {
+  font-weight: 500;
+}
+.ask-row.soon {
+  cursor: default;
+}
+
+/* The answer above the picture. Its place has one height, so that the picture does not move with the words. */
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 24px;
+  align-items: center;
+  padding: 0 12px 8px 0;
+}
+.asked {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--hush);
+  font-size: 14.5px;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.asked .title {
+  margin-right: 5px;
+  font-size: inherit;
+}
+.head .reads {
+  flex-wrap: nowrap;
+  padding: 0;
+}
+.head .reads select {
+  padding-block: 0;
+  border-bottom-width: 1px;
+}
+.answer {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 54px;
+}
+.headline {
+  font-size: inherit;
+  font-weight: 650;
+  line-height: 1.16;
+  letter-spacing: -0.021em;
+  text-wrap: wrap;
+}
+#headline {
+  margin-right: 8px;
+  border-radius: 4px;
+  cursor: text;
+  overflow-wrap: anywhere;
+}
+#headline:hover {
+  background: var(--soft);
+  box-shadow: 0 0 0 4px var(--soft);
+}
+.answer mark {
+  background: none;
+  color: inherit;
+  text-decoration: underline 2px var(--wrong);
+  text-underline-offset: 4px;
+  text-decoration-skip-ink: none;
+}
+:root {
+  --wrong: #c4322b;
+}
+:root[data-theme='dark'] {
+  --wrong: #ff8a7a;
+}
+.acts {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  letter-spacing: 0;
+  vertical-align: 0.14em;
+  white-space: nowrap;
+}
+.acts button {
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--ink);
+  font: 600 13px/24px var(--narrow);
+}
+.acts button:hover {
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+.acts button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--ground);
+}
+.acts .mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  padding: 0;
+  background: none;
+}
+
+/* The mark of a check: a quiet one when the data says the same, and a clear one when it does not. */
+.check {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+}
+.check::after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 700 12px/1 var(--body);
+}
+.check.true {
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.check.true::after {
+  content: '';
+  inset: 4px 6px 5.5px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(42deg);
+}
+.check.false {
+  background: var(--wrong);
+  color: var(--page);
+}
+.check.false::after {
+  content: '!';
+}
+.check.unknown {
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  opacity: 0.6;
+}
+.check.unknown::after {
+  content: '?';
+  font-size: 11px;
+}
+
+/* A person writes in the place of the headline */
+.paper {
+  position: relative;
+  z-index: 13;
+  display: grid;
+  margin: -3px -8px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--ground);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.paper > * {
+  grid-area: 1 / 1;
+  overflow: hidden;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.021em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.paper textarea {
+  resize: none;
+  outline: 0;
+  background: none;
+  font-family: inherit;
+}
+.behind {
+  color: transparent;
+  pointer-events: none;
+}
+.writer {
+  position: absolute;
+  z-index: 12;
+  top: calc(100% + 4px);
+  left: -8px;
+  width: min(620px, 100% + 16px);
+  padding: 8px;
+  border-radius: 10px;
+  outline: 0;
+  background: var(--page);
+  color: var(--page-ink);
+  box-shadow:
+    0 1px 2px #04151d40,
+    0 18px 60px #04151d59;
+  font-size: 15px;
+}
+.said {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 9px 10px 12px;
+  border-bottom: 1px solid var(--page-rule);
+  margin-bottom: 6px;
+  line-height: 1.45;
+}
+.said .check {
+  margin-top: 2px;
+}
+.said b {
+  font-weight: 600;
+}
+.said.true b,
+.said.unknown b {
+  font-weight: 500;
+}
+.instead {
+  display: block;
+  margin: 7px 0 3px;
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--page-soft);
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+}
+.instead:hover {
+  background: var(--page-rule);
+}
+.writer-head {
+  padding: 5px 10px 3px;
+  color: var(--page-hush);
+  font-size: 13.5px;
+}
+.writer li button {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.writer li button:hover {
+  background: var(--page-soft);
+}
+.writer li button[aria-pressed='true'] {
+  background: var(--page-soft);
+  font-weight: 650;
+}
+.writer-end,
+.condition-end {
+  display: flex;
+  gap: 6px;
+  padding: 10px 10px 4px;
+}
+.writer-end button,
+.condition-end button {
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--page-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+.writer-end .solid,
+.condition-end .solid {
+  background: var(--page-ink);
+  color: var(--page);
+}
+.condition-end .solid:disabled {
+  opacity: 0.4;
+}
+
+/* The conditions of the filter */
+.filter {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  padding: 0 12px 9px 0;
+  font-size: 14px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+.chip {
+  display: inline-flex;
+  max-width: 100%;
+  border-radius: 7px;
+  background: var(--soft);
+}
+.chip button,
+.filter .add,
+.show-list {
+  height: 30px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.chip button:first-child {
+  overflow: hidden;
+  padding-right: 4px;
+  text-overflow: ellipsis;
+}
+.chip button:hover,
+.filter .add:hover {
+  background: var(--soft);
+}
+.chip .less {
+  flex: none;
+  width: 28px;
+  padding: 0;
+  font-size: 17px;
+  font-weight: 400;
+}
+.filter .add {
+  color: var(--hush);
+}
+.count {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  color: var(--hush);
+}
+.count b {
+  color: var(--ink);
+  font-size: inherit;
+}
+.show-list {
+  background: var(--soft);
+}
+.show-list:disabled {
+  display: none;
+}
+.show-list:hover {
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.show-list[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--ground);
+}
+.condition {
+  position: absolute;
+  z-index: 11;
+  width: min(480px, 100%);
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--page);
+  color: var(--page-ink);
+  box-shadow:
+    0 1px 2px #04151d40,
+    0 18px 60px #04151d59;
+}
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) auto minmax(0, 1fr);
+  gap: 6px;
+}
+.fields :is(select, input) {
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  background-color: var(--page-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+.fields select {
+  padding-right: 24px;
+  text-overflow: ellipsis;
+}
+.fields :is(option, optgroup) {
+  background: var(--page);
+  color: var(--page-ink);
+}
+.hint {
+  min-height: 22px;
+  padding: 9px 3px 0;
+  color: var(--page-hush);
+  line-height: 1.4;
+}
+.hint.wrong {
+  color: var(--wrong);
+}
+.condition-end {
+  padding: 10px 0 0;
+}
+
+/* The rows behind a number, and the list of a filter */
+body.with-rows {
+  grid-template-columns: 208px minmax(0, 1fr) clamp(380px, 33vw, 560px);
+}
+.with-rows .notes {
+  display: none;
+}
+.rows {
+  --name: 190px;
+  grid-area: notes;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: 2px 0 0 14px;
+  border-radius: 12px 0 0 0;
+  background: var(--page);
+  color: var(--page-ink);
+  box-shadow: 0 0 0 1px var(--rule);
+}
+.rows-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px 0 20px;
+}
+.rows h2 {
+  outline: 0;
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.rows .close {
+  margin: 0 -8px 0 0;
+}
+.rows .close:hover {
+  background: var(--page-soft);
+}
+.rows-lead {
+  flex: 0 1 auto;
+  overflow: auto;
+  max-height: 34%;
+  padding: 6px 20px 0;
+  color: var(--page-hush);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.rows-lead p + p {
+  margin-top: 6px;
+}
+.rows-files {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 12px 20px;
+}
+.rows-files button {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--page-soft);
+  font-size: 14px;
+  font-weight: 600;
+}
+.rows-files button:hover {
+  background: var(--page-rule);
+}
+.rows-files span {
+  margin-left: auto;
+  color: var(--page-hush);
+  font-size: 13.5px;
+}
+.rows-scroll {
+  flex: 1;
+  overflow: auto;
+  min-height: 0;
+  border-top: 1px solid var(--page-rule);
+  scrollbar-width: thin;
+}
+.rows table {
+  width: 100%;
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 14px;
+}
+.rows :is(th, td) {
+  overflow: hidden;
+  height: 34px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--page-rule);
+  text-align: left;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rows tr > :first-child {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  padding-left: 20px;
+  background: var(--page);
+}
+.rows thead th {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  height: 40px;
+  background: var(--page);
+  color: var(--page-hush);
+  font: 600 13px/1.2 var(--narrow);
+  white-space: normal;
+}
+.rows thead tr > :first-child {
+  z-index: 3;
+}
+.rows .n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.rows [data-row]:has(button) {
+  cursor: pointer;
+}
+.rows [data-row] button {
+  overflow: hidden;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rows [data-row]:hover > * {
+  background: var(--page-soft);
+}
+.rows [data-row].on > * {
+  background: var(--page-ink);
+  color: var(--page);
+}
+.editing .rows {
+  position: fixed;
+  z-index: 10;
+  inset: 100px 0 0 auto;
+  width: 440px;
+  box-shadow: 0 0 60px #04151d59;
+}
+
+@media (max-width: 1240px) {
+  .bar kbd {
+    display: none;
+  }
+  .answer {
+    height: 50px;
+  }
+  /* The list of views gives its place to the rows, so that the picture stays large. */
+  body.with-rows {
+    grid-template-columns: 0 minmax(0, 1fr) 400px;
+  }
+  .with-rows .rail {
+    visibility: hidden;
+  }
+}
+@media (max-width: 860px) {
+  #ask-place {
+    padding: 0 16px 10px;
+  }
+  .ask-box {
+    max-width: none;
+  }
+  .ask-field input {
+    height: 44px;
+    font-size: 16px;
+  }
+  .ask-field .wipe {
+    width: 40px;
+    height: 40px;
+  }
+  #filter-open {
+    height: 44px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 7px;
+    background: var(--soft);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  #filter-open[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--ground);
+  }
+  .ask-panel {
+    left: 0;
+    width: calc(100vw - 32px);
+    max-height: 70vh;
+    transform: none;
+  }
+  .ask-row {
+    grid-template-columns: 76px minmax(0, 1fr);
+    gap: 11px;
+  }
+  .ask-shot {
+    height: 52px;
+  }
+  .ask-count {
+    font-size: 23px;
+  }
+  .head {
+    display: block;
+    padding: 0 16px 12px;
+  }
+  .asked {
+    white-space: normal;
+    line-height: 1.4;
+  }
+  .answer {
+    height: auto;
+    margin: 4px 0 8px;
+    font-size: 23px;
+  }
+  .acts {
+    display: flex;
+    margin-top: 8px;
+  }
+  .acts button {
+    height: 36px;
+    padding: 0 13px;
+    font-size: 14.5px;
+  }
+  .paper > * {
+    font-size: 20px;
+  }
+  .writer {
+    position: static;
+    width: auto;
+    margin: 8px -8px 0;
+  }
+  .head .reads {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .filter {
+    padding: 0 16px 12px;
+  }
+  .chip button,
+  .filter .add,
+  .show-list {
+    height: 38px;
+  }
+  .chip .less {
+    width: 38px;
+  }
+  .condition {
+    width: calc(100% - 32px);
+    margin-left: 16px;
+  }
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fields :is(select, input) {
+    height: 44px;
+    font-size: 16px;
+  }
+  .rows {
+    margin: 0;
+    border-radius: 0;
+  }
+  .rows-lead {
+    max-height: none;
+  }
+  .rows-scroll {
+    max-height: 70vh;
+  }
+  .rows-files button {
+    height: 40px;
+  }
+  .with-rows .rail {
+    visibility: visible;
+  }
+}
