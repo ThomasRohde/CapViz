@@ -14,6 +14,7 @@ import {
 } from '../dist/capviz.js'
 import { contrast, readable } from '../dist/scene/color.js'
 import { json, universal } from './samples.mjs'
+import { check, schema } from './schema.mjs'
 
 const code = (want) => (e) => e instanceof ModelError && e.code === want
 /** Two domains. The first one has the values of the test, and the second one has 1 and 4. */
@@ -166,6 +167,19 @@ test('wrong limits stop a drawing, and give an issue in a model', () => {
     measures: { kind: { bands: [2] } },
   })
   assert.match(words.issues.find((i) => i.code === 'invalid-bands').message, /not a number/)
+})
+
+test('the schema knows each form', () => {
+  const problems = (bands, more = {}) => check(schema, model([1], { maturity: { bands, ...more } })).length
+  for (const bands of [
+    [2, 3.5],
+    [{ below: 2, label: 'Weak', color: 'red' }, { label: 'Good' }],
+    { limits: [2] },
+  ])
+    assert.equal(problems(bands), 0, JSON.stringify(bands))
+  assert.equal(problems([2], { high: 'bad' }), 0)
+  assert.ok(problems([2], { high: 'up' }))
+  assert.ok(problems('red') && problems([]) && problems({ limits: ['a'] }))
 })
 
 // Large models ------------------------------------------------------------------------------------
