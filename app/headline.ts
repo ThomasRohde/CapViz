@@ -1,7 +1,7 @@
 import type { Scene } from '@trohde/capviz'
 import type { Checked, Claim, Headline } from '@trohde/capviz/answers'
 import { el, get } from './dom.js'
-import { rows, sourceOf } from './proof.js'
+import { foundBy, rows, sourceOf } from './proof.js'
 import { answers } from './stage.js'
 import type { Stage } from './stage.js'
 
@@ -97,7 +97,20 @@ class Heading {
       this.stage.highlight(null)
     })
     this.box.replaceChildren(this.line)
-    stage.on(() => this.hear())
+    get('reads').before(this.data)
+    document.addEventListener('pointerdown', (e) => {
+      const at = e.target as Node
+      if (!this.data.contains(at) && !get('reads').contains(at)) this.open(false)
+    })
+    get('reads').addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !this.data.offsetParent) return
+      this.open(false)
+      this.data.focus()
+    })
+    stage.on(() => {
+      this.fold()
+      this.hear()
+    })
     void answers().then((library) => {
       this.library = library
       this.show()
@@ -105,6 +118,7 @@ class Heading {
       new ResizeObserver(() => {
         if (width === this.box.clientWidth) return
         width = this.box.clientWidth
+        this.fold()
         this.fit()
       }).observe(this.box)
       void document.fonts?.ready.then(() => this.fit())
@@ -138,14 +152,28 @@ class Heading {
     const start = performance.now()
     this.scene = scene
     const key = scene
-      ? JSON.stringify([look.view, look.focus, look.detail, scene.values, scene.support.encoding])
+      ? JSON.stringify([
+          look.view,
+          look.focus,
+          look.detail,
+          look.where,
+          scene.values,
+          scene.support.encoding,
+        ])
       : ''
     if (key !== this.key) this.writer?.end(true)
     this.key = key
-    this.list = scene ? this.library.headlines(scene) : []
+    this.list = scene ? this.told(scene) : []
     this.cost = performance.now() - start
     this.draw()
     this.writer?.look()
+  }
+
+  /** What this picture tells. With a filter, the best sentence tells what the filter finds. */
+  private told(scene: Scene) {
+    const { headlines, foundLine } = this.library
+    const found = foundBy(this.library, this.stage, true)
+    return found ? [foundLine(found, scene.atlas), ...headlines(scene)] : headlines(scene)
   }
 
   /** Write the headline of this picture. */
@@ -185,10 +213,42 @@ class Heading {
       box.style.fontSize = ''
       return
     }
-    for (const size of sizes) {
+    // One line is best. A long headline takes two lines with the largest letters that fit.
+    const fits = (size: number, height: number) => {
       box.style.fontSize = size + 'px'
-      if (this.line.offsetHeight <= box.clientHeight + 1) break
+      return this.line.offsetHeight <= height + 1
     }
+    if (!sizes.some((s) => s >= 23 && fits(s, 1.6 * s))) sizes.some((s) => fits(s, box.clientHeight))
+  }
+
+  /** Many choices of data do not fit beside the question. Then they stand in a small menu. */
+  private fold() {
+    const head = document.querySelector<HTMLElement>('.plate > .head')!
+    const reads = get('reads')
+    head.classList.remove('folded')
+    this.open(false)
+    if (!reads.childElementCount) return
+    const wide =
+      narrow.matches ||
+      (reads.childElementCount > 1 &&
+        get('question').offsetWidth + get('title').offsetWidth + reads.offsetWidth + 40 > head.clientWidth)
+    head.classList.toggle('folded', wide)
+  }
+  private readonly data = el(
+    'button',
+    {
+      type: 'button',
+      id: 'reads-open',
+      'aria-expanded': 'false',
+      'aria-controls': 'reads',
+      title: 'Choose the data for each part of the picture',
+      onclick: () => this.open(this.data.getAttribute('aria-expanded') === 'false'),
+    },
+    'Data in this view',
+  )
+  private open(on: boolean) {
+    this.data.setAttribute('aria-expanded', String(on))
+    get('reads').classList.toggle('open', on)
   }
 
   private prove() {
@@ -207,7 +267,7 @@ class Heading {
       : []
     this.why.setAttribute('aria-pressed', 'true')
     stage.highlight(told.nodes.length ? [...told.nodes] : null)
-    const source = sourceOf(stage)
+    const source = sourceOf(stage, this.library.dateText)
     void this.rows.show({
       kind: 'proof',
       title: 'Where this comes from',
@@ -324,23 +384,21 @@ class Writer {
   /** The picture is another one, so the headlines are too. */
   look() {
     this.takes.replaceChildren(
-      ...this.act
-        .list()
-        .map((text) =>
+      ...this.act.list().map((text) =>
+        el(
+          'li',
+          {},
           el(
-            'li',
-            {},
-            el(
-              'button',
-              {
-                type: 'button',
-                'aria-pressed': String(text === this.field.value),
-                onclick: () => this.take(text),
-              },
-              text,
-            ),
+            'button',
+            {
+              type: 'button',
+              'aria-pressed': String(text === this.field.value),
+              onclick: () => this.take(text),
+            },
+            text,
           ),
         ),
+      ),
     )
     this.judge()
   }
@@ -407,30 +465,22 @@ class Writer {
       this.judge()
       this.field.focus()
     }
+    /** A button that writes the correct words. */
+    const take = (words: string, all: string) =>
+      el('button', { type: 'button', class: 'instead', onclick: () => put(all) }, 'Write “' + words + '”')
     const lines =
       verdict === 'false'
-        ? wrong.map((c) =>
-            el(
-              'p',
-              {},
-              c.because,
-              c.instead !== undefined &&
-                el(
-                  'button',
-                  {
-                    type: 'button',
-                    class: 'instead',
-                    onclick: () =>
-                      put(
-                        wrong.length === 1 && corrected
-                          ? corrected
-                          : text.slice(0, c.at[0]) + c.instead + text.slice(c.at[1]),
-                      ),
-                  },
-                  'Write “' + c.instead + '”',
-                ),
-            ),
-          )
+        ? [
+            // Two parts of one sentence can have the same reason.
+            ...[...new Set(wrong.map((c) => c.because))].map((why) => el('p', {}, why)),
+            ...(corrected
+              ? [take(corrected, corrected)]
+              : wrong.flatMap((c) =>
+                  c.instead === undefined
+                    ? []
+                    : [take(c.instead, text.slice(0, c.at[0]) + c.instead + text.slice(c.at[1]))],
+                )),
+          ]
         : verdict === 'unknown'
           ? open.slice(0, 1).map((c) => c.because !== verdicts.unknown && el('p', {}, c.because))
           : []

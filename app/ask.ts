@@ -66,6 +66,8 @@ class Asking {
       onfocus: () => this.open(),
       onclick: () => this.open(),
       onkeydown: (e: KeyboardEvent) => this.key(e),
+      // A long question starts with its first word again.
+      onblur: () => (this.input.scrollLeft = 0),
     })
     const wipe = el(
       'button',
@@ -340,9 +342,10 @@ class Asking {
       this.wish()
       return
     }
-    const map = list && answers.findIndex((a) => a.ready && a.where === asked.where)
+    // The map shows the marks best. So the line of the list opens it, and it is not an answer of its own.
+    const map = list ? answers.findIndex((a) => a.view === 'map') : -1
     if (list) {
-      const look = answers[map!] ?? { ...this.stage.look, where: asked.where }
+      const look = { ...(answers[map] ?? { view: 'map' }), where: asked.where }
       const count = plural(list.count, 'capability', 'capabilities')
       this.add({
         look: looks(look),
@@ -359,11 +362,7 @@ class Asking {
             'span',
             { class: 'ask-words' },
             el('b', { class: 'ask-line' }, `${count}: ${list.filter.says}`),
-            el(
-              'span',
-              {},
-              list.help ?? `The list, and their marks in ${viewOf(look.view).title.toLowerCase()}`,
-            ),
+            el('span', {}, list.help ?? 'The list, and the marks on the map'),
           ),
         ),
       })

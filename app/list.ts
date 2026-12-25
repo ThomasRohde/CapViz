@@ -1,7 +1,7 @@
 import type { Atlas } from '@trohde/capviz'
 import type { Condition, Found } from '@trohde/capviz/answers'
 import { el, plural } from './dom.js'
-import { rows, sourceOf } from './proof.js'
+import { foundBy, rows, sourceOf } from './proof.js'
 import { answers } from './stage.js'
 import type { Stage } from './stage.js'
 
@@ -205,13 +205,7 @@ class Filtering {
       if (!this.wanted) return
     }
     this.seen = { atlas, where }
-    this.found = null
-    if (where)
-      try {
-        this.found = this.library.find(this.library.filterOf(where, atlas), atlas)
-      } catch {
-        // `main.ts` tells the person that the filter is not correct.
-      }
+    this.found = foundBy(this.library, this.stage)
     if (!this.menu) this.draw()
     if (!this.found) {
       if (this.rows.kind === 'list') this.rows.close()
@@ -228,7 +222,7 @@ class Filtering {
       title: plural(found.ids.length, 'capability', 'capabilities'),
       lead: [proof.how],
       proof,
-      about: [['Filter', filter.says], ...sourceOf(stage)],
+      about: [['Filter', filter.says], ...sourceOf(stage, this.library.dateText)],
       file: stage.atlas.name + ' list',
     })
     this.draw()
@@ -256,7 +250,7 @@ class Filtering {
     bar.hidden = false
     const open = this.rows.kind === 'list'
     const texts = found?.filter.conditions.map(textOf) ?? []
-    bar.replaceChildren(
+    const parts = [
       el(
         'div',
         { class: 'chips' },
@@ -286,8 +280,8 @@ class Filtering {
         ),
         el(
           'button',
-          { type: 'button', class: 'add', onclick: () => this.edit() },
-          found ? 'Add a condition' : 'Choose a condition',
+          { type: 'button', class: 'add', title: 'Add a condition', onclick: () => this.edit() },
+          found ? '+ Condition' : 'Choose a condition',
         ),
       ),
       ...(found
@@ -305,21 +299,18 @@ class Filtering {
               el('span', { class: 'lost', hidden: true }),
               found.help && el('span', { class: 'help' }, found.help),
             ),
-            el(
-              'button',
-              {
-                type: 'button',
-                class: 'show-list',
-                id: 'list-open',
-                disabled: !found.ids.length,
-                'aria-pressed': String(open),
-                onclick: () => (this.rows.kind === 'list' ? this.rows.close() : void this.show()),
-              },
-              open ? 'Hide the list' : 'Show the list',
-            ),
+            // The panel has its own button to close it.
+            !open &&
+              found.ids.length > 0 &&
+              el(
+                'button',
+                { type: 'button', class: 'show-list', id: 'list-open', onclick: () => void this.show() },
+                'Show the list',
+              ),
           ]
         : []),
-    )
+    ]
+    bar.replaceChildren(...parts.filter((p) => p !== false))
     this.lost()
   }
 

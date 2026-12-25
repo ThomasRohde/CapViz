@@ -1,7 +1,9 @@
-import type { Proof, ProofRow } from '@trohde/capviz/answers'
+import type { Found, Proof, ProofRow } from '@trohde/capviz/answers'
 import { copy, el, plural, save, toast } from './dom.js'
 import { answers } from './stage.js'
 import type { Stage } from './stage.js'
+
+type Library = Awaited<ReturnType<typeof answers>>
 
 /** What stands in the panel with the rows. */
 export interface Sheet {
@@ -18,7 +20,7 @@ export interface Sheet {
 }
 
 /** The height of a row. A long list only draws the rows that a person can see. */
-const high = 34
+const high = 42
 const spare = 12
 
 /** The sign that this computer writes before the decimals. Excel wants the same one. */
@@ -83,7 +85,8 @@ export class Rows {
     this.box.hidden = true
     document.body.classList.remove('with-rows')
     for (const f of this.after) f()
-    if (this.from?.isConnected) this.from.focus({ preventScroll: true })
+    const back = this.from?.isConnected ? this.from : document.getElementById('list-open')
+    back?.focus({ preventScroll: true })
   }
 
   private fill({ title, lead, proof }: Sheet) {
@@ -92,7 +95,7 @@ export class Rows {
     const numbers = proof.columns.map((_, i) =>
       list.every((r) => r.values[i] === undefined || /^[^\p{L}]*$/u.test(String(r.values[i] ?? ''))),
     )
-    const wide = ['var(--name)', ...numbers.map((n) => (n ? '88px' : '150px'))]
+    const wide = ['var(--name)', ...numbers.map((n) => (n ? '84px' : '150px'))]
     this.scroll.replaceChildren(
       el(
         'table',
@@ -150,7 +153,7 @@ export class Rows {
         { scope: 'row', title: r.name },
         r.id
           ? el('button', { type: 'button', 'data-id': r.id, 'aria-pressed': String(on) }, r.name)
-          : r.name,
+          : el('span', { class: 'plain' }, r.name),
       ),
       ...this.numbers.map((n, x) => {
         const text = value(r.values[x])
@@ -200,7 +203,7 @@ export class Rows {
     if (next < 0 || next >= this.list.length) return
     e.preventDefault()
     const { scroll } = this
-    const head = 40
+    const head = 48
     if (next * high < scroll.scrollTop) scroll.scrollTop = next * high
     else if ((next + 1) * high + head > scroll.scrollTop + scroll.clientHeight)
       scroll.scrollTop = (next + 1) * high + head - scroll.clientHeight
@@ -240,13 +243,39 @@ export class Rows {
   }
 }
 
+const kept = new WeakMap<Stage['atlas'], Map<string, Found | null>>()
+/**
+ * What the filter of the picture finds. The list is always about the complete model, because a click in it can open a
+ * part. The headline is about the opened part, the same as the picture.
+ */
+export function foundBy(library: Library, { atlas, look }: Stage, part = false): Found | null {
+  const { where } = look
+  if (!where) return null
+  const focus = part ? look.focus : undefined
+  const all = kept.get(atlas) ?? new Map<string, Found | null>()
+  kept.set(atlas, all)
+  const key = JSON.stringify([where, focus])
+  let found = all.get(key)
+  if (found === undefined) {
+    try {
+      const own = focus === undefined ? atlas : atlas.with({ focus })
+      found = library.find(library.filterOf(where, own), own)
+    } catch {
+      // `main.ts` tells the person that the filter is not correct.
+      found = null
+    }
+    all.set(key, found)
+  }
+  return found
+}
+
 /** Where the data comes from, for a person who asks who said this and when. */
-export function sourceOf({ atlas }: Stage): [string, string][] {
+export function sourceOf({ atlas }: Stage, dateText: (date: string) => string): [string, string][] {
   const { source, asOf } = atlas.input
   return [
     ['Model', atlas.name],
     ...(source ? [['Source', source] as [string, string]] : []),
-    ...(asOf ? [['Date of the data', String(asOf)] as [string, string]] : []),
+    ...(asOf ? [['Date of the data', dateText(String(asOf))] as [string, string]] : []),
   ]
 }
 

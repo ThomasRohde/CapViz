@@ -197,7 +197,7 @@
 .answer {
   position: relative;
   grid-column: 1 / -1;
-  height: 54px;
+  height: 52px;
 }
 .headline {
   font-size: inherit;
@@ -502,15 +502,8 @@
 .show-list {
   background: var(--soft);
 }
-.show-list:disabled {
-  display: none;
-}
 .show-list:hover {
   background: color-mix(in srgb, var(--ink) 14%, transparent);
-}
-.show-list[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--ground);
 }
 .condition {
   position: absolute;
@@ -560,6 +553,65 @@
   padding: 10px 0 0;
 }
 
+/* Many choices of data stand in a menu, so that they do not push the picture down. */
+#reads-open {
+  display: none;
+  align-items: center;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hush);
+  font: 600 14.5px/1.3 var(--narrow);
+}
+#reads-open::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  margin: -3px 2px 0 8px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+#reads-open:hover {
+  color: var(--ink);
+}
+.folded #reads-open {
+  display: flex;
+}
+.head.folded {
+  position: relative;
+}
+.folded .reads {
+  position: absolute;
+  z-index: 11;
+  top: 30px;
+  right: 12px;
+  display: none;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 10px;
+  background: var(--page);
+  color: var(--page-ink);
+  box-shadow:
+    0 1px 2px #04151d40,
+    0 18px 60px #04151d59;
+}
+.folded .reads.open {
+  display: grid;
+}
+.folded .reads label {
+  display: grid;
+  grid-template-columns: 1fr 190px;
+  gap: 14px;
+  color: var(--page-hush);
+}
+.folded .reads select {
+  width: 190px;
+  border-color: var(--page-rule);
+  color: var(--page-ink);
+}
+
 /* The rows behind a number, and the list of a filter */
 body.with-rows {
   grid-template-columns: 208px minmax(0, 1fr) clamp(380px, 33vw, 560px);
@@ -568,7 +620,7 @@ body.with-rows {
   display: none;
 }
 .rows {
-  --name: 190px;
+  --name: 205px;
   grid-area: notes;
   display: flex;
   flex-direction: column;
@@ -651,7 +703,7 @@ body.with-rows {
 }
 .rows :is(th, td) {
   overflow: hidden;
-  height: 34px;
+  height: 42px;
   padding: 0 8px;
   border-bottom: 1px solid var(--page-rule);
   text-align: left;
@@ -694,8 +746,19 @@ body.with-rows {
   background: none;
   text-align: left;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.rows tbody th,
+.rows [data-row] button {
+  line-height: 1.25;
+  white-space: normal;
+}
+.rows [data-row] button,
+.rows .plain {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 .rows [data-row]:hover > * {
   background: var(--page-soft);
@@ -772,26 +835,53 @@ body.with-rows {
     font-size: 23px;
   }
   .head {
-    display: block;
-    padding: 0 16px 12px;
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 6px;
+    padding: 0 16px 8px;
   }
   .asked {
+    width: 100%;
     white-space: normal;
-    line-height: 1.4;
+    font-size: 14px;
+    line-height: 1.35;
   }
   .answer {
+    width: 100%;
     height: auto;
-    margin: 4px 0 8px;
-    font-size: 23px;
+    order: 1;
+    font-size: 21px;
   }
   .acts {
-    display: flex;
-    margin-top: 8px;
+    gap: 6px;
+    margin: 2px 0;
+    vertical-align: middle;
   }
   .acts button {
-    height: 36px;
-    padding: 0 13px;
+    height: 32px;
+    padding: 0 12px;
     font-size: 14.5px;
+    line-height: 32px;
+  }
+  .acts .mark {
+    width: 28px;
+  }
+  #reads-open {
+    order: 2;
+    height: 32px;
+  }
+  .folded .reads {
+    top: 100%;
+    right: 16px;
+    left: 16px;
+  }
+  .folded .reads label {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+  .folded .reads select {
+    width: 100%;
+    height: 40px;
   }
   .paper > * {
     font-size: 20px;
@@ -800,10 +890,6 @@ body.with-rows {
     position: static;
     width: auto;
     margin: 8px -8px 0;
-  }
-  .head .reads {
-    flex-wrap: wrap;
-    justify-content: flex-start;
   }
   .filter {
     padding: 0 16px 12px;
@@ -816,9 +902,9 @@ body.with-rows {
   .chip .less {
     width: 38px;
   }
-  .condition {
+  .filter > .condition {
+    left: 16px !important;
     width: calc(100% - 32px);
-    margin-left: 16px;
   }
   .fields {
     grid-template-columns: minmax(0, 1fr);

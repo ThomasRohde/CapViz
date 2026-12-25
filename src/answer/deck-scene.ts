@@ -78,9 +78,12 @@ export function lost(atlas: Atlas, look: Look, paper: Paper = slideSize): string
 }
 
 /** What a filter finds, as a headline. A filter that finds nothing is also an answer. */
-function foundLine({ ids, of, filter, proof }: Found, atlas: Atlas): Headline {
+export function foundLine({ ids, of, filter, proof }: Found, atlas: Atlas): Headline {
+  const { focus } = atlas.options
+  // Without the name of the opened part, the number is not true for the complete model.
+  const place = focus === undefined ? undefined : atlas.full.find(focus)?.name
   return {
-    text: `${ids.length ? number(ids.length) : 'None'} of ${many(of, 'capability', 'capabilities')} ${ids.length > 1 ? 'fit' : 'fits'}: ${filter.says}`,
+    text: `${place === undefined ? '' : `In ${place}, `}${ids.length ? number(ids.length) : place === undefined ? 'None' : 'none'} of ${many(of, 'capability', 'capabilities')} ${ids.length > 1 ? 'fit' : 'fits'}: ${filter.says}`,
     nodes: [...new Set(ids.flatMap((id) => atlas.visible(id)?.id ?? []))],
     proof,
   }
