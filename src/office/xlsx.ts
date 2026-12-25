@@ -18,6 +18,16 @@ export interface Sheet {
   merges?: { top: number; left: number; bottom: number; right: number }[]
   /** The number of formulas without a result. Excel writes the results when a person saves the file. */
   empty?: number
+  /** The columns of a row where a person wrote a number as text, such as `280,000` or `1.10`. */
+  texts?: Record<number, number[]>
+  /** How far a text in a row stands to the right, from the spaces before it or from its format. */
+  indents?: Record<number, number>
+  /** The level of a row in the outline at the left side of Excel, from 1. */
+  outline?: Record<number, number>
+  /** The rows that a filter or a person hides in Excel. */
+  hidden?: number[]
+  /** The cells with an error of Excel, such as `#REF!`. They are empty in `rows`. */
+  errors?: { row: number; column: number; text: string }[]
 }
 
 /** The most rows and columns that CapViz reads. A cell far away from the list is an accident. */
@@ -92,12 +102,22 @@ function numberText(v: number) {
 interface Book {
   strings: string[]
   formats: Format[]
+  /** The indent of each format. */
+  indents: number[]
   from1904: boolean
 }
+
+/** Text that a person can mean as a number. In a cell of Excel, it is not one. */
+const numeral = /^[-−(]?\s*(?:\p{Sc}\s*)?\d[\d.,'’\s\u00a0\u202f]*\)?$/u
 
 function readSheet(name: string, xml: string, book: Book): Sheet {
   const rows: string[][] = []
   const merges: NonNullable<Sheet['merges']> = []
+  const texts: NonNullable<Sheet['texts']> = {}
+  const indents: NonNullable<Sheet['indents']> = {}
+  const outline: NonNullable<Sheet['outline']> = {}
+  const hidden: number[] = []
+  const errors: NonNullable<Sheet['errors']> = []
   let row = -1,
     column = -1,
     cells = 0,
@@ -130,6 +150,10 @@ function readSheet(name: string, xml: string, book: Book): Sheet {
         const r = Number(attrs.r)
         row = r > 0 ? r - 1 : row + 1
         column = -1
+        if (row < most.rows) {
+          if (Number(attrs.outlineLevel) > 0) outline[row] = Number(attrs.outlineLevel)
+          if (attrs.hidden === '1' || attrs.hidden === 'true') hidden.push(row)
+        }
       } else if (tag === 'c') {
         const at = attrs.r ? place(attrs.r) : undefined
         column = at ? at.column : column + 1
@@ -154,13 +178,20 @@ function readSheet(name: string, xml: string, book: Book): Sheet {
       if (tag === 'v' || tag === 't') into = null
       else if (tag === 'rPh') phonetic = false
       else if (tag === 'c' && row < most.rows && column < most.columns) {
-        const text = value ? value2text().trim() : ''
+        const raw = value ? value2text() : ''
+        const text = raw.trim()
         if (!text) {
           if (formula && !value && type !== 'str') empty++
+          if (type === 'e' && value && errors.length < 1000) errors.push({ row, column, text: value })
           return
         }
         while (rows.length <= row) rows.push([])
         const line = rows[row]
+        if (type === 's' || type === 'str' || type === 'inlineStr') {
+          if (numeral.test(text)) (texts[row] ??= []).push(column)
+          const indent = (book.indents[style] || 0) * 2 + raw.length - raw.trimStart().length
+          if (indent) indents[row] ??= indent
+        }
         cells += Math.max(1, column - line.length)
         if (cells > most.cells) throw tooLarge(name)
         while (line.length < column) line.push('')
@@ -168,7 +199,18 @@ function readSheet(name: string, xml: string, book: Book): Sheet {
       }
     },
   })
-  return { name, rows, ...(merges.length ? { merges } : {}), ...(empty ? { empty } : {}) }
+  const some = (o: object) => Object.keys(o).length > 0
+  return {
+    name,
+    rows,
+    ...(merges.length ? { merges } : {}),
+    ...(empty ? { empty } : {}),
+    ...(some(texts) ? { texts } : {}),
+    ...(some(indents) ? { indents } : {}),
+    ...(some(outline) ? { outline } : {}),
+    ...(hidden.length ? { hidden } : {}),
+    ...(errors.length ? { errors } : {}),
+  }
 }
 
 const folder = (path: string) => path.slice(0, path.lastIndexOf('/') + 1)
@@ -181,7 +223,15 @@ function resolve(from: string, target: string) {
 }
 
 /** Read the visible sheets of an Excel workbook (`.xlsx` or `.xlsm`). Macros do not run. */
-export async function readWorkbook(bytes: Uint8Array, options: ZipOptions = {}): Promise<Sheet[]> {
+export const readWorkbook = async (bytes: Uint8Array, options: ZipOptions = {}): Promise<Sheet[]> =>
+  (await readBook(bytes, options)).sheets
+
+/** The same as `readWorkbook`, with the names of the hidden sheets. `wanted` has the hidden ones to read too. */
+export async function readBook(
+  bytes: Uint8Array,
+  options: ZipOptions = {},
+  wanted: (name: string) => boolean = () => false,
+): Promise<{ sheets: Sheet[]; hidden: string[] }> {
   if (isOldOffice(bytes))
     throw new ModelError(
       'old-workbook',
@@ -227,22 +277,29 @@ export async function readWorkbook(bytes: Uint8Array, options: ZipOptions = {}):
       f.attrs.formatCode,
     ]),
   )
-  const formats = childrenOf(childOf(styles, 'cellXfs'), 'xf').map((x) => {
+  const cells = childrenOf(childOf(styles, 'cellXfs'), 'xf')
+  const formats = cells.map((x) => {
     const id = Number(x.attrs.numFmtId ?? 0)
     return formatOf(id, codes.get(id))
   })
+  const indents = cells.map((x) => Number(childOf(x, 'alignment')?.attrs.indent ?? 0) || 0)
   const old = childOf(workbook, 'workbookPr')?.attrs.date1904
-  const book: Book = { strings, formats, from1904: old === '1' || old === 'true' }
+  const book: Book = { strings, formats, indents, from1904: old === '1' || old === 'true' }
   const sheets: Sheet[] = []
+  const hidden: string[] = []
   for (const s of childrenOf(childOf(workbook, 'sheets'), 'sheet')) {
-    if (s.attrs.state && s.attrs.state !== 'visible') continue
+    const name = s.attrs.name ?? 'Sheet ' + (sheets.length + 1)
+    if (s.attrs.state && s.attrs.state !== 'visible' && !wanted(name)) {
+      hidden.push(name)
+      continue
+    }
     const target = related.find((r) => r.id === prefixed(s.attrs, 'id'))
     // A sheet can also be a chart or a dialog.
     if (target?.type !== 'worksheet') continue
     const xml = await part(target.path)
-    if (xml) sheets.push(readSheet(s.attrs.name ?? 'Sheet ' + (sheets.length + 1), xml, book))
+    if (xml) sheets.push(readSheet(name, xml, book))
   }
-  return sheets
+  return { sheets, hidden }
 }
 
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()

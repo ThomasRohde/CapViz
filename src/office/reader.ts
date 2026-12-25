@@ -1,0 +1,353 @@
+import { depthOf, fromTable, slug } from '../model/table.js'
+import type { KnownColumns, Row, TableNotes, TableOptions } from '../model/table.js'
+import type { ColumnReading, Reading, ReadingPlan, SheetReading, SheetUse } from '../model/reading.js'
+import { ModelError } from '../model/types.js'
+import type { CapabilityInput, Issue, MeasureInput, ModelInput } from '../model/types.js'
+import { plain } from '../model/words.js'
+import { amountOf, isEmpty } from './amounts.js'
+import { Reader, settleRoles } from './columns.js'
+import type { Column, Scope, Upper, Wish } from './columns.js'
+import { connect, lookupWords } from './connect.js'
+import { findHeader, tableOf } from './grid.js'
+import type { Table } from './grid.js'
+import { cut, listed, many, number, Questions } from './questions.js'
+import { treeOf } from './tree.js'
+import type { Total, Tree } from './tree.js'
+import type { Sheet } from './xlsx.js'
+
+export interface ReadOptions extends TableOptions, TableNotes {
+  /** The name of the sheet with the capabilities. */
+  sheet?: string
+  /** The decisions of a person, such as those of the last month. */
+  plan?: ReadingPlan
+  /** Gets what CapViz read and what it did not understand. */
+  reading?: (reading: Reading) => void
+  /** The names of the sheets that Excel hides. */
+  hidden?: readonly string[]
+  /** The sheet comes from text, where each number is a text too. */
+  text?: boolean
+}
+
+type Numbers = readonly (number | undefined)[]
+
+/** The name of the sheet that looks most like a list of capabilities. */
+export function findSheet(sheets: readonly Sheet[]): string | undefined {
+  let best: { name: string; score: number } | undefined
+  for (const s of sheets) {
+    const header = findHeader(s)
+    if (header.row < 0) continue
+    const lines = s.rows.slice(header.row + 1).filter((r) => r.some(Boolean)).length
+    if (!lines) continue
+    const word = /capabilit|kapabilit|fähigkeit|förmåg/i.test(s.name) ? 4 : 0
+    // A list of applications also has a column with names.
+    const other =
+      /applic|system|project|projekt|depend|afhæng|abhäng|link|vendor|lookup|^lists?$|read ?me|matrix|mapping/i.test(
+        s.name,
+      )
+    const score = header.score + word - (other ? 6 : 0) + Math.min(4, Math.log2(lines + 1) / 2)
+    if (!best || score > best.score) best = { name: s.name, score }
+  }
+  return best?.name
+}
+
+/** Two sheets with the same columns. */
+const sameColumns = (a: Table, b: Table) => {
+  const own = new Set(a.names.map(plain))
+  const same = b.names.filter((n) => own.has(plain(n))).length
+  return same >= 2 && same >= Math.max(a.names.length, b.names.length) * 0.8
+}
+
+const own = <T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined =>
+  record && Object.hasOwn(record, key) ? record[key] : undefined
+
+/**
+ * Read all sheets of a workbook, or one table of text, as a model. It also tells what CapViz understood, and it asks
+ * where a guess can be wrong.
+ */
+export function readSheets(sheets: readonly Sheet[], options: ReadOptions = {}) {
+  const { sheet: wish, plan = {}, reading: tell, hidden = [], text = false, note, columns: hear, placed: _, ...rest } = options
+  const { name, ...given } = rest
+  const ask = new Questions(plan.answers)
+  const useOf = (s: string): SheetUse | undefined => own(plan.sheets, s)
+  if (wish !== undefined && !sheets.some((s) => s.name === wish))
+    throw new ModelError('unknown-sheet', 'The workbook has no visible sheet with the name ' + wish)
+  const open = sheets.filter((s) => useOf(s.name) === undefined || useOf(s.name) === 'capabilities')
+  let main =
+    sheets.find((s) => s.name === (wish ?? sheets.find((t) => useOf(t.name) === 'capabilities')?.name)) ??
+    sheets.find((s) => s.name === findSheet(open.length ? open : sheets))
+  let table = main && tableOf(main, text)
+  if (!main || !table || !table.lines.length)
+    throw new ModelError(
+      'empty-table',
+      text ? 'The table has no rows' : 'The workbook has no sheet with rows',
+    )
+
+  // Sheets with the same columns are parts of one list, or versions of it.
+  const parts: Table[] = []
+  const versions: string[] = []
+  const firstOf = (t: Table) => {
+    const x = Math.max(0, t.names.findIndex((n) => /^(id|ref|code|key|reference|capability ?id)$/i.test(n)))
+    return new Set(t.lines.map((l) => (x || l.cells[0] ? l.cells[x] : l.cells.filter(Boolean).slice(0, 3).join('\n'))))
+  }
+  for (const s of sheets) {
+    if (s === main || (useOf(s.name) !== undefined && useOf(s.name) !== 'capabilities')) continue
+    const other = tableOf(s, text)
+    if (!other?.lines.length || (!sameColumns(table, other) && useOf(s.name) !== 'capabilities')) continue
+    const [mine, theirs] = [firstOf(table), firstOf(other)]
+    const both = [...theirs].filter((k) => mine.has(k)).length
+    if (both > Math.min(mine.size, theirs.size) * 0.5 && useOf(s.name) !== 'capabilities') versions.push(s.name)
+    else parts.push(other)
+  }
+  if (versions.length && !wish) {
+    const all = [main.name, ...versions]
+    const chosen = ask.add(
+      {
+        id: 'sheets:versions',
+        weight: 'ask',
+        text: `${many(all.length, 'sheet')} have the same columns and the same capabilities: ${listed(all)}. CapViz reads one of them`,
+        examples: all.map((n) => ({ from: n })),
+        count: all.length,
+        choices: all.map((n) => ({ id: slug(n), label: 'Read ' + n })),
+      },
+      slug(main.name),
+    )
+    const next = sheets.find((s) => slug(s.name) === chosen && all.includes(s.name))
+    if (next && next !== main) {
+      versions.splice(versions.indexOf(next.name), 1, main.name)
+      main = next
+      table = tableOf(next, text)!
+    }
+  }
+  if (parts.length) {
+    const all = [main.name, ...parts.map((p) => p.sheet.name)]
+    const rows = parts.reduce((a, p) => a + p.lines.length, 0)
+    const chosen = ask.add(
+      {
+        id: 'sheets:parts',
+        weight: 'ask',
+        text: `${many(all.length, 'sheet')} have the same columns, and different capabilities: ${listed(all)}`,
+        examples: all.map((n) => ({ from: n })),
+        count: all.length,
+        choices: [
+          { id: 'all', label: 'Read them as one list', gives: many(table.lines.length + rows, 'row') },
+          { id: 'one', label: 'Read only ' + main.name, gives: many(table.lines.length, 'row') },
+        ],
+      },
+      'all',
+    )
+    if (chosen === 'all') join(table, parts)
+    else parts.length = 0
+  }
+
+  const issues: Issue[] = []
+  const say = note ?? ((message: string) => void issues.push({ code: 'sheet-value', severity: 'warning', message }))
+  if (main.empty)
+    issues.push({
+      code: 'no-result',
+      severity: 'warning',
+      message:
+        main.empty +
+        (main.empty === 1 ? ' formula has' : ' formulas have') +
+        ' no result in the file. Open the workbook in Excel and save it again',
+    })
+  if (!table.named)
+    say('The first row looks like data, so the columns have the names Column 1, Column 2 and so on')
+
+  const wishes = own(plan.columns, main.name)
+  const rowCount = table.lines.length
+  const { tree, totals } = treeOf({ table, ask, given, plan: wishes })
+  const outline = new Outline(tree)
+  const { sum, test } = { sum: (values: Numbers) => outline.sum(values)(), test: testOf(totals, table, outline) }
+  let words: Map<string, number> | undefined
+  const others = sheets.filter((s) => s !== main && !parts.some((p) => p.sheet === s) && !versions.includes(s.name))
+  const lookups = lookupWords(others)
+  const readTotal = (text: string) => amountOf({ text, typed: !/^-?\d+(\.\d+)?$/.test(text) })?.value
+  const scope: Scope = {
+    table,
+    ask,
+    note: say,
+    prefix: '',
+    who: (y) => outline.at(y)?.name,
+    total: sum,
+    agree: (x, values) => test(x, values, readTotal),
+    upper: (values) => outline.upper(values),
+    words: () => (words ??= gradeWords(table!, lookups)),
+    choices: () => lookups,
+    empty: [],
+  }
+  const reader = new Reader(scope)
+  for (const n of [...tree.uses.keys(), 'Indent', 'Number in the name']) reader.keep(n)
+  const columns: Column[] = []
+  const readings: ColumnReading[] = []
+  const about = (x: number) => describe(table!, x, main!.name)
+  table.names.forEach((n, x) => {
+    const place = tree.uses.get(n)
+    if (place) {
+      readings.push({ ...about(x), ...place, says: treeSays(place.use, place.level, tree) })
+      return
+    }
+    const wanted = own(wishes, n) as Wish | undefined
+    if (!wanted && repeatsTree(table!, x, outline)) {
+      readings.push({ ...about(x), use: 'skip', says: 'says again what the tree says' })
+      return
+    }
+    const column = reader.read(x, wanted)
+    columns.push(column)
+    readings.push(about(x) as ColumnReading)
+  })
+  settleRoles(columns, scope, wishes as Record<string, Wish> | undefined)
+  finish(readings, columns)
+
+  // The model.
+  const measures: Record<string, MeasureInput> = {}
+  const lists = new Map<string, NonNullable<Column['list']>>()
+  const links = new Map<string, 'needs' | 'feeds'>()
+  const used = columns.filter((c) => c.use !== 'skip')
+  for (const c of used) {
+    if (c.measure) measures[c.key] = c.measure
+    if (c.list) lists.set(c.key, c.list)
+    if (c.use === 'needs' || c.use === 'feeds') links.set(c.key, c.use)
+  }
+  const rows = tree.rows.map(({ line, row }): Row => {
+    const out: Row = { ...row }
+    for (const c of used) out[c.key] = line < 0 ? undefined : c.values[line]
+    return out
+  })
+  const known: KnownColumns = { measures, lists, links }
+  let model = fromTable(
+    rows,
+    { ...tree.options, name: name ?? table.title, note: say, ...(hear ? { columns: hear } : {}) },
+    known,
+  )
+  tellRows({ ask, table, totals, outline, columns, test, readTotal, rowCount, say })
+  tellEmpty(ask, scope.empty, main.name)
+
+  const readingsOfSheets = new Map<string, SheetReading>()
+  const depth = tree.levels.length
+  const all = tree.levels.reduce((a, n) => a + n, 0)
+  readingsOfSheets.set(main.name, {
+    name: main.name,
+    use: 'capabilities',
+    rows: rowCount,
+    says: `${many(all, 'capability', 'capabilities')} on ${many(depth, 'level')}`,
+  })
+  for (const p of parts)
+    readingsOfSheets.set(p.sheet.name, {
+      name: p.sheet.name,
+      use: 'capabilities',
+      rows: p.lines.length,
+      says: `more rows of the list on ${main.name}`,
+    })
+  for (const v of versions)
+    readingsOfSheets.set(v, {
+      name: v,
+      use: 'skip',
+      rows: sheets.find((s) => s.name === v)!.rows.filter((r) => r.some(Boolean)).length,
+      says: `the same capabilities as on ${main.name}, so CapViz reads only one of the two`,
+    })
+  const joined = connect({
+    model,
+    sheets: others,
+    plan,
+    ask,
+    say,
+    outline,
+    coded: tree.coded,
+    main: table,
+    mainColumns: columns,
+    lookups,
+  })
+  model = joined.model
+  for (const s of joined.sheets) readingsOfSheets.set(s.name, s)
+  readings.push(...joined.columns)
+
+  const places: Reading['rows'] = {}
+  table.lines.forEach((l, i) => {
+    const id = tree.ids[i]
+    if (id !== undefined && id !== '__proto__') (places[l.sheet.name] ??= {})[id] ??= l.row + 1
+  })
+  const reading: Reading = {
+    sheets: [
+      ...sheets.flatMap((s) => readingsOfSheets.get(s.name) ?? []),
+      ...hidden.map((n): SheetReading => ({
+        name: n,
+        use: 'skip',
+        rows: 0,
+        hidden: true,
+        says: 'hidden in Excel, so CapViz does not read it',
+      })),
+    ],
+    columns: readings,
+    questions: ask.sorted(),
+    rows: places,
+  }
+  // A program that does not ask the person still tells what CapViz chose.
+  for (const q of reading.questions)
+    if (q.weight === 'ask' && !q.answered)
+      issues.push({
+        code: 'reading',
+        severity: 'warning',
+        message: q.text + '. CapViz chose: ' + q.choices.find((c) => c.id === q.chosen)!.label,
+      })
+  const told = [...issues, ...(model.issues ?? [])]
+  tell?.(reading)
+  return { model: { ...model, ...(told.length ? { issues: told } : {}) } as ModelInput, reading, sheet: main.name }
+}
+
+/** Add the rows of other sheets to a table. Their columns can have another order. */
+function join(table: Table, parts: readonly Table[]) {
+  for (const p of parts)
+    for (const n of p.names)
+      if (!table.names.some((m) => plain(m) === plain(n))) {
+        table.names.push(n)
+        table.headings.push(p.headings[p.names.indexOf(n)])
+        for (const l of table.lines) l.cells.push('')
+      }
+  // The sheet is the first level when its columns start at the second one: `Level 2`, `Level 3`.
+  const upper = /^(?:l|level|lvl|niveau|ebene)\s*(\d)/i
+  const first = table.names.flatMap((n) => upper.exec(n)?.[1] ?? []).sort()[0]
+  const above = first !== undefined && Number(first) > 1 ? table.names[0].replace(/^.*$/, 'Level 1') : undefined
+  const lines = [table, ...parts].flatMap((p) => {
+    const order = table.names.map((n) => p.names.findIndex((m) => plain(m) === plain(n)))
+    return p.lines.map((l) => ({
+      ...l,
+      at: order.map((x) => (x < 0 ? -1 : (l.at[x] ?? -1))),
+      cells: order.map((x) => (x < 0 ? '' : (l.cells[x] ?? ''))),
+    }))
+  })
+  if (above) {
+    table.names.unshift(above)
+    table.headings.unshift({ text: above, base: above, about: {} })
+    for (const l of lines) {
+      l.cells.unshift(l.sheet.name)
+      l.at.unshift(-1)
+    }
+  }
+  table.lines = lines
+}
+
+/** `3 - Defined` in one cell explains `Defined` in another one. */
+function gradeWords(table: Table, lookups: ReadonlySet<string>): Map<string, number> {
+  const out = new Map<string, number>()
+  const seen = new Set(lookups)
+  for (const { cells } of table.lines) for (const c of cells) if (c && c.length < 40) seen.add(c)
+  for (const text of seen) {
+    const m = /^(\d)\s*[-–:=.]\s*(\p{L}.*)$/u.exec(text)
+    if (m && !out.has(plain(m[2]))) out.set(plain(m[2]), Number(m[1]))
+  }
+  return out
+}
+
+const treeSays = (use: string, level: number | undefined, tree: Tree) =>
+  use === 'level'
+    ? `level ${level} of the map`
+    : use === 'id'
+      ? 'the ID of each capability'
+      : use === 'parent'
+        ? 'the capability above it'
+        : use === 'outline'
+          ? 'the number of the level'
+          : tree.levels.length > 1
+            ? 'the name of each capability'
+            : 'the name of each capability, without levels'
+
