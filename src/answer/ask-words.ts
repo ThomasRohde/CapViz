@@ -376,8 +376,13 @@ export const isPhrase = (text: string) => {
   return lexicon().views.some((v) => v.phrases.some((p) => p.text === t))
 }
 
+/** The short words of a question that people write with a mistake, such as `whcih` or `wich`. */
+const asking = ['which', 'where', 'what', 'when', 'does', 'cost', 'gaps', 'money', 'nobody']
+
 /** The word that a person can have meant. Only a word with 6 letters or more has room for a mistake. */
 function corrected(w: string, others: readonly string[]): string | undefined {
+  if (w.length > 3 && w.length < 6 && !others.includes(w))
+    return asking.find((c) => c[0] === w[0] && c.length >= w.length && distance(w, c, 1) <= 1)
   if (w.length < 6 || /\d/.test(w)) return undefined
   const most = w.length < 8 ? 1 : 2
   let best: string | undefined
