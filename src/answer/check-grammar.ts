@@ -1,8 +1,9 @@
 import { nameAt, namesOf } from './check-names.js'
 import type { Named } from './check-names.js'
-import { quantityAt, tokensOf } from './check-words.js'
+import { quantityAt, tokensOf, trailAt } from './check-words.js'
 import type { Quantity, Token } from './check-words.js'
 import type { Metric, UnitWord, World } from './check-world.js'
+import type { Measure } from '../model/types.js'
 
 // A sentence becomes a row of symbols. Then a small number of patterns can read it, because each meaning has one
 // symbol: `costs`, `spends` and `yearly spend` are all the measure for money. A word that has no meaning here gets the
@@ -27,6 +28,10 @@ export interface Symbol {
   set?: string
   /** 2 for `the second largest`. */
   rank?: number
+  /** A value in words, such as `high risk`. */
+  kind?: { measure: Measure; value: string; label: string }
+  /** The start of a date, such as `2024-09`, to compare with the dates of the data. */
+  date?: string
 }
 
 /** Words with the same meaning. A phrase wins from a shorter one. */
@@ -54,6 +59,7 @@ const table: Readonly<Record<string, string>> = {
   allbut: 'all but|all except|everything but|everyone but',
   not: "not|isn't|aren't|doesn't|don't|does not|do not|is not|are not",
   no: 'no|none of|not one|not a single|none',
+  notall: 'not all|not every|not all of|not every one of|not each of',
   all: 'all|every|every one of|every single|all of|each of',
   each: 'each|apiece',
   any: 'any',
@@ -97,6 +103,8 @@ const table: Readonly<Record<string, string>> = {
     'on a scale of|on a scale from 1 to|on a scale from 0 to|on a scale to|on the scale of|on a scale of 1 to|out of a possible',
   much: 'much|many',
   go: 'goes|go|moves|move|climbs|climb|rises|rise|grows|grow',
+  last: `the last level|the lowest level|the bottom level|the deepest level|their last level`,
+  deep: 'all levels|every level|all levels together',
   level: 'level',
   levels: 'levels',
   Kc: 'capability|capabilities',
@@ -200,7 +208,7 @@ const numbered = new Set(
   article rule no nr number`.split(/\s+/),
 )
 
-type Entry = Pick<Symbol, 'sign' | 'metric' | 'direction' | 'about' | 'set'>
+type Entry = Pick<Symbol, 'sign' | 'metric' | 'direction' | 'about' | 'set' | 'kind'>
 /** The words of one picture: the fixed ones, and the names of its measures and its sets. */
 export interface Vocabulary {
   map: Map<string, Entry>
@@ -261,6 +269,22 @@ export function vocabularyOf(world: World): Vocabulary {
       if (m.sum) add('total ' + name, entry, true)
     }
   }
+  for (const m of world.full.measures.values()) {
+    // A value such as `High` needs the name of its measure beside it. Alone, it is a common word.
+    if (m.type === 'category')
+      for (const { value, label } of m.categories)
+        for (const v of new Set([value, label]))
+          add(`${v} ${m.label}|${m.label} ${v}|${m.label} of ${v}|${m.label} is ${v}`, {
+            sign: 'Q',
+            kind: { measure: m, value, label },
+          })
+    if (m.type === 'date' && m.role === 'assessed')
+      for (const verb of ['assessed', 'reviewed', 'rated', 'checked', 'updated'])
+        add(`was last ${verb}|is last ${verb}|last ${verb}|was ${verb}`, {
+          sign: 'V',
+          kind: { measure: m, value: '', label: verb },
+        })
+  }
   // Without a target or a money measure, these words still have their meaning. Then the answer is unknown.
   for (const [role, list] of Object.entries(roleWords))
     if (!taken.has(role) && ['target', 'gap', 'cost', 'maturity'].includes(role))
@@ -295,15 +319,26 @@ function timeAt(
   tokens: readonly Token[],
   i: number,
   v: Vocabulary,
-): { length: number; now: boolean } | undefined {
+): { length: number; now: boolean; date?: string } | undefined {
   const year = (t: Token | undefined) =>
     t && /^(?:19|20)\d\d$/.test(t.low) && !t.low.includes('.') ? Number(t.low) : undefined
   const t = tokens[i]
   const same = (y: number | undefined) => y !== undefined && y === v.asOf?.year
   const month = months.findIndex((m) => m === t.low || (m.slice(0, 3) === t.low && t.text !== t.low))
+  const two = (n: number) => String(n).padStart(2, '0')
+  // `9 June 2024`
+  if (/^[1-9]\d?$/.test(t.low)) {
+    const m = months.findIndex((name) => name === tokens[i + 1]?.low)
+    const y = year(tokens[i + 2])
+    return m >= 0 && y ? { length: 3, now: false, date: `${y}-${two(m + 1)}-${two(Number(t.low))}` } : undefined
+  }
   if (month >= 0 && (t.low !== 'may' || year(tokens[i + 1]))) {
     const y = year(tokens[i + 1])
-    return { length: y ? 2 : 1, now: same(y) && month + 1 === v.asOf?.month }
+    return {
+      length: y ? 2 : 1,
+      now: same(y) && month + 1 === v.asOf?.month,
+      ...(y && { date: `${y}-${two(month + 1)}` }),
+    }
   }
   if (/^[qh][1-4]$/.test(t.low) || /^fy\d\d(?:\d\d)?$/.test(t.low))
     return { length: year(tokens[i + 1]) ? 2 : 1, now: false }
@@ -313,7 +348,7 @@ function timeAt(
     const counts = next && /^[\p{L}%]/u.test(next.low) && v.map.get(next.low)?.sign.startsWith('K')
     if (counts || next?.low === '%' || (next?.low === '-' && tokens[i + 2]?.number))
       return counts ? undefined : { length: 1, now: false }
-    return { length: 1, now: same(year(t)) }
+    return { length: 1, now: same(year(t)), date: t.low }
   }
   if (
     ['last', 'next', 'previous', 'past', 'coming'].includes(t.low) &&
@@ -416,11 +451,12 @@ export function symbolsOf(
     }
     const time = timeAt(tokens, i, v)
     if (time) {
-      if (time.now) {
+      // `Last assessed in December 2026` is about a date, also when it is the date of the data.
+      if (time.now && !out.some((x) => x.sign.startsWith('V'))) {
         // The data is of this time, so the words say nothing new.
         if (['in', 'at', 'for', 'as', 'of'].includes(out[out.length - 1]?.sign)) out.pop()
         if (out[out.length - 1]?.sign === 'as') out.pop()
-      } else push('D', i, time.length)
+      } else push('D', i, time.length, { date: time.date })
       i += time.length
       continue
     }
@@ -468,6 +504,13 @@ export function symbolsOf(
           end = skip + 1
         }
         if (next.low === 'percentage') end = skip
+        // `2 points or more`, `24 hours or less`
+        const after = skip + (next.low === 'percentage' ? 2 : 1)
+        const trail = (unit.points || unit.hours) && q.sign === '=' ? trailAt(tokens, after) : undefined
+        if (trail) {
+          q.sign = trail.sign
+          end = after + trail.length
+        }
       }
       push(sign, i, end - i, { quantity: q, unit })
       i = end

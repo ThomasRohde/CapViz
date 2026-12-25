@@ -171,6 +171,9 @@ function phraseAt(tokens: readonly Token[], i: number, table: typeof before) {
   return best
 }
 
+/** `or more` after a number and its unit. */
+export const trailAt = (tokens: readonly Token[], i: number) => phraseAt(tokens, i, after)
+
 const parted: Readonly<Record<string, number>> = {
   half: 2,
   halve: 2,

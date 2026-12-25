@@ -1,7 +1,7 @@
-import type { Node } from '../model/types.js'
+import type { Measure, Node } from '../model/types.js'
 import { sole } from './check-names.js'
 import type { Named, Thing } from './check-names.js'
-import { agrees } from './check-words.js'
+import { agrees, small } from './check-words.js'
 import type { Quantity } from './check-words.js'
 import { compare, nounOf, rewrite, textOf } from './check-world.js'
 import type { Metric, Place, UnitWord, World } from './check-world.js'
@@ -43,6 +43,13 @@ function every(list: readonly (Judged | undefined)[]): Judged | undefined {
   return yes([...new Set(all.map((j) => j.because))].slice(0, 3).join(' '))
 }
 
+const months =
+  'January February March April May June July August September October November December'.split(' ')
+/** `2024-09-01` as `1 September 2024`. */
+const dateText = (v: string) => {
+  const [y, m, d] = v.split('-').map(Number)
+  return (d ? d + ' ' : '') + (months[m - 1] ? months[m - 1] + ' ' : '') + y
+}
 const led = (lead: string, text: string) =>
   lead ? lead + text.replace(/^(?:The|No|All|Each|One|Two) /, (w) => w.toLowerCase()) : text
 const percentText = (v: number, decimals = 0) => {
@@ -72,7 +79,7 @@ export interface Condition {
 }
 /** What stands before the capabilities of a count: `17`, `76 of 87`, `all`, `no`, `most` or `28% of`. */
 export interface Amount {
-  kind: 'number' | 'all' | 'nearly' | 'no' | 'most' | 'part'
+  kind: 'number' | 'all' | 'notall' | 'nearly' | 'no' | 'most' | 'part'
   q?: Quantity
   of?: Quantity
 }
@@ -419,6 +426,7 @@ export class Judge {
                   ? unsure(text)
                   : no(text, k === 'Ka' ? undefined : number(n) + ' of ' + number(all) + ' ' + more)
               }
+              if (amount.kind === 'notall') return n + dark < all ? yes(text) : dark ? unsure(text) : no(text)
               if (amount.kind === 'nearly')
                 return n < all && n >= 0.9 * all ? yes(text) : n < 0.75 * all && !dark ? no(text) : unsure(text)
               if (amount.kind === 'no') return n ? no(text) : dark ? unsure(text) : yes(text)
@@ -471,12 +479,15 @@ export class Judge {
     }
   }
 
-  /** `The model has 87 capabilities in 8 domains`, `Payments has 4 capabilities`. */
+  /**
+   * `The model has 87 capabilities in 8 domains`, `Payments has 4 capabilities`. A capability above the last level is a
+   * capability too, so a count of all levels is a different number. Then the sentence must say which one it is.
+   */
   size(
     k: Klass,
     q: Quantity,
     scope: Thing | undefined,
-    level: number | undefined,
+    level: number | 'last' | 'all' | undefined,
     written: string,
   ): Judged | undefined {
     const [one, more] = nounOfClass[k]
@@ -485,14 +496,24 @@ export class Judge {
     const add = (lead: string, n: number, level = '') => {
       if (n > 0 && !totals.some((t) => t.n === n)) totals.push({ lead, n, level })
     }
-    for (const p of w.places) for (const list of this.lists(p, k, scope, level)) add(p.lead, list.length)
-    if ((k === 'Kc' || k === 'Ko') && level === undefined && !scope?.item) {
+    const caps = k === 'Kc' || k === 'Ko'
+    if (level === 'last' || level === 'all') {
+      if (!caps) return undefined
+      if (level === 'last')
+        for (const list of this.lists(w.places.find((p) => p.kind === 'last') ?? w.places[0], k, scope))
+          add('', list.length, ' on the last level')
+    } else
+      for (const p of w.places) for (const list of this.lists(p, k, scope, level)) add(p.lead, list.length)
+    const deep: typeof totals = []
+    if (caps && typeof level !== 'number' && level !== 'last' && !scope?.item) {
       const node = scope && w.full.find(scope.id)
-      const every = scope ? (node ? w.full.size(node) : 0) : w.full.total
-      add('', every, ' at all levels')
+      const n = scope ? (node ? w.full.size(node) : 0) : w.full.total
+      if (n > 0 && !totals.some((t) => t.n === n)) deep.push({ lead: '', n, level: ' on all levels' })
       if (!scope && w.atlas.options.focus !== undefined)
-        add('Inside ' + w.atlas.name + ', ', w.atlas.total, ' at all levels')
+        deep.push({ lead: 'Inside ' + w.atlas.name + ', ', n: w.atlas.total, level: ' on all levels' })
     }
+    // A picture of a higher level tells the size of the complete model itself.
+    if (level === 'all' || w.combined) totals.push(...deep.splice(0))
     if (!totals.length) return undefined
     const who = scope ? scope.short : 'the model'
     const text = (t: (typeof totals)[number]) => {
@@ -501,6 +522,8 @@ export class Judge {
     }
     const good = totals.find((t) => agrees(q, t.n, true))
     if (good) return yes(text(good))
+    const open = deep.find((t) => agrees(q, t.n, true))
+    if (open) return unsure(text(totals[0]) + ' ' + text(open) + ' Write which one you mean.')
     const last = totals.length === 1 && (totals[0].n === 1) === (q.value === 1)
     return no(totals.slice(0, 3).map(text).join(' '), last ? styled(q, totals[0].n, written) : undefined)
   }
@@ -905,8 +928,7 @@ export class Judge {
       const q = amount.q!
       if (agrees(q, n, true)) return yes(text(n))
       if (agrees(q, l.far.size, true))
-        return yes(text(l.far.size, ', directly or through others') + ' ' + text(n, ' directly'))
-      if (agrees(q, l.links, true)) return yes(text(n) + ' There are ' + number(l.links) + ' links.')
+        return unsure(text(n, ' directly') + more + ' Write which one you mean.')
       return no(
         text(n) + more,
         (n === 1) === (q.value === 1) && !this.isGroup(t) && l.far.size === n
@@ -926,8 +948,51 @@ export class Judge {
       const direct = other.some((n) => l.direct.has(n)),
         far = other.some((n) => l.far.has(n))
       const how = direct ? ' needs ' : far ? ' needs, through others, ' : ' does not need '
-      return say((negative ? !far : far) || (negative && !direct && false), a.short + how + b.short + '.')
+      const text = a.short + how + b.short + '.'
+      return far && !direct ? unsure(text) : say(direct !== negative, text)
     })
+  }
+
+  /** `Payroll has a high risk`. Only a capability of the last level has such a value: a group has a mix. */
+  category(kind: { measure: Measure; value: string; label: string }): Condition {
+    const { measure, label } = kind
+    const words = small(measure.label) + ' ' + label
+    return {
+      says: ['has the ' + words, 'have the ' + words],
+      test: (p, node) => {
+        if (node.children.length || this.world.full.find(node.id)?.children.length) return undefined
+        const v = p.atlas.value(measure, node)
+        return v === undefined ? undefined : String(v).toLowerCase() === kind.value.toLowerCase()
+      },
+    }
+  }
+  /** `Payments was last assessed in September 2024`. The date in a sentence can have no day, or only a year. */
+  dated(t: Thing, label: string, measure: Measure, date: string): Judged | undefined {
+    const node = this.world.full.find(t.id)
+    if (!node || t.item) return undefined
+    const v = node.children.length ? undefined : this.world.full.value(measure, node)
+    if (typeof v !== 'string') return unsure('The data has no date for ' + label + '.')
+    const text = 'The ' + small(measure.label) + ' of ' + label + ' is from ' + dateText(v) + '.'
+    return v.length < date.length && date.startsWith(v) ? unsure(text) : say(v.startsWith(date), text)
+  }
+  /** `Fraud prevention is in Risk and compliance`. */
+  within(t: Thing, label: string, other: Thing, negative: boolean): Judged | undefined {
+    const { full } = this.world
+    const node = t.node && full.find(t.id)
+    const own = other.item
+      ? full.sets.get(other.set!.id)?.items.find((i) => i.id === other.item!.id)?.nodes
+      : full.find(other.id)?.leaves
+    if (!node || !own || t.id === other.id) return undefined
+    const n = node.leaves.filter((l) => own.includes(l)).length
+    if (n && n < node.leaves.length) return unsure('Only a part of ' + label + ' is in ' + other.short + '.')
+    const home = node.parent ? ' It is in ' + node.parent.short + '.' : ''
+    return say(!!n !== negative, label + (n ? ' is in ' : ' is not in ') + other.short + '.' + home)
+  }
+  /** `The model has 164 links`. */
+  links(q: Quantity, written: string): Judged {
+    const n = this.world.full.links.length
+    if (!n) return unsure('The data has no links between capabilities.')
+    return say(agrees(q, n, true), 'The model has ' + number(n) + (n === 1 ? ' link.' : ' links.'), styled(q, n, written))
   }
 
   /** The two sides of a target. */
