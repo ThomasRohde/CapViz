@@ -459,6 +459,24 @@ mount('#map', { model, fonts: { label: face, body: face } })
 
 To read a different sheet, use `fromWorkbook(sheets, { sheet: 'Name' })`. The second argument of `openFile` is optional. It takes a `name` for the model, `sheet`, and [the names of your columns](model.md#your-own-column-names). [Excel](model.md#an-excel-workbook) and [ArchiMate](model.md#an-archimate-file) tell what CapViz reads. [Error messages](model.md#error-messages) tells what to do when a file does not open.
 
+## Update a model from a newer file
+
+`planUpdate` finds what a newer file changes. It is plain data, so a program can show it, or take only a part of it. It does not change your model.
+
+```js
+import { applyPlan, nextBase, planUpdate } from '@trohde/capviz'
+
+const plan = planUpdate(model, december, { base: november })
+plan.changes // what is new, gone, renamed or moved, and each new value, with who changed it
+plan.questions // what CapViz is not sure about
+const next = applyPlan(model, plan) // or 'all', or the keys of some changes
+const base = nextBase(november, plan) // give it to the next update
+```
+
+`base` is the last file, with the ids of the model. With it, the changes of the person stay, and what both changed is a conflict that CapViz does not take. Without it, CapViz cannot tell who changed a value. The ids of the file can be codes, numbers that change when a row comes in between, or nothing.
+
+For two copies of one model, such as those of two people, use `mergeModels(base, mine, theirs)`. All three must be full models with the same ids. It gives the `model` with the changes of both, and the `conflicts`. Where both changed the same thing, the model has the state of `mine`.
+
 ## Pictures
 
 `view.svg()` gives the drawing as text, and `view.png({ scale: 2 })` gives a `Blob`. Both work in the page, and no data leaves it. [A picture for your slides](recipes.md#a-picture-for-your-slides) has a complete button. For Word, Visio or a drawing tool that knows only a part of SVG, use `await toPlainSvg(view.scene)`.
