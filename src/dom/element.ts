@@ -1,17 +1,20 @@
-import type { AtlasInput } from '../model/types.js'
+import { readBands } from '../model/bands.js'
+import { ModelError } from '../model/types.js'
+import type { AtlasInput, BandsInput } from '../model/types.js'
 import { Mounted } from './all.js'
 import type { MountOptions } from './mount.js'
 
 /**
  * Register the `<cap-view>` element. It has the attributes `src`, `view`, `theme`, `fonts`, `fit`,
- * `selected`, `controls` and `param-…`, and the properties `model` and `options`.
+ * `selected`, `controls`, `bands` and `param-…`, and the properties `model` and `options`. The value of
+ * `bands` is JSON, such as `{"maturity": [2, 3.5]}`.
  * It sends the events `capselect` and `caphover` with the id in `detail`.
  */
 export function defineCapView(name = 'cap-view') {
   const known = customElements.get(name)
   if (known) return known
   class CapView extends HTMLElement {
-    static observedAttributes = ['src', 'view', 'theme', 'fonts', 'fit', 'selected', 'controls']
+    static observedAttributes = ['src', 'view', 'theme', 'fonts', 'fit', 'selected', 'controls', 'bands']
     handle: Mounted | null = null
     private data: MountOptions['model']
     private more: MountOptions = {}
@@ -61,11 +64,31 @@ export function defineCapView(name = 'cap-view') {
         fonts: get('fonts') as MountOptions['fonts'],
         fit: get('fit') as MountOptions['fit'],
         controls: this.hasAttribute('controls'),
+        bands: this.limits(),
         params,
         onSelect: tell('capselect'),
         onHover: tell('caphover'),
         ...this.more,
       }
+    }
+    /** The limits for red, amber and green. The element stays without those that it cannot use. */
+    private limits(): MountOptions['bands'] {
+      const text = this.getAttribute('bands')
+      if (!text) return undefined
+      const good: Record<string, BandsInput> = {}
+      try {
+        for (const [id, bands] of Object.entries(JSON.parse(text) as Record<string, BandsInput>)) {
+          const read = readBands(bands, undefined)
+          if (typeof read !== 'string') good[id] = bands
+          else this.fail(new ModelError('invalid-bands', 'The attribute `bands` for ' + id + ' ' + read, id))
+        }
+      } catch (error) {
+        this.fail(error)
+      }
+      return good
+    }
+    private fail(error: unknown) {
+      this.dispatchEvent(new CustomEvent('caperror', { detail: error, bubbles: true }))
     }
     private start() {
       const options = { ...this.read(), model: this.data }
@@ -82,7 +105,7 @@ export function defineCapView(name = 'cap-view') {
         const model = (await r.json()) as AtlasInput
         if (turn === this.turn) this.model = model
       } catch (error) {
-        this.dispatchEvent(new CustomEvent('caperror', { detail: error, bubbles: true }))
+        this.fail(error)
       }
     }
   }

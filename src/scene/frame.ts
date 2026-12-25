@@ -1,7 +1,7 @@
 import type { Atlas } from '../model/atlas.js'
 import { ModelError } from '../model/types.js'
 import { Context, Data, support } from '../views/view.js'
-import type { Encoding, Finding, Legend, Param, ParamValues, Support, View } from '../views/view.js'
+import type { Bands, Encoding, Finding, Legend, Param, ParamValues, Support, View } from '../views/view.js'
 import { detailed } from './detail.js'
 import type { Detail } from './detail.js'
 import type { Box } from './geometry.js'
@@ -24,6 +24,11 @@ export interface DrawOptions {
   legend?: boolean
   encode?: Encoding
   params?: ParamValues
+  /**
+   * Limits for the colours of a measure, only for this drawing: `{ maturity: [2, 3.5] }` gives red, amber and
+   * green. They are stronger than the `bands` in the model.
+   */
+  bands?: Bands
   theme?: ThemeInput
   fonts?: Fonts | 'atlas' | 'system'
   /**
@@ -206,28 +211,32 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
   const atlas = detailed(part, view, width, height, options.detail, options.encode)
   const s = support(atlas, view, options.encode)
   if (!s.ready) throw new MissingDataError(s, view.title)
-  const data = new Data(atlas, view, s.encoding)
+  const data = new Data(atlas, view, s.encoding, options.bands)
   const params = view.params?.(data) ?? []
   const v = values(atlas, params, options.params ?? {})
   const ground = view.ground?.(theme) ?? theme.ground
   const uid = options.uid ?? 'c' + Math.floor(random(atlas.id + view.id)() * 1e6).toString(36)
   const make = (w: number, ht: number) => new Context(data, w, ht, theme, ground, v, uid, options)
 
-  const pad = poster ? Math.round(width * 0.044) : 12
+  // A sheet for a wall has larger titles and a larger legend, and not a very wide margin.
+  const page = Math.max(1, Math.sqrt(width * height) / 2200)
+  const pad = poster ? Math.round(Math.min(width * 0.044, 96)) : 12
   const probe = make(width - 2 * pad, height)
   let top = poster ? 0 : pad
   const header: Mark[] = []
   if (poster) {
     const right = width * 0.36
-    const large = Math.round(Math.min(46, width * 0.032 + 4))
+    const large = Math.round(Math.min(46, width * 0.032 + 4) * page)
     const title = options.title ?? view.title
     // A long title of the user gets smaller letters before it loses its end.
-    const room = width - 2 * pad - right - 64
+    const room = width - 2 * pad - right - 64 * page
     const wide = probe.body.width(title, large, 700)
     const big = Math.floor(clamp((large * room) / wide, large * 0.45, large))
-    const y = Math.round(width * 0.03)
+    const y = Math.round(Math.min(width * 0.03, 72))
     const q = Math.round(large * 0.44)
-    const guide = probe.body.wrap(stillGuide(view.guide), 14.5, right, 400)
+    const small = 14.5 * page
+    // The table with the widths of the letters is a little too narrow for large text.
+    const guide = probe.body.wrap(stillGuide(view.guide), small, page > 1 ? right * 0.92 : right, 400)
     header.push(
       probe.label(pad, y + big * 0.8, probe.body.cut(title, big, room, 700), big, {
         'font-weight': 700,
@@ -237,15 +246,15 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
       probe.label(pad, y + big * 0.8 + q * 1.75, view.question, q, {
         'font-family': theme.fonts.body.family,
       }),
-      probe.lines(width - pad - right, y + 13, guide, 14.5, 20.5, {
+      probe.lines(width - pad - right, y + 13 * page, guide, small, 20.5 * page, {
         'font-family': theme.fonts.body.family,
         'font-weight': 400,
         fill: probe.quiet,
       }),
     )
-    top = Math.max(y + big * 0.8 + q * 1.75 + 14, y + guide.length * 20.5) + 14
+    top = Math.max(y + big * 0.8 + q * 1.75 + 14 * page, y + guide.length * 20.5 * page) + 14 * page
   }
-  const foot = poster ? 30 : 0
+  const foot = poster ? 30 * page : 0
   const inner = width - 2 * pad
   /** The view, and the size of its picture. In a very small space, the view draws in a larger one. */
   const draw = (h1: number) => {
@@ -263,14 +272,18 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
   // The legend depends on the drawing, so the first pass assumes one row.
   const space = height - top - foot - (poster ? 10 : pad)
   const withLegend = options.legend !== false
-  const rowOf = (c: Context) => legendRow(c, withLegend ? c.legends : [], pad, 0, inner)
+  const rowOf = (c: Context) => {
+    const row = legendRow(c, withLegend ? c.legends : [], pad / page, 0, inner / page)
+    return { ...row, height: row.height * page }
+  }
   const need = (row: Row) => (row.height ? row.height + 10 : 0)
   // Most changes keep the legend, so its last height saves one of the two passes. It is kept only when both
   // passes agree. Then the drawing is the same as without it.
   const kept = atlas.memo(
-    ['legend', view.id, width, height, theme.fonts.label.family, JSON.stringify(s.encoding), poster].join(
-      '|',
-    ),
+    [
+      ...['legend', view.id, width, height, theme.fonts.label.family],
+      ...[JSON.stringify(s.encoding), JSON.stringify(options.bands), poster],
+    ].join('|'),
     () => ({ height: NaN }),
   )
   let picture: ReturnType<typeof draw> | undefined, row: Row | undefined
@@ -280,7 +293,7 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
     if (need(row) !== kept.height) picture = row = undefined
   }
   if (!picture || !row) {
-    const first = withLegend ? 34 : 0
+    const first = withLegend ? 24 * page + 10 : 0
     picture = draw(space - first)
     row = rowOf(picture.c)
     let fits = need(row)
@@ -317,13 +330,20 @@ export function drawView(model: Atlas, view: View, options: DrawOptions = {}): S
   if (row.height)
     marks.push(
       g(
-        { transform: 'translate(0 ' + n(top + picture.height + 10) + ')', class: 'cv-legend' },
+        {
+          transform:
+            'translate(0 ' +
+            n(top + picture.height + 10) +
+            ')' +
+            (page > 1 ? ' scale(' + page.toFixed(4) + ')' : ''),
+          class: 'cv-legend',
+        },
         ...row.marks,
       ),
     )
   if (poster && atlas.source)
     marks.push(
-      probe.label(pad, height - 16, atlas.source, 12, {
+      probe.label(pad, height - 16 * page, atlas.source, 12 * page, {
         fill: probe.quiet,
         'font-family': theme.fonts.body.family,
       }),

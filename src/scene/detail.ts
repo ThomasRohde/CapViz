@@ -5,9 +5,14 @@ import type { Encoding, View } from '../views/view.js'
 /** `auto` picks the deepest level with readable names. A number is a level, and `all` is each capability. */
 export type Detail = 'auto' | 'all' | number
 
+/** The pixels of a sheet of A3 with 96 pixels for each inch. A larger drawing is for paper or for a wall. */
+const sheet = 1587 * 1122
+
 /** How much a view can show in a drawing of this size. */
 export function roomFor(view: View, width: number, height: number) {
-  const room = Math.max(0.75, Math.min(12, (width * height) / 960_000))
+  const size = (width * height) / 960_000
+  if (view.paper && width * height >= sheet * 0.98) return view.paper * size
+  const room = Math.max(0.75, Math.min(12, size))
   return (view.limit ?? 200) * room
 }
 

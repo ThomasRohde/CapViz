@@ -142,7 +142,7 @@ export const relief = defineView({
       const v = m.of(p.node)
       const h = up(v ?? 0),
         dx = h * lean
-      const roof = c.scale(tone.part(p.node))
+      const roof = c.paint(tone, p.node)
       const { x, y, width: w, height: q } = p
       const shade = (t: number) => mix(roof, dark, t)
       shadows.push(

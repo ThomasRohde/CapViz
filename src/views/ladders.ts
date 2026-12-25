@@ -402,7 +402,8 @@ export const ladders = defineView({
     const squares = board.columns * board.rows
     const part = (v: number) => (v - level.low) / (level.high - level.low || 1)
     const zoneAt = range(squares).map((i) => bands.find((z) => i >= z.from && i < z.to)!)
-    const paint = (v: number) => c.tint(c.scale(0.02 + 0.66 * part(v)), c.theme.dark ? 0.3 : 0.26)
+    const paint = (v: number) =>
+      c.tint(c.level(level, v, 0.02 + 0.66 * part(v)), c.theme.dark ? 0.3 : level.bands ? 0 : 0.26)
 
     // The squares, with one tone for each level and a light change from square to square.
     const fills = range(squares).map((i) => {
@@ -554,13 +555,15 @@ export const ladders = defineView({
           (k) => skin[k % skin.length],
         ),
       )
-    c.legends.push({
-      type: 'ramp',
-      label: level.label,
-      colors: [0, 0.25, 0.5, 0.75, 1].map((t) => paint(level.low + t * (level.high - level.low))),
-      from: decimal(level.low),
-      to: level.text(level.high),
-    })
+    if (level.bands) c.scaleLegend(level)
+    else
+      c.legends.push({
+        type: 'ramp',
+        label: level.label,
+        colors: [0, 0.25, 0.5, 0.75, 1].map((t) => paint(level.low + t * (level.high - level.low))),
+        from: decimal(level.low),
+        to: level.text(level.high),
+      })
     c.domainLegend()
     if (!side) {
       const art = (label: string, marks: Mark[]) =>

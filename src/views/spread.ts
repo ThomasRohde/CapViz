@@ -83,7 +83,7 @@ export const spread = defineView({
           : sums
             ? Math.max(0, Math.min(1, (avg - m.low) / (m.high - m.low || 1)))
             : m.part(group)
-        const fill = c.scale(part)
+        const fill = c.level(m, values.length ? avg : undefined, part)
         const marks: Mark[] = [
           c.label(
             x + 18,

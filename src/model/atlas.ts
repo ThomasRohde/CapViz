@@ -1,3 +1,4 @@
+import { colorOf, readBands } from './bands.js'
 import { guessRole, measureRoles, setRoles } from './roles.js'
 import { ModelError } from './types.js'
 import type {
@@ -148,7 +149,7 @@ const types: readonly string[] = ['number', 'category', 'date', 'series', 'text'
 
 /** Remove a declaration that CapViz cannot use, and tell which one it is. */
 function checked(id: string, d: MeasureInput, issues: Issue[]) {
-  const { type, aggregate, domain, ...rest } = d
+  const { type, aggregate, domain, bands: _, high, ...rest } = d
   const drop = (key: string, value: unknown) => {
     issues.push({
       code: 'invalid-measure',
@@ -157,6 +158,7 @@ function checked(id: string, d: MeasureInput, issues: Issue[]) {
       message: 'The measure ' + id + ' has an unknown ' + key + ': ' + JSON.stringify(value),
     })
   }
+  if (high !== undefined && high !== 'good' && high !== 'bad') drop('high', high)
   const scale = domain?.length === 2 && domain.every(Number.isFinite) && domain[0] < domain[1]
   if (type !== undefined && !types.includes(type)) drop('type', type)
   if (aggregate !== undefined && !Object.hasOwn(combine, aggregate)) drop('aggregate', aggregate)
@@ -169,7 +171,40 @@ function checked(id: string, d: MeasureInput, issues: Issue[]) {
   }
 }
 
+/** The bands of a measure. A form that CapViz cannot use gives an issue, and the measure keeps its scale. */
+function bandsOf(
+  id: string,
+  d: MeasureInput,
+  type: MeasureType,
+  role: string | undefined,
+  issues: Issue[],
+) {
+  if (d.bands === undefined || d.bands === null) return undefined
+  const tell = (text: string) =>
+    issues.push({
+      code: 'invalid-bands',
+      severity: 'warning',
+      id,
+      message: 'The list `bands` of the measure ' + id + ' ' + text,
+    })
+  if (type !== 'number' && type !== 'date') {
+    tell('has no effect, because the measure is not a number')
+    return undefined
+  }
+  const high = d.high === 'good' || d.high === 'bad' ? d.high : undefined
+  const read = readBands(d.bands, role, high)
+  if (typeof read === 'string') {
+    tell(read)
+    return undefined
+  }
+  read.notes.forEach(tell)
+  return read.bands
+}
+
 const given = (v: unknown) => v !== undefined && v !== null && v !== ''
+
+/** A capability that stands at the top level: a root, or a child of the only root. */
+const highest = (raw: Raw, single: boolean) => !raw.parent || (single && !raw.parent.parent)
 
 interface Attribute {
   measure: Measure
@@ -185,6 +220,7 @@ function readAttributes(
   all: Iterable<Raw>,
   declared: Readonly<Record<string, MeasureInput>>,
   issues: Issue[],
+  single: boolean,
 ) {
   const values = new Map<string, unknown[]>()
   const owners = new Map<string, Set<Raw>>()
@@ -194,7 +230,8 @@ function readAttributes(
   }
   for (const raw of all)
     for (const [key, v] of Object.entries(raw.input)) {
-      if (reserved.has(key) || !given(v)) continue
+      // The colour of a domain is not a fact about it.
+      if (reserved.has(key) || !given(v) || (key === 'color' && highest(raw, single))) continue
       if (!values.has(key)) {
         values.set(key, [])
         owners.set(key, new Set())
@@ -238,6 +275,8 @@ function readAttributes(
       coverage: 0,
       declared: id in declared,
     }
+    const bands = bandsOf(id, declared[id] ?? {}, type, role, issues)
+    if (bands) measure.bands = bands
     result.set(id, { measure, scaled: !!d.domain, own, above })
   }
   return result
@@ -277,11 +316,25 @@ function baseOf(input: AtlasInput): Base {
         })
   const { roots, byId } = read(list, issues)
   if (!roots.length) throw new ModelError('empty-model', 'The model has no capabilities')
+  const single = roots.length === 1
+  for (const raw of byId.values())
+    if (given(raw.input.color) && highest(raw, single) && !colorOf(raw.input.color))
+      issues.push({
+        code: 'invalid-color',
+        severity: 'warning',
+        id: raw.id,
+        message:
+          'CapViz does not know the colour ' +
+          JSON.stringify(raw.input.color) +
+          ' of ' +
+          raw.name +
+          '. Write it as #0A3D62',
+      })
   return {
     model: model.roots === list ? model : { ...model, roots: list },
     roots,
     byId,
-    attributes: readAttributes(byId.values(), model.measures ?? {}, issues),
+    attributes: readAttributes(byId.values(), model.measures ?? {}, issues, single),
     issues,
     made: new Map(),
   }
@@ -401,6 +454,7 @@ export class Atlas {
         group: null!,
         implicit: false,
         data: r.input,
+        ...(parent ? {} : { color: colorOf(r.input.color) }),
       }
     }
     const visit = (r: Raw, parent: Node | null, depth: number, domain: Node | null, group: Node | null) => {

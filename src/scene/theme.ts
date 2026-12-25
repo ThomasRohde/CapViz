@@ -24,6 +24,11 @@ export interface Theme {
   scale: readonly string[]
   /** Low to high for money and other pressure. */
   heat: readonly string[]
+  /**
+   * Bad to good, for a measure with limits: dark red, red, orange, amber, yellow and green. The tones also have a
+   * different lightness, so that a reader who does not see red and green can tell them apart.
+   */
+  grades: readonly string[]
   fonts: Fonts
 }
 
@@ -41,6 +46,7 @@ export const light: Theme = {
   members: ['#1F5FA8', '#E36C37', '#F2B632', '#A8325A', '#2F7D4F', '#6B55C9', '#9FB4BC', '#5A4632'],
   scale: ['#E4F0F4', '#B5D4DF', '#7DB2C6', '#3F87A3', '#1C5B78', '#0B3247'],
   heat: ['#FBE9DC', '#F3B287', '#DD7332', '#A64611', '#6B2A08'],
+  grades: ['#7A160F', '#B3261E', '#DE7331', '#EFAA3C', '#F7DF86', '#B7E2BC'],
   fonts: systemFonts,
 }
 
@@ -58,6 +64,7 @@ export const dark: Theme = {
   members: ['#5B9BE0', '#EE8250', '#E9C15A', '#DA6B91', '#58B07C', '#9584E6', '#7E98A3', '#B89B7C'],
   scale: ['#17323F', '#1F4E63', '#2C708A', '#4B98B2', '#8AC4D6', '#DDF1F6'],
   heat: ['#33241C', '#6B3417', '#A9501C', '#E07B38', '#FFC9A0'],
+  grades: ['#C4402F', '#EF6A55', '#F39A5C', '#F6CB6B', '#F6EBB0', '#2B6351'],
   fonts: systemFonts,
 }
 

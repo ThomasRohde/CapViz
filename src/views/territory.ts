@@ -133,7 +133,7 @@ export const territory = defineView({
         const hue = c.color(l)
         const order = groups.filter((q) => q.domain === l.domain).indexOf(l.group)
         const fill = tone
-          ? c.scale(tone.part(l))
+          ? c.paint(tone, l)
           : c.theme.dark
             ? c.tint(hue, [0.08, 0.26, 0.42][order % 3])
             : c.tint(hue, [0.05, 0.28, 0.5][order % 3])

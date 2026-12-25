@@ -183,7 +183,8 @@ export function values(
   }
   const keep = cells.map((v) => v || undefined)
   // An id is a name, not a number: 1.10 is not the same as 1.1.
-  if (idNames.includes(plain(name)) || parentNames.includes(plain(name)) || rank(name)) return keep
+  // The same is true for a colour such as 112233.
+  if ([...idNames, ...parentNames, ...colourNames].includes(plain(name)) || rank(name)) return keep
   const grade = graded.includes(guessRole(name, undefined) ?? '')
   const first = cells.map((v) => {
     if (!v) return undefined
@@ -260,6 +261,7 @@ const idNames = ['id', 'key', 'code', 'ref', 'reference', 'capabilityid', 'capab
 const parentNames = ['parent', 'parentid', 'parentcode', 'parentcapability', 'parentname']
 const labelNames = ['name', 'capability', 'capabilityname', 'businesscapability', 'title']
 const outlineNames = ['level', 'lvl', 'depth', 'tier', 'capabilitylevel', 'hierarchylevel']
+const colourNames = ['color', 'colour']
 const pathNames = ['path', 'fullpath', 'fullname']
 const above =
   /^(business|core|main|top|capability|forretnings?|geschäfts)?(domain|area|category|function|domæne|område|kategori|funktion|domäne|bereich|kategorie)(name|navn)?$/
@@ -688,6 +690,12 @@ function dropRepeats(roots: readonly Draft[]) {
     })
 }
 
+/** The names that a capability uses for a text of its own, such as `Short name`. */
+const ownName = (column: string) => {
+  const p = plain(column)
+  return p === 'shortname' ? 'short' : colourNames.includes(p) ? 'color' : column
+}
+
 /** The attributes of a row, without the words that a capability uses for itself. */
 export function clean(row: Row): Row {
   const about = ['description', 'definition'].flatMap((w) =>
@@ -696,7 +704,7 @@ export function clean(row: Row): Row {
   return Object.fromEntries(
     Object.entries(row)
       .filter(([k, v]) => v !== undefined && !['id', 'name', 'children', '__proto__'].includes(k))
-      .map(([k, v]) => [k === about ? 'description' : plain(k) === 'shortname' ? 'short' : k, v]),
+      .map(([k, v]) => [k === about ? 'description' : ownName(k), v]),
   )
 }
 
