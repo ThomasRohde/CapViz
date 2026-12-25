@@ -140,6 +140,12 @@ export function covered(parts: readonly Part[]) {
   return gap > eps ? sum(parts.map((p) => (p.legs.length ? p.gap : 0))) / gap : 1
 }
 
+/** The part of the gap without a project, in percent. It is 0 or 100 only when that is exactly true. */
+export function openPart(parts: readonly Part[]) {
+  const open = 1 - covered(parts)
+  return open <= eps ? 0 : open >= 1 - eps ? 100 : clamp(Math.round(open * 100), 1, 99)
+}
+
 /** The value in the earlier version. Only the parts that both versions have say something about progress. */
 function beforeOf(now: number | undefined, parts: readonly Part[]) {
   const both = parts.filter((p) => p.now !== undefined && p.before !== undefined)

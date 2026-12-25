@@ -1,4 +1,4 @@
-import { flagHigh, form } from './regatta-plan.js'
+import { buoyOf, flagHigh, form } from './regatta-plan.js'
 import type { Buoy, Lane, Stage } from './regatta-plan.js'
 import { never } from './regatta-course.js'
 import { decimal } from './view.js'
@@ -86,24 +86,26 @@ export function datesOf(
     const before = row.goal - 5,
       // Behind the flag, and behind the place where the boat was, if it went back.
       after = Math.max(row.goal + (row.flag ? hull * 0.32 : 12) + 5, (row.before ?? 0) + 5)
+    // A date starts a little after its buoy, which is larger on a large drawing.
+    const beside = buoyOf(hull) + 3.5
     const buoys = row.buoys.filter((b) => timeOf(b) > time)
     const last = buoys[buoys.length - 1]
     const all = buoys.slice(0, -1).map((b, k) => ({ b, to: Math.min(buoys[k + 1].x - 6, before) }))
-    const putDate = ({ b, to }: (typeof all)[number]) => put(b.x + 6, season.name(timeOf(b)), to)
+    const putDate = ({ b, to }: (typeof all)[number]) => put(b.x + beside, season.name(timeOf(b)), to)
     const own = all.filter(({ b }) => b.stops.some((s) => s.item === chosen))
     own.forEach(putDate)
     // The last date comes before the others, because it is the answer.
     if (last) {
       const text = season.name(timeOf(last))
       const width = c.text.width(text, size, 600)
-      const near = Math.min(before, last.x + 6 + hull * 2 + width)
+      const near = Math.min(before, last.x + beside + hull * 2 + width)
       const { boat } = row
       const { place, time: end } = last.stops[last.stops.length - 1]
       const there = place >= (boat.goal ?? Infinity) - 1e-9
       const from = (buoys.length > 1 ? buoys[buoys.length - 2].x : bow) + 8
-      if (put(last.x + 6, text, near) || (there && put(after, text, edge))) {
+      if (put(last.x + beside, text, near) || (there && put(after, text, edge))) {
         // The date has its place.
-      } else if (!putBefore(from, text, last.x - 6) && !there)
+      } else if (!putBefore(from, text, last.x - beside) && !there)
         put(after, decimal(place) + (end === never ? ', ' : ' in ') + text, edge)
     }
     const { before: old, now } = row.boat

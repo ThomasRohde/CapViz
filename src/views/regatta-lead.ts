@@ -5,7 +5,7 @@ import { mix } from '../scene/color.js'
 import { alive } from './alive.js'
 import { halo } from './parts.js'
 import { buoy, course, drift, flag, ghost, gull, moved, wake, yacht } from './regatta-art.js'
-import { covered, endOf, never, placeAt, windAt, write } from './regatta-course.js'
+import { endOf, never, openPart, placeAt, windAt, write } from './regatta-course.js'
 import { together } from './regatta-plan.js'
 import type { Stage } from './regatta-plan.js'
 import { count } from './view.js'
@@ -95,7 +95,7 @@ export function drawLead({ c, season, plan, sea, step, time, chosen }: Stage): C
       ],
     )
   })
-  const share = Math.round((1 - covered(fleet.parts)) * 100)
+  const share = openPart(fleet.parts)
   const missing = season.planned ? share + '% of the gap has no project' : 'No project is known'
   const wide = c.text.width(missing, small, 700)
   // The last buoy can have words above the course.

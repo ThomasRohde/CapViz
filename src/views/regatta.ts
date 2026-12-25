@@ -23,7 +23,7 @@ import type { Label } from './regatta-dates.js'
 import { placeAt, readSeason, windAt } from './regatta-course.js'
 import type { State } from './regatta-course.js'
 import { drawLead } from './regatta-lead.js'
-import { makePlan } from './regatta-plan.js'
+import { buoyOf, makePlan } from './regatta-plan.js'
 import type { Lane, Row, Stage } from './regatta-plan.js'
 import { notes, tell } from './regatta-tell.js'
 import { count, decimal, defineView } from './view.js'
@@ -36,7 +36,7 @@ export const regatta = defineView({
   family: 'change',
   limit: 110,
   guide:
-    'Each boat is a capability. Its bow is at the maturity now, and its flag is the target. Projects bring it from buoy to buoy: they share the gap equally. A boat with limp sails has a gap and no project.',
+    'Each boat is a capability. Its bow is at the maturity now, and its flag is the target. A buoy is the end of a project. We assume that the projects share a gap equally. Limp sails and dashed lines have no project.',
   aspect: 1.6,
   ground: (t) => seaOf(t).water,
   channels: [
@@ -174,7 +174,7 @@ function scale({ c, plan, sea }: Stage): Child[] {
     return [
       plan.marks.map((v) => {
         const x = plan.at(v, k)
-        const text = decimal(v)
+        const text = v.toLocaleString('en-GB', { maximumFractionDigits: 2 })
         const half = c.text.width(text, size, 600) / 2
         const at = { 'text-anchor': 'middle', 'font-weight': 600, fill: c.quiet }
         return [
@@ -253,7 +253,7 @@ function drawRow(
   const { state, wind } = windAt(season, boat, time)
   const { before } = row
   const from = Math.min(before ?? row.x, row.x)
-  const r = clamp(hull * 0.09, 2.2, 6)
+  const r = buoyOf(hull)
   const mid = y - hull * 0.03
   const ahead = row.buoys.filter((b) => timeOf(b) > time)
   const end = ahead[ahead.length - 1]?.x ?? x
@@ -269,7 +269,7 @@ function drawRow(
     from < x - hull * 0.9 && ghost(from, y, r * 0.62, c.quiet, ground),
     course(x + 1, end, mid, words, { stroke: c.ink, 'stroke-width': 1.4 }),
     course(end + 2, goal, mid, words, {
-      stroke: state === 'calm' ? alert : c.quiet,
+      stroke: season.planned ? alert : c.quiet,
       'stroke-width': 1.3,
       'stroke-dasharray': '1.5 4',
       'stroke-linecap': 'round',
@@ -303,13 +303,25 @@ function legend({ c, season, sea }: Stage) {
   if (states.has('wind')) boat('Its gap has a project', 'wind', 1)
   if (states.has('calm')) boat('No project', 'calm')
   if (states.has('idle')) boat('No project is known', 'idle')
-  if (states.has('arrived')) boat('At the target', 'arrived')
+  const past = season.boats.some((b) => (b.now ?? -Infinity) > (b.goal ?? Infinity))
+  if (states.has('arrived')) boat(past ? 'At the target or past it' : 'At the target', 'arrived')
+  if (season.planned && season.parts.some((p) => p.gap > 0 && !p.legs.length))
+    art(
+      'Part without a project',
+      28,
+      course(1, 28, 13, [], {
+        stroke: c.theme.alert,
+        'stroke-width': 1.8,
+        'stroke-dasharray': '1.5 4',
+        'stroke-linecap': 'round',
+      }),
+    )
   if (season.items.length) art('End of a project', 12, buoy(6, 13, 3.6, sea, c.ink))
   art('Target', 14, flag(3, 20, 20, sea, c.ink))
   // The signs stay the same when the time goes on, so that the water does not move.
   if (season.history || season.moments.length > 1)
     art(
-      season.history ? 'Way since the earlier version' : 'Way since today, when you move the time',
+      season.history ? 'Way since the earlier version' : 'Way since today, at a later time',
       34,
       wake(1, 34, 14, 17, sea),
     )

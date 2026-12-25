@@ -1,7 +1,7 @@
 import type { Item, Node } from '../model/types.js'
 import { sum } from '../scene/geometry.js'
 import { lower } from './parts.js'
-import { covered, digitsFor, endOf, never, placeAt, write } from './regatta-course.js'
+import { covered, digitsFor, endOf, never, openPart, placeAt, write } from './regatta-course.js'
 import type { Boat, Part, Season } from './regatta-course.js'
 import type { Stage } from './regatta-plan.js'
 import { count, decimal, list } from './view.js'
@@ -99,8 +99,10 @@ function ahead(c: Context, season: Season, last: number) {
   const { text } = longest(boats, (b) => placeAt(b, never))
   const { unit } = c.measure('target')
   const then = way(fleet.now!, placeAt(fleet, never)!, unit === '%' ? unit : '')
+  const open = openPart(fleet.parts)
+  const rest = open ? ` ${open}% of the gap has no project.` : ''
   c.find(
-    `${when}, ${what} goes ${then}. The mean target is ${goal}.${text}`,
+    `${when}, ${what} goes ${then}. The mean target is ${goal}.${rest}${text}`,
     boats.filter((b) => b.parts.some((p) => p.legs.length)).map((b) => b.node),
   )
 }
@@ -163,12 +165,12 @@ function alone(c: Context, season: Season, gaps: readonly Part[]) {
       own.map((p) => [p, p.gap * (weight ? (c.atlas.full.number(weight, p.node) ?? 0) : 1)]),
     )
     const top = [...own].sort((a, b) => need.get(b)! - need.get(a)!).slice(0, 3)
-    const all = own.length === gaps.length ? '' : ` of the ${decimal(gaps.length)}`
-    c.find(
-      `No project moves ${decimal(own.length)}${all} capabilities with a gap${levelOf(season)}. ` +
-        `Look first at ${names(top)}.`,
-      nodes,
-    )
+    const level = levelOf(season) ? 'At the lowest level, ' : ''
+    const all =
+      own.length === gaps.length
+        ? `${level ? 'none' : 'None'} of the ${decimal(gaps.length)} capabilities with a gap has a project.`
+        : `${decimal(own.length)} of the ${decimal(gaps.length)} capabilities with a gap have no project.`
+    c.find(`${level}${all} Look first at ${names(top)}.`, nodes)
   }
 }
 
@@ -254,7 +256,6 @@ function factsOf(season: Season, { stops, now, before, parts }: Boat): [string, 
   const last = stops[stops.length - 1]
   if (last) {
     const when = last.time === never ? '' : ' in ' + season.name(last.time)
-    out.push(['Projects', stops.length === 1 ? last.item.name : decimal(stops.length)])
     out.push(['Way', way(now, last.place) + when])
   }
   const gaps = parts.filter((p) => p.gap > 0)

@@ -17,6 +17,9 @@ export const flagHigh = 0.72
 /** The mast of a boat, for a hull with the length 1. The bow is at 0, and the stern is at -1. */
 export const form = { mast: -0.42, high: 1.13 }
 
+/** The radius of a buoy for the length of a hull. */
+export const buoyOf = (hull: number) => clamp(hull * 0.09, 2.2, 6)
+
 export interface Row {
   boat: Boat
   /** The line of the water. */
