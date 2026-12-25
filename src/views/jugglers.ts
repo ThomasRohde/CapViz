@@ -1,4 +1,4 @@
-import { circle, g, line, path } from '../scene/node.js'
+import { circle, g, line, path, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { clamp, sum } from '../scene/geometry.js'
 import { nice } from '../model/atlas.js'
@@ -137,7 +137,7 @@ export const jugglers = defineView({
 
     const [most] = [...p.places].sort((a, b) => b.high - a.high)
     const ruler: Ruler | undefined =
-      q.all.length > 1 && loadOf(most.load, sized) > 1.5 * mean
+      q.all.length > 1 && loadOf(most.load, sized) > 1.5 * mean && (!chosen || chosen === most)
         ? {
             x: most.x + p.width / 2 + Math.min(9, (p.pitch - p.width) / 2),
             top: p.base - most.high,
@@ -171,6 +171,11 @@ export const jugglers = defineView({
             'data-set': 'owner=' + (chosen?.load === load ? 'all' : load.item.id),
             opacity: pale ? 0.45 : null,
           },
+          // The pointer finds the owner also between the lines of the text.
+          rect(x - p.pitch / 2, floor - p.body, p.pitch, p.body + band.height, {
+            fill: t.floor,
+            'fill-opacity': 0,
+          }),
           ...juggler(x, floor, p.body, p.width / 2, t),
           ...caption(c, t, band, {
             x,

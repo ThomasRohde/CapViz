@@ -28,8 +28,6 @@ export interface Loads {
   all: Load[]
   /** What nobody has. */
   free: Ball[]
-  /** Owners in the set without a capability in this part of the model. */
-  idle: Item[]
   /** How the view decides that a capability is weak. */
   rule: Rule | undefined
 }
@@ -119,7 +117,6 @@ export function loadsOf(data: Data, measure: Bound | undefined): Loads {
       return {
         all,
         free: [...balls.values()].filter((b) => !b.owners),
-        idle: set.items.filter((i) => !i.nodes.length),
         rule: weak.rule,
       }
     },
