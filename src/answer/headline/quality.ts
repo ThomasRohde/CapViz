@@ -1,4 +1,684 @@
-import type { Teller } from '../tell.js'
+import type { Item, Node } from '../../model/types.js'
+import { clamp } from '../../scene/geometry.js'
+import { border, lower, month } from '../../views/parts.js'
+import type { Bound } from '../../views/view.js'
+import type { Teller, Telling } from '../tell.js'
+import {
+  a,
+  amount,
+  at,
+  cell,
+  clean,
+  drafts,
+  drawn,
+  every,
+  flat,
+  head,
+  last,
+  limit,
+  mean,
+  same,
+  share,
+  step,
+  stepLimit,
+  sum,
+  top,
+  tops,
+  whole,
+  word,
+} from './help-a.js'
+import type { Draft, Names, Stock } from './help-a.js'
+
+const capital = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
+
+/** The capabilities with both values, and the gap between them. */
+const gapsOf = (s: Stock, now: Bound, target: Bound, nodes = s.leaves) =>
+  nodes.flatMap((node) => {
+    const from = now.of(node),
+      to = target.of(node)
+    // The computer makes 4.2 - 4.2 a very small number sometimes.
+    return from === undefined || to === undefined
+      ? []
+      : [{ node, from, to, gap: Math.round((to - from) * 1e9) / 1e9 }]
+  })
+/** What to say when some capabilities have no value. */
+const some = (n: number, s: Stock, what: string) => (n < s.leaves.length ? ' with ' + what : '')
+
+function below(t: Telling, s: Stock): Draft | undefined {
+  const now = s.measure('now'),
+    target = s.measure('target')
+  const all = gapsOf(s, now, target).sort((x, y) => y.gap - x.gap || x.node.index - y.node.index)
+  if (!all.length) return undefined
+  const far = all.filter((x) => x.gap > 1e-9)
+  const p = s.part(far.length, all.length, some(all.length, s, 'both values'))
+  const label = s.label(now)
+  const how =
+    `The gap is the ${lower(target.label)} minus the ${label}. ${s.count(far.length)} ${far.length === 1 ? 'has' : 'have'} a gap above 0.` +
+    s.notes(t, now, target)
+  const columns = [s.head(now), s.head(target), 'Gap']
+  const rows = (far.length ? far : all).map((x) => ({
+    node: x.node,
+    values: [cell(x.from), cell(x.to), cell(x.gap)],
+  }))
+  if (!far.length) {
+    const q = s.part(all.length, all.length, some(all.length, s, 'both values'))
+    return { text: () => `${q.text} ${q.are} at or above ${q.their} target`, how, columns, rows }
+  }
+  const most = top(far, (x) => x.gap)
+  const size = step(now, most.value)
+  const nodes = far.map((x) => x.node)
+  if (all.length === 1)
+    return {
+      text: (name) => `${name(nodes[0])} is ${size} below its target of ${amount(target, all[0].to)}`,
+      nodes,
+      how,
+      columns,
+      rows,
+    }
+  const mean = s.combined ? 'on average ' : ''
+  return {
+    text:
+      most.all.length === far.length
+        ? () => `${p.text} ${p.are} ${mean}${size} below ${p.their} target`
+        : [
+            most.all.length === 1
+              ? (name) =>
+                  `${p.text} ${p.are} ${mean}below ${p.their} target, and ${name(most.all[0].node)} is ${size} below`
+              : () =>
+                  `${p.text} ${p.are} ${mean}below ${p.their} target, and ${word(most.all.length)} are ${size} below`,
+            () => `${p.text} ${p.are} ${mean}below ${p.their} target`,
+          ],
+    nodes,
+    how,
+    columns,
+    rows,
+  }
+}
+
+const iris: Teller = (t) => {
+  const s = last(t, 'now', 'target')
+  const now = s.measure('now'),
+    target = s.measure('target')
+  const all = gapsOf(s, now, target)
+  if (!all.length) return []
+  const done = all.filter((x) => x.gap <= 1e-9)
+  const p = s.part(done.length, all.length, some(all.length, s, 'both values'))
+  const average = mean(all.map((x) => x.gap))
+  const [, parts] = tops(t)
+  const domains = s.atlas.domains
+    .map((d) => ({ d, own: gapsOf(s, now, target, d.leaves) }))
+    .filter((x) => x.own.length)
+    .map((x) => ({ ...x, gap: mean(x.own.map((g) => g.gap)) }))
+    .sort((x, y) => y.gap - x.gap)
+  const worst = domains.length > 1 && !flat(t) ? top(domains, (x) => x.gap) : undefined
+  const which = `the ${lower(target.label)} minus the ${s.label(now)}`
+  return drafts(t, [
+    below(t, s),
+    !s.drawn && below(t, drawn(t)),
+    worst &&
+      worst.value > 0 &&
+      worst.all.length < 3 && {
+        text: [
+          (name) =>
+            `${name.list(worst.all.map((x) => x.d))} ${worst.all.length === 1 ? 'is' : 'are'} the furthest below target of ${domains.length < s.atlas.domains.length ? `the ${domains.length} ${parts} with both values` : `${domains.length} ${parts}`}: ${step(now, worst.value)} on average`,
+          (name) =>
+            `${name.list(worst.all.map((x) => x.d))} ${worst.all.length === 1 ? 'is' : 'are'} the furthest below target: ${step(now, worst.value)} on average`,
+        ],
+        nodes: worst.all.map((x) => x.d),
+        how:
+          `The mean gap of the ${s.many} in each of the ${parts}. A gap is ${which}.` +
+          s.notes(t, now, target),
+        columns: ['Mean gap', capital(s.many)],
+        rows: domains.map((x) => ({ node: x.d, values: [cell(x.gap), x.own.length] })),
+      },
+    all.length > 1 &&
+      average > 0 && {
+        text: () =>
+          `the ${all.length < s.leaves.length ? s.count(all.length) + ' with both values' : s.many} are ${step(now, average)} below target on average`,
+        how:
+          `The mean of ${all.length === s.leaves.length ? 'all ' : ''}${whole(all.length)} gaps, which are ${step(now, sum(all.map((x) => x.gap)))} together. A gap is ${which}, so it is below 0 for one that is above its target.` +
+          s.notes(t, now, target),
+        columns: [s.head(now), s.head(target), 'Gap'],
+        rows: [...all]
+          .sort((x, y) => y.gap - x.gap)
+          .map((x) => ({ node: x.node, values: [cell(x.from), cell(x.to), cell(x.gap)] })),
+      },
+    done.length > 0 &&
+      done.length < all.length && {
+        text: () => `${p.text} ${p.are} at or above ${p.their} target`,
+        nodes: done.map((x) => x.node),
+        how: `The gap is ${which}. These have no gap.` + s.notes(t, now, target),
+        columns: [s.head(now), s.head(target)],
+        rows: done.map((x) => ({ node: x.node, values: [cell(x.from), cell(x.to)] })),
+      },
+  ])
+}
+
+const spread: Teller = (t) => {
+  const s = last(t, 'value')
+  const m = s.measure('value')
+  if (m.measure.type !== 'number') return []
+  const label = lower(m.label)
+  // The view calls it wide from the same part of the scale.
+  const wide = (m.high - m.low) * 0.36
+  const tellOf = (s: Stock, m: Bound): (Draft | false)[] => {
+    const groups = s.atlas.groups.flatMap((group) => {
+      const list = s.known(m, group.leaves).sort((x, y) => x.value - y.value || x.node.index - y.node.index)
+      if (list.length < 2) return []
+      return [
+        {
+          group,
+          low: list[0],
+          high: list[list.length - 1],
+          range: list[list.length - 1].value - list[0].value,
+          list,
+        },
+      ]
+    })
+    if (!groups.length) return []
+    groups.sort((x, y) => y.range - x.range || x.group.index - y.group.index)
+    const far = groups.filter((x) => x.range >= wide - 1e-9)
+    const most = top(groups, (x) => x.range)
+    const all = s.atlas.groups.length
+    const [one, many] = named(s)
+    const words = s.many.split(' at ')[1]
+    const on = words ? `at ${words}, ` : ''
+    const how =
+      `For each of the ${many}, the highest ${s.label(m)} minus the lowest one. It is wide from ${stepLimit(m, wide)}, which is 36% of the scale.` +
+      s.notes(t, m)
+    const columns = ['Lowest', 'Highest', 'Difference']
+    const rows = (far.length ? far : groups).map((x) => ({
+      node: x.group,
+      values: [cell(x.low.value), cell(x.high.value), cell(x.range)],
+    }))
+    const names = most.all.map((x) => x.group)
+    const [x] = groups
+    const p = far.length === all ? every(all, many) : `${whole(far.length)} of ${whole(all)} ${many}`
+    const lead: Draft = far.length
+      ? {
+          text:
+            all === 1
+              ? (name) =>
+                  `the ${label} in ${name(x.group)} goes from ${amount(m, x.low.value)} to ${amount(m, x.high.value)}`
+              : names.length < 3
+                ? [
+                    (name) =>
+                      `${on}the mean hides a wide spread of ${label} in ${p}, up to ${step(m, most.value)} in ${name.list(names)}`,
+                    () =>
+                      `${on}the mean hides a wide spread of ${label} in ${p}, up to ${step(m, most.value)}`,
+                    () => `${on}the mean hides a wide spread in ${p}, up to ${step(m, most.value)}`,
+                  ]
+                : [
+                    () =>
+                      `${on}the mean hides a wide spread of ${label} in ${p}, up to ${step(m, most.value)}`,
+                    () => `${on}the mean hides a wide spread in ${p}, up to ${step(m, most.value)}`,
+                  ],
+          nodes: far.map((x) => x.group),
+          how,
+          columns,
+          rows,
+        }
+      : {
+          text: most.value
+            ? [
+                () =>
+                  `${on}no ${one} hides a wide spread: the ${label} differs by ${step(m, most.value)} at most`,
+                () => `${on}no ${one} hides a wide spread: ${step(m, most.value)} at most`,
+              ]
+            : () => `in each ${one}, all ${s.many} have the same ${label}`,
+          how,
+          columns,
+          rows,
+        }
+    const alone = most.all.length === 1 && all > 1 && most.value > 0
+    return [
+      lead,
+      alone && {
+        text: [
+          (name) =>
+            `the ${label} in ${name(x.group)} goes from ${amount(m, x.low.value)} in ${name(x.low.node)} to ${amount(m, x.high.value)} in ${name(x.high.node)}`,
+          (name) =>
+            `the ${label} in ${name(x.group)} goes from ${amount(m, x.low.value)} to ${amount(m, x.high.value)}`,
+        ],
+        nodes: [x.group],
+        how:
+          `The ${s.many} in the one of the ${many} with the widest spread. The mean is ${amount(m, mean(x.list.map((v) => v.value)))}.` +
+          s.notes(t, m),
+        columns: [s.head(m)],
+        rows: [...x.list].reverse().map((v) => ({ node: v.node, values: [cell(v.value)] })),
+      },
+    ]
+  }
+  const now = drawn(t)
+  return drafts(t, [...tellOf(s, m), ...(s.drawn ? [] : tellOf(now, now.measure('value')).slice(0, 1))])
+}
+
+/** The word for the groups of an atlas. A domain without groups stands for one itself. */
+function named(s: Stock): [string, string] {
+  const { groups } = s.atlas
+  return groups.every((g) => g.implicit) ? tops(s) : ['group', 'groups']
+}
+
+const garden: Teller = (t) => {
+  const aspects = t.measures('aspects').slice(0, 9)
+  const scales = new Set(aspects.map((x) => x.low + ' ' + x.high)).size
+  const read = (s: Stock) => {
+    const list = s.measures('aspects').slice(0, 9)
+    return s.atlas.groups.flatMap((group) => {
+      const values = list.map((x) => x.of(group)),
+        parts = list.map((x) => x.part(group))
+      if (values.some((v) => v === undefined)) return []
+      const low = Math.min(...(parts as number[]))
+      return [
+        {
+          group,
+          values: values as number[],
+          low: parts.map((p) => same(p!, low)),
+          mean: mean(parts as number[]),
+        },
+      ]
+    })
+  }
+  const about = (s: Stock): Draft | undefined => {
+    const all = read(s)
+    if (!all.length) return undefined
+    const [one, many] = named(s)
+    const counts = aspects.map((x, i) => ({ x, i, n: all.filter((g) => g.low[i]).length }))
+    const most = top(counts, (x) => x.n)
+    if (most.all.length === aspects.length) return undefined
+    const names = most.all.map((x) => x.x.label)
+    const lost = s.atlas.groups.length - all.length
+    const where =
+      all.length === 1
+        ? ''
+        : ` in ${most.value === all.length ? every(all.length, many) : `${whole(most.value)} of ${whole(all.length)} ${many}`}${lost ? ' with all scores' : ''}`
+    const verb = names.length === 1 ? 'has' : 'have'
+    const on = all.filter((g) => g.low[most.all[0].i])
+    return {
+      text: [
+        (name) =>
+          (names.length === 1
+            ? names[0]
+            : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]) +
+          ` ${verb} the lowest score of ${aspects.length} aspects${where || ' in ' + name(all[0].group)}${names.length > 1 && most.value < all.length ? ' each' : ''}`,
+      ],
+      nodes: names.length === 1 ? on.map((g) => g.group) : [],
+      how:
+        `In each ${one}, CapViz looks for the aspect with the lowest score${scales > 1 ? ' on its scale' : ''}. When two are equal, both count.` +
+        (lost
+          ? ` ${whole(lost)} of the ${many} ${lost === 1 ? 'has' : 'have'} no score for one aspect or more.`
+          : ''),
+      columns: aspects.map(head),
+      rows: (names.length === 1 ? on : all).map((g) => ({ node: g.group, values: g.values.map(cell) })),
+    }
+  }
+  const s = drawn(t)
+  const all = read(s)
+  const [, many] = named(s)
+  // One level more, when the picture shows only domains but the model has groups with scores.
+  const deeper = s.combined && s.atlas.groups.every((g) => g.implicit) ? at(t, 3) : s
+  const means = aspects.map((x, i) => ({ x, value: all.length ? mean(all.map((g) => g.values[i])) : 0 }))
+  const low = top(means, (x) => -x.value),
+    high = top(means, (x) => x.value)
+  const worst = all.length ? top(all, (g) => -g.mean) : undefined
+  return drafts(t, [
+    about(s),
+    !deeper.drawn && deeper.atlas.groups.some((g) => !g.implicit) && about(deeper),
+    worst?.all.length === 1 &&
+      all.length > 2 && {
+        text: (name) =>
+          scales > 1
+            ? `${name(worst.all[0].group)} has the lowest mean score of ${whole(all.length)} ${many}`
+            : `${name(worst.all[0].group)} has the lowest mean score of ${whole(all.length)} ${many}: ${amount(aspects[0], mean(worst.all[0].values))}`,
+        nodes: [worst.all[0].group],
+        how: `The mean of the ${aspects.length} aspects for each of the ${many}.`,
+        columns: ['Mean', ...aspects.map(head)],
+        rows: [...all]
+          .sort((x, y) => x.mean - y.mean)
+          .map((g) => ({ node: g.group, values: [cell(mean(g.values)), ...g.values.map(cell)] })),
+      },
+    scales === 1 &&
+      all.length > 1 &&
+      low.all.length === 1 &&
+      high.all.length === 1 &&
+      amount(aspects[0], low.all[0].value) !== amount(aspects[0], high.all[0].value) && {
+        text: () =>
+          `${low.all[0].x.label} has the lowest mean score, ${amount(aspects[0], low.all[0].value)}, and ${high.all[0].x.label} has the highest, ${amount(aspects[0], high.all[0].value)}`,
+        how: `The mean score of each aspect in the ${whole(all.length)} ${many}. These are the lowest and the highest.`,
+        columns: ['Mean score'],
+        rows: [...means]
+          .sort((x, y) => x.value - y.value)
+          .map((x) => ({ name: x.x.label, values: [cell(x.value)] })),
+      },
+  ])
+}
+
+const fog: Teller = (t) => {
+  const s = last(t, 'value', 'assessed')
+  const m = s.measure('value'),
+    age = s.measure('assessed')
+  const plus = Number(t.setting('months')),
+    good = Number(t.setting('good'))
+  // The same border as in the picture, where the fog of an old value covers more than half of it.
+  const clear = (v: number) => clamp(((v + plus) / good - 0.357) / 1.071, 0, 1) < 0.6
+  const label = lower(m.label)
+  const all = s.known(m).map(({ node }) => {
+    const v = age.of(node)
+    return { node, age: v, old: v === undefined || !clear(v) }
+  })
+  if (!all.length) return []
+  const old = all
+    .filter((x) => x.old)
+    .sort((x, y) => (y.age ?? 1e9) - (x.age ?? 1e9) || x.node.index - y.node.index)
+  const none = old.filter((x) => x.age === undefined).length
+  const n = whole(all.length)
+  const months = (v: number) => `${whole(v)} ${v === 1 ? 'month' : 'months'}`
+  const how =
+    `A value is old when its last assessment is ${months(good)} ago or more${plus ? `, ${months(plus)} from ${month(t.atlas.today())}` : ` in ${month(t.atlas.today())}`}.` +
+    (none
+      ? ` ${none === 1 ? 'One value has' : whole(none) + ' values have'} no date, so nobody knows how old.`
+      : '') +
+    s.notes(t, m)
+  const columns = ['Months since the last assessment', s.head(m)]
+  const row = (x: (typeof all)[number]) => ({ node: x.node, values: [cell(x.age), cell(m.of(x.node))] })
+  const values = all.length === 1 ? `the ${label} value` : `${label} values`
+  const mean = s.combined ? 'on average ' : ''
+  const be = plus ? 'will be' : old.length === 1 || !old.length ? 'is' : 'are'
+  const when = plus ? `in ${months(plus)} without new assessments, ` : ''
+  const ends =
+    none === old.length && none
+      ? 'without a date'
+      : none
+        ? `${months(good)} old or more, or without a date`
+        : `${months(good)} old or more`
+  const [, parts] = tops(t)
+  const domains = s.atlas.domains
+    .map((d) => {
+      const own = all.filter((x) => x.node.domain === d)
+      return { d, own: own.length, fresh: own.filter((x) => !x.old).length }
+    })
+    .filter((x) => x.own)
+    .sort((x, y) => x.fresh / x.own - y.fresh / y.own)
+  const least = domains.length > 1 && !flat(t) ? top(domains, (x) => -x.fresh / x.own) : undefined
+  const oldest = old.filter((x) => x.age !== undefined)
+  const first = oldest.length ? top(oldest, (x) => x.age!) : undefined
+  return drafts(t, [
+    {
+      text: !old.length
+        ? all.length === 1
+          ? () => `${when}${values} ${be} less than ${months(good)} old`
+          : () =>
+              `${when}all ${n} ${values} ${plus ? 'will be' : 'are'} ${mean}less than ${months(good)} old`
+        : old.length === all.length
+          ? all.length === 1
+            ? () => `${when}${values} ${be} ${ends}`
+            : () => `${when}all ${n} ${values} ${be} ${mean}${ends}`
+          : [
+              () => `${when}${whole(old.length)} of ${n} ${values} ${be} ${mean}${ends}`,
+              () => `${when}${whole(old.length)} of ${n} values ${be} ${mean}${ends}`,
+            ],
+      nodes: old.map((x) => x.node),
+      how,
+      columns,
+      rows: (old.length ? old : all).map(row),
+    },
+    least &&
+      least.all.length === 1 &&
+      old.length > 0 &&
+      least.all[0].fresh < least.all[0].own && {
+        text: [`${label} values`, 'values'].map(
+          (values) => (name: Names) =>
+            `${when}${least.all[0].fresh ? (2 * least.all[0].fresh < least.all[0].own ? 'only ' : '') + whole(least.all[0].fresh) : 'none'} of the ${whole(least.all[0].own)} ${values} in ${name(least.all[0].d)} ${plus ? 'will be' : least.all[0].fresh > 1 ? 'are' : 'is'} less than ${months(good)} old`,
+        ),
+        nodes: [least.all[0].d],
+        how:
+          `For each of the ${parts}, the values that are less than ${months(good)} old, divided by all its values.` +
+          s.notes(t, m),
+        columns: [`Less than ${months(good)} old`, 'All values', 'Part'],
+        rows: domains.map((x) => ({ node: x.d, values: [x.fresh, x.own, share(x.fresh, x.own)] })),
+      },
+    first &&
+      all.length > 1 &&
+      first.all.length < 3 &&
+      !plus && {
+        text: (name) =>
+          `the oldest ${label} value${first.all.length === 1 ? ' is' : 's are'} for ${name.list(first.all.map((x) => x.node))}, from ${months(Math.floor(first.value))} ago`,
+        nodes: first.all.map((x) => x.node),
+        how:
+          `The time since the last assessment, in ${month(t.atlas.today())}. A part of a month does not count.` +
+          s.notes(t, m),
+        columns,
+        rows: oldest.map(row),
+      },
+  ])
+}
+
+const ladders: Teller = (t) => {
+  const s = drawn(t)
+  const level = s.measure('level')
+  const label = s.label(level)
+  const at = (n: Node) => amount(level, level.of(n)!)
+  const nodes = (test: RegExp) =>
+    t.scene.findings.find((f) => test.test(f.text))?.nodes.flatMap((id) => t.atlas.find(id) ?? []) ?? []
+  const falls = t.links.flatMap((l) => {
+    const strong = level.of(l.to),
+      weak = level.of(l.from)
+    return strong === undefined || weak === undefined || strong <= weak
+      ? []
+      : [{ strong: l.to, weak: l.from }]
+  })
+  const [strong, weak] = nodes(/ is strong at /)
+  const [hub, ...high] = nodes(/ stronger capabilities need /)
+  const [lifted] = nodes(/^The longest ladder takes /)
+  const needs = `A link says that one ${s.one} needs another one. ${whole(falls.length)} of ${whole(t.links.length)} links go to one with a lower ${label}.`
+  const pair = (x: { strong: Node; weak: Node }) => ({
+    node: x.strong,
+    values: [cell(level.of(x.strong)), x.weak.name, cell(level.of(x.weak))],
+  })
+  const columns = [s.head(level), 'Needs', s.head(level)]
+  // What the programmes do is a count, so it looks at the last level.
+  const deep = last(t, 'level', 'target')
+  const target = deep.maybe('target')
+  const set = t.set('programmes')
+  const work = new Map<Node, Item[]>()
+  for (const i of (set && deep.atlas.sets.get(set.id)?.items) ?? [])
+    for (const n of i.nodes) work.set(n, [...(work.get(n) ?? []), i])
+  const low = target ? gapsOf(deep, deep.measure('level'), target).filter((x) => x.gap > 1e-9) : []
+  const busy = low.filter((x) => work.has(x.node))
+  const goal = t.maybe('target')
+  return drafts(t, [
+    strong &&
+      weak && {
+        text: (name) =>
+          `${name(strong)} has ${a(label)} of ${at(strong)}, but it needs ${name(weak)}, which has only ${at(weak)}`,
+        brief: (name) => `${name(strong)} at ${at(strong)} needs ${name(weak)} at ${at(weak)}`,
+        plain: () => `${a(s.one)} with ${a(label)} of ${at(strong)} needs one with only ${at(weak)}`,
+        nodes: [strong, weak],
+        how: `${needs} No step down is larger, when the importance counts too.`,
+        columns,
+        rows: [{ strong, weak }, ...falls.filter((x) => x.strong !== strong || x.weak !== weak)].map(pair),
+      },
+    !falls.length && {
+      text: () =>
+        t.links.some((l) => level.of(l.from) === undefined || level.of(l.to) === undefined)
+          ? `no ${s.one} with a known ${label} needs one with a lower ${label}`
+          : `no ${s.one} needs one with a lower ${label}`,
+      how: needs,
+    },
+    hub && {
+      text: [
+        (name) =>
+          `${whole(high.length)} stronger ${s.many} need ${name(hub)}, which has a ${label} of ${at(hub)}`,
+        (name) => `${whole(high.length)} stronger ${s.many} need ${name(hub)}, which is at ${at(hub)}`,
+      ],
+      nodes: [hub, ...high],
+      how: `The ${s.many} that need ${hub.name} and have a higher ${label}. ${hub.name} has ${at(hub)}.`,
+      columns: [s.head(level)],
+      rows: high
+        .sort((x, y) => level.of(y)! - level.of(x)!)
+        .map((node) => ({ node, values: [cell(level.of(node))] })),
+    },
+    work.size > 0 &&
+      low.length > 1 && {
+        text: () =>
+          busy.length === low.length
+            ? `a programme works on each of the ${deep.count(low.length)} below target`
+            : `a programme works on ${busy.length ? whole(busy.length) : 'none'} of the ${deep.count(low.length)} below target`,
+        nodes: busy.map((x) => x.node),
+        how:
+          `${deep.count(low.length)} have a ${deep.label(deep.measure('level'))} below the target, and ${whole(busy.length)} of them are in ${set!.label}.` +
+          deep.notes(t, deep.measure('level')),
+        columns: [deep.head(level), 'Target', set!.label],
+        rows: busy
+          .sort((x, y) => y.gap - x.gap)
+          .map((x) => ({
+            node: x.node,
+            values: [
+              cell(x.from),
+              cell(x.to),
+              work
+                .get(x.node)!
+                .map((i) => i.name)
+                .join(', '),
+            ],
+          })),
+      },
+    lifted &&
+      goal &&
+      !s.combined && {
+        text: (name) =>
+          `a programme must lift the ${label} of ${name(lifted)} from ${at(lifted)} to ${amount(goal, goal.of(lifted)!)}`,
+        nodes: [lifted],
+        how: `The ${label} now and the target. No other one with a programme has a larger gap.`,
+        columns: [s.head(level), 'Target'],
+        rows: [{ node: lifted, values: [cell(level.of(lifted)), cell(goal.of(lifted))] }],
+      },
+  ])
+}
+
+const circuit: Teller = (t) => {
+  const from = Number(t.setting('border'))
+  const deep = last(t, 'automation', 'ready')
+  const nodes = (test: RegExp) =>
+    t.scene.findings.find((f) => test.test(f.text))?.nodes.flatMap((id) => t.atlas.find(id) ?? []) ?? []
+  const read = (s: Stock) => {
+    const work = s.measure('automation'),
+      ready = s.measure('ready')
+    const all = s.known(work)
+    const wish = border(
+      all.map((x) => x.value),
+      work.low + (work.high - work.low) * 0.6,
+    )
+    // The border of the picture, and then the shortest number that divides them in the same way.
+    const line = work.high - work.low >= 50 ? Math.floor(wish) : wish
+    const much = all.filter((x) => x.value >= line - 1e-9).sort((x, y) => y.value - x.value)
+    const less = all.filter((x) => !much.includes(x)).map((x) => x.value)
+    const high = clean(Math.max(-Infinity, ...less), line)
+    return {
+      s,
+      work,
+      ready,
+      all,
+      high,
+      much,
+      on: much.filter((x) => (ready.of(x.node) ?? -Infinity) >= from),
+    }
+  }
+  const percent = (work: Bound, v: number) => limit(work, v) + (!work.unit && work.high === 100 ? '%' : '')
+  const about = ({ s, work, ready, all, high, much, on }: ReturnType<typeof read>): Draft | undefined => {
+    if (!much.length) return undefined
+    const p = s.part(much.length, all.length)
+    const parts = work.unit === '%' || work.high === 100
+    const then =
+      much.length === 1
+        ? `, and it is ${on.length ? '' : 'not '}ready`
+        : on.length === much.length
+          ? ', and all of them are ready'
+          : on.length === 0
+            ? ', and none of them is ready'
+            : `, and ${whole(on.length)} of them ${on.length === 1 ? 'is' : 'are'} ready`
+    const line = `${a(s.label(ready))} of ${limit(ready, from)} or more`
+    return {
+      text: parts
+        ? [
+            ...(all.length === 1
+              ? [
+                  (name: Names) =>
+                    `AI can do ${percent(work, all[0].value)} of the work in ${name(all[0].node)}${then}`,
+                ]
+              : []),
+            () => `AI can do ${percent(work, high)} or more of the work in ${p.text}${then}`,
+            () =>
+              `AI can do ${percent(work, high)} or more of the work in ${p.text}${then.replace(' of them', '')}`,
+            () => `AI can do ${percent(work, high)} or more of the work in ${p.text}`,
+          ]
+        : () => `${p.text} ${p.have} ${a(lower(work.label))} of ${limit(work, high)} or more${then}`,
+      nodes: much.map((x) => x.node),
+      how:
+        `Ready means ${line}. ${whole(on.length)} of the ${s.count(much.length)} ${on.length === 1 ? 'has' : 'have'} it.` +
+        s.notes(t, work, ready),
+      columns: [s.head(work), s.head(ready), 'Ready'],
+      rows: much.map((x) => ({
+        node: x.node,
+        values: [cell(x.value), cell(ready.of(x.node)), on.includes(x) ? 'yes' : 'no'],
+      })),
+    }
+  }
+  const now = drawn(t)
+  const { work, ready, all, on } = read(now)
+  if (!all.length) return []
+  const best = nodes(/^Start with /),
+    [wait] = nodes(/^(Not yet: |Improve )/)
+  const weight = t.maybe('weight')
+  // Another one can be equal to the last of the best ones, and then this choice is not better than that one.
+  const equal = (x: Node, y: Node) =>
+    work.of(x) === work.of(y) && (!weight || weight.of(x) === weight.of(y)) && ready.of(x) === ready.of(y)
+  const clear = on.every((x) => best.includes(x.node) || !best.some((b) => equal(b, x.node)))
+  const least = best.length ? Math.floor(Math.min(...best.map((n) => work.of(n)!)) + 1e-9) : 0
+  const columns = [now.head(work), now.head(ready), ...(weight ? [now.head(weight)] : [])]
+  const row = (node: Node) => ({
+    node,
+    values: [cell(work.of(node)), cell(ready.of(node)), ...(weight ? [cell(weight.of(node))] : [])],
+  })
+  const parts = work.unit === '%' || work.high === 100
+  const level = wait && ready.of(wait)
+  return drafts(t, [
+    about(read(deep)),
+    !deep.drawn && about(read(now)),
+    best.length > 0 &&
+      clear &&
+      all.length > 1 &&
+      parts && {
+        text: [
+          (name) =>
+            `${name.list(best)} ${best.length === 1 ? 'is' : 'are'} ready, and AI can do ${percent(work, least)} or more of the work there`,
+          (name) => `start with AI in ${name.list(best)}`,
+        ],
+        nodes: best,
+        how:
+          `These are ready, and they are the best places to start: much work for AI${weight ? `, and a high ${lower(weight.label)}` : ''}. ${whole(on.length)} ${on.length === 1 ? now.one + ' is' : now.many + ' are'} ready and have much work for AI.` +
+          now.notes(t),
+        columns,
+        rows: [...best, ...on.map((x) => x.node).filter((n) => !best.includes(n))].map(row),
+      },
+    wait &&
+      all.length > 1 &&
+      parts && {
+        text: [
+          (name) =>
+            level === undefined
+              ? `AI can do ${percent(work, Math.round(work.of(wait)!))} of the work in ${name(wait)}, but its ${now.label(ready)} is not known`
+              : `AI can do ${percent(work, Math.round(work.of(wait)!))} of the work in ${name(wait)}, but its ${now.label(ready)} is only ${amount(ready, level)}`,
+        ],
+        nodes: [wait],
+        how:
+          `${wait.name} is not ready, because it needs ${a(now.label(ready))} of ${limit(ready, from)} or more.` +
+          now.notes(t),
+        columns,
+        rows: [row(wait)],
+      },
+  ])
+}
 
 /** The headlines of the views of the family `quality`, by the id of the view. */
-export const quality: Readonly<Record<string, Teller>> = {}
+export const quality: Readonly<Record<string, Teller>> = { iris, spread, garden, fog, ladders, circuit }

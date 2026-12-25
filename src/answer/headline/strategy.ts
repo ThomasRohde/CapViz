@@ -1,4 +1,959 @@
-import type { Teller } from '../tell.js'
+import type { Node } from '../../model/types.js'
+import { floorOf } from '../../views/fortress.js'
+import { brief } from '../../views/fortress-names.js'
+import { lower } from '../../views/parts.js'
+import { paid, slipsOf } from '../../views/receipt-slips.js'
+import type { Bound, Context } from '../../views/view.js'
+import type { Teller, Telling } from '../tell.js'
+import {
+  a,
+  amount,
+  amountName,
+  amounts,
+  cell,
+  clean,
+  divided,
+  drafts,
+  drawn,
+  every,
+  flat,
+  given,
+  half,
+  itemsOf,
+  last,
+  limit,
+  none,
+  same,
+  share,
+  sum,
+  takes,
+  top,
+  tops,
+  whole,
+  word,
+} from './help-a.js'
+import type { Draft, Names, Stock } from './help-a.js'
+
+const capital = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
+/** The capabilities of a finding, by its first words. */
+const told = (t: Telling, test: RegExp) =>
+  t.scene.findings.find((f) => test.test(f.text))?.nodes.flatMap((id) => t.atlas.find(id) ?? []) ?? []
+
+interface Amounts {
+  list: { node: Node; value: number }[]
+  total: number
+}
+const partHead = 'Part of the total'
+
+/** The domain with the most of an amount. */
+function largest(t: Telling, s: Stock, m: Bound, { total }: Amounts): Draft | undefined {
+  const { domains } = s.atlas
+  if (domains.length < 2) return undefined
+  const [, parts] = tops(t)
+  const list = domains
+    .map((d) => ({ d, value: sum(d.leaves.map((l) => m.of(l) ?? 0)) }))
+    .sort((x, y) => y.value - x.value)
+  const { value, all } = top(list, (x) => x.value)
+  const what = amountName(s, m)
+  const n = whole(domains.length)
+  return {
+    text:
+      all.length === domains.length
+        ? () => `each of the ${n} ${parts} ${takes(m, true)} the same part of the ${what}`
+        : all.length < 4
+          ? (name) =>
+              `${name.list(all.map((x) => x.d))} ${takes(m, all.length === 1)} ${share(value, total)} of the ${what}${all.length > 1 ? ' each' : ''}`
+          : () =>
+              `${whole(all.length)} of ${n} ${parts} ${takes(m, false)} ${share(value, total)} of the ${what} each`,
+    plain: () =>
+      `${word(all.length)} of ${n} ${parts} ${takes(m, all.length === 1)} ${share(value, total)} of the ${what}${all.length > 1 ? ' each' : ''}`,
+    nodes: all.length === domains.length ? [] : all.map((x) => x.d),
+    how:
+      `The ${what} of each of the ${n} ${parts}, divided by the total of ${amount(m, total)}. The largest is ${amount(m, value)}.` +
+      s.notes(t, m),
+    columns: [s.head(m), partHead],
+    rows: list.map((x) => ({ node: x.d, values: [cell(x.value), share(x.value, total)] })),
+  }
+}
+
+const territory: Teller = (t) => {
+  const s = drawn(t)
+  const m = s.measure('size')
+  const all = amounts(s, m)
+  if (!all) return []
+  const what = amountName(s, m)
+  const [, parts] = tops(t)
+  const domains = s.atlas.domains.map((d) => ({ d, value: sum(d.leaves.map((l) => m.of(l) ?? 0)) }))
+  domains.sort((x, y) => y.value - x.value)
+  // How few domains have more than half. It says something only when they are a small part of them.
+  let count = 0
+  for (let v = 0; v < all.total / 2 - 1e-9; count++) v += domains[count].value
+  const first = domains.slice(0, count)
+  const before = sum(first.map((x) => x.value))
+  const lead = top(all.list, (x) => x.value)
+  const five = all.list.slice(0, 5)
+  // The model does not say which capability is the largest when it gives the amount at a higher level.
+  const split = divided(s, m)
+  const deep = given(t, 'size') ?? last(t, 'size')
+  const dm = deep.measure('size')
+  const below = amounts(deep, dm)
+  const biggest = below && !deep.drawn ? top(below.list, (x) => x.value) : undefined
+  return drafts(t, [
+    flat(t) ? undefined : largest(t, s, m, all),
+    !flat(t) &&
+      count > 1 &&
+      count <= domains.length / 2 && {
+        text: () =>
+          `${whole(count)} of ${whole(domains.length)} ${parts} ${takes(m, false)} ${share(before, all.total)} of the ${what}`,
+        nodes: first.map((x) => x.d),
+        how:
+          `The largest ${parts} first, until they have half of the total. Together they have ${amount(m, before)} of ${amount(m, all.total)}.` +
+          s.notes(t, m),
+        columns: [s.head(m), partHead],
+        rows: first.map((x) => ({ node: x.d, values: [cell(x.value), share(x.value, all.total)] })),
+      },
+    s.leaves.length >= 15 &&
+      !split &&
+      all.list[4]?.value > all.list[5]?.value && {
+        text: () =>
+          `the five largest ${s.among(all.list.length)} ${takes(m, false)} ${share(sum(five.map((x) => x.value)), all.total)} of the ${what}`,
+        nodes: five.map((x) => x.node),
+        how:
+          `The five largest have ${amount(m, sum(five.map((x) => x.value)))}, and the total is ${amount(m, all.total)}.` +
+          s.notes(t, m),
+        columns: [s.head(m), partHead],
+        rows: five.map((x) => ({ node: x.node, values: [cell(x.value), share(x.value, all.total)] })),
+      },
+    lead.all.length === 1 &&
+      !split &&
+      all.list.length > 1 && {
+        text: [
+          (name) =>
+            `${name(lead.all[0].node)} has the highest ${lower(m.label)} ${s.among(all.list.length)}: ${amount(m, lead.value)}`,
+          (name) => `${name(lead.all[0].node)} has the highest ${what}: ${amount(m, lead.value)}`,
+        ],
+        nodes: [lead.all[0].node],
+        how:
+          `The ${what} of each ${s.one}, the largest first. The total is ${amount(m, all.total)}.` +
+          s.notes(t, m),
+        columns: [s.head(m), partHead],
+        rows: all.list.map((x) => ({ node: x.node, values: [cell(x.value), share(x.value, all.total)] })),
+      },
+    biggest?.all.length === 1 && {
+      text: [
+        (name) =>
+          `${name(biggest.all[0].node)} has the highest ${lower(m.label)} ${deep.among(below!.list.length)}: ${amount(dm, biggest.value)}`,
+        (name) => `${name(biggest.all[0].node)} has the highest ${what}: ${amount(dm, biggest.value)}`,
+      ],
+      nodes: [biggest.all[0].node],
+      how: `The ${what} of each ${deep.one}, the largest first.` + deep.notes(t, dm),
+      columns: [deep.head(dm)],
+      rows: below!.list.slice(0, 12).map((x) => ({ node: x.node, values: [cell(x.value)] })),
+    },
+  ])
+}
+
+/** A border with many decimals says nothing to a reader. */
+const rough = (v: number) => Math.abs(v * 10 - Math.round(v * 10)) > 1e-6
+
+const relief: Teller = (t) => {
+  const read = (s: Stock) => {
+    const m = s.measure('height'),
+      tone = s.measure('color')
+    const list = s.leaves.flatMap((node) => {
+      const value = m.of(node),
+        score = tone.of(node)
+      return value === undefined || score === undefined ? [] : [{ node, value, score }]
+    })
+    const total = sum(list.map((x) => x.value))
+    if (!(total > 0) || list.some((x) => x.value < 0)) return undefined
+    // The border of the view: the value in the middle.
+    const order = [...list].sort((x, y) => x.score - y.score)
+    const middle = order[Math.floor(list.length / 2)].score
+    const weak = list.filter((x) => x.score < middle - 1e-9).sort((x, y) => y.value - x.value)
+    const line = clean(Math.max(-Infinity, ...weak.map((x) => x.score)), middle)
+    const known = s.known(m).length === list.length
+    return { s, m, tone, list, total, line, weak, known }
+  }
+  type Read = NonNullable<ReturnType<typeof read>>
+  const about = ({ s, m, tone, total, line, weak, list, known }: Read): Draft | undefined => {
+    if (!weak.length) return undefined
+    const part = sum(weak.map((x) => x.value))
+    const label = s.label(tone)
+    const what = lower(m.label) + (known ? '' : ' with a known ' + lower(tone.label))
+    return {
+      text: rough(line)
+        ? () =>
+            `the ${s.count(weak.length)} with the lowest ${label} ${takes(m, weak.length === 1)} ${share(part, total)} of the ${what}`
+        : [
+            () =>
+              `${share(part, total)} of the ${what} is in ${s.many} with ${a(label)} below ${limit(tone, line)}`,
+            () =>
+              `${share(part, total)} of the ${what} is where the ${label} is below ${limit(tone, line)}`,
+          ],
+      nodes: weak.map((x) => x.node),
+      how:
+        `${capital(s.part(weak.length, list.length).text)} ${weak.length === 1 ? 'has' : 'have'} ${a(label)} below ${limit(tone, line)}, the value in the middle. They have ${amount(m, part)} of ${amount(m, total)}.` +
+        s.notes(t, m, tone),
+      columns: [s.head(m), s.head(tone), partHead],
+      rows: weak.map((x) => ({
+        node: x.node,
+        values: [cell(x.value), cell(x.score), share(x.value, total)],
+      })),
+    }
+  }
+  const now = read(drawn(t))
+  // Without weak ground there is no answer to the question of this view.
+  if (!now?.weak.length) return []
+  const s = last(t, 'height', 'color')
+  const deep = s.drawn ? now : read(s)
+  const { m, tone, weak, line, total, list } = now
+  const label = now.s.label(tone)
+  const most = weak.length > 1 ? top(weak, (x) => x.value) : undefined
+  const three = [...list].sort((x, y) => y.value - x.value).slice(0, 3)
+  return drafts(t, [
+    deep && about(deep),
+    deep !== now && about(now),
+    most?.all.length === 1 &&
+      !divided(now.s, m) && {
+        text: rough(line)
+          ? [': ' + amount(m, most.value), ''].map(
+              (end) => (name: Names) =>
+                `of the ${now.s.count(weak.length)} with the lowest ${label}, ${name(most.all[0].node)} has the most ${lower(m.label)}${end}`,
+            )
+          : (name) =>
+              `${name(most.all[0].node)} has the most ${lower(m.label)} below ${a(label)} of ${limit(tone, line)}: ${amount(m, most.value)}`,
+        nodes: [most.all[0].node],
+        how:
+          `The ${now.s.many} with ${a(label)} below ${limit(tone, line)}, the one with the most ${lower(m.label)} first.` +
+          now.s.notes(t, m),
+        columns: [now.s.head(m), now.s.head(tone)],
+        rows: weak.map((x) => ({ node: x.node, values: [cell(x.value), cell(x.score)] })),
+      },
+    list.length > 6 &&
+      !divided(now.s, m) &&
+      three[2].value > [...list].sort((x, y) => y.value - x.value)[3].value && {
+        text: () =>
+          `the three largest ${now.s.among(list.length)} ${takes(m, false)} ${share(sum(three.map((x) => x.value)), total)} of the ${lower(m.label)}`,
+        nodes: three.map((x) => x.node),
+        how:
+          `The three largest have ${amount(m, sum(three.map((x) => x.value)))}, and the total is ${amount(m, total)}.` +
+          now.s.notes(t, m),
+        columns: [now.s.head(m), now.s.head(tone), partHead],
+        rows: three.map((x) => ({
+          node: x.node,
+          values: [cell(x.value), cell(x.score), share(x.value, total)],
+        })),
+      },
+  ])
+}
+
+const mobile: Teller = (t) => {
+  const s = drawn(t)
+  const m = s.measure('size'),
+    weight = s.measure('weight')
+  const all = amounts(s, m)
+  const { domains } = s.atlas
+  if (!all || domains.length < 2) return []
+  // The same share as in the picture, where a capability without importance has a very small one.
+  const fair = (nodes: readonly Node[]) => sum(nodes.map((l) => Math.max(0.05, weight.of(l) ?? 0)))
+  const even = fair(s.leaves)
+  const list = domains
+    .map((d) => ({
+      d,
+      load: sum(d.leaves.map((l) => m.of(l) ?? 0)) / all.total,
+      fair: fair(d.leaves) / even,
+    }))
+    .map((x) => ({ ...x, more: x.load - x.fair }))
+    .sort((x, y) => y.more - x.more)
+  const what = amountName(s, m)
+  const [, parts] = tops(t)
+  const name2 = (s.known(weight).length < s.leaves.length ? 'known ' : '') + lower(weight.label)
+  const how =
+    `The ${what} of each of the ${parts}, divided by the total of ${amount(m, all.total)}. The ${name2} is the sum for all its ${s.many}, divided by the sum for all ${whole(s.leaves.length)}.` +
+    s.notes(t, m)
+  const columns = ['Part of ' + lower(m.label), 'Part of ' + name2]
+  const rows = (own: typeof list) =>
+    own.map((x) => ({ node: x.d, values: [share(x.load, 1), share(x.fair, 1)] }))
+  const about = (x: (typeof list)[number], own: typeof list): Draft => ({
+    text: [
+      (name) =>
+        `${name(x.d)} ${takes(m, true)} ${share(x.load, 1)} of the ${what} for ${share(x.fair, 1)} of the ${name2}`,
+      (name) =>
+        `${name(x.d)} ${takes(m, true)} ${share(x.load, 1)} of the ${what} and ${share(x.fair, 1)} of the ${name2}`,
+      (name) =>
+        `${name(x.d)} ${takes(m, true)} ${share(x.load, 1)} of the ${what} for ${share(x.fair, 1)} of the ${name2.replace(/^strategic /, '')}`,
+    ],
+    plain: () =>
+      `one of ${whole(list.length)} ${parts} ${takes(m, true)} ${share(x.load, 1)} of the ${what} for ${share(x.fair, 1)} of the ${name2}`,
+    nodes: [x.d],
+    how,
+    columns,
+    rows: rows(own),
+  })
+  const high = list[0],
+    low = list[list.length - 1]
+  const far = list.filter((x) => Math.abs(x.more) > 0.02)
+  const near = list.length - far.length
+  const wide = Math.max(...list.map((x) => Math.abs(x.more)))
+  const points = Math.ceil(wide * 100 - 1e-9)
+  return drafts(t, [
+    high.more > 0.02 && about(high, list),
+    low.more < -0.02 && about(low, [...list].reverse()),
+    far.length > 1 && {
+      text: () =>
+        `the ${what} matches the ${name2} in ${near ? `only ${whole(near)} of ${whole(list.length)} ${parts}` : none(list.length, parts)}`,
+      nodes: far.map((x) => x.d),
+      how: how + ' They match when the two parts differ by 2 points or less.',
+      columns,
+      rows: rows([...far].sort((x, y) => Math.abs(y.more) - Math.abs(x.more))),
+    },
+    !(high.more > 0.02 || low.more < -0.02) && {
+      text: [
+        () =>
+          `the ${what} follows the ${name2} in ${every(list.length, parts)}, within ${points || 1} ${points > 1 ? 'points' : 'point'}`,
+        () => `the ${what} follows the ${name2} in ${every(list.length, parts)}`,
+      ],
+      how,
+      columns,
+      rows: rows(list),
+    },
+  ])
+}
+
+const sealevel: Teller = (t) => {
+  const level = Number(t.setting('level'))
+  const about = (s: Stock): Draft | undefined => {
+    const m = s.measure('value')
+    const all = s.known(m).sort((x, y) => y.value - x.value || x.node.index - y.node.index)
+    if (!all.length) return undefined
+    const dry = all.filter((x) => x.value > level)
+    if (all.length === 1)
+      return {
+        text: (name) => `${name(all[0].node)} has ${a(s.label(m))} of ${amount(m, all[0].value)}`,
+        nodes: [all[0].node],
+        how:
+          `The value in the model. The level of the market in the picture is ${limit(m, level)}.` +
+          s.notes(t, m),
+        columns: [s.head(m)],
+        rows: [{ node: all[0].node, values: [cell(all[0].value)] }],
+      }
+    const p = s.part(dry.length, all.length)
+    const market = limit(m, level)
+    const lead = m.measure.role === 'advantage' && level > 0
+    const mean = s.combined ? ' on average' : ''
+    return {
+      text: [
+        ...(lead
+          ? [
+              () =>
+                `${p.text} ${dry.length === 1 || !dry.length ? 'stays' : 'stay'} ahead${mean} when the market reaches ${market}`,
+            ]
+          : []),
+        () => `${p.text} ${p.have} ${a(s.label(m))} above ${market}`,
+      ],
+      nodes: dry.map((x) => x.node),
+      how:
+        `The ${s.label(m)} of these is more than ${market}, the level of the market in the picture.` +
+        s.notes(t, m),
+      columns: [s.head(m)],
+      rows: (dry.length ? dry : all).map((x) => ({ node: x.node, values: [cell(x.value)] })),
+    }
+  }
+  const s = last(t, 'value'),
+    now = drawn(t)
+  const m = s.measure('value')
+  const all = s.known(m).sort((x, y) => y.value - x.value || x.node.index - y.node.index)
+  if (!all.length) return []
+  const high = top(all, (x) => x.value)
+  const domains = s.atlas.domains
+    .map((d) => {
+      const own = s.known(m, d.leaves)
+      return { d, all: own.length, dry: own.filter((x) => x.value > level).length }
+    })
+    .filter((x) => x.all)
+  const lost = domains.filter((x) => !x.dry)
+  const [, parts] = tops(t)
+  const p = s.part(high.all.length, all.length)
+  const names = high.all.map((x) => x.node)
+  return drafts(t, [
+    about(s),
+    !s.drawn && about(now),
+    all.length > high.all.length && {
+      text:
+        names.length < 3
+          ? [
+              (name) =>
+                `${name.list(names)} ${names.length === 1 ? 'has' : 'have'} the highest ${s.label(m)} ${s.among(all.length)}: ${amount(m, high.value)}`,
+              (name) =>
+                `${name.list(names)} ${names.length === 1 ? 'has' : 'have'} the highest ${s.label(m)}: ${amount(m, high.value)}`,
+            ]
+          : () => `${p.text} ${p.have} the highest ${s.label(m)}: ${amount(m, high.value)}`,
+      nodes: names,
+      how: `The ${s.label(m)} of each ${s.one}, the highest first.` + s.notes(t, m),
+      columns: [s.head(m)],
+      rows: all
+        .slice(0, Math.max(12, names.length))
+        .map((x) => ({ node: x.node, values: [cell(x.value)] })),
+    },
+    domains.length > 1 &&
+      !flat(t) &&
+      lost.length > 0 &&
+      lost.length < domains.length && {
+        text:
+          lost.length === 1
+            ? (name) => `no ${s.one} in ${name(lost[0].d)} has ${a(s.label(m))} above ${limit(m, level)}`
+            : () =>
+                `${whole(lost.length)} of ${whole(domains.length)} ${parts} have no ${s.one} with ${a(s.label(m))} above ${limit(m, level)}`,
+        nodes: lost.map((x) => x.d),
+        how:
+          `The ${s.many} in each of the ${parts} with ${a(s.label(m))} above ${limit(m, level)}, the level of the market in the picture.` +
+          s.notes(t, m),
+        columns: ['Above the market', capital(s.many)],
+        rows: [...domains]
+          .sort((x, y) => x.dry / x.all - y.dry / y.all)
+          .map((x) => ({ node: x.d, values: [x.dry, x.all] })),
+      },
+  ])
+}
+
+const receipt: Teller = (t) => {
+  const s = drawn(t)
+  const cost = s.measure('cost')
+  const set = t.set('products')!
+  const all = amounts(s, cost)
+  if (!all) return []
+  // The view shares out the money, and this needs the data only.
+  const { slips, loose, users } = slipsOf(
+    t as unknown as Context,
+    cost,
+    set.id,
+    set.items.filter((i) => i.nodes.length),
+  )
+  const things = itemsOf(set)
+  const what = amountName(s, cost)
+  const { total } = all
+  const n = whole(slips.length)
+  const how = `The model does not say how ${things} share a ${s.one}, so each one pays an equal part.`
+  const row = (x: (typeof slips)[number]) => ({
+    name: x.title,
+    values: [cell(x.total), share(x.total, total)],
+  })
+  const columns = [s.head(cost), partHead]
+  const best = top(slips, (x) => x.total)
+  const lines = (x: typeof loose) =>
+    [...x.lines]
+      .sort((p, q) => paid(q) - paid(p))
+      .map((l) => ({ node: l.node, values: [cell(l.amount), share(paid(l), total)] }))
+  const often = users.size ? top([...users], ([, on]) => on.length) : undefined
+  const common = often?.all.map(([l]) => l) ?? []
+  return drafts(t, [
+    slips.length > 0 &&
+      best.value > 0 && {
+        text:
+          slips.length === 1
+            ? () =>
+                `${slips[0].title} costs ${amount(cost, best.value)}, ${share(best.value, total)} of the ${what}`
+            : best.all.length === 1
+              ? [
+                  // An amount without a unit says less than its part of the total.
+                  ...(cost.unit
+                    ? []
+                    : [
+                        () =>
+                          `${best.all[0].title} has the highest cost of ${n} ${things}: ${share(best.value, total)} of the ${what}`,
+                      ]),
+                  () =>
+                    `${best.all[0].title} has the highest cost of ${n} ${things}: ${amount(cost, best.value)}, ${share(best.value, total)} of the ${what}`,
+                  () =>
+                    `of ${n} ${things}, ${best.all[0].title} costs the most: ${amount(cost, best.value)}, ${share(best.value, total)} of the ${what}`,
+                  () =>
+                    `${best.all[0].title} has the highest cost of ${n} ${things}: ${amount(cost, best.value)}`,
+                  () =>
+                    `${best.all[0].title} costs the most of ${n} ${things}: ${amount(cost, best.value)}`,
+                ]
+              : best.all.length === slips.length
+                ? () => `each of the ${n} ${things} costs ${amount(cost, best.value)}`
+                : () =>
+                    `${whole(best.all.length)} of ${n} ${things} have the highest cost, ${amount(cost, best.value)} each`,
+        nodes: best.all.flatMap((x) => x.lines.flatMap((l) => l.node ?? [])),
+        how:
+          `The ${what} of the capabilities of each item in ${set.label}. ${how} The total of the model is ${amount(cost, total)}.` +
+          s.notes(t, cost),
+        columns,
+        rows: slips.map(row),
+      },
+    loose.total > 1e-9 && {
+      text: () =>
+        slips.length === 1
+          ? `${share(loose.total, total)} of the ${what} is not in ${slips[0].title}`
+          : `${share(loose.total, total)} of the ${what} is in ${none(slips.length, things)}`,
+      nodes: loose.lines.flatMap((l) => l.node ?? []),
+      how:
+        `The ${what} that no item of ${set.label} uses is ${amount(cost, loose.total)}, and the total is ${amount(cost, total)}.` +
+        s.notes(t, cost),
+      columns,
+      rows: lines(loose),
+    },
+    loose.total <= 1e-9 && {
+      text: () => `all of the ${what} is in the ${n} ${things}`,
+      how: `Each capability with ${a(what)} is in at least one item of ${set.label}.` + s.notes(t, cost),
+      columns,
+      rows: slips.map(row),
+    },
+    often &&
+      often.value > 1 &&
+      common.length < 4 && {
+        text: [', and they share the cost', ''].map(
+          (end) => (name: Names) =>
+            `${name.list(common)} ${common.length === 1 ? 'is' : 'are'} in ${often.value === slips.length ? every(slips.length, things) : `${often.value} of ${n} ${things}`}${end}`,
+        ),
+        nodes: common,
+        how: `The number of ${things} that have each ${s.one}, and its ${lower(cost.label)}.` + s.notes(t),
+        columns: ['Number of ' + things, s.head(cost)],
+        rows: [...users]
+          .sort((x, y) => y[1].length - x[1].length || x[0].index - y[0].index)
+          .map(([node, on]) => ({ node, values: [on.length, cell(cost.of(node))] })),
+      },
+  ])
+}
+
+const fortress: Teller = (t) => {
+  const border = Number(t.setting('limit'))
+  const read = (s: Stock) => {
+    const lead = s.measure('wall'),
+      value = s.measure('importance')
+    const floor = floorOf(s)
+    const important = s
+      .known(value)
+      .filter((x) => x.value >= floor - 1e-6)
+      .map((x) => ({ node: x.node, value: x.value, lead: lead.of(x.node) }))
+    const open = important
+      .filter((x): x is typeof x & { lead: number } => x.lead !== undefined && x.lead < border)
+      .sort((x, y) => y.value - x.value || x.lead - y.lead || x.node.index - y.node.index)
+    return { s, lead, value, floor, important, open }
+  }
+  type Read = ReturnType<typeof read>
+  const nameOf = (s: Stock, m: Bound) => (s.label(m).startsWith('mean ') ? 'mean ' : '') + lower(brief(m))
+  const columns = ({ s, value, lead }: Read) => [s.head(value), s.head(lead)]
+  const rows = (list: Read['important']) =>
+    list.map((x) => ({ node: x.node, values: [cell(x.value), cell(x.lead)] }))
+  const means = ({ s, value, floor }: Read) =>
+    `Important means that the ${s.label(value)} is ${limit(value, floor)} or more, and ${whole(read(s).important.length)} of ${s.count(s.leaves.length)} have that.`
+  const about = (r: Read): Draft | undefined => {
+    const { s, lead, important, open } = r
+    if (!important.length) return undefined
+    const wall = `${a(nameOf(s, lead))} below ${limit(lead, border)}`
+    const [, parts] = tops(t)
+    const domains = s.atlas.domains.map((d) => ({ d, own: open.filter((x) => x.node.domain === d) }))
+    const { value: n, all } = top(domains, (x) => x.own.length)
+    const p = `${whole(open.length)} important ${open.length === 1 ? s.one : s.many} ${open.length === 1 ? 'has' : 'have'} ${wall}`
+    if (!open.length) {
+      const known = important.filter((x): x is typeof x & { lead: number } => x.lead !== undefined)
+      if (!known.length) return undefined
+      return {
+        text: () => `no important ${s.one} has ${wall}`,
+        how: means(r) + s.notes(t, lead),
+        columns: columns(r),
+        rows: rows([...known].sort((x, y) => x.lead - y.lead)),
+      }
+    }
+    return {
+      text: [
+        ...(all.length === 1 && n > 1 && s.atlas.domains.length > 1 && !flat(t)
+          ? [
+              (name: (n: Node) => string) =>
+                `${p}, and ${n < open.length ? word(n) + ' of them' : n === 2 ? 'both' : 'all of them'} are in ${name(all[0].d)}`,
+              (name: (n: Node) => string) =>
+                `${p}, ${n < open.length ? word(n) : n === 2 ? 'both' : 'all'} in ${name(all[0].d)}`,
+            ]
+          : []),
+        ...(important.length > 1
+          ? [
+              () =>
+                `${whole(open.length)} of ${whole(important.length)} important ${s.many} ${open.length === 1 ? 'has' : 'have'} ${wall}`,
+            ]
+          : []),
+        () => p,
+      ],
+      nodes: open.map((x) => x.node),
+      how: means(r) + ` The limit of the picture is ${limit(lead, border)}.` + s.notes(t, lead),
+      columns: columns(r),
+      rows: rows(open),
+    }
+  }
+  const now = read(drawn(t))
+  const s = last(t, 'wall', 'importance')
+  const [first] = told(t, /^A rival can break in at /)
+  const { lead, value, important } = now
+  const thin = first && lead.of(first)!
+  const little = first && (thin! > 0 ? 'only ' : '') + amount(lead, thin!)
+  const strong = important.filter((x): x is typeof x & { lead: number } => x.lead !== undefined)
+  const best = strong.length > 1 ? top(strong, (x) => x.lead) : undefined
+  return drafts(t, [
+    about(now),
+    first && {
+      text: [
+        (name) =>
+          `${name(first)} has ${a(now.s.label(value))} of ${amount(value, value.of(first)!)}, but ${a(nameOf(now.s, lead))} of ${little}`,
+        (name) => `${name(first)} is important, but has ${a(nameOf(now.s, lead))} of ${little}`,
+      ],
+      nodes: [first],
+      how:
+        'The picture puts this one first: a high importance and a small lead.'.replace(
+          'lead',
+          lower(brief(lead)),
+        ) + now.s.notes(t),
+      columns: columns(now),
+      rows: rows([
+        ...now.open.filter((x) => x.node === first),
+        ...now.open.filter((x) => x.node !== first),
+      ]),
+    },
+    !s.drawn && about(read(s)),
+    best?.all.length === 1 && {
+      text: (name) =>
+        `${name(best.all[0].node)} has the highest ${nameOf(now.s, lead)} of ${whole(strong.length)} important ${now.s.many}: ${amount(lead, best.value)}`,
+      nodes: [best.all[0].node],
+      how: means(now) + now.s.notes(t),
+      columns: columns(now),
+      rows: rows([...strong].sort((x, y) => y.lead - x.lead)),
+    },
+  ])
+}
+
+const orchard: Teller = (t) => {
+  const s = drawn(t)
+  const now = s.measure('now'),
+    target = s.measure('target'),
+    weight = s.maybe('importance'),
+    cost = s.maybe('cost')
+  // Without a weight or a cost, the value of a step is its effort, and no improvement is better than another.
+  if (!weight && !cost) return []
+  const costs = s.leaves.flatMap((l) => cost?.of(l) ?? []).filter((v) => v > 0)
+  const usual = costs.length ? sum(costs) / costs.length : 1
+  const all = s.leaves.flatMap((node) => {
+    const from = now.of(node),
+      to = target.of(node)
+    if (from === undefined || to === undefined || to - from <= 1e-9) return []
+    const gap = to - from
+    return [
+      {
+        node,
+        gap,
+        value: gap * (weight ? (weight.of(node) ?? (weight.low + weight.high) / 2) : 1),
+        effort: gap * (cost ? cost.of(node) || usual : 1),
+      },
+    ]
+  })
+  if (!all.length || all.some((x) => x.effort < 0 || x.value < 0)) return []
+  const value = sum(all.map((x) => x.value)),
+    effort = sum(all.map((x) => x.effort))
+  if (!(value > 0 && effort > 0)) return []
+  const picks = told(t, /^Pick /).flatMap((n) => all.filter((x) => x.node === n))
+  const part = (list: typeof all, size = share) =>
+    `${size(sum(list.map((x) => x.value)), value)} of the value for ${share(sum(list.map((x) => x.effort)), effort)} of the effort`
+  // The best ones by value for each unit of effort, until they give half of the value.
+  const order = [...all].sort((x, y) => y.value / y.effort - x.value / x.effort)
+  const few: typeof all = []
+  for (let have = 0; have < value / 2 && few.length < order.length; ) {
+    have += order[few.length].value
+    few.push(order[few.length])
+  }
+  const how =
+    `The value of an improvement is its gap to the target${weight ? ` times its ${lower(weight.label)}` : ''}, and the effort is the gap${cost ? ` times its ${lower(cost.label)}` : ''}. The total is that of ${whole(all.length)} improvements.` +
+    s.notes(t)
+  const columns = [
+    'Gap',
+    ...(weight ? [s.head(weight)] : []),
+    ...(cost ? [s.head(cost)] : []),
+    'Part of the value',
+    'Part of the effort',
+  ]
+  const rows = (list: typeof all) =>
+    list.map((x) => ({
+      node: x.node,
+      values: [
+        cell(x.gap),
+        ...(weight ? [cell(weight.of(x.node))] : []),
+        ...(cost ? [cell(cost.of(x.node))] : []),
+        share(x.value, value),
+        share(x.effort, effort),
+      ],
+    }))
+  const hard = top(all, (x) => x.effort)
+  const [far] = hard.all
+  const nodes = picks.map((x) => x.node)
+  // An order says something only when the first ones give more than they ask for.
+  const pays = (list: typeof all) =>
+    sum(list.map((x) => x.value)) / value > sum(list.map((x) => x.effort)) / effort + 0.01
+  return drafts(t, [
+    picks.length > 0 &&
+      pays(picks) &&
+      all.length > 1 && {
+        text:
+          picks.length === 1
+            ? (name) => `start with ${name(nodes[0])}: it gives ${part(picks)}`
+            : [
+                (name) => `start with ${name.list(nodes, 2)}: ${part(picks)}`,
+                (name) => `start with ${name(nodes[0])} and ${word(nodes.length - 1)} more: ${part(picks)}`,
+                () => `${whole(picks.length)} improvements give ${part(picks)}`,
+              ],
+        nodes,
+        how,
+        columns,
+        rows: rows(picks),
+      },
+    all.length > 5 &&
+      pays(few) && {
+        text: () =>
+          few.length === 1
+            ? `one of ${whole(all.length)} improvements gives ${part(few)}`
+            : `${whole(few.length)} of ${whole(all.length)} improvements give ${part(few, half)}`,
+        nodes: few.map((x) => x.node),
+        how: `${how} These give the most value for each unit of effort.`,
+        columns,
+        rows: rows(few),
+      },
+    all.length > 5 &&
+      hard.all.length === 1 &&
+      !(cost && divided(s, cost)) &&
+      far.effort / effort > far.value / value && {
+        text: (name) =>
+          `${name(far.node)} needs the most effort, ${share(far.effort, effort)}, and gives ${`only ${share(far.value, value)}`.replace('only less', 'less')} of the value`,
+        nodes: [far.node],
+        how,
+        columns,
+        rows: rows([...all].sort((x, y) => y.effort - x.effort)),
+      },
+  ])
+}
+
+const autumn: Teller = (t) => {
+  const s = drawn(t)
+  const m = s.measure('size'),
+    importance = s.measure('importance'),
+    lead = s.maybe('advantage')
+  const all = amounts(s, m)
+  if (!all) return []
+  // The view tells how well each capability holds, and whether it falls.
+  const hold = new Map<Node, { value: number; falls: boolean }>()
+  for (const l of s.leaves) {
+    const note = t.scene.notes.get(l.id)?.find(([label]) => label === 'Hold')?.[1]
+    if (note) hold.set(l, { value: Number.parseInt(note), falls: note.endsWith('falls') })
+  }
+  const fallen = [...hold].filter(([, h]) => h.falls).map(([l]) => l)
+  const byHold = (x: Node, y: Node) =>
+    hold.get(x)!.value - hold.get(y)!.value || (m.of(y) ?? 0) - (m.of(x) ?? 0)
+  const order = [...hold.keys()].sort(byHold)
+  const cost = (nodes: readonly Node[]) => sum(nodes.map((l) => m.of(l) ?? 0))
+  const what = amountName(s, m)
+  const verb = m.measure.role === 'cost' ? ['costs', 'cost'] : ['has', 'have']
+  const reasons = [
+    'its ' + lower(importance.label),
+    ...(lead ? ['its ' + lower(lead.label)] : []),
+    ...(t.links.length && t.has('links') ? [`the ${s.many} that need it`] : []),
+  ]
+  const how = `Each ${s.one} has a number from 0 to 100, for ${reasons.length > 1 ? `the mean of ${reasons.slice(0, -1).join(', ')} and ${reasons[reasons.length - 1]}` : reasons[0]}. These have the lowest numbers.`
+  const columns = ['Number', s.head(m), s.head(importance), ...(lead ? [s.head(lead)] : [])]
+  const rows = (nodes: readonly Node[]) =>
+    [...nodes].sort(byHold).map((node) => ({
+      node,
+      values: [
+        hold.get(node)!.value,
+        cell(m.of(node)),
+        cell(importance.of(node)),
+        ...(lead ? [cell(lead.of(node))] : []),
+      ],
+    }))
+  const first =
+    order.length > 1 ? order.filter((l) => hold.get(l)!.value === hold.get(order[0])!.value) : []
+  const [, parts] = tops(t)
+  const lost = t.atlas.domains
+    .map((d) => ({ d, on: fallen.filter((l) => l.domain === d) }))
+    .map((x) => ({ ...x, own: cost(x.d.leaves) }))
+    .filter((x) => x.own > 0)
+    .map((x) => ({ ...x, part: cost(x.on) / x.own }))
+    .sort((x, y) => y.part - x.part)
+  const most = lost.length > 2 && !flat(t) ? top(lost, (x) => x.part) : undefined
+  const total = ` Together they have ${amount(m, cost(fallen))} of ${amount(m, all.total)}.`
+  const known =
+    hold.size === s.leaves.length
+      ? ''
+      : ` ${whole(s.leaves.length - hold.size)} have no number, because their values are missing.`
+  return drafts(t, [
+    fallen.length > 0 &&
+      fallen.length < s.leaves.length && {
+        text:
+          fallen.length === 1
+            ? [
+                ...(m.unit
+                  ? [
+                      (name: Names) =>
+                        `${name(fallen[0])} matters the least, and it ${verb[0]} ${amount(m, cost(fallen))}, ${share(cost(fallen), all.total)} of the ${what}`,
+                    ]
+                  : []),
+                (name) =>
+                  `${name(fallen[0])} matters the least, and it ${takes(m, true)} ${share(cost(fallen), all.total)} of the ${what}`,
+              ]
+            : hold.size < s.leaves.length
+              ? () =>
+                  `of ${s.count(hold.size)} with data, the ${whole(fallen.length)} that matter least ${takes(m, false)} ${share(cost(fallen), all.total)} of the ${what}`
+              : [
+                  ...(m.unit
+                    ? [
+                        () =>
+                          `the ${s.count(fallen.length)} that matter least ${verb[1]} ${amount(m, cost(fallen))}, ${share(cost(fallen), all.total)} of the ${what}`,
+                      ]
+                    : []),
+                  () =>
+                    `the ${s.count(fallen.length)} that matter least ${takes(m, false)} ${share(cost(fallen), all.total)} of the ${what}`,
+                ],
+        nodes: fallen,
+        how: how + total + known + s.notes(t, m),
+        columns,
+        rows: rows(fallen),
+      },
+    first.length > 0 &&
+      fallen.length !== 1 &&
+      first.length < Math.min(4, order.length) && {
+        text: [
+          ...(divided(s, m) || !m.unit
+            ? []
+            : [`, and ${verb[first.length === 1 ? 0 : 1]} ${amount(m, cost(first))}`]),
+          '',
+        ].map(
+          (end) => (name: Names) =>
+            `${name.list(first)} ${first.length === 1 ? 'matters' : 'matter'} the least of ${s.count(order.length)}${order.length < s.leaves.length ? ' with data' : ''}${end}`,
+        ),
+        nodes: first,
+        how: how + known + s.notes(t, m),
+        columns,
+        rows: rows(order).slice(0, 12),
+      },
+    most?.all.length === 1 &&
+      most.all[0].on.length > 1 && {
+        text: [
+          (name) =>
+            `${share(cost(most.all[0].on), most.all[0].own)} of the ${what} of ${name(most.all[0].d)} is in the ${whole(fallen.length)} ${s.many} that matter least`,
+          (name) =>
+            `${name(most.all[0].d)} has ${share(cost(most.all[0].on), most.all[0].own)} of its ${what} in ${s.many} that matter least`,
+        ],
+        nodes: most.all[0].on,
+        how:
+          `${how} For each of the ${parts}, this is their ${what}, divided by all its ${what}.` +
+          s.notes(t, m),
+        columns: [s.head(m), 'All of it', 'Part'],
+        rows: lost.map((x) => ({
+          node: x.d,
+          values: [cell(cost(x.on)), cell(x.own), share(cost(x.on), x.own)],
+        })),
+      },
+  ])
+}
+
+/** The least number of them that has half of the total. They come with the largest first. */
+function least(list: Amounts['list'], total: number) {
+  let n = 0
+  for (let v = 0; v < total / 2 - 1e-9; n++) v += list[n].value
+  return n
+}
+
+const balance: Teller = (t) => {
+  const s = drawn(t)
+  const m = s.measure('size')
+  const all = amounts(s, m)
+  if (!all) return []
+  const left = Number(t.setting('left'))
+  const list = all.list.filter((x) => x.value > 0)
+  const heavy = list.slice(0, left)
+  const what = amountName(s, m)
+  const about = (s: Stock, m: Bound, list: Amounts['list'], n: number, total: number): Draft => {
+    const own = sum(list.slice(0, n).map((x) => x.value))
+    const p = s.part(n, list.length, list.length < s.leaves.length ? ` with ${a(lower(m.label))}` : '')
+    const size = half(own, total)
+    return {
+      text:
+        n === 1
+          ? (name) => `${name(list[0].node)} alone ${takes(m, true)} ${size} of the ${what}`
+          : () =>
+              `${p.text} ${m.measure.role === 'cost' ? p.take : p.have} ${size} of ${list.length < s.leaves.length ? 'it' : 'the ' + what}`,
+      nodes: list.slice(0, n).map((x) => x.node),
+      how:
+        `The ${s.many} with the most ${lower(m.label)} first. The first ${whole(n)} have ${amount(m, own)} of ${amount(m, total)}, which is ${share(own, total)}.` +
+        s.notes(t, m),
+      columns: [s.head(m), partHead],
+      rows: list.slice(0, n).map((x) => ({ node: x.node, values: [cell(x.value), share(x.value, total)] })),
+    }
+  }
+  // At the last level, the least number of capabilities that have half.
+  const split = given(t, 'size')
+  const deep = split ?? last(t, 'size')
+  const dm = deep.measure('size')
+  const below = deep.drawn ? undefined : amounts(deep, dm)
+  const few = below?.list.filter((x) => x.value > 0)
+  const domains = s.atlas.domains.map((d) => ({ d, own: heavy.filter((x) => x.node.domain === d) }))
+  const most = top(domains, (x) => x.own.length)
+  // How many of the smallest ones the largest one can pay for.
+  const back = [...list].reverse()
+  let n = 0
+  for (let v = 0; n < back.length - 1 && v + back[n].value < list[0].value - 1e-9; n++) v += back[n].value
+  // The largest ones are clear only when the next one is smaller.
+  const clear = !divided(s, m) && heavy.length < list.length && list[left - 1].value > list[left].value
+  // All of them together have all of the money. Then the number that has half still says something.
+  const mine =
+    list.length > 1 &&
+    about(s, m, list, heavy.length < list.length ? heavy.length : least(list, all.total), all.total)
+  const others = few && few.length > 1 && about(deep, dm, few, least(few, below!.total), below!.total)
+  return drafts(t, [
+    split ? others : mine,
+    split ? mine : others,
+    clear &&
+      heavy.length > 3 &&
+      most.value > 2 &&
+      most.all.length === 1 &&
+      domains.length > 2 &&
+      !flat(t) && {
+        text: (name) =>
+          `${name(most.all[0].d)} has ${most.value === heavy.length ? 'all of' : `${whole(most.value)} of`} the ${whole(heavy.length)} ${s.many} with the most ${lower(m.label)}`,
+        nodes: most.all[0].own.map((x) => x.node),
+        how:
+          `The ${whole(heavy.length)} largest ${s.many} are on the left side of the picture.` +
+          s.notes(t, m),
+        columns: [s.head(m)],
+        rows: most.all[0].own.map((x) => ({ node: x.node, values: [cell(x.value)] })),
+      },
+    n > 2 &&
+      !split &&
+      !same(list[0].value, list[1].value) && {
+        text: [
+          (name) =>
+            `${name(list[0].node)} ${takes(m, true)} more of the ${what} than the ${whole(n)} smallest ${s.many} together`,
+          (name) =>
+            `${name(list[0].node)} ${takes(m, true)} more than the ${whole(n)} smallest ${s.many} together`,
+        ],
+        nodes: [list[0].node, ...back.slice(0, n).map((x) => x.node)],
+        how:
+          `${list[0].node.name} has ${amount(m, list[0].value)}, and the ${whole(n)} smallest have ${amount(m, sum(back.slice(0, n).map((x) => x.value)))} together.` +
+          s.notes(t, m),
+        columns: [s.head(m)],
+        rows: [list[0], ...back.slice(0, n).reverse()].map((x) => ({
+          node: x.node,
+          values: [cell(x.value)],
+        })),
+      },
+  ])
+}
 
 /** The headlines of the views of the family `strategy`, by the id of the view. */
-export const strategy: Readonly<Record<string, Teller>> = {}
+export const strategy: Readonly<Record<string, Teller>> = {
+  territory,
+  relief,
+  mobile,
+  sealevel,
+  receipt,
+  fortress,
+  orchard,
+  autumn,
+  balance,
+}

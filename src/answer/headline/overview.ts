@@ -1,4 +1,693 @@
-import type { Teller } from '../tell.js'
+import type { Item, ItemSet, Node } from '../../model/types.js'
+import { tiesOf } from '../../views/constellations-ties.js'
+import { alike, kin } from '../../views/spectrum-order.js'
+import { border, lower } from '../../views/parts.js'
+import type { Bound } from '../../views/view.js'
+import type { Teller, Telling } from '../tell.js'
+import {
+  amount,
+  at,
+  cell,
+  clean,
+  drafts,
+  drawn,
+  every,
+  exact,
+  flat,
+  focusOf,
+  itemsOf,
+  join,
+  last,
+  limit,
+  none,
+  same,
+  share,
+  step,
+  stepLimit,
+  sum,
+  top,
+  tops,
+  whole,
+  word,
+} from './help-a.js'
+import type { Draft, Stock } from './help-a.js'
+
+/** The part with the most capabilities. `all` counts those at each level, also those that are not visible. */
+function largest(t: Telling, all: boolean): Draft | undefined {
+  const { atlas } = t
+  const { domains } = atlas
+  if (domains.length < 2 || domains.every((d) => !atlas.size(d))) return undefined
+  const inside = (d: Node) => (all ? atlas.size(d) : d.leaves.length)
+  const total = all ? atlas.total : atlas.leaves.length
+  const { value, all: most } = top(domains, inside)
+  const [, parts] = tops(t)
+  const n = whole(domains.length)
+  const end = whole(value) + ' of ' + whole(total) + ' capabilities'
+  const on = all ? ' on all levels' : ''
+  return {
+    text:
+      most.length === domains.length
+        ? () =>
+            domains.length === 2
+              ? `both ${parts} have ${whole(value)} ${value === 1 ? 'capability' : 'capabilities'}`
+              : `each of the ${n} ${parts} has ${whole(value)} ${value === 1 ? 'capability' : 'capabilities'}`
+        : most.length === 1
+          ? [
+              (name) => `${name(most[0])} is the largest of ${n} ${parts}, with ${end}${on}`,
+              (name) => `${name(most[0])} is the largest of ${n} ${parts}, with ${end}`,
+            ]
+          : most.length < 4
+            ? [
+                (name) => `${name.list(most)} are the largest of ${n} ${parts}, with ${end} each`,
+                (name) => `${name.list(most)} are the largest of ${n} ${parts}, with ${whole(value)} each`,
+              ]
+            : () => `${whole(most.length)} of ${n} ${parts} are the largest, with ${end} each`,
+    nodes: most.length === domains.length ? [] : most,
+    how: all
+      ? `The number of capabilities inside each of the ${parts}, at all levels. The ${n} ${parts} are capabilities too, so the total of ${whole(total)} has them as well.`
+      : `The number of capabilities in each of the ${parts}. Together they have ${whole(total)}.`,
+    columns: ['Capabilities'],
+    rows: [...domains].sort((x, y) => inside(y) - inside(x)).map((d) => ({ node: d, values: [inside(d)] })),
+  }
+}
+
+/** How many capabilities there are, and on how many levels. `all` counts each level. */
+function totals(t: Telling, all: boolean): Draft {
+  const { atlas } = t
+  const levels = atlas.levels.length
+  const deep = atlas.with({ level: undefined })
+  const each = Array.from({ length: levels }, (_, i) => deep.nodes.filter((n) => n.depth === i + 1))
+  const focus = focusOf(t)
+  const first = atlas.trail.length
+  const [, parts] = tops(t)
+  const total = all ? atlas.total : atlas.leaves.length
+  const n = `${whole(total)} ${total === 1 ? 'capability' : 'capabilities'}`
+  const domains = atlas.domains.length
+  const groups = each[1]?.filter((x) => x.children.length).length ?? 0
+  const pure = groups === each[1]?.length && domains === each[0].filter((x) => x.children.length).length
+  const more =
+    levels === 1
+      ? all && total > 1
+        ? ', all on one level'
+        : ''
+      : all
+        ? ` on ${levels} levels` +
+          (first || domains < 2
+            ? ''
+            : levels === 3
+              ? pure
+                ? `: ${domains} ${parts}, ${groups} groups and ${each[2].length} below them`
+                : `: ${domains} at level 1, ${each[1].length} at level 2 and ${each[2].length} at level 3`
+              : `, in ${domains} ${parts}`)
+        : domains > 1 && !flat(t)
+          ? ` in ${domains} ${parts}` + (levels === 3 && pure && !first ? ` and ${groups} groups` : '')
+          : ''
+  return {
+    text: focus ? (name) => `${name(focus)} has ${n}${more}` : () => `the model has ${n}${more}`,
+    whole: true,
+    how: all
+      ? 'The number of capabilities at each level, added up.'
+      : 'The number of capabilities at the last level of each part.',
+    columns: ['Capabilities'],
+    rows: all
+      ? each.map((x, i) => ({ name: 'Level ' + (first + i + 1), values: [x.length] }))
+      : atlas.domains.map((d) => ({ node: d, values: [d.leaves.length] })),
+  }
+}
+
+/** The capabilities with the lowest value, or how many have the same value. */
+function lowest(t: Telling, s: Stock, m: Bound): Draft | undefined {
+  const list = s.known(m).sort((x, y) => x.value - y.value || x.node.index - y.node.index)
+  if (list.length < 2) return undefined
+  const label = s.label(m)
+  const low = list.filter((x) => same(x.value, list[0].value))
+  const nodes = low.map((x) => x.node)
+  const value = amount(m, low[0].value)
+  const all = low.length === list.length
+  const have = nodes.length === 1 ? 'has' : 'have'
+  const of = nodes.length === 1 ? ' ' + s.among(list.length) : ''
+  const p = s.part(low.length, list.length)
+  return {
+    text: all
+      ? () => `${p.text} have the same ${label}, ${value}`
+      : low.length < 4
+        ? [
+            (name) => `${name.list(nodes)} ${have} the lowest ${label}${of}: ${value}`,
+            (name) => `${name.list(nodes)} ${have} the lowest ${label}: ${value}`,
+            () => `${p.text} ${p.have} the lowest ${label}: ${value}`,
+          ]
+        : () => `${p.text} ${p.have} the lowest ${label}, ${value}`,
+    nodes: all ? [] : nodes,
+    how:
+      `The ${label} of each ${s.one}, the lowest one first. ${s.count(low.length)} ${p.have} the value ${value}.` +
+      s.notes(t, m),
+    columns: [s.head(m)],
+    rows: list.slice(0, Math.max(low.length, 12)).map((x) => ({ node: x.node, values: [cell(x.value)] })),
+  }
+}
+
+/** The value of a category that most capabilities have. */
+function usual(t: Telling, s: Stock, m: Bound): Draft | undefined {
+  const by = new Map<string, Node[]>()
+  for (const l of s.leaves) {
+    const v = s.atlas.value(m.measure, l)
+    if (v !== undefined) by.set(String(v), [...(by.get(String(v)) ?? []), l])
+  }
+  const total = sum([...by.values()].map((x) => x.length))
+  const list = [...by].sort((x, y) => y[1].length - x[1].length)
+  if (list.length < 2 || list[0][1].length === list[1][1].length) return undefined
+  const label = (v: string) => m.measure.categories.find((c) => c.value === v)?.label ?? v
+  const p = s.part(list[0][1].length, total)
+  return {
+    text: () => `“${label(list[0][0])}” is the most common ${lower(m.label)}: ${p.text}`,
+    nodes: list[0][1],
+    how: `The number of ${s.many} with each value of ${lower(m.label)}.` + s.notes(t),
+    columns: [s.many.replace(/^./, (c) => c.toUpperCase())],
+    rows: list.map(([v, nodes]) => ({ name: label(v), values: [nodes.length] })),
+  }
+}
+
+const map: Teller = (t) => {
+  const all = t.atlas.nodes.length < t.atlas.total && t.combined
+  const m = t.maybe('color')
+  const deep = last(t, 'color')
+  const about = (s: Stock) =>
+    !m || m.measure.type === 'date'
+      ? undefined
+      : m.measure.type === 'category'
+        ? usual(t, s, m)
+        : lowest(t, s, m)
+  return drafts(t, [largest(t, all), about(deep), !deep.drawn && about(drawn(t)), totals(t, all)])
+}
+
+const deep: Teller = (t) => {
+  const { atlas } = t
+  const levels = atlas.levels.length
+  const full = atlas.with({ level: undefined })
+  const each = Array.from({ length: levels }, (_, i) => full.nodes.filter((n) => n.depth === i + 1).length)
+  const { value, all } = top(each, (n) => n)
+  return drafts(t, [
+    totals(t, true),
+    largest(t, true),
+    levels > 3 &&
+      all.length === 1 && {
+        text: () =>
+          `level ${atlas.trail.length + each.indexOf(value) + 1} has the most capabilities: ${whole(value)} of ${whole(atlas.total)}`,
+        how: 'The number of capabilities at each level.',
+        columns: ['Capabilities'],
+        rows: each.map((n, i) => ({ name: 'Level ' + (atlas.trail.length + i + 1), values: [n] })),
+      },
+  ])
+}
+
+/** The capabilities that are important and far from their target, in the way that the word map marks them. */
+function urgent(t: Telling, s: Stock, again = false): Draft | undefined {
+  const size = s.maybe('size'),
+    now = s.maybe('now'),
+    target = s.maybe('target')
+  if (!size || !now || !target || size.measure.role !== 'importance') return undefined
+  const all = s.leaves.flatMap((node) => {
+    const a = now.of(node),
+      b = target.of(node)
+    return a === undefined || b === undefined ? [] : [{ node, a, b, gap: b - a }]
+  })
+  const gaps = all.map((x) => x.gap).filter((v) => v > 0)
+  if (!gaps.length) return undefined
+  const line = border(gaps, (now.high - now.low) / 2)
+  // The shortest number that divides the gaps in the same way as the border of the picture.
+  const wide = clean(Math.max(-Infinity, ...all.map((x) => x.gap).filter((v) => v < line - 1e-9)), line)
+  const from = size.low + 0.75 * (size.high - size.low)
+  const lost = all.length < s.leaves.length
+  const both = all
+    .filter((x) => x.gap >= wide - 1e-9 && (size.part(x.node) ?? 0) >= 0.75)
+    .sort((x, y) => y.gap - x.gap || (size.of(y.node) ?? 0) - (size.of(x.node) ?? 0))
+  if (again && !both.length) return undefined
+  const p = s.part(both.length, s.leaves.length)
+  const far = `${stepLimit(now, wide)} or more below ${p.their} target`
+  const nodes = both.map((x) => x.node)
+  return {
+    text:
+      both.length === 0
+        ? lost
+          ? () =>
+              `of the ${s.count(all.length)} with both values, no important one is ${stepLimit(now, wide)} or more below target`
+          : () => `no important ${s.one} is ${stepLimit(now, wide)} or more below its target`
+        : both.length === 1
+          ? [
+              (name) =>
+                all.length === 1
+                  ? `${name(nodes[0])} is important and ${step(now, both[0].gap)} below its target`
+                  : `${s.among(all.length)}, only ${name(nodes[0])} is both important and ${step(now, both[0].gap)} below target`,
+              (name) => `${name(nodes[0])} is important and ${step(now, both[0].gap)} below its target`,
+            ]
+          : [
+              () => `${s.count(both.length)} with an importance of ${exact(from)} or more are ${far}`,
+              () => `${whole(both.length)} important ${s.many} are ${far}`,
+            ],
+    nodes,
+    how:
+      `Important means that the ${s.label(size)} is ${limit(size, from)} or more. The gap is the target minus the ${s.label(now)}. It counts from ${stepLimit(now, wide)}, as in the picture.` +
+      s.notes(t, size, now, target),
+    columns: [s.head(size), s.head(now), s.head(target), 'Gap'],
+    rows: both.map((x) => ({
+      node: x.node,
+      values: [cell(size.of(x.node)), cell(x.a), cell(x.b), cell(x.gap)],
+    })),
+  }
+}
+
+const wordmap: Teller = (t) => {
+  const s = last(t, 'size', 'now', 'target')
+  const size = t.maybe('size')
+  const highest = (): Draft | undefined => {
+    const deep = last(t, 'size')
+    const m = deep.maybe('size')
+    if (!m) return undefined
+    const list = deep.known(m).filter((x) => x.value >= m.high - 1e-9)
+    if (!list.length) return undefined
+    const p = deep.part(list.length, deep.known(m).length)
+    return {
+      text:
+        list.length === 1 && deep.leaves.length > 1
+          ? (name) =>
+              `${name(list[0].node)} has the highest ${deep.label(m)} ${deep.among(deep.known(m).length)}: ${limit(m, m.high)}`
+          : () => `${p.text} ${p.have} the highest ${deep.label(m)}, ${limit(m, m.high)}`,
+      nodes: list.map((x) => x.node),
+      how: `The ${deep.label(m)} goes from ${limit(m, m.low)} to ${limit(m, m.high)}.` + deep.notes(t, m),
+      columns: [deep.head(m)],
+      rows: list.map((x) => ({ node: x.node, values: [cell(x.value)] })),
+    }
+  }
+  return drafts(t, [
+    urgent(t, s),
+    !s.drawn && urgent(t, drawn(t), true),
+    size?.measure.aggregate === 'mean' && highest(),
+    totals(t, t.combined),
+  ])
+}
+
+const withNodes = (s: Stock, id: string) => s.atlas.sets.get(id)?.items.filter((i) => i.nodes.length) ?? []
+
+const periodic: Teller = (t) => {
+  const set = t.set('products')
+  const s = last(t, 'products')
+  const items = set ? withNodes(s, set.id) : []
+  if (!set || !items.length) return drafts(t, [totals(t, t.combined)])
+  const item = items.find((i) => i.id === t.setting('product')) ?? items[0]
+  const uses = new Map<Node, Item[]>()
+  for (const i of items) for (const n of i.nodes) uses.set(n, [...(uses.get(n) ?? []), i])
+  const shared = item.nodes.filter((n) => uses.get(n)!.length > 1)
+  const things = itemsOf(set)
+  const has = ['products', 'journeys'].includes(set.role ?? '') ? 'uses' : 'has'
+  const also =
+    items.length < 2
+      ? ''
+      : shared.length === 0
+        ? `, and none of them is in other ${things}`
+        : shared.length === item.nodes.length
+          ? `, and all of them are also in other ${things}`
+          : `, and ${whole(shared.length)} of them ${shared.length === 1 ? 'is' : 'are'} also in other ${things}`
+  const others = (n: Node) =>
+    uses
+      .get(n)!
+      .filter((i) => i !== item)
+      .map((i) => i.name)
+  const often = top([...uses], ([, on]) => on.length)
+  const most = often.all.map(([n]) => n).sort((x, y) => x.index - y.index)
+  const free = s.leaves.filter((l) => !uses.has(l))
+  const n = whole(items.length)
+  const p = s.part(free.length, s.leaves.length)
+  return drafts(t, [
+    {
+      text:
+        item.nodes.length === 1
+          ? (name) => `${item.name} ${has} one ${s.one}: ${name(item.nodes[0])}`
+          : [
+              () => `${item.name} ${has} ${s.count(item.nodes.length)}${also}`,
+              () => `${item.name} ${has} ${s.count(item.nodes.length)}`,
+            ],
+      nodes: item.nodes,
+      how:
+        `The ${s.many} that the model gives for ${item.name}, and the other ${things} that have them.` +
+        s.notes(t),
+      columns: ['Also in'],
+      rows: [...item.nodes]
+        .sort((x, y) => others(y).length - others(x).length || x.index - y.index)
+        .map((node) => ({ node, values: [others(node).join(', ') || 'none'] })),
+    },
+    often.value > 1 && {
+      text:
+        often.value === items.length
+          ? most.length < 4
+            ? (name) =>
+                `${name.list(most)} ${most.length === 1 ? 'is' : 'are'} in ${every(items.length, things)}`
+            : () => `${s.part(most.length, s.leaves.length).text} are in ${every(items.length, things)}`
+          : most.length < 4
+            ? (name) =>
+                `${name.list(most)} ${most.length === 1 ? 'is' : 'are'} in the most ${things}: ${often.value} of ${n}`
+            : () =>
+                `${s.part(most.length, s.leaves.length).text} are in ${often.value} of ${n} ${things}, and none is in more`,
+      nodes: most,
+      how:
+        `The number of ${things} that have each of the ${s.many}. The highest number is ${often.value}.` +
+        s.notes(t),
+      columns: [things.replace(/^./, (c) => c.toUpperCase())],
+      rows: [...uses]
+        .sort((x, y) => y[1].length - x[1].length || x[0].index - y[0].index)
+        .slice(0, Math.max(12, most.length))
+        .map(([node, on]) => ({ node, values: [on.length] })),
+    },
+    free.length > 0 && {
+      text: () =>
+        items.length === 1
+          ? `${p.text} ${p.are} not in ${item.name}`
+          : `${p.text} ${p.are} in ${none(items.length, things)}`,
+      nodes: free,
+      how: `The ${s.many} that no item of ${set.label} has.` + s.notes(t),
+      rows: free.map((node) => ({ node, values: [] })),
+    },
+  ])
+}
+
+/** A capability has an owner, but it is in a unit. */
+const owned = (set: ItemSet) => /owner/i.test(set.label)
+
+const patchwork: Teller = (t) => {
+  const set = t.set('units')!
+  const s = last(t, 'units')
+  const items = s.atlas.sets.get(set.id)!.items
+  const busy = withNodes(s, set.id)
+  const things = itemsOf(set)
+  const owners = new Map<Node, Item[]>(s.leaves.map((l) => [l, []]))
+  for (const i of items) for (const n of i.nodes) owners.get(n)?.push(i)
+  const all = s.leaves.length
+  const on = (test: (n: number) => boolean) => s.leaves.filter((l) => test(owners.get(l)!.length))
+  const two = on((n) => n > 1),
+    one = on((n) => n === 1),
+    free = on((n) => !n)
+  const often = top(s.leaves, (l) => owners.get(l)!.length)
+  const rows = (nodes: readonly Node[]) =>
+    [...nodes]
+      .sort((x, y) => owners.get(y)!.length - owners.get(x)!.length || x.index - y.index)
+      .map((node) => ({
+        node,
+        values: [owners.get(node)!.length, join(owners.get(node)!.map((i) => i.name))],
+      }))
+  const how =
+    `The model gives the ${s.many} of each item in ${set.label}. This counts the items of each one.` +
+    s.notes(t)
+  const columns = ['Number of ' + things, set.label]
+  const p = s.part(two.length, all),
+    q = s.part(one.length, all),
+    r = s.part(free.length, all)
+  const large = top(busy, (i) => i.nodes.length)
+  const own = owned(set)
+  const verb = (q: typeof p) => (own ? q.have : q.are + ' in')
+  const and = (n: number) => (own ? (n === 1 ? 'has' : 'have') : n === 1 ? 'is in' : 'are in')
+  return drafts(t, [
+    two.length
+      ? {
+          text:
+            all === 1
+              ? (name) => `${name(two[0])} ${verb(p)} ${word(often.value)} ${things}`
+              : often.value === 2
+                ? [
+                    () => `${p.text} ${verb(p)} two ${things}, and none ${and(1)} more`,
+                    () => `${p.text} ${verb(p)} two ${things}`,
+                  ]
+                : often.all.length === two.length
+                  ? () => `${p.text} ${verb(p)} ${word(often.value)} ${things}`
+                  : [
+                      () =>
+                        `${p.text} ${verb(p)} two or more ${things}, and ${word(often.all.length)} ${and(often.all.length)} ${word(often.value)}`,
+                      () => `${p.text} ${verb(p)} two or more ${things}`,
+                    ],
+          nodes: two,
+          how,
+          columns,
+          rows: rows(two),
+        }
+      : one.length > 0 && {
+          text: () =>
+            busy.length === 1
+              ? `${q.text} ${q.are} in one item of ${set.label}: ${busy[0].name}`
+              : `${q.text} ${verb(q)} one of the ${things} only, and none ${and(1)} more`,
+          nodes: one,
+          how,
+          columns,
+          rows: rows(one),
+        },
+    free.length > 0 && {
+      text: () =>
+        items.length === 1
+          ? `${r.text} ${r.are} not in ${items[0].name}`
+          : `${r.text} ${verb(r)} ${items.length === 2 ? 'neither of the 2' : 'none of the'} ${things}`,
+      nodes: free,
+      how,
+      columns,
+      rows: rows(free),
+    },
+    two.length > 0 &&
+      one.length > 0 && {
+        text: () => `${q.text} ${verb(q)} only one of the ${things}`,
+        nodes: one,
+        how,
+        columns,
+        rows: rows(one),
+      },
+    busy.length > 1 &&
+      large.all.length === 1 && {
+        text: () =>
+          large.value === all
+            ? `${large.all[0].name} has ${every(all, s.many)}`
+            : `${large.all[0].name} has the most ${s.many}: ${whole(large.value)} of ${whole(all)}`,
+        nodes: large.all[0].nodes,
+        how:
+          `The number of ${s.many} of each item in ${set.label}. One can be in more than one item.` +
+          s.notes(t),
+        columns: [s.many.replace(/^./, (c) => c.toUpperCase())],
+        rows: [...busy]
+          .sort((x, y) => y.nodes.length - x.nodes.length)
+          .map((i) => ({ name: i.name, values: [i.nodes.length] })),
+      },
+  ])
+}
+
+const constellations: Teller = (t) => {
+  const s = drawn(t)
+  const ties = tiesOf(t)
+  if (!ties.length) return []
+  const [, parts] = tops(t)
+  const domains = t.atlas.domains.length
+  // The groups of the sky come from a method with many steps, so the picture tells which one it is.
+  const found = t.scene.findings.find((f) => f.text.startsWith('One group of'))
+  const wide = found?.nodes.flatMap((id) => t.atlas.find(id) ?? []) ?? []
+  const from = new Set(wide.map((n) => n.domain))
+  const strength = (list: typeof ties) => sum(list.map((x) => x.weight))
+  const cross = ties.filter((x) => x.a.domain !== x.b.domain)
+  const strong = cross.length ? top(cross, (x) => x.weight) : undefined
+  const tied = new Set(ties.flatMap((x) => [x.a, x.b]))
+  const free = s.leaves.filter((l) => !tied.has(l))
+  const own = (n: Node) =>
+    sum(
+      ties
+        .filter((x) => (x.a === n && wide.includes(x.b)) || (x.b === n && wide.includes(x.a)))
+        .map((x) => x.weight),
+    )
+  const source = `A tie is a link between two ${s.many}, or a journey, product, programme or system that has both.`
+  const p = s.part(free.length, s.leaves.length)
+  return drafts(t, [
+    from.size > 1 && {
+      text: flat(t)
+        ? [
+            (name) =>
+              `${whole(wide.length)} of ${s.count(s.leaves.length)} belong together, among them ${name(wide[0])} and ${name(wide[1])}`,
+            () => `${whole(wide.length)} of ${s.count(s.leaves.length)} belong together`,
+          ]
+        : [
+            (name) =>
+              `${s.count(wide.length)} from ${from.size} ${parts} belong together, among them ${name(wide[0])} and ${name(wide[1])}`,
+            () =>
+              `${s.count(wide.length)} from ${from.size === domains ? every(domains, parts) : `${from.size} of the ${domains} ${parts}`} belong together`,
+          ],
+      nodes: wide,
+      how: `${source} CapViz puts those with more ties inside than outside into one group, and this group is from the most ${parts}.`,
+      columns: [
+        parts.replace(/^./, (c) => c.toUpperCase()).replace(/s$/, ''),
+        'Strength of the ties in the group',
+      ],
+      rows: wide
+        .map((node) => ({ node, values: [node.domain.name, cell(own(node))] }))
+        .sort((x, y) => (y.values[1] as number) - (x.values[1] as number)),
+    },
+    !flat(t) &&
+      cross.length > 0 &&
+      cross.length < ties.length && {
+        text: [
+          () =>
+            `${share(strength(cross), strength(ties))} of all ties between ${s.many}, by strength, join two different ${parts}`,
+          () =>
+            `${share(strength(cross), strength(ties))} of all ties, by strength, join two different ${parts}`,
+        ],
+        how: `${source} The strength of the ties between two ${parts} is divided by the strength of all ties.`,
+        columns: ['Ties', 'Strength'],
+        rows: [
+          { name: `Between two ${parts}`, values: [cross.length, cell(strength(cross))] },
+          {
+            name: 'Inside one',
+            values: [ties.length - cross.length, cell(strength(ties) - strength(cross))],
+          },
+        ],
+      },
+    !flat(t) &&
+      cross.length > 0 &&
+      cross.length === ties.length && {
+        text: () => `every tie between two ${s.many} joins two different ${parts}`,
+        how: source,
+        columns: ['Ties'],
+        rows: [{ name: `Between two ${parts}`, values: [ties.length] }],
+      },
+    strong?.all.length === 1 && {
+      text: (name) =>
+        `${name(strong.all[0].a)} and ${name(strong.all[0].b)} have the strongest tie${flat(t) ? '' : ` across two ${parts}`}`,
+      nodes: [strong.all[0].a, strong.all[0].b],
+      how: `${source} It is stronger when they share more of them.`,
+      columns: ['With', 'Strength', 'Shared items'],
+      rows: [...cross]
+        .sort((x, y) => y.weight - x.weight)
+        .slice(0, 5)
+        .map((x) => ({ node: x.a, values: [x.b.name, cell(x.weight), x.items.length] })),
+    },
+    free.length > 0 && {
+      text: () => `${p.text} ${p.have} no tie to another one`,
+      nodes: free,
+      how: source,
+      rows: free.map((node) => ({ node, values: [] })),
+    },
+  ])
+}
+
+const spectrum: Teller = (t) => {
+  const id = String(t.setting('strips') ?? t.set('set')!.id)
+  const set = t.atlas.sets.get(id)!
+  const s = at(t, t.atlas.deepest({ set: id }))
+  const items = withNodes(s, id)
+  const things = itemsOf(set)
+  if (items.length < 2) return []
+  const { best, with: near, uses } = kin(items)
+  const pairs = best.flatMap((b, i) => (near[i] < 0 ? [] : [{ i, j: near[i], share: b }]))
+  const out: (Draft | false)[] = []
+  const shared = (list: readonly Item[]) =>
+    list[0].nodes.filter((l) => list.every((i) => i.nodes.includes(l)))
+  const n = whole(items.length)
+  const be = (k: number) => (owned(set) ? (k === 1 ? 'has' : 'have') : k === 1 ? 'is in' : 'are in')
+  if (!pairs.length)
+    out.push({
+      text: () =>
+        items.length === 2
+          ? `${join(items.map((i) => i.name))} have no ${s.one} in common`
+          : `no two of the ${n} ${things} have a ${s.one} in common`,
+      how:
+        `The number of ${s.many} of each item in ${set.label}. Each one is in one item only.` + s.notes(t),
+      columns: [s.many.replace(/^./, (c) => c.toUpperCase())],
+      rows: items.map((i) => ({ name: i.name, values: [i.nodes.length] })),
+    })
+  else {
+    const most = top(pairs, (x) => x.share)
+    // The picture takes the pair with the most capabilities, when more than one pair has the same part.
+    const { i, j } = most.all.reduce((x, y) => (items[y.i].nodes.length > items[x.i].nodes.length ? y : x))
+    const twins =
+      most.value > 0.9999
+        ? items.filter((x) => alike(new Set(items[i].nodes), new Set(x.nodes)) > 0.9999)
+        : [items[Math.min(i, j)], items[Math.max(i, j)]]
+    const both = shared(twins)
+    const all = new Set(twins.flatMap((x) => x.nodes)).size
+    const names = twins.length < 4 ? join(twins.map((x) => x.name)) : `${twins.length} of ${n} ${things}`
+    out.push({
+      text:
+        most.value > 0.9999
+          ? both.length === 1
+            ? [
+                (name) => `${names} have the same ${s.one}: ${name(both[0])}`,
+                (name) => `${names} have only ${name(both[0])}`,
+              ]
+            : () => `${names} have the same ${s.count(both.length)}`
+          : [
+              () =>
+                `${names} share ${share(both.length, all)} of their ${s.many}: ${both.length} of ${all}`,
+              () => `${names} share ${both.length} of ${s.count(all)}`,
+            ],
+      nodes: both,
+      how:
+        `${names} have ${s.count(all)} together, and ${both.length} of them ${both.length === 1 ? 'is' : 'are'} in ${twins.length === 2 ? 'both' : 'each one'}.` +
+        s.notes(t),
+      rows: both.map((node) => ({ node, values: [] })),
+    })
+    const often = top([...uses], ([, k]) => k)
+    const common = often.all.map(([l]) => l).sort((x, y) => x.index - y.index)
+    out.push({
+      text:
+        often.value === items.length
+          ? common.length < 3
+            ? (name) => `${name.list(common)} ${be(common.length)} ${every(items.length, things)}`
+            : () => `${s.part(common.length, s.leaves.length).text} ${be(2)} ${every(items.length, things)}`
+          : common.length < 3
+            ? (name) =>
+                `${name.list(common)} ${be(common.length)} the most ${things}: ${often.value} of ${n}`
+            : () =>
+                `${s.part(common.length, s.leaves.length).text} ${be(2)} ${often.value} of ${n} ${things}, and none ${be(1)} more`,
+      nodes: common,
+      how:
+        `The number of items in ${set.label} that have each one. The highest number is ${often.value}.` +
+        s.notes(t),
+      columns: ['Number of ' + things],
+      rows: [...uses]
+        .sort((x, y) => y[1] - x[1] || x[0].index - y[0].index)
+        .slice(0, Math.max(12, common.length))
+        .map(([node, k]) => ({ node, values: [k] })),
+    })
+    const least = top(best, (b) => -b)
+    const alone = best.flatMap((b, k) => (same(b, -least.value) ? [items[k]] : []))
+    if (items.length > 2 && alone.length === 1)
+      out.push({
+        text: () =>
+          least.value === 0
+            ? `${alone[0].name} has no ${s.one} in common with the other ${things}`
+            : `${alone[0].name} has the least in common with other ${things}: ${share(-least.value, 1)} at most`,
+        nodes: alone[0].nodes,
+        how:
+          `For each item in ${set.label}, the largest part of its ${s.many} that it shares with one other item. The part is what both have, divided by what one or the other has.` +
+          s.notes(t),
+        columns: ['Most in common with', 'Part'],
+        rows: items
+          .map((x, k) => ({ x, k }))
+          .sort((x, y) => best[x.k] - best[y.k])
+          .map(({ x, k }) => ({
+            name: x.name,
+            values: [items[near[k]]?.name ?? 'none', share(best[k], 1)],
+          })),
+      })
+    const free = s.leaves.filter((l) => !uses.has(l))
+    const p = s.part(free.length, s.leaves.length)
+    out.push(
+      free.length > 0 && {
+        text: () => `${p.text} ${be(free.length)} ${none(items.length, things)}`,
+        nodes: free,
+        how: `The ${s.many} that no item of ${set.label} has.` + s.notes(t),
+        rows: free.map((node) => ({ node, values: [] })),
+      },
+    )
+  }
+  return drafts(t, out)
+}
 
 /** The headlines of the views of the family `overview`, by the id of the view. */
-export const overview: Readonly<Record<string, Teller>> = {}
+export const overview: Readonly<Record<string, Teller>> = {
+  map,
+  deep,
+  wordmap,
+  periodic,
+  patchwork,
+  constellations,
+  spectrum,
+}
