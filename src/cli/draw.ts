@@ -14,6 +14,9 @@ import {
   views as allViews,
 } from '../capviz.js'
 import type { Atlas, DrawOptions, Encoding, ModelInput, Scene, View } from '../capviz.js'
+import { deckBytes } from '../answer/deck.js'
+import { pictureOf } from '../answer/deck-scene.js'
+import type { SavedDeck } from '../answer/types.js'
 import { modelCount } from '../model/count.js'
 import type { Input } from './args.js'
 import { viewFor } from './choose.js'
@@ -206,9 +209,28 @@ export function kindOf(
 
 interface Drawn extends Shown {
   texts: readonly string[]
+  /** The answer of the picture. It is the title of a slide, when the user gives none. */
+  headline?: string
   scene: Scene
   adjusted: string[]
 }
+
+/**
+ * The place of a picture in a deck. A setting is there only with the value that the picture has: one `--set` can be for
+ * another view, and a value can be out of its limits.
+ */
+const slideOf = (atlas: Atlas, { view, options, scene }: Pick<Shown, 'view' | 'options' | 'scene'>) => ({
+  id: view.id,
+  view: view.id,
+  params: Object.fromEntries(
+    Object.entries(options.params ?? {}).flatMap(([k, v]) =>
+      v === undefined || (scene && !(k in scene.values)) ? [] : [[k, scene?.values[k] ?? v]],
+    ),
+  ),
+  encode: options.encode,
+  ...(options.detail !== 'auto' && { detail: options.detail }),
+  ...(atlas.options.focus !== undefined && { focus: atlas.options.focus }),
+})
 
 export async function draw(input: Input): Promise<Result> {
   return drawFrom(await open(input), input)
@@ -248,14 +270,19 @@ export async function drawFrom(opened: Source, input: Input): Promise<Result> {
   const look: DrawOptions = {
     theme,
     fonts: 'atlas',
-    // The text must be about the picture that the slide gets.
-    width: input.number('width') ?? (kind === 'pptx' ? style.width : undefined),
-    height: input.number('height') ?? (kind === 'pptx' ? style.height : undefined),
+    width: input.number('width'),
+    height: input.number('height'),
   }
   const lookOf = (view: View): DrawOptions => {
     const title = titleOf(view)
     const poster = input.on('poster') || (title !== undefined && (kind === 'svg' || kind === 'png'))
-    return { ...look, frame: poster ? 'poster' : 'figure', ...(title !== undefined && { title }) }
+    return {
+      ...look,
+      frame: poster ? 'poster' : 'figure',
+      // Nobody sees this text next to the file, so the picture says its level.
+      level: kind === 'svg' || kind === 'png',
+      ...(title !== undefined && { title }),
+    }
   }
 
   const missing: { view: string; hints: string[] }[] = []
@@ -276,13 +303,18 @@ export async function drawFrom(opened: Source, input: Input): Promise<Result> {
     // A name also works for a setting that needs a capability.
     const mine: Record<string, string> = { ...params }
     const options = { params: mine, encode: own, detail: detail as DrawOptions['detail'] }
+    // The text, the title and the notes must be about the picture that the slide gets.
+    const slide = () => pictureOf(atlas, slideOf(atlas, { view, options }), style)
+    const paint = () =>
+      kind === 'pptx'
+        ? slide().scene
+        : drawScene(atlas, view, { ...lookOf(view), ...options, uid: `v${drawn.length}` })
     let scene: Scene
     try {
-      scene = drawScene(atlas, view, { ...lookOf(view), ...options, uid: `v${drawn.length}` })
+      scene = paint()
       const named = scene.params.filter((p) => p.type === 'capability' && mine[p.key] !== undefined)
       for (const p of named) mine[p.key] = capability(atlas.full, mine[p.key], words).id
-      if (named.some((p) => mine[p.key] !== params[p.key]))
-        scene = drawScene(atlas, view, { ...lookOf(view), ...options, uid: `v${drawn.length}` })
+      if (named.some((p) => mine[p.key] !== params[p.key])) scene = paint()
     } catch (error) {
       if (error instanceof RangeError)
         throw new Fail('wrong-value', error.message + '. Change --width or --height')
@@ -297,6 +329,7 @@ export async function drawFrom(opened: Source, input: Input): Promise<Result> {
       doubts: doubts(scene.atlas, view, scene.support),
       title: titleOf(view),
       texts: texts.own.get(view.id) ?? (wanted.length === 1 && kind === 'pptx' ? texts.all : []),
+      ...(kind === 'pptx' && { headline: slide().headlines[0]?.text }),
     })
   }
   if (!drawn.length)
@@ -323,12 +356,13 @@ export async function drawFrom(opened: Source, input: Input): Promise<Result> {
     texts: texts.all,
   })
   const long = drawn.length <= 6
-  const text = drawn.flatMap(({ view, scene, doubts, adjusted, title, texts }) => {
+  const text = drawn.flatMap(({ view, scene, doubts, adjusted, title, headline, texts }) => {
     const used = uses(scene.atlas, scene.support.encoding)
     const set = settings(scene)
     const level = levelOf(scene)
     return [
       `## ${view.title} (${view.id}): ${view.question}`,
+      ...(title === undefined && headline ? [`Title: ${line(headline)}`] : []),
       ...scene.findings.slice(0, long ? 12 : 1).map((f) => '- ' + line(f.text)),
       ...doubts.map((d) => `- Doubt: ${d}.`),
       ...(long && level
@@ -378,7 +412,7 @@ export async function drawFrom(opened: Source, input: Input): Promise<Result> {
   else text.push('No file yet. Add --out with a name that ends in .html, .svg, .png or .pptx.')
   if (kind === 'pptx')
     text.push(
-      `Each slide has a headline${drawn.some((d) => d.title === undefined) ? ' (without --title, the question of the view)' : ''}, the picture with parts that you can edit, ${drawn.every((d) => d.texts.length) ? 'your sentences' : drawn.some((d) => d.texts.length) ? 'your sentences or the findings' : 'the findings above'} at the side, and speaker notes.` +
+      `Each slide has a headline${drawn.some((d) => d.title === undefined) ? ' (without --title, the answer of the picture)' : ''}, the picture with parts that you can edit, ${drawn.every((d) => d.texts.length) ? 'your sentences' : drawn.some((d) => d.texts.length) ? 'your sentences or the findings' : 'the findings above'} at the side, and speaker notes.` +
         (drawn.length === 1
           ? ' To change it: --title "HEADLINE", --text "SENTENCE" (more than one time), --name "NAME OF THE MODEL", --theme traffic (red to green).'
           : every
@@ -401,9 +435,10 @@ export async function drawFrom(opened: Source, input: Input): Promise<Result> {
   return {
     text: out === '-' ? files[0].text! : text.join('\n'),
     data: {
-      views: drawn.map(({ view, scene, doubts, adjusted }) => ({
+      views: drawn.map(({ view, scene, doubts, adjusted, title, headline }) => ({
         view: view.id,
         question: view.question,
+        ...((title ?? headline) && { title: title ?? headline }),
         findings: scene.findings,
         doubts,
         adjusted,
@@ -472,12 +507,27 @@ async function write(
     let slides = 0
     // A list of views gives these slides. A title of the user, or all views, gives a cover too.
     const cover = drawn.length > 1 && (every || title !== undefined)
+    if (!every) {
+      const deck: SavedDeck = {
+        version: 1,
+        title: title ?? atlas.name,
+        ...(texts.length && { subtitle: texts.join(' ') }),
+        slides: drawn.map((d) => ({
+          ...slideOf(atlas, d),
+          // Without a sentence that is true, the question is the title.
+          headline: d.title ?? d.headline ?? d.view.question,
+          ...(d.title === undefined && d.headline ? {} : { own: true }),
+          ...(d.texts.length && { texts: d.texts }),
+        })),
+      }
+      const bytes = await deckBytes(deck, atlas, { theme: look.theme, template, cover, summary: false })
+      return [{ ...save(out, bytes, source), slides: drawn.length + (cover ? 1 : 0) }]
+    }
+    // A model with many capabilities also gets a slide for each domain here.
     const of = (view: View) => drawn.find((d) => d.view === view)
     const bytes = await toDeckBytes(atlas, {
-      // Without a list, the deck leaves out a view that has no data at the level of a slide.
-      ...(every ? {} : { views: drawn.map((d) => d.view), parts: false }),
       cover: cover && { ...(title && { title }), ...(texts.length && { subtitle: texts.join(' ') }) },
-      title: (view) => of(view)?.title,
+      title: (view) => of(view)?.title ?? of(view)?.headline,
       findings: (view) => (of(view)?.texts.length ? of(view)!.texts : undefined),
       theme: look.theme,
       template,
