@@ -81,11 +81,16 @@ export const loom = defineView({
     const gap = Math.min(12, (c.height * 0.12) / rows.length)
     const pit = Math.min(26, (c.height - head - 8 - gap * rows.length) / Math.max(1, threads))
     // In a low drawing, the names of the threads need more height than there is.
-    if (c.width < 1000 && pit < 6.8 && pit * 1.6 >= 6.8) c.enlarge = 6.8 / pit
+    if (!c.smallest && c.width < 1000 && pit < 6.8 && pit * 1.6 >= 6.8) c.enlarge = 6.8 / pit
     const size = Math.max(8, Math.min(13.5, pit * 0.92))
     // With many programmes, a thread is too thin for a name. Then a number stands on each knot, and a programme
     // has its name once, in the period of its start.
-    const dense = pit < 6.8 && c.enlarge === 1
+    const dense = pit < Math.max(6.8, c.smallest / 0.92) && c.enlarge === 1
+    // On a slide, each period then has the height of one line of text, and the busy ones have more.
+    const line1 = dense ? c.smallest * 1.2 : 0
+    const spare = pit * threads - line1 * rows.length
+    const highOf = (r: (typeof rows)[number]) =>
+      line1 && spare > 0 ? line1 + (spare * r.here.length) / threads : r.here.length * pit
     const hot = c.theme.dark ? '#FF6B42' : '#D63A12'
     const bottom = head + 14 + threads * pit + gap * rows.length
     const warp: Mark[] = [],
@@ -169,7 +174,8 @@ export const loom = defineView({
     let y = head + 6
     let lastLabel = -Infinity
     for (const r of rows) {
-      const h = r.here.length * pit
+      const h = highOf(r),
+        pit = h / r.here.length
       // In a low drawing, short periods share one label.
       const base = y + (dense ? 13 : 11)
       if (base - lastLabel >= 13) {
@@ -215,7 +221,7 @@ export const loom = defineView({
       hits.forEach((h1, i) => {
         if (dense && h1.length > 1) {
           const many = h1.length >= knot && r.k !== Infinity
-          const s = Math.min(15, Math.max(10, h * 0.5))
+          const s = Math.min(15, Math.max(10, c.smallest, h * 0.5))
           numbers.push(
             c.label(X(i), y + h / 2 + s * 0.35, String(h1.length), s, {
               'text-anchor': 'middle',
