@@ -830,13 +830,17 @@ function findings(
   if (guests.length) {
     const size = Math.max(...guests.map((q) => q.feels.length))
     const most = guests.filter((q) => q.feels.length === size).map((q) => q.group.short)
+    // At the first level, a capability is not in a group. It is the group.
+    const own = guests.every((q) => q.feels.every((f) => f.node === q.group || f.node === q.group.parent))
     c.find(
       (outside.length === 1 ? 'One capability' : outside.length + ' capabilities') +
         levelEnd(c.atlas) +
         ' outside the programme ' +
         (outside.length === 1 ? 'feels' : 'feel') +
-        ' the change, in ' +
-        (guests.length === 1 ? 'the group ' + most[0] : guests.length + ' groups') +
+        ' the change' +
+        (own
+          ? ': ' + list(outside.map((l) => l.short))
+          : ', in ' + (guests.length === 1 ? 'the group ' + most[0] : guests.length + ' groups')) +
         '.' +
         (most.length < Math.min(4, guests.length)
           ? ' ' + list(most) + (most.length === 1 ? ' has' : ' have') + ' the most.'

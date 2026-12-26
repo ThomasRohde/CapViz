@@ -138,7 +138,11 @@ try {
   // The group that was selected is not visible now, and that does not clear the new selection.
   assert.equal(new URL(deep.url()).searchParams.get('select'), '11.5.1')
   assert.equal(await deep.textContent('#notes h2.name'), 'Identity and access')
-  await deep.waitForTimeout(1200)
+  // Two quick steps up are two steps, also while the picture moves.
+  await deep.evaluate(() => window.atlasApp.view().open('11.5'))
+  await deep.waitForFunction(() => new URL(location.href).searchParams.get('focus') === '11.5')
+  await deep.keyboard.press('Backspace')
+  assert.equal(new URL(deep.url()).searchParams.get('focus'), '11')
   await deep.keyboard.press('Backspace')
   await deep.waitForFunction(() => !new URL(location.href).searchParams.get('focus'))
   await deep.close()

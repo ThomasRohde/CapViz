@@ -433,6 +433,11 @@ test('Round table: a group brings only the owners of the parts that the programm
     assert.match(said, /^Upgrade needs 1 unit at the table\./)
     assert.match(said, /^Three has no place at the table/m)
     assert.doesNotMatch(said, /Two|Four|Five|more than one owner/)
+    const place =
+      level === 1
+        ? ' at level 1 outside the programme feels the change: Area B.'
+        : ' outside the programme feels the change, in the group Area B.'
+    assert.ok(said.includes('One capability' + place), said)
   }
 })
 
