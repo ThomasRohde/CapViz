@@ -112,6 +112,19 @@ const known = (v: unknown) => v !== undefined && v !== null && v !== ''
 /** An attribute that is a part of the tree, and no value. */
 const fixed = new Set(['id', 'name', 'short', 'color', 'description', 'children', 'collapsed'])
 
+/**
+ * A value from above the part, for each capability that has none in it, as high as possible. Each one gets the same as
+ * in the complete model: a sum gives each capability at the lowest level an equal part.
+ */
+function give(c: CapabilityInput, key: string, value: (ends: number) => unknown): CapabilityInput {
+  const holds = (x: CapabilityInput): boolean => known(x[key]) || !!x.children?.some(holds)
+  const ends = (x: CapabilityInput): number => x.children?.reduce((sum, y) => sum + ends(y), 0) || 1
+  if (known(c[key])) return c
+  return holds(c)
+    ? { ...c, children: c.children!.map((x) => give(x, key, value)) }
+    : { ...c, [key]: value(ends(c)) }
+}
+
 /** The tree with an id for each capability, because an id that comes from the place changes with the place. */
 function tree(
   roots: readonly CapabilityInput[],
@@ -174,16 +187,19 @@ export function share(atlas: Atlas, used?: Used, part?: string): ModelInput {
     }
     return undefined
   }
-  const root = top && down(roots)
-  const inherited = !top
-    ? {}
-    : Object.fromEntries(
-        measures.flatMap((m) => {
-          const from = full.path(top).reverse()
-          const node = from.find((n) => known(n.data[m.id]))
-          return node && node !== top ? [[m.id, node.data[m.id]]] : []
-        }),
-      )
+  let root = top && down(roots)
+  if (root)
+    for (const m of measures) {
+      const node = full
+        .path(top!)
+        .reverse()
+        .find((n) => known(n.data[m.id]))
+      if (!node || node === top) continue
+      const value = node.data[m.id]
+      if (m.type !== 'number' || m.aggregate !== 'sum') root = give(root, m.id, () => value)
+      else if (typeof value === 'number')
+        root = give(root, m.id, (ends) => (value * ends) / node.leaves.length)
+    }
 
   // A column without a declaration gets its type and its scale from all values, and a part does not have them all.
   const columns = measures.flatMap((m) => {
@@ -285,7 +301,7 @@ export function share(atlas: Atlas, used?: Used, part?: string): ModelInput {
       : Object.fromEntries(Object.entries(model).filter(([key]) => !parts.has(key)))),
     ...(columns.length && { measures: Object.fromEntries(columns) }),
     ...(top && { levelsAbove: over }),
-    roots: root ? [{ ...inherited, ...root }] : roots,
+    roots: root ? [root] : roots,
     ...(links.length && { links }),
     ...(sets.length && { sets: Object.fromEntries(sets) }),
     ...(baseline && { baseline }),

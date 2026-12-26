@@ -3,6 +3,7 @@ import { insideText, levelName, modelCount } from '../model/count.js'
 import { damage, failedThings, failing, failures, usualFailure } from '../model/worst.js'
 import type { Item, ItemSet, Measure, Node } from '../model/types.js'
 import type { Match } from './ask-names.js'
+import { givenAbove } from './ask-things.js'
 import { inside, maybeColumn, namesOf } from './filter-columns.js'
 import { withUnit } from './filter-read.js'
 import { lastLevel } from './filter.js'
@@ -60,9 +61,10 @@ function valueFact(atlas: Atlas, m: Measure, whole: Whole): (Headline & { measur
   })
   if (!values.length || (m.aggregate !== 'sum' && m.aggregate !== 'mean')) return undefined
   const sum = m.aggregate === 'sum'
-  const total = values.reduce((a, b) => a + b, 0)
-  const v = sum ? total : mean(values)
   const { name, leaves, node } = whole
+  // A domain can have an amount of its own that its capabilities do not give. Each picture uses that one too.
+  const own = node ? atlas.number(m, node) : name === undefined ? atlas.overall(m) : undefined
+  const v = own ?? (sum ? values.reduce((a, b) => a + b, 0) : mean(values))
   // The parts of what the question names, or the domains of the model.
   const parts = (node ? node.children : name === undefined ? atlas.domains : []).flatMap((n) => {
     const own = atlas.number(m, n)
@@ -74,7 +76,7 @@ function valueFact(atlas: Atlas, m: Measure, whole: Whole): (Headline & { measur
     .map(({ n, own }) => ({
       id: n.id,
       name: n.name,
-      values: [Number(own.toFixed(2)), ...(sum && total ? [Number(((100 * own) / total).toFixed(1))] : [])],
+      values: [Number(own.toFixed(2)), ...(sum && v ? [Number(((100 * own) / v).toFixed(1))] : [])],
     }))
   const level = levelName(atlas) && ' ' + levelName(atlas)
   const of = name === undefined ? '' : ` of ${name}`
@@ -89,16 +91,15 @@ function valueFact(atlas: Atlas, m: Measure, whole: Whole): (Headline & { measur
     nodes: node ? [node.id] : [],
     proof: {
       how:
-        (sum
-          ? `This is the sum of the ${label(m)} of ${many(values.length, 'capability', 'capabilities')}${of}${level}.`
-          : `This is the mean of ${many(values.length, 'capability', 'capabilities')}${of}${level}. The scale goes from ${number(m.domain[0])} to ${number(m.domain[1])}.`) +
+        ((own === undefined ? undefined : givenAbove(atlas, m, whole)) ??
+          (sum
+            ? `This is the sum of the ${label(m)} of ${many(values.length, 'capability', 'capabilities')}${of}${level}.`
+            : `This is the mean of ${many(values.length, 'capability', 'capabilities')}${of}${level}. The scale goes from ${number(m.domain[0])} to ${number(m.domain[1])}.`)) +
         missing(leaves, values.length) +
         (sum && whole.shared
           ? ` Others use ${number(whole.shared)} of these capabilities also, so this is not the cost of ${name} alone.`
           : ''),
-      columns: rows.length
-        ? [m.label + (m.unit && ` (${m.unit})`), ...(sum && total ? ['Part (%)'] : [])]
-        : [],
+      columns: rows.length ? [m.label + (m.unit && ` (${m.unit})`), ...(sum && v ? ['Part (%)'] : [])] : [],
       rows,
     },
   }

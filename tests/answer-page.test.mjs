@@ -684,3 +684,41 @@ test('a page with only a list has no name and no value of the other capabilities
   ])
     assert.throws(() => deckPage(kit, bank, wrong, { share: 'only' }), /one map of a short list/)
 })
+
+test('a cost from above the part gives each capability in the page the same as in the model', () => {
+  const kids = (...list) =>
+    list.map(([id, cost]) => ({ id, name: id, ...(cost !== undefined && { cost }) }))
+  const model = (one) => ({
+    measures: { cost: { type: 'number', unit: 'DKK', role: 'cost', aggregate: 'sum' } },
+    roots: [
+      {
+        id: 'a',
+        name: 'A',
+        cost: 100,
+        children: [
+          {
+            id: 'g',
+            name: 'G',
+            children: [...kids(['x', one], ['y']), { id: 'k', name: 'K', children: kids(['z'], ['v']) }],
+          },
+          { id: 'h', name: 'H', children: kids(['q']) },
+        ],
+      },
+      { id: 'b', name: 'B', cost: 40, children: kids(['r', 40]) },
+    ],
+  })
+  for (const one of [undefined, 10]) {
+    const page = deckPage(kit, model(one), deck(slide('territory', { focus: 'g' })))
+    const file = inside(page)
+    const [before, after] = [
+      createAtlas(model(one), { focus: 'g' }),
+      createAtlas(file.model, file.options),
+    ].map((atlas) => ['g', 'x', 'y', 'k', 'z'].map((id) => atlas.number('cost', atlas.full.find(id))))
+    after.forEach((v, i) => assert.ok(Math.abs(v - before[i]) < 1e-9, `${v} is not ${before[i]}`))
+    assert.equal(before[2], 20)
+    assert.ok(
+      !page.html.includes('"cost":100'),
+      'The cost of the complete domain is not in the page of a part',
+    )
+  }
+})

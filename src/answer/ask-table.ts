@@ -37,6 +37,7 @@ import {
   levelOf,
   lowestOf,
   measured,
+  givenAbove,
   ownAmount,
   partsOf,
   sharedOf,
@@ -311,7 +312,14 @@ function proofOf({ atlas, things, amount: a, rows, place }: Table, all = things.
   else
     how.push(
       `Each number is the ${a.kind === 'sum' ? 'sum of the ' + a.label : a.label} of the capabilities at the lowest level.` +
-        (a.scale ? ` The scale goes from ${number(a.scale[0])} to ${number(a.scale[1])}.` : ''),
+        (a.scale ? ` The scale goes from ${number(a.scale[0])} to ${number(a.scale[1])}.` : '') +
+        (a.measure &&
+        rows.some(
+          ({ thing: t, v }) =>
+            t.node && near(v, atlas.number(a.measure!, t.node) ?? NaN) && givenAbove(atlas, a.measure!, t),
+        )
+          ? ` A group with ${article(inside(a.measure.label))} of its own keeps it.`
+          : ''),
     )
   if (things.set?.role === 'systems' && a.kind === 'sum' && !a.own)
     how.push(`The data has no cost of the ${things.more} themselves.`)
@@ -776,9 +784,10 @@ function single(
     nodes: thing.node ? [thing.node.id] : nodesOfThings([thing]),
     proof: {
       how:
-        (sum
-          ? `This is the sum of the ${amount.label} of the ${many(known, 'capability', 'capabilities')} of ${name} at the lowest level.`
-          : `This is the mean of the ${many(known, 'capability', 'capabilities')} of ${name} at the lowest level. The scale goes from ${number(measure.domain[0])} to ${number(measure.domain[1])}.`) +
+        ((thing.node && givenAbove(atlas, measure, thing)) ??
+          (sum
+            ? `This is the sum of the ${amount.label} of the ${many(known, 'capability', 'capabilities')} of ${name} at the lowest level.`
+            : `This is the mean of the ${many(known, 'capability', 'capabilities')} of ${name} at the lowest level. The scale goes from ${number(measure.domain[0])} to ${number(measure.domain[1])}.`)) +
         (none
           ? ` ${number(none)} of the ${many(thing.leaves.length, 'capability has', 'capabilities have')} no value, and ${none === 1 ? 'it is' : 'they are'} not in it.`
           : '') +

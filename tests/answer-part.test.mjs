@@ -325,3 +325,42 @@ test('a number of best or worst things gets this number of names, and a total of
   const weak = text('How many of the top 5 domains are weak?')
   assert.equal(weak, undefined)
 })
+
+test('a domain with an amount of its own keeps it in the total, and the proof tells what its capabilities have', () => {
+  const kid = (name, cost, maturity) => ({ name, cost, maturity })
+  const own = createAtlas({
+    measures: {
+      cost: { type: 'number', unit: 'MDKK', aggregate: 'sum', role: 'cost' },
+      maturity: { type: 'number', aggregate: 'mean', role: 'maturity', domain: [1, 5] },
+    },
+    roots: [
+      {
+        name: 'Payments',
+        cost: 100,
+        maturity: 2,
+        children: [kid('Cards', 30, 4), kid('Transfers', 10, 4)],
+      },
+      { name: 'Risk', cost: 50, children: [kid('Fraud', 5, 3), kid('Audit', 0, 3)] },
+    ],
+  })
+  const { fact } = ask('What is our total cost?', own)
+  assert.equal(fact.text, 'The total cost is 150 MDKK')
+  assert.match(fact.proof.how, /Some groups have a cost of their own.* add up to 45 MDKK/)
+  assert.deepEqual(
+    fact.proof.rows.map((r) => r.values),
+    [
+      [100, 66.7],
+      [50, 33.3],
+    ],
+  )
+  const one = ask('What does Payments cost?', own).fact
+  assert.match(one.text, /^Payments has 100 MDKK of cost, 67% of the total/)
+  assert.match(one.proof.how, /gives 100 MDKK to Payments itself.* add up to 40 MDKK/)
+  const mean = ask('What is our average maturity?', own).fact
+  assert.equal(mean.text, 'The mean maturity is 2.5')
+  assert.match(mean.proof.how, /have a mean of 3.5/)
+  assert.match(
+    ask('Which domain costs the most?', own).fact.proof.how,
+    /A group with a cost of its own keeps it/,
+  )
+})

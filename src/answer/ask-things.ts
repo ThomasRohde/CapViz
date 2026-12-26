@@ -162,6 +162,33 @@ export function writtenIn(set: ItemSet, atlas: Atlas): ReadonlySet<string> | und
     : undefined
 }
 
+/**
+ * A sheet can give an amount to a domain, and other amounts to the capabilities in it. The amount of the domain is
+ * the one that counts, so the reader must know that the capabilities do not give it.
+ */
+export function givenAbove(
+  atlas: Atlas,
+  m: Measure,
+  { name, leaves, node }: { name?: string; leaves: readonly Node[]; node?: Node },
+): string | undefined {
+  const v = node ? atlas.number(m, node) : atlas.overall(m)
+  const known = leaves.map((l) => atlas.number(m, l)).filter((x) => x !== undefined)
+  if (v === undefined || !known.length) return undefined
+  const sum = m.aggregate === 'sum'
+  const theirs = plus(known) / (sum ? 1 : known.length)
+  if (Math.abs(theirs - v) <= 1e-6 * Math.max(1, Math.abs(v))) return undefined
+  const says = (x: number) => withUnit(Number(x.toFixed(2)), m.unit)
+  const label = inside(m.label)
+  const count = many(known.length, 'capability', 'capabilities')
+  const one = known.length === 1
+  const rest = sum
+    ? `${one ? 'adds' : 'add'} up to ${says(theirs)}`
+    : `${one ? 'has' : 'have'} a mean of ${says(theirs)}`
+  return node && node.data[m.id] !== undefined
+    ? `The data gives ${says(v)} to ${name} itself. Its ${count} at the lowest level ${rest}.`
+    : `Some groups${name === undefined ? '' : ` in ${name}`} have ${/^[aeiou]/i.test(label) ? 'an' : 'a'} ${label} of their own, and this number uses it. The ${count} at the lowest level ${rest}.`
+}
+
 /** An attribute of the capabilities, added up or as a mean. A pool keeps only the capabilities of one part. */
 export function measured(atlas: Atlas, m: Measure, things: Things, pool?: ReadonlySet<string>): Amount {
   const sum = m.aggregate === 'sum'
