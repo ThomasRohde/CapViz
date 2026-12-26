@@ -193,6 +193,42 @@ export function givenAbove(
     : `Some groups${name === undefined ? '' : ` in ${name}`} have ${/^[aeiou]/i.test(label) ? 'an' : 'a'} ${label} of their own, and this number uses it. The ${count} at the lowest level ${rest}.`
 }
 
+/** The words of a label as a pattern, with or without an s at the end of each one. */
+const pattern = (words: readonly string[]) =>
+  new RegExp(`\\b${words.map((w) => w.replace(/s$/, '') + 's?').join(' ')}\\b`)
+const isYear = (word: string) => /^20\d\d$/.test(word)
+
+/**
+ * The measure that a sentence names, and the words for it. The longest label comes first, because `Maturity` is also a
+ * part of `Maturity (to-be)`. `Run cost` is the label `Run cost 2026` too. But `maturity` alone is never the target
+ * `Maturity 2028`, when the data has the maturity of today.
+ */
+export function labelIn(
+  atlas: Atlas,
+  has: (words: RegExp) => boolean,
+): { measure: Measure; words: RegExp } | undefined {
+  const numbers = [...atlas.measures.values()]
+    .filter((m) => m.coverage > 0 && m.type === 'number')
+    .sort((a, b) => b.label.length - a.label.length)
+    .map((measure) => ({
+      measure,
+      words: measure.label
+        .toLowerCase()
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter(Boolean),
+    }))
+  const full = numbers.find(({ words }) => words.length && has(pattern(words)))
+  if (full) return { ...full, words: pattern(full.words) }
+  const now = numbers.some(({ measure }) => measure.role === 'maturity')
+  const short = numbers
+    .filter(({ measure, words }) => words.some(isYear) && !(now && measure.role === 'target'))
+    .map((n) => ({ ...n, words: n.words.filter((w) => !isYear(w)) }))
+    // Of `Run cost 2025` and `Run cost 2026`, the one with the role is the cost of this model.
+    .sort((a, b) => b.words.length - a.words.length || Number(!!b.measure.role) - Number(!!a.measure.role))
+    .find(({ words }) => words.length && has(pattern(words)))
+  return short && { ...short, words: pattern(short.words) }
+}
+
 /** An attribute of the capabilities, added up or as a mean. A pool keeps only the capabilities of one part. */
 export function measured(atlas: Atlas, m: Measure, things: Things, pool?: ReadonlySet<string>): Amount {
   const sum = m.aggregate === 'sum'

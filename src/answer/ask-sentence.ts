@@ -1,5 +1,6 @@
 import type { Atlas } from '../model/atlas.js'
 import type { ItemSet } from '../model/types.js'
+import { sizeOfUnit } from '../model/units.js'
 import type { Match } from './ask-names.js'
 import type { Amount } from './ask-things.js'
 import { isQuiet, spelled } from './ask-words.js'
@@ -113,16 +114,6 @@ const bigger: Readonly<Record<string, number>> = {
   bn: 1e9,
   billion: 1e9,
 }
-/** What the unit of a column stands for: `EUR m` has millions. */
-const sizeOfUnit = (unit: string) =>
-  /\bmillions?\b|\bm\b|\bmn\b|\bmio\b/i.test(unit)
-    ? 1e6
-    : /\bthousands?\b|\bk\b/i.test(unit)
-      ? 1e3
-      : /\bbillions?\b|\bbn\b/i.test(unit)
-        ? 1e9
-        : 1
-
 export function limitIn(s: Sentence, a: Amount, unit: string): Limit | undefined {
   const m = s.take(limits)
   if (!m) return undefined

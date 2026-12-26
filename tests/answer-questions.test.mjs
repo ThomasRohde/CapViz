@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { ask, notUsed, pictureOf, suggest } from '../dist/answers.js'
 import { createAtlas, withIds } from '../dist/capviz.js'
+import { sizeOfUnit } from '../dist/model/units.js'
 
 // Questions that nobody wrote: each one gets its conditions by chance. The true number comes from a direct count in the
 // file, and not from CapViz. An answer has this number, or it tells what it leaves out. A sentence with another number
@@ -21,9 +22,30 @@ function random(start) {
 }
 const plus = (list) => list.reduce((a, b) => a + b, 0)
 
+/** The same model as other people write it: the target has a year and comes first, and the cost is in thousands. */
+function asOthersWrite(file) {
+  const all = Object.entries(file.measures ?? {})
+  const role = (r) => all.find(([, m]) => m.role === r)
+  const [now, target, cost] = [role('maturity'), role('target'), role('cost')]
+  if (now) now[1].label = 'Maturity now'
+  if (target) target[1].label = 'Maturity 2028'
+  if (cost) {
+    Object.assign(cost[1], { label: 'Cost 2026', unit: 'kDKK' })
+    delete cost[1].domain
+    const walk = (n) => {
+      if (typeof n[cost[0]] === 'number') n[cost[0]] = Math.round(n[cost[0]] * 1000)
+      n.children?.forEach(walk)
+    }
+    file.roots.forEach(walk)
+  }
+  file.measures = Object.fromEntries([...(target ? [target] : []), ...all.filter((x) => x !== target)])
+  return file
+}
+
 /** The plain data of a file. */
-function open(name) {
-  const file = withIds(JSON.parse(readFileSync('models/' + name, 'utf8')))
+function open(name, others = false) {
+  const read = JSON.parse(readFileSync('models/' + name, 'utf8'))
+  const file = withIds(others ? asOthersWrite(read) : read)
   const column = (role) => Object.entries(file.measures ?? {}).find(([, m]) => m.role === role)?.[0]
   const set = (role) => Object.values(file.sets ?? {}).find((s) => s.role === role)
   const on = (s) => {
@@ -62,11 +84,14 @@ function open(name) {
     atlas: createAtlas(file),
     leaves,
     parts: groups,
+    tops: createAtlas(file).domains.map((d) => ({ id: d.id, name: d.name })),
     groups: groups.filter(once),
     units: (units?.items ?? []).filter(once),
     systems: systems?.items.length ? systems.items : undefined,
     maturity: column('maturity'),
     cost: column('cost'),
+    /** How many of the unit of the cost are one million. */
+    million: others ? 1000 : 1,
     importance: column('importance'),
     target: column('target'),
     five: file.measures?.[column('maturity')]?.domain?.[1] === 5,
@@ -77,9 +102,9 @@ function open(name) {
 function make(m, pick) {
   const { maturity, cost, importance, target } = m
   const amount = [...m.leaves.map((l) => l[cost]).filter((v) => v > 0)].sort((a, b) => a - b)
-  const limit = Math.ceil(amount[Math.floor(amount.length * 0.7)])
+  const limit = Math.ceil(amount[Math.floor(amount.length * 0.7)] / m.million)
   const kinds = [
-    ['in', 'out'],
+    ['in', 'in', 'out', 'out', 'both', 'neither'],
     ['owner', 'other'],
     ['low', 'high', 'level', 'gap', 'dear', 'many', 'few'],
   ]
@@ -94,6 +119,17 @@ function make(m, pick) {
       return [
         `${pick(['not in', 'outside', 'that are not in', 'except in'])} ${g.name}`,
         (l) => !l.ids.has(g.id),
+      ]
+    },
+    both() {
+      const [a, b] = [pick(m.groups), pick(m.groups)]
+      return [`in ${a.name} ${pick(['and', 'or'])} ${b.name}`, (l) => l.ids.has(a.id) || l.ids.has(b.id)]
+    },
+    neither() {
+      const [a, b] = [pick(m.groups), pick(m.groups)]
+      return [
+        `${pick(['not in', 'outside'])} ${a.name} ${pick(['and', 'or'])} ${b.name}`,
+        (l) => !l.ids.has(a.id) && !l.ids.has(b.id),
       ]
     },
     owner() {
@@ -127,8 +163,8 @@ function make(m, pick) {
     },
     gap: () => [pick(['below target', 'below their target']), (l) => l[maturity] < l[target]],
     dear: () => [
-      pick([`that cost more than ${limit} million`, `with a cost above ${limit}`]),
-      (l) => l[cost] > limit,
+      pick([`that cost more than ${limit} million`, `with a cost above ${limit * m.million}`]),
+      (l) => l[cost] > limit * m.million,
     ],
     many() {
       const v = pick([2, 3])
@@ -180,7 +216,12 @@ function make(m, pick) {
   }
   const forms = {
     count: () => [
-      pick([`How many ${what} are there`, `How many ${what} do we have`, `What is the number of ${what}`]),
+      pick([
+        `How many ${what} are there`,
+        `How many ${what} do we have`,
+        `What is the number of ${what}`,
+        `Count the ${what}`,
+      ]),
       fit.length,
     ],
     which: () => [`Which ${what} do we have`, fit.length],
@@ -212,6 +253,36 @@ function make(m, pick) {
         both.length,
       ]
     },
+    /** The amounts of the domains: which one is the first, and how many are above a limit. */
+    parts() {
+      const list = m.tops.map((g) => {
+        const own = m.leaves.filter((l) => l.ids.has(g.id))
+        const [money, now] = [cost, maturity].map((k) =>
+          own.map((l) => l[k]).filter((v) => v !== undefined),
+        )
+        return { name: g.name, cost: plus(money), now: plus(now) / now.length }
+      })
+      if (cost && pick([true, false])) {
+        const v = Math.round((plus(list.map((x) => x.cost)) / list.length / m.million) * 10) / 10
+        return [
+          pick([
+            `Which domains cost more than ${v} million`,
+            `Which domains have a cost above ${v} million`,
+          ]),
+          list.filter((x) => x.cost > v * m.million).length,
+        ]
+      }
+      const key = maturity && pick([true, false]) ? 'now' : cost ? 'cost' : 'now'
+      const [way, word] = pick([
+        ['max', 'highest'],
+        ['min', 'lowest'],
+      ])
+      const v = Math[way](...list.map((x) => x[key]))
+      return [
+        `Which domain has the ${word} ${key === 'now' ? 'maturity' : 'cost'}`,
+        list.filter((x) => Math.abs(x[key] - v) < 0.005).map((x) => x.name),
+      ]
+    },
     share() {
       const [a, b] = [pick(m.groups), pick(m.units)]
       const list = m.leaves.filter((l) => l.ids.has(a.id))
@@ -224,6 +295,7 @@ function make(m, pick) {
     (f) =>
       (!/sum|top|among|share/.test(f) || cost) &&
       (!/mean|worst/.test(f) || maturity) &&
+      (f !== 'parts' || cost || maturity) &&
       (f !== 'share' || m.units.length),
   )
   const form = pick(able)
@@ -258,10 +330,10 @@ const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eig
 function isTrue({ form, truth, fit, shared }, text) {
   if (Array.isArray(truth)) {
     if (!truth.length) return /^(?:No capability|None)/.test(text)
-    if (truth.length === fit.length && /^(?:All|Both) /.test(text)) return true
+    if (form !== 'parts' && truth.length === fit.length && /^(?:All|Both) /.test(text)) return true
     return truth.some((n) => text.includes(n)) || new RegExp(`^(?:The )?${truth.length} of the `).test(text)
   }
-  if (!fit.length && form !== 'share' && form !== 'among') return /\b(?:no|none|0)\b/i.test(text)
+  if (!fit.length && !/^(?:share|among|parts)$/.test(form)) return /\b(?:no|none|0)\b/i.test(text)
   if (!truth) return /\b(?:no|none|0|less than)\b/i.test(text)
   const near = (x) =>
     form === 'share'
@@ -284,11 +356,15 @@ function isTrue({ form, truth, fit, shared }, text) {
 
 const files = readdirSync('models').filter((f) => f.endsWith('.json'))
 const counts = { true: 0, honest: 0 }
-for (const [i, name] of files.entries())
-  test(`${each} made questions about ${name}: the number is true, or CapViz tells what it leaves out`, () => {
+const cases = files.flatMap((name) => [
+  { name, others: false },
+  { name, others: true },
+])
+for (const [i, { name, others }] of cases.entries())
+  test(`${each} made questions about ${name}${others ? ' with other column names' : ''}: the number is true, or CapViz tells what it leaves out`, () => {
     const next = random(seed * 1000 + i)
     const pick = (list) => list[Math.floor(next() * list.length)]
-    const m = open(name)
+    const m = open(name, others)
     const wrong = []
     let known = 0
     for (let k = 0; k < each; k++) {
@@ -426,4 +502,70 @@ test('one name is the answer to a question for one capability', () => {
     'Of the weak capabilities in Payments, which one costs the most?',
   ])
     assert.ok(answer(question, bank.atlas).text.startsWith(top.name + ' '), question)
+})
+
+test('the unit of a column says how large its numbers are, in each form that people write', () => {
+  for (const [size, units] of [
+    [
+      1e3,
+      [
+        'kDKK',
+        'TDKK',
+        't.kr.',
+        'tkr',
+        'DKK k',
+        'DKKk',
+        'k€',
+        "EUR '000",
+        'DKK (000)',
+        '1.000 kr.',
+        '1,000 DKK',
+      ],
+    ],
+    [1e6, ['EUR m', 'EURm', 'MEUR', 'Mkr', 'mio. kr.', 'million euro', 'million EUR per year']],
+    [1e9, ['EUR bn', 'mia. kr.', 'Mrd EUR']],
+    [1, ['EUR', 'kr', 'DKK', 'FTE', 'h', '%', 'points', '']],
+  ])
+    for (const unit of units) assert.equal(sizeOfUnit(unit), size, unit)
+})
+
+test('the maturity is the one of today, and a year or the word target asks for the other column', () => {
+  const m = open('retail-bank.json', true)
+  for (const [question, column] of [
+    ['What is the average maturity?', 'maturity now'],
+    ['What is the average maturity of the capabilities of Technology?', 'maturity now'],
+    ['Which owner has the lowest maturity?', 'maturity now'],
+    ['Which domain has the lowest maturity in 2028?', 'maturity 2028'],
+    ['Which domain has the lowest target maturity?', 'maturity 2028'],
+    ['What is the average target?', 'maturity 2028'],
+  ]) {
+    const { text } = answer(question, m.atlas)
+    assert.ok(text.includes(column + ' '), `${question}\n  ${text}`)
+  }
+  const { text } = answer('Which domains cost more than 50 million?', m.atlas)
+  assert.match(text, /^4 of the 8 domains have a cost 2026 above 50,000 kDKK: /)
+})
+
+test('two parts have a number each and one together, and a limit does not compare them', () => {
+  for (const [question, text] of [
+    [
+      'How many capabilities are in Surgery and Maternity?',
+      'Surgery has 4 capabilities, and Maternity has 3. Together they have 7',
+    ],
+    [
+      'How many capabilities in Discharge and Maternity cost more than 9 million?',
+      'Discharge has 0 capabilities with yearly budget above 9 million, and Maternity has 2. Together they have 2',
+    ],
+  ])
+    assert.equal(answer(question, hospital.atlas).text, text)
+  // A domain and a group of another domain are one list, and the full name of an owner is no domain.
+  const said = (question) => ask(question, grid.atlas).where
+  assert.equal(
+    said('Which capabilities are not in Customer connections and Market services?'),
+    'in!=Customer connections or Market services',
+  )
+  assert.equal(
+    said('Which capabilities are in Customer connections and of Customers and market?'),
+    'domain=Customer connections and units="Customers and market"',
+  )
 })

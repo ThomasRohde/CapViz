@@ -60,6 +60,18 @@ export function unitOf(text: string): Unit | undefined {
   return Object.keys(unit).length ? unit : undefined
 }
 
+/**
+ * How many of the currency are in one of a unit: 1000 for `kDKK`, `DKK k`, `DKKk`, `t.kr.`, `1.000 kr.` and `EUR (000)`.
+ * It is 1 for a unit that says nothing about it.
+ */
+export function sizeOfUnit(unit: string): number {
+  const text = unit
+    .replace(/\b(eur|usd|gbp|dkk|sek|nok|chf)(k|t|m|bn)\b/gi, '$2 $1')
+    .replace(/\b1[.,\s]?000\b|\(\s*'?000'?s?\s*\)/g, ' 000 ')
+    .replace(/[()[\]]/g, ' ')
+  return unitOf(text)?.size ?? 1
+}
+
 /** What a heading says about its column. */
 export interface Heading {
   /** The heading as it is in the file, on one line. */

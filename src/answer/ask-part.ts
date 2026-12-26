@@ -1,7 +1,7 @@
 import type { Atlas } from '../model/atlas.js'
 import type { Measure, Node } from '../model/types.js'
 import { money } from './ask-sentence.js'
-import { gapOf, lowestOf, measured, writtenIn } from './ask-things.js'
+import { gapOf, labelIn, lowestOf, measured, writtenIn } from './ask-things.js'
 import type { Amount } from './ask-things.js'
 import { isQuiet, split, stem } from './ask-words.js'
 import { inside, maybeColumn } from './filter-columns.js'
@@ -54,19 +54,11 @@ function amountIn(head: string, atlas: Atlas): Wanted | undefined {
     gap = true
     rest = rest.replace(/\bgaps?(?: to (?:the |their |our )?targets?)?\b/, ' ')
   }
-  if (!gap)
-    for (const m of [...numbers].sort((a, b) => b.label.length - a.label.length)) {
-      const words = plainOf(m.label).split(' ')
-      const short = words.filter((w) => !/^20\d\d$/.test(w))
-      const found = [words, short]
-        .filter((w) => w.length)
-        .map((w) => new RegExp(`\\b${w.map((x) => x.replace(/s$/, '') + 's?').join(' ')}\\b`))
-        .find((re) => re.test(rest))
-      if (!found) continue
-      measure = m
-      rest = rest.replace(found, ' ')
-      break
-    }
+  const named = gap ? undefined : labelIn(atlas, (words) => words.test(rest))
+  if (named) {
+    measure = named.measure
+    rest = rest.replace(named.words, ' ')
+  }
   if (!measure && !gap) {
     const said = [
       ['cost', new RegExp(money.source)],
@@ -83,7 +75,7 @@ function amountIn(head: string, atlas: Atlas): Wanted | undefined {
     rest = rest.replace(/\b(?:im)?matur(?:e|ity)\b|\bgood\b|\bbad\b|\bstrong\b|\bweak\b/g, ' ')
   if (measure?.role === 'cost') rest = rest.replace(money, ' ').replace(/\bexpensive\b/g, ' ')
   if (measure?.role === 'importance') rest = rest.replace(/\bimportan(?:t|ce)\b|\bstrategic\b/g, ' ')
-  if (measure?.role === 'target') rest = rest.replace(/\btargets?\b/g, ' ')
+  if (measure?.role === 'target') rest = rest.replace(/\btargets?\b|\bmaturity\b/g, ' ')
   if (measure?.role === 'people') rest = rest.replace(/\b(?:people|staff|employees|fte|headcount)\b/g, ' ')
   rest = rest.replace(frame, ' ')
   if (rest.split(' ').some((w) => w && !isQuiet(w))) return undefined

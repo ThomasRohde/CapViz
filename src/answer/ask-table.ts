@@ -35,6 +35,7 @@ import {
   gapOf,
   groupsOf,
   itemsOf,
+  labelIn,
   levelOf,
   lowestOf,
   measured,
@@ -213,13 +214,12 @@ function amountIn(
     if (set.role === 'programmes' && (wish === 'cost' || s.has(new RegExp(money.source)))) return undefined
   }
   if (!wish && s.take(gapWords)) return gapOf(atlas, things, pool)
-  const numbers = [...atlas.measures.values()].filter((m) => m.coverage > 0 && m.type === 'number')
   let m: Measure | undefined = wish ? roleOf(atlas, wish) : undefined
   if (wish && !m) return undefined
-  // The longest label first, because `Maturity` is also a part of `Maturity (to-be)`.
-  m ??= [...numbers].sort((a, b) => b.label.length - a.label.length).find((x) => labelled(x.label))
+  m ??= labelIn(atlas, (words) => !!s.take(words))?.measure
   if (!m && s.has(new RegExp(money.source))) m = roleOf(atlas, 'cost')
-  if (!m && s.take(/\bto be\b|\btargets?\b/)) m = roleOf(atlas, 'target')
+  if (!m && s.take(/\bto be\b|\b(?:target maturity|maturity targets?|targets?)\b/))
+    m = roleOf(atlas, 'target')
   if (!m && s.take(/\b(?:im)?matur(?:e|ity|ities)\b|\bstrong\b|\bweak\b|\bgood\b|\b(?:scores?|ratings?)\b/))
     m = roleOf(atlas, 'maturity')
   if (!m && s.take(/\bimportan(?:t|ce)\b/)) m = roleOf(atlas, 'importance')
@@ -844,8 +844,9 @@ const plainName = (s: string) =>
  * the sentence behind a `^`, as after a superlative.
  */
 function comparative(s: Sentence): { wish?: string; way: 1 | -1 } | undefined {
+  // `More than 9 million` and `3 or more` are a limit, and do not compare two things.
   const m =
-    /\b(more|less|fewer|higher|lower|bigger|larger|greater|smaller)\b(?: (mature|immature|expensive|costly|important|critical|strategic)\b(?! capabilit))?|\b(stronger|better|weaker|worse|cheaper|costlier)\b/.exec(
+    /(?<!\d or )\b(?!\p{L}+ than (?:\p{Sc}|eur |euro |dkk |usd |gbp |level )?(?:\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|half)\b))(more|less|fewer|higher|lower|bigger|larger|greater|smaller)\b(?: (mature|immature|expensive|costly|important|critical|strategic)\b(?! capabilit))?|\b(stronger|better|weaker|worse|cheaper|costlier)\b/u.exec(
       s.text,
     )
   if (!m) return undefined
@@ -992,7 +993,8 @@ function compared(question: string, s: Sentence, given: readonly Match[], atlas:
   s.drop(/\bhow (?:much|many) (?=more|less|fewer)/)
   const m = comparative(s)
   s.text = s.text.replace(/\bdifference (?:in|of) (.+?) between\b/, '$1 difference between')
-  const both = !m && !s.has(/\b(?:compare[ds]?|comparison|versus|vs|difference between|or|against)\b/)
+  const versus = s.has(/\b(?:compare[ds]?|comparison|versus|vs|difference between|against|each|per)\b/)
+  const both = !m && !versus && !s.has(/\bor\b/)
   if (both && !s.has(/\b(?:how|what|total|sum|average|mean)\b/)) return undefined
   const { wish, way = 1 } = m ?? {}
   let sets = new Set(names.map((n) => (n.is.kind === 'item' ? n.is.set : undefined)))
@@ -1026,6 +1028,8 @@ function compared(question: string, s: Sentence, given: readonly Match[], atlas:
         '^ ',
       )
   let amount = amountIn(s, things, kinds, atlas, wish, undefined)
+  // `The capabilities in Payments or Lending` are one choice, and `Payments or Lending?` compares.
+  if (!amount && !m && !versus && s.has(/\bcapabilit(?:y|ies)\b/)) return undefined
   if (!amount && !m && !both) {
     const maturity = roleOf(atlas, 'maturity') ?? roleOf(atlas, 'cost')
     amount = maturity && measured(atlas, maturity, things)
@@ -1126,11 +1130,24 @@ function compared(question: string, s: Sentence, given: readonly Match[], atlas:
     ? `${asks && m ? 'No: ' : ''}${join(rows.map((r) => r.thing.name))} have the same: ${phrase(amount, round(a.v))} each`
     : `${asks && m && clear ? (yes ? 'Yes: ' : 'No: ') + say(a).replace(/^The /, 'the ') : say(a)}, and ${listed(others.map((r) => `${r.thing.name} has ${amount.says(round(r.v))}`))}${sum}`
   const gap = Math.abs(round(rows[0].v) - round(rows[1].v))
+  // `How many capabilities are in Payments and Lending?` can want one number, and this is the third one.
+  const union =
+    !m &&
+    !versus &&
+    (both || /\bcapabilit(?:y|ies)\b/.test(question)) &&
+    !apartBy &&
+    !amount.own &&
+    !amount.parts &&
+    (amount.kind !== 'sum' || apart)
+      ? amount.of({ name: '', leaves: [...new Set(list.flatMap((t) => t.leaves))] })
+      : undefined
   return {
     text:
       apartBy && !same && rows.length === 2
         ? `${text}. The difference is ${amount.says(round(gap))}`
-        : text,
+        : union && !(same && amount.kind === 'mean')
+          ? `${text}. Together they have ${amount.says(round(union))}`
+          : text,
     nodes: nodesOfThings(list),
     proof: proofOf({ atlas, things: { ...things, list }, amount, rows }),
     look: lookOf(question, { atlas, things, amount }, set ? list : []),

@@ -1,6 +1,7 @@
 import type { Atlas } from '../model/atlas.js'
 import { toMonths } from '../model/atlas.js'
 import type { Band, ItemSet, Measure } from '../model/types.js'
+import { sizeOfUnit } from '../model/units.js'
 import { columnOf, maybeColumn, month, namesOf, roleWord, setOf } from './filter-columns.js'
 import type { Column } from './filter-columns.js'
 import { key, plain } from './filter-near.js'
@@ -480,21 +481,31 @@ class Phrase {
       const values = [...first.values]
       let end = start + first.size
       let many = false
+      let column = first.column
+      const place = /^(?:in|domain)$/.test(word)
       for (;;) {
         const joint = this.is(end, 'and|or|,|, and|, or|and in|or in|and of|or of|as well as')
         // `Of Trade and in Data and technology` is an owner and a domain.
         const other = word === 'units' && /\bin$/.test(this.words[end + joint - 1] ?? '')
-        const next =
-          joint && !other ? this.nameIn(this.skip(end + joint, 'the'), word, word === 'units') : undefined
-        if (!next) break
+        if (!joint || other) break
+        const start = this.skip(end + joint, 'the')
+        let next = this.nameIn(start, word, word === 'units')
+        // `Not in Payments and Market services` can be a domain and a group of another one.
+        const second = place ? this.nameIn(start, word === 'in' ? 'domain' : 'in', false) : undefined
+        const mixed = !!second && second.size > (next?.size ?? 0)
+        if (mixed) next = second
+        // `Not in Payments and of Customers and market`: the full name of an owner is not the domain `Customers`.
+        const rival = this.nameIn(start, place ? 'units' : 'in', false)
+        if (!next || (rival && rival.size > next.size)) break
+        if (mixed) column = columnOf(this.atlas, 'in')
         values.push(...next.values)
         many = true
-        end = this.skip(end + joint, 'the') + next.size
+        end = start + next.size
       }
       const after = this.thing(end)
       if (after && (after.role === word || (word === 'in' && after.role === 'domain'))) end += after.size
       const bare = start === at && !many
-      return { size: end - i, parts: [this.either(first.column, values)], bare }
+      return { size: end - i, parts: [this.either(column, values)], bare }
     }
     return undefined
   }
@@ -586,17 +597,27 @@ class Phrase {
         if (!unit.includes('%')) return undefined
       } else if (!money.has(w) && !unit.includes(w) && !/^(points?|levels?|steps?|ftes?)$/.test(w)) break
     }
-    const own = unit.reduce((a, w) => a * (scales[w] ?? 1), 1)
+    const own = sizeOfUnit(column.unit)
     let value = n
     if (factor > 1) value = (n * factor) / own
-    // A column in million euro has no 500,000. A person who says it means half a million.
-    else if (own > 1 && n >= own / 100) value = n / own
+    // A column in million euro has no 500,000. A person who says it means half a million. A column in thousands can
+    // have 5,000, and then it means that.
+    else if (own > 1 && this.isTooLarge(n, own, column)) value = n / own
     if (timed) {
       const per = unit.map((w) => hours[w]).find((x) => x !== undefined)
       if (per === undefined) return undefined
       value = (value * timed) / per
     }
     return { size, value: String(Number(value.toPrecision(12))) }
+  }
+
+  /** Is this amount above all values of the column, and is it one of them in the smaller unit? */
+  private isTooLarge(n: number, own: number, column: Column): boolean {
+    const values = this.atlas.leaves.flatMap((l) => {
+      const v = column.of(l)
+      return typeof v === 'number' && v > 0 ? [v] : []
+    })
+    return values.length > 0 && n > Math.max(...values) && n / own >= Math.min(...values) / 10
   }
 
   /** `below 3`, `of 2 or more`, `between 2 and 3`, `is low`: what comes after the name of an attribute. */

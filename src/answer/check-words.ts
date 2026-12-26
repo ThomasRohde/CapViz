@@ -1,4 +1,5 @@
 // The words and the numbers of a sentence. A person writes one number in many ways: 28 %, "a quarter", EUR 1.2m.
+import { sizeOfUnit } from '../model/units.js'
 
 /** A word, a number or a sign, with its place in the text. */
 export interface Token {
@@ -133,7 +134,9 @@ export function unitOf(unit: string): { scale: number; currency?: string; scaled
       scaled = true
     }
   }
-  return { scale, currency, scaled }
+  // `t.kr.`, `DKKk` and `1.000 kr.` are not in the words of a sentence, but they are the unit of a column.
+  const size = scaled ? 1 : sizeOfUnit(unit)
+  return size > 1 ? { scale: size, currency, scaled: true } : { scale, currency, scaled }
 }
 
 const phrases = (text: string) => text.split('|').map((p) => p.trim().split(' '))

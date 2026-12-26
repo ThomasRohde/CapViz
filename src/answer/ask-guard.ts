@@ -216,7 +216,11 @@ export function leftOver(
         named(v)
       )
         return
-      if (!values.some((x) => x === v || x * 1000 === v || x * 1e6 === v) && !now) out.push(w)
+      // `20 million` is 20,000 for a column in thousands, and 20,000,000 for one in euro.
+      const large = /^(?:million|billion|thousand|bn|mn|m|k)$/.test(all[i + 1] ?? '')
+      const same = (x: number) =>
+        [1, 1e3, 1e6].some((n) => x * n === v || (large && Math.abs(x - v * n) < 1e-6 * x))
+      if (!values.some(same) && !now) out.push(w)
       return
     }
     const at = spoken.indexOf(w)

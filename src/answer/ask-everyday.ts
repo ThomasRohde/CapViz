@@ -138,6 +138,12 @@ const say: readonly Rule[] = [
     'what are the$1 $3$2',
   ],
   [/^what is the (?:total )?number of /i, 'how many '],
+  // `What do we spend?` without a name wants the total.
+  [
+    /^what (?:(?:do|will|did) we (?:all )?(?:spend|pay)|does (?:it|everything|this) (?:all )?cost(?: us)?)(?= ?(?:in (?:total|20\d\d)|this year|(?:a|per|each|every) year|now|today|altogether|overall|all together)?\s*(?:\?|$))/i,
+    'how much do we spend',
+  ],
+  [/^(?:please )?count (?:all )?(?:the |our |all )*(?=\S+ )/i, 'how many '],
   // `Of the capabilities in Payments, which one costs the most?`
   [
     /^(?:out )?of ((?:the|our|all) .+?),? (?:which|what)(?: one)? costs? (?:us )?the (most|least)\W*$/i,
@@ -348,6 +354,11 @@ export function everyday(question: string, atlas?: Atlas): string {
             new RegExp(`\\b(${name.replace(/[^\p{L}\p{N} ]/gu, '\\$&')})s (?=\\p{L})`, 'giu'),
             "$1's ",
           )
+  // `The maturity in 2028` is the column `Maturity 2028`.
+  for (const { label } of atlas?.measures.values() ?? []) {
+    const [, name, year] = /^(\p{L}[\p{L} ]*?) (20\d\d)$/u.exec(label) ?? []
+    if (name) text = text.replace(new RegExp(`\\b(${name}) (?:in|for|by) (?=${year}\\b)`, 'gi'), '$1 ')
+  }
   // The people of a domain are a column of the data, and its owners are a few of them.
   if (atlas) {
     const has = [...atlas.measures.values()].some((m) => m.role === 'people' && m.coverage > 0)
