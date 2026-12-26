@@ -57,9 +57,9 @@ let first: Mounted
 let second: Mounted | null = null
 let thumbs = 0
 /** The filter whose capabilities have a mark in the view, such as `maturity<3`. */
-let where = new URLSearchParams(location.search).get('where')
+let where = inAddress().get('where')
 /** The sentence beside the view that a person chose: its number from 1. Its capabilities have the marks then. */
-let finding = Number(new URLSearchParams(location.search).get('finding')) || null
+let finding = Number(inAddress().get('finding')) || null
 /** The words of that sentence. In another picture they are different, and then the choice is over. */
 let chosen = ''
 /** The marks on the screen. The files get the same ones. */
@@ -809,7 +809,7 @@ addEventListener('keydown', (e) => {
 phone.addEventListener('change', () => first?.update({ ...look(state.view, !!second), motion: 0 }))
 addEventListener('popstate', () => {
   let next = readAddress()
-  const words = new URLSearchParams(location.search)
+  const words = inAddress()
   if (table.open) {
     // The text of the open cell belongs to the model of the page before. Its change writes the address of that page.
     const [was, url] = [work.id, location.href]
@@ -975,7 +975,10 @@ async function open() {
   const plain = inAddress()
   const card = !embed && !plain.has('model') && !plain.has('view') ? await work.latest() : null
   if (card) {
-    const last = readAddress(new URLSearchParams(card.last ?? ''))
+    const words = new URLSearchParams(card.last ?? '')
+    const last = readAddress(words)
+    where = words.get('where')
+    finding = Number(words.get('finding')) || null
     state = { ...last, model: card.id, dark: plain.has('theme') || !card.last ? state.dark : last.dark }
     document.documentElement.dataset.theme = theme()
   }

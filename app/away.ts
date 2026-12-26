@@ -1,4 +1,5 @@
 import { el } from './dom.js'
+import { inAddress } from './state.js'
 import { store } from './store.js'
 import type { Card } from './store.js'
 
@@ -7,7 +8,7 @@ import type { Card } from './store.js'
  * one for the map of the link.
  */
 export async function away(embed: boolean) {
-  const id = new URLSearchParams(location.search).get('model') ?? ''
+  const id = inAddress().get('model') ?? ''
   const cards = await store.all<Card>('cards').catch(() => [])
   const removed = cards.find((c) => c.id === id && c.gone)
   const own = cards.some((c) => !c.gone)
