@@ -720,7 +720,12 @@ try {
     const [ofA, ofB] = [await list(a), await list(b)]
     assert.deepEqual([ofA.length, ofB], [count, ofA])
     // The other computer kept one more version, and it knows only the first ids.
-    const more = { ...first.atlas.versions[0], id: 'v-0a0b0c0d0e0f', name: 'From the other computer' }
+    const more = {
+      ...first.atlas.versions[0],
+      id: 'v-0a0b0c0d0e0f',
+      name: 'From the other computer',
+      asOf: '2026-11-30',
+    }
     const atlas = {
       ...first.atlas,
       trail: [...first.atlas.trail, 'w-0a0b0c0d0e0f'],
@@ -751,6 +756,7 @@ try {
     )
     const ids = (l) => l.map((v) => v.id).sort()
     assert.deepEqual(ids(wrote.atlas.versions), ids(atlas.versions))
+    assert.equal(wrote.atlas.versions.find((v) => v.id === more.id).asOf, more.asOf)
     // The same new version then comes to the first model too, and each model has its own.
     await put(p, 'a.capviz.json', JSON.stringify({ ...later, atlas }))
     assert.equal(await take('a.capviz.json'), a)
