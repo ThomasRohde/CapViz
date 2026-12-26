@@ -538,7 +538,7 @@ const next = applyEdits(model, [
 for (const found of checkModel(next)) console.log(found.level, found.title, found.fixes)
 ```
 
-What belongs to a capability, such as its links and its place in a set, moves or goes with it. `checkModel` finds what is wrong, missing or old. A fix has its own `edits`, so you can give them to `applyEdits`. `withIds` gives an id to each capability that has none.
+What belongs to a capability, such as its links and its place in a set, moves or goes with it. `checkModel` finds what is wrong, missing or old. A fix has its own `edits`, so you can give them to `applyEdits`. `withIds` gives an id to each capability that has none. [What `checkModel` finds](model.md#what-checkmodel-finds) has all its codes.
 
 ## Update a model from a newer file
 
@@ -700,12 +700,12 @@ CapViz is a set of ES modules without dependencies. What a reader of your page l
 
 | | In your own bundle | From the address on this site |
 |---|---|---|
-| `@trohde/capviz`, with all 49 views | about 400 KB | 224 files, about 780 KB |
-| `@trohde/capviz/base` with one view | 40 to 60 KB | 35 to 54 files, about 105 to 150 KB |
+| `@trohde/capviz`, with all 49 views | about 450 KB | 241 files, about 900 KB |
+| `@trohde/capviz/base` with one view | 40 to 70 KB | 37 to 57 files, about 120 to 170 KB |
 
 A tool such as Vite or esbuild makes the bundle. Without one, each file asks for the next ones, so a slow connection waits longer.
 
-The two fonts are up to 128 KB more, and only when you use them. The code for Excel, ArchiMate and PowerPoint is about 40 KB more. It loads when you call one of its functions for the first time, if your tool can split code. Vite does this without a setting.
+The two fonts are up to 128 KB more, and only when you use them. The code for Excel, ArchiMate and PowerPoint is about 80 KB more. It loads when you call one of its functions for the first time, if your tool can split code. Vite does this without a setting.
 
 ### Only the views that you use
 

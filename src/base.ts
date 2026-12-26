@@ -10,24 +10,9 @@ import type { View } from './views/view.js'
 
 export { Atlas, createAtlas } from './model/atlas.js'
 export type { AtlasOptions, Hit } from './model/atlas.js'
-export { checkKey, checkModel } from './model/check.js'
-export type {
-  CheckCase,
-  CheckCode,
-  CheckFinding,
-  CheckFix,
-  CheckLevel,
-  CheckOptions,
-  CheckPlace,
-  CheckStep,
-} from './model/check.js'
 export { changesBelow, compare, compareValues } from './model/compare.js'
 export type { Change, Difference, ValueChange, ValueStep } from './model/compare.js'
-export { applyEdits, withIds } from './model/edit.js'
-export type { Edit } from './model/edit.js'
 export { planOf } from './model/reading.js'
-export { matchModels, sameNames } from './model/match.js'
-export type { MatchOptions, MatchReason, Matches, Pair, PairAnswer } from './model/match.js'
 export type {
   ColumnReading,
   ColumnUse,
@@ -69,20 +54,6 @@ export type {
 } from './model/simulate.js'
 export { detectColumns, fromTable, parseTable, withValues } from './model/table.js'
 export type { Row, TableNotes, TableOptions } from './model/table.js'
-export { applyPlan, mergeModels, nextBase, planEdits, planUpdate, withNeeds } from './model/update.js'
-export type {
-  ChangeKind,
-  HoldReason,
-  Merged,
-  PlaceName,
-  PlanColumn,
-  PlannedChange,
-  PlanQuestion,
-  PlanScope,
-  UpdateChoice,
-  UpdateOptions,
-  UpdatePlan,
-} from './model/update.js'
 export { ModelError } from './model/types.js'
 export type {
   Aggregate,

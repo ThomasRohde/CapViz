@@ -454,6 +454,59 @@ A fault that makes a drawing impossible stops with a `ModelError`. It has a `cod
 
 When a view needs more data, `draw` stops with a `MissingDataError`. `mount` shows a short text that tells the reader what to add. Use `overview(model)` to know this before you draw.
 
+### What `checkModel` finds
+
+[`checkModel`](library.md#change-and-check-a-model) looks deeper than `issues`. Each finding has a `code`, a level, a title with its number, the reason, the cases and the fixes. The code stays the same between versions, and the texts can change.
+
+The level `wrong` is for a picture or a number that is not true:
+
+| Code | What it finds |
+|---|---|
+| `far-value` | Values that are about a thousand or a million times larger or smaller than the others, so probably in another unit |
+| `sum-differs` | A capability with another value than its parts together, when the values make a sum |
+| `outside-scale` | A value outside its scale, such as 45 in a scale from 1 to 5, or a cost below 0 |
+| `date-future` | A date after the date of the model |
+| `same-name-here` | A name that occurs more than one time in the same parent |
+| `copy` | A capability that is there more than one time, with the same values |
+| `owner-names` | An owner with more than one name, such as `Anna Berg` and `Berg, Anna` |
+| `list-names` | A name in another list that is there in more than one way |
+| `link-to-nothing` | A link to a capability that is not in the model |
+| `item-to-nothing` | An item with a capability that is not in the model |
+
+The level `missing` is for a fact that is not there:
+
+| Code | What it finds |
+|---|---|
+| `no-owner` | A capability without an owner |
+| `no-value` | A capability without a value that the others have |
+| `text-in-numbers` | A text in a column of numbers. When the numbers make a sum, the level is `wrong` |
+| `empty-item` | An item of a list without a capability |
+| `empty-name` | A name that tells nothing, such as `TBD` |
+
+The level `advice` is for what a good map does in another way:
+
+| Code | What it finds |
+|---|---|
+| `same-name` | One name in more than one parent |
+| `almost-same-name` | Two names that are almost the same |
+| `same-as-parent` | A capability with the name of a capability above it |
+| `only-child` | A capability with only one part inside |
+| `uneven-depth` | A branch that goes much deeper or less deep than the others |
+| `uneven-size` | A capability that is much larger or smaller than the others |
+| `no-levels` | A long list with no level above it |
+| `not-a-capability` | A name that looks like a system, a project or a team |
+| `many-owners` | A capability with more than one owner |
+| `outlier` | A value that is far from all others |
+| `target-below` | A target below the value of today |
+| `date-old` | A date that is more than a year before the date of the model |
+| `circle` | Links that go in a circle |
+| `spelling` | A word that looks like a typing error |
+| `capitals` | A name with capital letters in another way than the others |
+| `number-in-name` | A name that starts with a number |
+| `long-name` | A name that is too long for a small box |
+| `spaces` | Spaces in a name that nobody sees |
+| `file-notes` | What is in `issues` |
+
 ## Error messages
 
 The dots stand for a name or an id from your model.
@@ -504,6 +557,16 @@ From [`simulate` and `rank`](library.md#simulate-a-failure):
 | Tell `simulate` what stops | `missing-failure` | Give the id of a capability or of an item in `fail` |
 | … must be a number of hours, 0 or more | `invalid-time` | Correct `hours`, `at`, `until` or `delay` |
 | The failure goes round a loop too many times | `too-many-events` | Give an earlier end with `until` |
+
+From [`applyEdits`](library.md#change-and-check-a-model). The model stays as it was:
+
+| Message | Code | What to do |
+|---|---|---|
+| No capability has the id … | `unknown-capability` | An edit before it can have removed or merged the capability |
+| … cannot move to a place inside itself | `parent-loop` | Move the lower capability out first |
+| A capability cannot need itself | `self-link` | Give two different ids in `from` and `to` |
+| The set … has no item … | `unknown-item` | Use the name or the id of an item in this set |
+| CapViz does not know the edit … | `unknown-edit` | Correct the word in `do` |
 
 These are in `issues`, and do not stop a drawing:
 
