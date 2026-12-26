@@ -458,7 +458,12 @@ const freight: Teller = (t) => {
     out.push(
       say(
         n === leaves.length
-          ? text(`each of the ${capabilities(n)} is needed by ${others(first.most)}`, false)
+          ? n === 1
+            ? text(`${names[0]} is needed by ${others(first.most)}`)
+            : text(
+                `${n === 2 ? `each of the two ${leaf[1]}` : `each of the ${capabilities(n)}`} is needed by ${others(first.most)}`,
+                false,
+              )
           : n === 1
             ? fit(
                 text(`${who} ${verb} ${names[0]}, more than any other one`),

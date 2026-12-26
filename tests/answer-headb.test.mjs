@@ -68,6 +68,7 @@ const mine = [
     'table',
     'ascent',
   ],
+  ...['chains', 'freight', 'regatta'],
 ]
 // The first headline of each view -----------------------------------------------------------------
 
@@ -338,19 +339,17 @@ const first = {
     const behind = full.leaves.filter(
       (l) => p.isInside(l) && !loop.includes(l) && loop.some((x) => after.get(x).has(l)),
     )
-    if (!loop.length)
-      return says(
+    if (!inside.length && !behind.length)
+      return assert.match(
         h.text,
-        / makes? no loop$/.test(h.text) || !p.focus
-          ? 'no capability waits for itself'
-          : 'no capability waits for a loop',
+        loop.length || p.focus
+          ? /no capability waits for (a loop|itself)/i
+          : /no capability waits for itself/i,
       )
     if (!inside.length)
       return says(
         h.text,
-        behind.length
-          ? `no loop goes through it, but ${many(behind.length, 'capability')} ${behind.length > 1 ? 'wait' : 'waits'} for one`
-          : 'no capability waits for a loop',
+        `no loop goes through it, but ${many(behind.length, 'capability')} ${behind.length > 1 ? 'wait' : 'waits'} for one`,
       )
     says(h.text, inside.length === full.leaves.length ? '' : String(inside.length > 2 ? inside.length : ''))
     says(h.text, loops.size === 1 ? 'in one loop' : `in ${loops.size} loops`)
@@ -728,6 +727,118 @@ const first = {
       else has(lower(h.text), share(own.length, own.length, 'capability'))
     }
   },
+  chains(p, s, h) {
+    if (Number(s.values.repairs)) return
+    const [now, aim] = [p.measure('maturity'), p.measure('target')]
+    const own = Object.entries(p.model.sets).find(([id]) => id === s.values.loads)?.[1]
+    // A goal is as strong as the weakest capability that it names, and it can name one at each level.
+    const goals = (own?.items ?? []).flatMap((i) => {
+      const ids = new Set((i.capabilities ?? []).map((c) => c.capability ?? c))
+      const list = [...ids].flatMap((id) =>
+        p.all.has(id) && p.isInside(p.all.get(id)) ? p.all.get(id) : [],
+      )
+      const links = list.map((n) => {
+        const [v, t] = [p.value(n, now.key), aim && p.value(n, aim.key)]
+        const all = t ?? now.domain?.[1]
+        if (all === undefined || all <= 0) throw new Unknown()
+        return { n, s: v === undefined ? undefined : Math.min(1, v / all) }
+      })
+      return links.length ? [{ i, links, s: Math.min(...links.map((l) => l.s ?? Infinity)) }] : []
+    })
+    // A name above the open part stands for all that is in it.
+    if (p.focus && !goals.length) return
+    const known = goals.filter((g) => g.s < Infinity)
+    assert.equal(size(h), goals.length)
+    if (!known.length) return assert.match(h.text, /nobody knows the weakest one|name no capability with a/)
+    const floor = Math.min(...known.map((g) => g.s))
+    if (floor > 1 - 1e-9) return assert.match(h.text, / holds: |no capability with a value is below/i)
+    const near = (x) => Math.abs(x - floor) < 1e-9
+    const first = known.filter((g) => near(g.s))
+    const weak = new Set(first.flatMap((g) => g.links.filter((l) => near(l.s ?? Infinity)).map((l) => l.n)))
+    if (first.length > 1) says(h.text, share(first.length, goals.length, '', '').trim())
+    else assert.ok(h.text.includes(first[0].i.name.split(' ')[0]), 'the goal that breaks first')
+    if (weak.size === 1) {
+      const [n] = weak
+      assert.ok(h.text.includes(n.name) || h.text.includes(n.short), 'the weakest one is ' + n.name)
+    }
+    assert.deepEqual(h.proof.rows[0].values[0], Math.round(1000 * floor) / 10)
+  },
+  freight(p, s, h) {
+    const wide = new Plain(p.model, { level: p.focus ? top(p.leaves.map((l) => l.depth)) : p.level })
+    const pairs = new Map()
+    for (const l of p.model.links ?? []) {
+      const [a, b] = [wide.resolve(l.from), wide.resolve(l.to)]
+      if (a.length > 1 || b.length > 1) throw new Unknown()
+      if (a.length && b.length && a[0] !== b[0]) pairs.set(a[0].id + '>' + b[0].id, [a[0], b[0]])
+    }
+    const mine = [...pairs.values()].filter((x) => x.some(p.isInside))
+    const others = p.leaves.map((l) => [l, mine.filter(([a]) => a.id === l.id).length])
+    const most = top(others.map((x) => x[1]))
+    if (!mine.length) return says(h.text, `no ${leafWord(p)} here has a link`)
+    if (!most) return
+    const best = others.filter((x) => x[1] === most).map((x) => x[0].id)
+    if (s.values.capability !== s.params.find((x) => x.key === 'capability').default) {
+      const id = s.values.capability
+      return assert.equal(size(h), mine.filter((x) => x.some((n) => n.id === id)).length)
+    }
+    assert.deepEqual([...h.nodes].sort(), best.sort())
+    assert.equal(h.proof.rows[0].values[0], most)
+    const end = h.text.replace(/^In .*?, /, '')
+    if (best.length === 1 && !p.focus)
+      assert.ok(
+        end.startsWith(share(most, p.leaves.length, leafWord(p)).replace(/^./, (c) => c.toUpperCase())),
+      )
+    else if (p.leaves.length === 1) assert.match(end, / is needed by /)
+    else if (best.length === 1) assert.match(end, RegExp(`^${many(most, 'other')} needs? `))
+    else if (best.length < p.leaves.length) has(end, `needed the most: by ${many(most, 'other')} each`)
+    assert.equal(size(h), others.filter((x) => x[1]).length)
+  },
+  regatta(p, s, h, list) {
+    const [now, aim] = [p.measure('maturity').key, p.measure('target').key]
+    const items = p.items('programmes')
+    if (s.values.project || Number(s.values.month) || items.some((i) => typeof i.end !== 'string')) return
+    // Without a date, the time of the model is the start of the first project.
+    if (!p.model.asOf) return
+    // A project that ended before the date of the model has no effect on what comes.
+    const today = months(p.model.asOf)
+    const ahead = items.filter((i) => months(i.end) + 1 > today)
+    const parts = p.leaves
+      .flatMap(p.ends)
+      .map((e) => ({
+        e,
+        now: p.value(e, now),
+        goal: p.value(e, aim),
+        // An item names a capability at any level, and changes all that is in it.
+        moves: ahead.some((i) =>
+          (i.capabilities ?? []).some((c) => p.way(e).includes(p.all.get(c.capability ?? c))),
+        ),
+      }))
+      .filter((x) => x.now !== undefined && x.goal !== undefined)
+    if (!parts.length) return assert.match(h.text, /nobody knows its gap/)
+    const gaps = parts.filter((x) => x.goal > x.now)
+    if (!gaps.length) return assert.match(h.text, /at the target or above it/)
+    const close = (text, v) => {
+      const said = numbers(text)[0]
+      const digits = /\.(\d+)/.exec(String(text).trim())?.[1].length ?? 0
+      assert.ok(Math.abs(said - v) <= 0.5001 * 10 ** -digits + 1e-9, `${text} is not ${v}`)
+    }
+    const start = mean(parts.map((x) => x.now)),
+      end = mean(parts.map((x) => (x.moves && x.goal > x.now ? x.goal : x.now)))
+    const [, a, b] = / from (\S+) to (\S+)/.exec(h.text) ?? []
+    if (b) {
+      close(a, start)
+      close(b.replace(/,$/, ''), end)
+    } else {
+      assert.ok(!gaps.some((x) => x.moves), 'a project moves one of them')
+      close(/ is (\S+?),/.exec(h.text)[1], start)
+    }
+    // Look at the second sentence too: it counts at the lowest level, whatever the picture shows.
+    const left = gaps.filter((x) => !x.moves).length
+    const next = list.find((x) => / no project(: |$)/.test(x.text))
+    if (!left || !next) return
+    if (left < gaps.length) has(next.text, `${big(left)} of the ${big(gaps.length)} capabilit`)
+    assert.equal(size(next), left)
+  },
 }
 /** The gaps to the target that are larger than `more` and at least `least`. */
 const gapsOf = (p, more = 0, least = 0, leaves = p.leaves) => {
@@ -774,7 +885,7 @@ function check(model, name, options = {}, atlas = new Atlas(model), ids = mine) 
       level: deep ? undefined : shownAt(id, atlas, scene),
     })
     try {
-      first[id](plain, scene, list[0])
+      first[id](plain, scene, list[0], list)
       tested++
     } catch (e) {
       if (e instanceof Unknown) continue
@@ -854,12 +965,13 @@ test('a large model: each sentence names its level, or counts the last one', () 
   for (const id of ['2', '5', '11']) check(model, 'universal-bank', { focus: id }, atlas)
   // In a model with many levels, "capabilities" alone can be the ones of any level. So the sentence names the level,
   // or the rule does when there is no room.
+  // A change and a link of a goal can be at each level.
   for (const options of [{}, { detail: 2 }, { detail: 3 }, { focus: '5' }])
     for (const id of mine) {
       const scene = picture(atlas, id, options)
       for (const h of scene ? headlines(scene) : []) {
         assert.ok(!/^At level/.test(h.text), h.text)
-        if (/\bcapabilit(y|ies)\b/.test(h.text) && id !== 'redline')
+        if (/\bcapabilit(y|ies)\b/.test(h.text) && !['redline', 'chains'].includes(id))
           assert.match(h.text + h.proof.how, /at level \d|at the lowest level/, id + ': ' + h.text)
       }
     }
@@ -1243,6 +1355,34 @@ test('an earlier version with the same tree, with one change, and with other val
   one.roots[0].children.push(cap('n', 'Extra', { cost: 4 }))
   assert.equal(texts(one, 'redline')[0], 'One change since the earlier version: Extra is added')
   for (const [name, m] of Object.entries({ same, values, one })) check(m, name)
+})
+
+test('when the data does not answer, the headline says so', () => {
+  const change = (f) => {
+    const model = equal()
+    f(model)
+    return model
+  }
+  // Without a date, nobody knows which programmes come at the same time.
+  const undated = change((m) => m.sets.programmes.items.forEach((i) => (delete i.start, delete i.end)))
+  assert.equal(
+    texts(undated, 'loom')[0],
+    'No programme has a start and an end, so nobody knows which ones come at the same time',
+  )
+  // A state that CapViz cannot read is not the same as support, and no state at all is not either.
+  const silent = change((m) => m.sets.systems.items.forEach((i) => delete i.state))
+  assert.match(texts(silent, 'bedrock')[0], /^The model does not say which systems have support/)
+  const strange = change((m) => m.sets.systems.items.forEach((i) => (i.state = 'blue')))
+  for (const text of texts(strange, 'bedrock'))
+    assert.ok(!/at the end|no system is|none of/i.test(text), text)
+  const vague = change((m) => m.roots.forEach((r) => r.children.forEach((c) => delete c.maturity)))
+  for (const id of ['chains', 'regatta'])
+    for (const text of texts(vague, id) ?? []) assert.match(text, /nobody knows|no maturity/, id)
+  const alone = change((m) => (m.links = []))
+  for (const text of texts(alone, 'freight') ?? []) assert.match(text, /^No capability here has a link/)
+  const idle = change((m) => (m.sets.programmes.items = []))
+  for (const text of (texts(idle, 'regatta') ?? []).slice(0, 1))
+    assert.match(text, /no project|has no projects/i)
 })
 
 test('the odd models of the other half', () => {

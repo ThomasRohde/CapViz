@@ -283,7 +283,9 @@ export function sound(atlas, scene, list, where) {
     if (/more than any other/.test(h.text)) {
       const k = h.proof.rows[0].values.findIndex((v) => typeof v === 'number')
       const named = h.proof.rows.filter((r) => h.text.includes(r.name)).length
-      const each = /are each| each,/.test(h.text) ? named || h.nodes.length : 1
+      const each = /are each| each,/.test(h.text)
+        ? named || Number(/^(?:In .*?, )?(\d+) /.exec(h.text)?.[1] ?? h.nodes.length)
+        : 1
       const [a, b] = [h.proof.rows[0], h.proof.rows[each]].map((r) => r?.values[k])
       if (each < 4 && k >= 0 && b !== undefined)
         assert.ok(a > b, at + ' is not true for ' + a + ' and ' + b)
