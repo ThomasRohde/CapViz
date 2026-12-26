@@ -860,9 +860,10 @@ test('a slide has the answer as its title, from the picture that is on the slide
   const titles = [...said.matchAll(/^Title: (.+)$/gm)].map((m) => m[1])
   assert.equal(titles.length, 2)
   for (const [i, title] of titles.entries()) assert.equal((await slide('said.pptx', i + 1))[0], title)
-  const leaves = createAtlas(JSON.parse(readFileSync('models/universal-bank.json'))).leaves
-  const sum = (list) => list.reduce((all, l) => all + l.values.spend, 0)
-  const part = Math.round((100 * sum(leaves.filter((l) => l.values.maturity < 3))) / sum(leaves))
+  const all = (n) => (n.children?.length ? n.children.flatMap(all) : [n])
+  const leaves = JSON.parse(readFileSync('models/universal-bank.json')).roots.flatMap(all)
+  const sum = (list) => list.reduce((total, l) => total + l.spend, 0)
+  const part = Math.round((100 * sum(leaves.filter((l) => l.maturity < 3))) / sum(leaves))
   assert.match(titles[0], new RegExp(`^${part}% of the yearly spend`))
   // A setting of one view does not take away the slide of another one.
   assert.match(titles[1], /stops for 4 hours/)
