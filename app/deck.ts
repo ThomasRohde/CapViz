@@ -650,7 +650,15 @@ class Panel {
     const slide = this.slides.slides.find((s) => s.id === this.at)
     if (!slide) return
     this.close()
-    const { id: _, headline, own, nth: _n, texts: _t, notes: _s, ...look } = {
+    const {
+      id: _,
+      headline,
+      own,
+      nth: _n,
+      texts: _t,
+      notes: _s,
+      ...look
+    } = {
       ...slide,
       ...this.slides.lookOf(slide),
     }

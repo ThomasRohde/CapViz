@@ -60,7 +60,10 @@ try {
   const outage = await text('#headline')
   await page.click('#deck-add')
   await page.waitForSelector('#deck-add.in')
-  assert.equal(await page.evaluate(() => window.atlasApp.stage.work.extra.get('deck').slides[0].headline), outage)
+  assert.equal(
+    await page.evaluate(() => window.atlasApp.stage.work.extra.get('deck').slides[0].headline),
+    outage,
+  )
   await page.click('#share-open')
   assert.ok((await slideText(await file(() => page.click('[data-file=slide]')))).includes(outage))
 

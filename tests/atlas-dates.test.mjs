@@ -37,7 +37,11 @@ test('the name of a file can tell the date of its values', () => {
 test('a line above the list tells the date of the values', async () => {
   const read = async (...lines) => {
     const list = [['Name', 'Parent', 'Maturity', 'Reviewed']]
-    list.push(['Sales', '', '', ''], ['Quotes', 'Sales', '2', '2025-10-10'], ['Orders', 'Sales', '3', '2026-02-01'])
+    list.push(
+      ['Sales', '', '', ''],
+      ['Quotes', 'Sales', '2', '2025-10-10'],
+      ['Orders', 'Sales', '3', '2026-02-01'],
+    )
     const { asOf } = await fromWorkbook([{ name: 'Capabilities', rows: [...lines, [], ...list] }])
     return asOf
   }

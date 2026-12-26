@@ -9,7 +9,7 @@ import { firstSplit, splitsOf } from '../../views/division-split.js'
 import { carryOf, depthsOf, supportFor, viewer as viewerOf } from '../../views/iceberg-depth.js'
 import { standsFor } from '../../views/inside.js'
 import { startOf } from '../../views/outage-words.js'
-import { lower } from '../../views/parts.js'
+import { lower, month } from '../../views/parts.js'
 import { follow, teamsBy, tiesOf } from '../../views/pinball-table.js'
 import type { Run, Team } from '../../views/pinball-table.js'
 import { realOf } from '../../views/real.js'
@@ -867,25 +867,26 @@ const bedrock: Teller = (t) => {
   // Work by hand, or a system that nobody supports, has no end of support.
   const without = items.filter((i) => state(i) === 3).length
 
-  const group = (list: readonly Item[], state: string) => {
-    const above = columns.filter((c) => below(c, list).length)
+  // The sentence counts the systems, so each one has its row, the one with the nearest end first.
+  const group = (list: readonly Item[]) => {
+    const ending = set.dated && list.some((i) => i.end !== undefined)
+    const rows = [...list].sort(
+      (a, b) => (a.end ?? Infinity) - (b.end ?? Infinity) || on.get(b)!.length - on.get(a)!.length,
+    )
     return {
-      above,
-      rows: above.map((c) =>
-        rowOf(
-          atlas,
-          c,
-          below(c, list)
-            .map((i) => i.name)
-            .join('; '),
-        ),
-      ),
-      columns: [`${capital(systems)} ${state}`],
+      above: columns.filter((c) => below(c, list).length),
+      rows: rows.map((i): ProofRow => {
+        const own = on.get(i)!
+        const end = i.end === undefined ? '' : month(i.end)
+        const names = own.map((c) => c.name).join('; ')
+        return { name: i.name, values: [i.state, ...(ending ? [end] : []), own.length, names] }
+      }),
+      columns: ['State', ...(ending ? ['End'] : []), `Number of ${nouns}`, capital(nouns)],
     }
   }
   if (ends.length) {
     const { most, all: top } = tops(ends, (i) => on.get(i)!.length)
-    const { above, rows, columns: names1 } = group(ends, 'at the end of support')
+    const { above, rows, columns: names1 } = group(ends)
     if (ends.length > 1)
       out.push(
         say(
@@ -894,7 +895,7 @@ const bedrock: Teller = (t) => {
           ),
           above,
           how(
-            `The rows are the ${things(above.length)}. The ${ends.length} ${systems} are ${itemNames(ends, 8)}.`,
+            `The rows are the ${ends.length} ${systems} at the end of support, with the ${nouns} that stand on each.`,
           ),
           names1,
           rows,
@@ -965,7 +966,7 @@ const bedrock: Teller = (t) => {
         ),
       )
   } else if (stated && (old.length || !dark.length)) {
-    const { above, rows, columns: names1 } = group(old, 'that are ageing')
+    const { above, rows, columns: names1 } = group(old)
     out.push(
       say(
         old.length
@@ -992,7 +993,7 @@ const bedrock: Teller = (t) => {
         above,
         how(
           old.length
-            ? `The rows are the ${things(above.length)} above an ageing ${system}.`
+            ? `The ${one(old.length, 'row is', 'rows are')} the ${counting(kind)(old.length)} that ${one(old.length, 'is', 'are')} ageing, with the ${nouns} that stand on ${one(old.length, 'it', 'each')}.`
             : `The rows are the ${systems} with their state.`,
         ),
         old.length ? names1 : itemColumns,

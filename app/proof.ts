@@ -45,6 +45,8 @@ export class Rows {
   private after: (() => void)[] = []
   /** The element that had the focus before the panel opened. */
   private from: HTMLElement | null = null
+  private back: (() => void) | null = null
+  private asked = false
 
   constructor(private readonly stage: Stage) {
     document.querySelector('.plate')!.after(this.box)
@@ -67,9 +69,10 @@ export class Rows {
   get kind() {
     return this.sheet?.kind ?? null
   }
-  /** After the panel, the focus goes to this field or button. */
-  opener(e: HTMLElement) {
-    if (!this.sheet) this.from = e
+  /** A question opens the next rows. They get the focus, and after them `back` takes it. */
+  opener(back: () => void) {
+    this.back = back
+    this.asked = true
   }
   /** Hear when the panel closes. */
   closed(f: () => void) {
@@ -80,7 +83,9 @@ export class Rows {
   async show(sheet: Sheet) {
     const { allRows } = await answers()
     const same = this.sheet?.kind === sheet.kind
-    if (!this.sheet) this.from ??= activeButton()
+    if (!this.sheet) this.from = activeButton()
+    const { asked } = this
+    this.asked = false
     this.sheet = sheet
     this.list = allRows(sheet.proof)
     const top = same ? this.scroll.scrollTop : 0
@@ -92,7 +97,7 @@ export class Rows {
     this.scroll.scrollTop = top
     this.draw()
     // The new parts of the panel take the place of the element that had the focus.
-    if (same && (!inside || this.box.contains(document.activeElement))) return
+    if (same && !asked && (!inside || this.box.contains(document.activeElement))) return
     // On a phone, the panel is below the picture, so the page goes there.
     if (!same && matchMedia('(max-width: 860px)').matches) this.box.scrollIntoView({ block: 'start' })
     this.box.querySelector<HTMLElement>('h2')!.focus({ preventScroll: true })
@@ -104,10 +109,15 @@ export class Rows {
     this.box.hidden = true
     document.body.classList.remove('with-rows')
     for (const f of this.after) f()
-    const { from } = this
-    this.from = null
+    const { from, back: other } = this
+    this.from = this.back = null
     if (!focus) return
-    const back = [from, document.getElementById('list-open'), document.querySelector<HTMLElement>('.headline')]
+    if (other) return other()
+    const back = [
+      from,
+      document.getElementById('list-open'),
+      document.querySelector<HTMLElement>('.headline'),
+    ]
     back.find((e) => e?.isConnected && e.offsetParent)?.focus({ preventScroll: true })
   }
 

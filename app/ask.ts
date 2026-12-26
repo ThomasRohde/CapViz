@@ -69,6 +69,7 @@ class Asking {
   private answered = ''
   /** A person pressed Enter before the answers were ready. */
   private eager = false
+  private calm = false
   private timer = 0
   private send: ((m: Message) => void) | null = null
   private sent: unknown
@@ -92,7 +93,7 @@ class Asking {
       'aria-controls': 'ask-list',
       'aria-autocomplete': 'list',
       oninput: () => this.typed(),
-      onfocus: () => this.open(),
+      onfocus: () => this.calm || this.open(),
       onclick: () => this.open(),
       onkeydown: (e: KeyboardEvent) => this.key(e),
       // A long question starts with its first word again.
@@ -489,8 +490,7 @@ class Asking {
     }
     if (deck) this.offer(deck)
     if (named) this.found()
-    if (fact)
-      this.number(fact, asked.question)
+    if (fact) this.number(fact, asked.question)
     // The map shows the marks best. So the line of the list opens it, and it is not an answer of its own.
     const map = list ? answers.findIndex((a) => a.view === 'map') : -1
     if (list) {
@@ -647,7 +647,12 @@ class Asking {
     // The list takes a part of the width, so the picture has its new size from the beginning.
     if (where || fact) {
       document.body.classList.add('with-rows')
-      rows(stage).opener(this.input)
+      rows(stage).opener(() => {
+        // The answers stay closed until the person asks again.
+        this.calm = true
+        this.input.focus({ preventScroll: true })
+        this.calm = false
+      })
     }
     if (where) this.filter.expect()
     stage.show(look)
