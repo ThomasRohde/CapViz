@@ -222,15 +222,21 @@ try {
       },
       [name, readFileSync('tests/files/' + name, 'base64')],
     )
-  await drop('harbour.xlsx')
-  await page.waitForSelector('#own >> text=5 capabilities in 2 domains')
-  assert.equal(await page.locator('.file-sheet select').inputValue(), 'Capabilities')
-  assert.match(await text('.file-sheet p'), /CapViz read this sheet/)
-  await page.selectOption('.file-sheet select', 'Coded')
-  await page.waitForSelector('#own >> text=3 capabilities in 2 domains')
+  // The page has a model of the user, so a file first says if it is a newer version of that model.
+  const other = async (name) => {
+    await drop(name)
+    await page.click('#update [data-way="new"]')
+  }
+  await other('harbour.xlsx')
+  await page.waitForSelector('#own >> text=10 capabilities on 3 levels, 2 domains')
+  await page.selectOption('[aria-label="What the sheet Coded is for"]', 'capabilities')
+  await page.waitForSelector('#own .count:not(:text("10 capabilities"))')
+  await page.click('text=Undo my changes')
+  await page.waitForSelector('#own >> text=10 capabilities on 3 levels, 2 domains')
+  // With the dialog open, another file takes the place of this one.
   await drop('harbour-exchange.xml')
-  await page.waitForSelector('#own >> text=4 capabilities in 2 domains')
-  assert.match(await text('.file-rows'), /Timetable Planning/)
+  await page.waitForSelector('#own >> text=6 capabilities on 2 levels, 2 domains')
+  assert.match(await text('#own .own-tree'), /Timetable Planning/)
   await page.click('text=Show my map')
   await page.waitForFunction(() => window.atlasApp.view().atlas.name === 'Harbour Ferries')
 
