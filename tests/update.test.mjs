@@ -1780,6 +1780,41 @@ test('one person clears a value, and the other one takes the capability away: a 
   assert.deepEqual(mergeModels(old, old, gone).conflicts, [])
 })
 
+test('two systems with one name stay two, and an id goes before a name', () => {
+  const state = (...items) => ({
+    roots: [
+      { id: 'a', name: 'Alpha' },
+      { id: 'b', name: 'Beta' },
+    ],
+    sets: { systems: { role: 'systems', label: 'Systems', items } },
+  })
+  const x = { id: 'x', name: 'CRM', cost: 1, capabilities: ['a'] }
+  const y = { id: 'y', name: 'CRM', cost: 2, capabilities: ['b'] }
+  const old = state(x, y)
+  const next = state(x, { ...y, cost: 7, capabilities: ['a', 'b'] })
+  for (const [mine, theirs] of [
+    [old, next],
+    [next, old],
+  ])
+    assert.deepEqual(mergeModels(old, mine, theirs).model.sets, next.sets)
+  const [first] = applyEdits(old, [{ do: 'item', set: 'systems', item: 'y', values: { cost: 5 } }]).sets
+    .systems.items
+  assert.deepEqual(first, x)
+  // A capability with one of the two keeps it.
+  const listed = applyEdits(old, [{ do: 'list', set: 'systems', id: 'b', names: ['CRM'] }])
+  assert.deepEqual(listed.sets, old.sets)
+  // A new name that exists makes one system of two, but not with `apart`.
+  const other = state({ ...x, name: 'SAP' }, y)
+  const rename = { do: 'item', set: 'systems', item: 'x', values: { name: 'CRM' } }
+  assert.equal(applyEdits(other, [rename]).sets.systems.items.length, 1)
+  assert.deepEqual(applyEdits(other, [{ ...rename, apart: true }]).sets, old.sets)
+  // The name of the first one is the id of the second one.
+  const odd = state({ ...x, name: 'y' }, { ...y, name: 'ERP' })
+  const [, second] = applyEdits(odd, [{ do: 'item', set: 'systems', item: 'y', values: { cost: 5 } }]).sets
+    .systems.items
+  assert.equal(second.cost, 5)
+})
+
 test('a merge gives the same answer from both sides, for each pair of changes', () => {
   const old = {
     name: 'Company',
@@ -1850,6 +1885,9 @@ test('a merge gives the same answer from both sides, for each pair of changes', 
     'sap: no value': (m) => delete sap(m).cost,
     'sap: new value': (m) => (sap(m).note = 'x'),
     'sap: name': (m) => (sap(m).name = 'SAP 4'),
+    'sap: name of another one': (m) => (sap(m).name = 'CRM'),
+    'sap: name that is the id of another one': (m) => (sap(m).name = 't'),
+    'crm: value': (m) => (m.sets.systems.items[1].cost = 2),
     'sap: step': (m) => (sap(m).capabilities[0].cost = 5),
     'sap: step without a value': (m) => (sap(m).capabilities[0] = 'a'),
     'sap: one step less': (m) => sap(m).capabilities.shift(),
@@ -1858,6 +1896,9 @@ test('a merge gives the same answer from both sides, for each pair of changes', 
     'ann: colour': (m) => (ann(m).color = '#00ff00'),
     'ann: no colour': (m) => delete ann(m).color,
     'ann: name': (m) => (ann(m).name = 'Anna'),
+    'ann: name of another one': (m) => (ann(m).name = 'Bo'),
+    'bo: colour': (m) => (m.sets.owners.items[1].color = '#ffff00'),
+    'bo: one more': (m) => m.sets.owners.items[1].capabilities.push('a'),
     'ann: one less': (m) => ann(m).capabilities.shift(),
     'ann: one more': (m) => ann(m).capabilities.push('c'),
     'ann: removed': (m) => m.sets.owners.items.shift(),

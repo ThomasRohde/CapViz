@@ -35,8 +35,17 @@ export type Edit =
   | { do: 'unlink'; from: string; to: string }
   /** The items of one capability in a set, by their names. For example, all its owners. */
   | { do: 'list'; set: string; id: string; names: readonly string[] }
-  /** Change an item of a set, such as its name or its colour. A name that exists makes one item of two. */
-  | { do: 'item'; set: string; item: string; values: Readonly<Record<string, unknown>> | null }
+  /**
+   * Change an item of a set, such as its name or its colour. `item` is its id, or its name. A new name that exists
+   * makes one item of two. With `apart`, they stay two items with the same name.
+   */
+  | {
+      do: 'item'
+      set: string
+      item: string
+      values: Readonly<Record<string, unknown>> | null
+      apart?: boolean
+    }
   /** Make or change a set. `null` removes it. */
   | { do: 'define'; set: string; values: Partial<SetInput> | null }
   /** Make or change an attribute. `null` removes it, with all its values. */
@@ -327,7 +336,7 @@ class Editor {
         return s.list(e.id, e.names)
       }
       case 'item':
-        if (!this.open(e.set)?.item(e.item, e.values))
+        if (!this.open(e.set)?.item(e.item, e.values, e.apart))
           throw new ModelError('unknown-item', 'The set ' + e.set + ' has no item ' + e.item, e.item)
         return
       case 'define': {
