@@ -1,4 +1,4 @@
-import { applyEdits, createAtlas, withIds } from '@trohde/capviz'
+import { applyEdits, createAtlas, modelCount, withIds } from '@trohde/capviz'
 import type { Atlas, Edit, ModelInput } from '@trohde/capviz'
 import { samples } from './samples.js'
 import {
@@ -6,7 +6,8 @@ import {
   cards,
   dayOf,
   dropVersions,
-  makeRoom,
+  isFull,
+  late,
   newId,
   pack,
   same,
@@ -15,8 +16,9 @@ import {
   tooMany,
   unpack,
   versionsOf,
+  withRoom,
 } from './store.js'
-import type { Card, News, Version } from './store.js'
+import type { Card, Common, Late, News, Version } from './store.js'
 
 /** Why the model on the screen is another one than before. */
 export type Reason = 'open' | 'edit' | 'undo' | 'redo' | 'update' | 'restore' | 'compare'
@@ -95,21 +97,22 @@ export interface Dispute {
 /** `both`: the merged model. `later`: the user did not choose yet. */
 export type Choice = 'mine' | 'theirs' | 'both' | 'later'
 
-/** The numbers that are known. A model never changes, so its number stays. */
-const counts = new WeakMap<ModelInput, number>()
-function total(m: ModelInput, root?: boolean) {
-  const n = counts.get(m) ?? createAtlas(m, { root }).full.total
-  counts.set(m, n)
-  return n
+/** The sizes that are known, in words. A model never changes, so its size stays. */
+const sizes = new WeakMap<ModelInput, string>()
+export function sizeOf(m: ModelInput, root?: boolean) {
+  const size = sizes.get(m) ?? modelCount(createAtlas(m, { root }))
+  sizes.set(m, size)
+  return size
 }
 const pureName = (s: string) => s.trim().replace(/\s+/g, ' ')
 
-/** What a page keeps in a hurry when it closes. */
-interface Late {
-  by: string
+/** A model with a change that the browser did not store. It stays in this page until there is room. */
+interface Held {
   card: Card
-  /** Only when the model has a change that the store does not have. */
-  model?: ModelInput
+  model: ModelInput
+  past: Step[]
+  future: Step[]
+  common: Common
 }
 /** The model and the view that were on the screen last. */
 const place = 'capviz-atlas-place'
@@ -120,7 +123,13 @@ function lastPlace(): { id: string; last?: string } | null {
     return null
   }
 }
-const lateId = (id: string) => 'late-' + id
+
+/** There is no model with this id. `card`: it is in the bin. */
+export class Missing extends Error {
+  constructor(readonly card: Card | null) {
+    super(card ? card.name + ' is in the bin' : 'This model is not in this browser')
+  }
+}
 
 /**
  * The model on the screen, and all that happens to it. Each part of Atlas changes the model only here. So each
@@ -150,10 +159,21 @@ export class Work {
   private timer = 0
   private writing: Promise<unknown> = Promise.resolve()
   private waiting: 'model' | 'card' | null = null
-  /** The model with last words of this page in the store. */
-  private hasty: string | null = null
+  /** The last words of a page that closed, until the store has them. */
+  private words: Late | null = null
+  /** The other models with a change that the browser did not store. */
+  private readonly held = new Map<string, Held>()
+  /** What Atlas did to get room in a full browser, for the user. */
+  room: string | null = null
+  /** The browser refused the last change because it has no more room. */
+  full = false
+  /** The number of models that the user wanted to open. Only the last one opens. */
+  private opening = 0
+  /** When the oldest change that waits came. */
+  private since = 0
+  private rescued: Promise<void> | null = null
   /** The last state that the store and this tab both had. */
-  private common: { model: ModelInput; extra: Card['extra'] } | null = null
+  private common: Common = null
   /** The last state that is also a version. */
   private kept: ModelInput | null = null
   private keeping: Promise<unknown> = Promise.resolve()
@@ -167,7 +187,8 @@ export class Work {
     )
     // The browser asks the user, because a change would go away with the page.
     addEventListener('beforeunload', (e) => {
-      if (this.card && (this.state === 'failed' || (!store.lasting && this.undoes))) e.preventDefault()
+      if (this.held.size || store.loose || (this.card && (this.state === 'failed' || !store.lasting)))
+        e.preventDefault()
     })
     store.hear((news) => void this.hear(news))
   }
@@ -189,42 +210,117 @@ export class Work {
 
   // Open and make ----------------------------------------------------------------------------------
 
-  /** True when there is a model with this id. The id `own` is the last model of the user. */
+  /** What Atlas has to do one time before it looks for a model. */
+  private ready() {
+    return (this.rescued ??= (async () => {
+      await takeOld((m) => sizeOf(m))
+      // The first change of a sample can come just before the page closes. Then only its last words know the model.
+      for (const { by, card, model } of late.all()) {
+        if (!model || (await store.get('cards', card.id))) continue
+        this.held.set(card.id, { card, model, past: [], future: [], common: null })
+        late.drop(card.id, by)
+      }
+      await this.release()
+    })().catch(() => {}))
+  }
+  /** The models of the user, also the ones that are only in this page. The last changed one is the first. */
+  async list(): Promise<Card[]> {
+    await this.ready()
+    const here = new Map((await cards().catch(() => [])).map((c) => [c.id, c]))
+    for (const { card } of [...this.held.values(), this])
+      if (card && !card.gone) here.set(card.id, card)
+      else if (card) here.delete(card.id)
+    return [...here.values()].sort((a, b) => b.changed - a.changed)
+  }
+  /** The id when there is a model with it. The id `own` is the last model of the user. */
   async find(id: string): Promise<string | null> {
-    await takeOld((m) => total(m))
-    if (samples.some((s) => s.id === id)) return id
-    if (id === 'own') return (await cards())[0]?.id ?? null
+    await this.ready()
+    if (samples.some((s) => s.id === id) || this.held.has(id)) return id
+    if (id === 'own') return (await this.list())[0]?.id ?? null
     const card = await store.get<Card>('cards', id)
     return card && !card.gone ? id : null
   }
   /** The model of the user that was open the last time. */
   async latest(): Promise<Card | null> {
-    await takeOld((m) => total(m))
     const seen = (c: Card) => c.opened ?? c.changed
-    const list = (await cards()).sort((a, b) => seen(b) - seen(a))
+    const list = (await this.list()).sort((a, b) => seen(b) - seen(a))
     const here = lastPlace()
     const card = list.find((c) => c.id === here?.id)
     return card ? { ...card, last: here?.last ?? card.last } : (list[0] ?? null)
   }
 
-  async open(id: string) {
-    await this.flush()
-    const [card, stored] = await this.last(id)
-    const model = card ? stored : await loadSample(id)
-    if (!model) throw new Error('Atlas cannot find this model in this browser')
-    const earlier = card?.against ? await this.version(card.against) : null
-    // A change of the old model during this time must not go away.
-    while (this.waiting) await this.flush()
-    this.earlier = earlier
-    this.show(id, card, model)
-    if (card) this.memo({ opened: Date.now() })
+  /**
+   * Open a model, or throw `Missing` when it is not here. The answer is false when the user went on to another one
+   * before this one was here.
+   */
+  async open(id: string): Promise<boolean> {
+    const turn = ++this.opening
+    try {
+      await this.flush()
+      const held = this.held.get(id)
+      const sample = samples.some((s) => s.id === id)
+      const found = held || sample ? null : await this.last(id)
+      const card = held?.card ?? found?.card ?? null
+      const model = held?.model ?? (sample ? await loadSample(id) : found?.model)
+      if (!model || card?.gone) throw new Missing(card)
+      const earlier = card?.against ? await this.version(card.against) : null
+      // A change of the old model during this time must not go away.
+      await this.empty()
+      if (turn !== this.opening) return false
+      this.leave()
+      this.earlier = earlier
+      this.show(id, card, model, held)
+      if (found?.words) {
+        // Another tab changed the model after the last words of a page. They come together as in two open tabs.
+        this.common = found.words.base ?? null
+        this.words = found.words
+      }
+      if (held || found?.words) void this.retry()
+      if (card) this.memo({ opened: Date.now() })
+      return true
+    } catch (error) {
+      if (turn !== this.opening) return false
+      throw error
+    }
+  }
+  /** The user is back at the open model before another one was here. */
+  stay() {
+    this.opening++
+  }
+  /** Store all changes that wait. A change that the browser refuses stays. */
+  private async empty() {
+    do await this.flush()
+    while (this.waiting && this.state !== 'failed')
+  }
+  /** Another model opens. A change that is not in the store stays in this page. */
+  private leave() {
+    const { id, card, model, past, future, common } = this
+    if (card && this.waiting === 'model') this.held.set(id, { card, model, past, future, common })
+  }
+  /** The names of the models with changes that the browser did not store. */
+  get unsaved(): { id: string; name: string }[] {
+    const all = [...this.held.values()].map(({ card }) => ({ id: card.id, name: card.name }))
+    return this.card && this.state === 'failed' ? [{ id: this.id, name: this.name }, ...all] : all
+  }
+  /** Store the other models that wait for room. */
+  private async release() {
+    for (const [id, h] of this.held) {
+      const { model } = h
+      const other = await this.fit(() => store.save(h.card, [['models', id, model]])).catch(() => h.card)
+      // After a change of another tab, the user has to look, so it waits until he opens the model.
+      if (other || this.held.get(id) !== h || h.model !== model) continue
+      this.held.delete(id)
+      this.forget(id)
+      store.tell({ what: 'model', id, rev: h.card.rev })
+    }
   }
 
-  private show(id: string, card: Card | null, model: ModelInput) {
+  private show(id: string, card: Card | null, model: ModelInput, held?: Held) {
     const ready = withIds(model)
     const atlas = this.build(ready, card)
-    this.common = { model: ready, extra: card?.extra }
-    Object.assign(this, { id, card, model: ready, atlas, past: [], future: [], state: 'saved' })
+    this.held.delete(id)
+    const { past = [], future = [], common = { model: ready, extra: card?.extra } } = held ?? {}
+    Object.assign(this, { id, card, model: ready, atlas, past, future, common, state: 'saved' })
     Object.assign(this, { waiting: null, adopted: false, kept: null })
     this.say({ reason: 'open', label: '', before: null })
   }
@@ -241,7 +337,9 @@ export class Work {
   /** Keep a new model of the user, with its first version. It does not open. */
   async add(
     input: ModelInput,
-    about: Partial<Pick<Card, 'id' | 'name' | 'origin' | 'plan' | 'extra' | 'made' | 'root'>> = {},
+    about: Partial<
+      Pick<Card, 'id' | 'name' | 'origin' | 'plan' | 'extra' | 'made' | 'changed' | 'root'>
+    > = {},
     versions: readonly (readonly [version: Version, body: unknown])[] = [],
   ): Promise<{ card: Card; model: ModelInput }> {
     // A file of Atlas has its own data beside the model.
@@ -255,8 +353,7 @@ export class Work {
       made: now,
       changed: now,
       ...about,
-      count: atlas.full.total,
-      levels: atlas.full.levels.length,
+      size: modelCount(atlas),
       name,
     }
     const first: Version = {
@@ -265,14 +362,16 @@ export class Work {
       at: now,
       name: 'First version',
       why: 'import',
-      count: card.count,
+      size: card.size,
     }
     const all = versions.length ? versions : [[first, await pack(model)] as const]
-    await store.put([
-      ['cards', card.id, card],
-      ['models', card.id, model],
-      ...all.flatMap(([v, body]) => [['versions', v.id, v] as const, ['bodies', v.id, body] as const]),
-    ])
+    await this.fit(() =>
+      store.put([
+        ['cards', card.id, card],
+        ['models', card.id, model],
+        ...all.flatMap(([v, body]) => [['versions', v.id, v] as const, ['bodies', v.id, body] as const]),
+      ]),
+    )
     store.tell({ what: 'model', id: card.id, rev: card.rev })
     return { card, model }
   }
@@ -283,8 +382,9 @@ export class Work {
     about: Partial<Pick<Card, 'name' | 'origin' | 'plan' | 'extra' | 'root'>> = {},
   ): Promise<string> {
     const { card, model } = await this.add(input, about)
-    while (this.waiting) await this.flush()
-    await this.flush()
+    this.opening++
+    await this.empty()
+    this.leave()
     this.earlier = null
     this.show(card.id, card, model)
     this.kept = this.model
@@ -344,16 +444,19 @@ export class Work {
   private put(model: ModelInput, atlas: Atlas, reason: Reason, label: string) {
     const { atlas: before, card } = this
     const now = Date.now()
-    if (!card) this.adopt()
+    const first = !card
+    if (first) this.adopt()
     // The first change of a day keeps the state of the last day.
-    else if (dayOf(card.changed) < dayOf(now)) this.guard('End of the day', card.changed)
-    counts.set(model, atlas.full.total)
+    else if (dayOf(card!.changed) < dayOf(now)) this.guard('End of the day', card!.changed)
+    const size = modelCount(atlas)
+    sizes.set(model, size)
     this.model = model
     this.atlas = atlas
-    Object.assign(this.card!, { count: atlas.full.total, levels: atlas.full.levels.length, changed: now })
+    Object.assign(this.card!, { size, changed: now })
     if (model.name) this.card!.name = model.name
     delete this.card!.gone
-    this.later('model')
+    // The first change makes a new model. The store must know it before the page can close.
+    this.later('model', first ? 0 : undefined)
     this.say({ reason, label, before })
   }
 
@@ -370,8 +473,7 @@ export class Work {
       made: now,
       changed: now,
       opened: now,
-      count: this.atlas.full.total,
-      levels: this.atlas.full.levels.length,
+      size: modelCount(this.atlas),
       origin: { sample: sample?.name, at: now },
     }
     this.guard('The sample', now, 'import')
@@ -413,17 +515,21 @@ export class Work {
     },
   }
 
-  private later(what: 'model' | 'card') {
+  /** Store soon: half a second after the last change, but at least each two seconds during work. */
+  private later(what: 'model' | 'card', ms = 500) {
     if (what === 'model') this.state = 'later'
     // After a failure, each next change is a new try for the model too.
     this.waiting = what === 'model' || this.state === 'failed' ? 'model' : (this.waiting ?? what)
+    this.since ||= performance.now()
     clearTimeout(this.timer)
-    this.timer = window.setTimeout(() => void this.flush(), 500)
+    const left = Math.max(0, Math.min(ms, this.since + 2000 - performance.now()))
+    this.timer = window.setTimeout(() => void this.flush(), left)
   }
 
   /** Store the last change now. */
   flush(): Promise<void> {
     clearTimeout(this.timer)
+    this.since = 0
     if (this.waiting && this.card) {
       const job = { card: this.card, model: this.waiting === 'model' ? this.model : null }
       this.waiting = null
@@ -431,77 +537,88 @@ export class Work {
     }
     return this.writing.then(() => {})
   }
-  /** Try again to store the model, for example after the user made room. */
-  retry() {
-    this.later('model')
-    return this.flush()
+  /** Try again to store the models, for example after the user made room. */
+  async retry() {
+    if (this.card) this.later('model')
+    await this.flush()
+    if (this.held.size) {
+      await this.release()
+      this.tell()
+    }
+  }
+  /** Write, also when the browser is full. The user hears what went away for it. */
+  private fit<T>(write: () => Promise<T>): Promise<T> {
+    return withRoom(write, (n) => {
+      this.room =
+        'This browser has no more room. To store your work, Atlas removed the ' +
+        (n === 1 ? 'oldest version' : n.toLocaleString('en-GB') + ' oldest versions') +
+        ' that it kept by itself.'
+      this.turn++
+    })
   }
 
-  private async write(card: Card, model: ModelInput | null, again = true): Promise<void> {
+  private async write(card: Card, model: ModelInput | null): Promise<void> {
     const { extra } = card
     try {
-      const other = await store.save(card, [
-        ...(model ? [['models', card.id, model] as const] : []),
-        // Only this page may remove its last words. Another page could still wait for its own ones.
-        ...(this.hasty === card.id ? [['models', lateId(card.id), undefined] as const] : []),
-      ])
+      const other = await this.fit(() => store.save(card, model ? [['models', card.id, model]] : []))
       if (other) return await this.meet(card, model, other)
-      if (this.hasty === card.id) this.hasty = null
+      if (!this.waiting || this.card !== card) this.forget(card.id)
       if (model && this.card === card) this.common = { model, extra }
       if (model) store.tell({ what: 'model', id: card.id, rev: card.rev })
       if (model && this.waiting !== 'model' && this.card === card) this.state = 'saved'
-    } catch {
-      if (again) {
-        // A full browser can have room without the pictures and the oldest automatic versions.
-        await makeRoom().catch(() => {})
-        return this.write(card, model, false)
-      }
-      if (model && this.card === card) this.state = 'failed'
+      if (model && this.held.size) await this.release()
+    } catch (error) {
+      this.full = isFull(error)
+      // The change waits for the next try, and it stays in this page when another model opens.
+      if (model && this.card === card) Object.assign(this, { state: 'failed', waiting: 'model' })
     }
     if (model) this.tell()
   }
 
+  /** The store has all of this model, so the last words about it can go. */
+  private forget(id: string) {
+    late.drop(id, page)
+    if (this.words?.card.id !== id) return
+    late.drop(id, this.words.by)
+    this.words = null
+  }
   /** The page can close now, and then there is no time to look what another tab did. */
   private hurry() {
-    if ((this.waiting || this.state === 'later') && this.card) {
-      const late: Late = {
-        by: page,
-        card: { ...this.card },
-        ...(this.state !== 'saved' && { model: this.model }),
-      }
-      this.hasty = this.id
-      store.put([['models', lateId(this.id), late]]).catch(() => {})
-    }
+    const { card, model, common: base } = this
+    if ((this.waiting || this.state === 'later') && card)
+      late.put({ by: page, card, ...(this.state !== 'saved' && { model, base }) })
+    for (const h of this.held.values()) late.put({ by: page, card: h.card, model: h.model, base: h.common })
     void this.flush()
   }
-  /** The last state of a model of the user, with what a page left when it closed too fast. */
-  private async last(id: string): Promise<[Card | null, ModelInput?]> {
+  /**
+   * The last state of a model of the user, with what a page left when it closed too fast. `words`: the store does not
+   * have them, because another tab wrote the model after that page read it, or because the browser is full.
+   */
+  private async last(id: string): Promise<{ card: Card | null; model?: ModelInput; words?: Late }> {
     for (let turn = 0; ; turn++) {
       const found = await store.together([
         ['cards', id],
         ['models', id],
-        ['models', lateId(id)],
       ])
-      const [card, model, late] = found as [Card?, ModelInput?, Late?]
-      if (!card || !model || !late || turn > 3) return [card ?? null, model]
+      const [card, model] = found as [Card?, ModelInput?]
+      const [words] = late.all(id)
+      if (!card || !model || !words || turn > 5) return { card: card ?? null, model }
       // The last write of the same page can end after its last words. They are the newer ones. A write of another tab
       // that has only a new card, such as its last view, does not make them old.
       const { rev, wrote } = card
-      const own = late.card.wrote?.rev === wrote?.rev || late.by === wrote?.by
-      const next = own ? { ...late.card, rev, wrote } : card
-      const body = (own && late.model) || model
-      const other = await store
-        .save(next, [
-          ['models', id, body],
-          ['models', lateId(id), undefined],
-        ])
-        .catch(() => null)
-      // The page that closes can still write. Then look again.
-      if (other) continue
-      if (!own && late.model && !same(late.model, model))
-        await this.record(id, 'Changes from a page that closed', 'update', late.model)
+      const own = words.card.wrote?.rev === wrote?.rev || words.by === wrote?.by
+      if (!own && words.model && !same(words.model, model))
+        return { card: words.card, model: words.model, words }
+      const next = own ? { ...words.card, rev, wrote } : card
+      const body = (own && words.model) || model
+      try {
+        // The page that closes can still write. Then look again.
+        if (await store.save(next, [['models', id, body]])) continue
+      } catch {
+        return { card: next, model: body, words: { ...words, base: { model, extra: card.extra } } }
+      }
+      late.drop(id, words.by)
       store.tell({ what: 'model', id, rev: next.rev })
-      return [next, body]
     }
   }
 
@@ -518,7 +635,10 @@ export class Work {
         this.take(model, card, 'Change from another tab', false)
     })
   }
-  private async stored(id: string) {
+  /** The card and the model, also when the browser did not store them. */
+  async stored(id: string): Promise<[Card | undefined, ModelInput | undefined]> {
+    const held = this.held.get(id)
+    if (held) return [held.card, held.model]
     return Promise.all([store.get<Card>('cards', id), store.get<ModelInput>('models', id)])
   }
 
@@ -530,13 +650,13 @@ export class Work {
       // Only the cards are different. The view is a fact of this tab, and all other facts are the newer ones.
       const { last, opened, against } = card
       Object.assign(card, other, { last, opened, against })
-      return this.write(card, null, false)
+      return this.write(card, null)
     }
     if (this.card !== card || !theirs) {
       // The user already went to another model, so nobody can choose. The other state stays as a version.
       if (model && theirs && !same(model, theirs))
         await this.record(card.id, 'Changes from another tab', 'update', theirs)
-      return this.write(card, model, false)
+      return this.write(card, model)
     }
     const mine = this.model
     const { merged, extra, both } = this.join(
@@ -645,20 +765,17 @@ export class Work {
       at,
       name,
       why,
-      count: total(model, this.card?.root),
+      size: sizeOf(model, this.card?.root),
       note,
     }
     if (extra && Object.keys(extra).length) v.extra = extra
     const body = await pack(model)
-    const go = () =>
+    await this.fit(() =>
       store.put([
         ['versions', v.id, v],
         ['bodies', v.id, body],
-      ])
-    await go().catch(async () => {
-      await makeRoom()
-      await go()
-    })
+      ]),
+    )
     this.news(id)
     return v
   }
@@ -683,8 +800,11 @@ export class Work {
         await dropVersions(tooMany(await versionsOf(id), Date.now()))
         this.tell()
       })
-      // The browser is full. The model itself has the same problem, and Atlas tells it there.
-      .catch(() => {})
+      .catch((error) => {
+        if (isFull(error))
+          this.room = 'This browser has no more room, so Atlas did not keep the version “' + name + '”.'
+        this.tell()
+      })
   }
   /** Ready when all automatic versions are in the store. */
   settled() {
@@ -765,11 +885,16 @@ export class Work {
 
   /** Change the card of a model that is not open. When another tab was faster, look again. */
   private async other(id: string, change: (card: Card, model: ModelInput) => ModelInput | null) {
+    const held = this.held.get(id)
+    if (held) {
+      held.model = change(held.card, held.model) ?? held.model
+      return this.release()
+    }
     for (let turn = 0; turn < 3; turn++) {
       const [card, model] = await this.stored(id)
       if (!card || !model) return
       const next = change(card, model)
-      if (await store.save(card, next ? [['models', id, next]] : [])) continue
+      if (await this.fit(() => store.save(card, next ? [['models', id, next]] : []))) continue
       store.tell({ what: 'model', id, rev: card.rev })
       return
     }
@@ -793,7 +918,7 @@ export class Work {
     const [card, stored] = await this.stored(id)
     const model = stored ?? (await loadSample(id))
     const from = card?.name ?? samples.find((s) => s.id === id)?.name ?? model.name ?? 'My model'
-    const names = new Set((await cards()).map((c) => c.name))
+    const names = new Set((await this.list()).map((c) => c.name))
     let name = from + ', copy'
     for (let i = 2; names.has(name); i++) name = from + ', copy ' + i
     const made = await this.add(model, {
@@ -807,16 +932,26 @@ export class Work {
   }
   /** Put a model in the bin, or take it back. A change of an open model takes it back too. */
   async bin(id: string, on: boolean) {
-    if (id === this.id && this.card) {
-      this.memo({ gone: on ? Date.now() : undefined })
-      await this.flush()
-      return store.tell({ what: 'model', id, rev: this.card.rev })
-    }
-    await this.other(id, (card) => {
+    const mark = (card: Card) => {
       if (on) card.gone = Date.now()
       else delete card.gone
       return null
-    })
+    }
+    const { card } = this
+    if (id === this.id) await this.empty()
+    // The bin is a place in the store. A model with a change that is only in this page cannot go to it.
+    if (on && this.unsaved.some((m) => m.id === id))
+      throw new Error('The last changes of this model are only in this page, so it cannot go in the bin')
+    if (id !== this.id || !card) return this.other(id, mark)
+    mark(card)
+    this.later('card')
+    await this.flush()
+    const there = await store.get<Card>('cards', id)
+    if (!!there?.gone !== on) {
+      card.gone = there?.gone
+      throw new Error('The browser did not store this, so nothing changed')
+    }
+    store.tell({ what: 'model', id, rev: card.rev })
   }
 }
 

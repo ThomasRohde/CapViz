@@ -1,4 +1,4 @@
-import { createAtlas, withIds } from '@trohde/capviz'
+import { withIds } from '@trohde/capviz'
 import type { ModelInput, ReadingPlan } from '@trohde/capviz'
 import { el, plural, save } from './dom.js'
 import {
@@ -14,10 +14,22 @@ import {
 } from './file-format.js'
 import type { Beside, FileModel, Found } from './file-format.js'
 import type { Line, Told } from './line.js'
-import { cards, dropVersions, newId, pack, same, store, tooMany, unpack, versionsOf } from './store.js'
+import {
+  cards,
+  dropVersions,
+  isFull,
+  newId,
+  pack,
+  same,
+  store,
+  tooMany,
+  unpack,
+  versionsOf,
+} from './store.js'
 import type { Card, Version } from './store.js'
 import { stamp } from './time.js'
 import { changes, inWords } from './versions.js'
+import { sizeOf } from './work.js'
 import type { Choice, Dispute, Work } from './work.js'
 
 // The way to the file -----------------------------------------------------------------------------
@@ -99,8 +111,6 @@ const slug = (s: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-|-$/g, '') || 'model'
 const nameFor = (name: string) => slug(name) + '.capviz.json'
-const capabilities = (m: ModelInput) =>
-  plural(createAtlas(m, { root: true }).full.total, 'capability', 'capabilities')
 /** The user closed the window of the browser without a choice. */
 const closed = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
 const errorName = (error: unknown) => (error instanceof DOMException ? error.name : '')
@@ -160,6 +170,8 @@ export class SharedFiles {
   /** The disk with the file has no room. */
   private full = false
   private asking = false
+  /** The time of the last backup of this page. A full browser cannot store it. */
+  private backed = 0
 
   constructor(
     private readonly work: Work,
@@ -329,10 +341,7 @@ export class SharedFiles {
   private async mine(id: string): Promise<{ card: Card; side: Side } | null> {
     const { work } = this
     if (id === work.id) return work.card && { card: work.card, side: sideOf(work.card, work.model) }
-    const [card, model] = await Promise.all([
-      store.get<Card>('cards', id),
-      store.get<ModelInput>('models', id),
-    ])
+    const [card, model] = await work.stored(id)
     return card && model ? { card, side: sideOf(card, model) } : null
   }
 
@@ -520,6 +529,7 @@ export class SharedFiles {
       trail: next.trail,
       saved: new Date().toISOString(),
       made: card.made,
+      changed: card.changed,
       extra: card.extra,
       plan: card.plan,
       origin: card.origin,
@@ -743,8 +753,10 @@ export class SharedFiles {
       const kept = typeof body === 'string' ? await this.checked(body) : body
       if (kept) versions.push([{ ...v, id: here.has(v.id) ? newId('v') : v.id, model: id }, kept])
     }
-    const { extra, plan, root, made = Date.now(), origin = about.origin } = beside
-    await this.work.add(model, { extra, plan, root, made, ...about, origin, id }, versions)
+    const now = Date.now()
+    const { extra, plan, root, made = now, origin = about.origin } = beside
+    const changed = Math.min(beside.changed ?? now, now)
+    await this.work.add(model, { extra, plan, root, made, changed, ...about, origin, id }, versions)
   }
   private async isGone(handle: Handle) {
     return handle.getFile().then(
@@ -766,7 +778,7 @@ export class SharedFiles {
       had = await this.link(beside.id)
       // The same model in another file is a copy, and the two files must not mix. But a file can also move.
       const two = had?.handle && handle && !(await this.isGone(had.handle))
-      id = two ? undefined : (await store.get<Card>('cards', beside.id)) && beside.id
+      id = two ? undefined : (await work.stored(beside.id))[0] && beside.id
       if (!id) had = undefined
     }
     const link: Link = {
@@ -778,7 +790,7 @@ export class SharedFiles {
     }
     if (handle) await handle.requestPermission?.(mode).catch(() => {})
     if (!id) {
-      const taken = beside.id && (await store.get<Card>('cards', beside.id))
+      const taken = beside.id && (await work.stored(beside.id))[0]
       id = !beside.id || taken ? newId('m') : beside.id
       const origin = { file: link.name, kind: 'atlas', at: Date.now() }
       await this.add(one, id, { origin, ...(model.name && { name: model.name }) })
@@ -823,7 +835,7 @@ export class SharedFiles {
     return this.run(async () => {
       await this.work.flush()
       await this.work.settled()
-      const list = await cards()
+      const list = await this.work.list()
       const models: string[] = []
       for (const c of list) models.push((await this.text(c.id)).text)
       const made = new Date()
@@ -833,11 +845,17 @@ export class SharedFiles {
       const head = { format: backupName, version: format, made: made.toISOString() }
       const text = JSON.stringify(head).slice(0, -1) + ',"models":[' + models.join(',') + ']}'
       save(backupName + '-' + day + '.json', new Blob([text], { type: 'application/json' }))
-      await store.put([['files', 'backup', { at: Date.now() }]])
+      this.backed = Date.now()
+      await store.put([['files', 'backup', { at: this.backed }]]).catch(() => {})
+      const bin = (await cards(true).catch(() => [])).length
       this.page.say(
         'The backup has ' +
           plural(list.length, 'model') +
-          ' with all versions. It is in your downloads, and Open a file reads it back',
+          ' with all versions. ' +
+          (bin
+            ? (bin === 1 ? 'The model' : 'The ' + plural(bin, 'model')) + ' in the bin did not go into it. '
+            : '') +
+          'It is in your downloads, and Open a file reads it back',
       )
       return true
     })
@@ -849,9 +867,9 @@ export class SharedFiles {
     let came = 0,
       equal = 0
     const copies: string[] = []
+    const noRoom: string[] = []
     for (const { model, beside } of all) {
-      const had = beside.id ? await store.get<Card>('cards', beside.id) : undefined
-      const stored = had && (await store.get<ModelInput>('models', had.id))
+      const [had, stored] = beside.id ? await this.work.stored(beside.id) : []
       if (had && stored && same(withIds(stored), model)) {
         await this.intake(had.id, beside)
         if (had.gone) {
@@ -862,7 +880,13 @@ export class SharedFiles {
       }
       const id = beside.id && !had ? beside.id : newId('m')
       const name = (model.name ?? 'My model') + (had ? ', backup of ' + stamp(made || Date.now()) : '')
-      await this.add({ model: { ...model, name }, beside }, id, { name })
+      try {
+        await this.add({ model: { ...model, name }, beside }, id, { name })
+      } catch (error) {
+        if (!isFull(error)) throw error
+        noRoom.push(name)
+        continue
+      }
       if (had) copies.push(name)
       else came++
     }
@@ -875,6 +899,7 @@ export class SharedFiles {
           ' different from here, so Atlas added ' +
           (copies.length === 1 ? 'it' : 'them') +
           ' beside yours',
+      noRoom.length && 'This browser has no more room for ' + noRoom.join(', '),
       bad.length && 'Atlas cannot read ' + bad.slice(0, 3).join(', '),
     ].filter(Boolean)
     for (const f of this.watchers) f()
@@ -894,28 +919,54 @@ export class SharedFiles {
     const promised = await navigator.storage?.persisted?.().catch(() => false)
     const size = await navigator.storage?.estimate?.().catch(() => undefined)
     const last = await store.get<{ at: number }>('files', 'backup').catch(() => undefined)
-    return { promised: !!promised, used: size?.usage, backup: last?.at }
+    return { promised: !!promised, used: size?.usage, backup: last?.at ?? (this.backed || undefined) }
   }
 
   // What the user must know -------------------------------------------------------------------------
 
   private tellLine() {
     const { work, line, name: file } = this
-    const failed = !!work.card && (work.state === 'failed' || (!store.lasting && !!work.undoes))
-    const copy = ['Save it as a file', () => void this.run(() => this.download(work.id))] as const
+    const [lost] = work.unsaved
+    const id = lost?.id ?? work.id
+    const copy = ['Save it as a file', () => void this.run(() => this.download(id))] as const
     const again = ['Try again', () => void work.retry()] as const
-    line.tell(
-      'store',
-      failed
-        ? {
-            text: store.lasting
-              ? 'The browser did not store your last change. It has no room for more data.'
-              : store.refused + ' Your changes go away with this page.',
-            does: store.lasting ? [copy, again] : [copy],
-            alarm: true,
-          }
-        : null,
-    )
+    const backup = ['Download a backup of all models', () => void this.backup()] as const
+    let told: Told | null = null
+    if (!store.lasting && (lost || work.card || store.loose))
+      told = {
+        text:
+          store.refused +
+          (lost || work.card ? ' Your model goes' : ' Your models go') +
+          ' away with this page.',
+        does: [lost || work.card ? copy : backup],
+        alarm: true,
+      }
+    else if (lost)
+      told = {
+        text:
+          (id === work.id
+            ? 'The browser did not store your last change.'
+            : 'The browser did not store your last changes of ' +
+              lost.name +
+              '. They are only in this page.') + (work.full ? ' It has no room for more data.' : ''),
+        does: [copy, again],
+        alarm: true,
+      }
+    else if (work.room)
+      told = {
+        text: work.room,
+        does: [
+          backup,
+          [
+            'Close',
+            () => {
+              work.room = null
+              this.tellLine()
+            },
+          ],
+        ],
+      }
+    line.tell('store', told)
     const look = (label: string) => [label, () => void this.sync()] as const
     const stop = ['Stop using the file', () => void this.letGo(work.id)] as const
     const safe = ' Your model is safe in this browser.'
@@ -970,7 +1021,7 @@ export class SharedFiles {
   private choose({ file, mine, theirs, base, merged }: Dispute): Promise<Choice> {
     this.asking = true
     const lines = (m: ModelInput) => {
-      if (!base && m === mine) return [el('p', {}, capabilities(m))]
+      if (!base && m === mine) return [el('p', {}, sizeOf(m, this.work.card?.root))]
       const from = base ?? mine
       const d = changes(from, m)
       const more = d.lines.length - 4

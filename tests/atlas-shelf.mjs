@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdirSync, readFileSync, rmSync } from 'node:fs'
-import { createAtlas } from '../dist/capviz.js'
+import { createAtlas, modelCount } from '../dist/capviz.js'
 
 // The home of the models: the page with all models, a new model, the versions, the file and the backup.
 // Two pages in one context are two tabs, and two contexts are two computers.
@@ -105,8 +105,8 @@ try {
   await page.uncheck('.st-domains label:nth-of-type(1) input')
   await page.uncheck('.st-domains label:nth-of-type(2) input')
   await page.fill('.st-field:last-of-type input', 'Nordic Cover')
-  const part = createAtlas({ roots: insurer.roots.slice(2) }).full.total
-  await page.waitForSelector('.st-says >> text=' + part + ' capabilities')
+  const part = modelCount(createAtlas({ roots: insurer.roots.slice(2) }))
+  await page.waitForSelector('.st-says >> text=' + part)
   assert.match(await page.locator('.st-note').first().innerText(), /not the names of your company/)
   await page.click('text=Start with this')
   await page.waitForFunction(() => window.atlasApp.work.name === 'Nordic Cover')
@@ -188,7 +188,7 @@ try {
   await page.keyboard.type('Sales\n')
   await page.keyboard.press('Tab')
   await page.keyboard.type('Pricing')
-  await shows(page, '2 capabilities')
+  await shows(page, '1 capability in 1 domain')
   assert.equal(await page.inputValue('.st textarea'), 'Sales\n  Pricing')
   await page.click('text=Start with this')
   await page.waitForFunction(() => window.atlasApp.work.atlas.full.total === 2)
@@ -210,7 +210,7 @@ try {
   assert.equal(await page.locator('.sh-mine .sh-card').count(), 4)
   assert.match(
     await page.locator('.sh-mine .sh-card').first().innerText(),
-    /Harbour\s+1 capability on 1 level\s+Open now\. Changed today \d\d:\d\d\s+Started empty/,
+    /Harbour\s+1 capability\s+Open now\. Changed today \d\d:\d\d\s+Started empty/,
   )
   const focus = () => page.evaluate(() => document.activeElement.textContent)
   assert.equal(await focus(), 'Harbour')
@@ -248,7 +248,7 @@ try {
   await ready(page)
   await shelf(page)
   await page.click('.sh-bin summary')
-  assert.match(await page.locator('.sh-bin li').innerText(), /Harbour\s+1 capability, goes away in 30 days/)
+  assert.match(await page.locator('.sh-bin li').innerText(), /Harbour\s+1 capability\. It goes away in 30 days/)
   await page.click('text=Take it back')
   await page.waitForSelector('.sh-mine >> text=Harbour')
   await page.keyboard.press('Escape')

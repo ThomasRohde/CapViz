@@ -16,6 +16,8 @@ export interface Beside {
   trail: string[]
   saved?: string
   made?: number
+  /** When a person changed the model the last time. */
+  changed?: number
   extra?: Record<string, unknown>
   plan?: ReadingPlan
   origin?: Card['origin']
@@ -75,7 +77,7 @@ function besideOf(v: unknown): Beside {
           at: numberOf(x.at)!,
           name: textOf(x.name) ?? 'Version',
           why: (whys.includes(String(x.why)) ? x.why : 'named') as Version['why'],
-          count: numberOf(x.count) ?? 0,
+          size: textOf(x.size) ?? '',
           note: textOf(x.note),
           edited: numberOf(x.edited),
           ...(isObject(x.extra) && { extra: x.extra }),
@@ -90,6 +92,7 @@ function besideOf(v: unknown): Beside {
     trail: texts(b.trail) ?? [],
     saved: textOf(b.saved),
     made: numberOf(b.made),
+    changed: numberOf(b.changed),
     extra: isObject(b.extra) ? b.extra : undefined,
     plan: isObject(b.plan) ? (b.plan as unknown as ReadingPlan) : undefined,
     origin: origin

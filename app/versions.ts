@@ -484,7 +484,7 @@ export class Versions {
         if (turn !== this.turn) return
         const [old, now] = [since && (await read(since.id)), since && (await read(v.id))]
         const words = !since
-          ? plural(v.count, 'capability', 'capabilities')
+          ? v.size
           : old && now
             ? inWords(old.input, now.input, difference(old, now))
             : 'Atlas cannot read this version'

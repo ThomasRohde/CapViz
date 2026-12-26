@@ -9,7 +9,7 @@ export interface Told {
   alarm?: boolean
 }
 /** The most important one is the first. Only one line is visible. */
-const order = ['store', 'look', 'file', 'against'] as const
+const order = ['store', 'look', 'bin', 'file', 'against'] as const
 export type Topic = (typeof order)[number]
 
 /** One line below the bar. */
