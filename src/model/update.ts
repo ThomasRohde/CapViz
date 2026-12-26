@@ -1,4 +1,4 @@
-import { nameGroups, nameKey } from './alike.js'
+import { alike, nameGroups, nameKey } from './alike.js'
 import { applyEdits, withIds } from './edit.js'
 import type { Edit } from './edit.js'
 import { empty, flat, group, matcher, pathOf, sameValue } from './match.js'
@@ -192,6 +192,11 @@ const listed = (names: readonly string[]) =>
   names.length < 2 ? (names[0] ?? '') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1)
 const key = (...parts: string[]) => parts.join('\n')
 const itemKey = (it: ItemInput) => String(it.id ?? it.name)
+const itemName = (it: ItemInput) => String(it.name ?? it.id ?? '')
+/** A key comes from a file, and `constructor` is a name as good as another one. */
+const get = <T>(o: Readonly<Record<string, T>> | undefined, k: string): T | undefined =>
+  o && Object.hasOwn(o, k) ? o[k] : undefined
+const dict = <T>(): Record<string, T> => Object.create(null) as Record<string, T>
 /** The label that an atlas gives to an attribute without one. */
 const labelOf = (id: string, m?: MeasureInput) =>
   m?.label ??
@@ -213,6 +218,10 @@ function columnsOf(f: Flat) {
   return out
 }
 
+/** True when a model says something about an attribute. */
+const uses = (f: Flat, k: string) =>
+  !!get(f.model.measures, k) || f.all.some((s) => !empty(get(s.input, k)))
+
 /** For each set, the names on each capability in the order of the set. */
 function namesOn(set: SetInput | undefined) {
   const out = new Map<string, string[]>()
@@ -220,7 +229,7 @@ function namesOn(set: SetInput | undefined) {
     for (const c of it.capabilities ?? []) {
       const id = target(c)
       const had = out.get(id)
-      const name = String(it.name ?? it.id ?? '')
+      const name = itemName(it)
       if (!had) out.set(id, [name])
       else if (!had.includes(name)) had.push(name)
     }
@@ -274,6 +283,8 @@ class Planner {
   private readonly columns: UpdatePlan['columns'] = []
   private readonly keys = new Map<string, string>()
   private readonly setKeys = new Map<string, string>()
+  /** Columns of the last file that the person removed from the model. */
+  private readonly without = new Set<string>()
 
   constructor(
     mine: ModelInput,
@@ -579,8 +590,7 @@ class Planner {
     const ours = mine.model.sets ?? {},
       sets = theirs.model.sets ?? {}
     const roleOf = (id: string, s: SetInput) => s.role ?? guessRole(id, s.label, setRoles)
-    const names = (s: SetInput) =>
-      new Set((s.items ?? []).map((i) => nameKey(String(i.name ?? i.id ?? ''))))
+    const names = (s: SetInput) => new Set((s.items ?? []).map((i) => nameKey(itemName(i))))
     const taken = new Set<string>()
     for (const [id, s] of Object.entries(sets)) {
       if (!Array.isArray(s?.items)) continue
@@ -604,6 +614,8 @@ class Planner {
     }
 
     if (options.whole) for (const k of own.keys()) if (!used.has(k)) this.keys.set(k, k)
+    if (this.old && !options.whole)
+      for (const k of used) if (!own.has(k) && uses(this.old, k)) this.without.add(k)
     // What the file does not have stays.
     if (this.scope.kind === 'list' || options.whole) return
     const lost = [...own].filter(([k, n]) => n > 0 && !used.has(k))
@@ -691,6 +703,28 @@ class Planner {
     return sameValue(file, base) ? 'you' : 'both'
   }
 
+  /**
+   * The facts that are not the same, apart for each side that changed them. A new colour in the file is no reason
+   * to lose the name that the person gave. The keys of the parts start with `k`.
+   */
+  private split(
+    k: string,
+    mine: Readonly<Record<string, unknown>> | undefined,
+    file: Readonly<Record<string, unknown>>,
+    base: Readonly<Record<string, unknown>> | undefined,
+  ) {
+    const parts = { file: k, both: key(k, 'both'), you: key(k, 'yours') }
+    return (Object.keys(parts) as PlannedChange['by'][]).map((by) => {
+      const fields = Object.keys(file).filter(
+        (f) =>
+          !sameValue(get(mine, f), get(file, f)) &&
+          this.by(get(mine, f), get(file, f), get(base, f)) === by,
+      )
+      const of = (x: typeof mine) => Object.fromEntries(fields.map((f) => [f, get(x, f)]))
+      return { key: parts[by], by, any: fields.length > 0, from: of(mine), to: of(file) }
+    })
+  }
+
   private push(
     c: Omit<PlannedChange, 'take' | 'needs' | 'by'> & Partial<Pick<PlannedChange, 'take' | 'needs' | 'by'>>,
     hold?: HoldReason,
@@ -726,7 +760,7 @@ class Planner {
     const out: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(t.input)) {
       const m = this.keys.get(k)
-      if (m !== undefined && !empty(v)) out[m] = v
+      if (m !== undefined && !empty(v) && !this.without.has(m)) out[m] = v
     }
     return out
   }
@@ -947,108 +981,143 @@ class Planner {
     for (const [k, v] of Object.entries(values))
       if (!tree.has(k) && !sameValue(base.input[k], v))
         out.push(labelOf(k, mine.model.measures?.[k]) + ': ' + short(base.input[k]) + ' to ' + short(v))
-    if (!own) return out
-    // The person put something in this group, or gave it an owner or a link.
-    const guests = mine.byId
-      .get(base.id)!
-      .children.filter(
-        (c) => !old!.byId.has(c.id) || (to.has(c) && old!.byId.get(c.id)!.parent!.id !== base.id),
-      )
+    const now = own ? this.ties.mine.get(base.id) : this.ties.theirs.get(this.spotOf.get(base.id)!.id)
+    // The person put something in this group.
+    const guests = !own
+      ? []
+      : mine.byId
+          .get(base.id)!
+          .children.filter(
+            (c) => !old!.byId.has(c.id) || (to.has(c) && old!.byId.get(c.id)!.parent!.id !== base.id),
+          )
     if (guests.length) out.push('Now with ' + listed(guests.map((c) => c.name)) + ' in it')
-    const had = this.ties[1].get(base.id)
-    const more = [...(this.ties[0].get(base.id) ?? [])].filter(([k]) => !had?.has(k))
+    const before = this.ties.old.get(base.id)
+    const more = [...(now ?? [])].filter(([k]) => !before?.has(k))
     if (more.length) out.push('Now with ' + listed(more.map(([, text]) => text)))
     return out
   }
-  /** The things of all sets and the links on each capability, now and in the last file. */
+  /** The things of all sets and the links on each capability. */
   private get ties() {
-    return (this.tied ??= [this.mine, this.old!].map((f) => {
+    const read = (f: Flat, id = (s: string) => s, set = (s: string) => s) => {
       const out = new Map<string, Map<string, string>>()
       const add = (id: string, k: string, text: string) =>
-        out.set(id, (out.get(id) ?? new Map()).set(k, text))
-      for (const [id, s] of Object.entries(f.model.sets ?? {}))
+        out.set(id, (out.get(id) ?? new Map<string, string>()).set(k, text))
+      for (const [k, s] of Object.entries(f.model.sets ?? {}))
         for (const it of s.items ?? [])
           for (const c of it.capabilities ?? [])
-            add(target(c), key(id, itemKey(it)), String(it.name ?? it.id) + ' in ' + setLabel(id, s))
+            add(target(c), key(set(k), itemKey(it)), itemName(it) + ' in ' + setLabel(k, s))
       for (const l of f.model.links ?? []) {
-        add(l.from, key(l.from, l.to), 'a link to ' + f.byId.get(l.to)?.name)
-        add(l.to, key(l.from, l.to), 'a link from ' + f.byId.get(l.from)?.name)
+        const { from, to, ...facts } = l
+        const k = key(id(from), id(to), JSON.stringify(facts))
+        add(l.from, k, 'a link to ' + f.byId.get(l.to)?.name)
+        add(l.to, k, 'a link from ' + f.byId.get(l.from)?.name)
       }
       return out
-    }))
+    }
+    return (this.tied ??= {
+      mine: read(this.mine),
+      old: read(this.old!),
+      theirs: read(
+        this.theirs,
+        (t) => this.idOf.get(this.theirs.byId.get(t)!) ?? t,
+        (k) => this.setKeys.get(k) ?? k,
+      ),
+    })
   }
-  private tied?: Map<string, Map<string, string>>[]
+  private tied?: Record<'mine' | 'old' | 'theirs', Map<string, Map<string, string>>>
 
   private values() {
     const { mine, old, to } = this
-    const measures = mine.model.measures ?? {},
-      given = this.theirs.model.measures ?? {}
+    const { whole } = this.options
+    const measures = mine.model.measures,
+      given = this.theirs.model.measures
     for (const [k, col] of this.keys) {
-      const declared = given[k]
-      const own = measures[col]
+      const declared = get(given, k)
+      const own = get(measures, col)
+      const last = get(old?.model.measures, col)
       const label = labelOf(col, own ?? declared)
       const known = this.columns.find((c) => c.kind === 'attribute' && c.mine === col)
       let needs: string[] = []
+      const about = { kind: 'attribute' as const, id: col, name: label, path: [], column: col, label }
+      // The other side removed the column. What the person did in it since then is a decision.
+      if (whole && own && !uses(this.theirs, k)) {
+        const other =
+          !sameValue(own, last) ||
+          mine.all.some((s) => !sameValue(get(s.input, col), get(old?.byId.get(s.id)?.input, col)))
+        this.push({
+          ...about,
+          key: key('attribute', col),
+          from: own,
+          edits: [{ do: 'measure', id: col, values: null }],
+          by: !old ? 'file' : !uses(old, col) ? 'you' : other ? 'both' : 'file',
+        })
+        continue
+      }
+      // The declaration goes, and the values are cells like all others.
+      if (whole && own && !declared) {
+        const values = mine.all.filter((s) => !empty(get(s.input, col)))
+        this.push({
+          ...about,
+          key: key('attribute', col),
+          from: own,
+          edits: [
+            { do: 'measure', id: col, values: null },
+            ...values.map((s): Edit => ({ do: 'set', id: s.id, values: { [col]: s.input[col] } })),
+          ],
+          by: this.by(own, undefined, last),
+        })
+      }
       // A column such as `Cost 2027` can stand for `Cost 2026` in the last file.
       const heading = labelOf(k, declared)
       const renamed = k !== col && !known?.new && plain(heading) !== plain(label)
-      if (declared || renamed) {
-        const values: Record<string, unknown> = {}
-        const before: Record<string, unknown> = {}
-        const fact = (m: MeasureInput | undefined, f: string) =>
-          f === 'label' ? labelOf(col, m) : (m as Record<string, unknown> | undefined)?.[f]
-        for (const [f, v] of Object.entries({ ...declared, ...(renamed && { label: heading }) })) {
-          const now = fact(own, f)
-          if (!known?.new && (sameValue(v, now) || (f === 'label' && plain(String(v)) === plain(label))))
-            continue
-          values[f] = v
-          before[f] = now
-        }
-        const last = old?.model.measures?.[col]
-        if (Object.keys(values).length && this.scope.kind !== 'list') {
-          const change = this.push({
-            key: key('attribute', col),
-            kind: 'attribute',
-            id: col,
-            name: label,
-            path: [],
-            column: col,
-            label,
-            from: known?.new ? undefined : before,
-            to: values,
-            edits: [{ do: 'measure', id: col, values: values as MeasureInput }],
-            by: this.by(
-              known?.new ? undefined : before,
-              values,
-              last && Object.fromEntries(Object.keys(values).map((f) => [f, fact(last, f)])),
-            ),
-          })
-          if (known?.new) needs = [change.key]
-        }
-      }
-      if (own && !declared && this.options.whole)
-        this.push({
+      if (known?.new && declared) {
+        const change = this.push({
+          ...about,
           key: key('attribute', col),
-          kind: 'attribute',
-          id: col,
-          name: label,
-          path: [],
-          column: col,
-          label,
-          from: own,
-          edits: [{ do: 'measure', id: col, values: null }],
-          by: this.by(own, undefined, old?.model.measures?.[col]),
+          to: declared,
+          edits: [{ do: 'measure', id: col, values: declared }],
+          by: this.without.has(col) ? 'you' : this.by(undefined, declared, last),
         })
+        needs = [change.key]
+      } else if ((declared || renamed) && this.scope.kind !== 'list') {
+        const fact = (m: MeasureInput | undefined) =>
+          ({ ...m, label: labelOf(col, m) }) as Record<string, unknown>
+        const facts = {
+          ...(whole && own && blank(own)),
+          ...declared,
+          ...((renamed || (whole && own?.label)) && { label: heading }),
+        } as Record<string, unknown>
+        if (facts.label !== undefined && plain(String(facts.label)) === plain(label)) delete facts.label
+        for (const part of this.split(key('attribute', col), fact(own), facts, last && fact(last)))
+          if (part.any)
+            this.push({
+              ...about,
+              key: part.key,
+              from: part.from,
+              to: part.to,
+              edits: [
+                {
+                  do: 'measure',
+                  id: col,
+                  values: {
+                    ...nulls(part.to),
+                    ...('label' in part.to && !renamed && !declared?.label && { label: null }),
+                  } as MeasureInput,
+                },
+              ],
+              by: part.by,
+            })
+      }
       const changes: PlannedChange[] = []
       const factors: number[] = []
       let both = 0
       for (const [m, t] of to) {
         if (!t.parent || !m.parent) continue
-        const now = m.input[col],
-          next = t.input[k]
+        const now = get(m.input, col),
+          next = get(t.input, k)
         if (typeof now === 'number' && typeof next === 'number' && now > 0 && next > 0) both++
         if (sameValue(now, next)) continue
-        const last = old?.byId.get(m.id)?.input[col]
+        const last = get(old?.byId.get(m.id)?.input, col)
         const none = empty(next)
         changes.push(
           this.push(
@@ -1065,7 +1134,7 @@ class Planner {
               ...(old && !sameValue(last, now) && { was: empty(last) ? undefined : last }),
               edits: [{ do: 'set', id: m.id, values: { [col]: none ? null : next } }],
               needs,
-              by: this.by(now, next, last),
+              by: this.without.has(col) ? 'you' : this.by(now, next, last),
             },
             none ? 'empty' : undefined,
           ),
@@ -1131,133 +1200,135 @@ class Planner {
   }
 
   private sets(file: ModelInput) {
-    const ours = this.mine.model.sets ?? {}
+    const ours = this.mine.model.sets
+    const roleOf = (id: string, s: SetInput) => s.role ?? guessRole(id, s.label, setRoles)
     if (this.options.whole)
-      for (const [id, own] of Object.entries(ours))
-        if (!file.sets?.[id])
-          this.push({
-            key: key('set', id),
-            kind: 'set',
-            id,
-            name: setLabel(id, own),
-            path: [],
-            column: id,
-            label: setLabel(id, own),
-            from: own.items?.length ?? 0,
-            edits: [{ do: 'define', set: id, values: null }],
-            by: this.old && !this.old.model.sets?.[id] ? 'you' : 'file',
-          })
-    for (const [id, theirs] of Object.entries(file.sets ?? {})) {
-      const own = ours[id]
-      const base = this.old?.model.sets?.[id]
-      const label = setLabel(id, own ?? theirs)
-      const { items: _, ...about } = theirs
-      if (!own) {
+      for (const [id, own] of Object.entries(ours ?? {})) {
+        if (get(file.sets, id)) continue
+        const base = get(this.old?.model.sets, id)
         this.push({
           key: key('set', id),
           kind: 'set',
           id,
-          name: label,
+          name: setLabel(id, own),
           path: [],
           column: id,
-          label,
+          label: setLabel(id, own),
+          from: own.items?.length ?? 0,
+          edits: [{ do: 'define', set: id, values: null }],
+          by: !this.old ? 'file' : !base ? 'you' : sameSet(own, base, roleOf(id, own)) ? 'file' : 'both',
+        })
+      }
+    for (const [id, theirs] of Object.entries(file.sets ?? {})) {
+      const own = get(ours, id)
+      const base = get(this.old?.model.sets, id)
+      const label = setLabel(id, own ?? theirs)
+      const { items: _, ...about } = theirs
+      const same = { id, name: label, path: [], column: id, label }
+      if (!own) {
+        this.push({
+          ...same,
+          key: key('set', id),
+          kind: 'set',
           to: theirs.items.length,
           edits: [{ do: 'define', set: id, values: theirs }],
-          by: base ? 'you' : 'file',
+          by: !base
+            ? 'file'
+            : !this.options.whole || sameSet(theirs, base, roleOf(id, theirs))
+              ? 'you'
+              : 'both',
         })
         continue
       }
-      const values: Record<string, unknown> = {},
-        before: Record<string, unknown> = {}
-      for (const [f, v] of Object.entries(about))
-        if (!sameValue(v, own[f]) && !(f === 'label' && plain(String(v)) === plain(label))) {
-          values[f] = v
-          before[f] = own[f]
-        }
-      if (Object.keys(values).length)
-        this.push({
-          key: key('set', id),
-          kind: 'set',
-          id,
-          name: label,
-          path: [],
-          column: id,
-          label,
-          from: before,
-          to: values,
-          edits: [{ do: 'define', set: id, values }],
-          by: this.by(
-            before,
-            values,
-            base && Object.fromEntries(Object.keys(values).map((f) => [f, base[f]])),
-          ),
-        })
+      // Another way to write the same label is not a change.
+      const facts = this.options.whole ? { ...blank(own), ...about, items: own.items } : { ...about }
+      if (about.label !== undefined && plain(String(about.label)) === plain(label)) delete facts.label
+      for (const part of this.split(key('set', id), own, facts, base))
+        if (part.any)
+          this.push({
+            ...same,
+            key: part.key,
+            kind: 'set',
+            from: part.from,
+            to: part.to,
+            edits: [{ do: 'define', set: id, values: nulls(part.to) }],
+            by: part.by,
+          })
       if (onlyNames(id, theirs) && onlyNames(id, own)) this.names(id, label, own, theirs, base)
       else this.items(id, label, own, theirs, base)
     }
   }
 
+  /**
+   * Names of the last file that the person made one with another name, such as `Sales force` with `Salesforce`.
+   * The file still has the old name, and that is not news. The answer has the thing of the model for each one.
+   */
+  private folded(own: SetInput, base: SetInput | undefined) {
+    const out = new Map<string, ItemInput>()
+    if (!base) return out
+    const words = new Set(own.items.map((i) => nameKey(itemName(i))))
+    const ids = new Set(own.items.map(itemKey))
+    for (const b of base.items) {
+      const name = itemName(b)
+      if (words.has(nameKey(name)) || ids.has(itemKey(b))) continue
+      const on = (b.capabilities ?? []).map(target).filter((c) => this.mine.byId.has(c))
+      if (!on.length) continue
+      const fits = own.items.filter((o) => {
+        const has = new Set((o.capabilities ?? []).map(target))
+        if (!on.every((c) => has.has(c))) return false
+        return plain(itemName(o)) === plain(name) || alike(itemName(o), name) >= 0.75
+      })
+      if (fits.length === 1) out.set(nameKey(name), fits[0])
+    }
+    return out
+  }
+
   /** A list of names on each capability, such as the owners. */
   private names(id: string, label: string, own: SetInput, theirs: SetInput, base?: SetInput) {
     // `Berg, Anna` and `Anna Berg` are one owner, so another way to write a name is not a change.
-    const all = [own, theirs, ...(base ? [base] : [])].flatMap((s) =>
-      s.items.map((i) => String(i.name ?? i.id ?? '')),
-    )
+    const all = [own, theirs, ...(base ? [base] : [])].flatMap((s) => s.items.map(itemName))
     const one = new Map<string, string>()
-    const ours = new Set(own.items.map((i) => String(i.name ?? i.id ?? '')))
+    const ours = new Set(own.items.map(itemName))
     for (const g of new Set(all).size > 800 ? [] : nameGroups(all, true)) {
       const first = g.find((n) => ours.has(n)) ?? g[0]
       for (const n of g) one.set(n, first)
     }
+    const folded = this.folded(own, base)
+    if (folded.size)
+      for (const n of all) {
+        const o = folded.get(nameKey(n))
+        if (o) one.set(n, itemName(o))
+      }
     // An item with the same id and another name has a new name. Each capability keeps its owner.
     const byId = new Map(own.items.filter((i) => i.id !== undefined).map((i) => [String(i.id), i]))
     const alias = new Map<string, string>()
     /** What the file says about a new name, such as its colour. */
     const news = new Map<string, Record<string, unknown>>()
     for (const it of theirs.items) {
-      const name = String(it.name ?? it.id ?? '')
+      const name = itemName(it)
       const same = it.id === undefined ? undefined : byId.get(String(it.id))
-      const was = same && String(same.name ?? same.id)
-      const extra = Object.entries(it).filter(
-        ([k, v]) => !['id', 'name', 'capabilities'].includes(k) && !empty(v),
+      const was = same && itemName(same)
+      const extra = Object.fromEntries(
+        Object.entries(it).filter(([k, v]) => !['id', 'name', 'capabilities'].includes(k) && !empty(v)),
       )
       const other = !!same && (one.get(was!) ?? was) !== (one.get(name) ?? name)
       const partner =
         other && !ours.has(name) && !theirs.items.some((o) => o.name === was)
           ? same
-          : own.items.find((o) => String(o.name ?? o.id ?? '') === (one.get(name) ?? name))
+          : own.items.find((o) => itemName(o) === (one.get(name) ?? name))
       if (!partner) {
-        if (extra.length) news.set(name, Object.fromEntries(extra))
+        if (Object.keys(extra).length) news.set(name, extra)
         continue
       }
+      const renamed = partner === same && other
+      if (renamed) alias.set(name, was!)
       const old = base?.items.find((o) => itemKey(o) === itemKey(partner))
-      const values: Record<string, unknown> = {},
-        before: Record<string, unknown> = {}
-      if (partner === same && other) {
-        alias.set(name, was!)
-        values.name = name
-        before.name = was
+      const facts = {
+        ...(this.options.whole && blank(factsOf(partner))),
+        name: itemName(partner),
+        ...extra,
       }
-      for (const [k, v] of extra)
-        if (!sameValue(v, partner[k])) {
-          values[k] = v
-          before[k] = partner[k]
-        }
-      if (!Object.keys(values).length) continue
-      this.push({
-        key: key('item', id, itemKey(partner)),
-        kind: 'item',
-        id: itemKey(partner),
-        name: String(partner.name ?? partner.id),
-        path: [],
-        column: id,
-        label,
-        from: before,
-        to: values,
-        says: said(before, values),
-        edits: [{ do: 'item', set: id, item: itemKey(partner), values }],
-        by: this.by(before, values, old && Object.fromEntries(Object.keys(values).map((f) => [f, old[f]]))),
-      })
+      this.facts(id, label, partner, { ...facts, ...(renamed && { name }) }, old)
     }
     const word = (n: string) => alias.get(n) ?? one.get(n) ?? n
     const canon = (names: readonly string[] | undefined) => [...new Set((names ?? []).map(word))]
@@ -1265,7 +1336,7 @@ class Planner {
       a.length === b.length && [...a].sort().join('\n') === [...b].sort().join('\n')
     const now = namesOn(own),
       next = namesOn(theirs),
-      last = base && namesOn(base)
+      last = namesOn(base)
     let written = 0
     let example = ''
     for (const [m, t] of this.to) {
@@ -1282,8 +1353,8 @@ class Planner {
         }
         continue
       }
-      const c = last && canon(last.get(m.id))
-      const by = !this.old || !c || same(a, c) ? 'file' : same(b, c) ? 'you' : 'both'
+      const c = this.old && canon(last.get(m.id))
+      const by = !c || same(a, c) ? 'file' : same(b, c) ? 'you' : 'both'
       this.push(
         {
           key: key('list', m.id, id),
@@ -1319,12 +1390,84 @@ class Planner {
       )
   }
 
+  /**
+   * One change for each side that gave a thing other facts. `steps` has its capabilities: what the file brings,
+   * and what the thing has when the person takes the file as it is.
+   */
+  private facts(
+    set: string,
+    label: string,
+    own: ItemInput,
+    file: Record<string, unknown>,
+    last: ItemInput | undefined,
+    steps: { next?: Steps; clash?: boolean; back?: Steps } = {},
+  ) {
+    const had = own.capabilities ?? [],
+      now = steps.next ?? had
+    for (const part of this.split(key('item', set, itemKey(own)), { ...own }, file, last && { ...last })) {
+      const caps = part.by === 'you' ? steps.back : (part.by === 'both') === !!steps.clash && steps.next
+      if (!part.any && !caps) continue
+      const values = { ...part.to, ...(caps && { capabilities: caps }) }
+      this.push({
+        key: part.key,
+        kind: 'item',
+        id: itemKey(own),
+        name: itemName(own),
+        path: [],
+        column: set,
+        label,
+        from: { ...part.from, ...(caps && { capabilities: had }) },
+        to: values,
+        says: [
+          ...said(part.from, part.to),
+          ...(caps ? this.stepsSaid(part.by === 'you' ? now : had, caps) : []),
+        ],
+        edits: [{ do: 'item', set, item: itemKey(own), values: nulls(values) }],
+        by: part.by,
+      })
+    }
+  }
+
+  private stepsSaid(from: Steps, to: Steps) {
+    const a = new Set(from.map(target)),
+      b = new Set(to.map(target))
+    const more = [...b].filter((c) => !a.has(c)),
+      less = [...a].filter((c) => !b.has(c))
+    const nameOf = (c: string) => this.mine.byId.get(c)?.name ?? this.spotOf.get(c)?.name ?? c
+    const some = (list: string[]) =>
+      list.length > 3 ? capabilities(list.length) : listed(list.map(nameOf))
+    return [
+      ...(more.length ? ['Now also on ' + some(more)] : []),
+      ...(less.length ? ['Not on ' + some(less) + ' any more'] : []),
+      ...(!more.length && !less.length ? ['Other steps'] : []),
+    ]
+  }
+
   /** Things with data of their own, such as systems, projects and journeys. */
-  private items(id: string, label: string, own: SetInput, theirs: SetInput, base?: SetInput) {
+  private items(id: string, label: string, own: SetInput, file: SetInput, last?: SetInput) {
     const role = own.role ?? guessRole(id, own.label, setRoles)
-    const fields = new Set(theirs.items.flatMap((i) => Object.keys(i).filter((k) => !empty(i[k]))))
+    const word = (i: ItemInput) => nameKey(itemName(i))
+    const folded = this.folded(own, last)
+    const theirs = fold(file.items, folded),
+      base = last && fold(last.items, folded)
+    if (folded.size)
+      this.notes.push(
+        label +
+          ': your model has one name for ' +
+          count(folded.size, 'name') +
+          ' of the file, such as ' +
+          itemName([...folded.values()][0]) +
+          ' for ' +
+          itemName(last!.items.find((b) => folded.has(word(b)))!) +
+          '. Your name stays',
+      )
+    const { whole } = this.options
+    const fields = new Set(
+      theirs
+        .flatMap((i) => Object.keys(i).filter((k) => !empty(i[k])))
+        .filter((f) => f !== 'id' && f !== 'capabilities'),
+    )
     const left = new Set(own.items)
-    const word = (i: ItemInput) => nameKey(String(i.name ?? i.id ?? ''))
     const byId = new Map(own.items.filter((i) => i.id !== undefined).map((i) => [String(i.id), i]))
     const byName = group(own.items, word)
     const pairs = new Map<ItemInput, ItemInput>()
@@ -1333,142 +1476,93 @@ class Planner {
       pairs.set(it, o)
       return true
     }
-    for (const it of theirs.items) {
+    for (const it of theirs) {
       const o = it.id === undefined ? undefined : byId.get(String(it.id))
       if (o && word(o) === word(it)) join(it, o)
     }
-    for (const it of theirs.items)
+    for (const it of theirs)
       if (!pairs.has(it))
         join(
           it,
           byName.get(word(it))?.find((o) => left.has(o)),
         )
-    for (const it of theirs.items)
-      if (!pairs.has(it) && it.id !== undefined) join(it, byId.get(String(it.id)))
-    const wasOf = (o: ItemInput) =>
-      base?.items.find((b) => itemKey(b) === itemKey(o)) ?? base?.items.find((b) => word(b) === word(o))
-    const nameOf = (c: string) => this.mine.byId.get(c)?.name ?? this.spotOf.get(c)?.name ?? c
+    for (const it of theirs) if (!pairs.has(it) && it.id !== undefined) join(it, byId.get(String(it.id)))
+    const byKey = new Map((base ?? []).map((b) => [itemKey(b), b])),
+      byWord = new Map((base ?? []).map((b) => [word(b), b]))
+    const wasOf = (o: ItemInput) => byKey.get(itemKey(o)) ?? byWord.get(word(o))
     const ids = new Set(own.items.map(itemKey))
-    for (const it of theirs.items) {
+    const about = { kind: 'item' as const, path: [], column: id, label }
+    for (const it of theirs) {
       const o = pairs.get(it)
       if (!o) {
-        const last = base?.items.find((b) => word(b) === word(it))
+        // The person removed it. When the file changed it since then, that is a decision.
+        const last = wasOf(it)
+        const now = { ...last, capabilities: this.known(last?.capabilities, it) }
+        const more = sameSteps(now.capabilities, it.capabilities, role)
+          ? []
+          : this.stepsSaid(now.capabilities, it.capabilities ?? [])
+        const other = Object.fromEntries(
+          [...fields].filter((f) => !empty(it[f]) && !sameValue(get(now, f), it[f])).map((f) => [f, it[f]]),
+        )
+        const says = last ? [...said(now, other), ...more] : []
         let name = itemKey(it)
         for (let i = 2; ids.has(name); i++) name = itemKey(it) + '-' + i
         ids.add(name)
         this.push({
-          key: key('item', id, 'new', name),
-          kind: 'item',
+          ...about,
+          key: last ? key('item', id, itemKey(last), 'both') : key('item', id, 'new', name),
           id: name,
-          name: String(it.name ?? it.id),
-          path: [],
-          column: id,
-          label,
+          name: itemName(it),
           to: it.capabilities?.length ?? 0,
-          says: ['New, on ' + capabilities(it.capabilities?.length ?? 0)],
+          says: says.length ? says : ['New, on ' + capabilities(it.capabilities?.length ?? 0)],
           edits: [{ do: 'define', set: id, values: { items: [...own.items, { ...it, id: name }] } }],
-          by: last ? 'you' : 'file',
+          by: !last ? 'file' : says.length ? 'both' : 'you',
         })
         continue
       }
       const last = wasOf(o)
-      const values: Record<string, unknown> = {},
-        before: Record<string, unknown> = {},
-        blank: Record<string, unknown> = {}
-      for (const f of fields) {
-        if (f === 'id' || f === 'capabilities' || sameValue(it[f], o[f])) continue
-        if (empty(it[f])) blank[f] = null
-        else {
-          values[f] = it[f]
-          before[f] = o[f]
-        }
-      }
-      const merged = this.steps(o, it, last, role)
-      const says = said(before, values)
-      if (merged) {
-        const a = new Set((o.capabilities ?? []).map(target)),
-          b = new Set(merged.map(target))
-        const more = [...b].filter((c) => !a.has(c)),
-          less = [...a].filter((c) => !b.has(c))
-        const some = (list: string[]) =>
-          list.length > 3 ? capabilities(list.length) : listed(list.map(nameOf))
-        if (more.length) says.push('Now also on ' + some(more))
-        if (less.length) says.push('Not on ' + some(less) + ' any more')
-        if (!more.length && !less.length) says.push('Other steps')
-      }
-      const k = key('item', id, itemKey(o))
-      const about = { id: itemKey(o), name: String(o.name ?? o.id), path: [], column: id, label }
-      if (merged || Object.keys(values).length) {
-        const fieldsBy = Object.keys(values).length
-          ? this.by(
-              before,
-              values,
-              last && Object.fromEntries(Object.keys(values).map((f) => [f, last[f]])),
-            )
-          : 'file'
-        // With the last file, the steps have the changes of both. So they are never a conflict.
-        const stepsBy =
-          !merged || !last || !sameSteps(it.capabilities, this.known(last.capabilities, it), role)
-            ? 'file'
-            : 'you'
-        this.push({
-          ...about,
-          key: k,
-          kind: 'item',
-          from: { ...before, ...(merged && { capabilities: o.capabilities ?? [] }) },
-          to: { ...values, ...(merged && { capabilities: merged }) },
-          says,
-          edits: [
-            {
-              do: 'item',
-              set: id,
-              item: itemKey(o),
-              values: { ...values, ...(merged && { capabilities: merged }) },
-            },
-          ],
-          by:
-            fieldsBy === 'both'
-              ? 'both'
-              : !Object.keys(values).length
-                ? stepsBy
-                : !merged || stepsBy === fieldsBy
-                  ? fieldsBy
-                  : 'file',
-        })
-      }
-      if (Object.keys(blank).length)
+      const facts = whole ? { ...blank(factsOf(o)), ...factsOf(it) } : {}
+      const none: Record<string, unknown> = {}
+      for (const f of fields)
+        if (!empty(it[f])) facts[f] = it[f]
+        else if (!whole && !empty(o[f])) none[f] = null
+      this.facts(id, label, o, facts, last, this.steps(o, it, last, role))
+      if (Object.keys(none).length) {
+        const of = (x: ItemInput) => Object.fromEntries(Object.keys(none).map((f) => [f, x[f]]))
         this.push(
           {
             ...about,
-            key: key(k, 'empty'),
-            kind: 'item',
-            from: Object.fromEntries(Object.keys(blank).map((f) => [f, o[f]])),
-            says: Object.keys(blank).map((f) => labelOf(f) + ' is empty in the file'),
-            edits: [{ do: 'item', set: id, item: itemKey(o), values: blank }],
-            by: this.by(
-              Object.fromEntries(Object.keys(blank).map((f) => [f, o[f]])),
-              {},
-              last && Object.fromEntries(Object.keys(blank).map((f) => [f, last[f]])),
-            ),
+            key: key('item', id, itemKey(o), 'empty'),
+            id: itemKey(o),
+            name: itemName(o),
+            from: of(o),
+            says: Object.keys(none).map((f) => labelOf(f) + ' is empty in the file'),
+            edits: [{ do: 'item', set: id, item: itemKey(o), values: none }],
+            by: this.by(of(o), blank(none), last ? of(last) : blank(none)),
           },
           'empty',
         )
+      }
     }
     for (const o of left) {
       const last = wasOf(o)
+      // Without its last capability in the file, a system can still have those that the person gave it.
+      const mine = last && this.steps(o, { ...o, capabilities: [] }, last, role)
+      if (!whole && mine && (mine.next ?? o.capabilities)?.length) {
+        this.facts(id, label, o, {}, last, mine)
+        continue
+      }
+      const other = last && !sameThing(o, last, role, (c) => this.mine.byId.has(c))
       this.push(
         {
-          key: key('item', id, itemKey(o)),
-          kind: 'item',
+          ...about,
+          key: key('item', id, itemKey(o), ...(other ? ['both'] : [])),
           id: itemKey(o),
-          name: String(o.name ?? o.id),
-          path: [],
-          column: id,
-          label,
+          name: itemName(o),
           from: o.capabilities?.length ?? 0,
           says: ['Not in the file any more. It is on ' + capabilities(o.capabilities?.length ?? 0)],
           edits: [{ do: 'item', set: id, item: itemKey(o), values: null }],
-          by: this.old && !last ? 'you' : 'file',
+          by: !this.old ? 'file' : !last ? 'you' : other ? 'both' : 'file',
         },
         this.scope.kind === 'all' ? undefined : 'outside',
       )
@@ -1476,36 +1570,61 @@ class Planner {
   }
 
   /** The steps of the last file that this file can also have. */
-  private known(steps: ItemInput['capabilities'], it: ItemInput) {
+  private known(steps: Steps | undefined, it: ItemInput) {
     const now = new Set((it.capabilities ?? []).map(target))
     return (steps ?? []).filter((c) => now.has(target(c)) || this.spotOf.has(target(c)))
   }
 
   /**
-   * The capabilities of one thing after the update, or nothing when they stay the same. What the file does not
-   * talk about stays, and what the person added or removed also stays.
+   * The capabilities of one thing after the update, as `next`, or nothing when they stay the same. What the file
+   * does not talk about stays, and what the person added or removed also stays. `clash` tells that both changed the
+   * same step, or the order. `back` is the state of the file, when the person changed something that it did not.
    */
   private steps(own: ItemInput, it: ItemInput, last: ItemInput | undefined, role: string | undefined) {
     const mine = own.capabilities ?? [],
       file = it.capabilities ?? []
-    const now = new Map(mine.map((c) => [target(c), c]))
-    const old = last && new Map((last.capabilities ?? []).map((c) => [target(c), c]))
-    const next = new Set(file.map(target))
-    const out = file.flatMap((c): (string | StepInput)[] => {
-      const id = target(c)
-      if (old?.has(id) && !now.has(id)) return []
-      const m = now.get(id)
-      return [m !== undefined && old && sameValue(old.get(id), c) ? m : c]
-    })
-    mine.forEach((c, i) => {
-      const id = target(c)
-      if (next.has(id)) return
-      if (this.spoken(id) && !(old && !old.has(id))) return
-      let at = -1
-      for (let j = i - 1; j >= 0 && at < 0; j--) at = out.findIndex((x) => target(x) === target(mine[j]))
-      out.splice(at + 1, 0, c)
-    })
-    return sameSteps(mine, out, role) ? undefined : out
+    const before = this.old && (last?.capabilities ?? [])
+    const [now, next, old] = [mine, file, before ?? []].map((x) => new Map(x.map((c) => [target(c), c])))
+    /** All that the file says, and what it does not talk about. */
+    const all = weave(
+      file,
+      mine.filter((c) => !next.has(target(c)) && !this.spoken(target(c))),
+      mine,
+    )
+    const only = (x: Steps, y: Steps) => (sameSteps(x, y, role) ? undefined : x)
+    if (!before) return { next: only(all, mine) }
+    // A journey can come twice to one capability. Then only the full list tells who changed it.
+    if (now.size < mine.length || next.size < file.length) {
+      if (sameSteps(mine, before, role)) return { next: only(all, mine) }
+      const same = sameSteps(file, this.known(before, it), role)
+      return same ? { back: only(all, mine) } : { next: only(all, mine), clash: true }
+    }
+    let clash = false
+    /** One step after the changes of both, or nothing when it goes. */
+    const step = (id: string): string | StepInput | undefined => {
+      const m = now.get(id),
+        f = next.get(id),
+        o = old.get(id)
+      if (m === undefined) return o === undefined ? f : undefined
+      if (f === undefined) return !this.spoken(id) || o === undefined ? m : undefined
+      if (sameValue(m, f) || sameValue(f, o)) return m
+      if (!sameValue(m, o)) clash = true
+      return f
+    }
+    const order = (x: Steps) =>
+      x
+        .map(target)
+        .filter((id) => now.has(id) && next.has(id) && old.has(id))
+        .join('\n')
+    const [a, b, c] = [mine, file, before].map(order)
+    // The order of the side that changed it.
+    const lead = b === c ? mine : file
+    if (role === 'journeys' && a !== c && b !== c && a !== b) clash = true
+    const keep = (x: Steps) => x.flatMap((s) => step(target(s)) ?? [])
+    const [other, has] = lead === mine ? [file, now] : [mine, next]
+    const rest = keep(other.filter((s) => !has.has(target(s))))
+    const out = weave(keep(lead), rest, other)
+    return { next: only(out, mine), clash, back: sameSteps(out, all, role) || clash ? undefined : all }
   }
 
   // Links and the rest ------------------------------------------------------------------------------------
@@ -1523,8 +1642,14 @@ class Planner {
     const facts = (l: LinkInput | undefined) =>
       l && Object.fromEntries(Object.entries(l).filter(([k, v]) => k !== 'from' && k !== 'to' && !empty(v)))
     const list = this.scope.kind === 'list'
+    const { whole } = this.options
+    const same = (a: LinkInput, b: LinkInput) => {
+      const [x, y] = [facts(a)!, facts(b)!]
+      return Object.keys({ ...x, ...y }).every((f) => sameValue(get(x, f), get(y, f)))
+    }
     for (const [k, l] of next) {
-      const o = now.get(k)
+      const o = now.get(k),
+        old = last?.get(k)
       if (l.from === l.to || !name(l.from) || !name(l.to)) continue
       if (!o) {
         if (list && (this.fresh.has(l.from) || this.fresh.has(l.to))) continue
@@ -1536,41 +1661,42 @@ class Planner {
           to: facts(l),
           edits: [{ do: 'link', from: l.from, to: l.to, values: facts(l) }],
           needs: ends.map((id) => key('added', id)),
-          by: last?.has(k) ? 'you' : 'file',
+          by: !old ? 'file' : same(old, l) ? 'you' : 'both',
           ...this.askOf(l.from, l.to),
         })
         continue
       }
-      const a = facts(o)!,
-        b = facts(l)!
-      const other = Object.keys(b).filter((f) => !sameValue(a[f], b[f]))
-      if (!other.length) continue
-      const c = facts(last?.get(k))
-      const part = (x: Record<string, unknown> | undefined) =>
-        x && Object.fromEntries(other.flatMap((f) => (empty(x[f]) ? [] : [[f, x[f]]])))
-      this.push({
-        key: key('link', k),
-        kind: 'link',
-        ...about(l),
-        from: part(a),
-        to: part(b),
-        edits: [{ do: 'link', from: l.from, to: l.to, values: part(b) }],
-        by: this.by(part(a), part(b), part(c)),
-        ...this.askOf(l.from, l.to),
-      })
+      const was = facts(o)!
+      const fields = { ...(whole && blank(was)), ...facts(l) }
+      const some = (x: Record<string, unknown>) =>
+        Object.fromEntries(Object.entries(x).filter(([, v]) => !empty(v)))
+      for (const part of this.split(key('link', k), was, fields, facts(old)))
+        if (part.any)
+          this.push({
+            key: part.key,
+            kind: 'link',
+            ...about(l),
+            from: some(part.from),
+            to: some(part.to),
+            edits: [{ do: 'link', from: l.from, to: l.to, values: nulls(part.to) }],
+            by: part.by,
+            ...this.askOf(l.from, l.to),
+          })
     }
     if (list) return
     for (const [k, l] of now)
-      if (!next.has(k) && this.spoken(l.from) && this.spoken(l.to))
+      if (!next.has(k) && this.spoken(l.from) && this.spoken(l.to)) {
+        const old = last?.get(k)
         this.push({
           key: key('link', k),
           kind: 'link',
           ...about(l),
           from: facts(l),
           edits: [{ do: 'unlink', from: l.from, to: l.to }],
-          by: last && !last.has(k) ? 'you' : 'file',
+          by: !last ? 'file' : !old ? 'you' : same(old, l) ? 'file' : 'both',
           ...this.askOf(l.from, l.to),
         })
+      }
   }
 
   private askOf(...ids: string[]) {
@@ -1673,7 +1799,76 @@ const said = (before: Record<string, unknown>, values: Record<string, unknown>) 
       ? labelOf(f) + ' has other values'
       : labelOf(f) + ': ' + short(before[f]) + ' to ' + short(values[f]),
   )
-const blank = (o: object) => Object.fromEntries(Object.keys(o).map((k) => [k, undefined]))
+const blank = (o: object): Record<string, unknown> =>
+  Object.fromEntries(Object.keys(o).map((k) => [k, undefined]))
+/** An edit has `null` for a value that goes. */
+const nulls = (o: Readonly<Record<string, unknown>>) =>
+  Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v ?? null]))
+
+type Steps = readonly (string | StepInput)[]
+/** What a thing says about itself, without its id and its capabilities. */
+const factsOf = ({ id: _, capabilities: __, ...facts }: ItemInput): Record<string, unknown> => facts
+
+/** Two states of one thing that say the same. A capability that is not `known` does not count. */
+function sameThing(
+  a: ItemInput,
+  b: ItemInput,
+  role: string | undefined,
+  known: (id: string) => boolean = () => true,
+) {
+  const [x, y] = [factsOf(a), factsOf(b)]
+  const steps = (i: ItemInput) => (i.capabilities ?? []).filter((c) => known(target(c)))
+  return (
+    Object.keys({ ...x, ...y }).every((k) => sameValue(get(x, k), get(y, k))) &&
+    sameSteps(steps(a), steps(b), role)
+  )
+}
+function sameSet(a: SetInput, b: SetInput, role: string | undefined) {
+  const { items: x, ...own } = a,
+    { items: y, ...other } = b
+  const byKey = new Map(y.map((i) => [itemKey(i), i]))
+  return (
+    x.length === y.length &&
+    Object.keys({ ...own, ...other }).every((k) => sameValue(get(own, k), get(other, k))) &&
+    x.every((i) => {
+      const o = byKey.get(itemKey(i))
+      return !!o && sameThing(i, o, role)
+    })
+  )
+}
+
+/** Put `more` into a list, each one after the step that it follows in `order`. */
+function weave(list: Steps, more: Steps, order: Steps): (string | StepInput)[] {
+  const out = [...list]
+  if (!more.length) return out
+  const ids = order.map(target)
+  for (const c of more) out.splice(placeIn(out.map(target), ids, target(c)), 0, c)
+  return out
+}
+
+/** The things of a file, with the names that the person made one as one thing. */
+function fold(items: readonly ItemInput[], folded: ReadonlyMap<string, ItemInput>): readonly ItemInput[] {
+  if (!folded.size) return items
+  const out: ItemInput[] = []
+  const at = new Map<ItemInput, number>()
+  const word = (i: ItemInput) => nameKey(itemName(i))
+  const own = new Map([...folded.values()].map((o) => [word(o), o]))
+  // The thing that already has the name of the model comes first, because its own facts count.
+  for (const it of [...items].sort((a, b) => Number(folded.has(word(a))) - Number(folded.has(word(b))))) {
+    const o = folded.get(word(it)) ?? own.get(word(it))
+    const had = o && at.get(o)
+    if (!o) out.push(it)
+    else if (had === undefined) {
+      at.set(o, out.length)
+      out.push({ ...it, id: o.id, name: o.name })
+    } else {
+      const has = new Set((out[had].capabilities ?? []).map(target))
+      const more = (it.capabilities ?? []).filter((c) => !has.has(target(c)))
+      out[had] = { ...out[had], capabilities: [...(out[had].capabilities ?? []), ...more] }
+    }
+  }
+  return out
+}
 
 /** The order of the steps counts only when they have an order. */
 function sameSteps(a: ItemInput['capabilities'], b: ItemInput['capabilities'], role: string | undefined) {
@@ -1827,7 +2022,7 @@ export function planEdits(mine: ModelInput, plan: UpdatePlan, choice: UpdateChoi
   }
   if (homes.size) down('')
 
-  for (const kind of ['renamed', 'value', 'list'] as const) for (const c of of(kind)) edits.push(...c.edits)
+  for (const kind of ['renamed', 'value'] as const) for (const c of of(kind)) edits.push(...c.edits)
 
   // A thing can be on a capability that is new in the file and that the person did not take.
   const missing = new Set(
@@ -1838,9 +2033,10 @@ export function planEdits(mine: ModelInput, plan: UpdatePlan, choice: UpdateChoi
       ? { ...x, capabilities: x.capabilities.filter((c) => !missing.has(target(c))) }
       : x
   const sets = new Map<string, ItemInput[]>()
+  const items: (Edit & { do: 'item' })[] = []
   for (const c of [...of('set'), ...of('item')])
     for (const e of c.edits) {
-      if (e.do === 'item') edits.push(e.values ? { ...e, values: clean(e.values) } : e)
+      if (e.do === 'item') items.push(e.values ? { ...e, values: clean(e.values) } : e)
       else if (e.do !== 'define' || !e.values?.items) edits.push(e)
       else if (c.kind === 'set')
         edits.push({ ...e, values: { ...e.values, items: e.values.items.map(clean) } })
@@ -1850,6 +2046,17 @@ export function planEdits(mine: ModelInput, plan: UpdatePlan, choice: UpdateChoi
         sets.set(e.set, [...more, clean(e.values.items.at(-1)!)])
       }
     }
+  // A thing without an id has only its name, so the new names come last. The lists then use the new names.
+  const last = (e: (typeof items)[number]) => (!e.values ? 0 : 'name' in e.values ? 2 : 1)
+  edits.push(...items.sort((a, b) => last(a) - last(b)))
+  const named = new Map(
+    of('item').flatMap((c) => {
+      const name = (c.to as { name?: string } | undefined)?.name
+      return name ? [[key(c.column!, c.name), name]] : []
+    }),
+  )
+  for (const e of of('list').flatMap((c) => c.edits))
+    edits.push(e.do === 'list' ? { ...e, names: e.names.map((n) => named.get(key(e.set, n)) ?? n) } : e)
   for (const c of of('link')) edits.push(...c.edits)
   // The deepest first, also when a program sorted the changes in another way.
   const deep = (c: PlannedChange) => f.byId.get(c.id)?.depth ?? 0
@@ -1917,13 +2124,10 @@ export function nextBase(
   for (const c of plan.changes)
     if ((c.hold === 'conflict' || c.hold === 'question') && !choices.has(c.key))
       open.add(c.kind === 'added' || c.kind === 'removed' ? c.id : c.key)
+  const waits = (c: PlannedChange) => open.has(c.id) || open.has(c.key) || open.has(key(c.key, 'both'))
   const next = planUpdate(base, plan.file, { exact: true })
   const said = next.changes.filter(
-    (c) =>
-      c.hold !== 'outside' &&
-      !open.has(c.id) &&
-      !open.has(c.key) &&
-      (c.hold !== 'empty' || choices.get(c.key)),
+    (c) => c.hold !== 'outside' && !waits(c) && (c.hold !== 'empty' || choices.get(c.key)),
   )
   return applyPlan(
     base,

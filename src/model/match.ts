@@ -745,10 +745,13 @@ export class Matcher {
 export function matcher(mine: Flat, theirs: Flat, options: MatchOptions) {
   const { base, codes, pairs, exact } = options
   if (exact) {
-    const same = mine.all.flatMap((m) =>
-      theirs.byId.has(m.id) ? [{ mine: m.id, theirs: m.id, same: true }] : [],
-    )
     const old = base && flat(base)
+    // Two people can each make a new capability with the same id, such as `new-capability`.
+    const other = (m: Spot, t: Spot) => !!old && !old.byId.has(m.id) && alike(m.name, t.name) < 0.5
+    const same = mine.all.flatMap((m) => {
+      const t = theirs.byId.get(m.id)
+      return t && !other(m, t) ? [{ mine: m.id, theirs: m.id, same: true }] : []
+    })
     return {
       all: new Matcher(mine, theirs, same),
       dropped: theirs.all.flatMap((t) =>

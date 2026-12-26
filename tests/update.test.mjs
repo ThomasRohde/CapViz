@@ -815,3 +815,186 @@ test('a place, a name, what is inside, and who owns it each tell which capabilit
   const { pairs } = matchModels(twins, moved)
   assert.equal(pairs.find((p) => p.theirs === '6').mine, 'b1')
 })
+
+/** Each fact of a model on its own: a name, a place, a value, a capability of a system, a link. */
+const loose = (model) => {
+  const out = new Map()
+  const put = (key, value) => value !== undefined && out.set(key, JSON.stringify(value))
+  walk(model, (n, parent) => {
+    put('place ' + n.id, parent?.id ?? '')
+    for (const [k, v] of Object.entries(n))
+      if (k !== 'id' && k !== 'children') put('value ' + n.id + ' ' + k, v)
+  })
+  for (const [id, m] of Object.entries(model.measures ?? {}))
+    for (const [k, v] of Object.entries(m)) put('measure ' + id + ' ' + k, v)
+  for (const l of model.links ?? []) {
+    put('link ' + l.from + ' ' + l.to, 1)
+    put('delay ' + l.from + ' ' + l.to, l.delay)
+  }
+  for (const [id, s] of Object.entries(model.sets ?? {}))
+    for (const { capabilities, ...item } of s.items) {
+      for (const [k, v] of Object.entries(item)) put('item ' + id + ' ' + item.id + ' ' + k, v)
+      for (const c of capabilities ?? []) put('on ' + id + ' ' + item.id + ' ' + c, 1)
+    }
+  return out
+}
+
+test('no change of a list, a link or a column goes without a word when two people change one model', () => {
+  const base = freeze({
+    measures: { cost: { unit: 'kEUR', label: 'Cost' }, risk: { label: 'Risk' } },
+    sets: {
+      owners: {
+        label: 'Owners',
+        role: 'units',
+        items: [
+          { id: 'anna', name: 'Anna Berg', capabilities: ['c1', 'c2'] },
+          { id: 'bo', name: 'Bo Lund', capabilities: ['c3', 'c4'] },
+        ],
+      },
+      systems: {
+        label: 'Systems',
+        role: 'systems',
+        items: [
+          { id: 'crm', name: 'CRM', layer: 'Front', capabilities: ['c1', 'c2', 'c3'] },
+          { id: 'sap', name: 'SAP', layer: 'Core', capabilities: ['c4'] },
+          { id: 'kyriba', name: 'Kyriba', capabilities: ['c5', 'c6'] },
+        ],
+      },
+    },
+    links: [
+      { from: 'c1', to: 'c4', delay: 4 },
+      { from: 'c2', to: 'c5', delay: 8 },
+    ],
+    roots: ['a', 'b'].map((id, i) => ({
+      id,
+      name: 'Group ' + id,
+      children: [1, 2, 3].map((n) => ({
+        id: 'c' + (i * 3 + n),
+        name: 'Part ' + (i * 3 + n),
+        cost: n,
+        risk: 2,
+      })),
+    })),
+  })
+  /** One change. What one person can do in Atlas. */
+  const edit = (d, who) => {
+    const cap = () => 'c' + (1 + d.under(6))
+    const system = () => d.pick(['crm', 'sap', 'kyriba'])
+    return d.pick([
+      () => [{ do: 'item', set: 'systems', item: system(), values: { name: 'New ' + who } }],
+      () => [{ do: 'item', set: 'systems', item: system(), values: { layer: who } }],
+      () => [{ do: 'item', set: 'systems', item: system(), values: null }],
+      () => [{ do: 'list', set: 'systems', id: cap(), names: ['CRM', 'ERP'] }],
+      () => [{ do: 'list', set: 'systems', id: cap(), names: [] }],
+      () => [{ do: 'list', set: 'owners', id: cap(), names: ['Anna Berg', who] }],
+      () => [{ do: 'item', set: 'owners', item: d.pick(['anna', 'bo']), values: { name: who } }],
+      () => [{ do: 'define', set: 'systems', values: null }],
+      () => [{ do: 'link', from: 'c1', to: 'c4', values: { delay: d.under(3) + 9 } }],
+      () => [{ do: 'link', from: 'c2', to: 'c' + (3 + d.under(4)) }],
+      () => [{ do: 'unlink', from: 'c1', to: 'c4' }],
+      () => [{ do: 'measure', id: 'cost', values: { unit: who } }],
+      () => [{ do: 'measure', id: 'cost', values: null }],
+      () => [
+        { do: 'measure', id: 'cost', values: null },
+        { do: 'measure', id: 'cost', values: { label: 'Cost ' + who } },
+        { do: 'set', id: cap(), values: { cost: 3 } },
+      ],
+      () => [{ do: 'set', id: cap(), values: { cost: 50 + d.under(9) } }],
+      () => [{ do: 'remove', id: cap() }],
+    ])()
+  }
+  let merges = 0
+  for (let seed = 1; seed <= 1500; seed++) {
+    const d = dice(seed)
+    const [a, b] = ['Mine', 'Theirs'].map((who) => freeze(applyEdits(base, edit(d, who))))
+    const { model, conflicts } = mergeModels(base, a, b)
+    const [was, mine, theirs, now] = [base, a, b, model].map(loose)
+    createAtlas(model)
+    merges++
+    // A side without a change takes all of the other one.
+    assert.deepEqual(loose(mergeModels(base, base, b).model), theirs, 'only theirs, seed ' + seed)
+    assert.deepEqual(mergeModels(base, a, base).model, a, 'only mine, seed ' + seed)
+    for (const k of new Set([...was.keys(), ...mine.keys(), ...theirs.keys()])) {
+      const [o, m, t, n] = [was, mine, theirs, now].map((x) => x.get(k))
+      const about = 'seed ' + seed + ', ' + k + ': ' + [o, m, t, n].join(' | ')
+      if (m !== o && m !== t && n !== m) assert.ok(conflicts.length, 'my change is gone, ' + about)
+      if (t !== o && m !== t && n !== t) assert.ok(conflicts.length, 'their change is gone, ' + about)
+    }
+  }
+  assert.equal(merges, 1500)
+})
+
+test('the own systems, owners and links of the person stay when the file changes others', () => {
+  const rows = (tax, contracts, extra = '') =>
+    'ID,Capability,Parent ID,Owner,Systems' +
+    (extra && ',Cost') +
+    '\na,Sales,,,\nb,Finance,,,\n' +
+    'a1,Pricing,a,Anna Berg,SAP ERP; CRM\na2,Offers,a,Anna Berg,Sales force\na3,Contracts,a,Anna Berg,' +
+    contracts +
+    '\nb1,Ledger,b,Bo Lund,SAP ERP\nb2,Tax,b,Bo Lund,' +
+    tax +
+    '\n'
+  const read = (text) => withIds(fromTable(parseTable(text)))
+  const base = freeze(read(rows('Salesforce', 'DocuSign')))
+  const on = (model, set) =>
+    Object.fromEntries(
+      model.sets[set].items.map((i) => [i.name, [...(i.capabilities ?? [])].sort().join(' ')]),
+    )
+  const [systems] = Object.keys(base.sets).filter((k) => base.sets[k].items.some((i) => i.name === 'CRM'))
+  const crm = base.sets[systems].items.find((i) => i.name === 'CRM').id
+  // The person makes one name of two, gives a new system, a new name and a link.
+  const force = base.sets[systems].items.find((i) => i.name === 'Sales force').id
+  const mine = freeze(
+    applyEdits(base, [
+      { do: 'list', set: systems, id: 'b2', names: ['Salesforce', 'Workday'] },
+      { do: 'item', set: systems, item: force, values: { name: 'Salesforce' } },
+      { do: 'item', set: systems, item: crm, values: { name: 'Customer hub' } },
+      { do: 'link', from: 'a1', to: 'b1', values: { delay: 4 } },
+    ]),
+  )
+  const file = freeze(read(rows('Salesforce', 'DocuSign; Workday; Sales force; CRM')))
+  const plan = planUpdate(mine, file, { base })
+  const next = applyPlan(mine, plan)
+  assert.deepEqual(on(next, systems), {
+    'SAP ERP': 'a1 b1',
+    'Customer hub': 'a1 a3',
+    Salesforce: 'a2 a3 b2',
+    DocuSign: 'a3',
+    Workday: 'a3 b2',
+  })
+  assert.deepEqual(next.links, mine.links)
+  assert.equal(plan.changes.filter((c) => c.by === 'both').length, 0)
+  // What the person did is there to see, and the person can go back to the file.
+  const own = plan.changes.filter((c) => c.by === 'you')
+  assert.deepEqual(own.map((c) => c.name + ': ' + c.says.join('. ')).sort(), [
+    'Customer hub: Name: Customer hub to CRM',
+    'Workday: Not on Tax any more',
+  ])
+  assert.match(plan.notes.join(), /Salesforce for Sales force. Your name stays/)
+  // The next file has nothing new, and the person still has the own changes.
+  const again = planUpdate(next, file, { base: nextBase(base, plan) })
+  assert.deepEqual([...new Set(again.changes.map((c) => c.by))], ['you'])
+})
+
+test('a list that both sides made is one list, and two new capabilities with one id are two', () => {
+  const base = {
+    roots: [
+      { id: 'a', name: 'A' },
+      { id: 'b', name: 'B' },
+    ],
+  }
+  const list = (who, id, set = 'owners') => [{ do: 'list', set, id, names: [who] }]
+  const mine = applyEdits(base, list('Anna Berg', 'a'))
+  const { model, conflicts } = mergeModels(base, mine, applyEdits(base, list('Bo Lund', 'b')))
+  assert.deepEqual(conflicts, [])
+  assert.deepEqual(
+    model.sets.owners.items.map((i) => i.name + ' ' + i.capabilities),
+    ['Anna Berg a', 'Bo Lund b'],
+  )
+  assert.equal(mergeModels(base, mine, applyEdits(base, list('Bo Lund', 'a'))).conflicts.length, 1)
+  const add = (name, parent) =>
+    applyEdits(base, [{ do: 'add', capability: { id: 'new-capability', name }, parent }])
+  const both = mergeModels(base, add('Fraud detection', 'a'), add('Lending', 'b'))
+  assert.deepEqual(both.conflicts, [])
+  assert.deepEqual(names(both.model), ['A', 'A / Fraud detection', 'B', 'B / Lending'])
+})

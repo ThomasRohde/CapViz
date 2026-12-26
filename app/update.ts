@@ -80,6 +80,15 @@ function word(v: unknown, other?: unknown): string {
 const none = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)
 const shown = (v: unknown, other?: unknown) =>
   none(v) ? el('i', { class: 'none' }, 'empty') : el('span', {}, word(v, other))
+/** The facts of a thing, such as `Name: CRM. Layer: Front`. */
+const facts = (v: unknown) =>
+  Object.entries((v ?? {}) as Record<string, unknown>)
+    .map(([k, x]) =>
+      k === 'capabilities'
+        ? 'On ' + caps((x as unknown[]).length)
+        : k.replace(/^./, (c) => c.toUpperCase()) + ': ' + (none(x) ? 'empty' : word(x)),
+    )
+    .join('. ')
 const path = (names: unknown) => (names as string[]).join(' / ') || 'The top level'
 
 /** The changes of one kind, or of one column. */
@@ -142,6 +151,8 @@ export class Update {
   private readonly dialog = get<HTMLDialogElement>('update')
   private session: Session | null = null
   private base: Base | null = null
+  /** The number of changes of the user since the last file, also in a part that the new file does not have. */
+  private own = 0
   private plan!: UpdatePlan
   private mine!: Atlas
   /** The keys of the changes that come in. */
@@ -384,6 +395,9 @@ export class Update {
     this.session = session
     const { base } = session.origin
     this.base = base ? { model: base, name: 'the last state that both had' } : await this.lastFile()
+    this.own = this.base
+      ? planUpdate(this.base.model, this.work.model, { exact: true, whole: true }).changes.length
+      : 0
     this.mine = createAtlas(this.work.model, this.work.atlas.options)
     this.rank = new Map(this.mine.full.nodes.map((n, i) => [n.id, i]))
     this.opened.clear()
@@ -725,8 +739,17 @@ export class Update {
         return [says('You changed it', c), 'It is gone']
       case 'moved':
         return [path(c.from), path(c.to)]
+      case 'set':
       case 'item':
-        return ['As it is now', (c.says ?? []).join('. ')]
+        // The person removed a thing that the file changed, or the other way round.
+        if (typeof c.from === 'number' || c.kind === 'set')
+          return typeof c.to === 'object' ? [facts(c.from), facts(c.to)] : ['As it is now', 'It is gone']
+        if (typeof c.to === 'number') return ['You removed it', says('It changed', c)]
+        return [facts(c.from), facts(c.to)]
+      case 'attribute':
+        return c.to === undefined
+          ? ['The column, with your changes', 'It is gone']
+          : [facts(c.from), facts(c.to)]
       case 'link':
         return [
           none(c.from) ? 'No link' : word(c.from) || 'A link',
@@ -1031,7 +1054,7 @@ export class Update {
             (c.to as string[]).slice(0, 3).join(', '),
         )
       case 'item':
-        return el('span', { class: 'up-step' }, (c.says ?? []).join('. '))
+        return el('span', { class: 'up-step' }, (yours ? 'In the file: ' : '') + (c.says ?? []).join('. '))
       case 'set':
         return el(
           'span',
@@ -1075,7 +1098,7 @@ export class Update {
   private intro() {
     const { plan, base } = this
     const { scope } = plan
-    const yours = plan.changes.filter((c) => c.by === 'you').length
+    const { own } = this
     const empty = plan.changes.filter((c) => c.hold === 'empty' && c.by !== 'you').length
     const lines: string[] = []
     if (scope.kind !== 'list')
@@ -1085,8 +1108,12 @@ export class Update {
               base.name +
               (base.at ? ' of ' + day(base.at) : '') +
               '. ' +
-              (yours
-                ? plural(yours, 'change') + ' of your own ' + (yours === 1 ? 'stays.' : 'stay.')
+              (own
+                ? 'Since then, you have ' +
+                  plural(own, 'change') +
+                  ' of your own. ' +
+                  (own === 1 ? 'It stays' : 'They stay') +
+                  (this.conflicts.length ? ', and you decide where the file changed the same.' : '.')
                 : 'You have no changes of your own since then.')
           : 'Atlas does not have the last file of this model. So it cannot tell your own changes from those of the file. Compare the values before you take them.',
       )
