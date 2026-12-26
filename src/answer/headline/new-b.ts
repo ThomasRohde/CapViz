@@ -664,8 +664,17 @@ const regatta: Teller = (t) => {
 
   const step = Math.round(Number(t.setting('month') ?? 0)) || 0
   const moment = season.moments[step]
-  // The mean of all known values is another number, so the sentence says of how many this one is.
-  const what = `the mean ${label}${missing ? ' of ' + capabilities(both.length) : ''}`
+  // The mean of all known values can be another number. Then the sentence says of how many this one is.
+  const mean = (list: (number | undefined)[]) => {
+    const own = list.filter((v) => v !== undefined)
+    return value(sum(own) / own.length)
+  }
+  const plain = mean(parts.map((p) => p.now)) === now
+  const usual = `the mean ${known}${label}`
+  const what =
+    plain && mean(parts.map((p) => p.goal)) === goal
+      ? usual
+      : `the mean ${label} of ${capabilities(both.length)}`
   if (step > 0 && moment) {
     const then = value(placeAt(fleet, moment.time)!)
     const when = /^After/.test(moment.label) ? lower(moment.label) : 'in ' + moment.label
@@ -719,7 +728,7 @@ const regatta: Teller = (t) => {
       say(
         fit(
           text(`the projects bring ${what} from ${now} to ${then} ${end}. The target is ${goal}`),
-          text(`the projects bring ${what} from ${now} to ${then} ${end}`),
+          text(`the projects bring ${plain ? usual : what} from ${now} to ${then} ${end}`),
           text(`the projects bring ${what} from ${now} to ${then}`),
         ),
         boats.filter((b) => b.parts.some((p) => p.legs.length)).map((b) => b.node),
