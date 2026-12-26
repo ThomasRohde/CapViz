@@ -224,7 +224,7 @@ export const checks = {
     const [t] = list
     await ready(page, `${base}templates/${t.id}/`)
     // With the keyboard, a reader goes through the capabilities. The line below the map tells what each one is.
-    const { full } = createAtlas(await (await get(page, `${base}templates/${t.id}/${t.id}.json`)).json())
+    const { leaves } = createAtlas(await (await get(page, `${base}templates/${t.id}/${t.id}.json`)).json())
     await page.locator('#map [tabindex="0"]').first().focus()
     await page.keyboard.press('ArrowRight')
     const said = await page.locator('#say').textContent()

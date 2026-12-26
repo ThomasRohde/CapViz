@@ -110,6 +110,11 @@ async function check(name, base) {
     // The right button opens the menu of a row in the table, and the menu stays when the button goes up.
     await b.run(() => document.querySelector('#table-open').click())
     await b.wait(() => !!document.querySelector('.ed-row [data-col="name"] .ed-name'))
+    await b.run(() =>
+      document
+        .querySelector('.ed-row[data-id] .ed-name')
+        .scrollIntoView({ block: 'center', inline: 'nearest' }),
+    )
     await b.click(...(await middle('.ed-row[data-id] .ed-name')), 2)
     await b.wait(() => !!document.querySelector('.ed-menu'))
     await new Promise((done) => setTimeout(done, 300))
