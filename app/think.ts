@@ -15,13 +15,14 @@ export interface Wish {
 /** What a filter finds, without its long list. */
 export type Short = Pick<Found, 'filter' | 'of' | 'unknown' | 'help'> & { count: number }
 /** The parts of a reply. They come one after the other, because each picture takes some time. */
-export type Reply = { turn: number } & (
-  | { kind: 'asked'; asked: Asked; list?: Short }
-  | { kind: 'idea'; at: number; idea: Suggestion }
-  | { kind: 'headline'; at: number; text: string }
-  | { kind: 'picture'; at: number; svg: string; ground: string }
-  | { kind: 'done' }
-)
+export type Reply = { turn: number } &
+  /** `deck`: the person wants a deck, and this is its question. */
+  (| { kind: 'asked'; asked: Asked; list?: Short; deck?: string }
+    | { kind: 'idea'; at: number; idea: Suggestion }
+    | { kind: 'headline'; at: number; text: string }
+    | { kind: 'picture'; at: number; svg: string; ground: string }
+    | { kind: 'done' }
+  )
 export type Message = { model: ModelInput } | Wish
 
 interface Setting {
@@ -92,14 +93,15 @@ export class Thinker {
 
   private *answers({ turn, size, dark }: Wish, question: string): Generator {
     const atlas = this.all
-    const { ask, filterOf, find } = this.library
+    const { ask, filterOf, find, questionIn } = this.library
     const asked = ask(question, atlas)
     let list: Short | undefined
     if (asked.where) {
       const { filter, of, unknown, help, ids } = find(filterOf(asked.where, atlas), atlas)
       list = { filter, of, unknown, help, count: ids.length }
     }
-    this.say({ turn, kind: 'asked', asked, list })
+    const deck = /\b(decks?|slides|presentations?|powerpoint)\b/i.test(question) ? questionIn(question) : ''
+    this.say({ turn, kind: 'asked', asked, list, ...(deck && deck !== question && { deck }) })
     yield
     for (const [at, answer] of asked.answers.entries())
       if (answer.ready) {

@@ -126,6 +126,20 @@
   font-weight: 650;
   letter-spacing: -0.03em;
 }
+.ask-count i {
+  grid-area: 1 / 1;
+  width: 48px;
+  height: 28px;
+  border-radius: 3px;
+  background: var(--page);
+  box-shadow: 0 0 0 1.5px var(--page-hush);
+}
+.ask-count i:nth-child(1) {
+  transform: translate(-7px, -7px);
+}
+.ask-count i:nth-child(3) {
+  transform: translate(7px, 7px);
+}
 .ask-words {
   display: grid;
   gap: 2px;
@@ -226,7 +240,7 @@
 }
 /* The editor has its own filter, and the page of the deck has its own undo. */
 .editing :is(.acts, #filter-open, .filter),
-.decking :is(.hist, #filter-open) {
+.decking :is(.hist, #filter-open, #share-open) {
   display: none;
 }
 #headline {
@@ -517,6 +531,10 @@
   flex-wrap: wrap;
   gap: 0 12px;
   color: var(--hush);
+}
+/* The list beside the picture says the same number. */
+.filter .count.again > :not(.lost, .help) {
+  display: none;
 }
 .filter .count b {
   color: var(--ink);

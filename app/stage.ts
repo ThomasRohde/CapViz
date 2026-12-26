@@ -7,6 +7,9 @@ let library: Promise<Library> | undefined
 /** The part of the library with the questions, the headlines and the decks. It loads when a person needs it. */
 export const answers = (): Promise<Library> => (library ??= import('@trohde/capviz/answers'))
 
+/** What one part of the page can order from another part. The deck gives `deck`: make a deck about these words. */
+export const orders: { deck?: (about: string) => void } = {}
+
 /** The page has one large thing at a time. */
 export type Room = 'view' | 'editor' | 'deck'
 

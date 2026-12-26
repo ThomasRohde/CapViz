@@ -243,7 +243,9 @@ function limit(atlas: Atlas, column: Column, way: 'low' | 'high', very = false):
     const [low, high] = m.domain
     const at = (t: number) => low + (high - low) * t
     const up = (v: number) => (high - low >= 2 ? Math.ceil(v - 1e-9) : short(v))
-    return way === 'high' ? part('>=', up(at(very ? 0.9 : 0.75))) : part('<', short(at(very ? 0.25 : 0.5)))
+    // Low, Medium, High and Very high are 1 to 4. High is high there, and not only Very high.
+    const top = high - low < 4 ? 0.6 : 0.75
+    return way === 'high' ? part('>=', up(at(very ? 0.9 : top))) : part('<', short(at(very ? 0.25 : 0.5)))
   }
   const size = sizeIn(atlas, column)
   const all = atlas.leaves

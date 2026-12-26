@@ -288,7 +288,7 @@ class Filtering {
         ? [
             el(
               'p',
-              { class: 'count', role: 'status' },
+              { class: 'count' + (open ? ' again' : ''), role: 'status' },
               el(
                 'b',
                 {},

@@ -4,6 +4,7 @@ import type { Asked, Look } from '@trohde/capviz/answers'
 import { el, get, plural } from './dom.js'
 import { headline, promise } from './headline.js'
 import { filtering } from './list.js'
+import { orders } from './stage.js'
 import type { Stage } from './stage.js'
 import { ideas, load, Thinker } from './think.js'
 import type { Message, Reply, Short } from './think.js'
@@ -14,6 +15,8 @@ interface Row {
   look?: Look
   /** Or the capability that it opens. */
   id?: string
+  /** Or the words that a new deck is about. */
+  deck?: string
   /** Open the list too. */
   where?: string
   element: HTMLElement
@@ -211,7 +214,7 @@ class Asking {
 
   private hear(reply: Reply) {
     if (reply.turn !== this.turn) return
-    if (reply.kind === 'asked') this.answers(reply.asked, reply.list)
+    if (reply.kind === 'asked') this.answers(reply.asked, reply.list, reply.deck)
     else if (reply.kind === 'idea') this.idea(reply.at, reply)
     else if (reply.kind === 'done') this.end()
     else {
@@ -329,6 +332,24 @@ class Asking {
     else this.list.append(row.element)
   }
 
+  /** A new deck about the question. */
+  private offer(deck: string) {
+    this.add({
+      deck,
+      element: el(
+        'li',
+        { class: 'ask-row found', role: 'option', 'aria-selected': 'false', 'data-deck': deck },
+        el('span', { class: 'ask-shot ask-count', 'aria-hidden': 'true' }, el('i'), el('i'), el('i')),
+        el(
+          'span',
+          { class: 'ask-words' },
+          el('b', { class: 'ask-line' }, 'Make a deck: ' + deck),
+          el('span', {}, 'About six slides with their headlines, as PowerPoint or as a page'),
+        ),
+      ),
+    })
+  }
+
   /** The capabilities with these words in their names. */
   private found() {
     const { names, named } = this
@@ -375,17 +396,18 @@ class Asking {
   }
 
   /** The answers to the words of the person. */
-  private answers(asked: Asked, list?: Short) {
+  private answers(asked: Asked, list?: Short, deck?: string) {
     const { about, unknown, answers, together } = asked
     this.answered = asked.question
     const words = [...new Set(about.filter((a) => !list || a.kind !== 'data').map((a) => a.text))]
     const { named } = this
-    const nothing = !answers.length && !list && !this.names.length
+    const nothing = !answers.length && !list && !this.names.length && !deck
     // A person can be at a name already.
     const at = named ? Math.max(0, this.active) : 0
     this.start(
       words.length > 0 &&
         !named &&
+        !deck &&
         el('p', {}, 'About ', ...words.flatMap((w, i) => [i > 0 && ', ', el('b', {}, w)])),
       !!unknown?.length &&
         !named &&
@@ -418,6 +440,7 @@ class Asking {
       this.wish()
       return
     }
+    if (deck) this.offer(deck)
     if (named) this.found()
     // The map shows the marks best. So the line of the list opens it, and it is not an answer of its own.
     const map = list ? answers.findIndex((a) => a.view === 'map') : -1
@@ -540,13 +563,17 @@ class Asking {
   private choose(at: number) {
     const row = this.rows[at]
     if (!row) return
-    const { look, where, id } = row
+    const { look, where, id, deck } = row
     const { stage } = this
     this.close()
     this.input.blur()
     if (id) {
       this.input.value = ''
       stage.select(id)
+    }
+    if (deck) {
+      this.input.value = ''
+      orders.deck?.(deck)
     }
     if (!look) return
     this.opened = look.view

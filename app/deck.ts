@@ -6,7 +6,7 @@ import { deckFile, sendPage, sending, templateLine } from './send.js'
 import { show } from './show.js'
 import { painted, quiet, slideNow, Slides } from './slides.js'
 import type { Shown } from './slides.js'
-import { answers } from './stage.js'
+import { answers, orders } from './stage.js'
 import type { Stage } from './stage.js'
 
 const icon = (d: string) => {
@@ -28,6 +28,7 @@ export function decks(stage: Stage) {
   const beside = document.getElementById('headline-change') ?? get('title')
   beside.after(add)
   barButton(slides, panel)
+  orders.deck = (about) => panel.order(about)
   sending(stage)
 }
 
@@ -219,6 +220,11 @@ class Panel {
     this.sync(true)
     this.changed()
     if (!this.plan) this.box.querySelector<HTMLElement>('[aria-current], .deck-story')?.focus()
+  }
+  /** Open the page, and make a new deck about these words. The undo brings the last one back. */
+  order(about: string) {
+    this.open()
+    void this.planFor(about)
   }
   close(back = true) {
     if (!this.shown) return

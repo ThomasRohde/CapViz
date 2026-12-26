@@ -963,6 +963,13 @@ dialog > .close {
   padding: 30px 30px 28px;
   border-left: 1px solid var(--page-rule);
 }
+/* The next step is always visible, also below a long list of columns. */
+.result > .solid:last-child {
+  position: sticky;
+  z-index: 1;
+  bottom: 0;
+  box-shadow: 0 0 0 14px var(--page);
+}
 .result h3 {
   margin-bottom: 10px;
   font-size: 16px;
