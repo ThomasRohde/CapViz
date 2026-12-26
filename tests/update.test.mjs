@@ -1444,3 +1444,25 @@ test('a new heading of the file is not a change of the person, also when the las
   const base = nextBase(first, plan, 'all')
   assert.deepEqual(planUpdate(base, mine, { exact: true, whole: true }).changes, [])
 })
+
+test('a merge keeps a new capability above all others, and also when a person takes it away', () => {
+  const flat = {
+    roots: [
+      { id: 'a', name: 'Sales' },
+      { id: 'b', name: 'Risk' },
+    ],
+  }
+  const grouped = { roots: [{ id: 'x', name: 'Operations', cost: 100, children: flat.roots }] }
+  const roots = (base, mine, theirs) => {
+    const { model, conflicts } = mergeModels(base, mine, theirs)
+    assert.deepEqual(conflicts, [])
+    return model.roots
+  }
+  assert.deepEqual(roots(flat, flat, grouped), grouped.roots)
+  assert.deepEqual(roots(flat, grouped, flat), grouped.roots)
+  assert.deepEqual(roots(grouped, grouped, flat), flat.roots)
+  assert.deepEqual(roots(grouped, flat, grouped), flat.roots)
+  // The other person changed a value in the meantime.
+  const value = { roots: [{ id: 'a', name: 'Sales', cost: 5 }, flat.roots[1]] }
+  assert.deepEqual(roots(flat, value, grouped), [{ ...grouped.roots[0], children: value.roots }])
+})

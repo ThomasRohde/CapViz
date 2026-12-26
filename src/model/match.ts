@@ -355,12 +355,14 @@ export class Matcher {
     /** Capabilities of the file that must stay alone. */
     private readonly closed: ReadonlySet<Spot> = new Set(),
     readonly like = remember(alike),
+    /** Both are full states of one model, so each capability at the top is what it says. */
+    whole = false,
   ) {
     this.mineNames = group(mine.all, (s) => s.key)
     this.theirNames = group(theirs.all, (s) => s.key)
     this.evidence = new Evidence(mine, theirs)
-    this.list = theirs.depth === 1 && mine.depth > 1
-    this.top = this.tops()
+    this.list = !whole && theirs.depth === 1 && mine.depth > 1
+    this.top = whole ? { mine: mine.top, theirs: theirs.top } : this.tops()
     this.paths = this.allPaths()
     this.ids = this.worth()
     this.join(this.top.mine, this.top.theirs, { how: 'place', sure: 1 })
@@ -770,8 +772,8 @@ export class Matcher {
 }
 
 /** The matcher of a model and a file. With the last file, what the person changed does not make it harder. */
-export function matcher(mine: Flat, theirs: Flat, options: MatchOptions) {
-  const { base, codes, pairs, exact } = options
+export function matcher(mine: Flat, theirs: Flat, options: MatchOptions & { whole?: boolean }) {
+  const { base, codes, pairs, exact, whole } = options
   if (exact) {
     const old = base && flat(base)
     // Two people can each make a new capability with the same id, such as `new-capability`.
@@ -781,7 +783,7 @@ export function matcher(mine: Flat, theirs: Flat, options: MatchOptions) {
       return t && !other(m, t) ? [{ mine: m.id, theirs: m.id, same: true }] : []
     })
     return {
-      all: new Matcher(mine, theirs, same),
+      all: new Matcher(mine, theirs, same, [], undefined, undefined, whole),
       dropped: theirs.all.flatMap((t) =>
         old?.byId.has(t.id) && !mine.byId.has(t.id) ? [{ base: t.id, theirs: t.id }] : [],
       ),

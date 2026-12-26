@@ -574,7 +574,7 @@ class Planner {
     const p = t.parent!
     if (p === top.theirs || !p.parent) {
       const id = this.idOf.get(top.theirs)!
-      if (!m || m.parent === top.mine) return id
+      if (!m || m.parent === top.mine || this.options.whole) return id
       // A part of a model often starts at a lower level. Only a file that has the old parent tells about a move.
       const known = m.parent && this.to.has(m.parent)
       const full = top.mine.children.filter((d) => this.to.has(d)).length >= top.mine.children.length / 2
