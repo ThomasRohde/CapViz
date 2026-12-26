@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { Atlas, draw, views } from '../dist/capviz.js'
 import { checkHeadline, filterOf, find, foundLine, headlines } from '../dist/answers.js'
+import { share } from '../dist/answer/share.js'
+import { isDeep, levelsOf } from '../dist/model/count.js'
 import { namesOf, otherName, otherNumber, random } from './answer-check-changes.mjs'
 import { made } from './answer-check-made.mjs'
 import { later, modelOf, sentences, small } from './answer-check-sentences.mjs'
@@ -362,6 +364,23 @@ test('the line of a filter can be read, and one capability more is false', () =>
         checked.claims[0].instead,
         found.ids.length ? found.ids.length.toLocaleString('en-GB') : '0',
       )
+    }
+  }
+})
+
+test('a file that keeps the opened capability as its top level has the words of the complete model', () => {
+  for (const [name, deep] of [
+    ['retail-bank', false],
+    ['universal-bank', true],
+  ]) {
+    const own = atlasOf(name)
+    const part = own.domains[1].id
+    const whole = own.with({ focus: part })
+    const input = share(own, undefined, part)
+    for (const options of [{}, { root: true, focus: part }]) {
+      const file = new Atlas(input, options)
+      assert.equal(isDeep(file), deep, `${name} ${JSON.stringify(options)}`)
+      assert.deepEqual(levelsOf(file), levelsOf(whole), name)
     }
   }
 })

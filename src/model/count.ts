@@ -16,8 +16,12 @@ const some = (v: number, one: string) => `${number(v)} ${v === 1 ? one : one.rep
 
 /** The levels above the top of the picture: those of the opened capability, and those that a part of a model lost. */
 function above(atlas: Atlas): number {
-  const lost = atlas.input.levelsAbove
-  return atlas.trail.length + (typeof lost === 'number' ? lost : 0)
+  const given = atlas.input.levelsAbove
+  const lost = typeof given === 'number' ? given : 0
+  // `levelsAbove` counts the opened capability, because its children are the top of the picture. When a file keeps this
+  // capability as its top level, it is there, and not lost.
+  const kept = lost > 0 && atlas.options.root && atlas.input.roots?.length === 1 ? 1 : 0
+  return atlas.trail.length + lost - kept
 }
 
 /**
