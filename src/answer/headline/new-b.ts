@@ -71,6 +71,9 @@ const chains: Teller = (t) => {
   const label = lower(maturity.label)
   const after = steps ? `after ${count(steps, 'repair')}, ` : ''
   const text = (words: string) => told(t, after + words)
+  const plain = (words: string) => told(t, words)
+  /** `Repair Name screening`, or `Next, repair Name screening` when others are done. */
+  const repair = steps ? 'next, repair' : 'repair'
   const name = (p: Hook) => nameOf(atlas, p.own)
   const names = (list: readonly Hook[]) =>
     listed(
@@ -162,7 +165,9 @@ const chains: Teller = (t) => {
           )
         : fit(
             text(`${quote(k.item.name)} ${starts} ${names(weak)}, which are equally weak`),
-            text(`${quote(k.item.name)} ${starts} ${count(weak.length, 'capability', 'capabilities')}`),
+            less(
+              text(`${quote(k.item.name)} ${starts} ${count(weak.length, 'capability', 'capabilities')}`),
+            ),
           ),
       weak,
     )
@@ -210,10 +215,10 @@ const chains: Teller = (t) => {
       out.push(
         say(
           fit(
-            text(
-              `repair ${name(p)}, and ${some(helped.length)} become stronger: from ${percent(p.strength!)} to ${percent(least)}${isWhole(least) ? '' : ' or more'}`,
+            plain(
+              `${repair} ${name(p)}, and ${some(helped.length)} become stronger: from ${percent(p.strength!)} to ${percent(least)}${isWhole(least) ? '' : ' or more'}`,
             ),
-            text(`repair ${name(p)}, and ${some(helped.length)} become stronger`),
+            plain(`${repair} ${name(p)}, and ${some(helped.length)} become stronger`),
           ),
           nodes([p]),
           how,
@@ -231,27 +236,27 @@ const chains: Teller = (t) => {
         say(
           isWhole(then.strength!)
             ? fit(
-                text(
-                  `repair ${name(p)}, and ${goal} ${isKnown([then]) ? 'holds' : 'has no other link that is known to be weak'}`,
+                plain(
+                  `${repair} ${name(p)}, and ${goal} ${isKnown([then]) ? 'holds' : 'has no other link that is known to be weak'}`,
                 ),
-                text(`repair ${name(p)}, and one ${noun} has no known weak link left`),
+                plain(`${repair} ${name(p)}, and one ${noun} has no known weak link left`),
               )
             : close
               ? fit(
-                  text(
+                  plain(
                     `one repair is not enough for ${goal}: behind ${name(p)}, ${name(second)} is almost as weak`,
                   ),
-                  text(
+                  plain(
                     `one repair is not enough: behind ${name(p)} (${percent(p.strength!)}) comes ${name(second)} (${percent(then.strength!)})`,
                   ),
-                  text(`one repair is not enough for ${goal}`),
+                  less(plain(`one repair is not enough for ${goal}`)),
                 )
               : fit(
-                  text(
-                    `repair ${name(p)}, and ${goal} goes from ${percent(p.strength!)} to ${percent(then.strength!)} of its strength`,
+                  plain(
+                    `${repair} ${name(p)}, and ${goal} goes from ${percent(p.strength!)} to ${percent(then.strength!)} of its strength`,
                   ),
-                  text(
-                    `repair ${name(p)}, and one ${noun} goes from ${percent(p.strength!)} to ${percent(then.strength!)}`,
+                  plain(
+                    `${repair} ${name(p)}, and one ${noun} goes from ${percent(p.strength!)} to ${percent(then.strength!)}`,
                   ),
                 ),
           nodes(isWhole(then.strength!) ? [p] : [p, second]),
@@ -266,10 +271,10 @@ const chains: Teller = (t) => {
         out.push(
           say(
             fit(
-              text(
+              plain(
                 `one repair does not help ${quote(goal.item.name)}: ${count(goal.weak.length, 'capability', 'capabilities')} are equally weak`,
               ),
-              text(
+              plain(
                 `one repair is not enough: ${count(goal.weak.length, 'capability', 'capabilities')} are equally weak`,
               ),
             ),
@@ -293,9 +298,9 @@ const chains: Teller = (t) => {
     out.push(
       say(
         fit(
-          text(`${name(p)} hides a weaker part: ${nameOf(atlas, node)}, with ${values(v, aim)}`),
-          text(`${name(p)} hides a weaker part: ${nameOf(atlas, node)}`),
-          less(text(`a mean hides a weaker part: ${nameOf(atlas, node)}, with ${values(v, aim)}`)),
+          plain(`${name(p)} hides a weaker part: ${nameOf(atlas, node)}, with ${values(v, aim)}`),
+          plain(`${name(p)} hides a weaker part: ${nameOf(atlas, node)}`),
+          less(plain(`a mean hides a weaker part: ${nameOf(atlas, node)}, with ${values(v, aim)}`)),
         ),
         nodes([p]),
         `Each row is a capability that a ${noun} needs, with its weakest part. Its own ${label} is a mean of its parts.${rule}`,
@@ -316,10 +321,10 @@ const chains: Teller = (t) => {
     out.push(
       say(
         fit(
-          text(
+          plain(
             `${dark.length < 3 ? names(dark) : count(dark.length, 'capability', 'capabilities')} ${one(dark.length, 'has', 'have')} no ${label}, so ${one(dark.length, 'it', 'they')} can be weaker than the picture shows`,
           ),
-          text(
+          plain(
             `${count(dark.length, 'capability', 'capabilities')} that a ${noun} needs ${one(dark.length, 'has', 'have')} no ${label} in the model`,
           ),
         ),
@@ -341,7 +346,7 @@ const chains: Teller = (t) => {
   if (yard.empty.length)
     out.push(
       say(
-        text(
+        plain(
           `${some(yard.empty.length)} ${one(yard.empty.length, 'has', 'have')} no capability in the model`,
         ),
         [],
@@ -355,7 +360,7 @@ const chains: Teller = (t) => {
   if (left.length > 1 && percent(floor) !== percent(last.floor))
     out.push(
       say(
-        text(
+        plain(
           `${left.length} ${steps ? 'more ' : ''}repairs lift the strength of the weakest ${noun} from ${percent(floor)} to ${percent(last.floor)}`,
         ),
         nodes(left.map((r) => r.part)),
@@ -368,7 +373,7 @@ const chains: Teller = (t) => {
   if (often.most > 1 && often.all.length === 1)
     out.push(
       say(
-        text(
+        plain(
           often.most === list.length
             ? `${list.length === 2 ? 'both' : 'all'} ${list.length === 2 ? kinds[1] : some(list.length)} need ${name(often.all[0])}`
             : `${some(often.most)} need ${name(often.all[0])}, more than any other capability`,
@@ -458,13 +463,13 @@ const freight: Teller = (t) => {
             ? fit(
                 text(`${who} ${verb} ${names[0]}, more than any other one`),
                 text(`${who} ${verb} ${names[0]}, the most of all`),
-                text(`${who} ${verb} ${names[0]}`),
+                less(text(`${who} ${verb} ${names[0]}`)),
               )
             : fit(
                 ...(n < 4
                   ? [text(`${listed(names)} are needed the most: by ${others(first.most)} each`)]
                   : []),
-                text(`${capabilities(n)} are needed the most: by ${others(first.most)} each`),
+                less(text(`${capabilities(n)} are needed the most: by ${others(first.most)} each`)),
               ),
         first.all,
         `Each row is a ${leaf[0]}, with the number and the names of the others that need it.${note}`,
@@ -483,7 +488,7 @@ const freight: Teller = (t) => {
           ? text(`${names[0]} needs the most: ${others(most.most)}`)
           : fit(
               ...(n < 4 ? [text(`${listed(names)} need the most: ${others(most.most)} each`)] : []),
-              text(`${capabilities(n)} need the most: ${others(most.most)} each`),
+              less(text(`${capabilities(n)} need the most: ${others(most.most)} each`)),
             ),
         most.all,
         `Each row is a ${leaf[0]}, with the number and the names of the others that it needs.${note}`,
@@ -696,7 +701,7 @@ const regatta: Teller = (t) => {
     out.push(
       say(
         fit(
-          text(`the projects bring ${what} from ${now} to ${then} ${end}, and the target is ${goal}`),
+          text(`the projects bring ${what} from ${now} to ${then} ${end}. The target is ${goal}`),
           text(`the projects bring ${what} from ${now} to ${then} ${end}`),
           text(`the projects bring ${what} from ${now} to ${then}`),
         ),
