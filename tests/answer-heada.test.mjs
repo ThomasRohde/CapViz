@@ -916,7 +916,11 @@ const said = (text) => {
 test('the headline about the picture has the numbers of a finding', () => {
   // These sentences tell the same as the picture. A headline can add a total, the length of a list, an amount next to
   // its percentage, or the number of equal ones.
-  const added = [/ of [\d,]+ (aspects|products|important)/, / cost [\d.]+ million euro,/, / and \d+ more$/]
+  const added = [
+    /\bof [\d,]+ (aspects|products|important)/i,
+    / cost [\d.]+ million euro,/,
+    / and \d+ more$/,
+  ]
   added.push(/ less than 1%/, /, up to [\d.]+ points$/, /\d+ of the (?=.* have the lowest )/)
   const agree = [
     'map',
