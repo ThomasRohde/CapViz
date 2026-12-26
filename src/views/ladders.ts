@@ -715,10 +715,11 @@ function tab(c: Context, square: Box, head: number, level: Bound, value: number)
   const full = level.label + ' ' + level.short(value)
   const text = c.text.width(full, size, 700) + 10 <= square.width - 42 ? full : level.short(value)
   const width = c.text.width(text, size, 700) + 10,
-    height = size + 4.5
+    // On a slide, the letters are larger, and the name below the sign still needs its room.
+    height = size + (c.smallest ? 2 : 4.5)
   const box = {
     x: square.x + square.width - width - 4,
-    y: square.y + Math.max(3, head - height + 1),
+    y: square.y + Math.max(c.smallest ? 1 : 3, head - height + 1),
     width,
     height,
   }
