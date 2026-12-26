@@ -1,3 +1,4 @@
+import { modelCount } from '@trohde/capviz'
 import type { CapabilityInput, CapabilityNode, Edit } from '@trohde/capviz'
 import { copy as copyText, el, get, plural, toast } from './dom.js'
 import {
@@ -1023,17 +1024,11 @@ export class Editor {
     this.status.hidden = many
     if (many) this.showBulk(list)
     if (sheet.blank) this.status.textContent = 'An empty model'
+    // A filter finds rows of each level, also domains and groups. The words for the model are those of the picture.
     else if (this.hits)
       this.status.textContent =
-        this.hits.size.toLocaleString('en-GB') + ' of ' + capabilities(sheet.nodes.length)
-    else {
-      const leaves = sheet.atlas.leaves.length
-      this.status.textContent =
-        capabilities(sheet.nodes.length) +
-        ' on ' +
-        plural(sheet.levels, 'level') +
-        (sheet.levels > 1 ? ', ' + leaves.toLocaleString('en-GB') + ' at the lowest level' : '')
-    }
+        this.hits.size.toLocaleString('en-GB') + ' of ' + plural(sheet.nodes.length, 'row')
+    else this.status.textContent = modelCount(this.work.atlas.full)
   }
 
   // Filter and sort ----------------------------------------------------------------------------------

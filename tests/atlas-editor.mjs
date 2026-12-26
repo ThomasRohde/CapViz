@@ -117,7 +117,7 @@ try {
     const ui = await start('')
     const { page, keys, type, cell, at, value, undo, names, total } = ui
     assert.equal(await at(), 'Customer and market|name')
-    assert.equal(await ui.status(), '119 capabilities on 3 levels, 87 at the lowest level')
+    assert.equal(await ui.status(), '87 capabilities in 8 domains and 24 groups')
     await keys('ArrowDown', 'ArrowDown', 'ArrowRight')
     assert.equal(await at(), 'Market research|m:maturity')
 
@@ -451,7 +451,7 @@ try {
     await page.locator('.ed-head [data-col="m:decision"]').click()
     await page.getByRole('menuitem', { name: 'Show only rows without a value' }).click()
     const empty = await ui.status()
-    assert.match(empty, /^\d+ of 119 capabilities$/)
+    assert.match(empty, /^\d+ of 119 rows$/)
     await page.locator('.ed-tag .close').click()
     await page.locator('#ed-filter').click()
     await page.getByRole('menuitem', { name: 'A condition on a column…' }).click()
@@ -459,14 +459,14 @@ try {
     await page.getByLabel('Condition').selectOption({ label: 'is below' })
     await page.getByLabel('Value', { exact: true }).fill('2')
     await keys('Enter')
-    assert.equal(await ui.status(), '3 of 119 capabilities')
+    assert.equal(await ui.status(), '3 of 119 rows')
     // A row does not go away while the user works on it.
     await cell('Product retirement', 'm:maturity').click()
     await type('4')
     await keys('Enter')
     assert.equal(await cell('Product retirement', 'm:maturity').textContent(), '4')
     await page.getByRole('button', { name: 'Filter again' }).click()
-    assert.equal(await ui.status(), '2 of 119 capabilities')
+    assert.equal(await ui.status(), '2 of 119 rows')
     await undo(/^Set Maturity of Product retirement to 4$/)
     await page.locator('.ed-tag .close').first().click()
 
@@ -474,7 +474,7 @@ try {
     await page.evaluate(() => {
       window.atlasApp.editor.only(['pricing', 'market-research'], 'No owner')
     })
-    assert.equal(await ui.status(), '2 of 119 capabilities')
+    assert.equal(await ui.status(), '2 of 119 rows')
     assert.match(await page.locator('.ed-tag').textContent(), /No owner/)
     assert.match(await at(), /^Market research\|/)
     await page.locator('.ed-tag .close').click()
@@ -566,14 +566,11 @@ try {
     const ui = await start('?model=retail-bank')
     const { page, keys, cell, at, value, undo, clip, total } = ui
     const find = async (text) => {
+      const last = await page.locator('.ed-status').textContent()
       await page.locator('.ed-find input').fill(text)
-      await page.waitForFunction(
-        (t) => document.querySelector('.ed-status').textContent.includes(' of 119') === !!t,
-        text,
-      )
+      await page.waitForFunction((t) => document.querySelector('.ed-status').textContent !== t, last)
     }
-    // Four capabilities, and the grey group and domain above them.
-    await find('product des')
+    // Some capabilities, and the grey groups and domains above them.
     await find('customer s')
     const found = await ui.status()
     const n = Number(found.split(' ')[0])
@@ -748,7 +745,7 @@ try {
     const roots = Array.from({ length: 300 }, (_, i) => ({ name: 'Item ' + (i + 1) }))
     const ui = await start('', { model: { name: 'List', roots } })
     const { page, keys } = ui
-    assert.equal(await ui.status(), '300 capabilities on 1 level')
+    assert.equal(await ui.status(), '300 capabilities')
     assert.ok(!(await page.locator('.ed-levels').isVisible()))
     await keys('ArrowRight')
     assert.equal(await ui.at(), 'Item 1|name')
@@ -771,7 +768,7 @@ try {
     ]
     const ui = await start('', { model: { name: 'One', roots: [{ name: long, children }] } })
     const { page, keys, cell, clip } = ui
-    assert.equal(await ui.status(), '5 capabilities on 3 levels, 3 at the lowest level')
+    assert.equal(await ui.status(), '3 capabilities in 2 domains')
     assert.equal(await cell(long).getAttribute('title'), long)
     assert.ok(
       await page.evaluate(() => {

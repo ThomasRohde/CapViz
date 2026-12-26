@@ -45,7 +45,7 @@ try {
   await check(page)
   assert.equal(
     await text(page, '.check-state'),
-    '119 capabilities on 3 levels. The check found no error. It has 2 pieces of advice.',
+    '87 capabilities in 8 domains and 24 groups. The check found no error. It has 2 pieces of advice.',
   )
   assert.equal(await count(page), 2)
   assert.deepEqual(await titles(page), [
@@ -130,7 +130,7 @@ try {
   await check(page)
   assert.equal(
     await text(page, '.check-state'),
-    '39 capabilities on 2 levels. The check found nothing wrong.',
+    '33 capabilities in 6 domains. The check found nothing wrong.',
   )
   assert.equal(
     await text(page, '.check-scope'),

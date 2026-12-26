@@ -464,6 +464,8 @@ function targets(look: Look): Draft[] {
       cases: look.leaves.flatMap((n) => {
         const [a, b] = [look.atlas.number(now, n), look.atlas.number(goal, n)]
         if (a === undefined || b === undefined || a - b <= least) return []
+        // A value outside the scale is an error, and nobody plans to have it. Another finding shows it.
+        if (a < goal.domain[0] || a > goal.domain[1]) return []
         return [
           {
             key: n.id + ' ' + a + ' ' + b,

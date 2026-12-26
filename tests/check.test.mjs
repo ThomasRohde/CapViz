@@ -627,3 +627,22 @@ test('a text such as 1,250 becomes the number that fits the others', () => {
   assert.equal(label(['0,250', 2000, 3000, 1500]), 'Write 0.25')
   assert.equal(label(['1,250', 2000, 3000, 1500]), 'Write 1,250')
 })
+
+test('a value outside the scale is no plan for a target', () => {
+  const model = {
+    measures: {
+      maturity: { type: 'number', domain: [1, 5], role: 'maturity' },
+      target: { type: 'number', domain: [1, 5], role: 'target' },
+    },
+    roots: [
+      { id: 'a', name: 'Sales', maturity: 45, target: 4 },
+      { id: 'b', name: 'Service', maturity: 4, target: 2 },
+    ],
+  }
+  const f = find(model, 'target-below')
+  assert.deepEqual(
+    f.cases.map((c) => c.ids),
+    [['b']],
+  )
+  assert.equal(find(model, 'outside-scale').count, 1)
+})
