@@ -532,4 +532,9 @@ test('the words of CMMI have the order of CMMI, and other words for maturity kee
   assert.equal(orderOf(cmmi, 'maturity>=Managed').length, 4)
   const other = ['Initial', 'Repeatable', 'Defined', 'Managed', 'Optimized']
   assert.deepEqual(orderOf(other, 'maturity>Defined').sort(), ['Managed', 'Optimized'])
+  // The numbers tell which of the two scales it is, also when some words have no capability.
+  const numbered = ['1 - Initial', '2 - Managed', '3 - Defined']
+  assert.deepEqual(orderOf(numbered, 'maturity<"3 - Defined"').sort(), ['1 - Initial', '2 - Managed'])
+  assert.deepEqual(orderOf(numbered, 'maturity>="2 - Managed"').sort(), ['2 - Managed', '3 - Defined'])
+  assert.deepEqual(orderOf(['1 - High', '2 - Medium', '3 - Low'], 'maturity<Medium'), ['3 - Low'])
 })

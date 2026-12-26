@@ -752,3 +752,20 @@ test('a cost from above the part gives each capability in the page the same as i
     )
   }
 })
+
+test('a page about one part keeps the colour of a word that only the rest of the model has more of', () => {
+  const atlas = createAtlas({
+    name: 'Harbour',
+    roots: [
+      { id: 'sell', name: 'Sell', children: [{ name: 'Quotes', plan: 'Keep', partner: 'Fabrikam' }] },
+      { id: 'ship', name: 'Ship', children: [{ name: 'Load', plan: 'Renew', partner: 'Contoso' }] },
+    ],
+  })
+  const look = { focus: 'ship', encode: { color: 'plan' } }
+  const { model, options } = inside(deckPage(kit, atlas, deck(slide('map', look))))
+  const size = { width: 1000, height: 592, uid: 'p', encode: look.encode }
+  const own = toSvg(draw(createAtlas(model, options), 'map', size))
+  assert.equal(own, toSvg(draw(atlas.with({ focus: 'ship' }), 'map', size)))
+  // A column that no legend shows is not in the file.
+  assert.ok(!JSON.stringify(model).includes('Fabrikam'))
+})

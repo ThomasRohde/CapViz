@@ -118,12 +118,24 @@ export function orderOf(words: readonly string[]): Order | undefined {
   }
   // Two scales can know the same words. In CMMI, `Managed` comes before `Quantitatively managed`, and the other scale
   // has one place for both. The scale with more places for these words is the right one.
+  // In `2 - Managed` and `3 - Defined`, the numbers tell which scale it is. They can go down too, as in `1 - High`.
   const [best] = table
     .map((t) => {
-      const places = words.flatMap((w) => t.rank.get(plain(parts(w)[1])) ?? [])
-      return { t, count: places.length, places: new Set(places).size }
+      const known = words.flatMap((w) => {
+        const [n, word] = parts(w)
+        const place = t.rank.get(plain(word))
+        return place === undefined ? [] : [{ n, place }]
+      })
+      const numbered = known.filter((x) => x.n !== undefined).sort((a, b) => a.n! - b.n!)
+      const steps = numbered.slice(1).map((x, i) => x.place - numbered[i].place)
+      return {
+        t,
+        count: known.length,
+        places: new Set(known.map((x) => x.place)).size,
+        ordered: steps.every((d) => d > 0) || steps.every((d) => d < 0),
+      }
     })
-    .sort((a, b) => b.count - a.count || b.places - a.places)
+    .sort((a, b) => b.count - a.count || Number(b.ordered) - Number(a.ordered) || b.places - a.places)
   const named = make((w) => best.t.rank.get(plain(parts(w)[1])), best.t.low, best.t.high)
   if (named) return named
   // `P1` and `Tier 1` are the highest of their list, and `1 - Start` is the lowest.

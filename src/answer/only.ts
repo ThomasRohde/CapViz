@@ -1,4 +1,5 @@
-import { Atlas, createAtlas } from '../model/atlas.js'
+import { Atlas, createAtlas, isDate } from '../model/atlas.js'
+import { dayOf } from '../model/day.js'
 import type { CapabilityInput, MeasureInput, ModelInput, Node, SetInput } from '../model/types.js'
 import type { DrawOptions, Scene } from '../scene/frame.js'
 import { drawView } from '../scene/frame.js'
@@ -45,9 +46,12 @@ function small(part: Atlas, ids: readonly string[]): Atlas {
     })
     return { id: n.id, name: n.name, short: n.short, ...Object.fromEntries(values) }
   }
+  // The found capabilities can lose the latest date of the data, and all ages count from it.
+  const asOf = isDate(part.input.asOf) ? part.input.asOf : undefined
+  const day = dayOf(asOf ? part.with({ now: asOf }) : part)
   const model: ModelInput = {
     name: part.name,
-    ...(part.input.asOf && { asOf: part.input.asOf }),
+    ...(asOf && { asOf: day }),
     measures: Object.fromEntries(
       measures.map((m): [string, MeasureInput] => {
         const categories = Object.fromEntries(m.categories.map(({ value, ...c }) => [value, c]))
@@ -77,7 +81,7 @@ function small(part: Atlas, ids: readonly string[]): Atlas {
           : [{ id: d.id, name: d.name, short: d.short, children: own.filter((n) => n !== d).map(copy) }],
     ),
   }
-  made = createAtlas(model, { root: true, now: part.options.now })
+  made = createAtlas(model, { root: true, now: day })
   // Each domain keeps the colour that it has in the complete map.
   for (const n of [...made.nodes, ...made.groups]) n.tone = part.find(n.domain.id)?.tone ?? n.tone
   all.set(key, made)

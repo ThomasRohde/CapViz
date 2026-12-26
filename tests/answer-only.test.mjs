@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { filterOf, find, isOnly, onlyScene, pictureOf, ringed } from '../dist/answers.js'
+import { onlyModel } from '../dist/answer/only.js'
 import { createAtlas, draw } from '../dist/capviz.js'
 
 const box = (name, maturity, owner) => ({ id: name.toLowerCase(), name, maturity, owner })
@@ -79,4 +80,27 @@ test('the picture of the command answer has only the found ones too', () => {
   const svg = readFileSync(out, 'utf8').replace(/<style[\s\S]*?<\/style>/g, '')
   assert.ok(svg.includes('Quotes') && svg.includes('Load'))
   assert.ok(!svg.includes('Sail') && !svg.includes('Invoice'))
+})
+
+test('an age counts from the latest date of the complete data, also in a picture of one capability', () => {
+  const dated = (name, reviewed) => ({ id: name.toLowerCase(), name, reviewed })
+  for (const [asOf, months] of [
+    [undefined, 83],
+    ['2026-12', 83],
+    ['2027-01-15', 84],
+  ]) {
+    const all = createAtlas({
+      name: 'Harbour',
+      ...(asOf && { asOf }),
+      measures: { reviewed: { label: 'Last reviewed', type: 'date' } },
+      roots: [
+        { id: 'sell', name: 'Sell', children: [dated('Quotes', '2020-01-01')] },
+        { id: 'ship', name: 'Ship', children: [dated('Load', '2026-12-01')] },
+      ],
+    })
+    const few = onlyModel(all, ['quotes'])
+    const age = (a) => a.number(a.measures.get('reviewed'), a.find('quotes'))
+    assert.equal(Math.round(age(all)), months)
+    assert.equal(age(few), age(all), String(asOf))
+  }
 })

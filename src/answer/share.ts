@@ -1,6 +1,7 @@
 import { Atlas, createAtlas, isDate, isMonth, toMonths } from '../model/atlas.js'
 import { compareValues } from '../model/compare.js'
 import { levelsAbove } from '../model/count.js'
+import { dayOf } from '../model/day.js'
 import type { CapabilityInput, ItemInput, ModelInput, Node, StepInput } from '../model/types.js'
 import { comment, personal } from '../model/table.js'
 import { plain } from '../model/words.js'
@@ -15,6 +16,8 @@ export interface Used {
   baseline: boolean
   /** True when a view draws a set on the months of a year. Then the date of the model has a meaning of its own. */
   dated: boolean
+  /** The columns whose words are all in the legend of a picture, also the words that no box of this part has. */
+  legends?: ReadonlySet<string>
   /** What no picture shows of the sets and links that it uses, such as `systems.state`. See `details`. */
   hidden?: ReadonlySet<string>
 }
@@ -47,12 +50,14 @@ export interface Holds {
 
 /** The data of a drawing, and what a view shows although no channel asks for it. */
 export function usedBy(scenes: readonly Scene[]): Used {
+  const legends = new Set<string>()
   const used: Used = {
     measures: new Set(),
     sets: new Set(),
     links: false,
     baseline: false,
     dated: false,
+    legends,
   }
   for (const { atlas, view, support, values, findings } of scenes) {
     for (const ch of view.channels) {
@@ -61,6 +66,8 @@ export function usedBy(scenes: readonly Scene[]): Used {
       else if (ch.kind === 'baseline') used.baseline ||= ids.length > 0
       else for (const id of ids) used[ch.kind === 'set' ? 'sets' : 'measures'].add(id)
     }
+    const color = support.encoding.color
+    if (/^(?:map|deep)$/.test(view.id) && typeof color === 'string') legends.add(color)
     // The strips of a spectrum are a set that a reader can change.
     for (const v of Object.values(values)) if (atlas.sets.has(String(v))) used.sets.add(String(v))
     // A spectrum also names another set, when that one answers the question better.
@@ -206,7 +213,12 @@ export function share(atlas: Atlas, used?: Used, part?: string): ModelInput {
     const given = model.measures?.[m.id]
     if (!used && !top) return given ? [[m.id, given]] : []
     const { label, type, role, unit, aggregate } = m
-    const { limit, labels, categories, bands, high } = given ?? {}
+    const { limit, labels, bands, high } = given ?? {}
+    // The place of a word in this list is its colour, and the legend has all of them.
+    const words = type === 'category' && used?.legends?.has(m.id) ? m.categories : []
+    const categories = words.length
+      ? Object.fromEntries(words.map(({ value, ...c }) => [value, c]))
+      : given?.categories
     // The scale of a sum depends on the level of a picture, so CapViz must find it there.
     const scaled = !!given?.domain || (type === 'number' && aggregate !== 'sum')
     return [
@@ -330,20 +342,6 @@ function names<T extends { id: string; label: string }>(
   return new Set(
     [...old.values()].filter((x) => ids.has(x.id) || labels.has(plain(x.label))).map((x) => x.id),
   )
-}
-
-/**
- * The day that an atlas without a date of its own counts from: the day of the sender, or the latest date in the columns.
- * An age counts from it, and a programme has ended or not.
- */
-export function dayOf({ full, options }: Atlas): string | undefined {
-  const now = isDate(options.now) ? options.now : undefined
-  if (now && !isMonth(now)) return now
-  const all = [...full.measures.values()]
-    .filter((m) => m.type === 'date')
-    .flatMap((m) => full.nodes.map((n) => n.data[m.id]))
-    .filter((v): v is string => isDate(v) && v.startsWith(now ?? ''))
-  return all.length ? all.reduce((a, b) => (toMonths(b) > toMonths(a) ? b : a)) : now
 }
 
 /** The date for a file with an age. The column with this date is perhaps not in the file. */

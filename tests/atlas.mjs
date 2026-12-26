@@ -206,9 +206,8 @@ try {
   await deep.keyboard.type('identity and access')
   await deep.waitForSelector('.ask-row[data-find="11.5.1"][aria-selected=true]')
   await deep.keyboard.press('Enter')
-  await deep.waitForFunction(() => new URL(location.href).searchParams.get('select') !== '11.5')
   // The group that was selected is not visible now, and that does not clear the new selection.
-  assert.equal(new URL(deep.url()).searchParams.get('select'), '11.5.1')
+  await deep.waitForFunction(() => new URL(location.href).searchParams.get('select') === '11.5.1')
   assert.equal(await deep.textContent('#notes h2.name'), 'Identity and access')
   // Two quick steps up are two steps, also while the picture moves.
   await deep.evaluate(() => window.atlasApp.view().open('11.5'))
