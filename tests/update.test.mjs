@@ -926,7 +926,8 @@ test('no change of a list, a link or a column goes without a word when two peopl
       children: [1, 2, 3].map((n) => ({
         id: 'c' + (i * 3 + n),
         name: 'Part ' + (i * 3 + n),
-        cost: n,
+        // One in each group has no cost yet.
+        ...(n < 3 && { cost: n }),
         risk: 2,
       })),
     })),
@@ -956,6 +957,7 @@ test('no change of a list, a link or a column goes without a word when two peopl
       ],
       () => [{ do: 'set', id: cap(), values: { cost: 50 + d.under(9) } }],
       () => [{ do: 'remove', id: cap() }],
+      () => [{ do: 'add', capability: { id: who, name: 'New ' + who, cost: 7 }, parent: 'a' }],
     ])()
   }
   let merges = 0
@@ -977,6 +979,60 @@ test('no change of a list, a link or a column goes without a word when two peopl
     }
   }
   assert.equal(merges, 1500)
+})
+
+test('a column that one person removes and another one fills is one decision, in both directions', () => {
+  const base = freeze({
+    measures: { risk: { type: 'number' } },
+    roots: [
+      { id: 'a', name: 'Alpha', risk: 2 },
+      { id: 'b', name: 'Beta' },
+      { id: 'c', name: 'Gamma', risk: 4 },
+    ],
+  })
+  const gone = freeze(applyEdits(base, [{ do: 'measure', id: 'risk', values: null }]))
+  const risks = (model) => model.roots.map((n) => n.risk)
+  const cases = [
+    [{ do: 'set', id: 'b', values: { risk: 3 } }],
+    [{ do: 'set', id: 'a', values: { risk: 3 } }],
+    [{ do: 'measure', id: 'risk', values: { label: 'Danger' } }],
+    [{ do: 'add', capability: { id: 'd', name: 'Delta', risk: 5 } }],
+  ]
+  for (const edits of cases) {
+    const other = freeze(applyEdits(base, edits))
+    const what = JSON.stringify(edits)
+    for (const [mine, theirs] of [
+      [gone, other],
+      [other, gone],
+    ]) {
+      const { model, conflicts, plan } = mergeModels(base, mine, theirs)
+      assert.ok(
+        conflicts.some((c) => c.kind === 'attribute' && c.column === 'risk'),
+        what,
+      )
+      // Without a decision, the column stays as it is here. A new capability does not bring it back.
+      assert.deepEqual(model.measures, mine.measures, what)
+      assert.deepEqual(risks(model).slice(0, 3), risks(mine).slice(0, 3), what)
+      if (mine === gone)
+        assert.ok(
+          risks(model).every((x) => x === undefined),
+          what,
+        )
+      // The other decision gives the full column of the other side.
+      const taken = applyPlan(mine, plan, 'all')
+      assert.deepEqual([taken.measures ?? {}, risks(taken)], [theirs.measures ?? {}, risks(theirs)], what)
+    }
+  }
+  // No one changed the column after it went away, so nobody must decide.
+  const named = applyEdits(base, [{ do: 'set', id: 'a', values: { name: 'Alfa' } }])
+  for (const pair of [
+    [gone, named],
+    [named, gone],
+  ]) {
+    const { model, conflicts } = mergeModels(base, ...pair)
+    assert.deepEqual([conflicts, model.measures, model.roots[0].name], [[], undefined, 'Alfa'])
+    assert.deepEqual(risks(model), [undefined, undefined, undefined])
+  }
 })
 
 test('the own systems, owners and links of the person stay when the file changes others', () => {

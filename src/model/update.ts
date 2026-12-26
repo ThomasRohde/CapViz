@@ -1574,6 +1574,49 @@ class Planner {
         })
         continue
       }
+      // The person removed the column. What the other side did in it since then is the same decision.
+      if (whole && last && !uses(mine, col)) {
+        const value = (s: Spot) => get(s.input, k)
+        const other =
+          (!!declared && !sameValue(declared, last)) ||
+          this.theirs.all.some(
+            (t) => !empty(value(t)) && !sameValue(value(t), get(old!.byId.get(t.id)?.input, col)),
+          )
+        const by = other ? 'both' : 'you'
+        const change = this.push({
+          ...about,
+          key: key('attribute', col),
+          to: declared,
+          edits: [
+            { do: 'measure', id: col, values: declared ?? {} },
+            ...[...to].flatMap(([m, t]): Edit[] =>
+              m.parent && !empty(value(t)) ? [{ do: 'set', id: m.id, values: { [col]: value(t) } }] : [],
+            ),
+          ],
+          by,
+        })
+        // A new capability comes without its value, which needs the column.
+        for (const c of this.changes.filter((x) => x.kind === 'added')) {
+          const add = c.edits[0] as Edit & { do: 'add' }
+          const { [col]: to, ...rest } = add.capability
+          if (empty(to)) continue
+          c.edits = [{ ...add, capability: rest as unknown as CapabilityInput }, ...c.edits.slice(1)]
+          this.push({
+            key: key('value', c.id, col),
+            kind: 'value',
+            id: c.id,
+            name: c.name,
+            path: c.path,
+            column: col,
+            label,
+            to,
+            edits: [{ do: 'set', id: c.id, values: { [col]: to } }],
+            needs: [c.key, change.key],
+            by,
+          })
+        }
+        continue
+      }
       // The declaration goes, and the values are cells like all others.
       if (whole && own && !declared) {
         const values = mine.all.filter((s) => !empty(get(s.input, col)))
