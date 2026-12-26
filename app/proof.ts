@@ -68,15 +68,17 @@ export class Rows {
     this.sheet = sheet
     this.list = allRows(sheet.proof)
     const top = same ? this.scroll.scrollTop : 0
+    const inside = this.box.contains(document.activeElement)
     this.fill(sheet)
     this.box.hidden = false
     document.body.classList.add('with-rows')
     this.first = -1
     this.scroll.scrollTop = top
     this.draw()
-    if (same) return
+    // The new parts of the panel take the place of the element that had the focus.
+    if (same && (!inside || this.box.contains(document.activeElement))) return
     // On a phone, the panel is below the picture, so the page goes there.
-    if (matchMedia('(max-width: 860px)').matches) this.box.scrollIntoView({ block: 'start' })
+    if (!same && matchMedia('(max-width: 860px)').matches) this.box.scrollIntoView({ block: 'start' })
     this.box.querySelector<HTMLElement>('h2')!.focus({ preventScroll: true })
   }
 
