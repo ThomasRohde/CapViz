@@ -131,6 +131,16 @@ export class Plain {
     const [key, m] = Object.entries(this.model.measures ?? {}).find(([, m]) => m.role === role) ?? []
     return key && { key, ...m }
   }
+  /**
+   * What a unit works on. The nearest owner counts: a unit of a domain is not the one of a capability in it that has a
+   * unit itself. A capability of the picture has all units of its lowest parts.
+   */
+  owned(unit, set) {
+    const ids = (i) => (i.capabilities ?? []).map((c) => c.capability ?? c)
+    const named = new Set(set.items.flatMap(ids))
+    const near = (n) => this.way(n).findLast((x) => named.has(x.id))?.id
+    return this.leaves.filter((l) => this.ends(l).some((x) => ids(unit).includes(near(x))))
+  }
   items(role) {
     const set = Object.entries(this.model.sets ?? {}).find(
       ([key, s]) => s.role === role || key === role,
@@ -141,7 +151,13 @@ export class Plain {
           const s = typeof c === 'string' ? { capability: c } : c
           return this.resolve(s.capability).map((node) => ({ ...s, node }))
         })
-        return { ...i, id: i.id ?? String(k + 1), steps, nodes: [...new Set(steps.map((s) => s.node))] }
+        const nodes = [...new Set(steps.map((s) => s.node))]
+        return {
+          ...i,
+          id: i.id ?? String(k + 1),
+          steps,
+          nodes: role === 'units' ? this.owned(i, set) : nodes,
+        }
       })
       .filter((i) => i.nodes.length)
   }
@@ -210,7 +226,9 @@ export const share = (n, all, one, many = plural(one)) =>
 export const big = (n) => n.toLocaleString('en-GB')
 export const lower = (s) => s[0].toLowerCase() + s.slice(1)
 /** True when a sentence has a part, also at its start. */
-export const says = (text, part) => has(lower(text).replace(/^(in|at) .*?, /, '') + '\n' + text, part)
+export const says = (text, part) => has(lower(bare(text)) + '\n' + text, part)
+/** The sentence without the name of the open part before it. A name in quotes can have a comma. */
+export const bare = (text) => text.replace(/^(In|At) (“.*?”|.*?), /, '')
 
 export const isEnd = (state) => /^end(ed|\W*of.*)?$|unsupported|retire/i.test(state ?? '')
 export const isOld = (state) => /age|old|limited|^ending|deprecated|expir|extended/i.test(state ?? '')
@@ -295,7 +313,7 @@ export function sound(atlas, scene, list, where) {
       const k = h.proof.rows[0].values.findIndex((v) => typeof v === 'number')
       const named = h.proof.rows.filter((r) => h.text.includes(r.name)).length
       const each = /are each| each,/.test(h.text)
-        ? named || Number(/^(?:In .*?, )?(\d+) /.exec(h.text)?.[1] ?? h.nodes.length)
+        ? Math.max(named, Number(/^\d+(?= )/.exec(bare(h.text))?.[0] ?? h.nodes.length))
         : 1
       const [a, b] = [h.proof.rows[0], h.proof.rows[each]].map((r) => r?.values[k])
       if (each < 4 && k >= 0 && b !== undefined)
@@ -395,4 +413,16 @@ export function randomModel(seed) {
       },
     },
   }
+}
+
+/** The same model without a part of its values, as in a sheet that people have not completed. */
+export function withHoles(model, part, seed = 7) {
+  let r = seed
+  const next = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648
+  const walk = (n) => {
+    for (const key of Object.keys(model.measures ?? {})) if (filled(n[key]) && next() < part) delete n[key]
+    n.children?.forEach(walk)
+  }
+  model.roots.forEach(walk)
+  return model
 }

@@ -5,7 +5,7 @@ import type { Difference } from '../../model/compare.js'
 import { verdict } from '../../model/roles.js'
 import type { Verdict } from '../../model/roles.js'
 import type { Item, ItemSet, Node, Step } from '../../model/types.js'
-import { climbersOf, gapOf, planFor } from '../../views/ascent-parts.js'
+import { climbersOf, gapOf, planFor, unknownGaps } from '../../views/ascent-parts.js'
 import type { Plan } from '../../views/ascent-plan.js'
 import { readForecast, stormsIn } from '../../views/forecast-air.js'
 import type { Known } from '../../views/forecast-air.js'
@@ -2027,21 +2027,25 @@ const ascent: Teller = (t) => {
   const p: Plan = planFor(t, least)
   const nodes = [...p.team.keys()].filter((x) => mine.has(x)).sort((a, b) => a.index - b.index)
   const points = goal.unit && goal.unit !== '%' ? goal.text(least) : count(least, 'point')
-  const low = `with a gap of ${points} or more`
+  // A capability without a value can have a gap too, and then others can wait for it.
+  const open = unknownGaps(t)
+  const known = open.length ? 'known ' : ''
+  const size = `a ${known}gap of ${points} or more`
+  const low = 'with ' + size
   const see = (list: readonly Node[]) => [...new Set(list.flatMap((x) => home(x) ?? []))]
   const named = (l: Node) => nameOf(atlas, l) + (mine.has(l) ? '' : ' (outside it)')
   const note = hiddenNote(t) || valueNote(t, now, goal)
   const text = (words: string, named = false) => told(t, words, named)
-  const rule = ` Only a gap of ${points} or more counts, from ${lower(now.label)} to ${lower(goal.label)}. A ${leaf[0]} waits for each one with such a gap that it needs, directly or through others.${note}`
+  const rule = ` Only a gap of ${points} or more counts, from ${lower(now.label)} to ${lower(goal.label)}. A ${leaf[0]} waits for each one with such a gap that it needs, directly or through others.${open.length ? ` The gap of ${capabilities(open.length)} is not known.` : ''}${note}`
   const round = (v: number) => Math.round(v * 100) / 100
   const wait = (n: number) => one(n, 'waits', 'wait')
   if (!nodes.length)
     return [...mine].some((l) => now.of(l) !== undefined && goal.of(l) !== undefined)
       ? [
           say(
-            text(`no ${leaf[0]} has a gap of ${points} or more to its target`),
+            text(`no ${leaf[0]} has ${size} to its target`),
             [],
-            `The gap is ${lower(goal.label)} minus ${lower(now.label)}. The rows have a smaller gap.${note}`,
+            `The gap is ${lower(goal.label)} minus ${lower(now.label)}. The rows have a smaller gap.${open.length ? ` For ${capabilities(open.length)}, it is not known.` : ''}${note}`,
             ['Gap'],
             [...mine]
               .filter((l) => gap(l) > 0)
@@ -2053,7 +2057,7 @@ const ascent: Teller = (t) => {
   if (nodes.length === 1)
     return [
       say(
-        text(`only ${nameOf(atlas, nodes[0])} has a gap of ${points} or more to its target`),
+        text(`only ${nameOf(atlas, nodes[0])} has ${size} to its target`),
         see(nodes),
         `The row is the only one.${rule}`,
         ['Gap'],
@@ -2143,8 +2147,8 @@ const ascent: Teller = (t) => {
           text(`${start}, and ${decimal(nodes.length - first.length)} must wait`, !free && !!first.length),
           text(start, !free && !!first.length),
           text(
-            `${free}${decimal(first.length)} of the ${decimal(nodes.length)} ${low} can start now`,
-            !free,
+            `${first.length ? free + decimal(first.length) : 'none'} of the ${decimal(nodes.length)} ${low} can start now`,
+            !free && !!first.length,
           ),
         ),
         see(first.length ? first : nodes),
@@ -2159,8 +2163,10 @@ const ascent: Teller = (t) => {
     out.push(
       say(
         fit(
-          text(`the longest chain to the target has ${steps} steps, from ${named(low1)} to ${named(high)}`),
-          less(text(`the longest chain to the target has ${steps} steps`)),
+          text(
+            `the longest ${known}chain to the target has ${steps} steps, from ${named(low1)} to ${named(high)}`,
+          ),
+          less(text(`the longest ${known}chain to the target has ${steps} steps`)),
         ),
         see(p.route),
         `The rows are one of the longest chains. The step before must be ready first.${rule}`,
@@ -2212,21 +2218,30 @@ const ascent: Teller = (t) => {
     const able = top.filter((l) => p.team.get(l)!.camp === 1)
     if (top.length > 2 && able.length * 2 <= top.length) {
       const who = `the ${decimal(top.length)} most important`
+      // One without a value can be more important.
+      const unsure = nodes.some((l) => importance.of(l) === undefined)
+      const few = able.length ? `only ${able.length}` : 'none'
       out.push(
         say(
           fit(
-            ...(able.length === 1
+            ...(unsure
               ? [
-                  text(`of ${who} ${leaf[1]} ${low}, only ${nameOf(atlas, able[0])} can start now`),
-                  text(`only ${nameOf(atlas, able[0])} can start now, of ${who} ${low}`),
+                  text(
+                    `${few} of the ${decimal(top.length)} with the highest known importance and a ${known}gap can start now`,
+                  ),
                 ]
-              : []),
-            ...[
-              text(
-                `${able.length ? `only ${able.length}` : 'none'} of ${who} ${leaf[1]} ${low} can start now`,
-              ),
-            ],
-            less(text(`${able.length ? `only ${able.length}` : 'none'} of ${who} ${low} can start now`)),
+              : able.length === 1
+                ? [
+                    text(`of ${who} ${leaf[1]} ${low}, only ${nameOf(atlas, able[0])} can start now`),
+                    text(`only ${nameOf(atlas, able[0])} can start now, of ${who} ${low}`),
+                  ]
+                : []),
+            ...(unsure
+              ? []
+              : [
+                  text(`${few} of ${who} ${leaf[1]} ${low} can start now`),
+                  less(text(`${few} of ${who} ${low} can start now`)),
+                ]),
           ),
           see(top),
           `The rows have the highest ${lower(importance.label)} of those with a gap: ${importance.text(importance.of(top[0]))}. The ones that can start now come first.${rule}`,

@@ -845,6 +845,8 @@ const bedrock: Teller = (t) => {
       : ''
   const ends = items.filter((i) => state(i) === 2)
   const old = items.filter((i) => state(i) === 1)
+  // Work by hand, or a system that nobody supports, has no end of support.
+  const without = items.filter((i) => state(i) === 3).length
 
   const group = (list: readonly Item[], state: string) => {
     const above = columns.filter((c) => below(c, list).length)
@@ -966,7 +968,7 @@ const bedrock: Teller = (t) => {
               t,
               items.length < 2
                 ? `the only ${system} is not at the end of its support`
-                : `${none(items.length, kind)} is at the end of its support`,
+                : `${none(items.length, kind)} is at the end of its support${without ? `, but ${without} ${one(without, 'has', 'have')} no support` : ''}`,
             ),
         above,
         how(
@@ -1016,7 +1018,9 @@ const bedrock: Teller = (t) => {
           text(
             `${itemNames(wide)} ${one(wide.length, 'carries', 'carry')} ${share(most)}${wide.length > 1 ? ' each' : ''}, more than any other ${system}`,
           ),
-          text(`${wide.length} ${systems} carry ${share(most)} each, more than any other ${system}`),
+          wide.length > 1
+            ? text(`${wide.length} ${systems} carry ${share(most)} each, more than any other ${system}`)
+            : text(`${itemNames(wide)} carries ${share(most)}, more than all others`),
         ),
         columns.filter((c) => below(c, wide).length),
         how(`Each row is a ${system}.`),

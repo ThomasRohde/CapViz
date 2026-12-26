@@ -37,6 +37,8 @@ import {
   cap,
   measures,
   randomModel,
+  bare,
+  withHoles,
 } from './answer-head-plain.mjs'
 import { odd } from './answer-heada-models.mjs'
 
@@ -119,8 +121,9 @@ function stopped(p, from, hours, until = 168) {
     for (let again = true; again; ) {
       again = false
       for (const l of [...since.keys()]) {
-        if (held(l)) ready.delete(l)
-        else if (!ready.has(l)) ready.set(l, t + restart(l))
+        // A supplier that comes back at this moment is back in time, so this one goes on with its restart.
+        if (held(l)) continue
+        if (!ready.has(l)) ready.set(l, t + restart(l))
         if (ready.get(l) <= t) {
           since.delete(l)
           ready.delete(l)
@@ -283,7 +286,9 @@ const first = {
     if (!ends.length) {
       if (items.some((i) => isOld(i.state))) return
       // A word that CapViz does not know, such as "ended", is no reason to say that the support goes on.
-      if (items.some((i) => i.state && i.state !== 'supported'))
+      const without = items.filter((i) => i.state === 'none').length
+      if (without) has(h.text, `but ${without} ${without === 1 ? 'has' : 'have'} no support`)
+      if (items.some((i) => i.state && !['supported', 'none'].includes(i.state)))
         return assert.ok(
           !/none of the|no system/i.test(h.text) && /does not know the state/.test(h.proof.how),
         )
@@ -342,7 +347,8 @@ const first = {
     assert.equal(size(h), dark.length)
     const paid = cost && dark.some((l) => p.value(l, cost.key) !== undefined)
     const count = open ? `${dark.length} of ${known.length} capabilities with a value` : undefined
-    if (!paid) return count && says(h.text.replace(' of the ', ' of '), count)
+    // Without this amount, the picture can take another one, such as the number of people.
+    if (!paid) return count && !/%/.test(h.text) && says(h.text.replace(' of the ', ' of '), count)
     const money = (l) => Math.max(0, p.value(l, cost.key) ?? 0)
     const part = Math.round((100 * sum(dark.map(money))) / sum(p.leaves.map(money)))
     const blank = p.leaves.some((l) => p.value(l, cost.key) === undefined)
@@ -632,7 +638,7 @@ const first = {
     const worst = storms.flatMap((n, k) => (n === most ? [name(k)] : []))
     if (worst.length < 4) for (const m of worst) has(h.text, m)
     // A sentence that is too long has the number without the total.
-    const end = h.text.replace(/^In .*?, /, '').replaceAll(',', '')
+    const end = bare(h.text).replaceAll(',', '')
     const [some, total] = /\d of /.test(end) ? [most, places.length] : [most]
     if (total) assert.match(end, RegExp(`(^| )${some} of (the )?${total} `))
     else
@@ -806,7 +812,7 @@ const first = {
     }
     assert.deepEqual([...h.nodes].sort(), best.sort())
     assert.equal(h.proof.rows[0].values[0], most)
-    const end = h.text.replace(/^In .*?, /, '')
+    const end = bare(h.text)
     if (best.length === 1 && !p.focus)
       assert.ok(
         end.startsWith(share(most, p.leaves.length, leafWord(p)).replace(/^./, (c) => c.toUpperCase())),
@@ -1150,6 +1156,15 @@ test('when all values are equal, no capability is the largest one', () => {
     'A programme works on each of the 12 capabilities below their target',
   )
   assert.equal(texts(equal(), 'clockwork')[0], 'All 12 capabilities wait for each other in one loop')
+})
+
+test('a value that is absent is not a low one, and the sentence says that it is absent', () => {
+  for (const name of samples) {
+    const model = withHoles(read(name), 0.4)
+    const atlas = new Atlas(model)
+    check(model, name + ' with holes', {}, atlas)
+    for (const d of model.roots) check(model, name + ' with holes', { focus: d.id }, atlas)
+  }
 })
 
 test('two equal maxima are both in the sentence', () => {
