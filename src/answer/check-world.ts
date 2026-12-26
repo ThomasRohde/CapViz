@@ -1,4 +1,5 @@
 import type { Atlas } from '../model/atlas.js'
+import { levelName } from '../model/count.js'
 import type { Measure, Node } from '../model/types.js'
 import type { Scene } from '../scene/frame.js'
 import { decimal } from '../views/view.js'
@@ -14,7 +15,7 @@ import { many, number } from './say.js'
 export interface Place {
   atlas: Atlas
   kind: 'picture' | 'last' | 'full' | 'other'
-  /** The words before a fact, when the levels do not say the same: `For the 90 capabilities in the picture, `. */
+  /** The words before a fact, when the levels do not say the same: `For the 90 capabilities at level 2, `. */
   lead: string
 }
 
@@ -139,7 +140,7 @@ export class World {
         atlas,
         kind: 'picture',
         lead: this.combined
-          ? 'For the ' + all(atlas) + ' in the picture, '
+          ? 'For the ' + all(atlas) + ' ' + levelName(atlas) + ', '
           : focus
             ? 'Inside ' + atlas.name + ', '
             : '',
@@ -149,7 +150,7 @@ export class World {
       this.places.push({
         atlas: last,
         kind: 'last',
-        lead: 'For the ' + all(last) + ' of the last level' + inside + ', ',
+        lead: 'For the ' + all(last) + ' at the lowest level' + inside + ', ',
       })
     if (focus)
       this.places.push({

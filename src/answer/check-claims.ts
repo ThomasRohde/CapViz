@@ -353,8 +353,9 @@ export class Judge {
   // Counts
 
   /** The capabilities, groups or domains of a level. A picture of a higher level can have two kinds of groups. */
-  lists(p: Place, k: Klass, scope?: Thing, level?: number): Node[][] {
+  lists(p: Place, k: Klass, scope?: Thing, level?: number | 'last'): Node[][] {
     const { atlas } = p
+    if (level === 'last') return p.kind === 'last' || !this.world.combined ? this.lists(p, k, scope) : []
     const own = scope && this.world.leaves(p, scope)
     if (scope && !own) return []
     const inside = own && new Set(own)
@@ -398,8 +399,10 @@ export class Judge {
     k: Klass,
     conditions: readonly Condition[],
     scopes: readonly (Thing | undefined)[],
-    level: number | undefined,
+    level: number | 'last' | undefined,
     written: string,
+    /** `Important` in `80% of the important capabilities are weak`: the count looks only at these. */
+    among?: Condition,
   ): { count?: Judged; of?: Judged } {
     const [one, more] = nounOfClass[k]
     const options: { count: (p: Place) => Judged | undefined; whole: (p: Place) => number[] }[] = []
@@ -407,8 +410,9 @@ export class Judge {
       for (const c of conditions)
         for (const i of [0, 1, 2]) {
           const made = (p: Place) => {
-            const list = this.lists(p, k, scope, level)[i]
-            if (!list) return undefined
+            const all = this.lists(p, k, scope, level)[i]
+            if (!all) return undefined
+            const list = among ? all.filter((node) => among.test(p, node)) : all
             let n = 0,
               dark = 0
             for (const node of list) {
@@ -427,7 +431,7 @@ export class Judge {
               const r = made(p)
               if (!r) return undefined
               const { n, dark, all } = r
-              const where = scope ? ' of ' + scope.short : ''
+              const where = (scope ? ' of ' + scope.short : '') + (among ? ' that ' + among.says[1] : '')
               const missing = dark
                 ? ' ' + number(dark) + (dark === 1 ? ' has' : ' have') + ' no value.'
                 : ''
@@ -467,6 +471,10 @@ export class Judge {
               }
               // The form of the verb changes between one and two, so then the new sentence is not certain.
               const verb = (n === 1) === (q.value === 1)
+              // Some capabilities have no importance, so nobody knows if they belong to the important ones.
+              const open =
+                among && this.lists(p, k, scope, level)[i].some((x) => among.test(p, x) === undefined)
+              if (open && !agrees(q, n, true)) return unsure(text)
               return say(agrees(q, n, true), text, verb ? styled(q, n, written) : undefined)
             },
           })
@@ -530,7 +538,7 @@ export class Judge {
       if (!caps) return undefined
       if (level === 'last')
         for (const list of this.lists(w.places.find((p) => p.kind === 'last') ?? w.places[0], k, scope))
-          add('', list.length, ' on the last level')
+          add('', list.length, ' at the lowest level')
     } else
       for (const p of w.places)
         if (!(caps && w.combined && p.kind === 'picture' && level === undefined))
@@ -829,6 +837,22 @@ export class Judge {
       return agrees(q, a) || agrees(q, b) || (Math.min(a, b) < q.value && q.value < Math.max(a, b))
     })
     return near ? unsure(j.because + rounded) : j
+  }
+  /** `Weak capabilities cost 40 million euro`. */
+  amountOf(m: Metric, q: Quantity, unit: UnitWord, c: Condition, written: string): Judged | undefined {
+    const w = this.world
+    return this.across((p) => {
+      const tests = p.atlas.leaves.map((n) => c.test(p, n))
+      const v = w.sum(
+        p,
+        m,
+        p.atlas.leaves.filter((_, i) => tests[i]),
+      )
+      const text = `The capabilities that ${c.says[1]} have ${textOf(m, v, q.decimals)} of ${m.noun} together.`
+      const r = compare(m, q, v, unit)
+      if (r === 'yes') return yes(text)
+      return r === 'no' && !tests.includes(undefined) ? no(text, rewrite(m, q, v, written)) : unsure(text)
+    }, true)
   }
   private partOf(m: Metric, q: Quantity, c: Condition, scope?: Thing) {
     if (!m.sum) return undefined

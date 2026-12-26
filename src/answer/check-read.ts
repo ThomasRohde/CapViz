@@ -1,4 +1,5 @@
 import type { Node } from '../model/types.js'
+import { Data } from '../views/view.js'
 import { claimOf, decide, denied } from './check-claims.js'
 import type { Amount, Condition, Judge, Judged, Klass } from './check-claims.js'
 import type { Symbol } from './check-grammar.js'
@@ -7,7 +8,9 @@ import type { Named, Thing } from './check-names.js'
 import { agrees } from './check-words.js'
 import type { Quantity } from './check-words.js'
 import { compare, nounOf, textOf } from './check-world.js'
-import type { Metric, Place, UnitWord } from './check-world.js'
+import type { Metric, Place, UnitWord, World } from './check-world.js'
+import { columnOf } from './filter-columns.js'
+import { bandNamed, limit } from './filter-words.js'
 import { number } from './say.js'
 import type { Claim } from './types.js'
 
@@ -19,6 +22,8 @@ const N = 'N\\d+'
 const P = 'P\\d+'
 const M = '(?:M\\d+|T\\d+|G\\d+|score)'
 const T = 'T\\d+'
+/** `Weak`, `important` or `low`. */
+const A = 'A\\d+'
 const K = '(?:Kc|Kg|Kd|Ka|Ko)'
 const list = `${E}(?:(?: , and| and| ,) ${E})*`
 const S = `(?:${K} )?${list}(?: ${K})?`
@@ -275,6 +280,12 @@ export class Reader {
     if (amounts.length)
       return amounts.map((x) => {
         const at = x.quantity!.at
+        // `Maturity is 9 in Pricing` is false, also when nobody knows what `Pricing` is.
+        const own = part.slice(0, part.indexOf(x))
+        while (/^(?:be|at|of|:|mean)$/.test(own.at(-1)?.sign ?? '')) own.pop()
+        const metric = own.at(-1)?.metric
+        const off = metric && !x.unit?.points && offScale(this.judge.world, metric, x.quantity!)
+        if (off) return this.claim(at, { verdict: 'false', because: off })
         return this.claim(at, {
           verdict: 'unknown',
           because: this.known(x)
@@ -409,6 +420,8 @@ export class Reader {
       unit = x.unit ?? {}
     const at = q.at
     if (metric === null) return this.none(at, 'measure for this')
+    const off = metric && !o.negate && !unit.points && offScale(world, metric, q)
+    if (off) return [this.claim(at, { verdict: 'false', because: off })]
     // `A and B cost 5 and 6 million`: a number for each name.
     const next = this.symbols.indexOf(x) + 1
     const row = this.symbols[next]?.sign === 'and' && /^[NP]\d/.test(this.symbols[next + 1]?.sign ?? '')
@@ -554,6 +567,11 @@ export class Reader {
           }))
         : list
     const lead = '(?:that )?(?:be |have |with )?(?<not>not )?'
+    const plain = pick(`${lead}(?<a>${A})(?: (?<m>${M}))?`)
+    if (plain) {
+      const own = this.adjective(plain.one('a')!, plain.has('m') ? this.metric(plain.one('m')) : undefined)
+      return own && flip([own], plain.has('not'))
+    }
     const kind = pick(`${lead}(?:at )?(?<c>Q\\d+)`)
     if (kind) return flip([judge.category(kind.one('c')!.kind!)], kind.has('not'))
     let f = pick(`${lead}(?:at |on )?(?<d>below|above|at|on|reach|lag|beat) (?:its |the )?${T}`)
@@ -607,6 +625,8 @@ export class Reader {
       const unit = x.unit ?? {}
       const d = f.text('d')
       if (d) {
+        // `Below their target of 4` is not `with a target below 4`.
+        if (metric?.role === 'target') return undefined
         if (q.sign !== '=') return undefined
         q = { ...q, sign: d === 'below' ? '<' : '>' }
       }
@@ -703,6 +723,46 @@ export class Reader {
       ]
     }
     return undefined
+  }
+  /**
+   * `Weak` and `a low maturity` have the same limits as in a filter. An amount such as the cost has no limit that all
+   * people know, so nobody can count the expensive capabilities.
+   */
+  private adjective(x: Symbol, said?: Metric | null): Condition | undefined {
+    const { world } = this.judge
+    if (x.about ? said !== undefined : !said) return undefined
+    const metric = x.about ? world.role(x.about) : said!
+    if (!metric?.scale || !metric.measure) return undefined
+    const { bands } = world.scene.bands?.[metric.id]
+      ? new Data(world.full, world.scene.view, {}, world.scene.bands).bind(metric.measure)
+      : metric.measure
+    const word = this.written(this.at(x)).toLowerCase()
+    const column = columnOf(world.full, metric.id)
+    const limits = bandNamed(column, word, bands) ?? [
+      limit(world.full, column, x.direction! > 0 ? 'high' : 'low', false, bands),
+    ]
+    const tests = limits.flatMap((l) => (l && Number.isFinite(Number(l.value)) ? [l] : []))
+    if (!tests.length || tests.length < limits.length) return undefined
+    const text = tests.map(({ sign, value }) =>
+      sign === '<' ? 'below ' + value : value + (sign === '>=' ? ' or more' : ' or less'),
+    )
+    const whole = said ? word + ' ' + metric.noun : word
+    const says = `a ${metric.noun} ${text.length > 1 ? 'of ' + text.join(' and ') : (/^\d/.test(text[0]) ? 'of ' : '') + text[0]} (“${whole}” in CapViz)`
+    const article = /^a [aeiou]/i.test(says) ? 'an ' + says.slice(2) : says
+    return {
+      says: ['has ' + article, 'have ' + article],
+      test: (p, n) => {
+        const v = metric.of(p.atlas, n)
+        if (v === undefined) return undefined
+        return tests.every(({ sign, value }) =>
+          sign === '<'
+            ? v < Number(value) - 1e-9
+            : sign === '>='
+              ? v >= Number(value) - 1e-9
+              : v <= Number(value) + 1e-9,
+        )
+      },
+    }
   }
   /** The number of items of a set that some capabilities are in. */
   private items(p: Place, id: string, leaves: readonly Node[]): number | undefined {
@@ -843,11 +903,15 @@ export class Reader {
     const counted: Handler = (m) => {
       const k = m.klass('k') ?? 'Kc'
       if (!m.has('k') && !m.has('n2')) return undefined
+      const adjective = m.has('a') ? this.adjective(m.one('a')!) : undefined
+      if (m.has('a') && !adjective) return undefined
       if (m.text('k') === 'Ko' || /need|support/.test(m.text('c') ?? '')) {
         const made = needed(m)
         if (made) return made
       }
-      const conditions = this.conditions(m, 'c')
+      const own = m.has('c') ? possessive(m.all('c')) : undefined
+      const conditions =
+        own?.conditions ?? (m.has('c') ? this.conditions(m, 'c') : adjective && [adjective])
       // `Our 87 capabilities have a mean maturity of 3` is not about each of them.
       if (!conditions?.length || (k === 'Kc' && m.all('c').some((x) => x.sign === 'mean'))) return undefined
       const scope = m.names('s').length ? m.names('s') : m.names('w')
@@ -866,8 +930,9 @@ export class Reader {
         k,
         conditions,
         scopes,
-        m.one('lv')?.quantity?.value,
+        m.has('end') ? 'last' : (m.one('lv') ?? m.one('lv2'))?.quantity?.value,
         this.written(at),
+        m.has('c') ? adjective : undefined,
       )
       // `Five capabilities cost 80 million`: each of them, or together?
       if (
@@ -884,7 +949,30 @@ export class Reader {
       const count = r.count && all ? { verdict: r.count.verdict, because: r.count.because } : r.count
       out.push(this.claim(at, count))
       if (of && r.of) out.push(this.claim(of.quantity!.at, r.of))
+      if (own) {
+        const { quantity: q, unit = {} } = own.x
+        const target = world.role('target')!
+        out.push(this.claim(q!.at, judge.total(target, q!, unit, this.written(q!.at), true)))
+      }
       return out
+    }
+    /** `Below their target of 4`: the capabilities are below their target, and the mean target is 4. */
+    const possessive = (part: readonly Symbol[]) => {
+      const found =
+        /^(?:that )?(?:be )?(below|above|at|on|reach|lag|beat) (?:its )?T\d+ (?:of |at )?N\d+$/.exec(
+          part.map((x) => x.sign).join(' '),
+        )
+      if (!found || !world.role('target')) return undefined
+      const side = /below|lag/.test(found[1]) ? 'below' : /above|beat/.test(found[1]) ? 'above' : 'at'
+      const conditions = judge.target(side)
+      return conditions.length ? { conditions, x: part[part.length - 1] } : undefined
+    }
+    /** The condition of `capabilities below maturity 3` and of `weak capabilities`. */
+    const these = (m: Match, more = ''): Condition[] | undefined => {
+      const a = m.one('a' + more)
+      if (!a) return m.has('c' + more) ? this.conditions(m, 'c' + more) : undefined
+      const one = this.adjective(a)
+      return one && [one]
     }
     const amountOf = (m: Match): { kind: Amount['kind']; x: Symbol; at: [number, number] } => {
       const n = m.one('n') ?? m.one('p')
@@ -1089,6 +1177,12 @@ export class Reader {
             mean: m.has('mean') || m.has('mean2'),
             model: !m.has('s'),
           }),
+      ],
+      [
+        // `Maturity is 3.4 in Payments`
+        `(?:A\\d+ )?(?<mean>mean )?(?:total )?(?<m>${M}) (?:(?:be|at|:) )+(?:mean )?(?<q>${N}|${P})(?: pt)? (?:of|in|for|at|across|on) (?:${s}|we)`,
+        (m) =>
+          this.value(m, m.one('q')!, this.metric(m.one('m')), { mean: m.has('mean'), model: !m.has('s') }),
       ],
       [
         `(?:we (?:have |be |take )?(?:at )?|(?:in|across|for) we ,? ?|mean ,? ?)(?:A\\d+ )?(?<mean>mean )?(?:total )?(?:(?<m>${M}) )?(?:be |of |at )?(?<q>${N}|${P})(?: pt)?(?: (?:of |in )?(?<m2>${M}))?`,
@@ -1504,7 +1598,12 @@ export class Reader {
 
       // Counts
       [
-        `(?:(?:in )?${s} ?(?:, )?|(?<we>we) |there be |in (?:we|total) ,? ?)?(?:have |with )?${amount}(?: of)?(?: other)?(?: (?<lv>L\\d+))?(?: (?<k>${K}))?(?: at (?<lv2>L\\d+))?(?: (?:in|of) (?<w>${E}))? (?<c>.+)`,
+        // `We have 11 weak capabilities` and `3 of the 11 important capabilities are weak`
+        `(?:(?:in )?${s} ?(?:, )?|(?<we>we) |there be |in (?:we|total) ,? ?)?(?:have |with )?${amount}(?: of)?(?: other)?(?: (?<lv>L\\d+))? (?<a>${A}) (?<k>${K})(?: at (?<lv2>L\\d+)| (?:on|at|in) (?<end>last))?(?: (?:in|of) (?<w>${E}|we))?(?: (?<c>.+))?`,
+        counted,
+      ],
+      [
+        `(?:(?:in )?${s} ?(?:, )?|(?<we>we) |there be |in (?:we|total) ,? ?)?(?:have |with )?${amount}(?: of)?(?: other)?(?: (?<lv>L\\d+))?(?: (?<k>${K}))?(?: at (?<lv2>L\\d+)| (?:on|at|in) (?<end>last))?(?: (?:in|of) (?<w>${E}))? (?<c>.+)`,
         counted,
       ],
       [
@@ -1512,7 +1611,7 @@ export class Reader {
         counted,
       ],
       [
-        `(?:(?:in )?(?:${s}|(?<we>we)) (?:, )?|(?<v0>there be) )?(?<v>be |have |with |(?<take>take ))?(?:total of )?(?<q>${N})(?: other)?(?: (?<lv>L\\d+))? (?<k>${K})(?: at (?<lv2>L\\d+)| (?:on|at|in) (?<end>last|deep))?(?<each> each)?(?: total)?(?: (?:in|on|across|of|and) (?<q2>${N}) (?:(?<k2>${K})|(?<deep>levels)))?`,
+        `(?:(?:in )?(?:${s}|(?<we>we)) (?:, )?|(?<v0>there be) )?(?<v>be |have |with |(?<take>take ))?(?:total of )?(?<q>${N})(?: other)?(?: (?<lv>L\\d+))? (?<k>${K})(?: (?:be )?at (?<lv2>L\\d+)| (?:be )?(?:on|at|in) (?<end>last|deep))?(?<each> each)?(?: total)?(?: (?:in|on|across|of|and) (?<q2>${N}) (?:(?<k2>${K})|(?<deep>levels)))?`,
         (m) => {
           const k = m.klass('k')!
           if (k === 'Ko') return undefined
@@ -1599,10 +1698,10 @@ export class Reader {
 
       // The money in capabilities with a condition
       [
-        `(?:(?:in )?${s} (?:, )?)?${share} (?:total (?:of )?)?(?<m>${M}|total) (?:be |goto )?(?:(?:in|to|for|with|on|at) )?(?:where )?(?:(?<k>${K}) )?(?<c>.+)`,
+        `(?:(?:in )?${s} (?:, )?)?${share} (?:total (?:of )?)?(?<m>${M}|total) (?:be |goto )?(?:(?:in|to|for|with|on|at) )?(?:where )?(?:(?<a>${A}) Kc|(?:(?<k>${K}) )?(?<c>.+))`,
         (m) => {
           const metric = this.metric(m.one('m'))
-          const c = this.conditions(m, 'c')
+          const c = these(m)
           const x = m.one('q')!
           if (!metric || !c || /^K[gda]$/.test(m.klass('k') ?? '')) return undefined
           const who = m.has('s') ? this.who(m) : undefined
@@ -1616,18 +1715,53 @@ export class Reader {
         },
       ],
       [
-        `(?<k>${K}) (?<c>.+?) (?:take|have|M\\d+) ${share} (?<m>${M}|total)`,
+        `(?:(?<a>${A}) Kc|(?<k>${K}) (?<c>.+?)) (?:take|have|goto|be|M\\d+) ${share} (?<m>${M}|total)`,
         (m) => {
           const metric = this.metric(m.one('m'))
-          const c = this.conditions(m, 'c')
+          const c = these(m)
           const x = m.one('q')!
-          if (!metric || !c || m.klass('k') !== 'Kc') return undefined
+          if (!metric || !c || (m.has('k') && m.klass('k') !== 'Kc')) return undefined
           return [
             this.claim(
               x.quantity?.at ?? this.at(x),
               decide(c.map((one) => judge.part(metric, x.quantity ?? half, one))),
             ),
           ]
+        },
+      ],
+
+      [
+        // `Weak capabilities cost 40 million euro` and `We spend 40 million on weak capabilities`
+        `(?:(?<a>${A}) Kc|Kc (?<c>.+?)) (?:take |have |(?<v>M\\d+) (?:be )?)(?<q>${N})(?: (?:of )?(?<m>${M}))?|(?:we )?(?:(?<v2>M\\d+) )?(?:be )?(?<q2>${N})(?: (?:of )?(?<m2>${M}))? (?:goto |be in |in |on |for )(?:(?<a2>${A}) Kc|Kc (?<c2>.+))`,
+        (m) => {
+          const metric = this.metric(m.one('m') ?? m.one('m2') ?? m.one('v') ?? m.one('v2'))
+          const c = these(m) ?? these(m, '2')
+          const x = (m.one('q') ?? m.one('q2'))!
+          if (!metric?.sum || !c) return undefined
+          const { quantity: q, unit = {} } = x
+          return [
+            this.claim(
+              q!.at,
+              decide(c.map((one) => judge.amountOf(metric, q!, unit, one, this.written(q!.at)))),
+            ),
+          ]
+        },
+      ],
+
+      // One capability is weak
+      [
+        `${s} be (?<not>not )?(?<a>${A})(?: (?:Kc|Ka|Kg|Kd))?`,
+        (m) => {
+          const who = this.who(m)
+          const one = this.adjective(m.one('a')!)
+          if (!who || !one) return undefined
+          const at = this.at(m.one('a')!)
+          const j = judge.each(who.list, (t, label) => {
+            const r = judge.holds(t, label, [one], m.has('not'), world.role(m.one('a')!.about!))
+            // A group with a mean of 3 can have weak parts, so it is not false that the group is weak.
+            return r?.verdict === 'false' && judge.isGroup(t) ? { ...r, verdict: 'unknown' as const } : r
+          })
+          return j && [this.claim(at, j)]
         },
       ],
 
@@ -1747,6 +1881,17 @@ const vague =
 const inside = (m: Metric, v: number) => {
   const [low, high] = m.measure?.domain ?? [0, 0]
   return v >= Math.min(low, 0) && v <= high
+}
+/** Why a number cannot be a value of this measure: it is not on the scale, and no value of the data is as far. */
+const offScale = ({ full }: World, m: Metric, q: Quantity): string | undefined => {
+  if (!m.scale || !m.measure || q.kind !== 'number' || q.scale > 1 || q.sign !== '=' || !q.digits)
+    return undefined
+  const all = full.leaves.flatMap((l) => m.of(full, l) ?? [])
+  const low = all.reduce((a, b) => Math.min(a, b), m.scale[0])
+  const high = all.reduce((a, b) => Math.max(a, b), m.scale[1])
+  return q.digits < low || q.digits > high
+    ? `The ${m.noun} goes from ${number(low)} to ${number(high)}.`
+    : undefined
 }
 const negated = (m: Metric): Metric => ({
   ...m,

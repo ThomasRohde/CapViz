@@ -205,6 +205,22 @@ export function sameWords(
     return { ...claim, verdict: 'false', because: quoted(l) + '.', instead: written(l, i) }
   })
 }
+/**
+ * `Look first at Payments` is advice, and no data can make it false. But when the view gives the same advice for other
+ * capabilities, the person must know it.
+ */
+export function otherAdvice(told: Told, text: string, tokens: readonly Token[]): Claim[] | undefined {
+  const start = (words: readonly string[]) => words.slice(0, 3).join(' ')
+  const mine = lineOf(text, tokens, new Set())
+  if (mine.words.length < 4) return undefined
+  const line = told.lines.find((l) => l.words.length > 3 && start(l.words) === start(mine.words))
+  const [from, to] = [tokens[0].from, tokens[tokens.length - 1].to]
+  return (
+    line && [
+      { text: text.slice(from, to), at: [from, to], verdict: 'unknown', because: quoted(line) + '.' },
+    ]
+  )
+}
 const written = (l: Line, i: number) => {
   // The numbers of a line have their places in the text that it came from, so read them again there.
   const tokens = tokensOf(l.text)

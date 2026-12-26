@@ -4,7 +4,7 @@ import { symbolsOf, vocabularyOf } from './check-grammar.js'
 import type { Vocabulary } from './check-grammar.js'
 import { Reader } from './check-read.js'
 import type { Reading } from './check-read.js'
-import { otherWords, sameWords, sentences, toldOf } from './check-told.js'
+import { otherAdvice, otherWords, sameWords, sentences, toldOf } from './check-told.js'
 import type { Told } from './check-told.js'
 import { tokensOf } from './check-words.js'
 import type { Token } from './check-words.js'
@@ -84,7 +84,7 @@ function claimsOf(text: string, desk: Desk): Claim[] {
     const mine = claims.filter((c) => c.at[0] >= from && c.at[0] < to)
     if (mine.length && mine.every((c) => c.verdict !== 'unknown')) return mine
     const other = otherWords(desk.told, desk.words, text, s)
-    if (!other) return mine
+    if (!other) return mine.length ? mine : (otherAdvice(desk.told, text, s) ?? [])
     // The view explains all words of the sentence, so its answer wins from an open one.
     if (other.some((c) => c.verdict !== 'unknown')) {
       const covered = (c: Claim) => other.some((o) => o.at[0] < c.at[1] && c.at[0] < o.at[1])
