@@ -1,5 +1,5 @@
 import { withIds } from '@trohde/capviz'
-import type { ModelInput, ReadingPlan } from '@trohde/capviz'
+import type { ModelInput } from '@trohde/capviz'
 import { el, plural, save } from './dom.js'
 import {
   backupName,
@@ -31,8 +31,8 @@ import {
 import type { Card, Version } from './store.js'
 import { stamp } from './time.js'
 import { changes, inWords } from './versions.js'
-import { sizeOf } from './work.js'
-import type { Choice, Dispute, Work } from './work.js'
+import { apart, sizeOf, together } from './work.js'
+import type { Choice, Dispute, Facts, Work } from './work.js'
 
 // The way to the file -----------------------------------------------------------------------------
 
@@ -118,18 +118,7 @@ const closed = (error: unknown) => error instanceof DOMException && error.name =
 const errorName = (error: unknown) => (error instanceof DOMException ? error.name : '')
 
 /** The plan and the origin go through the file together with the other data. */
-const sideOf = (card: Pick<Card, 'extra' | 'plan'>, model: ModelInput): Side => ({
-  model,
-  extra: { ...card.extra, ...(card.plan && { [planKey]: card.plan }) },
-})
-const planKey = '~plan'
-function apart(extra: Card['extra']): Pick<Card, 'extra' | 'plan'> {
-  const { [planKey]: plan, ...rest } = extra ?? {}
-  return {
-    extra: Object.keys(rest).length ? rest : undefined,
-    ...(isObject(plan) && { plan: plan as unknown as ReadingPlan }),
-  }
-}
+const sideOf = (card: Facts, model: ModelInput): Side => ({ model, extra: together(card) })
 const sameSide = (a: Side, b: Side) => same(a.model, b.model) && same(a.extra ?? {}, b.extra ?? {})
 
 /** What the rest of the page does for this part. */
@@ -364,7 +353,11 @@ export class SharedFiles {
     if (!theirs) return mineNew || (await this.owes(id, link)) ? 'write' : 'same'
 
     const { beside } = theirs
-    const other = sideOf(beside, theirs.model)
+    // A program that does not know Atlas can write only the model. The facts beside it did not change then.
+    const only = !beside.trail.length && !beside.extra && !beside.plan
+    const other: Side = only
+      ? { model: theirs.model, extra: (base ?? mine.side).extra }
+      : sideOf(beside, theirs.model)
     const learn = async () => {
       await this.learn(link, theirs, seen)
       await this.keepLink(link)
@@ -425,7 +418,7 @@ export class SharedFiles {
       merged,
     }
     this.put('waiting')
-    const choice = await work.settle(dispute, apart(extra).extra ?? {}, apart(other.extra).extra)
+    const choice = await work.settle(dispute, apart(extra), apart(other.extra))
     // The next look must read the file again, so the link stays as it was.
     if (choice === 'later') return 'two'
     await work.flush()
@@ -760,9 +753,13 @@ export class SharedFiles {
         versions.push([{ ...v, id: here.has(v.id) ? ownVersionId(v.id, id) : v.id, model: id }, kept])
     }
     const now = Date.now()
-    const { extra, plan, root, made = now, origin = about.origin } = beside
+    const { extra, plan, root, dropped, made = now, origin = about.origin } = beside
     const changed = Math.min(beside.changed ?? now, now)
-    await this.work.add(model, { extra, plan, root, made, changed, ...about, origin, id }, versions)
+    await this.work.add(
+      model,
+      { extra, plan, root, dropped, made, changed, ...about, origin, id },
+      versions,
+    )
   }
   private async isGone(handle: Handle) {
     return handle.getFile().then(

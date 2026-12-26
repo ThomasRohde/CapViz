@@ -1,5 +1,5 @@
 import { applyEdits, createAtlas, modelCount, withIds } from '@trohde/capviz'
-import type { Atlas, Edit, ModelInput } from '@trohde/capviz'
+import type { Atlas, Edit, ModelInput, ReadingPlan } from '@trohde/capviz'
 import { dateOf, today } from './dates.js'
 import { isObject } from './file-format.js'
 import { samples } from './samples.js'
@@ -94,6 +94,21 @@ export function mergeExtra(
   return { extra, both }
 }
 
+/** What belongs to a state of a model, and is not in the model itself. */
+export type Facts = Pick<Card, 'extra' | 'plan'>
+const planKey = '~plan'
+/** The facts as one list, so that two sides can join them, and the same facts again. */
+export const together = ({ extra, plan }: Facts): Card['extra'] => ({
+  ...extra,
+  ...(plan && { [planKey]: plan }),
+})
+export function apart(all: Card['extra']): Facts {
+  const { [planKey]: plan, ...rest } = all ?? {}
+  return {
+    extra: Object.keys(rest).length ? rest : undefined,
+    plan: isObject(plan) ? (plan as unknown as ReadingPlan) : undefined,
+  }
+}
 /** Both sides changed the model, and the user must say what stays. */
 export interface Dispute {
   /** The other side: a file with this name, or another tab. */
@@ -338,7 +353,7 @@ export class Work {
     const ready = withIds(model)
     const atlas = this.build(ready, card)
     this.held.delete(id)
-    const { past = [], future = [], common = { model: ready, extra: card?.extra } } = held ?? {}
+    const { past = [], future = [], common = { model: ready, extra: together(card ?? {}) } } = held ?? {}
     Object.assign(this, { id, card, model: ready, atlas, past, future, common, state: 'saved' })
     Object.assign(this, { waiting: null, adopted: false, kept: null })
     this.say({ reason: 'open', label: '', before: null })
@@ -358,7 +373,7 @@ export class Work {
   async add(
     input: ModelInput,
     about: Partial<
-      Pick<Card, 'id' | 'name' | 'origin' | 'plan' | 'extra' | 'made' | 'changed' | 'root'>
+      Pick<Card, 'id' | 'name' | 'origin' | 'plan' | 'extra' | 'made' | 'changed' | 'root' | 'dropped'>
     > = {},
     versions: readonly (readonly [version: Version, body: unknown])[] = [],
   ): Promise<{ card: Card; model: ModelInput }> {
@@ -596,7 +611,7 @@ export class Work {
   }
 
   private async write(card: Card, model: ModelInput | null): Promise<void> {
-    const { extra } = card
+    const extra = together(card)
     try {
       const other = await this.fit(() => store.save(card, model ? [['models', card.id, model]] : []))
       if (other) return await this.meet(card, model, other)
@@ -653,7 +668,7 @@ export class Work {
         // The page that closes can still write. Then look again.
         if (await store.save(next, [['models', id, body]])) continue
       } catch {
-        return { card: next, model: body, words: { ...words, base: { model, extra: card.extra } } }
+        return { card: next, model: body, words: { ...words, base: { model, extra: together(card) } } }
       }
       late.drop(id, words.by)
       store.tell({ what: 'model', id, rev: next.rev })
@@ -683,11 +698,13 @@ export class Work {
   /** Another tab wrote this model after the last look of this tab. */
   private async meet(card: Card, model: ModelInput | null, other: Card): Promise<void> {
     const theirs = await store.get<ModelInput>('models', card.id)
-    Object.assign(card, { rev: other.rev, wrote: other.wrote })
+    // A version that one of the tabs removed stays away.
+    const dropped = [...new Set([...(card.dropped ?? []), ...(other.dropped ?? [])])]
+    Object.assign(card, { rev: other.rev, wrote: other.wrote, dropped })
     if (!model && same(theirs, this.model)) {
       // Only the cards are different. The view is a fact of this tab, and all other facts are the newer ones.
       const { last, opened, against } = card
-      Object.assign(card, other, { last, opened, against })
+      Object.assign(card, other, { last, opened, against, dropped })
       return this.write(card, null)
     }
     if (this.card !== card || !theirs) {
@@ -699,20 +716,17 @@ export class Work {
     const mine = this.model
     const { merged, extra, both } = this.join(
       this.common,
-      { model: mine, extra: card.extra },
-      {
-        model: theirs,
-        extra: other.extra,
-      },
+      { model: mine, extra: together(card) },
+      { model: theirs, extra: together(other) },
     )
-    this.common = { model: theirs, extra: other.extra }
+    this.common = { model: theirs, extra: together(other) }
     if (merged.model && !merged.conflicts.length && !both.length) {
-      if (same(merged.model, mine)) return this.note({ extra })
+      if (same(merged.model, mine)) return this.note(apart(extra))
       const changed = !same(merged.model, theirs)
-      this.take(merged.model, { ...other, extra }, 'Change from another tab', changed)
+      this.take(merged.model, { ...other, ...apart(extra), dropped }, 'Change from another tab', changed)
       return
     }
-    await this.settle({ file: null, mine, theirs, base: null, merged }, extra, other.extra)
+    await this.settle({ file: null, mine, theirs, base: null, merged }, apart(extra), other)
   }
   /** Both sides together, without a question. */
   join(
@@ -724,19 +738,23 @@ export class Work {
     return { merged, ...mergeExtra(base?.extra, mine.extra, theirs.extra) }
   }
 
-  /** Keep both states as versions, and ask the user which one stays. */
-  async settle(d: Dispute, extra: Record<string, unknown>, theirExtra: Card['extra']): Promise<Choice> {
+  /**
+   * Keep both states as versions, and ask the user which one stays. `both` and `theirs` have what belongs to a state
+   * and is not in its model.
+   */
+  async settle(d: Dispute, both: Facts, theirs: Facts): Promise<Choice> {
     const from = d.file ? 'the file' : 'the other tab'
     const id = this.id
     await this.once('My state, before ' + from, d.mine, this.card?.extra)
-    await this.once('The state in ' + from, d.theirs, theirExtra)
+    await this.once('The state in ' + from, d.theirs, theirs.extra)
     const choice = await this.choose(d)
     if (this.id !== id) return 'later'
     // A change from the moment before the question is not in the version yet.
     if (this.model !== d.mine && choice !== 'mine' && choice !== 'later') this.guard('Before: ' + from)
-    if (choice === 'theirs') this.take(d.theirs, { extra: theirExtra }, 'Take the state in ' + from, true)
+    const { extra, plan } = choice === 'theirs' ? theirs : both
+    if (choice === 'theirs') this.take(d.theirs, { extra, plan }, 'Take the state in ' + from, true)
     if (choice === 'both' && d.merged.model)
-      this.take(d.merged.model, { extra }, 'Put both states together', true)
+      this.take(d.merged.model, { extra, plan }, 'Put both states together', true)
     // The user can change more while the question is open. All of that is his own state.
     if (choice === 'mine' || (choice === 'later' && !d.file)) this.note({})
     return choice
@@ -744,7 +762,8 @@ export class Work {
   /** Keep a version, but not two times the same one. */
   private async once(name: string, model: ModelInput, extra: Card['extra']) {
     for (const v of (await this.versions()).slice(0, 4))
-      if (v.why === 'update' && same(await this.body(v.id), model)) return v
+      if (v.why === 'update' && same(v.extra ?? {}, extra ?? {}) && same(await this.body(v.id), model))
+        return v
     return this.record(this.id, name, 'update', model, undefined, Date.now(), extra)
   }
 
@@ -752,11 +771,12 @@ export class Work {
    * Show what another tab or another person did to the open model. It has an undo. `save` is false when the store
    * has it already.
    */
-  take(input: ModelInput, card: Partial<Card>, label: string, save: boolean) {
+  take(input: ModelInput, card: Facts & Partial<Card>, label: string, save: boolean) {
     if (!this.card) return
     const model = withIds(input)
     const { extra, plan, origin, dropped, rev, wrote } = card
-    const about = { extra, ...(plan && { plan }), ...(origin && { origin }), ...(dropped && { dropped }) }
+    // The facts of a state are complete, so what is not in them is gone.
+    const about = { extra, plan, ...(origin && { origin }), ...(dropped && { dropped }) }
     Object.assign(this.card, about, rev !== undefined && { rev, wrote })
     if (!same(model, this.model)) {
       const atlas = this.build(model)
@@ -771,7 +791,7 @@ export class Work {
     this.since = 0
     this.waiting = null
     this.state = 'saved'
-    this.common = { model, extra }
+    this.common = { model, extra: together(this.card) }
     this.card.changed = card.changed ?? this.card.changed
     this.tell()
   }
@@ -903,7 +923,10 @@ export class Work {
     this.news(v.model)
     this.tell()
   }
-  /** Remove a version. The answer brings it back. */
+  /**
+   * Remove a version. The answer brings it back with a new id, because another computer can know already that the
+   * old one is gone.
+   */
   async dropVersion(v: Version): Promise<() => Promise<void>> {
     const body = await store.get('bodies', v.id)
     if (this.against?.id === v.id) await this.compareWith(null)
@@ -911,13 +934,14 @@ export class Work {
     this.news(v.model)
     const gone = idInFile(v.id)
     if (this.id === v.model) this.note({ dropped: [...(this.card?.dropped ?? []), gone] })
+    const id = newId('v')
     return async () => {
       await store.put([
-        ['versions', v.id, v],
-        ['bodies', v.id, body],
+        ['versions', id, { ...v, id }],
+        ['bodies', id, body],
       ])
       this.news(v.model)
-      if (this.id === v.model) this.note({ dropped: this.card?.dropped?.filter((x) => x !== gone) })
+      if (this.id === v.model) this.note({})
       this.tell()
     }
   }

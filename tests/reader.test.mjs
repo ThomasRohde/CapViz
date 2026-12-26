@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
-import { createAtlas, fromWorkbook, openFile, planOf, toWorkbookBytes } from '../dist/capviz.js'
+import { createAtlas, fromTable, fromWorkbook, openFile, planOf, toWorkbookBytes } from '../dist/capviz.js'
 import { nameGroups } from '../dist/model/alike.js'
 import { readZip, writeZip } from '../dist/office/zip.js'
 
@@ -262,6 +262,36 @@ test('headings in two rows, with merged cells', async () => {
     ['', 'sum'],
   )
   assert.equal(asked['role:cost'].choices[0].gives, 'Total 8 EUR m')
+})
+
+test('two columns that ask the same question have two names, and a later year is a target', async () => {
+  const later = new Date().getFullYear() + 2
+  const rows = (...heads) =>
+    sheet('Map', [
+      ['Area', 'Ability', ...heads],
+      ['Fleet', 'Planning', ...heads.map((_, i) => 2 + i)],
+      ['Fleet', 'Pricing', ...heads.map((_, i) => 1 + i)],
+      ['Crew', 'Training', ...heads.map((_, i) => 3 + i)],
+    ])
+  const named = (model) =>
+    Object.fromEntries([...createAtlas(model).measures.values()].map((m) => [m.label, m.role]))
+  const facts = async (...heads) => named((await read(rows(...heads))).model)
+  const both = { Maturity: 'maturity', Target: 'target' }
+  assert.deepEqual(await facts('How good today (1-5)', `How good in ${later} (1-5)`), both)
+  assert.deepEqual(await facts('Maturity', `Maturity ${later}`), {
+    Maturity: 'maturity',
+    [`Maturity ${later}`]: 'target',
+  })
+  // Both years are over, so the views use the newest one. The other one keeps its own name.
+  assert.deepEqual(await facts('How good in 2023 (1-5)', 'How good in 2024 (1-5)'), {
+    'How good in 2023': '',
+    Maturity: 'maturity',
+  })
+  const pasted = [
+    { name: 'Planning', 'How good today': 2, [`How good in ${later}`]: 4 },
+    { name: 'Pricing', 'How good today': 3, [`How good in ${later}`]: 5 },
+  ]
+  assert.deepEqual(named(fromTable(pasted)), both)
 })
 
 test('merged cells of a level, and a level only in the first row of a block', async () => {

@@ -274,9 +274,11 @@ export class Editor {
       ),
     )
     work.on(({ reason, label }) => {
-      if (reason === 'open') this.reset()
-      else if (this.open && (this.stepped = reason === 'undo' || reason === 'redo'))
-        toast((reason === 'undo' ? 'Undone: ' : 'Done again: ') + label)
+      if (reason === 'open') return this.reset()
+      const back = reason === 'undo' || reason === 'redo'
+      if (this.open) this.stepped = back
+      // Also without the list, the user must know what went back.
+      if (back) toast((reason === 'undo' ? 'Undone: ' : 'Done again: ') + label)
     })
     let frame = 0
     this.box.addEventListener('scroll', () => {

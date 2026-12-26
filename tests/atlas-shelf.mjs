@@ -441,6 +441,30 @@ try {
   await named(quiet, 'pricing', winner)
   await named(asked, 'pricing', winner)
   assert.ok((await versions(page)).includes('The state in the other tab'))
+  // One tab does not hear the other one in time. It removes a version and learns to read a file, and nothing is lost.
+  await saved(tab)
+  await tab.evaluate(() => (window.atlasApp.work.hear = async () => {}))
+  const gone = await page.evaluate(async () => {
+    const { work } = window.atlasApp
+    const v = (await work.versions()).at(-1)
+    await work.dropVersion(v)
+    work.note({ plan: { answers: { cost: 'way' } } })
+    await work.flush()
+    return v.id
+  })
+  await rename(tab, 'pricing', 'Without a word')
+  await saved(tab)
+  await named(page, 'pricing', 'Without a word')
+  for (const p of [tab, page])
+    assert.deepEqual(
+      await p.evaluate(() => {
+        const { dropped, plan } = window.atlasApp.work.card
+        return [dropped, plan]
+      }),
+      [[gone], { answers: { cost: 'way' } }],
+    )
+  await tab.reload()
+  await ready(tab)
   // A change just before the page closes is there after a reload.
   await rename(tab, 'pricing', 'In a hurry')
   await tab.reload()
@@ -879,6 +903,86 @@ try {
     await look(p)
     await p.waitForTimeout(1500)
     assert.equal((await list(a)).length, count)
+    // A new model from the file knows it too.
+    const third = (extra) => ({ ...atlas, trail, versions: without, dropped: [dropped], ...extra })
+    await put(p, 'c.capviz.json', JSON.stringify({ ...later, atlas: third() }))
+    const own = await take('c.capviz.json')
+    assert.ok(![a, b].includes(own))
+    assert.deepEqual(await p.evaluate(() => window.atlasApp.work.card.dropped), [dropped])
+    // Both sides changed. The state that the user takes brings its way to read the next file.
+    const from = structuredClone(later)
+    for (const [i, answer] of ['Use the one in the file', 'Use both together'].entries()) {
+      await rename(p, 'pricing', 'Mine ' + i)
+      await stays(p, 'Saved in the file')
+      const plan = { answers: { cost: 'way ' + i } }
+      trail.push('w-0a0b0c0d0f0' + i)
+      flat(from.roots).find((x) => x.id === 'pricing').name = 'Theirs ' + i
+      await put(p, 'c.capviz.json', JSON.stringify({ ...from, atlas: third({ plan }) }))
+      await look(p)
+      await p.waitForSelector('.two[open]')
+      await p.click('text=' + answer)
+      await named(p, 'pricing', i ? 'Mine 1' : 'Theirs 0')
+      await until(p, async (way) => window.atlasApp.work.card.plan?.answers.cost === way, plan.answers.cost)
+      await stays(p, 'Saved in the file')
+    }
+    // Only what stands beside the model is different. Each state is still a version.
+    await p.evaluate(() => window.atlasApp.work.extra.set('ignore', ['mine']))
+    await p.waitForTimeout(1500)
+    await stays(p, 'Saved in the file')
+    const [equal, link] = await p.evaluate(async () => {
+      const h = await (await navigator.storage.getDirectory()).getFileHandle('c.capviz.json')
+      const { atlas, ...model } = JSON.parse(await (await h.getFile()).text())
+      return [model, atlas]
+    })
+    assert.deepEqual(link.extra.ignore, ['mine'])
+    link.trail.splice(-1, 1, 'w-0a0b0c0d0f09')
+    link.extra.ignore = ['theirs']
+    await put(p, 'c.capviz.json', JSON.stringify({ ...equal, atlas: link }))
+    await look(p)
+    await p.waitForSelector('.two[open]')
+    await p.click('text=Use mine')
+    const beside = await until(p, async () => {
+      const all = (await window.atlasApp.work.versions()).flatMap((v) => v.extra?.ignore ?? [])
+      return all.length > 1 && all
+    })
+    assert.deepEqual(beside.sort(), ['mine', 'theirs'])
+    // An undo of a removal is a new version for the other computers, because they know that the old one is gone.
+    const inside = () =>
+      p.evaluate(async () => {
+        const h = await (await navigator.storage.getDirectory()).getFileHandle('c.capviz.json')
+        return JSON.parse(await (await h.getFile()).text()).atlas
+      })
+    const back = await p.evaluate(async () => {
+      const { work } = window.atlasApp
+      const v = (await work.versions())[0]
+      window.back = await work.dropVersion(v)
+      return { id: v.id.split('.')[0], name: v.name }
+    })
+    await p.waitForTimeout(1500)
+    await stays(p, 'Saved in the file')
+    assert.ok((await inside()).dropped.includes(back.id))
+    await p.evaluate(() => window.back())
+    await p.waitForTimeout(1500)
+    await stays(p, 'Saved in the file')
+    const after = await inside()
+    assert.ok(after.dropped.includes(back.id))
+    assert.ok(!after.versions.some((v) => v.id === back.id))
+    assert.ok(after.versions.some((v) => v.name === back.name))
+    // The file has no way to read the next file any more, so Atlas forgets it too.
+    assert.ok(await p.evaluate(() => window.atlasApp.work.card.plan))
+    const { plan: _, ...bare } = after
+    bare.trail.push('w-0a0b0c0d0f10')
+    await put(p, 'c.capviz.json', JSON.stringify({ ...equal, atlas: bare }))
+    await look(p)
+    await until(p, async () => !window.atlasApp.work.card.plan)
+    await stays(p, 'Saved in the file')
+    // Another program writes only the model. The facts beside it stay.
+    const only = structuredClone(equal)
+    flat(only.roots).find((x) => x.id === 'pricing').name = 'Only the model'
+    await put(p, 'c.capviz.json', JSON.stringify(only))
+    await look(p)
+    await named(p, 'pricing', 'Only the model')
+    assert.deepEqual(await p.evaluate(() => window.atlasApp.work.extra.get('ignore')), ['mine'])
     await c.close()
   }
 
