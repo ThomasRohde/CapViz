@@ -1093,6 +1093,25 @@ try {
   await drop(home, 'backup.json', readFileSync(backup, 'utf8'))
   await shows(home, all + ' models are the same as here')
   assert.equal(await count(), all)
+  // Only what stands beside a model is different. It is not another model, but the backup has it as a version.
+  const had = (await versions(home)).length
+  const mine = await home.evaluate(() => {
+    window.atlasApp.work.extra.set('ignore', ['here'])
+    return window.atlasApp.work.card.extra
+  })
+  for (const _ of [1, 2]) {
+    await drop(home, 'backup.json', readFileSync(backup, 'utf8'))
+    await shows(home, 'Where the backup has other settings, they are in the versions of the model')
+    await home.evaluate(() => (document.querySelector('#toast').textContent = ''))
+    assert.equal(await count(), all)
+    assert.equal((await versions(home)).length, had + 1)
+    assert.deepEqual(await home.evaluate(() => window.atlasApp.work.card.extra), mine)
+  }
+  await home.evaluate(async () => {
+    const { work } = window.atlasApp
+    await work.restore((await work.versions()).find((v) => v.name.startsWith('Backup of ')))
+  })
+  assert.notDeepEqual(await home.evaluate(() => window.atlasApp.work.extra.get('ignore')), ['here'])
   // A model that changed after the backup stays, and the old state comes beside it.
   await home.evaluate((id) => window.atlasApp.work.open(id), id)
   await rename(home, 'pricing', 'After the backup')

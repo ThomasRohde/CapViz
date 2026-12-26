@@ -31,7 +31,7 @@ import {
 import type { Card, Version } from './store.js'
 import { stamp } from './time.js'
 import { changes, inWords } from './versions.js'
-import { apart, sizeOf, together } from './work.js'
+import { apart, sameFacts, sizeOf, together } from './work.js'
 import type { Choice, Dispute, Facts, Work } from './work.js'
 
 // The way to the file -----------------------------------------------------------------------------
@@ -868,13 +868,19 @@ export class SharedFiles {
   private async restore({ all, made, bad }: Extract<Found, { kind: 'backup' }>) {
     await this.work.flush()
     let came = 0,
-      equal = 0
+      equal = 0,
+      other = 0
     const copies: string[] = []
     const noRoom: string[] = []
     for (const { model, beside } of all) {
       const [had, stored] = beside.id ? await this.work.stored(beside.id) : []
       if (had && stored && same(withIds(stored), model)) {
         await this.intake(had.id, beside)
+        // The model is the same, but not what stands beside it, such as the dismissed checks. Both states stay.
+        if (!sameFacts(had, beside)) {
+          await this.work.once('Backup of ' + stamp(made || Date.now()), model, beside, had.id)
+          other++
+        }
         if (had.gone) {
           await this.work.bin(had.id, false)
           came++
@@ -896,6 +902,7 @@ export class SharedFiles {
     const says = [
       came && plural(came, 'model') + ' came back',
       equal && plural(equal, 'model') + (equal === 1 ? ' is' : ' are') + ' the same as here',
+      other && 'Where the backup has other settings, they are in the versions of the model',
       copies.length &&
         plural(copies.length, 'model') +
           (copies.length === 1 ? ' is' : ' are') +
