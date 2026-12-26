@@ -1328,7 +1328,8 @@ class Planner {
             name: m.name,
             path: pathOf(m),
             ...(says.length && { says }),
-            edits: [{ do: 'remove', id: m.id }],
+            // The file has the amounts of the groups itself.
+            edits: [{ do: 'remove', id: m.id, add: [] }],
             needs: m.children.map((c) => key(to.has(c) ? 'moved' : 'removed', c.id)),
             by: old ? (base ? (says.length ? 'both' : 'file') : 'you') : 'file',
           },

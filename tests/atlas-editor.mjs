@@ -410,6 +410,95 @@ try {
     await ui.close()
   }
 
+  // The owner of a group ----------------------------------------------------------------------------
+  {
+    const names = ['Emma Clarke', 'Nora Quist']
+    const model = {
+      name: 'Owners',
+      roots: [
+        {
+          id: 'pay',
+          name: 'Payments',
+          cost: 9,
+          children: [
+            { id: 'cards', name: 'Cards', children: [{ id: 'issue', name: 'Issue cards', cost: 4 }] },
+            { id: 'clear', name: 'Clearing', cost: 5 },
+          ],
+        },
+        { id: 'risk', name: 'Risk', children: [{ id: 'fraud', name: 'Fraud', cost: 2 }] },
+      ],
+      sets: {
+        owners: {
+          label: 'Owner',
+          role: 'units',
+          items: [
+            { id: 'p1', name: names[0], capabilities: ['pay', 'issue', 'fraud'] },
+            { id: 'p2', name: names[1], capabilities: ['risk'] },
+          ],
+        },
+      },
+    }
+    const ui = await start('', { model })
+    const { page, keys, type, cell, value, undo } = ui
+    const owners = (id) =>
+      page.evaluate(
+        (id) =>
+          (window.atlasApp.work.atlas.input.sets.owners.items ?? [])
+            .filter((i) => i.capabilities.includes(id))
+            .map((i) => i.name),
+        id,
+      )
+    // A group with an owner of its own changes too, or all below it would have two. One without stays without.
+    await cell('Payments').click()
+    for (let i = 0; i < 3; i++) await keys('Shift+ArrowDown')
+    const bar = page.locator('.ed-bulk')
+    await bar.getByLabel('Column to change').selectOption({ label: 'Owner' })
+    await bar.getByLabel('How to change it').selectOption({ label: 'to only' })
+    await bar.getByLabel('New value').fill(names[1])
+    await bar.getByRole('button', { name: 'Set' }).click()
+    assert.equal(
+      await ui.toast(),
+      'Owner of 3 capabilities changed. 1 capability has no names of its own, and no change',
+    )
+    assert.deepEqual(
+      [await owners('pay'), await owners('issue'), await owners('clear'), await owners('cards')],
+      [[names[1]], [names[1]], [names[1]], []],
+    )
+    await undo(/^Set Owner of 3 capabilities to Nora Quist$/)
+    assert.deepEqual(await owners('pay'), [names[0]])
+
+    // One name gets another name everywhere. A name that is there already takes the place.
+    const rename = async (to) => {
+      await cell('Fraud', 's:owners').click({ button: 'right' })
+      await page
+        .getByRole('menuitem', { name: /^Rename .* everywhere/ })
+        .first()
+        .click()
+      await page.getByLabel('New name').fill(to)
+      const says = await page.locator('.ed-panel .ed-says').textContent()
+      await keys('Enter')
+      return says
+    }
+    assert.equal(await rename('Emma Holm'), '3 capabilities have this name.')
+    assert.deepEqual(await owners('issue'), ['Emma Holm'])
+    await undo(/^Rename Emma Clarke to Emma Holm everywhere$/)
+    assert.equal(await rename(names[1]), 'Nora Quist is there already. The two become one.')
+    assert.deepEqual([await owners('fraud'), await owners('risk')], [[names[1]], [names[1]]])
+    await undo(/^Rename Emma Clarke to Nora Quist everywhere$/)
+
+    // A removed capability takes its cost out of the group above it, and the message says so.
+    await cell('Clearing').click()
+    await keys('Delete')
+    assert.equal(await value('Payments', 'cost'), 4)
+    assert.match(
+      await ui.toast(),
+      /^Removed Clearing\. Cost of Payments goes from 9 to 4\. .* from 11 to 6/,
+    )
+    await undo(/^Remove Clearing$/)
+    assert.equal(await value('Payments', 'cost'), 9)
+    await ui.close()
+  }
+
   // Many rows, find, sort and columns ---------------------------------------------------------------
   {
     const ui = await start('')

@@ -494,6 +494,25 @@ function otherThings(look: Look): Draft[] {
   ]
 }
 
+/**
+ * What `above` needs before its part `n` goes, so that the total of each amount stays: the sum of its parts, when it
+ * has no amount of its own.
+ */
+function keepSums(look: Look, n: Node, above: Node) {
+  const all = look.sums.filter((m) => look.atlas.number(m, n))
+  const set = all.filter((m) => !look.own(above, m.id))
+  const values: Edit[] = set.length
+    ? [
+        {
+          do: 'set',
+          id: above.id,
+          values: Object.fromEntries(set.map((m) => [m.id, look.atlas.number(m, above)])),
+        },
+      ]
+    : []
+  return { stay: all.map((m) => m.label), values }
+}
+
 /** Move a system out of the map, into the list of the systems of its parent. */
 function asSystem(look: Look, n: Node): CheckFix[] {
   const parent = n.parent
@@ -502,16 +521,34 @@ function asSystem(look: Look, n: Node): CheckFix[] {
   const names = (look.input.sets?.[set?.id ?? '']?.items ?? [])
     .filter((i) => i.capabilities?.some((c) => target(c) === parent.id))
     .map((i) => i.name)
+  const { stay, values } = keepSums(look, n, parent)
   return [
     {
-      label: 'Make ' + n.name + ' a system of ' + parent.name + ', and take it out of the map',
+      label:
+        'Make ' +
+        n.name +
+        ' a system of ' +
+        parent.name +
+        ', and take it out of the map' +
+        (stay.length
+          ? '. Its ' + listed(stay, 2) + verb(stay.length, ' stays', ' stay') + ' in ' + parent.name
+          : ''),
       cases: 1,
       edits: [
-        { do: 'remove', id: n.id },
+        ...values,
+        { do: 'remove', id: n.id, add: [] },
         { do: 'list', set: set?.id ?? 'systems', id: parent.id, names: [...names, n.name] },
       ],
     },
   ]
+}
+
+/** `c` takes the place of `n`, with the amounts that `n` has itself. They count now, and those of `c` do not. */
+function taken(look: Look, n: Node, c: Node): Edit[] {
+  const sums = look.sums.filter((m) => look.own(n, m.id) && n.data[m.id] !== c.data[m.id])
+  return sums.length
+    ? [{ do: 'set', id: c.id, values: Object.fromEntries(sums.map((m) => [m.id, n.data[m.id]])) }]
+    : []
 }
 
 // The form of the tree ---------------------------------------------------------------------------------
@@ -563,6 +600,7 @@ function doubles(look: Look): Draft[] {
           {
             label: 'Keep ' + c.name + ', and take out ' + n.name,
             edits: [
+              ...taken(look, n, c),
               { do: 'move', id: c.id, parent: n.parent?.id ?? look.atlas.root?.id ?? null, at },
               { do: 'merge', id: n.id, into: c.id },
             ],

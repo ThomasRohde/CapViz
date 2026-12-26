@@ -598,6 +598,44 @@ function settings(o: ColumnDialog, c: Column) {
 
 // A condition on a column ------------------------------------------------------------------------------
 
+/** A new name for one item of a list, at all capabilities. */
+export function renamePanel(
+  name: string,
+  count: number,
+  known: readonly string[],
+  done: (next: string) => void,
+): HTMLElement {
+  const value = el('input', { type: 'text', 'aria-label': 'New name', autocomplete: 'off', value: name })
+  const says = el('p', { class: 'ed-says', role: 'status' })
+  const tell = () => {
+    const next = value.value.trim()
+    says.textContent =
+      next !== name && known.includes(next)
+        ? next + ' is there already. The two become one.'
+        : capabilities(count) + (count === 1 ? ' has' : ' have') + ' this name.'
+  }
+  const suggest = new Suggest(value, () => known.filter((n) => n !== name), { done: tell })
+  const run = () => {
+    const next = value.value.trim()
+    if (next && next !== name) return done(next)
+    says.textContent = 'Type another name first'
+    value.focus()
+  }
+  value.addEventListener('input', tell)
+  value.addEventListener('keydown', (e) => {
+    if (!suggest.key(e) && e.key !== 'Enter') return
+    e.preventDefault()
+    if (e.key === 'Enter') run()
+  })
+  tell()
+  return el(
+    'div',
+    { class: 'ed-test' },
+    el('div', {}, value, el('button', { type: 'button', class: 'solid', onclick: run }, 'Rename')),
+    says,
+  )
+}
+
 export function conditionPanel(
   sheet: Sheet,
   columns: readonly Column[],

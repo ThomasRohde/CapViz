@@ -933,7 +933,7 @@ const place = (sheet: Sheet, id: string, parent: string | null, at: number): Edi
   return { do: 'move', id, parent, at, ...(add.length && { add }) }
 }
 /**
- * What a move or a merge did to the amounts of the capabilities that stay, with the total. It is empty when no value
+ * What a move, a merge or a removal did to the amounts of the capabilities that stay, with the total. It is empty when no value
  * is another one.
  */
 export function amounts(before: Sheet, now: Sheet): string {
@@ -1075,7 +1075,8 @@ export function removeAll(
 ): { edits: Edit[]; gone: number; list: CapabilityNode[] } {
   const list = tops(sheet, ids)
   const gone = list.reduce((a, n) => a + 1 + sheet.inside(n), 0)
-  const edits: Edit[] = list.map((n) => ({ do: 'remove', id: n.id }))
+  const add = amountsOf(sheet).map((m) => m.id)
+  const edits: Edit[] = list.map((n) => ({ do: 'remove', id: n.id, add }))
   if (gone === sheet.nodes.length) edits.push({ do: 'add', capability: { name: blankName } })
   return { edits, gone, list }
 }
@@ -1089,17 +1090,21 @@ export function groupsOf(sheet: Sheet, ids: Iterable<string>): Set<string> {
 }
 /**
  * Which of the selected capabilities get a value. A capability above others gets one only when it has its own value,
- * or when nothing inside it is selected. Its combined value comes from those below.
+ * or when nothing inside it is selected. Its combined value comes from those below. This is also so for names: an
+ * owner of a group is the owner of all inside it, so the old name must not stay there.
  */
 export function targets(sheet: Sheet, ids: ReadonlySet<string>, c: Column): CapabilityNode[] {
   const groups = groupsOf(sheet, ids)
   return [...ids]
     .flatMap((id) => sheet.node(id) ?? [])
-    .filter((n) => !groups.has(n.id) || (c.type !== 'names' && sheet.own(c, n) !== undefined))
+    .filter((n) => !groups.has(n.id) || sheet.own(c, n) !== undefined)
     .sort((a, b) => sheet.order.get(a.id)! - sheet.order.get(b.id)!)
 }
-export const keepCalculated = (n: number) =>
-  capabilities(n) + (n === 1 ? ' keeps its' : ' keep their') + ' calculated value'
+export const keepCalculated = (n: number, c?: Column) =>
+  capabilities(n) +
+  (c?.type === 'names'
+    ? (n === 1 ? ' has' : ' have') + ' no names of ' + (n === 1 ? 'its' : 'their') + ' own, and no change'
+    : (n === 1 ? ' keeps its' : ' keep their') + ' calculated value')
 
 /** The copies of some capabilities, with all inside them, and the edits that put their names in the sets again. */
 export function copies(

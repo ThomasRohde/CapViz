@@ -1,3 +1,4 @@
+import { createAtlas } from './atlas.js'
 import { LinkEdit, SetEdit, patch, slug } from './edit-index.js'
 import { ModelError } from './types.js'
 import type { CapabilityInput, MeasureInput, ModelInput, SetInput } from './types.js'
@@ -17,8 +18,12 @@ export type Edit =
    * of the model stays.
    */
   | { do: 'move'; id: string; parent?: string | null; at?: number; add?: readonly string[] }
-  /** Remove a capability with all that is below it. Its links and its places in the sets go too. */
-  | { do: 'remove'; id: string }
+  /**
+   * Remove a capability with all that is below it. Its links and its places in the sets go too. `add` names the
+   * amounts that also go away from the own amounts of the capabilities above it. Without `add`, these are all
+   * amounts of the model that a group adds up. With an empty list, the capabilities above it keep what they have.
+   */
+  | { do: 'remove'; id: string; add?: readonly string[] }
   /**
    * Two capabilities become one. `into` stays, and it gets the children, the links and the places in the sets
    * of `id`. Its own values stay, and an empty one is filled, but not when the parts of `into` give this value.
@@ -64,6 +69,7 @@ class Editor {
   private setsChanged = false
   private measures: Record<string, MeasureInput>
   private readonly rest: Record<string, unknown>
+  private atlas?: ReturnType<typeof createAtlas>
   /** The first tree. A tree without a change stays the same object. */
   private treeChanged: boolean
 
@@ -142,9 +148,23 @@ class Editor {
     const all = d.children.map((c) => this.amount(c, key)).filter((v) => v !== undefined)
     return all.length ? exact(all.reduce((a, b) => a + b)) : undefined
   }
+  /** The amounts in the capabilities above this one that a group adds up, such as the cost. */
+  private sums(d: Draft): string[] {
+    const keys = new Set<string>()
+    for (let p = d.parent; p; p = p.parent)
+      for (const [k, v] of Object.entries(p.input)) if (typeof v === 'number' && !own.has(k)) keys.add(k)
+    return [...keys].filter((k) => {
+      const { aggregate } = this.measures[k] ?? {}
+      if (aggregate) return aggregate === 'sum'
+      // Only the full model tells what an attribute without a declaration is.
+      this.atlas ??= createAtlas(this.model)
+      return this.atlas.full.measures.get(k)?.aggregate === 'sum'
+    })
+  }
   /**
-   * The amount of a capability goes from one place to another. A capability above only one of the places can have an
-   * amount of its own, which hides its parts. It becomes smaller or larger, so that the total stays.
+   * The amount of a capability goes from one place to another, or out of the model. A capability above only one of
+   * the places can have an amount of its own, which hides its parts. It becomes smaller or larger, so that the total
+   * stays.
    */
   private carry(d: Draft, to: Draft | null, keys: readonly string[]) {
     const above = (p: Draft | null) => {
@@ -285,8 +305,11 @@ class Editor {
         this.lift(d)
         return this.place(d, e.parent, e.at)
       }
-      case 'remove':
-        return this.remove(this.find(e.id))
+      case 'remove': {
+        const d = this.find(e.id)
+        this.carry(d, null, e.add ?? this.sums(d))
+        return this.remove(d)
+      }
       case 'merge':
         return this.merge(this.find(e.id), this.find(e.into), e.add ?? [])
       case 'link': {
