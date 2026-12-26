@@ -45,7 +45,7 @@ test('each picture from the file is the same as the picture of the sender', () =
   // Without a date of the model, an age counts from the latest date in any column, also in one that is not there.
   walk(undated.roots.slice(0, 1), (c) => (c.reviewed = '2027-03-01'))
   for (const model of [bank, undated]) {
-    const file = model === bank ? 'the bank' : 'the bank without a date'
+    const which = model === bank ? 'the bank' : 'the bank without a date'
     const atlas = createAtlas(model)
     const ready = overview(atlas)
       .filter((s) => s.ready)
@@ -56,8 +56,12 @@ test('each picture from the file is the same as the picture of the sender', () =
     // Alone, a view gets only its own columns. That is the hard case.
     for (const view of ready) {
       const { model: small, options, slides } = inside(deckPage(kit, atlas, deck(slide(view))))
-      const again = draw(createAtlas(small, options), viewOf(view), { ...size, ...slides[0].look })
-      assert.equal(toSvg(again), toSvg(draw(atlas, view, size)), `${file}, ${view}`)
+      const [{ look, about }] = slides
+      const file = draw(createAtlas(small, options), viewOf(view), { ...size, ...look })
+      // The description of the jigsaw counts the kinds of facts that the file does not have, so the slide has it.
+      const again = { ...file, description: about ?? file.description }
+      assert.equal(about !== undefined, view === 'jigsaw', view)
+      assert.equal(toSvg(again), toSvg(draw(atlas, view, size)), `${which}, ${view}`)
     }
   }
 })
@@ -167,8 +171,8 @@ test('what no picture shows is in no page, wherever the sender had it', () => {
     if (view === 'redline') continue
     const { html, holds } = deckPage(kit, atlas, deck(slide(view)))
     const found = new Set(html.match(/SECRET[\w-]*/g))
-    // The pattern of one picture starts from the id of the model.
-    if (view === 'ladders') found.delete('SECRET-model-id')
+    // The pattern of two pictures starts from the id of the model.
+    if (['ladders', 'jigsaw'].includes(view)) found.delete('SECRET-model-id')
     assert.deepEqual([...found], [], view)
     assert.ok(holds.left.includes('SECRET-label') && holds.left.includes('SECRET-people'), view)
     seen++

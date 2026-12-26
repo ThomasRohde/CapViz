@@ -109,6 +109,8 @@ const proofOf = ({ how, columns, rows, more }: Proof): PageProof => ({
   rows,
   ...(more && { more }),
 })
+/** The pattern of these views starts from the id of the model: the plan of a game, and the edges of the pieces. */
+const patterned = new Set(['ladders', 'jigsaw'])
 /** The most rows of a list with marked capabilities. The page counts the others. */
 const most = 60
 
@@ -178,8 +180,7 @@ export function compose(
     /** Can this picture change without this detail? */
     const about = (name: string, i: number) => {
       const [from] = name.split('.')
-      // Only one view has a pattern that starts from the id of the model.
-      if (from === 'id') return shots[i].view.id === 'ladders'
+      if (from === 'id') return patterned.has(shots[i].view.id)
       if (from === 'links') return needs[i].links
       return from === 'before' ? needs[i].baseline : needs[i].sets.has(from)
     }
@@ -255,6 +256,8 @@ export function compose(
       ...(s.texts?.length && { texts: s.texts }),
       doubts: doubts(scene.atlas, view, scene.support),
       nodes: mine?.nodes ?? [],
+      ...(part === undefined &&
+        first[i].description !== scene.description && { about: first[i].description }),
       look: { ...look, focus: look.focus ?? null },
       ...(s.look.finding !== undefined && {
         marks: scene.findings[s.look.finding - 1]?.nodes ?? [],

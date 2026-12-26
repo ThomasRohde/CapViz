@@ -38,6 +38,11 @@ export interface PageSlide {
   /** The capabilities of a sentence of the picture have the marks, in place of the filter. */
   marks?: readonly string[]
   marked?: PageProof & { says: string; ids: readonly string[]; of: number }
+  /**
+   * The words of the sender for a person who cannot see the picture. They are here only when they count data that
+   * the file does not have, such as the kinds of facts without a tray in the jigsaw.
+   */
+  about?: string
 }
 export interface PageData {
   /** `deck`: headlines first. `one`: one picture. `views`: a button for the question of each view. */
@@ -284,6 +289,18 @@ export function read(data: PageData, load: Load): void {
     )
   }
 
+  /** The picture of the sender has the words of the sender. */
+  function name(scene: Scene | null) {
+    const { about } = now!
+    const at = get('map').querySelector('[role="application"]')
+    const words = at?.getAttribute('aria-label')
+    if (about !== undefined && scene && words && !different)
+      at!.setAttribute(
+        'aria-label',
+        words.replace(scene.description, () => about),
+      )
+  }
+
   /**
    * A reader can change the picture: its settings, its level, or the opened part. A selection can do it too, because
    * some views are about the selected capability. Then the sentence of the sender is about another picture.
@@ -437,6 +454,7 @@ export function read(data: PageData, load: Load): void {
         onDraw: (scene) => {
           compare(scene)
           tell(scene)
+          name(scene)
         },
         onSelect: card,
       })
@@ -626,14 +644,16 @@ export function read(data: PageData, load: Load): void {
       ...(heat && { heat }),
     }
   }
-  const picture = (s: PageSlide, options: DrawOptions) =>
-    draw(whole, viewOf(s), {
+  const picture = (s: PageSlide, options: DrawOptions) => {
+    const scene = draw(whole, viewOf(s), {
       ...base,
       ...s.look,
       over: over.get(s),
       uid: 'x' + slides.indexOf(s),
       ...options,
     })
+    return s.about === undefined ? scene : { ...scene, description: s.about }
+  }
   addEventListener('beforeprint', () => {
     if (paper.childNodes.length) return
     const facts = [data.date && `Data of ${data.date}`, data.source].filter(Boolean).join(' · ')
