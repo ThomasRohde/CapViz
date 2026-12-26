@@ -1,11 +1,56 @@
-import { shareOf, shownCount } from '../model/count.js'
+import type { Atlas } from '../model/atlas.js'
+import {
+  allLevels,
+  atLevel,
+  isDeep,
+  levelEnd,
+  levelName,
+  levelOfAll,
+  levelsOf,
+  shareOf,
+  shownCount,
+} from '../model/count.js'
 import { path, rect } from '../scene/node.js'
 import { clamp, draw } from '../scene/geometry.js'
 import type { Point } from '../scene/geometry.js'
 import { count, decimal, defineView, list } from './view.js'
 import { groundOf } from '../scene/theme.js'
 import type { Node } from '../model/types.js'
+import type { Context } from './view.js'
 import { rowsOf } from './parts.js'
+
+/** The number of units for each visible capability. */
+function unitsIn(atlas: Atlas, set: string): Map<Node, number> {
+  const found = new Map(atlas.leaves.map((l) => [l, 0]))
+  for (const item of atlas.sets.get(set)!.items)
+    for (const node of item.nodes) found.set(node, found.get(node)! + 1)
+  return found
+}
+
+/**
+ * The capabilities that the model itself gives to more than one unit, each with the number of its units. They stand
+ * where the model names the owners, so they are the same at each level of the picture. A group with two units in it
+ * is not one of them: each of its parts can have one owner.
+ */
+function sharedIn(atlas: Atlas, set: string): { node: Node; units: number }[] {
+  const named = new Map<string, Set<number>>()
+  const whole = allLevels(atlas)
+  for (const { index, steps } of whole.sets.get(set)!.items)
+    for (const { data } of steps) {
+      const id = String(data.capability)
+      named.set(id, (named.get(id) ?? new Set()).add(index))
+    }
+  const shared = new Map<Node, number>()
+  for (const [leaf, units] of unitsIn(whole, set)) {
+    if (units < 2) continue
+    const own = atlas.full.find(leaf.id)!
+    // The owners can stand at a group above it. Then that group is the shared work, and not each of its parts.
+    let node: Node | null = own
+    while (node && named.get(node.id)?.size !== units) node = node.parent
+    shared.set(node ?? own, units)
+  }
+  return [...shared].map(([node, units]) => ({ node, units })).sort((a, b) => b.units - a.units)
+}
 
 export const patchwork = defineView({
   id: 'patchwork',
@@ -13,7 +58,7 @@ export const patchwork = defineView({
   question: 'Who does this work, and how many times?',
   family: 'overview',
   guide:
-    'Each patch is a capability. Each colour is a unit that does the work. A plain patch has one owner. A patch with many triangles shows the same work in many units.',
+    'Each patch is a capability. Each colour is a unit that does the work. A plain patch has one owner. A patch with many triangles has many units.',
   limit: 200,
   channels: [
     {
@@ -77,7 +122,8 @@ export const patchwork = defineView({
         const note =
           none && d.leaves.every((l) => owners.get(l.id)!.length < 2)
             ? none + (none === 1 ? ' has' : ' have') + ' no owner'
-            : decimal(each) + (each === 1 ? ' unit each' : ' units each')
+            : // A domain that is one patch has some units, and not each of its capabilities has them.
+              decimal(each) + (each === 1 ? ' unit' : ' units') + (d.children.length ? ' each' : '')
         const noted = high > 34 && c.text.width(note, 13) < label
         const name = c.text.place(d.short, {
           width: label - 12,
@@ -162,32 +208,70 @@ export const patchwork = defineView({
       }
     })
     c.legends.push({ type: 'items', items: set.items.map((i) => ({ label: i.name, color: c.member(i) })) })
-    const many = leaves.map((l) => ({ l, n: owners.get(l.id)!.length })).sort((a, b) => b.n - a.n)
-    const top = many.filter((m) => m.n === many[0].n && m.n > 1)
-    if (top.length)
-      c.find(
-        many[0].n +
-          ' units do the same work in ' +
-          shownCount(c.atlas, top.length) +
-          ': ' +
-          list(top.map((m) => m.l.short)) +
-          '.',
-        top.map((m) => m.l),
-      )
-    const one = many.filter((m) => m.n === 1)
-    c.find(
-      (top.length ? one.length + ' of ' + leaves.length + ' capabilities' : shareOf(c.atlas, one.length)) +
-        (one.length === 1 ? ' has' : ' have') +
-        ' one owner.',
-      one.map((m) => m.l),
-    )
-    const none = many.filter((m) => !m.n)
-    if (none.length)
-      c.find(
-        count(none.length, 'capability') + (none.length === 1 ? ' has' : ' have') + ' no owner.',
-        none.map((m) => m.l),
-      )
+    tellOwners(c, String(c.encoding.units))
     c.description =
       'A quilt with a patch for each of ' + shownCount(c.atlas) + '. Colours show the units that do it.'
   },
 })
+
+/**
+ * Who does the same work, and what has one owner or none. These numbers come from the level where the model names
+ * the owners. The patch of a group shows all units in it, so a higher picture tells first where the most units are.
+ */
+function tellOwners(c: Context, set: string) {
+  const { atlas } = c
+  const seen = (nodes: readonly Node[]) => [...new Set(nodes.map((n) => atlas.visible(n.id)!))]
+  /** True for one of these groups, and for all that is in them. */
+  const within = (node: Node, groups: readonly Node[]) => {
+    for (let n = atlas.full.find(node.id) ?? null; n; n = n.parent) if (groups.includes(n)) return true
+    return false
+  }
+  const shared = sharedIn(atlas, set)
+  const same = shared.map((s) => s.node)
+  const patches = [...unitsIn(atlas, set)].filter(([, n]) => n > 1)
+  const most = Math.max(0, ...patches.map(([, n]) => n))
+  const full = patches.filter(([, n]) => n === most).map(([l]) => l)
+  if (!full.every((l) => within(l, same)))
+    c.find(
+      atLevel(
+        atlas,
+        full.length === atlas.leaves.length && full.length > 1
+          ? `Each capability has work of ${most} units.`
+          : `The most units work in ${list(full.map((l) => l.short))}: ${most}${full.length > 1 ? ' in each' : ''}.`,
+      ),
+      full,
+    )
+  const top = shared.filter((s) => s.units === shared[0].units).map((s) => s.node)
+  if (top.length) {
+    const plain = !isDeep(atlas) && top.every((n) => !n.children.length)
+    c.find(
+      `${shared[0].units} units do the same work in ${count(top.length, 'capability')}${plain ? '' : levelOfAll(atlas, top)}: ` +
+        list(top.map((n) => n.short)) +
+        '.',
+      seen(top),
+    )
+  }
+  const whole = allLevels(atlas)
+  const base = whole.with({ level: whole.deepest({ set }) })
+  const owners = [...unitsIn(base, set)]
+  const of = (test: (n: number) => boolean) => owners.filter(([, n]) => test(n)).map(([l]) => l)
+  const [none, one, more] = [of((n) => !n), of((n) => n === 1), of((n) => n > 1)]
+  const place = levelName(base) || (levelEnd(atlas) && 'at level ' + levelsOf(base).shown)
+  const others = top.length && !none.length && more.every((l) => within(l, top))
+  if (one.length)
+    c.find(
+      others
+        ? `${one.length === 1 ? 'The' : 'Each'} other capability${place && ' ' + place} has one owner.`
+        : one.length < owners.length
+          ? `${shareOf(base, one.length)} ${one.length === 1 ? 'has' : 'have'} one owner.`
+          : one.length > 2
+            ? `Each of the ${shownCount(base)} has one owner.`
+            : `${one.length === 2 ? 'Both capabilities have' : 'The capability has'} one owner.`,
+      seen(one),
+    )
+  if (none.length)
+    c.find(
+      `${shownCount(base, none.length)} ${none.length === 1 ? 'has' : 'have'} no owner in the model.`,
+      seen(none),
+    )
+}
