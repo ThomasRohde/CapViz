@@ -22,7 +22,7 @@ Below, `capviz` means that command. **Run it one time without words, and read th
 
 1. **Know the question.** If the person did not say what they want to see or decide, ask. `capviz help choose` tells how. For a longer talk about the correct view, use the skill `pick-capability-view`.
 2. **Start with the command that answers it.** Each answer has a line **Read**: how CapViz read the columns. Is a role wrong? Then the answer is wrong too, without an error. Correct it with `--role "cost=Annual budget"`. For a file that is new to you or untidy, run `capviz inspect FILE` first: it shows the domains, each column and the faults.
-3. **A question?** `capviz answer FILE "THE QUESTION"` gives the answer in one true sentence, the rows behind it, each doubt and the best view. Add `--out answer.pptx` (or `.html`, `.png`, `.svg`) for the picture with this sentence as its title.
+3. **A question?** `capviz answer FILE "THE QUESTION"` gives the answer in one true sentence, the rows behind it, each doubt and the best view. When the line **Near to the question** comes in place of **Answer**, the data does not have what the person asks for: say this first. Add `--out answer.pptx` (or `.html`, `.png`, `.svg`) for the picture with this sentence as its title.
 4. **More than one picture?** `capviz deck FILE --about "THE QUESTION" --out board.pptx` makes the complete deck, and prints the headline and the proof of each slide. You do not need to draw or look at the views before that. Change a headline with `--headline ID="…"`.
 5. **Read the lines Look out and Doubt**, and tell them to the person. If you can see pictures, look at the finished file one time. Then give the person the path, the answer with its number, and what it does not show.
 
