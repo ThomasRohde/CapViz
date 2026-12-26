@@ -566,8 +566,10 @@ const fortress: Teller = (t) => {
   const columns = ({ s, value, lead }: Read) => [s.head(value), s.head(lead)]
   const rows = (list: Read['important']) =>
     list.map((x) => ({ node: x.node, values: [cell(x.value), cell(x.lead)] }))
-  const means = ({ s, value, floor }: Read) =>
-    `Important means that the ${s.label(value)} is ${limit(value, floor)} or more, and ${whole(read(s).important.length)} of ${s.count(s.leaves.length)} have that.`
+  const means = ({ s, value, floor, important }: Read) => {
+    const p = s.part(important.length, s.leaves.length)
+    return `Important means that the ${s.label(value)} is ${limit(value, floor)} or more, and ${p.text} ${p.have} that.`
+  }
   const about = (r: Read): Draft | undefined => {
     const { s, lead, important, open } = r
     if (!important.length) return undefined
