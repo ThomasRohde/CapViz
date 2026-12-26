@@ -5,7 +5,7 @@ import { floorOf } from '../../views/fortress.js'
 import { brief } from '../../views/fortress-names.js'
 import { lower } from '../../views/parts.js'
 import { paid, slipsOf } from '../../views/receipt-slips.js'
-import type { Bound, Context } from '../../views/view.js'
+import type { Bound, Context, Param } from '../../views/view.js'
 import type { Teller, Telling } from '../tell.js'
 import {
   a,
@@ -553,8 +553,12 @@ const receipt: Teller = (t) => {
 }
 
 const fortress: Teller = (t) => {
-  const border = Number(t.setting('limit'))
+  const chosen = Number(t.setting('limit'))
+  const limitOf = (params: readonly Param[] = []) => Number(params.find((p) => p.key === 'limit')?.default)
   const read = (s: Stock) => {
+    // As in the view, each level has its own usual limit. A limit that a person chose is the same for all levels.
+    const own = !s.drawn && chosen === limitOf(t.scene.params)
+    const border = own ? limitOf(t.view.params?.(s)) : chosen
     const lead = s.measure('wall'),
       value = s.measure('importance')
     const floor = floorOf(s)
@@ -565,7 +569,7 @@ const fortress: Teller = (t) => {
     const open = important
       .filter((x): x is typeof x & { lead: number } => x.lead !== undefined && x.lead < border)
       .sort((x, y) => y.value - x.value || x.lead - y.lead || x.node.index - y.node.index)
-    return { s, lead, value, floor, important, open }
+    return { s, lead, value, floor, border, important, open }
   }
   type Read = ReturnType<typeof read>
   const nameOf = (s: Stock, m: Bound) => (s.label(m).startsWith('mean ') ? 'mean ' : '') + lower(brief(m))
@@ -577,7 +581,7 @@ const fortress: Teller = (t) => {
     return `Important means that the ${s.label(value)} is ${limit(value, floor)} or more, and ${p.text} ${p.have} that.`
   }
   const about = (r: Read): Draft | undefined => {
-    const { s, lead, important, open } = r
+    const { s, lead, border, important, open } = r
     if (!important.length) return undefined
     const wall = `${a(nameOf(s, lead))} below ${limit(lead, border)}`
     const [, parts] = tops(t)
@@ -613,7 +617,7 @@ const fortress: Teller = (t) => {
         () => p,
       ],
       nodes: open.map((x) => x.node),
-      how: means(r) + ` The limit of the picture is ${limit(lead, border)}.` + s.notes(t, lead),
+      how: means(r) + ` The limit is ${limit(lead, border)}.` + s.notes(t, lead),
       columns: columns(r),
       rows: rows(open),
     }
