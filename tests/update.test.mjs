@@ -998,3 +998,63 @@ test('a list that both sides made is one list, and two new capabilities with one
   assert.deepEqual(both.conflicts, [])
   assert.deepEqual(names(both.model), ['A', 'A / Fraud detection', 'B', 'B / Lending'])
 })
+
+test('the values and the unit of a column come together, or they stay together', () => {
+  const model = (cost, f, n = 40, domains = 4) =>
+    withIds(
+      fromTable(
+        parseTable(
+          'Domain,Capability,' +
+            cost +
+            '\n' +
+            Array.from(
+              { length: n },
+              (_, i) => 'Domain ' + (i % domains) + ',Part ' + i + ',' + f(((i % 7) + 1) / 10),
+            ).join('\n'),
+        ),
+      ),
+    )
+  const facts = (m) => {
+    const [[id, cost]] = Object.entries(m.measures)
+    const total = all(m).reduce((a, { n }) => a + (n[id] ?? 0), 0)
+    return (Math.round(total * 100) / 100).toLocaleString('en-US') + ' ' + cost.unit
+  }
+  const million = freeze(model('Cost (EUR m)', (x) => x))
+  assert.equal(facts(million), '15.5 EUR m')
+  // Three capabilities are enough to see it, when the file says that the unit is another one.
+  for (const n of [40, 3]) {
+    const mine = freeze(model('Cost (EUR m)', (x) => x, n))
+    const euro = freeze(model('Cost (EUR)', (x) => x * 1e6, n))
+    const plan = planUpdate(mine, euro, { base: mine })
+    const [ask, ...more] = plan.questions
+    assert.deepEqual([ask.kind, ask.mine, ask.theirs, more.length], ['scale', 'EUR m', 'EUR', 0])
+    // An open question leaves the values and the unit.
+    assert.deepEqual(applyPlan(mine, plan), mine)
+    // The values as they are, with their unit.
+    assert.equal(facts(applyPlan(mine, plan, ask.changes)), facts(euro))
+    // Divided, the values are those of the model, and so is the unit.
+    const units = { [plan.columns.find((c) => c.kind === 'attribute').file]: 1e6 }
+    const divided = planUpdate(mine, euro, { base: mine, units })
+    assert.deepEqual(divided.changes, [])
+    assert.deepEqual(divided.questions, [])
+  }
+  // A file with one domain does not change the unit of the others.
+  const one = { ...model('Cost (EUR)', (x) => x * 1e6) }
+  const part = planUpdate(million, { ...one, roots: one.roots.slice(0, 1) }, { base: million })
+  assert.equal(part.scope.kind, 'part')
+  assert.equal(
+    facts(applyPlan(million, part, 'all'))
+      .split(' ')
+      .slice(1)
+      .join(' '),
+    'EUR m',
+  )
+  assert.match(part.notes.join(), /unit EUR in the file and the unit EUR m in the model/)
+  // Another unit with the same numbers is a change of the unit.
+  const dollar = planUpdate(
+    million,
+    model('Cost (USD m)', (x) => x),
+    { base: million },
+  )
+  assert.equal(facts(applyPlan(million, dollar)), '15.5 USD m')
+})

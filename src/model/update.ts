@@ -108,8 +108,20 @@ export type PlanQuestion =
     }
   /** A large part of the model is not in the file. Did it go? The answer is to take `changes`, or not. */
   | { key: string; kind: 'gone'; mine: PlaceName; count: number; changes: string[] }
-  /** All numbers of a column are much larger or smaller than before. The answer is to take `changes`, or not. */
-  | { key: string; kind: 'scale'; column: string; label: string; factor: number; changes: string[] }
+  /**
+   * All numbers of a column are much larger or smaller than before. The answer is to take `changes`, or not, or to
+   * give the factor in `units`. `mine` and `theirs` are the units, when both have one and they are not the same.
+   */
+  | {
+      key: string
+      kind: 'scale'
+      column: string
+      label: string
+      factor: number
+      mine?: string
+      theirs?: string
+      changes: string[]
+    }
 
 /** What part of the model the file talks about. */
 export interface PlanScope {
@@ -164,6 +176,11 @@ export interface UpdateOptions {
   whole?: boolean
   /** For a column of the file, the attribute of the model that it goes to. `null` leaves the column out. */
   columns?: Readonly<Record<string, string | null>>
+  /**
+   * For a column of the file in another unit, the number that CapViz divides its values by. Then they have the
+   * unit of the model.
+   */
+  units?: Readonly<Record<string, number>>
 }
 
 /** `all`, the changes that CapViz proposes, or the keys of some changes. */
@@ -292,7 +309,7 @@ class Planner {
     private readonly options: UpdateOptions,
   ) {
     this.mine = flat(mine, options.codes)
-    this.theirs = flat(theirs)
+    this.theirs = flat(inUnits(theirs, options.units))
     this.match = matcher(this.mine, this.theirs, options)
     this.old = this.match.old
     this.to = this.match.all.to
@@ -1026,9 +1043,13 @@ class Planner {
   }
   private tied?: Record<'mine' | 'old' | 'theirs', Map<string, Map<string, string>>>
 
+  private divided(k: string) {
+    return get(this.options.units, k) !== undefined
+  }
   private values() {
     const { mine, old, to } = this
     const { whole } = this.options
+    const all = this.scope.kind === 'all'
     const measures = mine.model.measures,
       given = this.theirs.model.measures
     for (const [k, col] of this.keys) {
@@ -1038,6 +1059,9 @@ class Planner {
       const label = labelOf(col, own ?? declared)
       const known = this.columns.find((c) => c.kind === 'attribute' && c.mine === col)
       let needs: string[] = []
+      /** The unit in the file, when it is not that of the model. It belongs to the values, so it comes with them. */
+      const other = !whole && !known?.new && !empty(declared?.unit) && !sameValue(declared!.unit, own?.unit)
+      const unit = other ? declared!.unit : undefined
       const about = { kind: 'attribute' as const, id: col, name: label, path: [], column: col, label }
       // The other side removed the column. What the person did in it since then is a decision.
       if (whole && own && !uses(this.theirs, k)) {
@@ -1088,6 +1112,8 @@ class Planner {
           ...((renamed || (whole && own?.label)) && { label: heading }),
         } as Record<string, unknown>
         if (facts.label !== undefined && plain(String(facts.label)) === plain(label)) delete facts.label
+        if (unit) delete facts.unit
+        if (this.divided(k) && /[€$£%]|\b[A-Z]{3}\b/.test(String(facts.label ?? ''))) delete facts.label
         for (const part of this.split(key('attribute', col), fact(own), facts, last && fact(last)))
           if (part.any)
             this.push({
@@ -1110,6 +1136,7 @@ class Planner {
       }
       const changes: PlannedChange[] = []
       const factors: number[] = []
+      let waits: { ask?: string } = {}
       let both = 0
       for (const [m, t] of to) {
         if (!t.parent || !m.parent) continue
@@ -1147,7 +1174,7 @@ class Planner {
       const middle = factors[factors.length >> 1]
       if (
         !this.options.whole &&
-        factors.length >= 5 &&
+        factors.length >= (unit && own?.unit ? 1 : 5) &&
         factors.length > both * 0.8 &&
         (middle >= 50 || middle <= 0.02)
       ) {
@@ -1185,9 +1212,35 @@ class Planner {
             column: col,
             label,
             factor: middle,
-            changes: mine.map((c) => c.key),
+            ...(unit && own?.unit && { mine: own.unit, theirs: unit }),
+            changes: [...mine.map((c) => c.key), ...(unit && all ? [key('attribute', col, 'unit')] : [])],
           })
+        waits = { ask }
       }
+      if (!unit) continue
+      // The other parts of the model have their values in the unit of the model.
+      if (all)
+        this.push(
+          {
+            ...about,
+            key: key('attribute', col, 'unit'),
+            from: { unit: own?.unit },
+            to: { unit },
+            edits: [{ do: 'measure', id: col, values: { unit } }],
+            by: this.by(own?.unit, unit, last?.unit),
+            ...waits,
+          },
+          'ask' in waits ? 'question' : undefined,
+        )
+      else
+        this.notes.push(
+          label +
+            ' has the unit ' +
+            unit +
+            ' in the file and ' +
+            (own?.unit ? 'the unit ' + own.unit : 'no unit') +
+            ' in the model. This file is only a part, so the model keeps its unit',
+        )
     }
   }
 
@@ -1789,6 +1842,31 @@ class Planner {
       }
     }
   }
+}
+
+/** The file, with some columns in the unit of the model. What the file says about the unit is not true then. */
+function inUnits(model: ModelInput, units: UpdateOptions['units'] = {}): ModelInput {
+  const all = Object.entries(units).filter(([, by]) => by > 0 && Number.isFinite(by))
+  if (!all.length) return model
+  const change = (n: CapabilityInput): CapabilityInput => {
+    const next: Record<string, unknown> = { ...n }
+    for (const [k, by] of all) {
+      const v = get(n, k)
+      if (typeof v === 'number') next[k] = v / by
+    }
+    if (n.children) next.children = n.children.map(change)
+    return next as unknown as CapabilityInput
+  }
+  const { capabilities, tree, ...rest } = model
+  const measures = Object.fromEntries(
+    Object.entries(model.measures ?? {}).map(([k, m]) => {
+      if (!all.some(([u]) => u === k)) return [k, m]
+      const { unit: _, domain: __, limit: ___, bands: ____, ...own } = m
+      return [k, own]
+    }),
+  )
+  const roots = (model.roots ?? capabilities ?? (tree ? [tree] : [])).map(change)
+  return { ...rest, ...(model.measures && { measures }), roots }
 }
 
 const short = (v: unknown) => (empty(v) ? 'empty' : typeof v === 'object' ? 'other values' : String(v))

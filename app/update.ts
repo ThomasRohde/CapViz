@@ -40,12 +40,13 @@ interface LastFile {
   at: number
   /** The ids of the file that are not the same as those of the model. */
   codes?: Record<string, string>
+  /** What the user decided about the columns of the file, so that the next file does not ask again. */
+  columns?: Session['columns']
+  units?: Session['units']
 }
-interface Base {
+interface Base extends Partial<Omit<LastFile, 'version'>> {
   model: ModelInput
   name: string
-  at?: number
-  codes?: Record<string, string>
 }
 
 const button = (label: string, onclick: () => void, props: Record<string, unknown> = {}) =>
@@ -404,7 +405,37 @@ export class Update {
     this.more.clear()
     this.within = null
     this.think()
+    this.again()
     this.draw()
+  }
+
+  /** What the user decided about the columns of the last file also counts for this one. */
+  private again() {
+    const { session, base } = this
+    if (!session || !base) return
+    const known = (id: string | null) => id === null || this.mine.measures.has(id)
+    const columns = Object.entries(base.columns ?? {}).filter(
+      ([k, id]) =>
+        !Object.hasOwn(session.columns, k) && known(id) && this.plan.columns.some((c) => c.file === k),
+    )
+    if (columns.length) {
+      Object.assign(session.columns, Object.fromEntries(columns))
+      this.think()
+    }
+    // The file can have the unit of the model now. So Atlas looks at the numbers, and not only at the last answer.
+    const units = this.plan.questions.flatMap((q) => {
+      if (q.kind !== 'scale') return []
+      const k = this.fileOf(q.column)
+      const by = base.units?.[k]
+      return by && unitOf(q.factor) === by ? [[k, by] as const] : []
+    })
+    if (!units.length) return
+    Object.assign(session.units, Object.fromEntries(units))
+    this.think()
+  }
+  /** The column of the file that goes to an attribute of the model. */
+  private fileOf(column: string) {
+    return this.plan.columns.find((c) => c.kind === 'attribute' && c.mine === column)!.file
   }
 
   /** The last file of the model, as it was at its import. */
@@ -414,7 +445,7 @@ export class Update {
       const mark = work.model.lastFile as LastFile | undefined
       if (mark?.version) {
         const model = await work.body(mark.version)
-        return model ? { model, name: mark.name, at: mark.at, codes: mark.codes } : null
+        return model ? { ...mark, model } : null
       }
       // Before the first update, the last file is the one that made the model.
       const first = (await work.versions()).filter((v) => v.why === 'import').at(-1)
@@ -432,10 +463,11 @@ export class Update {
   /** Make the plan again, for example after an answer. The ticks of the user stay. */
   private think() {
     const { theirs, answers, touched, columns, units } = this.session!
-    this.plan = planUpdate(this.work.model, inUnits(theirs, units), {
+    this.plan = planUpdate(this.work.model, theirs, {
       ...(this.base && { base: this.base.model, codes: this.base.codes }),
       pairs: answers,
       columns,
+      units,
       ...(this.session!.origin.base && { exact: true, whole: true }),
     })
     const start = this.plan.changes.filter((c) => touched.get(c.key) ?? c.take).map((c) => c.key)
@@ -650,11 +682,10 @@ export class Update {
         this.pick(2, 'Remove it', caps(q.count) + ' go', on, choose(true)),
       )
     const large = q.factor > 1
-    const file = this.plan.columns.find((c) => c.kind === 'attribute' && c.mine === q.column)!.file
-    // 1,000 and 1,000,000 are units. 137 is not.
-    const unit = 10 ** Math.round(Math.log10(q.factor))
-    const isUnit = Math.abs(q.factor / unit - 1) < 0.05
-    const n = q.changes.length
+    const file = this.fileOf(q.column)
+    const unit = unitOf(q.factor)
+    const part = this.plan.scope.kind !== 'all'
+    const n = changes.filter((c) => c.kind === 'value').length
     const times = number(large ? q.factor : 1 / q.factor, 0)
     const one = changes.find((c) => !none(c.from)) ?? changes[0]
     return this.asking(
@@ -665,18 +696,20 @@ export class Update {
         el('b', {}, q.label),
         ' is about ' + times + ' times ' + (large ? 'larger' : 'smaller') + ' in the file.',
       ),
-      'Perhaps the file has another unit. Example: ' +
+      (q.mine
+        ? 'The unit is ' + q.mine + ' in the model and ' + q.theirs + ' in the file. Example: '
+        : 'Perhaps the file has another unit. Example: ') +
         one.name +
         ', ' +
         word(one.from) +
         ' and ' +
         word(one.to),
-      ...(isUnit
+      ...(unit
         ? [
             this.pick(
               1,
               (large ? 'Divide by ' : 'Multiply by ') + times,
-              'Then Atlas compares the values again',
+              q.mine ? 'Then the values are in ' + q.mine : 'Then Atlas compares the values again',
               () => false,
               () => {
                 this.session!.units[file] = unit
@@ -686,19 +719,26 @@ export class Update {
           ]
         : []),
       this.pick(
-        isUnit ? 2 : 1,
+        unit ? 2 : 1,
         'Leave the values out',
         caps(n) + (n === 1 ? ' stays as it is' : ' stay as they are'),
         off,
         choose(false),
       ),
-      this.pick(
-        isUnit ? 3 : 2,
-        'Take them as they are',
-        plural(n, 'value') + (n === 1 ? ' comes in' : ' come in'),
-        on,
-        choose(true),
-      ),
+      // In a part of the model, the values of the file cannot have a unit of their own.
+      ...(part && q.mine
+        ? []
+        : [
+            this.pick(
+              unit ? 3 : 2,
+              'Take them as they are',
+              plural(n, 'value') +
+                (n === 1 ? ' comes in' : ' come in') +
+                (q.theirs ? ', and the unit is ' + q.theirs : ''),
+              on,
+              choose(true),
+            ),
+          ]),
     )
   }
 
@@ -1310,7 +1350,7 @@ export class Update {
           {},
           el('b', {}, this.plan.columns.find((c) => c.file === k)?.label ?? k),
           by > 1 ? ' is divided by ' + number(by) : ' is multiplied by ' + number(1 / by),
-          '. ',
+          this.base?.units?.[k] === by ? ', as for ' + this.base.name + '. ' : '. ',
           change(() => delete units[k]),
         ),
       ),
@@ -1652,7 +1692,8 @@ export class Update {
   private async accept() {
     if (this.busy) return
     const { work, plan } = this
-    const { origin } = this.session!
+    const session = this.session!
+    const { origin } = session
     const mine = work.model
     const taken = this.taken
     const now = Date.now()
@@ -1663,14 +1704,14 @@ export class Update {
       const { baseline: _, ...before } = mine
       const next = applyPlan(mine, plan, taken)
       // Only a file is a base for the next file. A list has only some values, and a copy is from a person.
-      const list = plan.scope.kind === 'list' || !!this.session!.origin.base
+      const list = plan.scope.kind === 'list' || !!origin.base
       const short = new Date(now).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
       await work.keep('Before the update of ' + short, 'update', mine)
       let mark = mine.lastFile as LastFile | undefined
       let kept = false
       if (!list) {
         // The file itself, without the changes of the user, is the base for the next update.
-        const base = nextBase(this.base?.model ?? mine, plan, this.session!.touched)
+        const base = nextBase(this.base?.model ?? mine, plan, session.touched)
         const file = bare(base)
         const own = JSON.stringify(file) !== JSON.stringify(bare(next))
         const v = await work.keep(
@@ -1680,11 +1721,16 @@ export class Update {
           own ? 'The file without your own changes. The next update compares with it.' : undefined,
         )
         kept = !own
+        // An answer about a column that this file does not have counts for a later one.
+        const columns = { ...this.base?.columns, ...session.columns }
+        const units = { ...this.base?.units, ...session.units }
         mark = {
           version: v.id,
           name: origin.origin,
           at: now,
           ...(Object.keys(plan.codes).length && { codes: { ...this.base?.codes, ...plan.codes } }),
+          ...(Object.keys(columns).length && { columns }),
+          ...(Object.keys(units).length && { units }),
         }
       }
       const text = this.summary(taken, now)
@@ -1699,7 +1745,7 @@ export class Update {
           ...(origin.source?.about.plan && { plan: origin.source.about.plan }),
         })
       if (!kept) await work.keep(origin.origin, 'update', work.model, text.split('\n')[2])
-      const { done } = this.session!
+      const { done } = session
       this.session = null
       this.done(text, taken.size)
       done(true)
@@ -1810,18 +1856,10 @@ export class Update {
 
 const sizeOf = (nodes: NonNullable<ModelInput['roots']>): number =>
   nodes.reduce((n, x) => n + 1 + sizeOf(x.children ?? []), 0)
-/** The file, with some columns in the unit of the model. */
-function inUnits(model: ModelInput, units: Record<string, number>): ModelInput {
-  const all = Object.entries(units)
-  if (!all.length) return model
-  type Node = NonNullable<ModelInput['roots']>[number]
-  const change = (n: Node): Node => {
-    const next: Record<string, unknown> = { ...n }
-    for (const [k, by] of all) if (typeof n[k] === 'number') next[k] = n[k] / by
-    if (n.children) next.children = n.children.map(change)
-    return next as unknown as Node
-  }
-  return { ...model, roots: (model.roots ?? []).map(change) }
+/** 1,000 and 1,000,000 are units. 137 is not, and gives nothing. */
+function unitOf(factor: number) {
+  const unit = 10 ** Math.round(Math.log10(factor))
+  return Math.abs(factor / unit - 1) < 0.05 ? unit : undefined
 }
 /** The model without what Atlas keeps in it. */
 const bare = ({ baseline: _, lastFile: __, ...model }: ModelInput): ModelInput => model
