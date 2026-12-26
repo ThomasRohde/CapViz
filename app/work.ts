@@ -1,6 +1,6 @@
 import { applyEdits, createAtlas, modelCount, withIds } from '@trohde/capviz'
 import type { Atlas, Edit, ModelInput } from '@trohde/capviz'
-import { isoDay } from './dates.js'
+import { isoDay, today } from './dates.js'
 import { samples } from './samples.js'
 import {
   page,
@@ -342,7 +342,8 @@ export class Work {
   }
   /** The atlas of another state of this model, such as a version. */
   atlasOf(model: ModelInput, card = this.card) {
-    return createAtlas(model, card?.root ? { root: true } : {})
+    // The dates in a model that a person makes here count from today. A sample has a date of its own.
+    return createAtlas(model, { ...(card?.root && { root: true }), ...(card && { now: today() }) })
   }
 
   /** Keep a new model of the user, with its first version. It does not open. */

@@ -521,6 +521,26 @@ mount('#map', { model, fonts: { label: face, body: face } })
 
 To read a different sheet, use `fromWorkbook(sheets, { sheet: 'Name' })`. The second argument of `openFile` is optional. It takes a `name` for the model, `sheet`, and [the names of your columns](model.md#your-own-column-names). [Excel](model.md#an-excel-workbook) and [ArchiMate](model.md#an-archimate-file) tell what CapViz reads. [Error messages](model.md#error-messages) tells what to do when a file does not open.
 
+## Change and check a model
+
+A model is plain data, and so is each change. `applyEdits` gives a new model, and the old one stays as it is.
+
+```js
+import { applyEdits, checkModel } from '@trohde/capviz'
+
+const next = applyEdits(model, [
+  { do: 'set', id: 'payments', values: { maturity: 4 } }, // null removes a value
+  { do: 'move', id: 'fraud', parent: 'risk' },
+  { do: 'add', capability: { name: 'Open banking' }, parent: 'payments' },
+  { do: 'link', from: 'identity', to: 'payments', values: { delay: 4 } }, // payments needs identity
+  { do: 'list', set: 'owners', id: 'payments', names: ['Anna Berg'] },
+])
+
+for (const found of checkModel(next)) console.log(found.level, found.title, found.fixes)
+```
+
+What belongs to a capability, such as its links and its place in a set, moves or goes with it. `checkModel` finds what is wrong, missing or old. A fix has its own `edits`, so you can give them to `applyEdits`. `withIds` gives an id to each capability that has none.
+
 ## Update a model from a newer file
 
 `planUpdate` finds what a newer file changes. It is plain data, so a program can show it, or take only a part of it. It does not change your model.

@@ -120,6 +120,8 @@ function quick(table: Table): Row[] {
     let [n, all] = [0, 0]
     for (const { cells } of table.lines)
       if (cells[x]) {
+        // Beside `1.10.2`, `1.10` is a code too, and not the number 1.1.
+        if (/^\d+(\.\d+){2,}$/.test(cells[x])) return false
         all++
         if (!Number.isNaN(Number(cells[x]))) n++
       }

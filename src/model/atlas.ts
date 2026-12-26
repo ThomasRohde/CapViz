@@ -34,6 +34,8 @@ export interface AtlasOptions {
   level?: number
   /** Show a single root as a domain. Without this, its children are the domains. */
   root?: boolean
+  /** The date of today, such as `2026-12-26`. A model without `asOf` counts its ages from this date. */
+  now?: string
 }
 
 /** A capability that a search finds. It can be at a level that is not visible now. */
@@ -304,7 +306,7 @@ interface Base {
   made: Map<string, Atlas>
 }
 
-const keyOf = (o: AtlasOptions) => JSON.stringify([o.focus ?? null, o.level ?? 0, !!o.root])
+const keyOf = (o: AtlasOptions) => JSON.stringify([o.focus ?? null, o.level ?? 0, !!o.root, o.now ?? ''])
 
 function baseOf(input: AtlasInput): Base {
   const { model, roots: list } = rootsOf(input)
@@ -1003,10 +1005,13 @@ export class Atlas {
     return typeof v === 'number' && Number.isFinite(v) ? v : undefined
   }
 
-  /** The date of the model in months since year 0. Without `asOf`, it is the latest date in the data. */
+  /**
+   * The date of the model in months since year 0. Without `asOf`, it is the option `now`, and without that the latest
+   * date in the data.
+   */
   today() {
     return this.memo('today', () => {
-      if (isDate(this.input.asOf)) return toMonths(this.input.asOf)
+      for (const d of [this.input.asOf, this.options.now]) if (isDate(d)) return toMonths(d)
       let last = 0
       for (const m of this.measures.values())
         if (m.type === 'date')

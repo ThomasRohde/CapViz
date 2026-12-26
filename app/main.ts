@@ -415,9 +415,11 @@ function go(view: string, params: Record<string, string | number> = {}, push = t
 }
 
 function select(id: string | null, fromView = false) {
-  // A capability can be at a level or in a part that is not visible now. On the way to it, the old selection goes.
+  // A capability can be in a part that is not visible now. The page follows on the way to it, so it must know the new one.
+  state.select = id
   if (!fromView && id) first.reveal(id)
   else if (!fromView) first.select(null)
+  // The way to it also takes away the old selection.
   state.select = id
   second?.select(id)
   notes.show(atlas, first.atlas, first.scene, id, finding)

@@ -41,6 +41,7 @@ Atlas reads all sheets of a workbook, and it shows what it understood before the
 - **Questions.** When a wrong guess gives a wrong number or a wrong name, Atlas asks. For example, 216 costs are a million times larger than the others, or 48 names of owners look like 12 names in other forms. The most probable answer is chosen already, and each choice shows what it gives, such as the total.
 - **Sheets and columns.** For each one, Atlas tells what it is for. Is something wrong? Choose what it really is, for example "Maturity (to-be)" is the target. Atlas reads the data again at once.
 - **Views.** How many views your data opens, and what the other ones need.
+- **Values of.** The date of your values. Atlas takes it from the file, or from its name, such as `Map 2026-11.xlsx`. Without both, it is today. Projects that ended, and values that are old, count from this date.
 
 Atlas remembers your answers with the model. When you open the file of the next month, it asks only what is new.
 
@@ -55,8 +56,23 @@ Select **Edit**. The grid stands beside the view, so you see what a change does.
 - **Values.** Type in a cell, and press Enter. `2,5` and `2.5` are the same number. A wrong text stays in the cell, with the reason, and the old value stays in the model.
 - **Many cells.** Copy and paste a block between Atlas and Excel. Select many rows, and set one value for all of them.
 - **The tree.** Add, rename, move, merge and remove a capability with the menu of its row, with the keys, or with the mouse. All that belongs to a capability moves with it.
+- **Links.** The columns **Needs** and **Supplies** have the links between capabilities. Write a name, and a delay behind it when there is one, such as `Identity (4 h)`.
 - **Columns.** Add one, give it another name, or say what it means to the views. For a number, you can give the scale and [the limits for the colours](library.md#limits-for-red-amber-and-green).
 - **Find rows.** Sort by a column, filter it, or show only the rows without a value.
+- **The date.** **Values of** below the grid tells from when the values are. Change it when you brought them up to date.
+
+These keys save time:
+
+| Key | What it does |
+|---|---|
+| Enter | On a name: a new capability below it. On a value: open the cell, and store it |
+| F2 | Change the name or the value |
+| Tab, Shift+Tab | On a name: one level down or up |
+| Ctrl+Enter | On a name: a new capability inside it. In an open cell: the same value in all selected rows |
+| Alt+Enter | A new line in a text |
+| Alt+↑, Alt+↓ | Move the row up or down |
+| F6 | Go to the bar for the selected rows, and Escape to come back |
+| Ctrl+X, Ctrl+V | Move rows. On a domain, they go inside it |
 
 Each change has an undo with Ctrl+Z, also after you close the editor. The undo goes back 200 steps, but not past the moment when you opened the model. The versions go back further.
 
@@ -93,6 +109,7 @@ When your own model is open, select **Update**, or drop the newer file on the pa
 - **The answer first.** One sentence tells how many capabilities are new, gone, renamed and moved, and how many values changed. Beside it, a map shows where.
 - **Your own changes stay.** Atlas keeps the last file with your model, so it knows who changed what. When you and the file changed the same thing, you decide. Press `1` or `2`.
 - **You choose.** Each group and each change has a tick. Open a group to see its changes with their place.
+- **The date.** The model gets the date of the new file. You can change it. For a list, or a file with a part of the model, the date stays. Atlas tells you when a file is older than the model.
 - **A part of the model.** A file with one domain, with some columns, or with only names and values changes only what it talks about. An empty cell does not remove a value. You can also paste the ratings from a workshop.
 - **No wrong totals.** When a column has another unit than before, Atlas asks. It can divide the values for you, and it knows the answer in the next month.
 - **You can correct the reading.** Open **How Atlas reads the columns** to give a column another meaning. When rows have no name, Atlas cannot read them. Then it does not remove what is not in the file, unless you tick it.

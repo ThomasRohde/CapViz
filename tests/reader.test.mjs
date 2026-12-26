@@ -1088,6 +1088,30 @@ test('`Total Plan` on the first level is a total, and `Total rewards` with capab
   assert.equal(kept.model.roots[0].children.length, 2)
 })
 
+test('codes such as 1.10.2 make the tree, whatever the heading of their column is', async () => {
+  const codes = ['1', '1.1', '1.2', '1.10', '1.10.1', '1.10.2', '2', '2.1', '2.3', '2.3.1']
+  const names = [
+    'Sales',
+    'Plan',
+    'Report',
+    'Contracts',
+    'Offer',
+    'Sign',
+    'Make',
+    'Build',
+    'Maintain',
+    'Repair',
+  ]
+  for (const heading of ['No.', 'Nr', '#', 'Number', 'Capability no.', 'Level code', 'ID']) {
+    const { model } = await read(
+      sheet('Map', [[heading, 'Capability', 'Maturity'], ...codes.map((c, i) => [c, names[i], 3])]),
+    )
+    const atlas = createAtlas(model)
+    assert.deepEqual([atlas.full.total, atlas.full.levels.length], [10, 3], heading)
+    assert.equal(atlas.nodes.find((n) => n.name === 'Sign').parent.name, 'Contracts', heading)
+  }
+})
+
 test('a column with several names in a cell is a list, also when CapViz does not know its name', async () => {
   const { model, reading } = await read(
     sheet('Map', [

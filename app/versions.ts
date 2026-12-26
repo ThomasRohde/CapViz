@@ -323,7 +323,10 @@ export class Versions {
             el(
               'p',
               {},
-              'The file of this model has an earlier version in it. The view Redline compares with it.',
+              (work.model.lastFile
+                ? 'Atlas knows how the model was before the last update.'
+                : 'The file of this model has an earlier version in it.') +
+                ' The view Redline compares with it.',
             ),
           ]
         : []),

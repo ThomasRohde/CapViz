@@ -397,6 +397,8 @@ export class Start {
       e.preventDefault()
       return
     }
+    // Shift alone comes before Shift+Tab.
+    if (e.key === 'Shift') return
     if (e.key !== 'Tab' || this.leaves || e.ctrlKey || e.altKey || e.metaKey) {
       this.leaves = false
       return

@@ -163,8 +163,10 @@ async function check(name, base) {
       const button = [...document.querySelectorAll('dialog[open] button')].find((e) =>
         /Show my map/.test(e.textContent),
       )
-      button?.click()
-      return Boolean(button)
+      // The button is there before Atlas has read the rows.
+      if (!button || button.disabled) return false
+      button.click()
+      return true
     })
     await b.wait(() => window.atlasApp.view().scene?.places.has('fare-management'))
     assert.deepEqual(await b.run(() => window.faults), [])
