@@ -67,6 +67,59 @@ test('each picture from the file is the same as the picture of the sender', () =
   }
 })
 
+test('each choice of the map and of the puzzle is the same from the file', () => {
+  const leaf = (id, name, now, target, Staff) => ({ id, name, now, target, Staff })
+  const model = {
+    asOf: '2026-12-26',
+    measures: {
+      now: { label: 'Maturity', role: 'maturity', domain: [1, 5] },
+      target: { label: 'Target', role: 'target', domain: [1, 5] },
+    },
+    roots: [
+      { id: 'A', name: 'Sales', children: [leaf('a1', 'Orders', 1, 5, 4), leaf('a2', 'Prices', 3, 4, 2)] },
+      { id: 'B', name: 'Making', children: [leaf('b1', 'Farming', 2, 3, 9), leaf('b2', 'Packing', 4, 4)] },
+    ],
+    sets: {
+      risks: {
+        label: 'Risks',
+        role: 'risks',
+        items: [
+          { name: 'Drought', capabilities: ['b1'] },
+          { name: 'Fraud', capabilities: ['a1', 'a2'] },
+        ],
+      },
+      projects: {
+        label: 'Projects',
+        role: 'programmes',
+        items: [
+          { name: 'New pumps', start: '2025-01-01', end: '2025-12-31', capabilities: ['b1'] },
+          { name: 'Web shop', start: '2026-01-01', end: '2027-12-31', capabilities: ['a1'] },
+        ],
+      },
+    },
+  }
+  const atlas = createAtlas(model)
+  const size = { width: 1000, height: 592, uid: 'x' }
+  const told = (scene) => scene.findings.map((f) => f.text)
+  let seen = ''
+  for (const view of ['map', 'jigsaw'])
+    for (const p of draw(atlas, view, size).params)
+      for (const { value } of p.options ?? []) {
+        const params = { [p.key]: value }
+        const own = draw(atlas, view, { ...size, params })
+        const {
+          model: small,
+          options,
+          slides,
+        } = inside(deckPage(kit, atlas, deck(slide(view, { params }))))
+        const file = draw(createAtlas(small, options), view, { ...size, ...slides[0].look })
+        assert.deepEqual(told(file), told(own), `${view}, ${p.key} ${value}`)
+        seen += told(own).join('\n')
+      }
+  assert.match(seen, /The largest gap to the target is 4: Orders/)
+  assert.match(seen, /a risk, but no active project/)
+})
+
 test('a page counts from the day of the sender when the model has no date', () => {
   const { asOf: _, ...undated } = structuredClone(bank)
   const size = { width: 1000, height: 592, uid: 'x' }

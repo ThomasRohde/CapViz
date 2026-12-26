@@ -6,7 +6,8 @@ import type { CapabilityInput, ItemInput, ModelInput, Node, StepInput } from '..
 import { comment, personal } from '../model/table.js'
 import { plain } from '../model/words.js'
 import type { Scene } from '../scene/frame.js'
-import { markedSets } from '../views/marks.js'
+import { setsBehind } from '../views/marks.js'
+import { targetFor } from '../views/work.js'
 import { listed, many, number } from './say.js'
 
 /** The data that some pictures use. A file for other people needs nothing else. */
@@ -60,7 +61,7 @@ export function usedBy(scenes: readonly Scene[]): Used {
     dated: false,
     legends,
   }
-  for (const { atlas, view, support, values, findings } of scenes) {
+  for (const { atlas, view, support, values, findings, params } of scenes) {
     for (const ch of view.channels) {
       const ids = [support.encoding[ch.key] ?? []].flat()
       if (ch.kind === 'links') used.links ||= ids.length > 0
@@ -71,8 +72,18 @@ export function usedBy(scenes: readonly Scene[]): Used {
     if (/^(?:map|deep)$/.test(view.id) && typeof color === 'string') legends.add(color)
     // The strips of a spectrum are a set that a reader can change.
     for (const v of Object.values(values)) if (atlas.sets.has(String(v))) used.sets.add(String(v))
-    // The marks of a map can be those of all sets with a sign.
-    if (view.id === 'map') for (const s of markedSets(atlas, values.marks)) used.sets.add(s.id)
+    if (view.id === 'map') {
+      // The marks of a map can be those of all sets with a sign.
+      for (const s of setsBehind(atlas, values.marks)) used.sets.add(s.id)
+      // The colour of the gap comes from two columns, and the channel names only the first one.
+      const target = values.shows === 'gap' && targetFor(atlas, atlas.measures.get(String(color)))
+      if (target) used.measures.add(target.id)
+    }
+    // A free place of the puzzle goes to a column that no channel names, such as the staff.
+    if (view.id === 'jigsaw')
+      for (const p of params)
+        if (p.type === 'choice')
+          for (const { value } of p.options) if (atlas.measures.has(value)) used.measures.add(value)
     // A spectrum also names another set, when that one answers the question better.
     if (view.id === 'spectrum')
       for (const s of atlas.sets.values())

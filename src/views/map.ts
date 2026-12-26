@@ -10,6 +10,7 @@ import { floorPlan, nameSize, titleIn, titleSize } from './plan.js'
 import type { Place } from './plan.js'
 import { drawWall, isWall, wallFact } from './wall.js'
 import { Marks, markParam } from './marks.js'
+import { targetFor } from './work.js'
 
 export const map = defineView({
   id: 'map',
@@ -154,13 +155,7 @@ export const map = defineView({
 })
 
 /** The target of the measure that gives the colour, when that measure is what a capability is now. */
-function targetOf(data: Data): Measure | undefined {
-  const now = data.maybe('color')?.measure
-  if (now?.role !== 'maturity' || now.type !== 'number') return undefined
-  return [...data.atlas.measures.values()].find(
-    (t) => t.role === 'target' && t.type === 'number' && t.coverage,
-  )
-}
+const targetOf = (data: Data) => targetFor(data.atlas, data.maybe('color')?.measure)
 /** The choice between the value of today and its distance to the target. */
 function gapParam(data: Data): Param[] {
   if (!targetOf(data)) return []

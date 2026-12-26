@@ -59,6 +59,15 @@ const isSign = (s: ItemSet) => s.role !== undefined && s.role in signs
 export const markedSets = (atlas: Atlas, choice: unknown): ItemSet[] =>
   usable(atlas).filter((s) => (choice === ALL ? isSign(s) : s.id === choice))
 
+const isTrouble = (s: ItemSet) => s.role === 'issues' || s.role === 'risks'
+const workIn = (atlas: Atlas) => usable(atlas).find((s) => s.role === 'programmes')
+/** The marked sets, and the projects: a map with risks also tells which of them no project works on. */
+export function setsBehind(atlas: Atlas, choice: unknown): ItemSet[] {
+  const sets = markedSets(atlas, choice)
+  const work = sets.some(isTrouble) ? workIn(atlas) : undefined
+  return work && !sets.includes(work) ? [...sets, work] : sets
+}
+
 /** The choice of what the marks stand for. A model without a list has no choice. */
 export function markParam({ atlas }: Pick<Data, 'atlas'>): Param[] {
   const sets = usable(atlas)
@@ -418,8 +427,8 @@ export class Marks {
    */
   private unsolved() {
     const { c } = this
-    const troubles = this.kinds.filter((k) => k.set.role === 'issues' || k.set.role === 'risks')
-    const work = usable(c.atlas).find((s) => s.role === 'programmes')
+    const troubles = this.kinds.filter((k) => isTrouble(k.set))
+    const work = workIn(c.atlas)
     if (!troubles.length || !work) return
     const { full } = c.atlas
     const lowest = (set: ItemSet) =>
