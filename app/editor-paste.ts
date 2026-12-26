@@ -4,6 +4,7 @@ import type { CapabilityInput, CapabilityNode, Edit, ModelInput } from '@trohde/
 import { nameKey, namesIn } from './editor-data.js'
 import type { Column, Sheet } from './editor-data.js'
 import { Links, wayOf } from './editor-links.js'
+import type { Place } from './editor-links.js'
 
 /** The cells of a text: a tab between cells, and quotes round a cell with a line break in it. */
 export function readCells(text: string): string[][] {
@@ -66,6 +67,10 @@ export interface Line {
   name: string
   level: number
   cells: string[]
+  /** The place of the line in the clipboard. */
+  at?: number
+  /** What the cell with the links means: other lines, or names that are not in the clipboard. */
+  needs?: { at?: number; text: string; delay?: number }[]
 }
 export interface Pasted {
   lines: Line[]
@@ -78,6 +83,8 @@ export interface Pasted {
   titles?: string[]
   /** The reader of the library made the numbers, so they have a point before the decimals. */
   point?: boolean
+  /** The cell with the links of `needs`. */
+  links?: number
   /** Rows with values and without a name. */
   lost: number
 }
@@ -182,7 +189,7 @@ export function readTree(
   const lines: Line[] = []
   const sets = Object.entries(model.sets ?? {})
   const keys = [...Object.keys(model.measures ?? {})]
-  const walk = (list: readonly CapabilityInput[], level: number) => {
+  const walk = (list: readonly CapabilityInput[], level: number, parent?: Place) => {
     for (const { id, name, children, ...values } of list) {
       const cells: string[] = []
       for (const [k, v] of Object.entries(values)) {
@@ -190,12 +197,15 @@ export function readTree(
         if (!keys.includes(k)) keys.push(k)
         cells[keys.indexOf(k)] = Array.isArray(v) ? v.join(' ') : String(v)
       }
-      lines.push({ name: name ?? '', level, cells })
+      const place: Place = { id: id ?? '', name: name ?? '', parent }
+      lines.push({ name: place.name, level, cells, at: lines.length })
       own.push(id)
-      walk(children ?? [], level + 1)
+      if (id !== undefined) places.set(id, { ...place, at: lines.length - 1 })
+      walk(children ?? [], level + 1, place)
     }
   }
   const own: (string | undefined)[] = []
+  const places = new Map<string, Place & { at: number }>()
   walk(model.roots, 1)
   sets.forEach(([, set], i) => {
     const names = namesIn(set)
@@ -204,15 +214,25 @@ export function readTree(
       if (list) lines[k].cells[keys.length + i] = list.join('; ')
     })
   })
-  // The reader makes links of a column such as `Needs`. Here, they are names in a cell again.
+  // The reader makes links of a column such as `Needs`. Here, they are names in a cell again. Two lines can have one
+  // name, and each gets a new id in the model. So each link also keeps the line that it goes to.
+  const linked = keys.length + sets.length
   if (model.links?.length) {
-    const net = new Links(
-      own.flatMap((id, i) => (id === undefined ? [] : [{ id, name: lines[i].name }])),
-      model.links,
-    )
-    own.forEach((id, k) => {
-      if (id !== undefined) lines[k].cells[keys.length + sets.length] = net.texts('needs', id).join('; ')
-    })
+    const net = new Links(places.values(), model.links)
+    for (const id of places.keys()) {
+      const needs = net.of('needs', id).map((e) => {
+        const at = places.get(e.id)?.at
+        return {
+          ...(at !== undefined && { at }),
+          text: net.text(e),
+          ...(e.delay !== undefined && { delay: e.delay }),
+        }
+      })
+      if (!needs.length) continue
+      const line = lines[places.get(id)!.at]
+      line.needs = needs
+      line.cells[linked] = needs.map((n) => n.text).join('; ')
+    }
   }
   const heads = [
     ...keys.map((k) => [k, model.measures?.[k]?.label ?? k]),
@@ -254,8 +274,23 @@ export function readTree(
     titles: heads.map(([, label]) => label),
     levels: Math.max(...lines.map((l) => l.level)),
     point: true,
+    ...(model.links?.length && { links: linked }),
     lost: 0,
   }
+}
+
+/**
+ * The cell with the links of a line, for the capabilities that the lines became. `ids` has them by the place of the
+ * line. The text of another cell stays as it is.
+ */
+export function linkText(p: Pasted, line: Line, k: number, links: Links, ids: ReadonlyMap<number, string>) {
+  if (k !== p.links || !line.needs) return line.cells[k]
+  return line.needs
+    .map(({ at, text, delay }) => {
+      const id = at === undefined ? undefined : ids.get(at)
+      return id === undefined ? text : links.text({ id, ...(delay !== undefined && { delay }) })
+    })
+    .join('; ')
 }
 
 /** Lines as capabilities with children. */

@@ -26,7 +26,7 @@ import {
 } from './editor-data.js'
 import type { Column, Condition, Sheet } from './editor-data.js'
 import { linkForm } from './editor-links.js'
-import { newLines } from './editor-paste.js'
+import { linkText, newLines } from './editor-paste.js'
 import type { Line, Match, Pasted } from './editor-paste.js'
 import { Suggest } from './editor-parts.js'
 
@@ -699,6 +699,12 @@ export function conditionPanel(
 
 // Paste lines with names --------------------------------------------------------------------------------
 
+/** A cell with links of a capability of the model, where one goes to a capability that is new. */
+export interface Later {
+  id: string
+  line: number
+  cell: number
+}
 interface PasteDialog {
   sheet: Sheet
   columns: readonly Column[]
@@ -706,7 +712,14 @@ interface PasteDialog {
   matches: readonly Match[]
   place: CapabilityNode
   /** `extra`: also add the names that the model does not have. */
-  set: (edits: Edit[], columns: (Column | null)[], label: string, note: string, extra: boolean) => void
+  set: (
+    edits: Edit[],
+    columns: (Column | null)[],
+    label: string,
+    note: string,
+    extra: boolean,
+    later: Later[],
+  ) => void
   add: (lines: Line[], columns: (Column | null)[]) => void
   back: () => void
 }
@@ -747,15 +760,25 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
     sheet,
     found.map((f) => f.n.id),
   )
+  const ids = new Map(found.map((f) => [f.line, f.n.id]))
+  const textOf = (line: number, k: number) => linkText(pasted, pasted.lines[line], k, sheet.links, ids)
+  /** True for a link to a line that the model gets with the same change. */
+  const waits = (line: number, k: number) =>
+    extra.checked &&
+    k === pasted.links &&
+    !!pasted.lines[line].needs?.some((x) => x.at !== undefined && !matches[x.at].nodes.length)
   const values = () => {
     let bad = 0
     let two = ''
     const kept = new Set<string>()
     const edits = new Map<string, Edit[]>()
+    const later = new Map<string, Later>()
     for (const { n, line } of found)
-      pasted.lines[line].cells.forEach((text, k) => {
+      pasted.lines[line].cells.forEach((_, k) => {
         const c = map[k]
+        const text = textOf(line, k)
         if (!c || !text) return
+        if (c.kind === 'link' && waits(line, k)) return void later.set(n.id, { id: n.id, line, cell: k })
         const to = read(sheet, c, text, commaAt(c, k), n.id)
         if (!to.ok) return void bad++
         if (c.type === 'number' && !sure) two ||= twoWays(text, to.value)
@@ -766,20 +789,27 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
         else if (groups.has(n.id) && sheet.own(c, n) === undefined) kept.add(n.id)
         else edits.set(key, put(sheet, c, n.id, to.value))
       })
-    const count = new Set([...edits.keys()].map((k) => k.split('\n')[0])).size
-    return { edits: [...edits.values()].flat(), bad, two, kept: kept.size, count }
+    const count = new Set([...[...edits.keys()].map((k) => k.split('\n')[0]), ...later.keys()]).size
+    return {
+      edits: [...edits.values()].flat(),
+      later: [...later.values()],
+      bad,
+      two,
+      kept: kept.size,
+      count,
+    }
   }
   const says = el('p', { class: 'ed-says', role: 'status' })
   const go = el('button', { type: 'button', class: 'solid' }, 'Set the values')
   const extra = el('input', { type: 'checkbox', onchange: () => update() })
   const update = () => {
-    const { edits, bad, two, kept, count } = values()
+    const { bad, two, kept, count } = values()
     const doubles = new Set(used().map((c) => c.key)).size < used().length
     says.textContent = doubles
       ? 'Two columns go to the same place. Change one of them.'
       : !used().length
         ? 'Choose where the values go, above the columns.'
-        : (edits.length
+        : (count
             ? capabilities(count) + (count === 1 ? ' gets' : ' get') + ' new values'
             : 'All values are in the model already') +
           (kept ? '. ' + keepCalculated(kept) : '') +
@@ -791,17 +821,18 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
             : '') +
           (two && '. ' + two) +
           '.'
-    go.disabled = doubles || !(edits.length || extra.checked)
+    go.disabled = doubles || !(count || extra.checked)
     // A value that does not fit is red, so the user finds it.
-    for (const [cell, text, k] of shown) {
+    for (const [cell, line, k] of shown) {
       const c = map[k]
-      const to = c && text ? read(sheet, c, text, commaAt(c, k)) : null
+      const text = textOf(line, k)
+      const to = c && text && !waits(line, k) ? read(sheet, c, text, commaAt(c, k)) : null
       cell.className = to && !to.ok ? 'bad' : c ? '' : 'out'
       cell.title = to && !to.ok ? to.why : ''
     }
   }
   const known = one > 0 && cells > 0
-  const shown: [HTMLElement, string, number][] = []
+  const shown: [cell: HTMLElement, line: number, k: number][] = []
   const head = cells
     ? el(
         'tr',
@@ -883,7 +914,7 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
               ...map.map((_, k) => {
                 const text = pasted.lines[m.line].cells[k] ?? ''
                 const cell = el('td', {}, text)
-                shown.push([cell, text, k])
+                shown.push([cell, m.line, k])
                 return cell
               }),
             ),
@@ -932,7 +963,7 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
     ),
   )
   go.addEventListener('click', () => {
-    const { edits, bad, count } = values()
+    const { edits, later, bad, count } = values()
     box.close()
     const list = used()
     const label =
@@ -945,7 +976,7 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
       (count === 1 ? ' has' : ' have') +
       ' new values' +
       (bad ? '. ' + plural(bad, 'cell') + ' did not fit' : '')
-    set(edits, map, edits.length ? label : '', edits.length ? note : '', extra.checked)
+    set(edits, map, count ? label : '', count ? note : '', extra.checked, later)
   })
   if (known) update()
   else if (!cells)

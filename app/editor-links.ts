@@ -3,7 +3,7 @@ import type { Edit, LinkInput } from '@trohde/capviz'
 
 /** What a capability needs, or what it supplies. */
 export type Way = 'needs' | 'feeds'
-interface Place {
+export interface Place {
   id: string
   name: string
   parent?: Place | null

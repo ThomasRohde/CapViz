@@ -369,6 +369,41 @@ test('a pasted sheet with links, also with the names of new capabilities', () =>
   )
 })
 
+test('a pasted tree with equal names keeps its links, with the new ids of the model', () => {
+  const sheet = open('small-city')
+  const t = paste.readTree(
+    [
+      ...[
+        'Domain\tCapability\tNeeds',
+        'Sales\tOffers\tCare / Booking (4 h); Roads (1 h)',
+        'Sales\tBooking\t',
+      ],
+      ...['Care\tBooking\t', 'Care\tCare\tSales / Booking'],
+    ].join('\n'),
+    sheet,
+    data.columnsOf(sheet.atlas),
+    [],
+  )
+  const { edits, ids } = paste.addLines(sheet, t.lines, null, 0)
+  const net = sheet.links.and(t.lines.map((l, i) => ({ id: ids[i], name: l.name })))
+  const own = new Map(t.lines.map((l, i) => [l.at, ids[i]]))
+  const at = (name, n = 0) => t.lines.flatMap((l, i) => (l.name === name ? [i] : []))[n]
+  const needs = (i) => paste.linkText(t, t.lines[i], t.links, net, own)
+  // A person reads the names. The reader of the cell gets exactly the right one.
+  assert.equal(t.lines[at('Offers')].cells[t.links], 'Care / Booking (4 h); Roads (1 h)')
+  const offers = net.read(needs(at('Offers')).split('; ')[0], 'needs', ids[at('Offers')])
+  assert.deepEqual(net.edits('needs', ids[at('Offers')], offers.value), [
+    { do: 'link', from: ids[at('Booking', 1)], to: ids[at('Offers')], values: { delay: 4 } },
+  ])
+  const care = net.read(needs(at('Care', 1)), 'needs', ids[at('Care', 1)])
+  assert.deepEqual(net.edits('needs', ids[at('Care', 1)], care.value), [
+    { do: 'link', from: ids[at('Booking')], to: ids[at('Care', 1)] },
+  ])
+  assert.equal(edits.length, 2)
+  // Roads is not in the clipboard, so its name finds it in the model.
+  assert.match(needs(at('Offers')), /; Roads \(1 h\)$/)
+})
+
 test('the links of each sample come back as the same links from their text', () => {
   for (const name of ['retail-bank', 'electricity-grid', 'universal-bank']) {
     const sheet = open(name)
