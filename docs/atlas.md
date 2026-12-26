@@ -34,7 +34,7 @@ The data stays in this browser. Atlas does not send it to a server.
 
 ## Change the model
 
-Select **Edit**. The grid stands below the view, so you see what a change does.
+Select **Edit**. The grid stands beside the view, so you see what a change does.
 
 - **Values.** Type in a cell, and press Enter. `2,5` and `2.5` are the same number. A wrong text stays in the cell, with the reason, and the old value stays in the model.
 - **Many cells.** Copy and paste a block between Atlas and Excel. Select many rows, and set one value for all of them.
@@ -42,7 +42,7 @@ Select **Edit**. The grid stands below the view, so you see what a change does.
 - **Columns.** Add one, give it another name, or say what it means to the views. For a number, you can give the scale and [the limits for the colours](library.md#limits-for-red-amber-and-green).
 - **Find rows.** Sort by a column, filter it, or show only the rows without a value.
 
-Each change has an undo with Ctrl+Z, also after you close the editor. Press `?` in the grid to see all keys.
+Each change has an undo with Ctrl+Z, also after you close the editor.
 
 **Check** beside the grid lists what a careful colleague would find: missing values, equal names, one owner in two forms, a value outside its scale, a review of long ago, and links that go in a circle. Select a line to see its rows. Many of them have a repair, and you see what it changes before you accept it. When a thing is correct as it is, tell Atlas to leave it out.
 

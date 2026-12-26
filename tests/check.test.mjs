@@ -76,7 +76,7 @@ function repair(model, key, where = '') {
 test('the samples have no fault, and each advice about them is true', () => {
   const old = 'date-old:assessed'
   const expected = {
-    airline: ['many-owners:owner'],
+    airline: ['many-owners:owner', 'date-old:Assessed'],
     'city-hospital': ['date-old:reviewed'],
     'electricity-grid': [old],
     insurer: [old],
