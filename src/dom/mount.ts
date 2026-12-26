@@ -18,7 +18,7 @@ import { Controls } from './controls.js'
 import { toPng } from './files.js'
 import type { PngOptions } from './files.js'
 import { flight, inside, windowOn } from './fly.js'
-import { movement } from './morph.js'
+import { canMove, movement } from './morph.js'
 import type { Movement } from './morph.js'
 import { create, patch } from './patch.js'
 import { Path } from './path.js'
@@ -493,7 +493,7 @@ export class Mounted {
       const svg = create(mark) as SVGSVGElement
       svg.classList.add('cv-new')
       this.stage.querySelector('.cv-empty')?.remove()
-      if (old && time > 0) {
+      if (old && time > 0 && canMove(old, svg)) {
         old.querySelector('.cv-rings')?.remove()
         old.classList.replace('cv-new', 'cv-old')
         this.stage.append(svg)

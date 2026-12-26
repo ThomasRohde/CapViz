@@ -115,6 +115,36 @@ try {
   // The next key begins a new question, also when it is the key that goes to the field.
   await page.keyboard.type('/pay')
   assert.equal(await page.inputValue('#ask'), 'pay')
+
+  // From level 2 to all 2,230 boxes and back, each step is there in a second -----------------------------
+  await page.goto(
+    page.url().replace(/#.*/, '') +
+      '#view=map&model=' +
+      (await page.evaluate(() => window.atlasApp.work.id)),
+  )
+  await page.waitForFunction(
+    () => window.atlasApp?.stage.atlas.total === 3073 && !window.atlasApp.stage.look.where,
+  )
+  await page.waitForFunction(() => !document.querySelector('.cv-old'))
+  const step = (label) =>
+    page.evaluate(async (name) => {
+      const start = performance.now()
+      document.querySelector(`#stage-a button[aria-label="${name}"]`).click()
+      await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)))
+      const time = performance.now() - start
+      while (document.querySelector('.cv-old')) await new Promise((done) => setTimeout(done, 50))
+      return [Math.round(time), Math.round(performance.now() - start)]
+    }, label)
+  const times = []
+  for (const label of [...Array(3).fill('Show one level more'), ...Array(3).fill('Show one level less')])
+    times.push(await step(label))
+  assert.match(await page.locator('#stage-a').textContent(), /at level 2 of 5/)
+  console.log('Each level, ms: ' + times.map((t) => t[1]).join(', '))
+  // The first and the last step move their boxes, which takes a second more.
+  assert.ok(
+    times.slice(1, 5).every(([, end]) => end < 1500),
+    JSON.stringify(times),
+  )
   assert.deepEqual(errors, [])
   console.log('Verified the map with only the found capabilities, its page, and the rows')
 } finally {
