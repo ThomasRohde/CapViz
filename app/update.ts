@@ -44,6 +44,7 @@ interface LastFile {
   codes?: Record<string, string>
   /** What the user decided about the columns of the file, so that the next file does not ask again. */
   columns?: Session['columns']
+  sets?: Session['sets']
   units?: Session['units']
 }
 interface Base extends Partial<Omit<LastFile, 'version'>> {
@@ -142,6 +143,8 @@ interface Session {
   answers: PairAnswer[]
   touched: Map<string, boolean>
   columns: Record<string, string | null>
+  /** The same for the lists, such as the owners. */
+  sets: Record<string, string | null>
   /** For a column of the file in another unit, the number that Atlas divides it by. */
   units: Record<string, number>
   done: (taken: boolean) => void
@@ -387,6 +390,7 @@ export class Update {
         answers: [],
         touched: new Map(),
         columns: {},
+        sets: {},
         units: {},
         done,
       })
@@ -415,15 +419,21 @@ export class Update {
   private again() {
     const { session, base } = this
     if (!session || !base) return
-    const known = (id: string | null) => id === null || this.mine.measures.has(id)
-    const columns = Object.entries(base.columns ?? {}).filter(
-      ([k, id]) =>
-        !Object.hasOwn(session.columns, k) && known(id) && this.plan.columns.some((c) => c.file === k),
-    )
-    if (columns.length) {
-      Object.assign(session.columns, Object.fromEntries(columns))
-      this.think()
-    }
+    let more = false
+    for (const [part, kind, has] of [
+      ['columns', 'attribute', this.mine.measures],
+      ['sets', 'set', this.mine.sets],
+    ] as const)
+      for (const [k, to] of Object.entries(base[part] ?? {}))
+        if (
+          !Object.hasOwn(session[part], k) &&
+          (to === null || has.has(to)) &&
+          this.plan.columns.some((c) => c.kind === kind && c.file === k)
+        ) {
+          session[part][k] = to
+          more = true
+        }
+    if (more) this.think()
     // The file can have the unit of the model now. So Atlas looks at the numbers, and not only at the last answer.
     const units = this.plan.questions.flatMap((q) => {
       if (q.kind !== 'scale') return []
@@ -464,11 +474,12 @@ export class Update {
 
   /** Make the plan again, for example after an answer. The ticks of the user stay. */
   private think() {
-    const { theirs, answers, touched, columns, units } = this.session!
+    const { theirs, answers, touched, columns, sets, units } = this.session!
     this.plan = planUpdate(this.work.model, theirs, {
       ...(this.base && { base: this.base.model, codes: this.base.codes }),
       pairs: answers,
       columns,
+      sets,
       units,
       unread: unread(this.session!.origin.source),
       rows: !!this.session!.origin.source?.reading,
@@ -1209,38 +1220,48 @@ export class Update {
     const { origin, columns } = this.session!
     const list = plan.scope.kind === 'list'
     const parts: Node[] = []
-    const own = [...this.mine.measures.values()]
-    const pairs = plan.columns.filter((q) => q.kind === 'attribute')
-    const left = Object.entries(columns).filter(([, v]) => v === null)
-    // In a full file, only the columns with another name in the model are interesting.
-    const other = pairs.filter((q) => list || q.new || q.file !== q.mine)
-    if (other.length || left.length)
-      parts.push(
-        el(
-          'div',
-          { class: 'up-columns' },
-          ...[
-            ...other.map((q) => [q.file, q.new ? '' : q.mine] as const),
-            ...left.map(([k]) => [k, null] as const),
-          ].map(([file, to]) => {
-            const pick = el(
-              'select',
-              {
-                onchange: () => {
-                  columns[file] =
-                    pick.value === '-' ? null : pick.value === '+' ? file : pick.value.slice(1)
-                  this.redo()
-                },
-              },
-              el('option', { value: '+' }, 'a new column'),
-              ...own.map((m) => el('option', { value: '=' + m.id }, m.label)),
-              el('option', { value: '-' }, 'nothing, leave it out'),
-            )
-            pick.value = to === null ? '-' : to ? '=' + to : '+'
-            return el('label', {}, el('b', {}, file), ' in the file goes to ', pick)
-          }),
-        ),
+    const { theirs, sets } = this.session!
+    /** Where a column or a list of the file goes. The user can choose another one. */
+    const goes = (
+      file: string,
+      heading: string,
+      to: string | null,
+      isNew: boolean,
+      own: Iterable<{ id: string; label: string }>,
+      [answers, word]: [Record<string, string | null>, string],
+    ) => {
+      const pick = el(
+        'select',
+        {
+          onchange: () => {
+            answers[file] = pick.value === '-' ? null : pick.value === '+' ? file : pick.value.slice(1)
+            this.redo()
+          },
+        },
+        el('option', { value: '+' }, 'a new ' + word),
+        ...[...own].map((m) => el('option', { value: '=' + m.id }, m.label)),
+        el('option', { value: '-' }, 'nothing, leave it out'),
       )
+      pick.value = to === null ? '-' : isNew ? '+' : '=' + to
+      return el('label', {}, el('b', {}, heading), ' in the file goes to ', pick)
+    }
+    const measures = [...this.mine.measures.values()],
+      lists = [...this.mine.sets.values()]
+    // In a full file, only the columns with another name in the model are interesting.
+    const rows = plan.columns.flatMap((q) => {
+      if (q.kind === 'set')
+        return (q.new ? lists.length : q.heading !== q.label)
+          ? [goes(q.file, q.heading!, q.mine, q.new, lists, [sets, 'list'])]
+          : []
+      return list || q.new || q.file !== q.mine
+        ? [goes(q.file, q.file, q.mine, q.new, measures, [columns, 'column'])]
+        : []
+    })
+    for (const [k, to] of Object.entries(columns))
+      if (to === null) rows.push(goes(k, k, null, false, measures, [columns, 'column']))
+    for (const [k, to] of Object.entries(sets))
+      if (to === null) rows.push(goes(k, theirs.sets?.[k]?.label ?? k, null, false, lists, [sets, 'list']))
+    if (rows.length) parts.push(el('div', { class: 'up-columns' }, ...rows))
     const { source } = origin
     const choose = (q: Question, choice: string) => void this.reread((s) => s.answer(q, choice))
     // The user already decided if the capability at the top is a domain.
@@ -1808,6 +1829,7 @@ export class Update {
         kept = !own
         // An answer about a column that this file does not have counts for a later one.
         const columns = { ...this.base?.columns, ...session.columns }
+        const sets = { ...this.base?.sets, ...session.sets }
         const units = { ...this.base?.units, ...session.units }
         mark = {
           version: v.id,
@@ -1815,6 +1837,7 @@ export class Update {
           at: now,
           ...(Object.keys(plan.codes).length && { codes: { ...this.base?.codes, ...plan.codes } }),
           ...(Object.keys(columns).length && { columns }),
+          ...(Object.keys(sets).length && { sets }),
           ...(Object.keys(units).length && { units }),
         }
       }

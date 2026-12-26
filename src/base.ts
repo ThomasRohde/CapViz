@@ -74,6 +74,7 @@ export type {
   HoldReason,
   Merged,
   PlaceName,
+  PlanColumn,
   PlannedChange,
   PlanQuestion,
   PlanScope,

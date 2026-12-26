@@ -145,6 +145,19 @@ export interface PlanScope {
   unknown: PlaceName[]
 }
 
+/** A column of the file, and where it goes. */
+export interface PlanColumn {
+  kind: 'attribute' | 'set'
+  /** The attribute or the set of the file. */
+  file: string
+  /** The attribute or the set of the model. */
+  mine: string
+  label: string
+  /** For a set, its label in the file. */
+  heading?: string
+  new: boolean
+}
+
 export interface UpdatePlan {
   /** True when CapViz knows the last file, so it can tell the changes of the person from those of the file. */
   based: boolean
@@ -154,7 +167,7 @@ export interface UpdatePlan {
   /** What a person must know, such as a column that is not in the file. */
   notes: string[]
   /** Each column of the file, and the attribute or the set of the model that it goes to. */
-  columns: { kind: 'attribute' | 'set'; file: string; mine: string; label: string; new: boolean }[]
+  columns: PlanColumn[]
   ids: Matches['ids']
   /** The file with the ids of the model. After the update, `nextBase` makes the base for the next one from it. */
   file: ModelInput
@@ -180,6 +193,8 @@ export interface UpdateOptions {
   whole?: boolean
   /** For a column of the file, the attribute of the model that it goes to. `null` leaves the column out. */
   columns?: Readonly<Record<string, string | null>>
+  /** The same for the sets of the file, such as the owners. */
+  sets?: Readonly<Record<string, string | null>>
   /**
    * For a column of the file in another unit, the number that CapViz divides its values by. Then they have the
    * unit of the model.
@@ -620,28 +635,38 @@ class Planner {
 
     const ours = mine.model.sets ?? {},
       sets = theirs.model.sets ?? {}
-    const roleOf = (id: string, s: SetInput) => s.role ?? guessRole(id, s.label, setRoles)
-    const names = (s: SetInput) => new Set((s.items ?? []).map((i) => nameKey(itemName(i))))
+    const lists = Object.entries(sets).filter(([, s]) => Array.isArray(s?.items))
     const taken = new Set<string>()
-    for (const [id, s] of Object.entries(sets)) {
-      if (!Array.isArray(s?.items)) continue
-      const free = Object.entries(ours).filter(([o, q]) => !taken.has(o) && Array.isArray(q?.items))
-      const same =
-        free.find(([o]) => o === id) ??
-        free.find(([o, q]) => plain(setLabel(o, q)) === plain(setLabel(id, s))) ??
-        free.find(([o, q]) => {
-          const r = roleOf(id, s)
-          if (!r || roleOf(o, q) !== r || Object.hasOwn(sets, o)) return false
-          if (free.filter(([o2, q2]) => roleOf(o2, q2) === r).length > 1) return false
-          const a = names(q),
-            b = names(s)
-          return [...b].filter((n) => a.has(n)).length >= Math.min(a.size, b.size) * 0.3
-        })
-      let to = same?.[0] ?? id
-      if (!same) for (let i = 2; Object.hasOwn(ours, to); i++) to = id + '-' + i
+    const pair = (id: string, to: string, isNew = false) => {
       taken.add(to)
       this.setKeys.set(id, to)
-      this.columns.push({ kind: 'set', file: id, mine: to, label: setLabel(to, ours[to] ?? s), new: !same })
+      const s = sets[id]
+      const heading = setLabel(id, s)
+      const label = setLabel(to, get(ours, to) ?? s)
+      this.columns.push({ kind: 'set', file: id, mine: to, label, heading, new: isNew })
+    }
+    const without = new Set<string>()
+    for (const [id] of lists) {
+      const to = get(options.sets, id)
+      if (to === null) without.add(id)
+      else if (to !== undefined && !taken.has(to)) pair(id, to, !Object.hasOwn(ours, to))
+    }
+    const free = () => Object.entries(ours).filter(([o, q]) => !taken.has(o) && Array.isArray(q?.items))
+    const ways: ((id: string, s: SetInput) => string | undefined)[] = [
+      (id) => free().find(([o]) => o === id)?.[0],
+      (id, s) => free().find(([o, q]) => plain(setLabel(o, q)) === plain(setLabel(id, s)))?.[0],
+      (id, s) => this.sameList(id, s, free()),
+    ]
+    for (const find of options.exact ? ways.slice(0, 1) : ways)
+      for (const [id, s] of lists) {
+        const to = this.setKeys.has(id) || without.has(id) ? undefined : find(id, s)
+        if (to !== undefined) pair(id, to)
+      }
+    for (const [id] of lists) {
+      if (this.setKeys.has(id) || without.has(id)) continue
+      let to = id
+      for (let i = 2; Object.hasOwn(ours, to); i++) to = id + '-' + i
+      pair(id, to, true)
     }
 
     if (options.whole) for (const k of own.keys()) if (!used.has(k)) this.keys.set(k, k)
@@ -657,13 +682,13 @@ class Planner {
           '. ' +
           (lost.reduce((a, [, n]) => a + n, 0) === 1 ? 'This value stays' : 'These values stay'),
       )
-    const without = Object.entries(ours).filter(([k, s]) => !taken.has(k) && s?.items?.length)
-    if (without.length)
+    const others = Object.entries(ours).filter(([k, s]) => !taken.has(k) && s?.items?.length)
+    if (others.length)
       this.notes.push(
-        'The file says nothing about ' +
-          listed(without.map(([k, s]) => setLabel(k, s))) +
+        (without.size ? 'Nothing from the file goes to ' : 'The file says nothing about ') +
+          listed(others.map(([k, s]) => setLabel(k, s))) +
           '. ' +
-          (without.length === 1 ? 'This list stays as it is' : 'These lists stay as they are'),
+          (others.length === 1 ? 'This list stays as it is' : 'These lists stay as they are'),
       )
     if (mine.model.links?.length && !theirs.model.links?.length)
       this.notes.push(
@@ -672,6 +697,37 @@ class Planner {
           ' of the model ' +
           (mine.model.links.length === 1 ? 'stays' : 'stay'),
       )
+  }
+
+  /** The list of the model with other words above it, such as `Accountable` for `Capability owner`. */
+  private sameList(id: string, s: SetInput, free: [string, SetInput][]) {
+    const words = (n: string) => nameKey(n).split(' ').sort().join(' ')
+    const on = (set: SetInput) =>
+      new Map([...namesOn(set)].map(([c, all]) => [c, all.map(words).sort().join('\n')]))
+    const theirs = on(s)
+    const known = new Set(s.items.map((i) => words(itemName(i))))
+    const role = (id: string, s: SetInput) => s.role ?? guessRole(id, s.label, setRoles)
+    let best: { to: string; part: number } | undefined
+    for (const [o, q] of free) {
+      const ours = on(q)
+      let hit = 0,
+        all = 0
+      for (const [m, t] of this.to) {
+        const [a, b] = [ours.get(m.id), theirs.get(t.id)]
+        if (a === undefined || b === undefined) continue
+        all++
+        if (a === b) hit++
+      }
+      const part = all > 2 ? hit / all : 0
+      if (part > 0.5 && part > (best?.part ?? 0)) best = { to: o, part }
+    }
+    if (best) return best.to
+    // The names can be the same when most of them have another place now.
+    const r = role(id, s)
+    const [one, ...more] = r ? free.filter(([o, q]) => role(o, q) === r) : []
+    if (!one || more.length) return undefined
+    const common = one[1].items.filter((i) => known.has(words(itemName(i)))).length
+    return common >= Math.max(1, Math.min(one[1].items.length, known.size) * 0.3) ? one[0] : undefined
   }
 
   /** The file, with the ids, the attributes and the sets of the model. */
@@ -1332,9 +1388,11 @@ class Planner {
         })
         continue
       }
-      // Another way to write the same label is not a change.
+      // The heading of a table is not a new name for the list of the model.
       const facts = this.options.whole ? { ...blank(own), ...about, items: own.items } : { ...about }
-      if (about.label !== undefined && plain(String(about.label)) === plain(label)) delete facts.label
+      const heading = about.label === undefined ? label : String(about.label)
+      const other = this.columns.some((c) => c.kind === 'set' && c.mine === id && c.file !== id)
+      if (other || sameHeading(heading, label)) delete facts.label
       for (const part of this.split(key('set', id), own, facts, base))
         if (part.any)
           this.push({

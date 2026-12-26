@@ -1155,3 +1155,49 @@ test('a table that comes back from Excel has only the changes of the person in i
     planUpdate(before, after, { base: before }).changes.some((c) => c.id === '' && c.kind === 'order'),
   )
 })
+
+test('a list with another heading is the same list when most of its names are the same', () => {
+  const people = ['Lucas Meyer', 'Anna Berg', 'Bo Lund']
+  const model = (owners, change = (n) => n) => ({
+    roots: [
+      {
+        id: 'a',
+        name: 'Sales',
+        children: Array.from({ length: 9 }, (_, i) => ({ id: 'a' + i, name: 'Part ' + i })),
+      },
+    ],
+    sets: {
+      [owners]: {
+        label: owners.replace('-', ' '),
+        role: 'units',
+        items: people.map((name, p) => ({
+          name: change(name),
+          capabilities: Array.from({ length: 9 }, (_, i) => 'a' + i).filter((_, i) => i % 3 === p),
+        })),
+      },
+    },
+  })
+  const mine = freeze(model('Capability-owner'))
+  const other = model('Accountable', (n) => n.split(' ').reverse().join(', ').toUpperCase())
+  other.sets.Accountable.items[0].capabilities = ['a0', 'a3']
+  other.sets.Accountable.items[1].capabilities = ['a1', 'a4', 'a7', 'a6']
+  freeze(other)
+  const plan = planUpdate(mine, other, { base: mine })
+  // The heading is not a change of the file, and also not one of the person.
+  assert.deepEqual(
+    plan.changes.map((c) => [c.kind, c.id, c.from.join(), c.to.join(), c.by]),
+    [['list', 'a6', 'Lucas Meyer', 'Anna Berg', 'file']],
+  )
+  assert.deepEqual(
+    plan.columns.map((c) => [c.file, c.mine, c.heading, c.new]),
+    [['Accountable', 'Capability-owner', 'Accountable', false]],
+  )
+  assert.deepEqual(planUpdate(applyPlan(mine, plan), other, { base: nextBase(mine, plan) }).changes, [])
+  // The person can say that it is another list, or leave it out.
+  const apart = planUpdate(mine, other, { base: mine, sets: { Accountable: 'Accountable' } })
+  assert.deepEqual(
+    apart.changes.map((c) => c.kind + ' ' + c.id),
+    ['set Accountable'],
+  )
+  assert.deepEqual(planUpdate(mine, other, { base: mine, sets: { Accountable: null } }).changes, [])
+})
