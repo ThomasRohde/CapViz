@@ -38,7 +38,8 @@ work.merge = (base, mine, theirs) => {
   if (!base) return safeMerge(base, mine, theirs)
   const { model, conflicts } = mergeModels(base, mine, theirs)
   return {
-    model,
+    // Each side can remove what the other one left. Then there is no model with both changes.
+    model: model.roots?.length ? model : null,
     conflicts: conflicts.map((c) => ({
       name: c.label ? c.name + ', ' + c.label : c.name,
       mine: inText(c.from),

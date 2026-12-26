@@ -981,6 +981,27 @@ test('no change of a list, a link or a column goes without a word when two peopl
   assert.equal(merges, 1500)
 })
 
+test('two systems with almost the same name stay two when one of them goes away', () => {
+  const model = (...items) =>
+    freeze({
+      sets: { s: { role: 'systems', items } },
+      roots: ['a', 'b'].map((id) => ({ id, name: 'Part ' + id })),
+    })
+  const one = (cost, ...capabilities) => ({ id: 'x', name: 'Salesforce', cost, capabilities })
+  const two = { id: 'y', name: 'Sales force', cost: 20, capabilities: ['a'] }
+  const base = model(one(10, 'a'), two)
+  for (const other of [one(30, 'a'), one(10, 'a', 'b')])
+    for (const [mine, theirs, items] of [
+      [model(two), model(other, two), [two]],
+      [model(other, two), model(two), [other, two]],
+    ]) {
+      const { model: out, conflicts } = mergeModels(base, mine, theirs)
+      assert.equal(conflicts.length, 1)
+      assert.deepEqual(out.sets.s.items, items)
+    }
+  assert.deepEqual(mergeModels(base, model(two), base).model.sets.s.items, [two])
+})
+
 test('a journey that comes two times to one capability keeps the visit that each person left', () => {
   const [start, finish] = ['Start', 'Finish'].map((stage) => ({ capability: 'a', stage }))
   const model = (...capabilities) =>

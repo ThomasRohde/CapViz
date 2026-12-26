@@ -435,6 +435,12 @@ try {
   await named(quiet, 'pricing', winner)
   await named(asked, 'pricing', winner)
   assert.ok((await versions(page)).includes('The state in the other tab'))
+  // Each side removes one of two domains. The two do not become a model without a capability.
+  const none = await page.evaluate(() => {
+    const [a, b] = ['a', 'b'].map((id) => ({ id, name: 'Domain ' + id }))
+    return window.atlasApp.work.merge({ roots: [a, b] }, { roots: [a] }, { roots: [b] }).model
+  })
+  assert.equal(none, null)
   // One tab does not hear the other one in time. It removes a version and learns to read a file, and nothing is lost.
   await saved(tab)
   await tab.evaluate(() => (window.atlasApp.work.hear = async () => {}))

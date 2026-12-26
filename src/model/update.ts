@@ -1904,11 +1904,12 @@ class Planner {
 
   /**
    * Names of the last file that the person made one with another name, such as `Sales force` with `Salesforce`.
-   * The file still has the old name, and that is not news. The answer has the thing of the model for each one.
+   * The file still has the old name, and that is not news. The answer has the thing of the model for each one. In two
+   * full states of one model, the ids already say what went away, so nobody has to guess.
    */
   private folded(own: SetInput, base: SetInput | undefined) {
     const out = new Map<string, ItemInput>()
-    if (!base) return out
+    if (!base || this.states) return out
     const words = new Set(own.items.map((i) => nameKey(itemName(i))))
     const ids = new Set(own.items.map(itemKey))
     for (const b of base.items) {
