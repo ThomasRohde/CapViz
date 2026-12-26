@@ -1,5 +1,6 @@
 import type { Atlas } from '../model/atlas.js'
 import type { ItemSet, Measure, Node } from '../model/types.js'
+import { namesOf } from './ask-names.js'
 import type { Match } from './ask-names.js'
 import {
   capabilitiesOf,
@@ -22,7 +23,7 @@ import {
   writtenIn,
 } from './ask-things.js'
 import type { Amount, Thing, Things } from './ask-things.js'
-import { isQuiet, spelled } from './ask-words.js'
+import { isKnown, isQuiet, spelled, stem } from './ask-words.js'
 import { inside } from './filter-columns.js'
 import { filterOf, find, wordsToFilter } from './filter.js'
 import { listed, many, number } from './say.js'
@@ -129,7 +130,7 @@ function plain(
   full: string[],
 ) {
   let words = spelled(question, full)
-  const low = (s: string) => spelled(s).join(' ')
+  const low = (s: string) => spelled(s, full).join(' ')
   names.forEach((_, k) => {
     const own = raw[k].map(low)
     for (let from = 0; from < words.length; from++) {
@@ -689,6 +690,16 @@ export function leafRows(
   }
 }
 
+/** A list can have one name two times. Then the answer is about both, and it says so. */
+function sameName(list: readonly Thing[], { more }: Things): Thing | undefined {
+  if (list.length < 2) return list[0]
+  return {
+    name: `${list[0].name} (${list.length} ${more})`,
+    leaves: [...new Set(list.flatMap((t) => t.leaves))],
+    items: list.flatMap((t) => t.item ?? []),
+  }
+}
+
 /** The amount of one thing that the question names. */
 function single(
   question: string,
@@ -701,13 +712,20 @@ function single(
   const set = is.kind === 'item' ? is.set : undefined
   const things = set ? itemsOf(set, atlas) : ({ one: 'part', more: 'parts', list: [] } as Things)
   const thing = set
-    ? things.list.find((t) => t.name === nameOf(m))
+    ? sameName(
+        things.list.filter((t) => t.name === nameOf(m)),
+        things,
+      )
     : ((node) => node && { name: node.name, leaves: node.leaves, node })(atlas.find(is.node!.id))
   if (!thing || !thing.leaves.length) return undefined
   const { name } = thing
   // `When does Core banking exit end?`
   if (set && s.has(/\bwhen\b/)) {
-    const kind = dateKind(s, set)
+    const ends =
+      set.role === 'systems' &&
+      s.take(/\bsupport\b/) &&
+      s.take(/\b(?:ends?|stops?|expires?|runs? out|over)\b/)
+    const kind = ends ? 'end' : dateKind(s, set)
     s.drop(verbs)
     if (!kind || kind === 'run' || s.left.length || !dateOf(set, kind) || !dateIn2(thing, kind))
       return undefined
@@ -804,9 +822,34 @@ function single(
   }
   if (set?.role === 'programmes' && new RegExp(money.source).test(s.text)) return undefined
   const a = amountIn(s, { ...things, list: [thing] }, [], atlas, undefined, undefined)
-  if (!a?.measure || a.label.includes('gap')) return undefined
+  if (!a?.measure) return undefined
   s.drop(verbs)
   if (s.left.length) return undefined
+  if (a.label.includes('gap to the target')) {
+    const v = a.of(thing)
+    if (v === undefined) return undefined
+    const target = roleOf(atlas, 'target')!
+    const rows = thing.leaves
+      .flatMap((l) => {
+        const gap = atlas.gap(a.measure!, target, l)
+        return gap === undefined ? [] : [{ id: l.id, name: l.name, values: [round(gap)] }]
+      })
+      .sort((x, y) => y.values[0] - x.values[0])
+    return {
+      text: `The mean gap to the target of ${name} is ${a.says(round(v))}`,
+      nodes: thing.node ? [thing.node.id] : nodesOfThings([thing]),
+      proof: {
+        how: `This is the mean of the ${many(rows.length, 'capability', 'capabilities')} of ${name} with both values: ${inside(target.label)} minus ${inside(a.measure.label)}. A capability above its target counts below zero.`,
+        columns: ['Gap to the target'],
+        rows,
+      },
+      look: lookOf(
+        question,
+        { atlas, things, amount: a, place: thing.node && thing },
+        thing.node ? [] : [thing],
+      ),
+    }
+  }
   const { measure } = a
   const amount = set ? measured(atlas, measure, things) : a
   const v = amount.of(thing)
@@ -988,6 +1031,40 @@ function ownerless(
   }
 }
 
+/** A value in a column of a list, such as the vendor `Litware` of the applications. */
+interface Choice {
+  set: ItemSet
+  /** `vendor Litware`. */
+  says: string
+  words: RegExp
+  label: RegExp
+  items: ReadonlySet<unknown>
+}
+function choiceIn(text: string, atlas: Atlas): Choice | undefined {
+  for (const set of atlas.sets.values())
+    for (const { things } of groupsOf(set, atlas))
+      for (const t of things.list) {
+        const own = spelled(t.name, namesOf(atlas).words)
+        const words = new RegExp(
+          `(?<![\\p{L}\\p{N}])${own.map((w) => w.replace(/[^\p{L}\p{N} ]/gu, '\\$&')).join(' ')}(?![\\p{L}\\p{N}])`,
+          'u',
+        )
+        if (!own.length || t.name.length < 3 || !words.test(text)) continue
+        const label = new RegExp(`\\b(?:${things.one}|${things.more})\\b`, 'g')
+        // `Supported` and `Applications` are usual words too, so they need the name of their column.
+        if (own.every((w) => isQuiet(w) || isKnown(stem(w))) && !label.test(text)) continue
+        label.lastIndex = 0
+        return { set, says: `${things.one} ${t.name}`, words, label, items: new Set(t.items) }
+      }
+  return undefined
+}
+const only2 = (things: Things, { says, items }: Choice): Things => ({
+  ...things,
+  one: `${things.one} with ${says}`,
+  more: `${things.more} with ${says}`,
+  list: things.list.filter((t) => items.has(t.item)),
+})
+
 /** The answer of the table that the question is about, or nothing when it is about something else. */
 export function tableFact(
   question: string,
@@ -1002,7 +1079,11 @@ export function tableFact(
   const without = ownerless(question, text, names, atlas)
   if (without) return without
   const start = () => {
-    const s = new Sentence(text)
+    const chosen = choiceIn(text, atlas)
+    const s = new Sentence(chosen ? text.replace(chosen.words, ' ') : text)
+    if (chosen) s.drop(chosen.label)
+    if (chosen)
+      s.drop(/\b(?:suppl\w+|provide\w*|deliver\w*|made|sold|bought|come|comes|state|status|by|from)\b/g)
     s.drop(extras)
     s.drop(/\b(?:please|us)\b/g)
     return s
@@ -1010,7 +1091,12 @@ export function tableFact(
   if (names.length > 1) return compared(question, start(), names, atlas)
   const [name] = names
   const node = name && name.is.kind !== 'item' ? atlas.find(name.is.node.id) : undefined
-  const kinds = kindsOf(atlas, node)
+  const choice = choiceIn(text, atlas)
+  const kinds = kindsOf(atlas, node).map((k) =>
+    choice && k.things.set === choice.set && !k.things.list[0]?.items
+      ? { ...k, things: only2(k.things, choice) }
+      : k,
+  )
   const s = start()
   // `Not important` and `no owner` choose capabilities, and they are no amounts.
   if (
@@ -1108,6 +1194,28 @@ function overall(question: string, s: Sentence, kinds: readonly Kind[], atlas: A
         rows,
       },
       look: lookOf(question, { atlas, things, amount: capabilitiesOf() }, []),
+    }
+  }
+  // `How many applications come from Litware?`
+  const full = kindOf?.things.set && itemsOf(kindOf.things.set, atlas)
+  if (kindOf && full && full.more !== kindOf.things.more && !kindOf.things.list[0]?.items) {
+    const { list } = kindOf.things
+    s.drop(new RegExp(`\\bhow many (?:different )?(?:${kindOf.words})\\b`))
+    s.drop(verbs)
+    if (s.left.length) return undefined
+    const says = kindOf.things.more
+      .slice(full.more.length)
+      .replace(/^ with/, list.length === 1 ? ' has' : ' have')
+    const rows = list.map((t) => ({ name: t.name, values: [t.leaves.length] }))
+    return {
+      text: `${number(list.length)} of the ${counted(full.list.length, full)}${says}`,
+      nodes: nodesOfThings(list),
+      proof: {
+        how: `This counts the rows of the list ${full.set!.label}.`,
+        columns: ['Capabilities'],
+        rows,
+      },
+      look: lookOf(question, { atlas, things: full, amount: capabilitiesOf() }, list),
     }
   }
   const mean = s.has(/\b(?:average|mean)\b/)

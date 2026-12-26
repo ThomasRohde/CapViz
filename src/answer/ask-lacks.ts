@@ -36,7 +36,7 @@ const things: readonly Thing[] = [
     label: /risk|threat|exposure/i,
   },
   {
-    asked: /\b(?:revenues?|turnover|sales figures|income)\b/i,
+    asked: /\b(?:revenues?|(?<!(?:staff|employee|people) )turnover|sales figures|income)\b/i,
     name: 'revenue',
     label: /revenue|turnover|sales|income/i,
   },
