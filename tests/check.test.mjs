@@ -77,18 +77,18 @@ test('the samples have no fault, and each advice about them is true', () => {
   const old = 'date-old:assessed'
   const expected = {
     airline: ['many-owners:owner', 'date-old:Assessed'],
-    'city-hospital': ['date-old:reviewed'],
-    'electricity-grid': [old],
-    insurer: [old],
-    manufacturer: [old],
-    'online-retailer': [old],
+    'city-hospital': ['date-old:reviewed', 'circle'],
+    'electricity-grid': [old, 'circle'],
+    insurer: [old, 'circle'],
+    manufacturer: [old, 'circle'],
+    'online-retailer': [old, 'circle'],
     // The target of Workplace management is 0.5 below today. A difference of 0.1 says nothing.
-    'retail-bank': ['target-below:target', old],
+    'retail-bank': ['target-below:target', old, 'circle'],
     'small-city': [],
-    'telecom-operator': [old],
+    'telecom-operator': [old, 'circle'],
     // Mobile bank and Data warehouse are capabilities here, and also systems.
-    'universal-bank': ['not-a-capability', old, 'long-name'],
-    university: [old],
+    'universal-bank': ['not-a-capability', old, 'long-name', 'circle'],
+    university: [old, 'circle'],
   }
   for (const [name, model] of samples) {
     assert.deepEqual(codes(model), expected[name], name)
@@ -682,4 +682,57 @@ test('a name on three levels, and equal names in equal names: each button works'
     'Procurement (general)',
     'Tax',
   ])
+})
+
+test('links in a circle: a small one has its names, and the large ones share one line', () => {
+  const link = (text) => text.split(' ').map((l) => ({ from: 'c' + l[0], to: 'c' + l[1] }))
+  const names = ['Sales', 'Booking', 'Tax', 'Care', 'Audit', 'Rent', 'Pay', 'Trade', 'Risk']
+  const model = (text) => ({ ...roots(...names), links: link(text) })
+  assert.equal(find(model('01 12 23 02 13 03'), 'circle'), undefined)
+  const two = find(model('01 10 12'), 'circle')
+  assert.equal(two.level, 'advice')
+  assert.equal(two.title, 'The links go in a circle in 1 group of capabilities')
+  assert.deepEqual(
+    two.cases.map((c) => [c.name, c.note, c.ids]),
+    [['Sales and Booking', 'Each of them needs the other', ['c0', 'c1']]],
+  )
+  // `from` supplies `to`, so `to` needs `from`.
+  assert.equal(
+    find(model('02 21 10'), 'circle').cases[0].note,
+    'Sales needs Booking, Booking needs Tax and Tax needs Sales',
+  )
+  assert.equal(find(model('01 10 12 21'), 'circle').cases[0].note, 'Each of them needs the others')
+  const many = find(model('01 10 23 34 45 56 62'), 'circle')
+  assert.equal(many.count, 2)
+  assert.deepEqual(
+    many.cases.map((c) => c.name + ': ' + c.note),
+    [
+      'Sales and Booking: Each of them needs the other',
+      '1 larger group: It has 5 capabilities. This is usual',
+    ],
+  )
+  // A person who knows that it is correct does not see it again.
+  assert.equal(
+    checkModel(model('01 10'), { ignore: [checkKey(two, two.cases[0])] }).some((f) => f.code === 'circle'),
+    false,
+  )
+  for (const [name, m] of samples) assert.ok((find(m, 'circle')?.cases.length ?? 0) < 6, name)
+})
+
+test('3,000 different owners do not stop the page', () => {
+  const syllable = (i) => 'bdfgklmnrstv'[i % 12] + 'aeiou'[Math.floor(i / 12) % 5]
+  const family = (i) => 'M' + syllable(i).slice(1) + syllable(Math.floor(i / 60)) + syllable(i % 60) + 'sen'
+  const model = {
+    roots: Array.from({ length: 3000 }, (_, i) => ({
+      id: 'c' + i,
+      name: 'Capability ' + i,
+      owner: ['Anna', 'Bo', 'Carl', 'Dina', 'Emil'][i % 5] + ' ' + family(i),
+    })),
+  }
+  model.roots[7].owner = model.roots[2].owner.toLowerCase()
+  const start = performance.now()
+  const found = find(model, 'owner-names')
+  const time = performance.now() - start
+  assert.ok(found.cases.some((c) => c.ids.includes('c7') && c.ids.includes('c2')))
+  assert.ok(time < 4000, Math.round(time) + ' ms')
 })

@@ -16,6 +16,7 @@ import type { Draft } from './check-kit.js'
 import { likeNames, put, slip } from './check-names.js'
 import type { CheckCase, CheckFix } from './check.js'
 import type { Edit } from './edit.js'
+import { knots } from './outage.js'
 import type { ItemInput, ItemSet, LinkInput, Node } from './types.js'
 
 /** Names on capabilities: the items of a set, or an attribute with one name. */
@@ -61,10 +62,14 @@ const give = (o: Names, id: string, names: readonly string[]): Edit =>
   o.set ? { do: 'list', set: o.id, id, names } : { do: 'set', id, values: { [o.id]: names[0] ?? null } }
 
 /** The edits that give the items or the values with these names the first name. */
-function oneName(o: Names, [best, ...rest]: readonly string[]): Edit[] {
+function oneName(
+  o: Names,
+  users: ReadonlyMap<string, readonly string[]>,
+  [best, ...rest]: readonly string[],
+): Edit[] {
   return o.set
     ? rest.map((n) => ({ do: 'item', set: o.id, item: n, values: { name: best } }))
-    : [...o.direct].flatMap(([n, list]): Edit[] => (rest.includes(list[0]) ? [give(o, n.id, [best])] : []))
+    : rest.flatMap((n) => (users.get(n) ?? []).map((id) => give(o, id, [best])))
 }
 function usersOf(o: Names) {
   const by = new Map<string, string[]>()
@@ -74,11 +79,37 @@ function usersOf(o: Names) {
 
 // Owners ----------------------------------------------------------------------------------------------------
 
-/** One name for each person, from all ways to write it. */
+/** Two ways to write one person end with the same family name. So each name meets only a few others. */
+function families(names: readonly string[]) {
+  const end = new Map<string, string>()
+  const near = new Map<string, string[]>()
+  const endOf = (n: string) => {
+    const key = nameKey(n)
+    const [last, first] = n.split(',')
+    if (!end.has(key))
+      end.set(key, (first === undefined ? key : nameKey(first + ' ' + last)).split(' ').at(-1)!)
+    return end.get(key)!
+  }
+  // `Berg, Anna` has the same words as `Berg Anna`, and this one says where both belong.
+  const all = [...new Set(names)].sort((a, b) => Number(a.includes(',')) - Number(b.includes(',')))
+  const of = new Map(all.map((n) => [n, endOf(n)]))
+  for (const n of names) put(near, of.get(n)!, n)
+  return [...near.values()]
+}
+
+const known = new WeakMap<Names, { groups: string[][]; of: (n: string) => string }>()
+/** One name for each person, from all ways to write it. Three findings need it. */
 function persons(o: Names) {
-  const groups = nameGroups([...o.names, ...[...o.direct.values()].flat()], o.people)
+  let p = known.get(o)
+  if (p) return p
+  const names = [...o.names, ...[...o.direct.values()].flat()]
+  const at = new Map([...new Set(names)].map((n, i) => [n, i]))
+  const groups = (o.people ? families(names) : [names])
+    .flatMap((l) => nameGroups(l, o.people))
+    .sort((a, b) => at.get(a[0])! - at.get(b[0])!)
   const one = new Map(groups.flatMap((g) => g.map((n) => [n, g[0]] as const)))
-  return { groups, of: (n: string) => one.get(n) ?? n }
+  known.set(o, (p = { groups, of: (n) => one.get(n) ?? n }))
+  return p
 }
 
 function noOwner(look: Look, o: Names): Draft {
@@ -237,23 +268,32 @@ function ownerNames(o: Names): Draft {
       ids,
       name: group[0],
       note: note ?? 'Also ' + listed(group.slice(1), 6) + ', on ' + caps(ids.length) + ' in total',
-      fixes: [{ label: 'Make one owner of ' + listed(group, 6), edits: oneName(o, group), cases: 1 }],
+      fixes: [
+        { label: 'Make one owner of ' + listed(group, 6), edits: oneName(o, users, group), cases: 1 },
+      ],
     }
   }
   const sure = groups.filter((g) => g.length > 1).map((g) => caseOf(g))
   // One letter in a long name is probably an error, but it can be two persons. So the button for all leaves it out.
   const doubt = new Set<CheckCase>()
-  const words = groups.map((g) => nameKey(g[0]).split(' '))
-  for (let i = 0; i < words.length; i++)
-    for (let j = i + 1; j < words.length; j++) {
-      if (words[i].length < 2 || words[i].length !== words[j].length) continue
-      const differ = words[i].flatMap((w, k) => (w === words[j][k] ? [] : [k]))
-      if (differ.length !== 1 || !slip(words[i][differ[0]], words[j][differ[0]])) continue
-      const pair = [groups[i][0], groups[j][0]].sort(
-        (a, b) => (users.get(b)?.length ?? 0) - (users.get(a)?.length ?? 0),
-      )
-      doubt.add(caseOf(pair, 'Also ' + pair[1] + '. One letter is different, so ask if this is one person'))
-    }
+  /** The names that are the same without the word at one place. */
+  const rest = new Map<string, { at: number; word: string }[]>()
+  groups.forEach((g, at) => {
+    const words = nameKey(g[0]).split(' ')
+    if (words.length > 1)
+      words.forEach((word, k) => put(rest, words.map((w, i) => (i === k ? '' : w)).join(' '), { at, word }))
+  })
+  const near: [number, number][] = []
+  for (const all of rest.values())
+    all.forEach((a, k) => {
+      for (const b of all.slice(k + 1)) if (slip(a.word, b.word)) near.push([a.at, b.at])
+    })
+  for (const [i, j] of near.sort((a, b) => a[0] - b[0] || a[1] - b[1])) {
+    const pair = [groups[i][0], groups[j][0]].sort(
+      (a, b) => (users.get(b)?.length ?? 0) - (users.get(a)?.length ?? 0),
+    )
+    doubt.add(caseOf(pair, 'Also ' + pair[1] + '. One letter is different, so ask if this is one person'))
+  }
   return {
     code: 'owner-names',
     of: o.id,
@@ -300,7 +340,7 @@ function listNames(look: Look, o: Names): Draft {
       ids: [...new Set(g.flatMap((n) => users.get(n) ?? []))],
       name: g[0],
       note: 'Also ' + listed(g.slice(1), 6),
-      fixes: [{ label: 'Make one of ' + listed(g, 6), edits: oneName(o, g), cases: 1 }],
+      fixes: [{ label: 'Make one of ' + listed(g, 6), edits: oneName(o, users, g), cases: 1 }],
     })),
     title: (n) =>
       many(n, 'name in ' + o.label + ' is', 'names in ' + o.label + ' are') + ' there in more than one way',
@@ -418,6 +458,57 @@ function links(look: Look): Draft {
   }
 }
 
+/** Capabilities that need each other. In a true model large groups are normal, so only a small one has its names. */
+function circles(look: Look): Draft {
+  const { nodes } = look
+  const at = new Map(nodes.map((n, i) => [n, i]))
+  const needs = nodes.map((): number[] => [])
+  for (const l of look.atlas.links) needs[at.get(l.to)!]?.push(at.get(l.from)!)
+  const all = knots(needs)
+    .map((g) => g.sort((a, b) => a - b))
+    .sort((a, b) => a[0] - b[0])
+  const small = all.filter((g) => g.length < 4)
+  const large = all.filter((g) => g.length > 3).sort((a, b) => b.length - a.length)
+  const id = (i: number) => nodes[i].id
+  const cases = small.map((g): CheckCase => {
+    const [a, b, c] = g
+    // The way around, when there is one that goes through all three.
+    const way = [
+      [a, b, c],
+      [a, c, b],
+    ].find((w) => g.length === 3 && w.every((x, i) => needs[x].includes(w[(i + 1) % 3])))
+    return {
+      key: g.map(id).sort().join(' > '),
+      ids: g.map(id),
+      name: listed(g.map((i) => nodes[i].name)),
+      note: way
+        ? listed(way.map((x, i) => nodes[x].name + ' needs ' + nodes[way[(i + 1) % 3]].name))
+        : 'Each of them needs the other' + (g.length > 2 ? 's' : ''),
+      fixes: [],
+    }
+  })
+  if (large.length)
+    cases.push({
+      key: 'large',
+      ids: large.flat().map(id),
+      name: many(large.length, 'larger group'),
+      note:
+        large.length > 1
+          ? 'The largest has ' + caps(large[0].length) + '. This is usual'
+          : 'It has ' + caps(large[0].length) + '. This is usual',
+      count: large.length,
+      fixes: [],
+    })
+  return {
+    code: 'circle',
+    level: 'advice',
+    weight: 12,
+    cases,
+    title: (n) => 'The links go in a circle in ' + many(n, 'group') + ' of capabilities',
+    why: 'If one of them stops, the others can stop too. This can be correct. See if each link has the right direction.',
+  }
+}
+
 export function listChecks(look: Look): Draft[] {
   const { atlas, input } = look
   const sets = [...atlas.sets.values()].map((s) => ({ ...ofSet(look, s), role: s.role }))
@@ -436,5 +527,6 @@ export function listChecks(look: Look): Draft[] {
     ...[...sets, ...values].map((o) => (o.people ? ownerNames(o) : listNames(look, o))),
     ...sets.flatMap((s) => items(look, s)),
     links(look),
+    circles(look),
   ]
 }
