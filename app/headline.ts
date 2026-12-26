@@ -378,7 +378,7 @@ class Writer {
     )
     this.sheet = el(
       'div',
-      { class: 'sheet' },
+      { class: 'writer-sheet' },
       el('div', { class: 'paper' }, this.behind, this.field),
       panel,
     )

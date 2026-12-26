@@ -308,7 +308,7 @@
 }
 
 /* A person writes in the place of the headline */
-.sheet {
+.writer-sheet {
   position: absolute;
   z-index: 12;
   inset: 0 0 auto;
@@ -916,7 +916,7 @@ body.with-rows:not(.editing) {
   .paper > * {
     font-size: 20px;
   }
-  .sheet {
+  .writer-sheet {
     position: static;
   }
   .writer {

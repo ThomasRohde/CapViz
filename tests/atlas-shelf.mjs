@@ -813,8 +813,9 @@ try {
   await home.click('.sh-head >> text=Open a file')
   await home.waitForSelector('.sh-said >> text=The file is not complete')
   await home.keyboard.press('Escape')
-  // A normal model still goes to the dialog for all files.
+  // A normal model still goes to the dialogs for all files. It has no name of the open model, so it is a new one first.
   await drop(home, 'names.json', '{"name":"Names","roots":[{"name":"A"},{"name":"B"}]}')
+  await home.click('#update[open] .up-way.first[data-way=new]')
   await home.waitForSelector('#own[open] >> text=2 capabilities')
   await empty.close()
 

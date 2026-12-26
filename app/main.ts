@@ -156,7 +156,8 @@ const live = new SharedFiles(work, line, {
     shelf.close()
     const dataTransfer = new DataTransfer()
     dataTransfer.items.add(file)
-    dispatchEvent(new DragEvent('drop', { dataTransfer, cancelable: true }))
+    // From an element, and not from the window: only then the listeners that capture come first in each browser.
+    document.body.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }))
   },
 })
 const shelf = new Shelf(work, live, {
