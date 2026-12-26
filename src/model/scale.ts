@@ -135,7 +135,7 @@ export function decimalsOf(values: readonly number[]) {
   const all = values.map(decimals).sort((a, b) => a - b)
   return all[Math.floor((all.length - 1) * 0.9)] ?? 0
 }
-const decimals = (v: number) => /\.(\d+)$/.exec(String(v))?.[1].length ?? 0
+const decimals = (v: number) => (Number.isInteger(v) ? 0 : (/\.(\d+)$/.exec(String(v))?.[1].length ?? 0))
 /** True when a file with these decimals writes `v` as `raw`. */
 export const near = (v: number, raw: number, common: number) =>
   Math.abs(v - raw) <= 0.5001 * 10 ** -Math.max(common, decimals(raw)) + 1e-9 * Math.abs(raw)

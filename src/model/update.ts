@@ -885,7 +885,8 @@ class Planner {
       pairs.push({ m, now, next })
       if (sameValue(now, next)) equal++
     }
-    const hits = (w: UnitWay) => pairs.filter((p) => near(back(p.now, w), p.next, common)).length
+    const hits = ({ by, plus = 0 }: UnitWay) =>
+      pairs.filter((p) => near((p.now - plus) * by, p.next, common)).length
     const best = (ways: UnitWay[]) => ways.reduce((x, y) => (hits(y) > hits(x) ? y : x))
     const both = pairs.filter((p) => p.now > 0 && p.next > 0)
     const middle = both.map((p) => p.next / p.now).sort((x, y) => x - y)[both.length >> 1] as
@@ -897,10 +898,11 @@ class Planner {
     const steady = close.length >= both.length * 0.8 && new Set(close.map((p) => p.now)).size > 1
     const sum = (f: (p: (typeof pairs)[number]) => number) => close.reduce((x, p) => x + f(p), 0)
     // The shortest number that gives all of them: 7.46, and not 7.4593.
-    const full = sum((p) => p.next) / sum((p) => p.now)
-    const rate = [2, 3, 4, 5]
-      .map((n) => Number(full.toPrecision(n)))
-      .find((by) => hits({ by }) >= Math.max(1, hits({ by: full })))
+    const rate = () => {
+      const full = sum((p) => p.next) / sum((p) => p.now)
+      const all = Math.max(1, hits({ by: full }))
+      return [2, 3, 4, 5].map((n) => Number(full.toPrecision(n))).find((by) => hits({ by }) >= all) ?? full
+    }
 
     let kind = between(a, b)
     let way: UnitWay | undefined
@@ -957,7 +959,7 @@ class Planner {
       quiet,
       factor: middle,
       same: same && !quiet,
-      guess: close.length > Math.max(2, both.length * 0.6) && !same ? (rate ?? full) : undefined,
+      guess: !way && !same && close.length > Math.max(2, both.length * 0.6) ? rate() : undefined,
       example:
         both.find((p) => !p.m.children.length && (!way || near(back(p.now, way), p.next, common))) ??
         both[0],
