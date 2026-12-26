@@ -429,6 +429,35 @@ test('answer gives one true sentence, its rows and two other views, in few lines
   assert.ok(list.also.some((s) => s.includes(`${Math.round(sum(own) * 10) / 10} million euro`)))
 })
 
+test('query takes the filter in words, and tells how it reads them', async () => {
+  const bank = 'sample:retail-bank'
+  const wish = 'only the weak and important ones of Group operations'
+  const rows = await json('query', bank, '--where', wish)
+  const same = 'maturity<3 and importance>=4 and units=Group operations'
+  assert.equal(rows.where, same)
+  assert.deepEqual(rows.rows, (await json('query', bank, '--where', same)).rows)
+  assert.match(await text('query', bank, '--where', wish), /reads the words of --where as "maturity<3 and/)
+})
+
+test('answer gives the number that the question asks for, and says what the data does not have', async () => {
+  const bank = 'sample:retail-bank'
+  const spend = (list) => list.reduce((a, n) => a + (n.children ? spend(n.children) : (n.spend ?? 0)), 0)
+  const total = spend(JSON.parse(readFileSync('models/retail-bank.json', 'utf8')).roots)
+  const said = await text('answer', bank, 'What is our total spend?')
+  const [, value] = /^Answer: The total yearly spend is ([\d.]+) million euro$/m.exec(said)
+  assert.ok(Math.abs(Number(value) - total) < 0.051, `${value}, and not ${total}`)
+  assert.match(said, /^The picture says: /m)
+  assert.equal((await json('answer', bank, 'What is our total spend?')).fact.text.includes(value), true)
+  // A number without a picture is an answer too.
+  assert.match(
+    await text('answer', bank, 'How many domains do we have?'),
+    /^Answer: The model has 8 domains$/m,
+  )
+  const near = await text('answer', bank, 'Which partner is our largest risk?')
+  assert.match(near, /nothing about partners or risks,.*\n.*[^]*^Near to the question: /m)
+  assert.doesNotMatch(near, /^Answer: /m)
+})
+
 test('answer makes the file with the answer as its title', async () => {
   const bank = 'sample:retail-bank'
   const question = 'What happens if the payment hub stops at 9 am for 6 hours?'

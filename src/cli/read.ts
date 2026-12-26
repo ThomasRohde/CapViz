@@ -1,8 +1,8 @@
 import { basename } from 'node:path'
 import { columnOf, month, valuesOf } from '../answer/filter-columns.js'
-import { choose, testsOf } from '../answer/filter-read.js'
+import { choose, filterFrom, testsOf } from '../answer/filter-read.js'
 import type { Test } from '../answer/filter-read.js'
-import { tieText, urgent } from '../answer/filter.js'
+import { tieText, urgent, wordsToFilter } from '../answer/filter.js'
 import { ModelError, overview } from '../capviz.js'
 import { insideText, isDeep, levelName, modelCount, shareOf, shownCount } from '../model/count.js'
 import type { Atlas, CapabilityNode, Measure } from '../capviz.js'
@@ -491,6 +491,11 @@ function fieldOf({ atlas, words }: Source, word: string): Field {
   }
 }
 
+/** `the weak ones of Anna` without a sign is a wish in words, and `maturity<3` is a filter already. */
+const sign = /[<>=~≤≥≠]/
+const conditionsOf = (atlas: Atlas, where: string) =>
+  sign.test(where) ? where : (wordsToFilter(where, atlas)?.text ?? where)
+
 export async function query(input: Input): Promise<Result> {
   const whole = await open(input)
   const level = input.number('level')
@@ -501,10 +506,11 @@ export async function query(input: Input): Promise<Result> {
   const { atlas, words } = source
   let tests: Test[]
   try {
-    tests = input.list('where').flatMap((w) => testsOf(atlas, w))
+    tests = input.list('where').flatMap((w) => testsOf(atlas, conditionsOf(atlas, w)))
   } catch (error) {
     throw failed(error, words)
   }
+  const wish = input.list('where').every((w) => sign.test(w)) ? undefined : filterFrom(tests)
   const { nodes: found, ties } = choose(atlas, tests, urgent(atlas, tests))
   // A list that is a little longer than the limit is complete, so that nobody asks for the last rows.
   const usualLimit = (rows: number) => input.number('limit') ?? (rows <= 40 ? 40 : 25)
@@ -590,6 +596,7 @@ export async function query(input: Input): Promise<Result> {
         ? [heads.join(' | '), ...shown.map((r) => Object.values(r).slice(0, width).map(cell).join(' | '))]
         : []),
       ...rest(rows.length - shown.length, 'Use --limit.'),
+      ...(wish ? [`CapViz reads the words of --where as "${wish.text}".`] : []),
       ...ties.map(tieText),
       ...(shared
         ? [
@@ -611,6 +618,7 @@ export async function query(input: Input): Promise<Result> {
     data: {
       found: found.length,
       of: atlas.leaves.length,
+      ...(wish && { where: wish.text }),
       rows: shown,
       more: rows.length - shown.length,
       sums,

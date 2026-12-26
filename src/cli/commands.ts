@@ -136,7 +136,7 @@ export const commands: readonly Command[] = [
         key: 'where',
         value: 'TEST',
         many: true,
-        text: 'A test such as "maturity<3", "owner=Finance", "name~pay" or "cost=" for no value. Two tests: "gap>=1 and importance>=4"',
+        text: 'A test such as "maturity<3", "owner=Finance", "name~pay" or "cost=" for no value. Two tests: "gap>=1 and importance>=4". Words work too: "the weak ones of Finance"',
         also: ['filter'],
       },
       {

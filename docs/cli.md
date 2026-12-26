@@ -28,11 +28,11 @@ node capviz.mjs inspect capabilities.xlsx
 
 For a computer without Node.js, there is a program that has all in it. Get the file for your computer from [the newest release](https://github.com/ThomasRohde/CapViz/releases/latest):
 
-| Computer | File |
-|---|---|
-| Windows | `capviz-windows-x64.zip` |
+| Computer               | File                      |
+| ---------------------- | ------------------------- |
+| Windows                | `capviz-windows-x64.zip`  |
 | Mac with Apple silicon | `capviz-mac-arm64.tar.gz` |
-| Linux, x64 | `capviz-linux-x64.tar.gz` |
+| Linux, x64             | `capviz-linux-x64.tar.gz` |
 
 In a terminal on Windows, these lines get the program and start it:
 
@@ -71,12 +71,12 @@ This writes two skills to `.claude/skills` and `.agents/skills`. There, Claude C
 
 Then ask in your own words: "Which five capabilities in `capabilities.xlsx` cost the most, and are they good enough?"
 
-| Option | What it does |
-|---|---|
-| `--to claude` | Only for Claude Code. `--to agents` is for the others, and `--to FOLDER` is for a folder of your own |
-| `--global` | For all your projects |
-| `--with-cli` | Also copies the file `capviz.mjs`, so the assistant needs no npm and no network. The [program without Node](#a-program-without-node) does not need it |
-| `--force` | Replaces skills from an older version |
+| Option        | What it does                                                                                                                                          |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--to claude` | Only for Claude Code. `--to agents` is for the others, and `--to FOLDER` is for a folder of your own                                                  |
+| `--global`    | For all your projects                                                                                                                                 |
+| `--with-cli`  | Also copies the file `capviz.mjs`, so the assistant needs no npm and no network. The [program without Node](#a-program-without-node) does not need it |
+| `--force`     | Replaces skills from an older version                                                                                                                 |
 
 An assistant without skills can use the program too. Tell it: "Run `npx -y @trohde/capviz@latest` and do what it says."
 
@@ -96,24 +96,24 @@ Your assistant reads what the program prints: names, sums and findings. Before y
 
 ## The commands
 
-| Command | What it gives |
-|---|---|
-| `inspect FILE` | What the model has, and how each column was read |
-| `tree FILE` | The names with their ids, as a tree |
-| `find FILE WORDS…` | Search for a capability by its name |
-| `show FILE ID…` | All facts about one capability, or a domain with its parts |
-| `query FILE` | Filter, sort and group the capabilities, with sums |
-| `views [FILE]` | The questions that this data answers, with the answers |
+| Command                   | What it gives                                                  |
+| ------------------------- | -------------------------------------------------------------- |
+| `inspect FILE`            | What the model has, and how each column was read               |
+| `tree FILE`               | The names with their ids, as a tree                            |
+| `find FILE WORDS…`        | Search for a capability by its name                            |
+| `show FILE ID…`           | All facts about one capability, or a domain with its parts     |
+| `query FILE`              | Filter, sort and group the capabilities, with sums             |
+| `views [FILE]`            | The questions that this data answers, with the answers         |
 | `answer FILE [QUESTION…]` | A question in your words: the answer, its rows and the picture |
-| `deck [FILE] [QUESTION…]` | A complete deck for one question, with true headlines |
-| `draw FILE` | Draw views that you choose: a live page, SVG, PNG or slides |
-| `convert FILE` | Write the model as JSON, Excel or CSV |
-| `simulate FILE` | What stops, hour by hour, when something fails |
-| `rank FILE` | The single points of failure, the worst first |
-| `compare BEFORE AFTER` | What changed between two versions of a model |
-| `help [WORDS…]` | One command, one view, one topic, or a search |
-| `sample [ID]` | Invented models to try, or to start from |
-| `skill [NAME…]` | Teach an AI assistant to use CapViz |
+| `deck [FILE] [QUESTION…]` | A complete deck for one question, with true headlines          |
+| `draw FILE`               | Draw views that you choose: a live page, SVG, PNG or slides    |
+| `convert FILE`            | Write the model as JSON, Excel or CSV                          |
+| `simulate FILE`           | What stops, hour by hour, when something fails                 |
+| `rank FILE`               | The single points of failure, the worst first                  |
+| `compare BEFORE AFTER`    | What changed between two versions of a model                   |
+| `help [WORDS…]`           | One command, one view, one topic, or a search                  |
+| `sample [ID]`             | Invented models to try, or to start from                       |
+| `skill [NAME…]`           | Teach an AI assistant to use CapViz                            |
 
 `capviz help` and the name of a command gives its options and examples.
 
@@ -132,6 +132,8 @@ capviz answer bank.xlsx "Which important capabilities of Group risk are weak?" -
 - **The data also says**: other facts of the same picture, or the sum of the money in a list.
 - **Doubt**: a reason to be careful, such as a cost that is known for a part only.
 - Two other views, for a person who wanted a different picture.
+
+A question for one number, such as "What is our total cost?" or "How many owners do we have?", gets this number first, with its proof. Then `answer` tells what the picture says. When the data has nothing about the question, the first line says so, and what follows has the name "Near to the question".
 
 A question that chooses capabilities gives the list, and the picture marks them. A name in the question can be a capability, a system, an owner, a product or a project. When the model does not have the name, `answer` says so, and does not answer about something else. Without a question, it gives questions that this data can answer.
 
@@ -181,6 +183,9 @@ capviz draw bank.xlsx --view map --by list=owners --by color=gap --theme traffic
 # Who has the most money in capabilities that are far below the target?
 capviz query bank.xlsx --where "gap>=1.5 and importance>=4" --by owners --sort -cost
 
+# The same kind of list, in your own words
+capviz query bank.xlsx --where "only the weak and important ones of Group risk"
+
 # One domain in short: its parts, and its largest gaps
 capviz show bank.xlsx "Risk and compliance"
 
@@ -216,16 +221,16 @@ A file can be an Excel workbook, CSV or text with tabs, an ArchiMate file from A
 
 CapViz finds the names, the levels and the meaning of the columns. `capviz inspect FILE` tells what it found. When something is wrong, tell it with an option. Each command that reads a file has these options:
 
-| Wrong | Option |
-|---|---|
-| The wrong sheet of a workbook | `--sheet "Model 2026"` |
-| The wrong domains or levels | `--tree "Pillar,Function,Capability"`, from the top down |
-| A list in which each row has a parent | `--tree id=Key,name=Title,parent=Above` |
-| A column has the wrong role, or none | `--role "cost=Run 2026"`, `--role units=Team`, `--role needs=Input` |
-| A number has no unit | `--unit "Run 2026=million euro"` |
-| The values are in a second file | `--values costs.csv`. The ID or the name connects the rows |
-| An earlier version is in a second file | `--baseline 2025.xlsx` |
-| Only one part is necessary | `--focus ID` |
+| Wrong                                  | Option                                                              |
+| -------------------------------------- | ------------------------------------------------------------------- |
+| The wrong sheet of a workbook          | `--sheet "Model 2026"`                                              |
+| The wrong domains or levels            | `--tree "Pillar,Function,Capability"`, from the top down            |
+| A list in which each row has a parent  | `--tree id=Key,name=Title,parent=Above`                             |
+| A column has the wrong role, or none   | `--role "cost=Run 2026"`, `--role units=Team`, `--role needs=Input` |
+| A number has no unit                   | `--unit "Run 2026=million euro"`                                    |
+| The values are in a second file        | `--values costs.csv`. The ID or the name connects the rows          |
+| An earlier version is in a second file | `--baseline 2025.xlsx`                                              |
+| Only one part is necessary             | `--focus ID`                                                        |
 
 You do not want to write these each time? Write the result to a new file: `capviz convert FILE --role "cost=Run 2026" --out model.json`. A JSON file keeps all. [The guide to the model](model.md#attributes) has all roles.
 
@@ -233,13 +238,13 @@ You do not want to write these each time? Write the result to a new file: `capvi
 
 The result goes to stdout as text. Errors and hints go to stderr. With `--json`, both are JSON on one line, and `next` has the next commands.
 
-| Exit code | Meaning |
-|---|---|
-| 0 | Done |
-| 1 | The answer is no: a fault in the data or a difference, with `--strict`. Or the skills in the folder have a different text |
-| 2 | The command is wrong. The text tells the correct form |
-| 3 | A problem with the file or the data |
-| 4 | A fault in CapViz. [Please report it](https://github.com/ThomasRohde/CapViz/issues), without your data |
+| Exit code | Meaning                                                                                                                   |
+| --------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 0         | Done                                                                                                                      |
+| 1         | The answer is no: a fault in the data or a difference, with `--strict`. Or the skills in the folder have a different text |
+| 2         | The command is wrong. The text tells the correct form                                                                     |
+| 3         | A problem with the file or the data                                                                                       |
+| 4         | A fault in CapViz. [Please report it](https://github.com/ThomasRohde/CapViz/issues), without your data                    |
 
 `--limit N` changes the length of a list. `--out -` writes to stdout: an SVG from `draw`, and JSON from `convert`.
 
