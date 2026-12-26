@@ -805,3 +805,32 @@ test('a repair of the tree keeps the total of each amount, also when a group has
   assert.match(sap.label, /take it out of the map\. Its Cost stays in Sales$/)
   assert.equal(applyEdits(planted, sap.edits).roots[1].cost, 13)
 })
+
+test('a correction of names and links changes the right item when a name is the id of another one', () => {
+  const model = {
+    ...roots('A', 'B', 'C'),
+    sets: {
+      systems: {
+        items: [
+          { id: 'first', name: 'sap', capabilities: ['c0'] },
+          { id: 'SAP', name: 'ERP', capabilities: ['c1'] },
+          { id: 'third', name: 'SAP', capabilities: ['c2', 'gone'] },
+        ],
+      },
+    },
+  }
+  const items = (fix) =>
+    change(model, ...fix.edits).sets.systems.items.map((i) => [i.name, String(i.capabilities)])
+  const all = checkModel(model).flatMap((f) => f.cases.flatMap((c) => c.fixes))
+  const fix = (label) => all.find((f) => label.test(f.label))
+  // The first one and the third one are one system. ERP stays as it is.
+  assert.deepEqual(items(fix(/^Make one of/)), [
+    ['sap', 'c0,c2,gone'],
+    ['ERP', 'c1'],
+  ])
+  assert.deepEqual(items(fix(/^Remove 1 link/)), [
+    ['sap', 'c0'],
+    ['ERP', 'c1'],
+    ['SAP', 'c2'],
+  ])
+})

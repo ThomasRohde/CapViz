@@ -30,6 +30,16 @@ interface Names {
   direct: ReadonlyMap<Node, readonly string[]>
   /** All names, as they are in the model. */
   names: readonly string[]
+  /** The items of a set with each name, as an edit calls them. */
+  items?: ReadonlyMap<string, readonly Called[]>
+}
+type Called = Pick<Edit & { do: 'item' }, 'item' | 'named'>
+/** How an edit calls each item. The name of one can be the id of another, and two items can have one id. */
+function calling(items: readonly ItemInput[]) {
+  const ids = new Map<string | undefined, number>()
+  for (const { id } of items) ids.set(id, (ids.get(id) ?? 0) + 1)
+  return (it: ItemInput): Called =>
+    it.id !== undefined && ids.get(it.id) === 1 ? { item: it.id } : { item: nameOf(it), named: true }
 }
 
 const nameOf = (i: ItemInput) => i.name ?? i.id ?? ''
@@ -48,7 +58,10 @@ function ofSet(look: Look, s: Pick<ItemSet, 'id' | 'label'>): Names {
       if (n) put(direct, n, nameOf(it))
     }
   const people = isPerson(s.label, s.id)
-  return { id: s.id, label: s.label, set: true, people, direct, names: items.map(nameOf) }
+  const call = calling(items)
+  const called = new Map<string, Called[]>()
+  for (const it of items) put(called, nameOf(it), call(it))
+  return { id: s.id, label: s.label, set: true, people, direct, names: items.map(nameOf), items: called }
 }
 function ofValues(look: Look, m: { id: string; label: string }): Names {
   const direct = new Map<Node, string[]>()
@@ -68,7 +81,9 @@ function oneName(
   [best, ...rest]: readonly string[],
 ): Edit[] {
   return o.set
-    ? rest.map((n) => ({ do: 'item', set: o.id, item: n, values: { name: best } }))
+    ? rest.flatMap((n) =>
+        (o.items?.get(n) ?? []).map((i): Edit => ({ do: 'item', set: o.id, ...i, values: { name: best } })),
+      )
     : rest.flatMap((n) => (users.get(n) ?? []).map((id) => give(o, id, [best])))
 }
 function usersOf(o: Names) {
@@ -352,16 +367,15 @@ function listNames(look: Look, o: Names): Draft {
 /** The items without a capability, and the items with one that is not in the model. */
 function items(look: Look, s: Pick<ItemSet, 'id' | 'label'>): Draft[] {
   const all: readonly ItemInput[] = look.input.sets![s.id].items
+  const call = calling(all)
   const lost: CheckCase[] = []
   const empty: CheckCase[] = []
   for (const it of all) {
     const name = nameOf(it)
     const list = it.capabilities ?? []
     const bad = list.filter((c) => !look.has(target(c)))
-    // Two items can have one id, and then the name tells which one it is.
-    const item = all.some((o) => o !== it && (o.id ?? o.name) === name) ? (it.id ?? name) : name
     const fix = (label: string, values: Record<string, unknown> | null): CheckFix[] => [
-      { label, edits: [{ do: 'item', set: s.id, item, values }], cases: 1 },
+      { label, edits: [{ do: 'item', set: s.id, ...call(it), values }], cases: 1 },
     ]
     if (bad.length)
       lost.push({

@@ -75,26 +75,39 @@ export class Links {
   texts(way: Way, id: string): string[] {
     return this.of(way, id).map((e) => this.text(e))
   }
-  text({ id, delay }: End) {
-    return this.name(id) + (delay === undefined ? '' : ' (' + hours(delay) + ')')
+  /** The name with the delay. `Support (24 h)` can also be the full name of another capability, and then the id helps. */
+  text(end: End) {
+    const { id, delay } = end
+    if (delay === undefined) return this.name(id)
+    const after = ' (' + hours(delay) + ')'
+    const back = this.find(this.name(id) + after, [end])
+    return ('id' in back && back.id === id ? this.name(id) : '#' + id) + after
   }
-  /** The name of a capability, with the ones above it when the name alone can be another one. */
+  /**
+   * The name of a capability, with the ones above it when the name alone can be another one. When this does not help,
+   * it is the id, and `#` in front says that it is not the name of another capability.
+   */
   name(id: string): string {
     let s = this.called.get(id)
     if (s !== undefined) return s
     const p = this.ids.get(id)
-    s = id
-    if (p && !/[;\n]/.test(p.name)) {
-      let way = p.name.trim()
-      let up = p.parent
-      for (; up && this.look(way).length > 1; up = up.parent) way = up.name.trim() + ' / ' + way
-      if (this.look(way).length === 1) s = way
+    const found = (text: string) => {
+      const all = this.look(text)
+      return p ? all.length === 1 && all[0] === p : !all.length
     }
+    if (p) {
+      let way = p.name.trim()
+      for (let up = p.parent; up && !found(way); up = up.parent) way = up.name.trim() + ' / ' + way
+      if (found(way) && !/[;\n]/.test(way)) s = way
+    }
+    s ??= found(id) ? id : '#' + id
     this.called.set(id, s)
     return s
   }
-  /** All capabilities that a text can be: a name, a name with those above it, or an id. */
+  /** All capabilities that a text can be: `#` with an id, a name, a name with those above it, or an id. */
   private look(text: string): readonly Place[] {
+    const exact = text.trim().startsWith('#') && this.ids.get(text.trim().slice(1))
+    if (exact) return [exact]
     const all = this.names.get(word(text))
     if (all) return all
     const steps = text.split(' / ').map(word)
@@ -128,7 +141,7 @@ export class Links {
             this.name(all[0].id),
         }
       // A link can go to something that is not in the model. It stays until a person removes it.
-      const lost = own.find((e) => e.id === name.trim())
+      const lost = own.find((e) => [e.id, '#' + e.id].includes(name.trim()))
       if (lost) return { id: lost.id, ...end }
     }
     return { why: 'No capability has the name “' + (m ? m[1] : text).trim() + '”' }

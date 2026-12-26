@@ -43,7 +43,8 @@ export type Edit =
   | { do: 'places'; id: string; of: string }
   /**
    * Change an item of a set, such as its name or its colour. `item` is its id, or its name. A new name that exists
-   * makes one item of two. With `apart`, they stay two items with the same name.
+   * makes one item of two. With `apart`, they stay two items with the same name. With `named`, `item` is first a
+   * name, because it can also be the id of another item.
    */
   | {
       do: 'item'
@@ -51,6 +52,7 @@ export type Edit =
       item: string
       values: Readonly<Record<string, unknown>> | null
       apart?: boolean
+      named?: boolean
     }
   /** Make or change a set. `null` removes it. */
   | { do: 'define'; set: string; values: Partial<SetInput> | null }
@@ -347,7 +349,7 @@ class Editor {
         for (const set of this.sets.keys()) this.open(set)?.copy(e.of, e.id)
         return
       case 'item':
-        if (!this.open(e.set)?.item(e.item, e.values, e.apart))
+        if (!this.open(e.set)?.item(e.item, e.values, e))
           throw new ModelError('unknown-item', 'The set ' + e.set + ' has no item ' + e.item, e.item)
         return
       case 'define': {
