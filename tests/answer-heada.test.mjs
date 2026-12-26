@@ -905,6 +905,26 @@ test('a missing value is not a low one: the headlines say what is known', () => 
   }
 })
 
+test('one fact has one value: a number without another level or limit is the same in each picture', () => {
+  const mask = (text) => text.replace(/\d[\d.,]*/g, '#')
+  for (const name of ['retail-bank', 'universal-bank']) {
+    const atlas = new Atlas(read(name))
+    for (const id of mine) {
+      const found = new Map()
+      for (const options of [{}, { detail: 1 }, { detail: 2 }, { detail: 3 }, { detail: 9 }]) {
+        const scene = look(atlas, id, options)
+        for (const { text } of scene ? headlines(scene) : []) {
+          // The water has another level in each picture, and the sentence has that level.
+          if (id === 'sealevel' && / above /.test(text)) continue
+          const key = [mask(text), /at level \d/i.exec(text)?.[0].toLowerCase()].join()
+          assert.equal(found.get(key) ?? text, text, `${name} ${id} ${JSON.stringify(options)}`)
+          found.set(key, text)
+        }
+      }
+    }
+  }
+})
+
 test('random models: the numbers are true, and the sentences are correct', () => {
   const start = Number(process.env.FIRST ?? 1)
   for (let seed = start; seed < start + Number(process.env.MODELS ?? 100); seed++) {

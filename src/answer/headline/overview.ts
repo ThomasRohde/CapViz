@@ -585,8 +585,15 @@ const constellations: Teller = (t) => {
         text: [
           () =>
             `${share(strength(cross), strength(ties))} of all ties between ${s.many} cross the border between two ${parts}, by strength`,
+          // The part is another one at each level, so the level stays.
           () =>
-            `${share(strength(cross), strength(ties))} of all ties cross the border between two ${parts}, by strength`,
+            s.before(
+              `${share(strength(cross), strength(ties))} of all ties cross the border between two ${parts}, by strength`,
+            ),
+          () =>
+            s.before(
+              `${share(strength(cross), strength(ties))} of all ties cross the border between two ${parts}`,
+            ),
         ],
         how: `The strength of the ties between two ${parts} is ${share(strength(cross), strength(ties))} of the strength of all of them. ${source}`,
         columns: ['Ties', 'Strength'],
