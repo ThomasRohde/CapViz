@@ -763,6 +763,30 @@ try {
     await until(p, async (n) => (await window.atlasApp.work.versions()).length === n, count + 1)
     assert.deepEqual(await list(a), [...ofA, more.name].sort())
     assert.deepEqual(await list(b), [...ofB, more.name].sort(), 'the second model keeps its versions')
+    // The other computer removes a version, and changes nothing else. An older file does not bring it back.
+    const dropped = atlas.versions[1].id
+    const trail = [...atlas.trail, 'w-0a0b0c0d0e10']
+    const without = atlas.versions.filter((v) => v.id !== dropped)
+    await put(
+      p,
+      'a.capviz.json',
+      JSON.stringify({ ...later, atlas: { ...atlas, trail, versions: without, dropped: [dropped] } }),
+    )
+    await look(p)
+    await until(p, async (n) => (await window.atlasApp.work.versions()).length === n, count)
+    await stays(p, 'Saved in the file')
+    await p.waitForTimeout(800)
+    await p.reload()
+    await ready(p)
+    await until(p, async (id) => window.atlasApp.work.card?.dropped?.includes(id), dropped)
+    await put(
+      p,
+      'a.capviz.json',
+      JSON.stringify({ ...later, atlas: { ...atlas, trail: [...trail, 'w-0a0b0c0d0e11'] } }),
+    )
+    await look(p)
+    await p.waitForTimeout(1500)
+    assert.equal((await list(a)).length, count)
     await c.close()
   }
 

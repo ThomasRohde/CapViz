@@ -1911,7 +1911,9 @@ class Planner {
           ? same
           : own.items.find((o) => itemName(o) === (one.get(name) ?? name))
       if (!partner) {
-        if (Object.keys(extra).length) news.set(name, extra)
+        // A new owner of a full state keeps its id too, so that both sides stay equal.
+        const values = { ...(this.options.whole && it.id !== undefined && { id: it.id }), ...extra }
+        if (Object.keys(values).length) news.set(name, values)
         continue
       }
       const had = itemName(partner)
@@ -1937,6 +1939,22 @@ class Planner {
     const now = namesOn(own),
       next = namesOn(theirs),
       last = namesOn(base)
+    // One side took an owner away, and the other one gave it another colour or name: a decision.
+    const edited = new Map<string, string[]>()
+    if (this.options.whole)
+      for (const [here, there] of [
+        [own, theirs],
+        [theirs, own],
+      ])
+        for (const it of here.items) {
+          const is = (o: ItemInput) =>
+            itemKey(o) === itemKey(it) || word(itemName(o)) === word(itemName(it))
+          const was = base?.items.find(is)
+          if (!was || there.items.some(is)) continue
+          const all = { ...blank(factsOf(was)), ...factsOf(it) }
+          const other = Object.entries(all).filter(([f, v]) => !sameValue(get(factsOf(was), f), v))
+          if (other.length) edited.set(word(itemName(it)), said(factsOf(was), Object.fromEntries(other)))
+        }
     let written = 0
     let example = ''
     for (const [m, t] of this.to) {
@@ -1954,7 +1972,10 @@ class Planner {
         continue
       }
       const c = this.old && canon(last.get(m.id))
-      const by = !c || same(a, c) ? 'file' : same(b, c) ? 'you' : 'both'
+      const says = [...a, ...b].flatMap((n) =>
+        a.includes(n) === b.includes(n) ? [] : (edited.get(n) ?? []).map((text) => n + ': ' + text),
+      )
+      const by = says.length ? 'both' : !c || same(a, c) ? 'file' : same(b, c) ? 'you' : 'both'
       this.push(
         {
           key: key('list', m.id, id),
@@ -1967,6 +1988,7 @@ class Planner {
           from: a,
           to: b,
           ...(c && !same(a, c) && { was: c }),
+          ...(says.length && { says }),
           edits: [
             { do: 'list', set: id, id: m.id, names: b },
             ...b.flatMap((n): Edit[] => {

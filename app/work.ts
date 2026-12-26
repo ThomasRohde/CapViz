@@ -525,6 +525,17 @@ export class Work {
     },
   }
 
+  /** Versions that the user removed, here or on another computer. An older file must not bring them back. */
+  async keepDropped(id: string, versions: readonly string[]) {
+    const more = (card: Card) => [...new Set([...(card.dropped ?? []), ...versions])]
+    if (id === this.id && this.card) this.memo({ dropped: more(this.card) })
+    else
+      await this.other(id, (card) => {
+        card.dropped = more(card)
+        return null
+      })
+  }
+
   /** Store soon: half a second after the last change, but at least each two seconds during work. */
   private later(what: 'model' | 'card', ms = 500) {
     if (what === 'model') this.state = 'later'

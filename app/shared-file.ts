@@ -468,8 +468,9 @@ export class SharedFiles {
     const all = await store.all<Version>('versions')
     const here = new Map(all.flatMap((v) => (v.model === id ? [[idInFile(v.id), v] as const] : [])))
     const others = new Set(all.flatMap((v) => (v.model === id ? [] : [v.id])))
-    const { card } = this.work
-    const gone = new Set([...(card?.id === id ? (card.dropped ?? []) : []), ...(beside.dropped ?? [])])
+    const card = id === this.work.id ? this.work.card : await store.get<Card>('cards', id)
+    const known = new Set(card?.dropped)
+    const gone = new Set([...known, ...(beside.dropped ?? [])])
     let news = false
     for (const { body, ...v } of beside.versions) {
       const had = here.get(v.id)
@@ -490,8 +491,7 @@ export class SharedFiles {
     }
     const old = (beside.dropped ?? []).flatMap((d) => here.get(d)?.id ?? [])
     if (old.length) await dropVersions(old)
-    if (beside.dropped?.length && card?.id === id)
-      card.dropped = [...new Set([...(card.dropped ?? []), ...beside.dropped])]
+    if (gone.size > known.size) await this.work.keepDropped(id, [...gone])
     if (!news && !old.length) return
     await dropVersions(tooMany(await versionsOf(id), Date.now()))
     store.tell({ what: 'versions', id })
