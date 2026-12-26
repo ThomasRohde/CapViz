@@ -749,6 +749,65 @@ try {
     await ui.close()
   }
 
+  // Needs and Supplies: the links of the model as names in a cell ------------------------------------------
+  {
+    const ui = await start('')
+    const { page, keys, type, cell, at, undo } = ui
+    const links = (id) =>
+      page.evaluate(
+        (id) =>
+          window.atlasApp.work.model.links
+            .filter((l) => l.to === id || l.from === id)
+            .map((l) => l.from + ' > ' + l.to + (l.delay === undefined ? '' : ' ' + l.delay)),
+        id,
+      )
+    const before = await links('market-research')
+    await cell('Market research', 'l:needs').click()
+    // The names come from the model. A name that it does not have stays in the cell.
+    await keys('Enter')
+    await type('product str')
+    await page.getByRole('option', { name: 'Product strategy' }).click()
+    await type(' (2 h); Bookng')
+    await keys('Enter')
+    assert.equal(await page.locator('.ed-why').textContent(), 'No capability has the name “Bookng”')
+    await keys('Control+a')
+    await type('Product strategy (2 h)')
+    await keys('Escape', 'Enter')
+    await type('Product strategy (2 h)')
+    await keys('Enter')
+    assert.equal(await at(), 'Competitor intelligence|l:needs')
+    assert.equal(await cell('Market research', 'l:needs').textContent(), 'Product strategy (2 h)')
+    assert.match(await cell('Product strategy', 'l:feeds').textContent(), /Market research \(2 h\)/)
+    assert.deepEqual(await links('market-research'), [...before, 'product-strategy > market-research 2'])
+    await undo(/^Set Needs of Market research to Product strategy \(2 h\)$/)
+    assert.equal(await at(), 'Market research|l:needs')
+    assert.deepEqual(await links('market-research'), before)
+    // The bar gives it to some rows. The one with this name does not need itself.
+    await keys('Shift+ArrowDown', 'Shift+ArrowDown', 'Tab', 'Tab', 'Tab')
+    await type('Market research')
+    await keys('Escape', 'Tab', 'Tab', 'Tab', 'Tab', 'Enter')
+    assert.equal(await ui.toast(), 'Needs of 2 capabilities changed. A capability cannot need itself')
+    await undo(/^Add Market research to Needs of 2 capabilities$/)
+    await ui.close()
+
+    // A model without links has the columns when a person wants them, also after a new start.
+    const small = await start('?model=small-city')
+    const heads = () => small.page.getByRole('columnheader').allInnerTexts()
+    assert.deepEqual(await heads(), ['Capability'])
+    await small.page.click('#ed-columns')
+    await small.page.getByRole('menuitemcheckbox', { name: 'Needs' }).click()
+    await small.keys('Escape')
+    assert.deepEqual(await heads(), ['Capability', 'Needs'])
+    await small.cell('Elder Care', 'l:needs').click()
+    await small.type('housing support')
+    await small.keys('Enter')
+    assert.equal(await small.cell('Elder Care', 'l:needs').textContent(), 'Housing Support')
+    assert.deepEqual(await small.page.evaluate(() => window.atlasApp.work.model.links), [
+      { from: '1.4', to: '1.3' },
+    ])
+    await small.close()
+  }
+
   // Unusual models ------------------------------------------------------------------------------------
   {
     const ui = await start('', { model: { name: 'Empty', roots: [{ id: 'new', name: 'New capability' }] } })

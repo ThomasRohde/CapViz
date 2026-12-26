@@ -18,6 +18,7 @@ import {
   keepType,
   limitsOf,
   mergeInto,
+  namesWith,
   moveTo,
   nameColumn,
   noFilter,
@@ -41,6 +42,8 @@ import {
   wordsOf,
 } from './editor-data.js'
 import type { Column, Condition, Filter, Order, Row } from './editor-data.js'
+import { linkForm } from './editor-links.js'
+import type { Links, Way } from './editor-links.js'
 import { columnDialog, conditionPanel, pasteDialog, phoneSheet, swatches } from './editor-dialogs.js'
 import { Later } from './editor-later.js'
 import {
@@ -62,6 +65,8 @@ import type { Work } from './work.js'
 interface Prefs {
   order: string[]
   hidden: string[]
+  /** The links are hidden in a model without them, until the user wants to see their columns. */
+  shown?: string[]
   widths: Record<string, number>
 }
 /** A new capability that has no name yet. It is only in the grid. */
@@ -322,6 +327,7 @@ export class Editor {
     this.prefs = {
       order: [...(saved?.order ?? [])],
       hidden: [...(saved?.hidden ?? ['f:short', 'f:description'])],
+      shown: [...(saved?.shown ?? [])],
       widths: { ...saved?.widths },
     }
     this.box.scrollTo(0, 0)
@@ -411,8 +417,7 @@ export class Editor {
     this.all = order.map((k) => by.get(k)!)
     if (!this.all.length || this.all[0].kind !== 'name')
       this.all = [nameColumn, ...this.all.filter((c) => c.kind !== 'name')]
-    const hidden = new Set(this.prefs.hidden)
-    let shown = this.all.filter((c) => c.kind === 'name' || !hidden.has(c.key))
+    let shown = this.all.filter((c) => c.kind === 'name' || !this.hidden(c))
     if (phone.matches) {
       const one =
         shown.find((c) => c.key === this.beside) ?? shown.find((c) => c.type === 'number') ?? shown[1]
@@ -422,6 +427,11 @@ export class Editor {
     this.columns = shown
     if (!shown.some((c) => c.key === this.col)) this.col = 'name'
     this.span = [Math.min(this.span[0], shown.length - 1), Math.min(this.span[1], shown.length - 1)]
+  }
+  private hidden(c: Column) {
+    const { hidden, shown } = this.prefs
+    if (c.kind === 'link' && !this.sheet!.atlas.links.length && !shown?.includes(c.key)) return true
+    return hidden.includes(c.key)
   }
   private keepPrefs() {
     // A sample has no place for this. It gets one with its first change.
@@ -686,7 +696,8 @@ export class Editor {
             'aria-haspopup': 'menu',
             class: 'ed-cell ' + c.type + (on ? (this.order!.down ? ' down' : ' up') : ''),
             'data-col': c.key,
-            title: c.label + (c.unit ? ', ' + c.unit : ''),
+            title:
+              c.label + (c.unit ? ', ' + c.unit : '') + (c.kind === 'link' ? linkWords[c.id as Way] : ''),
           },
           el('span', {}, c.label, c.unit && el('small', {}, ' ' + c.unit)),
           !phone.matches && el('i', { class: 'ed-size', 'aria-hidden': 'true' }),
@@ -1195,14 +1206,14 @@ export class Editor {
             (c, i): Item => ({
               label: c.label,
               line: i === 0,
-              on: phone.matches ? c.key === this.beside : !this.prefs.hidden.includes(c.key),
+              on: phone.matches ? c.key === this.beside : !this.hidden(c),
               stay: !phone.matches,
               run: () => {
                 if (phone.matches) {
                   this.beside = c.key
-                  this.prefs.hidden = this.prefs.hidden.filter((k) => k !== c.key)
+                  this.reveals(c)
                   this.fresh()
-                } else this.hide(c, !this.prefs.hidden.includes(c.key))
+                } else this.hide(c, !this.hidden(c))
               },
             }),
           ),
@@ -1211,8 +1222,15 @@ export class Editor {
       () => get('ed-columns').focus(),
     )
   }
+  private reveals(c: Column) {
+    this.prefs.hidden = this.prefs.hidden.filter((k) => k !== c.key)
+    if (c.kind === 'link') this.prefs.shown = [...new Set([...(this.prefs.shown ?? []), c.key])]
+  }
   private hide(c: Column, on: boolean) {
-    this.prefs.hidden = on ? [...this.prefs.hidden, c.key] : this.prefs.hidden.filter((k) => k !== c.key)
+    if (on) {
+      this.prefs.hidden = [...new Set([...this.prefs.hidden, c.key])]
+      this.prefs.shown = this.prefs.shown?.filter((k) => k !== c.key)
+    } else this.reveals(c)
     this.keepPrefs()
     this.fresh()
     if (!on) {
@@ -1254,15 +1272,20 @@ export class Editor {
         : [
             { label: 'Show only rows without a value', line: true, run: () => this.condition(c, 'empty') },
             { label: 'Show only some values…', run: () => this.condition(c) },
-            ...(c.kind === 'field'
+            ...(c.kind === 'field' || c.kind === 'link'
               ? []
               : [{ label: 'Settings…', line: true, run: () => this.columnForm(c) }]),
-            { label: 'Move left', off: place <= 1, run: () => swap(-1), line: c.kind === 'field' },
+            {
+              label: 'Move left',
+              off: place <= 1,
+              run: () => swap(-1),
+              line: c.kind === 'field' || c.kind === 'link',
+            },
             { label: 'Move right', off: place === this.all.length - 1, run: () => swap(1) },
           ]),
       { label: 'Fit the width', line: c.kind === 'name', run: () => this.fit(c) },
       ...(c.kind === 'name' ? [] : [{ label: 'Hide', run: () => this.hide(c, true) }]),
-      ...(c.kind === 'name' || c.kind === 'field'
+      ...(c.kind === 'name' || c.kind === 'field' || c.kind === 'link'
         ? []
         : [{ label: 'Remove the column', line: true, run: () => this.dropColumn(c) }]),
     ]
@@ -1769,7 +1792,7 @@ export class Editor {
       autocomplete: 'off',
       spellcheck: c.type === 'text' ? 'true' : 'false',
       'aria-label': n ? c.label + ', ' + n.name : 'Name of the new capability',
-      placeholder: n ? undefined : this.sheet!.blank ? firstName : 'Name',
+      placeholder: n ? (c.kind === 'link' ? linkForm : undefined) : this.sheet!.blank ? firstName : 'Name',
       value: quick || !n ? (text ?? '') : this.sheet!.plain(c, n, true),
     })
     const suggest =
@@ -1899,7 +1922,7 @@ export class Editor {
       this.close(false, true)
       return true
     }
-    const to = read(sheet, c, text)
+    const to = read(sheet, c, text, undefined, n.id)
     if (!to.ok) {
       this.why(to.why)
       return false
@@ -1911,7 +1934,7 @@ export class Editor {
   }
   /** Give one cell its new value. The answer is what the user must know about it. */
   private setOne(c: Column, n: CapabilityNode, value: unknown, text: string): string {
-    const edits = [...keepType(this.sheet!, [c]), put(c, n.id, value)]
+    const edits = [...keepType(this.sheet!, [c]), ...put(this.sheet!, c, n.id, value)]
     // The views show the short name, and it belongs to the old name.
     const old = c.kind === 'name' && typeof n.data.short === 'string' ? n.data.short : ''
     if (old) edits.push({ do: 'set', id: n.id, values: { short: null } })
@@ -1946,7 +1969,7 @@ export class Editor {
       this.paint()
       return this.mark()
     }
-    const to = read(this.sheet!, cell.column, cell.input.value)
+    const to = read(this.sheet!, cell.column, cell.input.value, undefined, cell.id)
     this.close()
     if (!to.ok) toast(to.why + '. The old value stays')
   }
@@ -2294,16 +2317,18 @@ export class Editor {
     const columns = this.columns.slice(a, b + 1).filter((c) => c.kind !== 'name' && c.type !== 'series')
     const edits: Edit[] = []
     const nodes = new Set<CapabilityNode>()
+    let cells = 0
     for (const id of ids) {
       const n = sheet.node(id)!
       for (const c of columns)
         if (sheet.own(c, n) !== undefined) {
-          edits.push(put(c, id, null))
+          edits.push(...put(sheet, c, id, null))
           nodes.add(n)
+          cells++
         }
     }
     if (!edits.length) return
-    const what = columns.length === 1 ? columns[0].label : plural(edits.length, 'value')
+    const what = columns.length === 1 ? columns[0].label : plural(cells, 'value')
     const label = 'Clear ' + what + ' of ' + called([...nodes])
     this.safe(edits.length, label)
     this.change([...keepType(sheet, columns), ...edits], label)
@@ -2330,7 +2355,7 @@ export class Editor {
     const edits = columns.flatMap((c) =>
       targets(sheet, new Set(rest), c)
         .filter((x) => String(sheet.own(c, x) ?? '') !== String(sheet.own(c, n)))
-        .map((x) => put(c, x.id, sheet.own(c, n))),
+        .flatMap((x) => put(sheet, c, x.id, sheet.own(c, n))),
     )
     if (!edits.length) return toast(left || 'All have the same value already')
     const what = columns.length === 1 ? columns[0].label : plural(columns.length, 'column')
@@ -2357,6 +2382,7 @@ export class Editor {
     const done: CapabilityNode[] = []
     let empty = 0,
       outside = 0,
+      self = 0,
       same = 0
     for (const n of nodes) {
       const own = sheet.own(c, n)
@@ -2371,22 +2397,20 @@ export class Editor {
           outside++
           continue
         }
-      } else if (how === 'add' || how === 'take') {
-        const now = (own as string[] | undefined) ?? []
-        const names = (value as string[]).map((x) => x.toLowerCase())
-        next =
-          how === 'add'
-            ? [
-                ...now,
-                ...(value as string[]).filter((x) => !now.some((y) => y.toLowerCase() === x.toLowerCase())),
-              ]
-            : now.filter((x) => !names.includes(x.toLowerCase()))
+      } else if (how === 'add' || how === 'take')
+        next = namesWith(sheet, c, (own as string[] | undefined) ?? [], value as string[], how === 'add')
+      let me = false
+      if (c.kind === 'link' && Array.isArray(next)) {
+        const others = next.filter((x) => sheet.links.idOf(x) !== n.id)
+        me = others.length < next.length
+        next = others
       }
+      if (me) self++
       if (String(next ?? '') === String(own ?? '')) {
-        same++
+        if (!me) same++
         continue
       }
-      edits.push(put(c, n.id, next))
+      edits.push(...put(sheet, c, n.id, next))
       done.push(n)
     }
     const skipped = [
@@ -2402,6 +2426,7 @@ export class Editor {
           (empty === 1 ? 'its' : 'their') +
           ' own',
       outside && capabilities(outside) + ' would go outside ' + limits![0] + ' to ' + limits![1],
+      self && 'A capability cannot need itself',
       ids.size > nodes.length && keepCalculated(ids.size - nodes.length),
       c.type === 'number' && twoWays(text, value),
     ].filter(Boolean)
@@ -2766,13 +2791,21 @@ export class Editor {
     let wrong = 0
     let two = ''
     const sure = p.point || usesComma(all) !== undefined
+    let more: Links | undefined
+    const net = () => (more ??= sheet.links.and(p.lines.map((l, i) => ({ id: ids[i], name: l.name }))))
     p.lines.forEach((l, i) =>
       l.cells.forEach((text, k) => {
         const c = p.columns[k]
         if (!c || !text) return
-        const to = read(sheet, c, text, commas[k])
+        // A new capability can need another new one.
+        const to =
+          c.kind === 'link' ? net().read(text, c.id as Way, ids[i]) : read(sheet, c, text, commas[k])
         if (!to.ok) return void wrong++
-        values.push(put(c, ids[i], to.value))
+        values.push(
+          ...(c.kind === 'link'
+            ? net().edits(c.id as Way, ids[i], to.value as string[])
+            : put(sheet, c, ids[i], to.value)),
+        )
         if (c.type === 'number' && !sure) two ||= twoWays(text, to.value)
       }),
     )
@@ -2855,6 +2888,7 @@ export class Editor {
     const nodes = new Set<CapabilityNode>()
     const groups = groupsOf(sheet, rows)
     const kept = new Set<string>()
+    let cells = 0
     let wrong = 0
     let why = ''
     let two = ''
@@ -2866,7 +2900,7 @@ export class Editor {
         const text = row[k % row.length]
         if (text === undefined) return
         if (sheet.plain(c, n).trim() === text.trim()) return
-        const to = read(sheet, c, text, commas[k])
+        const to = read(sheet, c, text, commas[k], id)
         if (!to.ok) {
           wrong++
           why ||= to.why
@@ -2876,7 +2910,8 @@ export class Editor {
         if (to.value === null ? !own : shows(sheet, c, n, text, to.value)) return
         // A group that comes with its parts keeps the value that they give.
         if (!own && groups.has(id)) return void kept.add(id)
-        edits.push(put(c, id, to.value))
+        edits.push(...put(sheet, c, id, to.value))
+        cells++
         used.add(c)
         nodes.add(n)
         last = to.value
@@ -2893,12 +2928,9 @@ export class Editor {
     if (!edits.length) return void (say.length && toast(say.join('. ')))
     const c = [...used][0]
     const label =
-      edits.length === 1 || (one && used.size === 1)
+      cells === 1 || (one && used.size === 1)
         ? this.label(c, [...nodes], last)
-        : 'Paste ' +
-          (used.size === 1 ? c.label : plural(edits.length, 'value')) +
-          ' for ' +
-          called([...nodes])
+        : 'Paste ' + (used.size === 1 ? c.label : plural(cells, 'value')) + ' for ' + called([...nodes])
     this.safe(edits.length, label)
     this.change([...keepType(sheet, used), ...edits], label)
     // The pasted block is selected, so the user sees where the values went.
@@ -2972,7 +3004,7 @@ export class Editor {
         return id
       },
       set: (c, id, text) => {
-        const to = read(this.sheet!, c, text)
+        const to = read(this.sheet!, c, text, undefined, id)
         if (!to.ok) return { ok: false, say: to.why + '. The old value stays' }
         return { ok: true, say: this.setOne(c, this.sheet!.node(id)!, to.value, text) }
       },
@@ -2988,6 +3020,11 @@ export class Editor {
   }
 }
 
+/** What the columns with links mean, for their headings. */
+const linkWords: Readonly<Record<Way, string>> = {
+  needs: ': the capabilities that this one needs. A number in brackets is the delay before it feels a stop',
+  feeds: ': the capabilities that need this one. A number in brackets is the delay before they feel a stop',
+}
 const sortWords = (c: Column | undefined, down: boolean) =>
   c?.type === 'number'
     ? down

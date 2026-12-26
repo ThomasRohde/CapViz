@@ -8,12 +8,17 @@ import type {
   ModelInput,
   SetInput,
 } from '@trohde/capviz'
+import { Links, bare } from './editor-links.js'
+import type { Way } from './editor-links.js'
 
 export type ColumnType = 'name' | 'number' | 'category' | 'date' | 'text' | 'series' | 'names'
-/** One column of the grid: the name, an attribute, a set such as the owners, or a text such as the description. */
+/**
+ * One column of the grid: the name, an attribute, a set such as the owners, the links to other capabilities, or a text
+ * such as the description.
+ */
 export interface Column {
   key: string
-  kind: 'name' | 'measure' | 'set' | 'field'
+  kind: 'name' | 'measure' | 'set' | 'link' | 'field'
   /** The id in the model. */
   id: string
   label: string
@@ -66,6 +71,11 @@ export function columnsOf(atlas: Atlas): Column[] {
   }
   for (const s of atlas.sets.values())
     list.push({ key: 's:' + s.id, kind: 'set', id: s.id, label: s.label, unit: '', type: 'names' })
+  for (const [id, label] of [
+    ['needs', 'Needs'],
+    ['feeds', 'Supplies'],
+  ])
+    list.push({ key: 'l:' + id, kind: 'link', id, label, unit: '', type: 'names' })
   for (const [id, label] of [
     ['short', 'Short name'],
     ['description', 'Description'],
@@ -162,6 +172,31 @@ export class Sheet {
     return n.children.length ? this.atlas.size(n) : 0
   }
 
+  /** The links of the model, by the names of the capabilities. */
+  get links() {
+    return (this.net ??= new Links(this.atlas.nodes, this.atlas.input.links))
+  }
+  private net?: Links
+  /** What a capability needs with those above it, and what those below it need from others. */
+  private linked(way: Way, n: CapabilityNode) {
+    const above = new Set<string>()
+    for (let p = n.parent; p; p = p.parent) for (const e of this.links.of(way, p.id)) above.add(e.id)
+    const below = new Set<string>()
+    const walk = (c: CapabilityNode) => {
+      for (const e of this.links.of(way, c.id)) below.add(e.id)
+      c.children.forEach(walk)
+    }
+    n.children.forEach(walk)
+    const own = new Set(this.links.of(way, n.id).map((e) => e.id))
+    const other = new Set([n.id])
+    return {
+      list: [...above, ...below]
+        .filter((id, i, all) => !own.has(id) && all.indexOf(id) === i && !within(this, id, other))
+        .map((id) => this.links.name(id)),
+      from: below.size ? ('below' as const) : ('above' as const),
+    }
+  }
+
   names(set: string, id: string): readonly string[] {
     const s = this.atlas.input.sets?.[set]
     return (s && namesIn(s).get(id)) ?? []
@@ -220,14 +255,18 @@ export class Sheet {
       const list = this.names(c.id, n.id)
       return list.length ? list : undefined
     }
+    if (c.kind === 'link') {
+      const list = this.links.texts(c.id as Way, n.id)
+      return list.length ? list : undefined
+    }
     const v = n.data[c.id]
     return given(v) ? v : undefined
   }
 
   shown(c: Column, n: CapabilityNode): Shown {
     const own = this.own(c, n)
-    if (c.kind === 'set') {
-      const { list, from } = this.others(c.id, n)
+    if (c.kind === 'set' || c.kind === 'link') {
+      const { list, from } = c.kind === 'set' ? this.others(c.id, n) : this.linked(c.id as Way, n)
       const mine = own as string[] | undefined
       return {
         text: mine ? mine.join('; ') : list.join('; '),
@@ -256,6 +295,14 @@ export class Sheet {
         ? s.text
         : s.text + '. This is its own value. Those below give ' + below
     }
+    if (c.kind === 'link')
+      return (
+        s.text +
+        (s.from === 'below' ? '. The capabilities below it ' : '. A capability above it ') +
+        (c.id === 'needs' ? 'need' : s.from === 'below' ? 'supply' : 'supplie') +
+        (s.from === 'below' ? '' : 's') +
+        ' these'
+      )
     if (s.from === 'below') {
       const how =
         c.type === 'number'
@@ -305,6 +352,10 @@ export class Sheet {
   known(c: Column): string[] {
     if (c.type === 'category') return c.measure!.categories.map((x) => x.label)
     if (c.type !== 'names') return []
+    if (c.kind === 'link') {
+      const { leaves } = this.atlas
+      return [...leaves, ...this.nodes.filter((n) => n.children.length)].map((n) => this.links.name(n.id))
+    }
     const items = this.atlas.input.sets?.[c.id]?.items ?? []
     return [...items]
       .sort((a, b) => (b.capabilities?.length ?? 0) - (a.capabilities?.length ?? 0))
@@ -533,13 +584,14 @@ export function limitsOf(c: Column, model: ModelInput): [number, number] | null 
   return null
 }
 
-/** Read a text for one cell. An empty text removes the value. */
-export function read(sheet: Sheet, c: Column, text: string, comma?: boolean): Parsed {
+/** Read a text for one cell. An empty text removes the value. `row` is the capability, when there is only one. */
+export function read(sheet: Sheet, c: Column, text: string, comma?: boolean, row?: string): Parsed {
   const t = text.trim()
   if (c.type === 'series')
     return { ok: false, why: c.label + ' is a row of values. The grid cannot change it' }
   if (!t)
     return c.kind === 'name' ? { ok: false, why: 'A capability needs a name' } : { ok: true, value: null }
+  if (c.kind === 'link') return sheet.links.read(t, c.id as Way, row)
   if (c.type === 'names') return { ok: true, value: readNames(t, sheet.known(c)) }
   if (mixed(sheet, c)) {
     // One text such as `TBD` makes a text of all numbers. A new number stays a number, and with the last text gone,
@@ -586,10 +638,18 @@ export function shows(sheet: Sheet, c: Column, n: CapabilityNode, text: string, 
   return c.type === 'number' && !now.own && now.value !== undefined && cents(now.value) === cents(value)
 }
 /** The edits that give one cell a new value. */
-export function put(c: Column, id: string, value: unknown): Edit {
-  return c.kind === 'set'
-    ? { do: 'list', set: c.id, id, names: (value as string[] | null) ?? [] }
-    : { do: 'set', id, values: { [c.id]: value } }
+export function put(sheet: Sheet, c: Column, id: string, value: unknown): Edit[] {
+  const names = (value as string[] | null) ?? []
+  if (c.kind === 'link') return sheet.links.edits(c.id as Way, id, names)
+  return [
+    c.kind === 'set' ? { do: 'list', set: c.id, id, names } : { do: 'set', id, values: { [c.id]: value } },
+  ]
+}
+/** The names of a cell with some more, or with some less. */
+export function namesWith(sheet: Sheet, c: Column, own: readonly string[], names: string[], more: boolean) {
+  if (c.kind === 'link') return sheet.links.change(own, names, more)
+  const has = (list: readonly string[], x: string) => list.some((y) => y.toLowerCase() === x.toLowerCase())
+  return more ? [...own, ...names.filter((x) => !has(own, x))] : own.filter((x) => !has(names, x))
 }
 /** A column without a declared type that has numbers and also some other text. */
 export const mixed = (sheet: Sheet, c: Column) =>
@@ -718,6 +778,7 @@ function passes(sheet: Sheet, c: Column, { test, value = '' }: Condition, n: Cap
           : have > wish
   }
   const list = c.type === 'names' ? [...(v as string[]), ...(s?.more ? [s.more] : [])] : [written(c, v)]
+  if (c.kind === 'link') list.push(...list.map(bare))
   const wish = letters(value.trim())
   if (test === 'has') return list.some((x) => letters(x).includes(wish))
   const is = list.some((x) => letters(x) === wish)
@@ -1034,7 +1095,7 @@ export function targets(sheet: Sheet, ids: ReadonlySet<string>, c: Column): Capa
   const groups = groupsOf(sheet, ids)
   return [...ids]
     .flatMap((id) => sheet.node(id) ?? [])
-    .filter((n) => !groups.has(n.id) || (c.kind !== 'set' && sheet.own(c, n) !== undefined))
+    .filter((n) => !groups.has(n.id) || (c.type !== 'names' && sheet.own(c, n) !== undefined))
     .sort((a, b) => sheet.order.get(a.id)! - sheet.order.get(b.id)!)
 }
 export const keepCalculated = (n: number) =>
@@ -1076,6 +1137,16 @@ export function changed(before: Sheet, now: Sheet): string[] {
   const sets = Object.keys(now.atlas.input.sets ?? {}).filter(
     (s) => before.atlas.input.sets?.[s] !== now.atlas.input.sets?.[s],
   )
+  // A new link changes two capabilities. The side with fewer of them is where the user worked.
+  const linked = (() => {
+    if (before.atlas.input.links === now.atlas.input.links) return new Set<string>()
+    const sides = (['needs', 'feeds'] as const).map((way) =>
+      now.nodes
+        .filter((n) => String(before.links.texts(way, n.id)) !== String(now.links.texts(way, n.id)))
+        .map((n) => n.id),
+    )
+    return new Set(sides[1].length < sides[0].length ? sides[1] : sides[0])
+  })()
   const parent = (n: CapabilityNode) => n.parent?.id ?? null
   const same = (a: CapabilityNode, b: CapabilityNode) =>
     a.data === b.data ||
@@ -1086,6 +1157,7 @@ export function changed(before: Sheet, now: Sheet): string[] {
       !o ||
       parent(o) !== parent(n) ||
       !same(o, n) ||
+      linked.has(n.id) ||
       sets.some((s) => before.names(s, n.id).join('\n') !== now.names(s, n.id).join('\n'))
     )
   })

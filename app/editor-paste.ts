@@ -3,6 +3,7 @@ import { createAtlas, fromTable, parseTable } from '@trohde/capviz'
 import type { CapabilityInput, CapabilityNode, Edit, ModelInput } from '@trohde/capviz'
 import { nameKey, namesIn } from './editor-data.js'
 import type { Column, Sheet } from './editor-data.js'
+import { Links, wayOf } from './editor-links.js'
 
 /** The cells of a text: a tab between cells, and quotes round a cell with a line break in it. */
 export function readCells(text: string): string[][] {
@@ -93,7 +94,8 @@ export function readLines(text: string, all: readonly Column[], next: readonly C
   let rows = readCells(text).filter((r) => r.some((c) => c.trim()))
   const head = rows[0]?.map((c) => nameKey(c.replace(/\(.*\)\s*$/, ''))) ?? []
   const labels = (k: string) =>
-    all.find((c) => c.kind !== 'name' && (nameKey(c.label) === k || nameKey(c.id) === k))
+    all.find((c) => c.kind !== 'name' && (nameKey(c.label) === k || nameKey(c.id) === k)) ??
+    all.find((c) => c.kind === 'link' && c.id === wayOf(k))
   const own = head.findIndex((k) => names.includes(k))
   const header = rows.length > 1 && (own >= 0 || head.slice(1).some((k) => k && labels(k)))
   let columns: (Column | null)[] | null = null
@@ -202,9 +204,20 @@ export function readTree(
       if (list) lines[k].cells[keys.length + i] = list.join('; ')
     })
   })
+  // The reader makes links of a column such as `Needs`. Here, they are names in a cell again.
+  if (model.links?.length) {
+    const net = new Links(
+      own.flatMap((id, i) => (id === undefined ? [] : [{ id, name: lines[i].name }])),
+      model.links,
+    )
+    own.forEach((id, k) => {
+      if (id !== undefined) lines[k].cells[keys.length + sets.length] = net.texts('needs', id).join('; ')
+    })
+  }
   const heads = [
     ...keys.map((k) => [k, model.measures?.[k]?.label ?? k]),
     ...sets.map(([k, set]) => [k, set.label ?? k]),
+    ...(model.links?.length ? [['needs', 'Needs']] : []),
   ]
   for (const l of lines) l.cells = heads.map((_, i) => l.cells[i] ?? '')
   const levels = levelColumns(readCells(text).filter((r) => r.some((c) => c.trim())))
@@ -215,7 +228,13 @@ export function readTree(
   }
   // `Cost` and `Yearly spend` have other names, but the same meaning for a view.
   const { measures, sets: lists } = createAtlas(model)
-  const roles = heads.map(([k], i) => (i < keys.length ? measures : lists).get(k)?.role)
+  const roles = heads.map(([k], i) =>
+    i < keys.length
+      ? measures.get(k)?.role
+      : i < keys.length + sets.length
+        ? lists.get(k)?.role
+        : undefined,
+  )
   return {
     lines,
     columns: heads.map(([k, label], i) => {

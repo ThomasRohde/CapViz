@@ -24,6 +24,7 @@ import {
   testsOf,
 } from './editor-data.js'
 import type { Column, Condition, Sheet } from './editor-data.js'
+import { linkForm } from './editor-links.js'
 import { newLines } from './editor-paste.js'
 import type { Line, Match, Pasted } from './editor-paste.js'
 import { Suggest } from './editor-parts.js'
@@ -672,12 +673,12 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
     let bad = 0
     let two = ''
     const kept = new Set<string>()
-    const edits = new Map<string, Edit>()
+    const edits = new Map<string, Edit[]>()
     for (const { n, line } of found)
       pasted.lines[line].cells.forEach((text, k) => {
         const c = map[k]
         if (!c || !text) return
-        const to = read(sheet, c, text, commaAt(c, k))
+        const to = read(sheet, c, text, commaAt(c, k), n.id)
         if (!to.ok) return void bad++
         if (c.type === 'number' && !sure) two ||= twoWays(text, to.value)
         // A name that comes two times gives its last value.
@@ -685,10 +686,10 @@ export function pasteDialog({ sheet, columns, pasted, matches, place, set, add, 
         if (shows(sheet, c, n, text, to.value)) edits.delete(key)
         // A group that comes with its parts keeps the value that they give.
         else if (groups.has(n.id) && sheet.own(c, n) === undefined) kept.add(n.id)
-        else edits.set(key, put(c, n.id, to.value))
+        else edits.set(key, put(sheet, c, n.id, to.value))
       })
     const count = new Set([...edits.keys()].map((k) => k.split('\n')[0])).size
-    return { edits: [...edits.values()], bad, two, kept: kept.size, count }
+    return { edits: [...edits.values()].flat(), bad, two, kept: kept.size, count }
   }
   const says = el('p', { class: 'ed-says', role: 'status' })
   const go = el('button', { type: 'button', class: 'solid' }, 'Set the values')
@@ -963,7 +964,10 @@ export function phoneSheet(o: PhoneSheet) {
             inputmode: c.type === 'number' ? 'decimal' : undefined,
             autocomplete: 'off',
             value: n ? sheet.plain(c, n, true) : '',
-            placeholder: n && c.kind !== 'name' ? sheet.shown(c, n).text : c.kind === 'name' ? 'Name' : '',
+            placeholder:
+              c.kind === 'name'
+                ? 'Name'
+                : (n && sheet.shown(c, n).text) || (c.kind === 'link' ? linkForm : ''),
           })
           let was = input.value
           // The sheet is in front of the page, so what the user must know stands below the field.

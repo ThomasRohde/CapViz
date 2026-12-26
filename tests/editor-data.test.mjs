@@ -120,7 +120,7 @@ test('one text does not make a text of a column with numbers, and a column can c
   const type = (sheet, id, text) => {
     const c = column(sheet)
     const to = data.read(sheet, c, text)
-    return after(sheet, [...data.keepType(sheet, [c]), data.put(c, id, to.value)])
+    return after(sheet, [...data.keepType(sheet, [c]), ...data.put(sheet, c, id, to.value)])
   }
   const mix = make([3, 4, 2, 'TBD', 'n/a'])
   assert.equal(column(mix).type, 'text')
@@ -256,5 +256,127 @@ test('a drawing waits only as long as the last one took, and one slow drawing do
   } finally {
     globalThis.clearTimeout = clearTimeout
     Object.defineProperty(globalThis, 'performance', { value: performance, configurable: true })
+  }
+})
+
+const tree = (...names) => names.map(([id, name, ...kids]) => ({ id, name, children: tree(...kids) }))
+const column = (sheet, key) => data.columnsOf(sheet.atlas).find((c) => c.key === key)
+
+test('Needs and Supplies show the links as names, with their delays, and a text changes only what is new', () => {
+  const sheet = new Sheet(
+    createAtlas({
+      roots: tree(
+        ['sales', 'Sales', ['book', 'Booking'], ['offer', 'Offers'], ['s-care', 'Care, after sales']],
+        ['ops', 'Operations', ['pay', 'Payments'], ['o-book', 'Booking'], ['ship', 'Shipping']],
+      ),
+      links: [
+        { from: 'pay', to: 'book', delay: 4, kind: 'data' },
+        { from: 'ship', to: 'book' },
+        { from: 'book', to: 'offer', delay: 0.5 },
+        { from: 'old', to: 'offer' },
+      ],
+    }),
+  )
+  const [needs, feeds] = [column(sheet, 'l:needs'), column(sheet, 'l:feeds')]
+  const show = (s, c, id) => s.plain(c, s.node(id))
+  assert.equal(show(sheet, needs, 'book'), 'Payments (4 h); Shipping')
+  // Two capabilities have the name Booking, so the one above it stands before it.
+  assert.equal(show(sheet, needs, 'offer'), 'Sales / Booking (30 min); old')
+  assert.equal(show(sheet, feeds, 'pay'), 'Sales / Booking (4 h)')
+  // A group shows what its parts need from others, and it is not its own value.
+  assert.deepEqual(
+    [sheet.shown(needs, sheet.node('sales'))].map((s) => [s.text, s.own, s.from]),
+    [['Payments; Shipping; old', false, 'below']],
+  )
+  const write = (s, c, id, text) => {
+    const to = data.read(s, c, text, undefined, id)
+    assert.ok(to.ok, to.why)
+    return data.put(s, c, id, to.value)
+  }
+  // The same text is no change, and a new delay keeps the other values of the link.
+  assert.deepEqual(write(sheet, needs, 'book', 'payments (4h) ; SHIPPING'), [])
+  assert.deepEqual(write(sheet, needs, 'offer', show(sheet, needs, 'offer')), [])
+  assert.deepEqual(after(sheet, write(sheet, needs, 'book', 'Payments (1 d)')).atlas.input.links[0], {
+    from: 'pay',
+    to: 'book',
+    delay: 24,
+    kind: 'data',
+  })
+  assert.deepEqual(write(sheet, feeds, 'pay', 'Shipping, Care, after sales (2 h), Operations / Booking'), [
+    { do: 'link', from: 'pay', to: 'ship' },
+    { do: 'link', from: 'pay', to: 's-care', values: { delay: 2 } },
+    { do: 'link', from: 'pay', to: 'o-book' },
+    { do: 'unlink', from: 'pay', to: 'book' },
+  ])
+  assert.equal(after(sheet, data.put(sheet, needs, 'offer', null)).atlas.input.links.length, 2)
+  const why = (c, text, id) => data.read(sheet, c, text, undefined, id).why
+  assert.equal(why(needs, 'Bookng (4 h)', 'pay'), 'No capability has the name “Bookng”')
+  assert.equal(
+    why(needs, 'Booking', 'pay'),
+    '2 capabilities have the name “Booking”. Write the one above it too, such as Sales / Booking',
+  )
+  assert.equal(why(needs, 'Payments', 'pay'), 'A capability cannot need itself')
+  // Some rows at the same time.
+  const own = sheet.own(needs, sheet.node('book'))
+  assert.deepEqual(data.namesWith(sheet, needs, own, ['Shipping (2 h)', 'Payments', 'Offers'], true), [
+    'Payments (4 h)',
+    'Shipping (2 h)',
+    'Offers',
+  ])
+  assert.deepEqual(data.namesWith(sheet, needs, own, ['Payments'], false), ['Shipping'])
+  // A filter for the name also finds one with a delay.
+  const hits = (test, value) => [
+    ...data.hitsOf(
+      sheet,
+      { text: '', only: null, conditions: [{ column: needs.key, test, value }] },
+      data.columnsOf(sheet.atlas),
+    ),
+  ]
+  assert.deepEqual(hits('is', 'payments'), ['book'])
+  // An undo shows the side where the user worked.
+  const now = after(sheet, write(sheet, feeds, 'ship', 'Offers; Payments'))
+  assert.deepEqual(data.changed(sheet, now), ['ship'])
+  assert.deepEqual(data.changed(now, after(now, data.put(now, needs, 'offer', null))), ['offer'])
+})
+
+test('a pasted sheet with links, also with the names of new capabilities', () => {
+  const sheet = open('small-city')
+  const all = data.columnsOf(sheet.atlas)
+  const p = paste.readLines('Name\tDepends on\tSupplies\nA\tB (2 h)\t\nB\t\tC', all, [])
+  assert.deepEqual(
+    p.columns.map((c) => c?.key),
+    ['l:needs', 'l:feeds'],
+  )
+  const t = paste.readTree(
+    'Domain\tCapability\tNeeds\nSales\tOffers\tBooking (4 h)\nSales\tBooking\t\nCare\tCalls\tOffers; Roads',
+    sheet,
+    all,
+    [],
+  )
+  assert.equal(t.columns[0].key, 'l:needs')
+  assert.deepEqual(
+    t.lines.map((l) => [l.name, l.cells[0]]),
+    [
+      ['Sales', ''],
+      ['Offers', 'Booking (4 h)'],
+      ['Booking', ''],
+      ['Care', ''],
+      ['Calls', 'Offers; Roads'],
+    ],
+  )
+})
+
+test('the links of each sample come back as the same links from their text', () => {
+  for (const name of ['retail-bank', 'electricity-grid', 'universal-bank']) {
+    const sheet = open(name)
+    for (const key of ['l:needs', 'l:feeds']) {
+      const c = column(sheet, key)
+      for (const n of sheet.nodes) {
+        const text = sheet.plain(c, n, true)
+        const to = data.read(sheet, c, text, undefined, n.id)
+        assert.ok(to.ok, name + ' ' + n.name + ' ' + to.why)
+        assert.deepEqual(data.put(sheet, c, n.id, to.value), [], text)
+      }
+    }
   }
 })
