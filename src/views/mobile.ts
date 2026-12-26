@@ -1,11 +1,13 @@
-import { groupCount, lowestIn } from '../model/count.js'
+import { allLevels, groupCount } from '../model/count.js'
 import { circle, g, n, path } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { blob, clamp, draw, random, range, shared, sum } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import type { Node } from '../model/types.js'
 import { halo, known, lower, rowsOf } from './parts.js'
+import { shareLacking, shareOrAll } from './unknown.js'
 import { decimal, defineView } from './view.js'
+import type { Bound } from './view.js'
 import { groundOf } from '../scene/theme.js'
 
 const rad = (a: number) => (a * Math.PI) / 180
@@ -91,26 +93,49 @@ export const mobile = defineView({
       weight = c.measure('weight')
     const { domains, groups, leaves } = c.atlas
     const load = (x: Node) => sum(x.leaves.map((l) => size.of(l) ?? 0))
+    // A visible capability can stand for many, so the importance comes from those at the lowest level.
+    const full = allLevels(c.atlas)
+    const inside = (nodes: readonly Node[]) => nodes.flatMap((l) => full.find(l.id)?.leaves ?? [])
+    const rate = (l: Node) => full.number(weight.id, l)
     // A capability without an importance counts as the mean of its neighbours. Without that, a domain with holes in
     // its data looks as if it had no strategic value.
-    const typical = (nodes: readonly Node[]) => {
-      const own = known(nodes, weight).map((q) => q.value)
-      return own.length ? sum(own) / own.length : undefined
+    const means = new Map<Node | undefined, number | undefined>()
+    const typical = (nodes: readonly Node[], key?: Node) => {
+      if (!means.has(key)) {
+        const own = nodes.map(rate).filter((v): v is number => v !== undefined)
+        means.set(key, own.length ? sum(own) / own.length : undefined)
+      }
+      return means.get(key)
     }
-    const usual = new Map(
-      leaves.map((l) => [
-        l,
-        Math.max(
-          0.05,
-          weight.of(l) ?? typical(l.group.leaves) ?? typical(l.domain.leaves) ?? typical(leaves) ?? 0,
-        ),
-      ]),
-    )
-    // A visible capability can stand for many, so each one at the lowest level counts once.
-    const fair = (x: Node) => sum(x.leaves.map((l) => usual.get(l)! * lowestIn(c.atlas, l)))
+    const usual = (l: Node) =>
+      Math.max(
+        0.05,
+        rate(l) ??
+          typical(l.group.leaves, l.group) ??
+          typical(l.domain.leaves, l.domain) ??
+          typical(full.leaves) ??
+          0,
+      )
+    const fair = (x: Node) => sum(inside(x.leaves).map(usual))
     const all = load({ leaves } as Node) || 1,
       even = fair({ leaves } as Node)
-    const share = domains.map((d) => ({ d, load: load(d) / all, fair: fair(d) / even }))
+    // A group without a known amount is not a light one. It hangs as if its amount agrees with its importance.
+    const lost = full.leaves.filter((l) => full.number(size.id, l) === undefined)
+    const amount = (lost.length ? 'known ' : '') + lower(size.label)
+    const has = (x: Node, m: Bound) => x.leaves.some((l) => m.of(l) !== undefined)
+    const loads = (nodes: readonly Node[]) => {
+      const own = nodes.filter((x) => has(x, size))
+      if (own.length === nodes.length) return nodes.map(load)
+      const part = sum(own.map(fair)) / (sum(own.map(load)) || 1)
+      return nodes.map((x) => (has(x, size) ? load(x) * part : fair(x)))
+    }
+    const share = domains.map((d) => ({
+      d,
+      load: load(d) / all,
+      fair: fair(d) / even,
+      sized: has(d, size),
+      rated: has(d, weight),
+    }))
     const of = domains.map((d) => groups.filter((q) => q.domain === d))
     // One beam needs columns that are wide enough for a name, and strings that are long enough.
     const good = (n: number) =>
@@ -141,7 +166,7 @@ export const mobile = defineView({
       const k = Math.min(1.25, cell / 164, high / 720)
       const main = balance(
         X,
-        row.map((i) => share[i].load),
+        lost.length ? loads(row.map((i) => domains[i])) : row.map((i) => share[i].load),
         row.map((i) => share[i].fair),
         17,
         7,
@@ -169,9 +194,9 @@ export const mobile = defineView({
         : (Math.min((cell * 0.46) ** 2 / 0.62, high * high * 0.024) / top) * crowd
       // The two shares have the same form in all domains. Without room, they are in the tooltip only.
       const small = Math.max(10, 13 * Math.min(1, k))
-      const forms = [' of ', ' '].map((of) => (q: { load: number; fair: number }) => [
-        Math.round(q.load * 100) + '%' + of + lower(size.label),
-        Math.round(q.fair * 100) + '%' + of + 'importance',
+      const forms = [' of ', ' '].map((of) => (q: (typeof share)[number]) => [
+        q.sized ? Math.round(q.load * 100) + '%' + of + amount : lower(size.label) + ' ?',
+        q.rated ? Math.round(q.fair * 100) + '%' + of + 'importance' : 'importance ?',
       ])
       // The last name has the least room: from its string to the edge of the drawing.
       const side = cell / 2 + edge - 11,
@@ -197,7 +222,7 @@ export const mobile = defineView({
         const count = of[di].length
         const step = Math.min(Math.max(58 * k, 62), (cell * (many ? 0.84 : 0.72)) / Math.max(1, count - 1))
         const xs = range(count).map((j) => (j - (count - 1) / 2) * step)
-        const b = balance(xs, of[di].map(load), of[di].map(fair), 34, 24)
+        const b = balance(xs, loads(of[di]), of[di].map(fair), 34, 24)
         const at = xs.map((x) => bx + x - b.hang)
         // The raised side of the beam stays below the words.
         const turn = count > 1 ? b.angle : 0
@@ -241,7 +266,8 @@ export const mobile = defineView({
         const room = y0 + high - yy - 24
         of[di].forEach((group, j) => {
           const [gx, gy] = D.at(at[j])
-          const f = plate(Math.max(60, load(group) * unit), group.id)
+          const sized = has(group, size)
+          const f = plate(Math.max(60, (sized ? load(group) : top * 0.12) * unit), group.id)
           const label = c.text.place(group.short, {
             width: many ? cell * 0.43 : Math.max(70, cell * 0.58),
             height: many ? Math.max(12, tier * 0.42) : 32,
@@ -287,7 +313,12 @@ export const mobile = defineView({
               { 'data-group': 1 },
               g(
                 { transform: 'translate(' + n(gx) + ' ' + n(cy) + ')' },
-                path(f.d, { fill: hue }),
+                path(
+                  f.d,
+                  sized
+                    ? { fill: hue }
+                    : { fill: c.ground, stroke: hue, 'stroke-width': 1.6, 'stroke-dasharray': '4 3' },
+                ),
                 circle(0, -f.h + 7, 1.8, { fill: '#FFFFFF' }),
               ),
               c.lines(gx, cy + f.h + 5 + label.size, label.lines, label.size, label.leading, {
@@ -301,29 +332,39 @@ export const mobile = defineView({
       })
     })
     c.add(shadows, wires, shapes, labels)
-    const diff = share.map((q) => ({ ...q, d: q.d, more: q.load - q.fair })).sort((a, b) => b.more - a.more)
+    const holes = full.leaves.filter((l) => rate(l) === undefined)
+    if (groups.some((q) => !has(q, size)))
+      c.legends.push({
+        type: 'items',
+        items: [{ label: `No ${lower(size.label)} is known`, color: c.quiet, shape: 'dash' }],
+      })
+    // Only a domain with both values can get more or less than its importance.
+    const sure = share.filter((q) => q.sized && q.rated)
+    const diff = (sure.length > 1 || sure.length === share.length ? sure : [])
+      .map((q) => ({ ...q, d: q.d, more: q.load - q.fair }))
+      .sort((a, b) => b.more - a.more)
     const text = (v: number) => Math.round(v * 100) + '%'
     const high1 = diff[0],
       low1 = diff[diff.length - 1]
-    if (high1.more > 0.02)
+    if (high1?.more > 0.02)
       c.find(
         high1.d.name +
           ' gets more than its importance: ' +
           text(high1.load) +
           ' of the ' +
-          lower(size.label) +
+          amount +
           ' for ' +
           text(high1.fair) +
           ' of the importance.',
         [high1.d],
       )
-    if (low1.more < -0.02)
+    if (low1?.more < -0.02)
       c.find(
         low1.d.name +
           ' gets less: ' +
           text(low1.load) +
           ' of the ' +
-          lower(size.label) +
+          amount +
           ' for ' +
           text(low1.fair) +
           ' of the importance.',
@@ -332,23 +373,40 @@ export const mobile = defineView({
     // A beam shows the domains. The groups below it can differ much more.
     if (groups.length > domains.length) {
       const [first] = groups
-        .filter((q) => !q.implicit)
+        .filter((q) => !q.implicit && has(q, size) && has(q, weight))
         .map((q) => ({ q, load: load(q) / all, fair: fair(q) / even }))
         .sort((a, b) => b.load - b.fair - (a.load - a.fair))
       const exact = (v: number) => decimal(v * 100) + '%'
       if (first && first.load - first.fair > 0.01 && groups.length > 30)
         c.find(
-          `Of the groups, ${first.q.short} gets the most above its importance: ${exact(first.load)} of the ${lower(size.label)} for ${exact(first.fair)}.`,
+          `Of the groups, ${first.q.short} gets the most above its importance: ${exact(first.load)} of the ${amount} for ${exact(first.fair)}.`,
           [first.q],
         )
     }
-    const holes = leaves.filter((l) => weight.of(l) === undefined)
-    if (holes.length > leaves.length * 0.05)
+    if (!c.findings.length)
       c.find(
-        `For ${decimal(holes.length)} of ${decimal(leaves.length)} capabilities, the importance is not known. They count as the mean of their group.`,
-        holes,
+        diff.length
+          ? `The money agrees with the strategy in each ${c.top}${sure.length < share.length ? ' with both values' : ''}.`
+          : `No two ${c.top}s have both values, so nobody can compare the money with the strategy.`,
       )
-    if (!c.findings.length) c.find('The money agrees with the strategy in each ' + c.top + '.')
+    if (holes.length)
+      c.find(
+        `For ${shareOrAll(full, holes.length)}, the importance is not known. ` +
+          (holes.length === 1
+            ? 'It counts as the mean of its group.'
+            : 'They count as the mean of their group.'),
+        [...new Set(holes.flatMap((l) => c.atlas.visible(l.id) ?? []))],
+      )
+    if (lost.length)
+      c.find(
+        shareLacking(
+          full,
+          lost.length,
+          lower(size.label),
+          `, so the percentages do not have ${lost.length === 1 ? 'it' : 'them'}`,
+        ),
+        lost,
+      )
     c.description =
       'A hanging mobile with a shape for each of ' +
       groupCount(c.atlas) +

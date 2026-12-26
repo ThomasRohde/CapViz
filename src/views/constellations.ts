@@ -323,6 +323,12 @@ export const constellations = defineView({
           path(sparkle(34, 11.5, 11, 2.6), { fill: cream }),
         ],
       })
+      const none = c.noValue(size.of)
+      if (none.length)
+        c.legends.push({
+          type: 'items',
+          items: [{ label: none[0].label, color: cream, shape: 'ring' }],
+        })
     }
     c.legends.push({
       type: 'art',
@@ -380,8 +386,10 @@ function skyPlan(c: Context, sky: ReturnType<typeof readSky>, size: Bound | unde
       // The space for one star. A cell needs some space for its border and its large name.
       const pitch = Math.sqrt((width * height) / (stars + groups.length * 1.5))
       const unit = clamp(pitch / 100, 0.55, 2)
-      const radius = (x: Node) => (size ? 2.6 + 5.4 * (size.part(x) ?? 0) ** 1.3 : 5) * unit
+      const radius = (x: Node) => (size ? 2.6 + 5.4 * (size.part(x) ?? 0.45) ** 1.3 : 5) * unit
       const bright = (x: Node) => (size?.part(x) ?? 0) > 0.95
+      /** Nobody knows the size of this star. It has a ring, and not the form of a small one. */
+      const open = (x: Node) => !!size && size.of(x) === undefined
       const first = new Set(groups.map((g) => g.nodes[0]))
       /** The size of a star with its ring, and with its rays. */
       const edge = (x: Node) => radius(x) + (first.has(x) ? (ringGap + 1) * unit : 0)
@@ -483,7 +491,7 @@ function skyPlan(c: Context, sky: ReturnType<typeof readSky>, size: Bound | unde
             ]
           : [nameOf(c, x, text, pitch * 0.5)],
       )
-      return { unit, radius, bright, names, cells, chosen, groups, figures: placed, lone: single }
+      return { unit, radius, bright, open, names, cells, chosen, groups, figures: placed, lone: single }
     },
   )
 }
@@ -615,7 +623,12 @@ function star(
     { x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r },
     {},
     plan.bright(node) && path(sparkle(p.x, p.y, r * rayLength, r * 0.42), { fill }),
-    circle(p.x, p.y, r, { fill, 'data-mark': 1 }),
+    circle(p.x, p.y, r, {
+      fill: plan.open(node) ? c.ground : fill,
+      stroke: plan.open(node) ? fill : null,
+      'stroke-width': plan.open(node) ? 1.4 * plan.unit : null,
+      'data-mark': 1,
+    }),
     name?.large &&
       circle(p.x, p.y, r + ringGap * plan.unit, {
         fill: 'none',
@@ -963,7 +976,10 @@ function tell(c: Context, groups: readonly Cluster[], lone: readonly Node[], tie
             ': ' +
             list(pure.map((g) => g.nodes[0].short)) +
             '.'
-        : 'All ' + groups.length + ' constellations cross the border of a ' + c.top + '.',
+        : (groups.length === 2 ? 'Both' : 'All ' + groups.length) +
+            ' constellations cross the border of a ' +
+            c.top +
+            '.',
       pure.flatMap((g) => g.nodes),
     )
   // A tie between two parts of one visible capability is not in the picture, and not in this number.
@@ -979,7 +995,11 @@ function tell(c: Context, groups: readonly Cluster[], lone: readonly Node[], tie
           ', by strength, cross') +
         ' the border between two ' +
         c.top +
-        's. The strongest one joins ' +
+        's. ' +
+        // Many ties can be equally strong, and then no single one is the strongest.
+        (cross[1]?.weight === cross[0].weight
+          ? 'One of the strongest joins '
+          : 'The strongest one joins ') +
         cross[0].a.short +
         ' and ' +
         cross[0].b.short +

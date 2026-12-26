@@ -7,7 +7,7 @@ import { count, decimal, defineView, list } from './view.js'
 import type { Context } from './view.js'
 import { At, insideOf } from './inside.js'
 import { lower, month } from './parts.js'
-import { lacking, leaders, shareKnown } from './unknown.js'
+import { insideLacking, lacking, leaders, shareKnown } from './unknown.js'
 
 /** How much fog lies on a value of this age, from 0 to 1. */
 const fogAt = (age: number, good: number) => clamp((age / good - 0.357) / 1.071, 0, 1)
@@ -254,6 +254,8 @@ export const fog = defineView({
         first,
       )
     tellInside(c, plus, good)
+    const hidden = insideLacking(c, 'value')
+    if (hidden) c.find(hidden)
     const byDomain = domains
       .map((d) => ({ d, part: d.leaves.filter((l) => clear.includes(l)).length / d.leaves.length }))
       .sort((a, b) => a.part - b.part)

@@ -6,7 +6,7 @@ import { outlines } from '../scene/contour.js'
 import { divideLand } from './land.js'
 import { insideOf } from './inside.js'
 import { halo, lower } from './parts.js'
-import { lacking, leaders, shareKnown } from './unknown.js'
+import { insideLacking, lacking, leaders, shareKnown } from './unknown.js'
 import type { Node } from '../model/types.js'
 import { decimal, defineView, list } from './view.js'
 import type { Context } from './view.js'
@@ -272,6 +272,8 @@ export const sealevel = defineView({
       c.find(`${decimal(same.length)} islands are the highest, with ${m.text(top)} each.`, same)
     }
     tellInside(c, level, dry)
+    const hidden = insideLacking(c, 'value')
+    if (hidden) c.find(hidden)
     const next = leaves.filter((l) => (m.of(l) ?? -Infinity) > level && m.of(l)! <= level + step * 2)
     next.sort((a, b) => m.of(a)! - m.of(b)!)
     const byHeight = [...dry].sort((a, b) => m.of(a)! - m.of(b)!)

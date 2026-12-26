@@ -5,6 +5,7 @@ import { overlap, rounded } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import { metro } from '../scene/metro.js'
 import { border, halo, known, lower } from './parts.js'
+import { insideLacking } from './unknown.js'
 import { count, defineView, list } from './view.js'
 import type { Data } from './view.js'
 
@@ -152,6 +153,13 @@ export const transit = defineView({
         )
       : 0
     const weak = new Set(scores.filter((s) => s.value <= limit).map((s) => s.node.id))
+    // A station without a value is not a strong one.
+    const open = value
+      ? [...new Set(plan.stops.map((s) => s.key))]
+          .map((id) => byId.get(id)!)
+          .filter((l) => value.of(l) === undefined)
+      : []
+    const grey = c.theme.dark ? '#7F939C' : '#B4C3CA'
     // A capability can stand on lines that do not meet. Each of its stations then shows the same number.
     const uses = new Map<string, Set<number>>()
     plan.stops.forEach((s) =>
@@ -202,7 +210,13 @@ export const transit = defineView({
         { opacity: off ? 0.2 : null },
         rect(x - r, top - r, 2 * r, bottom - top + 2 * r, {
           rx: r,
-          fill: weak.has(node.id) ? '#FFC94D' : c.theme.dark ? '#EAF2F4' : '#FFFFFF',
+          fill: weak.has(node.id)
+            ? '#FFC94D'
+            : open.includes(node)
+              ? grey
+              : c.theme.dark
+                ? '#EAF2F4'
+                : '#FFFFFF',
           stroke: c.theme.dark ? '#0C1C24' : c.ink,
           'stroke-width': hub ? 4.4 : 3.4,
           'data-mark': 1,
@@ -261,6 +275,9 @@ export const transit = defineView({
             color: '#FFC94D',
             shape: 'dot',
           },
+          ...(open.length
+            ? [{ label: `No ${lower(value.label)} (${open.length})`, color: grey, shape: 'dot' as const }]
+            : []),
         ],
       })
     c.legends.push({
@@ -325,6 +342,13 @@ export const transit = defineView({
         nodes,
       )
     }
+    if (open.length)
+      c.find(
+        `For ${open.length < uses.size ? open.length + ' of ' + count(uses.size, 'station') : 'each station'}, the ${lower(value!.label)} is not known.`,
+        open,
+      )
+    const hidden = value && insideLacking(c, 'value')
+    if (hidden) c.find(hidden)
     c.description =
       'A transit map with ' +
       count(items.length, 'journey') +

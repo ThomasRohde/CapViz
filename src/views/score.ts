@@ -274,8 +274,9 @@ export const score = defineView({
     const stageAt = (t: number) => stages.find((s) => s.start <= t && t < s.end)
     if (top) {
       const at = stageAt((top.a + top.b) / 2)
+      const equal = wide.filter((x) => x.domains.size === top.domains.size).length > 1
       c.find(
-        'The hardest moment is ' +
+        (equal ? 'One of the hardest moments is ' : 'The hardest moment is ') +
           (at ? '"' + at.name + '"' : unit + ' ' + Math.round(top.a + 1)) +
           '. ' +
           top.domains.size +
@@ -287,23 +288,39 @@ export const score = defineView({
         [...top.domains],
       )
     }
-    const busy = domains
-      .map((d) => ({ d, n: notes.filter((s) => s.node.domain === d).length }))
-      .sort((a, b) => b.n - a.n)[0]
+    const plays = domains.map((d) => ({ d, n: notes.filter((s) => s.node.domain === d).length }))
+    const most = Math.max(...plays.map((x) => x.n))
+    // With four or more that play the same number of notes, nobody plays most.
+    const busy = plays.filter((x) => x.n === most)
     c.find(
       item.name +
         ' has ' +
         count(notes.length, 'note') +
         ' in ' +
         count(Math.round(t1 - t0), unit) +
-        '. ' +
-        busy.d.name +
-        ' plays most, with ' +
-        busy.n +
-        '.',
-      [busy.d],
+        '.' +
+        (busy.length > 3
+          ? ''
+          : ' ' +
+            list(busy.map((x) => x.d.name)) +
+            (busy.length > 1 ? ' play most, with ' + most + ' each.' : ' plays most, with ' + most + '.')),
+      busy.length > 3 ? [] : busy.map((x) => x.d),
     )
-    const silent = c.atlas.domains.filter((d) => !domains.includes(d))
+    // A step without a time has no note, but its domain is in the journey.
+    const open = item.steps.filter((s) => !notes.some((x) => x === s))
+    if (open.length)
+      c.find(
+        count(open.length, 'step') +
+          (open.length === 1
+            ? ' has no time, so it has no note: '
+            : ' have no time, so they have no note: ') +
+          list([...new Set(open.map((s) => s.node.short))], 3) +
+          '.',
+        [...new Set(open.map((s) => s.node))],
+      )
+    const silent = c.atlas.domains.filter(
+      (d) => !domains.includes(d) && !open.some((s) => s.node.domain === d),
+    )
     if (silent.length)
       c.find(
         list(silent.map((d) => d.name)) + (silent.length === 1 ? ' does not play.' : ' do not play.'),
