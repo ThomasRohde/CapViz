@@ -253,7 +253,9 @@ try {
     // The selection goes both ways.
     await cell('Market research').click()
     await page.waitForFunction(
-      () => new URLSearchParams(location.search).get('select') === 'market-research',
+      () =>
+        new URLSearchParams(location.search + '&' + location.hash.slice(1)).get('select') ===
+        'market-research',
     )
     await page.click('#stage-a [data-cap="pricing"]')
     await page.waitForFunction(() => document.querySelector('.ed-row.at')?.dataset.id === 'pricing')

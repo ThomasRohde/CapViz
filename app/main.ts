@@ -16,7 +16,7 @@ import { Side } from './side.js'
 import { why } from './source.js'
 import { emptyBin, store } from './store.js'
 import { Code, files } from './share.js'
-import { encodingOf, readAddress, writeAddress } from './state.js'
+import { encodingOf, inAddress, knownColumns, readAddress, writeAddress } from './state.js'
 import { Tour } from './tour.js'
 import { Update } from './update.js'
 import { Versions, inText } from './versions.js'
@@ -24,7 +24,7 @@ import type { Looking } from './versions.js'
 import { Work, safeMerge } from './work.js'
 import type { Change } from './work.js'
 
-const embed = new URLSearchParams(location.search).get('embed') === '1'
+const embed = inAddress().get('embed') === '1'
 document.body.classList.toggle('embed', embed)
 
 let state = readAddress()
@@ -290,8 +290,8 @@ function address(push = false) {
   if (embed) return
   const url = writeAddress(state, state.params)
   if (state.model === work.id) work.memo({ last: url.slice(1) })
-  if (push) history.pushState(null, '', url)
-  else history.replaceState(null, '', url)
+  if (push) history.pushState(null, '', location.pathname + url)
+  else history.replaceState(null, '', location.pathname + url)
 }
 
 function pictures(wait = 700) {
@@ -472,7 +472,7 @@ async function change(id: string) {
     return
   }
   // A model of the user opens with the view that it had the last time.
-  if (work.card?.last) state.view = readAddress('?' + work.card.last).view
+  if (work.card?.last) state.view = readAddress(new URLSearchParams(work.card.last)).view
   arrived()
 }
 
@@ -724,11 +724,11 @@ function openFind() {
     oninput: run,
   })
   input.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== 'ArrowDown') return
+    // The dialog closes, and the same key must not press the button that gets the focus back.
+    e.preventDefault()
     if (e.key === 'Enter') list.querySelector('button')?.click()
-    if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      list.querySelector('button')?.focus()
-    }
+    else list.querySelector('button')?.focus()
   })
   list.addEventListener('keydown', (e) => {
     const all = [...list.querySelectorAll('button')]
@@ -800,6 +800,8 @@ addEventListener('popstate', () => {
 function check() {
   if (state.focus && !atlas.find(state.focus)?.children.length) state.focus = null
   if (state.select && !atlas.find(state.select)) state.select = null
+  const [lost] = knownColumns(state, atlas)
+  if (lost && !embed) toast('This model has no column ' + lost + ', so the view shows its usual data.')
 }
 
 // Start -------------------------------------------------------------------------------------------
@@ -807,10 +809,10 @@ function check() {
 async function open() {
   document.documentElement.dataset.theme = theme()
   // Without a model or a view in the address, the user goes on where he was. A link always wins.
-  const plain = new URLSearchParams(location.search)
+  const plain = inAddress()
   const card = !embed && !plain.has('model') && !plain.has('view') ? await work.latest() : null
   if (card) {
-    const last = readAddress('?' + (card.last ?? ''))
+    const last = readAddress(new URLSearchParams(card.last ?? ''))
     state = { ...last, model: card.id, dark: plain.has('theme') || !card.last ? state.dark : last.dark }
     document.documentElement.dataset.theme = theme()
   }

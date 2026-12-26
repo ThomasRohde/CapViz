@@ -37,7 +37,11 @@ try {
     return page
   }
   const page = await open()
-  const at = (key) => new URL(page.url()).searchParams.get(key)
+  // The address of a sample is after the `?`, and the one of a model of the user after the `#`.
+  const at = (key) => {
+    const { search, hash } = new URL(page.url())
+    return new URLSearchParams(search + '&' + hash.slice(1)).get(key)
+  }
   const text = (q) => page.locator(q).first().textContent()
   const view = async (id) => {
     await page.waitForFunction((id) => window.atlasApp?.view().view.id === id, id)
@@ -115,6 +119,22 @@ try {
   await page.keyboard.press('Enter')
   assert.match(await text('#notes h2.name'), /Sanctions/)
   assert.equal(at('select'), 'sanctions')
+  // The key that chooses a capability does not press the button that opened the search.
+  await page.focus('#own-open')
+  await page.keyboard.press('/')
+  await page.keyboard.type('pricing')
+  await page.keyboard.press('Enter')
+  assert.match(await text('#notes h2.name'), /pricing/i)
+  assert.equal(await page.locator('dialog[open]').count(), 0)
+
+  // An address with a column that is not there shows the usual one. Almost the same name is enough.
+  await page.goto(base + 'atlas/?view=map&by-color=no-such-column&theme=light')
+  await view('map')
+  await page.waitForSelector('text=This model has no column no-such-column')
+  assert.equal(at('by-color'), null)
+  await page.goto(base + 'atlas/?view=map&by-color=strategic-importance&theme=light')
+  await view('map')
+  assert.equal(await page.evaluate(() => window.atlasApp.view().scene.support.encoding.color), 'importance')
 
   // Two views share the selection.
   await page.click('#compare')

@@ -13,7 +13,8 @@ import type {
 } from '../model/types.js'
 import { heads, sheetNames } from './book.js'
 import { tableOf } from './grid.js'
-import { many } from './questions.js'
+import { Questions, many } from './questions.js'
+import { strayGroups } from './stray.js'
 import { describe } from './tell.js'
 import type { Sheet } from './xlsx.js'
 
@@ -235,7 +236,7 @@ const own: Readonly<Record<string, [SheetReading['use'], string]>> = {
   [sheetNames.about]: ['skip', 'the facts about the model'],
 }
 
-/** Read a workbook that CapViz made. It tells what all is, so there is nothing to ask. */
+/** Read a workbook that CapViz made. It tells what all is, so there is only a question when a person changed the tree. */
 export function readOwn(
   sheets: readonly Sheet[],
   meaning: Meaning,
@@ -288,6 +289,10 @@ export function readOwn(
       says: wished?.use === 'skip' ? 'not in the model' : 'as CapViz wrote it',
     })
   })
+  const ask = new Questions(plan.answers)
+  const levels = found.names.flatMap((n, x) => (/^L\d$/.test(n) ? [x] : []))
+  const id = found.names.indexOf('ID')
+  if (id >= 0 && levels.length > 1) strayGroups(found, levels, id, ask, main.name)
   const typeOf = (name: string) =>
     Object.hasOwn(meaning.measures, name) ? meaning.measures[name].type : undefined
   const cells = [
@@ -334,7 +339,7 @@ export function readOwn(
         }
       }),
       columns,
-      questions: [],
+      questions: ask.sorted(),
       rows: { [main.name]: rows },
     },
   }

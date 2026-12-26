@@ -1,5 +1,5 @@
 import { viewOf, views } from '@trohde/capviz'
-import type { Encoding, View } from '@trohde/capviz'
+import type { Atlas, Encoding, View } from '@trohde/capviz'
 import { samples } from './samples.js'
 
 /** What the user looks at. All of it is in the address, so a link shows the same thing. */
@@ -20,8 +20,13 @@ export interface State {
 
 export const known = (id: string | null) => !!id && views.some((v) => v.id === id)
 
-export function readAddress(search = location.search): State {
-  const q = new URLSearchParams(search)
+/**
+ * All that the address says. For a model of the user, it stands behind the `#`, because an id can have a name from
+ * the model, such as `project-falcon`. A browser never sends that part to the website.
+ */
+export const inAddress = () => new URLSearchParams(location.search + '&' + location.hash.slice(1))
+
+export function readAddress(q = inAddress()): State {
   const view = q.get('view')
   const shown = known(view) ? view! : 'map'
   // A link of version 1.0 has the levels in `level`. That is also the slider of Sea level.
@@ -61,7 +66,30 @@ export function writeAddress(s: State, params: Readonly<Record<string, string | 
   const follows = viewOf(s.view).follows
   for (const [k, v] of Object.entries(params)) if (k !== follows || v !== s.select) q.set(k, String(v))
   q.set('theme', s.dark ? 'dark' : 'light')
-  return '?' + q
+  return (samples.some((x) => x.id === s.model) ? '?' : '#') + q
+}
+
+const plain = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+/**
+ * An address can name a column that the model does not have, for example after a new name. Find the column with almost
+ * the same name, or take the name out. The answer has the names that nobody knows.
+ */
+export function knownColumns(s: State, atlas: Atlas): string[] {
+  const lost: string[] = []
+  const all = [...atlas.measures.values(), ...atlas.sets.values()]
+  for (const [view, channels] of Object.entries(s.encode))
+    s.encode[view] = Object.fromEntries(
+      Object.entries(channels).flatMap(([channel, id]) => {
+        const ids = id.split(',').map((one) => {
+          if (all.some((m) => m.id === one)) return one
+          const near = all.find((m) => plain(m.id) === plain(one) || plain(m.label) === plain(one))
+          if (!near) lost.push(one)
+          return near?.id
+        })
+        return ids.every((one) => one !== undefined) ? [[channel, ids.join(',')]] : []
+      }),
+    )
+  return lost
 }
 
 export const encodingOf = (s: State, view: View): Encoding | undefined => s.encode[view.id]
