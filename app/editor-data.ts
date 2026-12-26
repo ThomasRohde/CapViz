@@ -1186,8 +1186,10 @@ export function copies(
     made.push(capability.id)
     return { do: 'add', capability, parent, at: at + i }
   })
+  // A link to a capability that the model does not have, or to itself, says nothing. It stays only at the original.
+  const real = (id: string) => sheet.order.has(id)
   for (const { from, to, ...values } of sheet.atlas.input.links ?? [])
-    if (twin.has(from) || twin.has(to))
+    if ((twin.has(from) || twin.has(to)) && real(from) && real(to) && from !== to)
       edits.push({ do: 'link', from: twin.get(from) ?? from, to: twin.get(to) ?? to, values })
   return { edits: [...adds, ...edits], ids: made }
 }

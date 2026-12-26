@@ -1245,6 +1245,7 @@ test('the headings From and To, Fra and Til, and a question when no heading tell
     ['Von', 'Bis'],
     ['From date', 'To date'],
     ['Valid from', 'Valid to'],
+    ['From month', 'To month'],
   ]) {
     const got = await read(projects(heads))
     assert.deepEqual([dates(got), asks(got.reading)], [right, []], heads.join())
@@ -1286,6 +1287,8 @@ test('the headings From and To, Fra and Til, and a question when no heading tell
       [undefined, undefined],
     )
   }
+  const kickoff = await read(projects(['Kickoff', 'Rollout']))
+  assert.deepEqual([dates(kickoff), asks(kickoff.reading)], [right, ['projects.role:end']])
   // A date about the row is not the end. The reading says that the projects have none.
   const open = await read(projects(['Start', 'Last review']))
   assert.deepEqual([asks(open.reading), open.asked['projects.dates:open'].weight], [[], 'tell'])

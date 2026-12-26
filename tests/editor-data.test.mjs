@@ -396,6 +396,9 @@ test('a copy of rows keeps their links, and a link between two of the copies is 
         { from: 'b', to: 'a', delay: 4 },
         { from: 'a1', to: 'b', delay: 8, label: 'orders' },
         { from: 'c', to: 'b' },
+        // The model opens with these two, and they must not stop the copy.
+        { from: 'gone', to: 'a', delay: 4 },
+        { from: 'a', to: 'a' },
       ],
     }),
   )
@@ -412,9 +415,10 @@ test('a copy of rows keeps their links, and a link between two of the copies is 
   assert.deepEqual(copy('a'), ['b a-copy 4', 'a1-copy b 8 orders'])
   // Both ends are in the copy. Gamma is not, so it supplies the copy of Beta too.
   assert.deepEqual(copy('a', 'b'), ['b-copy a-copy 4', 'a1-copy b-copy 8 orders', 'c b-copy'])
-  // The text of the cells is the same as in the row that the person copied.
+  // The cells have the same text as the row that the person copied, without the two links that lead nowhere.
   const now = after(sheet, data.copies(sheet, ['a'], null, 3).edits)
-  assert.deepEqual(now.links.texts('needs', 'a-copy'), sheet.links.texts('needs', 'a'))
+  assert.deepEqual(sheet.links.texts('needs', 'a'), ['Beta (4 h)', 'gone (4 h)', 'Alpha'])
+  assert.deepEqual(now.links.texts('needs', 'a-copy'), ['Beta (4 h)'])
 })
 
 test('a copy of a row goes to the same items, also when two of them have one name', () => {
