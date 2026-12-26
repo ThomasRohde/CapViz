@@ -106,6 +106,8 @@ Atlas is now a place to keep your model, and not only to look at it. There are n
 - In Atlas, the change from one view to the next one in a model with 2,000 capabilities on the page takes half of the time.
 - With more than 40 domains, the legend does not list them all, and the names in [Territory](docs/views.md#territory-map) no longer stand on top of each other.
 - On the wall map, a domain with nothing inside has the colour of its value.
+- [Autumn](docs/views.md#autumn) stopped the page for a model with fewer than 20 capabilities in a low place, because its search for names had no end.
+- After a second drawing of the same model, [Eyes in the dark](docs/views.md#eyes-in-the-dark) told a wrong number for the programmes without room, such as 61 other capabilities in place of 12.
 
 ## 1.5.0 (2026-12-24)
 

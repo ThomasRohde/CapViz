@@ -451,7 +451,8 @@ function plant(c: Context, crown: Crown, soil: number, small: number, signs: rea
     let scale = largest(named)
     if (!dense && scale < enough) {
       let few = 0
-      while (named - few > leaves.length / 20) {
+      // Two numbers side by side have no number between them.
+      while (named - few > Math.max(1, leaves.length / 20)) {
         const m = Math.round((few + named) / 2)
         if (largest(m) >= enough) few = m
         else named = m

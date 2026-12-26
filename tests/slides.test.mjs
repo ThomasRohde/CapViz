@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
 import { deckBytes, pictureOf } from '../dist/answers.js'
-import { createAtlas, support, toDeckBytes, viewOf, views } from '../dist/capviz.js'
+import { createAtlas, draw, support, toDeckBytes, toSvg, viewOf, views } from '../dist/capviz.js'
 import { cutAtWord } from '../dist/office/measure.js'
 import { clashesIn, pointsOf, readingOf, slideScene } from '../dist/scene/slide.js'
 import { slideSize } from '../dist/office/size.js'
@@ -445,4 +445,41 @@ test('a drawing in a larger space keeps its names at 10 points', () => {
   const shown = textsOf(scene)
   const sight = scene.atlas.leaves.filter((l) => shown.includes(l.short) || shown.includes(l.name))
   assert.ok(sight.length >= 3, shown.join(' | '))
+})
+
+test('the autumn stops its search for names when a low place has only a few leaves', () => {
+  // With fewer than 20 leaves, the search between two numbers side by side never came to its end.
+  for (const name of ['retail-bank', 'insurer']) {
+    const few = createAtlas(json(name)).with({ level: 1 })
+    assert.ok(few.leaves.length < 20)
+    for (const [width, height] of [
+      [620, 257],
+      [800, 331],
+    ])
+      assert.ok(draw(few, 'autumn', { width, height, minText: 9 }).marks.length > 0)
+  }
+})
+
+test('a second drawing of the same model says the same', () => {
+  // Atlas draws again after a change of the theme. The night then said 61 other capabilities, and it is 12.
+  const size = { width: 976, height: 544, uid: 'same' }
+  for (const name of ['retail-bank', 'insurer', 'manufacturer', 'universal-bank']) {
+    const model = createAtlas(json(name))
+    for (const at of [model, model.with({ level: 1 })])
+      for (const view of views.filter((v) => support(at, v).ready))
+        assert.equal(toSvg(draw(at, view, size)), toSvg(draw(at, view, size)), `${view.id} ${name}`)
+  }
+  // A clearing without room for all fires.
+  const many = json('retail-bank')
+  const { items } = many.sets.programmes
+  const extra = Array.from({ length: 40 }, (_, i) => ({
+    ...items[i % items.length],
+    id: 'p' + i,
+    name: 'P ' + i,
+  }))
+  many.sets.programmes.items = [...items, ...extra]
+  const full = createAtlas(many)
+  const small = { width: 620, height: 380, uid: 'same' }
+  assert.match(toSvg(draw(full, 'eyes', small)), /more programme/)
+  assert.equal(toSvg(draw(full, 'eyes', small)), toSvg(draw(full, 'eyes', small)))
 })

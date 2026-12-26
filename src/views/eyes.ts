@@ -574,8 +574,9 @@ function drawFires(c: Context, fires: readonly Fire[], now: number | undefined) 
 
 /** The programmes for which the clearing has no room, and what they change. */
 function drawOthers(c: Context, others: readonly Item[], who: readonly Who[], fires: readonly Fire[]) {
-  const seen = new Set(fires.flatMap((f) => f.seats.map((s) => s.who)))
-  const more = who.filter((w) => w.fires.length && !seen.has(w)).length
+  // The fires stay between two drawings and `who` is new each time, so the ids tell what is the same.
+  const seen = new Set(fires.flatMap((f) => f.seats.map((s) => s.who.node.id)))
+  const more = who.filter((w) => w.fires.length && !seen.has(w.node.id)).length
   const text =
     'and ' +
     count(others.length, 'more programme') +

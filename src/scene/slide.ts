@@ -74,6 +74,8 @@ interface Rule {
 const usual = [1, 0.84, 0.72] as const
 /** From this fault, a slide has almost no names, or its texts stand on each other. */
 const hopeless = 20
+/** More capabilities than this make each drawing slow. */
+const large = 500
 const rules: Readonly<Record<string, Rule>> = {
   autumn: { sizes: [0.78, 0.7] },
   arrivals: { wide: [1], sizes: [1] },
@@ -413,39 +415,60 @@ export function slideScene(
   const alone = rule.whole && place.whole ? [{ box: place.whole, size: 1, legend: false }] : []
   const params = rule.params && { ...rule.params, ...rest.params }
   const drawn: View = rule.least === undefined ? view : { ...view, least: rule.least }
-  let best: { scene: Scene; fault: number } | undefined
-  for (const detail of slideLevels(part, view, place, options).slice(0, 3)) {
-    let here: typeof best
-    for (const { box, size, legend } of [
-      ...tries.map((t) => ({ ...t, legend: false })),
-      ...alone,
-      ...others,
-    ]) {
-      if (legend && here!.fault < hopeless) break
-      const raw = drawView(part, drawn, {
-        ...(rule.named && !rest.encode && !legend && { legend: false }),
-        ...rest,
-        ...(params && { params }),
-        detail,
-        width: Math.round(box.width * size),
-        height: Math.round(box.height * size),
-        ...(!rule.keep && {
-          minText: ((leastName + near) * size) / point,
-          minNumber: ((leastTick + near) * size) / point,
-        }),
-      })
-      const points = pointsOf(raw, place)
-      const less = trimmed(raw, points, rule.trim ?? 0)
-      const scene = rule.grow ? grown(less, points) : enlarged(less, points)
-      // A cut name that went away is also a name that the board does not get.
-      const { cut } = readingOf(raw, points)
-      const fault = faultOf({ ...readingOf(scene, points), cut }, scene) + 2 * clashesIn(scene)
-      if (!here || fault < here.fault) here = { scene, fault }
-      if (!fault) break
+  type Try = { box: Size; size: number; legend: boolean }
+  type Found = { scene: Scene; fault: number }
+  const drawAt = (detail: Detail, { box, size, legend }: Try): Found => {
+    const raw = drawView(part, drawn, {
+      ...(rule.named && !rest.encode && !legend && { legend: false }),
+      ...rest,
+      ...(params && { params }),
+      detail,
+      width: Math.round(box.width * size),
+      height: Math.round(box.height * size),
+      ...(!rule.keep && {
+        minText: ((leastName + near) * size) / point,
+        minNumber: ((leastTick + near) * size) / point,
+      }),
+    })
+    const points = pointsOf(raw, place)
+    const less = trimmed(raw, points, rule.trim ?? 0)
+    const scene = rule.grow ? grown(less, points) : enlarged(less, points)
+    // A cut name that went away is also a name that the board does not get.
+    const { cut } = readingOf(raw, points)
+    return { scene, fault: faultOf({ ...readingOf(scene, points), cut }, scene) + 2 * clashesIn(scene) }
+  }
+  /** The easiest picture to read at one level. */
+  const search = (detail: Detail, list: readonly Try[], from?: Found): Found | undefined => {
+    let here = from
+    for (const one of list) {
+      if (one.legend && here && here.fault < hopeless) break
+      const found = drawAt(detail, one)
+      if (!here || found.fault < here.fault) here = found
+      if (!found.fault) break
     }
+    return here
+  }
+  const levels = slideLevels(part, view, place, options).slice(0, 3)
+  // Each drawing of a large model takes time. A higher level is then a better answer than ten more drawings of a level
+  // that nobody can read, so the other places come last.
+  const late = part.leaves.length > large
+  const usualTries = [...tries.map((t) => ({ ...t, legend: false })), ...alone, ...(late ? [] : others)]
+  let best: Found | undefined
+  const first = new Map<Detail, Found>()
+  for (const detail of levels) {
+    const here = search(detail, usualTries)!
+    first.set(detail, here)
     // A higher level says less, so it must be much easier to read.
-    if (!best || here!.fault < best.fault / 2) best = here
-    if (!best!.fault) break
+    if (!best || here.fault < best.fault / 2) best = here
+    if (!best.fault) break
+  }
+  if (late && best!.fault >= hopeless) {
+    best = undefined
+    for (const detail of levels) {
+      const here = search(detail, others, first.get(detail))!
+      if (!best || here.fault < best.fault / 2) best = here
+      if (!best.fault) break
+    }
   }
   const { scene } = best!
   return drawn === view ? scene : { ...scene, view }
