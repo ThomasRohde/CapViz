@@ -646,3 +646,40 @@ test('a value outside the scale is no plan for a target', () => {
   )
   assert.equal(find(model, 'outside-scale').count, 1)
 })
+
+test('a name on three levels, and equal names in equal names: each button works', () => {
+  const tree = (n) => (typeof n === 'string' ? { name: n } : { name: n[0], children: n.slice(1).map(tree) })
+  const part = ['Procurement', 'Buying', 'Buying', ['Suppliers', 'Rating']]
+  for (const roots of [
+    [['Procurement', ['Procurement', ['Procurement', 'Procurement', 'Tenders'], 'Contracts'], 'Tax']],
+    [
+      ['Finance', part, part, 'Tax'],
+      ['Sales', part],
+    ],
+    [
+      ['Tax', ['Tax', ['Tax']]],
+      ['Care', ['Care', 'Care', 'Care']],
+    ],
+  ]) {
+    const model = withIds({ roots: roots.map(tree) })
+    const fixes = checkModel(model).flatMap((f) => [...f.fixes, ...f.cases.flatMap((c) => c.fixes)])
+    assert.ok(fixes.length > 1)
+    for (const f of fixes) {
+      const next = createAtlas(applyEdits(model, f.edits))
+      assert.equal(next.issues.length, 0, f.label)
+    }
+  }
+  const model = withIds({
+    roots: [tree(['Procurement', ['Procurement', 'Procurement', 'Contracts'], 'Tax']), tree('Care')],
+  })
+  const all = find(model, 'same-as-parent').fixes[0]
+  assert.equal(all.label, 'Repair all 2')
+  const next = createAtlas(applyEdits(model, all.edits))
+  assert.deepEqual(next.nodes.map((n) => n.name).sort(), [
+    'Care',
+    'Contracts',
+    'Procurement',
+    'Procurement (general)',
+    'Tax',
+  ])
+})
