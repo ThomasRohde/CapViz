@@ -113,7 +113,12 @@ export function toldOf(scene: Scene): Told {
     }
   const lines: Line[] = []
   const seen = new Set<string>()
-  for (const text of [...scene.findings.map((f) => f.text), ...headlines(scene).map((h) => h.text)]) {
+  const texts = [...scene.findings.map((f) => f.text), ...headlines(scene).map((h) => h.text)]
+  // A person leaves the usual level out: `80 capabilities are weak` is the same as `80 capabilities at the lowest level`.
+  const short = texts
+    .filter((t) => /at the lowest level/i.test(t))
+    .map((t) => t.replace(/^At the lowest level, | at the lowest level\b/g, ''))
+  for (const text of [...texts, ...short]) {
     if (seen.has(text)) continue
     seen.add(text)
     const tokens = tokensOf(text)
