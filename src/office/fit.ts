@@ -142,7 +142,7 @@ export function readingOf(scene: Scene, points: number): Reading {
     const size = Number(mark.attrs['font-size'] ?? 13) * scale * points
     out.texts++
     out.least = Math.min(out.least, size)
-    const cut = text.endsWith('…')
+    const cut = text.includes('…')
     // A name that breaks inside a word has a hyphen that is not in the model.
     const name =
       !sign &&
@@ -370,7 +370,10 @@ export function slideScene(
       const points = pointsOf(raw, place)
       const less = trimmed(raw, points, rule.trim ?? 0)
       const scene = rule.grow ? grown(less, points) : less
-      const fault = faultOf(readingOf(scene, points), scene) + (rule.grow ? 2 * clashesIn(scene) : 0)
+      // A cut name that went away is also a name that the board does not get.
+      const { cut } = readingOf(raw, points)
+      const fault =
+        faultOf({ ...readingOf(scene, points), cut }, scene) + (rule.grow ? 2 * clashesIn(scene) : 0)
       if (!here || fault < here.fault) here = { scene, fault }
       if (!fault) break
     }

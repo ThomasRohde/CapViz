@@ -12,8 +12,13 @@ const scaleOf = (mark: Mark) => {
 /** A sign around a curve has each word of its name as a text of its own. One word alone is not a name. */
 export const isSign = (mark: Mark): boolean =>
   mark.attrs['data-group'] !== undefined &&
-  mark.children.filter((c) => typeof c !== 'string' && c.tag === 'text' && /\p{L}/u.test(words(c))).length >
-    1
+  mark.children.filter(
+    (c) =>
+      typeof c !== 'string' &&
+      c.tag === 'text' &&
+      /rotate/.test(String(c.attrs.transform)) &&
+      /\p{L}/u.test(words(c)),
+  ).length > 1
 
 /** Leave out the names of capabilities that are smaller than `least` pixels, or cut to a few letters. */
 export function withoutNames(root: Mark, atlas: Atlas, least: number): Mark {

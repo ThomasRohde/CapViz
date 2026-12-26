@@ -9,6 +9,7 @@ import {
   planDeck,
   planDeckSteps,
   purposes,
+  purposesFor,
   refreshDeck,
   reviewDeck,
 } from '../dist/answers.js'
@@ -375,6 +376,79 @@ test('the file has one slide for each picture, and the notes', async () => {
   const page = await xml('ppt/slides/slide2.xml')
   for (const s of deck.slides) assert.ok(page.includes(s.headline.split(':')[0].replaceAll('&', '&amp;')))
   assert.equal((page.match(/hlinksldjump/g) ?? []).length >= deck.slides.length, true)
+})
+
+test('a board can read each name and each number on the slides of the stories', async () => {
+  for (const name of ['retail-bank', 'universal-bank']) {
+    const atlas = atlases.get(name)
+    const known = new Set(atlas.full.nodes.flatMap((n) => [n.name, n.short]))
+    for (const { id } of purposesFor(atlas)) {
+      const deck = planDeck(atlas, { about: id })
+      const plain = { date: new Date(0), cover: false, summary: false }
+      const zip = readZip(await deckBytes(deck, atlas, plain))
+      for (const [i, { view }] of deck.slides.entries()) {
+        const xml = new TextDecoder().decode(await zip.get(`ppt/slides/slide${i + 1}.xml`).read())
+        for (const [shape] of xml.matchAll(/<p:sp>.*?<\/p:sp>/gs)) {
+          const text = [...shape.matchAll(/<a:t>([^<]*)/g)].map((m) => m[1]).join(' ')
+          const sizes = [...shape.matchAll(/<a:rPr[^>]* sz="(\d+)"/g)].map((m) => Number(m[1]) / 100)
+          if (!text.trim() || !sizes.length) continue
+          // The wall around the stadium has each word of a domain as a text of its own, bold and a little smaller.
+          const name = known.has(text) && view !== 'stadium'
+          const least = name ? 9.9 : /\p{L}{2}/u.test(text) ? 8.9 : 8.3
+          assert.ok(Math.min(...sizes) >= least, `${id}, ${view}: ${text} has ${Math.min(...sizes)} pt`)
+        }
+      }
+    }
+  }
+})
+
+test('the marks of a filter and of a sentence are in the slide, its picture and the review', async () => {
+  const sentence = picture({ view: 'relief', detail: 'all' }, bank).findings[1]
+  assert.ok(sentence.nodes.length > 1)
+  const deck = {
+    version: 1,
+    title: 'Marks',
+    slides: [
+      { id: 'filter', view: 'map', headline: '', where: 'maturity < 2' },
+      { id: 'sentence', view: 'relief', headline: '', finding: 2 },
+    ],
+  }
+  const { slides } = await deckScenes(deck, bank, { cover: false, summary: false })
+  const pink = (text) => text.split(/#?D6006C/i).length - 1
+  assert.match(slides[0].title, /^3 of 87 capabilities fit: maturity below 2$/)
+  // The slide shows a higher level, and its title is the sentence that the person selected on the screen.
+  assert.equal(slides[1].scene.atlas.options.level, 2)
+  assert.equal(slides[1].title + '.', sentence.text)
+  for (const s of slides) assert.ok(pink(toSvg(s.scene)) >= 3, s.id)
+  const drawings = []
+  const png = (svg) => (drawings.push(svg), new Uint8Array([137, 80, 78, 71]))
+  const plain = { date: new Date(0), cover: false, summary: false }
+  await deckBytes(deck, bank, { ...plain, picture: 'svg', png })
+  assert.equal(drawings.length, 2)
+  for (const svg of drawings) assert.ok(pink(svg) >= 3)
+  const zip = readZip(await deckBytes(deck, bank, plain))
+  for (const n of [1, 2]) {
+    const xml = new TextDecoder().decode(await zip.get(`ppt/slides/slide${n}.xml`).read())
+    assert.ok(pink(xml) >= 3, `slide ${n}`)
+    // The number of capabilities inside a marked group is large enough.
+    const counts = [...xml.matchAll(/sz="(\d+)" b="1"[^>]*>(?:(?!<a:t>).)*<a:t>1<\/a:t>/g)]
+    assert.ok(counts.length >= 3 && counts.every((m) => Number(m[1]) >= 990), `slide ${n}`)
+  }
+  const same = reviewDeck(deck, bank)
+  assert.deepEqual(
+    same.map((r) => r.now.text),
+    slides.map((s) => s.title),
+  )
+  const saved = { ...deck, slides: deck.slides.map((s, i) => ({ ...s, headline: slides[i].title })) }
+  assert.deepEqual(
+    reviewDeck(saved, bank).map((r) => r.state),
+    ['same', 'same'],
+  )
+  const [marked] = sentence.nodes
+  const next = changed('retail-bank', (n) => n.id === marked && Object.assign(n, { maturity: 5 }))
+  const [, review] = reviewDeck(saved, next)
+  assert.equal(review.state, 'changed')
+  assert.ok(!review.now.nodes.includes(marked))
 })
 
 test('a deck goes into the template of a company', async () => {
