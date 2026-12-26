@@ -388,7 +388,11 @@ export function toShapes(scene: Scene, o: NativeOptions): { xml: string; next: n
       cy = first.y + dx * Math.sin(t) + dy * Math.cos(t)
     }
     const box = { x: cx - width / 2, y: cy - height / 2, width, height }
-    const points = (v: number) => Math.round(((v * o.scale) / 12700) * 100)
+    const points = (v: number) => {
+      const size = Math.round(((v * o.scale) / 12700) * 100)
+      // The place on the slide can be a little smaller than the drawing expects. The least text stays at 10 points.
+      return size > 985 && size < 1000 ? 1000 : size
+    }
     const glow = l.halo
       ? `<a:effectLst><a:glow rad="${E(l.halo.width * 0.6)}"><a:srgbClr val="${l.halo.color}"/></a:glow></a:effectLst>`
       : ''

@@ -433,7 +433,8 @@ function story(
   tents: readonly Node[],
 ): Mark[] {
   const size = 13.5
-  const width = c.width > 900 ? 260 : c.smallest ? 230 : 150
+  // On a slide the first camp is near the top. One long line is above the flag, but a second line is on the camp.
+  const width = c.width > 900 ? 260 : c.smallest ? Math.max(230, c.width * 0.62) : 150
   const wrap = (list: readonly string[], weight = 500) =>
     list.flatMap((t) => c.text.wrap(t, size, width, weight))
   const about = wrap([gapText(c, [...p.team.keys()].filter((x) => mine.has(x)).length, level, least)], 600)

@@ -65,11 +65,14 @@ const small = { width: 564, height: 432, wide: { width: 757, height: 386 } }
 
 test('no picture of a slide has a text below 10 points, also in a template of 4:3', async () => {
   const bank = json('retail-bank')
-  for (const options of [{}, { template: template('plain') }, { template: template('company') }]) {
+  for (const options of [
+    {},
+    ...['plain', 'company', 'one'].map((name) => ({ template: template(name) })),
+  ]) {
     const slides = await slidesOf(await toDeckBytes(bank, { parts: false, ...options }))
     assert.ok(slides.length > 40)
     const low = slides.flatMap((s) =>
-      s.shapes.flatMap((x) => x.sizes.filter((size) => size < 9.99).map((size) => `${size} ${x.text}`)),
+      s.shapes.flatMap((x) => x.sizes.filter((size) => size < 10).map((size) => `${size} ${x.text}`)),
     )
     assert.deepEqual(low, [])
   }
@@ -355,4 +358,30 @@ test('the round table has the names of the people outside, and says when its own
   for (const name of ['Fraud prevention', 'Identity and access', 'Tax reporting', 'Technology'])
     assert.ok(texts.includes(name), name)
   assert.ok(texts.includes('The table has no room for the names of its 19 capabilities'), texts.join(' | '))
+})
+
+test('the first text of the ascent is one line on a narrow slide, above the name of the highest camp', () => {
+  // Six steps, each one needs the one before. 40 more capabilities make the text long.
+  const gap = { maturity: 1, target: 4 }
+  const steps = flat(6, () => gap)
+  const atlas = createAtlas({
+    capabilities: [
+      { id: 'a', name: 'Operations', children: steps },
+      { id: 'b', name: 'Sales', children: flat(46, () => gap).slice(6) },
+    ],
+    links: steps.slice(1).map((s, i) => ({ from: 'c' + i, to: s.id })),
+  })
+  const texts = []
+  const visit = (m, y) => {
+    y += Number(/translate\([^,]+,\s*([\d.-]+)/.exec(m.attrs.transform ?? '')?.[1] ?? 0)
+    if (m.tag === 'text')
+      texts.push({ text: textsOf({ marks: [m] })[0], y: y + Number(m.attrs.y ?? 0), mark: m })
+    else for (const c of m.children) if (typeof c !== 'string') visit(c, y)
+  }
+  slide(atlas, { view: 'ascent' }, small).marks.forEach((m) => visit(m, 0))
+  const first = texts.find((t) => /gap of/.test(t.text ?? ''))
+  const camp = texts.find((t) => t.text === 'Camp 6')
+  assert.ok(first && camp, texts.map((t) => t.text).join(' | '))
+  assert.equal(first.mark.children.length, 1, first.text)
+  assert.ok(camp.y - first.y >= 12, `${first.y} ${camp.y}`)
 })
