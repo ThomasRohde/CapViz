@@ -49,6 +49,8 @@ export function stem(w: string): string {
             // `Stopped` and `stop`, but `selling` and `sell`.
             .replace(/([bdgkmnprt])\1$/, '$1')
         : w.replace(/^(\w\w[^s])s$/, '$1')
+    // `Gives` and `give`, `dates` and `date`: a word of four letters keeps its last one.
+    if (/^\w[aeiou][^aeiouxsz]es$/.test(w) && !Object.hasOwn(odd, w)) s = w.slice(0, 4)
     stems.set(w, s)
   }
   return s
@@ -178,7 +180,7 @@ type Idea = keyof typeof ideas
  * for a question that has both.
  */
 const signs: Readonly<Record<string, string>> = {
-  map: 'show 2, show good 2, weak 1.5, good 1.5, who 1, learn 3, everything 1.5, size 2',
+  map: 'show 2, show good 2, weak 1.5, good 1.5, who 1, who good weak 2, learn 3, everything 1.5, size 2',
   deep: 'show 1, everything 3, size 1.5',
   wordmap: 'show 1, matter 2, learn 2.5',
   periodic: 'product made 4, product same 4, product 1',
@@ -224,7 +226,7 @@ const signs: Readonly<Record<string, string>> = {
   ascent: 'order improve 5, order goal 3, order 1.5, goal plan 4, plan 1.5',
   tenants:
     'system 2, system same 5, system busy 6, system nobody 5, system made 2, system need 1, system most 1',
-  jugglers: 'who busy 6, who busy weak 4, who most 3, who nobody 5, who weak 3, who 1.5, busy 1',
+  jugglers: 'who busy 6, who busy weak 4, who most 3, who nobody 5, who weak 3, who 1, busy 1',
   stadium: 'focus 6, weak matter 3, weak most 2, weak 1, order 1.5, order improve 2',
   jigsaw: 'holes 6, holes old 2, weak nobody 1',
   chains:
@@ -306,6 +308,7 @@ const together: readonly (readonly [RegExp, string])[] = [
     /\bwho (?:delivers?|gives?|supplies|provides?|passes|sends|feeds?|works?)(?: \p{L}+){0,2} (?:to|for|with) (?:whom|who)\b/giu,
     ' who needs who ',
   ],
+  [/\bneeds? (?:us|me|you)\b|\bneeds? (?:our |more |some )?(?:help|attention|care)\b/gi, ' attention '],
   // The way from today to the target.
   [/\b(?:between|from) (?:today|now|here) (?:and|to)\b/gi, ' plan time '],
   [/\bhow (?:do|can|will|should) we (?:get|come|arrive) (?:to|at|there)\b/gi, ' plan time '],

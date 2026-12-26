@@ -333,8 +333,14 @@ for (const file of files)
     for (const s of list) {
       assert.ok(ready.has(s.view), s.view)
       assert.match(s.question, /^\p{Lu}.*\?$/u)
-      assert.doesNotMatch(s.headline.text, /^(none|no|nothing|0)\b|undefined|NaN/i)
+      // The word Finance has the letters of NaN, so the case counts for it.
+      assert.doesNotMatch(s.headline.text, /^(none|no|nothing|0)\b|undefined/i)
+      assert.doesNotMatch(s.headline.text, /NaN/)
       assert.ok(s.headline.proof.how, `${s.view} does not tell where its number comes from`)
+      // The same question, typed by a person, gives the same picture first.
+      const typed = ask(s.question, atlas)
+      assert.equal(typed.answers[0]?.view, s.view, s.question)
+      assert.equal(typed.unknown, undefined, s.question)
       // A question with a name in it has the setting, so the picture is about the same thing.
       const scene = draw(atlas, s.view, { params: s.params })
       const named = scene.params.find((p) => p.type === 'capability' && s.params?.[p.key])

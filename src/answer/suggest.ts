@@ -34,6 +34,7 @@ const about = (name: string | undefined, text: (name: string) => string) =>
 /** The questions, the most useful one first. Questions of one family do not stand side by side. */
 const list: readonly Idea[] = [
   { view: 'relief', ask: 'Where do we spend a lot on weak capabilities?' },
+  { view: 'stadium', ask: 'Which few capabilities need us first?' },
   { view: 'eyes', ask: 'Which gaps does nobody work on?' },
   {
     view: 'outage',
@@ -44,7 +45,15 @@ const list: readonly Idea[] = [
     keep: ['capability', 'hours'],
   },
   { view: 'iris', ask: 'How far are we from our targets?' },
-  { view: 'patchwork', ask: (s) => about(setOf(s, 'units'), (n) => `Which work do two or more ${n} do?`) },
+  { view: 'jugglers', ask: 'Who has the most work to look after?' },
+  // Another list can stand for the goals, such as the projects. Then the question would have the wrong name.
+  {
+    view: 'chains',
+    ask: (s) =>
+      s.atlas.sets.get(String(s.support.encoding.goals))?.role === 'goals'
+        ? 'Which of our goals breaks first, and why?'
+        : undefined,
+  },
   { view: 'orchard', ask: 'Which improvement gives a lot for little effort?' },
   { view: 'arrivals', ask: 'When do we close the gaps to our targets?' },
   {
@@ -56,10 +65,12 @@ const list: readonly Idea[] = [
         : 'Which systems carry most of our work?',
   },
   { view: 'ladders', ask: 'Which strong capabilities need a weak one?' },
+  { view: 'patchwork', ask: (s) => about(setOf(s, 'units'), (n) => `Which work do two or more ${n} do?`) },
   { view: 'spectrum', ask: (s) => about(setOf(s, 'set'), (n) => `Which ${n} do the same work?`) },
   { view: 'balance', ask: 'Where does most of the money go?' },
   { view: 'loom', ask: 'Where do our programmes change the same work at the same time?' },
   { view: 'transit', ask: 'Which capabilities do most of our journeys need?' },
+  { view: 'jigsaw', ask: 'What does our data not tell yet?' },
   { view: 'fog', ask: 'Which scores are too old to trust?' },
   { view: 'autumn', ask: 'What can we stop doing, and what does it save?' },
   { view: 'redline', ask: 'What changed since the earlier version?' },
@@ -77,11 +88,13 @@ const list: readonly Idea[] = [
   { view: 'forecast', ask: 'Which month will give us the most trouble?' },
   { view: 'receipt', ask: (s) => about(setOf(s, 'products'), (n) => `What do our ${n} cost?`) },
   { view: 'clockwork', ask: 'Which capabilities wait for each other?' },
+  { view: 'freight', ask: 'Which work do all the others need?' },
   { view: 'garden', ask: 'What holds each group back?' },
   { view: 'pulse', ask: 'When are we the busiest?' },
   { view: 'iceberg', ask: 'How much work does the customer not see?' },
   { view: 'zipper', ask: 'What do we keep when the two organisations become one?' },
   { view: 'map', ask: 'What do we do?' },
+  { view: 'regatta', ask: 'How far do our projects bring us?' },
   { view: 'ascent', ask: 'What must we improve first?' },
   { view: 'periodic', ask: 'Which capabilities do our products share?', needs: ['products'] },
   { view: 'territory', ask: 'Which domain gets the most money?' },
@@ -100,6 +113,7 @@ const empty = /^(?:none|no|nothing|0)\b/i
  */
 export function* suggest(atlas: Atlas): Generator<Suggestion> {
   const said = new Set<string>()
+  const asked = new Set<string>()
   const families = new Map<string, number>()
   const later: Idea[] = []
   /** A question with its answer. It is `undefined` when this data has no answer. */
@@ -110,6 +124,7 @@ export function* suggest(atlas: Atlas): Generator<Suggestion> {
     const headline = headlines(scene)[0]
     if (!question || !headline?.text || empty.test(headline.text) || said.has(headline.text))
       return undefined
+    if (asked.has(question)) return undefined
     const params = Object.fromEntries((idea.keep ?? []).map((k) => [k, scene.values[k]]))
     // A capability at a deeper level is not in a picture of a higher one. There, the group round it takes its place.
     const { level } = scene.atlas.options
@@ -142,6 +157,7 @@ export function* suggest(atlas: Atlas): Generator<Suggestion> {
       count++
       families.set(view.family, used + 1)
       said.add(found.headline.text)
+      asked.add(found.question)
       yield found
     }
 }
