@@ -1,6 +1,7 @@
 import type { Scene } from '../scene/frame.js'
 import { change } from './headline/change.js'
 import { connection } from './headline/connection.js'
+import { newA } from './headline/new-a.js'
 import { newer } from './headline/new-b.js'
 import { overview } from './headline/overview.js'
 import { quality } from './headline/quality.js'
@@ -13,6 +14,7 @@ const tellers: Readonly<Record<string, Teller>> = {
   ...overview,
   ...quality,
   ...strategy,
+  ...newA,
   ...connection,
   ...change,
   ...newer,
