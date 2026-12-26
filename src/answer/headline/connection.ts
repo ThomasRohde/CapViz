@@ -56,6 +56,7 @@ import {
   one,
   openedOf,
   part,
+  partOf,
   plain,
   rowName,
   topNoun,
@@ -327,7 +328,7 @@ const contact: Teller = (t) => {
                     t,
                     `the strongest contact across a ${domain[0]} border is ${names}, with ${links(n)}`,
                   ),
-                  told(t, `${names} have the strongest contact across a border: ${links(n)}`, true),
+                  told(t, `the strongest contact across a border: ${names}, ${links(n)}`),
                   told(t, `${names} have ${links(n)} across a ${domain[0]} border`, true),
                 ),
             [a, b],
@@ -1261,7 +1262,7 @@ const iceberg: Teller = (t) => {
   const { most, all: key } = tops([...carried.keys()], (l) => carried.get(l)!)
   if (key.length && most > 1 && dry.length > 1) {
     const names = namesOf(atlas, key)
-    const need = `${part(most, dry.length, leaf)} that ${viewer} sees`
+    const need = `${partOf(most, dry.length, leaf)} that ${viewer} sees`
     out.push(
       say(
         fit(
@@ -1292,6 +1293,9 @@ const iceberg: Teller = (t) => {
             text(
               `${nameOf(atlas, large.all[0])} has the largest ${lower(size.label)} that ${viewer} does not see: ${size.text(large.most)}`,
               true,
+            ),
+            text(
+              `${viewer} does not see ${nameOf(atlas, large.all[0])}, with ${size.text(large.most)} of ${lower(size.label)}`,
             ),
             text(`${viewer} does not see ${nameOf(atlas, large.all[0])}, with ${size.text(large.most)}`),
           ),
@@ -1462,10 +1466,7 @@ const clockwork: Teller = (t) => {
     say(
       open
         ? text(`cut ${these}, and nothing in this part waits for a loop`, false)
-        : fit(
-            text(`cut ${these}, and no loop is left: each ${leaf[0]} can start`, false),
-            text(`cut ${these}, and no loop is left`, false),
-          ),
+        : text(`cut ${these} between ${leaf[1]}, and no loop is left`, false),
       seenAs(
         t,
         cuts.list.flatMap((l) => [l.from, l.to]),

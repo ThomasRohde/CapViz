@@ -1,5 +1,6 @@
 import type { Atlas } from '../../model/atlas.js'
 import type { Node } from '../../model/types.js'
+import { insideOf } from '../../views/inside.js'
 import { lower } from '../../views/parts.js'
 import { realOf } from '../../views/real.js'
 import { decimal } from '../../views/view.js'
@@ -75,6 +76,10 @@ export function valueNote(t: Telling, ...measures: (Bound | undefined)[]) {
 /** The words for a value that is the mean of others. */
 export const meanOf = (t: Telling, m: Bound) =>
   (t.combined && m.measure.aggregate === 'mean' ? 'mean ' : '') + lower(m.label)
+
+/** What the picture hides below its level, as the views read it. They need only the data of the context for it. */
+export const inside = (t: Telling, ...channels: string[]) =>
+  insideOf(t as unknown as Parameters<typeof insideOf>[0], ...channels)
 
 /** What a dependency is called, the same as in the picture and in its findings. */
 export const link: Noun = ['link', 'links']

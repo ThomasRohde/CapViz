@@ -55,7 +55,7 @@ export const others = (n: number, [one, many]: Noun) => things(n, ['other ' + on
 /** `both groups` or `all 3 groups`. */
 export const all = (n: number, noun: Noun) => (n === 2 ? 'both ' + noun[1] : 'all ' + things(n, noun))
 /** `24 groups`, but `the 90 groups at level 2`, for the end of a part. */
-const whole = (n: number, noun: Noun) => (/ at /.test(noun[1]) ? 'the ' : '') + things(n, noun)
+export const whole = (n: number, noun: Noun) => (/ at /.test(noun[1]) ? 'the ' : '') + things(n, noun)
 /** `none of the 8 groups`, but `neither of the 2 groups`. */
 export const none = (n: number, noun: Noun) => (n === 2 ? 'neither' : 'none') + ' of the ' + things(n, noun)
 /** `6 of 24 groups`, `6 of the 90 groups at level 2`, `all 24 groups`, `no group`, or `the only group`. */
@@ -67,6 +67,9 @@ export const part = (n: number, of: number, noun: Noun) =>
       : of < 2
         ? 'the only ' + noun[0]
         : all(n, noun)
+/** `6 of the 24 groups`, for a sentence that goes on with the rule for these ones: `with a gap of 1 or more`. */
+export const partOf = (n: number, of: number, noun: Noun) =>
+  n && n < of ? decimal(n) + ' of the ' + things(of, noun) : part(n, of, noun)
 /** `is` or `are`, and other pairs of words, for a number. */
 export const one = (n: number, single: string, more: string) => (n === 1 ? single : more)
 export const capital = (s: string) => s.replace(/^./, (c) => c.toUpperCase())
