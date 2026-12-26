@@ -352,6 +352,20 @@ try {
   await update(json('second.json', second))
   assert.equal(await text(months, '.up-lead'), '2 decisions for you in second.json')
 
+  // Only "Your change" is also an answer. The next file does not ask the same again.
+  const mine = months.locator('.up-pick', { hasText: /Your change|Keep/ })
+  assert.equal(await text(months, '#up-take'), 'Nothing to take')
+  for (const i of [0, 1]) await mine.nth(i).click()
+  assert.equal(await text(months, '#up-take'), 'Keep my choices')
+  await months.click('#up-take')
+  await months.waitForFunction(() =>
+    /kept your choices/.test(document.querySelector('#update h2').textContent),
+  )
+  await months.keyboard.press('Escape')
+  assert.deepEqual((await counts()).slice(0, 2), ['second.json, as it came: 9', 'second.json: 10'])
+  await update(json('third.json', shop({ c00: 2, c01: 4 }, ['c13'])))
+  assert.equal(await text(months, '.up-lead'), '1 changed value in third.json')
+
   // The copy of another person. What it does not have is gone, and the answer tells if the user took it.
   const phone = await open({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })
   const both = {

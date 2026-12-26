@@ -572,6 +572,26 @@ export class Update {
     return [...this.plan.questions, ...this.conflicts].filter((q) => !this.decided(q)).length
   }
 
+  /** Only a file is a base for the next file. A list has only some values, and a copy is from a person. */
+  private get isBase() {
+    return this.plan.scope.kind !== 'list' && !this.session!.origin.base
+  }
+  /** The user decided something that the next update must know, also when no change comes in. */
+  private get chose() {
+    const { session, base, plan } = this
+    const { touched, answers } = session!
+    if (!this.isBase) return false
+    const more = (part: 'columns' | 'sets' | 'units') =>
+      Object.entries(session![part]).some(([k, v]) => base?.[part]?.[k] !== v)
+    return (
+      answers.length > 0 ||
+      plan.changes.some((c) => touched.has(c.key)) ||
+      more('columns') ||
+      more('sets') ||
+      more('units')
+    )
+  }
+
   private answer(given: PairAnswer[]) {
     const { answers } = this.session!
     this.session!.answers = [
@@ -1567,8 +1587,9 @@ export class Update {
     const wait = el('p', { class: 'up-wait' })
     const count = () => {
       const n = this.taken.size
-      take.textContent = n ? 'Take ' + plural(n, 'change') : 'Nothing to take'
-      take.disabled = !n || this.busy
+      const chose = !n && this.chose
+      take.textContent = n ? 'Take ' + plural(n, 'change') : chose ? 'Keep my choices' : 'Nothing to take'
+      take.disabled = (!n && !chose) || this.busy
       const open = this.open_
       wait.textContent = open
         ? open === 1
@@ -1832,10 +1853,9 @@ export class Update {
     try {
       const { baseline: _, ...before } = mine
       const next = applyPlan(mine, plan, taken)
-      // Only a file is a base for the next file. A list has only some values, and a copy is from a person.
-      const list = plan.scope.kind === 'list' || !!origin.base
+      const list = !this.isBase
       const short = new Date(now).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
-      await work.keep('Before the update of ' + short, 'update', mine)
+      if (taken.size) await work.keep('Before the update of ' + short, 'update', mine)
       let mark = mine.lastFile as LastFile | undefined
       let kept = false
       if (!list) {
@@ -1874,9 +1894,11 @@ export class Update {
         }
       }
       const text = this.summary(taken, now)
+      // Without a change, the comparison with the state before the last update is still the useful one.
+      const state = taken.size ? { ...next, baseline: before } : mine
       work.set(
-        { ...next, baseline: before, ...(mark && { lastFile: mark }) },
-        'Update from ' + origin.origin,
+        { ...state, ...(mark && { lastFile: mark }) },
+        (taken.size ? 'Update from ' : 'Choices for ') + origin.origin,
         'update',
       )
       if (!list)
@@ -1884,7 +1906,7 @@ export class Update {
           origin: { file: origin.origin, kind: 'update', at: now },
           ...(origin.source?.about.plan && { plan: origin.source.about.plan }),
         })
-      if (!kept) await work.keep(origin.origin, 'update', work.model, text.split('\n')[2])
+      if (!kept && taken.size) await work.keep(origin.origin, 'update', work.model, text.split('\n')[2])
       const { done } = session
       this.session = null
       this.done(text, taken.size)
@@ -1970,6 +1992,16 @@ export class Update {
   }
 
   private done(text: string, n: number) {
+    if (!n)
+      return this.small(
+        'Atlas kept your choices',
+        el('p', {}, 'The model is as it was. The next update does not ask the same again.'),
+        el(
+          'div',
+          { class: 'up-row' },
+          button('Close', () => this.dialog.close(), { class: 'solid' }),
+        ),
+      )
     this.small(
       plural(n, 'change') + (n === 1 ? ' is' : ' are') + ' in the model',
       el(
