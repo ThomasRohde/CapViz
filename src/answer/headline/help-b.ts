@@ -1,11 +1,24 @@
 import type { Atlas } from '../../model/atlas.js'
 import type { Node } from '../../model/types.js'
 import { lower } from '../../views/parts.js'
+import { realOf } from '../../views/real.js'
 import { decimal } from '../../views/view.js'
 import type { Bound } from '../../views/view.js'
 import type { Teller, Telling } from '../tell.js'
 import type { Headline, ProofRow } from '../types.js'
-import { capital, join, leafNoun, nameOf, one, openedOf, room, rowId, rowName, withShort } from './words.js'
+import {
+  capabilitiesAt,
+  capital,
+  join,
+  leafNoun,
+  nameOf,
+  one,
+  openedOf,
+  room,
+  rowId,
+  rowName,
+  withShort,
+} from './words.js'
 import type { Noun } from './words.js'
 
 // Helpers for the headlines of the families connection and change.
@@ -33,19 +46,16 @@ const small = /^(the|all|both|no|none|neither|one|more|less|only|at|each|in|if|a
 export function told(t: Telling, words: string, named = false) {
   const open = openedOf(t.atlas)
   if (open) return 'In ' + nameOf(t.atlas.full, open) + ', ' + words
-  return named && !small.test(words) ? words : capital(words)
+  return sentence(words, named)
 }
+/** The start of a sentence about the full model. A name keeps its first letter. */
+export const sentence = (words: string, named = false) =>
+  named && !small.test(words) ? words : capital(words)
 
 /** What a reader must know about a picture of a higher level. */
 export function combinedNote(t: Telling, text = '') {
   if (!t.combined) return ''
-  const [, many] = leafNoun(t.atlas)
-  const level = t.atlas.options.level
-  const shows = openedOf(t.atlas)
-    ? `The picture shows ${many}, and each one stands for all that is inside it.`
-    : / \d+$/.test(many)
-      ? `The picture shows level ${level}, and a capability there stands for all that is inside it.`
-      : `The picture shows level ${level}, the ${many}, and each one stands for all that is inside it.`
+  const shows = `The picture shows ${leafNoun(t.atlas)[1]}, and each one stands for all that is inside it.`
   return ' ' + shows + (text && ' ' + text)
 }
 const ways = { mean: 'the mean', sum: 'the sum', min: 'the lowest', max: 'the highest' } as const
@@ -66,15 +76,22 @@ export function valueNote(t: Telling, ...measures: (Bound | undefined)[]) {
 export const meanOf = (t: Telling, m: Bound) =>
   (t.combined && m.measure.aggregate === 'mean' ? 'mean ' : '') + lower(m.label)
 
-/** What a link of the picture is called. Between two groups, all links in one direction are one. */
-export function dependency(t: Telling): Noun {
-  if (!t.combined) return ['dependency', 'dependencies']
-  const [name] = leafNoun(t.atlas)
-  const level = / at level \d+$/.exec(name)?.[0]
-  return level
-    ? ['dependency' + level, 'dependencies' + level]
-    : [name + ' dependency', name + ' dependencies']
+/** What a dependency is called, the same as in the picture and in its findings. */
+export const link: Noun = ['link', 'links']
+export const links = (n: number) => `${decimal(n)} ${one(n, ...link)}`
+/** What a link is, for a reader who sees only the proof. */
+export const aLink = 'A link in the model says that one capability needs another one.'
+/**
+ * Where the counted capabilities are, when the picture shows a level above them. A chain goes through the
+ * capabilities at the level where the model has its links, so the view counts them there.
+ */
+export function hiddenNote(t: Telling) {
+  const { hidden, level } = realOf(t)
+  return hidden
+    ? ` The rows are ${capabilitiesAt(level)[1]}, because the model has its links there. The picture combines them into ${leafNoun(t.atlas)[1]}.`
+    : ''
 }
+export const realNote = (t: Telling) => hiddenNote(t) || combinedNote(t)
 /** `24 groups` or `1 group`. */
 export const counting = (noun: Noun) => (n: number) => `${decimal(n)} ${n === 1 ? noun[0] : noun[1]}`
 /** The same for the others: `5 other groups`. */

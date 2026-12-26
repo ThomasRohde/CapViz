@@ -1,4 +1,5 @@
 import type { Atlas } from '../../model/atlas.js'
+import { allLevels, groupCount, isDeep, levelName } from '../../model/count.js'
 import type { ItemSet, Node } from '../../model/types.js'
 import { decimal } from '../../views/view.js'
 
@@ -11,6 +12,11 @@ export const room = 90
 /** The word for one capability, and for more. */
 export type Noun = readonly [one: string, many: string]
 const last: Noun = ['capability', 'capabilities']
+/** Capabilities with their level behind them: `capabilities at level 2`. All words for a level are from `count.ts`. */
+export const capabilitiesAt = (level: string): Noun => {
+  const end = level.trim() && ' ' + level.trim()
+  return [last[0] + end, last[1] + end]
+}
 
 /** The part that is open: the picture has only what is inside it. It is undefined for the full model. */
 export function openedOf(atlas: Atlas): Node | undefined {
@@ -20,36 +26,24 @@ export function openedOf(atlas: Atlas): Node | undefined {
   return atlas.full.find(focus) ?? atlas.full.with({ root: true }).find(focus)
 }
 
-/**
- * What the capabilities of a level are called. In the full model, the first level has domains and the second one has
- * groups. In an open part, the words start again with the groups, because a reader knows only that part.
- */
-export function nounAt(atlas: Atlas, level: number): Noun {
-  const open = atlas.options.focus !== undefined
-  if (level === 1) {
-    const inside = atlas.domains.filter((d) => d.children.length || atlas.below(d))
-    if (!inside.length) return last
-    if (!open) return ['domain', 'domains']
-    return inside.length === atlas.domains.length ? ['group', 'groups'] : ['part', 'parts']
-  }
-  if (level === 2) return open ? ['subgroup', 'subgroups'] : ['group', 'groups']
-  const at = ' at level ' + (Math.max(open ? 1 : 0, atlas.trail.length) + level)
-  return [last[0] + at, last[1] + at]
-}
 /** True when some capabilities of the picture stand for others inside them. */
 export const isCombined = (atlas: Atlas) => atlas.leaves.some((l) => atlas.below(l) > 0)
-/** What the capabilities of the picture are called. */
-export const leafNoun = (atlas: Atlas): Noun =>
-  isCombined(atlas) ? nounAt(atlas, Math.min(atlas.options.level ?? Infinity, atlas.levels.length)) : last
-/** What the largest parts of the picture are called, such as domains. */
-export const topNoun = (atlas: Atlas): Noun => nounAt(atlas, 1)
-/**
- * What the groups of the picture are called. A domain without groups stands for one itself. When capabilities without
- * a group are together in one row, that row is no group.
- */
-export function groupNoun(atlas: Atlas, groups: readonly Node[] = atlas.groups): Noun {
+/** What the capabilities of the picture are called: `capabilities`, or `capabilities at level 2`. */
+export const leafNoun = (atlas: Atlas): Noun => capabilitiesAt(levelName(atlas))
+/** What the capabilities below all others are called. A level that the picture hides makes no difference. */
+export const lowestNoun = (atlas: Atlas): Noun => leafNoun(allLevels(atlas))
+/** What the largest parts of the picture are called, such as domains. A list has only capabilities. */
+export function topNoun(atlas: Atlas): Noun {
+  const inside = atlas.domains.filter((d) => d.children.length || atlas.below(d))
+  if (!inside.length) return last
+  if (atlas.options.focus === undefined) return ['domain', 'domains']
+  return inside.length === atlas.domains.length && !isDeep(atlas) ? ['group', 'groups'] : ['part', 'parts']
+}
+/** What the groups of the picture are called: `groups`, or `groups at level 2` in a model with many levels. */
+export function groupNoun(atlas: Atlas): Noun {
+  const { groups } = atlas
   if (!groups.length || groups.every((g) => g.implicit)) return topNoun(atlas)
-  return groups.some((g) => isRest(g) && g.leaves.length > 1) ? ['part', 'parts'] : nounAt(atlas, 2)
+  return [groupCount(atlas, 1).slice(2), groupCount(atlas, 2).slice(2)]
 }
 /** True when each part of the top level is one capability, so that the parts say nothing new. */
 export const flat = (atlas: Atlas) => atlas.domains.every((d) => !d.children.length)
@@ -60,14 +54,16 @@ export const things = (n: number, [one, many]: Noun) => decimal(n) + ' ' + (n ==
 export const others = (n: number, [one, many]: Noun) => things(n, ['other ' + one, 'other ' + many])
 /** `both groups` or `all 3 groups`. */
 export const all = (n: number, noun: Noun) => (n === 2 ? 'both ' + noun[1] : 'all ' + things(n, noun))
+/** `24 groups`, but `the 90 groups at level 2`, for the end of a part. */
+const whole = (n: number, noun: Noun) => (/ at /.test(noun[1]) ? 'the ' : '') + things(n, noun)
 /** `none of the 8 groups`, but `neither of the 2 groups`. */
 export const none = (n: number, noun: Noun) => (n === 2 ? 'neither' : 'none') + ' of the ' + things(n, noun)
-/** `6 of 24 groups`, `all 24 groups`, `no group`, or `the only group`. */
+/** `6 of 24 groups`, `6 of the 90 groups at level 2`, `all 24 groups`, `no group`, or `the only group`. */
 export const part = (n: number, of: number, noun: Noun) =>
   !n
     ? 'no ' + noun[0]
     : n < of
-      ? decimal(n) + ' of ' + things(of, noun)
+      ? decimal(n) + ' of ' + whole(of, noun)
       : of < 2
         ? 'the only ' + noun[0]
         : all(n, noun)

@@ -1,14 +1,16 @@
 import { duration, simulate } from '../../model/simulate.js'
 import type { Simulation } from '../../model/simulate.js'
-import { severity } from '../../model/roles.js'
+import { chainOf } from '../../model/chain.js'
+import { lowestIn } from '../../model/count.js'
+import { supportOf } from '../../model/support.js'
 import type { Item, Link, Node } from '../../model/types.js'
-import { wave } from '../../scene/wave.js'
-import { loopsOf, waitingAt } from '../../views/clockwork-net.js'
+import { loopsOf, waitsAt, waitingAt, worksOf } from '../../views/clockwork-net.js'
 import { firstSplit, splitsOf } from '../../views/division-split.js'
-import { carryOf, supportFor } from '../../views/iceberg-depth.js'
+import { carryOf, depthsOf, supportFor, viewer as viewerOf } from '../../views/iceberg-depth.js'
 import { lower } from '../../views/parts.js'
 import { follow, teamsBy, tiesOf } from '../../views/pinball-table.js'
 import type { Run, Team } from '../../views/pinball-table.js'
+import { realOf } from '../../views/real.js'
 import { lines } from '../../views/transit.js'
 import { count, decimal } from '../../views/view.js'
 import type { Bound } from '../../views/view.js'
@@ -19,7 +21,13 @@ import {
   combinedNote,
   counting,
   countingOthers,
-  dependency,
+  aLink,
+  link,
+  links,
+  hiddenNote,
+  realNote,
+  seenAs,
+  sentence,
   fit,
   less,
   meanOf,
@@ -38,6 +46,8 @@ import {
   itemNames,
   itemNoun,
   leafNoun,
+  lowestNoun,
+  capabilitiesAt,
   join,
   listed,
   nameOf,
@@ -55,10 +65,6 @@ const often = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${decimal(
 const total = (list: readonly number[]) => list.reduce((a, b) => a + b, 0)
 /** The head of a column, with the unit. */
 const head = (m: Bound) => m.label + (m.unit ? ` (${m.unit})` : '')
-const aDependency = 'A dependency is a link in the model: one capability needs another one.'
-/** What a link is in a picture of a higher level. */
-const joined = ([one]: readonly [string, string]) =>
-  `Between two of them, all links in one direction count as one dependency, because one ${one} needs the other.`
 
 /** Which capabilities more than one journey uses. The map has the journeys in order, and not those with times. */
 const transit: Teller = (t) => {
@@ -204,15 +210,20 @@ const transit: Teller = (t) => {
 }
 
 /** The links between two parts, in both directions. */
-const between = (links: readonly Link[], a: Node, b: Node, by: 'domain' | 'group') =>
-  links.filter((l) => (l.from[by] === a && l.to[by] === b) || (l.from[by] === b && l.to[by] === a))
+const between = (links: readonly Link[], home: (n: Node) => Node, a: Node, b: Node) =>
+  links.filter((l) => {
+    const [x, y] = [home(l.from), home(l.to)]
+    return (x === a && y === b) || (x === b && y === a)
+  })
 
-/** Where few links cross a border between two domains. The view finds the seam, and the headline counts the links. */
+/** Where few links cross a border between two domains. The view finds the seam, and the headline counts its links. */
 const contact: Teller = (t) => {
-  const { atlas, links } = t
-  const { domains, groups } = atlas
-  const domain = topNoun(atlas),
-    leaf = leafNoun(atlas)
+  const { atlas } = t
+  const { domains } = atlas
+  // The links stand at their own level, and the picture can show a higher one.
+  const { links: all, home } = realOf(t)
+  const domainOf = (n: Node) => home(n).domain
+  const domain = topNoun(atlas)
   const Border = capital(domain[0])
   const out: Headline[] = []
   const columns = [`${Border} that needs it`, `${Border} that supplies it`, 'Delay (hours)']
@@ -220,52 +231,50 @@ const contact: Teller = (t) => {
     list.map((l) => ({
       id: l.to.id,
       name: `${rowName(atlas, l.to)} needs ${rowName(atlas, l.from)}`,
-      values: [rowName(atlas, l.to.domain), rowName(atlas, l.from.domain), l.delay],
+      values: [rowName(atlas, domainOf(l.to)), rowName(atlas, domainOf(l.from)), l.delay],
     }))
-  const link = dependency(t),
-    dependencies = counting(link)
-  const note = ` ${aDependency}` + (t.combined ? ` ${joined(leaf)}` : '') + combinedNote(t)
-  const seam = (start: string) => {
-    const ids = t.scene.findings.find((f) => f.text.startsWith(start))?.nodes ?? []
-    const [a, b] = ids.map((id) => domains.find((d) => d.id === id))
-    return a && b && { a, b, links: between(links, a, b, 'domain') }
+  const note = ` ${aLink}${realNote(t)}`
+  const pairOf = (words: string) => {
+    const [a, b] = t.scene.findings.find((f) => f.text.includes(words))?.nodes ?? []
+    return a !== undefined && b !== undefined ? [a, b] : undefined
   }
-  const next = domains.slice(1).map((d, i) => between(links, domains[i], d, 'domain').length)
-  const best = seam('The best seam'),
-    worst = seam('The weakest seam')
+  const seam = (words: string) => {
+    const [a, b] = pairOf(words)?.map((id) => domains.find((d) => d.id === id)) ?? []
+    return a && b && { a, b, links: between(all, domainOf, a, b) }
+  }
+  const next = domains.slice(1).map((d, i) => between(all, domainOf, domains[i], d).length)
+  const best = seam('the best seam is between'),
+    worst = seam('The weakest seam is between')
   const pair = (s: { a: Node; b: Node }) => join(namesOf(atlas, [s.a, s.b]))
-  if (best) {
+  const near = `The picture compares only the ${domain[1]} that stand side by side: how many links cross their border, and how strong they are.`
+  if (best && worst) {
     const n = best.links.length
     const only = n === Math.min(...next)
     out.push(
       say(
         !n
           ? fit(
-              told(t, `${pair(best)} are easy to split: no ${link[0]} joins them`, true),
-              told(t, `no ${link[0]} joins ${pair(best)}`),
+              told(t, `${pair(best)} are easy to split: no link joins them`, true),
+              told(t, `no link joins ${pair(best)}`),
             )
-          : only
+          : only && n < worst.links.length
             ? fit(
                 told(
                   t,
-                  `${pair(best)} are easy to split: only ${dependencies(n)} ${one(n, 'joins', 'join')} them`,
+                  `${pair(best)} are easy to split: only ${links(n)} ${one(n, 'joins', 'join')} them`,
                   true,
                 ),
-                told(
-                  t,
-                  `${pair(best)} are easy to split: ${n ? 'only ' + dependencies(n) : 'no ' + link[0]}`,
-                  true,
-                ),
+                told(t, `${pair(best)} are easy to split: only ${links(n)}`, true),
               )
             : fit(
                 told(
                   t,
-                  `a good place to split is between ${pair(best)}: ${dependencies(n)} ${one(n, 'joins', 'join')} them`,
+                  `a good place to split is between ${pair(best)}: ${links(n)} ${one(n, 'joins', 'join')} them`,
                 ),
-                told(t, `a good place to split is between ${pair(best)}: ${dependencies(n)}`),
+                told(t, `a good place to split is between ${pair(best)}: ${links(n)}`),
               ),
         [best.a, best.b],
-        `Each row is a dependency between the two. The picture compares each two ${domain[1]} that stand side by side: how closely the ${leaf[1]} near their border are linked. That is the lowest here.${note}`,
+        `Each row is a link between the two. ${near} Here it is the lowest.${note}`,
         columns,
         rows(best.links),
       ),
@@ -279,78 +288,78 @@ const contact: Teller = (t) => {
         fit(
           told(
             t,
-            `do not split ${pair(worst)} without a plan: ${dependencies(n)} ${one(n, 'joins', 'join')} them`,
+            `do not split ${pair(worst)} without a plan: ${links(n)} ${one(n, 'joins', 'join')} them`,
           ),
-          told(t, `do not split ${pair(worst)}: ${dependencies(n)} ${one(n, 'joins', 'join')} them`),
-          told(t, `do not split ${pair(worst)}: ${dependencies(n)}`),
+          told(t, `do not split ${pair(worst)}: ${links(n)} ${one(n, 'joins', 'join')} them`),
+          told(t, `do not split ${pair(worst)}: ${links(n)}`),
         ),
         [worst.a, worst.b],
-        `Each row is a dependency between the two. The picture compares each two ${domain[1]} that stand side by side: how closely the ${leaf[1]} near their border are linked. That is the highest here.${note}`,
+        `Each row is a link between the two. ${near} Here it is the highest.${note}`,
         columns,
         rows(worst.links),
       ),
     )
   }
   if (domains.length > 1) {
-    const pairs = new Map<string, { a: Node; b: Node; links: Link[] }>()
-    for (const l of links) {
-      if (l.from.domain === l.to.domain) continue
-      const [a, b] =
-        l.from.group.index < l.to.group.index ? [l.from.group, l.to.group] : [l.to.group, l.from.group]
-      const key = a.id + '\n' + b.id
-      const old = pairs.get(key) ?? { a, b, links: [] }
-      old.links.push(l)
-      pairs.set(key, old)
-    }
-    const { all } = tops([...pairs.values()], (p) => p.links.length)
-    const crossing = total([...pairs.values()].map((p) => p.links.length))
-    if (all.length && all[0].links.length > 1 && groups.length > 2) {
-      const [top] = all
-      const n = top.links.length
-      out.push(
-        say(
-          all.length > 1
-            ? fit(
-                told(
-                  t,
-                  `${pair(top)} have ${dependencies(n)} across a ${domain[0]} border, and no pair has more`,
-                  true,
+    // The view finds the strongest pair of groups, and a domain without groups stands for itself.
+    const ids = pairOf('The strongest contact between two ')
+    const groupOf = (n: Node) => home(n).group
+    const [a, b] = ids?.map((id) => atlas.groups.find((g) => (g.implicit ? g.domain : g).id === id)) ?? []
+    if (a && b) {
+      const own = between(all, groupOf, a, b)
+      const n = own.length
+      const most = new Map<string, number>()
+      for (const l of all) {
+        const [x, y] = [groupOf(l.from), groupOf(l.to)]
+        if (x.domain === y.domain) continue
+        const key = [x.index, y.index].sort((p, q) => p - q).join(' ')
+        most.set(key, (most.get(key) ?? 0) + 1)
+      }
+      const [first, second = 0] = [...most.values()].sort((p, q) => q - p)
+      const names = pair({ a, b })
+      if (n > 1)
+        out.push(
+          say(
+            n === first && second < n
+              ? told(t, `${names} have the most links across a ${domain[0]} border: ${n}`, true)
+              : fit(
+                  told(
+                    t,
+                    `the strongest contact across a ${domain[0]} border is ${names}, with ${links(n)}`,
+                  ),
+                  told(t, `${names} have the strongest contact across a border: ${links(n)}`, true),
+                  told(t, `${names} have ${links(n)} across a ${domain[0]} border`, true),
                 ),
-                told(t, `no pair across a ${domain[0]} border has more ${link[1]} than ${pair(top)}: ${n}`),
-              )
-            : told(t, `${pair(top)} have the most ${link[1]} across a ${domain[0]} border: ${n}`, true),
-          [top.a, top.b],
-          `Each row is a dependency between the two. No other pair of ${groupNoun(atlas)[1]} in two ${domain[1]} has more.${note}`,
-          columns,
-          rows(top.links),
-        ),
-      )
+            [a, b],
+            `Each row is a link between the two. The picture compares the number of links and their strength with the size of the two.${note}`,
+            columns,
+            rows(own),
+          ),
+        )
     }
-    if (crossing) {
+    const crossing = all.filter((l) => domainOf(l.from) !== domainOf(l.to))
+    const n = crossing.length
+    if (n) {
       const sums = new Map<string, { pair: string; n: number }>()
-      for (const l of links)
-        if (l.from.domain !== l.to.domain) {
-          const two =
-            l.from.domain.tone < l.to.domain.tone
-              ? [l.from.domain, l.to.domain]
-              : [l.to.domain, l.from.domain]
-          const key = two.map((d) => d.id).join('\n')
-          const old = sums.get(key) ?? { pair: join(two.map((d) => rowName(atlas, d))), n: 0 }
-          old.n++
-          sums.set(key, old)
-        }
+      for (const l of crossing) {
+        const two = [domainOf(l.from), domainOf(l.to)].sort((p, q) => p.tone - q.tone)
+        const key = two.map((d) => d.id).join('\n')
+        const old = sums.get(key) ?? { pair: join(two.map((d) => rowName(atlas, d))), n: 0 }
+        old.n++
+        sums.set(key, old)
+      }
       out.push(
         say(
           told(
             t,
-            crossing < links.length
-              ? `${decimal(crossing)} of the ${dependencies(links.length)} ${one(crossing, 'goes', 'go')} from one ${domain[0]} to another`
-              : `${part(crossing, crossing, link)} ${one(crossing, 'goes', 'go')} from one ${domain[0]} to another`,
+            n < all.length
+              ? `${decimal(n)} of the ${links(all.length)} ${one(n, 'goes', 'go')} from one ${domain[0]} to another`
+              : `${part(n, n, link)} ${one(n, 'goes', 'go')} from one ${domain[0]} to another`,
           ),
           [],
-          `The rows count the dependencies between each pair of ${domain[1]}, in both directions. Their sum is ${decimal(crossing)}, and ${dependencies(links.length - crossing)} ${one(links.length - crossing, 'stays', 'stay')} inside one ${domain[0]}.${note}`,
-          ['Dependencies'],
-          [...sums.values()].sort((a, b) => b.n - a.n).map(({ pair, n }) => ({ name: pair, values: [n] })),
+          `The rows count the links between each pair of ${domain[1]}, in both directions. Their sum is ${decimal(n)}, and ${links(all.length - n)} ${one(all.length - n, 'stays', 'stay')} inside one ${domain[0]}.${note}`,
+          ['Links'],
+          [...sums.values()].sort((p, q) => q.n - p.n).map(({ pair, n }) => ({ name: pair, values: [n] })),
         ),
       )
     }
@@ -365,59 +374,77 @@ const longTime = (h: number) =>
 /** Who feels a failure, and how soon. It uses the same wave as the picture. */
 const shockwave: Teller = (t) => {
   const { atlas } = t
-  const { leaves } = atlas
+  const { leaves, domains } = atlas
+  const { timed, suppliers, reach } = chainOf(atlas)
   const leaf = leafNoun(atlas),
     capabilities = counting(leaf),
     others = countingOthers(leaf)
   const domain = topNoun(atlas)
-  const timed = t.links.some((l) => l.delay !== undefined)
-  const from = atlas.find(String(t.setting('capability')))?.leaves[0] ?? leaves[0]
+  // A group can supply others as one. Then the group stops, and not only its first part.
+  const found = atlas.find(String(t.setting('capability')))
+  const from = found && suppliers.has(found) ? found : (found?.leaves[0] ?? leaves[0])
+  const own = new Set(from.leaves)
+  if (leaves.length <= own.size) return []
   const name = nameOf(atlas, from)
   const end = timed ? 168 : 6
   const now = Number(t.setting('hours') ?? end)
-  const { time } = wave(t.links, from, timed)
+  const wave = atlas.memo('wave ' + from.id, () => reach(from))
+  const time = new Map(leaves.flatMap((l) => (wave.at(l) === undefined ? [] : [[l, wave.at(l)!] as const])))
   const hit = leaves
-    .filter((l) => l !== from && (time.get(l) ?? Infinity) <= end)
+    .filter((l) => !own.has(l) && (time.get(l) ?? Infinity) <= end)
     .sort((a, b) => time.get(a)! - time.get(b)!)
   const within = (h: number) => hit.filter((l) => time.get(l)! <= h)
-  // Inside an opened part, a way through another part is not visible, so the numbers are the least ones.
   const open = openedOf(atlas)
-  const least = open && !t.combined ? 'at least ' : ''
-  // Not each part of a group feels what stops one part of another group.
-  const stop = (n: number) => (t.combined ? 'can feel it' : one(n, 'stops', 'stop'))
+  const feel = (n: number) => one(n, 'feels it', 'feel it')
   const lead = (s: string) => (s.startsWith(less('')) ? less(told(t, s.slice(1))) : told(t, s))
   const say2 = (...texts: string[]) => fit(...texts.map(lead))
+  const lowest = counting(lowestNoun(atlas))
+  /** How many capabilities at the lowest level feel it until a time, in some visible ones. */
+  const inside = (list: readonly Node[], h: number) => total(list.map((l) => wave.parts(l, h)))
+  const all = total(leaves.map((l) => lowestIn(atlas, l)))
   const how = (rule: string) =>
     `${rule} ${timed ? `The time is the sum of the delays along the fastest way of links from ${name}.` : `The links have no delays, so the picture counts the links on the shortest way from ${name}.`}` +
-    (timed && t.links.some((l) => l.delay === undefined)
+    (timed &&
+    (Array.isArray(atlas.input.links) ? atlas.input.links : []).some((l) => l?.delay === undefined)
       ? ' A link without a delay counts as 24 hours.'
       : '') +
     ` Here, ${name} does not start again. In the view Outage it starts again after some hours, so fewer others stop there.` +
-    (open ? ` The count follows only links inside ${nameOf(atlas, open)}.` : '') +
+    (open ? ` The way of a link can go through other parts of the model.` : '') +
     combinedNote(
       t,
-      `Not all parts of a ${leaf[0]} feel each dependency, so this is the most that can happen.`,
+      'One of them feels it when its first part feels it. The columns tell how many of its parts do.',
     )
-  const rows = (list: readonly Node[]) =>
-    list.map((l) => rowOf(atlas, l, time.get(l), rowName(atlas, l.domain)))
-  const columns = [timed ? 'Time until it stops (hours)' : 'Links from the failure', capital(domain[0])]
+  const rows = (list: readonly Node[], until: number) =>
+    list.map((l) =>
+      rowOf(
+        atlas,
+        l,
+        time.get(l),
+        rowName(atlas, l.domain),
+        ...(t.combined ? [wave.parts(l, until), lowestIn(atlas, l)] : []),
+      ),
+    )
+  const columns = [
+    timed ? 'Time until it feels it (hours)' : 'Links from the failure',
+    capital(domain[0]),
+    ...(t.combined ? ['Capabilities inside that feel it', 'Capabilities inside'] : []),
+  ]
   const out: Headline[] = []
-  const make = (text: string, list: readonly Node[], rule: string) =>
-    out.push(say(text, [from, ...list], how(rule), columns, rows(list)))
+  const make = (text: string, list: readonly Node[], rule: string, until = end) =>
+    out.push(say(text, [from, ...list], how(rule), columns, rows(list, until)))
 
-  if (leaves.length < 2) return []
-  const late = Math.min(...leaves.flatMap((l) => (l === from ? [] : (time.get(l) ?? []))), Infinity)
+  const late = Math.min(...leaves.flatMap((l) => (own.has(l) ? [] : (time.get(l) ?? []))), Infinity)
   if (!hit.length)
     return [
       say(
         told(
           t,
-          `if ${name} stays down, no other ${leaf[0]} stops${late < Infinity ? ` within ${timed ? longTime(end) : count(end, 'step')}` : ''}`,
+          `if ${name} stays down, no other ${leaf[0]} feels it${late < Infinity ? ` within ${timed ? longTime(end) : count(end, 'step')}` : ''}`,
         ),
         [from],
         how(
           late < Infinity
-            ? `The first other one stops after ${timed ? longTime(late) : count(late, 'step')}.`
+            ? `The first other one feels it after ${timed ? longTime(late) : count(late, 'step')}.`
             : 'No link leads from it to another one.',
         ),
       ),
@@ -431,56 +458,73 @@ const shockwave: Teller = (t) => {
       : now
         ? `within ${count(now, 'step')}`
         : 'before the first step'
-    const rest = leaves.length - 1
+    const rest = leaves.length - own.size
     make(
       list.length
         ? say2(
-            `if ${name} stays down, ${list.length < rest ? least : ''}${part(list.length, rest, ['other ' + leaf[0], 'other ' + leaf[1]])} ${stop(list.length)} ${when}`,
-            `if ${name} stays down, ${least}${others(list.length)} ${stop(list.length)} ${when}`,
+            `if ${name} stays down, ${part(list.length, rest, ['other ' + leaf[0], 'other ' + leaf[1]])} ${feel(list.length)} ${when}`,
+            `if ${name} stays down, ${others(list.length)} ${feel(list.length)} ${when}`,
+            `if ${name} stays down, ${capabilities(list.length)} ${feel(list.length)} ${when}`,
           )
-        : say2(`if ${name} stays down, no other ${leaf[0]} stops ${when}`),
+        : say2(`if ${name} stays down, no other ${leaf[0]} feels it ${when}`),
       list,
       list.length
         ? `The rows are the ${capabilities(list.length)} with a time of ${timed ? longTime(now) : count(now, 'link')} or less.`
         : `No other one has a time of ${timed ? longTime(now) : count(now, 'link')} or less.`,
+      now,
     )
   } else {
+    const day = timed ? 24 : 4
     const soon = within(1),
-      later = within(timed ? 24 : 4)
+      later = within(day)
     const [first, second] = timed ? ['within 1 hour', 'within 1 day'] : ['directly', 'within 4 steps']
     if (soon.length && later.length > soon.length)
       make(
         say2(
-          `if ${name} stays down, ${least}${others(soon.length)} ${stop(soon.length)} ${first} and ${later.length} ${second}`,
-          `if ${name} stays down, ${least}${capabilities(soon.length)} ${stop(soon.length)} ${first} and ${later.length} ${second}`,
-          less(
-            `if ${name} stays down, ${least}${capabilities(later.length)} ${stop(later.length)} ${second}`,
-          ),
+          `if ${name} stays down, ${others(soon.length)} ${feel(soon.length)} ${first} and ${later.length} ${second}`,
+          `if ${name} stays down, ${capabilities(soon.length)} ${feel(soon.length)} ${first} and ${later.length} ${second}`,
+          `if ${name} stops, ${capabilities(soon.length)} ${feel(soon.length)} ${first} and ${later.length} ${second}`,
+          less(`if ${name} stays down, ${capabilities(later.length)} ${feel(later.length)} ${second}`),
         ),
         later,
         `The rows are the ${capabilities(later.length)} with a time of ${timed ? '24 hours' : '4 links'} or less, and ${soon.length} of them ${one(soon.length, 'has', 'have')} ${timed ? '1 hour or less' : '1 link'}.`,
+        day,
       )
     else if (later.length)
       make(
         say2(
-          `if ${name} stays down, ${least}${others(later.length)} ${stop(later.length)} ${soon.length ? first : second}`,
-          `if ${name} stays down, ${least}${count(later.length, 'other')} ${stop(later.length)} ${soon.length ? first : second}`,
+          `if ${name} stays down, ${others(later.length)} ${feel(later.length)} ${soon.length ? first : second}`,
+          `if ${name} stays down, ${count(later.length, 'other')} ${feel(later.length)} ${soon.length ? first : second}`,
         ),
         later,
-        `The rows are the ${capabilities(later.length)} with a time of ${timed ? `${soon.length ? 1 : 24} hours`.replace(/^1 hours/, '1 hour') : `${soon.length ? '1 link' : '4 links'}`} or less.`,
+        `The rows are the ${capabilities(later.length)} with a time of ${timed ? (soon.length ? '1 hour' : '24 hours') : soon.length ? '1 link' : '4 links'} or less.`,
+        soon.length ? 1 : day,
       )
     else
       make(
         say2(
-          `if ${name} stays down, ${least}${others(hit.length)} ${stop(hit.length)} within ${timed ? '1 week' : '6 steps'}${timed ? ', but none on the first day' : ''}`,
-          `if ${name} stays down, ${least}${others(hit.length)} ${stop(hit.length)} within ${timed ? '1 week' : '6 steps'}`,
-          `if ${name} stays down, ${least}${count(hit.length, 'other')} ${stop(hit.length)} within ${timed ? '1 week' : '6 steps'}`,
+          `if ${name} stays down, ${others(hit.length)} ${feel(hit.length)} within ${timed ? '1 week' : '6 steps'}${timed ? ', but none on the first day' : ''}`,
+          `if ${name} stays down, ${others(hit.length)} ${feel(hit.length)} within ${timed ? '1 week' : '6 steps'}`,
+          `if ${name} stays down, ${count(hit.length, 'other')} ${feel(hit.length)} within ${timed ? '1 week' : '6 steps'}`,
         ),
         hit,
         `The rows are the ${capabilities(hit.length)} with a time of ${timed ? '168 hours' : '6 links'} or less.`,
       )
+    // One part that feels it is enough for a visible capability, so the lowest level has the number that is fair.
+    if (t.combined && later.length) {
+      const n = inside(hit, day)
+      make(
+        say2(
+          `if ${name} stays down, ${part(n, all, lowestNoun(atlas))} ${feel(n)} ${second}`,
+          `if ${name} stays down, ${lowest(n)} ${feel(n)} ${second}`,
+          `if ${name} stops, ${lowest(n)} ${feel(n)} ${second}`,
+        ),
+        later,
+        `The sum of the capabilities that feel it in the rows is ${decimal(n)}.`,
+        day,
+      )
+    }
   }
-  const { domains } = atlas
   const day = within(timed ? 24 : 4)
   const touched = new Set(day.map((l) => l.domain))
   touched.delete(from.domain)
@@ -495,7 +539,7 @@ const shockwave: Teller = (t) => {
         firsts,
         how(`Each row is the first capability of another ${domain[0]} that feels it.`),
         columns,
-        rows(firsts),
+        rows(firsts, end),
       ),
     )
   }
@@ -505,14 +549,14 @@ const shockwave: Teller = (t) => {
     make(
       quickest.length < 4
         ? say2(
-            `if ${name} stops, ${listed(namesOf(atlas, quickest))} ${one(quickest.length, 'is', 'are')} the first to stop too, ${after}`,
+            `if ${name} stops, ${listed(namesOf(atlas, quickest))} ${one(quickest.length, 'is', 'are')} the first to feel it, ${after}`,
             less(
-              `if ${name} stops, ${capabilities(quickest.length)} ${one(quickest.length, 'is', 'are')} the first to stop too, ${after}`,
+              `if ${name} stops, ${capabilities(quickest.length)} ${one(quickest.length, 'is', 'are')} the first to feel it, ${after}`,
             ),
           )
-        : say2(`if ${name} stops, ${capabilities(quickest.length)} are the first to stop too, ${after}`),
+        : say2(`if ${name} stops, ${capabilities(quickest.length)} are the first to feel it, ${after}`),
       quickest,
-      `The rows have the shortest time of all.`,
+      'The rows have the shortest time of all.',
     )
   return out
 }
@@ -542,9 +586,12 @@ const outage: Teller = (t) => {
   const system = !!t.setting('system')
   const failed = full.find(fault.id)
   const name = failed ? nameOf(full, failed) : fault.name
-  // The simulation counts the last level of the full model, also when the picture shows groups.
-  const capabilities = counting(['capability', 'capabilities'])
-  const others = countingOthers(['capability', 'capabilities'])
+  // The simulation counts the last level of the full model, also when the picture shows a higher one.
+  const lowest = lowestNoun(full)
+  const capabilities = counting(lowest)
+  const others = countingOthers(lowest)
+  /** The same without the level, for a long name. The proof tells the level. */
+  const brief = counting(['capability', 'capabilities'])
   const own = new Set(fault.capabilities)
   const hit = s.outages.filter((o) => !own.has(o.id))
   const back = (o: (typeof s.outages)[number]) => o.stops[o.stops.length - 1].to
@@ -568,7 +615,7 @@ const outage: Teller = (t) => {
   const how = (rule: string) =>
     `${rule} CapViz lets ${name} stop for ${time}, and follows the links from hour to hour. A capability stops when its supplier is down for the full delay of the link. It works again when all its suppliers work and its restart time is over.` +
     (t.combined
-      ? ' The rows are capabilities at the last level of each branch, and the picture shows a higher one.'
+      ? ' The rows are capabilities at the lowest level of the model, and the picture shows a higher one.'
       : '')
   const upper = capital
   const out: Headline[] = []
@@ -584,11 +631,16 @@ const outage: Teller = (t) => {
     const n = list.length
     const are = one(Math.max(1, n), 'is', 'are')
     const what = system ? capabilities(n) : n ? others(n) : 'no other capability'
+    const short = system ? brief(n) : n ? `${brief(n).replace(' ', ' other ')}` : what
     out.push(
       say(
-        now
-          ? `${upper(duration(now))} after ${name} stops, ${what} ${are} down`
-          : `When ${name} stops, ${what} ${are} down at once`,
+        fit(
+          ...[what, short].map((w) =>
+            now
+              ? `${upper(duration(now))} after ${name} stops, ${w} ${are} down`
+              : `When ${name} stops, ${w} ${are} down at once`,
+          ),
+        ),
         nodes(list.length ? list : [{ id: fault.id }]),
         how(
           n
@@ -608,8 +660,12 @@ const outage: Teller = (t) => {
     out.push(
       say(
         hit.length
-          ? upper(
-              `${stop}, ${capabilities(own.size)} ${one(own.size, 'stops', 'stop')} with it and ${decimal(hit.length)} more ${one(hit.length, 'follows', 'follow')}`,
+          ? fit(
+              ...[capabilities, brief].map((some) =>
+                upper(
+                  `${stop}, ${some(own.size)} ${one(own.size, 'stops', 'stop')} with it and ${decimal(hit.length)} more ${one(hit.length, 'follows', 'follow')}`,
+                ),
+              ),
             )
           : upper(
               `${stop}, ${one(own.size, 'the one capability', `the ${capabilities(own.size)}`)} on it ${one(own.size, 'stops', 'stop')}, and no other one`,
@@ -629,9 +685,12 @@ const outage: Teller = (t) => {
           ? upper(`${stop}, no other capability stops`)
           : fit(
               upper(
-                `${stop}, ${part(hit.length, rest, ['other capability', 'other capabilities'])} ${one(hit.length, 'stops', 'stop')} too`,
+                `${stop}, ${part(hit.length, rest, ['other ' + lowest[0], 'other ' + lowest[1]])} ${one(hit.length, 'stops', 'stop')} too`,
               ),
               upper(`${stop}, ${others(hit.length)} ${one(hit.length, 'stops', 'stop')} too`),
+              upper(
+                `${stop}, ${countingOthers(['capability', 'capabilities'])(hit.length)} ${one(hit.length, 'stops', 'stop')} too`,
+              ),
               `${upper(time)} without ${name} stops ${others(hit.length)}`,
             ),
         nodes(s.outages),
@@ -650,10 +709,12 @@ const outage: Teller = (t) => {
     out.push(
       say(
         fit(
-          upper(
-            `${stop}, ${capabilities(late.size)} ${one(late.size, 'is', 'are')} down longer than ${one(late.size, 'its', 'their')} tolerance`,
-          ),
-          upper(`${stop}, ${capabilities(late.size)} ${one(late.size, 'is', 'are')} down too long`),
+          ...[capabilities, brief].flatMap((some) => [
+            upper(
+              `${stop}, ${some(late.size)} ${one(late.size, 'is', 'are')} down longer than ${one(late.size, 'its', 'their')} tolerance`,
+            ),
+            upper(`${stop}, ${some(late.size)} ${one(late.size, 'is', 'are')} down too long`),
+          ]),
         ),
         nodes([...late.values()]),
         how(
@@ -680,7 +741,12 @@ const outage: Teller = (t) => {
   if (down.length)
     out.push(
       say(
-        `${upper(duration(s.until))} after ${name} stops for ${time}, ${capabilities(down.length)} ${one(down.length, 'is', 'are')} still down`,
+        fit(
+          ...[capabilities, brief].map(
+            (some) =>
+              `${upper(duration(s.until))} after ${name} stops for ${time}, ${some(down.length)} ${one(down.length, 'is', 'are')} still down`,
+          ),
+        ),
         nodes(down),
         how('The rows do not work again before the end of the simulation.'),
         ['Stops after (hours)', 'Hours down'],
@@ -710,7 +776,7 @@ const outage: Teller = (t) => {
       out.push(
         say(
           fit(
-            told(t, `of ${n} ${many}, none does more harm than ${name} when it stops for ${time}`),
+            told(t, `of the ${n} ${many}, none does more harm than ${name} when it stops for ${time}`),
             told(t, `no stop of ${time} does more harm than a stop of ${name}`),
             told(t, `no stop of ${time} does more harm than ${name}`),
           ),
@@ -732,7 +798,7 @@ const bedrock: Teller = (t) => {
   const set = t.set('systems')!
   const items = set.items.filter((i) => i.nodes.length)
   if (!items.length) return []
-  // With many groups, the domains stand on the surface.
+  // With many groups, the domains stand on the surface, as in the picture.
   const many = atlas.groups.length > 44
   const columns = many ? atlas.domains : atlas.groups
   const place = many ? topNoun(atlas) : groupNoun(atlas)
@@ -758,15 +824,20 @@ const bedrock: Teller = (t) => {
   const itemColumns = [`Number of ${nouns}`, 'State']
   const text = (words: string) => told(t, words, true)
   const out: Headline[] = []
-  const stated = items.some((i) => i.state)
-  // CapViz does not know each word for a state, and then nobody can say that the support goes on.
-  const strange = items.filter((i) => i.state && !severity(i.state) && !fine.test(i.state))
-  const words = [...new Set(strange.map((i) => plain(i.state!)))]
-  const doubt = strange.length
-    ? ` CapViz does not know the state of ${counting(kind)(strange.length)}: ${listed(words, 6)}.`
-    : ''
-  const ends = items.filter((i) => severity(i.state) === 2)
-  const old = items.filter((i) => severity(i.state) === 1)
+  // The view reads the word for the state and the date of the end. Nobody knows the support of the other systems.
+  const state = (i: Item) => supportOf(atlas, set, i)
+  const stated = set.items.some((i) => state(i) !== undefined)
+  const dark = items.filter((i) => state(i) === undefined)
+  const words = [...new Set(dark.flatMap((i) => (i.state ? [plain(i.state)] : [])))]
+  const doubt =
+    dark.length && stated
+      ? ` The model does not say if ${counting(kind)(dark.length)} ${one(dark.length, 'has', 'have')} support.` +
+        (words.length
+          ? ` CapViz does not know ${one(words.length, 'this word', 'these words')} for a state: ${listed(words, 6)}.`
+          : '')
+      : ''
+  const ends = items.filter((i) => state(i) === 2)
+  const old = items.filter((i) => state(i) === 1)
 
   const group = (list: readonly Item[], state: string) => {
     const above = columns.filter((c) => below(c, list).length)
@@ -865,13 +936,13 @@ const bedrock: Teller = (t) => {
             ),
         ),
       )
-  } else if (stated && (old.length || !strange.length)) {
+  } else if (stated && (old.length || !dark.length)) {
     const { above, rows, columns: names1 } = group(old, 'that are ageing')
     out.push(
       say(
         old.length
           ? fit(
-              ...(strange.length || items.length < 2
+              ...(dark.length || items.length < 2
                 ? []
                 : [
                     told(
@@ -898,6 +969,35 @@ const bedrock: Teller = (t) => {
         ),
         old.length ? names1 : itemColumns,
         old.length ? rows : items.map(itemRow),
+      ),
+    )
+  }
+  if (dark.length) {
+    const who = one(items.length, `the only ${system}`, `${dark.length} of the ${allSystems(items.length)}`)
+    const known = items.filter((i) => !dark.includes(i))
+    out.push(
+      say(
+        !stated
+          ? fit(
+              told(
+                t,
+                `the model does not say which ${systems} have support, so nobody can see the old ones`,
+              ),
+              told(t, `the model does not say which ${systems} have support`),
+            )
+          : ends.length || old.length
+            ? told(t, `the model does not say if ${who} ${one(dark.length, 'has', 'have')} support`)
+            : fit(
+                told(
+                  t,
+                  `${known.length ? `no ${system} with a known state is at the end of its support, but ` : ''}${who} ${one(dark.length, 'has', 'have')} no known state`,
+                ),
+                told(t, `the model does not say if ${who} ${one(dark.length, 'has', 'have')} support`),
+              ),
+        [],
+        `The rows are the ${systems} without a state that CapViz knows. Add a state or a date for the end of support to each one.${doubt}${stands}${combinedNote(t)}`,
+        itemColumns,
+        dark.map(itemRow),
       ),
     )
   }
@@ -931,20 +1031,31 @@ const bedrock: Teller = (t) => {
   return out
 }
 
-/** One capability, and what touches it directly. */
+/** One capability, and what touches it directly, also from outside an opened part. */
 const compass: Teller = (t) => {
-  const { atlas, links } = t
-  const me = atlas.find(String(t.setting('capability')))?.leaves[0] ?? atlas.leaves[0]
+  const { atlas } = t
+  const { wide } = atlas
+  const me = wide.find(String(t.setting('capability') ?? atlas.leaves[0].id))?.leaves[0] ?? wide.leaves[0]
   const name = nameOf(atlas, me)
-  const west = links.filter((l) => l.to === me),
-    east = links.filter((l) => l.from === me)
-  const text = (words: string, named = true) => told(t, words, named)
+  const west = wide.links.filter((l) => l.to === me),
+    east = wide.links.filter((l) => l.from === me)
+  // The compass also points out of an opened part, so its sentences are about the full model.
+  const text = (words: string, named = true) => sentence(words, named)
   const leaf = leafNoun(atlas),
     others = countingOthers(leaf)
-  const note = (t.combined ? ` ${joined(leaf)}` : '') + combinedNote(t)
+  const note = combinedNote(
+    t,
+    `One of them needs another one when a part of it does. Each two of them count as one link in each direction.`,
+  )
   const open = openedOf(atlas)
+  const isOut = (n: Node) => !atlas.find(n.id)
+  const away = [...west.map((l) => l.from), ...east.map((l) => l.to)].filter(isOut).length
   const how = (rule: string) =>
-    rule + (open ? ` The picture shows only links inside ${nameOf(atlas.full, open)}.` : '') + note
+    rule +
+    (open && away
+      ? ` ${count(away, 'row')} ${one(away, 'is', 'are')} outside ${nameOf(atlas.full, open)}.`
+      : '') +
+    note
   const out: Headline[] = []
   const rows = [
     ...east.map((l) => rowOf(atlas, l.to, `needs ${name}`, l.delay)),
@@ -953,7 +1064,7 @@ const compass: Teller = (t) => {
   const columns = ['Direction', 'Delay (hours)']
   const nodes = [me, ...east.map((l) => l.to), ...west.map((l) => l.from)]
   const need = (n: number) => one(n, 'needs', 'need')
-  if (atlas.leaves.length < 2) return []
+  if (wide.leaves.length < 2) return []
   if (!west.length && !east.length)
     out.push(
       say(
@@ -975,13 +1086,18 @@ const compass: Teller = (t) => {
               ),
         nodes,
         how(
-          `Each row is one direct link of the model. In ${count(east.length, 'row')}, another ${leaf[0]} needs ${name}, and in ${west.length}, ${name} needs another one.`,
+          `Each row is one direct link. In ${count(east.length, 'row')}, another ${leaf[0]} needs ${name}, and in ${west.length}, ${name} needs another one.`,
         ),
         columns,
         rows,
       ),
     )
-  const fast = east.filter((l) => l.delay !== undefined && l.delay <= 4).sort((a, b) => a.delay! - b.delay!)
+  // A supplier can be a group, and one part of it is not enough to stop its customers.
+  const wave = wide.memo('wave ' + me.id, () => chainOf(wide).reach(me))
+  const soon = (l: Node) => (wave.at(l) ?? Infinity) <= 4
+  const fast = east
+    .filter((l) => l.delay !== undefined && l.delay <= 4 && soon(l.to))
+    .sort((a, b) => a.delay! - b.delay!)
   if (fast.length)
     out.push(
       say(
@@ -993,7 +1109,7 @@ const compass: Teller = (t) => {
             `${count(fast.length, leaf[0], leaf[1])} ${one(fast.length, 'feels', 'feel')} a stop of ${name} directly, within 4 hours`,
           ),
           text(
-            `${count(fast.length, leaf[0], leaf[1])} ${one(fast.length, 'needs', 'need')} ${name} again within 4 hours`,
+            `${count(fast.length, leaf[0], leaf[1])} ${one(fast.length, 'feels', 'feel')} a stop of ${name} within 4 hours`,
           ),
         ),
         [me, ...fast.map((l) => l.to)],
@@ -1005,7 +1121,7 @@ const compass: Teller = (t) => {
   const south = t.set('south'),
     north = t.set('north')
   const below = south?.items.filter((i) => i.nodes.includes(me)) ?? []
-  const poor = below.filter((i) => severity(i.state) === 2)
+  const poor = south ? below.filter((i) => supportOf(atlas, south, i) === 2) : []
   if (poor.length)
     out.push(
       say(
@@ -1055,57 +1171,53 @@ const compass: Teller = (t) => {
   return out
 }
 
-/** The work that nobody outside sees. The view decides what is below the water, and its findings tell it. */
+/** The work that nobody outside sees. The view decides what is below the water, and how deep. */
 const iceberg: Teller = (t) => {
   const { atlas } = t
-  const { leaves } = atlas
-  const leaf = leafNoun(atlas),
+  const { parts, dry, home, level, rule: how, steps } = depthsOf(t)
+  const leaf = capabilitiesAt(level),
     capabilities = counting(leaf)
-  const said = (test: RegExp) => t.scene.findings.find((f) => test.test(f.text))
-  const hidden = said(/ does not see /) ?? said(/ does not see: /)
-  const open = said(/^The work is visible: /)
-  const who = /(?:work that |visible: )(the \w+)|^(The \w+) does not see/i.exec(
-    (hidden ?? open)?.text ?? '',
-  )
-  const viewer = (who?.[1] ?? who?.[2] ?? '').toLowerCase()
-  if (!viewer) return []
+  const viewer = viewerOf(t)
   // Without an amount above zero, there is no share to tell.
   const amounts = t.maybe('size')
-  const size = amounts && leaves.some((l) => (amounts.of(l) ?? 0) > 0) ? amounts : undefined
+  const size = amounts && parts.some((l) => (amounts.of(l) ?? 0) > 0) ? amounts : undefined
   const worth = (l: Node) => (size ? Math.max(0, size.of(l) ?? 0) : 1)
   const text = (words: string, named = false) => told(t, words, named)
-  const all = total(leaves.map(worth))
+  const all = total(parts.map(worth))
   const share = (nodes: readonly Node[]) => shareOf(total(nodes.map(worth)), all)
   const what = size ? `the ${lower(size.label)}` : `the ${leaf[1]}`
   const seenBy = t.maybe('seen')
   const columns = [...(size ? [head(size)] : []), ...(seenBy ? [head(seenBy)] : [])]
   const row = (l: Node) => rowOf(atlas, l, ...(size ? [size.of(l)] : []), ...(seenBy ? [seenBy.of(l)] : []))
   const heavy = (list: readonly Node[]) => [...list].sort((a, b) => worth(b) - worth(a))
-  const under = (hidden?.nodes ?? []).map((id) => atlas.find(id)!)
-  const dry = new Set(under)
-  const seen = leaves.filter((l) => !dry.has(l))
-  const rule =
-    seenBy && seen.every((l) => (seenBy.part(l) ?? 0) >= 0.5)
-      ? `A ${leaf[0]} is out of sight when “${seenBy.label}” is below ${seenBy.text((seenBy.low + seenBy.high) / 2)}, or not known.`
-      : t.set('journeys')?.items.some((i) => i.steps.length)
-        ? 'Only the first step of each journey is in sight.'
-        : `Only a ${leaf[0]} that no other one needs is in sight.`
-  const note = valueNote(t, size, seenBy)
-  if (!hidden)
+  const above = new Set(dry)
+  const under = parts.filter((l) => !above.has(l))
+  const rule = /^Visib/.test(how)
+    ? `A capability is in sight when “${seenBy!.label}” is ${seenBy!.text((seenBy!.low + seenBy!.high) / 2)} or more.`
+    : /^The first step/.test(how)
+      ? 'Only the first step of each journey is in sight.'
+      : 'Only a capability that no other one needs is in sight.'
+  const note = valueNote(t, ...(t.combined && !realOf(t).hidden ? [size, seenBy] : [])) + hiddenNote(t)
+  if (!under.length)
     return [
       say(
-        text(`${viewer} sees each of the ${capabilities(leaves.length)}`),
-        leaves,
+        text(`${viewer} sees each of the ${capabilities(parts.length)}`),
+        seenAs(t, parts),
         `${rule} That is each row.${note}`,
         columns,
-        leaves.map(row),
+        parts.map(row),
       ),
     ]
   const out: Headline[] = []
 
   const top = atlas.find(String(t.setting('top')))
   if (top) {
-    const chain = [...supportFor(t, [top])]
+    const chain = [
+      ...supportFor(
+        t,
+        dry.filter((l) => home(l) === top),
+      ),
+    ]
     out.push(
       say(
         chain.length
@@ -1120,56 +1232,54 @@ const iceberg: Teller = (t) => {
               ),
             )
           : text(`${nameOf(atlas, top)} needs no other ${leaf[0]} that ${viewer} does not see`, true),
-        [top, ...chain],
+        [top, ...seenAs(t, chain)],
         `The rows are all that ${nameOf(atlas, top)} needs, directly or through others. ${rule}${note}`,
         columns,
         heavy(chain).map(row),
       ),
     )
   }
+  const hidden = part(under.length, parts.length, leaf)
   out.push(
     say(
       size
         ? fit(
-            text(
-              `${share(under)} of ${what} is in work that ${viewer} does not see: ${under.length} of ${capabilities(leaves.length)}`,
-              true,
-            ),
+            text(`${share(under)} of ${what} is in work that ${viewer} does not see: ${hidden}`, true),
+            text(`${share(under)} of ${what} is in ${hidden}, which ${viewer} does not see`, true),
             text(`${share(under)} of ${what} is in work that ${viewer} does not see`, true),
           )
-        : text(`${viewer} does not see ${under.length} of the ${capabilities(leaves.length)}`),
-      under,
+        : text(`${viewer} does not see ${hidden}`),
+      seenAs(t, under),
       size
-        ? `The sum of the ${under.length > 1 ? under.length + ' rows' : 'one row'} is ${size.text(total(under.map(worth)))} of ${size.text(all)}. ${rule}${note}`
+        ? `The sum of the ${under.length > 1 ? decimal(under.length) + ' rows' : 'one row'} is ${size.text(total(under.map(worth)))} of ${size.text(all)}. ${rule}${note}`
         : `The rows are the ${capabilities(under.length)}. ${rule}${note}`,
       columns,
       heavy(under).map(row),
     ),
   )
-  const { above } = carryOf(t)
-  const { most, all: key } = tops([...above.keys()], (l) => above.get(l)!)
-  if (key.length && most > 1 && seen.length > 1) {
+  const carried = carryOf(t).above
+  const { most, all: key } = tops([...carried.keys()], (l) => carried.get(l)!)
+  if (key.length && most > 1 && dry.length > 1) {
     const names = namesOf(atlas, key)
-    const both = most === seen.length
-    const need = both
-      ? `${every(seen.length, leaf)} that ${viewer} sees`
-      : `${most} of the ${capabilities(seen.length)} that ${viewer} sees`
+    const need = `${part(most, dry.length, leaf)} that ${viewer} sees`
     out.push(
       say(
         fit(
           ...(key.length < 3
-            ? [text(`${need} need ${listed(names)}, which ${viewer} does not see`, !both)]
+            ? [
+                text(`${need} need ${listed(names)}, which ${viewer} does not see`),
+                text(`${need} need ${listed(names)}`),
+              ]
             : []),
-          ...(key.length < 3 ? [text(`${need} need ${listed(names)}`, !both)] : []),
-          less(text(`${need} need the same ${capabilities(key.length)} behind them`, !both)),
-          less(text(`${need} need the same ${key.length} behind them`, !both)),
+          less(text(`${need} need the same ${capabilities(key.length)} behind them`)),
+          less(text(`${need} need the same ${key.length} behind them`)),
         ),
-        key,
-        `Each row is out of sight, with the number of ${leaf[1]} in sight that need it, directly or through others. ${rule}${note}`,
-        [capital(leaf[1]) + ' in sight that need it', ...columns],
-        [...above.keys()]
-          .sort((a, b) => above.get(b)! - above.get(a)! || worth(b) - worth(a))
-          .map((l) => rowOf(atlas, l, above.get(l), ...row(l).values)),
+        seenAs(t, key),
+        `Each row is out of sight, with the number of capabilities in sight that need it, directly or through others. ${rule}${note}`,
+        [`${capital(leaf[1])} in sight that need it`, ...columns],
+        [...carried.keys()]
+          .sort((a, b) => carried.get(b)! - carried.get(a)! || worth(b) - worth(a))
+          .map((l) => rowOf(atlas, l, carried.get(l), ...row(l).values)),
       ),
     )
   }
@@ -1185,23 +1295,27 @@ const iceberg: Teller = (t) => {
             ),
             text(`${viewer} does not see ${nameOf(atlas, large.all[0])}, with ${size.text(large.most)}`),
           ),
-          large.all,
-          `The first row has the largest value of all ${under.length} that are out of sight. ${rule}${note}`,
+          seenAs(t, large.all),
+          `The first row has the largest value of all ${decimal(under.length)} that are out of sight. ${rule}${note}`,
           columns,
           heavy(under).map(row),
         ),
       )
   }
-  const loose = said(/ no path to /)?.nodes.map((id) => atlas.find(id)!) ?? []
-  if (loose.length && (loose.length > 1 || !size) && !openedOf(atlas))
+  const loose = under.filter((l) => !steps.has(l))
+  if (loose.length)
     out.push(
       say(
-        text(
-          `${capabilities(loose.length)} ${one(loose.length, 'has', 'have')} no link to work that ${viewer} sees${size ? `, and ${one(loose.length, 'takes', 'take')} ${share(loose)} of ${what}` : ''}`,
-          true,
+        fit(
+          ...[capabilities(loose.length), decimal(loose.length)].map((some) =>
+            text(
+              `${some} ${one(loose.length, 'has', 'have')} no path to ${viewer}${size ? `, and ${one(loose.length, 'takes', 'take')} ${share(loose)} of ${what}` : ''}`,
+              true,
+            ),
+          ),
         ),
-        loose,
-        `No way of links leads from these rows to one in sight. ${rule}${note}`,
+        seenAs(t, loose),
+        `No way of links leads from these rows to one that ${viewer} sees. ${rule}${note}`,
         columns,
         heavy(loose).map(row),
       ),
@@ -1211,19 +1325,18 @@ const iceberg: Teller = (t) => {
 
 /** The loops of links, and the cuts that open them. */
 const clockwork: Teller = (t) => {
-  const { atlas, links } = t
-  const { leaves } = atlas
-  const leaf = leafNoun(atlas),
+  const { atlas } = t
+  const { net, units, mine, level, size } = worksOf(t)
+  const leaf = capabilitiesAt(level),
     capabilities = counting(leaf)
-  const link = dependency(t),
-    dependencies = counting(link)
+  // An opened part can wait for a loop that goes on outside it. Then only its own capabilities count.
+  const open = mine.size < net.nodes.length
+  const own = (nodes: Iterable<Node>) => [...nodes].filter((x) => mine.has(x) && !net.groups.has(x))
   // The view keeps this result in the atlas, because it takes time.
   const w = loopsOf(t)
   const { loops, cuts, trains } = w
-  const note =
-    ` ${aDependency}` +
-    (t.combined ? ` ${joined(leaf)} So a loop there is not always a loop between their parts.` : '') +
-    combinedNote(t)
+  const written = net.links.filter((l) => !l.part)
+  const note = ` ${aLink}${hiddenNote(t) || combinedNote(t)}`
   const text = (words: string, named = true) => told(t, words, named)
   const cutRow = (l: Link): ProofRow => ({
     id: l.to.id,
@@ -1232,32 +1345,38 @@ const clockwork: Teller = (t) => {
   })
   const wait = (n: number) => one(n, 'waits', 'wait')
   if (!loops.length) {
-    const out = links.length
+    const out = size
       ? [
           say(
-            told(
-              t,
-              `no ${leaf[0]} waits for itself: the ${dependencies(links.length)} ${one(links.length, 'makes', 'make')} no loop`,
-            ),
+            open
+              ? told(t, `no ${leaf[0]} waits for a loop`)
+              : told(
+                  t,
+                  `no ${leaf[0]} waits for itself: the ${links(size)} ${one(size, 'makes', 'make')} no loop`,
+                ),
             [],
-            `CapViz follows each dependency from the one that supplies to the one that needs it. No way comes back to its start.${note}`,
+            `CapViz follows each link from the one that supplies to the one that needs it. No way comes back to its start.${note}`,
             ['Delay (hours)'],
-            links.map(cutRow),
+            written.map(cutRow),
           ),
         ]
       : []
-    const [chain] = trains
-    if (chain && chain.length > 2)
+    const chain = own(trains[0] ?? [])
+    if (chain.length > 2)
       out.push(
         say(
           fit(
             text(
-              `the longest chain of needs has ${capabilities(chain.length)}, up to ${nameOf(atlas, chain[chain.length - 1])}`,
+              `the longest chain has ${capabilities(chain.length)}, from ${nameOf(atlas, chain[0])} to ${nameOf(atlas, chain[chain.length - 1])}`,
               false,
             ),
-            text(`the longest chain of needs has ${capabilities(chain.length)}`, false),
+            text(
+              `the longest chain has ${capabilities(chain.length)}, up to ${nameOf(atlas, chain[chain.length - 1])}`,
+              false,
+            ),
+            text(`the longest chain has ${capabilities(chain.length)}`, false),
           ),
-          chain,
+          seenAs(t, chain),
           `Each row supplies the next one. Another chain can have the same length.${note}`,
           ['Place in the chain'],
           chain.map((l, i) => rowOf(atlas, l, i + 1)),
@@ -1265,112 +1384,132 @@ const clockwork: Teller = (t) => {
       )
     return out
   }
-  const inside = loops.flatMap((l) => l.nodes)
-  const all = cuts.left[0]
+  const inside = own(loops.flatMap((l) => l.nodes))
+  const behind = own(w.behind)
+  const places = own(units)
+  const now = waitsAt(t, 0)
+  const all = now.length
   const out: Headline[] = []
   const loopOf = new Map(loops.flatMap((l, i) => l.nodes.map((n) => [n, i + 1] as const)))
   const rows = [
     ...inside.map((l) => rowOf(atlas, l, `in loop ${loopOf.get(l)}`)),
-    ...w.behind.map((l) => rowOf(atlas, l, 'behind a loop')),
+    ...behind.map((l) => rowOf(atlas, l, 'behind a loop')),
   ]
   const done = Number(t.setting('cuts') ?? 0)
   if (done) {
-    const gone = new Set(cuts.list.slice(0, done))
-    const now = waitingAt(t, done)
-    const left = now.inside.size + now.behind.size
-    const still = leaves.filter((l) => now.inside.has(l) || now.behind.has(l))
+    const gone = cuts.list.slice(0, done)
+    const still = waitsAt(t, done)
+    const left = still.length
+    const stuck = waitingAt(t, done).inside
+    const without = done > 1 ? links(done) : link[0]
     out.push(
       say(
         left
-          ? text(
-              `without the first ${done > 1 ? dependencies(done) : link[0]}, ${left} of ${capabilities(leaves.length)} still ${wait(left)} for a loop, and now it is ${all}`,
-              false,
+          ? fit(
+              ...[part(left, places.length, leaf), decimal(left)].map((some) =>
+                text(
+                  `without the first ${without}, ${some} still ${wait(left)} for a loop, and now it is ${decimal(all)}`,
+                  false,
+                ),
+              ),
             )
           : text(
-              `without the first ${done > 1 ? dependencies(done) : link[0]}, no ${leaf[0]} waits for a loop, and now it is ${all}`,
+              `without the first ${without}, no ${leaf[0]} waits for a loop, and now it is ${decimal(all)}`,
               false,
             ),
-        left ? still : [...gone].flatMap((l) => [l.from, l.to]),
-        `${left ? `The rows are the ${capabilities(left)}.` : 'The rows are the dependencies to remove.'} These are gone: ${[...gone].map((l) => cutRow(l).name).join('; ')}.${note}`,
+        seenAs(t, left ? still : gone.flatMap((l) => [l.from, l.to])),
+        `${left ? `The rows are the ${capabilities(left)}.` : 'The rows are the links to cut.'} These are gone: ${gone.map((l) => cutRow(l).name).join('; ')}.${note}`,
         left ? ['Place'] : ['Delay (hours)'],
         left
-          ? still.map((l) => rowOf(atlas, l, now.inside.has(l) ? 'in a loop' : 'behind a loop'))
-          : [...gone].map(cutRow),
+          ? still.map((l) => rowOf(atlas, l, stuck.has(l) ? 'in a loop' : 'behind a loop'))
+          : gone.map(cutRow),
       ),
     )
   }
-  const behind = w.behind.length
-  const where = loops.length === 1 ? 'in one loop' : `in ${loops.length} loops`
+  const outside = open && loops.some((l) => l.nodes.some((x) => !mine.has(x)))
+  const where =
+    (loops.length === 1 ? 'in one loop' : `in ${loops.length} loops`) +
+    (outside ? ' that go on outside it' : '')
+  const after = one(loops.length, 'it', 'them')
+  const n = inside.length
+  const some = one(n, 'is', 'wait for each other')
   out.push(
     say(
-      behind
-        ? fit(
-            text(
-              `${capabilities(inside.length)} wait for each other ${where}, and ${behind} more ${wait(behind)} behind ${one(loops.length, 'it', 'them')}`,
+      !n
+        ? text(`no loop goes through it, but ${capabilities(all)} ${wait(all)} for one outside it`)
+        : behind.length
+          ? fit(
+              text(
+                `${capabilities(n)} ${outside ? one(n, 'is', 'are') : some} ${where}, and ${decimal(behind.length)} more ${wait(behind.length)} behind ${after}`,
+              ),
+              text(
+                `${capabilities(n)} ${one(n, 'is', 'are')} ${where.replace(' that go on outside it', '')}, and ${decimal(behind.length)} more ${wait(behind.length)} behind`,
+              ),
+            )
+          : text(
+              `${part(n, places.length, leaf)} ${outside ? one(n, 'is', 'are') : some} ${where}`,
+              n < places.length,
             ),
-            text(`${capabilities(inside.length)} wait ${where}, and ${behind} more ${wait(behind)} behind`),
-          )
-        : inside.length < leaves.length
-          ? text(`${inside.length} of ${capabilities(leaves.length)} wait for each other ${where}`)
-          : text(`${every(inside.length, leaf)} wait for each other ${where}`, false),
-      [...inside, ...w.behind],
-      `In a loop, each one needs another one in the same loop, so none can start first. The rows are the ${inside.length} in a loop${behind ? ` and the ${behind} that need one of them` : ''}.${note}`,
+      seenAs(t, now),
+      `In a loop, each one needs another one in the same loop, so none can start first. ${n ? `The rows are the ${decimal(n)} in a loop${behind.length ? ` and the ${decimal(behind.length)} that need one of them` : ''}.` : 'The rows wait for a loop outside the part.'}${note}`,
       ['Place'],
       rows,
     ),
   )
-  const n = cuts.list.length
-  const these = n < links.length ? `${n} of ${dependencies(links.length)}` : every(n, link)
+  const c = cuts.list.length
+  const these = c < size ? `${decimal(c)} of ${links(size)}` : every(c, link)
   out.push(
     say(
-      fit(
-        text(`remove ${these}, and no ${leaf[0]} waits for itself any more`, false),
-        text(`remove ${these}, and no ${leaf[0]} waits for itself`, false),
+      open
+        ? text(`cut ${these}, and nothing in this part waits for a loop`, false)
+        : fit(
+            text(`cut ${these}, and no loop is left: each ${leaf[0]} can start`, false),
+            text(`cut ${these}, and no loop is left`, false),
+          ),
+      seenAs(
+        t,
+        cuts.list.flatMap((l) => [l.from, l.to]),
       ),
-      cuts.list.flatMap((l) => [l.from, l.to]),
-      `The rows are the dependencies to remove, the best one first. When they are gone, the others make no loop.${note}`,
+      `The rows are the links to cut, the best one first. When they are gone, the others make no loop.${open ? ' The count has the links that this part waits for, also those outside it.' : ''}${note}`,
       ['Delay (hours)'],
       cuts.list.map(cutRow),
     ),
   )
-  if (!done && cuts.list.length > 1) {
-    const together = cuts.until[0]
-    const free = all - cuts.left[together]
+  if (!done && c > 1 && cuts.until[0] === 1) {
     const [first] = cuts.list
+    const still = new Set(waitsAt(t, 1))
+    const start = now.filter((l) => !still.has(l))
+    const free = start.length
     // One capability that can start is no reason for a sentence when many still wait.
-    if (together === 1 && free > 1) {
-      const now = waitingAt(t, 1)
-      const start = [...inside, ...w.behind].filter((l) => !now.inside.has(l) && !now.behind.has(l))
+    if (free > 1) {
+      const names = [nameOf(atlas, first.to), nameOf(atlas, first.from)]
+      const cut = `when ${names[0]} no longer needs ${names[1]}`
       out.push(
         say(
           fit(
-            text(
-              `when ${nameOf(atlas, first.to)} no longer needs ${nameOf(atlas, first.from)}, ${capabilities(free)} can start`,
-              false,
-            ),
-            less(
-              text(
-                `when ${nameOf(atlas, first.to)} no longer needs ${nameOf(atlas, first.from)}, ${free} can start`,
-                false,
-              ),
-            ),
+            text(`${cut}, ${capabilities(free)} can start`, false),
+            text(`${cut}, ${decimal(free)} capabilities can start`, false),
+            less(text(`${cut}, ${decimal(free)} can start`, false)),
           ),
-          start,
-          `Without this dependency, the rows wait for no loop. ${capabilities(all)} ${wait(all)} now, and ${cuts.left[1]} without it.${note}`,
+          seenAs(t, start),
+          `Without this link, the rows wait for no loop. ${capabilities(all)} ${wait(all)} now, and ${decimal(all - free)} without it.${note}`,
           [],
           start.map((l) => rowOf(atlas, l)),
         ),
       )
     }
   }
-  if (behind && all < leaves.length)
+  if (n && behind.length && all < places.length)
     out.push(
       say(
-        text(
-          `${all} of ${capabilities(leaves.length)} are in a loop or wait for one: ${shareOf(all, leaves.length)} of the ${openedOf(atlas) ? 'part' : 'model'}`,
+        fit(
+          text(
+            `${part(all, places.length, leaf)} are in a loop or wait for one: ${shareOf(all, places.length)} of ${openedOf(atlas) ? 'it' : 'the model'}`,
+          ),
+          text(`${part(all, places.length, leaf)} are in a loop or wait for one`),
         ),
-        [...inside, ...w.behind],
-        `The rows are the ${inside.length} in a loop and the ${behind} behind one.${note}`,
+        seenAs(t, now),
+        `The rows are the ${decimal(n)} in a loop and the ${decimal(behind.length)} behind one.${note}`,
         ['Place'],
         rows,
       ),
@@ -1381,14 +1520,13 @@ const clockwork: Teller = (t) => {
 /** What a part takes with it, and what both sides need. */
 const division: Teller = (t) => {
   const { atlas } = t
-  const leaf = leafNoun(atlas),
+  const { parts, level } = realOf(t)
+  const leaf = capabilitiesAt(level),
     capabilities = counting(leaf)
-  const link = dependency(t),
-    dependencies = counting(link)
   const splits = splitsOf(t)
-  const s = splits.find((x) => x.value === t.setting('part')) ?? firstSplit(splits, atlas.leaves.length)
+  const s = splits.find((x) => x.value === t.setting('part')) ?? firstSplit(splits, parts.length)
   // When all leaves, nothing stays that could need a copy.
-  if (s.part.length === atlas.leaves.length && !s.common.length) return []
+  if (s.part.length === parts.length && !s.common.length) return []
   const size = t.maybe('size')
   const worth = (nodes: readonly Node[]) => total(nodes.map((l) => size?.of(l) ?? 0))
   const node = s.kind === 'domain' || s.kind === 'part' ? atlas.find(s.value) : undefined
@@ -1396,10 +1534,10 @@ const division: Teller = (t) => {
   // A part of the model is a domain, or a group in an opened part.
   const kind = s.kind === 'domain' || s.kind === 'part' ? topNoun(atlas)[0] : s.kind
   const text = (words: string, named = true) => told(t, words, named)
-  const note = ` ${aDependency}` + (t.combined ? ` ${joined(leaf)}` : '') + combinedNote(t)
+  const note = ` ${aLink}${realNote(t)}`
   const n = s.copies.length
   const out: Headline[] = []
-  const columns = ['The copy is for', 'Dependencies to cut']
+  const columns = ['The copy is for', 'Links to cut']
   const copyRow = (x: (typeof s.copies)[number]) =>
     rowOf(atlas, x.node, x.leaves ? 'the rest' : name, x.ends.length)
   const copies = [...s.copies].sort((a, b) => b.ends.length - a.ends.length)
@@ -1408,25 +1546,32 @@ const division: Teller = (t) => {
       ? say(
           fit(
             text(
-              `if ${name} leaves, ${capabilities(n)} ${one(n, 'needs', 'need')} a copy and ${s.cuts ? dependencies(s.cuts) : 'no ' + link[0]} must be cut`,
+              `if ${name} leaves, ${capabilities(n)} ${one(n, 'needs', 'need')} a copy and ${s.cuts ? links(s.cuts) : 'no ' + link[0]} must be cut`,
               false,
             ),
             text(
-              `without ${name}, ${capabilities(n)} ${one(n, 'needs', 'need')} a copy and ${s.cuts ? dependencies(s.cuts) : 'no ' + link[0]} must be cut`,
+              `without ${name}, ${capabilities(n)} ${one(n, 'needs', 'need')} a copy and ${s.cuts ? links(s.cuts) : 'no ' + link[0]} must be cut`,
               false,
             ),
             text(
-              `${name} can leave only with ${count(n, 'copy', 'copies')} and ${s.cuts ? dependencies(s.cuts) : 'no ' + link[0]} to cut`,
+              `if ${name} leaves, ${decimal(n)} capabilities ${one(n, 'needs', 'need')} a copy and ${s.cuts ? links(s.cuts) : 'no ' + link[0]} must be cut`,
+              false,
+            ),
+            text(
+              `${name} can leave only with ${count(n, 'copy', 'copies')} and ${s.cuts ? links(s.cuts) : 'no ' + link[0]} to cut`,
             ),
           ),
-          s.copies.map((x) => x.node),
+          seenAs(
+            t,
+            s.copies.map((x) => x.node),
+          ),
           `The rows are the ${capabilities(n)} that both sides need. The sum of the last column is ${s.cuts}.${note}`,
           columns,
           copies.map(copyRow),
         )
       : say(
-          text(`${name} can leave without a copy: no dependency joins it to the rest`),
-          s.own,
+          text(`${name} can leave without a copy: no link joins it to the rest`),
+          seenAs(t, s.own),
           `The rows are the ${capabilities(s.own.length)} that ${one(s.own.length, 'leaves', 'leave')}. None of them needs one that stays, and none that stays needs one of them.${note}`,
           [],
           s.own.map((l) => rowOf(atlas, l)),
@@ -1441,15 +1586,15 @@ const division: Teller = (t) => {
       say(
         fit(
           text(
-            `${plain(x.name)} is the easiest ${kind} to separate: ${k ? `${count(k, 'copy', 'copies')} and ${x.cuts ? dependencies(x.cuts) : 'no ' + link[0]} to cut` : 'it needs no copy'}`,
+            `${plain(x.name)} is the easiest ${kind} to separate: ${k ? `${count(k, 'copy', 'copies')} and ${x.cuts ? links(x.cuts) : 'no ' + link[0]} to cut` : 'it needs no copy'}`,
           ),
           text(
             `${plain(x.name)} is the easiest ${kind} to separate, with ${k ? count(k, 'copy', 'copies') : 'no copy'}`,
           ),
         ),
-        x.own.length ? x.own : x.common,
+        seenAs(t, x.own.length ? x.own : x.common),
         `Each row is one ${s.kind} that leaves alone. The first one needs the fewest copies.${note}`,
-        ['Copies', 'Dependencies to cut'],
+        ['Copies', 'Links to cut'],
         [...same]
           .sort((a, b) => a.copies.length - b.copies.length)
           .map((y) =>
@@ -1473,8 +1618,8 @@ const division: Teller = (t) => {
           ),
           text(`${name} takes ${size.text(worth(s.own))}, but needs ${size.text(worth(lent))} that stays`),
         ),
-        [...s.own, ...lent],
-        `The numbers are sums of ${lower(size.label)}. ${capabilities(s.own.length)} ${one(s.own.length, 'leaves', 'leave')}, and ${lent.length} ${one(lent.length, 'stays', 'stay')} but ${one(lent.length, 'needs', 'need')} a copy.${valueNote(t, size)}`,
+        seenAs(t, [...s.own, ...lent]),
+        `The numbers are sums of ${lower(size.label)}. ${capabilities(s.own.length)} ${one(s.own.length, 'leaves', 'leave')}, and ${lent.length} ${one(lent.length, 'stays', 'stay')} but ${one(lent.length, 'needs', 'need')} a copy.${realOf(t).hidden ? hiddenNote(t) : valueNote(t, size)}`,
         ['Leaves or stays', `${size.label} (${size.unit})`],
         [
           ...[...lent]
@@ -1502,7 +1647,10 @@ const division: Teller = (t) => {
             `${listed(names)} ${one(names.length, 'is', 'are')} the hardest to divide: ${strong.most} on the other side need ${one(names.length, 'it', 'each')}`,
           ),
         ),
-        strong.all.flatMap((x) => [x.node, ...x.ends]),
+        seenAs(
+          t,
+          strong.all.flatMap((x) => [x.node, ...x.ends]),
+        ),
         `Each row is a capability that both sides need when ${name} leaves, with the capabilities on the other side that need it.${note}`,
         columns,
         copies.map(copyRow),
@@ -1513,12 +1661,16 @@ const division: Teller = (t) => {
     out.push(
       say(
         s.own.length
-          ? text(
-              `only ${s.own.length} of the ${capabilities(s.part.length)} of ${name} ${one(s.own.length, 'works', 'work')} for no other ${kind}`,
-              false,
+          ? fit(
+              ...[capabilities(s.part.length), decimal(s.part.length)].map((some) =>
+                text(
+                  `only ${s.own.length} of the ${some} of ${name} ${one(s.own.length, 'works', 'work')} for no other ${kind}`,
+                  false,
+                ),
+              ),
             )
           : text(`${name} has no ${leaf[0]} of its own: another ${kind} uses each one`),
-        s.part,
+        seenAs(t, s.part),
         `The rows are the ${capabilities(s.part.length)} of ${name}.${note}`,
         ['Who uses it'],
         [
@@ -1660,9 +1812,6 @@ const pinball: Teller = (t) => {
   }
   return out
 }
-
-/** The words for a system in good order. Another word that CapViz does not know can also be a bad one. */
-const fine = /^(ok|supported|active|strategic|invest|green|live|current|tolerate|good)$/i
 
 /** The headlines of the views of the family `connection`, by the id of the view. */
 export const connection = ready({
