@@ -1,7 +1,7 @@
 import { duration, simulate } from '../../model/simulate.js'
 import type { Simulation } from '../../model/simulate.js'
 import { chainOf } from '../../model/chain.js'
-import { allLevels, lowestIn } from '../../model/count.js'
+import { allLevels, levelName, lowestIn } from '../../model/count.js'
 import { supportOf } from '../../model/support.js'
 import type { Item, Link, Node } from '../../model/types.js'
 import { loopsOf, waitsAt, waitingAt, worksOf } from '../../views/clockwork-net.js'
@@ -771,13 +771,21 @@ const outage: Teller = (t) => {
     const label = s.loss.measure ? full.measures.get(s.loss.measure)!.label : undefined
     const weight = (o: (typeof s.outages)[number]) => (o.hours ? o.loss / o.hours : undefined)
     const [, many] = leafNoun(t.atlas)
+    const level = levelName(t.atlas)
     if (n !== '1')
       out.push(
         say(
           fit(
             told(t, `of the ${n} ${many}, none does more harm than ${name} when it stops for ${time}`),
-            told(t, `no stop of ${time} does more harm than a stop of ${name}`),
-            told(t, `no stop of ${time} does more harm than ${name}`),
+            // At another level, a stop of another capability can do more harm.
+            ...['a stop of ', ''].map((stop) =>
+              told(
+                t,
+                level
+                  ? `of ${n} stops of ${time} ${level}, none does more harm than ${stop}${name}`
+                  : `no stop of ${time} does more harm than ${stop}${name}`,
+              ),
+            ),
           ),
           nodes([{ id: fault.id }]),
           `CapViz lets each of the ${n} ${many} stop in turn for ${time}. The harm is the sum of the hours down of all capabilities${label ? `, each one multiplied by its ${lower(label)}` : ''}. It is ${decimal(s.loss.total)} for ${name}, the sum of the rows, and no other one has more.`,
