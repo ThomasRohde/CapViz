@@ -109,10 +109,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   min-height: 0;
-  transition: opacity 0.15s 0.12s;
 }
 .own-body[aria-busy] {
   opacity: 0.5;
+  transition: opacity 0.15s 0.12s;
 }
 .own.has .own-body {
   grid-template-rows: minmax(0, 1fr);
@@ -223,7 +223,7 @@
 .own summary::-webkit-details-marker {
   display: none;
 }
-.own summary::before {
+.own :is(summary, .own-fold)::before {
   content: '';
   flex: none;
   align-self: center;
@@ -234,7 +234,7 @@
   border-width: 0 1.5px 1.5px 0;
   transform: rotate(-45deg);
 }
-.own details[open] > summary::before {
+.own :is(details[open] > summary, [aria-expanded='true'])::before {
   transform: rotate(45deg) translate(-1px, -1px);
 }
 .own-right details > summary {
@@ -262,6 +262,9 @@
 .own-asks > h3 + p {
   margin-top: 2px;
   font-size: 14.5px;
+}
+:is(.own-asks, .up-reading) {
+  container-type: inline-size;
 }
 .ask {
   min-width: 0;
@@ -345,6 +348,14 @@
 .ask-ways label:has(:checked) span {
   font-weight: 600;
 }
+@container (min-width: 640px) {
+  .ask-ways label:has(small) {
+    grid-template-columns: 18px minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .ask-ways small.ask-gives {
+    grid-column: 3;
+  }
+}
 .ask-ways small {
   grid-column: 2;
   color: var(--page-hush);
@@ -397,20 +408,8 @@
   background: var(--page);
 }
 .own-sheet {
-  padding: 8px 0;
   border-top: 1px solid var(--page-rule);
 }
-.own-row {
-  display: grid;
-  grid-template-columns: minmax(110px, 1fr) 230px minmax(150px, 1.5fr);
-  gap: 4px 14px;
-  align-items: center;
-}
-.own-row b {
-  font-weight: 650;
-  overflow-wrap: anywhere;
-}
-.own-row small,
 .own-says,
 .own-eg,
 .own-what small {
@@ -418,15 +417,30 @@
   font: 500 14px/1.35 var(--narrow);
   overflow-wrap: anywhere;
 }
-.own-sheet > details {
-  margin-top: 2px;
+.own-sheet > .own-column > .own-what {
+  grid-column: span 2;
+}
+.own-sheet > .own-columns {
+  margin: 0 0 14px 14px;
+}
+.own button.own-fold:not(.solid, .close) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-self: start;
+  padding: 0 8px 0 2px;
+  background: none;
+  color: var(--page-hush);
+}
+.own button.own-fold:hover {
+  color: var(--page-ink);
 }
 .own-columns {
   font-size: 14.5px;
 }
 .own-column {
   display: grid;
-  grid-template-columns: minmax(110px, 1fr) minmax(90px, 1fr) 190px minmax(110px, 1fr);
+  grid-template-columns: minmax(110px, 1fr) minmax(90px, 1fr) 216px minmax(110px, 1fr);
   gap: 3px 14px;
   align-items: center;
   padding: 6px 0;
@@ -452,14 +466,12 @@
   -webkit-line-clamp: 2;
 }
 /* What the user changed */
-.own-column.new,
-.own-sheet.new > .own-row {
+.own-column.new {
   box-shadow:
     -10px 0 0 var(--page),
     -13px 0 0 var(--accent);
 }
-:is(.own-column, .own-sheet > .own-row):is(.new, .new > *) select,
-.own-sheet.new > .own-row select {
+.own-column.new select {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
@@ -533,6 +545,9 @@
   .own-column > select {
     grid-area: 1 / 2;
   }
+  .own-sheet > .own-column > .own-what {
+    grid-column: 1;
+  }
 }
 @media (max-width: 720px) {
   .own,
@@ -591,8 +606,5 @@
   }
   .own-name input {
     width: 100%;
-  }
-  .own-row {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

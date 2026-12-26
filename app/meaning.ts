@@ -110,7 +110,7 @@ export function optionsFor(r: Reading, c: ColumnReading): Options[] {
           ['date:', 'Another date'],
           ['category:decision', meanings.decision],
           ['category:', 'Words, such as a status'],
-          ['text', 'A text that the views do not use'],
+          ['text', 'Text, not for the views'],
         ],
       },
     )
@@ -122,7 +122,7 @@ export function optionsFor(r: Reading, c: ColumnReading): Options[] {
         ['number:', 'Another number'],
         ['date:', 'Another date'],
         ['category:', 'Words, such as a kind'],
-        ['text', 'A text that the views do not use'],
+        ['text', 'Text, not for the views'],
       ],
     })
   // The reader knows more than these lists, for example a column of a matrix.

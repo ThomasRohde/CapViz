@@ -448,30 +448,33 @@ export class Own {
       ...sheetUses.map(([v, label]) => el('option', { value: v }, label)),
     )
     use.value = s.use
+    const key = 'columns ' + s.name
+    const open = this.opened.get(key) ?? s.use === 'capabilities'
+    const says = s.says.charAt(0).toUpperCase() + s.says.slice(1) + '.'
     return el(
       'div',
-      { class: source.isNew(s) ? 'own-sheet new' : 'own-sheet' },
+      { class: 'own-sheet' },
       el(
         'div',
-        { class: 'own-row' },
-        el('b', {}, s.name),
-        use,
+        { class: source.isNew(s) ? 'own-column new' : 'own-column' },
         el(
-          'small',
-          {},
-          s.says.charAt(0).toUpperCase() +
-            s.says.slice(1) +
-            (s.hidden ? '' : '. ' + plural(s.rows, 'row')) +
-            '.',
+          'div',
+          { class: 'own-what' },
+          el('b', {}, s.name),
+          el('small', {}, says + (s.hidden ? '' : ' ' + plural(s.rows, 'row') + '.')),
         ),
+        use,
+        columns.length > 0 &&
+          button(
+            plural(columns.length, 'column'),
+            () => {
+              this.opened.set(key, !open)
+              this.draw()
+            },
+            { class: 'own-fold', 'aria-expanded': String(open), 'data-key': key },
+          ),
       ),
-      columns.length > 0 &&
-        this.fold(
-          'columns ' + s.name,
-          s.use === 'capabilities',
-          [el('span', {}, plural(columns.length, 'column'))],
-          table(),
-        ),
+      open && columns.length > 0 && table(),
     )
   }
 
@@ -515,11 +518,9 @@ function views(atlas: Atlas) {
   for (const { view, ready, missing } of all) {
     if (ready || missing.length !== 1) continue
     const ch = viewOf(view).channels.find((c) => c.key === missing[0].channel)
-    // An earlier version comes with the next file, and not with a column.
-    if (!ch || missing[0].channel === 'baseline') continue
-    const label =
-      ch.kind === 'links' ? 'links between capabilities' : (meanings[ch.roles?.[0] ?? ''] ?? ch.label)
-    more.set(label, (more.get(label) ?? 0) + 1)
+    if (!ch) continue
+    const label = ch.kind === 'links' ? 'Links between capabilities' : meanings[ch.roles?.[0] ?? '']
+    if (label) more.set(label, (more.get(label) ?? 0) + 1)
   }
   const best = [...more].sort((a, b) => b[1] - a[1]).slice(0, 5)
   return [

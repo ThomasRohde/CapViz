@@ -58,7 +58,7 @@ export function ask(source: Source, q: Question, choose: (q: Question, choice: s
                 onchange: () => choose(q, c.id),
               }),
               el('span', {}, c.label),
-              c.gives && el('small', {}, c.gives),
+              c.gives && el('small', { class: 'ask-gives' }, c.gives),
             ),
           ),
         )
