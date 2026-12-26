@@ -308,10 +308,11 @@ export const territory = defineView({
         three.map((t) => t.l),
       )
     }
+    const unknown = leaves.some((l) => m.of(l) === undefined)
     const most =
       (many ? 'Five capabilities take ' : 'One capability takes ') +
       part(top.reduce((a, t) => a + t.v, 0)) +
-      ' of the total: ' +
+      (unknown ? ' of the known total: ' : ' of the total: ') +
       list(
         top.map((t) => t.l.short),
         5,
@@ -322,9 +323,9 @@ export const territory = defineView({
         c.findings.length ? most : atLevel(c.atlas, most),
         top.map((t) => t.l),
       )
-    const first = [...domains].sort((a, b) => (m.of(b) ?? 0) - (m.of(a) ?? 0))[0]
+    const [first, second] = [...domains].sort((a, b) => (m.of(b) ?? 0) - (m.of(a) ?? 0))
     const share = part(leaves.filter((l) => l.domain === first).reduce((a, l) => a + (m.of(l) ?? 0), 0))
-    if (domains.length > 1)
+    if (domains.length > 1 && m.of(first) !== m.of(second))
       c.find(`${first.name} is the largest country, with ${share} of the land.`, [first])
     else if (leaves.length === 1) c.find(`${leaves[0].short} has all of the land.`, leaves)
     c.legends.push({

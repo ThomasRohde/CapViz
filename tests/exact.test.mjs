@@ -335,9 +335,10 @@ test('the sentences are correct for a model with one, two or three domains and c
 test('the sentences for two say "both" and "neither"', () => {
   const two = tiny([2])
   assert.match(says(two, 'circuit'), /60% or more of the work in both capabilities\. 1 of them is ready/)
-  assert.match(says(two, 'bedrock'), /under both parts/)
   assert.match(says(two, 'jigsaw'), /Nothing is missing\. Both capabilities have all \d kinds of facts/)
   assert.match(says(two, 'spectrum'), /have the same lines/)
+  // Two layers are equally wide, so none is the widest.
+  assert.doesNotMatch(says(two, 'bedrock'), /widest/)
   assert.doesNotMatch(says(two, 'spectrum'), /most different/)
   assert.match(says(tiny([1, 2]), 'receipt'), /Alpha is on both receipts/)
   assert.match(

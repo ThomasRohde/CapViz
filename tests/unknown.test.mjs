@@ -280,7 +280,9 @@ test('Sea level: a capability without a value is not below the water', () => {
         first.includes(
           above.length === have
             ? `${have} capabilities with a value`
-            : `${above.length} of the ${have} capabilities with a value`,
+            : !above.length
+              ? 'no capability with a value stays above'
+              : `${above.length} of the ${have} capabilities with a value`,
         ),
         at,
       )

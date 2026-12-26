@@ -1,11 +1,11 @@
-import { allLevels, eachOf, groupCount } from '../model/count.js'
+import { allLevels, eachOf, groupCount, shareOf } from '../model/count.js'
 import { circle, g, n, path } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { blob, clamp, draw, random, range, shared, sum } from '../scene/geometry.js'
 import type { Box, Point } from '../scene/geometry.js'
 import type { Node } from '../model/types.js'
 import { halo, known, lower, rowsOf } from './parts.js'
-import { shareLacking, shareOrAll } from './unknown.js'
+import { shareLacking } from './unknown.js'
 import { decimal, defineView } from './view.js'
 import type { Bound } from './view.js'
 import { groundOf } from '../scene/theme.js'
@@ -391,7 +391,7 @@ export const mobile = defineView({
       )
     if (holes.length)
       c.find(
-        `For ${shareOrAll(full, holes.length)}, the importance is not known. ` +
+        `For ${shareOf(full, holes.length)}, the importance is not known. ` +
           (holes.length === 1
             ? 'It counts as the mean of its group.'
             : 'They count as the mean of their group.'),

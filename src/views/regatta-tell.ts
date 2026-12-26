@@ -156,7 +156,9 @@ function later({ c, season, step, time }: Stage) {
 function alone(c: Context, season: Season, gaps: readonly Part[]) {
   const own = gaps.filter((p) => !p.legs.length)
   const nodes = holders(season, own)
-  if (!own.length) c.find('Each capability with a gap has a project that moves it.')
+  const unknown = season.parts.some((p) => p.gap === undefined)
+  if (!own.length)
+    c.find(`Each capability with a ${unknown ? 'known ' : ''}gap has a project that moves it.`)
   else if (own.length === 1)
     c.find(`No project moves ${own[0].node.short}, which has a gap. It is the only one.`, nodes)
   else {

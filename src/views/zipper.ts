@@ -286,7 +286,8 @@ export const zipper = defineView({
     if (mixed || !single) tellChoices(c, choices)
     if (mixed) return
     const of = (v: Verdict) => rows.filter((r) => r.v === v)
-    if (single)
+    if (single && rows.length === open) c.find(`No ${groupWords(c.atlas)[0]} has a decision.`)
+    else if (single)
       c.find(
         groupShare(c.atlas, rows.length - open) +
           (rows.length - open === 1 ? ' has' : ' have') +
@@ -304,7 +305,7 @@ export const zipper = defineView({
       .sort((p, q) => Math.abs(q.a - q.b) - Math.abs(p.a - p.b))
     if (easy.length)
       c.find(
-        'The next easy decisions: ' +
+        (easy.length > 1 ? 'The next easy decisions: ' : 'The next easy decision: ') +
           list(
             easy
               .slice(0, 3)

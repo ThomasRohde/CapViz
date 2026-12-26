@@ -19,7 +19,9 @@ export function roomFor(view: View, width: number, height: number) {
 
 /** The last level that a view of links can draw. Below it, the model does not say what needs what. */
 export const lastLevel = (atlas: Atlas, view: View) =>
-  view.channels.some((ch) => ch.kind === 'links' && !ch.optional) ? atlas.lastLinked : atlas.levels.length
+  !view.chained && view.channels.some((ch) => ch.kind === 'links' && !ch.optional)
+    ? atlas.lastLinked
+    : atlas.levels.length
 
 /** The deepest level that a view can draw: in a short time, and with links that are in the model. */
 export function reach(atlas: Atlas, view: View): number {

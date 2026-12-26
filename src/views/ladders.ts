@@ -888,7 +888,10 @@ function tell(
       c.find('Programmes lift only a part of ' + names(some) + ' at the low end of these snakes.', some)
     else if (weak.length && weak.every((x) => lifted.get(x) === 'all'))
       c.find('A programme lifts each capability at the low end of these snakes.', weak)
-  } else c.find('No capability needs a weaker one, so the board has no snake.')
+  } else
+    c.find(
+      `No capability ${c.atlas.leaves.every((l) => level.of(l) !== undefined) ? 'needs' : 'is known to need'} a weaker one, so the board has no snake.`,
+    )
   const idle = idleText(c.atlas, c.set('programmes'))
   if (!climbs.length) return idle && c.find(idle)
   // Some ladders can be equally long. Then no single one is the longest.

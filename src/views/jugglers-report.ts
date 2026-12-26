@@ -166,7 +166,9 @@ export function report(
       (word === 'owner'
         ? 'Nobody owns ' + which
         : which + (free.length === 1 ? ' has' : ' have') + ' no ' + word) +
-        (lost ? ', with ' + amount(m!, lost) : '') +
+        (lost
+          ? (free.some((p) => p.money === undefined) ? ', with at least ' : ', with ') + amount(m!, lost)
+          : '') +
         '.' +
         where,
       nodes(q.free),

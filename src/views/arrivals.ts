@@ -987,6 +987,7 @@ function tell(
       nodes(waits),
     )
   const open = flying.length + grounded.length
+  const dark = c.atlas.leaves.length - open - landed
   if (!open && !idle) find('Each capability with data is at its target.')
   c.description =
     'A board of arrivals. ' +
@@ -995,7 +996,8 @@ function tell(
     ' a gap to the target, and ' +
     landed +
     (landed === 1 ? ' does' : ' do') +
-    ' not.'
+    ' not.' +
+    (dark ? ` For ${dark}, it is not known.` : '')
 }
 
 /** A programme often changes one part of a capability. Then the other parts do not arrive. */

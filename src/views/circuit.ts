@@ -810,6 +810,7 @@ function tell(
   wait: readonly Node[],
 ) {
   const all = top.length + wait.length
+  const known = c.atlas.leaves.filter((l) => work.of(l) !== undefined).length
   if (!all) {
     c.find('No capability has a value for the work that AI can do.')
     return
@@ -825,7 +826,12 @@ function tell(
           ? top.length + ' of them ' + (top.length === 1 ? 'is' : 'are') + ' ready.'
           : (all === 2 ? 'Neither' : 'None') + ' of them is ready.'
   c.find(
-    'AI can do ' + share100(work, high) + ' or more of the work in ' + shareOf(c.atlas, all) + '. ' + state,
+    'AI can do ' +
+      share100(work, high) +
+      ' or more of the work in ' +
+      shareOf(c.atlas, all, known) +
+      '. ' +
+      state,
     [...top, ...wait],
   )
   if (top.length) {

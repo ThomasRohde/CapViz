@@ -88,7 +88,7 @@ const hint = '#A9CBD8'
 const longTime = (h: number) =>
   h && h % 168 === 0 ? count(h / 168, 'week') : h && h % 24 === 0 ? count(h / 24, 'day') : count(h, 'hour')
 
-const feels = (n: number) => (n === 1 ? ' feels it in ' : ' feel it in ')
+const feels = (n: number) => (n < 2 ? ' feels it in ' : ' feel it in ')
 const capability = (n: number) => (n === 1 ? ' capability' : ' capabilities')
 
 export const shockwave = defineView({
@@ -101,6 +101,7 @@ export const shockwave = defineView({
   aspect: 1.5,
   ground: (t) => (t.dark ? '#0A1A22' : '#0E2430'),
   follows: 'capability',
+  chained: true,
   limit: 160,
   most: 700,
   channels: [
@@ -517,12 +518,12 @@ function tell(c: Context, s: Shown) {
     'If ' +
       start.short +
       ' stops, ' +
-      decimal(many) +
-      capability(many) +
+      (many ? decimal(many) : 'no') +
+      (many ? capability(many) : ' capability') +
       nameEnd(c) +
       feels(many) +
       soonName +
-      ' and ' +
+      (many ? ' and ' : ', and ') +
       decimal(most) +
       ' in ' +
       lateName +

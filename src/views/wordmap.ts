@@ -1,3 +1,4 @@
+import { lacking } from './unknown.js'
 import { shownCount } from '../model/count.js'
 import { circle, h, rect } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
@@ -239,13 +240,15 @@ export const wordmap = defineView({
       'The names of ' + shownCount(c.atlas) + ' as text, in ' + counted(domains.length, c.top) + '.'
     if (size) {
       const top = c.atlas.leaves.filter((l) => (size.part(l) ?? 0) >= 1)
+      const none = c.atlas.leaves.filter((l) => size.of(l) === undefined).length
       if (top.length)
         c.find(
           shownCount(c.atlas, top.length) +
             (top.length === 1 ? ' has' : ' have') +
             ' the highest ' +
             size.label.toLowerCase() +
-            '.',
+            '.' +
+            (none ? ' ' + lacking(none, lower(size.label)) : ''),
           top,
         )
       const both = far.filter((l) => (size.part(l) ?? 0) >= 0.75)

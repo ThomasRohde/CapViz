@@ -853,7 +853,7 @@ function report({ c, open, strong }: Field) {
       )
   } else tellSafe(c, most)
   tellInside(c)
-  if (strong.length)
+  if (strong.length > 1)
     c.find(
       'Of the important capabilities, ' +
         list([...new Set(strong.map((l) => l.short))].slice(0, 3)) +
@@ -902,7 +902,10 @@ function tellSafe(c: Context, most: string) {
   if (thin) {
     const open = all.length - known.length
     c.find(
-      `No important capability${levelEnd(c.atlas)} has a wall below ${lead.text(c.range('limit'))}. ` +
+      (c.atlas.leaves.every((l) => value.of(l) !== undefined)
+        ? 'No important capability'
+        : 'No capability with a known importance') +
+        `${levelEnd(c.atlas)} has a wall below ${lead.text(c.range('limit'))}. ` +
         `The thinnest one is ${thin.short}: ${facts(c, thin)}.` +
         (open ? ` ${count(open, 'important capability')} ${open === 1 ? 'has' : 'have'} no value.` : ''),
       [thin],

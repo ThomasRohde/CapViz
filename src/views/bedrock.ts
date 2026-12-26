@@ -439,13 +439,13 @@ export const bedrock = defineView({
           : 'The model does not say which systems have support. Add a state to each system.',
       )
     // A system can stand below groups that are not beside each other.
-    const [wide] = set.items
+    const [wide, next] = set.items
       .map((it) => ({
         it,
         on: columns.filter((x) => it.nodes.some((l) => (many ? l.domain : l.group) === x)),
       }))
       .sort((a, b) => b.on.length - a.on.length)
-    if (wide?.on.length)
+    if (wide?.on.length && wide.on.length !== next?.on.length)
       c.find(
         'The widest layer is ' +
           wide.it.name +

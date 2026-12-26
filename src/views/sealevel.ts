@@ -247,9 +247,11 @@ export const sealevel = defineView({
         ', ' +
         (known.length === 1 && none.length
           ? 'the only capability with a value ' + (dry.length ? 'stays above' : 'does not stay above')
-          : shareKnown(c.atlas, dry.length, known.length) +
-            (dry.length === 1 ? ' stays' : ' stay') +
-            ' above') +
+          : dry.length
+            ? shareKnown(c.atlas, dry.length, known.length) +
+              (dry.length === 1 ? ' stays' : ' stay') +
+              ' above'
+            : `no capability${levelEnd(c.atlas)}${none.length ? ' with a value' : ''} stays above`) +
         ' the water.' +
         (none.length ? ' ' + lacking(none.length) : ''),
       dry,

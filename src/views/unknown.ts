@@ -1,5 +1,5 @@
 import type { Atlas } from '../model/atlas.js'
-import { shareOf, shownCount } from '../model/count.js'
+import { shareOf } from '../model/count.js'
 import { At, insideOf } from './inside.js'
 import { decimal, lower } from './view.js'
 import type { Context } from './view.js'
@@ -8,25 +8,15 @@ import type { Context } from './view.js'
  * The words for a model in which some values are missing. A capability without a value is not a "no", so a count has
  * only those with a value: "2 of the 3 capabilities with a value". With all values, it is "2 of 10 capabilities".
  */
-export function shareKnown(atlas: Atlas, value: number, known: number): string {
-  if (known === atlas.leaves.length) return shareOf(atlas, value)
-  return `${decimal(value)} of the ${shownCount(atlas, known)} with a value`
-}
+export const shareKnown = shareOf
 
 /** "7 have no value.", or nothing when all have one. */
 export const lacking = (value: number, what = 'value'): string =>
   value ? `${decimal(value)} ${value === 1 ? 'has' : 'have'} no ${what}.` : ''
 
-/** "7 of 10 capabilities", "all 10 capabilities", "both capabilities" or "the only capability". */
-export function shareOrAll(atlas: Atlas, value: number): string {
-  if (value < atlas.leaves.length) return shareOf(atlas, value)
-  if (value === 1) return 'the only capability'
-  return value === 2 ? shownCount(atlas).replace('2', 'both') : 'all ' + shownCount(atlas)
-}
-
 /** "7 of 10 capabilities have no load" with the end of the sentence, for its start. */
 export function shareLacking(atlas: Atlas, value: number, what: string, end = ''): string {
-  const who = shareOrAll(atlas, value)
+  const who = shareOf(atlas, value)
   return `${who[0].toUpperCase()}${who.slice(1)} ${value === 1 ? 'has' : 'have'} no ${what}${end}.`
 }
 

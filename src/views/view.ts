@@ -123,6 +123,11 @@ export interface View {
   params?: (data: Data) => Param[]
   /** The capability parameter that follows a selection. */
   follows?: string
+  /**
+   * The view follows each link where the model gives it, with `chainOf` or `simulate`. So it is also true below the
+   * level of the links. All other views of links stop at that level.
+   */
+  chained?: boolean
   /** Its picture has only the links inside an opened part. Then a finding counts those that leave the part. */
   inner?: boolean
   /** A colour behind the view, when the plain ground does not fit. */

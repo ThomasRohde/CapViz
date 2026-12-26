@@ -31,12 +31,15 @@ test('a link between two large groups is not a link between their parts', () => 
 test('a picture of links stops at the level where the model has them', () => {
   assert.equal(bank.lastLinked, 3)
   assert.equal(bank.with({ focus: '11' }).lastLinked, 2)
-  for (const view of ['freight', 'constellations', 'iceberg', 'outage']) {
+  for (const view of ['freight', 'constellations', 'iceberg']) {
     const scene = draw(bank.with({ focus: '11', level: 3 }), view)
     assert.equal(scene.atlas.options.level, 2, view)
     assert.match(words(scene), /gives its links at level 3, so this picture stops there/, view)
   }
   assert.doesNotMatch(words(draw(bank, 'freight')), /stops there/)
+  // These two follow each link where the model gives it, so they are true below that level too.
+  for (const view of ['outage', 'shockwave'])
+    assert.equal(draw(bank.with({ focus: '11', level: 3 }), view).atlas.options.level, 3, view)
   assert.match(words(draw(bank.with({ focus: '11' }), 'freight', { detail: 'all' })), /213 of 270/)
   // A few links at a group do not stop a picture. It tells which ones it does not have.
   const roots = [group('a', 12), group('b', 12)]

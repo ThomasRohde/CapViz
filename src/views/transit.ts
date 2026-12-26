@@ -305,10 +305,11 @@ export const transit = defineView({
           c.atlas,
           list(most.map((x) => x.short)) +
             (most.length === 1 ? ' is on ' : ' are each on ') +
-            hubs[0].n +
-            ' of ' +
-            items.length +
-            ' journeys. That is the most.',
+            (hubs[0].n < items.length
+              ? hubs[0].n + ' of ' + items.length + ' journeys. That is the most.'
+              : items.length === 2
+                ? 'both journeys.'
+                : `all ${items.length} journeys.`),
           true,
         ),
         most,

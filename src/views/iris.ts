@@ -1,4 +1,4 @@
-import { levelEnd, shareOf } from '../model/count.js'
+import { levelEnd, shareOf, allLevels } from '../model/count.js'
 import { circle, line, path } from '../scene/node.js'
 import { polar, ring } from '../scene/geometry.js'
 import { At, insideOf, namesOf } from './inside.js'
@@ -216,9 +216,17 @@ export const iris = defineView({
     const largest = Math.max(0, ...wide.map((q) => q.gap))
     // Two decimals on a short scale. The reader can then take one mean from the other, and gets the same number.
     const text = (v: number) => v.toFixed(high - low <= 10 ? 2 : 0)
+    // Two means of different capabilities have no difference that says something.
+    const all = allLevels(c.atlas)
+    const same = all.leaves.every(
+      (l) => (all.number(now.id, l) === undefined) === (all.number(target.id, l) === undefined),
+    )
     if (wide.length)
       c.find(
-        `The mean ${lower(now.label)} is ${text(meanNow)}, and the mean target is ${text(meanGoal)}. The difference is ${text(Math.abs(+text(meanGoal) - +text(meanNow)))}.`,
+        `The mean ${lower(now.label)} is ${text(meanNow)}, and the mean target is ${text(meanGoal)}.` +
+          (same
+            ? ` The difference is ${text(Math.abs(+text(meanGoal) - +text(meanNow)))}.`
+            : ' Some capabilities have only one of the two values, so these means are not of the same ones.'),
       )
     if (hot.size)
       c.find(

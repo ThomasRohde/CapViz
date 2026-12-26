@@ -247,6 +247,7 @@ export const outage = defineView({
     'A bar is the time that a capability is down. The line before it is its buffer, from the supplier that stopped it. The strong colour begins where the tolerance ends. An empty bar is a restart. Select a name to make it stop.',
   aspect: 1.6,
   follows: 'capability',
+  chained: true,
   // It selects the most important rows itself.
   limit: 450,
   channels: [

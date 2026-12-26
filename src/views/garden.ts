@@ -1,9 +1,9 @@
-import { allLevels, groupCount, groupShare, groupWords } from '../model/count.js'
+import { allLevels, groupCount, groupShare, groupWords, shareOf } from '../model/count.js'
 import { circle, g, n, path } from '../scene/node.js'
 import { mean, random } from '../scene/geometry.js'
 import { At, insideOf, standsFor } from './inside.js'
 import { lower, rowsOf } from './parts.js'
-import { leaders, shareOrAll } from './unknown.js'
+import { leaders } from './unknown.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context } from './view.js'
 
@@ -283,7 +283,8 @@ export const garden = defineView({
     const rank = (q: (typeof scores)[number]) => q.mean.toFixed(6)
     const small = leaders(scores, rank, 3),
       [top] = leaders([...scores].reverse(), rank, 1)
-    if (scores.length > 2 && (small.length || top))
+    // Three groups are all "the smallest three", so this needs more of them.
+    if (scores.length > 3 && (small.length || top))
       c.find(
         [
           small.length &&
@@ -294,7 +295,7 @@ export const garden = defineView({
           .join(' '),
         small.map((q) => standsFor(q.group)),
       )
-    if (open.length) c.find(`For ${shareOrAll(full, open.length)}, one aspect or more is not known.`)
+    if (open.length) c.find(`For ${shareOf(full, open.length)}, one aspect or more is not known.`)
     tellInside(c)
     c.description =
       count(groups.length, 'flower') +

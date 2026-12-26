@@ -969,7 +969,7 @@ function report(
     c.find(
       `${shareOf(c.atlas, fallen.length)} ${one ? 'falls' : 'fall'} in this wind.` +
         (priced(fallen)
-          ? ` ${one ? 'It ' + has[0] : 'They ' + has[1]}${little ? ' only' : ''} ${share(cost(fallen), all)} of the ${what}.`
+          ? ` ${one ? 'It ' + has[0] : 'They ' + has[1]}${little ? ' only' : ''} ${share(cost(fallen), all)} of the ${priced(leaves) ? '' : 'known '}${what}.`
           : '') +
         (open
           ? ` ${count(open, 'capability')} ${open === 1 ? 'has' : 'have'} no value, so nobody knows how well ${open === 1 ? 'it holds' : 'they hold'}.`
@@ -1008,8 +1008,8 @@ function report(
     '. ' +
     count(fallen.length, 'leaf', 'leaves') +
     (fallen.length === 1 ? ' is' : ' are') +
-    ' on the ground, with ' +
-    size.text(cost(fallen)) +
+    ' on the ground' +
+    (fallen.every((l) => size.of(l) !== undefined) ? ', with ' + size.text(cost(fallen)) : '') +
     '.'
 }
 

@@ -1,4 +1,4 @@
-import { levelEnd } from '../model/count.js'
+import { levelEnd, shareOf } from '../model/count.js'
 import { mix } from '../scene/color.js'
 import { g, n, path, rect } from '../scene/node.js'
 import { sum } from '../scene/geometry.js'
@@ -9,7 +9,7 @@ import { floorPlan, nameSize, titleSize } from './plan.js'
 import type { Place } from './plan.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context } from './view.js'
-import { leaders, shareOrAll } from './unknown.js'
+import { leaders } from './unknown.js'
 import { groundOf } from '../scene/theme.js'
 
 export const relief = defineView({
@@ -307,7 +307,7 @@ export const relief = defineView({
       )
     if (open)
       c.find(
-        `For ${shareOrAll(inside?.atlas ?? c.atlas, open)}, the ${lower(m.label)} or the ${lower(tone.label)} is not known.`,
+        `For ${shareOf(inside?.atlas ?? c.atlas, open)}, the ${lower(m.label)} or the ${lower(tone.label)} is not known.`,
         inside ? [] : leaves.filter((l) => !have.includes(l)),
       )
     c.description =
