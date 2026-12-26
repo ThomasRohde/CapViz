@@ -20,17 +20,18 @@ export interface Zone {
  * The same measure as the reader sees it. A combined value has many digits. Two capabilities that both
  * have 3.4 on the board are equal, so they can change places.
  */
-export function tidy(m: Bound): Bound {
+export function tidy(m: Bound): Bound & { round: (v: number) => number } {
   const known = new Map<Node, number | undefined>()
   const digits = m.high - m.low > 20 ? 1 : 10
+  const round = (v: number) => Math.round(v * digits) / digits
   const of = (node: Node) => {
     if (known.has(node)) return known.get(node)
     const v = m.of(node)
-    const near = v === undefined ? undefined : Math.round(v * digits) / digits
+    const near = v === undefined ? undefined : round(v)
     known.set(node, near)
     return near
   }
-  return { ...m, of }
+  return { ...m, of, round }
 }
 
 /** Squares of one level stand together. With many different values, a level is a round part of the scale. */

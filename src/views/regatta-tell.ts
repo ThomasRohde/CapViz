@@ -111,9 +111,9 @@ function ahead(c: Context, season: Season, last: number) {
 function without(c: Context, season: Season) {
   const { what, now, goal } = means(c, season)
   const { text, nodes } = longest(season.boats, (b) => b.goal)
-  const why = season.planned
-    ? 'No project is on the way to a target.'
-    : 'No project is known, so this shows only the gaps.'
+  const why = !season.planned
+    ? 'No project is known, so this shows only the gaps.'
+    : season.idle || 'No project is on the way to a target.'
   c.find(`${why} T${what.slice(1)} is ${now}, and the mean target is ${goal}.${text}`, nodes)
 }
 
