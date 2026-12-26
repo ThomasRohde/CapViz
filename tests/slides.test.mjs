@@ -277,26 +277,28 @@ test('a long title keeps its beginning, and the notes have it in full', async ()
 })
 
 test('the line at the bottom of a template says the model one time', async () => {
-  const input = { ...json('retail-bank'), name: 'Harbour bank', source: 'Harbour bank' }
   const deck = { title: 'T', slides: [{ id: 'a', view: 'map', headline: 'A title', own: true }] }
-  for (const name of readdirSync(folder).map((f) => f.split('.')[0])) {
-    const bytes = await deckBytes(deck, createAtlas(input), { cover: false, template: template(name) })
-    const [s] = await slidesOf(bytes)
-    const small = s.shapes.filter((x) => /^(Label|Source|Label and source)$/.test(x.name))
-    assert.equal(
-      small
-        .map((x) => x.text)
-        .join(' ')
-        .split('Harbour bank').length - 1,
-      1,
-      name,
-    )
-    for (const x of small)
-      assert.ok(
-        x.sizes.every((size) => size >= 10),
+  const names = readdirSync(folder).map((f) => f.split('.')[0])
+  for (const source of ['Harbour bank', 'Harbour Bank Reference Model. All values are samples.'])
+    for (const name of names) {
+      const atlas = createAtlas({ ...json('retail-bank'), name: 'Harbour bank', source })
+      const bytes = await deckBytes(deck, atlas, { cover: false, template: template(name) })
+      const [s] = await slidesOf(bytes)
+      const small = s.shapes.filter((x) => /^(Label|Source|Label and source)$/.test(x.name))
+      assert.equal(
+        small
+          .map((x) => x.text)
+          .join(' ')
+          .split(/harbour bank/i).length - 1,
+        1,
         name,
       )
-  }
+      for (const x of small)
+        assert.ok(
+          x.sizes.every((size) => size >= 10),
+          name,
+        )
+    }
 })
 
 test('a ranking as the title has its rows beside the picture', async () => {

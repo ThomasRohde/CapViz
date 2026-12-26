@@ -119,6 +119,11 @@ const bodyOf = (t: Template, l: Layout) =>
     .filter((p) => isText(p) && p.type !== 'subTitle' && visible(t.page, p.spot))
     .sort((a, b) => areaOf(b.spot!) - areaOf(a.spot!))[0] as Place | undefined
 
+/** True for "Retail Bank Reference Model" and the name "Retail bank". A part of a word is not enough. */
+const beginsWith = (text: string, name: string) =>
+  text.trim().toLowerCase().startsWith(name.toLowerCase()) &&
+  !/^\p{L}/u.test(text.trim().slice(name.length))
+
 /** The name of the view and the source share one line, when the layout has no place for one of them. */
 function needsLine(t: Template, l: Layout) {
   const { sub, foot } = t.lines(l, titleOf(t, l)?.spot)
@@ -571,6 +576,11 @@ class CompanyDesign implements Design {
   private small(layout: Layout, spot: Spot, label: string | undefined, source: string | undefined) {
     // The label often has the name of the model, and one time is enough.
     if (source && label?.includes(source.trim())) source = undefined
+    if (source)
+      label = label
+        ?.split(/(?<=[.?!]) /)
+        .filter((part) => !beginsWith(source!, part.replace(/\.$/, '')))
+        .join(' ')
     const { t } = this
     const { sub, foot } = t.lines(layout, titleOf(t, layout)?.spot)
     let xml = ''
