@@ -249,7 +249,7 @@ function inModel(
         ? '. No ring of gears can show all of them, so the gears show ' +
           (rings.length === 1 ? 'one short loop' : rings.length + ' short loops') +
           ' inside it.'
-        : ': ' + names(own([...first.rings[0], ...first.nodes])) + '.'),
+        : ': ' + names(own([...(first.rings[0] ?? []), ...first.nodes])) + '.'),
     seen(first.nodes),
   )
   if (rings.length) {

@@ -521,29 +521,27 @@ function tell(c: Context, s: Shown) {
     most = until(s, late)
   const few = until(s, soon, hit),
     more = until(s, late, hit)
+  /** In an opened part, each number says how many are inside. */
+  const here = (count: number, all: number) =>
+    opened && more && more < most && all ? ` (${decimal(count)} in ${part})` : ''
   c.find(
     'If ' +
       start.short +
       ' stops, ' +
-      (many ? decimal(many) : 'no') +
-      (many ? capability(many) : ' capability') +
+      (many ? decimal(many) + capability(many) : 'no capability') +
       nameEnd(c) +
       feels(many) +
-      (most ? soonName + (many ? ' and ' : ', and ') + decimal(most) + ' in ' + lateName : lateName) +
-      '.' +
-      (opened && many && more && more < most
-        ? ' Inside ' +
-          part +
-          ', ' +
-          decimal(few) +
-          feels(few) +
-          soonName +
-          ' and ' +
-          decimal(more) +
+      (most
+        ? soonName +
+          here(few, many) +
+          (many ? ' and ' : ', and ') +
+          decimal(most) +
           ' in ' +
           lateName +
-          '.'
-        : shareInside(c.atlas, more, most)),
+          here(more, most)
+        : lateName) +
+      '.' +
+      (opened && more && more < most ? '' : shareInside(c.atlas, more, most)),
     mark,
   )
   if (level && wave.total(late)) {
@@ -561,22 +559,13 @@ function tell(c: Context, s: Shown) {
         ' capabilities' +
         feels(lowest || 2) +
         soonName +
+        (opened && lowest ? ` (${inside(soon)} in ${part})` : '') +
         ' and ' +
         decimal(wave.total(late)) +
         ' in ' +
         lateName +
+        (opened ? ` (${inside(late)} in ${part})` : '') +
         '.' +
-        (opened
-          ? ' Inside ' +
-            part +
-            ', it is ' +
-            inside(soon) +
-            ' and ' +
-            inside(late) +
-            ' of ' +
-            decimal(allLevels(c.atlas).leaves.length) +
-            '.'
-          : '') +
         (some
           ? ' In ' +
             soonName +
@@ -663,26 +652,31 @@ function origin(c: Context, { start, all: felt, wave, stops }: Shown) {
   const top = parts.filter((p) => p.many === most).map((p) => p.node.short)
   const reached =
     (all.length === 1
-      ? 'the one'
-      : most === all.length
-        ? 'all ' + decimal(most)
-        : decimal(most) + ' of the ' + decimal(all.length)) +
-    levelEnd(c.atlas) +
+      ? all[0].short
+      : (most < all.length
+          ? decimal(most) + ' of the ' + decimal(all.length)
+          : most === 2
+            ? 'both'
+            : 'all ' + decimal(most)) +
+        ' capabilities' +
+        levelEnd(c.atlas)) +
     ' in ' +
     name +
     '.'
   c.find(
-    top.length > 1
-      ? 'The parts that matter most are ' + list(top) + '. Each one alone reaches ' + reached
-      : most === all.length
-        ? 'It starts in ' +
-          top[0] +
-          '. The other parts of ' +
-          start.short +
-          ' add no capability in ' +
-          name +
-          '.'
-        : 'The part that matters most is ' + top[0] + '. Alone, it reaches ' + reached,
+    top.length > 3
+      ? 'Each of ' + list(top) + ' alone reaches ' + reached
+      : top.length > 1
+        ? list(top).replace(/ and (?=[^,]*$)/, ' or ') + ' alone reaches ' + reached
+        : most === all.length
+          ? 'It starts in ' +
+            top[0] +
+            '. The other parts of ' +
+            start.short +
+            ' add no capability in ' +
+            name +
+            '.'
+          : 'The part that matters most is ' + top[0] + '. Alone, it reaches ' + reached,
     visibleOf(c, [start]),
   )
 }

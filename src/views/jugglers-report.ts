@@ -246,7 +246,7 @@ export function report(
       return { known, weak, share: known.length ? weak.length / known.length : 0 }
     }
     const usual = partOf(q.parts)
-    const [worst] = q.all
+    const [worst, next] = q.all
       .map((l) => ({ l, ...partOf(l.balls.flatMap((b) => b.parts)) }))
       .filter((x) => x.known.length > 4)
       .sort((a, b) => b.share - a.share)
@@ -254,22 +254,23 @@ export function report(
     const { one, many: more, text } = q.rule
     if (worst && worst.weak.length > 1 && worst.share > usual.share * 1.15)
       found.push([
-        percent(worst.share) +
-          ' of the capabilities of ' +
-          worst.l.item.name +
-          (levelName(q.atlas) && ' ' + levelName(q.atlas)) +
-          ' have a ' +
+        worst.l.item.name +
+          ': ' +
+          percent(worst.share) +
+          ' of its capabilities have a ' +
           (one === more ? text : one) +
+          (next && next.share === worst.share ? '' : ', more than for any other ' + word) +
           ' (' +
-          worst.weak.length +
-          ' of ' +
-          decimal(worst.known.length) +
-          (worst.known.length < worst.l.count ? ' with known values' : '') +
-          '). No other ' +
-          word +
-          ' has a larger part. For all capabilities' +
+          [
+            worst.weak.length + ' of ' + decimal(worst.known.length),
+            levelName(q.atlas),
+            worst.known.length < worst.l.count && 'with known values',
+          ]
+            .filter(Boolean)
+            .join(' ') +
+          '). The mean' +
           here +
-          ', it is ' +
+          ' is ' +
           percent(usual.share) +
           '.',
         seen(c, worst.weak),

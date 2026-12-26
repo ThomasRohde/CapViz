@@ -171,9 +171,14 @@ export function lay(
     const tries = [0.5, 0.35, 0.65, 0.2, 0.8, 0.05, 0.95, -0.2, 1.2, -0.5, 1.5].flatMap((t) =>
       range(30).map((k) => [from + (to - from) * t, outer + 8 + 4 * k] as const),
     )
+    // In a crowded cell, it goes further away on its own side of the ring. A sign on another one is worse.
+    const half = Number((from + to) / 2 > Math.PI)
+    const more = range(24).flatMap((i) =>
+      range(40).map((k) => [(half + (i + 0.5) / 24) * Math.PI, outer + 8 + 4 * k] as const),
+    )
     let found = spot(...tries[0])
-    for (const x of tries) {
-      if (!found.cost) break
+    for (const x of [...tries, ...more.sort((x, y) => Math.abs(x[0] - from) - Math.abs(y[0] - from))]) {
+      if (!found.cost || (found.cost < 2 && !tries.includes(x))) break
       const next = spot(...x)
       if (next.cost < found.cost) found = next
     }

@@ -798,6 +798,8 @@ function openFind() {
   const pick = (id: string) => {
     find.close()
     select(id)
+    // The keys of the picture work at once, for example Backspace to go up.
+    get('stage-a').querySelector<HTMLElement>('[tabindex="0"]')?.focus({ preventScroll: true })
   }
   const input = el('input', {
     type: 'search',

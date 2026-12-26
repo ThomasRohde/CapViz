@@ -31,7 +31,7 @@ import type { Field, Look, Section, Slot, Taken } from './fortress-names.js'
 import type { Fitted } from '../scene/text.js'
 import { At, insideOf } from './inside.js'
 import { halo, lower } from './parts.js'
-import { count, decimal, defineView, list } from './view.js'
+import { count, decimal, defineView, highFrom, list } from './view.js'
 import type { Bound, Context, Data } from './view.js'
 
 /** An engraved plan: paper, water and one dark tone for the stone. */
@@ -83,17 +83,15 @@ const strength = (m: Bound, node: Node) => {
 }
 const solid = (m: Bound, v: number) =>
   m.low < 0 ? clamp((v - m.low) / (m.high - m.low), 0, 1) : m.high > 0 ? clamp(v / m.high, 0, 1) : 0
-/** The upper quarter of the scale of the importance. */
-const wishOf = (m: Bound) => m.low + 0.75 * (m.high - m.low)
 /**
- * The importance that makes a wall important: the upper quarter of the scale. In a large model, the value
+ * The importance that makes a wall important: the upper part of the scale. In a large model, the value
  * of a capability is often a mean of others, and few means are that high. Then it is the upper quarter of
  * the values.
  */
 export function floorOf(data: Data) {
   const m = data.measure('importance')
   return data.atlas.memo('fortress floor ' + m.id, () => {
-    const wish = wishOf(m)
+    const wish = highFrom(m)
     const values = data.atlas.leaves.flatMap((l) => m.of(l) ?? []).sort((a, b) => b - a)
     if (values.length < 20 || values.filter((v) => v >= wish).length >= values.length * 0.15) return wish
     // One decimal, so that the words tell the exact border.
@@ -826,7 +824,7 @@ function report({ c, open, strong }: Field) {
   const floor = floorOf(c)
   const most = value.text(floor) + ' or more'
   // Few means are high, so a higher level can have a limit of its own. Then the sentence names it.
-  const work = floor < wishOf(value) - 1e-6 ? `work with an importance of ${most}` : 'important work'
+  const work = floor < highFrom(value) - 1e-6 ? `work with an importance of ${most}` : 'important work'
   const thin = lower(brief(lead)) + ' below ' + lead.text(c.range('limit'))
   if (open.length) {
     c.find(

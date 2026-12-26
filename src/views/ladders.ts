@@ -883,11 +883,17 @@ function tell(
     const bare = weak.filter((x) => !lifted.has(x)),
       some = weak.filter((x) => lifted.get(x) === 'some')
     if (lifted.size && bare.length)
-      c.find('No programme lifts ' + names(bare) + ' at the low end of a snake.', bare)
+      c.find(
+        `No programme lifts ${bare.length === 1 ? 'this weak capability' : 'these weak capabilities'}: ${names(bare)}.`,
+        bare,
+      )
     else if (lifted.size && some.length)
-      c.find('Programmes lift only a part of ' + names(some) + ' at the low end of these snakes.', some)
+      c.find(
+        `Programmes lift only a part of ${some.length === 1 ? 'this weak capability' : 'these weak capabilities'}: ${names(some)}.`,
+        some,
+      )
     else if (weak.length && weak.every((x) => lifted.get(x) === 'all'))
-      c.find('A programme lifts each capability at the low end of these snakes.', weak)
+      c.find('A programme lifts each weak capability at the end of a snake.', weak)
   } else
     c.find(
       `No capability ${c.atlas.leaves.every((l) => level.of(l) !== undefined) ? 'needs' : 'is known to need'} a weaker one, so the board has no snake.`,

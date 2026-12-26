@@ -1,7 +1,7 @@
 import type { Node } from '../model/types.js'
 import { mean } from '../scene/geometry.js'
 import { lower } from './parts.js'
-import { decimal } from './view.js'
+import { decimal, highFrom } from './view.js'
 import type { Bound, Data } from './view.js'
 
 /** What the seats show. */
@@ -70,10 +70,10 @@ function once(write: (v: number) => string) {
     return text
   }
 }
-/** The border of the highest or the lowest quarter of a scale. On a scale from 0 to 5, it is a whole number. */
-function quarterOf(m: Bound, high: boolean) {
-  const v = m.low + (high ? 0.75 : 0.25) * (m.high - m.low)
-  return m.high - m.low < 3 ? v : high ? Math.ceil(v) : Math.floor(v)
+/** The border of the lowest quarter of a scale. On a scale from 0 to 5, it is a whole number. */
+function lowFrom(m: Bound) {
+  const v = m.low + 0.25 * (m.high - m.low)
+  return m.high - m.low < 3 ? v : Math.floor(v)
 }
 const an = (word: string) => (/^[aeiou]/i.test(word) ? 'an ' : 'a ') + word
 /** Numbers that are equal for a person are equal here too: 0.1 + 0.2 is 0.3. */
@@ -155,7 +155,7 @@ function ruleOf(data: Data, mode: Mode): Rule {
     return a === undefined || b === undefined ? undefined : tidy(Math.max(0, high ? a - b : b - a))
   }
   const step = stepOf(value),
-    much = importance ? quarterOf(importance, true) : 0
+    much = importance ? highFrom(importance) : 0
   const goal = target ? 'the target' : 'the best value'
   const space = target ? 'Gap to the target' : 'Distance to the best value'
   const far =
@@ -196,7 +196,7 @@ function single(data: Data, value: Bound): Rule {
   const high = isHigh(value)
   const target = data.maybe('target'),
     importance = data.maybe('importance')
-  const edge = quarterOf(value, high)
+  const edge = high ? highFrom(value) : lowFrom(value)
   const words = an(lower(value.label)) + ' of ' + value.text(edge) + (high ? ' or more' : ' or less')
   const back = (v: number) => (high ? value.low + v : value.high - v)
   return {

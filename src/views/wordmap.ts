@@ -6,7 +6,7 @@ import { clamp, columns } from '../scene/geometry.js'
 import type { Node } from '../model/types.js'
 import { At, insideOf } from './inside.js'
 import { border } from './parts.js'
-import { count as counted, defineView, list, lower } from './view.js'
+import { count as counted, defineView, highFrom, list, lower } from './view.js'
 import type { Bound, Context } from './view.js'
 
 /**
@@ -251,7 +251,7 @@ export const wordmap = defineView({
             (none ? ' ' + lacking(none, lower(size.label)) : ''),
           top,
         )
-      const both = far.filter((l) => (size.part(l) ?? 0) >= 0.75)
+      const both = far.filter((l) => (size.of(l) ?? -Infinity) >= highFrom(size))
       if (both.length)
         c.find(
           'Start here. ' +
@@ -285,7 +285,7 @@ function tellInside(c: Context) {
   const [size, now, target] = [data.measure('size'), data.measure('now'), data.measure('target')]
   const { wide, gap, isFar } = farIn(inside.leaves, now, target)
   const both = inside.leaves
-    .filter((l) => isFar(l) && (size.part(l) ?? 0) >= 0.75)
+    .filter((l) => isFar(l) && (size.of(l) ?? -Infinity) >= highFrom(size))
     .sort((a, b) => gap(b) - gap(a))
   if (!both.length) return
   const one = both.length === 1

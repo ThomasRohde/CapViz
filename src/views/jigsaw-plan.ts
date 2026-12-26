@@ -51,6 +51,13 @@ function bandsOf(domains: readonly Node[], width: number, height: number): Band[
   const leaves = [0]
   for (const d of domains) leaves.push(leaves[leaves.length - 1] + d.leaves.length)
   const likely = Math.sqrt((total * shape * height) / width)
+  // For very many domains, all bands have one row and almost the same number of cells.
+  if (count > 300) {
+    const bands = range(Math.max(1, Math.round(likely))).map((): Band => ({ domains: [], rows: 1 }))
+    const long = sums[1][count] / bands.length
+    domains.forEach((d, i) => bands[Math.floor((sums[1][i] + 0.5) / long)].domains.push(d))
+    return bands.filter((b) => b.domains.length)
+  }
   let best: { cost: number; bands: Band[] } | undefined
   for (let rows = 1; rows <= clamp(Math.ceil(likely * 2), 3, 26); rows++) {
     const high = height / rows
