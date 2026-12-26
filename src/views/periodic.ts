@@ -175,7 +175,9 @@ export const periodic = defineView({
             const fill = !item
               ? c.tint(hue, 0.86)
               : on
-                ? c.shade(hue, c.theme.dark ? 0 : 0.42)
+                ? c.given(hue)
+                  ? hue
+                  : c.shade(hue, c.theme.dark ? 0 : 0.42)
                 : c.tint(hue, 0.88)
             const ink = c.on(fill)
             const nameSize = Math.min(15, high * 0.2, high > cell ? cell * 0.2 : 15)
@@ -193,8 +195,9 @@ export const periodic = defineView({
                 { opacity: item && !on ? 0.82 : null },
                 rect(gx + 1, cy + 1, cell - 3, high - 3, {
                   fill,
-                  stroke: hue,
-                  'stroke-width': 1.2,
+                  // An own colour does not get deeper in the chosen cells, so these have a strong line.
+                  stroke: item && on && c.given(hue) ? c.ink : c.thin(hue),
+                  'stroke-width': item && on && c.given(hue) ? 2.6 : 1.2,
                   rx: 1.5,
                 }),
                 c.label(gx + 6, cy + big * 1.02 + 2, sym.get(l.id)!, big, {

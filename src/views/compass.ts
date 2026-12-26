@@ -162,7 +162,7 @@ export const compass = defineView({
             }),
             isOut(node)
               ? circle(dot, mid, 5, { fill: c.theme.surface, stroke: c.quiet, 'stroke-width': 2 })
-              : circle(dot, mid, 6, { fill: c.color(own(node)) }),
+              : circle(dot, mid, 6, { fill: c.color(own(node)), stroke: c.rim(c.color(own(node))) }),
             c.block(isWest ? x + cardW - 29 : x + 29, mid, name, {
               'text-anchor': isWest ? 'end' : 'start',
               fill: c.on(c.theme.surface),
@@ -288,7 +288,8 @@ export const compass = defineView({
             }),
       )
     }
-    const hue = c.plate(night ? c.color(own(me)) : c.shade(c.color(own(me)), 0.3))
+    const plain = c.color(own(me))
+    const hue = c.plate(night || c.given(plain) ? plain : c.shade(plain, 0.3))
     const ink = c.on(hue)
     const name = c.text.place(me.name, {
       width: half * 2 - 28,
@@ -313,7 +314,12 @@ export const compass = defineView({
         me,
         { x: cx - half, y: cy - tall, width: half * 2, height: tall * 2 },
         {},
-        rect(cx - half, cy - tall, half * 2, tall * 2, { rx: 10, fill: hue, 'data-mark': 1 }),
+        rect(cx - half, cy - tall, half * 2, tall * 2, {
+          rx: 10,
+          fill: hue,
+          stroke: c.rim(hue),
+          'data-mark': 1,
+        }),
         c.label(
           cx,
           cy - all / 2 + 11,

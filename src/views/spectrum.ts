@@ -356,6 +356,7 @@ function strips(
         mid = u + p.pitch / 2
       const mine = both(l)
       const hue = glow(c, l)
+      const thread = c.thin(hue)
       const lines: Mark[] = []
       order.forEach((i, k) => {
         if (!has[i].has(l)) return
@@ -363,18 +364,18 @@ function strips(
         const on = strong && k + 1 < order.length && near(k + 1)
         lines.push(
           block(p.box(mid - soft / 2, V(k) + 1, soft, tallRow - 2), {
-            fill: hue,
+            fill: thread,
             'fill-opacity': strong ? 0.5 : 0.26,
           }),
           block(p.box(mid - wide / 2, V(k) + 1, wide, tallRow - 2), {
-            fill: strong ? glow(c, l, 0.72) : hue,
+            fill: strong ? glow(c, l, 0.72) : thread,
           }),
         )
         // A line goes on to the next strip when both have it.
         if (k + 1 < order.length && has[order[k + 1]].has(l))
           lines.push(
             block(p.box(mid - wide / 2, V(k) + tallRow - 1, wide, p.gap + 2), {
-              fill: on ? glow(c, l, 0.72) : hue,
+              fill: on ? glow(c, l, 0.72) : thread,
               'fill-opacity': on ? 1 : 0.4,
             }),
           )

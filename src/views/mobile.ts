@@ -287,7 +287,7 @@ export const mobile = defineView({
               { 'data-group': 1 },
               g(
                 { transform: 'translate(' + n(gx) + ' ' + n(cy) + ')' },
-                path(f.d, { fill: hue }),
+                path(f.d, { fill: hue, stroke: c.rim(hue) }),
                 circle(0, -f.h + 7, 1.8, { fill: '#FFFFFF' }),
               ),
               c.lines(gx, cy + f.h + 5 + label.size, label.lines, label.size, label.leading, {

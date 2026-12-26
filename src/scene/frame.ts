@@ -169,8 +169,10 @@ function legendRow(c: Context, legends: readonly Legend[], x0: number, y0: numbe
       for (const it of l.items) {
         room(18 + c.text.width(it.label, size))
         const s = it.shape ?? 'square'
-        if (s === 'square') marks.push(rect(x, y + 5.5, 12, 12, { rx: 2.5, fill: it.color }))
-        else if (s === 'dot') marks.push(circle(x + 6, y + 11.5, 5.5, { fill: it.color }))
+        if (s === 'square')
+          marks.push(rect(x, y + 5.5, 12, 12, { rx: 2.5, fill: it.color, stroke: c.rim(it.color) }))
+        else if (s === 'dot')
+          marks.push(circle(x + 6, y + 11.5, 5.5, { fill: it.color, stroke: c.rim(it.color) }))
         else if (s === 'ring')
           marks.push(circle(x + 6, y + 11.5, 4.6, { fill: 'none', stroke: it.color, 'stroke-width': 2 }))
         else

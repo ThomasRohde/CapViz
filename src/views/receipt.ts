@@ -204,6 +204,7 @@ export const receipt = defineView({
           rect(x, y + p / 2 - 4 * k, 8 * k, 8 * k, {
             rx: 1.6 * k,
             fill: c.color(l.node),
+            stroke: c.rim(c.color(l.node), '#FFFFFF'),
             'data-mark': 1,
           }),
         c.label(x + 13 * k, base, c.text.cut(l.name, letters, room), letters, {
@@ -267,7 +268,8 @@ export const receipt = defineView({
         }),
         sorted.map((l) => {
           const w = paid(l) * unit
-          const bar = rect(at, y + 54 * k, w, 40 * k, { fill: l.node ? c.color(l.node) : quiet })
+          const hue = l.node ? c.color(l.node) : quiet
+          const bar = rect(at, y + 54 * k, w, 40 * k, { fill: hue, stroke: c.rim(hue, '#FFFFFF') })
           at += w + gap
           return bar
         }),

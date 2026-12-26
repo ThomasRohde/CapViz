@@ -568,6 +568,7 @@ export const division = defineView({
         const [x, y] = dot(b)
         const calm = !b.side && !b.tied
         const fill = b.hollow ? stain.body : calm ? mix(hue, stain.body, 0.62) : hue
+        const rim = c.rim(hue, stain.body)
         const free = extra.get(b)
         const text = free
           ? c.block(...free.at, free, { 'font-weight': 600, ...halo(stain.body, 3) })
@@ -581,7 +582,9 @@ export const division = defineView({
               : c.block(x, y, b.tag, { 'font-weight': 600, fill: b.hollow ? c.ink : c.on(fill) }))
         const shape = circle(x, y, b.r, {
           fill,
-          ...(b.hollow ? { stroke: hue, 'stroke-width': 2, 'stroke-dasharray': '5 3.5' } : {}),
+          ...(b.hollow
+            ? { stroke: c.thin(hue, stain.body), 'stroke-width': 2, 'stroke-dasharray': '5 3.5' }
+            : { stroke: rim && calm ? mix(rim, stain.body, 0.5) : rim }),
         })
         return b.hollow
           ? g({ 'data-cap': home(b.node).id }, shape, text)
@@ -642,7 +645,7 @@ export const division = defineView({
         const one = (way: number, full: boolean) => [
           path(wing(tx + way * half, ty, way, arm), {
             ...line,
-            stroke: c.color(x.node),
+            stroke: c.thin(c.color(x.node), stain.body),
             'stroke-width': 6.2,
           }),
           !full &&

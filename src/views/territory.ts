@@ -133,11 +133,10 @@ export const territory = defineView({
         const p = land.get(l.id)!
         const hue = c.color(l)
         const order = groups.filter((q) => q.domain === l.domain).indexOf(l.group)
-        const fill = tone
-          ? c.paint(tone, l)
-          : c.theme.dark
-            ? c.tint(hue, [0.08, 0.26, 0.42][order % 3])
-            : c.tint(hue, [0.05, 0.28, 0.5][order % 3])
+        const paler = c.tint(hue, (c.theme.dark ? [0.08, 0.26, 0.42] : [0.05, 0.28, 0.5])[order % 3])
+        // An own colour is exact in the first group. The next two groups have paler tones of it.
+        const own = order % 3 ? c.plate(paler) : hue
+        const fill = tone ? c.paint(tone, l) : c.given(hue) ? own : paler
         const a = area(p)
         const least = Math.max(9.5, c.text.floor)
         const max = clamp(Math.sqrt(a) / 6, least, 21)

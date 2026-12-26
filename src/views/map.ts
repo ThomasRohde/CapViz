@@ -291,7 +291,7 @@ function drawBoxes(
       )
     }
     const top = p.depth === 1
-    const bar = c.plate(c.shade(hue, c.theme.dark ? 0 : 0.25))
+    const bar = c.bar(node)
     const high = top ? titleSize(c, plan, 12, 14, 18) : titleSize(c, plan, 11, 13, 17)
     const name = c.title(node, high, w - 18, 600)
     return c.cap(
@@ -301,7 +301,7 @@ function drawBoxes(
       rect(x, y, w, h, {
         rx: top ? 5 : 4,
         fill: c.tint(hue, top ? 0.84 : 0.93),
-        stroke: top ? null : c.tint(hue, 0.6),
+        stroke: top ? c.rim(hue) : c.tint(hue, 0.6),
       }),
       top &&
         path(

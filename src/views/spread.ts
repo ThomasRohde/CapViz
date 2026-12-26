@@ -95,7 +95,7 @@ export const spread = defineView({
         if (far && !deep) wide.push({ group, range: hi - lo })
         if (first) {
           const same = rows.filter((q) => q.domain === group.domain).length
-          c.add(rect(x, y + 2, 6, same * pitch - 4, { rx: 2, fill: hue }))
+          c.add(rect(x, y + 2, 6, same * pitch - 4, { rx: 2, fill: hue, stroke: c.rim(hue) }))
         }
         const part = !values.length
           ? undefined
@@ -155,7 +155,11 @@ export const spread = defineView({
                   l,
                   { x: cx - dot, y: dy - dot, width: 2 * dot, height: 2 * dot },
                   {},
-                  circle(cx, dy, dot, { fill: hue, stroke: c.ground, 'stroke-width': many > 1 ? 1 : 2 }),
+                  circle(cx, dy, dot, {
+                    fill: hue,
+                    stroke: c.rim(hue) ?? c.ground,
+                    'stroke-width': many > 1 || c.rim(hue) ? 1 : 2,
+                  }),
                 ),
               )
             })

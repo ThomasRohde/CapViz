@@ -112,13 +112,13 @@ function piece(c: Context, wall: Wall, p: Piece, paint: (node: Node) => Paint, m
     )
   }
   if (p.kind === 'domain') {
-    const bar = c.plate(c.shade(hue, c.theme.dark ? 0 : 0.25))
+    const bar = c.bar(node)
     const r = size * 0.5
     return c.cap(
       node,
       box,
       { 'data-group': 1 },
-      rect(x, y, w, h, { rx: r, fill: panel }),
+      rect(x, y, w, h, { rx: r, fill: panel, stroke: c.rim(hue), 'stroke-width': size * 0.1 }),
       path(
         'M' +
           [x, y + p.head].map(f).join(' ') +
@@ -151,7 +151,7 @@ function piece(c: Context, wall: Wall, p: Piece, paint: (node: Node) => Paint, m
       node,
       box,
       { 'data-group': 1 },
-      rect(x, y, w, size * 0.14, { fill: hue }),
+      rect(x, y, w, size * 0.14, { fill: c.thin(hue, panel) }),
       write(x, y + size * 0.2, p.head - size * 0.5, p.size, em.far, c.tone(hue, panel), weights.group),
     )
   if (p.kind === 'card')
