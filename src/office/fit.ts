@@ -3,6 +3,7 @@ import { detailed, reach } from '../scene/detail.js'
 import type { Detail } from '../scene/detail.js'
 import { drawView } from '../scene/frame.js'
 import type { DrawOptions, Scene } from '../scene/frame.js'
+import { isSign } from '../scene/names.js'
 import { h } from '../scene/node.js'
 import type { Mark } from '../scene/node.js'
 import { systemFonts, TextTools } from '../scene/text.js'
@@ -71,7 +72,7 @@ const rules: Readonly<Record<string, Rule>> = {
   loom: { wide: [1] },
   map: { most: 48, sizes: [1] },
   orchard: { wide: [0.84, 1] },
-  mobile: { sizes: [0.77, 0.72] },
+  mobile: { wide: [0.8, 0.72], sizes: [0.77, 0.72] },
   outage: { sizes: [0.84] },
   patchwork: { most: 40 },
   pinball: { sizes: [0.72] },
@@ -128,12 +129,12 @@ const namesOf = (atlas: Atlas) =>
 export function readingOf(scene: Scene, points: number): Reading {
   const known = namesOf(scene.atlas)
   const out = { least: Infinity, small: 0, lack: 0, cut: 0, names: 0, texts: 0 }
-  const visit = (mark: Mark, scale: number) => {
+  const visit = (mark: Mark, scale: number, sign = false) => {
     const move = mark.attrs.transform
     if (move)
       for (const [, s] of String(move).matchAll(/scale\(\s*(-?[\d.]+)/g)) scale *= Math.abs(Number(s))
     if (mark.tag !== 'text') {
-      for (const c of mark.children) if (typeof c !== 'string') visit(c, scale)
+      for (const c of mark.children) if (typeof c !== 'string') visit(c, scale, isSign(mark))
       return
     }
     const text = wordsOf(mark).trim()
@@ -144,6 +145,7 @@ export function readingOf(scene: Scene, points: number): Reading {
     const cut = text.endsWith('…')
     // A name that breaks inside a word has a hyphen that is not in the model.
     const name =
+      !sign &&
       /\p{L}{2}/u.test(text) &&
       (cut || known.has(tight(text)) || known.has(tight(text).replace(/-(?=\p{Ll})/gu, '')))
     // One point too small is a half fault.

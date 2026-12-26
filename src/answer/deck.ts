@@ -177,7 +177,8 @@ function textsOf(
   const shown: Headline[] = [headlines.find((h) => h.text === headline) ?? as(headline, [])]
   const add = (list: readonly Headline[], most: number) => {
     for (const h of list)
-      if (h.text && shown.length <= most && !shown.some((s) => repeats(s, h, atlas))) shown.push(h)
+      if (h.text && shown.length <= most && !shown.some((s) => repeats(s, h, atlas) || twins(s, h)))
+        shown.push(h)
   }
   add(headlines, 3)
   if (isWhole(atlas))
@@ -187,6 +188,13 @@ function textsOf(
     )
   return shown.slice(1).map((h) => sentence(h.text))
 }
+/** Two sentences that start with the same words, about the same capabilities. One can have their short names. */
+const twins = (a: Headline, b: Headline) =>
+  a.nodes.length > 1 &&
+  a.nodes.length === b.nodes.length &&
+  a.nodes.every((id) => b.nodes.includes(id)) &&
+  a.text.split(' ', 2).join() === b.text.split(' ', 2).join()
+
 /** True when each capability of the model has its own place in the picture. */
 const isWhole = (atlas: Atlas) => !atlas.leaves.some((l) => atlas.below(l))
 
