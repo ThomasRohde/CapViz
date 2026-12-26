@@ -2,14 +2,15 @@ import type { Atlas } from '../model/atlas.js'
 import { ModelError } from '../model/types.js'
 import { faultOf, pointsOf, readingOf, slideAtlas, slideScene } from '../office/fit.js'
 import type { Place } from '../office/fit.js'
-import { slideSize } from '../office/size.js'
+import { screenSize, slideSize } from '../office/size.js'
+import { drawView, stillGuide } from '../scene/frame.js'
 import type { Scene } from '../scene/frame.js'
 import { random } from '../scene/geometry.js'
 import type { ThemeInput } from '../scene/theme.js'
 import { viewOf } from '../views/index.js'
 import { support } from '../views/view.js'
 import type { Support, View } from '../views/view.js'
-import { filterOf, find, marksFor, marksOf } from './filter.js'
+import { filterOf, find, marksOf } from './filter.js'
 import { headlines } from './headline.js'
 import { many, number } from './say.js'
 import type { Found, Headline, Look } from './types.js'
@@ -127,6 +128,42 @@ export function pictureOf(atlas: Atlas, look: Look, paper: Paper = slideSize): D
   }
 }
 
+/**
+ * A sentence that a person selected beside a picture, as a headline. The rows are its capabilities, with the values
+ * that the picture has for them. The first sentence is enough for a title.
+ */
+export function sentenceOf(scene: Scene, finding: number): Headline | undefined {
+  const { text, nodes } = scene.findings[finding - 1] ?? { text: '', nodes: [] }
+  if (!nodes.length) return undefined
+  const notes = nodes.map((id) => new Map(scene.notes.get(id)))
+  const columns = [...new Set(notes.flatMap((n) => [...n.keys()]))].slice(0, 4)
+  const { atlas, view } = scene
+  return {
+    text: stillGuide(text)
+      .split(/(?<=[.!?])\s+(?=\p{Lu})/u)[0]
+      .replace(/\.$/, ''),
+    nodes: [...nodes],
+    proof: {
+      how: `The picture ${view.title} tells it. ${nodes.length > 1 ? 'The rows are its capabilities' : 'The row is its capability'}, with the values in the picture.`,
+      columns,
+      rows: nodes.map((id, i) => ({
+        id,
+        name: atlas.full.find(id)?.name ?? id,
+        values: columns.map((c) => notes[i].get(c)),
+      })),
+    },
+  }
+}
+
+/**
+ * The number of a sentence is a number in the list of one level. A person counts in the picture on the screen, and
+ * a slide can show a higher level with other sentences. So the sentence comes from a picture for the screen.
+ */
+export const sentenceFor = (part: Atlas, { view, params, encode, detail, finding }: Look) =>
+  finding === undefined
+    ? undefined
+    : sentenceOf(drawView(part, viewOf(view), { ...screenSize, params, encode, detail, uid: 'x' }), finding)
+
 function drawnOf(atlas: Atlas, look: Look, paper: Paper): Drawn {
   const { full } = atlas
   const pictures = kept.get(full) ?? new Map<string, Drawn>()
@@ -139,6 +176,8 @@ function drawnOf(atlas: Atlas, look: Look, paper: Paper): Drawn {
   if (!drawn) {
     const part = partOf(full, look)
     const found = where === undefined ? undefined : find(filterOf(where, part), part)
+    const told = sentenceFor(part, look)
+    const marked = told?.nodes ?? found?.ids
     const scene = slideScene(part, viewOf(view), place, {
       theme,
       params,
@@ -146,12 +185,16 @@ function drawnOf(atlas: Atlas, look: Look, paper: Paper): Drawn {
       detail,
       // Two slides with one view can be in one page, so each picture has its own names for its parts.
       uid: 'd' + Math.floor(random(key)() * 2 ** 32).toString(36),
-      over: finding ? marksFor(look, part) : found && marksOf(found.ids, part),
+      over: marked && ((s) => marksOf(marked, part, 10 / pointsOf(s, place))(s)),
     })
     drawn = {
       scene,
       hard: hardOf(scene, place),
-      headlines: found?.of ? [foundLine(found, scene.atlas), ...headlines(scene)] : headlines(scene),
+      headlines: [
+        ...(told ? [told] : []),
+        ...(found?.of ? [foundLine(found, scene.atlas)] : []),
+        ...headlines(scene),
+      ],
       found: found?.of ? found : undefined,
     }
   }

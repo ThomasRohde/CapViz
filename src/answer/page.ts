@@ -2,7 +2,7 @@ import { Atlas, createAtlas } from '../model/atlas.js'
 import type { AtlasOptions } from '../model/atlas.js'
 import { ModelError } from '../model/types.js'
 import type { AtlasInput } from '../model/types.js'
-import { slideSize } from '../office/size.js'
+import { screenSize } from '../office/size.js'
 import { drawView, toSvg } from '../scene/frame.js'
 import type { DrawOptions, Scene } from '../scene/frame.js'
 import { makeTheme } from '../scene/theme.js'
@@ -10,6 +10,7 @@ import type { ThemeInput } from '../scene/theme.js'
 import { viewOf } from '../views/index.js'
 import type { ViewId } from '../views/index.js'
 import type { Encoding, View } from '../views/view.js'
+import { sentenceOf } from './deck-scene.js'
 import { doubts } from './doubts.js'
 import { measureOf } from './filter-columns.js'
 import { filterOf, find } from './filter.js'
@@ -246,7 +247,8 @@ export function compose(
     const lines = headlines(scene)
     const at = said[i].findIndex((h) => bare(h.text) === bare(s.headline))
     const mine = lines[at] as Headline | undefined
-    const best = mine ?? lines[0]
+    const told = s.look.finding === undefined ? undefined : sentenceOf(first[i], s.look.finding)
+    const best = mine ?? told ?? lines[0]
     const beyond = first[i].findings.find((f) => leaves.test(f.text))?.text
     const found = s.look.where === undefined ? undefined : marks(given, used, s.look.where, focus[i])
     return {
@@ -258,14 +260,19 @@ export function compose(
       headline: s.headline,
       ...(s.texts?.length && { texts: s.texts }),
       doubts: doubts(scene.atlas, view, scene.support),
-      nodes: mine?.nodes ?? [],
+      nodes: (mine ?? told)?.nodes ?? [],
       ...(first[i].description !== scene.description && { about: first[i].description }),
       ...(beyond && !scene.findings.some((f) => leaves.test(f.text)) && { beyond }),
       look: { ...look, focus: look.focus ?? null },
       ...(s.look.finding !== undefined && {
-        marks: first[i].findings[s.look.finding - 1]?.nodes ?? [],
+        marks: told?.nodes ?? [],
       }),
-      ...(best && { proof: { ...proofOf(best.proof), ...(!mine && { text: best.text }) } }),
+      ...(best && {
+        proof: {
+          ...proofOf(best.proof),
+          ...(!mine && bare(best.text) !== bare(s.headline) && { text: best.text }),
+        },
+      }),
       ...(found && {
         marked: {
           says: found.filter.says,
@@ -462,7 +469,7 @@ export function deckPage(
       const view = viewOf(slide.view as ViewId)
       const look = { params, encode, focus, detail, where, finding }
       // New data can lack a column, the opened part or a value of the filter. Then the picture cannot be there.
-      const scene = drawView(given, view, { ...slideSize, params, encode, focus, detail, uid: 'p' })
+      const scene = drawView(given, view, { ...screenSize, params, encode, focus, detail, uid: 'p' })
       if (where !== undefined) filterOf(where, given.with({ focus: focus ?? given.options.focus }))
       return [{ id, view, look, headline: headline.trim() || view.question, texts, scene }]
     } catch (error) {
@@ -479,7 +486,7 @@ export function deckPage(
         : 'The deck has no slides',
     )
   const date = options.date ?? given.input.asOf
-  const made = compose(given, shots, slideSize, options, {
+  const made = compose(given, shots, screenSize, options, {
     kind: 'deck',
     title: deck.title.trim() || given.name,
     subtitle: deck.subtitle,
