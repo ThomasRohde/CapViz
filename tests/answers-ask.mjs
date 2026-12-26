@@ -61,12 +61,11 @@ try {
   }
 
   // The answer is the large line, and the question of the view is a small one above it.
-  const count = {}
-  for (const n of bank) count[n.domain] = (count[n.domain] ?? 0) + 1
-  const [most, times] = Object.entries(count).sort((x, y) => y[1] - x[1])[0]
+  const least = Math.min(...bank.map((n) => n.maturity))
+  const lowest = bank.filter((n) => n.maturity === least).map((n) => n.short ?? n.name)
   assert.equal(
     await text('#headline'),
-    `${most} is the largest of 8 domains, with ${times} of 87 capabilities`,
+    `${lowest.slice(0, -1).join(', ')} and ${lowest.at(-1)} have the lowest maturity: ${least}`,
   )
   assert.equal(await text('#question'), 'Where does each capability live?')
   assert.deepEqual(await current(), { headline: await text('#headline'), own: false })

@@ -78,7 +78,7 @@ try {
 
   // No deck: the page offers the stories. A new deck can go back.
   await page.click('text=Start a new deck')
-  assert.equal(await page.locator('.deck-story').count(), 8)
+  assert.equal(await page.locator('.deck-story').count(), 9)
   await page.click('text=Take the last deck back')
   assert.deepEqual((await saved()).slides, deck.slides)
   await page.click('text=Start a new deck')
