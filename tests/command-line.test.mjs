@@ -421,10 +421,10 @@ test('query does not say 0 when the test cannot work', async () => {
     'Domain,Capability,Criticality,Assessed\nShop,Buy,High,2026-06-02\nShop,Sell,Low,2026-07-01\n',
   )
   const { stderr } = await run(['query', 'words.csv', '--where', 'importance>=4'], { code: 3 })
-  assert.match(stderr, /Criticality has no numbers.+High and Low/)
+  assert.match(stderr, /Criticality has words.+: Low is 1 and High is 3\. No word is >= 4/)
   assert.match(
     await text('query', 'words.csv', '--where', 'Criticality=Hihg'),
-    /^0 of 2 capabilities\.\nCriticality has: High and Low$/m,
+    /^0 of 2 capabilities\.\nCriticality has: Low and High$/m,
   )
   // A month is complete: June is not after June.
   for (const [test, count] of [
@@ -673,4 +673,71 @@ test('the old commands of the engine still work in the package', () => {
   assert.equal(JSON.parse(old.stdout).length, 26)
   assert.match(old.stderr, /layout engine/)
   assert.equal(start('engine', 'validate', '--fixture', 'matched-bank').status, 0)
+})
+
+test('a word that stands for zero finds the zero', async () => {
+  const measures = { rating: { label: 'Rating', categories: { 0: 'Absent', 1: 'Present' } } }
+  const roots = [
+    { name: 'Sales', rating: 0 },
+    { name: 'Risk', rating: 1 },
+  ]
+  write('zero.json', JSON.stringify({ measures, roots }))
+  for (const [where, name] of [
+    ['rating=Absent', 'Sales'],
+    ['rating<=Absent', 'Sales'],
+    ['rating=0', 'Sales'],
+    ['rating!=Absent', 'Risk'],
+    ['rating>Absent', 'Risk'],
+  ]) {
+    const { rows } = await json('query', 'zero.json', '--where', where)
+    assert.deepEqual([where, ...rows.map((r) => r.name)], [where, name])
+  }
+})
+
+test('words such as Low and High stay words, and an old name of a column still finds it', async () => {
+  const rows = [
+    'Domain,Capability,Risk,Importance,Cost EUR,Owner',
+    'Sales,Pricing,High,High,1200,Ann',
+    'Sales,Quotes,Low,Low,800,Bo',
+    'Legal,Contracts,Medium,High,1600,Cy',
+    'Legal,Claims,Medium,Medium,300,Cy',
+  ]
+  write('words.csv', rows.join('\n'))
+  const found = async (where) =>
+    (await json('query', 'words.csv', '--where', where)).rows.map((r) => r.name).join(', ')
+  for (const [where, names] of [
+    ['Risk=High', 'Pricing'],
+    ['Risk=3', 'Pricing'],
+    ['Risk!=Low', 'Pricing, Contracts, Claims'],
+    ['risk>=medium', 'Pricing, Contracts, Claims'],
+    ['Risk<2', 'Quotes'],
+    ['Risk~igh', 'Pricing'],
+    ['Importance=High and Risk!=High', 'Contracts'],
+    ['Cost EUR>1500', 'Contracts'],
+    ['Cost>1500', 'Contracts'],
+  ])
+    assert.equal(await found(where), names, where)
+  const sorted = await json('query', 'words.csv', '--select', 'Risk', '--sort', '-Risk')
+  assert.deepEqual(
+    sorted.rows.map((r) => r.Risk),
+    ['High', 'Medium', 'Medium', 'Low'],
+  )
+  assert.match(await text('query', 'words.csv', '--by', 'Risk'), /\nMedium \| 2 \| /)
+  assert.match(await text('query', 'words.csv', '--where', 'Risk=Never'), /Risk has: Low, Medium and High/)
+  await text('convert', 'words.csv', '--out', 'words-2.csv')
+  assert.match(read('words-2.csv'), /pricing,2,Sales,Pricing,High,High,1200,Ann/)
+  await text('convert', 'words.csv', '--out', 'words.xlsx')
+  await text('convert', 'words.xlsx', '--out', 'words-3.csv')
+  assert.equal(read('words-3.csv'), read('words-2.csv'))
+  // A month without the word Low has the same numbers.
+  write(
+    'later.csv',
+    rows
+      .filter((r) => !/Low/.test(r))
+      .join('\n')
+      .replace('Claims,Medium', 'Claims,High'),
+  )
+  const { values } = await json('compare', 'words.csv', 'later.csv')
+  assert.match(JSON.stringify(values), /Claims/)
+  assert.doesNotMatch(JSON.stringify(values), /Contracts|Pricing/)
 })

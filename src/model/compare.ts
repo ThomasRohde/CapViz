@@ -66,7 +66,10 @@ const same = (a: unknown, b: unknown) =>
     ? Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b))
     : JSON.stringify(empty(a) ?? null) === JSON.stringify(empty(b) ?? null)
 
-/** The cost, the maturity, the owners and all other values that are not the same in two versions. */
+/**
+ * The cost, the maturity, the owners and all other values that are not the same in two versions. Each capability has
+ * only its own values here, so a value of a level that is not visible is not in the list. Use `atlas.full` for all.
+ */
 export function compareValues(before: Atlas, after: Atlas): ValueChange[] {
   const pairs = after.nodes.flatMap((n): [Node, Node][] => {
     const o = before.find(n.id)
@@ -79,9 +82,7 @@ export function compareValues(before: Atlas, after: Atlas): ValueChange[] {
         return { id: n.id, name: n.short, from: empty(from), to: empty(to) }
       })
       .filter((s) => !same(s.from, s.to))
-  // A capability with hidden parts shows the value of these parts.
-  const value = (atlas: Atlas, m: Measure, n: Node) =>
-    n.children.length || !atlas.below(n) ? n.data[m.id] : atlas.value(m, n)
+  const value = (m: Measure, n: Node) => (Object.hasOwn(n.data, m.id) ? n.data[m.id] : undefined)
   const total = (atlas: Atlas, m: Measure) => {
     const v = atlas.leaves.map((l) => atlas.number(m, l)).filter((x) => x !== undefined)
     const sum = v.reduce((a, b) => a + b, 0)
@@ -100,7 +101,7 @@ export function compareValues(before: Atlas, after: Atlas): ValueChange[] {
       continue
     }
     kept.add(was.id)
-    const list = steps((o, n) => [value(before, was, o), value(after, m, n)])
+    const list = steps((o, n) => [value(was, o), value(m, n)])
     if (!list.length) continue
     const size = (s: ValueStep) => Math.abs(Number(s.to ?? 0) - Number(s.from ?? 0)) || 0
     const number = m.type === 'number' && was.type === 'number'
@@ -115,11 +116,16 @@ export function compareValues(before: Atlas, after: Atlas): ValueChange[] {
       steps: number ? list.sort((a, b) => size(b) - size(a)) : list,
     })
   }
-  const members = (set: ItemSet, n: Node) =>
-    set.items
-      .filter((i) => i.nodes.includes(n))
-      .map((i) => i.name)
-      .sort()
+  // An atlas gives the owner of a group to its parts. Here, only the capability that has the name counts.
+  const members = ({ input }: Atlas, set: ItemSet) => {
+    const out = new Map<string, Set<string>>()
+    for (const i of input.sets?.[set.id]?.items ?? [])
+      for (const c of i.capabilities ?? []) {
+        const id = typeof c === 'string' ? c : c.capability
+        out.set(id, (out.get(id) ?? new Set<string>()).add(i.name ?? String(i.id)))
+      }
+    return (n: Node) => [...(out.get(n.id) ?? [])].sort()
+  }
   for (const s of after.sets.values()) {
     const was = partner(before.sets, s)
     const name = { column: s.id, label: s.label }
@@ -128,7 +134,8 @@ export function compareValues(before: Atlas, after: Atlas): ValueChange[] {
       continue
     }
     kept.add(was.id)
-    const list = steps((o, n) => [members(was, o), members(s, n)])
+    const [old, now] = [members(before, was), members(after, s)]
+    const list = steps((o, n) => [old(o), now(n)])
     if (list.length) out.push({ ...name, status: 'changed', steps: list })
   }
   for (const x of [...before.measures.values(), ...before.sets.values()])

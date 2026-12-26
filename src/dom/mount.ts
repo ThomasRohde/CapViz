@@ -996,6 +996,12 @@ export class Mounted {
       { passive: false },
     )
     on('keydown', (e) => {
+      // A key does not wait for the movement. The picture goes to its end at once.
+      if (this.transition && !['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) {
+        this.transition.finish()
+        this.transition = null
+        this.show()
+      }
       if (!active()) return
       const ways: Record<string, [number, number]> = {
         ArrowRight: [1, 0],
