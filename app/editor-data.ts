@@ -3,6 +3,7 @@ import type {
   Atlas,
   CapabilityNode,
   Edit,
+  ItemInput,
   Measure,
   MeasureInput,
   ModelInput,
@@ -1176,14 +1177,14 @@ export function copies(
   const made: string[] = []
   const twin = new Map<string, string>()
   const data = then === sheet ? (n: CapabilityNode) => n.data : dataThen(then, sheet)
-  const lists = then === sheet ? () => [] : listsThen(then, sheet)
+  // The sets are the same as at the copy, or the copies get the places from that moment.
+  const placed = then === sheet || then.atlas.input.sets === sheet.atlas.input.sets
   const visit = (n: CapabilityNode): { id: string; name: string } => {
     let id = n.id + '-copy'
     for (let i = 2; used.has(id); i++) id = n.id + '-copy-' + i
     used.add(id)
     twin.set(n.id, id)
-    if (sheet.order.has(n.id)) edits.push({ do: 'places', id, of: n.id })
-    edits.push(...lists(n.id, id))
+    if (placed && sheet.order.has(n.id)) edits.push({ do: 'places', id, of: n.id })
     const { children: _, ...own } = data(n) as { children?: unknown }
     return { ...own, name: n.name, id, ...(n.children.length ? { children: n.children.map(visit) } : {}) }
   }
@@ -1192,6 +1193,7 @@ export function copies(
     made.push(capability.id)
     return { do: 'add', capability, parent, at: at + i }
   })
+  if (!placed) edits.push(...placesThen(then, sheet, twin))
   // A link to a capability that the model does not have, or to itself, says nothing. It stays only at the original.
   const real = (id: string) => then.order.has(id) && (twin.has(id) || sheet.order.has(id))
   for (const { from, to, ...values } of then.atlas.input.links ?? [])
@@ -1215,23 +1217,30 @@ function dataThen(then: Sheet, now: Sheet) {
     return Object.fromEntries([...old, ...values])
   }
 }
-/** The names of a row at an earlier moment, for each set where they are not the same now. */
-function listsThen(then: Sheet, now: Sheet) {
-  const sets = Object.entries(now.atlas.input.sets ?? {}).flatMap(([set, { items }]) => {
-    const old = then.atlas.input.sets?.[set]
-    if (old === now.atlas.input.sets![set]) return []
-    // An item can have a new name now. It is still the same item.
-    const names = new Map((items ?? []).flatMap((it) => (it.id ? [[it.id, it.name] as const] : [])))
-    const was = (old?.items ?? []).map((it) => ({ ...it, name: (it.id && names.get(it.id)) || it.name }))
-    return [{ set, was: namesIn({ ...old, items: was }) }]
-  })
-  return (of: string, id: string): Edit[] =>
-    sets.flatMap(({ set, was }) => {
-      const names = was.get(of) ?? []
-      const has = now.names(set, of)
-      const same = names.length === has.length && names.every((x) => has.includes(x))
-      return same ? [] : [{ do: 'list', set, id, names }]
+/** The items of each set with the copies in them: where the rows were at an earlier moment, and with the values of then. */
+function placesThen(then: Sheet, now: Sheet, twin: ReadonlyMap<string, string>): Edit[] {
+  return Object.entries(now.atlas.input.sets ?? {}).flatMap(([set, { items }]): Edit[] => {
+    const next = [...(items ?? [])]
+    const before = then.atlas.input.sets?.[set]?.items ?? []
+    // An item can have a new name now. It is still the same item. Two items can also have one name.
+    const same = (a: ItemInput | undefined, b: ItemInput) =>
+      !!a && a.id === b.id && (!!b.id || a.name === b.name)
+    let any = false
+    before.forEach((it, i) => {
+      const more = (it.capabilities ?? []).flatMap((c) => {
+        const id = twin.get(typeof c === 'string' ? c : c.capability)
+        return id === undefined ? [] : [typeof c === 'string' ? id : { ...c, capability: id }]
+      })
+      if (!more.length) return
+      any = true
+      const at = same(next[i], it) ? i : next.findIndex((x) => same(x, it))
+      // When it went away, a new one with its name can stand in its place, but not one that was another item before.
+      const by = at < 0 ? next.findIndex((x) => x.name === it.name && !before.some((o) => same(o, x))) : at
+      if (by < 0) next.push({ ...it, capabilities: more })
+      else next[by] = { ...next[by], capabilities: [...(next[by].capabilities ?? []), ...more] }
     })
+    return any ? [{ do: 'define', set, values: { items: next } }] : []
+  })
 }
 
 /** The capabilities that are new, moved or not the same as before, for example after an undo. */

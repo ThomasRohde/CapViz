@@ -322,8 +322,9 @@ export class Side {
     if (wish) return wish === 'values' ? values : { ...items, use: wish }
 
     const role = roleOfSheet(table.sheet.name)
+    // Two capabilities in two domains can have one name. The columns of the group together tell which one it is.
     const keys = this.some.flatMap((l) => {
-      const own = this.names(l, first)
+      const own = groups[0].flatMap((x) => this.names(l, x))
       return own.length ? [own.map((n) => n.places[0]?.id ?? n.text).join('\n')] : []
     })
     const single = groups.length === 1 && groups[0].every((x) => fits.get(x)?.single)

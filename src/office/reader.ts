@@ -1,4 +1,4 @@
-import { columnKind, fromTable, slug } from '../model/table.js'
+import { codeOf, columnKind, fromTable, slug, upper as upperCode } from '../model/table.js'
 import type { KnownColumns, Row, TableNotes, TableOptions } from '../model/table.js'
 import type { ColumnReading, Reading, ReadingPlan, SheetReading, SheetUse } from '../model/reading.js'
 import { ModelError } from '../model/types.js'
@@ -92,33 +92,60 @@ export function findSheet(sheets: readonly Sheet[]): string | undefined {
   return bestSheet(lists)?.name ?? best
 }
 
+/** What a sheet tells about the capabilities: how deep its tree is, one path for each of them, and its other columns. */
+function treeIn(table: Table) {
+  const kinds = table.names.map(columnKind)
+  const levels = kinds.flatMap((k, x) => (k === 'level' ? [x] : []))
+  const ids = new Set(table.lines.flatMap((l) => l.cells[kinds.indexOf('id')] || []))
+  // An ID such as 1.2 gives a tree only when 1 is there too.
+  const coded =
+    [...ids].filter((id) => upperCode(id) !== id && ids.has(codeOf(upperCode(id)))).length > ids.size / 3
+  const paths = new Map<string, string>()
+  let above: string[] = []
+  let rows = 0
+  for (const { cells } of table.lines) {
+    const own = levels.map((x) => plain(cells[x]))
+    const deep = own.reduce((last, name, i) => (name ? i : last), -1)
+    if (deep < 0) continue
+    // A sheet often leaves a cell empty when it repeats the cell above it.
+    const first = own.findIndex(Boolean)
+    above = [...above.slice(0, first), ...own.slice(first, deep + 1)]
+    paths.set(above.join('/'), own[deep])
+    rows++
+  }
+  return {
+    depth: coded || kinds.includes('parent') ? Infinity : levels.length,
+    paths,
+    names: new Set(paths.values()),
+    once: paths.size >= rows * 0.8,
+    more: kinds.filter(
+      (k, x) => !['level', 'id', 'parent'].includes(k!) && table.lines.some((l) => l.cells[x]),
+    ).length,
+  }
+}
+
 /**
  * The sheet with the whole map, when this one has only facts about its capabilities. It names them too, one time each,
- * and it has the levels above them, or many more of them. A sheet with more columns is not always the map.
+ * and it has more levels, or more capabilities with fewer columns. The sheet with the most columns is not always the map.
  */
 function wholeMap(facts: Table, sheets: readonly Sheet[]): string | undefined {
-  const kinds = facts.names.map(columnKind)
-  const x = kinds.indexOf('level')
-  // More levels, a parent or an ID such as 1.2 give the facts a tree of their own.
-  const codes = kinds.flatMap((k, i) =>
-    k === 'id' ? facts.lines.filter((l) => /\d\.\d/.test(l.cells[i])) : [],
-  )
-  if (x < 0 || kinds.lastIndexOf('level') !== x || kinds.includes('parent') || codes.length)
-    return undefined
-  const { all: own } = namesOn(facts, x)
-  let most = own.size * 1.5
+  const own = treeIn(facts)
+  let best = own
   let found: string | undefined
   for (const s of sheets) {
-    const map = s === facts.sheet ? undefined : tableOf(s)
-    if (!map || matrixOf(map).length) continue
-    const levels = map.names.flatMap((n, i) => (columnKind(n) === 'level' ? [namesOn(map, i)] : []))
-    const { count, all } = levels.at(-1) ?? { count: 0, all: own }
-    if (all.size < count * 0.8 || [...own].filter((n) => all.has(n)).length < own.size * 0.8) continue
-    // Each level is a longer list of names than the one above it.
-    const higher = levels.length > 1 && levels.every((l, i) => !i || l.all.size > levels[i - 1].all.size)
-    if (!(higher ? all.size >= own.size * 0.8 : all.size >= most && !notMap.test(s.name))) continue
-    if (higher) return s.name
-    most = all.size
+    const table = s === facts.sheet ? undefined : tableOf(s)
+    if (!table || matrixOf(table).length) continue
+    const map = treeIn(table)
+    const both = [...own.names].filter((n) => map.names.has(n)).length
+    if (!map.once || !own.names.size || both < own.names.size * 0.8) continue
+    const deeper = map.depth > best.depth
+    const longer =
+      map.depth === best.depth &&
+      map.paths.size > best.paths.size &&
+      map.more < own.more &&
+      !notMap.test(s.name)
+    if (!deeper && !longer) continue
+    best = map
     found = s.name
   }
   return found

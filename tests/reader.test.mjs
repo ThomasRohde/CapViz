@@ -2028,6 +2028,62 @@ test('the sheet with the levels is the map, also when a sheet with facts has mor
   assert.equal(both.reading.sheets.find((s) => s.use === 'capabilities').name, 'Facts')
 })
 
+test('the full map wins over facts with the same levels, with IDs and with equal names', async () => {
+  const people = ['Bo', 'Ann', 'Kim', 'Lea']
+  // Two domains have a capability with the name Reporting.
+  const rows = [...'abcdefghijklmnop'].map((x, i) => ({
+    id: ((i % 3) + 1).toString() + '.' + (Math.floor(i / 3) + 1),
+    domain: ['Sales', 'Risk', 'People'][i % 3],
+    area: ['Sales', 'Risk', 'People'][i % 3] + (i < 9 ? ' core' : ' support'),
+    name: i === 4 || i === 14 ? 'Reporting' : 'Work ' + x,
+  }))
+  rows.sort((a, b) => a.id.localeCompare(b.id))
+  const maps = {
+    levels: [['Domain', 'Capability'], ...rows.map((r) => [r.domain, r.name])],
+    ids: [['ID', 'Domain', 'Capability'], ...rows.map((r) => [r.id, r.domain, r.name])],
+    three: [['Level 1', 'Level 2', 'Level 3'], ...rows.map((r) => [r.domain, r.area, r.name])],
+    empty: [
+      ['Domain', 'Capability'],
+      ...rows.map((r, i) => [rows[i - 1]?.domain === r.domain ? '' : r.domain, r.name]),
+    ],
+  }
+  const about = {
+    'domain and name': [['Domain', 'Capability'], (r) => [r.domain, r.name]],
+    'ID and name': [['ID', 'Capability'], (r) => [r.id, r.name]],
+  }
+  for (const [form, map] of Object.entries(maps))
+    for (const [by, [heads, key]] of Object.entries(about)) {
+      if (by === 'ID and name' && form !== 'ids') continue
+      // With all capabilities, and without the second Reporting and two others.
+      for (const left of [[], ['1.1', '3.5', '2.3']]) {
+        const known = rows.filter((r) => !left.includes(r.id)).reverse()
+        const facts = [
+          [...heads, 'Owner', 'Maturity (1-5)', 'Run cost (EUR k)', 'Comment'],
+          ...known.map((r, i) => [...key(r), people[i % 4], (i % 5) + 1, 10 + i, 'ok']),
+        ]
+        for (const sheets of [
+          [sheet('Map', map), sheet('Facts', facts)],
+          [sheet('Facts', facts), sheet('Map', map)],
+        ]) {
+          const what = [form, by, left.length, sheets[0].name].join(', ')
+          const { model } = await read(sheets)
+          const [cost, maturity] = ['cost', 'maturity'].map(
+            (role) => [...createAtlas(model).measures.values()].find((m) => m.role === role).id,
+          )
+          assert.equal(model.roots.length, 3, what)
+          assert.equal(leaves(model).length, 16, what)
+          for (const [i, r] of known.entries()) {
+            const n = leaves(model).find((x) => x.name === r.name && x.top === r.domain)
+            assert.deepEqual([n[maturity], n[cost]], [(i % 5) + 1, 10 + i], what + ', ' + r.name)
+          }
+          assert.equal(leaves(model).filter((n) => n[cost] !== undefined).length, known.length, what)
+          const units = Object.values(model.sets).find((s) => s.role === 'units')
+          assert.equal(units.items.flatMap((x) => x.capabilities).length, known.length, what)
+        }
+      }
+    }
+})
+
 test('the number of a row on a second sheet is no item', async () => {
   const main = [
     ['Domain', 'Capability', 'Maturity'],
