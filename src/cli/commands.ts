@@ -330,7 +330,7 @@ export const commands: readonly Command[] = [
         key: 'title',
         value: 'TEXT',
         many: true,
-        text: 'Your title: of the page, the cover of a deck, the one slide or the one picture. For one of more views: --title map="HEADLINE"',
+        text: 'Your title: of the page, the cover of a deck, the one slide or the one picture. For one of more views: --title map="HEADLINE". Without it, a slide has the answer of its picture',
       },
       {
         key: 'text',
