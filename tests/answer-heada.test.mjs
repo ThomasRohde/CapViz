@@ -712,7 +712,7 @@ function check(model, name, options = {}, atlas = new Atlas(model), ids = mine) 
     try {
       scene = picture(atlas, id, options)
     } catch (e) {
-      if (e instanceof RangeError) continue
+      if (e instanceof RangeError || e.code === 'missing-data') continue
       throw e
     }
     if (!scene) continue

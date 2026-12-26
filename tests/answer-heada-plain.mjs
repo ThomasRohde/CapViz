@@ -38,6 +38,25 @@ export class Own extends Plain {
     const inside = way.slice(start).find((x) => filled(x.raw[key]))
     return inside ?? way.slice(0, start).findLast((x) => filled(x.raw[key]))
   }
+  /**
+   * The items of a set. A capability at the lowest level has the owners that stand nearest to it: its own ones, or
+   * those of the first group above it that has some. A higher one has all owners of its lowest parts.
+   */
+  items(role) {
+    const [key, set] =
+      Object.entries(this.model.sets ?? {}).find(([key, s]) => s.role === role || key === role) ?? []
+    const found = super.items(role)
+    if (!set || (set.role ?? key) !== 'units') return found
+    const names = (i) => new Set((i.capabilities ?? []).map((c) => c.capability ?? c))
+    const named = new Set(found.flatMap((i) => [...names(i)]))
+    const near = (low) => this.way(low).findLast((n) => named.has(n.id))?.id
+    return found
+      .map((i) => {
+        const own = names(i)
+        return { ...i, nodes: this.leaves.filter((l) => this.lowest(l).some((x) => own.has(near(x)))) }
+      })
+      .filter((i) => i.nodes.length)
+  }
   /** One value for some capabilities together. */
   of(nodes, key) {
     const found = nodes.flatMap((n) =>
