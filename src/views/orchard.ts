@@ -1013,7 +1013,7 @@ function report(c: Context, fruits: readonly Fruit[], picks: readonly Fruit[]) {
       c.atlas,
       (picks.length === 1 ? `Pick ${names} first.` : `Pick these first: ${names}.`) +
         (some
-          ? ` ${picks.length === 1 ? 'It gives' : 'They give'} ${given}% of the value for ${taken}% of the effort.`
+          ? ` ${picks.length === 1 ? 'It gives' : 'They give'} ${given}% of the estimated value for ${taken}% of the effort.`
           : ''),
     ),
     picks.map((f) => f.node),

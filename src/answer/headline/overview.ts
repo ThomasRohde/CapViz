@@ -253,7 +253,7 @@ function urgent(t: Telling, s: Stock, again = false): Draft | undefined {
     .filter((x) => x.gap >= wide - 1e-9 && size.of(x.node)! >= from)
     .sort((x, y) => y.gap - x.gap || (size.of(y.node) ?? 0) - (size.of(x.node) ?? 0))
   if (again && !hot.length) return undefined
-  const p = s.part(hot.length, all.length, lost ? ' with a value' : '')
+  const p = s.part(hot.length, all.length, lost ? ' with all three values' : '')
   const far = `${stepLimit(now, wide)} or more below ${p.their} target`
   const nodes = hot.map((x) => x.node)
   return {
@@ -339,14 +339,17 @@ const periodic: Teller = (t) => {
   const shared = item.nodes.filter((n) => uses.get(n)!.length > 1)
   const things = itemsOf(set)
   const has = ['products', 'journeys'].includes(set.role ?? '') ? 'uses' : 'has'
+  // A capability is in a product, but it has an owner.
+  const owned = set.role === 'units'
+  const inside = (many: boolean) => (owned ? (many ? 'have' : 'has') : many ? 'are in' : 'is in')
   const also =
     items.length < 2
       ? ''
       : shared.length === 0
-        ? `, and none of them is in other ${things}`
+        ? `, and none of them ${inside(false)} other ${things}`
         : shared.length === item.nodes.length
-          ? `, and all of them are also in other ${things}`
-          : `, and ${whole(shared.length)} of them ${shared.length === 1 ? 'is' : 'are'} also in other ${things}`
+          ? `, and all of them ${owned ? 'also have' : 'are also in'} other ${things}`
+          : `, and ${whole(shared.length)} of them ${owned ? 'also ' + inside(shared.length > 1) : shared.length === 1 ? 'is also in' : 'are also in'} other ${things}`
   const others = (n: Node) =>
     uses
       .get(n)!
@@ -379,16 +382,16 @@ const periodic: Teller = (t) => {
       text:
         often.value === items.length
           ? most.length < 4
-            ? (name) =>
-                `${name.list(most)} ${most.length === 1 ? 'is' : 'are'} in ${every(items.length, things)}`
-            : () => `${s.part(most.length, s.leaves.length).text} are in ${every(items.length, things)}`
+            ? (name) => `${name.list(most)} ${inside(most.length > 1)} ${every(items.length, things)}`
+            : () =>
+                `${s.part(most.length, s.leaves.length).text} ${inside(true)} ${every(items.length, things)}`
           : most.length < 4
             ? (name) =>
                 s.before(
-                  `${name.list(most)} ${most.length === 1 ? 'is' : 'are'} in the most ${things}: ${often.value} of ${n}`,
+                  `${name.list(most)} ${inside(most.length > 1)} the most ${things}: ${often.value} of ${n}`,
                 )
             : () =>
-                `${s.part(most.length, s.leaves.length).text} are in ${often.value} of ${n} ${things}, and none is in more`,
+                `${s.part(most.length, s.leaves.length).text} ${inside(true)} ${often.value} of ${n} ${things}, and none ${inside(false)} more`,
       nodes: most,
       how:
         `The number of ${things} that have each of the ${s.many}. The highest number is ${often.value}.` +
@@ -402,7 +405,7 @@ const periodic: Teller = (t) => {
       text: () =>
         items.length === 1
           ? `${p.text} ${p.are} not in ${plain(item.name)}`
-          : `${p.text} ${p.are} in ${none(items.length, things)}`,
+          : `${p.text} ${owned ? p.have : p.are + ' in'} ${none(items.length, things)}`,
       nodes: free,
       how: `The ${s.many} that no item of ${set.label} has.` + s.notes(t),
       rows: free.map((node) => ({ node, values: [] })),

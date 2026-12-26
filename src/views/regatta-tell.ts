@@ -67,11 +67,16 @@ function project(c: Context, season: Season, gaps: readonly Part[], item: Item) 
 }
 
 /** The mean of all capabilities, and the mean target. */
-function means(c: Context, { fleet, digits }: Season) {
+function means(c: Context, season: Season) {
+  const { fleet, digits, parts } = season
   const m = c.measure('maturity'),
     t = c.measure('target')
   const text = (v: number) => t.text(v).replace(decimal(v), write(v, digits))
-  return { what: 'the mean ' + lower(m.label), now: text(fleet.now!), goal: text(fleet.goal!), text }
+  const both = parts.filter((p) => p.now !== undefined && p.goal !== undefined).length
+  // The mean of all known values is another number, so the sentence says of how many this one is.
+  const of =
+    both < parts.length ? ` of the ${count(both, 'capability')}${levelOf(season)} with both values` : ''
+  return { what: 'the mean ' + lower(m.label) + of, now: text(fleet.now!), goal: text(fleet.goal!), text }
 }
 
 /** The boats with the longest way in one sentence. Some boats can have the same one. */
@@ -236,8 +241,9 @@ function becalmed(c: Context, season: Season) {
     calm.map((d) => d.short),
     calm.length === 4 ? 4 : 3,
   )
+  const lost = season.parts.some((p) => p.now === undefined || p.goal === undefined)
   c.find(
-    `No project closes a gap in ${text}. All boats with a gap stand still there.`,
+    `No project closes a ${lost ? 'known ' : ''}gap in ${text}. All boats with a ${lost ? 'known ' : ''}gap stand still there.`,
     calm.flatMap((d) => d.leaves),
   )
 }

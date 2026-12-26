@@ -247,7 +247,14 @@ const first = {
     const all = ranges.filter((v) => v !== undefined)
     if (!all.length || ranges.length < 2) return
     const wide = all.filter((v) => v >= 0.36 * (m.domain[1] - m.domain[0]) - 1e-9).length
-    if (!wide) return assert.match(h.text, /no \w+( \w+)*( at level \d)? has large differences|the same/i)
+    if (!wide) {
+      // Without all values, nobody knows that there are no differences.
+      if (all.length < ranges.length) assert.match(h.text, /is known to have (large )?differences/i)
+      return assert.match(
+        h.text,
+        /no \w+( \w+)*( at level \d)? (has large|is known to have (large )?) ?differences|the same/i,
+      )
+    }
     part(h.text, wide, ranges.length, p, shown.groupNames)
     const most = /up to ([\d.]+)/.exec(h.text)
     if (most) near(Number(most[1]), top(all))

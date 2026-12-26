@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { checkHeadline, headlines } from '../dist/answers.js'
-import { draw, toSvg } from '../dist/capviz.js'
+import { readFileSync } from 'node:fs'
+import { draw, fromWorkbook, toSvg, views } from '../dist/capviz.js'
 
 // No sentence says more than the data. Each model here is small, so that a person can work out the true answer.
 
@@ -424,4 +425,71 @@ test('When the next owner has the same amount, the names are not an answer', () 
   assert.match(four(30), /2 of 4 owners have 67% of the cost: Ann and Bob/i)
   assert.doesNotMatch(four(40), /% of the cost: /)
   assert.match(four(40), /2 of 4 owners have 62% of the cost/i)
+})
+
+const sheet = (name, rows) => ({ name, rows: rows.map((r) => r.map(String)), texts: {} })
+
+/**
+ * A small workbook with all that made a wrong sentence before. 20 of the 48 values are missing, the importance is in
+ * words, Quotes has two owners, New price list ended in May, CRM is without support since March, and nothing says what
+ * a customer sees. These are the numbers for the sentences:
+ * - maturity: 7 known, 15 / 7 = 2.14. Target: 7 known, 25 / 7 = 3.57. Both: Pricing 2-4, Refunds 1-3, Repairs 4-4 and
+ *   Billing 1-3, so 3 gaps of 2, and means of 2 and 3.5. Only Billing has a project that still works: 2 becomes 2.5.
+ * - importance: 8 known, 4 of them High. In the balance of money and importance: 10.67, 8 and 8 of 26.67.
+ * - cost: 6 known, 95 in total: Sales 30, Service 23, Money 42. Ann has 20 and Dee has 42.
+ */
+const SMALL = [
+  sheet('Capabilities', [
+    ['Domain', 'Capability', 'Owner', 'Maturity', 'Target', 'Importance', 'Cost EUR m'],
+    ['Sales', 'Pricing', 'Ann', 2, 4, 'High', 10],
+    ['Sales', 'Quotes', 'Ann, Bob', 3, '', 'Medium', 20],
+    ['Sales', 'Orders', 'Bob', '', 4, 'High', ''],
+    ['Sales', 'Refunds', '', 1, 3, '', ''],
+    ['Service', 'Repairs', 'Cid', 4, 4, 'Low', ''],
+    ['Service', 'Returns', 'Cid', 2, '', '', 15],
+    ['Service', 'Advice', '', '', 3, 'High', 8],
+    ['Service', 'Visits', 'Cid', '', 4, '', ''],
+    ['Money', 'Billing', 'Dee', 1, 3, 'High', 30],
+    ['Money', 'Taxes', 'Dee', '', '', 'Low', 12],
+    ['Money', 'Credit', 'Ann', 2, '', 'Medium', ''],
+    ['Money', 'Audit', '', '', '', '', ''],
+  ]),
+  sheet('Dependencies', [
+    ['Capability', 'Depends on'],
+    ['Pricing', 'Quotes'],
+    ['Quotes', 'Orders'],
+    ['Orders', 'Billing'],
+    ['Billing', 'Credit'],
+    ['Repairs', 'Returns'],
+  ]),
+  sheet('Projects', [
+    ['Project', 'Start', 'End', 'Capabilities'],
+    ['New price list', '2026-01-10', '2026-05-31', 'Pricing'],
+    ['Repair desk', '2026-06-01', '2027-03-31', 'Repairs, Returns'],
+    ['One bill', '2027-01-01', '2027-06-30', 'Billing, Quotes'],
+  ]),
+  sheet('Applications', [
+    ['Application', 'End of support', 'Capabilities'],
+    ['CRM', '2026-03-31', 'Pricing, Quotes, Orders'],
+    ['Ledger', '2028-12-31', 'Orders, Billing, Taxes'],
+    ['Van app', '2027-05-31', 'Repairs, Visits'],
+  ]),
+]
+
+test('Each view says about a small untidy workbook what a person found in it', async () => {
+  const model = { ...(await fromWorkbook(SMALL)), asOf: '2026-11-15' }
+  const lines = []
+  for (const { id } of views) {
+    lines.push('== ' + id)
+    try {
+      const { heads, finds } = tell(model, id)
+      lines.push(...heads.map((h) => 'H ' + h), ...finds.map((f) => 'F ' + f))
+    } catch (error) {
+      assert.match(error.message, /needs more data/)
+      lines.push('- needs more data')
+    }
+  }
+  // A person compared each line of this text with the table above. When a line changes, compare it again.
+  const text = readFileSync(new URL('./files/claims.txt', import.meta.url), 'utf8')
+  assert.deepEqual(lines, text.trimEnd().split('\n'))
 })

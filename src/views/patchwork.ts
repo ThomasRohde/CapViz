@@ -18,7 +18,7 @@ import { count, decimal, defineView, list } from './view.js'
 import { groundOf } from '../scene/theme.js'
 import type { Node } from '../model/types.js'
 import type { Context } from './view.js'
-import { rowsOf } from './parts.js'
+import { lower, rowsOf } from './parts.js'
 
 /** The number of units for each visible capability. */
 function unitsIn(atlas: Atlas, set: string): Map<Node, number> {
@@ -227,6 +227,9 @@ function tellOwners(c: Context, set: string) {
     for (let n = atlas.full.find(node.id) ?? null; n; n = n.parent) if (groups.includes(n)) return true
     return false
   }
+  const { label } = atlas.sets.get(set)!
+  // The same word as in the headline: "owners", when the model calls them so.
+  const units = /s$/.test(label) ? lower(label) : 'units'
   const shared = sharedIn(atlas, set)
   const same = shared.map((s) => s.node)
   const patches = [...unitsIn(atlas, set)].filter(([, n]) => n > 1)
@@ -237,8 +240,8 @@ function tellOwners(c: Context, set: string) {
       atLevel(
         atlas,
         full.length === atlas.leaves.length && full.length > 1
-          ? `Each capability has work of ${most} units.`
-          : `The most units work in ${list(full.map((l) => l.short))}: ${most}${full.length > 1 ? ' in each' : ''}.`,
+          ? `Each capability has work of ${most} ${units}.`
+          : `The most ${units} work in ${list(full.map((l) => l.short))}: ${most}${full.length > 1 ? ' in each' : ''}.`,
       ),
       full,
     )
@@ -246,7 +249,7 @@ function tellOwners(c: Context, set: string) {
   if (top.length) {
     const plain = !isDeep(atlas) && top.every((n) => !n.children.length)
     c.find(
-      `${shared[0].units} units do the same work in ${count(top.length, 'capability')}${plain ? '' : levelOfAll(atlas, top)}: ` +
+      `${shared[0].units} ${units} do the same work in ${count(top.length, 'capability')}${plain ? '' : levelOfAll(atlas, top)}: ` +
         list(top.map((n) => n.short)) +
         '.',
       seen(top),
