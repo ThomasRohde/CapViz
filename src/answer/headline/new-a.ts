@@ -6,7 +6,7 @@ import type { Load, Loads } from '../../views/jugglers-load.js'
 import { loadOf } from '../../views/jugglers-plan.js'
 import { adds } from '../../views/jugglers-load.js'
 import { an, wordOf } from '../../views/jugglers-report.js'
-import { lower } from '../../views/parts.js'
+import { belowZero, lower } from '../../views/parts.js'
 import { equals } from '../../views/stadium-words.js'
 import { queue } from '../../views/stadium-need.js'
 import type { Mode, Seat } from '../../views/stadium-need.js'
@@ -278,7 +278,16 @@ const jugglers: Teller = (t) => {
 
   // The fewest owners that have half of the money. The owners of one capability share its money equally.
   const money = (): Draft | undefined => {
-    if (!m || !adds(m) || q.all.length < 4) return undefined
+    if (
+      !m ||
+      !adds(m) ||
+      q.all.length < 4 ||
+      belowZero(
+        q.parts.map((p) => p.node),
+        m,
+      )
+    )
+      return undefined
     const sumOf = sum(q.parts.map((p) => p.money ?? 0))
     const few: Load[] = []
     let got = 0
@@ -289,10 +298,17 @@ const jugglers: Teller = (t) => {
     }
     if (!(sumOf > 0) || got < sumOf / 2 || few.length > q.all.length / 2) return undefined
     const what = (s.known(m).length < all ? 'known ' : '') + lower(m.label)
+    const last = few[few.length - 1].size
+    const tie = q.all.some((l) => !few.includes(l) && Math.abs(l.size - last) < 1e-9)
     return {
       text: [
-        () =>
-          `${few.length === 1 ? 'one' : whole(few.length)} of ${whole(q.all.length)} ${words} ${few.length === 1 ? 'has' : 'have'} ${share(got, sumOf)} of the ${what}: ${names(few)}`,
+        // The next one can have the same amount, and then these names are no answer.
+        ...(tie
+          ? []
+          : [
+              () =>
+                `${few.length === 1 ? 'one' : whole(few.length)} of ${whole(q.all.length)} ${words} ${few.length === 1 ? 'has' : 'have'} ${share(got, sumOf)} of the ${what}: ${names(few)}`,
+            ]),
         () =>
           `${few.length === 1 ? 'one' : whole(few.length)} of ${whole(q.all.length)} ${words} ${few.length === 1 ? 'has' : 'have'} ${share(got, sumOf)} of the ${what}`,
       ],
@@ -746,11 +762,12 @@ const jigsaw: Teller = (t) => {
     return drafts(t, [
       {
         text: chosen
-          ? () => `each of the ${s.count(total)} has ${article(chosen.noun)}`
+          ? () =>
+              `${total === 1 ? `the only ${s.one}` : `each of the ${s.count(total)}`} has ${article(chosen.noun)}`
           : [
               () =>
-                `each of the ${s.count(total)} has ${every}${absent.length ? ' that the model uses' : ''}`,
-              () => `each of the ${s.count(total)} has ${every}`,
+                `${total === 1 ? `the only ${s.one}` : `each of the ${s.count(total)}`} has ${every}${absent.length ? ' that the model uses' : ''}`,
+              () => `${total === 1 ? `the only ${s.one}` : `each of the ${s.count(total)}`} has ${every}`,
             ],
         how,
       },

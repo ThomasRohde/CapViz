@@ -12,7 +12,7 @@ import { along, leaf, leafArea, ribbon, shaded, soft, spread, sweep, wood } from
 import type { Bud, Crown, Hung, Joint, Wood } from './autumn-tree.js'
 import { fallenLeaves, landings } from './autumn-ground.js'
 import { At, insideOf } from './inside.js'
-import { halo, lower } from './parts.js'
+import { belowZero, halo, lower } from './parts.js'
 import { count, decimal, defineView, list } from './view.js'
 import type { Context, Data } from './view.js'
 
@@ -972,7 +972,7 @@ function report(
     const open = leaves.length - hold.size
     c.find(
       `${shareOf(c.atlas, fallen.length)} ${one ? 'falls' : 'fall'} in this wind.` +
-        (priced(fallen)
+        (priced(fallen) && !belowZero(leaves, size)
           ? ` ${one ? 'It ' + has[0] : 'They ' + has[1]}${little ? ' only' : ''} ${share(cost(fallen), all)} of the ${priced(leaves) ? '' : 'known '}${what}.`
           : '') +
         (open

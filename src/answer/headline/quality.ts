@@ -126,12 +126,11 @@ const iris: Teller = (t) => {
   const { atlas } = t
   const meanNow = atlas.overall(now.measure),
     meanGoal = atlas.overall(target.measure)
-  // The same decimals as in the finding, so that a reader can take one number from the other.
+  // The same decimals as in the finding. The difference is rounded at its end: 2.834 and 3.96 differ by 1.13, not 1.12.
   const short = (v: number) => Number(v.toFixed(now.high - now.low <= 10 ? 2 : 0))
   const full = allLevels(atlas)
   const both = full.leaves.every((l) => (now.of(l) === undefined) === (target.of(l) === undefined))
-  const average =
-    !both || meanNow === undefined || meanGoal === undefined ? 0 : cell(short(meanGoal) - short(meanNow))!
+  const average = !both || meanNow === undefined || meanGoal === undefined ? 0 : short(meanGoal - meanNow)
   const text = (m: Bound, v: number) =>
     limit(m, short(v)).replace(exact(short(v)), v.toFixed(now.high - now.low <= 10 ? 2 : 0))
   const worst = domains.length > 1 && !flat(t) ? top(domains, (x) => x.gap) : undefined

@@ -325,3 +325,103 @@ test('A sentence is not true because CapViz wrote it', () => {
   assert.notEqual(verdict, 'true')
   assert.doesNotMatch(claims.map((c) => c.because).join(' '), /says the same/)
 })
+
+const row = (id, name, values) => ({ id, name, ...values })
+
+test('A difference of two means is rounded at its end', () => {
+  // The means are 8.48 / 3 = 2.8267 and 11.86 / 3 = 3.9533. The difference is 1.1267, and not 3.95 - 2.83 = 1.12.
+  const children = [
+    row('a', 'Pricing', { mat: 2.4, tgt: 3.86 }),
+    row('b', 'Quotes', { mat: 3.04, tgt: 4 }),
+    row('c', 'Orders', { mat: 3.04, tgt: 4 }),
+  ]
+  const { heads, finds } = tell({ measures, roots: [{ id: 'x', name: 'Sales', children }] }, 'iris')
+  assert.ok(
+    heads.includes('The mean maturity is 2.83, 1.13 points below the mean target of 3.95'),
+    heads.join('\n'),
+  )
+  assert.match(finds.join('\n'), /is 2\.83, and the mean target is 3\.95\. The difference is 1\.13\./)
+})
+
+/** Ann has 10 + x + 5, Bob has 30, and Cid has 15. With 15 for Quotes, Ann and Bob have the same: 30 of 75. */
+const purses = (x) => ({
+  measures,
+  roots: [
+    {
+      id: 'x',
+      name: 'Sales',
+      children: [
+        row('a', 'Pricing', { mat: 2, tgt: 4, cost: 10, imp: 5 }),
+        row('b', 'Quotes', { mat: 3, tgt: 4, cost: x, imp: 2 }),
+        row('c', 'Orders', { mat: 3, tgt: 4, cost: 30, imp: 3 }),
+      ],
+    },
+    {
+      id: 'y',
+      name: 'Service',
+      children: [
+        row('d', 'Repairs', { mat: 2, tgt: 4, cost: 15, imp: 1 }),
+        row('e', 'Returns', { mat: 3, tgt: 4, cost: 5, imp: 4 }),
+      ],
+    },
+  ],
+  sets: {
+    owners: {
+      label: 'Owners',
+      role: 'units',
+      items: [
+        { id: 'ann', name: 'Ann', capabilities: ['a', 'b', 'e'] },
+        { id: 'bob', name: 'Bob', capabilities: ['c'] },
+        { id: 'cid', name: 'Cid', capabilities: ['d'] },
+      ],
+    },
+  },
+})
+
+test('An amount below zero gives no part of the total', () => {
+  // 10 + 30 + 15 + 5 - 20 = 40, so Orders alone would be 75%, and all that are above zero would be 150%.
+  const views = ['relief', 'territory', 'balance', 'mobile', 'autumn', 'jugglers']
+  for (const view of views) {
+    const said = all(tell(purses(-20), view)).replaceAll('of the money above zero', '')
+    // The balance has only the amounts above zero: 30 of 60 is half of these.
+    assert.doesNotMatch(
+      view === 'balance' ? said.replace('takes 50%', '') : said,
+      /\d%|\bhalf\b/,
+      view + ': ' + said,
+    )
+  }
+  const pans = all(tell(purses(-20), 'balance'))
+  assert.match(pans, /1 of 5 capabilities takes 50% of the money above zero\./)
+  assert.match(pans, /The cost of 1 capability is 0 EUR m or less/)
+  assert.match(all(tell(purses(20), 'relief')), /\d%/)
+})
+
+test('One capability is not "each of the 1 capability"', () => {
+  const few = {
+    measures,
+    roots: [{ id: 'x', name: 'Sales', children: [row('a', 'Pricing', { mat: 2, tgt: 4, imp: 3 })] }],
+  }
+  const { heads } = tell(few, 'jigsaw')
+  assert.doesNotMatch(heads.join('\n'), /the 1 capability/)
+})
+
+test('When the next owner has the same amount, the names are not an answer', () => {
+  // Four owners with two capabilities each: 40, 40, 40 (or 30) and 10. Two of them have 80 of 130, or 80 of 120.
+  const four = (third) => {
+    const cost = [20, 20, 25, 15, third - 10, 10, 5, 5]
+    const people = ['Ann', 'Bob', 'Cid', 'Dee']
+    const children = cost.map((x, i) => row('n' + i, 'Work ' + i, { cost: x }))
+    const items = people.map((name, i) => ({
+      id: name,
+      name,
+      capabilities: ['n' + 2 * i, 'n' + (2 * i + 1)],
+    }))
+    const owners = { label: 'Owners', role: 'units', items }
+    return all(
+      tell({ measures, roots: [{ id: 'x', name: 'Sales', children }], sets: { owners } }, 'jugglers'),
+    )
+  }
+  assert.match(four(30), /2 of 4 owners have 67% of the cost: Ann and Bob/i)
+  assert.doesNotMatch(four(40), /% of the cost: /)
+  assert.match(four(40), /2 of 4 owners have 62% of the cost/i)
+})

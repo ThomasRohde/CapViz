@@ -1418,15 +1418,15 @@ const eyes: Teller = (t) => {
         own.length < dark.length
           ? fit(
               text(
-                `${own.length} of the ${dark.length} ${g.sure}gaps without a ${word} are in ${nameOf(atlas, d)}, the most of all`,
+                `${decimal(own.length)} of the ${decimal(dark.length)} ${g.sure}gaps without a ${word} are in ${nameOf(atlas, d)}, the most of all`,
                 true,
               ),
               text(
-                `${own.length} of the ${dark.length} ${g.sure}gaps without a ${word} are in ${nameOf(atlas, d)}`,
+                `${decimal(own.length)} of the ${decimal(dark.length)} ${g.sure}gaps without a ${word} are in ${nameOf(atlas, d)}`,
                 true,
               ),
             )
-          : text(`all ${dark.length} ${g.sure}gaps without a ${word} are in ${nameOf(atlas, d)}`),
+          : text(`all ${decimal(dark.length)} ${g.sure}gaps without a ${word} are in ${nameOf(atlas, d)}`),
         nodes(own),
         `Each row is a ${top[0]}, with the number of its ${noun[1]} that have a gap and no ${word}.${g.rule}`,
         ['Gaps'],

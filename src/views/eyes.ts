@@ -803,7 +803,7 @@ function tell(c: Context, { items, dark, calm, lit, waits, now }: Story) {
     .sort((a, b) => b.own.length - a.own.length)
   if (none.length > 3 && byDomain[0].own.length > (byDomain[1]?.own.length ?? 0))
     c.find(
-      byDomain[0].own.length +
+      decimal(byDomain[0].own.length) +
         ' of the ' +
         decimal(none.length) +
         ' gaps without a programme are in ' +

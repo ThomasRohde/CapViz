@@ -55,8 +55,9 @@ export const others = (n: number, [one, many]: Noun) => things(n, ['other ' + on
 export const all = (n: number, noun: Noun) => (n === 2 ? 'both ' + noun[1] : 'all ' + things(n, noun))
 /** `24 groups`, but `the 90 groups at level 2`, for the end of a part. */
 export const whole = (n: number, noun: Noun) => (/ at /.test(noun[1]) ? 'the ' : '') + things(n, noun)
-/** `none of the 8 groups`, but `neither of the 2 groups`. */
-export const none = (n: number, noun: Noun) => (n === 2 ? 'neither' : 'none') + ' of the ' + things(n, noun)
+/** `none of the 8 groups`, but `neither of the 2 groups`, and `no group` when there is one. */
+export const none = (n: number, noun: Noun) =>
+  n === 1 ? 'no ' + noun[0] : (n === 2 ? 'neither' : 'none') + ' of the ' + things(n, noun)
 /** `6 of 24 groups`, `6 of the 90 groups at level 2`, `all 24 groups`, `no group`, or `the only group`. */
 export const part = (n: number, of: number, noun: Noun) =>
   !n
