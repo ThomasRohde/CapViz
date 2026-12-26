@@ -361,9 +361,20 @@ export const ident =
   /(^|[^\p{L}])(cent(?:re|er)|kostenstelle|omkostningssted|account|konto|phone|telefon|zip|postcode|post code|code|nummer|nr|no|id)\.?$/iu
 export const comment =
   /(comments?|remarks?|notes?|kommentar(?:er|e)?|bemærkning(?:er)?|bemerkung(?:en)?|notiz(?:en)?|rationale|reason|explanation|evidence|begrundelse|begründung|url|link|e-?mail|source|kilde|quelle)$/i
-/** Words for one person in the name of a column, also when a role stands before it: `Risk owner`. */
-export const personal =
+/** Words for one person at the end of the name of a column, also when a role stands before it: `Risk owner`. */
+const oneName =
   /(^|[\s_-])(owners?|leads?|managers?|responsible|sponsors?|stewards?|contacts?|heads?|smes?|ejere?|leder|ansvarlige?|verantwortlicher?|leiter|eigentümer|inhaber|accountable|ansvarige?|ägare|eiere?|eigenaar|eigenaren|verantwoordelijken?|responsables?|propriétaires?|propietarios?|dueños?)$|^owned by$/i
+/** The same in more words: `Accountable person`, `Owner's name`, `Who answers for it`. */
+const inWords = [
+  /(^|[\s_-])(accountable|responsible|answerable|owning|ansvarlige?|ansvarige?|verantwortliche[nrs]?|zuständige[nrs]?)\s+(person|people|party|role|executive|exec|manager|director|leader|officer|unit|team|department|area|function|chef|leder|enhed|afdeling|stelle|einheit|abteilung|bereich)s?$/iu,
+  /(^|[\s_-])owner(['’]?s)?\s+(name|unit|team|department)$/iu,
+  /^who\s+(owns?|answers?|runs?|leads?|manages?|heads?|decides?|looks\s+after|takes\s+care|(is|are)\s+(the\s+)?(owners?|accountable|responsible|answerable|in\s+charge))(?!\p{L})/iu,
+  /^(hvem|wer|vem)\s+(ejer|eier|äger|leder|leitet|ansvarar|verantwortet|svarer\s+for|har\s+ansvaret?|(er|är|ist)\s+(ansvarlig|ansvarig|verantwortlich|zuständig))(?!\p{L})/iu,
+]
+/** True for the name of a column that tells who answers for something. */
+export const personal = {
+  test: (name: string) => oneName.test(name) || inWords.some((words) => words.test(name)),
+}
 /** True for a column that no level can be: a value, a person, a code or a comment. */
 const notLevel = (c: string) => other(c) || personal.test(c) || ident.test(c) || comment.test(c)
 /** A column that holds something about a capability, and not a name in the tree. */
@@ -663,7 +674,8 @@ export function fromTable(
   known?: KnownColumns,
 ): ModelInput {
   if (!given.length) throw new ModelError('empty-table', 'The table has no rows')
-  const { rows, measures: units } = readUnits(given)
+  // The columns that are known have their names and their units already.
+  const { rows, measures: units } = known ? { rows: given, measures: {} } : readUnits(given)
   const measures = { ...roles(rows, units), ...known?.measures }
   const about = {
     ...(options.name ? { name: options.name } : {}),

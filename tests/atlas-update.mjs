@@ -593,6 +593,85 @@ try {
   assert.match(await text(months, '.up-list'), /with the model and with its first version of \d+ \w+ \d+\./)
   await months.close()
 
+  // A group and its parts have new names. That is one question. While an old group stays beside a new one, the
+  // review says how much counts two times.
+  const names = await open()
+  const parts = (group, count, spend) =>
+    [
+      'planning',
+      'records',
+      'reporting',
+      'approval',
+      'control',
+      'archive',
+      'support',
+      'audit',
+      'follow-up',
+      'data',
+    ]
+      .slice(0, count)
+      .map((w, i) => [group + ' ' + w, spend + i, 1 + (i % 5)])
+  const money = (fees, sales) =>
+    fromTable(
+      [
+        ...parts(fees, 4, 100).map((r) => ['Invoicing', fees, ...r]),
+        ...[...'ABCD'].map((n, i) => ['Invoicing', 'Letters', 'Letter ' + n, 50 + i, 3]),
+        ...sales.map((r) => ['Sales', ...r]),
+        ...[...'ABCDEFGHIJKLMNOP'].map((n, i) => ['Safety', 'Rules', 'Rule ' + n, 20 + i, 2]),
+      ].map(([l1, l2, l3, spend, maturity]) => ({
+        L1: l1,
+        L2: l2,
+        L3: l3,
+        Cost: spend,
+        Maturity: maturity,
+      })),
+      { name: 'Ships' },
+    )
+  const old = parts('Offers', 10, 7).map((r) => ['Offers', ...r])
+  const fresh = 'Ask Win Lose Call Meet Plan Send Sign'
+    .split(' ')
+    .map((n, i) => ['Deals', n + ' a client', 4, 1 + i])
+  const ships = withIds(money('Demurrage', old))
+  await create(names, ships)
+  const newer = json('newer.json', money('Late return fees', fresh))
+  await file(names, newer)
+  await names.click('.up-way.first')
+  await review(names)
+  const asked = names.locator('.up-question')
+  assert.deepEqual((await asked.locator('.up-asked p').allTextContents()).sort(), [
+    'Is Late return fees in the file the same as Demurrage?',
+    'Offers is not in the file, with all that is in it.',
+  ])
+  const fees = asked.filter({ hasText: 'Late return fees' })
+  assert.match(await fees.textContent(), /apart from the name of the group: 4 of 4/)
+  assert.match(await fees.textContent(), /Yes, the sameIt has a new name, and 4 parts too/)
+  const twice = names.locator('.up-twice')
+  await names.waitForFunction(() => document.querySelector('.up-twice').textContent)
+  assert.equal(
+    await twice.textContent(),
+    'Offers is not in the file and stays, and Deals comes in beside it. If they are the same, up to 32 of Cost counts two times.',
+  )
+  await fees.locator('.up-pick').first().click()
+  assert.equal(await names.locator('.up-question').count(), 1)
+  await asked.locator('.up-pick').nth(1).click()
+  await names.waitForFunction(() => !document.querySelector('.up-twice').textContent)
+  assert.equal(await twice.isVisible(), false)
+  await names.click('#up-take')
+  await names.waitForSelector('#update pre')
+  assert.deepEqual(
+    await names.evaluate(() => {
+      const { full } = window.atlasApp.work.atlas
+      const cost = [...full.measures.values()].find((m) => m.role === 'cost')
+      return [
+        full.find('demurrage').name,
+        full.find('demurrage-records').name,
+        full.number(cost, full.find('sales')),
+      ]
+    }),
+    ['Late return fees', 'Late return fees records', 32],
+  )
+  await names.close()
+
   // The copy of another person. What it does not have is gone, and the answer tells if the user took it.
   const phone = await open({ viewport: { width: 390, height: 844 }, colorScheme: 'dark' })
   const both = {

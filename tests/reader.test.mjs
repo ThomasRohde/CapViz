@@ -2045,3 +2045,83 @@ test('a column with one number says so, and JSON without capabilities says what 
     await assert.rejects(openFile(text), { code: 'invalid-model', message: /no capability is in it/ })
   assert.equal((await openFile('[{"name":"Booking"}]')).model.roots.length, 1)
 })
+
+test('a target with a scale is one column, and the maturity of today stays the maturity', async () => {
+  const headings = [
+    ...['Maturity target 2028 (1-5)', 'Target maturity (1-5)', 'Desired maturity (1-5)', 'Target (1-5)'],
+    ...['Maturity (to-be) (1-5)', 'Maturity (target, 1-5)', 'Maturity (target)', 'Maturity goal (1-5)'],
+    ...[
+      'Wanted level (1-5)',
+      'Wanted in 2028 (1-5)',
+      'Mål (1-5)',
+      'How good in 2030 (1-5)',
+      'Maturity 2030 (0-4)',
+    ],
+  ]
+  for (const now of ['Maturity (1-5)', 'Maturity'])
+    for (const heading of headings) {
+      const rows = [
+        ['Domain', 'Capability', now, heading],
+        ...[...'ABCDEF'].map((n, i) => [i < 3 ? 'X' : 'Y', n, String(1 + (i % 3)), '4']),
+      ]
+      const atlas = createAtlas(await fromWorkbook([sheet('Map', rows)]))
+      const measures = [...atlas.measures.values()]
+      assert.deepEqual(measures.map((m) => m.role).sort(), ['maturity', 'target'], heading)
+      const [maturity, target] = ['maturity', 'target'].map((r) => measures.find((m) => m.role === r))
+      assert.equal(atlas.full.number(maturity, atlas.full.leaves[0]), 1, heading)
+      assert.equal(atlas.full.number(target, atlas.full.leaves[0]), 4, heading)
+    }
+})
+
+test('a heading with more words can tell who the owner is, and a heading that is not clear gives a question', async () => {
+  const persons = ['Anna Berg', 'Bo Lind', 'Anna Berg', 'Carla Diaz', 'Bo Lind', 'Dan Eck']
+  const read = async (heading, plan, more = []) => {
+    const rows = [
+      ['Domain', 'Capability', 'Maturity', heading, ...more],
+      ...persons.map((p, i) => [
+        i < 3 ? 'X' : 'Y',
+        'Part ' + i,
+        String(1 + (i % 3)),
+        p,
+        ...more.map(() => p),
+      ]),
+    ]
+    return openFile(new TextEncoder().encode(rows.map((r) => r.join(';')).join('\n')), {
+      name: 'a.csv',
+      plan,
+    })
+  }
+  const owners = ({ model }) =>
+    Object.values(model.sets ?? {}).find((s) => s.role === 'units')?.items.length
+  for (const heading of [
+    ...[
+      'Accountable person',
+      'Accountable executive',
+      'Who answers for it',
+      'Who owns it?',
+      "Owner's name",
+    ],
+    ...['Responsible department', 'Who is responsible', 'Hvem har ansvaret', 'Wer ist verantwortlich'],
+  ]) {
+    const opened = await read(heading)
+    assert.equal(owners(opened), 4, heading)
+    assert.deepEqual(opened.reading.questions, [], heading)
+  }
+  for (const heading of ['Executive', 'Contact person', 'Named person', 'Director']) {
+    const opened = await read(heading)
+    const [question, ...others] = opened.reading.questions
+    assert.equal(others.length, 0, heading)
+    assert.equal(question.weight, 'ask')
+    assert.equal(question.text, heading + ' has 4 names of persons, and no column has the owner')
+    assert.equal(owners(opened), 4, heading)
+    const words = await read(heading, { answers: { [question.id]: 'words' } })
+    assert.equal(owners(words), undefined, heading)
+    // With an owner in another column, there is nothing to ask.
+    assert.deepEqual((await read(heading, undefined, ['Owner'])).reading.questions, [], heading)
+  }
+  for (const heading of ['Who uses it', 'Assessed by', 'Person interviewed', 'Vendor', 'Main customer']) {
+    const opened = await read(heading)
+    assert.equal(owners(opened), undefined, heading)
+    assert.deepEqual(opened.reading.questions, [], heading)
+  }
+})

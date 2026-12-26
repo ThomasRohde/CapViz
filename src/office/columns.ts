@@ -29,6 +29,7 @@ import type { Moment, Order } from '../model/moments.js'
 import { arePeople, formsOf, namesIn, nobody } from './persons.js'
 import { cut, listed, many, number, topic } from './questions.js'
 import type { Questions } from './questions.js'
+import { headingOf } from '../model/units.js'
 import type { Heading } from '../model/units.js'
 
 /** What a column became. */
@@ -93,6 +94,12 @@ export interface Upper {
   examples: Question['examples']
 }
 
+/** Words for a person that do not say what the person does. */
+const someone =
+  /(^|[^\p{L}])(who|person|people|executive|director|officer|chief|vp|chair|chairman|champion|approver|decision[\s-]?maker|hvem|wer|vem|direktør|chef|ansprechpartner)([^\p{L}]|$)/iu
+/** A person who did something one time is not the owner. */
+const past =
+  /(^|[^\p{L}])((?!named)\p{L}+ed|by|uses?|users?|customers?|clients?|feels?|asks?|interview\p{L}*|review\p{L}*|assess\p{L}*|author|editor|af|von)([^\p{L}]|$)/iu
 const apart =
   /(^|[^\p{L}])(gap|delta|diff|difference|variance|trend|weight|rank|savings?|reduction|afvigelse|abweichung|lücke)([^\p{L}]|$)|\bper\s/iu
 const about = [
@@ -129,6 +136,16 @@ export const needed = [
 ]
 const dated =
   /date|dato|datum|review|start|end\b|ends|until|since|assessed|updated|frist|deadline|go-?live|expir|retire|stand\b|slut|beginn|ende\b/i
+const timeWords = new Set([
+  ...['wanted', 'desired', 'aspired', 'aspiration', 'ambition', 'future', 'goal', 'target', 'planned'],
+  ...['to', 'be', 'tobe', 'level', 'score', 'grade', 'rating', 'in', 'by', 'for', 'at', 'the', 'end', 'of'],
+])
+/** True for a name with nothing but the time in it, such as `Wanted in 2028` and `Desired level`. */
+const onlyTime = (name: string) =>
+  name
+    .toLowerCase()
+    .split(/[^\p{L}\d]+/u)
+    .every((w) => !w || timeWords.has(w) || /^20\d\d$/.test(w))
 /** What a heading means to a view: `maturity`, `cost` and so on. */
 export function roleOf(h: Heading): { role?: string; label?: string } {
   if (ident.test(h.base) || comment.test(h.base) || personal.test(h.base) || apart.test(h.base)) return {}
@@ -138,6 +155,7 @@ export function roleOf(h: Heading): { role?: string; label?: string } {
   if (role === 'maturity' && (h.when === 'target' || isLater(h.base))) return { role: 'target' }
   if (role === undefined && h.when === 'target' && /reifegrad|modenhed|mognad/i.test(h.base))
     return { role: 'target' }
+  if (h.scale && h.when === 'target' && onlyTime(h.base)) return { role: 'target' }
   return role ? { role } : {}
 }
 
@@ -227,10 +245,9 @@ export class Reader {
     const free = (k: string) =>
       !this.keys.has(k) && !['id', 'name', 'children', '__proto__', 'collapsed'].includes(k)
     const other = table.headings.some((o, i) => i !== x && o.text === h.base)
-    let key =
-      short && h.base !== name && !other && free(h.base) && !(h.when === 'target' && /[)\]]$/.test(name))
-        ? h.base
-        : name
+    // `Maturity (target)` without the word in brackets is only `Maturity`.
+    const target = h.when === 'target' && headingOf(h.base).when !== 'target'
+    let key = short && h.base !== name && !other && free(h.base) && !target ? h.base : name
     for (let k = 2; !free(key); k++) key = name + ' ' + k
     this.keys.add(key)
     return key
@@ -308,6 +325,7 @@ export class Reader {
           (!/accountable$/i.test(h.base) || arePeople(filled.map((c) => c.text)))) ||
         (!comment.test(h.base) && !ident.test(h.base) && areLists(filled.map((c) => c.text))))
     if (use ? use === 'items' : isList) return this.names(x, cells, base, wish)
+    if (!wish && this.owners(x, filled)) return this.names(x, cells, base, { use: 'items', role: 'units' })
     const typed = { ...base, role, label }
     if (use === 'number' || (!use && !comment.test(h.base) && !ident.test(h.base))) {
       const dates = use ? undefined : this.dates(x, cells, filled.length, typed, false)
@@ -320,6 +338,34 @@ export class Reader {
       if (dates) return dates
     }
     return this.words(x, cells, filled, typed, use)
+  }
+
+  /** Ask if a column with names of persons, such as `Executive`, tells who the owner is. */
+  private owners(x: number, filled: readonly Cell[]) {
+    const { ask, table } = this.scope
+    const h = table.headings[x]
+    if (!someone.test(h.base) || past.test(h.base) || comment.test(h.base) || ident.test(h.base))
+      return false
+    if (table.headings.some((o) => personal.test(o.base) || setRole(o.base) === 'units')) return false
+    const names = filled.map((c) => c.text)
+    if (!arePeople(names)) return false
+    const some = [...new Set(names)]
+    const chosen = ask.add(
+      {
+        id: this.id(h.base, 'owner'),
+        ...this.about(x),
+        weight: 'ask',
+        text: `${named(h)} has ${many(some.length, 'name of a person', 'names of persons')}, and no column has the owner`,
+        examples: some.slice(0, 5).map((from) => ({ from })),
+        count: filled.length,
+        choices: [
+          { id: 'owner', label: 'These persons are the owners' },
+          { id: 'words', label: 'They are something else' },
+        ],
+      },
+      'owner',
+    )
+    return chosen === 'owner'
   }
 
   /** A column with words: categories, or a text that no view needs. */

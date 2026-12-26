@@ -12,8 +12,10 @@ import {
 import type {
   Atlas,
   Edit,
+  Measure,
   ModelInput,
   Mounted,
+  CapabilityNode,
   PairAnswer,
   PlannedChange,
   PlanQuestion,
@@ -734,6 +736,7 @@ export class Update {
       const yes = (id: string) => () => this.answer([{ mine: id, theirs: q.theirs.id, same: true }])
       const where = place(q.theirs)
       const reasons = q.reasons.join('. ')
+      const parts = this.plan.changes.filter((c) => c.kind === 'renamed' && c.ask === q.key).length - 1
       if (q.others.length)
         return this.asking(
           q,
@@ -772,7 +775,11 @@ export class Update {
         this.pick(
           1,
           'Yes, the same',
-          list ? 'It gets the values' : 'It has a new name',
+          list
+            ? 'It gets the values'
+            : parts > 0
+              ? 'It has a new name, and ' + plural(parts, 'part') + ' too'
+              : 'It has a new name',
           () => false,
           yes(q.mine.id),
         ),
@@ -1865,6 +1872,7 @@ export class Update {
       ...this.about(),
       this.decisions(),
       this.unknown(),
+      el('p', { class: 'up-twice', role: 'status' }),
       el('table', { class: 'up-totals' }),
       place !== undefined &&
         el(
@@ -2079,6 +2087,8 @@ export class Update {
     const show = this.now
       .filter((t) => t.key === 'count' || t.sum || t.was || values.has(t.key))
       .slice(0, 7)
+    const twice = this.dialog.querySelector('.up-twice')
+    if (twice) twice.textContent = this.twice(atlas)
     const table = this.dialog.querySelector('.up-totals')
     table?.replaceChildren(
       el(
@@ -2125,6 +2135,61 @@ export class Update {
             : []
         }),
       ),
+    )
+  }
+
+  /**
+   * An old capability that stays beside a new one can be the same one with another name. Then its amounts count two
+   * times, and the user must know it before the update comes in.
+   */
+  private twice(atlas: Atlas) {
+    const { changes } = this.plan
+    const placeOf = (c: PlannedChange) => (c.edits[0]?.do === 'add' ? (c.edits[0].parent ?? '') : undefined)
+    const fresh = changes.filter((c) => c.kind === 'added' && this.taken.has(c.key))
+    const stay = new Set(
+      changes
+        .filter((c) => c.kind === 'removed' && c.by !== 'you' && !this.taken.has(c.key))
+        .map((c) => c.id),
+    )
+    const { full } = atlas
+    const leaves = (ids: Iterable<string>) => {
+      const out = new Set<CapabilityNode>()
+      for (const id of ids) for (const l of full.find(id)?.leaves ?? []) out.add(l)
+      return out
+    }
+    const tops = [...stay].filter((id) => !stay.has(this.mine.full.find(id)?.parent?.id ?? ''))
+    const places = new Set(tops.map((id) => this.mine.full.find(id)?.parent?.id ?? ''))
+    const beside = fresh.filter((c) => places.has(placeOf(c)!))
+    const near = new Set(beside.map(placeOf))
+    const old = tops.filter((id) => near.has(this.mine.full.find(id)?.parent?.id ?? ''))
+    if (!old.length) return ''
+    const kept = leaves(old),
+      come = leaves(beside.map((c) => c.id))
+    for (const l of kept) if (!stay.has(l.id)) kept.delete(l)
+    const sum = (m: Measure, list: Iterable<CapabilityNode>) =>
+      [...list].reduce((a, l) => a + Math.abs(full.number(m, l) ?? 0), 0)
+    const amounts = [...full.measures.values()]
+      .filter((m) => m.type === 'number' && m.aggregate === 'sum')
+      .sort((a, b) => Number(b.role === 'cost') - Number(a.role === 'cost'))
+      .flatMap((m) => {
+        const most = Math.min(sum(m, kept), sum(m, come))
+        return most > 0 ? [number(most) + (m.unit ? ' ' + m.unit : '') + ' of ' + m.label] : []
+      })
+      .slice(0, 2)
+    if (!amounts.length) return ''
+    const [a, b] = [old, beside].map((list) => list.length)
+    return (
+      (a === 1 ? this.mine.full.find(old[0])!.name + ' is' : number(a) + ' capabilities are') +
+      ' not in the file and ' +
+      (a === 1 ? 'stays' : 'stay') +
+      ', and ' +
+      (b === 1 ? beside[0].name + ' comes' : number(b) + ' new ones come') +
+      ' in beside ' +
+      (a === 1 ? 'it' : 'them') +
+      '. If they are the same, up to ' +
+      amounts.join(' and ') +
+      (amounts.length === 1 ? ' counts' : ' count') +
+      ' two times.'
     )
   }
 

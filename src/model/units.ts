@@ -78,10 +78,10 @@ export interface Heading {
 const now =
   /^(as[\s-]?is|current|currently|now|today|actual|baseline|ist|nu|nuværende|aktuell|heute|i dag)$/i
 const later =
-  /^(to[\s-]?be|target|targeted|goal|desired|future|ambition|soll|ziel|mål|ønsket|fremtidig|zukunft|planned)$/i
+  /^(to[\s-]?be|target|targeted|goal|desired|future|ambition|wanted|aspired|aspiration|soll|ziel|mål|ønsket|fremtidig|zukunft|planned)$/i
 /** The words in a longer heading that make it a target: `Target maturity`, `Maturity goal`, `Soll-Reifegrad`. */
 const laterWord =
-  /(^|[^\p{L}])(to[\s-]?be|target|goal|desired|future|ambition|soll|ziel|mål|ønsket|fremtidig)([^\p{L}]|$)|^(ziel|soll)\p{L}/iu
+  /(^|[^\p{L}])(to[\s-]?be|target|goal|desired|future|ambition|wanted|aspired|aspiration|soll|ziel|mål|ønsket|fremtidig)([^\p{L}]|$)|^(ziel|soll)\p{L}/iu
 const scaleWords = /^(?:scale\s*)?(\d+)\s*(?:-|–|to|\.\.|til|bis)\s*(\d+)$/i
 /** `1 = low, 5 = high` */
 const scaleEnds = /^(\d+)\s*=[^=]*[,;/]\s*(\d+)\s*=[^=]*$/

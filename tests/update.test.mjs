@@ -24,6 +24,12 @@ import {
 
 const read = (file) => withIds(JSON.parse(readFileSync('models/' + file, 'utf8')))
 const samples = readdirSync('models').filter((f) => f.endsWith('.json'))
+const leavesOf = (m) => {
+  const out = []
+  const visit = (n) => (n.children?.length ? n.children.forEach(visit) : out.push(n))
+  m.roots.forEach(visit)
+  return out
+}
 const freeze = (o) => {
   if (o && typeof o === 'object' && !Object.isFrozen(o)) {
     Object.freeze(o)
@@ -2008,5 +2014,130 @@ test('a new owner from a file does not change the owner whose id is the same wor
   assert.deepEqual(
     model.sets.owners.items.map((i) => [i.name, i.color, i.capabilities]),
     next.sets.owners.items.map((i) => [i.name, i.color, i.capabilities]),
+  )
+})
+
+test('a group with a new name is one question when the names of its parts changed with it', () => {
+  const words = ['planning', 'records', 'reporting', 'approval']
+  const group = (name, spend, list = words) =>
+    list.map((w, i) => ({
+      L1: 'Money',
+      L2: name,
+      L3: name + ' ' + w,
+      Cost: spend + i,
+      Maturity: 1 + (i % 4),
+    }))
+  const model = (...rows) =>
+    withIds(
+      fromTable([
+        ...rows.flat(),
+        { L1: 'Money', L2: 'Letters', L3: 'Send a letter', Cost: 9, Maturity: 3 },
+      ]),
+    )
+  const mine = model(group('Demurrage', 100), group('Surcharges', 200))
+  // The values can change too, because the names say enough.
+  const file = model(group('Late return fees', 107), group('Surcharges', 200))
+  const total = (m) => leavesOf(m).reduce((a, n) => a + (n.Cost ?? 0), 0)
+  for (const options of [{ base: mine }, {}]) {
+    const plan = planUpdate(mine, file, options)
+    assert.deepEqual(
+      plan.questions.map((q) => [q.kind, q.mine.name, q.theirs.name]),
+      [['pair', 'Demurrage', 'Late return fees']],
+    )
+    assert.ok(plan.questions[0].reasons.some((r) => /apart from the name of the group: 4 of 4/.test(r)))
+    // All that depends on the answer waits for it. Without an answer, nothing counts two times.
+    const waits = plan.changes.filter((c) => c.kind !== 'about')
+    assert.ok(waits.length >= 5 && waits.every((c) => c.ask === plan.questions[0].key && !c.take))
+    assert.equal(total(applyPlan(mine, plan)), total(mine))
+
+    const pair = { mine: 'demurrage', theirs: 'late-return-fees' }
+    const yes = planUpdate(mine, file, { ...options, pairs: [{ ...pair, same: true }] })
+    assert.equal(yes.questions.length, 0)
+    assert.deepEqual(
+      yes.changes.filter((c) => c.kind === 'renamed').map((c) => c.to),
+      ['Late return fees', ...words.map((w) => 'Late return fees ' + w)],
+    )
+    assert.equal(
+      yes.changes.some((c) => c.kind === 'added' || c.kind === 'removed'),
+      false,
+    )
+    const no = planUpdate(mine, file, { ...options, pairs: [{ ...pair, same: false }] })
+    assert.equal(no.questions.length, 0)
+    assert.deepEqual(
+      ['added', 'removed', 'renamed'].map((k) => no.changes.filter((c) => c.kind === k).length),
+      [5, 5, 0],
+    )
+    for (const plan of [yes, no]) assert.equal(total(applyPlan(mine, plan)), total(file))
+  }
+
+  // The names of the parts do not have the name of the group, but their values are the same.
+  const plain = (name, list) =>
+    list.map((n, i) => ({ L1: 'Money', L2: name, L3: n, Cost: 311 + 7 * i, Maturity: 1 + (i % 4) }))
+  const before = model(plain('Fees', ['Send bill', 'Take money', 'Chase']), group('Surcharges', 200))
+  const after = model(plain('Dues', ['Write invoice', 'Collect', 'Remind']), group('Surcharges', 200))
+  const asked = planUpdate(before, after, { base: before }).questions
+  assert.deepEqual(
+    asked.map((q) => [q.mine.name, q.theirs.name]),
+    [['Fees', 'Dues']],
+  )
+  assert.ok(asked[0].reasons.includes('3 of 3 parts have the same values'))
+
+  // Another group with other parts and other values is a new one, without a question.
+  const other = ['Hire a crane', 'Pay the driver', 'Clean the yard'].map((n, i) => ({
+    ...{ L1: 'Money', L2: 'Yard', L3: n, Cost: 40 + i, Maturity: 4 - i },
+  }))
+  const third = planUpdate(before, model(other, group('Surcharges', 200)), { base: before })
+  assert.deepEqual(third.questions, [])
+  assert.equal(third.changes.filter((c) => c.kind === 'removed').length, 4)
+})
+
+test('a small correction in the name of a group is not a question, also when its parts have it too', () => {
+  const words = ['planning', 'records', 'reporting', 'approval']
+  const model = (...names) =>
+    withIds(
+      fromTable(
+        names.flatMap((name, g) =>
+          words.map((w, i) => ({
+            L1: 'Yard',
+            L2: name,
+            L3: name + ' ' + w,
+            Cost: 100 * g + 7 * i,
+            Maturity: 1 + i,
+          })),
+        ),
+      ),
+    )
+  const mine = model('Refer plugs', 'Mooring crews', 'Yard slots')
+  const plan = planUpdate(mine, model('Reefer plugs', 'Mooring crews', 'Yard slots'), { base: mine })
+  assert.deepEqual(plan.questions, [])
+  assert.equal(plan.changes.length, 5)
+  assert.ok(plan.changes.every((c) => c.kind === 'renamed' && c.take))
+})
+
+test('when a group surely has a new name, its parts follow without a question', () => {
+  const at = (name, id) => ({
+    id,
+    name,
+    children: ['planning', 'records', 'approval'].map((w, i) => ({
+      id: id + i,
+      name: name + ' ' + w,
+      Cost: i + 1,
+    })),
+  })
+  const mine = {
+    name: 'M',
+    roots: [{ id: 'q', name: 'Top', children: [at('Vessel', 'x7'), at('Port', 'k2')] }],
+  }
+  const theirs = {
+    name: 'M',
+    roots: [{ id: 'q', name: 'Top', children: [at('Ship', 'x7'), at('Port', 'k2')] }],
+  }
+  // The file gives new ids to the parts.
+  theirs.roots[0].children[0].children.forEach((c, i) => (c.id = 'n9' + i))
+  const plan = planUpdate(mine, theirs, { base: mine })
+  assert.deepEqual(plan.questions, [])
+  assert.deepEqual(
+    plan.changes.map((c) => [c.kind, c.to]),
+    ['Ship', 'Ship planning', 'Ship records', 'Ship approval'].map((n) => ['renamed', n]),
   )
 })
