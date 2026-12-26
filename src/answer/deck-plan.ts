@@ -286,7 +286,7 @@ function noAnswer(model: Atlas, story: Story | undefined, parts: readonly Pick<P
 }
 
 /** The story of a deck. A deck from before `about` has the title of its story. */
-function storyOf({ about, title }: SavedDeck): Story | undefined {
+export function storyOf({ about, title }: SavedDeck): Story | undefined {
   if (about !== undefined) return stories.find((s) => s.id === about)
   const told = stories.find((s) => plain(s.title) === plain(title))
   return (

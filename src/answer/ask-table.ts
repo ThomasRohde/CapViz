@@ -404,6 +404,14 @@ function ranked(question: string, table: Table, way: 1 | -1, wanted: number): To
   else if (each) text = `${number(top.length)}${of} have ${what}: ${values[0]} each`
   else
     text = `The ${top.length} ${things.more} with ${what}${where} go from ${names[0]} with ${values[0]} to ${names.at(-1)} with ${values.at(-1)}`
+  // `How much do we spend on the ten most expensive capabilities?` is one number for all ten.
+  if (n > 1 && top.length === n && n < rows.length && a.kind === 'sum' && !byShare(things, a))
+    if (/\b(?:how much|total|sum|together|altogether|combined)\b/i.test(question)) {
+      const total = top.reduce((sum, r) => sum + r.v, 0)
+      const every = rows.reduce((sum, r) => sum + r.v, 0)
+      const which = n > 5 ? '' : ` (${join(names)})`
+      text = `The ${n} ${things.more} with ${what}${where} have ${a.says(round(total))} together, ${partText(total / every)} of the total of the ${counted(rows.length, things)}${which}`
+    }
   const on = top.map((r) => r.thing)
   const proof = proofOf({ ...table, rows })
   return {

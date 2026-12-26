@@ -7,7 +7,7 @@ import { makeTheme, pick } from '../scene/theme.js'
 import type { Param } from '../views/view.js'
 import { checkHeadline } from './check.js'
 import type { Page } from './deck-answer.js'
-import { answerOf } from './deck-plan.js'
+import { answerOf, storyOf } from './deck-plan.js'
 import { difference, newsFor, oldNumbers, repeats, successor } from './deck-same.js'
 import { levelAbove, levelSaid } from './deck-level.js'
 import { lost, partOf, pictureOf } from './deck-scene.js'
@@ -105,6 +105,8 @@ export function refreshDeck(
  * those of this data, as `refreshDeck` gives them. A deck that a person puts together has no answer of CapViz.
  */
 export function deckAnswer(deck: SavedDeck, atlas: Atlas, paper: Paper = slideSize): string | undefined {
+  // The pictures of a large model take a second or more, so CapViz draws them only for a deck that can have an answer.
+  if (!storyOf(deck) && !deck.slides.some((s) => s.answers)) return undefined
   const pages = deck.slides.flatMap((slide): Page[] => {
     if (lost(atlas.full, slide, paper)) return []
     const drawn = pictureOf(atlas.full, slide, paper)

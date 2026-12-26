@@ -184,6 +184,8 @@ export function leftOver(
       for (const x of [...own, n.text]) for (const w of split(x)) known.add(stem(w))
   }
   const values = numbers(text)
+  const named = (n: number) =>
+    n > 1 && rows.length >= n && rows.slice(0, n).every((r) => fact.text.includes(r.name))
   const today = atlas.today()
   const year = today ? Math.floor(today / 12) : undefined
   const all = spelled(question, full)
@@ -200,6 +202,12 @@ export function leftOver(
       const now = v === year && !/\b20\d\d\b/.test(columns.join(' '))
       // A domain is at level 1.
       if (v === 1 && all[i - 1] === 'level' && /\bdomains?\b/.test(fact.text)) return
+      // `The top 5 domains` are five names in the sentence.
+      if (
+        !/^(?:than|below|under|above|over|of|least|most|level|is|=|<|>)$/.test(all[i - 1] ?? '') &&
+        named(v)
+      )
+        return
       if (!values.some((x) => x === v || x * 1000 === v || x * 1e6 === v) && !now) out.push(w)
       return
     }

@@ -301,3 +301,27 @@ test('is this the first one of its kind? yes or no', () => {
   assert.match(text(`Is ${low.name} our weakest domain?`), new RegExp(`^Yes: ${low.name} has `))
   assert.match(text(`Is ${rest.at(-1).name} our weakest domain?`), new RegExp(`^No: ${low.name} has `))
 })
+
+test('a number of best or worst things gets this number of names, and a total of them is their sum', () => {
+  const domains = file.roots
+    .map((r) => ({ name: r.name, spend: sum(leaves.filter((l) => l.domain === r.name)) }))
+    .sort((a, b) => b.spend - a.spend)
+  for (const [question, n] of [
+    ['What are the top 3 domains by cost?', 3],
+    ['Which 4 domains cost the most?', 4],
+    ['Top 5 domains by yearly spend', 5],
+  ]) {
+    const said = text(question)
+    assert.ok(said, question)
+    domains.forEach((d, i) => assert.equal(said.includes(d.name), i < n, `${question} ${d.name}`))
+  }
+  const cheapest = text('What is the total cost of the 3 cheapest domains?')
+  assert.ok(near(numbers(cheapest)[1], sum(domains.slice(-3))), cheapest)
+  const top = [...leaves].sort((a, b) => b.spend - a.spend).slice(0, 10)
+  const ten = text('How much do we spend on the ten most expensive capabilities?')
+  assert.equal(numbers(ten)[0], 10)
+  assert.ok(near(numbers(ten)[1], sum(top)), ten)
+  // A number that chooses something else does not go away.
+  const weak = text('How many of the top 5 domains are weak?')
+  assert.equal(weak, undefined)
+})
