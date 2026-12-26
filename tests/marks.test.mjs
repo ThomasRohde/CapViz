@@ -201,6 +201,12 @@ test('the map can show the gap to the target', () => {
   const legend = ['Gap: target minus maturity', '0 (at the target or above)', '2 (far below)']
   for (const text of ['2', '0', '-0.5', ...legend, 'No target (2)', 'No maturity (1)'])
     assert.ok(shown.includes(text), text)
+  // A group can have both values, but in two parts. Then no value is missing, and there is still no gap.
+  const apart = 'Domain,Capability,Maturity,Target\nX,A,2,\nX,B,,4\nY,C,2,4\nZ,D,3,\nV,E,,3'
+  const groups = createAtlas(fromTable(parseTable(apart))).with({ level: 1 })
+  const words = texts(draw(groups, 'map', { params: { shows: 'gap' } }))
+  for (const text of ['No part with both values (1)', 'No target (1)', 'No maturity (1)'])
+    assert.ok(words.includes(text), text)
   // A cost has no target, so the map does not offer the choice.
   const cost = fromTable(parseTable('Capability,Cost,Target\nA,2,4\nB,3,4'))
   assert.ok(!('shows' in map(cost).values))

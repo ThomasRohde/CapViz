@@ -8,7 +8,7 @@ import { groundOf } from '../scene/theme.js'
 import { boxIn } from '../scene/voronoi.js'
 import { divideLand, island } from './land.js'
 import { belowZero, lower } from './parts.js'
-import { decimal, defineView, list } from './view.js'
+import { count, decimal, defineView, list } from './view.js'
 
 /** Move boxes that cover each other up and down until they are apart. They stay in the drawing. */
 function apart(boxes: Box[], width: number, height: number) {
@@ -65,8 +65,10 @@ export const territory = defineView({
     const total = leaves.reduce((a, l) => a + (m.of(l) ?? 0), 0)
     const names = domains.flatMap((d) => [...d.short.split(' '), m.text(m.of(d))])
     const need = Math.max(...names.map((t) => c.text.width(t, 14, 600))) + 40
+    // With very many countries, the sea has no room for their names, and only large ones have a name.
+    const crowd = c.crowded
     // In a narrow view, the names of the countries stand on the land.
-    const narrow = c.width < 560
+    const narrow = c.width < 560 || crowd
     const sideX = narrow ? 14 : clamp(need, Math.min(170, c.width * 0.13), c.width * 0.2),
       sideY = narrow ? 14 : Math.max(Math.min(54, c.height * 0.08), Math.min(46, c.height * 0.14))
     const k = Math.min(1, c.height / 700)
@@ -115,12 +117,14 @@ export const territory = defineView({
     )
     const big = narrow ? 12.5 : 14
     const plates = domains
-      .filter((d) => !shores.get(d)!.length)
-      .map((d) => {
+      .filter((d) => !shores.get(d)!.length && !(crowd && !d.children.length))
+      .flatMap((d) => {
         const text = m.text(m.of(d) ?? 0)
         const w =
           Math.max(c.text.width(d.short, big, 700), c.text.width(text, big - 1.5)) + (narrow ? 10 : 16)
-        const [x, y] = boxIn(land.get(d.id)!, w, 38) ?? centroid(land.get(d.id)!)
+        const at = boxIn(land.get(d.id)!, w, 38)
+        if (crowd && !at) return []
+        const [x, y] = at ?? centroid(land.get(d.id)!)
         return { d, text, box: { x: x - w / 2, y: y - 19, width: w, height: 38 } }
       })
     apart(
@@ -289,7 +293,8 @@ export const territory = defineView({
     const rank = leaves.map((l) => ({ l, v: m.of(l) ?? 0 })).sort((a, b) => b.v - a.v)
     const many = leaves.length >= 15
     const top = rank.slice(0, many ? 5 : 1)
-    const part = (v: number) => Math.round((v / total) * 100) + '%'
+    const part = (v: number) =>
+      v > 0 && v / total < 0.005 ? 'less than 1%' : Math.round((v / total) * 100) + '%'
     if (tone && leaves.length > 3) {
       const three = rank.slice(0, 3)
       c.find(
@@ -323,6 +328,14 @@ export const territory = defineView({
       c.find(
         c.findings.length ? most : atLevel(c.atlas, most),
         top.map((t) => t.l),
+      )
+    if (crowd && named.size < leaves.length)
+      c.find(
+        (named.size ? 'Only ' + named.size : 'None') +
+          ' of the ' +
+          count(leaves.length, 'capability') +
+          (named.size === 1 ? ' has' : ' have') +
+          ' room for a name on this page.',
       )
     // The land of a country is that of its parts, also when the domain has another number of its own.
     const ground = new Map(domains.map((d) => [d, 0]))

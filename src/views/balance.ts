@@ -506,9 +506,10 @@ function report(
     )
   const hidden = insideLacking(c, 'size')
   if (hidden) c.find(hidden)
+  const zero = m.text(0) + (free.some((l) => m.of(l)! < 0) ? ' or less' : '')
   if (free.length)
     c.find(
-      `The ${lower(m.label)} of ${count(free.length, 'capability')}${levelEnd(c.atlas)} is ${m.text(0)}${free.some((l) => (m.of(l) ?? 0) < 0) ? ' or less' : ''}, so the pans do not have ${free.length === 1 ? 'it' : 'them'}.`,
+      `The ${lower(m.label)} of ${count(free.length, 'capability')}${levelEnd(c.atlas)} is ${zero}, so the pans do not have ${free.length === 1 ? 'it' : 'them'}.`,
       free,
     )
 }
