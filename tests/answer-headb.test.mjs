@@ -188,43 +188,51 @@ const first = {
     assert.deepEqual([...h.nodes].sort(), best.map((l) => l.id).sort())
     assert.equal(h.proof.rows[0].values[0], most)
   },
-  contact(p, s, h) {
-    const word = linkWord(p)
-    if (
-      / have the most | no pair has more|^The strongest contact/.test(h.text.replace(/^In .*?, t/, 'T'))
-    ) {
-      const [a, b] = h.nodes.map((id) => p.all.get(id))
-      // A domain without groups stands for one itself.
-      const of = (l, x) => p.way(l).includes(x) || p.group(l) === x
-      const n = p
-        .links()
-        .filter((l) => (of(l.from, a) && of(l.to, b)) || (of(l.from, b) && of(l.to, a))).length
-      return assert.match(h.text, RegExp(`border: ${n}$| have ${n} |, with ${n} link`))
+  contact(p, s, h, list) {
+    // The links of the full model count, at each level of the picture.
+    const all = p.written()
+    const joins = (home, a, b) =>
+      all.filter((l) => {
+        const two = [home(l.from), home(l.to)]
+        return two.includes(a) && two.includes(b)
+      }).length
+    // The borders between two domains side by side, and the pairs of groups in different domains.
+    const seams = p.domains.slice(1).map((d, i) => ({ d, before: p.domains[i] }))
+    for (const s of seams) s.n = joins(p.domain, s.before, s.d)
+    // A link of a domain with groups is not a link of one of them.
+    const group = (n) => (p.domains.includes(n) && n.below.some(p.isGroup) ? undefined : p.group(n))
+    const pairs = new Map()
+    for (const l of all) {
+      const two = [group(l.from), group(l.to)]
+      if (!two[0] || !two[1] || p.domain(l.from) === p.domain(l.to)) continue
+      const key = two
+        .map((g) => g.id)
+        .sort()
+        .join('|')
+      pairs.set(key, (pairs.get(key) ?? 0) + 1)
     }
-    if (!/split| joins? /.test(h.text)) {
-      const across = p.links().filter((l) => p.domain(l.from) !== p.domain(l.to)).length
-      const total = p.links().length
+    const [least, most] = [Math.min, Math.max].map((f) => f(...seams.map((s) => s.n)))
+    for (const h of list) {
       const text = h.text.replace(' of the ', ' of ')
-      if (total > 1) says(text, across ? share(across, total, word, links(word)) : `no ${word}`)
-      return
+      if (/split|no link joins/.test(text)) {
+        const at = /o not split/.test(text) ? most : least
+        const found = seams.filter((s) => s.n === at)
+        assert.equal(found.length, 1, 'a tie has no single best or worst border')
+        assert.deepEqual(h.nodes, [found[0].before.id, found[0].d.id])
+        says(text, at ? manyLinks(at, 'link') : 'no link')
+        assert.equal(size(h), at)
+      } else if (/the most links/.test(text)) {
+        const n = top([...pairs.values()])
+        const equal = [...pairs.values()].filter((x) => x === n).length
+        assert.match(text, equal === 1 ? RegExp(`border: ${n}$`) : RegExp(`${equal} pairs .*: ${n} each$`))
+      } else {
+        const across = all.filter((l) => p.domain(l.from) !== p.domain(l.to)).length
+        if (all.length > 1) says(text, share(across, all.length, 'link', 'links'))
+      }
     }
-    const [a, b] = h.nodes.map((id) => p.all.get(id))
-    const between = p
-      .links()
-      .map((l) => [p.domain(l.from), p.domain(l.to)])
-      .filter(([x, y]) => (x === a && y === b) || (x === b && y === a)).length
-    says(h.text, between ? manyLinks(between, word) : `no ${word}`)
-    assert.equal(size(h), between)
-    // It never says that the split is easy when another border has fewer links.
-    const order = p.domains
-    const next = order.slice(1).map(
-      (d, i) =>
-        p.links().filter((l) => {
-          const pair = [p.domain(l.from), p.domain(l.to)]
-          return pair.includes(d) && pair.includes(order[i]) && d !== order[i]
-        }).length,
-    )
-    if (h.text.includes('easy to split')) assert.equal(between, Math.min(...next))
+    // What is there to say must be said.
+    if (seams.filter((s) => s.n === most).length === 1 && most > 2 && most > least)
+      assert.ok(list.some((h) => /o not split/.test(h.text)) || list[0].text.length > 90, 'no worst border')
   },
   shockwave(p, s, h) {
     const from = p.all.get(h.nodes[0])

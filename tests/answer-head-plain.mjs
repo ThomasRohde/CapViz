@@ -18,7 +18,7 @@ export function picture(atlas, id, options) {
   try {
     return draw(atlas, viewOf.get(id), options)
   } catch (e) {
-    if (/needs more data/.test(e.message)) return undefined
+    if (e.code === 'missing-data') return undefined
     throw e
   }
 }
@@ -158,6 +158,17 @@ export class Plain {
   /** The same capability in this tree, or the one above it that the picture shows. Undefined outside the part. */
   seen = (n) => this.way(this.all.get(n.id)).find((x) => this.shown.has(x))
   isInside = (n) => !this.focus || this.way(this.all.get(n.id)).includes(this.focus)
+  /** Each two capabilities or groups that the JSON joins with a link, once, with both ends in this part. */
+  written() {
+    const out = new Map()
+    for (const { from, to } of this.model.links ?? []) {
+      const [a, b] = [this.all.get(from), this.all.get(to)]
+      const here = (n) => n && this.domains.includes(this.way(n)[this.shift])
+      if (here(a) && here(b) && !this.way(a).includes(b) && !this.way(b).includes(a))
+        out.set(a.id + '>' + b.id, { from: a, to: b })
+    }
+    return [...out.values()]
+  }
   /** Each pair of leaves with a link, once, with the shortest delay. */
   links() {
     const out = new Map()

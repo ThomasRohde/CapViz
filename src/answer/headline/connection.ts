@@ -1,12 +1,13 @@
 import { duration, simulate } from '../../model/simulate.js'
 import type { Simulation } from '../../model/simulate.js'
 import { chainOf } from '../../model/chain.js'
-import { lowestIn } from '../../model/count.js'
+import { allLevels, lowestIn } from '../../model/count.js'
 import { supportOf } from '../../model/support.js'
 import type { Item, Link, Node } from '../../model/types.js'
 import { loopsOf, waitsAt, waitingAt, worksOf } from '../../views/clockwork-net.js'
 import { firstSplit, splitsOf } from '../../views/division-split.js'
 import { carryOf, depthsOf, supportFor, viewer as viewerOf } from '../../views/iceberg-depth.js'
+import { standsFor } from '../../views/inside.js'
 import { lower } from '../../views/parts.js'
 import { follow, teamsBy, tiesOf } from '../../views/pinball-table.js'
 import type { Run, Team } from '../../views/pinball-table.js'
@@ -58,6 +59,7 @@ import {
   part,
   partOf,
   plain,
+  rowId,
   rowName,
   topNoun,
 } from './words.js'
@@ -217,12 +219,13 @@ const between = (links: readonly Link[], home: (n: Node) => Node, a: Node, b: No
     return (x === a && y === b) || (x === b && y === a)
   })
 
-/** Where few links cross a border between two domains. The view finds the seam, and the headline counts its links. */
+/** Where few links cross a border between two domains, and where many do. It counts the links as the view does. */
 const contact: Teller = (t) => {
   const { atlas } = t
   const { domains } = atlas
-  // The links stand at their own level, and the picture can show a higher one.
-  const { links: all, home } = realOf(t)
+  // The links stand at their own level, and the picture can show a higher one. An end can be a group.
+  const all = allLevels(atlas).written
+  const home = (n: Node) => atlas.visible(n.id)!
   const domainOf = (n: Node) => home(n).domain
   const domain = topNoun(atlas)
   const Border = capital(domain[0])
@@ -230,114 +233,108 @@ const contact: Teller = (t) => {
   const columns = [`${Border} that needs it`, `${Border} that supplies it`, 'Delay (hours)']
   const rows = (list: readonly Link[]): ProofRow[] =>
     list.map((l) => ({
-      id: l.to.id,
+      id: rowId(l.to),
       name: `${rowName(atlas, l.to)} needs ${rowName(atlas, l.from)}`,
       values: [rowName(atlas, domainOf(l.to)), rowName(atlas, domainOf(l.from)), l.delay],
     }))
-  const note = ` ${aLink}${realNote(t)}`
-  const pairOf = (words: string) => {
-    const [a, b] = t.scene.findings.find((f) => f.text.includes(words))?.nodes ?? []
-    return a !== undefined && b !== undefined ? [a, b] : undefined
+  const higher = all.some(
+    (l) => home(l.from) !== atlas.find(l.from.id) || home(l.to) !== atlas.find(l.to.id),
+  )
+  const note = ` ${aLink}${higher ? ' The rows have the links at the level where the model has them.' : combinedNote(t)}`
+  const pair = (two: readonly Node[]) => join(namesOf(atlas, two))
+
+  const seams = domains
+    .slice(1)
+    .map((b, i) => ({ two: [domains[i], b], links: between(all, domainOf, domains[i], b) }))
+  const crossed = seams.map((s) => s.links.length)
+  const [least, most] = [Math.min(...crossed), Math.max(...crossed)]
+  // Between two domains with the same number of links as others, no single place is the best or the worst one.
+  const only = (n: number) => {
+    const some = seams.filter((s) => s.links.length === n)
+    return least < most && some.length === 1 ? some[0] : undefined
   }
-  const seam = (words: string) => {
-    const [a, b] = pairOf(words)?.map((id) => domains.find((d) => d.id === id)) ?? []
-    return a && b && { a, b, links: between(all, domainOf, a, b) }
-  }
-  const next = domains.slice(1).map((d, i) => between(all, domainOf, domains[i], d).length)
-  const best = seam('the best seam is between'),
-    worst = seam('The weakest seam is between')
-  const pair = (s: { a: Node; b: Node }) => join(namesOf(atlas, [s.a, s.b]))
-  const near = `The picture compares only the ${domain[1]} that stand side by side: how many links cross their border, and how strong they are.`
-  if (best && worst) {
-    const n = best.links.length
-    const only = n === Math.min(...next)
+  const near = `The picture compares only the ${domain[1]} that stand side by side: how many links cross their border.`
+  const best = only(least),
+    worst = only(most)
+  if (best)
     out.push(
       say(
-        !n
+        least
           ? fit(
-              told(t, `${pair(best)} are easy to split: no link joins them`, true),
-              told(t, `no link joins ${pair(best)}`),
-            )
-          : only && n < worst.links.length
-            ? fit(
-                told(
-                  t,
-                  `${pair(best)} are easy to split: only ${links(n)} ${one(n, 'joins', 'join')} them`,
-                  true,
-                ),
-                told(t, `${pair(best)} are easy to split: only ${links(n)}`, true),
-              )
-            : fit(
-                told(
-                  t,
-                  `a good place to split is between ${pair(best)}: ${links(n)} ${one(n, 'joins', 'join')} them`,
-                ),
-                told(t, `a good place to split is between ${pair(best)}: ${links(n)}`),
+              told(
+                t,
+                `${pair(best.two)} are easy to split: only ${links(least)} ${one(least, 'joins', 'join')} them`,
+                true,
               ),
-        [best.a, best.b],
-        `Each row is a link between the two. ${near} Here it is the lowest.${note}`,
+              told(t, `${pair(best.two)} are easy to split: only ${links(least)}`, true),
+            )
+          : fit(
+              told(t, `${pair(best.two)} are easy to split: no link joins them`, true),
+              told(t, `no link joins ${pair(best.two)}`),
+            ),
+        best.two,
+        `Each row is a link between the two. ${near} Here it is the lowest number.${note}`,
         columns,
         rows(best.links),
       ),
     )
-  }
   // One or two links are no reason to keep two parts together.
-  if (worst && best && worst.links.length > Math.max(2, best.links.length)) {
-    const n = worst.links.length
+  if (worst && most > 2)
     out.push(
       say(
         fit(
-          told(
-            t,
-            `do not split ${pair(worst)} without a plan: ${links(n)} ${one(n, 'joins', 'join')} them`,
-          ),
-          told(t, `do not split ${pair(worst)}: ${links(n)} ${one(n, 'joins', 'join')} them`),
-          told(t, `do not split ${pair(worst)}: ${links(n)}`),
+          told(t, `do not split ${pair(worst.two)} without a plan: ${links(most)} join them`),
+          told(t, `do not split ${pair(worst.two)}: ${links(most)} join them`),
+          told(t, `do not split ${pair(worst.two)}: ${links(most)}`),
         ),
-        [worst.a, worst.b],
-        `Each row is a link between the two. ${near} Here it is the highest.${note}`,
+        worst.two,
+        `Each row is a link between the two. ${near} Here it is the highest number.${note}`,
         columns,
         rows(worst.links),
       ),
     )
+  // A domain without groups stands for itself, and a link of a domain is not a link of one of its groups.
+  const groupOf = (n: Node) => {
+    const own = home(n)
+    return own.group !== own || own.depth > 1
+      ? own.group
+      : atlas.groups.find((g) => g.implicit && g.domain === own)
+  }
+  const pairs = new Map<string, { two: Node[]; links: Link[] }>()
+  for (const l of all) {
+    const two = [groupOf(l.from), groupOf(l.to)].sort((p, q) => (p?.index ?? 0) - (q?.index ?? 0))
+    const [a, b] = two
+    if (!a || !b || a.domain === b.domain) continue
+    const key = a.index + ' ' + b.index
+    const old = pairs.get(key) ?? { two: [a, b].map(standsFor), links: [] }
+    old.links.push(l)
+    pairs.set(key, old)
+  }
+  if (pairs.size) {
+    const { most: n, all: top } = tops([...pairs.values()], (p) => p.links.length)
+    const whole = top.every((p) => p.two.every((x) => x.depth === 1))
+    const nodes = [...new Set(top.flatMap((p) => p.two))]
+    const how = `Each row is a link between ${top.length === 1 ? 'the two' : 'two of these'}.${note}`
+    if (n > 1)
+      out.push(
+        say(
+          top.length === 1
+            ? fit(
+                told(t, `${pair(nodes)} have the most links across a ${domain[0]} border: ${n}`, true),
+                told(t, `${pair(nodes)} have the most links across a border: ${n}`, true),
+              )
+            : told(
+                t,
+                `${top.length} pairs of ${whole ? domain[1] : `${groupNoun(atlas)[1]} in different ${domain[1]}`} have the most links: ${n} each`,
+              ),
+          nodes,
+          how,
+          columns,
+          rows(top.flatMap((p) => p.links)),
+        ),
+      )
   }
   if (domains.length > 1) {
-    // The view finds the strongest pair of groups, and a domain without groups stands for itself.
-    const ids = pairOf('The strongest contact between two ')
-    const groupOf = (n: Node) => home(n).group
-    const [a, b] = ids?.map((id) => atlas.groups.find((g) => (g.implicit ? g.domain : g).id === id)) ?? []
-    if (a && b) {
-      const own = between(all, groupOf, a, b)
-      const n = own.length
-      const most = new Map<string, number>()
-      for (const l of all) {
-        const [x, y] = [groupOf(l.from), groupOf(l.to)]
-        if (x.domain === y.domain) continue
-        const key = [x.index, y.index].sort((p, q) => p - q).join(' ')
-        most.set(key, (most.get(key) ?? 0) + 1)
-      }
-      const [first, second = 0] = [...most.values()].sort((p, q) => q - p)
-      const names = pair({ a, b })
-      if (n > 1)
-        out.push(
-          say(
-            n === first && second < n
-              ? told(t, `${names} have the most links across a ${domain[0]} border: ${n}`, true)
-              : fit(
-                  told(
-                    t,
-                    `the strongest contact across a ${domain[0]} border is ${names}, with ${links(n)}`,
-                  ),
-                  told(t, `the strongest contact across a border: ${names}, ${links(n)}`),
-                  told(t, `${names} have ${links(n)} across a ${domain[0]} border`, true),
-                ),
-            [a, b],
-            `Each row is a link between the two. The picture compares the number of links and their strength with the size of the two.${note}`,
-            columns,
-            rows(own),
-          ),
-        )
-    }
     const crossing = all.filter((l) => domainOf(l.from) !== domainOf(l.to))
     const n = crossing.length
     if (n) {
