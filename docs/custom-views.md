@@ -148,6 +148,8 @@ A view can also hold all levels on one sheet, as the [deep map](views.md#deep-ma
 
 A channel with `kind: 'links'` can have `whole: true`. Then the view gets the links to and from other parts of the model too, also when the reader has opened only one part. When your picture has only the links inside that part, give the view `inner: true`. Then a finding tells how many links it does not show.
 
+A view with a links channel stops at the level where the model has its links, because below it nobody knows which part needs which other one. `atlas.lastLinked` is that level, `atlas.written` has the links as the model gives them, and `atlas.partners(node)` has the two sides of one capability. When your view follows each link itself, as the [outage](views.md#outage) does, give it `chained: true`. Then it can go deeper.
+
 ## Slow movement
 
 A part of a view can move slowly when nobody touches the view, such as a cloud or a leaf. `alive` gives the attributes for that:

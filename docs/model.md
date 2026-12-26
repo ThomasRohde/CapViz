@@ -141,13 +141,13 @@ A link tells that one capability needs another one. In a sheet, write the suppli
 { "links": [{ "from": "crew", "to": "boarding", "delay": 2 }] }
 ```
 
-`crew` and `boarding` are the ids of two capabilities. A link can also start or end at a group. Then it stands for all capabilities below that group. In [a simulation](library.md#simulate-a-failure) it stays one link: the group stops its customers when all of it is down.
+`crew` and `boarding` are the ids of two capabilities. A link can also start or end at a group. Then it stands for all capabilities below that group. The model does not say which part of the group it is about, so a view of links stops at the level where your model has them, and says so. In [a simulation](library.md#simulate-a-failure) it stays one link: the group stops its customers when all of it is down.
 
 The [contact map](views.md#contact-map), the [shock wave](views.md#shock-wave) and the [outage](views.md#outage) are three of the views that use links.
 
 ## Sets
 
-A set is a list of things that use or change capabilities. CapViz knows nine roles: `products`, `journeys`, `systems`, `programmes`, `units`, `goals`, `issues`, `risks` and `policies`. A unit is a part of the organisation, such as an owner or a team. A goal is a strategic goal, with the capabilities that it needs. An issue is a pain point. The [map](views.md#capability-map) shows the last three as signs on the boxes. You can also add sets of your own, and use them in [a view of your own](custom-views.md).
+A set is a list of things that use or change capabilities. CapViz knows nine roles: `products`, `journeys`, `systems`, `programmes`, `units`, `goals`, `issues`, `risks` and `policies`. A unit is a part of the organisation, such as an owner or a team. When you give owners at more than one level, the nearest one counts: the owner of a group is the owner of a part only when the part has none. A goal is a strategic goal, with the capabilities that it needs. An issue is a pain point. The [map](views.md#capability-map) shows the last three as signs on the boxes. You can also add sets of your own, and use them in [a view of your own](custom-views.md).
 
 ```json
 {
