@@ -1879,6 +1879,11 @@ class Planner {
     return out
   }
 
+  /** Two full states of one model, so each thing has the same id in both. */
+  private get states() {
+    return !!(this.options.exact && this.options.whole)
+  }
+
   /** A list of names on each capability, such as the owners. */
   private names(id: string, label: string, own: SetInput, theirs: SetInput, base?: SetInput) {
     // `Berg, Anna` and `Anna Berg` are one owner, so another way to write a name is not a change.
@@ -1932,7 +1937,12 @@ class Planner {
         name: itemName(partner),
         ...extra,
       }
-      this.facts(id, label, partner, { ...facts, ...(renamed && { name }) }, old)
+      // Two owners with one name are one owner, but not when the other state has two of them.
+      const two =
+        !!renamed &&
+        this.states &&
+        theirs.items.filter((i) => nameKey(itemName(i)) === nameKey(name)).length > 1
+      this.facts(id, label, partner, { ...facts, ...(renamed && { name }) }, old, {}, two)
     }
     const word = (n: string) => alias.get(n) ?? one.get(n) ?? n
     const canon = (names: readonly string[] | undefined) => [...new Set((names ?? []).map(word))]
@@ -2025,6 +2035,7 @@ class Planner {
     file: Record<string, unknown>,
     last: ItemInput | undefined,
     steps: { next?: Steps; clash?: boolean; back?: Steps } = {},
+    apart = false,
   ) {
     const had = own.capabilities ?? [],
       now = steps.next ?? had
@@ -2046,7 +2057,12 @@ class Planner {
           ...said(part.from, part.to),
           ...(caps ? this.stepsSaid(part.by === 'you' ? now : had, caps) : []),
         ],
-        edits: [{ do: 'item', set, item: itemKey(own), values: nulls(values) }],
+        edits: [
+          {
+            ...{ do: 'item', set, item: itemKey(own), values: nulls(values) },
+            ...(apart && own.id !== undefined && { apart }),
+          },
+        ],
         by: part.by,
       })
     }
@@ -2101,7 +2117,7 @@ class Planner {
       return true
     }
     // Two full states of one model have the same ids, so another id is another thing, also with the same name.
-    const states = this.options.exact && whole
+    const { states } = this
     const had = new Set((base ?? []).flatMap((b) => (b.id === undefined ? [] : [String(b.id)])))
     const apart = (a: ItemInput, b: ItemInput) =>
       states &&
@@ -2166,7 +2182,7 @@ class Planner {
       for (const f of fields)
         if (!empty(it[f])) facts[f] = it[f]
         else if (!whole && !empty(o[f])) none[f] = null
-      this.facts(id, label, o, facts, last, this.steps(o, it, last, role))
+      this.facts(id, label, o, facts, last, this.steps(o, it, last, role), states)
       if (Object.keys(none).length) {
         const of = (x: ItemInput) => Object.fromEntries(Object.keys(none).map((f) => [f, x[f]]))
         this.push(
@@ -2718,6 +2734,7 @@ export function planEdits(mine: ModelInput, plan: UpdatePlan, choice: UpdateChoi
   for (const e of [...renamed.values()]) {
     const all = get(mine.sets, e.set)?.items ?? []
     const wanted = nameKey(String(e.values!.name))
+    if (e.apart) continue
     const holder = all.find((i) => nameKey(itemName(i)) === wanted && itemKey(i) !== e.item)
     if (holder?.id === undefined || !renamed.has(key(e.set, String(holder.id)))) continue
     const free = { name: itemName(holder) + ' ' + String(holder.id) }
@@ -2780,7 +2797,10 @@ export interface Merged {
  */
 export function mergeModels(base: ModelInput, mine: ModelInput, theirs: ModelInput): Merged {
   const plan = planUpdate(mine, theirs, { base, exact: true, whole: true })
-  return { model: applyPlan(mine, plan), conflicts: plan.changes.filter((c) => c.by === 'both'), plan }
+  // When only one side changed, the result is that side, with each detail that the plan has no words for.
+  const [from, a, b] = [base, mine, theirs].map((m) => JSON.stringify(m))
+  const model = a === b || b === from ? mine : a === from ? theirs : applyPlan(mine, plan)
+  return { model, conflicts: plan.changes.filter((c) => c.by === 'both'), plan }
 }
 
 /**

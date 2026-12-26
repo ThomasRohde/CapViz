@@ -410,6 +410,12 @@ test('with the last file, the changes of the person stay and those of the file c
   }
 })
 
+/** The merge with only the plan. `mergeModels` takes the other side as it is when one side has no change. */
+const byPlan = (base, mine, theirs) => {
+  const plan = planUpdate(mine, theirs, { base, exact: true, whole: true })
+  return { model: applyPlan(mine, plan), conflicts: plan.changes.filter((c) => c.by === 'both'), plan }
+}
+
 test('two full states of one model become one, for example those of two people', () => {
   for (const file of samples) {
     const base = freeze(read(file))
@@ -634,8 +640,8 @@ test('two people change one model, and only what both changed needs a decision',
   assert.equal(all(model).length, 3088 + 1 + 2)
   assert.ok(plan.changes.every((c) => c.by !== 'you' || !c.take))
   // The other side gets the same model, and a merge with no change on one side takes the other side.
-  same(mergeModels(bankLater, bankLater, model).model, model, 'the other side')
-  assert.deepEqual(mergeModels(bank, mine, bank).model, mine)
+  same(byPlan(bankLater, bankLater, model).model, model, 'the other side')
+  assert.deepEqual(byPlan(bank, mine, bank).model, mine)
   assert.deepEqual(mergeModels(bank, mine, mine).conflicts, [])
 })
 
@@ -955,8 +961,8 @@ test('no change of a list, a link or a column goes without a word when two peopl
     createAtlas(model)
     merges++
     // A side without a change takes all of the other one.
-    assert.deepEqual(loose(mergeModels(base, base, b).model), theirs, 'only theirs, seed ' + seed)
-    assert.deepEqual(mergeModels(base, a, base).model, a, 'only mine, seed ' + seed)
+    assert.deepEqual(loose(byPlan(base, base, b).model), theirs, 'only theirs, seed ' + seed)
+    assert.deepEqual(byPlan(base, a, base).model, a, 'only mine, seed ' + seed)
     for (const k of new Set([...was.keys(), ...mine.keys(), ...theirs.keys()])) {
       const [o, m, t, n] = [was, mine, theirs, now].map((x) => x.get(k))
       const about = 'seed ' + seed + ', ' + k + ': ' + [o, m, t, n].join(' | ')
@@ -1229,7 +1235,7 @@ test('a file with the same unit in other words, or with a mistake, asks nothing 
     n.Maturity ? [{ do: 'set', id: n.id, values: { Maturity: n.Maturity * 2 } }] : [],
   )
   const later = applyEdits(base, [{ do: 'measure', id: 'Maturity', values: { domain: [1, 10] } }, ...ten])
-  const { model, plan } = mergeModels(base, base, later)
+  const { model, plan } = byPlan(base, base, later)
   assert.deepEqual(plan.questions, [])
   assert.deepEqual(model, later)
   assert.deepEqual(planUpdate(base, later, { exact: true }).questions, [])
@@ -1628,7 +1634,7 @@ test('a merge of two full states does not take one attribute for another because
     measures: { [key]: { label: 'Rating' } },
     roots: [{ id: 'a', name: 'Sales', [key]: value }],
   })
-  const { model, conflicts } = mergeModels(state('x', 1), state('x', 1), state('y', 2))
+  const { model, conflicts } = byPlan(state('x', 1), state('x', 1), state('y', 2))
   assert.deepEqual(
     [model.roots, model.measures, conflicts],
     [state('y', 2).roots, { y: { label: 'Rating' } }, []],
@@ -1655,7 +1661,7 @@ test('an owner who goes to another capability keeps the id and the colour, in ea
     [state('a', 'b'), state('b', 'a')],
     [state('a', 'b'), state('c', 'a')],
   ]) {
-    const { model, conflicts } = mergeModels(from, from, to)
+    const { model, conflicts } = byPlan(from, from, to)
     assert.deepEqual([model.sets, conflicts], [to.sets, []])
   }
   // An owner without a capability still goes away.
@@ -1687,7 +1693,7 @@ test('one person changes a step, and the other one takes it away: a decision', (
     assert.equal(conflicts.length, 1)
     assert.deepEqual(model.sets, mine.sets, 'the own state stays until the person decides')
   }
-  const { model, conflicts } = mergeModels(old, old, gone)
+  const { model, conflicts } = byPlan(old, old, gone)
   assert.deepEqual([model.sets, conflicts], [gone.sets, []])
 })
 
@@ -1759,7 +1765,7 @@ test('one person changes a step, and the other one takes its capability away: a 
     assert.ok(conflicts.some((c) => c.says?.includes('SAP in Systems: Cost: 10 to 20')))
     assert.deepEqual(model, mine, 'the own state stays until the person decides')
   }
-  const { model, conflicts } = mergeModels(old, old, gone)
+  const { model, conflicts } = byPlan(old, old, gone)
   assert.deepEqual([model, conflicts], [gone, []])
 })
 
@@ -1777,7 +1783,42 @@ test('one person clears a value, and the other one takes the capability away: a 
     const { model, conflicts } = mergeModels(old, mine, theirs)
     assert.deepEqual([model, conflicts.map((c) => c.id)], [mine, ['a']])
   }
-  assert.deepEqual(mergeModels(old, old, gone).conflicts, [])
+  assert.deepEqual(byPlan(old, old, gone).conflicts, [])
+})
+
+test('two systems with one name stay two, and an id goes before a name', () => {
+  const state = (...items) => ({
+    roots: [
+      { id: 'a', name: 'Alpha' },
+      { id: 'b', name: 'Beta' },
+    ],
+    sets: { systems: { role: 'systems', label: 'Systems', items } },
+  })
+  const x = { id: 'x', name: 'CRM', cost: 1, capabilities: ['a'] }
+  const y = { id: 'y', name: 'CRM', cost: 2, capabilities: ['b'] }
+  const old = state(x, y)
+  const next = state(x, { ...y, cost: 7, capabilities: ['a', 'b'] })
+  for (const [mine, theirs] of [
+    [old, next],
+    [next, old],
+  ])
+    assert.deepEqual(mergeModels(old, mine, theirs).model.sets, next.sets)
+  const [first] = applyEdits(old, [{ do: 'item', set: 'systems', item: 'y', values: { cost: 5 } }]).sets
+    .systems.items
+  assert.deepEqual(first, x)
+  // A capability with one of the two keeps it.
+  const listed = applyEdits(old, [{ do: 'list', set: 'systems', id: 'b', names: ['CRM'] }])
+  assert.deepEqual(listed.sets, old.sets)
+  // A new name that exists makes one system of two, but not with `apart`.
+  const other = state({ ...x, name: 'SAP' }, y)
+  const rename = { do: 'item', set: 'systems', item: 'x', values: { name: 'CRM' } }
+  assert.equal(applyEdits(other, [rename]).sets.systems.items.length, 1)
+  assert.deepEqual(applyEdits(other, [{ ...rename, apart: true }]).sets, old.sets)
+  // The name of the first one is the id of the second one.
+  const odd = state({ ...x, name: 'y' }, { ...y, name: 'ERP' })
+  const [, second] = applyEdits(odd, [{ do: 'item', set: 'systems', item: 'y', values: { cost: 5 } }]).sets
+    .systems.items
+  assert.equal(second.cost, 5)
 })
 
 test('a merge gives the same answer from both sides, for each pair of changes', () => {
@@ -1850,6 +1891,9 @@ test('a merge gives the same answer from both sides, for each pair of changes', 
     'sap: no value': (m) => delete sap(m).cost,
     'sap: new value': (m) => (sap(m).note = 'x'),
     'sap: name': (m) => (sap(m).name = 'SAP 4'),
+    'sap: name of another one': (m) => (sap(m).name = 'CRM'),
+    'sap: name that is the id of another one': (m) => (sap(m).name = 't'),
+    'crm: value': (m) => (m.sets.systems.items[1].cost = 2),
     'sap: step': (m) => (sap(m).capabilities[0].cost = 5),
     'sap: step without a value': (m) => (sap(m).capabilities[0] = 'a'),
     'sap: one step less': (m) => sap(m).capabilities.shift(),
@@ -1858,6 +1902,9 @@ test('a merge gives the same answer from both sides, for each pair of changes', 
     'ann: colour': (m) => (ann(m).color = '#00ff00'),
     'ann: no colour': (m) => delete ann(m).color,
     'ann: name': (m) => (ann(m).name = 'Anna'),
+    'ann: name of another one': (m) => (ann(m).name = 'Bo'),
+    'bo: colour': (m) => (m.sets.owners.items[1].color = '#ffff00'),
+    'bo: one more': (m) => m.sets.owners.items[1].capabilities.push('a'),
     'ann: one less': (m) => ann(m).capabilities.shift(),
     'ann: one more': (m) => ann(m).capabilities.push('c'),
     'ann: removed': (m) => m.sets.owners.items.shift(),
@@ -1921,5 +1968,31 @@ test('a merge gives the same answer from both sides, for each pair of changes', 
       if (x[0] === y[0] && x[0] !== 'other' && (x[1] === 'removed') !== (y[1] === 'removed'))
         assert.ok(open, pair)
     }
+  }
+})
+
+test('a merge gives exactly the other side when one side has no change', () => {
+  const state = (x, name = 'Sales') => ({
+    sets: {
+      owners: {
+        label: 'Owner',
+        role: 'units',
+        items: [
+          { id: 'x', name: x, color: '#aa0000', capabilities: ['a'] },
+          { id: 'y', name: 'Bo', color: '#0000aa', capabilities: ['b'] },
+        ],
+      },
+    },
+    roots: [
+      { id: 'a', name },
+      { id: 'b', name: 'Care' },
+    ],
+  })
+  // Two owners that now have one name, and one more space in a name: the plan sees one owner and no new name.
+  for (const next of [state('Bo'), state('Ann', 'Sales ')]) {
+    const old = state('Ann')
+    assert.deepEqual(mergeModels(old, old, next).model, next)
+    assert.deepEqual(mergeModels(old, next, old).model, next)
+    assert.deepEqual(mergeModels(old, old, next).conflicts, [])
   }
 })

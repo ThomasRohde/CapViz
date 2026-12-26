@@ -2056,10 +2056,10 @@ export class Editor {
     }
   }
   /** Move or merge. The sum of an amount can be in another place after it, so the user reads the new numbers. */
-  private arrangeAs(edits: readonly Edit[], label: string, said = '') {
+  private arrangeAs(edits: readonly Edit[], label: string, said = '', hint = '') {
     const before = this.sheet!
     if (!this.change(edits, label)) return false
-    this.say([said, amounts(before, this.sheet!)].filter(Boolean).join('. '))
+    this.say([said, amounts(before, this.sheet!, edits)].filter(Boolean).join('. '), hint)
     return true
   }
   /** Say what happened. On a phone, the undo of the page is far above the list, so the message has one too. */
@@ -2241,7 +2241,12 @@ export class Editor {
     this.mark()
     this.focus()
   }
-  private move(ids: ReadonlySet<string>, parent: string | null, before: string | null = null) {
+  private move(
+    ids: ReadonlySet<string>,
+    parent: string | null,
+    before: string | null = null,
+    tell = false,
+  ) {
     const sheet = this.sheet!
     const edits = moveTo(sheet, ids, parent, before)
     if (!edits.length) return this.focus()
@@ -2251,7 +2256,8 @@ export class Editor {
     const label = 'Move ' + called(list) + (same ? ' in ' : ' to ') + to
     if (parent) this.opened.add(parent)
     this.safe(edits.length, label)
-    this.arrangeAs(edits, label)
+    if (tell) this.arrangeAs(edits, label, label.replace('Move', 'Moved'), '. Undo takes it back')
+    else this.arrangeAs(edits, label)
     this.after()
   }
   private askMove() {
@@ -2337,7 +2343,7 @@ export class Editor {
     if (next) this.put(next, this.col)
     if (this.change(edits, label))
       this.say(
-        [label.replace('Remove', 'Removed'), amounts(sheet, this.sheet!)].filter(Boolean).join('. '),
+        [label.replace('Remove', 'Removed'), amounts(sheet, this.sheet!, edits)].filter(Boolean).join('. '),
         '. Undo brings it back',
       )
     if (this.sheet!.blank) {
@@ -2737,13 +2743,8 @@ export class Editor {
         const list = tops(sheet, ids)
         // A part of a domain goes inside the domain that the user selects, and not beside it.
         const inside = list.every((x) => x.depth === n.depth + 1)
-        this.move(ids, inside ? n.id : parent, inside ? null : (sheet.kids(parent)[at]?.id ?? null))
+        this.move(ids, inside ? n.id : parent, inside ? null : (sheet.kids(parent)[at]?.id ?? null), true)
         this.pick(list.map((x) => x.id))
-        const to = inside ? n : n.parent
-        this.say(
-          'Moved ' + called(list) + ' to ' + (to ? short(to.name) : 'level 1'),
-          '. Undo takes it back',
-        )
         return this.after()
       }
       if (this.copied && same(this.copied) && this.copied.ids.every((id) => sheet.order.has(id))) {

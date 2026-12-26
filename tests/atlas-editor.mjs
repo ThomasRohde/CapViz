@@ -345,6 +345,14 @@ try {
     await keys('Control+v')
     assert.equal(await total(), 123)
     await undo(/^Paste Customer strategy with 3 capabilities inside$/)
+    // A copy has the links of its row, and one undo takes them back too.
+    const links = () => page.evaluate(() => window.atlasApp.work.atlas.input.links.length)
+    const before = await links()
+    await cell('Pricing management').click()
+    await keys('Control+c', 'Control+v')
+    assert.ok((await links()) > before)
+    await undo(/^Paste Pricing management/)
+    assert.equal(await links(), before)
 
     // All rows go to a spreadsheet and back. One value changed there, and only this one changes here: a calculated
     // value of a group does not become its own value.

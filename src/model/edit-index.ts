@@ -174,9 +174,9 @@ export class SetEdit {
     else all.set(s, [i])
   }
   /** The first item of some. */
-  private first(...sets: (ReadonlySet<Slot> | undefined)[]) {
+  private first(set: Iterable<Slot> = []) {
     let best: Slot | undefined
-    for (const set of sets) for (const s of set ?? []) if (!best || s.order < best.order) best = s
+    for (const s of set) if (!best || s.order < best.order) best = s
     return best
   }
   /** An item loses a capability. When it was the last one, an item that is only a name goes. */
@@ -212,12 +212,14 @@ export class SetEdit {
     this.changed = true
     const wanted = new Map(names.map((n) => [word(n), n.trim()] as const).filter(([k]) => k))
     const keep = new Set<Slot>()
+    const has = this.at.get(id)
     for (const key of [...wanted.keys()]) {
-      const s = this.first(this.words.get(key))
-      if (s) {
-        keep.add(s)
-        wanted.delete(key)
-      }
+      // Of two items with the same name, the one that the capability has already stays.
+      const all = [...(this.words.get(key) ?? [])]
+      const own = all.filter((s) => has?.has(s))
+      const other = own.length ? undefined : this.first(all)
+      for (const s of other ? [other] : own) keep.add(s)
+      if (all.length) wanted.delete(key)
     }
     for (const s of [...(this.at.get(id)?.keys() ?? [])]) if (!keep.has(s)) this.drop(id, s)
     for (const s of keep)
@@ -233,9 +235,10 @@ export class SetEdit {
       this.enter({ id: key, name, capabilities: [id] }, this.slots.length)
     }
   }
-  /** Change an item, or remove it. Two items with the same name become one. */
-  item(which: string, values: Readonly<Record<string, unknown>> | null) {
-    const s = this.first(this.ids.get(which), this.names.get(which))
+  /** Change an item, or remove it. A new name that another item has makes one item of two, but not with `apart`. */
+  item(which: string, values: Readonly<Record<string, unknown>> | null, apart = false) {
+    // An id is exact. The name of one item can be the id of another one.
+    const s = this.first(this.ids.get(which)) ?? this.first(this.names.get(which))
     if (!s) return false
     const old = s.done()
     const gone = this.empty.has(s)
@@ -243,7 +246,7 @@ export class SetEdit {
     if (!values) return true
     const next = patch(old, values)
     if (!next.name) next.name = old.name
-    const twin = next.name && this.first(this.words.get(word(next.name)))
+    const twin = !apart && values.name ? this.first(this.words.get(word(next.name))) : undefined
     if (!twin || this.empty.has(twin)) {
       if (twin) this.leave(twin)
       const slot = this.enter(next, s.order)
