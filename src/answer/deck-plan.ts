@@ -306,10 +306,12 @@ export function answerOf(deck: SavedDeck, atlas: Atlas, pages: readonly Page[]):
   return text && /[.?!] \p{Lu}/u.test(text) && !/[.?!]$/.test(text) ? text + '.' : text
 }
 function answerIn(deck: SavedDeck, atlas: Atlas, pages: readonly Page[]): string | undefined {
-  const direct = pages.find((p) => p.slide.answers)
-  if (direct) return direct.title
   const story = storyOf(deck)
-  if (!story) return undefined
+  if (!story) {
+    // A slide of another deck can have the mark too, and it answers another question.
+    const question = plain(deck.about ?? deck.title)
+    return pages.find(({ slide }) => slide.answers && plain(slide.asked ?? question) === question)?.title
+  }
   const model = atlas.full
   const focus = deck.slides[0]?.focus
   const part = partOf(model, { view: 'map', focus })

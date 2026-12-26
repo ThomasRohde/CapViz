@@ -18,7 +18,7 @@ Atlas shows one model in all views, in your browser. You need no code and no acc
 
 ## Questions and answers
 
-Above each view is a headline: the first thing that the data says. **See the rows** opens the capabilities behind it, with their values and the way to the number. **Change the headline** shows the other true sentences, and you can write your own. Atlas compares your own sentence with the data, and tells you when the data says something else.
+Above each view is a headline: the first thing that the data says. **See the rows** opens the capabilities behind it, with their values and the way to the number. **Change the headline** shows the other true sentences, and you can write your own. Atlas compares your own sentence with the data, and tells you when the data says something else. Your sentence stays when you update the model. When Atlas now has another sentence for the same picture, **Look** stands beside yours, with the difference.
 
 | You write                         | You get                                                                                     |
 | --------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -26,6 +26,10 @@ Above each view is a headline: the first thing that the data says. **See the row
 | _weak and important ones of Anna_ | The list, with a ring on each result in the view. **Save as Excel** takes the list with you |
 | _payment proc_                    | The capability with that name, on any level                                                 |
 | _a deck for the board_            | A complete deck that you can change                                                         |
+
+You can leave something out: _weak capabilities outside Payments_, or _how many capabilities does Anna not own_. When you ask two questions in one, Atlas answers the first one and names the other one.
+
+A picture is sometimes only near to your question. Then the line above the headline says so: **Near to your question. Not used: “March”.** A number never comes with such a line, because Atlas gives a number only when it uses all your words.
 
 When a filter finds 60 capabilities or fewer, the map has only these, in their domains, and you can read each name. **Only these 11** changes between this map and the complete map with rings. A number in a ring tells how many of the found ones are inside that box.
 

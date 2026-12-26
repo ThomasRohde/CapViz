@@ -11,6 +11,9 @@ type Library = Awaited<ReturnType<typeof answers>>
 interface Choice {
   nth?: number
   own?: string
+  /** What CapViz said when the person wrote the own words, and the level of the picture then. */
+  said?: string
+  level?: number | string
 }
 
 let now = { headline: '', own: false }
@@ -22,8 +25,13 @@ export const current = () => {
   return now
 }
 /** The headline that the next picture must have, because a person chose this answer. */
-let promised: { text: string; own: boolean } | null = null
-export const promise = (text: string, own = false) => void (promised = { text, own })
+let promised: { text: string; own: boolean; asked?: Opened } | null = null
+/** The question of a person that opened a picture, and its second part when the answer is only for the first one. */
+interface Opened {
+  question: string
+  rest?: string
+}
+export const promise = (text: string, own = false, asked?: Opened) => void (promised = { text, own, asked })
 
 /** Show the rows of the headline that the picture on the screen has now. */
 let prove: (() => void) | undefined
@@ -48,14 +56,14 @@ function kept(): Record<string, Choices> {
 /** A file can have other things in this place. */
 const isChoice = (v: unknown): v is Choice =>
   isObject(v) &&
-  (v.own === undefined || typeof v.own === 'string') &&
+  [v.own, v.said].every((s) => s === undefined || typeof s === 'string') &&
   (v.nth === undefined || typeof v.nth === 'number')
 /** On a phone, the page scrolls and a headline can be as high as it needs. */
 const narrow = matchMedia('(max-width: 860px)')
 /** The sizes of a headline, the largest one first. The first one that fits its place is good. */
 const sizes = [30, 28, 26, 24, 22, 21, 20, 19, 18, 17, 16]
 
-function icon(verdict: Checked['verdict']) {
+function icon(verdict: Checked['verdict'] | 'look') {
   return el('i', { class: 'verdict ' + verdict, 'aria-hidden': 'true' })
 }
 const verdicts = {
@@ -63,6 +71,11 @@ const verdicts = {
   false: 'The data says something else.',
   unknown: 'CapViz cannot check this.',
 }
+/** The level that a picture has. A window of another size can show another one, with another headline. */
+const levelOf = ({ atlas }: Scene) => atlas.options.level ?? 'all'
+/** The settings of a picture that are not the usual ones. The usual ones change with the data, and nobody chose them. */
+const chosenIn = ({ params, values }: Scene) =>
+  params.flatMap((p) => (values[p.key] === p.default ? [] : [[p.key, values[p.key]]]))
 
 /** The answer above the picture. A person can take another one, write an own one, and see where it comes from. */
 class Heading {
@@ -103,6 +116,8 @@ class Heading {
   private wanted = false
   private list: readonly Headline[] = []
   private key = ''
+  /** The question of the person, and the picture that it opened. */
+  private asked: (Opened & { key: string }) | null = null
   /** The choices in this tab, for each model and each picture. */
   private readonly tab = kept()
   /** The choices that the model had at the last look. Another tab can write new ones. */
@@ -219,6 +234,20 @@ class Heading {
     // The last choice stands at the end, and the oldest ones go when there are too many.
     this.keep([...Object.entries(rest), ...(choice && lasting ? [[this.key, choice] as const] : [])])
   }
+  /** Own words, with what CapViz says now. After new data, the person hears when CapViz says something else. */
+  private words(own: string): Choice {
+    const { scene, list } = this
+    const { own: old, said, nth = 0 } = this.choice
+    // The picture can have more than one headline, and the person read this one.
+    const read = (old === undefined ? list[nth] : list.find((h) => h.text === said)) ?? list[0]
+    return { own, ...(read && scene && { said: read.text, level: levelOf(scene) }) }
+  }
+  /** What a person must hear about own words that were written for older data. */
+  private get news(): string | undefined {
+    const { scene, list, choice } = this
+    if (choice.said === undefined || !scene || !answersNow() || levelOf(scene) !== choice.level) return
+    return this.library.newsOf(choice.said, list, scene.atlas)
+  }
   private keep(all: readonly (readonly [string, Choice])[]) {
     this.known = all.length ? Object.fromEntries(all.slice(-most)) : undefined
     this.stage.work.extra.set(place, this.known)
@@ -235,7 +264,6 @@ class Heading {
   private show() {
     const { scene, look } = this.stage
     const start = performance.now()
-    this.scene = scene
     const key = scene
       ? JSON.stringify([
           look.view,
@@ -243,20 +271,23 @@ class Heading {
           this.stage.level,
           look.where,
           look.asked,
-          scene.values,
-          scene.support.encoding,
+          chosenIn(scene),
+          look.encode ?? {},
         ])
       : ''
+    // The words in the field belong to the picture before this one.
     if (key !== this.key) this.writer?.end(true)
+    this.scene = scene
     this.key = key
     this.list = scene ? this.told(scene) : []
     this.cost = performance.now() - start
-    const { text, own } = promised ?? {}
+    const { text, own, asked } = promised ?? {}
+    if (promised) this.asked = asked ? { ...asked, key } : null
     // Words that wait for a picture without data belong to no other picture.
     promised = null
     if (text !== undefined && scene) {
       const nth = this.list.findIndex((h) => h.text === text)
-      if (own) this.choose({ own: text })
+      if (own) this.choose(this.words(text))
       // The own words of a person stay.
       else if (nth >= 0 && this.choice.own === undefined) this.choose(nth ? { nth } : null, false)
     }
@@ -295,13 +326,18 @@ class Heading {
         : (told?.text ?? scene.view.question)
     now = { headline: scene ? text : '', own }
     if (own && !answersNow()) void answers().then(() => this.draw())
+    this.near(told)
     const checked = own ? answersNow()?.checkHeadline(text, scene) : undefined
     this.text.replaceChildren(...(checked ? marked(text, checked.claims) : [text]))
     this.mark.hidden = !checked
     if (checked) {
       const because = checked.claims.find((c) => c.verdict === checked.verdict)?.because
-      const words = [verdicts[checked.verdict], checked.verdict === 'false' && because ? because : '']
-      this.mark.replaceChildren(icon(checked.verdict))
+      const news = checked.verdict === 'false' ? undefined : this.news
+      const words = news
+        ? [news]
+        : [verdicts[checked.verdict], checked.verdict === 'false' && because ? because : '']
+      this.mark.replaceChildren(icon(news ? 'look' : checked.verdict), news ? 'Look' : '')
+      this.mark.classList.toggle('look', !!news)
       this.mark.title = words.join(' ').trim()
       this.mark.setAttribute('aria-label', 'Your own headline. ' + this.mark.title)
     }
@@ -313,6 +349,25 @@ class Heading {
       else this.rows.close()
     }
     this.wanted = false
+  }
+
+  /** The words of the question that this picture does not use. They stay as long as the picture that the question opened. */
+  private near(told: Headline | undefined) {
+    const { asked, key, stage } = this
+    const place = get('near')
+    const open = told && asked?.key === key
+    if (open && !answersNow()) void answers().then(() => this.draw())
+    // A number has all words of the question, and a picture is sometimes only near to it.
+    const all = asked?.rest || stage.look.asked
+    const words = open && !all && answersNow()?.notUsed(asked.question, told, stage.look, stage.atlas)
+    const text = words
+      ? `Near to your question. Not used: “${words}”.`
+      : open && asked.rest
+        ? `The first part of your question. Not answered: “${asked.rest}”`
+        : ''
+    if (place.textContent === text) return
+    place.textContent = place.title = text
+    this.fold()
   }
 
   /** Give the headline the largest letters that fit. The place has one height, so that the picture stays. */
@@ -340,7 +395,12 @@ class Heading {
     const wide =
       narrow.matches ||
       (reads.childElementCount > 1 &&
-        get('question').offsetWidth + get('title').offsetWidth + reads.offsetWidth + 40 > head.clientWidth)
+        get('question').offsetWidth +
+          get('near').offsetWidth +
+          get('title').offsetWidth +
+          reads.offsetWidth +
+          40 >
+          head.clientWidth)
     head.classList.toggle('folded', wide)
   }
   private readonly data = el(
@@ -401,13 +461,14 @@ class Heading {
       text: this.text.textContent!,
       list: () => this.list.slice(0, others + 1).map((h) => h.text),
       check: (text) => this.library.checkHeadline(text, this.scene!),
+      news: () => (this.choice.own === undefined ? undefined : this.news),
       end: (text) => {
         this.writer = null
         this.box.classList.remove('writing')
         this.line.hidden = false
         if (text !== undefined) {
           const nth = this.list.findIndex((h) => h.text === text)
-          this.choose(nth === 0 || !text ? null : nth > 0 ? { nth } : { own: text })
+          this.choose(nth === 0 || !text ? null : nth > 0 ? { nth } : this.words(text))
           this.draw()
         }
       },
@@ -435,6 +496,8 @@ interface WriterActions {
   /** The headlines that a person can take. */
   list(): string[]
   check(text: string): Checked
+  /** What changed in the data after a person wrote these words. */
+  news(): string | undefined
   /** Without a text, the headline stays as it was. */
   end(text?: string): void
 }
@@ -601,9 +664,16 @@ class Writer {
           : verdict === 'unknown'
             ? open.slice(0, 1).map((c) => c.because !== verdicts.unknown && el('p', {}, c.because))
             : []
+    const news = verdict !== 'false' && text === this.act.text ? this.act.news() : undefined
+    const sign = news ? 'look' : verdict
     this.said.hidden = false
-    this.said.className = 'said ' + verdict
-    this.said.replaceChildren(icon(verdict), el('div', {}, el('b', {}, verdicts[verdict]), ...lines))
+    this.said.className = 'said ' + sign
+    this.said.replaceChildren(
+      icon(sign),
+      news
+        ? el('div', {}, el('b', {}, 'The data changed after you wrote this.'), el('p', {}, news))
+        : el('div', {}, el('b', {}, verdicts[verdict]), ...lines),
+    )
   }
 
   private readonly key = (e: KeyboardEvent) => {
@@ -620,7 +690,8 @@ class Writer {
     if (e.relatedTarget instanceof Node && this.box.contains(e.relatedTarget)) return
     // A click on a place without a focus, such as the panel itself, is not the end.
     setTimeout(() => {
-      if (!this.box.contains(document.activeElement) && document.hasFocus()) this.end(true)
+      if (!this.box.contains(document.activeElement) && document.hasFocus())
+        this.end(this.words !== this.act.text)
     })
   }
 }

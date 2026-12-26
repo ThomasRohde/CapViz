@@ -4,10 +4,12 @@ import { money } from './ask-sentence.js'
 import { gapOf, lowestOf, measured, writtenIn } from './ask-things.js'
 import type { Amount } from './ask-things.js'
 import { isQuiet, split, stem } from './ask-words.js'
-import { inside } from './filter-columns.js'
+import { inside, maybeColumn } from './filter-columns.js'
+import { sizeIn } from './filter-order.js'
+import { asWritten, withUnit } from './filter-read.js'
 import { amongIn, filterOf, find, wordsToFilter } from './filter.js'
 import { listed, many, number, partText } from './say.js'
-import type { Fact, Filter, ProofRow } from './types.js'
+import type { Condition, Fact, Filter, ProofRow } from './types.js'
 
 // `How much money is in unimportant capabilities?` is an amount and a choice. The words up to a small word such as `in`
 // ask for the amount, and the words after it are a filter. Each word belongs to one of the two, or there is no fact:
@@ -19,6 +21,8 @@ const frame =
 const links = new Set(
   'in on to into of for by from at across with that which where inside goes tied'.split(' '),
 )
+/** These words leave something out, so they are a part of the choice. */
+const leaves = new Set('without outside except excluding not besides ignoring'.split(' '))
 const asksMean =
   /\b(?:average|mean|typical|how (?:mature|immature|good|bad|strong|weak|important|strategic|expensive))\b/
 const asksTotal =
@@ -193,11 +197,12 @@ function parted(question: string, atlas: Atlas): { wanted: Wanted; chosen: Chose
   const words = question.split(/\s+/)
   for (let i = 1; i < words.length; i++) {
     const w = plainOf(words[i])
-    if (!links.has(w) && !/^(?:capabilit|unimportant|important|weak|strong)/.test(w)) continue
+    if (!links.has(w) && !leaves.has(w) && !/^(?:capabilit|unimportant|important|weak|strong)/.test(w))
+      continue
     const wanted = amountIn(words.slice(0, i).join(' '), atlas)
     if (!wanted) continue
     const chosen =
-      chosenBy(words.slice(i + 1).join(' '), atlas, wanted.mean) ??
+      (leaves.has(w) ? undefined : chosenBy(words.slice(i + 1).join(' '), atlas, wanted.mean)) ??
       chosenBy(words.slice(i).join(' '), atlas)
     if (chosen) return { wanted, chosen }
   }
@@ -284,7 +289,7 @@ export function partFact(question: string, atlas: Atlas): (Fact & { taken: strin
   }
 }
 const shareOf =
-  /^\W*(?:how much|(?:what|which) (?:share|part|percentage|percent|proportion|fraction)) of (?:the |our |all )*(.+?) (?:of|in|for) (?:the )?(.+?) (?:(?:is|are|sits?|goes|go|comes?|lies|lie) (?:spent |tied up |used )?(?:in|on|to|into|with|from|for) (.+?)|((?:has|have|with|without) .+?))\W*$/i
+  /^\W*(?:how much|(?:what|which) (?:share|part|percentage|percent|proportion|fraction)) of (?:the |our |all )*(.+?) (?:of|in|for) (?:the )?(.+?) (?:(?:is|are|sits?|goes|go|comes?|lies|lie|belongs?|falls?) (?:spent |tied up |used |owned |run |managed )?(?:in|on|to|into|with|from|for|by|under) (.+?)|((?:has|have|with|without) .+?))\W*$/i
 /** `What percentage of the money of Anna Berg is in Payments?` All of it is the money of Anna, and not of the model. */
 export function shareFact(question: string, atlas: Atlas): (Fact & { taken: string }) | undefined {
   // `Anna's money` is the money of Anna.
@@ -295,7 +300,9 @@ export function shareFact(question: string, atlas: Atlas): (Fact & { taken: stri
   const wanted = taken === undefined ? undefined : amountIn('how much ' + head, atlas)
   if (!wanted?.measure || wanted.measure.aggregate !== 'sum') return undefined
   const whole = chosenBy(`in ${base}`, atlas) ?? chosenBy(`of ${base}`, atlas)
-  const part = chosenBy(taken, atlas)
+  // `Belongs to Technology` is about an owner, and not about the domain `Technology and data`.
+  const owned = /\b(?:belongs? to|(?:owned|run|managed) by)\b/i.test(question)
+  const part = (owned ? chosenBy(`of ${taken}`, atlas) : undefined) ?? chosenBy(taken, atlas)
   if (!whole?.ids.size || !part) return undefined
   const m = wanted.measure
   const a = measured(atlas, m, lowestOf(atlas))
@@ -342,6 +349,12 @@ const predicate = (phrase: string, one: boolean) =>
 /** `5 of the 10 capabilities with the highest run cost 2026 have maturity below 3`. */
 export function amongFact(question: string, atlas: Atlas): (Fact & { taken: string }) | undefined {
   for (const { asks, first, then, taken } of amongIn(question)) {
+    // `Which of the weak ones is the most expensive?` wants the first of them, and `bestFact` has it.
+    if (
+      /^\W*(?:which|what)\b/i.test(asks) &&
+      /\b(?:is|are|has|have|costs?) (?:the )?(?:most|least|[a-z]+est)\b[^,]*$/i.test(then)
+    )
+      continue
     const all = chosenBy(first, atlas)
     const some = all && chosenBy('capabilities that ' + then, atlas)
     if (!some || !all.ids.size) continue
@@ -394,6 +407,8 @@ export function phraseOf({ conditions }: Filter, atlas: Atlas): string {
     if (/^(?:in|not in) /.test(says)) places.push(says)
     else if (set?.role === 'units' && sign === '=' && value !== '')
       of.push(`of ${String(value).replace(/"/g, '')}`)
+    else if (set?.role === 'units' && sign === '!=' && value !== '')
+      of.push(`not of ${String(value).replace(/"/g, '')}`)
     else if (/^with /.test(says)) more.push(says.slice(5))
     else if (column === 'gap') more.push('a ' + says.replace(/^gap (?=\d)/, 'gap of '))
     else if (m && !amounts.has(m.role ?? '')) {
@@ -402,4 +417,83 @@ export function phraseOf({ conditions }: Filter, atlas: Atlas): string {
     } else more.push(says.replace(/^the \d+ with (?=the )/, ''))
   }
   return [...places, ...of, ...(more.length ? ['with ' + listed(more)] : [])].join(' ')
+}
+
+/** One capability, and not a list: `the most expensive capability`, `which of them is the weakest`. */
+const one = new RegExp(
+  '\\bcapability\\b(?! (?:owners?|managers?|map|model)\\b)|' +
+    '^\\W*(?:which|what) (?:one )?of\\b.* (?:is|has|costs|scores|needs)\\b|^\\W*(?:which|what) one\\b|' +
+    // `Of the weak ones in Payments, which is the most expensive?`
+    '^\\W*(?:out )?of (?:the |our |all )+.*, (?:which|what)(?: one)? (?:is|has|costs|scores|needs)\\b',
+  'i',
+)
+/** `Which of the weak capabilities in Payments is the most expensive?` wants one name, and not a list of ten. */
+export function bestFact(question: string, atlas: Atlas): (Fact & { taken: string }) | undefined {
+  if (!one.test(question)) return undefined
+  const filter = wordsToFilter(question, atlas)
+  const isRank = (c: Condition) => /^(?:highest|lowest)\b/.test(String(c.value))
+  const [rank, ...more] = filter?.conditions.filter(isRank) ?? []
+  if (!filter || !rank || more.length || /%/.test(String(rank.value))) return undefined
+  const rest = filter.conditions.filter((c) => !isRank(c))
+  const column = maybeColumn(atlas, rank.column)
+  const size = column && sizeIn(atlas, column)
+  if (!column || !size) return undefined
+  const base = { text: '', says: listed(rest.map((c) => c.says)) || 'all of them', conditions: rest }
+  const ids = new Set(rest.length ? find(base, atlas).ids : atlas.leaves.map((l) => l.id))
+  const all = atlas.leaves.filter((l) => ids.has(l.id))
+  const way = /^highest/.test(String(rank.value)) ? -1 : 1
+  const known = all
+    .flatMap((l) => {
+      const v = size(l)
+      return v === undefined ? [] : [{ l, v, says: asWritten(column, column.of(l)) }]
+    })
+    .sort((a, b) => way * (a.v - b.v) || a.l.index - b.l.index)
+  const phrase = phraseOf(base, atlas)
+  const how = `CapViz looked at ${many(atlas.leaves.length, 'capability', 'capabilities')} at the lowest level.`
+  if (!all.length)
+    return {
+      text: `No capability fits: ${base.says}`,
+      nodes: [],
+      proof: { how, columns: [], rows: [] },
+      look: { view: 'map', asked: question },
+      taken: question,
+    }
+  if (!known.length) return undefined
+  const best = known.filter((k) => k.v === known[0].v)
+  const value = (v: unknown) => (typeof v === 'number' ? withUnit(v, column.unit) : String(v))
+  const names = listed(best.map((b) => b.l.name))
+  const what = rank.says.replace(/^the (?:\d+ with the )?/, '')
+  const among = `of the ${many(all.length, 'capability', 'capabilities')}${phrase && ' ' + phrase}`
+  const none = all.length - known.length
+  return {
+    text:
+      all.length === 1
+        ? `${names} is the only capability ${phrase}: ${value(best[0].says)}`
+        : best.length === known.length && !none
+          ? `${all.length === 2 ? 'Both' : `All ${number(all.length)}`} capabilities${phrase && ' ' + phrase} have the same ${what.replace(/^(?:highest|lowest) /, '')}: ${value(best[0].says)}`
+          : best.length > 5
+            ? `${number(best.length)} ${among} have the ${what}: ${value(best[0].says)} each`
+            : `${names} ${best.length > 1 ? 'have' : 'has'} the ${what} ${among}: ${value(best[0].says)}${best.length > 1 ? ' each' : ''}`,
+    nodes: best.map((b) => b.l.id),
+    proof: {
+      how:
+        `The rows are the ${many(known.length, 'capability', 'capabilities')} at the lowest level that fit: ${base.says}.` +
+        (none
+          ? ` ${number(none)} more ${none === 1 ? 'has' : 'have'} no value for ${column.one}, and ${none === 1 ? 'is' : 'are'} not in the list.`
+          : ''),
+      columns: [column.title, 'Domain'],
+      rows: known.map(({ l, says }) => ({
+        id: l.id,
+        name: l.name,
+        values: [typeof says === 'number' ? Number(says.toFixed(3)) : String(says), l.domain.name],
+      })),
+    },
+    look: {
+      view: 'map',
+      ...(column.measure && { encode: { color: column.measure.id } }),
+      ...(best.length <= 100 && { where: 'id=' + best.map((b) => b.l.id).join(' or ') }),
+      asked: question,
+    },
+    taken: question,
+  }
 }

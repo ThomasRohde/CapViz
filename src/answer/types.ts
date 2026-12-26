@@ -116,6 +116,11 @@ export interface Asked {
    */
   lacks?: string
   /**
+   * The second question, when a person asks two in one, such as `which capabilities does it change?`. The answer is only
+   * for the first one, so tell it to the person.
+   */
+  rest?: string
+  /**
    * The one number that the question asks for, such as `The total run cost is 1,457.68 EUR m`, or the best of a ranking.
    * It is the answer, so show it first, with its proof. The answers below it have the pictures that tell more.
    */

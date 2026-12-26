@@ -261,6 +261,12 @@
   margin-right: 5px;
   font-size: inherit;
 }
+/* What a picture does not tell about the question of the person. */
+#near {
+  margin-left: 8px;
+  color: var(--ink);
+  font-weight: 600;
+}
 .head .reads {
   flex-wrap: nowrap;
   padding: 0;
@@ -344,6 +350,14 @@
   background: none;
 }
 
+.acts .mark.look {
+  grid-auto-flow: column;
+  gap: 6px;
+  width: auto;
+  padding: 0 8px 0 4px;
+  color: var(--accent);
+}
+
 /* The mark of a check: a quiet one when the data says the same, and a clear one when it does not. */
 .verdict {
   position: relative;
@@ -376,6 +390,13 @@
   color: var(--page);
 }
 .verdict.false::after {
+  content: '!';
+}
+.verdict.look {
+  background: var(--accent);
+  color: var(--page);
+}
+.verdict.look::after {
   content: '!';
 }
 .verdict.unknown {

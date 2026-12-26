@@ -379,6 +379,65 @@ try {
   assert.equal(await sum.locator('.ask-row[aria-selected=true]').count(), 1)
   await sum.context().close()
 
+  // A picture that is only near to the question says so, also after the answers close.
+  const near = await open('?theme=light')
+  const press = async (words) => {
+    await ask(words, near)
+    await near.press('#ask', 'Enter')
+    await near.waitForSelector('#ask-list', { state: 'hidden' })
+  }
+  const beside = (words) =>
+    near.waitForFunction((w) => document.querySelector('#near').textContent === w, words)
+  await press('How busy are we in March?')
+  await says('The busiest time', near)
+  await beside('Near to your question. Not used: “March”.')
+  await near.evaluate(() => window.atlasApp.go('garden'))
+  await beside('')
+  await near.goBack()
+  await beside('Near to your question. Not used: “March”.')
+  await press('Where are we weak?')
+  await beside('')
+  await press('Which domain has the highest cost, and which capabilities does it have?')
+  await beside('The first part of your question. Not answered: “which capabilities does it have?”')
+  await near.context().close()
+
+  // An own headline stays when new data changes the usual settings of its picture. When CapViz says something else now,
+  // the person sees that.
+  for (const id of ['orchard', 'chains', 'balance']) {
+    const kept = await open(`?view=${id}&theme=light`)
+    const words = 'This is where we start'
+    const before = await text('#headline', kept)
+    await kept.click('#headline-change')
+    await kept.fill('#headline-field', words)
+    await kept.press('#headline-field', 'Enter')
+    await says(words, kept)
+    await kept.evaluate(async () => {
+      const { work } = window.atlasApp
+      // The best start of before is done, and another capability has a large part of the money.
+      const edits = work.atlas.leaves.map((l, i) => ({
+        do: 'set',
+        id: l.id,
+        values: { maturity: i % 3 ? 5 : 1, spend: i === 40 ? 300 : (i % 7) + 1 },
+      }))
+      work.edit(edits, 'New data')
+      await work.settled()
+    })
+    await kept.waitForFunction((id) => window.atlasApp.view()?.view.id === id, id)
+    await kept.waitForSelector('.mark.look:visible')
+    assert.equal(await text('#headline', kept), words, id)
+    assert.match(await kept.getAttribute('.mark', 'title'), /now/, `${id}: ${before}`)
+    // A look at the field changes nothing. To write the words again means that they are true for the new data.
+    await kept.click('.mark')
+    await kept.waitForSelector('.said >> text=The data changed after you wrote this.')
+    await kept.press('#headline-field', 'Escape')
+    await kept.waitForSelector('.mark.look:visible')
+    await kept.click('#headline-change')
+    await kept.fill('#headline-field', 'We start here now')
+    await kept.press('#headline-field', 'Enter')
+    await says('We start here now', kept)
+    assert.equal(await kept.locator('.mark.look').count(), 0, id)
+    await kept.context().close()
+  }
   assert.deepEqual(errors, [])
   console.log('Verified the question, the headline, the rows and the filter')
 } finally {

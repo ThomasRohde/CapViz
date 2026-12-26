@@ -66,6 +66,8 @@ class Asking {
   private turn = 0
   /** The question of the answers on the screen. While a person types, it is an older one. */
   private answered = ''
+  /** The second question in the words of the person. The answers are not about it. */
+  private rest: string | undefined
   /** A person pressed Enter before the answers were ready. */
   private eager = false
   private calm = false
@@ -442,6 +444,7 @@ class Asking {
   private answers(asked: Asked, list?: Short, deck?: string) {
     const { about, unknown, answers, together, lacks, fact } = asked
     this.answered = asked.question
+    this.rest = asked.rest
     const words = [...new Set(about.filter((a) => !list || a.kind !== 'data').map((a) => a.text))]
     const { named } = this
     const nothing = !answers.length && !list && !fact && !this.names.length && !deck
@@ -467,6 +470,15 @@ class Asking {
             el('b', {}, w),
           ]),
           nothing ? '.' : ', so the answers are not about ' + (unknown.length > 1 ? 'them.' : 'it.'),
+        ),
+      !!asked.rest &&
+        !named &&
+        !deck &&
+        el(
+          'p',
+          {},
+          'This answers only the first part. Ask the other part alone: ',
+          el('b', {}, asked.rest),
         ),
       nothing &&
         el(
@@ -631,6 +643,9 @@ class Asking {
     if (!row) return
     const { look, where, id, deck, fact } = row
     const { stage } = this
+    const words = this.input.value.trim()
+    const { rest } = this
+    const asked = words && words === this.answered ? { question: words, ...(rest && { rest }) } : undefined
     this.close()
     this.input.blur()
     // The list goes away at once, and then the picture comes.
@@ -649,8 +664,9 @@ class Asking {
     this.opened = placeOf(look)
     // The answer that a person chose stays the headline, also when the picture has marks.
     const { question } = row.element.dataset
-    if (fact) promise(fact.text)
-    else if (question) promise(row.element.querySelector('.ask-line')!.textContent!)
+    if (fact) promise(fact.text, false, rest ? asked : undefined)
+    else if (question)
+      promise(row.element.querySelector('.ask-line')!.textContent!, false, where ? undefined : asked)
     // The list takes a part of the width, so the picture has its new size from the beginning.
     if (where || fact) {
       document.body.classList.add('with-rows')

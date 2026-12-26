@@ -106,7 +106,7 @@ export function distance(a: string, b: string, most: number): number {
  */
 const ideas = {
   fail: `fail failure outage down break breakdown crash crashed offline unavailable disaster incident attack attacked
-    ransomware hack hacked blackout disruption interruption stop stopped halt halted lose dead gone survive fragile collapse flood bankrupt crisis emergency resilience resilient robust recover recovery breach malware virus cyber interrupted malfunction restore resume withstand domino ripple consequence fault`,
+    ransomware hack hacked blackout disruption interruption stop stopped halt halted lose dead gone survive fragile collapse flood bankrupt crisis emergency resilience resilient robust recover recovery breach malware virus interrupted malfunction restore resume withstand domino ripple consequence fault`,
   money: `cost costly spend burn money expensive budget cheap pay euro dollar expense invest investment fund funded
     underfunded underfunding underinvested overspend million millions finance overinvest overinvested overfunded =profitable =unprofitable financial spender costliest cheapest cheaper overpay afford affordable salary bill amount`,
   invest: `invest investment fund`,
@@ -452,6 +452,18 @@ export const isKnown = (s: string) => {
 }
 /** Is this a word of a question that a view has itself? */
 export const isOwn = (s: string) => lexicon().views.some((v) => v.own.has(s))
+/** Is this one of the words that a view answers, such as `invest` for the view of the best start? */
+export function isAbout(view: string, word: string): boolean {
+  const one = lexicon().views.find((v) => v.id === view)
+  const s = stem(word)
+  const ideas = ideasOf(s)
+  return (
+    !!one &&
+    (one.own.has(s) ||
+      one.phrases.some((p) => p.stems.has(s)) ||
+      one.signs.some((sign) => sign.ideas.some((i) => ideas.includes(i))))
+  )
+}
 export const isNeutral = (s: string) => lexicon().neutral.has(s)
 export const ideasOf = (s: string): readonly string[] => lexicon().ideas.get(s) ?? []
 /** Is this a usual expression for a view, such as `capacity planning`? */

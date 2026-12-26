@@ -64,6 +64,36 @@ export interface Match {
   place?: Node
   /** All parts that have a capability with this name at the same level, when the question does not say which one. */
   twins?: readonly Node[]
+  /** The question leaves it out, as in `not in Payments` and `outside Payments`. */
+  not?: boolean
+}
+
+const small = '(?: (?:the|our|all|of|in|inside|within|domain|area|part|group|for|by|from|those|ones))*$'
+/** `Not in`, `not owned by`, `outside`, `except in` before a name. */
+const leaves = new RegExp(
+  '\\b(?:not (?:(?:in|inside|within|under|of|by|from|part of|(?:owned|run|led|managed|used|supported) by|belong(?:ing)? to)\\b)|' +
+    'outside|without|except|excluding|excludes?|besides|other than|apart from|aside from|but not|leaving out|leave out|' +
+    `ignoring|ignore|not counting|not including|all but|everything but|minus)${small}`,
+)
+/** Mark the names that a question leaves out. A picture must not open them. */
+export const withLeft = (names: readonly Match[], words: readonly Word[]): Match[] => {
+  const text = (from: number, to: number) =>
+    words
+      .slice(from, to)
+      .map((w) => w.text)
+      .join(' ')
+  let last = -1
+  let out = false
+  return names.map((n) => {
+    const between = text(last + 1, n.at[0])
+    // `Outside Payments and Lending` leaves both out.
+    out = leaves.test(between) || (out && /^(?:and|or|nor|and in|or in|and the|,)?$/.test(between.trim()))
+    const after = text(n.at.at(-1)! + 1, n.at.at(-1)! + 5)
+    last = n.at.at(-1)!
+    return out || /^(?:do|does|did) not (?:own|run|manage|lead|use|support)\b/.test(after)
+      ? { ...n, not: true }
+      : n
+  })
 }
 
 /** The role of a set that a word in the question asks for: `the Claims unit` is a unit. */
@@ -98,7 +128,8 @@ export function named(
   const marked = (i: number) =>
     i > 0 && /^\p{Lu}\p{Ll}/u.test(words[i].raw) && capitals < Math.max(4, words.length * 0.6)
   /** A word that is in names only. `Processing` says less than `payment`. */
-  const special = (i: number) => (!isKnown(words[i].stem) && !isNeutral(words[i].stem)) || marked(i)
+  const special = (i: number) =>
+    (!isKnown(words[i].stem) && !isNeutral(words[i].stem)) || marked(i) || words[i].text === 'cyber'
   const usual = (at: readonly number[]) => !at.some(special)
   /** A word beside the match that changes the meaning: `data centre` is not a `Contact centre`. */
   const other = (i: number) => {
@@ -133,6 +164,8 @@ export function named(
       return subject && !structural(words[first].stem) && !other(first - 1) && !other(last + 1)
     }
     if (other(first - 1) || elsewhere(last)) return false
+    // `A cyber attack` stops something, and it is not the capability `Cyber security`.
+    if (/^(?:attacks?|incidents?|breach|breaches|threats?)$/.test(words[last + 1]?.text ?? '')) return false
     if (!usual(at)) return true
     const free = (s: string) => !structural(s) && !isNeutral(s)
     return subject && at.every((i) => free(words[i].stem)) && !other(last + 1)

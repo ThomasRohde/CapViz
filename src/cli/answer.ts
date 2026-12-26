@@ -1,4 +1,4 @@
-import { ask, questionIn, suggest, topicsOf } from '../answer/ask.js'
+import { ask, notUsed, questionIn, suggest, topicsOf } from '../answer/ask.js'
 import { careOf, pictureOf, partOf as partFor } from '../answer/deck-scene.js'
 import type { Drawn } from '../answer/deck-scene.js'
 import { isOnly, onlyScene } from '../answer/only.js'
@@ -271,6 +271,8 @@ export async function answer(input: Input): Promise<Result> {
   const one = !fact && asked.where === undefined && found !== undefined
   const first = headlines[one ? 1 : 0] ??
     headlines[0] ?? { text: scene.view.question, nodes: [], proof: { how: '', columns: [], rows: [] } }
+  // A picture answers the question of its view, and that can be only near to this question.
+  const unused = fact || asked.where || asked.lacks ? undefined : notUsed(question, first, look, atlas)
   const own = input.text('title')
   const names = namesBehind(first, scene.atlas)
   const slide: DeckSlide = {
@@ -316,6 +318,9 @@ export async function answer(input: Input): Promise<Result> {
             `Look out: not in the model, and not known to CapViz: ${asked.unknown.map(line).join(', ')}. The answer is not about it.`,
           ]
         : []),
+      ...(asked.rest
+        ? [`Look out: this answers only the first part. Not answered: “${line(asked.rest)}” Ask it alone.`]
+        : []),
       ...closed.map(
         (a) =>
           `Look out: ${a.view} (${a.question}) fits better, but needs more data. ${a.missing.map((m) => m.hint).join(' ')}`,
@@ -323,8 +328,11 @@ export async function answer(input: Input): Promise<Result> {
       ...(part && !fact ? [`This is about ${line(part.name)} alone, because the question names it.`] : []),
       ...(about.length ? [`In the question: ${about.map((x) => line(x.text)).join('; ')}.`] : []),
       headlines.length
-        ? `${asked.lacks ? 'Near to the question' : 'Answer'}: ${line(first.text)}`
+        ? `${asked.lacks || unused ? 'Near to the question' : 'Answer'}: ${line(first.text)}`
         : `Answer: no clear one. This data has nothing that stands out in this picture.`,
+      ...(unused && !asked.unknown?.some((w) => unused.includes(w) || w.includes(unused))
+        ? [`Look out: this is not about “${line(unused)}” of your question.`]
+        : []),
       ...(how ? [`Where it comes from: ${line(how)}`] : []),
       ...rowLines(proof, most ?? (list ? 15 : 5)),
       ...(own === undefined ? [] : truthIn(own, scene, 'your title')),
@@ -367,6 +375,8 @@ export async function answer(input: Input): Promise<Result> {
       ...(fact && { fact: { ...fact, proof: cut(proof, most ?? usualRows) } }),
       ...(asked.lacks && { lacks: asked.lacks }),
       ...(asked.unknown && { unknown: asked.unknown }),
+      ...(unused && { unused }),
+      ...(asked.rest && { rest: asked.rest }),
       ...(found && { count: found.ids.length, of: found.of }),
       settings: settings(scene),
       others: more.map(({ view, question, says }) => ({ view, question, says })),

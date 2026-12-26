@@ -29,8 +29,8 @@ const free = new Set(
 /** Small words that choose, and the words of a sentence that show that somebody took them. */
 const choosing: readonly (readonly [RegExp, RegExp])[] = [
   [
-    /^(?:not|no|nobody|noone|none|nothing|never|neither|without|except|excluding|besides|unless|lack|lacks|lacking|missing)$/,
-    /\b(?:no|not|none|nobody|without|each of the)\b/i,
+    /^(?:not|no|nobody|noone|none|nothing|never|neither|without|except|excluding|excludes?|outside|besides|unless|lack|lacks|lacking|missing|apart|aside|ignoring|ignore|minus)$/,
+    /\b(?:no|not|none|nobody|without|outside|each of the)\b/i,
   ],
   [/^(?:other|others|else|rest|remaining)$/, /\b(?:others?|rest)\b/i],
   [
@@ -132,7 +132,9 @@ const kinds: Readonly<Record<string, string>> = {
 const digit = /^\d/
 /** A word that chooses some capabilities, such as `weak`, `not`, `below` or a number. */
 export const chooses = (w: string) =>
-  digit.test(w) || [...w.matchAll(adjective)].length > 0 || choosing.slice(0, 5).some(([re]) => re.test(w))
+  digit.test(w) || isJudging(w) || choosing.slice(0, 5).some(([re]) => re.test(w))
+/** A word such as `weak`. It chooses capabilities only before their name: `the weak capabilities`. */
+export const isJudging = (w: string) => [...w.matchAll(adjective)].length > 0
 const numbers = (text: string) =>
   (text.match(/\d+(?:[.,]\d+)*/g) ?? []).map((n) => Number(n.replace(/,/g, '')))
 const spoken = 'zero one two three four five six seven eight nine ten eleven twelve'.split(' ')
@@ -187,6 +189,8 @@ export function leftOver(
     if ([...own, nameOf(n)].some((x) => lower.includes(` ${split(x).join(' ')} `)))
       for (const x of [...own, n.text]) for (const w of split(x)) known.add(stem(w))
   }
+  // `None of 191 capabilities fits` is a number, and it does not say that the question leaves something out.
+  const says = fact.text.replace(/\b(?:none of|no (?:other )?capabilit(?:y|ies) (?:fits?|stops?))\b/gi, ' ')
   const values = numbers(text)
   const named = (n: number) =>
     n > 1 && rows.length >= n && rows.slice(0, n).every((r) => fact.text.includes(r.name))
@@ -231,7 +235,7 @@ export function leftOver(
     const small = choosing.find(([re]) => re.test(w))
     if (small) {
       // `In the next year` and `last reviewed` are a date, and the date has its own words.
-      if (strangers.test(w) || !small[1].test(fact.text)) out.push(w)
+      if (strangers.test(w) || !small[1].test(says)) out.push(w)
       return
     }
     if (free.has(w) || isQuiet(w)) return
@@ -253,13 +257,15 @@ export function leftOver(
 
 /** The words that CapViz did not use, as the person wrote them, from the first one to the last one. */
 export function unusedText(question: string, plain: string, left: readonly string[]): string {
-  const at = (text: string) => {
+  const at = (text: string, some = false) => {
     const words = [...text.matchAll(/[\p{L}\p{N}'’%-]+/gu)]
     const places = words.flatMap((m, i) => (left.includes(m[0].toLowerCase()) ? [i] : []))
     const found = new Set(places.map((i) => words[i][0].toLowerCase()))
-    if (found.size < left.length || !places.length) return undefined
-    const [first, last] = [words[places[0]], words[places.at(-1)!]]
+    if ((found.size < left.length && !some) || !places.length) return undefined
+    const [first, end] = [words[places[0]], places.at(-1)!]
+    // `3 days` is easier to read than `3`.
+    const last = (digit.test(words[end][0]) && words[end + 1]) || words[end]
     return text.slice(first.index, last.index + last[0].length)
   }
-  return at(question) ?? at(plain) ?? left.join(' ')
+  return at(question) ?? at(plain) ?? at(question, true) ?? left.join(' ')
 }

@@ -251,7 +251,8 @@ export const patchwork = defineView({
  */
 function tellOwners(c: Context, set: string) {
   const { atlas } = c
-  const seen = (nodes: readonly Node[]) => [...new Set(nodes.map((n) => atlas.visible(n.id)!))]
+  // An owner can have the group above the part that the picture opens, and the picture does not have this group.
+  const seen = (nodes: readonly Node[]) => [...new Set(nodes.flatMap((n) => atlas.visible(n.id) ?? []))]
   /** True for one of these groups, and for all that is in them. */
   const within = (node: Node, groups: readonly Node[]) => {
     for (let n = atlas.full.find(node.id) ?? null; n; n = n.parent) if (groups.includes(n)) return true

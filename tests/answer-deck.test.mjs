@@ -3,9 +3,11 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
   checkHeadline,
+  deckAnswer,
   deckBytes,
   deckScenes,
   headlines,
+  newsOf,
   planDeck,
   planDeckSteps,
   purposes,
@@ -15,6 +17,7 @@ import {
 } from '../dist/answers.js'
 import {
   createAtlas,
+  draw,
   drawSlide,
   slideSize,
   templateLook,
@@ -589,4 +592,22 @@ test('a new headline finds its old one, and tells the difference', () => {
   assert.equal(successor('Data takes 11% of the money', list, atlas), list[1])
   assert.equal(successor('Data takes 11% of the money', list, atlas, 2), list[2])
   assert.equal(successor('Nobody owns the river', list, atlas), undefined)
+})
+
+test('a slide that a person adds does not take the place of the answer of the deck', () => {
+  const added = { ...planDeck(bank, { about: 'How many old systems do we have?' }).slides[0], id: 'added' }
+  for (const about of ['invest', 'Which systems lose support in 2027?']) {
+    const deck = planDeck(bank, { about })
+    const answer = deckAnswer(deck, bank)
+    if (about === 'invest') assert.match(answer, /^Invest first in /)
+    assert.equal(deckAnswer({ ...deck, slides: [...deck.slides, added] }, bank), answer)
+    assert.equal(deckAnswer({ ...deck, slides: [added, ...deck.slides] }, bank), answer)
+  }
+})
+
+test('a person hears about new data behind own words', () => {
+  const list = headlines(draw(bank, 'territory'))
+  assert.equal(newsOf(list[0].text, list, bank), undefined)
+  const old = list[0].text.replace(/\d+%/, '11%')
+  assert.match(newsOf(old, list, bank), /11%/)
 })

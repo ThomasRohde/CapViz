@@ -107,6 +107,12 @@ const list: readonly Idea[] = [
   { view: 'territory', ask: 'Which domain gets the most money?' },
   { view: 'deep', ask: 'How large is the model, and what is on each level?' },
 ]
+/** Is this a question of the list above for this view? Then the picture answers it, and not only a near one. */
+export const isIdeaOf = (question: string, view: string) =>
+  list.some(
+    (x) =>
+      x.view === view && typeof x.ask === 'string' && x.ask.toLowerCase() === question.trim().toLowerCase(),
+  )
 
 const size = { width: 1200, height: 800 }
 const most = 8

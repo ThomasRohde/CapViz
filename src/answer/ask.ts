@@ -6,22 +6,23 @@ import { viewOf, views } from '../views/index.js'
 import type { ViewId } from '../views/index.js'
 import { Data, support } from '../views/view.js'
 import type { Channel, Encoding, Family, Support, View } from '../views/view.js'
-import { ideasIn, isKnown, isNeutral, isOwn, read, scores, split, stem } from './ask-words.js'
+import { ideasIn, isAbout, isKnown, isNeutral, isOwn, read, scores, split, stem } from './ask-words.js'
 import type { Word } from './ask-words.js'
-import { countIn, hoursIn, levelIn, monthIn, named, namesOf, placed } from './ask-names.js'
+import { isIdeaOf } from './suggest.js'
+import { countIn, hoursIn, levelIn, monthIn, named, namesOf, placed, withLeft } from './ask-names.js'
 import type { Match } from './ask-names.js'
 import { everyday, inData } from './ask-everyday.js'
 import { factIn, failureFact } from './ask-facts.js'
-import { chooses, leftOver, unusedText, without } from './ask-guard.js'
+import { chooses, isJudging, leftOver, unusedText, without } from './ask-guard.js'
 import { lacksIn } from './ask-lacks.js'
 import { ownerFact } from './ask-owner.js'
-import { amongFact, partFact, shareFact } from './ask-part.js'
+import { amongFact, bestFact, partFact, shareFact } from './ask-part.js'
 import { tableFact } from './ask-table.js'
 import { groupsOf, wordsOf } from './ask-things.js'
 import { doubts } from './doubts.js'
 import { filterOf, find, lastLevel, wordsToFilter } from './filter.js'
 import { listed, many } from './say.js'
-import type { Answer, Asked, Fact } from './types.js'
+import type { Answer, Asked, Fact, Headline, Look } from './types.js'
 import { words as notes } from './words.js'
 
 export { questionIn } from './ask-order.js'
@@ -120,6 +121,27 @@ function columnsIn(words: readonly Word[], atlas: Atlas): (Measure | ItemSet)[] 
   )
 }
 
+/**
+ * The names of a question about a failure, first the one that stops. `Biggest risk if payroll stops` is about payroll,
+ * and `risk` is no name there. `What happens to Payments if SAP stops?` has two names.
+ */
+function failingIn(names: readonly Match[], words: readonly Word[]): Match[] {
+  const from = words.findIndex((w) =>
+    /^(?:if|when|whenever|once|should|without|lose|loses|losing|lost|unless)$/.test(w.text),
+  )
+  const stops = names.filter((n) => n.at[0] > from)
+  if (from < 0 || !names.length) return [...names]
+  const place = (n: Match) =>
+    /^(?:to|for|in|on|of|does|do|will|can|the)$/.test(words[n.at[0] - 1]?.text ?? '')
+  const others = names.filter(
+    (n) => !stops.includes(n) && n.full && (n.at.length > 1 || (place(n) && !isUsual(n, words))),
+  )
+  return stops.length ? [...stops, ...others] : others
+}
+/** A word of the question in small letters, such as `risk`, is no name when the question has another one. */
+const isUsual = (n: Match, words: readonly Word[]) =>
+  n.at.every((i) => isKnown(words[i].stem) && !/^\p{Lu}/u.test(words[i].raw))
+
 function understand(question: string, atlas: Atlas | undefined) {
   const index = atlas && namesOf(atlas)
   const words = read(question, index?.by, index?.words)
@@ -135,13 +157,17 @@ function understand(question: string, atlas: Atlas | undefined) {
     at.length === 1 &&
     is.kind === 'item' &&
     (!ideaOf[is.set.role ?? ''] || new RegExp(`^(?:${wordsOf(is.set)})$`, 'i').test(words[at[0]].text))
-  const names = atlas
+  const found = atlas
     ? placed(
         named(words, atlas, ideas, subject).filter((n) => !counts(n) && !isList(n)),
         words,
         atlas,
       )
     : []
+  // `Outage response` and `Emergency care` are names, and no question about a failure.
+  const within = new Set(found.flatMap((n) => (n.full ? n.at : [])))
+  const fails = ideasIn(words.filter((_, i) => !within.has(i))).has('fail')
+  const names = fails ? failingIn(found, words) : withLeft(found, words)
   // `Risk` in the name of a domain says nothing about the view.
   const taken = new Set(names.flatMap((n) => n.at))
   const topic = words.filter((_, i) => !taken.has(i))
@@ -236,7 +262,9 @@ interface Setting {
   notes: string[]
 }
 
-function settingOf(view: View, u: Understood, atlas: Atlas): Setting {
+function settingOf(view: View, all: Understood, atlas: Atlas): Setting {
+  // A picture opens what the question is about, and not what it leaves out.
+  const u = { ...all, names: all.names.filter((n) => !n.not) }
   const encode = encodingOf(view, u, atlas)
   let ready = support(atlas, view, encode)
   if (!ready.ready && Object.keys(encode).length) {
@@ -458,16 +486,19 @@ function factFor(
   const plain = inData(said, atlas)
   const full = namesOf(atlas).words
   const raw = u.names.map((n) => n.at.map((i) => words[i].raw))
+  // Only a filter can leave a name out.
+  const out = u.names.some((n) => n.not)
   const readers: (() => (Fact & { taken?: string; lacks?: string; asked?: string }) | undefined)[] = [
     () => failureFact(plain, u.names, atlas),
     () => amongFact(plain, atlas),
     () => shareFact(plain, atlas),
-    () => ownerFact(plain, u.names, raw, atlas, full),
-    () => tableFact(plain, u.names, raw, atlas, full),
+    () => (out ? undefined : ownerFact(plain, u.names, raw, atlas, full)),
+    () => (out ? undefined : tableFact(plain, u.names, raw, atlas, full)),
     () => partFact(plain, atlas),
+    () => bestFact(plain, atlas),
   ]
   // This one knows a few usual sentences only.
-  if (!wordsToFilter(plain, atlas) && !strange(words, u, atlas).length)
+  if (!out && !wordsToFilter(plain, atlas) && !strange(words, u, atlas).length)
     readers.push(() => factIn(plain, u.ideas, u.names, u.columns, given))
   let left: string[] | undefined
   for (const [i, read] of readers.entries()) {
@@ -501,7 +532,8 @@ function toldFor(question: string, plain: string, words: readonly Word[], u: Und
   if (told.sure) return { ...told, unknown: [] }
   const lacks = lackOf(plain, words, u, atlas, unknown)
   if (lacks) return { lacks, unknown }
-  return { ...told, unknown }
+  // A fact has each word of the question.
+  return { ...told, unknown: told.fact ? [] : unknown }
 }
 
 /**
@@ -519,6 +551,23 @@ export function factOf(question: string, atlas: Atlas): Fact | undefined {
 
 /** Find the views that answer a question in the words of a person. Without a model, it looks at the words only. */
 export function ask(question: string, atlas?: Atlas, options: AskOptions = {}): Asked {
+  const whole = askOne(question, atlas, options)
+  const [, first, rest] = twoQuestions.exec(question) ?? []
+  if (!rest || whole.fact || whole.where || !atlas) return whole
+  // `Which project has the largest budget, and which capabilities does it change?`
+  const part = askOne(first + '?', atlas, options)
+  return part.fact || part.where ? { ...part, question, rest } : whole
+}
+/** `And which the board discussed` chooses capabilities, and it is no second question. */
+const verb = '(?:is|are|do|does|did|can|should|will|must|has|have)\\b'
+const twoQuestions = new RegExp(
+  '^\\s*((?:which|what|who|whose|how|where|when|is|are|do|does|has|have)\\b.{8,}?)' +
+    '(?:[,;]? and(?: then)?|[?.!;]+(?: and)?) ' +
+    `((?:how|what|why|who|whose|(?:where|when) ${verb}|which (?!the |our |we |it |they |no |nobody |not |cost|need|${verb}))\\b.{5,})$`,
+  'i',
+)
+
+function askOne(question: string, atlas: Atlas | undefined, options: AskOptions): Asked {
   const limit = options.limit ?? 5
   const plain = everyday(question, atlas)
   const { words, topic, u } = understand(plain, atlas)
@@ -692,6 +741,43 @@ const roleOfWord: Readonly<Record<string, string>> = {
   costly: 'cost',
   cheap: 'cost',
 }
+/**
+ * The words of a question that the headline of a picture is not about. A picture answers the question of its view, and
+ * that is often only near to the question of the person. Nothing means that the headline is about all of it.
+ */
+export function notUsed(
+  question: string,
+  said: Pick<Headline, 'text' | 'proof'>,
+  look: Look,
+  given: Atlas,
+): string | undefined {
+  const view = viewOf(look.view)
+  if (same(question) === same(view.question) || isIdeaOf(question, view.id)) return undefined
+  const atlas = lastLevel(given.full)
+  const plain = everyday(question, atlas)
+  const { u } = understand(plain, atlas)
+  const opened = [look.focus, ...Object.values(look.params ?? {})].map(String)
+  // The picture is about the part that it opens, also when its headline does not have the name.
+  const names = u.names.filter(
+    ({ is, not }) =>
+      !not &&
+      (is.kind === 'item' ? opened.some((o) => o.endsWith(is.item.id)) : opened.includes(is.node.id)),
+  )
+  const text = [said.text, view.question, ...names.map(nameOf)].join('. ')
+  const left = leftOver(plain, u.names, { ...said, text }, atlas, namesOf(atlas).words)
+  const ends = (w: string) => new RegExp(`\\b${w}\\s*(?:[^\\p{L}\\s]|$|and\\b|or\\b)`, 'iu').test(plain)
+  const open = left.filter((w) => {
+    if (/^(?:why|ways?|makes?|become|becoming|get|getting|better)$/.test(w) && !/\bthan\b/i.test(plain))
+      return false
+    if (!isAbout(view.id, w)) return true
+    // `Where are we weak?` asks what the view tells, and `weak capabilities` chooses some of them.
+    return chooses(w) && !(isJudging(w) && ends(w))
+  })
+  if (open.length) return unusedText(question, plain, open)
+  // The headline of a picture does not count what a question wants to count.
+  return /^\W*how many\b/i.test(plain) ? 'how many' : undefined
+}
+
 /** The words that choose capabilities, such as `weak`, when the best picture does not show what they are about. */
 function missedIn(plain: string, u: Understood, first: Answer | undefined): string[] {
   const view = views.find((v) => v.id === first?.view)
@@ -730,7 +816,7 @@ function doubtsOf(view: View, s: Support, encode: Encoding = {}, focus: string |
 /** A filter that marks the one thing that the question names, for a view that cannot start from it. */
 function markOf(u: Understood, atlas: Atlas): string | undefined {
   const [one, ...others] = u.names
-  if (!one || others.length) return undefined
+  if (!one || one.not || others.length) return undefined
   const { is } = one
   // A list can have two spellings of one person, and a filter then needs both.
   const quoted = (name: string) => (/,|\b(?:and|or)\b/i.test(name) ? `"${name}"` : name)
@@ -806,9 +892,9 @@ function aboutOf(
   const time = u.month && [u.month.name, u.month.year].filter(Boolean).join(' ')
   const level = u.level === 'all' ? 'All levels' : u.level && `Down to level ${u.level}`
   return [
-    ...u.names.map(({ is, text }) => ({
+    ...u.names.map(({ is, text, not }) => ({
       kind: is.kind,
-      text,
+      text: not ? `not ${text}` : text,
       id: is.kind === 'item' ? `${is.set.id}/${is.item.id}` : is.node.id,
     })),
     ...(u.hours && u.ideas.has('fail') ? [{ kind: 'hours' as const, text: u.hours.text }] : []),

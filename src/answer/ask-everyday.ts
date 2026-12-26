@@ -24,9 +24,8 @@ const short: readonly Rule[] = [
   // `Who's got` is `who has`.
   [/\b(who|what|he|she|it|that) (?:is|has) got\b/gi, '$1 has'],
   [/\b(have|has) got\b/gi, '$1'],
-  [/\bapps\b/gi, 'applications'],
-  [/\bapp\b/gi, 'application'],
 ]
+const app = /\bapp(s?)\b/gi
 
 /** Words before the question itself. */
 const before =
@@ -37,6 +36,7 @@ const person = '(?!(?:we|i|you|they|it|he|she|this|that)\\b)(.+?)'
 const chosenOnes =
   '((?: [a-z-]+){0,4} (?:weak|strong|mature|immature|important|unimportant|critical|strategic|cheap|expensive) ' +
   '(?:[a-z-]+ ){0,3}?capabilit(?:y|ies)\\b.{0,60}?)'
+const judged = '(?:weak|strong|mature|immature|important|unimportant|critical|strategic|cheap|expensive)'
 const few = '(?:\\d+|two|three|four|five|six|seven|eight|nine|ten)'
 const say: readonly Rule[] = [
   // Things without a name are capabilities, because a model has nothing else.
@@ -137,7 +137,26 @@ const say: readonly Rule[] = [
     ),
     'what are the$1 $3$2',
   ],
+  [/^what is the (?:total )?number of /i, 'how many '],
+  // `Of the capabilities in Payments, which one costs the most?`
+  [
+    /^(?:out )?of ((?:the|our|all) .+?),? (?:which|what)(?: one)? costs? (?:us )?the (most|least)\W*$/i,
+    'which of $1 is the $2 expensive',
+  ],
+  [
+    /^(?:out )?of ((?:the|our|all) .+?),? (?:which|what)(?: one)? is the ((?:most|least) [a-z]+|[a-z]+est)\W*$/i,
+    'which of $1 is the $2',
+  ],
+  // `What is the most expensive weak capability in Payments?`
+  [
+    new RegExp(
+      `^(?:what|which) is (?:the|our) ((?:most|least) [a-z]+|weakest|strongest|cheapest|costliest) ((?:${judged},? (?:and )?)+)capability\\b(.*?)\\W*$`,
+      'i',
+    ),
+    'which of the $2capabilities$3 is the $1',
+  ],
   // Who has what.
+  [/\b(?:accountable|responsible) (?:person|people|manager|leader)\b/gi, 'owner'],
   [
     /\b(costs?|spend|maturity|budget|money) (of|on|for|in) (?:everything|all|(?:the )?capabilities)(?: that)? (.{3,40}?) (?:is|are) (?:responsible|accountable|in charge) (?:for|of)\b/gi,
     '$1 $2 the capabilities of $3',
@@ -301,9 +320,23 @@ const relative =
   /(\b(?:since|than|from|to|with|of|before|after|until|by|the end of|the start of) )?(?:\b(?:in|during) )?\b(last|this|next) year\b/gi
 
 /** The question in plain words. */
+/** `How many people work in Manufacturing?` */
+const workers =
+  /\bhow many (?:people|persons|employees|workers|colleagues|ftes?|full[- ]time employees) (?:do we have |are there |are |work |sit )(?:working |employed )?(in|on|for|with)\b/gi
+
+const employed =
+  /\bhow many (?:employees|persons|workers|colleagues|ftes?|full[- ]time employees) (?:do we have|are there|work here)\b(?=\W*$)/gi
+
 export function everyday(question: string, atlas?: Atlas): string {
   let text = question
   for (const [from, to] of short) text = text.replace(from, to)
+  // `Shop and app` can be the name of an owner.
+  const named = atlas?.full.memo('names with app', () =>
+    [...atlas.full.nodes, ...[...atlas.full.sets.values()].flatMap((s) => s.items)]
+      .map((n) => n.name.toLowerCase())
+      .filter((n) => /\bapps?\b/.test(n)),
+  )
+  if (!named?.some((n) => text.toLowerCase().includes(n))) text = text.replace(app, 'application$1')
   text = text.replace(before, '')
   for (const [from, to] of say) text = text.replace(from, to)
   // `Anna Bergs capabilities` are those of Anna Berg.
@@ -315,6 +348,12 @@ export function everyday(question: string, atlas?: Atlas): string {
             new RegExp(`\\b(${name.replace(/[^\p{L}\p{N} ]/gu, '\\$&')})s (?=\\p{L})`, 'giu'),
             "$1's ",
           )
+  // The people of a domain are a column of the data, and its owners are a few of them.
+  if (atlas) {
+    const has = [...atlas.measures.values()].some((m) => m.role === 'people' && m.coverage > 0)
+    text = text.replace(workers, has ? 'how many staff are $1' : 'how many employees are $1')
+    if (has) text = text.replace(employed, 'how many staff do we have')
+  }
   if (atlas && systems.test(text) && valuesOf(atlas).includes('Eliminate'))
     text = text.replace(leave, 'eliminate')
   return text.replace(/\s+/g, ' ').trim()

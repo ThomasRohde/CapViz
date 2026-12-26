@@ -482,7 +482,10 @@ class Phrase {
       let many = false
       for (;;) {
         const joint = this.is(end, 'and|or|,|, and|, or|and in|or in|and of|or of|as well as')
-        const next = joint ? this.nameIn(this.skip(end + joint, 'the'), word, word === 'units') : undefined
+        // `Of Trade and in Data and technology` is an owner and a domain.
+        const other = word === 'units' && /\bin$/.test(this.words[end + joint - 1] ?? '')
+        const next =
+          joint && !other ? this.nameIn(this.skip(end + joint, 'the'), word, word === 'units') : undefined
         if (!next) break
         values.push(...next.values)
         many = true
@@ -772,6 +775,9 @@ class Phrase {
     if (no) {
       const at = this.skip(i + no, 'a|an|any|the|its|their|known|clear')
       const thing = this.list(at)
+      // `Without Technology and data` leaves out a domain, and `without technology` is about the list of systems.
+      const part = this.words[i] === 'without' && this.nameIn(at, 'in', false)
+      if (part && part.size > Math.max(1, thing?.size ?? 0)) return undefined
       if (thing && thing.role !== 'domain' && thing.role !== 'in') {
         // The model has no such list, so CapViz does not know who has none.
         if (!thing.column) return undefined
@@ -1170,8 +1176,9 @@ class Phrase {
       if ((last || called) && text && end - i - title < 5)
         return { size: end + last - i, parts: [{ column: 'name', sign: '~', value: safe(text) }] }
     }
-    // The name comes first: `SAP supports`.
-    for (const [role, { does }] of Object.entries(verbs)) {
+    // The name comes first: `SAP supports`. `Customer support` can be the name of a part.
+    const part = Math.max(...['domain', 'in'].map((p) => this.nameIn(i, p, false)?.size ?? 0))
+    for (const [role, { does }] of part > 1 ? [] : Object.entries(verbs)) {
       const found = this.names(i, [role, role + '?'])
       const verb = found ? this.is(i + found.size, does) : 0
       if (verb) return { size: found!.size + verb, parts: found!.parts }
@@ -1193,6 +1200,10 @@ class Phrase {
     if (uses) return grown(uses, this.names(i + uses, ['systems', 'systems?']))
     const in_ = this.is(i, 'in|within|inside|from')
     if (in_) return grown(in_, this.names(i + in_, looks.in))
+    // `Belongs to Technology` is about an owner, also when a domain has this name.
+    const owned = this.is(i, 'belong to|belongs to|belonging to|in the hands of|with owner|owned by')
+    const owner = owned && this.nameIn(this.skip(i + owned, 'the|our|a'), 'units', false)
+    if (owner) return grown(owned, this.names(i + owned, ['units']))
     const of = this.is(
       i,
       'of|for|by|under|belong to|belongs to|belonging to|part of|used by|used in|used for|needed for|needed by|needed in|in the hands of|with owner|owned by',
@@ -1299,13 +1310,10 @@ function joined(atlas: Atlas, parts: readonly Part[]): Part[] | undefined {
     const same = out.find((p) => p.column === part.column && p.sign === part.sign)
     if (!same) out.push({ ...part })
     else if (same.value === part.value) continue
-    else if (
-      part.sign === '=' &&
-      part.value &&
-      same.value &&
-      !/^(highest|lowest)\b/.test(part.value + same.value)
-    )
-      same.value += ' or ' + part.value
+    else if (part.sign === '=' && [part, same].some((p) => /^(?:highest|lowest)\b/.test(p.value)))
+      // `The weakest of those with maturity 2`: a condition, and the rank after it.
+      out.push({ ...part })
+    else if (part.sign === '=' && part.value && same.value) same.value += ' or ' + part.value
     else return undefined
   }
   if (out.filter((p) => /^(highest|lowest)( \d+%?)?$/.test(p.value)).length > 1) return undefined
@@ -1333,7 +1341,16 @@ function joined(atlas: Atlas, parts: readonly Part[]): Part[] | undefined {
 export function amongIn(question: string): { asks: string; first: string; then: string; taken: string }[] {
   const m =
     /^\W*(how many|which|what|are any|is any|do any|(?:what|how much|which) (?:share|part|percentage|percent|proportion)) of (?:the |our |my |all )*(.+?)\W*$/i.exec(
-      question,
+      // `Of the ten weakest ones, how many are in Payments?` asks the same.
+      question
+        .replace(
+          /^(\W*(?:of|among|from|out of) .+?,? how many) (?=(?:of(?! (?:them|these|those)\b)|in) )/i,
+          '$1 are ',
+        )
+        .replace(
+          /^\W*(?:of|among|from|out of) ((?:the |our |my |all )*.+?),? (how many|which|what (?:share|part|percentage|percent|proportion)) (?:of (?:them|these|those) )?(?=(?:are|is|have|has|lie|sit|belong|use|need|run|cost|miss|lack)\b)/i,
+          '$2 of $1 ',
+        ),
     )
   if (!m || !/\b(?:\p{L}+est|most|least|top|bottom)\b/iu.test(m[2])) return []
   return [
@@ -1367,6 +1384,12 @@ export function wordsToFilter(words: string, given: Atlas): Filter | undefined {
   let text = words.normalize('NFC').replace(/[.!?](\s|$)/g, ' , ')
   text = text.replace(turned, (_, kind?: string) => `${kind?.trim() ?? ''} capabilities that `)
   text = text.replace(present, ' ')
+  // `That Anna does not own` is `not owned by Anna`.
+  text = text.replace(
+    /\b(?:that|which) ((?:(?!that |which |capabilities )[\p{L}'’.&-]+ ){1,5}?)(?:does not|doesn['’]?t|do not|don['’]?t|not) (own|run|manage|lead)\b/giu,
+    (_, who: string, verb: string) =>
+      ` not ${{ own: 'owned', run: 'run', manage: 'managed', lead: 'led' }[verb.toLowerCase()]} by ${who}`,
+  )
   for (const order of orders) text = text.replace(order, ' ')
   text = text.replace(limited, (all, sign: string, word: string, value: string) =>
     maybeColumn(atlas, word)?.kind === 'number' ? ` with ${word} ${sign} ${value}` : all,

@@ -1491,7 +1491,11 @@ function factOfTable(
   // Without a wish, a table of 2,000 capabilities is a list, and a filter does that.
   if (single1 && (!sup || bound)) return undefined
   if (!sup && !bound && !/\b(?:by|per|each|every|across|rank|compare)\b/.test(text)) return undefined
-  const list = pool && things.set ? only(things.list, pool) : things.list
+  const list = !pool
+    ? things.list
+    : things.set
+      ? only(things.list, pool)
+      : things.list.filter((t) => t.leaves.some((l) => pool.has(l.id)))
   const rows = list.flatMap((thing) => {
     const v = amount.of(thing)
     return v === undefined || (pool && amount.kind === 'count' && !v) ? [] : [{ thing, v }]

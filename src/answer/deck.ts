@@ -47,6 +47,20 @@ export function* reviewDeckSteps(
   return out
 }
 
+/**
+ * What a person must hear whose own headline stands above a picture for which CapViz says something else now. `said` is
+ * the headline of CapViz when the person wrote the words, and `list` has the headlines of now. Nothing is no news.
+ */
+export function newsOf(
+  said: string,
+  list: readonly Headline[],
+  atlas: Atlas,
+  nth?: number,
+): string | undefined {
+  const now = successor(said, list, atlas, nth) ?? list[0]
+  return now && now.text !== said ? newsFor(said, now.text, atlas) : undefined
+}
+
 function reviewOf(slide: DeckSlide, atlas: Atlas, paper: Paper, taken: ReadonlySet<string>): SlideReview {
   const { id, headline: text } = slide
   const nothing = { text, verdict: 'unknown', claims: [] } as const
