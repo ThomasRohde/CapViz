@@ -1063,6 +1063,7 @@ test('the values and the unit of a column come together, or they stay together',
     return (Math.round(total * 100) / 100).toLocaleString('en-US') + ' ' + cost.unit
   }
   const million = freeze(model('Cost (EUR m)', (x) => x))
+  const euroOf = () => model('Cost (EUR)', (x) => x * 1e6)
   assert.equal(facts(million), '15.5 EUR m')
   // Three capabilities are enough to see it, when the file says that the unit is another one.
   for (const n of [40, 3]) {
@@ -1081,25 +1082,180 @@ test('the values and the unit of a column come together, or they stay together',
     assert.deepEqual(divided.changes, [])
     assert.deepEqual(divided.questions, [])
   }
-  // A file with one domain does not change the unit of the others.
+  // A file with one domain does not change the unit of the others, or all of them change with it.
   const one = { ...model('Cost (EUR)', (x) => x * 1e6) }
   const part = planUpdate(million, { ...one, roots: one.roots.slice(0, 1) }, { base: million })
   assert.equal(part.scope.kind, 'part')
-  assert.equal(
-    facts(applyPlan(million, part, 'all'))
-      .split(' ')
-      .slice(1)
-      .join(' '),
-    'EUR m',
-  )
-  assert.match(part.notes.join(), /unit EUR in the file and the unit EUR m in the model/)
-  // Another unit with the same numbers is a change of the unit.
+  assert.deepEqual(applyPlan(million, part), million)
+  assert.equal(facts(applyPlan(million, part, part.questions[0].changes)), facts(euroOf()))
+  // Another currency with the same numbers: only a person knows if the heading or the numbers are wrong.
   const dollar = planUpdate(
     million,
     model('Cost (USD m)', (x) => x),
     { base: million },
   )
-  assert.equal(facts(applyPlan(million, dollar)), '15.5 USD m')
+  assert.equal(dollar.questions[0].same, true)
+  assert.equal(facts(applyPlan(million, dollar)), '15.5 EUR m')
+  assert.equal(facts(applyPlan(million, dollar, 'all')), '15.5 USD m')
+})
+
+/** A table with 40 capabilities in 4 domains. `f` gives the text of the last column. */
+const rated = (heading, f, rows = [...Array(40).keys()], more = []) =>
+  withIds(
+    fromTable(
+      parseTable(
+        [
+          'Domain;Capability;' + heading,
+          ...rows.map((i) => ['Domain ' + (i % 4), 'Part ' + i, f(i)].join(';')),
+          ...more,
+        ].join('\n'),
+      ),
+    ),
+  )
+const grade = (i) => 1 + ((i * 7) % 5)
+const amount = (i) => (((i * 37) % 97) + 4) / 10
+const scaleOf = (plan) => plan.questions.filter((q) => q.kind === 'scale')
+
+test('a column in another currency, size or scale asks, and the unit is true after each answer', () => {
+  const cents = (v) => Number(v.toFixed(2))
+  const cases = [
+    ['Maturity (1-5)', 'Maturity (1-10)', (v) => v * 2],
+    ['Maturity (1-5)', 'Maturity', (v) => v * 2],
+    ['Modenhed', 'Modenhed (%)', (v) => v * 20],
+    ['Reifegrad (1-5)', 'Reifegrad (0-4)', (v) => v - 1],
+    ['Cost (EUR m)', 'Cost (DKK m)', (v) => cents(v * 7.46), 7.46],
+    ['Cost (EUR m)', 'Cost (USD m)', (v) => cents(v * 1.1), 1.1],
+    ['Omkostning (mio. DKK)', 'Omkostning (kEUR)', (v) => Math.round((v / 7.46) * 1000), 1 / 7.46],
+    ['Cost (EUR m)', 'Cost (EUR)', (v) => v * 1e6],
+    ['Cost (EUR m)', 'Cost', (v) => v * 1e6],
+  ]
+  for (const [heading, other, to, rate] of cases)
+    for (const part of [false, true]) {
+      const say = [heading, other, part].join()
+      const first = rate || /Cost/.test(heading) ? amount : grade
+      const base = freeze(rated(heading, first))
+      const col = Object.keys(base.measures ?? { Modenhed: 1 })[0]
+      // The person has a new capability with 4.
+      const parent = base.roots[0].id
+      const mine = freeze(
+        applyEdits(base, [{ do: 'add', capability: { id: 'own', name: 'Own', [col]: 4 }, parent }]),
+      )
+      const rows = [...Array(40).keys()].filter((i) => !part || i % 4 === 0)
+      const month = (changed, value) =>
+        rated(other, (i) => (i === 12 ? '' : to(i === changed ? value : first(i))), rows, [
+          'Domain 0;Fresh;' + to(3),
+        ])
+      const file = freeze(month(8, 2))
+      const plan = planUpdate(mine, file, { base, rows: true })
+      const [ask, ...more] = scaleOf(plan)
+      assert.ok(ask && !more.length, say)
+      /** The value of a capability in the first unit. */
+      const value = (m, name) => {
+        const v = all(m).find(({ n }) => n.name === name).n[col]
+        const { unit, domain } = m.measures?.[col] ?? {}
+        if (v === undefined || (unit ?? '1 to 5') === (base.measures?.[col]?.unit ?? '1 to 5'))
+          return domain?.[1] === 10 ? v / 2 : domain?.[0] === 0 ? v + 1 : v
+        if (unit === '%') return v / 20
+        return rate ? v / rate / (unit === 'kEUR' ? 1000 : 1) : v / 1e6
+      }
+      const near = (m, name, want, about) =>
+        assert.ok(Math.abs(value(m, name) - want) < 0.006, [say, about, name, value(m, name), want].join())
+      // Nothing of the column comes in before the answer, and a new capability has no value yet.
+      const open = applyPlan(mine, plan)
+      assert.deepEqual(open.measures, mine.measures)
+      for (const i of [0, 8, 12]) near(open, 'Part ' + i, first(i), 'open')
+      assert.equal(value(open, 'Fresh'), undefined)
+      // No single change can come without its unit.
+      for (const c of plan.changes.filter((c) => c.ask)) {
+        const m = applyPlan(mine, plan, [c.key])
+        near(m, 'Own', 4, 'one')
+        near(m, 'Part 1', first(1), 'one')
+      }
+      if (rate) assert.ok(Math.abs(ask.rate.guess / rate - 1) < 0.002, say)
+      const way = ask.way ?? { by: rate * ask.rate.size }
+      for (const what of ['convert', 'take', 'leave']) {
+        const answer = { do: what, ...way, mine: ask.mine, theirs: ask.theirs }
+        const done = planUpdate(mine, file, {
+          base,
+          rows: true,
+          units: { [Object.keys(file.measures ?? { [col]: 1 })[0]]: answer },
+        })
+        assert.deepEqual(done.questions, [], say + what)
+        const got = applyPlan(mine, done)
+        const taken = what !== 'leave'
+        for (const i of [0, 1, 12]) near(got, 'Part ' + i, first(i), what)
+        near(got, 'Part 8', taken ? 2 : first(8), what)
+        near(got, 'Own', 4, what)
+        if (taken) near(got, 'Fresh', 3, what)
+        else assert.equal(value(got, 'Fresh'), undefined)
+        // What only the rounding of the file changed is no change.
+        assert.ok(done.changes.filter((c) => c.kind === 'value' && c.take).length <= 2, say + what)
+        // The next month does not ask again, and it has only its own change.
+        const next = planUpdate(got, month(16, 5), {
+          ...{ base: nextBase(base, done), codes: done.codes, units: done.units, rows: true },
+        })
+        assert.deepEqual(next.questions, [], say + what)
+        const last = applyPlan(got, next)
+        near(last, 'Part 16', taken ? 5 : first(16), what)
+        near(last, 'Own', 4, what)
+        assert.ok(!next.changes.some((c) => c.hold === 'conflict'), say + what)
+      }
+    }
+})
+
+test('a file with the same unit in other words, or with a mistake, asks nothing about it', () => {
+  const none = [
+    ['Maturity (1-5)', 'Maturity (1-5)', grade],
+    ['Maturity (1-5)', 'Maturity', grade],
+    ['Maturity (1-5)', 'Maturity (0-5)', grade],
+    ['Maturity', 'Maturity (1-5)', grade],
+    // All are one better, and two have a typing mistake.
+    ['Maturity (1-5)', 'Maturity (1-5)', (i) => Math.min(5, grade(i) + 1)],
+    ['Maturity (1-5)', 'Maturity', (i) => ({ 4: 45, 9: 7 })[i] ?? grade(i)],
+    ['Cost (EUR m)', 'Cost (million euro)', amount],
+    ['Cost (EUR m)', 'Cost (€m)', amount],
+    ['Cost (EUR m)', 'Cost', amount],
+    ['Cost (mio. DKK)', 'Cost (mio. kr.)', amount],
+    ['Cost (EUR m)', 'Cost (EUR m)', (i) => Number((amount(i) * 1.03).toFixed(2))],
+    ['Staff (FTE)', 'Staff (people)', amount],
+  ]
+  for (const [heading, other, f] of none) {
+    const base = rated(heading, /Mat/.test(heading) ? grade : amount)
+    assert.deepEqual(planUpdate(base, rated(other, f), { base }).questions, [], heading + ', ' + other)
+  }
+  // Two versions of one model, and the copies of two people, have an answer already.
+  const base = rated('Maturity (1-5)', grade)
+  const ten = all(base).flatMap(({ n }) =>
+    n.Maturity ? [{ do: 'set', id: n.id, values: { Maturity: n.Maturity * 2 } }] : [],
+  )
+  const later = applyEdits(base, [{ do: 'measure', id: 'Maturity', values: { domain: [1, 10] } }, ...ten])
+  const { model, plan } = mergeModels(base, base, later)
+  assert.deepEqual(plan.questions, [])
+  assert.deepEqual(model, later)
+  assert.deepEqual(planUpdate(base, later, { exact: true }).questions, [])
+})
+
+test('an answer that no heading tells counts only when the numbers tell the same', () => {
+  const base = rated('Maturity (1-5)', grade)
+  const plan = (mine, f, rows, options) => planUpdate(mine, rated('Maturity', f, rows), options)
+  const [ask] = scaleOf(plan(base, (i) => grade(i) * 2, undefined, { base }))
+  assert.deepEqual([ask.mine, ask.theirs, ask.quiet, ask.way], ['1 to 5', '1 to 10', true, { by: 2 }])
+  const answer = { do: 'convert', ...ask.way, mine: ask.mine, theirs: ask.theirs }
+  const done = plan(base, (i) => grade(i) * 2, undefined, { base, units: { Maturity: answer } })
+  const next = (f) => plan(base, f, [0, 4, 8, 12], { base: nextBase(base, done), units: done.units })
+  // Four rows, all below 6: on the scale of the last file, on that of the model, and neither.
+  const low = (i) => Math.min(grade(i), 2)
+  assert.deepEqual([low(0), low(4), low(8), low(12)], [1, 2, 2, 2])
+  assert.deepEqual(
+    next((i) => grade(i) * 2).changes.filter((c) => c.kind === 'value'),
+    [],
+  )
+  assert.deepEqual(
+    next(grade).changes.filter((c) => c.kind === 'value'),
+    [],
+  )
+  assert.deepEqual([next((i) => grade(i) * 2), next(grade)].flatMap(scaleOf), [])
+  assert.equal(scaleOf(next((i) => (grade(i) % 5) + 0.7)).length, 1)
 })
 
 test('nothing goes by itself when the reader left out rows of the file', () => {
