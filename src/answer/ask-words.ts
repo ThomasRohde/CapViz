@@ -274,7 +274,10 @@ const together: readonly (readonly [RegExp, string])[] = [
   [/\bwhere (?:do|should|must|can) (?:i|we) (?:start|begin|look first)\b/gi, ' need attention first '],
   [/\b(?:awake|sleep) at night\b|\blose sleep\b/gi, ' attention trouble '],
   [/\bcloser look\b|\blook at first\b/gi, ' attention '],
-  [/\bcarr(?:y|ies) too many\b/gi, ' overloaded owner '],
+  [
+    /\b(?:carr(?:y|ies)|owns?|holds?) too (?:many|much)\b|(?<=\b(?:who|owner|manager|team|person|department)\b.*)(?:has|have|does) too (?:many|much)\b/gi,
+    ' overloaded owner ',
+  ],
   [
     /\b(?:one|a single) (?:person|manager|owner|team|department)\b(?=.*\b(?:too|hold\w*|carr\w*|depend\w*)\b)/gi,
     ' overloaded owner ',

@@ -42,7 +42,7 @@ interface Key {
 }
 /** What comes first in the list: what a filter asks for, and then the most urgent capability. */
 function urgency(atlas: Atlas, tests: readonly Test[]): Key[] {
-  const own = tests.flatMap(({ rank, column }): Key[] =>
+  const own = tests.flatMap(({ rank, column, condition }): Key[] =>
     rank
       ? [
           {
@@ -51,7 +51,10 @@ function urgency(atlas: Atlas, tests: readonly Test[]): Key[] {
             says: `the ${column.kind === 'date' ? (rank.way === 'highest' ? 'latest' : 'earliest') : rank.way} ${ranking(column)}`,
           },
         ]
-      : [],
+      : // A list of strong capabilities starts with the strongest one, and not with the largest gap.
+        column.measure?.role === 'maturity' && /^>/.test(condition.sign)
+        ? [{ column, way: -1, says: `the highest ${column.one}` }]
+        : [],
   )
   const role = (word: string, way: Key['way'], says: (one: string) => string): Key[] => {
     const column = maybeColumn(atlas, word)

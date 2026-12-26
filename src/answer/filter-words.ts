@@ -74,7 +74,9 @@ const orders: readonly RegExp[] = [
 ]
 /** `Which capabilities does Anna own` asks for the same list as `capabilities that Anna own`. */
 const turned =
-  /^\s*(?:which|what)(?: (?:of (?:the|our|my) )?(?:capabilit(?:y|ies)|ones|things?))? (?:does|do|did) /i
+  /^\s*(?:which|what|how many)(?: of (?:the|our|my))?(?:((?: [\p{L}-]+){0,4}?) (?:capabilit(?:y|ies)|ones|things?))? (?:does|do|did) (?!we |you |i )/iu
+/** `Which weak ones do we have?` asks for the weak ones. */
+const present = / (?:do we (?:have|own)|have we(?: got)?|are there)\b/i
 /** `What does Home loan need?` asks for a picture of its way, and not for a list. */
 const needed = /^\s*what (?:does|do|did) .*\b(?:need|use|require|depend on|rely on)s?\W*$/i
 const counts: Readonly<Record<string, number>> = Object.fromEntries(
@@ -1276,8 +1278,9 @@ export function wordsToFilter(words: string, given: Atlas): Filter | undefined {
     return undefined
   if (needed.test(words)) return undefined
   let text = words.normalize('NFC').replace(/[.!?](\s|$)/g, ' , ')
+  text = text.replace(turned, (_, kind?: string) => `${kind?.trim() ?? ''} capabilities that `)
+  text = text.replace(present, ' ')
   for (const order of orders) text = text.replace(order, ' ')
-  text = text.replace(turned, 'capabilities that ')
   const all = tokens(text)
   while (all.length && /^[,;]$|^please$|^and$/.test(all[0].word)) all.shift()
   if (!all.length || all.length > 60 || asks.has(all[0].word)) return undefined

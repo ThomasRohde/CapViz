@@ -478,3 +478,40 @@ test('a number that the file writes as a word has this word in the filter and in
   assert.equal(filterOf('importance!=Low', own).says, 'importance not Low')
   assert.throws(() => filterOf('importance=Enormous', own), /Enormous/)
 })
+
+test('a question about the capabilities of somebody keeps all its words', () => {
+  const file = JSON.parse(readFileSync('models/retail-bank.json', 'utf8'))
+  const bank = new Atlas(file)
+  const last = (list) => list.flatMap((n) => (n.children ? last(n.children) : [n]))
+  const all = last(file.roots)
+  const own = new Set(file.sets.units.items.find((u) => u.name === 'Group operations').capabilities)
+  const home = new Set(file.sets.products.items.find((p) => p.name === 'Home loan').capabilities)
+  const weak = (n) => n.maturity < 3
+  for (const [question, fits] of [
+    ['Which weak capabilities does Group operations own?', (n) => weak(n) && own.has(n.id)],
+    ['How many weak capabilities does Group operations have?', (n) => weak(n) && own.has(n.id)],
+    [
+      'Which weak and important capabilities does Group operations own?',
+      (n) => weak(n) && n.importance >= 4 && own.has(n.id),
+    ],
+    ['Which weak capabilities does Home loan need?', (n) => weak(n) && home.has(n.id)],
+    ['Which weak capabilities do we have?', weak],
+    ['How many weak capabilities are there?', weak],
+    ['What does Group operations own?', (n) => own.has(n.id)],
+  ]) {
+    const filter = wordsToFilter(question, bank)
+    assert.ok(filter, question)
+    assert.deepEqual(sorted(find(filter, bank).ids), sorted(all.filter(fits).map((n) => n.id)), question)
+  }
+  // These want a picture or one number.
+  for (const question of [
+    'What does Home loan need?',
+    'What do we have?',
+    'Which capabilities do we have?',
+  ])
+    assert.equal(wordsToFilter(question, bank), undefined, question)
+  // A list of high values starts with the highest one. The weak ones start with the largest gap.
+  const how = (words) => find(wordsToFilter(words, bank), bank).proof.how
+  assert.match(how('maturity above 3'), /starts with the highest maturity/)
+  assert.match(how('weak capabilities'), /starts with the largest gap/)
+})

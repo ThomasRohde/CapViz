@@ -129,7 +129,9 @@ function setFact(atlas: Atlas, word: string, words: string): Headline | undefine
   }
 }
 
-const count = /\b(?:how many|number of|count of)\b/i
+/** `How many owners do we have?`, and not `How many old systems must leave?`, because that wants another number. */
+const count =
+  /^(?:.*\b(?:tell me|show me|know|and|so|please|what is the|what's the|the)\s+)?(?:how many|number of|count of) (?:(?:different|business|own|separate) )?[\p{L}-]+(?: (?:do|does|did|are|is|have|has|we|you|there|the|our|my|in|of|on|at|this|model|map|file|bank|company|organisation|total|all|altogether|exist|now|today|currently|got|own|use|work))*\W*$/iu
 const total = /\b(?:total|in total|sum|altogether|how much)\b/i
 const average = /\b(?:average|mean|overall)\b|^\s*how (?:mature|good|strong) (?:are|is) (?:we|our|the)\b/i
 /** `What is our maturity?` wants the mean, because a model has no other one number for it. */
@@ -164,8 +166,10 @@ export function factIn(
   const atlas = lastLevel(given)
   const measures = [...atlas.measures.values()].filter((m) => m.coverage > 0 && m.type === 'number')
   const role = (r: string) => measures.find((m) => m.role === r)
-  if (count.test(question)) {
-    const people = /\bhow many (?:people|fte|ftes|staff|employees)\b/i.test(question) && role('people')
+  // The name in the question is not a condition: `How many capabilities are in Payments?`
+  const plain = names.reduce((q, n) => q.replace(n.text, ' '), question).replace(/ {2,}/g, ' ')
+  if (count.test(plain)) {
+    const people = /\bhow many (?:people|fte|ftes|staff|employees)\b/i.test(plain) && role('people')
     const whole = wholeOf(names, atlas)
     if (people) return whole && valueFact(atlas, people, whole)
     if (/\b(?:links?|dependenc(?:y|ies)|connections?)\b/i.test(question) && !names.length) {
