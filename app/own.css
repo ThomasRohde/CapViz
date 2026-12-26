@@ -556,6 +556,9 @@
   .own-column > select {
     grid-area: 1 / 2;
   }
+  .own-sheet > .own-columns .own-eg {
+    padding-left: 14px;
+  }
   .own-sheet > .own-column > .own-what {
     grid-column: 1;
   }
