@@ -127,6 +127,9 @@ try {
       .first()
       .evaluate((s) => s.textContent.replace(/\s/g, ''))
   await page.waitForSelector('#only-open[aria-pressed=true]')
+  await page.waitForFunction(
+    () => document.querySelectorAll('#stage-a [data-cap]:not([data-group])').length === 11,
+  )
   const drawnNames = await inMap()
   for (const n of names) assert.ok(drawnNames.includes(n.replace(/\s/g, '')), n)
   const book = await readWorkbook(await file(() => click('#rows >> text=Save as Excel')))
@@ -139,7 +142,9 @@ try {
   await page.waitForSelector('#stage-a .cv-over')
   // The marks have their own colour, and it is in the picture of the slide.
   await page.click('#share-open')
-  const ringed = await file(() => page.click('[data-file=slide]'))
+  await page.click('[data-file=slide]')
+  // The complete map has small names on a slide, so CapViz asks first.
+  const ringed = await file(() => page.click('#send >> text=Make the slide'))
   const pictures = [...readZip(ringed).keys()].filter((n) => n.endsWith('.svg'))
   assert.ok((await part(ringed, pictures.at(-1))).includes('#D6006C'))
 

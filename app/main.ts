@@ -341,7 +341,7 @@ function drawn(scene: Scene | null) {
       void mark()
       address()
     } else chosen = says || ''
-    notes.show(atlas, first.atlas, scene, state.select, finding)
+    notes.show(atlas, around(), scene, state.select, finding)
     for (const f of hearers) f()
   })
 }
@@ -438,6 +438,10 @@ function go(view: string, params: Record<string, string | number> = {}, push = t
   address(push)
 }
 
+/** The capabilities around the picture. A picture with only a few of them is not all that a person can go to. */
+const around = () =>
+  sketch ? atlas.with({ level: Math.min(state.level ?? 2, atlas.levels.length) }) : first.atlas
+
 function select(id: string | null, fromView = false) {
   // A capability can be in a part that is not visible now. The page follows on the way to it, so it must know the new one.
   state.select = id
@@ -446,7 +450,7 @@ function select(id: string | null, fromView = false) {
   // The way to it also takes away the old selection.
   state.select = id
   second?.select(id)
-  notes.show(atlas, first.atlas, first.scene, id, finding)
+  notes.show(atlas, around(), first.scene, id, finding)
   table.show(id)
   address()
 }

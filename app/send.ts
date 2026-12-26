@@ -219,11 +219,10 @@ async function screenDeck(stage: Stage) {
 }
 
 /** Tell what a person cannot read on the slide, before the file is there. True: make the slide. */
-function accept(stage: Stage, slide: DeckSlide, care: Care): Promise<boolean> {
+function accept(stage: Stage, slide: DeckSlide, { says, level }: Care): Promise<boolean> {
   const dialog = get<HTMLDialogElement>('send')
   return new Promise((done) => {
     let make = false
-    const { level } = care
     const end = () => {
       dialog.close()
     }
@@ -231,8 +230,8 @@ function accept(stage: Stage, slide: DeckSlide, care: Care): Promise<boolean> {
     fill(
       dialog,
       'Small names on this slide',
-      el('p', { role: 'status' }, care.says),
-      level && el('p', {}, `Level ${level} is easy to read on a slide. It has its own headline.`),
+      el('p', { role: 'status' }, says),
+      el('p', {}, `Level ${level} is easy to read on a slide. It has its own headline.`),
       el(
         'div',
         { class: 'send-act' },
@@ -248,19 +247,18 @@ function accept(stage: Stage, slide: DeckSlide, care: Care): Promise<boolean> {
           },
           'Make the slide',
         ),
-        level &&
-          el(
-            'button',
-            {
-              type: 'button',
-              onclick: () => {
-                end()
-                const { id: _, headline: _h, own: _o, nth: _n, ...look } = slide
-                stage.show({ ...look, detail: level })
-              },
+        el(
+          'button',
+          {
+            type: 'button',
+            onclick: () => {
+              end()
+              const { id: _, headline: _h, own: _o, nth: _n, ...look } = slide
+              stage.show({ ...look, detail: level })
             },
-            `Show level ${level} on the screen`,
-          ),
+          },
+          `Show level ${level} on the screen`,
+        ),
       ),
     )
   })
@@ -271,15 +269,17 @@ async function slideFile(stage: Stage) {
   toast('Making the slide', true)
   await painted()
   const { deck, slide, care } = await screenDeck(stage)
-  if (care) {
+  // With no better level there is nothing to choose, so a sentence is enough.
+  if (care && !care.level) toast('Making the slide. ' + care.says, true)
+  else if (care) {
     hush()
     if (!(await accept(stage, slide, care))) return
     toast('Making the slide', true)
-    await painted()
   }
+  if (care) await painted()
   const bytes = await presentation(stage, deck, false)
   saveSlides(stage.atlas.name + ' ' + (stage.scene?.view.title ?? ''), bytes)
-  toast('The PowerPoint file is ready')
+  toast('The PowerPoint file is ready.' + (care && !care.level ? ' ' + care.says : ''))
 }
 
 let busy = false
