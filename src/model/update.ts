@@ -1,4 +1,6 @@
 import { alike, nameGroups, nameKey } from './alike.js'
+import { createAtlas } from './atlas.js'
+import type { Atlas } from './atlas.js'
 import { applyEdits, withIds } from './edit.js'
 import type { Edit } from './edit.js'
 import { empty, flat, group, matcher, pathOf, sameValue } from './match.js'
@@ -185,6 +187,11 @@ export interface UpdateOptions {
   units?: Readonly<Record<string, number>>
   /** The number of rows that the reader left out, for example those without a name. Then nothing goes by itself. */
   unread?: number
+  /**
+   * The file is a table. A group then stands where its first row stands, so a row that moved into a group does not
+   * tell that the group has a new place too.
+   */
+  rows?: boolean
 }
 
 /** `all`, the changes that CapViz proposes, or the keys of some changes. */
@@ -227,6 +234,9 @@ const labelOf = (id: string, m?: MeasureInput) =>
         .replace(/([a-z])([A-Z])/g, '$1 $2')
         .replace(/[_-]+/g, ' ')
         .replace(/^./, (c) => c.toUpperCase()))
+/** The same heading, also without the part in brackets at its end: `Maturity (to-be)`. */
+const sameHeading = (file: string, own: string) =>
+  [own, own.replace(/\s*\([^()]*\)$/, '')].some((x) => plain(x) === plain(file))
 const setLabel = (id: string, s?: SetInput) => s?.label ?? id.replace(/^./, (c) => c.toUpperCase())
 
 /** The attributes that at least one capability has, with the number of values. */
@@ -324,7 +334,7 @@ class Planner {
     if (this.scope.kind === 'list') this.old = undefined
     this.columned()
     const { file, order } = this.translate()
-    this.structure()
+    this.structure(order)
     this.values()
     this.sets(file)
     this.links(file)
@@ -786,7 +796,7 @@ class Planner {
     return out
   }
 
-  private structure() {
+  private structure(order: Record<string, string[]>) {
     const { mine, old, to, from, idOf } = this
     const top = this.match.all.top
     const all = this.scope.kind !== 'list'
@@ -964,19 +974,33 @@ class Planner {
         Object.assign(change, { by: 'both', take: false, hold: 'conflict' })
     }
 
+    // In a table, a row that is new in a group, or that came from another one, can take the group with it.
+    const guest = (t: Spot) => from.get(t)?.parent !== (from.get(t.parent!) ?? null)
+    const pulled = (t: Spot): boolean => {
+      const [first] = t.children
+      return !!first && (guest(first) || pulled(first))
+    }
     // The order in a group. Capabilities that came or went do not change the order of the others.
     if (all)
       for (const m of [mine.top, ...mine.all]) {
         const t = m === top.mine ? top.theirs : to.get(m)
         if (!t || t.children.length < 2 || m.children.length < 2) continue
-        const file = t.children.map((c) => idOf.get(c)!).filter((id) => mine.byId.get(id)?.parent === m)
+        const list = m.children.map((c) => c.id)
+        if (this.options.rows)
+          for (const c of t.children) {
+            const id = idOf.get(c)!
+            if (from.get(c)?.parent !== m || !pulled(c)) continue
+            const others = order[m.id].filter((x) => x !== id)
+            others.splice(placeIn(others, list, id), 0, id)
+            order[m.id] = others
+          }
+        const file = order[m.id].filter((id) => mine.byId.get(id)?.parent === m)
         const known = new Set(file)
         const now = m.children.map((c) => c.id).filter((id) => known.has(id))
         if (now.length < 2 || now.every((id, i) => id === file[i])) continue
         const b = old?.byId.get(m.id) ?? (m === top.mine ? old?.top : undefined)
         const last = b?.children.map((c) => c.id).filter((id) => known.has(id))
         const by = !last || last.length < now.length || last.join('\n') === now.join('\n') ? 'file' : 'you'
-        const list = m.children.map((c) => c.id)
         this.push(
           {
             key: key('order', m.id),
@@ -1047,6 +1071,11 @@ class Planner {
   }
   private tied?: Record<'mine' | 'old' | 'theirs', Map<string, Map<string, string>>>
 
+  /** What an atlas of the model says about an attribute. */
+  private guess(col: string) {
+    return (this.atlas ??= createAtlas(this.mine.model)).measures.get(col)
+  }
+  private atlas?: Atlas
   private divided(k: string) {
     return get(this.options.units, k) !== undefined
   }
@@ -1115,8 +1144,12 @@ class Planner {
           ...declared,
           ...((renamed || (whole && own?.label)) && { label: heading }),
         } as Record<string, unknown>
-        if (facts.label !== undefined && plain(String(facts.label)) === plain(label)) delete facts.label
+        if (facts.label !== undefined && sameHeading(String(facts.label), label)) delete facts.label
         if (unit) delete facts.unit
+        // An export writes out what the model leaves open, such as the type. That is not a change.
+        if (!whole)
+          for (const f of ['type', 'role', 'aggregate'] as const)
+            if (own?.[f] === undefined && facts[f] === this.guess(col)?.[f]) delete facts[f]
         // The heading of a file with one domain is not the name of the column for all the others.
         if (!all) delete facts.label
         if (this.divided(k) && /[€$£%]|\b[A-Z]{3}\b/.test(String(facts.label ?? ''))) delete facts.label

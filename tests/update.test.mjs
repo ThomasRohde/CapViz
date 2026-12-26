@@ -9,9 +9,11 @@ import {
   matchModels,
   mergeModels,
   nextBase,
+  openFile,
   parseTable,
   planUpdate,
   sameNames,
+  toWorkbookBytes,
   withIds,
   withNeeds,
 } from '../dist/capviz.js'
@@ -1075,4 +1077,81 @@ test('nothing goes by itself when the reader left out rows of the file', () => {
   const kept = new Map([['removed\n' + gone.n.id, false]])
   assert.equal(again(kept).changes.find((c) => c.kind === 'removed').hold, 'yours')
   assert.ok(!find(applyPlan(base, plan, ['removed\n' + gone.n.id]), gone.n.id))
+})
+
+test('a table that comes back from Excel has only the changes of the person in it', async () => {
+  const mine = freeze({
+    name: 'Bank',
+    measures: {
+      Maturity: { domain: [1, 5] },
+      'Maturity (to-be)': { label: 'Maturity (to-be)', role: 'target' },
+    },
+    roots: ['Sales', 'Payments', 'Risk'].map((name, d) => ({
+      id: String(d + 1),
+      name,
+      children: ['Plan ', 'Run ', 'Check '].map((v, g) => ({
+        id: d + 1 + '.' + (g + 1),
+        name: v + name,
+        children: [1, 2, 3].map((n) => ({
+          id: d + 1 + '.' + (g + 1) + '.' + n,
+          name: v + name + ' ' + n,
+          Maturity: n,
+          'Maturity (to-be)': 4,
+          cost: n / 4,
+        })),
+      })),
+    })),
+  })
+  const file = await openFile(await toWorkbookBytes(mine))
+  assert.ok(file.reading)
+  const plan = (model) => planUpdate(mine, model, { base: mine, rows: true })
+  // The export writes out the type, the role and the sum of each column. Nobody changed them.
+  assert.deepEqual(plan(file.model).changes, [])
+  // A row that went to another group stands before the other rows of its new domain, and does not move the domain.
+  const rows = [
+    ['1', 'Sales', 'Plan Sales', 'Plan Sales 1'],
+    ['3.2.2', 'Risk', 'Run Risk', 'Run Risk 2'],
+    ['1.1.2', 'Risk', 'Run Risk', 'Plan Sales 2'],
+    ['2.1.1', 'Payments', 'Plan Payments', 'Plan Payments 1'],
+    ['2.1.3', 'Payments', 'Plan Payments', 'Plan Payments 3'],
+    ['2.1.2', 'Payments', 'Plan Payments', 'Plan Payments 2'],
+    ['3.1.1', 'Risk', 'Plan Risk', 'Plan Risk 1'],
+  ]
+  const tree = (rows) => ({
+    roots: [...new Set(rows.map((r) => r[1]))].map((domain) => ({
+      id: { Sales: '1', Payments: '2', Risk: '3' }[domain],
+      name: domain,
+      children: [...new Set(rows.filter((r) => r[1] === domain).map((r) => r[2]))].map((g) => ({
+        id: { S: '1', P: '2', R: '3' }[domain[0]] + '.' + { P: 1, R: 2, C: 3 }[g[0]],
+        name: g,
+        children: rows.filter((r) => r[2] === g).map(([id, , , name]) => ({ id, name })),
+      })),
+    })),
+  })
+  const [first, , , ...others] = rows
+  const before = freeze(
+    tree([
+      ['1.1.1', ...first.slice(1)],
+      ['1.1.2', 'Sales', 'Plan Sales', 'Plan Sales 2'],
+      rows[3],
+      rows[5],
+      rows[4],
+      rows[6],
+      rows[1],
+    ]),
+  )
+  const after = tree([['1.1.1', ...first.slice(1)], rows[2], ...others, rows[1]])
+  const moves = planUpdate(before, after, { base: before, rows: true })
+  assert.deepEqual(
+    moves.changes.map((c) => c.kind + ' ' + c.name),
+    ['moved Plan Sales 2', 'order Plan Payments'],
+  )
+  assert.deepEqual(
+    applyPlan(before, moves).roots.map((r) => r.name),
+    ['Sales', 'Payments', 'Risk'],
+  )
+  // In JSON, each order is there on purpose.
+  assert.ok(
+    planUpdate(before, after, { base: before }).changes.some((c) => c.id === '' && c.kind === 'order'),
+  )
 })

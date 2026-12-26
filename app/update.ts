@@ -76,7 +76,7 @@ function word(v: unknown, other?: unknown): string {
   if (Array.isArray(v)) return v.map((x) => word(x)).join(', ')
   if (v && typeof v === 'object')
     return Object.entries(v)
-      .map(([k, x]) => k + ' ' + word(x))
+      .map(([k, x]) => k + ' ' + (none(x) ? 'empty' : word(x)))
       .join(', ')
   return String(v)
 }
@@ -471,6 +471,7 @@ export class Update {
       columns,
       units,
       unread: unread(this.session!.origin.source),
+      rows: !!this.session!.origin.source?.reading,
       ...(this.session!.origin.base && { exact: true, whole: true }),
     })
     const start = this.plan.changes.filter((c) => touched.get(c.key) ?? c.take).map((c) => c.key)
