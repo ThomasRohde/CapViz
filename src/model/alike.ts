@@ -82,14 +82,14 @@ export function alike(a: string, b: string): number {
   return Math.max(0, Math.min(0.99, hit / all - Math.min(0.04, moved * 0.01)))
 }
 
+/** The words of a person, with the first name first, also for `Berg, Anna`. */
+const partsOf = (name: string) => {
+  const [last, first] = name.split(',')
+  return words(first === undefined ? name : first + ' ' + last)
+}
+
 /** The same person in other words: `Anna Berg`, `Berg, Anna`, `anna berg`, and also `A. Berg`. */
-function samePerson(a: string, b: string) {
-  const parts = (s: string) => {
-    const [last, first] = s.split(',')
-    return words(first === undefined ? s : first + ' ' + last)
-  }
-  const x = parts(a),
-    y = parts(b)
+function samePerson(x: readonly string[], y: readonly string[]) {
   if (x.join(' ') === y.join(' ')) return true
   if (x.length !== y.length || x.length < 2 || x.at(-1) !== y.at(-1)) return false
   return x.every((w, i) => w === y[i] || ((w.length === 1 || y[i].length === 1) && w[0] === y[i][0]))
@@ -103,21 +103,42 @@ export function nameGroups(names: Iterable<string>, people = false): string[][] 
   const count = new Map<string, number>()
   for (const n of names) if (n.trim()) count.set(n, (count.get(n) ?? 0) + 1)
   // A name with all its words comes before one with only a first letter. Then the most usual one comes first.
-  const short = (n: string) => (people && words(n).some((w) => w.length === 1) ? 1 : 0)
+  const isShort = (all: readonly string[]) => people && all.some((w) => w.length === 1)
   const tidy = (n: string) => (n === n.trim() && n !== n.toLowerCase() && !n.includes(',') ? 0 : 1)
-  const all = [...count].sort((a, b) => short(a[0]) - short(b[0]) || tidy(a[0]) - tidy(b[0]) || b[1] - a[1])
+  const all = [...count]
+    .map(([name, count]) => {
+      const own = words(name)
+      const short = isShort(own)
+      return { name, key: own.join(' '), short, rank: (short ? 2 : 0) + tidy(name), count }
+    })
+    .sort((a, b) => a.rank - b.rank || b.count - a.count)
   const groups: string[][] = []
   const byKey = new Map<string, string[]>()
-  for (const [name] of all) {
-    const key = nameKey(name)
+  // A name with all its words is only the same as a name with the same words, because no short name is in a group yet.
+  // A short name needs the same last word and the same first letters. This keeps a long list fast.
+  type Person = { group: string[]; parts: string[] }
+  const [exact, near] = [new Map<string, Person[]>(), new Map<string, Person[]>()]
+  const listOf = (map: Map<string, Person[]>, key: string) => {
+    const list = map.get(key) ?? []
+    map.set(key, list)
+    return list
+  }
+  for (const { name, key, short } of all) {
     const same = byKey.get(key)
     if (same) {
       same.push(name)
       continue
     }
-    const fits = people ? groups.filter((g) => samePerson(g[0], name)) : []
-    const group = fits.length === 1 ? fits[0] : []
-    if (!group.length) groups.push(group)
+    const parts = people ? partsOf(name) : []
+    const alikes = listOf(near, [...parts.map((w) => w[0]), parts.at(-1)].join(' '))
+    const equals = listOf(exact, parts.join(' '))
+    const fits = people ? (short ? alikes : equals).filter((p) => samePerson(p.parts, parts)) : []
+    const group = fits.length === 1 ? fits[0].group : []
+    if (!group.length) {
+      groups.push(group)
+      alikes.push({ group, parts })
+      equals.push({ group, parts })
+    }
     group.push(name)
     byKey.set(key, group)
   }

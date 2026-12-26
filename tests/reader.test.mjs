@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
 import { createAtlas, fromWorkbook, openFile, planOf, toWorkbookBytes } from '../dist/capviz.js'
+import { nameGroups } from '../dist/model/alike.js'
 import { readZip, writeZip } from '../dist/office/zip.js'
 
 const file = async (name) => new Uint8Array(await readFile(new URL('./files/' + name, import.meta.url)))
@@ -1569,4 +1570,27 @@ test('a hidden sheet with the capabilities is the first question', async () => {
   const book = await openFile(await writeZip(parts))
   assert.equal(book.reading.questions[0].id, 'sheets:hidden')
   assert.equal(flat(book.model).length, 3073)
+})
+
+test('a long list of persons is fast, and gives the same persons', () => {
+  const first = ['Anna', 'Bo', 'Cy', 'Dina']
+  const last = ['Berg', 'Lund', 'Dam']
+  const names = Array.from({ length: 20000 }, (_, i) => `${first[i % 4]}${i % 1601} ${last[i % 3]}`)
+  const start = performance.now()
+  const groups = nameGroups([...names, 'berg, anna4', 'BO1  Lund'], true)
+  // To compare each name with each other name took 18 s.
+  assert.ok(performance.now() - start < 3000, 'took ' + Math.round(performance.now() - start) + ' ms')
+  assert.equal(groups.length, new Set(names).size)
+  assert.deepEqual(
+    groups.filter((g) => g.length > 1).map((g) => g.sort()),
+    [
+      ['BO1  Lund', 'Bo1 Lund'],
+      ['Anna4 Berg', 'berg, anna4'],
+    ],
+  )
+  // A name that fits two persons stays alone.
+  assert.deepEqual(
+    nameGroups(['Anna Berg', 'Adam Berg', 'A. Berg', 'Bo Berg', 'B. Berg', 'Berg, Bo'], true),
+    [['Anna Berg'], ['Adam Berg'], ['Bo Berg', 'Berg, Bo', 'B. Berg'], ['A. Berg']],
+  )
 })
