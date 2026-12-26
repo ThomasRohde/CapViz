@@ -2,6 +2,7 @@ import type { CapabilityInput, CapabilityNode, Edit } from '@trohde/capviz'
 import { copy as copyText, el, get, plural, toast } from './dom.js'
 import {
   called,
+  amounts,
   capabilities,
   changed,
   columnsOf,
@@ -1924,6 +1925,14 @@ export class Editor {
       return false
     }
   }
+  /** Move or merge. The sum of an amount can be in another place after it, so the user reads the new numbers. */
+  private arrangeAs(edits: readonly Edit[], label: string, said = '') {
+    const before = this.sheet!
+    if (!this.change(edits, label)) return false
+    const say = [said, amounts(before, this.sheet!)].filter(Boolean).join('. ')
+    if (say) toast(say)
+    return true
+  }
   private save() {
     // The first change of a sample gives it a place for the columns.
     if (this.work.card && !this.work.extra.get('columns') && Object.keys(this.prefs.widths).length)
@@ -2052,12 +2061,12 @@ export class Editor {
       const { edits, into } = indent(sheet, ids)
       if (!into) return toast('No capability above it on this level')
       this.opened.add(into.id)
-      this.change(edits, 'Move ' + called(list) + ' into ' + short(into.name))
+      this.arrangeAs(edits, 'Move ' + called(list) + ' into ' + short(into.name))
     } else {
       const edits = outdent(sheet, ids)
       if (!edits.length) return toast('This is the top level')
       const up = list.find((n) => n.parent)!.parent!.parent
-      this.change(edits, 'Move ' + called(list) + (up ? ' into ' + short(up.name) : ' to level 1'))
+      this.arrangeAs(edits, 'Move ' + called(list) + (up ? ' into ' + short(up.name) : ' to level 1'))
     }
     this.after()
   }
@@ -2069,7 +2078,7 @@ export class Editor {
     const list = tops(this.sheet!, ids)
     const parent = (edits[0] as { parent?: string | null }).parent
     if (parent) this.opened.add(parent)
-    this.change(edits, 'Move ' + called(list) + (step < 0 ? ' up' : ' down'))
+    this.arrangeAs(edits, 'Move ' + called(list) + (step < 0 ? ' up' : ' down'))
     this.after()
   }
   /** Select these rows, for example those that the user pasted. */
@@ -2096,7 +2105,7 @@ export class Editor {
     const label = 'Move ' + called(list) + (same ? ' in ' : ' to ') + to
     if (parent) this.opened.add(parent)
     this.safe(edits.length, label)
-    this.change(edits, label)
+    this.arrangeAs(edits, label)
     this.after()
   }
   private askMove() {
@@ -2118,8 +2127,7 @@ export class Editor {
         const label =
           'Move ' + called(list) + ' to ' + (id === null ? 'level 1' : short(sheet.node(id)!.name))
         this.safe(edits.length, label)
-        if (this.change(edits, label))
-          toast('Moved ' + called(list) + ' to ' + (id === null ? 'level 1' : sheet.node(id)!.name))
+        this.arrangeAs(edits, label, label.replace('Move', 'Moved'))
         // The user stays in this part of the list, for the next one.
         if (next && this.places.has(next)) this.put(next, this.col)
         this.after()
@@ -2149,7 +2157,7 @@ export class Editor {
       note:
         'The one that you choose keeps its name and its values. It gets what is inside the other' +
         (list.length > 2 ? 's' : '') +
-        ', and the links and the names in the lists.' +
+        ', the links, the names in the lists, and a value that it does not have.' +
         (sums.length ? ' ' + sums.map((m) => m.label).join(' and ') + ' becomes the sum.' : ''),
       sheet,
       not: (n) => (list.length === 1 && n === list[0]) || within(sheet, n.parent?.id ?? null, ids),
@@ -2163,8 +2171,8 @@ export class Editor {
         const into = sheet.node(id!)!
         const label = 'Merge ' + called(rest) + ' into ' + short(into.name)
         this.safe(rest.length, label)
-        if (!this.change(mergeInto(sheet, ids, into.id), label)) return this.focus()
-        toast('Merged ' + called(rest) + ' into ' + into.name)
+        if (!this.arrangeAs(mergeInto(sheet, ids, into.id), label, label.replace('Merge', 'Merged')))
+          return this.focus()
         this.go(into.id)
         this.tell()
         this.focus()

@@ -18,13 +18,18 @@ export type Edit =
   | { do: 'add'; capability: CapabilityInput; parent?: string | null; at?: number }
   /** New values: `name`, `short`, `description` and each attribute. `null` removes a value. */
   | { do: 'set'; id: string; values: Readonly<Record<string, unknown>> }
-  /** A new place. Without `parent`, it becomes a top level. `at` counts without the capability itself. */
-  | { do: 'move'; id: string; parent?: string | null; at?: number }
+  /**
+   * A new place. Without `parent`, it becomes a top level. `at` counts without the capability itself. `add` names
+   * amounts such as the cost. The own amounts of the capabilities above it change with the move, so that the total
+   * of the model stays.
+   */
+  | { do: 'move'; id: string; parent?: string | null; at?: number; add?: readonly string[] }
   /** Remove a capability with all that is below it. Its links and its places in the sets go too. */
   | { do: 'remove'; id: string }
   /**
    * Two capabilities become one. `into` stays, and it gets the children, the links and the places in the sets
-   * of `id`. Its own values stay, and an empty one is filled. The values in `add` become the sum of both.
+   * of `id`. Its own values stay, and an empty one is filled, but not when the parts of `into` give this value.
+   * The amounts in `add` become the sum of both, with their parts, and the total of the model stays.
    */
   | { do: 'merge'; id: string; into: string; add?: readonly string[] }
   /** Add a link, or give an existing one new values, such as its `delay`. */
@@ -51,6 +56,9 @@ interface Draft {
 }
 
 const own = new Set(['id', 'name', 'children'])
+/** A group does not take these from its parts. */
+const single = new Set(['description', 'color', 'collapsed'])
+const exact = (v: number) => Math.round(v * 1e9) / 1e9
 const empty = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length)
 const word = (s: string) => s.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ')
 const rootsOf = (m: ModelInput) => m.roots ?? m.capabilities ?? (m.tree ? [m.tree] : [])
@@ -149,6 +157,44 @@ class Editor {
     list.splice(list.indexOf(d), 1)
     this.touch(d.parent)
   }
+
+  /** The amount of a capability: its own one, or the sum of its parts. */
+  private amount(d: Draft, key: string): number | undefined {
+    const v = d.input[key]
+    return empty(v) ? this.parts(d, key) : typeof v === 'number' ? v : undefined
+  }
+  private parts(d: Draft, key: string): number | undefined {
+    const all = d.children.map((c) => this.amount(c, key)).filter((v) => v !== undefined)
+    return all.length ? exact(all.reduce((a, b) => a + b)) : undefined
+  }
+  /**
+   * The amount of a capability goes from one place to another. A capability above only one of the places can have an
+   * amount of its own, which hides its parts. It becomes smaller or larger, so that the total stays.
+   */
+  private carry(d: Draft, to: Draft | null, keys: readonly string[]) {
+    const above = (p: Draft | null) => {
+      const list: Draft[] = []
+      for (; p; p = p.parent) list.push(p)
+      return list
+    }
+    const from = above(d.parent),
+      into = above(to)
+    for (const key of keys) {
+      const v = this.amount(d, key)
+      if (!v) continue
+      const change = (p: Draft, by: number) => {
+        const now = p.input[key]
+        if (typeof now !== 'number') return true
+        // An amount that is smaller than its part was not the sum of its parts. Nobody can say what is left of it.
+        if (now >= 0 && now + by < 0) return false
+        p.input = { ...p.input, [key]: exact(now + by) }
+        this.touch(p)
+        return true
+      }
+      from.filter((p) => !into.includes(p)).every((p) => change(p, -v))
+      into.filter((p) => !from.includes(p)).forEach((p) => change(p, v))
+    }
+  }
   private unique(name: string) {
     const base = slug(name)
     let id = base
@@ -222,20 +268,35 @@ class Editor {
           d.input.name + ' cannot merge into a capability inside it',
           d.id,
         )
+    let inside = false
+    for (let p = d.parent; p && !inside; p = p.parent) inside = p === into
+    const holds = (n: Draft, k: string): boolean =>
+      n.children.some((c) => c !== d && (!empty(c.input[k]) || holds(c, k)))
     const values: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(d.input)) {
-      if (own.has(k) || k === 'short' || empty(v)) continue
-      const old = into.input[k]
-      if (empty(old)) values[k] = v
-      else if (add.includes(k) && typeof old === 'number' && typeof v === 'number')
-        values[k] = Math.round((old + v) * 1e9) / 1e9
+      if (own.has(k) || k === 'short' || empty(v) || !empty(into.input[k])) continue
+      if (add.includes(k) && typeof v === 'number') continue
+      // An own value of a group hides those of its parts.
+      if (single.has(k) || this.measures[k]?.type === 'text' || !holds(into, k)) values[k] = v
     }
+    const sums = add.map((k) => {
+      const [a, b] = [this.amount(d, k), this.amount(into, k)]
+      return [k, inside ? b : a === undefined || b === undefined ? (a ?? b) : exact(a + b)] as const
+    })
+    this.carry(d, into, add)
     into.input = patch(into.input, values, own)
     this.touch(into)
     for (const c of [...d.children]) {
       this.lift(c)
       this.place(c, into.id)
     }
+    // Without `d`, the parts can have less than both had. Then the difference is only in an own amount.
+    const left = into.children
+    into.children = left.filter((c) => c !== d)
+    for (const [k, sum] of sums)
+      if (empty(into.input[k]) && sum !== undefined && this.parts(into, k) !== sum)
+        into.input = { ...into.input, [k]: sum }
+    into.children = left
     const seen = new Set<string>()
     const at = (id: string) => (id === d.id ? into.id : id)
     if (this.links.some((l) => l.from === d.id || l.to === d.id))
@@ -364,6 +425,7 @@ class Editor {
               d.input.name + ' cannot move to a place inside itself',
               d.id,
             )
+        if (e.add) this.carry(d, e.parent ? this.find(e.parent) : null, e.add)
         this.lift(d)
         return this.place(d, e.parent, e.at)
       }

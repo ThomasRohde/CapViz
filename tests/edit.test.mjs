@@ -122,6 +122,55 @@ test('a merge gives one capability with all that both had', () => {
   assert.throws(() => edit({ do: 'merge', id: 'a', into: 'a21' }), /cannot merge/)
 })
 
+const cost = (m, id) => {
+  const atlas = createAtlas(m)
+  return id ? atlas.value('cost', atlas.find(id)) : atlas.overall('cost')
+}
+
+test('a merge into a capability with parts keeps the total, and leaves the values of the parts on the screen', () => {
+  // Sales has 3 in its parts, and nothing of its own.
+  const next = edit({ do: 'merge', id: 'b1', into: 'a', add: ['cost'] })
+  assert.equal(cost(small()), 7)
+  assert.equal(cost(next), 7)
+  assert.equal(next.roots[0].cost, 7)
+  const other = edit({ do: 'merge', id: 'a1', into: 'a2', add: ['cost'] })
+  assert.equal(cost(other, 'a2'), 3)
+  // The parts of Sales have a maturity, so Sales does not get one that hides them.
+  const model = small()
+  model.roots[1].children[0].maturity = 5
+  assert.equal(applyEdits(model, [{ do: 'merge', id: 'b1', into: 'a' }]).roots[0].maturity, undefined)
+  // All that is in the group goes to the group that stays, so no own value is necessary.
+  const groups = edit({ do: 'merge', id: 'b', into: 'a', add: ['cost'] })
+  assert.equal(groups.roots[0].cost, undefined)
+  assert.equal(cost(groups), 7)
+  // A part becomes one with the capability above it. Its cost stays there.
+  const up = edit({ do: 'merge', id: 'b1', into: 'b', add: ['cost'] })
+  assert.deepEqual([up.roots[1].cost, cost(up)], [4, 7])
+})
+
+test('a move changes the own amounts above it, so that the total stays', () => {
+  const into = edit({ do: 'move', id: 'b1', parent: 'a1', add: ['cost'] })
+  assert.deepEqual([cost(into, 'a1'), cost(into)], [6, 7])
+  // Without the amounts, only the place changes.
+  assert.equal(cost(edit({ do: 'move', id: 'b1', parent: 'a1' })), 3)
+  // Totals as in a sheet: each group has the sum of its parts as its own value.
+  const model = small()
+  model.roots[0].cost = 3
+  model.roots[1].cost = 4
+  const next = applyEdits(model, [
+    { do: 'move', id: 'a1', parent: 'b', add: ['cost'] },
+    { do: 'move', id: 'a2', parent: 'b1', add: ['cost'] },
+  ])
+  assert.deepEqual(
+    ['a', 'b', 'b1'].map((id) => cost(next, id)),
+    [0, 7, 5],
+  )
+  assert.equal(cost(next), 7)
+  // An own value that is smaller than the part that leaves it is not a sum. It stays.
+  model.roots[0].cost = 1
+  assert.equal(cost(applyEdits(model, [{ do: 'move', id: 'a1', parent: 'b', add: ['cost'] }]), 'a'), 1)
+})
+
 test('links and owners', () => {
   assert.equal(edit({ do: 'link', from: 'a1', to: 'b1', values: { delay: 8 } }).links[0].delay, 8)
   assert.equal(edit({ do: 'link', from: 'a21', to: 'a1' }).links.length, 4)

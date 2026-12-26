@@ -589,3 +589,30 @@ test('3,073 capabilities are ready in less than 300 ms', () => {
   })
   assert.ok(Math.min(...time) < 300, time.map(Math.round).join(', ') + ' ms')
 })
+
+test('the sum of the parts says what it takes out of the total', () => {
+  const model = {
+    measures: { cost: { role: 'cost', unit: 'EUR m' } },
+    roots: [
+      {
+        id: 'a',
+        name: 'Sales',
+        cost: 5,
+        children: [
+          { id: 'a1', name: 'Pricing', cost: 2 },
+          { id: 'a2', name: 'Offers', cost: 1 },
+        ],
+      },
+      { id: 'b', name: 'Service', cost: 2, children: [{ id: 'b1', name: 'Claims', cost: 5 }] },
+    ],
+  }
+  const f = find(model, 'sum-differs')
+  assert.equal(
+    f.fixes[0].label,
+    'Use the sum of the parts in all 2. The total goes from 7 EUR m to 8 EUR m',
+  )
+  assert.equal(
+    f.cases[0].fixes[0].label,
+    'Use the sum of its parts: 3 EUR m. The total goes from 7 EUR m to 5 EUR m',
+  )
+})

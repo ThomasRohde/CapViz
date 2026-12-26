@@ -725,6 +725,60 @@ export function within(sheet: Sheet, id: string | null, ids: ReadonlySet<string>
   return false
 }
 
+/** The amounts of the model, such as the cost. A group shows the sum of its parts. */
+const amountsOf = (sheet: Sheet) =>
+  [...sheet.atlas.measures.values()].filter(
+    (m) => m.type === 'number' && m.aggregate === 'sum' && m.coverage,
+  )
+/** The edit that moves one capability. The own amounts of the groups change with it, so that the total stays. */
+const place = (sheet: Sheet, id: string, parent: string | null, at: number): Edit => {
+  const add = amountsOf(sheet).map((m) => m.id)
+  return { do: 'move', id, parent, at, ...(add.length && { add }) }
+}
+/**
+ * What a move or a merge did to the amounts of the capabilities that stay, with the total. It is empty when no value
+ * is another one.
+ */
+export function amounts(before: Sheet, now: Sheet): string {
+  return amountsOf(before)
+    .flatMap((m) => {
+      const say = (v: unknown) => (typeof v === 'number' ? numbers(0, 6).format(v) : 'no value')
+      const unit = m.unit ? ' ' + m.unit : ''
+      const other = now.nodes.filter((n) => {
+        const o = before.node(n.id)
+        return o && o.data[m.id] !== n.data[m.id]
+      })
+      const [was, is] = [before.atlas.overall(m), now.atlas.overall(m)]
+      const [n] = other
+      const own =
+        other.length === 1
+          ? m.label +
+            ' of ' +
+            short(n.name) +
+            ' goes from ' +
+            say(before.atlas.value(m, before.node(n.id)!)) +
+            ' to ' +
+            say(now.atlas.value(m, n)) +
+            unit
+          : other.length
+            ? m.label + ' of ' + capabilities(other.length) + ' changes'
+            : ''
+      if (say(was) !== say(is))
+        return [
+          (own && own + '. ') +
+            'The total of ' +
+            m.label +
+            ' goes from ' +
+            say(was) +
+            ' to ' +
+            say(is) +
+            unit,
+        ]
+      return own ? [own + ', and the total stays ' + say(is) + (other.length === 1 ? '' : unit)] : []
+    })
+    .join('. ')
+}
+
 /** Move some capabilities into a parent, before one of its children or at the end. Those already there do not move. */
 export function moveTo(
   sheet: Sheet,
@@ -746,7 +800,7 @@ export function moveTo(
     if (old >= 0) list.splice(old, 1)
     const at = stay ? list.indexOf(stay) : list.length
     list.splice(at, 0, id)
-    edits.push({ do: 'move', id, parent, at })
+    edits.push(place(sheet, id, parent, at))
   }
   return list.length === now.length && list.every((id, i) => id === now[i]) ? [] : edits
 }
@@ -770,7 +824,7 @@ export function indent(
     into = all[at]
     const next = ends.get(into.id) ?? into.children.length
     ends.set(into.id, next + 1)
-    edits.push({ do: 'move', id: n.id, parent: into.id, at: next })
+    edits.push(place(sheet, n.id, into.id, next))
   }
   return { edits, into }
 }
@@ -783,7 +837,7 @@ export function outdent(sheet: Sheet, ids: Iterable<string>): Edit[] {
   // From the end, so that the places in front do not change.
   for (const [p, list] of [...groups].reverse()) {
     const at = sheet.kids(p.parent?.id ?? null).indexOf(p)
-    list.forEach((id, i) => edits.push({ do: 'move', id, parent: p.parent?.id ?? null, at: at + 1 + i }))
+    list.forEach((id, i) => edits.push(place(sheet, id, p.parent?.id ?? null, at + 1 + i)))
   }
   return edits
 }
@@ -810,9 +864,7 @@ export function shift(sheet: Sheet, ids: Iterable<string>, step: 1 | -1): Edit[]
 
 /** Make one capability of some. The amounts become the sum. */
 export function mergeInto(sheet: Sheet, ids: Iterable<string>, into: string): Edit[] {
-  const add = [...sheet.atlas.measures.values()]
-    .filter((m) => m.type === 'number' && m.aggregate === 'sum')
-    .map((m) => m.id)
+  const add = amountsOf(sheet).map((m) => m.id)
   return [...new Set(ids)]
     .filter((id) => id !== into && sheet.node(id))
     .sort((a, b) => sheet.order.get(b)! - sheet.order.get(a)!)

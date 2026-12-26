@@ -363,6 +363,21 @@ function sums(look: Look, m: Measure): Draft {
   const unit = unitOf(m)
   const cases: CheckCase[] = []
   const open = new Set<CheckCase>()
+  /** The total of the model, when these capabilities have no value of their own. */
+  const total = (without: ReadonlySet<Node>) => {
+    const sum = (list: readonly Node[]): number =>
+      list.reduce((a, n) => {
+        const v = n.data[m.id]
+        return a + (isNumber(v) && !without.has(n) ? v : sum(n.children))
+      }, 0)
+    return number(sum(look.atlas.domains)) + unit
+  }
+  const now = total(new Set())
+  /** The own value can be more than the parts, so without it the total can be smaller. The button says so. */
+  const says = (list: readonly Node[]) => {
+    const next = total(new Set(list))
+    return next === now ? '' : '. The total goes from ' + now + ' to ' + next
+  }
   for (const n of [...look.nodes].reverse()) {
     const v = n.data[m.id]
     const parts = n.children.map((c) => known.get(c)).filter(isNumber)
@@ -395,7 +410,7 @@ function sums(look: Look, m: Measure): Draft {
           : ''),
       fixes: [
         {
-          ...change('Use the sum of its parts: ' + number(sum) + unit, [step(n, v)], m.id),
+          ...change('Use the sum of its parts: ' + number(sum) + unit + says([n]), [step(n, v)], m.id),
           steps: [step(n, v, sum)],
         },
       ],
@@ -420,7 +435,12 @@ function sums(look: Look, m: Measure): Draft {
     // When a part has no value, the value of the parent can be the correct one.
     fixes: (c) => {
       const sure = c.filter((x) => !open.has(x))
-      return [together('Use the sum of the parts in ' + share(sure.length, c.length), sure)]
+      return [
+        together(
+          'Use the sum of the parts in ' + share(sure.length, c.length) + says(sure.map(look.first, look)),
+          sure,
+        ),
+      ]
     },
   }
 }
