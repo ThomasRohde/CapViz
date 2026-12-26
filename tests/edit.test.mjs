@@ -258,3 +258,63 @@ test('a thousand edits of 3,000 capabilities take less than a second', () => {
   assert.equal(atlas.total, createAtlas(model).total - 200)
   assert.equal(atlas.issues.length, 0)
 })
+
+test('one edit for each of 20,000 capabilities takes no longer than a moment', () => {
+  const ids = Array.from({ length: 20000 }, (_, i) => 'c' + i)
+  const model = {
+    roots: ids.map((id, i) => ({ id, name: 'Capability ' + i })),
+    links: ids.slice(1).map((id, i) => ({ from: ids[i], to: id })),
+    sets: { owner: { label: 'Owner', items: [{ id: 'anna', name: 'Anna', capabilities: ids }] } },
+  }
+  const time = (edits) => {
+    const start = performance.now()
+    const next = applyEdits(model, edits)
+    const ms = performance.now() - start
+    assert.ok(ms < 3000, edits[0].do + ' ' + Math.round(ms) + ' ms')
+    return next
+  }
+  const half = ids.filter((_, i) => i % 2)
+  const gone = time(half.map((id) => ({ do: 'remove', id })))
+  assert.deepEqual([gone.roots.length, gone.links.length], [10000, 0])
+  assert.equal(gone.sets.owner.items[0].capabilities.length, 10000)
+  const lists = time(half.map((id, i) => ({ do: 'list', set: 'owner', id, names: ['Team ' + (i % 300)] })))
+  assert.deepEqual(
+    [lists.sets.owner.items.length, lists.sets.owner.items[1].capabilities.length],
+    [301, 34],
+  )
+  assert.equal(time(half.map((id) => ({ do: 'unlink', from: 'c0', to: id }))).links.length, 19998)
+  const linked = time(half.map((to) => ({ do: 'link', from: 'c0', to, values: { delay: 4 } })))
+  assert.deepEqual([linked.links.length, linked.links[0].delay], [29998, 4])
+})
+
+test('links and lists stay in their order, and what is the same stays the same object', () => {
+  const model = {
+    roots: ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id.toUpperCase() })),
+    links: [
+      { from: 'a', to: 'b', delay: 1 },
+      { from: 'c', to: 'd', delay: 2 },
+      { from: 'b', to: 'd', delay: 3 },
+      { from: 'b', to: 'c', delay: 4 },
+    ],
+    sets: {
+      way: {
+        items: [
+          { id: 'one', name: 'One', capabilities: ['a', { capability: 'b', start: 1 }, 'c', 'b'] },
+          { id: 'two', name: 'Two', capabilities: ['d'] },
+        ],
+      },
+    },
+  }
+  const merged = applyEdits(model, [{ do: 'merge', id: 'b', into: 'c' }])
+  assert.deepEqual(merged.links, [
+    { from: 'a', to: 'c', delay: 1 },
+    { from: 'c', to: 'd', delay: 2 },
+  ])
+  assert.deepEqual(merged.sets.way.items[0].capabilities, ['a', 'c'])
+  assert.equal(merged.sets.way.items[1], model.sets.way.items[1])
+  const other = applyEdits(model, [{ do: 'merge', id: 'b', into: 'd' }])
+  assert.deepEqual(other.sets.way.items[0].capabilities, ['a', { capability: 'd', start: 1 }, 'c', 'd'])
+  // A link that is not there is no change.
+  assert.equal(applyEdits(model, [{ do: 'unlink', from: 'd', to: 'a' }]).links, model.links)
+  assert.equal(applyEdits(model, [{ do: 'set', id: 'a', values: { cost: 1 } }]).sets, model.sets)
+})
