@@ -834,6 +834,12 @@ addEventListener('keydown', (e) => {
   e.preventDefault()
 })
 
+// The address holds the picture, so these links only move the focus.
+for (const link of document.querySelectorAll<HTMLAnchorElement>('.skip'))
+  link.addEventListener('click', (e) => {
+    e.preventDefault()
+    document.querySelector<HTMLElement>(link.hash === '#bar' ? '#shelf-open' : '.headline')?.focus()
+  })
 phone.addEventListener('change', () => first?.update({ ...look(state.view, !!second), motion: 0 }))
 addEventListener('popstate', () => {
   let next = readAddress()

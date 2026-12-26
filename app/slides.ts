@@ -39,7 +39,10 @@ const isDeck = (d: unknown): d is SavedDeck =>
   !!d && typeof d === 'object' && Array.isArray((d as SavedDeck).slides)
 
 /** The parts of a look in one order, so that two equal pictures give one text. The last level is all levels. */
-const lookText = ({ view, params, encode, focus, detail, where, finding, asked, only }: Look, atlas: Atlas) => {
+const lookText = (
+  { view, params, encode, focus, detail, where, finding, asked, only }: Look,
+  atlas: Atlas,
+) => {
   const last = () =>
     (focus && atlas.full.find(focus) ? atlas.full.with({ focus }) : atlas.full).levels.length
   return JSON.stringify([

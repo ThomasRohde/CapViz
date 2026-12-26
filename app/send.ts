@@ -480,7 +480,14 @@ function fill(dialog: HTMLDialogElement, title: string, ...parts: Part[]) {
       '×',
     ),
   )
-  if (!dialog.open) dialog.showModal()
+  if (dialog.open) return
+  // The menu closes below the dialog, and a hidden button cannot get the focus back. The button of the menu can.
+  const menu = get('share')
+  if (menu.matches(':popover-open')) {
+    menu.hidePopover()
+    get('share-open').focus({ preventScroll: true })
+  }
+  dialog.showModal()
 }
 
 // The menu ----------------------------------------------------------------------------------------

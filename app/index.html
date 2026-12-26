@@ -31,15 +31,21 @@
     <script type="module" src="main.js"></script>
   </head>
   <body>
-    <a class="skip" href="#stage-a">Go to the view</a>
+    <a class="skip" href="#bar">Go to the menu</a>
+    <a class="skip" href="#headline">Go to the answer</a>
     <nav class="rail" aria-label="Views">
       <div class="rail-top">
         <a class="brand" href="../"><img src="mark.svg" alt="" width="26" height="26" />CapViz</a>
         <button type="button" id="wall-open">All views</button>
       </div>
-      <div class="rail-list" id="rail"></div>
+      <div
+        class="rail-list"
+        id="rail"
+        role="group"
+        aria-label="All views. The arrow keys go from view to view"
+      ></div>
     </nav>
-    <header class="bar">
+    <header class="bar" id="bar">
       <button type="button" id="shelf-open" class="model" aria-haspopup="dialog">
         <b id="model-name"></b><small id="model-state" role="status"></small>
       </button>

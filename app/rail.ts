@@ -38,6 +38,7 @@ export class Rail {
       if (e.key === 'Escape' && !this.wall.hidden) this.showWall(false)
     })
     addEventListener('keydown', () => (this.typed = performance.now()), { capture: true })
+    get('rail').addEventListener('keydown', (e) => this.key(e))
     this.watch = [get('rail'), this.wall].map(
       (root, i) =>
         new IntersectionObserver(
@@ -127,10 +128,32 @@ export class Rail {
     if (old) URL.revokeObjectURL(old)
   }
 
+  private readonly cards = () => [...get('rail').querySelectorAll<HTMLElement>('[data-open]')]
+
+  /** The list is one stop of the keyboard, because 49 stops are a wall before the page. The arrow keys go inside it. */
+  private key(e: KeyboardEvent) {
+    const cards = this.cards()
+    const at = cards.indexOf(document.activeElement as HTMLElement)
+    const to = {
+      ArrowDown: at + 1,
+      ArrowRight: at + 1,
+      ArrowUp: at - 1,
+      ArrowLeft: at - 1,
+      Home: 0,
+      End: cards.length - 1,
+    }[e.key]
+    if (to === undefined || at < 0 || e.altKey || e.ctrlKey || e.metaKey) return
+    e.preventDefault()
+    const next = cards[(to + cards.length) % cards.length]
+    for (const c of cards) c.tabIndex = c === next ? 0 : -1
+    next.focus()
+  }
+
   mark(current: string) {
     this.current = current
-    for (const b of document.querySelectorAll<HTMLElement>('#rail [data-open]')) {
+    for (const b of this.cards()) {
       const on = b.dataset.open === current
+      b.tabIndex = on ? 0 : -1
       if (on) {
         b.setAttribute('aria-current', 'true')
         const list = get('rail')
@@ -220,6 +243,7 @@ export class Rail {
   }
 
   showWall(on: boolean) {
+    if (on === !this.wall.hidden) return
     this.wall.hidden = !on
     get('wall-open').setAttribute('aria-expanded', String(on))
     if (on) {
