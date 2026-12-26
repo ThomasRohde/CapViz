@@ -596,7 +596,10 @@ class Asking {
 
   private key(e: KeyboardEvent) {
     if (e.isComposing) return
-    const { rows } = this
+    const { rows, input } = this
+    // The key that goes to this field is not a part of the new question.
+    if (e.key === '/' && input.selectionStart === 0 && input.selectionEnd === input.value.length)
+      return e.preventDefault()
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault()
       if (this.panel.hidden) return this.open()
@@ -651,6 +654,8 @@ class Asking {
         // The answers stay closed until the person asks again.
         this.calm = true
         this.input.focus({ preventScroll: true })
+        // The next key begins a new question.
+        this.input.select()
         this.calm = false
       })
     }

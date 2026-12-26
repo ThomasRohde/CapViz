@@ -112,6 +112,9 @@ try {
   await page.waitForFunction(() => document.querySelector('#rows')?.hidden !== false)
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'ask')
   assert.ok(await page.locator('#ask-panel').isHidden())
+  // The next key begins a new question, also when it is the key that goes to the field.
+  await page.keyboard.type('/pay')
+  assert.equal(await page.inputValue('#ask'), 'pay')
   assert.deepEqual(errors, [])
   console.log('Verified the map with only the found capabilities, its page, and the rows')
 } finally {
