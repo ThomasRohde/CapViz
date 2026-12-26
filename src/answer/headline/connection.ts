@@ -1431,11 +1431,13 @@ const clockwork: Teller = (t) => {
       ),
     )
   }
-  const outside = open && loops.some((l) => l.nodes.some((x) => !mine.has(x)))
-  const where =
-    (loops.length === 1 ? 'in one loop' : `in ${loops.length} loops`) +
-    (outside ? ' that go on outside it' : '')
-  const after = one(loops.length, 'it', 'them')
+  // An open part can wait for a loop that has none of its capabilities.
+  const near = open ? loops.filter((l) => l.nodes.some((x) => mine.has(x))) : loops
+  const outside = near.some((l) => l.nodes.some((x) => open && !mine.has(x)))
+  const goes = one(near.length, ' that goes on outside it', ' that go on outside it')
+  const where = (near.length === 1 ? 'in one loop' : `in ${near.length} loops`) + (outside ? goes : '')
+  const more = `${decimal(behind.length)} more ${wait(behind.length)}`
+  const after = near.length < loops.length ? 'for a loop' : `behind ${one(near.length, 'it', 'them')}`
   const n = inside.length
   const some = one(n, 'is', 'wait for each other')
   out.push(
@@ -1445,10 +1447,10 @@ const clockwork: Teller = (t) => {
         : behind.length
           ? fit(
               text(
-                `${capabilities(n)} ${outside ? one(n, 'is', 'are') : some} ${where}, and ${decimal(behind.length)} more ${wait(behind.length)} behind ${after}`,
+                `${capabilities(n)} ${outside ? one(n, 'is', 'are') : some} ${where}, and ${more} ${after}`,
               ),
               text(
-                `${capabilities(n)} ${one(n, 'is', 'are')} ${where.replace(' that go on outside it', '')}, and ${decimal(behind.length)} more ${wait(behind.length)} behind`,
+                `${capabilities(n)} ${one(n, 'is', 'are')} ${where.replace(goes, '')}, and ${more} ${after.replace(/ (it|them)$/, '')}`,
               ),
             )
           : text(
