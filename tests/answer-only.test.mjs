@@ -175,3 +175,22 @@ test('a small map and the page to send keep the marks: all lists, and no project
     for (const id of ['quotes', 'load']) assert.deepEqual(signs(scene, id), signs(all, id), id)
   }
 })
+
+test('without a date of the model, a small map counts an age from the latest date, also from a root that is not there', () => {
+  for (const reviewed of ['2026-12-01', '2026-11']) {
+    const old = (name) => ({ ...box(name, 2, 'Anna'), reviewed: '2020-01-01' })
+    const undated = createAtlas({
+      name: 'Harbour',
+      measures: { reviewed: { type: 'date' } },
+      roots: [{ id: 'all', name: 'All', reviewed, children: [old('Quotes'), old('Load')] }],
+    })
+    const age = (atlas) => {
+      const m = atlas.measures.get('reviewed')
+      return atlas.age ? atlas.age(m, atlas.find('load')) : atlas.number(m, atlas.find('load'))
+    }
+    const few = onlyModel(undated, ['load'])
+    assert.equal(few.today(), undated.today(), reviewed)
+    assert.ok(age(undated) > 80)
+    assert.equal(age(few), age(undated), reviewed)
+  }
+})

@@ -1,15 +1,13 @@
-import { isDate, toMonths } from './atlas.js'
+import { isDate, isMonth } from './atlas.js'
 import type { Atlas } from './atlas.js'
 
 /**
  * The day that an atlas without a date of its own counts from: the day of the sender, or the latest date in the columns.
  * An age counts from it, and a programme has ended or not.
  */
-export function dayOf({ full, options }: Atlas): string | undefined {
-  if (isDate(options.now)) return options.now
-  const all = [...full.measures.values()]
-    .filter((m) => m.type === 'date')
-    .flatMap((m) => full.nodes.map((n) => n.data[m.id]))
-    .filter((v): v is string => isDate(v))
-  return all.length ? all.reduce((a, b) => (toMonths(b) > toMonths(a) ? b : a)) : undefined
+export function dayOf(atlas: Atlas): string | undefined {
+  if (isDate(atlas.options.now)) return atlas.options.now
+  const day = atlas.latest()
+  // In the data, a month without a day is its first day. As the day of a model, it is the last one.
+  return day && isMonth(day) ? day + '-01' : day
 }

@@ -1055,12 +1055,22 @@ export class Atlas {
   today() {
     return this.memo('today', () => {
       if (this.given) return dayNumber(this.given)
-      let last = 0
+      const day = this.latest()
+      return day ? toMonths(day) : 0
+    })
+  }
+
+  /** The latest date in the data. A root that is not in the picture has one too. */
+  latest(): string | undefined {
+    return this.memo('latest date', () => {
+      let [last, day]: [number, string | undefined] = [0, undefined]
       for (const m of this.measures.values())
         if (m.type === 'date')
-          for (const r of this.raw.values())
-            if (isDate(r.input[m.id])) last = Math.max(last, toMonths(r.input[m.id] as string))
-      return last
+          for (const { input } of this.raw.values()) {
+            const v = input[m.id]
+            if (isDate(v) && toMonths(v) > last) [last, day] = [toMonths(v), v]
+          }
+      return day
     })
   }
 
