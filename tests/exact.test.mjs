@@ -305,7 +305,7 @@ test('the shared words for one, two and many', () => {
 })
 
 const ours =
-  'bedrock,chains,circuit,compass,deep,division,iris,jigsaw,map,mobile,periodic,pinball,receipt,score,spectrum,spread,stadium,tenants,territory'.split(
+  'bedrock,chains,circuit,compass,deep,division,freight,iris,jigsaw,map,mobile,periodic,pinball,receipt,score,spectrum,spread,stadium,tenants,territory'.split(
     ',',
   )
 
@@ -350,6 +350,18 @@ test('the sentences for two say "both" and "neither"', () => {
   assert.match(says(two, 'compass'), /^Alpha needs no capability\. 1 capability needs it\./)
   assert.match(says(one, 'iris'), /Close this gap first: Alpha\./)
   const part = tiny([1, 2]).with({ focus: 'd1' })
+  assert.match(
+    says(part, 'freight'),
+    /2 of 3 dependencies are with another part of the model, most often with Alpha/,
+  )
+  assert.match(
+    says(tiny([1, 1, 1]).with({ focus: 'd1' }), 'freight'),
+    /Both dependencies are with another part of the model/,
+  )
+  assert.match(
+    says(tiny([1, 1]).with({ focus: 'd1' }), 'freight'),
+    /The only dependency is with another part of the model, with Alpha\./,
+  )
   assert.match(says(part, 'stadium'), /Neither capability has an importance of 4 or more/)
   assert.match(says(part, 'deep'), /has 2 capabilities\. You see both of them\./)
 })
