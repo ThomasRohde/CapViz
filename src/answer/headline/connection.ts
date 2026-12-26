@@ -689,6 +689,7 @@ const outage: Teller = (t) => {
                 `${stop}, ${part(hit.length, rest, ['other ' + lowest[0], 'other ' + lowest[1]])} ${one(hit.length, 'stops', 'stop')} too`,
               ),
               upper(`${stop}, ${others(hit.length)} ${one(hit.length, 'stops', 'stop')} too`),
+              upper(`${stop}, ${counting(lowest)(hit.length)} ${one(hit.length, 'stops', 'stop')} too`),
               upper(
                 `${stop}, ${countingOthers(['capability', 'capabilities'])(hit.length)} ${one(hit.length, 'stops', 'stop')} too`,
               ),

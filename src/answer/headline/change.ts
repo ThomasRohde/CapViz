@@ -1671,7 +1671,7 @@ const arrivals: Teller = (t) => {
       ? `the ${n === 1 ? 'only ' + x.noun[0] : x.things(n)} ${x.below(n)}`
       : n === 1
         ? 'the only gap to the target'
-        : `the ${decimal(n)} gaps to the target`
+        : `the ${decimal(n)} gaps ${/ at the lowest level$/.exec(x.noun[1])?.[0].trim() ?? 'to the target'}`
     const ends = closes.flatMap((r) => (r.end === undefined ? [] : [r.end]))
     const by = ends.length === closes.length && ends.length ? ` by ${momentOf(set, Math.max(...ends))}` : ''
     const what =
@@ -1873,7 +1873,7 @@ const table: Teller = (t) => {
   const kind = units ? itemNoun(units, 'units') : top
   const of = units ? all.length : atlas.domains.length
   const nobody = units ? item.nodes.filter((l) => !owners(l).length) : []
-  const changes = `${name} changes the work of ${of > 1 ? part(seats.length, of, kind) : `the only ${kind[0]}`}`
+  const changes = `${name} ${/change/i.test(name) ? 'affects' : 'changes'} the work of ${of > 1 ? part(seats.length, of, kind) : `the only ${kind[0]}`}`
   // In a list without domains, the parts say nothing about who does the work.
   if (seats.length && kind[0] !== 'capability')
     out.push(
@@ -2111,14 +2111,16 @@ const ascent: Teller = (t) => {
     // A loop at the start is one step, so its members come together and wait for each other.
     const together = team.members.length > 1 && key.all.every((l) => p.team.get(l) === team)
     const rest = key.most - (together ? team.members.length - 1 : 0)
-    const names = key.all.map(named)
+    // `Data governance and Vulnerability (outside it)` says it once, for all of them.
+    const outside = key.all.every((l) => !mine.has(l))
+    const names = outside ? `${listed(namesOf(atlas, key.all))} (outside it)` : listed(key.all.map(named))
     const it = together ? 'them' : key.all.length > 1 ? 'each' : 'it'
     const who = together
       ? team.members.length < 4
         ? `${listed(team.members.map(named))} together`
         : `${capabilities(team.members.length)} together`
       : key.all.length < 4
-        ? listed(names)
+        ? names
         : undefined
     if (who && rest)
       out.push(
@@ -2126,6 +2128,7 @@ const ascent: Teller = (t) => {
           fit(
             text(`improve ${who} first: ${others(rest)} ${wait(rest)} for ${it}`),
             text(`improve ${who} first: ${count(rest, 'other')} ${wait(rest)} for ${it}`),
+            text(`improve ${who} first: ${decimal(rest)} ${wait(rest)} for ${it}`),
           ),
           see(key.all),
           `The rows can start now, because they wait for no other ${leaf[0]}${together ? ' outside their loop' : ''}.${rule}`,
