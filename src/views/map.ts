@@ -65,7 +65,7 @@ export const map = defineView({
     }
     const wall = isWall(c)
     const second = wall ? undefined : drawBoxes(c, paint, m, !!category, marks)
-    const size = wall ? drawWall(c, paint, marks).size : 0
+    const size = wall ? drawWall(c, paint, marks).size : undefined
 
     if (m && category)
       c.legends.push({
@@ -125,7 +125,7 @@ export const map = defineView({
       large.length === domains.length ? [] : large,
     )
     marks.tell()
-    const fact = wall && wallFact(c, size)
+    const fact = (wall || leaves.length > 200) && wallFact(c, size)
     if (fact) c.find(fact)
     if (gap) findGaps(c, gap)
     else if (m && !category) {

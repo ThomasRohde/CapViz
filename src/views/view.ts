@@ -489,6 +489,10 @@ export class Context extends Data {
   /** The visible part of the full drawing. It is all of it, unless the view has a `sheet`. */
   readonly window: Box
 
+  /** True for a model with very many domains, such as a list of names without levels. */
+  get crowded() {
+    return this.atlas.domains.length > 40
+  }
   /** What the top level is called: a domain, or a part of the opened capability or of a list. */
   get top(): string {
     return this.atlas.topLevel
@@ -735,6 +739,8 @@ export class Context extends Data {
       )
   }
   domainLegend() {
+    // The names of very many domains would take all of the page, and their colours are too much alike.
+    if (this.crowded) return
     this.legends.push({
       type: 'items',
       items: this.atlas.domains.map((d) => ({ label: d.short, color: this.color(d) })),
