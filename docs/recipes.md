@@ -217,7 +217,7 @@ for (const { view, ready, missing } of overview(model))
   console.log(view, ready ? 'is ready' : missing[0].hint)
 ```
 
-A view that is ready can still show the wrong column, for example when two columns have the word _Cost_ in their names. [Check what CapViz read](model.md#check-what-capviz-read) before you show the picture to other people.
+A view that is ready can still show the wrong column, for example when two columns have the word *Cost* in their names. [Check what CapViz read](model.md#check-what-capviz-read) before you show the picture to other people.
 
 ## A picture for your slides
 
@@ -291,18 +291,9 @@ To fill one sheet of paper, or a PDF file, add this style to the page and print 
 
 ```html
 <style>
-  @page {
-    size: A3 landscape;
-    margin: 0;
-  }
-  body {
-    margin: 0;
-  }
-  #map svg {
-    display: block;
-    width: 100vw;
-    height: auto;
-  }
+  @page { size: A3 landscape; margin: 0; }
+  body { margin: 0; }
+  #map svg { display: block; width: 100vw; height: auto; }
 </style>
 ```
 
@@ -550,10 +541,7 @@ A picture works in all of them: [make a PNG](#a-picture-for-your-slides). For a 
 ```html
 <iframe
   src="https://thomasrohde.github.io/CapViz/atlas/?view=shockwave&hours=12&embed=1"
-  width="100%"
-  height="700"
-  style="border: 0"
-  title="What stops when payments fail"
+  width="100%" height="700" style="border: 0" title="What stops when payments fail"
 ></iframe>
 ```
 
@@ -570,11 +558,7 @@ This is `map.html` for two files:
   <meta charset="utf-8" />
   <title>Our capabilities</title>
   <link rel="stylesheet" href="https://thomasrohde.github.io/CapViz/fonts/fonts.css" />
-  <style>
-    body {
-      margin: 0;
-    }
-  </style>
+  <style>body { margin: 0; }</style>
 
   <cap-view src="model.json" view="territory" fonts="atlas" controls></cap-view>
 
@@ -607,27 +591,24 @@ const { outputFiles } = await build({
 })
 const code = outputFiles[0].text.replaceAll('</script', '<\\/script')
 
-writeFileSync(
-  'map.html',
-  `<!doctype html>
+writeFileSync('map.html', `<!doctype html>
 <html lang="en">
   <meta charset="utf-8" />
   <title>Our capabilities</title>
   <style>body { margin: 0; }</style>
   <div id="map"></div>
   <script type="module">${code}</script>
-</html>`,
-)
+</html>`)
 ```
 
 The file is about 700 KB plus your model. It asks for nothing from the network, so it also works from a USB stick or a mail. Everyone who gets the file gets your data.
 
-| Place                  | What its help pages say                                                                                                                                                                                                                                                                                                                                                                                               |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SharePoint Online      | You can [upload an HTML file as a page](https://support.microsoft.com/en-us/sharepoint/create-edit-publish-html-pages). Scripts must be in the same file, so use the one file. For a frame to another site, an administrator of the site [adds the web address of that site to a list](https://support.microsoft.com/en-us/sharepoint/sites-pages/allow-or-restrict-the-ability-to-embed-content-on-sharepoint-pages) |
-| Notion                 | Type `/embed` and paste the [address of your page](https://www.notion.com/help/embed-and-connect-other-apps). A page that needs a sign-in does not work in the Notion apps                                                                                                                                                                                                                                            |
-| Confluence Cloud       | Paste the link. Confluence shows [an embed for the sites that it knows](https://support.atlassian.com/confluence-cloud/docs/insert-links-and-anchors/), and a plain link for all others. For other sites, you need an iframe app from the Atlassian Marketplace                                                                                                                                                       |
-| Confluence Data Center | An administrator can [turn on the HTML macro](https://support.atlassian.com/confluence/kb/how-to-put-an-iframe-into-confluence/). Then paste an `<iframe>`                                                                                                                                                                                                                                                            |
+| Place | What its help pages say |
+|---|---|
+| SharePoint Online | You can [upload an HTML file as a page](https://support.microsoft.com/en-us/sharepoint/create-edit-publish-html-pages). Scripts must be in the same file, so use the one file. For a frame to another site, an administrator of the site [adds the web address of that site to a list](https://support.microsoft.com/en-us/sharepoint/sites-pages/allow-or-restrict-the-ability-to-embed-content-on-sharepoint-pages) |
+| Notion | Type `/embed` and paste the [address of your page](https://www.notion.com/help/embed-and-connect-other-apps). A page that needs a sign-in does not work in the Notion apps |
+| Confluence Cloud | Paste the link. Confluence shows [an embed for the sites that it knows](https://support.atlassian.com/confluence-cloud/docs/insert-links-and-anchors/), and a plain link for all others. For other sites, you need an iframe app from the Atlassian Marketplace |
+| Confluence Data Center | An administrator can [turn on the HTML macro](https://support.atlassian.com/confluence/kb/how-to-put-an-iframe-into-confluence/). Then paste an `<iframe>` |
 
 We tested the pages in a closed frame in Chromium, not in these products. The table comes from their help pages in December 2026. A web server can also refuse to be in a frame. If the frame stays empty, look at its headers `X-Frame-Options` and `Content-Security-Policy`.
 
@@ -645,14 +626,14 @@ npx -y @trohde/capviz@latest deck bank.xlsx --about "Where should we invest?" --
 
 **3. Put it in a place that shows it as a page.** Many places do not do that. They give an HTML file as a download, because a page from a stranger can have harmful scripts.
 
-| Place                              | What a reader gets                                                                                                                                                                                                                              | What to do                                                                                                                                                             |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A web server in your company       | The page                                                                                                                                                                                                                                        | Copy `board.html` to it. This is the simplest way. Ask for a folder that only the correct people can open                                                              |
-| SharePoint, library **Site Pages** | The page, [when your site has HTML pages](https://support.microsoft.com/en-us/sharepoint/create-edit-publish-html-pages). This is new: Microsoft planned to have it [everywhere by late December 2026](https://mc.merill.net/message/MC1479517) | In **Site Pages**, select **Create or upload**, **Upload HTML page**. Open the page, and select **Publish** and then **Share**. You need no Copilot licence for this   |
-| SharePoint, all other libraries    | [A download](https://learn.microsoft.com/sharepointmigration/migration-assessment-scan-browser-file-handling), and not the page                                                                                                                 | Move the file to **Site Pages**                                                                                                                                        |
-| OneDrive                           | No page. People report [a download, or the code of the page](https://learn.microsoft.com/en-us/answers/questions/5246420/uploading-html-file-to-share)                                                                                          | Use it only to give the file itself. The reader saves it and opens it in a browser                                                                                     |
-| Teams                              | The same as above, because Teams keeps the files of a channel in SharePoint and the files of a chat in OneDrive                                                                                                                                 | Put the page in **Site Pages** or on a web server, and send the link in the channel                                                                                    |
-| Confluence                         | A download, when the file is an attachment. [Data Center does this for your safety](https://support.atlassian.com/confluence/kb/attachments-no-longer-open-in-browser-and-users-are-instead-prompted-to-download-the-files/)                    | Put the page on a web server and link to it. For the page inside a Confluence page, read [the recipe for a live view](#a-live-view-in-confluence-sharepoint-or-notion) |
+| Place | What a reader gets | What to do |
+|---|---|---|
+| A web server in your company | The page | Copy `board.html` to it. This is the simplest way. Ask for a folder that only the correct people can open |
+| SharePoint, library **Site Pages** | The page, [when your site has HTML pages](https://support.microsoft.com/en-us/sharepoint/create-edit-publish-html-pages). This is new: Microsoft planned to have it [everywhere by late December 2026](https://mc.merill.net/message/MC1479517) | In **Site Pages**, select **Create or upload**, **Upload HTML page**. Open the page, and select **Publish** and then **Share**. You need no Copilot licence for this |
+| SharePoint, all other libraries | [A download](https://learn.microsoft.com/sharepointmigration/migration-assessment-scan-browser-file-handling), and not the page | Move the file to **Site Pages** |
+| OneDrive | No page. People report [a download, or the code of the page](https://learn.microsoft.com/en-us/answers/questions/5246420/uploading-html-file-to-share) | Use it only to give the file itself. The reader saves it and opens it in a browser |
+| Teams | The same as above, because Teams keeps the files of a channel in SharePoint and the files of a chat in OneDrive | Put the page in **Site Pages** or on a web server, and send the link in the channel |
+| Confluence | A download, when the file is an attachment. [Data Center does this for your safety](https://support.atlassian.com/confluence/kb/attachments-no-longer-open-in-browser-and-users-are-instead-prompted-to-download-the-files/) | Put the page on a web server and link to it. For the page inside a Confluence page, read [the recipe for a live view](#a-live-view-in-confluence-sharepoint-or-notion) |
 
 Do not change the name to `board.aspx`. This is old advice, and [people report](https://techcommunity.microsoft.com/discussions/sharepoint_general/open-html-files-in-browser---sharepoint-online/130620/replies/130740) that it works on some sites only.
 
