@@ -43,14 +43,14 @@ export function route(
   const size = places.length
   const spot = new Map(places.flatMap((p, i) => (p.node ? [[p.node, i] as const] : [])))
   const ends = new Set([...falls.flatMap((f) => [f.strong, f.weak]), ...climbs.map((x) => x.node)])
-  const tiny = c.width < 1000 ? 7.5 : 9.5
+  const tiny = Math.max(c.width < 1000 ? 7.5 : 9.5, c.smallest)
   const head = headOf(board)
   // Large squares have larger names.
   const roomy = clamp(Math.min(board.w / 116, board.h / 84), 1, 1.3)
   const strongAt = (i: number) => ends.has(places[i]?.node as Node)
   const pen = (strong: boolean) => ({
     text: c.text,
-    max: (strong ? 13.5 : 12.5) * roomy,
+    max: Math.max((strong ? 13.5 : 12.5) * roomy, tiny),
     min: strong ? Math.max(tiny, c.width < 1000 ? 8.5 : 11) : tiny,
     weight: strong ? 700 : 500,
   })

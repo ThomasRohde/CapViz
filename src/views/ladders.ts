@@ -471,7 +471,7 @@ export const ladders = defineView({
       edges(c, board, bands),
     )
 
-    const tiny = c.width < 1000 ? 7.5 : 9.5
+    const tiny = Math.max(c.width < 1000 ? 7.5 : 9.5, c.smallest)
     // The other capabilities of a level share a square. Each one is a dot in the colour of its domain.
     places.forEach((p, i) => p.others && c.add(crowdMark(c, innerOf(board, i), p.others)))
     const skin = skins(c.theme.alert, c.theme.dark)

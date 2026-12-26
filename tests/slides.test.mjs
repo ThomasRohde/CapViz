@@ -326,3 +326,33 @@ test('a ranking as the title has its rows beside the picture', async () => {
   assert.equal(s.find('Title'), fact.text)
   assert.match(s.find('Findings'), /^Ann: 3 Bo: 2 Cy: 1/)
 })
+
+test('each row of an outage has its name on a slide', () => {
+  const bank = createAtlas(json('retail-bank'))
+  // Technology platform management stops 29 others, so 30 are down. A row has a name, or the last line counts it.
+  const texts = textsOf(slide(bank, { view: 'outage' }))
+  const rows = bank.nodes.filter(
+    (n) => !n.children.length && (texts.includes(n.short) || texts.includes(n.name)),
+  )
+  const more = Number(texts.map((s) => /^(\d+) more stop/.exec(s)?.[1]).find(Boolean) ?? 0)
+  assert.equal(rows.length + more, 30, texts.join(' | '))
+})
+
+test('a slide takes the level where each square of the board has a name', () => {
+  // The bank has 87 capabilities in 24 groups. 87 squares have no room for names, and 24 squares have it.
+  const bank = createAtlas(json('retail-bank'))
+  const groups = bank.nodes.filter((n) => n.depth === 2)
+  assert.equal(groups.length, 24)
+  const texts = textsOf(slide(bank, { view: 'ladders' }))
+  assert.deepEqual(
+    groups.map((n) => n.short).filter((name) => !texts.includes(name)),
+    [],
+  )
+})
+
+test('the round table has the names of the people outside, and says when its own cards have no room', () => {
+  const texts = textsOf(slide(createAtlas(json('retail-bank')), { view: 'table' }))
+  for (const name of ['Fraud prevention', 'Identity and access', 'Tax reporting', 'Technology'])
+    assert.ok(texts.includes(name), name)
+  assert.ok(texts.includes('The table has no room for the names of its 19 capabilities'), texts.join(' | '))
+})

@@ -50,6 +50,8 @@ interface Rule {
   grow?: boolean
   /** The least height of a place. In a lower one, the parts of the drawing lie over each other. */
   low?: number
+  /** Each capability has a cell, and a cell without a name says nothing. */
+  each?: boolean
   /** Each domain has its name in its colour in the picture, so the legend of the usual colours says nothing new. */
   named?: boolean
   /** The settings that suit a slide. A setting of the person is stronger. */
@@ -71,23 +73,23 @@ const rules: Readonly<Record<string, Rule>> = {
   freight: { wide: [1], sizes: [1] },
   garden: { wide: [1, 0.84, 0.72] },
   iris: { sizes: [0.95, 0.84], named: true },
-  ladders: { low: 380, wide: [0.92, 0.76] },
+  ladders: { each: true, low: 380, wide: [0.92, 0.76] },
   contact: { wide: [1], sizes: [0.72] },
   forecast: { sizes: [0.82] },
   loom: { wide: [1] },
-  map: { most: 48, sizes: [1] },
+  map: { each: true, most: 48, sizes: [1] },
   orchard: { wide: [0.92, 0.84, 1] },
   mobile: { wide: [0.8, 0.72], sizes: [0.77, 0.72], keep: true },
   outage: { sizes: [0.84] },
   patchwork: { most: 40 },
-  periodic: { most: 48 },
+  periodic: { each: true, most: 48 },
   pinball: { sizes: [0.72] },
   pulse: { wide: [1, 0.84, 0.72] },
   receipt: { wide: [1], sizes: [1] },
-  redline: { most: 48, sizes: [1] },
+  redline: { each: true, most: 48, sizes: [1] },
   regatta: { wide: [0.76] },
-  relief: { most: 40, sizes: [1] },
-  fog: { most: 40, sizes: [1] },
+  relief: { each: true, most: 40, sizes: [1] },
+  fog: { each: true, most: 40, sizes: [1] },
   sealevel: { most: 40, sizes: [1] },
   spread: { wide: [1], sizes: [1] },
   stadium: { least: 480, trim: 9, sizes: [0.9], params: { names: 5 } },
@@ -118,6 +120,8 @@ export interface Reading {
   /** The names of capabilities and of items in the picture. */
   names: number
   texts: number
+  /** The cells without a name, in a view where each capability has one. */
+  bare: number
 }
 
 const wordsOf = (m: Mark): string =>
@@ -134,7 +138,8 @@ const namesOf = (atlas: Atlas) =>
 /** Read all texts of a drawing. `points` is the size of one unit of the drawing on the slide. */
 export function readingOf(scene: Scene, points: number): Reading {
   const known = namesOf(scene.atlas)
-  const out = { least: Infinity, small: 0, lack: 0, cut: 0, names: 0, texts: 0 }
+  const out = { least: Infinity, small: 0, lack: 0, cut: 0, names: 0, texts: 0, bare: 0 }
+  const seen = new Set<string>()
   const visit = (mark: Mark, scale: number, sign = false) => {
     const move = mark.attrs.transform
     if (move)
@@ -149,6 +154,7 @@ export function readingOf(scene: Scene, points: number): Reading {
     out.texts++
     out.least = Math.min(out.least, size)
     const cut = text.includes('…')
+    seen.add(tight(text).replace(/-(?=\p{Ll})/gu, ''))
     // A name that breaks inside a word has a hyphen that is not in the model.
     const name =
       !sign &&
@@ -164,6 +170,11 @@ export function readingOf(scene: Scene, points: number): Reading {
     if (name) out.names++
   }
   for (const m of scene.marks) visit(m, 1)
+  if (rules[scene.view.id]?.each) {
+    const told = (name: string) => seen.has(tight(name).replace(/-(?=\p{Ll})/gu, ''))
+    const bare = scene.atlas.leaves.filter((l) => !told(l.short) && !told(l.name)).length
+    out.bare = Math.max(0, bare - out.cut)
+  }
   return out
 }
 
@@ -175,7 +186,7 @@ export const isLow = (view: View, { height, wide }: Place) =>
 export function faultOf(r: Reading, scene: Scene): number {
   const wanted = Math.min(4, scene.atlas.leaves.length / 2)
   const free = Math.max(1, Math.floor(r.names * 0.05))
-  return r.lack * 2 + Math.max(0, r.cut - free) + (r.names < wanted ? 20 : 0)
+  return r.lack * 2 + Math.max(0, r.cut + r.bare - free) + (r.names < wanted ? 20 : 0)
 }
 
 /**
