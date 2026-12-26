@@ -231,9 +231,7 @@ const jugglers: Teller = (t) => {
   const total = sized ? sum(q.parts.map((p) => p.money ?? 0)) : all
   const middle = q.all.length ? sum(q.all.map(load)) / q.all.length : 0
   const part = (l: Load) =>
-    sized
-      ? `${amount({ ...m!, unit: '' }, l.size)} of ${amount(m!, total)}`
-      : s.part(l.count, all).text
+    sized ? `${amount({ ...m!, unit: '' }, l.size)} of ${amount(m!, total)}` : s.part(l.count, all).text
   const against = (l: Load) => {
     const times = Math.round((load(l) / middle) * 10) / 10
     return times === 1 ? ', near the mean load' : `, ${exact(times)} times the mean load`
@@ -387,7 +385,9 @@ const jugglers: Teller = (t) => {
         ...(free.length < 4 && all > 1
           ? [(name: Names) => s.before(`${nobody} ${name.list(nodes(free))}`)]
           : []),
-        ...(freeMoney > 0 && m!.unit ? [() => `${nobody} ${f.text}, with ${least}${amount(m!, freeMoney)}`] : []),
+        ...(freeMoney > 0 && m!.unit
+          ? [() => `${nobody} ${f.text}, with ${least}${amount(m!, freeMoney)}`]
+          : []),
         () => `${nobody} ${f.text}`,
       ],
       nodes: nodes(free),

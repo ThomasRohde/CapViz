@@ -281,6 +281,8 @@ export function given(t: Telling, key: string): Stock | undefined {
     ? new Stock(t, t.atlas.with({ level }))
     : undefined
 }
+/** The same part of the model at one level, which can be above the picture. */
+export const exactly = (t: Telling, level: number) => new Stock(t, t.atlas.with({ level }))
 /** The same part of the model at a level, but not above the picture. */
 export function at(t: Telling, level: number) {
   const now = t.atlas.options.level ?? Infinity

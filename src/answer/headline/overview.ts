@@ -13,6 +13,7 @@ import {
   drafts,
   drawn,
   every,
+  exactly,
   flat,
   inBands,
   itemsOf,
@@ -32,7 +33,7 @@ import {
   percentOf,
 } from './help-a.js'
 import type { Draft, Stock } from './help-a.js'
-import { capital, join, openedOf, plain } from './words.js'
+import { capital, itemNoun, join, openedOf, plain } from './words.js'
 
 /** The part with the most capabilities. `all` counts those at each level, also those that are not visible. */
 function largest(t: Telling, all: boolean): Draft | undefined {
@@ -415,7 +416,8 @@ const owned = (set: ItemSet) => /owner/i.test(set.label)
 
 const patchwork: Teller = (t) => {
   const set = t.set('units')!
-  const s = lastOwn(t, 'units')
+  // As in the view, this counts at the level where the model names the owners, also when the picture goes deeper.
+  const s = exactly(t, t.atlas.deepest({ set: set.id }))
   const items = s.atlas.sets.get(set.id)!.items
   const busy = withNodes(s, set.id)
   const things = itemsOf(set)
@@ -449,6 +451,13 @@ const patchwork: Teller = (t) => {
     r = s.part(free.length, all)
   const large = top(busy, (i) => i.nodes.length)
   const own = owned(set)
+  // When the model names the owners of a group, the group is the shared work, and the view tells its name.
+  const [home] = two.map((l) => l.group)
+  const shared =
+    two.length > 1 &&
+    often.all.length === two.length &&
+    two.every((l) => l.group === home) &&
+    home.leaves.length === two.length
   const verb = (q: typeof p) => (own ? q.have : q.are + ' in')
   const and = (n: number) => (own ? (n === 1 ? 'has' : 'have') : n === 1 ? 'is in' : 'are in')
   return drafts(t, [
@@ -457,18 +466,24 @@ const patchwork: Teller = (t) => {
           text:
             all === 1
               ? (name) => `${name(two[0])} ${verb(p)} ${word(often.value)} ${things}`
-              : often.value === 2
+              : shared
                 ? [
-                    () => `${p.text} ${verb(p)} two ${things}, and none ${and(1)} more`,
-                    () => `${p.text} ${verb(p)} two ${things}`,
+                    (name) => `${word(often.value)} ${things} do the same work in ${name(home)}: ${p.text}`,
+                    (name) =>
+                      `${word(often.value)} ${itemNoun(set, 'units')[1]} do the same work in ${name(home)}: ${p.text}`,
                   ]
-                : often.all.length === two.length
-                  ? () => `${p.text} ${verb(p)} ${word(often.value)} ${things}`
-                  : [
-                      () =>
-                        `${p.text} ${verb(p)} two or more ${things}, and ${word(often.all.length)} ${and(often.all.length)} ${word(often.value)}`,
-                      () => `${p.text} ${verb(p)} two or more ${things}`,
-                    ],
+                : often.value === 2
+                  ? [
+                      () => `${p.text} ${verb(p)} two ${things}, and none ${and(1)} more`,
+                      () => `${p.text} ${verb(p)} two ${things}`,
+                    ]
+                  : often.all.length === two.length
+                    ? () => `${p.text} ${verb(p)} ${word(often.value)} ${things}`
+                    : [
+                        () =>
+                          `${p.text} ${verb(p)} two or more ${things}, and ${word(often.all.length)} ${and(often.all.length)} ${word(often.value)}`,
+                        () => `${p.text} ${verb(p)} two or more ${things}`,
+                      ],
           nodes: two,
           how,
           columns,

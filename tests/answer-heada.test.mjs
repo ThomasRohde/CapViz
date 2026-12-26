@@ -697,6 +697,19 @@ for (const id of Object.keys(every)) first[id] = every[id]
 const named = (text) =>
   Number(/^At level (\d)|(?<!groups?) at level (\d)/.exec(text)?.slice(1).join('')) || undefined
 
+/**
+ * The picture, or nothing when the opened part has no data for it. A view that cannot draw a model is a fault of the
+ * view, and tests/answer-deck.test.mjs looks at that.
+ */
+function look(atlas, id, options) {
+  try {
+    return picture(atlas, id, options)
+  } catch (e) {
+    if (e instanceof RangeError || e.code === 'missing-data') return undefined
+    throw e
+  }
+}
+
 /** All pictures of a model that have their data, and their headlines. Returns the number of first headlines tested. */
 function check(model, name, options = {}, atlas = new Atlas(model), ids = mine) {
   let tested = 0
@@ -707,14 +720,7 @@ function check(model, name, options = {}, atlas = new Atlas(model), ids = mine) 
   }
   const full = at(undefined)
   for (const id of ids) {
-    // A view that cannot draw a model is a fault of the view. tests/answer-deck.test.mjs looks at that.
-    let scene
-    try {
-      scene = picture(atlas, id, options)
-    } catch (e) {
-      if (e instanceof RangeError || e.code === 'missing-data') continue
-      throw e
-    }
+    const scene = look(atlas, id, options)
     if (!scene) continue
     const list = headlines(scene)
     const where = `${name} ${id} ${JSON.stringify(options)}`
@@ -768,7 +774,7 @@ test('an opened domain has its own numbers and says so', () => {
     for (const d of model.roots) {
       check(model, name, { focus: d.id }, atlas)
       for (const id of mine) {
-        const scene = picture(atlas, id, { focus: d.id })
+        const scene = look(atlas, id, { focus: d.id })
         for (const h of scene ? headlines(scene) : [])
           assert.match(h.text, RegExp(`^(In )?(${[d.short ?? d.name, d.name].join('|')})(,| has )`))
       }
