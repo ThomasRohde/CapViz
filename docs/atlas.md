@@ -39,7 +39,8 @@ Select **Edit**. The grid stands beside the view, so you see what a change does.
 
 - **Values.** Type in a cell, and press Enter. `2,5` and `2.5` are the same number. A wrong text stays in the cell, with the reason, and the old value stays in the model.
 - **Many cells.** Copy and paste a block between Atlas and Excel. Select many rows, and set one value for all of them.
-- **The tree.** Add, rename, move, merge and remove a capability with the menu of its row, with the keys, or with the mouse. All that belongs to a capability moves with it.
+- **The tree.** Add, rename, move, merge and remove a capability with the menu of its row, with the keys, or with the mouse. All that belongs to a capability moves with it. When you remove one, its cost goes out of the groups that have their own cost, and Atlas says so.
+- **Names.** To give one owner or one system another name at all capabilities, open the menu of its cell and select **Rename … everywhere**. A name that is there already makes one of the two. For many rows, **to only** also changes the groups that you selected and that have an owner of their own.
 - **Links.** The columns **Needs** and **Supplies** have the links between capabilities. Write a name, and a delay behind it when there is one, such as `Identity (4 h)`.
 - **Columns.** Add one, give it another name, or say what it means to the views. For a number, you can give the scale and [the limits for the colours](library.md#limits-for-red-amber-and-green).
 - **Find rows.** Sort by a column, filter it, or show only the rows without a value.

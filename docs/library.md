@@ -538,7 +538,7 @@ const next = applyEdits(model, [
 for (const found of checkModel(next)) console.log(found.level, found.title, found.fixes)
 ```
 
-What belongs to a capability, such as its links and its place in a set, moves or goes with it. `checkModel` finds what is wrong, missing or old. A fix has its own `edits`, so you can give them to `applyEdits`. `withIds` gives an id to each capability that has none. [What `checkModel` finds](model.md#what-checkmodel-finds) has all its codes.
+What belongs to a capability, such as its links and its place in a set, moves or goes with it. When a group has its own cost, a removal takes the cost of the removed part out of it. For a move, name the amounts: `add: ['cost']`. `checkModel` finds what is wrong, missing or old. A fix has its own `edits`, so you can give them to `applyEdits`. `withIds` gives an id to each capability that has none. [What `checkModel` finds](model.md#what-checkmodel-finds) has all its codes.
 
 ## Update a model from a newer file
 

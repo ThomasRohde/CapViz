@@ -6,10 +6,10 @@ Atlas is now a place to keep your model, and not only to look at it. There are n
 
 **Your model in Atlas**
 
-- **A file as it is.** Atlas reads all sheets of a workbook, with titles, merged cells, totals, codes and amounts in more than one form. It shows the tree and asks only when a wrong guess gives a wrong number or a wrong name. [Your data](docs/atlas.md#your-data) tells more.
+- **A file as it is.** Atlas reads all sheets of a workbook, with titles, merged cells, totals, codes and amounts in more than one form. It can also read one sheet for each domain, and a matrix with crosses. It shows the tree and asks only when a wrong guess gives a wrong number or a wrong name. [Your data](docs/atlas.md#your-data) tells more.
 - **Change it.** A [grid](docs/atlas.md#change-the-model) beside the view changes names, values, owners, links and the tree, for one row or many, with an undo. It takes a block from Excel, and gives one back.
 - **Check it.** Atlas finds missing values, equal names, one owner in two forms, a cost that is a thousand times too large, old reviews and links in a circle. Many of them have a repair.
-- **Update it.** A [newer file](docs/atlas.md#a-newer-file-of-your-model) shows what is new, gone, renamed, moved and changed before anything happens. Your own changes stay.
+- **Update it.** A [newer file](docs/atlas.md#a-newer-file-of-your-model) shows what is new, gone, renamed, moved and changed before anything happens. Your own changes stay. When the file has another currency, unit or scale, Atlas asks first and converts.
 - **Keep it.** Atlas stores all your models in the browser, with versions that you can compare and go back to. A model can also live in a file that two computers use, and you can download a backup.
 - **Start one.** From an example of your line of business, from a list of names, or empty.
 - **Know its date.** Each model has the date of its values. Projects that ended and old values count from it.
