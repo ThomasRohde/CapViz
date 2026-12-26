@@ -1,6 +1,6 @@
 import type { Atlas } from '../model/atlas.js'
 import { toMonths } from '../model/atlas.js'
-import type { ItemSet, Measure } from '../model/types.js'
+import type { Band, ItemSet, Measure } from '../model/types.js'
 import { columnOf, maybeColumn, month, namesOf, roleWord, setOf } from './filter-columns.js'
 import type { Column } from './filter-columns.js'
 import { key, plain } from './filter-near.js'
@@ -212,7 +212,13 @@ const isScale = (m: Measure, given: boolean) =>
  * to 5, below 3, and 4 or more. An amount has no scale, so low and high are the quarters of the capabilities with the
  * least and the most. `very` takes the last tenth of the scale or of the capabilities.
  */
-function limit(atlas: Atlas, column: Column, way: 'low' | 'high', very = false): Part | undefined {
+export function limit(
+  atlas: Atlas,
+  column: Column,
+  way: 'low' | 'high',
+  very = false,
+  bands: readonly Band[] | undefined = column.measure?.bands,
+): Part | undefined {
   const part = (sign: Sign, value: string | number): Part => ({
     column: column.key,
     sign,
@@ -226,6 +232,13 @@ function limit(atlas: Atlas, column: Column, way: 'low' | 'high', very = false):
   }
   const m = column.measure
   if (!m) return undefined
+  // The person has own limits. Then `weak` is what they made red, and `strong` is what they made green.
+  if (bands && bands.length > 1) {
+    const bad = (way === 'low' ? bands[0] : bands[bands.length - 1]).worst
+    const own = bands.filter((b) => (bad ? b.grade <= 1 : b.grade === 5))
+    const edge = way === 'low' ? own.at(-1)?.below : own[0]?.from
+    if (edge !== undefined) return part(way === 'low' ? '<' : '>=', edge)
+  }
   const order = orderIn(atlas, column)
   if (order) {
     const step = way === 'high' ? order.high : order.low
@@ -273,6 +286,21 @@ function limit(atlas: Atlas, column: Column, way: 'low' | 'high', very = false):
   // Many capabilities can have the same amount, and then the limit takes all of them.
   if (way === 'high' ? value <= all[0] : value >= all.at(-1)!) return undefined
   return part(way === 'high' ? '>=' : '<=', value)
+}
+
+/** A band with this word as its name: the person called the values from 2 to 3.5 `Weak`. */
+export function bandNamed(
+  column: Column,
+  word: string,
+  bands: readonly Band[] | undefined = column.measure?.bands,
+): Part[] | undefined {
+  const band = bands?.find((b) => b.named && key(b.label) === key(word))
+  if (!band) return undefined
+  const { from, below } = band
+  return [
+    ...(from === undefined ? [] : [{ column: column.key, sign: '>=' as const, value: String(from) }]),
+    ...(below === undefined ? [] : [{ column: column.key, sign: '<' as const, value: String(below) }]),
+  ]
 }
 
 /** How many of its units one million, one day and so on are. */
@@ -1050,6 +1078,8 @@ class Phrase {
       }
       // The model can have the word itself, such as an importance with Low, High and Critical.
       const own = !more && !very ? this.nameOf(at, column) : undefined
+      const band = more || very ? undefined : bandNamed(column, this.words.slice(at, at + size).join(' '))
+      if (band) return { size, parts: band }
       const part: Part | undefined = own
         ? { column: column.key, sign: '=', value: safe(own.value) }
         : limit(this.atlas, column, way, very > 0)
